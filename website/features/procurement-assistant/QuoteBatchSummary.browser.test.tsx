@@ -27,16 +27,15 @@ const publication = publicationWith({
 	queuedCount: 4,
 });
 
-const acceptedCreatingOrder: BuyerQuoteAcceptanceResponse = {
+const acceptedOrder: BuyerQuoteAcceptanceResponse = {
 	buyerAcceptanceId: "1234567890123456805",
 	sellerResponseId: "1234567890123456788",
 	sellerResponseVersion: "1234567890123456791",
 	acceptedDealPrice: "18900",
 	currency: "TWD",
 	acceptedAt: "2026-08-22T06:00:00Z",
-	orderProvisioningState: "CREATING_ORDER",
-	orderNo: "",
-	paymentDeadline: "",
+	orderNo: "HK20260822001",
+	paymentDeadline: "2026-08-23T06:00:00Z",
 	replayed: false,
 };
 
@@ -118,13 +117,13 @@ describe("QuoteBatchSummary", () => {
 		await expect.element(text("尚未成立")).toBeVisible();
 	});
 
-	it("shows the accepted price while the order is still being created", async () => {
+	it("shows the accepted price and order number", async () => {
 		const { container } = setup({
 			counts: { responseCount: 3, shortlistCount: 1, error: null },
-			acceptance: acceptedCreatingOrder,
+			acceptance: acceptedOrder,
 		});
 		await expect.element(text("NT$18,900")).toBeVisible();
-		await expect.element(text("建立中")).toBeVisible();
+		await expect.element(text("HK20260822001")).toBeVisible();
 		expect(container.textContent).not.toMatch(/已成交|已下單/);
 	});
 

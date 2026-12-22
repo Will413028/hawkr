@@ -135,7 +135,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return serveGraph{}, err
 	}
-	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)
+	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)
 	if err := validateServeProcurementDeps(procurementDeps); err != nil {
 		return serveGraph{}, err
 	}
@@ -173,6 +173,12 @@ func validateServeProcurementDeps(deps procurement.Deps) error {
 	}
 	if deps.Stores == nil {
 		return errors.New("app: missing required serve procurement dependency Stores")
+	}
+	if deps.Orders == nil {
+		return errors.New("app: missing required serve procurement dependency Orders")
+	}
+	if deps.Buyers == nil {
+		return errors.New("app: missing required serve procurement dependency Buyers")
 	}
 	return nil
 }
@@ -575,9 +581,7 @@ func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {
 
 func registerProcurementWorkers(registry *workerRegistry, module *procurement.Module) {
 	registry.addWorkers(module.AddWorkers)
-	registry.addWorkers(module.AddOrderWorkers)
 	registry.addPeriodic(module.PeriodicJobs())
-	registry.addPeriodic(module.OrderPeriodicJobs())
 }
 
 func registerReviewRelayWorkers(registry *workerRegistry, module *review.Module, queue jobs.Enqueuer, log *slog.Logger) {
@@ -608,7 +612,6 @@ type workerAssemblyDeps struct {
 	Catalog           *catalog.Module
 	Sellers           procurement.SellerStores
 	SellerRelayStores sellerrelay.Stores
-	Orders            procurement.OrderCreator
 	Coupon            *coupon.Module
 	CRM               *crm.Module
 	Cart              *cart.Module
@@ -665,9 +668,6 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.SellerRelayStores == nil {
 		return errors.New("app: missing required worker dependency SellerRelayStores")
-	}
-	if deps.Orders == nil {
-		return errors.New("app: missing required worker dependency Orders")
 	}
 	if deps.Model.LLM() == nil {
 		return errors.New("app: missing required worker dependency Model")
@@ -766,7 +766,7 @@ func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return workerGraph{}, err
 	}
-	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Orders, deps.Logger)
+	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Logger)
 	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
 		return workerGraph{}, err
 	}
@@ -901,8 +901,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Secret:  e.StringOr("WEB_REVALIDATE_SECRET", ""),
 	}
 	rabbitURL := e.String("RABBITMQ_URL")
-	orderAddr := e.String("ORDER_SERVICE_ADDR")
-	internalSecret := e.StringOr("INTERNAL_SERVICE_HMAC_SECRET", "")
 	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
 	var d *db.DB
@@ -954,11 +952,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if closePub == nil {
 		return nil, errors.New("app: NewPublisher returned a nil close function")
 	}
-	orders, err := options.newOrders(orderAddr, internalSecret)
-	if err != nil {
-		return nil, err
-	}
-
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		return nil, err
@@ -1049,7 +1042,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
 		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
-		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule, Orders: procurementOrders{orders},
+		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule,
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
 		Jobs: jc, RabbitURL: rabbitURL, Logger: log,
 		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,

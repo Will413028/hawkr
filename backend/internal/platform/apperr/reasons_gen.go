@@ -78,6 +78,8 @@ var (
 	ReasonCheckoutVoucherUnavailable   = Reason{name: "CHECKOUT_VOUCHER_UNAVAILABLE"}
 	ReasonOrderStatusInvalid           = Reason{name: "ORDER_STATUS_INVALID"}
 	ReasonRfqRequestChanged            = Reason{name: "RFQ_REQUEST_CHANGED"}
+	ReasonRfqBuyerInactive             = Reason{name: "RFQ_BUYER_INACTIVE"}
+	ReasonRfqStoreNotOpen              = Reason{name: "RFQ_STORE_NOT_OPEN"}
 )
 
 var allReasons = []Reason{
@@ -155,4 +157,6 @@ var allReasons = []Reason{
 	ReasonCheckoutVoucherUnavailable,
 	ReasonOrderStatusInvalid,
 	ReasonRfqRequestChanged,
+	ReasonRfqBuyerInactive,
+	ReasonRfqStoreNotOpen,
 }

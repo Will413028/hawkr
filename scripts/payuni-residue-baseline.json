@@ -1,5 +1,4 @@
 {
-  "backend/internal/legacy/gen/order/order.pb.go": 8,
   "backend/internal/legacy/gen/payment/payment.pb.go": 11,
   "backend/internal/legacy/gen/payment/paymentconnect/payment.connect.go": 4,
   "backend/internal/legacy/gen/seller/seller.pb.go": 6,

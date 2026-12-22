@@ -4,8 +4,8 @@
       "id": "accept-live-lock-not-classified",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "return model.Acceptance{}, liveCollision(ctx, q, in)",
-      "new": "return model.Acceptance{}, nil",
+      "old": "return model.Acceptance{}, liveCollision(ctx, q, in)\n}\n",
+      "new": "return model.Acceptance{}, nil\n}\n",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptLiveLockCollisionReportsTheCheckoutAndItsOrder$",
       "why": "A collision with the live lock no longer reports RFQ_CHECKOUT_ALREADY_ACTIVE (and the orderNo), so the second acceptance silently returns an empty result."
     },
@@ -62,15 +62,6 @@
       "new": " {",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptReplayWithDifferentContentIsRejected$",
       "why": "A replay with the same key but a different expected hash is served from the first acceptance instead of being rejected."
-    },
-    {
-      "id": "accept-job-args-wrong-id",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "OrderProvisioningArgs{AcceptanceID: acceptance.ID}",
-      "new": "OrderProvisioningArgs{AcceptanceID: in.ClientRequestID}",
-      "test": "internal/modules/procurement/internal/quote ^TestAcceptFreezesThePriceAndEnqueuesTheOrderJobInTheSameTransaction$",
-      "why": "The enqueued order-provisioning job does not carry the acceptance id."
     },
     {
       "id": "accept-lock-query-drops-owner",

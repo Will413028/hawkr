@@ -262,6 +262,8 @@ func TestCheckoutReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		{apperr.ReasonCheckoutPriceChanged, "商品價格、運費或寄送方式已變動，請重新確認結帳內容。", "Item prices, shipping fees, or shipping options have changed. Please review your checkout again."},
 		{apperr.ReasonCheckoutCalendarNotCovered, "目前無法計算出貨工作日期限，暫時無法結帳，請稍後再試。", "Unable to calculate the business-day shipping deadline right now. Please try again later."},
 		{apperr.ReasonCheckoutVoucherUnavailable, "這張優惠券目前無法用於這筆結帳，請重新選擇。", "This coupon cannot be used for this checkout right now. Please choose another."},
+		{apperr.ReasonRfqBuyerInactive, "您的帳號目前無法下單。", "Your account cannot place orders right now."},
+		{apperr.ReasonRfqStoreNotOpen, "這家店目前沒有營業，無法接受報價。", "This store is not open right now, so the quote cannot be accepted."},
 	} {
 		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)

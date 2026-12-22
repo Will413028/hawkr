@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "accept-order-created-outside-the-transaction",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "placed, err := s.Orders.CreateFromAcceptance(ctx, order)\n",
+      "new": "var placed ordering.AcceptanceOrderResult\n\t\terr = s.DB.InTx(context.Background(), func(own context.Context) (e error) {\n\t\t\tplaced, e = s.Orders.CreateFromAcceptance(own, order)\n\t\t\treturn e\n\t\t})\n",
+      "test": "internal/app ^TestAcceptSellerQuoteLeavesNoOrderWhenTheAcceptanceIsNotWritten$",
+      "why": "建單必須在接受單的 transaction 內"
+    },
+    {
+      "id": "order-cancel-keeps-the-live-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/rfq.sql.go",
+      "old": "SET state = 'CANCELLED', updated_at",
+      "new": "SET state = 'ACTIVE', updated_at",
+      "test": "internal/app ^TestPaymentTimeoutReleasesTheQuoteForANewAcceptance$",
+      "why": "訂單取消要解除 live 鎖"
+    },
+    {
+      "id": "accept-store-lock-back-to-key-share",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "WHERE store_id = $1\nFOR SHARE\n",
+      "new": "WHERE store_id = $1\nFOR KEY SHARE\n",
+      "test": "internal/app ^TestAcceptSellerQuoteWaitsForAConcurrentStoreChangeAndThenRejects$",
+      "why": "FOR KEY SHARE 擋不住店家資料變更的 FOR NO KEY UPDATE"
+    },
+    {
+      "id": "accept-conflict-does-not-roll-back",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "if n == 0 {\n\t\t\treturn errAcceptanceConflict\n",
+      "new": "if n == 0 {\n\t\t\treturn nil\n",
+      "test": "internal/app ^TestAcceptSellerQuoteLeavesNoOrderWhenTheAcceptanceIsNotWritten$",
+      "why": "接受單撞鍵時訂單要一起回滾"
+    },
+    {
+      "id": "accept-handling-days-not-from-the-quote",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "version.TotalAmount, version.HandlingDays\n",
+      "new": "version.TotalAmount, 1\n",
+      "test": "internal/app ^TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt$",
+      "why": "處理天數取自報價"
+    }
+  ]
+}

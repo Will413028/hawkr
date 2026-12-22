@@ -22,6 +22,8 @@
 		"candidateTableLabel": "候選資料",
 		"candidateNoMatch": "沒有符合篩選的候選",
 		"searchProgressTitle": "搜尋候選供應商",
+		"acceptedNothingToPay": "訂單已成立，不需付款。",
+		"viewOrder": "查看訂單",
 		"missingSellerFacingHash": "這個畫面沒有取得詢價內容的比對權杖，接受請求一定會被伺服器拒絕。請回到詢價流程重新載入。",
 		"priceConfirmedNext": "價格已確認，接著確認要發給誰",
 		"recipientsNotFixed": "正式發布時才會固定邀請對象。",

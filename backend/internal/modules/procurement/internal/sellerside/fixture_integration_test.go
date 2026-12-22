@@ -11,6 +11,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
@@ -195,7 +196,7 @@ func (f *fixture) service() sellerside.Service {
 }
 
 func (f *fixture) buyerQuotes() quote.Service {
-	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Jobs: f.jobs}
+	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Buyers: acceptParties{}, Stores: acceptParties{}, Orders: acceptOrders{}}
 }
 
 func (f *fixture) exec(sql string, args ...any) {
@@ -282,4 +283,15 @@ func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{
 		out[id] = struct{}{}
 	}
 	return out, nil
+}
+
+type acceptParties struct{}
+
+func (acceptParties) LockActive(context.Context, int64) error { return nil }
+func (acceptParties) LockOpen(context.Context, int64) error   { return nil }
+
+type acceptOrders struct{}
+
+func (acceptOrders) CreateFromAcceptance(_ context.Context, in ordering.AcceptanceOrderInput) (ordering.AcceptanceOrderResult, error) {
+	return ordering.AcceptanceOrderResult{OrderNo: "O-" + in.AcceptanceID.String(), PayableAmount: in.DealPrice, PaymentDueAt: in.AcceptedAt.Add(30 * time.Minute)}, nil
 }

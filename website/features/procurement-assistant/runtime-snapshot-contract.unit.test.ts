@@ -76,9 +76,8 @@ function acceptance(
 		acceptedDealPrice: "18900",
 		currency: "TWD",
 		acceptedAt: "2026-08-22T06:00:00Z",
-		orderProvisioningState: "CREATING_ORDER",
-		orderNo: "",
-		paymentDeadline: "",
+		orderNo: "HK20260822001",
+		paymentDeadline: "2026-08-23T06:00:00Z",
 		replayed: false,
 		...overrides,
 	};
@@ -200,7 +199,7 @@ describe("六步驟進度", () => {
 		expect(steps[3].state).toBe("current");
 	});
 
-	it("CREATING_ORDER 只到「建立中」，第六步永遠不會標成已完成", () => {
+	it("接受成功即建單完成，付款那一步仍是待進行", () => {
 		const steps = deriveRfqProgress({
 			publication,
 			responseCount: 2,
@@ -210,31 +209,17 @@ describe("六步驟進度", () => {
 			state: "done",
 			at: "2026-08-22T06:00:00Z",
 		});
-		expect(steps[4].state).toBe("current");
-		expect(steps[5].state).toBe("pending");
-	});
-
-	it("ORDER_FAILED 是明確失敗，不是待進行", () => {
-		const steps = deriveRfqProgress({
-			publication,
-			responseCount: 2,
-			acceptance: acceptance({ orderProvisioningState: "ORDER_FAILED" }),
-		});
-		expect(steps[4].state).toBe("failed");
-	});
-
-	it("ORDER_CREATED 才算建單完成，付款那一步仍是待進行", () => {
-		const steps = deriveRfqProgress({
-			publication,
-			responseCount: 2,
-			acceptance: acceptance({
-				orderProvisioningState: "ORDER_CREATED",
-				orderNo: "HK20260822001",
-				paymentDeadline: "2026-08-23T06:00:00Z",
-			}),
-		});
 		expect(steps[4].state).toBe("done");
 		expect(steps[5].state).toBe("pending");
+	});
+
+	it("0 元訂單沒有付款期限，付款步驟算完成", () => {
+		const steps = deriveRfqProgress({
+			publication,
+			responseCount: 2,
+			acceptance: acceptance({ acceptedDealPrice: "0", paymentDeadline: "" }),
+		});
+		expect(steps[5].state).toBe("done");
 	});
 
 	it("六步驟的標籤與順序逐字固定", () => {

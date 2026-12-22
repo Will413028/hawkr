@@ -59,7 +59,7 @@ type OrderLine struct {
 	SkuName      string
 	Quantity     string
 	Unit         string
-	UnitPrice    int64
+	UnitPrice    *int64
 	LineTotal    int64
 }
 

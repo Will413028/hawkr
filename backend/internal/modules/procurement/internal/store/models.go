@@ -78,12 +78,8 @@ type ProcurementBuyerQuoteAcceptance struct {
 	TaxAmount                 int64
 	AcceptedDealPrice         int64
 	State                     string
-	OrderProvisioningState    string
-	OrderFailureReason        *string
-	OrderNo                   *string
-	PaymentDeadline           *time.Time
-	OrderRef                  int64
-	OrderJobID                *int64
+	OrderNo                   string
+	PaymentDeadline           time.Time
 	ClientRequestID           uuid.UUID
 	AcceptedAt                time.Time
 	CreatedAt                 time.Time

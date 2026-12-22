@@ -145,21 +145,14 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, quotePaths)
 	}
-	state, err := procurementwire.Enum[pb.OrderProvisioningState](pb.OrderProvisioningState_value, "ORDER_PROVISIONING_STATE_", "建單狀態", a.Provisioning)
-	if err != nil {
-		return nil, err
-	}
 	out := &pb.AcceptSellerQuoteResponse{
 		BuyerAcceptanceId: a.ID.String(), SellerResponseId: a.SellerResponseID.String(), SellerResponseVersion: strconv.Itoa(int(a.Version)),
-		AcceptTime: timestamppb.New(a.AcceptedAt), OrderProvisioningState: state, Replayed: a.Replayed,
+		AcceptTime: timestamppb.New(a.AcceptedAt), OrderNo: a.OrderNo, Replayed: a.Replayed,
 	}
 	amounts := rpc.NewAmounts(a.Currency)
 	out.AcceptedDealPrice = amounts.Of(a.AcceptedDealPrice)
 	if err := amounts.Err(); err != nil {
 		return nil, err
-	}
-	if a.OrderNo != nil {
-		out.OrderNo = *a.OrderNo
 	}
 	if a.PaymentDeadline != nil {
 		out.PaymentDeadline = timestamppb.New(*a.PaymentDeadline)

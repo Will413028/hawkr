@@ -1,0 +1,513 @@
+//go:build integration
+
+package app
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/resend"
+	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+)
+
+type quoteWorld struct {
+	t           *testing.T
+	ctx         context.Context
+	d           *db.DB
+	ordering    *ordering.Module
+	procurement *procurement.Module
+	sellers     *seller.Module
+	now         time.Time
+	buyerID     int64
+	storeID     int64
+	requestID   uuid.UUID
+	revisionID  uuid.UUID
+	publication procurement.Publication
+}
+
+type quoteTerms struct {
+	goods, shipping, tax int64
+	handlingDays         int32
+}
+
+var defaultTerms = quoteTerms{goods: 400, shipping: 60, tax: 20, handlingDays: 3}
+
+func newQuoteWorld(t *testing.T) *quoteWorld {
+	t.Helper()
+	ctx := context.Background()
+	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
+	t.Cleanup(func() {
+		if errs := checker.Errors(); len(errs) != 0 {
+			t.Errorf("lockorder checker 無法分析 SQL：%v", errs)
+		}
+		if violations := checker.Violations(); len(violations) != 0 {
+			t.Errorf("鎖順序倒退：%v", violations)
+		}
+	})
+	m := assembleQuoteModules(t, ctx, d)
+	now := time.Now().UTC()
+	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7()}
+
+	buyerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-buyer")
+	profile, err := m.buyers.Profile(ctx, buyerAccount)
+	w.must(err)
+	w.buyerID = profile.BuyerID
+	sellerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-seller")
+	w.storeID, err = sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, now, "報價測試店")
+	w.must(err)
+
+	w.publish()
+	return w
+}
+
+func (w *quoteWorld) publish() {
+	w.t.Helper()
+	ctx, now := w.ctx, w.now
+	shipTo, set, candidate := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'REQUIREMENT_READY', $3, $3)`, w.requestID, w.buyerID, now)
+	w.exec(`INSERT INTO procurement.conversations (id, buyer_id, request_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), w.buyerID, w.requestID, now)
+	w.exec(`INSERT INTO procurement.request_ship_tos (id, request_id, receiver_name, receiver_phone, postal_code, address_line1, address_line2, created_at)
+		VALUES ($1, $2, '收件人甲', '0912345678', '110', '測試路一段99號', '5 樓', $3)`, shipTo, w.requestID, now)
+	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, ship_to_id, created_at)
+		VALUES ($1, $2, 1, 'ACTIVE', '小白菜', 3, 'KG', 'TW', '63000', '63000020', $3, $4)`, w.revisionID, w.requestID, shipTo, now)
+	w.exec(`INSERT INTO procurement.candidate_sets (id, request_id, request_revision_id, buyer_id, created_at) VALUES ($1, $2, $3, $4, $5)`, set, w.requestID, w.revisionID, w.buyerID, now)
+	w.exec(`INSERT INTO procurement.candidates (id, candidate_set_id, store_id, source_id, rank, created_at) VALUES ($1, $2, $3, 'p', 0, $4)`, candidate, set, w.storeID, now)
+	w.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, 'CANDIDATE_SEARCH', 'SUCCEEDED', $5, $6, $6)`, uuid.NewV7(), w.buyerID, w.requestID, set, uuid.NewV7(), now)
+	w.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, w.requestID)
+
+	preview, err := w.procurement.PreviewRfqPublication(ctx, procurement.PreviewRfqPublicationInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: w.revisionID, LowerBoundAmount: 100, UpperBoundAmount: 900,
+		CandidateSetID: set, SelectedCandidateIDs: []uuid.UUID{candidate},
+	})
+	w.must(err)
+	w.publication, err = w.procurement.ExecuteRfqPublication(ctx, procurement.ExecuteRfqPublicationInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, ClientRequestID: uuid.NewV7(), ApprovalID: preview.ApprovalID, ExpectedRevisionID: w.revisionID,
+		ApprovalVersion: preview.ApprovalVersion, PayloadHash: preview.SellerFacingHash,
+	})
+	w.must(err)
+}
+
+func (w *quoteWorld) must(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *quoteWorld) exec(sql string, args ...any) {
+	w.t.Helper()
+	_, err := w.d.Pool().Exec(w.ctx, sql, args...)
+	w.must(err)
+}
+
+func (w *quoteWorld) count(sql string, args ...any) int {
+	w.t.Helper()
+	var n int
+	w.must(w.d.Pool().QueryRow(w.ctx, "SELECT count(*) FROM "+sql, args...).Scan(&n))
+	return n
+}
+
+func (w *quoteWorld) quote(terms quoteTerms) procurement.AcceptSellerQuoteInput {
+	w.t.Helper()
+	validUntil := w.now.Add(48 * time.Hour)
+	response, err := w.procurement.SubmitSellerResponse(w.ctx, procurement.SubmitSellerResponseInput{
+		StoreID: w.storeID, PublicationID: w.publication.ID, ClientRequestID: uuid.NewV7(), ExpectedPublicationVersion: "1",
+		ExpectedSellerFacingHash: w.publication.SellerFacingHash, ExpectedResponseVersion: "0",
+		Quote: procurement.SellerQuoteInput{
+			ResponseType: "MANUAL_QUOTE", UnitBasisQuantity: "1", UnitBasisUnit: "KG", OfferedQuantity: "3", OfferedQuantityUnit: "KG",
+			Currency: "TWD", GoodsAmount: terms.goods, ShippingAmount: terms.shipping, TaxAmount: terms.tax, TaxInclusionBasis: "TAX_INCLUDED",
+			TotalAmount: terms.goods + terms.shipping + terms.tax, HandlingDays: &terms.handlingDays, ValidUntil: &validUntil,
+		},
+	})
+	w.must(err)
+	var responseID uuid.UUID
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.seller_responses WHERE publication_id = $1 AND store_id = $2`, w.publication.ID, w.storeID).Scan(&responseID))
+	return procurement.AcceptSellerQuoteInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, ClientRequestID: uuid.NewV7(), ResponseID: responseID,
+		ExpectedVersion: response.Version, ExpectedSellerFacingHash: w.publication.SellerFacingHash,
+	}
+}
+
+func (w *quoteWorld) accept(in procurement.AcceptSellerQuoteInput) procurement.QuoteAcceptance {
+	w.t.Helper()
+	a, err := w.procurement.AcceptSellerQuote(w.ctx, in)
+	w.must(err)
+	return a
+}
+
+func (w *quoteWorld) wantNothingCreated() {
+	w.t.Helper()
+	if a, o := w.count("procurement.buyer_quote_acceptances"), w.count("ordering.orders"); a != 0 || o != 0 {
+		w.t.Fatalf("被拒的接受留下了接受單 %d 筆、訂單 %d 筆", a, o)
+	}
+}
+
+func (w *quoteWorld) orderStatus(orderNo string) string {
+	w.t.Helper()
+	var status string
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT status FROM ordering.orders WHERE order_no = $1`, orderNo).Scan(&status))
+	return status
+}
+
+func (w *quoteWorld) acceptanceState(id uuid.UUID) string {
+	w.t.Helper()
+	var state string
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT state FROM procurement.buyer_quote_acceptances WHERE id = $1`, id).Scan(&state))
+	return state
+}
+
+func wantReason(t *testing.T, err error, reason apperr.Reason) {
+	t.Helper()
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != reason {
+		t.Fatalf("要 FAILED_PRECONDITION %v，得到 %v", reason, err)
+	}
+}
+
+func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	a := w.accept(in)
+
+	var source, status, name, phone, postal, line1, line2, area, locality, title, sku, quantity, unit string
+	var subtotal, shipping, payable, lineTotal int64
+	var handling int32
+	var acceptanceID uuid.UUID
+	var skuNil, productNil, priceNil bool
+	var due time.Time
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT o.source_kind, o.status, o.receiver_name, o.receiver_phone, o.postal_code, o.address_line1, o.address_line2, o.administrative_area, o.locality,
+		o.items_subtotal, o.shipping_fee, o.payable_amount, o.handling_days, o.quote_acceptance_id, o.payment_due_at,
+		i.product_title, i.sku_name, i.quantity::float8::text, i.unit, i.line_total, i.sku_id IS NULL, i.product_id IS NULL, i.unit_price IS NULL
+		FROM ordering.orders o JOIN ordering.order_items i ON i.order_id = o.id WHERE o.order_no = $1`, a.OrderNo).Scan(
+		&source, &status, &name, &phone, &postal, &line1, &line2, &area, &locality, &subtotal, &shipping, &payable, &handling, &acceptanceID, &due,
+		&title, &sku, &quantity, &unit, &lineTotal, &skuNil, &productNil, &priceNil))
+	if source != "QUOTE" || status != "PENDING_PAYMENT" || name != "收件人甲" || phone != "0912345678" || postal != "110" || line1 != "測試路一段99號" || line2 != "5 樓" || area != "63000" || locality != "63000020" {
+		t.Fatalf("訂單收件資料 = %s %s %s %s %s %s %s %s %s", source, status, name, phone, postal, line1, line2, area, locality)
+	}
+	if subtotal != 420 || shipping != 60 || payable != 480 || handling != 3 || acceptanceID != a.ID {
+		t.Fatalf("訂單金額與來源 = %d %d %d %d %s", subtotal, shipping, payable, handling, acceptanceID)
+	}
+	if title != "小白菜" || sku != "" || quantity != "3" || unit != "KG" || lineTotal != 420 || !skuNil || !productNil || !priceNil {
+		t.Fatalf("明細 = %q %q %s %s %d %v %v %v", title, sku, quantity, unit, lineTotal, skuNil, productNil, priceNil)
+	}
+	if a.PaymentDeadline == nil || !a.PaymentDeadline.Equal(due) {
+		t.Fatalf("付款期限 %v 要等於訂單的 %v", a.PaymentDeadline, due)
+	}
+
+	again := w.accept(in)
+	if !again.Replayed || again.ID != a.ID || again.OrderNo != a.OrderNo {
+		t.Fatalf("重送 = %+v", again)
+	}
+	if n := w.count("ordering.orders"); n != 1 {
+		t.Fatalf("重送後訂單 %d 筆", n)
+	}
+}
+
+func TestAcceptSellerQuoteLeavesNothingWhenTheCalendarDoesNotCoverTheOrder(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	w.exec(`DELETE FROM bizcalendar.days WHERE day > $1::date`, w.now.Add(24*time.Hour))
+	_, err := w.procurement.AcceptSellerQuote(w.ctx, in)
+	wantReason(t, err, apperr.ReasonCheckoutCalendarNotCovered)
+	w.wantNothingCreated()
+}
+
+func TestAcceptSellerQuoteRejectsAnInactiveBuyer(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	w.exec(`UPDATE buyer.buyers SET status = 'PENDING_DELETION' WHERE buyer_id = $1`, w.buyerID)
+	_, err := w.procurement.AcceptSellerQuote(w.ctx, in)
+	wantReason(t, err, apperr.ReasonRfqBuyerInactive)
+	w.wantNothingCreated()
+}
+
+func (w *quoteWorld) suspension() seller.CreateMeasureInput {
+	reviewBy := time.Now().Add(24 * time.Hour)
+	return seller.CreateMeasureInput{
+		AdminID: 1, StoreID: w.storeID, Kind: seller.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
+		ReviewBy: &reviewBy, Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	}
+}
+
+func TestAcceptSellerQuoteRejectsASuspendedStore(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	_, err := w.sellers.CreateMeasure(w.ctx, w.suspension())
+	w.must(err)
+	_, err = w.procurement.AcceptSellerQuote(w.ctx, in)
+	wantReason(t, err, apperr.ReasonRfqStoreNotOpen)
+	w.wantNothingCreated()
+}
+
+func TestStoreSuspensionCancellationReleasesTheQuoteAcceptance(t *testing.T) {
+	w := newQuoteWorld(t)
+	a := w.accept(w.quote(defaultTerms))
+	_, err := w.sellers.CreateMeasure(w.ctx, w.suspension())
+	w.must(err)
+	w.must(w.ordering.CancelStorePendingOrders(w.ctx, w.storeID, uuid.NewV7()))
+	if status, state := w.orderStatus(a.OrderNo), w.acceptanceState(a.ID); status != "CANCELLED" || state != "CANCELLED" {
+		t.Fatalf("status=%s state=%s", status, state)
+	}
+}
+
+func (w *quoteWorld) wantAcceptWaitsFor(in procurement.AcceptSellerQuoteInput, hold func(tx context.Context) error) {
+	w.t.Helper()
+	result := make(chan error, 1)
+	finished := false
+	var early error
+	w.must(w.d.InTx(w.ctx, func(tx context.Context) error {
+		if err := hold(tx); err != nil {
+			return err
+		}
+		go func() {
+			_, err := w.procurement.AcceptSellerQuote(w.ctx, in)
+			result <- err
+		}()
+		limit := time.After(10 * time.Second)
+		for {
+			select {
+			case early = <-result:
+				finished = true
+				return nil
+			case <-limit:
+				return errors.New("接受報價沒有進入鎖等待也沒有結束")
+			case <-time.After(20 * time.Millisecond):
+			}
+			var waiting int
+			if err := w.d.Pool().QueryRow(w.ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+				return err
+			}
+			if waiting > 0 {
+				return nil
+			}
+		}
+	}))
+	if finished {
+		w.t.Fatalf("擋接受的 transaction 尚未 commit，接受就結束了：%v", early)
+	}
+	wantReason(w.t, <-result, apperr.ReasonRfqStoreNotOpen)
+	w.wantNothingCreated()
+}
+
+func TestAcceptSellerQuoteWaitsForAConcurrentSuspensionAndThenRejects(t *testing.T) {
+	w := newQuoteWorld(t)
+	w.wantAcceptWaitsFor(w.quote(defaultTerms), func(tx context.Context) error {
+		_, err := w.sellers.CreateMeasure(tx, w.suspension())
+		return err
+	})
+}
+
+func TestAcceptSellerQuoteWaitsForAConcurrentStoreChangeAndThenRejects(t *testing.T) {
+	w := newQuoteWorld(t)
+	w.wantAcceptWaitsFor(w.quote(defaultTerms), func(tx context.Context) error {
+		if _, err := w.d.Conn(tx).Exec(tx, `SELECT 1 FROM seller.stores WHERE store_id = $1 FOR NO KEY UPDATE`, w.storeID); err != nil {
+			return err
+		}
+		_, err := w.d.Conn(tx).Exec(tx, `UPDATE seller.stores SET logo_key = NULL, logo_asset_id = NULL WHERE store_id = $1`, w.storeID)
+		return err
+	})
+}
+
+func TestAcceptSellerQuoteLeavesNoOrderWhenTheAcceptanceIsNotWritten(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	w.exec(`CREATE FUNCTION public.skip_acceptance() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$`)
+	w.exec(`CREATE TRIGGER skip_acceptance BEFORE INSERT ON procurement.buyer_quote_acceptances FOR EACH ROW EXECUTE FUNCTION public.skip_acceptance()`)
+	if _, err := w.procurement.AcceptSellerQuote(w.ctx, in); err == nil {
+		t.Error("接受單沒寫進去要回錯誤")
+	}
+	w.wantNothingCreated()
+}
+
+func TestConcurrentAcceptancesCreateExactlyOneOrder(t *testing.T) {
+	w := newQuoteWorld(t)
+	first := w.quote(defaultTerms)
+	errs := make(chan error, 2)
+	start := make(chan struct{})
+	for range 2 {
+		in := first
+		in.ClientRequestID = uuid.NewV7()
+		go func() {
+			<-start
+			_, err := w.procurement.AcceptSellerQuote(w.ctx, in)
+			errs <- err
+		}()
+	}
+	close(start)
+	var failures []error
+	for range 2 {
+		if err := <-errs; err != nil {
+			failures = append(failures, err)
+		}
+	}
+	if len(failures) != 1 {
+		t.Fatalf("要恰好一個失敗：%v", failures)
+	}
+	wantReason(t, failures[0], apperr.ReasonRfqCheckoutAlreadyActive)
+	if a, o := w.count("procurement.buyer_quote_acceptances"), w.count("ordering.orders"); a != 1 || o != 1 {
+		t.Fatalf("接受單 %d 筆、訂單 %d 筆", a, o)
+	}
+}
+
+func TestPaymentTimeoutReleasesTheQuoteForANewAcceptance(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	a := w.accept(in)
+	w.exec(`UPDATE ordering.orders SET payment_due_at = now() - interval '1 hour' WHERE order_no = $1`, a.OrderNo)
+	w.must(w.ordering.CancelExpiredPayments(w.ctx))
+	if status, state := w.orderStatus(a.OrderNo), w.acceptanceState(a.ID); status != "CANCELLED" || state != "CANCELLED" {
+		t.Fatalf("status=%s state=%s", status, state)
+	}
+	replay := w.accept(in)
+	if !replay.Replayed || replay.OrderNo != a.OrderNo {
+		t.Fatalf("同一個請求回原訂單：%+v", replay)
+	}
+	again := in
+	again.ClientRequestID = uuid.NewV7()
+	b := w.accept(again)
+	if b.OrderNo == a.OrderNo || w.orderStatus(b.OrderNo) != "PENDING_PAYMENT" {
+		t.Fatalf("同一份報價要能再接受：%+v", b)
+	}
+}
+
+func (w *quoteWorld) pay(a procurement.QuoteAcceptance) {
+	w.t.Helper()
+	w.must(w.d.InTx(w.ctx, func(tx context.Context) error {
+		return w.ordering.OnPaymentChanged(tx, paymentSucceeded(a.OrderNo, a.AcceptedDealPrice))
+	}))
+}
+
+func TestPaidQuoteOrderUsesTheQuotedHandlingDaysAndCanShipAndBeCancelledWhenOverdue(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	a := w.accept(in)
+	w.pay(a)
+	var paid, due time.Time
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT paid_at, handling_due_at FROM ordering.orders WHERE order_no = $1`, a.OrderNo).Scan(&paid, &due))
+	var businessDays int
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT count(*) FROM bizcalendar.days WHERE NOT holiday AND day > ($1::timestamptz AT TIME ZONE 'Asia/Taipei')::date AND day <= ($2::timestamptz AT TIME ZONE 'Asia/Taipei')::date`, paid, due).Scan(&businessDays))
+	if businessDays != 3 {
+		t.Fatalf("出貨期限距付款 %d 個營業日，要 3（%s → %s）", businessDays, paid, due)
+	}
+
+	w.exec(`UPDATE ordering.orders SET handling_due_at = now() - interval '1 hour' WHERE order_no = $1`, a.OrderNo)
+	w.must(w.ordering.CancelOverdueUnshipped(w.ctx))
+	if status, state := w.orderStatus(a.OrderNo), w.acceptanceState(a.ID); status != "CANCELLED" || state != "CANCELLED" {
+		t.Fatalf("status=%s state=%s", status, state)
+	}
+
+	again := in
+	again.ClientRequestID = uuid.NewV7()
+	b := w.accept(again)
+	w.pay(b)
+	shipped, err := w.ordering.ShipOrder(w.ctx, ordering.ShipOrderInput{StoreID: w.storeID, OrderNo: b.OrderNo, Carrier: ordering.CarrierBlackCat, TrackingNo: "TRK-QUOTE"})
+	w.must(err)
+	if shipped.Status != ordering.StatusShipped {
+		t.Fatalf("出貨 = %+v", shipped)
+	}
+}
+
+func TestZeroPayableQuoteOrderIsPaidImmediately(t *testing.T) {
+	w := newQuoteWorld(t)
+	a := w.accept(w.quote(quoteTerms{handlingDays: 2}))
+	if a.PaymentDeadline != nil || w.orderStatus(a.OrderNo) != "PAID" {
+		t.Fatalf("0 元單 = %+v %s", a, w.orderStatus(a.OrderNo))
+	}
+	if n := w.count("ordering.orders WHERE order_no = $1 AND paid_at IS NOT NULL AND handling_due_at IS NOT NULL", a.OrderNo); n != 1 {
+		t.Fatal("0 元單要有付款時間與出貨期限")
+	}
+}
+
+type quoteModules struct {
+	accounts    *identity.Module
+	buyers      *buyer.Module
+	sellers     *seller.Module
+	ordering    *ordering.Module
+	procurement *procurement.Module
+}
+
+func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModules {
+	t.Helper()
+	bus := events.NewBus()
+	queue, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	clock := time.Now
+	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	med := media.NewFake()
+	measureLookup := &sellerMeasureLookup{}
+	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
+	audit := adminaudit.New(d, clock)
+	calendar := bizcalendar.New(d, audit)
+	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
+SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
+FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1::date) + interval '2 years - 1 day')::date, '1 day'::interval) AS d
+ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	box := newInbox(d, queue, logger)
+	provider := payment.NewFake()
+	payments, owners := newPayment(d, bus, queue, box, provider, nil, nil, logger)
+	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID, storeLookup.lockNotRetired)
+	sellers := seller.New(seller.Deps{
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, Orders: noOrders{},
+		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
+	})
+	measureLookup.bind(sellers)
+	storeLookup.bind(sellers)
+	owners.bind(sellers)
+	couponModule := newCoupon(d, sellers, buyers, bus)
+	cartModule := newCart(d, catalogModule, sellers, buyers)
+	workspace := &sellerWorkspace{}
+	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, workspace, logger)
+	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
+		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
+	}, rpc.Images{}, logger)
+	workspace.bind(notificationModule)
+	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, buyers, sellers, orderingModule, buyers, bus, logger))
+	events.Subscribe(bus, orderingModule.OnStoreSuspended)
+	subscribeProcurement(bus, d, logger)
+	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule}
+}
+
+func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {
+	return payment.PaymentChanged{
+		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded,
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: orderNo, Amount: amount, Currency: "TWD"}},
+	}
+}

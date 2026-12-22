@@ -466,16 +466,9 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 					orderVoucherID = normIn.VoucherID
 				}
 				payable := max(0, psTx.itemsSubtotal+optTx.Fee-discount)
-				status := model.StatusPendingPayment
-				var paidAt, handlingDueAt *time.Time
-				if payable == 0 {
-					status = model.StatusPaid
-					paidAt = &now
-					due, ok := model.BusinessDayEnd(cal, now, int(quoteTx.HandlingDays))
-					if !ok {
-						return apperr.FailedPrecondition("calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
-					}
-					handlingDueAt = &due
+				status, paidAt, handlingDueAt, err := initialState(cal, now, payable, quoteTx.HandlingDays)
+				if err != nil {
+					return err
 				}
 				created := model.CreatedOrder{
 					OrderID:        orderIDs[i],
@@ -609,6 +602,7 @@ func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUI
 		snap := snaps[it.SkuID]
 		skuID := it.SkuID
 		productID := snap.ProductID
+		unitPrice := snap.Price
 		if err := s.repo.InsertOrderItem(ctx, store.InsertOrderItemParams{
 			ID:           s.d.NewID(),
 			OrderID:      orderID,
@@ -616,7 +610,7 @@ func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUI
 			ProductID:    &productID,
 			ProductTitle: snap.ProductTitle,
 			SkuName:      snap.SkuName,
-			UnitPrice:    snap.Price,
+			UnitPrice:    &unitPrice,
 			Quantity:     pgtype.Numeric{Int: big.NewInt(int64(it.Quantity)), Valid: true},
 			Unit:         nil,
 			LineTotal:    snap.Price * int64(it.Quantity),
@@ -1043,6 +1037,17 @@ func mapCouponReason(r coupon.Reason) error {
 		return apperr.FailedPrecondition("coupon cannot be used for this checkout").WithReason(cr)
 	}
 	return apperr.FailedPrecondition("voucher cannot be applied to this checkout").WithReason(apperr.ReasonCheckoutVoucherUnavailable)
+}
+
+func initialState(cal *bizcalendar.Calendar, now time.Time, payable int64, handlingDays int32) (model.Status, *time.Time, *time.Time, error) {
+	if payable != 0 {
+		return model.StatusPendingPayment, nil, nil, nil
+	}
+	due, ok := model.BusinessDayEnd(cal, now, int(handlingDays))
+	if !ok {
+		return "", nil, nil, apperr.FailedPrecondition("calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+	}
+	return model.StatusPaid, &now, &due, nil
 }
 
 func calendarCovers(cal *bizcalendar.Calendar, from time.Time, handlingDays, transitDaysMax int) bool {

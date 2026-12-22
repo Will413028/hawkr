@@ -72,9 +72,8 @@ function ack(
 		acceptedDealPrice: "18900",
 		currency: "TWD",
 		acceptedAt: "2026-08-22T06:00:00Z",
-		orderProvisioningState: "CREATING_ORDER",
-		orderNo: "",
-		paymentDeadline: "",
+		orderNo: "HK20260822001",
+		paymentDeadline: "2026-08-23T06:00:00Z",
 		replayed: false,
 		...overrides,
 	};
@@ -236,11 +235,7 @@ describe("② 流程進度", () => {
 	it("付款那一步永遠不會標成已完成", () => {
 		mount({
 			counts: { responseCount: 2, shortlistCount: 1, error: null },
-			acceptance: ack({
-				orderProvisioningState: "ORDER_CREATED",
-				orderNo: "HK20260822001",
-				paymentDeadline: "2026-08-23T06:00:00Z",
-			}),
+			acceptance: ack(),
 		});
 		expect(stepStates()[5]).toBe("pending");
 	});
@@ -282,35 +277,15 @@ describe("③ 目前交易真相", () => {
 		expect(screen.getByText("伺服器暫時無法處理，請稍後再試。")).toBeTruthy();
 	});
 
-	it("CREATING_ORDER 只說「建立中」，不得寫成已成交或已下單", () => {
+	it("接受後訂單欄是訂單編號，不得寫成已成交或已下單", () => {
 		mount({
 			counts: { responseCount: 1, shortlistCount: 1, error: null },
 			acceptance: ack(),
 		});
 		expect(truthValue("成交價格")).toBe("NT$18,900");
-		expect(truthValue("訂單")).toBe("建立中");
+		expect(truthValue("訂單")).toBe("HK20260822001");
 		const panel = screen.getByTestId("quote-batch-summary");
 		expect(panel.textContent).not.toMatch(/已成交|已下單/);
-	});
-
-	it("ORDER_CREATED 才出現訂單編號", () => {
-		mount({
-			counts: { responseCount: 1, shortlistCount: 1, error: null },
-			acceptance: ack({
-				orderProvisioningState: "ORDER_CREATED",
-				orderNo: "HK20260822001",
-				paymentDeadline: "2026-08-23T06:00:00Z",
-			}),
-		});
-		expect(truthValue("訂單")).toBe("HK20260822001");
-	});
-
-	it("ORDER_FAILED 說「未建立成功」，不裝作還在建立", () => {
-		mount({
-			counts: { responseCount: 1, shortlistCount: 1, error: null },
-			acceptance: ack({ orderProvisioningState: "ORDER_FAILED" }),
-		});
-		expect(truthValue("訂單")).toBe("未建立成功");
 	});
 
 	it("固定講明參考區間與希望價格都不是成交價格", () => {

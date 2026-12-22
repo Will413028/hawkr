@@ -131,6 +131,31 @@ type ConfirmCheckoutResult struct {
 	PayableTotal int64
 }
 
+type AcceptanceOrderInput struct {
+	AcceptanceID   uuid.UUID
+	BuyerID        int64
+	StoreID        int64
+	Currency       string
+	GoodsAmount    int64
+	TaxAmount      int64
+	ShippingAmount int64
+	DealPrice      int64
+	ReceiverName   string
+	ReceiverPhone  string
+	Destination    postaladdr.Address
+	HandlingDays   int32
+	ProductTitle   string
+	Quantity       string
+	Unit           string
+	AcceptedAt     time.Time
+}
+
+type AcceptanceOrderResult struct {
+	OrderNo       string
+	PayableAmount int64
+	PaymentDueAt  time.Time
+}
+
 type OrderPlaced struct {
 	OrderID       uuid.UUID
 	OrderNo       string

@@ -7,7 +7,6 @@ import {
 	AcceptSellerQuoteResponseSchema,
 	BuyerFacingSellerResponseSchema,
 	ListSellerResponsesResponseSchema,
-	OrderProvisioningState,
 	QuoteAcceptability,
 	SellerResponseType,
 	TaxInclusionBasis,
@@ -203,7 +202,7 @@ describe("接受一個 exact version", () => {
 				sellerResponseId: RESPONSE_ID,
 				sellerResponseVersion: VERSION_ID,
 				acceptedDealPrice: twd(18900),
-				orderProvisioningState: OrderProvisioningState.CREATING_ORDER,
+				orderNo: "HK20260913001",
 			}),
 		);
 		rpc.handlers.acceptSellerQuote = accept;
@@ -221,8 +220,7 @@ describe("接受一個 exact version", () => {
 		if (outcome.ok) {
 			expect(outcome.data).toMatchObject({
 				acceptedDealPrice: "18900",
-				orderProvisioningState: "CREATING_ORDER",
-				orderNo: "",
+				orderNo: "HK20260913001",
 				paymentDeadline: "",
 			});
 		}

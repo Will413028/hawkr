@@ -489,6 +489,14 @@ func ReasonReviewWindowExpired(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已超過評價期限。", Locale: uitext.ZhTW}
 }
 
+func ReasonRfqBuyerInactive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your account cannot place orders right now.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "您的帳號目前無法下單。", Locale: uitext.ZhTW}
+}
+
 func ReasonRfqCheckoutAlreadyActive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -535,6 +543,14 @@ func ReasonRfqResponseExpired(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "This quote has expired and can no longer be accepted.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這份報價已過有效期限，無法接受。", Locale: uitext.ZhTW}
+}
+
+func ReasonRfqStoreNotOpen(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store is not open right now, so the quote cannot be accepted.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這家店目前沒有營業，無法接受報價。", Locale: uitext.ZhTW}
 }
 
 func ReasonRunNotActive(l uitext.Locale) uitext.Message {
@@ -737,6 +753,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonReviewReplyTakenDown(l), true
 	case "REVIEW_WINDOW_EXPIRED":
 		return ReasonReviewWindowExpired(l), true
+	case "RFQ_BUYER_INACTIVE":
+		return ReasonRfqBuyerInactive(l), true
 	case "RFQ_CHECKOUT_ALREADY_ACTIVE":
 		return ReasonRfqCheckoutAlreadyActive(l), true
 	case "RFQ_DECLINED_BY_SELLER":
@@ -749,6 +767,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRfqResponseDeadlinePassed(l), true
 	case "RFQ_RESPONSE_EXPIRED":
 		return ReasonRfqResponseExpired(l), true
+	case "RFQ_STORE_NOT_OPEN":
+		return ReasonRfqStoreNotOpen(l), true
 	case "RUN_NOT_ACTIVE":
 		return ReasonRunNotActive(l), true
 	case "SELF_MESSAGE_NOT_ALLOWED":

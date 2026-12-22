@@ -10,6 +10,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
@@ -172,8 +173,24 @@ type version struct {
 	unitBasis  string
 }
 
+type fakeParties struct{}
+
+func (fakeParties) LockActive(context.Context, int64) error { return nil }
+func (fakeParties) LockOpen(context.Context, int64) error   { return nil }
+
+type fakeOrders struct{ err error }
+
+func (o fakeOrders) CreateFromAcceptance(_ context.Context, in ordering.AcceptanceOrderInput) (ordering.AcceptanceOrderResult, error) {
+	if o.err != nil {
+		return ordering.AcceptanceOrderResult{}, o.err
+	}
+	return ordering.AcceptanceOrderResult{OrderNo: orderNoOf(in.AcceptanceID), PayableAmount: in.DealPrice, PaymentDueAt: in.AcceptedAt.Add(30 * time.Minute)}, nil
+}
+
+func orderNoOf(id uuid.UUID) string { return "O-" + id.String() }
+
 func (f *fixture) service() quote.Service {
-	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Jobs: f.jobs}
+	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Buyers: fakeParties{}, Stores: fakeParties{}, Orders: fakeOrders{}}
 }
 
 func (f *fixture) respond(publication uuid.UUID, storeID int64, versions ...version) uuid.UUID {
@@ -230,23 +247,6 @@ func (f *fixture) count(sql string, args ...any) int {
 		f.t.Fatal(err)
 	}
 	return n
-}
-
-func (f *fixture) provisioningJobs() []string {
-	f.t.Helper()
-	rows, err := f.d.Pool().Query(context.Background(), `SELECT args->>'acceptanceId' FROM river.river_job WHERE kind = $1 ORDER BY id`, quote.OrderProvisioningArgs{}.Kind())
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var id string
-		must(f.t, rows.Scan(&id))
-		out = append(out, id)
-	}
-	must(f.t, rows.Err())
-	return out
 }
 
 func (f *fixture) listIn() quote.ListInput {

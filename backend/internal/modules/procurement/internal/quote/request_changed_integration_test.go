@@ -30,7 +30,7 @@ func (f *fixture) wantOutdated(response uuid.UUID) {
 	}
 	_, err := f.service().Accept(context.Background(), f.acceptIn(response, 1))
 	wantConflict(f.t, err, quote.TargetPublication)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
 func (f *fixture) wantAcceptable(response uuid.UUID) {
@@ -84,7 +84,7 @@ func TestAcceptWaitsForAConcurrentRevisionAndThenRefuses(t *testing.T) {
 	r := f.respond(f.publication, 11, version{goods: 400})
 	err := f.acceptDuringRevision(r, func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(9)) })
 	wantConflict(t, err, quote.TargetPublication)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
 func TestAcceptWaitsForAConcurrentBudgetRevisionAndThenAccepts(t *testing.T) {
@@ -99,11 +99,10 @@ func TestALiveAcceptanceIsReportedBeforeTheChangedRequest(t *testing.T) {
 	other := f.respond(f.publication, 12, version{goods: 500})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(first, 1))
 	must(t, err)
-	f.exec(`UPDATE procurement.buyer_quote_acceptances SET order_provisioning_state = 'ORDER_CREATED', order_no = 'RFQ-1', payment_deadline = $2 WHERE id = $1`, a.ID, start.Add(time.Hour))
 	f.revise(func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(9)) })
 	_, err = f.service().Accept(t.Context(), f.acceptIn(other, 1))
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonRfqCheckoutAlreadyActive || ae.Metadata["orderNo"] != "RFQ-1" {
+	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonRfqCheckoutAlreadyActive || ae.Metadata["orderNo"] != a.OrderNo {
 		t.Fatalf("err = %v", err)
 	}
 	if got := f.acceptability(other); got != model.AcceptabilityIneligible {

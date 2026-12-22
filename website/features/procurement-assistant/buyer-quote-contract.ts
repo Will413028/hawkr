@@ -1,7 +1,6 @@
 import {
 	type AcceptSellerQuoteResponse,
 	QuoteAcceptability as ProtoAcceptability,
-	OrderProvisioningState as ProtoOrderState,
 	type BuyerFacingSellerResponse as ProtoSellerResponse,
 	TaxInclusionBasis as ProtoTaxBasis,
 	SellerResponseStatus,
@@ -194,11 +193,6 @@ export interface BuyerQuoteAcceptanceCommand {
 	expectedSellerFacingHash: string;
 }
 
-export type OrderProvisioningState =
-	| "CREATING_ORDER"
-	| "ORDER_CREATED"
-	| "ORDER_FAILED";
-
 export interface BuyerQuoteAcceptanceResponse {
 	buyerAcceptanceId: string;
 	sellerResponseId: string;
@@ -207,7 +201,6 @@ export interface BuyerQuoteAcceptanceResponse {
 	acceptedDealPrice: string;
 	currency: string;
 	acceptedAt: string;
-	orderProvisioningState: OrderProvisioningState;
 
 	orderNo: string;
 
@@ -225,12 +218,6 @@ export function acceptanceFromProto(
 		acceptedDealPrice: String(minorNumber(res.acceptedDealPrice)),
 		currency: currencyCodeOf(res.acceptedDealPrice),
 		acceptedAt: timestampIso(res.acceptTime),
-		orderProvisioningState:
-			res.orderProvisioningState === ProtoOrderState.ORDER_CREATED
-				? "ORDER_CREATED"
-				: res.orderProvisioningState === ProtoOrderState.ORDER_FAILED
-					? "ORDER_FAILED"
-					: "CREATING_ORDER",
 		orderNo: res.orderNo,
 		paymentDeadline: timestampIso(res.paymentDeadline),
 		replayed: res.replayed,

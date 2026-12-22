@@ -133,6 +133,11 @@ SELECT @id, r.id, @receiver_name::text, @receiver_phone::text, @postal_code::tex
 FROM procurement.requests r
 WHERE r.id = @request_id AND r.buyer_id = @buyer_id;
 
+-- name: GetShipTo :one
+SELECT s.* FROM procurement.request_ship_tos s
+WHERE s.id = @id AND s.request_id = @request_id
+  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = @buyer_id);
+
 -- name: IsShipToErased :one
 SELECT (s.erased_at IS NOT NULL)::boolean AS erased FROM procurement.request_ship_tos s
 WHERE s.id = @id AND s.request_id = @request_id

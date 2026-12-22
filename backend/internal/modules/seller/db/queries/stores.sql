@@ -38,6 +38,12 @@ FROM seller.stores
 WHERE store_id = $1
 FOR NO KEY UPDATE;
 
+-- name: LockStoreShared :one
+SELECT *
+FROM seller.stores
+WHERE store_id = $1
+FOR SHARE;
+
 -- name: LockStoreKeyShare :one
 SELECT *
 FROM seller.stores

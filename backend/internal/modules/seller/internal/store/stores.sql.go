@@ -679,6 +679,53 @@ func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID int64) (SellerS
 	return i, err
 }
 
+const lockStoreShared = `-- name: LockStoreShared :one
+SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+FROM seller.stores
+WHERE store_id = $1
+FOR SHARE
+`
+
+func (q *Queries) LockStoreShared(ctx context.Context, storeID int64) (SellerStore, error) {
+	row := q.db.QueryRow(ctx, lockStoreShared, storeID)
+	var i SellerStore
+	err := row.Scan(
+		&i.StoreID,
+		&i.StoreCode,
+		&i.AccountID,
+		&i.Status,
+		&i.Version,
+		&i.StoreName,
+		&i.Currency,
+		&i.Description,
+		&i.LogoKey,
+		&i.LogoAssetID,
+		&i.CoverKey,
+		&i.CoverAssetID,
+		&i.ContactPhone,
+		&i.ContactName,
+		&i.ContactMobile,
+		&i.SupportEmail,
+		&i.RegionCode,
+		&i.PostalCode,
+		&i.AdministrativeArea,
+		&i.Locality,
+		&i.AddressLine1,
+		&i.AddressLine2,
+		&i.Prize,
+		&i.WebsiteUrl,
+		&i.OnboardingCompleted,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
+		&i.PiiPurgedAt,
+		&i.FirstExposedAt,
+		&i.CurrentClosedAt,
+		&i.RetiredAt,
+	)
+	return i, err
+}
+
 const markPendingDeletion = `-- name: MarkPendingDeletion :exec
 UPDATE seller.stores
 SET status = 'PENDING_DELETION',

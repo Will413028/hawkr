@@ -8,68 +8,56 @@ import (
 	"testing"
 	"time"
 
-	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (f *fixture) noAcceptanceOrJob() {
+func (f *fixture) noAcceptance() {
 	f.t.Helper()
-	if n, j := f.count("procurement.buyer_quote_acceptances"), len(f.provisioningJobs()); n != 0 || j != 0 {
-		f.t.Fatalf("失敗的接受不該留下東西：接受單 %d、job %d", n, j)
+	if n := f.count("procurement.buyer_quote_acceptances"); n != 0 {
+		f.t.Fatalf("失敗的接受不該留下接受單：%d", n)
 	}
 }
 
-func TestAcceptFreezesThePriceAndEnqueuesTheOrderJobInTheSameTransaction(t *testing.T) {
+func TestAcceptFreezesThePriceAndRecordsTheOrderInTheSameTransaction(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, 11, version{goods: 400})
 	in := f.acceptIn(r, 1)
 	a, err := f.service().Accept(t.Context(), in)
 	must(t, err)
-	if a.Replayed || a.SellerResponseID != r || a.Version != 1 || a.AcceptedDealPrice != 415 || !a.AcceptedAt.Equal(start) || a.Provisioning != model.ProvisioningCreating || a.OrderNo != nil || a.PaymentDeadline != nil {
+	if a.Replayed || a.SellerResponseID != r || a.Version != 1 || a.AcceptedDealPrice != 415 || !a.AcceptedAt.Equal(start) || a.OrderNo != orderNoOf(a.ID) || a.PaymentDeadline == nil || !a.PaymentDeadline.Equal(start.Add(30*time.Minute)) {
 		t.Fatalf("回應 = %+v", a)
 	}
 	var goods, shipping, tax, price int64
-	var state, sellerHash, payloadHash string
+	var state, sellerHash, payloadHash, orderNo string
 	var storeID int64
-	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, seller_facing_hash, seller_response_payload_hash, store_id
-		FROM procurement.buyer_quote_acceptances WHERE id = $1`, a.ID).Scan(&goods, &shipping, &tax, &price, &state, &sellerHash, &payloadHash, &storeID))
-	if goods != 400 || shipping != 10 || tax != 5 || price != 415 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != 11 {
-		t.Fatalf("接受單 = %d %d %d %d %s %s %s %d", goods, shipping, tax, price, state, sellerHash, payloadHash, storeID)
-	}
-	if jobs := f.provisioningJobs(); len(jobs) != 1 || jobs[0] != a.ID.String() {
-		t.Fatalf("要恰好一個以接受單 ID 為參數的建單 job：%v", jobs)
-	}
-	var jobID *int64
-	var maxAttempts int
-	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT a.order_job_id, j.max_attempts FROM procurement.buyer_quote_acceptances a
-		JOIN river.river_job j ON j.id = a.order_job_id WHERE a.id = $1`, a.ID).Scan(&jobID, &maxAttempts))
-	if jobID == nil || maxAttempts != quote.OrderMaxAttempts {
-		t.Fatalf("接受單要記下建單 job，且嘗試上限是 %d：job=%v max=%d", quote.OrderMaxAttempts, jobID, maxAttempts)
+	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, seller_facing_hash, seller_response_payload_hash, store_id, order_no
+		FROM procurement.buyer_quote_acceptances WHERE id = $1`, a.ID).Scan(&goods, &shipping, &tax, &price, &state, &sellerHash, &payloadHash, &storeID, &orderNo))
+	if goods != 400 || shipping != 10 || tax != 5 || price != 415 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != 11 || orderNo != a.OrderNo {
+		t.Fatalf("接受單 = %d %d %d %d %s %s %s %d %s", goods, shipping, tax, price, state, sellerHash, payloadHash, storeID, orderNo)
 	}
 }
 
-func TestAcceptReplayReturnsTheFirstAcceptanceWithoutANewRowOrJob(t *testing.T) {
+func TestAcceptReplayReturnsTheFirstAcceptanceAndItsOrderEvenAfterCancellation(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, 11, version{goods: 400})
 	in := f.acceptIn(r, 1)
 	first, err := f.service().Accept(t.Context(), in)
 	must(t, err)
-	f.exec(`UPDATE procurement.buyer_quote_acceptances SET order_provisioning_state = 'ORDER_CREATED', order_no = 'HK1', payment_deadline = $2 WHERE id = $1`, first.ID, start.Add(time.Hour))
+	must(t, f.service().OnOrderCancelled(t.Context(), ordering.OrderCancelled{OrderNo: first.OrderNo}))
 
 	f.now = start.Add(48 * time.Hour)
 	again, err := f.service().Accept(t.Context(), in)
 	must(t, err)
-	if !again.Replayed || again.ID != first.ID || again.Provisioning != model.ProvisioningOrderCreated || again.OrderNo == nil || *again.OrderNo != "HK1" || again.PaymentDeadline == nil {
+	if !again.Replayed || again.ID != first.ID || again.OrderNo != first.OrderNo || again.PaymentDeadline == nil || !again.PaymentDeadline.Equal(*first.PaymentDeadline) {
 		t.Fatalf("重送 = %+v", again)
 	}
-	if f.count("procurement.buyer_quote_acceptances") != 1 || len(f.provisioningJobs()) != 1 {
-		t.Fatal("重送不該多一筆接受單或 job")
+	if f.count("procurement.buyer_quote_acceptances") != 1 {
+		t.Fatal("重送不該多一筆接受單")
 	}
 }
 
@@ -91,7 +79,7 @@ func TestAcceptReplayWithDifferentContentIsRejected(t *testing.T) {
 		_, err := f.service().Accept(t.Context(), changed)
 		wantInvalid(t, err, "client_request_id")
 	}
-	if f.count("procurement.buyer_quote_acceptances") != 1 || len(f.provisioningJobs()) != 1 {
+	if f.count("procurement.buyer_quote_acceptances") != 1 {
 		t.Fatal("內容不同的重送不該寫入")
 	}
 }
@@ -101,7 +89,7 @@ func TestAcceptRejectsAnExpiredVersion(t *testing.T) {
 	r := f.respond(f.publication, 11, version{goods: 400, validUntil: start.Add(-time.Second)})
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	_ = wantPrecondition(t, err, apperr.ReasonRfqResponseExpired)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 	on := f.respond(f.publication, 12, version{goods: 400, validUntil: start})
 	_, err = f.service().Accept(t.Context(), f.acceptIn(on, 1))
 	must(t, err)
@@ -113,7 +101,7 @@ func TestAcceptRejectsAWithdrawnVersion(t *testing.T) {
 	f.exec(`UPDATE procurement.seller_responses SET withdrawn_version = 1, withdrawn_at = $2 WHERE id = $1`, r, start)
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantConflict(t, err, quote.TargetSellerResponse)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
 func TestAcceptRejectsAVersionThatIsNoLongerTheLatest(t *testing.T) {
@@ -121,10 +109,10 @@ func TestAcceptRejectsAVersionThatIsNoLongerTheLatest(t *testing.T) {
 	r := f.respond(f.publication, 11, version{goods: 400}, version{goods: 380})
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantConflict(t, err, quote.TargetSellerResponse)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 	_, err = f.service().Accept(t.Context(), f.acceptIn(r, 3))
 	wantConflict(t, err, quote.TargetSellerResponse)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
 func TestAcceptRejectsWhenTheSellerStoppedWriting(t *testing.T) {
@@ -133,7 +121,7 @@ func TestAcceptRejectsWhenTheSellerStoppedWriting(t *testing.T) {
 	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, r, start)
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	_ = wantPrecondition(t, err, apperr.ReasonRfqDeclinedBySeller)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
 func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
@@ -148,7 +136,7 @@ func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 		}
 		wantConflict(t, err, quote.TargetPublication)
 	}
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 
 	f.revise(func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(5)) })
 	_, newHash := f.publish()
@@ -159,10 +147,10 @@ func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 	in.ExpectedSellerFacingHash = newHash
 	_, err := f.service().Accept(t.Context(), in)
 	wantConflict(t, err, quote.TargetPublication)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 	_, err = f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantConflict(t, err, quote.TargetPublication)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 	f.revise(func(*store.InsertRevisionParams) {})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
@@ -180,24 +168,27 @@ func TestAcceptLiveLockCollisionReportsTheCheckoutAndItsOrder(t *testing.T) {
 
 	_, err = f.service().Accept(t.Context(), f.acceptIn(b, 1))
 	ae := wantPrecondition(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
-	if _, ok := ae.Metadata["orderNo"]; ok {
-		t.Fatalf("訂單還沒建好時沒有 orderNo：%v", ae.Metadata)
-	}
-	f.exec(`UPDATE procurement.buyer_quote_acceptances SET order_provisioning_state = 'ORDER_CREATED', order_no = 'HK9' WHERE id = $1`, first.ID)
-	_, err = f.service().Accept(t.Context(), f.acceptIn(b, 1))
-	ae = wantPrecondition(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
-	if ae.Metadata["orderNo"] != "HK9" {
+	if ae.Metadata["orderNo"] != first.OrderNo {
 		t.Fatalf("orderNo = %v", ae.Metadata)
 	}
-	if f.count("procurement.buyer_quote_acceptances") != 1 || len(f.provisioningJobs()) != 1 {
-		t.Fatal("撞 live 鎖的接受不該留下接受單或 job")
+	if f.count("procurement.buyer_quote_acceptances") != 1 {
+		t.Fatal("撞 live 鎖的接受不該留下接受單")
 	}
 
-	f.exec(`UPDATE procurement.buyer_quote_acceptances SET state = 'ORDER_FAILED', order_provisioning_state = 'ORDER_FAILED', order_no = NULL WHERE id = $1`, first.ID)
-	second, err := f.service().Accept(t.Context(), f.acceptIn(b, 1))
+	must(t, f.service().OnOrderCancelled(t.Context(), ordering.OrderCancelled{OrderNo: "O-someone-else"}))
+	_, err = f.service().Accept(t.Context(), f.acceptIn(b, 1))
+	_ = wantPrecondition(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
+
+	must(t, f.service().OnOrderCancelled(t.Context(), ordering.OrderCancelled{OrderNo: first.OrderNo}))
+	var state string
+	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT state FROM procurement.buyer_quote_acceptances WHERE id = $1`, first.ID).Scan(&state))
+	if state != "CANCELLED" {
+		t.Fatalf("state = %s", state)
+	}
+	second, err := f.service().Accept(t.Context(), f.acceptIn(a, 1))
 	must(t, err)
-	if second.ID == first.ID || len(f.provisioningJobs()) != 2 {
-		t.Fatalf("%+v %v", second, f.provisioningJobs())
+	if second.ID == first.ID || second.OrderNo == first.OrderNo {
+		t.Fatalf("%+v", second)
 	}
 }
 
@@ -219,7 +210,7 @@ func TestAcceptChecksOwnership(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().Accept(t.Context(), f.acceptIn(uuid.NewV7(), 1))
 	wantKind(t, err, apperr.KindNotFound)
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
 func TestAcceptValidatesRequiredInputsBeforeTouchingTheDatabase(t *testing.T) {
@@ -233,41 +224,36 @@ func TestAcceptValidatesRequiredInputsBeforeTouchingTheDatabase(t *testing.T) {
 	in.ExpectedSellerFacingHash = ""
 	_, err := f.service().Accept(t.Context(), in)
 	wantInvalid(t, err, "expected_seller_facing_hash")
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }
 
-type failingJobs struct{}
-
-func (failingJobs) EnqueueJob(context.Context, river.JobArgs, *river.InsertOpts) (int64, error) {
-	return 0, context.DeadlineExceeded
-}
-
-func (failingJobs) CancelJob(context.Context, int64) (rivertype.JobState, bool, error) {
-	return "", false, nil
-}
-
-func TestAcceptRollsBackTheAcceptanceWhenTheJobCannotBeEnqueued(t *testing.T) {
+func TestAcceptRollsBackWhenTheOrderCannotBeCreated(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, 11, version{goods: 400})
 	svc := f.service()
-	svc.Jobs = failingJobs{}
-	_, err := svc.Accept(t.Context(), f.acceptIn(r, 1))
-	if err == nil {
-		t.Fatal("job 排不進去要回錯誤")
+	svc.Orders = fakeOrders{err: context.DeadlineExceeded}
+	if _, err := svc.Accept(t.Context(), f.acceptIn(r, 1)); err == nil {
+		t.Fatal("建單失敗要回錯誤")
 	}
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 	if _, err := f.service().Accept(t.Context(), f.acceptIn(r, 1)); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestAcceptRequiresTheJobQueue(t *testing.T) {
+func TestAcceptRequiresItsPorts(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, 11, version{goods: 400})
-	svc := f.service()
-	svc.Jobs = nil
-	if _, err := svc.Accept(t.Context(), f.acceptIn(r, 1)); err == nil {
-		t.Fatal("沒有 job 佇列是組裝錯誤")
+	for name, strip := range map[string]func(*quote.Service){
+		"buyers": func(s *quote.Service) { s.Buyers = nil },
+		"stores": func(s *quote.Service) { s.Stores = nil },
+		"orders": func(s *quote.Service) { s.Orders = nil },
+	} {
+		svc := f.service()
+		strip(&svc)
+		if _, err := svc.Accept(t.Context(), f.acceptIn(r, 1)); err == nil {
+			t.Fatalf("少了 %s 是組裝錯誤", name)
+		}
 	}
-	f.noAcceptanceOrJob()
+	f.noAcceptance()
 }

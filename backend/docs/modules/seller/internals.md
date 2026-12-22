@@ -35,6 +35,7 @@
 
 - `seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store (store_id bigint)`：已退場（`retired_at` 不為空：第一段清理完成、`StoreRetired` 已發）的店家，不含只是 CLOSED、還可以恢復營業的店；退場不可逆，列永久保留，沒有時間參數。給 im、crm 的讀取過濾；函式會被內聯（沒有 Function Scan）。守門：`TestRetiredStoresAndLockNotRetired`、`TestPubRetiredStoresIsInlined`。
 - `LockNotRetired(ctx, storeID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（`LockStoreKeyShare`）確認店家尚未退場，營運中、關店、等待刪除都放行，已退場與不存在回 NotFound，沒有 transaction 時回錯誤。不重用 `stint.Lock`（`FOR NO KEY UPDATE`，對 CLOSED 回 NotFound，語意是「寫入需要店家營運中」）。第一段清理的 `RetireDueStores` 是 `FOR UPDATE SKIP LOCKED`，正被守門鎖住的店這一輪被跳過、下一輪再退場（`TestLockNotRetiredSkipsTheStoreInRetireBatch`）。
+- `LockOpen(ctx, storeID)`：procurement 接受報價的寫入守門。在呼叫方的 transaction 內以 `FOR SHARE`（`LockStoreShared`）鎖店家列，再確認店家此刻營業中（與店卡 OPEN 同一判定），否則回 FAILED_PRECONDITION；沒有 transaction 時回錯誤。用 `FOR SHARE` 是要擋住 `FOR NO KEY UPDATE` 的店家資料寫入（`LockNotRetired` 的 `FOR KEY SHARE` 擋不住）。
 
 - `seller.pub_review_items(at timestamptz) RETURNS SETOF seller.pub_review_item (kind, item_id, 對象的鍵, store_id, store_name, start_at, due_at)`：`at` 這一刻營運要處理的全部待辦（10 種，都有期限），是 10 支 `review_<種類>(at)` 的 `UNION ALL`，成員、開始與期限的規則只在那些函式。`reviewqueue` 模組讀它排序分頁（`due_at, start_at, kind, item_id` 的 keyset），沒有排序保證；`at` 由呼叫方傳入。`TestPubReviewItemsIsTheUnionOfTheReviewFunctions` 鎖住它等於逐支函式的集合。
 

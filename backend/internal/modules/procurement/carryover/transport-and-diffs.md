@@ -6,7 +6,7 @@
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| 認證與身分（method policy、metadata 注入身分，M2） | 兩個進程之間要信任邊界 | 否：單體內 session 就是身分 | 入口層從 session 取身分，模組公開 API 收 `buyer.ID`、`store.ID` | Connect interceptor 宣告買家與賣家方法的權限（買家 service 帳號沒有買家角色回 `PERMISSION_DENIED`，不屬於呼叫者的需求、對話、run 回 `NOT_FOUND`，見 proto 檔頭）；買家面的 store 查詢一律帶 `buyer_id` 條件（`GetRequestForBuyer`、`GetRunForBuyer`、`GetPublication`、`ListRevisions` 等；沒有 `buyer_id` 欄的子表經父表 join 或 EXISTS，`ClaimApprovalForExecute` 另檢查 `expires_at`）。免 `buyer_id` 的只有系統內部與賣家面：`MarkOrderCreated`、`MarkOrderFailed`（建單 worker 以 job 引數的接受單 id 定位，買家關閉後接受單的 `buyer_id` 會是 NULL）、`MarkInviteSent`、`MarkInviteFailed`（發送 worker 以邀請 id 定位）、`MarkApprovalSucceeded`（`(id, version, state)` 已是 CAS，擁有者在 `ClaimApprovalForExecute` 驗過；帶 `buyer_id` 的話，BuyerDeleted 把它設 NULL 後核准會卡在 EXECUTING）、`InsertInvite`、`InsertSellerResponse`、`GetSellerResponse`（賣家面，以 `store_id` 定位；A9-3c 起加賣家身分條件）。BuyerDeleted 之後 `buyer_id` 為 NULL，現有的 `GetPublication` 等買家面查詢讀不到已發布的詢價，賣家與系統目前沒有可讀 publication 的查詢：A9-3c 加賣家面查詢（以 invite 的 `store_id` 限定） |
+| 認證與身分（method policy、metadata 注入身分，M2） | 兩個進程之間要信任邊界 | 否：單體內 session 就是身分 | 入口層從 session 取身分，模組公開 API 收 `buyer.ID`、`store.ID` | Connect interceptor 宣告買家與賣家方法的權限（買家 service 帳號沒有買家角色回 `PERMISSION_DENIED`，不屬於呼叫者的需求、對話、run 回 `NOT_FOUND`，見 proto 檔頭）；買家面的 store 查詢一律帶 `buyer_id` 條件（`GetRequestForBuyer`、`GetRunForBuyer`、`GetPublication`、`ListRevisions` 等；沒有 `buyer_id` 欄的子表經父表 join 或 EXISTS，`ClaimApprovalForExecute` 另檢查 `expires_at`）。免 `buyer_id` 的只有系統內部與賣家面：`CancelAcceptanceByOrderNo`（訂單取消事件以 `order_no` 定位，買家關閉後接受單的 `buyer_id` 會是 NULL）、`MarkInviteSent`、`MarkInviteFailed`（發送 worker 以邀請 id 定位）、`MarkApprovalSucceeded`（`(id, version, state)` 已是 CAS，擁有者在 `ClaimApprovalForExecute` 驗過；帶 `buyer_id` 的話，BuyerDeleted 把它設 NULL 後核准會卡在 EXECUTING）、`InsertInvite`、`InsertSellerResponse`、`GetSellerResponse`（賣家面，以 `store_id` 定位；A9-3c 起加賣家身分條件）。BuyerDeleted 之後 `buyer_id` 為 NULL，現有的 `GetPublication` 等買家面查詢讀不到已發布的詢價，賣家與系統目前沒有可讀 publication 的查詢：A9-3c 加賣家面查詢（以 invite 的 `store_id` 限定） |
 | 錯誤（bizcode 加 CodeMeta，M18） | 舊 REST 契約 | 否 | `ErrorReason` 加 Go 型別 | 全部轉 `ErrorReason`；3b、3c 補註冊表測試 |
 | 分頁 | 清單有大小上限 | 成立：`ListConversations` 現有 `page_size` 上限、賣家與買家清單依契約 | keyset 分頁 | `ListConversations` 以 `(updated_at, id)` 排序、`LIMIT`（3b 定 keyset 游標）；其餘清單依 proto |
 | 串流與逾時（舊 SSE 加 120 秒單輪上限） | 單體不限串流總時長 | 部分：website 經 Vercel rewrite 上限 120 秒 | server streaming 在 100 秒正常結束，client 以游標續看 | A9-D4、A9-D12：`SubmitTurn` unary、`WatchRun` 單一訂閱；3b 實作，單輪上限 120 秒由單體自己設 |
@@ -14,7 +14,7 @@
 | 限流與配額 | 保護 LLM 成本 | 成立 | 計數器加條件 UPDATE | A9-D9：`usage` 一列計數器；每位買家同時進行的輪次等記憶體上限（A9-D18 是助理的）採購的另訂，3b 定 |
 | 快取 | 分類樹讀取成本 | 成立 | TTL | 見 B8 列（`resolver.TreeTTL`） |
 | trace | 跨程序追蹤 | 否：單體 | 單一 trace | `agent_run_events.trace_id` 不建（沒有讀取者，3b 若要再補） |
-| 下游呼叫的逾時與重試 | 外部 provider 要有 deadline | 成立 | 明確 timeout、retry | LLM 走 `internal/platform/llm`（M6）；分類樹讀取 `LoadTimeout`；ordering 建單的 River job 退避與重試用盡（轉 `ORDER_FAILED`）在 3c |
+| 下游呼叫的逾時與重試 | 外部 provider 要有 deadline | 成立 | 明確 timeout、retry | LLM 走 `internal/platform/llm`（M6）；分類樹讀取 `LoadTimeout`；ordering 在單體內同 transaction 呼叫，沒有逾時與重試（B8 步驟 6a3） |
 
 ## 詢價發布鏈的沿用盤點（A9-3b-3c，A9-D31 Q3–Q6）
 
@@ -77,7 +77,7 @@
 |---|---|---|---|---|
 | 讀取詳情時建回價身分列（舊 `ensureIdentity`） | 之後的寫入需要列 | 否：契約標 NO_SIDE_EFFECTS，列只有寫入需要 | 第一次寫入才建（`EnsureSellerResponse` 從邀請列 SELECT，只有被邀請的店插得進去） | 讀取不建列（`TestReadsCreateNoRows`）；Decline 也走同一條 |
 | 回價身分列的列版本 CAS（舊 `seller_responses.version`） | 串行賣家與買家的寫入 | 否：新 schema 沒有該欄 | `SELECT … FOR UPDATE` 鎖身分列，與 `AcceptSellerQuote` 的 `LockSellerResponseForBuyer` 鎖同一列 | 寫入先鎖店家列（`LockNotRetired`）再鎖身分列（seller 在 procurement 之下）；`TestSubmitAndAcceptSerializeOnTheResponseRow` |
-| 「已停止寫入」的儲存狀態（舊 `PUBLICATION_CLOSED`、`OTHER_WON`） | 有寫入者 | 否（S6 只留 `DECLINED`） | 由列推導，不存 | 已婉拒、需求有 ACTIVE 接受單、買家已刪（發布列 `buyer_id` 為 NULL）、`response_deadline` 已過（台北時區當日結束）、需求在發布後已變更（`rfq.RequestChanged`）；婉拒本身不受後四者限制；建單失敗解除 live 鎖後重新可寫（A9-D45(3)）。已知：不同店之間沒有互鎖，另一家店在接受提交的同時改價，改價版本會成為沒有讀取者的版本，無害 |
+| 「已停止寫入」的儲存狀態（舊 `PUBLICATION_CLOSED`、`OTHER_WON`） | 有寫入者 | 否（S6 只留 `DECLINED`） | 由列推導，不存 | 已婉拒、需求有 ACTIVE 接受單、買家已刪（發布列 `buyer_id` 為 NULL）、`response_deadline` 已過（台北時區當日結束）、需求在發布後已變更（`rfq.RequestChanged`）；婉拒本身不受後四者限制；訂單取消解除 live 鎖後重新可寫（A9-D45(3)）。已知：不同店之間沒有互鎖，另一家店在接受提交的同時改價，改價版本會成為沒有讀取者的版本，無害 |
 | 撤回與婉拒的 command 表（`reason_code` 存在 command 列） | 冪等與稽核 | 否（S4） | 目標狀態的方法，`reason_code` 存在身分列 | `withdrawn_reason_code`、`write_closed_reason_code`（去頭尾空白、最多 64 字、空字串存 NULL，登記在 `trimmedColumns`）；`withdrawn_version` 是單值：版本 1 撤回後送出版本 2 再撤回，版本 1 顯示 SUPERSEDED，買家端只看目前版本，不處理 |
 | 版本表的 `outside_buyer_requested_range` 欄 | 讀取時用 | 否：買家端與賣家端都對核准區間現算（A9-D35(2)） | 不存 | 欄位刪除（migration `procurement_seller_side`）；賣家回應的 `outside_buyer_requested_range` 由 `quote.OutsideRange` 算 |
 | 草稿 JSONB 無上限 | 形狀不固定 | 部分：形狀不固定，但大小必須有界 | 文字欄沿用正式回價的字數上限，整份 jsonb 文字 ≤ 16 KiB（只有 DB CHECK 量，違規對成 INVALID_ARGUMENT／`Draft`；Go 序列化與 jsonb 文字的位元組數不同，不在 Go 重算） | `NormalizeDraft` 去頭尾空白、驗列舉、負數與處理天數值域；`handling_days`（工作日，1–30）在 proto 是 `optional`，草稿可不填、正式送出必填 |
@@ -91,17 +91,12 @@
 | 機制 | 必要條件 | 今天是否成立 | 從零設計 | 結論 |
 |---|---|---|---|---|
 | 發布時不查封鎖與營業中（舊服務沒有這個檢查，新行為） | 搜尋時過濾過的候選，到發布之間不會變 | 否：預覽與執行之間可以隔 24 小時，店家可能封鎖買家或打烊 | 同意物件凍結受眾，執行時重驗受眾仍可發布；失敗不透露誰封鎖 | `rfq.Service.Blocks`、`Open`（重用 `candidate` 的兩個 port，分批由根套件的 `blockingStores`、`openStores` 做）；預覽與執行都查，任何一家不合整筆 VERSION_CONFLICT（`candidate_set`），訊息與候選集失效相同；讀取失敗不放行；沒給 port 發布回組裝錯誤 |
-| 舊建單 outbox（`order_provisioning_outbox`，`pkg/outbox.Worker`，5 次、退避 1 分到 1 小時） | 要可靠呼叫 ordering | 否：單體規則 4、5 | River job 在 tx 外呼叫 | `provisioning.Worker`（kind `procurement.order_provisioning`），`quote.OrderMaxAttempts` 5 次，退避用 River 預設（推論，未量測）；`Accept` 同 tx 排入並記下 `order_job_id` |
-| `acceptance_id` 當 ordering 的冪等鍵（Java `orders.acceptance_id BIGINT`，A9-D45(1)） | Java 側以 BIGINT 唯一索引去重 | 成立到 ordering 搬進單體（B8） | ordering 在單體內就直接用接受單的 UUID | `buyer_quote_acceptances.order_ref BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE`，只用在 `CreateRfqOrder`，隨 B8 刪欄；舊值域是 TSID（約 10^17），identity 從 1 起，並行期不撞鍵（推論） |
-| 用盡重試後 outbox 列轉 failed 的 `OnTerminalFailed` hook（RETRY_EXHAUSTED） | 要有人把接受單標失敗 | 成立；單體的 `platform/jobs` 沒有 discard hook | 在 worker 內判斷最後一次嘗試，另有對帳保底 | `Work` 在 `Attempt >= MaxAttempts` 且錯誤是暫時性時先 `MarkOrderFailed`（解除 live 鎖）再回錯；關機取消不標失敗；標記本身失敗時留給 `provisioning.Reconciler` |
-| 建單 job 死了的保底（舊服務靠 outbox claim lease 重領） | job 可能被丟棄、取消、救援丟棄，或 worker 沒標就結束 | 成立（A9-D22 同類） | 對帳掃 CREATING_ORDER，以 job 狀態判斷 | `provisioning.Reconciler`（每分鐘）：job 已 discarded、cancelled、completed 卻沒收尾或不存在，標 `ORDER_JOB_LOST`；為此需要 `order_job_id`（同 `agent_runs.job_id`）；每筆在持有接受單 advisory lock（`pg_try_advisory_xact_lock`，`TryLockOrderProvisioning`）的 transaction 內呼叫 ordering 並記下結果，必要條件：對帳可能重疊（多 pod、上一輪還在跑），沒有鎖時一個記下訂單、另一個把同一筆標成失敗；拿不到鎖就略過；代價：外部呼叫期間佔一條連線，由唯一的週期 job 限制成一條；沒有專屬的鎖競爭測試 |
-| 回應分類：500 可重試，`FulfillmentCommerceModelUnknown`、`PlatformCollectionNotConfigured` 分成別的原因，其餘終態 | lane 與平台代收設定由 ordering 回報 | 部分：WISH_POOL 刪除後只剩平台 lane（A9-D44），單體不依賴 `go-pkg` 的 bizcode | 只分成功、可重試、終態；原因細節留在 log | `provisioning.Classify`：500 與傳輸錯誤重試，其餘非 0 碼與「成功卻缺訂單號或付款期限」終態 `ORDER_SERVICE_REJECTED`；9504、9505 不再單獨成因（原因不對外顯示，`order_failure_reason` 沒有讀取者，細節在 log） |
-| 品名取自確認快照的 canonical payload（`ComposeRfqOrderLineName`） | 快照存在 | 否（A9-D35 刪快照） | 由需求版本與被接受的報價版本組出 | `GetOrderBasis` 取需求版本的品項（解析標籤優先）、報價版本的數量（`trim_scale` 去尾零）與單位，`provisioning.ItemName`；組不出是終態 `ITEM_NAME_UNAVAILABLE`，不用 sentinel |
-| 外部 lane 的結算店（`PROCUREMENT_SETTLEMENT_STORE_ID`）與 lane 分歧 | 站外業者 | 否（A9-D1、A9-D44 刪） | 賣方就是被接受的店 | 不搬；`CreateRfqOrder` 的 lane 固定 `PLATFORM`（`internal/app` 轉接） |
-| 買家已刪時的建單 | 舊服務的讀取一律帶買家範圍 | 否：BuyerDeleted 後 `buyer_id` 為 NULL（S10） | 沒有買家就不建單 | 直接標 `BUYER_DELETED`、不呼叫 ordering |
-| 並行期單一生效者 | 舊 ai-service 到 A9-6 仍處理建單 | 已結束：A9-6 刪除舊服務與它的路由 | 同 | 單體是建單與邀請事件唯一的生效者：`internal/app` 的 `assembleWorkerGraph` 登記 `Module.AddOrderWorkers` 與 `OrderPeriodicJobs`，並以 `procurementOrders` 提供 `Deps.Orders`（`TestWorkerAssemblyRegistersRiverKindsPeriodicsAndDistinctConsumers` 透過 River client 驗證實際 job kinds），serve 與 worker 訂閱 `RfqPublished` 的 relay、worker 登記 relay 與補掃（`TestProductionLifecycleEventsRespectLockOrder`） |
-
-標失敗之前再呼叫一次（A9-D45(1) 補充，Will 2026-11-24）：最後一次嘗試與 reconciler 在標 `ORDER_FAILED` 之前，先用同一個 `order_ref` 再呼叫一次 `CreateRfqOrder`；舊 order-service 對 `acceptanceId` 冪等（`OrderService.createRfqOrder` 回既有訂單），所以回應遺失而單已建好時取回訂單、標 `ORDER_CREATED`，不再有「標失敗後買家再接受而多一張訂單」。再呼叫仍失敗才標失敗（最後一次嘗試 `RETRY_EXHAUSTED`、reconciler `ORDER_JOB_LOST`）。回 `replayed` 時以 `GetOrderForAfterSales` 核對買家與店家：`order_ref` 從 1 起算，可能撞上舊 `orders.acceptance_id` 的別人的單，不符就標 `ORDER_SERVICE_REJECTED` 並以 error 記錄；買家與店家都相同但屬於別張單的撞號無法由回應判斷（`TestProvisionRejectsAReplayedOrderOfAnotherBuyerOrStore`、`TestLastAttemptRecallRecoversAnOrderWhoseResponseWasLost`、`TestReconcilerRecallsOrderingBeforeMarkingFailed`）。
+| 舊建單 outbox、River 建單 job、重試分類與對帳保底（`order_provisioning_outbox`、`OnTerminalFailed`） | 接受與建單分屬兩個 transaction | 否：ordering 在單體內（B8） | 接受與建單同一個 transaction，失敗整筆回滾 | `quote.Service.Accept` 呼叫 `ordering.CreateFromAcceptance`；沒有建單 job、`order_ref`、`order_job_id`、失敗狀態（`TestAcceptRollsBackWhenTheOrderCannotBeCreated`、`TestAcceptSellerQuoteLeavesNoOrderWhenTheAcceptanceIsNotWritten`） |
+| 建單失敗解除 live 鎖 | 買家要能在成交落空後再接受 | 成立，來源改成訂單取消 | 訂閱訂單取消事件 | `OnOrderCancelled` 把接受單改 `CANCELLED`（`TestPaymentTimeoutReleasesTheQuoteForANewAcceptance`） |
+| 品名取自確認快照的 canonical payload（`ComposeRfqOrderLineName`） | 快照存在 | 否（A9-D35 刪快照） | 明細分欄存品名、數量、單位 | 品名是需求版本的解析標籤（沒有時用品項），數量與單位取被接受的報價版本 |
+| 外部 lane 的結算店（`PROCUREMENT_SETTLEMENT_STORE_ID`）與 lane 分歧 | 站外業者 | 否（A9-D1、A9-D44 刪） | 賣方就是被接受的店 | 不搬 |
+| 買家已刪或停用時的建單 | 舊服務的讀取一律帶買家範圍 | 成立 | 下單前鎖買家 | 接受時 `buyer.LockActive`，失敗回 `RFQ_BUYER_INACTIVE` |
+| 並行期單一生效者 | 舊 ai-service 到 A9-6 仍處理建單 | 已結束 | 同 | 建單只在單體的接受 transaction；serve 與 worker 訂閱 `OrderCancelled` 與 `RfqPublished` 的 relay（`TestProductionLifecycleEventsRespectLockOrder`） |
 
 ## 與 ai-service 的差異
 
@@ -119,7 +114,7 @@
 - 版本祖先（A9-D33(3)）：`parent_revision_id` 是內容祖先而不是被取代者；Rewind 的新版（來源 REWIND）內容同目標版、祖先是目標版（git 在舊 commit 上開分支、LangGraph time travel），不重新啟用舊版；取代順序由 `revision_no` 與現行表示。目標沿祖先鏈計算：最近一個改動該格的版本的祖先，所以再倒回同一格會繼續往前退。沒有可倒回的內容回 FAILED_PRECONDITION，不加 ErrorReason。
 - SubmitAnswer 只收確定性回答（A9-D33(1)）：選項、數量、略過、對到唯一末層的品項文字；提問卡與中斷永遠由 run 擁有（業界：LangGraph interrupt、OpenAI `required_action` 屬於 run／thread）。UNIT、ITEM_DISAMBIGUATION、ITEM_RESOLUTION 不是回答的欄位。
 - 詢價：核准、發布無 hash 與快照複本、無 `candidate_set_policy_version`、`price_preview_version`；核准存 `candidate_set_id`（A9-D35，`ON DELETE SET NULL`）；沒有確認快照與價格預覽兩張表（A9-D35）；hash 由 Go 重算，S3、S5；接受單無 `version`、`request_hash`、`lane`。
-- 狀態值收斂（S6）：發布 `PUBLISHED`；`write_closed_reason` 只有 `DECLINED`；接受單 `state` 為 `ACTIVE`、`ORDER_FAILED`（新增，A9-D19 修訂：建單失敗解除 live 鎖）；邀請沒有投遞狀態欄位（A8-3f，D30）。proto `PublicationState` 刪 `SUPERSEDED`、`CANCELLED`。
+- 狀態值收斂（S6）：發布 `PUBLISHED`；`write_closed_reason` 只有 `DECLINED`；接受單 `state` 為 `ACTIVE`、`CANCELLED`（訂單取消解除 live 鎖）；邀請沒有投遞狀態欄位（A8-3f，D30）。proto `PublicationState` 刪 `SUPERSEDED`、`CANCELLED`。
 - 回價：版本無驗證欄位與 hash 複本；賣家回價身分列無 `buyer_id`、`version`；品相欄位（品級、檢驗備註）已換成選填 `spec_note`（A9-D44）；`conversion_basis` 仍是契約欄位。
 - run：無 `controller_kind`、`version`、`domain_ref_type`、`domain_ref_id`（改 typed 外鍵）；`agent_run_inputs` 無 `retention_class`、`input_schema_version`，買家原文是具名欄位；`agent_run_events` 主鍵改 `(run_id, seq)`、無 `schema_version`、`trace_id`；`agent_run_interrupts` 無 `expires_at`、`response_schema_version`（3b 確認是否有寫入者）、`run_artifacts` 無 `domain_ref_*`、`updated_at`。
 - 額度：`usage.usage_count` 改名 `used`，條件 UPDATE，無預約表（A9-D9）。只有 TURN 扣額度，`agent_runs.quota_period_start` 可為 NULL，退款只在非 NULL 時做（A9-D24(3)）。

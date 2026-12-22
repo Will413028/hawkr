@@ -129,7 +129,7 @@ func acceptanceParams(c chain, buyerID int64, acceptanceID, clientRequest uuid.U
 	return store.InsertAcceptanceParams{
 		ID: acceptanceID, BuyerID: &buyerID, RequestID: c.request, PublicationID: c.publication, SellerResponseID: c.sellerResponse, SellerResponseVersion: 1,
 		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100, TaxAmount: 50,
-		AcceptedDealPrice: 1150, ClientRequestID: clientRequest, Now: epoch,
+		AcceptedDealPrice: 1150, ClientRequestID: clientRequest, OrderNo: "O-" + acceptanceID.String(), PaymentDeadline: epoch, Now: epoch,
 	}
 }
 
@@ -356,12 +356,6 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if got, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: c.request, BuyerID: &c.buyer}); err != nil || got.ID != c.acceptance {
 		t.Fatalf("GetLiveAcceptance = %+v, %v", got, err)
 	}
-	if n, err := q.MarkOrderCreated(ctx, store.MarkOrderCreatedParams{ID: c.acceptance, OrderNo: ptr("O1"), PaymentDeadline: &epoch, Now: epoch}); err != nil || n != 1 {
-		t.Fatalf("MarkOrderCreated n=%d err=%v", n, err)
-	}
-	if n, _ := q.MarkOrderFailed(ctx, store.MarkOrderFailedParams{ID: c.acceptance, Reason: ptr("X"), Now: epoch}); n != 0 {
-		t.Fatal("已建單的接受單不能再標建單失敗")
-	}
 	run, err := q.GetRunForBuyer(ctx, store.GetRunForBuyerParams{ID: c.run, BuyerID: c.buyer})
 	if err != nil || run.Status != "QUEUED" || run.RunType != "TURN" {
 		t.Fatalf("GetRunForBuyer = %+v, %v", run, err)
@@ -387,23 +381,19 @@ func TestLiveLockOnlyBlocksActiveAcceptances(t *testing.T) {
 	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, second, id())); err != nil || n != 0 {
 		t.Fatalf("已有 ACTIVE 接受單時第二份要被擋：n=%d err=%v", n, err)
 	}
-	if n, err := q.MarkOrderFailed(ctx, store.MarkOrderFailedParams{ID: c.acceptance, Reason: ptr("RETRY_EXHAUSTED"), Now: epoch}); err != nil || n != 1 {
-		t.Fatalf("MarkOrderFailed n=%d err=%v", n, err)
+	if n, err := q.CancelAcceptanceByOrderNo(ctx, store.CancelAcceptanceByOrderNoParams{OrderNo: "O-" + c.acceptance.String(), Now: epoch}); err != nil || n != 1 {
+		t.Fatalf("CancelAcceptanceByOrderNo n=%d err=%v", n, err)
 	}
-	var state, provisioning string
-	if err := d.Pool().QueryRow(ctx, `SELECT state, order_provisioning_state FROM procurement.buyer_quote_acceptances WHERE id = $1`, c.acceptance).Scan(&state, &provisioning); err != nil {
-		t.Fatal(err)
-	}
-	if state != "ORDER_FAILED" || provisioning != "ORDER_FAILED" {
-		t.Fatalf("state=%s provisioning=%s", state, provisioning)
+	if n, err := q.CancelAcceptanceByOrderNo(ctx, store.CancelAcceptanceByOrderNoParams{OrderNo: "O-" + c.acceptance.String(), Now: epoch}); err != nil || n != 0 {
+		t.Fatalf("已取消的接受單不再更新 n=%d err=%v", n, err)
 	}
 	if _, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: c.request, BuyerID: &c.buyer}); !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("建單失敗後沒有 live 接受單：%v", err)
+		t.Fatalf("訂單取消後沒有 live 接受單：%v", err)
 	}
 	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, second, id())); err != nil || n != 1 {
 		t.Fatalf("解除鎖後買家可以再接受：n=%d err=%v", n, err)
 	}
-	for _, bad := range []string{"CANCELLED", "EXPIRED", "PAYMENT_FINALIZED"} {
+	for _, bad := range []string{"ORDER_FAILED", "EXPIRED", "PAYMENT_FINALIZED"} {
 		if _, err := d.Pool().Exec(ctx, `UPDATE procurement.buyer_quote_acceptances SET state = $1 WHERE id = $2`, bad, second); err == nil {
 			t.Errorf("state %s 沒有寫入者，CHECK 應該擋下", bad)
 		}

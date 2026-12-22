@@ -12,6 +12,24 @@ import (
 	"uuid"
 )
 
+const cancelAcceptanceByOrderNo = `-- name: CancelAcceptanceByOrderNo :execrows
+UPDATE procurement.buyer_quote_acceptances SET state = 'CANCELLED', updated_at = $1
+WHERE order_no = $2 AND state = 'ACTIVE'
+`
+
+type CancelAcceptanceByOrderNoParams struct {
+	Now     time.Time
+	OrderNo string
+}
+
+func (q *Queries) CancelAcceptanceByOrderNo(ctx context.Context, arg CancelAcceptanceByOrderNoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelAcceptanceByOrderNo, arg.Now, arg.OrderNo)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimApprovalForExecute = `-- name: ClaimApprovalForExecute :one
 UPDATE procurement.rfq_publication_approvals
 SET state = 'EXECUTING', version = version + 1, updated_at = $1
@@ -58,7 +76,7 @@ func (q *Queries) ClaimApprovalForExecute(ctx context.Context, arg ClaimApproval
 }
 
 const getAcceptanceByClientRequest = `-- name: GetAcceptanceByClientRequest :one
-SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_provisioning_state, order_failure_reason, order_no, payment_deadline, order_ref, order_job_id, client_request_id, accepted_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2
+SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2
 `
 
 type GetAcceptanceByClientRequestParams struct {
@@ -85,12 +103,8 @@ func (q *Queries) GetAcceptanceByClientRequest(ctx context.Context, arg GetAccep
 		&i.TaxAmount,
 		&i.AcceptedDealPrice,
 		&i.State,
-		&i.OrderProvisioningState,
-		&i.OrderFailureReason,
 		&i.OrderNo,
 		&i.PaymentDeadline,
-		&i.OrderRef,
-		&i.OrderJobID,
 		&i.ClientRequestID,
 		&i.AcceptedAt,
 		&i.CreatedAt,
@@ -285,7 +299,7 @@ func (q *Queries) GetLatestPublicationByRequest(ctx context.Context, arg GetLate
 }
 
 const getLiveAcceptance = `-- name: GetLiveAcceptance :one
-SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_provisioning_state, order_failure_reason, order_no, payment_deadline, order_ref, order_job_id, client_request_id, accepted_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND buyer_id = $2 AND state = 'ACTIVE'
+SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND buyer_id = $2 AND state = 'ACTIVE'
 `
 
 type GetLiveAcceptanceParams struct {
@@ -312,66 +326,12 @@ func (q *Queries) GetLiveAcceptance(ctx context.Context, arg GetLiveAcceptancePa
 		&i.TaxAmount,
 		&i.AcceptedDealPrice,
 		&i.State,
-		&i.OrderProvisioningState,
-		&i.OrderFailureReason,
 		&i.OrderNo,
 		&i.PaymentDeadline,
-		&i.OrderRef,
-		&i.OrderJobID,
 		&i.ClientRequestID,
 		&i.AcceptedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const getOrderBasis = `-- name: GetOrderBasis :one
-SELECT a.id, a.buyer_id, a.store_id, a.goods_amount, a.shipping_amount, a.tax_amount, a.accepted_deal_price,
-    a.order_provisioning_state, a.order_ref,
-    rev.item, rev.item_resolution_label,
-    trim_scale(v.offered_quantity)::text AS offered_quantity, v.offered_quantity_unit
-FROM procurement.buyer_quote_acceptances a
-JOIN procurement.rfq_publications p ON p.id = a.publication_id
-JOIN procurement.rfq_publication_approvals ap ON ap.id = p.approval_id
-JOIN procurement.request_revisions rev ON rev.id = ap.request_revision_id
-JOIN procurement.seller_response_versions v ON v.seller_response_id = a.seller_response_id AND v.version = a.seller_response_version
-WHERE a.id = $1
-`
-
-type GetOrderBasisRow struct {
-	ID                     uuid.UUID
-	BuyerID                *int64
-	StoreID                int64
-	GoodsAmount            int64
-	ShippingAmount         int64
-	TaxAmount              int64
-	AcceptedDealPrice      int64
-	OrderProvisioningState string
-	OrderRef               int64
-	Item                   *string
-	ItemResolutionLabel    *string
-	OfferedQuantity        string
-	OfferedQuantityUnit    string
-}
-
-func (q *Queries) GetOrderBasis(ctx context.Context, id uuid.UUID) (GetOrderBasisRow, error) {
-	row := q.db.QueryRow(ctx, getOrderBasis, id)
-	var i GetOrderBasisRow
-	err := row.Scan(
-		&i.ID,
-		&i.BuyerID,
-		&i.StoreID,
-		&i.GoodsAmount,
-		&i.ShippingAmount,
-		&i.TaxAmount,
-		&i.AcceptedDealPrice,
-		&i.OrderProvisioningState,
-		&i.OrderRef,
-		&i.Item,
-		&i.ItemResolutionLabel,
-		&i.OfferedQuantity,
-		&i.OfferedQuantityUnit,
 	)
 	return i, err
 }
@@ -470,11 +430,11 @@ const insertAcceptance = `-- name: InsertAcceptance :execrows
 INSERT INTO procurement.buyer_quote_acceptances (
     id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
     seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price,
-    client_request_id, accepted_at, created_at, updated_at)
+    client_request_id, order_no, payment_deadline, accepted_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $16, $16)
+    $15, $16, $17, $18, $18, $18)
 ON CONFLICT DO NOTHING
 `
 
@@ -494,6 +454,8 @@ type InsertAcceptanceParams struct {
 	TaxAmount                 int64
 	AcceptedDealPrice         int64
 	ClientRequestID           uuid.UUID
+	OrderNo                   string
+	PaymentDeadline           time.Time
 	Now                       time.Time
 }
 
@@ -514,6 +476,8 @@ func (q *Queries) InsertAcceptance(ctx context.Context, arg InsertAcceptancePara
 		arg.TaxAmount,
 		arg.AcceptedDealPrice,
 		arg.ClientRequestID,
+		arg.OrderNo,
+		arg.PaymentDeadline,
 		arg.Now,
 	)
 	if err != nil {
@@ -705,37 +669,6 @@ func (q *Queries) ListApprovalRecipients(ctx context.Context, arg ListApprovalRe
 	return items, nil
 }
 
-const listCreatingOrderIDsAfter = `-- name: ListCreatingOrderIDsAfter :many
-SELECT id FROM procurement.buyer_quote_acceptances
-WHERE order_provisioning_state = 'CREATING_ORDER' AND id > $1
-ORDER BY id LIMIT $2
-`
-
-type ListCreatingOrderIDsAfterParams struct {
-	After uuid.UUID
-	Batch int32
-}
-
-func (q *Queries) ListCreatingOrderIDsAfter(ctx context.Context, arg ListCreatingOrderIDsAfterParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listCreatingOrderIDsAfter, arg.After, arg.Batch)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listInvites = `-- name: ListInvites :many
 SELECT i.id, i.publication_id, i.position, i.store_id, i.created_at, i.updated_at FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
@@ -775,23 +708,6 @@ func (q *Queries) ListInvites(ctx context.Context, arg ListInvitesParams) ([]Pro
 	return items, nil
 }
 
-const lockCreatingAcceptance = `-- name: LockCreatingAcceptance :one
-SELECT id, order_job_id FROM procurement.buyer_quote_acceptances
-WHERE id = $1 AND order_provisioning_state = 'CREATING_ORDER' FOR UPDATE
-`
-
-type LockCreatingAcceptanceRow struct {
-	ID         uuid.UUID
-	OrderJobID *int64
-}
-
-func (q *Queries) LockCreatingAcceptance(ctx context.Context, id uuid.UUID) (LockCreatingAcceptanceRow, error) {
-	row := q.db.QueryRow(ctx, lockCreatingAcceptance, id)
-	var i LockCreatingAcceptanceRow
-	err := row.Scan(&i.ID, &i.OrderJobID)
-	return i, err
-}
-
 const markApprovalSucceeded = `-- name: MarkApprovalSucceeded :execrows
 UPDATE procurement.rfq_publication_approvals
 SET state = 'SUCCEEDED', version = version + 1, updated_at = $1
@@ -810,75 +726,4 @@ func (q *Queries) MarkApprovalSucceeded(ctx context.Context, arg MarkApprovalSuc
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const markOrderCreated = `-- name: MarkOrderCreated :execrows
-UPDATE procurement.buyer_quote_acceptances
-SET order_provisioning_state = 'ORDER_CREATED', order_no = $1, payment_deadline = $2, updated_at = $3
-WHERE id = $4 AND order_provisioning_state = 'CREATING_ORDER'
-`
-
-type MarkOrderCreatedParams struct {
-	OrderNo         *string
-	PaymentDeadline *time.Time
-	Now             time.Time
-	ID              uuid.UUID
-}
-
-func (q *Queries) MarkOrderCreated(ctx context.Context, arg MarkOrderCreatedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markOrderCreated,
-		arg.OrderNo,
-		arg.PaymentDeadline,
-		arg.Now,
-		arg.ID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const markOrderFailed = `-- name: MarkOrderFailed :execrows
-UPDATE procurement.buyer_quote_acceptances
-SET state = 'ORDER_FAILED', order_provisioning_state = 'ORDER_FAILED', order_failure_reason = $1, updated_at = $2
-WHERE id = $3 AND order_provisioning_state = 'CREATING_ORDER'
-`
-
-type MarkOrderFailedParams struct {
-	Reason *string
-	Now    time.Time
-	ID     uuid.UUID
-}
-
-func (q *Queries) MarkOrderFailed(ctx context.Context, arg MarkOrderFailedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markOrderFailed, arg.Reason, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const setAcceptanceOrderJob = `-- name: SetAcceptanceOrderJob :exec
-UPDATE procurement.buyer_quote_acceptances SET order_job_id = $1 WHERE id = $2
-`
-
-type SetAcceptanceOrderJobParams struct {
-	JobID *int64
-	ID    uuid.UUID
-}
-
-func (q *Queries) SetAcceptanceOrderJob(ctx context.Context, arg SetAcceptanceOrderJobParams) error {
-	_, err := q.db.Exec(ctx, setAcceptanceOrderJob, arg.JobID, arg.ID)
-	return err
-}
-
-const tryLockOrderProvisioning = `-- name: TryLockOrderProvisioning :one
-SELECT pg_try_advisory_xact_lock(hashtextextended('procurement.order_provisioning:' || $1::uuid::text, 0))::boolean AS locked
-`
-
-func (q *Queries) TryLockOrderProvisioning(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, tryLockOrderProvisioning, id)
-	var locked bool
-	err := row.Scan(&locked)
-	return locked, err
 }

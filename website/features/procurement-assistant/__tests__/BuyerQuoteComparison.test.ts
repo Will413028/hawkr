@@ -111,9 +111,8 @@ function ack(
 		acceptedDealPrice: "18900",
 		currency: "TWD",
 		acceptedAt: "2026-09-13T03:00:00Z",
-		orderProvisioningState: "CREATING_ORDER",
-		orderNo: "",
-		paymentDeadline: "",
+		orderNo: "HK20260913001",
+		paymentDeadline: "2026-09-14T03:00:00Z",
 		replayed: false,
 		...overrides,
 	};
@@ -397,45 +396,64 @@ describe("接受成功之後的狀態", () => {
 		expect(text).not.toContain("訂單成立");
 	});
 
-	it("CREATING_ORDER 只說訂單正在建立，沒有訂單編號與付款按鈕", async () => {
+	it("接受成功就顯示訂單編號、付款期限與付款入口", async () => {
 		renderPanel();
 		await acceptFirst();
-		await screen.findByRole("status");
-		expect(screen.getByText(/正在建立待付款訂單/)).toBeTruthy();
-		expect(screen.queryByText("訂單編號")).toBeNull();
-		expect(screen.queryByRole("link", { name: "前往付款" })).toBeNull();
-	});
-
-	it("ORDER_CREATED 才出現訂單編號、付款期限與付款入口", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: true as const,
-			data: ack({
-				orderProvisioningState: "ORDER_CREATED",
-				orderNo: "HK20260913001",
-				paymentDeadline: "2026-09-14T03:00:00Z",
-			}),
-		})) as AcceptHandler;
-		renderPanel({ onAcceptQuote });
-		await acceptFirst();
 		expect(await screen.findByText("HK20260913001")).toBeTruthy();
+		expect(
+			screen.getByText("待付款訂單已建立，請在期限前完成付款。"),
+		).toBeTruthy();
 		expect(screen.getByText("付款期限")).toBeTruthy();
 		expect(
 			screen.getByRole("link", { name: "前往付款" }).getAttribute("href"),
 		).toBe("/account/orders/HK20260913001");
 	});
 
-	it("ORDER_FAILED 說明價格仍然凍結，但不宣稱訂單已建立", async () => {
+	it("0 元訂單說明不需付款，只給查看訂單的入口", async () => {
 		const onAcceptQuote = vi.fn(async () => ({
 			ok: true as const,
-			data: ack({ orderProvisioningState: "ORDER_FAILED" }),
+			data: ack({ acceptedDealPrice: "0", paymentDeadline: "" }),
 		})) as AcceptHandler;
 		renderPanel({ onAcceptQuote });
 		await acceptFirst();
-		expect(await screen.findByText(/待付款訂單沒有建立成功/)).toBeTruthy();
+		expect(await screen.findByText("HK20260913001")).toBeTruthy();
+		expect(screen.getByText("訂單已成立，不需付款。")).toBeTruthy();
+		expect(screen.queryByText(/尚未付款|待付款/)).toBeNull();
+		expect(screen.queryByRole("link", { name: "前往付款" })).toBeNull();
 		expect(
-			screen.getByText("已接受這個報價版本，成交價格已凍結，尚未付款"),
-		).toBeTruthy();
-		expect(screen.queryByText("訂單編號")).toBeNull();
+			screen.getByRole("link", { name: "查看訂單" }).getAttribute("href"),
+		).toBe("/account/orders/HK20260913001");
+		expect(screen.queryByText("付款期限")).toBeNull();
+		expect(screen.getByRole("status").textContent).not.toMatch(
+			/Invalid Date|NaN/,
+		);
+	});
+
+	it("重新掛載後再次接受同一版本，用新的 client_request_id", async () => {
+		const onAcceptQuote = vi.fn(async () => ({
+			ok: true as const,
+			data: ack(),
+		}));
+		let counter = 0;
+		const createClientRequestId = () => {
+			counter += 1;
+			return `bqa-key-${counter}`;
+		};
+		renderPanel({ onAcceptQuote, createClientRequestId });
+		await acceptFirst();
+		await screen.findByRole("status");
+		cleanup();
+		renderPanel({ onAcceptQuote, createClientRequestId });
+		await acceptFirst();
+		await screen.findByRole("status");
+		expect(
+			onAcceptQuote.mock.calls.map(
+				(call) => (call as unknown[] as BuyerQuoteAcceptanceCommand[])[0],
+			),
+		).toMatchObject([
+			{ clientRequestId: "bqa-key-1" },
+			{ clientRequestId: "bqa-key-2" },
+		]);
 	});
 
 	it("replayed 講明沒有建立第二筆", async () => {

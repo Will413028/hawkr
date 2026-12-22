@@ -69,7 +69,7 @@ CREATE TABLE procurement.request_revisions (
     ),
     CONSTRAINT request_revisions_item_check CHECK (char_length(item) >= 1 AND char_length(item) <= 200 AND item !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_resolution_label_check CHECK (char_length(item_resolution_label) >= 1 AND char_length(item_resolution_label) <= 200 AND item_resolution_label !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT request_revisions_unit_check CHECK (char_length(unit) >= 1 AND char_length(unit) <= 40 AND unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT request_revisions_unit_check CHECK (char_length(unit) >= 1 AND char_length(unit) <= 32 AND unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_packaging_check CHECK (char_length(packaging) >= 1 AND char_length(packaging) <= 200 AND packaging !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_destination_check CHECK (
         (region_code IS NULL) = (ship_to_id IS NULL)
@@ -313,8 +313,8 @@ CREATE TABLE procurement.seller_response_versions (
     CONSTRAINT seller_response_versions_spec_note_check CHECK (char_length(spec_note) <= 1000 AND spec_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT seller_response_versions_terms_check CHECK (char_length(terms_note) <= 1000 AND terms_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT seller_response_versions_deviation_check CHECK (char_length(deviation_disclosure) <= 1000 AND deviation_disclosure !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_unit_basis_unit_check CHECK (char_length(unit_basis_unit) >= 1 AND char_length(unit_basis_unit) <= 40 AND unit_basis_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_offered_unit_check CHECK (char_length(offered_quantity_unit) >= 1 AND char_length(offered_quantity_unit) <= 40 AND offered_quantity_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT seller_response_versions_unit_basis_unit_check CHECK (char_length(unit_basis_unit) >= 1 AND char_length(unit_basis_unit) <= 32 AND unit_basis_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT seller_response_versions_offered_unit_check CHECK (char_length(offered_quantity_unit) >= 1 AND char_length(offered_quantity_unit) <= 32 AND offered_quantity_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT seller_response_versions_conversion_basis_check CHECK (char_length(conversion_basis) <= 500 AND conversion_basis !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
 );
 CREATE UNIQUE INDEX seller_response_versions_version ON procurement.seller_response_versions (seller_response_id, version);
@@ -358,12 +358,8 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     tax_amount BIGINT NOT NULL,
     accepted_deal_price BIGINT NOT NULL,
     state TEXT NOT NULL DEFAULT 'ACTIVE',
-    order_provisioning_state TEXT NOT NULL DEFAULT 'CREATING_ORDER',
-    order_failure_reason TEXT,
-    order_no TEXT,
-    payment_deadline TIMESTAMPTZ,
-    order_ref BIGINT NOT NULL GENERATED ALWAYS AS IDENTITY UNIQUE,
-    order_job_id BIGINT,
+    order_no TEXT NOT NULL,
+    payment_deadline TIMESTAMPTZ NOT NULL,
     client_request_id UUID NOT NULL,
     accepted_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
@@ -371,19 +367,15 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     CONSTRAINT buyer_quote_acceptances_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT buyer_quote_acceptances_version_check CHECK (seller_response_version >= 1),
     CONSTRAINT buyer_quote_acceptances_store_check CHECK (store_id > 0),
-    CONSTRAINT buyer_quote_acceptances_state_check CHECK (state IN ('ACTIVE', 'ORDER_FAILED')),
-    CONSTRAINT buyer_quote_acceptances_provisioning_check CHECK (order_provisioning_state IN ('CREATING_ORDER', 'ORDER_CREATED', 'ORDER_FAILED')),
-    CONSTRAINT buyer_quote_acceptances_failed_check CHECK ((state = 'ORDER_FAILED') = (order_provisioning_state = 'ORDER_FAILED')),
-    CONSTRAINT buyer_quote_acceptances_order_no_check CHECK ((order_provisioning_state = 'ORDER_CREATED') = (order_no IS NOT NULL)),
+    CONSTRAINT buyer_quote_acceptances_state_check CHECK (state IN ('ACTIVE', 'CANCELLED')),
     CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0 AND tax_amount >= 0),
     CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount + tax_amount)
 );
 CREATE UNIQUE INDEX buyer_quote_acceptances_idempotency ON procurement.buyer_quote_acceptances (buyer_id, client_request_id);
 CREATE UNIQUE INDEX buyer_quote_acceptances_live ON procurement.buyer_quote_acceptances (request_id) WHERE state = 'ACTIVE';
-CREATE UNIQUE INDEX buyer_quote_acceptances_order_no ON procurement.buyer_quote_acceptances (order_no) WHERE order_no IS NOT NULL;
+CREATE UNIQUE INDEX buyer_quote_acceptances_order_no ON procurement.buyer_quote_acceptances (order_no);
 CREATE INDEX buyer_quote_acceptances_response ON procurement.buyer_quote_acceptances (seller_response_id, seller_response_version);
-CREATE INDEX buyer_quote_acceptances_creating ON procurement.buyer_quote_acceptances (id) WHERE order_provisioning_state = 'CREATING_ORDER';
 
 CREATE TABLE procurement.agent_runs (
     id UUID PRIMARY KEY,

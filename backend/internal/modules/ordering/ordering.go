@@ -117,6 +117,8 @@ type (
 	PreviewCheckoutResult  = model.PreviewCheckoutResult
 	ConfirmCheckoutInput   = model.ConfirmCheckoutInput
 	CreatedOrder           = model.CreatedOrder
+	AcceptanceOrderInput   = model.AcceptanceOrderInput
+	AcceptanceOrderResult  = model.AcceptanceOrderResult
 	ConfirmCheckoutResult  = model.ConfirmCheckoutResult
 	OrderPlaced            = model.OrderPlaced
 	OrderPaid              = model.OrderPaid
@@ -318,6 +320,10 @@ func (m *Module) PreviewCheckout(ctx context.Context, in PreviewCheckoutInput) (
 
 func (m *Module) ConfirmCheckout(ctx context.Context, in ConfirmCheckoutInput) (ConfirmCheckoutResult, error) {
 	return m.checkout.Confirm(ctx, in)
+}
+
+func (m *Module) CreateFromAcceptance(ctx context.Context, in AcceptanceOrderInput) (AcceptanceOrderResult, error) {
+	return m.checkout.CreateFromAcceptance(ctx, in)
 }
 
 func (m *Module) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {

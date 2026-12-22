@@ -11,7 +11,7 @@ const (
 	MaxTermsNoteRunes           = 1000
 	MaxDeviationDisclosureRunes = 1000
 	MaxConversionBasisRunes     = 500
-	MaxQuoteUnitRunes           = 40
+	MaxQuoteUnitRunes           = 32
 	MaxQuantityTextRunes        = 32
 	MaxReasonCodeRunes          = 64
 	MinHandlingDays             = 1

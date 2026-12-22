@@ -70,11 +70,11 @@ SELECT * FROM procurement.seller_responses WHERE publication_id = @publication_i
 INSERT INTO procurement.buyer_quote_acceptances (
     id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
     seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price,
-    client_request_id, accepted_at, created_at, updated_at)
+    client_request_id, order_no, payment_deadline, accepted_at, created_at, updated_at)
 VALUES (
     @id, @buyer_id, @request_id, @publication_id, @seller_response_id, @seller_response_version, @seller_response_payload_hash,
     @seller_facing_hash, @store_id, @currency, @goods_amount, @shipping_amount, @tax_amount, @accepted_deal_price,
-    @client_request_id, @now, @now, @now)
+    @client_request_id, @order_no, @payment_deadline, @now, @now, @now)
 ON CONFLICT DO NOTHING;
 
 -- name: GetAcceptanceByClientRequest :one
@@ -83,15 +83,9 @@ SELECT * FROM procurement.buyer_quote_acceptances WHERE buyer_id = @buyer_id AND
 -- name: GetLiveAcceptance :one
 SELECT * FROM procurement.buyer_quote_acceptances WHERE request_id = @request_id AND buyer_id = @buyer_id AND state = 'ACTIVE';
 
--- name: MarkOrderCreated :execrows
-UPDATE procurement.buyer_quote_acceptances
-SET order_provisioning_state = 'ORDER_CREATED', order_no = @order_no, payment_deadline = @payment_deadline, updated_at = @now
-WHERE id = @id AND order_provisioning_state = 'CREATING_ORDER';
-
--- name: MarkOrderFailed :execrows
-UPDATE procurement.buyer_quote_acceptances
-SET state = 'ORDER_FAILED', order_provisioning_state = 'ORDER_FAILED', order_failure_reason = @reason, updated_at = @now
-WHERE id = @id AND order_provisioning_state = 'CREATING_ORDER';
+-- name: CancelAcceptanceByOrderNo :execrows
+UPDATE procurement.buyer_quote_acceptances SET state = 'CANCELLED', updated_at = @now
+WHERE order_no = @order_no AND state = 'ACTIVE';
 
 -- name: GetLatestPendingApprovalByRequest :one
 SELECT * FROM procurement.rfq_publication_approvals
@@ -107,30 +101,3 @@ JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
 WHERE p.request_id = @request_id AND p.buyer_id = @buyer_id
 ORDER BY p.published_at DESC, p.id DESC
 LIMIT 1;
-
--- name: SetAcceptanceOrderJob :exec
-UPDATE procurement.buyer_quote_acceptances SET order_job_id = @job_id WHERE id = @id;
-
--- name: GetOrderBasis :one
-SELECT a.id, a.buyer_id, a.store_id, a.goods_amount, a.shipping_amount, a.tax_amount, a.accepted_deal_price,
-    a.order_provisioning_state, a.order_ref,
-    rev.item, rev.item_resolution_label,
-    trim_scale(v.offered_quantity)::text AS offered_quantity, v.offered_quantity_unit
-FROM procurement.buyer_quote_acceptances a
-JOIN procurement.rfq_publications p ON p.id = a.publication_id
-JOIN procurement.rfq_publication_approvals ap ON ap.id = p.approval_id
-JOIN procurement.request_revisions rev ON rev.id = ap.request_revision_id
-JOIN procurement.seller_response_versions v ON v.seller_response_id = a.seller_response_id AND v.version = a.seller_response_version
-WHERE a.id = @id;
-
--- name: ListCreatingOrderIDsAfter :many
-SELECT id FROM procurement.buyer_quote_acceptances
-WHERE order_provisioning_state = 'CREATING_ORDER' AND id > @after
-ORDER BY id LIMIT @batch;
-
--- name: LockCreatingAcceptance :one
-SELECT id, order_job_id FROM procurement.buyer_quote_acceptances
-WHERE id = @id AND order_provisioning_state = 'CREATING_ORDER' FOR UPDATE;
-
--- name: TryLockOrderProvisioning :one
-SELECT pg_try_advisory_xact_lock(hashtextextended('procurement.order_provisioning:' || sqlc.arg(id)::uuid::text, 0))::boolean AS locked;

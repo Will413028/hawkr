@@ -118,9 +118,8 @@ function ack(
 		acceptedDealPrice: "18900",
 		currency: "TWD",
 		acceptedAt: "2026-09-13T06:00:00Z",
-		orderProvisioningState: "CREATING_ORDER",
-		orderNo: "",
-		paymentDeadline: "",
+		orderNo: "HK20260913001",
+		paymentDeadline: "2026-09-14T03:00:00Z",
 		replayed: false,
 		...overrides,
 	};
@@ -201,7 +200,7 @@ describe("BuyerQuoteComparison", () => {
 			.toBeVisible();
 	});
 
-	it("confirms before accepting and freezes the price without a payment link", async () => {
+	it("confirms before accepting and freezes the price", async () => {
 		const { props } = setup({ responses: [response()] });
 		await userEvent.click(acceptButton());
 		const confirm = confirmButton();
@@ -215,10 +214,13 @@ describe("BuyerQuoteComparison", () => {
 				}),
 			)
 			.toBeVisible();
-		await expect.element(page.getByText(/正在建立待付款訂單/)).toBeVisible();
 		await expect
-			.element(page.getByRole("link", { name: "前往付款", exact: true }))
-			.not.toBeInTheDocument();
+			.element(
+				page.getByText("待付款訂單已建立，請在期限前完成付款。", {
+					exact: true,
+				}),
+			)
+			.toBeVisible();
 		expect(props.onAcceptQuote).toHaveBeenCalledOnce();
 		const command = vi.mocked(props.onAcceptQuote).mock.calls[0][0];
 		expect(Object.keys(command).sort()).toEqual([
@@ -258,16 +260,12 @@ describe("BuyerQuoteComparison", () => {
 			.not.toBeInTheDocument();
 	});
 
-	it("shows the payment link only after the order is created", async () => {
+	it("shows the order number and payment link after accepting", async () => {
 		setup({
 			responses: [response()],
 			onAcceptQuote: vi.fn(async () => ({
 				ok: true as const,
-				data: ack({
-					orderProvisioningState: "ORDER_CREATED",
-					orderNo: "HK20260913001",
-					paymentDeadline: "2026-09-14T03:00:00Z",
-				}),
+				data: ack(),
 			})),
 		});
 		await userEvent.click(acceptButton());

@@ -1,6 +1,7 @@
 package quote
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math/big"
@@ -8,11 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -28,19 +28,25 @@ const (
 	TargetPublication    = "publication"
 )
 
+type Buyers interface {
+	LockActive(ctx context.Context, buyerID int64) error
+}
+
+type Stores interface {
+	LockOpen(ctx context.Context, storeID int64) error
+}
+
+type Orders interface {
+	CreateFromAcceptance(ctx context.Context, in ordering.AcceptanceOrderInput) (ordering.AcceptanceOrderResult, error)
+}
+
 type Service struct {
-	DB   *db.DB
-	Now  func() time.Time
-	Jobs run.JobQueue
+	DB     *db.DB
+	Now    func() time.Time
+	Buyers Buyers
+	Stores Stores
+	Orders Orders
 }
-
-type OrderProvisioningArgs struct {
-	AcceptanceID uuid.UUID `json:"acceptanceId"`
-}
-
-const OrderMaxAttempts = 5
-
-func (OrderProvisioningArgs) Kind() string { return "procurement.order_provisioning" }
 
 func VersionConflict(msg, target string) error {
 	return apperr.VersionConflict("%s", msg).WithMetadata("conflictTarget", target)

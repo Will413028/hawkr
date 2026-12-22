@@ -218,9 +218,9 @@ func TestShortlistMethodsEchoTheVersionAndReportPresence(t *testing.T) {
 
 func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	m := &fakeModule{}
-	order, deadline := "HK1", rfqTime.Add(24*time.Hour)
+	deadline := rfqTime.Add(24 * time.Hour)
 	m.quote.accepted = procurement.QuoteAcceptance{
-		ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, Provisioning: procurement.ProvisioningOrderCreated, OrderNo: &order, PaymentDeadline: &deadline, Replayed: true,
+		ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, OrderNo: "HK1", PaymentDeadline: &deadline, Replayed: true,
 	}
 	c := setup(t, m)
 	req := &pb.AcceptSellerQuoteRequest{RequestId: goodID, ClientRequestId: goodID, SellerResponseId: goodID, ExpectedSellerResponseVersion: "2", ExpectedSellerFacingHash: "h"}
@@ -234,14 +234,14 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	}
 	r := res.Msg
 	if r.GetBuyerAcceptanceId() != rfqID.String() || r.GetSellerResponseVersion() != "2" || r.GetAcceptedDealPrice().GetUnits() != 1050 || r.GetAcceptedDealPrice().GetCurrencyCode() != "TWD" || !r.GetReplayed() || r.GetOrderNo() != "HK1" ||
-		r.GetOrderProvisioningState() != pb.OrderProvisioningState_ORDER_PROVISIONING_STATE_ORDER_CREATED || r.GetPaymentDeadline() == nil || r.GetAcceptTime() == nil {
+		r.GetPaymentDeadline() == nil || r.GetAcceptTime() == nil {
 		t.Fatalf("回應 = %+v", r)
 	}
 
-	m.quote.accepted = procurement.QuoteAcceptance{ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", Provisioning: procurement.ProvisioningCreating, AcceptedAt: rfqTime}
+	m.quote.accepted = procurement.QuoteAcceptance{ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", OrderNo: "HK2", AcceptedAt: rfqTime}
 	res, err = c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))
-	if err != nil || res.Msg.GetOrderNo() != "" || res.Msg.GetPaymentDeadline() != nil || res.Msg.GetReplayed() {
-		t.Fatalf("建單前沒有 order_no 與 payment_deadline：%+v %v", res, err)
+	if err != nil || res.Msg.GetOrderNo() != "HK2" || res.Msg.GetPaymentDeadline() != nil || res.Msg.GetReplayed() {
+		t.Fatalf("應付 0 元沒有 payment_deadline：%+v %v", res, err)
 	}
 
 	for name, c2 := range map[string]struct {

@@ -52,16 +52,6 @@ type AcceptFlow =
 			error: BuyerQuoteFailure;
 	  };
 
-const ORDER_PROVISIONING_COPY: Record<
-	BuyerQuoteAcceptanceResponse["orderProvisioningState"],
-	string
-> = {
-	CREATING_ORDER: "正在建立待付款訂單，完成後這裡會出現訂單編號與付款期限。",
-	ORDER_CREATED: "待付款訂單已建立，請在期限前完成付款。",
-	ORDER_FAILED:
-		"待付款訂單沒有建立成功。成交價格仍然凍結，這筆接受不會消失；請重新整理查看最新狀態。",
-};
-
 function responseKey(
 	response: Pick<
 		BuyerFacingSellerResponse,
@@ -267,8 +257,14 @@ export default function BuyerQuoteComparison({
 
 			{accepted ? (
 				<div className={styles.accepted} role="status">
-					<strong>{QUOTE_ACCEPTED_HEADLINE}</strong>
-					<p>{ORDER_PROVISIONING_COPY[accepted.orderProvisioningState]}</p>
+					{accepted.paymentDeadline ? (
+						<>
+							<strong>{QUOTE_ACCEPTED_HEADLINE}</strong>
+							<p>{"待付款訂單已建立，請在期限前完成付款。"}</p>
+						</>
+					) : (
+						<strong>{t("acceptedNothingToPay")}</strong>
+					)}
 					<dl>
 						<div>
 							<dt>接受的版本</dt>
@@ -284,12 +280,10 @@ export default function BuyerQuoteComparison({
 							<dt>接受時間</dt>
 							<dd>{taipeiOrDash(accepted.acceptedAt)}</dd>
 						</div>
-						{accepted.orderNo ? (
-							<div>
-								<dt>訂單編號</dt>
-								<dd>{accepted.orderNo}</dd>
-							</div>
-						) : null}
+						<div>
+							<dt>訂單編號</dt>
+							<dd>{accepted.orderNo}</dd>
+						</div>
 						{accepted.paymentDeadline ? (
 							<div>
 								<dt>付款期限</dt>
@@ -300,11 +294,9 @@ export default function BuyerQuoteComparison({
 					{accepted.replayed ? (
 						<p>{"這次是同一筆接受的重試結果，沒有建立第二筆。"}</p>
 					) : null}
-					{accepted.orderNo ? (
-						<Button href={`/account/orders/${accepted.orderNo}`}>
-							前往付款
-						</Button>
-					) : null}
+					<Button href={`/account/orders/${accepted.orderNo}`}>
+						{accepted.paymentDeadline ? "前往付款" : t("viewOrder")}
+					</Button>
 				</div>
 			) : null}
 

@@ -114,7 +114,7 @@ service BuyerProcurementAppService {
   // DeleteShortlistEntry 把賣家回價從入圍清單移除（以回價為單位，不看請求帶的版本）；回被移除那一筆掛的版本，不在清單時回請求帶的版本，present 都是 false。
   rpc DeleteShortlistEntry(DeleteShortlistEntryRequest) returns (DeleteShortlistEntryResponse);
 
-  // AcceptSellerQuote 接受賣家回價的指定版本並凍結成交價，隨後建立待付款訂單。報價已改版、已撤回回 ABORTED，
+  // AcceptSellerQuote 接受賣家回價的指定版本並凍結成交價，同時建立訂單。報價已改版、已撤回回 ABORTED，
   // conflictTarget 是 seller_response；報價已過有效期回 FAILED_PRECONDITION，reason 是 RFQ_RESPONSE_EXPIRED；
   // 同一張需求已有進行中的成交回 FAILED_PRECONDITION，reason 是 RFQ_CHECKOUT_ALREADY_ACTIVE（metadata 的 orderNo 是
   // 既有訂單，買家去付款，不是重新接受）。
@@ -382,17 +382,6 @@ enum QuoteAcceptability {
   // 不符合接受條件（例如這張需求已成交）。
   QUOTE_ACCEPTABILITY_INELIGIBLE = 5;
   QUOTE_ACCEPTABILITY_REQUEST_CHANGED = 6;
-}
-
-// OrderProvisioningState 是接受報價之後建立訂單的進度。
-enum OrderProvisioningState {
-  ORDER_PROVISIONING_STATE_UNSPECIFIED = 0;
-  // 已接受、價格已凍結、尚未付款，訂單建立中。
-  ORDER_PROVISIONING_STATE_CREATING_ORDER = 1;
-  // 訂單已建立，order_no 與 payment_deadline 有值。
-  ORDER_PROVISIONING_STATE_ORDER_CREATED = 2;
-  // 建立失敗，由平台前滾或補償；接受本身仍成立。
-  ORDER_PROVISIONING_STATE_ORDER_FAILED = 3;
 }
 
 // CancelDisposition 是取消命令的結果。
@@ -1020,10 +1009,9 @@ message AcceptSellerQuoteResponse {
   // 成交價；來源只有被接受的那一版。
   google.type.Money accepted_deal_price = 4;
   google.protobuf.Timestamp accept_time = 5;
-  OrderProvisioningState order_provisioning_state = 6;
-  // 訂單建立之前是空字串。
+  reserved 6;
+  reserved "order_provisioning_state";
   string order_no = 7;
-  // 訂單建立之前不設。
   optional google.protobuf.Timestamp payment_deadline = 8;
   bool replayed = 9;
 }

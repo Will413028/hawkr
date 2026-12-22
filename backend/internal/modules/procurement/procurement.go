@@ -14,11 +14,11 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/conversation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/extract"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/provisioning"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
@@ -83,7 +83,8 @@ type Deps struct {
 
 	Limits run.Limits
 
-	Orders OrderCreator
+	Orders OrderPlacer
+	Buyers BuyerGuard
 
 	Stores SellerStoreGuard
 
@@ -91,13 +92,14 @@ type Deps struct {
 }
 
 type (
-	OrderCreator = provisioning.Creator
-	OrderCommand = provisioning.Command
-	OrderResult  = provisioning.Result
-	OrderParties = provisioning.Parties
+	OrderPlacer = quote.Orders
+	BuyerGuard  = quote.Buyers
 )
 
-type SellerStoreGuard = sellerside.Stores
+type SellerStoreGuard interface {
+	sellerside.Stores
+	quote.Stores
+}
 
 type EntitlementReader interface {
 	Entitlement(ctx context.Context, buyerID int64) (buyer.Entitlement, error)
@@ -172,8 +174,6 @@ type Module struct {
 	candidates search.Reader
 	rfq        rfq.Service
 	quotes     quote.Service
-	orders     provisioning.Worker
-	ordersRec  provisioning.Reconciler
 	sellers    sellerside.Service
 }
 
@@ -226,9 +226,7 @@ func New(d Deps) *Module {
 	if !isNil(d.Sellers) {
 		m.rfq.Blocks, m.rfq.Open = blockingStores{d.Sellers}, openStores{d.Sellers}
 	}
-	m.quotes = quote.Service{DB: d.DB, Now: d.Now, Jobs: d.Jobs}
-	m.orders = provisioning.Worker{DB: d.DB, Orders: d.Orders, Now: d.Now, Logger: d.Logger}
-	m.ordersRec = provisioning.Reconciler{DB: d.DB, Orders: d.Orders, Now: d.Now, Logger: d.Logger}
+	m.quotes = quote.Service{DB: d.DB, Now: d.Now, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders}
 	m.sellers = sellerside.Service{DB: d.DB, Now: d.Now, Stores: d.Stores}
 	return m
 }
@@ -290,21 +288,16 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	run.AddWorkers(workers, m.reconciler, m.purger)
 }
 
-func (m *Module) AddOrderWorkers(workers *river.Workers) {
-	if m.orders.Orders == nil {
-		panic("procurement.AddOrderWorkers：Deps.Orders 必填")
-	}
-	provisioning.AddWorkers(workers, &m.orders, m.ordersRec)
-}
-
-func (m *Module) OrderPeriodicJobs() []*river.PeriodicJob { return provisioning.PeriodicJobs() }
-
 func (m *Module) RunHub(ctx context.Context) error { return m.hub.Run(ctx) }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return run.PeriodicJobs() }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
 	return m.retention.OnBuyerDeleted(ctx, e.BuyerID)
+}
+
+func (m *Module) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled) error {
+	return m.quotes.OnOrderCancelled(ctx, e)
 }
 
 type openStores struct{ sellers SellerStores }
@@ -517,8 +510,6 @@ type (
 
 	ListSellerResponsesInput = quote.ListInput
 	AcceptSellerQuoteInput   = quote.AcceptInput
-
-	OrderProvisioningArgs = quote.OrderProvisioningArgs
 )
 
 const (
@@ -532,9 +523,6 @@ const (
 	AcceptabilitySuperseded     = model.AcceptabilitySuperseded
 	AcceptabilityIneligible     = model.AcceptabilityIneligible
 	AcceptabilityRequestChanged = model.AcceptabilityRequestChanged
-	ProvisioningCreating        = model.ProvisioningCreating
-	ProvisioningOrderCreated    = model.ProvisioningOrderCreated
-	ProvisioningOrderFailed     = model.ProvisioningOrderFailed
 )
 
 const (

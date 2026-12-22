@@ -870,7 +870,7 @@ type ListReviewItemsRow struct {
 	ID        uuid.UUID
 	ProductID *uuid.UUID
 	SkuName   string
-	UnitPrice int64
+	UnitPrice *int64
 }
 
 func (q *Queries) ListReviewItems(ctx context.Context, orderID uuid.UUID) ([]ListReviewItemsRow, error) {

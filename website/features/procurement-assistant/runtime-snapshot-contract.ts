@@ -104,7 +104,7 @@ export type RfqProgressStepKey =
 	| "ORDER_CREATED"
 	| "PAYMENT_SETTLED";
 
-export type RfqProgressStepState = "done" | "current" | "pending" | "failed";
+export type RfqProgressStepState = "done" | "current" | "pending";
 
 export interface RfqProgressStep {
 	key: RfqProgressStepKey;
@@ -167,18 +167,12 @@ export function deriveRfqProgress(input: RfqProgressInput): RfqProgressStep[] {
 		];
 	}
 
-	const orderState: RfqProgressStepState =
-		acceptance.orderProvisioningState === "ORDER_CREATED"
-			? "done"
-			: acceptance.orderProvisioningState === "ORDER_FAILED"
-				? "failed"
-				: "current";
 	return [
 		confirmed,
 		published,
 		step("AWAITING_QUOTES", "done"),
 		step("BUYER_ACCEPTANCE", "done", acceptance.acceptedAt),
-		step("ORDER_CREATED", orderState),
-		step("PAYMENT_SETTLED", "pending"),
+		step("ORDER_CREATED", "done"),
+		step("PAYMENT_SETTLED", acceptance.paymentDeadline ? "pending" : "done"),
 	];
 }

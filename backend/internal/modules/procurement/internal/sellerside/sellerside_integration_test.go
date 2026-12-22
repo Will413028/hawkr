@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
@@ -632,7 +633,7 @@ func TestADeadlineOfTodayStillAllowsWritesAndAFailedOrderReopensThem(t *testing.
 	must(t, err)
 	_, err = f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
 	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
-	f.exec(`UPDATE procurement.buyer_quote_acceptances SET state = 'ORDER_FAILED', order_provisioning_state = 'ORDER_FAILED', order_failure_reason = 'RETRY_EXHAUSTED' WHERE id = $1`, a.ID)
+	must(f.t, f.buyerQuotes().OnOrderCancelled(context.Background(), ordering.OrderCancelled{OrderNo: a.OrderNo}))
 	if _, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote()); err != nil {
 		t.Fatalf("建單失敗後賣家要能再寫入：%v", err)
 	}

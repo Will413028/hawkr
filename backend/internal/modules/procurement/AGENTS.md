@@ -36,7 +36,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 - 買家回應的候選型別 `model.Candidate` 沒有自由文字（A9-D8、AD7：`TestCandidateCarriesNoFreeText`）。
 - 買家的用詞不被同義詞覆寫：原詞有命中分類就不查同義詞（AD3）；人工同義詞在 `internal/resolver/synonyms.json`。
 - 「現行 revision」只有 `request_revisions_active` 一種表示法；requests 與 acceptances 的轉移用條件式 UPDATE，不設 version。
-- 接受單的 live 鎖只擋 `state = 'ACTIVE'`；建單重試用盡轉 `ORDER_FAILED` 解除鎖。
+- 接受單的 live 鎖只擋 `state = 'ACTIVE'`；訂單取消轉 `CANCELLED` 解除鎖。
 - 建立型方法的冪等鍵放在被建立的實體上；rename、delete、withdraw、decline 是目標狀態的方法，不建收據（S4，逐支判定見 CARRYOVER）。
 - `BuyerDeleted` 同 transaction：買家資料刪除，已發布的需求與賣家看得到的紀錄保留、`buyer_id` 設 NULL。
 - 頭尾不得有空白的文字欄登記在 `internal/app` 的 `trimmedColumns`；新增文字欄一併登記。

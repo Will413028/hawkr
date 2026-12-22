@@ -841,13 +841,6 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.OrderProvisioningState",
-      "tsName": "OrderProvisioningState",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.procurement.v1alpha1.PublicationState",
       "tsName": "PublicationState",
       "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",

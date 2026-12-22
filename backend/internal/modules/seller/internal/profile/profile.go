@@ -103,6 +103,26 @@ func (s *Service) StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.St
 	return out, nil
 }
 
+func (s *Service) LockOpen(ctx context.Context, storeID int64) error {
+	if err := model.Positive(storeID); err != nil {
+		return err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("seller：LockOpen 必須在 transaction 內呼叫")
+	}
+	if _, err := store.New(s.d.DB.Conn(ctx)).LockStoreShared(ctx, storeID); err != nil {
+		return model.Error(err)
+	}
+	open, err := s.exposed(ctx, []int64{storeID})
+	if err != nil {
+		return err
+	}
+	if len(open) == 0 {
+		return apperr.FailedPrecondition("店家目前沒有營業")
+	}
+	return nil
+}
+
 func (s *Service) ExposableStores(ctx context.Context, storeIDs []int64) ([]model.ExposableStore, error) {
 	exposed, err := s.exposed(ctx, storeIDs)
 	if err != nil {

@@ -84,7 +84,11 @@ func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.Rev
 		out.CompletedAt = row.CompletedAt.UTC()
 	}
 	for _, it := range items {
-		out.Items = append(out.Items, model.ReviewOrderItem{OrderItemID: it.ID, ProductID: it.ProductID, SkuName: it.SkuName, Price: it.UnitPrice})
+		item := model.ReviewOrderItem{OrderItemID: it.ID, ProductID: it.ProductID, SkuName: it.SkuName}
+		if it.UnitPrice != nil {
+			item.Price = *it.UnitPrice
+		}
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
 }

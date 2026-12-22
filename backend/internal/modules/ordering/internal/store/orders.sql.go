@@ -444,7 +444,7 @@ type InsertOrderItemParams struct {
 	ProductID    *uuid.UUID
 	ProductTitle string
 	SkuName      string
-	UnitPrice    int64
+	UnitPrice    *int64
 	Quantity     pgtype.Numeric
 	Unit         *string
 	LineTotal    int64

@@ -177,6 +177,9 @@
     "REVIEW_WINDOW_EXPIRED": {
       "message": "The review period has ended."
     },
+    "RFQ_BUYER_INACTIVE": {
+      "message": "Your account cannot place orders right now."
+    },
     "RFQ_CHECKOUT_ALREADY_ACTIVE": {
       "message": "A quote has already been accepted for this request, so this action is no longer available."
     },
@@ -194,6 +197,9 @@
     },
     "RFQ_RESPONSE_EXPIRED": {
       "message": "This quote has expired and can no longer be accepted."
+    },
+    "RFQ_STORE_NOT_OPEN": {
+      "message": "This store is not open right now, so the quote cannot be accepted."
     },
     "RUN_NOT_ACTIVE": {
       "message": "This step is no longer waiting for your reply. Please reload to see the latest state."

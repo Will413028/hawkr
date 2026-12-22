@@ -49,8 +49,8 @@
       "id": "checkout-zero-yuan-stays-pending-payment",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
-      "old": "\t\t\tif payable == 0 {",
-      "new": "\t\t\tif false && payable == 0 {",
+      "old": "\tif payable != 0 {\n\t\treturn model.StatusPendingPayment",
+      "new": "\tif payable >= 0 {\n\t\treturn model.StatusPendingPayment",
       "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent$",
       "why": "應付 0 元訂單未同 tx 轉成 PAID 與寫入 handling_due_at。"
     },

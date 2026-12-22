@@ -94,7 +94,10 @@ func toLines(o modordering.Order, images map[uuid.UUID]*commonpb.Image) ([]*pb.O
 	for i, line := range o.Items {
 		l := &pb.OrderLine{
 			Id: line.ID.String(), ProductTitle: line.ProductTitle, SkuName: line.SkuName, Quantity: line.Quantity, Unit: line.Unit,
-			UnitPrice: amounts.Of(line.UnitPrice), LineTotal: amounts.Of(line.LineTotal),
+			LineTotal: amounts.Of(line.LineTotal),
+		}
+		if line.UnitPrice != nil {
+			l.UnitPrice = amounts.Of(*line.UnitPrice)
 		}
 		if line.ProductID != nil {
 			l.ProductId = line.ProductID.String()

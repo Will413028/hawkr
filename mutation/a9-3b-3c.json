@@ -274,8 +274,8 @@
       "id": "assembly-drops-the-event-bus",
       "stack": "go-integration",
       "file": "backend/internal/app/procurement.go",
-      "old": "Addresses: addresses, Sellers: sellers, Stores: sellers, Events: bus}\n",
-      "new": "Addresses: addresses, Sellers: sellers, Stores: sellers, Events: nil}\n",
+      "old": "Buyers: buyers, Events: bus}\n",
+      "new": "Buyers: buyers, Events: nil}\n",
       "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve procurement dependencies 未收到實際 event bus 後，typed dependency 行為測試應失敗。"
     }

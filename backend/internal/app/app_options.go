@@ -21,7 +21,6 @@ type appOptions struct {
 	bus               *events.Bus
 	openDB            func(context.Context, db.Config) (*db.DB, error)
 	openMediaStore    func(media.StoreConfig) (media.ObjectStore, error)
-	newOrders         orderClientOpener
 	newImages         func(string) (rpc.Images, error)
 	newWebOrigin      func(string) (rpc.WebOrigin, error)
 	newPublisher      func(string) (rabbitmq.Sender, func() error, error)
@@ -34,7 +33,6 @@ func productionAppOptions(e *config.Env) appOptions {
 	return appOptions{
 		env: e, logger: newLogger(), bus: events.NewBus(),
 		openDB: db.Open, openMediaStore: media.OpenStore,
-		newOrders: openOrderClient,
 		newImages: rpc.NewImages, newWebOrigin: rpc.NewWebOrigin,
 		newPublisher: func(url string) (rabbitmq.Sender, func() error, error) {
 			publisher, err := rabbitmq.New(url)
@@ -70,9 +68,6 @@ func (o appOptions) validate(role string) error {
 	}
 	if o.openMediaStore == nil {
 		return errors.New("app: missing required option OpenMediaStore")
-	}
-	if o.newOrders == nil {
-		return errors.New("app: missing required option NewOrders")
 	}
 	if o.newImages == nil {
 		return errors.New("app: missing required option NewImages")

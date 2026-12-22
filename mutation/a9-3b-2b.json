@@ -77,7 +77,7 @@
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
       "old": "registerProcurementWorkers(registry, procurementModule)\n",
-      "new": "registry.addWorkers(procurementModule.AddOrderWorkers)\n",
+      "new": "_ = procurementModule\n",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "移除 procurement run worker registration 後，registry 行為測試應發現 worker kind 缺少。"
     },

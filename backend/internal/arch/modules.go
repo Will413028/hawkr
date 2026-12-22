@@ -141,7 +141,6 @@ var InternalDependencies = map[string]InternalGraph{
 		"reply":        {"model", "planner", "slots", "text"},
 		"resolver":     {},
 		"rfq":          {"candidate", "model", "rfqhash", "search", "store", "text"},
-		"provisioning": {"quote", "run", "store"},
 		"quote":        {"model", "rfq", "rfqhash", "run", "store"},
 		"rfqhash":      {},
 		"retention":    {"store"},

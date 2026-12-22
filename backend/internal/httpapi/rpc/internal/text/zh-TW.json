@@ -246,6 +246,10 @@
       "message": "已超過評價期限。",
       "description": "訂單完成已超過評價期限。"
     },
+    "RFQ_BUYER_INACTIVE": {
+      "message": "您的帳號目前無法下單。",
+      "description": "接受報價時買家已關閉或正在刪除。"
+    },
     "RFQ_CHECKOUT_ALREADY_ACTIVE": {
       "message": "這張需求已經接受過一份報價，因此無法進行這項操作。",
       "description": "同一張需求已有進行中的成交（買家接受報價，或賣家在成交後寫入回價）；買家端的既有訂單編號在 metadata 的 orderNo（有才帶），由 client 導向，賣家端不帶。"
@@ -269,6 +273,10 @@
     "RFQ_RESPONSE_EXPIRED": {
       "message": "這份報價已過有效期限，無法接受。",
       "description": "接受的賣家回價版本已過有效期。"
+    },
+    "RFQ_STORE_NOT_OPEN": {
+      "message": "這家店目前沒有營業，無法接受報價。",
+      "description": "接受報價時店家不在營業中（停權、暫停、關閉或資料未完成）。"
     },
     "RUN_NOT_ACTIVE": {
       "message": "這一輪處理已不在等待你的回覆，請重新載入查看最新狀態。",

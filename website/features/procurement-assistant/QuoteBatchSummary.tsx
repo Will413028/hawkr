@@ -51,17 +51,9 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 function stepMeta(step: RfqProgressStep): string {
-	if (step.state === "failed") return "未建立成功";
 	if (step.state === "current") return "進行中";
 	if (step.state === "pending") return "待進行";
 	return step.at ? formatTaipeiDateTime(step.at) : "已完成";
-}
-
-function orderCellText(acceptance: BuyerQuoteAcceptanceResponse): string {
-	if (acceptance.orderProvisioningState === "ORDER_CREATED")
-		return acceptance.orderNo;
-	if (acceptance.orderProvisioningState === "ORDER_FAILED") return "未建立成功";
-	return "建立中";
 }
 
 export default function QuoteBatchSummary({
@@ -250,15 +242,8 @@ export default function QuoteBatchSummary({
 						</div>
 						<div className={styles.truthRow}>
 							<dt>訂單</dt>
-							<dd
-								data-empty={
-									acceptance &&
-									acceptance.orderProvisioningState === "ORDER_CREATED"
-										? undefined
-										: ""
-								}
-							>
-								{acceptance ? orderCellText(acceptance) : "尚未建立"}
+							<dd data-empty={acceptance ? undefined : ""}>
+								{acceptance ? acceptance.orderNo : "尚未建立"}
 							</dd>
 						</div>
 					</dl>

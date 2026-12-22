@@ -261,6 +261,35 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Procu
 	return i, err
 }
 
+const getShipTo = `-- name: GetShipTo :one
+SELECT s.id, s.request_id, s.receiver_name, s.receiver_phone, s.postal_code, s.address_line1, s.address_line2, s.created_at, s.erased_at FROM procurement.request_ship_tos s
+WHERE s.id = $1 AND s.request_id = $2
+  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = $3)
+`
+
+type GetShipToParams struct {
+	ID        uuid.UUID
+	RequestID uuid.UUID
+	BuyerID   *int64
+}
+
+func (q *Queries) GetShipTo(ctx context.Context, arg GetShipToParams) (ProcurementRequestShipTo, error) {
+	row := q.db.QueryRow(ctx, getShipTo, arg.ID, arg.RequestID, arg.BuyerID)
+	var i ProcurementRequestShipTo
+	err := row.Scan(
+		&i.ID,
+		&i.RequestID,
+		&i.ReceiverName,
+		&i.ReceiverPhone,
+		&i.PostalCode,
+		&i.AddressLine1,
+		&i.AddressLine2,
+		&i.CreatedAt,
+		&i.ErasedAt,
+	)
+	return i, err
+}
+
 const getTurnByClientRequest = `-- name: GetTurnByClientRequest :one
 SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, address_id, client_request_id, created_at FROM procurement.turns WHERE buyer_id = $1 AND client_request_id = $2
 `

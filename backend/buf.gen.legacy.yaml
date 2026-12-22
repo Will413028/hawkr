@@ -21,7 +21,6 @@ inputs:
       - api/proto/common/delegation.proto
       - api/proto/media/media.proto
       - api/proto/product/product.proto
-      - api/proto/order/order.proto
       - api/proto/seller/seller.proto
       - api/proto/payment/payment.proto
   - directory: internal/legacy/proto

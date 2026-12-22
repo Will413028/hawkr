@@ -23,12 +23,6 @@ const (
 	AcceptabilityRequestChanged = "REQUEST_CHANGED"
 )
 
-const (
-	ProvisioningCreating     = "CREATING_ORDER"
-	ProvisioningOrderCreated = "ORDER_CREATED"
-	ProvisioningOrderFailed  = "ORDER_FAILED"
-)
-
 type SellerQuote struct {
 	ResponseType        string
 	SpecNote            string
@@ -82,8 +76,7 @@ type Acceptance struct {
 	Currency          string
 	AcceptedDealPrice int64
 	AcceptedAt        time.Time
-	Provisioning      string
-	OrderNo           *string
+	OrderNo           string
 	PaymentDeadline   *time.Time
 	Replayed          bool
 }

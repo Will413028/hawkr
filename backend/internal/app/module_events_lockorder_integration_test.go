@@ -136,8 +136,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	orderingWorkspace.bind(notificationModule)
-	procOrders := procurementOrders{&fakeRfqOrders{}}
-	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, procOrders, logger))
+	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, logger))
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
@@ -387,6 +386,25 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	if _, err := couponModule.Claim(ctx, campaign.ID, buyerProfile.BuyerID); err != nil {
 		t.Fatal(err)
+	}
+	quoteNow := time.Now().UTC()
+	quotes := &quoteWorld{
+		t: t, ctx: ctx, d: d, ordering: orderingModule, sellers: sellers, now: quoteNow,
+		procurement: procurement.New(procurementServeDeps(d, queue, buyers, buyers, sellers, orderingModule, buyers, bus, logger)),
+		buyerID:     buyerProfile.BuyerID, storeID: store.StoreID, requestID: uuid.NewV7(), revisionID: uuid.NewV7(),
+	}
+	quotes.publish()
+	acceptIn := quotes.quote(defaultTerms)
+	accepted := quotes.accept(acceptIn)
+	quotes.exec(`UPDATE ordering.orders SET payment_due_at = now() - interval '1 hour' WHERE order_no = $1`, accepted.OrderNo)
+	quotes.must(orderingModule.CancelExpiredPayments(ctx))
+	acceptIn.ClientRequestID = uuid.NewV7()
+	reaccepted := quotes.accept(acceptIn)
+	quotes.pay(reaccepted)
+	quotes.exec(`UPDATE ordering.orders SET handling_due_at = now() - interval '1 hour' WHERE order_no = $1`, reaccepted.OrderNo)
+	quotes.must(orderingModule.CancelOverdueUnshipped(ctx))
+	if state := quotes.acceptanceState(reaccepted.ID); state != "CANCELLED" {
+		t.Fatalf("取消訂單後接受單 state = %s", state)
 	}
 	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: buyerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
 		t.Fatal(err)
