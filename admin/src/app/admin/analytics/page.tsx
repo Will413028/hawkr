@@ -4,51 +4,11 @@ import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { useQuery } from "@tanstack/react-query";
 import type React from "react";
 import StatCard from "@/components/UI/StatCard";
 import { formatStat } from "@/lib/format";
-import { api } from "@/services/api";
-import { useEnvironment } from "@/services/environment";
-
-interface OrderStats {
-	totalOrders: number;
-}
-
-interface OrdersResponse {
-	code: number;
-	data: {
-		total: number;
-		orders: unknown[];
-	};
-}
 
 const Analytics: React.FC = () => {
-	const { environment } = useEnvironment();
-
-	const {
-		data,
-		isLoading: loading,
-		refetch,
-	} = useQuery({
-		queryKey: ["analytics", "stats", { env: environment }],
-		queryFn: async () => {
-			let orderStats: OrderStats | null = null;
-
-			try {
-				const ordersRes = await api.get<OrdersResponse>(
-					"/api/v1/admin/orders?page=1&page_size=1",
-				);
-				if (ordersRes && ordersRes.code === 0) {
-					orderStats = { totalOrders: ordersRes.data?.total || 0 };
-				}
-			} catch (e) {
-				console.error("Failed to fetch order stats:", e);
-			}
-
-			return { orderStats };
-		},
-	});
 	const storeStats = useConnectQuery(
 		SellerAdminService.method.getStoreStats,
 		{},
@@ -60,7 +20,6 @@ const Analytics: React.FC = () => {
 	const merchantStats = storeStats.data
 		? { totalMerchants: storeStats.data.totalStores }
 		: null;
-	const orderStats = data?.orderStats ?? null;
 
 	return (
 		<div>
@@ -74,7 +33,6 @@ const Analytics: React.FC = () => {
 						type="button"
 						className="btn"
 						onClick={() => {
-							void refetch();
 							void storeStats.refetch();
 							void productStats.refetch();
 						}}
@@ -85,12 +43,6 @@ const Analytics: React.FC = () => {
 			</div>
 
 			<div className="stats-row">
-				<StatCard
-					label="總訂單數"
-					value={orderStats?.totalOrders ?? "--"}
-					icon="assignment"
-					variant="success"
-				/>
 				<StatCard
 					label="總商家數"
 					value={formatStat(
@@ -190,7 +142,7 @@ const Analytics: React.FC = () => {
 					</h3>
 				</div>
 				<div className="card-body">
-					{loading || productStats.isLoading ? (
+					{productStats.isLoading ? (
 						<div
 							style={{ textAlign: "center", padding: "40px", color: "#6b7280" }}
 						>
@@ -208,13 +160,6 @@ const Analytics: React.FC = () => {
 									{productStats.data.totalProducts}
 								</div>
 								<div className="status-label">總商品數</div>
-							</div>
-							<div className="status-card completed">
-								<MaterialSymbol name="assignment" />
-								<div className="status-count">
-									{orderStats?.totalOrders ?? "--"}
-								</div>
-								<div className="status-label">總訂單數</div>
 							</div>
 							<div className="status-card pending">
 								<MaterialSymbol name="storefront" />
@@ -317,10 +262,6 @@ const Analytics: React.FC = () => {
                 .status-card.pending {
                     background: #fef3c7;
                     color: #92400e;
-                }
-                .status-card.completed {
-                    background: var(--color-status-success-soft);
-                    color: var(--color-ink-700);
                 }
                 .status-card.total {
                     background: #dbeafe;

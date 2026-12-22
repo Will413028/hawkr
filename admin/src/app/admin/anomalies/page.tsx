@@ -13,25 +13,12 @@ import {
 	MaterialSymbol,
 	type MaterialSymbolName,
 } from "@hawkr/icons/material-symbol";
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { StatusBadge } from "@/components/UI";
-import {
-	type AnomalyHandoff,
-	parseAnomalyHandoff,
-} from "@/features/delegated-operations/anomaly-handoff";
-import {
-	codeLabel,
-	ORDER_STATUS_LABEL,
-	PAYMENT_METHOD_LABEL,
-	PROVIDER_SOURCE_LABEL,
-	SHIPPING_METHOD_LABEL,
-	toOptions,
-} from "@/lib/codemeta";
+import { parseAnomalyHandoff } from "@/features/delegated-operations/anomaly-handoff";
 import { connectErrorText } from "@/lib/error-text";
-import { formatDateTime as formatTaipeiDateTimeShared } from "@/lib/format";
 import {
 	currentPage,
 	currentToken,
@@ -39,7 +26,6 @@ import {
 	nextPage,
 	previousPage,
 } from "@/lib/keyset-pages";
-import { api } from "@/services/api";
 import {
 	BLOCKED_REASON_OPTIONS,
 	blockedReasonText,
@@ -67,17 +53,14 @@ import {
 import ResolveAnomalyAction from "./ResolveAnomalyAction";
 import RetrySettlementAction from "./RetrySettlementAction";
 
-type TabKey = "orders" | "payments" | "refunds" | "grants" | "blocked";
+type TabKey = "payments" | "refunds" | "grants" | "blocked";
 
 const TABS: Array<{ key: TabKey; label: string; icon: MaterialSymbolName }> = [
-	{ key: "orders", label: "異常訂單", icon: "assignment_late" },
 	{ key: "payments", label: "付款異常", icon: "credit_card" },
 	{ key: "refunds", label: "退款異常", icon: "money_off" },
 	{ key: "grants", label: "轉帳與收回", icon: "paid" },
 	{ key: "blocked", label: "待補／待收回的訂單", icon: "pending_actions" },
 ];
-
-const PAGE_SIZE = 20;
 
 const thStyle: React.CSSProperties = {
 	padding: "12px 16px",
@@ -95,14 +78,6 @@ const tdStyle: React.CSSProperties = {
 	verticalAlign: "middle",
 };
 
-const formatDT = formatTaipeiDateTimeShared;
-
-function formatAmount(raw: string | undefined): string {
-	const n = Number(raw);
-	if (!Number.isFinite(n)) return raw || "—";
-	return `NT$ ${n.toLocaleString()}`;
-}
-
 function pageBtnStyle(disabled: boolean): React.CSSProperties {
 	return {
 		background: "white",
@@ -115,50 +90,6 @@ function pageBtnStyle(disabled: boolean): React.CSSProperties {
 		cursor: disabled ? "not-allowed" : "pointer",
 		opacity: disabled ? 0.6 : 1,
 	};
-}
-
-function Pagination({
-	page,
-	total,
-	onPage,
-}: {
-	page: number;
-	total: number;
-	onPage: (p: number) => void;
-}) {
-	const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-	if (totalPages <= 1) return null;
-	return (
-		<div
-			style={{
-				display: "flex",
-				justifyContent: "center",
-				alignItems: "center",
-				gap: 16,
-				marginTop: 16,
-			}}
-		>
-			<button
-				type="button"
-				onClick={() => onPage(Math.max(1, page - 1))}
-				disabled={page === 1}
-				style={pageBtnStyle(page === 1)}
-			>
-				<MaterialSymbol name="keyboard_arrow_left" /> 上一頁
-			</button>
-			<span style={{ color: "#6b7280" }}>
-				第 {page} / {totalPages} 頁，共 {total} 筆
-			</span>
-			<button
-				type="button"
-				onClick={() => onPage(Math.min(totalPages, page + 1))}
-				disabled={page >= totalPages}
-				style={pageBtnStyle(page >= totalPages)}
-			>
-				下一頁 <MaterialSymbol name="keyboard_arrow_right" />
-			</button>
-		</div>
-	);
 }
 
 function StateRow({
@@ -212,200 +143,6 @@ const actionBtnStyle: React.CSSProperties = {
 	cursor: "pointer",
 	marginRight: 6,
 };
-
-interface AbnormalOrder {
-	orderNo: string;
-	buyerId: string;
-	storeId: string;
-	status: string;
-	totalActualAmount: string;
-	paymentMethod: string;
-	shippingMethod: string;
-	providerStatus: string;
-	providerMessage: string;
-	providerSource: string;
-	createdAt: string;
-	updatedAt: string;
-}
-
-interface AbnormalOrderListResp {
-	code: number;
-	data: {
-		records: AbnormalOrder[];
-		total: string;
-		page: string;
-		pageSize: string;
-	};
-}
-
-const ABNORMAL_ORDER_STATUS_OPTS = ["35", "30", "32", "40", "60", "70", "80"];
-
-function AbnormalOrdersTab({ handoff }: { handoff: AnomalyHandoff }) {
-	const [page, setPage] = useState(1);
-	const [status, setStatus] = useState(handoff.status ?? "35");
-	const [providerSource, setProviderSource] = useState("");
-	const [orderNo, setOrderNo] = useState(handoff.orderNo ?? "");
-	const storeId = handoff.storeId;
-
-	const { data, isLoading } = useQuery({
-		queryKey: ["anomalies", "orders", { page, status, storeId }],
-		queryFn: async () => {
-			const params = new URLSearchParams({
-				page: String(page),
-				page_size: String(PAGE_SIZE),
-			});
-			if (status) params.set("status", status);
-			if (storeId) params.set("store_id", storeId);
-			const res = await api.get<AbnormalOrderListResp>(
-				`/api/v1/admin/orders/abnormal?${params}`,
-			);
-			return {
-				records: res?.data?.records || [],
-				total: Number(res?.data?.total) || 0,
-			};
-		},
-	});
-
-	const records = data?.records ?? [];
-	const total = data?.total ?? 0;
-	const visible = useMemo(() => {
-		let rows = records;
-		if (providerSource) {
-			rows = rows.filter((r) => r.providerSource === providerSource);
-		}
-		if (orderNo) {
-			rows = rows.filter((r) => r.orderNo.includes(orderNo));
-		}
-		return rows;
-	}, [records, providerSource, orderNo]);
-
-	const statusOpts = useMemo(
-		() =>
-			status && !ABNORMAL_ORDER_STATUS_OPTS.includes(status)
-				? [status, ...ABNORMAL_ORDER_STATUS_OPTS]
-				: ABNORMAL_ORDER_STATUS_OPTS,
-		[status],
-	);
-
-	return (
-		<div>
-			<div
-				className="filters"
-				style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}
-			>
-				<select
-					className="filter-select"
-					value={status}
-					onChange={(e) => {
-						setStatus(e.target.value);
-						setPage(1);
-					}}
-				>
-					<option value="">所有訂單狀態</option>
-					{statusOpts.map((v) => (
-						<option key={v} value={v}>
-							{codeLabel(ORDER_STATUS_LABEL, v)}
-						</option>
-					))}
-				</select>
-				<input
-					className="filter-select"
-					placeholder="訂單編號（本頁過濾）"
-					value={orderNo}
-					onChange={(e) => setOrderNo(e.target.value)}
-					title="本頁檢視過濾（後端無此 server 參數）"
-				/>
-				<select
-					className="filter-select"
-					value={providerSource}
-					onChange={(e) => setProviderSource(e.target.value)}
-					title="本頁檢視過濾（後端無此 server 參數）"
-				>
-					<option value="">所有異常來源（本頁）</option>
-					{toOptions(PROVIDER_SOURCE_LABEL).map(([v, l]) => (
-						<option key={v} value={v}>
-							{l}
-						</option>
-					))}
-				</select>
-			</div>
-
-			<div className="table-container">
-				<table className="data-table">
-					<thead>
-						<tr>
-							<th style={thStyle}>訂單編號</th>
-							<th style={thStyle}>買家 / 賣家</th>
-							<th style={thStyle}>狀態</th>
-							<th style={thStyle}>金額</th>
-							<th style={thStyle}>付款 / 物流</th>
-							<th style={thStyle}>異常來源</th>
-							<th style={thStyle}>Provider 狀態 / 訊息</th>
-							<th style={thStyle}>更新時間</th>
-						</tr>
-					</thead>
-					<tbody>
-						<StateRow
-							loading={isLoading}
-							empty={visible.length === 0}
-							colSpan={8}
-						>
-							{visible.map((r) => (
-								<tr
-									key={r.orderNo}
-									style={
-										handoff.orderNo && r.orderNo === handoff.orderNo
-											? { background: "#fff7e6" }
-											: undefined
-									}
-								>
-									<td style={tdStyle}>
-										<span style={{ fontWeight: 600 }}>{r.orderNo}</span>
-									</td>
-									<td style={tdStyle}>
-										<div>買 {r.buyerId || "—"}</div>
-										<div style={{ fontSize: 12, color: "#9ca3af" }}>
-											賣 {r.storeId || "—"}
-										</div>
-									</td>
-									<td style={tdStyle}>
-										<StatusBadge
-											variant={r.status === "35" ? "danger" : "warning"}
-										>
-											{codeLabel(ORDER_STATUS_LABEL, r.status)}
-										</StatusBadge>
-									</td>
-									<td style={tdStyle}>{formatAmount(r.totalActualAmount)}</td>
-									<td style={tdStyle}>
-										<div>
-											{codeLabel(PAYMENT_METHOD_LABEL, r.paymentMethod)}
-										</div>
-										<div style={{ fontSize: 12, color: "#9ca3af" }}>
-											{codeLabel(SHIPPING_METHOD_LABEL, r.shippingMethod)}
-										</div>
-									</td>
-									<td style={tdStyle}>
-										{r.providerSource
-											? codeLabel(PROVIDER_SOURCE_LABEL, r.providerSource)
-											: "—"}
-									</td>
-									<td style={tdStyle}>
-										<div>{r.providerStatus || "—"}</div>
-										<div style={{ fontSize: 12, color: "#9ca3af" }}>
-											{r.providerMessage || ""}
-										</div>
-									</td>
-									<td style={tdStyle}>{formatDT(r.updatedAt)}</td>
-								</tr>
-							))}
-						</StateRow>
-					</tbody>
-				</table>
-			</div>
-			<Pagination page={page} total={total} onPage={setPage} />
-		</div>
-	);
-}
 
 const subTextStyle: React.CSSProperties = { fontSize: 12, color: "#9ca3af" };
 
@@ -986,7 +723,7 @@ export default function AnomaliesPage() {
 		() => parseAnomalyHandoff(searchParams),
 		[searchParams],
 	);
-	const [tab, setTab] = useState<TabKey>(handoff.tab ?? "orders");
+	const [tab, setTab] = useState<TabKey>(handoff.tab ?? "payments");
 
 	return (
 		<div>
@@ -994,7 +731,7 @@ export default function AnomaliesPage() {
 				<div>
 					<div className="page-title">異常監控</div>
 					<div className="page-subtitle">
-						訂單 / 付款 / 退款 / 轉帳與收回 跨服務異常集中處理（issue #1327）
+						付款 / 退款 / 轉帳與收回 跨服務異常集中處理（issue #1327）
 					</div>
 				</div>
 			</div>
@@ -1059,7 +796,6 @@ export default function AnomaliesPage() {
 				))}
 			</div>
 
-			{tab === "orders" && <AbnormalOrdersTab handoff={handoff} />}
 			{tab === "payments" && <PaymentAnomaliesTab />}
 			{tab === "refunds" && <RefundAnomaliesTab />}
 			{tab === "grants" && <MovementAnomaliesTab />}

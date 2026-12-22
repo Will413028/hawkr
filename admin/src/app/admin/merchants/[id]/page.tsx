@@ -13,6 +13,7 @@ import {
 import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
 	type CreateMeasureRequestSchema,
@@ -25,21 +26,23 @@ import {
 	KYCStatus,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { amountText } from "@/app/admin/anomalies/payment-lists";
 import { setSellerQuotaRequest } from "@/app/admin/coupons/coupon-management";
 import ProductTakedownDialog from "@/app/admin/products/ProductTakedownDialog";
+import { orderHref } from "@/app/admin/transactions/order-filters";
+import {
+	orderStatusText,
+	orderStatusVariant,
+	timeText,
+} from "@/app/admin/transactions/order-text";
 import { Button, DeadlineLine, StatusBadge, useToast } from "@/components/UI";
 import MerchantDelegationAuthorizationPanel from "@/features/delegated-operations/components/MerchantDelegationAuthorizationPanel";
 import MerchantOperationEntry from "@/features/delegated-operations/components/MerchantOperationEntry";
-import {
-	codeLabel,
-	ORDER_STATUS_LABEL,
-	OrderStatus,
-	SHIPPING_METHOD_LABEL,
-} from "@/lib/codemeta";
 import { type ActionResult, runAction } from "@/lib/connect-action";
 import { connectErrorText, errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -49,7 +52,6 @@ import { getStatusMeta, productStatusText } from "@/lib/product-status";
 import { unavailableLabels } from "@/lib/unavailability";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
-import { api } from "@/services/api";
 import { imageUri } from "@/utils/image";
 import { buildImageUrl } from "@/utils/media";
 import { kycBadge } from "../store-row";
@@ -123,6 +125,7 @@ import "@/styles/pages/Coupons.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
 const MERCHANT_PRODUCT_PAGE_SIZE = 50;
+const MERCHANT_ORDER_PAGE_SIZE = 50;
 
 interface TakedownProduct {
 	id: string;
@@ -130,50 +133,6 @@ interface TakedownProduct {
 	storeId: string;
 	storeName: string;
 }
-
-interface OrderItem {
-	orderNo: string;
-	createTime: string;
-	buyerNickname: string;
-
-	avatarKey: string;
-	itemCount: string;
-	totalActualAmount: string;
-	shippingMethod: string;
-	status: string;
-	statusSummary: string;
-}
-
-const getOrderStatusDisplay = (
-	status: string,
-	statusSummary: string,
-): {
-	label: string;
-	variant: "success" | "gray" | "warning" | "danger";
-	desc: string;
-} => ({
-	label: codeLabel(ORDER_STATUS_LABEL, status),
-	variant: orderStatusVariant(status),
-	desc: statusSummary || "",
-});
-
-const orderStatusVariant = (
-	status: string,
-): "success" | "gray" | "warning" | "danger" => {
-	switch (status) {
-		case OrderStatus.PENDING_SHIPMENT:
-			return "warning";
-		case OrderStatus.IN_TRANSIT:
-		case OrderStatus.WAITING_PICKUP:
-			return "success";
-		case OrderStatus.SHIPPING_ABNORMAL:
-		case OrderStatus.PARTIALLY_REFUNDED:
-		case OrderStatus.FULLY_REFUNDED:
-			return "danger";
-		default:
-			return "gray";
-	}
-};
 
 export default function MerchantCertificationDetail() {
 	const params = useParams<{ id: string }>();
@@ -265,47 +224,19 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 	const products = productsQuery.data?.products ?? [];
 	const productsLoading = productsQuery.isLoading;
 
-	const { data: orders = [], isLoading: ordersLoading } = useQuery({
-		queryKey: ["merchants", "detail", storeIdStr, "orders"],
-		queryFn: async () => {
-			const res = await api.get<{
-				code: number;
-				data: { records: OrderItem[] };
-			}>(
-				`/api/v1/admin/orders?store_id=${store?.accountId}&page=1&page_size=50`,
-			);
-			return res?.code === 0 && res?.data?.records ? res.data.records : [];
-		},
-		enabled: !!store?.accountId && activeTab === "orders",
-	});
-
-	const totalFromPage = (
-		res: { code: number; data?: { total?: string } } | null,
-	) => {
-		if (res?.code !== 0) return null;
-		const n = Number(res?.data?.total);
-		return Number.isFinite(n) ? n : null;
-	};
+	const ordersQuery = useConnectQuery(
+		OrderingAdminService.method.searchOrders,
+		activeTab === "orders"
+			? { storeId: storeIdStr, pageSize: MERCHANT_ORDER_PAGE_SIZE }
+			: skipToken,
+	);
+	const orders = ordersQuery.data?.orders ?? [];
 
 	const productStats = useConnectQuery(
 		CatalogAdminService.method.getProductStats,
 		{ storeId: storeIdStr },
 	);
 	const activeProductTotal = productStats.data?.activeProducts ?? null;
-
-	const { data: orderTotal = null } = useQuery({
-		queryKey: ["merchants", "detail", storeIdStr, "orderTotal"],
-		queryFn: async () => {
-			const res = await api.get<{
-				code: number;
-				data: { total: string };
-			}>(
-				`/api/v1/admin/orders?store_id=${store?.accountId}&page=1&page_size=1`,
-			);
-			return totalFromPage(res);
-		},
-		enabled: !!store?.accountId,
-	});
 
 	const invalidateStore = () => {
 		queryClient.invalidateQueries({
@@ -559,11 +490,6 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 				text: connectErrorText(caught, "重新查詢失敗，請稍後再試一次。"),
 			});
 		}
-	};
-
-	const formatDate = (dateStr: string | null) => {
-		if (!dateStr) return "-";
-		return dateStr.substring(0, 16).replace("T", " ");
 	};
 
 	const loading = storeQuery.isLoading;
@@ -873,21 +799,8 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 
 			{isApproved && (
 				<>
-					{(orderTotal !== null ||
-						activeProductTotal !== null ||
-						rating !== undefined) && (
+					{(activeProductTotal !== null || rating !== undefined) && (
 						<div className="approved-stats-row">
-							{orderTotal !== null && (
-								<div className="approved-stat-card">
-									<div className="approved-stat-icon orange">
-										<MaterialSymbol name="list_alt" />
-									</div>
-									<div>
-										<div className="approved-stat-label">總訂單數</div>
-										<div className="approved-stat-value">{orderTotal}</div>
-									</div>
-								</div>
-							)}
 							{activeProductTotal !== null && (
 								<div className="approved-stat-card">
 									<div className="approved-stat-icon primary">
@@ -1190,10 +1103,21 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 
 			{isApproved && activeTab === "orders" && (
 				<div className="tab-content-card">
-					{ordersLoading ? (
+					{ordersQuery.isLoading ? (
 						<div className="tab-empty-state">
 							<div className="loading-spinner"></div>
 							<span>載入訂單中...</span>
+						</div>
+					) : ordersQuery.isError ? (
+						<div className="tab-empty-state">
+							<span role="alert">{errorMessage(ordersQuery.error)}</span>
+							<button
+								type="button"
+								className="btn"
+								onClick={() => void ordersQuery.refetch()}
+							>
+								重試
+							</button>
 						</div>
 					) : orders.length > 0 ? (
 						<table className="tab-table">
@@ -1202,72 +1126,40 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 									<th>訂單編號</th>
 									<th>訂單時間</th>
 									<th>買家</th>
-									<th>商品數量</th>
 									<th>訂單金額</th>
-									<th>物流</th>
 									<th>訂單狀態</th>
 									<th>操作</th>
 								</tr>
 							</thead>
 							<tbody>
 								{orders.map((o) => {
-									const statusDisplay = getOrderStatusDisplay(
-										o.status,
-										o.statusSummary,
-									);
+									const buyerName =
+										o.buyer?.displayName || o.buyer?.buyerId || "-";
 									return (
 										<tr key={o.orderNo}>
 											<td>{o.orderNo}</td>
-											<td>{o.createTime ? formatDate(o.createTime) : "-"}</td>
+											<td>{timeText(o.placedAt)}</td>
 											<td>
 												<div className="order-buyer">
 													<div className="order-buyer-avatar">
-														{o.avatarKey ? (
-															<Image
-																src={buildImageUrl(o.avatarKey, "avatar")}
-																alt={o.buyerNickname}
-																width={36}
-																height={36}
-																unoptimized
-																onError={(e) => {
-																	(e.target as HTMLImageElement).style.display =
-																		"none";
-																}}
-															/>
-														) : (
-															<span>{(o.buyerNickname || "?").charAt(0)}</span>
-														)}
+														<span>{buyerName.charAt(0)}</span>
 													</div>
-													<span>{o.buyerNickname || "-"}</span>
+													<span>{buyerName}</span>
 												</div>
 											</td>
-											<td style={{ textAlign: "center" }}>{o.itemCount}</td>
+											<td>{amountText(o.payableAmount)}</td>
 											<td>
-												NT${Number(o.totalActualAmount || 0).toLocaleString()}
+												<StatusBadge variant={orderStatusVariant(o.status)}>
+													{orderStatusText(o.status)}
+												</StatusBadge>
 											</td>
 											<td>
-												<div className="order-logistics">
-													<span>
-														{codeLabel(SHIPPING_METHOD_LABEL, o.shippingMethod)}
-													</span>
-												</div>
-											</td>
-											<td>
-												<div className="order-status-cell">
-													<StatusBadge variant={statusDisplay.variant}>
-														{statusDisplay.label}
-													</StatusBadge>
-													{statusDisplay.desc && (
-														<span className="order-status-desc">
-															{statusDisplay.desc}
-														</span>
-													)}
-												</div>
-											</td>
-											<td>
-												<button type="button" className="btn-view-item">
+												<Link
+													className="btn-view-item"
+													href={orderHref(o.orderNo)}
+												>
 													查看訂單
-												</button>
+												</Link>
 											</td>
 										</tr>
 									);

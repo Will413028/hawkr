@@ -106,7 +106,7 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 		items: [
 			{
 				href: "/admin/transactions",
-				label: "交易管理",
+				label: "訂單管理",
 				icon: "sync_alt",
 			},
 			{

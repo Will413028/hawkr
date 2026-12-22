@@ -1,399 +1,282 @@
 "use client";
 
+import { createQueryOptions, useTransport } from "@connectrpc/connect-query";
 import {
-	MaterialSymbol,
-	type MaterialSymbolName,
-} from "@hawkr/icons/material-symbol";
-import { useQuery } from "@tanstack/react-query";
-import type React from "react";
+	type AdminOrderListItem,
+	OrderingAdminService,
+} from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { MaterialSymbol } from "@hawkr/icons/material-symbol";
+import { useQueries } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import StatCard from "@/components/UI/StatCard";
+import { StatusBadge } from "@/components/UI";
+import { errorMessage } from "@/lib/error-text";
+import { firstPage, nextPage, type PageTokens } from "@/lib/keyset-pages";
+import { amountText } from "../anomalies/payment-lists";
 import {
-	codeLabel,
-	ORDER_STATUS_LABEL,
-	OrderStatus,
-	PAYMENT_METHOD_LABEL,
-} from "@/lib/codemeta";
-import { formatDateTimeShort } from "@/lib/format";
-import { api } from "@/services/api";
-import { useEnvironment } from "@/services/environment";
+	type OrderFilters,
+	orderHref,
+	orderListHref,
+	parseOrderFilters,
+	STATUS_TABS,
+	searchOrdersRequest,
+} from "./order-filters";
+import {
+	orderSourceText,
+	orderStatusText,
+	orderStatusVariant,
+	timeText,
+} from "./order-text";
 
-interface OrderSummary {
-	orderNo: string;
-	status: string;
-	totalActualAmount: string;
-	buyerId: string;
-	buyerNickname?: string;
-	storeId: string;
-	sellerName?: string;
-	shippingMethod?: string;
-	paymentMethod?: string;
-	createTime: string;
-}
+const COLUMNS = 7;
 
-interface OrderListResponse {
-	code: number;
-	data: {
-		records: OrderSummary[];
-		total: string;
-		page: string;
-		pageSize: string;
-	};
-}
+export default function OrdersPage() {
+	const router = useRouter();
+	const searchParams = useSearchParams();
+	const filters = parseOrderFilters(searchParams);
+	const filterKey = orderListHref(filters);
+	const change = (patch: Partial<OrderFilters>) =>
+		router.replace(orderListHref({ ...filters, ...patch }));
 
-interface AdminOrderDetailResponse {
-	code: number;
-	data: {
-		orderInfo?: {
-			orderNo: string;
-			status: string;
-			totalActualAmount?: string;
-		};
-	};
-}
+	const [paging, setPaging] = useState<{ key: string; tokens: PageTokens }>(
+		() => ({ key: filterKey, tokens: firstPage() }),
+	);
+	const tokens = paging.key === filterKey ? paging.tokens : firstPage();
 
-const STATUS_STYLE: Record<
-	string,
-	{ variant: string; icon: MaterialSymbolName }
-> = {
-	"0": { variant: "pending", icon: "schedule" },
-	"10": { variant: "approved", icon: "credit_card" },
-	"20": { variant: "approved", icon: "move_to_inbox" },
-	"30": { variant: "approved", icon: "local_shipping" },
-	"32": { variant: "approved", icon: "storefront" },
-	"35": { variant: "rejected", icon: "error" },
-	"40": { variant: "approved", icon: "check_circle" },
-	"50": { variant: "approved", icon: "verified_user" },
-	"60": { variant: "pending", icon: "assignment_return" },
-	"70": { variant: "rejected", icon: "money_off" },
-	"80": { variant: "rejected", icon: "cancel" },
-};
-
-const STATUS_TAB_VALUES: Array<string | null> = [
-	null,
-	OrderStatus.PENDING_PAYMENT,
-	OrderStatus.PAID,
-	OrderStatus.SHIPPING_ABNORMAL,
-	OrderStatus.COMPLETED,
-	OrderStatus.FULLY_REFUNDED,
-];
-
-const STATUS_TABS: Array<{ label: string; value: string | null }> =
-	STATUS_TAB_VALUES.map((value) => ({
-		value,
-		label: value === null ? "全部" : codeLabel(ORDER_STATUS_LABEL, value),
-	}));
-
-const TransactionList: React.FC = () => {
-	const { environment } = useEnvironment();
-	const [page, setPage] = useState(1);
-	const [keyword, setKeyword] = useState("");
-	const [appliedKeyword, setAppliedKeyword] = useState("");
-	const [statusFilter, setStatusFilter] = useState<string | null>(null);
-	const pageSize = 20;
-
-	const {
-		data,
-		isLoading: loading,
-		refetch,
-	} = useQuery({
-		queryKey: [
-			"orders",
-			"list",
-			{ page, status: statusFilter, keyword: appliedKeyword, env: environment },
-		],
-		queryFn: async () => {
-			const params = new URLSearchParams({
-				page: page.toString(),
-				page_size: pageSize.toString(),
-			});
-			if (statusFilter !== null) {
-				params.append("status", statusFilter);
-			}
-			if (appliedKeyword) {
-				params.append("order_no", appliedKeyword);
-			}
-
-			const result = await api.get<OrderListResponse>(
-				`/api/v1/admin/orders?${params}`,
-			);
-			return {
-				orders: result?.data?.records || [],
-				total: Number(result?.data?.total) || 0,
-			};
-		},
+	const transport = useTransport();
+	const pages = useQueries({
+		queries: tokens.map((token) => ({
+			...createQueryOptions(
+				OrderingAdminService.method.searchOrders,
+				searchOrdersRequest(filters, token),
+				{ transport },
+			),
+			refetchOnMount: "always" as const,
+			refetchOnReconnect: false,
+		})),
 	});
-	const orders = data?.orders ?? [];
-	const total = data?.total ?? 0;
+	const first = pages[0];
+	const last = pages[tokens.length - 1];
+	const orders = pages.flatMap((page) => page.data?.orders ?? []);
+	const failed = pages.find((page) => page.isError);
+	const nextToken = last.isFetching ? "" : (last.data?.nextPageToken ?? "");
 
-	const { data: pendingCount = 0 } = useQuery({
-		queryKey: ["orders", "count", "pending", environment],
-		queryFn: async () => {
-			const res = await api.get<OrderListResponse>(
-				"/api/v1/admin/orders?status=0&page=1&page_size=1",
-			);
-			return Number(res?.data?.total) || 0;
-		},
-	});
-	const { data: refundCount = 0 } = useQuery({
-		queryKey: ["orders", "count", "refund", environment],
-		queryFn: async () => {
-			const res = await api.get<OrderListResponse>(
-				"/api/v1/admin/orders?status=70&page=1&page_size=1",
-			);
-			return Number(res?.data?.total) || 0;
-		},
-	});
-
-	const handleSearch = () => {
-		setPage(1);
-		setAppliedKeyword(keyword);
+	const refresh = () => {
+		setPaging({ key: filterKey, tokens: firstPage() });
+		void first.refetch();
+	};
+	const loadMore = () => {
+		setPaging({ key: filterKey, tokens: nextPage(tokens, nextToken) });
 	};
 
-	const getStatusBadge = (status: string) => {
-		const style = STATUS_STYLE[status] ?? {
-			variant: "pending",
-			icon: "help",
-		};
-		return (
-			<span className={`status-badge ${style.variant}`}>
-				<MaterialSymbol name={style.icon} />{" "}
-				{codeLabel(ORDER_STATUS_LABEL, status)}
-			</span>
-		);
-	};
-
-	const formatDateTime = formatDateTimeShort;
-
-	const handleViewDetail = async (orderNo: string) => {
-		try {
-			const result = await api.get<AdminOrderDetailResponse>(
-				`/api/v1/admin/orders/${orderNo}`,
-			);
-			const info = result?.data?.orderInfo;
-			if (info) {
-				alert(
-					`訂單詳情:\n訂單編號: ${info.orderNo}\n金額: NT$ ${Number(
-						info.totalActualAmount || 0,
-					).toLocaleString()}\n狀態: ${codeLabel(ORDER_STATUS_LABEL, info.status)}`,
-				);
-			}
-		} catch (error) {
-			console.error("Failed to fetch order detail:", error);
-			alert("無法載入訂單詳情");
-		}
-	};
-
-	const totalPages = Math.ceil(total / pageSize);
+	const errorBlock = failed && (
+		<div className="adm-state-row adm-state-row--error">
+			<div role="alert">{errorMessage(failed.error)}</div>
+			<button
+				type="button"
+				className="btn adm-state-row__retry"
+				onClick={() => void failed.refetch()}
+			>
+				<MaterialSymbol name="refresh" />
+				重試
+			</button>
+		</div>
+	);
 
 	return (
 		<div>
 			<div className="page-header">
 				<div>
-					<div className="page-title">交易管理</div>
-					<div className="page-subtitle">
-						總交易：<span className="count">{total || "--"}</span> 筆
-					</div>
+					<div className="page-title">訂單管理</div>
 				</div>
 				<div className="header-actions">
-					<button
-						type="button"
-						className="btn"
-						onClick={() => {
-							refetch();
-						}}
-					>
-						<MaterialSymbol name="refresh" /> 刷新
+					<button type="button" className="btn" onClick={refresh}>
+						<MaterialSymbol name="refresh" />
+						刷新
 					</button>
 				</div>
 			</div>
 
-			<div className="stats-row">
-				<StatCard
-					label="交易筆數"
-					value={total || "--"}
-					icon="assignment"
-					variant="success"
-				/>
-				<StatCard
-					label="待付款"
-					value={pendingCount || "--"}
-					icon="schedule"
-					variant="warning"
-				/>
-				<StatCard
-					label="已退款"
-					value={refundCount || "--"}
-					icon="assignment_return"
-					variant="danger"
-				/>
-			</div>
-
 			<div className="filter-bar">
-				<div className="filter-search">
-					<MaterialSymbol name="search" />
-					<input
-						type="text"
-						placeholder="搜尋訂單編號..."
-						value={keyword}
-						onChange={(e) => setKeyword(e.target.value)}
-						onKeyPress={(e) => e.key === "Enter" && handleSearch()}
-					/>
-				</div>
+				<OrderNoSearch
+					key={filters.orderNo}
+					applied={filters.orderNo}
+					onApply={(orderNo) => change({ orderNo })}
+				/>
 				<div className="filter-tabs">
-					{STATUS_TABS.map((tab) => (
+					{[OrderStatus.UNSPECIFIED, ...STATUS_TABS].map((status) => (
 						<button
-							key={tab.label}
+							key={status}
 							type="button"
-							className={`filter-tab ${statusFilter === tab.value ? "active" : ""}`}
-							onClick={() => {
-								setStatusFilter(tab.value);
-								setPage(1);
-							}}
+							className={`filter-tab ${filters.status === status ? "active" : ""}`}
+							aria-pressed={filters.status === status}
+							onClick={() => change({ status })}
 						>
-							{tab.label}
+							{status === OrderStatus.UNSPECIFIED
+								? "全部"
+								: orderStatusText(status)}
 						</button>
 					))}
 				</div>
 			</div>
+
+			{(filters.buyerId || filters.storeId) && (
+				<div className="header-actions mb-20">
+					{filters.buyerId && (
+						<FilterChip
+							label={`買家：${filters.buyerId}`}
+							removeLabel="移除買家篩選"
+							onRemove={() => change({ buyerId: "" })}
+						/>
+					)}
+					{filters.storeId && (
+						<FilterChip
+							label={`商店：${filters.storeId}`}
+							removeLabel="移除商店篩選"
+							onRemove={() => change({ storeId: "" })}
+						/>
+					)}
+				</div>
+			)}
 
 			<div className="table-container">
 				<table className="data-table">
 					<thead>
 						<tr>
 							<th>訂單編號 / 時間</th>
-							<th>買家ID</th>
-							<th>賣家ID</th>
+							<th>買家</th>
+							<th>商店</th>
+							<th>來源</th>
 							<th>金額</th>
-							<th>付款方式</th>
 							<th>狀態</th>
 							<th>操作</th>
 						</tr>
 					</thead>
 					<tbody>
-						{loading ? (
+						{first.isPending ? (
 							<tr>
-								<td
-									colSpan={7}
-									style={{
-										textAlign: "center",
-										padding: "60px 20px",
-										color: "#6b7280",
-									}}
-								>
-									<MaterialSymbol
-										name="progress_activity"
-										className="icon-spin"
-										style={{
-											fontSize: "32px",
-											marginBottom: "16px",
-											display: "block",
-										}}
-									/>
-									<p>載入中...</p>
+								<td colSpan={COLUMNS} className="adm-state-row">
+									載入中...
 								</td>
+							</tr>
+						) : first.isError && !first.data ? (
+							<tr>
+								<td colSpan={COLUMNS}>{errorBlock}</td>
 							</tr>
 						) : orders.length === 0 ? (
 							<tr>
-								<td
-									colSpan={7}
-									style={{
-										textAlign: "center",
-										padding: "60px 20px",
-										color: "#6b7280",
-									}}
-								>
-									<MaterialSymbol
-										name="currency_exchange"
-										style={{
-											fontSize: "48px",
-											marginBottom: "16px",
-											display: "block",
-											opacity: 0.5,
-										}}
-									/>
-									<p>尚無交易資料</p>
+								<td colSpan={COLUMNS} className="adm-state-row">
+									尚無訂單
 								</td>
 							</tr>
 						) : (
 							orders.map((order) => (
-								<tr key={order.orderNo}>
-									<td>
-										<div className="cell-main">{order.orderNo}</div>
-										<div className="cell-sub">
-											<MaterialSymbol name="schedule" />
-											{formatDateTime(order.createTime)}
-										</div>
-									</td>
-									<td>
-										<div className="cell-main">
-											{order.buyerNickname || order.buyerId}
-										</div>
-									</td>
-									<td>
-										<div className="cell-main">
-											{order.sellerName || order.storeId}
-										</div>
-									</td>
-									<td>
-										<div
-											className="cell-main"
-											style={{
-												fontWeight: 600,
-												color: "var(--color-status-success)",
-											}}
-										>
-											NT${" "}
-											{Number(order.totalActualAmount || 0).toLocaleString()}
-										</div>
-									</td>
-									<td>
-										<div className="cell-main">
-											{codeLabel(PAYMENT_METHOD_LABEL, order.paymentMethod)}
-										</div>
-									</td>
-									<td>{getStatusBadge(order.status)}</td>
-									<td>
-										<button
-											type="button"
-											className="btn-reset action-link"
-											onClick={() => handleViewDetail(order.orderNo)}
-										>
-											查看詳情
-										</button>
-									</td>
-								</tr>
+								<OrderRow key={order.orderNo} order={order} />
 							))
 						)}
 					</tbody>
 				</table>
 			</div>
 
-			{totalPages > 1 && (
+			{first.data && errorBlock}
+			{(nextToken !== "" || (tokens.length > 1 && last.isFetching)) && (
 				<div className="pagination">
 					<button
 						type="button"
 						className="btn-page"
-						disabled={page === 1}
-						onClick={() => setPage((p) => p - 1)}
+						disabled={last.isFetching}
+						onClick={loadMore}
 					>
-						<MaterialSymbol name="keyboard_arrow_left" />
-					</button>
-					<span className="page-info">
-						第 {page} / {totalPages} 頁，共 {total} 筆
-					</span>
-					<button
-						type="button"
-						className="btn-page"
-						disabled={page === totalPages}
-						onClick={() => setPage((p) => p + 1)}
-					>
-						<MaterialSymbol name="keyboard_arrow_right" />
+						{last.isFetching ? "載入中…" : "載入更多"}
 					</button>
 				</div>
 			)}
 		</div>
 	);
-};
+}
 
-export default TransactionList;
+function OrderRow({ order }: { order: AdminOrderListItem }) {
+	return (
+		<tr>
+			<td>
+				<div className="cell-main">{order.orderNo}</div>
+				<div className="cell-sub">{timeText(order.placedAt)}</div>
+			</td>
+			<td>
+				<div className="cell-main">
+					{order.buyer?.displayName || order.buyer?.buyerId}
+				</div>
+				{order.buyer?.deleted && <div className="cell-sub">已刪除</div>}
+			</td>
+			<td>
+				<div className="cell-main">
+					{order.store?.name || order.store?.storeCode || order.store?.id}
+				</div>
+			</td>
+			<td>{orderSourceText(order.source)}</td>
+			<td>{amountText(order.payableAmount)}</td>
+			<td>
+				<StatusBadge variant={orderStatusVariant(order.status)}>
+					{orderStatusText(order.status)}
+				</StatusBadge>
+			</td>
+			<td>
+				<Link className="action-link" href={orderHref(order.orderNo)}>
+					查看詳情
+				</Link>
+			</td>
+		</tr>
+	);
+}
+
+function OrderNoSearch({
+	applied,
+	onApply,
+}: {
+	applied: string;
+	onApply: (orderNo: string) => void;
+}) {
+	const [draft, setDraft] = useState(applied);
+	return (
+		<form
+			className="filter-search"
+			onSubmit={(event) => {
+				event.preventDefault();
+				onApply(draft.trim());
+			}}
+		>
+			<MaterialSymbol name="search" />
+			<input
+				type="search"
+				aria-label="訂單編號（完整）"
+				placeholder="訂單編號（完整）"
+				value={draft}
+				onChange={(e) => setDraft(e.target.value)}
+			/>
+		</form>
+	);
+}
+
+function FilterChip({
+	label,
+	removeLabel,
+	onRemove,
+}: {
+	label: string;
+	removeLabel: string;
+	onRemove: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			className="btn"
+			aria-label={removeLabel}
+			onClick={onRemove}
+		>
+			{label}
+			<MaterialSymbol name="close" />
+		</button>
+	);
+}

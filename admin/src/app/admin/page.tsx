@@ -9,21 +9,9 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import StatsCard from "@/components/UI/StatsCard";
 import { formatStat } from "@/lib/format";
-import { api } from "@/services/api";
-import { useEnvironment } from "@/services/environment";
-
-interface DashboardStats {
-	memberCount: number;
-	orderCount: number;
-}
 
 const Dashboard: React.FC = () => {
 	const router = useRouter();
-	const { environment } = useEnvironment();
-	const [stats, setStats] = useState<DashboardStats>({
-		memberCount: 0,
-		orderCount: 0,
-	});
 	const storeStats = useConnectQuery(
 		SellerAdminService.method.getStoreStats,
 		{},
@@ -35,37 +23,14 @@ const Dashboard: React.FC = () => {
 	);
 	const refetchProductStats = productStats.refetch;
 	const [lastUpdate, setLastUpdate] = useState<string>("--");
-	const [isLoading, setIsLoading] = useState(true);
 
-	const refreshDashboard = useCallback(async () => {
-		setIsLoading(true);
-		try {
-			setLastUpdate(new Date().toLocaleTimeString("zh-TW"));
-
-			try {
-				const res = await api.get<{ code: number; data: { total: number } }>(
-					"/api/v1/admin/orders?page=1&page_size=1",
-				);
-				if (res?.data) {
-					setStats((prev) => ({
-						...prev,
-						orderCount: res.data.total || 0,
-					}));
-				}
-			} catch (e) {
-				console.warn("Order stats not available:", e);
-			}
-		} catch (e) {
-			console.error("Dashboard load error:", e);
-		} finally {
-			setIsLoading(false);
-		}
+	const stampUpdate = useCallback(() => {
+		setLastUpdate(new Date().toLocaleTimeString("zh-TW"));
 	}, []);
 
 	useEffect(() => {
-		refreshDashboard();
-		void environment;
-	}, [environment, refreshDashboard]);
+		stampUpdate();
+	}, [stampUpdate]);
 
 	return (
 		<div>
@@ -81,11 +46,11 @@ const Dashboard: React.FC = () => {
 						type="button"
 						className="btn"
 						onClick={() => {
-							void refreshDashboard();
+							stampUpdate();
 							void refetchStoreStats();
 							void refetchProductStats();
 						}}
-						disabled={isLoading}
+						disabled={storeStats.isFetching || productStats.isFetching}
 					>
 						<MaterialSymbol name="refresh" />
 						刷新
@@ -119,14 +84,6 @@ const Dashboard: React.FC = () => {
 							productStats.isError,
 						)}
 						icon="inventory_2"
-						variant="success"
-					/>
-				</div>
-				<div className="stat-card-clickable">
-					<StatsCard
-						label="訂單總數"
-						value={isLoading ? "--" : stats.orderCount.toLocaleString()}
-						icon="receipt_long"
 						variant="success"
 					/>
 				</div>

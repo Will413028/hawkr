@@ -782,23 +782,6 @@
 	object-fit: cover;
 }
 
-.order-logistics {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.order-status-cell {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.order-status-desc {
-	font-size: 13px;
-	color: #6b7280;
-}
-
 .tab-empty-state {
 	display: flex;
 	flex-direction: column;

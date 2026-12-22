@@ -16,16 +16,15 @@ function q(search: string): URLSearchParams {
 	return new URLSearchParams(search);
 }
 
-test("四個鍵逐字讀進來", () => {
+test("三個鍵逐字讀進來", () => {
 	assert.deepEqual(
 		parseAnomalyHandoff(
-			q("tab=orders&store_id=2685914682&order_no=HK260728001&status=35"),
+			q("tab=refunds&store_id=2685914682&order_no=HK260728001"),
 		),
 		{
-			tab: "orders",
+			tab: "refunds",
 			storeId: "2685914682",
 			orderNo: "HK260728001",
-			status: "35",
 		},
 	);
 });
@@ -36,25 +35,14 @@ test("沒有參數就是一張乾淨的異常監控頁", () => {
 	assert.deepEqual(parseAnomalyHandoff(undefined), EMPTY_ANOMALY_HANDOFF);
 });
 
-test("tab 只收四個合法值，其餘退回 null 讓頁面用自己的預設", () => {
-	for (const key of ["orders", "payments", "refunds", "grants"]) {
+test("tab 只收三個合法值，其餘退回 null 讓頁面用自己的預設", () => {
+	for (const key of ["payments", "refunds", "grants"]) {
 		assert.equal(parseAnomalyHandoff(q(`tab=${key}`)).tab, key);
 	}
-	for (const bad of ["shipping", "order", "ORDERS", "", "../"]) {
+	for (const bad of ["shipping", "orders", "PAYMENTS", "", "../"]) {
 		assert.equal(
 			parseAnomalyHandoff(q(`tab=${encodeURIComponent(bad)}`)).tab,
 			null,
-		);
-	}
-});
-
-test("status 只收純數字 —— 它會原樣送進後端的 status 參數", () => {
-	assert.equal(parseAnomalyHandoff(q("status=35")).status, "35");
-	for (const bad of ["35;drop", "abc", "35,40", " "]) {
-		assert.equal(
-			parseAnomalyHandoff(q(`status=${encodeURIComponent(bad)}`)).status,
-			null,
-			`status=${bad} 不該被接受`,
 		);
 	}
 });
@@ -74,23 +62,8 @@ test("異常監控頁把交接參數接進 tab、查詢與畫面", () => {
 	);
 	assert.match(
 		text,
-		/useState<TabKey>\(handoff\.tab \?\? "orders"\)/u,
-		"tab 沒有被套用 ⇒ 從訂單抽屜點過來會落在預設 tab",
-	);
-	assert.match(
-		text,
-		/if \(storeId\) params\.set\("store_id", storeId\);/u,
-		"store_id 沒有進 server 查詢 ⇒ 落在全平台的異常清單上，等於沒帶上下文",
-	);
-	assert.match(
-		text,
-		/useState\(handoff\.status \?\? "35"\)/u,
-		"status 沒有被套用 ⇒ 後端預設只回 35，從付款異常的訂單點過來會查無此單",
-	);
-	assert.match(
-		text,
-		/handoff\.orderNo && r\.orderNo === handoff\.orderNo/u,
-		"帶了訂單編號卻不標出來，操作者仍要一列一列對",
+		/useState<TabKey>\(handoff\.tab \?\? "payments"\)/u,
+		"tab 沒有被套用 ⇒ 帶 tab 的連結會落在預設 tab",
 	);
 });
 
