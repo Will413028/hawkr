@@ -15,6 +15,7 @@ type assistantOrderReads interface {
 	ListOrders(ctx context.Context, buyerID int64, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
 	BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (ordering.OrderDetail, error)
 	OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error)
+	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]ordering.AfterSales, error)
 }
 
 type assistantStores interface {
@@ -64,13 +65,17 @@ func (a assistantOrders) MyOrders(ctx context.Context, buyerID int64, q assistan
 	if err != nil {
 		return assistant.BuyerOrderList{}, err
 	}
+	afterSales, err := a.orders.OrderAfterSales(ctx, orderIDs)
+	if err != nil {
+		return assistant.BuyerOrderList{}, err
+	}
 	names, err := a.storeNames(ctx, storeIDs)
 	if err != nil {
 		return assistant.BuyerOrderList{}, err
 	}
 	out := assistant.BuyerOrderList{Orders: make([]assistant.BuyerOrder, 0, len(page.Orders)), More: page.Next != nil}
 	for _, o := range page.Orders {
-		out.Orders = append(out.Orders, assistantOrder(o, shipments[o.ID], names[o.StoreID]))
+		out.Orders = append(out.Orders, assistantOrder(o, shipments[o.ID], afterSales[o.ID], names[o.StoreID]))
 	}
 	return out, nil
 }
@@ -83,18 +88,23 @@ func (a assistantOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo
 		}
 		return assistant.BuyerOrder{}, err
 	}
+	afterSales, err := a.orders.OrderAfterSales(ctx, []uuid.UUID{d.ID})
+	if err != nil {
+		return assistant.BuyerOrder{}, err
+	}
 	names, err := a.storeNames(ctx, []int64{d.StoreID})
 	if err != nil {
 		return assistant.BuyerOrder{}, err
 	}
-	return assistantOrder(d.Order, d.Shipments, names[d.StoreID]), nil
+	return assistantOrder(d.Order, d.Shipments, afterSales[d.ID], names[d.StoreID]), nil
 }
 
-func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, sellerName string) assistant.BuyerOrder {
+func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterSales ordering.AfterSales, sellerName string) assistant.BuyerOrder {
 	out := assistant.BuyerOrder{
 		OrderNo: o.OrderNo, Status: string(o.Status), SellerName: sellerName, Amount: o.PayableAmount, ShippingFee: o.ShippingFee,
 		ShippingMethod: o.ShippingOptionName, RecipientName: o.Recipient.Name, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
 		CompletedAt: o.CompletedAt, CancelledAt: o.CancelledAt,
+		AfterSale: latestAfterSale(afterSales),
 	}
 	for _, it := range o.Items {
 		out.Items = append(out.Items, assistant.BuyerOrderItem{Title: it.ProductTitle, SKU: it.SkuName, Quantity: it.Quantity, Unit: it.Unit, Amount: it.LineTotal})
@@ -103,4 +113,25 @@ func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, seller
 		out.Shipments = append(out.Shipments, assistant.BuyerShipment{Carrier: string(s.Carrier), CarrierName: s.CarrierName, TrackingNo: s.TrackingNo, ShippedAt: s.ShippedAt})
 	}
 	return out
+}
+
+func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
+	var latest *assistant.BuyerAfterSale
+	for _, r := range a.ReturnRequests {
+		if latest == nil || r.RequestedAt.After(latest.RequestedAt) {
+			latest = &assistant.BuyerAfterSale{
+				Kind: assistant.AfterSaleReturn, Status: string(r.Status), RequestedAt: r.RequestedAt, RespondDueAt: r.RespondDueAt, RejectReason: r.RejectReason,
+				ShipBackDueAt: r.ShipBackDueAt, ConfirmDueAt: r.ConfirmDueAt, RefundAmount: r.RefundAmount, ClosedAt: r.ClosedAt,
+			}
+		}
+	}
+	for _, r := range a.NotReceivedReports {
+		if latest == nil || r.ReportedAt.After(latest.RequestedAt) {
+			latest = &assistant.BuyerAfterSale{
+				Kind: assistant.AfterSaleNotReceived, Status: string(r.Status), RequestedAt: r.ReportedAt, RespondDueAt: r.RespondDueAt,
+				RejectReason: r.RejectReason, ClosedAt: r.ClosedAt,
+			}
+		}
+	}
+	return latest
 }

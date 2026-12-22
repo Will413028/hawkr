@@ -122,10 +122,8 @@ func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.Adm
 		if out.OrderDetail, err = s.detailOf(ctx, r.OrderingOrder); err != nil {
 			return err
 		}
-		if out.ReturnRequests, err = s.returnRequests(ctx, r.OrderingOrder.ID); err != nil {
-			return err
-		}
-		out.NotReceivedReports, err = s.notReceivedReports(ctx, r.OrderingOrder.ID)
+		afterSales, err := s.OrderAfterSales(ctx, []uuid.UUID{r.OrderingOrder.ID})
+		out.AfterSales = afterSales[r.OrderingOrder.ID]
 		return err
 	})
 	if err != nil {
@@ -204,36 +202,39 @@ func (s *Service) OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map
 	return out, nil
 }
 
-func (s *Service) returnRequests(ctx context.Context, orderID uuid.UUID) ([]model.ReturnRequest, error) {
-	rows, err := s.q(ctx).ListOrderReturnRequests(ctx, orderID)
+func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]model.AfterSales, error) {
+	out := make(map[uuid.UUID]model.AfterSales, len(orderIDs))
+	if len(orderIDs) == 0 {
+		return out, nil
+	}
+	q := s.q(ctx)
+	returns, err := q.ListOrderReturnRequests(ctx, orderIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]model.ReturnRequest, len(rows))
-	for i, r := range rows {
-		out[i] = model.ReturnRequest{
+	for _, r := range returns {
+		a := out[r.OrderID]
+		a.ReturnRequests = append(a.ReturnRequests, model.ReturnRequest{
 			ID: r.ID, Status: model.ReturnStatus(r.Status), Reason: model.ReturnReasonCode(r.ReasonCode), Description: deref(r.Description),
 			RequestedAt: r.RequestedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt), RejectReason: deref(r.RejectReason),
 			ShipBackDueAt: utc(r.ShipBackDueAt), ReturnCarrier: model.Carrier(deref(r.ReturnCarrierCode)), ReturnTrackingNo: deref(r.ReturnTrackingNo),
 			ShippedBackAt: utc(r.ShippedBackAt), ConfirmDueAt: utc(r.ConfirmDueAt), ReceivedAt: utc(r.ReceivedAt), RefundAmount: r.RefundAmount,
 			ShortRefundReason: deref(r.ShortRefundReason), ClosedAt: utc(r.ClosedAt),
-		}
+		})
+		out[r.OrderID] = a
 	}
-	return out, nil
-}
-
-func (s *Service) notReceivedReports(ctx context.Context, orderID uuid.UUID) ([]model.NotReceivedReport, error) {
-	rows, err := s.q(ctx).ListOrderNotReceivedReports(ctx, orderID)
+	reports, err := q.ListOrderNotReceivedReports(ctx, orderIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]model.NotReceivedReport, len(rows))
-	for i, r := range rows {
-		out[i] = model.NotReceivedReport{
+	for _, r := range reports {
+		a := out[r.OrderID]
+		a.NotReceivedReports = append(a.NotReceivedReports, model.NotReceivedReport{
 			ID: r.ID, Status: model.NotReceivedStatus(r.Status), ReasonCode: deref(r.ReasonCode), Description: deref(r.Description),
 			ReportedAt: r.ReportedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt),
 			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt),
-		}
+		})
+		out[r.OrderID] = a
 	}
 	return out, nil
 }

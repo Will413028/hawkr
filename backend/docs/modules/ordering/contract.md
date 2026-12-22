@@ -104,6 +104,7 @@
 | `Module` | `ListOrders` | assistant | `rpc.csv:GetMyOrders` | — |
 | `Module` | `BuyerOrderView` | assistant | `rpc.csv:GetOrder` | — |
 | `Module` | `OrderShipments` | assistant | — | 清單要帶出貨資料時一次取回，不逐筆查詳情 |
+| `Module` | `OrderAfterSales` | assistant | — | 同上，帶退貨與「未收到」申請 |
 
 - 這張表只列步驟 2 能由盤點確定的方法；簽章在步驟 3 起隨實作定稿。
 - 代行營運唯讀沒有專用的模組方法：代行與店主共用 §8.1 的 `OrderingAppService`（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）。
@@ -124,6 +125,7 @@
 | `ListOrders(buyerID, OrderFilter, after, size) OrderPage` | 狀態清單為空表示全部；`PlacedFrom` 含當下，零值不限；`Keyword` 比對商品名稱、規格與訂單編號；依下單時間新到舊，`Next` 為空表示沒有更多 |
 | `BuyerOrderView(buyerID, orderNo) OrderDetail` | 不是這個買家的訂單回查無 |
 | `OrderShipments([]orderID) map[orderID][]OrderShipment` | 沒有出貨的訂單不在結果裡；不檢查訂單屬於誰，呼叫端傳自己已經授權過的訂單 |
+| `OrderAfterSales([]orderID) map[orderID]AfterSales` | 退貨與「未收到」申請各依申請時間舊到新；沒有申請過的訂單不在結果裡；同樣不檢查訂單屬於誰 |
 
 ## 9. D8 與未決題
 

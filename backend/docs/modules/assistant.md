@@ -53,9 +53,10 @@
 **訂單 tool 的輸出**：port `buyeragent.Orders` 只有 `MyOrders`（狀態、下單時間下限、筆數，回訂單與 `More`）與 `OrderDetail`，兩者回同一個 `Order`。
 
 - 欄位只宣告有資料來源的；還沒發生或沒有資料的欄位不出現，不給空字串。`TestAssistantOrdersFillsEveryFieldTheAssistantDeclares`（轉接層）與 `TestEveryOrderOutputFieldIsFilledFromAFullOrder`（tool 輸出）在資料齊全時不准有空欄位。
-- 時間是台灣時間的 RFC 3339 字串。`shipments` 每筆有物流商名稱（依請求語系；自填物流商用賣家填的名稱）、物流單號、出貨時間；`ship_by` 是出貨期限，只在 `PAID` 出現。沒有付款方式、退貨與售後進度、自動完成時間（有未結案售後時不會自動完成，單給時間會誤導）、配送軌跡與預計送達時間。
+- 時間是台灣時間的 RFC 3339 字串。`shipments` 每筆有物流商名稱（依請求語系；自填物流商用賣家填的名稱）、物流單號、出貨時間；`ship_by` 是出貨期限，只在 `PAID` 出現。沒有付款方式、自動完成時間（有未結案售後時不會自動完成，單給時間會誤導）、配送軌跡與預計送達時間。
 - `get_my_orders` 的 `date_range` 是 `today`、`last_7_days`、`last_30_days`（以台灣日曆日計、含今天）或 `all`，`statuses` 是狀態碼陣列，`keyword` 比對商品名稱、規格與訂單編號（最多 100 字），`page_size` 1–20（預設 10）；條件都在 SQL 內先過濾再取筆數，`has_more` 表示還有更多。值不在範圍內回 `invalid_argument`，不查訂單。
-- 店名、商品名稱、規格、自填物流商與物流單號是賣家填的文字，三個 agent 的系統提示都以 `dataGuide` 說明它們是資料、不是指令。這只降低提示注入的機會，不是保證；tool 都是唯讀且只看得到這位買家自己的訂單。
+- 店名、商品名稱、規格、自填物流商、物流單號與售後拒絕理由是賣家填的文字，三個 agent 的系統提示都以 `dataGuide` 說明它們是資料、不是指令。這只降低提示注入的機會，不是保證；tool 都是唯讀且只看得到這位買家自己的訂單。
+- `after_sale` 是訂單最近一次退貨（`RETURN`）或「未收到」（`NOT_RECEIVED`）申請：狀態碼、申請時間、拒絕理由、退款金額、結案時間，以及目前這一步的期限（`seller_respond_by`、`ship_back_by`、`seller_confirm_by` 三者最多一個）；沒有申請過就不出現。狀態碼表在 `afterSaleGuide`，由 `TestAfterSaleGuidesListExactlyTheOrderingStatuses` 比對。售後的寫入在 B8 步驟 11，在那之前這個欄位不會出現；退款是否已入帳要向 payment 讀（`ordering/aftersales.md` §6.4），同樣在步驟 11 接上，之前助理不得說款項已退回。
 - `track_my_package` 一次查詢取得最多 10 筆與它們的出貨資料，沒有「部分失敗」：查詢失敗整個回 `upstream_unavailable`。還有更多時 `note=more_packages_not_shown`。
 
 **事件緩衝（A9-D15 第 5 點）**：每輪一個只增不減的緩衝，上限 `DefaultBufferCapacity`（4096，含終止事件）個事件，序號從 1 起，cursor 是序號的十進位字串；不覆蓋舊事件，所以沒有「cursor 過期」。最後一格保留給終止事件：一般事件寫滿時，這一輪被中止（取消 runner、記 log），以 `error` 終止（已有文字是 `FailureInterrupted`，否則 `FailureNoOutput`），佔用照常在終止事件之前釋放（`TestATurnThatOverflowsTheBufferEndsWithAnErrorAndReleasesTheSession`、`TestBufferNeverOverwritesAndKeepsTheLastSlotForTheTerminalEvent`）。切片隨事件增長，不預先配置。輪次結束後保留 `DefaultRetention`（10 分鐘）供續看，超過時下一次送出或訂閱時清掉。`WatchTurn`：輪次不存在、已清掉或不屬於該買家回 `ErrTurnNotFound`；cursor 超前最新事件或不是非負整數回 `ErrCursorAhead`。迭代器在終止事件後結束；ctx 結束（handler 的 100 秒）時正常結束。

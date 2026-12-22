@@ -4,8 +4,8 @@
       "id": "tracking-drops-shipments",
       "stack": "go",
       "file": "backend/internal/modules/assistant/internal/buyeragent/tools.go",
-      "old": "AmountTWD: o.Amount, ShipBy: shipBy(o), Shipments: d.shipments(o),\n\t\t})",
-      "new": "AmountTWD: o.Amount, ShipBy: shipBy(o),\n\t\t})",
+      "old": "ShipBy: shipBy(o), Shipments: d.shipments(o),\n\t\t\tAfterSale",
+      "new": "ShipBy: shipBy(o),\n\t\t\tAfterSale",
       "test": "internal/modules/assistant/internal/buyeragent ^TestEveryOrderOutputFieldIsFilledFromAFullOrder$",
       "why": "包裹追蹤宣告了出貨資料卻沒有填"
     },
@@ -44,6 +44,24 @@
       "new": "  AND o.placed_at > $3::timestamptz\n  AND ($4::text = ''\n    OR o.order_no ILIKE $4::text\n    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $4::text OR i.sku_name ILIKE $4::text)))\n  AND (o.placed_at, o.id) < ($5::timestamptz, $6::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $7::int\n`\n\n",
       "test": "internal/modules/ordering ^TestBuyerOrdersPlacedFromIsInclusiveAndAppliesBeforeTheLimit$",
       "why": "下單時間下限不含當下"
+    },
+    {
+      "id": "after-sale-older-wins",
+      "stack": "go",
+      "file": "backend/internal/app/assistant.go",
+      "old": "r.ReportedAt.After(latest.RequestedAt)",
+      "new": "r.ReportedAt.Before(latest.RequestedAt)",
+      "test": "internal/app ^TestLatestAfterSaleIsTheMostRecentOfBothKinds$",
+      "why": "回報的不是最近一次售後"
+    },
+    {
+      "id": "after-sale-missing-in-tracking",
+      "stack": "go",
+      "file": "backend/internal/modules/assistant/internal/buyeragent/tools.go",
+      "old": "Shipments: d.shipments(o),\n\t\t\tAfterSale: describeAfterSale(o.AfterSale),",
+      "new": "Shipments: d.shipments(o),",
+      "test": "internal/modules/assistant/internal/buyeragent ^TestEveryOrderOutputFieldIsFilledFromAFullOrder$",
+      "why": "包裹追蹤漏接售後進度"
     }
   ]
 }

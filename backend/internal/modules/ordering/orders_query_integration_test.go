@@ -109,6 +109,22 @@ func TestBuyerOrderKeywordMatchesProductsAndOrderNumbersOnly(t *testing.T) {
 	}
 }
 
+func TestOrderAfterSalesAreGroupedByOrder(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	a := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	b := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	none := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	refund := int64(40)
+	seed.returnRequest(a.id, "RECEIVED", &refund)
+	seed.notReceived(b.id, "REPORTED")
+	got, err := reads.OrderAfterSales(ctx, []uuid.UUID{a.id, b.id, none.id})
+	if err != nil || len(got) != 2 || len(got[a.id].ReturnRequests) != 1 || *got[a.id].ReturnRequests[0].RefundAmount != refund || len(got[a.id].NotReceivedReports) != 0 ||
+		len(got[b.id].NotReceivedReports) != 1 || got[b.id].NotReceivedReports[0].Status != NotReceivedReported || len(got[b.id].ReturnRequests) != 0 {
+		t.Fatalf("after-sales = %+v, %v", got, err)
+	}
+}
+
 func TestOrderShipmentsAreGroupedByOrder(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()

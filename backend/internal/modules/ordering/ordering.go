@@ -159,6 +159,7 @@ type (
 	OrderCancellation = model.OrderCancellation
 	OrderDetail       = model.OrderDetail
 	AdminOrderDetail  = model.AdminOrderDetail
+	AfterSales        = model.AfterSales
 	ReturnRequest     = model.ReturnRequest
 	ReturnStatus      = model.ReturnStatus
 	ReturnReasonCode  = model.ReturnReasonCode

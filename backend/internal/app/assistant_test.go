@@ -16,12 +16,13 @@ import (
 )
 
 type fakeOrderReads struct {
-	detail    ordering.OrderDetail
-	page      ordering.OrderPage
-	shipments map[uuid.UUID][]ordering.OrderShipment
-	err       error
-	filter    *ordering.OrderFilter
-	size      *int32
+	detail     ordering.OrderDetail
+	page       ordering.OrderPage
+	shipments  map[uuid.UUID][]ordering.OrderShipment
+	afterSales map[uuid.UUID]ordering.AfterSales
+	err        error
+	filter     *ordering.OrderFilter
+	size       *int32
 }
 
 func (f fakeOrderReads) ListOrders(_ context.Context, _ int64, filter ordering.OrderFilter, _ *ordering.OrderCursor, size int32) (ordering.OrderPage, error) {
@@ -37,6 +38,10 @@ func (f fakeOrderReads) BuyerOrderView(context.Context, int64, string) (ordering
 
 func (f fakeOrderReads) OrderShipments(context.Context, []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error) {
 	return f.shipments, f.err
+}
+
+func (f fakeOrderReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.UUID]ordering.AfterSales, error) {
+	return f.afterSales, f.err
 }
 
 type fakeAssistantStores struct{}
@@ -80,7 +85,37 @@ func fullOrderDetail() ordering.OrderDetail {
 	}
 }
 
+func fullAfterSales() ordering.AfterSales {
+	at := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	refund := int64(4)
+	return ordering.AfterSales{ReturnRequests: []ordering.ReturnRequest{{
+		Status: ordering.ReturnReceived, RequestedAt: at, RespondDueAt: at, RejectReason: "已拆封", ShipBackDueAt: &at, ConfirmDueAt: &at, RefundAmount: &refund, ClosedAt: &at,
+	}}}
+}
+
+func TestLatestAfterSaleIsTheMostRecentOfBothKinds(t *testing.T) {
+	at := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	returns := []ordering.ReturnRequest{{Status: ordering.ReturnRejected, RequestedAt: at}, {Status: ordering.ReturnWithdrawn, RequestedAt: at.Add(2 * time.Hour)}}
+	for name, c := range map[string]struct {
+		in           ordering.AfterSales
+		kind, status string
+	}{
+		"newer return":       {ordering.AfterSales{ReturnRequests: returns, NotReceivedReports: []ordering.NotReceivedReport{{Status: ordering.NotReceivedReported, ReportedAt: at.Add(time.Hour)}}}, "RETURN", "WITHDRAWN"},
+		"newer not received": {ordering.AfterSales{ReturnRequests: returns, NotReceivedReports: []ordering.NotReceivedReport{{Status: ordering.NotReceivedReported, ReportedAt: at.Add(3 * time.Hour)}}}, "NOT_RECEIVED", "REPORTED"},
+	} {
+		if got := latestAfterSale(c.in); got == nil || got.Kind != c.kind || got.Status != c.status {
+			t.Errorf("%s：%+v，要 %s %s", name, got, c.kind, c.status)
+		}
+	}
+	if got := latestAfterSale(ordering.AfterSales{}); got != nil {
+		t.Errorf("沒有售後時要是 nil：%+v", got)
+	}
+}
+
 func emptyFields(v reflect.Value, path string) []string {
+	if v.Kind() == reflect.Pointer && !v.IsNil() {
+		v = v.Elem()
+	}
 	switch {
 	case v.Type() == reflect.TypeFor[time.Time](), v.Kind() != reflect.Struct && v.Kind() != reflect.Slice:
 		if v.IsZero() {
@@ -106,7 +141,7 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 	var size int32
 	a := assistantOrders{stores: fakeAssistantStores{}, orders: fakeOrderReads{
 		detail: d, page: ordering.OrderPage{Orders: []ordering.Order{d.Order}, Next: &ordering.OrderCursor{}},
-		shipments: map[uuid.UUID][]ordering.OrderShipment{d.ID: d.Shipments}, filter: &filter, size: &size,
+		shipments: map[uuid.UUID][]ordering.OrderShipment{d.ID: d.Shipments}, afterSales: map[uuid.UUID]ordering.AfterSales{d.ID: fullAfterSales()}, filter: &filter, size: &size,
 	}}
 	got, err := a.OrderDetail(t.Context(), 7, "O1")
 	if err != nil {

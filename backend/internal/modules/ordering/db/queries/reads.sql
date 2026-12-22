@@ -214,17 +214,17 @@ FROM ordering.cancellations
 WHERE order_id = @order_id;
 
 -- name: ListOrderReturnRequests :many
-SELECT id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
+SELECT order_id, id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
     return_carrier_code, return_tracking_no, shipped_back_at, confirm_due_at, received_at, refund_amount, short_refund_reason, closed_at
 FROM ordering.return_requests
-WHERE order_id = @order_id
-ORDER BY requested_at ASC, id ASC;
+WHERE order_id = ANY (@order_ids::uuid[])
+ORDER BY order_id ASC, requested_at ASC, id ASC;
 
 -- name: ListOrderNotReceivedReports :many
-SELECT id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at
+SELECT order_id, id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at
 FROM ordering.not_received_reports
-WHERE order_id = @order_id
-ORDER BY reported_at ASC, id ASC;
+WHERE order_id = ANY (@order_ids::uuid[])
+ORDER BY order_id ASC, reported_at ASC, id ASC;
 
 -- name: CountBuyerOrderStatuses :many
 SELECT status, COUNT(*) AS total

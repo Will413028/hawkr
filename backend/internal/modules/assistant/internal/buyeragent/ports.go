@@ -40,6 +40,7 @@ type Order struct {
 	CancelledAt    *time.Time
 	Items          []OrderItem
 	Shipments      []Shipment
+	AfterSale      *AfterSale
 }
 
 type OrderItem struct {
@@ -55,4 +56,16 @@ type Shipment struct {
 	CarrierName string
 	TrackingNo  string
 	ShippedAt   time.Time
+}
+
+type AfterSale struct {
+	Kind          string
+	Status        string
+	RequestedAt   time.Time
+	RespondDueAt  time.Time
+	RejectReason  string
+	ShipBackDueAt *time.Time
+	ConfirmDueAt  *time.Time
+	RefundAmount  *int64
+	ClosedAt      *time.Time
 }

@@ -142,6 +142,25 @@ func TestStatusGuideListsExactlyTheOrderingStatuses(t *testing.T) {
 	}
 }
 
+func TestAfterSaleGuidesListExactlyTheOrderingStatuses(t *testing.T) {
+	codes := func(guide string) []string {
+		var out []string
+		for _, m := range regexp.MustCompile(`([A-Z_]+)=`).FindAllStringSubmatch(guide, -1) {
+			out = append(out, m[1])
+		}
+		slices.Sort(out)
+		return out
+	}
+	returns := []string{string(ordering.ReturnApproved), string(ordering.ReturnLapsed), string(ordering.ReturnReceived), string(ordering.ReturnRejected), string(ordering.ReturnRequested), string(ordering.ReturnShippedBack), string(ordering.ReturnWithdrawn)}
+	reports := []string{string(ordering.NotReceivedApproved), string(ordering.NotReceivedRejected), string(ordering.NotReceivedReported), string(ordering.NotReceivedWithdrawn)}
+	if got := codes(returnStatusGuide); !slices.Equal(got, returns) {
+		t.Errorf("退貨狀態碼表 = %v，要正好是 %v", got, returns)
+	}
+	if got := codes(notReceivedStatusGuide); !slices.Equal(got, reports) {
+		t.Errorf("未收到狀態碼表 = %v，要正好是 %v", got, reports)
+	}
+}
+
 func TestInstructionsFollowTheRequestLocaleOnlyAsAFallback(t *testing.T) {
 	zh, en := coordinatorInstruction(uitext.ZhTW), coordinatorInstruction(uitext.EN)
 	if !strings.Contains(zh, "無法判斷時使用繁體中文") || !strings.Contains(en, "無法判斷時使用English") {

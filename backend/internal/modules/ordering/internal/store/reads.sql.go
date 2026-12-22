@@ -700,13 +700,14 @@ func (q *Queries) ListOrderLines(ctx context.Context, orderIds []uuid.UUID) ([]O
 }
 
 const listOrderNotReceivedReports = `-- name: ListOrderNotReceivedReports :many
-SELECT id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at
+SELECT order_id, id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at
 FROM ordering.not_received_reports
-WHERE order_id = $1
-ORDER BY reported_at ASC, id ASC
+WHERE order_id = ANY ($1::uuid[])
+ORDER BY order_id ASC, reported_at ASC, id ASC
 `
 
 type ListOrderNotReceivedReportsRow struct {
+	OrderID      uuid.UUID
 	ID           uuid.UUID
 	Status       string
 	ReasonCode   *string
@@ -718,8 +719,8 @@ type ListOrderNotReceivedReportsRow struct {
 	ClosedAt     *time.Time
 }
 
-func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderID uuid.UUID) ([]ListOrderNotReceivedReportsRow, error) {
-	rows, err := q.db.Query(ctx, listOrderNotReceivedReports, orderID)
+func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderNotReceivedReportsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderNotReceivedReports, orderIds)
 	if err != nil {
 		return nil, err
 	}
@@ -728,6 +729,7 @@ func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderID uuid.
 	for rows.Next() {
 		var i ListOrderNotReceivedReportsRow
 		if err := rows.Scan(
+			&i.OrderID,
 			&i.ID,
 			&i.Status,
 			&i.ReasonCode,
@@ -749,14 +751,15 @@ func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderID uuid.
 }
 
 const listOrderReturnRequests = `-- name: ListOrderReturnRequests :many
-SELECT id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
+SELECT order_id, id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
     return_carrier_code, return_tracking_no, shipped_back_at, confirm_due_at, received_at, refund_amount, short_refund_reason, closed_at
 FROM ordering.return_requests
-WHERE order_id = $1
-ORDER BY requested_at ASC, id ASC
+WHERE order_id = ANY ($1::uuid[])
+ORDER BY order_id ASC, requested_at ASC, id ASC
 `
 
 type ListOrderReturnRequestsRow struct {
+	OrderID           uuid.UUID
 	ID                uuid.UUID
 	Status            string
 	ReasonCode        string
@@ -776,8 +779,8 @@ type ListOrderReturnRequestsRow struct {
 	ClosedAt          *time.Time
 }
 
-func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderID uuid.UUID) ([]ListOrderReturnRequestsRow, error) {
-	rows, err := q.db.Query(ctx, listOrderReturnRequests, orderID)
+func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderReturnRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderReturnRequests, orderIds)
 	if err != nil {
 		return nil, err
 	}
@@ -786,6 +789,7 @@ func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderID uuid.UUID
 	for rows.Next() {
 		var i ListOrderReturnRequestsRow
 		if err := rows.Scan(
+			&i.OrderID,
 			&i.ID,
 			&i.Status,
 			&i.ReasonCode,

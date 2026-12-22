@@ -56,12 +56,20 @@ func fullOrder(status string) Order {
 	}
 }
 
+func fullAfterSale(status string) *AfterSale {
+	at := time.Date(2026, 11, 7, 16, 0, 0, 0, time.UTC)
+	refund := int64(300)
+	return &AfterSale{Kind: AfterSaleReturn, Status: status, RequestedAt: at, RespondDueAt: at, RejectReason: "已拆封", ShipBackDueAt: &at, ConfirmDueAt: &at, RefundAmount: &refund, ClosedAt: &at}
+}
+
 func TestEveryOrderOutputFieldIsFilledFromAFullOrder(t *testing.T) {
 	outputs := map[string][]any{}
-	for _, status := range []string{statusPaid, statusShipped} {
-		list := OrderList{Orders: []Order{fullOrder(status)}, More: true}
+	for _, c := range [][2]string{{statusPaid, afterSaleRequested}, {statusShipped, afterSaleApproved}, {statusShipped, afterSaleShippedBack}} {
+		o := fullOrder(c[0])
+		o.AfterSale = fullAfterSale(c[1])
+		list := OrderList{Orders: []Order{o}, More: true}
 		outputs["get_my_orders"] = append(outputs["get_my_orders"], asJSON(t, summarize(list)))
-		outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{}.describe(list.Orders[0])))
+		outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{}.describe(o)))
 		outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{}.track(list)))
 	}
 	for name, typ := range map[string]reflect.Type{
@@ -101,6 +109,18 @@ func TestShipByAppearsOnlyWhileTheSellerStillHasToShip(t *testing.T) {
 	}
 }
 
+func TestAfterSaleShowsOnlyTheDeadlineOfTheCurrentStep(t *testing.T) {
+	for status, want := range map[string][3]bool{
+		afterSaleRequested: {true, false, false}, afterSaleReported: {true, false, false}, afterSaleApproved: {false, true, false},
+		afterSaleShippedBack: {false, false, true}, "RECEIVED": {}, "REJECTED": {}, "WITHDRAWN": {}, "LAPSED": {},
+	} {
+		a := describeAfterSale(fullAfterSale(status))
+		if got := [3]bool{a.SellerRespondBy != "", a.ShipBackBy != "", a.SellerConfirmBy != ""}; got != want {
+			t.Errorf("%s：期限 = %v，要 %v", status, got, want)
+		}
+	}
+}
+
 func TestEveryAgentIsToldThatSellerTextIsDataNotInstructions(t *testing.T) {
 	for name, instruction := range map[string]string{
 		"orders": orderSpecialistInstruction(uitext.ZhTW), "tracking": trackingSpecialistInstruction(uitext.ZhTW), "coordinator": coordinatorInstruction(uitext.ZhTW),
@@ -112,7 +132,7 @@ func TestEveryAgentIsToldThatSellerTextIsDataNotInstructions(t *testing.T) {
 }
 
 func jsonPaths(typ reflect.Type, prefix string) []string {
-	if typ.Kind() == reflect.Slice {
+	if typ.Kind() == reflect.Slice || typ.Kind() == reflect.Pointer {
 		return jsonPaths(typ.Elem(), prefix)
 	}
 	if typ.Kind() != reflect.Struct {

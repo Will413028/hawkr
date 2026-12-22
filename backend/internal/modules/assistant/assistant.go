@@ -77,12 +77,18 @@ type OrderReader = buyeragent.Orders
 
 var ErrOrderNotFound = buyeragent.ErrOrderNotFound
 
+const (
+	AfterSaleReturn      = buyeragent.AfterSaleReturn
+	AfterSaleNotReceived = buyeragent.AfterSaleNotReceived
+)
+
 type (
 	BuyerOrder      = buyeragent.Order
 	BuyerOrderQuery = buyeragent.OrderQuery
 	BuyerOrderList  = buyeragent.OrderList
 	BuyerOrderItem  = buyeragent.OrderItem
 	BuyerShipment   = buyeragent.Shipment
+	BuyerAfterSale  = buyeragent.AfterSale
 )
 
 type (

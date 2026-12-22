@@ -453,9 +453,9 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 	o := sampleOrder()
 	refund := int64(30)
 	reads := &fakeReads{page: modordering.OrderPage{Orders: []modordering.Order{o}}, admin: modordering.AdminOrderDetail{
-		OrderDetail:        modordering.OrderDetail{Order: o},
-		ReturnRequests:     []modordering.ReturnRequest{{Status: modordering.ReturnReceived, Reason: modordering.ReturnReasonDefective, RefundAmount: &refund}},
-		NotReceivedReports: []modordering.NotReceivedReport{{Status: modordering.NotReceivedRejected}},
+		OrderDetail: modordering.OrderDetail{Order: o},
+		AfterSales: modordering.AfterSales{ReturnRequests: []modordering.ReturnRequest{{Status: modordering.ReturnReceived, Reason: modordering.ReturnReasonDefective, RefundAmount: &refund}},
+			NotReceivedReports: []modordering.NotReceivedReport{{Status: modordering.NotReceivedRejected}}},
 	}}
 	payments := &fakeAdminPayments{}
 	h, err := NewAdmin(reads, payments, fakeDisplays{}, &fakeCards{}, &fakeProducts{}, images, time.Now)

@@ -143,8 +143,12 @@ type OrderDetail struct {
 	Cancellation *OrderCancellation
 }
 
-type AdminOrderDetail struct {
-	OrderDetail
+type AfterSales struct {
 	ReturnRequests     []ReturnRequest
 	NotReceivedReports []NotReceivedReport
+}
+
+type AdminOrderDetail struct {
+	OrderDetail
+	AfterSales
 }
