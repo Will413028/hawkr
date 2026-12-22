@@ -128,11 +128,11 @@ jobs:
             exit 0
           fi
           go test -race -timeout 15m -tags integration "${pkgs[@]}"
-      - name: 刪掉 7 天沒用到的 build cache
+      - name: 刪掉這次沒用到的 build cache
         if: always() && github.event_name == 'push'
         run: |
           du -sh ~/.cache/go-build
-          find ~/.cache/go-build -type f -mtime +7 -delete
+          find ~/.cache/go-build -type f -mmin +120 -delete
           du -sh ~/.cache/go-build
       - name: 存 Go 快取（只有 main、dev 的 push）
         if: always() && github.event_name == 'push'
@@ -260,11 +260,11 @@ jobs:
             echo "::error::go mod tidy 產生了變更，請在本機跑 go mod tidy 後 commit"
             exit 1
           fi
-      - name: 刪掉 7 天沒用到的 build cache
+      - name: 刪掉這次沒用到的 build cache
         if: always() && github.event_name == 'push'
         run: |
           du -sh ~/.cache/go-build
-          find ~/.cache/go-build -type f -mtime +7 -delete
+          find ~/.cache/go-build -type f -mmin +120 -delete
           du -sh ~/.cache/go-build
       - name: 存 Go 快取（只有 main、dev 的 push）
         if: always() && github.event_name == 'push'
