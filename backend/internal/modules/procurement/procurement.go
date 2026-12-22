@@ -28,7 +28,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/sellerside"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/snapshot"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -353,7 +352,7 @@ type (
 )
 
 func (m *Module) ReferenceImages(ctx context.Context, buyerID int64, ids []uuid.UUID) ([]ReferenceImage, error) {
-	return refimage.OfBuyer(ctx, store.New(m.direct.DB.Conn(ctx)), buyerID, ids)
+	return m.direct.ReferenceImages(ctx, buyerID, ids)
 }
 
 type RewindInput = turn.RewindInput

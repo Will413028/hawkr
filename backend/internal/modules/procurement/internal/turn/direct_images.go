@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -101,4 +102,8 @@ func sameImages(ctx context.Context, q *store.Queries, images *[]ReferenceImageI
 		}
 	}
 	return true, nil
+}
+
+func (d Direct) ReferenceImages(ctx context.Context, buyerID int64, ids []uuid.UUID) ([]model.ReferenceImage, error) {
+	return refimage.OfBuyer(ctx, store.New(d.DB.Conn(ctx)), buyerID, ids)
 }
