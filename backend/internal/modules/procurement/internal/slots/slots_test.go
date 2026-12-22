@@ -400,6 +400,30 @@ func TestUnitDefaultsOnlyWhenTheQuantityIsFirstStated(t *testing.T) {
 	}
 }
 
+func TestApplyClearsTheSpecWhenTheItemChanges(t *testing.T) {
+	before := Set{Item: ptr("帆布袋"), Spec: ptr("米白色")}
+	changed, _ := before.Apply(Patch{Item: ptr("辦公椅")}, refNow)
+	if changed.Spec != nil {
+		t.Fatalf("換品項要清掉舊規格：%q", *changed.Spec)
+	}
+	restated, _ := before.Apply(Patch{Item: ptr("辦公椅"), Spec: ptr("黑色")}, refNow)
+	if restated.Spec == nil || *restated.Spec != "黑色" {
+		t.Fatalf("同一句帶了新品項的規格要留下：%v", restated.Spec)
+	}
+	same, _ := before.Apply(Patch{Item: ptr("帆布袋")}, refNow)
+	first, _ := Set{Spec: ptr("米白色")}.Apply(Patch{Item: ptr("帆布袋")}, refNow)
+	if same.Spec == nil || first.Spec == nil {
+		t.Fatalf("品項沒換時規格要保留：%v %v", same.Spec, first.Spec)
+	}
+}
+
+func TestUnitIsNotDefaultedOnceAnyUnitWasMentioned(t *testing.T) {
+	got, _ := Set{UnitMentioned: true}.Apply(Patch{Quantity: ptr(int64(3))}, refNow)
+	if got.Unit != nil {
+		t.Fatalf("提過單位之後不能自己補成 PIECE：%q", *got.Unit)
+	}
+}
+
 func TestApplyBoundsTheSpecByItsOwnLimit(t *testing.T) {
 	long := strings.Repeat("色", MaxSpecLen+1)
 	got, rejected := Set{}.Apply(Patch{Spec: &long}, refNow)

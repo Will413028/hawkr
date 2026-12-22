@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
@@ -16,8 +17,8 @@ import {
 	type RfqProgressStep,
 } from "./runtime-snapshot-contract";
 import { deliveryAreaText } from "./session-logic";
-import { unitLabel } from "./unit-label";
 import type { ProcurementSlots, PublishedRfqPublication } from "./types";
+import { unitLabel } from "./unit-label";
 import type { RfqDealTruthCounts } from "./useRfqRuntimeSnapshot";
 
 interface QuoteBatchSummaryProps {
@@ -68,6 +69,7 @@ export default function QuoteBatchSummary({
 	onCompareQuotes,
 }: QuoteBatchSummaryProps) {
 	const ut = useUiText();
+	const t = useTranslations("procurementAssistant");
 	const steps = React.useMemo(
 		() =>
 			deriveRfqProgress({
@@ -151,11 +153,7 @@ export default function QuoteBatchSummary({
 						</dl>
 						<p className={styles.note}>
 							<AppIcon name="info" size={17} aria-hidden="true" />
-							<span>
-								{
-									"供應商回價時須提交實際品相、驗收條件、商品／運費／稅額／總額與有效期限。"
-								}
-							</span>
+							<span>{t("sellerResponseRequirementNote")}</span>
 						</p>
 					</section>
 

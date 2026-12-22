@@ -75,31 +75,34 @@ func (s Service) judge(ctx context.Context, q *store.Queries, in judgeInput) (ju
 	if !j.hasVersion && standing != Replaced && standing != Declined {
 		return j, fmt.Errorf("quote：回價 %s 沒有版本 %d", j.response.ID, in.Version)
 	}
+	withdrawn := j.response.WithdrawnVersion != nil && *j.response.WithdrawnVersion == in.Version
 	switch {
 	case parties != nil:
 		j.refuse(model.AcceptabilityIneligible, parties)
-	case standing == Replaced:
-		acceptability := model.AcceptabilitySuperseded
-		if j.response.WithdrawnVersion != nil && *j.response.WithdrawnVersion == in.Version {
-			acceptability = model.AcceptabilityWithdrawn
+	case standing != Stands:
+		acceptability := Acceptability(standing, withdrawn, false, false)
+		switch standing {
+		case Replaced:
+			j.refuse(acceptability, VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse))
+		case Declined:
+			j.refuse(acceptability, apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller))
+		default:
+			j.refuse(acceptability, apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired))
 		}
-		j.refuse(acceptability, VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse))
-	case standing == Declined:
-		j.refuse(model.AcceptabilityIneligible, apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller))
-	case standing == Expired:
-		j.refuse(model.AcceptabilityExpired, apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired))
 	case in.SellerFacingHash != nil && *in.SellerFacingHash != j.sellerHash:
 		j.refuse(model.AcceptabilityRequestChanged, VersionConflict("the seller quoted against a different publication", TargetPublication))
 	default:
 		_, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID})
-		switch {
-		case err == nil:
-			j.liveAcceptance = true
-			j.refuse(model.AcceptabilityIneligible, nil)
-		case !errors.Is(err, pgx.ErrNoRows):
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return j, fmt.Errorf("quote：讀取進行中的成交：%w", err)
+		}
+		j.liveAcceptance = err == nil
+		acceptability := Acceptability(standing, withdrawn, changed, j.liveAcceptance)
+		switch {
+		case j.liveAcceptance:
+			j.refuse(acceptability, nil)
 		case changed:
-			j.refuse(model.AcceptabilityRequestChanged, VersionConflict("the request changed after it was published", TargetPublication))
+			j.refuse(acceptability, VersionConflict("the request changed after it was published", TargetPublication))
 		}
 	}
 	return j, nil

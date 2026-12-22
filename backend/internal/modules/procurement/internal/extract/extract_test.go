@@ -257,7 +257,7 @@ func TestParentCancellationIsReturnedAsIsWithoutRetry(t *testing.T) {
 func TestMessageIsTruncatedAtTheRuneLimitAndKnownSlotsAreSent(t *testing.T) {
 	f := &fakeLLM{steps: []step{text(`{}`)}}
 	long := strings.Repeat("菜", MaxMessageRunes+500)
-	known := slots.Set{Item: strPtr("帆布袋")}
+	known := slots.Set{Item: strPtr("菜瓜布")}
 	if _, err := newTest(f, ShapeSchema).Extract(context.Background(), long, known); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +265,7 @@ func TestMessageIsTruncatedAtTheRuneLimitAndKnownSlotsAreSent(t *testing.T) {
 	if got := strings.Count(sent, "菜"); got != MaxMessageRunes+1 {
 		t.Errorf("「菜」共 %d 個，要 %d 個（截斷後的訊息加已知需求裡的 1 個）", got, MaxMessageRunes+1)
 	}
-	if !strings.Contains(sent, `"item":"帆布袋"`) {
+	if !strings.Contains(sent, `"item":"菜瓜布"`) {
 		t.Errorf("prompt 沒帶已知需求：%s", sent)
 	}
 }

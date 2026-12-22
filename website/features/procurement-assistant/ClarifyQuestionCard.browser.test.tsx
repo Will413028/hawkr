@@ -81,7 +81,7 @@ function makeArgs(overrides: Partial<CardProps> = {}): CardProps {
 		addressReturnPath: "/account/messages/assistant/procurement",
 		onPick: vi.fn<CardProps["onPick"]>(),
 		onSubmitFreeText: vi.fn<NonNullable<CardProps["onSubmitFreeText"]>>(),
-		onSubmitCropOther: vi.fn<NonNullable<CardProps["onSubmitCropOther"]>>(),
+		onSubmitItemOther: vi.fn<NonNullable<CardProps["onSubmitItemOther"]>>(),
 		...overrides,
 	};
 }
@@ -116,7 +116,7 @@ async function expectBroadCategoryRetry(args: CardProps) {
 	await userEvent.keyboard("{Enter}");
 	expect(args.onSubmitFreeText).toHaveBeenCalledWith("臺灣帆布托特包");
 	expect(args.onPick).not.toHaveBeenCalled();
-	expect(args.onSubmitCropOther).not.toHaveBeenCalled();
+	expect(args.onSubmitItemOther).not.toHaveBeenCalled();
 }
 
 const addressQuestion: ClarifyQuestion = {
@@ -215,8 +215,8 @@ describe("ClarifyQuestionCard", () => {
 		await userEvent.tab();
 		await expect.element(submit).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
-		expect(args.onSubmitCropOther).toHaveBeenCalledOnce();
-		expect(args.onSubmitCropOther).toHaveBeenCalledWith({
+		expect(args.onSubmitItemOther).toHaveBeenCalledOnce();
+		expect(args.onSubmitItemOther).toHaveBeenCalledWith({
 			description: "米白色帆布袋",
 		});
 		expect(args.onPick).not.toHaveBeenCalled();
@@ -230,7 +230,7 @@ describe("ClarifyQuestionCard", () => {
 		await expect.element(other).toHaveAttribute("aria-expanded", "true");
 		await expect.element(textbox("品項描述")).toHaveFocus();
 		expect(args.onPick).not.toHaveBeenCalled();
-		expect(args.onSubmitCropOther).not.toHaveBeenCalled();
+		expect(args.onSubmitItemOther).not.toHaveBeenCalled();
 		await userEvent.click(button("束口袋－初秋"));
 		expect(args.onPick).toHaveBeenCalledOnce();
 		expect(args.onPick).toHaveBeenCalledWith({
@@ -257,7 +257,7 @@ describe("ClarifyQuestionCard", () => {
 		await userEvent.click(button("自行描述品項"));
 		await userEvent.type(textbox("品項描述"), "帶皮五花肉");
 		await userEvent.click(button("確認品項"));
-		expect(args.onSubmitCropOther).toHaveBeenCalledWith({
+		expect(args.onSubmitItemOther).toHaveBeenCalledWith({
 			description: "帶皮五花肉",
 		});
 		expect(args.onSubmitFreeText).not.toHaveBeenCalled();
@@ -292,7 +292,7 @@ describe("ClarifyQuestionCard", () => {
 		await expect.element(textbox("重新描述品項")).not.toBeInTheDocument();
 		await expect.element(textbox("品項描述")).toHaveValue("");
 		expect(args.onPick).toHaveBeenCalledTimes(2);
-		expect(args.onSubmitCropOther).not.toHaveBeenCalled();
+		expect(args.onSubmitItemOther).not.toHaveBeenCalled();
 	});
 
 	it("still allows re-describing when no candidates remain", async () => {
@@ -304,7 +304,7 @@ describe("ClarifyQuestionCard", () => {
 		await userEvent.type(textbox("重新描述品項"), "五花肉");
 		await userEvent.click(button("重新搜尋品項"));
 		expect(args.onSubmitFreeText).toHaveBeenCalledWith("五花肉");
-		expect(args.onSubmitCropOther).not.toHaveBeenCalled();
+		expect(args.onSubmitItemOther).not.toHaveBeenCalled();
 	});
 
 	it("re-searches with free text in dark theme, narrow width and 1.4x text", async () => {
@@ -349,11 +349,11 @@ describe("ClarifyQuestionCard", () => {
 		for (const control of buttons.elements())
 			await expect.element(control).toBeDisabled();
 		await expect.element(textbox("品項描述")).toHaveValue("有機束口袋");
-		expect(args.onSubmitCropOther).not.toHaveBeenCalled();
+		expect(args.onSubmitItemOther).not.toHaveBeenCalled();
 	});
 
 	it("disables the form when the submit handler is not ready", async () => {
-		setup({ onSubmitCropOther: undefined });
+		setup({ onSubmitItemOther: undefined });
 		const inputs = page.getByRole("textbox");
 		await expect.poll(() => inputs.elements().length).toBeGreaterThan(0);
 		for (const input of inputs.elements())

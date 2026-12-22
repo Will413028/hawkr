@@ -277,3 +277,11 @@ func TestEveryUnitHasDisplayTextInBothLocales(t *testing.T) {
 		}
 	}
 }
+
+func TestTruncationNamesTheLimitOfTheSlot(t *testing.T) {
+	for key, want := range map[model.SlotKey]string{slots.Spec: "超過 500 字，已截斷", slots.Item: "超過 200 字，已截斷"} {
+		if got := RejectionReason(uitext.ZhTW, slots.Rejection{Key: key, Reason: slots.ReasonTruncated}); got != want {
+			t.Errorf("%s = %q，要 %q", key, got, want)
+		}
+	}
+}

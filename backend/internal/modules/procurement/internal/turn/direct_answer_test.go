@@ -142,11 +142,17 @@ func TestAnswerDecisionQuantityNeedsAnExistingUnitOrAUnitOption(t *testing.T) {
 	if err != nil || defaulted.next.Unit == nil || *defaulted.next.Unit != "PIECE" {
 		t.Fatalf("第一次說數量沒選單位要是 PIECE：%+v %v", defaulted.next, err)
 	}
+	prior.current.UnitMentioned = true
+	asked, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
+	if err != nil || asked.next.Unit != nil {
+		t.Fatalf("提過單位之後沒選單位要留空：%+v %v", asked.next, err)
+	}
 	prior.current.Quantity = ip32(3)
 	_, err = answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if got := fieldsOf(t, err); !slices.Equal(got, []string{"UnitOptionID"}) {
 		t.Fatalf("缺單位 = %v", got)
 	}
+	prior.current.Quantity = nil
 	p, _ = planAnswer(AnswerSlotInput{Slot: slots.Quantity, UnitOptionID: "unit-box"})
 	_, err = answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if got := fieldsOf(t, err); !slices.Equal(got, []string{"FreeText"}) {
@@ -157,6 +163,61 @@ func TestAnswerDecisionQuantityNeedsAnExistingUnitOrAUnitOption(t *testing.T) {
 	d, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if err != nil || d.next.Quantity == nil || *d.next.Quantity != 20 || *d.next.Unit != "SET" {
 		t.Fatalf("已有單位時只給數量 = %+v %v", d.next, err)
+	}
+}
+
+func TestDecimalQuantityAnswerIsRejectedInTheResultAndKeepsTheChosenUnit(t *testing.T) {
+	prior := priorState{current: slots.Set{Item: sp("帆布袋")}, requestOf: statusClarifying}
+	p, err := planAnswer(AnswerSlotInput{Slot: slots.Quantity, FreeText: "2.5", UnitOptionID: "unit-set"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.rejected) != 1 || d.rejected[0] != (slots.Rejection{Key: slots.Quantity, Reason: slots.ReasonQuantityNotInteger}) ||
+		d.next.Quantity != nil || d.next.Unit == nil || *d.next.Unit != "SET" {
+		t.Fatalf("decision = %+v rejected = %+v", d.next, d.rejected)
+	}
+	whole, err := planAnswer(AnswerSlotInput{Slot: slots.Quantity, FreeText: "3.0"})
+	if err != nil || whole.number == nil || *whole.number != 3 {
+		t.Fatalf("3.0 是整數 3：%+v %v", whole, err)
+	}
+	for _, text := range []string{"2.", ".5", "1.2.3", "兩個半"} {
+		_, err := planAnswer(AnswerSlotInput{Slot: slots.Quantity, FreeText: text})
+		if got := fieldsOf(t, err); !slices.Equal(got, []string{"FreeText"}) {
+			t.Fatalf("%q = %v", text, got)
+		}
+	}
+	_, err = planAnswer(AnswerSlotInput{Slot: slots.BudgetPerUnit, FreeText: "2.5"})
+	if got := fieldsOf(t, err); !slices.Equal(got, []string{"FreeText"}) {
+		t.Fatalf("單價預算的小數 = %v", got)
+	}
+}
+
+func TestChangingTheItemDropsTheOldSpecAndItsSkip(t *testing.T) {
+	prior := readyPrior()
+	prior.current.Spec = sp("米白色")
+	prior.prevTurn = &prevTurn{skipped: []model.SlotKey{slots.Spec, slots.BudgetPerUnit}}
+
+	extracted := decideOK(t, &fakeResolver{}, prior, slots.Patch{Item: sp("辦公椅")})
+	p, err := planAnswer(AnswerSlotInput{Slot: slots.Item, FreeText: "辦公椅"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answered, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, d := range map[string]decision{"抽取": extracted, "直接回答": answered} {
+		if d.next.Spec != nil || slices.Contains(d.plan.Skipped, slots.Spec) || !slices.Contains(d.plan.Skipped, slots.BudgetPerUnit) {
+			t.Errorf("%s：spec = %v skipped = %v", name, d.next.Spec, d.plan.Skipped)
+		}
+	}
+	same := decideOK(t, &fakeResolver{}, prior, slots.Patch{Quantity: ip(3)})
+	if same.next.Spec == nil || !slices.Contains(same.plan.Skipped, slots.Spec) {
+		t.Errorf("品項沒變時規格與略過要保留：%v %v", same.next.Spec, same.plan.Skipped)
 	}
 }
 

@@ -393,7 +393,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	quotes := &quoteWorld{
 		t: t, ctx: ctx, d: d, ordering: orderingModule, sellers: sellers, now: quoteNow,
 		procurement: procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, bus, logger)),
-		buyerID:     buyerProfile.BuyerID, storeID: store.StoreID, requestID: uuid.NewV7(), revisionID: uuid.NewV7(),
+		buyerID:     buyerProfile.BuyerID, storeID: store.StoreID, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: "PIECE",
 	}
 	quotes.publish()
 	acceptIn := quotes.quote(defaultTerms)

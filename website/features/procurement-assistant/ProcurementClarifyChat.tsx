@@ -96,7 +96,7 @@ interface ProcurementClarifyChatProps {
 		freeText?: string;
 	}) => void;
 
-	onSubmitCropOther?: (payload: {
+	onSubmitItemOther?: (payload: {
 		slotKey: string;
 		description: string;
 	}) => void;
@@ -116,7 +116,7 @@ export default function ProcurementClarifyChat({
 	onPickUnit,
 	onPickArea,
 	addressReturnPath,
-	onSubmitCropOther,
+	onSubmitItemOther,
 }: ProcurementClarifyChatProps) {
 	const answeredViaChipRef = React.useRef(false);
 	const { identity } = useAuth();
@@ -242,7 +242,11 @@ export default function ProcurementClarifyChat({
 											<ul>
 												{turn.rejectedThisTurn.map((field) => (
 													<li key={`${field.key}-${field.reason}`}>
-														<span>{slotLabel(field.key)}</span>
+														<span>
+															{field.key === "spec"
+																? t("specLabel")
+																: slotLabel(field.key)}
+														</span>
 														<span>
 															{optionalText(
 																ut,
@@ -297,10 +301,10 @@ export default function ProcurementClarifyChat({
 									onSubmitFreeText({ slotKey: question.slotKey, freeText })
 							: undefined
 					}
-					onSubmitCropOther={
-						onSubmitCropOther
+					onSubmitItemOther={
+						onSubmitItemOther
 							? (payload) =>
-									onSubmitCropOther({
+									onSubmitItemOther({
 										slotKey: question.slotKey,
 										description: payload.description,
 									})
@@ -366,7 +370,7 @@ export function ProcurementClarifyComposer({
 	onValueChange,
 	onSubmit,
 	maxLength = MAX_MESSAGE_LENGTH,
-	placeholder = "例如：帆布袋 50 個，每個預算 200 元，送到桃園市",
+	placeholder,
 	validate,
 	variant = "thread",
 	inputRef,
@@ -374,6 +378,7 @@ export function ProcurementClarifyComposer({
 	stopState = { status: "idle" },
 	onStop,
 }: ProcurementClarifyComposerProps) {
+	const t = useTranslations("procurementAssistant");
 	const ut = useUiText();
 	const [validationError, setValidationError] = React.useState<string | null>(
 		null,
@@ -493,7 +498,11 @@ export function ProcurementClarifyComposer({
 							event.preventDefault();
 							submit();
 						}}
-						placeholder={pending ? PENDING_PLACEHOLDER : placeholder}
+						placeholder={
+							pending
+								? PENDING_PLACEHOLDER
+								: (placeholder ?? t("composerExample"))
+						}
 						title="按 Enter 送出，Shift + Enter 換行"
 						rows={1}
 						maxLength={maxLength}

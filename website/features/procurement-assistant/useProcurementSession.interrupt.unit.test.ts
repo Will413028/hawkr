@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	type GetSnapshotResponse,
 	InterruptKind,
@@ -530,6 +531,26 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 			},
 		});
 		expect(submitAnswer).not.toHaveBeenCalled();
+	});
+
+	it("品項描述打 ResumeRun 只帶 free_text，不帶 option_id", async () => {
+		const result = await arriveWithInterrupt();
+		const resumeRun = vi.fn((_request: unknown) =>
+			create(ResumeRunResponseSchema, { runId: "run-2" }),
+		);
+		rpc.handlers.resumeRun = resumeRun as never;
+		rpc.handlers.watchRun = watchWith(finishedEvent("c1"));
+		await act(async () => {
+			await result.current.submitAnswer({
+				slotKey: "crop_disambiguation",
+				freeText: "米白色帆布袋",
+			});
+		});
+		const sent = resumeRun.mock.calls[0][0] as {
+			response: { value: { optionId?: string; freeText?: string } };
+		};
+		expect(sent.response.value.freeText).toBe("米白色帆布袋");
+		expect(sent.response.value.optionId || undefined).toBeUndefined();
 	});
 
 	it("自由描述只送 free_text；回答 run 的 turn_result 帶回下一層問題與新 interrupt，助理回覆一次落地", async () => {

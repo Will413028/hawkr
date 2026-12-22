@@ -110,6 +110,17 @@ SELECT * FROM procurement.turns WHERE buyer_id = @buyer_id AND client_request_id
 -- name: ListTurnsByRequest :many
 SELECT * FROM procurement.turns WHERE request_id = @request_id AND buyer_id = @buyer_id ORDER BY created_at, id;
 
+-- name: UnitWasMentioned :one
+SELECT (EXISTS (
+    SELECT 1 FROM procurement.request_revisions v
+    JOIN procurement.requests r ON r.id = v.request_id
+    WHERE r.id = @request_id AND r.buyer_id = @buyer_id::bigint AND v.unit IS NOT NULL
+) OR EXISTS (
+    SELECT 1 FROM procurement.turns t
+    WHERE t.request_id = @request_id AND t.buyer_id = @buyer_id::bigint
+      AND t.turn_result @> '{"rejected":[{"key":"SLOT_KEY_UNIT"}]}'
+))::boolean AS mentioned;
+
 -- name: GetLatestTurnByRequest :one
 SELECT * FROM procurement.turns WHERE request_id = @request_id AND buyer_id = @buyer_id ORDER BY created_at DESC, id DESC LIMIT 1;
 

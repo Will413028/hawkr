@@ -61,7 +61,7 @@ func RejectionReason(l uitext.Locale, r slots.Rejection) string {
 	case slots.ReasonEmpty:
 		return text.RejectEmpty(l).Text
 	case slots.ReasonTruncated:
-		return text.RejectTruncated(l, text.RejectTruncatedArgs{Max: slots.MaxTextLen}).Text
+		return text.RejectTruncated(l, text.RejectTruncatedArgs{Max: slots.MaxLen(r.Key)}).Text
 	case slots.ReasonQuantityRange:
 		return text.RejectQuantityRange(l, text.RejectQuantityRangeArgs{Max: slots.MaxQuantity}).Text
 	case slots.ReasonBudgetRange:

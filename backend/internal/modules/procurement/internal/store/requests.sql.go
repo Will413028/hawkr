@@ -836,3 +836,27 @@ func (q *Queries) SupersedeActiveRevision(ctx context.Context, arg SupersedeActi
 	}
 	return result.RowsAffected(), nil
 }
+
+const unitWasMentioned = `-- name: UnitWasMentioned :one
+SELECT (EXISTS (
+    SELECT 1 FROM procurement.request_revisions v
+    JOIN procurement.requests r ON r.id = v.request_id
+    WHERE r.id = $1 AND r.buyer_id = $2::bigint AND v.unit IS NOT NULL
+) OR EXISTS (
+    SELECT 1 FROM procurement.turns t
+    WHERE t.request_id = $1 AND t.buyer_id = $2::bigint
+      AND t.turn_result @> '{"rejected":[{"key":"SLOT_KEY_UNIT"}]}'
+))::boolean AS mentioned
+`
+
+type UnitWasMentionedParams struct {
+	RequestID uuid.UUID
+	BuyerID   int64
+}
+
+func (q *Queries) UnitWasMentioned(ctx context.Context, arg UnitWasMentionedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, unitWasMentioned, arg.RequestID, arg.BuyerID)
+	var mentioned bool
+	err := row.Scan(&mentioned)
+	return mentioned, err
+}

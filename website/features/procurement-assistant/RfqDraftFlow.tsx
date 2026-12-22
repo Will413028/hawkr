@@ -10,12 +10,12 @@ import type {
 	ProcurementSlots,
 } from "@/features/procurement-assistant/types";
 import { formatTaipeiDateTime, formatTaipeiIsoDate } from "@/lib/date/taipei";
+import { useUiText } from "@/lib/i18n/ui-text";
 import {
 	buyerCurrencyName,
 	buyerCurrencySymbol,
 	formatBuyerAmount,
 } from "./buyer-currency";
-import { useUiText } from "@/lib/i18n/ui-text";
 import { countSelectedRecipients } from "./candidate-grouping";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import {
@@ -221,7 +221,10 @@ export default function RfqDraftFlow({
 	const deliveryDate = slots.deliveryDate ?? "";
 	const subject = slots.item ? `${slots.item}採購詢價` : "採購詢價";
 	const itemResolution = slots.itemResolution;
-	const details = [slots.item ?? "", slots.spec ? `規格：${slots.spec}` : ""]
+	const details = [
+		slots.item ?? "",
+		slots.spec ? t("specSummary", { spec: slots.spec }) : "",
+	]
 		.filter(Boolean)
 		.join("\n");
 	const hasRequiredContext = Boolean(
@@ -931,7 +934,7 @@ export default function RfqDraftFlow({
 									maxLength={BUYER_NOTE_MAX_LENGTH}
 									value={buyerNote}
 									disabled={!preview || !approvalEnabled || publicationLocked}
-									placeholder="例如：印刷位置置中，不要有污漬"
+									placeholder={t("buyerNotePlaceholder")}
 									onChange={(event) => {
 										setBuyerNote(event.currentTarget.value);
 										invalidatePublicationApproval();

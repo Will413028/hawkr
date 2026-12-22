@@ -307,3 +307,35 @@ describe("真 render：重整後的成果面板看得見也打得開", () => {
 		expect((resultsOpener() as HTMLButtonElement).disabled).toBe(true);
 	});
 });
+
+describe("品項卡選「其他」後填描述", () => {
+	it("只把 free_text 交給 submitAnswer，不同時帶 option_id", async () => {
+		setViewport(true);
+		const session = sessionWith({
+			requestId: "1234567890123456788",
+			revisionId: "1234567890123456791",
+			stage: "clarifying",
+			question: {
+				slotKey: "crop_disambiguation",
+				prompt: "請選擇品項",
+				options: [{ optionId: "item-other", label: "自行描述品項" }],
+				allowFreeText: false,
+				canSkip: false,
+			},
+		});
+		mocked.session = session;
+		renderWorkspace();
+
+		const description = await screen.findByRole("textbox", {
+			name: "品項描述",
+		});
+		fireEvent.change(description, { target: { value: "米白色帆布袋" } });
+		fireEvent.click(screen.getByRole("button", { name: "確認品項" }));
+
+		expect(session.submitAnswer).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(session.submitAnswer).mock.calls[0][0]).toStrictEqual({
+			slotKey: "crop_disambiguation",
+			freeText: "米白色帆布袋",
+		});
+	});
+});

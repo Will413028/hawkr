@@ -40,8 +40,8 @@
    "id": "m4",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/turn/compute.go",
-   "old": "prevSkipped = prior.prevTurn.skipped",
-   "new": "prevSkipped = nil",
+   "old": "out := slices.Clone(prior.prevTurn.skipped)",
+   "new": "var out []model.SlotKey",
    "test": "internal/modules/procurement/internal/turn ^TestOptionalProgressIsReadFromThePreviousTurnAndPlannedForThisOne$",
    "why": "不帶上一輪買家跳過的欄位"
   },

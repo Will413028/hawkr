@@ -1,10 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import BrandLogo from "@/components/shared/BrandLogo";
 import {
 	type AgentCapabilityChip,
-	ENTRY_COMPOSER_PLACEHOLDER,
 	ENTRY_HEADING,
 	ENTRY_SUBHEADING,
 	SLICE_A_CAPABILITY_CHIPS,
@@ -106,6 +106,7 @@ export default function AgentEntryPanel({
 }: AgentEntryPanelProps) {
 	const { pendingId, apply } = usePrefill(draft, onPrefill);
 
+	const t = useTranslations("procurementAssistant");
 	const chips: readonly AgentCapabilityChip[] = SLICE_A_CAPABILITY_CHIPS;
 
 	return (
@@ -133,7 +134,7 @@ export default function AgentEntryPanel({
 						chip={chip}
 						pending={pendingId === chip.id}
 						onApply={(target) =>
-							apply({ id: target.id, text: target.template })
+							apply({ id: target.id, text: t(target.templateKey) })
 						}
 					/>
 				))}
@@ -143,5 +144,3 @@ export default function AgentEntryPanel({
 		</section>
 	);
 }
-
-export { ENTRY_COMPOSER_PLACEHOLDER };

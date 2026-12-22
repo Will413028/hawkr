@@ -72,6 +72,13 @@ func (d Destination) Display() string {
 	return d.AdministrativeArea + d.Locality
 }
 
+func MaxLen(key model.SlotKey) int {
+	if key == Spec {
+		return MaxSpecLen
+	}
+	return MaxTextLen
+}
+
 type Set struct {
 	Item           *string
 	Resolution     *Resolution
@@ -82,7 +89,10 @@ type Set struct {
 	BudgetCurrency *string
 	Destination    *Destination
 	DeliveryDate   *time.Time
+	UnitMentioned  bool
 }
+
+func (s Set) ItemChanged(next Set) bool { return s.Item != nil && !equalPtr(s.Item, next.Item) }
 
 type Patch struct {
 	Item               *string
@@ -132,6 +142,9 @@ func (s Set) Apply(p Patch, now time.Time) (Set, []Rejection) {
 			itemRejected = true
 		}
 	}
+	if s.ItemChanged(out) {
+		out.Spec = nil
+	}
 	if p.Spec != nil {
 		if v, ok := boundedText(*p.Spec, MaxSpecLen, reject, Spec); ok {
 			out.Spec = &v
@@ -180,7 +193,7 @@ func (s Set) Apply(p Patch, now time.Time) (Set, []Rejection) {
 		} else {
 			out.Unit = &v
 		}
-	} else if s.Quantity == nil && s.Unit == nil && out.Quantity != nil {
+	} else if !s.UnitMentioned && s.Quantity == nil && s.Unit == nil && out.Quantity != nil {
 		v := DefaultUnit
 		out.Unit = &v
 	}

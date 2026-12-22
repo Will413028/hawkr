@@ -78,7 +78,7 @@ test("slotLabel also recognizes the raw snake_case wire spellings from missingRe
 	assert.equal(slotLabel("budget_per_unit"), "單價預算");
 	assert.equal(slotLabel("delivery_address"), "配送地區");
 	assert.equal(slotLabel("delivery_date"), "到貨日期");
-	assert.equal(slotLabel("exact_match_required"), "是否需完全相符");
+	assert.equal(slotLabel("spec"), "規格");
 });
 
 test("deriveStageFromStatus maps CLARIFYING to clarifying and everything else to ready", () => {

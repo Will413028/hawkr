@@ -40,21 +40,21 @@ func TestVersionStatus(t *testing.T) {
 
 func TestAcceptability(t *testing.T) {
 	for name, c := range map[string]struct {
-		status                string
-		changed, closed, live bool
-		want                  string
+		standing                 Standing
+		withdrawn, changed, live bool
+		want                     string
 	}{
-		"進行中":          {model.ResponseActive, false, false, false, model.AcceptabilityAcceptable},
-		"賣家停止寫入":       {model.ResponseActive, false, true, false, model.AcceptabilityIneligible},
-		"這張需求已有成交":     {model.ResponseActive, false, false, true, model.AcceptabilityIneligible},
-		"需求已變更":        {model.ResponseActive, true, false, false, model.AcceptabilityRequestChanged},
-		"已有成交優先於需求已變更": {model.ResponseActive, true, false, true, model.AcceptabilityIneligible},
-		"婉拒優先於需求已變更":   {model.ResponseActive, true, true, false, model.AcceptabilityIneligible},
-		"撤回":           {model.ResponseWithdrawn, true, true, true, model.AcceptabilityWithdrawn},
-		"被取代":          {model.ResponseSuperseded, true, false, false, model.AcceptabilitySuperseded},
-		"過期":           {model.ResponseExpired, true, false, false, model.AcceptabilityExpired},
+		"進行中":          {Stands, false, false, false, model.AcceptabilityAcceptable},
+		"賣家婉拒":         {Declined, false, false, false, model.AcceptabilityIneligible},
+		"這張需求已有成交":     {Stands, false, false, true, model.AcceptabilityIneligible},
+		"需求已變更":        {Stands, false, true, false, model.AcceptabilityRequestChanged},
+		"已有成交優先於需求已變更": {Stands, false, true, true, model.AcceptabilityIneligible},
+		"婉拒優先於需求已變更":   {Declined, false, true, false, model.AcceptabilityIneligible},
+		"撤回":           {Replaced, true, true, true, model.AcceptabilityWithdrawn},
+		"被取代":          {Replaced, false, true, false, model.AcceptabilitySuperseded},
+		"過期":           {Expired, false, true, false, model.AcceptabilityExpired},
 	} {
-		if got := Acceptability(c.status, c.changed, c.closed, c.live); got != c.want {
+		if got := Acceptability(c.standing, c.withdrawn, c.changed, c.live); got != c.want {
 			t.Errorf("%s：%s，要 %s", name, got, c.want)
 		}
 	}

@@ -169,6 +169,29 @@ func (f *fixture) executorWith(ext turn.SlotExtractor, tree resolver.TaxonomyRea
 	}
 }
 
+type patchExtractor []slots.Patch
+
+func (p *patchExtractor) Extract(context.Context, string, slots.Set) (slots.Patch, error) {
+	next := (*p)[0]
+	*p = (*p)[1:]
+	return next, nil
+}
+
+func TestUnitOutsideTheListIsNeverReplacedByTheDefaultInALaterTurn(t *testing.T) {
+	f := newFixture(t)
+	yard, three := "碼", int64(3)
+	ext := &patchExtractor{{Unit: &yard}, {}, {Quantity: &three}}
+	for _, message := range []string{"我要用碼算", "先這樣", "3"} {
+		if err := f.runWith(context.Background(), f.submit(message, uitext.ZhTW), f.executor(ext)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := f.active()
+	if got.Quantity == nil || *got.Quantity != 3 || got.Unit != nil {
+		t.Fatalf("單位要留空給問題卡問：%v %v", got.Quantity, got.Unit)
+	}
+}
+
 func llmExtractor(l adkmodel.LLM) turn.SlotExtractor {
 	return extract.New(l, "fake", extract.ShapeSchema)
 }

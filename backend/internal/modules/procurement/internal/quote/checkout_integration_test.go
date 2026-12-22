@@ -99,3 +99,16 @@ func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
 	_, err = f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantKind(t, err, apperr.KindNotFound)
 }
+
+func TestListAndPreviewJudgeADeclinedAndExpiredQuoteTheSameWay(t *testing.T) {
+	f := newFixture(t)
+	r := f.respond(f.publication, 11, version{goods: 400, quantity: 3, validUntil: start.Add(-time.Hour)})
+	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, r, start)
+	listed, err := f.service().List(t.Context(), f.listIn())
+	must(t, err)
+	preview, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
+	must(t, err)
+	if len(listed.Responses) != 1 || listed.Responses[0].Acceptability != preview.Acceptability || preview.Acceptability != model.AcceptabilityIneligible {
+		t.Fatalf("列表 = %+v 預覽 = %s", listed.Responses, preview.Acceptability)
+	}
+}

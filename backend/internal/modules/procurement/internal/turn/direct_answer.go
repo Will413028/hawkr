@@ -3,6 +3,7 @@ package turn
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -47,6 +48,7 @@ type answerPlan struct {
 	skip               bool
 	text, option, unit string
 	number             *int64
+	fractional         bool
 	message            string
 	destination        *slots.Destination
 }
@@ -77,7 +79,13 @@ func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 		return answerPlan{}, err
 	}
 	if in.Slot == slots.Quantity || in.Slot == slots.BudgetPerUnit {
-		if text != "" {
+		switch whole, fraction, decimal := strings.Cut(text, "."); {
+		case in.Slot == slots.Quantity && decimal && isDigits(whole) && isDigits(fraction) && strings.Trim(fraction, "0") != "":
+			p.fractional = true
+		case text != "":
+			if in.Slot == slots.Quantity && decimal && isDigits(fraction) {
+				text = whole
+			}
 			n, err := strconv.ParseInt(text, 10, 64)
 			if err != nil {
 				return answerPlan{}, apperr.InvalidInputOn([]string{fieldFreeText}, "要輸入整數")
@@ -87,6 +95,10 @@ func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 	}
 	p.message = p.messageText()
 	return p, nil
+}
+
+func isDigits(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
 }
 
 func planAreaAnswer(in AnswerSlotInput) (answerPlan, error) {
@@ -208,6 +220,13 @@ func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch
 	case slots.BudgetPerUnit:
 		patch.BudgetPerUnit = p.number
 	case slots.Quantity:
+		if p.fractional {
+			patch.FractionalQuantity = true
+			if p.unit != "" {
+				patch.Unit = &p.unit
+			}
+			break
+		}
 		switch {
 		case p.number != nil:
 			patch.Quantity = p.number

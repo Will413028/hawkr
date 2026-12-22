@@ -210,7 +210,7 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 				<dl className={styles.fields}>
 					<Field label="品項" value={requirement.item} />
 					<Field label="數量" value={quantityLabel} />
-					<Field label="規格" value={requirement.spec} />
+					<Field label={t("specLabel")} value={requirement.spec} />
 					<Field
 						label={t("deliveryAreaLabel")}
 						value={requirement.deliveryArea}
@@ -262,9 +262,10 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 						{money(quoteTotalRange.lower)} – {money(quoteTotalRange.upper)}
 					</p>
 					<p className={styles.panelNote}>
-						{quoteTotalRange.quantity}{" "}
-						{unitLabel(ut, quoteTotalRange.quantityUnit)} ×
-						本次單價範圍，由伺服器計算。
+						{t("demoQuoteRangeNote", {
+							quantity: quoteTotalRange.quantity,
+							unit: unitLabel(ut, quoteTotalRange.quantityUnit),
+						})}
 					</p>
 				</section>
 			) : null}

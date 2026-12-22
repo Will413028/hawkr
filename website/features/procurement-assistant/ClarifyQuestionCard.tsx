@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/inputWrapperClasses";
 import SendButton from "@/features/messages/components/SendButton";
 import { taipeiParts } from "@/lib/date/taipei";
-import { validateFreeTextAnswer } from "./answer-validation";
+import { answerMaxLength, validateFreeTextAnswer } from "./answer-validation";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import HawkrAgentMark from "./HawkrAgentMark";
 import { questionHasUnitOptions } from "./session-logic";
@@ -37,7 +37,7 @@ interface ClarifyQuestionCardProps {
 		freeText?: string;
 	}) => void;
 
-	onSubmitCropOther?: (payload: { description: string }) => void;
+	onSubmitItemOther?: (payload: { description: string }) => void;
 
 	onPickArea?: (payload: {
 		slotKey: string;
@@ -53,15 +53,20 @@ interface ClarifyQuestionCardProps {
 const QUESTION_INPUT_HINTS: Record<
 	string,
 	{
-		placeholder: string;
+		placeholder?: string;
+		placeholderKey?:
+			| "placeholderItem"
+			| "placeholderItemDisambiguation"
+			| "placeholderUnit"
+			| "placeholderSpec";
 		inputMode?: React.ComponentProps<"textarea">["inputMode"];
 	}
 > = {
-	item: { placeholder: "例如：帆布袋" },
-	crop_disambiguation: { placeholder: "例如：帆布托特包、束口袋" },
+	item: { placeholderKey: "placeholderItem" },
+	crop_disambiguation: { placeholderKey: "placeholderItemDisambiguation" },
 	quantity: { placeholder: "例如：50（只填數字）", inputMode: "numeric" },
-	unit: { placeholder: "例如：組" },
-	spec: { placeholder: "例如：米白色，40×35 公分" },
+	unit: { placeholderKey: "placeholderUnit" },
+	spec: { placeholderKey: "placeholderSpec" },
 	budget_per_unit: {
 		placeholder: "例如：800（只填數字）",
 		inputMode: "numeric",
@@ -88,7 +93,7 @@ const DATE_MIN_OFFSET_DAYS = 0;
 const DATE_MAX_OFFSET_DAYS = 365;
 
 const CROP_DISAMBIGUATION_SLOT_KEY = "crop_disambiguation";
-const CROP_OTHER_OPTION_ID = "item-other";
+const ITEM_OTHER_OPTION_ID = "item-other";
 
 function AddressHint() {
 	return useTranslations("procurementAssistant")("deliveryAddressHint");
@@ -106,7 +111,7 @@ function ClarifyQuestionForm({
 	onSubmitFreeText,
 	onSkip,
 	onPickUnit,
-	onSubmitCropOther,
+	onSubmitItemOther,
 	onPickArea,
 	addressReturnPath,
 	autoFocusFirstOption = false,
@@ -114,7 +119,7 @@ function ClarifyQuestionForm({
 	const firstOptionRef = React.useRef<HTMLButtonElement | null>(null);
 	const firstUnitOptionRef = React.useRef<HTMLButtonElement | null>(null);
 	const freeTextRef = React.useRef<HTMLTextAreaElement | null>(null);
-	const cropOtherDescriptionRef = React.useRef<HTMLTextAreaElement | null>(
+	const itemOtherDescriptionRef = React.useRef<HTMLTextAreaElement | null>(
 		null,
 	);
 	const [freeText, setFreeText] = React.useState("");
@@ -122,8 +127,13 @@ function ClarifyQuestionForm({
 	const [showCustomAnswer, setShowCustomAnswer] = React.useState(
 		question.options.length === 0,
 	);
-	const inputHint = QUESTION_INPUT_HINTS[question.slotKey] ?? {
-		placeholder: "請輸入答案",
+	const t = useTranslations("procurementAssistant");
+	const hint = QUESTION_INPUT_HINTS[question.slotKey];
+	const inputHint = {
+		...hint,
+		placeholder: hint?.placeholderKey
+			? t(hint.placeholderKey)
+			: (hint?.placeholder ?? "請輸入答案"),
 	};
 	const isDateQuestion = question.slotKey === DATE_SLOT_KEY;
 	const isAddressQuestion = question.slotKey === ADDRESS_SLOT_KEY;
@@ -132,20 +142,20 @@ function ClarifyQuestionForm({
 	const canSubmitFreeText =
 		question.allowFreeText && Boolean(freeText.trim()) && !pending;
 
-	const [showCropOtherForm, setShowCropOtherForm] = React.useState(false);
-	const [cropOtherDescription, setCropOtherDescription] = React.useState("");
+	const [showItemOtherForm, setShowItemOtherForm] = React.useState(false);
+	const [itemOtherDescription, setItemOtherDescription] = React.useState("");
 	const isCropDisambiguation =
 		question.slotKey === CROP_DISAMBIGUATION_SLOT_KEY;
 	const canRetryCropDescription =
 		isCropDisambiguation && question.allowFreeText;
-	const isCropOtherOnly =
+	const isItemOtherOnly =
 		isCropDisambiguation &&
 		!question.allowFreeText &&
 		question.options.length === 1 &&
-		question.options[0]?.optionId === CROP_OTHER_OPTION_ID;
-	const cropOtherDescriptionId = `clarify-crop-other-description-${question.slotKey}`;
-	const canSubmitCropOther =
-		isCropDisambiguation && Boolean(cropOtherDescription.trim()) && !pending;
+		question.options[0]?.optionId === ITEM_OTHER_OPTION_ID;
+	const itemOtherDescriptionId = `clarify-item-other-description-${question.slotKey}`;
+	const canSubmitItemOther =
+		isCropDisambiguation && Boolean(itemOtherDescription.trim()) && !pending;
 
 	const unitOptions = question.unitOptions ?? [];
 	const hasUnitOptions = questionHasUnitOptions(question);
@@ -158,8 +168,8 @@ function ClarifyQuestionForm({
 	React.useEffect(() => {
 		if (!autoFocusFirstOption) return;
 		const frame = requestAnimationFrame(() => {
-			if (isCropOtherOnly) {
-				cropOtherDescriptionRef.current?.focus();
+			if (isItemOtherOnly) {
+				itemOtherDescriptionRef.current?.focus();
 				return;
 			}
 			if (question.options.length > 0) {
@@ -179,7 +189,7 @@ function ClarifyQuestionForm({
 		return () => cancelAnimationFrame(frame);
 	}, [
 		autoFocusFirstOption,
-		isCropOtherOnly,
+		isItemOtherOnly,
 		question.options.length,
 		isDateQuestion,
 		isUnitFollowUp,
@@ -205,18 +215,18 @@ function ClarifyQuestionForm({
 		requestAnimationFrame(() => freeTextRef.current?.focus());
 	};
 
-	const openCropOtherForm = () => {
-		setShowCropOtherForm(true);
-		requestAnimationFrame(() => cropOtherDescriptionRef.current?.focus());
+	const openItemOtherForm = () => {
+		setShowItemOtherForm(true);
+		requestAnimationFrame(() => itemOtherDescriptionRef.current?.focus());
 	};
 
-	const submitCropOther = () => {
-		if (!canSubmitCropOther || !onSubmitCropOther) return;
-		onSubmitCropOther({
-			description: cropOtherDescription.trim(),
+	const submitItemOther = () => {
+		if (!canSubmitItemOther || !onSubmitItemOther) return;
+		onSubmitItemOther({
+			description: itemOtherDescription.trim(),
 		});
-		setShowCropOtherForm(false);
-		setCropOtherDescription("");
+		setShowItemOtherForm(false);
+		setItemOtherDescription("");
 	};
 
 	return (
@@ -229,7 +239,7 @@ function ClarifyQuestionForm({
 				className="hawkr-agent-question-card"
 				data-testid="clarify-question-card"
 				data-crop-disambiguation={isCropDisambiguation || undefined}
-				data-crop-other-only={isCropOtherOnly || undefined}
+				data-item-other-only={isItemOtherOnly || undefined}
 				data-question-kind={
 					isCompoundQuantity
 						? "quantity-unit"
@@ -243,12 +253,12 @@ function ClarifyQuestionForm({
 			>
 				<header className="hawkr-agent-question-card__head">
 					<h2 id={`clarify-question-${question.slotKey}`}>
-						{isCropOtherOnly ? "自訂採購品項" : question.prompt}
+						{isItemOtherOnly ? "自訂採購品項" : question.prompt}
 					</h2>
 					<p>
 						{isAddressQuestion ? (
 							<AddressHint />
-						) : isCropOtherOnly ? (
+						) : isItemOtherOnly ? (
 							question.prompt
 						) : canRetryCropDescription ? (
 							"選擇符合的品項，也可以補充名稱或規格重新查找。"
@@ -288,15 +298,15 @@ function ClarifyQuestionForm({
 					onSkip ||
 					hasUnitOptions ? (
 					<div className="hawkr-agent-question-card__controls">
-						{question.options.length > 0 && !isCropOtherOnly ? (
+						{question.options.length > 0 && !isItemOtherOnly ? (
 							<fieldset
 								className="hawkr-agent-question-card__options"
 								aria-label="回答選項"
 							>
 								{question.options.map((option, index) => {
-									const isCropOtherOption =
+									const isItemOtherOption =
 										isCropDisambiguation &&
-										option.optionId === CROP_OTHER_OPTION_ID;
+										option.optionId === ITEM_OTHER_OPTION_ID;
 									return (
 										<button
 											key={option.optionId}
@@ -304,8 +314,8 @@ function ClarifyQuestionForm({
 											type="button"
 											disabled={pending}
 											onClick={() => {
-												if (isCropOtherOption) {
-													openCropOtherForm();
+												if (isItemOtherOption) {
+													openItemOtherForm();
 													return;
 												}
 												onPick({
@@ -315,14 +325,14 @@ function ClarifyQuestionForm({
 												});
 											}}
 											aria-expanded={
-												isCropOtherOption ? showCropOtherForm : undefined
+												isItemOtherOption ? showItemOtherForm : undefined
 											}
 											aria-controls={
-												isCropOtherOption ? cropOtherDescriptionId : undefined
+												isItemOtherOption ? itemOtherDescriptionId : undefined
 											}
 											className="hawkr-agent-question-card__option"
 											data-selected={
-												(isCropOtherOption && showCropOtherForm) || undefined
+												(isItemOtherOption && showItemOtherForm) || undefined
 											}
 										>
 											<span>{option.label}</span>
@@ -436,7 +446,7 @@ function ClarifyQuestionForm({
 													: undefined
 											}
 											rows={1}
-											maxLength={200}
+											maxLength={answerMaxLength(question.slotKey)}
 											disabled={pending || !onSubmitFreeText}
 										/>
 									)}
@@ -464,20 +474,20 @@ function ClarifyQuestionForm({
 							</>
 						) : null}
 
-						{showCropOtherForm || isCropOtherOnly ? (
+						{showItemOtherForm || isItemOtherOnly ? (
 							<form
 								className="hawkr-agent-question-card__crop-form"
 								aria-label="自訂採購品項"
 								onSubmit={(event) => {
 									event.preventDefault();
-									submitCropOther();
+									submitItemOther();
 								}}
 							>
 								<Textarea
-									ref={cropOtherDescriptionRef}
-									id={cropOtherDescriptionId}
+									ref={itemOtherDescriptionRef}
+									id={itemOtherDescriptionId}
 									label="品項描述"
-									placeholder="例如：可摺疊帆布袋，活動贈品用"
+									placeholder={t("placeholderItemDescription")}
 									variant="bordered"
 									size="md"
 									minRows={3}
@@ -485,22 +495,23 @@ function ClarifyQuestionForm({
 										<span className="hawkr-agent-question-card__crop-description-meta">
 											<span>可補充品種、規格或用途</span>
 											<span aria-hidden="true">
-												{cropOtherDescription.length} / 200
+												{itemOtherDescription.length} /{" "}
+												{answerMaxLength("item")}
 											</span>
 										</span>
 									}
-									value={cropOtherDescription}
+									value={itemOtherDescription}
 									onChange={(event) =>
-										setCropOtherDescription(event.currentTarget.value)
+										setItemOtherDescription(event.currentTarget.value)
 									}
-									disabled={pending || !onSubmitCropOther}
-									maxLength={200}
+									disabled={pending || !onSubmitItemOther}
+									maxLength={answerMaxLength("item")}
 								/>
 								<div className="hawkr-agent-question-card__crop-actions">
 									<Button
 										type="submit"
 										size="lg"
-										disabled={!canSubmitCropOther || !onSubmitCropOther}
+										disabled={!canSubmitItemOther || !onSubmitItemOther}
 										isLoading={pending}
 										loadingLabel="送出中…"
 										endContent={

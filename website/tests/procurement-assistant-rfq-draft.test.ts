@@ -269,7 +269,7 @@ test("買家的補充說明進發布預覽的 client request id 指紋，而且�
 	assert.match(publicationContract, /buyerNote: string;/);
 
 	assert.match(rfqDraft, /maxLength=\{BUYER_NOTE_MAX_LENGTH\}/);
-	assert.match(rfqDraft, /placeholder="例如：中大果，不要有壓傷"/);
+	assert.match(rfqDraft, /placeholder=\{t\("buyerNotePlaceholder"\)\}/);
 
 	assert.match(rfqDraft, /buyerNote: buyerNote\.trim\(\),/);
 	const runPublicationPreview = rfqDraft.slice(

@@ -34,9 +34,7 @@
 - 需求狀態：依齊全與否在 CLARIFYING 與 REQUIREMENT_READY 之間；需求在 MATCHING 時，只有品項解析改了才退回，其餘（數量、單位、送達地區、交期、預算等）維持 MATCHING，因為候選搜尋只用品項解析當輸入（A9-D29(2)）。
 - 語系：送出時存進 `agent_run_inputs.locale`（`ZH_TW`／`EN`），executor 用它渲染伺服器句子。
 - 事件：TURN 只有 `run_accepted`、一個 `turn_result`、`finished`；不發 step 與 activity。
-
-- 單位是 `hawkr.common.v1alpha1.Unit`，儲存代碼是 `PIECE`、`SET`、`BOX`、`PACK`、`PAIR`、`KILOGRAM`、`METER`（DB CHECK 列出允許值），顯示文字在共用文案目錄。買家第一次講數量而沒講單位時用 `PIECE`，不另外發問；清單外的單位不寫入，以問題卡請買家從清單選。
-- 規格（`spec`）是需求版本的選填欄位（500 字元）：品牌、型號、尺寸、顏色、材質抽到規格，品項只放東西本身。缺規格時問一次、可略過。規格進賣家可見內容與 hash，內容是純文字，網址不做成連結。
+- 單位、規格與成交前預覽的規格在 `backend/docs/modules/procurement/general-goods.md`。
 
 ## 4. 候選搜尋（A9-3b-2d，A9-D29）
 
@@ -93,7 +91,7 @@
 詢價鏈是「可改的草稿（需求現行版本）＋唯一一個不可變、會到期、只能執行一次的發布核准」。沒有確認快照與價格預覽（A9-D35 刪 `ConfirmRfqSnapshot`、`confirmed_rfq_snapshots`、`price_previews`）。
 
 - 三支方法（`internal/rfq`）。寫入的兩支（發布預覽、執行）各自一個 transaction，依序鎖現行版本、需求列（順序同 `turn.Direct`）與對話列（`FOR SHARE`，取得後才判斷對話是否已刪除，查無對話列視同已刪除）。刪除對話更新同一列，所以兩者並行時先取得鎖的一方決定結果：刪除先拿到時發布回 NOT_FOUND，發布先拿到時刪除等它提交。順序不可反過來：買家送出一輪時先鎖現行版本、再更新對話列。`PreviewRfqPrice` 是純計算，在唯讀快照內讀、不鎖、不寫。三支共同的檢查（`settle`）依序是：需求不屬於本人或對話已刪除 NOT_FOUND；讀到的需求版本不是現行版本 ABORTED／`VERSION_CONFLICT`（`conflictTarget` 是 `request_revision`）；需求狀態不是 `REQUIREMENT_READY` 或 `MATCHING`（與 `search.Start` 同一個判斷，`search.Searchable`）FAILED_PRECONDITION／`REQUIREMENT_NOT_READY`。狀態改變不產生新版本，所以預覽與執行都要查。輸入檢查（區間、補充說明長度、受眾形狀、期限是合法日期）先於任何讀取與鎖，所以輸入錯誤不會被過時的版本蓋掉。
-- `PreviewRfqPrice`：區間下界與上界是正整數且下界不大於上界（INVALID_ARGUMENT）；區間一律是每一個需求單位的價格，沒有另外的計價基準；需求沒有單位 FAILED_PRECONDITION／`REQUIREMENT_NOT_READY`；有數量時總額 = 單價 × 數量（整數運算），溢位 FAILED_PRECONDITION（無 reason）；沒有數量不設總額。標 `NO_SIDE_EFFECTS`，沒有冪等鍵、沒有到期。
+- `PreviewRfqPrice`：區間下界與上界是正整數且下界不大於上界（INVALID_ARGUMENT）；區間一律是每一個需求單位的價格，沒有另外的計價基準；需求沒有單位或數量 FAILED_PRECONDITION／`REQUIREMENT_NOT_READY`；總額 = 單價 × 數量（整數運算），溢位 FAILED_PRECONDITION（無 reason）。標 `NO_SIDE_EFFECTS`，沒有冪等鍵、沒有到期。
 - `PreviewRfqPublication`：輸入是需求現行版本、買家的單價區間、補充說明（去頭尾空白，上限 500 字元）、「只接受完全相符」（預設否）、受眾與回價期限。先驗輸入，再先看冪等鍵（核准上 `(buyer_id, client_request_id)`，命中就回第一次的核准，先於需要讀取的檢查；內容含需求、讀到的版本、區間、補充說明、「只接受完全相符」、期限、候選集 ID 與受眾，不同回 INVALID_ARGUMENT（`client_request_id`）），然後：沒填回價期限時伺服器取台北今天加 30 天並存進核准（賣家可見內容與 hash 因此涵蓋它；冪等重送沒填時以第一次核准建立的台北日期加 30 天比對生效值）；回價期限早於今天（營業時區，`twtime.Day`，台北）INVALID_ARGUMENT（`ResponseDeadline`，期限就是今天不算過），晚於今天加 90 天也是（第 90 天可以）；版本與狀態檢查；需求沒有送達地區（倒回後清空）或沒有單位 `REQUIREMENT_NOT_READY`。候選集不屬於本人的這張需求 NOT_FOUND；不是有效的候選集（同 `ToggleSelection`，`search.IsEffective`）`VERSION_CONFLICT`（`candidate_set`）；候選不在候選集裡 INVALID_ARGUMENT（`selected_candidate_ids[i]`）；受眾依選擇順序凍結店家 ID。受眾只有指定對象（A9-D44 刪除公開池）：發布時凍結的邀請列是賣家可見性的唯一依據；受眾裡有封鎖這位買家或不是營業中的店（`rfq.Service.Blocks`、`Open`；執行時對核准凍結的受眾再查一次）整筆 `VERSION_CONFLICT`（`candidate_set`），訊息與候選集失效相同、不透露是哪一家；查詢失敗不放行，回一般錯誤（A9-D29(5)、A9-D45(4)）。核准存單價區間、補充說明、「只接受完全相符」、回價期限與 `candidate_set_id`（這個旗標不是需求欄位，發布後不能單獨改，重新發布才會變）；賣家可見內容（`compile.go` 的 `assemble`）由核准的這些欄位加上它對應的不可變需求版本組出，兩個 hash 由此重算。
 - 核准的有效期：`ApprovalTTL`（24 小時）。核准在 `expires_at` 之前有效，等於 `expires_at` 的那一刻起已過期（`ClaimApprovalForExecute` 是 `expires_at > now`，`TestExecuteApprovalExpiryBoundary` 鎖住邊界）；planner 讀「未過期的待執行核准」也是同一個邊界。
 - `ExecuteRfqPublication`：重送（鍵已有發布）先於其餘檢查，回第一次的發布（`replayed`），不再建邀請與事件；內容含需求、核准、`approval_version`（存在發布上）、讀到的版本與 `payload_hash`，不同回 INVALID_ARGUMENT（`client_request_id`）。其後：版本與狀態檢查；核准不屬於本人 NOT_FOUND；核准是別的需求的、`ClaimApprovalForExecute` 的 CAS（PENDING、版本、有效期）沒命中、核准凍的需求版本已不是現行版本、核准的回價期限已早於今天（營業時區，執行時再查一次）、`payload_hash` 不等於重算的賣家可見內容 hash、受眾名單是空的，都回 `VERSION_CONFLICT`（`publication_approval`）；`candidate_set_id` 已不是有效的候選集（`search.IsEffective` 重驗，A9-D35 推翻 A9-D29(4) 的「候選集不存進核准」）回 `VERSION_CONFLICT`（`candidate_set`）。任何一個拒絕都整筆 rollback，核准維持 PENDING（領取一起還原）。成功時同一個 transaction 寫發布（不建 run）、依受眾順序寫 QUEUED 的邀請、把核准標 SUCCEEDED、發 `RfqPublished` 事件（含每個邀請）；任何一步失敗全部還原。`procurement.New` 要求 `Deps.Events`，沒給 panic。
@@ -115,8 +113,6 @@
   - 建單：檢查通過後在同一個 transaction 呼叫 `ordering.CreateFromAcceptance` 建立待付款訂單（逐欄來源見 `backend/docs/modules/ordering/contract.md` §9.1；品名是需求版本的品項；收件資料取自本次請求；營運日曆不涵蓋付款期限加處理天數回 `CHECKOUT_CALENDAR_NOT_COVERED`），再以一次 INSERT 寫接受單（`order_no` 與 `payment_deadline` 一定有值；成交價取自被接受的那一版，接受單記下 `seller_facing_hash` 與 `rfqhash.SellerResponse` 的 hash）。接受單撞鍵（同一個冪等鍵同時用在另一張需求）時整個 transaction 回滾、不留訂單，回滾後再以冪等鍵判斷一次；進行中成交的 `RFQ_CHECKOUT_ALREADY_ACTIVE` 帶 metadata `orderNo`；`RFQ_ALREADY_AWARDED` 已從契約刪除（A9-D31 Q11）。回應的 `payment_deadline` 在應付 0 時不設（訂單直接成立為已付款）。任何一步失敗全部還原：沒有接受單，也沒有訂單。
   - 接受單的 `state` 是 `ACTIVE` 或 `CANCELLED`。procurement 訂閱 `ordering.OrderCancelled`（`OnOrderCancelled`），同一個 transaction 以 `order_no` 把接受單從 `ACTIVE` 改成 `CANCELLED` 解除 live 鎖（不是報價訂單的影響 0 列）；付款逾時、停權、逾期未出貨的取消都走這條。取消後同一份仍有效的報價與別家報價都可再接受。
 
-- `PreviewQuoteCheckout`（買家唯讀，`quote.PreviewCheckout`）：輸入是需求、回價與期望版本。回店家卡、品項、規格、數量與單位、貨款、運費、稅額、總額、處理天數、有效期、送達地區、可否接受、付款公開金鑰（與 `PreviewCheckout` 同一個設定來源）、賣家可見內容 hash 與版本。可否接受和 `AcceptSellerQuote` 走同一段判斷（`quote.judge`，同樣的鎖，不寫任何東西）：不可接受仍回資料與 `QuoteAcceptability`；不存在、不屬於本人、沒有這個版本或對話已刪除回 NOT_FOUND。不檢查收件地址與營運日曆（那兩項在接受時才有輸入）。
-- 回價的數量是正整數，單位沿用發布的需求版本，賣家不填；沒有計價基準與單位換算。`outside_buyer_requested_range` 是「貨款」對「單價區間 × 供貨數量」的整數比較。
 
 ## 11. 賣家端（A9-3c，A9-D44、A9-D45）
 

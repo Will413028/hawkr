@@ -403,47 +403,47 @@ test("品項分類消歧 gate：D「其他」chip 不直接 onPick，而是展�
 		questionCard,
 		/const CROP_DISAMBIGUATION_SLOT_KEY = "crop_disambiguation";/,
 	);
-	assert.match(questionCard, /const CROP_OTHER_OPTION_ID = "item-other";/);
+	assert.match(questionCard, /const ITEM_OTHER_OPTION_ID = "item-other";/);
 	assert.match(
 		questionCard,
-		/if \(isCropOtherOption\) \{\s*openCropOtherForm\(\);\s*return;\s*\}\s*onPick\(\{/,
+		/if \(isItemOtherOption\) \{\s*openItemOtherForm\(\);\s*return;\s*\}\s*onPick\(\{/,
 	);
 	assert.match(
 		questionCard,
-		/isCropOtherOption =\s*isCropDisambiguation &&\s*option\.optionId === CROP_OTHER_OPTION_ID;/,
+		/isItemOtherOption =\s*isCropDisambiguation &&\s*option\.optionId === ITEM_OTHER_OPTION_ID;/,
 	);
 });
 
-test("品項分類消歧 gate：D 子表單描述填了才能送出，未傳 onSubmitCropOther 時送出鍵也 disabled", () => {
+test("品項分類消歧 gate：D 子表單描述填了才能送出，未傳 onSubmitItemOther 時送出鍵也 disabled", () => {
 	const questionCard = readFileSync(
 		path.join(root, "features/procurement-assistant/ClarifyQuestionCard.tsx"),
 		"utf8",
 	);
 	assert.match(
 		questionCard,
-		/const canSubmitCropOther =\s*isCropDisambiguation &&\s*Boolean\(cropOtherDescription\.trim\(\)\) &&\s*!pending;/,
+		/const canSubmitItemOther =\s*isCropDisambiguation &&\s*Boolean\(itemOtherDescription\.trim\(\)\) &&\s*!pending;/,
 	);
 	assert.match(
 		questionCard,
-		/const submitCropOther = \(\) => \{\s*if \(!canSubmitCropOther \|\| !onSubmitCropOther\) return;\s*onSubmitCropOther\(\{\s*description: cropOtherDescription\.trim\(\),\s*\}\);/,
+		/const submitItemOther = \(\) => \{\s*if \(!canSubmitItemOther \|\| !onSubmitItemOther\) return;\s*onSubmitItemOther\(\{\s*description: itemOtherDescription\.trim\(\),\s*\}\);/,
 	);
 	assert.match(
 		questionCard,
-		/disabled=\{!canSubmitCropOther \|\| !onSubmitCropOther\}/,
+		/disabled=\{!canSubmitItemOther \|\| !onSubmitItemOther\}/,
 	);
 	assert.match(
 		questionCard,
-		/setShowCropOtherForm\(false\);\s*setCropOtherDescription\(""\);/,
+		/setShowItemOtherForm\(false\);\s*setItemOtherDescription\(""\);/,
 	);
 });
 
-test("品項分類消歧 gate：onSubmitCropOther 沿用 onSubmitFreeText 同一種『在 ProcurementClarifyChat 補上 slotKey 再往下傳』慣例，不新造一條平行資料流", () => {
+test("品項分類消歧 gate：onSubmitItemOther 沿用 onSubmitFreeText 同一種『在 ProcurementClarifyChat 補上 slotKey 再往下傳』慣例，不新造一條平行資料流", () => {
 	assert.match(
 		source,
-		/onSubmitCropOther\?: \(payload: \{\s*slotKey: string;\s*description: string;\s*\}\) => void;/,
+		/onSubmitItemOther\?: \(payload: \{\s*slotKey: string;\s*description: string;\s*\}\) => void;/,
 	);
 	assert.match(
 		source,
-		/onSubmitCropOther=\{\s*onSubmitCropOther\s*\?\s*\(payload\) =>\s*onSubmitCropOther\(\{\s*slotKey: question\.slotKey,\s*description: payload\.description,\s*\}\)\s*:\s*undefined\s*\}/,
+		/onSubmitItemOther=\{\s*onSubmitItemOther\s*\?\s*\(payload\) =>\s*onSubmitItemOther\(\{\s*slotKey: question\.slotKey,\s*description: payload\.description,\s*\}\)\s*:\s*undefined\s*\}/,
 	);
 });

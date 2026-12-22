@@ -633,6 +633,26 @@ func (f *fixture) answer(expected uuid.UUID, in turn.AnswerSlotInput, cid uuid.U
 	return f.direct().Answer(context.Background(), in)
 }
 
+func TestItemAnswerDropsTheOldSpecAndRewindBringsItBack(t *testing.T) {
+	f := newFixture(t)
+	rev1 := f.seed("臺北市", "REQUIREMENT_READY")
+	if _, err := f.answer(rev1, turn.AnswerSlotInput{Slot: slots.Spec, FreeText: "米白色"}, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.answer(f.active().ID, turn.AnswerSlotInput{Slot: slots.Item, FreeText: "辦公椅"}, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.active(); got.Spec != nil {
+		t.Fatalf("換品項後規格還在：%q", *got.Spec)
+	}
+	if _, err := f.rewind(f.active().ID, "ITEM", uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.active(); got.Spec == nil || *got.Spec != "米白色" || got.Item == nil || *got.Item != "帆布袋" {
+		t.Fatalf("倒回品項要連同它的規格回來：%+v", got)
+	}
+}
+
 func TestAnswerSkipStoresNoRejectedInput(t *testing.T) {
 	for _, slot := range []model.SlotKey{slots.Spec, slots.BudgetPerUnit} {
 		f := newFixture(t)

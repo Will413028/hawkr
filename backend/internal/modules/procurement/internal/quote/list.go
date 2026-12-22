@@ -145,7 +145,7 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 				ID: resp.ID, Version: v.Version, Status: status, PayloadHash: hash, SubmittedAt: v.SubmittedAt, StoreID: resp.StoreID, Quote: qt, Unit: unit,
 				OutsideBuyerRequestedRange: OutsideRange(approval.RangeLowerAmount, approval.RangeUpperAmount, v),
 				Shortlisted:                r.Shortlisted,
-				Acceptability:              Acceptability(status, changed, resp.WriteClosedAt != nil, liveErr == nil),
+				Acceptability:              Acceptability(StandingOf(resp, v.Version, v.ValidUntil, now), status == model.ResponseWithdrawn, changed, liveErr == nil),
 			})
 		}
 		if more {

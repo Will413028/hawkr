@@ -179,7 +179,7 @@ test.describe("procurement assistant — RFQ price review", {
 		).toBeVisible();
 		const summary = page.getByTestId("quote-batch-summary");
 		await expect(
-			summary.getByText("已建立 1 組詢價・1 筆邀請（50 個）"),
+			summary.getByText("已建立 1 組詢價・1 筆邀請（50 件）"),
 		).toBeVisible();
 		await expect(summary.getByText("帆布托特包")).toBeVisible();
 		await expect(summary.getByText("桃園市桃園區・2026/09/01")).toBeVisible();

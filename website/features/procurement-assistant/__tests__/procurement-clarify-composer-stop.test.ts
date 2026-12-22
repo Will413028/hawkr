@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { ProcurementClarifyComposer } from "../ProcurementClarifyChat";
 import { runCancelCopy } from "../runtime-snapshot-contract";
 import type { RunCancelState } from "../useProcurementSession";
@@ -56,6 +57,7 @@ function renderComposer(
 			stopState: overrides.stopState ?? { status: "idle" },
 			onStop,
 		}),
+		{ wrapper: IntlTestWrapper },
 	);
 	return { onStop };
 }

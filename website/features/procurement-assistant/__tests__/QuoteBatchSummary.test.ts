@@ -4,7 +4,7 @@ import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	cleanup,
 	fireEvent,
-	render,
+	render as renderWithoutIntl,
 	screen,
 	within,
 } from "@testing-library/react";
@@ -14,11 +14,15 @@ import type {
 	ProcurementSlots,
 	PublishedRfqPublication,
 } from "@/features/procurement-assistant/types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import type { BuyerQuoteAcceptanceResponse } from "../buyer-quote-contract";
 import QuoteBatchSummary from "../QuoteBatchSummary";
 import type { RfqDealTruthCounts } from "../useRfqRuntimeSnapshot";
 
 afterEach(cleanup);
+
+const render = (ui: React.ReactElement) =>
+	renderWithoutIntl(ui, { wrapper: IntlTestWrapper });
 
 const slots: ProcurementSlots = {
 	item: "帆布袋",

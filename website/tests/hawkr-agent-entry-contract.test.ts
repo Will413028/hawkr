@@ -127,7 +127,10 @@ test("§V.11.0：Slice A 只顯示三個 capability chip，未啟用的能力完
 
 test("入口只有一排帶入範本的 CTA——「從範例開始」那排重複的起手卡已移除", () => {
 	for (const chip of SLICE_A_CAPABILITY_CHIPS) {
-		assert.ok(chip.template.length > 12, `${chip.label} 應帶完整可編輯範本`);
+		assert.ok(
+			messages.procurementAssistant[chip.templateKey].length > 12,
+			`${chip.label} 應帶完整可編輯範本`,
+		);
 	}
 	const panelCode = stripComments(entryPanel);
 	assert.doesNotMatch(panelCode, /從範例開始/);
@@ -163,7 +166,7 @@ test("§V.11.0：chips 是 button，只把字帶進 composer，不觸發任何 s
 	assert.match(entryPanel, /onApply\(chip\)/);
 	assert.match(
 		entryPanel,
-		/apply\(\{ id: target\.id, text: target\.template \}\)/,
+		/apply\(\{ id: target\.id, text: t\(target\.templateKey\) \}\)/,
 	);
 	assert.doesNotMatch(entryPanel, /submitTurn|startSearch|submitAnswer/);
 });

@@ -87,19 +87,19 @@ func StandingOf(r store.ProcurementSellerResponse, version int32, validUntil, no
 	return Stands
 }
 
-func Acceptability(status string, requestChanged, writeClosed, requestHasLiveAcceptance bool) string {
-	switch status {
-	case model.ResponseWithdrawn:
+func Acceptability(standing Standing, withdrawn, requestChanged, requestHasLiveAcceptance bool) string {
+	switch {
+	case standing == Replaced && withdrawn:
 		return model.AcceptabilityWithdrawn
-	case model.ResponseSuperseded:
+	case standing == Replaced:
 		return model.AcceptabilitySuperseded
-	case model.ResponseExpired:
-		return model.AcceptabilityExpired
-	}
-	if writeClosed || requestHasLiveAcceptance {
+	case standing == Declined:
 		return model.AcceptabilityIneligible
-	}
-	if requestChanged {
+	case standing == Expired:
+		return model.AcceptabilityExpired
+	case requestHasLiveAcceptance:
+		return model.AcceptabilityIneligible
+	case requestChanged:
 		return model.AcceptabilityRequestChanged
 	}
 	return model.AcceptabilityAcceptable

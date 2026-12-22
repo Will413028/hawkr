@@ -3,6 +3,7 @@ package turn
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -98,10 +99,8 @@ func finish(l uitext.Locale, prior priorState, patch slots.Patch, next slots.Set
 	var q *planner.Question
 	capExhausted := false
 	skipped := map[model.SlotKey]bool{}
-	if prior.prevTurn != nil {
-		for _, k := range prior.prevTurn.skipped {
-			skipped[k] = true
-		}
+	for _, k := range stillSkipped(prior, next) {
+		skipped[k] = true
 	}
 	if pending != nil {
 		q = pending.card
@@ -118,10 +117,9 @@ func finish(l uitext.Locale, prior priorState, patch slots.Patch, next slots.Set
 func render(l uitext.Locale, prior priorState, patch slots.Patch, next slots.Set, rejected []slots.Rejection, pending *pendingCard, q *planner.Question, capExhausted bool) decision {
 	missing := next.MissingRequired()
 	prevStreak := 0
-	var prevSkipped []model.SlotKey
+	prevSkipped := stillSkipped(prior, next)
 	if prior.prevTurn != nil {
 		prevStreak = prior.prevTurn.optionalStreak
-		prevSkipped = prior.prevTurn.skipped
 	}
 
 	plan := planner.Decide(planner.Input{
@@ -146,6 +144,17 @@ func render(l uitext.Locale, prior priorState, patch slots.Patch, next slots.Set
 	}
 	d.status = nextStatus(prior.requestOf, prior.current, next, next.Ready())
 	return d
+}
+
+func stillSkipped(prior priorState, next slots.Set) []model.SlotKey {
+	if prior.prevTurn == nil {
+		return nil
+	}
+	out := slices.Clone(prior.prevTurn.skipped)
+	if prior.current.ItemChanged(next) {
+		out = slices.DeleteFunc(out, func(k model.SlotKey) bool { return k == slots.Spec })
+	}
+	return out
 }
 
 type confirmed struct {

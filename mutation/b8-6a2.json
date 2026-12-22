@@ -22,8 +22,8 @@
       "id": "buyer-list-hides-the-change",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/list.go",
-      "old": "Acceptability(status, changed,",
-      "new": "Acceptability(status, changed && !changed,",
+      "old": "status == model.ResponseWithdrawn, changed,",
+      "new": "status == model.ResponseWithdrawn, changed && !changed,",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAreaMovedWithinTheSameCity$",
       "why": "The buyer list still offers the outdated quote; the REQUEST_CHANGED acceptability assertion fails."
     },
@@ -58,8 +58,8 @@
       "id": "changed-request-hides-the-live-order",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/judge.go",
-      "old": "j.refuse(model.AcceptabilityIneligible, nil)\n",
-      "new": "j.refuse(model.AcceptabilityIneligible, nil)\n\t\t\tif changed {\n\t\t\t\tj.liveAcceptance = false\n\t\t\t\tj.refuse(model.AcceptabilityRequestChanged, VersionConflict(\"changed\", TargetPublication))\n\t\t\t}\n",
+      "old": "j.refuse(acceptability, nil)\n",
+      "new": "j.refuse(acceptability, nil)\n\t\t\tif changed {\n\t\t\t\tj.liveAcceptance = false\n\t\t\t\tj.refuse(model.AcceptabilityRequestChanged, VersionConflict(\"changed\", TargetPublication))\n\t\t\t}\n",
       "test": "internal/modules/procurement/internal/quote ^TestALiveAcceptanceIsReportedBeforeTheChangedRequest$",
       "why": "Accept returns the publication conflict instead of the existing order; the RFQ_CHECKOUT_ALREADY_ACTIVE assertion fails."
     }

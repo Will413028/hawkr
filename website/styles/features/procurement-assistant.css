@@ -1,4 +1,3 @@
-
 .chat-sidebar__agent {
 	display: flex;
 	flex-direction: column;
@@ -279,7 +278,7 @@
 }
 
 .search-page:has([data-search-empty] [data-hawkr-agent-entry])
-.search-page__agent-entry {
+	.search-page__agent-entry {
 	display: none;
 }
 
@@ -3070,7 +3069,7 @@
 	color: var(--theme-text-heading);
 }
 
-.hawkr-agent-question-card[data-crop-other-only="true"]
+.hawkr-agent-question-card[data-item-other-only="true"]
 	.hawkr-agent-question-card__crop-form {
 	margin-top: 0;
 }

@@ -13,8 +13,8 @@
       "id": "accept-skips-valid-until-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/judge.go",
-      "old": "case standing == Expired:",
-      "new": "case false && standing == Expired:",
+      "old": "case standing != Stands:",
+      "new": "case standing != Stands && standing != Expired:",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsAnExpiredVersion$",
       "why": "An expired version can be accepted."
     },
@@ -139,8 +139,8 @@
       "id": "acceptability-ignores-live-acceptance",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/quote/quote.go",
-      "old": "if writeClosed || requestHasLiveAcceptance {",
-      "new": "if writeClosed {",
+      "old": "case requestHasLiveAcceptance:",
+      "new": "case false && requestHasLiveAcceptance:",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptability$",
       "why": "A quote stays ACCEPTABLE after the request already has a live acceptance."
     },

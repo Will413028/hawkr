@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Drawer } from "@/components/shared/Drawer";
@@ -15,10 +16,10 @@ import AgentTaskCard from "./AgentTaskCard";
 import AgentTaskPanel from "./AgentTaskPanel";
 import { activityLabel, lastRunningActivity } from "./activity";
 import { deriveMotionState } from "./agent-motion";
-import { validateFreeTextAnswer } from "./answer-validation";
+import { answerMaxLength, validateFreeTextAnswer } from "./answer-validation";
 import CandidateCanvas from "./CandidateCanvas";
 import { AGENT_CAPABILITIES_OFF, type AgentCapabilities } from "./capabilities";
-import { ENTRY_COMPOSER_PLACEHOLDER } from "./entry-content";
+import { ENTRY_COMPOSER_PLACEHOLDER_KEY } from "./entry-content";
 import { consumeHawkrAgentHandoff } from "./handoff";
 import ProcurementClarifyChat, {
 	ProcurementClarifyComposer,
@@ -131,6 +132,7 @@ export default function AssistantWorkspace({
 	initialConversationId = null,
 	capabilities = AGENT_CAPABILITIES_OFF,
 }: AssistantWorkspaceProps) {
+	const t = useTranslations("procurementAssistant");
 	useKeyboardInset();
 	const session = useProcurementSession(
 		initialRequestId,
@@ -492,7 +494,11 @@ export default function AssistantWorkspace({
 				}
 				submitTurnFromComposer(message);
 			}}
-			maxLength={composerAnswerMode ? 200 : undefined}
+			maxLength={
+				composerAnswerMode
+					? answerMaxLength(session.question?.slotKey ?? "")
+					: undefined
+			}
 			placeholder={
 				session.stage === "searching"
 					? "搜尋中，完成後可繼續補充需求"
@@ -503,7 +509,7 @@ export default function AssistantWorkspace({
 							: composerAnswerMode && session.question
 								? `直接回答：${session.question.prompt}${["quantity", "budget_per_unit"].includes(session.question.slotKey) ? "（只填數字）" : ""}`
 								: showEntry
-									? ENTRY_COMPOSER_PLACEHOLDER
+									? t(ENTRY_COMPOSER_PLACEHOLDER_KEY)
 									: undefined
 			}
 			validate={
@@ -603,10 +609,9 @@ export default function AssistantWorkspace({
 						onSubmitFreeText={({ slotKey, freeText }) =>
 							void session.submitAnswer({ slotKey, freeText })
 						}
-						onSubmitCropOther={({ slotKey, description }) =>
+						onSubmitItemOther={({ slotKey, description }) =>
 							void session.submitAnswer({
 								slotKey,
-								optionId: "item-other",
 								freeText: description,
 							})
 						}

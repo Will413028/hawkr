@@ -145,6 +145,9 @@ func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementReque
 		return prior, nil
 	}
 	prior.current = slots.FromRevision(*active)
+	if prior.current.UnitMentioned, err = q.UnitWasMentioned(ctx, store.UnitWasMentionedParams{RequestID: req.ID, BuyerID: buyerID}); err != nil {
+		return priorState{}, fmt.Errorf("turn：讀取是否提過單位：%w", err)
+	}
 	appr, err := q.GetLatestPendingApprovalByRequest(ctx, store.GetLatestPendingApprovalByRequestParams{RequestID: req.ID, BuyerID: buyer, Now: now})
 	switch {
 	case err == nil:
