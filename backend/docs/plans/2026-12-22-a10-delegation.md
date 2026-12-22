@@ -58,13 +58,13 @@
 
 共同驗收（每一步）：`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、integration 編譯檢查、改動套件的單元測試、`python3 scripts/mutation/run.py --validate mutation/*.json`；改 `api/` 另跑 `buf lint`、`make connect`、`pnpm --filter @hawkr/api gen:api`、`make -C backend uitext` 且生成檔無差異；website、admin 或共用套件有改動時跑該專案 CI 的檢查。每步新增 `mutation/a10-<步驟>.json`。integration、mutation、e2e 只由 CI 跑，結果出來前標「待 CI」。搜尋驗收一律排除 `**/node_modules/**`、`**/gen/**`、`backend/pkg/proto/**`、`**/db/migrations/**`、`backend/docs/**`、`website/docs/**`、`docs/**`。
 
-- [ ] **1. 代行資格併入角色**（程式完成，待 CI）（被擋於：無）
+- [x] **1. 代行資格併入角色**（被擋於：無）
   - 刪除：`admin_eligibilities` 表（新 migration）與查詢、`internal/app/delegation_eligibility.go` 與子命令、`SetAdminEligibility`、`AdminEligible`、`AdminEligibilityChange`、`RevokeReasonDelegationDisabled`、`pkg/delegation/revoke_reason.go` 的對應值。
   - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`。治理方法不再查資格，由入口宣告的角色權限把關（`httpapi/adminauth`）。`DenialAdminNotAllowlisted` 保留：找不到管理員與沒有權限仍要它，語意與文字改成「沒有代行權限」。同一個 commit 更新 `monolith-development-guidelines.md`、`backend/docs/modules/delegation.md`、模組的 `AGENTS.md` 與 `CARRYOVER.md`。
   - 消費端與驗收搜尋（為 0）：`rg -n 'AdminEligib|DelegationEligib|AdminDelegation\b|admin_eligibilit|delegation-eligib|DelegationDisabled|delegation_disabled' backend admin website mutation`。
   - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程；開始代行與撤銷角色以 `ListAdminRolesForShare` 的列鎖串行。
   - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效。mutation：`StartDelegation` 拿掉權限檢查、排程重驗拿掉權限檢查，各要變紅。
-- [ ] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（被擋於：步驟 1；兩步都改 delegation schema）
+- [ ] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（程式完成，待 CI）（被擋於：步驟 1；兩步都改 delegation schema）
   - 理由：訂單頁是舊憑證鏈在 gateway 的最後一個使用者，先移走，步驟 3 才能整套刪除。
   - 範圍：附件標 2 的每一列。店面四條現在固定回 503，一起刪，`adm/api/storefront` 的寫入在步驟 6 前由 website 自己回「暫不可用」。工作階段四條路由還用到的 `delegated_capability.go`、`delegated_routes.go`、`delegation_context.go`、`delegation_client.go`、`pkg/delegation` 與 `DELEGATION_GRPC_*` 留到步驟 3。
   - 訂單頁（D7）：刪 `website/features/delegated-operations/orders/**` 與 `adm/api/orders/**`，選單的「訂單」改成既有的空狀態，步驟 8 接上店主的訂單頁。
@@ -138,8 +138,8 @@
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 資格併入角色 | 待 CI | lint、vet、單元、integration 編譯、mutation 清單驗證、文件檢查；`/code-review` 無發現 | integration、mutation（只由 CI 跑） | |
-| 2 刪 gateway 代行訂單與兩段式稽核 | 未開始 | | | |
+| 1 資格併入角色 | 完成 | 本機檢查；`/code-review` 無發現；CI（`6b93c9d8c`）16 個 workflow 有 15 個通過，3 個 mutant 都在拒絕或排程狀態的斷言上變紅；backend monolith 失敗的 13 個測試與前一個 commit `38f2d1833` 完全相同（B8 6a3 接受報價），delegation 相關套件全過 | 無 | `1ceade4d9` |
+| 2 刪 gateway 代行訂單與兩段式稽核 | 程式完成待驗收 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異 | integration、mutation 只由 CI 跑 | `bcb28805a` |
 | 3 管理員身分取代代行憑證 | 未開始 | | | |
 | 4 session ID 改 UUIDv7 | 未開始 | | | |
 | 5 UpdateMyStore 接受代行 | 未開始 | | | |
