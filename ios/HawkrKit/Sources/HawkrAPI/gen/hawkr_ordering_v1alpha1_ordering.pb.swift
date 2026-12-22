@@ -178,6 +178,48 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderSource: SwiftProtobuf.Enum,
 
 }
 
+public nonisolated enum Hawkr_Ordering_V1alpha1_OrderLineReviewState: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case reviewable // = 1
+  case reviewed // = 2
+  case notReviewable // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .reviewable
+    case 2: self = .reviewed
+    case 3: self = .notReviewable
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .reviewable: return 1
+    case .reviewed: return 2
+    case .notReviewable: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hawkr_Ordering_V1alpha1_OrderLineReviewState] = [
+    .unspecified,
+    .reviewable,
+    .reviewed,
+    .notReviewable,
+  ]
+
+}
+
 public nonisolated enum Hawkr_Ordering_V1alpha1_OrderCancellationRole: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -401,6 +443,8 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_PreviewCheckoutResponse: Senda
   public var hasPayableTotal: Bool {self._payableTotal != nil}
   /// Clears the value of `payableTotal`. Subsequent reads from it will return its default value.
   public mutating func clearPayableTotal() {self._payableTotal = nil}
+
+  public var paymentPublishableKey: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -859,6 +903,8 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_OrderLine: Sendable {
   /// Clears the value of `lineTotal`. Subsequent reads from it will return its default value.
   public mutating func clearLineTotal() {self._lineTotal = nil}
 
+  public var reviewState: Hawkr_Ordering_V1alpha1_OrderLineReviewState = .unspecified
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1155,6 +1201,15 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_BuyerOrderListItem: @unchecked
   /// Clears the value of `placedAt`. Subsequent reads from it will return its default value.
   public mutating func clearPlacedAt() {_uniqueStorage()._placedAt = nil}
 
+  public var paymentDueAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._paymentDueAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._paymentDueAt = newValue}
+  }
+  /// Returns true if `paymentDueAt` has been explicitly set.
+  public var hasPaymentDueAt: Bool {_storage._paymentDueAt != nil}
+  /// Clears the value of `paymentDueAt`. Subsequent reads from it will return its default value.
+  public mutating func clearPaymentDueAt() {_uniqueStorage()._paymentDueAt = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1314,6 +1369,15 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_SellerOrderListItem: @unchecke
   public var hasPlacedAt: Bool {_storage._placedAt != nil}
   /// Clears the value of `placedAt`. Subsequent reads from it will return its default value.
   public mutating func clearPlacedAt() {_uniqueStorage()._placedAt = nil}
+
+  public var handlingDueAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._handlingDueAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._handlingDueAt = newValue}
+  }
+  /// Returns true if `handlingDueAt` has been explicitly set.
+  public var hasHandlingDueAt: Bool {_storage._handlingDueAt != nil}
+  /// Clears the value of `handlingDueAt`. Subsequent reads from it will return its default value.
+  public mutating func clearHandlingDueAt() {_uniqueStorage()._handlingDueAt = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1679,6 +1743,10 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderSource: SwiftProtobuf._ProtoN
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_SOURCE_UNSPECIFIED\0\u{1}ORDER_SOURCE_CATALOG\0\u{1}ORDER_SOURCE_QUOTE\0")
 }
 
+nonisolated extension Hawkr_Ordering_V1alpha1_OrderLineReviewState: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_LINE_REVIEW_STATE_UNSPECIFIED\0\u{1}ORDER_LINE_REVIEW_STATE_REVIEWABLE\0\u{1}ORDER_LINE_REVIEW_STATE_REVIEWED\0\u{1}ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE\0")
+}
+
 nonisolated extension Hawkr_Ordering_V1alpha1_OrderCancellationRole: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_CANCELLATION_ROLE_UNSPECIFIED\0\u{1}ORDER_CANCELLATION_ROLE_BUYER\0\u{1}ORDER_CANCELLATION_ROLE_SELLER\0\u{1}ORDER_CANCELLATION_ROLE_SYSTEM\0")
 }
@@ -1866,7 +1934,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_PreviewCheckoutRequest: SwiftProto
 
 nonisolated extension Hawkr_Ordering_V1alpha1_PreviewCheckoutResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PreviewCheckoutResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stores\0\u{3}items_subtotal\0\u{3}shipping_fee_total\0\u{3}discount_total\0\u{3}payable_total\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stores\0\u{3}items_subtotal\0\u{3}shipping_fee_total\0\u{3}discount_total\0\u{3}payable_total\0\u{3}payment_publishable_key\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1879,6 +1947,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_PreviewCheckoutResponse: SwiftProt
       case 3: try { try decoder.decodeSingularMessageField(value: &self._shippingFeeTotal) }()
       case 4: try { try decoder.decodeSingularMessageField(value: &self._discountTotal) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._payableTotal) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.paymentPublishableKey) }()
       default: break
       }
     }
@@ -1904,6 +1973,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_PreviewCheckoutResponse: SwiftProt
     try { if let v = self._payableTotal {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     } }()
+    if !self.paymentPublishableKey.isEmpty {
+      try visitor.visitSingularStringField(value: self.paymentPublishableKey, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1913,6 +1985,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_PreviewCheckoutResponse: SwiftProt
     if lhs._shippingFeeTotal != rhs._shippingFeeTotal {return false}
     if lhs._discountTotal != rhs._discountTotal {return false}
     if lhs._payableTotal != rhs._payableTotal {return false}
+    if lhs.paymentPublishableKey != rhs.paymentPublishableKey {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2581,7 +2654,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ConfirmReceiptResponse: SwiftProto
 
 nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".OrderLine"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}product_id\0\u{3}sku_id\0\u{3}product_title\0\u{3}sku_name\0\u{1}image\0\u{1}quantity\0\u{1}unit\0\u{3}unit_price\0\u{3}line_total\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}product_id\0\u{3}sku_id\0\u{3}product_title\0\u{3}sku_name\0\u{1}image\0\u{1}quantity\0\u{1}unit\0\u{3}unit_price\0\u{3}line_total\0\u{3}review_state\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2599,6 +2672,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, 
       case 8: try { try decoder.decodeSingularEnumField(value: &self._unit) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._unitPrice) }()
       case 10: try { try decoder.decodeSingularMessageField(value: &self._lineTotal) }()
+      case 11: try { try decoder.decodeSingularEnumField(value: &self.reviewState) }()
       default: break
       }
     }
@@ -2639,6 +2713,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, 
     try { if let v = self._lineTotal {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
     } }()
+    if self.reviewState != .unspecified {
+      try visitor.visitSingularEnumField(value: self.reviewState, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2653,6 +2730,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, 
     if lhs._unit != rhs._unit {return false}
     if lhs._unitPrice != rhs._unitPrice {return false}
     if lhs._lineTotal != rhs._lineTotal {return false}
+    if lhs.reviewState != rhs.reviewState {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3017,7 +3095,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderBuyer: SwiftProtobuf.Message,
 
 nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrderListItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BuyerOrderListItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}status\0\u{1}store\0\u{1}lines\0\u{3}payable_amount\0\u{3}placed_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}status\0\u{1}store\0\u{1}lines\0\u{3}payable_amount\0\u{3}placed_at\0\u{3}payment_due_at\0")
 
   fileprivate class _StorageClass {
     var _orderNo: String = String()
@@ -3026,6 +3104,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrderListItem: SwiftProtobuf.
     var _lines: [Hawkr_Ordering_V1alpha1_OrderLine] = []
     var _payableAmount: Google_Type_Money? = nil
     var _placedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _paymentDueAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3042,6 +3121,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrderListItem: SwiftProtobuf.
       _lines = source._lines
       _payableAmount = source._payableAmount
       _placedAt = source._placedAt
+      _paymentDueAt = source._paymentDueAt
     }
   }
 
@@ -3066,6 +3146,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrderListItem: SwiftProtobuf.
         case 4: try { try decoder.decodeRepeatedMessageField(value: &_storage._lines) }()
         case 5: try { try decoder.decodeSingularMessageField(value: &_storage._payableAmount) }()
         case 6: try { try decoder.decodeSingularMessageField(value: &_storage._placedAt) }()
+        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._paymentDueAt) }()
         default: break
         }
       }
@@ -3096,6 +3177,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrderListItem: SwiftProtobuf.
       try { if let v = _storage._placedAt {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
       } }()
+      try { if let v = _storage._paymentDueAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3111,6 +3195,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrderListItem: SwiftProtobuf.
         if _storage._lines != rhs_storage._lines {return false}
         if _storage._payableAmount != rhs_storage._payableAmount {return false}
         if _storage._placedAt != rhs_storage._placedAt {return false}
+        if _storage._paymentDueAt != rhs_storage._paymentDueAt {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -3276,7 +3361,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_BuyerOrder: SwiftProtobuf.Message,
 
 nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SellerOrderListItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}status\0\u{1}buyer\0\u{1}recipient\0\u{1}lines\0\u{3}payable_amount\0\u{3}placed_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}status\0\u{1}buyer\0\u{1}recipient\0\u{1}lines\0\u{3}payable_amount\0\u{3}placed_at\0\u{3}handling_due_at\0")
 
   fileprivate class _StorageClass {
     var _orderNo: String = String()
@@ -3286,6 +3371,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
     var _lines: [Hawkr_Ordering_V1alpha1_OrderLine] = []
     var _payableAmount: Google_Type_Money? = nil
     var _placedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _handlingDueAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3303,6 +3389,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
       _lines = source._lines
       _payableAmount = source._payableAmount
       _placedAt = source._placedAt
+      _handlingDueAt = source._handlingDueAt
     }
   }
 
@@ -3328,6 +3415,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
         case 5: try { try decoder.decodeRepeatedMessageField(value: &_storage._lines) }()
         case 6: try { try decoder.decodeSingularMessageField(value: &_storage._payableAmount) }()
         case 7: try { try decoder.decodeSingularMessageField(value: &_storage._placedAt) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._handlingDueAt) }()
         default: break
         }
       }
@@ -3361,6 +3449,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
       try { if let v = _storage._placedAt {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
       } }()
+      try { if let v = _storage._handlingDueAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3377,6 +3468,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_SellerOrderListItem: SwiftProtobuf
         if _storage._lines != rhs_storage._lines {return false}
         if _storage._payableAmount != rhs_storage._payableAmount {return false}
         if _storage._placedAt != rhs_storage._placedAt {return false}
+        if _storage._handlingDueAt != rhs_storage._handlingDueAt {return false}
         return true
       }
       if !storagesAreEqual {return false}

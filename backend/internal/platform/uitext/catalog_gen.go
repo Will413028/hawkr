@@ -1158,6 +1158,72 @@ func (t Text) OrderingCarrier(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PAYMENT_TIMEOUT":
+			return "Payment not completed in time", true
+		case "STORE_SUSPENDED":
+			return "Seller suspended", true
+		case "CHECKOUT_GROUP_CANCELLED":
+			return "Cancelled with another order from the same checkout", true
+		case "HANDLING_OVERDUE":
+			return "Seller did not ship in time", true
+		}
+	}
+	switch v {
+	case "PAYMENT_TIMEOUT":
+		return "逾時未付款", true
+	case "STORE_SUSPENDED":
+		return "賣家已停權", true
+	case "CHECKOUT_GROUP_CANCELLED":
+		return "同次結帳的訂單一併取消", true
+	case "HANDLING_OVERDUE":
+		return "賣家逾期未出貨", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingOrderCancellationRole(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "BUYER":
+			return "Buyer", true
+		case "SELLER":
+			return "Seller", true
+		case "SYSTEM":
+			return "System", true
+		}
+	}
+	switch v {
+	case "BUYER":
+		return "買家", true
+	case "SELLER":
+		return "賣家", true
+	case "SYSTEM":
+		return "系統", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingOrderSource(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "CATALOG":
+			return "Product", true
+		case "QUOTE":
+			return "Quote request", true
+		}
+	}
+	switch v {
+	case "CATALOG":
+		return "商品", true
+	case "QUOTE":
+		return "詢價", true
+	}
+	return "", false
+}
+
 func (t Text) OrderingOrderStatus(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

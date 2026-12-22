@@ -153,6 +153,12 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
 	case "ordering.Carrier":
 		return t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
+	case "ordering.OrderCancellationReason":
+		return t.OrderingOrderCancellationReason(goldenEnum(c.Value, "ORDER_CANCELLATION_REASON_"))
+	case "ordering.OrderCancellationRole":
+		return t.OrderingOrderCancellationRole(goldenEnum(c.Value, "ORDER_CANCELLATION_ROLE_"))
+	case "ordering.OrderSource":
+		return t.OrderingOrderSource(goldenEnum(c.Value, "ORDER_SOURCE_"))
 	case "ordering.OrderStatus":
 		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
 	case "payment.EarningsHoldReason":

@@ -1,0 +1,166 @@
+{
+  "mutants": [
+    {
+      "id": "preview-drops-publishable-key",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "out.PaymentPublishableKey = h.publishableKey",
+      "new": "out.PaymentPublishableKey = \"\"",
+      "test": "internal/httpapi/ordering ^TestPreviewCheckout",
+      "why": "結帳預覽不帶公開金鑰；斷言 payment_publishable_key = pk_test_preview 要紅。"
+    },
+    {
+      "id": "buyer-list-drops-payment-due",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "PaymentDueAt: timestamppb.New(order.PaymentDueAt),\n",
+      "new": "\n",
+      "test": "internal/httpapi/ordering ^TestListItemsCarryTheirDeadlines$",
+      "why": "買家列表沒有付款期限；payment_due_at 斷言要紅。"
+    },
+    {
+      "id": "seller-list-drops-handling-due",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "HandlingDueAt: optionalTime(order.HandlingDueAt),\n",
+      "new": "\n",
+      "test": "internal/httpapi/ordering ^TestListItemsCarryTheirDeadlines$",
+      "why": "賣家列表沒有出貨期限；handling_due_at 斷言要紅。"
+    },
+    {
+      "id": "seller-list-handling-due-not-nullable",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "HandlingDueAt: optionalTime(order.HandlingDueAt),\n",
+      "new": "HandlingDueAt: timestamppb.New(order.PlacedAt),\n",
+      "test": "internal/httpapi/ordering ^TestListItemsCarryTheirDeadlines$",
+      "why": "沒有出貨期限時仍帶值；「handling_due_at without a deadline」要紅。"
+    },
+    {
+      "id": "lines-drop-review-state",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/mapping.go",
+      "old": "ReviewState: reviewStates[states[line.ID]],",
+      "new": "ReviewState: reviewStates[states[o.ID]],",
+      "test": "internal/httpapi/ordering ^TestBuyer(ListAsksReviewOnce|DetailShowsTheReviewState)",
+      "why": "明細拿不到自己的評價狀態；review_state 斷言要紅。"
+    },
+    {
+      "id": "review-candidates-drop-product",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "c.ProductID = *line.ProductID",
+      "new": "c.ProductID = uuid.Nil()",
+      "test": "internal/httpapi/ordering ^TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState$",
+      "why": "送給 review 的候選沒有商品 ID；candidates 斷言要紅。"
+    },
+    {
+      "id": "hidden-review-not-counted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/store/own.sql.go",
+      "old": "WHERE order_item_id = ANY($1::uuid[])\n",
+      "new": "WHERE order_item_id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = reviews.id AND h.restored_at IS NULL)\n",
+      "test": "internal/modules/review ^TestItemStates",
+      "why": "被下架的評價不算已評價；「被下架」要紅。"
+    },
+    {
+      "id": "item-state-ignores-window",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/eligibility.go",
+      "old": "statusRefusal(it.OrderStatus) == nil && windowRefusal(it.CompletedAt, now) == nil &&",
+      "new": "statusRefusal(it.OrderStatus) == nil &&",
+      "test": "internal/modules/review ^TestItemStates",
+      "why": "超過期限仍顯示可評價；「超過期限」要紅。"
+    },
+    {
+      "id": "item-state-ignores-status",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/eligibility.go",
+      "old": "!inactive && statusRefusal(it.OrderStatus) == nil &&",
+      "new": "!inactive &&",
+      "test": "internal/modules/review ^TestItemStates",
+      "why": "未完成訂單顯示可評價；「未完成」要紅。"
+    },
+    {
+      "id": "item-state-ignores-product",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/eligibility.go",
+      "old": " && productRefusal(it.ProductID) == nil:",
+      "new": ":",
+      "test": "internal/modules/review ^TestItemStates",
+      "why": "詢價項目顯示可評價；「詢價無商品」要紅。"
+    },
+    {
+      "id": "item-state-ignores-inactive-author",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/write/eligibility.go",
+      "old": "case !inactive && ",
+      "new": "case (inactive || !inactive) && ",
+      "test": "internal/modules/review ^TestItemStates",
+      "why": "刪帳中的買家仍顯示可評價；「刪帳中的買家」要紅。"
+    },
+    {
+      "id": "checkout-only-first-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "out.Stores = append(out.Stores, coupon.StoreAmount{StoreID: storeID, Amount: amount})",
+      "new": "if i == 0 {\n\t\t\tout.Stores = append(out.Stores, coupon.StoreAmount{StoreID: storeID, Amount: amount})\n\t\t}",
+      "test": "internal/httpapi/coupon ^TestListMyVouchersPassesEveryStoreToTheModuleSortedByStore$",
+      "why": "只把第一家店交給模組；清單斷言要紅。"
+    },
+    {
+      "id": "checkout-accepts-duplicate-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "if _, dup := seen[storeID]; dup {",
+      "new": "if _, dup := seen[storeID]; dup && false {",
+      "test": "internal/httpapi/coupon ^TestListMyVouchersRejectsBadStoreLists$",
+      "why": "重複的店被接受；「重複的店」要紅。"
+    },
+    {
+      "id": "checkout-accepts-mixed-currency",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "if i > 0 && currency != out.OrderCurrency {",
+      "new": "if i > 0 && currency != out.OrderCurrency && false {",
+      "test": "internal/httpapi/coupon ^TestListMyVouchersRejectsBadStoreLists$",
+      "why": "混幣別被接受；「混幣別」要紅。"
+    },
+    {
+      "id": "checkout-token-ignores-order",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "slices.SortFunc(out.Stores, func(a, b coupon.StoreAmount) int { return cmp.Compare(a.StoreID, b.StoreID) })",
+      "new": "slices.SortFunc(out.Stores, func(a, b coupon.StoreAmount) int { return cmp.Compare(a.StoreID, b.StoreID) * 0 })",
+      "test": "internal/httpapi/coupon ^TestListMyVouchersPageTokenBindsTheWholeStoreListRegardlessOfOrder$",
+      "why": "page_token 跟著請求順序；換順序的 token 被拒，測試要紅。"
+    },
+    {
+      "id": "checkout-token-ignores-amounts",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "key += fmt.Sprintf(\"/%d:%d\", st.StoreID, st.Amount)",
+      "new": "key += fmt.Sprintf(\"/%d:%d\", st.StoreID, 0)",
+      "test": "internal/httpapi/coupon ^TestListMyVouchersPageTokenBindsTheWholeStoreListRegardlessOfOrder$",
+      "why": "page_token 不綁金額；「第二家店金額不同」要紅。"
+    },
+    {
+      "id": "wallet-checkout-only-first-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/read/read.go",
+      "old": "out := make([]qualify.OrderShare, len(co.Stores))\n\tfor i, st := range co.Stores {",
+      "new": "out := make([]qualify.OrderShare, 1)\n\tfor i, st := range co.Stores[:1] {",
+      "test": "internal/modules/coupon ^TestListVouchersCheckoutAgreesWithQuoteForSeveralStores$",
+      "why": "列表只看第一家店；平台合計門檻與 storeB 店家券的斷言要紅。"
+    },
+    {
+      "id": "offer-skips-discount-requirement",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if err := RequireDiscount(ctx, discount); err != nil {\n\t\treturn 0, nil, err",
+      "new": "if err := RequireDiscount(ctx, 1); err != nil {\n\t\t_ = discount\n\t\treturn 0, nil, err",
+      "test": "internal/modules/coupon ^TestLock",
+      "why": "共用判定不再擋折抵 0；鎖券的無折抵測試要紅。"
+    }
+  ]
+}

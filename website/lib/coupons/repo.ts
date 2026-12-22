@@ -157,7 +157,7 @@ async function listVouchers({
 }: {
 	pageSize: number;
 	statuses?: VoucherStatus[];
-	checkout?: { storeId: string; orderAmount: MoneyValue };
+	checkout?: { stores: { storeId: string; orderAmount: MoneyValue }[] };
 }): Promise<Voucher[]> {
 	const vouchers: Voucher[] = [];
 	let pageToken = "";
@@ -201,7 +201,9 @@ export async function fetchAvailableCoupons({
 	const vouchers = await listVouchers({
 		pageSize: pageSizeOf(pageSize, 20),
 		statuses: [VoucherStatus.AVAILABLE],
-		checkout: { storeId, orderAmount: minorToMoney(currency, orderAmount) },
+		checkout: {
+			stores: [{ storeId, orderAmount: minorToMoney(currency, orderAmount) }],
+		},
 	});
 	const records = vouchers.flatMap((voucher) => {
 		const coupon = voucherToCoupon(voucher);

@@ -181,8 +181,7 @@ describe("fetchAvailableCoupons", () => {
 		});
 
 		expect(mocks.listMyVouchers.mock.calls[0]?.[0].checkout).toEqual({
-			storeId: "store-1",
-			orderAmount: twd(500),
+			stores: [{ storeId: "store-1", orderAmount: twd(500) }],
 		});
 	});
 

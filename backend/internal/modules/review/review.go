@@ -95,6 +95,8 @@ type (
 	StoreRating          = model.StoreRating
 	OrderForReview       = model.OrderForReview
 	OrderItem            = model.OrderItem
+	ItemState            = model.ItemState
+	StateCandidate       = model.StateCandidate
 	Reason               = model.Reason
 	ReviewCreated        = model.ReviewCreated
 	ReviewHidden         = model.ReviewHidden
@@ -107,6 +109,11 @@ const (
 	MaxPageSize              = model.MaxPageSize
 	MaxStoreRatingStatsBatch = model.MaxStoreRatingStatsBatch
 	OrderStatusCompleted     = model.OrderStatusCompleted
+	ReviewWindow             = model.ReviewWindow
+
+	ItemReviewable    = model.ItemReviewable
+	ItemReviewed      = model.ItemReviewed
+	ItemNotReviewable = model.ItemNotReviewable
 
 	ReasonAlreadyExists      = model.ReasonAlreadyExists
 	ReasonOrderNotFound      = model.ReasonOrderNotFound
@@ -154,6 +161,10 @@ func New(d Deps) *Module {
 
 func (m *Module) Submit(ctx context.Context, in SubmitInput) (Review, error) {
 	return m.write.Submit(ctx, in)
+}
+
+func (m *Module) ItemStates(ctx context.Context, buyerID int64, items []StateCandidate) (map[uuid.UUID]ItemState, error) {
+	return m.write.ItemStates(ctx, buyerID, items)
 }
 
 func (m *Module) Reply(ctx context.Context, in ReplyInput) (Review, error) {

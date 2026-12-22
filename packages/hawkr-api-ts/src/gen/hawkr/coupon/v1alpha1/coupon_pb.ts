@@ -9,6 +9,7 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Money } from "../../../google/type/money_pb";
 import { file_google_type_money } from "../../../google/type/money_pb";
+import { file_hawkr_common_v1alpha1_limits } from "../../common/v1alpha1/limits_pb";
 import type { StoreCard } from "../../common/v1alpha1/store_card_pb";
 import { file_hawkr_common_v1alpha1_store_card } from "../../common/v1alpha1/store_card_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -17,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/coupon/v1alpha1/coupon.proto.
  */
 export const file_hawkr_coupon_v1alpha1_coupon: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYXdrci9jb3Vwb24vdjFhbHBoYTEvY291cG9uLnByb3RvEhVoYXdrci5jb3Vwb24udjFhbHBoYTEiNwoMQ2FzaERpc2NvdW50EicKBmFtb3VudBgBIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiVAoPUGVyY2VudERpc2NvdW50EhQKB3BlcmNlbnQYASABKAVCA+BBAhIrCgptYXhfYW1vdW50GAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAiLpAwoIQ2FtcGFpZ24SDwoCaWQYASABKAlCA+BBCBISCgV0aXRsZRgCIAEoCUID4EEDEjgKBGNhc2gYAyABKAsyIy5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FzaERpc2NvdW50QgPgQQNIABI+CgdwZXJjZW50GAQgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEID4EEDSAASMQoQdGhyZXNob2xkX2Ftb3VudBgFIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSOwoLdGFyZ2V0X3R5cGUYBiABKA4yIS5oYXdrci5jb3Vwb24udjFhbHBoYTEuVGFyZ2V0VHlwZUID4EEDEjkKBXN0b3JlGAcgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZEID4EEDSAGIAQESFQoIc3RvcmVfaWQYCCABKAlCA+BBAxIzCgpzdGFydF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQgoKCGRpc2NvdW50QggKBl9zdG9yZSLlAgoHVm91Y2hlchIPCgJpZBgBIAEoCUID4EEIEjYKCGNhbXBhaWduGAIgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOQoGc3RhdHVzGAMgASgOMiQuaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXJTdGF0dXNCA+BBAxI5CgZvcmlnaW4YBCABKA4yJC5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlck9yaWdpbkID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4ChJlc3RpbWF0ZWRfZGlzY291bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSACIAQFCFQoTX2VzdGltYXRlZF9kaXNjb3VudCJQCghDaGVja291dBIVCghzdG9yZV9pZBgBIAEoCUID4EECEi0KDG9yZGVyX2Ftb3VudBgCIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiuwEKFUxpc3RNeVZvdWNoZXJzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRI2CghzdGF0dXNlcxgDIAMoDjIkLmhhd2tyLmNvdXBvbi52MWFscGhhMS5Wb3VjaGVyU3RhdHVzEjYKCGNoZWNrb3V0GAQgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNoZWNrb3V0SACIAQFCCwoJX2NoZWNrb3V0ImMKFkxpc3RNeVZvdWNoZXJzUmVzcG9uc2USMAoIdm91Y2hlcnMYASADKAsyHi5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlchIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiagodTGlzdENsYWltYWJsZUNhbXBhaWduc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSFQoIc3RvcmVfaWQYAyABKAlIAIgBAUILCglfc3RvcmVfaWQibQoeTGlzdENsYWltYWJsZUNhbXBhaWduc1Jlc3BvbnNlEjIKCWNhbXBhaWducxgBIAMoCzIfLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiLgoSQ2xhaW1Db3Vwb25SZXF1ZXN0EhgKC2NhbXBhaWduX2lkGAEgASgJQgPgQQIiRgoTQ2xhaW1Db3Vwb25SZXNwb25zZRIvCgd2b3VjaGVyGAEgASgLMh4uaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXIi7wIKDlNlbGxlckNhbXBhaWduEjYKCGNhbXBhaWduGAEgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOgoGc3RhdHVzGAIgASgOMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduU3RhdHVzQgPgQQMSIwoRdG90YWxfaXNzdWVfbGltaXQYAyABKAVCA+BBA0gAiAEBEhkKDGlzc3VlZF9jb3VudBgEIAEoBUID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4CgplbmRlZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDSAGIAQFCFAoSX3RvdGFsX2lzc3VlX2xpbWl0Qg0KC19lbmRlZF90aW1lIssDCg1DYW1wYWlnbklucHV0EhIKBXRpdGxlGAEgASgJQgPgQQISMwoEY2FzaBgCIAEoCzIjLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYXNoRGlzY291bnRIABI5CgdwZXJjZW50GAMgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEgAEjEKEHRocmVzaG9sZF9hbW91bnQYBCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EECEjsKC3RhcmdldF90eXBlGAUgASgOMiEuaGF3a3IuY291cG9uLnYxYWxwaGExLlRhcmdldFR5cGVCA+BBAhIzCgpzdGFydF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEjEKCGVuZF90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EECEh4KEXRvdGFsX2lzc3VlX2xpbWl0GAggASgFSAGIAQESHAoUZGVzaWduYXRlZF9idXllcl9pZHMYCSADKAlCCgoIZGlzY291bnRCFAoSX3RvdGFsX2lzc3VlX2xpbWl0IlQKFUNyZWF0ZUNhbXBhaWduUmVxdWVzdBI7CghjYW1wYWlnbhgBIAEoCzIkLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbklucHV0QgPgQQIiUQoWQ3JlYXRlQ2FtcGFpZ25SZXNwb25zZRI3CghjYW1wYWlnbhgBIAEoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbiKEAQoUTGlzdENhbXBhaWduc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSOgoGc3RhdHVzGAMgASgOMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduU3RhdHVzSACIAQFCCQoHX3N0YXR1cyKiAQoVTGlzdENhbXBhaWduc1Jlc3BvbnNlEjgKCWNhbXBhaWducxgBIAMoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSHAoUbWF4X2FjdGl2ZV9jYW1wYWlnbnMYAyABKAUSGAoQYWN0aXZlX2NhbXBhaWducxgEIAEoBSIuChJHZXRDYW1wYWlnblJlcXVlc3QSGAoLY2FtcGFpZ25faWQYASABKAlCA+BBAiI/Cg9EZXNpZ25hdGVkQnV5ZXISEAoIYnV5ZXJfaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBQgcKBV9uYW1lIu4BChNHZXRDYW1wYWlnblJlc3BvbnNlEjcKCGNhbXBhaWduGAEgASgLMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLlNlbGxlckNhbXBhaWduEkEKEWRlc2lnbmF0ZWRfYnV5ZXJzGAIgAygLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLkRlc2lnbmF0ZWRCdXllchIXCg9hdmFpbGFibGVfY291bnQYAyABKAUSFAoMbG9ja2VkX2NvdW50GAQgASgFEhYKDnJlZGVlbWVkX2NvdW50GAUgASgFEhQKDHZvaWRlZF9jb3VudBgGIAEoBSIuChJFbmRDYW1wYWlnblJlcXVlc3QSGAoLY2FtcGFpZ25faWQYASABKAlCA+BBAiJnChNFbmRDYW1wYWlnblJlc3BvbnNlEjcKCGNhbXBhaWduGAEgASgLMiUuaGF3a3IuY291cG9uLnYxYWxwaGExLlNlbGxlckNhbXBhaWduEhcKD3ZvaWRlZF92b3VjaGVycxgCIAEoBSpgCgxEaXNjb3VudFR5cGUSHQoZRElTQ09VTlRfVFlQRV9VTlNQRUNJRklFRBAAEhYKEkRJU0NPVU5UX1RZUEVfQ0FTSBABEhkKFURJU0NPVU5UX1RZUEVfUEVSQ0VOVBACKpABCgpUYXJnZXRUeXBlEhsKF1RBUkdFVF9UWVBFX1VOU1BFQ0lGSUVEEAASEwoPVEFSR0VUX1RZUEVfQUxMEAESFgoSVEFSR0VUX1RZUEVfTUVNQkVSEAISGgoWVEFSR0VUX1RZUEVfREVTSUdOQVRFRBADEhwKGFRBUkdFVF9UWVBFX0NPTVBFTlNBVElPThAEKoMBCg5DYW1wYWlnblN0YXR1cxIfChtDQU1QQUlHTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIZChVDQU1QQUlHTl9TVEFUVVNfRFJBRlQQARIaChZDQU1QQUlHTl9TVEFUVVNfQUNUSVZFEAISGQoVQ0FNUEFJR05fU1RBVFVTX0VOREVEEAMqoAEKDVZvdWNoZXJTdGF0dXMSHgoaVk9VQ0hFUl9TVEFUVVNfVU5TUEVDSUZJRUQQABIcChhWT1VDSEVSX1NUQVRVU19BVkFJTEFCTEUQARIZChVWT1VDSEVSX1NUQVRVU19MT0NLRUQQAhIbChdWT1VDSEVSX1NUQVRVU19SRURFRU1FRBADEhkKFVZPVUNIRVJfU1RBVFVTX1ZPSURFRBAEKoQBCg1Wb3VjaGVyT3JpZ2luEh4KGlZPVUNIRVJfT1JJR0lOX1VOU1BFQ0lGSUVEEAASGAoUVk9VQ0hFUl9PUklHSU5fQ0xBSU0QARIYChRWT1VDSEVSX09SSUdJTl9HUkFOVBACEh8KG1ZPVUNIRVJfT1JJR0lOX0NPTVBFTlNBVElPThADMrQGChBDb3Vwb25BcHBTZXJ2aWNlEnIKDkxpc3RNeVZvdWNoZXJzEiwuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RNeVZvdWNoZXJzUmVxdWVzdBotLmhhd2tyLmNvdXBvbi52MWFscGhhMS5MaXN0TXlWb3VjaGVyc1Jlc3BvbnNlIgOQAgESigEKFkxpc3RDbGFpbWFibGVDYW1wYWlnbnMSNC5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdENsYWltYWJsZUNhbXBhaWduc1JlcXVlc3QaNS5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdENsYWltYWJsZUNhbXBhaWduc1Jlc3BvbnNlIgOQAgESaQoLQ2xhaW1Db3Vwb24SKS5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2xhaW1Db3Vwb25SZXF1ZXN0GiouaGF3a3IuY291cG9uLnYxYWxwaGExLkNsYWltQ291cG9uUmVzcG9uc2UiA5ACAhJtCg5DcmVhdGVDYW1wYWlnbhIsLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DcmVhdGVDYW1wYWlnblJlcXVlc3QaLS5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ3JlYXRlQ2FtcGFpZ25SZXNwb25zZRJvCg1MaXN0Q2FtcGFpZ25zEisuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDYW1wYWlnbnNSZXF1ZXN0GiwuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDYW1wYWlnbnNSZXNwb25zZSIDkAIBEmkKC0dldENhbXBhaWduEikuaGF3a3IuY291cG9uLnYxYWxwaGExLkdldENhbXBhaWduUmVxdWVzdBoqLmhhd2tyLmNvdXBvbi52MWFscGhhMS5HZXRDYW1wYWlnblJlc3BvbnNlIgOQAgESaQoLRW5kQ2FtcGFpZ24SKS5oYXdrci5jb3Vwb24udjFhbHBoYTEuRW5kQ2FtcGFpZ25SZXF1ZXN0GiouaGF3a3IuY291cG9uLnYxYWxwaGExLkVuZENhbXBhaWduUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_type_money, file_hawkr_common_v1alpha1_store_card]);
+  fileDesc("CiJoYXdrci9jb3Vwb24vdjFhbHBoYTEvY291cG9uLnByb3RvEhVoYXdrci5jb3Vwb24udjFhbHBoYTEiNwoMQ2FzaERpc2NvdW50EicKBmFtb3VudBgBIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQIiVAoPUGVyY2VudERpc2NvdW50EhQKB3BlcmNlbnQYASABKAVCA+BBAhIrCgptYXhfYW1vdW50GAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAiLpAwoIQ2FtcGFpZ24SDwoCaWQYASABKAlCA+BBCBISCgV0aXRsZRgCIAEoCUID4EEDEjgKBGNhc2gYAyABKAsyIy5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FzaERpc2NvdW50QgPgQQNIABI+CgdwZXJjZW50GAQgASgLMiYuaGF3a3IuY291cG9uLnYxYWxwaGExLlBlcmNlbnREaXNjb3VudEID4EEDSAASMQoQdGhyZXNob2xkX2Ftb3VudBgFIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSOwoLdGFyZ2V0X3R5cGUYBiABKA4yIS5oYXdrci5jb3Vwb24udjFhbHBoYTEuVGFyZ2V0VHlwZUID4EEDEjkKBXN0b3JlGAcgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZEID4EEDSAGIAQESFQoIc3RvcmVfaWQYCCABKAlCA+BBAxIzCgpzdGFydF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjEKCGVuZF90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDQgoKCGRpc2NvdW50QggKBl9zdG9yZSLlAgoHVm91Y2hlchIPCgJpZBgBIAEoCUID4EEIEjYKCGNhbXBhaWduGAIgASgLMh8uaGF3a3IuY291cG9uLnYxYWxwaGExLkNhbXBhaWduQgPgQQMSOQoGc3RhdHVzGAMgASgOMiQuaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXJTdGF0dXNCA+BBAxI5CgZvcmlnaW4YBCABKA4yJC5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlck9yaWdpbkID4EEDEhQKB2V4cGlyZWQYBSABKAhCA+BBAxI0CgtjcmVhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI4ChJlc3RpbWF0ZWRfZGlzY291bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDSACIAQFCFQoTX2VzdGltYXRlZF9kaXNjb3VudCJRCghDaGVja291dBJFCgZzdG9yZXMYASADKAsyKi5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2hlY2tvdXRTdG9yZUFtb3VudEIJ4EECkrUYAghkIlsKE0NoZWNrb3V0U3RvcmVBbW91bnQSFQoIc3RvcmVfaWQYASABKAlCA+BBAhItCgxvcmRlcl9hbW91bnQYAiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EECIrsBChVMaXN0TXlWb3VjaGVyc1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSNgoIc3RhdHVzZXMYAyADKA4yJC5oYXdrci5jb3Vwb24udjFhbHBoYTEuVm91Y2hlclN0YXR1cxI2CghjaGVja291dBgEIAEoCzIfLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DaGVja291dEgAiAEBQgsKCV9jaGVja291dCJjChZMaXN0TXlWb3VjaGVyc1Jlc3BvbnNlEjAKCHZvdWNoZXJzGAEgAygLMh4uaGF3a3IuY291cG9uLnYxYWxwaGExLlZvdWNoZXISFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJImoKHUxpc3RDbGFpbWFibGVDYW1wYWlnbnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEhUKCHN0b3JlX2lkGAMgASgJSACIAQFCCwoJX3N0b3JlX2lkIm0KHkxpc3RDbGFpbWFibGVDYW1wYWlnbnNSZXNwb25zZRIyCgljYW1wYWlnbnMYASADKAsyHy5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FtcGFpZ24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIi4KEkNsYWltQ291cG9uUmVxdWVzdBIYCgtjYW1wYWlnbl9pZBgBIAEoCUID4EECIkYKE0NsYWltQ291cG9uUmVzcG9uc2USLwoHdm91Y2hlchgBIAEoCzIeLmhhd2tyLmNvdXBvbi52MWFscGhhMS5Wb3VjaGVyIu8CCg5TZWxsZXJDYW1wYWlnbhI2CghjYW1wYWlnbhgBIAEoCzIfLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnbkID4EEDEjoKBnN0YXR1cxgCIAEoDjIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnblN0YXR1c0ID4EEDEiMKEXRvdGFsX2lzc3VlX2xpbWl0GAMgASgFQgPgQQNIAIgBARIZCgxpc3N1ZWRfY291bnQYBCABKAVCA+BBAxIUCgdleHBpcmVkGAUgASgIQgPgQQMSNAoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOAoKZW5kZWRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBA0gBiAEBQhQKEl90b3RhbF9pc3N1ZV9saW1pdEINCgtfZW5kZWRfdGltZSLLAwoNQ2FtcGFpZ25JbnB1dBISCgV0aXRsZRgBIAEoCUID4EECEjMKBGNhc2gYAiABKAsyIy5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FzaERpc2NvdW50SAASOQoHcGVyY2VudBgDIAEoCzImLmhhd2tyLmNvdXBvbi52MWFscGhhMS5QZXJjZW50RGlzY291bnRIABIxChB0aHJlc2hvbGRfYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAhI7Cgt0YXJnZXRfdHlwZRgFIAEoDjIhLmhhd2tyLmNvdXBvbi52MWFscGhhMS5UYXJnZXRUeXBlQgPgQQISMwoKc3RhcnRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAhIxCghlbmRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAhIeChF0b3RhbF9pc3N1ZV9saW1pdBgIIAEoBUgBiAEBEhwKFGRlc2lnbmF0ZWRfYnV5ZXJfaWRzGAkgAygJQgoKCGRpc2NvdW50QhQKEl90b3RhbF9pc3N1ZV9saW1pdCJUChVDcmVhdGVDYW1wYWlnblJlcXVlc3QSOwoIY2FtcGFpZ24YASABKAsyJC5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ2FtcGFpZ25JbnB1dEID4EECIlEKFkNyZWF0ZUNhbXBhaWduUmVzcG9uc2USNwoIY2FtcGFpZ24YASABKAsyJS5oYXdrci5jb3Vwb24udjFhbHBoYTEuU2VsbGVyQ2FtcGFpZ24ihAEKFExpc3RDYW1wYWlnbnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEjoKBnN0YXR1cxgDIAEoDjIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DYW1wYWlnblN0YXR1c0gAiAEBQgkKB19zdGF0dXMiogEKFUxpc3RDYW1wYWlnbnNSZXNwb25zZRI4CgljYW1wYWlnbnMYASADKAsyJS5oYXdrci5jb3Vwb24udjFhbHBoYTEuU2VsbGVyQ2FtcGFpZ24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhwKFG1heF9hY3RpdmVfY2FtcGFpZ25zGAMgASgFEhgKEGFjdGl2ZV9jYW1wYWlnbnMYBCABKAUiLgoSR2V0Q2FtcGFpZ25SZXF1ZXN0EhgKC2NhbXBhaWduX2lkGAEgASgJQgPgQQIiPwoPRGVzaWduYXRlZEJ1eWVyEhAKCGJ1eWVyX2lkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBAUIHCgVfbmFtZSLuAQoTR2V0Q2FtcGFpZ25SZXNwb25zZRI3CghjYW1wYWlnbhgBIAEoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbhJBChFkZXNpZ25hdGVkX2J1eWVycxgCIAMoCzImLmhhd2tyLmNvdXBvbi52MWFscGhhMS5EZXNpZ25hdGVkQnV5ZXISFwoPYXZhaWxhYmxlX2NvdW50GAMgASgFEhQKDGxvY2tlZF9jb3VudBgEIAEoBRIWCg5yZWRlZW1lZF9jb3VudBgFIAEoBRIUCgx2b2lkZWRfY291bnQYBiABKAUiLgoSRW5kQ2FtcGFpZ25SZXF1ZXN0EhgKC2NhbXBhaWduX2lkGAEgASgJQgPgQQIiZwoTRW5kQ2FtcGFpZ25SZXNwb25zZRI3CghjYW1wYWlnbhgBIAEoCzIlLmhhd2tyLmNvdXBvbi52MWFscGhhMS5TZWxsZXJDYW1wYWlnbhIXCg92b2lkZWRfdm91Y2hlcnMYAiABKAUqYAoMRGlzY291bnRUeXBlEh0KGURJU0NPVU5UX1RZUEVfVU5TUEVDSUZJRUQQABIWChJESVNDT1VOVF9UWVBFX0NBU0gQARIZChVESVNDT1VOVF9UWVBFX1BFUkNFTlQQAiqQAQoKVGFyZ2V0VHlwZRIbChdUQVJHRVRfVFlQRV9VTlNQRUNJRklFRBAAEhMKD1RBUkdFVF9UWVBFX0FMTBABEhYKElRBUkdFVF9UWVBFX01FTUJFUhACEhoKFlRBUkdFVF9UWVBFX0RFU0lHTkFURUQQAxIcChhUQVJHRVRfVFlQRV9DT01QRU5TQVRJT04QBCqDAQoOQ2FtcGFpZ25TdGF0dXMSHwobQ0FNUEFJR05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVQ0FNUEFJR05fU1RBVFVTX0RSQUZUEAESGgoWQ0FNUEFJR05fU1RBVFVTX0FDVElWRRACEhkKFUNBTVBBSUdOX1NUQVRVU19FTkRFRBADKqABCg1Wb3VjaGVyU3RhdHVzEh4KGlZPVUNIRVJfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHAoYVk9VQ0hFUl9TVEFUVVNfQVZBSUxBQkxFEAESGQoVVk9VQ0hFUl9TVEFUVVNfTE9DS0VEEAISGwoXVk9VQ0hFUl9TVEFUVVNfUkVERUVNRUQQAxIZChVWT1VDSEVSX1NUQVRVU19WT0lERUQQBCqEAQoNVm91Y2hlck9yaWdpbhIeChpWT1VDSEVSX09SSUdJTl9VTlNQRUNJRklFRBAAEhgKFFZPVUNIRVJfT1JJR0lOX0NMQUlNEAESGAoUVk9VQ0hFUl9PUklHSU5fR1JBTlQQAhIfChtWT1VDSEVSX09SSUdJTl9DT01QRU5TQVRJT04QAzK0BgoQQ291cG9uQXBwU2VydmljZRJyCg5MaXN0TXlWb3VjaGVycxIsLmhhd2tyLmNvdXBvbi52MWFscGhhMS5MaXN0TXlWb3VjaGVyc1JlcXVlc3QaLS5oYXdrci5jb3Vwb24udjFhbHBoYTEuTGlzdE15Vm91Y2hlcnNSZXNwb25zZSIDkAIBEooBChZMaXN0Q2xhaW1hYmxlQ2FtcGFpZ25zEjQuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDbGFpbWFibGVDYW1wYWlnbnNSZXF1ZXN0GjUuaGF3a3IuY291cG9uLnYxYWxwaGExLkxpc3RDbGFpbWFibGVDYW1wYWlnbnNSZXNwb25zZSIDkAIBEmkKC0NsYWltQ291cG9uEikuaGF3a3IuY291cG9uLnYxYWxwaGExLkNsYWltQ291cG9uUmVxdWVzdBoqLmhhd2tyLmNvdXBvbi52MWFscGhhMS5DbGFpbUNvdXBvblJlc3BvbnNlIgOQAgISbQoOQ3JlYXRlQ2FtcGFpZ24SLC5oYXdrci5jb3Vwb24udjFhbHBoYTEuQ3JlYXRlQ2FtcGFpZ25SZXF1ZXN0Gi0uaGF3a3IuY291cG9uLnYxYWxwaGExLkNyZWF0ZUNhbXBhaWduUmVzcG9uc2USbwoNTGlzdENhbXBhaWducxIrLmhhd2tyLmNvdXBvbi52MWFscGhhMS5MaXN0Q2FtcGFpZ25zUmVxdWVzdBosLmhhd2tyLmNvdXBvbi52MWFscGhhMS5MaXN0Q2FtcGFpZ25zUmVzcG9uc2UiA5ACARJpCgtHZXRDYW1wYWlnbhIpLmhhd2tyLmNvdXBvbi52MWFscGhhMS5HZXRDYW1wYWlnblJlcXVlc3QaKi5oYXdrci5jb3Vwb24udjFhbHBoYTEuR2V0Q2FtcGFpZ25SZXNwb25zZSIDkAIBEmkKC0VuZENhbXBhaWduEikuaGF3a3IuY291cG9uLnYxYWxwaGExLkVuZENhbXBhaWduUmVxdWVzdBoqLmhhd2tyLmNvdXBvbi52MWFscGhhMS5FbmRDYW1wYWlnblJlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_type_money, file_hawkr_common_v1alpha1_limits, file_hawkr_common_v1alpha1_store_card]);
 
 /**
  * CashDiscount 是現金折抵。
@@ -201,22 +202,13 @@ export const VoucherSchema: GenMessage<Voucher> = /*@__PURE__*/
   messageDesc(file_hawkr_coupon_v1alpha1_coupon, 3);
 
 /**
- * Checkout 是結帳情境：哪一家店、訂單金額多少。
- *
  * @generated from message hawkr.coupon.v1alpha1.Checkout
  */
 export type Checkout = Message<"hawkr.coupon.v1alpha1.Checkout"> & {
   /**
-   * @generated from field: string store_id = 1;
+   * @generated from field: repeated hawkr.coupon.v1alpha1.CheckoutStoreAmount stores = 1;
    */
-  storeId: string;
-
-  /**
-   * 至少 1。
-   *
-   * @generated from field: google.type.Money order_amount = 2;
-   */
-  orderAmount?: Money | undefined;
+  stores: CheckoutStoreAmount[];
 };
 
 /**
@@ -225,6 +217,28 @@ export type Checkout = Message<"hawkr.coupon.v1alpha1.Checkout"> & {
  */
 export const CheckoutSchema: GenMessage<Checkout> = /*@__PURE__*/
   messageDesc(file_hawkr_coupon_v1alpha1_coupon, 4);
+
+/**
+ * @generated from message hawkr.coupon.v1alpha1.CheckoutStoreAmount
+ */
+export type CheckoutStoreAmount = Message<"hawkr.coupon.v1alpha1.CheckoutStoreAmount"> & {
+  /**
+   * @generated from field: string store_id = 1;
+   */
+  storeId: string;
+
+  /**
+   * @generated from field: google.type.Money order_amount = 2;
+   */
+  orderAmount?: Money | undefined;
+};
+
+/**
+ * Describes the message hawkr.coupon.v1alpha1.CheckoutStoreAmount.
+ * Use `create(CheckoutStoreAmountSchema)` to create a new message.
+ */
+export const CheckoutStoreAmountSchema: GenMessage<CheckoutStoreAmount> = /*@__PURE__*/
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 5);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListMyVouchersRequest
@@ -258,7 +272,7 @@ export type ListMyVouchersRequest = Message<"hawkr.coupon.v1alpha1.ListMyVoucher
  * Use `create(ListMyVouchersRequestSchema)` to create a new message.
  */
 export const ListMyVouchersRequestSchema: GenMessage<ListMyVouchersRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 5);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 6);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListMyVouchersResponse
@@ -282,7 +296,7 @@ export type ListMyVouchersResponse = Message<"hawkr.coupon.v1alpha1.ListMyVouche
  * Use `create(ListMyVouchersResponseSchema)` to create a new message.
  */
 export const ListMyVouchersResponseSchema: GenMessage<ListMyVouchersResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 6);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 7);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
@@ -311,7 +325,7 @@ export type ListClaimableCampaignsRequest = Message<"hawkr.coupon.v1alpha1.ListC
  * Use `create(ListClaimableCampaignsRequestSchema)` to create a new message.
  */
 export const ListClaimableCampaignsRequestSchema: GenMessage<ListClaimableCampaignsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 7);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 8);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
@@ -333,7 +347,7 @@ export type ListClaimableCampaignsResponse = Message<"hawkr.coupon.v1alpha1.List
  * Use `create(ListClaimableCampaignsResponseSchema)` to create a new message.
  */
 export const ListClaimableCampaignsResponseSchema: GenMessage<ListClaimableCampaignsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 8);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 9);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ClaimCouponRequest
@@ -350,7 +364,7 @@ export type ClaimCouponRequest = Message<"hawkr.coupon.v1alpha1.ClaimCouponReque
  * Use `create(ClaimCouponRequestSchema)` to create a new message.
  */
 export const ClaimCouponRequestSchema: GenMessage<ClaimCouponRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 9);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 10);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ClaimCouponResponse
@@ -367,7 +381,7 @@ export type ClaimCouponResponse = Message<"hawkr.coupon.v1alpha1.ClaimCouponResp
  * Use `create(ClaimCouponResponseSchema)` to create a new message.
  */
 export const ClaimCouponResponseSchema: GenMessage<ClaimCouponResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 10);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 11);
 
 /**
  * SellerCampaign 是店家看到的活動：公開規則加上狀態與發行數。SellerCampaign 只由以呼叫者此刻的店為範圍的方法回傳；舊資料沒有公開店家卡片時 campaign.store 不設，但活動仍屬於呼叫者此刻的店。
@@ -424,7 +438,7 @@ export type SellerCampaign = Message<"hawkr.coupon.v1alpha1.SellerCampaign"> & {
  * Use `create(SellerCampaignSchema)` to create a new message.
  */
 export const SellerCampaignSchema: GenMessage<SellerCampaign> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 11);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 12);
 
 /**
  * CampaignInput 是建立活動的內容。
@@ -502,7 +516,7 @@ export type CampaignInput = Message<"hawkr.coupon.v1alpha1.CampaignInput"> & {
  * Use `create(CampaignInputSchema)` to create a new message.
  */
 export const CampaignInputSchema: GenMessage<CampaignInput> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 12);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 13);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.CreateCampaignRequest
@@ -519,7 +533,7 @@ export type CreateCampaignRequest = Message<"hawkr.coupon.v1alpha1.CreateCampaig
  * Use `create(CreateCampaignRequestSchema)` to create a new message.
  */
 export const CreateCampaignRequestSchema: GenMessage<CreateCampaignRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 13);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 14);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.CreateCampaignResponse
@@ -536,7 +550,7 @@ export type CreateCampaignResponse = Message<"hawkr.coupon.v1alpha1.CreateCampai
  * Use `create(CreateCampaignResponseSchema)` to create a new message.
  */
 export const CreateCampaignResponseSchema: GenMessage<CreateCampaignResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 14);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 15);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListCampaignsRequest
@@ -567,7 +581,7 @@ export type ListCampaignsRequest = Message<"hawkr.coupon.v1alpha1.ListCampaignsR
  * Use `create(ListCampaignsRequestSchema)` to create a new message.
  */
 export const ListCampaignsRequestSchema: GenMessage<ListCampaignsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 15);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 16);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.ListCampaignsResponse
@@ -603,7 +617,7 @@ export type ListCampaignsResponse = Message<"hawkr.coupon.v1alpha1.ListCampaigns
  * Use `create(ListCampaignsResponseSchema)` to create a new message.
  */
 export const ListCampaignsResponseSchema: GenMessage<ListCampaignsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 16);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 17);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.GetCampaignRequest
@@ -620,7 +634,7 @@ export type GetCampaignRequest = Message<"hawkr.coupon.v1alpha1.GetCampaignReque
  * Use `create(GetCampaignRequestSchema)` to create a new message.
  */
 export const GetCampaignRequestSchema: GenMessage<GetCampaignRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 17);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 18);
 
 /**
  * DesignatedBuyer 是 DESIGNATED 名單裡的一位買家；暱稱由 buyer 補（買家已刪除時不設）。
@@ -644,7 +658,7 @@ export type DesignatedBuyer = Message<"hawkr.coupon.v1alpha1.DesignatedBuyer"> &
  * Use `create(DesignatedBuyerSchema)` to create a new message.
  */
 export const DesignatedBuyerSchema: GenMessage<DesignatedBuyer> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 18);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 19);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.GetCampaignResponse
@@ -688,7 +702,7 @@ export type GetCampaignResponse = Message<"hawkr.coupon.v1alpha1.GetCampaignResp
  * Use `create(GetCampaignResponseSchema)` to create a new message.
  */
 export const GetCampaignResponseSchema: GenMessage<GetCampaignResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 19);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 20);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.EndCampaignRequest
@@ -705,7 +719,7 @@ export type EndCampaignRequest = Message<"hawkr.coupon.v1alpha1.EndCampaignReque
  * Use `create(EndCampaignRequestSchema)` to create a new message.
  */
 export const EndCampaignRequestSchema: GenMessage<EndCampaignRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 20);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 21);
 
 /**
  * @generated from message hawkr.coupon.v1alpha1.EndCampaignResponse
@@ -729,7 +743,7 @@ export type EndCampaignResponse = Message<"hawkr.coupon.v1alpha1.EndCampaignResp
  * Use `create(EndCampaignResponseSchema)` to create a new message.
  */
 export const EndCampaignResponseSchema: GenMessage<EndCampaignResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 21);
+  messageDesc(file_hawkr_coupon_v1alpha1_coupon, 22);
 
 /**
  * DiscountType 是折抵方式。
@@ -936,10 +950,6 @@ export const VoucherOriginSchema: GenEnum<VoucherOrigin> = /*@__PURE__*/
  */
 export const CouponAppService: GenService<{
   /**
-   * ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
-   * 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
-   * 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
-   *
    * @generated from rpc hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers
    */
   listMyVouchers: {

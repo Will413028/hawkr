@@ -19,7 +19,7 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 `ports.go` 的 port。
 - `internal/model` 型別、原因與純函式；`internal/store` 是 sqlc 的查詢套件；`internal/rows` 資料列轉型別。
 - `internal/read` 買家的券與可領活動、賣家與後台的活動列表與明細（keyset 分頁；資格只問 `qualify`）。
-- `internal/qualify` 是資格唯一實作（`Check`：狀態、窗、資格；`Fit`/`Allocate`：範圍、幣別、門檻、折抵與最大餘數分攤）；`internal/campaign` 管活動／發布／結束／配額；`internal/voucher` 管領取／發放／補償／Lock／Redeem／Release／作廢；`internal/admin` 管後台寫入（含稽核）。
+- `internal/qualify` 是資格唯一實作（`Check`：狀態、窗、資格；`Allocate`：範圍、幣別、門檻、折抵與最大餘數分攤；`Offer`：整套判定，列表、`Quote`、`Lock` 共用）；`internal/campaign` 管活動／發布／結束／配額；`internal/voucher` 管領取／發放／補償／Lock／Redeem／Release／作廢；`internal/admin` 管後台寫入（含稽核）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；各子領域在自己套件宣告最小的 `Deps`，由根套件逐欄組裝。
 
 ## 不變量

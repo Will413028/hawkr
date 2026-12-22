@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -115,6 +116,24 @@ func parseTime(path string, t *timestamppb.Timestamp) (time.Time, error) {
 	return t.AsTime(), nil
 }
 
+func (h *App) itemStates(ctx context.Context, buyerID int64, orders []modordering.Order) (map[uuid.UUID]review.ItemState, error) {
+	var items []review.StateCandidate
+	for _, o := range orders {
+		var completedAt time.Time
+		if o.CompletedAt != nil {
+			completedAt = *o.CompletedAt
+		}
+		for _, line := range o.Items {
+			c := review.StateCandidate{OrderItemID: line.ID, OrderStatus: string(o.Status), CompletedAt: completedAt}
+			if line.ProductID != nil {
+				c.ProductID = *line.ProductID
+			}
+			items = append(items, c)
+		}
+	}
+	return h.reviews.ItemStates(ctx, buyerID, items)
+}
+
 func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrdersRequest]) (*connect.Response[pb.ListOrdersResponse], error) {
 	o, err := h.owner(ctx)
 	if err != nil {
@@ -145,9 +164,13 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 	if err != nil {
 		return nil, err
 	}
+	states, err := h.itemStates(ctx, o.BuyerID, page.Orders)
+	if err != nil {
+		return nil, err
+	}
 	out := &pb.ListOrdersResponse{Orders: make([]*pb.BuyerOrderListItem, len(page.Orders)), NextPageToken: nextToken(scope, page.Next)}
 	for i, order := range page.Orders {
-		lines, err := toLines(order, images)
+		lines, err := toLines(order, images, states)
 		if err != nil {
 			return nil, err
 		}
@@ -157,7 +180,7 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 		}
 		out.Orders[i] = &pb.BuyerOrderListItem{
 			OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Store: cards[order.StoreID], Lines: lines,
-			PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt),
+			PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), PaymentDueAt: timestamppb.New(order.PaymentDueAt),
 		}
 	}
 	return connect.NewResponse(out), nil
@@ -185,7 +208,11 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 	if err != nil {
 		return nil, err
 	}
-	lines, err := toLines(d.Order, images)
+	states, err := h.itemStates(ctx, o.BuyerID, one)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := toLines(d.Order, images, states)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +327,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 		out.NextPageToken = nextToken(scope, page.Next)
 		out.Orders = make([]*pb.SellerOrderListItem, len(page.Orders))
 		for i, order := range page.Orders {
-			lines, err := toLines(order, images)
+			lines, err := toLines(order, images, nil)
 			if err != nil {
 				return err
 			}
@@ -310,7 +337,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 			}
 			out.Orders[i] = &pb.SellerOrderListItem{
 				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order.Recipient, delegated),
-				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt),
+				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), HandlingDueAt: optionalTime(order.HandlingDueAt),
 			}
 		}
 		return nil
@@ -341,7 +368,7 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 		if err != nil {
 			return err
 		}
-		lines, err := toLines(d.Order, images)
+		lines, err := toLines(d.Order, images, nil)
 		if err != nil {
 			return err
 		}

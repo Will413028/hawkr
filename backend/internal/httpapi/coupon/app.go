@@ -1,6 +1,7 @@
 package coupon
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -194,6 +195,47 @@ func pageSize(n int32) (int32, error) {
 	return n, nil
 }
 
+func parseCheckout(co *pb.Checkout) (coupon.Checkout, string, error) {
+	stores := co.GetStores()
+	if len(stores) == 0 || len(stores) > coupon.MaxCheckoutStores {
+		return coupon.Checkout{}, "", rpc.RequiredField("checkout.stores", fmt.Sprintf("stores 至少 1 筆，最多 %d 筆", coupon.MaxCheckoutStores))
+	}
+	out := coupon.Checkout{Stores: make([]coupon.StoreAmount, 0, len(stores))}
+	seen := make(map[int64]struct{}, len(stores))
+	var total int64
+	for i, st := range stores {
+		idPath := fmt.Sprintf("checkout.stores[%d].store_id", i)
+		amountPath := fmt.Sprintf("checkout.stores[%d].order_amount", i)
+		storeID, err := rpc.ParseID(idPath, st.GetStoreId())
+		if err != nil {
+			return coupon.Checkout{}, "", err
+		}
+		if _, dup := seen[storeID]; dup {
+			return coupon.Checkout{}, "", rpc.RequiredField(idPath, "stores 的 store_id 不能重複")
+		}
+		seen[storeID] = struct{}{}
+		currency, amount, err := rpc.ParseMoney(amountPath, st.GetOrderAmount())
+		if err != nil {
+			return coupon.Checkout{}, "", err
+		}
+		if i > 0 && currency != out.OrderCurrency {
+			return coupon.Checkout{}, "", rpc.RequiredField(amountPath, "各店的幣別必須一致")
+		}
+		if amount < 1 || amount > coupon.MaxOrderAmount-total {
+			return coupon.Checkout{}, "", rpc.RequiredField(amountPath, "order_amount 必須大於 0，而且各店合計不能超過上限")
+		}
+		total += amount
+		out.OrderCurrency = currency
+		out.Stores = append(out.Stores, coupon.StoreAmount{StoreID: storeID, Amount: amount})
+	}
+	slices.SortFunc(out.Stores, func(a, b coupon.StoreAmount) int { return cmp.Compare(a.StoreID, b.StoreID) })
+	key := out.OrderCurrency
+	for _, st := range out.Stores {
+		key += fmt.Sprintf("/%d:%d", st.StoreID, st.Amount)
+	}
+	return out, key, nil
+}
+
 func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMyVouchersRequest]) (*connect.Response[pb.ListMyVouchersResponse], error) {
 	msg := req.Msg
 	const procedure = couponv1alpha1connect.CouponAppServiceListMyVouchersProcedure
@@ -218,23 +260,14 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	checkoutKey := ""
 	if msg.Checkout != nil {
-		co := msg.GetCheckout()
-		storeID, err := rpc.ParseID("checkout.store_id", co.GetStoreId())
+		checkout, key, err := parseCheckout(msg.GetCheckout())
 		if err != nil {
 			return nil, err
-		}
-		orderCurrency, orderAmount, err := rpc.ParseMoney("checkout.order_amount", co.GetOrderAmount())
-		if err != nil {
-			return nil, err
-		}
-		if orderAmount < 1 || orderAmount > coupon.MaxOrderAmount {
-			return nil, rpc.RequiredField("checkout.order_amount", "order_amount 必須大於 0，而且不能超過上限")
 		}
 		if len(in.Statuses) > 1 || (len(in.Statuses) == 1 && in.Statuses[0] != coupon.VoucherAvailable) {
 			return nil, rpc.RequiredField("statuses", "帶 checkout 時 statuses 必須為空或只含 AVAILABLE")
 		}
-		in.Checkout = &coupon.Checkout{StoreID: storeID, OrderCurrency: orderCurrency, OrderAmount: orderAmount}
-		checkoutKey = fmt.Sprintf("%d/%s/%d", storeID, orderCurrency, orderAmount)
+		in.Checkout, checkoutKey = &checkout, key
 	}
 	if in.BuyerID, err = h.buyerID(ctx); err != nil {
 		return nil, err

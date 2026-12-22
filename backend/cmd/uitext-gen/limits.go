@@ -20,6 +20,8 @@ var limitsGoTargets = map[string]struct{ Dir, Package string }{
 
 	"catalog": {"backend/internal/modules/catalog/internal/model", "model"},
 
+	"coupon": {"backend/internal/modules/coupon/internal/model", "model"},
+
 	"admin.catalog": {"backend/internal/modules/catalog/internal/model", "model"},
 
 	"ordering": {"backend/internal/modules/ordering/internal/model", "model"},

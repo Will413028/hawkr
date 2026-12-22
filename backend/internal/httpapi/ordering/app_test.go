@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -74,6 +75,18 @@ func (m *fakeModule) ConfirmCheckout(_ context.Context, in modordering.ConfirmCh
 	return m.confirmRes, m.confirmErr
 }
 
+type fakeReviews struct {
+	states map[uuid.UUID]review.ItemState
+	buyers []int64
+	asked  [][]review.StateCandidate
+	err    error
+}
+
+func (f *fakeReviews) ItemStates(_ context.Context, buyerID int64, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error) {
+	f.buyers, f.asked = append(f.buyers, buyerID), append(f.asked, items)
+	return f.states, f.err
+}
+
 type fakeBuyers map[int64]int64
 
 func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
@@ -116,7 +129,7 @@ func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting 
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, time.Now)
+	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, &fakeReviews{}, "pk_test_preview", time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,6 +253,9 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 	}))
 	if err != nil {
 		t.Fatalf("PreviewCheckout() error = %v", err)
+	}
+	if res.Msg.GetPaymentPublishableKey() != "pk_test_preview" {
+		t.Fatalf("payment_publishable_key = %q", res.Msg.GetPaymentPublishableKey())
 	}
 	if m.previewIn == nil || m.previewIn.Owner != (modordering.Owner{BuyerID: 50, AccountID: 5}) || *m.previewIn.VoucherID != voucherID {
 		t.Fatalf("unexpected preview input: %+v", m.previewIn)

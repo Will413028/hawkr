@@ -166,6 +166,7 @@ type queryFixture struct {
 	acting    *fakeActing
 	delegated *fakeDelegated
 	products  *fakeProducts
+	reviews   *fakeReviews
 }
 
 func newQueryFixture(t *testing.T) *queryFixture {
@@ -174,13 +175,13 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &queryFixture{m: &fakeModule{}, acting: &fakeActing{storeID: 700}, delegated: &fakeDelegated{}, products: &fakeProducts{}}
+	f := &queryFixture{m: &fakeModule{}, acting: &fakeActing{storeID: 700}, delegated: &fakeDelegated{}, products: &fakeProducts{}, reviews: &fakeReviews{}}
 	o := sampleOrder()
 	f.m.page = modordering.OrderPage{Orders: []modordering.Order{o}, Next: &modordering.OrderCursor{PlacedAt: o.PlacedAt, ID: o.ID}}
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: 700, Name: &shop}}}
-	f.app, err = NewApp(f.m, fakeBuyers{5: 50}, cards, f.acting, images, fakeDisplays{}, f.products, f.delegated, time.Now)
+	f.app, err = NewApp(f.m, fakeBuyers{5: 50}, cards, f.acting, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}

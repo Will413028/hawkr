@@ -79,6 +79,7 @@ message PreviewCheckoutResponse {
   google.type.Money shipping_fee_total = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money discount_total = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money payable_total = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string payment_publishable_key = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CheckoutStorePreview {
@@ -219,6 +220,13 @@ enum OrderSource {
   ORDER_SOURCE_QUOTE = 2;
 }
 
+enum OrderLineReviewState {
+  ORDER_LINE_REVIEW_STATE_UNSPECIFIED = 0;
+  ORDER_LINE_REVIEW_STATE_REVIEWABLE = 1;
+  ORDER_LINE_REVIEW_STATE_REVIEWED = 2;
+  ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE = 3;
+}
+
 enum OrderCancellationRole {
   ORDER_CANCELLATION_ROLE_UNSPECIFIED = 0;
   ORDER_CANCELLATION_ROLE_BUYER = 1;
@@ -245,6 +253,7 @@ message OrderLine {
   optional hawkr.common.v1alpha1.Unit unit = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money unit_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money line_total = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderLineReviewState review_state = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message OrderRecipient {
@@ -299,6 +308,7 @@ message BuyerOrderListItem {
   repeated OrderLine lines = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money payable_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp placed_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp payment_due_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message BuyerOrder {
@@ -325,6 +335,7 @@ message SellerOrderListItem {
   repeated OrderLine lines = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money payable_amount = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp placed_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp handling_due_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrder {

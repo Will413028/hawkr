@@ -79,8 +79,8 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 	if order.BuyerID != in.BuyerID {
 		return model.Review{}, orderNotFound(l)
 	}
-	if order.Status != model.OrderStatusCompleted {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the order is not completed"), model.ReasonOrderNotReviewable)
+	if err := statusRefusal(order.Status); err != nil {
+		return model.Review{}, err
 	}
 	inactive, err := s.q(ctx).AuthorInactive(ctx, in.BuyerID)
 	if err != nil {
@@ -89,15 +89,15 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 	if inactive {
 		return model.Review{}, apperr.FailedPrecondition("%s", text.ReviewAuthorInactive(l))
 	}
-	if s.d.Now().After(order.CompletedAt.Add(model.ReviewWindow)) {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the review period has ended"), model.ReasonWindowExpired)
+	if err := windowRefusal(order.CompletedAt, s.d.Now()); err != nil {
+		return model.Review{}, err
 	}
 	item, ok := findItem(order.Items, in.OrderItemID)
 	if !ok {
 		return model.Review{}, apperr.InvalidInputOn([]string{"OrderItemID"}, "%s", text.ReviewItemNotInOrder(l))
 	}
-	if item.ProductID == uuid.Nil() {
-		return model.Review{}, model.WithReason(apperr.FailedPrecondition("the order item has no product"), model.ReasonItemHasNoProduct)
+	if err := productRefusal(item.ProductID); err != nil {
+		return model.Review{}, err
 	}
 
 	orderStore, err := s.d.Stores.Store(ctx, order.StoreID)

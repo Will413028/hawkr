@@ -23,6 +23,10 @@ WHERE r.buyer_id = sqlc.arg(buyer_id)
 ORDER BY r.created_at DESC, r.id DESC
 LIMIT sqlc.arg(page_size);
 
+-- name: ListReviewedOrderItems :many
+SELECT order_item_id FROM review.reviews
+WHERE order_item_id = ANY(sqlc.arg(order_item_ids)::uuid[]);
+
 -- name: ReplyToReview :one
 UPDATE review.reviews AS r
 SET reply_content = sqlc.arg(content), replied_at = sqlc.arg(now)

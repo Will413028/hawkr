@@ -138,7 +138,7 @@ func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOr
 	if err != nil {
 		return nil, err
 	}
-	lines, err := toLines(d.Order, images)
+	lines, err := toLines(d.Order, images, nil)
 	if err != nil {
 		return nil, err
 	}

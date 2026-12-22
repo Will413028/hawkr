@@ -654,12 +654,9 @@ func (x *Voucher) GetEstimatedDiscount() *money.Money {
 	return nil
 }
 
-// Checkout 是結帳情境：哪一家店、訂單金額多少。
 type Checkout struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	StoreId string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	// 至少 1。
-	OrderAmount   *money.Money `protobuf:"bytes,2,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stores        []*CheckoutStoreAmount `protobuf:"bytes,1,rep,name=stores,proto3" json:"stores,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -694,14 +691,59 @@ func (*Checkout) Descriptor() ([]byte, []int) {
 	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *Checkout) GetStoreId() string {
+func (x *Checkout) GetStores() []*CheckoutStoreAmount {
+	if x != nil {
+		return x.Stores
+	}
+	return nil
+}
+
+type CheckoutStoreAmount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StoreId       string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	OrderAmount   *money.Money           `protobuf:"bytes,2,opt,name=order_amount,json=orderAmount,proto3" json:"order_amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckoutStoreAmount) Reset() {
+	*x = CheckoutStoreAmount{}
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckoutStoreAmount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckoutStoreAmount) ProtoMessage() {}
+
+func (x *CheckoutStoreAmount) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckoutStoreAmount.ProtoReflect.Descriptor instead.
+func (*CheckoutStoreAmount) Descriptor() ([]byte, []int) {
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CheckoutStoreAmount) GetStoreId() string {
 	if x != nil {
 		return x.StoreId
 	}
 	return ""
 }
 
-func (x *Checkout) GetOrderAmount() *money.Money {
+func (x *CheckoutStoreAmount) GetOrderAmount() *money.Money {
 	if x != nil {
 		return x.OrderAmount
 	}
@@ -721,7 +763,7 @@ type ListMyVouchersRequest struct {
 
 func (x *ListMyVouchersRequest) Reset() {
 	*x = ListMyVouchersRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[5]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -733,7 +775,7 @@ func (x *ListMyVouchersRequest) String() string {
 func (*ListMyVouchersRequest) ProtoMessage() {}
 
 func (x *ListMyVouchersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[5]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,7 +788,7 @@ func (x *ListMyVouchersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyVouchersRequest.ProtoReflect.Descriptor instead.
 func (*ListMyVouchersRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListMyVouchersRequest) GetPageSize() int32 {
@@ -788,7 +830,7 @@ type ListMyVouchersResponse struct {
 
 func (x *ListMyVouchersResponse) Reset() {
 	*x = ListMyVouchersResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[6]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +842,7 @@ func (x *ListMyVouchersResponse) String() string {
 func (*ListMyVouchersResponse) ProtoMessage() {}
 
 func (x *ListMyVouchersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[6]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +855,7 @@ func (x *ListMyVouchersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyVouchersResponse.ProtoReflect.Descriptor instead.
 func (*ListMyVouchersResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{6}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListMyVouchersResponse) GetVouchers() []*Voucher {
@@ -842,7 +884,7 @@ type ListClaimableCampaignsRequest struct {
 
 func (x *ListClaimableCampaignsRequest) Reset() {
 	*x = ListClaimableCampaignsRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[7]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -854,7 +896,7 @@ func (x *ListClaimableCampaignsRequest) String() string {
 func (*ListClaimableCampaignsRequest) ProtoMessage() {}
 
 func (x *ListClaimableCampaignsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[7]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -867,7 +909,7 @@ func (x *ListClaimableCampaignsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClaimableCampaignsRequest.ProtoReflect.Descriptor instead.
 func (*ListClaimableCampaignsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{7}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListClaimableCampaignsRequest) GetPageSize() int32 {
@@ -901,7 +943,7 @@ type ListClaimableCampaignsResponse struct {
 
 func (x *ListClaimableCampaignsResponse) Reset() {
 	*x = ListClaimableCampaignsResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[8]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -913,7 +955,7 @@ func (x *ListClaimableCampaignsResponse) String() string {
 func (*ListClaimableCampaignsResponse) ProtoMessage() {}
 
 func (x *ListClaimableCampaignsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[8]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -926,7 +968,7 @@ func (x *ListClaimableCampaignsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListClaimableCampaignsResponse.ProtoReflect.Descriptor instead.
 func (*ListClaimableCampaignsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListClaimableCampaignsResponse) GetCampaigns() []*Campaign {
@@ -952,7 +994,7 @@ type ClaimCouponRequest struct {
 
 func (x *ClaimCouponRequest) Reset() {
 	*x = ClaimCouponRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[9]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -964,7 +1006,7 @@ func (x *ClaimCouponRequest) String() string {
 func (*ClaimCouponRequest) ProtoMessage() {}
 
 func (x *ClaimCouponRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[9]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -977,7 +1019,7 @@ func (x *ClaimCouponRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimCouponRequest.ProtoReflect.Descriptor instead.
 func (*ClaimCouponRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ClaimCouponRequest) GetCampaignId() string {
@@ -996,7 +1038,7 @@ type ClaimCouponResponse struct {
 
 func (x *ClaimCouponResponse) Reset() {
 	*x = ClaimCouponResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[10]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1008,7 +1050,7 @@ func (x *ClaimCouponResponse) String() string {
 func (*ClaimCouponResponse) ProtoMessage() {}
 
 func (x *ClaimCouponResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[10]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1021,7 +1063,7 @@ func (x *ClaimCouponResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimCouponResponse.ProtoReflect.Descriptor instead.
 func (*ClaimCouponResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ClaimCouponResponse) GetVoucher() *Voucher {
@@ -1051,7 +1093,7 @@ type SellerCampaign struct {
 
 func (x *SellerCampaign) Reset() {
 	*x = SellerCampaign{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[11]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1063,7 +1105,7 @@ func (x *SellerCampaign) String() string {
 func (*SellerCampaign) ProtoMessage() {}
 
 func (x *SellerCampaign) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[11]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1076,7 +1118,7 @@ func (x *SellerCampaign) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerCampaign.ProtoReflect.Descriptor instead.
 func (*SellerCampaign) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SellerCampaign) GetCampaign() *Campaign {
@@ -1155,7 +1197,7 @@ type CampaignInput struct {
 
 func (x *CampaignInput) Reset() {
 	*x = CampaignInput{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[12]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1209,7 @@ func (x *CampaignInput) String() string {
 func (*CampaignInput) ProtoMessage() {}
 
 func (x *CampaignInput) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[12]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,7 +1222,7 @@ func (x *CampaignInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CampaignInput.ProtoReflect.Descriptor instead.
 func (*CampaignInput) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CampaignInput) GetTitle() string {
@@ -1282,7 +1324,7 @@ type CreateCampaignRequest struct {
 
 func (x *CreateCampaignRequest) Reset() {
 	*x = CreateCampaignRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[13]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1294,7 +1336,7 @@ func (x *CreateCampaignRequest) String() string {
 func (*CreateCampaignRequest) ProtoMessage() {}
 
 func (x *CreateCampaignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[13]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1307,7 +1349,7 @@ func (x *CreateCampaignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCampaignRequest.ProtoReflect.Descriptor instead.
 func (*CreateCampaignRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{13}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateCampaignRequest) GetCampaign() *CampaignInput {
@@ -1326,7 +1368,7 @@ type CreateCampaignResponse struct {
 
 func (x *CreateCampaignResponse) Reset() {
 	*x = CreateCampaignResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[14]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1338,7 +1380,7 @@ func (x *CreateCampaignResponse) String() string {
 func (*CreateCampaignResponse) ProtoMessage() {}
 
 func (x *CreateCampaignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[14]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1351,7 +1393,7 @@ func (x *CreateCampaignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCampaignResponse.ProtoReflect.Descriptor instead.
 func (*CreateCampaignResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{14}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateCampaignResponse) GetCampaign() *SellerCampaign {
@@ -1374,7 +1416,7 @@ type ListCampaignsRequest struct {
 
 func (x *ListCampaignsRequest) Reset() {
 	*x = ListCampaignsRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[15]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1386,7 +1428,7 @@ func (x *ListCampaignsRequest) String() string {
 func (*ListCampaignsRequest) ProtoMessage() {}
 
 func (x *ListCampaignsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[15]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1399,7 +1441,7 @@ func (x *ListCampaignsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCampaignsRequest.ProtoReflect.Descriptor instead.
 func (*ListCampaignsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{15}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListCampaignsRequest) GetPageSize() int32 {
@@ -1437,7 +1479,7 @@ type ListCampaignsResponse struct {
 
 func (x *ListCampaignsResponse) Reset() {
 	*x = ListCampaignsResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[16]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1491,7 @@ func (x *ListCampaignsResponse) String() string {
 func (*ListCampaignsResponse) ProtoMessage() {}
 
 func (x *ListCampaignsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[16]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1504,7 @@ func (x *ListCampaignsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCampaignsResponse.ProtoReflect.Descriptor instead.
 func (*ListCampaignsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{16}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListCampaignsResponse) GetCampaigns() []*SellerCampaign {
@@ -1502,7 +1544,7 @@ type GetCampaignRequest struct {
 
 func (x *GetCampaignRequest) Reset() {
 	*x = GetCampaignRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[17]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1514,7 +1556,7 @@ func (x *GetCampaignRequest) String() string {
 func (*GetCampaignRequest) ProtoMessage() {}
 
 func (x *GetCampaignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[17]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1527,7 +1569,7 @@ func (x *GetCampaignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCampaignRequest.ProtoReflect.Descriptor instead.
 func (*GetCampaignRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetCampaignRequest) GetCampaignId() string {
@@ -1548,7 +1590,7 @@ type DesignatedBuyer struct {
 
 func (x *DesignatedBuyer) Reset() {
 	*x = DesignatedBuyer{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[18]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +1602,7 @@ func (x *DesignatedBuyer) String() string {
 func (*DesignatedBuyer) ProtoMessage() {}
 
 func (x *DesignatedBuyer) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[18]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +1615,7 @@ func (x *DesignatedBuyer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesignatedBuyer.ProtoReflect.Descriptor instead.
 func (*DesignatedBuyer) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{18}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DesignatedBuyer) GetBuyerId() string {
@@ -1605,7 +1647,7 @@ type GetCampaignResponse struct {
 
 func (x *GetCampaignResponse) Reset() {
 	*x = GetCampaignResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[19]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1617,7 +1659,7 @@ func (x *GetCampaignResponse) String() string {
 func (*GetCampaignResponse) ProtoMessage() {}
 
 func (x *GetCampaignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[19]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1630,7 +1672,7 @@ func (x *GetCampaignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCampaignResponse.ProtoReflect.Descriptor instead.
 func (*GetCampaignResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{19}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetCampaignResponse) GetCampaign() *SellerCampaign {
@@ -1684,7 +1726,7 @@ type EndCampaignRequest struct {
 
 func (x *EndCampaignRequest) Reset() {
 	*x = EndCampaignRequest{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[20]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1738,7 @@ func (x *EndCampaignRequest) String() string {
 func (*EndCampaignRequest) ProtoMessage() {}
 
 func (x *EndCampaignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[20]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +1751,7 @@ func (x *EndCampaignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndCampaignRequest.ProtoReflect.Descriptor instead.
 func (*EndCampaignRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *EndCampaignRequest) GetCampaignId() string {
@@ -1730,7 +1772,7 @@ type EndCampaignResponse struct {
 
 func (x *EndCampaignResponse) Reset() {
 	*x = EndCampaignResponse{}
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[21]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +1784,7 @@ func (x *EndCampaignResponse) String() string {
 func (*EndCampaignResponse) ProtoMessage() {}
 
 func (x *EndCampaignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[21]
+	mi := &file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +1797,7 @@ func (x *EndCampaignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndCampaignResponse.ProtoReflect.Descriptor instead.
 func (*EndCampaignResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *EndCampaignResponse) GetCampaign() *SellerCampaign {
@@ -1776,7 +1818,7 @@ var File_hawkr_coupon_v1alpha1_coupon_proto protoreflect.FileDescriptor
 
 const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\n" +
-	"\"hawkr/coupon/v1alpha1/coupon.proto\x12\x15hawkr.coupon.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"?\n" +
+	"\"hawkr/coupon/v1alpha1/coupon.proto\x12\x15hawkr.coupon.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"?\n" +
 	"\fCashDiscount\x12/\n" +
 	"\x06amount\x18\x01 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\x06amount\"h\n" +
 	"\x0fPercentDiscount\x12\x1d\n" +
@@ -1809,8 +1851,10 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12K\n" +
 	"\x12estimated_discount\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03H\x00R\x11estimatedDiscount\x88\x01\x01B\x15\n" +
-	"\x13_estimated_discount\"f\n" +
-	"\bCheckout\x12\x1e\n" +
+	"\x13_estimated_discount\"Y\n" +
+	"\bCheckout\x12M\n" +
+	"\x06stores\x18\x01 \x03(\v2*.hawkr.coupon.v1alpha1.CheckoutStoreAmountB\t\xe0A\x02\x92\xb5\x18\x02\bdR\x06stores\"q\n" +
+	"\x13CheckoutStoreAmount\x12\x1e\n" +
 	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12:\n" +
 	"\forder_amount\x18\x02 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\vorderAmount\"\xe4\x01\n" +
 	"\x15ListMyVouchersRequest\x12\x1b\n" +
@@ -1949,7 +1993,7 @@ func file_hawkr_coupon_v1alpha1_coupon_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_coupon_v1alpha1_coupon_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_hawkr_coupon_v1alpha1_coupon_proto_goTypes = []any{
 	(DiscountType)(0),                      // 0: hawkr.coupon.v1alpha1.DiscountType
 	(TargetType)(0),                        // 1: hawkr.coupon.v1alpha1.TargetType
@@ -1961,84 +2005,86 @@ var file_hawkr_coupon_v1alpha1_coupon_proto_goTypes = []any{
 	(*Campaign)(nil),                       // 7: hawkr.coupon.v1alpha1.Campaign
 	(*Voucher)(nil),                        // 8: hawkr.coupon.v1alpha1.Voucher
 	(*Checkout)(nil),                       // 9: hawkr.coupon.v1alpha1.Checkout
-	(*ListMyVouchersRequest)(nil),          // 10: hawkr.coupon.v1alpha1.ListMyVouchersRequest
-	(*ListMyVouchersResponse)(nil),         // 11: hawkr.coupon.v1alpha1.ListMyVouchersResponse
-	(*ListClaimableCampaignsRequest)(nil),  // 12: hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
-	(*ListClaimableCampaignsResponse)(nil), // 13: hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
-	(*ClaimCouponRequest)(nil),             // 14: hawkr.coupon.v1alpha1.ClaimCouponRequest
-	(*ClaimCouponResponse)(nil),            // 15: hawkr.coupon.v1alpha1.ClaimCouponResponse
-	(*SellerCampaign)(nil),                 // 16: hawkr.coupon.v1alpha1.SellerCampaign
-	(*CampaignInput)(nil),                  // 17: hawkr.coupon.v1alpha1.CampaignInput
-	(*CreateCampaignRequest)(nil),          // 18: hawkr.coupon.v1alpha1.CreateCampaignRequest
-	(*CreateCampaignResponse)(nil),         // 19: hawkr.coupon.v1alpha1.CreateCampaignResponse
-	(*ListCampaignsRequest)(nil),           // 20: hawkr.coupon.v1alpha1.ListCampaignsRequest
-	(*ListCampaignsResponse)(nil),          // 21: hawkr.coupon.v1alpha1.ListCampaignsResponse
-	(*GetCampaignRequest)(nil),             // 22: hawkr.coupon.v1alpha1.GetCampaignRequest
-	(*DesignatedBuyer)(nil),                // 23: hawkr.coupon.v1alpha1.DesignatedBuyer
-	(*GetCampaignResponse)(nil),            // 24: hawkr.coupon.v1alpha1.GetCampaignResponse
-	(*EndCampaignRequest)(nil),             // 25: hawkr.coupon.v1alpha1.EndCampaignRequest
-	(*EndCampaignResponse)(nil),            // 26: hawkr.coupon.v1alpha1.EndCampaignResponse
-	(*money.Money)(nil),                    // 27: google.type.Money
-	(*v1alpha1.StoreCard)(nil),             // 28: hawkr.common.v1alpha1.StoreCard
-	(*timestamppb.Timestamp)(nil),          // 29: google.protobuf.Timestamp
+	(*CheckoutStoreAmount)(nil),            // 10: hawkr.coupon.v1alpha1.CheckoutStoreAmount
+	(*ListMyVouchersRequest)(nil),          // 11: hawkr.coupon.v1alpha1.ListMyVouchersRequest
+	(*ListMyVouchersResponse)(nil),         // 12: hawkr.coupon.v1alpha1.ListMyVouchersResponse
+	(*ListClaimableCampaignsRequest)(nil),  // 13: hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
+	(*ListClaimableCampaignsResponse)(nil), // 14: hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
+	(*ClaimCouponRequest)(nil),             // 15: hawkr.coupon.v1alpha1.ClaimCouponRequest
+	(*ClaimCouponResponse)(nil),            // 16: hawkr.coupon.v1alpha1.ClaimCouponResponse
+	(*SellerCampaign)(nil),                 // 17: hawkr.coupon.v1alpha1.SellerCampaign
+	(*CampaignInput)(nil),                  // 18: hawkr.coupon.v1alpha1.CampaignInput
+	(*CreateCampaignRequest)(nil),          // 19: hawkr.coupon.v1alpha1.CreateCampaignRequest
+	(*CreateCampaignResponse)(nil),         // 20: hawkr.coupon.v1alpha1.CreateCampaignResponse
+	(*ListCampaignsRequest)(nil),           // 21: hawkr.coupon.v1alpha1.ListCampaignsRequest
+	(*ListCampaignsResponse)(nil),          // 22: hawkr.coupon.v1alpha1.ListCampaignsResponse
+	(*GetCampaignRequest)(nil),             // 23: hawkr.coupon.v1alpha1.GetCampaignRequest
+	(*DesignatedBuyer)(nil),                // 24: hawkr.coupon.v1alpha1.DesignatedBuyer
+	(*GetCampaignResponse)(nil),            // 25: hawkr.coupon.v1alpha1.GetCampaignResponse
+	(*EndCampaignRequest)(nil),             // 26: hawkr.coupon.v1alpha1.EndCampaignRequest
+	(*EndCampaignResponse)(nil),            // 27: hawkr.coupon.v1alpha1.EndCampaignResponse
+	(*money.Money)(nil),                    // 28: google.type.Money
+	(*v1alpha1.StoreCard)(nil),             // 29: hawkr.common.v1alpha1.StoreCard
+	(*timestamppb.Timestamp)(nil),          // 30: google.protobuf.Timestamp
 }
 var file_hawkr_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
-	27, // 0: hawkr.coupon.v1alpha1.CashDiscount.amount:type_name -> google.type.Money
-	27, // 1: hawkr.coupon.v1alpha1.PercentDiscount.max_amount:type_name -> google.type.Money
+	28, // 0: hawkr.coupon.v1alpha1.CashDiscount.amount:type_name -> google.type.Money
+	28, // 1: hawkr.coupon.v1alpha1.PercentDiscount.max_amount:type_name -> google.type.Money
 	5,  // 2: hawkr.coupon.v1alpha1.Campaign.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
 	6,  // 3: hawkr.coupon.v1alpha1.Campaign.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
-	27, // 4: hawkr.coupon.v1alpha1.Campaign.threshold_amount:type_name -> google.type.Money
+	28, // 4: hawkr.coupon.v1alpha1.Campaign.threshold_amount:type_name -> google.type.Money
 	1,  // 5: hawkr.coupon.v1alpha1.Campaign.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
-	28, // 6: hawkr.coupon.v1alpha1.Campaign.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	29, // 7: hawkr.coupon.v1alpha1.Campaign.start_time:type_name -> google.protobuf.Timestamp
-	29, // 8: hawkr.coupon.v1alpha1.Campaign.end_time:type_name -> google.protobuf.Timestamp
+	29, // 6: hawkr.coupon.v1alpha1.Campaign.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	30, // 7: hawkr.coupon.v1alpha1.Campaign.start_time:type_name -> google.protobuf.Timestamp
+	30, // 8: hawkr.coupon.v1alpha1.Campaign.end_time:type_name -> google.protobuf.Timestamp
 	7,  // 9: hawkr.coupon.v1alpha1.Voucher.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
 	3,  // 10: hawkr.coupon.v1alpha1.Voucher.status:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
 	4,  // 11: hawkr.coupon.v1alpha1.Voucher.origin:type_name -> hawkr.coupon.v1alpha1.VoucherOrigin
-	29, // 12: hawkr.coupon.v1alpha1.Voucher.create_time:type_name -> google.protobuf.Timestamp
-	27, // 13: hawkr.coupon.v1alpha1.Voucher.estimated_discount:type_name -> google.type.Money
-	27, // 14: hawkr.coupon.v1alpha1.Checkout.order_amount:type_name -> google.type.Money
-	3,  // 15: hawkr.coupon.v1alpha1.ListMyVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
-	9,  // 16: hawkr.coupon.v1alpha1.ListMyVouchersRequest.checkout:type_name -> hawkr.coupon.v1alpha1.Checkout
-	8,  // 17: hawkr.coupon.v1alpha1.ListMyVouchersResponse.vouchers:type_name -> hawkr.coupon.v1alpha1.Voucher
-	7,  // 18: hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.Campaign
-	8,  // 19: hawkr.coupon.v1alpha1.ClaimCouponResponse.voucher:type_name -> hawkr.coupon.v1alpha1.Voucher
-	7,  // 20: hawkr.coupon.v1alpha1.SellerCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
-	2,  // 21: hawkr.coupon.v1alpha1.SellerCampaign.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
-	29, // 22: hawkr.coupon.v1alpha1.SellerCampaign.create_time:type_name -> google.protobuf.Timestamp
-	29, // 23: hawkr.coupon.v1alpha1.SellerCampaign.ended_time:type_name -> google.protobuf.Timestamp
-	5,  // 24: hawkr.coupon.v1alpha1.CampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
-	6,  // 25: hawkr.coupon.v1alpha1.CampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
-	27, // 26: hawkr.coupon.v1alpha1.CampaignInput.threshold_amount:type_name -> google.type.Money
-	1,  // 27: hawkr.coupon.v1alpha1.CampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
-	29, // 28: hawkr.coupon.v1alpha1.CampaignInput.start_time:type_name -> google.protobuf.Timestamp
-	29, // 29: hawkr.coupon.v1alpha1.CampaignInput.end_time:type_name -> google.protobuf.Timestamp
-	17, // 30: hawkr.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.coupon.v1alpha1.CampaignInput
-	16, // 31: hawkr.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	2,  // 32: hawkr.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
-	16, // 33: hawkr.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	16, // 34: hawkr.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	23, // 35: hawkr.coupon.v1alpha1.GetCampaignResponse.designated_buyers:type_name -> hawkr.coupon.v1alpha1.DesignatedBuyer
-	16, // 36: hawkr.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	10, // 37: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:input_type -> hawkr.coupon.v1alpha1.ListMyVouchersRequest
-	12, // 38: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:input_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
-	14, // 39: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:input_type -> hawkr.coupon.v1alpha1.ClaimCouponRequest
-	18, // 40: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:input_type -> hawkr.coupon.v1alpha1.CreateCampaignRequest
-	20, // 41: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:input_type -> hawkr.coupon.v1alpha1.ListCampaignsRequest
-	22, // 42: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:input_type -> hawkr.coupon.v1alpha1.GetCampaignRequest
-	25, // 43: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:input_type -> hawkr.coupon.v1alpha1.EndCampaignRequest
-	11, // 44: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:output_type -> hawkr.coupon.v1alpha1.ListMyVouchersResponse
-	13, // 45: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:output_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
-	15, // 46: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:output_type -> hawkr.coupon.v1alpha1.ClaimCouponResponse
-	19, // 47: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:output_type -> hawkr.coupon.v1alpha1.CreateCampaignResponse
-	21, // 48: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:output_type -> hawkr.coupon.v1alpha1.ListCampaignsResponse
-	24, // 49: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:output_type -> hawkr.coupon.v1alpha1.GetCampaignResponse
-	26, // 50: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:output_type -> hawkr.coupon.v1alpha1.EndCampaignResponse
-	44, // [44:51] is the sub-list for method output_type
-	37, // [37:44] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	30, // 12: hawkr.coupon.v1alpha1.Voucher.create_time:type_name -> google.protobuf.Timestamp
+	28, // 13: hawkr.coupon.v1alpha1.Voucher.estimated_discount:type_name -> google.type.Money
+	10, // 14: hawkr.coupon.v1alpha1.Checkout.stores:type_name -> hawkr.coupon.v1alpha1.CheckoutStoreAmount
+	28, // 15: hawkr.coupon.v1alpha1.CheckoutStoreAmount.order_amount:type_name -> google.type.Money
+	3,  // 16: hawkr.coupon.v1alpha1.ListMyVouchersRequest.statuses:type_name -> hawkr.coupon.v1alpha1.VoucherStatus
+	9,  // 17: hawkr.coupon.v1alpha1.ListMyVouchersRequest.checkout:type_name -> hawkr.coupon.v1alpha1.Checkout
+	8,  // 18: hawkr.coupon.v1alpha1.ListMyVouchersResponse.vouchers:type_name -> hawkr.coupon.v1alpha1.Voucher
+	7,  // 19: hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.Campaign
+	8,  // 20: hawkr.coupon.v1alpha1.ClaimCouponResponse.voucher:type_name -> hawkr.coupon.v1alpha1.Voucher
+	7,  // 21: hawkr.coupon.v1alpha1.SellerCampaign.campaign:type_name -> hawkr.coupon.v1alpha1.Campaign
+	2,  // 22: hawkr.coupon.v1alpha1.SellerCampaign.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
+	30, // 23: hawkr.coupon.v1alpha1.SellerCampaign.create_time:type_name -> google.protobuf.Timestamp
+	30, // 24: hawkr.coupon.v1alpha1.SellerCampaign.ended_time:type_name -> google.protobuf.Timestamp
+	5,  // 25: hawkr.coupon.v1alpha1.CampaignInput.cash:type_name -> hawkr.coupon.v1alpha1.CashDiscount
+	6,  // 26: hawkr.coupon.v1alpha1.CampaignInput.percent:type_name -> hawkr.coupon.v1alpha1.PercentDiscount
+	28, // 27: hawkr.coupon.v1alpha1.CampaignInput.threshold_amount:type_name -> google.type.Money
+	1,  // 28: hawkr.coupon.v1alpha1.CampaignInput.target_type:type_name -> hawkr.coupon.v1alpha1.TargetType
+	30, // 29: hawkr.coupon.v1alpha1.CampaignInput.start_time:type_name -> google.protobuf.Timestamp
+	30, // 30: hawkr.coupon.v1alpha1.CampaignInput.end_time:type_name -> google.protobuf.Timestamp
+	18, // 31: hawkr.coupon.v1alpha1.CreateCampaignRequest.campaign:type_name -> hawkr.coupon.v1alpha1.CampaignInput
+	17, // 32: hawkr.coupon.v1alpha1.CreateCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	2,  // 33: hawkr.coupon.v1alpha1.ListCampaignsRequest.status:type_name -> hawkr.coupon.v1alpha1.CampaignStatus
+	17, // 34: hawkr.coupon.v1alpha1.ListCampaignsResponse.campaigns:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	17, // 35: hawkr.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	24, // 36: hawkr.coupon.v1alpha1.GetCampaignResponse.designated_buyers:type_name -> hawkr.coupon.v1alpha1.DesignatedBuyer
+	17, // 37: hawkr.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
+	11, // 38: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:input_type -> hawkr.coupon.v1alpha1.ListMyVouchersRequest
+	13, // 39: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:input_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
+	15, // 40: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:input_type -> hawkr.coupon.v1alpha1.ClaimCouponRequest
+	19, // 41: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:input_type -> hawkr.coupon.v1alpha1.CreateCampaignRequest
+	21, // 42: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:input_type -> hawkr.coupon.v1alpha1.ListCampaignsRequest
+	23, // 43: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:input_type -> hawkr.coupon.v1alpha1.GetCampaignRequest
+	26, // 44: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:input_type -> hawkr.coupon.v1alpha1.EndCampaignRequest
+	12, // 45: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:output_type -> hawkr.coupon.v1alpha1.ListMyVouchersResponse
+	14, // 46: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:output_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
+	16, // 47: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:output_type -> hawkr.coupon.v1alpha1.ClaimCouponResponse
+	20, // 48: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:output_type -> hawkr.coupon.v1alpha1.CreateCampaignResponse
+	22, // 49: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:output_type -> hawkr.coupon.v1alpha1.ListCampaignsResponse
+	25, // 50: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:output_type -> hawkr.coupon.v1alpha1.GetCampaignResponse
+	27, // 51: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:output_type -> hawkr.coupon.v1alpha1.EndCampaignResponse
+	45, // [45:52] is the sub-list for method output_type
+	38, // [38:45] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_coupon_v1alpha1_coupon_proto_init() }
@@ -2051,22 +2097,22 @@ func file_hawkr_coupon_v1alpha1_coupon_proto_init() {
 		(*Campaign_Percent)(nil),
 	}
 	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[3].OneofWrappers = []any{}
-	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[5].OneofWrappers = []any{}
-	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[7].OneofWrappers = []any{}
-	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[11].OneofWrappers = []any{}
-	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[12].OneofWrappers = []any{
+	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[6].OneofWrappers = []any{}
+	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[8].OneofWrappers = []any{}
+	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[12].OneofWrappers = []any{}
+	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[13].OneofWrappers = []any{
 		(*CampaignInput_Cash)(nil),
 		(*CampaignInput_Percent)(nil),
 	}
-	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[15].OneofWrappers = []any{}
-	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[18].OneofWrappers = []any{}
+	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[16].OneofWrappers = []any{}
+	file_hawkr_coupon_v1alpha1_coupon_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc), len(file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

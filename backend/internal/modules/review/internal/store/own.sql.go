@@ -266,6 +266,31 @@ func (q *Queries) ListReviewImages(ctx context.Context, reviewIds []uuid.UUID) (
 	return items, nil
 }
 
+const listReviewedOrderItems = `-- name: ListReviewedOrderItems :many
+SELECT order_item_id FROM review.reviews
+WHERE order_item_id = ANY($1::uuid[])
+`
+
+func (q *Queries) ListReviewedOrderItems(ctx context.Context, orderItemIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listReviewedOrderItems, orderItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var order_item_id uuid.UUID
+		if err := rows.Scan(&order_item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, order_item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockReview = `-- name: LockReview :one
 SELECT id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, created_at, reply_content, replied_at, currency FROM review.reviews WHERE id = $1 FOR NO KEY UPDATE
 `

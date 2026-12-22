@@ -22,6 +22,7 @@
 - 超過評價期限：`REVIEW_WINDOW_EXPIRED`。
 - 訂單項目沒有商品（沒有商品 ID）：`REVIEW_ITEM_HAS_NO_PRODUCT`，不併入 `ORDER_NOT_REVIEWABLE`（訂單已完成時「完成後才能評價」會誤導）。
 - 同一個訂單項目已有評價：`REVIEW_ALREADY_EXISTS`。
+- 訂單明細的評價狀態（`Module.ItemStates`，給展示層批次讀）沿用上列判斷：已有評價（含被下架）是已評價；否則訂單已完成、在期限內、有商品、作者帳號有效才是可評價。詢價訂單的項目沒有商品，依「沒有商品」那一條是不可評價。
 - 訂單項目 ID 是 `ordering.order_items.id`（UUID）；`order_item_id` 不是 UUID 時回 invalid_argument。`ListMyReviews` 不帶 `order_item_id` 時不篩選。
 
 ## 3. 評價上的商品圖

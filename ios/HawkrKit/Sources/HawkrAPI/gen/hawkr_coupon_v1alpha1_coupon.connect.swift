@@ -12,9 +12,6 @@ import SwiftProtobuf
 /// CouponAppService 是登入帳號的優惠券。
 public protocol Hawkr_Coupon_V1alpha1_CouponAppServiceClientInterface: Sendable {
 
-    /// ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
-    /// 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
-    /// 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
     @available(iOS 13, *)
     func `listMyVouchers`(request: Hawkr_Coupon_V1alpha1_ListMyVouchersRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ListMyVouchersResponse>
 

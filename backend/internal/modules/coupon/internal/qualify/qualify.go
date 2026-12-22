@@ -140,6 +140,20 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, no
 	return nil
 }
 
+func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
+	if err := s.Check(ctx, c, buyerID, now); err != nil {
+		return 0, nil, err
+	}
+	discount, alloc, err := Allocate(ctx, c, orderCurrency, orders)
+	if err != nil {
+		return 0, nil, err
+	}
+	if err := RequireDiscount(ctx, discount); err != nil {
+		return 0, nil, err
+	}
+	return discount, alloc, nil
+}
+
 func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) (bool, error) {
 	switch c.TargetType {
 	case model.TargetAll:
@@ -170,28 +184,6 @@ type OrderDiscount struct {
 	OrderNo  string
 	StoreID  int64
 	Discount int64
-}
-
-func Fit(ctx context.Context, c model.Campaign, storeID int64, orderCurrency string, orderAmount int64) (int64, error) {
-	if storeID <= 0 {
-		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
-	}
-	if orderAmount <= 0 || orderAmount > model.MaxOrderAmount {
-		return 0, model.Invalid(ctx, "OrderAmount", model.InvalidOrderAmountInvalid)
-	}
-	if orderCurrency == "" {
-		return 0, model.Invalid(ctx, "OrderCurrency", model.InvalidOrderCurrencyRequired)
-	}
-	if c.StoreID != nil && *c.StoreID != storeID {
-		return 0, model.Precondition(ctx, model.ReasonNotApplicableToStore)
-	}
-	if orderCurrency != c.Currency {
-		return 0, model.Precondition(ctx, model.ReasonNotApplicableToStore)
-	}
-	if orderAmount < c.ThresholdAmount {
-		return 0, model.Precondition(ctx, model.ReasonBelowThreshold)
-	}
-	return model.Discount(c, orderAmount), nil
 }
 
 func Allocate(ctx context.Context, c model.Campaign, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {

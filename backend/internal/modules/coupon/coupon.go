@@ -80,6 +80,7 @@ type (
 	VoidVoucherInput   = voucher.VoidInput
 
 	Checkout           = read.Checkout
+	StoreAmount        = read.StoreAmount
 	Cursor             = read.Cursor
 	VoucherView        = read.VoucherView
 	VoucherListInput   = read.VoucherListInput
@@ -126,6 +127,7 @@ const (
 	MaxTargetBuyers       = model.MaxTargetBuyers
 	MaxOrderNoLen         = model.MaxOrderNoLen
 	MaxOrderAmount        = model.MaxOrderAmount
+	MaxCheckoutStores     = model.MaxCheckoutStores
 	DefaultSellerQuota    = model.DefaultSellerQuota
 
 	ReasonCampaignNotFound          = model.ReasonCampaignNotFound

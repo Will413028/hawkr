@@ -543,13 +543,13 @@ func TestListMyVouchersRejectsOrderAmountAboveTheMaximum(t *testing.T) {
 	} {
 		r := newRig(t)
 		r.module.vouchers = wallet
-		co := &pb.Checkout{StoreId: "11", OrderAmount: twd(coupon.MaxOrderAmount + 1)}
+		co := oneStore("11", twd(coupon.MaxOrderAmount+1))
 		_, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
 		_, fields := reasonAndFields(err)
-		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.order_amount"}) || len(r.module.calls) != 0 {
+		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.stores[0].order_amount"}) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
 		}
-		co.OrderAmount = twd(coupon.MaxOrderAmount)
+		co.Stores[0].OrderAmount = twd(coupon.MaxOrderAmount)
 		if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 			t.Errorf("%s：上限本身要接受：%v", name, err)
 		}
@@ -578,7 +578,7 @@ func TestListMyVouchersValidatesStatusesAndCheckout(t *testing.T) {
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("負的 page_size：%v", err)
 	}
-	co := &pb.Checkout{StoreId: "11", OrderAmount: twd(300)}
+	co := oneStore("11", twd(300))
 	_, err = r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, Statuses: []pb.VoucherStatus{pb.VoucherStatus_VOUCHER_STATUS_REDEEMED}}))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("checkout 加上非 AVAILABLE 的 status：%v", err)
@@ -588,7 +588,7 @@ func TestListMyVouchersValidatesStatusesAndCheckout(t *testing.T) {
 	}
 	r.module.vouchers = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: campaign(), EstimatedDiscount: 50}}}
 	res, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
-	if err != nil || r.module.voucherIn.Checkout == nil || r.module.voucherIn.Checkout.OrderAmount != 300 || r.module.voucherIn.BuyerID != callerBuyerID {
+	if err != nil || r.module.voucherIn.Checkout == nil || r.module.voucherIn.Checkout.Stores[0].Amount != 300 || r.module.voucherIn.BuyerID != callerBuyerID {
 		t.Fatalf("err=%v in=%+v", err, r.module.voucherIn)
 	}
 	if v := res.Msg.GetVouchers()[0]; v.EstimatedDiscount == nil || v.GetEstimatedDiscount().GetUnits() != 50 || v.GetEstimatedDiscount().GetCurrencyCode() != "TWD" || v.GetStatus() != pb.VoucherStatus_VOUCHER_STATUS_AVAILABLE {
@@ -842,7 +842,7 @@ func TestMalformedIDsAreRejectedNotSwallowed(t *testing.T) {
 	if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"store_id"}) {
 		t.Fatalf("store_id：code=%v fields=%v", codeOf(err), fields)
 	}
-	_, err = r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: &pb.Checkout{StoreId: bad, OrderAmount: twd(100)}}))
+	_, err = r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: oneStore(bad, twd(100))}))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("checkout.store_id：%v", err)
 	}

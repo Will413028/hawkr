@@ -134,15 +134,14 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 		/hawkr\.coupon\.v1alpha1\.CouponAppService\/ListMyVouchers\?/,
 	);
 	assert.equal(messageOf(fetchCalls[0]).pageSize, 1);
-	assert.equal(
-		messageOf(fetchCalls[0]).checkout &&
-			(messageOf(fetchCalls[0]).checkout as { storeId: string }).storeId,
-		"seller-1",
-	);
-	assert.deepEqual(
-		(messageOf(fetchCalls[0]).checkout as { orderAmount: unknown }).orderAmount,
-		{ currencyCode: "TWD", units: "9007199254740993" },
-	);
+	assert.deepEqual(messageOf(fetchCalls[0]).checkout, {
+		stores: [
+			{
+				storeId: "seller-1",
+				orderAmount: { currencyCode: "TWD", units: "9007199254740993" },
+			},
+		],
+	});
 	assert.equal(result.records[0].instanceId, "voucher-1");
 	assert.equal(result.records[0].templateId, "campaign-1");
 	assert.equal(result.records[0].name, "售後補償券");

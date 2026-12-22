@@ -5,13 +5,11 @@ package hawkr.coupon.v1alpha1;
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
 import "google/type/money.proto";
+import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 
 // CouponAppService 是登入帳號的優惠券。
 service CouponAppService {
-  // ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
-  // 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
-  // 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
   rpc ListMyVouchers(ListMyVouchersRequest) returns (ListMyVouchersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -153,10 +151,15 @@ message Voucher {
   optional google.type.Money estimated_discount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// Checkout 是結帳情境：哪一家店、訂單金額多少。
 message Checkout {
+  repeated CheckoutStoreAmount stores = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_items = 100
+  ];
+}
+
+message CheckoutStoreAmount {
   string store_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 至少 1。
   google.type.Money order_amount = 2 [(google.api.field_behavior) = REQUIRED];
 }
 

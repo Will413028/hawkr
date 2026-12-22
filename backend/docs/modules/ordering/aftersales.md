@@ -7,7 +7,7 @@
 ### 6.1 買家取消與賣家取消
 
 - 買家：`pending_payment` 與未出貨的 `paid`，不需原因（N6）；賣家：只限未出貨，必填原因，全額退款，沒有補償券（D13、D14）。兩者都寫一筆 `cancellations`，同 tx 完成訂單轉移、還庫存、還券，已付款的同 tx 入列 `ordering.submit_refund`（§6.4）。
-- 賣家停權、帳號刪除等系統取消走模組 API `CancelBySystem`（§8），`role = system`。
+- 系統取消（`role = system`）只有賣家停權（取消該店待付款的結帳群組）、付款逾時與逾期未出貨，都由 job 執行。帳號刪除不取消訂單：`accountdeletion` 等未結訂單結束才完成。
 
 ### 6.2 退貨（`return_requests`）
 
@@ -54,5 +54,5 @@
 | `ReturnRequested`、`ReturnApproved`、`ReturnRejected`、`ReturnShipped`、`ReturnReceiptConfirmed`（賣家確認或逾期視為收到，以 `auto` 欄區分，N9）、`ReturnLapsed`、`NotReceivedReported`、`NotReceivedApproved`、`NotReceivedRejected`、`AfterSaleWithdrawn` | 發布（in-tx） | 通知型別在步驟 11 開工時逐一裁決，建議：賣家可見的（申請、撤回、買家寄回）與買家可見的（同意、拒絕、確認收貨、逾期）都做 |
 | `RefundFinalized` | 發布（在 `RefundChanged` handler 的 tx 內，無持久化） | 退款終態後，由 `request_key` 前綴還原來源（§6.4） |
 | `payment.PaymentChanged`、`payment.RefundChanged`、`payment.AutoRefundCompleted` | 訂閱 | `PaymentChanged` 成功時轉 `paid`；`RefundChanged` 只用來發 `RefundFinalized`，不寫表 |
-| 賣家停權、帳號刪除事件（`accountsuspension`、`accountdeletion`） | 訂閱 | 觸發系統取消（確切事件名在步驟 8 對照 `modules.go` 與各模組 CARRYOVER 後定） |
+| `seller.StoreSuspended` | 訂閱 | 入列 `ordering.cancel_store_pending_orders`，原子取消該店待付款的結帳群組 |
 | 賣家工作區同步 | 發布 | 經 `notification.PublishSellerWorkspace`；B8a 到 B8b 之間不發售後轉移（invoice-retirement D5） |

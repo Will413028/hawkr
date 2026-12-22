@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 )
 
 type ProductCards interface {
@@ -88,13 +89,19 @@ func (v views) buyerViews(ctx context.Context, orders []modordering.Order) (map[
 	return out, nil
 }
 
-func toLines(o modordering.Order, images map[uuid.UUID]*commonpb.Image) ([]*pb.OrderLine, error) {
+var reviewStates = map[review.ItemState]pb.OrderLineReviewState{
+	review.ItemReviewable:    pb.OrderLineReviewState_ORDER_LINE_REVIEW_STATE_REVIEWABLE,
+	review.ItemReviewed:      pb.OrderLineReviewState_ORDER_LINE_REVIEW_STATE_REVIEWED,
+	review.ItemNotReviewable: pb.OrderLineReviewState_ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE,
+}
+
+func toLines(o modordering.Order, images map[uuid.UUID]*commonpb.Image, states map[uuid.UUID]review.ItemState) ([]*pb.OrderLine, error) {
 	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*pb.OrderLine, len(o.Items))
 	for i, line := range o.Items {
 		l := &pb.OrderLine{
 			Id: line.ID.String(), ProductTitle: line.ProductTitle, SkuName: line.SkuName, Quantity: line.Quantity, Unit: rpc.OptionalUnit(line.Unit),
-			LineTotal: amounts.Of(line.LineTotal),
+			LineTotal: amounts.Of(line.LineTotal), ReviewState: reviewStates[states[line.ID]],
 		}
 		if line.UnitPrice != nil {
 			l.UnitPrice = amounts.Of(*line.UnitPrice)

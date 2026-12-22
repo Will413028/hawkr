@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -27,6 +28,10 @@ type Module interface {
 	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
 	ShipOrder(ctx context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error)
 	ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error)
+}
+
+type ReviewStates interface {
+	ItemStates(ctx context.Context, buyerID int64, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
 }
 
 type ActingStores interface {
@@ -45,12 +50,16 @@ type App struct {
 	images    rpc.Images
 	delegated Delegated
 	views     views
+	reviews   ReviewStates
+
+	publishableKey string
 }
 
 var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingStores, images rpc.Images,
-	displays blocks.BuyerDisplays, products ProductCards, delegated Delegated, now func() time.Time) (*App, error) {
+	displays blocks.BuyerDisplays, products ProductCards, delegated Delegated, reviews ReviewStates, publishableKey string,
+	now func() time.Time) (*App, error) {
 	switch {
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 ordering 模組")
@@ -60,12 +69,13 @@ func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingSto
 		return nil, fmt.Errorf("httpapi/ordering：需要 StoreCards")
 	case stores == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要賣家的店家來源")
-	case displays == nil || products == nil || delegated == nil || now == nil:
-		return nil, fmt.Errorf("httpapi/ordering: needs buyer displays, product cards, delegation and a clock")
+	case displays == nil || products == nil || delegated == nil || reviews == nil || now == nil:
+		return nil, fmt.Errorf("httpapi/ordering: needs buyer displays, product cards, delegation, reviews and a clock")
 	}
 	return &App{
 		m: m, buyers: buyers, cards: cards, stores: stores, images: images, delegated: delegated,
-		views: views{images: images, products: products, buyers: displays, cards: cards, now: now},
+		views:   views{images: images, products: products, buyers: displays, cards: cards, now: now},
+		reviews: reviews, publishableKey: publishableKey,
 	}, nil
 }
 
@@ -127,6 +137,7 @@ func (h *App) PreviewCheckout(ctx context.Context, req *connect.Request[pb.Previ
 	if err != nil {
 		return nil, err
 	}
+	out.PaymentPublishableKey = h.publishableKey
 	return connect.NewResponse(out), nil
 }
 

@@ -17,7 +17,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import type { Carrier, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { Carrier, OrderCancellationReason, OrderCancellationRole, OrderSource, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
@@ -267,6 +267,15 @@ export type UiTextKey =
 	| "ordering.Carrier.CARRIER_OK_MART"
 	| "ordering.Carrier.CARRIER_OTHER"
 	| "ordering.Carrier.CARRIER_SEVEN_ELEVEN"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED"
+	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER"
+	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER"
+	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM"
+	| "ordering.OrderSource.ORDER_SOURCE_CATALOG"
+	| "ordering.OrderSource.ORDER_SOURCE_QUOTE"
 	| "ordering.OrderStatus.ORDER_STATUS_CANCELLED"
 	| "ordering.OrderStatus.ORDER_STATUS_COMPLETED"
 	| "ordering.OrderStatus.ORDER_STATUS_PAID"
@@ -1204,6 +1213,42 @@ const ORDERING_CARRIER: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function orderingCarrier(v: Carrier): UiMessage | undefined {
 	const key = ORDERING_CARRIER[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_ORDER_CANCELLATION_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT",
+	2: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED",
+	3: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED",
+	4: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE",
+};
+
+export function orderingOrderCancellationReason(v: OrderCancellationReason): UiMessage | undefined {
+	const key = ORDERING_ORDER_CANCELLATION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_ORDER_CANCELLATION_ROLE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER",
+	2: "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER",
+	3: "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM",
+};
+
+export function orderingOrderCancellationRole(v: OrderCancellationRole): UiMessage | undefined {
+	const key = ORDERING_ORDER_CANCELLATION_ROLE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_ORDER_SOURCE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.OrderSource.ORDER_SOURCE_CATALOG",
+	2: "ordering.OrderSource.ORDER_SOURCE_QUOTE",
+};
+
+export function orderingOrderSource(v: OrderSource): UiMessage | undefined {
+	const key = ORDERING_ORDER_SOURCE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

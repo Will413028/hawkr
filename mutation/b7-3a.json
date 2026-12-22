@@ -148,8 +148,8 @@
       "id": "checkout-list-skips-lock-checks",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/read/read.go",
-      "old": "\tdiscount, err := qualify.Fit(ctx, c, co.StoreID, co.OrderCurrency, co.OrderAmount)\n\tif err != nil {\n\t\treturn 0, false, rejection(err)\n\t}\n",
-      "new": "\tdiscount, err := qualify.Fit(ctx, c, co.StoreID, co.OrderCurrency, co.OrderAmount)\n\tif err != nil {\n\t\treturn 0, true, nil\n\t}\n",
+      "old": "co.shares())\n\tif err != nil {\n\t\treturn 0, false, rejection(err)\n\t}\n",
+      "new": "co.shares())\n\tif err != nil {\n\t\treturn 0, true, nil\n\t}\n",
       "test": "internal/modules/coupon ^TestListVouchersCheckoutUsesTheLockChecks$",
       "why": "結帳列表不套用店家範圍與門檻：列出鎖不了的券（validate 與 reserve 兩套規則，BD1、BD2），測試要紅。"
     },
@@ -175,7 +175,7 @@
       "id": "order-amount-above-max-not-validated",
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/app.go",
-      "old": " || orderAmount > coupon.MaxOrderAmount {",
+      "old": " || amount > coupon.MaxOrderAmount-total {",
       "new": " {",
       "test": "internal/httpapi/coupon ^TestListMyVouchersRejectsOrderAmountAboveTheMaximum$",
       "why": "超過上限的 order_amount 不在入口擋：結果依錢包有沒有券而不同、錯誤沒有欄位路徑，測試要紅。"

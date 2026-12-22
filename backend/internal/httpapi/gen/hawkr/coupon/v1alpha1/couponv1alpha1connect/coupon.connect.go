@@ -58,9 +58,6 @@ const (
 
 // CouponAppServiceClient is a client for the hawkr.coupon.v1alpha1.CouponAppService service.
 type CouponAppServiceClient interface {
-	// ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
-	// 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
-	// 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
 	ListMyVouchers(context.Context, *connect.Request[v1alpha1.ListMyVouchersRequest]) (*connect.Response[v1alpha1.ListMyVouchersResponse], error)
 	// ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
 	// store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
@@ -193,9 +190,6 @@ func (c *couponAppServiceClient) EndCampaign(ctx context.Context, req *connect.R
 // CouponAppServiceHandler is an implementation of the hawkr.coupon.v1alpha1.CouponAppService
 // service.
 type CouponAppServiceHandler interface {
-	// ListMyVouchers 列出呼叫者（買家）持有的券，新到舊。statuses 為空是全部狀態；到期的券仍是 AVAILABLE，以 expired 呈現。
-	// 帶 checkout 時是結帳情境：statuses 必須為空或只含 AVAILABLE，只回這筆訂單現在用得上的券（與鎖券同一組檢查：狀態、時間窗、店家停權、資格、店家範圍、門檻、折抵大於 0），
-	// 每張附 estimated_discount。page_token 只能用在同一組 statuses 與 checkout。
 	ListMyVouchers(context.Context, *connect.Request[v1alpha1.ListMyVouchersRequest]) (*connect.Response[v1alpha1.ListMyVouchersResponse], error)
 	// ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
 	// store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。

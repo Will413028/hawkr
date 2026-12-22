@@ -450,22 +450,18 @@ func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 			return err
 		}
 		replayed := in.LockKey != "" && heldBy(vrow, in.LockKey)
-		if !replayed {
+		var discount int64
+		var alloc []qualify.OrderDiscount
+		if replayed {
+			discount, alloc, err = qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)
+		} else {
 			if err := availability(ctx, vrow); err != nil {
 				return err
 			}
-			if err := s.d.Qualify.Check(ctx, c, in.BuyerID, s.d.Now()); err != nil {
-				return err
-			}
+			discount, alloc, err = s.d.Qualify.Offer(ctx, c, in.BuyerID, s.d.Now(), in.OrderCurrency, in.Orders)
 		}
-		discount, alloc, err := qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)
 		if err != nil {
 			return err
-		}
-		if !replayed {
-			if err := qualify.RequireDiscount(ctx, discount); err != nil {
-				return err
-			}
 		}
 		res = LockResult{Voucher: rows.Voucher(vrow), Discount: discount, Allocated: alloc, Replayed: replayed}
 		return nil
@@ -539,14 +535,8 @@ func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 		return s.replayedLockResult(ctx, q, vrow, c, in)
 	}
 	now := s.d.Now()
-	if err := s.d.Qualify.Check(ctx, c, in.BuyerID, now); err != nil {
-		return LockResult{}, err
-	}
-	discount, alloc, err := qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)
+	discount, alloc, err := s.d.Qualify.Offer(ctx, c, in.BuyerID, now, in.OrderCurrency, in.Orders)
 	if err != nil {
-		return LockResult{}, err
-	}
-	if err := qualify.RequireDiscount(ctx, discount); err != nil {
 		return LockResult{}, err
 	}
 	for _, a := range alloc {

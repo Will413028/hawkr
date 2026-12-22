@@ -60,10 +60,22 @@ func size(n int32) int {
 
 func rowLimit(want int) int32 { return int32(want + 1) } //nolint:gosec // want 最多 MaxPageSize
 
+type StoreAmount struct {
+	StoreID int64
+	Amount  int64
+}
+
 type Checkout struct {
-	StoreID       int64
 	OrderCurrency string
-	OrderAmount   int64
+	Stores        []StoreAmount
+}
+
+func (co Checkout) shares() []qualify.OrderShare {
+	out := make([]qualify.OrderShare, len(co.Stores))
+	for i, st := range co.Stores {
+		out[i] = qualify.OrderShare{StoreID: st.StoreID, Amount: st.Amount}
+	}
+	return out
 }
 
 type VoucherView struct {
@@ -200,14 +212,8 @@ func (s *Service) voucherOrderNos(ctx context.Context, q *store.Queries, vs []st
 }
 
 func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, buyerID int64, co Checkout, now time.Time) (int64, bool, error) {
-	if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
-		return 0, false, rejection(err)
-	}
-	discount, err := qualify.Fit(ctx, c, co.StoreID, co.OrderCurrency, co.OrderAmount)
+	discount, _, err := qualifier.Offer(ctx, c, buyerID, now, co.OrderCurrency, co.shares())
 	if err != nil {
-		return 0, false, rejection(err)
-	}
-	if err := qualify.RequireDiscount(ctx, discount); err != nil {
 		return 0, false, rejection(err)
 	}
 	return discount, true, nil

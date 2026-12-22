@@ -18,7 +18,7 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 模板狀態 `INACTIVE`＋`disabled_by_suspension`（停權停用、解除時精準還原） | 賣家停權時可逆地停用其活動 | 成立（停權期間不得領、鎖）；狀態欄位與事件訂閱不成立：停權狀態由 seller 擁有，可即時查詢 | 資格判定當下查店家狀態，不複製狀態 | 不沿用狀態與欄位（Will 2026-11-23，計畫 D8 修訂）：schema 沒有停權狀態；`qualify.Check` 對賣家發行的活動問 `StoreFacts` port，停權期間 Claim、Lock（含 Quote）回 `COUPON_STORE_SUSPENDED`，解除後自動恢復，平台（admin）活動不受影響。Redeem、Release 不查停權：已鎖的券照常完成（與 D5 一致）。組裝點由 `internal/app/coupon.go` 呼叫 seller 的 facts-only API，單次回傳狀態與推導停權（arch 允許 coupon→seller），B7-3 接線 |
 | `usage_limit_per_account`（存了沒有執行） | 每人領取上限 | 不成立：沒有執行邏輯、沒有 client 設定（BD16）；實際限制是 `(template, owner)` 唯一索引＝每人 1 張 | 每人上限用 UNIQUE 或條件式檢查 | 刪除欄位；每位買家每個活動至多一張，`vouchers_campaign_buyer_key`（已核銷與已作廢的也占名額） |
 | `total_issue_limit = -1` 表示無限，`issued_count` 在領取後遞增、回傳值被忽略 | 總量上限 | 成立；寫法不成立：BD4、BD5、BD14（`-1` 魔術值） | `UPDATE … SET issued = issued + 1 WHERE issued < limit`；無上限用 NULL | `total_limit` NULL＝無上限（上限至少 1，與「上限 0」分開）；`IncrementIssued` 條件式 UPDATE，回 0 列＝`ReasonIssueLimitReached`；`campaigns_issued_count_check` 當後備 |
-| 資格判定 `isEligible`（只在領券呼叫）與 `selectAvailableForBuyer`（列表的另一份等價 SQL） | 領取與使用時判斷買家是否符合 | 判斷成立；兩份實作不成立：BD1、BD2、BD11 | 資格只有一份判定，領取與套用都呼叫 | `qualify.Check`（狀態、時間窗、資格）＋`qualify.Fit`（店家範圍、門檻、折抵）；`Claim`、`Lock`、`Quote` 共用；列表（B7-3）不另寫第二份規則 |
+| 資格判定 `isEligible`（只在領券呼叫）與 `selectAvailableForBuyer`（列表的另一份等價 SQL） | 領取與使用時判斷買家是否符合 | 判斷成立；兩份實作不成立：BD1、BD2、BD11 | 資格只有一份判定，領取與套用都呼叫 | `qualify.Check`（狀態、時間窗、資格）＋`qualify.Allocate`（店家範圍、門檻、折抵）；`Claim`、`Lock`、`Quote` 共用；列表（B7-3）不另寫第二份規則 |
 | ALL 資格：買家註冊時間 ≤ 模板建立時間 | 防止新註冊帳號領取既有的全站券（推測的原意，Java 沒有文件） | 不成立：沒有文件說明原意；Java 在查不到註冊時間時兩條路徑行為相反（BD11） | 業界的全站券通常不看註冊時間，新客券另做一種 | 不沿用（Will 2026-11-23：ALL means all buyers）：`TargetAll` 一律符合，刪除 `Buyers` port 與註冊時間判定 |
 | MEMBER 資格：查 Java order 的 `GetBuyerMerchantSummary`，失敗回空集合 | 在該店有消費紀錄才符合 | 資格成立；降級不成立：BD28。「讀取方持有投影」不再成立：ordering 已在同一個程序與資料庫 | 向訂單擁有者查 | `qualify.Check` 問 coupon 的 `Spending` port，`internal/app` 接 `ordering.Reader.HasStoreSpending`；投影表與 consumer 刪除（ADR `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md`）；同一請求內同一買家與店家只查一次 |
 | DESIGNATED、COMPENSATION：`coupon_target_accounts`；`insertIgnore` 逐筆寫 | 資格名單 | 成立 | 名單表，批次寫入、冪等 | 保留表 `coupon_target_accounts`，`InsertTargetAccounts` 以 `unnest` 一次寫入；刪帳時清名單（BD19）由 `OnBuyerDeleted` |
@@ -36,8 +36,8 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 店家活動建立的存在、關閉與首次曝光 gate（D11 修訂） | 店家券不可在店家首次公開前建立；賣家建立另需拒絕已關閉店家 | 成立：D11 條件仍成立，重複檢查已由 B7-6a 收斂 | 在一個領域 gate 集中檢查必要事實，展示卡片不參與資格 | `qualify.RequireCampaignStore`；seller `CreateCampaign` 啟用關閉檢查，`IssueCompensation` 保留目前不檢查關閉的行為，買家領取重用存在與首次曝光檢查；admin 一般建立依 D15 僅平台活動，限店補償走 `IssueCompensation` |
 | 建立驗證 `validateTemplateParams`（CASH 要金額、PERCENT 1–99 與上限、start ≤ end）；沒有 CHECK | 規則自洽 | 成立；缺 CHECK 與折抵上限檢查不成立：BD31、BD32 | 輸入檢查加 schema CHECK 當後備 | `CampaignSpec.Validate` 與 CHECK 同一組條件，加上 CASH 折抵不得超過門檻（門檻 0 不套用，Will 2026-11-23）；FREE_SHIPPING 已於 Java V5 移除，不搬 |
 | `issuer_type`＋`issuer_account_id`＋`issuer_store_id`（V6 expand，CHECK 留給下一次 contract） | 區分 admin 與賣家發行 | 成立；沒有 CHECK 不成立：BD31 | 以 CHECK 保證互斥 | `issuer_type`＋`issuer_admin_id`＋`issuer_store_id`，`campaigns_issuer_check` 互斥；賣家活動 `store_id = issuer_store_id`（`campaigns_seller_scope_check`）；admin 身分用單體的 `admin_id`（BIGINT） |
-| 折抵計算 `calculateDiscount`（CASH：min；PERCENT：amount×percent/100 取上限） | 算折抵金額 | 成立 | 整數運算、金額為活動幣別的最小單位 | `model.Discount`；`Fit` 限制訂單金額 ≤ `MaxOrderAmount` 避免溢位；`Fit` 在門檻比較前先比訂單幣別與活動幣別，不符回 `COUPON_NOT_APPLICABLE_TO_STORE`，不換算（D21） |
-| 金額不帶幣別（`int64` 新台幣元，活動、訂單、折抵都隱含 TWD） | 表達金額 | 整數最小單位成立；隱含幣別不成立：平台已有幣別表（D17、D19） | 金額帶幣別；活動存一種幣別，不換算，訂單幣別不符就不適用（D21、簡報 P2 選項 A） | 對外契約改 `google.type.Money`；`coupon_campaigns.currency` 以 CHECK 限平台幣別表；賣家活動幣別必須等於店家幣別（`StoreFacts.Currency`），平台活動取自請求，補償券取店家幣別；折抵與門檻必須同一種幣別；`Fit` 比訂單幣別；legacy `couponserver` 以訂單店家的幣別補上（步驟 9 刪除）。賣家活動存的是店家幣別的副本：`stores.currency` 目前只在建店時寫入；新增整店換幣別的操作時，要一併處理該店未結束的活動。client 顯示仍是既有的單一幣別字樣，第二種幣別進幣別表時與 catalog、procurement 一起改成依幣別格式化 |
+| 折抵計算 `calculateDiscount`（CASH：min；PERCENT：amount×percent/100 取上限） | 算折抵金額 | 成立 | 整數運算、金額為活動幣別的最小單位 | `model.Discount`；`Allocate` 限制各店與合計金額 ≤ `MaxOrderAmount` 避免溢位；`Allocate` 在門檻比較前先比訂單幣別與活動幣別，不符回 `COUPON_NOT_APPLICABLE_TO_STORE`，不換算（D21） |
+| 金額不帶幣別（`int64` 新台幣元，活動、訂單、折抵都隱含 TWD） | 表達金額 | 整數最小單位成立；隱含幣別不成立：平台已有幣別表（D17、D19） | 金額帶幣別；活動存一種幣別，不換算，訂單幣別不符就不適用（D21、簡報 P2 選項 A） | 對外契約改 `google.type.Money`；`coupon_campaigns.currency` 以 CHECK 限平台幣別表；賣家活動幣別必須等於店家幣別（`StoreFacts.Currency`），平台活動取自請求，補償券取店家幣別；折抵與門檻必須同一種幣別；`Allocate` 比訂單幣別；legacy `couponserver` 以訂單店家的幣別補上（步驟 9 刪除）。賣家活動存的是店家幣別的副本：`stores.currency` 目前只在建店時寫入；新增整店換幣別的操作時，要一併處理該店未結束的活動。client 顯示仍是既有的單一幣別字樣，第二種幣別進幣別表時與 catalog、procurement 一起改成依幣別格式化 |
 | `coupon_redemption_logs`：寫入失敗吞掉（BD7）、`instance_id`／`template_id` 未知寫 0、`trace_id`／`request_id` 恆空、`detail VARCHAR(500)` | 稽核 | 稽核成立；寫法不成立：BD7、BD23、BD30 | 稽核與操作同一個 transaction | `coupon_redemption_logs`：同 transaction 寫入、失敗整筆失敗；未知的欄位用 NULL；沒有 trace 欄；理由 ≤ 255 字元；action 的值域有 CHECK |
 | Redis 模板快取 `coupon:tpl:*`、`coupon:avail:*` | 降低讀取延遲 | 不成立：同進程直接查 DB；快取失效不完整且有死 key（BD29、BD30） | 沒有量測前不加快取 | 刪除 |
 | `LocalDateTime` 讀寫 `TIMESTAMPTZ`、JVM 預設時區的 cron | 時間比較正確 | 不成立：BD26 | UTC、`timestamptz`、注入時鐘 | 全 `timestamptz`；模組不呼叫 `time.Now()`，用 `Deps.Now`；比較都在 Go 以同一個 `now` |
@@ -56,7 +56,7 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 |---|---|---|---|---|
 | 認證與身分：`GrpcAuthContext.requireAccountType`、`parseLong` 吞格式錯誤（BD14、BD24） | 只有對的角色與帳號能呼叫 | 成立；吞錯誤不成立 | Connect 入口依 session 取身分，非法值回 InvalidArgument | B7-3a 完成：Connect 入口依 session 取買家（`CurrentBuyerID`）或店家（`seller.ActingStore`，能力由 `httpapi/coupon` 的宣告表決定：建立 CAP_MARKETING，列表、明細、結束活動 CAP_CONTENT_CONTRACT：停權的店家要能找出活動 ID 並結束它，同 social 的讀取宣告）；ID 格式錯誤回 invalid_argument 並指出欄位（`rpc.ParseID`、`ParseUUID`），不吞成 0；核心的輸入都是已解析的型別，核心自己檢查正數與長度（`Invalid`） |
 | 錯誤：envelope `code`＋`GrpcResponseCode` 7xxx，兩種契約並存（BD22） | client 區分失敗原因 | 不成立：兩種契約並存 | 分類錯誤加 `ErrorInfo.reason`（ADR api-error-model） | 核心回 `apperr` 分類加 `model.Reason`；B7-3a 完成：對外的 `ErrorReason` 與 CodeMeta 錯誤碼去向見下方「CodeMeta 值域與錯誤碼的去向」；錯誤句子依請求語系產生，`LocalizedMessage.locale` 取錯誤實際的語系（`apperr.Error.Locale()`，測試 `TestErrorLocaleFollowsTheRequestLocale`） |
-| 分頁：SQL 取一頁後在記憶體過濾，`total` 是該頁筆數（BD12） | 列表分頁與總數正確 | 不成立 | keyset 或 SQL 內分頁 | B7-3a 完成：`internal/read` 的 keyset（`created_at`、`id` 由新到舊），分頁與狀態篩選都在 SQL 內，page token 綁住篩選；結帳與可領列表需要 `qualify` 判定的，批次取出後在 Go 以同一個 `Check`／`Fit` 過濾直到湊滿一頁；契約沒有總數（AIP-158，沒有畫面需要） |
+| 分頁：SQL 取一頁後在記憶體過濾，`total` 是該頁筆數（BD12） | 列表分頁與總數正確 | 不成立 | keyset 或 SQL 內分頁 | B7-3a 完成：`internal/read` 的 keyset（`created_at`、`id` 由新到舊），分頁與狀態篩選都在 SQL 內，page token 綁住篩選；結帳與可領列表需要 `qualify` 判定的，批次取出後在 Go 以同一個 `Offer` 過濾直到湊滿一頁；契約沒有總數（AIP-158，沒有畫面需要） |
 | 下游呼叫的逾時與重試：10 秒 deadline、失敗回降級值 | 外部呼叫有界 | 不成立：BD28 | 同進程呼叫，失敗即失敗 | 沒有外部呼叫；port 由組裝點提供，錯誤原樣回傳 |
 
 ## CodeMeta 值域與錯誤碼的去向（B7-3a）
@@ -95,7 +95,7 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 - 賣家第 5 支 `ListBuyerCouponsForSeller` 沒有做：計畫的 BD33 與 D6 判為刪除（沒有消費端、對 production 資料永遠不命中），派工的「8 支」與它牴觸，已回報。
 - 「無發放上限」與「上限 0」：`optional int32 total_issue_limit`，不設是無上限、設了至少 1，0 回 invalid_argument（`TestCreateCampaignDistinguishesNoLimitFromZero`、`TestSellerCampaignWireKeepsNoLimitUnset`）。
 - 列表的過濾在 SQL：可領列表排除時間窗外與別人的 DESIGNATED，停權狀態在一個請求內每家店只問 `StoreFacts` 一次（`qualify.PerRequest`）；`SellerCampaign.expired` 由模組的時鐘算。port 讀取失敗仍讓整個請求失敗。
-- 結帳可用的券是 `ListMyVouchers` 帶 `checkout`（店家、訂單金額）：只回現在鎖得住的券（與 `Lock` 同一組檢查），附 `estimated_discount`；沒有另開 RPC。
+- 結帳可用的券是 `ListMyVouchers` 帶 `checkout`（各店訂單金額）：只回現在鎖得住的券（與 `Lock` 同一組檢查），附 `estimated_discount`；沒有另開 RPC。
 
 ## 公司時期未完成項
 

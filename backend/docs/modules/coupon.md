@@ -23,3 +23,11 @@
 
 - `ALL` 是所有買家；`DESIGNATED` 與補償券是指定名單內的買家。
 - `MEMBER` 只限店家活動：買家在該店至少有一張已完成且未全額退款的訂單（「未收到」已同意視為全額退款）。領券與鎖券都當下向 ordering 查，不存複本，定義在 `backend/docs/modules/ordering/contract.md`。
+
+## 5. 列出持有的券（`ListMyVouchers`）
+
+- 只列呼叫者（買家）持有的券，新到舊。`statuses` 為空是全部狀態；到期的券仍是 `AVAILABLE`，以 `expired` 呈現。`page_size` 預設 20、上限 100，負數回 `INVALID_ARGUMENT`。
+- 帶 `checkout` 是結帳情境：`statuses` 必須為空或只含 `AVAILABLE`。`checkout.stores` 是各店的訂單金額（商品小計），1 到 100 筆（與結帳的店數上限相同），`store_id` 不重複，幣別一致，每筆大於 0 且各店合計不超過金額上限；違反回 `INVALID_ARGUMENT`，欄位是 `checkout.stores` 或 `checkout.stores[i].store_id`／`.order_amount`。
+- 結帳情境只回現在用得上的券，判定與結帳預覽、鎖券是同一份：狀態、時間窗、店家停權、資格、店家範圍、幣別、門檻、折抵大於 0。店家券只看清單裡該店的金額（清單沒有該店就不回）；平台券以各店合計判定。
+- 每張附 `estimated_discount`：店家券是該店的折抵，平台券是整次結帳的折抵總額（各店分攤前）。
+- `page_token` 只能用在同一組 `statuses` 與 `checkout`；`checkout` 以整份清單綁定，與順序無關。

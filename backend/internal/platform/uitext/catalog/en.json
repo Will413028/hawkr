@@ -354,6 +354,33 @@
     "ordering.Carrier.CARRIER_SEVEN_ELEVEN": {
       "message": "7-ELEVEN pickup"
     },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": {
+      "message": "Cancelled with another order from the same checkout"
+    },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": {
+      "message": "Seller did not ship in time"
+    },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": {
+      "message": "Payment not completed in time"
+    },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": {
+      "message": "Seller suspended"
+    },
+    "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": {
+      "message": "Buyer"
+    },
+    "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER": {
+      "message": "Seller"
+    },
+    "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": {
+      "message": "System"
+    },
+    "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
+      "message": "Product"
+    },
+    "ordering.OrderSource.ORDER_SOURCE_QUOTE": {
+      "message": "Quote request"
+    },
     "ordering.OrderStatus.ORDER_STATUS_CANCELLED": {
       "message": "Cancelled"
     },

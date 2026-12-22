@@ -282,7 +282,7 @@ func (d *connectDriver) ListMyCoupons(ctx context.Context, c ch.Caller, q ListQu
 
 func (d *connectDriver) ListAvailable(ctx context.Context, c ch.Caller, q AvailableQuery) (AvailableList, error) {
 	client := d.clients[c]
-	co := &pb.Checkout{StoreId: q.StoreID, OrderAmount: twd(q.OrderAmount)}
+	co := &pb.Checkout{Stores: []*pb.CheckoutStoreAmount{{StoreId: q.StoreID, OrderAmount: twd(q.OrderAmount)}}}
 	var all []AvailableCoupon
 	for token := ""; ; {
 		res, err := client.ListMyVouchers(ctx, connect.NewRequest(&pb.ListMyVouchersRequest{PageSize: int32(max(q.Page.Size, 1)), PageToken: token, Checkout: co})) //nolint:gosec // 情境的頁大小很小

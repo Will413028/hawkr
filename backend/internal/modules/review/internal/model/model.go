@@ -81,6 +81,21 @@ type OrderItem struct {
 	Price       int64
 }
 
+type ItemState string
+
+const (
+	ItemReviewable    ItemState = "REVIEWABLE"
+	ItemReviewed      ItemState = "REVIEWED"
+	ItemNotReviewable ItemState = "NOT_REVIEWABLE"
+)
+
+type StateCandidate struct {
+	OrderItemID uuid.UUID
+	OrderStatus string
+	CompletedAt time.Time
+	ProductID   uuid.UUID
+}
+
 type Orders interface {
 	OrderForReview(ctx context.Context, orderNo string) (OrderForReview, error)
 }

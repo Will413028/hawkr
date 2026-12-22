@@ -205,6 +205,58 @@ func (OrderSource) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{2}
 }
 
+type OrderLineReviewState int32
+
+const (
+	OrderLineReviewState_ORDER_LINE_REVIEW_STATE_UNSPECIFIED    OrderLineReviewState = 0
+	OrderLineReviewState_ORDER_LINE_REVIEW_STATE_REVIEWABLE     OrderLineReviewState = 1
+	OrderLineReviewState_ORDER_LINE_REVIEW_STATE_REVIEWED       OrderLineReviewState = 2
+	OrderLineReviewState_ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE OrderLineReviewState = 3
+)
+
+// Enum value maps for OrderLineReviewState.
+var (
+	OrderLineReviewState_name = map[int32]string{
+		0: "ORDER_LINE_REVIEW_STATE_UNSPECIFIED",
+		1: "ORDER_LINE_REVIEW_STATE_REVIEWABLE",
+		2: "ORDER_LINE_REVIEW_STATE_REVIEWED",
+		3: "ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE",
+	}
+	OrderLineReviewState_value = map[string]int32{
+		"ORDER_LINE_REVIEW_STATE_UNSPECIFIED":    0,
+		"ORDER_LINE_REVIEW_STATE_REVIEWABLE":     1,
+		"ORDER_LINE_REVIEW_STATE_REVIEWED":       2,
+		"ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE": 3,
+	}
+)
+
+func (x OrderLineReviewState) Enum() *OrderLineReviewState {
+	p := new(OrderLineReviewState)
+	*p = x
+	return p
+}
+
+func (x OrderLineReviewState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderLineReviewState) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[3].Descriptor()
+}
+
+func (OrderLineReviewState) Type() protoreflect.EnumType {
+	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[3]
+}
+
+func (x OrderLineReviewState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderLineReviewState.Descriptor instead.
+func (OrderLineReviewState) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{3}
+}
+
 type OrderCancellationRole int32
 
 const (
@@ -241,11 +293,11 @@ func (x OrderCancellationRole) String() string {
 }
 
 func (OrderCancellationRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[3].Descriptor()
+	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[4].Descriptor()
 }
 
 func (OrderCancellationRole) Type() protoreflect.EnumType {
-	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[3]
+	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[4]
 }
 
 func (x OrderCancellationRole) Number() protoreflect.EnumNumber {
@@ -254,7 +306,7 @@ func (x OrderCancellationRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderCancellationRole.Descriptor instead.
 func (OrderCancellationRole) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{3}
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{4}
 }
 
 type OrderCancellationReason int32
@@ -296,11 +348,11 @@ func (x OrderCancellationReason) String() string {
 }
 
 func (OrderCancellationReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[4].Descriptor()
+	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[5].Descriptor()
 }
 
 func (OrderCancellationReason) Type() protoreflect.EnumType {
-	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[4]
+	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[5]
 }
 
 func (x OrderCancellationReason) Number() protoreflect.EnumNumber {
@@ -309,7 +361,7 @@ func (x OrderCancellationReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderCancellationReason.Descriptor instead.
 func (OrderCancellationReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{4}
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{5}
 }
 
 type CheckoutItemInput struct {
@@ -561,14 +613,15 @@ func (x *PreviewCheckoutRequest) GetVoucherId() string {
 }
 
 type PreviewCheckoutResponse struct {
-	state            protoimpl.MessageState  `protogen:"open.v1"`
-	Stores           []*CheckoutStorePreview `protobuf:"bytes,1,rep,name=stores,proto3" json:"stores,omitempty"`
-	ItemsSubtotal    *money.Money            `protobuf:"bytes,2,opt,name=items_subtotal,json=itemsSubtotal,proto3" json:"items_subtotal,omitempty"`
-	ShippingFeeTotal *money.Money            `protobuf:"bytes,3,opt,name=shipping_fee_total,json=shippingFeeTotal,proto3" json:"shipping_fee_total,omitempty"`
-	DiscountTotal    *money.Money            `protobuf:"bytes,4,opt,name=discount_total,json=discountTotal,proto3" json:"discount_total,omitempty"`
-	PayableTotal     *money.Money            `protobuf:"bytes,5,opt,name=payable_total,json=payableTotal,proto3" json:"payable_total,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state                 protoimpl.MessageState  `protogen:"open.v1"`
+	Stores                []*CheckoutStorePreview `protobuf:"bytes,1,rep,name=stores,proto3" json:"stores,omitempty"`
+	ItemsSubtotal         *money.Money            `protobuf:"bytes,2,opt,name=items_subtotal,json=itemsSubtotal,proto3" json:"items_subtotal,omitempty"`
+	ShippingFeeTotal      *money.Money            `protobuf:"bytes,3,opt,name=shipping_fee_total,json=shippingFeeTotal,proto3" json:"shipping_fee_total,omitempty"`
+	DiscountTotal         *money.Money            `protobuf:"bytes,4,opt,name=discount_total,json=discountTotal,proto3" json:"discount_total,omitempty"`
+	PayableTotal          *money.Money            `protobuf:"bytes,5,opt,name=payable_total,json=payableTotal,proto3" json:"payable_total,omitempty"`
+	PaymentPublishableKey string                  `protobuf:"bytes,6,opt,name=payment_publishable_key,json=paymentPublishableKey,proto3" json:"payment_publishable_key,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *PreviewCheckoutResponse) Reset() {
@@ -634,6 +687,13 @@ func (x *PreviewCheckoutResponse) GetPayableTotal() *money.Money {
 		return x.PayableTotal
 	}
 	return nil
+}
+
+func (x *PreviewCheckoutResponse) GetPaymentPublishableKey() string {
+	if x != nil {
+		return x.PaymentPublishableKey
+	}
+	return ""
 }
 
 type CheckoutStorePreview struct {
@@ -1448,6 +1508,7 @@ type OrderLine struct {
 	Unit          *v1alpha1.Unit         `protobuf:"varint,8,opt,name=unit,proto3,enum=hawkr.common.v1alpha1.Unit,oneof" json:"unit,omitempty"`
 	UnitPrice     *money.Money           `protobuf:"bytes,9,opt,name=unit_price,json=unitPrice,proto3" json:"unit_price,omitempty"`
 	LineTotal     *money.Money           `protobuf:"bytes,10,opt,name=line_total,json=lineTotal,proto3" json:"line_total,omitempty"`
+	ReviewState   OrderLineReviewState   `protobuf:"varint,11,opt,name=review_state,json=reviewState,proto3,enum=hawkr.ordering.v1alpha1.OrderLineReviewState" json:"review_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1550,6 +1611,13 @@ func (x *OrderLine) GetLineTotal() *money.Money {
 		return x.LineTotal
 	}
 	return nil
+}
+
+func (x *OrderLine) GetReviewState() OrderLineReviewState {
+	if x != nil {
+		return x.ReviewState
+	}
+	return OrderLineReviewState_ORDER_LINE_REVIEW_STATE_UNSPECIFIED
 }
 
 type OrderRecipient struct {
@@ -1992,6 +2060,7 @@ type BuyerOrderListItem struct {
 	Lines         []*OrderLine           `protobuf:"bytes,4,rep,name=lines,proto3" json:"lines,omitempty"`
 	PayableAmount *money.Money           `protobuf:"bytes,5,opt,name=payable_amount,json=payableAmount,proto3" json:"payable_amount,omitempty"`
 	PlacedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	PaymentDueAt  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=payment_due_at,json=paymentDueAt,proto3" json:"payment_due_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2064,6 +2133,13 @@ func (x *BuyerOrderListItem) GetPayableAmount() *money.Money {
 func (x *BuyerOrderListItem) GetPlacedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.PlacedAt
+	}
+	return nil
+}
+
+func (x *BuyerOrderListItem) GetPaymentDueAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PaymentDueAt
 	}
 	return nil
 }
@@ -2217,6 +2293,7 @@ type SellerOrderListItem struct {
 	Lines         []*OrderLine           `protobuf:"bytes,5,rep,name=lines,proto3" json:"lines,omitempty"`
 	PayableAmount *money.Money           `protobuf:"bytes,6,opt,name=payable_amount,json=payableAmount,proto3" json:"payable_amount,omitempty"`
 	PlacedAt      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	HandlingDueAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=handling_due_at,json=handlingDueAt,proto3" json:"handling_due_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2296,6 +2373,13 @@ func (x *SellerOrderListItem) GetPayableAmount() *money.Money {
 func (x *SellerOrderListItem) GetPlacedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.PlacedAt
+	}
+	return nil
+}
+
+func (x *SellerOrderListItem) GetHandlingDueAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.HandlingDueAt
 	}
 	return nil
 }
@@ -3207,13 +3291,14 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\vdestination\x18\x02 \x01(\v2$.hawkr.common.v1alpha1.PostalAddressB\x03\xe0A\x02R\vdestination\x12i\n" +
 	"\x10store_selections\x18\x03 \x03(\v26.hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelectionB\x06\x92\xb5\x18\x02\bdR\x0fstoreSelections\x12\x1d\n" +
 	"\n" +
-	"voucher_id\x18\x04 \x01(\tR\tvoucherId\"\xea\x02\n" +
+	"voucher_id\x18\x04 \x01(\tR\tvoucherId\"\xa7\x03\n" +
 	"\x17PreviewCheckoutResponse\x12J\n" +
 	"\x06stores\x18\x01 \x03(\v2-.hawkr.ordering.v1alpha1.CheckoutStorePreviewB\x03\xe0A\x03R\x06stores\x12>\n" +
 	"\x0eitems_subtotal\x18\x02 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\ritemsSubtotal\x12E\n" +
 	"\x12shipping_fee_total\x18\x03 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x10shippingFeeTotal\x12>\n" +
 	"\x0ediscount_total\x18\x04 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rdiscountTotal\x12<\n" +
-	"\rpayable_total\x18\x05 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\fpayableTotal\"\xf1\x04\n" +
+	"\rpayable_total\x18\x05 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\fpayableTotal\x12;\n" +
+	"\x17payment_publishable_key\x18\x06 \x01(\tB\x03\xe0A\x03R\x15paymentPublishableKey\"\xf1\x04\n" +
 	"\x14CheckoutStorePreview\x12;\n" +
 	"\x05store\x18\x01 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12G\n" +
 	"\x05items\x18\x02 \x03(\v2,.hawkr.ordering.v1alpha1.CheckoutItemPreviewB\x03\xe0A\x03R\x05items\x12>\n" +
@@ -3287,7 +3372,7 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12Q\n" +
 	"\x14receipt_confirmed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x12receiptConfirmedAt\x12K\n" +
-	"\x11completion_due_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fcompletionDueAt\"\xb8\x03\n" +
+	"\x11completion_due_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fcompletionDueAt\"\x8f\x04\n" +
 	"\tOrderLine\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12\"\n" +
 	"\n" +
@@ -3302,7 +3387,8 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"unit_price\x18\t \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\tunitPrice\x126\n" +
 	"\n" +
 	"line_total\x18\n" +
-	" \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\tlineTotalB\a\n" +
+	" \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\tlineTotal\x12U\n" +
+	"\freview_state\x18\v \x01(\x0e2-.hawkr.ordering.v1alpha1.OrderLineReviewStateB\x03\xe0A\x03R\vreviewStateB\a\n" +
 	"\x05_unit\"\x89\x01\n" +
 	"\x0eOrderRecipient\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x03R\x04name\x12\x19\n" +
@@ -3340,14 +3426,15 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"OrderBuyer\x12\x1e\n" +
 	"\bbuyer_id\x18\x01 \x01(\tB\x03\xe0A\x03R\abuyerId\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12\x1d\n" +
-	"\adeleted\x18\x03 \x01(\bB\x03\xe0A\x03R\adeleted\"\xf1\x02\n" +
+	"\adeleted\x18\x03 \x01(\bB\x03\xe0A\x03R\adeleted\"\xb8\x03\n" +
 	"\x12BuyerOrderListItem\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12;\n" +
 	"\x05store\x18\x03 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12=\n" +
 	"\x05lines\x18\x04 \x03(\v2\".hawkr.ordering.v1alpha1.OrderLineB\x03\xe0A\x03R\x05lines\x12>\n" +
 	"\x0epayable_amount\x18\x05 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\x12<\n" +
-	"\tplaced_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\"\xae\x06\n" +
+	"\tplaced_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\x12E\n" +
+	"\x0epayment_due_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\fpaymentDueAt\"\xae\x06\n" +
 	"\n" +
 	"BuyerOrder\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
@@ -3364,7 +3451,7 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	" \x01(\x05B\x03\xe0A\x03R\fhandlingDays\x12I\n" +
 	"\tshipments\x18\v \x03(\v2&.hawkr.ordering.v1alpha1.OrderShipmentB\x03\xe0A\x03R\tshipments\x12S\n" +
 	"\fcancellation\x18\f \x01(\v2*.hawkr.ordering.v1alpha1.OrderCancellationB\x03\xe0A\x03R\fcancellation\x12G\n" +
-	"\btimeline\x18\r \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\xc1\x03\n" +
+	"\btimeline\x18\r \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\x8a\x04\n" +
 	"\x13SellerOrderListItem\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12>\n" +
@@ -3372,7 +3459,8 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\trecipient\x18\x04 \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient\x12=\n" +
 	"\x05lines\x18\x05 \x03(\v2\".hawkr.ordering.v1alpha1.OrderLineB\x03\xe0A\x03R\x05lines\x12>\n" +
 	"\x0epayable_amount\x18\x06 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\x12<\n" +
-	"\tplaced_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\"\xb2\x06\n" +
+	"\tplaced_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\x12G\n" +
+	"\x0fhandling_due_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\rhandlingDueAt\"\xb2\x06\n" +
 	"\vSellerOrder\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12A\n" +
@@ -3463,7 +3551,12 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\vOrderSource\x12\x1c\n" +
 	"\x18ORDER_SOURCE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14ORDER_SOURCE_CATALOG\x10\x01\x12\x16\n" +
-	"\x12ORDER_SOURCE_QUOTE\x10\x02*\xab\x01\n" +
+	"\x12ORDER_SOURCE_QUOTE\x10\x02*\xb9\x01\n" +
+	"\x14OrderLineReviewState\x12'\n" +
+	"#ORDER_LINE_REVIEW_STATE_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"ORDER_LINE_REVIEW_STATE_REVIEWABLE\x10\x01\x12$\n" +
+	" ORDER_LINE_REVIEW_STATE_REVIEWED\x10\x02\x12*\n" +
+	"&ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE\x10\x03*\xab\x01\n" +
 	"\x15OrderCancellationRole\x12'\n" +
 	"#ORDER_CANCELLATION_ROLE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dORDER_CANCELLATION_ROLE_BUYER\x10\x01\x12\"\n" +
@@ -3503,189 +3596,193 @@ func file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP() []byte {
 	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescData
 }
 
-var file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_hawkr_ordering_v1alpha1_ordering_proto_goTypes = []any{
 	(Carrier)(0),                               // 0: hawkr.ordering.v1alpha1.Carrier
 	(OrderStatus)(0),                           // 1: hawkr.ordering.v1alpha1.OrderStatus
 	(OrderSource)(0),                           // 2: hawkr.ordering.v1alpha1.OrderSource
-	(OrderCancellationRole)(0),                 // 3: hawkr.ordering.v1alpha1.OrderCancellationRole
-	(OrderCancellationReason)(0),               // 4: hawkr.ordering.v1alpha1.OrderCancellationReason
-	(*CheckoutItemInput)(nil),                  // 5: hawkr.ordering.v1alpha1.CheckoutItemInput
-	(*PreviewCheckoutStoreSelection)(nil),      // 6: hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
-	(*CheckoutStoreSelectionInput)(nil),        // 7: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
-	(*PreviewCheckoutRequest)(nil),             // 8: hawkr.ordering.v1alpha1.PreviewCheckoutRequest
-	(*PreviewCheckoutResponse)(nil),            // 9: hawkr.ordering.v1alpha1.PreviewCheckoutResponse
-	(*CheckoutStorePreview)(nil),               // 10: hawkr.ordering.v1alpha1.CheckoutStorePreview
-	(*CheckoutItemPreview)(nil),                // 11: hawkr.ordering.v1alpha1.CheckoutItemPreview
-	(*CheckoutShippingOption)(nil),             // 12: hawkr.ordering.v1alpha1.CheckoutShippingOption
-	(*ConfirmCheckoutRequest)(nil),             // 13: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
-	(*ConfirmCheckoutResponse)(nil),            // 14: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
-	(*CheckoutCreatedOrder)(nil),               // 15: hawkr.ordering.v1alpha1.CheckoutCreatedOrder
-	(*ShipOrderRequest)(nil),                   // 16: hawkr.ordering.v1alpha1.ShipOrderRequest
-	(*ShipOrderResponse)(nil),                  // 17: hawkr.ordering.v1alpha1.ShipOrderResponse
-	(*ConfirmReceiptRequest)(nil),              // 18: hawkr.ordering.v1alpha1.ConfirmReceiptRequest
-	(*ConfirmReceiptResponse)(nil),             // 19: hawkr.ordering.v1alpha1.ConfirmReceiptResponse
-	(*OrderLine)(nil),                          // 20: hawkr.ordering.v1alpha1.OrderLine
-	(*OrderRecipient)(nil),                     // 21: hawkr.ordering.v1alpha1.OrderRecipient
-	(*OrderShipment)(nil),                      // 22: hawkr.ordering.v1alpha1.OrderShipment
-	(*OrderCancellation)(nil),                  // 23: hawkr.ordering.v1alpha1.OrderCancellation
-	(*OrderTimeline)(nil),                      // 24: hawkr.ordering.v1alpha1.OrderTimeline
-	(*OrderAmounts)(nil),                       // 25: hawkr.ordering.v1alpha1.OrderAmounts
-	(*OrderBuyer)(nil),                         // 26: hawkr.ordering.v1alpha1.OrderBuyer
-	(*BuyerOrderListItem)(nil),                 // 27: hawkr.ordering.v1alpha1.BuyerOrderListItem
-	(*BuyerOrder)(nil),                         // 28: hawkr.ordering.v1alpha1.BuyerOrder
-	(*SellerOrderListItem)(nil),                // 29: hawkr.ordering.v1alpha1.SellerOrderListItem
-	(*SellerOrder)(nil),                        // 30: hawkr.ordering.v1alpha1.SellerOrder
-	(*ListOrdersRequest)(nil),                  // 31: hawkr.ordering.v1alpha1.ListOrdersRequest
-	(*ListOrdersResponse)(nil),                 // 32: hawkr.ordering.v1alpha1.ListOrdersResponse
-	(*GetOrderRequest)(nil),                    // 33: hawkr.ordering.v1alpha1.GetOrderRequest
-	(*GetOrderResponse)(nil),                   // 34: hawkr.ordering.v1alpha1.GetOrderResponse
-	(*GetOrderStatusCountsRequest)(nil),        // 35: hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
-	(*GetOrderStatusCountsResponse)(nil),       // 36: hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
-	(*ListSellerOrdersRequest)(nil),            // 37: hawkr.ordering.v1alpha1.ListSellerOrdersRequest
-	(*ListSellerOrdersResponse)(nil),           // 38: hawkr.ordering.v1alpha1.ListSellerOrdersResponse
-	(*GetSellerOrderRequest)(nil),              // 39: hawkr.ordering.v1alpha1.GetSellerOrderRequest
-	(*GetSellerOrderResponse)(nil),             // 40: hawkr.ordering.v1alpha1.GetSellerOrderResponse
-	(*GetSellerOrderStatusCountsRequest)(nil),  // 41: hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
-	(*GetSellerOrderStatusCountsResponse)(nil), // 42: hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
-	(*RevealRecipientContactRequest)(nil),      // 43: hawkr.ordering.v1alpha1.RevealRecipientContactRequest
-	(*RevealRecipientContactResponse)(nil),     // 44: hawkr.ordering.v1alpha1.RevealRecipientContactResponse
-	(*money.Money)(nil),                        // 45: google.type.Money
-	(*v1alpha1.PostalAddress)(nil),             // 46: hawkr.common.v1alpha1.PostalAddress
-	(*v1alpha1.StoreCard)(nil),                 // 47: hawkr.common.v1alpha1.StoreCard
-	(*v1alpha1.Image)(nil),                     // 48: hawkr.common.v1alpha1.Image
-	(*timestamppb.Timestamp)(nil),              // 49: google.protobuf.Timestamp
-	(v1alpha1.Unit)(0),                         // 50: hawkr.common.v1alpha1.Unit
+	(OrderLineReviewState)(0),                  // 3: hawkr.ordering.v1alpha1.OrderLineReviewState
+	(OrderCancellationRole)(0),                 // 4: hawkr.ordering.v1alpha1.OrderCancellationRole
+	(OrderCancellationReason)(0),               // 5: hawkr.ordering.v1alpha1.OrderCancellationReason
+	(*CheckoutItemInput)(nil),                  // 6: hawkr.ordering.v1alpha1.CheckoutItemInput
+	(*PreviewCheckoutStoreSelection)(nil),      // 7: hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
+	(*CheckoutStoreSelectionInput)(nil),        // 8: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
+	(*PreviewCheckoutRequest)(nil),             // 9: hawkr.ordering.v1alpha1.PreviewCheckoutRequest
+	(*PreviewCheckoutResponse)(nil),            // 10: hawkr.ordering.v1alpha1.PreviewCheckoutResponse
+	(*CheckoutStorePreview)(nil),               // 11: hawkr.ordering.v1alpha1.CheckoutStorePreview
+	(*CheckoutItemPreview)(nil),                // 12: hawkr.ordering.v1alpha1.CheckoutItemPreview
+	(*CheckoutShippingOption)(nil),             // 13: hawkr.ordering.v1alpha1.CheckoutShippingOption
+	(*ConfirmCheckoutRequest)(nil),             // 14: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
+	(*ConfirmCheckoutResponse)(nil),            // 15: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
+	(*CheckoutCreatedOrder)(nil),               // 16: hawkr.ordering.v1alpha1.CheckoutCreatedOrder
+	(*ShipOrderRequest)(nil),                   // 17: hawkr.ordering.v1alpha1.ShipOrderRequest
+	(*ShipOrderResponse)(nil),                  // 18: hawkr.ordering.v1alpha1.ShipOrderResponse
+	(*ConfirmReceiptRequest)(nil),              // 19: hawkr.ordering.v1alpha1.ConfirmReceiptRequest
+	(*ConfirmReceiptResponse)(nil),             // 20: hawkr.ordering.v1alpha1.ConfirmReceiptResponse
+	(*OrderLine)(nil),                          // 21: hawkr.ordering.v1alpha1.OrderLine
+	(*OrderRecipient)(nil),                     // 22: hawkr.ordering.v1alpha1.OrderRecipient
+	(*OrderShipment)(nil),                      // 23: hawkr.ordering.v1alpha1.OrderShipment
+	(*OrderCancellation)(nil),                  // 24: hawkr.ordering.v1alpha1.OrderCancellation
+	(*OrderTimeline)(nil),                      // 25: hawkr.ordering.v1alpha1.OrderTimeline
+	(*OrderAmounts)(nil),                       // 26: hawkr.ordering.v1alpha1.OrderAmounts
+	(*OrderBuyer)(nil),                         // 27: hawkr.ordering.v1alpha1.OrderBuyer
+	(*BuyerOrderListItem)(nil),                 // 28: hawkr.ordering.v1alpha1.BuyerOrderListItem
+	(*BuyerOrder)(nil),                         // 29: hawkr.ordering.v1alpha1.BuyerOrder
+	(*SellerOrderListItem)(nil),                // 30: hawkr.ordering.v1alpha1.SellerOrderListItem
+	(*SellerOrder)(nil),                        // 31: hawkr.ordering.v1alpha1.SellerOrder
+	(*ListOrdersRequest)(nil),                  // 32: hawkr.ordering.v1alpha1.ListOrdersRequest
+	(*ListOrdersResponse)(nil),                 // 33: hawkr.ordering.v1alpha1.ListOrdersResponse
+	(*GetOrderRequest)(nil),                    // 34: hawkr.ordering.v1alpha1.GetOrderRequest
+	(*GetOrderResponse)(nil),                   // 35: hawkr.ordering.v1alpha1.GetOrderResponse
+	(*GetOrderStatusCountsRequest)(nil),        // 36: hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
+	(*GetOrderStatusCountsResponse)(nil),       // 37: hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
+	(*ListSellerOrdersRequest)(nil),            // 38: hawkr.ordering.v1alpha1.ListSellerOrdersRequest
+	(*ListSellerOrdersResponse)(nil),           // 39: hawkr.ordering.v1alpha1.ListSellerOrdersResponse
+	(*GetSellerOrderRequest)(nil),              // 40: hawkr.ordering.v1alpha1.GetSellerOrderRequest
+	(*GetSellerOrderResponse)(nil),             // 41: hawkr.ordering.v1alpha1.GetSellerOrderResponse
+	(*GetSellerOrderStatusCountsRequest)(nil),  // 42: hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
+	(*GetSellerOrderStatusCountsResponse)(nil), // 43: hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
+	(*RevealRecipientContactRequest)(nil),      // 44: hawkr.ordering.v1alpha1.RevealRecipientContactRequest
+	(*RevealRecipientContactResponse)(nil),     // 45: hawkr.ordering.v1alpha1.RevealRecipientContactResponse
+	(*money.Money)(nil),                        // 46: google.type.Money
+	(*v1alpha1.PostalAddress)(nil),             // 47: hawkr.common.v1alpha1.PostalAddress
+	(*v1alpha1.StoreCard)(nil),                 // 48: hawkr.common.v1alpha1.StoreCard
+	(*v1alpha1.Image)(nil),                     // 49: hawkr.common.v1alpha1.Image
+	(*timestamppb.Timestamp)(nil),              // 50: google.protobuf.Timestamp
+	(v1alpha1.Unit)(0),                         // 51: hawkr.common.v1alpha1.Unit
 }
 var file_hawkr_ordering_v1alpha1_ordering_proto_depIdxs = []int32{
-	45,  // 0: hawkr.ordering.v1alpha1.CheckoutItemInput.expected_unit_price:type_name -> google.type.Money
-	45,  // 1: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput.expected_shipping_fee:type_name -> google.type.Money
-	5,   // 2: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
-	46,  // 3: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	6,   // 4: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
-	10,  // 5: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.stores:type_name -> hawkr.ordering.v1alpha1.CheckoutStorePreview
-	45,  // 6: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.items_subtotal:type_name -> google.type.Money
-	45,  // 7: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.shipping_fee_total:type_name -> google.type.Money
-	45,  // 8: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.discount_total:type_name -> google.type.Money
-	45,  // 9: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.payable_total:type_name -> google.type.Money
-	47,  // 10: hawkr.ordering.v1alpha1.CheckoutStorePreview.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	11,  // 11: hawkr.ordering.v1alpha1.CheckoutStorePreview.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemPreview
-	45,  // 12: hawkr.ordering.v1alpha1.CheckoutStorePreview.items_subtotal:type_name -> google.type.Money
-	12,  // 13: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_options:type_name -> hawkr.ordering.v1alpha1.CheckoutShippingOption
-	45,  // 14: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_fee:type_name -> google.type.Money
-	45,  // 15: hawkr.ordering.v1alpha1.CheckoutStorePreview.discount_amount:type_name -> google.type.Money
-	45,  // 16: hawkr.ordering.v1alpha1.CheckoutStorePreview.payable_amount:type_name -> google.type.Money
-	48,  // 17: hawkr.ordering.v1alpha1.CheckoutItemPreview.image:type_name -> hawkr.common.v1alpha1.Image
-	45,  // 18: hawkr.ordering.v1alpha1.CheckoutItemPreview.unit_price:type_name -> google.type.Money
-	45,  // 19: hawkr.ordering.v1alpha1.CheckoutItemPreview.line_total:type_name -> google.type.Money
-	45,  // 20: hawkr.ordering.v1alpha1.CheckoutShippingOption.amount:type_name -> google.type.Money
-	5,   // 21: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
-	46,  // 22: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	7,   // 23: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
-	15,  // 24: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.orders:type_name -> hawkr.ordering.v1alpha1.CheckoutCreatedOrder
-	45,  // 25: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.payable_total:type_name -> google.type.Money
+	46,  // 0: hawkr.ordering.v1alpha1.CheckoutItemInput.expected_unit_price:type_name -> google.type.Money
+	46,  // 1: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput.expected_shipping_fee:type_name -> google.type.Money
+	6,   // 2: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
+	47,  // 3: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	7,   // 4: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
+	11,  // 5: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.stores:type_name -> hawkr.ordering.v1alpha1.CheckoutStorePreview
+	46,  // 6: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.items_subtotal:type_name -> google.type.Money
+	46,  // 7: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.shipping_fee_total:type_name -> google.type.Money
+	46,  // 8: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.discount_total:type_name -> google.type.Money
+	46,  // 9: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.payable_total:type_name -> google.type.Money
+	48,  // 10: hawkr.ordering.v1alpha1.CheckoutStorePreview.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	12,  // 11: hawkr.ordering.v1alpha1.CheckoutStorePreview.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemPreview
+	46,  // 12: hawkr.ordering.v1alpha1.CheckoutStorePreview.items_subtotal:type_name -> google.type.Money
+	13,  // 13: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_options:type_name -> hawkr.ordering.v1alpha1.CheckoutShippingOption
+	46,  // 14: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_fee:type_name -> google.type.Money
+	46,  // 15: hawkr.ordering.v1alpha1.CheckoutStorePreview.discount_amount:type_name -> google.type.Money
+	46,  // 16: hawkr.ordering.v1alpha1.CheckoutStorePreview.payable_amount:type_name -> google.type.Money
+	49,  // 17: hawkr.ordering.v1alpha1.CheckoutItemPreview.image:type_name -> hawkr.common.v1alpha1.Image
+	46,  // 18: hawkr.ordering.v1alpha1.CheckoutItemPreview.unit_price:type_name -> google.type.Money
+	46,  // 19: hawkr.ordering.v1alpha1.CheckoutItemPreview.line_total:type_name -> google.type.Money
+	46,  // 20: hawkr.ordering.v1alpha1.CheckoutShippingOption.amount:type_name -> google.type.Money
+	6,   // 21: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
+	47,  // 22: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	8,   // 23: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
+	16,  // 24: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.orders:type_name -> hawkr.ordering.v1alpha1.CheckoutCreatedOrder
+	46,  // 25: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.payable_total:type_name -> google.type.Money
 	1,   // 26: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	45,  // 27: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.items_subtotal:type_name -> google.type.Money
-	45,  // 28: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.shipping_fee:type_name -> google.type.Money
-	45,  // 29: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.discount_amount:type_name -> google.type.Money
-	45,  // 30: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payable_amount:type_name -> google.type.Money
-	49,  // 31: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payment_due_at:type_name -> google.protobuf.Timestamp
+	46,  // 27: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.items_subtotal:type_name -> google.type.Money
+	46,  // 28: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.shipping_fee:type_name -> google.type.Money
+	46,  // 29: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.discount_amount:type_name -> google.type.Money
+	46,  // 30: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payable_amount:type_name -> google.type.Money
+	50,  // 31: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payment_due_at:type_name -> google.protobuf.Timestamp
 	0,   // 32: hawkr.ordering.v1alpha1.ShipOrderRequest.carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
 	1,   // 33: hawkr.ordering.v1alpha1.ShipOrderResponse.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	49,  // 34: hawkr.ordering.v1alpha1.ShipOrderResponse.shipped_at:type_name -> google.protobuf.Timestamp
-	49,  // 35: hawkr.ordering.v1alpha1.ShipOrderResponse.completion_due_at:type_name -> google.protobuf.Timestamp
+	50,  // 34: hawkr.ordering.v1alpha1.ShipOrderResponse.shipped_at:type_name -> google.protobuf.Timestamp
+	50,  // 35: hawkr.ordering.v1alpha1.ShipOrderResponse.completion_due_at:type_name -> google.protobuf.Timestamp
 	1,   // 36: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	49,  // 37: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
-	49,  // 38: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.completion_due_at:type_name -> google.protobuf.Timestamp
-	48,  // 39: hawkr.ordering.v1alpha1.OrderLine.image:type_name -> hawkr.common.v1alpha1.Image
-	50,  // 40: hawkr.ordering.v1alpha1.OrderLine.unit:type_name -> hawkr.common.v1alpha1.Unit
-	45,  // 41: hawkr.ordering.v1alpha1.OrderLine.unit_price:type_name -> google.type.Money
-	45,  // 42: hawkr.ordering.v1alpha1.OrderLine.line_total:type_name -> google.type.Money
-	46,  // 43: hawkr.ordering.v1alpha1.OrderRecipient.address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	0,   // 44: hawkr.ordering.v1alpha1.OrderShipment.carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
-	49,  // 45: hawkr.ordering.v1alpha1.OrderShipment.shipped_at:type_name -> google.protobuf.Timestamp
-	3,   // 46: hawkr.ordering.v1alpha1.OrderCancellation.role:type_name -> hawkr.ordering.v1alpha1.OrderCancellationRole
-	4,   // 47: hawkr.ordering.v1alpha1.OrderCancellation.reason:type_name -> hawkr.ordering.v1alpha1.OrderCancellationReason
-	49,  // 48: hawkr.ordering.v1alpha1.OrderCancellation.cancelled_at:type_name -> google.protobuf.Timestamp
-	49,  // 49: hawkr.ordering.v1alpha1.OrderTimeline.placed_at:type_name -> google.protobuf.Timestamp
-	49,  // 50: hawkr.ordering.v1alpha1.OrderTimeline.payment_due_at:type_name -> google.protobuf.Timestamp
-	49,  // 51: hawkr.ordering.v1alpha1.OrderTimeline.paid_at:type_name -> google.protobuf.Timestamp
-	49,  // 52: hawkr.ordering.v1alpha1.OrderTimeline.handling_due_at:type_name -> google.protobuf.Timestamp
-	49,  // 53: hawkr.ordering.v1alpha1.OrderTimeline.shipped_at:type_name -> google.protobuf.Timestamp
-	49,  // 54: hawkr.ordering.v1alpha1.OrderTimeline.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
-	49,  // 55: hawkr.ordering.v1alpha1.OrderTimeline.completion_due_at:type_name -> google.protobuf.Timestamp
-	49,  // 56: hawkr.ordering.v1alpha1.OrderTimeline.completed_at:type_name -> google.protobuf.Timestamp
-	49,  // 57: hawkr.ordering.v1alpha1.OrderTimeline.cancelled_at:type_name -> google.protobuf.Timestamp
-	45,  // 58: hawkr.ordering.v1alpha1.OrderAmounts.items_subtotal:type_name -> google.type.Money
-	45,  // 59: hawkr.ordering.v1alpha1.OrderAmounts.shipping_fee:type_name -> google.type.Money
-	45,  // 60: hawkr.ordering.v1alpha1.OrderAmounts.discount_amount:type_name -> google.type.Money
-	45,  // 61: hawkr.ordering.v1alpha1.OrderAmounts.payable_amount:type_name -> google.type.Money
-	1,   // 62: hawkr.ordering.v1alpha1.BuyerOrderListItem.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	47,  // 63: hawkr.ordering.v1alpha1.BuyerOrderListItem.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	20,  // 64: hawkr.ordering.v1alpha1.BuyerOrderListItem.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
-	45,  // 65: hawkr.ordering.v1alpha1.BuyerOrderListItem.payable_amount:type_name -> google.type.Money
-	49,  // 66: hawkr.ordering.v1alpha1.BuyerOrderListItem.placed_at:type_name -> google.protobuf.Timestamp
-	1,   // 67: hawkr.ordering.v1alpha1.BuyerOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	2,   // 68: hawkr.ordering.v1alpha1.BuyerOrder.source:type_name -> hawkr.ordering.v1alpha1.OrderSource
-	47,  // 69: hawkr.ordering.v1alpha1.BuyerOrder.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	20,  // 70: hawkr.ordering.v1alpha1.BuyerOrder.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
-	25,  // 71: hawkr.ordering.v1alpha1.BuyerOrder.amounts:type_name -> hawkr.ordering.v1alpha1.OrderAmounts
-	21,  // 72: hawkr.ordering.v1alpha1.BuyerOrder.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
-	22,  // 73: hawkr.ordering.v1alpha1.BuyerOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
-	23,  // 74: hawkr.ordering.v1alpha1.BuyerOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
-	24,  // 75: hawkr.ordering.v1alpha1.BuyerOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
-	1,   // 76: hawkr.ordering.v1alpha1.SellerOrderListItem.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	26,  // 77: hawkr.ordering.v1alpha1.SellerOrderListItem.buyer:type_name -> hawkr.ordering.v1alpha1.OrderBuyer
-	21,  // 78: hawkr.ordering.v1alpha1.SellerOrderListItem.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
-	20,  // 79: hawkr.ordering.v1alpha1.SellerOrderListItem.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
-	45,  // 80: hawkr.ordering.v1alpha1.SellerOrderListItem.payable_amount:type_name -> google.type.Money
-	49,  // 81: hawkr.ordering.v1alpha1.SellerOrderListItem.placed_at:type_name -> google.protobuf.Timestamp
-	1,   // 82: hawkr.ordering.v1alpha1.SellerOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	2,   // 83: hawkr.ordering.v1alpha1.SellerOrder.source:type_name -> hawkr.ordering.v1alpha1.OrderSource
-	26,  // 84: hawkr.ordering.v1alpha1.SellerOrder.buyer:type_name -> hawkr.ordering.v1alpha1.OrderBuyer
-	20,  // 85: hawkr.ordering.v1alpha1.SellerOrder.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
-	25,  // 86: hawkr.ordering.v1alpha1.SellerOrder.amounts:type_name -> hawkr.ordering.v1alpha1.OrderAmounts
-	21,  // 87: hawkr.ordering.v1alpha1.SellerOrder.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
-	22,  // 88: hawkr.ordering.v1alpha1.SellerOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
-	23,  // 89: hawkr.ordering.v1alpha1.SellerOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
-	24,  // 90: hawkr.ordering.v1alpha1.SellerOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
-	1,   // 91: hawkr.ordering.v1alpha1.ListOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	27,  // 92: hawkr.ordering.v1alpha1.ListOrdersResponse.orders:type_name -> hawkr.ordering.v1alpha1.BuyerOrderListItem
-	28,  // 93: hawkr.ordering.v1alpha1.GetOrderResponse.order:type_name -> hawkr.ordering.v1alpha1.BuyerOrder
-	1,   // 94: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	49,  // 95: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.placed_from:type_name -> google.protobuf.Timestamp
-	49,  // 96: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.placed_to:type_name -> google.protobuf.Timestamp
-	29,  // 97: hawkr.ordering.v1alpha1.ListSellerOrdersResponse.orders:type_name -> hawkr.ordering.v1alpha1.SellerOrderListItem
-	30,  // 98: hawkr.ordering.v1alpha1.GetSellerOrderResponse.order:type_name -> hawkr.ordering.v1alpha1.SellerOrder
-	21,  // 99: hawkr.ordering.v1alpha1.RevealRecipientContactResponse.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
-	8,   // 100: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:input_type -> hawkr.ordering.v1alpha1.PreviewCheckoutRequest
-	13,  // 101: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:input_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
-	16,  // 102: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:input_type -> hawkr.ordering.v1alpha1.ShipOrderRequest
-	18,  // 103: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:input_type -> hawkr.ordering.v1alpha1.ConfirmReceiptRequest
-	31,  // 104: hawkr.ordering.v1alpha1.OrderingAppService.ListOrders:input_type -> hawkr.ordering.v1alpha1.ListOrdersRequest
-	33,  // 105: hawkr.ordering.v1alpha1.OrderingAppService.GetOrder:input_type -> hawkr.ordering.v1alpha1.GetOrderRequest
-	35,  // 106: hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts:input_type -> hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
-	37,  // 107: hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders:input_type -> hawkr.ordering.v1alpha1.ListSellerOrdersRequest
-	39,  // 108: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder:input_type -> hawkr.ordering.v1alpha1.GetSellerOrderRequest
-	41,  // 109: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts:input_type -> hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
-	43,  // 110: hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact:input_type -> hawkr.ordering.v1alpha1.RevealRecipientContactRequest
-	9,   // 111: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:output_type -> hawkr.ordering.v1alpha1.PreviewCheckoutResponse
-	14,  // 112: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:output_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
-	17,  // 113: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:output_type -> hawkr.ordering.v1alpha1.ShipOrderResponse
-	19,  // 114: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:output_type -> hawkr.ordering.v1alpha1.ConfirmReceiptResponse
-	32,  // 115: hawkr.ordering.v1alpha1.OrderingAppService.ListOrders:output_type -> hawkr.ordering.v1alpha1.ListOrdersResponse
-	34,  // 116: hawkr.ordering.v1alpha1.OrderingAppService.GetOrder:output_type -> hawkr.ordering.v1alpha1.GetOrderResponse
-	36,  // 117: hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts:output_type -> hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
-	38,  // 118: hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders:output_type -> hawkr.ordering.v1alpha1.ListSellerOrdersResponse
-	40,  // 119: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder:output_type -> hawkr.ordering.v1alpha1.GetSellerOrderResponse
-	42,  // 120: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts:output_type -> hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
-	44,  // 121: hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact:output_type -> hawkr.ordering.v1alpha1.RevealRecipientContactResponse
-	111, // [111:122] is the sub-list for method output_type
-	100, // [100:111] is the sub-list for method input_type
-	100, // [100:100] is the sub-list for extension type_name
-	100, // [100:100] is the sub-list for extension extendee
-	0,   // [0:100] is the sub-list for field type_name
+	50,  // 37: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
+	50,  // 38: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.completion_due_at:type_name -> google.protobuf.Timestamp
+	49,  // 39: hawkr.ordering.v1alpha1.OrderLine.image:type_name -> hawkr.common.v1alpha1.Image
+	51,  // 40: hawkr.ordering.v1alpha1.OrderLine.unit:type_name -> hawkr.common.v1alpha1.Unit
+	46,  // 41: hawkr.ordering.v1alpha1.OrderLine.unit_price:type_name -> google.type.Money
+	46,  // 42: hawkr.ordering.v1alpha1.OrderLine.line_total:type_name -> google.type.Money
+	3,   // 43: hawkr.ordering.v1alpha1.OrderLine.review_state:type_name -> hawkr.ordering.v1alpha1.OrderLineReviewState
+	47,  // 44: hawkr.ordering.v1alpha1.OrderRecipient.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	0,   // 45: hawkr.ordering.v1alpha1.OrderShipment.carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
+	50,  // 46: hawkr.ordering.v1alpha1.OrderShipment.shipped_at:type_name -> google.protobuf.Timestamp
+	4,   // 47: hawkr.ordering.v1alpha1.OrderCancellation.role:type_name -> hawkr.ordering.v1alpha1.OrderCancellationRole
+	5,   // 48: hawkr.ordering.v1alpha1.OrderCancellation.reason:type_name -> hawkr.ordering.v1alpha1.OrderCancellationReason
+	50,  // 49: hawkr.ordering.v1alpha1.OrderCancellation.cancelled_at:type_name -> google.protobuf.Timestamp
+	50,  // 50: hawkr.ordering.v1alpha1.OrderTimeline.placed_at:type_name -> google.protobuf.Timestamp
+	50,  // 51: hawkr.ordering.v1alpha1.OrderTimeline.payment_due_at:type_name -> google.protobuf.Timestamp
+	50,  // 52: hawkr.ordering.v1alpha1.OrderTimeline.paid_at:type_name -> google.protobuf.Timestamp
+	50,  // 53: hawkr.ordering.v1alpha1.OrderTimeline.handling_due_at:type_name -> google.protobuf.Timestamp
+	50,  // 54: hawkr.ordering.v1alpha1.OrderTimeline.shipped_at:type_name -> google.protobuf.Timestamp
+	50,  // 55: hawkr.ordering.v1alpha1.OrderTimeline.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
+	50,  // 56: hawkr.ordering.v1alpha1.OrderTimeline.completion_due_at:type_name -> google.protobuf.Timestamp
+	50,  // 57: hawkr.ordering.v1alpha1.OrderTimeline.completed_at:type_name -> google.protobuf.Timestamp
+	50,  // 58: hawkr.ordering.v1alpha1.OrderTimeline.cancelled_at:type_name -> google.protobuf.Timestamp
+	46,  // 59: hawkr.ordering.v1alpha1.OrderAmounts.items_subtotal:type_name -> google.type.Money
+	46,  // 60: hawkr.ordering.v1alpha1.OrderAmounts.shipping_fee:type_name -> google.type.Money
+	46,  // 61: hawkr.ordering.v1alpha1.OrderAmounts.discount_amount:type_name -> google.type.Money
+	46,  // 62: hawkr.ordering.v1alpha1.OrderAmounts.payable_amount:type_name -> google.type.Money
+	1,   // 63: hawkr.ordering.v1alpha1.BuyerOrderListItem.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	48,  // 64: hawkr.ordering.v1alpha1.BuyerOrderListItem.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	21,  // 65: hawkr.ordering.v1alpha1.BuyerOrderListItem.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	46,  // 66: hawkr.ordering.v1alpha1.BuyerOrderListItem.payable_amount:type_name -> google.type.Money
+	50,  // 67: hawkr.ordering.v1alpha1.BuyerOrderListItem.placed_at:type_name -> google.protobuf.Timestamp
+	50,  // 68: hawkr.ordering.v1alpha1.BuyerOrderListItem.payment_due_at:type_name -> google.protobuf.Timestamp
+	1,   // 69: hawkr.ordering.v1alpha1.BuyerOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	2,   // 70: hawkr.ordering.v1alpha1.BuyerOrder.source:type_name -> hawkr.ordering.v1alpha1.OrderSource
+	48,  // 71: hawkr.ordering.v1alpha1.BuyerOrder.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	21,  // 72: hawkr.ordering.v1alpha1.BuyerOrder.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	26,  // 73: hawkr.ordering.v1alpha1.BuyerOrder.amounts:type_name -> hawkr.ordering.v1alpha1.OrderAmounts
+	22,  // 74: hawkr.ordering.v1alpha1.BuyerOrder.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	23,  // 75: hawkr.ordering.v1alpha1.BuyerOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
+	24,  // 76: hawkr.ordering.v1alpha1.BuyerOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
+	25,  // 77: hawkr.ordering.v1alpha1.BuyerOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
+	1,   // 78: hawkr.ordering.v1alpha1.SellerOrderListItem.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	27,  // 79: hawkr.ordering.v1alpha1.SellerOrderListItem.buyer:type_name -> hawkr.ordering.v1alpha1.OrderBuyer
+	22,  // 80: hawkr.ordering.v1alpha1.SellerOrderListItem.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	21,  // 81: hawkr.ordering.v1alpha1.SellerOrderListItem.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	46,  // 82: hawkr.ordering.v1alpha1.SellerOrderListItem.payable_amount:type_name -> google.type.Money
+	50,  // 83: hawkr.ordering.v1alpha1.SellerOrderListItem.placed_at:type_name -> google.protobuf.Timestamp
+	50,  // 84: hawkr.ordering.v1alpha1.SellerOrderListItem.handling_due_at:type_name -> google.protobuf.Timestamp
+	1,   // 85: hawkr.ordering.v1alpha1.SellerOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	2,   // 86: hawkr.ordering.v1alpha1.SellerOrder.source:type_name -> hawkr.ordering.v1alpha1.OrderSource
+	27,  // 87: hawkr.ordering.v1alpha1.SellerOrder.buyer:type_name -> hawkr.ordering.v1alpha1.OrderBuyer
+	21,  // 88: hawkr.ordering.v1alpha1.SellerOrder.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	26,  // 89: hawkr.ordering.v1alpha1.SellerOrder.amounts:type_name -> hawkr.ordering.v1alpha1.OrderAmounts
+	22,  // 90: hawkr.ordering.v1alpha1.SellerOrder.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	23,  // 91: hawkr.ordering.v1alpha1.SellerOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
+	24,  // 92: hawkr.ordering.v1alpha1.SellerOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
+	25,  // 93: hawkr.ordering.v1alpha1.SellerOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
+	1,   // 94: hawkr.ordering.v1alpha1.ListOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	28,  // 95: hawkr.ordering.v1alpha1.ListOrdersResponse.orders:type_name -> hawkr.ordering.v1alpha1.BuyerOrderListItem
+	29,  // 96: hawkr.ordering.v1alpha1.GetOrderResponse.order:type_name -> hawkr.ordering.v1alpha1.BuyerOrder
+	1,   // 97: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	50,  // 98: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.placed_from:type_name -> google.protobuf.Timestamp
+	50,  // 99: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.placed_to:type_name -> google.protobuf.Timestamp
+	30,  // 100: hawkr.ordering.v1alpha1.ListSellerOrdersResponse.orders:type_name -> hawkr.ordering.v1alpha1.SellerOrderListItem
+	31,  // 101: hawkr.ordering.v1alpha1.GetSellerOrderResponse.order:type_name -> hawkr.ordering.v1alpha1.SellerOrder
+	22,  // 102: hawkr.ordering.v1alpha1.RevealRecipientContactResponse.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	9,   // 103: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:input_type -> hawkr.ordering.v1alpha1.PreviewCheckoutRequest
+	14,  // 104: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:input_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
+	17,  // 105: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:input_type -> hawkr.ordering.v1alpha1.ShipOrderRequest
+	19,  // 106: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:input_type -> hawkr.ordering.v1alpha1.ConfirmReceiptRequest
+	32,  // 107: hawkr.ordering.v1alpha1.OrderingAppService.ListOrders:input_type -> hawkr.ordering.v1alpha1.ListOrdersRequest
+	34,  // 108: hawkr.ordering.v1alpha1.OrderingAppService.GetOrder:input_type -> hawkr.ordering.v1alpha1.GetOrderRequest
+	36,  // 109: hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts:input_type -> hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
+	38,  // 110: hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders:input_type -> hawkr.ordering.v1alpha1.ListSellerOrdersRequest
+	40,  // 111: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder:input_type -> hawkr.ordering.v1alpha1.GetSellerOrderRequest
+	42,  // 112: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts:input_type -> hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
+	44,  // 113: hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact:input_type -> hawkr.ordering.v1alpha1.RevealRecipientContactRequest
+	10,  // 114: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:output_type -> hawkr.ordering.v1alpha1.PreviewCheckoutResponse
+	15,  // 115: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:output_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
+	18,  // 116: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:output_type -> hawkr.ordering.v1alpha1.ShipOrderResponse
+	20,  // 117: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:output_type -> hawkr.ordering.v1alpha1.ConfirmReceiptResponse
+	33,  // 118: hawkr.ordering.v1alpha1.OrderingAppService.ListOrders:output_type -> hawkr.ordering.v1alpha1.ListOrdersResponse
+	35,  // 119: hawkr.ordering.v1alpha1.OrderingAppService.GetOrder:output_type -> hawkr.ordering.v1alpha1.GetOrderResponse
+	37,  // 120: hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts:output_type -> hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
+	39,  // 121: hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders:output_type -> hawkr.ordering.v1alpha1.ListSellerOrdersResponse
+	41,  // 122: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder:output_type -> hawkr.ordering.v1alpha1.GetSellerOrderResponse
+	43,  // 123: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts:output_type -> hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
+	45,  // 124: hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact:output_type -> hawkr.ordering.v1alpha1.RevealRecipientContactResponse
+	114, // [114:125] is the sub-list for method output_type
+	103, // [103:114] is the sub-list for method input_type
+	103, // [103:103] is the sub-list for extension type_name
+	103, // [103:103] is the sub-list for extension extendee
+	0,   // [0:103] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_ordering_v1alpha1_ordering_proto_init() }
@@ -3699,7 +3796,7 @@ func file_hawkr_ordering_v1alpha1_ordering_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc), len(file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,

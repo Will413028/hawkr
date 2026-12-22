@@ -120,11 +120,11 @@ func TestSellerCreateCampaignRejectsBadMoneyWithoutCallingTheModule(t *testing.T
 
 func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 	r := newRig(t)
-	co := &pb.Checkout{StoreId: "11", OrderAmount: twd(300)}
+	co := oneStore("11", twd(300))
 	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
-	if in := r.module.voucherIn.Checkout; in == nil || in.OrderCurrency != "TWD" || in.OrderAmount != 300 {
+	if in := r.module.voucherIn.Checkout; in == nil || in.OrderCurrency != "TWD" || len(in.Stores) != 1 || in.Stores[0].StoreID != 11 || in.Stores[0].Amount != 300 {
 		t.Fatalf("交給模組的 checkout = %+v", in)
 	}
 	for name, amount := range map[string]*moneypb.Money{
@@ -134,9 +134,9 @@ func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 		"小數位過細": {CurrencyCode: "TWD", Units: 3, Nanos: 1},
 	} {
 		r := newRig(t)
-		_, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: &pb.Checkout{StoreId: "11", OrderAmount: amount}}))
+		_, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: oneStore("11", amount)}))
 		_, fields := reasonAndFields(err)
-		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.order_amount"}) || len(r.module.calls) != 0 {
+		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.stores[0].order_amount"}) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
 		}
 	}
@@ -148,12 +148,12 @@ func TestListMyVouchersPageTokenIsBoundToTheOrderCurrency(t *testing.T) {
 		Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: campaign(), EstimatedDiscount: 50}},
 		Next:     &coupon.Cursor{At: now, ID: voucherA},
 	}
-	co := &pb.Checkout{StoreId: "11", OrderAmount: twd(300)}
+	co := oneStore("11", twd(300))
 	res, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
 	if err != nil || res.Msg.GetNextPageToken() == "" {
 		t.Fatalf("err=%v token=%q", err, res.Msg.GetNextPageToken())
 	}
-	co.OrderAmount = twd(301)
+	co.Stores[0].OrderAmount = twd(301)
 	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co, PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("換了訂單金額的 token：%v", err)
 	}

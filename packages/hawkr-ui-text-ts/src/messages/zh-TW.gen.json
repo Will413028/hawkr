@@ -383,6 +383,21 @@
       "CARRIER_OTHER": "其他",
       "CARRIER_SEVEN_ELEVEN": "7-11 交貨便"
     },
+    "OrderCancellationReason": {
+      "ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": "同次結帳的訂單一併取消",
+      "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "賣家逾期未出貨",
+      "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "逾時未付款",
+      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "賣家已停權"
+    },
+    "OrderCancellationRole": {
+      "ORDER_CANCELLATION_ROLE_BUYER": "買家",
+      "ORDER_CANCELLATION_ROLE_SELLER": "賣家",
+      "ORDER_CANCELLATION_ROLE_SYSTEM": "系統"
+    },
+    "OrderSource": {
+      "ORDER_SOURCE_CATALOG": "商品",
+      "ORDER_SOURCE_QUOTE": "詢價"
+    },
     "OrderStatus": {
       "ORDER_STATUS_CANCELLED": "已取消",
       "ORDER_STATUS_COMPLETED": "已完成",
