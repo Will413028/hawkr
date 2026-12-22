@@ -22,6 +22,12 @@ type AuthorityOrderRevoked = model.AuthorityOrderRevoked
 
 type StoreOpened = model.StoreOpened
 
+type StoreProfileWritten = model.StoreProfileWritten
+
+type StoreProfileUpdated = model.StoreProfileUpdated
+
+type StoreProfileUpdateRepeated = model.StoreProfileUpdateRepeated
+
 type StoreSuspended = model.StoreSuspended
 
 type StoreUnsuspended = model.StoreUnsuspended

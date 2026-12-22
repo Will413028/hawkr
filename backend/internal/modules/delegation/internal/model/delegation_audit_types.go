@@ -11,8 +11,6 @@ type AuditAction string
 
 const (
 	AuditStorefrontUpdate      AuditAction = "STOREFRONT_UPDATE"
-	AuditStorefrontLogoUpdate  AuditAction = "STOREFRONT_LOGO_UPDATE"
-	AuditStorefrontCoverUpdate AuditAction = "STOREFRONT_COVER_UPDATE"
 	AuditProductCreate         AuditAction = "PRODUCT_CREATE"
 	AuditProductUpdate         AuditAction = "PRODUCT_UPDATE"
 	AuditProductPublish        AuditAction = "PRODUCT_PUBLISH"
@@ -51,8 +49,6 @@ type auditActionRule struct {
 
 var auditActions = map[AuditAction]auditActionRule{
 	AuditStorefrontUpdate:      {"更新店面資料", RiskMedium},
-	AuditStorefrontLogoUpdate:  {"更新商店 Logo", RiskMedium},
-	AuditStorefrontCoverUpdate: {"更新商店封面", RiskMedium},
 	AuditProductCreate:         {"建立商品", RiskMedium},
 	AuditProductUpdate:         {"編輯商品", RiskMedium},
 	AuditProductPublish:        {"上架商品", RiskMedium},

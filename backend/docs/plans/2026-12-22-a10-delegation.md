@@ -90,7 +90,7 @@
   - 不能動：期限常數、`finish` 的轉移規則（3c 的 `Clamp` 除外）、店主的機敏上傳、代行頁的版面。
   - 驗收：共同驗收；integration：甲的工作階段由乙讀取、使用、結束都被拒，店主帳號帶標頭被拒，沒有登入被拒，已結束的 ID 被拒，撤銷角色後立即被拒，店家收回授權後能力變少，`GetSession` 不延長閒置。website 測試：預覽與公開網域的 `/adm` 是 404、正式環境不讀 `ADMIN_DEV_TOKEN`、瀏覽器自帶的 `Authorization` 被丟掉、轉址或不透明回應顯示重新登入、工作區網域能載入商品分類、該網域的 `/api/auth` 被拒。mutation 各要變紅：拿掉查詢的 `actor_admin_id` 條件、接受店主身分、`GetSession` 會延長、轉接清單放進 `RevokeSession`、網域檢查改成未設定就放行。
   - 停止條件：含管理員身分的回應會進入共用快取。
-- [ ] **4. session ID 改 UUIDv7**（被擋於：步驟 3；legacy proto 以 `int64` 帶它）
+- [x] **4. session ID 改 UUIDv7**（被擋於：步驟 3；legacy proto 以 `int64` 帶它）
   - 範圍：delegation、`platform/delegatedactor`、`httpapi/delegation`、`httpapi/social/owner.go`、notification（`internal/registry/governance.go`、`internal/intake/subscribers_governance.go`）、social 的 `scheduled_by_ref`。對外已是字串，契約不變。
   - 消費端：`rg -n 'SessionID +\*?int64|sessionID int64|scheduled_by_ref|ScheduledByRef|session_ids?\)::bigint' backend/internal --glob '*.{go,sql}'`。
   - 驗收：共同驗收；integration：已排程的代行貼文到點仍對得到工作階段。
@@ -144,8 +144,8 @@
 | 1 資格併入角色 | 完成 | 本機檢查；`/code-review` 無發現；CI（`6b93c9d8c`）16 個 workflow 有 15 個通過，3 個 mutant 都在拒絕或排程狀態的斷言上變紅；backend monolith 失敗的 13 個測試與前一個 commit `38f2d1833` 完全相同（B8 6a3 接受報價），delegation 相關套件全過 | 無 | `1ceade4d9` |
 | 2 刪 gateway 代行訂單與兩段式稽核 | 完成 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異；CI（`341bbd096`）21 個 workflow 有 20 個通過，mutant 在第二次執行回錯的斷言上變紅；backend Java tests 失敗是既有的：integration 測試 95 個低於下限 100 | 無 | `45509013f` |
 | 3 管理員身分取代代行憑證 | 完成 | 本機檢查；`/code-review`：3a 發現 2、3b 發現 5（第 2 輪再 1）、3c 發現 1，都已修；CI（`34812347e` 與修正 `eda38038c`）全部通過，mutant 在權限與轉接的斷言上變紅；migration、整合測試、website e2e 通過 | Cloudflare Access 與 Vercel 的實際登入：沒有網域，第一次部署前實測 | `f12640baf`、`6adda49ff`、`34812347e`、`eda38038c` |
-| 4 session ID 改 UUIDv7 | 程式完成待 CI | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修 | integration、mutation、website e2e：只由 CI 跑 | |
-| 5 UpdateMyStore 接受代行 | 未開始 | | | |
+| 4 session ID 改 UUIDv7 | 完成 | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修；CI（`4fad16efc`）12 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `88b3127dd` |
+| 5 UpdateMyStore 接受代行 | 程式完成待 CI | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修 | integration、mutation、website e2e：只由 CI 跑 | |
 | 6 店面頁共用 | 未開始 | | | |
 | 7 貼文與媒體共用 | 未開始 | | | |
 | 8 代行出貨 | 未開始 | | | |

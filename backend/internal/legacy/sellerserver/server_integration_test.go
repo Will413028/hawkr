@@ -165,7 +165,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{
 			StoreID: s.StoreID, ExpectedVersion: s.Version,
 			ContactName: contact("王小明"), ContactMobile: contact("0912345678"), SupportEmail: contact("owner@example.com"),
-		})
+		}, nil)
 		must(err)
 		return accountID, s
 	}
@@ -186,7 +186,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		must(err)
 		cur, err := m.Store(ctx, s.StoreID)
 		must(err)
-		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID})
+		s, err = m.UpdateProfile(ctx, seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: "logo", UploaderID: accountID}, nil)
 		must(err)
 		_, err = m.StampFirstExposed(ctx)
 		must(err)

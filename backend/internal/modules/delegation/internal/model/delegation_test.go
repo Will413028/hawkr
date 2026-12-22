@@ -31,8 +31,8 @@ func TestCapabilitiesAreTheClosedEleven(t *testing.T) {
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 24 {
-		t.Fatalf("登錄的動作 %d 個，預期 24", n)
+	if n := len(AuditActions()); n != 22 {
+		t.Fatalf("登錄的動作 %d 個，預期 22", n)
 	}
 	cases := []struct {
 		action AuditAction

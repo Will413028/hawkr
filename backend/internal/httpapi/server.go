@@ -578,7 +578,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Logger)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

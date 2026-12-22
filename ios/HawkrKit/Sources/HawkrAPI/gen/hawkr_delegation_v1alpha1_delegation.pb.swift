@@ -24,8 +24,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
   public typealias RawValue = Int
   case unspecified // = 0
   case storefrontUpdate // = 1
-  case storefrontLogoUpdate // = 2
-  case storefrontCoverUpdate // = 3
   case productCreate // = 4
   case productUpdate // = 5
   case productPublish // = 6
@@ -57,8 +55,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .storefrontUpdate
-    case 2: self = .storefrontLogoUpdate
-    case 3: self = .storefrontCoverUpdate
     case 4: self = .productCreate
     case 5: self = .productUpdate
     case 6: self = .productPublish
@@ -88,8 +84,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     switch self {
     case .unspecified: return 0
     case .storefrontUpdate: return 1
-    case .storefrontLogoUpdate: return 2
-    case .storefrontCoverUpdate: return 3
     case .productCreate: return 4
     case .productUpdate: return 5
     case .productPublish: return 6
@@ -119,8 +113,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
   public static let allCases: [Hawkr_Delegation_V1alpha1_AuditAction] = [
     .unspecified,
     .storefrontUpdate,
-    .storefrontLogoUpdate,
-    .storefrontCoverUpdate,
     .productCreate,
     .productUpdate,
     .productPublish,
@@ -441,7 +433,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_DelegationStatus: SwiftProtobu
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 nonisolated extension Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_ACTION_UNSPECIFIED\0\u{1}AUDIT_ACTION_STOREFRONT_UPDATE\0\u{1}AUDIT_ACTION_STOREFRONT_LOGO_UPDATE\0\u{1}AUDIT_ACTION_STOREFRONT_COVER_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_CREATE\0\u{1}AUDIT_ACTION_PRODUCT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_PUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_DELETE\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_ADJUST\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_SET\0\u{1}AUDIT_ACTION_PRODUCT_DRAFT\0\u{1}AUDIT_ACTION_POST_CREATE\0\u{1}AUDIT_ACTION_POST_UPDATE\0\u{1}AUDIT_ACTION_POST_PUBLISH\0\u{1}AUDIT_ACTION_POST_UNPUBLISH\0\u{1}AUDIT_ACTION_POST_SCHEDULE\0\u{1}AUDIT_ACTION_ORDER_PII_REVEAL\0\u{1}AUDIT_ACTION_STOREFRONT_READ\0\u{1}AUDIT_ACTION_PRODUCT_READ\0\u{1}AUDIT_ACTION_POST_READ\0\u{1}AUDIT_ACTION_ORDER_READ\0\u{1}AUDIT_ACTION_AUDIT_CORRECTION\0\u{1}AUDIT_ACTION_MEDIA_UPLOAD\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_ACTION_UNSPECIFIED\0\u{1}AUDIT_ACTION_STOREFRONT_UPDATE\0\u{2}\u{3}AUDIT_ACTION_PRODUCT_CREATE\0\u{1}AUDIT_ACTION_PRODUCT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_PUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_DELETE\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_ADJUST\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_SET\0\u{1}AUDIT_ACTION_PRODUCT_DRAFT\0\u{1}AUDIT_ACTION_POST_CREATE\0\u{1}AUDIT_ACTION_POST_UPDATE\0\u{1}AUDIT_ACTION_POST_PUBLISH\0\u{1}AUDIT_ACTION_POST_UNPUBLISH\0\u{1}AUDIT_ACTION_POST_SCHEDULE\0\u{1}AUDIT_ACTION_ORDER_PII_REVEAL\0\u{1}AUDIT_ACTION_STOREFRONT_READ\0\u{1}AUDIT_ACTION_PRODUCT_READ\0\u{1}AUDIT_ACTION_POST_READ\0\u{1}AUDIT_ACTION_ORDER_READ\0\u{1}AUDIT_ACTION_AUDIT_CORRECTION\0\u{1}AUDIT_ACTION_MEDIA_UPLOAD\0")
 }
 
 nonisolated extension Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf._ProtoNameProviding {

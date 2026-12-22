@@ -26,8 +26,6 @@ type AuditAction int32
 const (
 	AuditAction_AUDIT_ACTION_UNSPECIFIED             AuditAction = 0
 	AuditAction_AUDIT_ACTION_STOREFRONT_UPDATE       AuditAction = 1
-	AuditAction_AUDIT_ACTION_STOREFRONT_LOGO_UPDATE  AuditAction = 2
-	AuditAction_AUDIT_ACTION_STOREFRONT_COVER_UPDATE AuditAction = 3
 	AuditAction_AUDIT_ACTION_PRODUCT_CREATE          AuditAction = 4
 	AuditAction_AUDIT_ACTION_PRODUCT_UPDATE          AuditAction = 5
 	AuditAction_AUDIT_ACTION_PRODUCT_PUBLISH         AuditAction = 6
@@ -56,8 +54,6 @@ var (
 	AuditAction_name = map[int32]string{
 		0:  "AUDIT_ACTION_UNSPECIFIED",
 		1:  "AUDIT_ACTION_STOREFRONT_UPDATE",
-		2:  "AUDIT_ACTION_STOREFRONT_LOGO_UPDATE",
-		3:  "AUDIT_ACTION_STOREFRONT_COVER_UPDATE",
 		4:  "AUDIT_ACTION_PRODUCT_CREATE",
 		5:  "AUDIT_ACTION_PRODUCT_UPDATE",
 		6:  "AUDIT_ACTION_PRODUCT_PUBLISH",
@@ -83,8 +79,6 @@ var (
 	AuditAction_value = map[string]int32{
 		"AUDIT_ACTION_UNSPECIFIED":             0,
 		"AUDIT_ACTION_STOREFRONT_UPDATE":       1,
-		"AUDIT_ACTION_STOREFRONT_LOGO_UPDATE":  2,
-		"AUDIT_ACTION_STOREFRONT_COVER_UPDATE": 3,
 		"AUDIT_ACTION_PRODUCT_CREATE":          4,
 		"AUDIT_ACTION_PRODUCT_UPDATE":          5,
 		"AUDIT_ACTION_PRODUCT_PUBLISH":         6,
@@ -482,12 +476,10 @@ var File_hawkr_delegation_v1alpha1_delegation_proto protoreflect.FileDescriptor
 
 const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\n" +
-	"*hawkr/delegation/v1alpha1/delegation.proto\x12\x19hawkr.delegation.v1alpha1*\xdb\x06\n" +
+	"*hawkr/delegation/v1alpha1/delegation.proto\x12\x19hawkr.delegation.v1alpha1*\xdf\x06\n" +
 	"\vAuditAction\x12\x1c\n" +
 	"\x18AUDIT_ACTION_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1eAUDIT_ACTION_STOREFRONT_UPDATE\x10\x01\x12'\n" +
-	"#AUDIT_ACTION_STOREFRONT_LOGO_UPDATE\x10\x02\x12(\n" +
-	"$AUDIT_ACTION_STOREFRONT_COVER_UPDATE\x10\x03\x12\x1f\n" +
+	"\x1eAUDIT_ACTION_STOREFRONT_UPDATE\x10\x01\x12\x1f\n" +
 	"\x1bAUDIT_ACTION_PRODUCT_CREATE\x10\x04\x12\x1f\n" +
 	"\x1bAUDIT_ACTION_PRODUCT_UPDATE\x10\x05\x12 \n" +
 	"\x1cAUDIT_ACTION_PRODUCT_PUBLISH\x10\x06\x12\"\n" +
@@ -509,7 +501,7 @@ const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x16AUDIT_ACTION_POST_READ\x10\x15\x12\x1b\n" +
 	"\x17AUDIT_ACTION_ORDER_READ\x10\x16\x12!\n" +
 	"\x1dAUDIT_ACTION_AUDIT_CORRECTION\x10\x17\x12\x1d\n" +
-	"\x19AUDIT_ACTION_MEDIA_UPLOAD\x10\x18*\xf5\x02\n" +
+	"\x19AUDIT_ACTION_MEDIA_UPLOAD\x10\x18\"\x04\b\x02\x10\x02\"\x04\b\x03\x10\x03*#AUDIT_ACTION_STOREFRONT_LOGO_UPDATE*$AUDIT_ACTION_STOREFRONT_COVER_UPDATE*\xf5\x02\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x1e\n" +

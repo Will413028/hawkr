@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
@@ -343,7 +344,7 @@ func (s *Service) StoreCards(ctx context.Context, storeIDs []int64) ([]model.Sto
 	return out, nil
 }
 
-func (s *Service) UpdateProfile(ctx context.Context, in model.UpdateProfileInput) (model.Store, error) {
+func (s *Service) UpdateProfile(ctx context.Context, in model.UpdateProfileInput, actor *delegatedactor.Actor) (model.Store, error) {
 	if err := model.Positive(in.StoreID); err != nil {
 		return model.Store{}, err
 	}
@@ -357,12 +358,12 @@ func (s *Service) UpdateProfile(ctx context.Context, in model.UpdateProfileInput
 			return model.Store{}, apperr.InvalidInputOn([]string{c.field}, "必須提供圖片")
 		}
 	}
-	if len(changes) > 0 {
+	if len(changes) > 0 && actor == nil {
 		if err := model.Positive(in.UploaderID); err != nil {
 			return model.Store{}, err
 		}
 	}
-	updated, err := s.writeProfile(ctx, in, changes)
+	updated, err := s.writeProfile(ctx, in, changes, actor)
 	if err != nil {
 		return model.Store{}, err
 	}
@@ -412,7 +413,27 @@ func checkRequiredNotCleared(ctx context.Context, q *store.Queries, before model
 	return apperr.InvalidInputOn([]string{field}, "%s", requiredFieldMessages[cleared[0]])
 }
 
-func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput, changes []imageChange) (model.Store, error) {
+func uploaderFor(in model.UpdateProfileInput, actor *delegatedactor.Actor) media.Uploader {
+	if actor != nil {
+		return media.Uploader{ID: actor.AdminID, Admin: true, Store: in.StoreID}
+	}
+	return media.Uploader{ID: in.UploaderID}
+}
+
+func (s *Service) publishProfileWritten(ctx context.Context, st model.Store, fields []string, now time.Time, actor *delegatedactor.Actor) error {
+	if actor == nil {
+		return nil
+	}
+	w := model.StoreProfileWritten{
+		OccurredAt: now, EventID: uuid.NewV7(), StoreID: st.StoreID, Version: st.Version, StoreName: st.StoreName, ChangedFields: fields, Actor: actor,
+	}
+	if len(fields) == 0 {
+		return delegatedactor.Publish(ctx, s.d.Events, model.StoreProfileUpdateRepeated{StoreProfileWritten: w}, actor)
+	}
+	return delegatedactor.Publish(ctx, s.d.Events, model.StoreProfileUpdated{StoreProfileWritten: w}, actor)
+}
+
+func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput, changes []imageChange, actor *delegatedactor.Actor) (model.Store, error) {
 	var updated model.Store
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -438,7 +459,7 @@ func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput,
 		textChanged := !reflect.DeepEqual(merged, before.Profile)
 		if !textChanged && len(changes) == 0 {
 			updated = before
-			return nil
+			return s.publishProfileWritten(ctx, before, nil, now, actor)
 		}
 		row, version := current, in.ExpectedVersion
 		if textChanged {
@@ -461,7 +482,7 @@ func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput,
 			version = row.Version
 		}
 		for _, c := range changes {
-			assets, err := model.ConfirmAll(ctx, s.d.Media, media.Uploader{ID: in.UploaderID}, []model.ConfirmItem{{Field: c.field, Token: c.token}}, media.VisibilityPublic)
+			assets, err := model.ConfirmAll(ctx, s.d.Media, uploaderFor(in, actor), []model.ConfirmItem{{Field: c.field, Token: c.token}}, media.VisibilityPublic)
 			if err != nil {
 				return err
 			}
@@ -489,7 +510,14 @@ func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput,
 			return err
 		}
 		updated, err = stint.Load(ctx, q, row, now)
-		return err
+		if err != nil {
+			return err
+		}
+		fields := model.ChangedProfileFields(before.Profile, merged)
+		for _, c := range changes {
+			fields = append(fields, c.kind.field)
+		}
+		return s.publishProfileWritten(ctx, updated, fields, now, actor)
 	})
 	return updated, err
 }
@@ -515,15 +543,16 @@ func merge(p model.Profile, in model.UpdateProfileInput) model.Profile {
 }
 
 type image struct {
+	field   string
 	assetOf func(store.SellerStore) *uuid.UUID
 	write   func(ctx context.Context, q *store.Queries, storeID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error)
 }
 
 var (
-	logo = image{assetOf: func(r store.SellerStore) *uuid.UUID { return r.LogoAssetID }, write: func(ctx context.Context, q *store.Queries, storeID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
+	logo = image{field: model.StoreFieldLogo, assetOf: func(r store.SellerStore) *uuid.UUID { return r.LogoAssetID }, write: func(ctx context.Context, q *store.Queries, storeID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
 		return q.UpdateLogo(ctx, store.UpdateLogoParams{StoreID: storeID, ExpectedVersion: version, LogoKey: &asset.ObjectKey, LogoAssetID: &asset.ID, Now: now})
 	}}
-	cover = image{assetOf: func(r store.SellerStore) *uuid.UUID { return r.CoverAssetID }, write: func(ctx context.Context, q *store.Queries, storeID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
+	cover = image{field: model.StoreFieldCover, assetOf: func(r store.SellerStore) *uuid.UUID { return r.CoverAssetID }, write: func(ctx context.Context, q *store.Queries, storeID, version int64, asset media.ConfirmedAsset, now time.Time) (store.SellerStore, error) {
 		return q.UpdateCover(ctx, store.UpdateCoverParams{StoreID: storeID, ExpectedVersion: version, CoverKey: &asset.ObjectKey, CoverAssetID: &asset.ID, Now: now})
 	}}
 )

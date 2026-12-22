@@ -166,7 +166,7 @@ func updateSeedProfile(t *testing.T, d *db.DB, storeID int64, name, locality, pr
 	}
 	if _, err := module.UpdateProfile(context.Background(), seller.UpdateProfileInput{
 		StoreID: storeID, ExpectedVersion: store.Version, StoreName: &name, Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: locality[:5], Locality: locality, Lines: []string{"改過的路一號"}}, Prize: &prize,
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

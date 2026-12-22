@@ -1,6 +1,9 @@
 package model
 
-import "slices"
+import (
+	"reflect"
+	"slices"
+)
 
 const (
 	StoreFieldAddress       = "address"
@@ -8,7 +11,36 @@ const (
 	StoreFieldContactMobile = "contact_mobile"
 	StoreFieldSupportEmail  = "support_email"
 	StoreFieldContactPhone  = "contact_phone"
+	StoreFieldStoreName     = "store_name"
+	StoreFieldDescription   = "description"
+	StoreFieldPrize         = "prize"
+	StoreFieldWebsiteURL    = "website_url"
+	StoreFieldLogo          = "logo"
+	StoreFieldCover         = "cover"
 )
+
+func ChangedProfileFields(before, after Profile) []string {
+	out := []string{}
+	for _, f := range []struct {
+		name string
+		same bool
+	}{
+		{StoreFieldStoreName, before.StoreName == after.StoreName},
+		{StoreFieldDescription, Deref(before.Description) == Deref(after.Description)},
+		{StoreFieldContactPhone, Deref(before.ContactPhone) == Deref(after.ContactPhone)},
+		{StoreFieldContactName, Deref(before.ContactName) == Deref(after.ContactName)},
+		{StoreFieldContactMobile, Deref(before.ContactMobile) == Deref(after.ContactMobile)},
+		{StoreFieldSupportEmail, Deref(before.SupportEmail) == Deref(after.SupportEmail)},
+		{StoreFieldAddress, reflect.DeepEqual(before.Address, after.Address)},
+		{StoreFieldPrize, Deref(before.Prize) == Deref(after.Prize)},
+		{StoreFieldWebsiteURL, Deref(before.WebsiteURL) == Deref(after.WebsiteURL)},
+	} {
+		if !f.same {
+			out = append(out, f.name)
+		}
+	}
+	return out
+}
 
 func StoreFieldNames() []string {
 	return []string{StoreFieldAddress, StoreFieldContactName, StoreFieldContactMobile, StoreFieldSupportEmail, StoreFieldContactPhone}

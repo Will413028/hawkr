@@ -16,8 +16,6 @@ import (
 
 var AuditActionDeclarations = map[dpb.AuditAction]moddelegation.AuditAction{
 	dpb.AuditAction_AUDIT_ACTION_STOREFRONT_UPDATE:       moddelegation.AuditStorefrontUpdate,
-	dpb.AuditAction_AUDIT_ACTION_STOREFRONT_LOGO_UPDATE:  moddelegation.AuditStorefrontLogoUpdate,
-	dpb.AuditAction_AUDIT_ACTION_STOREFRONT_COVER_UPDATE: moddelegation.AuditStorefrontCoverUpdate,
 	dpb.AuditAction_AUDIT_ACTION_PRODUCT_CREATE:          moddelegation.AuditProductCreate,
 	dpb.AuditAction_AUDIT_ACTION_PRODUCT_UPDATE:          moddelegation.AuditProductUpdate,
 	dpb.AuditAction_AUDIT_ACTION_PRODUCT_PUBLISH:         moddelegation.AuditProductPublish,

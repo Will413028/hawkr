@@ -1212,7 +1212,7 @@ func TestSubmitKYCRequiresTheStoreContactData(t *testing.T) {
 	fixed, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: s.Version, SupportEmail: ptr("owner@example.com"),
 		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
-	})
+	}, nil)
 	must(t, err)
 	if fixed.Version != s.Version+1 {
 		t.Fatalf("version=%d", fixed.Version)
@@ -1665,7 +1665,7 @@ func editStore(f *fixture, t *testing.T, storeID int64, in UpdateProfileInput) (
 	cur, err := f.module.Store(context.Background(), storeID)
 	must(t, err)
 	in.StoreID, in.ExpectedVersion = storeID, cur.Version
-	return f.module.UpdateProfile(context.Background(), in)
+	return f.module.UpdateProfile(context.Background(), in, nil)
 }
 
 func hasField(e *apperr.Error, field string) bool {

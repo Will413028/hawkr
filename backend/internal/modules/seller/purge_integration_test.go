@@ -35,7 +35,7 @@ func (f *fixture) loadedStore(t *testing.T, company bool) (int64, Store) {
 	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("自家種的蔬果"), ContactPhone: ptr("0229010572"),
 		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"光復路一段 1 號", "三樓"}}, Prize: ptr("優良農民"), WebsiteURL: ptr("https://farm.example.invalid"),
-	})
+	}, nil)
 	must(t, err)
 	draft := kycDraft(accountID)
 	draft.WebsiteURL = ptr("https://farm.example.invalid")

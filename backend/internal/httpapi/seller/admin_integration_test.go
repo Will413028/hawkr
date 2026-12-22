@@ -262,7 +262,7 @@ func (f *adminFixture) newSeller(t *testing.T, name string) (int64, seller.Store
 	s, err = f.module.UpdateProfile(context.Background(), seller.UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: s.Version,
 		ContactName: ptr("王小明"), ContactMobile: ptr("0912345678"), SupportEmail: ptr("owner@example.com"),
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

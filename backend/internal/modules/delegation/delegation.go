@@ -265,8 +265,6 @@ const (
 
 const (
 	AuditStorefrontUpdate      = model.AuditStorefrontUpdate
-	AuditStorefrontLogoUpdate  = model.AuditStorefrontLogoUpdate
-	AuditStorefrontCoverUpdate = model.AuditStorefrontCoverUpdate
 	AuditProductCreate         = model.AuditProductCreate
 	AuditProductUpdate         = model.AuditProductUpdate
 	AuditProductPublish        = model.AuditProductPublish

@@ -16,6 +16,7 @@ import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 import "hawkr/payment/v1alpha1/payment.proto";
 import "google/api/field_behavior.proto";
+import "google/api/field_info.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
@@ -580,6 +581,7 @@ message UpdateMyStoreRequest {
   // etag 必填。
   Store store = 1 [(google.api.field_behavior) = REQUIRED];
   google.protobuf.FieldMask update_mask = 2;
+  string request_id = 3 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
 }
 
 message UpdateMyStoreResponse {

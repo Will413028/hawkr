@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -27,6 +28,8 @@ import (
 type fakeModule struct {
 	Module
 	update     model.UpdateProfileInput
+	updates    int
+	actor      *delegatedactor.Actor
 	updated    model.Store
 	apply      model.ApplyInput
 	applyErr   error
@@ -52,8 +55,10 @@ func (f *fakeModule) CompleteOnboarding(_ context.Context, storeID, version int6
 	return f.updated, nil
 }
 
-func (f *fakeModule) UpdateProfile(_ context.Context, in model.UpdateProfileInput) (model.Store, error) {
+func (f *fakeModule) UpdateProfile(_ context.Context, in model.UpdateProfileInput, actor *delegatedactor.Actor) (model.Store, error) {
 	f.update = in
+	f.updates++
+	f.actor = actor
 	return f.updated, nil
 }
 
@@ -80,7 +85,7 @@ func currentStore() model.Store {
 func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	req := connect.NewRequest(&pb.UpdateMyStoreRequest{
+	req := connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{StoreName: "新店名", Description: "不該套用", Etag: "3"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}},
 	})
@@ -92,7 +97,7 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 		t.Fatalf("input=%+v", in)
 	}
 
-	req = connect.NewRequest(&pb.UpdateMyStoreRequest{
+	req = connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{Etag: "3"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"address"}},
 	})
@@ -103,7 +108,7 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 		t.Fatalf("clearing address failed: %+v", in)
 	}
 
-	req = connect.NewRequest(&pb.UpdateMyStoreRequest{
+	req = connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{
 			Address: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"},
 			Etag:    "3",
@@ -132,7 +137,7 @@ func TestGetMyStoreReturnsTheStoreCurrency(t *testing.T) {
 func TestOnboardingIsOnlyCompletedByItsOwnMethod(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{
+	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{OnboardingCompleted: true, Etag: "3"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"onboarding_completed"}},
 	})); err != nil || m.completed {
 		t.Fatalf("err=%v input=%+v", err, m.update)
@@ -152,7 +157,7 @@ func TestUpdateMyStoreSendsTheStagedTokensListedInTheMask(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	store := &pb.Store{Etag: "3", LogoStagedToken: "logo-token", CoverStagedToken: "cover-token"}
-	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{
+	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: store, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}},
 	})); err != nil {
 		t.Fatal(err)
@@ -160,7 +165,7 @@ func TestUpdateMyStoreSendsTheStagedTokensListedInTheMask(t *testing.T) {
 	if in := m.update; in.LogoToken != "logo-token" || in.CoverToken != "" || in.UploaderID != 7 {
 		t.Fatalf("input=%+v", in)
 	}
-	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{
+	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: store, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}},
 	})); err != nil {
 		t.Fatal(err)
@@ -330,7 +335,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 func TestUpdateMyStoreRequiresTheStoreAndTheEtag(t *testing.T) {
 	h := mustApp(t, &fakeModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	for name, store := range map[string]*pb.Store{"沒有 store": nil, "沒有 etag": {StoreName: "x"}} {
-		_, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{Store: store}))
+		_, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: store}))
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err=%v", name, err)
 		}
@@ -352,7 +357,7 @@ func TestUpdateMyStoreRejectsAnEmptyStagedTokenInTheMask(t *testing.T) {
 	for _, path := range []string{"logo_staged_token", "cover_staged_token"} {
 		m := &fakeModule{updated: currentStore()}
 		h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-		_, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{
+		_, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 			Store: &pb.Store{Etag: "3"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{path}},
 		}))
 		if apperr.KindOf(err) != apperr.KindInvalidInput || (m.update != model.UpdateProfileInput{}) || !strings.Contains(err.Error(), path) {
@@ -389,7 +394,7 @@ func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 func TestUpdateMyStoreRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	_, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{Etag: "3"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"food_business"}},
 	}))

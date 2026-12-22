@@ -2332,6 +2332,8 @@ public nonisolated struct Hawkr_Seller_V1alpha1_UpdateMyStoreRequest: Sendable {
   /// Clears the value of `updateMask`. Subsequent reads from it will return its default value.
   public mutating func clearUpdateMask() {self._updateMask = nil}
 
+  public var requestID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -6020,7 +6022,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_OnboardingTask: SwiftProtobuf.Messag
 
 nonisolated extension Hawkr_Seller_V1alpha1_UpdateMyStoreRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpdateMyStoreRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0\u{3}update_mask\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0\u{3}update_mask\0\u{3}request_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6030,6 +6032,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_UpdateMyStoreRequest: SwiftProtobuf.
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._store) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._updateMask) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
       default: break
       }
     }
@@ -6046,12 +6049,16 @@ nonisolated extension Hawkr_Seller_V1alpha1_UpdateMyStoreRequest: SwiftProtobuf.
     try { if let v = self._updateMask {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_UpdateMyStoreRequest, rhs: Hawkr_Seller_V1alpha1_UpdateMyStoreRequest) -> Bool {
     if lhs._store != rhs._store {return false}
     if lhs._updateMask != rhs._updateMask {return false}
+    if lhs.requestID != rhs.requestID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

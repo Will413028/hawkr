@@ -17,8 +17,9 @@ import (
 )
 
 type stagedMedia struct {
-	mu    sync.Mutex
-	files map[uuid.UUID][]byte
+	mu        sync.Mutex
+	files     map[uuid.UUID][]byte
+	uploaders []media.Uploader
 }
 
 func newStagedMedia() *stagedMedia { return &stagedMedia{files: map[uuid.UUID][]byte{}} }
@@ -28,7 +29,10 @@ func assetFor(token string) uuid.UUID {
 	return uuid.UUID(sum[:16])
 }
 
-func (*stagedMedia) Confirm(_ context.Context, _ media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
+func (m *stagedMedia) Confirm(_ context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
+	m.mu.Lock()
+	m.uploaders = append(m.uploaders, uploader)
+	m.mu.Unlock()
 	if strings.HasPrefix(token, "expired-") {
 		return media.ConfirmedAsset{}, apperr.FailedPrecondition("圖片無法使用，請重新上傳")
 	}

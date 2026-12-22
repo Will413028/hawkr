@@ -163,7 +163,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	supportEmail := fmt.Sprintf("sellerfixture-support-%d@example.test", accountID)
 	if _, err := module.UpdateProfile(ctx, seller.UpdateProfileInput{
 		StoreID: created.StoreID, ExpectedVersion: created.Version, LogoToken: fmt.Sprintf("sellerfixture-logo-%d", accountID), UploaderID: accountID, SupportEmail: &supportEmail,
-	}); err != nil {
+	}, nil); err != nil {
 		return 0, err
 	}
 	sellerType := seller.KYCIndividual

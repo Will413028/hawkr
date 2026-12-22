@@ -51,6 +51,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -88,21 +89,24 @@ func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) 
 }
 
 type fixture struct {
-	app       sellerconnect.SellerAppServiceClient
-	other     sellerconnect.SellerAppServiceClient
-	public    sellerconnect.SellerPublicServiceClient
-	signedIn  sellerconnect.SellerPublicServiceClient
-	http      *http.Client
-	base      string
-	module    *seller.Module
-	id        *identity.Module
-	dbCount   func(t *testing.T, query string) int64
-	inTx      func(context.Context, func(context.Context) error) error
-	accountID int64
-	orders    *orders
-	adminTok  string
-	registry  *fakeRegistry
-	otherID   int64
+	app        sellerconnect.SellerAppServiceClient
+	other      sellerconnect.SellerAppServiceClient
+	public     sellerconnect.SellerPublicServiceClient
+	signedIn   sellerconnect.SellerPublicServiceClient
+	http       *http.Client
+	base       string
+	module     *seller.Module
+	id         *identity.Module
+	dbCount    func(t *testing.T, query string) int64
+	dbText     func(t *testing.T, query string) string
+	inTx       func(context.Context, func(context.Context) error) error
+	accountID  int64
+	orders     *orders
+	adminTok   string
+	registry   *fakeRegistry
+	otherID    int64
+	delegation *delegation.Module
+	media      *stagedMedia
 }
 
 func clientOptions(token string) []connect.ClientOption {
@@ -120,7 +124,7 @@ func clientOptions(token string) []connect.ClientOption {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "idempotency", Dir: idempotency.Migrations()}))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -161,8 +165,9 @@ func setup(t *testing.T) *fixture {
 	o := &orders{}
 	kycMAC := sealtest.MAC(t)
 	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	staged := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: newStagedMedia(), Orders: o, KYCMAC: kycMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: staged, Orders: o, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
 		Payment: payments,
 	})
@@ -171,9 +176,12 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
+	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: m, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdated)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
-		Deletion: &accountdeletion.Module{}, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Deletion: &accountdeletion.Module{}, Delegation: delegations, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -186,8 +194,16 @@ func setup(t *testing.T) *fixture {
 		public:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
 		signedIn: sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
 		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, orders: o, adminTok: adminToken,
-		registry: registry, otherID: otherAuthenticated.Principal.ID,
+		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, media: staged,
 		inTx: d.InTx,
+		dbText: func(t *testing.T, query string) string {
+			t.Helper()
+			var v string
+			if err := d.Conn(ctx).QueryRow(ctx, query).Scan(&v); err != nil {
+				t.Fatal(err)
+			}
+			return v
+		},
 		dbCount: func(t *testing.T, query string) int64 {
 			t.Helper()
 			var n int64
@@ -283,7 +299,7 @@ func (f *fixture) fillContact(t *testing.T, c sellerconnect.SellerAppServiceClie
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := c.UpdateMyStore(context.Background(), connect.NewRequest(&pb.UpdateMyStoreRequest{
+	resp, err := c.UpdateMyStore(context.Background(), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{Etag: got.Msg.GetStore().GetEtag(), ContactName: "王小明", ContactMobile: "0912345678", SupportEmail: "owner@example.com"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name", "contact_mobile", "support_email"}},
 	}))
@@ -423,7 +439,7 @@ func TestWritesWithoutAStoreAreNotFound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	_, err := f.other.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{StoreName: "x", Etag: "1"}}))
+	_, err := f.other.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "x", Etag: "1"}}))
 	wantCode(t, err, connect.CodeNotFound, "")
 	_, err = f.other.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
@@ -436,7 +452,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	created := f.apply(t)
-	resp, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	resp, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{
 			StoreName: "新店名", Description: "不在 mask 內",
 			OnboardingCompleted: true,
@@ -454,7 +470,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 	if s.GetContactPhone() != "0912345678" || s.GetAddress().GetLocality() != "63000050" {
 		t.Fatalf("欄位不在 mask 內卻被改掉：%v", s)
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{Etag: s.GetEtag()},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"food_business"}},
 	}))
@@ -463,7 +479,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 		t.Fatalf("UpdateMyStore completed the onboarding: %v", s)
 	}
 
-	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{
 			Address: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"},
 			Etag:    s.GetEtag(),
@@ -478,7 +494,7 @@ func TestUpdateMyStoreAppliesTheMaskAndOnboarding(t *testing.T) {
 		t.Fatalf("update address town only failed: %v", s)
 	}
 
-	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	resp, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{Etag: s.GetEtag()},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"address"}},
 	}))
@@ -646,19 +662,19 @@ func TestUpdateMyStoreVersionConflictAndMissingEtag(t *testing.T) {
 	ctx := context.Background()
 	created := f.apply(t)
 	mask := &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}
-	if _, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{StoreName: "第一次", Etag: created.GetEtag()}, UpdateMask: mask})); err != nil {
+	if _, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "第一次", Etag: created.GetEtag()}, UpdateMask: mask})); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{StoreName: "過期的", Etag: created.GetEtag()}, UpdateMask: mask}))
+	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "過期的", Etag: created.GetEtag()}, UpdateMask: mask}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{StoreName: "過期的", LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name", "logo_staged_token"}},
 	}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
 	if got := f.get(t).GetStore(); got.GetLogo() != nil || got.GetStoreName() != "第一次" {
 		t.Fatalf("conflicting update left a partial write: %v", got)
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{StoreName: "沒有 etag"}, UpdateMask: mask}))
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "沒有 etag"}, UpdateMask: mask}))
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "store.etag" {
 		t.Fatalf("field=%q", field)
 	}
@@ -672,7 +688,7 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	created := f.apply(t)
-	logo, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	logo, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{LogoStagedToken: "logo-token", CoverStagedToken: "cover-token", Prize: "金牌", Etag: created.GetEtag()},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token", "prize"}},
 	}))
@@ -686,7 +702,7 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	if s.GetCoverImage() != nil {
 		t.Fatalf("cover changed although it is not in the mask: %v", s)
 	}
-	cover, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	cover, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{CoverStagedToken: "cover-token", Etag: s.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"cover_staged_token"}},
 	}))
 	if err != nil {
@@ -699,7 +715,7 @@ func TestLogoAndCoverChangeThroughUpdateMyStoreTokens(t *testing.T) {
 	if listing := capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING); !slices.Equal(listing.GetMissing(), []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_ONBOARDING_COMPLETE}) {
 		t.Fatalf("missing=%v", listing.GetMissing())
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{LogoStagedToken: "  ", Etag: cover.Msg.GetStore().GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}},
 	}))
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "store.logo_staged_token" {
@@ -713,9 +729,9 @@ func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 	ctx := context.Background()
 	created := f.apply(t)
 	f.suspendStore(t, f.storeID(t))
-	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}}))
+	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 	_, err = f.app.CompleteMyStoreOnboarding(ctx, connect.NewRequest(&pb.CompleteMyStoreOnboardingRequest{Etag: created.GetEtag()}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
@@ -781,12 +797,12 @@ func TestStoreWaitingForDeletionRejectsWritesButCanBeRead(t *testing.T) {
 	if err := f.inTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, storeID) }); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}}))
+	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
 	if got := errorMetadata(t, err, "missingRequirements"); got != "NOT_PENDING_DELETION" {
 		t.Fatalf("missingRequirements=%q，應為 NOT_PENDING_DELETION", got)
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
 	_, err = f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")

@@ -42,6 +42,7 @@ const cache = vi.hoisted(() => {
 });
 
 const mocks = vi.hoisted(() => ({
+	mode: "seller" as "seller" | "delegated",
 	invalidate: vi.fn(),
 	updateMyStore: vi.fn(),
 	fetchMyStore: vi.fn(),
@@ -79,7 +80,7 @@ vi.mock("@/features/seller-center/profile/actions", () => ({
 }));
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => ({
-		mode: "seller",
+		mode: mocks.mode,
 		ownerStoreId: null,
 		hasCapability: () => true,
 		confirmMutation: async () => ({ ok: true }),
@@ -237,6 +238,7 @@ async function save() {
 }
 
 beforeEach(() => {
+	mocks.mode = "seller";
 	cache.set(store(FIRST));
 	mocks.invalidate.mockReset();
 	mocks.invalidate.mockResolvedValue(undefined);
@@ -249,6 +251,16 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+describe("SellerProfileClient delegated view", () => {
+	it("does not draw the contact fields the server withholds from a delegate", async () => {
+		mocks.mode = "delegated";
+		mount();
+		expect(await screen.findByLabelText("商店電話")).toBeTruthy();
+		for (const label of ["聯絡人姓名", "聯絡人手機", "客服電子信箱"])
+			expect(screen.queryByLabelText(label)).toBeNull();
+	});
+});
 
 describe("SellerProfileClient writes", () => {
 	it("sends the etag it loaded with only the edited field", async () => {

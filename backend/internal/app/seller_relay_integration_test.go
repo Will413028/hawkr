@@ -109,7 +109,7 @@ func TestRejectingAKYCApplicationEnqueuesNoLegacyRelayJob(t *testing.T) {
 	if _, err := f.sellers.UpdateProfile(ctx, seller.UpdateProfileInput{
 		StoreID: f.store.StoreID, ExpectedVersion: f.store.Version, UploaderID: f.account,
 		ContactName: &contactName, ContactMobile: &contactMobile, SupportEmail: &supportEmail,
-	}); err != nil {
+	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	accounts := identity.New(identity.Deps{DB: f.d, Events: events.NewBus(), Now: func() time.Time { return *f.now }})

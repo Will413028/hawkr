@@ -174,8 +174,6 @@ export type UiTextKey =
 	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET"
 	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH"
 	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE"
-	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE"
-	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE"
 	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ"
 	| "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE"
 	| "delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_MEDIA"
@@ -920,8 +918,6 @@ export function crmCustomerType(v: CustomerType): UiMessage | undefined {
 
 const DELEGATION_AUDIT_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE",
-	2: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE",
-	3: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE",
 	4: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE",
 	5: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE",
 	6: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH",

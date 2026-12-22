@@ -1,4 +1,4 @@
-h1:O416QC66l8Kx/QCxv299wFmZpnlcKCJ96kT1QZpIZFI=
+h1:T0RJTwPb+vL8uWBUc2JMW8GZi0JKHT9Eket61W4Fgmc=
 20260927153806_delegation_schema.sql h1:v1TWDk8q/cMgK2Dsb7NcY/HlIZuMMa0cQ/857ift7z8=
 20260927162008_delegation_tables.sql h1:6EgTOEtJdT+WGpjZhGHUrm6hYf4RDYmCEkECYRkHyHQ=
 20260928041020_eligibility_and_redeem_credential.sql h1:SVGa8yZ3y1poW6/BE5HLF4xUrHXx53X4vIhfkT9w7qY=
@@ -19,3 +19,4 @@ h1:O416QC66l8Kx/QCxv299wFmZpnlcKCJ96kT1QZpIZFI=
 20261222133745_drop_two_phase_audit.sql h1:XRZfBdp5ALgVZZ4TzRJcJ9oIDdorJf7QdWmOYkq1EFY=
 20261222184429_drop_session_credential_columns.sql h1:jvfuP8KElDsqjxJL65hMNq7HcB6NR+GOnDBzzx4zCeA=
 20261223090000_session_uuid_id.sql h1:eYYUqT4xRODOyh9bnYJGQ6p26Skt3rIErskec2eYp84=
+20261223090001_single_storefront_update_action.sql h1:cOKAixUnxXXVEDrgbYeyX3LL0Plpjq0uaMoc+Hsk/VQ=

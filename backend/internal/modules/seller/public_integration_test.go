@@ -628,7 +628,7 @@ func TestPublicUpdateTimeMovesOnlyWhenPublicContentChanges(t *testing.T) {
 		cur, err := f.module.Store(ctx, a.StoreID)
 		must(t, err)
 		in.StoreID, in.ExpectedVersion, in.UploaderID = a.StoreID, cur.Version, accountID
-		_, err = f.module.UpdateProfile(ctx, in)
+		_, err = f.module.UpdateProfile(ctx, in, nil)
 		must(t, err)
 	}
 	str := func(v string) *string { return &v }

@@ -649,10 +649,6 @@ func (t Text) DelegationAuditAction(v string) (string, bool) {
 	switch v {
 	case "STOREFRONT_UPDATE":
 		return "更新店面資料", true
-	case "STOREFRONT_LOGO_UPDATE":
-		return "更新商店 Logo", true
-	case "STOREFRONT_COVER_UPDATE":
-		return "更新商店封面", true
 	case "PRODUCT_CREATE":
 		return "建立商品", true
 	case "PRODUCT_UPDATE":

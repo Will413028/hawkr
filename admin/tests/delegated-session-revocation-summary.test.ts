@@ -23,7 +23,18 @@ const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const REVOKED_AT = timestampFromDate(new Date("2026-08-14T12:39:29Z"));
 const REVOKE_REASON = "賣家來電表示已自行處理，提前中止本次代行。";
 
-function transportOf(current: ReturnType<typeof session>) {
+function transportOf(
+	current: ReturnType<typeof session>,
+	auditLogs: {
+		id: string;
+		changedFields: {
+			field: string;
+			label: string;
+			before?: string;
+			after?: string;
+		}[];
+	}[] = [],
+) {
 	return createRouterTransport(({ service }) => {
 		service(DelegationAdminService, {
 			getSessionSummary: () => ({
@@ -34,7 +45,11 @@ function transportOf(current: ReturnType<typeof session>) {
 					auditRetentionDays: 730,
 				},
 			}),
-			listAuditLogs: () => ({ auditLogs: [], nextPageToken: "", totalSize: 0 }),
+			listAuditLogs: () => ({
+				auditLogs,
+				nextPageToken: "",
+				totalSize: auditLogs.length,
+			}),
 		});
 	});
 }
@@ -118,4 +133,22 @@ test("已撤銷但伺服器沒有撤銷時間時整塊不渲染，不得宣稱�
 		null,
 	);
 	assert.doesNotMatch(text, /未記錄撤銷理由/u);
+});
+
+test("變更摘要：只記欄位名的只列名稱，有前後值的列出前後值", async () => {
+	const view = mount(
+		h(SessionAuditConsole, { sessionId: SESSION_ID }),
+		transportOf(session(), [
+			{
+				id: "0196a2b0-0000-7000-8000-000000000002",
+				changedFields: [
+					{ field: "store_name", label: "店家名稱" },
+					{ field: "logo", label: "商店 Logo" },
+					{ field: "stock", label: "庫存", before: "3", after: "5" },
+				],
+			},
+		]),
+	);
+	await view.render();
+	assert.ok(bodyText().includes("店家名稱；商店 Logo；庫存 3 → 5"));
 });

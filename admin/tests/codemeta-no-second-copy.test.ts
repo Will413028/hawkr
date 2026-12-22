@@ -371,6 +371,18 @@ test("「變更內容（系統紀錄）」是稽核內容的第一個區塊", ()
 	assert.match(markup, /產地/u, "三欄變更表沒有渲染出後端下發的 label");
 });
 
+test("只記欄位名的變更寫明未記錄內容，不顯示成前後都是空值", () => {
+	const markup = renderAuditDialog({
+		changedFields: [
+			{ field: "store_name", label: "店家名稱", before: "", after: "" },
+		],
+	});
+	assert.match(
+		markup,
+		/店家名稱<\/th><td colSpan="2">已變更，未記錄內容<\/td>/u,
+	);
+});
+
 test("失敗列印出後端下發的失敗原因，沒有就不編一句", () => {
 	const withReason = renderAuditDialog({
 		result: AuditResult.FAILED,

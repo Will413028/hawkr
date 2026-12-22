@@ -303,49 +303,53 @@ export default function SellerProfileClient() {
 									readOnly={!canWrite}
 									maxLength={20}
 								/>
-								<Input
-									variant="bordered"
-									size="lg"
-									label="聯絡人姓名"
-									value={data.contactName}
-									onChange={(e) => update({ contactName: e.target.value })}
-									errorMessage={contactErrors.nameErr ?? undefined}
-									isInvalid={contactErrors.nameErr !== null}
-									readOnly={!canWrite}
-									maxLength={CONTACT_NAME_MAX_LENGTH}
-								/>
-								<Input
-									variant="bordered"
-									size="lg"
-									type="tel"
-									inputMode="numeric"
-									label="聯絡人手機"
-									value={data.contactMobile}
-									onChange={(e) =>
-										update({
-											contactMobile: e.target.value
-												.replace(/\D/g, "")
-												.slice(0, 10),
-										})
-									}
-									description="09 開頭的 10 碼手機號碼"
-									errorMessage={contactErrors.mobileErr ?? undefined}
-									isInvalid={contactErrors.mobileErr !== null}
-									readOnly={!canWrite}
-								/>
-								<Input
-									className="seller-profile__grid-full"
-									variant="bordered"
-									size="lg"
-									type="email"
-									label="客服電子信箱"
-									value={data.supportEmail}
-									onChange={(e) => update({ supportEmail: e.target.value })}
-									errorMessage={contactErrors.emailErr ?? undefined}
-									isInvalid={contactErrors.emailErr !== null}
-									readOnly={!canWrite}
-									maxLength={SUPPORT_EMAIL_MAX_LENGTH}
-								/>
+								{!delegated && (
+									<>
+										<Input
+											variant="bordered"
+											size="lg"
+											label="聯絡人姓名"
+											value={data.contactName}
+											onChange={(e) => update({ contactName: e.target.value })}
+											errorMessage={contactErrors.nameErr ?? undefined}
+											isInvalid={contactErrors.nameErr !== null}
+											readOnly={!canWrite}
+											maxLength={CONTACT_NAME_MAX_LENGTH}
+										/>
+										<Input
+											variant="bordered"
+											size="lg"
+											type="tel"
+											inputMode="numeric"
+											label="聯絡人手機"
+											value={data.contactMobile}
+											onChange={(e) =>
+												update({
+													contactMobile: e.target.value
+														.replace(/\D/g, "")
+														.slice(0, 10),
+												})
+											}
+											description="09 開頭的 10 碼手機號碼"
+											errorMessage={contactErrors.mobileErr ?? undefined}
+											isInvalid={contactErrors.mobileErr !== null}
+											readOnly={!canWrite}
+										/>
+										<Input
+											className="seller-profile__grid-full"
+											variant="bordered"
+											size="lg"
+											type="email"
+											label="客服電子信箱"
+											value={data.supportEmail}
+											onChange={(e) => update({ supportEmail: e.target.value })}
+											errorMessage={contactErrors.emailErr ?? undefined}
+											isInvalid={contactErrors.emailErr !== null}
+											readOnly={!canWrite}
+											maxLength={SUPPORT_EMAIL_MAX_LENGTH}
+										/>
+									</>
+								)}
 
 								<TownFields
 									countyCode={data.countyCode}

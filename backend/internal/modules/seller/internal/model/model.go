@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -275,6 +276,19 @@ type UpdateProfileInput struct {
 	LogoToken, CoverToken string
 	UploaderID            int64
 }
+
+type StoreProfileWritten struct {
+	OccurredAt       time.Time
+	EventID          uuid.UUID
+	StoreID, Version int64
+	StoreName        string
+	ChangedFields    []string
+	Actor            *delegatedactor.Actor
+}
+
+type StoreProfileUpdated struct{ StoreProfileWritten }
+
+type StoreProfileUpdateRepeated struct{ StoreProfileWritten }
 
 type StoreOpened struct {
 	OccurredAt                    time.Time

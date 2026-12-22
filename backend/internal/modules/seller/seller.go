@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
@@ -464,8 +465,8 @@ func (m *Module) ActingStore(ctx context.Context, accountID int64, c Capability)
 	return m.suspension.ActingStore(ctx, accountID, c)
 }
 
-func (m *Module) UpdateProfile(ctx context.Context, in UpdateProfileInput) (Store, error) {
-	return m.profile.UpdateProfile(ctx, in)
+func (m *Module) UpdateProfile(ctx context.Context, in UpdateProfileInput, actor *delegatedactor.Actor) (Store, error) {
+	return m.profile.UpdateProfile(ctx, in, actor)
 }
 
 func (m *Module) CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (Store, error) {

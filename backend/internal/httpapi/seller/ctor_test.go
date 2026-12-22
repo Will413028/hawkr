@@ -16,6 +16,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type unusedBlocking struct{}
@@ -58,7 +59,7 @@ func mustAgreementURL(t testing.TB, ref string) string {
 
 func mustApp(t testing.TB, m Module, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource) *App {
 	t.Helper()
-	h, err := NewApp(m, &paymentModule{}, followers, images, dash, stats, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, nil)
+	h, err := NewApp(m, &paymentModule{}, followers, images, dash, stats, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,16 +76,16 @@ func mustPublic(t testing.TB, m PublicModule, stats *StatsSource, images rpc.Ima
 }
 
 func TestConstructorsRejectANilStatsSource(t *testing.T) {
-	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, nil); err == nil {
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, nil, fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); err == nil {
 		t.Error("NewApp 收下了 nil 的 StatsSource")
 	}
-	if _, err := NewApp(&fakeModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, nil); !errors.Is(err, ErrPaymentsRequired) {
+	if _, err := NewApp(&fakeModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrPaymentsRequired) {
 		t.Errorf("NewApp 收下了 nil 的收款帳戶來源：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), &delegationRunner{}, nil); !errors.Is(err, ErrWebOriginRequired) {
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrWebOriginRequired) {
 		t.Errorf("NewApp 收下了零值的網站網域：%v", err)
 	}
-	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, &delegationRunner{}, nil); !errors.Is(err, ErrBlockingRequired) {
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrBlockingRequired) {
 		t.Errorf("NewApp 收下了缺的封鎖來源：%v", err)
 	}
 	if _, err := NewPublic(&fakePublic{}, nil, rpc.Images{}, mustWebOrigin(t)); err == nil {
@@ -99,9 +100,12 @@ func TestConstructorsRejectANilStatsSource(t *testing.T) {
 }
 
 type delegationRunner struct {
-	store   model.Store
-	denied  error
-	readIDs []string
+	store    model.Store
+	denied   error
+	readIDs  []string
+	writes   []moddelegation.DelegatedWrite
+	failures []error
+	replays  int
 }
 
 func (r *delegationRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, model.Store) error) error {
@@ -118,13 +122,46 @@ func (r *delegationRunner) CheckDelegated(context.Context, moddelegation.Delegat
 	return nil
 }
 
-func (r *delegationRunner) DelegatedWrite(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite, func(context.Context, model.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
-	return moddelegation.DelegatedWriteResult{}, errors.New("not used")
+func (r *delegationRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, model.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+	r.writes = append(r.writes, w)
+	st := r.store
+	st.StoreID = c.Session.Target.StoreID
+	actor := &delegatedactor.Actor{SessionID: c.Session.ID, AdminID: c.Session.Actor.AdminID, StoreID: st.StoreID, RequestID: w.RequestID.String()}
+	if err := do(ctx, st, actor); err != nil {
+		return moddelegation.DelegatedWriteResult{}, err
+	}
+	return moddelegation.DelegatedWriteResult{Store: st}, nil
 }
 
-func (r *delegationRunner) RecordDelegatedFailure(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite, error) {
+func (r *delegationRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {
+	r.failures = append(r.failures, cause)
 }
 
 func (r *delegationRunner) RecordDelegatedReplay(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite) error {
+	r.replays++
 	return nil
+}
+
+type memIdem struct{ rows map[idempotency.Key]memRow }
+
+type memRow struct {
+	hash     string
+	response []byte
+}
+
+func newMemIdem() *memIdem { return &memIdem{rows: map[idempotency.Key]memRow{}} }
+
+func (m *memIdem) Run(ctx context.Context, key idempotency.Key, hash []byte, _ idempotency.ErrorCodec, do func(context.Context) ([]byte, error)) (idempotency.Result, error) {
+	if row, ok := m.rows[key]; ok {
+		if row.hash != string(hash) {
+			return idempotency.Result{}, idempotency.ErrKeyReused
+		}
+		return idempotency.Result{Replayed: true, Response: row.response}, nil
+	}
+	out, err := do(ctx)
+	if err != nil {
+		return idempotency.Result{}, err
+	}
+	m.rows[key] = memRow{hash: string(hash), response: out}
+	return idempotency.Result{Response: out}, nil
 }

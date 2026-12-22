@@ -155,8 +155,6 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET": 11,
 	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH": 7,
 	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE": 5,
-	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_COVER_UPDATE": 3,
-	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_LOGO_UPDATE": 2,
 	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_READ": 19,
 	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE": 1,
 	"hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_UNSPECIFIED": 0,

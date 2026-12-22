@@ -195,7 +195,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     CONSTRAINT admin_operation_audit_logs_origin_check CHECK (origin::text IN ('INTERACTIVE', 'SCHEDULED')),
     CONSTRAINT admin_operation_audit_logs_action_check CHECK (
         action::text IN (
-            'STOREFRONT_UPDATE', 'STOREFRONT_LOGO_UPDATE', 'STOREFRONT_COVER_UPDATE',
+            'STOREFRONT_UPDATE',
             'PRODUCT_CREATE', 'PRODUCT_UPDATE', 'PRODUCT_PUBLISH', 'PRODUCT_UNPUBLISH', 'PRODUCT_BATCH_UNPUBLISH',
             'PRODUCT_DELETE', 'PRODUCT_STOCK_ADJUST', 'PRODUCT_STOCK_SET', 'PRODUCT_DRAFT',
             'POST_CREATE', 'POST_UPDATE', 'POST_PUBLISH', 'POST_UNPUBLISH', 'POST_SCHEDULE',

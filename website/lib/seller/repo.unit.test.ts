@@ -103,6 +103,15 @@ describe("buildUpdateMyStoreRequest", () => {
 		expect(request.store?.logoStagedToken).toBe("stg_logo");
 	});
 
+	it("carries a new request id for every submit", () => {
+		const first = buildUpdateMyStoreRequest({ etag: "e1", prize: "金牌" });
+		const second = buildUpdateMyStoreRequest({ etag: "e1", prize: "金牌" });
+		expect(first.requestId).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+		);
+		expect(second.requestId).not.toBe(first.requestId);
+	});
+
 	it("is a valid UpdateMyStoreRequest message", () => {
 		const request = buildUpdateMyStoreRequest({ etag: "e1", prize: "金牌" });
 		expect(create(UpdateMyStoreRequestSchema, request)).toBeTruthy();

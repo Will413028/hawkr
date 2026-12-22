@@ -453,24 +453,24 @@ func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("新鮮蔬果")})
+	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("新鮮蔬果")}, nil)
 	must(t, err)
 	if updated.ContactPhone == nil || *updated.ContactPhone != "0912345678" || updated.Address == nil || updated.Address.Locality != "63000050" || *updated.Description != "新鮮蔬果" || updated.Version != s.Version+1 {
 		t.Fatalf("updated=%+v", updated)
 	}
-	updated, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, ContactPhone: ptr("")})
+	updated, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, ContactPhone: ptr("")}, nil)
 	must(t, err)
 	if updated.ContactPhone != nil {
 		t.Fatalf("explicit empty phone must clear: %+v", updated)
 	}
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, Address: &postaladdr.Address{Lines: []string{"路"}}})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, Address: &postaladdr.Address{Lines: []string{"路"}}}, nil)
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("address left without a town: %v", err)
 	}
 	updated, err = f.module.UpdateProfile(ctx, UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: updated.Version, Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "67000", Locality: "67000320"},
 		WebsiteURL: ptr("HTTPS://Example.COM/Shop"),
-	})
+	}, nil)
 	must(t, err)
 	if *updated.WebsiteURL != "https://example.com/Shop" {
 		t.Fatalf("website url not normalized: %s", *updated.WebsiteURL)
@@ -482,7 +482,7 @@ func TestUpdateProfileKeepsOmittedFieldsAndClearsExplicitEmpty(t *testing.T) {
 		"website scheme": {WebsiteURL: ptr("ftp://example.com")},
 	} {
 		in.StoreID, in.ExpectedVersion = s.StoreID, updated.Version
-		if _, err := f.module.UpdateProfile(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := f.module.UpdateProfile(ctx, in, nil); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
@@ -494,12 +494,12 @@ func TestRejectedProfileUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
-	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("not-a-phone"), LogoToken: token, UploaderID: accountID})
+	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("not-a-phone"), LogoToken: token, UploaderID: accountID}, nil)
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
 	f.wantAsset(t, asset, "STAGED")
-	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("0912345678"), LogoToken: token, UploaderID: accountID})
+	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("0912345678"), LogoToken: token, UploaderID: accountID}, nil)
 	must(t, err)
 	f.wantAsset(t, asset, "ACTIVE")
 	if updated.LogoKey == nil {
@@ -513,11 +513,11 @@ func TestStaleVersionAndSuspensionRejectBeforeConfirm(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 5, LogoToken: token, UploaderID: accountID}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 5, LogoToken: token, UploaderID: accountID}, nil); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
 	f.suspend(t, s.StoreID)
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}); err == nil {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil); err == nil {
 		t.Fatal("suspended store accepted a logo")
 	}
 	f.wantAsset(t, asset, "STAGED")
@@ -532,7 +532,7 @@ func TestCompleteOnboardingDoesNotRevalidateStoredFields(t *testing.T) {
 	must(t, err)
 	cur, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, Prize: ptr("金牌")}, nil); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("precondition: a stored retired town must fail validation, err=%v", err)
 	}
 	if _, err := f.module.CompleteOnboarding(ctx, s.StoreID, cur.Version-1); apperr.KindOf(err) != apperr.KindVersionConflict {
@@ -556,12 +556,12 @@ func TestUpdateProfileVersionCAS(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.open(t)
 	base := f.jobs.count(revalidate.Args{}.Kind())
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, Prize: ptr("金牌")}, nil); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("missing version: %v", err)
 	}
-	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")})
+	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil)
 	must(t, err)
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("銀牌")})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("銀牌")}, nil)
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale version: %v", err)
 	}
@@ -579,7 +579,7 @@ func TestImagesAreConfirmedWithTheStoreRowAndUseVersion(t *testing.T) {
 	accountID, s := f.open(t)
 	logoToken, logo := f.stagePublic(t, media.Uploader{ID: accountID})
 	coverToken, cover := f.stagePublic(t, media.Uploader{ID: accountID})
-	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID})
+	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID}, nil)
 	must(t, err)
 	if withLogo.LogoKey == nil || *withLogo.LogoKey != f.objectKey(t, logo) || withLogo.Version != s.Version+1 {
 		t.Fatalf("store=%+v", withLogo)
@@ -588,12 +588,12 @@ func TestImagesAreConfirmedWithTheStoreRowAndUseVersion(t *testing.T) {
 	if got := f.storeAssets(t, s.StoreID); got.logo == nil || *got.logo != logo || got.cover != nil {
 		t.Fatalf("assets=%+v", got)
 	}
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, CoverToken: coverToken, UploaderID: accountID})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, CoverToken: coverToken, UploaderID: accountID}, nil)
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale cover: %v", err)
 	}
 	f.wantAsset(t, cover, "STAGED")
-	withCover, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID})
+	withCover, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID}, nil)
 	must(t, err)
 	if withCover.CoverKey == nil || *withCover.LogoKey != *withLogo.LogoKey {
 		t.Fatalf("store=%+v", withCover)
@@ -612,7 +612,7 @@ func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	coverToken, cover := f.stagePublic(t, up)
 	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌"), LogoToken: logo1Token, CoverToken: coverToken, UploaderID: accountID,
-	})
+	}, nil)
 	must(t, err)
 	if *updated.Prize != "金牌" || updated.LogoKey == nil || updated.CoverKey == nil || updated.Version <= s.Version {
 		t.Fatalf("store=%+v", updated)
@@ -620,7 +620,7 @@ func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	f.wantAsset(t, logo1, "ACTIVE")
 	f.wantAsset(t, cover, "ACTIVE")
 	logo2Token, logo2 := f.stagePublic(t, up)
-	only, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, LogoToken: logo2Token, UploaderID: accountID})
+	only, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: updated.Version, LogoToken: logo2Token, UploaderID: accountID}, nil)
 	must(t, err)
 	if *only.LogoKey != f.objectKey(t, logo2) || *only.CoverKey != *updated.CoverKey {
 		t.Fatalf("store=%+v", only)
@@ -629,10 +629,10 @@ func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	f.wantAsset(t, logo1, "DELETING")
 	f.wantAsset(t, cover, "ACTIVE")
 
-	bumped, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銅牌")})
+	bumped, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銅牌")}, nil)
 	must(t, err)
 	logo3Token, logo3 := f.stagePublic(t, up)
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銀牌"), LogoToken: logo3Token, UploaderID: accountID})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: only.Version, Prize: ptr("銀牌"), LogoToken: logo3Token, UploaderID: accountID}, nil)
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
@@ -655,7 +655,7 @@ func TestWhitespaceStagedTokenIsInvalidInput(t *testing.T) {
 		"CoverToken": {CoverToken: "\t"},
 	} {
 		in.StoreID, in.ExpectedVersion, in.UploaderID = s.StoreID, s.Version, accountID
-		_, err := f.module.UpdateProfile(ctx, in)
+		_, err := f.module.UpdateProfile(ctx, in, nil)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != field {
 			t.Fatalf("%s: err=%v", field, err)
@@ -671,9 +671,9 @@ func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	up := media.Uploader{ID: accountID}
 	logoToken, logo := f.stagePublic(t, up)
 	coverToken, cover := f.stagePublic(t, up)
-	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID})
+	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID}, nil)
 	must(t, err)
-	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID})
+	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID}, nil)
 	must(t, err)
 	closed, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
@@ -1030,11 +1030,11 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	f.suspend(t, s.StoreID)
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindPermissionDenied {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("suspended profile write: %v", err)
 	}
 	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}); apperr.KindOf(err) != apperr.KindPermissionDenied {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("suspended logo write: %v", err)
 	}
 	f.wantAsset(t, asset, "STAGED")
@@ -1049,7 +1049,7 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 		}
 		return f.module.BeginDeletion(ctx, pending.StoreID)
 	}))
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: pending.StoreID, ExpectedVersion: pending.Version, Prize: ptr("金牌")}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: pending.StoreID, ExpectedVersion: pending.Version, Prize: ptr("金牌")}, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending profile write: %v", err)
 	}
 	for _, c := range []Capability{CapProductManage, CapStorefrontWrite, CapMarketing, CapAccountClose} {
@@ -1075,7 +1075,7 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	base := f.jobs.count(revalidate.Args{}.Kind())
 	for _, in := range []UpdateProfileInput{{}, {StoreName: ptr(s.StoreName), Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}}} {
 		in.StoreID, in.ExpectedVersion = s.StoreID, s.Version
-		same, err := f.module.UpdateProfile(ctx, in)
+		same, err := f.module.UpdateProfile(ctx, in, nil)
 		must(t, err)
 		if same.Version != s.Version {
 			t.Fatalf("no-op bumped the version: %+v", same)
@@ -1084,7 +1084,7 @@ func TestUpdateProfileWithoutChangesIsANoOp(t *testing.T) {
 	if n := f.jobs.count(revalidate.Args{}.Kind()) - base; n != 0 {
 		t.Fatalf("no-op enqueued %d revalidations", n)
 	}
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 1}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 1}, nil); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale version: %v", err)
 	}
 }
@@ -1094,7 +1094,7 @@ func TestStoreImagesMustBePublicAssets(t *testing.T) {
 	f := setup(t)
 	accountID, s := f.open(t)
 	token, asset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("logo"))
-	_, err := f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID})
+	_, err := f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "LogoToken" {
 		t.Fatalf("機敏檔當 logo：%v", err)
@@ -1111,11 +1111,11 @@ func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}); err != nil {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	f.jobs.args = nil
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
 	if kinds := f.jobs.kinds(); len(kinds) != 0 {

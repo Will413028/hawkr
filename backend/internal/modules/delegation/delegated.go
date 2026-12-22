@@ -226,6 +226,53 @@ func PostWriteFor(e any) (PostWriteAudit, bool) {
 	return PostWriteAudit{Capability: w.capability, Action: w.action}, true
 }
 
+var storeUpdateWrite = postWrite{CapabilityStorefrontWrite, AuditStorefrontUpdate}
+
+var storefrontFieldLabels = map[string]string{
+	"store_name": "店家名稱", "description": "店家介紹", "contact_phone": "聯絡電話",
+	"contact_name": "聯絡人姓名", "contact_mobile": "聯絡人手機", "support_email": "客服電子信箱",
+	"address": "地址", "prize": "獲獎紀錄", "website_url": "官方網站",
+	"logo": "商店 Logo", "cover": "商店封面",
+}
+
+func StoreWriteFor(e any) (WriteAudit, bool) {
+	switch e.(type) {
+	case seller.StoreProfileUpdated, seller.StoreProfileUpdateRepeated:
+		return WriteAudit{Capability: storeUpdateWrite.capability, Action: storeUpdateWrite.action}, true
+	default:
+		return WriteAudit{}, false
+	}
+}
+
+func (m *Module) OnStoreProfileUpdated(ctx context.Context, e seller.StoreProfileUpdated) error {
+	return m.recordStoreWrite(ctx, e.StoreProfileWritten)
+}
+
+func (m *Module) OnStoreProfileUpdateRepeated(ctx context.Context, e seller.StoreProfileUpdateRepeated) error {
+	return m.recordStoreWrite(ctx, e.StoreProfileWritten)
+}
+
+func (m *Module) recordStoreWrite(ctx context.Context, e seller.StoreProfileWritten) error {
+	a := e.Actor
+	if a == nil {
+		return nil
+	}
+	if err := m.checkWriteStore(ctx, "店面", e.StoreID, a); err != nil {
+		return err
+	}
+	changed := make([]ChangedField, len(e.ChangedFields))
+	for i, f := range e.ChangedFields {
+		label, ok := storefrontFieldLabels[f]
+		if !ok {
+			return fmt.Errorf("delegation：店面欄位 %q 沒有稽核標籤", f)
+		}
+		changed[i] = ChangedField{Field: f, Label: label}
+	}
+	id, name := strconv.FormatInt(e.StoreID, 10), AuditName(e.StoreName)
+	return m.audit.RecordOperation(ctx, m.writeAuditInput(storeUpdateWrite, ResourceStorefront, a, id, name),
+		model.OperationOutcome{ResourceID: id, ResourceName: name, VersionAfter: e.Version, ChangedFields: changed})
+}
+
 func (m *Module) OnPostCreated(ctx context.Context, e social.PostCreated) error {
 	return m.recordPostWrite(ctx, postCreateWrite, e.PostWritten)
 }

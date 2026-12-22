@@ -3002,6 +3002,7 @@ type UpdateMyStoreRequest struct {
 	// etag 必填。
 	Store         *Store                 `protobuf:"bytes,1,opt,name=store,proto3" json:"store,omitempty"`
 	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3048,6 +3049,13 @@ func (x *UpdateMyStoreRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
 		return x.UpdateMask
 	}
 	return nil
+}
+
+func (x *UpdateMyStoreRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
 }
 
 type UpdateMyStoreResponse struct {
@@ -9828,7 +9836,7 @@ var File_hawkr_seller_v1alpha1_seller_proto protoreflect.FileDescriptor
 
 const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\n" +
-	"\"hawkr/seller/v1alpha1/seller.proto\x12\x15hawkr.seller.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a$hawkr/payment/v1alpha1/payment.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\x1a\x17google/type/money.proto\"s\n" +
+	"\"hawkr/seller/v1alpha1/seller.proto\x12\x15hawkr.seller.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a+hawkr/common/v1alpha1/policy_category.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a$hawkr/payment/v1alpha1/payment.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\x1a\x17google/type/money.proto\"s\n" +
 	"\x13AgreementAcceptance\x12=\n" +
 	"\x04kind\x18\x01 \x01(\x0e2$.hawkr.seller.v1alpha1.AgreementKindB\x03\xe0A\x02R\x04kind\x12\x1d\n" +
 	"\aversion\x18\x02 \x01(\tB\x03\xe0A\x02R\aversion\"w\n" +
@@ -9903,11 +9911,13 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\x0e2*.hawkr.seller.v1alpha1.OnboardingTaskStateB\x03\xe0A\x03R\x05state\x12D\n" +
 	"\x06action\x18\x03 \x01(\x0e2'.hawkr.seller.v1alpha1.OnboardingActionB\x03\xe0A\x03R\x06action\x127\n" +
 	"\x05title\x18\x04 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\x05title\x129\n" +
-	"\x06status\x18\x05 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\x06status\"\x8c\x01\n" +
+	"\x06status\x18\x05 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\x06status\"\xb8\x01\n" +
 	"\x14UpdateMyStoreRequest\x127\n" +
 	"\x05store\x18\x01 \x01(\v2\x1c.hawkr.seller.v1alpha1.StoreB\x03\xe0A\x02R\x05store\x12;\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask\"K\n" +
+	"updateMask\x12*\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"K\n" +
 	"\x15UpdateMyStoreResponse\x122\n" +
 	"\x05store\x18\x01 \x01(\v2\x1c.hawkr.seller.v1alpha1.StoreR\x05store\";\n" +
 	"\x19GetMyOrderEarningsRequest\x12\x1e\n" +

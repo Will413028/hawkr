@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "storefront-actor-not-passed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/app.go",
+      "old": "updated, err := h.m.UpdateProfile(ctx, in, actor)",
+      "new": "updated, err := h.m.UpdateProfile(ctx, in, nil)",
+      "test": "internal/httpapi/seller ^TestDelegatedUpdatePassesTheActorAndOmitsTheOwnerContacts$",
+      "why": "a delegated write reaches the module as an owner write, so no audit event carries the actor"
+    },
+    {
+      "id": "storefront-image-confirmed-as-owner",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "return media.Uploader{ID: actor.AdminID, Admin: true, Store: in.StoreID}",
+      "new": "return media.Uploader{ID: in.UploaderID}",
+      "test": "internal/modules/seller/internal/profile ^TestStorefrontImagesAreConfirmedUnderWhoeverUploadedThem$",
+      "why": "an image the admin uploaded is confirmed under the owner identity"
+    },
+    {
+      "id": "storefront-update-response-unprojected",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/app.go",
+      "old": "\tforDelegate(out.GetStore())\n\treturn out, nil\n}",
+      "new": "\treturn out, nil\n}",
+      "test": "internal/httpapi/seller ^TestDelegatedUpdatePassesTheActorAndOmitsTheOwnerContacts$",
+      "why": "the delegate receives the owner contact fields from the write and its replay"
+    },
+    {
+      "id": "storefront-read-response-unprojected",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/app.go",
+      "old": "\t\tforDelegate(out.GetStore())\n\t\treturn connect.NewResponse(out), nil",
+      "new": "\t\treturn connect.NewResponse(out), nil",
+      "test": "internal/httpapi/seller ^TestDelegatedGetMyStoreOmitsTheOwnerContacts$",
+      "why": "the delegate reads the owner contact fields"
+    },
+    {
+      "id": "storefront-contact-field-accepted-in-mask",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/app.go",
+      "old": "path == \"contact_name\" || path == \"contact_mobile\" || path == \"support_email\"",
+      "new": "path == \"contact_name\" || path == \"contact_mobile\"",
+      "test": "internal/httpapi/seller ^TestDelegatedUpdateRefusesOwnerContactFieldsBeforeWriting$",
+      "why": "a delegate can change the support email"
+    },
+    {
+      "id": "storefront-no-event-when-nothing-changed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "return s.publishProfileWritten(ctx, before, nil, now, actor)",
+      "new": "return nil",
+      "test": "internal/httpapi/seller ^TestDelegatedStorefrontUpdatesAreAuditedByFieldName$",
+      "why": "a delegated no-op has no audit row and fails as an internal error"
+    }
+  ]
+}

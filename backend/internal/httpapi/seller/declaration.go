@@ -96,6 +96,15 @@ var delegatedMethods = map[string]moddelegation.DelegatedMethod{
 	sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure: {
 		Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront,
 	},
+	sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure: storeWrite(model.StoreProfileUpdated{}),
+}
+
+func storeWrite(e any) moddelegation.DelegatedMethod {
+	w, ok := moddelegation.StoreWriteFor(e)
+	if !ok {
+		panic("httpapi/seller：沒有這個事件的代行寫入宣告")
+	}
+	return moddelegation.DelegatedMethod{Capability: w.Capability, Action: w.Action, Resource: moddelegation.ResourceStorefront}
 }
 
 var DelegatedDeclaration = delegatedDeclaration(declarations, delegatedMethods)

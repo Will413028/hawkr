@@ -1879,7 +1879,7 @@ func TestSuspensionIsDerivedAtReadTimeWithoutAnyJob(t *testing.T) {
 	if current.Suspended() || !current.Can(CapStorefrontWrite) {
 		t.Fatalf("current=%+v", current)
 	}
-	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}); err != nil {
+	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); err != nil {
 		t.Fatalf("write after expiry: %v", err)
 	}
 	if f.openPeriods(t) != 1 {

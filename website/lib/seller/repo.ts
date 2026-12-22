@@ -82,6 +82,7 @@ export interface SellerStorefrontRepo {
 
 export function buildUpdateMyStoreRequest(
 	update: StoreUpdate,
+	requestId: string = crypto.randomUUID(),
 ): UpdateMyStoreRequest {
 	const { etag, address, ...changes } = update;
 	if (!etag) {
@@ -102,6 +103,7 @@ export function buildUpdateMyStoreRequest(
 	return create(UpdateMyStoreRequestSchema, {
 		store: fields,
 		updateMask: fieldMask(StoreSchema, paths),
+		requestId,
 	});
 }
 

@@ -381,7 +381,7 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	}
 
 	store := f.get(t).GetStore()
-	updated, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	updated, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store:      &pb.Store{Etag: store.GetEtag(), ContactName: "新的聯絡人", ContactPhone: "0223456789"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name", "contact_phone"}},
 	}))
@@ -393,7 +393,7 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 		after.GetSupportEmail() != "owner@example.com" || after.GetEtag() == store.GetEtag() {
 		t.Fatalf("after=%v", after)
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{Etag: store.GetEtag(), ContactName: "過期的"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name"}},
 	}))
 	wantCode(t, err, connect.CodeAborted, "VERSION_CONFLICT")
@@ -403,19 +403,19 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	} {
 		in.Etag = after.GetEtag()
 		path := strings.TrimPrefix(field, "store.")
-		_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{Store: in, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{path}}}))
+		_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: in, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{path}}}))
 		if got := wantCode(t, err, connect.CodeInvalidArgument, ""); got != field {
 			t.Fatalf("%s：field=%q", field, got)
 		}
 	}
 
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{Etag: after.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"support_email"}},
 	}))
 	if got := wantCode(t, err, connect.CodeInvalidArgument, ""); got != "store.support_email" {
 		t.Fatalf("清客服信箱：field=%q", got)
 	}
-	cleared, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	cleared, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{Etag: after.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name", "contact_mobile"}},
 	}))
 	if err != nil {
@@ -429,7 +429,7 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	if _, err := f.app.GetMyKYC(ctx, connect.NewRequest(&pb.GetMyKYCRequest{})); err != nil {
 		t.Fatalf("停權時讀自己的申請：%v", err)
 	}
-	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{Etag: cleared.Msg.GetStore().GetEtag(), ContactName: "停權中"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"contact_name"}},
 	}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
@@ -536,7 +536,7 @@ func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	ctx := context.Background()
 	created := f.apply(t)
 	id := f.createMeasure(t, seller.MeasureSuspension)
-	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{
+	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}},
 	}))
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")

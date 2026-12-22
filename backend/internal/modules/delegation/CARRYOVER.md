@@ -14,9 +14,10 @@
 | credential 的核發時機與儲存 | 建立與兌換分屬不同 host | 不成立：管理員身分本身就能在工作區網域出示 | 代理操作沿用登入者自己的身分（ADR `2026-12-22-delegation-own-admin-identity-and-order-actions`） | 沒有 credential、兌換與其欄位；代行請求是管理員 Bearer 加工作階段 ID，以 `id` 加 `actor_admin_id` 查詢。 |
 | 一次性 handoff code 用七述詞 CAS | 跨 host 只兌換一次 | 不成立 | 後台直接開工作區網址 | 沒有 handoff code、兌換、`CreateDelegationHandoff` 與其欄位。 |
 | PENDING intent、跨服務寫入、confirm | gateway 仍編排且跨庫 | 不成立（A10 步驟 2：gateway 不再寫入資源） | 同庫時單 transaction | 兩階段、冪等鍵、數字業務碼、前後快照與 `PENDING` 已刪除，稽核只在寫入的 transaction 記一列。 |
+| 店面稽核的三個動作（改資料、換 logo、換封面各一） | gateway 時期是三條路由 | 不成立（A10 步驟 5：同一支 `UpdateMyStore` 一次寫入） | 一次寫入一列稽核，列出變更欄位 | 只留 `STOREFRONT_UPDATE`，`changed_fields` 只記欄位名與標籤、不記值；舊列由 migration 改碼，不刪。 |
 | 自建 outbox dispatcher、lease 與退避 | account-service 獨立部署 | 不成立 | 同 transaction 發事件，訂閱者排可靠 job | 逐筆代行寫入不產生賣家通知；session 結束摘要由 B4-6b2f 處理。 |
 | hard 1800 秒、idle 900 秒，讀取時推導 | 有短效工作階段 | 成立 | 儲存終態、期限以當前時間計算 | 沿用全部進行中述詞；活動只由資源反查順延。 |
-| 九個 capability（B1-D16 加第十個 `media.upload`）；action 無 CHECK | 能力封閉、稽核動作可能擴充 | 能力封閉成立；無 CHECK 違背設計書 §6.5.3 | Go 枚舉與 DB CHECK 一起管儲存碼 | 十一能力（D75 加 `products.delete`，預設不授予）與 24 個 action 均 CHECK，reason_code 亦 CHECK。 |
+| 九個 capability（B1-D16 加第十個 `media.upload`）；action 無 CHECK | 能力封閉、稽核動作可能擴充 | 能力封閉成立；無 CHECK 違背設計書 §6.5.3 | Go 枚舉與 DB CHECK 一起管儲存碼 | 十一能力（D75 加 `products.delete`，預設不授予）與 22 個 action 均 CHECK，reason_code 亦 CHECK。 |
 | 店家授權遮蔽全域授權 | 政策可能存在全域列 | 設計書保留語意，營運不建全域列 | 明確優先序、不要過濾無效店家列 | 沿用店家優先的判定與 schema 的 nullable store ID。 |
 | `DELEGATION_*` 行為環境變數 | 各部署需不同業務規則 | 不成立 | 規則為常數 | TTL 等沿用預設值作常數；移除 credential 金鑰與輪替環境變數。 |
 | 稽核保留 730 天只顯示，維運 SQL 清理 | 本期保留承諾 | 成立，系統未上線無舊資料 | 明確保留政策與執行者 | 沿用設計書 §8.5.1 的常數與維運清理，不清 session。 |

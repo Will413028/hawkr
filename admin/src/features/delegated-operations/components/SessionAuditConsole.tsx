@@ -58,9 +58,10 @@ const PAGE_SIZE = AUDIT_PAGE_SIZE;
 function changeSummaryOf(entry: AuditLog): string {
 	if (entry.changedFields.length > 0) {
 		return entry.changedFields
-			.map(
-				(field) =>
-					`${field.label} ${field.before || "—"} → ${field.after || "—"}`,
+			.map((field) =>
+				field.before || field.after
+					? `${field.label} ${field.before || "—"} → ${field.after || "—"}`
+					: field.label,
 			)
 			.join("；");
 	}

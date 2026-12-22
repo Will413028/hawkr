@@ -121,3 +121,15 @@ func TestNormalizeContactFields(t *testing.T) {
 		t.Errorf("上限剛好應該通過：%v", err)
 	}
 }
+
+func TestChangedProfileFieldsNamesOnlyTheFieldsThatDiffer(t *testing.T) {
+	before := completeStoreProfile()
+	if got := ChangedProfileFields(before, completeStoreProfile()); len(got) != 0 {
+		t.Fatalf("unchanged profile = %v", got)
+	}
+	after := completeStoreProfile()
+	after.StoreName, after.Address, after.SupportEmail = after.StoreName+"新", nil, nil
+	if got := ChangedProfileFields(before, after); !slices.Equal(got, []string{StoreFieldStoreName, StoreFieldSupportEmail, StoreFieldAddress}) {
+		t.Fatalf("changed = %v", got)
+	}
+}

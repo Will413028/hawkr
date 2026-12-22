@@ -183,7 +183,7 @@ func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameStore(t *testing.T) {
 		}
 		writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		_, err := f.module.UpdateProfile(writeCtx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("守門不擋業務寫入")})
+		_, err := f.module.UpdateProfile(writeCtx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Description: ptr("守門不擋業務寫入")}, nil)
 		return err
 	})
 	must(t, err)

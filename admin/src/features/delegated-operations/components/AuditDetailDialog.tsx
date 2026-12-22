@@ -89,8 +89,14 @@ export default function AuditDetailDialog({
 							{entry.changedFields.map((field) => (
 								<tr key={field.field}>
 									<th scope="row">{field.label}</th>
-									<td>{field.before || "—"}</td>
-									<td>{field.after || "—"}</td>
+									{field.before || field.after ? (
+										<>
+											<td>{field.before || "—"}</td>
+											<td>{field.after || "—"}</td>
+										</>
+									) : (
+										<td colSpan={2}>已變更，未記錄內容</td>
+									)}
 								</tr>
 							))}
 						</tbody>

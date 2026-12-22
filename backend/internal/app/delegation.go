@@ -41,6 +41,8 @@ func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductDeleted)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductStockAdjusted)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnProductStockSet)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnStoreProfileUpdated)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnStoreProfileUpdateRepeated)
 	events.Subscribe(bus, m.OnStoreSuspended)
 	events.Subscribe(bus, m.OnStoreClosed)
 	events.Subscribe(bus, m.OnStorePendingDeletion)

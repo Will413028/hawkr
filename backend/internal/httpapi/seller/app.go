@@ -19,8 +19,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -29,7 +32,7 @@ type Module interface {
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
 	StoreOpening(ctx context.Context, accountID int64) (model.StoreOpening, error)
 	Store(ctx context.Context, storeID int64) (model.Store, error)
-	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Store, error)
+	UpdateProfile(context.Context, model.UpdateProfileInput, *delegatedactor.Actor) (model.Store, error)
 	CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error)
 	CloseCurrent(context.Context, int64) (model.Store, error)
 	SaveKYCDraft(context.Context, model.KYCDraftInput) (model.KYCApplication, error)
@@ -73,6 +76,7 @@ type App struct {
 	links     ContentSource
 	web       rpc.WebOrigin
 	runner    httpdelegation.Runner
+	idem      rpc.IdempotencyStore
 	log       *slog.Logger
 }
 
@@ -80,18 +84,23 @@ var _ sellerv1alpha1connect.SellerAppServiceHandler = (*App)(nil)
 
 var ErrDelegationRequired = errors.New("httpapi/seller：GetMyStore 接受代行 session，需要 delegation")
 
+var ErrIdempotencyRequired = errors.New("httpapi/seller：UpdateMyStore 要防重送，需要 idempotency")
+
 var ErrPaymentsRequired = errors.New("httpapi/seller：需要收款帳戶的來源（payment 模組）")
 
 var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者的來源與跨身分規則的身分來源")
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, payments Payments, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, log *slog.Logger) (*App, error) {
+func NewApp(m Module, payments Payments, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	if links == nil {
 		return nil, ErrLinksRequired
 	}
 	if runner == nil {
 		return nil, ErrDelegationRequired
+	}
+	if idem == nil {
+		return nil, ErrIdempotencyRequired
 	}
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
@@ -108,7 +117,7 @@ func NewApp(m Module, payments Payments, followers Followers, images rpc.Images,
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, payments: payments, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, log: log}, nil
+	return &App{m: m, payments: payments, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 
 func deref(s *string) string {
@@ -217,6 +226,7 @@ func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRe
 		if err != nil {
 			return nil, err
 		}
+		forDelegate(out.GetStore())
 		return connect.NewResponse(out), nil
 	}
 	current, err := storeFrom(ctx)
@@ -241,7 +251,7 @@ func (h *App) storeResponse(ctx context.Context, current model.Store) *pb.GetMyS
 }
 
 func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateMyStoreRequest]) (*connect.Response[pb.UpdateMyStoreResponse], error) {
-	current, err := storeFrom(ctx)
+	requestID, err := httpdelegation.ParseRequestID(req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
@@ -264,11 +274,7 @@ func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateM
 	if err != nil {
 		return nil, err
 	}
-	in := model.UpdateProfileInput{
-		StoreID:         current.StoreID,
-		ExpectedVersion: v,
-		UploaderID:      current.AccountID,
-	}
+	in := model.UpdateProfileInput{ExpectedVersion: v}
 	has := func(path string) bool { return slices.Contains(paths, path) }
 	text := func(path string, dst **string, val string) {
 		if has(path) {
@@ -293,11 +299,78 @@ func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateM
 	if has("cover_staged_token") {
 		in.CoverToken = msg.GetCoverStagedToken()
 	}
-	updated, err := h.m.UpdateProfile(ctx, in)
+	var out *pb.UpdateMyStoreResponse
+	if c, derr := httpdelegation.CallerFrom(ctx); derr == nil {
+		out, err = h.delegatedUpdate(ctx, c, req.Msg, requestID, paths, in)
+	} else {
+		out, err = h.ownerUpdate(ctx, req.Msg, requestID, in)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) ownerUpdate(ctx context.Context, req *pb.UpdateMyStoreRequest, requestID uuid.UUID, in model.UpdateProfileInput) (*pb.UpdateMyStoreResponse, error) {
+	current, err := storeFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hash, err := rpc.RequestHash(req)
+	if err != nil {
+		return nil, err
+	}
+	in.StoreID, in.UploaderID = current.StoreID, current.AccountID
+	key := idempotency.Key{StoreID: current.StoreID, Method: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure, RequestID: requestID}
+	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newUpdateMyStoreResponse, func(ctx context.Context) (*pb.UpdateMyStoreResponse, error) {
+		return h.updateStore(ctx, in, nil)
+	})
+	return out, err
+}
+
+func (h *App) delegatedUpdate(ctx context.Context, c httpdelegation.Caller, req *pb.UpdateMyStoreRequest, requestID uuid.UUID, paths []string, in model.UpdateProfileInput) (*pb.UpdateMyStoreResponse, error) {
+	in.StoreID = c.Session.Target.StoreID
+	version := in.ExpectedVersion
+	out, err := httpdelegation.IdempotentWrite(ctx, h.runner, h.idem, h.log, c,
+		httpdelegation.Write[*pb.UpdateMyStoreResponse]{
+			Procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure, Request: req, New: newUpdateMyStoreResponse,
+			Audit: moddelegation.DelegatedWrite{
+				RequestID: requestID, ResourceID: strconv.FormatInt(in.StoreID, 10), Version: &version,
+				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditStorefrontUpdate, req.GetStore(), paths),
+			},
+		},
+		func(ctx context.Context, _ model.Store, actor *delegatedactor.Actor) (*pb.UpdateMyStoreResponse, error) {
+			if slices.ContainsFunc(paths, ownerOnlyPath) {
+				return nil, apperr.PermissionDenied("聯絡人姓名、手機與客服信箱只能由店主維護")
+			}
+			return h.updateStore(ctx, in, actor)
+		},
+		func(_ context.Context, out *pb.UpdateMyStoreResponse, _ moddelegation.DelegatedWriteResult) (*pb.UpdateMyStoreResponse, error) {
+			return out, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	forDelegate(out.GetStore())
+	return out, nil
+}
+
+func (h *App) updateStore(ctx context.Context, in model.UpdateProfileInput, actor *delegatedactor.Actor) (*pb.UpdateMyStoreResponse, error) {
+	updated, err := h.m.UpdateProfile(ctx, in, actor)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, updatePaths)
 	}
-	return connect.NewResponse(&pb.UpdateMyStoreResponse{Store: h.toStore(updated)}), nil
+	return &pb.UpdateMyStoreResponse{Store: h.toStore(updated)}, nil
+}
+
+func newUpdateMyStoreResponse() *pb.UpdateMyStoreResponse { return &pb.UpdateMyStoreResponse{} }
+
+func ownerOnlyPath(path string) bool {
+	return path == "contact_name" || path == "contact_mobile" || path == "support_email"
+}
+
+func forDelegate(s *pb.Store) {
+	s.ContactName, s.ContactMobile, s.SupportEmail = "", "", ""
 }
 
 func (h *App) CompleteMyStoreOnboarding(ctx context.Context, req *connect.Request[pb.CompleteMyStoreOnboardingRequest]) (*connect.Response[pb.CompleteMyStoreOnboardingResponse], error) {
