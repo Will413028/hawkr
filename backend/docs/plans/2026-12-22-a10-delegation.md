@@ -73,7 +73,7 @@
   - 消費端與驗收搜尋（為 0，另排除 `**/common/delegation.proto`，它在 B8 步驟 9 刪）：`rg -n 'RecordAuditIntent|ConfirmAuditResult|AUDIT_RESULT_PENDING|[pP]ending_?[aA]udit|\bAuditPending\b' backend api admin website`。
   - 不能動：單體的訂單查詢與收件資料的揭露紀錄；工作階段四條路由。
   - 驗收：共同驗收；gateway 編譯與測試；integration：排程第二次執行不回錯且只有一列稽核。mutation：一個涵蓋 `schedule.go` 上鎖前後兩道 `PENDING` 檢查的連續區塊，拿掉要變紅。
-- [ ] **3. 管理員身分取代代行憑證**（被擋於：步驟 2；3a–3c 同一次推送，每個 commit 各自可編譯）
+- [x] **3. 管理員身分取代代行憑證**（被擋於：步驟 2；3a–3c 同一次推送，每個 commit 各自可編譯）
   - **3a 新增**：`DelegationAdminService` 加 `GetSession`、`EndSession`，宣告 `delegation.sessions.create`。兩者只認本人的工作階段，別人的與不存在回同一個錯誤；`GetSession` 回目前有效的能力，且不延長閒置。
   - **3b 切換並刪舊的入口**：
     - 單體：查詢條件本身就是 `id` 加 `actor_admin_id`，模組不提供沒有管理員 ID 的版本；標頭改名 `X-Delegation-Session`；`httpapi/rpc/interceptor.go` 改認管理員；刪 `httpapi/session.go` 讓停權店主帶標頭時當訪客的分支。用了別人的 ID 要記安全 log（登入者、session ID、是否屬於他人）。
@@ -143,8 +143,8 @@
 |---|---|---|---|---|
 | 1 資格併入角色 | 完成 | 本機檢查；`/code-review` 無發現；CI（`6b93c9d8c`）16 個 workflow 有 15 個通過，3 個 mutant 都在拒絕或排程狀態的斷言上變紅；backend monolith 失敗的 13 個測試與前一個 commit `38f2d1833` 完全相同（B8 6a3 接受報價），delegation 相關套件全過 | 無 | `1ceade4d9` |
 | 2 刪 gateway 代行訂單與兩段式稽核 | 完成 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異；CI（`341bbd096`）21 個 workflow 有 20 個通過，mutant 在第二次執行回錯的斷言上變紅；backend Java tests 失敗是既有的：integration 測試 95 個低於下限 100 | 無 | `45509013f` |
-| 3 管理員身分取代代行憑證 | 未開始 | | | |
-| 4 session ID 改 UUIDv7 | 未開始 | | | |
+| 3 管理員身分取代代行憑證 | 完成 | 本機檢查；`/code-review`：3a 發現 2、3b 發現 5（第 2 輪再 1）、3c 發現 1，都已修；CI（`34812347e` 與修正 `eda38038c`）全部通過，mutant 在權限與轉接的斷言上變紅；migration、整合測試、website e2e 通過 | Cloudflare Access 與 Vercel 的實際登入：沒有網域，第一次部署前實測 | `f12640baf`、`6adda49ff`、`34812347e`、`eda38038c` |
+| 4 session ID 改 UUIDv7 | 程式完成待 CI | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修 | integration、mutation、website e2e：只由 CI 跑 | |
 | 5 UpdateMyStore 接受代行 | 未開始 | | | |
 | 6 店面頁共用 | 未開始 | | | |
 | 7 貼文與媒體共用 | 未開始 | | | |
