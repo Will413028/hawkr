@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import type { CropConfig, CropPreset } from "@/components/ui/ImageCropDialog";
@@ -84,7 +85,7 @@ export function ImageUploader({
 	size = "md",
 	label,
 	hint,
-	fileHint = "JPG / PNG / WebP / PDF · 10 MB 以下",
+	fileHint: fileHintProp,
 	error,
 	uploading = false,
 	progress,
@@ -102,6 +103,8 @@ export function ImageUploader({
 	id,
 	"aria-label": ariaLabel,
 }: ImageUploaderProps) {
+	const t = useTranslations("upload");
+	const fileHint = fileHintProp === undefined ? t("fileHint") : fileHintProp;
 	const inputRef = React.useRef<HTMLInputElement>(null);
 	const [dragging, setDragging] = React.useState(false);
 	const [hovering, setHovering] = React.useState(false);
@@ -175,12 +178,12 @@ export function ImageUploader({
 	const previewUrl = resolveCdnUrl(value);
 	const hasValue = Boolean(previewUrl);
 	const tileVisibleText = uploading
-		? "上傳中…"
+		? t("uploading")
 		: hasValue
 			? ""
 			: dragging
-				? "放開上傳"
-				: "點擊或拖曳上傳";
+				? t("dropToUpload")
+				: t("clickOrDrop");
 	const hintInName = Boolean(fileHint) && !hasValue && !uploading;
 	const showUploadIndicator = !hasValue || uploading;
 	const clampedProgress =
@@ -276,7 +279,7 @@ export function ImageUploader({
 				multiple={multiple}
 				disabled={disabled}
 				tabIndex={-1}
-				aria-label={label ? undefined : (ariaLabel ?? "上傳圖片")}
+				aria-label={label ? undefined : (ariaLabel ?? t("uploadImage"))}
 				className="sr-only"
 				onChange={(e) => {
 					handleFiles(e.target.files);
@@ -320,7 +323,7 @@ export function ImageUploader({
 				aria-label={
 					label
 						? undefined
-						: `${ariaLabel ?? "上傳圖片"} ${tileVisibleText}${hintInName ? ` ${fileHint}` : ""}`.trim()
+						: `${ariaLabel ?? t("uploadImage")} ${tileVisibleText}${hintInName ? ` ${fileHint}` : ""}`.trim()
 				}
 				id={id}
 				style={
@@ -342,7 +345,7 @@ export function ImageUploader({
 						aria-hidden="true"
 					>
 						<PdfGlyph />
-						<small>PDF 已上傳</small>
+						<small>{t("pdfUploaded")}</small>
 					</div>
 				)}
 
@@ -392,7 +395,7 @@ export function ImageUploader({
 							<div
 								className="w-[70%] h-1 rounded-[var(--radius-pill)] bg-white/25 overflow-hidden"
 								role="progressbar"
-								aria-label="上傳進度"
+								aria-label={t("uploadProgress")}
 								aria-valuemin={0}
 								aria-valuemax={100}
 								aria-valuenow={Math.round(clampedProgress * 100)}
@@ -419,7 +422,7 @@ export function ImageUploader({
 						onClick={handleClick}
 						disabled={disabled}
 					>
-						更換
+						{t("replace")}
 					</button>
 					{onClear && (
 						<button
@@ -429,7 +432,7 @@ export function ImageUploader({
 							onClick={onClear}
 							disabled={disabled}
 						>
-							移除
+							{t("remove")}
 						</button>
 					)}
 				</div>

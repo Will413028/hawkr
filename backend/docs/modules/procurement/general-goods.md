@@ -12,7 +12,7 @@
 
 - 買家可給需求的規格附最多 3 張參考圖（選填），只收圖片，格式與大小依 media 的公開圖片規則；上傳沿用 media 的暫存 token，寫版本的 transaction 內 `media.ConfirmFields`（`VisibilityPublic`）。
 - 圖存在 `request_reference_images`（屬於一張需求）；版本以 `reference_image_ids` 保存順序。寫版本的查詢要求陣列的每個 ID 都屬於同一張需求（DB 另限 3 個）；沿用既有圖時，不屬於本需求或已刪除回 INVALID_ARGUMENT（`reference_images.images[i].reference_image_id`）。替換、移除、倒回都不刪列也不刪檔。
-- `SubmitAnswer.reference_images` 只收 `slot_key = SPEC`（其他欄回 INVALID_ARGUMENT `reference_images`），是送出後的完整清單：不帶欄位表示不變，空清單表示全部移除；每項恰好是既有圖 ID 或暫存 token，不得重複。帶了它時，選項、文字、略過三者可以都不帶（只改圖）；略過加清單表示不填文字規格、只附圖。同一個 `client_request_id` 重送要是同一份清單（暫存 token 以 SHA-256 比對），否則視為內容不同。
+- `SubmitAnswer.reference_images` 只收 `slot_key = SPEC`（其他欄回 INVALID_ARGUMENT `reference_images`），是送出後的完整清單：不帶欄位表示不變，空清單表示全部移除；每項恰好是既有圖 ID 或暫存 token，不得重複。帶了它時，選項與文字可以都不帶（只改圖）：這是一個回答，不是略過；清單非空時對話裡記一則買家訊息「參考圖 N 張」（依請求語系，歷史訊息照原文），規格問題視為已回答。略過（`skip`）不得帶此欄位，回 INVALID_ARGUMENT（`skip`、`reference_images`）。同一個 `client_request_id` 重送要是同一份清單（暫存 token 以 SHA-256 比對），否則視為內容不同。
 - 圖屬於規格這一格：`Rewind` 的 `SPEC` 以文字或圖任一有變動的版本為準，回到目標版的整份內容；換品項而這次沒帶新規格時，圖和規格一起清掉。
 - 圖不送模型、不進提示、不進候選搜尋。
 - 賣家可見內容帶 `reference_images`，取自該發布凍結的版本。hash 原像在有圖時多一欄 `referenceImageIds`（依順序），沒圖時原像與 hash 不變；改圖因此讓舊報價和改規格一樣不能接受。

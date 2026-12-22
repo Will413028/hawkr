@@ -1,15 +1,39 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	type RenderHookOptions,
+	renderHook as renderBareHook,
+	waitFor,
+} from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GifPreflightError } from "@/lib/media/gif-crop-preflight";
 import { type GifEditMetadata, inspectGifFile } from "@/lib/media/gif-edit";
+import messages from "@/messages/zh-TW.json";
 import { useGifEditor } from "./GifEditControls";
 
 vi.mock("@/lib/media/gif-edit", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/lib/media/gif-edit")>()),
 	inspectGifFile: vi.fn(),
 }));
+
+function wrapper({ children }: { children: React.ReactNode }) {
+	return React.createElement(NextIntlClientProvider, {
+		locale: "zh-TW",
+		messages,
+		children,
+	});
+}
+
+function renderHook<Result, Props>(
+	hook: (props: Props) => Result,
+	options?: RenderHookOptions<Props>,
+) {
+	return renderBareHook(hook, { ...options, wrapper });
+}
 
 const inspect = vi.mocked(inspectGifFile);
 const sourceMetadata: GifEditMetadata = {

@@ -1,5 +1,14 @@
 {
   "default": {
+    "answer.reference_images": {
+      "message": "{count, plural, other {參考圖 {count} 張}}",
+      "params": {
+        "count": {
+          "type": "integer"
+        }
+      },
+      "description": "買家只附參考圖、沒有打字的回答，在對話裡顯示的訊息。"
+    },
     "confirm.budget": {
       "message": "需向賣家確認能否符合 {budget} 元的單價",
       "params": {

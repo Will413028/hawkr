@@ -104,7 +104,9 @@ async function renderAtReconfirm(
 		candidates?: ProcurementCandidate[];
 	} = {},
 ) {
-	render(
+	const element = (
+		extra: Partial<React.ComponentProps<typeof RfqDraftFlow>> = {},
+	) =>
 		React.createElement(RfqDraftFlow, {
 			requestId: "1234567890123456788",
 			revisionId: "1234567890123456791",
@@ -137,8 +139,9 @@ async function renderAtReconfirm(
 			),
 			onExecuteRfqPublication,
 			approvalEnabled: true,
-		}),
-	);
+			...extra,
+		});
+	const view = render(element());
 	fireEvent.click(screen.getByRole("button", { name: "查看預計名單" }));
 	fireEvent.click(screen.getByRole("button", { name: "取得價格範圍" }));
 	fireEvent.change(screen.getByLabelText("希望下限", { exact: false }), {
@@ -158,6 +161,10 @@ async function renderAtReconfirm(
 	await waitFor(() => {
 		expect(screen.getByText("重新確認 RFQ 快照")).toBeTruthy();
 	});
+	return {
+		update: (extra: Partial<React.ComponentProps<typeof RfqDraftFlow>>) =>
+			view.rerender(element(extra)),
+	};
 }
 
 async function obtainApproval(cta = "確認並送出邀請") {
@@ -184,6 +191,30 @@ describe("RfqDraftFlow — A13 execute CTA「確認並送出邀請」", () => {
 		await obtainApproval();
 
 		expect(screen.getByRole("button", { name: "確認並送出邀請" })).toBeTruthy();
+	});
+
+	it("參考圖上傳中按發布不會送出", async () => {
+		const onExecute = vi.fn(okExecute());
+		const { update } = await renderAtReconfirm(onExecute);
+		await obtainApproval();
+		update({
+			referenceImagesChange: {
+				value: [],
+				unsent: false,
+				uploading: true,
+				sending: false,
+				pending: false,
+				onUploadingChange: () => {},
+				onChange: () => {},
+				onDiscard: () => {},
+			},
+		});
+		const cta = screen.getByRole("button", {
+			name: "確認並送出邀請",
+		}) as HTMLButtonElement;
+		expect(cta.disabled).toBe(true);
+		fireEvent.click(cta);
+		expect(onExecute).not.toHaveBeenCalled();
 	});
 
 	it("固定說明改由 execute CTA 描述", async () => {

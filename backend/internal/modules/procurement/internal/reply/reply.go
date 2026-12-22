@@ -104,6 +104,10 @@ func render(l uitext.Locale, p planner.Plan, a Args) []Block {
 	return nil
 }
 
+func ReferenceImages(l uitext.Locale, count int) string {
+	return text.AnswerReferenceImages(l, text.AnswerReferenceImagesArgs{Count: count}).Text
+}
+
 func TextFallback(blocks []Block) string {
 	texts := make([]string, 0, len(blocks))
 	for _, b := range blocks {

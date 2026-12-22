@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 )
@@ -29,6 +31,7 @@ func TestPickNextParity(t *testing.T) {
 	withDate := func(s slots.Set) slots.Set { s.DeliveryDate = &base.date; return s }
 	withSpec := func(s slots.Set) slots.Set { s.Spec = &base.spec; return s }
 	withBudget := func(s slots.Set) slots.Set { s.BudgetPerUnit = &base.budget; return s }
+	withImages := func(s slots.Set) slots.Set { s.Images = []uuid.UUID{uuid.NewV7()}; return s }
 	noUnit := required()
 	noUnit.Quantity = &base.qty
 	full := withBudget(withSpec(withDate(ready())))
@@ -46,6 +49,7 @@ func TestPickNextParity(t *testing.T) {
 		{"unit-only missing routes to the quantity compound card", noUnit, []model.SlotKey{slots.Unit}, nil, 0, slots.Quantity, false},
 		{"first optional is delivery date", ready(), nil, nil, 0, slots.DeliveryDate, false},
 		{"then spec", withDate(ready()), nil, nil, 0, slots.Spec, false},
+		{"reference images answer the spec question", withImages(withDate(ready())), nil, nil, 0, slots.BudgetPerUnit, false},
 		{"budget last", withSpec(withDate(ready())), nil, nil, 0, slots.BudgetPerUnit, false},
 		{"cap stops asking and reports it", ready(), nil, nil, MaxConsecutiveOptionalQuestions, "", true},
 		{"nothing left, not a cap hit", full, nil, nil, 0, "", false},

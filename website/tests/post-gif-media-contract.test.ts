@@ -239,7 +239,7 @@ test("post cropper lazy-loads the animated GIF pipeline and locks dismissal whil
 	);
 	assert.match(
 		dialog,
-		/\{processing\s*\?\s*["']取消處理["']\s*:\s*["']重設["']\s*\}/,
+		/\{processing\s*\?\s*t\("cancelProcessing"\)\s*:\s*t\("reset"\)\s*\}/,
 	);
 });
 

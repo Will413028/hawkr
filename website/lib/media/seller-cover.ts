@@ -10,12 +10,12 @@ export const SELLER_COVER_OUTPUT = {
 } as const;
 
 export const SELLER_COVER_BACKGROUND_PRESETS = [
-	{ label: "奶油白", color: "#FFFDF7" },
-	{ label: "淺沙", color: "#FDF1E1" },
-	{ label: "磚橘", color: "#B8441F" },
-	{ label: "品牌橘", color: "#E4572E" },
-	{ label: "暖陽橘", color: "#F2A541" },
-	{ label: "晴空", color: "#9FCCDD" },
+	{ label: "colorCream", color: "#FFFDF7" },
+	{ label: "colorSand", color: "#FDF1E1" },
+	{ label: "colorBrick", color: "#B8441F" },
+	{ label: "colorBrandOrange", color: "#E4572E" },
+	{ label: "colorSunOrange", color: "#F2A541" },
+	{ label: "colorSky", color: "#9FCCDD" },
 ] as const;
 
 export const SELLER_COVER_DEFAULT_BACKGROUND =

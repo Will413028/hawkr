@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func uploads(tokens ...string) []procurement.ReferenceImageInput {
@@ -245,4 +246,24 @@ func TestResendingAnUploadAnswerIsTheSameCommandOnlyForTheSameImage(t *testing.T
 		t.Fatalf("同一個 client_request_id 換圖 = %v，要冪等衝突", err)
 	}
 	w.wantImages(1, 0)
+}
+
+func TestAnImageOnlyAnswerIsAMessageAndNotASkip(t *testing.T) {
+	w := newQuoteWorld(t)
+	images := uploads("a", "b")
+	in := procurement.SubmitAnswerInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, Slot: procurement.SlotKey("SPEC"), ReferenceImages: &images, UploaderID: w.buyerID,
+		ExpectedRevisionID: w.activeRevision(), ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+	}
+	first, err := w.procurement.SubmitAnswer(w.ctx, in)
+	w.must(err)
+	if n := w.count("procurement.turns WHERE request_id = $1 AND buyer_message = '參考圖 2 張' AND NOT ('SPEC' = ANY(skipped_slots))", w.requestID); n != 1 {
+		t.Fatalf("只附圖的回答要記成「參考圖 2 張」且不算略過：%d 筆", n)
+	}
+	in.Locale = uitext.EN
+	again, err := w.procurement.SubmitAnswer(w.ctx, in)
+	w.must(err)
+	if string(first) != string(again) {
+		t.Fatalf("換語系重送同一個回答要回原結果：%s / %s", first, again)
+	}
 }

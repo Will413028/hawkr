@@ -12,10 +12,10 @@ export const AVATAR_LOGO_SAFE_INSET = 0.15;
 export const AVATAR_LOGO_MIN_SCALE = 0.6;
 
 export const AVATAR_BACKGROUND_PRESETS = [
-	{ label: "品牌暖白", value: "#FFFDF7" },
-	{ label: "白色", value: "#FFFFFF" },
-	{ label: "磚橘", value: "#B8441F" },
-	{ label: "保留透明", value: "transparent" },
+	{ label: "colorWarmWhite", value: "#FFFDF7" },
+	{ label: "colorWhite", value: "#FFFFFF" },
+	{ label: "colorBrick", value: "#B8441F" },
+	{ label: "colorTransparent", value: "transparent" },
 ] as const;
 
 export type AvatarBackground =

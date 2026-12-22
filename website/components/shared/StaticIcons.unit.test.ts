@@ -1,17 +1,31 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import messages from "@/messages/zh-TW.json";
 import EmptyStatePanel from "./EmptyStatePanel";
 import LazyAppIcon from "./LazyAppIcon";
 import UploadLoadingIndicator from "./UploadLoadingIndicator";
 
 afterEach(cleanup);
 
+function renderWithMessages(children: React.ReactElement) {
+	return render(
+		React.createElement(NextIntlClientProvider, {
+			locale: "zh-TW",
+			messages,
+			children,
+		}),
+	);
+}
+
 describe("UploadLoadingIndicator", () => {
 	it("announces the upload as a named status and pulses while active", () => {
-		render(React.createElement(UploadLoadingIndicator, { size: 22 }));
+		renderWithMessages(
+			React.createElement(UploadLoadingIndicator, { size: 22 }),
+		);
 		const status = screen.getByRole("status", { name: "上傳中" });
 		const glyph = status.querySelector("[data-icon-name='upload']");
 		expect(glyph?.getAttribute("class")).toContain("animate-pulse");
@@ -19,7 +33,7 @@ describe("UploadLoadingIndicator", () => {
 	});
 
 	it("holds still when inactive and keeps a custom name", () => {
-		render(
+		renderWithMessages(
 			React.createElement(UploadLoadingIndicator, {
 				active: false,
 				ariaLabel: "上傳封面中",

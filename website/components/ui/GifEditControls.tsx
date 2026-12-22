@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Input, Select } from "@/components/ui/Input";
 import { GifPreflightError } from "@/lib/media/gif-crop-preflight";
@@ -46,6 +47,7 @@ function defaultInputs(
 }
 
 export function useGifEditor(file: File | undefined, enabled: boolean) {
+	const t = useTranslations("upload");
 	const [inspection, setInspection] = React.useState<GifInspection | null>(
 		null,
 	);
@@ -85,12 +87,12 @@ export function useGifEditor(file: File | undefined, enabled: boolean) {
 					error:
 						error instanceof GifPreflightError
 							? error.message
-							: "無法讀取這個 GIF，請更換圖片後再試。",
+							: t("gifUnreadable"),
 				});
 			},
 		);
 		return () => controller.abort();
-	}, [file, enabled]);
+	}, [file, enabled, t]);
 
 	const updateInputs = React.useCallback(
 		(update: Partial<Omit<GifEditorInputs, "file">>) => {
@@ -121,16 +123,16 @@ export function useGifEditor(file: File | undefined, enabled: boolean) {
 			!Number.isFinite(start) ||
 			!Number.isFinite(end)
 		) {
-			rangeError = "請填寫開始與結束秒數。";
+			rangeError = t("gifRangeRequired");
 		} else if (
 			start < 0 ||
 			end <= start ||
 			endTimeMs <= startTimeMs ||
 			end > metadata.durationMs / 1000
 		) {
-			rangeError = "結束秒數須大於開始秒數，且不能超過原動畫長度。";
+			rangeError = t("gifRangeOrder");
 		} else if (endTimeMs - startTimeMs < 20) {
-			rangeError = "請至少保留 0.02 秒，讓動畫能正常播放。";
+			rangeError = t("gifRangeTooShort");
 		}
 	}
 
@@ -181,6 +183,7 @@ export default function GifEditControls({
 	disabled = false,
 	onChange,
 }: GifEditControlsProps) {
+	const t = useTranslations("upload");
 	const sectionId = React.useId();
 	const errorId = `${sectionId}-error`;
 	const controlsDisabled = disabled || editor.loading || !editor.metadata;
@@ -205,24 +208,28 @@ export default function GifEditControls({
 					id={sectionId}
 					className="m-0 text-sm font-semibold text-foreground"
 				>
-					編輯動畫
+					{t("editAnimation")}
 				</h3>
 				{editor.loading ? (
 					<p role="status" className="m-0 text-xs text-foreground-soft">
-						正在讀取動畫資訊…
+						{t("gifReadingInfo")}
 					</p>
 				) : editor.metadata ? (
 					<p className="m-0 text-xs text-foreground-soft tabular-nums">
-						原始 {editor.metadata.width} × {editor.metadata.height} px ·{" "}
-						{editor.metadata.frameCount} 幀 · {durationSeconds.toFixed(2)} 秒 ·{" "}
-						{(editor.sourceSizeBytes / (1024 * 1024)).toFixed(2)} MiB
+						{t("gifSummary", {
+							width: editor.metadata.width,
+							height: editor.metadata.height,
+							frames: editor.metadata.frameCount,
+							seconds: durationSeconds.toFixed(2),
+						})}{" "}
+						· {(editor.sourceSizeBytes / (1024 * 1024)).toFixed(2)} MiB
 					</p>
 				) : null}
 			</div>
 
 			<div className="grid grid-cols-2 gap-3">
 				<Select
-					label="輸出尺寸"
+					label={t("outputSize")}
 					value={editor.maxOutput}
 					disabled={controlsDisabled}
 					onChange={(event) => {
@@ -234,13 +241,13 @@ export default function GifEditControls({
 						onChange?.();
 					}}
 				>
-					<option value="auto">自動調整</option>
+					<option value="auto">{t("autoAdjust")}</option>
 					<option value={720}>720 px</option>
 					<option value={540}>540 px</option>
 					<option value={360}>360 px</option>
 				</Select>
 				<Select
-					label="流暢度"
+					label={t("smoothness")}
 					value={editor.maxFps}
 					disabled={controlsDisabled}
 					onChange={(event) => {
@@ -252,7 +259,7 @@ export default function GifEditControls({
 						onChange?.();
 					}}
 				>
-					<option value="original">保留原始</option>
+					<option value="original">{t("keepOriginal")}</option>
 					<option value={12}>12 fps</option>
 					<option value={8}>8 fps</option>
 				</Select>
@@ -261,7 +268,7 @@ export default function GifEditControls({
 			<div className="grid grid-cols-2 gap-3">
 				<Input
 					id={startFieldId}
-					label="開始（秒）"
+					label={t("startSeconds")}
 					aria-describedby={startDescribedBy}
 					type="number"
 					inputMode="decimal"
@@ -278,7 +285,7 @@ export default function GifEditControls({
 				/>
 				<Input
 					id={endFieldId}
-					label="結束（秒）"
+					label={t("endSeconds")}
 					aria-describedby={inspectionError ? errorId : undefined}
 					errorMessage={editor.rangeError ?? undefined}
 					type="number"
@@ -302,8 +309,7 @@ export default function GifEditControls({
 				</p>
 			)}
 			<p className="m-0 text-xs leading-relaxed text-foreground-soft">
-				自動調整會在檔案過大時縮小尺寸，保留取景、選取片段與播放長度。仍無法處理時，可降低流暢度或縮短動畫。預覽會顯示實際尺寸與檔案大小，須在
-				10 MiB 內才能上傳。
+				{t("gifAutoHelp")}
 			</p>
 		</section>
 	);

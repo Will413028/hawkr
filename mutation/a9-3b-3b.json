@@ -85,7 +85,7 @@
    "id": "replay-message-comparison-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/turn/direct.go",
-   "old": " || t.BuyerMessage != k.message {",
+   "old": " || !c.sameMessage(t.BuyerMessage) {",
    "new": " {",
    "test": "internal/modules/procurement/internal/turn ^TestAnswerReplayWithDifferentContentOrRequestIsInvalidArgument$",
    "why": "重送不比對回答內容：同一個鍵換一個選項也被當成重送"

@@ -337,3 +337,17 @@ func TestCheckReferenceImagesRefusesWrongSlotCountAndShape(t *testing.T) {
 		t.Fatalf("3 張要收：%v", err)
 	}
 }
+
+func TestPlanAnswerTakesImagesWithoutTextAndRefusesImagesOnSkip(t *testing.T) {
+	images := []ReferenceImageInput{{StagedToken: "a"}}
+	p, err := planAnswer(AnswerSlotInput{Slot: slots.Spec, ReferenceImages: &images})
+	if err != nil || p.skip {
+		t.Fatalf("只附圖要收且不算略過：skip = %v err = %v", p.skip, err)
+	}
+	for name, list := range map[string][]ReferenceImageInput{"附圖": images, "空清單": {}} {
+		_, err := planAnswer(AnswerSlotInput{Slot: slots.Spec, Skip: true, ReferenceImages: &list})
+		if got := fieldsOf(t, err); !slices.Equal(got, []string{"Skip", "reference_images"}) {
+			t.Errorf("略過又帶%s：欄位 = %v", name, got)
+		}
+	}
+}

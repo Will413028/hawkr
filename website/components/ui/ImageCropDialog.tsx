@@ -8,6 +8,7 @@ import {
 	ToggleButton,
 	ToggleButtonGroup,
 } from "@heroui/react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import type { Area, Point, Size } from "react-easy-crop";
 import Cropper from "react-easy-crop";
@@ -86,10 +87,10 @@ export interface CropAspectOption {
 export const POST_FEED_ASPECT = 4 / 3;
 
 export const POST_ASPECT_OPTIONS: ReadonlyArray<CropAspectOption> = [
-	{ label: "4:5 直式", aspect: 4 / 5 },
-	{ label: "1:1 方形", aspect: 1 },
-	{ label: "4:3 橫式", aspect: POST_FEED_ASPECT },
-	{ label: "1.91:1 寬幅", aspect: 1.91 },
+	{ label: "aspectPortrait", aspect: 4 / 5 },
+	{ label: "aspectSquare", aspect: 1 },
+	{ label: "aspectLandscape", aspect: POST_FEED_ASPECT },
+	{ label: "aspectWide", aspect: 1.91 },
 ];
 
 export const POST_MIN_ASPECT = 4 / 5;
@@ -170,64 +171,62 @@ export const CROP_PRESETS: Record<CropPreset, CropConfig> = {
 	product: {
 		aspect: PRODUCT_IMAGE_ASPECT,
 		productEditor: true,
-		title: "調整商品圖片",
-		description:
-			"預設完整保留原圖；只有您主動縮放或移動取景時，框外內容才會被裁切。",
-		confirmLabel: "確認上傳",
+		title: "productTitle",
+		description: "productDescription",
+		confirmLabel: "confirmUpload",
 		maxOutput: 1600,
 		surfaces: [
-			{ label: "商品詳情頁", aspect: 4 / 3, size: 84 },
-			{ label: "市集商品卡", aspect: 4 / 3, size: 84 },
-			{ label: "購物車 / 圖庫縮圖", aspect: 4 / 3, size: 48 },
+			{ label: "surfaceProductDetail", aspect: 4 / 3, size: 84 },
+			{ label: "surfaceMarketCard", aspect: 4 / 3, size: 84 },
+			{ label: "surfaceCartThumb", aspect: 4 / 3, size: 48 },
 		],
 	},
 	post: {
 		aspect: POST_FEED_ASPECT,
 		aspectOptions: POST_ASPECT_OPTIONS,
 		postEditor: true,
-		title: "調整貼文圖片",
-		confirmLabel: "完成",
+		title: "postTitle",
+		confirmLabel: "done",
 		maxOutput: 1600,
 		surfaces: [
 			{
-				label: "動態牆卡片",
+				label: "surfaceFeedCard",
 				aspect: POST_FEED_ASPECT,
 				fit: "contain",
 				size: 96,
 			},
-			{ label: "分享縮圖", aspect: 1, size: 64 },
+			{ label: "surfaceShareThumb", aspect: 1, size: 64 },
 		],
 	},
 	avatar: {
 		aspect: 1,
 		shape: "circle",
 		avatarEditor: true,
-		title: "調整頭像",
-		description:
-			"照片與 Logo 都可拖曳；透明 Logo 會先完整置中，也可在圓形安全範圍內縮放。",
+		title: "avatarTitle",
+		description: "avatarDescription",
 		maxOutput: 640,
 		surfaces: [
-			{ label: "個人頁", aspect: 1, size: 84, circle: true },
-			{ label: "留言列", aspect: 1, size: 44, circle: true },
-			{ label: "導覽列", aspect: 1, size: 30, circle: true },
+			{ label: "surfaceProfile", aspect: 1, size: 84, circle: true },
+			{ label: "surfaceComment", aspect: 1, size: 44, circle: true },
+			{ label: "surfaceNav", aspect: 1, size: 30, circle: true },
 		],
 	},
 	sellerCover: {
 		aspect: SELLER_COVER_ASPECT,
 		sellerCoverEditor: true,
-		title: "調整店鋪背景",
-		description: "固定輸出 4:1；會依圖片自動建議填滿或完整顯示，也可自行切換。",
-		confirmLabel: "確認上傳",
+		title: "coverTitle",
+		description: "coverDescription",
+		confirmLabel: "confirmUpload",
 		maxOutput: 1600,
 		surfaces: [
 			{
-				label: "店鋪頁 · 桌面",
+				label: "surfaceStoreDesktop",
 				aspect: SELLER_COVER_ASPECT,
 				fit: "cover",
 				size: 62,
 			},
 			{
-				label: "店鋪頁 · 行動",
+				label: "surfaceStoreMobile",
 				aspect: SELLER_COVER_ASPECT,
 				fit: "cover",
 				size: 86,
@@ -236,14 +235,14 @@ export const CROP_PRESETS: Record<CropPreset, CropConfig> = {
 	},
 	review: {
 		aspect: 1,
-		title: "調整評價照片",
+		title: "reviewTitle",
 		allowSkip: true,
 		maxOutput: 1600,
-		surfaces: [{ label: "評價相片", aspect: 1, size: 72 }],
+		surfaces: [{ label: "surfaceReviewPhoto", aspect: 1, size: 72 }],
 	},
 	photo: {
 		aspect: "original",
-		title: "調整照片",
+		title: "photoTitle",
 		allowSkip: true,
 		maxOutput: 2048,
 	},
@@ -280,6 +279,7 @@ export function ImageCropDialog({
 	onCropped,
 	onClose,
 }: ImageCropDialogProps) {
+	const t = useTranslations("upload");
 	const config = resolveCropConfig(crop);
 	const isSellerCoverEditor = config.sellerCoverEditor === true;
 	const isProductEditor = config.productEditor === true;
@@ -751,16 +751,21 @@ export function ImageCropDialog({
 	const activeMinZoom = usesAvatarLogoTransform ? AVATAR_LOGO_MIN_SCALE : 1;
 	const activeMaxZoom = usesAvatarLogoTransform ? avatarLogoMaxScale : 3;
 	const postAspectLabel = React.useMemo(() => {
-		if (postAspectMode === "original") return "原圖";
+		if (postAspectMode === "original") return t("original");
 		if (postAspectMode === "custom") return appliedCustomAspectLabel;
-		return (
-			aspectOptions?.find(
-				(option) =>
-					pickedAspect !== null &&
-					Math.abs(option.aspect - pickedAspect) < 0.0001,
-			)?.label ?? "比例"
-		);
-	}, [appliedCustomAspectLabel, aspectOptions, pickedAspect, postAspectMode]);
+		const label = aspectOptions?.find(
+			(option) =>
+				pickedAspect !== null &&
+				Math.abs(option.aspect - pickedAspect) < 0.0001,
+		)?.label;
+		return label ? t(label) : t("ratio");
+	}, [
+		appliedCustomAspectLabel,
+		aspectOptions,
+		pickedAspect,
+		postAspectMode,
+		t,
+	]);
 
 	const handlePickAspect = React.useCallback(
 		(next: number, mode: PostAspectMode = "preset") => {
@@ -786,14 +791,14 @@ export function ImageCropDialog({
 	const handleApplyCustomAspect = React.useCallback(() => {
 		const next = parseCustomAspectInput(customAspectWidth, customAspectHeight);
 		if (next === null) {
-			setCustomAspectError("請輸入 4:5 至 1.91:1 之間的正數比例。");
+			setCustomAspectError(t("customAspectError"));
 			return;
 		}
 		setAppliedCustomAspectLabel(
 			`${customAspectWidth.trim()}:${customAspectHeight.trim()}`,
 		);
 		handlePickAspect(next, "custom");
-	}, [customAspectHeight, customAspectWidth, handlePickAspect]);
+	}, [customAspectHeight, customAspectWidth, handlePickAspect, t]);
 
 	const drawPreviews = React.useCallback(() => {
 		const img = imageRef.current;
@@ -1003,7 +1008,7 @@ export function ImageCropDialog({
 	const handleConfirm = async (previewOnly = false) => {
 		if (!current || processing || processingAbortRef.current) return;
 		if (isPostEditor && isAnimatedGif && !gifEditor.ready) {
-			setProcessingError(gifEditor.error ?? "正在讀取動畫資料，請稍候。");
+			setProcessingError(gifEditor.error ?? t("gifStillReading"));
 			return;
 		}
 		if (
@@ -1016,9 +1021,7 @@ export function ImageCropDialog({
 		) {
 			if (isPostEditor) {
 				setProcessingError(
-					decodeFailed
-						? "這張圖片無法讀取，尚未上傳。請回到貼文重新選擇圖片。"
-						: "圖片還在準備裁切範圍，請稍候再試。",
+					decodeFailed ? t("postUnreadable") : t("cropNotReady"),
 				);
 				return;
 			}
@@ -1045,7 +1048,7 @@ export function ImageCropDialog({
 			let requirePreview = previewOnly;
 			if (isPostEditor && isGifUploadFile(current)) {
 				if (!area) {
-					throw new Error("圖片還在準備裁切範圍，請稍候再試。");
+					throw new Error(t("cropNotReady"));
 				}
 				gifSignature = JSON.stringify({ area, options: gifEditor.options });
 				if (
@@ -1140,7 +1143,7 @@ export function ImageCropDialog({
 				setProcessingError(
 					isAnimatedGif && error instanceof Error
 						? error.message
-						: "圖片處理失敗，原圖尚未上傳。請重試，或回到貼文更換圖片。",
+						: t("postProcessFailed"),
 				);
 				return;
 			}
@@ -1190,16 +1193,20 @@ export function ImageCropDialog({
 			}
 			title={
 				isPostEditor && renderedFiles.length > 1
-					? `${config.title ?? "調整圖片"} · ${index + 1}/${renderedFiles.length}`
-					: (config.title ?? "調整圖片")
+					? `${t(config.title ?? "adjustImage")} · ${index + 1}/${renderedFiles.length}`
+					: t(config.title ?? "adjustImage")
 			}
 			description={
 				isPostEditor
 					? undefined
-					: (config.description ??
-						(renderedFiles.length > 1
-							? `第 ${index + 1} / ${renderedFiles.length} 張，拖曳調整位置，滾輪或滑桿縮放`
-							: "拖曳調整位置，滾輪或滑桿縮放，框外變暗處不會顯示"))
+					: config.description
+						? t(config.description)
+						: renderedFiles.length > 1
+							? t("dragHintMany", {
+									index: index + 1,
+									total: renderedFiles.length,
+								})
+							: t("dragHint")
 			}
 			size={isPostEditor ? "full" : "lg"}
 			footer={
@@ -1221,7 +1228,7 @@ export function ImageCropDialog({
 							}}
 							disabled={!processing && (decodeFailed || naturalAspect === null)}
 						>
-							{processing ? "取消處理" : "重設"}
+							{processing ? t("cancelProcessing") : t("reset")}
 						</Button>
 						<Button
 							variant="solid"
@@ -1230,7 +1237,9 @@ export function ImageCropDialog({
 							className="min-w-28"
 							onClick={() => void handleConfirm()}
 							isLoading={processing}
-							loadingLabel={isAnimatedGif ? "處理 GIF 中…" : "處理圖片中…"}
+							loadingLabel={
+								isAnimatedGif ? t("processingGif") : t("processingImage")
+							}
 							disabled={
 								processing ||
 								decodeFailed ||
@@ -1238,7 +1247,7 @@ export function ImageCropDialog({
 								(isAnimatedGif && !gifEditor.ready)
 							}
 						>
-							{config.confirmLabel ?? "完成"}
+							{t(config.confirmLabel ?? "done")}
 						</Button>
 					</div>
 				) : (
@@ -1269,7 +1278,7 @@ export function ImageCropDialog({
 							}}
 							disabled={processing || decodeFailed}
 						>
-							重設
+							{t("reset")}
 						</Button>
 						{config.allowSkip && (
 							<Button
@@ -1279,7 +1288,7 @@ export function ImageCropDialog({
 								onClick={handleSkip}
 								disabled={processing}
 							>
-								使用原圖
+								{t("useOriginal")}
 							</Button>
 						)}
 						<Button
@@ -1288,9 +1297,11 @@ export function ImageCropDialog({
 							size="md"
 							onClick={() => void handleConfirm()}
 							isLoading={processing}
-							loadingLabel="處理圖片中…"
+							loadingLabel={t("processingImage")}
 						>
-							{decodeFailed ? "使用原圖" : (config.confirmLabel ?? "確認裁切")}
+							{decodeFailed
+								? t("useOriginal")
+								: t(config.confirmLabel ?? "confirmCrop")}
 						</Button>
 					</>
 				)
@@ -1300,13 +1311,13 @@ export function ImageCropDialog({
 				{isPostEditor ? (
 					<section
 						className="grid min-h-0 gap-4 md:grid-cols-[minmax(0,1fr)_15rem]"
-						aria-label="貼文圖片調整與實際預覽"
+						aria-label={t("postEditorRegion")}
 						aria-busy={processing}
 						data-post-image-editor="true"
 						inert={processing ? true : undefined}
 					>
 						<section
-							aria-label="4:3 貼文取景畫布"
+							aria-label={t("postCanvasRegion")}
 							aria-busy={processing}
 							data-post-crop-viewport="true"
 							style={{ aspectRatio: POST_FEED_ASPECT }}
@@ -1314,9 +1325,7 @@ export function ImageCropDialog({
 						>
 							{decodeFailed ? (
 								<div className="flex h-full flex-col items-center justify-center gap-4 px-8 text-center text-sm text-[var(--color-neutral-cream)]/85">
-									<p className="m-0 max-w-sm">
-										無法讀取這張圖片，圖片尚未上傳。
-									</p>
+									<p className="m-0 max-w-sm">{t("postDecodeFailed")}</p>
 									<Button
 										variant="bordered"
 										color="default"
@@ -1324,7 +1333,7 @@ export function ImageCropDialog({
 										className="border-white/45 text-white hover:bg-white/10"
 										onClick={onClose}
 									>
-										回到貼文更換圖片
+										{t("backToPost")}
 									</Button>
 								</div>
 							) : src && naturalAspect !== null ? (
@@ -1349,17 +1358,17 @@ export function ImageCropDialog({
 									}}
 									onCropComplete={handleCropComplete}
 									cropperProps={{
-										"aria-label": "圖片裁切區，可拖曳或使用方向鍵調整位置",
+										"aria-label": t("cropArea"),
 										tabIndex: processing ? -1 : 0,
 									}}
-									mediaProps={{ alt: "待裁切的貼文圖片" }}
+									mediaProps={{ alt: t("postImageAlt") }}
 								/>
 							) : (
 								<div
 									className="flex h-full items-center justify-center text-sm text-[var(--color-neutral-cream)]/75"
 									role="status"
 								>
-									載入圖片中…
+									{t("loadingImage")}
 								</div>
 							)}
 
@@ -1418,20 +1427,18 @@ export function ImageCropDialog({
 							<div className="grid gap-1">
 								<p className="m-0 text-sm font-semibold text-foreground">
 									{isAnimatedGif
-										? "拖曳 GIF 調整每一幀取景"
-										: "拖曳圖片調整取景"}
+										? t("postGifDragHint")
+										: t("postImageDragHint")}
 								</p>
 								<p className="m-0 text-xs leading-5 text-foreground-soft">
-									{isAnimatedGif
-										? "先調整取景與動畫設定，再預覽結果。非 4:3 取景會補透明邊。"
-										: "用雙指、滾輪或滑桿縮放；非 4:3 取景會自動補透明邊。"}
+									{isAnimatedGif ? t("postGifHelp") : t("postImageHelp")}
 								</p>
 							</div>
 
 							{isAnimatedGif && processing ? (
 								<div className="grid gap-2 rounded-hkui-md border border-primary/25 bg-primary/5 p-3">
 									<div className="flex items-center justify-between gap-3 text-xs font-semibold text-foreground">
-										<span>正在處理動畫</span>
+										<span>{t("processingAnimation")}</span>
 										<span className="tabular-nums" aria-hidden="true">
 											{Math.round((processingProgress ?? 0) * 100)}%
 										</span>
@@ -1439,7 +1446,7 @@ export function ImageCropDialog({
 									<div
 										className="h-1.5 overflow-hidden rounded-full bg-default-200"
 										role="progressbar"
-										aria-label="GIF 處理進度"
+										aria-label={t("gifProgress")}
 										aria-valuemin={0}
 										aria-valuemax={100}
 										aria-valuenow={Math.round((processingProgress ?? 0) * 100)}
@@ -1461,7 +1468,7 @@ export function ImageCropDialog({
 								<section
 									id="post-ratio-panel"
 									className="grid gap-3 rounded-[var(--hkui-radius-lg)] border border-hk-border-soft bg-hk-surface-muted p-3"
-									aria-label="選擇貼文裁切比例"
+									aria-label={t("postRatioPicker")}
 								>
 									<div className="grid grid-cols-2 gap-2">
 										<button
@@ -1475,7 +1482,7 @@ export function ImageCropDialog({
 													: "border-hk-border-soft bg-hk-surface-card text-foreground hover:bg-default-100",
 											)}
 										>
-											<span>原圖</span>
+											<span>{t("original")}</span>
 										</button>
 										{aspectOptions?.map((option) => {
 											const selected =
@@ -1495,7 +1502,7 @@ export function ImageCropDialog({
 															: "border-hk-border-soft bg-hk-surface-card text-foreground hover:bg-default-100",
 													)}
 												>
-													{option.label}
+													{t(option.label)}
 												</button>
 											);
 										})}
@@ -1513,7 +1520,7 @@ export function ImageCropDialog({
 													: "border-hk-border-soft bg-hk-surface-card text-foreground hover:bg-default-100",
 											)}
 										>
-											<span>自訂</span>
+											<span>{t("custom")}</span>
 										</button>
 									</div>
 
@@ -1528,7 +1535,7 @@ export function ImageCropDialog({
 											<div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
 												<Input
 													id="post-custom-aspect-width"
-													label="寬"
+													label={t("width")}
 													type="number"
 													inputMode="decimal"
 													min="0.01"
@@ -1542,7 +1549,7 @@ export function ImageCropDialog({
 												/>
 												<button
 													type="button"
-													aria-label="交換寬高"
+													aria-label={t("swapSides")}
 													onClick={() => {
 														setCustomAspectWidth(customAspectHeight);
 														setCustomAspectHeight(customAspectWidth);
@@ -1566,7 +1573,7 @@ export function ImageCropDialog({
 												</button>
 												<Input
 													id="post-custom-aspect-height"
-													label="高"
+													label={t("height")}
 													type="number"
 													inputMode="decimal"
 													min="0.01"
@@ -1580,8 +1587,7 @@ export function ImageCropDialog({
 												/>
 											</div>
 											<p className="m-0 text-xs leading-4 text-foreground-soft">
-												可輸入例如 3:2；自訂比例介於 4:5 與
-												1.91:1。原圖不受此限制。
+												{t("customAspectHelp")}
 											</p>
 											{customAspectError ? (
 												<p className="m-0 text-xs text-danger" role="alert">
@@ -1589,7 +1595,7 @@ export function ImageCropDialog({
 												</p>
 											) : null}
 											<Button type="submit" size="sm" fullWidth>
-												套用比例
+												{t("applyRatio")}
 											</Button>
 										</form>
 									)}
@@ -1601,7 +1607,7 @@ export function ImageCropDialog({
 									htmlFor="post-image-crop-zoom"
 									className="shrink-0 text-xs font-semibold text-foreground-muted"
 								>
-									縮放
+									{t("zoom")}
 								</label>
 								<input
 									id="post-image-crop-zoom"
@@ -1628,7 +1634,7 @@ export function ImageCropDialog({
 							{isAnimatedGif ? (
 								<section
 									className="grid gap-3 border-t border-divider pt-3"
-									aria-label="編輯 GIF 動畫"
+									aria-label={t("editGif")}
 								>
 									<GifEditControls
 										editor={gifEditor}
@@ -1647,30 +1653,32 @@ export function ImageCropDialog({
 											!gifEditor.ready
 										}
 									>
-										{gifPreview ? "重新預覽動畫" : "預覽調整結果"}
+										{gifPreview ? t("previewAgain") : t("previewResult")}
 									</Button>
 									{gifPreview && gifPreviewUrl ? (
 										<figure
 											ref={gifPreviewFigureRef}
 											tabIndex={-1}
 											className="m-0 grid gap-2"
-											aria-label="調整後的 GIF 預覽"
+											aria-label={t("gifPreviewRegion")}
 										>
 											{/* biome-ignore lint/performance/noImgElement: native playback of a local GIF blob; no remote image optimization. */}
 											<img
 												src={gifPreviewUrl}
-												alt="調整後的 GIF 動畫"
+												alt={t("gifPreviewAlt")}
 												className="aspect-[4/3] w-full rounded-hkui-md border border-divider bg-default-100 object-contain"
 											/>
 											<figcaption
 												className="text-xs leading-5 text-foreground-muted"
 												role="status"
 											>
-												{gifPreview.autoResized ? "已自動縮小為" : "輸出尺寸："}
+												{gifPreview.autoResized
+													? t("autoResizedTo")
+													: t("outputSizeLabel")}
 												{gifPreview.dimensions.width} ×{" "}
 												{gifPreview.dimensions.height} px，
 												{(gifPreview.output.size / 1024 / 1024).toFixed(2)}{" "}
-												MiB，符合上傳限制。按「完成」套用。
+												{t("gifWithinLimit")}
 											</figcaption>
 										</figure>
 									) : null}
@@ -1688,7 +1696,7 @@ export function ImageCropDialog({
 										className="inline-flex min-h-11 w-fit items-center font-semibold underline underline-offset-2"
 										onClick={onClose}
 									>
-										回到貼文更換圖片
+										{t("backToPost")}
 									</button>
 								</div>
 							) : null}
@@ -1697,12 +1705,10 @@ export function ImageCropDialog({
 								<section className="grid gap-2 border-t border-divider pt-3">
 									<div className="grid gap-0.5">
 										<span className="text-xs font-semibold text-foreground-muted">
-											實際顯示範圍
+											{t("visibleArea")}
 										</span>
 										<span className="text-xs leading-4 text-foreground-soft">
-											{isAnimatedGif
-												? "取景示意；完整動畫會套用相同範圍與透明邊。"
-												: "透明邊會一起上傳，動態牆不再裁切構圖。"}
+											{isAnimatedGif ? t("gifFramingNote") : t("paddingNote")}
 										</span>
 									</div>
 									<div className="flex flex-wrap items-end gap-3">
@@ -1722,7 +1728,7 @@ export function ImageCropDialog({
 														className="block h-auto max-w-full rounded-hkui-md border border-divider bg-default-100"
 													/>
 													<figcaption className="text-xs text-foreground-soft">
-														{surface.label}
+														{t(surface.label)}
 													</figcaption>
 												</figure>
 											);
@@ -1733,12 +1739,12 @@ export function ImageCropDialog({
 
 							<div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-foreground-soft">
 								<span className="min-w-0 truncate" title={current?.name}>
-									{current?.name ?? "讀取中"}
+									{current?.name ?? t("loading")}
 								</span>
 								<span className="shrink-0 tabular-nums">
 									{naturalSize
 										? `${naturalSize.width} × ${naturalSize.height} px`
-										: "讀取中"}
+										: t("loading")}
 								</span>
 							</div>
 						</aside>
@@ -1746,10 +1752,10 @@ export function ImageCropDialog({
 				) : isSellerCoverEditor ? (
 					<section
 						className="hk-heroui-brand-scope flex flex-col gap-4"
-						aria-label="店鋪背景調整與預覽"
+						aria-label={t("coverRegion")}
 					>
 						<ToggleButtonGroup
-							aria-label="封面填滿方式"
+							aria-label={t("coverFillMode")}
 							selectionMode="single"
 							disallowEmptySelection
 							selectedKeys={new Set([coverFillMode])}
@@ -1762,21 +1768,21 @@ export function ImageCropDialog({
 							fullWidth
 							size="md"
 						>
-							<ToggleButton id="cover">寬度填滿</ToggleButton>
-							<ToggleButton id="contain">完整顯示</ToggleButton>
+							<ToggleButton id="cover">{t("fillWidth")}</ToggleButton>
+							<ToggleButton id="contain">{t("showAll")}</ToggleButton>
 						</ToggleButtonGroup>
 						<p className="m-0 text-xs text-foreground-soft">
 							{suggestedCoverFillMode === "contain"
 								? alphaAnalysis?.hasTransparency
-									? "偵測到透明背景，已預選「完整顯示」，避免圖案被放大裁切。"
-									: "原圖比例與 4:1 差距較大，已預選「完整顯示」。"
-								: "原圖接近 4:1，已預選「寬度填滿」。"}
+									? t("coverTransparentHint")
+									: t("coverRatioHint")
+								: t("coverFillHint")}
 						</p>
 
 						<div className="relative aspect-[4/1] min-h-[118px] w-full overflow-hidden rounded-hkui-md border border-hk-border-soft bg-default-100">
 							{decodeFailed ? (
 								<div className="grid h-full place-items-center px-5 text-center text-sm text-foreground-muted">
-									無法預覽這張圖片，確認後將直接使用原圖上傳。
+									{t("previewUnavailable")}
 								</div>
 							) : src && naturalAspect !== null ? (
 								coverFillMode === "cover" ? (
@@ -1793,10 +1799,9 @@ export function ImageCropDialog({
 										onZoomChange={setZoom}
 										onCropComplete={handleCropComplete}
 										cropperProps={{
-											"aria-label":
-												"店鋪背景裁切區，可拖曳或使用方向鍵調整位置",
+											"aria-label": t("coverCropArea"),
 										}}
-										mediaProps={{ alt: "待裁切的店鋪背景" }}
+										mediaProps={{ alt: t("coverImageAlt") }}
 									/>
 								) : (
 									<div
@@ -1806,7 +1811,7 @@ export function ImageCropDialog({
 										{/* biome-ignore lint/performance/noImgElement: local blob preview */}
 										<img
 											src={src}
-											alt="完整顯示的店鋪封面預覽"
+											alt={t("coverWholeAlt")}
 											className="absolute inset-0"
 											style={{
 												width: "100%",
@@ -1822,7 +1827,7 @@ export function ImageCropDialog({
 
 						{coverFillMode === "cover" && (
 							<Slider
-								aria-label="縮放"
+								aria-label={t("zoom")}
 								minValue={1}
 								maxValue={3}
 								step={0.01}
@@ -1832,7 +1837,7 @@ export function ImageCropDialog({
 									setZoom(Array.isArray(value) ? (value[0] ?? 1) : value)
 								}
 							>
-								<span data-slot="label">縮放</span>
+								<span data-slot="label">{t("zoom")}</span>
 								<Slider.Output>{Math.round(zoom * 100)}%</Slider.Output>
 								<Slider.Track>
 									<Slider.Fill />
@@ -1845,15 +1850,15 @@ export function ImageCropDialog({
 							<div className="flex flex-wrap items-end justify-between gap-3">
 								<div className="flex flex-col gap-1">
 									<span className="text-sm font-medium text-foreground">
-										背景顏色
+										{t("backgroundColor")}
 									</span>
 									<span className="text-xs text-foreground-soft">
-										填滿圖片以外的區域
+										{t("backgroundFill")}
 									</span>
 								</div>
 								<div className="flex flex-wrap items-center gap-2">
 									<ColorSwatchPicker
-										aria-label="背景顏色"
+										aria-label={t("backgroundColor")}
 										value={parseColor(coverBackground)}
 										onChange={(color) =>
 											setCoverBackground(color.toString("hex").toUpperCase())
@@ -1864,7 +1869,7 @@ export function ImageCropDialog({
 											<ColorSwatchPicker.Item
 												key={preset.color}
 												color={preset.color}
-												aria-label={preset.label}
+												aria-label={t(preset.label)}
 											>
 												<ColorSwatchPicker.Swatch />
 											</ColorSwatchPicker.Item>
@@ -1877,7 +1882,7 @@ export function ImageCropDialog({
 											onChange={(event) =>
 												setCoverBackground(event.target.value.toUpperCase())
 											}
-											aria-label="自訂背景顏色"
+											aria-label={t("customBackgroundColor")}
 											className="absolute inset-0 cursor-pointer opacity-0"
 										/>
 										<ColorSwatch
@@ -1885,7 +1890,7 @@ export function ImageCropDialog({
 											size="xs"
 											shape="square"
 										/>
-										<span>自訂</span>
+										<span>{t("custom")}</span>
 									</label>
 									<output className="text-xs text-foreground-soft tabular-nums">
 										{coverBackground}
@@ -1895,21 +1900,21 @@ export function ImageCropDialog({
 						)}
 						<div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-foreground-soft">
 							<span className="min-w-0 truncate" title={current?.name}>
-								{current?.name ?? "讀取中"}
+								{current?.name ?? t("loading")}
 							</span>
 							<span className="shrink-0 tabular-nums">
 								{naturalSize
 									? `${naturalSize.width} × ${naturalSize.height} px`
-									: "讀取中"}
-								{" / "}輸出 {SELLER_COVER_OUTPUT.width} ×{" "}
-								{SELLER_COVER_OUTPUT.height} px
+									: t("loading")}
+								{" / "}
+								{t("outputDimensions", SELLER_COVER_OUTPUT)}
 							</span>
 						</div>
 					</section>
 				) : isProductEditor ? (
 					<section
 						className="hk-heroui-brand-scope flex flex-col gap-4"
-						aria-label="商品圖片取景與預覽"
+						aria-label={t("productRegion")}
 					>
 						<div className="flex flex-wrap items-baseline justify-between gap-2">
 							<span
@@ -1919,20 +1924,20 @@ export function ImageCropDialog({
 								aria-live="polite"
 							>
 								{productWillCrop
-									? "自訂取景 · 框外會裁切"
+									? t("productCropped")
 									: productIsCustomized
-										? "已調整 · 原圖仍完整"
-										: "完整原圖 · 未裁切"}
+										? t("productAdjusted")
+										: t("productWhole")}
 							</span>
 							<span className="text-xs text-foreground-soft tabular-nums">
-								縮放 {Math.round(productScale * 100)}%
+								{t("zoomPercent", { percent: Math.round(productScale * 100) })}
 							</span>
 						</div>
 						<p
 							id={productGestureHelpId}
 							className="m-0 text-xs leading-relaxed text-foreground-soft"
 						>
-							原圖比例不足處會以柔米色補齊。桌機：滾輪縮放，拖曳圖片或按住滑鼠中鍵移動。手機：雙指縮放，單指拖曳。方向鍵也可微調位置。
+							{t("productHelp")}
 						</p>
 
 						<div
@@ -1966,7 +1971,7 @@ export function ImageCropDialog({
 						>
 							{decodeFailed ? (
 								<div className="grid h-full place-items-center px-5 text-center text-sm text-foreground-muted">
-									無法預覽這張圖片，確認後將直接使用原圖上傳。
+									{t("previewUnavailable")}
 								</div>
 							) : src && naturalAspect !== null ? (
 								<Cropper
@@ -1998,18 +2003,17 @@ export function ImageCropDialog({
 										},
 									}}
 									cropperProps={{
-										"aria-label":
-											"商品圖片取景區，可拖曳、使用中鍵或方向鍵調整位置",
+										"aria-label": t("productCropArea"),
 										"aria-describedby": productGestureHelpId,
 										tabIndex: processing ? -1 : 0,
 									}}
-									mediaProps={{ alt: "待調整的商品圖片" }}
+									mediaProps={{ alt: t("productImageAlt") }}
 								/>
 							) : null}
 						</div>
 
 						<Slider
-							aria-label="商品圖片縮放"
+							aria-label={t("productZoom")}
 							minValue={PRODUCT_IMAGE_MIN_SCALE}
 							maxValue={PRODUCT_IMAGE_MAX_SCALE}
 							step={0.01}
@@ -2022,7 +2026,7 @@ export function ImageCropDialog({
 								setZoom(nextScale * productContainZoom);
 							}}
 						>
-							<span data-slot="label">縮放</span>
+							<span data-slot="label">{t("zoom")}</span>
 							<Slider.Output>{Math.round(productScale * 100)}%</Slider.Output>
 							<Slider.Track>
 								<Slider.Fill />
@@ -2032,14 +2036,14 @@ export function ImageCropDialog({
 
 						<div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-foreground-soft">
 							<span className="min-w-0 truncate" title={current?.name}>
-								{current?.name ?? "讀取中"}
+								{current?.name ?? t("loading")}
 							</span>
 							<span className="shrink-0 tabular-nums">
 								{naturalSize
 									? `${naturalSize.width} × ${naturalSize.height} px`
-									: "讀取中"}
+									: t("loading")}
 								{productOutputSize
-									? ` / 輸出 ${productOutputSize.width} × ${productOutputSize.height} px`
+									? t("outputSuffix", { ...productOutputSize })
 									: ""}
 							</span>
 						</div>
@@ -2049,7 +2053,7 @@ export function ImageCropDialog({
 						{isAvatarEditor && !decodeFailed && (
 							<section
 								className="hk-heroui-brand-scope flex flex-col gap-2"
-								aria-label="頭像顯示方式"
+								aria-label={t("avatarFit")}
 							>
 								<div
 									className="relative isolate overflow-hidden rounded-[22px] border border-hk-border-soft bg-hk-surface-muted [box-shadow:var(--page-crop-lens-shell-shadow)]"
@@ -2065,7 +2069,7 @@ export function ImageCropDialog({
 										}`}
 									/>
 									<ToggleButtonGroup
-										aria-label="頭像顯示方式"
+										aria-label={t("avatarFit")}
 										selectionMode="single"
 										disallowEmptySelection
 										selectedKeys={new Set([avatarFitMode])}
@@ -2081,31 +2085,31 @@ export function ImageCropDialog({
 										className="relative z-[2] p-1"
 									>
 										<ToggleButton id="fill" className={AVATAR_FIT_TOGGLE_CLASS}>
-											照片填滿
+											{t("avatarFill")}
 										</ToggleButton>
 										<ToggleButton id="logo" className={AVATAR_FIT_TOGGLE_CLASS}>
-											Logo 完整顯示
+											{t("avatarLogo")}
 										</ToggleButton>
 									</ToggleButtonGroup>
 								</div>
 								<span className="text-xs text-foreground-soft">
 									{avatarFitMode === "logo"
 										? suggestedAvatarFitMode === "logo"
-											? "已自動去除透明外圍；可拖曳位置，並在圓形安全範圍內縮放。"
-											: "完整保留圖片；可拖曳位置，並在圓形安全範圍內縮放。"
+											? t("avatarLogoTrimmed")
+											: t("avatarLogoWhole")
 										: suggestedAvatarFitMode === "logo"
-											? "目前會填滿圓形並可能裁切 Logo；可拖曳位置並調整縮放。"
-											: "不透明照片預設填滿圓形；可拖曳位置並調整縮放。"}
+											? t("avatarFillLogo")
+											: t("avatarFillPhoto")}
 								</span>
 							</section>
 						)}
 						{aspectOptions && aspectOptions.length > 0 && !decodeFailed && (
 							<section
 								className="hk-heroui-brand-scope flex flex-col gap-2"
-								aria-label="裁切比例"
+								aria-label={t("cropRatio")}
 							>
 								<ToggleButtonGroup
-									aria-label="裁切比例"
+									aria-label={t("cropRatio")}
 									selectionMode="single"
 									disallowEmptySelection
 									selectedKeys={
@@ -2125,12 +2129,12 @@ export function ImageCropDialog({
 								>
 									{aspectOptions.map((option) => (
 										<ToggleButton key={option.label} id={String(option.aspect)}>
-											{option.label}
+											{t(option.label)}
 										</ToggleButton>
 									))}
 								</ToggleButtonGroup>
 								<span className="text-xs text-foreground-soft">
-									已依原圖比例預選，可自行更換。下方預覽為動態牆卡片的實際取景。
+									{t("ratioPreselected")}
 								</span>
 							</section>
 						)}
@@ -2154,7 +2158,7 @@ export function ImageCropDialog({
 											: "text-[var(--color-neutral-cream)]/80"
 									}`}
 								>
-									無法預覽這張圖片，確認後將直接使用原圖上傳。
+									{t("previewUnavailable")}
 								</div>
 							) : (
 								src &&
@@ -2164,7 +2168,7 @@ export function ImageCropDialog({
 										<button
 											type="button"
 											disabled={processing || decodeFailed}
-											aria-label="Logo 位置調整區；拖曳或使用方向鍵移動"
+											aria-label={t("logoPositionArea")}
 											aria-describedby="avatar-logo-position-help"
 											data-avatar-logo-control="true"
 											data-logo-offset-x={avatarLogoTransform.offsetX}
@@ -2187,14 +2191,14 @@ export function ImageCropDialog({
 												width={AVATAR_OUTPUT.width}
 												height={AVATAR_OUTPUT.height}
 												role="img"
-												aria-label="Logo 完整顯示的圓形頭像預覽"
+												aria-label={t("logoPreview")}
 												className="pointer-events-none block size-full rounded-full"
 												style={{
 													boxShadow: "var(--page-crop-inset-shadow)",
 												}}
 											/>
 											<span id="avatar-logo-position-help" className="sr-only">
-												拖曳或使用方向鍵調整位置；按住 Shift 可加速移動。
+												{t("logoPositionHelp")}
 											</span>
 										</button>
 									</div>
@@ -2214,10 +2218,10 @@ export function ImageCropDialog({
 										onCropComplete={handleCropComplete}
 										cropperProps={{
 											"aria-label": isAvatarEditor
-												? "頭像裁切區，可拖曳或使用方向鍵調整位置"
-												: "圖片裁切區，可拖曳或使用方向鍵調整位置",
+												? t("avatarCropArea")
+												: t("cropArea"),
 										}}
-										mediaProps={{ alt: "待裁切的圖片" }}
+										mediaProps={{ alt: t("imageAlt") }}
 									/>
 								))
 							)}
@@ -2233,10 +2237,10 @@ export function ImageCropDialog({
 										id="avatar-background-label"
 										className="text-sm font-medium text-foreground"
 									>
-										背景
+										{t("background")}
 									</span>
 									<span className="text-xs text-foreground-soft">
-										外框只顯示在介面，不會寫入圖片
+										{t("frameNote")}
 									</span>
 								</div>
 								<div className="flex flex-wrap gap-2">
@@ -2264,17 +2268,17 @@ export function ImageCropDialog({
 															: { backgroundColor: preset.value }
 													}
 												/>
-												{preset.label}
+												{t(preset.label)}
 											</button>
 										);
 									})}
 								</div>
 								<div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-foreground-soft">
 									<span className="min-w-0 truncate" title={current?.name}>
-										{current?.name ?? "讀取中"}
+										{current?.name ?? t("loading")}
 									</span>
 									<span className="shrink-0 tabular-nums">
-										輸出 {AVATAR_OUTPUT.width} × {AVATAR_OUTPUT.height} px
+										{t("outputDimensions", AVATAR_OUTPUT)}
 									</span>
 								</div>
 							</section>
@@ -2288,7 +2292,7 @@ export function ImageCropDialog({
 							htmlFor="image-crop-zoom"
 							className="shrink-0 text-xs font-semibold text-[var(--hkui-foreground-muted)]"
 						>
-							{usesAvatarLogoTransform ? "安全縮放" : "縮放"}
+							{usesAvatarLogoTransform ? t("safeZoom") : t("zoom")}
 						</label>
 						<input
 							id="image-crop-zoom"
@@ -2321,12 +2325,12 @@ export function ImageCropDialog({
 					<section className="flex flex-col gap-3 border-t border-divider pt-4">
 						<span className="text-xs font-medium text-foreground-muted">
 							{isSellerCoverEditor
-								? "各裝置實際顯示效果"
+								? t("devicePreview")
 								: isProductEditor
-									? "上架後實際顯示效果"
+									? t("listingPreview")
 									: isAvatarEditor
-										? "實際尺寸預覽（84 / 44 / 30 px）"
-										: "最終顯示範圍"}
+										? t("avatarSizePreview")
+										: t("finalArea")}
 						</span>
 						<div className="flex flex-wrap items-end gap-4">
 							{surfaces.map((surface, i) => {
@@ -2357,7 +2361,7 @@ export function ImageCropDialog({
 											}`}
 										/>
 										<figcaption className="text-xs text-foreground-soft">
-											{surface.label}
+											{t(surface.label)}
 											{isAvatarEditor ? ` · ${height}px` : ""}
 										</figcaption>
 									</figure>

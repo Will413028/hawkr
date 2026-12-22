@@ -1,5 +1,8 @@
 {
   "default": {
+    "answer.reference_images": {
+      "message": "{count, plural, one {{count} reference image} other {{count} reference images}}"
+    },
     "confirm.budget": {
       "message": "Ask the seller whether they can meet a unit price of NT${budget}"
     },

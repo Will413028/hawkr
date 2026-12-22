@@ -206,6 +206,8 @@ func (p *answerPlan) planSingle(in AnswerSlotInput, card *planner.Question) erro
 		return apperr.InvalidInputOn([]string{fieldOptionID, fieldFreeText, fieldSkip}, "要選一個選項、輸入文字，或略過，三者恰好一個")
 	}
 	switch {
+	case in.Skip && in.ReferenceImages != nil:
+		return apperr.InvalidInputOn([]string{fieldSkip, fieldReferenceImages}, "略過不能附參考圖")
 	case in.Skip && !card.CanSkip:
 		return apperr.InvalidInputOn([]string{fieldSkip}, "這個欄位不能略過")
 	case in.OptionID != "":

@@ -40,6 +40,7 @@ import {
 	trackHawkrAgentEntryPromptSubmit,
 	trackHawkrAgentEntryView,
 } from "./telemetry";
+import { useDraftReferenceImages } from "./useDraftReferenceImages";
 import { useProcurementSession } from "./useProcurementSession";
 import { useReferenceImageDraft } from "./useReferenceImageDraft";
 import { useRunActivityStream } from "./useRunActivityStream";
@@ -147,7 +148,7 @@ export default function AssistantWorkspace({
 		answer: Parameters<typeof session.submitAnswer>[0],
 	) =>
 		session.submitAnswer(
-			answer.slotKey === "spec" && specImages.changed
+			answer.slotKey === "spec" && !answer.skip && specImages.changed
 				? { ...answer, referenceImages: specImages.images }
 				: answer,
 		);
@@ -179,9 +180,29 @@ export default function AssistantWorkspace({
 		session.stage === "ready" ||
 		needsRequirementRefresh;
 	const isProcessing = session.pendingTurn || session.stage === "searching";
-	const [changingAddress, setChangingAddress] = React.useState(false);
+	const [editingDraft, setEditingDraft] = React.useState(false);
+	const draftEditsRef = React.useRef(0);
+	const submitDraftEdit = async (
+		answer: Parameters<typeof session.submitAnswer>[0],
+	) => {
+		draftEditsRef.current += 1;
+		setEditingDraft(true);
+		try {
+			return Boolean(
+				await session.submitAnswer({ ...answer, keepResults: true }),
+			);
+		} finally {
+			draftEditsRef.current -= 1;
+			if (draftEditsRef.current === 0) setEditingDraft(false);
+		}
+	};
+	const draftImages = useDraftReferenceImages(
+		session.requestId ?? "",
+		session.slots.referenceImages,
+		(referenceImages) => submitDraftEdit({ slotKey: "spec", referenceImages }),
+	);
 	const resultsVisible =
-		hasResults && panelOpen && (!isProcessing || changingAddress);
+		hasResults && panelOpen && (!isProcessing || editingDraft);
 	const addressReturnPath = assistantReturnPath(
 		session.conversationId,
 		session.requestId,
@@ -622,7 +643,10 @@ export default function AssistantWorkspace({
 						question={canClarify ? session.question : null}
 						onPickOption={(option) => void session.submitAnswer(option)}
 						onSubmitFreeText={({ slotKey, freeText }) =>
-							void submitSlotAnswer({ slotKey, freeText })
+							void submitSlotAnswer({
+								slotKey,
+								freeText: freeText || undefined,
+							})
 						}
 						onSubmitItemOther={({ slotKey, description }) =>
 							void session.submitAnswer({
@@ -775,29 +799,25 @@ export default function AssistantWorkspace({
 						onExecuteRfqPublication={session.executeRfqPublication}
 						onRefreshSnapshot={session.refreshCurrentSnapshot}
 						referenceImagesChange={{
-							pending: session.pendingTurn,
-							onChange: (referenceImages) =>
-								void session.submitAnswer({
-									slotKey: "spec",
-									referenceImages,
-									keepResults: true,
-								}),
+							value: draftImages.images,
+							unsent: draftImages.unsent,
+							uploading: draftImages.uploading,
+							sending: draftImages.sending,
+							pending: session.pendingTurn || Boolean(session.pendingInterrupt),
+							onUploadingChange: draftImages.setUploading,
+							onChange: (images, blocked) =>
+								void draftImages.change(images, blocked),
+							onDiscard: draftImages.discard,
 						}}
 						addressChange={{
 							returnPath: addressReturnPath,
 							pending: session.pendingTurn,
 							onChange: async (deliveryArea, addressLabel) => {
-								setChangingAddress(true);
-								try {
-									await session.submitAnswer({
-										slotKey: "delivery_address",
-										deliveryArea,
-										addressLabel,
-										keepResults: true,
-									});
-								} finally {
-									setChangingAddress(false);
-								}
+								await submitDraftEdit({
+									slotKey: "delivery_address",
+									deliveryArea,
+									addressLabel,
+								});
 							},
 						}}
 						rfqPriceRangeEnabled={

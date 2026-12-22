@@ -62,8 +62,14 @@ interface RfqDraftFlowProps {
 	approvalEnabled: boolean;
 	published?: boolean;
 	referenceImagesChange?: {
+		value: AttachedImage[];
+		unsent: boolean;
+		uploading: boolean;
+		sending: boolean;
 		pending: boolean;
-		onChange: (images: AttachedImage[]) => void;
+		onUploadingChange: (uploading: boolean) => void;
+		onChange: (images: AttachedImage[], blocked: boolean) => void;
+		onDiscard: () => void;
 	};
 	addressChange?: {
 		returnPath: string;
@@ -264,8 +270,19 @@ export default function RfqDraftFlow({
 	const preview = previewState.status === "success" ? previewState.data : null;
 	const publicationLocked =
 		executionState.status === "loading" || executionState.status === "success";
+	const imagesBlocking = Boolean(
+		referenceImagesChange?.uploading || referenceImagesChange?.unsent,
+	);
+	const imagesLocked = published || publicationLocked;
+	const imagesBusy = imagesLocked || Boolean(referenceImagesChange?.pending);
+	const imagesBusyRef = React.useRef(imagesBusy);
+	imagesBusyRef.current = imagesBusy;
 	const canProceed = Boolean(
-		approvalEnabled && preview && snapshotReconfirmed && !refreshingSnapshot,
+		approvalEnabled &&
+			preview &&
+			snapshotReconfirmed &&
+			!refreshingSnapshot &&
+			!imagesBlocking,
 	);
 
 	const clearDerivedPriceState = React.useCallback(() => {
@@ -294,6 +311,7 @@ export default function RfqDraftFlow({
 		if (
 			previewInFlightRef.current === previewOperationRef.current ||
 			publicationLocked ||
+			imagesBlocking ||
 			!requestId ||
 			!revisionId
 		)
@@ -361,6 +379,7 @@ export default function RfqDraftFlow({
 		desiredPriceLower,
 		desiredPriceUpper,
 		desiredRangeBlocking,
+		imagesBlocking,
 		invalidatePublicationApproval,
 		onPreviewRfqPrice,
 		publicationLocked,
@@ -379,6 +398,7 @@ export default function RfqDraftFlow({
 	const runPublicationPreview = React.useCallback(async () => {
 		if (
 			publicationInFlightRef.current ||
+			imagesBlocking ||
 			!hasRecipients ||
 			!publicationReconfirmed ||
 			responseDeadlineError ||
@@ -436,6 +456,7 @@ export default function RfqDraftFlow({
 		candidates,
 		exactMatchRequired,
 		hasRecipients,
+		imagesBlocking,
 		onPreviewRfqPublication,
 		preview,
 		publicationReconfirmed,
@@ -450,6 +471,7 @@ export default function RfqDraftFlow({
 			publicationState.status === "success" ? publicationState.data : null;
 		if (
 			executionInFlightRef.current ||
+			imagesBlocking ||
 			!current ||
 			!revisionId ||
 			executionState.status === "success"
@@ -490,6 +512,7 @@ export default function RfqDraftFlow({
 		}
 	}, [
 		executionState.status,
+		imagesBlocking,
 		invalidatePublicationApproval,
 		onExecuteRfqPublication,
 		onPublicationExecuted,
@@ -514,6 +537,7 @@ export default function RfqDraftFlow({
 	};
 
 	const goToStep = (nextStep: number) => {
+		if (imagesBlocking) return;
 		if (publicationLocked && nextStep !== 2 && nextStep !== RECONFIRM_STEP)
 			return;
 		if (nextStep === RECONFIRM_STEP && !(preview && snapshotReconfirmed))
@@ -545,6 +569,7 @@ export default function RfqDraftFlow({
 						key={label}
 						type="button"
 						disabled={
+							imagesBlocking ||
 							index > furthestStep ||
 							(publicationLocked && index !== 2 && index !== RECONFIRM_STEP)
 						}
@@ -580,15 +605,56 @@ export default function RfqDraftFlow({
 							</label>
 							{referenceImagesChange || slots.referenceImages ? (
 								<ReferenceImagesField
-									value={slots.referenceImages ?? []}
-									onChange={(images) => referenceImagesChange?.onChange(images)}
+									value={
+										referenceImagesChange?.value ?? slots.referenceImages ?? []
+									}
+									onChange={(images) =>
+										referenceImagesChange?.onChange(
+											images,
+											imagesBusyRef.current,
+										)
+									}
+									onUploadingChange={referenceImagesChange?.onUploadingChange}
 									disabled={
 										!referenceImagesChange ||
-										referenceImagesChange.pending ||
-										published ||
-										publicationLocked
+										referenceImagesChange.uploading ||
+										imagesBusy
 									}
 								/>
+							) : null}
+							{referenceImagesChange?.unsent &&
+							!referenceImagesChange.sending ? (
+								<div role="status">
+									<p>
+										{imagesLocked
+											? t("referenceImagesUnsentPublished")
+											: t("referenceImagesUnsent")}
+									</p>
+									{imagesLocked ? null : (
+										<Button
+											variant="bordered"
+											color="default"
+											size="sm"
+											disabled={imagesBusy}
+											onClick={() =>
+												referenceImagesChange.onChange(
+													referenceImagesChange.value,
+													imagesBusyRef.current,
+												)
+											}
+										>
+											{t("referenceImagesResend")}
+										</Button>
+									)}
+									<Button
+										variant="light"
+										color="default"
+										size="sm"
+										onClick={referenceImagesChange.onDiscard}
+									>
+										{t("referenceImagesDiscard")}
+									</Button>
+								</div>
 							) : null}
 							<div className="assistant-rfq-draft__field-row">
 								<label>
@@ -1280,7 +1346,7 @@ export default function RfqDraftFlow({
 								回到對話修改
 							</Button>
 							<Button
-								disabled={!hasRequiredContext}
+								disabled={!hasRequiredContext || imagesBlocking}
 								onClick={() => goToStep(1)}
 								endContent={
 									<AppIcon name="arrow-right" size={17} aria-hidden="true" />
@@ -1351,7 +1417,8 @@ export default function RfqDraftFlow({
 									!hasRecipients ||
 									!publicationReconfirmed ||
 									Boolean(responseDeadlineError) ||
-									publicationState.status === "success"
+									publicationState.status === "success" ||
+									imagesBlocking
 								}
 								isLoading={publicationState.status === "loading"}
 								loadingLabel="取得核准中…"
@@ -1369,7 +1436,9 @@ export default function RfqDraftFlow({
 							</Button>
 							{publicationState.status === "success" ? (
 								<Button
-									disabled={executionState.status === "success"}
+									disabled={
+										executionState.status === "success" || imagesBlocking
+									}
 									isLoading={executionState.status === "loading"}
 									loadingLabel="發布中…"
 									onClick={() => void runPublicationExecute()}

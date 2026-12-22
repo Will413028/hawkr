@@ -12,10 +12,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const sourceRewind = "REWIND"
@@ -51,6 +53,7 @@ type command struct {
 	history         bool
 	images          *[]ReferenceImageInput
 	compute         func(context.Context, *store.Queries, directState) (decision, uuid.UUID, error)
+	imageCount      int
 }
 
 func errReplayMismatch() error {
@@ -76,6 +79,9 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 			return nil, err
 		}
 	}
+	if plan.message == "" && in.ReferenceImages != nil {
+		c.imageCount = len(*in.ReferenceImages)
+	}
 	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
 		p := plan
 		if in.ReferenceImages != nil {
@@ -86,6 +92,9 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 			p.imageIDs = &ids
 		}
 		dec, err := answerDecision(in.Locale, d.Now(), st.prior, p, res)
+		if c.imageCount > 0 {
+			dec.buyerMessage = reply.ReferenceImages(in.Locale, c.imageCount)
+		}
 		return dec, st.active.ID, err
 	}
 	return d.execute(ctx, c, sourceAnswer, plan.message)
@@ -152,7 +161,7 @@ func (d Direct) replay(ctx context.Context, q *store.Queries, c command) ([]byte
 
 func (d Direct) sameCommand(ctx context.Context, q *store.Queries, t store.ProcurementTurn, c command) (bool, error) {
 	k := c.key
-	if t.RequestID != k.request || t.Source != k.source || t.BuyerMessage != k.message {
+	if t.RequestID != k.request || t.Source != k.source || !c.sameMessage(t.BuyerMessage) {
 		return false, nil
 	}
 	buyer := c.buyer
@@ -290,4 +299,11 @@ func (d Direct) lockState(ctx context.Context, q *store.Queries, c command) (dir
 		}
 	}
 	return st, req, conv, nil
+}
+
+func (c command) sameMessage(stored string) bool {
+	if c.imageCount == 0 {
+		return stored == c.key.message
+	}
+	return stored == reply.ReferenceImages(uitext.ZhTW, c.imageCount) || stored == reply.ReferenceImages(uitext.EN, c.imageCount)
 }

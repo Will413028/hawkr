@@ -197,6 +197,69 @@
       "new": "image && image.key === \"\" ? (",
       "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 沒有網址的圖顯示買家已移除",
       "why": "已移除的圖不標示：預期紅在 getByText 買家已移除"
+    },
+    {
+      "id": "skip-refuses-images",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/turn/direct_answer.go",
+      "old": "case in.Skip && in.ReferenceImages != nil:",
+      "new": "case in.Skip && in.ReferenceImages != nil && in.ReferenceImages == nil:",
+      "test": "internal/modules/procurement/internal/turn ^TestPlanAnswerTakesImagesWithoutTextAndRefusesImagesOnSkip$",
+      "why": "略過可以帶圖：預期紅在「略過又帶附圖：欄位」"
+    },
+    {
+      "id": "images-answer-has-message",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/turn/direct.go",
+      "old": "if c.imageCount > 0 {",
+      "new": "if c.imageCount < 0 {",
+      "test": "internal/app ^TestAnImageOnlyAnswerIsAMessageAndNotASkip$",
+      "why": "只附圖不記訊息：預期紅在「只附圖的回答要記成「參考圖 2 張」」"
+    },
+    {
+      "id": "images-answer-the-spec-question",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/planner/question.go",
+      "old": "return s.Spec != nil || len(s.Images) > 0",
+      "new": "return s.Spec != nil",
+      "test": "internal/modules/procurement/internal/planner ^TestPickNextParity$/^reference_images_answer_the_spec_question$",
+      "why": "附圖後仍再問規格：預期紅在「want question for BUDGET_PER_UNIT」"
+    },
+    {
+      "id": "web-upload-blocks-publish",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
+      "old": "executionState.status === \"success\" || imagesBlocking\n",
+      "new": "executionState.status === \"success\"\n",
+      "test": "features/procurement-assistant/__tests__/RfqDraftFlow.publication-execute.test.ts 參考圖上傳中按發布不會送出",
+      "why": "發布鈕不擋上傳中：預期紅在 cta.disabled toBe(true)"
+    },
+    {
+      "id": "web-busy-upload-is-held",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
+      "old": "imagesBusyRef.current = imagesBusy;",
+      "new": "imagesBusyRef.current = false;",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳完成時需求處理中：圖留著、可重試，不送出",
+      "why": "完成時不重查處理中：預期紅在 submitAnswer not.toHaveBeenCalled"
+    },
+    {
+      "id": "web-draft-edit-keeps-panel",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/AssistantWorkspace.tsx",
+      "old": "(!isProcessing || editingDraft);",
+      "new": "!isProcessing;",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 送出期間結果面板不消失",
+      "why": "草稿內改圖時面板收起：預期紅在 complementary 採購成果 not.toBeNull"
+    },
+    {
+      "id": "web-summary-counts-images",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/useProcurementSession.ts",
+      "old": "return referenceImagesAnswerText(slots.referenceImages?.length ?? 0);",
+      "new": "return String(slots[key]);",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 參考圖寫張數，品項分類寫名稱",
+      "why": "摘要退回 String()：預期紅在 toContain 參考圖 2 張"
     }
   ]
 }

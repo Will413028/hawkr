@@ -146,7 +146,7 @@ function ClarifyQuestionForm({
 	const [fieldFocused, setFieldFocused] = React.useState(false);
 	const images = question.slotKey === "spec" ? referenceImages : undefined;
 	const canSubmitImagesOnly =
-		Boolean(images?.changed) && !freeText.trim() && Boolean(onSkip);
+		Boolean(images?.changed && images.images.length > 0) && !freeText.trim();
 	const canSubmitFreeText =
 		question.allowFreeText &&
 		(Boolean(freeText.trim()) || canSubmitImagesOnly) &&
@@ -212,7 +212,7 @@ function ClarifyQuestionForm({
 		const answer = freeText.trim();
 		if (!canSubmitFreeText || !onSubmitFreeText) return;
 		if (!answer) {
-			onSkip?.({ slotKey: question.slotKey, skip: true });
+			onSubmitFreeText("");
 			return;
 		}
 		const validationError = validateFreeTextAnswer(question.slotKey, answer);

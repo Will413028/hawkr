@@ -14,7 +14,11 @@ import messages from "@/messages/zh-TW.json";
 import ReferenceImagesField, {
 	type ReferenceImageUpload,
 } from "./ReferenceImagesField";
-import { type AttachedImage, referenceImagesToProto } from "./reference-images";
+import {
+	type AttachedImage,
+	referenceImagesAnswerText,
+	referenceImagesToProto,
+} from "./reference-images";
 
 function image(n: number): AttachedImage {
 	return {
@@ -93,5 +97,11 @@ describe("參考圖欄位", () => {
 	it("沒有網址的圖顯示買家已移除", () => {
 		mount([{ key: "gone", referenceImageId: "gone" }]);
 		expect(screen.getByText("買家已移除")).toBeTruthy();
+	});
+});
+
+describe("只附圖的回答", () => {
+	it("泡泡文字是圖的張數", () => {
+		expect(referenceImagesAnswerText(2)).toBe("參考圖 2 張");
 	});
 });

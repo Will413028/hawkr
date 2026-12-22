@@ -45,7 +45,11 @@ import {
 	stepFromProto,
 	turnResultFromProto,
 } from "./proto-map";
-import { type AttachedImage, referenceImagesToProto } from "./reference-images";
+import {
+	type AttachedImage,
+	referenceImagesAnswerText,
+	referenceImagesToProto,
+} from "./reference-images";
 import {
 	pricePreviewFromProto,
 	type RfqCommandResult,
@@ -221,11 +225,22 @@ export function restoredStateFrom(
 ): Partial<SessionState> {
 	const slots = snapshot.slots;
 	const filled = (Object.keys(slots) as Array<keyof ProcurementSlots>)
-		.filter((key) => slots[key] !== undefined)
-		.map(
+		.filter(
 			(key) =>
-				`${slotLabel(key)}=${key === "deliveryArea" ? deliveryAreaText(slots.deliveryArea) : String(slots[key])}`,
-		);
+				slots[key] !== undefined &&
+				(key !== "referenceImages" || slots.referenceImages?.length),
+		)
+		.map((key) => {
+			if (key === "referenceImages")
+				return referenceImagesAnswerText(slots.referenceImages?.length ?? 0);
+			const value =
+				key === "deliveryArea"
+					? deliveryAreaText(slots.deliveryArea)
+					: key === "itemResolution"
+						? slots.itemResolution?.displayValue
+						: String(slots[key]);
+			return `${slotLabel(key)}=${value}`;
+		});
 	const turns: ProcurementChatTurn[] = (transcript?.records ?? []).map((m) => ({
 		id: m.id,
 		role: m.role,
@@ -1092,6 +1107,12 @@ export function useProcurementSession(
 			const current = stateRef.current;
 			if (!current.requestId || !current.revisionId || current.pendingTurn)
 				return;
+			if (
+				answer.referenceImages &&
+				answer.keepResults &&
+				(current.publishedPublication || current.pendingInterrupt)
+			)
+				return;
 			if (answer.freeText !== undefined) {
 				const validationError = validateFreeTextAnswer(
 					answer.slotKey,
@@ -1115,7 +1136,9 @@ export function useProcurementSession(
 					: (answer.addressLabel ??
 						answer.optionLabel ??
 						answer.freeText ??
-						"");
+						(answer.referenceImages?.length
+							? referenceImagesAnswerText(answer.referenceImages.length)
+							: ""));
 			if (!buyerText && !answer.referenceImages) return;
 			const clientRequestId = crypto.randomUUID();
 			sessionGenerationGuard.invalidate();
@@ -1255,6 +1278,7 @@ export function useProcurementSession(
 					terminalTelemetry,
 					answer.keepResults,
 				);
+				return true;
 			} catch (err) {
 				if (!operationGuard.isCurrent(operation)) return;
 				const terminalTelemetry = terminalTelemetryObservation(

@@ -18,7 +18,7 @@ test("seller cover upload enables the adjustable fill editor", () => {
 
 	assert.equal(preset.aspect, 4);
 	assert.equal(preset.sellerCoverEditor, true);
-	assert.equal(preset.confirmLabel, "確認上傳");
+	assert.equal(preset.confirmLabel, "confirmUpload");
 	assert.ok(preset.surfaces?.length);
 	assert.ok(preset.surfaces?.every((surface) => surface.fit === "cover"));
 	assert.ok(preset.surfaces?.every((surface) => surface.aspect === 4));
@@ -86,7 +86,7 @@ test("dialog lets crop gestures inside the panel reach document listeners", () =
 test("product uploads preserve the full image by default while posts keep crop controls", () => {
 	assert.equal(CROP_PRESETS.product.aspect, 4 / 3);
 	assert.equal(CROP_PRESETS.product.productEditor, true);
-	assert.equal(CROP_PRESETS.product.confirmLabel, "確認上傳");
+	assert.equal(CROP_PRESETS.product.confirmLabel, "confirmUpload");
 	assert.equal(CROP_PRESETS.product.sellerCoverEditor, undefined);
 	assert.equal(CROP_PRESETS.product.avatarEditor, undefined);
 	assert.equal(CROP_PRESETS.post.aspect, 4 / 3);
@@ -146,7 +146,7 @@ test("post uploads offer the feed ratio band, product uploads do not", () => {
 
 test("post crop viewport and feed-card preview share the canonical 4:3 contract", () => {
 	const feedCard = CROP_PRESETS.post.surfaces?.find(
-		(surface) => surface.label === "動態牆卡片",
+		(surface) => surface.label === "surfaceFeedCard",
 	);
 	const dialog = source("../components/ui/ImageCropDialog.tsx");
 
@@ -224,8 +224,8 @@ test("post ratio choices keep original and custom dimensions behind one compact 
 	assert.match(dialog, /data-post-image-editor="true"/);
 	assert.match(dialog, /data-post-ratio-trigger="true"/);
 	assert.match(dialog, /aria-expanded=\{postRatioPanelOpen\}/);
-	assert.match(dialog, />原圖</);
-	assert.match(dialog, />自訂</);
+	assert.match(dialog, />\{t\("original"\)\}</);
+	assert.match(dialog, />\{t\("custom"\)\}</);
 	assert.match(dialog, /postCustomAspectOpen\s*&&/);
 	assert.match(dialog, /inputMode="decimal"/);
 });

@@ -4,6 +4,9 @@ import {
 	type ReferenceImageList,
 	ReferenceImageListSchema,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { createTranslator } from "next-intl";
+import { activeLocale } from "@/lib/intl/active-locale";
+import { messagesFor } from "@/lib/intl/config";
 import { imageUri } from "@/lib/media/image";
 
 export const MAX_REFERENCE_IMAGES = 3;
@@ -13,6 +16,16 @@ export interface AttachedImage {
 	url?: string;
 	referenceImageId?: string;
 	stagedToken?: string;
+}
+
+export function referenceImagesAnswerText(count: number): string {
+	const locale = activeLocale();
+	const t = createTranslator({
+		locale,
+		messages: messagesFor(locale),
+		namespace: "procurementAssistant",
+	});
+	return t("referenceImagesAnswer", { count });
 }
 
 export function referenceImagesFromProto(

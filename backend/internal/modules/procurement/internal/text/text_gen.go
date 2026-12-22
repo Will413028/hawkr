@@ -9,6 +9,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+type AnswerReferenceImagesArgs struct {
+	Count int
+}
+
+func AnswerReferenceImages(l uitext.Locale, a AnswerReferenceImagesArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Count) {
+			case "one":
+				return strconv.Itoa(a.Count) + " reference image"
+			default:
+				return strconv.Itoa(a.Count) + " reference images"
+			}
+		}(), Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "參考圖 " + strconv.Itoa(a.Count) + " 張", Locale: uitext.ZhTW}
+}
+
 type ConfirmBudgetArgs struct {
 	Budget int
 }

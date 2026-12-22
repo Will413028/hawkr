@@ -157,7 +157,7 @@ func filled(s slots.Set, key model.SlotKey) bool {
 	case slots.Unit:
 		return s.Unit != nil
 	case slots.Spec:
-		return s.Spec != nil
+		return s.Spec != nil || len(s.Images) > 0
 	case slots.BudgetPerUnit:
 		return s.BudgetPerUnit != nil
 	case slots.DeliveryDate:
