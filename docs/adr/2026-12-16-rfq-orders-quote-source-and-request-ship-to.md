@@ -54,3 +54,18 @@
 ## Followup
 
 - 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 的 procurement 子步驟：詢價地址、修訂作廢報價、報價處理天數、同 tx 建單與舊機制退場、個資清除、website 詢價元件與 e2e mock。
+
+## 修訂：取消後解鎖、結案的推導、作廢判斷與選地址的時機（2026-12-22，Will 決定）
+
+脈絡：開工盤點（讀碼，2026-12-22）發現本 ADR 沒寫的缺口。接受單只有 `ACTIVE`、`ORDER_FAILED`，procurement 沒有處理 `ordering.OrderCancelled`，付款逾時後需求會一直鎖住；需求沒有結案狀態，`response_deadline` 選填、`valid_until` 沒有上限，「結案未成交」沒有觸發點；需求的每次變更都產生新修訂，包括賣家看不到的 `budget_per_unit` 與搜尋時分類失效的系統改版。約束都是 inherited（自己的程式），系統未上線，沒有 external 約束。
+
+業界基準（搜尋摘要，未逐頁細讀）：commercetools 的 Quote 須為 Pending 且未過 `validTo` 才能建單（`https://docs.commercetools.com/api/projects/quotes`），文件沒寫訂單取消後報價的去向；Adobe Commerce 下單後報價鎖定，買家加上收件地址後要重新審議（`https://experienceleague.adobe.com/en/docs/commerce-admin/b2b/quotes/quotes`）；eBay 未付款取消後可重新上架（`https://www.ebay.com/help/writing/getting-paid/resolving-unpaid-items?id=4137`）。
+
+| 題目 | 決定 | 不採用與代價 |
+|---|---|---|
+| 訂單出貨前被取消 | procurement 同 tx 訂閱 `ordering.OrderCancelled`，接受單轉 `CANCELLED` 並解除 live 鎖；買家可再接受仍有效的同一份或別家報價。取捨：買家可以反覆接受不付款，量到濫用再加次數限制 | 該報價作廢（只是付款超時也要重走一輪）；需求直接結案（其他有效報價一起浪費） |
+| 結案的定義 | 由期限推導，不存狀態：沒填 `response_deadline` 時伺服器補發布後 30 天，`valid_until` 上限為送出後 90 天；期限已過、沒有仍有效的報價、沒有進行中的訂單就由每日 job 清除收件人與地址明細；未發布的需求閒置 30 天清除；買家刪除對話或帳號時立即清除。30 與 90 天是自訂值，沒有外部依據 | 買家手動結案（多一個動作，忘記按就一直留著）；只在刪除時清（未成交的個資無限期保留） |
+| 舊報價作廢的判斷 | 接受時以現行修訂重算賣家可見內容的 hash，並比對完整收件地址，任一不同就拒絕。取代上方決策「報價依據的修訂不是現行修訂就拒絕」 | 只比修訂 ID（改預算或系統改版也讓所有賣家重新報價） |
+| 選地址的時機與畫面 | 地址是需求的必填欄位，搜尋供應商前由問題卡從地址簿選，不接受文字回答；買家在對話打的城市不當成地址 | 發布前才選（搜尋時不知道目的地） |
+
+重新評估：量到買家反覆接受不付款；法規或隱私政策對保存天數有要求時改 30／90 天。
