@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 142 份 ADR：現行有效 115 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 143 份 ADR：現行有效 116 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -169,6 +169,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-22 | [iOS App 第一階段的基礎決定：最低版本、生成碼、識別碼、視覺方向與範圍](2026-12-22-ios-phase-one-foundations.md) |  |
 | 2026-12-15 | [買家端商品列表：載入更多翻頁、有上限的搜尋總數、卡片欄位、首頁由伺服器區塊組成](2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md) |  |
 | 2026-12-13 | [賣家商品列表：完整編輯只有一個編輯頁，列上的快速動作各走單一欄位的 API，列表不顯示 hashtag](2026-12-13-seller-product-list-field-scoped-quick-actions.md) |  |
 | 2026-12-13 | [賣家庫存頁只做查看與調整，庫存比對失敗回 VERSION_CONFLICT 並附目前數量](2026-12-13-inventory-page-operational-stock-conflict-reason.md) |  |
