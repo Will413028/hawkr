@@ -232,11 +232,13 @@ describe("CartClient quantity limits", () => {
 		installCart(2, 7);
 		renderCart();
 		await screen.findByRole("spinbutton", { name: "上限測試商品 數量" });
-		expect(state.couponArgs.at(-1)).toMatchObject({
-			storeId: "store-quantity",
-			orderAmount: BigInt(100),
-			currency: "TWD",
-		});
+		await waitFor(() =>
+			expect(state.couponArgs.at(-1)).toMatchObject({
+				storeId: "store-quantity",
+				orderAmount: BigInt(100),
+				currency: "TWD",
+			}),
+		);
 	});
 
 	it("clamps a typed quantity through commitQty and disables increment at the server maximum", async () => {
