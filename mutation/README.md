@@ -57,13 +57,13 @@ mutant 的目標是 `*.sql` 檔，且同目錄有 `atlas.sum` 時，套用後 ru
 
 每個選取的 mutant 都 `KILLED` 才算通過；摘要也寫進 job summary。
 
-`--compile` 在 repo 複本裡逐一套用 mutant 並只編譯，用來在推之前找出編譯不過的 mutant。`--baseline` 只在未變異程式碼上執行清單裡的 selectors，不套用 mutant；按 stack 列出 `PASS` 與 `ERROR` 數並列出錯誤項，用於全清單 selector 盤點。
+`--compile` 對每個 Go mutant 用 `go vet -overlay` 疊上改過的檔做型別檢查，不改工作樹、不跑測試，用來在推之前找出編譯不過的 mutant（常見原因：拿掉變數的唯一用處）；其他 stack 與非 `.go` 檔標 `SKIPPED`。`--changed-since <commit>` 只處理那之後新增或改過的 mutant。`--baseline` 只在未變異程式碼上執行清單裡的 selectors，不套用 mutant；按 stack 列出 `PASS` 與 `ERROR` 數並列出錯誤項，用於全清單 selector 盤點。
 
 ## 新增一份清單
 
 1. 找出要驗的行為與鎖住它的測試名稱；`old` 取最小但唯一的片段。
 2. 在 `mutation/<步驟>.json` 寫 mutant，不要為了讓 mutant 可被擋下去改測試或產品碼。
-3. 本機只能做格式檢查（不執行測試）：`python3 scripts/mutation/run.py --validate mutation/<步驟>.json`，確認 `old` 恰好一次、測試檔存在。
+3. 本機做格式與編譯檢查（不執行測試）：`python3 scripts/mutation/run.py --validate mutation/<步驟>.json` 確認 `old` 恰好一次、測試檔存在；換成 `--compile` 確認改完還編譯得過。推的時候 pre-push 會對這次改到的 mutant 自動跑 `--compile`。
 4. 推上去；push 與 PR 只跑這次改到的清單，runner 或 workflow 改了則全跑。`workflow_dispatch` 可用 `manifests` 輸入指定清單。
 5. 清單過期（`old` 不再恰好一次、測試檔不見）由 repo-hygiene 的 `--validate` 步驟抓：repo-hygiene 沒有 path 條件，每次 push、PR 與每週排程都跑，所以改了被 mutate 的程式也會看到。
 6. runner 的單元測試：`python3 -m unittest scripts/mutation/test_run.py`（repo-hygiene 也會跑）。

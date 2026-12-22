@@ -16,11 +16,14 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 TIMEOUT_SECONDS = 15 * 60
+COMPILE_WORKERS = 4
 FRAMEWORK_TIMEOUT_SECONDS = TIMEOUT_SECONDS + 5 * 60
 REQUIRED = ("id", "stack", "file", "old", "new", "test", "why")
 TS_PACKAGE_PREFIX = "ts-package:"
@@ -593,28 +596,69 @@ def execute_baseline(mutants: list[Mutant], repo: Path = REPO, builder=build_com
     return 1 if errors or not results else 0
 
 
-def compile_mutant(m: Mutant, repo: Path, runner, build_builder=build_check_command) -> str:
-    build = build_builder(m.stack, m.test, m.file, repo)
-    if build is None:
+def vet_command(m: Mutant, repo: Path, overlay: Path | None = None) -> Command:
+    integration, moddir = go_stack(m.stack)
+    argv = ["go", "vet", "-atomic"]
+    if overlay is not None:
+        argv += ["-overlay", str(overlay)]
+    if integration:
+        argv += ["-tags", "integration"]
+    head, _ = split_selector(m.test)
+    argv.append(f"./{head.strip('/')}/")
+    return Command(argv, repo / moddir, {**os.environ, "GOWORK": "off"}, m.stack)
+
+
+def compile_mutant(m: Mutant, repo: Path, runner, tmp: Path) -> str:
+    if go_stack(m.stack) is None or not m.file.endswith(".go"):
         return SKIPPED
-    try:
-        with applied_mutant(m, repo):
-            outcome = runner(build)
-    except ManifestError:
+    path = (repo / m.file).resolve()
+    text = path.read_text(encoding="utf-8")
+    if text.count(m.old) != 1:
         return APPLY_FAILED
-    if outcome in (TIMEOUT, ERROR):
+    replacement = tmp / path.name
+    replacement.write_text(text.replace(m.old, m.new, 1), encoding="utf-8")
+    overlay = tmp / "overlay.json"
+    overlay.write_text(json.dumps({"Replace": {str(path): str(replacement)}}), encoding="utf-8")
+    outcome = runner(vet_command(m, repo, overlay))
+    if outcome in (PASS, TIMEOUT, ERROR):
         return outcome
-    return PASS if outcome == "PASS" else "BUILD_FAILED"
+    return BUILD_FAILED
 
 
-def execute_compile(mutants: list[Mutant], repo: Path = REPO, runner=run_test,
-                    build_builder=build_check_command) -> int:
-    results: list[tuple[Mutant, str]] = []
-    for m in mutants:
-        print(f"== {m.id} [{m.stack}] {m.file}", flush=True)
-        result = compile_mutant(m, repo, runner, build_builder)
+def separate_broken_packages(results: list[tuple[Mutant, str]], repo: Path, runner) -> list[tuple[Mutant, str]]:
+    """套件本來就編譯不過（缺系統函式庫、程式寫到一半）時改報 ERROR，不算 mutant 壞掉。"""
+    healthy: dict[tuple[str, ...], bool] = {}
+    out = []
+    for m, result in results:
+        if result == BUILD_FAILED:
+            cmd = vet_command(m, repo)
+            key = (str(cmd.cwd), *cmd.argv)
+            if key not in healthy:
+                healthy[key] = runner(cmd) == PASS
+                if not healthy[key]:
+                    print(f"    {cmd.argv[-1]} 沒套用 mutant 也編譯不過，先修環境或程式")
+            if not healthy[key]:
+                result = ERROR
+        out.append((m, result))
+    return out
+
+
+def execute_compile(mutants: list[Mutant], repo: Path = REPO, runner=run_test) -> int:
+    """逐個 mutant 用 go 的 -overlay 疊上改過的檔做型別檢查；工作樹不動，所以能平行跑。
+    overlay 的鍵要是解開 symlink 的路徑，否則 go 不會套用、壞的 mutant 會通過。"""
+    repo = repo.resolve()
+    with tempfile.TemporaryDirectory(prefix="mutation-compile-") as tmp:
+        def one(item: tuple[int, Mutant]) -> str:
+            i, m = item
+            own = Path(tmp) / f"{i}-{re.sub(r'[^A-Za-z0-9_.-]', '_', m.id)[:80]}"
+            own.mkdir()
+            return compile_mutant(m, repo, runner, own)
+
+        with ThreadPoolExecutor(COMPILE_WORKERS) as pool:
+            results = list(zip(mutants, pool.map(one, enumerate(mutants))))
+        results = separate_broken_packages(results, repo, runner)
+    for m, result in results:
         print(f"{result}: {m.id}  ({m.why})", flush=True)
-        results.append((m, result))
     summary = summarize(results, compile_mode=True)
     print("\n" + summary)
     out = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -624,6 +668,25 @@ def execute_compile(mutants: list[Mutant], repo: Path = REPO, runner=run_test,
     return 1 if any(r not in (PASS, SKIPPED) for _, r in results) else 0
 
 
+def changed_since(mutants: list[Mutant], ref: str, repo: Path = REPO) -> list[Mutant]:
+    """只留 ref 之後新增或改過的 mutant（以清單檔為單位比對；ref 裡沒有的清單整份算新的）。"""
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8")
+
+    if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:
+        raise ManifestError(f"--changed-since 的 commit 不存在：{ref}")
+    before: dict[str, list[dict]] = {}
+    for source in {m.source for m in mutants}:
+        rel = Path(source).resolve().relative_to(repo.resolve()).as_posix()
+        shown = git("show", f"{ref}:{rel}")
+        try:
+            items = json.loads(shown.stdout)["mutants"] if shown.returncode == 0 else []
+        except (json.JSONDecodeError, KeyError, TypeError):
+            items = []
+        before[source] = items if isinstance(items, list) else []
+    return [m for m in mutants if {k: getattr(m, k) for k in REQUIRED} not in before[m.source]]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("manifests", nargs="+")
@@ -631,7 +694,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stack-counts", action="store_true", help="印出每個 stack 的 mutant 數（JSON 物件）")
     ap.add_argument("--shard", help="只跑第 k 份（k/n，依清單順序輪流分配）")
     ap.add_argument("--validate", action="store_true", help="只檢查格式、old 恰好一次與測試路徑，不執行")
-    ap.add_argument("--compile", action="store_true", help="逐一套用 mutant 並只執行建置檢查")
+    ap.add_argument("--compile", action="store_true", help="只檢查 Go mutant 編譯得過（不改工作樹、不跑測試）")
+    ap.add_argument("--changed-since", metavar="REF", help="只處理清單裡在 REF 之後新增或改過的 mutant")
     ap.add_argument("--baseline", action="store_true", help="只驗證每個 selector 在未變異程式碼上有測試成功，不套用 mutant")
     args = ap.parse_args(argv)
     try:
@@ -642,6 +706,11 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(counts, sort_keys=True))
             return 0
         mutants = select(args.manifests, args.stack)
+        if args.changed_since:
+            mutants = changed_since(mutants, args.changed_since)
+            if not mutants:
+                print(f"{args.changed_since} 之後沒有新增或改過的 mutant")
+                return 0
         if args.shard:
             mutants = shard(mutants, args.shard)
         if args.validate:
