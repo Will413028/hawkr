@@ -108,7 +108,7 @@ func newTool[In, Out any](d Deps, id model.Tool, name, description string, run f
 }
 
 func (d Deps) myOrdersTool() (*guardedTool, error) {
-	return newTool(d, model.ToolGetMyOrders, "get_my_orders", "查詢買家的訂單清單，可依日期範圍和狀態篩選",
+	return newTool(d, model.ToolGetMyOrders, "get_my_orders", "查詢這位買家的訂單清單，每筆有訂單編號、狀態碼、店家、商品數、金額（新台幣元）與建立時間。買家沒有給訂單編號，或想看一段時間、某種狀態的訂單時使用；已知訂單編號要看詳情時用 get_buyer_order_detail。只取第一頁：先依 status 取 page_size 筆，再依 date_range 過濾，所以 total 是這次回傳的筆數，不是訂單總數。不含商品明細、收件人與付款方式。",
 		func(ctx context.Context, buyerID int64, in orderQueryInput) (orderQueryOutput, error) {
 			pageSize := in.PageSize
 			if pageSize <= 0 || pageSize > 20 {
@@ -131,7 +131,7 @@ func (d Deps) myOrdersTool() (*guardedTool, error) {
 }
 
 func (d Deps) orderDetailTool() (*guardedTool, error) {
-	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "查詢買家單筆訂單的詳細資訊",
+	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、金額與運費（新台幣元）、店家、配送方式、收件人姓名、付款方式。需要先有訂單編號，沒有時先用 get_my_orders 找。不含商品明細、物流單號與預計送達時間；查不到這筆訂單時回 order_not_found。",
 		func(ctx context.Context, buyerID int64, in orderDetailInput) (orderDetailOutput, error) {
 			detail, err := d.Orders.OrderDetail(ctx, buyerID, in.OrderNo)
 			if err != nil {
@@ -153,7 +153,7 @@ func (d Deps) orderDetailTool() (*guardedTool, error) {
 const trackingPageSize = 10
 
 func (d Deps) trackingTool() (*guardedTool, error) {
-	return newTool(d, model.ToolTrackMyPackage, "track_my_package", "查詢買家包裹的物流狀態",
+	return newTool(d, model.ToolTrackMyPackage, "track_my_package", "列出這位買家在出貨與配送階段的訂單（待出貨、配送中、待取貨、物流異常、已送達、配送失敗未退款），每個包裹有自己的狀態碼、配送方式、店家與金額。不需要參數，最多 10 筆，不能指定單一訂單。不含物流單號、配送軌跡與預計送達時間；note 說明清單是否為空或不完整。",
 		func(ctx context.Context, buyerID int64, _ trackingInput) (trackingOutput, error) {
 			orders, err := d.Orders.MyOrders(ctx, buyerID, trackingStatuses, 1, trackingPageSize)
 			if err != nil {
