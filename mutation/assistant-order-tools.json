@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "tracking-drops-shipments",
+      "stack": "go",
+      "file": "backend/internal/modules/assistant/internal/buyeragent/tools.go",
+      "old": "AmountTWD: o.Amount, ShipBy: shipBy(o), Shipments: d.shipments(o),\n\t\t})",
+      "new": "AmountTWD: o.Amount, ShipBy: shipBy(o),\n\t\t})",
+      "test": "internal/modules/assistant/internal/buyeragent ^TestEveryOrderOutputFieldIsFilledFromAFullOrder$",
+      "why": "包裹追蹤宣告了出貨資料卻沒有填"
+    },
+    {
+      "id": "adapter-drops-tracking-no",
+      "stack": "go",
+      "file": "backend/internal/app/assistant.go",
+      "old": "CarrierName: s.CarrierName, TrackingNo: s.TrackingNo,",
+      "new": "CarrierName: s.CarrierName,",
+      "test": "internal/app ^TestAssistantOrdersFillsEveryFieldTheAssistantDeclares$",
+      "why": "轉接層漏接物流單號"
+    },
+    {
+      "id": "seven-days-off-by-one",
+      "stack": "go",
+      "file": "backend/internal/modules/assistant/internal/buyeragent/tools.go",
+      "old": "today.AddDate(0, 0, -6)",
+      "new": "today.AddDate(0, 0, -7)",
+      "test": "internal/modules/assistant/internal/buyeragent ^TestOrderQueryTurnsTheDateRangeIntoATaipeiLowerBound$",
+      "why": "最近七天多算一天"
+    },
+    {
+      "id": "unknown-status-accepted",
+      "stack": "go",
+      "file": "backend/internal/modules/assistant/internal/buyeragent/tools.go",
+      "old": "if !knownStatus(s) {",
+      "new": "if !knownStatus(s) && s == \"\" {",
+      "test": "internal/modules/assistant/internal/buyeragent ^TestOrderQueryRejectsValuesOutsideTheContract$",
+      "why": "不認得的狀態碼沒有被拒絕"
+    },
+    {
+      "id": "placed-from-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+      "old": "  AND o.placed_at >= $3::timestamptz\n  AND (o.placed_at, o.id) < ($4::timestamptz, $5::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $6::int\n`\n\ntype ListBuyerOrderPageParams",
+      "new": "  AND o.placed_at > $3::timestamptz\n  AND (o.placed_at, o.id) < ($4::timestamptz, $5::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $6::int\n`\n\ntype ListBuyerOrderPageParams",
+      "test": "internal/modules/ordering ^TestBuyerOrdersPlacedFromIsInclusiveAndAppliesBeforeTheLimit$",
+      "why": "下單時間下限不含當下"
+    }
+  ]
+}

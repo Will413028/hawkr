@@ -20,14 +20,14 @@ const (
 	codeUpstreamUnavailable = "upstream_unavailable"
 	codeOrderNotFound       = "order_not_found"
 	codeForbidden           = "forbidden"
+	codeInvalidArgument     = "invalid_argument"
 	codeUnknownTool         = "unknown_tool"
 	codeDelegateFailed      = "delegate_failed"
 )
 
 const (
-	noteNoPackages              = "no_packages_in_transit"
-	noteSomePackagesUnavailable = "some_packages_unavailable"
-	noteMorePackagesNotShown    = "more_packages_not_shown"
+	noteNoPackages           = "no_packages_in_transit"
+	noteMorePackagesNotShown = "more_packages_not_shown"
 )
 
 type toolError struct {

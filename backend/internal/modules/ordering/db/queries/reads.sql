@@ -141,25 +141,12 @@ WHERE o.store_id = @store_id
   AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
   AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED');
 
--- name: ListBuyerOrderSummaries :many
-SELECT o.order_no, o.status, o.store_id, o.currency, o.payable_amount, o.placed_at,
-    (SELECT COUNT(*) FROM ordering.order_items i WHERE i.order_id = o.id) AS item_count
-FROM ordering.orders o
-WHERE o.buyer_id = @buyer_id
-  AND (cardinality(@statuses::text[]) = 0 OR o.status = ANY (@statuses::text[]))
-ORDER BY o.placed_at DESC, o.id DESC
-LIMIT @page_limit::int OFFSET @page_offset::bigint;
-
--- name: GetBuyerOrderSummary :one
-SELECT o.order_no, o.status, o.store_id, o.currency, o.payable_amount, o.shipping_fee, o.shipping_option_name, o.receiver_name, o.placed_at
-FROM ordering.orders o
-WHERE o.buyer_id = @buyer_id AND o.order_no = @order_no;
-
 -- name: ListBuyerOrderPage :many
 SELECT sqlc.embed(o)
 FROM ordering.orders o
 WHERE o.buyer_id = @buyer_id
   AND (cardinality(@statuses::text[]) = 0 OR o.status = ANY (@statuses::text[]))
+  AND o.placed_at >= @placed_from::timestamptz
   AND (o.placed_at, o.id) < (@after_placed_at::timestamptz, @after_id::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
 LIMIT @page_limit::int;
@@ -213,10 +200,10 @@ WHERE order_id = ANY (@order_ids::uuid[])
 ORDER BY order_id ASC, id ASC;
 
 -- name: ListOrderShipments :many
-SELECT carrier_code, carrier_name, tracking_no, shipped_at
+SELECT order_id, carrier_code, carrier_name, tracking_no, shipped_at
 FROM ordering.shipments
-WHERE order_id = @order_id
-ORDER BY shipped_at ASC, id ASC;
+WHERE order_id = ANY (@order_ids::uuid[])
+ORDER BY order_id ASC, shipped_at ASC, id ASC;
 
 -- name: GetOrderCancellation :one
 SELECT role, reason_code, remark, created_at

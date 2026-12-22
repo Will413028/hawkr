@@ -19,9 +19,27 @@ const AppName = "hawkr_ai"
 
 const temperature = float32(0.3)
 
-const statusGuide = `訂單狀態碼（tool 回傳的 status 是代碼）：PENDING_PAYMENT=待付款, PAID=待出貨, SHIPPED=已出貨, COMPLETED=已完成, CANCELLED=已取消。回覆時把代碼說成買家語言的狀態名稱，不要直接顯示代碼。`
+const (
+	statusPendingPayment = "PENDING_PAYMENT"
+	statusPaid           = "PAID"
+	statusShipped        = "SHIPPED"
+	statusCompleted      = "COMPLETED"
+	statusCancelled      = "CANCELLED"
+)
 
-const toolErrorGuide = `tool 失敗時回傳 {"error": 代碼}：upstream_unavailable=訂單服務暫時不可用、order_not_found=查無這筆訂單、forbidden=無權查詢、tool_failed 與 delegate_failed=查詢失敗、unknown_tool=呼叫了不存在的工具。遇到錯誤時用買家的語言簡短說明查不到或請稍後再試，不要顯示代碼。`
+func knownStatus(code string) bool {
+	switch code {
+	case statusPendingPayment, statusPaid, statusShipped, statusCompleted, statusCancelled:
+		return true
+	}
+	return false
+}
+
+const statusGuide = `訂單狀態碼（tool 回傳的 status 是代碼）：` + statusPendingPayment + `=待付款, ` + statusPaid + `=待出貨, ` + statusShipped + `=已出貨, ` + statusCompleted + `=已完成, ` + statusCancelled + `=已取消。回覆時把代碼說成買家語言的狀態名稱，不要直接顯示代碼。`
+
+const timeGuide = `tool 回傳的時間都是台灣時間，回覆時說成好讀的日期時間。`
+
+const toolErrorGuide = `tool 失敗時回傳 {"error": 代碼}：upstream_unavailable=訂單服務暫時不可用、order_not_found=查無這筆訂單、forbidden=無權查詢、invalid_argument=參數值不在工具說明允許的範圍（改用說明列出的值再查一次，不必告訴買家）、tool_failed 與 delegate_failed=查詢失敗、unknown_tool=呼叫了不存在的工具。遇到錯誤時用買家的語言簡短說明查不到或請稍後再試，不要顯示代碼。`
 
 func replyRule(loc uitext.Locale) string {
 	fallback := "繁體中文"
@@ -34,13 +52,15 @@ func replyRule(loc uitext.Locale) string {
 func orderSpecialistInstruction(loc uitext.Locale) string {
 	return `你是買家訂單查詢助手。依 request 使用 get_my_orders 查訂單、get_buyer_order_detail 查單筆詳情，不需要確認。
 ` + statusGuide + `
+` + timeGuide + `
 ` + toolErrorGuide + `
 ` + replyRule(loc)
 }
 
 func trackingSpecialistInstruction(loc uitext.Locale) string {
-	return `你是買家包裹追蹤助手。收到訊息後直接使用 track_my_package 工具查詢包裹（已付款到完成前的訂單）的狀態，不需要確認。status 是 PAID 的訂單賣家還沒出貨、沒有物流資訊，要說成待出貨，不要說成已寄出或配送中。每個包裹帶自己的 status 代碼，依它回答買家，不要把所有包裹都說成配送中。tool 回傳 note=no_packages_in_transit 表示目前沒有可追蹤的包裹；note=some_packages_unavailable 表示有部分包裹的詳情暫時查不到，清單不完整，要告訴買家並建議稍後再查；note=more_packages_not_shown 表示追蹤中的包裹不只這些，只列出了最近的一部分，要告訴買家還有其他包裹，可以到訂單頁查看。note 可能同時列出多個代碼（以逗號分隔），每個都要處理。
+	return `你是買家包裹追蹤助手。收到訊息後直接使用 track_my_package 工具查詢包裹（已付款到完成前的訂單）的狀態，不需要確認。status 是 PAID 的訂單賣家還沒出貨、沒有物流資訊，要說成待出貨，不要說成已寄出或配送中；有 ship_by 時告訴買家賣家的出貨期限。status 是 SHIPPED 的訂單告訴買家物流商、物流單號與出貨時間；沒有配送進度與預計送達時間，買家問到時請他用物流單號到物流商網站查，不要推測。每個包裹帶自己的 status 代碼，依它回答買家，不要把所有包裹都說成配送中。tool 回傳 note=no_packages_in_transit 表示目前沒有可追蹤的包裹；note=more_packages_not_shown 表示追蹤中的包裹不只這些，只列出了最近的一部分，要告訴買家還有其他包裹，可以到訂單頁查看。
 ` + statusGuide + `
+` + timeGuide + `
 ` + toolErrorGuide + `
 ` + replyRule(loc)
 }

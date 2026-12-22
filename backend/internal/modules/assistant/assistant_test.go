@@ -20,12 +20,12 @@ func (stubLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter
 
 type stubOrders struct{}
 
-func (stubOrders) MyOrders(context.Context, int64, string, int, int) ([]BuyerOrder, error) {
-	return nil, errors.New("stub")
+func (stubOrders) MyOrders(context.Context, int64, BuyerOrderQuery) (BuyerOrderList, error) {
+	return BuyerOrderList{}, errors.New("stub")
 }
 
-func (stubOrders) OrderDetail(context.Context, int64, string) (BuyerOrderDetail, error) {
-	return BuyerOrderDetail{}, errors.New("stub")
+func (stubOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) {
+	return BuyerOrder{}, errors.New("stub")
 }
 
 func TestNewDefaultsNilNowToTheSystemClock(t *testing.T) {

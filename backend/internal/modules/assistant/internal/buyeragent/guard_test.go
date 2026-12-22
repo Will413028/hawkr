@@ -134,7 +134,7 @@ func TestStatusGuideListsExactlyTheOrderingStatuses(t *testing.T) {
 	}
 	tracking := []ordering.Status{ordering.StatusPaid, ordering.StatusShipped}
 	gotTracking := []ordering.Status{}
-	for code := range strings.SplitSeq(trackingStatuses, ",") {
+	for _, code := range trackingStatuses {
 		gotTracking = append(gotTracking, ordering.Status(code))
 	}
 	if !slices.Equal(gotTracking, tracking) {

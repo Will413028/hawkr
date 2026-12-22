@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -12,8 +12,9 @@ import (
 )
 
 type assistantOrderReads interface {
-	BuyerOrders(ctx context.Context, buyerID int64, statuses []ordering.Status, page, size int) ([]ordering.BuyerOrderSummary, error)
-	BuyerOrder(ctx context.Context, buyerID int64, orderNo string) (ordering.BuyerOrderDetail, error)
+	ListOrders(ctx context.Context, buyerID int64, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
+	BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (ordering.OrderDetail, error)
+	OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error)
 }
 
 type assistantStores interface {
@@ -44,50 +45,62 @@ func (a assistantOrders) storeNames(ctx context.Context, storeIDs []int64) (map[
 	return names, nil
 }
 
-func orderStatusFilter(raw string) []ordering.Status {
-	var out []ordering.Status
-	for part := range strings.SplitSeq(raw, ",") {
-		if code := strings.TrimSpace(part); code != "" {
-			out = append(out, ordering.Status(code))
-		}
+func (a assistantOrders) MyOrders(ctx context.Context, buyerID int64, q assistant.BuyerOrderQuery) (assistant.BuyerOrderList, error) {
+	statuses := make([]ordering.Status, 0, len(q.Statuses))
+	for _, code := range q.Statuses {
+		statuses = append(statuses, ordering.Status(code))
 	}
-	return out
-}
-
-func (a assistantOrders) MyOrders(ctx context.Context, buyerID int64, statusFilter string, page, pageSize int) ([]assistant.BuyerOrder, error) {
-	rows, err := a.orders.BuyerOrders(ctx, buyerID, orderStatusFilter(statusFilter), page, pageSize)
+	page, err := a.orders.ListOrders(ctx, buyerID, ordering.OrderFilter{Statuses: statuses, PlacedFrom: q.PlacedFrom}, nil, q.Limit)
 	if err != nil {
-		return nil, err
+		return assistant.BuyerOrderList{}, err
 	}
-	storeIDs := make([]int64, 0, len(rows))
-	for _, r := range rows {
-		storeIDs = append(storeIDs, r.StoreID)
+	orderIDs := make([]uuid.UUID, 0, len(page.Orders))
+	storeIDs := make([]int64, 0, len(page.Orders))
+	for _, o := range page.Orders {
+		orderIDs = append(orderIDs, o.ID)
+		storeIDs = append(storeIDs, o.StoreID)
+	}
+	shipments, err := a.orders.OrderShipments(ctx, orderIDs)
+	if err != nil {
+		return assistant.BuyerOrderList{}, err
 	}
 	names, err := a.storeNames(ctx, storeIDs)
 	if err != nil {
-		return nil, err
+		return assistant.BuyerOrderList{}, err
 	}
-	out := make([]assistant.BuyerOrder, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, assistant.BuyerOrder{OrderNo: r.OrderNo, Status: string(r.Status), SellerName: names[r.StoreID], Amount: r.PayableAmount, CreateTime: r.PlacedAt, ItemCount: r.ItemCount})
+	out := assistant.BuyerOrderList{Orders: make([]assistant.BuyerOrder, 0, len(page.Orders)), More: page.Next != nil}
+	for _, o := range page.Orders {
+		out.Orders = append(out.Orders, assistantOrder(o, shipments[o.ID], names[o.StoreID]))
 	}
 	return out, nil
 }
 
-func (a assistantOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo string) (assistant.BuyerOrderDetail, error) {
-	d, err := a.orders.BuyerOrder(ctx, buyerID, orderNo)
+func (a assistantOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo string) (assistant.BuyerOrder, error) {
+	d, err := a.orders.BuyerOrderView(ctx, buyerID, orderNo)
 	if err != nil {
 		if errors.Is(err, ordering.ErrOrderNotFound) {
-			return assistant.BuyerOrderDetail{}, fmt.Errorf("%w: %w", assistant.ErrOrderNotFound, err)
+			return assistant.BuyerOrder{}, fmt.Errorf("%w: %w", assistant.ErrOrderNotFound, err)
 		}
-		return assistant.BuyerOrderDetail{}, err
+		return assistant.BuyerOrder{}, err
 	}
 	names, err := a.storeNames(ctx, []int64{d.StoreID})
 	if err != nil {
-		return assistant.BuyerOrderDetail{}, err
+		return assistant.BuyerOrder{}, err
 	}
-	return assistant.BuyerOrderDetail{
-		OrderNo: d.OrderNo, Status: string(d.Status), SellerName: names[d.StoreID], ShippingMethod: d.ShippingOptionName,
-		RecipientName: d.ReceiverName, Amount: d.PayableAmount, CreateTime: d.PlacedAt, ShippingFee: d.ShippingFee,
-	}, nil
+	return assistantOrder(d.Order, d.Shipments, names[d.StoreID]), nil
+}
+
+func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, sellerName string) assistant.BuyerOrder {
+	out := assistant.BuyerOrder{
+		OrderNo: o.OrderNo, Status: string(o.Status), SellerName: sellerName, Amount: o.PayableAmount, ShippingFee: o.ShippingFee,
+		ShippingMethod: o.ShippingOptionName, RecipientName: o.Recipient.Name, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
+		CompletionDueAt: o.CompletionDueAt, CompletedAt: o.CompletedAt, CancelledAt: o.CancelledAt,
+	}
+	for _, it := range o.Items {
+		out.Items = append(out.Items, assistant.BuyerOrderItem{Title: it.ProductTitle, SKU: it.SkuName, Quantity: it.Quantity, Unit: it.Unit, Amount: it.LineTotal})
+	}
+	for _, s := range shipments {
+		out.Shipments = append(out.Shipments, assistant.BuyerShipment{Carrier: string(s.Carrier), CarrierName: s.CarrierName, TrackingNo: s.TrackingNo, ShippedAt: s.ShippedAt})
+	}
+	return out
 }

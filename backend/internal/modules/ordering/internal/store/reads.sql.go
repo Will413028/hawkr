@@ -223,46 +223,6 @@ func (q *Queries) GetBuyerOrder(ctx context.Context, arg GetBuyerOrderParams) (G
 	return i, err
 }
 
-const getBuyerOrderSummary = `-- name: GetBuyerOrderSummary :one
-SELECT o.order_no, o.status, o.store_id, o.currency, o.payable_amount, o.shipping_fee, o.shipping_option_name, o.receiver_name, o.placed_at
-FROM ordering.orders o
-WHERE o.buyer_id = $1 AND o.order_no = $2
-`
-
-type GetBuyerOrderSummaryParams struct {
-	BuyerID int64
-	OrderNo string
-}
-
-type GetBuyerOrderSummaryRow struct {
-	OrderNo            string
-	Status             string
-	StoreID            int64
-	Currency           string
-	PayableAmount      int64
-	ShippingFee        int64
-	ShippingOptionName *string
-	ReceiverName       string
-	PlacedAt           time.Time
-}
-
-func (q *Queries) GetBuyerOrderSummary(ctx context.Context, arg GetBuyerOrderSummaryParams) (GetBuyerOrderSummaryRow, error) {
-	row := q.db.QueryRow(ctx, getBuyerOrderSummary, arg.BuyerID, arg.OrderNo)
-	var i GetBuyerOrderSummaryRow
-	err := row.Scan(
-		&i.OrderNo,
-		&i.Status,
-		&i.StoreID,
-		&i.Currency,
-		&i.PayableAmount,
-		&i.ShippingFee,
-		&i.ShippingOptionName,
-		&i.ReceiverName,
-		&i.PlacedAt,
-	)
-	return i, err
-}
-
 const getOrderCancellation = `-- name: GetOrderCancellation :one
 SELECT role, reason_code, remark, created_at
 FROM ordering.cancellations
@@ -548,14 +508,16 @@ SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.
 FROM ordering.orders o
 WHERE o.buyer_id = $1
   AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
-  AND (o.placed_at, o.id) < ($3::timestamptz, $4::uuid)
+  AND o.placed_at >= $3::timestamptz
+  AND (o.placed_at, o.id) < ($4::timestamptz, $5::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
-LIMIT $5::int
+LIMIT $6::int
 `
 
 type ListBuyerOrderPageParams struct {
 	BuyerID       int64
 	Statuses      []string
+	PlacedFrom    time.Time
 	AfterPlacedAt time.Time
 	AfterID       uuid.UUID
 	PageLimit     int32
@@ -569,6 +531,7 @@ func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPage
 	rows, err := q.db.Query(ctx, listBuyerOrderPage,
 		arg.BuyerID,
 		arg.Statuses,
+		arg.PlacedFrom,
 		arg.AfterPlacedAt,
 		arg.AfterID,
 		arg.PageLimit,
@@ -618,66 +581,6 @@ func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPage
 			&i.OrderingOrder.CompletionDueAt,
 			&i.OrderingOrder.CompletedAt,
 			&i.OrderingOrder.CancelledAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBuyerOrderSummaries = `-- name: ListBuyerOrderSummaries :many
-SELECT o.order_no, o.status, o.store_id, o.currency, o.payable_amount, o.placed_at,
-    (SELECT COUNT(*) FROM ordering.order_items i WHERE i.order_id = o.id) AS item_count
-FROM ordering.orders o
-WHERE o.buyer_id = $1
-  AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
-ORDER BY o.placed_at DESC, o.id DESC
-LIMIT $4::int OFFSET $3::bigint
-`
-
-type ListBuyerOrderSummariesParams struct {
-	BuyerID    int64
-	Statuses   []string
-	PageOffset int64
-	PageLimit  int32
-}
-
-type ListBuyerOrderSummariesRow struct {
-	OrderNo       string
-	Status        string
-	StoreID       int64
-	Currency      string
-	PayableAmount int64
-	PlacedAt      time.Time
-	ItemCount     int64
-}
-
-func (q *Queries) ListBuyerOrderSummaries(ctx context.Context, arg ListBuyerOrderSummariesParams) ([]ListBuyerOrderSummariesRow, error) {
-	rows, err := q.db.Query(ctx, listBuyerOrderSummaries,
-		arg.BuyerID,
-		arg.Statuses,
-		arg.PageOffset,
-		arg.PageLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListBuyerOrderSummariesRow{}
-	for rows.Next() {
-		var i ListBuyerOrderSummariesRow
-		if err := rows.Scan(
-			&i.OrderNo,
-			&i.Status,
-			&i.StoreID,
-			&i.Currency,
-			&i.PayableAmount,
-			&i.PlacedAt,
-			&i.ItemCount,
 		); err != nil {
 			return nil, err
 		}
@@ -907,21 +810,22 @@ func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderID uuid.UUID
 }
 
 const listOrderShipments = `-- name: ListOrderShipments :many
-SELECT carrier_code, carrier_name, tracking_no, shipped_at
+SELECT order_id, carrier_code, carrier_name, tracking_no, shipped_at
 FROM ordering.shipments
-WHERE order_id = $1
-ORDER BY shipped_at ASC, id ASC
+WHERE order_id = ANY ($1::uuid[])
+ORDER BY order_id ASC, shipped_at ASC, id ASC
 `
 
 type ListOrderShipmentsRow struct {
+	OrderID     uuid.UUID
 	CarrierCode string
 	CarrierName *string
 	TrackingNo  string
 	ShippedAt   time.Time
 }
 
-func (q *Queries) ListOrderShipments(ctx context.Context, orderID uuid.UUID) ([]ListOrderShipmentsRow, error) {
-	rows, err := q.db.Query(ctx, listOrderShipments, orderID)
+func (q *Queries) ListOrderShipments(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderShipmentsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderShipments, orderIds)
 	if err != nil {
 		return nil, err
 	}
@@ -930,6 +834,7 @@ func (q *Queries) ListOrderShipments(ctx context.Context, orderID uuid.UUID) ([]
 	for rows.Next() {
 		var i ListOrderShipmentsRow
 		if err := rows.Scan(
+			&i.OrderID,
 			&i.CarrierCode,
 			&i.CarrierName,
 			&i.TrackingNo,

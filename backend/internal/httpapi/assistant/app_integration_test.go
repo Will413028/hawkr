@@ -43,12 +43,12 @@ func (l replyLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) i
 
 type noOrders struct{}
 
-func (noOrders) MyOrders(context.Context, int64, string, int, int) ([]assistant.BuyerOrder, error) {
-	return nil, nil
+func (noOrders) MyOrders(context.Context, int64, assistant.BuyerOrderQuery) (assistant.BuyerOrderList, error) {
+	return assistant.BuyerOrderList{}, nil
 }
 
-func (noOrders) OrderDetail(context.Context, int64, string) (assistant.BuyerOrderDetail, error) {
-	return assistant.BuyerOrderDetail{}, errors.New("no orders")
+func (noOrders) OrderDetail(context.Context, int64, string) (assistant.BuyerOrder, error) {
+	return assistant.BuyerOrder{}, errors.New("no orders")
 }
 
 func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {

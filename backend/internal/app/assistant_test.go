@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -14,20 +16,27 @@ import (
 )
 
 type fakeOrderReads struct {
-	detail   ordering.BuyerOrderDetail
-	err      error
-	statuses *[]ordering.Status
+	detail    ordering.OrderDetail
+	page      ordering.OrderPage
+	shipments map[uuid.UUID][]ordering.OrderShipment
+	err       error
+	filter    *ordering.OrderFilter
+	size      *int32
 }
 
-func (f fakeOrderReads) BuyerOrders(_ context.Context, _ int64, statuses []ordering.Status, _, _ int) ([]ordering.BuyerOrderSummary, error) {
-	if f.statuses != nil {
-		*f.statuses = statuses
+func (f fakeOrderReads) ListOrders(_ context.Context, _ int64, filter ordering.OrderFilter, _ *ordering.OrderCursor, size int32) (ordering.OrderPage, error) {
+	if f.filter != nil {
+		*f.filter, *f.size = filter, size
 	}
-	return []ordering.BuyerOrderSummary{{OrderNo: "O1", Status: ordering.StatusPaid, StoreID: 3, PayableAmount: 5, PlacedAt: time.Unix(1, 0), ItemCount: 2}}, f.err
+	return f.page, f.err
 }
 
-func (f fakeOrderReads) BuyerOrder(context.Context, int64, string) (ordering.BuyerOrderDetail, error) {
+func (f fakeOrderReads) BuyerOrderView(context.Context, int64, string) (ordering.OrderDetail, error) {
 	return f.detail, f.err
+}
+
+func (f fakeOrderReads) OrderShipments(context.Context, []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error) {
+	return f.shipments, f.err
 }
 
 type fakeAssistantStores struct{}
@@ -56,21 +65,65 @@ func TestAssistantOrdersKeepsOtherErrorsUntranslated(t *testing.T) {
 	}
 }
 
-func TestAssistantOrdersMapsFields(t *testing.T) {
-	var statuses []ordering.Status
-	a := assistantOrders{
-		orders: fakeOrderReads{detail: ordering.BuyerOrderDetail{OrderNo: "O1", Status: ordering.StatusShipped, StoreID: 3, ShippingFee: 9, ShippingOptionName: "宅配", ReceiverName: "王"}, statuses: &statuses},
-		stores: fakeAssistantStores{},
+func fullOrderDetail() ordering.OrderDetail {
+	at := func(h int) *time.Time {
+		v := time.Date(2026, 12, 1, h, 0, 0, 0, time.UTC)
+		return &v
 	}
+	return ordering.OrderDetail{
+		Order: ordering.Order{
+			ID: uuid.NewV7(), OrderNo: "O1", StoreID: 3, Status: ordering.StatusShipped, PayableAmount: 5, ShippingFee: 9, ShippingOptionName: "宅配",
+			Recipient: ordering.Recipient{Name: "王"}, PlacedAt: *at(1), HandlingDueAt: at(2), CompletionDueAt: at(4), CompletedAt: at(5), CancelledAt: at(6),
+			Items: []ordering.OrderLine{{ProductTitle: "高麗菜", SkuName: "一箱", Quantity: "2", Unit: "箱", LineTotal: 4}},
+		},
+		Shipments: []ordering.OrderShipment{{Carrier: ordering.CarrierOther, CarrierName: "自家車隊", TrackingNo: "T1", ShippedAt: *at(3)}},
+	}
+}
+
+func emptyFields(v reflect.Value, path string) []string {
+	switch {
+	case v.Type() == reflect.TypeFor[time.Time](), v.Kind() != reflect.Struct && v.Kind() != reflect.Slice:
+		if v.IsZero() {
+			return []string{path}
+		}
+		return nil
+	case v.Kind() == reflect.Slice:
+		if v.Len() == 0 {
+			return []string{path}
+		}
+		return emptyFields(v.Index(0), path)
+	}
+	var out []string
+	for i := range v.NumField() {
+		out = append(out, emptyFields(v.Field(i), path+"."+v.Type().Field(i).Name)...)
+	}
+	return out
+}
+
+func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
+	d := fullOrderDetail()
+	var filter ordering.OrderFilter
+	var size int32
+	a := assistantOrders{stores: fakeAssistantStores{}, orders: fakeOrderReads{
+		detail: d, page: ordering.OrderPage{Orders: []ordering.Order{d.Order}, Next: &ordering.OrderCursor{}},
+		shipments: map[uuid.UUID][]ordering.OrderShipment{d.ID: d.Shipments}, filter: &filter, size: &size,
+	}}
 	got, err := a.OrderDetail(t.Context(), 7, "O1")
-	if err != nil || got.OrderNo != "O1" || got.Status != "SHIPPED" || got.SellerName != "店" || got.ShippingMethod != "宅配" || got.RecipientName != "王" || got.ShippingFee != 9 {
-		t.Fatalf("OrderDetail = %+v, %v", got, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	rows, err := a.MyOrders(t.Context(), 7, "PAID, SHIPPED,", 1, 10)
-	if err != nil || len(rows) != 1 || rows[0].OrderNo != "O1" || rows[0].SellerName != "店" || rows[0].ItemCount != 2 || rows[0].Amount != 5 {
-		t.Fatalf("MyOrders = %+v, %v", rows, err)
+	if empty := emptyFields(reflect.ValueOf(got), "BuyerOrder"); len(empty) != 0 {
+		t.Fatalf("資料齊全時仍是空的欄位（接上資料或刪掉欄位）：%v", empty)
 	}
-	if !slices.Equal(statuses, []ordering.Status{ordering.StatusPaid, ordering.StatusShipped}) {
-		t.Fatalf("status filter = %v", statuses)
+	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	list, err := a.MyOrders(t.Context(), 7, assistant.BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Limit: 10})
+	if err != nil || !list.More || len(list.Orders) != 1 || !reflect.DeepEqual(list.Orders[0], got) {
+		t.Fatalf("清單的訂單要和詳情相同：%+v, %v", list, err)
+	}
+	if !slices.Equal(filter.Statuses, []ordering.Status{ordering.StatusPaid, ordering.StatusShipped}) || !filter.PlacedFrom.Equal(from) || size != 10 {
+		t.Fatalf("filter = %+v, size %d", filter, size)
+	}
+	if got.SellerName != "店" || got.Shipments[0].TrackingNo != "T1" || got.Items[0].Title != "高麗菜" || got.Amount != 5 || got.ShippingFee != 9 {
+		t.Fatalf("OrderDetail = %+v", got)
 	}
 }

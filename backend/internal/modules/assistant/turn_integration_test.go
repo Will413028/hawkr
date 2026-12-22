@@ -29,12 +29,12 @@ func (l replyLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) i
 
 type noOrders struct{}
 
-func (noOrders) MyOrders(context.Context, int64, string, int, int) ([]BuyerOrder, error) {
-	return nil, nil
+func (noOrders) MyOrders(context.Context, int64, BuyerOrderQuery) (BuyerOrderList, error) {
+	return BuyerOrderList{}, nil
 }
 
-func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrderDetail, error) {
-	return BuyerOrderDetail{}, errors.New("no orders")
+func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) {
+	return BuyerOrder{}, errors.New("no orders")
 }
 
 func TestSubmitTurnPersistsTheConversation(t *testing.T) {

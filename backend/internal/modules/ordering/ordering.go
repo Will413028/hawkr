@@ -144,8 +144,6 @@ type (
 	StoreOrderStats         = model.StoreOrderStats
 	StatsWindow             = model.StatsWindow
 	PeriodOrderStats        = model.PeriodOrderStats
-	BuyerOrderSummary       = model.BuyerOrderSummary
-	BuyerOrderDetail        = model.BuyerOrderDetail
 )
 
 type (

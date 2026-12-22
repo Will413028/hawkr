@@ -20,7 +20,8 @@ type OrderCursor struct {
 }
 
 type OrderFilter struct {
-	Statuses []Status
+	Statuses   []Status
+	PlacedFrom time.Time
 }
 
 type SellerOrderFilter struct {

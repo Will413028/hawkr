@@ -206,7 +206,7 @@ func TestRetentionSweepAlsoRunsWhenANewTurnIsRegistered(t *testing.T) {
 
 type panicOrders struct{ fakeOrders }
 
-func (*panicOrders) MyOrders(context.Context, int64, string, int, int) ([]buyeragent.Order, error) {
+func (*panicOrders) MyOrders(context.Context, int64, buyeragent.OrderQuery) (buyeragent.OrderList, error) {
 	panic("order client exploded")
 }
 
@@ -261,12 +261,12 @@ func TestToolObserverSeesTheArgsTheModelSentAndTheEventCarriesNone(t *testing.T)
 	}
 }
 
-func TestOrderDetailResultIsWrappedInResult(t *testing.T) {
+func TestOrderDetailReachesTheModelAsAFlatObject(t *testing.T) {
 	llm := &scriptedLLM{script: []scriptedCall{
 		{Chunks: []chunk{{FunctionCall: &chunkCall{Name: "get_buyer_order_detail", Args: map[string]any{"order_no": "A1"}}}}},
 		{Chunks: []chunk{{Text: "好"}}},
 	}}
-	orders := &fakeOrders{details: map[string]buyeragent.OrderDetail{"A1": {OrderNo: "A1", Status: "SHIPPED", Amount: 120}}}
+	orders := &fakeOrders{orders: []buyeragent.Order{{OrderNo: "A1", Status: "SHIPPED", Amount: 120}}}
 	e := newExecutor(t, llm, orders, nil)
 	ref, err := e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicOrders, Message: "A1"})
 	if err != nil {
@@ -275,9 +275,8 @@ func TestOrderDetailResultIsWrappedInResult(t *testing.T) {
 	collect(t, e, buyer, ref.TurnID, "")
 	fed := llm.seen()[1].FunctionResponsesBack
 	resp, _ := fed[0]["response"].(map[string]any)
-	inner, _ := resp["result"].(map[string]any)
-	if inner["order_no"] != "A1" || inner["status"] != "SHIPPED" || inner["amount_twd"] != float64(120) {
-		t.Fatalf("回給 LLM 的結果要是 {result:{…}}：%v", fed)
+	if resp["order_no"] != "A1" || resp["status"] != "SHIPPED" || resp["amount_twd"] != float64(120) {
+		t.Fatalf("回給 LLM 的訂單欄位要在最上層：%v", fed)
 	}
 }
 

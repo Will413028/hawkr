@@ -31,10 +31,14 @@ func (s *Service) ListOrders(ctx context.Context, buyerID int64, f model.OrderFi
 	if err := checkOrderPageSize(size); err != nil {
 		return model.OrderPage{}, err
 	}
+	from := f.PlacedFrom
+	if from.IsZero() {
+		from = earliestPlacedAt
+	}
 	at, id := seek(after)
 	q := s.q(ctx)
 	rows, err := q.ListBuyerOrderPage(ctx, store.ListBuyerOrderPageParams{
-		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), PlacedFrom: from, AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
 	})
 	if err != nil {
 		return model.OrderPage{}, err
@@ -165,17 +169,12 @@ func (s *Service) detailOf(ctx context.Context, row store.OrderingOrder) (model.
 		return model.OrderDetail{}, err
 	}
 	out.Order = orders[0]
-	q := s.q(ctx)
-	shipments, err := q.ListOrderShipments(ctx, row.ID)
+	shipments, err := s.OrderShipments(ctx, []uuid.UUID{row.ID})
 	if err != nil {
 		return model.OrderDetail{}, err
 	}
-	for _, sh := range shipments {
-		out.Shipments = append(out.Shipments, model.OrderShipment{
-			Carrier: model.Carrier(sh.CarrierCode), CarrierName: deref(sh.CarrierName), TrackingNo: sh.TrackingNo, ShippedAt: sh.ShippedAt.UTC(),
-		})
-	}
-	c, err := q.GetOrderCancellation(ctx, row.ID)
+	out.Shipments = shipments[row.ID]
+	c, err := s.q(ctx).GetOrderCancellation(ctx, row.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, nil
 	}
@@ -184,6 +183,23 @@ func (s *Service) detailOf(ctx context.Context, row store.OrderingOrder) (model.
 	}
 	out.Cancellation = &model.OrderCancellation{
 		Role: model.CancellationRole(c.Role), Reason: model.CancellationReason(deref(c.ReasonCode)), Remark: deref(c.Remark), CreatedAt: c.CreatedAt.UTC(),
+	}
+	return out, nil
+}
+
+func (s *Service) OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]model.OrderShipment, error) {
+	out := make(map[uuid.UUID][]model.OrderShipment, len(orderIDs))
+	if len(orderIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.q(ctx).ListOrderShipments(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.OrderID] = append(out[r.OrderID], model.OrderShipment{
+			Carrier: model.Carrier(r.CarrierCode), CarrierName: deref(r.CarrierName), TrackingNo: r.TrackingNo, ShippedAt: r.ShippedAt.UTC(),
+		})
 	}
 	return out, nil
 }

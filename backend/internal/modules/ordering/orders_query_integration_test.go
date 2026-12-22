@@ -82,6 +82,35 @@ func TestListsPageThroughOwnOrdersOnlyNewestFirst(t *testing.T) {
 	}
 }
 
+func TestBuyerOrdersPlacedFromIsInclusiveAndAppliesBeforeTheLimit(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid, placedAgo: 3 * time.Hour})
+	edge := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid, placedAgo: 2 * time.Hour})
+	page, err := reads.ListOrders(ctx, 1, OrderFilter{PlacedFrom: readsNow.Add(-2 * time.Hour)}, nil, 1)
+	if err != nil || !slices.Equal(orderNos(page), []string{edge.no}) || page.Next != nil {
+		t.Fatalf("placed from = %v, next %v, %v", orderNos(page), page.Next, err)
+	}
+}
+
+func TestOrderShipmentsAreGroupedByOrder(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	a := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	b := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	none := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})
+	seed.shipment(a.id, "TA")
+	seed.shipment(b.id, "TB")
+	got, err := reads.OrderShipments(ctx, []uuid.UUID{a.id, b.id, none.id})
+	if err != nil || len(got) != 2 || len(got[a.id]) != 1 || got[a.id][0].TrackingNo != "TA" || got[b.id][0].TrackingNo != "TB" || !got[a.id][0].ShippedAt.Equal(readsNow) {
+		t.Fatalf("shipments = %+v, %v", got, err)
+	}
+	view, err := reads.BuyerOrderView(ctx, 1, a.no)
+	if err != nil || len(view.Shipments) != 1 || view.Shipments[0].Carrier != CarrierBlackCat {
+		t.Fatalf("view shipments = %+v, %v", view.Shipments, err)
+	}
+}
+
 func TestSellerAndAdminFilters(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()

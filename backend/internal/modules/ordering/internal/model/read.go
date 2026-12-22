@@ -76,25 +76,3 @@ type PeriodOrderStats struct {
 	DistinctBuyers   int64
 	Revenue          int64
 }
-
-type BuyerOrderSummary struct {
-	OrderNo       string
-	Status        Status
-	StoreID       int64
-	Currency      string
-	PayableAmount int64
-	PlacedAt      time.Time
-	ItemCount     int64
-}
-
-type BuyerOrderDetail struct {
-	OrderNo            string
-	Status             Status
-	StoreID            int64
-	Currency           string
-	PayableAmount      int64
-	ShippingFee        int64
-	ShippingOptionName string
-	ReceiverName       string
-	PlacedAt           time.Time
-}

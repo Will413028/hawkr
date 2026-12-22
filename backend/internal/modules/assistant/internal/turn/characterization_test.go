@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -79,8 +80,9 @@ type observed struct {
 }
 
 var skippedFixtures = map[string]string{
-	"latest_session_after_chat": "BuyerLatestSession 是 GetLatestAssistantSession（讀 session 歷史），不在輪次執行器；由 internal/history 的測試比對這份 fixture",
-	"latest_session_empty":      "BuyerLatestSession 是 GetLatestAssistantSession（讀 session 歷史），不在輪次執行器；由 internal/history 的測試比對這份 fixture",
+	"latest_session_after_chat":       "BuyerLatestSession 是 GetLatestAssistantSession（讀 session 歷史），不在輪次執行器；由 internal/history 的測試比對這份 fixture",
+	"latest_session_empty":            "BuyerLatestSession 是 GetLatestAssistantSession（讀 session 歷史），不在輪次執行器；由 internal/history 的測試比對這份 fixture",
+	"tracking_partial_detail_failure": "追蹤改成一次查詢取得全部包裹，不再逐筆查詳情，沒有「部分失敗」這個狀態；整次失敗由 TestTrackingLookupFailureIsUpstreamUnavailableAndLoggedOnce 守住",
 }
 
 var recordedDefaultMessages = map[string]string{
@@ -95,12 +97,11 @@ var toolIDs = map[string]model.Tool{
 }
 
 var fedBackDeviations = map[string]string{
-	"orders_happy_path":                  "status 由中文標籤改為狀態代碼（A9-D15 第 2 點）：「待出貨（物流單已建立，待出貨）」→ PAID、「配送中」→ SHIPPED",
-	"llm_error_after_tool_call":          "同 orders_happy_path：status 由標籤改為代碼",
-	"order_detail_via_coordinator":       "同 orders_happy_path：訂單詳情的 status 由標籤改為代碼",
+	"orders_happy_path":                  "status 由中文標籤改為狀態代碼（A9-D15 第 2 點）：「待出貨（物流單已建立，待出貨）」→ PAID、「配送中」→ SHIPPED；create_time_ms 改為台灣時間 placed_at，total（其實是這一頁的筆數）改為 has_more，item_count 改為商品名稱 products",
+	"llm_error_after_tool_call":          "同 orders_happy_path",
+	"order_detail_via_coordinator":       "同 orders_happy_path：訂單詳情的 status 由標籤改為代碼；欄位移到最上層，刪除新訂單沒有來源的 payment_method，補商品明細與時間",
 	"tool_error_assistant_still_replies": "tool 錯誤不再把下游錯誤文字（「查詢訂單失敗: …」）給模型，改為代碼 upstream_unavailable（A9-D15 第 3 點）",
-	"tracking_no_packages":               "「目前沒有配送中的包裹」中文句 message 改為代碼 note=no_packages_in_transit；packages 仍是 null（nil slice 的 JSON）",
-	"tracking_partial_detail_failure":    "status 由標籤改為代碼，且單筆詳情失敗不再靜默略過：回應多一個 note=some_packages_unavailable（A9-D16 第 1 點）",
+	"tracking_no_packages":               "「目前沒有配送中的包裹」中文句 message 改為代碼 note=no_packages_in_transit；packages 由 null 改為空陣列",
 }
 
 var statusLabelToCode = map[string]string{
@@ -133,29 +134,35 @@ func replaceStatusLabels(v any) any {
 	}
 }
 
-func withNote(note string) func(any) any {
-	return func(v any) any {
-		m := v.(map[string]any)
-		out := map[string]any{}
-		for k, e := range m {
-			if k != "message" {
-				out[k] = e
-			}
-		}
-		out["note"] = note
-		return out
+func recordedOrderList(v any) any {
+	m := replaceStatusLabels(v).(map[string]any)
+	orders := m["orders"].([]any)
+	for _, e := range orders {
+		o := e.(map[string]any)
+		o["placed_at"] = time.UnixMilli(int64(o["create_time_ms"].(float64))).In(twtime.Taipei).Format(time.RFC3339)
+		o["products"] = []any{}
+		delete(o, "create_time_ms")
+		delete(o, "item_count")
 	}
+	return map[string]any{"orders": orders, "has_more": false}
+}
+
+func recordedOrderDetail(v any) any {
+	o := replaceStatusLabels(v).(map[string]any)["result"].(map[string]any)
+	o["shipping_fee_twd"] = o["shipping_fee"]
+	o["items"] = []any{}
+	o["placed_at"] = "2023-11-15T06:13:20+08:00"
+	delete(o, "shipping_fee")
+	delete(o, "payment_method")
+	return o
 }
 
 var fedBackSubstitutions = map[string]func(any) any{
-	"orders_happy_path":                  replaceStatusLabels,
-	"llm_error_after_tool_call":          replaceStatusLabels,
-	"order_detail_via_coordinator":       replaceStatusLabels,
+	"orders_happy_path":                  recordedOrderList,
+	"llm_error_after_tool_call":          recordedOrderList,
+	"order_detail_via_coordinator":       recordedOrderDetail,
 	"tool_error_assistant_still_replies": func(any) any { return map[string]any{"error": "upstream_unavailable"} },
-	"tracking_no_packages":               withNote("no_packages_in_transit"),
-	"tracking_partial_detail_failure": func(v any) any {
-		return withNote("some_packages_unavailable")(replaceStatusLabels(v))
-	},
+	"tracking_no_packages":               func(any) any { return map[string]any{"note": "no_packages_in_transit", "packages": []any{}} },
 }
 
 func substituteFedBack(scenario string, recorded []map[string]any) []map[string]any {
@@ -179,8 +186,7 @@ func substituteFedBack(scenario string, recorded []map[string]any) []map[string]
 }
 
 var statusRemap = map[string]string{
-	"tracking_no_packages":            "舊 tool 只選狀態 20：fixture 的 30（新集合會選中）改為 COMPLETED，被選中的訂單與原錄製相同",
-	"tracking_partial_detail_failure": "同 tracking_no_packages",
+	"tracking_no_packages": "舊 tool 只選狀態 20：fixture 的 30（新集合會選中）改為 COMPLETED，被選中的訂單與原錄製相同",
 }
 
 var legacyFixtureStatuses = map[string]string{"20": "PAID", "30": "SHIPPED"}
@@ -220,7 +226,7 @@ func (f fixture) observedRequests(t *testing.T) []observed {
 }
 
 func (f fixture) orders() *fakeOrders {
-	o := &fakeOrders{details: map[string]buyeragent.OrderDetail{}, detailErrs: map[string]error{}}
+	o := &fakeOrders{detailErrs: map[string]error{}}
 	if f.Backend.OrdersError != "" {
 		o.ordersErr = errors.New(f.Backend.OrdersError)
 	}
@@ -235,14 +241,14 @@ func (f fixture) orders() *fakeOrders {
 	}
 	for _, x := range f.Backend.Orders {
 		x.Status = remap(x.Status)
-		o.orders = append(o.orders, buyeragent.Order{OrderNo: x.OrderNo, Status: x.Status, SellerName: x.SellerName, Amount: x.Amount, CreateTime: time.UnixMilli(x.CreateTimeMs), ItemCount: x.ItemCount})
+		o.orders = append(o.orders, buyeragent.Order{OrderNo: x.OrderNo, Status: x.Status, SellerName: x.SellerName, Amount: x.Amount, PlacedAt: time.UnixMilli(x.CreateTimeMs)})
 	}
-	for k, d := range f.Backend.Details {
-		d.Status = remap(d.Status)
-		o.details[k] = buyeragent.OrderDetail{
-			OrderNo: d.OrderNo, Status: d.Status, SellerName: d.SellerName, ShippingMethod: d.ShippingMethod,
-			RecipientName: d.RecipientName, PaymentMethod: d.PaymentMethod, Amount: d.Amount, CreateTime: time.UnixMilli(d.CreateTimeMs), ShippingFee: d.ShippingFee,
+	for i := range o.orders {
+		d, ok := f.Backend.Details[o.orders[i].OrderNo]
+		if !ok {
+			continue
 		}
+		o.orders[i].ShippingMethod, o.orders[i].RecipientName, o.orders[i].ShippingFee = d.ShippingMethod, d.RecipientName, d.ShippingFee
 	}
 	for k, msg := range f.Backend.DetailError {
 		o.detailErrs[k] = errors.New(msg)

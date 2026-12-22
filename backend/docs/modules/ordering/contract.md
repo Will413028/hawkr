@@ -101,8 +101,9 @@
 | `Module` | `OwnsOrder` | internal/legacy/paymentrelay（D32） | — | 步驟 3a／3c 判斷訂單是否屬新 ordering，使新流程付款／退款事件不轉送 Java（已於步驟 3a 定稿） |
 | `Module` | `StoreOrderStats` | discovery | `rpc.csv:ListStoreOrderStats` | — |
 | `Module` | `StorePeriodOrderStats` | seller 儀表板 | `rpc.csv:GetStorePeriodOrderStats` | — |
-| `Module` | `BuyerOrders` | assistant | `rpc.csv:GetMyOrders` | — |
-| `Module` | `BuyerOrder` | assistant | `rpc.csv:GetOrder` | — |
+| `Module` | `ListOrders` | assistant | `rpc.csv:GetMyOrders` | — |
+| `Module` | `BuyerOrderView` | assistant | `rpc.csv:GetOrder` | — |
+| `Module` | `OrderShipments` | assistant | — | 清單要帶出貨資料時一次取回，不逐筆查詳情 |
 
 - 這張表只列步驟 2 能由盤點確定的方法；簽章在步驟 3 起隨實作定稿。
 - 代行營運唯讀沒有專用的模組方法：代行與店主共用 §8.1 的 `OrderingAppService`（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）。
@@ -120,8 +121,9 @@
 | `SellerOrderStatusCounts(storeID) SellerOrderStatusCounts` | 有未結案售後的訂單只計入 `Aftersales`（件數）；其餘 `PAID` 為待出貨、`SHIPPED` 為進行中、`COMPLETED` 與 `CANCELLED` 為已結；`SHIPPED` 但有已結案售後（退貨 `RECEIVED`、`LAPSED`，或「未收到」`APPROVED`）的也算已結 |
 | `StoreOrderStats(days) []StoreOrderStats` | 成立訂單是已付款、未取消、未全額退款，時間窗看 `paid_at`；賣家取消看 `cancelled_at` |
 | `StorePeriodOrderStats(storeID, []StatsWindow) []PeriodOrderStats` | 成立訂單同上，`paid_at` 落在 `[Start, End)`；營收是應付扣已收貨退款 |
-| `BuyerOrders(buyerID, []Status, page, size) []BuyerOrderSummary` | 狀態清單為空表示全部；`ItemCount` 是明細列數 |
-| `BuyerOrder(buyerID, orderNo) BuyerOrderDetail` | 不是這個買家的訂單回查無 |
+| `ListOrders(buyerID, OrderFilter, after, size) OrderPage` | 狀態清單為空表示全部；`PlacedFrom` 含當下，零值不限；依下單時間新到舊，`Next` 為空表示沒有更多 |
+| `BuyerOrderView(buyerID, orderNo) OrderDetail` | 不是這個買家的訂單回查無 |
+| `OrderShipments([]orderID) map[orderID][]OrderShipment` | 沒有出貨的訂單不在結果裡；不檢查訂單屬於誰，呼叫端傳自己已經授權過的訂單 |
 
 ## 9. D8 與未決題
 

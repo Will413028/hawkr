@@ -76,6 +76,12 @@ func (s *readSeed) item(orderID uuid.UUID, productID uuid.UUID) uuid.UUID {
 	return id
 }
 
+func (s *readSeed) shipment(orderID uuid.UUID, trackingNo string) {
+	s.t.Helper()
+	s.exec(`INSERT INTO ordering.shipments (id, order_id, carrier_code, tracking_no, shipped_at) VALUES ($1, $2, 'BLACK_CAT', $3, $4)`,
+		uuid.NewV7(), orderID, trackingNo, readsNow)
+}
+
 func (s *readSeed) returnRequest(orderID uuid.UUID, status string, refund *int64) {
 	s.t.Helper()
 	s.exec(`INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount)
@@ -264,9 +270,6 @@ func TestOrderPartiesReviewAndBuyerReads(t *testing.T) {
 	done := seed.order(orderSpec{buyer: 1, store: 10, payable: 120, status: StatusCompleted})
 	product := uuid.NewV7()
 	itemID := seed.item(done.id, product)
-	pending := seed.order(orderSpec{buyer: 1, store: 20, payable: 80, status: StatusPendingPayment})
-	seed.order(orderSpec{buyer: 2, store: 10, payable: 999, status: StatusPaid})
-
 	parties, err := reads.OrderParties(ctx, done.no)
 	if want := (OrderParties{OrderNo: done.no, BuyerID: 1, StoreID: 10, Status: StatusCompleted}); err != nil || parties != want {
 		t.Fatalf("OrderParties = %+v, %v", parties, err)
@@ -280,21 +283,6 @@ func TestOrderPartiesReviewAndBuyerReads(t *testing.T) {
 		t.Fatalf("review item = %+v", it)
 	}
 
-	list, err := reads.BuyerOrders(ctx, 1, nil, 1, 10)
-	if err != nil || len(list) != 2 || list[0].OrderNo != pending.no || list[1].ItemCount != 1 {
-		t.Fatalf("BuyerOrders = %+v, %v", list, err)
-	}
-	filtered, err := reads.BuyerOrders(ctx, 1, []Status{StatusCompleted}, 1, 10)
-	if err != nil || len(filtered) != 1 || filtered[0].OrderNo != done.no {
-		t.Fatalf("filtered BuyerOrders = %+v, %v", filtered, err)
-	}
-	detail, err := reads.BuyerOrder(ctx, 1, done.no)
-	if err != nil || detail.PayableAmount != 120 || detail.ReceiverName != "王小明" || detail.StoreID != 10 {
-		t.Fatalf("BuyerOrder = %+v, %v", detail, err)
-	}
-	if _, err := reads.BuyerOrder(ctx, 2, done.no); !errors.Is(err, ErrOrderNotFound) {
-		t.Fatalf("another buyer's order err = %v", err)
-	}
 	if _, err := reads.OrderParties(ctx, "missing"); !errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("missing order err = %v", err)
 	}

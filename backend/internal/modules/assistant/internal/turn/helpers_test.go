@@ -163,42 +163,44 @@ func textLLM(text string) *scriptedLLM {
 type fakeOrders struct {
 	orders      []buyeragent.Order
 	ordersErr   error
-	details     map[string]buyeragent.OrderDetail
 	detailErrs  map[string]error
 	mu          sync.Mutex
 	listCalls   int
 	listBuyerID []int64
 }
 
-func (f *fakeOrders) MyOrders(_ context.Context, buyerID int64, statusFilter string, _, _ int) ([]buyeragent.Order, error) {
+func (f *fakeOrders) MyOrders(_ context.Context, buyerID int64, q buyeragent.OrderQuery) (buyeragent.OrderList, error) {
 	f.mu.Lock()
 	f.listCalls++
 	f.listBuyerID = append(f.listBuyerID, buyerID)
 	f.mu.Unlock()
 	if f.ordersErr != nil {
-		return nil, f.ordersErr
+		return buyeragent.OrderList{}, f.ordersErr
 	}
-	if statusFilter == "" {
-		return f.orders, nil
-	}
-	var out []buyeragent.Order
+	var out buyeragent.OrderList
 	for _, o := range f.orders {
-		if slices.Contains(strings.Split(statusFilter, ","), o.Status) {
-			out = append(out, o)
+		if len(q.Statuses) > 0 && !slices.Contains(q.Statuses, o.Status) || o.PlacedAt.Before(q.PlacedFrom) {
+			continue
 		}
+		if len(out.Orders) == int(q.Limit) {
+			out.More = true
+			break
+		}
+		out.Orders = append(out.Orders, o)
 	}
 	return out, nil
 }
 
-func (f *fakeOrders) OrderDetail(_ context.Context, _ int64, orderNo string) (buyeragent.OrderDetail, error) {
+func (f *fakeOrders) OrderDetail(_ context.Context, _ int64, orderNo string) (buyeragent.Order, error) {
 	if err := f.detailErrs[orderNo]; err != nil {
-		return buyeragent.OrderDetail{}, err
+		return buyeragent.Order{}, err
 	}
-	d, ok := f.details[orderNo]
-	if !ok {
-		return buyeragent.OrderDetail{}, errors.New("not found")
+	for _, o := range f.orders {
+		if o.OrderNo == orderNo {
+			return o, nil
+		}
 	}
-	return d, nil
+	return buyeragent.Order{}, errors.New("not found")
 }
 
 type failingSessions struct{ session.Service }
