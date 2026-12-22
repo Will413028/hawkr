@@ -1,6 +1,7 @@
 "use client";
 
 import { procurementRejectionReason } from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
@@ -117,6 +118,7 @@ export default function ProcurementClarifyChat({
 }: ProcurementClarifyChatProps) {
 	const answeredViaChipRef = React.useRef(false);
 	const { identity } = useAuth();
+	const t = useTranslations("procurementAssistant");
 	const ut = useUiText();
 	const buyerName = identity?.nickname?.trim() || undefined;
 	const buyerAvatarLabel = buyerName ? `${buyerName} 的大頭貼` : "你的大頭貼";
@@ -135,9 +137,7 @@ export default function ProcurementClarifyChat({
 
 			{turns.length === 0 && !restoredSummary ? (
 				<li className="hawkr-agent-narrative">
-					<p>
-						告訴我你想採購什麼——品項、數量、預算與到貨日，想到什麼先說什麼。
-					</p>
+					<p>{t("clarifyOpening")}</p>
 				</li>
 			) : null}
 

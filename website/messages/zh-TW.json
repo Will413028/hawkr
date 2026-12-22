@@ -7,6 +7,7 @@
 		"memberFallback": "會員"
 	},
 	"procurementAssistant": {
+		"clarifyOpening": "告訴我你想採購什麼——品項、數量、預算與到貨日，想到什麼先說什麼。",
 		"changeDeliveryAddress": "變更收件地址",
 		"deliveryAreaLabel": "配送地區",
 		"chooseDeliveryAddress": "選擇收件地址",

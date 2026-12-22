@@ -287,6 +287,13 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 				locality: "68000010",
 			},
 		};
+		const revisedQuestion = {
+			slotKey: "SLOT_KEY_PACKAGING",
+			prompt: "這批芭樂需要分裝嗎？",
+			options: [{ optionId: "pack-box", label: "分箱包裝" }],
+			allowFreeText: true,
+			canSkip: true,
+		};
 		let snapshotRecovered = false;
 		let failedSnapshots = 0;
 		await mockProcurementUnary(page, "GetSnapshot", () => {
@@ -297,6 +304,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			return snapshotReadyJson({
 				revisionId: revisedRevisionId,
 				slots: revisedSlots,
+				pendingQuestion: revisedQuestion,
 			});
 		});
 		const turnBodies: Record<string, unknown>[] = [];
@@ -319,13 +327,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 								{
 									slots: revisedSlots,
 									reply: "已把數量更新為 80 KG。",
-									question: {
-										slotKey: "SLOT_KEY_PACKAGING",
-										prompt: "這批芭樂需要分裝嗎？",
-										options: [{ optionId: "pack-box", label: "分箱包裝" }],
-										allowFreeText: true,
-										canSkip: true,
-									},
+									question: revisedQuestion,
 								},
 							),
 						),

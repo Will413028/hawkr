@@ -180,7 +180,7 @@ test.describe("procurement assistant — RFQ price review", {
 			summary.getByText("已建立 1 組詢價・1 筆邀請（50 KG）"),
 		).toBeVisible();
 		await expect(summary.getByText("珍珠芭樂")).toBeVisible();
-		await expect(summary.getByText("桃園市・2026/09/01")).toBeVisible();
+		await expect(summary.getByText("桃園市桃園區・2026/09/01")).toBeVisible();
 		await expect(summary.getByText("這次發布的收件人")).toBeVisible();
 		await expect(
 			summary.getByText("這三個數字是發布當下的收件人分布，不是投遞結果。"),
@@ -236,6 +236,15 @@ test.describe("procurement assistant — RFQ price review", {
 		test.setTimeout(45_000);
 		const nextRevisionId = "1234567890123456792";
 		const answers: Array<Record<string, unknown>> = [];
+		await setupRfqPriceReview(page, {
+			snapshotHandler: () =>
+				answers.length === 0
+					? snapshotReadyJson()
+					: snapshotReadyJson({
+							revisionId: nextRevisionId,
+							status: "REQUEST_STATUS_MATCHING",
+						}),
+		});
 		await mockBuyerAddresses(page, [
 			{
 				id: "7",
@@ -246,15 +255,6 @@ test.describe("procurement assistant — RFQ price review", {
 				defaultAddress: true,
 			},
 		]);
-		await setupRfqPriceReview(page, {
-			snapshotHandler: () =>
-				answers.length === 0
-					? snapshotReadyJson()
-					: snapshotReadyJson({
-							revisionId: nextRevisionId,
-							status: "REQUEST_STATUS_MATCHING",
-						}),
-		});
 		await mockProcurementUnaryAbortable(page, "SubmitAnswer", (request) => {
 			answers.push(request);
 			return {

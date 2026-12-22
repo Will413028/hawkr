@@ -6,6 +6,11 @@ import { renderWithIntl } from "@/tests/browser/render";
 import ClarifyQuestionCard from "./ClarifyQuestionCard";
 import type { ClarifyQuestion } from "./types";
 
+vi.mock("@/lib/intl/use-router", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/lib/intl/use-router")>();
+	const { staticRouter } = await import("@/tests/browser/static-router");
+	return { ...actual, useRouter: () => staticRouter };
+});
 vi.mock("@/lib/hooks/useAddresses", () => ({
 	useAddresses: () => ({ addresses: savedAddresses.list, loading: false }),
 }));
