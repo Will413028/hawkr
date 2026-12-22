@@ -145,7 +145,7 @@ func parseShippingRate(i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
 			return shipzone.Rate{}, err
 		}
 		if cur != currency {
-			return shipzone.Rate{}, rpc.MoneyFieldError(at(c.path), at(c.path)+" 的幣別必須與 amount 相同")
+			return shipzone.Rate{}, rpc.RequiredField(at(c.path), at(c.path)+" 的幣別必須與 amount 相同")
 		}
 		if c.set != nil {
 			c.set(v)

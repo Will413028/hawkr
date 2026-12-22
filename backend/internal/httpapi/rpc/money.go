@@ -6,14 +6,13 @@ import (
 
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
 func ParseMoney(path string, m *moneypb.Money) (string, int64, error) {
 	currency, minor, err := money.FromProto(m)
 	if err != nil {
-		return "", 0, MoneyFieldError(path, path+" "+moneyProblem(err))
+		return "", 0, RequiredField(path, path+" "+moneyProblem(err))
 	}
 	return currency, minor, nil
 }
@@ -27,11 +26,6 @@ func ParseOptionalMoney(path string, m *moneypb.Money) (string, *int64, error) {
 		return "", nil, err
 	}
 	return currency, &minor, nil
-}
-
-func MoneyFieldError(path, message string) error {
-	key := fieldIndex.ReplaceAllString(path, "[]")
-	return WithFieldPaths(apperr.InvalidInputOn([]string{path}, "%s", message), FieldPaths{key: key})
 }
 
 func moneyProblem(err error) string {

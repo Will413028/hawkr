@@ -59,7 +59,7 @@ func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
 			return out, err
 		}
 		if compareAt != nil && compareCurrency != currency {
-			return out, rpc.MoneyFieldError(at+".compare_at_price", at+".compare_at_price 的幣別必須與 price 相同")
+			return out, rpc.RequiredField(at+".compare_at_price", at+".compare_at_price 的幣別必須與 price 相同")
 		}
 		out.Skus = append(out.Skus, catalog.SkuInput{
 			Option1: s.GetOption1(), Option2: s.GetOption2(), Price: price, CompareAtPrice: compareAt, Currency: currency, StockQty: s.GetInitialStock(),
@@ -138,7 +138,7 @@ func ruleFilter(prefix string, in *adminpb.CollectionRuleFilter) (catalog.Public
 		return f, err
 	}
 	if priceMin != nil && priceMax != nil && minCurrency != maxCurrency {
-		return f, rpc.MoneyFieldError(prefix+".price_max", prefix+".price_max 的幣別必須與 price_min 相同")
+		return f, rpc.RequiredField(prefix+".price_max", prefix+".price_max 的幣別必須與 price_min 相同")
 	}
 	f.PriceMin, f.PriceMax = priceMin, priceMax
 	f.PriceCurrency = cmp.Or(minCurrency, maxCurrency)

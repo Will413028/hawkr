@@ -11,7 +11,8 @@ import (
 func FormatID(id int64) string { return strconv.FormatInt(id, 10) }
 
 func RequiredField(path, message string) error {
-	return WithFieldPaths(apperr.InvalidInputOn([]string{path}, "%s", message), FieldPaths{path: path})
+	key := fieldIndex.ReplaceAllString(path, "[]")
+	return WithFieldPaths(apperr.InvalidInputOn([]string{path}, "%s", message), FieldPaths{key: key})
 }
 
 func ParseID(path, raw string) (int64, error) {

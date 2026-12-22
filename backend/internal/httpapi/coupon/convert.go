@@ -46,7 +46,7 @@ func specOf(in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
 
 func requireSameCurrency(threshold, discount string) error {
 	if threshold != discount {
-		return rpc.MoneyFieldError("campaign.threshold_amount", "campaign.threshold_amount 的幣別必須與折抵金額的幣別相同")
+		return rpc.RequiredField("campaign.threshold_amount", "campaign.threshold_amount 的幣別必須與折抵金額的幣別相同")
 	}
 	return nil
 }

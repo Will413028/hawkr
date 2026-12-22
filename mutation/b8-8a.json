@@ -161,6 +161,15 @@
       "new": "if err := RequireDiscount(ctx, 1); err != nil {\n\t\t_ = discount\n\t\treturn 0, nil, err",
       "test": "internal/modules/coupon ^TestLock",
       "why": "共用判定不再擋折抵 0；鎖券的無折抵測試要紅。"
+    },
+    {
+      "id": "field-error-drops-the-index",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/fields.go",
+      "old": "key := fieldIndex.ReplaceAllString(path, \"[]\")",
+      "new": "key := path",
+      "test": "internal/httpapi/rpc ^TestFieldErrorsKeepTheIndexOfRepeatedFields$",
+      "why": "重複欄位的錯誤不帶欄位路徑；帶索引的四種路徑要紅。"
     }
   ]
 }

@@ -263,6 +263,24 @@ func TestOnlyInvalidArgumentCarriesFieldViolations(t *testing.T) {
 	}
 }
 
+func TestFieldErrorsKeepTheIndexOfRepeatedFields(t *testing.T) {
+	_, badID := ParseID("stores[1].store_id", "x")
+	_, badUUID := ParseUUID("items[0].tags[2].id", "x")
+	_, _, badMoney := ParseMoney("stores[3].order_amount", nil)
+	for want, err := range map[string]error{
+		"[stores[1].store_id]":     badID,
+		"[items[0].tags[2].id]":    badUUID,
+		"[stores[3].order_amount]": badMoney,
+		"[stores[0].name]":         RequiredField("stores[0].name", "必填"),
+		"[name]":                   RequiredField("name", "必填"),
+	} {
+		got := toConnect(context.Background(), err)
+		if _, _, fields := detailsOf(t, got.err); fmt.Sprint(fields) != want || len(got.unmapped) != 0 {
+			t.Errorf("欄位 = %v、unmapped = %v，要 %s", fields, got.unmapped, want)
+		}
+	}
+}
+
 func TestCheckFieldPathsFindsMissingPaths(t *testing.T) {
 	desc := (&adminpb.ListBannersResponse{}).ProtoReflect().Descriptor()
 	got := CheckFieldPaths(desc, FieldPaths{
