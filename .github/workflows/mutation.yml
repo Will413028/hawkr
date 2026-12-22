@@ -77,6 +77,8 @@ jobs:
           def kind_of(s):
               if s.startswith("ts-package:") or s in ("website", "admin"):
                   return "pnpm"
+              if s.startswith("swift-package:"):
+                  return "swift"
               return "go-integration" if s.startswith("go-integration") else "go"
           best = {}
           for path in sorted(glob.glob("mutation/*.json")):
@@ -114,6 +116,8 @@ jobs:
           for s, n in sorted(json.loads(os.environ["COUNTS"]).items()):
               if s.startswith("ts-package:") or s in ("website", "admin"):
                 kind, app, module = "pnpm", "", ""
+              elif s.startswith("swift-package:"):
+                kind, app, module = "swift", "", ""
               else:
                 kind, app = "go", ""
                 module = s.split(":", 1)[1] if ":" in s else "backend"
@@ -128,7 +132,7 @@ jobs:
     name: mutation (${{ matrix.stack }}${{ matrix.shard != '' && format(' {0}', matrix.shard) || '' }})
     needs: plan
     if: needs.plan.outputs.manifests != ''
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.kind == 'swift' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -149,6 +153,10 @@ jobs:
 
       - uses: ./.github/actions/pnpm-install
         if: matrix.kind == 'pnpm'
+
+      - name: 選 Xcode
+        if: matrix.kind == 'swift'
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer' >> "$GITHUB_ENV"
 
       - name: 跑 mutation（${{ matrix.stack }}）
         env:

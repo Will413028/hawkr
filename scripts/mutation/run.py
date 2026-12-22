@@ -27,7 +27,8 @@ COMPILE_WORKERS = 4
 FRAMEWORK_TIMEOUT_SECONDS = TIMEOUT_SECONDS + 5 * 60
 REQUIRED = ("id", "stack", "file", "old", "new", "test", "why")
 TS_PACKAGE_PREFIX = "ts-package:"
-FIXED_STACKS = ("go-integration", "go", "website", "admin", "ts-package:hawkr-api-ts")
+SWIFT_PACKAGE_PREFIX = "swift-package:"
+FIXED_STACKS = ("go-integration", "go", "website", "admin", "ts-package:hawkr-api-ts", "swift-package:HawkrKit")
 GO_MODULE_PREFIXES = ("go-integration:", "go:")
 
 KILLED = "KILLED"
@@ -94,12 +95,25 @@ def package_dir(stack: str, repo: Path) -> Path:
     return repo / "packages" / stack.split(":", 1)[1]
 
 
+def swift_package_dir(stack: str, repo: Path) -> Path:
+    return repo / "ios" / stack.split(":", 1)[1]
+
+
+def swift_argv(stack: str, *action: str) -> list[str]:
+    package = stack.split(":", 1)[1]
+    return ["swift", *action, "--package-path", package, "--scratch-path", ".build/kit", "--force-resolved-versions"]
+
+
 def inside(repo: Path, path: Path) -> bool:
     return path.resolve().is_relative_to(repo.resolve())
 
 
 WEBSITE_BUILD_ERROR = re.compile(r"Transform failed|SyntaxError|Failed to parse source")
 ADMIN_BUILD_ERROR = re.compile(r"TransformError|Transform failed|SyntaxError")
+SWIFT_BUILD_ERROR = re.compile(r"(?m)^error: (?:Build failed|fatalError)\s*$|\.swift:\d+:\d+: (?:\x1b\[[0-9;]*m)*error:")
+SWIFT_SUMMARY = re.compile(r"(?m)^\S+ Test run with (\d+) tests?(?: in \d+ suites?)? (passed|failed) after")
+SWIFT_SKIPPED_TEST = re.compile(r"(?m)^\S+ Test .+ skipped(?:: |\.?\s*$)")
+SWIFT_FAILED_TEST = re.compile(r"(?m)^\S+ Test (?!run with ).+ failed after")
 
 
 def has_build_error(stack: str, output: str) -> bool:
@@ -109,6 +123,8 @@ def has_build_error(stack: str, output: str) -> bool:
         return WEBSITE_BUILD_ERROR.search(output) is not None
     if stack == "admin":
         return ADMIN_BUILD_ERROR.search(output) is not None
+    if stack.startswith(SWIFT_PACKAGE_PREFIX):
+        return SWIFT_BUILD_ERROR.search(output) is not None
     return False
 
 
@@ -228,6 +244,10 @@ def build_command(stack: str, selector: str, repo: Path = REPO) -> Command:
         if rest:
             argv += [f"-t={rest}"]
         return Command(argv, package_dir(stack, repo), env, stack)
+    if stack.startswith(SWIFT_PACKAGE_PREFIX):
+        if not rest:
+            raise ManifestError("swift 選擇器必須是「<測試檔> <regex>」")
+        return Command([*swift_argv(stack, "test"), "--filter", rest], repo / "ios", env, stack)
     raise ValueError(f"未知的 stack：{stack}")
 
 
@@ -244,6 +264,8 @@ def build_check_command(stack: str, selector: str, file: str, repo: Path = REPO)
         argv.append(f"./{head.strip('/')}/")
         env["GOWORK"] = "off"
         return Command(argv, repo / moddir, env, stack)
+    if stack.startswith(SWIFT_PACKAGE_PREFIX):
+        return Command(swift_argv(stack, "build", "--build-tests"), repo / "ios", env, stack)
     return None
 
 
@@ -256,6 +278,8 @@ def test_file(stack: str, selector: str, repo: Path = REPO) -> Path:
         return repo / "website" / head
     if stack == "admin":
         return repo / "admin" / head
+    if stack.startswith(SWIFT_PACKAGE_PREFIX):
+        return swift_package_dir(stack, repo) / head
     return package_dir(stack, repo) / head
 
 
@@ -274,6 +298,8 @@ def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
         moddir = repo / g[1]
         if not inside(repo, moddir) or not (moddir / "go.mod").is_file():
             return f"Go 模組目錄不存在或沒有 go.mod：{g[1]}"
+    if m.stack.startswith(SWIFT_PACKAGE_PREFIX) and not split_selector(m.test)[1]:
+        return "swift 選擇器必須是「<測試檔> <regex>」"
     target = test_file(m.stack, m.test, repo)
     if not inside(repo, target):
         return f"測試路徑在 repo 之外：{m.test.split()[0]}"
@@ -383,11 +409,21 @@ def test_counts(stack: str, output: str) -> tuple[int, int] | None:
         if all(fields.values()):
             return int(fields["numPassedTests"].group(1)), int(fields["numFailedTests"].group(1))
         return None
+    if stack.startswith(SWIFT_PACKAGE_PREFIX):
+        summary = SWIFT_SUMMARY.search(output)
+        if summary is None:
+            return None
+        total = int(summary.group(1))
+        failed = len(SWIFT_FAILED_TEST.findall(output))
+        if summary.group(2) == "failed":
+            failed = max(failed, 1)
+        skipped = len(SWIFT_SKIPPED_TEST.findall(output))
+        return max(total - failed - skipped, 0), failed
     return None
 
 
 def is_test_command(cmd: Command) -> bool:
-    return "-json" in cmd.argv or "--reporter=json" in cmd.argv or "--test" in cmd.argv
+    return "-json" in cmd.argv or "--reporter=json" in cmd.argv or "--test" in cmd.argv or cmd.argv[:2] == ["swift", "test"]
 
 
 def vitest_report_path(cmd: Command) -> Path | None:
@@ -436,6 +472,8 @@ def run_test(cmd: Command) -> str:
     sys.stdout.write("".join("    | " + ln + "\n" for ln in out.splitlines()[-25:]))
     if has_build_error(cmd.stack, out):
         return BUILD_ERROR
+    if cmd.stack.startswith(SWIFT_PACKAGE_PREFIX) and is_test_command(cmd) and counts is None:
+        return NO_TESTS
     return "FAIL"
 
 

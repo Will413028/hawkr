@@ -8,7 +8,7 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 
 | 指令 | 內容 |
 |---|---|
-| `make -C ios check` | 驗收入口：兩份 `Package.resolved` 在版控內且一致、`swift format lint --strict`、`swift test`、App 編譯 |
+| `make -C ios check` | 驗收入口：兩份 `Package.resolved` 在版控內且一致、`swift format lint --strict`、介面文字檢查（字串不寫死中日韓文字、`xcstrings` 每個 key 有 zh-Hant 譯文）、`swift test`、App 編譯 |
 | `make -C ios generate` | 由 `api/` 重新生成 Swift |
 | `make -C ios ui-test` | XCUITest；只在 CI 跑 |
 
@@ -24,6 +24,6 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 
 - 生成的 Protobuf 型別不出 `HawkrKit` 的資料層，畫面只用 App 自己的型別。
 - 錯誤碼只讀 `response.error.code`，不讀由 HTTP 狀態推出的 `response.code`。
-- 介面文字放資源檔，程式裡不寫中文字串；只有繁中。
+- 介面文字放資源檔，程式裡不寫中文字串；只有繁中。key 用 Xcode 產生的符號（`home.title` 寫成 `.homeTitle`），不寫成字串，這樣用到不存在的 key 會編譯失敗。
 - 依賴用 exact 版本；兩份 `Package.resolved` 都進版控，不得自動更新。
 - API 位址來自 build setting `HAWKR_BASE_URL`；Debug 預設本機單體，Release 沒有預設值。

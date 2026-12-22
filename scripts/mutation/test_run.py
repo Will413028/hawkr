@@ -470,6 +470,111 @@ class ProcessTest(Base):
         self.assertEqual(run.run_test(cmd), "NO_TESTS")
 
 
+SWIFT_PASSED = """Build complete! (0.85 sec)
+\u25c7 Test run started.
+\u25c7 Suite HomeModelTests started.
+\u25c7 Test startsLoading() started.
+\u2714 Test startsLoading() passed after 0.001 seconds.
+\u2714 Suite HomeModelTests passed after 0.001 seconds.
+\u2714 Test run with 1 test in 1 suite passed after 0.001 seconds.
+"""
+SWIFT_FAILED = """\u25c7 Test run started.
+\u2718 Test startsLoading() recorded an issue at HomeModelTests.swift:18:5: Expectation failed: model.state == .empty
+\u2714 Test isEmptyWithoutCollectionBlocks() passed after 0.006 seconds.
+\u2718 Test startsLoading() failed after 0.006 seconds with 1 issue.
+\u2718 Test keepsLoadingWhenTheTaskIsCancelled() failed after 0.006 seconds with 1 issue.
+\u2718 Suite HomeModelTests failed after 0.007 seconds with 2 issues.
+\u2718 Test run with 7 tests in 1 suite failed after 0.007 seconds with 2 issues.
+"""
+SWIFT_COMPILE_FAILED = """Building for debugging...
+error: SwiftCompile normal arm64 failed with a nonzero exit code.
+/r/ios/HawkrKit/Tests/HawkrKitTests/HomeModelTests.swift:88:19: \x1b[1;31merror: \x1b[1;39mcannot convert value of type 'String' to specified type 'Int'\x1b[0;0m
+error: Build failed
+error: fatalError
+"""
+SWIFT_NO_MATCH = """Building for debugging...
+Build complete! (0.78 sec)
+warning: No matching test cases were run
+"""
+SWIFT_CRASHED = """Build complete! (1.08 sec)
+error: Process 'swiftpm-testing-helper' exited with unexpected signal code 5
+\u25c7 Test run started.
+\u25c7 Test crash() started.
+L/l.swift:1: Fatal error: Unexpectedly found nil while unwrapping an Optional value
+Note: Some test targets reported failures:
+"""
+SWIFT_SKIPPED = """\u25c7 Test run started.
+\u279c Test off() skipped: "x"
+\u2714 Test run with 1 test in 1 suite passed after 0.001 seconds.
+"""
+SWIFT_STACK = "swift-package:HawkrKit"
+
+
+class SwiftStackTest(Base):
+    def outcome(self, output, code):
+        script = f"import sys;sys.stdout.write({output!r});sys.exit({code})"
+        program = [sys.executable, "-c", script]
+        real = subprocess.Popen
+        with mock.patch.object(run.subprocess, "Popen", lambda argv, **kw: real(program, **kw)):
+            return run.run_test(run.Command(["swift", "test"], self.repo, dict(os.environ), SWIFT_STACK))
+
+    def test_commands(self):
+        repo = Path("/r")
+        flags = ["--package-path", "HawkrKit", "--scratch-path", ".build/kit", "--force-resolved-versions"]
+        selector = "Tests/HawkrKitTests/HomeModelTests.swift HomeModelTests/startsLoading"
+        test = run.build_command(SWIFT_STACK, selector, repo)
+        self.assertEqual(test.argv, ["swift", "test", *flags, "--filter", "HomeModelTests/startsLoading"])
+        self.assertEqual(test.cwd, repo / "ios")
+        build = run.build_check_command(SWIFT_STACK, selector, "ios/HawkrKit/Sources/a.swift", repo)
+        self.assertEqual(build.argv, ["swift", "build", "--build-tests", *flags])
+        self.assertEqual(build.cwd, repo / "ios")
+        self.assertEqual(run.test_file(SWIFT_STACK, selector, repo),
+                         repo / "ios/HawkrKit/Tests/HawkrKitTests/HomeModelTests.swift")
+        self.assertTrue(run.valid_stack(SWIFT_STACK))
+        self.assertFalse(run.valid_stack("swift-package:Other"))
+
+    def test_selector_needs_a_filter(self):
+        with self.assertRaises(run.ManifestError):
+            run.build_command(SWIFT_STACK, "Tests/a.swift", self.repo)
+        self.assertIsNotNone(run.check_mutant(self.mutant(stack=SWIFT_STACK, test="src.txt"), self.repo))
+
+    def test_passed_output(self):
+        self.assertEqual(self.outcome(SWIFT_PASSED, 0), run.PASS)
+
+    def test_failed_output(self):
+        self.assertEqual(self.outcome(SWIFT_FAILED, 1), "FAIL")
+        self.assertEqual(run.test_counts(SWIFT_STACK, SWIFT_FAILED), (5, 2))
+
+    def test_compile_error_output(self):
+        self.assertEqual(self.outcome(SWIFT_COMPILE_FAILED, 1), run.BUILD_ERROR)
+
+    def test_no_matching_test_output_with_exit_zero(self):
+        self.assertEqual(self.outcome(SWIFT_NO_MATCH, 0), run.NO_TESTS)
+
+    def test_skipped_test_does_not_count(self):
+        self.assertEqual(self.outcome(SWIFT_SKIPPED, 0), run.NO_TESTS)
+
+    def test_mutant_results(self):
+        passed = (SWIFT_PASSED, 0)
+        for name, after, want in (
+            ("killed", (SWIFT_FAILED, 1), run.KILLED),
+            ("survived", passed, run.SURVIVED),
+            ("build", (SWIFT_COMPILE_FAILED, 1), run.BUILD_FAILED),
+            ("no tests", (SWIFT_NO_MATCH, 0), run.ERROR),
+            ("crash", (SWIFT_CRASHED, 1), run.ERROR),
+        ):
+            with self.subTest(name):
+                outputs = iter([passed, after])
+                runner = lambda cmd: self.outcome(*next(outputs))
+                self.assertEqual(run.run_mutant(self.mutant(), self.repo, self.builder, runner), want)
+
+    def test_red_or_empty_baseline_is_error(self):
+        for output, code in ((SWIFT_FAILED, 1), (SWIFT_NO_MATCH, 0)):
+            with self.subTest(code=code):
+                runner = lambda cmd: self.outcome(output, code)
+                self.assertEqual(run.run_mutant(self.mutant(), self.repo, self.builder, runner), run.ERROR)
+
+
 class BuildCheckOutcomeTest(Base):
     def outcome(self, build_result):
         def runner(cmd):

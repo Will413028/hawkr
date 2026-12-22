@@ -7,7 +7,7 @@ struct HomeView: View {
   var body: some View {
     NavigationStack {
       content
-        .navigationTitle("home.title")
+        .navigationTitle(.homeTitle)
     }
     .task {
       await model.load()
@@ -18,18 +18,18 @@ struct HomeView: View {
   private var content: some View {
     switch model.state {
     case .loading:
-      ProgressView("home.loading")
+      ProgressView(.homeLoading)
     case .loaded(let blocks):
       List(blocks) { block in
         Text(verbatim: block.title)
       }
     case .empty:
-      ContentUnavailableView("home.empty", systemImage: "tray")
+      ContentUnavailableView(.homeEmpty, systemImage: "tray")
     case .failed:
       ContentUnavailableView {
-        Label("home.error", systemImage: "exclamationmark.triangle")
+        Label(.homeError, systemImage: "exclamationmark.triangle")
       } actions: {
-        Button("home.retry") {
+        Button(.homeRetry) {
           Task {
             await model.load()
           }

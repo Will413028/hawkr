@@ -5,6 +5,7 @@ on:
     paths: &ios_paths
       - 'ios/**'
       - 'api/**'
+      - 'scripts/check-no-comments.py'
       - '.github/workflows/ios.yml'
   push:
     branches: [main, dev]

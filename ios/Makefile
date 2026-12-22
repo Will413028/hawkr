@@ -7,12 +7,12 @@ DERIVED := .build/derived
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme Hawkr -derivedDataPath $(DERIVED) -disableAutomaticPackageResolution
 UI_TEST_DESTINATION := platform=iOS Simulator,name=iPhone 17,OS=26.5
 
-.PHONY: generate check check-resolved lint test build ui-test
+.PHONY: generate check check-resolved lint ui-text test build ui-test
 
 generate:
 	bash ../api/generate.sh buf.gen.yaml
 
-check: check-resolved lint test build
+check: check-resolved lint ui-text test build
 
 check-resolved:
 	git ls-files --error-unmatch $(KIT_RESOLVED) $(APP_RESOLVED)
@@ -29,6 +29,10 @@ check-resolved:
 
 lint:
 	find . -name '*.swift' -not -path '*/.build/*' -not -path '*/gen/*' -print0 | xargs -0 swift format lint --strict
+
+ui-text:
+	python3 -B -m unittest scripts/test_check_ui_text.py
+	python3 -B scripts/check_ui_text.py
 
 test:
 	swift test --package-path HawkrKit --scratch-path .build/kit --force-resolved-versions

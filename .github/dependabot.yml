@@ -32,6 +32,19 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  - package-ecosystem: "swift"
+    target-branch: "dev"
+    directories:
+      - "/ios"
+      - "/ios/HawkrKit"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14
+      semver-major-days: 30
+    groups:
+      swift-packages:
+        group-by: dependency-name
   - package-ecosystem: "gomod"
     target-branch: "dev"
     directory: "/backend"

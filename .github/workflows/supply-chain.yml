@@ -125,6 +125,7 @@ jobs:
               '*go.mod' '*go.sum' '*go.work' '*go.work.sum' \
               '*package.json' '*package-lock.json' '*npm-shrinkwrap.json' '*pnpm-lock.yaml' 'pnpm-workspace.yaml' \
               '*yarn.lock' '*bun.lock' '*bun.lockb' \
+              '*Package.resolved' \
               '*pubspec.yaml' '*pubspec.lock' '*Podfile.lock' '*Gemfile.lock' '*gems.locked' \
               '*pom.xml' '*gradle.lockfile' '*buildscript-gradle.lockfile' '*verification-metadata.xml' \
               '*requirements*.txt' '*poetry.lock' '*Pipfile.lock' '*pdm.lock' '*uv.lock' \
