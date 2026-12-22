@@ -4,6 +4,7 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -481,40 +482,112 @@ class BuildCheckOutcomeTest(Base):
         self.assertEqual(self.outcome(run.ERROR), run.ERROR)
         self.assertEqual(self.outcome("FAIL"), run.BUILD_FAILED)
 
-    def test_compile_reports_build_failed_and_restores(self):
-        bb = lambda stack, sel, file, repo: run.Command(["build"], repo, {})
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            result = run.execute_compile([self.mutant()], self.repo, lambda cmd: "FAIL", bb)
-        self.assertEqual(result, 1)
-        self.assertIn("BUILD_FAILED: m", out.getvalue())
-        self.assertIn("| BUILD_FAILED | m |", out.getvalue())
-        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
 
-    def test_compile_passes_without_running_tests_and_restores(self):
-        calls = []
-        bb = lambda stack, sel, file, repo: run.Command(["build"], repo, {})
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            result = run.execute_compile([self.mutant()], self.repo,
-                                         lambda cmd: calls.append(cmd.argv[0]) or "PASS", bb)
-        self.assertEqual(result, 0)
-        self.assertEqual(calls, ["build"])
-        self.assertIn("PASS: m", out.getvalue())
-        self.assertIn("1/1 編譯通過", out.getvalue())
-        self.assertNotIn("KILLED", out.getvalue())
-        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
+class CompileTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.src = self.repo / "backend/internal/x/a.go"
+        self.src.parent.mkdir(parents=True)
+        self.src.write_text("alpha beta\n", encoding="utf-8")
 
-    def test_compile_skips_stack_without_build_check(self):
-        m = self.mutant(stack="no-build")
+    def go_mutant(self, **kw):
+        return self.mutant(**{"file": "backend/internal/x/a.go", "test": "internal/x ^T$", **kw})
+
+    def compile(self, mutants, runner):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            result = run.execute_compile([m], self.repo, lambda cmd: self.fail("runner called"),
-                                         lambda *args: None)
-        self.assertEqual(result, 0)
-        self.assertIn("SKIPPED: m", out.getvalue())
-        self.assertIn("0/1 編譯通過，略過 1", out.getvalue())
-        self.assertEqual((self.repo / "src.txt").read_text(encoding="utf-8"), "alpha beta\n")
+            code = run.execute_compile(mutants, self.repo, runner)
+        self.assertEqual(self.src.read_text(encoding="utf-8"), "alpha beta\n")
+        return code, out.getvalue()
+
+    def test_broken_mutant_fails_and_is_named(self):
+        code, out = self.compile([self.go_mutant()], lambda cmd: "FAIL")
+        self.assertEqual(code, 1)
+        self.assertIn("BUILD-FAILED: m", out)
+        self.assertIn("0/1 編譯通過", out)
+
+    def test_build_sees_the_mutant_through_an_overlay_and_the_tree_stays_untouched(self):
+        seen = []
+
+        def runner(cmd):
+            overlay = json.loads(Path(cmd.argv[cmd.argv.index("-overlay") + 1]).read_text(encoding="utf-8"))
+            [(target, replacement)] = overlay["Replace"].items()
+            seen.append((target, Path(replacement).read_text(encoding="utf-8"),
+                         self.src.read_text(encoding="utf-8"), cmd.argv[-1], "integration" in cmd.argv, cmd.cwd))
+            return "PASS"
+
+        code, out = self.compile([self.go_mutant(stack="go-integration")], runner)
+        self.assertEqual(code, 0)
+        self.assertEqual(seen, [(str(self.src.resolve()), "alpha MUTATED\n", "alpha beta\n", "./internal/x/", True,
+                                 self.repo.resolve() / "backend")])
+        self.assertIn("1/1 編譯通過", out)
+
+    def test_every_mutant_is_reported_in_manifest_order(self):
+        mutants = [self.go_mutant(id=f"m{i}", new=f"N{i}") for i in range(6)]
+
+        def runner(cmd):
+            overlay = json.loads(Path(cmd.argv[cmd.argv.index("-overlay") + 1]).read_text(encoding="utf-8"))
+            text = Path(next(iter(overlay["Replace"].values()))).read_text(encoding="utf-8")
+            return "FAIL" if "N3" in text else "PASS"
+
+        code, out = self.compile(mutants, runner)
+        self.assertEqual(code, 1)
+        self.assertEqual([ln.split(":")[0] + ln.split(":")[1].split()[0] for ln in out.splitlines()
+                          if ln.startswith(("PASS:", "BUILD-FAILED:"))],
+                         ["PASSm0", "PASSm1", "PASSm2", "BUILD-FAILEDm3", "PASSm4", "PASSm5"])
+
+    def test_stale_old_is_apply_failed(self):
+        code, out = self.compile([self.go_mutant(old="gone")], lambda cmd: self.fail("runner called"))
+        self.assertEqual(code, 1)
+        self.assertIn("APPLY-FAILED: m", out)
+
+    def test_files_without_a_go_build_are_skipped(self):
+        mutants = [self.go_mutant(id="web", stack="website"), self.mutant(id="sql", file="src.txt")]
+        code, out = self.compile(mutants, lambda cmd: self.fail("runner called"))
+        self.assertEqual(code, 0)
+        self.assertIn("0/2 編譯通過，略過 2", out)
+
+    @unittest.skipUnless(shutil.which("go"), "需要 go")
+    def test_real_go_rejects_a_mutant_that_leaves_a_variable_unused(self):
+        (self.repo / "backend/go.mod").write_text("module example.com/m\n\ngo 1.21\n", encoding="utf-8")
+        self.src.write_text("package x\n\nfunc F(v int) bool {\n\tw := v + 1\n\treturn w > 1\n}\n", encoding="utf-8")
+        broken = self.go_mutant(old="w > 1", new="true")
+        fine = self.go_mutant(old="w > 1", new="w > 2")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run.execute_compile([broken], self.repo), 1)
+            self.assertEqual(run.execute_compile([fine], self.repo), 0)
+
+
+class ChangedSinceTest(Base):
+    def git(self, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+                       check=True, capture_output=True, env=env)
+
+    def entry(self, id, new="N"):
+        return dict(id=id, stack="go", file="src.txt", old="beta", new=new, test="x", why="w")
+
+    def test_only_new_and_edited_mutants_are_kept(self):
+        self.git("init", "-q")
+        old = self.manifest({"mutants": [self.entry("same"), self.entry("edited")]})
+        self.git("add", "m.json")
+        self.git("commit", "-qm", "x")
+        self.manifest({"mutants": [self.entry("same"), self.entry("edited", "M"), self.entry("added")]})
+        fresh = self.manifest({"mutants": [self.entry("other")]}, "n.json")
+        mutants = run.select([str(old), str(fresh)], None)
+        self.assertEqual([m.id for m in run.changed_since(mutants, "HEAD", self.repo)], ["edited", "added", "other"])
+
+    def test_unknown_ref_is_an_error(self):
+        self.git("init", "-q")
+        path = self.manifest({"mutants": [self.entry("a")]})
+        with self.assertRaises(run.ManifestError):
+            run.changed_since(run.select([str(path)], None), "no-such-ref", self.repo)
+
+    def test_nothing_changed_is_success(self):
+        path = self.manifest({"mutants": [self.entry("a")]})
+        with mock.patch.object(run, "changed_since", return_value=[]):
+            self.assertEqual(run.main(["--compile", "--changed-since", "HEAD", str(path)]), 0)
 
 
 class AtlasSumTest(Base):

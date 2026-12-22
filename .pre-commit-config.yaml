@@ -28,6 +28,13 @@ repos:
         stages: [pre-push]
         pass_filenames: false
         always_run: true
+      - id: mutation-compile-pre-push
+        name: 改到的 mutant 編譯得過
+        entry: bash scripts/pre-push-mutation-compile.sh
+        language: system
+        stages: [pre-push]
+        files: ^mutation/[^/]+\.json$
+        require_serial: true
       - id: no-comments
         name: 不寫註解（TS／JS 以外的語言與設定檔）
         entry: python3 scripts/check-no-comments.py
