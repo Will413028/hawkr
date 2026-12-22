@@ -1,0 +1,105 @@
+app,screen,去向
+buyer,buyer-app/lib/core/routing/floating_detail_page.dart,不做：Flutter 版面元件
+buyer,buyer-app/lib/features/address/presentation/address_management_screen.dart,延後：購物車與結帳階段
+buyer,buyer-app/lib/features/ai_assistant/presentation/ai_assistant_screen.dart,延後：採購助手階段
+buyer,buyer-app/lib/features/app_update/presentation/force_update_screen.dart,延後：第一次 TestFlight 之前
+buyer,buyer-app/lib/features/auth/presentation/account_restricted_screen.dart,本階段步驟 6
+buyer,buyer-app/lib/features/auth/presentation/auth_screen.dart,本階段步驟 6
+buyer,buyer-app/lib/features/cart/presentation/cart_screen.dart,延後：購物車與結帳階段
+buyer,buyer-app/lib/features/cart/presentation/store_map_webview_screen.dart,不做：超商取貨地圖，寄送改為賣家自寄（ADR 2026-11-15-fulfillment-seller-managed-shipping）
+buyer,buyer-app/lib/features/cart/presentation/store_pickup_form_screen.dart,不做：超商取貨表單，寄送改為賣家自寄（ADR 2026-11-15-fulfillment-seller-managed-shipping）
+buyer,buyer-app/lib/features/category/presentation/category_landing_screen.dart,本階段步驟 7
+buyer,buyer-app/lib/features/category/presentation/category_screen.dart,本階段步驟 7
+buyer,buyer-app/lib/features/chat/presentation/chat_list_screen.dart,延後：聊天與通知階段
+buyer,buyer-app/lib/features/chat/presentation/chat_thread_screen.dart,延後：聊天與通知階段
+buyer,buyer-app/lib/features/home/presentation/home_screen.dart,本階段步驟 7
+buyer,buyer-app/lib/features/home/presentation/main_navigation_screen.dart,本階段步驟 7
+buyer,buyer-app/lib/features/member_card/presentation/spending_records_screen.dart,延後：帳號階段
+buyer,buyer-app/lib/features/moderation/presentation/blocked_users_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/moderation/presentation/my_reports_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/moderation/presentation/store_report_detail_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/moderation/presentation/store_report_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/moderation/presentation/store_report_supplement_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/notification/presentation/notification_settings_screen.dart,延後：聊天與通知階段
+buyer,buyer-app/lib/features/notification/presentation/notifications_screen.dart,延後：聊天與通知階段
+buyer,buyer-app/lib/features/order/presentation/after_widgets/after_sale_detail_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/after_widgets/after_sale_list_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/after_widgets/after_sale_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/after_widgets/after_sale_view_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/after_widgets/arbitration_view_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/after_widgets/submit_appeal_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/order_detail_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/order/presentation/order_list_screen.dart,延後：訂單階段；售後畫面等 B8 步驟 11
+buyer,buyer-app/lib/features/product/presentation/merchant_item_detail_screen.dart,本階段步驟 8
+buyer,buyer-app/lib/features/product/presentation/search_results_screen.dart,本階段步驟 7
+buyer,buyer-app/lib/features/product/presentation/search_screen.dart,本階段步驟 7
+buyer,buyer-app/lib/features/review/presentation/order_review_screen.dart,延後：訂單階段
+buyer,buyer-app/lib/features/review/presentation/product_reviews_screen.dart,延後：訂單階段
+buyer,buyer-app/lib/features/review/presentation/rate_screen.dart,延後：訂單階段
+buyer,buyer-app/lib/features/seller/presentation/merchant_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/settings/presentation/my_subscription_screen.dart,延後：帳號階段
+buyer,buyer-app/lib/features/settings/presentation/profile_edit_screen.dart,延後：帳號階段
+buyer,buyer-app/lib/features/settings/presentation/settings_screen.dart,延後：帳號階段
+buyer,buyer-app/lib/features/social/presentation/merchant_posts_feed_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/social/presentation/post_detail_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/wallet/presentation/spending_history_screen.dart,延後：帳號階段
+buyer,buyer-app/lib/features/wallet/presentation/wallet_screen.dart,延後：帳號階段
+seller,seller-app/lib/features/app_update/presentation/force_update_screen.dart,不做：與買家合併成一個版本門檻
+seller,seller-app/lib/features/auth/presentation/auth_screen.dart,不做：買賣合一，共用步驟 6 的登入
+seller,seller-app/lib/features/auth/presentation/welcome_screen.dart,不做：買賣合一，共用步驟 6 的登入
+seller,seller-app/lib/features/chat/presentation/chat_list_screen.dart,延後：聊天與通知階段
+seller,seller-app/lib/features/chat/presentation/chat_thread_screen.dart,延後：聊天與通知階段
+seller,seller-app/lib/features/coupon/presentation/add_coupon_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/coupon/presentation/coupon_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/coupon/presentation/coupon_editor_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/customer/presentation/customer_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/customer/presentation/customer_management_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/customer/presentation/customer_order_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/customer/presentation/customer_orders_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/customer/presentation/subscriber_list_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/dashboard/presentation/dashboard_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/notification/presentation/notification_settings_screen.dart,延後：聊天與通知階段
+seller,seller-app/lib/features/notification/presentation/notifications_screen.dart,延後：聊天與通知階段
+seller,seller-app/lib/features/order/presentation/after_sales_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/logistics_tracking_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/order_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/order_details_receipts_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/order_list_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/order_payment_details_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/order_receipts_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/pdf_preview_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/order/presentation/shared_order_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/photo_editor/presentation/image_editor_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/post/presentation/page_home_feed_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/post/presentation/page_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/post/presentation/post_compose_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/post/presentation/post_edit_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/post/presentation/post_media_picker_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/procurement/presentation/seller_publication_list_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/procurement/presentation/seller_quote_form_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_preview_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_reviews_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_setup_image_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_setup_info_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_setup_media_picker_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_setup_picker/product_setup_picker_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/product/presentation/product_setup_spec_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/report/presentation/block_list_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/account_restricted_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/profile_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_appeal_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_certification_upload_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_info_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_inquiries_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_inquiry_detail_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_inquiry_reply_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_measure_request_form_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/seller_photo_tools_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/store_unavailable_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/seller/presentation/suspension_notice_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/settings/presentation/help_center_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/settings/presentation/shipping_settings/shipping_settings_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/settings/presentation/store_map_webview_screen.dart,不做：超商取貨地圖，寄送改為賣家自寄（ADR 2026-11-15-fulfillment-seller-managed-shipping）
+seller,seller-app/lib/features/shipment_anomaly/presentation/shipment_anomaly_dashboard_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/features/wallet/presentation/wallet_screen.dart,延後：賣家中心階段
+seller,seller-app/lib/shared/widgets/hk_adaptive_page.dart,不做：Flutter 版面元件
