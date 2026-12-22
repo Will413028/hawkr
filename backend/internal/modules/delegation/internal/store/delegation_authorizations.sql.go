@@ -255,14 +255,13 @@ WHERE target_store_id = $1
   AND ($2::timestamptz IS NULL
        OR (created_at, id) < ($2::timestamptz, $3::uuid))
 ORDER BY created_at DESC, id DESC
-LIMIT $5 OFFSET $4
+LIMIT $4
 `
 
 type ListDelegationAuthorizationAuditLogsParams struct {
 	TargetStoreID  int64
 	AfterCreatedAt *time.Time
 	AfterID        pgtype.UUID
-	RowOffset      int32
 	RowLimit       int32
 }
 
@@ -271,7 +270,6 @@ func (q *Queries) ListDelegationAuthorizationAuditLogs(ctx context.Context, arg 
 		arg.TargetStoreID,
 		arg.AfterCreatedAt,
 		arg.AfterID,
-		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -322,7 +320,7 @@ WHERE a.target_store_id IS NOT NULL
   AND ($4::timestamptz IS NULL
        OR (a.created_at, a.id) < ($4::timestamptz, $5::uuid))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $7 OFFSET $6
+LIMIT $6
 `
 
 type ListDelegationAuthorizationsParams struct {
@@ -331,7 +329,6 @@ type ListDelegationAuthorizationsParams struct {
 	Now            time.Time
 	AfterCreatedAt *time.Time
 	AfterID        pgtype.UUID
-	RowOffset      int32
 	RowLimit       int32
 }
 
@@ -342,7 +339,6 @@ func (q *Queries) ListDelegationAuthorizations(ctx context.Context, arg ListDele
 		arg.Now,
 		arg.AfterCreatedAt,
 		arg.AfterID,
-		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {

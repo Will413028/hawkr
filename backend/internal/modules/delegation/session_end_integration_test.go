@@ -322,3 +322,45 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 		t.Fatalf("新到舊、不重不漏：%v，要 %v 反序", got, ids)
 	}
 }
+
+func TestEndingASessionKeepsItsExpiry(t *testing.T) {
+	for name, end := range map[string]func(*fixture, context.Context, issuedSession) error{
+		"sign-out": func(f *fixture, ctx context.Context, s issuedSession) error {
+			return f.m.EndDelegationsOfAdmin(ctx, s.Session.Actor.AdminID)
+		},
+		"store unavailable": func(f *fixture, ctx context.Context, s issuedSession) error {
+			return f.db.InTx(ctx, func(ctx context.Context) error {
+				return f.m.OnStoreSuspended(ctx, seller.StoreSuspended{StoreID: s.Session.Target.StoreID})
+			})
+		},
+		"own end": func(f *fixture, ctx context.Context, s issuedSession) error {
+			return f.end(ctx, s)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			f := setup(t)
+			admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+			f.grant(t, admin, testStore)
+			s := f.start(t, startInput(admin, testStore, "ik-1"))
+			f.now = f.now.Add(time.Minute)
+
+			if err := end(f, ctx, s); err != nil {
+				t.Fatal(err)
+			}
+			got, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Session.ExpiresAt.Equal(s.Session.ExpiresAt) {
+				t.Fatalf("結束不改到期時間：%v，原值 %v", got.Session.ExpiresAt, s.Session.ExpiresAt)
+			}
+			if got.Session.Status == model.DelegationActive || got.Session.EndedAt == nil {
+				t.Fatalf("結束後 = %+v", got.Session)
+			}
+			if again := f.start(t, startInput(admin, testStore, "ik-2")); again.Session.ID == s.Session.ID {
+				t.Fatal("要建立新的 session")
+			}
+		})
+	}
+}

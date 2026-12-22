@@ -29,20 +29,13 @@ test("sessionId 與撤銷理由的值域與後端一致", () => {
 	assert.equal(isDelegatedRevokeReason("含\u0007控制字元"), false);
 });
 
-test("案件編號是否必填只由被選中的原因決定，不看 preflight 的整體欄位", async () => {
+test("沒有案件編號就不送出開始代行", async () => {
 	const dialog = await readFile(
 		"src/features/delegated-operations/components/OperationPreflightDialog.tsx",
 		"utf8",
 	);
-	assert.match(dialog, /selectedReason\?\.caseReferenceRequired === true/u);
-	for (const line of dialog.split("\n")) {
-		if (!/caseReferenceRequired/u.test(line)) continue;
-		assert.doesNotMatch(
-			line,
-			/preflight[?.]*\.caseReferenceRequired/u,
-			`preflight 的整體欄位不得參與必填判定：${line.trim()}`,
-		);
-	}
+	assert.match(dialog, /if \(!caseReference\.trim\(\)\) \{/u);
+	assert.doesNotMatch(dialog, /案件編號可選填|（選填）/u);
 });
 
 test("操作類型的分組涵蓋每一個動作各一次，且其他類放在最後", () => {

@@ -67,15 +67,12 @@ func TestReasons(t *testing.T) {
 		t.Fatalf("選項 = %+v", opts)
 	}
 	for _, o := range opts {
-		if !o.CaseReferenceRequired || o.Code.Label() != o.Label || !o.Code.CaseReferenceRequired() {
+		if o.Code.Label() != o.Label {
 			t.Errorf("%+v", o)
 		}
 	}
-	if r := DelegationReason("seller_request"); r.Label() != "" || !r.CaseReferenceRequired() {
+	if r := DelegationReason("seller_request"); r.Label() != "" {
 		t.Fatal("不認得的理由")
-	}
-	if !AnyCaseReferenceRequired() {
-		t.Fatal("AnyCaseReferenceRequired")
 	}
 }
 
@@ -96,13 +93,10 @@ func TestValidateCaseReference(t *testing.T) {
 
 func TestPagingIsValidatedNotClamped(t *testing.T) {
 	p, err := DelegationPaging{}.Normalize()
-	if err != nil || p.Page != 1 || p.PageSize != 20 || p.Offset() != 0 {
+	if err != nil || p.PageSize != 20 || p.Limit() != 21 {
 		t.Fatalf("預設 = %+v, %v", p, err)
 	}
-	if p, _ := (DelegationPaging{Page: 3, PageSize: 50}).Normalize(); p.Offset() != 100 {
-		t.Fatalf("Offset = %d", p.Offset())
-	}
-	for _, bad := range []DelegationPaging{{Page: -1}, {PageSize: 51}, {PageSize: -1}} {
+	for _, bad := range []DelegationPaging{{PageSize: 51}, {PageSize: -1}} {
 		if _, err := bad.Normalize(); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%+v 應該是 9260", bad)
 		}

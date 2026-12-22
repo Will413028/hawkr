@@ -22,7 +22,6 @@ type DelegationSession struct {
 	Actor         DelegationActor
 	Target        DelegationTarget
 	Reason        DelegationReason
-	ReasonLabel   string
 	CaseReference string
 	Capabilities  []Capability
 	IssuedAt      time.Time
@@ -53,14 +52,13 @@ type DelegationPreflight struct {
 	Denial      DelegationDenial
 	DeniedLabel string
 
-	Target                DelegationTarget
-	TargetKnown           bool
-	Actor                 DelegationActor
-	ReasonOptions         []DelegationReasonOption
-	Capabilities          []Capability
-	TTL                   time.Duration
-	IdleTimeout           time.Duration
-	CaseReferenceRequired bool
+	Target        DelegationTarget
+	TargetKnown   bool
+	Actor         DelegationActor
+	ReasonOptions []DelegationReasonOption
+	Capabilities  []Capability
+	TTL           time.Duration
+	IdleTimeout   time.Duration
 }
 
 type StartDelegationInput struct {

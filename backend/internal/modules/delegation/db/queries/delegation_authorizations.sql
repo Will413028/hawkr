@@ -27,7 +27,7 @@ WHERE a.target_store_id IS NOT NULL
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
        OR (a.created_at, a.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationAuthorizations :one
 SELECT count(*) FROM delegation.seller_delegation_authorizations a
@@ -105,7 +105,7 @@ WHERE target_store_id = sqlc.arg(target_store_id)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
        OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationAuthorizationAuditLogs :one
 SELECT count(*) FROM delegation.delegation_authorization_audit_logs WHERE target_store_id = $1;

@@ -30,7 +30,6 @@ type finishInput struct {
 	ActorAdminID *int64
 	StoreID      *int64
 	Revoke       *revocation
-	Clamp        bool
 }
 
 func endReasonOf(s *string) model.EndReason {
@@ -61,7 +60,7 @@ func (m *Module) finish(ctx context.Context, in finishInput) ([]store.Delegation
 		q := m.q(ctx)
 		p := store.FinishDelegationSessionsParams{
 			Scope: string(in.Scope), IdleSeconds: int32(model.DelegationIdleTimeout / time.Second), //nolint:gosec // 900
-			Now: now, IdleSince: model.IdleSince(now), EndReason: string(in.Reason), Clamp: in.Clamp,
+			Now: now, IdleSince: model.IdleSince(now), EndReason: string(in.Reason),
 			ID: in.ID, ActorAdminID: in.ActorAdminID, TargetStoreID: in.StoreID,
 		}
 		if in.Revoke != nil {

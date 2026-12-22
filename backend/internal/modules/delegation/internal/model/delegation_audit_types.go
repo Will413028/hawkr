@@ -162,7 +162,6 @@ type AuditLog struct {
 	ResourceName *string
 	Result       AuditResult
 	ReasonCode   string
-	ReasonLabel  string
 
 	FailureReason *string
 	CaseReference string

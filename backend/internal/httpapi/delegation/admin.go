@@ -87,7 +87,7 @@ func paging(scope, token string, size int32, numericID bool) (moddelegation.Dele
 	if size < 0 {
 		return moddelegation.DelegationPaging{}, rpc.RequiredField("page_size", "page_size must not be negative")
 	}
-	p := moddelegation.DelegationPaging{Page: 1, PageSize: min(size, maxPageSize)}
+	p := moddelegation.DelegationPaging{PageSize: min(size, maxPageSize)}
 	c, err := rpc.ValidCursor[pageCursor](scope, token)
 	if err != nil {
 		return p, err
@@ -225,20 +225,19 @@ func (h *Admin) PreflightDelegation(ctx context.Context, req *connect.Request[ad
 		return nil, err
 	}
 	out := &adminpb.PreflightDelegationResponse{
-		Allowed:               res.Allowed,
-		Actor:                 actorPB(res.Actor),
-		Capabilities:          capabilitiesToProto(res.Capabilities),
-		TtlSeconds:            int32(res.TTL.Seconds()),
-		IdleSeconds:           int32(res.IdleTimeout.Seconds()),
-		CaseReferenceRequired: res.CaseReferenceRequired,
-		Target:                &adminpb.Target{StoreId: rpc.FormatID(res.Target.StoreID)},
+		Allowed:      res.Allowed,
+		Actor:        actorPB(res.Actor),
+		Capabilities: capabilitiesToProto(res.Capabilities),
+		TtlSeconds:   int32(res.TTL.Seconds()),
+		IdleSeconds:  int32(res.IdleTimeout.Seconds()),
+		Target:       &adminpb.Target{StoreId: rpc.FormatID(res.Target.StoreID)},
 	}
 	if res.TargetKnown {
 		out.Target = targetPB(res.Target)
 	}
 	for _, o := range res.ReasonOptions {
 		out.ReasonOptions = append(out.ReasonOptions, &adminpb.ReasonOption{
-			Reason: rpc.EnumToProto[dpb.DelegationReason](o.Code), CaseReferenceRequired: o.CaseReferenceRequired,
+			Reason: rpc.EnumToProto[dpb.DelegationReason](o.Code),
 		})
 	}
 	if !res.Allowed {

@@ -458,7 +458,7 @@ func (q *Queries) ListDelegationAuditLogItems(ctx context.Context, auditLogID uu
 }
 
 const listDelegationAuditLogs = `-- name: ListDelegationAuditLogs :many
-SELECT a.id, a.session_id, a.actor_admin_id, a.actor_display_name, a.target_store_id, a.target_seller_account_id, a.target_store_name, a.origin, a.capability, a.action, a.resource_type, a.resource_id, a.resource_name, a.result, a.failure_reason, a.request_id, a.correlation_id, a.payload_hash, a.changed_fields, a.resource_version_before, a.resource_version_after, a.user_agent, a.risk_level, a.created_at, a.confirmed_at, s.reason_code, s.reason_label, s.case_reference
+SELECT a.id, a.session_id, a.actor_admin_id, a.actor_display_name, a.target_store_id, a.target_seller_account_id, a.target_store_name, a.origin, a.capability, a.action, a.resource_type, a.resource_id, a.resource_name, a.result, a.failure_reason, a.request_id, a.correlation_id, a.payload_hash, a.changed_fields, a.resource_version_before, a.resource_version_after, a.user_agent, a.risk_level, a.created_at, a.confirmed_at, s.reason_code, s.case_reference
 FROM delegation.admin_operation_audit_logs AS a
 JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
 WHERE ($1::bigint IS NULL OR a.session_id = $1::bigint)
@@ -473,7 +473,7 @@ WHERE ($1::bigint IS NULL OR a.session_id = $1::bigint)
   AND ($9::timestamptz IS NULL
        OR (a.created_at, a.id) < ($9::timestamptz, $10::uuid))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $12 OFFSET $11
+LIMIT $11
 `
 
 type ListDelegationAuditLogsParams struct {
@@ -487,14 +487,12 @@ type ListDelegationAuditLogsParams struct {
 	DateTo         *time.Time
 	AfterCreatedAt *time.Time
 	AfterID        pgtype.UUID
-	RowOffset      int32
 	RowLimit       int32
 }
 
 type ListDelegationAuditLogsRow struct {
 	DelegationAdminOperationAuditLog DelegationAdminOperationAuditLog
 	ReasonCode                       string
-	ReasonLabel                      string
 	CaseReference                    string
 }
 
@@ -510,7 +508,6 @@ func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegatio
 		arg.DateTo,
 		arg.AfterCreatedAt,
 		arg.AfterID,
-		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -547,7 +544,6 @@ func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegatio
 			&i.DelegationAdminOperationAuditLog.CreatedAt,
 			&i.DelegationAdminOperationAuditLog.ConfirmedAt,
 			&i.ReasonCode,
-			&i.ReasonLabel,
 			&i.CaseReference,
 		); err != nil {
 			return nil, err

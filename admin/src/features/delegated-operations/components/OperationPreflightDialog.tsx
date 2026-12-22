@@ -95,7 +95,6 @@ export default function OperationPreflightDialog({
 	const selectedReason = preflight?.reasonOptions.find(
 		(option) => option.reason === reason,
 	);
-	const caseRequired = selectedReason?.caseReferenceRequired === true;
 	const readCapabilities =
 		preflight?.capabilities.filter((capability) =>
 			READ_CAPABILITIES.has(capability),
@@ -119,7 +118,7 @@ export default function OperationPreflightDialog({
 			setValidationError("請選擇代行原因。");
 			return;
 		}
-		if (caseRequired && !caseReference.trim()) {
+		if (!caseReference.trim()) {
 			setValidationError("請填寫可追溯的案件編號或工單編號。");
 			return;
 		}
@@ -259,11 +258,7 @@ export default function OperationPreflightDialog({
 									/>
 									<span>
 										<strong>{reasonText(option.reason)}</strong>
-										<small>
-											{option.caseReferenceRequired
-												? "需綁定案件或工單編號"
-												: "案件編號可選填"}
-										</small>
+										<small>需綁定案件或工單編號</small>
 									</span>
 								</label>
 							))}
@@ -273,7 +268,7 @@ export default function OperationPreflightDialog({
 					<div className="adm-operation-field adm-operation-field--wide">
 						<label htmlFor="adm-operation-case">
 							案件或工單編號
-							{selectedReason ? (caseRequired ? "（必填）" : "（選填）") : ""}
+							{selectedReason ? "（必填）" : ""}
 						</label>
 						<input
 							id="adm-operation-case"
@@ -287,7 +282,7 @@ export default function OperationPreflightDialog({
 							}}
 							placeholder="例如 CS-20260806-001"
 							maxLength={200}
-							required={caseRequired}
+							required={Boolean(selectedReason)}
 							autoComplete="off"
 						/>
 						<span className="adm-operation-field-note">

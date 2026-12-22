@@ -374,10 +374,10 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	}
 	_, err = f.db.Pool().Exec(ctx, `INSERT INTO delegation.delegated_operation_sessions (
 		display_code, actor_admin_id, actor_display_name, target_store_id,
-		target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities,
+		target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
 	) VALUES ('OPS-0000000000001', $1, 'ops', 1, 2, 'store',
-		'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['PRODUCTS_READ'],
+		'SELLER_REQUEST', 'HK-2026-0001', ARRAY['PRODUCTS_READ'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
 		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test')`, adminID)
 	if err != nil {
@@ -399,13 +399,13 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	}
 	var status string
 	var reason *string
-	var ended, clamped bool
-	if err := f.db.Pool().QueryRow(ctx, `SELECT status, revoke_reason, ended_at IS NOT NULL, expires_at < issued_at + interval '30 minutes'
-		FROM delegation.delegated_operation_sessions WHERE actor_admin_id = $1`, adminID).Scan(&status, &reason, &ended, &clamped); err != nil {
+	var ended, expiryKept bool
+	if err := f.db.Pool().QueryRow(ctx, `SELECT status, revoke_reason, ended_at IS NOT NULL, expires_at = issued_at + interval '30 minutes'
+		FROM delegation.delegated_operation_sessions WHERE actor_admin_id = $1`, adminID).Scan(&status, &reason, &ended, &expiryKept); err != nil {
 		t.Fatal(err)
 	}
-	if status != "ACTIVE" || reason != nil || !ended || !clamped {
-		t.Fatalf("登出後代行是結束（有 ended_at、expires_at 被夾短），不是撤銷：status=%s reason=%v ended=%v clamped=%v", status, reason, ended, clamped)
+	if status != "ACTIVE" || reason != nil || !ended || !expiryKept {
+		t.Fatalf("登出後代行是結束（有 ended_at、expires_at 保留原值），不是撤銷：status=%s reason=%v ended=%v expiryKept=%v", status, reason, ended, expiryKept)
 	}
 }
 

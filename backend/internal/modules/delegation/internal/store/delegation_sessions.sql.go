@@ -122,27 +122,22 @@ SET ended_at = CASE
             THEN CASE WHEN expires_at <= $4::timestamptz THEN 'EXPIRED' ELSE 'IDLE_EXPIRED' END
         ELSE $5::text
     END,
-    expires_at = CASE
-        WHEN $6::boolean
-            THEN GREATEST(issued_at + INTERVAL '1 second', LEAST(expires_at, date_trunc('second', $4::timestamptz)))
-        ELSE expires_at
-    END,
     status = CASE WHEN $3::boolean THEN 'REVOKED' ELSE status END,
     revoked_at = CASE WHEN $3::boolean THEN date_trunc('second', $4::timestamptz) ELSE revoked_at END,
-    revoked_by_admin_id = CASE WHEN $3::boolean THEN $7::bigint ELSE revoked_by_admin_id END,
-    revoke_reason = CASE WHEN $3::boolean THEN $8::text ELSE revoke_reason END,
+    revoked_by_admin_id = CASE WHEN $3::boolean THEN $6::bigint ELSE revoked_by_admin_id END,
+    revoke_reason = CASE WHEN $3::boolean THEN $7::text ELSE revoke_reason END,
     revision = revision + 1,
     updated_at = $4::timestamptz
 WHERE status = 'ACTIVE' AND ended_at IS NULL
-  AND ($9::bigint IS NULL OR id = $9::bigint)
-  AND ($10::bigint IS NULL OR actor_admin_id = $10::bigint)
-  AND ($11::bigint IS NULL OR target_store_id = $11::bigint)
+  AND ($8::bigint IS NULL OR id = $8::bigint)
+  AND ($9::bigint IS NULL OR actor_admin_id = $9::bigint)
+  AND ($10::bigint IS NULL OR target_store_id = $10::bigint)
   AND CASE $1::text
-        WHEN 'LIVE' THEN $4::timestamptz < expires_at AND last_active_at > $12::timestamptz
-        WHEN 'STALE' THEN expires_at <= $4::timestamptz OR last_active_at <= $12::timestamptz
+        WHEN 'LIVE' THEN $4::timestamptz < expires_at AND last_active_at > $11::timestamptz
+        WHEN 'STALE' THEN expires_at <= $4::timestamptz OR last_active_at <= $11::timestamptz
         ELSE TRUE
       END
-RETURNING id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
+RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
 `
 
 type FinishDelegationSessionsParams struct {
@@ -151,7 +146,6 @@ type FinishDelegationSessionsParams struct {
 	Revoke           bool
 	Now              time.Time
 	EndReason        string
-	Clamp            bool
 	RevokedByAdminID *int64
 	RevokeReason     *string
 	ID               *int64
@@ -167,7 +161,6 @@ func (q *Queries) FinishDelegationSessions(ctx context.Context, arg FinishDelega
 		arg.Revoke,
 		arg.Now,
 		arg.EndReason,
-		arg.Clamp,
 		arg.RevokedByAdminID,
 		arg.RevokeReason,
 		arg.ID,
@@ -185,16 +178,12 @@ func (q *Queries) FinishDelegationSessions(ctx context.Context, arg FinishDelega
 		if err := rows.Scan(
 			&i.ID,
 			&i.DisplayCode,
-			&i.CredentialHash,
-			&i.HandoffCodeHash,
-			&i.HandoffExpiresAt,
 			&i.ActorAdminID,
 			&i.ActorDisplayName,
 			&i.TargetStoreID,
 			&i.TargetSellerAccountID,
 			&i.TargetStoreName,
 			&i.ReasonCode,
-			&i.ReasonLabel,
 			&i.CaseReference,
 			&i.Capabilities,
 			&i.IssuedAt,
@@ -224,7 +213,7 @@ func (q *Queries) FinishDelegationSessions(ctx context.Context, arg FinishDelega
 }
 
 const getActiveDelegationSessionOfActor = `-- name: GetActiveDelegationSessionOfActor :one
-SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
+SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
 WHERE actor_admin_id = $1
   AND status = 'ACTIVE' AND ended_at IS NULL
   AND $2::timestamptz < expires_at
@@ -243,16 +232,12 @@ func (q *Queries) GetActiveDelegationSessionOfActor(ctx context.Context, arg Get
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,
@@ -275,7 +260,7 @@ func (q *Queries) GetActiveDelegationSessionOfActor(ctx context.Context, arg Get
 }
 
 const getActiveDelegationSessionOfStore = `-- name: GetActiveDelegationSessionOfStore :one
-SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
+SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
 WHERE target_store_id = $1
   AND status = 'ACTIVE' AND ended_at IS NULL
   AND $2::timestamptz < expires_at
@@ -294,16 +279,12 @@ func (q *Queries) GetActiveDelegationSessionOfStore(ctx context.Context, arg Get
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,
@@ -326,7 +307,7 @@ func (q *Queries) GetActiveDelegationSessionOfStore(ctx context.Context, arg Get
 }
 
 const getDelegationSession = `-- name: GetDelegationSession :one
-SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions WHERE id = $1
+SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions WHERE id = $1
 `
 
 func (q *Queries) GetDelegationSession(ctx context.Context, id int64) (DelegationDelegatedOperationSession, error) {
@@ -335,16 +316,12 @@ func (q *Queries) GetDelegationSession(ctx context.Context, id int64) (Delegatio
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,
@@ -367,7 +344,7 @@ func (q *Queries) GetDelegationSession(ctx context.Context, id int64) (Delegatio
 }
 
 const getOwnDelegationSession = `-- name: GetOwnDelegationSession :one
-SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
+SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
 WHERE id = $1 AND actor_admin_id = $2
 `
 
@@ -382,16 +359,12 @@ func (q *Queries) GetOwnDelegationSession(ctx context.Context, arg GetOwnDelegat
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,
@@ -414,7 +387,7 @@ func (q *Queries) GetOwnDelegationSession(ctx context.Context, arg GetOwnDelegat
 }
 
 const getStoreDelegationSession = `-- name: GetStoreDelegationSession :one
-SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
+SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
 WHERE id = $1 AND target_store_id = $2
 `
 
@@ -429,16 +402,12 @@ func (q *Queries) GetStoreDelegationSession(ctx context.Context, arg GetStoreDel
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,
@@ -464,7 +433,7 @@ const insertDelegationSession = `-- name: InsertDelegationSession :one
 INSERT INTO delegation.delegated_operation_sessions (
     display_code,
     actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
-    reason_code, reason_label, case_reference, capabilities,
+    reason_code, case_reference, capabilities,
     issued_at, expires_at, last_active_at, status,
     create_request_id, create_correlation_id, create_user_agent,
     created_at, updated_at
@@ -472,13 +441,13 @@ INSERT INTO delegation.delegated_operation_sessions (
     $1,
     $2, $3, $4,
     $5, $6,
-    $7, $8, $9, $10::text[],
-    $11::timestamptz, $12::timestamptz, $11::timestamptz, 'ACTIVE',
-    $13, $14,
-    $15, $16::timestamptz, $16::timestamptz
+    $7, $8, $9::text[],
+    $10::timestamptz, $11::timestamptz, $10::timestamptz, 'ACTIVE',
+    $12, $13,
+    $14, $15::timestamptz, $15::timestamptz
 )
 ON CONFLICT DO NOTHING
-RETURNING id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
+RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
 `
 
 type InsertDelegationSessionParams struct {
@@ -489,7 +458,6 @@ type InsertDelegationSessionParams struct {
 	TargetSellerAccountID int64
 	TargetStoreName       string
 	ReasonCode            string
-	ReasonLabel           string
 	CaseReference         string
 	Capabilities          []string
 	IssuedAt              time.Time
@@ -509,7 +477,6 @@ func (q *Queries) InsertDelegationSession(ctx context.Context, arg InsertDelegat
 		arg.TargetSellerAccountID,
 		arg.TargetStoreName,
 		arg.ReasonCode,
-		arg.ReasonLabel,
 		arg.CaseReference,
 		arg.Capabilities,
 		arg.IssuedAt,
@@ -523,16 +490,12 @@ func (q *Queries) InsertDelegationSession(ctx context.Context, arg InsertDelegat
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,
@@ -555,7 +518,7 @@ func (q *Queries) InsertDelegationSession(ctx context.Context, arg InsertDelegat
 }
 
 const listDelegationSessions = `-- name: ListDelegationSessions :many
-SELECT s.id, s.display_code, s.credential_hash, s.handoff_code_hash, s.handoff_expires_at, s.actor_admin_id, s.actor_display_name, s.target_store_id, s.target_seller_account_id, s.target_store_name, s.reason_code, s.reason_label, s.case_reference, s.capabilities, s.issued_at, s.expires_at, s.last_active_at, s.ended_at, s.end_reason, s.revoked_at, s.revoked_by_admin_id, s.revoke_reason, s.status, s.revision, s.create_request_id, s.create_correlation_id, s.create_user_agent, s.created_at, s.updated_at
+SELECT s.id, s.display_code, s.actor_admin_id, s.actor_display_name, s.target_store_id, s.target_seller_account_id, s.target_store_name, s.reason_code, s.case_reference, s.capabilities, s.issued_at, s.expires_at, s.last_active_at, s.ended_at, s.end_reason, s.revoked_at, s.revoked_by_admin_id, s.revoke_reason, s.status, s.revision, s.create_request_id, s.create_correlation_id, s.create_user_agent, s.created_at, s.updated_at
 FROM delegation.delegated_operation_sessions s
 WHERE ($1::bigint IS NULL OR s.actor_admin_id = $1::bigint)
   AND ($2::bigint IS NULL OR s.target_store_id = $2::bigint)
@@ -565,7 +528,7 @@ WHERE ($1::bigint IS NULL OR s.actor_admin_id = $1::bigint)
   AND ($6::timestamptz IS NULL
        OR (s.created_at, s.id) < ($6::timestamptz, $7::bigint))
 ORDER BY s.created_at DESC, s.id DESC
-LIMIT $9 OFFSET $8
+LIMIT $8
 `
 
 type ListDelegationSessionsParams struct {
@@ -576,7 +539,6 @@ type ListDelegationSessionsParams struct {
 	DateTo         *time.Time
 	AfterCreatedAt *time.Time
 	AfterID        *int64
-	RowOffset      int32
 	RowLimit       int32
 }
 
@@ -589,7 +551,6 @@ func (q *Queries) ListDelegationSessions(ctx context.Context, arg ListDelegation
 		arg.DateTo,
 		arg.AfterCreatedAt,
 		arg.AfterID,
-		arg.RowOffset,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -602,16 +563,12 @@ func (q *Queries) ListDelegationSessions(ctx context.Context, arg ListDelegation
 		if err := rows.Scan(
 			&i.ID,
 			&i.DisplayCode,
-			&i.CredentialHash,
-			&i.HandoffCodeHash,
-			&i.HandoffExpiresAt,
 			&i.ActorAdminID,
 			&i.ActorDisplayName,
 			&i.TargetStoreID,
 			&i.TargetSellerAccountID,
 			&i.TargetStoreName,
 			&i.ReasonCode,
-			&i.ReasonLabel,
 			&i.CaseReference,
 			&i.Capabilities,
 			&i.IssuedAt,
@@ -641,7 +598,7 @@ func (q *Queries) ListDelegationSessions(ctx context.Context, arg ListDelegation
 }
 
 const listStoreDelegationSessions = `-- name: ListStoreDelegationSessions :many
-SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
+SELECT id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
 WHERE target_store_id = $1
   AND ($2::timestamptz IS NULL
        OR (created_at, id) < ($2::timestamptz, $3::bigint))
@@ -673,16 +630,12 @@ func (q *Queries) ListStoreDelegationSessions(ctx context.Context, arg ListStore
 		if err := rows.Scan(
 			&i.ID,
 			&i.DisplayCode,
-			&i.CredentialHash,
-			&i.HandoffCodeHash,
-			&i.HandoffExpiresAt,
 			&i.ActorAdminID,
 			&i.ActorDisplayName,
 			&i.TargetStoreID,
 			&i.TargetSellerAccountID,
 			&i.TargetStoreName,
 			&i.ReasonCode,
-			&i.ReasonLabel,
 			&i.CaseReference,
 			&i.Capabilities,
 			&i.IssuedAt,
@@ -751,7 +704,7 @@ SET status = 'REVOKED',
     revision = revision + 1,
     updated_at = $1::timestamptz
 WHERE id = $4 AND revoked_at IS NULL AND ended_at IS NOT NULL
-RETURNING id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
+RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at
 `
 
 type MarkEndedDelegationRevokedParams struct {
@@ -772,16 +725,12 @@ func (q *Queries) MarkEndedDelegationRevoked(ctx context.Context, arg MarkEndedD
 	err := row.Scan(
 		&i.ID,
 		&i.DisplayCode,
-		&i.CredentialHash,
-		&i.HandoffCodeHash,
-		&i.HandoffExpiresAt,
 		&i.ActorAdminID,
 		&i.ActorDisplayName,
 		&i.TargetStoreID,
 		&i.TargetSellerAccountID,
 		&i.TargetStoreName,
 		&i.ReasonCode,
-		&i.ReasonLabel,
 		&i.CaseReference,
 		&i.Capabilities,
 		&i.IssuedAt,

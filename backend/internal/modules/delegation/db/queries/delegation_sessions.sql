@@ -3,7 +3,7 @@
 INSERT INTO delegation.delegated_operation_sessions (
     display_code,
     actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
-    reason_code, reason_label, case_reference, capabilities,
+    reason_code, case_reference, capabilities,
     issued_at, expires_at, last_active_at, status,
     create_request_id, create_correlation_id, create_user_agent,
     created_at, updated_at
@@ -11,7 +11,7 @@ INSERT INTO delegation.delegated_operation_sessions (
     sqlc.arg(display_code),
     sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name), sqlc.arg(target_store_id),
     sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
-    sqlc.arg(reason_code), sqlc.arg(reason_label), sqlc.arg(case_reference), sqlc.arg(capabilities)::text[],
+    sqlc.arg(reason_code), sqlc.arg(case_reference), sqlc.arg(capabilities)::text[],
     sqlc.arg(issued_at)::timestamptz, sqlc.arg(expires_at)::timestamptz, sqlc.arg(issued_at)::timestamptz, 'ACTIVE',
     sqlc.arg(request_id), sqlc.arg(correlation_id),
     sqlc.narg(user_agent), sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz
@@ -89,7 +89,7 @@ WHERE (sqlc.narg(actor_admin_id)::bigint IS NULL OR s.actor_admin_id = sqlc.narg
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
        OR (s.created_at, s.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::bigint))
 ORDER BY s.created_at DESC, s.id DESC
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationSessions :one
 SELECT count(*) FROM delegation.delegated_operation_sessions s
@@ -112,11 +112,6 @@ SET ended_at = CASE
         WHEN sqlc.arg(scope)::text = 'STALE'
             THEN CASE WHEN expires_at <= sqlc.arg(now)::timestamptz THEN 'EXPIRED' ELSE 'IDLE_EXPIRED' END
         ELSE sqlc.arg(end_reason)::text
-    END,
-    expires_at = CASE
-        WHEN sqlc.arg(clamp)::boolean
-            THEN GREATEST(issued_at + INTERVAL '1 second', LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz)))
-        ELSE expires_at
     END,
     status = CASE WHEN sqlc.arg(revoke)::boolean THEN 'REVOKED' ELSE status END,
     revoked_at = CASE WHEN sqlc.arg(revoke)::boolean THEN date_trunc('second', sqlc.arg(now)::timestamptz) ELSE revoked_at END,

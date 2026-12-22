@@ -49,16 +49,12 @@ type DelegationAdminOperationAuditLogItem struct {
 type DelegationDelegatedOperationSession struct {
 	ID                    int64
 	DisplayCode           string
-	CredentialHash        []byte
-	HandoffCodeHash       []byte
-	HandoffExpiresAt      *time.Time
 	ActorAdminID          int64
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
 	TargetStoreName       string
 	ReasonCode            string
-	ReasonLabel           string
 	CaseReference         string
 	Capabilities          []string
 	IssuedAt              time.Time

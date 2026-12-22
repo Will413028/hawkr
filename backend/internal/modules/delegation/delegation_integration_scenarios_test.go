@@ -172,7 +172,7 @@ func TestDelegationLifecycle(t *testing.T) {
 	started := f.create(t, startInput(admin, testStore, "ik-1"))
 	s := started.Session
 	if s.Status != model.DelegationActive || s.Revision != 0 || !regexp.MustCompile(`^OPS-[0-9A-Z]{13}$`).MatchString(s.DisplayCode) ||
-		s.Target.SellerAccountID != testStore+7 || s.ReasonLabel != "賣家請求（管理員記錄）" || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
+		s.Target.SellerAccountID != testStore+7 || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
 		t.Fatalf("建立 = %+v", started)
 	}
 
@@ -192,27 +192,11 @@ func TestDelegationLifecycle(t *testing.T) {
 	}
 	ended, err := f.resolve(ctx, started, false)
 	if err != nil || ended.Status != model.DelegationExpired || ended.Revision != 1 || ended.EndedAt == nil ||
-		!ended.ExpiresAt.Equal(s.IssuedAt.Add(time.Minute)) {
+		!ended.ExpiresAt.Equal(s.ExpiresAt) {
 		t.Fatalf("結束後 = %+v, %v", ended, err)
 	}
 	if err := f.end(ctx, started); err != nil {
 		t.Fatalf("重複結束 = %v", err)
-	}
-}
-
-func TestEndingInTheFirstSecondKeepsExpiresAfterIssued(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	started := f.start(t, startInput(admin, testStore, "ik-1"))
-	f.now = f.now.Add(300 * time.Millisecond)
-	if err := f.end(ctx, started); err != nil {
-		t.Fatal(err)
-	}
-	s, _ := f.resolve(ctx, started, false)
-	if !s.ExpiresAt.After(s.IssuedAt) {
-		t.Fatalf("expires_at %v 必須晚於 issued_at %v（前端要求差大於零）", s.ExpiresAt, s.IssuedAt)
 	}
 }
 
@@ -541,8 +525,8 @@ func TestAdminSignOutEndsItsDelegations(t *testing.T) {
 	if err != nil || s.Session.Status != model.DelegationExpired || s.Session.EndedAt == nil || s.Session.RevokedAt != nil || s.Session.RevokeReason != nil {
 		t.Fatalf("登出的管理員的代行是結束（到期、有 ended_at），不是撤銷：%+v, %v", s, err)
 	}
-	if !s.Session.ExpiresAt.Equal(f.now) {
-		t.Fatalf("expires_at 被拉回現在（截秒）：%v，現在 %v", s.Session.ExpiresAt, f.now)
+	if !s.Session.ExpiresAt.Equal(mine.Session.ExpiresAt) {
+		t.Fatalf("結束不改到期時間：%v，原值 %v", s.Session.ExpiresAt, mine.Session.ExpiresAt)
 	}
 	if s, _ := f.resolve(ctx, theirs, false); s.Status != model.DelegationActive {
 		t.Fatalf("別人的代行不受影響：%+v", s)
@@ -657,7 +641,7 @@ func TestRecordedOperationCarriesTheOutcomeAndSessionReason(t *testing.T) {
 		l.ResourceID == nil || *l.ResourceID != "2701445588392017" || l.ResourceVersionAfter == nil || *l.ResourceVersionAfter != 13 {
 		t.Fatalf("稽核列 = %+v", l)
 	}
-	if l.ReasonCode != string(s.Session.Reason) || l.ReasonLabel != s.Session.ReasonLabel || l.CaseReference != s.Session.CaseReference {
+	if l.ReasonCode != string(s.Session.Reason) || l.CaseReference != s.Session.CaseReference {
 		t.Fatalf("稽核讀取沒有回傳 session 的理由：%+v", l)
 	}
 }
@@ -673,7 +657,7 @@ func TestPIIRevealAuditUsesSessionReason(t *testing.T) {
 	})
 	l := f.auditRow(t, id)
 	if l.ResourceID == nil || *l.ResourceID != "O123456789" || l.ResourceName != nil || l.RiskLevel != model.RiskHigh ||
-		l.ReasonCode != string(s.Session.Reason) || l.ReasonLabel != s.Session.ReasonLabel || l.CaseReference != s.Session.CaseReference {
+		l.ReasonCode != string(s.Session.Reason) || l.CaseReference != s.Session.CaseReference {
 		t.Fatalf("= %+v", l)
 	}
 }
@@ -764,7 +748,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{AdminID: &other}, DelegationPaging{}); page.Total != 1 || page.Logs[0].Actor.AdminID != other {
 		t.Fatalf("跨 session 以管理員篩選 = %+v", page)
 	}
-	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{Result: model.AuditFailed}, DelegationPaging{Page: 1, PageSize: 1}); page.Total != 1 || len(page.Logs) != 1 {
+	if page, _ := f.m.DelegationAuditLogs(ctx, AuditLogFilter{Result: model.AuditFailed}, DelegationPaging{PageSize: 1}); page.Total != 1 || len(page.Logs) != 1 {
 		t.Fatalf("= %+v", page)
 	}
 	from := f.now.Add(time.Hour)

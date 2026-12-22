@@ -6,16 +6,12 @@ CREATE SCHEMA delegation;
 CREATE TABLE delegation.delegated_operation_sessions (
     id                       BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     display_code             TEXT         NOT NULL,
-    credential_hash          BYTEA,
-    handoff_code_hash        BYTEA,
-    handoff_expires_at       TIMESTAMPTZ,
     actor_admin_id           BIGINT       NOT NULL,
     actor_display_name       TEXT         NOT NULL,
     target_store_id          BIGINT       NOT NULL,
     target_seller_account_id BIGINT       NOT NULL,
     target_store_name        TEXT         NOT NULL,
     reason_code              TEXT         NOT NULL,
-    reason_label             TEXT         NOT NULL,
     case_reference           TEXT         NOT NULL,
     capabilities             TEXT[]       NOT NULL,
     issued_at                TIMESTAMPTZ  NOT NULL,
@@ -60,9 +56,6 @@ CREATE TABLE delegation.delegated_operation_sessions (
     CONSTRAINT delegated_operation_sessions_revoke_reason_check CHECK (
         revoke_reason IS NULL OR char_length(revoke_reason) BETWEEN 1 AND 200
     ),
-    CONSTRAINT delegated_operation_sessions_handoff_check CHECK (
-        handoff_code_hash IS NULL OR handoff_expires_at IS NOT NULL
-    ),
     CONSTRAINT delegated_operation_sessions_case_reference_check CHECK (
         char_length(case_reference) >= 4 AND char_length(case_reference) <= 200 AND case_reference ~ '[0-9]'
     ),
@@ -90,10 +83,6 @@ CREATE TABLE delegation.delegated_operation_sessions (
     )
 );
 
-CREATE UNIQUE INDEX uidx_delegated_operation_sessions_credential_hash
-    ON delegation.delegated_operation_sessions (credential_hash);
-CREATE UNIQUE INDEX uidx_delegated_operation_sessions_handoff_code_hash
-    ON delegation.delegated_operation_sessions (handoff_code_hash) WHERE handoff_code_hash IS NOT NULL;
 CREATE UNIQUE INDEX uidx_delegated_operation_sessions_display_code
     ON delegation.delegated_operation_sessions (display_code);
 CREATE UNIQUE INDEX uidx_delegated_operation_sessions_active_actor

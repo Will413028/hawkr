@@ -83,7 +83,6 @@ test("代行原因群組一進場就標示必選，與案件欄同一種寫法",
 				reasonOptions: [
 					{
 						reason: DelegationReason.SELLER_REQUEST,
-						caseReferenceRequired: false,
 					},
 				],
 				capabilities: [Capability.STOREFRONT_READ],

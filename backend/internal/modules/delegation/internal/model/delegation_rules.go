@@ -124,15 +124,14 @@ const (
 )
 
 type DelegationReasonOption struct {
-	Code                  DelegationReason
-	Label                 string
-	CaseReferenceRequired bool
+	Code  DelegationReason
+	Label string
 }
 
 var delegationReasons = []DelegationReasonOption{
-	{Code: ReasonSellerRequest, Label: "賣家請求（管理員記錄）", CaseReferenceRequired: true},
-	{Code: ReasonPlatformMaintenance, Label: "平台維護", CaseReferenceRequired: true},
-	{Code: ReasonContentGovernance, Label: "內容治理", CaseReferenceRequired: true},
+	{Code: ReasonSellerRequest, Label: "賣家請求（管理員記錄）"},
+	{Code: ReasonPlatformMaintenance, Label: "平台維護"},
+	{Code: ReasonContentGovernance, Label: "內容治理"},
 }
 
 func DelegationReasonOptions() []DelegationReasonOption { return slices.Clone(delegationReasons) }
@@ -148,15 +147,6 @@ func (r DelegationReason) option() (DelegationReasonOption, bool) {
 func (r DelegationReason) Label() string {
 	o, _ := r.option()
 	return o.Label
-}
-
-func (r DelegationReason) CaseReferenceRequired() bool {
-	o, ok := r.option()
-	return !ok || o.CaseReferenceRequired
-}
-
-func AnyCaseReferenceRequired() bool {
-	return slices.ContainsFunc(delegationReasons, func(o DelegationReasonOption) bool { return o.CaseReferenceRequired })
 }
 
 type DelegationStatus string
@@ -302,7 +292,6 @@ type PageKey struct {
 }
 
 type DelegationPaging struct {
-	Page     int32
 	PageSize int32
 	After    *PageKey
 }
@@ -319,23 +308,13 @@ func TrimPage[T any](rows []T, p DelegationPaging, key func(T) PageKey) ([]T, *P
 }
 
 func (p DelegationPaging) Normalize() (DelegationPaging, error) {
-	if p.Page == 0 {
-		p.Page = 1
-	}
 	if p.PageSize == 0 {
 		p.PageSize = delegationDefaultPageSize
 	}
-	if p.Page < 1 || p.PageSize < 1 || p.PageSize > delegationMaxPageSize {
+	if p.PageSize < 1 || p.PageSize > delegationMaxPageSize {
 		return p, Deny(DenialInvalidCommand, "分頁參數超出範圍")
 	}
 	return p, nil
-}
-
-func (p DelegationPaging) Offset() int32 {
-	if p.After != nil {
-		return 0
-	}
-	return (p.Page - 1) * p.PageSize
 }
 
 func ValidateCaseReference(ref string) error {

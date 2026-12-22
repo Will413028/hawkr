@@ -111,9 +111,7 @@ function preflight() {
 			storeName: "陳記",
 		},
 		actor: { adminId: "2661027599", displayName: "alexischen" },
-		reasonOptions: [
-			{ reason: DelegationReason.SELLER_REQUEST, caseReferenceRequired: true },
-		],
+		reasonOptions: [{ reason: DelegationReason.SELLER_REQUEST }],
 		capabilities: [Capability.STOREFRONT_READ],
 		ttlSeconds: 600,
 		idleSeconds: 900,

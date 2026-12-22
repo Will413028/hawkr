@@ -159,7 +159,7 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	log := f.auditRow(t, auditID)
 	if log.Result != model.AuditSucceeded || log.Origin != model.AuditScheduled || log.Capability != CapabilityPostsPublish || log.Action != AuditPostPublish ||
 		log.ResourceType != ResourcePost || log.ResourceID == nil || *log.ResourceID != post.ID.String() || log.Actor.AdminID != sc.admin || log.Target.StoreID != sc.storeID ||
-		log.ReasonCode != string(sc.session.Session.Reason) || log.ReasonLabel != sc.session.Session.ReasonLabel || log.CaseReference != sc.session.Session.CaseReference {
+		log.ReasonCode != string(sc.session.Session.Reason) || log.CaseReference != sc.session.Session.CaseReference {
 		t.Fatalf("排程稽核或其 session 理由錯誤：%+v", log)
 	}
 	if err := f.realSocial.PublishScheduled(ctx, sched.ID); err != nil {

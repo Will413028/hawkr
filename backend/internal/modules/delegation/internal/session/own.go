@@ -64,7 +64,7 @@ func (m *Module) EndOwnSession(ctx context.Context, id, adminID int64) (model.De
 		if _, err := m.finish(ctx, finishInput{Scope: scopeStale, ID: &id, ActorAdminID: &adminID}); err != nil {
 			return fmt.Errorf("delegation：結束已到期的代行：%w", err)
 		}
-		if _, err := m.finish(ctx, finishInput{Scope: scopeAny, Reason: model.EndedByOperator, ID: &id, ActorAdminID: &adminID, Clamp: true}); err != nil {
+		if _, err := m.finish(ctx, finishInput{Scope: scopeAny, Reason: model.EndedByOperator, ID: &id, ActorAdminID: &adminID}); err != nil {
 			return fmt.Errorf("delegation：結束代行：%w", err)
 		}
 		q := m.q(ctx)

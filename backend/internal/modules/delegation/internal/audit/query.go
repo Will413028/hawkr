@@ -43,7 +43,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
 		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To,
 		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
-		RowOffset: p.Offset(), RowLimit: p.Limit(),
+		RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.AuditLogPage{}, fmt.Errorf("delegation：列出代行稽核：%w", err)
@@ -62,7 +62,6 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	for _, r := range rows {
 		l := toAuditLog(r.DelegationAdminOperationAuditLog)
 		l.ReasonCode = r.ReasonCode
-		l.ReasonLabel = r.ReasonLabel
 		l.CaseReference = r.CaseReference
 		page.Logs = append(page.Logs, l)
 	}

@@ -1,0 +1,22 @@
+{
+ "mutants": [
+  {
+   "id": "finish-clamps-expiry-again",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+   "old": "    end_reason = CASE\n",
+   "new": "    expires_at = GREATEST(issued_at + INTERVAL '1 second', LEAST(expires_at, date_trunc('second', $4::timestamptz))),\n    end_reason = CASE\n",
+   "test": "internal/modules/delegation ^TestEndingASessionKeepsItsExpiry$",
+   "why": "結束代行又把 expires_at 改寫成結束時間，原本的到期時間遺失。"
+  },
+  {
+   "id": "ended-session-stays-active",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/delegation/internal/model/rules.go",
+   "old": "case endedAt != nil, !now.Before(expiresAt)",
+   "new": "case !now.Before(expiresAt)",
+   "test": "internal/modules/delegation ^TestEndingASessionKeepsItsExpiry$",
+   "why": "狀態推導不看 ended_at：到期時間保留原值後，已結束的工作階段會顯示為進行中。"
+  }
+ ]
+}

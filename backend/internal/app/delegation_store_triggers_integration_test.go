@@ -49,10 +49,10 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 				var id int64
 				if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (
 					display_code, actor_admin_id, actor_display_name, target_store_id,
-					target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities,
+					target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 					issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
 				) VALUES ($1, $2, 'ops', $3, 2, 'store',
-					'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['POSTS_READ'],
+					'SELLER_REQUEST', 'HK-2026-0001', ARRAY['POSTS_READ'],
 					date_trunc('second', now()) - interval '5 minutes', date_trunc('second', now()) + interval '25 minutes',
 					date_trunc('second', now()), 'ACTIVE', $1, $1) RETURNING id`, code, admin, storeID).Scan(&id); err != nil {
 					t.Fatal(err)
@@ -70,17 +70,17 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 			if err := d.InTx(ctx, func(ctx context.Context) error { return publish(ctx, bus, 1) }); err != nil {
 				t.Fatalf("publish：%v", err)
 			}
-			state := func(sessionID int64) (ended bool, status string, expired bool) {
-				if err := d.Pool().QueryRow(ctx, `SELECT ended_at IS NOT NULL, status, expires_at <= now() FROM delegation.delegated_operation_sessions WHERE id = $1`, sessionID).Scan(&ended, &status, &expired); err != nil {
+			state := func(sessionID int64) (ended bool, status string, expiryKept bool) {
+				if err := d.Pool().QueryRow(ctx, `SELECT ended_at IS NOT NULL, status, expires_at = issued_at + interval '30 minutes' FROM delegation.delegated_operation_sessions WHERE id = $1`, sessionID).Scan(&ended, &status, &expiryKept); err != nil {
 					t.Fatal(err)
 				}
-				return ended, status, expired
+				return ended, status, expiryKept
 			}
-			if ended, status, expired := state(target); !ended || status != "ACTIVE" || !expired {
-				t.Fatalf("該店的 session：ended=%v status=%s expired=%v，預期已結束（不是撤銷）並到期（訂閱沒接上？）", ended, status, expired)
+			if ended, status, kept := state(target); !ended || status != "ACTIVE" || !kept {
+				t.Fatalf("該店的 session：ended=%v status=%s expiryKept=%v，預期已結束（不是撤銷）且到期時間不變（訂閱沒接上？）", ended, status, kept)
 			}
-			if ended, status, expired := state(other); ended || status != "ACTIVE" || expired {
-				t.Fatalf("別家店的 session 不受影響：ended=%v status=%s expired=%v", ended, status, expired)
+			if ended, status, kept := state(other); ended || status != "ACTIVE" || !kept {
+				t.Fatalf("別家店的 session 不受影響：ended=%v status=%s expiryKept=%v", ended, status, kept)
 			}
 		})
 	}

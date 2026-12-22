@@ -32,7 +32,6 @@ func toDelegationSession(s store.DelegationDelegatedOperationSession, now time.T
 		Actor:            model.DelegationActor{AdminID: s.ActorAdminID, DisplayName: s.ActorDisplayName},
 		Target:           model.DelegationTarget{StoreID: s.TargetStoreID, SellerAccountID: s.TargetSellerAccountID, StoreName: s.TargetStoreName},
 		Reason:           model.DelegationReason(s.ReasonCode),
-		ReasonLabel:      s.ReasonLabel,
 		CaseReference:    s.CaseReference,
 		Capabilities:     model.ToCapabilities(s.Capabilities),
 		IssuedAt:         s.IssuedAt,
@@ -57,13 +56,12 @@ func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.Deleg
 		return model.DelegationPreflight{}, err
 	}
 	res := model.DelegationPreflight{
-		Target:                model.DelegationTarget{StoreID: in.StoreID},
-		Actor:                 model.DelegationActor{AdminID: st.Admin.ID, DisplayName: st.Admin.Email},
-		ReasonOptions:         model.DelegationReasonOptions(),
-		Capabilities:          model.DefaultCapabilities(),
-		TTL:                   model.DelegationTTL,
-		IdleTimeout:           model.DelegationIdleTimeout,
-		CaseReferenceRequired: model.AnyCaseReferenceRequired(),
+		Target:        model.DelegationTarget{StoreID: in.StoreID},
+		Actor:         model.DelegationActor{AdminID: st.Admin.ID, DisplayName: st.Admin.Email},
+		ReasonOptions: model.DelegationReasonOptions(),
+		Capabilities:  model.DefaultCapabilities(),
+		TTL:           model.DelegationTTL,
+		IdleTimeout:   model.DelegationIdleTimeout,
 	}
 	if st.StoreFound {
 		res.Target = model.DelegationTarget{StoreID: st.Store.StoreID, SellerAccountID: st.Store.SellerAccountID, StoreName: st.Store.Name}
@@ -134,7 +132,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		TargetSellerAccountID: pre.Target.SellerAccountID,
 		TargetStoreName:       pre.Target.StoreName,
 		ReasonCode:            string(in.Reason),
-		ReasonLabel:           in.Reason.Label(),
 		CaseReference:         in.CaseReference,
 		Capabilities:          model.FromCapabilities(in.Capabilities),
 		IssuedAt:              issued,
@@ -271,7 +268,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 }
 
 func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error {
-	rows, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.OperatorSignedOut, ActorAdminID: &adminID, Clamp: true})
+	rows, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.OperatorSignedOut, ActorAdminID: &adminID})
 	if err != nil {
 		return fmt.Errorf("delegation：結束管理員進行中的代行：%w", err)
 	}
@@ -282,7 +279,7 @@ func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error
 }
 
 func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID int64) error {
-	ids, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.StoreUnavailable, StoreID: &storeID, Clamp: true})
+	ids, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.StoreUnavailable, StoreID: &storeID})
 	if err != nil {
 		return fmt.Errorf("delegation：結束店家進行中的代行：%w", err)
 	}

@@ -495,7 +495,7 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 		t.Fatal(err)
 	}
 	log := f.auditRow(t, auditID)
-	if log.ReasonCode != string(o.session.Session.Reason) || log.ReasonLabel != o.session.Session.ReasonLabel ||
+	if log.ReasonCode != string(o.session.Session.Reason) ||
 		log.CaseReference != o.session.Session.CaseReference {
 		t.Fatalf("到點發布的稽核理由未來自 session：%+v", log)
 	}
@@ -536,8 +536,8 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 			if err != nil || s.Session.EndedAt == nil || s.Session.RevokedAt != nil || s.Session.RevokeReason != nil {
 				t.Fatalf("是結束（有 ended_at），不是撤銷：%+v %v", s.Session, err)
 			}
-			if !s.Session.ExpiresAt.Equal(f.now) {
-				t.Fatalf("expires_at 被拉回現在（截秒）：%v，現在 %v", s.Session.ExpiresAt, f.now)
+			if !s.Session.ExpiresAt.Equal(mine.Session.ExpiresAt) {
+				t.Fatalf("結束不改到期時間：%v，原值 %v", s.Session.ExpiresAt, mine.Session.ExpiresAt)
 			}
 			if o, _ := f.resolve(ctx, theirs, false); o.Status != DelegationActive {
 				t.Fatalf("別家店的 session 不受影響：%+v", o)
@@ -696,7 +696,7 @@ func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing
 	if ok, failed := f.resultRows(t, sid, "SUCCEEDED"), f.resultRows(t, sid, "FAILED"); ok != 1 || failed != 1 {
 		t.Fatalf("讀取失敗只寫 FAILED、不寫成功列：SUCCEEDED %d、FAILED %d", ok, failed)
 	}
-	page, err := f.m.StoreDelegationActions(ctx, o.session.Session.Target.StoreID, sid, DelegationPaging{Page: 1, PageSize: 10})
+	page, err := f.m.StoreDelegationActions(ctx, o.session.Session.Target.StoreID, sid, DelegationPaging{PageSize: 10})
 	if err != nil || len(page.Actions) != 2 || page.Actions[0].Action != AuditPostRead || page.Actions[1].Action != AuditPostRead {
 		t.Fatalf("賣家的活動頁要看到成功與失敗的讀取：%+v %v", page, err)
 	}

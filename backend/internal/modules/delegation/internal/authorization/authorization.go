@@ -125,7 +125,7 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	now := m.d.Now()
 	rows, err := q.ListDelegationAuthorizations(ctx, store.ListDelegationAuthorizationsParams{
 		TargetStoreID: f.StoreID, Status: string(f.Status), Now: now,
-		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After), RowOffset: p.Offset(), RowLimit: p.Limit(),
+		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After), RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationAuthorizationPage{}, fmt.Errorf("delegation：列出代行授權：%w", err)
@@ -377,7 +377,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.De
 	}
 	rows, err := q.ListDelegationAuthorizationAuditLogs(ctx, store.ListDelegationAuthorizationAuditLogsParams{
 		TargetStoreID: storeID, AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
-		RowOffset: p.Offset(), RowLimit: p.Limit(),
+		RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.AuthorizationHistoryPage{}, fmt.Errorf("delegation：列出治理歷史：%w", err)

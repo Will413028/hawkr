@@ -134,7 +134,7 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	rows, err := q.ListDelegationSessions(ctx, store.ListDelegationSessionsParams{
 		ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, DisplayCode: f.DisplayCode, DateFrom: f.From, DateTo: f.To,
 		AfterCreatedAt: afterTime(p.After), AfterID: afterInt64(p.After),
-		RowOffset: p.Offset(), RowLimit: p.Limit(),
+		RowLimit: p.Limit(),
 	})
 	if err != nil {
 		return model.DelegationSessionPage{}, fmt.Errorf("delegation：列出代行：%w", err)

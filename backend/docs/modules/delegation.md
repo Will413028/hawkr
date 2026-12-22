@@ -15,7 +15,7 @@
 
 五張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
 
-- `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限。主鍵是 bigint IDENTITY（admin 契約以數字 ID 指稱）；`credential`、`handoff` 相關欄位已無程式讀寫。
+- `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限。主鍵是 bigint IDENTITY（admin 契約以數字 ID 指稱）。
 - `seller_delegation_authorizations`：每店終生一列的授權；全域列有定義但營運不建立。
 - `delegation_authorization_audit_logs`：授權治理歷史，只追加。
 - `admin_operation_audit_logs`：每列寫入時就是最終結果（`SUCCEEDED`、`FAILED`、`REPLAYED`），沒有待確認狀態；理由與案件編號按 `session_id` 從工作階段讀取，`resource_id` 原樣保存為 text。
@@ -28,7 +28,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 ## 3. 工作階段
 
 - 狀態只儲存 `ACTIVE`、`REVOKED`（儲存的代碼一律 UPPER_SNAKE）。hard 到期（1800 秒）與閒置到期（900 秒）在讀取時推導（掃描寫入 `ended_at` 之前也是），所有「進行中」查詢都含兩個到期述詞。
-- 結束代行把 `ended_at` 設為現在、`expires_at` 取 `LEAST(expires_at, 現在)`（不早於 `issued_at` 加一秒），`revision` 加一；對已終止的 session 重放是冪等。
+- 結束代行把 `ended_at` 設為現在、`revision` 加一，`expires_at` 保留建立時的值（是否進行中看 `status` 與 `ended_at`）；對已終止的 session 重放是冪等。
 - 結束只有一個轉移點（B4-6b2f，D94）：`FinishDelegationSessions` 以 `WHERE status = 'ACTIVE' AND ended_at IS NULL` 一次性轉移，同 transaction 寫 `end_reason` 並發 `delegation.SessionEnded`；對已結束的 session 再結束回 0 列、不再發事件。主動結束、登出、店家不可代行、撤銷、撤回角色或資格、撤回店家授權、到期七條路徑都經它，`TestOnlyFinishWritesEndedAt` 守住查詢檔只有它寫 `ended_at`。事後撤銷已結束的 session 只把狀態改 `REVOKED`（`MarkEndedDelegationRevoked`），不改 `end_reason`、不再發事件。（ADR `docs/adr/2026-12-13-delegation-session-end-state-machine.md`）
 - `end_reason` 儲存細：`ENDED_BY_OPERATOR`、`OPERATOR_SIGNED_OUT`、`STORE_UNAVAILABLE`、`REVOKED`、`OPERATOR_DEAUTHORIZED`、`STORE_AUTHORIZATION_REVOKED`、`EXPIRED`、`IDLE_EXPIRED`（DB CHECK 與 `ended_at` 同有同無）；到期以掃描寫入，`ended_at` 是 `LEAST(expires_at, last_active_at + 900 秒)`。
 - 到期掃描：river periodic job `delegation.expire_sessions` 每 1 分鐘（`RunOnStart`）呼叫 `SweepExpiredDelegations`，把已到期（hard 或閒置）且 `ended_at` 為空的 session 走同一個 finish。掃描停擺只延遲摘要，請求仍由讀取時推導的到期擋住。
@@ -50,9 +50,9 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 模組自己寫入的 `revoke_reason` 是固定值（`internal/model` 的 `RevokeReason*`），DB 只有長度的 CHECK：撤回店家授權 `authorization_revoked`、撤銷管理員角色 `admin_role_revoked`。
 - `RevokeDelegationSession` 的理由由呼叫端帶入（1–200 字），是操作者填的文字。
 - 角色撤銷的 `revoked_by_admin_id` 是 NULL：系統因角色變動而撤銷，沒有操作者；誰撤的在 identity 的 `admin_role_events`。
-- 後台登出是「結束」不是撤銷：`internal/httpapi/identity` 直接呼叫 `EndDelegationsOfAdmin`，結束管理員進行中的 session（`ended_at` 與 `expires_at` 夾值與 `EndOwnDelegationSession` 相同，之後的代行請求立即被拒），不寫 `REVOKED`，也不取消排程。撤銷只留給治理動作（不再信任這個人或授權）。
+- 後台登出是「結束」不是撤銷：`internal/httpapi/identity` 直接呼叫 `EndDelegationsOfAdmin`，結束管理員進行中的 session（寫 `ended_at`，與 `EndOwnDelegationSession` 相同，之後的代行請求立即被拒），不寫 `REVOKED`，也不取消排程。撤銷只留給治理動作（不再信任這個人或授權）。
 - 排程發布的授權重驗與立即取消（A7-D22；社群貼文由 social 擁有，delegation 提供授權實作與取消呼叫）：到點時 social 的 job 鎖貼文列後問 `NewScheduleAuthorizer` 的實作，session 沒被撤銷（已結束或到期不擋）、session 的店家就是排程的店家，加上 `preflight` 與 `StartDelegation` 共用的授權述詞（角色權限、店家可代行、授權有效且含 `posts.publish`；管理員不存在是拒絕不是錯誤），全部用不鎖的讀取（identity 的 `AdminAllowsNow`）；拒絕時排程轉 `AUTHORITY_LOST`。三個觸發點在同一個 transaction 內先取消排程、再改 delegation 的列：撤回店家授權（取消 → 鎖授權列 → 撤銷 session）、撤銷管理員角色（不鎖地列出該管理員未撤銷的 session → 取消 → 撤銷 session）、治理撤銷單一 session（取消 → 改 session）。取消的範圍包含已結束的 session。
-- 第四個授權失效的觸發點（A7-D25）：訂閱 seller 的 `StoreSuspended`、`StoreClosed`、`StorePendingDeletion`，在同一個 transaction 內先取消該店待發布的代行排程（`AUTHORITY_LOST`，social 的列在 delegation 之前鎖），再結束進行中的 session（`EndDelegationsOfStore`，`expires_at` 夾值同登出，不寫 `REVOKED`）。請求時發現店家不可代行（不存在、已關閉、等待刪除、停權）只拒絕，不撤銷也不結束 session。
+- 第四個授權失效的觸發點（A7-D25）：訂閱 seller 的 `StoreSuspended`、`StoreClosed`、`StorePendingDeletion`，在同一個 transaction 內先取消該店待發布的代行排程（`AUTHORITY_LOST`，social 的列在 delegation 之前鎖），再結束進行中的 session（`EndDelegationsOfStore`，同登出，不寫 `REVOKED`）。請求時發現店家不可代行（不存在、已關閉、等待刪除、停權）只拒絕，不撤銷也不結束 session。
 - 撤銷管理員角色時，刪除角色列與撤銷進行中的 session 在同一個 transaction，任一處失敗整個回滾。
 - 訂閱 identity 的 `AdminRoleRevoked`（`OnAdminRoleRevoked`，組裝點 `newDelegation` 訂閱）：剩下的角色不再允許 `delegation.sessions.create` 時，在撤銷角色的同一個 transaction 撤銷該管理員進行中的代行。
 - 撤銷保留較早的結束時間。

@@ -461,11 +461,10 @@ func (x *Actor) GetDisplayName() string {
 }
 
 type ReasonOption struct {
-	state                 protoimpl.MessageState    `protogen:"open.v1"`
-	Reason                v1alpha1.DelegationReason `protobuf:"varint,1,opt,name=reason,proto3,enum=hawkr.delegation.v1alpha1.DelegationReason" json:"reason,omitempty"`
-	CaseReferenceRequired bool                      `protobuf:"varint,2,opt,name=case_reference_required,json=caseReferenceRequired,proto3" json:"case_reference_required,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Reason        v1alpha1.DelegationReason `protobuf:"varint,1,opt,name=reason,proto3,enum=hawkr.delegation.v1alpha1.DelegationReason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReasonOption) Reset() {
@@ -503,13 +502,6 @@ func (x *ReasonOption) GetReason() v1alpha1.DelegationReason {
 		return x.Reason
 	}
 	return v1alpha1.DelegationReason(0)
-}
-
-func (x *ReasonOption) GetCaseReferenceRequired() bool {
-	if x != nil {
-		return x.CaseReferenceRequired
-	}
-	return false
 }
 
 type Session struct {
@@ -1533,18 +1525,17 @@ func (x *PreflightDelegationRequest) GetStoreId() string {
 }
 
 type PreflightDelegationResponse struct {
-	state                 protoimpl.MessageState `protogen:"open.v1"`
-	Allowed               bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
-	Denial                *PreflightDenial       `protobuf:"varint,2,opt,name=denial,proto3,enum=hawkr.admin.delegation.v1alpha1.PreflightDenial,oneof" json:"denial,omitempty"`
-	Target                *Target                `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
-	Actor                 *Actor                 `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
-	ReasonOptions         []*ReasonOption        `protobuf:"bytes,5,rep,name=reason_options,json=reasonOptions,proto3" json:"reason_options,omitempty"`
-	Capabilities          []v1alpha1.Capability  `protobuf:"varint,6,rep,packed,name=capabilities,proto3,enum=hawkr.delegation.v1alpha1.Capability" json:"capabilities,omitempty"`
-	TtlSeconds            int32                  `protobuf:"varint,7,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
-	IdleSeconds           int32                  `protobuf:"varint,8,opt,name=idle_seconds,json=idleSeconds,proto3" json:"idle_seconds,omitempty"`
-	CaseReferenceRequired bool                   `protobuf:"varint,9,opt,name=case_reference_required,json=caseReferenceRequired,proto3" json:"case_reference_required,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Allowed       bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	Denial        *PreflightDenial       `protobuf:"varint,2,opt,name=denial,proto3,enum=hawkr.admin.delegation.v1alpha1.PreflightDenial,oneof" json:"denial,omitempty"`
+	Target        *Target                `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	Actor         *Actor                 `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	ReasonOptions []*ReasonOption        `protobuf:"bytes,5,rep,name=reason_options,json=reasonOptions,proto3" json:"reason_options,omitempty"`
+	Capabilities  []v1alpha1.Capability  `protobuf:"varint,6,rep,packed,name=capabilities,proto3,enum=hawkr.delegation.v1alpha1.Capability" json:"capabilities,omitempty"`
+	TtlSeconds    int32                  `protobuf:"varint,7,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	IdleSeconds   int32                  `protobuf:"varint,8,opt,name=idle_seconds,json=idleSeconds,proto3" json:"idle_seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreflightDelegationResponse) Reset() {
@@ -1631,13 +1622,6 @@ func (x *PreflightDelegationResponse) GetIdleSeconds() int32 {
 		return x.IdleSeconds
 	}
 	return 0
-}
-
-func (x *PreflightDelegationResponse) GetCaseReferenceRequired() bool {
-	if x != nil {
-		return x.CaseReferenceRequired
-	}
-	return false
 }
 
 type StartDelegationRequest struct {
@@ -3292,10 +3276,9 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"store_name\x18\x03 \x01(\tR\tstoreName\"E\n" +
 	"\x05Actor\x12\x19\n" +
 	"\badmin_id\x18\x01 \x01(\tR\aadminId\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\x8b\x01\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"r\n" +
 	"\fReasonOption\x12C\n" +
-	"\x06reason\x18\x01 \x01(\x0e2+.hawkr.delegation.v1alpha1.DelegationReasonR\x06reason\x126\n" +
-	"\x17case_reference_required\x18\x02 \x01(\bR\x15caseReferenceRequired\"\xa4\a\n" +
+	"\x06reason\x18\x01 \x01(\x0e2+.hawkr.delegation.v1alpha1.DelegationReasonR\x06reasonJ\x04\b\x02\x10\x03R\x17case_reference_required\"\xa4\a\n" +
 	"\aSession\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12!\n" +
 	"\fdisplay_code\x18\x02 \x01(\tR\vdisplayCode\x12?\n" +
@@ -3426,7 +3409,7 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\a_sourceB\x13\n" +
 	"\x11_source_reference\"<\n" +
 	"\x1aPreflightDelegationRequest\x12\x1e\n" +
-	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\"\xad\x04\n" +
+	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\"\x94\x04\n" +
 	"\x1bPreflightDelegationResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12M\n" +
 	"\x06denial\x18\x02 \x01(\x0e20.hawkr.admin.delegation.v1alpha1.PreflightDenialH\x00R\x06denial\x88\x01\x01\x12?\n" +
@@ -3436,9 +3419,9 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\fcapabilities\x18\x06 \x03(\x0e2%.hawkr.delegation.v1alpha1.CapabilityR\fcapabilities\x12\x1f\n" +
 	"\vttl_seconds\x18\a \x01(\x05R\n" +
 	"ttlSeconds\x12!\n" +
-	"\fidle_seconds\x18\b \x01(\x05R\vidleSeconds\x126\n" +
-	"\x17case_reference_required\x18\t \x01(\bR\x15caseReferenceRequiredB\t\n" +
-	"\a_denial\"\xe0\x02\n" +
+	"\fidle_seconds\x18\b \x01(\x05R\vidleSecondsB\t\n" +
+	"\a_denialJ\x04\b\t\x10\n" +
+	"R\x17case_reference_required\"\xe0\x02\n" +
 	"\x16StartDelegationRequest\x12*\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\x12\x1e\n" +

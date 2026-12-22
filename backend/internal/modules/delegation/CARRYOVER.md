@@ -11,8 +11,8 @@
 | 管理員操作稽核與 session 建立時的 IP 欄 | 管理員操作需要逐次 IP 證據 | 不成立：決定不記錄，兩欄沒有寫入值 | 無寫入端的資料欄不建立；登入時 IP 可由 Access 紀錄查詢 | 刪除 `client_ip` 與 `create_client_ip` 欄、舊 proto 欄位及 UI 的 IP 顯示。 |
 | 四表 TSID、session ID 為十進位 | 單一發號者，舊端讀 bigint | 前者不成立，後者仍成立 | UUIDv7；排序用時間加 ID | session 暫用 bigint IDENTITY，其他三表用 UUIDv7；數字消費端退場後換 session ID。 |
 | `display_code` 從 ID 推導 | ID 不可列舉 | IDENTITY 不成立 | 隨機、不透明且 UNIQUE 的顯示碼 | 保留 `OPS-` 加 13 碼格式，以 CSPRNG 產生、撞號重試。 |
-| credential 的核發時機與儲存 | 建立與兌換分屬不同 host | 不成立：管理員身分本身就能在工作區網域出示 | 代理操作沿用登入者自己的身分（ADR `2026-12-22-delegation-own-admin-identity-and-order-actions`） | 移除 credential 與兌換；代行請求是管理員 Bearer 加工作階段 ID，以 `id` 加 `actor_admin_id` 查詢。 |
-| 一次性 handoff code 用七述詞 CAS | 跨 host 只兌換一次 | 不成立 | 後台直接開工作區網址 | 移除 handoff code、兌換與 `CreateDelegationHandoff`。 |
+| credential 的核發時機與儲存 | 建立與兌換分屬不同 host | 不成立：管理員身分本身就能在工作區網域出示 | 代理操作沿用登入者自己的身分（ADR `2026-12-22-delegation-own-admin-identity-and-order-actions`） | 沒有 credential、兌換與其欄位；代行請求是管理員 Bearer 加工作階段 ID，以 `id` 加 `actor_admin_id` 查詢。 |
+| 一次性 handoff code 用七述詞 CAS | 跨 host 只兌換一次 | 不成立 | 後台直接開工作區網址 | 沒有 handoff code、兌換、`CreateDelegationHandoff` 與其欄位。 |
 | PENDING intent、跨服務寫入、confirm | gateway 仍編排且跨庫 | 不成立（A10 步驟 2：gateway 不再寫入資源） | 同庫時單 transaction | 兩階段、冪等鍵、數字業務碼、前後快照與 `PENDING` 已刪除，稽核只在寫入的 transaction 記一列。 |
 | 自建 outbox dispatcher、lease 與退避 | account-service 獨立部署 | 不成立 | 同 transaction 發事件，訂閱者排可靠 job | 逐筆代行寫入不產生賣家通知；session 結束摘要由 B4-6b2f 處理。 |
 | hard 1800 秒、idle 900 秒，讀取時推導 | 有短效工作階段 | 成立 | 儲存終態、期限以當前時間計算 | 沿用全部進行中述詞；活動只由資源反查順延。 |
@@ -24,12 +24,12 @@
 | `revision` 僅在結束或撤銷時增加 | 前端對帳狀態轉移 | 成立 | 版本代表對外可見的狀態變化 | 沿用；授權寫入以互斥 CAS 判定。 |
 | 三處冪等鍵、稽核 hash 不比對 | 重送不得重做 | 鍵需求成立，忽略不同 payload 不成立 | 鍵綁定請求語意，衝突回錯 | 三處唯一鍵與 `ON CONFLICT DO NOTHING`；稽核重放比對 action、resource、payload hash。 |
 | 單體代行寫入的重送讀回資源（B4-5d） | 重送回第一次的結果 | 需求成立；讀回不成立：兩次之間資源被改或刪，重送回目前的樣子或 NOT_FOUND | 冪等回應與稽核分開存、各有保存期限（Stripe idempotency keys、Brandur 的 Postgres `idempotency_keys`） | 回應由 API 層的 `platform/idempotency` 存 24 小時（D79），delegation 不存回應：B4-5d 的事件快照、重送回應表與回放用的快照型別由 B4-6b2a3b2 刪除；重播記一列 `SUCCEEDED` 稽核，資源與批次品項複製自第一次的稽核列。守門：`TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems`、`TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason`（mutation `b4-6.json`） |
-| CodeMeta 下發中文標籤、session 存理由快照 | 舊契約仍讀文字 | 到 A10 成立 | 文字由 client 呈現；事實快照按需保存 | 過渡期標籤由 delegation 的 Go 表提供，理由快照保留；A10 由 client 呈現。 |
+| CodeMeta 下發中文標籤、session 存理由快照 | 舊契約仍讀文字 | 不成立：Connect 只傳理由 enum | 文字由 client 呈現；事實快照按需保存 | session 只存 `reason_code`，沒有理由標籤欄。 |
 | `admin_accounts.delegation_enabled` 人工 SQL，取消不撤銷 | 小型營運名單 | 資格屬代行；跨 schema 兩步無原子性 | 併入後台角色權限 `delegation.sessions.create`，不另存資格；撤銷角色與撤銷 session 同 transaction | 沒有資格表；`OnAdminRoleRevoked` 撤銷 active session。 |
 | gateway 登出呼叫 `RevokeSessionsByActor` | 登出與撤銷分服務 | Access 處理登出，identity 沒有登出寫入 | 上層直接呼叫授權擁有者 | `internal/httpapi/identity` 直接呼叫 delegation 結束進行中的 session（A7-D22：登出是結束不是撤銷）。 |
 | 稽核 `resource_id` bigint 與未使用的 image key | 資源 ID 都是數字 | 不成立，訂單以訂單號指稱 | 不透明 ID 用 text | `resource_id` 用 text；移除未寫入的 image key。 |
 | `varchar(n)`、status/notify 預設、未使用索引 | DB 防止違反產品長度，省略欄位有預設 | 產品長度成立，其餘不成立 | CHECK 業務長度，必要欄位顯式寫入 | 保留產品長度 CHECK，其餘 text；移除兩個 DEFAULT 及無讀取端索引。 |
-| OFFSET 分頁及總數 | 舊契約用頁碼 | 到 A10 成立 | 新契約用 keyset/page token | 過渡期保留，A10 改契約時再換。 |
+| OFFSET 分頁及總數 | 舊契約用頁碼 | 頁碼不成立（沒有呼叫端）；總數由治理列表的 `total_size` 使用 | keyset/page token | 只有 keyset 游標，沒有 OFFSET；治理列表回總數。 |
 | 與 identity 管理員表的 FK | 四表與管理員在同 schema | 已不成立 | 跨模組只存 ID，讀取經公開 API | 五表無跨 schema FK，並由 identity 公開 API 查管理員。 |
 
 ## 傳輸層的沿用盤點

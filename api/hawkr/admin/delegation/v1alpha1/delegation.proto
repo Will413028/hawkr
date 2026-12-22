@@ -118,7 +118,8 @@ message Actor {
 
 message ReasonOption {
   hawkr.delegation.v1alpha1.DelegationReason reason = 1;
-  bool case_reference_required = 2;
+  reserved 2;
+  reserved "case_reference_required";
 }
 
 message Session {
@@ -246,7 +247,8 @@ message PreflightDelegationResponse {
   repeated hawkr.delegation.v1alpha1.Capability capabilities = 6;
   int32 ttl_seconds = 7;
   int32 idle_seconds = 8;
-  bool case_reference_required = 9;
+  reserved 9;
+  reserved "case_reference_required";
 }
 
 message StartDelegationRequest {

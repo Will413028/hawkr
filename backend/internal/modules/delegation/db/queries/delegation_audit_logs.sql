@@ -64,7 +64,7 @@ WHERE id = sqlc.arg(id)
 RETURNING *;
 
 -- name: ListDelegationAuditLogs :many
-SELECT sqlc.embed(a), s.reason_code, s.reason_label, s.case_reference
+SELECT sqlc.embed(a), s.reason_code, s.case_reference
 FROM delegation.admin_operation_audit_logs AS a
 JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
 WHERE (sqlc.narg(session_id)::bigint IS NULL OR a.session_id = sqlc.narg(session_id)::bigint)
@@ -79,7 +79,7 @@ WHERE (sqlc.narg(session_id)::bigint IS NULL OR a.session_id = sqlc.narg(session
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL
        OR (a.created_at, a.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationAuditLogs :one
 SELECT count(*) FROM delegation.admin_operation_audit_logs
