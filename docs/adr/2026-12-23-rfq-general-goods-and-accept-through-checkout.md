@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | proposed（方向由 Will 2026-12-22 決定；欄位與畫面細節待確認）；接受後取代 `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md` 的收件地址快照、個資清除與「選地址的時機」，以及 QUOTE 數量為小數的前提，其餘決定不變 |
+| 狀態 | accepted（方向 Will 2026-12-22；欄位、畫面與賣家報價畫面 Will 2026-12-23）；取代 `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md` 的收件地址快照、個資清除與「選地址的時機」，以及 QUOTE 數量為小數的前提，其餘決定不變 |
 | 領域 | ai-agent |
 | 日期 | 2026-12-23 |
 | 影響範圍 | `backend/internal/modules/procurement`、`ordering`（`CreateFromAcceptance`）、`api/hawkr/procurement`、website 的採購助理與結帳頁 |
@@ -41,4 +41,5 @@
 
 - 犧牲接受報價的一鍵完成，換到不保存用不到的個資，以及只有一套結帳。
 - 6a4 的清除機制整段刪除；procurement 的契約、資料表、抽取規則與畫面要再改一次。
+- repo 沒有賣家報價畫面，website 補一個最小版（詢價列表與報價表單），排在步驟 8 之後；在那之前賣家只能經 API 報價。
 - 重新評估：需要小數計量（例如布料 2.5 公尺）時，重開數量型別；需要一筆詢價送多個地點時，重開地區模型。

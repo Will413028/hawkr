@@ -1,6 +1,6 @@
 # 詢價改版：欄位與畫面草稿
 
-依據 ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`。狀態：草稿，待 Will 確認。
+依據 ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`。狀態：已確認（Will 2026-12-23）。
 
 ## 買家需求
 
@@ -71,4 +71,4 @@
 ## 盤點附帶發現
 
 - 選「其他」時前端認 `crop-other`、後端送 `item-other`，不會就地開輸入框。隨本次修正。
-- repo 目前沒有賣家報價畫面：原本在已刪除的 seller-app，iOS 計畫把它延到賣家中心階段；website 沒有。後端 API 已有。
+- repo 目前沒有賣家報價畫面：原本在已刪除的 seller-app，iOS 計畫把它延到賣家中心階段；website 沒有。後端 API 已有。由步驟 8b 在 website 補最小版，畫面另給 Will 確認。

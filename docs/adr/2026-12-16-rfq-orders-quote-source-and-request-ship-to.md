@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will 2026-12-16） |
+| 狀態 | accepted（Will 2026-12-16）；收件地址快照、個資清除、「選地址的時機」與 QUOTE 小數數量由 `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md` 取代 |
 | 領域 | fulfillment |
 | 日期 | 2026-12-16 |
 | 影響範圍 | 未來的 `backend/internal/modules/ordering`（`orders`、`order_items`、`CreateFromAcceptance`）；`backend/internal/modules/procurement`（詢價修訂、報價、接受報價、建單 worker 與 reconciler）；`api/` 的 procurement 契約；website 的詢價元件 |

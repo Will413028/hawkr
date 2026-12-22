@@ -125,7 +125,7 @@
 | 2026-12-21 | [多店一次結帳：優惠券群組鎖、未付款整組取消、多單付款契約與重複付款邊界](2026-12-21-ordering-multi-store-checkout-coupon-payment.md) |  |
 | 2026-12-21 | [訂單生命週期通知目錄與未確認收貨的完成期限（D38）](2026-12-21-ordering-lifecycle-notifications-and-completion-deadline.md) |  |
 | 2026-12-21 | [訂單明細不存商品圖，顯示時向 catalog 讀取目前封面圖（D35）](2026-12-21-ordering-item-images-read-live-catalog.md) |  |
-| 2026-12-16 | [RFQ 成交訂單：訂單以來源區分、明細存快照，收件地址在詢價時確定](2026-12-16-rfq-orders-quote-source-and-request-ship-to.md) |  |
+| 2026-12-16 | [RFQ 成交訂單：訂單以來源區分、明細存快照，收件地址在詢價時確定](2026-12-16-rfq-orders-quote-source-and-request-ship-to.md) | accepted（Will 2026-12-16）；收件地址快照、個資清除、「選地址的時機」與 QUOTE 小數數量由… |
 | 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) |  |
 | 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) |  |
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
@@ -160,7 +160,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-23 | [詢價適用一般商品，接受報價走一般結帳，需求不存收件個資](2026-12-23-rfq-general-goods-and-accept-through-checkout.md) | proposed（方向由 Will 2026-12-22 決定；欄位與畫面細節待確認）；接受後取代… |
+| 2026-12-23 | [詢價適用一般商品，接受報價走一般結帳，需求不存收件個資](2026-12-23-rfq-general-goods-and-accept-through-checkout.md) | accepted（方向 Will 2026-12-22；欄位、畫面與賣家報價畫面 Will 2026-12-23）；取代… |
 | 2026-11-23 | [買家接受報價比對「賣家實際收到內容的 hash」，不再比對確認快照的 hash](2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md) | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
 | 2026-11-20 | [ai-service 遷移 A9 的執行決定：記憶體輪次、每 run 一個 job、草稿加單次核准、邀請制詢價、修圖計數器配額](2026-11-20-ai-service-a9-execution-decisions.md) |  |
 | 2026-11-19 | [ai-service 搬進單體：只留平台內採購、三個模組、串流改 Connect](2026-11-19-ai-service-monolith-scope.md) |  |
