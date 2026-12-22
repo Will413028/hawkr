@@ -110,6 +110,22 @@ func (f *fixture) answerAddress(expected uuid.UUID, addressID int64, cid uuid.UU
 	})
 }
 
+func (f *fixture) mustAnswerAddress(addressID int64) {
+	f.t.Helper()
+	if _, err := f.answerAddress(f.active().ID, addressID, uuid.NewV7()); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func requireDestination(t *testing.T, got, want store.ProcurementRequestRevision) {
+	t.Helper()
+	if want.RegionCode == nil || got.RegionCode == nil || *got.RegionCode != *want.RegionCode ||
+		got.AdministrativeArea == nil || *got.AdministrativeArea != *want.AdministrativeArea ||
+		got.Locality == nil || *got.Locality != *want.Locality {
+		t.Fatalf("送達地區沒有沿用：got = %+v want = %+v", got, want)
+	}
+}
+
 func (f *fixture) rewind(expected uuid.UUID, slot string, cid uuid.UUID) ([]byte, error) {
 	return f.direct().Rewind(context.Background(), turn.RewindInput{
 		BuyerID: buyer, RequestID: f.request, Slot: model.SlotKey(slot), ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.ZhTW,
