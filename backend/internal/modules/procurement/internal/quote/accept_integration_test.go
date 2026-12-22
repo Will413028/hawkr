@@ -73,6 +73,12 @@ func TestAcceptReplayWithDifferentContentIsRejected(t *testing.T) {
 		"回價":   func(i *quote.AcceptInput) { i.ResponseID = g },
 		"hash": func(i *quote.AcceptInput) { i.ExpectedSellerFacingHash = "other" },
 		"需求":   func(i *quote.AcceptInput) { i.RequestID = uuid.NewV7() },
+		"收件人":  func(i *quote.AcceptInput) { i.Recipient.ReceiverName = "收件人乙" },
+		"電話":   func(i *quote.AcceptInput) { i.Recipient.ReceiverPhone = "0922222222" },
+		"地址":   func(i *quote.AcceptInput) { i.Recipient.Destination.Lines = []string{"秘密路一段100號"} },
+		"地區": func(i *quote.AcceptInput) {
+			i.Recipient.Destination.Locality = "63000030"
+		},
 	} {
 		changed := in
 		edit(&changed)

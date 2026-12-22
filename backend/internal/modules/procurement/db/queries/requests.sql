@@ -25,11 +25,11 @@ FOR UPDATE OF v;
 INSERT INTO procurement.request_revisions (
     id, request_id, revision_no, parent_revision_id, status,
     item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging,
-    budget_per_unit, currency, region_code, administrative_area, locality, ship_to_id, delivery_date, exact_match_required, created_at)
+    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at)
 SELECT
     @id, r.id, @revision_no, @parent_revision_id, 'ACTIVE',
     @item, @item_resolution_kind, @item_resolution_label, @item_resolution_category_id, @quantity, @unit, @packaging,
-    @budget_per_unit, @currency, @region_code, @administrative_area, @locality, @ship_to_id, @delivery_date, @exact_match_required, @now
+    @budget_per_unit, @currency, @region_code, @administrative_area, @locality, @delivery_date, @exact_match_required, @now
 FROM procurement.requests r
 WHERE r.id = @request_id AND r.buyer_id = @buyer_id;
 
@@ -98,10 +98,10 @@ WHERE id = @id AND buyer_id = @buyer_id AND deleted_at IS NULL;
 -- name: InsertTurn :execrows
 INSERT INTO procurement.turns (
     id, request_id, conversation_id, buyer_id, result_revision_id, source,
-    buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, address_id, client_request_id, created_at)
+    buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, client_request_id, created_at)
 VALUES (
     @id, @request_id, @conversation_id, @buyer_id, @result_revision_id, @source,
-    @buyer_message, @assistant_reply, @steps, @recorded_this_turn, @optional_streak, COALESCE(@skipped_slots::text[], '{}'), @turn_result, sqlc.narg('command_slot'), sqlc.narg('address_id'), @client_request_id, @now)
+    @buyer_message, @assistant_reply, @steps, @recorded_this_turn, @optional_streak, COALESCE(@skipped_slots::text[], '{}'), @turn_result, sqlc.narg('command_slot'), @client_request_id, @now)
 ON CONFLICT (buyer_id, client_request_id) DO NOTHING;
 
 -- name: GetTurnByClientRequest :one
@@ -116,29 +116,3 @@ SELECT * FROM procurement.turns WHERE request_id = @request_id AND buyer_id = @b
 -- name: SetConversationAutoTitle :exec
 UPDATE procurement.conversations SET title = @title, updated_at = @now
 WHERE id = @id AND buyer_id = @buyer_id AND deleted_at IS NULL AND title_source = 'AUTO';
-
--- name: FindShipTo :one
-SELECT s.id FROM procurement.request_ship_tos s
-WHERE s.request_id = @request_id AND s.erased_at IS NULL
-  AND s.receiver_name = @receiver_name::text AND s.receiver_phone = @receiver_phone::text
-  AND s.postal_code = @postal_code::text AND s.address_line1 = @address_line1::text
-  AND s.address_line2 IS NOT DISTINCT FROM sqlc.narg('address_line2')
-  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = @buyer_id)
-ORDER BY s.id
-LIMIT 1;
-
--- name: InsertShipTo :execrows
-INSERT INTO procurement.request_ship_tos (id, request_id, receiver_name, receiver_phone, postal_code, address_line1, address_line2, created_at)
-SELECT @id, r.id, @receiver_name::text, @receiver_phone::text, @postal_code::text, @address_line1::text, sqlc.narg('address_line2'), @now
-FROM procurement.requests r
-WHERE r.id = @request_id AND r.buyer_id = @buyer_id;
-
--- name: GetShipTo :one
-SELECT s.* FROM procurement.request_ship_tos s
-WHERE s.id = @id AND s.request_id = @request_id
-  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = @buyer_id);
-
--- name: IsShipToErased :one
-SELECT (s.erased_at IS NOT NULL)::boolean AS erased FROM procurement.request_ship_tos s
-WHERE s.id = @id AND s.request_id = @request_id
-  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = @buyer_id);

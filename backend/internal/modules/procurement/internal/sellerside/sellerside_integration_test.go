@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"reflect"
 	"strings"
 	"sync"
@@ -118,7 +117,7 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	ctx := t.Context()
 	f.submit(invitedStore, "", f.validQuote())
 	must(t, f.d.InTx(ctx, func(ctx context.Context) error {
-		return retention.New(f.d, func() time.Time { return f.now }, slog.New(slog.DiscardHandler)).OnBuyerDeleted(ctx, f.buyer)
+		return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer)
 	}))
 	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
 		t.Fatal("買家刪除後發布列的 buyer_id 要是 NULL")
@@ -505,7 +504,7 @@ func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
 		{"需求有進行中的成交", apperr.ReasonRfqCheckoutAlreadyActive, model.WriteClosedActiveAcceptance, func(f *fixture) {
 			r := f.submit(otherInvitedStore, "", f.validQuote())
 			if _, err := f.buyerQuotes().Accept(context.Background(), quote.AcceptInput{
-				BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: r.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash,
+				BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: r.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient(),
 			}); err != nil {
 				f.t.Fatal(err)
 			}
@@ -570,7 +569,7 @@ func TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins(t *testing.T) {
 	active := func(f *fixture) {
 		r := f.submit(otherInvitedStore, "", f.validQuote())
 		if _, err := f.buyerQuotes().Accept(context.Background(), quote.AcceptInput{
-			BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: r.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash,
+			BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: r.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient(),
 		}); err != nil {
 			f.t.Fatal(err)
 		}
@@ -637,7 +636,7 @@ func TestADeadlineOfTodayStillAllowsWritesAndAFailedOrderReopensThem(t *testing.
 	must(t, err)
 	f.hash = d.Summary.SellerFacingHash
 	mine := f.submit(otherInvitedStore, "", f.validQuote())
-	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash})
+	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
 	must(t, err)
 	_, err = f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
 	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
@@ -767,7 +766,7 @@ func TestSubmitAndAcceptSerializeOnTheResponseRow(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		_, acceptErr = f.buyerQuotes().Accept(ctx, quote.AcceptInput{
-			BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: first.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash,
+			BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: first.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient(),
 		})
 	}()
 	wg.Wait()
@@ -805,7 +804,7 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	deleted := make(chan error, 1)
 	go func() {
 		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
-			return retention.New(f.d, func() time.Time { return f.now }, slog.New(slog.DiscardHandler)).OnBuyerDeleted(ctx, f.buyer)
+			return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer)
 		})
 	}()
 	blocked := func() bool {

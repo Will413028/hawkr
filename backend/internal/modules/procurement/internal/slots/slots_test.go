@@ -17,7 +17,7 @@ func dest(town string) *Destination {
 	if !ok {
 		panic("unknown town " + town)
 	}
-	return &Destination{RegionCode: "TW", AdministrativeArea: t.CountyCode, Locality: t.Code, ShipToID: categoryID(1)}
+	return &Destination{RegionCode: "TW", AdministrativeArea: t.CountyCode, Locality: t.Code}
 }
 
 var refNow = time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC)
@@ -243,17 +243,6 @@ func TestDestinationDisplayIsCountyAndTown(t *testing.T) {
 	free := Destination{RegionCode: "JP", AdministrativeArea: "Tokyo", Locality: "Minato"}
 	if got := free.Display(); got != "TokyoMinato" {
 		t.Errorf("Display = %q", got)
-	}
-}
-
-func TestAnyAddressChangeIsRecordedEvenWithinOneDistrict(t *testing.T) {
-	first := dest("63000020")
-	moved := *first
-	moved.ShipToID = categoryID(2)
-	next, _ := Set{Destination: first}.Apply(Patch{Destination: &moved}, refNow)
-	got := RecordedThisTurn(Patch{Destination: &moved}, Set{Destination: first}, next)
-	if want := []Recorded{{DeliveryAddress, "臺北市信義區"}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("got %v, want %v", got, want)
 	}
 }
 

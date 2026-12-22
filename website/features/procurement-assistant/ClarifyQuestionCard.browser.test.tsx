@@ -142,15 +142,15 @@ describe("ClarifyQuestionCard", () => {
 				isDefault: true,
 			},
 		];
-		const onPickAddress = vi.fn<NonNullable<CardProps["onPickAddress"]>>();
+		const onPickArea = vi.fn<NonNullable<CardProps["onPickArea"]>>();
 		setup({
 			question: addressQuestion,
-			onPickAddress,
+			onPickArea,
 			addressReturnPath: "/account/messages/assistant/42",
 		});
 		await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
 		await expect.element(button("跳過")).not.toBeInTheDocument();
-		await userEvent.click(button("選擇收件地址"));
+		await userEvent.click(button("從地址簿帶入"));
 		await expect
 			.element(page.getByRole("link", { name: "新增收件地址" }))
 			.toHaveAttribute(
@@ -158,9 +158,34 @@ describe("ClarifyQuestionCard", () => {
 				"/account/addresses/new?redirect=/account/messages/assistant/42",
 			);
 		await userEvent.click(button(/王小明/));
-		expect(onPickAddress).toHaveBeenCalledWith({
+		expect(onPickArea).toHaveBeenCalledWith({
 			slotKey: "delivery_address",
-			addressId: "7",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000030",
+			},
+			addressLabel: "臺北市大安區",
+		});
+	});
+
+	it("sends the county and district picked without the address book", async () => {
+		savedAddresses.list = [];
+		const onPickArea = vi.fn<NonNullable<CardProps["onPickArea"]>>();
+		setup({ question: addressQuestion, onPickArea });
+		await expect.element(button("確認地區")).toBeDisabled();
+		await userEvent.click(button(/^縣市/));
+		await userEvent.click(page.getByRole("option", { name: "臺北市" }));
+		await userEvent.click(button(/^鄉鎮市區/));
+		await userEvent.click(page.getByRole("option", { name: "大安區" }));
+		await userEvent.click(button("確認地區"));
+		expect(onPickArea).toHaveBeenCalledWith({
+			slotKey: "delivery_address",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000030",
+			},
 			addressLabel: "臺北市大安區",
 		});
 	});

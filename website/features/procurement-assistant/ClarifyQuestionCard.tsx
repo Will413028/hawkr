@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import AppIcon from "@/components/shared/AppIcon";
 import { DatePicker, Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
@@ -11,13 +10,12 @@ import {
 	TEXTAREA_RESET,
 } from "@/components/ui/inputWrapperClasses";
 import SendButton from "@/features/messages/components/SendButton";
-import type { Address } from "@/lib/addresses/repo";
 import { taipeiParts } from "@/lib/date/taipei";
-import { useAddresses } from "@/lib/hooks/useAddresses";
 import { validateFreeTextAnswer } from "./answer-validation";
+import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import HawkrAgentMark from "./HawkrAgentMark";
-import { deliveryAreaText, questionHasUnitOptions } from "./session-logic";
-import type { ClarifyQuestion } from "./types";
+import { questionHasUnitOptions } from "./session-logic";
+import type { ClarifyQuestion, DeliveryArea } from "./types";
 
 interface ClarifyQuestionCardProps {
 	question: ClarifyQuestion;
@@ -41,9 +39,9 @@ interface ClarifyQuestionCardProps {
 
 	onSubmitCropOther?: (payload: { description: string }) => void;
 
-	onPickAddress?: (payload: {
+	onPickArea?: (payload: {
 		slotKey: string;
-		addressId: string;
+		deliveryArea: DeliveryArea;
 		addressLabel: string;
 	}) => void;
 
@@ -96,65 +94,6 @@ function AddressHint() {
 	return useTranslations("procurementAssistant")("deliveryAddressHint");
 }
 
-function AddressAnswer({
-	pending,
-	returnPath,
-	autoFocus,
-	onPick,
-}: {
-	pending: boolean;
-	returnPath: string;
-	autoFocus: boolean;
-	onPick: (address: Address, label: string) => void;
-}) {
-	const t = useTranslations("procurementAssistant");
-	const { addresses, loading } = useAddresses();
-	const [open, setOpen] = React.useState(false);
-	const buttonRef = React.useRef<HTMLButtonElement & HTMLAnchorElement>(null);
-	const close = React.useCallback(() => setOpen(false), []);
-
-	React.useEffect(() => {
-		if (!autoFocus) return;
-		const frame = requestAnimationFrame(() => buttonRef.current?.focus());
-		return () => cancelAnimationFrame(frame);
-	}, [autoFocus]);
-
-	return (
-		<>
-			<Button
-				ref={buttonRef}
-				type="button"
-				size="lg"
-				disabled={pending}
-				startContent={<AppIcon name="pin" size={18} aria-hidden="true" />}
-				onClick={() => setOpen(true)}
-			>
-				{t("chooseDeliveryAddress")}
-			</Button>
-			<AddressPickerSheet
-				open={open}
-				addresses={addresses}
-				selectedId={null}
-				loading={loading}
-				returnPath={returnPath}
-				onSelect={(id) => {
-					const picked = addresses.find((address) => address.id === id);
-					if (!picked) return;
-					onPick(
-						picked,
-						deliveryAreaText({
-							regionCode: "TW",
-							administrativeArea: picked.administrativeArea,
-							locality: picked.locality,
-						}) || t("deliveryAddressAnswer"),
-					);
-				}}
-				onClose={close}
-			/>
-		</>
-	);
-}
-
 export default function ClarifyQuestionCard(props: ClarifyQuestionCardProps) {
 	const questionKey = JSON.stringify(props.question);
 	return <ClarifyQuestionForm key={questionKey} {...props} />;
@@ -168,7 +107,7 @@ function ClarifyQuestionForm({
 	onSkip,
 	onPickUnit,
 	onSubmitCropOther,
-	onPickAddress,
+	onPickArea,
 	addressReturnPath,
 	autoFocusFirstOption = false,
 }: ClarifyQuestionCardProps) {
@@ -331,14 +270,14 @@ function ClarifyQuestionForm({
 
 				{isAddressQuestion ? (
 					<div className="hawkr-agent-question-card__controls">
-						<AddressAnswer
-							pending={pending || !onPickAddress}
+						<DeliveryAreaPicker
+							pending={pending || !onPickArea}
 							returnPath={addressReturnPath}
 							autoFocus={autoFocusFirstOption}
-							onPick={(address, addressLabel) =>
-								onPickAddress?.({
+							onPick={(deliveryArea, addressLabel) =>
+								onPickArea?.({
 									slotKey: question.slotKey,
-									addressId: address.id,
+									deliveryArea,
 									addressLabel,
 								})
 							}

@@ -69,15 +69,15 @@ func checkPublishable(req store.ProcurementRequest) error {
 	return nil
 }
 
-func checkShipTo(ctx context.Context, q *store.Queries, buyerID int64, rev store.ProcurementRequestRevision) error {
-	set, err := slots.Load(ctx, q, buyerID, rev)
-	if err != nil {
-		return err
-	}
-	if set.Destination == nil {
+func checkDestination(rev store.ProcurementRequestRevision) error {
+	if slots.FromRevision(rev).Destination == nil {
 		return notReady("request has no delivery address")
 	}
 	return nil
+}
+
+func conversationGone() error {
+	return apperr.NotFound("找不到這張需求的對話")
 }
 
 func checkOwner(ctx context.Context, q *store.Queries, buyerID int64, requestID uuid.UUID) (store.ProcurementRequest, error) {
@@ -90,7 +90,7 @@ func checkOwner(ctx context.Context, q *store.Queries, buyerID int64, requestID 
 		return store.ProcurementRequest{}, fmt.Errorf("rfq：讀取需求：%w", err)
 	}
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
-		return store.ProcurementRequest{}, apperr.NotFound("找不到這張需求的對話")
+		return store.ProcurementRequest{}, conversationGone()
 	} else if err != nil {
 		return store.ProcurementRequest{}, fmt.Errorf("rfq：讀取對話：%w", err)
 	}
@@ -133,6 +133,13 @@ func lockRequest(ctx context.Context, q *store.Queries, buyerID int64, requestID
 	req, err := q.LockRequestForBuyer(ctx, store.LockRequestForBuyerParams{ID: requestID, BuyerID: &buyer})
 	if err != nil {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, fmt.Errorf("rfq：鎖需求：%w", err)
+	}
+	deleted, err := q.LockRequestConversationDeleted(ctx, requestID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, fmt.Errorf("rfq：鎖對話列：%w", err)
+	}
+	if deleted || err != nil {
+		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, conversationGone()
 	}
 	return settle(req, active, hasActive, expected)
 }

@@ -292,7 +292,7 @@ func TestSuccessWritesRevisionTurnEventsAndKeepsUsageConsumed(t *testing.T) {
 	if f.used() != 1 {
 		t.Errorf("成功後 usage.used = %d，額度維持已扣", f.used())
 	}
-	if rev.ShipToID != nil || rev.RegionCode != nil {
+	if rev.RegionCode != nil || rev.AdministrativeArea != nil || rev.Locality != nil {
 		t.Errorf("模型回傳的送達城市不得寫進地址：%+v", rev)
 	}
 	req, _ := store.New(f.d.Conn(ctx)).GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: f.request, BuyerID: ptr(buyer)})

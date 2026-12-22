@@ -96,6 +96,11 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 		if err != nil {
 			return fmt.Errorf("quote：讀取發布：%w", err)
 		}
+		if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: in.RequestID, BuyerID: buyer}); errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound("找不到這張需求的對話")
+		} else if err != nil {
+			return fmt.Errorf("quote：讀取對話：%w", err)
+		}
 		approval, rev, err := publishedRequest(ctx, q, buyer, in.RequestID, pub.ApprovalID)
 		if err != nil {
 			return err

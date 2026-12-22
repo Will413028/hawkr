@@ -45,10 +45,7 @@ func (r Reader) readRequest(ctx context.Context, buyerID int64, requestID uuid.U
 	if err != nil {
 		return model.RequestSnapshot{}, fmt.Errorf("snapshot：讀取需求 %s 的現行版本：%w", requestID, err)
 	}
-	set, err := slots.Load(ctx, q, buyerID, rev)
-	if err != nil {
-		return model.RequestSnapshot{}, err
-	}
+	set := slots.FromRevision(rev)
 	p, err := r.progress(ctx, q, buyerID, requestID)
 	if err != nil {
 		return model.RequestSnapshot{}, err

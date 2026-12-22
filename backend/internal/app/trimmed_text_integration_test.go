@@ -104,8 +104,6 @@ var trimmedColumns = []trimmedColumn{
 	{table: "procurement.request_revisions", column: "item_resolution_label", constraint: "request_revisions_resolution_label_check", extra: map[string]any{"item_resolution_kind": "BUYER_DESCRIBED"}},
 	{table: "procurement.request_revisions", column: "unit", constraint: "request_revisions_unit_check"},
 	{table: "procurement.request_revisions", column: "packaging", constraint: "request_revisions_packaging_check"},
-	{table: "procurement.request_ship_tos", column: "receiver_name", constraint: "request_ship_tos_receiver_name_check", extra: map[string]any{"receiver_phone": "0912345678", "postal_code": "110", "address_line1": "路"}},
-	{table: "procurement.request_ship_tos", column: "receiver_phone", constraint: "request_ship_tos_receiver_phone_check", extra: map[string]any{"receiver_name": "名", "postal_code": "110", "address_line1": "路"}},
 	{table: "procurement.conversations", column: "title", constraint: "conversations_title_check"},
 	{table: "procurement.conversations", column: "last_message_preview", constraint: "conversations_preview_check"},
 	{table: "procurement.turns", column: "buyer_message", constraint: "turns_buyer_message_check"},

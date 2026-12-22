@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -89,13 +90,11 @@ func newQuoteWorld(t *testing.T) *quoteWorld {
 func (w *quoteWorld) publish() {
 	w.t.Helper()
 	ctx, now := w.ctx, w.now
-	shipTo, set, candidate := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	set, candidate := uuid.NewV7(), uuid.NewV7()
 	w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'REQUIREMENT_READY', $3, $3)`, w.requestID, w.buyerID, now)
 	w.exec(`INSERT INTO procurement.conversations (id, buyer_id, request_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), w.buyerID, w.requestID, now)
-	w.exec(`INSERT INTO procurement.request_ship_tos (id, request_id, receiver_name, receiver_phone, postal_code, address_line1, address_line2, created_at)
-		VALUES ($1, $2, '收件人甲', '0912345678', '110', '測試路一段99號', '5 樓', $3)`, shipTo, w.requestID, now)
-	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, ship_to_id, created_at)
-		VALUES ($1, $2, 1, 'ACTIVE', '小白菜', 3, 'KG', 'TW', '63000', '63000020', $3, $4)`, w.revisionID, w.requestID, shipTo, now)
+	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, created_at)
+		VALUES ($1, $2, 1, 'ACTIVE', '小白菜', 3, 'KG', 'TW', '63000', '63000020', $3)`, w.revisionID, w.requestID, now)
 	w.exec(`INSERT INTO procurement.candidate_sets (id, request_id, request_revision_id, buyer_id, created_at) VALUES ($1, $2, $3, $4, $5)`, set, w.requestID, w.revisionID, w.buyerID, now)
 	w.exec(`INSERT INTO procurement.candidates (id, candidate_set_id, store_id, source_id, rank, created_at) VALUES ($1, $2, $3, 'p', 0, $4)`, candidate, set, w.storeID, now)
 	w.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
@@ -156,6 +155,9 @@ func (w *quoteWorld) quoteUntil(terms quoteTerms, validUntil time.Time) procurem
 	return procurement.AcceptSellerQuoteInput{
 		BuyerID: w.buyerID, RequestID: w.requestID, ClientRequestID: uuid.NewV7(), ResponseID: responseID,
 		ExpectedVersion: response.Version, ExpectedSellerFacingHash: w.publication.SellerFacingHash,
+		Recipient: ordering.ShippingRecipient{ReceiverName: "收件人甲", ReceiverPhone: "0912345678", Destination: postaladdr.Address{
+			RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020", Lines: []string{"測試路一段99號", "5 樓"},
+		}},
 	}
 }
 
@@ -232,6 +234,50 @@ func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *test
 	if n := w.count("ordering.orders"); n != 1 {
 		t.Fatalf("重送後訂單 %d 筆", n)
 	}
+}
+
+func TestAcceptSellerQuoteRefusesAnotherAreaAndAChangedAddressOnReplay(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	elsewhere := in
+	elsewhere.Recipient.Destination.Locality = "63000030"
+	_, err := w.procurement.AcceptSellerQuote(w.ctx, elsewhere)
+	wantReason(t, err, apperr.ReasonRfqDestinationMismatch)
+	w.wantNothingCreated()
+
+	a := w.accept(in)
+	moved := in
+	moved.Recipient.Destination.Lines = []string{"測試路一段100號"}
+	_, err = w.procurement.AcceptSellerQuote(w.ctx, moved)
+	if apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("同一個 client_request_id 換地址要回冪等衝突：%v", err)
+	}
+	if n := w.count("ordering.orders"); n != 1 || w.acceptanceState(a.ID) != "ACTIVE" {
+		t.Fatalf("衝突不得再建單：訂單 %d 筆", n)
+	}
+}
+
+func TestDeletingTheConversationClosesTheQuoteRequest(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	var conversationID uuid.UUID
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.conversations WHERE request_id = $1`, w.requestID).Scan(&conversationID))
+	w.must(w.procurement.DeleteConversation(w.ctx, w.buyerID, conversationID))
+
+	_, err := w.procurement.UpsertSellerResponseDraft(w.ctx, w.storeID, w.publication.ID, "", procurement.SellerQuoteInput{})
+	wantReason(t, err, apperr.ReasonRfqRequestClosed)
+	detail, err := w.procurement.GetSellerPublication(w.ctx, w.storeID, w.publication.ID)
+	w.must(err)
+	page, err := w.procurement.ListSellerPublications(w.ctx, w.storeID, 0, "")
+	w.must(err)
+	if detail.WriteClosedReason != "REQUEST_CLOSED" || len(page.Items) != 1 || page.Items[0].WriteClosedReason != "REQUEST_CLOSED" {
+		t.Fatalf("讀取要同一個原因：%q %+v", detail.WriteClosedReason, page.Items)
+	}
+	_, err = w.procurement.AcceptSellerQuote(w.ctx, in)
+	if apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("對話刪除後接受 = %v，要 NOT_FOUND", err)
+	}
+	w.wantNothingCreated()
 }
 
 func TestAcceptSellerQuoteLeavesNothingWhenTheCalendarDoesNotCoverTheOrder(t *testing.T) {
@@ -504,7 +550,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	workspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, buyers, sellers, orderingModule, buyers, bus, logger))
+	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, bus, logger))
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
 	subscribeProcurement(bus, d, logger)
 	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule}

@@ -79,8 +79,6 @@ type Deps struct {
 
 	Entitlements EntitlementReader
 
-	Addresses AddressReader
-
 	Limits run.Limits
 
 	Orders OrderPlacer
@@ -103,20 +101,6 @@ type SellerStoreGuard interface {
 
 type EntitlementReader interface {
 	Entitlement(ctx context.Context, buyerID int64) (buyer.Entitlement, error)
-}
-
-type AddressReader interface {
-	GetAddress(ctx context.Context, buyerID, addressID int64) (buyer.Address, error)
-}
-
-type addressBook struct{ r AddressReader }
-
-func (a addressBook) ShipToOf(ctx context.Context, buyerID, addressID int64) (turn.ShipTo, error) {
-	got, err := a.r.GetAddress(ctx, buyerID, addressID)
-	if err != nil {
-		return turn.ShipTo{}, err
-	}
-	return turn.ShipTo{ReceiverName: got.ReceiverName, ReceiverPhone: got.ReceiverPhone, Postal: got.Postal}, nil
 }
 
 type quotaOf struct{ r EntitlementReader }
@@ -204,7 +188,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(d.DB, d.Now, d.Logger),
+		retention:  retention.New(d.DB),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -213,9 +197,6 @@ func New(d Deps) *Module {
 	m.selector = search.Selector{DB: d.DB, Now: d.Now}
 	m.resumer = turn.Resumer{Submitter: m.submitter}
 	m.direct = turn.Direct{DB: d.DB, Now: d.Now}
-	if !isNil(d.Addresses) {
-		m.direct.Addresses = addressBook{d.Addresses}
-	}
 	if rs != nil {
 		m.direct.Resolver = rs
 	}
@@ -286,19 +267,12 @@ func executors(d Deps, ledger run.Ledger, rs *resolver.Resolver) map[string]Exec
 func (m *Module) AddWorkers(workers *river.Workers) {
 	m.dispatcher.AddWorker(workers)
 	run.AddWorkers(workers, m.reconciler, m.purger)
-	m.retention.AddWorkers(workers)
 }
 
 func (m *Module) RunHub(ctx context.Context) error { return m.hub.Run(ctx) }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return append(run.PeriodicJobs(), m.retention.PeriodicJobs()...)
-}
-
-func (m *Module) EraseDueShipTos(ctx context.Context) error { return m.retention.EraseDueShipTos(ctx) }
-
-func (m *Module) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) error {
-	return m.quotes.OnOrderShipped(ctx, e)
+	return run.PeriodicJobs()
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {

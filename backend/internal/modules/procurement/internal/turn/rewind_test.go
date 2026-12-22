@@ -22,7 +22,7 @@ func chainOf(cities []string, parents []int) []store.ProcurementRequestRevision 
 		r := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: int32(i + 1), Item: sp("蘋果")}
 		if c != "" {
 			d := dest(townOf[c])
-			r.RegionCode, r.AdministrativeArea, r.Locality, r.ShipToID = &d.RegionCode, &d.AdministrativeArea, &d.Locality, &d.ShipToID
+			r.RegionCode, r.AdministrativeArea, r.Locality = &d.RegionCode, &d.AdministrativeArea, &d.Locality
 		}
 		if parents[i] >= 0 {
 			id := out[parents[i]].ID
@@ -73,7 +73,7 @@ func TestRewindTargetStepsFurtherBackAfterARewindAndThenRunsOut(t *testing.T) {
 func TestRewindTargetCanLandOnAVersionWhereTheSlotWasUnset(t *testing.T) {
 	revs := chainOf([]string{"", "臺北市"}, []int{-1, 0})
 	got, err := rewindTarget(revs, revs[1], slots.DeliveryAddress)
-	if err != nil || got.ID != revs[0].ID || got.ShipToID != nil {
+	if err != nil || got.ID != revs[0].ID || got.Locality != nil {
 		t.Fatalf("target = %+v %v，要欄位還沒填的第一版", got, err)
 	}
 	revs = append(revs, store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 3, Item: sp("蘋果"), ParentRevisionID: &revs[0].ID})

@@ -3,20 +3,17 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
-import { Button, Dialog } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { useUiText } from "@/lib/i18n/ui-text";
 import styles from "@/styles/features/procurement-assistant/buyer-quote-compare.module.css";
 import {
 	type BuyerFacingSellerResponse,
-	type BuyerQuoteAcceptanceCommand,
-	type BuyerQuoteAcceptanceResponse,
 	type BuyerQuoteFailure,
 	type BuyerQuoteResult,
 	formatTwdAmount,
 	hasComparableUnitBasis,
 	isAcceptableQuote,
-	QUOTE_ACCEPTED_HEADLINE,
 	type QuoteShortlistTarget,
 	quoteAcceptabilityLabel,
 	SELLER_QUOTE_RESPONSE_TYPE_LABEL,
@@ -26,31 +23,11 @@ import {
 
 export interface BuyerQuoteComparisonProps {
 	responses: readonly BuyerFacingSellerResponse[];
-
-	sellerFacingHash: string;
 	onToggleShortlist: (
 		target: QuoteShortlistTarget,
 		shortlisted: boolean,
 	) => Promise<BuyerQuoteResult<boolean>>;
-	onAcceptQuote: (
-		command: BuyerQuoteAcceptanceCommand,
-	) => Promise<BuyerQuoteResult<BuyerQuoteAcceptanceResponse>>;
-
-	createClientRequestId: () => string;
-
-	onRefresh?: () => void;
 }
-
-type AcceptFlow =
-	| { status: "idle" }
-	| { status: "confirming"; response: BuyerFacingSellerResponse }
-	| { status: "submitting"; response: BuyerFacingSellerResponse }
-	| { status: "accepted"; ack: BuyerQuoteAcceptanceResponse }
-	| {
-			status: "failed";
-			response: BuyerFacingSellerResponse;
-			error: BuyerQuoteFailure;
-	  };
 
 function responseKey(
 	response: Pick<
@@ -179,28 +156,18 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 
 export default function BuyerQuoteComparison({
 	responses,
-	sellerFacingHash,
 	onToggleShortlist,
-	onAcceptQuote,
-	createClientRequestId,
-	onRefresh,
 }: BuyerQuoteComparisonProps) {
 	const t = useTranslations("procurementAssistant");
 	const handlingDaysText = useHandlingDaysText();
 	const ut = useUiText();
 	const [expanded, setExpanded] = React.useState<string | null>(null);
-	const [flow, setFlow] = React.useState<AcceptFlow>({ status: "idle" });
 	const [shortlistError, setShortlistError] =
 		React.useState<BuyerQuoteFailure | null>(null);
 	const [pendingShortlist, setPendingShortlist] = React.useState<string | null>(
 		null,
 	);
-	const clientRequestIds = React.useRef(new Map<string, string>());
-
-	const accepted = flow.status === "accepted" ? flow.ack : null;
-	const locked = accepted !== null;
 	const comparable = hasComparableUnitBasis(responses);
-	const missingSellerFacingHash = sellerFacingHash === "";
 
 	const toggleShortlist = React.useCallback(
 		async (response: BuyerFacingSellerResponse) => {
@@ -217,33 +184,6 @@ export default function BuyerQuoteComparison({
 		[onToggleShortlist],
 	);
 
-	const submitAccept = React.useCallback(
-		async (response: BuyerFacingSellerResponse) => {
-			const key = responseKey(response);
-			const clientRequestId =
-				clientRequestIds.current.get(key) ?? createClientRequestId();
-			clientRequestIds.current.set(key, clientRequestId);
-			setFlow({ status: "submitting", response });
-			const result = await onAcceptQuote({
-				clientRequestId,
-				sellerResponseId: response.sellerResponseId,
-				expectedSellerResponseVersion: response.sellerResponseVersion,
-				expectedSellerFacingHash: sellerFacingHash,
-			});
-			if (result.ok) {
-				setFlow({ status: "accepted", ack: result.data });
-				return;
-			}
-			setFlow({ status: "failed", response, error: result.error });
-		},
-		[createClientRequestId, onAcceptQuote, sellerFacingHash],
-	);
-
-	const confirming =
-		flow.status === "confirming" || flow.status === "submitting"
-			? flow.response
-			: null;
-
 	return (
 		<section className={styles.panel} aria-labelledby="buyer-quote-compare">
 			<header className={styles.header}>
@@ -254,61 +194,6 @@ export default function BuyerQuoteComparison({
 					}
 				</p>
 			</header>
-
-			{accepted ? (
-				<div className={styles.accepted} role="status">
-					{accepted.paymentDeadline ? (
-						<>
-							<strong>{QUOTE_ACCEPTED_HEADLINE}</strong>
-							<p>{"待付款訂單已建立，請在期限前完成付款。"}</p>
-						</>
-					) : (
-						<strong>{t("acceptedNothingToPay")}</strong>
-					)}
-					<dl>
-						<div>
-							<dt>接受的版本</dt>
-							<dd>{shortVersionLabel(accepted)}</dd>
-						</div>
-						<div>
-							<dt>凍結的成交價格</dt>
-							<dd>
-								{`${formatTwdAmount(accepted.acceptedDealPrice)} ${accepted.currency}`}
-							</dd>
-						</div>
-						<div>
-							<dt>接受時間</dt>
-							<dd>{taipeiOrDash(accepted.acceptedAt)}</dd>
-						</div>
-						<div>
-							<dt>訂單編號</dt>
-							<dd>{accepted.orderNo}</dd>
-						</div>
-						{accepted.paymentDeadline ? (
-							<div>
-								<dt>付款期限</dt>
-								<dd>{taipeiOrDash(accepted.paymentDeadline)}</dd>
-							</div>
-						) : null}
-					</dl>
-					{accepted.replayed ? (
-						<p>{"這次是同一筆接受的重試結果，沒有建立第二筆。"}</p>
-					) : null}
-					<Button href={`/account/orders/${accepted.orderNo}`}>
-						{accepted.paymentDeadline ? "前往付款" : t("viewOrder")}
-					</Button>
-				</div>
-			) : null}
-
-			{missingSellerFacingHash ? (
-				<div className={styles.notice} data-tone="warning" role="alert">
-					<AppIcon name="warning" size={18} aria-hidden="true" />
-					<div>
-						<strong>目前無法接受任何版本</strong>
-						<p>{t("missingSellerFacingHash")}</p>
-					</div>
-				</div>
-			) : null}
 
 			{responses.length > 1 && !comparable ? (
 				<div className={styles.notice} data-tone="info">
@@ -330,35 +215,6 @@ export default function BuyerQuoteComparison({
 					<div>
 						<strong>比較清單沒有更新</strong>
 						<p>{shortlistError.detail}</p>
-					</div>
-				</div>
-			) : null}
-
-			{flow.status === "failed" ? (
-				<div className={styles.notice} data-tone="warning" role="alert">
-					<AppIcon name="warning" size={18} aria-hidden="true" />
-					<div>
-						<strong>沒有接受這個報價版本</strong>
-						<p>{flow.error.detail}</p>
-						<div className={styles.noticeActions}>
-							{flow.error.code === "RFQ_CHECKOUT_ALREADY_ACTIVE" ? (
-								<Button
-									size="sm"
-									href={
-										flow.error.orderNo
-											? `/account/orders/${flow.error.orderNo}`
-											: "/account/orders"
-									}
-								>
-									前往付款
-								</Button>
-							) : null}
-							{onRefresh ? (
-								<Button size="sm" variant="bordered" onClick={onRefresh}>
-									重新載入報價
-								</Button>
-							) : null}
-						</div>
 					</div>
 				</div>
 			) : null}
@@ -464,17 +320,6 @@ export default function BuyerQuoteComparison({
 															? `將 ${response.seller.displayName} 移出比較`
 															: `將 ${response.seller.displayName} 加入比較`}
 													</Button>
-													<Button
-														size="sm"
-														disabled={
-															!acceptable || locked || missingSellerFacingHash
-														}
-														onClick={() =>
-															setFlow({ status: "confirming", response })
-														}
-													>
-														接受這個版本
-													</Button>
 												</div>
 											</td>
 										</tr>
@@ -492,68 +337,6 @@ export default function BuyerQuoteComparison({
 					</table>
 				</div>
 			)}
-
-			<Dialog
-				open={confirming !== null}
-				onClose={() => setFlow({ status: "idle" })}
-				title="確認接受這個報價版本"
-				size="md"
-			>
-				{confirming ? (
-					<div className={styles.confirm}>
-						<p>
-							{
-								"接受之後成交價格立刻凍結，且只對下面這一個版本生效；賣家之後送出的新版本不會自動取代它。"
-							}
-						</p>
-						<dl>
-							<div>
-								<dt>賣家</dt>
-								<dd>{confirming.seller.displayName}</dd>
-							</div>
-							<div>
-								<dt>版本</dt>
-								<dd>{shortVersionLabel(confirming)}</dd>
-							</div>
-							<div>
-								<dt>總額</dt>
-								<dd>
-									{`${formatTwdAmount(confirming.quote.totalAmount)} ${confirming.quote.currency}`}
-								</dd>
-							</div>
-							<div>
-								<dt>計價基準</dt>
-								<dd>{unitBasisText(confirming)}</dd>
-							</div>
-							<div>
-								<dt>供貨量</dt>
-								<dd>{offeredQuantityText(confirming)}</dd>
-							</div>
-						</dl>
-						<p className={styles.confirmFootnote}>
-							{
-								"成交價格由伺服器從這一版取，接受請求不會夾帶任何金額。接受不等於付款，訂單要付款成功才成立。"
-							}
-						</p>
-						<div className={styles.confirmActions}>
-							<Button
-								variant="bordered"
-								color="default"
-								onClick={() => setFlow({ status: "idle" })}
-							>
-								再想一下
-							</Button>
-							<Button
-								isLoading={flow.status === "submitting"}
-								loadingLabel="送出中"
-								onClick={() => void submitAccept(confirming)}
-							>
-								確認接受這個版本
-							</Button>
-						</div>
-					</div>
-				) : null}
-			</Dialog>
 		</section>
 	);
 }

@@ -1,0 +1,49 @@
+{
+ "mutants": [
+  {
+   "id": "accept-ignores-the-published-area",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "old": "if !sameArea(published, in.Recipient) {",
+   "new": "if !sameArea(published, in.Recipient) && false {",
+   "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesADestinationOutsideThePublishedArea$",
+   "why": "拿掉地區比對；預期紅在「要 FAILED_PRECONDITION RFQ_DESTINATION_MISMATCH」"
+  },
+  {
+   "id": "accept-digest-ignores-the-recipient",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "old": "h.Put(r.ReceiverName, r.ReceiverPhone, r.Destination.RegionCode, r.Destination.PostalCode, r.Destination.AdministrativeArea, r.Destination.Locality)\n\th.Put(strconv.Itoa(len(r.Destination.Lines)))\n\th.Put(r.Destination.Lines...)",
+   "new": "_ = r",
+   "test": "internal/modules/procurement/internal/quote ^TestAcceptReplayWithDifferentContentIsRejected$",
+   "why": "冪等摘要拿掉收件欄位；預期紅在收件人、電話、地址、地區子案例的 client_request_id 欄位違規"
+  },
+  {
+   "id": "accept-ignores-deletion-after-the-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "old": "if err := lockLiveConversation(ctx, q, in.RequestID); err != nil {",
+   "new": "if err := lockLiveConversation(ctx, q, in.RequestID); err != nil && false {",
+   "test": "internal/modules/procurement/internal/quote ^TestAcceptWaitsForAConcurrentConversationDeletionAndThenRefuses$",
+   "why": "拿掉接受的鎖後重查；預期紅在「要 NOT_FOUND，得到 nil」"
+  },
+  {
+   "id": "publish-ignores-deletion-after-the-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/rfq/rfq.go",
+   "old": "if deleted || err != nil {",
+   "new": "if (deleted || err != nil) && false {",
+   "test": "internal/modules/procurement/internal/rfq ^TestExecutePublicationWaitsForAConcurrentConversationDeletionAndThenRefuses$",
+   "why": "拿掉發布的鎖後重查；預期紅在「要 NOT_FOUND」"
+  },
+  {
+   "id": "quote-list-ignores-deletion",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/list.go",
+   "old": "return apperr.NotFound(\"找不到這張需求的對話\")",
+   "new": "_ = in",
+   "test": "internal/modules/procurement/internal/quote ^TestAcceptAndListRefuseARequestWhoseConversationWasDeleted$",
+   "why": "報價列表拿掉對話未刪除檢查；預期紅在 List 要 NOT_FOUND"
+  }
+ ]
+}

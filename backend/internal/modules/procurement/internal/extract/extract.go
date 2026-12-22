@@ -195,7 +195,7 @@ var instruction = fmt.Sprintf(`你是採購需求解析器。從買家的訊息�
 - unit 只能用允許清單中的值：%s；買家說「公斤/kg」用 KG、「台斤」用 CATTY、「公克/克/g」用 GRAM
 - delivery_date 照買家原話抽出，不要自行換算、正規化或補年份
   （例如買家說「8/20」就填「8/20」；正規化由系統處理）
-- 不要抽取送達地點、地址或收件人；送達地址由系統請買家從地址簿選擇
+- 不要抽取送達地點、地址或收件人；送達地點由系統請買家選縣市與行政區
 - 買家明確說「可以接受類似品項」時 exact_match_required 才填 false，否則不要填`,
 	strings.Join(slots.AllowedUnits, "/"))
 

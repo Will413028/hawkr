@@ -16,7 +16,11 @@ import { legacyReplyToBlocks, narrativeIcon } from "./narrative";
 import { runCancelCopy } from "./runtime-snapshot-contract";
 import { slotLabel } from "./session-logic";
 import { groupLabel, shouldStartGroup } from "./transcript-groups";
-import type { ClarifyQuestion, ProcurementChatTurn } from "./types";
+import type {
+	ClarifyQuestion,
+	DeliveryArea,
+	ProcurementChatTurn,
+} from "./types";
 import type { RunCancelState } from "./useProcurementSession";
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -81,9 +85,9 @@ interface ProcurementClarifyChatProps {
 
 	onSubmitFreeText?: (payload: { slotKey: string; freeText: string }) => void;
 
-	onPickAddress?: (payload: {
+	onPickArea?: (payload: {
 		slotKey: string;
-		addressId: string;
+		deliveryArea: DeliveryArea;
 		addressLabel: string;
 	}) => void;
 	addressReturnPath: string;
@@ -112,7 +116,7 @@ export default function ProcurementClarifyChat({
 	onSkipOption,
 	onSubmitFreeText,
 	onPickUnit,
-	onPickAddress,
+	onPickArea,
 	addressReturnPath,
 	onSubmitCropOther,
 }: ProcurementClarifyChatProps) {
@@ -320,11 +324,11 @@ export default function ProcurementClarifyChat({
 								}
 							: undefined
 					}
-					onPickAddress={
-						onPickAddress
+					onPickArea={
+						onPickArea
 							? (payload) => {
 									answeredViaChipRef.current = true;
-									onPickAddress(payload);
+									onPickArea(payload);
 								}
 							: undefined
 					}

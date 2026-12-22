@@ -14,8 +14,6 @@ import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import BuyerQuoteComparison from "../BuyerQuoteComparison";
 import type {
 	BuyerFacingSellerResponse,
-	BuyerQuoteAcceptanceCommand,
-	BuyerQuoteAcceptanceResponse,
 	BuyerQuoteFailure,
 	BuyerQuoteResult,
 } from "../buyer-quote-contract";
@@ -26,13 +24,9 @@ const render = (ui: React.ReactElement) =>
 function buyerQuoteFailure(
 	code: BuyerQuoteFailure["code"],
 	detail: string,
-	orderNo?: string,
 ): BuyerQuoteFailure {
-	return { code, detail, retryable: false, ...(orderNo ? { orderNo } : {}) };
+	return { code, detail, retryable: false };
 }
-
-const STALE_RESPONSE_DETAIL =
-	"這家賣家已經送出新的報價版本。系統不會自動幫你接受新版本，請重新比較之後再決定。";
 
 vi.mock("@/components/shared/Link", async () => {
 	const ReactModule = await import("react");
@@ -56,8 +50,6 @@ vi.mock("@/lib/i18n/ui-text", async (importOriginal) => {
 });
 
 afterEach(cleanup);
-
-const SELLER_FACING_HASH = "b".repeat(64);
 
 function response(
 	overrides: Partial<BuyerFacingSellerResponse> = {},
@@ -101,81 +93,28 @@ function response(
 	};
 }
 
-function ack(
-	overrides: Partial<BuyerQuoteAcceptanceResponse> = {},
-): BuyerQuoteAcceptanceResponse {
-	return {
-		buyerAcceptanceId: "1234567890123456805",
-		sellerResponseId: "1234567890123456788",
-		sellerResponseVersion: "1234567890123456791",
-		acceptedDealPrice: "18900",
-		currency: "TWD",
-		acceptedAt: "2026-09-13T03:00:00Z",
-		orderNo: "HK20260913001",
-		paymentDeadline: "2026-09-14T03:00:00Z",
-		replayed: false,
-		...overrides,
-	};
-}
-
-type AcceptHandler = (
-	command: BuyerQuoteAcceptanceCommand,
-) => Promise<BuyerQuoteResult<BuyerQuoteAcceptanceResponse>>;
-
 function renderPanel(
 	options: {
 		responses?: BuyerFacingSellerResponse[];
-		sellerFacingHash?: string;
-		onAcceptQuote?: AcceptHandler;
 		onToggleShortlist?: (
 			target: { sellerResponseId: string; sellerResponseVersion: string },
 			shortlisted: boolean,
 		) => Promise<BuyerQuoteResult<boolean>>;
-		createClientRequestId?: () => string;
-		onRefresh?: () => void;
 	} = {},
 ) {
-	let counter = 0;
-	const onAcceptQuote =
-		options.onAcceptQuote ??
-		(vi.fn(async () => ({ ok: true, data: ack() })) as AcceptHandler);
 	const onToggleShortlist =
 		options.onToggleShortlist ??
 		vi.fn(async (_target, shortlisted: boolean) => ({
 			ok: true as const,
 			data: shortlisted,
 		}));
-	const createClientRequestId =
-		options.createClientRequestId ??
-		(() => {
-			counter += 1;
-			return `bqa-key-${counter}`;
-		});
 	render(
 		React.createElement(BuyerQuoteComparison, {
 			responses: options.responses ?? [response()],
-			sellerFacingHash: options.sellerFacingHash ?? SELLER_FACING_HASH,
-			onAcceptQuote,
 			onToggleShortlist,
-			createClientRequestId,
-			onRefresh: options.onRefresh,
 		}),
 	);
-	return { onAcceptQuote, onToggleShortlist };
-}
-
-function acceptRowButtons() {
-	return screen.getAllByRole("button", { name: "接受這個版本" });
-}
-
-async function openConfirm(index = 0) {
-	fireEvent.click(acceptRowButtons()[index]);
-	await screen.findByRole("button", { name: "確認接受這個版本" });
-}
-
-async function acceptFirst() {
-	await openConfirm();
-	fireEvent.click(screen.getByRole("button", { name: "確認接受這個版本" }));
+	return { onToggleShortlist };
 }
 
 describe("比較清單", () => {
@@ -201,27 +140,11 @@ describe("比較清單", () => {
 		expect(screen.getByText("已被新版本取代")).toBeTruthy();
 	});
 
-	it("不可接受的版本按不下接受，可接受的按得下", () => {
-		renderPanel({
-			responses: [
-				response(),
-				response({
-					sellerResponseId: "1234567890123456789",
-					acceptability: "EXPIRED",
-				}),
-			],
-		});
-		const buttons = acceptRowButtons();
-		expect(buttons[0].hasAttribute("disabled")).toBe(false);
-		expect(buttons[1].hasAttribute("disabled")).toBe(true);
-	});
-
-	it("需求已變更的版本顯示原因且按不下接受", () => {
+	it("需求已變更的版本顯示原因", () => {
 		renderPanel({
 			responses: [response({ acceptability: "REQUEST_CHANGED" })],
 		});
 		expect(screen.getByText("需求已變更")).toBeTruthy();
-		expect(acceptRowButtons()[0].hasAttribute("disabled")).toBe(true);
 	});
 
 	it("處理天數在列表與明細都顯示為工作天", () => {
@@ -274,12 +197,11 @@ describe("比較清單", () => {
 		).toBeNull();
 	});
 
-	it("超出希望詢價區間只中性揭露，不擋接受", () => {
+	it("超出希望詢價區間只中性揭露", () => {
 		renderPanel({
 			responses: [response({ outsideBuyerRequestedRange: true })],
 		});
 		expect(screen.getByText("超出你的希望詢價區間")).toBeTruthy();
-		expect(acceptRowButtons()[0].hasAttribute("disabled")).toBe(false);
 	});
 
 	it("明細展開後可以看到十七欄裡的換算依據與差異揭露", () => {
@@ -325,216 +247,5 @@ describe("加入與移出比較", () => {
 			screen.getByRole("button", { name: "將 範例鮮果合作社 加入比較" }),
 		);
 		expect(await screen.findByText("比較清單沒有更新")).toBeTruthy();
-	});
-});
-
-describe("接受一個 exact version", () => {
-	it("先跳確認，確認之後才送出", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: true as const,
-			data: ack(),
-		})) as AcceptHandler;
-		renderPanel({ onAcceptQuote });
-		fireEvent.click(acceptRowButtons()[0]);
-		await screen.findByRole("button", { name: "確認接受這個版本" });
-		expect(onAcceptQuote).not.toHaveBeenCalled();
-		fireEvent.click(screen.getByRole("button", { name: "確認接受這個版本" }));
-		await waitFor(() => expect(onAcceptQuote).toHaveBeenCalledTimes(1));
-	});
-
-	it("送出的命令帶 exact version 與詢價內容雜湊，不帶任何金額", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: true as const,
-			data: ack(),
-		})) as AcceptHandler;
-		renderPanel({ onAcceptQuote });
-		await acceptFirst();
-		await waitFor(() => expect(onAcceptQuote).toHaveBeenCalled());
-		const command = vi.mocked(onAcceptQuote).mock.calls[0][0];
-		expect(command.sellerResponseId).toBe("1234567890123456788");
-		expect(command.expectedSellerResponseVersion).toBe("1234567890123456791");
-		expect(command.expectedSellerFacingHash).toBe(SELLER_FACING_HASH);
-		expect(Object.keys(command).sort()).toEqual([
-			"clientRequestId",
-			"expectedSellerFacingHash",
-			"expectedSellerResponseVersion",
-			"sellerResponseId",
-		]);
-	});
-
-	it("同一版本重試沿用同一把冪等鍵", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: false as const,
-			error: buyerQuoteFailure("SERVER_ERROR", "伺服器暫時無法完成這次操作"),
-		})) as AcceptHandler;
-		renderPanel({ onAcceptQuote });
-		await acceptFirst();
-		await screen.findByText("沒有接受這個報價版本");
-		await acceptFirst();
-		await waitFor(() => expect(onAcceptQuote).toHaveBeenCalledTimes(2));
-		const [first, second] = vi.mocked(onAcceptQuote).mock.calls;
-		expect(second[0].clientRequestId).toBe(first[0].clientRequestId);
-	});
-
-	it("沒有詢價內容比對權杖時所有接受都鎖住", () => {
-		renderPanel({ sellerFacingHash: "" });
-		expect(screen.getByText("目前無法接受任何版本")).toBeTruthy();
-		expect(acceptRowButtons()[0].hasAttribute("disabled")).toBe(true);
-	});
-});
-
-describe("接受成功之後的狀態", () => {
-	it("固定文案逐字出現，且不宣稱已成交或已下單", async () => {
-		renderPanel();
-		await acceptFirst();
-		expect(
-			await screen.findByText("已接受這個報價版本，成交價格已凍結，尚未付款"),
-		).toBeTruthy();
-		const text = document.body.textContent ?? "";
-		expect(text).not.toContain("已成交");
-		expect(text).not.toContain("已下單");
-		expect(text).not.toContain("訂單成立");
-	});
-
-	it("接受成功就顯示訂單編號、付款期限與付款入口", async () => {
-		renderPanel();
-		await acceptFirst();
-		expect(await screen.findByText("HK20260913001")).toBeTruthy();
-		expect(
-			screen.getByText("待付款訂單已建立，請在期限前完成付款。"),
-		).toBeTruthy();
-		expect(screen.getByText("付款期限")).toBeTruthy();
-		expect(
-			screen.getByRole("link", { name: "前往付款" }).getAttribute("href"),
-		).toBe("/account/orders/HK20260913001");
-	});
-
-	it("0 元訂單說明不需付款，只給查看訂單的入口", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: true as const,
-			data: ack({ acceptedDealPrice: "0", paymentDeadline: "" }),
-		})) as AcceptHandler;
-		renderPanel({ onAcceptQuote });
-		await acceptFirst();
-		expect(await screen.findByText("HK20260913001")).toBeTruthy();
-		expect(screen.getByText("訂單已成立，不需付款。")).toBeTruthy();
-		expect(screen.queryByText(/尚未付款|待付款/)).toBeNull();
-		expect(screen.queryByRole("link", { name: "前往付款" })).toBeNull();
-		expect(
-			screen.getByRole("link", { name: "查看訂單" }).getAttribute("href"),
-		).toBe("/account/orders/HK20260913001");
-		expect(screen.queryByText("付款期限")).toBeNull();
-		expect(screen.getByRole("status").textContent).not.toMatch(
-			/Invalid Date|NaN/,
-		);
-	});
-
-	it("重新掛載後再次接受同一版本，用新的 client_request_id", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: true as const,
-			data: ack(),
-		}));
-		let counter = 0;
-		const createClientRequestId = () => {
-			counter += 1;
-			return `bqa-key-${counter}`;
-		};
-		renderPanel({ onAcceptQuote, createClientRequestId });
-		await acceptFirst();
-		await screen.findByRole("status");
-		cleanup();
-		renderPanel({ onAcceptQuote, createClientRequestId });
-		await acceptFirst();
-		await screen.findByRole("status");
-		expect(
-			onAcceptQuote.mock.calls.map(
-				(call) => (call as unknown[] as BuyerQuoteAcceptanceCommand[])[0],
-			),
-		).toMatchObject([
-			{ clientRequestId: "bqa-key-1" },
-			{ clientRequestId: "bqa-key-2" },
-		]);
-	});
-
-	it("replayed 講明沒有建立第二筆", async () => {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: true as const,
-			data: ack({ replayed: true }),
-		})) as AcceptHandler;
-		renderPanel({ onAcceptQuote });
-		await acceptFirst();
-		expect(
-			await screen.findByText("這次是同一筆接受的重試結果，沒有建立第二筆。"),
-		).toBeTruthy();
-	});
-
-	it("接受成立之後其他版本都不能再接受", async () => {
-		renderPanel({
-			responses: [
-				response(),
-				response({ sellerResponseId: "1234567890123456789" }),
-			],
-		});
-		await acceptFirst();
-		await screen.findByRole("status");
-		for (const button of acceptRowButtons()) {
-			expect(button.hasAttribute("disabled")).toBe(true);
-		}
-	});
-});
-
-describe("接受失敗的處置", () => {
-	async function failWith(error: BuyerQuoteFailure) {
-		const onAcceptQuote = vi.fn(async () => ({
-			ok: false as const,
-			error,
-		})) as AcceptHandler;
-		const onRefresh = vi.fn();
-		renderPanel({ onAcceptQuote, onRefresh });
-		await acceptFirst();
-		await screen.findByText("沒有接受這個報價版本");
-		return { onAcceptQuote, onRefresh };
-	}
-
-	it("報價已變動時明講，而且不自動改成接受最新版", async () => {
-		const { onAcceptQuote } = await failWith(
-			buyerQuoteFailure("STALE_SELLER_RESPONSE", STALE_RESPONSE_DETAIL),
-		);
-		expect(screen.getByText(/已經送出新的報價版本/)).toBeTruthy();
-		expect(screen.getByText(/系統不會自動幫你接受新版本/)).toBeTruthy();
-		expect(onAcceptQuote).toHaveBeenCalledTimes(1);
-		expect(
-			screen.queryByText("已接受這個報價版本，成交價格已凍結，尚未付款"),
-		).toBeNull();
-	});
-
-	it("已在結帳中導去付款，並用伺服器給的既有單號", async () => {
-		await failWith(
-			buyerQuoteFailure(
-				"RFQ_CHECKOUT_ALREADY_ACTIVE",
-				"已有進行中的成交",
-				"HK20260913001",
-			),
-		);
-		expect(
-			screen.getByRole("link", { name: "前往付款" }).getAttribute("href"),
-		).toBe("/account/orders/HK20260913001");
-	});
-
-	it("已在結帳中但沒拿到單號時退回訂單列表，不猜一個單號", async () => {
-		await failWith(
-			buyerQuoteFailure("RFQ_CHECKOUT_ALREADY_ACTIVE", "已有進行中的成交"),
-		);
-		expect(
-			screen.getByRole("link", { name: "前往付款" }).getAttribute("href"),
-		).toBe("/account/orders");
-	});
-
-	it("詢價內容過期時提供重新載入", async () => {
-		const { onRefresh } = await failWith(
-			buyerQuoteFailure("STALE_PUBLICATION", "詢價內容已變動"),
-		);
-		fireEvent.click(screen.getByRole("button", { name: "重新載入報價" }));
-		expect(onRefresh).toHaveBeenCalledTimes(1);
 	});
 });

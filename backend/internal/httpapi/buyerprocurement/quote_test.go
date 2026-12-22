@@ -2,12 +2,14 @@ package buyerprocurement
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -107,7 +109,7 @@ func TestQuoteMethodsValidateAtTheEntryAndNameTheField(t *testing.T) {
 		}
 	}
 	good := func() *pb.AcceptSellerQuoteRequest {
-		return &pb.AcceptSellerQuoteRequest{RequestId: goodID, ClientRequestId: goodID, SellerResponseId: goodID, ExpectedSellerResponseVersion: "2", ExpectedSellerFacingHash: "h"}
+		return acceptRequest()
 	}
 	a := good()
 	a.ClientRequestId = ""
@@ -124,9 +126,26 @@ func TestQuoteMethodsValidateAtTheEntryAndNameTheField(t *testing.T) {
 	a = good()
 	a.ExpectedSellerFacingHash = ""
 	call("accept 沒有 hash", accept(a), "expected_seller_facing_hash")
+	a = good()
+	a.ReceiverName = ""
+	call("accept 沒有收件人", accept(a), "receiver_name")
+	a = good()
+	a.ReceiverPhone = ""
+	call("accept 沒有電話", accept(a), "receiver_phone")
+	a = good()
+	a.Destination = nil
+	call("accept 沒有地址", accept(a), "destination")
 
 	if len(m.quote.lists)+len(m.quote.puts)+len(m.quote.deletes)+len(m.quote.accepts) != 0 {
 		t.Fatalf("驗證失敗的請求不該進到模組：%+v", m.quote)
+	}
+}
+
+func acceptRequest() *pb.AcceptSellerQuoteRequest {
+	return &pb.AcceptSellerQuoteRequest{
+		RequestId: goodID, ClientRequestId: goodID, SellerResponseId: goodID, ExpectedSellerResponseVersion: "2", ExpectedSellerFacingHash: "h",
+		ReceiverName: "收件人甲", ReceiverPhone: "0912345678",
+		Destination: &commonpb.PostalAddress{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020", AddressLines: []string{"秘密路一段99號"}},
 	}
 }
 
@@ -223,7 +242,7 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		ID: rfqID, SellerResponseID: rfqID, Version: 2, Currency: "TWD", AcceptedDealPrice: 1050, AcceptedAt: rfqTime, OrderNo: "HK1", PaymentDeadline: &deadline, Replayed: true,
 	}
 	c := setup(t, m)
-	req := &pb.AcceptSellerQuoteRequest{RequestId: goodID, ClientRequestId: goodID, SellerResponseId: goodID, ExpectedSellerResponseVersion: "2", ExpectedSellerFacingHash: "h"}
+	req := acceptRequest()
 	res, err := c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))
 	if err != nil {
 		t.Fatal(err)
@@ -231,6 +250,10 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 	in := m.quote.accepts[0]
 	if in.BuyerID != buyerID || in.ExpectedVersion != 2 || in.ExpectedSellerFacingHash != "h" || in.ClientRequestID.String() != goodID || in.ResponseID.String() != goodID {
 		t.Fatalf("輸入 = %+v", in)
+	}
+	if got := in.Recipient; got.ReceiverName != "收件人甲" || got.ReceiverPhone != "0912345678" || got.Destination.RegionCode != "TW" ||
+		got.Destination.AdministrativeArea != "63000" || got.Destination.Locality != "63000020" || !slices.Equal(got.Destination.Lines, []string{"秘密路一段99號"}) {
+		t.Fatalf("收件資料 = %+v", got)
 	}
 	r := res.Msg
 	if r.GetBuyerAcceptanceId() != rfqID.String() || r.GetSellerResponseVersion() != "2" || r.GetAcceptedDealPrice().GetUnits() != 1050 || r.GetAcceptedDealPrice().GetCurrencyCode() != "TWD" || !r.GetReplayed() || r.GetOrderNo() != "HK1" ||

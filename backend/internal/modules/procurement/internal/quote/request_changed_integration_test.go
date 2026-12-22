@@ -42,11 +42,10 @@ func (f *fixture) wantAcceptable(response uuid.UUID) {
 	must(f.t, err)
 }
 
-func TestAcceptRefusesAQuoteAfterTheAddressMovedWithinTheSameCity(t *testing.T) {
+func TestAcceptRefusesAQuoteAfterTheAreaMovedWithinTheSameCity(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, 11, version{goods: 400})
-	f.shipTo = f.newShipTo("秘密路一段100號")
-	f.revise(func(*store.InsertRevisionParams) {})
+	f.revise(func(p *store.InsertRevisionParams) { p.Locality = ptr("63000030") })
 	f.wantOutdated(r)
 }
 
@@ -121,13 +120,13 @@ func (f *fixture) acceptDuringRevision(r uuid.UUID, edit func(*store.InsertRevis
 	go func() {
 		revised <- f.d.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(f.d.Conn(ctx))
-			owner, shipTo := f.buyer, f.shipTo
+			owner := f.buyer
 			if _, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: &owner}); err != nil {
 				return err
 			}
 			p := store.InsertRevisionParams{
 				ID: uuid.NewV7(), RevisionNo: f.revisionNo + 1, ParentRevisionID: &f.revision, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"),
-				RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo, Now: start, RequestID: f.request, BuyerID: &owner,
+				RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), Now: start, RequestID: f.request, BuyerID: &owner,
 			}
 			edit(&p)
 			if _, err := q.InsertRevision(ctx, p); err != nil {

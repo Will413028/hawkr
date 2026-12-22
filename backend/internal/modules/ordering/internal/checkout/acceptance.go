@@ -42,6 +42,8 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 	}
 	orderID := s.d.NewID()
 	acceptanceID := in.AcceptanceID
+	dest := in.Recipient.Destination
+	addressLine1, addressLine2 := in.Recipient.AddressLines()
 	orderNos, err := s.repo.InsertOrdersWithNos(ctx, 1, func(ctx context.Context, candidateNos []string) error {
 		return s.repo.InsertOrder(ctx, store.InsertOrderParams{
 			ID:                 orderID,
@@ -55,14 +57,14 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 			ItemsSubtotal:      subtotal,
 			ShippingFee:        in.ShippingAmount,
 			PayableAmount:      payable,
-			ReceiverName:       in.ReceiverName,
-			ReceiverPhone:      in.ReceiverPhone,
-			RegionCode:         in.Destination.RegionCode,
-			PostalCode:         in.Destination.PostalCode,
-			AdministrativeArea: in.Destination.AdministrativeArea,
-			Locality:           in.Destination.Locality,
-			AddressLine1:       in.Destination.Lines[0],
-			AddressLine2:       lineTwo(in.Destination.Lines),
+			ReceiverName:       in.Recipient.ReceiverName,
+			ReceiverPhone:      in.Recipient.ReceiverPhone,
+			RegionCode:         dest.RegionCode,
+			PostalCode:         dest.PostalCode,
+			AdministrativeArea: dest.AdministrativeArea,
+			Locality:           dest.Locality,
+			AddressLine1:       addressLine1,
+			AddressLine2:       addressLine2,
 			HandlingDays:       in.HandlingDays,
 			PlacedAt:           now,
 			PaymentDueAt:       paymentDueAt,

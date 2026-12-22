@@ -59,7 +59,6 @@ type Resolution struct {
 
 type Destination struct {
 	RegionCode, AdministrativeArea, Locality string
-	ShipToID                                 uuid.UUID
 }
 
 func (d Destination) Display() string {

@@ -616,7 +616,7 @@ export default function AssistantWorkspace({
 								: undefined
 						}
 						onPickUnit={(payload) => void session.submitAnswer(payload)}
-						onPickAddress={(payload) => void session.submitAnswer(payload)}
+						onPickArea={(payload) => void session.submitAnswer(payload)}
 						addressReturnPath={addressReturnPath}
 					/>
 
@@ -756,12 +756,12 @@ export default function AssistantWorkspace({
 						addressChange={{
 							returnPath: addressReturnPath,
 							pending: session.pendingTurn,
-							onChange: async (addressId, addressLabel) => {
+							onChange: async (deliveryArea, addressLabel) => {
 								setChangingAddress(true);
 								try {
 									await session.submitAnswer({
 										slotKey: "delivery_address",
-										addressId,
+										deliveryArea,
 										addressLabel,
 										keepResults: true,
 									});

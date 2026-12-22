@@ -157,9 +157,6 @@ func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error 
 		if n != 1 {
 			return fmt.Errorf("conversation：刪除對話 %s 影響 %d 列", id, n)
 		}
-		if _, err := q.EraseRequestShipTos(ctx, store.EraseRequestShipTosParams{Now: s.Now(), RequestID: conv.RequestID}); err != nil {
-			return fmt.Errorf("conversation：清除需求 %s 的收件明細：%w", conv.RequestID, err)
-		}
 		return nil
 	})
 }

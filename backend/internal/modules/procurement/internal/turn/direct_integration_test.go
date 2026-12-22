@@ -20,70 +20,30 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (f *fixture) direct() turn.Direct {
-	return turn.Direct{DB: f.d, Resolver: resolver.New(taxonomy{}, resolver.Synonyms{}, func() time.Time { return now }), Addresses: addressBook(), Now: func() time.Time { return now }}
+	return turn.Direct{DB: f.d, Resolver: resolver.New(taxonomy{}, resolver.Synonyms{}, func() time.Time { return now }), Now: func() time.Time { return now }}
 }
 
 const (
 	addrTaipei int64 = iota + 1
 	addrTaichung
 	addrKaohsiung
-	addrTaipeiTwin
-	addrTaipeiOtherLane
-	addrOfSomeoneElse
 )
 
-type ownedAddress struct {
-	owner int64
-	ship  turn.ShipTo
-}
-
-type book map[int64]ownedAddress
-
-func (b book) ShipToOf(_ context.Context, buyerID, addressID int64) (turn.ShipTo, error) {
-	a, ok := b[addressID]
-	if !ok || a.owner != buyerID {
-		return turn.ShipTo{}, apperr.NotFound("找不到這個地址")
+func areaOf(id int64) *model.DeliveryArea {
+	towns := map[int64][2]string{
+		addrTaipei:    {"63000", "63000020"},
+		addrTaichung:  {"66000", "66000060"},
+		addrKaohsiung: {"64000", "64000080"},
 	}
-	return a.ship, nil
+	t := towns[id]
+	return &model.DeliveryArea{RegionCode: "TW", AdministrativeArea: t[0], Locality: t[1]}
 }
 
-func shipToOf(name, county, town, postal, line string) turn.ShipTo {
-	return turn.ShipTo{ReceiverName: name, ReceiverPhone: "0912345678", Postal: postaladdr.Address{
-		RegionCode: "TW", AdministrativeArea: county, Locality: town, PostalCode: postal, Lines: []string{line, "秘密樓層7F"},
-	}}
-}
-
-func addressBook() book {
-	taipei := shipToOf("收件人甲", "63000", "63000020", "110", "秘密路一段99號")
-	return book{
-		addrTaipei:          {buyer, taipei},
-		addrTaichung:        {buyer, shipToOf("收件人乙", "66000", "66000060", "407", "隱藏大道2號")},
-		addrKaohsiung:       {buyer, shipToOf("收件人丙", "64000", "64000080", "802", "暗巷3號")},
-		addrTaipeiTwin:      {buyer, taipei},
-		addrTaipeiOtherLane: {buyer, shipToOf("收件人甲", "63000", "63000020", "110", "秘密路一段100號")},
-		addrOfSomeoneElse:   {buyer + 1, taipei},
-	}
-}
-
-var seedTowns = map[string][3]string{"臺北市": {"63000", "63000020", "110"}}
-
-func (f *fixture) seedShipTo(town [3]string) *uuid.UUID {
-	f.t.Helper()
-	id := uuid.NewV7()
-	line2 := "秘密樓層7F"
-	if n, err := store.New(f.d.Conn(context.Background())).InsertShipTo(context.Background(), store.InsertShipToParams{
-		ID: id, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: town[2], AddressLine1: "秘密路一段99號", AddressLine2: &line2,
-		Now: now, RequestID: f.request, BuyerID: ptr(buyer),
-	}); err != nil || n != 1 {
-		f.t.Fatalf("InsertShipTo n=%d err=%v", n, err)
-	}
-	return &id
-}
+var seedTowns = map[string][2]string{"臺北市": {"63000", "63000020"}}
 
 func (f *fixture) seed(city, status string) uuid.UUID {
 	f.t.Helper()
@@ -98,7 +58,7 @@ func (f *fixture) seed(city, status string) uuid.UUID {
 	if city != "" {
 		town := seedTowns[city]
 		region := "TW"
-		p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = &region, &town[0], &town[1], f.seedShipTo(town)
+		p.RegionCode, p.AdministrativeArea, p.Locality = &region, &town[0], &town[1]
 	}
 	if n, err := q.InsertRevision(ctx, p); err != nil || n != 1 {
 		f.t.Fatalf("InsertRevision n=%d err=%v", n, err)
@@ -146,7 +106,7 @@ func (f *fixture) revisions() []store.ProcurementRequestRevision {
 
 func (f *fixture) answerAddress(expected uuid.UUID, addressID int64, cid uuid.UUID) ([]byte, error) {
 	return f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: buyer, RequestID: f.request, Slot: slots.DeliveryAddress, AddressID: addressID, ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.ZhTW,
+		BuyerID: buyer, RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addressID), ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.ZhTW,
 	})
 }
 
@@ -310,7 +270,7 @@ func TestAnswerMissingRequiredFieldsAndOptionsOffTheCardWriteNothing(t *testing.
 	for name, in := range map[string]turn.AnswerSlotInput{
 		"沒有任何回答":   {Slot: slots.DeliveryAddress},
 		"用文字回答地址":  {Slot: slots.DeliveryAddress, FreeText: "臺北市"},
-		"沒有欄位":     {AddressID: addrTaipei},
+		"沒有欄位":     {DeliveryArea: areaOf(addrTaipei)},
 		"必填欄位不能略過": {Slot: slots.DeliveryAddress, Skip: true},
 	} {
 		in.BuyerID, in.RequestID, in.ExpectedRevisionID, in.ClientRequestID, in.Locale = buyer, f.request, rev, uuid.NewV7(), uitext.ZhTW
@@ -371,7 +331,7 @@ func TestAnswerAndRewindOfSomeoneElsesRequestAreNotFound(t *testing.T) {
 	f := newFixture(t)
 	rev := f.seed("臺北市", "REQUIREMENT_READY")
 	_, err := f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: buyer + 1, RequestID: f.request, Slot: slots.DeliveryAddress, AddressID: addrTaipei, ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: buyer + 1, RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Rewind(context.Background(), turn.RewindInput{
@@ -379,7 +339,7 @@ func TestAnswerAndRewindOfSomeoneElsesRequestAreNotFound(t *testing.T) {
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: buyer, RequestID: uuid.NewV7(), Slot: slots.DeliveryAddress, AddressID: addrTaipei, ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: buyer, RequestID: uuid.NewV7(), Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 }
@@ -549,7 +509,7 @@ func TestRewindFirstValueOfASlotCanLandOnAVersionWhereItWasUnset(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := f.active()
-	if a.Locality != nil || a.ShipToID != nil || a.ParentRevisionID == nil || *a.ParentRevisionID != rev1 || view(t, raw).Question.SlotKey != "SLOT_KEY_DELIVERY_ADDRESS" {
+	if a.Locality != nil || a.ParentRevisionID == nil || *a.ParentRevisionID != rev1 || view(t, raw).Question.SlotKey != "SLOT_KEY_DELIVERY_ADDRESS" {
 		t.Fatalf("倒回到還沒填的第一版：%+v %s", a, raw)
 	}
 	_, err = f.rewind(a.ID, "DELIVERY_ADDRESS", uuid.NewV7())
@@ -607,7 +567,7 @@ func TestRewindItemFromMatchingGoesBackToReadyButRewindingTheCityStaysMatching(t
 	rev2 := uuid.NewV7()
 	if n, err := q.InsertRevision(context.Background(), store.InsertRevisionParams{
 		ID: rev2, RevisionNo: 2, ParentRevisionID: &rev1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: &cat,
-		Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, ShipToID: f.seedShipTo(seedTowns["臺北市"]), Now: now, RequestID: f.request, BuyerID: ptr(buyer),
+		Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Now: now, RequestID: f.request, BuyerID: ptr(buyer),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertRevision n=%d err=%v", n, err)
 	}
@@ -770,27 +730,5 @@ func TestResumeRunAnswerTurnHasNoCommandSlotAndIsNeverReplayedBySubmitAnswer(t *
 	_, err := f.answer(first, turn.AnswerSlotInput{Slot: slots.Packaging, FreeText: message}, cid)
 	if _, fields := wantErr(t, err, apperr.KindInvalidInput, ""); len(fields) != 1 || fields[0] != "client_request_id" {
 		t.Fatalf("欄位 %v", fields)
-	}
-}
-
-func TestAnErasedAddressIsNeverCarriedIntoANewRevision(t *testing.T) {
-	f := newFixture(t)
-	rev := f.seed("臺北市", "REQUIREMENT_READY")
-	erased := *f.active().ShipToID
-	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE procurement.request_ship_tos SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1`, now); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.answer(rev, turn.AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"}, uuid.NewV7()); err != nil {
-		t.Fatal(err)
-	}
-	a := f.active()
-	if a.ShipToID != nil || a.RegionCode != nil || a.AdministrativeArea != nil || a.Locality != nil {
-		t.Fatalf("已清除的地址不能帶進新版本：%+v", a)
-	}
-	if _, err := f.answerAddress(a.ID, addrTaipei, uuid.NewV7()); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.active().ShipToID; got == nil || *got == erased {
-		t.Fatalf("重選地址要寫一列新的收件明細：%v", got)
 	}
 }

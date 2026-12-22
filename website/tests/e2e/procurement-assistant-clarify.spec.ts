@@ -149,7 +149,7 @@ const ADDRESS_TURN = {
 	reply: "要送到哪裡呢？",
 	question: {
 		slotKey: SLOT.address,
-		prompt: "要送到哪裡呢？",
+		prompt: "要送到哪個縣市與行政區呢？",
 		allowFreeText: false,
 		canSkip: false,
 	},
@@ -167,10 +167,10 @@ async function askForAddress(page: Page) {
 	await expect(card).toBeVisible();
 	await expect(card.getByRole("textbox")).toHaveCount(0);
 	await expect(card.getByRole("button", { name: "跳過" })).toHaveCount(0);
-	await card.getByRole("button", { name: "選擇收件地址" }).click();
+	await card.getByRole("button", { name: "從地址簿帶入" }).click();
 }
 
-test.describe("procurement assistant — 收件地址只能從地址簿選", {
+test.describe("procurement assistant — 配送地區可從地址簿帶入", {
 	tag: ["@ui"],
 }, () => {
 	test.skip(
@@ -178,7 +178,7 @@ test.describe("procurement assistant — 收件地址只能從地址簿選", {
 		"single representative browser is enough for this mocked-gateway flow",
 	);
 
-	test("選定地址後以 addressId 回答，不帶 freeText", async ({
+	test("選定地址後只以它的地區回答，不帶 freeText", async ({
 		page,
 		baseURL,
 	}) => {
@@ -214,7 +214,11 @@ test.describe("procurement assistant — 收件地址只能從地址簿選", {
 		expect(flow.answerRequests).toHaveLength(1);
 		expect(flow.answerRequests[0]).toMatchObject({
 			slotKey: SLOT.address,
-			addressId: "7",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "68000",
+				locality: "68000010",
+			},
 		});
 		expect(flow.answerRequests[0]).not.toHaveProperty("freeText");
 		expect(flow.answerRequests[0]).not.toHaveProperty("optionId");
@@ -296,7 +300,7 @@ test.describe("procurement assistant — 收件地址只能從地址簿選", {
 		);
 		const card = page.getByTestId("clarify-question-card");
 		await expect(card).toBeVisible({ timeout: 10_000 });
-		await card.getByRole("button", { name: "選擇收件地址" }).click();
+		await card.getByRole("button", { name: "從地址簿帶入" }).click();
 		await page
 			.getByRole("dialog", { name: "選擇收件地址" })
 			.getByRole("button", { name: /王小明/ })
@@ -304,7 +308,11 @@ test.describe("procurement assistant — 收件地址只能從地址簿選", {
 		await expect.poll(() => flow.answerRequests.length).toBe(1);
 		expect(flow.answerRequests[0]).toMatchObject({
 			slotKey: SLOT.address,
-			addressId: "8",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "68000",
+				locality: "68000010",
+			},
 		});
 	});
 });

@@ -605,7 +605,6 @@ func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 		"expected_revision_id 不合法": {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, ExpectedRevisionId: "abc", ClientRequestId: goodID}, "expected_revision_id"},
 		"沒有 expected_revision_id":  {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, ClientRequestId: goodID}, "expected_revision_id"},
 		"client_request_id 不是 v4":  {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, ExpectedRevisionId: goodID, ClientRequestId: "abc"}, "client_request_id"},
-		"address_id 不是 ID":         {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, AddressId: "abc", ExpectedRevisionId: goodID, ClientRequestId: goodID}, "address_id"},
 	} {
 		_, err := c.SubmitAnswer(t.Context(), as(connect.NewRequest(tc.req), accountID))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -614,9 +613,6 @@ func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 		}
 		if got := violationFields(t, err); len(got) != 1 || got[0] != tc.field {
 			t.Errorf("SubmitAnswer %s：欄位 = %v，要 [%s]", name, got, tc.field)
-		}
-		if tc.req.GetAddressId() != "" {
-			continue
 		}
 		rw := &pb.RewindRequest{RequestId: tc.req.GetRequestId(), SlotKey: tc.req.GetSlotKey(), ExpectedRevisionId: tc.req.GetExpectedRevisionId(), ClientRequestId: tc.req.GetClientRequestId()}
 		_, err = c.Rewind(t.Context(), as(connect.NewRequest(rw), accountID))
@@ -629,15 +625,17 @@ func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 	}
 }
 
-func TestSubmitAnswerPassesTheAddressID(t *testing.T) {
+func TestSubmitAnswerPassesTheDeliveryArea(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
 	if _, err := c.SubmitAnswer(t.Context(), as(connect.NewRequest(&pb.SubmitAnswerRequest{
-		RequestId: goodID, SlotKey: pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS, AddressId: "42", ExpectedRevisionId: goodID, ClientRequestId: goodID,
+		RequestId: goodID, SlotKey: pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS, ExpectedRevisionId: goodID, ClientRequestId: goodID,
+		DeliveryArea: &pb.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"},
 	}), accountID)); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.answers) != 1 || m.answers[0].AddressID != 42 || m.answers[0].Slot != "DELIVERY_ADDRESS" {
+	want := procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}
+	if len(m.answers) != 1 || m.answers[0].DeliveryArea == nil || *m.answers[0].DeliveryArea != want || m.answers[0].Slot != "DELIVERY_ADDRESS" {
 		t.Fatalf("answers = %+v", m.answers)
 	}
 }

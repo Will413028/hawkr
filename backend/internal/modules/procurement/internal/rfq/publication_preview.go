@@ -54,7 +54,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		if err != nil {
 			return err
 		}
-		if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil {
+		if err := checkDestination(rev); err != nil {
 			return err
 		}
 		if _, err := quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {

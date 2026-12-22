@@ -56,8 +56,12 @@ const candidate = {
 	selected: true,
 };
 
+type ChangeArea = NonNullable<
+	React.ComponentProps<typeof RfqDraftFlow>["addressChange"]
+>["onChange"];
+
 function draftProps(
-	onChange: (addressId: string, label: string) => Promise<void>,
+	onChange: ChangeArea,
 	extra: Partial<React.ComponentProps<typeof RfqDraftFlow>> = {},
 ): React.ComponentProps<typeof RfqDraftFlow> {
 	return {
@@ -84,15 +88,16 @@ function draftProps(
 }
 
 const changeButton = () =>
-	screen.getByRole("button", { name: "變更收件地址" }) as HTMLButtonElement;
+	screen.getByRole("button", { name: "變更配送地區" }) as HTMLButtonElement;
 
-describe("詢價草稿變更收件地址", () => {
-	it("選定地址後把 addressId 與顯示名稱交出去", async () => {
+describe("詢價草稿變更配送地區", () => {
+	it("從地址簿帶入時只把地區與顯示名稱交出去", async () => {
 		const onChange = vi.fn(async () => {});
 		render(
 			withAppRouter(React.createElement(RfqDraftFlow, draftProps(onChange))),
 		);
 		fireEvent.click(changeButton());
+		fireEvent.click(screen.getByRole("button", { name: "從地址簿帶入" }));
 		expect(
 			screen.getByRole("link", { name: "新增收件地址" }).getAttribute("href"),
 		).toBe(
@@ -100,11 +105,18 @@ describe("詢價草稿變更收件地址", () => {
 		);
 		fireEvent.click(screen.getByRole("button", { name: /王小明/ }));
 		await waitFor(() =>
-			expect(onChange).toHaveBeenCalledWith("8", "桃園市桃園區"),
+			expect(onChange).toHaveBeenCalledWith(
+				{
+					regionCode: "TW",
+					administrativeArea: "68000",
+					locality: "68000010",
+				},
+				"桃園市桃園區",
+			),
 		);
 	});
 
-	it("收件地址被清除後仍能重選", () => {
+	it("沒有配送地區時仍能選", () => {
 		render(
 			withAppRouter(
 				React.createElement(
@@ -117,6 +129,7 @@ describe("詢價草稿變更收件地址", () => {
 		);
 		expect(changeButton().disabled).toBe(false);
 		fireEvent.click(changeButton());
+		fireEvent.click(screen.getByRole("button", { name: "從地址簿帶入" }));
 		expect(screen.getByRole("button", { name: /王小明/ })).toBeTruthy();
 	});
 

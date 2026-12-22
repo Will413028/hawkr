@@ -5,6 +5,7 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
 import type {
+	DeliveryArea,
 	ProcurementCandidate,
 	ProcurementSlots,
 } from "@/features/procurement-assistant/types";
@@ -15,7 +16,7 @@ import {
 	formatBuyerAmount,
 } from "./buyer-currency";
 import { countSelectedRecipients } from "./candidate-grouping";
-import DeliveryAddressSheet from "./DeliveryAddressSheet";
+import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import {
 	BUYER_NOTE_MAX_LENGTH,
 	hasPriceBasis,
@@ -60,7 +61,7 @@ interface RfqDraftFlowProps {
 	addressChange?: {
 		returnPath: string;
 		pending: boolean;
-		onChange: (addressId: string, addressLabel: string) => Promise<void>;
+		onChange: (area: DeliveryArea, addressLabel: string) => Promise<void>;
 	};
 }
 
@@ -156,11 +157,7 @@ export default function RfqDraftFlow({
 	const t = useTranslations("procurementAssistant");
 	const locale = useLocale();
 	const [step, setStep] = React.useState(0);
-	const [addressSheetOpen, setAddressSheetOpen] = React.useState(false);
-	const closeAddressSheet = React.useCallback(
-		() => setAddressSheetOpen(false),
-		[],
-	);
+	const [areaPickerOpen, setAreaPickerOpen] = React.useState(false);
 	const [furthestStep, setFurthestStep] = React.useState(0);
 	const [desiredPriceLower, setDesiredPriceLower] = React.useState("");
 	const [desiredPriceUpper, setDesiredPriceUpper] = React.useState("");
@@ -601,9 +598,9 @@ export default function RfqDraftFlow({
 											disabled={
 												published || publicationLocked || addressChange.pending
 											}
-											onClick={() => setAddressSheetOpen(true)}
+											onClick={() => setAreaPickerOpen((open) => !open)}
 										>
-											{t("changeDeliveryAddress")}
+											{t("changeDeliveryArea")}
 										</button>
 									) : null}
 								</div>
@@ -621,14 +618,16 @@ export default function RfqDraftFlow({
 							<p className="assistant-rfq-draft__readonly-help">
 								{t("rfqReadonlyHelp")}
 							</p>
-							{addressChange && addressSheetOpen ? (
-								<DeliveryAddressSheet
-									returnPath={addressChange.returnPath}
-									fallbackLabel={t("deliveryAddressAnswer")}
-									onPick={(addressId, addressLabel) =>
-										void addressChange.onChange(addressId, addressLabel)
+							{addressChange && areaPickerOpen ? (
+								<DeliveryAreaPicker
+									pending={
+										published || publicationLocked || addressChange.pending
 									}
-									onClose={closeAddressSheet}
+									returnPath={addressChange.returnPath}
+									onPick={(area, addressLabel) => {
+										setAreaPickerOpen(false);
+										void addressChange.onChange(area, addressLabel);
+									}}
 								/>
 							) : null}
 						</div>

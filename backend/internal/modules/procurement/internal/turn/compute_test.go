@@ -72,7 +72,7 @@ func dest(town string) *slots.Destination {
 	if !ok {
 		panic("unknown town " + town)
 	}
-	return &slots.Destination{RegionCode: "TW", AdministrativeArea: t.CountyCode, Locality: t.Code, ShipToID: catID(900)}
+	return &slots.Destination{RegionCode: "TW", AdministrativeArea: t.CountyCode, Locality: t.Code}
 }
 
 func resolved() slots.Set {
@@ -305,7 +305,7 @@ func TestRevisionMapperKeepsEveryFieldAndTheCategoryID(t *testing.T) {
 	p := revisionParams(in, store.InsertRevisionParams{})
 	rev := store.ProcurementRequestRevision{
 		Item: p.Item, ItemResolutionKind: p.ItemResolutionKind, ItemResolutionLabel: p.ItemResolutionLabel, ItemResolutionCategoryID: p.ItemResolutionCategoryID,
-		Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, BudgetPerUnit: p.BudgetPerUnit, Currency: p.Currency, RegionCode: p.RegionCode, AdministrativeArea: p.AdministrativeArea, Locality: p.Locality, ShipToID: p.ShipToID,
+		Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, BudgetPerUnit: p.BudgetPerUnit, Currency: p.Currency, RegionCode: p.RegionCode, AdministrativeArea: p.AdministrativeArea, Locality: p.Locality,
 		DeliveryDate: p.DeliveryDate, ExactMatchRequired: p.ExactMatchRequired,
 	}
 	if out := setFromRevision(rev); !sameContent(out, in) {

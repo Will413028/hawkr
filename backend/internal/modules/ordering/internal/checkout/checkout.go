@@ -919,6 +919,23 @@ func validatePreviewSelections(l uitext.Locale, sels []model.PreviewStoreSelecti
 	return out, nil
 }
 
+func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.ShippingRecipient, error) {
+	r.ReceiverName = trimtext.Trim(r.ReceiverName)
+	if n := utf8.RuneCountInString(r.ReceiverName); n < 1 || n > model.MaxReceiverNameRunes {
+		return model.ShippingRecipient{}, apperr.InvalidInputOn([]string{"receiver_name"}, "%s", text.OrderingReceiverNameInvalid(l, text.OrderingReceiverNameInvalidArgs{Max: model.MaxReceiverNameRunes}))
+	}
+	r.ReceiverPhone = phone.NormalizeToLocal(r.ReceiverPhone)
+	if !phone.Valid(r.ReceiverPhone) {
+		return model.ShippingRecipient{}, apperr.InvalidInputOn([]string{"receiver_phone"}, "%s", text.OrderingReceiverPhoneInvalid(l))
+	}
+	dest, err := postaladdr.Normalize(r.Destination, postaladdr.ForShipping(), "destination")
+	if err != nil {
+		return model.ShippingRecipient{}, err
+	}
+	r.Destination = dest
+	return r, nil
+}
+
 func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []uuid.UUID, map[int64]model.ConfirmStoreSelection, error) {
 	if in.Owner.BuyerID <= 0 || in.Owner.AccountID <= 0 {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInput("buyer and account are required")
@@ -930,19 +947,11 @@ func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput)
 	if err != nil {
 		return model.ConfirmCheckoutInput{}, nil, nil, err
 	}
-	in.ReceiverName = trimtext.Trim(in.ReceiverName)
-	if n := utf8.RuneCountInString(in.ReceiverName); n < 1 || n > model.MaxReceiverNameRunes {
-		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{"receiver_name"}, "%s", text.OrderingReceiverNameInvalid(l, text.OrderingReceiverNameInvalidArgs{Max: model.MaxReceiverNameRunes}))
-	}
-	in.ReceiverPhone = phone.NormalizeToLocal(in.ReceiverPhone)
-	if !phone.Valid(in.ReceiverPhone) {
-		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{"receiver_phone"}, "%s", text.OrderingReceiverPhoneInvalid(l))
-	}
-	normDest, err := postaladdr.Normalize(in.Destination, postaladdr.ForShipping(), "destination")
+	recipient, err := NormalizeRecipient(l, model.ShippingRecipient{ReceiverName: in.ReceiverName, ReceiverPhone: in.ReceiverPhone, Destination: in.Destination})
 	if err != nil {
 		return model.ConfirmCheckoutInput{}, nil, nil, err
 	}
-	in.Destination = normDest
+	in.ReceiverName, in.ReceiverPhone, in.Destination = recipient.ReceiverName, recipient.ReceiverPhone, recipient.Destination
 	if len(in.StoreSelections) == 0 || len(in.StoreSelections) > model.MaxConfirmCheckoutRequestStoreSelections {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
 	}

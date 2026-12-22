@@ -58,7 +58,7 @@ function wrapper({ children }: { children: ReactNode }) {
 	return createElement(QueryClientProvider, { client }, children);
 }
 
-describe("在詢價草稿變更收件地址", () => {
+describe("在詢價草稿變更配送地區", () => {
 	async function arriveAtCandidates(snapshot: Record<string, unknown>) {
 		rpc.handlers.getSnapshot = () =>
 			create(GetSnapshotResponseSchema, {
@@ -90,12 +90,16 @@ describe("在詢價草稿變更收件地址", () => {
 
 	const change = {
 		slotKey: "delivery_address",
-		addressId: "8",
+		deliveryArea: {
+			regionCode: "TW",
+			administrativeArea: "68000",
+			locality: "68000010",
+		},
 		addressLabel: "桃園市桃園區",
 		keepResults: true,
 	};
 
-	it("以現行修訂送 addressId，新修訂之後候選名單與畫面階段保留", async () => {
+	it("以現行修訂送配送地區，新修訂之後候選名單與畫面階段保留", async () => {
 		const result = await arriveAtCandidates({});
 		const submit = vi.fn((_request: unknown) =>
 			create(SubmitAnswerResponseSchema, {
@@ -118,7 +122,7 @@ describe("在詢價草稿變更收件地址", () => {
 			await result.current.submitAnswer(change);
 		});
 		expect(submit.mock.calls[0][0]).toMatchObject({
-			addressId: "8",
+			deliveryArea: change.deliveryArea,
 			expectedRevisionId: "rev-1",
 			slotKey: SlotKey.DELIVERY_ADDRESS,
 		});
@@ -127,7 +131,7 @@ describe("在詢價草稿變更收件地址", () => {
 		expect(result.current.candidateSet?.candidateSetId).toBe("set-1");
 	});
 
-	it("地址不存在時留在草稿、不留買家訊息", async () => {
+	it("伺服器拒絕時留在草稿、不留買家訊息", async () => {
 		const result = await arriveAtCandidates({});
 		rpc.handlers.submitAnswer = () => {
 			throw new ConnectError("not found", Code.NotFound);
@@ -142,8 +146,8 @@ describe("在詢價草稿變更收件地址", () => {
 	});
 });
 
-describe("以地址簿回答收件地址問題", () => {
-	it("SubmitAnswer 帶 address_id、不帶文字與選項，買家訊息顯示縣市與行政區", async () => {
+describe("回答配送地區問題", () => {
+	it("SubmitAnswer 帶 delivery_area、不帶文字與選項，買家訊息顯示縣市與行政區", async () => {
 		rpc.handlers.submitTurn = () => submitTurnResponse();
 		rpc.handlers.watchRun = vi.fn(() => [
 			acceptedEvent("c1"),
@@ -176,7 +180,11 @@ describe("以地址簿回答收件地址問題", () => {
 		await act(async () => {
 			await result.current.submitAnswer({
 				slotKey: "delivery_address",
-				addressId: "7",
+				deliveryArea: {
+					regionCode: "TW",
+					administrativeArea: "63000",
+					locality: "63000030",
+				},
 				addressLabel: "臺北市大安區",
 			});
 		});
@@ -184,7 +192,11 @@ describe("以地址簿回答收件地址問題", () => {
 		expect(submit).toHaveBeenCalledTimes(1);
 		expect(submit.mock.calls[0][0]).toMatchObject({
 			slotKey: SlotKey.DELIVERY_ADDRESS,
-			addressId: "7",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000030",
+			},
 			freeText: "",
 			optionId: "",
 			skip: false,

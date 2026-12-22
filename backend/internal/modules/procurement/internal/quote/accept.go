@@ -1,9 +1,11 @@
 package quote
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,9 +14,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AcceptInput struct {
@@ -22,9 +26,8 @@ type AcceptInput struct {
 	RequestID, ClientRequestID, ResponseID uuid.UUID
 	ExpectedVersion                        int32
 	ExpectedSellerFacingHash               string
+	Recipient                              ordering.ShippingRecipient
 }
-
-const acceptAttempts = 2
 
 var errAcceptanceConflict = errors.New("quote：接受單撞到既有的接受單")
 
@@ -37,31 +40,39 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 	case s.Buyers == nil || s.Stores == nil || s.Orders == nil:
 		return model.Acceptance{}, errors.New("quote：Service.Buyers、Stores、Orders 必填：接受報價要在同一個 transaction 建單")
 	}
-	for range acceptAttempts {
-		out, err := s.acceptOnce(ctx, in)
-		if !errors.Is(err, errAcceptanceConflict) {
-			return out, err
-		}
-		q := store.New(s.DB.Conn(ctx))
-		if out, found, err := replay(ctx, q, in); err != nil || found {
-			return out, err
-		}
-		if _, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID}); err == nil {
-			return model.Acceptance{}, liveCollision(ctx, q, in)
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return model.Acceptance{}, fmt.Errorf("quote：讀取進行中的成交：%w", err)
-		}
+	recipient, err := ordering.NormalizeRecipient(uitext.LocaleFrom(ctx), in.Recipient)
+	if err != nil {
+		return model.Acceptance{}, err
+	}
+	in.Recipient = recipient
+	hash := requestHash(in)
+	out, err := s.acceptOnce(ctx, in, hash)
+	if !errors.Is(err, errAcceptanceConflict) {
+		return out, err
+	}
+	if out, found, err := replay(ctx, store.New(s.DB.Conn(ctx)), in, hash); err != nil || found {
+		return out, err
 	}
 	return model.Acceptance{}, errAcceptanceConflict
 }
 
-func (s Service) acceptOnce(ctx context.Context, in AcceptInput) (model.Acceptance, error) {
+func requestHash(in AcceptInput) []byte {
+	h := idempotency.New()
+	h.Put(in.RequestID.String(), in.ResponseID.String(), strconv.Itoa(int(in.ExpectedVersion)), in.ExpectedSellerFacingHash)
+	r := in.Recipient
+	h.Put(r.ReceiverName, r.ReceiverPhone, r.Destination.RegionCode, r.Destination.PostalCode, r.Destination.AdministrativeArea, r.Destination.Locality)
+	h.Put(strconv.Itoa(len(r.Destination.Lines)))
+	h.Put(r.Destination.Lines...)
+	return h.Sum()
+}
+
+func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (model.Acceptance, error) {
 	var out model.Acceptance
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
 		var err error
 		var found bool
-		if out, found, err = replay(ctx, q, in); err != nil || found {
+		if out, found, err = replay(ctx, q, in, hash); err != nil || found {
 			return err
 		}
 		probe, err := q.GetSellerResponseForBuyer(ctx, store.GetSellerResponseForBuyerParams{ID: in.ResponseID, RequestID: in.RequestID, BuyerID: &in.BuyerID})
@@ -105,18 +116,24 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput) (model.Acceptan
 		if in.ExpectedSellerFacingHash != sellerHash {
 			return VersionConflict("the seller quoted against a different publication", TargetPublication)
 		}
+		changed, published, err := lockAndCompareRequest(ctx, q, in, pub.ApprovalID)
+		if err != nil {
+			return err
+		}
+		if err := lockLiveConversation(ctx, q, in.RequestID); err != nil {
+			return err
+		}
 		if _, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID}); err == nil {
-			out, err = replayOrCollide(ctx, q, in)
+			out, err = replayOrCollide(ctx, q, in, hash)
 			return err
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("quote：讀取進行中的成交：%w", err)
 		}
-		changed, published, current, err := lockAndCompareRequest(ctx, q, in, pub.ApprovalID)
-		if err != nil {
-			return err
-		}
 		if changed {
 			return VersionConflict("the request changed after it was published", TargetPublication)
+		}
+		if !sameArea(published, in.Recipient) {
+			return apperr.FailedPrecondition("the delivery address is outside the area the rfq was published for").WithReason(apperr.ReasonRfqDestinationMismatch)
 		}
 		qt, err := QuoteOf(version)
 		if err != nil {
@@ -127,7 +144,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput) (model.Acceptan
 			return err
 		}
 		acceptanceID := uuid.NewV7()
-		order, err := orderInput(ctx, q, in, published, *current)
+		order, err := orderInput(published, in.Recipient)
 		if err != nil {
 			return err
 		}
@@ -142,7 +159,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput) (model.Acceptan
 		n, err := q.InsertAcceptance(ctx, store.InsertAcceptanceParams{
 			ID: acceptanceID, BuyerID: &in.BuyerID, RequestID: in.RequestID, PublicationID: pub.ID, SellerResponseID: resp.ID, SellerResponseVersion: version.Version,
 			SellerResponsePayloadHash: payloadHash, SellerFacingHash: sellerHash, StoreID: resp.StoreID, Currency: version.Currency, GoodsAmount: version.GoodsAmount,
-			ShippingAmount: version.ShippingAmount, TaxAmount: version.TaxAmount, AcceptedDealPrice: version.TotalAmount, ClientRequestID: in.ClientRequestID,
+			ShippingAmount: version.ShippingAmount, TaxAmount: version.TaxAmount, AcceptedDealPrice: version.TotalAmount, ClientRequestID: in.ClientRequestID, RequestHash: hash,
 			OrderNo: placed.OrderNo, PaymentDeadline: placed.PaymentDueAt, Now: now,
 		})
 		if err != nil {
@@ -181,38 +198,32 @@ func unavailable(err error) bool {
 	return k == apperr.KindNotFound || k == apperr.KindFailedPrecondition
 }
 
-func orderInput(ctx context.Context, q *store.Queries, in AcceptInput, published, current store.ProcurementRequestRevision) (ordering.AcceptanceOrderInput, error) {
-	var zero ordering.AcceptanceOrderInput
-	if current.ShipToID == nil || current.RegionCode == nil || current.AdministrativeArea == nil || current.Locality == nil {
-		return zero, fmt.Errorf("quote：需求版本 %s 沒有完整的收件地區", current.ID)
-	}
-	shipTo, err := q.GetShipTo(ctx, store.GetShipToParams{ID: *current.ShipToID, RequestID: in.RequestID, BuyerID: &in.BuyerID})
-	if err != nil {
-		return zero, fmt.Errorf("quote：讀取收件明細 %s：%w", *current.ShipToID, err)
-	}
-	if shipTo.ErasedAt != nil {
-		return zero, apperr.FailedPrecondition("the delivery address of this request was erased")
-	}
-	if shipTo.ReceiverName == nil || shipTo.ReceiverPhone == nil || shipTo.PostalCode == nil || shipTo.AddressLine1 == nil {
-		return zero, fmt.Errorf("quote：收件明細 %s 缺欄位", shipTo.ID)
-	}
-	lines := []string{*shipTo.AddressLine1}
-	if shipTo.AddressLine2 != nil {
-		lines = append(lines, *shipTo.AddressLine2)
-	}
+func sameArea(published store.ProcurementRequestRevision, r ordering.ShippingRecipient) bool {
+	area := slots.FromRevision(published).Destination
+	d := r.Destination
+	return area != nil && area.RegionCode == d.RegionCode && area.AdministrativeArea == d.AdministrativeArea && area.Locality == d.Locality
+}
+
+func orderInput(published store.ProcurementRequestRevision, recipient ordering.ShippingRecipient) (ordering.AcceptanceOrderInput, error) {
 	title := published.ItemResolutionLabel
 	if title == nil || *title == "" {
 		title = published.Item
 	}
 	if title == nil {
-		return zero, fmt.Errorf("quote：需求版本 %s 沒有品項", published.ID)
+		return ordering.AcceptanceOrderInput{}, fmt.Errorf("quote：需求版本 %s 沒有品項", published.ID)
 	}
-	return ordering.AcceptanceOrderInput{
-		ReceiverName: *shipTo.ReceiverName, ReceiverPhone: *shipTo.ReceiverPhone, ProductTitle: *title,
-		Destination: postaladdr.Address{
-			RegionCode: *current.RegionCode, PostalCode: *shipTo.PostalCode, AdministrativeArea: *current.AdministrativeArea, Locality: *current.Locality, Lines: lines,
-		},
-	}, nil
+	return ordering.AcceptanceOrderInput{Recipient: recipient, ProductTitle: *title}, nil
+}
+
+func lockLiveConversation(ctx context.Context, q *store.Queries, requestID uuid.UUID) error {
+	deleted, err := q.LockRequestConversationDeleted(ctx, requestID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("quote：鎖需求 %s 的對話列：%w", requestID, err)
+	}
+	if deleted || err != nil {
+		return apperr.NotFound("找不到這張需求的對話")
+	}
+	return nil
 }
 
 func acceptanceOf(id, responseID uuid.UUID, version int32, currency string, price int64, acceptedAt time.Time, orderNo string, deadline time.Time) model.Acceptance {
@@ -232,24 +243,17 @@ func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled
 	return nil
 }
 
-func (s Service) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) error {
-	if _, err := store.New(s.DB.Conn(ctx)).MarkAcceptanceShipped(ctx, store.MarkAcceptanceShippedParams{OrderNo: e.OrderNo, ShippedAt: e.ShippedAt, Now: s.Now()}); err != nil {
-		return fmt.Errorf("quote：記錄訂單 %s 的出貨：%w", e.OrderNo, err)
-	}
-	return nil
-}
-
-func lockAndCompareRequest(ctx context.Context, q *store.Queries, in AcceptInput, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, *store.ProcurementRequestRevision, error) {
+func lockAndCompareRequest(ctx context.Context, q *store.Queries, in AcceptInput, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
 	approval, published, err := publishedRequest(ctx, q, in.BuyerID, in.RequestID, approvalID)
 	if err != nil {
-		return false, published, nil, err
+		return false, published, err
 	}
 	current, err := lockCurrentRevision(ctx, q, in)
 	if err != nil {
-		return false, published, nil, err
+		return false, published, err
 	}
 	changed, err := rfq.RequestChanged(approval, published, current)
-	return changed, published, current, err
+	return changed, published, err
 }
 
 const lockRevisionAttempts = 2
@@ -267,7 +271,7 @@ func lockCurrentRevision(ctx context.Context, q *store.Queries, in AcceptInput) 
 	return nil, nil
 }
 
-func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Acceptance, bool, error) {
+func replay(ctx context.Context, q *store.Queries, in AcceptInput, hash []byte) (model.Acceptance, bool, error) {
 	a, err := q.GetAcceptanceByClientRequest(ctx, store.GetAcceptanceByClientRequestParams{BuyerID: &in.BuyerID, ClientRequestID: in.ClientRequestID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Acceptance{}, false, nil
@@ -275,7 +279,7 @@ func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Accept
 	if err != nil {
 		return model.Acceptance{}, false, fmt.Errorf("quote：讀取接受單的冪等鍵：%w", err)
 	}
-	if a.RequestID != in.RequestID || a.SellerResponseID != in.ResponseID || a.SellerResponseVersion != in.ExpectedVersion || a.SellerFacingHash != in.ExpectedSellerFacingHash {
+	if !bytes.Equal(a.RequestHash, hash) {
 		return model.Acceptance{}, false, IdempotencyMismatch()
 	}
 	out := acceptanceOf(a.ID, a.SellerResponseID, a.SellerResponseVersion, a.Currency, a.AcceptedDealPrice, a.AcceptedAt, a.OrderNo, a.PaymentDeadline)
@@ -283,8 +287,8 @@ func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Accept
 	return out, true, nil
 }
 
-func replayOrCollide(ctx context.Context, q *store.Queries, in AcceptInput) (model.Acceptance, error) {
-	out, found, err := replay(ctx, q, in)
+func replayOrCollide(ctx context.Context, q *store.Queries, in AcceptInput, hash []byte) (model.Acceptance, error) {
+	out, found, err := replay(ctx, q, in, hash)
 	if err != nil || found {
 		return out, err
 	}

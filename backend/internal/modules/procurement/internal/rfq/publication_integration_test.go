@@ -224,7 +224,7 @@ func TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit(t *testing.T)
 		t.Fatalf("MATCHING 要收：%v", err)
 	}
 	f.revise(func(p *store.InsertRevisionParams) {
-		p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = nil, nil, nil, nil
+		p.RegionCode, p.AdministrativeArea, p.Locality = nil, nil, nil
 	})
 	_, err = f.service().PreviewPublication(ctx, f.publicationIn())
 	wantKind(t, err, apperr.KindFailedPrecondition)
@@ -773,34 +773,4 @@ func TestPreviewPublicationResponseDeadlineIsAtMostNinetyDaysAway(t *testing.T) 
 	if p := f.approved(in); !p.Payload.ResponseDate.Equal(last) {
 		t.Fatalf("第 90 天要收：%s", p.Payload.ResponseDate)
 	}
-}
-
-func TestAnErasedAddressBlocksPreviewAndExecuteUntilOneIsChosenAgain(t *testing.T) {
-	ctx := context.Background()
-	f := newFixture(t)
-	approved := f.approved(f.publicationIn())
-	execute := f.executeIn(approved)
-	preview := f.publicationIn()
-	f.exec(`UPDATE procurement.request_ship_tos SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1`, f.now)
-
-	_, err := f.service().PreviewPublication(ctx, preview)
-	wantReason(t, err, apperr.ReasonRequirementNotReady, true)
-	_, err = f.execute(execute)
-	wantReason(t, err, apperr.ReasonRequirementNotReady, true)
-	if n := f.count("procurement.rfq_publications"); n != 0 {
-		t.Fatalf("地址清除後不能發布：%d", n)
-	}
-
-	shipTo := uuid.NewV7()
-	owner := f.buyer
-	n, err := store.New(f.d.Conn(ctx)).InsertShipTo(ctx, store.InsertShipToParams{
-		ID: shipTo, ReceiverName: "收件人乙", ReceiverPhone: "0922222222", PostalCode: "110", AddressLine1: "新路二段1號",
-		Now: f.now, RequestID: f.request, BuyerID: &owner,
-	})
-	if err != nil || n != 1 {
-		t.Fatalf("InsertShipTo n=%d err=%v", n, err)
-	}
-	f.revise(func(p *store.InsertRevisionParams) { p.ShipToID = &shipTo })
-	_, err = f.execute(f.executeIn(f.approved(f.publicationIn())))
-	must(t, err)
 }

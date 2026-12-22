@@ -193,8 +193,8 @@
       "id": "serve-no-entitlements",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)",
-      "new": "procurementServeDeps(deps.DB, deps.Jobs, nil, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)",
+      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)",
+      "new": "procurementServeDeps(deps.DB, deps.Jobs, nil, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)",
       "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve 組採購模組不給 Entitlements：SubmitTurn 每次都回組裝錯誤"
     },

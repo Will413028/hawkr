@@ -70,15 +70,9 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 		}
 	}
 	must("InsertRequest", q.InsertRequest(ctx, store.InsertRequestParams{ID: c.request, BuyerID: &buyerID, Now: epoch}))
-	shipTo := id()
-	nShip, errShip := q.InsertShipTo(ctx, store.InsertShipToParams{
-		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號", AddressLine2: ptr("秘密樓層7F"),
-		Now: epoch, RequestID: c.request, BuyerID: &buyerID,
-	})
-	rows("InsertShipTo", nShip, errShip)
 	n0, err0 := q.InsertRevision(ctx, store.InsertRevisionParams{
 		ID: c.revision, RequestID: c.request, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Quantity: ptr(int32(3)), Unit: ptr("件"),
-		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo, DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
+		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
 	})
 	rows("InsertRevision", n0, err0)
 	must("InsertConversation", q.InsertConversation(ctx, store.InsertConversationParams{ID: c.conversation, BuyerID: buyerID, RequestID: c.request, Now: epoch}))
@@ -129,7 +123,7 @@ func acceptanceParams(c chain, buyerID int64, acceptanceID, clientRequest uuid.U
 	return store.InsertAcceptanceParams{
 		ID: acceptanceID, BuyerID: &buyerID, RequestID: c.request, PublicationID: c.publication, SellerResponseID: c.sellerResponse, SellerResponseVersion: 1,
 		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100, TaxAmount: 50,
-		AcceptedDealPrice: 1150, ClientRequestID: clientRequest, OrderNo: "O-" + acceptanceID.String(), PaymentDeadline: epoch, Now: epoch,
+		AcceptedDealPrice: 1150, ClientRequestID: clientRequest, RequestHash: make([]byte, 32), OrderNo: "O-" + acceptanceID.String(), PaymentDeadline: epoch, Now: epoch,
 	}
 }
 

@@ -18,18 +18,17 @@ import (
 )
 
 func subscribeProcurement(bus *events.Bus, d *db.DB, log *slog.Logger) {
-	m := newProcurement(d, nil, nil, nil, nil, bus, log)
+	m := newProcurement(d, nil, nil, nil, bus, log)
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnOrderCancelled)
-	events.Subscribe(bus, m.OnOrderShipped)
 }
 
-func newProcurement(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, addresses procurement.AddressReader, sellers procurement.SellerModule, bus *events.Bus, log *slog.Logger) *procurement.Module {
-	return procurement.New(procurementServeDeps(d, jobs, entitlements, addresses, sellers, nil, nil, bus, log))
+func newProcurement(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, bus *events.Bus, log *slog.Logger) *procurement.Module {
+	return procurement.New(procurementServeDeps(d, jobs, entitlements, sellers, nil, nil, bus, log))
 }
 
-func procurementServeDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, addresses procurement.AddressReader, sellers procurement.SellerModule, orders procurement.OrderPlacer, buyers procurement.BuyerGuard, bus *events.Bus, log *slog.Logger) procurement.Deps {
-	return procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Addresses: addresses, Sellers: sellers, Stores: sellers, Orders: orders, Buyers: buyers, Events: bus}
+func procurementServeDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, orders procurement.OrderPlacer, buyers procurement.BuyerGuard, bus *events.Bus, log *slog.Logger) procurement.Deps {
+	return procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Orders: orders, Buyers: buyers, Events: bus}
 }
 
 func procurementWorkerDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, bus *events.Bus, model llm.Model, products *catalog.Module, sellers procurement.SellerStores, log *slog.Logger) procurement.Deps {

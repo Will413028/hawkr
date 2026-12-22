@@ -143,7 +143,7 @@
 
 ### 9.1 D8：RFQ 成交訂單（已決，Will 2026-12-16）
 
-ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價原數量（小數）、單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶詢價修訂的收件地址快照、報價運費與處理天數；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
+ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價原數量（小數）、單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶接受請求裡的收件資料（`ordering.ShippingRecipient`，經 `ordering.NormalizeRecipient`，與 `ConfirmCheckout` 同一份欄位與驗證）、報價運費與處理天數（ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`）；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
 
 `CreateFromAcceptance` 逐欄來源（步驟 6a3 定稿；「接受單」「回價版本」「發布修訂」都由 procurement 在同一個 transaction 內讀出後傳入，ordering 不讀 procurement 的表）：
 
@@ -156,7 +156,7 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 | `orders.shipping_fee` | 回價版本的 `shipping_amount` |
 | `orders.discount_amount` | 0 |
 | `orders.payable_amount` | `items_subtotal + shipping_fee`，必須等於接受單的成交價，不等就回內部錯誤並回滾 |
-| `orders.receiver_*`、地址欄 | 現行修訂 `ship_to_id` 指到的 `request_ship_tos` 明細（接受時已比對與發布修訂同一列）加修訂的粗粒度三欄；明細已清除就不能建單 |
+| `orders.receiver_*`、地址欄 | 接受請求的收件資料；procurement 已確認國別、縣市、行政區與發布修訂相同，不存收件原文 |
 | `orders.buyer_note` | 空字串（詢價備註留在詢價） |
 | `orders.handling_days` | 回價版本的 `handling_days` |
 | `orders.placed_at`、`payment_due_at` | 接受時間、接受時間＋30 分鐘（與 `CATALOG` 同一個常數，D46） |
@@ -167,7 +167,7 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 | `order_items.line_total` | 同 `items_subtotal` |
 | `order_items.unit_price` | 無（NULL，契約的 `unit_price` 不設）：數量是小數，整筆貨款除不出最小單位的整數單價，不編造；`CHECK` 守 `sku_id` 與 `unit_price` 同有同無 |
 
-接受報價的 transaction 順序：冪等回放 → 讀回價取得店家（不鎖）→ 鎖買家並檢查可下單 → 鎖店家並檢查營業中 → 鎖回價列 → 看進行中的成交 → 鎖現行修訂並比對 → 日曆涵蓋檢查與建單 → 寫接受單。ordering 在這裡只 `INSERT`，不等別人的列鎖，所以建單排在 procurement 的鎖之後不違反全域順序。店家的鎖要與停權的更新互斥：停權先提交就拒絕接受，接受先提交時停權排入的取消 job 一定看得到這張訂單。
+接受報價的 transaction 順序：冪等回放 → 讀回價取得店家（不鎖）→ 鎖買家並檢查可下單 → 鎖店家並檢查營業中 → 鎖回價列 → 鎖現行修訂並比對 → 鎖對話列（`FOR SHARE`） → 看進行中的成交 → 日曆涵蓋檢查與建單 → 寫接受單。ordering 在這裡只 `INSERT`，不等別人的列鎖，所以建單排在 procurement 的鎖之後不違反全域順序。店家的鎖要與停權的更新互斥：停權先提交就拒絕接受，接受先提交時停權排入的取消 job 一定看得到這張訂單。
 
 ### 9.2 D12：client 畫面流程
 

@@ -4,15 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+
+	adkmodel "google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
 	"iter"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
-
-	adkmodel "google.golang.org/adk/v2/model"
-	"google.golang.org/genai"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -102,8 +101,7 @@ func TestToolCallShapeForcesTheToolAndParsesArgs(t *testing.T) {
 func TestModelInputAndSchemaNeverCarryTheDeliveryAddress(t *testing.T) {
 	f := &fakeLLM{steps: []step{text(`{}`)}}
 	known := slots.Set{Item: strPtr("小白菜"), Destination: &slots.Destination{
-		RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020", ShipToID: uuid.MustParse("0192a000-0000-7000-8000-0000000000aa"),
-	}}
+		RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}}
 	if _, err := newTest(f, ShapeSchema).Extract(context.Background(), "再加一箱", known); err != nil {
 		t.Fatalf("Extract：%v", err)
 	}
@@ -115,7 +113,7 @@ func TestModelInputAndSchemaNeverCarryTheDeliveryAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, leaked := range []string{"63000", "臺北市", "信義區", "0192a000-0000-7000-8000-0000000000aa", "delivery_city", "delivery_area", "ship_to"} {
+	for _, leaked := range []string{"63000", "臺北市", "信義區", "delivery_city", "delivery_area", "ship_to"} {
 		if strings.Contains(string(sent), leaked) {
 			t.Errorf("模型輸入含有 %q：%s", leaked, sent)
 		}

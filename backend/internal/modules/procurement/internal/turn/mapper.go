@@ -14,10 +14,10 @@ func setFromRevision(r store.ProcurementRequestRevision) slots.Set { return slot
 func revisionParams(s slots.Set, p store.InsertRevisionParams) store.InsertRevisionParams {
 	p.Item, p.Quantity, p.Unit, p.Packaging, p.BudgetPerUnit, p.Currency = s.Item, s.Quantity, s.Unit, s.Packaging, s.BudgetPerUnit, s.BudgetCurrency
 	p.DeliveryDate, p.ExactMatchRequired = s.DeliveryDate, s.ExactMatchRequired
-	p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = nil, nil, nil, nil
+	p.RegionCode, p.AdministrativeArea, p.Locality = nil, nil, nil
 	if s.Destination != nil {
 		d := *s.Destination
-		p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = &d.RegionCode, &d.AdministrativeArea, &d.Locality, &d.ShipToID
+		p.RegionCode, p.AdministrativeArea, p.Locality = &d.RegionCode, &d.AdministrativeArea, &d.Locality
 	}
 	p.ItemResolutionKind, p.ItemResolutionLabel, p.ItemResolutionCategoryID = nil, nil, nil
 	if s.Resolution != nil {

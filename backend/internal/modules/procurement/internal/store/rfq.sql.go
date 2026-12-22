@@ -76,7 +76,7 @@ func (q *Queries) ClaimApprovalForExecute(ctx context.Context, arg ClaimApproval
 }
 
 const getAcceptanceByClientRequest = `-- name: GetAcceptanceByClientRequest :one
-SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, shipped_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2
+SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, request_hash, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2
 `
 
 type GetAcceptanceByClientRequestParams struct {
@@ -107,7 +107,7 @@ func (q *Queries) GetAcceptanceByClientRequest(ctx context.Context, arg GetAccep
 		&i.PaymentDeadline,
 		&i.ClientRequestID,
 		&i.AcceptedAt,
-		&i.ShippedAt,
+		&i.RequestHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -300,7 +300,7 @@ func (q *Queries) GetLatestPublicationByRequest(ctx context.Context, arg GetLate
 }
 
 const getLiveAcceptance = `-- name: GetLiveAcceptance :one
-SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, shipped_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND buyer_id = $2 AND state = 'ACTIVE'
+SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, request_hash, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND buyer_id = $2 AND state = 'ACTIVE'
 `
 
 type GetLiveAcceptanceParams struct {
@@ -331,7 +331,7 @@ func (q *Queries) GetLiveAcceptance(ctx context.Context, arg GetLiveAcceptancePa
 		&i.PaymentDeadline,
 		&i.ClientRequestID,
 		&i.AcceptedAt,
-		&i.ShippedAt,
+		&i.RequestHash,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -432,11 +432,11 @@ const insertAcceptance = `-- name: InsertAcceptance :execrows
 INSERT INTO procurement.buyer_quote_acceptances (
     id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
     seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price,
-    client_request_id, order_no, payment_deadline, accepted_at, created_at, updated_at)
+    client_request_id, request_hash, order_no, payment_deadline, accepted_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, $18, $18)
+    $15, $16, $17, $18, $19, $19, $19)
 ON CONFLICT DO NOTHING
 `
 
@@ -456,6 +456,7 @@ type InsertAcceptanceParams struct {
 	TaxAmount                 int64
 	AcceptedDealPrice         int64
 	ClientRequestID           uuid.UUID
+	RequestHash               []byte
 	OrderNo                   string
 	PaymentDeadline           time.Time
 	Now                       time.Time
@@ -478,6 +479,7 @@ func (q *Queries) InsertAcceptance(ctx context.Context, arg InsertAcceptancePara
 		arg.TaxAmount,
 		arg.AcceptedDealPrice,
 		arg.ClientRequestID,
+		arg.RequestHash,
 		arg.OrderNo,
 		arg.PaymentDeadline,
 		arg.Now,
@@ -708,25 +710,6 @@ func (q *Queries) ListInvites(ctx context.Context, arg ListInvitesParams) ([]Pro
 		return nil, err
 	}
 	return items, nil
-}
-
-const markAcceptanceShipped = `-- name: MarkAcceptanceShipped :execrows
-UPDATE procurement.buyer_quote_acceptances SET shipped_at = $1::timestamptz, updated_at = $2
-WHERE order_no = $3 AND shipped_at IS NULL
-`
-
-type MarkAcceptanceShippedParams struct {
-	ShippedAt time.Time
-	Now       time.Time
-	OrderNo   string
-}
-
-func (q *Queries) MarkAcceptanceShipped(ctx context.Context, arg MarkAcceptanceShippedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markAcceptanceShipped, arg.ShippedAt, arg.Now, arg.OrderNo)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const markApprovalSucceeded = `-- name: MarkApprovalSucceeded :execrows

@@ -10,16 +10,19 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 )
 
-var quotePaths = rpc.FieldPaths{
+var quotePaths = postal.Merge(rpc.FieldPaths{
 	"page_size": "page_size", "page_token": "page_token", "seller_response_version": "seller_response_version",
 	"expected_seller_response_version": "expected_seller_response_version", "expected_seller_facing_hash": "expected_seller_facing_hash",
 	"client_request_id": "client_request_id",
-}
+	"receiver_name":     "receiver_name", "receiver_phone": "receiver_phone",
+}, postal.Paths("destination", "destination"))
 
 func sellerResponseVersion(path, raw string) (int32, error) {
 	if raw == "" {
@@ -141,6 +144,7 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 	a, err := h.m.AcceptSellerQuote(ctx, procurement.AcceptSellerQuoteInput{
 		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ResponseID: responseID, ExpectedVersion: version,
 		ExpectedSellerFacingHash: msg.GetExpectedSellerFacingHash(),
+		Recipient:                modordering.ShippingRecipient{ReceiverName: msg.GetReceiverName(), ReceiverPhone: msg.GetReceiverPhone(), Destination: postal.FromProto(msg.GetDestination())},
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, quotePaths)

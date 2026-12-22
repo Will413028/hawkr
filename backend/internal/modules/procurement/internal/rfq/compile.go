@@ -63,7 +63,7 @@ func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.Procure
 }
 
 func RequestChanged(a store.ProcurementRfqPublicationApproval, published store.ProcurementRequestRevision, current *store.ProcurementRequestRevision) (bool, error) {
-	if current == nil || current.Unit == nil || !sameShipTo(published.ShipToID, current.ShipToID) {
+	if current == nil || current.Unit == nil {
 		return true, nil
 	}
 	_, before, err := SellerFacingOf(a, published)
@@ -75,13 +75,6 @@ func RequestChanged(a store.ProcurementRfqPublicationApproval, published store.P
 		return false, err
 	}
 	return before != after, nil
-}
-
-func sameShipTo(a, b *uuid.UUID) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (string, error) {

@@ -82,7 +82,7 @@ type ProcurementBuyerQuoteAcceptance struct {
 	PaymentDeadline           time.Time
 	ClientRequestID           uuid.UUID
 	AcceptedAt                time.Time
-	ShippedAt                 *time.Time
+	RequestHash               []byte
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
 }
@@ -153,22 +153,9 @@ type ProcurementRequestRevision struct {
 	RegionCode               *string
 	AdministrativeArea       *string
 	Locality                 *string
-	ShipToID                 *uuid.UUID
 	DeliveryDate             *time.Time
 	ExactMatchRequired       *bool
 	CreatedAt                time.Time
-}
-
-type ProcurementRequestShipTo struct {
-	ID            uuid.UUID
-	RequestID     uuid.UUID
-	ReceiverName  *string
-	ReceiverPhone *string
-	PostalCode    *string
-	AddressLine1  *string
-	AddressLine2  *string
-	CreatedAt     time.Time
-	ErasedAt      *time.Time
 }
 
 type ProcurementRfqPublication struct {
@@ -290,7 +277,6 @@ type ProcurementTurn struct {
 	SkippedSlots     []string
 	TurnResult       []byte
 	CommandSlot      *string
-	AddressID        *int64
 	ClientRequestID  uuid.UUID
 	CreatedAt        time.Time
 }

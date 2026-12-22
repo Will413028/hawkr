@@ -149,13 +149,7 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	must(t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &b, Now: now}))
 	must(t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: now}))
 	item, label, unit := "小白菜", "小白菜", "KG"
-	region, area, town, shipTo := "TW", "63000", "63000020", uuid.NewV7()
-	if n, err := q.InsertShipTo(ctx, store.InsertShipToParams{
-		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號",
-		Now: now, RequestID: f.request, BuyerID: &b,
-	}); err != nil || n != 1 {
-		t.Fatalf("InsertShipTo n=%d err=%v", n, err)
-	}
+	region, area, town := "TW", "63000", "63000020"
 	var cat *uuid.UUID
 	if kind == "CATEGORY_CONFIRMED" {
 		c := categoryID(18)
@@ -163,7 +157,7 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	}
 	n, err := q.InsertRevision(ctx, store.InsertRevisionParams{
 		ID: f.rev, RevisionNo: 1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: cat,
-		Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, ShipToID: &shipTo, Now: now, RequestID: f.request, BuyerID: &b,
+		Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Now: now, RequestID: f.request, BuyerID: &b,
 	})
 	if err != nil || n != 1 {
 		t.Fatalf("InsertRevision n=%d err=%v", n, err)
@@ -512,9 +506,9 @@ func TestCategoryNoLongerALeafClearsTheResolutionAndReopensClarification(t *test
 	}
 	prior, err := store.New(f.d.Conn(context.Background())).GetRevision(context.Background(), store.GetRevisionParams{ID: f.rev, RequestID: f.request, BuyerID: &b})
 	must(t, err)
-	if prior.ShipToID == nil || active.ShipToID == nil || *active.ShipToID != *prior.ShipToID || active.RegionCode == nil || *active.RegionCode != "TW" ||
+	if prior.Locality == nil || active.RegionCode == nil || *active.RegionCode != "TW" ||
 		active.AdministrativeArea == nil || *active.AdministrativeArea != "63000" || active.Locality == nil || *active.Locality != "63000020" {
-		t.Errorf("收件地址要沿用：%+v", active)
+		t.Errorf("送達地區要沿用：%+v", active)
 	}
 	if len(f.fakes.queries) != 0 || len(f.candidates(s.CandidateSetID)) != 0 {
 		t.Error("分類不再是末層就不搜尋、不寫候選")
@@ -674,38 +668,5 @@ func TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted(t *testing.T) 
 	f.deleteConversation()
 	if _, err := r.Get(context.Background(), buyer, f.request, s.RunID, uitext.ZhTW); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("對話已刪除後讀取 = %v，要 NOT_FOUND", err)
-	}
-}
-
-func (f *fixture) eraseShipTos() {
-	f.t.Helper()
-	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE procurement.request_ship_tos SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1`, now); err != nil {
-		f.t.Fatal(err)
-	}
-}
-
-func TestStartIsNotReadyOnceTheAddressIsErased(t *testing.T) {
-	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
-	f.eraseShipTos()
-	_, err := f.start(uuid.NewV7())
-	if reason, kind := reasonOf(err); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonRequirementNotReady {
-		t.Fatalf("err = %v", err)
-	}
-	if n := f.count(`SELECT count(*) FROM procurement.candidate_sets`) + f.count(`SELECT count(*) FROM procurement.agent_runs`); n != 0 {
-		t.Errorf("被擋下的 Start 不留列：%d", n)
-	}
-}
-
-func TestCategoryInvalidationDoesNotCarryAnAddressErasedMeanwhile(t *testing.T) {
-	f := newFixture(t, "MATCHING", "CATEGORY_CONFIRMED")
-	f.fakes.notLeaf = true
-	s := f.mustStart()
-	f.fakes.onLeaf = f.eraseShipTos
-	if err := f.dispatch(s.RunID); err != nil {
-		t.Fatal(err)
-	}
-	a := f.activeRevision()
-	if a.ID == f.rev || a.ShipToID != nil || a.RegionCode != nil || a.AdministrativeArea != nil || a.Locality != nil {
-		t.Fatalf("新版本不能沿用已清除的地址：%+v", a)
 	}
 }

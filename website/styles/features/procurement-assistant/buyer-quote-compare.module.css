@@ -1,4 +1,3 @@
-
 .panel {
 	display: grid;
 	gap: 16px;
@@ -73,38 +72,7 @@
 	line-height: 1.7;
 }
 
-.noticeActions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-top: 4px;
-}
-
-.accepted {
-	display: grid;
-	gap: 10px;
-	justify-items: start;
-	padding: 16px;
-	border: 1px solid
-		color-mix(in srgb, var(--hkui-success) 46%, var(--hkui-divider));
-	border-radius: var(--radius-md);
-	background: color-mix(in srgb, var(--hkui-success) 8%, var(--hkui-content1));
-}
-
-.accepted strong {
-	font-size: var(--hkui-text-medium, 1rem);
-	font-weight: 600;
-}
-
-.accepted p {
-	color: var(--hkui-foreground-muted);
-	font-size: var(--hkui-text-small, 0.875rem);
-	line-height: 1.7;
-}
-
-.accepted dl,
-.detail,
-.confirm dl {
+.detail {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 	gap: 10px 20px;
@@ -112,23 +80,17 @@
 	margin: 0;
 }
 
-.accepted dl > div,
-.detail > div,
-.confirm dl > div {
+.detail > div {
 	display: grid;
 	gap: 2px;
 }
 
-.accepted dt,
-.detail dt,
-.confirm dt {
+.detail dt {
 	color: var(--hkui-foreground-muted);
 	font-size: var(--hkui-text-tiny, 0.75rem);
 }
 
-.accepted dd,
-.detail dd,
-.confirm dd {
+.detail dd {
 	margin: 0;
 	font-size: var(--hkui-text-small, 0.875rem);
 	line-height: 1.6;
@@ -222,29 +184,6 @@
 
 .detailRow > td {
 	background: var(--hkui-content2);
-}
-
-.confirm {
-	display: grid;
-	gap: 14px;
-}
-
-.confirm p {
-	color: var(--hkui-foreground-muted);
-	font-size: var(--hkui-text-small, 0.875rem);
-	line-height: 1.7;
-}
-
-.confirmFootnote {
-	padding-top: 10px;
-	border-top: 1px solid var(--hkui-divider);
-}
-
-.confirmActions {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: 10px;
 }
 
 @media (max-width: 900px) {

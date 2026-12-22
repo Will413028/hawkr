@@ -1,21 +1,12 @@
 {
   "mutants": [
     {
-      "id": "outdated-quote-ignores-ship-to",
-      "stack": "go",
-      "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
-      "old": "!sameShipTo(published.ShipToID, current.ShipToID)",
-      "new": "!sameShipTo(published.ShipToID, published.ShipToID)",
-      "test": "internal/modules/procurement/internal/rfq ^TestRequestChanged$",
-      "why": "Only the seller-facing hash is compared, so another address in the same city counts as unchanged; the new-ship-to case assertion fails."
-    },
-    {
       "id": "accept-skips-the-current-revision",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/accept.go",
       "old": "if changed {",
       "new": "if changed && !changed {",
-      "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAddressMovedWithinTheSameCity$",
+      "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAreaMovedWithinTheSameCity$",
       "why": "Accept ignores that the request moved on; the VERSION_CONFLICT publication assertion fails."
     },
     {
@@ -33,7 +24,7 @@
       "file": "backend/internal/modules/procurement/internal/quote/list.go",
       "old": "Acceptability(status, changed,",
       "new": "Acceptability(status, changed && !changed,",
-      "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAddressMovedWithinTheSameCity$",
+      "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAreaMovedWithinTheSameCity$",
       "why": "The buyer list still offers the outdated quote; the REQUEST_CHANGED acceptability assertion fails."
     },
     {

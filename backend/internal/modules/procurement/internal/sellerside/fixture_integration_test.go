@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -87,7 +88,6 @@ type fixture struct {
 	revision    uuid.UUID
 	publication uuid.UUID
 	hash        string
-	shipTo      uuid.UUID
 	revisionNo  int32
 }
 
@@ -115,32 +115,24 @@ func (f *fixture) adopt(buyer int64) {
 	q := store.New(f.d.Conn(ctx))
 	must(f.t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &buyer, Now: f.now}))
 	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: f.now}))
-	f.shipTo, f.revisionNo = f.newShipTo("秘密路一段99號"), 1
+	f.revisionNo = 1
 	f.insertRevision(nil, func(*store.InsertRevisionParams) {})
 	f.exec(`UPDATE procurement.requests SET status = 'REQUIREMENT_READY' WHERE id = $1`, f.request)
 	f.publication, f.hash = f.publish()
 }
 
-func (f *fixture) newShipTo(line1 string) uuid.UUID {
-	f.t.Helper()
-	ctx := context.Background()
-	owner := f.buyer
-	shipTo := uuid.NewV7()
-	if n, err := store.New(f.d.Conn(ctx)).InsertShipTo(ctx, store.InsertShipToParams{
-		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: line1, AddressLine2: ptr("秘密樓層7F"),
-		Now: f.now, RequestID: f.request, BuyerID: &owner,
-	}); err != nil || n != 1 {
-		f.t.Fatalf("InsertShipTo n=%d err=%v", n, err)
-	}
-	return shipTo
+func recipient() ordering.ShippingRecipient {
+	return ordering.ShippingRecipient{ReceiverName: "收件人甲", ReceiverPhone: "0912345678", Destination: postaladdr.Address{
+		RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020", Lines: []string{"秘密路一段99號"},
+	}}
 }
 
 func (f *fixture) insertRevision(parent *uuid.UUID, edit func(*store.InsertRevisionParams)) {
 	f.t.Helper()
 	ctx := context.Background()
-	owner, shipTo := f.buyer, f.shipTo
+	owner := f.buyer
 	p := store.InsertRevisionParams{
-		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo,
+		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"),
 		Now: f.now, RequestID: f.request, BuyerID: &owner,
 	}
 	edit(&p)

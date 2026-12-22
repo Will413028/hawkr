@@ -1,40 +1,13 @@
 {
   "mutants": [
     {
-      "id": "search-revision-drops-ship-to",
+      "id": "search-revision-drops-area",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/search/executor.go",
-      "old": "p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = v.RegionCode, v.AdministrativeArea, v.Locality, v.ShipToID",
-      "new": "p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = nil, nil, nil, nil",
+      "old": "p.RegionCode, p.AdministrativeArea, p.Locality = v.RegionCode, v.AdministrativeArea, v.Locality",
+      "new": "p.RegionCode, p.AdministrativeArea, p.Locality = nil, nil, nil",
       "test": "internal/modules/procurement/internal/search ^TestCategoryNoLongerALeafClearsTheResolutionAndReopensClarification$",
-      "why": "The revision written when the category stops being a leaf loses the ship-to; the carried-over address assertion fails."
-    },
-    {
-      "id": "buyer-deleted-keeps-ship-to-details",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/store/buyer_deleted.sql.go",
-      "old": "WHERE erased_at IS NULL\n  AND request_id IN",
-      "new": "WHERE erased_at IS NULL AND FALSE\n  AND request_id IN",
-      "test": "internal/modules/procurement ^TestBuyerDeletedErasesShipToDetailsAndKeepsTheRevision$",
-      "why": "Account deletion no longer erases the receiver details of published requests; the erased-row count assertion fails."
-    },
-    {
-      "id": "address-lookup-ignores-owner",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/store/shipping_addresses.sql.go",
-      "old": "WHERE buyer_id = $1 AND address_id = $2\n`\n\ntype AddressParams",
-      "new": "WHERE (buyer_id = $1 OR TRUE) AND address_id = $2\n`\n\ntype AddressParams",
-      "test": "internal/modules/procurement ^TestSubmitAnswerTakesOnlyTheBuyersOwnAddress$",
-      "why": "Another buyer's address_id is accepted; the NOT_FOUND assertion fails."
-    },
-    {
-      "id": "replay-ignores-address-id",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/turn/direct.go",
-      "old": "if derefID(t.AddressID) != k.address {",
-      "new": "if derefID(t.AddressID) != k.address && k.address == 0 {",
-      "test": "internal/modules/procurement/internal/turn ^TestResendingWithAnotherAddressIsRefused$",
-      "why": "A resend with a different address replays the first result; the client_request_id violation assertion fails."
+      "why": "分類失效重開時要沿用配送地區"
     },
     {
       "id": "seller-content-carries-ship-to-reference",
@@ -58,8 +31,8 @@
       "id": "publication-without-address",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/rfq/rfq.go",
-      "old": "if set.Destination == nil {",
-      "new": "if set.Destination == nil && rev.Unit == nil {",
+      "old": "if slots.FromRevision(rev).Destination == nil {",
+      "new": "if slots.FromRevision(rev).Destination == nil && rev.Unit == nil {",
       "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit$",
       "why": "A request whose address was rewound can still be published; the failed-precondition assertion after the address is cleared fails."
     },

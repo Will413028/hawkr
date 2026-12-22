@@ -1900,11 +1900,20 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SubmitAnswerRequest: Sendab
 
   public var clientRequestID: String = String()
 
-  public var addressID: String = String()
+  public var deliveryArea: Hawkr_Procurement_V1alpha1_DeliveryArea {
+    get {_deliveryArea ?? Hawkr_Procurement_V1alpha1_DeliveryArea()}
+    set {_deliveryArea = newValue}
+  }
+  /// Returns true if `deliveryArea` has been explicitly set.
+  public var hasDeliveryArea: Bool {self._deliveryArea != nil}
+  /// Clears the value of `deliveryArea`. Subsequent reads from it will return its default value.
+  public mutating func clearDeliveryArea() {self._deliveryArea = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _deliveryArea: Hawkr_Procurement_V1alpha1_DeliveryArea? = nil
 }
 
 public nonisolated struct Hawkr_Procurement_V1alpha1_SubmitAnswerResponse: Sendable {
@@ -2894,9 +2903,24 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_AcceptSellerQuoteRequest: S
   /// 伺服器從這筆報價所屬的發布凍結的內容重算，兩者不符（買家看到的不是賣家報價時依據的那份）回 ABORTED，conflictTarget 是 publication。
   public var expectedSellerFacingHash: String = String()
 
+  public var receiverName: String = String()
+
+  public var receiverPhone: String = String()
+
+  public var destination: Hawkr_Common_V1alpha1_PostalAddress {
+    get {_destination ?? Hawkr_Common_V1alpha1_PostalAddress()}
+    set {_destination = newValue}
+  }
+  /// Returns true if `destination` has been explicitly set.
+  public var hasDestination: Bool {self._destination != nil}
+  /// Clears the value of `destination`. Subsequent reads from it will return its default value.
+  public mutating func clearDestination() {self._destination = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _destination: Hawkr_Common_V1alpha1_PostalAddress? = nil
 }
 
 public nonisolated struct Hawkr_Procurement_V1alpha1_AcceptSellerQuoteResponse: Sendable {
@@ -5582,7 +5606,7 @@ nonisolated extension Hawkr_Procurement_V1alpha1_ToggleSelectionResponse: SwiftP
 
 nonisolated extension Hawkr_Procurement_V1alpha1_SubmitAnswerRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SubmitAnswerRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{3}slot_key\0\u{3}option_id\0\u{3}free_text\0\u{3}unit_option_id\0\u{1}skip\0\u{3}expected_revision_id\0\u{3}client_request_id\0\u{3}address_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{3}slot_key\0\u{3}option_id\0\u{3}free_text\0\u{3}unit_option_id\0\u{1}skip\0\u{3}expected_revision_id\0\u{3}client_request_id\0\u{4}\u{2}delivery_area\0\u{b}address_id\0\u{c}\u{9}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5598,13 +5622,17 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SubmitAnswerRequest: SwiftProto
       case 6: try { try decoder.decodeSingularBoolField(value: &self.skip) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.expectedRevisionID) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.clientRequestID) }()
-      case 9: try { try decoder.decodeSingularStringField(value: &self.addressID) }()
+      case 10: try { try decoder.decodeSingularMessageField(value: &self._deliveryArea) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.requestID.isEmpty {
       try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 1)
     }
@@ -5629,9 +5657,9 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SubmitAnswerRequest: SwiftProto
     if !self.clientRequestID.isEmpty {
       try visitor.visitSingularStringField(value: self.clientRequestID, fieldNumber: 8)
     }
-    if !self.addressID.isEmpty {
-      try visitor.visitSingularStringField(value: self.addressID, fieldNumber: 9)
-    }
+    try { if let v = self._deliveryArea {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5644,7 +5672,7 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SubmitAnswerRequest: SwiftProto
     if lhs.skip != rhs.skip {return false}
     if lhs.expectedRevisionID != rhs.expectedRevisionID {return false}
     if lhs.clientRequestID != rhs.clientRequestID {return false}
-    if lhs.addressID != rhs.addressID {return false}
+    if lhs._deliveryArea != rhs._deliveryArea {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7390,7 +7418,7 @@ nonisolated extension Hawkr_Procurement_V1alpha1_DeleteShortlistEntryResponse: S
 
 nonisolated extension Hawkr_Procurement_V1alpha1_AcceptSellerQuoteRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AcceptSellerQuoteRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{3}client_request_id\0\u{3}seller_response_id\0\u{3}expected_seller_response_version\0\u{3}expected_seller_facing_hash\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{3}client_request_id\0\u{3}seller_response_id\0\u{3}expected_seller_response_version\0\u{3}expected_seller_facing_hash\0\u{3}receiver_name\0\u{3}receiver_phone\0\u{1}destination\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7403,12 +7431,19 @@ nonisolated extension Hawkr_Procurement_V1alpha1_AcceptSellerQuoteRequest: Swift
       case 3: try { try decoder.decodeSingularStringField(value: &self.sellerResponseID) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.expectedSellerResponseVersion) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.expectedSellerFacingHash) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.receiverName) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.receiverPhone) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._destination) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.requestID.isEmpty {
       try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 1)
     }
@@ -7424,6 +7459,15 @@ nonisolated extension Hawkr_Procurement_V1alpha1_AcceptSellerQuoteRequest: Swift
     if !self.expectedSellerFacingHash.isEmpty {
       try visitor.visitSingularStringField(value: self.expectedSellerFacingHash, fieldNumber: 5)
     }
+    if !self.receiverName.isEmpty {
+      try visitor.visitSingularStringField(value: self.receiverName, fieldNumber: 6)
+    }
+    if !self.receiverPhone.isEmpty {
+      try visitor.visitSingularStringField(value: self.receiverPhone, fieldNumber: 7)
+    }
+    try { if let v = self._destination {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -7433,6 +7477,9 @@ nonisolated extension Hawkr_Procurement_V1alpha1_AcceptSellerQuoteRequest: Swift
     if lhs.sellerResponseID != rhs.sellerResponseID {return false}
     if lhs.expectedSellerResponseVersion != rhs.expectedSellerResponseVersion {return false}
     if lhs.expectedSellerFacingHash != rhs.expectedSellerFacingHash {return false}
+    if lhs.receiverName != rhs.receiverName {return false}
+    if lhs.receiverPhone != rhs.receiverPhone {return false}
+    if lhs._destination != rhs._destination {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

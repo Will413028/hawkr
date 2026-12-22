@@ -93,7 +93,7 @@
       "description": "問題卡問句：單價預算。"
     },
     "prompt.delivery_address": {
-      "message": "要送到哪裡呢？請從地址簿選一個收件地址",
+      "message": "要送到哪個縣市與行政區呢？",
       "description": "問題卡問句：收件地址。"
     },
     "prompt.delivery_date": {

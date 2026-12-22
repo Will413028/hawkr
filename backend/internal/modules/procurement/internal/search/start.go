@@ -83,11 +83,7 @@ func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (
 	if _, err := queryOf(rev); err != nil {
 		return uuid.UUID{}, notReady()
 	}
-	set, err := slots.Load(ctx, q, in.BuyerID, rev)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	if set.Destination == nil {
+	if slots.FromRevision(rev).Destination == nil {
 		return uuid.UUID{}, notReady()
 	}
 	id := uuid.NewV7()

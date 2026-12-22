@@ -58,8 +58,8 @@
       "id": "accept-replay-ignores-hash",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": " || a.SellerFacingHash != in.ExpectedSellerFacingHash {",
-      "new": " {",
+      "old": "strconv.Itoa(int(in.ExpectedVersion)), in.ExpectedSellerFacingHash)",
+      "new": "strconv.Itoa(int(in.ExpectedVersion)))",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptReplayWithDifferentContentIsRejected$",
       "why": "A replay with the same key but a different expected hash is served from the first acceptance instead of being rejected."
     },

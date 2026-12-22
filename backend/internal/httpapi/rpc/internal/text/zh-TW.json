@@ -258,6 +258,10 @@
       "message": "賣家已婉拒這筆詢價。",
       "description": "賣家已婉拒詢價之後，賣家再寫入回價，或買家接受該賣家的報價；賣家與買家共用同一句。"
     },
+    "RFQ_DESTINATION_MISMATCH": {
+      "message": "要送到其他地區，請重新詢價。",
+      "description": "接受報價時收件地區與詢價發布時的地區不同。"
+    },
     "RFQ_REQUESTER_DELETED": {
       "message": "發出這筆詢價的買家已刪除帳號，這筆詢價不再收報價。",
       "description": "詢價的買家已刪除帳號，賣家再寫入回價。"

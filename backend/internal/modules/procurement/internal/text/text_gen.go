@@ -139,9 +139,9 @@ func PromptBudgetPerUnit(l uitext.Locale) uitext.Message {
 func PromptDeliveryAddress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Where should it be delivered? Choose an address from your address book", Locale: uitext.EN}
+		return uitext.Message{Text: "Which county and district should it be delivered to?", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "要送到哪裡呢？請從地址簿選一個收件地址", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "要送到哪個縣市與行政區呢？", Locale: uitext.ZhTW}
 }
 
 func PromptDeliveryDate(l uitext.Locale) uitext.Message {

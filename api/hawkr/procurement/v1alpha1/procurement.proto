@@ -27,6 +27,7 @@ import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
 import "google/type/date.proto";
 import "google/type/money.proto";
+import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 
 // BuyerProcurementAppService 是登入的買家的採購方法。身分取自 session，帳號沒有買家角色時回 permission_denied。
@@ -703,7 +704,9 @@ message SubmitAnswerRequest {
     (google.api.field_behavior) = REQUIRED,
     (google.api.field_info).format = UUID4
   ];
-  string address_id = 9;
+  reserved 9;
+  reserved "address_id";
+  DeliveryArea delivery_area = 10;
 }
 
 message SubmitAnswerResponse {
@@ -1001,6 +1004,9 @@ message AcceptSellerQuoteRequest {
   // 買家畫面上那份詢價內容的 hash，取自 PublishedRfq.seller_facing_hash 或 ExecuteRfqPublicationResponse.seller_facing_payload_hash。
   // 伺服器從這筆報價所屬的發布凍結的內容重算，兩者不符（買家看到的不是賣家報價時依據的那份）回 ABORTED，conflictTarget 是 publication。
   string expected_seller_facing_hash = 5 [(google.api.field_behavior) = REQUIRED];
+  string receiver_name = 6 [(google.api.field_behavior) = REQUIRED];
+  string receiver_phone = 7 [(google.api.field_behavior) = REQUIRED];
+  hawkr.common.v1alpha1.PostalAddress destination = 8 [(google.api.field_behavior) = REQUIRED];
 }
 
 message AcceptSellerQuoteResponse {

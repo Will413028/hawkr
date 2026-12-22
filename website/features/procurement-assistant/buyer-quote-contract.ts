@@ -1,5 +1,4 @@
 import {
-	type AcceptSellerQuoteResponse,
 	QuoteAcceptability as ProtoAcceptability,
 	type BuyerFacingSellerResponse as ProtoSellerResponse,
 	TaxInclusionBasis as ProtoTaxBasis,
@@ -185,14 +184,6 @@ export interface QuoteShortlistTarget {
 	sellerResponseVersion: string;
 }
 
-export interface BuyerQuoteAcceptanceCommand {
-	clientRequestId: string;
-	sellerResponseId: string;
-	expectedSellerResponseVersion: string;
-
-	expectedSellerFacingHash: string;
-}
-
 export interface BuyerQuoteAcceptanceResponse {
 	buyerAcceptanceId: string;
 	sellerResponseId: string;
@@ -207,25 +198,6 @@ export interface BuyerQuoteAcceptanceResponse {
 	paymentDeadline: string;
 	replayed: boolean;
 }
-
-export function acceptanceFromProto(
-	res: AcceptSellerQuoteResponse,
-): BuyerQuoteAcceptanceResponse {
-	return {
-		buyerAcceptanceId: res.buyerAcceptanceId,
-		sellerResponseId: res.sellerResponseId,
-		sellerResponseVersion: res.sellerResponseVersion,
-		acceptedDealPrice: String(minorNumber(res.acceptedDealPrice)),
-		currency: currencyCodeOf(res.acceptedDealPrice),
-		acceptedAt: timestampIso(res.acceptTime),
-		orderNo: res.orderNo,
-		paymentDeadline: timestampIso(res.paymentDeadline),
-		replayed: res.replayed,
-	};
-}
-
-export const QUOTE_ACCEPTED_HEADLINE =
-	"已接受這個報價版本，成交價格已凍結，尚未付款";
 
 export type BuyerQuoteFailure = ProcurementFailure;
 

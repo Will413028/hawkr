@@ -165,7 +165,7 @@ func TestRecordedValueRendersBooleans(t *testing.T) {
 
 func TestQuestionTextParity(t *testing.T) {
 	prompts := map[model.SlotKey]string{
-		slots.Item: "這次想採購什麼品項？", slots.DeliveryAddress: "要送到哪裡呢？請從地址簿選一個收件地址", slots.Packaging: "包裝上有什麼需求嗎？",
+		slots.Item: "這次想採購什麼品項？", slots.DeliveryAddress: "要送到哪個縣市與行政區呢？", slots.Packaging: "包裝上有什麼需求嗎？",
 		slots.BudgetPerUnit: "單價預算大概抓多少？", slots.DeliveryDate: "希望什麼時候送達？",
 	}
 	for k, w := range prompts {

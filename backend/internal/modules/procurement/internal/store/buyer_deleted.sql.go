@@ -7,11 +7,10 @@ package store
 
 import (
 	"context"
-	"time"
 )
 
 const anonymizeBuyerAcceptances = `-- name: AnonymizeBuyerAcceptances :execrows
-UPDATE procurement.buyer_quote_acceptances SET buyer_id = NULL WHERE buyer_id = $1
+UPDATE procurement.buyer_quote_acceptances SET buyer_id = NULL, request_hash = NULL WHERE buyer_id = $1
 `
 
 func (q *Queries) AnonymizeBuyerAcceptances(ctx context.Context, buyerID *int64) (int64, error) {
@@ -140,26 +139,6 @@ WHERE r.buyer_id = $1
 
 func (q *Queries) DeleteUnpublishedBuyerRequests(ctx context.Context, buyerID *int64) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteUnpublishedBuyerRequests, buyerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const eraseBuyerShipTos = `-- name: EraseBuyerShipTos :execrows
-UPDATE procurement.request_ship_tos
-SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1::timestamptz
-WHERE erased_at IS NULL
-  AND request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = $2)
-`
-
-type EraseBuyerShipTosParams struct {
-	Now     time.Time
-	BuyerID *int64
-}
-
-func (q *Queries) EraseBuyerShipTos(ctx context.Context, arg EraseBuyerShipTosParams) (int64, error) {
-	result, err := q.db.Exec(ctx, eraseBuyerShipTos, arg.Now, arg.BuyerID)
 	if err != nil {
 		return 0, err
 	}

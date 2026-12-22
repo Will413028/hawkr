@@ -4,7 +4,6 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
 import {
-	AcceptSellerQuoteResponseSchema,
 	BuyerFacingSellerResponseSchema,
 	ListSellerResponsesResponseSchema,
 	QuoteAcceptability,
@@ -183,67 +182,5 @@ describe("加入與移出比較", () => {
 				false,
 			);
 		});
-	});
-});
-
-describe("接受一個 exact version", () => {
-	const command = {
-		clientRequestId: "6f1d3c1e-2a40-4a5e-9d0b-1f2e3d4c5b6a",
-		sellerResponseId: RESPONSE_ID,
-		expectedSellerResponseVersion: VERSION_ID,
-		expectedSellerFacingHash: "b".repeat(64),
-	};
-
-	it("請求只有版本、內容雜湊與 client_request_id，不夾帶金額", async () => {
-		const { result } = await mountLoaded();
-		const accept = vi.fn((_request: Record<string, unknown>) =>
-			create(AcceptSellerQuoteResponseSchema, {
-				buyerAcceptanceId: "acc-1",
-				sellerResponseId: RESPONSE_ID,
-				sellerResponseVersion: VERSION_ID,
-				acceptedDealPrice: twd(18900),
-				orderNo: "HK20260913001",
-			}),
-		);
-		rpc.handlers.acceptSellerQuote = accept;
-		const outcome = await result.current.acceptQuote(command);
-		const request = accept.mock.calls[0][0] as Record<string, unknown>;
-		expect(request).toMatchObject({
-			requestId: REQUEST_ID,
-			clientRequestId: command.clientRequestId,
-			expectedSellerFacingHash: command.expectedSellerFacingHash,
-		});
-		expect(Object.keys(request).filter((k) => /amount|price/i.test(k))).toEqual(
-			[],
-		);
-		expect(outcome.ok).toBe(true);
-		if (outcome.ok) {
-			expect(outcome.data).toMatchObject({
-				acceptedDealPrice: "18900",
-				orderNo: "HK20260913001",
-				paymentDeadline: "",
-			});
-		}
-	});
-
-	it("版本衝突原樣傳給畫面，不在資料層自動改接受最新版", async () => {
-		const { result } = await mountLoaded();
-		const accept = vi.fn(() => {
-			throw new ConnectError("conflict", Code.Aborted);
-		});
-		rpc.handlers.acceptSellerQuote = accept;
-		const outcome = await result.current.acceptQuote(command);
-		expect(accept).toHaveBeenCalledTimes(1);
-		expect(outcome.ok).toBe(false);
-	});
-});
-
-describe("client_request_id 產生器", () => {
-	it("每次一個新的 UUID", async () => {
-		const { result } = await mountLoaded();
-		const first = result.current.newClientRequestId();
-		const second = result.current.newClientRequestId();
-		expect(first).not.toBe(second);
-		expect(first).toMatch(/^[0-9a-f-]{36}$/);
 	});
 });

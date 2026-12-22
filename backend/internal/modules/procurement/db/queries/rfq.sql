@@ -70,11 +70,11 @@ SELECT * FROM procurement.seller_responses WHERE publication_id = @publication_i
 INSERT INTO procurement.buyer_quote_acceptances (
     id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
     seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price,
-    client_request_id, order_no, payment_deadline, accepted_at, created_at, updated_at)
+    client_request_id, request_hash, order_no, payment_deadline, accepted_at, created_at, updated_at)
 VALUES (
     @id, @buyer_id, @request_id, @publication_id, @seller_response_id, @seller_response_version, @seller_response_payload_hash,
     @seller_facing_hash, @store_id, @currency, @goods_amount, @shipping_amount, @tax_amount, @accepted_deal_price,
-    @client_request_id, @order_no, @payment_deadline, @now, @now, @now)
+    @client_request_id, @request_hash, @order_no, @payment_deadline, @now, @now, @now)
 ON CONFLICT DO NOTHING;
 
 -- name: GetAcceptanceByClientRequest :one
@@ -86,10 +86,6 @@ SELECT * FROM procurement.buyer_quote_acceptances WHERE request_id = @request_id
 -- name: CancelAcceptanceByOrderNo :execrows
 UPDATE procurement.buyer_quote_acceptances SET state = 'CANCELLED', updated_at = @now
 WHERE order_no = @order_no AND state = 'ACTIVE';
-
--- name: MarkAcceptanceShipped :execrows
-UPDATE procurement.buyer_quote_acceptances SET shipped_at = @shipped_at::timestamptz, updated_at = @now
-WHERE order_no = @order_no AND shipped_at IS NULL;
 
 -- name: GetLatestPendingApprovalByRequest :one
 SELECT * FROM procurement.rfq_publication_approvals

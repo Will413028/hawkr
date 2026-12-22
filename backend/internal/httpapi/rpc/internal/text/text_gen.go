@@ -513,6 +513,14 @@ func ReasonRfqDeclinedBySeller(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "賣家已婉拒這筆詢價。", Locale: uitext.ZhTW}
 }
 
+func ReasonRfqDestinationMismatch(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "To ship to a different area, send a new quote request.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要送到其他地區，請重新詢價。", Locale: uitext.ZhTW}
+}
+
 func ReasonRfqRequesterDeleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -767,6 +775,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRfqCheckoutAlreadyActive(l), true
 	case "RFQ_DECLINED_BY_SELLER":
 		return ReasonRfqDeclinedBySeller(l), true
+	case "RFQ_DESTINATION_MISMATCH":
+		return ReasonRfqDestinationMismatch(l), true
 	case "RFQ_REQUESTER_DELETED":
 		return ReasonRfqRequesterDeleted(l), true
 	case "RFQ_REQUEST_CHANGED":

@@ -5,10 +5,7 @@ import * as React from "react";
 import { buyerProcurementClient } from "@/lib/connect/procurement";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import {
-	acceptanceFromProto,
 	type BuyerFacingSellerResponse,
-	type BuyerQuoteAcceptanceCommand,
-	type BuyerQuoteAcceptanceResponse,
 	type BuyerQuoteFailure,
 	type BuyerQuoteResult,
 	type QuoteShortlistTarget,
@@ -18,10 +15,6 @@ import { procurementFailureFrom } from "./errors";
 import { createExclusiveMutationGuard } from "./session-operation";
 
 const RESPONSES_PAGE_SIZE = 100;
-
-function newClientRequestId(): string {
-	return crypto.randomUUID();
-}
 
 export type QuoteListState =
 	| { status: "loading" }
@@ -35,10 +28,6 @@ export interface BuyerQuoteComparison {
 		target: QuoteShortlistTarget,
 		shortlisted: boolean,
 	) => Promise<BuyerQuoteResult<boolean>>;
-	acceptQuote: (
-		command: BuyerQuoteAcceptanceCommand,
-	) => Promise<BuyerQuoteResult<BuyerQuoteAcceptanceResponse>>;
-	newClientRequestId: () => string;
 }
 
 const STALE_CONTEXT = (detail: string): BuyerQuoteFailure => ({
@@ -162,37 +151,9 @@ export function useBuyerQuoteComparison(
 		[requestId, shortlistGuard, defaults],
 	);
 
-	const acceptQuote = React.useCallback(
-		async (
-			command: BuyerQuoteAcceptanceCommand,
-		): Promise<BuyerQuoteResult<BuyerQuoteAcceptanceResponse>> => {
-			if (!requestId) {
-				return {
-					ok: false,
-					error: STALE_CONTEXT("目前沒有可接受的詢價，請回到對話重新開始。"),
-				};
-			}
-			try {
-				const res = await buyerProcurementClient().acceptSellerQuote({
-					requestId,
-					clientRequestId: command.clientRequestId,
-					sellerResponseId: command.sellerResponseId,
-					expectedSellerResponseVersion: command.expectedSellerResponseVersion,
-					expectedSellerFacingHash: command.expectedSellerFacingHash,
-				});
-				return { ok: true, data: acceptanceFromProto(res) };
-			} catch (error) {
-				return { ok: false, error: procurementFailureFrom(error, defaults) };
-			}
-		},
-		[requestId, defaults],
-	);
-
 	return {
 		list,
 		refresh,
 		setShortlisted,
-		acceptQuote,
-		newClientRequestId,
 	};
 }

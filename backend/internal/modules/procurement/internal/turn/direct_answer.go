@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -24,7 +25,7 @@ type AnswerSlotInput struct {
 	FreeText           string
 	UnitOptionID       string
 	Skip               bool
-	AddressID          int64
+	DeliveryArea       *model.DeliveryArea
 	ExpectedRevisionID uuid.UUID
 	ClientRequestID    uuid.UUID
 	Locale             uitext.Locale
@@ -34,7 +35,7 @@ const (
 	fieldSlotKey      = "SlotKey"
 	fieldUnitOptionID = "UnitOptionID"
 	fieldSkip         = "Skip"
-	fieldAddressID    = "AddressID"
+	fieldDeliveryArea = "DeliveryArea"
 )
 
 var answerable = []model.SlotKey{
@@ -47,7 +48,6 @@ type answerPlan struct {
 	text, option, unit string
 	number             *int64
 	message            string
-	addressID          int64
 	destination        *slots.Destination
 }
 
@@ -56,10 +56,10 @@ func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 		return answerPlan{}, apperr.InvalidInputOn([]string{fieldSlotKey}, "這個欄位不能用回答送出")
 	}
 	if in.Slot == slots.DeliveryAddress {
-		return planAddressAnswer(in)
+		return planAreaAnswer(in)
 	}
-	if in.AddressID != 0 {
-		return answerPlan{}, apperr.InvalidInputOn([]string{fieldAddressID}, "只有送達地址能帶地址")
+	if in.DeliveryArea != nil {
+		return answerPlan{}, apperr.InvalidInputOn([]string{fieldDeliveryArea}, "只有送達地點能帶地區")
 	}
 	text := trimtext.Trim(in.FreeText)
 	if utf8.RuneCountInString(text) > MaxFreeTextRunes {
@@ -89,7 +89,7 @@ func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 	return p, nil
 }
 
-func planAddressAnswer(in AnswerSlotInput) (answerPlan, error) {
+func planAreaAnswer(in AnswerSlotInput) (answerPlan, error) {
 	for _, f := range []struct {
 		set   bool
 		field string
@@ -100,13 +100,20 @@ func planAddressAnswer(in AnswerSlotInput) (answerPlan, error) {
 		{in.Skip, fieldSkip},
 	} {
 		if f.set {
-			return answerPlan{}, apperr.InvalidInputOn([]string{f.field}, "送達地址只能從地址簿選")
+			return answerPlan{}, apperr.InvalidInputOn([]string{f.field}, "送達地點只能選縣市與行政區")
 		}
 	}
-	if in.AddressID <= 0 {
-		return answerPlan{}, apperr.InvalidInputOn([]string{fieldAddressID}, "要選一個送達地址")
+	if in.DeliveryArea == nil {
+		return answerPlan{}, apperr.InvalidInputOn([]string{fieldDeliveryArea}, "要選一個送達地點")
 	}
-	return answerPlan{slot: in.Slot, addressID: in.AddressID}, nil
+	area, err := postaladdr.Normalize(postaladdr.Address{
+		RegionCode: in.DeliveryArea.RegionCode, AdministrativeArea: in.DeliveryArea.AdministrativeArea, Locality: in.DeliveryArea.Locality,
+	}, postaladdr.ForArea(), fieldDeliveryArea)
+	if err != nil {
+		return answerPlan{}, err
+	}
+	dest := slots.Destination{RegionCode: area.RegionCode, AdministrativeArea: area.AdministrativeArea, Locality: area.Locality}
+	return answerPlan{slot: in.Slot, destination: &dest, message: dest.Display()}, nil
 }
 
 func (p *answerPlan) planQuantity(in AnswerSlotInput, card *planner.Question) error {

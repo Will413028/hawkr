@@ -87,6 +87,7 @@ import { type AgentStep, mergeLiveStep } from "./steps";
 import { monotonicNow, trackHawkrAgentFirstStepLatency } from "./telemetry";
 import type {
 	ClarifyQuestion,
+	DeliveryArea,
 	ProcurementCandidate,
 	ProcurementCandidateSearch,
 	ProcurementChatTurn,
@@ -1082,7 +1083,7 @@ export function useProcurementSession(
 			unitOptionId?: string;
 			unitLabel?: string;
 			skip?: boolean;
-			addressId?: string;
+			deliveryArea?: DeliveryArea;
 			addressLabel?: string;
 			keepResults?: boolean;
 		}) => {
@@ -1216,7 +1217,7 @@ export function useProcurementSession(
 						freeText: answer.freeText ?? "",
 						unitOptionId: answer.unitOptionId ?? "",
 						skip: answer.skip ?? false,
-						addressId: answer.addressId ?? "",
+						deliveryArea: answer.deliveryArea,
 						expectedRevisionId: current.revisionId,
 						clientRequestId,
 					},

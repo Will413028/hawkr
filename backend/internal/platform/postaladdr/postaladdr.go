@@ -47,6 +47,10 @@ func ForShipping() Policy {
 	return Policy{valid: true, minLines: 1, regions: EnabledRegions()}
 }
 
+func ForArea() Policy {
+	return Policy{valid: true, minLines: 0, regions: EnabledRegions()}
+}
+
 func ForSeller() Policy {
 	return Policy{valid: true, minLines: 0, regions: []string{SellerRegion}}
 }

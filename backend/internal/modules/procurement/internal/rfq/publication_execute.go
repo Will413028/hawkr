@@ -35,7 +35,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		if err != nil {
 			return err
 		}
-		if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil {
+		if err := checkDestination(rev); err != nil {
 			return err
 		}
 		stale := versionConflict("the approval is no longer executable", TargetPublicationApproval)

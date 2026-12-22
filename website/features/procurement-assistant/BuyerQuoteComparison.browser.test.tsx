@@ -3,30 +3,13 @@ import { page, userEvent } from "vitest/browser";
 import { ViewTransitions } from "@/components/shared/view-transitions";
 import { renderWithIntl } from "@/tests/browser/render";
 import BuyerQuoteComparison from "./BuyerQuoteComparison";
-import type {
-	BuyerFacingSellerResponse,
-	BuyerQuoteAcceptanceResponse,
-	BuyerQuoteFailure,
-} from "./buyer-quote-contract";
-
-function buyerQuoteFailure(
-	code: BuyerQuoteFailure["code"],
-	detail: string,
-	orderNo?: string,
-): BuyerQuoteFailure {
-	return { code, detail, retryable: false, ...(orderNo ? { orderNo } : {}) };
-}
-
-const STALE_RESPONSE_DETAIL =
-	"這家賣家已經送出新的報價版本。系統不會自動幫你接受新版本，請重新比較之後再決定。";
+import type { BuyerFacingSellerResponse } from "./buyer-quote-contract";
 
 vi.mock("@/lib/intl/use-router", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/lib/intl/use-router")>();
 	const { staticRouter } = await import("@/tests/browser/static-router");
 	return { ...actual, useRouter: () => staticRouter };
 });
-
-const SELLER_FACING_HASH = "b".repeat(64);
 
 function response(
 	overrides: Partial<BuyerFacingSellerResponse> = {},
@@ -108,40 +91,15 @@ const supersededVersion = response({
 	acceptability: "SUPERSEDED",
 });
 
-function ack(
-	overrides: Partial<BuyerQuoteAcceptanceResponse> = {},
-): BuyerQuoteAcceptanceResponse {
-	return {
-		buyerAcceptanceId: "1234567890123456805",
-		sellerResponseId: "1234567890123456788",
-		sellerResponseVersion: "1234567890123456791",
-		acceptedDealPrice: "18900",
-		currency: "TWD",
-		acceptedAt: "2026-09-13T06:00:00Z",
-		orderNo: "HK20260913001",
-		paymentDeadline: "2026-09-14T03:00:00Z",
-		replayed: false,
-		...overrides,
-	};
-}
-
 type Props = React.ComponentProps<typeof BuyerQuoteComparison>;
 
 function setup(overrides: Partial<Props> = {}) {
-	const onAcceptQuote = vi.fn<Props["onAcceptQuote"]>(async () => ({
-		ok: true as const,
-		data: ack(),
-	}));
 	const props: Props = {
 		responses: [response(), externalVendorCatty, supersededVersion],
-		sellerFacingHash: SELLER_FACING_HASH,
 		onToggleShortlist: vi.fn(async (_target, shortlisted: boolean) => ({
 			ok: true as const,
 			data: shortlisted,
 		})),
-		onAcceptQuote,
-		createClientRequestId: () => "bqa-test",
-		onRefresh: vi.fn(),
 		...overrides,
 	};
 	const view = renderWithIntl(
@@ -153,11 +111,6 @@ function setup(overrides: Partial<Props> = {}) {
 	);
 	return { ...view, props };
 }
-
-const acceptButton = () =>
-	page.getByRole("button", { name: "接受這個版本", exact: true });
-const confirmButton = () =>
-	page.getByRole("button", { name: "確認接受這個版本", exact: true });
 
 describe("BuyerQuoteComparison", () => {
 	it("compares three quotes and keeps the superseded one unacceptable", async () => {
@@ -173,9 +126,6 @@ describe("BuyerQuoteComparison", () => {
 		await expect
 			.element(page.getByText("已被新版本取代", { exact: true }))
 			.toBeVisible();
-		await expect.poll(() => acceptButton().elements().length).toBe(3);
-		await expect.element(acceptButton().nth(0)).toBeEnabled();
-		await expect.element(acceptButton().nth(2)).toBeDisabled();
 		await expect.element(page.getByText(/37\.8/)).not.toBeInTheDocument();
 	});
 
@@ -198,89 +148,6 @@ describe("BuyerQuoteComparison", () => {
 		await expect
 			.element(page.getByText("超出你的希望詢價區間", { exact: true }))
 			.toBeVisible();
-	});
-
-	it("confirms before accepting and freezes the price", async () => {
-		const { props } = setup({ responses: [response()] });
-		await userEvent.click(acceptButton());
-		const confirm = confirmButton();
-		await expect.element(confirm).toBeVisible();
-		expect(props.onAcceptQuote).not.toHaveBeenCalled();
-		await userEvent.click(confirm);
-		await expect
-			.element(
-				page.getByText("已接受這個報價版本，成交價格已凍結，尚未付款", {
-					exact: true,
-				}),
-			)
-			.toBeVisible();
-		await expect
-			.element(
-				page.getByText("待付款訂單已建立，請在期限前完成付款。", {
-					exact: true,
-				}),
-			)
-			.toBeVisible();
-		expect(props.onAcceptQuote).toHaveBeenCalledOnce();
-		const command = vi.mocked(props.onAcceptQuote).mock.calls[0][0];
-		expect(Object.keys(command).sort()).toEqual([
-			"clientRequestId",
-			"expectedSellerFacingHash",
-			"expectedSellerResponseVersion",
-			"sellerResponseId",
-		]);
-	});
-
-	it("says the quote changed and does not accept a newer version on its own", async () => {
-		const { props } = setup({
-			responses: [response()],
-			onAcceptQuote: vi.fn(async () => ({
-				ok: false as const,
-				error: buyerQuoteFailure(
-					"STALE_SELLER_RESPONSE",
-					STALE_RESPONSE_DETAIL,
-				),
-			})),
-		});
-		await userEvent.click(acceptButton());
-		await userEvent.click(confirmButton());
-		await expect
-			.element(page.getByText("沒有接受這個報價版本", { exact: true }))
-			.toBeVisible();
-		await expect
-			.element(page.getByText(/系統不會自動幫你接受新版本/))
-			.toBeVisible();
-		expect(props.onAcceptQuote).toHaveBeenCalledOnce();
-		await expect
-			.element(
-				page.getByText("已接受這個報價版本，成交價格已凍結，尚未付款", {
-					exact: true,
-				}),
-			)
-			.not.toBeInTheDocument();
-	});
-
-	it("shows the order number and payment link after accepting", async () => {
-		setup({
-			responses: [response()],
-			onAcceptQuote: vi.fn(async () => ({
-				ok: true as const,
-				data: ack(),
-			})),
-		});
-		await userEvent.click(acceptButton());
-		await userEvent.click(confirmButton());
-		await expect
-			.element(page.getByText("HK20260913001", { exact: true }))
-			.toBeVisible();
-		await expect
-			.element(page.getByText("付款期限", { exact: true }))
-			.toBeVisible();
-		const link = page.getByRole("link", { name: "前往付款", exact: true });
-		await expect.poll(() => link.elements().length).toBeGreaterThan(0);
-		await expect
-			.element(link.nth(0))
-			.toHaveAttribute("href", "/account/orders/HK20260913001");
 	});
 
 	it("says no quote has arrived yet", async () => {

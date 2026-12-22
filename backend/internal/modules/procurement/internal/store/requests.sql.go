@@ -12,44 +12,8 @@ import (
 	"uuid"
 )
 
-const findShipTo = `-- name: FindShipTo :one
-SELECT s.id FROM procurement.request_ship_tos s
-WHERE s.request_id = $1 AND s.erased_at IS NULL
-  AND s.receiver_name = $2::text AND s.receiver_phone = $3::text
-  AND s.postal_code = $4::text AND s.address_line1 = $5::text
-  AND s.address_line2 IS NOT DISTINCT FROM $6
-  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = $7)
-ORDER BY s.id
-LIMIT 1
-`
-
-type FindShipToParams struct {
-	RequestID     uuid.UUID
-	ReceiverName  string
-	ReceiverPhone string
-	PostalCode    string
-	AddressLine1  string
-	AddressLine2  *string
-	BuyerID       *int64
-}
-
-func (q *Queries) FindShipTo(ctx context.Context, arg FindShipToParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, findShipTo,
-		arg.RequestID,
-		arg.ReceiverName,
-		arg.ReceiverPhone,
-		arg.PostalCode,
-		arg.AddressLine1,
-		arg.AddressLine2,
-		arg.BuyerID,
-	)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
-}
-
 const getActiveRevision = `-- name: GetActiveRevision :one
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, ship_to_id, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $2)
 `
 
@@ -79,7 +43,6 @@ func (q *Queries) GetActiveRevision(ctx context.Context, arg GetActiveRevisionPa
 		&i.RegionCode,
 		&i.AdministrativeArea,
 		&i.Locality,
-		&i.ShipToID,
 		&i.DeliveryDate,
 		&i.ExactMatchRequired,
 		&i.CreatedAt,
@@ -166,7 +129,7 @@ func (q *Queries) GetConversationIncludingDeleted(ctx context.Context, arg GetCo
 }
 
 const getLatestTurnByRequest = `-- name: GetLatestTurnByRequest :one
-SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, address_id, client_request_id, created_at FROM procurement.turns WHERE request_id = $1 AND buyer_id = $2 ORDER BY created_at DESC, id DESC LIMIT 1
+SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, client_request_id, created_at FROM procurement.turns WHERE request_id = $1 AND buyer_id = $2 ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
 type GetLatestTurnByRequestParams struct {
@@ -192,7 +155,6 @@ func (q *Queries) GetLatestTurnByRequest(ctx context.Context, arg GetLatestTurnB
 		&i.SkippedSlots,
 		&i.TurnResult,
 		&i.CommandSlot,
-		&i.AddressID,
 		&i.ClientRequestID,
 		&i.CreatedAt,
 	)
@@ -222,7 +184,7 @@ func (q *Queries) GetRequestForBuyer(ctx context.Context, arg GetRequestForBuyer
 }
 
 const getRevision = `-- name: GetRevision :one
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, ship_to_id, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.id = $1 AND v.request_id = $2
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.id = $1 AND v.request_id = $2
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $3)
 `
 
@@ -253,7 +215,6 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Procu
 		&i.RegionCode,
 		&i.AdministrativeArea,
 		&i.Locality,
-		&i.ShipToID,
 		&i.DeliveryDate,
 		&i.ExactMatchRequired,
 		&i.CreatedAt,
@@ -261,37 +222,8 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Procu
 	return i, err
 }
 
-const getShipTo = `-- name: GetShipTo :one
-SELECT s.id, s.request_id, s.receiver_name, s.receiver_phone, s.postal_code, s.address_line1, s.address_line2, s.created_at, s.erased_at FROM procurement.request_ship_tos s
-WHERE s.id = $1 AND s.request_id = $2
-  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = $3)
-`
-
-type GetShipToParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
-	BuyerID   *int64
-}
-
-func (q *Queries) GetShipTo(ctx context.Context, arg GetShipToParams) (ProcurementRequestShipTo, error) {
-	row := q.db.QueryRow(ctx, getShipTo, arg.ID, arg.RequestID, arg.BuyerID)
-	var i ProcurementRequestShipTo
-	err := row.Scan(
-		&i.ID,
-		&i.RequestID,
-		&i.ReceiverName,
-		&i.ReceiverPhone,
-		&i.PostalCode,
-		&i.AddressLine1,
-		&i.AddressLine2,
-		&i.CreatedAt,
-		&i.ErasedAt,
-	)
-	return i, err
-}
-
 const getTurnByClientRequest = `-- name: GetTurnByClientRequest :one
-SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, address_id, client_request_id, created_at FROM procurement.turns WHERE buyer_id = $1 AND client_request_id = $2
+SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, client_request_id, created_at FROM procurement.turns WHERE buyer_id = $1 AND client_request_id = $2
 `
 
 type GetTurnByClientRequestParams struct {
@@ -317,7 +249,6 @@ func (q *Queries) GetTurnByClientRequest(ctx context.Context, arg GetTurnByClien
 		&i.SkippedSlots,
 		&i.TurnResult,
 		&i.CommandSlot,
-		&i.AddressID,
 		&i.ClientRequestID,
 		&i.CreatedAt,
 	)
@@ -366,13 +297,13 @@ const insertRevision = `-- name: InsertRevision :execrows
 INSERT INTO procurement.request_revisions (
     id, request_id, revision_no, parent_revision_id, status,
     item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging,
-    budget_per_unit, currency, region_code, administrative_area, locality, ship_to_id, delivery_date, exact_match_required, created_at)
+    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at)
 SELECT
     $1, r.id, $2, $3, 'ACTIVE',
     $4, $5, $6, $7, $8, $9, $10,
-    $11, $12, $13, $14, $15, $16, $17, $18, $19
+    $11, $12, $13, $14, $15, $16, $17, $18
 FROM procurement.requests r
-WHERE r.id = $20 AND r.buyer_id = $21
+WHERE r.id = $19 AND r.buyer_id = $20
 `
 
 type InsertRevisionParams struct {
@@ -391,7 +322,6 @@ type InsertRevisionParams struct {
 	RegionCode               *string
 	AdministrativeArea       *string
 	Locality                 *string
-	ShipToID                 *uuid.UUID
 	DeliveryDate             *time.Time
 	ExactMatchRequired       *bool
 	Now                      time.Time
@@ -416,46 +346,8 @@ func (q *Queries) InsertRevision(ctx context.Context, arg InsertRevisionParams) 
 		arg.RegionCode,
 		arg.AdministrativeArea,
 		arg.Locality,
-		arg.ShipToID,
 		arg.DeliveryDate,
 		arg.ExactMatchRequired,
-		arg.Now,
-		arg.RequestID,
-		arg.BuyerID,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const insertShipTo = `-- name: InsertShipTo :execrows
-INSERT INTO procurement.request_ship_tos (id, request_id, receiver_name, receiver_phone, postal_code, address_line1, address_line2, created_at)
-SELECT $1, r.id, $2::text, $3::text, $4::text, $5::text, $6, $7
-FROM procurement.requests r
-WHERE r.id = $8 AND r.buyer_id = $9
-`
-
-type InsertShipToParams struct {
-	ID            uuid.UUID
-	ReceiverName  string
-	ReceiverPhone string
-	PostalCode    string
-	AddressLine1  string
-	AddressLine2  *string
-	Now           time.Time
-	RequestID     uuid.UUID
-	BuyerID       *int64
-}
-
-func (q *Queries) InsertShipTo(ctx context.Context, arg InsertShipToParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertShipTo,
-		arg.ID,
-		arg.ReceiverName,
-		arg.ReceiverPhone,
-		arg.PostalCode,
-		arg.AddressLine1,
-		arg.AddressLine2,
 		arg.Now,
 		arg.RequestID,
 		arg.BuyerID,
@@ -469,10 +361,10 @@ func (q *Queries) InsertShipTo(ctx context.Context, arg InsertShipToParams) (int
 const insertTurn = `-- name: InsertTurn :execrows
 INSERT INTO procurement.turns (
     id, request_id, conversation_id, buyer_id, result_revision_id, source,
-    buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, address_id, client_request_id, created_at)
+    buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, client_request_id, created_at)
 VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11, COALESCE($12::text[], '{}'), $13, $14, $15, $16, $17)
+    $7, $8, $9, $10, $11, COALESCE($12::text[], '{}'), $13, $14, $15, $16)
 ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 `
 
@@ -491,7 +383,6 @@ type InsertTurnParams struct {
 	SkippedSlots     []string
 	TurnResult       []byte
 	CommandSlot      *string
-	AddressID        *int64
 	ClientRequestID  uuid.UUID
 	Now              time.Time
 }
@@ -512,7 +403,6 @@ func (q *Queries) InsertTurn(ctx context.Context, arg InsertTurnParams) (int64, 
 		arg.SkippedSlots,
 		arg.TurnResult,
 		arg.CommandSlot,
-		arg.AddressID,
 		arg.ClientRequestID,
 		arg.Now,
 	)
@@ -520,25 +410,6 @@ func (q *Queries) InsertTurn(ctx context.Context, arg InsertTurnParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const isShipToErased = `-- name: IsShipToErased :one
-SELECT (s.erased_at IS NOT NULL)::boolean AS erased FROM procurement.request_ship_tos s
-WHERE s.id = $1 AND s.request_id = $2
-  AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = s.request_id AND r.buyer_id = $3)
-`
-
-type IsShipToErasedParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
-	BuyerID   *int64
-}
-
-func (q *Queries) IsShipToErased(ctx context.Context, arg IsShipToErasedParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isShipToErased, arg.ID, arg.RequestID, arg.BuyerID)
-	var erased bool
-	err := row.Scan(&erased)
-	return erased, err
 }
 
 const listConversations = `-- name: ListConversations :many
@@ -633,7 +504,7 @@ func (q *Queries) ListConversationsAfter(ctx context.Context, arg ListConversati
 }
 
 const listRevisions = `-- name: ListRevisions :many
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, ship_to_id, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.request_id = $1
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.request_id = $1
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $2)
 ORDER BY revision_no
 `
@@ -670,7 +541,6 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 			&i.RegionCode,
 			&i.AdministrativeArea,
 			&i.Locality,
-			&i.ShipToID,
 			&i.DeliveryDate,
 			&i.ExactMatchRequired,
 			&i.CreatedAt,
@@ -686,7 +556,7 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 }
 
 const listTurnsByRequest = `-- name: ListTurnsByRequest :many
-SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, address_id, client_request_id, created_at FROM procurement.turns WHERE request_id = $1 AND buyer_id = $2 ORDER BY created_at, id
+SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, buyer_message, assistant_reply, steps, recorded_this_turn, optional_streak, skipped_slots, turn_result, command_slot, client_request_id, created_at FROM procurement.turns WHERE request_id = $1 AND buyer_id = $2 ORDER BY created_at, id
 `
 
 type ListTurnsByRequestParams struct {
@@ -718,7 +588,6 @@ func (q *Queries) ListTurnsByRequest(ctx context.Context, arg ListTurnsByRequest
 			&i.SkippedSlots,
 			&i.TurnResult,
 			&i.CommandSlot,
-			&i.AddressID,
 			&i.ClientRequestID,
 			&i.CreatedAt,
 		); err != nil {
@@ -733,7 +602,7 @@ func (q *Queries) ListTurnsByRequest(ctx context.Context, arg ListTurnsByRequest
 }
 
 const lockActiveRevision = `-- name: LockActiveRevision :one
-SELECT v.id, v.request_id, v.revision_no, v.parent_revision_id, v.status, v.item, v.item_resolution_kind, v.item_resolution_label, v.item_resolution_category_id, v.quantity, v.unit, v.packaging, v.budget_per_unit, v.currency, v.region_code, v.administrative_area, v.locality, v.ship_to_id, v.delivery_date, v.exact_match_required, v.created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
+SELECT v.id, v.request_id, v.revision_no, v.parent_revision_id, v.status, v.item, v.item_resolution_kind, v.item_resolution_label, v.item_resolution_category_id, v.quantity, v.unit, v.packaging, v.budget_per_unit, v.currency, v.region_code, v.administrative_area, v.locality, v.delivery_date, v.exact_match_required, v.created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $2)
 FOR UPDATE OF v
 `
@@ -764,7 +633,6 @@ func (q *Queries) LockActiveRevision(ctx context.Context, arg LockActiveRevision
 		&i.RegionCode,
 		&i.AdministrativeArea,
 		&i.Locality,
-		&i.ShipToID,
 		&i.DeliveryDate,
 		&i.ExactMatchRequired,
 		&i.CreatedAt,

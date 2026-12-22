@@ -74,7 +74,7 @@ func TestPickNextParity(t *testing.T) {
 }
 
 func TestBuildForShapes(t *testing.T) {
-	t.Run("delivery address is answered only from the address book", func(t *testing.T) {
+	t.Run("delivery address takes no option or free text", func(t *testing.T) {
 		q := BuildFor(slots.DeliveryAddress, slots.Set{})
 		if q.Options == nil || len(q.Options) != 0 || q.AllowFreeText || q.CanSkip || q.Prompt != PromptDeliveryAddress {
 			t.Errorf("got %+v", q)

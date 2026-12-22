@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -117,6 +118,7 @@ type (
 	PreviewCheckoutResult  = model.PreviewCheckoutResult
 	ConfirmCheckoutInput   = model.ConfirmCheckoutInput
 	CreatedOrder           = model.CreatedOrder
+	ShippingRecipient      = model.ShippingRecipient
 	AcceptanceOrderInput   = model.AcceptanceOrderInput
 	AcceptanceOrderResult  = model.AcceptanceOrderResult
 	ConfirmCheckoutResult  = model.ConfirmCheckoutResult
@@ -331,6 +333,10 @@ func (m *Module) PreviewCheckout(ctx context.Context, in PreviewCheckoutInput) (
 
 func (m *Module) ConfirmCheckout(ctx context.Context, in ConfirmCheckoutInput) (ConfirmCheckoutResult, error) {
 	return m.checkout.Confirm(ctx, in)
+}
+
+func NormalizeRecipient(l uitext.Locale, r ShippingRecipient) (ShippingRecipient, error) {
+	return checkout.NormalizeRecipient(l, r)
 }
 
 func (m *Module) CreateFromAcceptance(ctx context.Context, in AcceptanceOrderInput) (AcceptanceOrderResult, error) {

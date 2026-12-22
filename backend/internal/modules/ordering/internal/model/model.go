@@ -131,6 +131,24 @@ type ConfirmCheckoutResult struct {
 	PayableTotal int64
 }
 
+type ShippingRecipient struct {
+	ReceiverName  string
+	ReceiverPhone string
+	Destination   postaladdr.Address
+}
+
+func (r ShippingRecipient) AddressLines() (string, *string) {
+	var first string
+	var second *string
+	if len(r.Destination.Lines) > 0 {
+		first = r.Destination.Lines[0]
+	}
+	if len(r.Destination.Lines) > 1 {
+		second = &r.Destination.Lines[1]
+	}
+	return first, second
+}
+
 type AcceptanceOrderInput struct {
 	AcceptanceID   uuid.UUID
 	BuyerID        int64
@@ -140,9 +158,7 @@ type AcceptanceOrderInput struct {
 	TaxAmount      int64
 	ShippingAmount int64
 	DealPrice      int64
-	ReceiverName   string
-	ReceiverPhone  string
-	Destination    postaladdr.Address
+	Recipient      ShippingRecipient
 	HandlingDays   int32
 	ProductTitle   string
 	Quantity       string

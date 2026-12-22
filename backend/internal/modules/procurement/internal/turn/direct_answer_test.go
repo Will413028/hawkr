@@ -32,16 +32,18 @@ func TestPlanAnswerChecksTheShapeAndNamesTheFields(t *testing.T) {
 		in     AnswerSlotInput
 		fields []string
 	}{
-		"address by id":                 {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5}, nil},
-		"address missing":               {AnswerSlotInput{Slot: slots.DeliveryAddress}, []string{"AddressID"}},
-		"address negative":              {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: -1}, []string{"AddressID"}},
-		"address with option":           {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, OptionID: "city-taipei"}, []string{"OptionID"}},
-		"address with text":             {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, FreeText: "臺北市"}, []string{"FreeText"}},
-		"address with blank text":       {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, FreeText: " "}, []string{"FreeText"}},
-		"address with unit option":      {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
-		"address skipped":               {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, Skip: true}, []string{"Skip"}},
-		"address id on a text slot":     {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", AddressID: 5}, []string{"AddressID"}},
-		"address id on quantity":        {AnswerSlotInput{Slot: slots.Quantity, FreeText: "2", AddressID: 5}, []string{"AddressID"}},
+		"area":                          {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area()}, nil},
+		"area missing":                  {AnswerSlotInput{Slot: slots.DeliveryAddress}, []string{"DeliveryArea"}},
+		"area unknown county":           {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: &model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "00000", Locality: "63000020"}}, []string{"DeliveryArea.administrative_area"}},
+		"area town of another county":   {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: &model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "66000060"}}, []string{"DeliveryArea.locality"}},
+		"area unsupported region":       {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: &model.DeliveryArea{RegionCode: "JP", AdministrativeArea: "63000", Locality: "63000020"}}, []string{"DeliveryArea.region_code"}},
+		"area with option":              {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), OptionID: "city-taipei"}, []string{"OptionID"}},
+		"area with text":                {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), FreeText: "臺北市"}, []string{"FreeText"}},
+		"area with blank text":          {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), FreeText: " "}, []string{"FreeText"}},
+		"area with unit option":         {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
+		"area skipped":                  {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), Skip: true}, []string{"Skip"}},
+		"area on a text slot":           {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", DeliveryArea: area()}, []string{"DeliveryArea"}},
+		"area on quantity":              {AnswerSlotInput{Slot: slots.Quantity, FreeText: "2", DeliveryArea: area()}, []string{"DeliveryArea"}},
 		"nothing":                       {AnswerSlotInput{Slot: slots.Packaging}, []string{"OptionID", "FreeText", "Skip"}},
 		"blank text":                    {AnswerSlotInput{Slot: slots.Packaging, FreeText: " \t　"}, []string{"FreeText"}},
 		"unit option on a single slot":  {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
@@ -101,6 +103,10 @@ func TestPlanAnswerMessageIsTheOptionValueOrTheTrimmedText(t *testing.T) {
 	}
 }
 
+func area() *model.DeliveryArea {
+	return &model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}
+}
+
 func ip32(i int32) *int32 { return &i }
 func dp() *time.Time      { d := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC); return &d }
 
@@ -110,11 +116,13 @@ func readyPrior() priorState {
 
 func TestAnswerDecisionAppliesTheAnswerAndRecordsIt(t *testing.T) {
 	prior := priorState{current: slots.Set{Item: sp("蘋果"), Unit: sp("KG")}, requestOf: statusClarifying}
-	p, err := planAnswer(AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5})
+	p, err := planAnswer(AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.destination = dest("63000020")
+	if p.destination == nil || p.destination.Locality != "63000020" || p.message != "臺北市信義區" {
+		t.Fatalf("plan = %+v", p)
+	}
 	d, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -274,17 +274,22 @@ test.describe("procurement assistant — RFQ price review", {
 		});
 
 		await page.getByRole("button", { name: /需求版本$/ }).click();
-		await page.getByRole("button", { name: "變更收件地址" }).click();
+		await page.getByRole("button", { name: "變更配送地區" }).click();
+		await page.getByRole("button", { name: "從地址簿帶入" }).click();
 		await page.getByRole("button", { name: /王小明/ }).click();
 
 		await expect.poll(() => answers.length).toBe(1);
 		expect(answers[0]).toMatchObject({
-			addressId: "7",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000030",
+			},
 			expectedRevisionId: RFQ_REVISION_ID,
 			slotKey: "SLOT_KEY_DELIVERY_ADDRESS",
 		});
 		await expect(
-			page.getByRole("button", { name: "變更收件地址" }),
+			page.getByRole("button", { name: "變更配送地區" }),
 		).toBeEnabled();
 		await expect(
 			page.getByRole("heading", { name: "核對需求與價格" }),

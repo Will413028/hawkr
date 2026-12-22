@@ -206,13 +206,6 @@ func (e Executor) failCategoryUnavailable(ctx context.Context, ld loaded) error 
 		if err != nil {
 			return fmt.Errorf("search：版本序號：%w", err)
 		}
-		set, err := slots.Load(ctx, q, buyer, active)
-		if err != nil {
-			return err
-		}
-		if set.Destination == nil {
-			active.RegionCode, active.AdministrativeArea, active.Locality, active.ShipToID = nil, nil, nil, nil
-		}
 		n, err := q.InsertRevision(ctx, withoutResolution(active, store.InsertRevisionParams{
 			ID: uuid.NewV7(), RevisionNo: no, ParentRevisionID: &active.ID, Now: now, RequestID: ld.run.RequestID, BuyerID: &buyer,
 		}))
@@ -236,7 +229,7 @@ func (e Executor) failCategoryUnavailable(ctx context.Context, ld loaded) error 
 
 func withoutResolution(v store.ProcurementRequestRevision, p store.InsertRevisionParams) store.InsertRevisionParams {
 	p.Item, p.Quantity, p.Unit, p.Packaging, p.BudgetPerUnit, p.Currency = v.Item, v.Quantity, v.Unit, v.Packaging, v.BudgetPerUnit, v.Currency
-	p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = v.RegionCode, v.AdministrativeArea, v.Locality, v.ShipToID
+	p.RegionCode, p.AdministrativeArea, p.Locality = v.RegionCode, v.AdministrativeArea, v.Locality
 	p.DeliveryDate, p.ExactMatchRequired = v.DeliveryDate, v.ExactMatchRequired
 	return p
 }

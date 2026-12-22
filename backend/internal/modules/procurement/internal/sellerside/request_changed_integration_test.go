@@ -42,9 +42,8 @@ func TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored(t *testing.T
 	before, err := svc.Get(ctx, invitedStore, f.publication)
 	must(t, err)
 
-	moved, original := f.newShipTo("秘密路一段100號"), f.shipTo
-	f.shipTo = moved
-	f.revise(func(*store.InsertRevisionParams) {})
+	moved := func(p *store.InsertRevisionParams) { p.Locality = ptr("63000030") }
+	f.revise(moved)
 
 	list, detail := f.sellerReasons()
 	if list != model.WriteClosedRequestChanged || detail != model.WriteClosedRequestChanged {
@@ -63,7 +62,6 @@ func TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored(t *testing.T
 	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
 	wantClosed(t, err, apperr.ReasonRfqRequestChanged)
 
-	f.shipTo = original
 	f.revise(func(*store.InsertRevisionParams) {})
 	if list, detail := f.sellerReasons(); list != "" || detail != "" {
 		t.Fatalf("恢復後清單 %q、詳情 %q", list, detail)
@@ -81,12 +79,10 @@ func TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored(t *testing.T
 func TestAWithdrawnQuoteStaysWithdrawnWhenTheRequestIsRestored(t *testing.T) {
 	f := newFixture(t)
 	v := f.submit(invitedStore, "", f.validQuote())
-	moved, original := f.newShipTo("秘密路一段100號"), f.shipTo
-	f.shipTo = moved
-	f.revise(func(*store.InsertRevisionParams) {})
+	moved := func(p *store.InsertRevisionParams) { p.Locality = ptr("63000030") }
+	f.revise(moved)
 	_, err := f.service().Withdraw(t.Context(), invitedStore, f.publication, v.ResponseID, "1", "")
 	must(t, err)
-	f.shipTo = original
 	f.revise(func(*store.InsertRevisionParams) {})
 	if got := f.buyerAcceptability(); got != model.AcceptabilityWithdrawn {
 		t.Fatalf("恢復後買家列表 = %s", got)

@@ -186,6 +186,9 @@
     "RFQ_DECLINED_BY_SELLER": {
       "message": "The seller has declined this quote request."
     },
+    "RFQ_DESTINATION_MISMATCH": {
+      "message": "To ship to a different area, send a new quote request."
+    },
     "RFQ_REQUESTER_DELETED": {
       "message": "The buyer who sent this quote request has deleted their account, so it no longer accepts quotes."
     },

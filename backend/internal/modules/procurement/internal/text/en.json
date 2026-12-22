@@ -37,7 +37,7 @@
       "message": "Roughly what is your budget per unit?"
     },
     "prompt.delivery_address": {
-      "message": "Where should it be delivered? Choose an address from your address book"
+      "message": "Which county and district should it be delivered to?"
     },
     "prompt.delivery_date": {
       "message": "When would you like it delivered?"
