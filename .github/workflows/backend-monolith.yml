@@ -274,3 +274,28 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
           key: go-monolith-check-${{ runner.os }}-${{ hashFiles('backend/go.sum') }}-${{ github.sha }}
+
+  prune-go-cache:
+    name: 刪掉舊的 Go 快取（每種只留最新一份）
+    needs: [integration, check]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # zizmor: ignore[undocumented-permissions]
+    steps:
+      - name: 刪掉同一個分支較舊的快取
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for prefix in go-monolith-integration- go-monolith-check-; do
+            old=$(gh cache list --ref "$GITHUB_REF" --key "$prefix" --sort created_at --order desc --limit 100 \
+              --json id,key --jq '.[1:][] | "\(.id) \(.key)"')
+            while read -r id key; do
+              [ -n "$id" ] || continue
+              echo "刪除 $key"
+              gh cache delete "$id"
+            done <<< "$old"
+          done
