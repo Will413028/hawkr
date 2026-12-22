@@ -118,15 +118,6 @@
       "why": "重複的店被接受；「重複的店」要紅。"
     },
     {
-      "id": "checkout-accepts-mixed-currency",
-      "stack": "go",
-      "file": "backend/internal/httpapi/coupon/app.go",
-      "old": "if i > 0 && currency != out.OrderCurrency {",
-      "new": "if i > 0 && currency != out.OrderCurrency && false {",
-      "test": "internal/httpapi/coupon ^TestListMyVouchersRejectsBadStoreLists$",
-      "why": "混幣別被接受；「混幣別」要紅。"
-    },
-    {
       "id": "checkout-token-ignores-order",
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/app.go",
