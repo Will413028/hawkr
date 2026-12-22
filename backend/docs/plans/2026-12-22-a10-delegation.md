@@ -139,7 +139,7 @@
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
 | 1 資格併入角色 | 完成 | 本機檢查；`/code-review` 無發現；CI（`6b93c9d8c`）16 個 workflow 有 15 個通過，3 個 mutant 都在拒絕或排程狀態的斷言上變紅；backend monolith 失敗的 13 個測試與前一個 commit `38f2d1833` 完全相同（B8 6a3 接受報價），delegation 相關套件全過 | 無 | `1ceade4d9` |
-| 2 刪 gateway 代行訂單與兩段式稽核 | 程式完成待驗收 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異 | integration、mutation 只由 CI 跑 | `bcb28805a` |
+| 2 刪 gateway 代行訂單與兩段式稽核 | 程式完成待驗收 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異 | integration、mutation 只由 CI 跑 | `45509013f` |
 | 3 管理員身分取代代行憑證 | 未開始 | | | |
 | 4 session ID 改 UUIDv7 | 未開始 | | | |
 | 5 UpdateMyStore 接受代行 | 未開始 | | | |
