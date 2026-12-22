@@ -24,6 +24,8 @@ var limitsGoTargets = map[string]struct{ Dir, Package string }{
 
 	"ordering": {"backend/internal/modules/ordering/internal/model", "model"},
 
+	"admin.ordering": {"backend/internal/httpapi/ordering", "ordering"},
+
 	"payment": {"backend/internal/modules/payment/internal/model", "model"},
 }
 
@@ -154,17 +156,7 @@ func (s *Schema) LimitFields() ([]*LimitField, error) {
 	if err := errs.err(); err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	for _, l := range out {
-		if _, ok := limitsGoTargets[l.pkg()]; !ok {
-			errs.addf("%s：package %s 沒有登記 Go 常數的輸出位置（limitsGoTargets）", l.Path(), l.pkg())
-		}
-		if seen[l.pkg()+"/"+l.goName()] {
-			errs.addf("%s：生成的常數名 %s 重複", l.Path(), l.goName())
-		}
-		seen[l.pkg()+"/"+l.goName()] = true
-	}
-	if err := errs.err(); err != nil {
+	if err := checkLimitTargets(out); err != nil {
 		return nil, err
 	}
 
@@ -244,4 +236,22 @@ func EmitTSLimits(fields []*LimitField) []byte {
 
 func limitConstName(l *LimitField) string {
 	return constName(l.Path()) + "_MAX_" + strings.ToUpper(l.unit())
+}
+
+func checkLimitTargets(fields []*LimitField) error {
+	var errs errList
+	seen := map[string]bool{}
+	for _, l := range fields {
+		target, ok := limitsGoTargets[l.pkg()]
+		if !ok {
+			errs.addf("%s：package %s 沒有登記 Go 常數的輸出位置（limitsGoTargets）", l.Path(), l.pkg())
+			continue
+		}
+		key := target.Dir + "/" + l.goName()
+		if seen[key] {
+			errs.addf("%s：生成的常數名 %s 重複", l.Path(), l.goName())
+		}
+		seen[key] = true
+	}
+	return errs.err()
 }

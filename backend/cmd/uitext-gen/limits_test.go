@@ -183,3 +183,19 @@ func TestLimitFieldsRejectsUnregisteredPackage(t *testing.T) {
 		t.Fatalf("沒登記輸出位置的 package 應該報錯，got %v", got)
 	}
 }
+
+func TestLimitTargetsRejectSameConstantInOneGoPackage(t *testing.T) {
+	fields := []*LimitField{
+		{Message: "ordering.GetOrderRequest", Name: "order_no", Kind: limitRunes},
+		{Message: "admin.ordering.GetOrderRequest", Name: "order_no", Kind: limitRunes},
+	}
+	if err := checkLimitTargets(fields); err != nil {
+		t.Fatalf("輸出到不同 Go package 的同名常數不衝突：%v", err)
+	}
+	admin := limitsGoTargets["admin.ordering"]
+	t.Cleanup(func() { limitsGoTargets["admin.ordering"] = admin })
+	limitsGoTargets["admin.ordering"] = limitsGoTargets["ordering"]
+	if err := checkLimitTargets(fields); err == nil {
+		t.Fatal("同一個 Go package 裡的同名常數應該報錯")
+	}
+}

@@ -463,8 +463,8 @@ func TestDelegatedReadsStayInTheTargetStore(t *testing.T) {
 	if _, err := f.readPost(f.caller(t, o, methodRead), other.ID); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("別家的貼文：%v，預期 not_found", err)
 	}
-	if n := f.auditRows(t, sid, "POST_READ"); n != 0 {
-		t.Fatalf("讀取的業務失敗留下 %d 列稽核", n)
+	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = 'POST_READ' AND result = 'FAILED' AND resource_id = $2`, sid, other.ID.String()); n != 1 || f.auditRows(t, sid, "POST_READ") != 1 {
+		t.Fatalf("讀別家的貼文要恰好一列帶貼文 ID 的 FAILED：%d", n)
 	}
 }
 
@@ -695,12 +695,12 @@ func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing
 	if err := f.m.DelegatedRead(ctx, c, "", func(context.Context, seller.Store) error { return failing }); !errors.Is(err, failing) {
 		t.Fatal(err)
 	}
-	if got := f.auditRows(t, sid, string(AuditPostRead)); got != 1 {
-		t.Fatalf("讀取失敗不寫成功稽核：%d", got)
+	if ok, failed := f.resultRows(t, sid, "SUCCEEDED"), f.resultRows(t, sid, "FAILED"); ok != 1 || failed != 1 {
+		t.Fatalf("讀取失敗只寫 FAILED、不寫成功列：SUCCEEDED %d、FAILED %d", ok, failed)
 	}
 	page, err := f.m.StoreDelegationActions(ctx, o.session.Session.Target.StoreID, sid, DelegationPaging{Page: 1, PageSize: 10})
-	if err != nil || len(page.Actions) != 1 || page.Actions[0].Action != AuditPostRead {
-		t.Fatalf("賣家的活動頁要看到這次讀取：%+v %v", page, err)
+	if err != nil || len(page.Actions) != 2 || page.Actions[0].Action != AuditPostRead || page.Actions[1].Action != AuditPostRead {
+		t.Fatalf("賣家的活動頁要看到成功與失敗的讀取：%+v %v", page, err)
 	}
 	seen := f.collectEnded()
 	if err := f.m.EndDelegation(ctx, o.session.Credential); err != nil {

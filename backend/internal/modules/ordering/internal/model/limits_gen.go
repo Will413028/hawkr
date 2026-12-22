@@ -11,8 +11,14 @@ const (
 	MaxConfirmCheckoutRequestReceiverPhoneRunes  = 50
 	MaxConfirmCheckoutRequestStoreSelections     = 100
 	MaxConfirmReceiptRequestOrderNoRunes         = 64
+	MaxGetOrderRequestOrderNoRunes               = 64
+	MaxGetSellerOrderRequestOrderNoRunes         = 64
+	MaxListOrdersRequestStatuses                 = 5
+	MaxListSellerOrdersRequestStatuses           = 5
+	MaxListSellerOrdersRequestKeywordRunes       = 100
 	MaxPreviewCheckoutRequestItems               = 100
 	MaxPreviewCheckoutRequestStoreSelections     = 100
+	MaxRevealRecipientContactRequestOrderNoRunes = 64
 	MaxShipOrderRequestOrderNoRunes              = 64
 	MaxShipOrderRequestCarrierNameRunes          = 50
 	MaxShipOrderRequestTrackingNoRunes           = 128

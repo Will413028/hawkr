@@ -78,6 +78,27 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.ordering.v1alpha1.NotReceivedReportStatus",
+      "tsName": "NotReceivedReportStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.ordering.v1alpha1.ReturnReason",
+      "tsName": "ReturnReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.ordering.v1alpha1.ReturnRequestStatus",
+      "tsName": "ReturnRequestStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind",
       "tsName": "ReviewQueueItemKind",
       "tsModule": "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb",
@@ -670,6 +691,27 @@
       "tsName": "Carrier",
       "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
       "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.OrderCancellationReason",
+      "tsName": "OrderCancellationReason",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.OrderCancellationRole",
+      "tsName": "OrderCancellationRole",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.OrderSource",
+      "tsName": "OrderSource",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
       "serverOwned": false
     },
     {
