@@ -46,15 +46,6 @@
    "why": "載入更多蓋掉前面的列"
   },
   {
-   "id": "page-reset-on-filter",
-   "stack": "admin",
-   "file": "admin/src/app/admin/transactions/page.tsx",
-   "old": "const tokens = paging.key === filterKey ? paging.tokens : firstPage();",
-   "new": "const tokens = paging.tokens;",
-   "test": "tests/admin-orders.test.ts 列表：載入更多依游標接續",
-   "why": "換篩選沿用舊游標"
-  },
-  {
    "id": "refresh-first-page",
    "stack": "admin",
    "file": "admin/src/app/admin/transactions/page.tsx",

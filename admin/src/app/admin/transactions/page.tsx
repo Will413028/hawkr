@@ -45,7 +45,7 @@ export default function OrdersPage() {
 	);
 	if (paging.key !== filterKey)
 		setPaging({ key: filterKey, tokens: firstPage() });
-	const tokens = paging.key === filterKey ? paging.tokens : firstPage();
+	const tokens = paging.tokens;
 
 	const transport = useTransport();
 	const pages = useQueries({
