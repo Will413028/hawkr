@@ -26,6 +26,7 @@ type SellerFacing struct {
 	Quantity           *int32
 	Unit               *string
 	Spec               string
+	ReferenceImages    []ReferenceImage
 	DeliveryArea       DeliveryArea
 	DeliveryDate       *time.Time
 	ResponseDate       time.Time
@@ -66,4 +67,9 @@ type RfqPublished struct {
 	BuyerID                              int64
 	PublishedAt                          time.Time
 	Invites                              []RfqInvite
+}
+
+type ReferenceImage struct {
+	ID        uuid.UUID
+	ObjectKey string
 }

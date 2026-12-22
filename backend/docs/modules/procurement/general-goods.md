@@ -7,3 +7,15 @@
 - 回價的數量是正整數，單位沿用發布的需求版本，賣家不填；沒有計價基準與單位換算。`outside_buyer_requested_range` 是「貨款」對「單價區間 × 供貨數量」的整數比較。
 - 直接回答數量填小數和抽取路徑一樣：成功，`rejected` 記 `QUANTITY_NOT_INTEGER`，同時選的單位照樣寫入。
 - `PreviewQuoteCheckout`（買家唯讀，`quote.PreviewCheckout`）：輸入是需求、回價與期望版本。回店家卡、品項、規格、數量與單位、貨款、運費、稅額、總額、處理天數、有效期、送達地區、可否接受、付款公開金鑰（與 `PreviewCheckout` 同一個設定來源）、賣家可見內容 hash 與版本。可否接受和 `AcceptSellerQuote` 走同一段判斷（`quote.judge`，同樣的鎖，不寫任何東西）：不可接受仍回資料與 `QuoteAcceptability`；不存在、不屬於本人、沒有這個版本或對話已刪除回 NOT_FOUND。不檢查收件地址與營運日曆（那兩項在接受時才有輸入）。
+
+## 參考圖
+
+- 買家可給需求的規格附最多 3 張參考圖（選填），只收圖片，格式與大小依 media 的公開圖片規則；上傳沿用 media 的暫存 token，寫版本的 transaction 內 `media.ConfirmFields`（`VisibilityPublic`）。
+- 圖存在 `request_reference_images`（屬於一張需求）；版本以 `reference_image_ids` 保存順序。寫版本的查詢要求陣列的每個 ID 都屬於同一張需求（DB 另限 3 個）；沿用既有圖時，不屬於本需求或已刪除回 INVALID_ARGUMENT（`reference_images.images[i].reference_image_id`）。替換、移除、倒回都不刪列也不刪檔。
+- `SubmitAnswer.reference_images` 只收 `slot_key = SPEC`（其他欄回 INVALID_ARGUMENT `reference_images`），是送出後的完整清單：不帶欄位表示不變，空清單表示全部移除；每項恰好是既有圖 ID 或暫存 token，不得重複。帶了它時，選項、文字、略過三者可以都不帶（只改圖）；略過加清單表示不填文字規格、只附圖。同一個 `client_request_id` 重送要是同一份清單（暫存 token 以 SHA-256 比對），否則視為內容不同。
+- 圖屬於規格這一格：`Rewind` 的 `SPEC` 以文字或圖任一有變動的版本為準，回到目標版的整份內容；換品項而這次沒帶新規格時，圖和規格一起清掉。
+- 圖不送模型、不進提示、不進候選搜尋。
+- 賣家可見內容帶 `reference_images`，取自該發布凍結的版本。hash 原像在有圖時多一欄 `referenceImageIds`（依順序），沒圖時原像與 hash 不變；改圖因此讓舊報價和改規格一樣不能接受。
+- 讀取（買家快照、回合結果、發布預覽、成交前預覽、賣家清單與詳情）每張圖回 `reference_image_id` 與 `image`。`image` 不帶值表示買家已移除；清單是空的表示沒有附圖。
+- 刪除：買家 `DeleteConversation` 與 `BuyerDeleted` 在同一個 transaction 把該需求全部附件列設 `deleted_at` 並 `media.MarkDeleted`，重跑結果相同。需求有任何接受單（含已取消）時不刪。
+- 鎖順序：附件列排在這兩條路徑既有的鎖之後（`DeleteConversation`：買家送出鎖、run、對話列、附件列；`BuyerDeleted`：run、版本、需求、對話、附件列）。回答在送出鎖、現行版本、需求之後插入附件，所以與刪除對話互斥：刪除後的上傳確認掛不上圖。

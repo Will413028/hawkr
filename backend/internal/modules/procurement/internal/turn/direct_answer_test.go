@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
@@ -308,5 +310,30 @@ func TestPlanAnswerRejectsUnitSlotBecauseUnitAnswersUseQuantity(t *testing.T) {
 	_, err := planAnswer(AnswerSlotInput{Slot: slots.Unit, UnitOptionID: "unit-box"})
 	if got := fieldsOf(t, err); !slices.Equal(got, []string{"SlotKey"}) {
 		t.Fatalf("UNIT 回答 = %v，要 SlotKey", got)
+	}
+}
+
+func TestCheckReferenceImagesRefusesWrongSlotCountAndShape(t *testing.T) {
+	id := uuid.NewV7()
+	upload := func(token string) ReferenceImageInput { return ReferenceImageInput{StagedToken: token} }
+	for name, tc := range map[string]struct {
+		slot   model.SlotKey
+		images []ReferenceImageInput
+		field  string
+	}{
+		"not the spec slot":  {slots.Item, []ReferenceImageInput{upload("a")}, "reference_images"},
+		"four images":        {slots.Spec, []ReferenceImageInput{upload("a"), upload("b"), upload("c"), upload("d")}, "reference_images.images"},
+		"both id and upload": {slots.Spec, []ReferenceImageInput{{ID: id, StagedToken: "a"}}, "reference_images.images[0]"},
+		"neither":            {slots.Spec, []ReferenceImageInput{{}}, "reference_images.images[0]"},
+		"duplicate":          {slots.Spec, []ReferenceImageInput{{ID: id}, {ID: id}}, "reference_images.images[1]"},
+	} {
+		err := checkReferenceImages(AnswerSlotInput{Slot: tc.slot, ReferenceImages: &tc.images})
+		if got := fieldsOf(t, err); !slices.Equal(got, []string{tc.field}) {
+			t.Errorf("%s：欄位 = %v，要 %s", name, got, tc.field)
+		}
+	}
+	three := []ReferenceImageInput{upload("a"), upload("b"), upload("c")}
+	if err := checkReferenceImages(AnswerSlotInput{Slot: slots.Spec, ReferenceImages: &three}); err != nil {
+		t.Fatalf("3 張要收：%v", err)
 	}
 }

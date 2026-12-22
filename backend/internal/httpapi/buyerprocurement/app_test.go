@@ -703,3 +703,11 @@ func TestSubmitAnswerAndRewindMapModuleErrors(t *testing.T) {
 		}
 	}
 }
+
+func (f *fakeModule) ReferenceImages(_ context.Context, _ int64, ids []uuid.UUID) ([]procurement.ReferenceImage, error) {
+	out := make([]procurement.ReferenceImage, len(ids))
+	for i, id := range ids {
+		out[i] = procurement.ReferenceImage{ID: id}
+	}
+	return out, nil
+}

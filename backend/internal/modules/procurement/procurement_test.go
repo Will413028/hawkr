@@ -12,6 +12,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -164,7 +165,7 @@ func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 
 func testDeps() procurement.Deps {
 	return procurement.Deps{
-		DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(),
+		DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(),
 	}
 }
 
@@ -174,6 +175,7 @@ func TestNewRejectsMissingRequiredDeps(t *testing.T) {
 		"Now":    func(d *procurement.Deps) { d.Now = nil },
 		"Logger": func(d *procurement.Deps) { d.Logger = nil },
 		"Events": func(d *procurement.Deps) { d.Events = nil },
+		"Media":  func(d *procurement.Deps) { d.Media = nil },
 	}
 	for name, clear := range cases {
 		d := testDeps()
@@ -195,7 +197,7 @@ func registered[T river.JobArgs](w *river.Workers) bool {
 }
 
 func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
-	m := procurement.New(procurement.Deps{DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus()})
+	m := procurement.New(procurement.Deps{DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
 	w := river.NewWorkers()
 	m.AddWorkers(w)
 	if !registered[run.RunArgs](w) {
@@ -215,7 +217,7 @@ func (noTaxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, err
 
 func newDeps(extra func(*procurement.Deps)) procurement.Deps {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d := procurement.Deps{DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus()}
+	d := procurement.Deps{DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: media.NewFake()}
 	extra(&d)
 	return d
 }

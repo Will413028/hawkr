@@ -17,24 +17,24 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
-func subscribeProcurement(bus *events.Bus, d *db.DB, log *slog.Logger) {
-	m := newProcurement(d, nil, nil, nil, bus, log)
+func subscribeProcurement(bus *events.Bus, d *db.DB, assets procurement.MediaAssets, log *slog.Logger) {
+	m := newProcurement(d, nil, nil, nil, assets, bus, log)
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnOrderCancelled)
 }
 
-func newProcurement(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, bus *events.Bus, log *slog.Logger) *procurement.Module {
-	return procurement.New(procurementServeDeps(d, jobs, entitlements, sellers, nil, nil, bus, log))
+func newProcurement(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, assets procurement.MediaAssets, bus *events.Bus, log *slog.Logger) *procurement.Module {
+	return procurement.New(procurementServeDeps(d, jobs, entitlements, sellers, nil, nil, assets, bus, log))
 }
 
-func procurementServeDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, orders procurement.OrderPlacer, buyers procurement.BuyerGuard, bus *events.Bus, log *slog.Logger) procurement.Deps {
-	return procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Orders: orders, Buyers: buyers, Events: bus}
+func procurementServeDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, orders procurement.OrderPlacer, buyers procurement.BuyerGuard, assets procurement.MediaAssets, bus *events.Bus, log *slog.Logger) procurement.Deps {
+	return procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Orders: orders, Buyers: buyers, Events: bus, Media: assets}
 }
 
-func procurementWorkerDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, bus *events.Bus, model llm.Model, products *catalog.Module, sellers procurement.SellerStores, log *slog.Logger) procurement.Deps {
+func procurementWorkerDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, bus *events.Bus, model llm.Model, products *catalog.Module, sellers procurement.SellerStores, assets procurement.MediaAssets, log *slog.Logger) procurement.Deps {
 	return procurement.Deps{
 		DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Events: bus, LLM: model, Taxonomy: taxonomy{products},
-		Sellers: sellers, Search: productSearch{catalog: products, now: time.Now},
+		Sellers: sellers, Search: productSearch{catalog: products, now: time.Now}, Media: assets,
 	}
 }
 

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
@@ -447,5 +449,21 @@ func TestApplyStampsTheDeliveryRegionCurrencyOnlyWhenABudgetIsAccepted(t *testin
 	kept, _ := withBudget.Apply(Patch{Item: ptr("梨")}, now)
 	if kept.BudgetCurrency == nil || *kept.BudgetCurrency != "TWD" {
 		t.Fatalf("沒有改預算時幣別跟著保留：%v", kept.BudgetCurrency)
+	}
+}
+
+func TestApplyItemChangeClearsSpecAndReferenceImages(t *testing.T) {
+	images := []uuid.UUID{uuid.NewV7()}
+	base, _ := Set{}.Apply(Patch{Item: ptr("帆布袋"), Spec: ptr("米白"), Images: &images}, refNow)
+	if base.Spec == nil || len(base.Images) != 1 {
+		t.Fatalf("setup: spec = %v, images = %v", base.Spec, base.Images)
+	}
+	same, _ := base.Apply(Patch{Item: ptr("帆布袋")}, refNow)
+	if len(same.Images) != 1 {
+		t.Error("same item must keep the reference images")
+	}
+	changed, _ := base.Apply(Patch{Item: ptr("馬克杯")}, refNow)
+	if changed.Spec != nil || len(changed.Images) != 0 {
+		t.Errorf("a changed item must clear spec and reference images: %v %v", changed.Spec, changed.Images)
 	}
 }

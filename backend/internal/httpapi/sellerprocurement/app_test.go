@@ -40,6 +40,7 @@ type fakeModule struct {
 	calls     []string
 	storeSeen int64
 	result    procurement.SellerResponseVersion
+	detail    *procurement.SellerPublicationDetail
 }
 
 func (f *fakeModule) ListSellerPublications(_ context.Context, storeID int64, _ int32, _ string) (procurement.SellerPublicationPage, error) {
@@ -49,6 +50,9 @@ func (f *fakeModule) ListSellerPublications(_ context.Context, storeID int64, _ 
 
 func (f *fakeModule) GetSellerPublication(_ context.Context, storeID int64, _ uuid.UUID) (procurement.SellerPublicationDetail, error) {
 	f.calls, f.storeSeen = append(f.calls, "Get"), storeID
+	if f.detail != nil {
+		return *f.detail, nil
+	}
 	return procurement.SellerPublicationDetail{}, apperr.NotFound("x")
 }
 
@@ -89,7 +93,7 @@ func signedIn() context.Context {
 func newTestApp(t *testing.T, own bool) (*App, *fakeModule) {
 	t.Helper()
 	m := &fakeModule{}
-	app, err := NewApp(m, fakeStores{own: own}, slog.New(slog.DiscardHandler))
+	app, err := NewApp(m, fakeStores{own: own}, rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,5 +348,27 @@ func TestReadModelsCarryTheWriteClosedReason(t *testing.T) {
 	}
 	if _, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: "BOGUS"}); err == nil {
 		t.Error("沒有對應列舉的原因要回錯誤，不靜默變成 UNSPECIFIED")
+	}
+}
+
+func TestGetSellerPublicationReturnsReferenceImageURLsAndKeepsRemovedOnes(t *testing.T) {
+	images, err := rpc.NewImages("https://media.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &fakeModule{detail: &procurement.SellerPublicationDetail{Payload: procurement.SellerFacing{
+		Currency: "TWD", ReferenceImages: []procurement.ReferenceImage{{ID: uuid.NewV7(), ObjectKey: "public/a.jpg"}, {ID: uuid.NewV7()}},
+	}}}
+	app, err := NewApp(m, fakeStores{own: true}, images, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := app.GetSellerPublication(signedIn(), connect.NewRequest(&pb.GetSellerPublicationRequest{PublicationId: uuid.NewV7().String()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Msg.GetSellerFacingPayload().GetReferenceImages()
+	if len(got) != 2 || got[0].GetImage().GetUriTemplate() != "https://media.example.com/i/{preset}/public/a.jpg" || got[1].GetImage() != nil {
+		t.Fatalf("參考圖 = %v", got)
 	}
 }

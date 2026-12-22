@@ -41,6 +41,7 @@ import {
 	trackHawkrAgentEntryView,
 } from "./telemetry";
 import { useProcurementSession } from "./useProcurementSession";
+import { useReferenceImageDraft } from "./useReferenceImageDraft";
 import { useRunActivityStream } from "./useRunActivityStream";
 
 function LoadingShell() {
@@ -138,6 +139,18 @@ export default function AssistantWorkspace({
 		initialRequestId,
 		initialConversationId,
 	);
+	const specImages = useReferenceImageDraft(
+		session.revisionId ?? "",
+		session.slots.referenceImages,
+	);
+	const submitSlotAnswer = (
+		answer: Parameters<typeof session.submitAnswer>[0],
+	) =>
+		session.submitAnswer(
+			answer.slotKey === "spec" && specImages.changed
+				? { ...answer, referenceImages: specImages.images }
+				: answer,
+		);
 	const pathname = usePathname();
 	const prevPathnameRef = React.useRef(pathname);
 	const sessionReset = session.reset;
@@ -481,7 +494,9 @@ export default function AssistantWorkspace({
 			variant={showEntry ? "entry" : "thread"}
 			onSubmit={(message) => {
 				if (composerAnswerMode && session.question?.allowFreeText) {
-					void session.submitAnswer({
+					if (session.question.slotKey === "spec" && specImages.uploading)
+						return;
+					void submitSlotAnswer({
 						slotKey: session.question.slotKey,
 						freeText: message,
 					});
@@ -607,7 +622,7 @@ export default function AssistantWorkspace({
 						question={canClarify ? session.question : null}
 						onPickOption={(option) => void session.submitAnswer(option)}
 						onSubmitFreeText={({ slotKey, freeText }) =>
-							void session.submitAnswer({ slotKey, freeText })
+							void submitSlotAnswer({ slotKey, freeText })
 						}
 						onSubmitItemOther={({ slotKey, description }) =>
 							void session.submitAnswer({
@@ -617,12 +632,13 @@ export default function AssistantWorkspace({
 						}
 						onSkipOption={
 							session.question?.canSkip
-								? (payload) => void session.submitAnswer(payload)
+								? (payload) => void submitSlotAnswer(payload)
 								: undefined
 						}
 						onPickUnit={(payload) => void session.submitAnswer(payload)}
 						onPickArea={(payload) => void session.submitAnswer(payload)}
 						addressReturnPath={addressReturnPath}
+						referenceImages={specImages}
 					/>
 
 					{needsRequirementRefresh && !isProcessing ? (
@@ -758,6 +774,15 @@ export default function AssistantWorkspace({
 						onPreviewRfqPublication={session.previewRfqPublication}
 						onExecuteRfqPublication={session.executeRfqPublication}
 						onRefreshSnapshot={session.refreshCurrentSnapshot}
+						referenceImagesChange={{
+							pending: session.pendingTurn,
+							onChange: (referenceImages) =>
+								void session.submitAnswer({
+									slotKey: "spec",
+									referenceImages,
+									keepResults: true,
+								}),
+						}}
 						addressChange={{
 							returnPath: addressReturnPath,
 							pending: session.pendingTurn,

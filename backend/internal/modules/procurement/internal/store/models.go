@@ -134,6 +134,16 @@ type ProcurementRequest struct {
 	UpdatedAt time.Time
 }
 
+type ProcurementRequestReferenceImage struct {
+	ID           uuid.UUID
+	RequestID    uuid.UUID
+	AssetID      uuid.UUID
+	ObjectKey    string
+	UploadDigest []byte
+	CreatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
 type ProcurementRequestRevision struct {
 	ID                       uuid.UUID
 	RequestID                uuid.UUID
@@ -153,6 +163,7 @@ type ProcurementRequestRevision struct {
 	Locality                 *string
 	DeliveryDate             *time.Time
 	Spec                     *string
+	ReferenceImageIds        []uuid.UUID
 	CreatedAt                time.Time
 }
 

@@ -25,13 +25,15 @@ FOR UPDATE OF v;
 INSERT INTO procurement.request_revisions (
     id, request_id, revision_no, parent_revision_id, status,
     item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, spec,
-    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, created_at)
+    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, reference_image_ids, created_at)
 SELECT
     @id, r.id, @revision_no, @parent_revision_id, 'ACTIVE',
     @item, @item_resolution_kind, @item_resolution_label, @item_resolution_category_id, @quantity, @unit, @spec,
-    @budget_per_unit, @currency, @region_code, @administrative_area, @locality, @delivery_date, @now
+    @budget_per_unit, @currency, @region_code, @administrative_area, @locality, @delivery_date, COALESCE(@reference_image_ids::uuid[], '{}'), @now
 FROM procurement.requests r
-WHERE r.id = @request_id AND r.buyer_id = @buyer_id;
+WHERE r.id = @request_id AND r.buyer_id = @buyer_id
+  AND cardinality(COALESCE(@reference_image_ids::uuid[], '{}')) = (
+      SELECT count(*) FROM procurement.request_reference_images i WHERE i.request_id = r.id AND i.id = ANY(@reference_image_ids::uuid[]));
 
 -- name: SupersedeActiveRevision :execrows
 UPDATE procurement.request_revisions v SET status = 'SUPERSEDED'

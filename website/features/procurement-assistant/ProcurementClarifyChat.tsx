@@ -22,6 +22,7 @@ import type {
 	ProcurementChatTurn,
 } from "./types";
 import type { RunCancelState } from "./useProcurementSession";
+import type { ReferenceImageDraft } from "./useReferenceImageDraft";
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -81,6 +82,8 @@ interface ProcurementClarifyChatProps {
 
 	onSkipOption?: (payload: { slotKey: string; skip: true }) => void;
 
+	referenceImages?: ReferenceImageDraft;
+
 	onSubmitFreeText?: (payload: { slotKey: string; freeText: string }) => void;
 
 	onPickArea?: (payload: {
@@ -112,6 +115,7 @@ export default function ProcurementClarifyChat({
 	question = null,
 	onPickOption,
 	onSkipOption,
+	referenceImages,
 	onSubmitFreeText,
 	onPickUnit,
 	onPickArea,
@@ -318,6 +322,7 @@ export default function ProcurementClarifyChat({
 								}
 							: undefined
 					}
+					referenceImages={referenceImages}
 					onPickUnit={
 						onPickUnit
 							? (payload) => {

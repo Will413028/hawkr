@@ -8,6 +8,7 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -36,6 +37,7 @@ func (h *App) GetSnapshot(ctx context.Context, req *connect.Request[pb.GetSnapsh
 	if err != nil {
 		return nil, err
 	}
+	out.Slots.ReferenceImages = procurementwire.ReferenceImages(snap.Slots.ReferenceImages, h.images)
 	return connect.NewResponse(out), nil
 }
 

@@ -1,0 +1,202 @@
+{
+  "mutants": [
+    {
+      "id": "max-three",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/turn/direct_answer.go",
+      "old": "len(images) > slots.MaxReferenceImages {",
+      "new": "len(images) > slots.MaxReferenceImages+1 {",
+      "test": "internal/app ^TestAFourthReferenceImageIsRefused$",
+      "why": "放寬張數檢查：預期紅在「4 張參考圖 = …，要 INVALID_INPUT」（DB CHECK 回的是內部錯誤）"
+    },
+    {
+      "id": "spec-only",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/turn/direct_answer.go",
+      "old": "if in.Slot != slots.Spec {",
+      "new": "if in.Slot == \"\" {",
+      "test": "internal/modules/procurement/internal/turn ^TestCheckReferenceImagesRefusesWrongSlotCountAndShape$",
+      "why": "非規格欄也能附圖：預期紅在「not the spec slot：欄位」"
+    },
+    {
+      "id": "foreign-image",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/turn/direct_images.go",
+      "old": "owned[row.ID] = row.RequestID == in.RequestID && row.DeletedAt == nil",
+      "new": "owned[row.ID] = row.DeletedAt == nil",
+      "test": "internal/app ^TestAnotherRequestsReferenceImageIsRefused$",
+      "why": "不驗圖屬於本需求：預期紅在「帶別張需求…要 INVALID_INPUT」"
+    },
+    {
+      "id": "replay-compares-images",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/turn/direct_images.go",
+      "old": "} else if !bytes.Equal(digests[result[i]], refimage.TokenDigest(image.StagedToken)) {",
+      "new": "} else if bytes.Equal(nil, refimage.TokenDigest(image.StagedToken)) && len(digests) == 0 {",
+      "test": "internal/app ^TestResendingAnUploadAnswerIsTheSameCommandOnlyForTheSameImage$",
+      "why": "重送不比對上傳的圖：預期紅在「同一個 client_request_id 換圖…要冪等衝突」"
+    },
+    {
+      "id": "item-change-clears-images",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/slots/slots.go",
+      "old": "out.Spec, out.Images = nil, nil",
+      "new": "out.Spec = nil",
+      "test": "internal/modules/procurement/internal/slots ^TestApplyItemChangeClearsSpecAndReferenceImages$",
+      "why": "換品項不清圖：預期紅在「a changed item must clear spec and reference images」"
+    },
+    {
+      "id": "rewind-sees-images",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/turn/rewind.go",
+      "old": "return samePtr(a.Spec, b.Spec) && slices.Equal(a.Images, b.Images)",
+      "new": "return samePtr(a.Spec, b.Spec) && slices.Equal(a.Images, a.Images)",
+      "test": "internal/app ^TestPublishedReferenceImagesSurviveReplacementAndRewind$",
+      "why": "倒回忽略圖的變動：預期紅在 Rewind 回「沒有可以倒回的內容」（w.must(err)）"
+    },
+    {
+      "id": "publication-carries-images",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
+      "old": "ReferenceImages: refimage.Of(rev.ReferenceImageIds), ",
+      "new": "",
+      "test": "internal/app ^TestPublishedReferenceImagesSurviveReplacementAndRewind$",
+      "why": "發布內容不帶圖：預期紅在「發布內容的參考圖 =」"
+    },
+    {
+      "id": "hash-covers-images",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/rfqhash/parts.go",
+      "old": "ReferenceImageIDs: in.ReferenceImageIDs, ",
+      "new": "",
+      "test": "internal/modules/procurement/internal/rfqhash ^TestEverySellerFacingFieldChangesTheHash$",
+      "why": "hash 不含圖：預期紅在「改 images，hash 沒變」"
+    },
+    {
+      "id": "assembled-hash-images",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
+      "old": "ReferenceImageIDs: refimage.IDs(p.ReferenceImages), ",
+      "new": "",
+      "test": "internal/app ^TestChangingReferenceImagesMakesTheOldQuoteUnacceptable$",
+      "why": "組出的 hash 不含圖：預期紅在「改了參考圖後接受舊回價 = …，要版本衝突」"
+    },
+    {
+      "id": "conversation-delete-images",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
+      "old": "return refimage.DeleteOfRequest(ctx, q, s.Media, conv.RequestID, s.Now())",
+      "new": "_ = refimage.DeleteOfRequest\n\t\treturn nil",
+      "test": "internal/app ^TestDeletingTheConversationDeletesEveryReferenceImage$",
+      "why": "刪對話不刪圖：預期紅在「參考圖：保留 2 張、刪除 0 張」"
+    },
+    {
+      "id": "buyer-delete-images",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/retention.go",
+      "old": "return refimage.DeleteOfBuyer(ctx, q, s.media, b, s.now())",
+      "new": "_ = refimage.DeleteOfBuyer\n\t\treturn 0, nil",
+      "test": "internal/app ^TestDeletingTheBuyerDeletesEveryReferenceImage$",
+      "why": "刪帳號不刪圖：預期紅在「參考圖：保留 2 張、刪除 0 張」"
+    },
+    {
+      "id": "delete-marks-media",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/refimage/refimage.go",
+      "old": "if err := m.MarkDeleted(ctx, assets); err != nil {",
+      "new": "var err error\n\tif err != nil {",
+      "test": "internal/app ^TestDeletingTheConversationDeletesEveryReferenceImage$",
+      "why": "只標附件、不通知 media：預期紅在「media 資產 \\\"first\\\" 刪除標記 = false」"
+    },
+    {
+      "id": "accepted-conversation-keeps",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
+      "old": "WHERE i.request_id = $2 AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)",
+      "new": "WHERE i.request_id = $2 AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id))",
+      "test": "internal/app ^TestReferenceImagesOfAnAcceptedRequestAreKept$",
+      "why": "有成交仍隨對話刪除：預期紅在對話刪除後的「保留 0 張、刪除 1 張」"
+    },
+    {
+      "id": "accepted-buyer-keeps",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
+      "old": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)",
+      "new": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id))",
+      "test": "internal/app ^TestReferenceImagesOfAnAcceptedRequestAreKept$",
+      "why": "有成交仍隨帳號刪除：預期紅在帳號刪除後的「保留 0 張、刪除 1 張」（對話刪除那步仍保留）"
+    },
+    {
+      "id": "removed-has-no-key",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/refimage/refimage.go",
+      "old": "list[i].ObjectKey = keys[list[i].ID]",
+      "new": "list[i].ObjectKey = \"public/\" + keys[list[i].ID]",
+      "test": "internal/app ^TestDeletingTheConversationDeletesEveryReferenceImage$",
+      "why": "已刪除的圖仍帶物件鍵：預期紅在「刪除後發布內容要保留這張圖的位置但沒有物件鍵」"
+    },
+    {
+      "id": "buyer-snapshot-url",
+      "stack": "go",
+      "file": "backend/internal/httpapi/buyerprocurement/read.go",
+      "old": "procurementwire.ReferenceImages(snap.Slots.ReferenceImages, h.images)",
+      "new": "procurementwire.ReferenceImages(nil, h.images)",
+      "test": "internal/httpapi/buyerprocurement ^TestGetSnapshotReturnsReferenceImageURLsAndKeepsRemovedOnes$",
+      "why": "買家讀取不帶圖：預期紅在「參考圖 = []」"
+    },
+    {
+      "id": "seller-get-url",
+      "stack": "go",
+      "file": "backend/internal/httpapi/sellerprocurement/app.go",
+      "old": "out.SellerFacingPayload.ReferenceImages = procurementwire.ReferenceImages(d.Payload.ReferenceImages, h.images)\n",
+      "new": "",
+      "test": "internal/httpapi/sellerprocurement ^TestGetSellerPublicationReturnsReferenceImageURLsAndKeepsRemovedOnes$",
+      "why": "賣家讀取不帶圖：預期紅在「參考圖 = []」"
+    },
+    {
+      "id": "web-max-three",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/reference-images.ts",
+      "old": "MAX_REFERENCE_IMAGES = 3;",
+      "new": "MAX_REFERENCE_IMAGES = 4;",
+      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 滿 3 張就沒有新增格，不到 3 張才有",
+      "why": "上限改 4：預期紅在 queryByRole 新增參考圖 toBeNull"
+    },
+    {
+      "id": "web-remove",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesField.tsx",
+      "old": "value.filter((_, i) => i !== index)",
+      "new": "value.filter((_, i) => i === index)",
+      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 移除只拿掉那一張，其餘順序不變",
+      "why": "移除反向：預期紅在 onChange toHaveBeenCalledWith"
+    },
+    {
+      "id": "web-upload-token",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/reference-images.ts",
+      "old": "case: \"stagedToken\" as const, value: image.stagedToken",
+      "new": "case: \"referenceImageId\" as const, value: image.stagedToken",
+      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 上傳成功加在最後，送出時帶暫存 token",
+      "why": "新圖送成既有 ID：預期紅在 source toEqual"
+    },
+    {
+      "id": "web-upload-error",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesField.tsx",
+      "old": "{error ? (",
+      "new": "{error && !error ? (",
+      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 上傳失敗顯示錯誤，已附的圖不動",
+      "why": "不顯示上傳錯誤：預期紅在 findByRole alert"
+    },
+    {
+      "id": "web-removed-label",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesField.tsx",
+      "old": "image && !image.url ? (",
+      "new": "image && image.key === \"\" ? (",
+      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 沒有網址的圖顯示買家已移除",
+      "why": "已移除的圖不標示：預期紅在 getByText 買家已移除"
+    }
+  ]
+}

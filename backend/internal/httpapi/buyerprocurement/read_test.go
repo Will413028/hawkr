@@ -233,3 +233,20 @@ func TestGetSnapshotMapsThePendingQuestion(t *testing.T) {
 		t.Fatalf("沒有待答問題時不設：%v", got)
 	}
 }
+
+func TestGetSnapshotReturnsReferenceImageURLsAndKeepsRemovedOnes(t *testing.T) {
+	kept, removed := uuid.NewV7(), uuid.NewV7()
+	c := setup(t, &fakeModule{requestSnapshot: procurement.RequestSnapshot{
+		RequestID: ownedRun, RevisionID: ownedRun, Status: "CLARIFYING",
+		Slots: procurement.RequirementSlots{ReferenceImages: []procurement.ReferenceImage{{ID: kept, ObjectKey: "public/a.jpg"}, {ID: removed}}},
+	}})
+	res, err := c.GetSnapshot(t.Context(), as(connect.NewRequest(&pb.GetSnapshotRequest{RequestId: ownedRun.String()}), accountID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	images := res.Msg.GetSlots().GetReferenceImages()
+	if len(images) != 2 || images[0].GetReferenceImageId() != kept.String() || images[0].GetImage().GetUriTemplate() != "https://media.example.com/i/{preset}/public/a.jpg" ||
+		images[1].GetReferenceImageId() != removed.String() || images[1].GetImage() != nil {
+		t.Fatalf("參考圖 = %v", images)
+	}
+}

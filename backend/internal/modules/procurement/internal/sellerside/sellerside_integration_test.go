@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
@@ -117,7 +118,7 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	ctx := t.Context()
 	f.submit(invitedStore, "", f.validQuote())
 	must(t, f.d.InTx(ctx, func(ctx context.Context) error {
-		return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer)
+		return retention.New(f.d, media.NewFake(), func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
 	}))
 	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
 		t.Fatal("買家刪除後發布列的 buyer_id 要是 NULL")
@@ -816,7 +817,7 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	deleted := make(chan error, 1)
 	go func() {
 		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
-			return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer)
+			return retention.New(f.d, media.NewFake(), func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
 		})
 	}()
 	blocked := func() bool {

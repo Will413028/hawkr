@@ -137,12 +137,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	orderingWorkspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, logger))
+	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, med, logger))
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule,
+			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med,
 		},
 		Buyer: buyers, Seller: sellers, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}); err != nil {
@@ -392,7 +392,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	quoteNow := time.Now().UTC()
 	quotes := &quoteWorld{
 		t: t, ctx: ctx, d: d, ordering: orderingModule, sellers: sellers, now: quoteNow,
-		procurement: procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, bus, logger)),
+		procurement: procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, med, bus, logger)),
 		buyerID:     buyerProfile.BuyerID, storeID: store.StoreID, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: "PIECE",
 	}
 	quotes.publish()

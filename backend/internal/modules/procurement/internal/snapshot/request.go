@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
@@ -56,9 +57,13 @@ func (r Reader) readRequest(ctx context.Context, buyerID int64, requestID uuid.U
 			return model.RequestSnapshot{}, err
 		}
 	}
+	slotsOut := slotsOf(set)
+	if err := refimage.Fill(ctx, q, slotsOut.ReferenceImages); err != nil {
+		return model.RequestSnapshot{}, err
+	}
 	return model.RequestSnapshot{
 		PendingQuestion: pending,
-		RequestID:       req.ID, RevisionID: rev.ID, Status: req.Status, Slots: slotsOf(set), MissingRequired: set.MissingRequired(),
+		RequestID:       req.ID, RevisionID: rev.ID, Status: req.Status, Slots: slotsOut, MissingRequired: set.MissingRequired(),
 		Runs: p.runs, ActiveRunID: p.active, OpenConfirmation: p.confirmation, PublishedRfq: p.published,
 	}, nil
 }
@@ -90,7 +95,7 @@ func pendingQuestion(ctx context.Context, q *store.Queries, buyerID int64, reque
 func slotsOf(s slots.Set) model.RequirementSlots {
 	out := model.RequirementSlots{
 		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Spec: s.Spec, BudgetPerUnit: s.BudgetPerUnit, BudgetCurrency: s.BudgetCurrency,
-		DeliveryDate: s.DeliveryDate,
+		DeliveryDate: s.DeliveryDate, ReferenceImages: refimage.Of(s.Images),
 	}
 	if s.Destination != nil {
 		out.DeliveryArea = &model.DeliveryArea{RegionCode: s.Destination.RegionCode, AdministrativeArea: s.Destination.AdministrativeArea, Locality: s.Destination.Locality}

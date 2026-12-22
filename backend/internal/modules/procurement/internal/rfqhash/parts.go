@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"uuid"
 )
 
 type AudienceInput struct {
@@ -35,6 +36,7 @@ type SellerFacingInput struct {
 	Item               string
 	ItemLabel          string
 	Spec               string
+	ReferenceImageIDs  []uuid.UUID
 	Quantity           *int32
 	Unit               *string
 	DeliveryArea       DeliveryArea
@@ -67,7 +69,7 @@ func SellerFacing(in SellerFacingInput) (string, error) {
 	switch in.SchemaVersion {
 	case SchemaV3:
 		return sum(sellerV3{
-			SchemaVersion: in.SchemaVersion, Item: in.Item, ItemLabel: in.ItemLabel, Spec: in.Spec, Quantity: in.Quantity, Unit: in.Unit,
+			SchemaVersion: in.SchemaVersion, Item: in.Item, ItemLabel: in.ItemLabel, Spec: in.Spec, ReferenceImageIDs: in.ReferenceImageIDs, Quantity: in.Quantity, Unit: in.Unit,
 			DeliveryArea: deliveryAreaV3(in.DeliveryArea), DeliveryDate: in.DeliveryDate, ResponseDeadline: in.ResponseDeadline, BuyerNote: in.BuyerNote,
 			ExactMatchRequired: in.ExactMatchRequired, Range: sellerRangeV3(in.Range),
 		})
@@ -81,6 +83,7 @@ type sellerV3 struct {
 	Item               string         `json:"item"`
 	ItemLabel          string         `json:"itemLabel"`
 	Spec               string         `json:"spec"`
+	ReferenceImageIDs  []uuid.UUID    `json:"referenceImageIds,omitempty"`
 	Quantity           *int32         `json:"quantity"`
 	Unit               *string        `json:"unit"`
 	DeliveryArea       deliveryAreaV3 `json:"deliveryArea"`

@@ -155,6 +155,7 @@ func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.
 		HandlingDays: c.HandlingDays, ValidUntilTime: timestamppb.New(c.ValidUntil), DeliveryArea: procurementwire.DeliveryArea(c.DeliveryArea),
 		Acceptability: acceptability, PaymentPublishableKey: h.publishableKey, SellerFacingPayloadHash: c.SellerFacingHash,
 		SellerResponseVersion: strconv.Itoa(int(c.Version)),
+		ReferenceImages:       procurementwire.ReferenceImages(c.ReferenceImages, h.images),
 	}
 	if err := amounts.Err(); err != nil {
 		return nil, err

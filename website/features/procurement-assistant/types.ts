@@ -4,6 +4,7 @@ import type {
 	RunFailureReason,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { PublicNarrativeBlock } from "./narrative";
+import type { AttachedImage } from "./reference-images";
 
 export type ProcurementStage =
 	| "clarifying"
@@ -69,6 +70,7 @@ export interface ProcurementSlots {
 	quantity?: number;
 	unit?: Unit;
 	spec?: string;
+	referenceImages?: AttachedImage[];
 	budgetPerUnit?: number;
 	deliveryArea?: DeliveryArea;
 

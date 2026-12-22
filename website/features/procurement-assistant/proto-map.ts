@@ -27,6 +27,7 @@ import { imageUri } from "@/lib/media/image";
 import { minorNumber } from "@/lib/money/minor-units";
 import type { AgentActivityEvent } from "./activity";
 import type { PublicNarrativeBlock, PublicNarrativeKind } from "./narrative";
+import { referenceImagesFromProto } from "./reference-images";
 import {
 	type AgentStep,
 	type AgentStepStatus,
@@ -91,6 +92,7 @@ export function slotsFromProto(
 		quantity: slots.quantity,
 		unit: slots.unit,
 		spec: slots.spec,
+		referenceImages: referenceImagesFromProto(slots.referenceImages),
 		budgetPerUnit:
 			slots.budgetPerUnit === undefined
 				? undefined

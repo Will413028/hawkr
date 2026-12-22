@@ -1,0 +1,248 @@
+//go:build integration
+
+package app
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+func uploads(tokens ...string) []procurement.ReferenceImageInput {
+	out := make([]procurement.ReferenceImageInput, len(tokens))
+	for i, token := range tokens {
+		out[i] = procurement.ReferenceImageInput{StagedToken: token}
+	}
+	return out
+}
+
+func (w *quoteWorld) activeRevision() uuid.UUID {
+	w.t.Helper()
+	var id uuid.UUID
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.request_revisions WHERE request_id = $1 AND status = 'ACTIVE'`, w.requestID).Scan(&id))
+	return id
+}
+
+func (w *quoteWorld) attach(images ...procurement.ReferenceImageInput) error {
+	w.t.Helper()
+	_, err := w.procurement.SubmitAnswer(w.ctx, procurement.SubmitAnswerInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, Slot: procurement.SlotKey("SPEC"), ReferenceImages: &images, UploaderID: w.buyerID,
+		ExpectedRevisionID: w.activeRevision(), ClientRequestID: uuid.NewV7(),
+	})
+	return err
+}
+
+func (w *quoteWorld) conversationID() uuid.UUID {
+	w.t.Helper()
+	var id uuid.UUID
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.conversations WHERE request_id = $1`, w.requestID).Scan(&id))
+	return id
+}
+
+func (w *quoteWorld) deleteBuyer() {
+	w.t.Helper()
+	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
+		return w.procurement.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: w.buyerID})
+	}))
+}
+
+func (w *quoteWorld) publishedImageKeys() []string {
+	w.t.Helper()
+	detail, err := w.procurement.GetSellerPublication(w.ctx, w.storeID, w.publication.ID)
+	w.must(err)
+	keys := make([]string, len(detail.Payload.ReferenceImages))
+	for i, image := range detail.Payload.ReferenceImages {
+		keys[i] = image.ObjectKey
+	}
+	return keys
+}
+
+func (w *quoteWorld) wantImages(kept, deleted int) {
+	w.t.Helper()
+	gotKept := w.count("procurement.request_reference_images WHERE request_id = $1 AND deleted_at IS NULL", w.requestID)
+	gotDeleted := w.count("procurement.request_reference_images WHERE request_id = $1 AND deleted_at IS NOT NULL", w.requestID)
+	if gotKept != kept || gotDeleted != deleted {
+		w.t.Fatalf("參考圖：保留 %d 張、刪除 %d 張，要 %d、%d", gotKept, gotDeleted, kept, deleted)
+	}
+}
+
+func (w *quoteWorld) wantAssets(deleted bool, tokens ...string) {
+	w.t.Helper()
+	for _, token := range tokens {
+		if got := w.media.IsDeleted(media.AssetFor(token)); got != deleted {
+			w.t.Fatalf("media 資產 %q 刪除標記 = %v，要 %v", token, got, deleted)
+		}
+	}
+}
+
+func worldWithReplacedImage(t *testing.T) *quoteWorld {
+	t.Helper()
+	w := buildQuoteWorld(t, "PIECE", "first")
+	w.must(w.attach(uploads("second")...))
+	return w
+}
+
+func TestDeletingTheConversationDeletesEveryReferenceImage(t *testing.T) {
+	w := worldWithReplacedImage(t)
+	conversation := w.conversationID()
+	for range 2 {
+		w.must(w.procurement.DeleteConversation(w.ctx, w.buyerID, conversation))
+		w.wantImages(0, 2)
+		w.wantAssets(true, "first", "second")
+	}
+	if keys := w.publishedImageKeys(); len(keys) != 1 || keys[0] != "" {
+		t.Fatalf("刪除後發布內容要保留這張圖的位置但沒有物件鍵：%q", keys)
+	}
+}
+
+func TestDeletingTheBuyerDeletesEveryReferenceImage(t *testing.T) {
+	w := worldWithReplacedImage(t)
+	for range 2 {
+		w.deleteBuyer()
+		w.wantImages(0, 2)
+		w.wantAssets(true, "first", "second")
+	}
+	if keys := w.publishedImageKeys(); len(keys) != 1 || keys[0] != "" {
+		t.Fatalf("刪除帳號後發布內容不得還有物件鍵：%q", keys)
+	}
+}
+
+func TestReferenceImagesOfAnAcceptedRequestAreKept(t *testing.T) {
+	w := buildQuoteWorld(t, "PIECE", "first")
+	w.accept(w.quote(defaultTerms))
+	w.must(w.procurement.DeleteConversation(w.ctx, w.buyerID, w.conversationID()))
+	w.wantImages(1, 0)
+	w.deleteBuyer()
+	w.wantImages(1, 0)
+	w.wantAssets(false, "first")
+}
+
+func TestPublishedReferenceImagesSurviveReplacementAndRewind(t *testing.T) {
+	w := buildQuoteWorld(t, "PIECE", "first", "other")
+	published := w.publishedImageKeys()
+	if len(published) != 2 || published[0] != "public/first.jpg" || published[1] != "public/other.jpg" {
+		t.Fatalf("發布內容的參考圖 = %q", published)
+	}
+	w.must(w.attach(uploads("second")...))
+	_, err := w.procurement.Rewind(w.ctx, procurement.RewindInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, Slot: procurement.SlotKey("SPEC"), ExpectedRevisionID: w.activeRevision(), ClientRequestID: uuid.NewV7(),
+	})
+	w.must(err)
+	if n := w.count("procurement.request_revisions WHERE id = $1 AND cardinality(reference_image_ids) = 2", w.activeRevision()); n != 1 {
+		t.Fatal("倒回規格後現行版本要帶回替換前的兩張圖")
+	}
+	w.wantImages(3, 0)
+	w.wantAssets(false, "first", "other", "second")
+	if after := w.publishedImageKeys(); len(after) != 2 || after[0] != published[0] || after[1] != published[1] {
+		t.Fatalf("倒回後舊版的圖要讀得到：%q", after)
+	}
+}
+
+func TestChangingReferenceImagesMakesTheOldQuoteUnacceptable(t *testing.T) {
+	w := newQuoteWorld(t)
+	in := w.quote(defaultTerms)
+	w.must(w.attach(uploads("late")...))
+	_, err := w.procurement.AcceptSellerQuote(w.ctx, in)
+	if apperr.KindOf(err) != apperr.KindVersionConflict {
+		t.Fatalf("改了參考圖後接受舊回價 = %v，要版本衝突", err)
+	}
+	w.wantNothingCreated()
+}
+
+func TestAFourthReferenceImageIsRefused(t *testing.T) {
+	w := newQuoteWorld(t)
+	err := w.attach(uploads("a", "b", "c", "d")...)
+	if apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("4 張參考圖 = %v，要 INVALID_INPUT", err)
+	}
+	w.wantImages(0, 0)
+	w.must(w.attach(uploads("a", "b", "c")...))
+	w.wantImages(3, 0)
+}
+
+func TestAnotherRequestsReferenceImageIsRefused(t *testing.T) {
+	w := newQuoteWorld(t)
+	for _, owner := range []int64{w.buyerID, w.buyerID + 1000} {
+		request, image := uuid.NewV7(), uuid.NewV7()
+		w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'CLARIFYING', $3, $3)`, request, owner, w.now)
+		w.exec(`INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at) VALUES ($1, $2, $3, 'public/x.jpg', sha256('x'), $4)`, image, request, uuid.NewV7(), w.now)
+		err := w.attach(procurement.ReferenceImageInput{ID: image})
+		if apperr.KindOf(err) != apperr.KindInvalidInput {
+			t.Fatalf("帶別張需求（買家 %d）的參考圖 = %v，要 INVALID_INPUT", owner, err)
+		}
+	}
+	if n := w.count("procurement.request_revisions WHERE request_id = $1 AND cardinality(reference_image_ids) > 0", w.requestID); n != 0 {
+		t.Fatalf("被拒後仍有 %d 個版本帶圖", n)
+	}
+}
+
+func TestDeletingTheConversationDuringAnUploadConfirmLeavesNoImage(t *testing.T) {
+	w := newQuoteWorld(t)
+	conversation := w.conversationID()
+	revision := w.activeRevision()
+	confirming, release := make(chan struct{}), make(chan struct{})
+	w.media.beforeConfirm = func() {
+		close(confirming)
+		<-release
+	}
+	attached, deleted := make(chan error, 1), make(chan error, 1)
+	go func() {
+		images := uploads("racing")
+		_, err := w.procurement.SubmitAnswer(w.ctx, procurement.SubmitAnswerInput{
+			BuyerID: w.buyerID, RequestID: w.requestID, Slot: procurement.SlotKey("SPEC"), ReferenceImages: &images, UploaderID: w.buyerID,
+			ExpectedRevisionID: revision, ClientRequestID: uuid.NewV7(),
+		})
+		attached <- err
+	}()
+	<-confirming
+	go func() { deleted <- w.procurement.DeleteConversation(w.ctx, w.buyerID, conversation) }()
+	deadline := time.Now().Add(10 * time.Second)
+	for w.count("pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == 0 {
+		select {
+		case err := <-deleted:
+			close(release)
+			t.Fatalf("刪除對話沒有等上傳確認的交易：%v", err)
+		default:
+		}
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("等不到刪除對話卡在鎖上")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	close(release)
+	w.must(<-attached)
+	w.must(<-deleted)
+	w.wantImages(0, 1)
+	w.wantAssets(true, "racing")
+}
+
+func TestResendingAnUploadAnswerIsTheSameCommandOnlyForTheSameImage(t *testing.T) {
+	w := newQuoteWorld(t)
+	images := uploads("once")
+	in := procurement.SubmitAnswerInput{
+		BuyerID: w.buyerID, RequestID: w.requestID, Slot: procurement.SlotKey("SPEC"), ReferenceImages: &images, UploaderID: w.buyerID,
+		ExpectedRevisionID: w.activeRevision(), ClientRequestID: uuid.NewV7(),
+	}
+	first, err := w.procurement.SubmitAnswer(w.ctx, in)
+	w.must(err)
+	again, err := w.procurement.SubmitAnswer(w.ctx, in)
+	w.must(err)
+	if string(first) != string(again) {
+		t.Fatalf("同一份上傳重送要回原結果：%s / %s", first, again)
+	}
+	other := uploads("another")
+	in.ReferenceImages = &other
+	_, err = w.procurement.SubmitAnswer(w.ctx, in)
+	if apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("同一個 client_request_id 換圖 = %v，要冪等衝突", err)
+	}
+	w.wantImages(1, 0)
+}

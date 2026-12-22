@@ -108,3 +108,12 @@ A9-D25 對開放問題的決定（Will 2026-11-21）：
 
 目標狀態那四支沒有冪等鍵：撤回與婉拒的請求有內容欄位（版本、`reason_code`），A9-D45(2) 的決定是刪 `client_request_id` 而不補收據表，重送以目標狀態回應（已撤回的版本、已婉拒的詢價回第一次的結案，不改動第一次的時間與原因）。
 
+
+## 詢價參考圖的沿用盤點（B8 步驟 6f3）
+
+| 機制 | 判定 |
+|---|---|
+| 上傳：media 的暫存 token，擁有者 transaction 內 `ConfirmFields` | 沿用（im 聊天圖同一套），`VisibilityPublic` |
+| 刪除：擁有者 transaction 內 `media.MarkDeleted` | 沿用 |
+| 版本保存圖的順序：`request_revisions.reference_image_ids` 指向附件列 | 新增；版本不可變，替換與倒回不刪附件列 |
+| hash：`referenceImageIds` 只在有圖時進原像 | 沒有圖的需求原像與 hash 不變，不另開 schema 版本 |

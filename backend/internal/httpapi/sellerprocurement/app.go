@@ -10,6 +10,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -32,13 +33,19 @@ type Stores interface {
 type App struct {
 	m      Module
 	stores Stores
+	images rpc.Images
 	log    *slog.Logger
 }
 
 var _ procurementv1alpha1connect.SellerProcurementAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, stores Stores, log *slog.Logger) (*App, error) {
-	return newApp(declarations, m, stores, log)
+func NewApp(m Module, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+	app, err := newApp(declarations, m, stores, log)
+	if err != nil {
+		return nil, err
+	}
+	app.images = images
+	return app, nil
 }
 
 func newApp(table map[string]seller.Capability, m Module, stores Stores, log *slog.Logger) (*App, error) {
@@ -124,6 +131,7 @@ func (h *App) ListSellerPublications(ctx context.Context, req *connect.Request[p
 		if err != nil {
 			return nil, err
 		}
+		item.SellerFacingPayload.ReferenceImages = procurementwire.ReferenceImages(it.Payload.ReferenceImages, h.images)
 		out.Publications = append(out.Publications, item)
 	}
 	return connect.NewResponse(out), nil
@@ -146,6 +154,7 @@ func (h *App) GetSellerPublication(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
+	out.SellerFacingPayload.ReferenceImages = procurementwire.ReferenceImages(d.Payload.ReferenceImages, h.images)
 	return connect.NewResponse(out), nil
 }
 

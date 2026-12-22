@@ -231,5 +231,6 @@ func withoutResolution(v store.ProcurementRequestRevision, p store.InsertRevisio
 	p.Item, p.Quantity, p.Unit, p.Spec, p.BudgetPerUnit, p.Currency = v.Item, v.Quantity, v.Unit, v.Spec, v.BudgetPerUnit, v.Currency
 	p.RegionCode, p.AdministrativeArea, p.Locality = v.RegionCode, v.AdministrativeArea, v.Locality
 	p.DeliveryDate = v.DeliveryDate
+	p.ReferenceImageIds = append([]uuid.UUID{}, v.ReferenceImageIds...)
 	return p
 }

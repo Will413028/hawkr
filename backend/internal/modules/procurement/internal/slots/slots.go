@@ -30,6 +30,8 @@ const (
 	MaxTextLen = 200
 	MaxSpecLen = 500
 
+	MaxReferenceImages = 3
+
 	MaxQuantity      = model.MaxQuantity
 	MaxBudgetPerUnit = 10_000_000
 
@@ -85,6 +87,7 @@ type Set struct {
 	Quantity       *int32
 	Unit           *string
 	Spec           *string
+	Images         []uuid.UUID
 	BudgetPerUnit  *int64
 	BudgetCurrency *string
 	Destination    *Destination
@@ -101,6 +104,7 @@ type Patch struct {
 	FractionalQuantity bool
 	Unit               *string
 	Spec               *string
+	Images             *[]uuid.UUID
 	BudgetPerUnit      *int64
 	Destination        *Destination
 	DeliveryDate       *string
@@ -143,11 +147,18 @@ func (s Set) Apply(p Patch, now time.Time) (Set, []Rejection) {
 		}
 	}
 	if s.ItemChanged(out) {
-		out.Spec = nil
+		out.Spec, out.Images = nil, nil
 	}
 	if p.Spec != nil {
 		if v, ok := boundedText(*p.Spec, MaxSpecLen, reject, Spec); ok {
 			out.Spec = &v
+		}
+	}
+
+	if p.Images != nil {
+		out.Images = nil
+		if len(*p.Images) > 0 {
+			out.Images = append(out.Images, *p.Images...)
 		}
 	}
 

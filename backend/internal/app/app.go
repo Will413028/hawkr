@@ -132,7 +132,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return serveGraph{}, err
 	}
-	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)
+	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Media, deps.Events.Bus, deps.Logger)
 	if err := validateServeProcurementDeps(procurementDeps); err != nil {
 		return serveGraph{}, err
 	}
@@ -437,7 +437,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule,
+			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
@@ -741,7 +741,7 @@ func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return workerGraph{}, err
 	}
-	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Logger)
+	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)
 	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
 		return workerGraph{}, err
 	}
@@ -1003,7 +1003,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Notification: notificationModule,
+			Moderation: moderationModule, Notification: notificationModule, Media: med,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}

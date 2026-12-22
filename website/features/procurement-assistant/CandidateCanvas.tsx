@@ -66,6 +66,9 @@ interface CandidateCanvasProps {
 	rfqPriceRangeEnabled: boolean;
 	rfqApprovalEnabled: boolean;
 	addressChange: React.ComponentProps<typeof RfqDraftFlow>["addressChange"];
+	referenceImagesChange?: React.ComponentProps<
+		typeof RfqDraftFlow
+	>["referenceImagesChange"];
 }
 
 export default function CandidateCanvas({
@@ -92,6 +95,7 @@ export default function CandidateCanvas({
 	rfqPriceRangeEnabled,
 	rfqApprovalEnabled,
 	addressChange,
+	referenceImagesChange,
 }: CandidateCanvasProps) {
 	const [workspaceView, setWorkspaceView] = React.useState<WorkspaceView>(
 		candidateSet ? "candidates" : "quote-invites",
@@ -238,6 +242,7 @@ export default function CandidateCanvas({
 							onPublicationExecuted={() => setPublicationExecuted(true)}
 							approvalEnabled={rfqApprovalEnabled}
 							addressChange={addressChange}
+							referenceImagesChange={referenceImagesChange}
 							published={published}
 						/>
 					</div>

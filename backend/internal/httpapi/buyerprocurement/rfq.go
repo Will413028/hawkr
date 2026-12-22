@@ -126,6 +126,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
+	payload.ReferenceImages = procurementwire.ReferenceImages(p.Payload.ReferenceImages, h.images)
 	return connect.NewResponse(&pb.PreviewRfqPublicationResponse{
 		ApprovalId: p.ApprovalID.String(), ApprovalVersion: strconv.FormatInt(int64(p.ApprovalVersion), 10), AudienceHash: p.AudienceHash,
 		SellerFacingPayloadHash: p.SellerFacingHash, SellerFacingPayload: payload, ExpireTime: timestamppb.New(p.ExpiresAt),

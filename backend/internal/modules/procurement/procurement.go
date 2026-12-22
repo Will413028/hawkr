@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/extract"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
@@ -27,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/sellerside"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/snapshot"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -87,7 +89,11 @@ type Deps struct {
 	Stores SellerStoreGuard
 
 	Events *events.Bus
+
+	Media MediaAssets
 }
+
+type MediaAssets = refimage.Media
 
 type (
 	OrderPlacer = quote.Orders
@@ -171,6 +177,8 @@ func New(d Deps) *Module {
 		panic("procurement.New：Deps.Logger 必填")
 	case d.Events == nil:
 		panic("procurement.New：Deps.Events 必填")
+	case d.Media == nil:
+		panic("procurement.New：Deps.Media 必填")
 	}
 	ledger := run.Ledger{DB: d.DB, Now: d.Now}
 	var rs *resolver.Resolver
@@ -188,7 +196,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(d.DB),
+		retention:  retention.New(d.DB, d.Media, d.Now),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -196,12 +204,12 @@ func New(d Deps) *Module {
 	m.searcher = search.Starter{Submitter: m.submitter}
 	m.selector = search.Selector{DB: d.DB, Now: d.Now}
 	m.resumer = turn.Resumer{Submitter: m.submitter}
-	m.direct = turn.Direct{DB: d.DB, Now: d.Now}
+	m.direct = turn.Direct{DB: d.DB, Now: d.Now, Media: d.Media}
 	if rs != nil {
 		m.direct.Resolver = rs
 	}
 	m.snapshots = snapshot.Reader{DB: d.DB, Ledger: ledger}
-	m.convs = conversation.Service{DB: d.DB, Now: d.Now, Canceller: m.canceller}
+	m.convs = conversation.Service{DB: d.DB, Now: d.Now, Canceller: m.canceller, Media: d.Media}
 	m.candidates = search.Reader{DB: d.DB}
 	m.rfq = rfq.Service{DB: d.DB, Now: d.Now, Events: d.Events}
 	if !isNil(d.Sellers) {
@@ -338,6 +346,15 @@ func (m *Module) ToggleSelection(ctx context.Context, in ToggleSelectionInput) e
 }
 
 type SubmitAnswerInput = turn.AnswerSlotInput
+
+type (
+	ReferenceImageInput = turn.ReferenceImageInput
+	ReferenceImage      = model.ReferenceImage
+)
+
+func (m *Module) ReferenceImages(ctx context.Context, buyerID int64, ids []uuid.UUID) ([]ReferenceImage, error) {
+	return refimage.OfBuyer(ctx, store.New(m.direct.DB.Conn(ctx)), buyerID, ids)
+}
 
 type RewindInput = turn.RewindInput
 

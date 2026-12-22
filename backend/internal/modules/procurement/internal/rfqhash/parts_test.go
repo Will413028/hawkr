@@ -1,6 +1,10 @@
 package rfqhash
 
-import "testing"
+import (
+	"testing"
+
+	"uuid"
+)
 
 func ptr[T any](v T) *T { return &v }
 
@@ -81,6 +85,7 @@ func TestEverySellerFacingFieldChangesTheHash(t *testing.T) {
 		"quantity": func(i *SellerFacingInput) { i.Quantity = ptr(int32(4)) },
 		"unit":     func(i *SellerFacingInput) { i.Unit = nil },
 		"spec":     func(i *SellerFacingInput) { i.Spec = "x" },
+		"images":   func(i *SellerFacingInput) { i.ReferenceImageIDs = []uuid.UUID{uuid.NewV7()} },
 		"exact":    func(i *SellerFacingInput) { i.ExactMatchRequired = true },
 		"region":   func(i *SellerFacingInput) { i.DeliveryArea.RegionCode = "x" },
 		"area":     func(i *SellerFacingInput) { i.DeliveryArea.AdministrativeArea = "x" },
@@ -105,5 +110,16 @@ func TestHashKindsDoNotCollide(t *testing.T) {
 	s, _ := SellerFacing(sellerBase())
 	if a == s {
 		t.Fatalf("不同種的 hash 撞了：%s", a)
+	}
+}
+
+func TestReferenceImageOrderChangesTheSellerHash(t *testing.T) {
+	a, b := uuid.NewV7(), uuid.NewV7()
+	first, second := sellerBase(), sellerBase()
+	first.ReferenceImageIDs, second.ReferenceImageIDs = []uuid.UUID{a, b}, []uuid.UUID{b, a}
+	x, _ := SellerFacing(first)
+	y, _ := SellerFacing(second)
+	if x == y {
+		t.Fatalf("換順序 hash 沒變：%s", x)
 	}
 }

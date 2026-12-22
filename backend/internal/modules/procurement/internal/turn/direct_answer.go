@@ -30,6 +30,13 @@ type AnswerSlotInput struct {
 	ExpectedRevisionID uuid.UUID
 	ClientRequestID    uuid.UUID
 	Locale             uitext.Locale
+	ReferenceImages    *[]ReferenceImageInput
+	UploaderID         int64
+}
+
+type ReferenceImageInput struct {
+	ID          uuid.UUID
+	StagedToken string
 }
 
 const (
@@ -37,6 +44,9 @@ const (
 	fieldUnitOptionID = "UnitOptionID"
 	fieldSkip         = "Skip"
 	fieldDeliveryArea = "DeliveryArea"
+
+	fieldReferenceImages = "reference_images"
+	fieldImageList       = "reference_images.images"
 )
 
 var answerable = []model.SlotKey{
@@ -51,11 +61,15 @@ type answerPlan struct {
 	fractional         bool
 	message            string
 	destination        *slots.Destination
+	imageIDs           *[]uuid.UUID
 }
 
 func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 	if !slices.Contains(answerable, in.Slot) {
 		return answerPlan{}, apperr.InvalidInputOn([]string{fieldSlotKey}, "這個欄位不能用回答送出")
+	}
+	if err := checkReferenceImages(in); err != nil {
+		return answerPlan{}, err
 	}
 	if in.Slot == slots.DeliveryAddress {
 		return planAreaAnswer(in)
@@ -99,6 +113,32 @@ func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 
 func isDigits(s string) bool {
 	return s != "" && strings.Trim(s, "0123456789") == ""
+}
+
+func imageField(i int) string { return apperr.IndexedField(fieldImageList, i) }
+
+func checkReferenceImages(in AnswerSlotInput) error {
+	if in.ReferenceImages == nil {
+		return nil
+	}
+	if in.Slot != slots.Spec {
+		return apperr.InvalidInputOn([]string{fieldReferenceImages}, "只有規格能附參考圖")
+	}
+	images := *in.ReferenceImages
+	if len(images) > slots.MaxReferenceImages {
+		return apperr.InvalidInputOn([]string{fieldImageList}, "參考圖最多 %d 張", slots.MaxReferenceImages)
+	}
+	seen := make(map[ReferenceImageInput]bool, len(images))
+	for i, image := range images {
+		if (image.ID == uuid.Nil()) == (image.StagedToken == "") {
+			return apperr.InvalidInputOn([]string{imageField(i)}, "每張參考圖要帶既有的圖或新上傳的圖，恰好一個")
+		}
+		if seen[image] {
+			return apperr.InvalidInputOn([]string{imageField(i)}, "參考圖重複")
+		}
+		seen[image] = true
+	}
+	return nil
 }
 
 func planAreaAnswer(in AnswerSlotInput) (answerPlan, error) {
@@ -162,7 +202,7 @@ func (p *answerPlan) planSingle(in AnswerSlotInput, card *planner.Question) erro
 			provided++
 		}
 	}
-	if provided != 1 {
+	if provided > 1 || (provided == 0 && in.ReferenceImages == nil) {
 		return apperr.InvalidInputOn([]string{fieldOptionID, fieldFreeText, fieldSkip}, "要選一個選項、輸入文字，或略過，三者恰好一個")
 	}
 	switch {
@@ -200,7 +240,7 @@ func (p answerPlan) messageText() string {
 }
 
 func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch, error) {
-	var patch slots.Patch
+	patch := slots.Patch{Images: p.imageIDs}
 	if p.skip {
 		return patch, nil
 	}
@@ -212,7 +252,9 @@ func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch
 	case slots.Item:
 		patch.Item, patch.Resolution = &value, res
 	case slots.Spec:
-		patch.Spec = &value
+		if value != "" {
+			patch.Spec = &value
+		}
 	case slots.DeliveryAddress:
 		patch.Destination = p.destination
 	case slots.DeliveryDate:

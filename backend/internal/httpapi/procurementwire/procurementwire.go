@@ -81,3 +81,11 @@ func SellerQuote(q procurement.SellerQuote) (*pb.SellerQuote, error) {
 	}
 	return out, nil
 }
+
+func ReferenceImages(refs []procurement.ReferenceImage, images rpc.Images) []*pb.ReferenceImage {
+	var out []*pb.ReferenceImage
+	for _, ref := range refs {
+		out = append(out, &pb.ReferenceImage{ReferenceImageId: ref.ID.String(), Image: images.Image(ref.ObjectKey)})
+	}
+	return out
+}

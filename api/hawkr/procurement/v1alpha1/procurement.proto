@@ -27,6 +27,7 @@ import "google/api/field_info.proto";
 import "google/protobuf/timestamp.proto";
 import "google/type/date.proto";
 import "google/type/money.proto";
+import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 import "hawkr/common/v1alpha1/unit.proto";
@@ -475,6 +476,23 @@ message Slots {
   // 尚未判定時不設。
   optional ItemResolution item_resolution = 9;
   optional string spec = 10;
+  repeated ReferenceImage reference_images = 11;
+}
+
+message ReferenceImage {
+  string reference_image_id = 1;
+  hawkr.common.v1alpha1.Image image = 2;
+}
+
+message ReferenceImageInput {
+  oneof source {
+    string reference_image_id = 1;
+    string staged_token = 2;
+  }
+}
+
+message ReferenceImageList {
+  repeated ReferenceImageInput images = 1;
 }
 
 message Block {
@@ -715,6 +733,7 @@ message SubmitAnswerRequest {
   reserved 9;
   reserved "address_id";
   DeliveryArea delivery_area = 10;
+  ReferenceImageList reference_images = 11;
 }
 
 message SubmitAnswerResponse {
@@ -794,6 +813,7 @@ message SellerFacingRfq {
   string publication_version = 11;
   string spec = 12;
   bool exact_match_required = 13;
+  repeated ReferenceImage reference_images = 14;
 }
 
 message PreviewRfqPublicationRequest {
@@ -1020,6 +1040,7 @@ message PreviewQuoteCheckoutResponse {
   string payment_publishable_key = 14;
   string seller_facing_payload_hash = 15;
   string seller_response_version = 16;
+  repeated ReferenceImage reference_images = 17;
 }
 
 message AcceptSellerQuoteRequest {

@@ -10,6 +10,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
@@ -111,7 +112,7 @@ func TestBuyerDeletionClearsTheAcceptanceDigest(t *testing.T) {
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
 	must(t, f.d.InTx(t.Context(), func(ctx context.Context) error {
-		return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer)
+		return retention.New(f.d, media.NewFake(), func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
 	}))
 	if n := f.count("procurement.buyer_quote_acceptances WHERE id = $1 AND buyer_id IS NULL AND request_hash IS NULL", a.ID); n != 1 {
 		t.Fatal("刪除帳號後接受單的摘要要清除")

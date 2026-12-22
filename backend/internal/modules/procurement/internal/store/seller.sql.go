@@ -101,7 +101,7 @@ func (q *Queries) GetSellerDraft(ctx context.Context, sellerResponseID uuid.UUID
 }
 
 const getSellerPublicationView = `-- name: GetSellerPublicationView :one
-SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.created_at
+SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -174,6 +174,7 @@ func (q *Queries) GetSellerPublicationView(ctx context.Context, arg GetSellerPub
 		&i.ProcurementRequestRevision.Locality,
 		&i.ProcurementRequestRevision.DeliveryDate,
 		&i.ProcurementRequestRevision.Spec,
+		&i.ProcurementRequestRevision.ReferenceImageIds,
 		&i.ProcurementRequestRevision.CreatedAt,
 	)
 	return i, err
@@ -362,7 +363,7 @@ func (q *Queries) ListActiveAcceptanceRequests(ctx context.Context, requestIds [
 }
 
 const listActiveRevisions = `-- name: ListActiveRevisions :many
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, spec, created_at FROM procurement.request_revisions WHERE request_id = ANY($1::uuid[]) AND status = 'ACTIVE'
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, spec, reference_image_ids, created_at FROM procurement.request_revisions WHERE request_id = ANY($1::uuid[]) AND status = 'ACTIVE'
 `
 
 func (q *Queries) ListActiveRevisions(ctx context.Context, requestIds []uuid.UUID) ([]ProcurementRequestRevision, error) {
@@ -393,6 +394,7 @@ func (q *Queries) ListActiveRevisions(ctx context.Context, requestIds []uuid.UUI
 			&i.Locality,
 			&i.DeliveryDate,
 			&i.Spec,
+			&i.ReferenceImageIds,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -430,7 +432,7 @@ func (q *Queries) ListDeletedConversationRequests(ctx context.Context, requestId
 }
 
 const listSellerPublicationViews = `-- name: ListSellerPublicationViews :many
-SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.created_at
+SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -521,6 +523,7 @@ func (q *Queries) ListSellerPublicationViews(ctx context.Context, arg ListSeller
 			&i.ProcurementRequestRevision.Locality,
 			&i.ProcurementRequestRevision.DeliveryDate,
 			&i.ProcurementRequestRevision.Spec,
+			&i.ProcurementRequestRevision.ReferenceImageIds,
 			&i.ProcurementRequestRevision.CreatedAt,
 		); err != nil {
 			return nil, err

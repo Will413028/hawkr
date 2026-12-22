@@ -31,8 +31,8 @@
       "id": "serve-procurement-without-seller-module",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)",
-      "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, nil, deps.Ordering, deps.Buyer, deps.Events.Bus, deps.Logger)",
+      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Media, deps.Events.Bus, deps.Logger)",
+      "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, nil, deps.Ordering, deps.Buyer, deps.Events.Media, deps.Events.Bus, deps.Logger)",
       "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve assembles procurement without the seller module, so every publication fails the store check."
     },
@@ -40,8 +40,8 @@
       "id": "worker-procurement-without-seller-module",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Logger)",
-      "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, nil, deps.Logger)",
+      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)",
+      "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, nil, deps.Media, deps.Logger)",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker assembles procurement without the seller module."
     }

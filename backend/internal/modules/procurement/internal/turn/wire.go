@@ -14,6 +14,10 @@ import (
 	"uuid"
 )
 
+type referenceImageJSON struct {
+	ReferenceImageID string `json:"referenceImageId"`
+}
+
 type slotsJSON struct {
 	Item           *string         `json:"item,omitempty"`
 	Quantity       *int32          `json:"quantity,omitempty"`
@@ -23,6 +27,8 @@ type slotsJSON struct {
 	DeliveryArea   *areaJSON       `json:"deliveryArea,omitempty"`
 	DeliveryDate   *dateJSON       `json:"deliveryDate,omitempty"`
 	ItemResolution *resolutionJSON `json:"itemResolution,omitempty"`
+
+	ReferenceImages []referenceImageJSON `json:"referenceImages,omitempty"`
 }
 
 type areaJSON struct {
@@ -109,6 +115,9 @@ func slotKey(k model.SlotKey) string { return slotKeyPrefix + string(k) }
 func slotsWire(s slots.Set) (slotsJSON, error) {
 	out := slotsJSON{
 		Item: s.Item, Quantity: s.Quantity, Spec: s.Spec,
+	}
+	for _, id := range s.Images {
+		out.ReferenceImages = append(out.ReferenceImages, referenceImageJSON{ReferenceImageID: id.String()})
 	}
 	if s.Unit != nil {
 		unit := "UNIT_" + *s.Unit

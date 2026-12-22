@@ -18,6 +18,8 @@ import {
 } from "./buyer-currency";
 import { countSelectedRecipients } from "./candidate-grouping";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
+import ReferenceImagesField from "./ReferenceImagesField";
+import type { AttachedImage } from "./reference-images";
 import {
 	BUYER_NOTE_MAX_LENGTH,
 	type RfqCommandFailure,
@@ -59,6 +61,10 @@ interface RfqDraftFlowProps {
 	onPublicationExecuted?: () => void;
 	approvalEnabled: boolean;
 	published?: boolean;
+	referenceImagesChange?: {
+		pending: boolean;
+		onChange: (images: AttachedImage[]) => void;
+	};
 	addressChange?: {
 		returnPath: string;
 		pending: boolean;
@@ -155,6 +161,7 @@ export default function RfqDraftFlow({
 	approvalEnabled,
 	published = false,
 	addressChange,
+	referenceImagesChange,
 }: RfqDraftFlowProps) {
 	const t = useTranslations("procurementAssistant");
 	const ut = useUiText();
@@ -571,6 +578,18 @@ export default function RfqDraftFlow({
 								<span>需求內容</span>
 								<textarea value={details} readOnly rows={3} />
 							</label>
+							{referenceImagesChange || slots.referenceImages ? (
+								<ReferenceImagesField
+									value={slots.referenceImages ?? []}
+									onChange={(images) => referenceImagesChange?.onChange(images)}
+									disabled={
+										!referenceImagesChange ||
+										referenceImagesChange.pending ||
+										published ||
+										publicationLocked
+									}
+								/>
+							) : null}
 							<div className="assistant-rfq-draft__field-row">
 								<label>
 									<span>需求數量</span>

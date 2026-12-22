@@ -4,13 +4,13 @@
 
 ## 職責
 
-買家採購（RFQ）與賣家報價，服務買家與賣家。事件 `procurement.*` 由 notification 訂閱。來源是 ai-service，決定見 `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）；依賴：ordering、catalog、buyer、seller，不依賴 notification（見 `internal/arch/modules.go`）。行為規格的唯一來源是 `backend/docs/modules/procurement.md`。
+買家採購（RFQ）與賣家報價，服務買家與賣家。事件 `procurement.*` 由 notification 訂閱。來源是 ai-service，決定見 `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）；依賴：ordering、catalog、buyer、seller、media，不依賴 notification（見 `internal/arch/modules.go`）。行為規格的唯一來源是 `backend/docs/modules/procurement.md`。
 
 ## 擁有的資料
 
-schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 的 `modules()`。20 張業務表：
+schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 的 `modules()`。21 張業務表：
 
-- 需求：`requests`、`request_revisions`、`conversations`、`turns`。
+- 需求：`requests`、`request_revisions`、`conversations`、`turns`、`request_reference_images`。
 - 候選：`candidate_sets`、`candidates`。
 - 詢價：`rfq_publication_approvals` 與 `_recipients`、`rfq_publications`、`_invites`。
 - 賣家回價與接受：`seller_responses`、`seller_response_versions`、`_drafts`、`buyer_shortlist_entries`、`buyer_quote_acceptances`。
@@ -26,7 +26,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名、事件與錯誤。
 - `internal/model` 放對外型別；`internal/store` 是 sqlc 查詢套件（repository 一律 `store.New(db.Conn(ctx))`）；`internal/resolver` 把用詞對到分類樹；`internal/candidate` 決定誰能成為候選、翻頁收集；`internal/retention` 處理買家關閉（規格 §8）；`internal/run` 是 run 帳本（送出與配額、守衛的狀態轉換與事件、取消、對帳、保留期清除、共用 LISTEN）；
-- `slots`（欄位驗證；讀版本欄位用 `Load`）、`planner`（問題與 act 優先序）、`reply` 加 `text`（代碼換語系文字，無 LLM 敘述）、`extract`、`turn`（TURN、回答、`ResumeRun`、不經 run 的回答與倒回，見 `internal/turn/AGENTS.md`）、`search`（CANDIDATE_SEARCH executor 與 `StartCandidateSearch`，§4）、`snapshot`（`GetRuntimeSnapshot`）、`quote`（回價比較與接受，§10）、`sellerside`。
+- `slots`（欄位驗證；讀版本欄位用 `Load`）、`planner`（問題與 act 優先序）、`reply` 加 `text`（代碼換語系文字，無 LLM 敘述）、`extract`、`turn`（TURN、回答、`ResumeRun`、不經 run 的回答與倒回，見 `internal/turn/AGENTS.md`）、`search`（CANDIDATE_SEARCH executor 與 `StartCandidateSearch`，§4）、`snapshot`（`GetRuntimeSnapshot`）、`quote`（回價比較與接受，§10）、`sellerside`、`refimage`（參考圖）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；增加子領域時同步修改。各子領域在自己套件宣告最小的 `Deps`，由根套件逐欄組裝。
 
 ## 不變量

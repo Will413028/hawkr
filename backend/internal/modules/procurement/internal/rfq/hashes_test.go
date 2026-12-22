@@ -64,6 +64,9 @@ func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 		"revision unit": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
 			r.Unit = ptr("SET")
 		},
+		"revision images": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
+			r.ReferenceImageIds = []uuid.UUID{uuid.NewV7()}
+		},
 		"revision spec": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
 			r.Spec = nil
 		},

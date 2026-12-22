@@ -272,7 +272,7 @@ test("submitAnswer 接受 skip:true，request body 帶上 skip 欄位（與 opti
 
 test("submitAnswer 的 skip:true 繞過『沒有文字就不送』的空字串 guard，樂觀泡泡顯示「略過」", () => {
 	assert.match(hook, /answer\.skip\s*\?\s*"略過"/);
-	assert.match(hook, /if \(!buyerText\) return;/);
+	assert.match(hook, /if \(!buyerText && !answer\.referenceImages\) return;/);
 });
 
 test("executeRfqPublication 打 ExecuteRfqPublication 而不是 preview，請求由核准與命令組出", () => {

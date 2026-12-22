@@ -63,6 +63,7 @@ type SellerResponsePage struct {
 type QuoteCheckout struct {
 	StoreID          int64
 	Item, Spec       string
+	ReferenceImages  []ReferenceImage
 	Quantity         int32
 	Unit             string
 	Currency         string

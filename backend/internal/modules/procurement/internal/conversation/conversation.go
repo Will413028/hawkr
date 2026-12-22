@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -34,6 +35,7 @@ type Service struct {
 	DB        *db.DB
 	Now       func() time.Time
 	Canceller run.Canceller
+	Media     refimage.Media
 }
 
 type token struct {
@@ -157,7 +159,7 @@ func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error 
 		if n != 1 {
 			return fmt.Errorf("conversation：刪除對話 %s 影響 %d 列", id, n)
 		}
-		return nil
+		return refimage.DeleteOfRequest(ctx, q, s.Media, conv.RequestID, s.Now())
 	})
 }
 

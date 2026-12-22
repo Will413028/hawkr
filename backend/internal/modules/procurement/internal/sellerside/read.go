@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
@@ -80,6 +81,7 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 			return err
 		}
 		now := s.Now()
+		images := make([][]model.ReferenceImage, 0, len(rows))
 		for _, r := range rows {
 			v, err := newView(r.ProcurementRfqPublication, r.ProcurementRfqPublicationApproval, r.ProcurementRequestRevision)
 			if err != nil {
@@ -90,6 +92,7 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 				return err
 			}
 			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload}
+			images = append(images, item.Payload.ReferenceImages)
 			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
 			if st, ok := byPublication[v.pub.ID]; ok {
 				facts.Declined = st.WriteClosedAt != nil
@@ -101,6 +104,9 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 			}
 			item.WriteClosedReason = facts.cause()
 			out.Items = append(out.Items, item)
+		}
+		if err := refimage.Fill(ctx, q, images...); err != nil {
+			return err
 		}
 		if more {
 			last := rows[len(rows)-1].ProcurementRfqPublication
@@ -126,6 +132,9 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 			return err
 		}
 		out = model.SellerPublicationDetail{Summary: v.summary(), Payload: v.payload}
+		if err := refimage.Fill(ctx, q, out.Payload.ReferenceImages); err != nil {
+			return err
+		}
 		active, err := q.HasActiveAcceptance(ctx, v.pub.RequestID)
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", v.pub.RequestID, err)

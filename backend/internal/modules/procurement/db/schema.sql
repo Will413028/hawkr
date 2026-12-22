@@ -33,6 +33,7 @@ CREATE TABLE procurement.request_revisions (
     locality TEXT,
     delivery_date DATE,
     spec TEXT,
+    reference_image_ids UUID[] NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT request_revisions_no_check CHECK (revision_no >= 1),
     CONSTRAINT request_revisions_status_check CHECK (status IN ('ACTIVE', 'SUPERSEDED')),
@@ -48,6 +49,7 @@ CREATE TABLE procurement.request_revisions (
     CONSTRAINT request_revisions_resolution_label_check CHECK (char_length(item_resolution_label) >= 1 AND char_length(item_resolution_label) <= 200 AND item_resolution_label !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_unit_check CHECK (unit IN ('PIECE', 'SET', 'BOX', 'PACK', 'PAIR', 'KILOGRAM', 'METER')),
     CONSTRAINT request_revisions_spec_check CHECK (char_length(spec) >= 1 AND char_length(spec) <= 500 AND spec !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT request_revisions_reference_images_check CHECK (cardinality(reference_image_ids) <= 3),
     CONSTRAINT request_revisions_destination_check CHECK (
         (region_code IS NULL) = (administrative_area IS NULL)
         AND (region_code IS NULL) = (locality IS NULL)
@@ -61,6 +63,21 @@ CREATE TABLE procurement.request_revisions (
 );
 CREATE UNIQUE INDEX request_revisions_no ON procurement.request_revisions (request_id, revision_no);
 CREATE UNIQUE INDEX request_revisions_active ON procurement.request_revisions (request_id) WHERE status = 'ACTIVE';
+
+CREATE TABLE procurement.request_reference_images (
+    id UUID PRIMARY KEY,
+    request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL,
+    object_key TEXT NOT NULL,
+    upload_digest BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    deleted_at TIMESTAMPTZ,
+    CONSTRAINT request_reference_images_asset_check CHECK (asset_id <> '00000000-0000-0000-0000-000000000000'),
+    CONSTRAINT request_reference_images_key_check CHECK (object_key <> ''),
+    CONSTRAINT request_reference_images_digest_check CHECK (octet_length(upload_digest) = 32)
+);
+CREATE INDEX request_reference_images_request ON procurement.request_reference_images (request_id);
+CREATE UNIQUE INDEX request_reference_images_asset ON procurement.request_reference_images (asset_id);
 
 CREATE TABLE procurement.conversations (
     id UUID PRIMARY KEY,

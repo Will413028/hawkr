@@ -72,6 +72,8 @@ const SLOT_LABELS: Record<keyof ProcurementSlots, string> = {
 	quantity: "數量",
 	unit: "單位",
 	spec: messagesFor(defaultLocale).procurementAssistant.specLabel,
+	referenceImages:
+		messagesFor(defaultLocale).procurementAssistant.referenceImagesLabel,
 	budgetPerUnit: "單價預算",
 	deliveryArea:
 		messagesFor(defaultLocale).procurementAssistant.deliveryAreaLabel,

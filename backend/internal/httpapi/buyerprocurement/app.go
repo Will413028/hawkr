@@ -43,6 +43,7 @@ type Module interface {
 	DeleteShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
 	PreviewQuoteCheckout(ctx context.Context, in procurement.PreviewQuoteCheckoutInput) (procurement.QuoteCheckout, error)
 	AcceptSellerQuote(ctx context.Context, in procurement.AcceptSellerQuoteInput) (procurement.QuoteAcceptance, error)
+	ReferenceImages(ctx context.Context, buyerID int64, ids []uuid.UUID) ([]procurement.ReferenceImage, error)
 }
 
 type StoreCards interface {
@@ -82,6 +83,10 @@ var (
 		"DeliveryArea.region_code": "delivery_area.region_code", "DeliveryArea.administrative_area": "delivery_area.administrative_area",
 		"DeliveryArea.locality": "delivery_area.locality",
 		"client_request_id":     "client_request_id",
+		"reference_images":      "reference_images", "reference_images.images": "reference_images.images",
+		"reference_images.images[]":                    "reference_images.images[]",
+		"reference_images.images[].reference_image_id": "reference_images.images[].reference_image_id",
+		"reference_images.images[].staged_token":       "reference_images.images[].staged_token",
 	}
 	rewindPaths = rpc.FieldPaths{"SlotKey": "slot_key", "client_request_id": "client_request_id"}
 )
@@ -142,6 +147,9 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 		out, err := eventToProto(e)
 		if err != nil {
 			h.log.ErrorContext(ctx, "procurement：run 事件無法轉成回應", "run_id", runID, "cursor", e.Cursor, "error", err)
+			return err
+		}
+		if err := h.fillReferenceImages(ctx, buyerID, out.GetTurnResult().GetSlots()); err != nil {
 			return err
 		}
 		return stream.Send(out)
@@ -298,14 +306,23 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 	if a := msg.GetDeliveryArea(); a != nil {
 		area = &procurement.DeliveryArea{RegionCode: a.GetRegionCode(), AdministrativeArea: a.GetAdministrativeArea(), Locality: a.GetLocality()}
 	}
+	images, err := referenceImageInputs(msg.GetReferenceImages())
+	if err != nil {
+		return nil, err
+	}
+	account, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
 	raw, err := h.m.SubmitAnswer(ctx, procurement.SubmitAnswerInput{
 		BuyerID: buyerID, RequestID: requestID, Slot: slot, OptionID: msg.GetOptionId(), FreeText: msg.GetFreeText(),
 		UnitOptionID: msg.GetUnitOptionId(), Skip: msg.GetSkip(), DeliveryArea: area, ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.LocaleFrom(ctx),
+		ReferenceImages: images, UploaderID: account.ID,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, answerPaths)
 	}
-	result, err := turnResultToProto(raw)
+	result, err := h.turnResult(ctx, buyerID, raw)
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +357,7 @@ func (h *App) Rewind(ctx context.Context, req *connect.Request[pb.RewindRequest]
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, rewindPaths)
 	}
-	result, err := turnResultToProto(raw)
+	result, err := h.turnResult(ctx, buyerID, raw)
 	if err != nil {
 		return nil, err
 	}

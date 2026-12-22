@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -39,6 +40,7 @@ type moduleEventWiring struct {
 	Delegation   *delegation.Module
 	Moderation   *moderation.Retention
 	Notification *notification.Module
+	Media        procurement.MediaAssets
 }
 
 type appEventWiring struct {
@@ -93,6 +95,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	if w.Notification == nil {
 		return errors.New("app: missing required event dependency Notification")
 	}
+	if w.Media == nil {
+		return errors.New("app: missing required event dependency Media")
+	}
 	if w.Buyer == nil {
 		return errors.New("app: missing required event dependency Buyer")
 	}
@@ -139,7 +144,7 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
-	subscribeProcurement(w.Bus, w.DB, w.Logger)
+	subscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)
 	subscribeModeration(w.Bus, w.Moderation)

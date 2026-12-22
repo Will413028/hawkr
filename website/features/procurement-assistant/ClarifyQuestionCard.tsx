@@ -14,8 +14,10 @@ import { taipeiParts } from "@/lib/date/taipei";
 import { answerMaxLength, validateFreeTextAnswer } from "./answer-validation";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import HawkrAgentMark from "./HawkrAgentMark";
+import ReferenceImagesField from "./ReferenceImagesField";
 import { questionHasUnitOptions } from "./session-logic";
 import type { ClarifyQuestion, DeliveryArea } from "./types";
+import type { ReferenceImageDraft } from "./useReferenceImageDraft";
 
 interface ClarifyQuestionCardProps {
 	question: ClarifyQuestion;
@@ -29,6 +31,8 @@ interface ClarifyQuestionCardProps {
 	onSubmitFreeText?: (freeText: string) => void;
 
 	onSkip?: (payload: { slotKey: string; skip: true }) => void;
+
+	referenceImages?: ReferenceImageDraft;
 
 	onPickUnit?: (payload: {
 		slotKey: string;
@@ -110,6 +114,7 @@ function ClarifyQuestionForm({
 	onPick,
 	onSubmitFreeText,
 	onSkip,
+	referenceImages,
 	onPickUnit,
 	onSubmitItemOther,
 	onPickArea,
@@ -139,8 +144,14 @@ function ClarifyQuestionForm({
 	const isAddressQuestion = question.slotKey === ADDRESS_SLOT_KEY;
 	const dateInputId = `clarify-free-text-${question.slotKey}`;
 	const [fieldFocused, setFieldFocused] = React.useState(false);
+	const images = question.slotKey === "spec" ? referenceImages : undefined;
+	const canSubmitImagesOnly =
+		Boolean(images?.changed) && !freeText.trim() && Boolean(onSkip);
 	const canSubmitFreeText =
-		question.allowFreeText && Boolean(freeText.trim()) && !pending;
+		question.allowFreeText &&
+		(Boolean(freeText.trim()) || canSubmitImagesOnly) &&
+		!images?.uploading &&
+		!pending;
 
 	const [showItemOtherForm, setShowItemOtherForm] = React.useState(false);
 	const [itemOtherDescription, setItemOtherDescription] = React.useState("");
@@ -199,7 +210,11 @@ function ClarifyQuestionForm({
 	const submitFreeText = () => {
 		if (isCompoundQuantity) return;
 		const answer = freeText.trim();
-		if (!answer || !canSubmitFreeText || !onSubmitFreeText) return;
+		if (!canSubmitFreeText || !onSubmitFreeText) return;
+		if (!answer) {
+			onSkip?.({ slotKey: question.slotKey, skip: true });
+			return;
+		}
 		const validationError = validateFreeTextAnswer(question.slotKey, answer);
 		if (validationError) {
 			setFreeTextError(validationError);
@@ -558,12 +573,21 @@ function ClarifyQuestionForm({
 							</fieldset>
 						) : null}
 
+						{images ? (
+							<ReferenceImagesField
+								value={images.images}
+								onChange={images.setImages}
+								onUploadingChange={images.setUploading}
+								disabled={pending}
+							/>
+						) : null}
+
 						{onSkip ? (
 							<footer className="hawkr-agent-question-card__footer">
 								<span>這題之後也可以再補充</span>
 								<button
 									type="button"
-									disabled={pending}
+									disabled={pending || images?.uploading}
 									onClick={() =>
 										onSkip({ slotKey: question.slotKey, skip: true })
 									}

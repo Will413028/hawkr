@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -24,6 +25,7 @@ type Direct struct {
 
 	Resolver Resolver
 	Now      func() time.Time
+	Media    refimage.Media
 }
 
 type commandKey struct {
@@ -47,6 +49,7 @@ type command struct {
 	expected        uuid.UUID
 	key             commandKey
 	history         bool
+	images          *[]ReferenceImageInput
 	compute         func(context.Context, *store.Queries, directState) (decision, uuid.UUID, error)
 }
 
@@ -61,7 +64,8 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 	}
 	c := command{
 		buyer: in.BuyerID, request: in.RequestID, clientRequestID: in.ClientRequestID, expected: in.ExpectedRevisionID,
-		key: commandKey{request: in.RequestID, source: sourceAnswer, message: plan.message, expected: in.ExpectedRevisionID, slot: plan.slot},
+		key:    commandKey{request: in.RequestID, source: sourceAnswer, message: plan.message, expected: in.ExpectedRevisionID, slot: plan.slot},
+		images: in.ReferenceImages,
 	}
 	if out, ok, err := d.replay(ctx, store.New(d.DB.Conn(ctx)), c); err != nil || ok {
 		return out, err
@@ -73,7 +77,15 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 		}
 	}
 	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
-		dec, err := answerDecision(in.Locale, d.Now(), st.prior, plan, res)
+		p := plan
+		if in.ReferenceImages != nil {
+			ids, err := d.attach(ctx, q, in)
+			if err != nil {
+				return decision{}, uuid.UUID{}, err
+			}
+			p.imageIDs = &ids
+		}
+		dec, err := answerDecision(in.Locale, d.Now(), st.prior, p, res)
 		return dec, st.active.ID, err
 	}
 	return d.execute(ctx, c, sourceAnswer, plan.message)
@@ -159,6 +171,11 @@ func (d Direct) sameCommand(ctx context.Context, q *store.Queries, t store.Procu
 	}
 	if result.RevisionNo < 2 || !hasRevision(revs, result.RevisionNo-1, k.expected) {
 		return false, nil
+	}
+	if k.source == sourceAnswer && k.slot == slots.Spec {
+		if same, err := sameImages(ctx, q, c.images, revs, k.expected, result.ReferenceImageIds); err != nil || !same {
+			return false, err
+		}
 	}
 	return t.CommandSlot != nil && *t.CommandSlot == string(k.slot), nil
 }

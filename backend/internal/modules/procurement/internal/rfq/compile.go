@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 )
@@ -53,7 +54,7 @@ func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.Procure
 		return model.SellerFacing{}, "", fmt.Errorf("rfq：核准 %s 的需求版本沒有單位", a.ID)
 	}
 	payload := model.SellerFacing{
-		Item: deref(rev.Item), ItemLabel: deref(rev.ItemResolutionLabel), Quantity: rev.Quantity, Unit: rev.Unit, Spec: deref(rev.Spec), ExactMatchRequired: a.ExactMatchRequired,
+		Item: deref(rev.Item), ItemLabel: deref(rev.ItemResolutionLabel), Quantity: rev.Quantity, Unit: rev.Unit, Spec: deref(rev.Spec), ReferenceImages: refimage.Of(rev.ReferenceImageIds), ExactMatchRequired: a.ExactMatchRequired,
 		DeliveryArea: model.DeliveryArea{RegionCode: deref(rev.RegionCode), AdministrativeArea: deref(rev.AdministrativeArea), Locality: deref(rev.Locality)}, DeliveryDate: rev.DeliveryDate, ResponseDate: a.ResponseDeadline, BuyerNote: a.BuyerNote,
 		Currency: a.Currency, LowerBoundAmount: a.RangeLowerAmount, UpperBoundAmount: a.RangeUpperAmount,
 	}
@@ -92,7 +93,7 @@ func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []int64) 
 
 func sellerInput(schemaVersion string, p model.SellerFacing) rfqhash.SellerFacingInput {
 	return rfqhash.SellerFacingInput{
-		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Spec: p.Spec, Quantity: p.Quantity, Unit: p.Unit, ExactMatchRequired: p.ExactMatchRequired,
+		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Spec: p.Spec, ReferenceImageIDs: refimage.IDs(p.ReferenceImages), Quantity: p.Quantity, Unit: p.Unit, ExactMatchRequired: p.ExactMatchRequired,
 		DeliveryArea: rfqhash.DeliveryArea(p.DeliveryArea), DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(&p.ResponseDate), BuyerNote: p.BuyerNote,
 		Range: rfqhash.SellerRange{Currency: p.Currency, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
 	}

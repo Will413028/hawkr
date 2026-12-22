@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -45,7 +46,8 @@ func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.Q
 		v := j.version
 		out = model.QuoteCheckout{
 			StoreID: j.response.StoreID, Item: *published.Item, Quantity: v.OfferedQuantity, Unit: *published.Unit,
-			Currency: v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TaxAmount: v.TaxAmount, TotalAmount: v.TotalAmount,
+			ReferenceImages: refimage.Of(j.published.ReferenceImageIds),
+			Currency:        v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TaxAmount: v.TaxAmount, TotalAmount: v.TotalAmount,
 			HandlingDays: v.HandlingDays, ValidUntil: v.ValidUntil, Acceptability: j.acceptability, SellerFacingHash: j.sellerHash, Version: v.Version,
 			DeliveryArea: model.DeliveryArea{
 				RegionCode: published.Destination.RegionCode, AdministrativeArea: published.Destination.AdministrativeArea, Locality: published.Destination.Locality,
@@ -54,7 +56,7 @@ func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.Q
 		if published.Spec != nil {
 			out.Spec = *published.Spec
 		}
-		return nil
+		return refimage.Fill(ctx, store.New(s.DB.Conn(ctx)), out.ReferenceImages)
 	})
 	if err != nil {
 		return model.QuoteCheckout{}, err

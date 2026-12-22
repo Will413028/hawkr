@@ -23,6 +23,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -126,7 +127,7 @@ func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcure
 	lq := &lateQueue{}
 	m := procurement.New(procurement.Deps{
 		DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewModel(l, "stub", llm.Gemini), Taxonomy: taxonomy{},
-		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(),
+		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Media: media.NewFake(),
 	})
 	workers := river.NewWorkers()
 	m.AddWorkers(workers)

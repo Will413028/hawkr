@@ -1,0 +1,64 @@
+package buyerprocurement
+
+import (
+	"context"
+	"fmt"
+
+	"uuid"
+
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+)
+
+func (h *App) fillReferenceImages(ctx context.Context, buyerID int64, slots *pb.Slots) error {
+	if len(slots.GetReferenceImages()) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(slots.ReferenceImages))
+	for i, image := range slots.ReferenceImages {
+		id, err := uuid.Parse(image.GetReferenceImageId())
+		if err != nil {
+			return fmt.Errorf("buyerprocurement：參考圖 ID %q 不合法：%w", image.GetReferenceImageId(), err)
+		}
+		ids[i] = id
+	}
+	refs, err := h.m.ReferenceImages(ctx, buyerID, ids)
+	if err != nil {
+		return err
+	}
+	slots.ReferenceImages = procurementwire.ReferenceImages(refs, h.images)
+	return nil
+}
+
+func (h *App) turnResult(ctx context.Context, buyerID int64, raw []byte) (*pb.TurnResult, error) {
+	out, err := turnResultToProto(raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.fillReferenceImages(ctx, buyerID, out.GetSlots()); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func referenceImageInputs(list *pb.ReferenceImageList) (*[]procurement.ReferenceImageInput, error) {
+	if list == nil {
+		return nil, nil
+	}
+	out := make([]procurement.ReferenceImageInput, len(list.GetImages()))
+	for i, image := range list.GetImages() {
+		switch source := image.GetSource().(type) {
+		case *pb.ReferenceImageInput_ReferenceImageId:
+			id, err := rpc.ParseUUID(fmt.Sprintf("reference_images.images[%d].reference_image_id", i), source.ReferenceImageId)
+			if err != nil {
+				return nil, err
+			}
+			out[i].ID = id
+		case *pb.ReferenceImageInput_StagedToken:
+			out[i].StagedToken = source.StagedToken
+		}
+	}
+	return &out, nil
+}

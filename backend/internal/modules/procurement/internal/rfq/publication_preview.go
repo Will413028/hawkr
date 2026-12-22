@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -192,6 +193,9 @@ func replayApproval(ctx context.Context, q *store.Queries, in PreviewPublication
 	if !slices.Equal(stores, c.storeIDs) {
 		return model.PublicationPreview{}, idempotencyMismatch()
 	}
+	if err := refimage.Fill(ctx, q, c.payload.ReferenceImages); err != nil {
+		return model.PublicationPreview{}, err
+	}
 	return approvalPreviewOf(a, c), nil
 }
 
@@ -205,6 +209,9 @@ func deadlineOf(in *time.Time, at time.Time) time.Time {
 func previewOfApproval(ctx context.Context, q *store.Queries, buyerID int64, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {
 	c, err := compile(ctx, q, buyerID, a)
 	if err != nil {
+		return model.PublicationPreview{}, err
+	}
+	if err := refimage.Fill(ctx, q, c.payload.ReferenceImages); err != nil {
 		return model.PublicationPreview{}, err
 	}
 	return approvalPreviewOf(a, c), nil

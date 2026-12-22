@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import * as React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
+import ReferenceImagesField, {
+	type ReferenceImageUpload,
+} from "./ReferenceImagesField";
+import { type AttachedImage, referenceImagesToProto } from "./reference-images";
+
+function image(n: number): AttachedImage {
+	return {
+		key: `img-${n}`,
+		referenceImageId: `img-${n}`,
+		url: `https://media.example.com/i/thumb/${n}`,
+	};
+}
+
+function mount(value: AttachedImage[], upload?: ReferenceImageUpload) {
+	const onChange = vi.fn<(next: AttachedImage[]) => void>();
+	const view = render(
+		React.createElement(NextIntlClientProvider, {
+			locale: "zh-TW",
+			messages,
+			children: React.createElement(ReferenceImagesField, {
+				value,
+				onChange,
+				upload,
+			}),
+		}),
+	);
+	const pick = (input: Element) =>
+		fireEvent.change(input, {
+			target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+		});
+	const inputs = () => view.container.querySelectorAll('input[type="file"]');
+	return { onChange, pick, inputs };
+}
+
+afterEach(cleanup);
+
+describe("參考圖欄位", () => {
+	it("滿 3 張就沒有新增格，不到 3 張才有", () => {
+		mount([image(1), image(2), image(3)]);
+		expect(screen.queryByRole("button", { name: /新增參考圖/ })).toBeNull();
+		expect(screen.getByRole("button", { name: /參考圖 3/ })).toBeTruthy();
+		cleanup();
+		mount([image(1), image(2)]);
+		expect(screen.getByRole("button", { name: /新增參考圖/ })).toBeTruthy();
+	});
+
+	it("移除只拿掉那一張，其餘順序不變", () => {
+		const { onChange } = mount([image(1), image(2), image(3)]);
+		fireEvent.click(screen.getAllByRole("button", { name: "移除" })[1]);
+		expect(onChange).toHaveBeenCalledWith([image(1), image(3)]);
+	});
+
+	it("上傳成功加在最後，送出時帶暫存 token", async () => {
+		const upload = vi.fn<ReferenceImageUpload>(async () => ({
+			stagedToken: "tok",
+			previewUrl: "https://media.example.com/preview",
+		}));
+		const { onChange, pick, inputs } = mount([image(1)], upload);
+		pick(inputs()[1]);
+		await waitFor(() => expect(onChange).toHaveBeenCalled());
+		const next = onChange.mock.calls[0][0];
+		expect(
+			referenceImagesToProto(next).images.map((item) => item.source),
+		).toEqual([
+			{ case: "referenceImageId", value: "img-1" },
+			{ case: "stagedToken", value: "tok" },
+		]);
+	});
+
+	it("上傳失敗顯示錯誤，已附的圖不動", async () => {
+		const upload = vi.fn<ReferenceImageUpload>(async () => {
+			throw new Error("檔案太大");
+		});
+		const { onChange, pick, inputs } = mount([image(1)], upload);
+		pick(inputs()[1]);
+		expect((await screen.findByRole("alert")).textContent).toBe("檔案太大");
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("沒有網址的圖顯示買家已移除", () => {
+		mount([{ key: "gone", referenceImageId: "gone" }]);
+		expect(screen.getByText("買家已移除")).toBeTruthy();
+	});
+});

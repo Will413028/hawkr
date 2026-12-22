@@ -3,23 +3,27 @@ package retention
 import (
 	"context"
 	"fmt"
+	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 type Service struct {
-	db *db.DB
+	db    *db.DB
+	media refimage.Media
+	now   func() time.Time
 }
 
-func New(d *db.DB) *Service {
-	return &Service{db: d}
+func New(d *db.DB, m refimage.Media, now func() time.Time) *Service {
+	return &Service{db: d, media: m, now: now}
 }
 
 type step struct {
 	name   string
 	tables []string
-	run    func(ctx context.Context, q *store.Queries, buyerID int64) (int64, error)
+	run    func(ctx context.Context, s *Service, q *store.Queries, buyerID int64) (int64, error)
 }
 
 var exempt = map[string]string{
@@ -27,26 +31,29 @@ var exempt = map[string]string{
 }
 
 var steps = []step{
-	{"run", []string{"agent_runs"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"run", []string{"agent_runs"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerRuns(ctx, b)
 	}},
-	{"修訂與需求的鎖", nil, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"修訂與需求的鎖", nil, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		if _, err := q.LockBuyerRevisions(ctx, &b); err != nil {
 			return 0, err
 		}
 		_, err := q.LockBuyerRequests(ctx, &b)
 		return 0, err
 	}},
-	{"對話", []string{"conversations"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"對話", []string{"conversations"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerConversations(ctx, b)
 	}},
-	{"報價清單", nil, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"參考圖", []string{"request_reference_images"}, func(ctx context.Context, s *Service, q *store.Queries, b int64) (int64, error) {
+		return refimage.DeleteOfBuyer(ctx, q, s.media, b, s.now())
+	}},
+	{"報價清單", nil, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerShortlists(ctx, &b)
 	}},
-	{"未發布的需求", []string{"requests"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"未發布的需求", []string{"requests"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteUnpublishedBuyerRequests(ctx, &b)
 	}},
-	{"候選集", []string{"candidate_sets"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"候選集", []string{"candidate_sets"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		n, err := q.DeleteBuyerCandidateSets(ctx, b)
 		if err != nil {
 			return 0, err
@@ -54,19 +61,19 @@ var steps = []step{
 		m, err := q.AnonymizeBuyerCandidateSets(ctx, &b)
 		return n + m, err
 	}},
-	{"核准", []string{"rfq_publication_approvals"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"核准", []string{"rfq_publication_approvals"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.AnonymizeBuyerApprovals(ctx, &b)
 	}},
-	{"發布", []string{"rfq_publications"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"發布", []string{"rfq_publications"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.AnonymizeBuyerPublications(ctx, &b)
 	}},
-	{"接受單", []string{"buyer_quote_acceptances"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"接受單", []string{"buyer_quote_acceptances"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.AnonymizeBuyerAcceptances(ctx, &b)
 	}},
-	{"已發布的需求", []string{"requests"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"已發布的需求", []string{"requests"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.AnonymizeBuyerRequests(ctx, &b)
 	}},
-	{"額度", []string{"usage"}, func(ctx context.Context, q *store.Queries, b int64) (int64, error) {
+	{"額度", []string{"usage"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerUsage(ctx, b)
 	}},
 }
@@ -87,7 +94,7 @@ func Covered() map[string]string {
 func (s *Service) OnBuyerDeleted(ctx context.Context, buyerID int64) error {
 	q := store.New(s.db.Conn(ctx))
 	for _, st := range steps {
-		if _, err := st.run(ctx, q, buyerID); err != nil {
+		if _, err := st.run(ctx, s, q, buyerID); err != nil {
 			return fmt.Errorf("retention：清除買家 %d 的%s：%w", buyerID, st.name, err)
 		}
 	}

@@ -51,6 +51,19 @@ type quoteWorld struct {
 	revisionID  uuid.UUID
 	publication procurement.Publication
 	unit        string
+	media       *gatedMedia
+}
+
+type gatedMedia struct {
+	*media.Fake
+	beforeConfirm func()
+}
+
+func (m *gatedMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
+	if m.beforeConfirm != nil {
+		m.beforeConfirm()
+	}
+	return m.Fake.Confirm(ctx, u, token, want)
 }
 
 type quoteTerms struct {
@@ -67,6 +80,11 @@ func newQuoteWorld(t *testing.T) *quoteWorld {
 
 func newQuoteWorldSelling(t *testing.T, unit string) *quoteWorld {
 	t.Helper()
+	return buildQuoteWorld(t, unit)
+}
+
+func buildQuoteWorld(t *testing.T, unit string, images ...string) *quoteWorld {
+	t.Helper()
 	ctx := context.Background()
 	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	t.Cleanup(func() {
@@ -79,7 +97,7 @@ func newQuoteWorldSelling(t *testing.T, unit string) *quoteWorld {
 	})
 	m := assembleQuoteModules(t, ctx, d)
 	now := time.Now().UTC()
-	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: unit}
+	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: unit, media: m.media}
 
 	buyerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-buyer")
 	profile, err := m.buyers.Profile(ctx, buyerAccount)
@@ -89,11 +107,11 @@ func newQuoteWorldSelling(t *testing.T, unit string) *quoteWorld {
 	w.storeID, err = sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, now, "報價測試店")
 	w.must(err)
 
-	w.publish()
+	w.publish(images...)
 	return w
 }
 
-func (w *quoteWorld) publish() {
+func (w *quoteWorld) publish(images ...string) {
 	w.t.Helper()
 	ctx, now := w.ctx, w.now
 	set, candidate := uuid.NewV7(), uuid.NewV7()
@@ -101,6 +119,10 @@ func (w *quoteWorld) publish() {
 	w.exec(`INSERT INTO procurement.conversations (id, buyer_id, request_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), w.buyerID, w.requestID, now)
 	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, created_at)
 		VALUES ($1, $2, 1, 'ACTIVE', '帆布袋', 3, $4, 'TW', '63000', '63000020', $3)`, w.revisionID, w.requestID, now, w.unit)
+	if len(images) > 0 {
+		w.must(w.attach(uploads(images...)...))
+		w.must(w.d.Pool().QueryRow(ctx, `SELECT id FROM procurement.request_revisions WHERE request_id = $1 AND status = 'ACTIVE'`, w.requestID).Scan(&w.revisionID))
+	}
 	w.exec(`INSERT INTO procurement.candidate_sets (id, request_id, request_revision_id, buyer_id, created_at) VALUES ($1, $2, $3, $4, $5)`, set, w.requestID, w.revisionID, w.buyerID, now)
 	w.exec(`INSERT INTO procurement.candidates (id, candidate_set_id, store_id, source_id, rank, created_at) VALUES ($1, $2, $3, 'p', 0, $4)`, candidate, set, w.storeID, now)
 	w.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
@@ -522,6 +544,7 @@ type quoteModules struct {
 	sellers     *seller.Module
 	ordering    *ordering.Module
 	procurement *procurement.Module
+	media       *gatedMedia
 }
 
 func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModules {
@@ -537,6 +560,7 @@ func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModu
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	subscribeBuyerLifecycle(bus, buyers)
 	med := media.NewFake()
+	attachments := &gatedMedia{Fake: media.NewFake()}
 	measureLookup := &sellerMeasureLookup{}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
@@ -571,10 +595,10 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	workspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, bus, logger))
+	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger))
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, d, logger)
-	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule}
+	subscribeProcurement(bus, d, media.NewFake(), logger)
+	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments}
 }
 
 func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {

@@ -45,6 +45,7 @@ import {
 	stepFromProto,
 	turnResultFromProto,
 } from "./proto-map";
+import { type AttachedImage, referenceImagesToProto } from "./reference-images";
 import {
 	pricePreviewFromProto,
 	type RfqCommandResult,
@@ -1086,6 +1087,7 @@ export function useProcurementSession(
 			deliveryArea?: DeliveryArea;
 			addressLabel?: string;
 			keepResults?: boolean;
+			referenceImages?: AttachedImage[];
 		}) => {
 			const current = stateRef.current;
 			if (!current.requestId || !current.revisionId || current.pendingTurn)
@@ -1114,7 +1116,7 @@ export function useProcurementSession(
 						answer.optionLabel ??
 						answer.freeText ??
 						"");
-			if (!buyerText) return;
+			if (!buyerText && !answer.referenceImages) return;
 			const clientRequestId = crypto.randomUUID();
 			sessionGenerationGuard.invalidate();
 			setRestoring(false);
@@ -1127,15 +1129,17 @@ export function useProcurementSession(
 				operationGuard.isCurrent(operation)
 					? {
 							...s,
-							turns: [
-								...s.turns,
-								{
-									id: clientRequestId,
-									role: "buyer",
-									text: buyerText,
-									createdAt: Date.now(),
-								},
-							],
+							turns: buyerText
+								? [
+										...s.turns,
+										{
+											id: clientRequestId,
+											role: "buyer",
+											text: buyerText,
+											createdAt: Date.now(),
+										},
+									]
+								: s.turns,
 							justCompletedTurnId: null,
 							pendingTurn: true,
 							error: null,
@@ -1218,6 +1222,9 @@ export function useProcurementSession(
 						unitOptionId: answer.unitOptionId ?? "",
 						skip: answer.skip ?? false,
 						deliveryArea: answer.deliveryArea,
+						referenceImages:
+							answer.referenceImages &&
+							referenceImagesToProto(answer.referenceImages),
 						expectedRevisionId: current.revisionId,
 						clientRequestId,
 					},
