@@ -110,7 +110,7 @@ func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 	}
 	want, err := rfqhash.SellerFacing(rfqhash.SellerFacingInput{
 		SchemaVersion: rfqhash.SchemaV2, Item: "外套", Quantity: ptr(int32(3)), Unit: ptr("件"), DeliveryArea: rfqhash.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: ptr(epoch.Format(time.DateOnly)),
-		BuyerNote: "請盡快", Range: rfqhash.SellerRange{BasisQuantity: 1, BasisUnit: "件", Currency: "TWD", LowerBoundAmount: 400, UpperBoundAmount: 600},
+		ResponseDeadline: ptr(epoch.AddDate(0, 0, 30).Format(time.DateOnly)), BuyerNote: "請盡快", Range: rfqhash.SellerRange{BasisQuantity: 1, BasisUnit: "件", Currency: "TWD", LowerBoundAmount: 400, UpperBoundAmount: 600},
 	})
 	if err != nil {
 		t.Fatal(err)

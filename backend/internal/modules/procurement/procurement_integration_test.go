@@ -108,7 +108,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), id()
 	n, err = q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
-		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour), ResponseDeadline: epoch.AddDate(0, 0, 30),
 	})
 	rows("InsertApproval", n, err)
 	must("InsertApprovalRecipient", q.InsertApprovalRecipient(ctx, store.InsertApprovalRecipientParams{ApprovalID: c.approval, Position: 0, StoreID: storeID}))

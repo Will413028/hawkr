@@ -416,7 +416,7 @@ func TestPaidQuoteOrderUsesTheQuotedHandlingDaysAndCanShipAndBeCancelledWhenOver
 	var paid, due time.Time
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT paid_at, handling_due_at FROM ordering.orders WHERE order_no = $1`, a.OrderNo).Scan(&paid, &due))
 	var businessDays int
-	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT count(*) FROM bizcalendar.days WHERE NOT holiday AND day > ($1::timestamptz AT TIME ZONE 'Asia/Taipei')::date AND day <= ($2::timestamptz AT TIME ZONE 'Asia/Taipei')::date`, paid, due).Scan(&businessDays))
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT count(*) FROM bizcalendar.days WHERE NOT holiday AND day > ($1::timestamptz AT TIME ZONE 'Asia/Taipei')::date AND day < ($2::timestamptz AT TIME ZONE 'Asia/Taipei')::date`, paid, due).Scan(&businessDays))
 	if businessDays != 3 {
 		t.Fatalf("出貨期限距付款 %d 個營業日，要 3（%s → %s）", businessDays, paid, due)
 	}
