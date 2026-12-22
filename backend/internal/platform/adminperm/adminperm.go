@@ -77,6 +77,9 @@ const (
 	NotificationAnnouncementsCreate        Permission = "notification.announcements.create"
 	NotificationDeliveriesResend           Permission = "notification.deliveries.resend"
 	NotificationUnreachedNotificationsList Permission = "notification.unreached_notifications.list"
+	OrderingOrdersList                     Permission = "ordering.orders.list"
+	OrderingOrdersGet                      Permission = "ordering.orders.get"
+	OrderingRecipientContactsReveal        Permission = "ordering.recipient_contacts.reveal"
 	PaymentAccountsGet                     Permission = "payment.accounts.get"
 	PaymentAccountsRefresh                 Permission = "payment.accounts.refresh"
 	PaymentAccountsRetryCreate             Permission = "payment.accounts.retry_create"
@@ -176,6 +179,7 @@ func Catalog() []Permission {
 		LegacyGatewayForward,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide, ModerationCasesReverse,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
+		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal,
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
 		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentRefundsList, PaymentAnomaliesResolve,
 		ReviewQueueItemsList,

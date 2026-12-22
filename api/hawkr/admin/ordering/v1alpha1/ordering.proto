@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package hawkr.admin.ordering.v1alpha1;
+
+import "google/api/field_behavior.proto";
+import "google/protobuf/timestamp.proto";
+import "google/type/money.proto";
+import "hawkr/admin/payment/v1alpha1/payment.proto";
+import "hawkr/common/v1alpha1/limits.proto";
+import "hawkr/common/v1alpha1/store_card.proto";
+import "hawkr/ordering/v1alpha1/ordering.proto";
+
+service OrderingAdminService {
+  rpc SearchOrders(SearchOrdersRequest) returns (SearchOrdersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc RevealRecipientContact(RevealRecipientContactRequest) returns (RevealRecipientContactResponse);
+}
+
+message AdminOrderListItem {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderSource source = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderBuyer buyer = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.StoreCard store = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_amount = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp placed_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message AdminOrder {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderSource source = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderBuyer buyer = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.StoreCard store = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.ordering.v1alpha1.OrderLine lines = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderAmounts amounts = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderRecipient recipient = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_note = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string shipping_option_name = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 handling_days = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.ordering.v1alpha1.OrderShipment shipments = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderCancellation cancellation = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderTimeline timeline = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum ReturnRequestStatus {
+  RETURN_REQUEST_STATUS_UNSPECIFIED = 0;
+  RETURN_REQUEST_STATUS_REQUESTED = 1;
+  RETURN_REQUEST_STATUS_APPROVED = 2;
+  RETURN_REQUEST_STATUS_SHIPPED_BACK = 3;
+  RETURN_REQUEST_STATUS_RECEIVED = 4;
+  RETURN_REQUEST_STATUS_REJECTED = 5;
+  RETURN_REQUEST_STATUS_WITHDRAWN = 6;
+  RETURN_REQUEST_STATUS_LAPSED = 7;
+}
+
+enum ReturnReason {
+  RETURN_REASON_UNSPECIFIED = 0;
+  RETURN_REASON_DEFECTIVE = 1;
+  RETURN_REASON_WRONG_ITEM = 2;
+  RETURN_REASON_NOT_AS_DESCRIBED = 3;
+  RETURN_REASON_CHANGE_OF_MIND = 4;
+  RETURN_REASON_OTHER = 5;
+}
+
+enum NotReceivedReportStatus {
+  NOT_RECEIVED_REPORT_STATUS_UNSPECIFIED = 0;
+  NOT_RECEIVED_REPORT_STATUS_REPORTED = 1;
+  NOT_RECEIVED_REPORT_STATUS_APPROVED = 2;
+  NOT_RECEIVED_REPORT_STATUS_REJECTED = 3;
+  NOT_RECEIVED_REPORT_STATUS_WITHDRAWN = 4;
+}
+
+message ReturnRequest {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ReturnRequestStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ReturnReason reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string description = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp requested_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp respond_due_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp responded_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reject_reason = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp ship_back_due_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.Carrier return_carrier = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string return_tracking_no = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp shipped_back_at = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp confirm_due_at = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp received_at = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money refund_amount = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string short_refund_reason = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp closed_at = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message NotReceivedReport {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  NotReceivedReportStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason_code = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string description = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp reported_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp respond_due_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp responded_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reject_reason = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp closed_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SearchOrdersRequest {
+  string order_no = 1 [(hawkr.common.v1alpha1.limits).max_runes = 64];
+  string buyer_id = 2;
+  string store_id = 3;
+  repeated hawkr.ordering.v1alpha1.OrderStatus statuses = 4 [(hawkr.common.v1alpha1.limits).max_items = 5];
+  int32 page_size = 5;
+  string page_token = 6;
+}
+
+message SearchOrdersResponse {
+  repeated AdminOrderListItem orders = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string next_page_token = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message GetOrderResponse {
+  AdminOrder order = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated ReturnRequest return_requests = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated NotReceivedReport not_received_reports = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.admin.payment.v1alpha1.PaymentRefund refunds = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.admin.payment.v1alpha1.PaymentMovement movements = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RevealRecipientContactRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message RevealRecipientContactResponse {
+  hawkr.ordering.v1alpha1.OrderRecipient recipient = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

@@ -86,13 +86,17 @@ func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, resourceI
 		st, err = m.operableStore(ctx, c.Session.Target.StoreID)
 	}
 	if err != nil {
-		m.recordFailure(ctx, c, DelegatedWrite{}, err)
+		m.recordFailure(ctx, c, DelegatedWrite{ResourceID: resourceID}, err)
 		return err
 	}
+	audited := c.Method.Action.IsRead() || c.Method.Action == model.AuditOrderPIIReveal
 	if err := read(ctx, st); err != nil {
+		if audited {
+			m.recordFailure(ctx, c, DelegatedWrite{ResourceID: resourceID}, err)
+		}
 		return err
 	}
-	if !c.Method.Action.IsRead() {
+	if !audited {
 		return nil
 	}
 	return m.recordRead(ctx, c, resourceID)
@@ -103,10 +107,14 @@ func (m *Module) recordRead(ctx context.Context, c DelegatedCaller, resourceID s
 	if requestID == "" {
 		requestID = uuid.New().String()
 	}
-	err := m.audit.RecordOperation(ctx, model.OperationAuditInput{
+	in := model.OperationAuditInput{
 		SessionID: c.Session.ID, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource, ResourceID: resourceID,
 		RequestID: requestID, CorrelationID: c.CorrelationID, UserAgent: c.UserAgent,
-	}, model.OperationOutcome{})
+	}
+	if !c.Method.Action.IsRead() {
+		in.PayloadHash = DelegatedPayloadHash(c.Method.Action, resourceID)
+	}
+	err := m.audit.RecordOperation(ctx, in, model.OperationOutcome{})
 	if err != nil {
 		return fmt.Errorf("delegation：代行讀取沒有寫進稽核：%w", err)
 	}

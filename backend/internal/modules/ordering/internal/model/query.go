@@ -1,0 +1,148 @@
+package model
+
+import (
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+)
+
+const (
+	DefaultOrderPageSize = 20
+	MaxOrderPageSize     = 50
+	MaxOrderKeywordRunes = 100
+	MaxOrderNoRunes      = 64
+)
+
+type OrderCursor struct {
+	PlacedAt time.Time
+	ID       uuid.UUID
+}
+
+type OrderFilter struct {
+	Statuses []Status
+}
+
+type SellerOrderFilter struct {
+	Statuses   []Status
+	BuyerID    int64
+	PlacedFrom time.Time
+	PlacedTo   time.Time
+	Keyword    string
+}
+
+type SearchOrderFilter struct {
+	OrderNo  string
+	BuyerID  int64
+	StoreID  int64
+	Statuses []Status
+}
+
+type OrderPage struct {
+	Orders []Order
+	Next   *OrderCursor
+}
+
+type Recipient struct {
+	Name    string
+	Phone   string
+	Address postaladdr.Address
+}
+
+type OrderLine struct {
+	ID           uuid.UUID
+	SkuID        *uuid.UUID
+	ProductID    *uuid.UUID
+	ProductTitle string
+	SkuName      string
+	Quantity     string
+	Unit         string
+	UnitPrice    int64
+	LineTotal    int64
+}
+
+type Order struct {
+	ID                 uuid.UUID
+	OrderNo            string
+	BuyerID            int64
+	StoreID            int64
+	Source             SourceKind
+	Status             Status
+	Currency           string
+	ItemsSubtotal      int64
+	ShippingFee        int64
+	DiscountAmount     int64
+	PayableAmount      int64
+	Recipient          Recipient
+	BuyerNote          string
+	ShippingOptionName string
+	HandlingDays       int32
+	PlacedAt           time.Time
+	PaymentDueAt       time.Time
+	PaidAt             *time.Time
+	HandlingDueAt      *time.Time
+	ShippedAt          *time.Time
+	ReceiptConfirmedAt *time.Time
+	CompletionDueAt    *time.Time
+	CompletedAt        *time.Time
+	CancelledAt        *time.Time
+	Items              []OrderLine
+}
+
+type OrderShipment struct {
+	Carrier     Carrier
+	CarrierName string
+	TrackingNo  string
+	ShippedAt   time.Time
+}
+
+type OrderCancellation struct {
+	Role      CancellationRole
+	Reason    CancellationReason
+	Remark    string
+	CreatedAt time.Time
+}
+
+type ReturnRequest struct {
+	ID                uuid.UUID
+	Status            ReturnStatus
+	Reason            ReturnReasonCode
+	Description       string
+	RequestedAt       time.Time
+	RespondDueAt      time.Time
+	RespondedAt       *time.Time
+	RejectReason      string
+	ShipBackDueAt     *time.Time
+	ReturnCarrier     Carrier
+	ReturnTrackingNo  string
+	ShippedBackAt     *time.Time
+	ConfirmDueAt      *time.Time
+	ReceivedAt        *time.Time
+	RefundAmount      *int64
+	ShortRefundReason string
+	ClosedAt          *time.Time
+}
+
+type NotReceivedReport struct {
+	ID           uuid.UUID
+	Status       NotReceivedStatus
+	ReasonCode   string
+	Description  string
+	ReportedAt   time.Time
+	RespondDueAt time.Time
+	RespondedAt  *time.Time
+	RejectReason string
+	ClosedAt     *time.Time
+}
+
+type OrderDetail struct {
+	Order
+	Shipments    []OrderShipment
+	Cancellation *OrderCancellation
+}
+
+type AdminOrderDetail struct {
+	OrderDetail
+	ReturnRequests     []ReturnRequest
+	NotReceivedReports []NotReceivedReport
+}

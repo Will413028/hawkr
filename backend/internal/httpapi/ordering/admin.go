@@ -1,0 +1,251 @@
+package ordering
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1"
+	adminconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1/orderingv1alpha1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
+	httppayment "github.com/Will413028/hawkr/backend/internal/httpapi/payment"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+)
+
+type AdminReads interface {
+	SearchOrders(ctx context.Context, f modordering.SearchOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
+	AdminOrderView(ctx context.Context, orderNo string) (modordering.AdminOrderDetail, error)
+	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string) (modordering.Recipient, error)
+}
+
+type AdminPayments interface {
+	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
+	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
+}
+
+const paymentRecordPageSize = 100
+
+type Admin struct {
+	m        AdminReads
+	payments AdminPayments
+	views    views
+}
+
+var _ adminconnect.OrderingAdminServiceHandler = (*Admin)(nil)
+
+func NewAdmin(m AdminReads, payments AdminPayments, buyers blocks.BuyerDisplays, cards StoreCards, products ProductCards, images rpc.Images, now func() time.Time) (*Admin, error) {
+	switch {
+	case m == nil:
+		return nil, fmt.Errorf("httpapi/ordering: admin needs the ordering module")
+	case payments == nil:
+		return nil, fmt.Errorf("httpapi/ordering: admin needs payment records")
+	case buyers == nil || cards == nil || products == nil || now == nil:
+		return nil, fmt.Errorf("httpapi/ordering: admin needs buyer displays, store cards, product cards and a clock")
+	}
+	return &Admin{m: m, payments: payments, views: views{images: images, products: products, buyers: buyers, cards: cards, now: now}}, nil
+}
+
+func (h *Admin) SearchOrders(ctx context.Context, req *connect.Request[adminpb.SearchOrdersRequest]) (*connect.Response[adminpb.SearchOrdersResponse], error) {
+	if _, err := rpc.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	size, err := pageSize(msg.GetPageSize())
+	if err != nil {
+		return nil, err
+	}
+	statuses, err := parseStatuses(msg.GetStatuses())
+	if err != nil {
+		return nil, err
+	}
+	buyerID, err := parseOptionalID("buyer_id", msg.GetBuyerId())
+	if err != nil {
+		return nil, err
+	}
+	storeID, err := parseOptionalID("store_id", msg.GetStoreId())
+	if err != nil {
+		return nil, err
+	}
+	orderNo := msg.GetOrderNo()
+	if orderNo != "" {
+		if orderNo, err = parseOrderNo(orderNo); err != nil {
+			return nil, err
+		}
+	}
+	scope := rpc.FilterScope(adminconnect.OrderingAdminServiceSearchOrdersProcedure, orderNo, rpc.FormatID(buyerID), rpc.FormatID(storeID), statusKey(statuses))
+	after, err := decodeCursor(scope, msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.m.SearchOrders(ctx, modordering.SearchOrderFilter{OrderNo: orderNo, BuyerID: buyerID, StoreID: storeID, Statuses: statuses}, after, size)
+	if err != nil {
+		return nil, err
+	}
+	buyers, err := h.views.buyerViews(ctx, page.Orders)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := h.views.storeCards(ctx, page.Orders)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.SearchOrdersResponse{Orders: make([]*adminpb.AdminOrderListItem, len(page.Orders)), NextPageToken: nextToken(scope, page.Next)}
+	for i, o := range page.Orders {
+		amounts, err := toAmounts(o)
+		if err != nil {
+			return nil, err
+		}
+		out.Orders[i] = &adminpb.AdminOrderListItem{
+			OrderNo: o.OrderNo, Status: toOrderStatus(o.Status), Source: rpc.EnumToProto[pb.OrderSource](o.Source), Buyer: buyers[o.BuyerID],
+			Store: cards[o.StoreID], PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(o.PlacedAt),
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOrderRequest]) (*connect.Response[adminpb.GetOrderResponse], error) {
+	if _, err := rpc.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.m.AdminOrderView(ctx, orderNo)
+	if err != nil {
+		return nil, err
+	}
+	one := []modordering.Order{d.Order}
+	images, err := h.views.lineImages(ctx, one)
+	if err != nil {
+		return nil, err
+	}
+	buyers, err := h.views.buyerViews(ctx, one)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := h.views.storeCards(ctx, one)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := toLines(d.Order, images)
+	if err != nil {
+		return nil, err
+	}
+	amounts, err := toAmounts(d.Order)
+	if err != nil {
+		return nil, err
+	}
+	out := &adminpb.GetOrderResponse{Order: &adminpb.AdminOrder{
+		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID], Store: cards[d.StoreID],
+		Lines: lines, Amounts: amounts, Recipient: toMaskedRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
+		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
+	}}
+	if out.ReturnRequests, err = toReturnRequests(d.Currency, d.ReturnRequests); err != nil {
+		return nil, err
+	}
+	out.NotReceivedReports = toNotReceivedReports(d.NotReceivedReports)
+	if out.Refunds, err = h.refunds(ctx, d.OrderNo); err != nil {
+		return nil, err
+	}
+	if out.Movements, err = h.movements(ctx, d.OrderNo); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) RevealRecipientContact(ctx context.Context, req *connect.Request[adminpb.RevealRecipientContactRequest]) (*connect.Response[adminpb.RevealRecipientContactResponse], error) {
+	admin, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.m.AdminRevealRecipient(ctx, adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, orderNo)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.RevealRecipientContactResponse{Recipient: toRecipient(r)}), nil
+}
+
+func (h *Admin) refunds(ctx context.Context, orderNo string) ([]*paymentpb.PaymentRefund, error) {
+	var out []*paymentpb.PaymentRefund
+	var after *payment.RecordCursor
+	for {
+		page, err := h.payments.ListPaymentRefunds(ctx, payment.RefundFilter{OrderNo: orderNo}, after, paymentRecordPageSize)
+		if err != nil {
+			return nil, fmt.Errorf("httpapi/ordering: read refunds: %w", err)
+		}
+		for _, r := range page.Records {
+			p, err := httppayment.ToAdminRefund(r)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, p)
+		}
+		if page.Next == nil {
+			return out, nil
+		}
+		after = page.Next
+	}
+}
+
+func (h *Admin) movements(ctx context.Context, orderNo string) ([]*paymentpb.PaymentMovement, error) {
+	var out []*paymentpb.PaymentMovement
+	var after *payment.RecordCursor
+	for {
+		page, err := h.payments.ListPaymentMovements(ctx, payment.MovementFilter{OrderNo: orderNo}, after, paymentRecordPageSize)
+		if err != nil {
+			return nil, fmt.Errorf("httpapi/ordering: read transfers: %w", err)
+		}
+		for _, r := range page.Records {
+			p, err := httppayment.ToAdminMovement(r.Movement, r.PaymentID, r.OrderNo, r.ExternalID)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, p)
+		}
+		if page.Next == nil {
+			return out, nil
+		}
+		after = page.Next
+	}
+}
+
+func toReturnRequests(currency string, in []modordering.ReturnRequest) ([]*adminpb.ReturnRequest, error) {
+	amounts := rpc.NewAmounts(currency)
+	out := make([]*adminpb.ReturnRequest, len(in))
+	for i, r := range in {
+		out[i] = &adminpb.ReturnRequest{
+			Id: r.ID.String(), Status: rpc.EnumToProto[adminpb.ReturnRequestStatus](r.Status), Reason: rpc.EnumToProto[adminpb.ReturnReason](r.Reason),
+			Description: r.Description, RequestedAt: timestamppb.New(r.RequestedAt), RespondDueAt: timestamppb.New(r.RespondDueAt),
+			RespondedAt: optionalTime(r.RespondedAt), RejectReason: r.RejectReason, ShipBackDueAt: optionalTime(r.ShipBackDueAt),
+			ReturnCarrier: ToCarrier(r.ReturnCarrier), ReturnTrackingNo: r.ReturnTrackingNo, ShippedBackAt: optionalTime(r.ShippedBackAt),
+			ConfirmDueAt: optionalTime(r.ConfirmDueAt), ReceivedAt: optionalTime(r.ReceivedAt), RefundAmount: amounts.Opt(r.RefundAmount),
+			ShortRefundReason: r.ShortRefundReason, ClosedAt: optionalTime(r.ClosedAt),
+		}
+	}
+	return out, amounts.Err()
+}
+
+func toNotReceivedReports(in []modordering.NotReceivedReport) []*adminpb.NotReceivedReport {
+	out := make([]*adminpb.NotReceivedReport, len(in))
+	for i, r := range in {
+		out[i] = &adminpb.NotReceivedReport{
+			Id: r.ID.String(), Status: rpc.EnumToProto[adminpb.NotReceivedReportStatus](r.Status), ReasonCode: r.ReasonCode, Description: r.Description,
+			ReportedAt: timestamppb.New(r.ReportedAt), RespondDueAt: timestamppb.New(r.RespondDueAt), RespondedAt: optionalTime(r.RespondedAt),
+			RejectReason: r.RejectReason, ClosedAt: optionalTime(r.ClosedAt),
+		}
+	}
+	return out
+}

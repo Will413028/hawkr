@@ -156,6 +156,162 @@ func (OrderStatus) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{1}
 }
 
+type OrderSource int32
+
+const (
+	OrderSource_ORDER_SOURCE_UNSPECIFIED OrderSource = 0
+	OrderSource_ORDER_SOURCE_CATALOG     OrderSource = 1
+	OrderSource_ORDER_SOURCE_QUOTE       OrderSource = 2
+)
+
+// Enum value maps for OrderSource.
+var (
+	OrderSource_name = map[int32]string{
+		0: "ORDER_SOURCE_UNSPECIFIED",
+		1: "ORDER_SOURCE_CATALOG",
+		2: "ORDER_SOURCE_QUOTE",
+	}
+	OrderSource_value = map[string]int32{
+		"ORDER_SOURCE_UNSPECIFIED": 0,
+		"ORDER_SOURCE_CATALOG":     1,
+		"ORDER_SOURCE_QUOTE":       2,
+	}
+)
+
+func (x OrderSource) Enum() *OrderSource {
+	p := new(OrderSource)
+	*p = x
+	return p
+}
+
+func (x OrderSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[2].Descriptor()
+}
+
+func (OrderSource) Type() protoreflect.EnumType {
+	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[2]
+}
+
+func (x OrderSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderSource.Descriptor instead.
+func (OrderSource) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{2}
+}
+
+type OrderCancellationRole int32
+
+const (
+	OrderCancellationRole_ORDER_CANCELLATION_ROLE_UNSPECIFIED OrderCancellationRole = 0
+	OrderCancellationRole_ORDER_CANCELLATION_ROLE_BUYER       OrderCancellationRole = 1
+	OrderCancellationRole_ORDER_CANCELLATION_ROLE_SELLER      OrderCancellationRole = 2
+	OrderCancellationRole_ORDER_CANCELLATION_ROLE_SYSTEM      OrderCancellationRole = 3
+)
+
+// Enum value maps for OrderCancellationRole.
+var (
+	OrderCancellationRole_name = map[int32]string{
+		0: "ORDER_CANCELLATION_ROLE_UNSPECIFIED",
+		1: "ORDER_CANCELLATION_ROLE_BUYER",
+		2: "ORDER_CANCELLATION_ROLE_SELLER",
+		3: "ORDER_CANCELLATION_ROLE_SYSTEM",
+	}
+	OrderCancellationRole_value = map[string]int32{
+		"ORDER_CANCELLATION_ROLE_UNSPECIFIED": 0,
+		"ORDER_CANCELLATION_ROLE_BUYER":       1,
+		"ORDER_CANCELLATION_ROLE_SELLER":      2,
+		"ORDER_CANCELLATION_ROLE_SYSTEM":      3,
+	}
+)
+
+func (x OrderCancellationRole) Enum() *OrderCancellationRole {
+	p := new(OrderCancellationRole)
+	*p = x
+	return p
+}
+
+func (x OrderCancellationRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderCancellationRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[3].Descriptor()
+}
+
+func (OrderCancellationRole) Type() protoreflect.EnumType {
+	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[3]
+}
+
+func (x OrderCancellationRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderCancellationRole.Descriptor instead.
+func (OrderCancellationRole) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{3}
+}
+
+type OrderCancellationReason int32
+
+const (
+	OrderCancellationReason_ORDER_CANCELLATION_REASON_UNSPECIFIED              OrderCancellationReason = 0
+	OrderCancellationReason_ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT          OrderCancellationReason = 1
+	OrderCancellationReason_ORDER_CANCELLATION_REASON_STORE_SUSPENDED          OrderCancellationReason = 2
+	OrderCancellationReason_ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED OrderCancellationReason = 3
+	OrderCancellationReason_ORDER_CANCELLATION_REASON_HANDLING_OVERDUE         OrderCancellationReason = 4
+)
+
+// Enum value maps for OrderCancellationReason.
+var (
+	OrderCancellationReason_name = map[int32]string{
+		0: "ORDER_CANCELLATION_REASON_UNSPECIFIED",
+		1: "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT",
+		2: "ORDER_CANCELLATION_REASON_STORE_SUSPENDED",
+		3: "ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED",
+		4: "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE",
+	}
+	OrderCancellationReason_value = map[string]int32{
+		"ORDER_CANCELLATION_REASON_UNSPECIFIED":              0,
+		"ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT":          1,
+		"ORDER_CANCELLATION_REASON_STORE_SUSPENDED":          2,
+		"ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": 3,
+		"ORDER_CANCELLATION_REASON_HANDLING_OVERDUE":         4,
+	}
+)
+
+func (x OrderCancellationReason) Enum() *OrderCancellationReason {
+	p := new(OrderCancellationReason)
+	*p = x
+	return p
+}
+
+func (x OrderCancellationReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderCancellationReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[4].Descriptor()
+}
+
+func (OrderCancellationReason) Type() protoreflect.EnumType {
+	return &file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes[4]
+}
+
+func (x OrderCancellationReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderCancellationReason.Descriptor instead.
+func (OrderCancellationReason) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{4}
+}
+
 type CheckoutItemInput struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	SkuId             string                 `protobuf:"bytes,1,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
@@ -1280,6 +1436,1746 @@ func (x *ConfirmReceiptResponse) GetCompletionDueAt() *timestamppb.Timestamp {
 	return nil
 }
 
+type OrderLine struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProductId     string                 `protobuf:"bytes,2,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	SkuId         string                 `protobuf:"bytes,3,opt,name=sku_id,json=skuId,proto3" json:"sku_id,omitempty"`
+	ProductTitle  string                 `protobuf:"bytes,4,opt,name=product_title,json=productTitle,proto3" json:"product_title,omitempty"`
+	SkuName       string                 `protobuf:"bytes,5,opt,name=sku_name,json=skuName,proto3" json:"sku_name,omitempty"`
+	Image         *v1alpha1.Image        `protobuf:"bytes,6,opt,name=image,proto3" json:"image,omitempty"`
+	Quantity      string                 `protobuf:"bytes,7,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Unit          string                 `protobuf:"bytes,8,opt,name=unit,proto3" json:"unit,omitempty"`
+	UnitPrice     *money.Money           `protobuf:"bytes,9,opt,name=unit_price,json=unitPrice,proto3" json:"unit_price,omitempty"`
+	LineTotal     *money.Money           `protobuf:"bytes,10,opt,name=line_total,json=lineTotal,proto3" json:"line_total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderLine) Reset() {
+	*x = OrderLine{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderLine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderLine) ProtoMessage() {}
+
+func (x *OrderLine) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderLine.ProtoReflect.Descriptor instead.
+func (*OrderLine) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *OrderLine) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OrderLine) GetProductId() string {
+	if x != nil {
+		return x.ProductId
+	}
+	return ""
+}
+
+func (x *OrderLine) GetSkuId() string {
+	if x != nil {
+		return x.SkuId
+	}
+	return ""
+}
+
+func (x *OrderLine) GetProductTitle() string {
+	if x != nil {
+		return x.ProductTitle
+	}
+	return ""
+}
+
+func (x *OrderLine) GetSkuName() string {
+	if x != nil {
+		return x.SkuName
+	}
+	return ""
+}
+
+func (x *OrderLine) GetImage() *v1alpha1.Image {
+	if x != nil {
+		return x.Image
+	}
+	return nil
+}
+
+func (x *OrderLine) GetQuantity() string {
+	if x != nil {
+		return x.Quantity
+	}
+	return ""
+}
+
+func (x *OrderLine) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *OrderLine) GetUnitPrice() *money.Money {
+	if x != nil {
+		return x.UnitPrice
+	}
+	return nil
+}
+
+func (x *OrderLine) GetLineTotal() *money.Money {
+	if x != nil {
+		return x.LineTotal
+	}
+	return nil
+}
+
+type OrderRecipient struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Name          string                  `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Phone         string                  `protobuf:"bytes,2,opt,name=phone,proto3" json:"phone,omitempty"`
+	Address       *v1alpha1.PostalAddress `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderRecipient) Reset() {
+	*x = OrderRecipient{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderRecipient) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderRecipient) ProtoMessage() {}
+
+func (x *OrderRecipient) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderRecipient.ProtoReflect.Descriptor instead.
+func (*OrderRecipient) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *OrderRecipient) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *OrderRecipient) GetPhone() string {
+	if x != nil {
+		return x.Phone
+	}
+	return ""
+}
+
+func (x *OrderRecipient) GetAddress() *v1alpha1.PostalAddress {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
+type OrderShipment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Carrier       Carrier                `protobuf:"varint,1,opt,name=carrier,proto3,enum=hawkr.ordering.v1alpha1.Carrier" json:"carrier,omitempty"`
+	CarrierName   string                 `protobuf:"bytes,2,opt,name=carrier_name,json=carrierName,proto3" json:"carrier_name,omitempty"`
+	TrackingNo    string                 `protobuf:"bytes,3,opt,name=tracking_no,json=trackingNo,proto3" json:"tracking_no,omitempty"`
+	ShippedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=shipped_at,json=shippedAt,proto3" json:"shipped_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderShipment) Reset() {
+	*x = OrderShipment{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderShipment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderShipment) ProtoMessage() {}
+
+func (x *OrderShipment) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderShipment.ProtoReflect.Descriptor instead.
+func (*OrderShipment) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *OrderShipment) GetCarrier() Carrier {
+	if x != nil {
+		return x.Carrier
+	}
+	return Carrier_CARRIER_UNSPECIFIED
+}
+
+func (x *OrderShipment) GetCarrierName() string {
+	if x != nil {
+		return x.CarrierName
+	}
+	return ""
+}
+
+func (x *OrderShipment) GetTrackingNo() string {
+	if x != nil {
+		return x.TrackingNo
+	}
+	return ""
+}
+
+func (x *OrderShipment) GetShippedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ShippedAt
+	}
+	return nil
+}
+
+type OrderCancellation struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Role          OrderCancellationRole   `protobuf:"varint,1,opt,name=role,proto3,enum=hawkr.ordering.v1alpha1.OrderCancellationRole" json:"role,omitempty"`
+	Reason        OrderCancellationReason `protobuf:"varint,2,opt,name=reason,proto3,enum=hawkr.ordering.v1alpha1.OrderCancellationReason" json:"reason,omitempty"`
+	Remark        string                  `protobuf:"bytes,3,opt,name=remark,proto3" json:"remark,omitempty"`
+	CancelledAt   *timestamppb.Timestamp  `protobuf:"bytes,4,opt,name=cancelled_at,json=cancelledAt,proto3" json:"cancelled_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderCancellation) Reset() {
+	*x = OrderCancellation{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderCancellation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderCancellation) ProtoMessage() {}
+
+func (x *OrderCancellation) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderCancellation.ProtoReflect.Descriptor instead.
+func (*OrderCancellation) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *OrderCancellation) GetRole() OrderCancellationRole {
+	if x != nil {
+		return x.Role
+	}
+	return OrderCancellationRole_ORDER_CANCELLATION_ROLE_UNSPECIFIED
+}
+
+func (x *OrderCancellation) GetReason() OrderCancellationReason {
+	if x != nil {
+		return x.Reason
+	}
+	return OrderCancellationReason_ORDER_CANCELLATION_REASON_UNSPECIFIED
+}
+
+func (x *OrderCancellation) GetRemark() string {
+	if x != nil {
+		return x.Remark
+	}
+	return ""
+}
+
+func (x *OrderCancellation) GetCancelledAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CancelledAt
+	}
+	return nil
+}
+
+type OrderTimeline struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	PlacedAt           *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	PaymentDueAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=payment_due_at,json=paymentDueAt,proto3" json:"payment_due_at,omitempty"`
+	PaidAt             *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	HandlingDueAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=handling_due_at,json=handlingDueAt,proto3" json:"handling_due_at,omitempty"`
+	ShippedAt          *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=shipped_at,json=shippedAt,proto3" json:"shipped_at,omitempty"`
+	ReceiptConfirmedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=receipt_confirmed_at,json=receiptConfirmedAt,proto3" json:"receipt_confirmed_at,omitempty"`
+	CompletionDueAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=completion_due_at,json=completionDueAt,proto3" json:"completion_due_at,omitempty"`
+	CompletedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	CancelledAt        *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=cancelled_at,json=cancelledAt,proto3" json:"cancelled_at,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *OrderTimeline) Reset() {
+	*x = OrderTimeline{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderTimeline) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderTimeline) ProtoMessage() {}
+
+func (x *OrderTimeline) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderTimeline.ProtoReflect.Descriptor instead.
+func (*OrderTimeline) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *OrderTimeline) GetPlacedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetPaymentDueAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PaymentDueAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetPaidAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PaidAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetHandlingDueAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.HandlingDueAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetShippedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ShippedAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetReceiptConfirmedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceiptConfirmedAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetCompletionDueAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletionDueAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
+func (x *OrderTimeline) GetCancelledAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CancelledAt
+	}
+	return nil
+}
+
+type OrderAmounts struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ItemsSubtotal  *money.Money           `protobuf:"bytes,1,opt,name=items_subtotal,json=itemsSubtotal,proto3" json:"items_subtotal,omitempty"`
+	ShippingFee    *money.Money           `protobuf:"bytes,2,opt,name=shipping_fee,json=shippingFee,proto3" json:"shipping_fee,omitempty"`
+	DiscountAmount *money.Money           `protobuf:"bytes,3,opt,name=discount_amount,json=discountAmount,proto3" json:"discount_amount,omitempty"`
+	PayableAmount  *money.Money           `protobuf:"bytes,4,opt,name=payable_amount,json=payableAmount,proto3" json:"payable_amount,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *OrderAmounts) Reset() {
+	*x = OrderAmounts{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderAmounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderAmounts) ProtoMessage() {}
+
+func (x *OrderAmounts) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderAmounts.ProtoReflect.Descriptor instead.
+func (*OrderAmounts) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *OrderAmounts) GetItemsSubtotal() *money.Money {
+	if x != nil {
+		return x.ItemsSubtotal
+	}
+	return nil
+}
+
+func (x *OrderAmounts) GetShippingFee() *money.Money {
+	if x != nil {
+		return x.ShippingFee
+	}
+	return nil
+}
+
+func (x *OrderAmounts) GetDiscountAmount() *money.Money {
+	if x != nil {
+		return x.DiscountAmount
+	}
+	return nil
+}
+
+func (x *OrderAmounts) GetPayableAmount() *money.Money {
+	if x != nil {
+		return x.PayableAmount
+	}
+	return nil
+}
+
+type OrderBuyer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BuyerId       string                 `protobuf:"bytes,1,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Deleted       bool                   `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderBuyer) Reset() {
+	*x = OrderBuyer{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderBuyer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderBuyer) ProtoMessage() {}
+
+func (x *OrderBuyer) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderBuyer.ProtoReflect.Descriptor instead.
+func (*OrderBuyer) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *OrderBuyer) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
+	}
+	return ""
+}
+
+func (x *OrderBuyer) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *OrderBuyer) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+type BuyerOrderListItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Status        OrderStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"status,omitempty"`
+	Store         *v1alpha1.StoreCard    `protobuf:"bytes,3,opt,name=store,proto3" json:"store,omitempty"`
+	Lines         []*OrderLine           `protobuf:"bytes,4,rep,name=lines,proto3" json:"lines,omitempty"`
+	PayableAmount *money.Money           `protobuf:"bytes,5,opt,name=payable_amount,json=payableAmount,proto3" json:"payable_amount,omitempty"`
+	PlacedAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BuyerOrderListItem) Reset() {
+	*x = BuyerOrderListItem{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyerOrderListItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyerOrderListItem) ProtoMessage() {}
+
+func (x *BuyerOrderListItem) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyerOrderListItem.ProtoReflect.Descriptor instead.
+func (*BuyerOrderListItem) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *BuyerOrderListItem) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *BuyerOrderListItem) GetStatus() OrderStatus {
+	if x != nil {
+		return x.Status
+	}
+	return OrderStatus_ORDER_STATUS_UNSPECIFIED
+}
+
+func (x *BuyerOrderListItem) GetStore() *v1alpha1.StoreCard {
+	if x != nil {
+		return x.Store
+	}
+	return nil
+}
+
+func (x *BuyerOrderListItem) GetLines() []*OrderLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *BuyerOrderListItem) GetPayableAmount() *money.Money {
+	if x != nil {
+		return x.PayableAmount
+	}
+	return nil
+}
+
+func (x *BuyerOrderListItem) GetPlacedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedAt
+	}
+	return nil
+}
+
+type BuyerOrder struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo            string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Status             OrderStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"status,omitempty"`
+	Source             OrderSource            `protobuf:"varint,3,opt,name=source,proto3,enum=hawkr.ordering.v1alpha1.OrderSource" json:"source,omitempty"`
+	Store              *v1alpha1.StoreCard    `protobuf:"bytes,4,opt,name=store,proto3" json:"store,omitempty"`
+	Lines              []*OrderLine           `protobuf:"bytes,5,rep,name=lines,proto3" json:"lines,omitempty"`
+	Amounts            *OrderAmounts          `protobuf:"bytes,6,opt,name=amounts,proto3" json:"amounts,omitempty"`
+	Recipient          *OrderRecipient        `protobuf:"bytes,7,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	BuyerNote          string                 `protobuf:"bytes,8,opt,name=buyer_note,json=buyerNote,proto3" json:"buyer_note,omitempty"`
+	ShippingOptionName string                 `protobuf:"bytes,9,opt,name=shipping_option_name,json=shippingOptionName,proto3" json:"shipping_option_name,omitempty"`
+	HandlingDays       int32                  `protobuf:"varint,10,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
+	Shipments          []*OrderShipment       `protobuf:"bytes,11,rep,name=shipments,proto3" json:"shipments,omitempty"`
+	Cancellation       *OrderCancellation     `protobuf:"bytes,12,opt,name=cancellation,proto3" json:"cancellation,omitempty"`
+	Timeline           *OrderTimeline         `protobuf:"bytes,13,opt,name=timeline,proto3" json:"timeline,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *BuyerOrder) Reset() {
+	*x = BuyerOrder{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BuyerOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BuyerOrder) ProtoMessage() {}
+
+func (x *BuyerOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BuyerOrder.ProtoReflect.Descriptor instead.
+func (*BuyerOrder) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *BuyerOrder) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *BuyerOrder) GetStatus() OrderStatus {
+	if x != nil {
+		return x.Status
+	}
+	return OrderStatus_ORDER_STATUS_UNSPECIFIED
+}
+
+func (x *BuyerOrder) GetSource() OrderSource {
+	if x != nil {
+		return x.Source
+	}
+	return OrderSource_ORDER_SOURCE_UNSPECIFIED
+}
+
+func (x *BuyerOrder) GetStore() *v1alpha1.StoreCard {
+	if x != nil {
+		return x.Store
+	}
+	return nil
+}
+
+func (x *BuyerOrder) GetLines() []*OrderLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *BuyerOrder) GetAmounts() *OrderAmounts {
+	if x != nil {
+		return x.Amounts
+	}
+	return nil
+}
+
+func (x *BuyerOrder) GetRecipient() *OrderRecipient {
+	if x != nil {
+		return x.Recipient
+	}
+	return nil
+}
+
+func (x *BuyerOrder) GetBuyerNote() string {
+	if x != nil {
+		return x.BuyerNote
+	}
+	return ""
+}
+
+func (x *BuyerOrder) GetShippingOptionName() string {
+	if x != nil {
+		return x.ShippingOptionName
+	}
+	return ""
+}
+
+func (x *BuyerOrder) GetHandlingDays() int32 {
+	if x != nil {
+		return x.HandlingDays
+	}
+	return 0
+}
+
+func (x *BuyerOrder) GetShipments() []*OrderShipment {
+	if x != nil {
+		return x.Shipments
+	}
+	return nil
+}
+
+func (x *BuyerOrder) GetCancellation() *OrderCancellation {
+	if x != nil {
+		return x.Cancellation
+	}
+	return nil
+}
+
+func (x *BuyerOrder) GetTimeline() *OrderTimeline {
+	if x != nil {
+		return x.Timeline
+	}
+	return nil
+}
+
+type SellerOrderListItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Status        OrderStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"status,omitempty"`
+	Buyer         *OrderBuyer            `protobuf:"bytes,3,opt,name=buyer,proto3" json:"buyer,omitempty"`
+	Recipient     *OrderRecipient        `protobuf:"bytes,4,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	Lines         []*OrderLine           `protobuf:"bytes,5,rep,name=lines,proto3" json:"lines,omitempty"`
+	PayableAmount *money.Money           `protobuf:"bytes,6,opt,name=payable_amount,json=payableAmount,proto3" json:"payable_amount,omitempty"`
+	PlacedAt      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SellerOrderListItem) Reset() {
+	*x = SellerOrderListItem{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SellerOrderListItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SellerOrderListItem) ProtoMessage() {}
+
+func (x *SellerOrderListItem) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SellerOrderListItem.ProtoReflect.Descriptor instead.
+func (*SellerOrderListItem) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SellerOrderListItem) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *SellerOrderListItem) GetStatus() OrderStatus {
+	if x != nil {
+		return x.Status
+	}
+	return OrderStatus_ORDER_STATUS_UNSPECIFIED
+}
+
+func (x *SellerOrderListItem) GetBuyer() *OrderBuyer {
+	if x != nil {
+		return x.Buyer
+	}
+	return nil
+}
+
+func (x *SellerOrderListItem) GetRecipient() *OrderRecipient {
+	if x != nil {
+		return x.Recipient
+	}
+	return nil
+}
+
+func (x *SellerOrderListItem) GetLines() []*OrderLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *SellerOrderListItem) GetPayableAmount() *money.Money {
+	if x != nil {
+		return x.PayableAmount
+	}
+	return nil
+}
+
+func (x *SellerOrderListItem) GetPlacedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedAt
+	}
+	return nil
+}
+
+type SellerOrder struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo            string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Status             OrderStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"status,omitempty"`
+	Source             OrderSource            `protobuf:"varint,3,opt,name=source,proto3,enum=hawkr.ordering.v1alpha1.OrderSource" json:"source,omitempty"`
+	Buyer              *OrderBuyer            `protobuf:"bytes,4,opt,name=buyer,proto3" json:"buyer,omitempty"`
+	Lines              []*OrderLine           `protobuf:"bytes,5,rep,name=lines,proto3" json:"lines,omitempty"`
+	Amounts            *OrderAmounts          `protobuf:"bytes,6,opt,name=amounts,proto3" json:"amounts,omitempty"`
+	Recipient          *OrderRecipient        `protobuf:"bytes,7,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	BuyerNote          string                 `protobuf:"bytes,8,opt,name=buyer_note,json=buyerNote,proto3" json:"buyer_note,omitempty"`
+	ShippingOptionName string                 `protobuf:"bytes,9,opt,name=shipping_option_name,json=shippingOptionName,proto3" json:"shipping_option_name,omitempty"`
+	HandlingDays       int32                  `protobuf:"varint,10,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
+	Shipments          []*OrderShipment       `protobuf:"bytes,11,rep,name=shipments,proto3" json:"shipments,omitempty"`
+	Cancellation       *OrderCancellation     `protobuf:"bytes,12,opt,name=cancellation,proto3" json:"cancellation,omitempty"`
+	Timeline           *OrderTimeline         `protobuf:"bytes,13,opt,name=timeline,proto3" json:"timeline,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *SellerOrder) Reset() {
+	*x = SellerOrder{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SellerOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SellerOrder) ProtoMessage() {}
+
+func (x *SellerOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SellerOrder.ProtoReflect.Descriptor instead.
+func (*SellerOrder) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SellerOrder) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *SellerOrder) GetStatus() OrderStatus {
+	if x != nil {
+		return x.Status
+	}
+	return OrderStatus_ORDER_STATUS_UNSPECIFIED
+}
+
+func (x *SellerOrder) GetSource() OrderSource {
+	if x != nil {
+		return x.Source
+	}
+	return OrderSource_ORDER_SOURCE_UNSPECIFIED
+}
+
+func (x *SellerOrder) GetBuyer() *OrderBuyer {
+	if x != nil {
+		return x.Buyer
+	}
+	return nil
+}
+
+func (x *SellerOrder) GetLines() []*OrderLine {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *SellerOrder) GetAmounts() *OrderAmounts {
+	if x != nil {
+		return x.Amounts
+	}
+	return nil
+}
+
+func (x *SellerOrder) GetRecipient() *OrderRecipient {
+	if x != nil {
+		return x.Recipient
+	}
+	return nil
+}
+
+func (x *SellerOrder) GetBuyerNote() string {
+	if x != nil {
+		return x.BuyerNote
+	}
+	return ""
+}
+
+func (x *SellerOrder) GetShippingOptionName() string {
+	if x != nil {
+		return x.ShippingOptionName
+	}
+	return ""
+}
+
+func (x *SellerOrder) GetHandlingDays() int32 {
+	if x != nil {
+		return x.HandlingDays
+	}
+	return 0
+}
+
+func (x *SellerOrder) GetShipments() []*OrderShipment {
+	if x != nil {
+		return x.Shipments
+	}
+	return nil
+}
+
+func (x *SellerOrder) GetCancellation() *OrderCancellation {
+	if x != nil {
+		return x.Cancellation
+	}
+	return nil
+}
+
+func (x *SellerOrder) GetTimeline() *OrderTimeline {
+	if x != nil {
+		return x.Timeline
+	}
+	return nil
+}
+
+type ListOrdersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Statuses      []OrderStatus          `protobuf:"varint,1,rep,packed,name=statuses,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"statuses,omitempty"`
+	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrdersRequest) Reset() {
+	*x = ListOrdersRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrdersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrdersRequest) ProtoMessage() {}
+
+func (x *ListOrdersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrdersRequest.ProtoReflect.Descriptor instead.
+func (*ListOrdersRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListOrdersRequest) GetStatuses() []OrderStatus {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
+func (x *ListOrdersRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListOrdersRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListOrdersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Orders        []*BuyerOrderListItem  `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrdersResponse) Reset() {
+	*x = ListOrdersResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrdersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrdersResponse) ProtoMessage() {}
+
+func (x *ListOrdersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrdersResponse.ProtoReflect.Descriptor instead.
+func (*ListOrdersResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListOrdersResponse) GetOrders() []*BuyerOrderListItem {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
+func (x *ListOrdersResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type GetOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOrderRequest) Reset() {
+	*x = GetOrderRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrderRequest) ProtoMessage() {}
+
+func (x *GetOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrderRequest.ProtoReflect.Descriptor instead.
+func (*GetOrderRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetOrderRequest) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+type GetOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Order         *BuyerOrder            `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOrderResponse) Reset() {
+	*x = GetOrderResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrderResponse) ProtoMessage() {}
+
+func (x *GetOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrderResponse.ProtoReflect.Descriptor instead.
+func (*GetOrderResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetOrderResponse) GetOrder() *BuyerOrder {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+type GetOrderStatusCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOrderStatusCountsRequest) Reset() {
+	*x = GetOrderStatusCountsRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrderStatusCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrderStatusCountsRequest) ProtoMessage() {}
+
+func (x *GetOrderStatusCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrderStatusCountsRequest.ProtoReflect.Descriptor instead.
+func (*GetOrderStatusCountsRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{30}
+}
+
+type GetOrderStatusCountsResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PendingPayment int64                  `protobuf:"varint,1,opt,name=pending_payment,json=pendingPayment,proto3" json:"pending_payment,omitempty"`
+	Paid           int64                  `protobuf:"varint,2,opt,name=paid,proto3" json:"paid,omitempty"`
+	Shipped        int64                  `protobuf:"varint,3,opt,name=shipped,proto3" json:"shipped,omitempty"`
+	Completed      int64                  `protobuf:"varint,4,opt,name=completed,proto3" json:"completed,omitempty"`
+	Cancelled      int64                  `protobuf:"varint,5,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetOrderStatusCountsResponse) Reset() {
+	*x = GetOrderStatusCountsResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOrderStatusCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOrderStatusCountsResponse) ProtoMessage() {}
+
+func (x *GetOrderStatusCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOrderStatusCountsResponse.ProtoReflect.Descriptor instead.
+func (*GetOrderStatusCountsResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetOrderStatusCountsResponse) GetPendingPayment() int64 {
+	if x != nil {
+		return x.PendingPayment
+	}
+	return 0
+}
+
+func (x *GetOrderStatusCountsResponse) GetPaid() int64 {
+	if x != nil {
+		return x.Paid
+	}
+	return 0
+}
+
+func (x *GetOrderStatusCountsResponse) GetShipped() int64 {
+	if x != nil {
+		return x.Shipped
+	}
+	return 0
+}
+
+func (x *GetOrderStatusCountsResponse) GetCompleted() int64 {
+	if x != nil {
+		return x.Completed
+	}
+	return 0
+}
+
+func (x *GetOrderStatusCountsResponse) GetCancelled() int64 {
+	if x != nil {
+		return x.Cancelled
+	}
+	return 0
+}
+
+type ListSellerOrdersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Statuses      []OrderStatus          `protobuf:"varint,1,rep,packed,name=statuses,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"statuses,omitempty"`
+	BuyerId       string                 `protobuf:"bytes,2,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
+	PlacedFrom    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=placed_from,json=placedFrom,proto3" json:"placed_from,omitempty"`
+	PlacedTo      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=placed_to,json=placedTo,proto3" json:"placed_to,omitempty"`
+	Keyword       string                 `protobuf:"bytes,5,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	PageSize      int32                  `protobuf:"varint,6,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string                 `protobuf:"bytes,7,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSellerOrdersRequest) Reset() {
+	*x = ListSellerOrdersRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSellerOrdersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSellerOrdersRequest) ProtoMessage() {}
+
+func (x *ListSellerOrdersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSellerOrdersRequest.ProtoReflect.Descriptor instead.
+func (*ListSellerOrdersRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ListSellerOrdersRequest) GetStatuses() []OrderStatus {
+	if x != nil {
+		return x.Statuses
+	}
+	return nil
+}
+
+func (x *ListSellerOrdersRequest) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
+	}
+	return ""
+}
+
+func (x *ListSellerOrdersRequest) GetPlacedFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedFrom
+	}
+	return nil
+}
+
+func (x *ListSellerOrdersRequest) GetPlacedTo() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedTo
+	}
+	return nil
+}
+
+func (x *ListSellerOrdersRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListSellerOrdersRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListSellerOrdersRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListSellerOrdersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Orders        []*SellerOrderListItem `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSellerOrdersResponse) Reset() {
+	*x = ListSellerOrdersResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSellerOrdersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSellerOrdersResponse) ProtoMessage() {}
+
+func (x *ListSellerOrdersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSellerOrdersResponse.ProtoReflect.Descriptor instead.
+func (*ListSellerOrdersResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ListSellerOrdersResponse) GetOrders() []*SellerOrderListItem {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
+func (x *ListSellerOrdersResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type GetSellerOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSellerOrderRequest) Reset() {
+	*x = GetSellerOrderRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSellerOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSellerOrderRequest) ProtoMessage() {}
+
+func (x *GetSellerOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSellerOrderRequest.ProtoReflect.Descriptor instead.
+func (*GetSellerOrderRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *GetSellerOrderRequest) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+type GetSellerOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Order         *SellerOrder           `protobuf:"bytes,1,opt,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSellerOrderResponse) Reset() {
+	*x = GetSellerOrderResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSellerOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSellerOrderResponse) ProtoMessage() {}
+
+func (x *GetSellerOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSellerOrderResponse.ProtoReflect.Descriptor instead.
+func (*GetSellerOrderResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetSellerOrderResponse) GetOrder() *SellerOrder {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+type GetSellerOrderStatusCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSellerOrderStatusCountsRequest) Reset() {
+	*x = GetSellerOrderStatusCountsRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSellerOrderStatusCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSellerOrderStatusCountsRequest) ProtoMessage() {}
+
+func (x *GetSellerOrderStatusCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSellerOrderStatusCountsRequest.ProtoReflect.Descriptor instead.
+func (*GetSellerOrderStatusCountsRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{36}
+}
+
+type GetSellerOrderStatusCountsResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	PendingShipment int64                  `protobuf:"varint,1,opt,name=pending_shipment,json=pendingShipment,proto3" json:"pending_shipment,omitempty"`
+	InProgress      int64                  `protobuf:"varint,2,opt,name=in_progress,json=inProgress,proto3" json:"in_progress,omitempty"`
+	Closed          int64                  `protobuf:"varint,3,opt,name=closed,proto3" json:"closed,omitempty"`
+	Aftersales      int64                  `protobuf:"varint,4,opt,name=aftersales,proto3" json:"aftersales,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetSellerOrderStatusCountsResponse) Reset() {
+	*x = GetSellerOrderStatusCountsResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSellerOrderStatusCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSellerOrderStatusCountsResponse) ProtoMessage() {}
+
+func (x *GetSellerOrderStatusCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSellerOrderStatusCountsResponse.ProtoReflect.Descriptor instead.
+func (*GetSellerOrderStatusCountsResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetSellerOrderStatusCountsResponse) GetPendingShipment() int64 {
+	if x != nil {
+		return x.PendingShipment
+	}
+	return 0
+}
+
+func (x *GetSellerOrderStatusCountsResponse) GetInProgress() int64 {
+	if x != nil {
+		return x.InProgress
+	}
+	return 0
+}
+
+func (x *GetSellerOrderStatusCountsResponse) GetClosed() int64 {
+	if x != nil {
+		return x.Closed
+	}
+	return 0
+}
+
+func (x *GetSellerOrderStatusCountsResponse) GetAftersales() int64 {
+	if x != nil {
+		return x.Aftersales
+	}
+	return 0
+}
+
+type RevealRecipientContactRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealRecipientContactRequest) Reset() {
+	*x = RevealRecipientContactRequest{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealRecipientContactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealRecipientContactRequest) ProtoMessage() {}
+
+func (x *RevealRecipientContactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealRecipientContactRequest.ProtoReflect.Descriptor instead.
+func (*RevealRecipientContactRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *RevealRecipientContactRequest) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+type RevealRecipientContactResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recipient     *OrderRecipient        `protobuf:"bytes,1,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealRecipientContactResponse) Reset() {
+	*x = RevealRecipientContactResponse{}
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealRecipientContactResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealRecipientContactResponse) ProtoMessage() {}
+
+func (x *RevealRecipientContactResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealRecipientContactResponse.ProtoReflect.Descriptor instead.
+func (*RevealRecipientContactResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *RevealRecipientContactResponse) GetRecipient() *OrderRecipient {
+	if x != nil {
+		return x.Recipient
+	}
+	return nil
+}
+
 var File_hawkr_ordering_v1alpha1_ordering_proto protoreflect.FileDescriptor
 
 const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
@@ -1383,7 +3279,156 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12Q\n" +
 	"\x14receipt_confirmed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x12receiptConfirmedAt\x12K\n" +
-	"\x11completion_due_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fcompletionDueAt*\x94\x02\n" +
+	"\x11completion_due_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fcompletionDueAt\"\x8d\x03\n" +
+	"\tOrderLine\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12\"\n" +
+	"\n" +
+	"product_id\x18\x02 \x01(\tB\x03\xe0A\x03R\tproductId\x12\x1a\n" +
+	"\x06sku_id\x18\x03 \x01(\tB\x03\xe0A\x03R\x05skuId\x12(\n" +
+	"\rproduct_title\x18\x04 \x01(\tB\x03\xe0A\x03R\fproductTitle\x12\x1e\n" +
+	"\bsku_name\x18\x05 \x01(\tB\x03\xe0A\x03R\askuName\x127\n" +
+	"\x05image\x18\x06 \x01(\v2\x1c.hawkr.common.v1alpha1.ImageB\x03\xe0A\x03R\x05image\x12\x1f\n" +
+	"\bquantity\x18\a \x01(\tB\x03\xe0A\x03R\bquantity\x12\x17\n" +
+	"\x04unit\x18\b \x01(\tB\x03\xe0A\x03R\x04unit\x126\n" +
+	"\n" +
+	"unit_price\x18\t \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\tunitPrice\x126\n" +
+	"\n" +
+	"line_total\x18\n" +
+	" \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\tlineTotal\"\x89\x01\n" +
+	"\x0eOrderRecipient\x12\x17\n" +
+	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x03R\x04name\x12\x19\n" +
+	"\x05phone\x18\x02 \x01(\tB\x03\xe0A\x03R\x05phone\x12C\n" +
+	"\aaddress\x18\x03 \x01(\v2$.hawkr.common.v1alpha1.PostalAddressB\x03\xe0A\x03R\aaddress\"\xde\x01\n" +
+	"\rOrderShipment\x12?\n" +
+	"\acarrier\x18\x01 \x01(\x0e2 .hawkr.ordering.v1alpha1.CarrierB\x03\xe0A\x03R\acarrier\x12&\n" +
+	"\fcarrier_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vcarrierName\x12$\n" +
+	"\vtracking_no\x18\x03 \x01(\tB\x03\xe0A\x03R\n" +
+	"trackingNo\x12>\n" +
+	"\n" +
+	"shipped_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tshippedAt\"\x8c\x02\n" +
+	"\x11OrderCancellation\x12G\n" +
+	"\x04role\x18\x01 \x01(\x0e2..hawkr.ordering.v1alpha1.OrderCancellationRoleB\x03\xe0A\x03R\x04role\x12M\n" +
+	"\x06reason\x18\x02 \x01(\x0e20.hawkr.ordering.v1alpha1.OrderCancellationReasonB\x03\xe0A\x03R\x06reason\x12\x1b\n" +
+	"\x06remark\x18\x03 \x01(\tB\x03\xe0A\x03R\x06remark\x12B\n" +
+	"\fcancelled_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vcancelledAt\"\xff\x04\n" +
+	"\rOrderTimeline\x12<\n" +
+	"\tplaced_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\x12E\n" +
+	"\x0epayment_due_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\fpaymentDueAt\x128\n" +
+	"\apaid_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x06paidAt\x12G\n" +
+	"\x0fhandling_due_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\rhandlingDueAt\x12>\n" +
+	"\n" +
+	"shipped_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tshippedAt\x12Q\n" +
+	"\x14receipt_confirmed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x12receiptConfirmedAt\x12K\n" +
+	"\x11completion_due_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0fcompletionDueAt\x12B\n" +
+	"\fcompleted_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vcompletedAt\x12B\n" +
+	"\fcancelled_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vcancelledAt\"\x8c\x02\n" +
+	"\fOrderAmounts\x12>\n" +
+	"\x0eitems_subtotal\x18\x01 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\ritemsSubtotal\x12:\n" +
+	"\fshipping_fee\x18\x02 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\vshippingFee\x12@\n" +
+	"\x0fdiscount_amount\x18\x03 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x0ediscountAmount\x12>\n" +
+	"\x0epayable_amount\x18\x04 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\"s\n" +
+	"\n" +
+	"OrderBuyer\x12\x1e\n" +
+	"\bbuyer_id\x18\x01 \x01(\tB\x03\xe0A\x03R\abuyerId\x12&\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\x03\xe0A\x03R\vdisplayName\x12\x1d\n" +
+	"\adeleted\x18\x03 \x01(\bB\x03\xe0A\x03R\adeleted\"\xf1\x02\n" +
+	"\x12BuyerOrderListItem\x12\x1e\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
+	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12;\n" +
+	"\x05store\x18\x03 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12=\n" +
+	"\x05lines\x18\x04 \x03(\v2\".hawkr.ordering.v1alpha1.OrderLineB\x03\xe0A\x03R\x05lines\x12>\n" +
+	"\x0epayable_amount\x18\x05 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\x12<\n" +
+	"\tplaced_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\"\xae\x06\n" +
+	"\n" +
+	"BuyerOrder\x12\x1e\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
+	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12A\n" +
+	"\x06source\x18\x03 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderSourceB\x03\xe0A\x03R\x06source\x12;\n" +
+	"\x05store\x18\x04 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12=\n" +
+	"\x05lines\x18\x05 \x03(\v2\".hawkr.ordering.v1alpha1.OrderLineB\x03\xe0A\x03R\x05lines\x12D\n" +
+	"\aamounts\x18\x06 \x01(\v2%.hawkr.ordering.v1alpha1.OrderAmountsB\x03\xe0A\x03R\aamounts\x12J\n" +
+	"\trecipient\x18\a \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient\x12\"\n" +
+	"\n" +
+	"buyer_note\x18\b \x01(\tB\x03\xe0A\x03R\tbuyerNote\x125\n" +
+	"\x14shipping_option_name\x18\t \x01(\tB\x03\xe0A\x03R\x12shippingOptionName\x12(\n" +
+	"\rhandling_days\x18\n" +
+	" \x01(\x05B\x03\xe0A\x03R\fhandlingDays\x12I\n" +
+	"\tshipments\x18\v \x03(\v2&.hawkr.ordering.v1alpha1.OrderShipmentB\x03\xe0A\x03R\tshipments\x12S\n" +
+	"\fcancellation\x18\f \x01(\v2*.hawkr.ordering.v1alpha1.OrderCancellationB\x03\xe0A\x03R\fcancellation\x12G\n" +
+	"\btimeline\x18\r \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\xc1\x03\n" +
+	"\x13SellerOrderListItem\x12\x1e\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
+	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12>\n" +
+	"\x05buyer\x18\x03 \x01(\v2#.hawkr.ordering.v1alpha1.OrderBuyerB\x03\xe0A\x03R\x05buyer\x12J\n" +
+	"\trecipient\x18\x04 \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient\x12=\n" +
+	"\x05lines\x18\x05 \x03(\v2\".hawkr.ordering.v1alpha1.OrderLineB\x03\xe0A\x03R\x05lines\x12>\n" +
+	"\x0epayable_amount\x18\x06 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\x12<\n" +
+	"\tplaced_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\"\xb2\x06\n" +
+	"\vSellerOrder\x12\x1e\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
+	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12A\n" +
+	"\x06source\x18\x03 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderSourceB\x03\xe0A\x03R\x06source\x12>\n" +
+	"\x05buyer\x18\x04 \x01(\v2#.hawkr.ordering.v1alpha1.OrderBuyerB\x03\xe0A\x03R\x05buyer\x12=\n" +
+	"\x05lines\x18\x05 \x03(\v2\".hawkr.ordering.v1alpha1.OrderLineB\x03\xe0A\x03R\x05lines\x12D\n" +
+	"\aamounts\x18\x06 \x01(\v2%.hawkr.ordering.v1alpha1.OrderAmountsB\x03\xe0A\x03R\aamounts\x12J\n" +
+	"\trecipient\x18\a \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient\x12\"\n" +
+	"\n" +
+	"buyer_note\x18\b \x01(\tB\x03\xe0A\x03R\tbuyerNote\x125\n" +
+	"\x14shipping_option_name\x18\t \x01(\tB\x03\xe0A\x03R\x12shippingOptionName\x12(\n" +
+	"\rhandling_days\x18\n" +
+	" \x01(\x05B\x03\xe0A\x03R\fhandlingDays\x12I\n" +
+	"\tshipments\x18\v \x03(\v2&.hawkr.ordering.v1alpha1.OrderShipmentB\x03\xe0A\x03R\tshipments\x12S\n" +
+	"\fcancellation\x18\f \x01(\v2*.hawkr.ordering.v1alpha1.OrderCancellationB\x03\xe0A\x03R\fcancellation\x12G\n" +
+	"\btimeline\x18\r \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\x99\x01\n" +
+	"\x11ListOrdersRequest\x12H\n" +
+	"\bstatuses\x18\x01 \x03(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x06\x92\xb5\x18\x02\b\x05R\bstatuses\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\x8b\x01\n" +
+	"\x12ListOrdersResponse\x12H\n" +
+	"\x06orders\x18\x01 \x03(\v2+.hawkr.ordering.v1alpha1.BuyerOrderListItemB\x03\xe0A\x03R\x06orders\x12+\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\x03\xe0A\x03R\rnextPageToken\"7\n" +
+	"\x0fGetOrderRequest\x12$\n" +
+	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\"R\n" +
+	"\x10GetOrderResponse\x12>\n" +
+	"\x05order\x18\x01 \x01(\v2#.hawkr.ordering.v1alpha1.BuyerOrderB\x03\xe0A\x03R\x05order\"\x1d\n" +
+	"\x1bGetOrderStatusCountsRequest\"\xca\x01\n" +
+	"\x1cGetOrderStatusCountsResponse\x12,\n" +
+	"\x0fpending_payment\x18\x01 \x01(\x03B\x03\xe0A\x03R\x0ependingPayment\x12\x17\n" +
+	"\x04paid\x18\x02 \x01(\x03B\x03\xe0A\x03R\x04paid\x12\x1d\n" +
+	"\ashipped\x18\x03 \x01(\x03B\x03\xe0A\x03R\ashipped\x12!\n" +
+	"\tcompleted\x18\x04 \x01(\x03B\x03\xe0A\x03R\tcompleted\x12!\n" +
+	"\tcancelled\x18\x05 \x01(\x03B\x03\xe0A\x03R\tcancelled\"\xd2\x02\n" +
+	"\x17ListSellerOrdersRequest\x12H\n" +
+	"\bstatuses\x18\x01 \x03(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x06\x92\xb5\x18\x02\b\x05R\bstatuses\x12\x19\n" +
+	"\bbuyer_id\x18\x02 \x01(\tR\abuyerId\x12;\n" +
+	"\vplaced_from\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"placedFrom\x127\n" +
+	"\tplaced_to\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bplacedTo\x12 \n" +
+	"\akeyword\x18\x05 \x01(\tB\x06\x92\xb5\x18\x02\x10dR\akeyword\x12\x1b\n" +
+	"\tpage_size\x18\x06 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\a \x01(\tR\tpageToken\"\x92\x01\n" +
+	"\x18ListSellerOrdersResponse\x12I\n" +
+	"\x06orders\x18\x01 \x03(\v2,.hawkr.ordering.v1alpha1.SellerOrderListItemB\x03\xe0A\x03R\x06orders\x12+\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\x03\xe0A\x03R\rnextPageToken\"=\n" +
+	"\x15GetSellerOrderRequest\x12$\n" +
+	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\"Y\n" +
+	"\x16GetSellerOrderResponse\x12?\n" +
+	"\x05order\x18\x01 \x01(\v2$.hawkr.ordering.v1alpha1.SellerOrderB\x03\xe0A\x03R\x05order\"#\n" +
+	"!GetSellerOrderStatusCountsRequest\"\xbc\x01\n" +
+	"\"GetSellerOrderStatusCountsResponse\x12.\n" +
+	"\x10pending_shipment\x18\x01 \x01(\x03B\x03\xe0A\x03R\x0fpendingShipment\x12$\n" +
+	"\vin_progress\x18\x02 \x01(\x03B\x03\xe0A\x03R\n" +
+	"inProgress\x12\x1b\n" +
+	"\x06closed\x18\x03 \x01(\x03B\x03\xe0A\x03R\x06closed\x12#\n" +
+	"\n" +
+	"aftersales\x18\x04 \x01(\x03B\x03\xe0A\x03R\n" +
+	"aftersales\"E\n" +
+	"\x1dRevealRecipientContactRequest\x12$\n" +
+	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\"l\n" +
+	"\x1eRevealRecipientContactResponse\x12J\n" +
+	"\trecipient\x18\x01 \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient*\x94\x02\n" +
 	"\aCarrier\x12\x17\n" +
 	"\x13CARRIER_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CARRIER_BLACK_CAT\x10\x01\x12\x1d\n" +
@@ -1403,12 +3448,36 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x11ORDER_STATUS_PAID\x10\x02\x12\x18\n" +
 	"\x14ORDER_STATUS_SHIPPED\x10\x03\x12\x1a\n" +
 	"\x16ORDER_STATUS_COMPLETED\x10\x04\x12\x1a\n" +
-	"\x16ORDER_STATUS_CANCELLED\x10\x052\xe1\x03\n" +
+	"\x16ORDER_STATUS_CANCELLED\x10\x05*]\n" +
+	"\vOrderSource\x12\x1c\n" +
+	"\x18ORDER_SOURCE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14ORDER_SOURCE_CATALOG\x10\x01\x12\x16\n" +
+	"\x12ORDER_SOURCE_QUOTE\x10\x02*\xab\x01\n" +
+	"\x15OrderCancellationRole\x12'\n" +
+	"#ORDER_CANCELLATION_ROLE_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dORDER_CANCELLATION_ROLE_BUYER\x10\x01\x12\"\n" +
+	"\x1eORDER_CANCELLATION_ROLE_SELLER\x10\x02\x12\"\n" +
+	"\x1eORDER_CANCELLATION_ROLE_SYSTEM\x10\x03*\x8a\x02\n" +
+	"\x17OrderCancellationReason\x12)\n" +
+	"%ORDER_CANCELLATION_REASON_UNSPECIFIED\x10\x00\x12-\n" +
+	")ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT\x10\x01\x12-\n" +
+	")ORDER_CANCELLATION_REASON_STORE_SUSPENDED\x10\x02\x126\n" +
+	"2ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED\x10\x03\x12.\n" +
+	"*ORDER_CANCELLATION_REASON_HANDLING_OVERDUE\x10\x042\xce\n" +
+	"\n" +
 	"\x12OrderingAppService\x12t\n" +
 	"\x0fPreviewCheckout\x12/.hawkr.ordering.v1alpha1.PreviewCheckoutRequest\x1a0.hawkr.ordering.v1alpha1.PreviewCheckoutResponse\x12y\n" +
 	"\x0fConfirmCheckout\x12/.hawkr.ordering.v1alpha1.ConfirmCheckoutRequest\x1a0.hawkr.ordering.v1alpha1.ConfirmCheckoutResponse\"\x03\x90\x02\x02\x12b\n" +
 	"\tShipOrder\x12).hawkr.ordering.v1alpha1.ShipOrderRequest\x1a*.hawkr.ordering.v1alpha1.ShipOrderResponse\x12v\n" +
-	"\x0eConfirmReceipt\x12..hawkr.ordering.v1alpha1.ConfirmReceiptRequest\x1a/.hawkr.ordering.v1alpha1.ConfirmReceiptResponse\"\x03\x90\x02\x02B\x8d\x02\n" +
+	"\x0eConfirmReceipt\x12..hawkr.ordering.v1alpha1.ConfirmReceiptRequest\x1a/.hawkr.ordering.v1alpha1.ConfirmReceiptResponse\"\x03\x90\x02\x02\x12j\n" +
+	"\n" +
+	"ListOrders\x12*.hawkr.ordering.v1alpha1.ListOrdersRequest\x1a+.hawkr.ordering.v1alpha1.ListOrdersResponse\"\x03\x90\x02\x01\x12d\n" +
+	"\bGetOrder\x12(.hawkr.ordering.v1alpha1.GetOrderRequest\x1a).hawkr.ordering.v1alpha1.GetOrderResponse\"\x03\x90\x02\x01\x12\x88\x01\n" +
+	"\x14GetOrderStatusCounts\x124.hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest\x1a5.hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse\"\x03\x90\x02\x01\x12w\n" +
+	"\x10ListSellerOrders\x120.hawkr.ordering.v1alpha1.ListSellerOrdersRequest\x1a1.hawkr.ordering.v1alpha1.ListSellerOrdersResponse\x12q\n" +
+	"\x0eGetSellerOrder\x12..hawkr.ordering.v1alpha1.GetSellerOrderRequest\x1a/.hawkr.ordering.v1alpha1.GetSellerOrderResponse\x12\x95\x01\n" +
+	"\x1aGetSellerOrderStatusCounts\x12:.hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest\x1a;.hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse\x12\x89\x01\n" +
+	"\x16RevealRecipientContact\x126.hawkr.ordering.v1alpha1.RevealRecipientContactRequest\x1a7.hawkr.ordering.v1alpha1.RevealRecipientContactResponseB\x8d\x02\n" +
 	"\x1bcom.hawkr.ordering.v1alpha1B\rOrderingProtoP\x01Zagithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1;orderingv1alpha1\xa2\x02\x03HOX\xaa\x02\x17Hawkr.Ordering.V1alpha1\xca\x02\x17Hawkr\\Ordering\\V1alpha1\xe2\x02#Hawkr\\Ordering\\V1alpha1\\GPBMetadata\xea\x02\x19Hawkr::Ordering::V1alpha1b\x06proto3"
 
 var (
@@ -1423,85 +3492,187 @@ func file_hawkr_ordering_v1alpha1_ordering_proto_rawDescGZIP() []byte {
 	return file_hawkr_ordering_v1alpha1_ordering_proto_rawDescData
 }
 
-var file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_hawkr_ordering_v1alpha1_ordering_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_hawkr_ordering_v1alpha1_ordering_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_hawkr_ordering_v1alpha1_ordering_proto_goTypes = []any{
-	(Carrier)(0),                          // 0: hawkr.ordering.v1alpha1.Carrier
-	(OrderStatus)(0),                      // 1: hawkr.ordering.v1alpha1.OrderStatus
-	(*CheckoutItemInput)(nil),             // 2: hawkr.ordering.v1alpha1.CheckoutItemInput
-	(*PreviewCheckoutStoreSelection)(nil), // 3: hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
-	(*CheckoutStoreSelectionInput)(nil),   // 4: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
-	(*PreviewCheckoutRequest)(nil),        // 5: hawkr.ordering.v1alpha1.PreviewCheckoutRequest
-	(*PreviewCheckoutResponse)(nil),       // 6: hawkr.ordering.v1alpha1.PreviewCheckoutResponse
-	(*CheckoutStorePreview)(nil),          // 7: hawkr.ordering.v1alpha1.CheckoutStorePreview
-	(*CheckoutItemPreview)(nil),           // 8: hawkr.ordering.v1alpha1.CheckoutItemPreview
-	(*CheckoutShippingOption)(nil),        // 9: hawkr.ordering.v1alpha1.CheckoutShippingOption
-	(*ConfirmCheckoutRequest)(nil),        // 10: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
-	(*ConfirmCheckoutResponse)(nil),       // 11: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
-	(*CheckoutCreatedOrder)(nil),          // 12: hawkr.ordering.v1alpha1.CheckoutCreatedOrder
-	(*ShipOrderRequest)(nil),              // 13: hawkr.ordering.v1alpha1.ShipOrderRequest
-	(*ShipOrderResponse)(nil),             // 14: hawkr.ordering.v1alpha1.ShipOrderResponse
-	(*ConfirmReceiptRequest)(nil),         // 15: hawkr.ordering.v1alpha1.ConfirmReceiptRequest
-	(*ConfirmReceiptResponse)(nil),        // 16: hawkr.ordering.v1alpha1.ConfirmReceiptResponse
-	(*money.Money)(nil),                   // 17: google.type.Money
-	(*v1alpha1.PostalAddress)(nil),        // 18: hawkr.common.v1alpha1.PostalAddress
-	(*v1alpha1.StoreCard)(nil),            // 19: hawkr.common.v1alpha1.StoreCard
-	(*v1alpha1.Image)(nil),                // 20: hawkr.common.v1alpha1.Image
-	(*timestamppb.Timestamp)(nil),         // 21: google.protobuf.Timestamp
+	(Carrier)(0),                               // 0: hawkr.ordering.v1alpha1.Carrier
+	(OrderStatus)(0),                           // 1: hawkr.ordering.v1alpha1.OrderStatus
+	(OrderSource)(0),                           // 2: hawkr.ordering.v1alpha1.OrderSource
+	(OrderCancellationRole)(0),                 // 3: hawkr.ordering.v1alpha1.OrderCancellationRole
+	(OrderCancellationReason)(0),               // 4: hawkr.ordering.v1alpha1.OrderCancellationReason
+	(*CheckoutItemInput)(nil),                  // 5: hawkr.ordering.v1alpha1.CheckoutItemInput
+	(*PreviewCheckoutStoreSelection)(nil),      // 6: hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
+	(*CheckoutStoreSelectionInput)(nil),        // 7: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
+	(*PreviewCheckoutRequest)(nil),             // 8: hawkr.ordering.v1alpha1.PreviewCheckoutRequest
+	(*PreviewCheckoutResponse)(nil),            // 9: hawkr.ordering.v1alpha1.PreviewCheckoutResponse
+	(*CheckoutStorePreview)(nil),               // 10: hawkr.ordering.v1alpha1.CheckoutStorePreview
+	(*CheckoutItemPreview)(nil),                // 11: hawkr.ordering.v1alpha1.CheckoutItemPreview
+	(*CheckoutShippingOption)(nil),             // 12: hawkr.ordering.v1alpha1.CheckoutShippingOption
+	(*ConfirmCheckoutRequest)(nil),             // 13: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
+	(*ConfirmCheckoutResponse)(nil),            // 14: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
+	(*CheckoutCreatedOrder)(nil),               // 15: hawkr.ordering.v1alpha1.CheckoutCreatedOrder
+	(*ShipOrderRequest)(nil),                   // 16: hawkr.ordering.v1alpha1.ShipOrderRequest
+	(*ShipOrderResponse)(nil),                  // 17: hawkr.ordering.v1alpha1.ShipOrderResponse
+	(*ConfirmReceiptRequest)(nil),              // 18: hawkr.ordering.v1alpha1.ConfirmReceiptRequest
+	(*ConfirmReceiptResponse)(nil),             // 19: hawkr.ordering.v1alpha1.ConfirmReceiptResponse
+	(*OrderLine)(nil),                          // 20: hawkr.ordering.v1alpha1.OrderLine
+	(*OrderRecipient)(nil),                     // 21: hawkr.ordering.v1alpha1.OrderRecipient
+	(*OrderShipment)(nil),                      // 22: hawkr.ordering.v1alpha1.OrderShipment
+	(*OrderCancellation)(nil),                  // 23: hawkr.ordering.v1alpha1.OrderCancellation
+	(*OrderTimeline)(nil),                      // 24: hawkr.ordering.v1alpha1.OrderTimeline
+	(*OrderAmounts)(nil),                       // 25: hawkr.ordering.v1alpha1.OrderAmounts
+	(*OrderBuyer)(nil),                         // 26: hawkr.ordering.v1alpha1.OrderBuyer
+	(*BuyerOrderListItem)(nil),                 // 27: hawkr.ordering.v1alpha1.BuyerOrderListItem
+	(*BuyerOrder)(nil),                         // 28: hawkr.ordering.v1alpha1.BuyerOrder
+	(*SellerOrderListItem)(nil),                // 29: hawkr.ordering.v1alpha1.SellerOrderListItem
+	(*SellerOrder)(nil),                        // 30: hawkr.ordering.v1alpha1.SellerOrder
+	(*ListOrdersRequest)(nil),                  // 31: hawkr.ordering.v1alpha1.ListOrdersRequest
+	(*ListOrdersResponse)(nil),                 // 32: hawkr.ordering.v1alpha1.ListOrdersResponse
+	(*GetOrderRequest)(nil),                    // 33: hawkr.ordering.v1alpha1.GetOrderRequest
+	(*GetOrderResponse)(nil),                   // 34: hawkr.ordering.v1alpha1.GetOrderResponse
+	(*GetOrderStatusCountsRequest)(nil),        // 35: hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
+	(*GetOrderStatusCountsResponse)(nil),       // 36: hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
+	(*ListSellerOrdersRequest)(nil),            // 37: hawkr.ordering.v1alpha1.ListSellerOrdersRequest
+	(*ListSellerOrdersResponse)(nil),           // 38: hawkr.ordering.v1alpha1.ListSellerOrdersResponse
+	(*GetSellerOrderRequest)(nil),              // 39: hawkr.ordering.v1alpha1.GetSellerOrderRequest
+	(*GetSellerOrderResponse)(nil),             // 40: hawkr.ordering.v1alpha1.GetSellerOrderResponse
+	(*GetSellerOrderStatusCountsRequest)(nil),  // 41: hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
+	(*GetSellerOrderStatusCountsResponse)(nil), // 42: hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
+	(*RevealRecipientContactRequest)(nil),      // 43: hawkr.ordering.v1alpha1.RevealRecipientContactRequest
+	(*RevealRecipientContactResponse)(nil),     // 44: hawkr.ordering.v1alpha1.RevealRecipientContactResponse
+	(*money.Money)(nil),                        // 45: google.type.Money
+	(*v1alpha1.PostalAddress)(nil),             // 46: hawkr.common.v1alpha1.PostalAddress
+	(*v1alpha1.StoreCard)(nil),                 // 47: hawkr.common.v1alpha1.StoreCard
+	(*v1alpha1.Image)(nil),                     // 48: hawkr.common.v1alpha1.Image
+	(*timestamppb.Timestamp)(nil),              // 49: google.protobuf.Timestamp
 }
 var file_hawkr_ordering_v1alpha1_ordering_proto_depIdxs = []int32{
-	17, // 0: hawkr.ordering.v1alpha1.CheckoutItemInput.expected_unit_price:type_name -> google.type.Money
-	17, // 1: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput.expected_shipping_fee:type_name -> google.type.Money
-	2,  // 2: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
-	18, // 3: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	3,  // 4: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
-	7,  // 5: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.stores:type_name -> hawkr.ordering.v1alpha1.CheckoutStorePreview
-	17, // 6: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.items_subtotal:type_name -> google.type.Money
-	17, // 7: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.shipping_fee_total:type_name -> google.type.Money
-	17, // 8: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.discount_total:type_name -> google.type.Money
-	17, // 9: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.payable_total:type_name -> google.type.Money
-	19, // 10: hawkr.ordering.v1alpha1.CheckoutStorePreview.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	8,  // 11: hawkr.ordering.v1alpha1.CheckoutStorePreview.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemPreview
-	17, // 12: hawkr.ordering.v1alpha1.CheckoutStorePreview.items_subtotal:type_name -> google.type.Money
-	9,  // 13: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_options:type_name -> hawkr.ordering.v1alpha1.CheckoutShippingOption
-	17, // 14: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_fee:type_name -> google.type.Money
-	17, // 15: hawkr.ordering.v1alpha1.CheckoutStorePreview.discount_amount:type_name -> google.type.Money
-	17, // 16: hawkr.ordering.v1alpha1.CheckoutStorePreview.payable_amount:type_name -> google.type.Money
-	20, // 17: hawkr.ordering.v1alpha1.CheckoutItemPreview.image:type_name -> hawkr.common.v1alpha1.Image
-	17, // 18: hawkr.ordering.v1alpha1.CheckoutItemPreview.unit_price:type_name -> google.type.Money
-	17, // 19: hawkr.ordering.v1alpha1.CheckoutItemPreview.line_total:type_name -> google.type.Money
-	17, // 20: hawkr.ordering.v1alpha1.CheckoutShippingOption.amount:type_name -> google.type.Money
-	2,  // 21: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
-	18, // 22: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	4,  // 23: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
-	12, // 24: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.orders:type_name -> hawkr.ordering.v1alpha1.CheckoutCreatedOrder
-	17, // 25: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.payable_total:type_name -> google.type.Money
-	1,  // 26: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	17, // 27: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.items_subtotal:type_name -> google.type.Money
-	17, // 28: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.shipping_fee:type_name -> google.type.Money
-	17, // 29: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.discount_amount:type_name -> google.type.Money
-	17, // 30: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payable_amount:type_name -> google.type.Money
-	21, // 31: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payment_due_at:type_name -> google.protobuf.Timestamp
-	0,  // 32: hawkr.ordering.v1alpha1.ShipOrderRequest.carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
-	1,  // 33: hawkr.ordering.v1alpha1.ShipOrderResponse.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	21, // 34: hawkr.ordering.v1alpha1.ShipOrderResponse.shipped_at:type_name -> google.protobuf.Timestamp
-	21, // 35: hawkr.ordering.v1alpha1.ShipOrderResponse.completion_due_at:type_name -> google.protobuf.Timestamp
-	1,  // 36: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	21, // 37: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
-	21, // 38: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.completion_due_at:type_name -> google.protobuf.Timestamp
-	5,  // 39: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:input_type -> hawkr.ordering.v1alpha1.PreviewCheckoutRequest
-	10, // 40: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:input_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
-	13, // 41: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:input_type -> hawkr.ordering.v1alpha1.ShipOrderRequest
-	15, // 42: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:input_type -> hawkr.ordering.v1alpha1.ConfirmReceiptRequest
-	6,  // 43: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:output_type -> hawkr.ordering.v1alpha1.PreviewCheckoutResponse
-	11, // 44: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:output_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
-	14, // 45: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:output_type -> hawkr.ordering.v1alpha1.ShipOrderResponse
-	16, // 46: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:output_type -> hawkr.ordering.v1alpha1.ConfirmReceiptResponse
-	43, // [43:47] is the sub-list for method output_type
-	39, // [39:43] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	45,  // 0: hawkr.ordering.v1alpha1.CheckoutItemInput.expected_unit_price:type_name -> google.type.Money
+	45,  // 1: hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput.expected_shipping_fee:type_name -> google.type.Money
+	5,   // 2: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
+	46,  // 3: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	6,   // 4: hawkr.ordering.v1alpha1.PreviewCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.PreviewCheckoutStoreSelection
+	10,  // 5: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.stores:type_name -> hawkr.ordering.v1alpha1.CheckoutStorePreview
+	45,  // 6: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.items_subtotal:type_name -> google.type.Money
+	45,  // 7: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.shipping_fee_total:type_name -> google.type.Money
+	45,  // 8: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.discount_total:type_name -> google.type.Money
+	45,  // 9: hawkr.ordering.v1alpha1.PreviewCheckoutResponse.payable_total:type_name -> google.type.Money
+	47,  // 10: hawkr.ordering.v1alpha1.CheckoutStorePreview.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	11,  // 11: hawkr.ordering.v1alpha1.CheckoutStorePreview.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemPreview
+	45,  // 12: hawkr.ordering.v1alpha1.CheckoutStorePreview.items_subtotal:type_name -> google.type.Money
+	12,  // 13: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_options:type_name -> hawkr.ordering.v1alpha1.CheckoutShippingOption
+	45,  // 14: hawkr.ordering.v1alpha1.CheckoutStorePreview.shipping_fee:type_name -> google.type.Money
+	45,  // 15: hawkr.ordering.v1alpha1.CheckoutStorePreview.discount_amount:type_name -> google.type.Money
+	45,  // 16: hawkr.ordering.v1alpha1.CheckoutStorePreview.payable_amount:type_name -> google.type.Money
+	48,  // 17: hawkr.ordering.v1alpha1.CheckoutItemPreview.image:type_name -> hawkr.common.v1alpha1.Image
+	45,  // 18: hawkr.ordering.v1alpha1.CheckoutItemPreview.unit_price:type_name -> google.type.Money
+	45,  // 19: hawkr.ordering.v1alpha1.CheckoutItemPreview.line_total:type_name -> google.type.Money
+	45,  // 20: hawkr.ordering.v1alpha1.CheckoutShippingOption.amount:type_name -> google.type.Money
+	5,   // 21: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.items:type_name -> hawkr.ordering.v1alpha1.CheckoutItemInput
+	46,  // 22: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	7,   // 23: hawkr.ordering.v1alpha1.ConfirmCheckoutRequest.store_selections:type_name -> hawkr.ordering.v1alpha1.CheckoutStoreSelectionInput
+	15,  // 24: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.orders:type_name -> hawkr.ordering.v1alpha1.CheckoutCreatedOrder
+	45,  // 25: hawkr.ordering.v1alpha1.ConfirmCheckoutResponse.payable_total:type_name -> google.type.Money
+	1,   // 26: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	45,  // 27: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.items_subtotal:type_name -> google.type.Money
+	45,  // 28: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.shipping_fee:type_name -> google.type.Money
+	45,  // 29: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.discount_amount:type_name -> google.type.Money
+	45,  // 30: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payable_amount:type_name -> google.type.Money
+	49,  // 31: hawkr.ordering.v1alpha1.CheckoutCreatedOrder.payment_due_at:type_name -> google.protobuf.Timestamp
+	0,   // 32: hawkr.ordering.v1alpha1.ShipOrderRequest.carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
+	1,   // 33: hawkr.ordering.v1alpha1.ShipOrderResponse.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	49,  // 34: hawkr.ordering.v1alpha1.ShipOrderResponse.shipped_at:type_name -> google.protobuf.Timestamp
+	49,  // 35: hawkr.ordering.v1alpha1.ShipOrderResponse.completion_due_at:type_name -> google.protobuf.Timestamp
+	1,   // 36: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	49,  // 37: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
+	49,  // 38: hawkr.ordering.v1alpha1.ConfirmReceiptResponse.completion_due_at:type_name -> google.protobuf.Timestamp
+	48,  // 39: hawkr.ordering.v1alpha1.OrderLine.image:type_name -> hawkr.common.v1alpha1.Image
+	45,  // 40: hawkr.ordering.v1alpha1.OrderLine.unit_price:type_name -> google.type.Money
+	45,  // 41: hawkr.ordering.v1alpha1.OrderLine.line_total:type_name -> google.type.Money
+	46,  // 42: hawkr.ordering.v1alpha1.OrderRecipient.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	0,   // 43: hawkr.ordering.v1alpha1.OrderShipment.carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
+	49,  // 44: hawkr.ordering.v1alpha1.OrderShipment.shipped_at:type_name -> google.protobuf.Timestamp
+	3,   // 45: hawkr.ordering.v1alpha1.OrderCancellation.role:type_name -> hawkr.ordering.v1alpha1.OrderCancellationRole
+	4,   // 46: hawkr.ordering.v1alpha1.OrderCancellation.reason:type_name -> hawkr.ordering.v1alpha1.OrderCancellationReason
+	49,  // 47: hawkr.ordering.v1alpha1.OrderCancellation.cancelled_at:type_name -> google.protobuf.Timestamp
+	49,  // 48: hawkr.ordering.v1alpha1.OrderTimeline.placed_at:type_name -> google.protobuf.Timestamp
+	49,  // 49: hawkr.ordering.v1alpha1.OrderTimeline.payment_due_at:type_name -> google.protobuf.Timestamp
+	49,  // 50: hawkr.ordering.v1alpha1.OrderTimeline.paid_at:type_name -> google.protobuf.Timestamp
+	49,  // 51: hawkr.ordering.v1alpha1.OrderTimeline.handling_due_at:type_name -> google.protobuf.Timestamp
+	49,  // 52: hawkr.ordering.v1alpha1.OrderTimeline.shipped_at:type_name -> google.protobuf.Timestamp
+	49,  // 53: hawkr.ordering.v1alpha1.OrderTimeline.receipt_confirmed_at:type_name -> google.protobuf.Timestamp
+	49,  // 54: hawkr.ordering.v1alpha1.OrderTimeline.completion_due_at:type_name -> google.protobuf.Timestamp
+	49,  // 55: hawkr.ordering.v1alpha1.OrderTimeline.completed_at:type_name -> google.protobuf.Timestamp
+	49,  // 56: hawkr.ordering.v1alpha1.OrderTimeline.cancelled_at:type_name -> google.protobuf.Timestamp
+	45,  // 57: hawkr.ordering.v1alpha1.OrderAmounts.items_subtotal:type_name -> google.type.Money
+	45,  // 58: hawkr.ordering.v1alpha1.OrderAmounts.shipping_fee:type_name -> google.type.Money
+	45,  // 59: hawkr.ordering.v1alpha1.OrderAmounts.discount_amount:type_name -> google.type.Money
+	45,  // 60: hawkr.ordering.v1alpha1.OrderAmounts.payable_amount:type_name -> google.type.Money
+	1,   // 61: hawkr.ordering.v1alpha1.BuyerOrderListItem.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	47,  // 62: hawkr.ordering.v1alpha1.BuyerOrderListItem.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	20,  // 63: hawkr.ordering.v1alpha1.BuyerOrderListItem.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	45,  // 64: hawkr.ordering.v1alpha1.BuyerOrderListItem.payable_amount:type_name -> google.type.Money
+	49,  // 65: hawkr.ordering.v1alpha1.BuyerOrderListItem.placed_at:type_name -> google.protobuf.Timestamp
+	1,   // 66: hawkr.ordering.v1alpha1.BuyerOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	2,   // 67: hawkr.ordering.v1alpha1.BuyerOrder.source:type_name -> hawkr.ordering.v1alpha1.OrderSource
+	47,  // 68: hawkr.ordering.v1alpha1.BuyerOrder.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	20,  // 69: hawkr.ordering.v1alpha1.BuyerOrder.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	25,  // 70: hawkr.ordering.v1alpha1.BuyerOrder.amounts:type_name -> hawkr.ordering.v1alpha1.OrderAmounts
+	21,  // 71: hawkr.ordering.v1alpha1.BuyerOrder.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	22,  // 72: hawkr.ordering.v1alpha1.BuyerOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
+	23,  // 73: hawkr.ordering.v1alpha1.BuyerOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
+	24,  // 74: hawkr.ordering.v1alpha1.BuyerOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
+	1,   // 75: hawkr.ordering.v1alpha1.SellerOrderListItem.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	26,  // 76: hawkr.ordering.v1alpha1.SellerOrderListItem.buyer:type_name -> hawkr.ordering.v1alpha1.OrderBuyer
+	21,  // 77: hawkr.ordering.v1alpha1.SellerOrderListItem.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	20,  // 78: hawkr.ordering.v1alpha1.SellerOrderListItem.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	45,  // 79: hawkr.ordering.v1alpha1.SellerOrderListItem.payable_amount:type_name -> google.type.Money
+	49,  // 80: hawkr.ordering.v1alpha1.SellerOrderListItem.placed_at:type_name -> google.protobuf.Timestamp
+	1,   // 81: hawkr.ordering.v1alpha1.SellerOrder.status:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	2,   // 82: hawkr.ordering.v1alpha1.SellerOrder.source:type_name -> hawkr.ordering.v1alpha1.OrderSource
+	26,  // 83: hawkr.ordering.v1alpha1.SellerOrder.buyer:type_name -> hawkr.ordering.v1alpha1.OrderBuyer
+	20,  // 84: hawkr.ordering.v1alpha1.SellerOrder.lines:type_name -> hawkr.ordering.v1alpha1.OrderLine
+	25,  // 85: hawkr.ordering.v1alpha1.SellerOrder.amounts:type_name -> hawkr.ordering.v1alpha1.OrderAmounts
+	21,  // 86: hawkr.ordering.v1alpha1.SellerOrder.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	22,  // 87: hawkr.ordering.v1alpha1.SellerOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
+	23,  // 88: hawkr.ordering.v1alpha1.SellerOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
+	24,  // 89: hawkr.ordering.v1alpha1.SellerOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
+	1,   // 90: hawkr.ordering.v1alpha1.ListOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	27,  // 91: hawkr.ordering.v1alpha1.ListOrdersResponse.orders:type_name -> hawkr.ordering.v1alpha1.BuyerOrderListItem
+	28,  // 92: hawkr.ordering.v1alpha1.GetOrderResponse.order:type_name -> hawkr.ordering.v1alpha1.BuyerOrder
+	1,   // 93: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	49,  // 94: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.placed_from:type_name -> google.protobuf.Timestamp
+	49,  // 95: hawkr.ordering.v1alpha1.ListSellerOrdersRequest.placed_to:type_name -> google.protobuf.Timestamp
+	29,  // 96: hawkr.ordering.v1alpha1.ListSellerOrdersResponse.orders:type_name -> hawkr.ordering.v1alpha1.SellerOrderListItem
+	30,  // 97: hawkr.ordering.v1alpha1.GetSellerOrderResponse.order:type_name -> hawkr.ordering.v1alpha1.SellerOrder
+	21,  // 98: hawkr.ordering.v1alpha1.RevealRecipientContactResponse.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	8,   // 99: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:input_type -> hawkr.ordering.v1alpha1.PreviewCheckoutRequest
+	13,  // 100: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:input_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutRequest
+	16,  // 101: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:input_type -> hawkr.ordering.v1alpha1.ShipOrderRequest
+	18,  // 102: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:input_type -> hawkr.ordering.v1alpha1.ConfirmReceiptRequest
+	31,  // 103: hawkr.ordering.v1alpha1.OrderingAppService.ListOrders:input_type -> hawkr.ordering.v1alpha1.ListOrdersRequest
+	33,  // 104: hawkr.ordering.v1alpha1.OrderingAppService.GetOrder:input_type -> hawkr.ordering.v1alpha1.GetOrderRequest
+	35,  // 105: hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts:input_type -> hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
+	37,  // 106: hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders:input_type -> hawkr.ordering.v1alpha1.ListSellerOrdersRequest
+	39,  // 107: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder:input_type -> hawkr.ordering.v1alpha1.GetSellerOrderRequest
+	41,  // 108: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts:input_type -> hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
+	43,  // 109: hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact:input_type -> hawkr.ordering.v1alpha1.RevealRecipientContactRequest
+	9,   // 110: hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout:output_type -> hawkr.ordering.v1alpha1.PreviewCheckoutResponse
+	14,  // 111: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmCheckout:output_type -> hawkr.ordering.v1alpha1.ConfirmCheckoutResponse
+	17,  // 112: hawkr.ordering.v1alpha1.OrderingAppService.ShipOrder:output_type -> hawkr.ordering.v1alpha1.ShipOrderResponse
+	19,  // 113: hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt:output_type -> hawkr.ordering.v1alpha1.ConfirmReceiptResponse
+	32,  // 114: hawkr.ordering.v1alpha1.OrderingAppService.ListOrders:output_type -> hawkr.ordering.v1alpha1.ListOrdersResponse
+	34,  // 115: hawkr.ordering.v1alpha1.OrderingAppService.GetOrder:output_type -> hawkr.ordering.v1alpha1.GetOrderResponse
+	36,  // 116: hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts:output_type -> hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
+	38,  // 117: hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders:output_type -> hawkr.ordering.v1alpha1.ListSellerOrdersResponse
+	40,  // 118: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder:output_type -> hawkr.ordering.v1alpha1.GetSellerOrderResponse
+	42,  // 119: hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts:output_type -> hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
+	44,  // 120: hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact:output_type -> hawkr.ordering.v1alpha1.RevealRecipientContactResponse
+	110, // [110:121] is the sub-list for method output_type
+	99,  // [99:110] is the sub-list for method input_type
+	99,  // [99:99] is the sub-list for extension type_name
+	99,  // [99:99] is the sub-list for extension extendee
+	0,   // [0:99] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_ordering_v1alpha1_ordering_proto_init() }
@@ -1514,8 +3685,8 @@ func file_hawkr_ordering_v1alpha1_ordering_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc), len(file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   15,
+			NumEnums:      5,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

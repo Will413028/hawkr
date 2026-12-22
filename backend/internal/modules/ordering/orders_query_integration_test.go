@@ -1,0 +1,200 @@
+//go:build integration
+
+package ordering
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+)
+
+func orderNos(page OrderPage) []string {
+	out := []string{}
+	for _, o := range page.Orders {
+		out = append(out, o.OrderNo)
+	}
+	return out
+}
+
+func walkPages(t *testing.T, list func(after *OrderCursor) (OrderPage, error)) []string {
+	t.Helper()
+	var out []string
+	var after *OrderCursor
+	for range 20 {
+		page, err := list(after)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, orderNos(page)...)
+		if page.Next == nil {
+			return out
+		}
+		after = page.Next
+	}
+	t.Fatal("pagination does not end")
+	return nil
+}
+
+func TestListsPageThroughOwnOrdersOnlyNewestFirst(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	var mine []string
+	for range 5 {
+		mine = append(mine, seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid}).no)
+	}
+	tied := []string{
+		seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid, placedAgo: time.Hour * 5}).no,
+		seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped, placedAgo: time.Hour * 5}).no,
+	}
+	seed.order(orderSpec{buyer: 2, store: 20, payable: 100, status: StatusPaid})
+	slices.Reverse(mine)
+	slices.Reverse(tied)
+	want := slices.Concat(mine, tied)
+
+	buyer := walkPages(t, func(after *OrderCursor) (OrderPage, error) {
+		return reads.ListOrders(ctx, 1, OrderFilter{}, after, 2)
+	})
+	if !slices.Equal(buyer, want) {
+		t.Fatalf("buyer pages = %v, want %v", buyer, want)
+	}
+	seller := walkPages(t, func(after *OrderCursor) (OrderPage, error) {
+		return reads.ListSellerOrders(ctx, 10, SellerOrderFilter{}, after, 3)
+	})
+	if !slices.Equal(seller, want) {
+		t.Fatalf("seller pages = %v, want %v", seller, want)
+	}
+	all := walkPages(t, func(after *OrderCursor) (OrderPage, error) {
+		return reads.SearchOrders(ctx, SearchOrderFilter{}, after, 3)
+	})
+	if len(all) != 8 {
+		t.Fatalf("admin pages = %v", all)
+	}
+	shipped, err := reads.ListOrders(ctx, 1, OrderFilter{Statuses: []Status{StatusShipped}}, nil, 10)
+	if err != nil || len(shipped.Orders) != 1 {
+		t.Fatalf("status filter = %v, %v", orderNos(shipped), err)
+	}
+}
+
+func TestSellerAndAdminFilters(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	first := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid, placedAgo: 3 * time.Hour})
+	second := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusShipped, placedAgo: time.Hour})
+	other := seed.order(orderSpec{buyer: 1, store: 20, payable: 100, status: StatusPaid})
+	seed.item(first.id, uuid.NewV7())
+
+	seller := func(f SellerOrderFilter) []string {
+		page, err := reads.ListSellerOrders(ctx, 10, f, nil, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return orderNos(page)
+	}
+	for name, c := range map[string]struct {
+		filter SellerOrderFilter
+		want   []string
+	}{
+		"buyer":              {SellerOrderFilter{BuyerID: 1}, []string{first.no}},
+		"from is inclusive":  {SellerOrderFilter{PlacedFrom: readsNow.Add(-time.Hour)}, []string{second.no}},
+		"to is exclusive":    {SellerOrderFilter{PlacedTo: readsNow.Add(-time.Hour)}, []string{first.no}},
+		"order number":       {SellerOrderFilter{Keyword: second.no[5:]}, []string{second.no}},
+		"receiver name":      {SellerOrderFilter{Keyword: "王小"}, []string{second.no, first.no}},
+		"product title":      {SellerOrderFilter{Keyword: "高麗"}, []string{first.no}},
+		"sku name":           {SellerOrderFilter{Keyword: "一箱"}, []string{first.no}},
+		"phone is private":   {SellerOrderFilter{Keyword: "0912"}, []string{}},
+		"address is private": {SellerOrderFilter{Keyword: "忠孝"}, []string{}},
+		"percent is literal": {SellerOrderFilter{Keyword: "%"}, []string{}},
+		"other store":        {SellerOrderFilter{Keyword: other.no}, []string{}},
+	} {
+		if got := seller(c.filter); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	for name, c := range map[string]struct {
+		filter SearchOrderFilter
+		want   []string
+	}{
+		"order number": {SearchOrderFilter{OrderNo: other.no}, []string{other.no}},
+		"buyer":        {SearchOrderFilter{BuyerID: 2}, []string{second.no}},
+		"store":        {SearchOrderFilter{StoreID: 20}, []string{other.no}},
+		"status":       {SearchOrderFilter{Statuses: []Status{StatusShipped}}, []string{second.no}},
+	} {
+		page, err := reads.SearchOrders(ctx, c.filter, nil, 10)
+		if err != nil || !slices.Equal(orderNos(page), c.want) {
+			t.Errorf("%s: %v, %v, want %v", name, orderNos(page), err, c.want)
+		}
+	}
+}
+
+func TestOrderViewsAreScopedToTheirOwner(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	o := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCancelled})
+	product := uuid.NewV7()
+	seed.item(o.id, product)
+	seed.cancellation(o.id, "SELLER")
+	seed.returnRequest(o.id, "WITHDRAWN", nil)
+	seed.notReceived(o.id, "WITHDRAWN")
+
+	mine, err := reads.BuyerOrderView(ctx, 1, o.no)
+	if err != nil || len(mine.Items) != 1 || mine.Items[0].Quantity != "1" || *mine.Items[0].ProductID != product ||
+		mine.Cancellation == nil || mine.Cancellation.Role != RoleSeller || mine.Recipient.Phone != "0912345678" {
+		t.Fatalf("buyer view = %+v, %v", mine, err)
+	}
+	if _, err := reads.BuyerOrderView(ctx, 2, o.no); !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("another buyer = %v", err)
+	}
+	if _, err := reads.SellerOrderView(ctx, 10, o.no); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reads.SellerOrderView(ctx, 20, o.no); !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("another store = %v", err)
+	}
+	admin, err := reads.AdminOrderView(ctx, o.no)
+	if err != nil || len(admin.ReturnRequests) != 1 || len(admin.NotReceivedReports) != 1 {
+		t.Fatalf("admin view = %+v, %v", admin, err)
+	}
+	counts, err := reads.BuyerOrderStatusCounts(ctx, 1)
+	if err != nil || counts[StatusCancelled] != 1 || len(counts) != 1 {
+		t.Fatalf("counts = %v, %v", counts, err)
+	}
+}
+
+func TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing(t *testing.T) {
+	d := pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: "ordering", Dir: Migrations()},
+	))
+	seed, reads := &readSeed{t: t, d: d}, NewReader(d, func() time.Time { return readsNow })
+	ctx := context.Background()
+	o := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})
+	actor := adminaudit.Actor{AdminID: 7, Action: "reveal"}
+	audit := adminaudit.New(d, time.Now)
+
+	if _, err := reads.AdminRevealRecipient(ctx, actor, "missing"); !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("missing order = %v", err)
+	}
+	got, err := reads.AdminRevealRecipient(ctx, adminaudit.Actor{Action: "reveal"}, o.no)
+	if err == nil || got.Phone != "" || got.Name != "" {
+		t.Fatalf("unrecordable reveal = %+v, %v", got, err)
+	}
+	if records, err := audit.List(ctx, adminaudit.Filter{}); err != nil || len(records) != 0 {
+		t.Fatalf("records after refusals = %+v, %v", records, err)
+	}
+	got, err = reads.AdminRevealRecipient(ctx, actor, o.no)
+	if err != nil || got.Phone != "0912345678" {
+		t.Fatalf("reveal = %+v, %v", got, err)
+	}
+	records, err := audit.List(ctx, adminaudit.Filter{})
+	if err != nil || len(records) != 1 || records[0].AdminID != 7 || records[0].Action != "reveal" ||
+		records[0].TargetType != "order" || records[0].TargetID != o.no || string(records[0].Detail) != "{}" {
+		t.Fatalf("records = %+v, %v", records, err)
+	}
+}

@@ -73,6 +73,30 @@ const (
 	CancelReasonStoreSuspended         = model.CancelReasonStoreSuspended
 	CancelReasonCheckoutGroupCancelled = model.CancelReasonCheckoutGroupCancelled
 	CancelReasonHandlingOverdue        = model.CancelReasonHandlingOverdue
+
+	ReturnRequested   = model.ReturnRequested
+	ReturnApproved    = model.ReturnApproved
+	ReturnShippedBack = model.ReturnShippedBack
+	ReturnReceived    = model.ReturnReceived
+	ReturnRejected    = model.ReturnRejected
+	ReturnWithdrawn   = model.ReturnWithdrawn
+	ReturnLapsed      = model.ReturnLapsed
+
+	ReturnReasonDefective      = model.ReturnReasonDefective
+	ReturnReasonWrongItem      = model.ReturnReasonWrongItem
+	ReturnReasonNotAsDescribed = model.ReturnReasonNotAsDescribed
+	ReturnReasonChangeOfMind   = model.ReturnReasonChangeOfMind
+	ReturnReasonOther          = model.ReturnReasonOther
+
+	NotReceivedReported  = model.NotReceivedReported
+	NotReceivedApproved  = model.NotReceivedApproved
+	NotReceivedRejected  = model.NotReceivedRejected
+	NotReceivedWithdrawn = model.NotReceivedWithdrawn
+
+	DefaultOrderPageSize = model.DefaultOrderPageSize
+	MaxOrderPageSize     = model.MaxOrderPageSize
+	MaxOrderKeywordRunes = model.MaxOrderKeywordRunes
+	MaxOrderNoRunes      = model.MaxOrderNoRunes
 )
 
 var Carriers = model.Carriers
@@ -122,6 +146,26 @@ type (
 	PeriodOrderStats        = model.PeriodOrderStats
 	BuyerOrderSummary       = model.BuyerOrderSummary
 	BuyerOrderDetail        = model.BuyerOrderDetail
+)
+
+type (
+	Order             = model.Order
+	OrderLine         = model.OrderLine
+	OrderCursor       = model.OrderCursor
+	OrderFilter       = model.OrderFilter
+	SellerOrderFilter = model.SellerOrderFilter
+	SearchOrderFilter = model.SearchOrderFilter
+	OrderPage         = model.OrderPage
+	Recipient         = model.Recipient
+	OrderShipment     = model.OrderShipment
+	OrderCancellation = model.OrderCancellation
+	OrderDetail       = model.OrderDetail
+	AdminOrderDetail  = model.AdminOrderDetail
+	ReturnRequest     = model.ReturnRequest
+	ReturnStatus      = model.ReturnStatus
+	ReturnReasonCode  = model.ReturnReasonCode
+	NotReceivedReport = model.NotReceivedReport
+	NotReceivedStatus = model.NotReceivedStatus
 )
 
 var ErrOrderNotFound = model.ErrOrderNotFound

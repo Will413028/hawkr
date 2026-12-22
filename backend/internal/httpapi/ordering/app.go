@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
@@ -20,6 +22,7 @@ import (
 )
 
 type Module interface {
+	Reads
 	PreviewCheckout(ctx context.Context, in modordering.PreviewCheckoutInput) (modordering.PreviewCheckoutResult, error)
 	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
 	ShipOrder(ctx context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error)
@@ -35,16 +38,19 @@ type StoreCards interface {
 }
 
 type App struct {
-	m      Module
-	buyers rpc.BuyerLookup
-	cards  StoreCards
-	stores ActingStores
-	images rpc.Images
+	m         Module
+	buyers    rpc.BuyerLookup
+	cards     StoreCards
+	stores    ActingStores
+	images    rpc.Images
+	delegated Delegated
+	views     views
 }
 
 var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingStores, images rpc.Images) (*App, error) {
+func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingStores, images rpc.Images,
+	displays blocks.BuyerDisplays, products ProductCards, delegated Delegated, now func() time.Time) (*App, error) {
 	switch {
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 ordering 模組")
@@ -54,8 +60,13 @@ func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingSto
 		return nil, fmt.Errorf("httpapi/ordering：需要 StoreCards")
 	case stores == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要賣家的店家來源")
+	case displays == nil || products == nil || delegated == nil || now == nil:
+		return nil, fmt.Errorf("httpapi/ordering: needs buyer displays, product cards, delegation and a clock")
 	}
-	return &App{m: m, buyers: buyers, cards: cards, stores: stores, images: images}, nil
+	return &App{
+		m: m, buyers: buyers, cards: cards, stores: stores, images: images, delegated: delegated,
+		views: views{images: images, products: products, buyers: displays, cards: cards, now: now},
+	}, nil
 }
 
 var (
@@ -300,7 +311,7 @@ func (h *App) toPreviewResponse(ctx context.Context, res modordering.PreviewChec
 	for i, s := range res.Stores {
 		storeIDs[i] = s.StoreID
 	}
-	cards, err := h.storeCards(ctx, storeIDs)
+	cards, err := storeCards(ctx, h.cards, h.images, storeIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -433,16 +444,16 @@ func toOrderStatus(s modordering.Status) pb.OrderStatus {
 	}
 }
 
-func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
+func storeCards(ctx context.Context, source StoreCards, images rpc.Images, ids []int64) (map[int64]*commonpb.StoreCard, error) {
 	out := make(map[int64]*commonpb.StoreCard, len(ids))
 	for start := 0; start < len(ids); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(ids))
-		rows, err := h.cards.StoreCards(ctx, ids[start:end])
+		rows, err := source.StoreCards(ctx, ids[start:end])
 		if err != nil {
 			return nil, fmt.Errorf("httpapi/ordering：讀店家卡片：%w", err)
 		}
 		for _, c := range rows {
-			card, err := httpseller.ToStoreCard(h.images, c)
+			card, err := httpseller.ToStoreCard(images, c)
 			if err != nil {
 				return nil, err
 			}

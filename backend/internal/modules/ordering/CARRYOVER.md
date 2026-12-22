@@ -30,6 +30,9 @@
 | gRPC metadata 傳 `account_id` 並當成 `buyer_id` | 假設兩者數值相同或信任上游轉傳 | 不成立：`account_id` 與 `buyer_id`／`store_id` 不可互換 | 入口由 session 解析帳號後向 `buyer`／`seller` 解析業務鍵（`httpapi` 職責） | 刪除：模組方法收業務鍵 `buyer_id`／`store_id`（步驟 3b 起，Connect 在 `httpapi/ordering`） |
 | `GrpcResponseCode` 與舊 REST 字串數字欄位 | 舊版 gateway REST 與 gRPC 相容 | 不成立：改用 Connect 與 protobuf JSON 規範（`docs/conventions/api-design-guidelines-connect.md`） | Connect status code＋`apperr` `ErrorReason`＋`google.type.Money` | 改為 Connect `OrderingAppService`／`OrderingAdminService`（步驟 3b–8，本步 3a 不含 Connect） |
 | 內部服務 RPC 不檢查呼叫者權限（defects D-11） | 跨服務內網邊界信任 | 不成立：模組間為 Go in-process 呼叫，無網路邊界 | 對外只暴露買家／賣家／後台 Connect，跨模組改為 Go 方法（`OwnsOrder` 等） | 改為 Go 公開方法；舊內部 RPC 隨 B8a 刪除 |
+| 訂單列表的 offset 分頁與依狀態回傳的顯示字串 | 畫面要跳頁與總筆數 | 不成立：client 尚未改接，API 規範以 keyset 分頁、顯示文字在 client | AIP-158 keyset；狀態回 enum | 改：`placed_at, id` keyset，不回狀態文字 |
+| 代行專用的訂單列表、詳情、收件人聯絡三支 REST 與專用 DTO（遮罩手機、城市與區） | 代行者看到的資料形狀與店主不同 | 成立：代行者仍不得直接看到電話與詳細地址 | 同一支 API 換主體、以欄位遮蔽表達（ADR `2026-12-10-delegated-access-same-resource-service`） | 改：與店主共用 `OrderingAppService`，遮罩在欄位上，揭露是另一支留稽核的方法 |
+| 代行訂單 keyword 不比對電話與地址 | 搜尋命中與否會揭露沒有顯示的個資 | 成立 | 搜尋範圍不超過呼叫者看得到的欄位 | 沿用，店主也套同一範圍 |
 
 ## 與舊服務的差異
 

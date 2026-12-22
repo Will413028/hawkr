@@ -1,0 +1,67 @@
+{
+ "mutants": [
+  {
+   "id": "seller-order-list-ignores-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+   "old": "WHERE o.store_id = $1\n  AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))\n  AND ($3::bigint = 0",
+   "new": "WHERE $1::bigint IS NOT NULL\n  AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))\n  AND ($3::bigint = 0",
+   "test": "internal/modules/ordering ^TestListsPageThroughOwnOrdersOnlyNewestFirst$",
+   "why": "賣家訂單列表漏掉店家過濾，看得到別店的訂單。"
+  },
+  {
+   "id": "buyer-order-detail-ignores-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+   "old": "WHERE o.order_no = $1 AND o.buyer_id = $2",
+   "new": "WHERE o.order_no = $1 AND $2::bigint IS NOT NULL",
+   "test": "internal/modules/ordering ^TestOrderViewsAreScopedToTheirOwner$",
+   "why": "買家詳情不比對買家，知道訂單號就能看別人的訂單。"
+  },
+  {
+   "id": "recipient-reveal-not-audited",
+   "stack": "go",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "audited := c.Method.Action.IsRead() || c.Method.Action == model.AuditOrderPIIReveal",
+   "new": "audited := c.Method.Action.IsRead()",
+   "test": "internal/modules/delegation ^TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot$",
+   "why": "代行揭露收件人不寫稽核。"
+  },
+  {
+   "id": "delegated-recipient-not-masked",
+   "stack": "go",
+   "file": "backend/internal/httpapi/ordering/query.go",
+   "old": "if delegated {\n\t\treturn toMaskedRecipient(r)",
+   "new": "if delegated && r.Name == \"\" {\n\t\treturn toMaskedRecipient(r)",
+   "test": "internal/httpapi/ordering ^TestDelegatedReadsAreScopedToTheSessionStoreAndMasked$",
+   "why": "代行者在賣家列表與詳情看到未遮罩的電話與地址。"
+  },
+  {
+   "id": "admin-order-recipient-not-masked",
+   "stack": "go",
+   "file": "backend/internal/httpapi/ordering/admin.go",
+   "old": "Recipient: toMaskedRecipient(d.Recipient), BuyerNote",
+   "new": "Recipient: toRecipient(d.Recipient), BuyerNote",
+   "test": "internal/httpapi/ordering ^TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords$",
+   "why": "後台訂單詳情回未遮罩的電話與地址，繞過揭露紀錄。"
+  },
+  {
+   "id": "admin-reveal-not-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/read/reveal.go",
+   "old": "return s.audit.Record(ctx, revealEntry(actor, orderNo))",
+   "new": "_ = revealEntry(actor, orderNo)\n\t\treturn nil",
+   "test": "internal/modules/ordering ^TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing$",
+   "why": "後台揭露收件人不寫後台紀錄。"
+  },
+  {
+   "id": "delegated-read-failure-not-audited",
+   "stack": "go",
+   "file": "backend/internal/modules/delegation/delegated.go",
+   "old": "if audited {\n\t\t\tm.recordFailure(",
+   "new": "if !audited {\n\t\t\tm.recordFailure(",
+   "test": "internal/modules/delegation ^TestDelegatedReadRecordsAFailedRowNamingTheResource$",
+   "why": "代行讀取失敗（含查別家店的訂單）不留稽核。"
+  }
+ ]
+}

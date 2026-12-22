@@ -43,6 +43,7 @@ import (
 	adminimageaiconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	adminnotificationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
+	adminorderingconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1/orderingv1alpha1connect"
 	adminpaymentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	adminreviewqueueconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1/reviewqueuev1alpha1connect"
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
@@ -280,7 +281,7 @@ func NewHandler(deps Deps) (http.Handler, error) {
 }
 
 func delegableProcedures() []string {
-	return slices.Concat(httpcatalog.DelegatedDeclaration.Procedures(), httpsocial.DelegatedDeclaration.Procedures(), httpmedia.DelegatedDeclaration.Procedures(), httpseller.DelegatedDeclaration.Procedures())
+	return slices.Concat(httpcatalog.DelegatedDeclaration.Procedures(), httpsocial.DelegatedDeclaration.Procedures(), httpmedia.DelegatedDeclaration.Procedures(), httpseller.DelegatedDeclaration.Procedures(), httpordering.DelegatedDeclaration.Procedures())
 }
 
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
@@ -480,11 +481,20 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(cartv1alpha1connect.NewCartAppServiceHandler(cartApp, opts...))
-	orderingApp, err := httpordering.NewApp(deps.Ordering, deps.Buyer, deps.Seller, deps.Seller, deps.Images)
+	orderingApp, err := httpordering.NewApp(deps.Ordering, deps.Buyer, deps.Seller, deps.Seller, deps.Images, deps.Buyer, deps.Catalog, deps.Delegation, time.Now)
 	if err != nil {
 		return nil, err
 	}
-	add(orderingv1alpha1connect.NewOrderingAppServiceHandler(orderingApp, opts...))
+	orderingDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpordering.DelegatedDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	add(orderingv1alpha1connect.NewOrderingAppServiceHandler(orderingApp, append(slices.Clone(opts), connect.WithInterceptors(orderingDelegated))...))
+	orderingAdmin, err := httpordering.NewAdmin(deps.Ordering, deps.Payment, deps.Buyer, deps.Seller, deps.Catalog, deps.Images, time.Now)
+	if err != nil {
+		return nil, err
+	}
+	add(adminorderingconnect.NewOrderingAdminServiceHandler(orderingAdmin, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
 	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM, deps.Logger)
 	if err != nil {

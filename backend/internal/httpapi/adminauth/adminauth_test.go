@@ -24,6 +24,7 @@ import (
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	notificationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
+	orderingv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1/orderingv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	socialv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
@@ -69,8 +70,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 143 {
-		t.Fatalf("declarations=%d methods=%d，預期 143", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 146 {
+		t.Fatalf("declarations=%d methods=%d，預期 146", got, want)
 	}
 
 	for procedure := range declarations {
@@ -370,6 +371,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		moderationv1alpha1connect.ModerationAdminServiceReverseHideProcedure,
 		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure,
 		notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure,
+		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
@@ -396,6 +398,7 @@ func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
 		"RefreshPaymentAccount": "同步重讀 provider 並覆寫快取，結果由 provider 決定，不是管理員的決定",
 		"PreflightDelegation":   "read-only eligibility check before a delegation starts, changes no domain state",
 		"SignOut":               "結束管理員自己的 session，不是領域狀態",
+		"SearchOrders":          "filtered order list, changes no state",
 	}
 	for procedure, d := range declarations {
 		if d.audit != auditReadOnly {
@@ -570,6 +573,24 @@ func TestDelegationHandoffNeedsOnlyTheCreatePermission(t *testing.T) {
 	} {
 		if declarations[p].permission == d.permission {
 			t.Errorf("%s shares the create permission, so the test no longer separates create from get", p)
+		}
+	}
+}
+
+func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
+	want := map[string]adminperm.Permission{
+		orderingv1alpha1connect.OrderingAdminServiceSearchOrdersProcedure:           adminperm.OrderingOrdersList,
+		orderingv1alpha1connect.OrderingAdminServiceGetOrderProcedure:               adminperm.OrderingOrdersGet,
+		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure: adminperm.OrderingRecipientContactsReveal,
+	}
+	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
+	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))
+	for procedure, permission := range want {
+		if d := declarations[procedure]; d.permission != permission || d.exemptReason != "" {
+			t.Errorf("%s declaration = %+v, want %s", procedure, d, permission)
+		}
+		if err := i.enter(zero, procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+			t.Errorf("zero-role admin calling %s = %v, want permission denied", procedure, err)
 		}
 	}
 }

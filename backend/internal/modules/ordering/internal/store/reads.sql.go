@@ -12,6 +12,38 @@ import (
 	"uuid"
 )
 
+const countBuyerOrderStatuses = `-- name: CountBuyerOrderStatuses :many
+SELECT status, COUNT(*) AS total
+FROM ordering.orders
+WHERE buyer_id = $1
+GROUP BY status
+`
+
+type CountBuyerOrderStatusesRow struct {
+	Status string
+	Total  int64
+}
+
+func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID int64) ([]CountBuyerOrderStatusesRow, error) {
+	rows, err := q.db.Query(ctx, countBuyerOrderStatuses, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountBuyerOrderStatusesRow{}
+	for rows.Next() {
+		var i CountBuyerOrderStatusesRow
+		if err := rows.Scan(&i.Status, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countBuyerStoreSpendingOrders = `-- name: CountBuyerStoreSpendingOrders :one
 SELECT COUNT(*)
 FROM ordering.orders o
@@ -76,6 +108,121 @@ func (q *Queries) CountSellerOrderStatuses(ctx context.Context, storeID int64) (
 	return i, err
 }
 
+const getAnyOrder = `-- name: GetAnyOrder :one
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.order_no = $1
+`
+
+type GetAnyOrderRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) GetAnyOrder(ctx context.Context, orderNo string) (GetAnyOrderRow, error) {
+	row := q.db.QueryRow(ctx, getAnyOrder, orderNo)
+	var i GetAnyOrderRow
+	err := row.Scan(
+		&i.OrderingOrder.ID,
+		&i.OrderingOrder.SourceKind,
+		&i.OrderingOrder.CheckoutID,
+		&i.OrderingOrder.QuoteAcceptanceID,
+		&i.OrderingOrder.OrderNo,
+		&i.OrderingOrder.BuyerID,
+		&i.OrderingOrder.StoreID,
+		&i.OrderingOrder.Status,
+		&i.OrderingOrder.Currency,
+		&i.OrderingOrder.ItemsSubtotal,
+		&i.OrderingOrder.ShippingFee,
+		&i.OrderingOrder.DiscountAmount,
+		&i.OrderingOrder.PayableAmount,
+		&i.OrderingOrder.VoucherID,
+		&i.OrderingOrder.ReceiverName,
+		&i.OrderingOrder.ReceiverPhone,
+		&i.OrderingOrder.RegionCode,
+		&i.OrderingOrder.PostalCode,
+		&i.OrderingOrder.AdministrativeArea,
+		&i.OrderingOrder.Locality,
+		&i.OrderingOrder.AddressLine1,
+		&i.OrderingOrder.AddressLine2,
+		&i.OrderingOrder.BuyerNote,
+		&i.OrderingOrder.ShippingOptionHandle,
+		&i.OrderingOrder.ShippingOptionName,
+		&i.OrderingOrder.ShippingOptionCombined,
+		&i.OrderingOrder.HandlingDays,
+		&i.OrderingOrder.PlacedAt,
+		&i.OrderingOrder.PaymentDueAt,
+		&i.OrderingOrder.PaidAt,
+		&i.OrderingOrder.HandlingDueAt,
+		&i.OrderingOrder.HandlingWarnedAt,
+		&i.OrderingOrder.ShippedAt,
+		&i.OrderingOrder.ReceiptConfirmedAt,
+		&i.OrderingOrder.CompletionDueAt,
+		&i.OrderingOrder.CompletedAt,
+		&i.OrderingOrder.CancelledAt,
+	)
+	return i, err
+}
+
+const getBuyerOrder = `-- name: GetBuyerOrder :one
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.order_no = $1 AND o.buyer_id = $2
+`
+
+type GetBuyerOrderParams struct {
+	OrderNo string
+	BuyerID int64
+}
+
+type GetBuyerOrderRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) GetBuyerOrder(ctx context.Context, arg GetBuyerOrderParams) (GetBuyerOrderRow, error) {
+	row := q.db.QueryRow(ctx, getBuyerOrder, arg.OrderNo, arg.BuyerID)
+	var i GetBuyerOrderRow
+	err := row.Scan(
+		&i.OrderingOrder.ID,
+		&i.OrderingOrder.SourceKind,
+		&i.OrderingOrder.CheckoutID,
+		&i.OrderingOrder.QuoteAcceptanceID,
+		&i.OrderingOrder.OrderNo,
+		&i.OrderingOrder.BuyerID,
+		&i.OrderingOrder.StoreID,
+		&i.OrderingOrder.Status,
+		&i.OrderingOrder.Currency,
+		&i.OrderingOrder.ItemsSubtotal,
+		&i.OrderingOrder.ShippingFee,
+		&i.OrderingOrder.DiscountAmount,
+		&i.OrderingOrder.PayableAmount,
+		&i.OrderingOrder.VoucherID,
+		&i.OrderingOrder.ReceiverName,
+		&i.OrderingOrder.ReceiverPhone,
+		&i.OrderingOrder.RegionCode,
+		&i.OrderingOrder.PostalCode,
+		&i.OrderingOrder.AdministrativeArea,
+		&i.OrderingOrder.Locality,
+		&i.OrderingOrder.AddressLine1,
+		&i.OrderingOrder.AddressLine2,
+		&i.OrderingOrder.BuyerNote,
+		&i.OrderingOrder.ShippingOptionHandle,
+		&i.OrderingOrder.ShippingOptionName,
+		&i.OrderingOrder.ShippingOptionCombined,
+		&i.OrderingOrder.HandlingDays,
+		&i.OrderingOrder.PlacedAt,
+		&i.OrderingOrder.PaymentDueAt,
+		&i.OrderingOrder.PaidAt,
+		&i.OrderingOrder.HandlingDueAt,
+		&i.OrderingOrder.HandlingWarnedAt,
+		&i.OrderingOrder.ShippedAt,
+		&i.OrderingOrder.ReceiptConfirmedAt,
+		&i.OrderingOrder.CompletionDueAt,
+		&i.OrderingOrder.CompletedAt,
+		&i.OrderingOrder.CancelledAt,
+	)
+	return i, err
+}
+
 const getBuyerOrderSummary = `-- name: GetBuyerOrderSummary :one
 SELECT o.order_no, o.status, o.store_id, o.currency, o.payable_amount, o.shipping_fee, o.shipping_option_name, o.receiver_name, o.placed_at
 FROM ordering.orders o
@@ -112,6 +259,31 @@ func (q *Queries) GetBuyerOrderSummary(ctx context.Context, arg GetBuyerOrderSum
 		&i.ShippingOptionName,
 		&i.ReceiverName,
 		&i.PlacedAt,
+	)
+	return i, err
+}
+
+const getOrderCancellation = `-- name: GetOrderCancellation :one
+SELECT role, reason_code, remark, created_at
+FROM ordering.cancellations
+WHERE order_id = $1
+`
+
+type GetOrderCancellationRow struct {
+	Role       string
+	ReasonCode *string
+	Remark     *string
+	CreatedAt  time.Time
+}
+
+func (q *Queries) GetOrderCancellation(ctx context.Context, orderID uuid.UUID) (GetOrderCancellationRow, error) {
+	row := q.db.QueryRow(ctx, getOrderCancellation, orderID)
+	var i GetOrderCancellationRow
+	err := row.Scan(
+		&i.Role,
+		&i.ReasonCode,
+		&i.Remark,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -168,6 +340,66 @@ func (q *Queries) GetOrderParties(ctx context.Context, orderNo string) (GetOrder
 		&i.BuyerID,
 		&i.StoreID,
 		&i.Status,
+	)
+	return i, err
+}
+
+const getStoreOrder = `-- name: GetStoreOrder :one
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.order_no = $1 AND o.store_id = $2
+`
+
+type GetStoreOrderParams struct {
+	OrderNo string
+	StoreID int64
+}
+
+type GetStoreOrderRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (GetStoreOrderRow, error) {
+	row := q.db.QueryRow(ctx, getStoreOrder, arg.OrderNo, arg.StoreID)
+	var i GetStoreOrderRow
+	err := row.Scan(
+		&i.OrderingOrder.ID,
+		&i.OrderingOrder.SourceKind,
+		&i.OrderingOrder.CheckoutID,
+		&i.OrderingOrder.QuoteAcceptanceID,
+		&i.OrderingOrder.OrderNo,
+		&i.OrderingOrder.BuyerID,
+		&i.OrderingOrder.StoreID,
+		&i.OrderingOrder.Status,
+		&i.OrderingOrder.Currency,
+		&i.OrderingOrder.ItemsSubtotal,
+		&i.OrderingOrder.ShippingFee,
+		&i.OrderingOrder.DiscountAmount,
+		&i.OrderingOrder.PayableAmount,
+		&i.OrderingOrder.VoucherID,
+		&i.OrderingOrder.ReceiverName,
+		&i.OrderingOrder.ReceiverPhone,
+		&i.OrderingOrder.RegionCode,
+		&i.OrderingOrder.PostalCode,
+		&i.OrderingOrder.AdministrativeArea,
+		&i.OrderingOrder.Locality,
+		&i.OrderingOrder.AddressLine1,
+		&i.OrderingOrder.AddressLine2,
+		&i.OrderingOrder.BuyerNote,
+		&i.OrderingOrder.ShippingOptionHandle,
+		&i.OrderingOrder.ShippingOptionName,
+		&i.OrderingOrder.ShippingOptionCombined,
+		&i.OrderingOrder.HandlingDays,
+		&i.OrderingOrder.PlacedAt,
+		&i.OrderingOrder.PaymentDueAt,
+		&i.OrderingOrder.PaidAt,
+		&i.OrderingOrder.HandlingDueAt,
+		&i.OrderingOrder.HandlingWarnedAt,
+		&i.OrderingOrder.ShippedAt,
+		&i.OrderingOrder.ReceiptConfirmedAt,
+		&i.OrderingOrder.CompletionDueAt,
+		&i.OrderingOrder.CompletedAt,
+		&i.OrderingOrder.CancelledAt,
 	)
 	return i, err
 }
@@ -311,6 +543,92 @@ func (q *Queries) ListBuyerMerchantSummaries(ctx context.Context, buyerID int64)
 	return items, nil
 }
 
+const listBuyerOrderPage = `-- name: ListBuyerOrderPage :many
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.buyer_id = $1
+  AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
+  AND (o.placed_at, o.id) < ($3::timestamptz, $4::uuid)
+ORDER BY o.placed_at DESC, o.id DESC
+LIMIT $5::int
+`
+
+type ListBuyerOrderPageParams struct {
+	BuyerID       int64
+	Statuses      []string
+	AfterPlacedAt time.Time
+	AfterID       uuid.UUID
+	PageLimit     int32
+}
+
+type ListBuyerOrderPageRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPageParams) ([]ListBuyerOrderPageRow, error) {
+	rows, err := q.db.Query(ctx, listBuyerOrderPage,
+		arg.BuyerID,
+		arg.Statuses,
+		arg.AfterPlacedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBuyerOrderPageRow{}
+	for rows.Next() {
+		var i ListBuyerOrderPageRow
+		if err := rows.Scan(
+			&i.OrderingOrder.ID,
+			&i.OrderingOrder.SourceKind,
+			&i.OrderingOrder.CheckoutID,
+			&i.OrderingOrder.QuoteAcceptanceID,
+			&i.OrderingOrder.OrderNo,
+			&i.OrderingOrder.BuyerID,
+			&i.OrderingOrder.StoreID,
+			&i.OrderingOrder.Status,
+			&i.OrderingOrder.Currency,
+			&i.OrderingOrder.ItemsSubtotal,
+			&i.OrderingOrder.ShippingFee,
+			&i.OrderingOrder.DiscountAmount,
+			&i.OrderingOrder.PayableAmount,
+			&i.OrderingOrder.VoucherID,
+			&i.OrderingOrder.ReceiverName,
+			&i.OrderingOrder.ReceiverPhone,
+			&i.OrderingOrder.RegionCode,
+			&i.OrderingOrder.PostalCode,
+			&i.OrderingOrder.AdministrativeArea,
+			&i.OrderingOrder.Locality,
+			&i.OrderingOrder.AddressLine1,
+			&i.OrderingOrder.AddressLine2,
+			&i.OrderingOrder.BuyerNote,
+			&i.OrderingOrder.ShippingOptionHandle,
+			&i.OrderingOrder.ShippingOptionName,
+			&i.OrderingOrder.ShippingOptionCombined,
+			&i.OrderingOrder.HandlingDays,
+			&i.OrderingOrder.PlacedAt,
+			&i.OrderingOrder.PaymentDueAt,
+			&i.OrderingOrder.PaidAt,
+			&i.OrderingOrder.HandlingDueAt,
+			&i.OrderingOrder.HandlingWarnedAt,
+			&i.OrderingOrder.ShippedAt,
+			&i.OrderingOrder.ReceiptConfirmedAt,
+			&i.OrderingOrder.CompletionDueAt,
+			&i.OrderingOrder.CompletedAt,
+			&i.OrderingOrder.CancelledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBuyerOrderSummaries = `-- name: ListBuyerOrderSummaries :many
 SELECT o.order_no, o.status, o.store_id, o.currency, o.payable_amount, o.placed_at,
     (SELECT COUNT(*) FROM ordering.order_items i WHERE i.order_id = o.id) AS item_count
@@ -435,6 +753,198 @@ func (q *Queries) ListBuyerStoreSpendingOrders(ctx context.Context, arg ListBuye
 	return items, nil
 }
 
+const listOrderLines = `-- name: ListOrderLines :many
+SELECT id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, unit, line_total
+FROM ordering.order_items
+WHERE order_id = ANY ($1::uuid[])
+ORDER BY order_id ASC, id ASC
+`
+
+func (q *Queries) ListOrderLines(ctx context.Context, orderIds []uuid.UUID) ([]OrderingOrderItem, error) {
+	rows, err := q.db.Query(ctx, listOrderLines, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderingOrderItem{}
+	for rows.Next() {
+		var i OrderingOrderItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.SkuID,
+			&i.ProductID,
+			&i.ProductTitle,
+			&i.SkuName,
+			&i.UnitPrice,
+			&i.Quantity,
+			&i.Unit,
+			&i.LineTotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderNotReceivedReports = `-- name: ListOrderNotReceivedReports :many
+SELECT id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at
+FROM ordering.not_received_reports
+WHERE order_id = $1
+ORDER BY reported_at ASC, id ASC
+`
+
+type ListOrderNotReceivedReportsRow struct {
+	ID           uuid.UUID
+	Status       string
+	ReasonCode   *string
+	Description  *string
+	ReportedAt   time.Time
+	RespondDueAt time.Time
+	RespondedAt  *time.Time
+	RejectReason *string
+	ClosedAt     *time.Time
+}
+
+func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderID uuid.UUID) ([]ListOrderNotReceivedReportsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderNotReceivedReports, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderNotReceivedReportsRow{}
+	for rows.Next() {
+		var i ListOrderNotReceivedReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.ReasonCode,
+			&i.Description,
+			&i.ReportedAt,
+			&i.RespondDueAt,
+			&i.RespondedAt,
+			&i.RejectReason,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderReturnRequests = `-- name: ListOrderReturnRequests :many
+SELECT id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
+    return_carrier_code, return_tracking_no, shipped_back_at, confirm_due_at, received_at, refund_amount, short_refund_reason, closed_at
+FROM ordering.return_requests
+WHERE order_id = $1
+ORDER BY requested_at ASC, id ASC
+`
+
+type ListOrderReturnRequestsRow struct {
+	ID                uuid.UUID
+	Status            string
+	ReasonCode        string
+	Description       *string
+	RequestedAt       time.Time
+	RespondDueAt      time.Time
+	RespondedAt       *time.Time
+	RejectReason      *string
+	ShipBackDueAt     *time.Time
+	ReturnCarrierCode *string
+	ReturnTrackingNo  *string
+	ShippedBackAt     *time.Time
+	ConfirmDueAt      *time.Time
+	ReceivedAt        *time.Time
+	RefundAmount      *int64
+	ShortRefundReason *string
+	ClosedAt          *time.Time
+}
+
+func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderID uuid.UUID) ([]ListOrderReturnRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderReturnRequests, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderReturnRequestsRow{}
+	for rows.Next() {
+		var i ListOrderReturnRequestsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.ReasonCode,
+			&i.Description,
+			&i.RequestedAt,
+			&i.RespondDueAt,
+			&i.RespondedAt,
+			&i.RejectReason,
+			&i.ShipBackDueAt,
+			&i.ReturnCarrierCode,
+			&i.ReturnTrackingNo,
+			&i.ShippedBackAt,
+			&i.ConfirmDueAt,
+			&i.ReceivedAt,
+			&i.RefundAmount,
+			&i.ShortRefundReason,
+			&i.ClosedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderShipments = `-- name: ListOrderShipments :many
+SELECT carrier_code, carrier_name, tracking_no, shipped_at
+FROM ordering.shipments
+WHERE order_id = $1
+ORDER BY shipped_at ASC, id ASC
+`
+
+type ListOrderShipmentsRow struct {
+	CarrierCode string
+	CarrierName *string
+	TrackingNo  string
+	ShippedAt   time.Time
+}
+
+func (q *Queries) ListOrderShipments(ctx context.Context, orderID uuid.UUID) ([]ListOrderShipmentsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderShipments, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderShipmentsRow{}
+	for rows.Next() {
+		var i ListOrderShipmentsRow
+		if err := rows.Scan(
+			&i.CarrierCode,
+			&i.CarrierName,
+			&i.TrackingNo,
+			&i.ShippedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewItems = `-- name: ListReviewItems :many
 SELECT id, product_id, sku_name, unit_price
 FROM ordering.order_items
@@ -463,6 +973,107 @@ func (q *Queries) ListReviewItems(ctx context.Context, orderID uuid.UUID) ([]Lis
 			&i.ProductID,
 			&i.SkuName,
 			&i.UnitPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreOrderPage = `-- name: ListStoreOrderPage :many
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.store_id = $1
+  AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
+  AND ($3::bigint = 0 OR o.buyer_id = $3::bigint)
+  AND o.placed_at >= $4::timestamptz
+  AND o.placed_at < $5::timestamptz
+  AND ($6::text = ''
+    OR o.order_no ILIKE $6::text
+    OR o.receiver_name ILIKE $6::text
+    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $6::text OR i.sku_name ILIKE $6::text)))
+  AND (o.placed_at, o.id) < ($7::timestamptz, $8::uuid)
+ORDER BY o.placed_at DESC, o.id DESC
+LIMIT $9::int
+`
+
+type ListStoreOrderPageParams struct {
+	StoreID        int64
+	Statuses       []string
+	BuyerID        int64
+	PlacedFrom     time.Time
+	PlacedTo       time.Time
+	KeywordPattern string
+	AfterPlacedAt  time.Time
+	AfterID        uuid.UUID
+	PageLimit      int32
+}
+
+type ListStoreOrderPageRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) ListStoreOrderPage(ctx context.Context, arg ListStoreOrderPageParams) ([]ListStoreOrderPageRow, error) {
+	rows, err := q.db.Query(ctx, listStoreOrderPage,
+		arg.StoreID,
+		arg.Statuses,
+		arg.BuyerID,
+		arg.PlacedFrom,
+		arg.PlacedTo,
+		arg.KeywordPattern,
+		arg.AfterPlacedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoreOrderPageRow{}
+	for rows.Next() {
+		var i ListStoreOrderPageRow
+		if err := rows.Scan(
+			&i.OrderingOrder.ID,
+			&i.OrderingOrder.SourceKind,
+			&i.OrderingOrder.CheckoutID,
+			&i.OrderingOrder.QuoteAcceptanceID,
+			&i.OrderingOrder.OrderNo,
+			&i.OrderingOrder.BuyerID,
+			&i.OrderingOrder.StoreID,
+			&i.OrderingOrder.Status,
+			&i.OrderingOrder.Currency,
+			&i.OrderingOrder.ItemsSubtotal,
+			&i.OrderingOrder.ShippingFee,
+			&i.OrderingOrder.DiscountAmount,
+			&i.OrderingOrder.PayableAmount,
+			&i.OrderingOrder.VoucherID,
+			&i.OrderingOrder.ReceiverName,
+			&i.OrderingOrder.ReceiverPhone,
+			&i.OrderingOrder.RegionCode,
+			&i.OrderingOrder.PostalCode,
+			&i.OrderingOrder.AdministrativeArea,
+			&i.OrderingOrder.Locality,
+			&i.OrderingOrder.AddressLine1,
+			&i.OrderingOrder.AddressLine2,
+			&i.OrderingOrder.BuyerNote,
+			&i.OrderingOrder.ShippingOptionHandle,
+			&i.OrderingOrder.ShippingOptionName,
+			&i.OrderingOrder.ShippingOptionCombined,
+			&i.OrderingOrder.HandlingDays,
+			&i.OrderingOrder.PlacedAt,
+			&i.OrderingOrder.PaymentDueAt,
+			&i.OrderingOrder.PaidAt,
+			&i.OrderingOrder.HandlingDueAt,
+			&i.OrderingOrder.HandlingWarnedAt,
+			&i.OrderingOrder.ShippedAt,
+			&i.OrderingOrder.ReceiptConfirmedAt,
+			&i.OrderingOrder.CompletionDueAt,
+			&i.OrderingOrder.CompletedAt,
+			&i.OrderingOrder.CancelledAt,
 		); err != nil {
 			return nil, err
 		}
@@ -512,6 +1123,98 @@ func (q *Queries) ListStoreOrderStats(ctx context.Context, since time.Time) ([]L
 			&i.DistinctBuyers,
 			&i.QualifyingOrders,
 			&i.SellerCancelledOrders,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchOrderPage = `-- name: SearchOrderPage :many
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE ($1::text = '' OR o.order_no = $1::text)
+  AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
+  AND ($3::bigint = 0 OR o.store_id = $3::bigint)
+  AND (cardinality($4::text[]) = 0 OR o.status = ANY ($4::text[]))
+  AND (o.placed_at, o.id) < ($5::timestamptz, $6::uuid)
+ORDER BY o.placed_at DESC, o.id DESC
+LIMIT $7::int
+`
+
+type SearchOrderPageParams struct {
+	OrderNo       string
+	BuyerID       int64
+	StoreID       int64
+	Statuses      []string
+	AfterPlacedAt time.Time
+	AfterID       uuid.UUID
+	PageLimit     int32
+}
+
+type SearchOrderPageRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) SearchOrderPage(ctx context.Context, arg SearchOrderPageParams) ([]SearchOrderPageRow, error) {
+	rows, err := q.db.Query(ctx, searchOrderPage,
+		arg.OrderNo,
+		arg.BuyerID,
+		arg.StoreID,
+		arg.Statuses,
+		arg.AfterPlacedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchOrderPageRow{}
+	for rows.Next() {
+		var i SearchOrderPageRow
+		if err := rows.Scan(
+			&i.OrderingOrder.ID,
+			&i.OrderingOrder.SourceKind,
+			&i.OrderingOrder.CheckoutID,
+			&i.OrderingOrder.QuoteAcceptanceID,
+			&i.OrderingOrder.OrderNo,
+			&i.OrderingOrder.BuyerID,
+			&i.OrderingOrder.StoreID,
+			&i.OrderingOrder.Status,
+			&i.OrderingOrder.Currency,
+			&i.OrderingOrder.ItemsSubtotal,
+			&i.OrderingOrder.ShippingFee,
+			&i.OrderingOrder.DiscountAmount,
+			&i.OrderingOrder.PayableAmount,
+			&i.OrderingOrder.VoucherID,
+			&i.OrderingOrder.ReceiverName,
+			&i.OrderingOrder.ReceiverPhone,
+			&i.OrderingOrder.RegionCode,
+			&i.OrderingOrder.PostalCode,
+			&i.OrderingOrder.AdministrativeArea,
+			&i.OrderingOrder.Locality,
+			&i.OrderingOrder.AddressLine1,
+			&i.OrderingOrder.AddressLine2,
+			&i.OrderingOrder.BuyerNote,
+			&i.OrderingOrder.ShippingOptionHandle,
+			&i.OrderingOrder.ShippingOptionName,
+			&i.OrderingOrder.ShippingOptionCombined,
+			&i.OrderingOrder.HandlingDays,
+			&i.OrderingOrder.PlacedAt,
+			&i.OrderingOrder.PaymentDueAt,
+			&i.OrderingOrder.PaidAt,
+			&i.OrderingOrder.HandlingDueAt,
+			&i.OrderingOrder.HandlingWarnedAt,
+			&i.OrderingOrder.ShippedAt,
+			&i.OrderingOrder.ReceiptConfirmedAt,
+			&i.OrderingOrder.CompletionDueAt,
+			&i.OrderingOrder.CompletedAt,
+			&i.OrderingOrder.CancelledAt,
 		); err != nil {
 			return nil, err
 		}

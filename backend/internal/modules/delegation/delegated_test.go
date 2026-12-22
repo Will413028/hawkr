@@ -151,11 +151,33 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditPostRead || rec.recorded[0].PayloadHash != "" || rec.recorded[0].RequestID != "trace-1" || rec.recorded[0].ResourceID != "post-9" {
 		t.Fatalf("成功的讀取要寫一列稽核（動作 POST_READ、無內容雜湊、請求代碼取自 correlation）：%+v", rec.recorded)
 	}
-	rec = &recorder{}
-	boom := errors.New("not found")
-	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead), "",
-		func(context.Context, seller.Store) error { return boom }); !errors.Is(err, boom) || len(rec.got) != 0 || len(rec.recorded) != 0 {
-		t.Fatalf("讀取的業務失敗：err=%v FAILED 紀錄=%d 成功稽核=%d，預期都沒有", err, len(rec.got), len(rec.recorded))
+}
+
+func TestDelegatedReadRecordsAFailedRowNamingTheResource(t *testing.T) {
+	reveal := DelegatedMethod{Capability: CapabilityOrdersRead, Action: AuditOrderPIIReveal, Resource: ResourceOrder}
+	view := DelegatedMethod{Capability: CapabilityOrdersRead, Action: AuditOrderRead, Resource: ResourceOrder}
+	boom := apperr.NotFound("not found")
+	for name, method := range map[string]DelegatedMethod{"查詢": view, "揭露": reveal} {
+		rec := &recorder{}
+		err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, method, CapabilityOrdersRead), "O9",
+			func(context.Context, seller.Store) error { return boom })
+		if !errors.Is(err, boom) || len(rec.recorded) != 0 || len(rec.got) != 1 {
+			t.Fatalf("%s：err=%v 成功稽核=%d FAILED=%d", name, err, len(rec.recorded), len(rec.got))
+		}
+		if in := rec.got[0]; in.ResourceID != "O9" || in.Action != method.Action || !errors.Is(in.Cause, boom) {
+			t.Errorf("%s：FAILED 紀錄 = %+v", name, in)
+		}
+	}
+	upload := &recorder{}
+	if err := newTestModule(upload, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, mediaUploadMethod, mediaUploadMethod.Capability), "",
+		func(context.Context, seller.Store) error { return boom }); !errors.Is(err, boom) || len(upload.got) != 0 {
+		t.Fatalf("上傳自己失敗：err=%v FAILED=%+v，預期只記拒絕", err, upload.got)
+	}
+	rec := &recorder{}
+	err := newTestModule(rec, fixedSeller{store: closedStore()}).DelegatedRead(t.Context(), caller(DelegationActive, view, CapabilityOrdersRead), "O9",
+		func(context.Context, seller.Store) error { return nil })
+	if denialOf(t, err) != DenialStoreClosed || len(rec.got) != 1 || rec.got[0].ResourceID != "O9" {
+		t.Fatalf("店家關閉：err=%v FAILED=%+v", err, rec.got)
 	}
 }
 
@@ -505,5 +527,28 @@ func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 	}
 	if len(rec.got) != 0 || len(rec.recorded) != 0 {
 		t.Fatalf("成功的上傳不該有稽核：FAILED=%d 成功=%d", len(rec.got), len(rec.recorded))
+	}
+}
+
+type failingRecorder struct{ *recorder }
+
+func (failingRecorder) RecordOperation(context.Context, model.OperationAuditInput, model.OperationOutcome) error {
+	return errors.New("audit down")
+}
+
+func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
+	reveal := DelegatedMethod{Capability: CapabilityOrdersRead, Action: AuditOrderPIIReveal, Resource: ResourceOrder}
+	c := caller(DelegationActive, reveal, CapabilityOrdersRead)
+	read := func(context.Context, seller.Store) error { return nil }
+	rec := &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), c, "O1", read); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditOrderPIIReveal || rec.recorded[0].ResourceID != "O1" || rec.recorded[0].PayloadHash == "" {
+		t.Fatalf("a reveal writes one audit row naming the order: %+v", rec.recorded)
+	}
+	m := &Module{seller: fixedSeller{store: openStore()}, audit: failingRecorder{&recorder{}}, newID: uuid.New}
+	if err := m.DelegatedRead(t.Context(), c, "O1", read); err == nil {
+		t.Fatal("a reveal that cannot be audited must fail")
 	}
 }

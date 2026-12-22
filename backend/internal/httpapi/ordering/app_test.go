@@ -25,6 +25,7 @@ import (
 )
 
 type fakeModule struct {
+	fakeReads
 	previewIn    *modordering.PreviewCheckoutInput
 	previewRes   modordering.PreviewCheckoutResult
 	previewErr   error
@@ -115,7 +116,7 @@ func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting 
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images)
+	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,10 +169,18 @@ func TestFieldPathsMatchProtoDescriptors(t *testing.T) {
 func TestProtoIdempotencyLevels(t *testing.T) {
 	t.Parallel()
 	want := map[protoreflect.Name]descriptorpb.MethodOptions_IdempotencyLevel{
-		"PreviewCheckout": descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
-		"ConfirmCheckout": descriptorpb.MethodOptions_IDEMPOTENT,
-		"ShipOrder":       descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
-		"ConfirmReceipt":  descriptorpb.MethodOptions_IDEMPOTENT,
+		"PreviewCheckout":      descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"ConfirmCheckout":      descriptorpb.MethodOptions_IDEMPOTENT,
+		"ShipOrder":            descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"ConfirmReceipt":       descriptorpb.MethodOptions_IDEMPOTENT,
+		"ListOrders":           descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+		"GetOrder":             descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+		"GetOrderStatusCounts": descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
+
+		"ListSellerOrders":           descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"GetSellerOrder":             descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"GetSellerOrderStatusCounts": descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
+		"RevealRecipientContact":     descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
 	}
 	methods := pb.File_hawkr_ordering_v1alpha1_ordering_proto.Services().ByName("OrderingAppService").Methods()
 	if methods.Len() != len(want) {

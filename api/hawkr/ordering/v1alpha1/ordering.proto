@@ -22,6 +22,26 @@ service OrderingAppService {
   rpc ConfirmReceipt(ConfirmReceiptRequest) returns (ConfirmReceiptResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetOrderStatusCounts(GetOrderStatusCountsRequest) returns (GetOrderStatusCountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListSellerOrders(ListSellerOrdersRequest) returns (ListSellerOrdersResponse);
+
+  rpc GetSellerOrder(GetSellerOrderRequest) returns (GetSellerOrderResponse);
+
+  rpc GetSellerOrderStatusCounts(GetSellerOrderStatusCountsRequest) returns (GetSellerOrderStatusCountsResponse);
+
+  rpc RevealRecipientContact(RevealRecipientContactRequest) returns (RevealRecipientContactResponse);
 }
 
 message CheckoutItemInput {
@@ -190,4 +210,212 @@ enum OrderStatus {
   ORDER_STATUS_SHIPPED = 3;
   ORDER_STATUS_COMPLETED = 4;
   ORDER_STATUS_CANCELLED = 5;
+}
+
+enum OrderSource {
+  ORDER_SOURCE_UNSPECIFIED = 0;
+  ORDER_SOURCE_CATALOG = 1;
+  ORDER_SOURCE_QUOTE = 2;
+}
+
+enum OrderCancellationRole {
+  ORDER_CANCELLATION_ROLE_UNSPECIFIED = 0;
+  ORDER_CANCELLATION_ROLE_BUYER = 1;
+  ORDER_CANCELLATION_ROLE_SELLER = 2;
+  ORDER_CANCELLATION_ROLE_SYSTEM = 3;
+}
+
+enum OrderCancellationReason {
+  ORDER_CANCELLATION_REASON_UNSPECIFIED = 0;
+  ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT = 1;
+  ORDER_CANCELLATION_REASON_STORE_SUSPENDED = 2;
+  ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED = 3;
+  ORDER_CANCELLATION_REASON_HANDLING_OVERDUE = 4;
+}
+
+message OrderLine {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string product_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string sku_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string product_title = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string sku_name = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.Image image = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string quantity = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string unit = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money unit_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money line_total = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message OrderRecipient {
+  string name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string phone = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.PostalAddress address = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message OrderShipment {
+  Carrier carrier = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string carrier_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string tracking_no = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp shipped_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message OrderCancellation {
+  OrderCancellationRole role = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderCancellationReason reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string remark = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp cancelled_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message OrderTimeline {
+  google.protobuf.Timestamp placed_at = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp payment_due_at = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp paid_at = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp handling_due_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp shipped_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp receipt_confirmed_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp completion_due_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp completed_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp cancelled_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message OrderAmounts {
+  google.type.Money items_subtotal = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money shipping_fee = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money discount_amount = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_amount = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message OrderBuyer {
+  string buyer_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool deleted = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message BuyerOrderListItem {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.StoreCard store = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderLine lines = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp placed_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message BuyerOrder {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderSource source = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.StoreCard store = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderLine lines = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderAmounts amounts = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRecipient recipient = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_note = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string shipping_option_name = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 handling_days = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderShipment shipments = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderCancellation cancellation = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderTimeline timeline = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SellerOrderListItem {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderBuyer buyer = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRecipient recipient = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderLine lines = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money payable_amount = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp placed_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SellerOrder {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderSource source = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderBuyer buyer = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderLine lines = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderAmounts amounts = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRecipient recipient = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_note = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string shipping_option_name = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 handling_days = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderShipment shipments = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderCancellation cancellation = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderTimeline timeline = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListOrdersRequest {
+  repeated OrderStatus statuses = 1 [(hawkr.common.v1alpha1.limits).max_items = 5];
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListOrdersResponse {
+  repeated BuyerOrderListItem orders = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string next_page_token = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message GetOrderResponse {
+  BuyerOrder order = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetOrderStatusCountsRequest {}
+
+message GetOrderStatusCountsResponse {
+  int64 pending_payment = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 paid = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 shipped = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 completed = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 cancelled = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListSellerOrdersRequest {
+  repeated OrderStatus statuses = 1 [(hawkr.common.v1alpha1.limits).max_items = 5];
+  string buyer_id = 2;
+  google.protobuf.Timestamp placed_from = 3;
+  google.protobuf.Timestamp placed_to = 4;
+  string keyword = 5 [(hawkr.common.v1alpha1.limits).max_runes = 100];
+  int32 page_size = 6;
+  string page_token = 7;
+}
+
+message ListSellerOrdersResponse {
+  repeated SellerOrderListItem orders = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string next_page_token = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetSellerOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message GetSellerOrderResponse {
+  SellerOrder order = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetSellerOrderStatusCountsRequest {}
+
+message GetSellerOrderStatusCountsResponse {
+  int64 pending_shipment = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 in_progress = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 closed = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 aftersales = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RevealRecipientContactRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message RevealRecipientContactResponse {
+  OrderRecipient recipient = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

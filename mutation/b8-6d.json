@@ -5,7 +5,7 @@
       "stack": "go",
       "file": "backend/internal/httpapi/review/review.go",
       "old": "out[id] = card.CoverKey",
-      "new": "_, _ = card, out",
+      "new": "_, _ = id, card",
       "test": "internal/httpapi/review ^TestReviewItemImagesAreTheCurrentCatalogCoversReadOncePerPage$",
       "why": "評價回應不讀 catalog 目前的商品圖，商品圖整個消失。"
     },

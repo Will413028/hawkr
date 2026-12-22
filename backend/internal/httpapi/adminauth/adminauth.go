@@ -21,6 +21,7 @@ import (
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	notificationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
+	orderingv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1/orderingv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1/reviewqueuev1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
@@ -124,6 +125,9 @@ var declarations = map[string]declaration{
 	paymentv1alpha1connect.PaymentAdminServiceListPaymentMovementsProcedure:        requires(adminperm.PaymentMovementsList, auditReadOnly),
 	paymentv1alpha1connect.PaymentAdminServiceListBlockedSettlementsProcedure:      requires(adminperm.PaymentSettlementsList, auditReadOnly),
 	paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure:        requires(adminperm.PaymentSettlementsRetry, auditAudited),
+	orderingv1alpha1connect.OrderingAdminServiceSearchOrdersProcedure:              requires(adminperm.OrderingOrdersList, auditReadOnly),
+	orderingv1alpha1connect.OrderingAdminServiceGetOrderProcedure:                  requires(adminperm.OrderingOrdersGet, auditReadOnly),
+	orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure:    requires(adminperm.OrderingRecipientContactsReveal, auditAudited),
 	paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundsProcedure:          requires(adminperm.PaymentRefundsList, auditReadOnly),
 	paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure:       requires(adminperm.PaymentAnomaliesResolve, auditAudited),
 	identityv1alpha1connect.IdentityAdminServiceGetSessionProcedure:                exempt(sessionReason, auditReadOnly),

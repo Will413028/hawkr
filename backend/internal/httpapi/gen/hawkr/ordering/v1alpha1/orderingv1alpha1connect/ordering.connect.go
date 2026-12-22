@@ -45,6 +45,27 @@ const (
 	// OrderingAppServiceConfirmReceiptProcedure is the fully-qualified name of the OrderingAppService's
 	// ConfirmReceipt RPC.
 	OrderingAppServiceConfirmReceiptProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReceipt"
+	// OrderingAppServiceListOrdersProcedure is the fully-qualified name of the OrderingAppService's
+	// ListOrders RPC.
+	OrderingAppServiceListOrdersProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ListOrders"
+	// OrderingAppServiceGetOrderProcedure is the fully-qualified name of the OrderingAppService's
+	// GetOrder RPC.
+	OrderingAppServiceGetOrderProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
+	// OrderingAppServiceGetOrderStatusCountsProcedure is the fully-qualified name of the
+	// OrderingAppService's GetOrderStatusCounts RPC.
+	OrderingAppServiceGetOrderStatusCountsProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrderStatusCounts"
+	// OrderingAppServiceListSellerOrdersProcedure is the fully-qualified name of the
+	// OrderingAppService's ListSellerOrders RPC.
+	OrderingAppServiceListSellerOrdersProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ListSellerOrders"
+	// OrderingAppServiceGetSellerOrderProcedure is the fully-qualified name of the OrderingAppService's
+	// GetSellerOrder RPC.
+	OrderingAppServiceGetSellerOrderProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerOrder"
+	// OrderingAppServiceGetSellerOrderStatusCountsProcedure is the fully-qualified name of the
+	// OrderingAppService's GetSellerOrderStatusCounts RPC.
+	OrderingAppServiceGetSellerOrderStatusCountsProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerOrderStatusCounts"
+	// OrderingAppServiceRevealRecipientContactProcedure is the fully-qualified name of the
+	// OrderingAppService's RevealRecipientContact RPC.
+	OrderingAppServiceRevealRecipientContactProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact"
 )
 
 // OrderingAppServiceClient is a client for the hawkr.ordering.v1alpha1.OrderingAppService service.
@@ -53,6 +74,13 @@ type OrderingAppServiceClient interface {
 	ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error)
 	ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error)
 	ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error)
+	ListOrders(context.Context, *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error)
+	GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error)
+	GetOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetOrderStatusCountsResponse], error)
+	ListSellerOrders(context.Context, *connect.Request[v1alpha1.ListSellerOrdersRequest]) (*connect.Response[v1alpha1.ListSellerOrdersResponse], error)
+	GetSellerOrder(context.Context, *connect.Request[v1alpha1.GetSellerOrderRequest]) (*connect.Response[v1alpha1.GetSellerOrderResponse], error)
+	GetSellerOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetSellerOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetSellerOrderStatusCountsResponse], error)
+	RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error)
 }
 
 // NewOrderingAppServiceClient constructs a client for the
@@ -92,15 +120,67 @@ func NewOrderingAppServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		listOrders: connect.NewClient[v1alpha1.ListOrdersRequest, v1alpha1.ListOrdersResponse](
+			httpClient,
+			baseURL+OrderingAppServiceListOrdersProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ListOrders")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getOrder: connect.NewClient[v1alpha1.GetOrderRequest, v1alpha1.GetOrderResponse](
+			httpClient,
+			baseURL+OrderingAppServiceGetOrderProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("GetOrder")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getOrderStatusCounts: connect.NewClient[v1alpha1.GetOrderStatusCountsRequest, v1alpha1.GetOrderStatusCountsResponse](
+			httpClient,
+			baseURL+OrderingAppServiceGetOrderStatusCountsProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("GetOrderStatusCounts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listSellerOrders: connect.NewClient[v1alpha1.ListSellerOrdersRequest, v1alpha1.ListSellerOrdersResponse](
+			httpClient,
+			baseURL+OrderingAppServiceListSellerOrdersProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ListSellerOrders")),
+			connect.WithClientOptions(opts...),
+		),
+		getSellerOrder: connect.NewClient[v1alpha1.GetSellerOrderRequest, v1alpha1.GetSellerOrderResponse](
+			httpClient,
+			baseURL+OrderingAppServiceGetSellerOrderProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("GetSellerOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		getSellerOrderStatusCounts: connect.NewClient[v1alpha1.GetSellerOrderStatusCountsRequest, v1alpha1.GetSellerOrderStatusCountsResponse](
+			httpClient,
+			baseURL+OrderingAppServiceGetSellerOrderStatusCountsProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("GetSellerOrderStatusCounts")),
+			connect.WithClientOptions(opts...),
+		),
+		revealRecipientContact: connect.NewClient[v1alpha1.RevealRecipientContactRequest, v1alpha1.RevealRecipientContactResponse](
+			httpClient,
+			baseURL+OrderingAppServiceRevealRecipientContactProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("RevealRecipientContact")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // orderingAppServiceClient implements OrderingAppServiceClient.
 type orderingAppServiceClient struct {
-	previewCheckout *connect.Client[v1alpha1.PreviewCheckoutRequest, v1alpha1.PreviewCheckoutResponse]
-	confirmCheckout *connect.Client[v1alpha1.ConfirmCheckoutRequest, v1alpha1.ConfirmCheckoutResponse]
-	shipOrder       *connect.Client[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse]
-	confirmReceipt  *connect.Client[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse]
+	previewCheckout            *connect.Client[v1alpha1.PreviewCheckoutRequest, v1alpha1.PreviewCheckoutResponse]
+	confirmCheckout            *connect.Client[v1alpha1.ConfirmCheckoutRequest, v1alpha1.ConfirmCheckoutResponse]
+	shipOrder                  *connect.Client[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse]
+	confirmReceipt             *connect.Client[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse]
+	listOrders                 *connect.Client[v1alpha1.ListOrdersRequest, v1alpha1.ListOrdersResponse]
+	getOrder                   *connect.Client[v1alpha1.GetOrderRequest, v1alpha1.GetOrderResponse]
+	getOrderStatusCounts       *connect.Client[v1alpha1.GetOrderStatusCountsRequest, v1alpha1.GetOrderStatusCountsResponse]
+	listSellerOrders           *connect.Client[v1alpha1.ListSellerOrdersRequest, v1alpha1.ListSellerOrdersResponse]
+	getSellerOrder             *connect.Client[v1alpha1.GetSellerOrderRequest, v1alpha1.GetSellerOrderResponse]
+	getSellerOrderStatusCounts *connect.Client[v1alpha1.GetSellerOrderStatusCountsRequest, v1alpha1.GetSellerOrderStatusCountsResponse]
+	revealRecipientContact     *connect.Client[v1alpha1.RevealRecipientContactRequest, v1alpha1.RevealRecipientContactResponse]
 }
 
 // PreviewCheckout calls hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout.
@@ -123,6 +203,42 @@ func (c *orderingAppServiceClient) ConfirmReceipt(ctx context.Context, req *conn
 	return c.confirmReceipt.CallUnary(ctx, req)
 }
 
+// ListOrders calls hawkr.ordering.v1alpha1.OrderingAppService.ListOrders.
+func (c *orderingAppServiceClient) ListOrders(ctx context.Context, req *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error) {
+	return c.listOrders.CallUnary(ctx, req)
+}
+
+// GetOrder calls hawkr.ordering.v1alpha1.OrderingAppService.GetOrder.
+func (c *orderingAppServiceClient) GetOrder(ctx context.Context, req *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error) {
+	return c.getOrder.CallUnary(ctx, req)
+}
+
+// GetOrderStatusCounts calls hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts.
+func (c *orderingAppServiceClient) GetOrderStatusCounts(ctx context.Context, req *connect.Request[v1alpha1.GetOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetOrderStatusCountsResponse], error) {
+	return c.getOrderStatusCounts.CallUnary(ctx, req)
+}
+
+// ListSellerOrders calls hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders.
+func (c *orderingAppServiceClient) ListSellerOrders(ctx context.Context, req *connect.Request[v1alpha1.ListSellerOrdersRequest]) (*connect.Response[v1alpha1.ListSellerOrdersResponse], error) {
+	return c.listSellerOrders.CallUnary(ctx, req)
+}
+
+// GetSellerOrder calls hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder.
+func (c *orderingAppServiceClient) GetSellerOrder(ctx context.Context, req *connect.Request[v1alpha1.GetSellerOrderRequest]) (*connect.Response[v1alpha1.GetSellerOrderResponse], error) {
+	return c.getSellerOrder.CallUnary(ctx, req)
+}
+
+// GetSellerOrderStatusCounts calls
+// hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts.
+func (c *orderingAppServiceClient) GetSellerOrderStatusCounts(ctx context.Context, req *connect.Request[v1alpha1.GetSellerOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetSellerOrderStatusCountsResponse], error) {
+	return c.getSellerOrderStatusCounts.CallUnary(ctx, req)
+}
+
+// RevealRecipientContact calls hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact.
+func (c *orderingAppServiceClient) RevealRecipientContact(ctx context.Context, req *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error) {
+	return c.revealRecipientContact.CallUnary(ctx, req)
+}
+
 // OrderingAppServiceHandler is an implementation of the hawkr.ordering.v1alpha1.OrderingAppService
 // service.
 type OrderingAppServiceHandler interface {
@@ -130,6 +246,13 @@ type OrderingAppServiceHandler interface {
 	ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error)
 	ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error)
 	ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error)
+	ListOrders(context.Context, *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error)
+	GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error)
+	GetOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetOrderStatusCountsResponse], error)
+	ListSellerOrders(context.Context, *connect.Request[v1alpha1.ListSellerOrdersRequest]) (*connect.Response[v1alpha1.ListSellerOrdersResponse], error)
+	GetSellerOrder(context.Context, *connect.Request[v1alpha1.GetSellerOrderRequest]) (*connect.Response[v1alpha1.GetSellerOrderResponse], error)
+	GetSellerOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetSellerOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetSellerOrderStatusCountsResponse], error)
+	RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error)
 }
 
 // NewOrderingAppServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -165,6 +288,51 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderingAppServiceListOrdersHandler := connect.NewUnaryHandler(
+		OrderingAppServiceListOrdersProcedure,
+		svc.ListOrders,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ListOrders")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceGetOrderHandler := connect.NewUnaryHandler(
+		OrderingAppServiceGetOrderProcedure,
+		svc.GetOrder,
+		connect.WithSchema(orderingAppServiceMethods.ByName("GetOrder")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceGetOrderStatusCountsHandler := connect.NewUnaryHandler(
+		OrderingAppServiceGetOrderStatusCountsProcedure,
+		svc.GetOrderStatusCounts,
+		connect.WithSchema(orderingAppServiceMethods.ByName("GetOrderStatusCounts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceListSellerOrdersHandler := connect.NewUnaryHandler(
+		OrderingAppServiceListSellerOrdersProcedure,
+		svc.ListSellerOrders,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ListSellerOrders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceGetSellerOrderHandler := connect.NewUnaryHandler(
+		OrderingAppServiceGetSellerOrderProcedure,
+		svc.GetSellerOrder,
+		connect.WithSchema(orderingAppServiceMethods.ByName("GetSellerOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceGetSellerOrderStatusCountsHandler := connect.NewUnaryHandler(
+		OrderingAppServiceGetSellerOrderStatusCountsProcedure,
+		svc.GetSellerOrderStatusCounts,
+		connect.WithSchema(orderingAppServiceMethods.ByName("GetSellerOrderStatusCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceRevealRecipientContactHandler := connect.NewUnaryHandler(
+		OrderingAppServiceRevealRecipientContactProcedure,
+		svc.RevealRecipientContact,
+		connect.WithSchema(orderingAppServiceMethods.ByName("RevealRecipientContact")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.ordering.v1alpha1.OrderingAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderingAppServicePreviewCheckoutProcedure:
@@ -175,6 +343,20 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 			orderingAppServiceShipOrderHandler.ServeHTTP(w, r)
 		case OrderingAppServiceConfirmReceiptProcedure:
 			orderingAppServiceConfirmReceiptHandler.ServeHTTP(w, r)
+		case OrderingAppServiceListOrdersProcedure:
+			orderingAppServiceListOrdersHandler.ServeHTTP(w, r)
+		case OrderingAppServiceGetOrderProcedure:
+			orderingAppServiceGetOrderHandler.ServeHTTP(w, r)
+		case OrderingAppServiceGetOrderStatusCountsProcedure:
+			orderingAppServiceGetOrderStatusCountsHandler.ServeHTTP(w, r)
+		case OrderingAppServiceListSellerOrdersProcedure:
+			orderingAppServiceListSellerOrdersHandler.ServeHTTP(w, r)
+		case OrderingAppServiceGetSellerOrderProcedure:
+			orderingAppServiceGetSellerOrderHandler.ServeHTTP(w, r)
+		case OrderingAppServiceGetSellerOrderStatusCountsProcedure:
+			orderingAppServiceGetSellerOrderStatusCountsHandler.ServeHTTP(w, r)
+		case OrderingAppServiceRevealRecipientContactProcedure:
+			orderingAppServiceRevealRecipientContactHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -198,4 +380,32 @@ func (UnimplementedOrderingAppServiceHandler) ShipOrder(context.Context, *connec
 
 func (UnimplementedOrderingAppServiceHandler) ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ListOrders(context.Context, *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ListOrders is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.GetOrder is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) GetOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetOrderStatusCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ListSellerOrders(context.Context, *connect.Request[v1alpha1.ListSellerOrdersRequest]) (*connect.Response[v1alpha1.ListSellerOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) GetSellerOrder(context.Context, *connect.Request[v1alpha1.GetSellerOrderRequest]) (*connect.Response[v1alpha1.GetSellerOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) GetSellerOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetSellerOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetSellerOrderStatusCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact is not implemented"))
 }

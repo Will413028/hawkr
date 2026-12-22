@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/ordering/v1alpha1/ordering.proto.
  */
 export const file_hawkr_ordering_v1alpha1_ordering: GenFile = /*@__PURE__*/
-  fileDesc("CiZoYXdrci9vcmRlcmluZy92MWFscGhhMS9vcmRlcmluZy5wcm90bxIXaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEidQoRQ2hlY2tvdXRJdGVtSW5wdXQSEwoGc2t1X2lkGAEgASgJQgPgQQISFQoIcXVhbnRpdHkYAiABKAVCA+BBAhI0ChNleHBlY3RlZF91bml0X3ByaWNlGAMgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAiJWCh1QcmV2aWV3Q2hlY2tvdXRTdG9yZVNlbGVjdGlvbhIVCghzdG9yZV9pZBgBIAEoCUID4EECEh4KFnNoaXBwaW5nX29wdGlvbl9oYW5kbGUYAiABKAkirgEKG0NoZWNrb3V0U3RvcmVTZWxlY3Rpb25JbnB1dBIVCghzdG9yZV9pZBgBIAEoCUID4EECEiMKFnNoaXBwaW5nX29wdGlvbl9oYW5kbGUYAiABKAlCA+BBAhI2ChVleHBlY3RlZF9zaGlwcGluZ19mZWUYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EECEhsKCmJ1eWVyX25vdGUYBCABKAlCB5K1GAMQ9AMijAIKFlByZXZpZXdDaGVja291dFJlcXVlc3QSRAoFaXRlbXMYASADKAsyKi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dEl0ZW1JbnB1dEIJ4EECkrUYAghkEj4KC2Rlc3RpbmF0aW9uGAIgASgLMiQuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvc3RhbEFkZHJlc3NCA+BBAhJYChBzdG9yZV9zZWxlY3Rpb25zGAMgAygLMjYuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuUHJldmlld0NoZWNrb3V0U3RvcmVTZWxlY3Rpb25CBpK1GAIIZBISCgp2b3VjaGVyX2lkGAQgASgJIqQCChdQcmV2aWV3Q2hlY2tvdXRSZXNwb25zZRJCCgZzdG9yZXMYASADKAsyLS5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dFN0b3JlUHJldmlld0ID4EEDEi8KDml0ZW1zX3N1YnRvdGFsGAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIzChJzaGlwcGluZ19mZWVfdG90YWwYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEi8KDmRpc2NvdW50X3RvdGFsGAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIuCg1wYXlhYmxlX3RvdGFsGAUgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAyLrAwoUQ2hlY2tvdXRTdG9yZVByZXZpZXcSNAoFc3RvcmUYASABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkQgPgQQMSQAoFaXRlbXMYAiADKAsyLC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dEl0ZW1QcmV2aWV3QgPgQQMSLwoOaXRlbXNfc3VidG90YWwYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEk4KEHNoaXBwaW5nX29wdGlvbnMYBCADKAsyLy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dFNoaXBwaW5nT3B0aW9uQgPgQQMSLAofc2VsZWN0ZWRfc2hpcHBpbmdfb3B0aW9uX2hhbmRsZRgFIAEoCUID4EEDEi0KDHNoaXBwaW5nX2ZlZRgGIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSMAoPZGlzY291bnRfYW1vdW50GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIvCg5wYXlhYmxlX2Ftb3VudBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSGgoNaGFuZGxpbmdfZGF5cxgJIAEoBUID4EEDIpkCChNDaGVja291dEl0ZW1QcmV2aWV3EhMKBnNrdV9pZBgBIAEoCUID4EEDEhcKCnByb2R1Y3RfaWQYAiABKAlCA+BBAxIaCg1wcm9kdWN0X3RpdGxlGAMgASgJQgPgQQMSFQoIc2t1X25hbWUYBCABKAlCA+BBAxIwCgVpbWFnZRgFIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZUID4EEDEhUKCHF1YW50aXR5GAYgASgFQgPgQQMSKwoKdW5pdF9wcmljZRgHIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSKwoKbGluZV90b3RhbBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMivgEKFkNoZWNrb3V0U2hpcHBpbmdPcHRpb24SEwoGaGFuZGxlGAEgASgJQgPgQQMSEQoEbmFtZRgCIAEoCUID4EEDEhUKCGNvbWJpbmVkGAMgASgIQgPgQQMSJwoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIdChB0cmFuc2l0X2RheXNfbWluGAUgASgFQgPgQQMSHQoQdHJhbnNpdF9kYXlzX21heBgGIAEoBUID4EEDIvcCChZDb25maXJtQ2hlY2tvdXRSZXF1ZXN0EiMKD2lkZW1wb3RlbmN5X2tleRgBIAEoCUIK4EECkrUYAxCAARJECgVpdGVtcxgCIAMoCzIqLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNoZWNrb3V0SXRlbUlucHV0QgngQQKStRgCCGQSIAoNcmVjZWl2ZXJfbmFtZRgDIAEoCUIJ4EECkrUYAhBkEiEKDnJlY2VpdmVyX3Bob25lGAQgASgJQgngQQKStRgCEDISPgoLZGVzdGluYXRpb24YBSABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EECElkKEHN0b3JlX3NlbGVjdGlvbnMYBiADKAsyNC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dFN0b3JlU2VsZWN0aW9uSW5wdXRCCeBBApK1GAIIZBISCgp2b3VjaGVyX2lkGAcgASgJIqcBChdDb25maXJtQ2hlY2tvdXRSZXNwb25zZRIYCgtjaGVja291dF9pZBgBIAEoCUID4EEDEkIKBm9yZGVycxgCIAMoCzItLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNoZWNrb3V0Q3JlYXRlZE9yZGVyQgPgQQMSLgoNcGF5YWJsZV90b3RhbBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMikgMKFENoZWNrb3V0Q3JlYXRlZE9yZGVyEhUKCG9yZGVyX2lkGAEgASgJQgPgQQMSFQoIb3JkZXJfbm8YAiABKAlCA+BBAxIVCghzdG9yZV9pZBgDIAEoCUID4EEDEjkKBnN0YXR1cxgEIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSLwoOaXRlbXNfc3VidG90YWwYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEi0KDHNoaXBwaW5nX2ZlZRgGIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSMAoPZGlzY291bnRfYW1vdW50GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIvCg5wYXlhYmxlX2Ftb3VudBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSNwoOcGF5bWVudF9kdWVfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMipgEKEFNoaXBPcmRlclJlcXVlc3QSGwoIb3JkZXJfbm8YASABKAlCCeBBApK1GAIQQBI2CgdjYXJyaWVyGAIgASgOMiAuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuQ2FycmllckID4EECEhwKDGNhcnJpZXJfbmFtZRgDIAEoCUIGkrUYAhAyEh8KC3RyYWNraW5nX25vGAQgASgJQgrgQQKStRgDEIABItYBChFTaGlwT3JkZXJSZXNwb25zZRIVCghvcmRlcl9ubxgBIAEoCUID4EEDEjkKBnN0YXR1cxgCIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSMwoKc2hpcHBlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI6ChFjb21wbGV0aW9uX2R1ZV9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyI0ChVDb25maXJtUmVjZWlwdFJlcXVlc3QSGwoIb3JkZXJfbm8YASABKAlCCeBBApK1GAIQQCLlAQoWQ29uZmlybVJlY2VpcHRSZXNwb25zZRIVCghvcmRlcl9ubxgBIAEoCUID4EEDEjkKBnN0YXR1cxgCIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSPQoUcmVjZWlwdF9jb25maXJtZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOgoRY29tcGxldGlvbl9kdWVfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMqlAIKB0NhcnJpZXISFwoTQ0FSUklFUl9VTlNQRUNJRklFRBAAEhUKEUNBUlJJRVJfQkxBQ0tfQ0FUEAESHQoZQ0FSUklFUl9IU0lOQ0hVX0xPR0lTVElDUxACEhkKFUNBUlJJRVJfQ0hVTkdIV0FfUE9TVBADEh4KGkNBUlJJRVJfS0VSUllfVEpfTE9HSVNUSUNTEAQSEAoMQ0FSUklFUl9FQ0FOEAUSGAoUQ0FSUklFUl9TRVZFTl9FTEVWRU4QBhIXChNDQVJSSUVSX0ZBTUlMWV9NQVJUEAcSEgoOQ0FSUklFUl9ISUxJRkUQCBITCg9DQVJSSUVSX09LX01BUlQQCRIRCg1DQVJSSUVSX09USEVSEAoqtgEKC09yZGVyU3RhdHVzEhwKGE9SREVSX1NUQVRVU19VTlNQRUNJRklFRBAAEiAKHE9SREVSX1NUQVRVU19QRU5ESU5HX1BBWU1FTlQQARIVChFPUkRFUl9TVEFUVVNfUEFJRBACEhgKFE9SREVSX1NUQVRVU19TSElQUEVEEAMSGgoWT1JERVJfU1RBVFVTX0NPTVBMRVRFRBAEEhoKFk9SREVSX1NUQVRVU19DQU5DRUxMRUQQBTLhAwoST3JkZXJpbmdBcHBTZXJ2aWNlEnQKD1ByZXZpZXdDaGVja291dBIvLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLlByZXZpZXdDaGVja291dFJlcXVlc3QaMC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5QcmV2aWV3Q2hlY2tvdXRSZXNwb25zZRJ5Cg9Db25maXJtQ2hlY2tvdXQSLy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5Db25maXJtQ2hlY2tvdXRSZXF1ZXN0GjAuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuQ29uZmlybUNoZWNrb3V0UmVzcG9uc2UiA5ACAhJiCglTaGlwT3JkZXISKS5oYXdrci5vcmRlcmluZy52MWFscGhhMS5TaGlwT3JkZXJSZXF1ZXN0GiouaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuU2hpcE9yZGVyUmVzcG9uc2USdgoOQ29uZmlybVJlY2VpcHQSLi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5Db25maXJtUmVjZWlwdFJlcXVlc3QaLy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5Db25maXJtUmVjZWlwdFJlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_type_money, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits, file_hawkr_common_v1alpha1_postal_address, file_hawkr_common_v1alpha1_store_card]);
+  fileDesc("CiZoYXdrci9vcmRlcmluZy92MWFscGhhMS9vcmRlcmluZy5wcm90bxIXaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEidQoRQ2hlY2tvdXRJdGVtSW5wdXQSEwoGc2t1X2lkGAEgASgJQgPgQQISFQoIcXVhbnRpdHkYAiABKAVCA+BBAhI0ChNleHBlY3RlZF91bml0X3ByaWNlGAMgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAiJWCh1QcmV2aWV3Q2hlY2tvdXRTdG9yZVNlbGVjdGlvbhIVCghzdG9yZV9pZBgBIAEoCUID4EECEh4KFnNoaXBwaW5nX29wdGlvbl9oYW5kbGUYAiABKAkirgEKG0NoZWNrb3V0U3RvcmVTZWxlY3Rpb25JbnB1dBIVCghzdG9yZV9pZBgBIAEoCUID4EECEiMKFnNoaXBwaW5nX29wdGlvbl9oYW5kbGUYAiABKAlCA+BBAhI2ChVleHBlY3RlZF9zaGlwcGluZ19mZWUYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EECEhsKCmJ1eWVyX25vdGUYBCABKAlCB5K1GAMQ9AMijAIKFlByZXZpZXdDaGVja291dFJlcXVlc3QSRAoFaXRlbXMYASADKAsyKi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dEl0ZW1JbnB1dEIJ4EECkrUYAghkEj4KC2Rlc3RpbmF0aW9uGAIgASgLMiQuaGF3a3IuY29tbW9uLnYxYWxwaGExLlBvc3RhbEFkZHJlc3NCA+BBAhJYChBzdG9yZV9zZWxlY3Rpb25zGAMgAygLMjYuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuUHJldmlld0NoZWNrb3V0U3RvcmVTZWxlY3Rpb25CBpK1GAIIZBISCgp2b3VjaGVyX2lkGAQgASgJIqQCChdQcmV2aWV3Q2hlY2tvdXRSZXNwb25zZRJCCgZzdG9yZXMYASADKAsyLS5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dFN0b3JlUHJldmlld0ID4EEDEi8KDml0ZW1zX3N1YnRvdGFsGAIgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIzChJzaGlwcGluZ19mZWVfdG90YWwYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEi8KDmRpc2NvdW50X3RvdGFsGAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIuCg1wYXlhYmxlX3RvdGFsGAUgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAyLrAwoUQ2hlY2tvdXRTdG9yZVByZXZpZXcSNAoFc3RvcmUYASABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkQgPgQQMSQAoFaXRlbXMYAiADKAsyLC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dEl0ZW1QcmV2aWV3QgPgQQMSLwoOaXRlbXNfc3VidG90YWwYAyABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEk4KEHNoaXBwaW5nX29wdGlvbnMYBCADKAsyLy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dFNoaXBwaW5nT3B0aW9uQgPgQQMSLAofc2VsZWN0ZWRfc2hpcHBpbmdfb3B0aW9uX2hhbmRsZRgFIAEoCUID4EEDEi0KDHNoaXBwaW5nX2ZlZRgGIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSMAoPZGlzY291bnRfYW1vdW50GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIvCg5wYXlhYmxlX2Ftb3VudBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSGgoNaGFuZGxpbmdfZGF5cxgJIAEoBUID4EEDIpkCChNDaGVja291dEl0ZW1QcmV2aWV3EhMKBnNrdV9pZBgBIAEoCUID4EEDEhcKCnByb2R1Y3RfaWQYAiABKAlCA+BBAxIaCg1wcm9kdWN0X3RpdGxlGAMgASgJQgPgQQMSFQoIc2t1X25hbWUYBCABKAlCA+BBAxIwCgVpbWFnZRgFIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZUID4EEDEhUKCHF1YW50aXR5GAYgASgFQgPgQQMSKwoKdW5pdF9wcmljZRgHIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSKwoKbGluZV90b3RhbBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMivgEKFkNoZWNrb3V0U2hpcHBpbmdPcHRpb24SEwoGaGFuZGxlGAEgASgJQgPgQQMSEQoEbmFtZRgCIAEoCUID4EEDEhUKCGNvbWJpbmVkGAMgASgIQgPgQQMSJwoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIdChB0cmFuc2l0X2RheXNfbWluGAUgASgFQgPgQQMSHQoQdHJhbnNpdF9kYXlzX21heBgGIAEoBUID4EEDIvcCChZDb25maXJtQ2hlY2tvdXRSZXF1ZXN0EiMKD2lkZW1wb3RlbmN5X2tleRgBIAEoCUIK4EECkrUYAxCAARJECgVpdGVtcxgCIAMoCzIqLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNoZWNrb3V0SXRlbUlucHV0QgngQQKStRgCCGQSIAoNcmVjZWl2ZXJfbmFtZRgDIAEoCUIJ4EECkrUYAhBkEiEKDnJlY2VpdmVyX3Bob25lGAQgASgJQgngQQKStRgCEDISPgoLZGVzdGluYXRpb24YBSABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EECElkKEHN0b3JlX3NlbGVjdGlvbnMYBiADKAsyNC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DaGVja291dFN0b3JlU2VsZWN0aW9uSW5wdXRCCeBBApK1GAIIZBISCgp2b3VjaGVyX2lkGAcgASgJIqcBChdDb25maXJtQ2hlY2tvdXRSZXNwb25zZRIYCgtjaGVja291dF9pZBgBIAEoCUID4EEDEkIKBm9yZGVycxgCIAMoCzItLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNoZWNrb3V0Q3JlYXRlZE9yZGVyQgPgQQMSLgoNcGF5YWJsZV90b3RhbBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMikgMKFENoZWNrb3V0Q3JlYXRlZE9yZGVyEhUKCG9yZGVyX2lkGAEgASgJQgPgQQMSFQoIb3JkZXJfbm8YAiABKAlCA+BBAxIVCghzdG9yZV9pZBgDIAEoCUID4EEDEjkKBnN0YXR1cxgEIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSLwoOaXRlbXNfc3VidG90YWwYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEi0KDHNoaXBwaW5nX2ZlZRgGIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSMAoPZGlzY291bnRfYW1vdW50GAcgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxIvCg5wYXlhYmxlX2Ftb3VudBgIIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSNwoOcGF5bWVudF9kdWVfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMipgEKEFNoaXBPcmRlclJlcXVlc3QSGwoIb3JkZXJfbm8YASABKAlCCeBBApK1GAIQQBI2CgdjYXJyaWVyGAIgASgOMiAuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuQ2FycmllckID4EECEhwKDGNhcnJpZXJfbmFtZRgDIAEoCUIGkrUYAhAyEh8KC3RyYWNraW5nX25vGAQgASgJQgrgQQKStRgDEIABItYBChFTaGlwT3JkZXJSZXNwb25zZRIVCghvcmRlcl9ubxgBIAEoCUID4EEDEjkKBnN0YXR1cxgCIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSMwoKc2hpcHBlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAxI6ChFjb21wbGV0aW9uX2R1ZV9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyI0ChVDb25maXJtUmVjZWlwdFJlcXVlc3QSGwoIb3JkZXJfbm8YASABKAlCCeBBApK1GAIQQCLlAQoWQ29uZmlybVJlY2VpcHRSZXNwb25zZRIVCghvcmRlcl9ubxgBIAEoCUID4EEDEjkKBnN0YXR1cxgCIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSPQoUcmVjZWlwdF9jb25maXJtZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOgoRY29tcGxldGlvbl9kdWVfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMiswIKCU9yZGVyTGluZRIPCgJpZBgBIAEoCUID4EEDEhcKCnByb2R1Y3RfaWQYAiABKAlCA+BBAxITCgZza3VfaWQYAyABKAlCA+BBAxIaCg1wcm9kdWN0X3RpdGxlGAQgASgJQgPgQQMSFQoIc2t1X25hbWUYBSABKAlCA+BBAxIwCgVpbWFnZRgGIAEoCzIcLmhhd2tyLmNvbW1vbi52MWFscGhhMS5JbWFnZUID4EEDEhUKCHF1YW50aXR5GAcgASgJQgPgQQMSEQoEdW5pdBgIIAEoCUID4EEDEisKCnVuaXRfcHJpY2UYCSABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEisKCmxpbmVfdG90YWwYCiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDInMKDk9yZGVyUmVjaXBpZW50EhEKBG5hbWUYASABKAlCA+BBAxISCgVwaG9uZRgCIAEoCUID4EEDEjoKB2FkZHJlc3MYAyABKAsyJC5oYXdrci5jb21tb24udjFhbHBoYTEuUG9zdGFsQWRkcmVzc0ID4EEDIrEBCg1PcmRlclNoaXBtZW50EjYKB2NhcnJpZXIYASABKA4yIC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5DYXJyaWVyQgPgQQMSGQoMY2Fycmllcl9uYW1lGAIgASgJQgPgQQMSGAoLdHJhY2tpbmdfbm8YAyABKAlCA+BBAxIzCgpzaGlwcGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDIukBChFPcmRlckNhbmNlbGxhdGlvbhJBCgRyb2xlGAEgASgOMi4uaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJDYW5jZWxsYXRpb25Sb2xlQgPgQQMSRQoGcmVhc29uGAIgASgOMjAuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJDYW5jZWxsYXRpb25SZWFzb25CA+BBAxITCgZyZW1hcmsYAyABKAlCA+BBAxI1CgxjYW5jZWxsZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMihgQKDU9yZGVyVGltZWxpbmUSMgoJcGxhY2VkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjcKDnBheW1lbnRfZHVlX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjAKB3BhaWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOAoPaGFuZGxpbmdfZHVlX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjMKCnNoaXBwZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSPQoUcmVjZWlwdF9jb25maXJtZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSOgoRY29tcGxldGlvbl9kdWVfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSNQoMY29tcGxldGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDEjUKDGNhbmNlbGxlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyLRAQoMT3JkZXJBbW91bnRzEi8KDml0ZW1zX3N1YnRvdGFsGAEgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXlCA+BBAxItCgxzaGlwcGluZ19mZWUYAiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEjAKD2Rpc2NvdW50X2Ftb3VudBgDIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSLwoOcGF5YWJsZV9hbW91bnQYBCABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDIlQKCk9yZGVyQnV5ZXISFQoIYnV5ZXJfaWQYASABKAlCA+BBAxIZCgxkaXNwbGF5X25hbWUYAiABKAlCA+BBAxIUCgdkZWxldGVkGAMgASgIQgPgQQMiuQIKEkJ1eWVyT3JkZXJMaXN0SXRlbRIVCghvcmRlcl9ubxgBIAEoCUID4EEDEjkKBnN0YXR1cxgCIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgPgQQMSNAoFc3RvcmUYAyABKAsyIC5oYXdrci5jb21tb24udjFhbHBoYTEuU3RvcmVDYXJkQgPgQQMSNgoFbGluZXMYBCADKAsyIi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlckxpbmVCA+BBAxIvCg5wYXlhYmxlX2Ftb3VudBgFIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5QgPgQQMSMgoJcGxhY2VkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEID4EEDIqMFCgpCdXllck9yZGVyEhUKCG9yZGVyX25vGAEgASgJQgPgQQMSOQoGc3RhdHVzGAIgASgOMiQuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJTdGF0dXNCA+BBAxI5CgZzb3VyY2UYAyABKA4yJC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlclNvdXJjZUID4EEDEjQKBXN0b3JlGAQgASgLMiAuaGF3a3IuY29tbW9uLnYxYWxwaGExLlN0b3JlQ2FyZEID4EEDEjYKBWxpbmVzGAUgAygLMiIuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJMaW5lQgPgQQMSOwoHYW1vdW50cxgGIAEoCzIlLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyQW1vdW50c0ID4EEDEj8KCXJlY2lwaWVudBgHIAEoCzInLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyUmVjaXBpZW50QgPgQQMSFwoKYnV5ZXJfbm90ZRgIIAEoCUID4EEDEiEKFHNoaXBwaW5nX29wdGlvbl9uYW1lGAkgASgJQgPgQQMSGgoNaGFuZGxpbmdfZGF5cxgKIAEoBUID4EEDEj4KCXNoaXBtZW50cxgLIAMoCzImLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU2hpcG1lbnRCA+BBAxJFCgxjYW5jZWxsYXRpb24YDCABKAsyKi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlckNhbmNlbGxhdGlvbkID4EEDEj0KCHRpbWVsaW5lGA0gASgLMiYuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJUaW1lbGluZUID4EEDIv4CChNTZWxsZXJPcmRlckxpc3RJdGVtEhUKCG9yZGVyX25vGAEgASgJQgPgQQMSOQoGc3RhdHVzGAIgASgOMiQuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJTdGF0dXNCA+BBAxI3CgVidXllchgDIAEoCzIjLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyQnV5ZXJCA+BBAxI/CglyZWNpcGllbnQYBCABKAsyJy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlclJlY2lwaWVudEID4EEDEjYKBWxpbmVzGAUgAygLMiIuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJMaW5lQgPgQQMSLwoOcGF5YWJsZV9hbW91bnQYBiABKAsyEi5nb29nbGUudHlwZS5Nb25leUID4EEDEjIKCXBsYWNlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCA+BBAyKnBQoLU2VsbGVyT3JkZXISFQoIb3JkZXJfbm8YASABKAlCA+BBAxI5CgZzdGF0dXMYAiABKA4yJC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlclN0YXR1c0ID4EEDEjkKBnNvdXJjZRgDIAEoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU291cmNlQgPgQQMSNwoFYnV5ZXIYBCABKAsyIy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlckJ1eWVyQgPgQQMSNgoFbGluZXMYBSADKAsyIi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlckxpbmVCA+BBAxI7CgdhbW91bnRzGAYgASgLMiUuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJBbW91bnRzQgPgQQMSPwoJcmVjaXBpZW50GAcgASgLMicuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJSZWNpcGllbnRCA+BBAxIXCgpidXllcl9ub3RlGAggASgJQgPgQQMSIQoUc2hpcHBpbmdfb3B0aW9uX25hbWUYCSABKAlCA+BBAxIaCg1oYW5kbGluZ19kYXlzGAogASgFQgPgQQMSPgoJc2hpcG1lbnRzGAsgAygLMiYuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuT3JkZXJTaGlwbWVudEID4EEDEkUKDGNhbmNlbGxhdGlvbhgMIAEoCzIqLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyQ2FuY2VsbGF0aW9uQgPgQQMSPQoIdGltZWxpbmUYDSABKAsyJi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlclRpbWVsaW5lQgPgQQMiegoRTGlzdE9yZGVyc1JlcXVlc3QSPgoIc3RhdHVzZXMYASADKA4yJC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlclN0YXR1c0IGkrUYAggFEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJInQKEkxpc3RPcmRlcnNSZXNwb25zZRJACgZvcmRlcnMYASADKAsyKy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5CdXllck9yZGVyTGlzdEl0ZW1CA+BBAxIcCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAlCA+BBAyIuCg9HZXRPcmRlclJlcXVlc3QSGwoIb3JkZXJfbm8YASABKAlCCeBBApK1GAIQQCJLChBHZXRPcmRlclJlc3BvbnNlEjcKBW9yZGVyGAEgASgLMiMuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuQnV5ZXJPcmRlckID4EEDIh0KG0dldE9yZGVyU3RhdHVzQ291bnRzUmVxdWVzdCKVAQocR2V0T3JkZXJTdGF0dXNDb3VudHNSZXNwb25zZRIcCg9wZW5kaW5nX3BheW1lbnQYASABKANCA+BBAxIRCgRwYWlkGAIgASgDQgPgQQMSFAoHc2hpcHBlZBgDIAEoA0ID4EEDEhYKCWNvbXBsZXRlZBgEIAEoA0ID4EEDEhYKCWNhbmNlbGxlZBgFIAEoA0ID4EEDIosCChdMaXN0U2VsbGVyT3JkZXJzUmVxdWVzdBI+CghzdGF0dXNlcxgBIAMoDjIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLk9yZGVyU3RhdHVzQgaStRgCCAUSEAoIYnV5ZXJfaWQYAiABKAkSLwoLcGxhY2VkX2Zyb20YAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXBsYWNlZF90bxgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoHa2V5d29yZBgFIAEoCUIGkrUYAhBkEhEKCXBhZ2Vfc2l6ZRgGIAEoBRISCgpwYWdlX3Rva2VuGAcgASgJInsKGExpc3RTZWxsZXJPcmRlcnNSZXNwb25zZRJBCgZvcmRlcnMYASADKAsyLC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5TZWxsZXJPcmRlckxpc3RJdGVtQgPgQQMSHAoPbmV4dF9wYWdlX3Rva2VuGAIgASgJQgPgQQMiNAoVR2V0U2VsbGVyT3JkZXJSZXF1ZXN0EhsKCG9yZGVyX25vGAEgASgJQgngQQKStRgCEEAiUgoWR2V0U2VsbGVyT3JkZXJSZXNwb25zZRI4CgVvcmRlchgBIAEoCzIkLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLlNlbGxlck9yZGVyQgPgQQMiIwohR2V0U2VsbGVyT3JkZXJTdGF0dXNDb3VudHNSZXF1ZXN0IosBCiJHZXRTZWxsZXJPcmRlclN0YXR1c0NvdW50c1Jlc3BvbnNlEh0KEHBlbmRpbmdfc2hpcG1lbnQYASABKANCA+BBAxIYCgtpbl9wcm9ncmVzcxgCIAEoA0ID4EEDEhMKBmNsb3NlZBgDIAEoA0ID4EEDEhcKCmFmdGVyc2FsZXMYBCABKANCA+BBAyI8Ch1SZXZlYWxSZWNpcGllbnRDb250YWN0UmVxdWVzdBIbCghvcmRlcl9ubxgBIAEoCUIJ4EECkrUYAhBAImEKHlJldmVhbFJlY2lwaWVudENvbnRhY3RSZXNwb25zZRI/CglyZWNpcGllbnQYASABKAsyJy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5PcmRlclJlY2lwaWVudEID4EEDKpQCCgdDYXJyaWVyEhcKE0NBUlJJRVJfVU5TUEVDSUZJRUQQABIVChFDQVJSSUVSX0JMQUNLX0NBVBABEh0KGUNBUlJJRVJfSFNJTkNIVV9MT0dJU1RJQ1MQAhIZChVDQVJSSUVSX0NIVU5HSFdBX1BPU1QQAxIeChpDQVJSSUVSX0tFUlJZX1RKX0xPR0lTVElDUxAEEhAKDENBUlJJRVJfRUNBThAFEhgKFENBUlJJRVJfU0VWRU5fRUxFVkVOEAYSFwoTQ0FSUklFUl9GQU1JTFlfTUFSVBAHEhIKDkNBUlJJRVJfSElMSUZFEAgSEwoPQ0FSUklFUl9PS19NQVJUEAkSEQoNQ0FSUklFUl9PVEhFUhAKKrYBCgtPcmRlclN0YXR1cxIcChhPUkRFUl9TVEFUVVNfVU5TUEVDSUZJRUQQABIgChxPUkRFUl9TVEFUVVNfUEVORElOR19QQVlNRU5UEAESFQoRT1JERVJfU1RBVFVTX1BBSUQQAhIYChRPUkRFUl9TVEFUVVNfU0hJUFBFRBADEhoKFk9SREVSX1NUQVRVU19DT01QTEVURUQQBBIaChZPUkRFUl9TVEFUVVNfQ0FOQ0VMTEVEEAUqXQoLT3JkZXJTb3VyY2USHAoYT1JERVJfU09VUkNFX1VOU1BFQ0lGSUVEEAASGAoUT1JERVJfU09VUkNFX0NBVEFMT0cQARIWChJPUkRFUl9TT1VSQ0VfUVVPVEUQAiqrAQoVT3JkZXJDYW5jZWxsYXRpb25Sb2xlEicKI09SREVSX0NBTkNFTExBVElPTl9ST0xFX1VOU1BFQ0lGSUVEEAASIQodT1JERVJfQ0FOQ0VMTEFUSU9OX1JPTEVfQlVZRVIQARIiCh5PUkRFUl9DQU5DRUxMQVRJT05fUk9MRV9TRUxMRVIQAhIiCh5PUkRFUl9DQU5DRUxMQVRJT05fUk9MRV9TWVNURU0QAyqKAgoXT3JkZXJDYW5jZWxsYXRpb25SZWFzb24SKQolT1JERVJfQ0FOQ0VMTEFUSU9OX1JFQVNPTl9VTlNQRUNJRklFRBAAEi0KKU9SREVSX0NBTkNFTExBVElPTl9SRUFTT05fUEFZTUVOVF9USU1FT1VUEAESLQopT1JERVJfQ0FOQ0VMTEFUSU9OX1JFQVNPTl9TVE9SRV9TVVNQRU5ERUQQAhI2CjJPUkRFUl9DQU5DRUxMQVRJT05fUkVBU09OX0NIRUNLT1VUX0dST1VQX0NBTkNFTExFRBADEi4KKk9SREVSX0NBTkNFTExBVElPTl9SRUFTT05fSEFORExJTkdfT1ZFUkRVRRAEMs4KChJPcmRlcmluZ0FwcFNlcnZpY2USdAoPUHJldmlld0NoZWNrb3V0Ei8uaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuUHJldmlld0NoZWNrb3V0UmVxdWVzdBowLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLlByZXZpZXdDaGVja291dFJlc3BvbnNlEnkKD0NvbmZpcm1DaGVja291dBIvLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNvbmZpcm1DaGVja291dFJlcXVlc3QaMC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5Db25maXJtQ2hlY2tvdXRSZXNwb25zZSIDkAICEmIKCVNoaXBPcmRlchIpLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLlNoaXBPcmRlclJlcXVlc3QaKi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5TaGlwT3JkZXJSZXNwb25zZRJ2Cg5Db25maXJtUmVjZWlwdBIuLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNvbmZpcm1SZWNlaXB0UmVxdWVzdBovLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkNvbmZpcm1SZWNlaXB0UmVzcG9uc2UiA5ACAhJqCgpMaXN0T3JkZXJzEiouaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuTGlzdE9yZGVyc1JlcXVlc3QaKy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5MaXN0T3JkZXJzUmVzcG9uc2UiA5ACARJkCghHZXRPcmRlchIoLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkdldE9yZGVyUmVxdWVzdBopLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkdldE9yZGVyUmVzcG9uc2UiA5ACARKIAQoUR2V0T3JkZXJTdGF0dXNDb3VudHMSNC5oYXdrci5vcmRlcmluZy52MWFscGhhMS5HZXRPcmRlclN0YXR1c0NvdW50c1JlcXVlc3QaNS5oYXdrci5vcmRlcmluZy52MWFscGhhMS5HZXRPcmRlclN0YXR1c0NvdW50c1Jlc3BvbnNlIgOQAgESdwoQTGlzdFNlbGxlck9yZGVycxIwLmhhd2tyLm9yZGVyaW5nLnYxYWxwaGExLkxpc3RTZWxsZXJPcmRlcnNSZXF1ZXN0GjEuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuTGlzdFNlbGxlck9yZGVyc1Jlc3BvbnNlEnEKDkdldFNlbGxlck9yZGVyEi4uaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuR2V0U2VsbGVyT3JkZXJSZXF1ZXN0Gi8uaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuR2V0U2VsbGVyT3JkZXJSZXNwb25zZRKVAQoaR2V0U2VsbGVyT3JkZXJTdGF0dXNDb3VudHMSOi5oYXdrci5vcmRlcmluZy52MWFscGhhMS5HZXRTZWxsZXJPcmRlclN0YXR1c0NvdW50c1JlcXVlc3QaOy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5HZXRTZWxsZXJPcmRlclN0YXR1c0NvdW50c1Jlc3BvbnNlEokBChZSZXZlYWxSZWNpcGllbnRDb250YWN0EjYuaGF3a3Iub3JkZXJpbmcudjFhbHBoYTEuUmV2ZWFsUmVjaXBpZW50Q29udGFjdFJlcXVlc3QaNy5oYXdrci5vcmRlcmluZy52MWFscGhhMS5SZXZlYWxSZWNpcGllbnRDb250YWN0UmVzcG9uc2ViBnByb3RvMw", [file_google_api_field_behavior, file_google_protobuf_timestamp, file_google_type_money, file_hawkr_common_v1alpha1_image, file_hawkr_common_v1alpha1_limits, file_hawkr_common_v1alpha1_postal_address, file_hawkr_common_v1alpha1_store_card]);
 
 /**
  * @generated from message hawkr.ordering.v1alpha1.CheckoutItemInput
@@ -570,6 +570,833 @@ export const ConfirmReceiptResponseSchema: GenMessage<ConfirmReceiptResponse> = 
   messageDesc(file_hawkr_ordering_v1alpha1_ordering, 14);
 
 /**
+ * @generated from message hawkr.ordering.v1alpha1.OrderLine
+ */
+export type OrderLine = Message<"hawkr.ordering.v1alpha1.OrderLine"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string product_id = 2;
+   */
+  productId: string;
+
+  /**
+   * @generated from field: string sku_id = 3;
+   */
+  skuId: string;
+
+  /**
+   * @generated from field: string product_title = 4;
+   */
+  productTitle: string;
+
+  /**
+   * @generated from field: string sku_name = 5;
+   */
+  skuName: string;
+
+  /**
+   * @generated from field: hawkr.common.v1alpha1.Image image = 6;
+   */
+  image?: Image | undefined;
+
+  /**
+   * @generated from field: string quantity = 7;
+   */
+  quantity: string;
+
+  /**
+   * @generated from field: string unit = 8;
+   */
+  unit: string;
+
+  /**
+   * @generated from field: google.type.Money unit_price = 9;
+   */
+  unitPrice?: Money | undefined;
+
+  /**
+   * @generated from field: google.type.Money line_total = 10;
+   */
+  lineTotal?: Money | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderLine.
+ * Use `create(OrderLineSchema)` to create a new message.
+ */
+export const OrderLineSchema: GenMessage<OrderLine> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 15);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.OrderRecipient
+ */
+export type OrderRecipient = Message<"hawkr.ordering.v1alpha1.OrderRecipient"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string phone = 2;
+   */
+  phone: string;
+
+  /**
+   * @generated from field: hawkr.common.v1alpha1.PostalAddress address = 3;
+   */
+  address?: PostalAddress | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderRecipient.
+ * Use `create(OrderRecipientSchema)` to create a new message.
+ */
+export const OrderRecipientSchema: GenMessage<OrderRecipient> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 16);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.OrderShipment
+ */
+export type OrderShipment = Message<"hawkr.ordering.v1alpha1.OrderShipment"> & {
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.Carrier carrier = 1;
+   */
+  carrier: Carrier;
+
+  /**
+   * @generated from field: string carrier_name = 2;
+   */
+  carrierName: string;
+
+  /**
+   * @generated from field: string tracking_no = 3;
+   */
+  trackingNo: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp shipped_at = 4;
+   */
+  shippedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderShipment.
+ * Use `create(OrderShipmentSchema)` to create a new message.
+ */
+export const OrderShipmentSchema: GenMessage<OrderShipment> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 17);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.OrderCancellation
+ */
+export type OrderCancellation = Message<"hawkr.ordering.v1alpha1.OrderCancellation"> & {
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderCancellationRole role = 1;
+   */
+  role: OrderCancellationRole;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderCancellationReason reason = 2;
+   */
+  reason: OrderCancellationReason;
+
+  /**
+   * @generated from field: string remark = 3;
+   */
+  remark: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp cancelled_at = 4;
+   */
+  cancelledAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderCancellation.
+ * Use `create(OrderCancellationSchema)` to create a new message.
+ */
+export const OrderCancellationSchema: GenMessage<OrderCancellation> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 18);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.OrderTimeline
+ */
+export type OrderTimeline = Message<"hawkr.ordering.v1alpha1.OrderTimeline"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp placed_at = 1;
+   */
+  placedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp payment_due_at = 2;
+   */
+  paymentDueAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp paid_at = 3;
+   */
+  paidAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp handling_due_at = 4;
+   */
+  handlingDueAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp shipped_at = 5;
+   */
+  shippedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp receipt_confirmed_at = 6;
+   */
+  receiptConfirmedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp completion_due_at = 7;
+   */
+  completionDueAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp completed_at = 8;
+   */
+  completedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp cancelled_at = 9;
+   */
+  cancelledAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderTimeline.
+ * Use `create(OrderTimelineSchema)` to create a new message.
+ */
+export const OrderTimelineSchema: GenMessage<OrderTimeline> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 19);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.OrderAmounts
+ */
+export type OrderAmounts = Message<"hawkr.ordering.v1alpha1.OrderAmounts"> & {
+  /**
+   * @generated from field: google.type.Money items_subtotal = 1;
+   */
+  itemsSubtotal?: Money | undefined;
+
+  /**
+   * @generated from field: google.type.Money shipping_fee = 2;
+   */
+  shippingFee?: Money | undefined;
+
+  /**
+   * @generated from field: google.type.Money discount_amount = 3;
+   */
+  discountAmount?: Money | undefined;
+
+  /**
+   * @generated from field: google.type.Money payable_amount = 4;
+   */
+  payableAmount?: Money | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderAmounts.
+ * Use `create(OrderAmountsSchema)` to create a new message.
+ */
+export const OrderAmountsSchema: GenMessage<OrderAmounts> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 20);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.OrderBuyer
+ */
+export type OrderBuyer = Message<"hawkr.ordering.v1alpha1.OrderBuyer"> & {
+  /**
+   * @generated from field: string buyer_id = 1;
+   */
+  buyerId: string;
+
+  /**
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: bool deleted = 3;
+   */
+  deleted: boolean;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.OrderBuyer.
+ * Use `create(OrderBuyerSchema)` to create a new message.
+ */
+export const OrderBuyerSchema: GenMessage<OrderBuyer> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 21);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.BuyerOrderListItem
+ */
+export type BuyerOrderListItem = Message<"hawkr.ordering.v1alpha1.BuyerOrderListItem"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderStatus status = 2;
+   */
+  status: OrderStatus;
+
+  /**
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 3;
+   */
+  store?: StoreCard | undefined;
+
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderLine lines = 4;
+   */
+  lines: OrderLine[];
+
+  /**
+   * @generated from field: google.type.Money payable_amount = 5;
+   */
+  payableAmount?: Money | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp placed_at = 6;
+   */
+  placedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.BuyerOrderListItem.
+ * Use `create(BuyerOrderListItemSchema)` to create a new message.
+ */
+export const BuyerOrderListItemSchema: GenMessage<BuyerOrderListItem> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 22);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.BuyerOrder
+ */
+export type BuyerOrder = Message<"hawkr.ordering.v1alpha1.BuyerOrder"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderStatus status = 2;
+   */
+  status: OrderStatus;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderSource source = 3;
+   */
+  source: OrderSource;
+
+  /**
+   * @generated from field: hawkr.common.v1alpha1.StoreCard store = 4;
+   */
+  store?: StoreCard | undefined;
+
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderLine lines = 5;
+   */
+  lines: OrderLine[];
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderAmounts amounts = 6;
+   */
+  amounts?: OrderAmounts | undefined;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderRecipient recipient = 7;
+   */
+  recipient?: OrderRecipient | undefined;
+
+  /**
+   * @generated from field: string buyer_note = 8;
+   */
+  buyerNote: string;
+
+  /**
+   * @generated from field: string shipping_option_name = 9;
+   */
+  shippingOptionName: string;
+
+  /**
+   * @generated from field: int32 handling_days = 10;
+   */
+  handlingDays: number;
+
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderShipment shipments = 11;
+   */
+  shipments: OrderShipment[];
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderCancellation cancellation = 12;
+   */
+  cancellation?: OrderCancellation | undefined;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderTimeline timeline = 13;
+   */
+  timeline?: OrderTimeline | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.BuyerOrder.
+ * Use `create(BuyerOrderSchema)` to create a new message.
+ */
+export const BuyerOrderSchema: GenMessage<BuyerOrder> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 23);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.SellerOrderListItem
+ */
+export type SellerOrderListItem = Message<"hawkr.ordering.v1alpha1.SellerOrderListItem"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderStatus status = 2;
+   */
+  status: OrderStatus;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderBuyer buyer = 3;
+   */
+  buyer?: OrderBuyer | undefined;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderRecipient recipient = 4;
+   */
+  recipient?: OrderRecipient | undefined;
+
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderLine lines = 5;
+   */
+  lines: OrderLine[];
+
+  /**
+   * @generated from field: google.type.Money payable_amount = 6;
+   */
+  payableAmount?: Money | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp placed_at = 7;
+   */
+  placedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.SellerOrderListItem.
+ * Use `create(SellerOrderListItemSchema)` to create a new message.
+ */
+export const SellerOrderListItemSchema: GenMessage<SellerOrderListItem> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 24);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.SellerOrder
+ */
+export type SellerOrder = Message<"hawkr.ordering.v1alpha1.SellerOrder"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderStatus status = 2;
+   */
+  status: OrderStatus;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderSource source = 3;
+   */
+  source: OrderSource;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderBuyer buyer = 4;
+   */
+  buyer?: OrderBuyer | undefined;
+
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderLine lines = 5;
+   */
+  lines: OrderLine[];
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderAmounts amounts = 6;
+   */
+  amounts?: OrderAmounts | undefined;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderRecipient recipient = 7;
+   */
+  recipient?: OrderRecipient | undefined;
+
+  /**
+   * @generated from field: string buyer_note = 8;
+   */
+  buyerNote: string;
+
+  /**
+   * @generated from field: string shipping_option_name = 9;
+   */
+  shippingOptionName: string;
+
+  /**
+   * @generated from field: int32 handling_days = 10;
+   */
+  handlingDays: number;
+
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderShipment shipments = 11;
+   */
+  shipments: OrderShipment[];
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderCancellation cancellation = 12;
+   */
+  cancellation?: OrderCancellation | undefined;
+
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderTimeline timeline = 13;
+   */
+  timeline?: OrderTimeline | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.SellerOrder.
+ * Use `create(SellerOrderSchema)` to create a new message.
+ */
+export const SellerOrderSchema: GenMessage<SellerOrder> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 25);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.ListOrdersRequest
+ */
+export type ListOrdersRequest = Message<"hawkr.ordering.v1alpha1.ListOrdersRequest"> & {
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderStatus statuses = 1;
+   */
+  statuses: OrderStatus[];
+
+  /**
+   * @generated from field: int32 page_size = 2;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.ListOrdersRequest.
+ * Use `create(ListOrdersRequestSchema)` to create a new message.
+ */
+export const ListOrdersRequestSchema: GenMessage<ListOrdersRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 26);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.ListOrdersResponse
+ */
+export type ListOrdersResponse = Message<"hawkr.ordering.v1alpha1.ListOrdersResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.BuyerOrderListItem orders = 1;
+   */
+  orders: BuyerOrderListItem[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.ListOrdersResponse.
+ * Use `create(ListOrdersResponseSchema)` to create a new message.
+ */
+export const ListOrdersResponseSchema: GenMessage<ListOrdersResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 27);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetOrderRequest
+ */
+export type GetOrderRequest = Message<"hawkr.ordering.v1alpha1.GetOrderRequest"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetOrderRequest.
+ * Use `create(GetOrderRequestSchema)` to create a new message.
+ */
+export const GetOrderRequestSchema: GenMessage<GetOrderRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 28);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetOrderResponse
+ */
+export type GetOrderResponse = Message<"hawkr.ordering.v1alpha1.GetOrderResponse"> & {
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.BuyerOrder order = 1;
+   */
+  order?: BuyerOrder | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetOrderResponse.
+ * Use `create(GetOrderResponseSchema)` to create a new message.
+ */
+export const GetOrderResponseSchema: GenMessage<GetOrderResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 29);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest
+ */
+export type GetOrderStatusCountsRequest = Message<"hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest"> & {
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetOrderStatusCountsRequest.
+ * Use `create(GetOrderStatusCountsRequestSchema)` to create a new message.
+ */
+export const GetOrderStatusCountsRequestSchema: GenMessage<GetOrderStatusCountsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 30);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse
+ */
+export type GetOrderStatusCountsResponse = Message<"hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse"> & {
+  /**
+   * @generated from field: int64 pending_payment = 1;
+   */
+  pendingPayment: bigint;
+
+  /**
+   * @generated from field: int64 paid = 2;
+   */
+  paid: bigint;
+
+  /**
+   * @generated from field: int64 shipped = 3;
+   */
+  shipped: bigint;
+
+  /**
+   * @generated from field: int64 completed = 4;
+   */
+  completed: bigint;
+
+  /**
+   * @generated from field: int64 cancelled = 5;
+   */
+  cancelled: bigint;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetOrderStatusCountsResponse.
+ * Use `create(GetOrderStatusCountsResponseSchema)` to create a new message.
+ */
+export const GetOrderStatusCountsResponseSchema: GenMessage<GetOrderStatusCountsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 31);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.ListSellerOrdersRequest
+ */
+export type ListSellerOrdersRequest = Message<"hawkr.ordering.v1alpha1.ListSellerOrdersRequest"> & {
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.OrderStatus statuses = 1;
+   */
+  statuses: OrderStatus[];
+
+  /**
+   * @generated from field: string buyer_id = 2;
+   */
+  buyerId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp placed_from = 3;
+   */
+  placedFrom?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp placed_to = 4;
+   */
+  placedTo?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string keyword = 5;
+   */
+  keyword: string;
+
+  /**
+   * @generated from field: int32 page_size = 6;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 7;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.ListSellerOrdersRequest.
+ * Use `create(ListSellerOrdersRequestSchema)` to create a new message.
+ */
+export const ListSellerOrdersRequestSchema: GenMessage<ListSellerOrdersRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 32);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.ListSellerOrdersResponse
+ */
+export type ListSellerOrdersResponse = Message<"hawkr.ordering.v1alpha1.ListSellerOrdersResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.ordering.v1alpha1.SellerOrderListItem orders = 1;
+   */
+  orders: SellerOrderListItem[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.ListSellerOrdersResponse.
+ * Use `create(ListSellerOrdersResponseSchema)` to create a new message.
+ */
+export const ListSellerOrdersResponseSchema: GenMessage<ListSellerOrdersResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 33);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetSellerOrderRequest
+ */
+export type GetSellerOrderRequest = Message<"hawkr.ordering.v1alpha1.GetSellerOrderRequest"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetSellerOrderRequest.
+ * Use `create(GetSellerOrderRequestSchema)` to create a new message.
+ */
+export const GetSellerOrderRequestSchema: GenMessage<GetSellerOrderRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 34);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetSellerOrderResponse
+ */
+export type GetSellerOrderResponse = Message<"hawkr.ordering.v1alpha1.GetSellerOrderResponse"> & {
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.SellerOrder order = 1;
+   */
+  order?: SellerOrder | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetSellerOrderResponse.
+ * Use `create(GetSellerOrderResponseSchema)` to create a new message.
+ */
+export const GetSellerOrderResponseSchema: GenMessage<GetSellerOrderResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 35);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest
+ */
+export type GetSellerOrderStatusCountsRequest = Message<"hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest"> & {
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsRequest.
+ * Use `create(GetSellerOrderStatusCountsRequestSchema)` to create a new message.
+ */
+export const GetSellerOrderStatusCountsRequestSchema: GenMessage<GetSellerOrderStatusCountsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 36);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse
+ */
+export type GetSellerOrderStatusCountsResponse = Message<"hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse"> & {
+  /**
+   * @generated from field: int64 pending_shipment = 1;
+   */
+  pendingShipment: bigint;
+
+  /**
+   * @generated from field: int64 in_progress = 2;
+   */
+  inProgress: bigint;
+
+  /**
+   * @generated from field: int64 closed = 3;
+   */
+  closed: bigint;
+
+  /**
+   * @generated from field: int64 aftersales = 4;
+   */
+  aftersales: bigint;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.GetSellerOrderStatusCountsResponse.
+ * Use `create(GetSellerOrderStatusCountsResponseSchema)` to create a new message.
+ */
+export const GetSellerOrderStatusCountsResponseSchema: GenMessage<GetSellerOrderStatusCountsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 37);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.RevealRecipientContactRequest
+ */
+export type RevealRecipientContactRequest = Message<"hawkr.ordering.v1alpha1.RevealRecipientContactRequest"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.RevealRecipientContactRequest.
+ * Use `create(RevealRecipientContactRequestSchema)` to create a new message.
+ */
+export const RevealRecipientContactRequestSchema: GenMessage<RevealRecipientContactRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 38);
+
+/**
+ * @generated from message hawkr.ordering.v1alpha1.RevealRecipientContactResponse
+ */
+export type RevealRecipientContactResponse = Message<"hawkr.ordering.v1alpha1.RevealRecipientContactResponse"> & {
+  /**
+   * @generated from field: hawkr.ordering.v1alpha1.OrderRecipient recipient = 1;
+   */
+  recipient?: OrderRecipient | undefined;
+};
+
+/**
+ * Describes the message hawkr.ordering.v1alpha1.RevealRecipientContactResponse.
+ * Use `create(RevealRecipientContactResponseSchema)` to create a new message.
+ */
+export const RevealRecipientContactResponseSchema: GenMessage<RevealRecipientContactResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_ordering_v1alpha1_ordering, 39);
+
+/**
  * @generated from enum hawkr.ordering.v1alpha1.Carrier
  */
 export enum Carrier {
@@ -677,6 +1504,99 @@ export const OrderStatusSchema: GenEnum<OrderStatus> = /*@__PURE__*/
   enumDesc(file_hawkr_ordering_v1alpha1_ordering, 1);
 
 /**
+ * @generated from enum hawkr.ordering.v1alpha1.OrderSource
+ */
+export enum OrderSource {
+  /**
+   * @generated from enum value: ORDER_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ORDER_SOURCE_CATALOG = 1;
+   */
+  CATALOG = 1,
+
+  /**
+   * @generated from enum value: ORDER_SOURCE_QUOTE = 2;
+   */
+  QUOTE = 2,
+}
+
+/**
+ * Describes the enum hawkr.ordering.v1alpha1.OrderSource.
+ */
+export const OrderSourceSchema: GenEnum<OrderSource> = /*@__PURE__*/
+  enumDesc(file_hawkr_ordering_v1alpha1_ordering, 2);
+
+/**
+ * @generated from enum hawkr.ordering.v1alpha1.OrderCancellationRole
+ */
+export enum OrderCancellationRole {
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_ROLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_ROLE_BUYER = 1;
+   */
+  BUYER = 1,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_ROLE_SELLER = 2;
+   */
+  SELLER = 2,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_ROLE_SYSTEM = 3;
+   */
+  SYSTEM = 3,
+}
+
+/**
+ * Describes the enum hawkr.ordering.v1alpha1.OrderCancellationRole.
+ */
+export const OrderCancellationRoleSchema: GenEnum<OrderCancellationRole> = /*@__PURE__*/
+  enumDesc(file_hawkr_ordering_v1alpha1_ordering, 3);
+
+/**
+ * @generated from enum hawkr.ordering.v1alpha1.OrderCancellationReason
+ */
+export enum OrderCancellationReason {
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT = 1;
+   */
+  PAYMENT_TIMEOUT = 1,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_REASON_STORE_SUSPENDED = 2;
+   */
+  STORE_SUSPENDED = 2,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED = 3;
+   */
+  CHECKOUT_GROUP_CANCELLED = 3,
+
+  /**
+   * @generated from enum value: ORDER_CANCELLATION_REASON_HANDLING_OVERDUE = 4;
+   */
+  HANDLING_OVERDUE = 4,
+}
+
+/**
+ * Describes the enum hawkr.ordering.v1alpha1.OrderCancellationReason.
+ */
+export const OrderCancellationReasonSchema: GenEnum<OrderCancellationReason> = /*@__PURE__*/
+  enumDesc(file_hawkr_ordering_v1alpha1_ordering, 4);
+
+/**
  * @generated from service hawkr.ordering.v1alpha1.OrderingAppService
  */
 export const OrderingAppService: GenService<{
@@ -711,6 +1631,62 @@ export const OrderingAppService: GenService<{
     methodKind: "unary";
     input: typeof ConfirmReceiptRequestSchema;
     output: typeof ConfirmReceiptResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.ListOrders
+   */
+  listOrders: {
+    methodKind: "unary";
+    input: typeof ListOrdersRequestSchema;
+    output: typeof ListOrdersResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.GetOrder
+   */
+  getOrder: {
+    methodKind: "unary";
+    input: typeof GetOrderRequestSchema;
+    output: typeof GetOrderResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.GetOrderStatusCounts
+   */
+  getOrderStatusCounts: {
+    methodKind: "unary";
+    input: typeof GetOrderStatusCountsRequestSchema;
+    output: typeof GetOrderStatusCountsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.ListSellerOrders
+   */
+  listSellerOrders: {
+    methodKind: "unary";
+    input: typeof ListSellerOrdersRequestSchema;
+    output: typeof ListSellerOrdersResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrder
+   */
+  getSellerOrder: {
+    methodKind: "unary";
+    input: typeof GetSellerOrderRequestSchema;
+    output: typeof GetSellerOrderResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.GetSellerOrderStatusCounts
+   */
+  getSellerOrderStatusCounts: {
+    methodKind: "unary";
+    input: typeof GetSellerOrderStatusCountsRequestSchema;
+    output: typeof GetSellerOrderStatusCountsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact
+   */
+  revealRecipientContact: {
+    methodKind: "unary";
+    input: typeof RevealRecipientContactRequestSchema;
+    output: typeof RevealRecipientContactResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hawkr_ordering_v1alpha1_ordering, 0);

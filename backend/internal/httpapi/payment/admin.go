@@ -195,7 +195,7 @@ func toAdminPayment(r payment.PaymentRecord) (*adminpb.Payment, error) {
 	return out, nil
 }
 
-func toAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) (*adminpb.PaymentMovement, error) {
+func ToAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) (*adminpb.PaymentMovement, error) {
 	amounts := rpc.NewAmounts(m.Currency)
 	out := &adminpb.PaymentMovement{
 		Id: m.ID.String(), PaymentId: paymentID.String(), PaymentOrderId: m.PaymentOrderID.String(), OrderNo: orderNo, StoreId: rpc.FormatID(m.StoreID),
@@ -222,7 +222,7 @@ func (h *Admin) account(ctx context.Context, a payment.Account) (*adminpb.Paymen
 	return out, nil
 }
 
-func toAdminRefund(r payment.RefundRecord) (*adminpb.PaymentRefund, error) {
+func ToAdminRefund(r payment.RefundRecord) (*adminpb.PaymentRefund, error) {
 	amounts := rpc.NewAmounts(r.Currency)
 	out := &adminpb.PaymentRefund{
 		Id: r.ID.String(), PaymentId: r.PaymentID.String(), PaymentOrderId: r.PaymentOrderID.String(), OrderNo: r.OrderNo, Amount: amounts.Of(r.Amount), Auto: r.Auto,
@@ -293,7 +293,7 @@ func (h *Admin) ListPaymentMovements(ctx context.Context, req *connect.Request[a
 	}
 	out := &adminpb.ListPaymentMovementsResponse{Movements: make([]*adminpb.PaymentMovement, len(page.Records))}
 	for i, r := range page.Records {
-		if out.Movements[i], err = toAdminMovement(r.Movement, r.PaymentID, r.OrderNo, r.ExternalID); err != nil {
+		if out.Movements[i], err = ToAdminMovement(r.Movement, r.PaymentID, r.OrderNo, r.ExternalID); err != nil {
 			return nil, err
 		}
 	}
@@ -331,7 +331,7 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 			return nil, err
 		}
 		if b.LastRefused != nil {
-			if item.LastRefusedMovement, err = toAdminMovement(*b.LastRefused, b.PaymentID, b.OrderNo, ""); err != nil {
+			if item.LastRefusedMovement, err = ToAdminMovement(*b.LastRefused, b.PaymentID, b.OrderNo, ""); err != nil {
 				return nil, err
 			}
 		}
@@ -381,7 +381,7 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 	}
 	out := &adminpb.ListPaymentRefundsResponse{Refunds: make([]*adminpb.PaymentRefund, len(page.Records))}
 	for i, r := range page.Records {
-		if out.Refunds[i], err = toAdminRefund(r); err != nil {
+		if out.Refunds[i], err = ToAdminRefund(r); err != nil {
 			return nil, err
 		}
 	}

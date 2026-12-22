@@ -78,6 +78,7 @@ CREATE TABLE ordering.orders (
 CREATE INDEX orders_checkout ON ordering.orders (checkout_id) WHERE checkout_id IS NOT NULL;
 CREATE INDEX orders_buyer_placed ON ordering.orders (buyer_id, placed_at DESC, id DESC);
 CREATE INDEX orders_store_placed ON ordering.orders (store_id, placed_at DESC, id DESC);
+CREATE INDEX orders_placed ON ordering.orders (placed_at DESC, id DESC);
 CREATE INDEX orders_status_payment_due ON ordering.orders (payment_due_at) WHERE status = 'PENDING_PAYMENT';
 CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHERE status = 'PAID' AND handling_due_at IS NOT NULL;
 CREATE INDEX orders_status_completed_at ON ordering.orders (completed_at) WHERE status = 'COMPLETED' AND completed_at IS NOT NULL;

@@ -67,8 +67,8 @@
    "id": "successful-read-writes-no-audit",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/delegated.go",
-   "old": "\tif !c.Method.Action.IsRead() {\n\t\treturn nil",
-   "new": "\tif true {\n\t\treturn nil",
+   "old": "\tif !audited {\n\t\treturn nil",
+   "new": "\tif audited || !audited {\n\t\treturn nil",
    "test": "internal/modules/delegation ^TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary$",
    "why": "a successful delegated read leaves no audit row, so the activity page and the summary read count stay zero"
   },

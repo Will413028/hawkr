@@ -1,0 +1,397 @@
+package ordering
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+	"uuid"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+)
+
+type Reads interface {
+	ListOrders(ctx context.Context, buyerID int64, f modordering.OrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
+	BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (modordering.OrderDetail, error)
+	BuyerOrderStatusCounts(ctx context.Context, buyerID int64) (map[modordering.Status]int64, error)
+	ListSellerOrders(ctx context.Context, storeID int64, f modordering.SellerOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
+	SellerOrderView(ctx context.Context, storeID int64, orderNo string) (modordering.OrderDetail, error)
+	SellerOrderStatusCounts(ctx context.Context, storeID int64) (modordering.SellerOrderStatusCounts, error)
+}
+
+type Delegated interface {
+	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error
+}
+
+type cursor struct {
+	PlacedAt int64     `json:"t"`
+	ID       uuid.UUID `json:"i"`
+}
+
+func (c cursor) Valid() bool { return c.ID != (uuid.UUID{}) }
+
+func decodeCursor(scope, token string) (*modordering.OrderCursor, error) {
+	c, err := rpc.ValidCursor[cursor](scope, token)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return &modordering.OrderCursor{PlacedAt: time.UnixMicro(c.PlacedAt).UTC(), ID: c.ID}, nil
+}
+
+func nextToken(scope string, next *modordering.OrderCursor) string {
+	if next == nil {
+		return ""
+	}
+	return rpc.TokenFor(scope, cursor{PlacedAt: next.PlacedAt.UnixMicro(), ID: next.ID})
+}
+
+var pagePaths = rpc.FieldPaths{"PageSize": "page_size"}
+
+func pageSize(raw int32) (int32, error) {
+	size, err := pagination.PageSize(raw, modordering.DefaultOrderPageSize, modordering.MaxOrderPageSize)
+	if err != nil {
+		return 0, rpc.WithFieldPaths(err, pagePaths)
+	}
+	return size, nil
+}
+
+func parseStatuses(in []pb.OrderStatus) ([]modordering.Status, error) {
+	var out []modordering.Status
+	for _, s := range in {
+		status := rpc.EnumFromProto[modordering.Status](s)
+		if toOrderStatus(status) == pb.OrderStatus_ORDER_STATUS_UNSPECIFIED {
+			return nil, rpc.RequiredField("statuses", "statuses 含有不合法的訂單狀態")
+		}
+		if !slices.Contains(out, status) {
+			out = append(out, status)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func statusKey(statuses []modordering.Status) string {
+	parts := make([]string, len(statuses))
+	for i, s := range statuses {
+		parts[i] = string(s)
+	}
+	return strings.Join(parts, ",")
+}
+
+func parseOptionalID(path, raw string) (int64, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	return rpc.ParseID(path, raw)
+}
+
+func parseOrderNo(raw string) (string, error) {
+	if raw == "" || utf8.RuneCountInString(raw) > modordering.MaxOrderNoRunes || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
+		return "", rpc.RequiredField("order_no", "order_no 必填，最多 64 個字元")
+	}
+	return raw, nil
+}
+
+func parseTime(path string, t *timestamppb.Timestamp) (time.Time, error) {
+	if t == nil {
+		return time.Time{}, nil
+	}
+	if err := t.CheckValid(); err != nil {
+		return time.Time{}, rpc.RequiredField(path, path+" 不是有效的時間")
+	}
+	return t.AsTime(), nil
+}
+
+func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrdersRequest]) (*connect.Response[pb.ListOrdersResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	size, err := pageSize(req.Msg.GetPageSize())
+	if err != nil {
+		return nil, err
+	}
+	statuses, err := parseStatuses(req.Msg.GetStatuses())
+	if err != nil {
+		return nil, err
+	}
+	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure, rpc.FormatID(o.BuyerID), statusKey(statuses))
+	after, err := decodeCursor(scope, req.Msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.m.ListOrders(ctx, o.BuyerID, modordering.OrderFilter{Statuses: statuses}, after, size)
+	if err != nil {
+		return nil, err
+	}
+	images, err := h.views.lineImages(ctx, page.Orders)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := h.views.storeCards(ctx, page.Orders)
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.ListOrdersResponse{Orders: make([]*pb.BuyerOrderListItem, len(page.Orders)), NextPageToken: nextToken(scope, page.Next)}
+	for i, order := range page.Orders {
+		lines, err := toLines(order, images)
+		if err != nil {
+			return nil, err
+		}
+		amounts, err := toAmounts(order)
+		if err != nil {
+			return nil, err
+		}
+		out.Orders[i] = &pb.BuyerOrderListItem{
+			OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Store: cards[order.StoreID], Lines: lines,
+			PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt),
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequest]) (*connect.Response[pb.GetOrderResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.m.BuyerOrderView(ctx, o.BuyerID, orderNo)
+	if err != nil {
+		return nil, err
+	}
+	one := []modordering.Order{d.Order}
+	images, err := h.views.lineImages(ctx, one)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := h.views.storeCards(ctx, one)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := toLines(d.Order, images)
+	if err != nil {
+		return nil, err
+	}
+	amounts, err := toAmounts(d.Order)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.GetOrderResponse{Order: &pb.BuyerOrder{
+		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Store: cards[d.StoreID],
+		Lines: lines, Amounts: amounts, Recipient: toRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
+		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
+	}}), nil
+}
+
+func (h *App) GetOrderStatusCounts(ctx context.Context, _ *connect.Request[pb.GetOrderStatusCountsRequest]) (*connect.Response[pb.GetOrderStatusCountsResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := h.m.BuyerOrderStatusCounts(ctx, o.BuyerID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.GetOrderStatusCountsResponse{
+		PendingPayment: counts[modordering.StatusPendingPayment], Paid: counts[modordering.StatusPaid], Shipped: counts[modordering.StatusShipped],
+		Completed: counts[modordering.StatusCompleted], Cancelled: counts[modordering.StatusCancelled],
+	}), nil
+}
+
+func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx context.Context, storeID int64, delegated bool) error) error {
+	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
+		return h.delegated.DelegatedRead(ctx, c, resourceID, func(ctx context.Context, st seller.Store) error {
+			return fn(ctx, st.StoreID, true)
+		})
+	}
+	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return err
+	}
+	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderFulfill)
+	if err != nil {
+		return err
+	}
+	return fn(ctx, st.StoreID, false)
+}
+
+func recipientFor(r modordering.Recipient, delegated bool) *pb.OrderRecipient {
+	if delegated {
+		return toMaskedRecipient(r)
+	}
+	return toRecipient(r)
+}
+
+func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.ListSellerOrdersRequest]) (*connect.Response[pb.ListSellerOrdersResponse], error) {
+	msg := req.Msg
+	size, err := pageSize(msg.GetPageSize())
+	if err != nil {
+		return nil, err
+	}
+	statuses, err := parseStatuses(msg.GetStatuses())
+	if err != nil {
+		return nil, err
+	}
+	buyerID, err := parseOptionalID("buyer_id", msg.GetBuyerId())
+	if err != nil {
+		return nil, err
+	}
+	from, err := parseTime("placed_from", msg.GetPlacedFrom())
+	if err != nil {
+		return nil, err
+	}
+	to, err := parseTime("placed_to", msg.GetPlacedTo())
+	if err != nil {
+		return nil, err
+	}
+	if !from.IsZero() && !to.IsZero() && !from.Before(to) {
+		return nil, rpc.RequiredField("placed_to", "placed_to 必須晚於 placed_from")
+	}
+	keyword := trimtext.Trim(msg.GetKeyword())
+	if utf8.RuneCountInString(keyword) > modordering.MaxOrderKeywordRunes || strings.ContainsRune(keyword, 0) {
+		return nil, rpc.RequiredField("keyword", fmt.Sprintf("keyword 最多 %d 個字元", modordering.MaxOrderKeywordRunes))
+	}
+	filter := modordering.SellerOrderFilter{Statuses: statuses, BuyerID: buyerID, PlacedFrom: from, PlacedTo: to, Keyword: keyword}
+	out := &pb.ListSellerOrdersResponse{}
+	err = h.sellerRead(ctx, "", func(ctx context.Context, storeID int64, delegated bool) error {
+		scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure, rpc.FormatID(storeID), statusKey(statuses),
+			rpc.FormatID(buyerID), from.Format(time.RFC3339Nano), to.Format(time.RFC3339Nano), keyword)
+		after, err := decodeCursor(scope, msg.GetPageToken())
+		if err != nil {
+			return err
+		}
+		page, err := h.m.ListSellerOrders(ctx, storeID, filter, after, size)
+		if err != nil {
+			return err
+		}
+		images, err := h.views.lineImages(ctx, page.Orders)
+		if err != nil {
+			return err
+		}
+		buyers, err := h.views.buyerViews(ctx, page.Orders)
+		if err != nil {
+			return err
+		}
+		out.NextPageToken = nextToken(scope, page.Next)
+		out.Orders = make([]*pb.SellerOrderListItem, len(page.Orders))
+		for i, order := range page.Orders {
+			lines, err := toLines(order, images)
+			if err != nil {
+				return err
+			}
+			amounts, err := toAmounts(order)
+			if err != nil {
+				return err
+			}
+			out.Orders[i] = &pb.SellerOrderListItem{
+				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order.Recipient, delegated),
+				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt),
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSellerOrderRequest]) (*connect.Response[pb.GetSellerOrderResponse], error) {
+	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.GetSellerOrderResponse{}
+	err = h.sellerRead(ctx, orderNo, func(ctx context.Context, storeID int64, delegated bool) error {
+		d, err := h.m.SellerOrderView(ctx, storeID, orderNo)
+		if err != nil {
+			return err
+		}
+		one := []modordering.Order{d.Order}
+		images, err := h.views.lineImages(ctx, one)
+		if err != nil {
+			return err
+		}
+		buyers, err := h.views.buyerViews(ctx, one)
+		if err != nil {
+			return err
+		}
+		lines, err := toLines(d.Order, images)
+		if err != nil {
+			return err
+		}
+		amounts, err := toAmounts(d.Order)
+		if err != nil {
+			return err
+		}
+		out.Order = &pb.SellerOrder{
+			OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID],
+			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Recipient, delegated), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
+			HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) GetSellerOrderStatusCounts(ctx context.Context, _ *connect.Request[pb.GetSellerOrderStatusCountsRequest]) (*connect.Response[pb.GetSellerOrderStatusCountsResponse], error) {
+	out := &pb.GetSellerOrderStatusCountsResponse{}
+	err := h.sellerRead(ctx, "", func(ctx context.Context, storeID int64, _ bool) error {
+		c, err := h.m.SellerOrderStatusCounts(ctx, storeID)
+		if err != nil {
+			return err
+		}
+		out.PendingShipment, out.InProgress, out.Closed, out.Aftersales = c.PendingShipment, c.InProgress, c.Closed, c.Aftersales
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[pb.RevealRecipientContactRequest]) (*connect.Response[pb.RevealRecipientContactResponse], error) {
+	if _, err := httpdelegation.CallerFrom(ctx); err != nil {
+		if _, err := rpc.RequireAccount(ctx); err != nil {
+			return nil, err
+		}
+		return nil, rpc.CommonFailure(ctx, connect.CodePermissionDenied)
+	}
+	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.RevealRecipientContactResponse{}
+	err = h.sellerRead(ctx, orderNo, func(ctx context.Context, storeID int64, _ bool) error {
+		d, err := h.m.SellerOrderView(ctx, storeID, orderNo)
+		if err != nil {
+			return err
+		}
+		out.Recipient = toRecipient(d.Recipient)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}

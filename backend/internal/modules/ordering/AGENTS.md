@@ -20,7 +20,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - `internal/orderno`：`O`＋12 碼 Crockford Base32 隨機訂單號產生器與 `db.InSavepoint` 碰撞重試 helper。
 - `internal/calendar`：每日營運日曆涵蓋檢查 River periodic job（`ordering.calendar_coverage_check`）。
 - `internal/fulfillment`：出貨（`ShipOrder`）、確認收貨（`ConfirmReceipt`）、逾期未出貨取消（`ordering.cancel_overdue_shipments`）、完成期限屆滿自動完成（`ordering.complete_due_orders`）與轉帳送出（`ordering.submit_transfer`，步驟 5a）；退款 job 的 args 沿用 `internal/lifecycle`。
-- `internal/read`：`Reader` 的唯讀查詢。
+- `internal/read`：`Reader` 的唯讀查詢（跨模組讀取與買家、賣家、後台畫面的列表與詳情；keyset 分頁）。
 - `internal/store`：sqlc 生成之資料庫查詢套件（不得手改）。
 - `internal/text`：由 `zh-TW.json`／`en.json` 生成之文案目錄（`text_gen.go`、`limits_gen.go` 不得手改）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies["ordering"]`。

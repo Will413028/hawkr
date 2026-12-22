@@ -1,0 +1,349 @@
+package read
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/big"
+	"strings"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+)
+
+var (
+	earliestPlacedAt = time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)
+	latestPlacedAt   = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
+	lastOrderID      = uuid.UUID{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+)
+
+func (s *Service) ListOrders(ctx context.Context, buyerID int64, f model.OrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
+	if buyerID <= 0 {
+		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid buyer %d", buyerID)
+	}
+	if err := checkOrderPageSize(size); err != nil {
+		return model.OrderPage{}, err
+	}
+	at, id := seek(after)
+	q := s.q(ctx)
+	rows, err := q.ListBuyerOrderPage(ctx, store.ListBuyerOrderPageParams{
+		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+	})
+	if err != nil {
+		return model.OrderPage{}, err
+	}
+	orders := make([]model.Order, len(rows))
+	for i, r := range rows {
+		orders[i] = toOrder(r.OrderingOrder)
+	}
+	return s.page(ctx, orders, size)
+}
+
+func (s *Service) ListSellerOrders(ctx context.Context, storeID int64, f model.SellerOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
+	if storeID <= 0 {
+		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid store %d", storeID)
+	}
+	if err := checkOrderPageSize(size); err != nil {
+		return model.OrderPage{}, err
+	}
+	from, to := f.PlacedFrom, f.PlacedTo
+	if from.IsZero() {
+		from = earliestPlacedAt
+	}
+	if to.IsZero() {
+		to = latestPlacedAt
+	}
+	at, id := seek(after)
+	rows, err := s.q(ctx).ListStoreOrderPage(ctx, store.ListStoreOrderPageParams{
+		StoreID: storeID, Statuses: statusStrings(f.Statuses), BuyerID: f.BuyerID, PlacedFrom: from, PlacedTo: to,
+		KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+	})
+	if err != nil {
+		return model.OrderPage{}, err
+	}
+	orders := make([]model.Order, len(rows))
+	for i, r := range rows {
+		orders[i] = toOrder(r.OrderingOrder)
+	}
+	return s.page(ctx, orders, size)
+}
+
+func (s *Service) SearchOrders(ctx context.Context, f model.SearchOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
+	if err := checkOrderPageSize(size); err != nil {
+		return model.OrderPage{}, err
+	}
+	at, id := seek(after)
+	rows, err := s.q(ctx).SearchOrderPage(ctx, store.SearchOrderPageParams{
+		OrderNo: f.OrderNo, BuyerID: f.BuyerID, StoreID: f.StoreID, Statuses: statusStrings(f.Statuses),
+		AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+	})
+	if err != nil {
+		return model.OrderPage{}, err
+	}
+	orders := make([]model.Order, len(rows))
+	for i, r := range rows {
+		orders[i] = toOrder(r.OrderingOrder)
+	}
+	return s.page(ctx, orders, size)
+}
+
+func (s *Service) BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (model.OrderDetail, error) {
+	return s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
+		r, err := s.q(ctx).GetBuyerOrder(ctx, store.GetBuyerOrderParams{OrderNo: orderNo, BuyerID: buyerID})
+		return r.OrderingOrder, err
+	})
+}
+
+func (s *Service) SellerOrderView(ctx context.Context, storeID int64, orderNo string) (model.OrderDetail, error) {
+	return s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
+		r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
+		return r.OrderingOrder, err
+	})
+}
+
+func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.AdminOrderDetail, error) {
+	var out model.AdminOrderDetail
+	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		r, err := s.q(ctx).GetAnyOrder(ctx, orderNo)
+		if err != nil {
+			return notFound(err)
+		}
+		if out.OrderDetail, err = s.detailOf(ctx, r.OrderingOrder); err != nil {
+			return err
+		}
+		if out.ReturnRequests, err = s.returnRequests(ctx, r.OrderingOrder.ID); err != nil {
+			return err
+		}
+		out.NotReceivedReports, err = s.notReceivedReports(ctx, r.OrderingOrder.ID)
+		return err
+	})
+	if err != nil {
+		return model.AdminOrderDetail{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) BuyerOrderStatusCounts(ctx context.Context, buyerID int64) (map[model.Status]int64, error) {
+	rows, err := s.q(ctx).CountBuyerOrderStatuses(ctx, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[model.Status]int64, len(rows))
+	for _, r := range rows {
+		out[model.Status(r.Status)] = r.Total
+	}
+	return out, nil
+}
+
+func (s *Service) detail(ctx context.Context, load func(context.Context) (store.OrderingOrder, error)) (model.OrderDetail, error) {
+	var out model.OrderDetail
+	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		row, err := load(ctx)
+		if err != nil {
+			return notFound(err)
+		}
+		out, err = s.detailOf(ctx, row)
+		return err
+	})
+	if err != nil {
+		return model.OrderDetail{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) detailOf(ctx context.Context, row store.OrderingOrder) (model.OrderDetail, error) {
+	out := model.OrderDetail{Order: toOrder(row)}
+	orders := []model.Order{out.Order}
+	if err := s.attachLines(ctx, orders); err != nil {
+		return model.OrderDetail{}, err
+	}
+	out.Order = orders[0]
+	q := s.q(ctx)
+	shipments, err := q.ListOrderShipments(ctx, row.ID)
+	if err != nil {
+		return model.OrderDetail{}, err
+	}
+	for _, sh := range shipments {
+		out.Shipments = append(out.Shipments, model.OrderShipment{
+			Carrier: model.Carrier(sh.CarrierCode), CarrierName: deref(sh.CarrierName), TrackingNo: sh.TrackingNo, ShippedAt: sh.ShippedAt.UTC(),
+		})
+	}
+	c, err := q.GetOrderCancellation(ctx, row.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return model.OrderDetail{}, err
+	}
+	out.Cancellation = &model.OrderCancellation{
+		Role: model.CancellationRole(c.Role), Reason: model.CancellationReason(deref(c.ReasonCode)), Remark: deref(c.Remark), CreatedAt: c.CreatedAt.UTC(),
+	}
+	return out, nil
+}
+
+func (s *Service) returnRequests(ctx context.Context, orderID uuid.UUID) ([]model.ReturnRequest, error) {
+	rows, err := s.q(ctx).ListOrderReturnRequests(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.ReturnRequest, len(rows))
+	for i, r := range rows {
+		out[i] = model.ReturnRequest{
+			ID: r.ID, Status: model.ReturnStatus(r.Status), Reason: model.ReturnReasonCode(r.ReasonCode), Description: deref(r.Description),
+			RequestedAt: r.RequestedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt), RejectReason: deref(r.RejectReason),
+			ShipBackDueAt: utc(r.ShipBackDueAt), ReturnCarrier: model.Carrier(deref(r.ReturnCarrierCode)), ReturnTrackingNo: deref(r.ReturnTrackingNo),
+			ShippedBackAt: utc(r.ShippedBackAt), ConfirmDueAt: utc(r.ConfirmDueAt), ReceivedAt: utc(r.ReceivedAt), RefundAmount: r.RefundAmount,
+			ShortRefundReason: deref(r.ShortRefundReason), ClosedAt: utc(r.ClosedAt),
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) notReceivedReports(ctx context.Context, orderID uuid.UUID) ([]model.NotReceivedReport, error) {
+	rows, err := s.q(ctx).ListOrderNotReceivedReports(ctx, orderID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.NotReceivedReport, len(rows))
+	for i, r := range rows {
+		out[i] = model.NotReceivedReport{
+			ID: r.ID, Status: model.NotReceivedStatus(r.Status), ReasonCode: deref(r.ReasonCode), Description: deref(r.Description),
+			ReportedAt: r.ReportedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt),
+			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt),
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) page(ctx context.Context, orders []model.Order, size int32) (model.OrderPage, error) {
+	out := model.OrderPage{Orders: orders}
+	if len(orders) > int(size) {
+		out.Orders = orders[:size]
+		last := out.Orders[size-1]
+		out.Next = &model.OrderCursor{PlacedAt: last.PlacedAt, ID: last.ID}
+	}
+	if err := s.attachLines(ctx, out.Orders); err != nil {
+		return model.OrderPage{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) attachLines(ctx context.Context, orders []model.Order) error {
+	if len(orders) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(orders))
+	index := make(map[uuid.UUID]int, len(orders))
+	for i, o := range orders {
+		ids[i] = o.ID
+		index[o.ID] = i
+	}
+	rows, err := s.q(ctx).ListOrderLines(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		quantity, err := decimalString(r.Quantity)
+		if err != nil {
+			return err
+		}
+		i := index[r.OrderID]
+		orders[i].Items = append(orders[i].Items, model.OrderLine{
+			ID: r.ID, SkuID: r.SkuID, ProductID: r.ProductID, ProductTitle: r.ProductTitle, SkuName: r.SkuName,
+			Quantity: quantity, Unit: deref(r.Unit), UnitPrice: r.UnitPrice, LineTotal: r.LineTotal,
+		})
+	}
+	return nil
+}
+
+func toOrder(r store.OrderingOrder) model.Order {
+	return model.Order{
+		ID: r.ID, OrderNo: r.OrderNo, BuyerID: r.BuyerID, StoreID: r.StoreID, Source: model.SourceKind(r.SourceKind), Status: model.Status(r.Status),
+		Currency: r.Currency, ItemsSubtotal: r.ItemsSubtotal, ShippingFee: r.ShippingFee, DiscountAmount: r.DiscountAmount, PayableAmount: r.PayableAmount,
+		Recipient: model.Recipient{
+			Name: r.ReceiverName, Phone: r.ReceiverPhone,
+			Address: postaladdr.Address{
+				RegionCode: r.RegionCode, PostalCode: r.PostalCode, AdministrativeArea: r.AdministrativeArea, Locality: r.Locality,
+				Lines: addressLines(r.AddressLine1, r.AddressLine2),
+			},
+		},
+		BuyerNote: r.BuyerNote, ShippingOptionName: deref(r.ShippingOptionName), HandlingDays: r.HandlingDays,
+		PlacedAt: r.PlacedAt.UTC(), PaymentDueAt: r.PaymentDueAt.UTC(), PaidAt: utc(r.PaidAt), HandlingDueAt: utc(r.HandlingDueAt),
+		ShippedAt: utc(r.ShippedAt), ReceiptConfirmedAt: utc(r.ReceiptConfirmedAt), CompletionDueAt: utc(r.CompletionDueAt),
+		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt),
+	}
+}
+
+func addressLines(first string, second *string) []string {
+	if second == nil {
+		return []string{first}
+	}
+	return []string{first, *second}
+}
+
+func checkOrderPageSize(size int32) error {
+	if size < 1 || size > model.MaxOrderPageSize {
+		return fmt.Errorf("ordering/read: invalid page size %d", size)
+	}
+	return nil
+}
+
+func seek(after *model.OrderCursor) (time.Time, uuid.UUID) {
+	if after == nil {
+		return latestPlacedAt, lastOrderID
+	}
+	return after.PlacedAt, after.ID
+}
+
+func statusStrings(statuses []model.Status) []string {
+	out := make([]string, 0, len(statuses))
+	for _, status := range statuses {
+		out = append(out, string(status))
+	}
+	return out
+}
+
+func keywordPattern(keyword string) string {
+	keyword = trimtext.Trim(keyword)
+	if keyword == "" {
+		return ""
+	}
+	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(keyword) + "%"
+}
+
+func decimalString(n pgtype.Numeric) (string, error) {
+	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
+		return "", fmt.Errorf("ordering/read: invalid quantity")
+	}
+	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(max(n.Exp, -n.Exp))), nil)
+	r := new(big.Rat).SetInt(n.Int)
+	if n.Exp < 0 {
+		r.Quo(r, new(big.Rat).SetInt(scale))
+	} else {
+		r.Mul(r, new(big.Rat).SetInt(scale))
+	}
+	out := r.FloatString(4)
+	return strings.TrimSuffix(strings.TrimRight(out, "0"), "."), nil
+}
+
+func utc(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	v := t.UTC()
+	return &v
+}
+
+func deref(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
+}

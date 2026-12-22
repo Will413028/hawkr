@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -21,7 +22,8 @@ type Deps struct {
 }
 
 type Service struct {
-	d Deps
+	d     Deps
+	audit *adminaudit.Log
 }
 
 func New(d Deps) *Service {
@@ -31,7 +33,7 @@ func New(d Deps) *Service {
 	if d.Now == nil {
 		panic("ordering/read: missing Now")
 	}
-	return &Service{d: d}
+	return &Service{d: d, audit: adminaudit.New(d.DB, d.Now)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries {
