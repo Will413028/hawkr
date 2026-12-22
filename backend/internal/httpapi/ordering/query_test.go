@@ -285,7 +285,7 @@ func TestSellerListRejectsBadFiltersAndPassesGoodOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireUnmasked(t, res.Msg.GetOrders()[0].GetRecipient())
-	if f.m.filter.BuyerID != 50 || f.m.filter.Keyword != "tea" || f.acting.asked != seller.CapOrderFulfill || !slices.Equal(f.m.storeAsked, []int64{700}) {
+	if f.m.filter.BuyerID != 50 || f.m.filter.Keyword != "tea" || !f.m.filter.MatchRecipient || f.acting.asked != seller.CapOrderFulfill || !slices.Equal(f.m.storeAsked, []int64{700}) {
 		t.Fatalf("filter = %+v, asked %v for stores %v", f.m.filter, f.acting.asked, f.m.storeAsked)
 	}
 	if len(f.delegated.calls) != 0 {
@@ -320,6 +320,16 @@ func TestDelegatedReadsAreScopedToTheSessionStoreAndMasked(t *testing.T) {
 		if c.Method.Capability != moddelegation.CapabilityOrdersRead || c.Method.Action != moddelegation.AuditOrderRead {
 			t.Errorf("method = %+v", c.Method)
 		}
+	}
+}
+
+func TestDelegatedKeywordNeverMatchesTheRecipientName(t *testing.T) {
+	f := newQueryFixture(t)
+	if _, err := f.client(t).ListSellerOrders(t.Context(), delegatedRequest(&pb.ListSellerOrdersRequest{Keyword: "王小明"})); err != nil {
+		t.Fatal(err)
+	}
+	if f.m.filter.Keyword != "王小明" || f.m.filter.MatchRecipient {
+		t.Fatalf("delegated filter = %+v", f.m.filter)
 	}
 }
 

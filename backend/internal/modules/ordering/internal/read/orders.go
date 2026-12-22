@@ -67,7 +67,7 @@ func (s *Service) ListSellerOrders(ctx context.Context, storeID int64, f model.S
 	at, id := seek(after)
 	rows, err := s.q(ctx).ListStoreOrderPage(ctx, store.ListStoreOrderPageParams{
 		StoreID: storeID, Statuses: statusStrings(f.Statuses), BuyerID: f.BuyerID, PlacedFrom: from, PlacedTo: to,
-		KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+		MatchRecipient: f.MatchRecipient, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
 	})
 	if err != nil {
 		return model.OrderPage{}, err

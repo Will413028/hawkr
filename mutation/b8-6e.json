@@ -98,6 +98,24 @@
       "new": "}",
       "test": "internal/httpapi/ordering ^TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure$",
       "why": "後台揭露不帶備註"
+    },
+    {
+      "id": "delegated-keyword-matches-the-name",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "filter.MatchRecipient = !delegated",
+      "new": "filter.MatchRecipient = !delegated || filter.Keyword != \"\"",
+      "test": "internal/httpapi/ordering ^TestDelegatedKeywordNeverMatchesTheRecipientName$",
+      "why": "代行可以用關鍵字猜出姓名"
+    },
+    {
+      "id": "keyword-ignores-the-recipient-switch",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/read/orders.go",
+      "old": "MatchRecipient: f.MatchRecipient",
+      "new": "MatchRecipient: f.MatchRecipient || true",
+      "test": "internal/modules/ordering ^TestSellerAndAdminFilters$",
+      "why": "查詢不看開關就比對姓名"
     }
   ]
 }

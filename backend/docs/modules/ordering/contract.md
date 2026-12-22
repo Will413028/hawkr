@@ -62,7 +62,7 @@
 | `ListOrders` | `NO_SIDE_EFFECTS` | 可讀（`EffectRead`） | 不可 | `statuses` 選填、至多 5 個（空的是全部）；分頁見下 |
 | `GetOrder` | `NO_SIDE_EFFECTS` | 可讀 | 不可 | `order_no` 1–64 個字元；不是自己的訂單與不存在都回 `NOT_FOUND` |
 | `GetOrderStatusCounts` | `NO_SIDE_EFFECTS` | 可讀 | 不可 | 每個訂單狀態的筆數，沒有訂單的狀態是 0；不看售後 |
-| `ListSellerOrders` | 不標（代行讀取寫稽核） | 可讀 | `ORDERS_READ`／`ORDER_READ` | 篩選 `statuses`、`buyer_id`、`placed_from`（含）與 `placed_to`（不含，必須晚於 `placed_from`）、`keyword`（去頭尾空白後至多 100 個字元，不分大小寫的部分比對，`%`、`_` 照字面；只比對訂單號、收件人姓名、商品與規格名稱，不比對電話與地址） |
+| `ListSellerOrders` | 不標（代行讀取寫稽核） | 可讀 | `ORDERS_READ`／`ORDER_READ` | 篩選 `statuses`、`buyer_id`、`placed_from`（含）與 `placed_to`（不含，必須晚於 `placed_from`）、`keyword`（去頭尾空白後至多 100 個字元，不分大小寫的部分比對，`%`、`_` 照字面；只比對訂單號、收件人姓名、商品與規格名稱，不比對電話與地址；代行時也不比對收件人姓名，否則遮罩後的姓名可以逐字猜出） |
 | `GetSellerOrder` | 不標 | 可讀 | `ORDERS_READ`／`ORDER_READ` | 店主看到完整收件資料 |
 | `GetSellerOrderStatusCounts` | 不標 | 可讀 | `ORDERS_READ`／`ORDER_READ` | 四個計數，口徑同 §8.2 的 `SellerOrderStatusCounts` |
 | `RevealRecipientContact` | 不標（每次呼叫都寫一列稽核） | 可讀 | 只限代行：`ORDERS_READ`／`ORDER_PII_REVEAL` | 回完整收件人姓名、電話、地址與 `buyer_note`；不帶理由欄位（代行理由記在 session）；店主呼叫回 `PERMISSION_DENIED`；稽核寫不進去就不回資料 |

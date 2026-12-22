@@ -284,6 +284,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 		if err != nil {
 			return err
 		}
+		filter.MatchRecipient = !delegated
 		page, err := h.m.ListSellerOrders(ctx, storeID, filter, after, size)
 		if err != nil {
 			return err

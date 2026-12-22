@@ -26,11 +26,12 @@ type OrderFilter struct {
 }
 
 type SellerOrderFilter struct {
-	Statuses   []Status
-	BuyerID    int64
-	PlacedFrom time.Time
-	PlacedTo   time.Time
-	Keyword    string
+	Statuses       []Status
+	BuyerID        int64
+	PlacedFrom     time.Time
+	PlacedTo       time.Time
+	Keyword        string
+	MatchRecipient bool
 }
 
 type SearchOrderFilter struct {

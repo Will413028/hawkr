@@ -908,11 +908,11 @@ WHERE o.store_id = $1
   AND o.placed_at < $5::timestamptz
   AND ($6::text = ''
     OR o.order_no ILIKE $6::text
-    OR o.receiver_name ILIKE $6::text
+    OR ($7::boolean AND o.receiver_name ILIKE $6::text)
     OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $6::text OR i.sku_name ILIKE $6::text)))
-  AND (o.placed_at, o.id) < ($7::timestamptz, $8::uuid)
+  AND (o.placed_at, o.id) < ($8::timestamptz, $9::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
-LIMIT $9::int
+LIMIT $10::int
 `
 
 type ListStoreOrderPageParams struct {
@@ -922,6 +922,7 @@ type ListStoreOrderPageParams struct {
 	PlacedFrom     time.Time
 	PlacedTo       time.Time
 	KeywordPattern string
+	MatchRecipient bool
 	AfterPlacedAt  time.Time
 	AfterID        uuid.UUID
 	PageLimit      int32
@@ -939,6 +940,7 @@ func (q *Queries) ListStoreOrderPage(ctx context.Context, arg ListStoreOrderPage
 		arg.PlacedFrom,
 		arg.PlacedTo,
 		arg.KeywordPattern,
+		arg.MatchRecipient,
 		arg.AfterPlacedAt,
 		arg.AfterID,
 		arg.PageLimit,
