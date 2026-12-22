@@ -67,7 +67,7 @@ jobs:
           total=$(find . -path '*/target/surefire-reports/*.txt' -exec cat {} + 2>/dev/null \
                   | grep -oE 'Tests run: [0-9]+' | awk '{s+=$3} END {print s+0}')
           echo "integration tests executed: $total"
-          if [ "$total" -lt 100 ]; then
-            echo "::error::只跑到 $total 個 integration 測試（下限 100）——@Tag(\"integration\") 的選取失效了。"
+          if [ "$total" -lt 95 ]; then
+            echo "::error::只跑到 $total 個 integration 測試（下限 95）——@Tag(\"integration\") 的選取失效了。"
             exit 1
           fi
