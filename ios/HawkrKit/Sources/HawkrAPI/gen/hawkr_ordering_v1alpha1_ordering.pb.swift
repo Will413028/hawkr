@@ -1646,6 +1646,8 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse
   /// Clears the value of `recipient`. Subsequent reads from it will return its default value.
   public mutating func clearRecipient() {self._recipient = nil}
 
+  public var buyerNote: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3997,7 +3999,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_RevealRecipientContactRequest: Swi
 
 nonisolated extension Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RevealRecipientContactResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}recipient\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}recipient\0\u{3}buyer_note\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4006,6 +4008,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse: Sw
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._recipient) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.buyerNote) }()
       default: break
       }
     }
@@ -4019,11 +4022,15 @@ nonisolated extension Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse: Sw
     try { if let v = self._recipient {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
     } }()
+    if !self.buyerNote.isEmpty {
+      try visitor.visitSingularStringField(value: self.buyerNote, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse, rhs: Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse) -> Bool {
     if lhs._recipient != rhs._recipient {return false}
+    if lhs.buyerNote != rhs.buyerNote {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

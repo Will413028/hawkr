@@ -315,7 +315,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_RiskLevel: SwiftProtobuf.Enum,
 public nonisolated enum Hawkr_Delegation_V1alpha1_AuditResult: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
-  case pending // = 1
   case succeeded // = 2
   case failed // = 3
   case replayed // = 4
@@ -328,7 +327,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditResult: SwiftProtobuf.Enu
   public init?(rawValue: Int) {
     switch rawValue {
     case 0: self = .unspecified
-    case 1: self = .pending
     case 2: self = .succeeded
     case 3: self = .failed
     case 4: self = .replayed
@@ -339,7 +337,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditResult: SwiftProtobuf.Enu
   public var rawValue: Int {
     switch self {
     case .unspecified: return 0
-    case .pending: return 1
     case .succeeded: return 2
     case .failed: return 3
     case .replayed: return 4
@@ -350,7 +347,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditResult: SwiftProtobuf.Enu
   // The compiler won't synthesize support with the UNRECOGNIZED case.
   public static let allCases: [Hawkr_Delegation_V1alpha1_AuditResult] = [
     .unspecified,
-    .pending,
     .succeeded,
     .failed,
     .replayed,
@@ -461,7 +457,7 @@ nonisolated extension Hawkr_Delegation_V1alpha1_RiskLevel: SwiftProtobuf._ProtoN
 }
 
 nonisolated extension Hawkr_Delegation_V1alpha1_AuditResult: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_RESULT_UNSPECIFIED\0\u{1}AUDIT_RESULT_PENDING\0\u{1}AUDIT_RESULT_SUCCEEDED\0\u{1}AUDIT_RESULT_FAILED\0\u{1}AUDIT_RESULT_REPLAYED\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_RESULT_UNSPECIFIED\0\u{2}\u{2}AUDIT_RESULT_SUCCEEDED\0\u{1}AUDIT_RESULT_FAILED\0\u{1}AUDIT_RESULT_REPLAYED\0")
 }
 
 nonisolated extension Hawkr_Delegation_V1alpha1_DelegationReason: SwiftProtobuf._ProtoNameProviding {

@@ -278,7 +278,7 @@ public final class Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClient: 
 /// 只能看到發給自己的詢價，也只能處理自己的回價；其他的一律回 not_found（包含詢價的買家已刪除：被邀請的店照常讀得到）。
 ///
 /// 寫入（UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
-/// reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE、RFQ_REQUEST_CHANGED（多個同時成立時的順序見模組規格）。
+/// reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_REQUEST_CLOSED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE、RFQ_REQUEST_CHANGED（多個同時成立時的順序見模組規格）。
 /// 讀取不受影響。RFQ_REQUEST_CHANGED 不擋 WithdrawSellerResponse；DeclineRfqPublication 不受這些條件限制。
 public protocol Hawkr_Procurement_V1alpha1_SellerProcurementAppServiceClientInterface: Sendable {
 

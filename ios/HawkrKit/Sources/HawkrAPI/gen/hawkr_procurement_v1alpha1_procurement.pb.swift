@@ -833,6 +833,7 @@ public nonisolated enum Hawkr_Procurement_V1alpha1_WriteClosedReason: SwiftProto
   case activeAcceptance // = 3
   case deadlinePassed // = 4
   case requestChanged // = 5
+  case requestClosed // = 6
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -847,6 +848,7 @@ public nonisolated enum Hawkr_Procurement_V1alpha1_WriteClosedReason: SwiftProto
     case 3: self = .activeAcceptance
     case 4: self = .deadlinePassed
     case 5: self = .requestChanged
+    case 6: self = .requestClosed
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -859,6 +861,7 @@ public nonisolated enum Hawkr_Procurement_V1alpha1_WriteClosedReason: SwiftProto
     case .activeAcceptance: return 3
     case .deadlinePassed: return 4
     case .requestChanged: return 5
+    case .requestClosed: return 6
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -871,6 +874,7 @@ public nonisolated enum Hawkr_Procurement_V1alpha1_WriteClosedReason: SwiftProto
     .activeAcceptance,
     .deadlinePassed,
     .requestChanged,
+    .requestClosed,
   ]
 
 }
@@ -3845,7 +3849,7 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerResponseStatus: SwiftProt
 }
 
 nonisolated extension Hawkr_Procurement_V1alpha1_WriteClosedReason: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WRITE_CLOSED_REASON_UNSPECIFIED\0\u{1}WRITE_CLOSED_REASON_DECLINED\0\u{1}WRITE_CLOSED_REASON_REQUESTER_DELETED\0\u{1}WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE\0\u{1}WRITE_CLOSED_REASON_DEADLINE_PASSED\0\u{1}WRITE_CLOSED_REASON_REQUEST_CHANGED\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0WRITE_CLOSED_REASON_UNSPECIFIED\0\u{1}WRITE_CLOSED_REASON_DECLINED\0\u{1}WRITE_CLOSED_REASON_REQUESTER_DELETED\0\u{1}WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE\0\u{1}WRITE_CLOSED_REASON_DEADLINE_PASSED\0\u{1}WRITE_CLOSED_REASON_REQUEST_CHANGED\0\u{1}WRITE_CLOSED_REASON_REQUEST_CLOSED\0")
 }
 
 nonisolated extension Hawkr_Procurement_V1alpha1_QuoteAcceptability: SwiftProtobuf._ProtoNameProviding {
