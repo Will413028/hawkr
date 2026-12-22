@@ -64,13 +64,13 @@
       "why": "A replay with the same key but a different expected hash is served from the first acceptance instead of being rejected."
     },
     {
-      "id": "accept-lock-query-drops-owner",
+      "id": "accept-drops-owner",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/store/quote.sql.go",
-      "old": "WHERE r.id = $1 AND r.request_id = $2 AND p.buyer_id = $3\nFOR UPDATE OF r",
-      "new": "WHERE r.id = $1 AND r.request_id = $2 AND ($3::bigint IS NULL OR true)\nFOR UPDATE OF r",
+      "old": "AND p.buyer_id = $3\n`\n\ntype GetSellerResponseForBuyerParams",
+      "new": "AND ($3::bigint IS NULL OR true)\n`\n\ntype GetSellerResponseForBuyerParams",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptChecksOwnership$",
-      "why": "The locking query ignores the buyer, so another buyer's response is locked and accepted past the NOT_FOUND gate."
+      "why": "Accepting a response no longer checks that it belongs to the buyer."
     },
     {
       "id": "list-query-drops-owner",

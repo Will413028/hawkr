@@ -139,7 +139,7 @@ func (w *quoteWorld) quote(terms quoteTerms) procurement.AcceptSellerQuoteInput 
 	validUntil := w.now.Add(48 * time.Hour)
 	response, err := w.procurement.SubmitSellerResponse(w.ctx, procurement.SubmitSellerResponseInput{
 		StoreID: w.storeID, PublicationID: w.publication.ID, ClientRequestID: uuid.NewV7(), ExpectedPublicationVersion: "1",
-		ExpectedSellerFacingHash: w.publication.SellerFacingHash, ExpectedResponseVersion: "0",
+		ExpectedSellerFacingHash: w.publication.SellerFacingHash,
 		Quote: procurement.SellerQuoteInput{
 			ResponseType: "MANUAL_QUOTE", UnitBasisQuantity: "1", UnitBasisUnit: "KG", OfferedQuantity: "3", OfferedQuantityUnit: "KG",
 			Currency: "TWD", GoodsAmount: terms.goods, ShippingAmount: terms.shipping, TaxAmount: terms.tax, TaxInclusionBasis: "TAX_INCLUDED",
@@ -464,6 +464,7 @@ func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModu
 	clock := time.Now
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	subscribeBuyerLifecycle(bus, buyers)
 	med := media.NewFake()
 	measureLookup := &sellerMeasureLookup{}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)

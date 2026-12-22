@@ -16,11 +16,8 @@ SELECT r.* FROM procurement.seller_responses r
 JOIN procurement.rfq_publications p ON p.id = r.publication_id
 WHERE r.id = @id AND r.request_id = @request_id AND p.buyer_id = @buyer_id;
 
--- name: LockSellerResponseForBuyer :one
-SELECT r.* FROM procurement.seller_responses r
-JOIN procurement.rfq_publications p ON p.id = r.publication_id
-WHERE r.id = @id AND r.request_id = @request_id AND p.buyer_id = @buyer_id
-FOR UPDATE OF r;
+-- name: LockSellerResponse :one
+SELECT * FROM procurement.seller_responses WHERE id = @id FOR UPDATE;
 
 -- name: GetSellerResponseVersion :one
 SELECT * FROM procurement.seller_response_versions WHERE seller_response_id = @seller_response_id AND version = @version;

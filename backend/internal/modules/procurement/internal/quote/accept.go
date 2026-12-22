@@ -71,9 +71,9 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput) (model.Acceptan
 		if err := s.lockParties(ctx, in.BuyerID, probe.StoreID); err != nil {
 			return err
 		}
-		resp, err := q.LockSellerResponseForBuyer(ctx, store.LockSellerResponseForBuyerParams{ID: in.ResponseID, RequestID: in.RequestID, BuyerID: &in.BuyerID})
+		resp, err := q.LockSellerResponse(ctx, probe.ID)
 		if err != nil {
-			return owned(err, "則回價")
+			return fmt.Errorf("quote：鎖回價 %s：%w", probe.ID, err)
 		}
 		if resp.LatestVersion != in.ExpectedVersion || (resp.WithdrawnVersion != nil && *resp.WithdrawnVersion == in.ExpectedVersion) {
 			return VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse)

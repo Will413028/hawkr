@@ -201,21 +201,12 @@ func (q *Queries) ListCurrentSellerResponses(ctx context.Context, arg ListCurren
 	return items, nil
 }
 
-const lockSellerResponseForBuyer = `-- name: LockSellerResponseForBuyer :one
-SELECT r.id, r.publication_id, r.request_id, r.store_id, r.latest_version, r.withdrawn_version, r.withdrawn_at, r.write_closed_at, r.write_closed_reason, r.withdrawn_reason_code, r.write_closed_reason_code, r.created_at, r.updated_at FROM procurement.seller_responses r
-JOIN procurement.rfq_publications p ON p.id = r.publication_id
-WHERE r.id = $1 AND r.request_id = $2 AND p.buyer_id = $3
-FOR UPDATE OF r
+const lockSellerResponse = `-- name: LockSellerResponse :one
+SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_version, withdrawn_at, write_closed_at, write_closed_reason, withdrawn_reason_code, write_closed_reason_code, created_at, updated_at FROM procurement.seller_responses WHERE id = $1 FOR UPDATE
 `
 
-type LockSellerResponseForBuyerParams struct {
-	ID        uuid.UUID
-	RequestID uuid.UUID
-	BuyerID   *int64
-}
-
-func (q *Queries) LockSellerResponseForBuyer(ctx context.Context, arg LockSellerResponseForBuyerParams) (ProcurementSellerResponse, error) {
-	row := q.db.QueryRow(ctx, lockSellerResponseForBuyer, arg.ID, arg.RequestID, arg.BuyerID)
+func (q *Queries) LockSellerResponse(ctx context.Context, id uuid.UUID) (ProcurementSellerResponse, error) {
+	row := q.db.QueryRow(ctx, lockSellerResponse, id)
 	var i ProcurementSellerResponse
 	err := row.Scan(
 		&i.ID,
