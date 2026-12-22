@@ -21,7 +21,7 @@ gateway,orchestrator.go、diff.go、delegated_capability.go、delegation_context
 gateway,DELEGATION_* 環境變數與寫入預算檢查,backend/gateway/internal/config/config.go,刪除,1
 schema,admin_operation_audit_logs.idempotency_key 的兩段式用途與 PENDING,backend/internal/modules/delegation/db/schema.sql,刪除欄位、唯一索引與 PENDING；不加新約束,1
 schema,delegated_operation_sessions.id 是 bigint IDENTITY,backend/internal/modules/delegation/db/schema.sql,數字消費端退場後改 UUIDv7（CARRYOVER 既有決定）,3
-enum,AUDIT_ACTION STOREFRONT_LOGO_UPDATE、STOREFRONT_COVER_UPDATE,api/hawkr/delegation/v1alpha1/delegation.proto,併入 STOREFRONT_UPDATE（D5 未決）,5
+enum,AUDIT_ACTION STOREFRONT_LOGO_UPDATE、STOREFRONT_COVER_UPDATE,api/hawkr/delegation/v1alpha1/delegation.proto,併入 STOREFRONT_UPDATE（D5）,5
 BFF,adm/enter,website/app/(delegated)/adm/enter/route.ts,刪除：不再有交接碼,2
 BFF,adm/api/session/{current;end;summary},website/app/(delegated)/adm/api/session,刪除：走 adm/api/connect,2
 BFF,assertDelegatedTarget 的前置查詢,website/app/(delegated)/adm/api/_upstream.ts,刪除：網址帶工作階段 ID，舊分頁會被拒,2
@@ -31,7 +31,7 @@ BFF,adm/api/media/upload_sessions/**,website/app/(delegated)/adm/api/media,刪�
 BFF,adm/api/media/secure_uploads/**,website/app/(delegated)/adm/api/media,保留：原始位元組不經 Connect；改帶管理員身分與工作階段 ID,2
 BFF,adm/api/orders/**,website/app/(delegated)/adm/api/orders,刪除：走 adm/api/connect,1
 client,X-Requested-With,website/lib/api/delegated.ts 與 _upstream.ts,只刪 _upstream.ts 送上游的那一個；瀏覽器送給轉接層的保留（_csrf.ts 靠它）,2
-schema,delegation.admin_eligibilities 與 delegation-eligibility 命令,backend/internal/modules/delegation、backend/internal/app/delegation_eligibility.go,刪除：併入角色（D4 未決）,4
+schema,delegation.admin_eligibilities 與 delegation-eligibility 命令,backend/internal/modules/delegation、backend/internal/app/delegation_eligibility.go,刪除：併入角色（D4）,4
 schema,biz_code 欄、CHECK、DenialBizCodes,backend/internal/modules/delegation,刪除：只有兩段式 confirm 寫,1
 schema,before_snapshot、after_snapshot,backend/internal/modules/delegation/db/schema.sql,刪除：只有兩段式寫,1
 schema,idx_admin_operation_audit_logs_pending,backend/internal/modules/delegation/db/schema.sql,刪除,1

@@ -63,7 +63,7 @@
   - 不能動：訂單頁的版面與欄位；收件人預設遮罩、按「顯示」才看全文並留紀錄。
   - 驗收：共同驗收；integration：排程第二次執行不回錯且只有一列稽核。mutation：social 上鎖前後兩道 `PENDING` 檢查一起拿掉要變紅。
   - 完成後的狀態：Java 建立的訂單在代行頁看不到；系統未上線，可接受。
-- [ ] **2. 管理員身分取代代行憑證**（被擋於：步驟 1、D6；2a–2c 必須連著做，同一次推送）
+- [ ] **2. 管理員身分取代代行憑證**（被擋於：步驟 1；2a–2c 必須連著做，同一次推送）
   - **2a 單體**：`DelegationAdminService` 加 `GetSession`、`EndSession`（只能結束自己的；結束別人的用 `RevokeSession`）；`ResolveDelegation` 改以 session ID 加管理員 ID 查；標頭改名 `X-Delegation-Session`；`httpapi/rpc/interceptor.go`、`session.go`（`Delegable`）、`httpapi/media/secure_files.go` 的 `delegatedUploader` 都改認管理員；對外拒絕理由帶 `ErrorReason`。
   - **2b website 與 admin**：照「請求怎麼走」改 `_upstream.ts`、`_forward.ts`、`_csrf.ts`、`middleware.ts`、`next.config.ts`、`lib/config/env.ts`、`lib/connect/transport.ts`、`server/session.ts`、`state/**`、`load-failure.ts`；頁面目錄由 `[storeId]` 改 `[sessionId]`，`lib/navigation/delegated-workspace.ts` 與 `productRoutes.ts` 跟著改；`OperationEndDialog.tsx` 依 D6；admin `start.ts`、`OperationPreflightDialog.tsx` 直接開工作區網址。
   - **2c 刪除**：`CreateDelegationHandoff`、`RedeemDelegationHandoff`、憑證與交接碼欄位（含 migration）、`adm/enter`、`adm/api/session/**`、`assertDelegatedTarget`、`X-Page-Store-Id` 在代行路徑的使用、代行 cookie、`DELEGATED_RPC_METHOD_ALLOWLIST`（授權由單體宣告表判斷；只留 service 清單，且不含 `DelegationAdminService` 的治理方法，`GetSession`、`EndSession`、`GetSessionSummary` 逐一列出）、gateway 四條工作階段路由、`internal/legacy/delegationservice`、`pkg/delegation`、`reason_label`、`case_reference_required`、`OFFSET` 分頁死參數。
@@ -75,13 +75,13 @@
   - 範圍：delegation、`platform/delegatedactor`、`httpapi/delegation`、`httpapi/social/owner.go`、notification（`internal/registry/governance.go`、`internal/intake/subscribers_governance.go`）、social 的 `scheduled_by_ref`。對外已是字串，契約不變。
   - 消費端：`rg -n 'SessionID +\*?int64|scheduled_by_ref|ScheduledByRef' backend/internal --type go`。
   - 驗收：共同驗收；integration：已排程的代行貼文到點仍對得到工作階段。
-- [ ] **4. 代行資格併入角色**（被擋於：D4；可與步驟 3 依序做，不平行，都改 delegation schema）
+- [ ] **4. 代行資格併入角色**（被擋於：步驟 3；兩步都改 delegation schema，不平行）
   - 刪除：`admin_eligibilities` 表與查詢、`internal/app/delegation_eligibility.go`、`SetAdminEligibility`、`AdminEligible`、`delegation_disabled`。
   - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`（治理方法改由入口的角色權限把關）、`monolith-development-guidelines.md`、admin 商家頁；`DenialAdminNotAllowlisted` 保留，語意改成「沒有代行權限」，文字同步改。
   - 消費端與驗收搜尋（為 0）：`rg -n 'AdminEligib|DelegationEligib|AdminDelegation\b|admin_eligibilit|delegation-eligib|DelegationDisabled|delegation_disabled' backend admin website mutation`。
   - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程。
   - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效；mutation：`StartDelegation` 拿掉權限檢查要變紅。
-- [ ] **5. `UpdateMyStore` 接受代行，店主端同步改接**（被擋於：D3、D5；可與步驟 2 平行）
+- [ ] **5. `UpdateMyStore` 接受代行，店主端同步改接**（被擋於：無；可與步驟 2 平行）
   - 修改：`seller.proto`（必填 `request_id`）、`delegation.proto`（D5）、`httpapi/seller/{app,declaration}.go`、`httpapi/server.go`（傳入 `Idempotency`）、`modules/seller` 的 `UpdateProfile`（代行者參數、`media.Uploader`、事件 `StoreProfileUpdated` 與 `StoreProfileUpdateRepeated`）、`internal/app/delegation.go`、`delegation_audit_wiring_test.go`、稽核動作 migration、規格；店主端 `website/lib/seller/repo.ts` 的 `buildUpdateMyStoreRequest` 同一個 commit 帶 `request_id`。
   - 行為：沒有變更也要發事件，否則代行會因缺稽核列變成內部錯誤。`GetMyStore`、`UpdateMyStore` 與重播的回應經同一個代行投影（D3），投影在讀出冪等紀錄之後做。聯絡人三欄在稽核只記欄位名。
   - 消費端：`rg -ln 'updateMyStore|UpdateMyStore|UpdateProfile\(' website backend/internal`；`rg -ln 'STOREFRONT_(LOGO|COVER)' api backend/internal admin packages website`。
@@ -116,10 +116,10 @@
 |---|---|---|
 | D1 身分 | 管理員全程用自己的身分，刪憑證與交接碼 | 已決（Will 2026-12-22，ADR） |
 | D2 可代行的動作 | 日常營運都可；出貨、退款各自獨立授權；收款帳戶、身分驗證、帳號安全、關店不可 | 已決（Will 2026-12-22，ADR） |
-| D3 店面聯絡人三欄（姓名、手機、客服信箱） | 建議：不回傳也不能改，畫面標示由店主維護。失敗條件：客服常需要代改 | 未決，擋步驟 5 |
-| D4 代行資格 | 建議：併入角色，刪資格表。目前只有 OWNER 角色，所有 OWNER 都能代行 | 未決，擋步驟 4 |
-| D5 改店面的稽核 | 建議：一次更新一筆 `STOREFRONT_UPDATE`，列出變更欄位。失敗條件：要單獨篩選「換 logo」 | 未決，擋步驟 5 |
-| D6 結束對話框 | 建議：工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 未決，擋步驟 2b |
+| D3 店面聯絡人三欄（姓名、手機、客服信箱） | 不回傳也不能改，畫面標示由店主維護。重新評估：客服常需要代改 | 已決（Will 2026-12-22） |
+| D4 代行資格 | 併入角色，刪資格表。目前只有 OWNER 角色，所有 OWNER 都能代行 | 已決（Will 2026-12-22），ADR D6 |
+| D5 改店面的稽核 | 一次更新一筆 `STOREFRONT_UPDATE`，列出變更欄位。重新評估：要單獨篩選「換 logo」 | 已決（Will 2026-12-22） |
+| D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
 
 ## 進度
 

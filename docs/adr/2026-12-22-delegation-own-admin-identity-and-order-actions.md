@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-22）；取代 `2026-12-08-delegation-module-consolidated.md` 中代行憑證、交接碼兌換與「不可代出貨、退款」的部分，以及 `2026-09-18-adm-delegation-workspace-host.md` §3，其餘仍有效 |
+| 狀態 | accepted（Will，2026-12-22）；取代 `2026-12-08-delegation-module-consolidated.md` 中代行憑證、交接碼兌換、代行資格表與「不可代出貨、退款」的部分，以及 `2026-09-18-adm-delegation-workspace-host.md` §3，其餘仍有效 |
 | 領域 | identity |
 | 日期 | 2026-12-22 |
 | 影響範圍 | `backend/internal/modules/delegation`、`backend/internal/httpapi/delegation`、`api/hawkr/admin/delegation`、website 的 `/adm`、admin 的「開始代行」、部署網域 |
@@ -31,6 +31,7 @@
 - **D3 網域**：工作區是同一份 website 程式、另一個網域，與後台放在同一個 Access application，AUD 相同。工作區網域只提供 `/adm`，公開網域不提供 `/adm`。安全不靠網域隔離，而靠單體驗證簽章。
 - **D4 出貨與退款**：開放，各為獨立能力 `ORDERS_FULFILL`、`ORDERS_REFUND`（取消訂單與退款）。管理員角色與店家授權都要包含才可用，不在預設能力內。可退金額、狀態與防重送沿用店主的方法。
 - **D5 仍不可代行**：收款帳戶、身分驗證、帳號安全、關店。這些動作決定錢進誰的帳戶、店家歸誰控制。
+- **D6 資格**：併入後台角色，刪除 `delegation.admin_eligibilities`；有 `delegation.sessions.create` 權限就能開始代行。這是 `2026-10-04-admin-roles.md` 原定的 A10 收尾，取代整合版 ADR 仍列為現行的資格表。需要「是 OWNER 但不能代行」時，用另一個角色表達。
 
 ## 理由
 
