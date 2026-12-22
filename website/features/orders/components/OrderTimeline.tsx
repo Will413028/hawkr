@@ -44,6 +44,13 @@ const STEPS: ReadonlyArray<{
 	},
 ];
 
+const STEP_DOT = {
+	done: "bg-hk-primary/14 text-hk-accent-on-tint dark:bg-hk-ink-500/22 dark:!text-hk-ink-200",
+	current:
+		"bg-hk-primary text-hk-inverse shadow-[0_0_0_4px_rgb(var(--color-brand-primary-rgb)/0.16)] dark:bg-hk-ink-400 dark:text-[#081119]",
+	idle: "bg-hk-primary/8 text-hk-muted dark:bg-white/6",
+};
+
 interface OrderTimelineProps {
 	status: OrderStatus;
 	timeline?: OrderTimelineTimes;
@@ -106,11 +113,7 @@ export default function OrderTimeline({
 					>
 						<span
 							className={`relative z-[1] grid size-[30px] place-items-center rounded-full ${
-								isCurrent
-									? "bg-hk-primary text-hk-inverse shadow-[0_0_0_4px_rgb(var(--color-brand-primary-rgb)/0.16)] dark:bg-hk-ink-400 dark:text-[#081119]"
-									: isDone
-										? "bg-hk-primary/20 text-hk-primary dark:bg-hk-ink-400/30 dark:!text-hk-ink-200"
-										: "bg-hk-primary/8 text-hk-muted dark:bg-white/6"
+								STEP_DOT[isCurrent ? "current" : isDone ? "done" : "idle"]
 							}`}
 							aria-hidden="true"
 						>

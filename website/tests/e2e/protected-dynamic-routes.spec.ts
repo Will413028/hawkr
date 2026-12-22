@@ -157,8 +157,8 @@ function buyerOrderSetup(status: string, reviewState: string) {
 						phone: "0912345678",
 						address: {
 							regionCode: "TW",
-							administrativeArea: "臺北市",
-							locality: "中正區",
+							administrativeArea: "63000",
+							locality: "63000050",
 							addressLines: ["測試路1號"],
 						},
 					},

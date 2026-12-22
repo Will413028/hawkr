@@ -6,6 +6,7 @@ import {
 	type OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { MoneyValue } from "@hawkr/api/proto/money";
+import { formatAddress } from "@hawkr/twaddr/lookup";
 import {
 	commonUnknown,
 	orderingCarrier,
@@ -38,5 +39,5 @@ export function carrierText(ut: UiText, shipment: OrderShipment): string {
 
 export function addressText(address: PostalAddress | undefined): string {
 	if (!address) return "";
-	return `${address.administrativeArea}${address.locality}${address.addressLines.join(" ")}`;
+	return formatAddress(address.locality, address.addressLines.join(" "));
 }

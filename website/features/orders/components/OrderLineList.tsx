@@ -75,7 +75,8 @@ export default function OrderLineList({
 								</small>
 							) : null}
 							<span className="text-sm text-foreground-muted">
-								{formatOrderMoney(line.unitPrice)} {quantity}
+								{line.unitPrice ? `${formatOrderMoney(line.unitPrice)} ` : ""}
+								{quantity}
 							</span>
 						</div>
 						<b className="text-base text-hk-primary">

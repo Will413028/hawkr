@@ -96,8 +96,8 @@ function detail(status: string, over: Record<string, unknown> = {}) {
 			phone: "0912000000",
 			address: {
 				regionCode: "TW",
-				administrativeArea: "臺北市",
-				locality: "大安區",
+				administrativeArea: "63000",
+				locality: "63000030",
 				addressLines: ["路 1 號"],
 			},
 		},
@@ -279,6 +279,7 @@ describe("order detail states", () => {
 								productId: "p1",
 								skuId: "",
 								quantity: 3,
+								unitPrice: undefined,
 								unit: "UNIT_KILOGRAM",
 							}),
 						],
@@ -291,6 +292,7 @@ describe("order detail states", () => {
 		expect(within(row).queryByRole("link")).toBeNull();
 		expect(within(row).queryByRole("img")).toBeNull();
 		expect(row.textContent).toContain("3 公斤");
+		expect(document.body.textContent).toContain("臺北市大安區路 1 號");
 	});
 
 	it("not_found says the order does not exist and offers no retry", async () => {
