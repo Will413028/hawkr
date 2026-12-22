@@ -1471,6 +1471,8 @@ func (t Text) ProcurementQuoteAcceptability(v string) (string, bool) {
 			return "Replaced by a newer version", true
 		case "INELIGIBLE":
 			return "Not eligible to be accepted", true
+		case "REQUEST_CHANGED":
+			return "Request changed", true
 		}
 	}
 	switch v {
@@ -1484,6 +1486,8 @@ func (t Text) ProcurementQuoteAcceptability(v string) (string, bool) {
 		return "已被新版本取代", true
 	case "INELIGIBLE":
 		return "不符合接受資格", true
+	case "REQUEST_CHANGED":
+		return "需求已變更", true
 	}
 	return "", false
 }

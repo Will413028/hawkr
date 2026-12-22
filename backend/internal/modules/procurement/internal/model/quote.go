@@ -19,6 +19,8 @@ const (
 	AcceptabilityWithdrawn  = "WITHDRAWN"
 	AcceptabilitySuperseded = "SUPERSEDED"
 	AcceptabilityIneligible = "INELIGIBLE"
+
+	AcceptabilityRequestChanged = "REQUEST_CHANGED"
 )
 
 const (
@@ -41,7 +43,7 @@ type SellerQuote struct {
 	TaxAmount           int64
 	TaxInclusionBasis   string
 	TotalAmount         int64
-	LeadTimeDays        *int32
+	HandlingDays        int32
 	PromisedDelivery    *time.Time
 	ValidUntil          time.Time
 	TermsNote           string

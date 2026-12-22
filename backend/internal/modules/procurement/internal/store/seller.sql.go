@@ -182,7 +182,7 @@ func (q *Queries) GetSellerPublicationView(ctx context.Context, arg GetSellerPub
 }
 
 const getSellerResponseVersionByKey = `-- name: GetSellerResponseVersionByKey :one
-SELECT id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, lead_time_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND client_request_id = $2
+SELECT id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND client_request_id = $2
 `
 
 type GetSellerResponseVersionByKeyParams struct {
@@ -210,7 +210,7 @@ func (q *Queries) GetSellerResponseVersionByKey(ctx context.Context, arg GetSell
 		&i.TaxAmount,
 		&i.TaxInclusionBasis,
 		&i.TotalAmount,
-		&i.LeadTimeDays,
+		&i.HandlingDays,
 		&i.PromisedDeliveryAt,
 		&i.ValidUntil,
 		&i.TermsNote,
@@ -263,13 +263,13 @@ func (q *Queries) InsertSellerDraft(ctx context.Context, arg InsertSellerDraftPa
 const insertSellerResponseVersion = `-- name: InsertSellerResponseVersion :one
 INSERT INTO procurement.seller_response_versions (
     id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit,
-    conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, lead_time_days,
+    conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
     promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15, $16, $17,
     $18, $19, $20, $21, $22, $23, $24, $24)
-RETURNING id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, lead_time_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at
+RETURNING id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at
 `
 
 type InsertSellerResponseVersionParams struct {
@@ -289,7 +289,7 @@ type InsertSellerResponseVersionParams struct {
 	TaxAmount           int64
 	TaxInclusionBasis   string
 	TotalAmount         int64
-	LeadTimeDays        *int32
+	HandlingDays        int32
 	PromisedDeliveryAt  *time.Time
 	ValidUntil          time.Time
 	TermsNote           string
@@ -317,7 +317,7 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 		arg.TaxAmount,
 		arg.TaxInclusionBasis,
 		arg.TotalAmount,
-		arg.LeadTimeDays,
+		arg.HandlingDays,
 		arg.PromisedDeliveryAt,
 		arg.ValidUntil,
 		arg.TermsNote,
@@ -344,7 +344,7 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 		&i.TaxAmount,
 		&i.TaxInclusionBasis,
 		&i.TotalAmount,
-		&i.LeadTimeDays,
+		&i.HandlingDays,
 		&i.PromisedDeliveryAt,
 		&i.ValidUntil,
 		&i.TermsNote,
@@ -374,6 +374,52 @@ func (q *Queries) ListActiveAcceptanceRequests(ctx context.Context, requestIds [
 			return nil, err
 		}
 		items = append(items, request_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveRevisions = `-- name: ListActiveRevisions :many
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, ship_to_id, delivery_date, exact_match_required, created_at FROM procurement.request_revisions WHERE request_id = ANY($1::uuid[]) AND status = 'ACTIVE'
+`
+
+func (q *Queries) ListActiveRevisions(ctx context.Context, requestIds []uuid.UUID) ([]ProcurementRequestRevision, error) {
+	rows, err := q.db.Query(ctx, listActiveRevisions, requestIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProcurementRequestRevision{}
+	for rows.Next() {
+		var i ProcurementRequestRevision
+		if err := rows.Scan(
+			&i.ID,
+			&i.RequestID,
+			&i.RevisionNo,
+			&i.ParentRevisionID,
+			&i.Status,
+			&i.Item,
+			&i.ItemResolutionKind,
+			&i.ItemResolutionLabel,
+			&i.ItemResolutionCategoryID,
+			&i.Quantity,
+			&i.Unit,
+			&i.Packaging,
+			&i.BudgetPerUnit,
+			&i.Currency,
+			&i.RegionCode,
+			&i.AdministrativeArea,
+			&i.Locality,
+			&i.ShipToID,
+			&i.DeliveryDate,
+			&i.ExactMatchRequired,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

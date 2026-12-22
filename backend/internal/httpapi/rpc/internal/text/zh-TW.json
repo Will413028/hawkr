@@ -258,6 +258,10 @@
       "message": "發出這筆詢價的買家已刪除帳號，這筆詢價不再收報價。",
       "description": "詢價的買家已刪除帳號，賣家再寫入回價。"
     },
+    "RFQ_REQUEST_CHANGED": {
+      "message": "這筆詢價的需求內容已變更，目前不能操作。",
+      "description": "詢價發布後需求的賣家可見內容或收件地址已變更，賣家再寫入回價。"
+    },
     "RFQ_RESPONSE_DEADLINE_PASSED": {
       "message": "這筆詢價的回價期限已過。",
       "description": "詢價的回價期限（response_deadline，台北時區當日結束）已過，賣家再寫入回價；與某份報價的有效期（RFQ_RESPONSE_EXPIRED）不同。"

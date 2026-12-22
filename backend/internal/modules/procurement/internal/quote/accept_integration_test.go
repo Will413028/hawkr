@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -149,7 +150,7 @@ func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 	}
 	f.noAcceptanceOrJob()
 
-	f.revise()
+	f.revise(func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(5)) })
 	_, newHash := f.publish()
 	if newHash == f.hash {
 		t.Fatal("需求內容不同，兩次發布的 hash 要不同")
@@ -159,6 +160,10 @@ func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 	_, err := f.service().Accept(t.Context(), in)
 	wantConflict(t, err, quote.TargetPublication)
 	f.noAcceptanceOrJob()
+	_, err = f.service().Accept(t.Context(), f.acceptIn(r, 1))
+	wantConflict(t, err, quote.TargetPublication)
+	f.noAcceptanceOrJob()
+	f.revise(func(*store.InsertRevisionParams) {})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
 	if a.AcceptedDealPrice != 415 {

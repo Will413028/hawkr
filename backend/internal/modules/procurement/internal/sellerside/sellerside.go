@@ -87,6 +87,7 @@ type closureFacts struct {
 	RequesterDeleted bool
 	DeadlinePassed   bool
 	ActiveAcceptance bool
+	RequestChanged   bool
 }
 
 func (f closureFacts) cause() string {
@@ -99,6 +100,8 @@ func (f closureFacts) cause() string {
 		return model.WriteClosedDeadlinePassed
 	case f.ActiveAcceptance:
 		return model.WriteClosedActiveAcceptance
+	case f.RequestChanged:
+		return model.WriteClosedRequestChanged
 	}
 	return ""
 }
@@ -113,14 +116,18 @@ func closedError(cause string) error {
 		return apperr.FailedPrecondition("the response deadline of this quote request has passed").WithReason(apperr.ReasonRfqResponseDeadlinePassed)
 	case model.WriteClosedActiveAcceptance:
 		return apperr.FailedPrecondition("a quote has already been accepted for this request").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
+	case model.WriteClosedRequestChanged:
+		return apperr.FailedPrecondition("the request behind this quote request has changed").WithReason(apperr.ReasonRfqRequestChanged)
 	}
 	return nil
 }
 
 type view struct {
-	pub     store.ProcurementRfqPublication
-	payload model.SellerFacing
-	hash    string
+	pub       store.ProcurementRfqPublication
+	approval  store.ProcurementRfqPublicationApproval
+	published store.ProcurementRequestRevision
+	payload   model.SellerFacing
+	hash      string
 }
 
 func newView(pub store.ProcurementRfqPublication, a store.ProcurementRfqPublicationApproval, rev store.ProcurementRequestRevision) (view, error) {
@@ -128,7 +135,23 @@ func newView(pub store.ProcurementRfqPublication, a store.ProcurementRfqPublicat
 	if err != nil {
 		return view{}, err
 	}
-	return view{pub: pub, payload: payload, hash: hash}, nil
+	return view{pub: pub, approval: a, published: rev, payload: payload, hash: hash}, nil
+}
+
+func (v view) requestChanged(current map[uuid.UUID]*store.ProcurementRequestRevision) (bool, error) {
+	return rfq.RequestChanged(v.approval, v.published, current[v.pub.RequestID])
+}
+
+func currentRevisions(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) (map[uuid.UUID]*store.ProcurementRequestRevision, error) {
+	rows, err := q.ListActiveRevisions(ctx, requestIDs)
+	if err != nil {
+		return nil, fmt.Errorf("sellerside：讀取需求的現行版本：%w", err)
+	}
+	out := make(map[uuid.UUID]*store.ProcurementRequestRevision, len(rows))
+	for _, r := range rows {
+		out[r.RequestID] = &r
+	}
+	return out, nil
 }
 
 func (v view) summary() model.SellerPublicationSummary {
@@ -211,18 +234,44 @@ func deadlinePassed(payload model.SellerFacing, now time.Time) bool {
 }
 
 func checkWritable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) error {
+	facts, err := lockClosureFacts(ctx, q, resp, v, now)
+	if err != nil {
+		return err
+	}
+	return closedError(facts.cause())
+}
+
+func checkWithdrawable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) error {
+	facts, err := lockClosureFacts(ctx, q, resp, v, now)
+	if err != nil {
+		return err
+	}
+	facts.RequestChanged = false
+	return closedError(facts.cause())
+}
+
+func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) (closureFacts, error) {
 	buyerID, err := q.LockPublicationBuyer(ctx, v.pub.ID)
 	if err != nil {
-		return fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err)
+		return closureFacts{}, fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err)
 	}
 	active, err := q.HasActiveAcceptance(ctx, resp.RequestID)
 	if err != nil {
-		return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err)
+		return closureFacts{}, fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err)
 	}
-	return closedError(closureFacts{
+	current, err := currentRevisions(ctx, q, []uuid.UUID{v.pub.RequestID})
+	if err != nil {
+		return closureFacts{}, err
+	}
+	changed, err := v.requestChanged(current)
+	if err != nil {
+		return closureFacts{}, err
+	}
+	return closureFacts{
 		Declined:         resp.WriteClosedAt != nil,
 		RequesterDeleted: buyerID == nil,
 		DeadlinePassed:   deadlinePassed(v.payload, now),
 		ActiveAcceptance: active,
-	}.cause())
+		RequestChanged:   changed,
+	}, nil
 }

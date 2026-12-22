@@ -82,7 +82,7 @@ func paths(quotePrefix string) rpc.FieldPaths {
 		"ResponseType": "response_type", "SpecNote": "spec_note", "UnitBasisQuantity": "unit_basis.quantity", "UnitBasisUnit": "unit_basis.unit",
 		"OfferedQuantity": "offered_quantity", "OfferedQuantityUnit": "offered_quantity_unit", "ConversionBasis": "conversion_basis",
 		"Currency": "total_amount", "GoodsAmount": "goods_amount", "ShippingAmount": "shipping_amount", "TaxAmount": "tax_amount", "TaxInclusionBasis": "tax_inclusion_basis",
-		"TotalAmount": "total_amount", "LeadTimeDays": "lead_time_days", "PromisedDelivery": "promised_delivery_time", "ValidUntil": "valid_until_time",
+		"TotalAmount": "total_amount", "HandlingDays": "handling_days", "PromisedDelivery": "promised_delivery_time", "ValidUntil": "valid_until_time",
 		"TermsNote": "terms_note", "DeviationDisclosure": "deviation_disclosure",
 	} {
 		p[field] = quotePrefix + "." + path

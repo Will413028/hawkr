@@ -13,6 +13,8 @@
 		"chooseDeliveryAddress": "選擇收件地址",
 		"deliveryAddressHint": "從地址簿選擇一個收件地址。",
 		"deliveryAddressAnswer": "收件地址",
+		"quoteHandlingDays": "處理天數",
+		"quoteHandlingDaysValue": "{days} 個工作天",
 		"rfqMissingContext": "需求缺少數量、單位或收件地址，請回到對話補充。",
 		"rfqReadonlyHelp": "完整地址成交後才會提供給賣家。要修改數量、單位或交期，請回到對話產生新的需求版本；本畫面不會沿用舊試算，後續需重新確認。",
 		"candidateSearchLabel": "搜尋候選",

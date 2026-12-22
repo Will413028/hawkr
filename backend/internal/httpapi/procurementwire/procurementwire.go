@@ -64,7 +64,7 @@ func SellerQuote(q procurement.SellerQuote) (*pb.SellerQuote, error) {
 		ResponseType: typ, SpecNote: q.SpecNote,
 		UnitBasis: &pb.UnitBasis{Quantity: q.UnitBasisQuantity, Unit: q.UnitBasisUnit}, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit,
 		ConversionBasis: q.ConversionBasis, GoodsAmount: amounts.Of(q.GoodsAmount), ShippingAmount: amounts.Of(q.ShippingAmount), TaxAmount: amounts.Of(q.TaxAmount), TaxInclusionBasis: tax,
-		TotalAmount: amounts.Of(q.TotalAmount), LeadTimeDays: q.LeadTimeDays, ValidUntilTime: timestamppb.New(q.ValidUntil), TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
+		TotalAmount: amounts.Of(q.TotalAmount), HandlingDays: &q.HandlingDays, ValidUntilTime: timestamppb.New(q.ValidUntil), TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	}
 	if q.PromisedDelivery != nil {
 		out.PromisedDeliveryTime = timestamppb.New(*q.PromisedDelivery)

@@ -100,7 +100,7 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 			ID: uuid.NewV7(), SellerResponseID: resp.ID, Version: next, ResponseType: n.Quote.ResponseType, SpecNote: n.Quote.SpecNote,
 			UnitBasisQuantity: n.UnitBasisNum, UnitBasisUnit: n.Quote.UnitBasisUnit, OfferedQuantity: n.OfferedNum, OfferedQuantityUnit: n.Quote.OfferedQuantityUnit,
 			ConversionBasis: n.Quote.ConversionBasis, Currency: n.Quote.Currency, GoodsAmount: n.Quote.GoodsAmount, ShippingAmount: n.Quote.ShippingAmount,
-			TaxAmount: n.Quote.TaxAmount, TaxInclusionBasis: n.Quote.TaxInclusionBasis, TotalAmount: n.Quote.TotalAmount, LeadTimeDays: n.Quote.LeadTimeDays,
+			TaxAmount: n.Quote.TaxAmount, TaxInclusionBasis: n.Quote.TaxInclusionBasis, TotalAmount: n.Quote.TotalAmount, HandlingDays: n.Quote.HandlingDays,
 			PromisedDeliveryAt: n.Quote.PromisedDelivery, ValidUntil: n.Quote.ValidUntil, TermsNote: n.Quote.TermsNote, DeviationDisclosure: n.Quote.DeviationDisclosure,
 			PublicationVersion: v.pub.Version, ClientRequestID: in.ClientRequestID, Now: now,
 		})

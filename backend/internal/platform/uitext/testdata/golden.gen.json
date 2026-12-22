@@ -587,6 +587,8 @@
   {"key":"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED","fn":"procurement.QuoteAcceptability","value":"QUOTE_ACCEPTABILITY_SUPERSEDED","audience":"default","locale":"en","want":"Replaced by a newer version"},
   {"key":"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE","fn":"procurement.QuoteAcceptability","value":"QUOTE_ACCEPTABILITY_INELIGIBLE","audience":"default","locale":"zh-TW","want":"不符合接受資格"},
   {"key":"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE","fn":"procurement.QuoteAcceptability","value":"QUOTE_ACCEPTABILITY_INELIGIBLE","audience":"default","locale":"en","want":"Not eligible to be accepted"},
+  {"key":"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED","fn":"procurement.QuoteAcceptability","value":"QUOTE_ACCEPTABILITY_REQUEST_CHANGED","audience":"default","locale":"zh-TW","want":"需求已變更"},
+  {"key":"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED","fn":"procurement.QuoteAcceptability","value":"QUOTE_ACCEPTABILITY_REQUEST_CHANGED","audience":"default","locale":"en","want":"Request changed"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_EMPTY","fn":"procurement.RejectionReason","value":"REJECTION_REASON_EMPTY","audience":"default","locale":"zh-TW","want":"內容是空的"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_EMPTY","fn":"procurement.RejectionReason","value":"REJECTION_REASON_EMPTY","audience":"default","locale":"en","want":"The content is empty"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_TRUNCATED","fn":"procurement.RejectionReason","value":"REJECTION_REASON_TRUNCATED","audience":"default","locale":"zh-TW","want":"超過長度上限，已截斷"},

@@ -14,6 +14,8 @@ const (
 	MaxQuoteUnitRunes           = 40
 	MaxQuantityTextRunes        = 32
 	MaxReasonCodeRunes          = 64
+	MinHandlingDays             = 1
+	MaxHandlingDays             = 30
 )
 
 const (
@@ -28,6 +30,7 @@ const (
 	WriteClosedRequesterDeleted = "REQUESTER_DELETED"
 	WriteClosedDeadlinePassed   = "DEADLINE_PASSED"
 	WriteClosedActiveAcceptance = "ACTIVE_ACCEPTANCE"
+	WriteClosedRequestChanged   = "REQUEST_CHANGED"
 )
 
 type QuoteInput struct {
@@ -44,7 +47,7 @@ type QuoteInput struct {
 	TaxAmount           int64      `json:"taxAmount,omitempty"`
 	TaxInclusionBasis   string     `json:"taxInclusionBasis,omitempty"`
 	TotalAmount         int64      `json:"totalAmount,omitempty"`
-	LeadTimeDays        *int32     `json:"leadTimeDays,omitempty"`
+	HandlingDays        *int32     `json:"handlingDays,omitempty"`
 	PromisedDelivery    *time.Time `json:"promisedDelivery,omitempty"`
 	ValidUntil          *time.Time `json:"validUntil,omitempty"`
 	TermsNote           string     `json:"termsNote,omitempty"`

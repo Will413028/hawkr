@@ -313,6 +313,7 @@ export type UiTextKey =
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_ACCEPTABLE"
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_EXPIRED"
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE"
+	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED"
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED"
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN"
 	| "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE"
@@ -1356,6 +1357,7 @@ const PROCUREMENT_QUOTE_ACCEPTABILITY: Readonly<Partial<Record<number, UiTextKey
 	3: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN",
 	4: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED",
 	5: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE",
+	6: "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED",
 };
 
 export function procurementQuoteAcceptability(v: QuoteAcceptability): UiMessage | undefined {

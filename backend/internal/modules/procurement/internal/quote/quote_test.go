@@ -46,18 +46,21 @@ func TestVersionStatus(t *testing.T) {
 
 func TestAcceptability(t *testing.T) {
 	for name, c := range map[string]struct {
-		status       string
-		closed, live bool
-		want         string
+		status                string
+		changed, closed, live bool
+		want                  string
 	}{
-		"進行中":      {model.ResponseActive, false, false, model.AcceptabilityAcceptable},
-		"賣家停止寫入":   {model.ResponseActive, true, false, model.AcceptabilityIneligible},
-		"這張需求已有成交": {model.ResponseActive, false, true, model.AcceptabilityIneligible},
-		"撤回":       {model.ResponseWithdrawn, true, true, model.AcceptabilityWithdrawn},
-		"被取代":      {model.ResponseSuperseded, false, false, model.AcceptabilitySuperseded},
-		"過期":       {model.ResponseExpired, false, false, model.AcceptabilityExpired},
+		"進行中":          {model.ResponseActive, false, false, false, model.AcceptabilityAcceptable},
+		"賣家停止寫入":       {model.ResponseActive, false, true, false, model.AcceptabilityIneligible},
+		"這張需求已有成交":     {model.ResponseActive, false, false, true, model.AcceptabilityIneligible},
+		"需求已變更":        {model.ResponseActive, true, false, false, model.AcceptabilityRequestChanged},
+		"已有成交優先於需求已變更": {model.ResponseActive, true, false, true, model.AcceptabilityIneligible},
+		"婉拒優先於需求已變更":   {model.ResponseActive, true, true, false, model.AcceptabilityIneligible},
+		"撤回":           {model.ResponseWithdrawn, true, true, true, model.AcceptabilityWithdrawn},
+		"被取代":          {model.ResponseSuperseded, true, false, false, model.AcceptabilitySuperseded},
+		"過期":           {model.ResponseExpired, true, false, false, model.AcceptabilityExpired},
 	} {
-		if got := Acceptability(c.status, c.closed, c.live); got != c.want {
+		if got := Acceptability(c.status, c.changed, c.closed, c.live); got != c.want {
 			t.Errorf("%s：%s，要 %s", name, got, c.want)
 		}
 	}

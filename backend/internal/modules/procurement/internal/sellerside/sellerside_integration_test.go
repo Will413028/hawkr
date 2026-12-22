@@ -180,8 +180,8 @@ func TestDraftCreateUpdateAndVersionConflicts(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	svc := f.service()
-	lead := int32(0)
-	in := model.QuoteInput{SpecNote: "草稿", Currency: "TWD", GoodsAmount: 10, LeadTimeDays: &lead}
+	days := int32(1)
+	in := model.QuoteInput{SpecNote: "草稿", Currency: "TWD", GoodsAmount: 10, HandlingDays: &days}
 	d1, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", in)
 	must(t, err)
 	if d1.Version != 1 {
@@ -203,7 +203,7 @@ func TestDraftCreateUpdateAndVersionConflicts(t *testing.T) {
 	wantKind(t, err, apperr.KindInvalidInput)
 	got, err := svc.Get(ctx, invitedStore, f.publication)
 	must(t, err)
-	if got.Draft == nil || got.Draft.Version != 2 || got.Draft.Quote.SpecNote != "草稿二" || got.Draft.Quote.GoodsAmount != 10 || got.Draft.Quote.LeadTimeDays == nil || *got.Draft.Quote.LeadTimeDays != 0 {
+	if got.Draft == nil || got.Draft.Version != 2 || got.Draft.Quote.SpecNote != "草稿二" || got.Draft.Quote.GoodsAmount != 10 || got.Draft.Quote.HandlingDays == nil || *got.Draft.Quote.HandlingDays != 1 {
 		t.Fatalf("讀回的草稿 = %+v", got.Draft)
 	}
 	if got.Latest != nil {
@@ -239,13 +239,13 @@ func TestInsertSellerDraftKeepsTheFirstPayloadOnConflict(t *testing.T) {
 func TestSubmitCreatesAnImmutableVersionWhoseHashMatchesTheBuyersList(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	lead := int32(0)
+	days := int32(30)
 	promised := f.now.Add(24*time.Hour + 123456789*time.Nanosecond)
 	q := f.validQuote()
-	q.LeadTimeDays, q.PromisedDelivery, q.OfferedQuantity = &lead, &promised, "12.5"
+	q.HandlingDays, q.PromisedDelivery, q.OfferedQuantity = &days, &promised, "12.5"
 	v := f.submit(invitedStore, "", q)
 	if v.Version != 1 || v.Replayed || v.Status != model.ResponseActive || v.SupersededByVersion != 0 || v.Quote.Currency != "TWD" || v.Quote.OfferedQuantity != "12.500" ||
-		v.Quote.LeadTimeDays == nil || *v.Quote.LeadTimeDays != 0 || !v.SubmittedAt.Equal(start) {
+		v.Quote.HandlingDays != 30 || !v.SubmittedAt.Equal(start) {
 		t.Fatalf("送出結果 = %+v", v)
 	}
 	page, err := f.buyerQuotes().List(ctx, quote.ListInput{BuyerID: f.buyer, RequestID: f.request, PublicationID: f.publication})

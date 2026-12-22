@@ -296,6 +296,7 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN": () => "賣家已撤回",
 	"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED": () => "已被新版本取代",
 	"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE": () => "不符合接受資格",
+	"procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED": () => "需求已變更",
 	"procurement.RejectionReason.REJECTION_REASON_EMPTY": () => "內容是空的",
 	"procurement.RejectionReason.REJECTION_REASON_TRUNCATED": () => "超過長度上限，已截斷",
 	"procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE": () => "數量不在可接受的範圍內",

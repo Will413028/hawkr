@@ -107,8 +107,8 @@ func NormalizeDraft(in model.QuoteInput) (model.QuoteInput, []byte, error) {
 	if out.Currency == "" && (out.GoodsAmount != 0 || out.ShippingAmount != 0 || out.TaxAmount != 0 || out.TotalAmount != 0) {
 		return model.QuoteInput{}, nil, invalid("Currency", "Currency 必須與金額一起提供")
 	}
-	if out.LeadTimeDays != nil && *out.LeadTimeDays < 0 {
-		return model.QuoteInput{}, nil, invalid("LeadTimeDays", "LeadTimeDays 不可為負數")
+	if d := out.HandlingDays; d != nil && (*d < model.MinHandlingDays || *d > model.MaxHandlingDays) {
+		return model.QuoteInput{}, nil, invalid("HandlingDays", "HandlingDays 必須在 %d 到 %d 之間", model.MinHandlingDays, model.MaxHandlingDays)
 	}
 	if out.PromisedDelivery != nil {
 		t, err := instant("PromisedDelivery", *out.PromisedDelivery)
@@ -158,6 +158,8 @@ func normalizeQuote(in model.QuoteInput) (normalized, error) {
 		return normalized{}, invalid("UnitBasisUnit", "UnitBasisUnit 不能是空的")
 	case d.OfferedQuantityUnit == "":
 		return normalized{}, invalid("OfferedQuantityUnit", "OfferedQuantityUnit 不能是空的")
+	case d.HandlingDays == nil:
+		return normalized{}, invalid("HandlingDays", "HandlingDays 不能是空的")
 	case d.ValidUntil == nil:
 		return normalized{}, invalid("ValidUntil", "ValidUntil 不能是空的")
 	}
@@ -178,7 +180,7 @@ func normalizeQuote(in model.QuoteInput) (normalized, error) {
 			ResponseType: d.ResponseType, SpecNote: d.SpecNote,
 			UnitBasisQuantity: decimal3(basis), UnitBasisUnit: d.UnitBasisUnit, OfferedQuantity: decimal3(offered), OfferedQuantityUnit: d.OfferedQuantityUnit,
 			ConversionBasis: d.ConversionBasis, Currency: d.Currency, GoodsAmount: d.GoodsAmount, ShippingAmount: d.ShippingAmount, TaxAmount: d.TaxAmount,
-			TaxInclusionBasis: d.TaxInclusionBasis, TotalAmount: d.TotalAmount, LeadTimeDays: d.LeadTimeDays, PromisedDelivery: d.PromisedDelivery,
+			TaxInclusionBasis: d.TaxInclusionBasis, TotalAmount: d.TotalAmount, HandlingDays: *d.HandlingDays, PromisedDelivery: d.PromisedDelivery,
 			ValidUntil: *d.ValidUntil, TermsNote: d.TermsNote, DeviationDisclosure: d.DeviationDisclosure,
 		},
 		UnitBasisNum: numeric(basis), OfferedNum: numeric(offered),

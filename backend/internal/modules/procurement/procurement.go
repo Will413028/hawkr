@@ -522,18 +522,19 @@ type (
 )
 
 const (
-	ResponseActive           = model.ResponseActive
-	ResponseSuperseded       = model.ResponseSuperseded
-	ResponseWithdrawn        = model.ResponseWithdrawn
-	ResponseExpired          = model.ResponseExpired
-	AcceptabilityAcceptable  = model.AcceptabilityAcceptable
-	AcceptabilityExpired     = model.AcceptabilityExpired
-	AcceptabilityWithdrawn   = model.AcceptabilityWithdrawn
-	AcceptabilitySuperseded  = model.AcceptabilitySuperseded
-	AcceptabilityIneligible  = model.AcceptabilityIneligible
-	ProvisioningCreating     = model.ProvisioningCreating
-	ProvisioningOrderCreated = model.ProvisioningOrderCreated
-	ProvisioningOrderFailed  = model.ProvisioningOrderFailed
+	ResponseActive              = model.ResponseActive
+	ResponseSuperseded          = model.ResponseSuperseded
+	ResponseWithdrawn           = model.ResponseWithdrawn
+	ResponseExpired             = model.ResponseExpired
+	AcceptabilityAcceptable     = model.AcceptabilityAcceptable
+	AcceptabilityExpired        = model.AcceptabilityExpired
+	AcceptabilityWithdrawn      = model.AcceptabilityWithdrawn
+	AcceptabilitySuperseded     = model.AcceptabilitySuperseded
+	AcceptabilityIneligible     = model.AcceptabilityIneligible
+	AcceptabilityRequestChanged = model.AcceptabilityRequestChanged
+	ProvisioningCreating        = model.ProvisioningCreating
+	ProvisioningOrderCreated    = model.ProvisioningOrderCreated
+	ProvisioningOrderFailed     = model.ProvisioningOrderFailed
 )
 
 const (

@@ -306,6 +306,7 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_ACCEPTABLE": 1,
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_EXPIRED": 2,
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE": 5,
+	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED": 6,
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED": 4,
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_UNSPECIFIED": 0,
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN": 3,

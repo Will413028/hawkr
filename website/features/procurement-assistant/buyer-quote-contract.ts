@@ -47,7 +47,8 @@ export type QuoteAcceptability =
 	| "EXPIRED"
 	| "WITHDRAWN"
 	| "SUPERSEDED"
-	| "INELIGIBLE";
+	| "INELIGIBLE"
+	| "REQUEST_CHANGED";
 
 export function isAcceptableQuote(acceptability: string): boolean {
 	return acceptability === "ACCEPTABLE";
@@ -88,7 +89,7 @@ export interface SellerQuotePayload {
 
 	totalAmount: string;
 
-	leadTimeDays: string;
+	handlingDays: string;
 
 	promisedDeliveryAt: string;
 
@@ -119,6 +120,7 @@ const ACCEPTABILITY_CODE: Partial<
 	[ProtoAcceptability.WITHDRAWN]: "WITHDRAWN",
 	[ProtoAcceptability.SUPERSEDED]: "SUPERSEDED",
 	[ProtoAcceptability.INELIGIBLE]: "INELIGIBLE",
+	[ProtoAcceptability.REQUEST_CHANGED]: "REQUEST_CHANGED",
 };
 
 function acceptabilityCode(value: ProtoAcceptability): QuoteAcceptability {
@@ -166,8 +168,8 @@ export function sellerResponseFromProto(
 					? "TAX_INCLUDED"
 					: "TAX_EXCLUDED",
 			totalAmount: String(minorNumber(quote.totalAmount)),
-			leadTimeDays:
-				quote.leadTimeDays === undefined ? "" : String(quote.leadTimeDays),
+			handlingDays:
+				quote.handlingDays === undefined ? "" : String(quote.handlingDays),
 			promisedDeliveryAt: timestampIso(quote.promisedDeliveryTime),
 			validUntil: timestampIso(quote.validUntilTime),
 			termsNote: quote.termsNote,

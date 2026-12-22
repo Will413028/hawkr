@@ -144,12 +144,12 @@ func TestEveryQuoteFieldHasAProtoPathForDraftAndSubmit(t *testing.T) {
 }
 
 func wireQuote() *pb.SellerQuote {
-	lead := int32(0)
+	days := int32(5)
 	return &pb.SellerQuote{
 		ResponseType: pb.SellerResponseType_SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE, SpecNote: "規格",
 		UnitBasis: &pb.UnitBasis{Quantity: "1", Unit: "KG"}, OfferedQuantity: "12.5", OfferedQuantityUnit: "KG", ConversionBasis: "一箱十公斤",
 		GoodsAmount: twd(1000), ShippingAmount: twd(50), TaxAmount: twd(20), TaxInclusionBasis: pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED, TotalAmount: twd(1070),
-		LeadTimeDays: &lead, PromisedDeliveryTime: timestamppb.New(at.Add(time.Hour)), ValidUntilTime: timestamppb.New(at.Add(48 * time.Hour)), TermsNote: "月結", DeviationDisclosure: "無",
+		HandlingDays: &days, PromisedDeliveryTime: timestamppb.New(at.Add(time.Hour)), ValidUntilTime: timestamppb.New(at.Add(48 * time.Hour)), TermsNote: "月結", DeviationDisclosure: "無",
 	}
 }
 
@@ -180,7 +180,7 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 	}
 	q := in.Quote
 	if q.ResponseType != "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE" || q.TaxInclusionBasis != "TAX_EXCLUDED" || q.UnitBasisQuantity != "1" || q.UnitBasisUnit != "KG" || q.OfferedQuantity != "12.5" ||
-		q.LeadTimeDays == nil || *q.LeadTimeDays != 0 || q.PromisedDelivery == nil || !q.PromisedDelivery.Equal(at.Add(time.Hour)) || q.ValidUntil == nil || !q.ValidUntil.Equal(at.Add(48*time.Hour)) ||
+		q.HandlingDays == nil || *q.HandlingDays != 5 || q.PromisedDelivery == nil || !q.PromisedDelivery.Equal(at.Add(time.Hour)) || q.ValidUntil == nil || !q.ValidUntil.Equal(at.Add(48*time.Hour)) ||
 		q.Currency != "TWD" || q.GoodsAmount != 1000 || q.TotalAmount != 1070 || q.ConversionBasis != "一箱十公斤" || q.TermsNote != "月結" || q.DeviationDisclosure != "無" || q.SpecNote != "規格" {
 		t.Fatalf("報價內容 = %+v", q)
 	}
@@ -206,11 +206,11 @@ func TestUnspecifiedEnumsAndMissingTimesStayEmptyInADraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.draftExp != "2" || m.draftIn.ResponseType != "" || m.draftIn.TaxInclusionBasis != "" || m.draftIn.ValidUntil != nil || m.draftIn.PromisedDelivery != nil || m.draftIn.LeadTimeDays != nil {
+	if m.draftExp != "2" || m.draftIn.ResponseType != "" || m.draftIn.TaxInclusionBasis != "" || m.draftIn.ValidUntil != nil || m.draftIn.PromisedDelivery != nil || m.draftIn.HandlingDays != nil {
 		t.Fatalf("傳給模組的草稿 = %+v、expected %q", m.draftIn, m.draftExp)
 	}
 	d := resp.Msg.GetDraft()
-	if d.GetDraftVersion() != "3" || d.GetDraft().GetSpecNote() != "只填一點" || d.GetDraft().GetValidUntilTime() != nil || d.GetDraft().LeadTimeDays != nil || d.GetDraft().GetUnitBasis() != nil {
+	if d.GetDraftVersion() != "3" || d.GetDraft().GetSpecNote() != "只填一點" || d.GetDraft().GetValidUntilTime() != nil || d.GetDraft().HandlingDays != nil || d.GetDraft().GetUnitBasis() != nil {
 		t.Fatalf("回應 = %v", d)
 	}
 	if _, err := app.UpsertSellerResponseDraft(signedIn(), connect.NewRequest(&pb.UpsertSellerResponseDraftRequest{PublicationId: uuid.NewV7().String()})); err == nil {
@@ -218,7 +218,7 @@ func TestUnspecifiedEnumsAndMissingTimesStayEmptyInADraft(t *testing.T) {
 	}
 }
 
-func TestDraftKeepsAZeroLeadTimeAndRoundTrips(t *testing.T) {
+func TestDraftKeepsHandlingDaysAndRoundTrips(t *testing.T) {
 	in, err := quoteInputFromProto(wireQuote(), "draft")
 	if err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func TestDraftKeepsAZeroLeadTimeAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if back.LeadTimeDays == nil || *back.LeadTimeDays != 0 || back.GetResponseType() != wireQuote().GetResponseType() || back.GetValidUntilTime().AsTime() != wireQuote().GetValidUntilTime().AsTime() {
+	if back.HandlingDays == nil || *back.HandlingDays != 5 || back.GetResponseType() != wireQuote().GetResponseType() || back.GetValidUntilTime().AsTime() != wireQuote().GetValidUntilTime().AsTime() {
 		t.Fatalf("往返 = %v", back)
 	}
 	if in.Currency != "TWD" || in.GoodsAmount != 1000 || in.TotalAmount != 1070 {
@@ -329,6 +329,7 @@ func TestReadModelsCarryTheWriteClosedReason(t *testing.T) {
 		"REQUESTER_DELETED": pb.WriteClosedReason_WRITE_CLOSED_REASON_REQUESTER_DELETED,
 		"ACTIVE_ACCEPTANCE": pb.WriteClosedReason_WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE,
 		"DEADLINE_PASSED":   pb.WriteClosedReason_WRITE_CLOSED_REASON_DEADLINE_PASSED,
+		"REQUEST_CHANGED":   pb.WriteClosedReason_WRITE_CLOSED_REASON_REQUEST_CHANGED,
 	}
 	for code, want := range cases {
 		item, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: code, Payload: procurement.SellerFacing{Currency: "TWD"}})

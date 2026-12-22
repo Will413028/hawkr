@@ -9,7 +9,7 @@ func responseBase() SellerResponseInput {
 	return SellerResponseInput{
 		SchemaVersion: SchemaV2, ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖", UnitBasisQuantity: "1.000", UnitBasisUnit: "KG",
 		OfferedQuantity: "3.000", OfferedQuantityUnit: "KG", ConversionBasis: "一箱三公斤", Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TaxAmount: 50,
-		TaxInclusionBasis: "TAX_EXCLUDED", TotalAmount: 1050, LeadTimeDays: ptr(int32(3)), PromisedDelivery: ptr(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)),
+		TaxInclusionBasis: "TAX_EXCLUDED", TotalAmount: 1050, HandlingDays: 3, PromisedDelivery: ptr(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)),
 		ValidUntil: time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC), TermsNote: "月結", DeviationDisclosure: "無",
 	}
 }
@@ -22,7 +22,7 @@ func TestSellerResponseIsDeterministicAndPinned(t *testing.T) {
 	if b, _ := SellerResponse(responseBase()); a != b || len(a) != 64 {
 		t.Fatalf("同輸入要同 hash：%q %q", a, b)
 	}
-	const golden = "8fd699858a71ddb27c97622e13f6a57d13af7a8fa0403ac98197f5633eb6b2c9"
+	const golden = "23bc81f60539c1638af0d1a5625a811f340d9f84c47327b1c04c4c696ad59139"
 	if a != golden {
 		t.Errorf("golden 變了：%s", a)
 	}
@@ -55,8 +55,7 @@ func TestEverySellerResponseFieldChangesTheHash(t *testing.T) {
 		"tax":                 func(i *SellerResponseInput) { i.TaxAmount++ },
 		"tax basis":           func(i *SellerResponseInput) { i.TaxInclusionBasis = "TAX_INCLUDED" },
 		"total":               func(i *SellerResponseInput) { i.TotalAmount++ },
-		"lead time":           func(i *SellerResponseInput) { i.LeadTimeDays = ptr(int32(4)) },
-		"lead time none":      func(i *SellerResponseInput) { i.LeadTimeDays = nil },
+		"handling days":       func(i *SellerResponseInput) { i.HandlingDays = 4 },
 		"promised delivery":   func(i *SellerResponseInput) { i.PromisedDelivery = ptr(time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)) },
 		"promised none":       func(i *SellerResponseInput) { i.PromisedDelivery = nil },
 		"valid until":         func(i *SellerResponseInput) { i.ValidUntil = i.ValidUntil.Add(time.Hour) },

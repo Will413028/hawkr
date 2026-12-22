@@ -13,12 +13,12 @@ import (
 var base = time.Date(2026, 11, 24, 3, 4, 5, 123456789, time.UTC)
 
 func validInput() model.QuoteInput {
-	lead := int32(0)
+	days := int32(5)
 	until := base.Add(72 * time.Hour)
 	return model.QuoteInput{
 		ResponseType: model.ResponseTypeManualQuote, SpecNote: " 規格如圖 ", UnitBasisQuantity: "1", UnitBasisUnit: " 公斤 ",
 		OfferedQuantity: "12.5", OfferedQuantityUnit: "公斤", Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
-		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, LeadTimeDays: &lead, ValidUntil: &until,
+		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, HandlingDays: &days, ValidUntil: &until,
 	}
 }
 
@@ -48,8 +48,8 @@ func TestNormalizeQuoteCanonicalizesTextQuantitiesAndTimes(t *testing.T) {
 	if q.PromisedDelivery.Location() != time.UTC || q.PromisedDelivery.Nanosecond() != 123456000 {
 		t.Errorf("時間要是 UTC 且截到微秒：%v", q.PromisedDelivery)
 	}
-	if q.LeadTimeDays == nil || *q.LeadTimeDays != 0 {
-		t.Errorf("交期 0 天要保留：%v", q.LeadTimeDays)
+	if q.HandlingDays != 5 {
+		t.Errorf("處理天數 = %d，要 5", q.HandlingDays)
 	}
 }
 
@@ -92,7 +92,9 @@ func TestNormalizeQuoteRejects(t *testing.T) {
 		{"總額不等於三項相加", func(q *model.QuoteInput) { q.TotalAmount = 1071 }, "TotalAmount"},
 		{"金額負數", func(q *model.QuoteInput) { q.ShippingAmount = -1; q.TotalAmount = 1019 }, "ShippingAmount"},
 		{"金額相加溢位", func(q *model.QuoteInput) { q.GoodsAmount = 1<<63 - 1; q.ShippingAmount = 1 }, "TotalAmount"},
-		{"交期負數", func(q *model.QuoteInput) { n := int32(-1); q.LeadTimeDays = &n }, "LeadTimeDays"},
+		{"沒有處理天數", func(q *model.QuoteInput) { q.HandlingDays = nil }, "HandlingDays"},
+		{"處理天數 0", func(q *model.QuoteInput) { n := int32(0); q.HandlingDays = &n }, "HandlingDays"},
+		{"處理天數 31", func(q *model.QuoteInput) { n := int32(31); q.HandlingDays = &n }, "HandlingDays"},
 		{"沒有有效期限", func(q *model.QuoteInput) { q.ValidUntil = nil }, "ValidUntil"},
 		{"規格說明 1001 字", func(q *model.QuoteInput) { q.SpecNote = strings.Repeat("字", 1001) }, "SpecNote"},
 		{"換算說明 501 字", func(q *model.QuoteInput) { q.ConversionBasis = strings.Repeat("a", 501) }, "ConversionBasis"},
@@ -122,6 +124,24 @@ func TestNormalizeQuoteAcceptsBoundaries(t *testing.T) {
 	}
 }
 
+func TestHandlingDaysRangeAndDraftOmission(t *testing.T) {
+	for _, days := range []int32{model.MinHandlingDays, model.MaxHandlingDays} {
+		in := validInput()
+		in.HandlingDays = &days
+		n, err := normalizeQuote(in)
+		if err != nil || n.Quote.HandlingDays != days {
+			t.Errorf("處理天數 %d 要可送出：%d、%v", days, n.Quote.HandlingDays, err)
+		}
+	}
+	if model.MinHandlingDays != 1 || model.MaxHandlingDays != 30 {
+		t.Errorf("處理天數值域 = %d–%d，要 1–30", model.MinHandlingDays, model.MaxHandlingDays)
+	}
+	d, _, err := NormalizeDraft(model.QuoteInput{SpecNote: "草稿"})
+	if err != nil || d.HandlingDays != nil {
+		t.Errorf("草稿可以不填處理天數：%v、%v", d.HandlingDays, err)
+	}
+}
+
 func TestNormalizeDraftChecksShapeOnly(t *testing.T) {
 	d, payload, err := NormalizeDraft(model.QuoteInput{SpecNote: "  草稿  ", Currency: "TWD", GoodsAmount: 5, TotalAmount: 99})
 	if err != nil {
@@ -140,7 +160,8 @@ func TestNormalizeDraftChecksShapeOnly(t *testing.T) {
 		{"未知回價方式", func(q *model.QuoteInput) { q.ResponseType = "X" }, "ResponseType"},
 		{"未知稅別", func(q *model.QuoteInput) { q.TaxInclusionBasis = "X" }, "TaxInclusionBasis"},
 		{"金額負數", func(q *model.QuoteInput) { q.TaxAmount = -1 }, "TaxAmount"},
-		{"交期負數", func(q *model.QuoteInput) { n := int32(-1); q.LeadTimeDays = &n }, "LeadTimeDays"},
+		{"處理天數 0", func(q *model.QuoteInput) { n := int32(0); q.HandlingDays = &n }, "HandlingDays"},
+		{"處理天數 31", func(q *model.QuoteInput) { n := int32(31); q.HandlingDays = &n }, "HandlingDays"},
 		{"零值時間", func(q *model.QuoteInput) { z := time.Time{}; q.ValidUntil = &z }, "ValidUntil"},
 	}
 	for _, c := range cases {

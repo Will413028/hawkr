@@ -953,6 +953,7 @@ const (
 	WriteClosedReason_WRITE_CLOSED_REASON_REQUESTER_DELETED WriteClosedReason = 2
 	WriteClosedReason_WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE WriteClosedReason = 3
 	WriteClosedReason_WRITE_CLOSED_REASON_DEADLINE_PASSED   WriteClosedReason = 4
+	WriteClosedReason_WRITE_CLOSED_REASON_REQUEST_CHANGED   WriteClosedReason = 5
 )
 
 // Enum value maps for WriteClosedReason.
@@ -963,6 +964,7 @@ var (
 		2: "WRITE_CLOSED_REASON_REQUESTER_DELETED",
 		3: "WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE",
 		4: "WRITE_CLOSED_REASON_DEADLINE_PASSED",
+		5: "WRITE_CLOSED_REASON_REQUEST_CHANGED",
 	}
 	WriteClosedReason_value = map[string]int32{
 		"WRITE_CLOSED_REASON_UNSPECIFIED":       0,
@@ -970,6 +972,7 @@ var (
 		"WRITE_CLOSED_REASON_REQUESTER_DELETED": 2,
 		"WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": 3,
 		"WRITE_CLOSED_REASON_DEADLINE_PASSED":   4,
+		"WRITE_CLOSED_REASON_REQUEST_CHANGED":   5,
 	}
 )
 
@@ -1011,7 +1014,8 @@ const (
 	QuoteAcceptability_QUOTE_ACCEPTABILITY_WITHDRAWN  QuoteAcceptability = 3
 	QuoteAcceptability_QUOTE_ACCEPTABILITY_SUPERSEDED QuoteAcceptability = 4
 	// 不符合接受條件（例如這張需求已成交）。
-	QuoteAcceptability_QUOTE_ACCEPTABILITY_INELIGIBLE QuoteAcceptability = 5
+	QuoteAcceptability_QUOTE_ACCEPTABILITY_INELIGIBLE      QuoteAcceptability = 5
+	QuoteAcceptability_QUOTE_ACCEPTABILITY_REQUEST_CHANGED QuoteAcceptability = 6
 )
 
 // Enum value maps for QuoteAcceptability.
@@ -1023,14 +1027,16 @@ var (
 		3: "QUOTE_ACCEPTABILITY_WITHDRAWN",
 		4: "QUOTE_ACCEPTABILITY_SUPERSEDED",
 		5: "QUOTE_ACCEPTABILITY_INELIGIBLE",
+		6: "QUOTE_ACCEPTABILITY_REQUEST_CHANGED",
 	}
 	QuoteAcceptability_value = map[string]int32{
-		"QUOTE_ACCEPTABILITY_UNSPECIFIED": 0,
-		"QUOTE_ACCEPTABILITY_ACCEPTABLE":  1,
-		"QUOTE_ACCEPTABILITY_EXPIRED":     2,
-		"QUOTE_ACCEPTABILITY_WITHDRAWN":   3,
-		"QUOTE_ACCEPTABILITY_SUPERSEDED":  4,
-		"QUOTE_ACCEPTABILITY_INELIGIBLE":  5,
+		"QUOTE_ACCEPTABILITY_UNSPECIFIED":     0,
+		"QUOTE_ACCEPTABILITY_ACCEPTABLE":      1,
+		"QUOTE_ACCEPTABILITY_EXPIRED":         2,
+		"QUOTE_ACCEPTABILITY_WITHDRAWN":       3,
+		"QUOTE_ACCEPTABILITY_SUPERSEDED":      4,
+		"QUOTE_ACCEPTABILITY_INELIGIBLE":      5,
+		"QUOTE_ACCEPTABILITY_REQUEST_CHANGED": 6,
 	}
 )
 
@@ -5109,9 +5115,8 @@ type SellerQuote struct {
 	TaxAmount         *money.Money      `protobuf:"bytes,9,opt,name=tax_amount,json=taxAmount,proto3" json:"tax_amount,omitempty"`
 	TaxInclusionBasis TaxInclusionBasis `protobuf:"varint,10,opt,name=tax_inclusion_basis,json=taxInclusionBasis,proto3,enum=hawkr.procurement.v1alpha1.TaxInclusionBasis" json:"tax_inclusion_basis,omitempty"`
 	// 伺服器驗證等於 goods_amount + shipping_amount + tax_amount，不符回 INVALID_ARGUMENT。
-	TotalAmount *money.Money `protobuf:"bytes,11,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	// 未填表示不承諾交期；0 是當天出貨。
-	LeadTimeDays         *int32                 `protobuf:"varint,12,opt,name=lead_time_days,json=leadTimeDays,proto3,oneof" json:"lead_time_days,omitempty"`
+	TotalAmount          *money.Money           `protobuf:"bytes,11,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	HandlingDays         *int32                 `protobuf:"varint,12,opt,name=handling_days,json=handlingDays,proto3,oneof" json:"handling_days,omitempty"`
 	PromisedDeliveryTime *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=promised_delivery_time,json=promisedDeliveryTime,proto3" json:"promised_delivery_time,omitempty"`
 	ValidUntilTime       *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=valid_until_time,json=validUntilTime,proto3" json:"valid_until_time,omitempty"`
 	TermsNote            string                 `protobuf:"bytes,15,opt,name=terms_note,json=termsNote,proto3" json:"terms_note,omitempty"`
@@ -5227,9 +5232,9 @@ func (x *SellerQuote) GetTotalAmount() *money.Money {
 	return nil
 }
 
-func (x *SellerQuote) GetLeadTimeDays() int32 {
-	if x != nil && x.LeadTimeDays != nil {
-		return *x.LeadTimeDays
+func (x *SellerQuote) GetHandlingDays() int32 {
+	if x != nil && x.HandlingDays != nil {
+		return *x.HandlingDays
 	}
 	return 0
 }
@@ -8408,7 +8413,7 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x19DeleteConversationRequest\x12,\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x0econversationId\x127\n" +
 	"\x11client_request_id\x18\x02 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\x0fclientRequestId\"\x1c\n" +
-	"\x1aDeleteConversationResponse\"\xb9\a\n" +
+	"\x1aDeleteConversationResponse\"\xb7\a\n" +
 	"\vSellerQuote\x12X\n" +
 	"\rresponse_type\x18\x01 \x01(\x0e2..hawkr.procurement.v1alpha1.SellerResponseTypeB\x03\xe0A\x02R\fresponseType\x12\x1b\n" +
 	"\tspec_note\x18\x02 \x01(\tR\bspecNote\x12D\n" +
@@ -8423,14 +8428,14 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"tax_amount\x18\t \x01(\v2\x12.google.type.MoneyR\ttaxAmount\x12]\n" +
 	"\x13tax_inclusion_basis\x18\n" +
 	" \x01(\x0e2-.hawkr.procurement.v1alpha1.TaxInclusionBasisR\x11taxInclusionBasis\x125\n" +
-	"\ftotal_amount\x18\v \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12)\n" +
-	"\x0elead_time_days\x18\f \x01(\x05H\x00R\fleadTimeDays\x88\x01\x01\x12P\n" +
+	"\ftotal_amount\x18\v \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12(\n" +
+	"\rhandling_days\x18\f \x01(\x05H\x00R\fhandlingDays\x88\x01\x01\x12P\n" +
 	"\x16promised_delivery_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x14promisedDeliveryTime\x12D\n" +
 	"\x10valid_until_time\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0evalidUntilTime\x12\x1d\n" +
 	"\n" +
 	"terms_note\x18\x0f \x01(\tR\ttermsNote\x121\n" +
-	"\x14deviation_disclosure\x18\x10 \x01(\tR\x13deviationDisclosureB\x11\n" +
-	"\x0f_lead_time_days\";\n" +
+	"\x14deviation_disclosure\x18\x10 \x01(\tR\x13deviationDisclosureB\x10\n" +
+	"\x0e_handling_days\";\n" +
 	"\tUnitBasis\x12\x1a\n" +
 	"\bquantity\x18\x01 \x01(\tR\bquantity\x12\x12\n" +
 	"\x04unit\x18\x02 \x01(\tR\x04unit\"\xe2\x04\n" +
@@ -8748,20 +8753,22 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x1dSELLER_RESPONSE_STATUS_ACTIVE\x10\x01\x12%\n" +
 	"!SELLER_RESPONSE_STATUS_SUPERSEDED\x10\x02\x12$\n" +
 	" SELLER_RESPONSE_STATUS_WITHDRAWN\x10\x03\x12\"\n" +
-	"\x1eSELLER_RESPONSE_STATUS_EXPIRED\x10\x04*\xd9\x01\n" +
+	"\x1eSELLER_RESPONSE_STATUS_EXPIRED\x10\x04*\x82\x02\n" +
 	"\x11WriteClosedReason\x12#\n" +
 	"\x1fWRITE_CLOSED_REASON_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cWRITE_CLOSED_REASON_DECLINED\x10\x01\x12)\n" +
 	"%WRITE_CLOSED_REASON_REQUESTER_DELETED\x10\x02\x12)\n" +
 	"%WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE\x10\x03\x12'\n" +
-	"#WRITE_CLOSED_REASON_DEADLINE_PASSED\x10\x04*\xe9\x01\n" +
+	"#WRITE_CLOSED_REASON_DEADLINE_PASSED\x10\x04\x12'\n" +
+	"#WRITE_CLOSED_REASON_REQUEST_CHANGED\x10\x05*\x92\x02\n" +
 	"\x12QuoteAcceptability\x12#\n" +
 	"\x1fQUOTE_ACCEPTABILITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eQUOTE_ACCEPTABILITY_ACCEPTABLE\x10\x01\x12\x1f\n" +
 	"\x1bQUOTE_ACCEPTABILITY_EXPIRED\x10\x02\x12!\n" +
 	"\x1dQUOTE_ACCEPTABILITY_WITHDRAWN\x10\x03\x12\"\n" +
 	"\x1eQUOTE_ACCEPTABILITY_SUPERSEDED\x10\x04\x12\"\n" +
-	"\x1eQUOTE_ACCEPTABILITY_INELIGIBLE\x10\x05*\xc6\x01\n" +
+	"\x1eQUOTE_ACCEPTABILITY_INELIGIBLE\x10\x05\x12'\n" +
+	"#QUOTE_ACCEPTABILITY_REQUEST_CHANGED\x10\x06*\xc6\x01\n" +
 	"\x16OrderProvisioningState\x12(\n" +
 	"$ORDER_PROVISIONING_STATE_UNSPECIFIED\x10\x00\x12+\n" +
 	"'ORDER_PROVISIONING_STATE_CREATING_ORDER\x10\x01\x12*\n" +

@@ -87,8 +87,12 @@ function taipeiOrDash(raw: string): string {
 	return text ? `${text}（Asia/Taipei）` : NOT_PROVIDED;
 }
 
-function leadTimeText(leadTimeDays: string): string {
-	return leadTimeDays === "" ? NOT_PROVIDED : `${leadTimeDays} 天`;
+function useHandlingDaysText(): (handlingDays: string) => string {
+	const t = useTranslations("procurementAssistant");
+	return (handlingDays) =>
+		handlingDays === ""
+			? NOT_PROVIDED
+			: t("quoteHandlingDaysValue", { days: Number(handlingDays) });
 }
 
 function unitBasisText(response: BuyerFacingSellerResponse): string {
@@ -102,6 +106,8 @@ function offeredQuantityText(response: BuyerFacingSellerResponse): string {
 
 function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 	const { quote, seller } = response;
+	const t = useTranslations("procurementAssistant");
+	const handlingDaysText = useHandlingDaysText();
 	return (
 		<dl className={styles.detail}>
 			<div>
@@ -154,8 +160,8 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 				<dd>{`${formatTwdAmount(quote.totalAmount)} ${quote.currency}`}</dd>
 			</div>
 			<div>
-				<dt>交期</dt>
-				<dd>{leadTimeText(quote.leadTimeDays)}</dd>
+				<dt>{t("quoteHandlingDays")}</dt>
+				<dd>{handlingDaysText(quote.handlingDays)}</dd>
 			</div>
 			<div>
 				<dt>承諾到貨</dt>
@@ -190,6 +196,7 @@ export default function BuyerQuoteComparison({
 	onRefresh,
 }: BuyerQuoteComparisonProps) {
 	const t = useTranslations("procurementAssistant");
+	const handlingDaysText = useHandlingDaysText();
 	const ut = useUiText();
 	const [expanded, setExpanded] = React.useState<string | null>(null);
 	const [flow, setFlow] = React.useState<AcceptFlow>({ status: "idle" });
@@ -382,7 +389,7 @@ export default function BuyerQuoteComparison({
 								<th scope="col">計價基準</th>
 								<th scope="col">供貨量</th>
 								<th scope="col">總額</th>
-								<th scope="col">交期</th>
+								<th scope="col">{t("quoteHandlingDays")}</th>
 								<th scope="col">有效至</th>
 								<th scope="col">可接受性</th>
 								<th scope="col">動作</th>
@@ -426,8 +433,8 @@ export default function BuyerQuoteComparison({
 													}
 												</span>
 											</td>
-											<td data-label="交期">
-												{leadTimeText(response.quote.leadTimeDays)}
+											<td data-label={t("quoteHandlingDays")}>
+												{handlingDaysText(response.quote.handlingDays)}
 											</td>
 											<td data-label="有效至">
 												{taipeiOrDash(response.quote.validUntil)}

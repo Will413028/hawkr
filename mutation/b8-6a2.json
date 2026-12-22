@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "outdated-quote-ignores-ship-to",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
+      "old": "!sameShipTo(published.ShipToID, current.ShipToID)",
+      "new": "!sameShipTo(published.ShipToID, published.ShipToID)",
+      "test": "internal/modules/procurement/internal/rfq ^TestRequestChanged$",
+      "why": "Only the seller-facing hash is compared, so another address in the same city counts as unchanged; the new-ship-to case assertion fails."
+    },
+    {
+      "id": "accept-skips-the-current-revision",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "if changed {",
+      "new": "if changed && !changed {",
+      "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAddressMovedWithinTheSameCity$",
+      "why": "Accept ignores that the request moved on; the VERSION_CONFLICT publication assertion fails."
+    },
+    {
+      "id": "accept-reads-the-revision-without-a-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "q.LockActiveRevision(ctx, store.LockActiveRevisionParams{",
+      "new": "q.GetActiveRevision(ctx, store.GetActiveRevisionParams{",
+      "test": "internal/modules/procurement/internal/quote ^TestAcceptWaitsForAConcurrentRevisionAndThenRefuses$",
+      "why": "Accept does not wait for a concurrent revision and accepts the old quote; the accept-did-not-wait assertion fails."
+    },
+    {
+      "id": "buyer-list-hides-the-change",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/list.go",
+      "old": "Acceptability(status, changed,",
+      "new": "Acceptability(status, changed && !changed,",
+      "test": "internal/modules/procurement/internal/quote ^TestAcceptRefusesAQuoteAfterTheAddressMovedWithinTheSameCity$",
+      "why": "The buyer list still offers the outdated quote; the REQUEST_CHANGED acceptability assertion fails."
+    },
+    {
+      "id": "seller-write-ignores-the-change",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+      "old": "\t\tRequestChanged:   changed,\n\t}, nil",
+      "new": "\t\tRequestChanged:   changed && !changed,\n\t}, nil",
+      "test": "internal/modules/procurement/internal/sellerside ^TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored$",
+      "why": "Seller writes go through against a changed request; the RFQ_REQUEST_CHANGED assertion on the draft write fails."
+    },
+    {
+      "id": "accept-does-not-relock-the-new-revision",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "lockRevisionAttempts = 2",
+      "new": "lockRevisionAttempts = 1",
+      "test": "internal/modules/procurement/internal/quote ^TestAcceptWaitsForAConcurrentBudgetRevisionAndThenAccepts$",
+      "why": "A concurrent budget-only revision is reported as a changed request; the accept-succeeds assertion fails."
+    },
+    {
+      "id": "withdraw-blocked-by-the-change",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+      "old": "\tfacts.RequestChanged = false\n",
+      "new": "",
+      "test": "internal/modules/procurement/internal/sellerside ^TestAWithdrawnQuoteStaysWithdrawnWhenTheRequestIsRestored$",
+      "why": "The seller cannot take back a quote that would become acceptable again; the withdraw call fails."
+    },
+    {
+      "id": "changed-request-hides-the-live-order",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+      "old": "err == nil {\n\t\t\tout, err = replayOrCollide",
+      "new": "err == nil && in.ExpectedVersion < 0 {\n\t\t\tout, err = replayOrCollide",
+      "test": "internal/modules/procurement/internal/quote ^TestALiveAcceptanceIsReportedBeforeTheChangedRequest$",
+      "why": "Accept returns the publication conflict instead of the existing order; the RFQ_CHECKOUT_ALREADY_ACTIVE assertion fails."
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "procurement"."seller_response_versions" ADD CONSTRAINT "seller_response_versions_handling_days_check" CHECK ((handling_days >= 1) AND (handling_days <= 30)), DROP COLUMN "lead_time_days", ADD COLUMN "handling_days" integer NOT NULL;

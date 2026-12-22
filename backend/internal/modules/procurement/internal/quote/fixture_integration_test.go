@@ -43,6 +43,8 @@ type fixture struct {
 	publication uuid.UUID
 	hash        string
 	bus         *events.Bus
+	shipTo      uuid.UUID
+	revisionNo  int32
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -69,32 +71,41 @@ func (f *fixture) adopt(buyerID int64) {
 	q := store.New(f.d.Conn(ctx))
 	must(f.t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &buyerID, Now: start}))
 	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyerID, RequestID: f.request, Now: start}))
-	f.insertRevision(1, nil)
+	f.shipTo, f.revisionNo = f.newShipTo("秘密路一段99號"), 1
+	f.insertRevision(nil, func(*store.InsertRevisionParams) {})
 	f.exec(`UPDATE procurement.requests SET status = 'REQUIREMENT_READY' WHERE id = $1`, f.request)
 	f.publication, f.hash = f.publish()
 }
 
-func (f *fixture) insertRevision(no int32, parent *uuid.UUID) {
+func (f *fixture) newShipTo(line1 string) uuid.UUID {
 	f.t.Helper()
 	ctx := context.Background()
 	owner := f.buyer
 	shipTo := uuid.NewV7()
 	if n, err := store.New(f.d.Conn(ctx)).InsertShipTo(ctx, store.InsertShipToParams{
-		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號",
+		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: line1,
 		Now: start, RequestID: f.request, BuyerID: &owner,
 	}); err != nil || n != 1 {
 		f.t.Fatalf("InsertShipTo n=%d err=%v", n, err)
 	}
+	return shipTo
+}
+
+func (f *fixture) insertRevision(parent *uuid.UUID, edit func(*store.InsertRevisionParams)) {
+	f.t.Helper()
+	ctx := context.Background()
+	owner, shipTo := f.buyer, f.shipTo
 	p := store.InsertRevisionParams{
-		ID: f.revision, RevisionNo: no, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo,
+		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo,
 		Now: start, RequestID: f.request, BuyerID: &owner,
 	}
+	edit(&p)
 	if n, err := store.New(f.d.Conn(ctx)).InsertRevision(ctx, p); err != nil || n != 1 {
 		f.t.Fatalf("InsertRevision n=%d err=%v", n, err)
 	}
 }
 
-func (f *fixture) revise() {
+func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	f.t.Helper()
 	ctx := context.Background()
 	owner := f.buyer
@@ -103,8 +114,8 @@ func (f *fixture) revise() {
 	}
 	parent := f.revision
 	f.revision = uuid.NewV7()
-	f.insertRevision(2, &parent)
-	f.exec(`UPDATE procurement.request_revisions SET quantity = 5 WHERE id = $1`, f.revision)
+	f.revisionNo++
+	f.insertRevision(&parent, edit)
 }
 
 func (f *fixture) publish() (uuid.UUID, string) {
@@ -197,8 +208,8 @@ func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID in
 		f.exec(`INSERT INTO procurement.seller_response_versions (
 				id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit,
 				offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
-				valid_until, publication_version, client_request_id, submitted_at, created_at)
-			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4::text::numeric, 'KG', $5::text::numeric, $11, '', 'TWD', $6::bigint, 10, 5, 'TAX_EXCLUDED', $7::bigint, $8, 1, $9, $10, $10)`,
+				handling_days, valid_until, publication_version, client_request_id, submitted_at, created_at)
+			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4::text::numeric, 'KG', $5::text::numeric, $11, '', 'TWD', $6::bigint, 10, 5, 'TAX_EXCLUDED', $7::bigint, 3, $8, 1, $9, $10, $10)`,
 			uuid.NewV7(), id, int32(i+1), v.unitBasis, v.quantity, v.goods, v.goods+15, v.validUntil, uuid.NewV7(), v.submitted, v.unit)
 	}
 	f.exec(`UPDATE procurement.seller_responses SET latest_version = $2 WHERE id = $1`, id, int32(len(versions)))

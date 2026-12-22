@@ -102,7 +102,7 @@ describe("比較清單讀取", () => {
 				totalAmount: "18900",
 				specNote: "抽驗三箱",
 				taxInclusionBasis: "TAX_EXCLUDED",
-				leadTimeDays: "",
+				handlingDays: "",
 			},
 			acceptability: "ACCEPTABLE",
 		});
@@ -113,6 +113,16 @@ describe("比較清單讀取", () => {
 			requestId: REQUEST_ID,
 			publicationId: PUBLICATION_ID,
 		});
+	});
+
+	it("需求已變更的回價轉成不可接受的狀態，不退回「不符合接受資格」", async () => {
+		const row = protoRow();
+		row.acceptability = QuoteAcceptability.REQUEST_CHANGED;
+		const { result } = await mountLoaded([row]);
+		const list = result.current.list;
+		expect(list.status).toBe("success");
+		if (list.status !== "success") return;
+		expect(list.responses[0].acceptability).toBe("REQUEST_CHANGED");
 	});
 
 	it("沒有發布編號時不發請求，回「目前沒有可比較的詢價」", async () => {

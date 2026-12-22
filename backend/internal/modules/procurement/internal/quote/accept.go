@@ -68,6 +68,19 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 		if in.ExpectedSellerFacingHash != sellerHash {
 			return VersionConflict("the seller quoted against a different publication", TargetPublication)
 		}
+		if _, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID}); err == nil {
+			out, err = replayOrCollide(ctx, q, in)
+			return err
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("quote：讀取進行中的成交：%w", err)
+		}
+		changed, err := lockAndCompareRequest(ctx, q, in, pub.ApprovalID)
+		if err != nil {
+			return err
+		}
+		if changed {
+			return VersionConflict("the request changed after it was published", TargetPublication)
+		}
 		qt, err := QuoteOf(version)
 		if err != nil {
 			return err
@@ -86,10 +99,8 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 			return fmt.Errorf("quote：寫入接受單：%w", err)
 		}
 		if n == 0 {
-			if out, found, err = replay(ctx, q, in); err != nil || found {
-				return err
-			}
-			return liveCollision(ctx, q, in)
+			out, err = replayOrCollide(ctx, q, in)
+			return err
 		}
 		jobID, err := s.Jobs.EnqueueJob(ctx, OrderProvisioningArgs{AcceptanceID: acceptance.ID}, &river.InsertOpts{MaxAttempts: OrderMaxAttempts})
 		if err != nil {
@@ -107,6 +118,33 @@ func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, 
 	return out, err
 }
 
+func lockAndCompareRequest(ctx context.Context, q *store.Queries, in AcceptInput, approvalID uuid.UUID) (bool, error) {
+	approval, published, err := publishedRequest(ctx, q, in.BuyerID, in.RequestID, approvalID)
+	if err != nil {
+		return false, err
+	}
+	current, err := lockCurrentRevision(ctx, q, in)
+	if err != nil {
+		return false, err
+	}
+	return rfq.RequestChanged(approval, published, current)
+}
+
+const lockRevisionAttempts = 2
+
+func lockCurrentRevision(ctx context.Context, q *store.Queries, in AcceptInput) (*store.ProcurementRequestRevision, error) {
+	for range lockRevisionAttempts {
+		active, err := q.LockActiveRevision(ctx, store.LockActiveRevisionParams{RequestID: in.RequestID, BuyerID: &in.BuyerID})
+		if err == nil {
+			return &active, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("quote：鎖現行版本：%w", err)
+		}
+	}
+	return nil, nil
+}
+
 func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Acceptance, bool, error) {
 	a, err := q.GetAcceptanceByClientRequest(ctx, store.GetAcceptanceByClientRequestParams{BuyerID: &in.BuyerID, ClientRequestID: in.ClientRequestID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -122,6 +160,14 @@ func replay(ctx context.Context, q *store.Queries, in AcceptInput) (model.Accept
 		ID: a.ID, SellerResponseID: a.SellerResponseID, Version: a.SellerResponseVersion, Currency: a.Currency, AcceptedDealPrice: a.AcceptedDealPrice, AcceptedAt: a.AcceptedAt,
 		Provisioning: a.OrderProvisioningState, OrderNo: a.OrderNo, PaymentDeadline: a.PaymentDeadline, Replayed: true,
 	}, true, nil
+}
+
+func replayOrCollide(ctx context.Context, q *store.Queries, in AcceptInput) (model.Acceptance, error) {
+	out, found, err := replay(ctx, q, in)
+	if err != nil || found {
+		return out, err
+	}
+	return model.Acceptance{}, liveCollision(ctx, q, in)
 }
 
 func liveCollision(ctx context.Context, q *store.Queries, in AcceptInput) error {

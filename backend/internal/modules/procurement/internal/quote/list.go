@@ -54,6 +54,18 @@ func DecodeToken(kind, raw string) (Token, bool) {
 	return t, true
 }
 
+func publishedRequest(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
+	approval, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &buyerID})
+	if err != nil {
+		return store.ProcurementRfqPublicationApproval{}, store.ProcurementRequestRevision{}, fmt.Errorf("quote：讀取核准 %s：%w", approvalID, err)
+	}
+	rev, err := q.GetRevision(ctx, store.GetRevisionParams{ID: approval.RequestRevisionID, RequestID: requestID, BuyerID: &buyerID})
+	if err != nil {
+		return store.ProcurementRfqPublicationApproval{}, store.ProcurementRequestRevision{}, fmt.Errorf("quote：讀取核准 %s 的需求版本：%w", approvalID, err)
+	}
+	return approval, rev, nil
+}
+
 func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePage, error) {
 	pageSize := in.PageSize
 	switch {
@@ -84,13 +96,20 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 		if err != nil {
 			return fmt.Errorf("quote：讀取發布：%w", err)
 		}
-		approval, err := q.GetApproval(ctx, store.GetApprovalParams{ID: pub.ApprovalID, RequestID: in.RequestID, BuyerID: &buyer})
+		approval, rev, err := publishedRequest(ctx, q, buyer, in.RequestID, pub.ApprovalID)
 		if err != nil {
-			return fmt.Errorf("quote：讀取發布 %s 的核准：%w", pub.ID, err)
+			return err
 		}
-		rev, err := q.GetRevision(ctx, store.GetRevisionParams{ID: approval.RequestRevisionID, RequestID: in.RequestID, BuyerID: &buyer})
+		var current *store.ProcurementRequestRevision
+		switch active, err := q.GetActiveRevision(ctx, store.GetActiveRevisionParams{RequestID: in.RequestID, BuyerID: &buyer}); {
+		case err == nil:
+			current = &active
+		case !errors.Is(err, pgx.ErrNoRows):
+			return fmt.Errorf("quote：讀取現行版本：%w", err)
+		}
+		changed, err := rfq.RequestChanged(approval, rev, current)
 		if err != nil {
-			return fmt.Errorf("quote：讀取核准 %s 的需求版本：%w", approval.ID, err)
+			return err
 		}
 		basisQty, basisUnit := int32(0), ""
 		if rev.Unit != nil {
@@ -124,7 +143,7 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 				ID: resp.ID, Version: v.Version, Status: status, PayloadHash: hash, SubmittedAt: v.SubmittedAt, StoreID: resp.StoreID, Quote: qt,
 				OutsideBuyerRequestedRange: OutsideRange(approval.RangeLowerAmount, approval.RangeUpperAmount, basisQty, basisUnit, v),
 				Shortlisted:                r.Shortlisted,
-				Acceptability:              Acceptability(status, resp.WriteClosedAt != nil, liveErr == nil),
+				Acceptability:              Acceptability(status, changed, resp.WriteClosedAt != nil, liveErr == nil),
 			})
 		}
 		if more {

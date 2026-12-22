@@ -87,7 +87,7 @@ function response(
 			taxAmount: "900",
 			taxInclusionBasis: "TAX_EXCLUDED",
 			totalAmount: "18900",
-			leadTimeDays: "3",
+			handlingDays: "3",
 			promisedDeliveryAt: "2026-09-20T02:00:00Z",
 			validUntil: "2026-09-18T02:00:00Z",
 			termsNote: "需自備棧板",
@@ -215,6 +215,27 @@ describe("比較清單", () => {
 		const buttons = acceptRowButtons();
 		expect(buttons[0].hasAttribute("disabled")).toBe(false);
 		expect(buttons[1].hasAttribute("disabled")).toBe(true);
+	});
+
+	it("需求已變更的版本顯示原因且按不下接受", () => {
+		renderPanel({
+			responses: [response({ acceptability: "REQUEST_CHANGED" })],
+		});
+		expect(screen.getByText("需求已變更")).toBeTruthy();
+		expect(acceptRowButtons()[0].hasAttribute("disabled")).toBe(true);
+	});
+
+	it("處理天數在列表與明細都顯示為工作天", () => {
+		renderPanel({ responses: [response({}, { handlingDays: "3" })] });
+		const table = screen.getByRole("table");
+		expect(
+			within(table).getByRole("columnheader", { name: "處理天數" }),
+		).toBeTruthy();
+		expect(within(table).getByText("3 個工作天")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "查看明細" }));
+		expect(screen.getAllByText("處理天數")).toHaveLength(2);
+		expect(screen.getAllByText("3 個工作天")).toHaveLength(2);
+		expect(screen.queryByText("交期")).toBeNull();
 	});
 
 	it("不顯示任何自算的每單位價", () => {

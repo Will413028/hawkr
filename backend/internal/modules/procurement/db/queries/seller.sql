@@ -47,6 +47,9 @@ SELECT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances WHERE request_i
 -- name: ListActiveAcceptanceRequests :many
 SELECT DISTINCT request_id FROM procurement.buyer_quote_acceptances WHERE request_id = ANY(@request_ids::uuid[]) AND state = 'ACTIVE';
 
+-- name: ListActiveRevisions :many
+SELECT * FROM procurement.request_revisions WHERE request_id = ANY(@request_ids::uuid[]) AND status = 'ACTIVE';
+
 -- name: GetSellerDraft :one
 SELECT * FROM procurement.seller_response_drafts WHERE seller_response_id = @seller_response_id;
 
@@ -68,11 +71,11 @@ SELECT * FROM procurement.seller_response_versions WHERE seller_response_id = @s
 -- name: InsertSellerResponseVersion :one
 INSERT INTO procurement.seller_response_versions (
     id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit,
-    conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, lead_time_days,
+    conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
     promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
 VALUES (
     @id, @seller_response_id, @version, @response_type, @spec_note, @unit_basis_quantity, @unit_basis_unit, @offered_quantity, @offered_quantity_unit,
-    @conversion_basis, @currency, @goods_amount, @shipping_amount, @tax_amount, @tax_inclusion_basis, @total_amount, @lead_time_days,
+    @conversion_basis, @currency, @goods_amount, @shipping_amount, @tax_amount, @tax_inclusion_basis, @total_amount, @handling_days,
     @promised_delivery_at, @valid_until, @terms_note, @deviation_disclosure, @publication_version, @client_request_id, @now, @now)
 RETURNING *;
 

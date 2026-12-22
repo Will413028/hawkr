@@ -592,9 +592,9 @@ func TestSellerResponseVersionAllowsEmptyConversionBasis(t *testing.T) {
 			INSERT INTO procurement.seller_response_versions (
 				id, seller_response_id, version, response_type, spec_note,
 				unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency,
-				goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, valid_until,
+				goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, valid_until,
 				publication_version, client_request_id, submitted_at, created_at)
-			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', 1, '件', 1, '件', $4, 'TWD', 100, 0, 0, 'TAX_INCLUDED', 100, $5, 1, $6, $5, $5)`,
+			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', 1, '件', 1, '件', $4, 'TWD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $5, 1, $6, $5, $5)`,
 			id(), c.sellerResponse, version, basis, epoch, id())
 		return err
 	}
@@ -704,9 +704,9 @@ func TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget(t *te
 		INSERT INTO procurement.seller_response_versions (
 			id, seller_response_id, version, response_type, spec_note,
 			unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency,
-			goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, valid_until,
+			goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, valid_until,
 			publication_version, client_request_id, submitted_at, created_at)
-		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, '件', 1, '件', '', 'USD', 100, 0, 0, 'TAX_INCLUDED', 100, $3, 1, $4, $3, $3)`,
+		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, '件', 1, '件', '', 'USD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $3, 1, $4, $3, $3)`,
 		id(), c.sellerResponse, epoch, id())
 	wantConstraint("報價幣別不在幣別表", "seller_response_versions_currency_check", err)
 }

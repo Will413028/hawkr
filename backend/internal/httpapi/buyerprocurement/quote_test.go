@@ -49,11 +49,11 @@ func (f *fakeModule) AcceptSellerQuote(_ context.Context, in procurement.AcceptS
 }
 
 func testQuote() procurement.SellerQuote {
-	lead, day := int32(3), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	return procurement.SellerQuote{
 		ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖", UnitBasisQuantity: "1.000", UnitBasisUnit: "KG", OfferedQuantity: "3.000", OfferedQuantityUnit: "KG",
 		ConversionBasis: "x", Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TaxAmount: 50, TaxInclusionBasis: "TAX_EXCLUDED", TotalAmount: 1050,
-		LeadTimeDays: &lead, PromisedDelivery: &day, ValidUntil: day.Add(96 * time.Hour), TermsNote: "月結", DeviationDisclosure: "無",
+		HandlingDays: 3, PromisedDelivery: &day, ValidUntil: day.Add(96 * time.Hour), TermsNote: "月結", DeviationDisclosure: "無",
 	}
 }
 
@@ -170,12 +170,25 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 	}
 	q := first.GetQuote()
 	if q.GetResponseType() != pb.SellerResponseType_SELLER_RESPONSE_TYPE_MANUAL_QUOTE || q.GetTaxInclusionBasis() != pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED ||
-		q.GetUnitBasis().GetQuantity() != "1.000" || q.GetSpecNote() != "規格如圖" || q.GetTotalAmount().GetUnits() != 1050 || q.GetTotalAmount().GetCurrencyCode() != "TWD" || q.GetGoodsAmount().GetUnits() != 900 || q.GetLeadTimeDays() != 3 ||
+		q.GetUnitBasis().GetQuantity() != "1.000" || q.GetSpecNote() != "規格如圖" || q.GetTotalAmount().GetUnits() != 1050 || q.GetTotalAmount().GetCurrencyCode() != "TWD" || q.GetGoodsAmount().GetUnits() != 900 || q.GetHandlingDays() != 3 ||
 		q.GetPromisedDeliveryTime() == nil || q.GetValidUntilTime() == nil || q.GetTermsNote() != "月結" || q.GetDeviationDisclosure() != "無" {
 		t.Fatalf("報價 = %+v", q)
 	}
 	if second.GetStore() != nil || second.GetStatus() != pb.SellerResponseStatus_SELLER_RESPONSE_STATUS_WITHDRAWN || second.GetAcceptability() != pb.QuoteAcceptability_QUOTE_ACCEPTABILITY_WITHDRAWN {
 		t.Fatalf("沒公開過的店不設 store；第二筆 = %+v", second)
+	}
+}
+
+func TestListSellerResponsesMapsARequestThatChanged(t *testing.T) {
+	m := &fakeModule{}
+	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: uuid.NewV7(), Version: 1, Status: procurement.ResponseActive, StoreID: 7, Quote: testQuote(), Acceptability: procurement.AcceptabilityRequestChanged}}}
+	c := setup(t, m)
+	res, err := c.ListSellerResponses(t.Context(), as(connect.NewRequest(&pb.ListSellerResponsesRequest{RequestId: goodID, PublicationId: goodID}), accountID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Msg.GetSellerResponses()[0].GetAcceptability(); got != pb.QuoteAcceptability_QUOTE_ACCEPTABILITY_REQUEST_CHANGED {
+		t.Fatalf("可否接受 = %v", got)
 	}
 }
 

@@ -85,7 +85,7 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 		OfferedQuantity: q.GetOfferedQuantity(), OfferedQuantityUnit: q.GetOfferedQuantityUnit(), ConversionBasis: q.GetConversionBasis(),
 		Currency: currency, GoodsAmount: goods, ShippingAmount: shipping, TaxAmount: tax,
 		TaxInclusionBasis: codeOf(q.GetTaxInclusionBasis().String(), "TAX_INCLUSION_BASIS_", q.GetTaxInclusionBasis() == pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_UNSPECIFIED),
-		TotalAmount:       total, LeadTimeDays: q.LeadTimeDays, PromisedDelivery: promised, ValidUntil: validUntil,
+		TotalAmount:       total, HandlingDays: q.HandlingDays, PromisedDelivery: promised, ValidUntil: validUntil,
 		TermsNote: q.GetTermsNote(), DeviationDisclosure: q.GetDeviationDisclosure(),
 	}, nil
 }
@@ -93,7 +93,7 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 func quoteInputToProto(q procurement.SellerQuoteInput) (*pb.SellerQuote, error) {
 	out := &pb.SellerQuote{
 		SpecNote: q.SpecNote, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit, ConversionBasis: q.ConversionBasis,
-		LeadTimeDays: q.LeadTimeDays, TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
+		HandlingDays: q.HandlingDays, TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	}
 	if q.Currency != "" {
 		amounts := rpc.NewAmounts(q.Currency)

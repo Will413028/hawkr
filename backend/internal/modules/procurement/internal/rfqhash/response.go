@@ -17,7 +17,7 @@ type SellerResponseInput struct {
 	TaxAmount           int64
 	TaxInclusionBasis   string
 	TotalAmount         int64
-	LeadTimeDays        *int32
+	HandlingDays        int32
 	PromisedDelivery    *time.Time
 	ValidUntil          time.Time
 	TermsNote           string
@@ -31,7 +31,7 @@ func SellerResponse(in SellerResponseInput) (string, error) {
 			SchemaVersion: in.SchemaVersion, ResponseType: in.ResponseType, SpecNote: in.SpecNote,
 			UnitBasisQuantity: in.UnitBasisQuantity, UnitBasisUnit: in.UnitBasisUnit, OfferedQuantity: in.OfferedQuantity, OfferedQuantityUnit: in.OfferedQuantityUnit,
 			ConversionBasis: in.ConversionBasis, Currency: in.Currency, GoodsAmount: in.GoodsAmount, ShippingAmount: in.ShippingAmount, TaxAmount: in.TaxAmount,
-			TaxInclusionBasis: in.TaxInclusionBasis, TotalAmount: in.TotalAmount, LeadTimeDays: in.LeadTimeDays, PromisedDelivery: instant(in.PromisedDelivery),
+			TaxInclusionBasis: in.TaxInclusionBasis, TotalAmount: in.TotalAmount, HandlingDays: in.HandlingDays, PromisedDelivery: instant(in.PromisedDelivery),
 			ValidUntil: in.ValidUntil.UTC().Format(time.RFC3339Nano), TermsNote: in.TermsNote, DeviationDisclosure: in.DeviationDisclosure,
 		})
 	default:
@@ -62,7 +62,7 @@ type responseV2 struct {
 	TaxAmount           int64   `json:"taxAmount"`
 	TaxInclusionBasis   string  `json:"taxInclusionBasis"`
 	TotalAmount         int64   `json:"totalAmount"`
-	LeadTimeDays        *int32  `json:"leadTimeDays"`
+	HandlingDays        int32   `json:"handlingDays"`
 	PromisedDelivery    *string `json:"promisedDelivery"`
 	ValidUntil          string  `json:"validUntil"`
 	TermsNote           string  `json:"termsNote"`

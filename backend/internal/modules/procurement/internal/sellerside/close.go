@@ -49,7 +49,7 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 			return nil
 		}
 		now := s.Now()
-		if err := checkWritable(ctx, q, resp, v, now); err != nil {
+		if err := checkWithdrawable(ctx, q, resp, v, now); err != nil {
 			return err
 		}
 		if resp.LatestVersion != expected {

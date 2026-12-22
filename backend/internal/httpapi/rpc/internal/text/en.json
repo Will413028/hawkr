@@ -186,6 +186,9 @@
     "RFQ_REQUESTER_DELETED": {
       "message": "The buyer who sent this quote request has deleted their account, so it no longer accepts quotes."
     },
+    "RFQ_REQUEST_CHANGED": {
+      "message": "The request behind this quote request has changed, so this action is not available right now."
+    },
     "RFQ_RESPONSE_DEADLINE_PASSED": {
       "message": "The deadline to respond to this quote request has passed."
     },

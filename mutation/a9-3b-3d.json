@@ -4,8 +4,8 @@
       "id": "accept-live-lock-not-classified",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "return liveCollision(ctx, q, in)",
-      "new": "return nil",
+      "old": "return model.Acceptance{}, liveCollision(ctx, q, in)",
+      "new": "return model.Acceptance{}, nil",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptLiveLockCollisionReportsTheCheckoutAndItsOrder$",
       "why": "A collision with the live lock no longer reports RFQ_CHECKOUT_ALREADY_ACTIVE (and the orderNo), so the second acceptance silently returns an empty result."
     },

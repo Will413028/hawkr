@@ -2704,10 +2704,8 @@
 		"（只填數字）": 1
 	},
 	"features/procurement-assistant/BuyerQuoteComparison.tsx": {
-		"${} 天": 1,
 		"${}｜店鋪代碼 ${}": 1,
 		"${}｜送出於 ${}": 1,
-		"交期": 3,
 		"付款期限": 1,
 		"供貨量": 4,
 		"再想一下": 1,

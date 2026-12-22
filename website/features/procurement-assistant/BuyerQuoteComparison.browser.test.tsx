@@ -56,7 +56,7 @@ function response(
 			taxAmount: "900",
 			taxInclusionBasis: "TAX_EXCLUDED",
 			totalAmount: "18900",
-			leadTimeDays: "3",
+			handlingDays: "3",
 			promisedDeliveryAt: "2026-09-20T02:00:00Z",
 			validUntil: "2026-09-18T02:00:00Z",
 			termsNote: "需自備棧板",
@@ -91,7 +91,7 @@ const externalVendorCatty = response(
 		taxAmount: "0",
 		taxInclusionBasis: "TAX_INCLUDED",
 		totalAmount: "13400",
-		leadTimeDays: "5",
+		handlingDays: "5",
 		deviationDisclosure: "採收量受天候影響，可能短交一成",
 	},
 );

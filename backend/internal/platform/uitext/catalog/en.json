@@ -498,6 +498,9 @@
     "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_INELIGIBLE": {
       "message": "Not eligible to be accepted"
     },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED": {
+      "message": "Request changed"
+    },
     "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED": {
       "message": "Replaced by a newer version"
     },

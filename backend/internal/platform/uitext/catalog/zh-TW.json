@@ -1271,6 +1271,10 @@
       "message": "不符合接受資格",
       "description": "不符合接受條件（例如這張需求已成交）。"
     },
+    "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_REQUEST_CHANGED": {
+      "message": "需求已變更",
+      "description": "QuoteAcceptability 是買家能不能接受一份回價。（值 QUOTE_ACCEPTABILITY_REQUEST_CHANGED）"
+    },
     "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED": {
       "message": "已被新版本取代",
       "description": "QuoteAcceptability 是買家能不能接受一份回價。（值 QUOTE_ACCEPTABILITY_SUPERSEDED）"

@@ -458,6 +458,7 @@
       "QUOTE_ACCEPTABILITY_ACCEPTABLE": "Can be accepted",
       "QUOTE_ACCEPTABILITY_EXPIRED": "Past its validity period",
       "QUOTE_ACCEPTABILITY_INELIGIBLE": "Not eligible to be accepted",
+      "QUOTE_ACCEPTABILITY_REQUEST_CHANGED": "Request changed",
       "QUOTE_ACCEPTABILITY_SUPERSEDED": "Replaced by a newer version",
       "QUOTE_ACCEPTABILITY_WITHDRAWN": "Withdrawn by the seller"
     },

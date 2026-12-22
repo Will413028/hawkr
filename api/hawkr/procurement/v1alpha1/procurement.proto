@@ -143,8 +143,8 @@ service BuyerProcurementAppService {
 // 只能看到發給自己的詢價，也只能處理自己的回價；其他的一律回 not_found（包含詢價的買家已刪除：被邀請的店照常讀得到）。
 //
 // 寫入（UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
-// reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE（多個同時成立時的順序見模組規格）。
-// 讀取不受影響。DeclineRfqPublication 不受這些條件限制。
+// reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE、RFQ_REQUEST_CHANGED（多個同時成立時的順序見模組規格）。
+// 讀取不受影響。RFQ_REQUEST_CHANGED 不擋 WithdrawSellerResponse；DeclineRfqPublication 不受這些條件限制。
 service SellerProcurementAppService {
   // ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
   rpc ListSellerPublications(ListSellerPublicationsRequest) returns (ListSellerPublicationsResponse) {
@@ -368,6 +368,7 @@ enum WriteClosedReason {
   WRITE_CLOSED_REASON_REQUESTER_DELETED = 2;
   WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE = 3;
   WRITE_CLOSED_REASON_DEADLINE_PASSED = 4;
+  WRITE_CLOSED_REASON_REQUEST_CHANGED = 5;
 }
 
 // QuoteAcceptability 是買家能不能接受一份回價。
@@ -380,6 +381,7 @@ enum QuoteAcceptability {
   QUOTE_ACCEPTABILITY_SUPERSEDED = 4;
   // 不符合接受條件（例如這張需求已成交）。
   QUOTE_ACCEPTABILITY_INELIGIBLE = 5;
+  QUOTE_ACCEPTABILITY_REQUEST_CHANGED = 6;
 }
 
 // OrderProvisioningState 是接受報價之後建立訂單的進度。
@@ -932,8 +934,7 @@ message SellerQuote {
   TaxInclusionBasis tax_inclusion_basis = 10;
   // 伺服器驗證等於 goods_amount + shipping_amount + tax_amount，不符回 INVALID_ARGUMENT。
   google.type.Money total_amount = 11;
-  // 未填表示不承諾交期；0 是當天出貨。
-  optional int32 lead_time_days = 12;
+  optional int32 handling_days = 12;
   google.protobuf.Timestamp promised_delivery_time = 13;
   google.protobuf.Timestamp valid_until_time = 14;
   string terms_note = 15;

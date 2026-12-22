@@ -513,6 +513,14 @@ func ReasonRfqRequesterDeleted(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "發出這筆詢價的買家已刪除帳號，這筆詢價不再收報價。", Locale: uitext.ZhTW}
 }
 
+func ReasonRfqRequestChanged(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The request behind this quote request has changed, so this action is not available right now.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆詢價的需求內容已變更，目前不能操作。", Locale: uitext.ZhTW}
+}
+
 func ReasonRfqResponseDeadlinePassed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -735,6 +743,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRfqDeclinedBySeller(l), true
 	case "RFQ_REQUESTER_DELETED":
 		return ReasonRfqRequesterDeleted(l), true
+	case "RFQ_REQUEST_CHANGED":
+		return ReasonRfqRequestChanged(l), true
 	case "RFQ_RESPONSE_DEADLINE_PASSED":
 		return ReasonRfqResponseDeadlinePassed(l), true
 	case "RFQ_RESPONSE_EXPIRED":

@@ -63,7 +63,7 @@ func VersionStatus(version, latest int32, withdrawn *int32, validUntil, now time
 	}
 }
 
-func Acceptability(status string, writeClosed, requestHasLiveAcceptance bool) string {
+func Acceptability(status string, requestChanged, writeClosed, requestHasLiveAcceptance bool) string {
 	switch status {
 	case model.ResponseWithdrawn:
 		return model.AcceptabilityWithdrawn
@@ -74,6 +74,9 @@ func Acceptability(status string, writeClosed, requestHasLiveAcceptance bool) st
 	}
 	if writeClosed || requestHasLiveAcceptance {
 		return model.AcceptabilityIneligible
+	}
+	if requestChanged {
+		return model.AcceptabilityRequestChanged
 	}
 	return model.AcceptabilityAcceptable
 }
@@ -135,7 +138,7 @@ func QuoteOf(v store.ProcurementSellerResponseVersion) (model.SellerQuote, error
 		ResponseType: v.ResponseType, SpecNote: v.SpecNote,
 		UnitBasisQuantity: unitBasis, UnitBasisUnit: v.UnitBasisUnit, OfferedQuantity: offered, OfferedQuantityUnit: v.OfferedQuantityUnit,
 		ConversionBasis: v.ConversionBasis, Currency: v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TaxAmount: v.TaxAmount,
-		TaxInclusionBasis: v.TaxInclusionBasis, TotalAmount: v.TotalAmount, LeadTimeDays: v.LeadTimeDays, PromisedDelivery: v.PromisedDeliveryAt,
+		TaxInclusionBasis: v.TaxInclusionBasis, TotalAmount: v.TotalAmount, HandlingDays: v.HandlingDays, PromisedDelivery: v.PromisedDeliveryAt,
 		ValidUntil: v.ValidUntil, TermsNote: v.TermsNote, DeviationDisclosure: v.DeviationDisclosure,
 	}, nil
 }
@@ -145,7 +148,7 @@ func PayloadHash(q model.SellerQuote) (string, error) {
 		SchemaVersion: rfqhash.SchemaV2, ResponseType: q.ResponseType, SpecNote: q.SpecNote,
 		UnitBasisQuantity: q.UnitBasisQuantity, UnitBasisUnit: q.UnitBasisUnit, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit,
 		ConversionBasis: q.ConversionBasis, Currency: q.Currency, GoodsAmount: q.GoodsAmount, ShippingAmount: q.ShippingAmount, TaxAmount: q.TaxAmount,
-		TaxInclusionBasis: q.TaxInclusionBasis, TotalAmount: q.TotalAmount, LeadTimeDays: q.LeadTimeDays, PromisedDelivery: q.PromisedDelivery,
+		TaxInclusionBasis: q.TaxInclusionBasis, TotalAmount: q.TotalAmount, HandlingDays: q.HandlingDays, PromisedDelivery: q.PromisedDelivery,
 		ValidUntil: q.ValidUntil, TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	})
 }

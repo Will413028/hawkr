@@ -71,14 +71,22 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 		for _, id := range activeIDs {
 			activeAcceptance[id] = true
 		}
+		current, err := currentRevisions(ctx, q, requestIDs)
+		if err != nil {
+			return err
+		}
 		now := s.Now()
 		for _, r := range rows {
 			v, err := newView(r.ProcurementRfqPublication, r.ProcurementRfqPublicationApproval, r.ProcurementRequestRevision)
 			if err != nil {
 				return err
 			}
+			changed, err := v.requestChanged(current)
+			if err != nil {
+				return err
+			}
 			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload}
-			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID]}
+			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
 			if st, ok := byPublication[v.pub.ID]; ok {
 				facts.Declined = st.WriteClosedAt != nil
 				item.HasDraft = st.HasDraft
@@ -118,7 +126,15 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", v.pub.RequestID, err)
 		}
-		facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active}
+		current, err := currentRevisions(ctx, q, []uuid.UUID{v.pub.RequestID})
+		if err != nil {
+			return err
+		}
+		changed, err := v.requestChanged(current)
+		if err != nil {
+			return err
+		}
+		facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active, RequestChanged: changed}
 		resp, err := q.GetSellerResponse(ctx, store.GetSellerResponseParams{PublicationID: publicationID, StoreID: storeID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			out.WriteClosedReason = facts.cause()
