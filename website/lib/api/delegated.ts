@@ -76,7 +76,7 @@ export async function delegatedFetch<T = unknown>(
 ): Promise<ApiEnvelope<T>> {
 	if (typeof window === "undefined") {
 		throw new Error(
-			"delegatedFetch 只能在瀏覽器使用：代行工作階段取自分頁網址",
+			"delegatedFetch runs only in the browser: the session id comes from the page URL",
 		);
 	}
 	const method = (opts.method ?? "GET").toUpperCase();
@@ -116,7 +116,7 @@ export async function delegatedFetch<T = unknown>(
 		res.type === "opaqueredirect" ||
 		(res.status >= 300 && res.status < 400)
 	) {
-		throw new ApiClientError("請重新登入", 401, undefined, null);
+		throw new ApiClientError(failure(undefined, 401), 401, undefined, null);
 	}
 
 	const parsed = await parseEnvelope<T>(res);

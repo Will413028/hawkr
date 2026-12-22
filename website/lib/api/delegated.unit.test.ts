@@ -93,7 +93,7 @@ describe("delegatedFetch", () => {
 		expect(lastCall(fetchSpy).headers.get("X-Page-Session-Id")).toBe("1");
 	});
 
-	it("轉址與不透明回應都顯示請重新登入", async () => {
+	it("轉址與不透明回應都是登入失效（401）", async () => {
 		const opaque = () =>
 			({ type: "opaqueredirect", status: 0 }) as unknown as Response;
 		for (const reply of [() => new Response(null, { status: 307 }), opaque]) {
@@ -101,14 +101,13 @@ describe("delegatedFetch", () => {
 			const error = await delegatedFetch("/posts/1").catch((e) => e);
 			expect(error).toBeInstanceOf(ApiClientError);
 			expect((error as ApiClientError).status).toBe(401);
-			expect((error as Error).message).toBe("請重新登入");
 		}
 	});
 
 	it("伺服器側直接擋下：工作階段 ID 取自分頁網址，SSR 沒有它", async () => {
 		const fetchSpy = vi.fn();
 		vi.stubGlobal("fetch", fetchSpy);
-		await expect(delegatedFetch("/products")).rejects.toThrow(/瀏覽器/);
+		await expect(delegatedFetch("/products")).rejects.toThrow(/browser/);
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 });

@@ -4,31 +4,6 @@
   "//direction": "inbound＝請求體欄位（本波正名明文排除）／outbound＝回應欄位（前端照舊名接的風險點）／swagger＝只出現在 @Param/@Success 註解（不再維護）／spec＝OpenAPI 規格的欄位名或參數名（唯一來源）。",
   "//check_b": "規格（backend/api/openapi/openapi.yaml）與 handler 實際輸出的落差。missing_in_spec＝handler 有吐但規格沒寫；missing_in_handler＝規格寫了但 handler 不吐（前端照規格接會拿到 undefined）。",
   "//maintenance": "修好一條就跑 `python3 scripts/gateway-json-contract-check.py --update` 鎖住新低點並 commit；留著不動會讓清單腐化成沒人敢刪的墳場。",
-  "check_a": [
-    {
-      "file": "api/openapi/openapi.yaml",
-      "line_hint": 3335,
-      "key": "sellerAccountId",
-      "direction": "spec",
-      "count": 1,
-      "reason": "規格描述的是現有 wire，與 admin_delegated_audit.go、admin_delegation.go 登記的同名條目同源、理由相同；那邊改名時一起改規格。"
-    },
-    {
-      "file": "gateway/internal/handler/admin_delegated_audit.go",
-      "line_hint": 17,
-      "key": "sellerAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "與同檔案家族的 admin_delegation.go 那條同源：稽核列的 target 物件同樣要同時帶「營運鍵 storeId」與「登入 principal sellerAccountId」。稽核要回答的是「這次代行影響到哪一個人的店」，而賣家換手（store-stint）之後 storeId 不變、sellerAccountId 會變，兩個都留才查得回當時的責任歸屬。改名成 storeId 會讓同一個物件出現兩個同義欄位。"
-    },
-    {
-      "file": "gateway/internal/handler/admin_delegation.go",
-      "line_hint": 28,
-      "key": "sellerAccountId",
-      "direction": "outbound",
-      "count": 1,
-      "reason": "56 號代行營運契約明訂的欄位，語意正確不是漏改：delegated 的 target 同時要帶「營運鍵 storeId」與「登入 principal sellerAccountId」兩個值，前端拿它做 preflight ↔ create ↔ current 三者的逐欄回音比對（九欄對帳其中一欄）。這裡的 sellerAccountId 指的就是 accounts PK，改名成 storeId 會讓同一個物件出現兩個同義欄位、而對帳比的正好是它。"
-    }
-  ],
+  "check_a": [],
   "check_b": []
 }

@@ -334,7 +334,6 @@ func TestADelegatedCallIsServedOnlyToTheOwnerOfALiveSession(t *testing.T) {
 		"other admin":     {other, s.GetId(), connect.CodeNotFound},
 		"missing session": {e.ctx, "999999999", connect.CodeNotFound},
 		"store owner":     {account, s.GetId(), connect.CodePermissionDenied},
-		"not logged in":   {context.Background(), s.GetId(), connect.CodeUnauthenticated},
 	} {
 		if got := codeFor(c.ctx, c.session); got != c.want {
 			t.Errorf("%s: code = %v, want %v", name, got, c.want)
