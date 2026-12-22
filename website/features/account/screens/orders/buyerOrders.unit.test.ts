@@ -212,6 +212,8 @@ describe("order detail states", () => {
 			const shown = (button(name) ?? link(name)) !== null;
 			expect(shown, name).toBe(name === c.action);
 		}
+		if (c.action === "前往付款")
+			expect(link(c.action)?.getAttribute("href")).toMatch(/\/orders\/O7K1$/);
 		expect(screen.queryByText("取消訂單")).toBeNull();
 		expect(screen.queryByText("申請退換貨")).toBeNull();
 	});
