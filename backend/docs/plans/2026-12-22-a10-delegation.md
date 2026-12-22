@@ -23,10 +23,10 @@
 
 | 不變量 | 依賴它的機制 |
 |---|---|
-| 操作者就是該次請求登入的管理員 | `httpapi/delegation` 的 `Authorize`、`delegatedUploader`、`delegatedactor.Actor`、稽核列 |
+| 操作者就是該次請求登入的管理員 | `httpapi/delegation` 的 `Authorize`、`delegatedactor.Actor`、稽核列 |
 | 目標店家只來自工作階段 | `Authorize`、`DelegatedRead`、`DelegatedWrite` |
 | 工作階段 ID 不是秘密，單獨持有不能做任何事 | 網址、log、稽核頁都會出現它 |
-| 有效能力＝角色 ∩ 店家目前的授權 ∩ 開始時的能力 | `effectiveCapabilities`、`AuthorizeDelegated`、排程重驗 |
+| 有效能力＝店家目前的授權 ∩ 開始時的能力；步驟 8 起再取角色的交集 | `effectiveCapabilities`、`AuthorizeDelegated`、排程重驗 |
 | 輪詢不延長閒置期限 | `GetSession`、`TouchDelegation` |
 | 結束只有一個轉移點 | `internal/session` 的 `finish` |
 | 有 `SUCCEEDED` 稽核等於寫入成功 | `delegatedactor.Publish`、`DelegatedWrite` |
@@ -39,76 +39,88 @@
 - 做：附件每一列；規格 `backend/docs/modules/delegation.md`、seller 與 ordering 規格、設計書 56（刪憑證、交接碼與不可代出貨的段落）、CARRYOVER、`openapi.yaml`。
 - 不做：收款帳戶、身分驗證、帳號安全、關店的代行（ADR D5）；退款金額上限與雙人覆核（沒有需求）；`DelegationContext` proto（B8 步驟 9 隨 Java 刪）。
 - 延後（收尾時搬回主清單）：
-  - **專用網域實測**。觸發：取得網域、第一次部署之前。內容：後台與工作區兩個網域放進同一個 Access application，核對 AUD 相同、上傳與寫入都帶到身分、登入過期能辨識、`*.vercel.app` 直連被單體拒絕、`/.well-known/acme-challenge/*` 與 `/.well-known/vercel/*` 公開。不通過時依 ADR「撤銷條件」。
+  - **專用網域實測**。觸發：取得網域、第一次部署之前。內容：後台與工作區兩個網域放進同一個 Access application，核對 AUD 相同、開啟 Access cookie 的 HttpOnly 並核對 SameSite、上傳與寫入都帶到身分、登入過期能辨識、`*.vercel.app` 直連被單體拒絕、`/.well-known/acme-challenge/*` 與 `/.well-known/vercel/*` 公開。不通過時依 ADR「撤銷條件」。
   - 設計文件裡 `social-service` 的殘留字樣（主計畫第 294 行）。觸發：下次修改該文件。
 
-## 請求怎麼走（步驟 2 的設計）
+## 請求怎麼走（步驟 3 的設計）
 
 1. 後台按「開始」，`StartDelegation` 回工作階段，瀏覽器開 `{工作區網域}/adm/{session_id}/products`。
 2. website 伺服器端從 `Cf-Access-Jwt-Assertion` 取管理員身分，轉成 `Authorization: Bearer`；本機改讀 `ADMIN_DEV_TOKEN`，`NODE_ENV=production` 時不讀。沒有身分回 401，畫面提示重新登入。
-3. 瀏覽器的請求帶該分頁網址裡的 session ID；轉接層設為 `X-Delegation-Session`，並刪掉瀏覽器自帶的 `Authorization` 與 cookie。
+3. 瀏覽器以 `X-Page-Session-Id` 帶該分頁網址裡的 session ID；轉接層核對格式後設為 `X-Delegation-Session`，並刪掉瀏覽器自帶的 `Authorization` 與 cookie。
 4. 單體的 `Authorize` 要求登入者是管理員，且 `actor_admin_id` 等於登入者。不符與不存在回同一個錯誤。店主帳號帶這個標頭會被拒絕。
 5. 轉接層檢查 `Origin` 等於工作區網域，沿用 `X-Requested-With` 檢查（Access 的 cookie 會自動帶出，仍要防 CSRF）。
-6. middleware 與每個 `/adm` 轉接路由都檢查網域：設了工作區網域時，公開網域的 `/adm` 回 404，工作區網域的其他頁面也回 404。
+6. 白名單：只有 `Host` 等於工作區網域才提供 `/adm`，正式環境必填該設定，只有開發環境可缺；公開網域、`*.vercel.app` 與預覽網域都回 404。middleware 不涵蓋 `api/` 與 `adm/api/`，這兩處在 route handler 檢查。
+7. 工作區網域除了 `/adm`，只允許 `/_next`、`/api/csp-report` 與 `/api/connect` 的 Public service（商品分類等公開資料）；瀏覽器在這個網域一律用相對路徑呼叫。
+8. Access 會在請求到 website 之前攔下過期的登入，瀏覽器可能只看到轉址。前端把轉址與不透明回應都當成「請重新登入」。
+9. CI 的 e2e 以 production 模式執行：由 Playwright 送假的 `Cf-Access-Jwt-Assertion`，並設定工作區網域，不放寬第 2 點。
 
 ## 步驟
 
 共同驗收（每一步）：`gofmt -l`、`make lint-monolith`、`GOWORK=off go vet -tags integration ./...`、integration 編譯檢查、改動套件的單元測試、`python3 scripts/mutation/run.py --validate mutation/*.json`；改 `api/` 另跑 `buf lint`、`make connect`、`pnpm --filter @hawkr/api gen:api`、`make -C backend uitext` 且生成檔無差異；website、admin 或共用套件有改動時跑該專案 CI 的檢查。每步新增 `mutation/a10-<步驟>.json`。integration、mutation、e2e 只由 CI 跑，結果出來前標「待 CI」。搜尋驗收一律排除 `**/node_modules/**`、`**/gen/**`、`backend/pkg/proto/**`、`**/db/migrations/**`、`backend/docs/**`、`website/docs/**`、`docs/**`。
 
-- [ ] **1. 代行訂單頁改走 `OrderingAppService`，刪 gateway 代行訂單與兩段式稽核**（被擋於：無）
-  - 理由：訂單頁是舊憑證鏈在 gateway 的最後一個使用者，先移走，步驟 2 才能整套刪除。後端方法已在 B8 6c 完成。
-  - 修改：`website/features/delegated-operations/orders/repo.ts` 改用生成 client、`_forward.ts` 加 `OrderingAppService`；後台「結果未確認」的顯示與 `AUDIT_RESULT_PENDING` 刪除；`sql_exporter.yml` 的 `PENDING` 指標；`docker-compose-local.yml` 的 `DELEGATION_*`。
-  - 刪除：`adm/api/orders/**`；附件標 1 的每一列，含 `idempotency_key`、`biz_code`、前後快照欄位。不加新的唯一約束：social 的列鎖與 `PENDING` 檢查已保證只發布一次。
-  - 消費端與驗收搜尋（為 0）：`rg -n 'RecordAuditIntent|ConfirmAuditResult|AUDIT_RESULT_PENDING|pendingAudit' backend api admin website`；`test ! -e 'website/app/(delegated)/adm/api/orders'`。
-  - 不能動：訂單頁的版面與欄位；收件人預設遮罩、按「顯示」才看全文並留紀錄。
-  - 驗收：共同驗收；integration：排程第二次執行不回錯且只有一列稽核。mutation：social 上鎖前後兩道 `PENDING` 檢查一起拿掉要變紅。
-  - 完成後的狀態：Java 建立的訂單在代行頁看不到；系統未上線，可接受。
-- [ ] **2. 管理員身分取代代行憑證**（被擋於：步驟 1；2a–2c 必須連著做，同一次推送）
-  - **2a 單體**：`DelegationAdminService` 加 `GetSession`、`EndSession`（只能結束自己的；結束別人的用 `RevokeSession`）；`ResolveDelegation` 改以 session ID 加管理員 ID 查；標頭改名 `X-Delegation-Session`；`httpapi/rpc/interceptor.go`、`session.go`（`Delegable`）、`httpapi/media/secure_files.go` 的 `delegatedUploader` 都改認管理員；對外拒絕理由帶 `ErrorReason`。
-  - **2b website 與 admin**：照「請求怎麼走」改 `_upstream.ts`、`_forward.ts`、`_csrf.ts`、`middleware.ts`、`next.config.ts`、`lib/config/env.ts`、`lib/connect/transport.ts`、`server/session.ts`、`state/**`、`load-failure.ts`；頁面目錄由 `[storeId]` 改 `[sessionId]`，`lib/navigation/delegated-workspace.ts` 與 `productRoutes.ts` 跟著改；`OperationEndDialog.tsx` 依 D6；admin `start.ts`、`OperationPreflightDialog.tsx` 直接開工作區網址。
-  - **2c 刪除**：`CreateDelegationHandoff`、`RedeemDelegationHandoff`、憑證與交接碼欄位（含 migration）、`adm/enter`、`adm/api/session/**`、`assertDelegatedTarget`、`X-Page-Store-Id` 在代行路徑的使用、代行 cookie、`DELEGATED_RPC_METHOD_ALLOWLIST`（授權由單體宣告表判斷；只留 service 清單，且不含 `DelegationAdminService` 的治理方法，`GetSession`、`EndSession`、`GetSessionSummary` 逐一列出）、gateway 四條工作階段路由、`internal/legacy/delegationservice`、`pkg/delegation`、`reason_label`、`case_reference_required`、`OFFSET` 分頁死參數。
-  - 消費端與驗收搜尋（為 0）：`rg -n -i 'handoff|operation-session|OperationCredential|credential_hash|delegated-operations/current|assertDelegatedTarget|legacy/delegationservice|hk_delegated_operation' backend/internal backend/gateway backend/cmd api admin/src website --glob '*.{go,ts,tsx,proto,sql,yaml}'`；命中與代行無關者在開工時逐一列進派工。
-  - 不能動：期限常數、`finish`、分段上傳的分段語意、代行頁的版面。
-  - 驗收：共同驗收；integration：甲的工作階段由乙使用被拒、店主帳號帶標頭被拒、沒有登入被拒、已結束的 ID 被拒、撤銷角色後立即被拒、`GetSession` 不延長閒置。website 測試：公開網域 `/adm` 是 404、正式環境不讀 `ADMIN_DEV_TOKEN`、瀏覽器自帶的 `Authorization` 被丟掉。mutation 各要變紅：拿掉「登入者等於工作階段管理員」、接受店主身分、`GetSession` 改成會延長、轉接清單放進 `RevokeSession`。
-  - 停止條件：Next.js 的快取設定讓含管理員身分的回應進入共用快取。
-- [ ] **3. session ID 改 UUIDv7**（被擋於：步驟 2；legacy proto 以 `int64` 帶它，刪掉後才能改）
-  - 範圍：delegation、`platform/delegatedactor`、`httpapi/delegation`、`httpapi/social/owner.go`、notification（`internal/registry/governance.go`、`internal/intake/subscribers_governance.go`）、social 的 `scheduled_by_ref`。對外已是字串，契約不變。
-  - 消費端：`rg -n 'SessionID +\*?int64|scheduled_by_ref|ScheduledByRef' backend/internal --type go`。
-  - 驗收：共同驗收；integration：已排程的代行貼文到點仍對得到工作階段。
-- [ ] **4. 代行資格併入角色**（被擋於：步驟 3；兩步都改 delegation schema，不平行）
-  - 刪除：`admin_eligibilities` 表與查詢、`internal/app/delegation_eligibility.go`、`SetAdminEligibility`、`AdminEligible`、`delegation_disabled`。
-  - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`（治理方法改由入口的角色權限把關）、`monolith-development-guidelines.md`、admin 商家頁；`DenialAdminNotAllowlisted` 保留，語意改成「沒有代行權限」，文字同步改。
+- [ ] **1. 代行資格併入角色**（被擋於：無）
+  - 刪除：`admin_eligibilities` 表（新 migration）與查詢、`internal/app/delegation_eligibility.go` 與子命令、`SetAdminEligibility`、`AdminEligible`、`AdminEligibilityChange`、`RevokeReasonDelegationDisabled`、`pkg/delegation/revoke_reason.go` 的對應值。
+  - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`。治理方法不再查資格，由入口宣告的角色權限把關（`httpapi/adminauth`）。`DenialAdminNotAllowlisted` 保留：找不到管理員與沒有權限仍要它，語意與文字改成「沒有代行權限」。同一個 commit 更新 `monolith-development-guidelines.md`、`docs/modules/delegation.md`、模組的 `AGENTS.md` 與 `CARRYOVER.md`。
   - 消費端與驗收搜尋（為 0）：`rg -n 'AdminEligib|DelegationEligib|AdminDelegation\b|admin_eligibilit|delegation-eligib|DelegationDisabled|delegation_disabled' backend admin website mutation`。
-  - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程。
-  - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效；mutation：`StartDelegation` 拿掉權限檢查要變紅。
-- [ ] **5. `UpdateMyStore` 接受代行，店主端同步改接**（被擋於：無；可與步驟 2 平行）
+  - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程；開始代行與撤銷角色以 `ListAdminRolesForShare` 的列鎖串行。
+  - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效。mutation：`StartDelegation` 拿掉權限檢查、排程重驗拿掉權限檢查，各要變紅。
+- [ ] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（被擋於：D7）
+  - 理由：訂單頁是舊憑證鏈在 gateway 的最後一個使用者，先移走，步驟 3 才能整套刪除。
+  - 範圍：附件標 2 的每一列。店面四條現在固定回 503，一起刪，`adm/api/storefront` 的寫入在步驟 6 前由 website 自己回「暫不可用」。工作階段四條路由還用到的 `delegated_capability.go`、`delegated_routes.go`、`delegation_context.go`、`delegation_client.go`、`pkg/delegation` 與 `DELEGATION_GRPC_*` 留到步驟 3。
+  - D7 選 A：刪 `website/features/delegated-operations/orders/**` 與 `adm/api/orders/**`，選單的「訂單」改成既有的空狀態，步驟 8 接上店主的訂單頁。選 B：先交畫面，再把 `repo.ts` 改接 `OrderingAppService`。
+  - 稽核：刪 `idempotency_key`、`biz_code`、前後快照、`PENDING`、`pending_audit_count` 與後台「結果未確認」的顯示；結束對話框只拿掉「未確認」那一列，其餘在步驟 3b。不加新的唯一約束：social 的列鎖與 `PENDING` 檢查已保證只發布一次。`account/delegation.proto` 的稽核 message 與 `numeric-allowlist.txt` 的對應行同步刪。`sql_exporter.yml` 的 delegation collector 整組核對，表名與狀態值已失效的改正，沒有使用者的刪除。
+  - 消費端與驗收搜尋（為 0，另排除 `**/common/delegation.proto`，它在 B8 步驟 9 刪）：`rg -n 'RecordAuditIntent|ConfirmAuditResult|AUDIT_RESULT_PENDING|[pP]ending_?[aA]udit|\bAuditPending\b' backend api admin website`。
+  - 不能動：單體的訂單查詢與收件資料的揭露紀錄；工作階段四條路由。
+  - 驗收：共同驗收；gateway 編譯與測試；integration：排程第二次執行不回錯且只有一列稽核。mutation：一個涵蓋 `schedule.go` 上鎖前後兩道 `PENDING` 檢查的連續區塊，拿掉要變紅。
+- [ ] **3. 管理員身分取代代行憑證**（被擋於：步驟 2；3a–3c 同一次推送，每個 commit 各自可編譯）
+  - **3a 新增**：`DelegationAdminService` 加 `GetSession`、`EndSession`，宣告 `delegation.sessions.create`。兩者只認本人的工作階段，別人的與不存在回同一個錯誤；`GetSession` 回目前有效的能力，且不延長閒置。
+  - **3b 切換並刪舊的入口**：
+    - 單體：查詢條件本身就是 `id` 加 `actor_admin_id`，模組不提供沒有管理員 ID 的版本；標頭改名 `X-Delegation-Session`；`httpapi/rpc/interceptor.go` 改認管理員；刪 `httpapi/session.go` 讓停權店主帶標頭時當訪客的分支。用了別人的 ID 要記安全 log（登入者、session ID、是否屬於他人）。
+    - website：照「請求怎麼走」改 `_upstream.ts`、`_forward.ts`、`_csrf.ts`、`middleware.ts`、`next.config.ts`、`lib/config/env.ts`、`lib/connect/transport.ts`、`lib/api/delegated.ts`、`delegated-runtime.ts`、`server/session.ts`、`state/**`、`load-failure.ts`、`lib/analytics/page-view-privacy.ts`、`adm/unavailable`；頁面目錄由 `[storeId]` 改 `[sessionId]`，ID 當不透明字串，只限字元與長度；`OperationEndDialog.tsx` 依 D6。
+    - admin：`start.ts`、`OperationPreflightDialog.tsx` 直接開工作區網址；`SessionAuditConsole.tsx` 的「履約或財務筆數大於 0 即違規」警示與 proto 的兩個計數欄、`fulfillmentAreaTerms` 字串比對一起刪（畫面先給 Will 看）。
+    - 兩邊的 `lib/sentry/scrub.ts` 加 `cf-access-jwt-assertion`。
+    - 刪除：`CreateDelegationHandoff`、兌換、`adm/enter`、`adm/api/session/**`、`assertDelegatedTarget`、代行 cookie、gateway 工作階段路由與留下的檔案、`internal/legacy/delegationservice`、`pkg/delegation`；代行的機敏上傳（`adm/api/media/secure_uploads/**`、`DelegatedChunkRoute`、`DelegatedPreviewRoute`、`delegatedUploader`，`BeginSecureUpload` 改列不可代行）：只有證件與申訴在用，代行畫面沒有呼叫。
+    - 轉接清單：資源 service 只列 service，授權由單體宣告表判斷；`DelegationAdminService` 只轉發 `GetSession`、`EndSession`、`GetSessionSummary`。
+  - **3c 刪欄位**：憑證與交接碼欄位、`reason_label`、`case_reference_required`、`OFFSET` 分頁死參數。
+  - 消費端與驗收搜尋（為 0；另排除凍結的 CodeMeta 生成檔；所有排除寫在最後，否則會被前面的 `--glob` 蓋過）：`rg -n 'HandoffCode|DelegationHandoff|RedeemHandoff|handoff_code|handoff_expires|handoff/redeem|adm/enter|X-HK-Operation-Session|OperationCredential|credential_hash|assertDelegatedTarget|legacy/delegationservice|hk_delegated_operation|secure_uploads' backend/internal backend/gateway backend/cmd api admin/src website`；`secure_uploads` 的店主路徑列為允許剩餘。
+  - 既有 mutation 要改寫或刪除並寫明由誰接手：`b1-3c3`、`b4-6`、`b4-6b2a4ab`、`b4-6b2a4c`、`b4-6b2b`、`b4-6b2f`。
+  - 文件：`api-design-guidelines-connect.md`、`social.md`、`catalog.md`、`media.md`、`delegation.md`、模組 `AGENTS.md`、設計書 56。規格寫明代行與後台共用同一個管理員限流額度。
+  - 不能動：期限常數、`finish`、店主的機敏上傳、代行頁的版面。
+  - 驗收：共同驗收；integration：甲的工作階段由乙讀取、使用、結束都被拒，店主帳號帶標頭被拒，沒有登入被拒，已結束的 ID 被拒，撤銷角色後立即被拒，店家收回授權後能力變少，`GetSession` 不延長閒置。website 測試：預覽與公開網域的 `/adm` 是 404、正式環境不讀 `ADMIN_DEV_TOKEN`、瀏覽器自帶的 `Authorization` 被丟掉、轉址或不透明回應顯示重新登入、工作區網域能載入商品分類、該網域的 `/api/auth` 被拒。mutation 各要變紅：拿掉查詢的 `actor_admin_id` 條件、接受店主身分、`GetSession` 會延長、轉接清單放進 `RevokeSession`、網域檢查改成未設定就放行。
+  - 停止條件：含管理員身分的回應會進入共用快取。
+- [ ] **4. session ID 改 UUIDv7**（被擋於：步驟 3；legacy proto 以 `int64` 帶它）
+  - 範圍：delegation、`platform/delegatedactor`、`httpapi/delegation`、`httpapi/social/owner.go`、notification（`internal/registry/governance.go`、`internal/intake/subscribers_governance.go`）、social 的 `scheduled_by_ref`。對外已是字串，契約不變。
+  - 消費端：`rg -n 'SessionID +\*?int64|sessionID int64|scheduled_by_ref|ScheduledByRef|session_ids?\)::bigint' backend/internal --glob '*.{go,sql}'`。
+  - 驗收：共同驗收；integration：已排程的代行貼文到點仍對得到工作階段。
+- [ ] **5. `UpdateMyStore` 接受代行，店主端同步改接**（被擋於：步驟 3；兩步都改 delegation schema 與代行測試的入口，不平行）
   - 修改：`seller.proto`（必填 `request_id`）、`delegation.proto`（D5）、`httpapi/seller/{app,declaration}.go`、`httpapi/server.go`（傳入 `Idempotency`）、`modules/seller` 的 `UpdateProfile`（代行者參數、`media.Uploader`、事件 `StoreProfileUpdated` 與 `StoreProfileUpdateRepeated`）、`internal/app/delegation.go`、`delegation_audit_wiring_test.go`、稽核動作 migration、規格；店主端 `website/lib/seller/repo.ts` 的 `buildUpdateMyStoreRequest` 同一個 commit 帶 `request_id`。
   - 行為：沒有變更也要發事件，否則代行會因缺稽核列變成內部錯誤。`GetMyStore`、`UpdateMyStore` 與重播的回應經同一個代行投影（D3），投影在讀出冪等紀錄之後做。聯絡人三欄在稽核只記欄位名。
   - 消費端：`rg -ln 'updateMyStore|UpdateMyStore|UpdateProfile\(' website backend/internal`；`rg -ln 'STOREFRONT_(LOGO|COVER)' api backend/internal admin packages website`。
   - 不能動：etag 規則、KYC 審核中不能清信箱與地址。
   - 驗收：共同驗收；integration：代行改文字、換 logo、沒有變更、重送、版本衝突、缺能力、停權，各核對稽核列；店主寫入不產生代行稽核；店主重送只寫一次。mutation 各要變紅：不帶代行者、圖片以店主身分確認、回應沒有投影、沒有變更時不發事件。
-- [ ] **6. 店面頁共用一套**（被擋於：步驟 2、5；畫面先給 Will 看）
+- [ ] **6. 店面頁共用一套**（被擋於：步驟 5；畫面先給 Will 看）
   - 修改：店面 repo 用 `createSellerStorefrontRepo` 加代行 transport；`SellerProfileClient.tsx`、`SellerProfileBranding.tsx` 的代行分支改成能力判斷（店家能力與 `storefront.write` 都要成立；`store.contact`、`store.close`、`account.profile` 是店主專屬）；錯誤處理、按鈕文案、預覽預設都用店主那套；`features/seller-center/profile/actions.ts` 的快取更新接受管理員身分，以 `GetSession` 核對店家後才更新。
   - 刪除：`adm/api/storefront/**`、gateway 四條店面路由、`storefront_unavailable.go`。
   - 消費端與驗收搜尋（為 0）：`rg -n 'STOREFRONT_ROOT|createDelegatedStorefrontRepo|DelegatedStorefrontUnavailable|adm/api/storefront' website backend`。
   - 不能動：店主頁的版面與流程。
   - 驗收：共同驗收；`KNOWN_MODE_READERS` 刪掉店面兩列；e2e：沒有店主登入的代行者存檔後顯示成功、公開頁快取有更新。
-- [ ] **7. 貼文與媒體共用一套**（被擋於：步驟 2；與步驟 6 都改 `_forward.ts`，依序做；畫面與流程先給 Will 看）
+- [ ] **7. 貼文與媒體共用一套**（被擋於：步驟 6；兩步都改 `_forward.ts`；畫面與流程先給 Will 看）
   - 差異要先定案：店主建立貼文是立刻發布；代行有草稿、排程與不同的圖片規則。開工時先交一張流程對照與畫面，依 ADR 2026-12-11 以店主流程為準；草稿與排程要留就兩邊都有。
   - 刪除：`adm/api/posts/**`、`adm/api/media/upload_sessions/**`、`forwardDelegatedConnect`、`callDelegatedConnect`、`createDelegatedPostRepo`、`mapDelegatedPost`、`delegatedCommands`。
   - 不能動：分段上傳與預覽（原始位元組不經 Connect）。
   - 驗收：共同驗收；`rg -n 'forwardDelegatedConnect|callDelegatedConnect|createDelegatedPostRepo|mapDelegatedPost|delegatedCommands' website --glob '!**/shared-pages-boundary.unit.test.ts'` 為 0；`KNOWN_MODE_READERS`、`KNOWN_IMPORTERS` 清空。
-- [ ] **8. 代行出貨**（後端被擋於步驟 2；畫面被擋於 B8 步驟 8 的店主出貨畫面）
+- [ ] **8. 代行出貨**（後端被擋於步驟 4；畫面被擋於 B8 步驟 8 的店主訂單與出貨畫面）
   - 後端：能力 `ORDERS_FULFILL`（依賴 `ORDERS_READ`、高風險、不在預設）、稽核動作、CHECK migration、角色權限 `delegation.orders.fulfill`；`ShipOrder` 移到可代行，ordering 的出貨事件帶 `delegatedactor.Actor`。
-  - 畫面：沿用店主的出貨畫面，只以能力控制；刪 `fulfilment-exclusion.unit.test.ts`；授權頁可授予新能力。
+  - 角色檢查：`effectiveCapabilities`（開始、每次請求、排程重驗共用）加一張「能力到角色權限」的對照表並取交集；現在只算店家授權與開始時的能力。目前只有全放行的 OWNER 角色，所以「角色缺一」以注入的權限來源做單元測試，等第二個角色出現再補 integration。
+  - 畫面：代行的訂單頁就是店主的訂單頁，只以能力控制；授權頁可授予新能力。
   - 不能動：訂單狀態規則、出貨期限。
-  - 驗收：共同驗收；integration：角色或店家授權缺一都被拒、成功只有一列稽核、重送不重複出貨；店主出貨不產生代行稽核。mutation：拿掉角色檢查、拿掉店家授權檢查，各要變紅。
+  - 驗收：共同驗收；單元測試：角色缺權限被拒；integration：店家授權缺能力被拒、成功只有一列稽核、重送不重複出貨；店主出貨不產生代行稽核。mutation：拿掉角色檢查、拿掉店家授權檢查，各要變紅。
 - [ ] **9. 代行取消與退款**（被擋於：B8 步驟 10、11）
   - 範圍：能力 `ORDERS_REFUND` 同步驟 8 的做法；對象是 B8 新增的賣家取消、同意退貨與退款方法；必填原因；送出前的確認顯示金額。
   - 驗收：同步驟 8；另加 integration：重送不重複退款、超過可退金額被拒（店主方法的規則）。
 - [ ] **10. 收尾**：模組完成的定義逐項核對；design-review 看 diff；附件無空格；行為併入規格；CARRYOVER 每個「到 A10」的列改成現況；延後項搬回主清單；主計畫 A10 打勾；刪本計畫與附件。步驟 8 畫面與步驟 9 若仍等 B8，移到 B8 計畫後即可收尾。
 
-需要人做的事：步驟 6、7、8、9 的畫面在實作前給 Will 看；部署前取得網域並做專用網域實測。
+需要人做的事：步驟 3（後台稽核頁）、6、7、8、9 的畫面在實作前給 Will 看；部署前取得網域並做專用網域實測。
 
 ## 決定
 
@@ -119,16 +131,17 @@
 | D3 店面聯絡人三欄（姓名、手機、客服信箱） | 不回傳也不能改，畫面標示由店主維護。重新評估：客服常需要代改 | 已決（Will 2026-12-22） |
 | D4 代行資格 | 併入角色，刪資格表。目前只有 OWNER 角色，所有 OWNER 都能代行 | 已決（Will 2026-12-22），ADR D6 |
 | D5 改店面的稽核 | 一次更新一筆 `STOREFRONT_UPDATE`，列出變更欄位。重新評估：要單獨篩選「換 logo」 | 已決（Will 2026-12-22） |
+| D7 代行訂單頁的過渡 | A（建議）：先移除，等 B8 步驟 8 的店主訂單頁完成後直接共用。B：現在改接，但新契約沒有總筆數、依篩選的狀態筆數、物流狀態與付款方式，要先改畫面，之後仍會被店主頁取代 | 未決，擋步驟 2 |
 | D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
 
 ## 進度
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 代行訂單改接、刪兩段式稽核 | 未開始 | | | |
-| 2 管理員身分取代代行憑證 | 未開始 | | | |
-| 3 session ID 改 UUIDv7 | 未開始 | | | |
-| 4 資格併入角色 | 未開始 | | | |
+| 1 資格併入角色 | 未開始 | | | |
+| 2 刪 gateway 代行訂單與兩段式稽核 | 未開始 | | | |
+| 3 管理員身分取代代行憑證 | 未開始 | | | |
+| 4 session ID 改 UUIDv7 | 未開始 | | | |
 | 5 UpdateMyStore 接受代行 | 未開始 | | | |
 | 6 店面頁共用 | 未開始 | | | |
 | 7 貼文與媒體共用 | 未開始 | | | |
