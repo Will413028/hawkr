@@ -112,7 +112,7 @@ export default function OperationPreflightDialog({
 		setValidationError(null);
 		if (!preflight || preflight.target?.storeId !== requestedStoreId) {
 			setValidationError(
-				"尚未取得與目前店家相符的代行資格，已阻擋建立工作階段。",
+				"尚未取得與目前店家相符的代行權限，已阻擋建立工作階段。",
 			);
 			return;
 		}
@@ -407,7 +407,7 @@ export default function OperationPreflightDialog({
 				<div className="adm-operation-preflight-loading" role="status">
 					<MaterialSymbol name="progress_activity" />
 					<div>
-						<strong>正在向伺服器確認代行資格</strong>
+						<strong>正在向伺服器確認代行權限</strong>
 						<span>瀏覽器不會自行決定權限或工作階段時間。</span>
 					</div>
 				</div>

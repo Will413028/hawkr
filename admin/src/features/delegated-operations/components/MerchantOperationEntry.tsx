@@ -35,7 +35,7 @@ function loadErrorTitle(error: unknown): string {
 	) {
 		return "代行營運目前未啟用";
 	}
-	return "無法確認代行資格";
+	return "無法確認代行權限";
 }
 
 export default function MerchantOperationEntry({
@@ -110,7 +110,7 @@ export default function MerchantOperationEntry({
 		: gateText
 			? gateText
 			: preflightQuery.isLoading
-				? "確認代行資格中…"
+				? "確認代行權限中…"
 				: undefined;
 
 	return (
