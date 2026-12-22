@@ -38,7 +38,9 @@ runs:
     - name: 安裝
       shell: bash
       run: |
-        sudo apt-get install -y --no-install-recommends "$HOME"/libvips-debs/*.deb
+        sudo apt-get install -y --no-install-recommends \
+          -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=/dev/null \
+          "$HOME"/libvips-debs/*.deb
         pkg-config --modversion vips
     - name: 存安裝檔
       if: steps.cache.outputs.cache-hit != 'true'
