@@ -7,29 +7,17 @@ const root = process.cwd();
 const E2E_DIR = "tests/e2e";
 const HELPER = "tests/e2e/helpers/streamed-navigation.ts";
 const RAW = /waitUntil:\s*["']domcontentloaded["']/;
-const CALL =
-	/\.(goto|reload|goBack|goForward|waitForURL|waitForNavigation|setContent)\s*\(/;
-const ALLOW = /^\s*\/\/\s*streamed-goto-allow:\s*\S+/;
 
 function findViolations(path: string, text: string): string[] {
-	const lines = text.split("\n");
-	const out: string[] = [];
-	lines.forEach((line, i) => {
-		if (!RAW.test(line)) return;
-		let callLine = -1;
-		for (let j = i; j >= Math.max(0, i - 5); j--) {
-			if (j < i && /;\s*$/.test(lines[j] ?? "")) break;
-			if (CALL.test(lines[j] ?? "")) {
-				callLine = j;
-				break;
-			}
-		}
-		if (callLine > 0 && ALLOW.test(lines[callLine - 1] ?? "")) return;
-		out.push(
-			`${path}:${i + 1}: raw waitUntil "domcontentloaded" — use gotoStreamed/reloadStreamed from helpers/streamed-navigation (or add a "// streamed-goto-allow: <reason>" line directly above the call).`,
+	return text
+		.split("\n")
+		.flatMap((line, i) =>
+			RAW.test(line)
+				? [
+						`${path}:${i + 1}: raw waitUntil "domcontentloaded" — use gotoStreamed/reloadStreamed from helpers/streamed-navigation.`,
+					]
+				: [],
 		);
-	});
-	return out;
 }
 
 function walk(dir: string): string[] {
@@ -43,19 +31,11 @@ function walk(dir: string): string[] {
 }
 
 const RAW_GOTO = 'await page.goto("/", { waitUntil: "domcontentloaded" });';
-const ALLOW_LINE = "// streamed-goto-allow: asserts loader";
 const selfChecks: Array<[string, number]> = [
 	[RAW_GOTO, 1],
-	[`${ALLOW_LINE}\n${RAW_GOTO}`, 0],
-	[
-		`${ALLOW_LINE}\nawait page.goto("/", {\n  waitUntil: "domcontentloaded",\n});`,
-		0,
-	],
-	[`${ALLOW_LINE}\n${RAW_GOTO}\n${RAW_GOTO}`, 1],
-	[
-		`${ALLOW_LINE}\nawait page.goto("/", {\n  waitUntil: "domcontentloaded",\n});\nawait page.goto("/b", {\n  waitUntil: "domcontentloaded",\n});`,
-		1,
-	],
+	[`// streamed-goto-allow: asserts loader\n${RAW_GOTO}`, 1],
+	['await page.goto("/", {\n  waitUntil: "domcontentloaded",\n});', 1],
+	['await page.goto("/", { waitUntil: "load" });', 0],
 ];
 if (selfChecks.some(([src, n]) => findViolations("x", src).length !== n)) {
 	console.error("check-e2e-streamed-goto self-test failed.");
