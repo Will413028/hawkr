@@ -50,9 +50,9 @@ func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error
 	return out, nil
 }
 
-func newCoupon(d *db.DB, sellers *seller.Module, buyers *buyer.Module, bus *events.Bus) *coupon.Module {
+func newCoupon(d *db.DB, sellers *seller.Module, buyers *buyer.Module, spending coupon.Spending, bus *events.Bus) *coupon.Module {
 	stores := couponStores{sellers}
-	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: time.Now})
+	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Spending: spending, Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: time.Now})
 }
 
 func subscribeCouponEvents(bus *events.Bus, m *coupon.Module) {

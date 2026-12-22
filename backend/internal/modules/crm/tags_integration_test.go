@@ -57,7 +57,7 @@ func TestAddCustomerTagsConcurrentSameNameCreatesOneTag(t *testing.T) {
 	f := setup(t)
 	const buyers = 16
 	for i := 0; i < buyers; i++ {
-		f.mustOrder(fmt.Sprintf("evt-%d", i), fmt.Sprintf("O%d", i), f.storeA, buyer1+int64(i), 100)
+		f.mustOrder(f.storeA, buyer1+int64(i), 100)
 	}
 	f.exec(`CREATE FUNCTION crm.slow_tag_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.2); RETURN NEW; END $$`)
 	f.exec(`CREATE TRIGGER slow_tag_insert BEFORE INSERT ON crm.tags FOR EACH ROW EXECUTE FUNCTION crm.slow_tag_insert()`)
@@ -76,7 +76,7 @@ func TestAddCustomerTagsConcurrentSameNameCreatesOneTag(t *testing.T) {
 func TestAddCustomerTagsIsAtomicWhenALaterStepFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	f.exec(`CREATE FUNCTION crm.fail_on_boom() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN IF NEW.name = 'boom' THEN RAISE EXCEPTION 'injected failure'; END IF; RETURN NEW; END $$`)
 	f.exec(`CREATE TRIGGER fail_on_boom BEFORE INSERT ON crm.tags FOR EACH ROW EXECUTE FUNCTION crm.fail_on_boom()`)
@@ -95,7 +95,7 @@ func TestAddCustomerTagsIsAtomicWhenALaterStepFails(t *testing.T) {
 func TestAddCustomerTagsWithOneTooLongNameWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	_, err := f.m.AddCustomerTags(context.Background(), f.storeA, buyer1, []string{"ok", strings.Repeat("長", crm.MaxTagNameRunes+1)})
 	wantKind(t, err, apperr.KindInvalidInput, "")
 	if f.count("crm.tags") != 0 || f.count("crm.customer_tags") != 0 {
@@ -106,7 +106,7 @@ func TestAddCustomerTagsWithOneTooLongNameWritesNothing(t *testing.T) {
 func TestAddCustomerTagsInputValidation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	ctx := context.Background()
 	var many []string
 	for i := 0; i <= crm.MaxTagsPerCall; i++ {
@@ -140,7 +140,10 @@ func TestAddCustomerTagsToNonCustomerIsNotFoundAndCreatesNothing(t *testing.T) {
 func TestCustomerTagsRejectsAnotherStoresTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
+	if _, err := f.m.SetCustomerType(context.Background(), f.storeA, buyer1, crm.TypeNormal); err != nil {
+		t.Fatal(err)
+	}
 	tagB, err := f.m.CreateTag(context.Background(), f.storeB, "他店的標籤")
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +169,7 @@ func TestCreateRenameDeleteTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	a, err := f.m.CreateTag(ctx, f.storeA, "  甲  ")
 	if err != nil || a.Name != "甲" {
 		t.Fatalf("tag=%+v err=%v（名稱要 trim）", a, err)
@@ -205,7 +208,7 @@ func TestRemoveCustomerTagIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	tg, err := f.m.CreateTag(ctx, f.storeA, "甲")
 	if err != nil {
 		t.Fatal(err)
@@ -228,7 +231,7 @@ func TestTagLimits(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	f.exec(`INSERT INTO crm.tags (id, store_id, name, created_at, updated_at)
 		SELECT gen_random_uuid(), $1, 'fill' || g, now(), now() FROM generate_series(1, $2) g`, f.storeA, crm.MaxTagsPerStore-1)
 	if _, err := f.m.CreateTag(ctx, f.storeA, "最後一個"); err != nil {
@@ -242,7 +245,7 @@ func TestTagLimits(t *testing.T) {
 	if n := f.count("crm.customer_tags"); n != 0 {
 		t.Fatalf("超過每店上限的整批仍貼了 %d 筆", n)
 	}
-	f.mustOrder("evt-2", "O2", f.storeB, buyer1, 100)
+	f.mustOrder(f.storeB, buyer1, 100)
 	var names []string
 	for i := 0; i < crm.MaxTagsPerCustomer; i++ {
 		names = append(names, fmt.Sprintf("c%d", i))
@@ -267,7 +270,7 @@ func TestAddCustomerTagsConcurrentWithDeleteTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	tag, err := f.m.CreateTag(ctx, f.storeA, "常客")
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +293,7 @@ func TestAddCustomerTagsConcurrentWithRenameTag(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	old, err := f.m.CreateTag(ctx, f.storeA, "舊名")
 	if err != nil {
 		t.Fatal(err)

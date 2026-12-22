@@ -9,13 +9,6 @@ import (
 
 var ErrOrderNotFound = apperr.NotFound("找不到這張訂單")
 
-type OrderParties struct {
-	OrderNo string
-	BuyerID int64
-	StoreID int64
-	Status  Status
-}
-
 type ReviewOrder struct {
 	OrderNo     string
 	BuyerID     int64

@@ -128,7 +128,6 @@ type monolith struct {
 	buyers     *buyer.Module
 	sellers    *seller.Module
 	coupon     *coupon.Module
-	crm        *crm.Module
 	srv        *httptest.Server
 	adminToken string
 }
@@ -143,6 +142,7 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: "crm", Dir: crm.Migrations()},
+		migrate.Module{Name: "ordering", Dir: ordering.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
@@ -165,7 +165,7 @@ func startMonolith(t *testing.T) *monolith {
 	})
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Now: time.Now, Logger: log})
 	crmModule := crm.New(crm.Deps{DB: d, Jobs: queue, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	couponModule := coupon.New(coupon.Deps{DB: d, StoreFacts: sellerStores{sellers}, Buyers: buyerExists{buyers}, NewID: uuid.NewV7, Now: time.Now})
+	couponModule := coupon.New(coupon.Deps{DB: d, StoreFacts: sellerStores{sellers}, Spending: ordering.NewReader(d, time.Now), Buyers: buyerExists{buyers}, NewID: uuid.NewV7, Now: time.Now})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	ch.GrantAdminOwner(t, id, adminToken)
-	return &monolith{db: d, identity: id, buyers: buyers, sellers: sellers, coupon: couponModule, crm: crmModule, srv: srv, adminToken: adminToken}
+	return &monolith{db: d, identity: id, buyers: buyers, sellers: sellers, coupon: couponModule, srv: srv, adminToken: adminToken}
 }
 
 func (m *monolith) newCustomer(t *testing.T, withStore bool) (string, who) {
@@ -224,7 +224,7 @@ func TestMonolith(t *testing.T) {
 			tokens[c], ids[c] = m.newCustomer(t, c == ch.Seller || c == ch.Seller2)
 		}
 		tokens[ch.Admin] = m.adminToken
-		d := newConnectDriver(m.srv.Client(), m.srv.URL, tokens, ids, m.crm, m.db)
+		d := newConnectDriver(m.srv.Client(), m.srv.URL, tokens, ids, m.db)
 		ch.Run[Driver](t, d, []ch.Scenario[Driver]{sc})
 	}
 }

@@ -101,19 +101,19 @@ func NormalizeTagName(ctx context.Context, name string) (string, error) {
 	return n, nil
 }
 
-func customerOf(ctx context.Context, q *store.Queries, storeID, buyerID int64, typ string, spent int64, currency string, orders int32, first time.Time) (model.Customer, error) {
-	c := model.Customer{StoreID: storeID, BuyerID: buyerID, Type: model.CustomerType(typ), TotalSpent: spent, Currency: currency, OrderCount: orders, FirstOrderAt: first, Tags: []model.Tag{}}
-	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []int64{buyerID}})
+func withTags(ctx context.Context, q *store.Queries, c model.Customer) (model.Customer, error) {
+	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: c.StoreID, BuyerIds: []int64{c.BuyerID}})
 	if err != nil {
 		return model.Customer{}, err
 	}
+	c.Tags = []model.Tag{}
 	for _, t := range tags {
 		c.Tags = append(c.Tags, model.Tag{ID: t.ID, Name: t.Name})
 	}
 	return c, nil
 }
 
-func loadCustomer(ctx context.Context, q *store.Queries, storeID, buyerID int64) (model.Customer, error) {
+func findCustomer(ctx context.Context, q *store.Queries, storeID, buyerID int64) (model.Customer, error) {
 	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Customer{}, customerNotFound(ctx)
@@ -121,7 +121,18 @@ func loadCustomer(ctx context.Context, q *store.Queries, storeID, buyerID int64)
 	if err != nil {
 		return model.Customer{}, err
 	}
-	return customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.Currency, r.OrderCount, r.FirstOrderAt)
+	return model.Customer{
+		StoreID: storeID, BuyerID: r.BuyerID, Type: model.CustomerType(r.CustomerType),
+		TotalSpent: r.TotalSpent, Currency: r.Currency, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt,
+	}, nil
+}
+
+func (s *Service) annotate(ctx context.Context, q *store.Queries, storeID, buyerID int64) (model.Customer, error) {
+	c, err := findCustomer(ctx, q, storeID, buyerID)
+	if err != nil {
+		return model.Customer{}, err
+	}
+	return c, q.InsertCustomer(ctx, store.InsertCustomerParams{StoreID: storeID, BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
 func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t model.CustomerType) (model.Customer, error) {
@@ -137,16 +148,17 @@ func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t
 			return err
 		}
 		q := s.q(ctx)
-		r, err := q.SetCustomerType(ctx, store.SetCustomerTypeParams{
-			CustomerType: string(t), Now: s.d.Now().UTC(), StoreID: storeID, BuyerID: buyerID,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return customerNotFound(ctx)
-		}
+		c, err := s.annotate(ctx, q, storeID, buyerID)
 		if err != nil {
 			return err
 		}
-		out, err = customerOf(ctx, q, storeID, buyerID, r.CustomerType, r.TotalSpent, r.Currency, r.OrderCount, r.FirstOrderAt)
+		if err := q.SetCustomerType(ctx, store.SetCustomerTypeParams{
+			CustomerType: string(t), Now: s.d.Now().UTC(), StoreID: storeID, BuyerID: buyerID,
+		}); err != nil {
+			return err
+		}
+		c.Type = t
+		out, err = withTags(ctx, q, c)
 		return err
 	})
 	return out, err
@@ -282,11 +294,15 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 		if err := s.lockCustomerParties(ctx, storeID, buyerID); err != nil {
 			return err
 		}
-		if _, err := q.LockCustomer(ctx, store.LockCustomerParams{StoreID: storeID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
-			return customerNotFound(ctx)
-		} else if err != nil {
+		customer, err := s.annotate(ctx, q, storeID, buyerID)
+		if err != nil {
 			return err
 		}
+		customerType, err := q.LockCustomer(ctx, store.LockCustomerParams{StoreID: storeID, BuyerID: buyerID})
+		if err != nil {
+			return err
+		}
+		customer.Type = model.CustomerType(customerType)
 		if err := q.LockStoreTags(ctx, storeID); err != nil {
 			return err
 		}
@@ -339,7 +355,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 		if _, err = q.InsertCustomerTags(ctx, store.InsertCustomerTagsParams{StoreID: storeID, BuyerID: buyerID, TagIds: tagIDs, Now: now}); err != nil {
 			return err
 		}
-		out, err = loadCustomer(ctx, q, storeID, buyerID)
+		out, err = withTags(ctx, q, customer)
 		return err
 	})
 	return out, err
@@ -358,8 +374,11 @@ func (s *Service) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64,
 		if _, err := q.DeleteCustomerTag(ctx, store.DeleteCustomerTagParams{StoreID: storeID, BuyerID: buyerID, TagID: tagID}); err != nil {
 			return err
 		}
-		var err error
-		out, err = loadCustomer(ctx, q, storeID, buyerID)
+		c, err := findCustomer(ctx, q, storeID, buyerID)
+		if err != nil {
+			return err
+		}
+		out, err = withTags(ctx, q, c)
 		return err
 	})
 	return out, err

@@ -28,24 +28,6 @@
       "why": "只建立 review relay worker 但未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
     },
     {
-      "id": "crm-consumer-not-run",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "\t\t{name: \"crm\", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},",
-      "new": "\t\t{name: \"coupon\", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},",
-      "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers$",
-      "why": "移除 CRM consumer registration 後以重複 coupon consumer 取代，constructed consumer list 與執行效果測試應失敗。"
-    },
-    {
-      "id": "crm-consumer-workers-not-registered",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerCRMConsumer(registry, deps.CRMConsumer)\n",
-      "new": "_ = deps.CRMConsumer\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 CRM consumer River worker registration 後，registry 行為測試應發現 worker kind 缺少。"
-    },
-    {
       "id": "crm-lifecycle-subscribers-removed",
       "stack": "go-integration",
       "file": "backend/internal/app/crm.go",

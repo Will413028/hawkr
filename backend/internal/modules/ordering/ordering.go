@@ -136,7 +136,6 @@ type (
 )
 
 type (
-	OrderParties            = model.OrderParties
 	ReviewOrder             = model.ReviewOrder
 	ReviewOrderItem         = model.ReviewOrderItem
 	MerchantSummary         = model.MerchantSummary

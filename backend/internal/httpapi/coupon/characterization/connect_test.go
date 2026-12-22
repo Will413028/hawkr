@@ -20,9 +20,9 @@ import (
 	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
 type who struct{ Account, Buyer, Store string }
@@ -32,16 +32,15 @@ type connectDriver struct {
 	admins  map[ch.Caller]admincouponconnect.CouponAdminServiceClient
 	ids     map[ch.Caller]who
 	buyerOf map[string]string
-	crm     *crm.Module
 	db      *db.DB
 }
 
 var _ Driver = (*connectDriver)(nil)
 
-func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string, ids map[ch.Caller]who, customers *crm.Module, d *db.DB) *connectDriver {
+func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string, ids map[ch.Caller]who, d *db.DB) *connectDriver {
 	drv := &connectDriver{
 		clients: map[ch.Caller]couponv1alpha1connect.CouponAppServiceClient{}, admins: map[ch.Caller]admincouponconnect.CouponAdminServiceClient{},
-		ids: ids, buyerOf: map[string]string{}, crm: customers, db: d,
+		ids: ids, buyerOf: map[string]string{}, db: d,
 	}
 	for _, w := range ids {
 		drv.buyerOf[w.Account] = w.Buyer
@@ -324,8 +323,7 @@ func (d *connectDriver) ensureCustomers(ctx context.Context, c ch.Caller, accoun
 		if err != nil {
 			continue
 		}
-		key := "seed-" + d.ids[c].Store + "-" + b
-		if _, err := d.crm.RecordOrderCompleted(ctx, crm.OrderCompleted{EventID: key, OrderNo: key, StoreID: store, BuyerID: buyerID, Amount: 100}); err != nil {
+		if _, err := orderfixture.Insert(ctx, d.db, orderfixture.Order{StoreID: store, BuyerID: buyerID, Payable: 100, CompletedAt: time.Now().UTC()}); err != nil {
 			return err
 		}
 	}

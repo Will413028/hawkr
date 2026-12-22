@@ -430,11 +430,7 @@ func (s *Service) CompleteDueOrders(ctx context.Context) error {
 }
 
 func (s *Service) fullyRefunded(ctx context.Context, o order) (bool, error) {
-	v, err := s.q(ctx).IsOrderFullyRefunded(ctx, store.IsOrderFullyRefundedParams{OrderID: o.ID, PayableAmount: o.PayableAmount})
-	if err != nil {
-		return false, err
-	}
-	return v != nil && *v, nil
+	return s.q(ctx).IsOrderFullyRefunded(ctx, o.ID)
 }
 
 func (s *Service) CompleteOrder(ctx context.Context, id uuid.UUID) error {

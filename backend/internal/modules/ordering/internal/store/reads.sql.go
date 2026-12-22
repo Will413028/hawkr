@@ -46,17 +46,10 @@ func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID int64) ([
 
 const countBuyerStoreSpendingOrders = `-- name: CountBuyerStoreSpendingOrders :one
 SELECT COUNT(*)
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
+FROM ordering.order_refunds o
 WHERE o.buyer_id = $1
   AND o.store_id = $2
-  AND o.status = 'COMPLETED'
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+  AND o.has_spending
 `
 
 type CountBuyerStoreSpendingOrdersParams struct {
@@ -279,31 +272,6 @@ func (q *Queries) GetOrderForReview(ctx context.Context, orderNo string) (GetOrd
 	return i, err
 }
 
-const getOrderParties = `-- name: GetOrderParties :one
-SELECT order_no, buyer_id, store_id, status
-FROM ordering.orders
-WHERE order_no = $1
-`
-
-type GetOrderPartiesRow struct {
-	OrderNo string
-	BuyerID int64
-	StoreID int64
-	Status  string
-}
-
-func (q *Queries) GetOrderParties(ctx context.Context, orderNo string) (GetOrderPartiesRow, error) {
-	row := q.db.QueryRow(ctx, getOrderParties, orderNo)
-	var i GetOrderPartiesRow
-	err := row.Scan(
-		&i.OrderNo,
-		&i.BuyerID,
-		&i.StoreID,
-		&i.Status,
-	)
-	return i, err
-}
-
 const getStoreOrder = `-- name: GetStoreOrder :one
 SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
 FROM ordering.orders o
@@ -368,19 +336,13 @@ const getStorePeriodOrderStats = `-- name: GetStorePeriodOrderStats :one
 SELECT
     COUNT(*) AS qualifying_orders,
     COUNT(DISTINCT o.buyer_id) AS distinct_buyers,
-    COALESCE(SUM(o.payable_amount - COALESCE(refunds.amount, 0)), 0)::bigint AS revenue
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
+    COALESCE(SUM(o.net_amount), 0)::bigint AS revenue
+FROM ordering.order_refunds o
 WHERE o.store_id = $1
   AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED')
   AND o.paid_at >= $2::timestamptz
   AND o.paid_at < $3::timestamptz
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+  AND NOT o.fully_refunded
 `
 
 type GetStorePeriodOrderStatsParams struct {
@@ -400,6 +362,27 @@ func (q *Queries) GetStorePeriodOrderStats(ctx context.Context, arg GetStorePeri
 	var i GetStorePeriodOrderStatsRow
 	err := row.Scan(&i.QualifyingOrders, &i.DistinctBuyers, &i.Revenue)
 	return i, err
+}
+
+const hasBuyerStoreSpending = `-- name: HasBuyerStoreSpending :one
+SELECT EXISTS (
+    SELECT 1 FROM ordering.order_refunds o
+    WHERE o.buyer_id = $1
+      AND o.store_id = $2
+      AND o.has_spending
+)
+`
+
+type HasBuyerStoreSpendingParams struct {
+	BuyerID int64
+	StoreID int64
+}
+
+func (q *Queries) HasBuyerStoreSpending(ctx context.Context, arg HasBuyerStoreSpendingParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasBuyerStoreSpending, arg.BuyerID, arg.StoreID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const hasOpenBuyerOrders = `-- name: HasOpenBuyerOrders :one
@@ -462,17 +445,9 @@ func (q *Queries) HasOrderInProgressBetween(ctx context.Context, arg HasOrderInP
 const listBuyerMerchantSummaries = `-- name: ListBuyerMerchantSummaries :many
 SELECT o.store_id,
     COALESCE(SUM(o.payable_amount), 0)::bigint AS spent,
-    COALESCE(SUM(refunds.amount), 0)::bigint AS refunded
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
-WHERE o.buyer_id = $1
-  AND o.status = 'COMPLETED'
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+    COALESCE(SUM(o.refunded_amount), 0)::bigint AS refunded
+FROM ordering.order_refunds o
+WHERE o.buyer_id = $1 AND o.has_spending
 GROUP BY o.store_id
 ORDER BY MAX(o.placed_at) DESC, o.store_id DESC
 `
@@ -599,18 +574,11 @@ func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPage
 
 const listBuyerStoreSpendingOrders = `-- name: ListBuyerStoreSpendingOrders :many
 SELECT o.order_no, o.placed_at, o.payable_amount, o.discount_amount,
-    COALESCE(refunds.amount, 0)::bigint AS refunded
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
+    COALESCE(o.refunded_amount, 0)::bigint AS refunded
+FROM ordering.order_refunds o
 WHERE o.buyer_id = $1
   AND o.store_id = $2
-  AND o.status = 'COMPLETED'
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+  AND o.has_spending
 ORDER BY o.placed_at DESC, o.id DESC
 LIMIT $4::int OFFSET $3::bigint
 `
@@ -1006,11 +974,10 @@ SELECT o.store_id,
     COUNT(DISTINCT o.buyer_id) FILTER (WHERE o.status <> 'CANCELLED') AS distinct_buyers,
     COUNT(*) FILTER (WHERE o.status <> 'CANCELLED') AS qualifying_orders,
     COUNT(*) FILTER (WHERE o.status = 'CANCELLED') AS seller_cancelled_orders
-FROM ordering.orders o
+FROM ordering.order_refunds o
 WHERE (o.status IN ('PAID', 'SHIPPED', 'COMPLETED')
         AND o.paid_at >= $1::timestamptz
-        AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= o.payable_amount)
-        AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED'))
+        AND NOT o.fully_refunded)
     OR (o.status = 'CANCELLED'
         AND o.cancelled_at >= $1::timestamptz
         AND EXISTS (SELECT 1 FROM ordering.cancellations c WHERE c.order_id = o.id AND c.role = 'SELLER'))

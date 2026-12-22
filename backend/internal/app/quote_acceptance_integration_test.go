@@ -496,7 +496,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	measureLookup.bind(sellers)
 	storeLookup.bind(sellers)
 	owners.bind(sellers)
-	couponModule := newCoupon(d, sellers, buyers, bus)
+	couponModule := newCoupon(d, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, catalogModule, sellers, buyers)
 	workspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, workspace, logger)

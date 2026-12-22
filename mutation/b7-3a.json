@@ -264,9 +264,9 @@
     {
       "id": "crm-customers-among-ignores-store",
       "stack": "go-integration",
-      "file": "backend/internal/modules/crm/internal/store/customers.sql.go",
-      "old": "WHERE c.store_id = $1 AND c.buyer_id = ANY($2::bigint[])",
-      "new": "WHERE c.buyer_id = ANY($2::bigint[])",
+      "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
+      "old": "WHERE o.store_id = p_store_id",
+      "new": "WHERE p_store_id IS NOT NULL",
       "test": "internal/modules/crm ^TestCustomersAmong$",
       "why": "批次成員查詢不限店家：別家店的客戶也算這家的客戶，測試要紅。"
     }

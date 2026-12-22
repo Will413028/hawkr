@@ -10,7 +10,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 
 ## 發布的讀取介面
 
-無 `pub_*`；跨模組唯讀查詢是 `*Reader` 的 Go 方法（清單與口徑見規格 §8.2）。
+`ordering.pub_store_customers`（crm 用）；其餘是 `*Reader` 的 Go 方法，見規格 §8.2。
 
 ## 模組內部結構
 
@@ -39,7 +39,8 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - 出貨與完成的 tx 內順序遵循 `lockorder`（先 catalog、coupon，再鎖訂單列重驗，不符回滾）；細節見規格 §13。
 - 完成期限用工作日算運送天數再加 7 日曆天，下限出貨加 14 天（`model.CompletionDueAfterShipment`）；細節見規格 §13。
 - `handling_due_at` 與運送期限是「第 N 個工作日結束」＝隔天台北 00:00（`model.BusinessDayEnd`）；細節見規格 §13。
-- 全額退款以已收貨退貨 `refund_amount` 加總判斷；`submit_transfer` 被丟棄後由 `ordering.resubmit_transfers` 補送；細節見規格 §13。
+- `submit_transfer` 被丟棄後由 `ordering.resubmit_transfers` 補送；細節見規格 §13。
+- 全額退款、有實際消費與淨額只定義在 view `ordering.order_refunds`，query 不另寫（`TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders`）。
 - `OwnsOrder` 為純 `SELECT EXISTS` 查詢，不使用 `db.InReadSnapshot`，可安全融入呼叫端交易（`backend/AGENTS.md` 規則 3）。
 
 ## 不負責

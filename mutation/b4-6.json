@@ -744,7 +744,7 @@
       "file": "backend/internal/app/app.go",
       "old": "\t\t{name: \"catalog\", run: func(ctx context.Context) { catalog.Run(ctx, rabbitURL, logger) }},\n",
       "new": "",
-      "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerCRMAndCouponConsumers$",
+      "test": "internal/app ^TestWorkerConsumerRegistryRunsBuyerAndCatalogConsumers$",
       "why": "worker 不登記 catalog consumer：order.cancelled 不歸還庫存、order.sales.accumulated 不記銷量（product-service 已刪，沒有別的消費者），worker consumer 登記測試要紅。"
     },
     {

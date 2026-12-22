@@ -25,10 +25,6 @@ const (
 
 	DefaultPageSize = 20
 	MaxPageSize     = 100
-
-	MaxEventKeyLen = 120
-
-	MaxOrderNoLen = 128
 )
 
 type CustomerType string
@@ -88,34 +84,6 @@ type CustomerPage struct {
 	Next      *CustomerCursor
 }
 
-type OrderCompleted struct {
-	EventID string
-	OrderNo string
-	StoreID int64
-	BuyerID int64
-
-	Amount int64
-}
-
-type RefundOutcome string
-
-const (
-	RefundPartial RefundOutcome = "PARTIAL_REFUND"
-	RefundFull    RefundOutcome = "FULL_REFUND"
-)
-
-func (o RefundOutcome) Valid() bool { return o == RefundPartial || o == RefundFull }
-
-type Refund struct {
-	Key     string
-	OrderNo string
-	StoreID int64
-	BuyerID int64
-	Outcome RefundOutcome
-
-	Amount int64
-}
-
 type Reason string
 
 const (
@@ -143,7 +111,3 @@ func ReasonOf(err error) Reason {
 	}
 	return ""
 }
-
-var ErrInvalidEvent = errors.New("crm：投影事件不合法")
-
-var ErrPartiesMismatch = errors.New("crm：同一單號的買家或店家與已記錄的不同")

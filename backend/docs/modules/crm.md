@@ -1,6 +1,6 @@
 # crm 模組行為規格
 
-本文是單體 `crm` 模組與它的對外服務 `CrmAppService`（`api/hawkr/crm/v1alpha1/crm.proto`）行為的唯一來源。實作的不變量與守門測試見 `backend/internal/modules/crm/AGENTS.md`，從舊服務沿用的機制見同目錄的 `CARRYOVER.md`。產品與資料政策見 ADR `docs/adr/2026-11-22-review-chat-crm-policy-in-monolith.md`，投影的冪等鍵見 ADR `docs/adr/2026-11-23-review-im-crm-a6-execution-decisions.md`。
+本文是單體 `crm` 模組與它的對外服務 `CrmAppService`（`api/hawkr/crm/v1alpha1/crm.proto`）行為的唯一來源。實作的不變量與守門測試見 `backend/internal/modules/crm/AGENTS.md`，從舊服務沿用的機制見同目錄的 `CARRYOVER.md`。產品與資料政策見 ADR `docs/adr/2026-11-22-review-chat-crm-policy-in-monolith.md`，消費統計的資料來源見 ADR `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md`。
 
 ## 1. 範圍
 
@@ -23,10 +23,10 @@
 
 ## 3. 客戶
 
-- 客戶在買家於這家店的第一筆訂單完成時建立，分類是 `NORMAL`；退款不建立客戶。店家不能自己新增或刪除客戶。
-- `total_spent` 是該客戶已完成訂單的淨額總和（§6），幣別是建立客戶當下店家的幣別，之後不變。
+- 客戶是在這家店至少有一張已完成訂單的買家，全額退款也算。分類預設 `NORMAL`，賣家設定過才不同。店家不能自己新增或刪除客戶。
+- `total_spent` 是該客戶各完成訂單淨額的總和（§6），幣別是訂單的幣別。
 - `order_count` 是完成的訂單數，退款不扣。
-- `first_order_time` 是系統記錄第一筆完成訂單的時間。
+- `first_order_time` 是最早的訂單完成時間。
 - `tags` 依名稱升序。
 - `display`：買家已刪除時只有 `deleted` 為真；沒有設定的暱稱與頭像不設。
 
@@ -69,17 +69,15 @@
 
 ## 6. 消費統計
 
-統計由訂單完成與退款完成兩種事件累加而成，是 ordering 搬進單體之前的過渡投影。
+客戶與統計在讀取時由 ordering 的 `ordering.pub_store_customers(店家)` 加總，crm 不存複本，所以數字與訂單一致（ADR `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md`）。淨額的定義在 `backend/docs/modules/ordering/contract.md`。
 
-- 每張訂單記一個淨額：完成時加實付金額，部分退款減退款金額，全額退款歸零。
-- 訂單對 `total_spent` 的貢獻是 `max(淨額, 0)`，只有已完成的訂單才算。
-- 兩種事件的先後不影響結果：退款先到時先記在訂單上，完成事件到了才計入；已全額退款的訂單完成後貢獻是 0，但仍建立客戶並計入 `order_count`。
-- 同一事件重送只計一次。訂單完成以事件 ID 辨識；退款以 `external_ref_id` 辨識，缺少時以 `case_no`，因為退款重發時事件 ID 會換。
-- 同一單號的買家或店家與先前記錄的不同、金額為負、部分退款金額不是正數，都是不合法的事件，不重試。
-- 買家已關閉或店家已退場時略過事件，不寫入任何資料。
+- 只有已完成的訂單算數。
+- 部分退款從該單淨額扣除，淨額下限 0。
+- 全額退款與「未收到」已同意的訂單淨額為 0，仍計入訂單數，買家仍是客戶。
+- crm 只存賣家寫的分類與標籤。設定分類或貼標時才建立該客戶的註記列。
 
 ## 7. 刪帳與退場
 
 - 買家關閉或店家退場後，讀取立刻看不到相關的客戶、標籤與 VIP 狀態，寫入回 not_found，不等資料清除。
-- 買家關閉後刪除該買家在所有店的客戶列、貼標與訂單淨額紀錄；店家退場後另刪該店的標籤。
+- 買家關閉後刪除該買家在所有店的分類與貼標；店家退場後另刪該店的標籤。訂單由 ordering 保存，crm 不處理。
 - 清除由背景 job 分批執行，每批最多 500 列；每 15 分鐘補排仍有資料的對象。

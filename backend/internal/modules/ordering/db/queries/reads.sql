@@ -1,8 +1,3 @@
--- name: GetOrderParties :one
-SELECT order_no, buyer_id, store_id, status
-FROM ordering.orders
-WHERE order_no = @order_no;
-
 -- name: GetOrderForReview :one
 SELECT id, order_no, buyer_id, store_id, status, currency, completed_at
 FROM ordering.orders
@@ -17,48 +12,34 @@ ORDER BY id ASC;
 -- name: ListBuyerMerchantSummaries :many
 SELECT o.store_id,
     COALESCE(SUM(o.payable_amount), 0)::bigint AS spent,
-    COALESCE(SUM(refunds.amount), 0)::bigint AS refunded
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
-WHERE o.buyer_id = @buyer_id
-  AND o.status = 'COMPLETED'
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+    COALESCE(SUM(o.refunded_amount), 0)::bigint AS refunded
+FROM ordering.order_refunds o
+WHERE o.buyer_id = @buyer_id AND o.has_spending
 GROUP BY o.store_id
 ORDER BY MAX(o.placed_at) DESC, o.store_id DESC;
 
 -- name: CountBuyerStoreSpendingOrders :one
 SELECT COUNT(*)
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
+FROM ordering.order_refunds o
 WHERE o.buyer_id = @buyer_id
   AND o.store_id = @store_id
-  AND o.status = 'COMPLETED'
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED');
+  AND o.has_spending;
+
+-- name: HasBuyerStoreSpending :one
+SELECT EXISTS (
+    SELECT 1 FROM ordering.order_refunds o
+    WHERE o.buyer_id = @buyer_id
+      AND o.store_id = @store_id
+      AND o.has_spending
+);
 
 -- name: ListBuyerStoreSpendingOrders :many
 SELECT o.order_no, o.placed_at, o.payable_amount, o.discount_amount,
-    COALESCE(refunds.amount, 0)::bigint AS refunded
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
+    COALESCE(o.refunded_amount, 0)::bigint AS refunded
+FROM ordering.order_refunds o
 WHERE o.buyer_id = @buyer_id
   AND o.store_id = @store_id
-  AND o.status = 'COMPLETED'
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+  AND o.has_spending
 ORDER BY o.placed_at DESC, o.id DESC
 LIMIT @page_limit::int OFFSET @page_offset::bigint;
 
@@ -112,11 +93,10 @@ SELECT o.store_id,
     COUNT(DISTINCT o.buyer_id) FILTER (WHERE o.status <> 'CANCELLED') AS distinct_buyers,
     COUNT(*) FILTER (WHERE o.status <> 'CANCELLED') AS qualifying_orders,
     COUNT(*) FILTER (WHERE o.status = 'CANCELLED') AS seller_cancelled_orders
-FROM ordering.orders o
+FROM ordering.order_refunds o
 WHERE (o.status IN ('PAID', 'SHIPPED', 'COMPLETED')
         AND o.paid_at >= @since::timestamptz
-        AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= o.payable_amount)
-        AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED'))
+        AND NOT o.fully_refunded)
     OR (o.status = 'CANCELLED'
         AND o.cancelled_at >= @since::timestamptz
         AND EXISTS (SELECT 1 FROM ordering.cancellations c WHERE c.order_id = o.id AND c.role = 'SELLER'))
@@ -127,19 +107,13 @@ ORDER BY o.store_id ASC;
 SELECT
     COUNT(*) AS qualifying_orders,
     COUNT(DISTINCT o.buyer_id) AS distinct_buyers,
-    COALESCE(SUM(o.payable_amount - COALESCE(refunds.amount, 0)), 0)::bigint AS revenue
-FROM ordering.orders o
-CROSS JOIN LATERAL (
-    SELECT SUM(r.refund_amount) AS amount
-    FROM ordering.return_requests r
-    WHERE r.order_id = o.id AND r.status = 'RECEIVED'
-) refunds
+    COALESCE(SUM(o.net_amount), 0)::bigint AS revenue
+FROM ordering.order_refunds o
 WHERE o.store_id = @store_id
   AND o.status IN ('PAID', 'SHIPPED', 'COMPLETED')
   AND o.paid_at >= @window_start::timestamptz
   AND o.paid_at < @window_end::timestamptz
-  AND (refunds.amount IS NULL OR refunds.amount < o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED');
+  AND NOT o.fully_refunded;
 
 -- name: ListBuyerOrderPage :many
 SELECT sqlc.embed(o)

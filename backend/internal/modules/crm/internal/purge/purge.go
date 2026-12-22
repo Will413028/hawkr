@@ -100,12 +100,6 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id int64) error {
 	steps := []func(context.Context, *store.Queries) (int64, error){
 		func(ctx context.Context, q *store.Queries) (int64, error) {
 			if kind == Buyer {
-				return q.DeleteOrderNetsByBuyer(ctx, store.DeleteOrderNetsByBuyerParams{BuyerID: id, MaxRows: batchSize})
-			}
-			return q.DeleteOrderNetsByStore(ctx, store.DeleteOrderNetsByStoreParams{StoreID: id, MaxRows: batchSize})
-		},
-		func(ctx context.Context, q *store.Queries) (int64, error) {
-			if kind == Buyer {
 				return q.DeleteCustomersByBuyer(ctx, store.DeleteCustomersByBuyerParams{BuyerID: id, MaxRows: batchSize})
 			}
 			return q.DeleteCustomersByStore(ctx, store.DeleteCustomersByStoreParams{StoreID: id, MaxRows: batchSize})

@@ -58,12 +58,8 @@ func (s *Service) OwnsOrder(ctx context.Context, orderNo string) (bool, error) {
 	return s.q(ctx).OwnsOrder(ctx, orderNo)
 }
 
-func (s *Service) OrderParties(ctx context.Context, orderNo string) (model.OrderParties, error) {
-	row, err := s.q(ctx).GetOrderParties(ctx, orderNo)
-	if err != nil {
-		return model.OrderParties{}, notFound(err)
-	}
-	return model.OrderParties{OrderNo: row.OrderNo, BuyerID: row.BuyerID, StoreID: row.StoreID, Status: model.Status(row.Status)}, nil
+func (s *Service) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
+	return s.q(ctx).HasBuyerStoreSpending(ctx, store.HasBuyerStoreSpendingParams{BuyerID: buyerID, StoreID: storeID})
 }
 
 func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.ReviewOrder, error) {

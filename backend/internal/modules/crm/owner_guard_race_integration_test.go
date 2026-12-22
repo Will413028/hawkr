@@ -41,7 +41,7 @@ func TestCustomerWriteWaitsForBuyerClosureAndWritesNothing(t *testing.T) {
 			t.Parallel()
 			f := setup(t)
 			ctx := context.Background()
-			f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+			f.mustOrder(f.storeA, buyer1, 100)
 
 			closer, err := f.db.Pool().Begin(ctx)
 			if err != nil {

@@ -46,6 +46,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -120,7 +121,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
-	couponModule := newCoupon(d, sellers, buyers, bus)
+	couponModule := newCoupon(d, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, catalogModule, sellers, buyers)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, orderingWorkspace, logger)
@@ -186,9 +187,10 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := crmModule.RecordOrderCompleted(ctx, crm.OrderCompleted{
-		EventID: "lock-order-order-completed", OrderNo: "LOCK-ORDER-CRM", StoreID: store.StoreID, BuyerID: buyerProfile.BuyerID, Amount: 100,
-	}); err != nil {
+	if _, err := orderfixture.Insert(ctx, d, orderfixture.Order{StoreID: store.StoreID, BuyerID: buyerProfile.BuyerID, Payable: 100, CompletedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := crmModule.SetCustomerType(ctx, store.StoreID, buyerProfile.BuyerID, crm.TypeVIP); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := procurementModule.SubmitTurn(ctx, procurement.SubmitTurnInput{
@@ -379,7 +381,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	campaign, err := couponModule.CreateCampaign(ctx, coupon.CreateCampaignInput{
 		Currency:     "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "鎖順序測試券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, StartAt: time.Now().Add(-time.Hour), EndAt: time.Now().Add(24 * time.Hour)},
-		TargetType:   coupon.TargetAll, Issuer: coupon.Issuer{StoreID: store.StoreID},
+		TargetType:   coupon.TargetMember, StoreID: store.StoreID, Issuer: coupon.Issuer{StoreID: store.StoreID},
 	})
 	if err != nil {
 		t.Fatal(err)

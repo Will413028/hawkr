@@ -168,7 +168,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Logger:  logger,
 	})
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
+	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	payOrders := &latePaymentOrders{}
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{

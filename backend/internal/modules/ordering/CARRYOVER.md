@@ -40,3 +40,10 @@
 - 發票快照與相關流程全面退場；售後主線併入 `ordering`；平台介入裁決、補償券、倒數暫停、`DELIVERED`／`DELIVERY_FAILED_NO_REFUND` 狀態與獨立金流任務表全部刪除。
 - `order_no` 改為 `O`＋12 碼 Crockford Base32 隨機碼並於 `db.InSavepoint` 重試碰撞；`orders` 支援 `CATALOG`／`QUOTE` 來源、國際地址模型、平台幣別表與運送設定檔快照；`order_items` 支援小數數量、不存圖片欄。
 - 新增每日 River periodic job `ordering.calendar_coverage_check` 與跨模組唯讀查詢 `OwnsOrder`。
+
+## 步驟 7：會員資格與客戶統計讀訂單
+
+| 照搬的機制 | 從零設計 | 結論 |
+|---|---|---|
+| 全額退款的判斷在各 query 各寫一份 | 一個定義，讀取者共用 | 改：view `ordering.order_refunds`，期限 job、統計、消費紀錄與 `pub_store_customers` 共用 |
+| `OrderParties`（舊 `GetOrderForAfterSales`） | 沒有呼叫端就不留 | 刪除：唯一呼叫端 `legacy/crmconsumer` 已退場 |

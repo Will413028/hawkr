@@ -1,7 +1,7 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: ["schema.sql", "../../buyer/db/pub.sql", "../../seller/db/pub.sql"]
+    schema: ["schema.sql", "../../buyer/db/pub.sql", "../../seller/db/pub.sql", "../../ordering/db/pub.sql"]
     queries: "queries/"
     gen:
       go:

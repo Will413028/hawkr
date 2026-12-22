@@ -32,11 +32,7 @@ type CrmCustomer struct {
 	StoreID      int64
 	BuyerID      int64
 	CustomerType string
-	TotalSpent   int64
-	OrderCount   int32
-	FirstOrderAt time.Time
 	UpdatedAt    time.Time
-	Currency     string
 }
 
 type CrmCustomerTag struct {
@@ -46,28 +42,20 @@ type CrmCustomerTag struct {
 	CreatedAt time.Time
 }
 
-type CrmLedger struct {
-	ID       uuid.UUID
-	DedupKey string
-	OrderNo  string
-}
-
-type CrmOrderNet struct {
-	OrderNo      string
-	StoreID      int64
-	BuyerID      int64
-	Completed    bool
-	FullRefunded bool
-	NetAmount    int64
-	UpdatedAt    time.Time
-}
-
 type CrmTag struct {
 	ID        uuid.UUID
 	StoreID   int64
 	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type OrderingPubStoreCustomer struct {
+	BuyerID          int64
+	NetSpent         int64
+	OrderCount       int64
+	FirstCompletedAt time.Time
+	Currency         string
 }
 
 type SellerPubContentTakedown struct {

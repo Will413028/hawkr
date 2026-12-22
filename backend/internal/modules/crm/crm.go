@@ -13,7 +13,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/project"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/write"
@@ -61,9 +60,6 @@ type (
 	CustomerCursor    = model.CustomerCursor
 	CustomerListInput = model.CustomerListInput
 	CustomerPage      = model.CustomerPage
-	OrderCompleted    = model.OrderCompleted
-	RefundOutcome     = model.RefundOutcome
-	Refund            = model.Refund
 	Reason            = model.Reason
 )
 
@@ -75,9 +71,6 @@ const (
 	SortTotalSpent   = model.SortTotalSpent
 	SortOrderCount   = model.SortOrderCount
 
-	RefundPartial = model.RefundPartial
-	RefundFull    = model.RefundFull
-
 	MaxTagNameRunes    = model.MaxTagNameRunes
 	MaxTagsPerCall     = model.MaxTagsPerCall
 	MaxTagsPerStore    = model.MaxTagsPerStore
@@ -86,8 +79,6 @@ const (
 	MaxBuyerIDs        = model.MaxBuyerIDs
 	DefaultPageSize    = model.DefaultPageSize
 	MaxPageSize        = model.MaxPageSize
-	MaxEventKeyLen     = model.MaxEventKeyLen
-	MaxOrderNoLen      = model.MaxOrderNoLen
 
 	ReasonCustomerNotFound = model.ReasonCustomerNotFound
 	ReasonTagNotFound      = model.ReasonTagNotFound
@@ -96,20 +87,14 @@ const (
 	ReasonCustomerTagLimit = model.ReasonCustomerTagLimit
 )
 
-var (
-	ErrInvalidEvent    = model.ErrInvalidEvent
-	ErrPartiesMismatch = model.ErrPartiesMismatch
-)
-
 type ErasePartyArgs = purge.ErasePartyArgs
 
 func ReasonOf(err error) Reason { return model.ReasonOf(err) }
 
 type Module struct {
-	write   *write.Service
-	read    *read.Service
-	project *project.Service
-	purge   *purge.Service
+	write *write.Service
+	read  *read.Service
+	purge *purge.Service
 }
 
 func New(d Deps) *Module {
@@ -120,10 +105,9 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{
-		write:   write.New(write.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now}),
-		read:    read.New(read.Deps{DB: d.DB, Stores: d.Stores}),
-		project: project.New(project.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, Now: d.Now, Logger: d.Logger}),
-		purge:   purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Logger: d.Logger}),
+		write: write.New(write.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now}),
+		read:  read.New(read.Deps{DB: d.DB, Stores: d.Stores}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Logger: d.Logger}),
 	}
 }
 
@@ -169,14 +153,6 @@ func (m *Module) AddCustomerTags(ctx context.Context, storeID, buyerID int64, na
 
 func (m *Module) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, tagID uuid.UUID) (Customer, error) {
 	return m.write.RemoveCustomerTag(ctx, storeID, buyerID, tagID)
-}
-
-func (m *Module) RecordOrderCompleted(ctx context.Context, e OrderCompleted) (recorded bool, err error) {
-	return m.project.RecordOrderCompleted(ctx, e)
-}
-
-func (m *Module) RecordRefund(ctx context.Context, r Refund) (recorded bool, err error) {
-	return m.project.RecordRefund(ctx, r)
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {

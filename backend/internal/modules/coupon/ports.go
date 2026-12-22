@@ -9,4 +9,6 @@ type StoreFact = qualify.StoreFact
 
 type StoreFacts = qualify.StoreFacts
 
+type Spending = qualify.Spending
+
 type Buyers = admin.Buyers

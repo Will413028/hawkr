@@ -13,11 +13,13 @@ import (
 )
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1 AND c.buyer_id = $2
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE s.buyer_id = $2::bigint
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
 `
 
 type GetCustomerParams struct {
@@ -26,7 +28,6 @@ type GetCustomerParams struct {
 }
 
 type GetCustomerRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -39,7 +40,6 @@ func (q *Queries) GetCustomer(ctx context.Context, arg GetCustomerParams) (GetCu
 	row := q.db.QueryRow(ctx, getCustomer, arg.StoreID, arg.BuyerID)
 	var i GetCustomerRow
 	err := row.Scan(
-		&i.StoreID,
 		&i.BuyerID,
 		&i.CustomerType,
 		&i.TotalSpent,
@@ -50,11 +50,29 @@ func (q *Queries) GetCustomer(ctx context.Context, arg GetCustomerParams) (GetCu
 	return i, err
 }
 
+const insertCustomer = `-- name: InsertCustomer :exec
+INSERT INTO crm.customers (store_id, buyer_id, customer_type, updated_at)
+VALUES ($1, $2, 'NORMAL', $3)
+ON CONFLICT (store_id, buyer_id) DO NOTHING
+`
+
+type InsertCustomerParams struct {
+	StoreID int64
+	BuyerID int64
+	Now     time.Time
+}
+
+func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) error {
+	_, err := q.db.Exec(ctx, insertCustomer, arg.StoreID, arg.BuyerID, arg.Now)
+	return err
+}
+
 const listCustomerBuyerIDs = `-- name: ListCustomerBuyerIDs :many
-SELECT c.buyer_id FROM crm.customers AS c
-WHERE c.store_id = $1 AND c.buyer_id = ANY($2::bigint[])
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+SELECT s.buyer_id::bigint AS buyer_id
+FROM ordering.pub_store_customers($1::bigint) AS s
+WHERE s.buyer_id = ANY($2::bigint[])
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
 `
 
 type ListCustomerBuyerIDsParams struct {
@@ -83,17 +101,19 @@ func (q *Queries) ListCustomerBuyerIDs(ctx context.Context, arg ListCustomerBuye
 }
 
 const listCustomersByFirstOrderAsc = `-- name: ListCustomersByFirstOrderAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-  AND ($2::text IS NULL OR c.customer_type = $2::text)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE TRUE
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
+  AND ($2::text IS NULL OR COALESCE(c.customer_type, 'NORMAL') = $2::text)
   AND ($3::uuid IS NULL OR EXISTS (
         SELECT 1 FROM crm.customer_tags AS ct
-        WHERE ct.store_id = c.store_id AND ct.buyer_id = c.buyer_id AND ct.tag_id = $3::uuid))
-  AND ($4::timestamptz IS NULL OR (c.first_order_at, c.buyer_id) > ($4::timestamptz, $5::bigint))
-ORDER BY c.first_order_at ASC, c.buyer_id ASC
+        WHERE ct.store_id = $1::bigint AND ct.buyer_id = s.buyer_id AND ct.tag_id = $3::uuid))
+  AND ($4::timestamptz IS NULL OR (s.first_completed_at, s.buyer_id) > ($4::timestamptz, $5::bigint))
+ORDER BY s.first_completed_at ASC, s.buyer_id ASC
 LIMIT $6
 `
 
@@ -107,7 +127,6 @@ type ListCustomersByFirstOrderAscParams struct {
 }
 
 type ListCustomersByFirstOrderAscRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -133,7 +152,6 @@ func (q *Queries) ListCustomersByFirstOrderAsc(ctx context.Context, arg ListCust
 	for rows.Next() {
 		var i ListCustomersByFirstOrderAscRow
 		if err := rows.Scan(
-			&i.StoreID,
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
@@ -152,17 +170,19 @@ func (q *Queries) ListCustomersByFirstOrderAsc(ctx context.Context, arg ListCust
 }
 
 const listCustomersByFirstOrderDesc = `-- name: ListCustomersByFirstOrderDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-  AND ($2::text IS NULL OR c.customer_type = $2::text)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE TRUE
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
+  AND ($2::text IS NULL OR COALESCE(c.customer_type, 'NORMAL') = $2::text)
   AND ($3::uuid IS NULL OR EXISTS (
         SELECT 1 FROM crm.customer_tags AS ct
-        WHERE ct.store_id = c.store_id AND ct.buyer_id = c.buyer_id AND ct.tag_id = $3::uuid))
-  AND ($4::timestamptz IS NULL OR (c.first_order_at, c.buyer_id) < ($4::timestamptz, $5::bigint))
-ORDER BY c.first_order_at DESC, c.buyer_id DESC
+        WHERE ct.store_id = $1::bigint AND ct.buyer_id = s.buyer_id AND ct.tag_id = $3::uuid))
+  AND ($4::timestamptz IS NULL OR (s.first_completed_at, s.buyer_id) < ($4::timestamptz, $5::bigint))
+ORDER BY s.first_completed_at DESC, s.buyer_id DESC
 LIMIT $6
 `
 
@@ -176,7 +196,6 @@ type ListCustomersByFirstOrderDescParams struct {
 }
 
 type ListCustomersByFirstOrderDescRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -202,7 +221,6 @@ func (q *Queries) ListCustomersByFirstOrderDesc(ctx context.Context, arg ListCus
 	for rows.Next() {
 		var i ListCustomersByFirstOrderDescRow
 		if err := rows.Scan(
-			&i.StoreID,
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
@@ -221,17 +239,19 @@ func (q *Queries) ListCustomersByFirstOrderDesc(ctx context.Context, arg ListCus
 }
 
 const listCustomersByOrdersAsc = `-- name: ListCustomersByOrdersAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-  AND ($2::text IS NULL OR c.customer_type = $2::text)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE TRUE
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
+  AND ($2::text IS NULL OR COALESCE(c.customer_type, 'NORMAL') = $2::text)
   AND ($3::uuid IS NULL OR EXISTS (
         SELECT 1 FROM crm.customer_tags AS ct
-        WHERE ct.store_id = c.store_id AND ct.buyer_id = c.buyer_id AND ct.tag_id = $3::uuid))
-  AND ($4::bigint IS NULL OR (c.order_count, c.buyer_id) > ($4::bigint, $5::bigint))
-ORDER BY c.order_count ASC, c.buyer_id ASC
+        WHERE ct.store_id = $1::bigint AND ct.buyer_id = s.buyer_id AND ct.tag_id = $3::uuid))
+  AND ($4::bigint IS NULL OR (s.order_count, s.buyer_id) > ($4::bigint, $5::bigint))
+ORDER BY s.order_count ASC, s.buyer_id ASC
 LIMIT $6
 `
 
@@ -245,7 +265,6 @@ type ListCustomersByOrdersAscParams struct {
 }
 
 type ListCustomersByOrdersAscRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -271,7 +290,6 @@ func (q *Queries) ListCustomersByOrdersAsc(ctx context.Context, arg ListCustomer
 	for rows.Next() {
 		var i ListCustomersByOrdersAscRow
 		if err := rows.Scan(
-			&i.StoreID,
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
@@ -290,17 +308,19 @@ func (q *Queries) ListCustomersByOrdersAsc(ctx context.Context, arg ListCustomer
 }
 
 const listCustomersByOrdersDesc = `-- name: ListCustomersByOrdersDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-  AND ($2::text IS NULL OR c.customer_type = $2::text)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE TRUE
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
+  AND ($2::text IS NULL OR COALESCE(c.customer_type, 'NORMAL') = $2::text)
   AND ($3::uuid IS NULL OR EXISTS (
         SELECT 1 FROM crm.customer_tags AS ct
-        WHERE ct.store_id = c.store_id AND ct.buyer_id = c.buyer_id AND ct.tag_id = $3::uuid))
-  AND ($4::bigint IS NULL OR (c.order_count, c.buyer_id) < ($4::bigint, $5::bigint))
-ORDER BY c.order_count DESC, c.buyer_id DESC
+        WHERE ct.store_id = $1::bigint AND ct.buyer_id = s.buyer_id AND ct.tag_id = $3::uuid))
+  AND ($4::bigint IS NULL OR (s.order_count, s.buyer_id) < ($4::bigint, $5::bigint))
+ORDER BY s.order_count DESC, s.buyer_id DESC
 LIMIT $6
 `
 
@@ -314,7 +334,6 @@ type ListCustomersByOrdersDescParams struct {
 }
 
 type ListCustomersByOrdersDescRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -340,7 +359,6 @@ func (q *Queries) ListCustomersByOrdersDesc(ctx context.Context, arg ListCustome
 	for rows.Next() {
 		var i ListCustomersByOrdersDescRow
 		if err := rows.Scan(
-			&i.StoreID,
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
@@ -359,17 +377,19 @@ func (q *Queries) ListCustomersByOrdersDesc(ctx context.Context, arg ListCustome
 }
 
 const listCustomersBySpentAsc = `-- name: ListCustomersBySpentAsc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-  AND ($2::text IS NULL OR c.customer_type = $2::text)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE TRUE
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
+  AND ($2::text IS NULL OR COALESCE(c.customer_type, 'NORMAL') = $2::text)
   AND ($3::uuid IS NULL OR EXISTS (
         SELECT 1 FROM crm.customer_tags AS ct
-        WHERE ct.store_id = c.store_id AND ct.buyer_id = c.buyer_id AND ct.tag_id = $3::uuid))
-  AND ($4::bigint IS NULL OR (c.total_spent, c.buyer_id) > ($4::bigint, $5::bigint))
-ORDER BY c.total_spent ASC, c.buyer_id ASC
+        WHERE ct.store_id = $1::bigint AND ct.buyer_id = s.buyer_id AND ct.tag_id = $3::uuid))
+  AND ($4::bigint IS NULL OR (s.net_spent, s.buyer_id) > ($4::bigint, $5::bigint))
+ORDER BY s.net_spent ASC, s.buyer_id ASC
 LIMIT $6
 `
 
@@ -383,7 +403,6 @@ type ListCustomersBySpentAscParams struct {
 }
 
 type ListCustomersBySpentAscRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -409,7 +428,6 @@ func (q *Queries) ListCustomersBySpentAsc(ctx context.Context, arg ListCustomers
 	for rows.Next() {
 		var i ListCustomersBySpentAscRow
 		if err := rows.Scan(
-			&i.StoreID,
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
@@ -428,17 +446,19 @@ func (q *Queries) ListCustomersBySpentAsc(ctx context.Context, arg ListCustomers
 }
 
 const listCustomersBySpentDesc = `-- name: ListCustomersBySpentDesc :many
-SELECT c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
-FROM crm.customers AS c
-WHERE c.store_id = $1
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-  AND ($2::text IS NULL OR c.customer_type = $2::text)
+SELECT s.buyer_id::bigint AS buyer_id, COALESCE(c.customer_type, 'NORMAL')::text AS customer_type, s.net_spent::bigint AS total_spent,
+    s.currency::text AS currency, s.order_count::int AS order_count, s.first_completed_at::timestamptz AS first_order_at
+FROM ordering.pub_store_customers($1::bigint) AS s
+LEFT JOIN crm.customers AS c ON c.store_id = $1::bigint AND c.buyer_id = s.buyer_id
+WHERE TRUE
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = s.buyer_id)
+  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $1::bigint)
+  AND ($2::text IS NULL OR COALESCE(c.customer_type, 'NORMAL') = $2::text)
   AND ($3::uuid IS NULL OR EXISTS (
         SELECT 1 FROM crm.customer_tags AS ct
-        WHERE ct.store_id = c.store_id AND ct.buyer_id = c.buyer_id AND ct.tag_id = $3::uuid))
-  AND ($4::bigint IS NULL OR (c.total_spent, c.buyer_id) < ($4::bigint, $5::bigint))
-ORDER BY c.total_spent DESC, c.buyer_id DESC
+        WHERE ct.store_id = $1::bigint AND ct.buyer_id = s.buyer_id AND ct.tag_id = $3::uuid))
+  AND ($4::bigint IS NULL OR (s.net_spent, s.buyer_id) < ($4::bigint, $5::bigint))
+ORDER BY s.net_spent DESC, s.buyer_id DESC
 LIMIT $6
 `
 
@@ -452,7 +472,6 @@ type ListCustomersBySpentDescParams struct {
 }
 
 type ListCustomersBySpentDescRow struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -478,7 +497,6 @@ func (q *Queries) ListCustomersBySpentDesc(ctx context.Context, arg ListCustomer
 	for rows.Next() {
 		var i ListCustomersBySpentDescRow
 		if err := rows.Scan(
-			&i.StoreID,
 			&i.BuyerID,
 			&i.CustomerType,
 			&i.TotalSpent,
@@ -499,6 +517,7 @@ func (q *Queries) ListCustomersBySpentDesc(ctx context.Context, arg ListCustomer
 const listVIPStores = `-- name: ListVIPStores :many
 SELECT c.store_id FROM crm.customers AS c
 WHERE c.buyer_id = $1 AND c.store_id = ANY($2::bigint[]) AND c.customer_type = 'VIP'
+  AND EXISTS (SELECT 1 FROM ordering.pub_store_customers(c.store_id) AS s WHERE s.buyer_id = c.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
 `
@@ -528,12 +547,9 @@ func (q *Queries) ListVIPStores(ctx context.Context, arg ListVIPStoresParams) ([
 	return items, nil
 }
 
-const setCustomerType = `-- name: SetCustomerType :one
-UPDATE crm.customers AS c SET customer_type = $1, updated_at = $2
-WHERE c.store_id = $3 AND c.buyer_id = $4
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-RETURNING c.store_id, c.buyer_id, c.customer_type, c.total_spent, c.currency, c.order_count, c.first_order_at
+const setCustomerType = `-- name: SetCustomerType :exec
+UPDATE crm.customers SET customer_type = $1, updated_at = $2
+WHERE store_id = $3 AND buyer_id = $4
 `
 
 type SetCustomerTypeParams struct {
@@ -543,32 +559,12 @@ type SetCustomerTypeParams struct {
 	BuyerID      int64
 }
 
-type SetCustomerTypeRow struct {
-	StoreID      int64
-	BuyerID      int64
-	CustomerType string
-	TotalSpent   int64
-	Currency     string
-	OrderCount   int32
-	FirstOrderAt time.Time
-}
-
-func (q *Queries) SetCustomerType(ctx context.Context, arg SetCustomerTypeParams) (SetCustomerTypeRow, error) {
-	row := q.db.QueryRow(ctx, setCustomerType,
+func (q *Queries) SetCustomerType(ctx context.Context, arg SetCustomerTypeParams) error {
+	_, err := q.db.Exec(ctx, setCustomerType,
 		arg.CustomerType,
 		arg.Now,
 		arg.StoreID,
 		arg.BuyerID,
 	)
-	var i SetCustomerTypeRow
-	err := row.Scan(
-		&i.StoreID,
-		&i.BuyerID,
-		&i.CustomerType,
-		&i.TotalSpent,
-		&i.Currency,
-		&i.OrderCount,
-		&i.FirstOrderAt,
-	)
-	return i, err
+	return err
 }

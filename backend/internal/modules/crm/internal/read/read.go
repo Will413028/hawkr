@@ -62,7 +62,6 @@ func pageSize(size int32) int32 {
 }
 
 type row struct {
-	StoreID      int64
 	BuyerID      int64
 	CustomerType string
 	TotalSpent   int64
@@ -71,9 +70,9 @@ type row struct {
 	FirstOrderAt time.Time
 }
 
-func toCustomer(r row) model.Customer {
+func toCustomer(storeID int64, r row) model.Customer {
 	return model.Customer{
-		StoreID: r.StoreID, BuyerID: r.BuyerID, Type: model.CustomerType(r.CustomerType),
+		StoreID: storeID, BuyerID: r.BuyerID, Type: model.CustomerType(r.CustomerType),
 		TotalSpent: r.TotalSpent, Currency: r.Currency, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt, Tags: []model.Tag{},
 	}
 }
@@ -122,7 +121,7 @@ func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput)
 	buyerIDs := make([]int64, len(rows))
 	index := make(map[int64]int, len(rows))
 	for i, r := range rows {
-		page.Customers[i] = toCustomer(r)
+		page.Customers[i] = toCustomer(in.StoreID, r)
 		buyerIDs[i] = r.BuyerID
 		index[r.BuyerID] = i
 	}
@@ -203,7 +202,7 @@ func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID int64) (mode
 	if err != nil {
 		return model.Customer{}, err
 	}
-	c := toCustomer(row(r))
+	c := toCustomer(storeID, row(r))
 	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []int64{buyerID}})
 	if err != nil {
 		return model.Customer{}, err

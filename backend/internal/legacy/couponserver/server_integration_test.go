@@ -44,6 +44,10 @@ const (
 	buyer2  = int64(1002)
 )
 
+type noSpending struct{}
+
+func (noSpending) HasStoreSpending(context.Context, int64, int64) (bool, error) { return false, nil }
+
 type allBuyers struct{}
 
 func (allBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) { return ids, nil }
@@ -75,7 +79,7 @@ type fixture struct {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "coupon", Dir: coupon.Migrations()}))
-	m := coupon.New(coupon.Deps{DB: d, StoreFacts: openFacts{firstExposed: true}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	m := coupon.New(coupon.Deps{DB: d, StoreFacts: openFacts{firstExposed: true}, Spending: noSpending{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 	return &fixture{t: t, db: d, m: m, srv: New(m, storeCurrencies{}, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)}
 }
 
@@ -439,7 +443,7 @@ func TestCompensationDedupesBySourceID(t *testing.T) {
 
 func TestGrantCompensationMapsNeverPublicStoreToLegacyInvalidParam(t *testing.T) {
 	f := setup(t)
-	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Spending: noSpending{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 	f.srv = New(f.m, storeCurrencies{}, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
 	r := f.grant("CASE-PRIVATE", "1001")
 	if r.GetCode() != codeInvalidParam || r.GetMessage() == "" {
@@ -493,7 +497,7 @@ func TestLegacyGrantCompensationNeverPublicStoreCarriesTheReasonSentenceInTheReq
 		t.Run(string(tc.locale), func(t *testing.T) {
 			t.Parallel()
 			f := setup(t)
-			f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
+			f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: openFacts{}, Spending: noSpending{}, Buyers: allBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return base }})
 			f.srv = New(f.m, storeCurrencies{}, slog.New(slog.NewTextHandler(io.Discard, nil)), rpc.ReasonSentence)
 			r, err := f.srv.GrantSellerCompensationCoupon(uitext.WithLocale(context.Background(), tc.locale), connect.NewRequest(&pb.GrantSellerCompensationCouponRequest{
 				StoreId: "501", BuyerId: "1001", Amount: "100", MinOrderAmount: "600", Message: "抱歉", RefCaseNo: "AS-1", SourceId: "CASE-LOCALE",

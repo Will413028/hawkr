@@ -1,4 +1,4 @@
-h1:hPp5FVvhzsPqnyrFSy1Plc1GQwFjyFutLFMWGBz1Fuw=
+h1:fqRsL62aKaUB0J2jWDRGrZ43Xifn/lWKPwfjCTlelhc=
 20261220185949_ordering_schema.sql h1:up2U7/BvQAfElcWelkHS1onL004kxu42ziVol0TY4eU=
 20261221033928_relax_order_items_sku_name_and_unit.sql h1:X2iQ2j+7q8GM0KjR/4iTKfM/KSsW20qEXk90IcwLZ0c=
 20261221143027_align_transit_days_with_seller.sql h1:po96XdhBO/6j7bl2DC2tjbWH02PhMDa46k0dyIsnsEM=
@@ -7,3 +7,4 @@ h1:hPp5FVvhzsPqnyrFSy1Plc1GQwFjyFutLFMWGBz1Fuw=
 20261221164658_handling_warned_at.sql h1:htig2D51AlwctVFcDM9gT9WlQVJXWHGvICJ9ov27Z/c=
 20261222042808_orders_placed_index.sql h1:UfBB5aowO935e2PI/J3lOJhJdjCn/VD8LT22YRKzmEA=
 20261222105604_b8_6a3_quote_order_price.sql h1:2HIW7cLrWzKg+3npeEGX1f6hel21NmJp60qsBEWPRkw=
+20261222160624_pub_store_customers.sql h1:EKoWsSnqWCzFeiLqP7PFk9aMjET4bxkUyDTdWTHN8fo=

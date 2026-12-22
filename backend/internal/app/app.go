@@ -24,9 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/catalogconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/catalogserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/couponconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/crmconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/delegationservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
@@ -421,7 +419,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
+	couponModule := newCoupon(d, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, orderingWorkspace, log)
@@ -586,10 +584,6 @@ func registerReviewRelayWorkers(registry *workerRegistry, module *review.Module,
 	registry.addWorkers(reviewrelay.NewWorker(module, queue, log).AddWorkers)
 }
 
-func registerCRMConsumer(registry *workerRegistry, consumer *crmconsumer.Consumer) {
-	registry.addWorkers(consumer.AddWorkers)
-}
-
 type workerConsumer struct {
 	name string
 	run  func(context.Context)
@@ -618,11 +612,8 @@ type workerAssemblyDeps struct {
 	RabbitURL         string
 	Logger            *slog.Logger
 	BuyerConsumer     *buyerconsumer.Consumer
-	CRMConsumer       *crmconsumer.Consumer
-	CouponConsumer    consumerRunner
 	CatalogConsumer   consumerRunner
 	BuyerRunner       consumerRunner
-	CRMRunner         consumerRunner
 	Revalidate        *revalidate.Worker
 	Media             *media.Module
 	Seller            *seller.Module
@@ -694,20 +685,11 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.BuyerConsumer == nil {
 		return errors.New("app: missing required worker dependency BuyerConsumer")
 	}
-	if deps.CRMConsumer == nil {
-		return errors.New("app: missing required worker dependency CRMConsumer")
-	}
-	if deps.CouponConsumer == nil {
-		return errors.New("app: missing required worker dependency CouponConsumer")
-	}
 	if deps.CatalogConsumer == nil {
 		return errors.New("app: missing required worker dependency CatalogConsumer")
 	}
 	if deps.BuyerRunner == nil {
 		return errors.New("app: missing required worker dependency BuyerRunner")
-	}
-	if deps.CRMRunner == nil {
-		return errors.New("app: missing required worker dependency CRMRunner")
 	}
 	if deps.Revalidate == nil {
 		return errors.New("app: missing required worker dependency Revalidate")
@@ -816,7 +798,6 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Ordering.PeriodicJobs())
 	registerCouponWorkers(registry, deps.Coupon)
 	registry.addWorkers(deps.BuyerConsumer.AddWorkers)
-	registerCRMConsumer(registry, deps.CRMConsumer)
 	registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)
 	registry.addPeriodic(deps.Identity.PeriodicJobs())
 	registry.addPeriodic(deps.Buyer.PeriodicJobs())
@@ -837,15 +818,13 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{
 		workers: registry.workers, periodic: registry.periodic,
-		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CRMRunner, deps.CouponConsumer, deps.CatalogConsumer, deps.RabbitURL, deps.Logger),
+		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CatalogConsumer, deps.RabbitURL, deps.Logger),
 	}
 }
 
-func newWorkerConsumers(buyer, crm, coupon, catalog consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
+func newWorkerConsumers(buyer, catalog consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
 	return []workerConsumer{
 		{name: "buyer", run: func(ctx context.Context) { buyer.Run(ctx, rabbitURL, logger) }},
-		{name: "crm", run: func(ctx context.Context) { crm.Run(ctx, rabbitURL, logger) }},
-		{name: "coupon", run: func(ctx context.Context) { coupon.Run(ctx, rabbitURL, logger) }},
 		{name: "catalog", run: func(ctx context.Context) { catalog.Run(ctx, rabbitURL, logger) }},
 	}
 }
@@ -993,7 +972,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	couponModule := newCoupon(d, sellerModule, buyerModule, bus)
+	couponModule := newCoupon(d, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, orderingWorkspace, log)
@@ -1033,8 +1012,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
-	crmConsumer := crmconsumer.Consumer{CRM: crmModule, Orders: orderReads, Jobs: jc}
-	couponConsumer := couponconsumer.Consumer{Coupon: couponModule}
 	catalogConsumer := catalogconsumer.Consumer{Catalog: catalogModule}
 	publisher := rabbitmq.NewWorker(pub)
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
@@ -1043,8 +1020,8 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule,
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
 		Jobs: jc, RabbitURL: rabbitURL, Logger: log,
-		BuyerConsumer: &consumer, CRMConsumer: &crmConsumer,
-		BuyerRunner: consumer, CRMRunner: crmConsumer, CouponConsumer: couponConsumer, CatalogConsumer: catalogConsumer,
+		BuyerConsumer: &consumer,
+		BuyerRunner:   consumer, CatalogConsumer: catalogConsumer,
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,

@@ -102,6 +102,25 @@ type OrderingOrderItem struct {
 	LineTotal    int64
 }
 
+type OrderingOrderRefund struct {
+	ID             uuid.UUID
+	OrderNo        string
+	BuyerID        int64
+	StoreID        int64
+	Status         string
+	Currency       string
+	PayableAmount  int64
+	DiscountAmount int64
+	PlacedAt       time.Time
+	PaidAt         *time.Time
+	CompletedAt    *time.Time
+	CancelledAt    *time.Time
+	RefundedAmount int64
+	FullyRefunded  bool
+	HasSpending    bool
+	NetAmount      int64
+}
+
 type OrderingOrderShippingProfile struct {
 	ID                  uuid.UUID
 	OrderID             uuid.UUID

@@ -1,0 +1,49 @@
+{
+ "mutants": [
+  {
+   "id": "membership-counts-fully-refunded-orders",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
+   "old": "(o.status = 'COMPLETED' AND NOT (not_received.approved OR COALESCE(refunds.amount >= o.payable_amount, false)))::boolean AS has_spending",
+   "new": "(o.status = 'COMPLETED')::boolean AS has_spending",
+   "test": "internal/modules/ordering ^TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders$",
+   "why": "會員資格不排除全額退款與「未收到」已同意的訂單；預期買家 1、2 為 false 的斷言變紅。"
+  },
+  {
+   "id": "customers-exclude-fully-refunded-orders",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
+   "old": "WHERE o.store_id = p_store_id AND o.status = 'COMPLETED'",
+   "new": "WHERE o.store_id = p_store_id AND o.status = 'COMPLETED' AND NOT o.fully_refunded",
+   "test": "internal/modules/crm ^TestFullyRefundedAndNotReceivedOrdersKeepTheCustomerWithNoSpending$",
+   "why": "客戶排除全額退款訂單；GetCustomer 回 not_found，消費 0、1 筆的斷言變紅。"
+  },
+  {
+   "id": "net-amount-ignores-partial-refunds",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
+   "old": "ELSE GREATEST(o.payable_amount - COALESCE(refunds.amount, 0), 0) END",
+   "new": "ELSE o.payable_amount END",
+   "test": "internal/modules/crm ^TestPartialRefundReducesSpending$",
+   "why": "淨額不扣部分退款；預期消費 800 的斷言變紅。"
+  },
+  {
+   "id": "customer-tag-cap-runs-without-locks",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/crm/internal/write/write.go",
+   "old": "\t\tcustomerType, err := q.LockCustomer(ctx, store.LockCustomerParams{StoreID: storeID, BuyerID: buyerID})\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tcustomer.Type = model.CustomerType(customerType)\n\t\tif err := q.LockStoreTags(ctx, storeID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "",
+   "test": "internal/modules/crm ^TestTagLimitHoldsUnderConcurrentAdds$",
+   "why": "貼標時不鎖註記列也不鎖店家標籤；兩個並行呼叫都通過上限檢查，貼標 21 筆的斷言變紅。"
+  },
+  {
+   "id": "customer-writes-skip-the-customer-check",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/crm/internal/write/write.go",
+   "old": "\tc, err := findCustomer(ctx, q, storeID, buyerID)\n\tif err != nil {\n\t\treturn model.Customer{}, err\n\t}\n\treturn c, q.InsertCustomer(",
+   "new": "\tc, err := findCustomer(ctx, q, storeID, buyerID)\n\tif err != nil {\n\t\tc = model.Customer{StoreID: storeID, BuyerID: buyerID}\n\t}\n\treturn c, q.InsertCustomer(",
+   "test": "internal/modules/crm ^TestWritesForNonCustomersAreNotFoundAndCreateNoRow$",
+   "why": "寫入前不檢查是否為客戶；SetCustomerType 對非客戶成功並建立列，not_found 的斷言變紅。"
+  }
+ ]
+}

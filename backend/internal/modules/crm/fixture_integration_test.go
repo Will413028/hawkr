@@ -16,13 +16,13 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -122,18 +123,19 @@ func (l *logSink) levels() []string {
 }
 
 type fixture struct {
-	t      *testing.T
-	db     *db.DB
-	m      *crm.Module
-	q      *queue
-	owner  *buyer.Module
-	bus    *events.Bus
-	logs   *logSink
-	gate   *suspendable
-	tick   *atomic.Int64
-	storeA int64
-	storeB int64
-	storeC int64
+	t       *testing.T
+	db      *db.DB
+	m       *crm.Module
+	q       *queue
+	owner   *buyer.Module
+	bus     *events.Bus
+	logs    *logSink
+	gate    *suspendable
+	tick    *atomic.Int64
+	onNewID *atomic.Pointer[func()]
+	storeA  int64
+	storeB  int64
+	storeC  int64
 }
 
 type suspendable struct {
@@ -156,6 +158,11 @@ func seedBuyers(t *testing.T, d *db.DB, lo, hi int64) {
 		t.Fatal(err)
 	}
 }
+
+const (
+	buyer1 = int64(100)
+	buyer2 = int64(101)
+)
 
 var epoch = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 
@@ -180,6 +187,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "crm", Dir: crm.Migrations()},
+		migrate.Module{Name: "ordering", Dir: ordering.Migrations()},
 	))
 	var tick atomic.Int64
 	q := &queue{}
@@ -205,10 +213,17 @@ func setup(t *testing.T) *fixture {
 	}
 	seedBuyers(t, d, buyer1, buyer1+99)
 	logs := &logSink{}
-	m := crm.New(crm.Deps{DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newIDs(), Now: now, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
+	ids, hook := newIDs(), &atomic.Pointer[func()]{}
+	newID := func() uuid.UUID {
+		if h := hook.Load(); h != nil {
+			(*h)()
+		}
+		return ids()
+	}
+	m := crm.New(crm.Deps{DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newID, Now: now, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnStoreRetired)
-	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, logs: logs, gate: gate, tick: &tick, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
+	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, logs: logs, gate: gate, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
 }
 
 func (f *fixture) exec(sql string, args ...any) {
@@ -229,61 +244,32 @@ func (f *fixture) scalar(sql string, args ...any) int64 {
 
 func (f *fixture) count(table string) int64 { return f.scalar("SELECT count(*) FROM " + table) }
 
-func (f *fixture) customerCurrency(storeID, buyerID int64) string {
+func (f *fixture) order(storeID, buyerID, amount int64, status string) uuid.UUID {
 	f.t.Helper()
-	var currency string
-	if err := f.db.Pool().QueryRow(context.Background(),
-		"SELECT currency FROM crm.customers WHERE store_id = $1 AND buyer_id = $2", storeID, buyerID).Scan(&currency); err != nil {
-		f.t.Fatal(err)
-	}
-	return currency
-}
-
-func (f *fixture) customer(storeID, buyerID int64) (spent int64, orders int64, exists bool) {
-	f.t.Helper()
-	err := f.db.Pool().QueryRow(context.Background(),
-		"SELECT total_spent, order_count FROM crm.customers WHERE store_id = $1 AND buyer_id = $2", storeID, buyerID).Scan(&spent, &orders)
+	at := epoch.Add(time.Duration(f.tick.Add(1)) * time.Second)
+	id, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{StoreID: storeID, BuyerID: buyerID, Payable: amount, Status: status, CompletedAt: at})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, 0, false
-		}
 		f.t.Fatal(err)
 	}
-	return spent, orders, true
+	return id
 }
 
-func (f *fixture) netSum(storeID, buyerID int64) int64 {
+func (f *fixture) mustOrder(storeID, buyerID, amount int64) uuid.UUID {
 	f.t.Helper()
-	return f.scalar("SELECT COALESCE(SUM(GREATEST(net_amount, 0)), 0)::bigint FROM crm.order_nets WHERE store_id = $1 AND buyer_id = $2 AND completed", storeID, buyerID)
+	return f.order(storeID, buyerID, amount, "COMPLETED")
 }
 
-func (f *fixture) assertInvariant(storeID, buyerID int64) {
+func (f *fixture) refund(orderID uuid.UUID, amount int64) {
 	f.t.Helper()
-	spent, _, ok := f.customer(storeID, buyerID)
-	if !ok {
-		return
-	}
-	if sum := f.netSum(storeID, buyerID); spent != sum {
-		f.t.Fatalf("店 %d 買家 %d：total_spent %d 不等於 SUM(GREATEST(net, 0)) %d", storeID, buyerID, spent, sum)
+	if err := orderfixture.Return(context.Background(), f.db, orderID, "RECEIVED", &amount, epoch); err != nil {
+		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) order(eventID, orderNo string, storeID, buyerID, amount int64) (bool, error) {
-	return f.m.RecordOrderCompleted(context.Background(), crm.OrderCompleted{EventID: eventID, OrderNo: orderNo, StoreID: storeID, BuyerID: buyerID, Amount: amount})
-}
-
-func (f *fixture) partial(key, orderNo string, storeID, buyerID, amount int64) (bool, error) {
-	return f.m.RecordRefund(context.Background(), crm.Refund{Key: key, OrderNo: orderNo, StoreID: storeID, BuyerID: buyerID, Outcome: crm.RefundPartial, Amount: amount})
-}
-
-func (f *fixture) full(key, orderNo string, storeID, buyerID int64) (bool, error) {
-	return f.m.RecordRefund(context.Background(), crm.Refund{Key: key, OrderNo: orderNo, StoreID: storeID, BuyerID: buyerID, Outcome: crm.RefundFull})
-}
-
-func (f *fixture) mustOrder(eventID, orderNo string, storeID, buyerID, amount int64) {
+func (f *fixture) notReceived(orderID uuid.UUID, status string) {
 	f.t.Helper()
-	if ok, err := f.order(eventID, orderNo, storeID, buyerID, amount); err != nil || !ok {
-		f.t.Fatalf("order %s：recorded=%v err=%v", eventID, ok, err)
+	if err := orderfixture.NotReceived(context.Background(), f.db, orderID, status, epoch); err != nil {
+		f.t.Fatal(err)
 	}
 }
 

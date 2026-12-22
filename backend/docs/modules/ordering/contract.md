@@ -90,10 +90,10 @@
 | `Module` | `OnStoreSuspended` | `events.Bus`（`seller.StoreSuspended`，步驟 4 定稿） | `rpc.csv:CancelOrderInternal` | 入列 `ordering.cancel_store_pending_orders` 執行停權商店待付款群組原子取消 |
 | `Module` | `CreateFromAcceptance` | procurement（接受報價同 tx） | `rpc.csv:CreateRfqOrder` | — |
 | `Module` | `CancelBySystem` | seller 停權、accountdeletion、付款逾時 | `rpc.csv:CancelOrderInternal` | — |
-| `Module` | `OrderParties` | crm（`internal/legacy/crmconsumer`）、procurement（步驟 6a 改接） | `rpc.csv:GetOrderForAfterSales` | 舊名帶 AfterSales，語意是「訂單雙方與狀態」；售後併入後只剩 in-process 讀取 |
 | `Module` | `OrderForReview` | review | `rpc.csv:GetOrderForReview` | — |
-| `Module` | `BuyerMerchantSummary` | buyer（`httpapi/buyer` 的消費摘要）、coupon（MEMBER 資格，步驟 7） | `rpc.csv:GetBuyerMerchantSummary` | — |
+| `Module` | `BuyerMerchantSummary` | buyer（`httpapi/buyer` 的消費摘要） | `rpc.csv:GetBuyerMerchantSummary` | — |
 | `Module` | `BuyerOrdersForSeller` | buyer（消費紀錄） | `rpc.csv:GetBuyerOrdersForSeller` | — |
+| `Module` | `HasStoreSpending` | coupon（MEMBER 資格，經 `internal/app` 接 coupon 的 port） | — | 買家在店家有沒有實際消費；只回布林，不取整組摘要 |
 | `Module` | `HasOrderBetween` | im（`Orders.OpenOrderBetween`） | `rpc.csv:HasOrderBetween` | — |
 | `Module` | `HasOpenOrders` | accountdeletion、accountsuspension | `rpc.csv:GetMyOrderStatusCounts` | 以「有無未結訂單」布林取代整組計數 |
 | `Module` | `HasOpenStoreOrders` | seller（`seller.Orders` port） | `rpc.csv:GetSellerOrderStatusCounts` | 以「店家有無未結訂單」布林供賣家關店檢查 |
@@ -113,10 +113,10 @@
 
 | 簽章（省略 `ctx` 與 `error`） | 口徑 |
 |---|---|
-| `OrderParties(orderNo) OrderParties` | 訂單號、買家、店家、狀態 |
 | `OrderForReview(orderNo) ReviewOrder` | 明細鍵是 `order_items.id`（UUID），不含商品圖（D35）；review 在步驟 6d 改接 |
-| `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計 `COMPLETED` 且未全額退款；`Spent` 是應付加總、`Refunded` 是已收貨退貨的退款加總；依最近下單時間新到舊 |
+| `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計有實際消費的訂單（下方定義）；`Spent` 是應付加總、`Refunded` 是已收貨退貨的退款加總；依最近下單時間新到舊 |
 | `BuyerOrdersForSeller(buyerID, storeID, page, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊；`size` 1–1000 |
+| `HasStoreSpending(buyerID, storeID) bool` | 這個買家在這家店至少有一張有實際消費的訂單 |
 | `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
 | `HasOpenOrders(buyerID) bool`、`HasOpenStoreOrders(storeID) bool` | `PENDING_PAYMENT`、`PAID`、`SHIPPED` 或有未結案售後（D3） |
 | `SellerOrderStatusCounts(storeID) SellerOrderStatusCounts` | 有未結案售後的訂單只計入 `Aftersales`（件數）；其餘 `PAID` 為待出貨、`SHIPPED` 為進行中、`COMPLETED` 與 `CANCELLED` 為已結；`SHIPPED` 但有已結案售後（退貨 `RECEIVED`、`LAPSED`，或「未收到」`APPROVED`）的也算已結 |
@@ -126,6 +126,18 @@
 | `BuyerOrderView(buyerID, orderNo) OrderDetail` | 不是這個買家的訂單回查無 |
 | `OrderShipments([]orderID) map[orderID][]OrderShipment` | 沒有出貨的訂單不在結果裡；不檢查訂單屬於誰，呼叫端傳自己已經授權過的訂單 |
 | `OrderAfterSales([]orderID) map[orderID]AfterSales` | 退貨與「未收到」申請各依申請時間舊到新；沒有申請過的訂單不在結果裡；同樣不檢查訂單屬於誰 |
+
+訂單的退款口徑只定義在 `ordering.order_refunds`（`db/objects.sql`），上表的查詢、期限 job 與下列發布函式都讀它：
+
+- 全額退款：已收貨退貨的 `refund_amount` 加總大於等於應付，或有 `APPROVED` 的「未收到」回報。
+- 有實際消費：`COMPLETED` 且未全額退款。
+- 淨額：應付扣已收貨退款，下限 0；「未收到」已同意者為 0。
+
+跨模組唯讀函式（`db/pub.sql`，讀取者用 SQL 呼叫）：
+
+| 函式 | 讀取者 | 口徑 |
+|---|---|---|
+| `ordering.pub_store_customers(store_id)` | crm | 這家店至少有一張 `COMPLETED` 訂單的買家，一人一列：`net_spent`（各完成訂單淨額加總）、`order_count`（完成訂單數，退款不扣）、`first_completed_at`（最早完成時間）、`currency`。全額退款的訂單計入訂單數與客戶、淨額 0 |
 
 ## 9. D8 與未決題
 

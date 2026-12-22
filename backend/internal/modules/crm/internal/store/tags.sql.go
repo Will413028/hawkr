@@ -249,11 +249,9 @@ func (q *Queries) ListTags(ctx context.Context, storeID int64) ([]ListTagsRow, e
 }
 
 const lockCustomer = `-- name: LockCustomer :one
-SELECT c.buyer_id FROM crm.customers AS c
-WHERE c.store_id = $1 AND c.buyer_id = $2
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-FOR UPDATE OF c
+SELECT customer_type FROM crm.customers
+WHERE store_id = $1 AND buyer_id = $2
+FOR UPDATE
 `
 
 type LockCustomerParams struct {
@@ -261,11 +259,11 @@ type LockCustomerParams struct {
 	BuyerID int64
 }
 
-func (q *Queries) LockCustomer(ctx context.Context, arg LockCustomerParams) (int64, error) {
+func (q *Queries) LockCustomer(ctx context.Context, arg LockCustomerParams) (string, error) {
 	row := q.db.QueryRow(ctx, lockCustomer, arg.StoreID, arg.BuyerID)
-	var buyer_id int64
-	err := row.Scan(&buyer_id)
-	return buyer_id, err
+	var customer_type string
+	err := row.Scan(&customer_type)
+	return customer_type, err
 }
 
 const lockStoreTags = `-- name: LockStoreTags :exec

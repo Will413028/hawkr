@@ -120,6 +120,17 @@ func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id int64) (coupon.
 	return fact, nil
 }
 
+type fakeSpending struct {
+	mu      sync.Mutex
+	members map[[2]int64]bool
+}
+
+func (f *fakeSpending) HasStoreSpending(_ context.Context, buyerID, storeID int64) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.members[[2]int64{buyerID, storeID}], nil
+}
+
 type fixture struct {
 	t      *testing.T
 	db     *db.DB
@@ -127,16 +138,16 @@ type fixture struct {
 	stores *fakeStores
 	buyers *fakeBuyers
 	dir    *fakeDirectory
+	spent  *fakeSpending
 	clock  atomic.Int64
 }
 
 func (f *fixture) now() time.Time { return time.Unix(0, f.clock.Load()).UTC() }
 
 func (f *fixture) member(buyerID, storeID int64) {
-	f.t.Helper()
-	if _, err := f.m.RecordOrderCompleted(context.Background(), storeID, buyerID); err != nil {
-		f.t.Fatal(err)
-	}
+	f.spent.mu.Lock()
+	defer f.spent.mu.Unlock()
+	f.spent.members[[2]int64{buyerID, storeID}] = true
 }
 
 func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
@@ -145,12 +156,13 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
 		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}, currency: map[int64]string{}}}
+	f.spent = &fakeSpending{members: map[[2]int64]bool{}}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
-	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
+	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
 	return f
 }
 

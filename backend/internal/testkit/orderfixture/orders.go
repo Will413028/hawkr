@@ -1,0 +1,55 @@
+//go:build integration
+
+package orderfixture
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+)
+
+type Order struct {
+	StoreID     int64
+	BuyerID     int64
+	Payable     int64
+	Status      string
+	CompletedAt time.Time
+}
+
+func Insert(ctx context.Context, d *db.DB, o Order) (uuid.UUID, error) {
+	if o.Status == "" {
+		o.Status = "COMPLETED"
+	}
+	var paidAt, completedAt, cancelledAt *time.Time
+	switch o.Status {
+	case "PAID", "SHIPPED":
+		paidAt = &o.CompletedAt
+	case "COMPLETED":
+		paidAt, completedAt = &o.CompletedAt, &o.CompletedAt
+	case "CANCELLED":
+		cancelledAt = &o.CompletedAt
+	}
+	id := uuid.NewV7()
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.orders (
+		id, source_kind, quote_acceptance_id, order_no, buyer_id, store_id, status, currency,
+		items_subtotal, shipping_fee, discount_amount, payable_amount,
+		receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1,
+		handling_days, placed_at, payment_due_at, paid_at, completed_at, cancelled_at
+	) VALUES ($1, 'QUOTE', $2, $3, $4, $5, $6, 'TWD', $7, 0, 0, $7, '王小明', '0912345678', 'TW', '100', '63000', '63000010', '忠孝東路一段 1 號', 2, $8, $8, $9, $10, $11)`,
+		id, uuid.NewV7(), "O"+id.String(), o.BuyerID, o.StoreID, o.Status, o.Payable, o.CompletedAt, paidAt, completedAt, cancelledAt)
+	return id, err
+}
+
+func Return(ctx context.Context, d *db.DB, orderID uuid.UUID, status string, refund *int64, at time.Time) error {
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount)
+		VALUES ($1, $2, $3, 'DEFECTIVE', $4, $4, $5)`, uuid.NewV7(), orderID, status, at, refund)
+	return err
+}
+
+func NotReceived(ctx context.Context, d *db.DB, orderID uuid.UUID, status string, at time.Time) error {
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at)
+		VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), orderID, status, at)
+	return err
+}

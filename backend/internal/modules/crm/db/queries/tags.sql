@@ -28,11 +28,9 @@ ORDER BY t.name, t.id;
 SELECT id, name FROM crm.tags WHERE store_id = sqlc.arg(store_id) AND name = ANY(sqlc.arg(names)::text[]);
 
 -- name: LockCustomer :one
-SELECT c.buyer_id FROM crm.customers AS c
-WHERE c.store_id = sqlc.arg(store_id) AND c.buyer_id = sqlc.arg(buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-  AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
-FOR UPDATE OF c;
+SELECT customer_type FROM crm.customers
+WHERE store_id = sqlc.arg(store_id) AND buyer_id = sqlc.arg(buyer_id)
+FOR UPDATE;
 
 -- name: CountCustomerTags :one
 SELECT count(*) FROM crm.customer_tags WHERE store_id = sqlc.arg(store_id) AND buyer_id = sqlc.arg(buyer_id);

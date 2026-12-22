@@ -52,12 +52,8 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 	f.campaign(func(in *coupon.CreateCampaignInput) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1, buyer2}
 	})
-	f.member(buyer1, storeA)
-	f.member(buyer2, storeA)
-
 	const (
 		targets = "SELECT count(*) FROM coupon.coupon_target_accounts WHERE buyer_id = $1"
-		members = "SELECT count(*) FROM coupon.store_buyer_membership WHERE buyer_id = $1"
 		logs    = "SELECT count(*) FROM coupon.coupon_redemption_logs WHERE action = 'VOID' AND reason = 'BUYER_DELETED' AND buyer_id = $1"
 	)
 	if err := f.deleteBuyer(buyer1, true); !errors.Is(err, errRollback) {
@@ -66,8 +62,8 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 	if got := f.voucherStatus(open.ID); got != "AVAILABLE" {
 		t.Fatalf("外層回滾後券是 %s，要 AVAILABLE：訂閱者必須在外層 transaction 內寫入", got)
 	}
-	if f.count(targets, buyer1) != 1 || f.count(members, buyer1) != 1 || f.count(logs, buyer1) != 0 {
-		t.Fatalf("外層回滾後名單 %d、投影 %d、稽核 %d，要 1、1、0", f.count(targets, buyer1), f.count(members, buyer1), f.count(logs, buyer1))
+	if f.count(targets, buyer1) != 1 || f.count(logs, buyer1) != 0 {
+		t.Fatalf("外層回滾後名單 %d、稽核 %d，要 1、0", f.count(targets, buyer1), f.count(logs, buyer1))
 	}
 
 	if err := f.deleteBuyer(buyer1, false); err != nil {
@@ -81,11 +77,11 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 			t.Errorf("%s 的券 = %s，要 %s", name, got, c.want)
 		}
 	}
-	if f.count(targets, buyer1) != 0 || f.count(members, buyer1) != 0 {
-		t.Fatalf("提交後名單 %d、投影 %d，要都清掉", f.count(targets, buyer1), f.count(members, buyer1))
+	if f.count(targets, buyer1) != 0 {
+		t.Fatalf("提交後名單 %d，要清掉", f.count(targets, buyer1))
 	}
-	if f.count(targets, buyer2) != 1 || f.count(members, buyer2) != 1 {
-		t.Fatal("別的買家的名單與投影不該被動到")
+	if f.count(targets, buyer2) != 1 {
+		t.Fatal("別的買家的名單不該被動到")
 	}
 	if got := f.count(logs, buyer1); got != 1 {
 		t.Fatalf("作廢稽核 %d 筆，要 1（只有 open 一張 AVAILABLE）", got)
@@ -99,7 +95,7 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 	}
 }
 
-func TestMemberEligibilityFollowsTheProjection(t *testing.T) {
+func TestMemberEligibilityAsksForSpendingAtTheStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	c := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType, in.StoreID = coupon.TargetMember, storeA })
@@ -108,25 +104,14 @@ func TestMemberEligibilityFollowsTheProjection(t *testing.T) {
 	}
 	_, err := f.m.Claim(context.Background(), c.ID, buyer1)
 	wantReason(t, err, coupon.ReasonNotEligible)
+	f.member(buyer1, storeB)
+	_, err = f.m.Claim(context.Background(), c.ID, buyer1)
+	wantReason(t, err, coupon.ReasonNotEligible)
 
-	for i, want := range []bool{true, false} {
-		got, err := f.m.RecordOrderCompleted(context.Background(), storeA, buyer1)
-		if err != nil || got != want {
-			t.Fatalf("第 %d 次記錄：recorded=%v err=%v，要 %v", i+1, got, err, want)
-		}
-	}
-	if n := f.count("SELECT count(*) FROM coupon.store_buyer_membership WHERE store_id = $1 AND buyer_id = $2", storeA, buyer1); n != 1 {
-		t.Fatalf("投影 %d 列，要 1", n)
-	}
+	f.member(buyer1, storeA)
 	f.claim(c, buyer1)
 	_, err = f.m.Claim(context.Background(), c.ID, buyer2)
 	wantReason(t, err, coupon.ReasonNotEligible)
-
-	for name, args := range map[string][2]int64{"店家 0": {0, buyer1}, "買家 0": {storeA, 0}, "買家為負": {storeA, -1}} {
-		if _, err := f.m.RecordOrderCompleted(context.Background(), args[0], args[1]); err == nil {
-			t.Errorf("%s 要被擋下", name)
-		}
-	}
 }
 
 func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
@@ -167,25 +152,5 @@ func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
 	}
 	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE buyer_id = $1 AND status <> 'VOIDED'", buyer1); n != 0 {
 		t.Fatalf("已刪帳的買家還有 %d 張有效的券", n)
-	}
-}
-
-func TestRecordOrderCompletedSkipsADeletedBuyer(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	f.buyers.mu.Lock()
-	f.buyers.missing[buyer2] = true
-	f.buyers.mu.Unlock()
-
-	recorded, err := f.m.RecordOrderCompleted(ctx, storeA, buyer2)
-	if err != nil || recorded {
-		t.Fatalf("recorded=%v err=%v，已刪帳買家要 false 且無錯誤", recorded, err)
-	}
-	if n := f.count("SELECT count(*) FROM coupon.store_buyer_membership WHERE buyer_id = $1", buyer2); n != 0 {
-		t.Fatalf("已刪帳買家有 %d 列投影，要 0", n)
-	}
-	if recorded, err := f.m.RecordOrderCompleted(ctx, storeA, buyer1); err != nil || !recorded {
-		t.Fatalf("存在的買家：recorded=%v err=%v，要 true", recorded, err)
 	}
 }

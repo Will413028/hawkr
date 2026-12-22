@@ -542,20 +542,14 @@ func (q *Queries) InsertShipment(ctx context.Context, arg InsertShipmentParams) 
 }
 
 const isOrderFullyRefunded = `-- name: IsOrderFullyRefunded :one
-SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = $1 AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= $2::bigint)
-    OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = $1 AND n.status = 'APPROVED')
+SELECT EXISTS (SELECT 1 FROM ordering.order_refunds o WHERE o.id = $1 AND o.fully_refunded)
 `
 
-type IsOrderFullyRefundedParams struct {
-	OrderID       uuid.UUID
-	PayableAmount int64
-}
-
-func (q *Queries) IsOrderFullyRefunded(ctx context.Context, arg IsOrderFullyRefundedParams) (*bool, error) {
-	row := q.db.QueryRow(ctx, isOrderFullyRefunded, arg.OrderID, arg.PayableAmount)
-	var column_1 *bool
-	err := row.Scan(&column_1)
-	return column_1, err
+func (q *Queries) IsOrderFullyRefunded(ctx context.Context, orderID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isOrderFullyRefunded, orderID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listCatalogItemsByOrderIDs = `-- name: ListCatalogItemsByOrderIDs :many
@@ -968,11 +962,10 @@ func (q *Queries) ListSalesItemsByOrderID(ctx context.Context, orderID uuid.UUID
 
 const listTransferResubmitCandidates = `-- name: ListTransferResubmitCandidates :many
 SELECT o.id, o.order_no
-FROM ordering.orders o
+FROM ordering.order_refunds o
 WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
   AND o.completed_at <= $1 AND o.id > $2
-  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+  AND NOT o.fully_refunded
 ORDER BY o.id ASC
 LIMIT $3
 `

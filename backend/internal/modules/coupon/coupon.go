@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/admin"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/expiry"
-	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/membership"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
@@ -38,6 +37,7 @@ func Migrations() fs.FS {
 type Deps struct {
 	DB         *db.DB
 	StoreFacts StoreFacts
+	Spending   Spending
 	Buyers     Buyers
 
 	Events *events.Bus
@@ -159,15 +159,14 @@ type Module struct {
 	storeFacts  qualify.StoreFacts
 	expiry      *expiry.Service
 	expiryReady bool
-	member      *membership.Service
 	purge       *purge.Service
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.StoreFacts == nil || d.Buyers == nil || d.NewID == nil || d.Now == nil {
-		panic("coupon：DB、StoreFacts、Buyers、NewID 與 Now 是必要的")
+	if d.DB == nil || d.StoreFacts == nil || d.Spending == nil || d.Buyers == nil || d.NewID == nil || d.Now == nil {
+		panic("coupon：DB、StoreFacts、Spending、Buyers、NewID 與 Now 是必要的")
 	}
-	q := qualify.New(qualify.Deps{DB: d.DB, StoreFacts: d.StoreFacts})
+	q := qualify.New(qualify.Deps{DB: d.DB, StoreFacts: d.StoreFacts, Spending: d.Spending})
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
 	vouch := voucher.New(voucher.Deps{
 		DB: d.DB, Qualify: q, Buyers: d.Buyers, StoreFacts: d.StoreFacts,
@@ -181,7 +180,6 @@ func New(d Deps) *Module {
 		read:        read.New(read.Deps{DB: d.DB, Qualify: q, StoreFacts: d.StoreFacts, Now: d.Now}),
 		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
 		expiryReady: d.Events != nil,
-		member:      membership.New(membership.Deps{DB: d.DB, Buyers: d.Buyers, Now: d.Now}),
 		purge:       purge.New(purge.Deps{DB: d.DB, Now: d.Now}),
 	}
 }
@@ -283,10 +281,6 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 }
 
 func (m *Module) RunExpiryReminder(ctx context.Context) (int, error) { return m.expiry.Run(ctx) }
-
-func (m *Module) RecordOrderCompleted(ctx context.Context, storeID, buyerID int64) (recorded bool, err error) {
-	return m.member.Record(ctx, storeID, buyerID)
-}
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
 	return m.purge.EraseBuyer(ctx, e.BuyerID)

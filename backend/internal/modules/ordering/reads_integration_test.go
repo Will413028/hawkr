@@ -161,6 +161,25 @@ func TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress(t *testing.T) 
 	}
 }
 
+func TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	full := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
+	seed.returnRequest(full.id, "RECEIVED", amount(100))
+	lost := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusCompleted})
+	seed.notReceived(lost.id, "APPROVED")
+	partial := seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusCompleted})
+	seed.returnRequest(partial.id, "RECEIVED", amount(40))
+	seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: 5, store: 20, payable: 100, status: StatusCompleted})
+	for buyer, want := range map[int64]bool{1: false, 2: false, 3: true, 4: false, 5: false} {
+		got, err := reads.HasStoreSpending(ctx, buyer, 10)
+		if err != nil || got != want {
+			t.Errorf("HasStoreSpending(%d) = %v, %v, want %v", buyer, got, err, want)
+		}
+	}
+}
+
 func TestSellerStatisticsCountOnlyTheAskingStore(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
@@ -264,17 +283,12 @@ func TestBuyerSpendingCountsCompletedOrdersThatWereNotFullyRefunded(t *testing.T
 	}
 }
 
-func TestOrderPartiesReviewAndBuyerReads(t *testing.T) {
+func TestOrderReviewAndBuyerReads(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
 	done := seed.order(orderSpec{buyer: 1, store: 10, payable: 120, status: StatusCompleted})
 	product := uuid.NewV7()
 	itemID := seed.item(done.id, product)
-	parties, err := reads.OrderParties(ctx, done.no)
-	if want := (OrderParties{OrderNo: done.no, BuyerID: 1, StoreID: 10, Status: StatusCompleted}); err != nil || parties != want {
-		t.Fatalf("OrderParties = %+v, %v", parties, err)
-	}
-
 	review, err := reads.OrderForReview(ctx, done.no)
 	if err != nil || review.BuyerID != 1 || review.Status != StatusCompleted || review.CompletedAt.IsZero() || len(review.Items) != 1 {
 		t.Fatalf("OrderForReview = %+v, %v", review, err)
@@ -283,9 +297,6 @@ func TestOrderPartiesReviewAndBuyerReads(t *testing.T) {
 		t.Fatalf("review item = %+v", it)
 	}
 
-	if _, err := reads.OrderParties(ctx, "missing"); !errors.Is(err, ErrOrderNotFound) {
-		t.Fatalf("missing order err = %v", err)
-	}
 	if _, err := reads.OrderForReview(ctx, "missing"); !errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("missing review order err = %v", err)
 	}

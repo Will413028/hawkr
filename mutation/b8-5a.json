@@ -120,9 +120,9 @@
     {
       "id": "fully-refunded-compares-single-refund",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
-      "old": "HAVING SUM(COALESCE(r.refund_amount, 0)) >= $2::bigint",
-      "new": "HAVING MAX(COALESCE(r.refund_amount, 0)) >= $2::bigint",
+      "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
+      "old": "SELECT SUM(r.refund_amount)::bigint AS amount",
+      "new": "SELECT MAX(r.refund_amount)::bigint AS amount",
       "test": "internal/modules/ordering ^TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded$",
       "why": "全額退款只比單筆退款金額，兩筆部分退款加總等於全額時仍計銷量、轉帳。"
     },

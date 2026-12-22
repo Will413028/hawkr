@@ -16,9 +16,9 @@ func (f *fixture) seedKeysetStore(base int64, n int) {
 	f.t.Helper()
 	for i := 0; i < n; i++ {
 		buyer := base + int64(i)
-		f.mustOrder(fmt.Sprintf("evt-%d-a", buyer), fmt.Sprintf("K%d-a", buyer), f.storeA, buyer, int64(100*(i%3+1)))
+		f.mustOrder(f.storeA, buyer, int64(100*(i%3+1)))
 		if i%2 == 0 {
-			f.mustOrder(fmt.Sprintf("evt-%d-b", buyer), fmt.Sprintf("K%d-b", buyer), f.storeA, buyer, 0)
+			f.mustOrder(f.storeA, buyer, 0)
 		}
 	}
 }
@@ -175,17 +175,17 @@ func TestSetCustomerType(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	wantKind(t, errOnly(f.m.SetCustomerType(ctx, f.storeA, buyer1, crm.TypeVIP)), apperr.KindNotFound, crm.ReasonCustomerNotFound)
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
 	for _, bad := range []crm.CustomerType{"BLOCKLIST", "blocklist", "", "vip", "ADMIN"} {
 		if _, err := f.m.SetCustomerType(ctx, f.storeA, buyer1, bad); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%q：err=%v，預期 InvalidInput", bad, err)
 		}
 	}
-	if _, err := f.db.Pool().Exec(ctx, "UPDATE crm.customers SET customer_type = 'BLOCKLIST'"); err == nil {
-		t.Fatal("DB 接受了 BLOCKLIST")
-	}
 	if _, err := f.m.SetCustomerType(ctx, f.storeA, buyer1, crm.TypeVIP); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := f.db.Pool().Exec(ctx, "UPDATE crm.customers SET customer_type = 'BLOCKLIST'"); err == nil {
+		t.Fatal("DB 接受了 BLOCKLIST")
 	}
 	c, err := f.m.GetCustomer(ctx, f.storeA, buyer1)
 	if err != nil || c.Type != crm.TypeVIP {
@@ -200,8 +200,8 @@ func TestGetCustomer(t *testing.T) {
 	ctx := context.Background()
 	_, err := f.m.GetCustomer(ctx, f.storeA, buyer1)
 	wantKind(t, err, apperr.KindNotFound, crm.ReasonCustomerNotFound)
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 800)
-	f.mustOrder("evt-2", "O2", f.storeA, buyer1, 200)
+	f.mustOrder(f.storeA, buyer1, 800)
+	f.mustOrder(f.storeA, buyer1, 200)
 	f.mustAddTags(f.storeA, buyer1, "乙", "甲")
 	c, err := f.m.GetCustomer(ctx, f.storeA, buyer1)
 	if err != nil {
@@ -223,8 +223,8 @@ func TestCustomersAmong(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
-	f.mustOrder("evt-2", "O2", f.storeB, buyer2, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
+	f.mustOrder(f.storeB, buyer2, 100)
 	got, err := f.m.CustomersAmong(ctx, f.storeA, []int64{buyer1, buyer2, buyer1})
 	if err != nil || len(got) != 1 || !got[buyer1] {
 		t.Fatalf("got %v err=%v，預期只有 buyer1", got, err)
@@ -254,9 +254,9 @@ func TestVIPStatuses(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.mustOrder("evt-1", "O1", f.storeA, buyer1, 100)
-	f.mustOrder("evt-2", "O2", f.storeB, buyer1, 100)
-	f.mustOrder("evt-3", "O3", f.storeA, buyer2, 100)
+	f.mustOrder(f.storeA, buyer1, 100)
+	f.mustOrder(f.storeB, buyer1, 100)
+	f.mustOrder(f.storeA, buyer2, 100)
 	if _, err := f.m.SetCustomerType(ctx, f.storeA, buyer1, crm.TypeVIP); err != nil {
 		t.Fatal(err)
 	}

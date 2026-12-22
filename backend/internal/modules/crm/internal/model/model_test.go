@@ -41,13 +41,10 @@ func TestCustomerHasNoContactFields(t *testing.T) {
 	}
 }
 
-func TestSortAndOutcomeDomain(t *testing.T) {
+func TestSortDomain(t *testing.T) {
 	t.Parallel()
 	if !SortFirstOrderAt.Valid() || !SortTotalSpent.Valid() || !SortOrderCount.Valid() || SortBy(3).Valid() || SortBy(-1).Valid() {
 		t.Fatal("SortBy 值域錯誤")
-	}
-	if !RefundPartial.Valid() || !RefundFull.Valid() || RefundOutcome("").Valid() || RefundOutcome("REFUND").Valid() {
-		t.Fatal("RefundOutcome 值域錯誤")
 	}
 }
 

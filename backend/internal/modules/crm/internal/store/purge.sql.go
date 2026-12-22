@@ -47,44 +47,6 @@ func (q *Queries) DeleteCustomersByStore(ctx context.Context, arg DeleteCustomer
 	return result.RowsAffected(), nil
 }
 
-const deleteOrderNetsByBuyer = `-- name: DeleteOrderNetsByBuyer :execrows
-DELETE FROM crm.order_nets WHERE order_no IN (
-    SELECT o.order_no FROM crm.order_nets AS o WHERE o.buyer_id = $1 ORDER BY o.order_no LIMIT $2
-)
-`
-
-type DeleteOrderNetsByBuyerParams struct {
-	BuyerID int64
-	MaxRows int32
-}
-
-func (q *Queries) DeleteOrderNetsByBuyer(ctx context.Context, arg DeleteOrderNetsByBuyerParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOrderNetsByBuyer, arg.BuyerID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteOrderNetsByStore = `-- name: DeleteOrderNetsByStore :execrows
-DELETE FROM crm.order_nets WHERE order_no IN (
-    SELECT o.order_no FROM crm.order_nets AS o WHERE o.store_id = $1 ORDER BY o.order_no LIMIT $2
-)
-`
-
-type DeleteOrderNetsByStoreParams struct {
-	StoreID int64
-	MaxRows int32
-}
-
-func (q *Queries) DeleteOrderNetsByStore(ctx context.Context, arg DeleteOrderNetsByStoreParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOrderNetsByStore, arg.StoreID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteTagsByStore = `-- name: DeleteTagsByStore :execrows
 DELETE FROM crm.tags WHERE id IN (
     SELECT t.id FROM crm.tags AS t WHERE t.store_id = $1 ORDER BY t.id LIMIT $2
@@ -108,11 +70,9 @@ const listInactivePartiesWithData = `-- name: ListInactivePartiesWithData :many
 SELECT p.kind::text AS kind, p.party_id::bigint AS party_id FROM (
     SELECT 'BUYER' AS kind, cb.buyer_id AS party_id FROM buyer.pub_closed_buyers() AS cb
     WHERE EXISTS (SELECT 1 FROM crm.customers AS c WHERE c.buyer_id = cb.buyer_id)
-       OR EXISTS (SELECT 1 FROM crm.order_nets AS o WHERE o.buyer_id = cb.buyer_id)
     UNION ALL
     SELECT 'STORE' AS kind, rs.store_id AS party_id FROM seller.pub_retired_stores() AS rs
     WHERE EXISTS (SELECT 1 FROM crm.customers AS c WHERE c.store_id = rs.store_id)
-       OR EXISTS (SELECT 1 FROM crm.order_nets AS o WHERE o.store_id = rs.store_id)
        OR EXISTS (SELECT 1 FROM crm.tags AS t WHERE t.store_id = rs.store_id)
 ) AS p
 WHERE (p.kind, p.party_id) > ($1::text, $2::bigint)

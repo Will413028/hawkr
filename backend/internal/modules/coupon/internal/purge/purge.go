@@ -39,9 +39,6 @@ func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
 			return err
 		}
 	}
-	if _, err := q.DeleteTargetAccountsByBuyer(ctx, buyerID); err != nil {
-		return err
-	}
-	_, err = q.DeleteMembershipsByBuyer(ctx, buyerID)
+	_, err = q.DeleteTargetAccountsByBuyer(ctx, buyerID)
 	return err
 }

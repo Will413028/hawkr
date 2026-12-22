@@ -192,11 +192,10 @@ LIMIT @batch_size;
 
 -- name: ListTransferResubmitCandidates :many
 SELECT o.id, o.order_no
-FROM ordering.orders o
+FROM ordering.order_refunds o
 WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
   AND o.completed_at <= @completed_until AND o.id > @after_id
-  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= o.payable_amount)
-  AND NOT EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED')
+  AND NOT o.fully_refunded
 ORDER BY o.id ASC
 LIMIT @batch_size;
 
@@ -205,8 +204,7 @@ SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = @orde
     OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = @order_id AND n.status = 'REPORTED');
 
 -- name: IsOrderFullyRefunded :one
-SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = @order_id AND r.status = 'RECEIVED' HAVING SUM(COALESCE(r.refund_amount, 0)) >= @payable_amount::bigint)
-    OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = @order_id AND n.status = 'APPROVED');
+SELECT EXISTS (SELECT 1 FROM ordering.order_refunds o WHERE o.id = @order_id AND o.fully_refunded);
 
 -- name: ListSalesItemsByOrderID :many
 SELECT product_id, SUM(quantity)::numeric AS quantity

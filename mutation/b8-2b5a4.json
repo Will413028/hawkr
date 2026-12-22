@@ -145,15 +145,6 @@
    "why": "Customer.total_spent 寫死 TWD；客戶幣別是 USD，變紅的行是 proto.Equal(c.GetTotalSpent(), usd(4200))。"
   },
   {
-   "id": "crm-projection-drops-the-store-currency",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/crm/internal/project/project.go",
-   "old": "Now: now, Currency: owner.Currency}",
-   "new": "Now: now, Currency: owner.Currency[:0]}",
-   "test": "internal/modules/crm ^TestReplayIsIdempotent$",
-   "why": "投影建立客戶時沒帶店家幣別（空字串）；customers_currency_check 擋下，mustOrder 失敗，測試在建立客戶的那一行變紅。"
-  },
-  {
    "id": "crm-read-drops-the-currency",
    "stack": "go-integration",
    "file": "backend/internal/modules/crm/internal/read/read.go",
@@ -166,19 +157,10 @@
    "id": "crm-write-drops-the-currency",
    "stack": "go-integration",
    "file": "backend/internal/modules/crm/internal/write/write.go",
-   "old": "TotalSpent: spent, Currency: currency, OrderCount: orders",
-   "new": "TotalSpent: spent, OrderCount: orders",
+   "old": "TotalSpent: r.TotalSpent, Currency: r.Currency, ",
+   "new": "TotalSpent: r.TotalSpent, ",
    "test": "internal/modules/crm ^TestWritesReturnTheWrittenRows$",
    "why": "SetCustomerType 回的客戶丟掉 currency；變紅的行是 c.Currency != \"TWD\"。"
-  },
-  {
-   "id": "customers-currency-check-is-dropped",
-   "stack": "go",
-   "file": "backend/internal/modules/crm/db/schema.sql",
-   "old": "CONSTRAINT customers_order_count_check CHECK (order_count >= 0),\n    CONSTRAINT customers_currency_check CHECK (currency IN ('TWD'))\n",
-   "new": "CONSTRAINT customers_order_count_check CHECK (order_count >= 0)\n",
-   "test": "internal/arch ^TestCurrencyChecksListExactlyThePlatformCurrencyTable$",
-   "why": "customers 沒有限幣別表的 CHECK；變紅的行是 found != 11。"
   },
   {
    "id": "visits-min-price-drops-the-currency-check",

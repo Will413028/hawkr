@@ -27,9 +27,14 @@ type StoreFacts interface {
 	StoreFacts(ctx context.Context, storeID int64) (StoreFact, error)
 }
 
+type Spending interface {
+	HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error)
+}
+
 type Deps struct {
 	DB         *db.DB
 	StoreFacts StoreFacts
+	Spending   Spending
 }
 
 type Service struct{ d Deps }
@@ -53,6 +58,26 @@ func (c *storeCache) StoreFacts(ctx context.Context, storeID int64) (StoreFact, 
 	return v, nil
 }
 
+type spendingKey struct{ buyerID, storeID int64 }
+
+type spendingCache struct {
+	inner Spending
+	known map[spendingKey]bool
+}
+
+func (c *spendingCache) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
+	key := spendingKey{buyerID: buyerID, storeID: storeID}
+	if v, ok := c.known[key]; ok {
+		return v, nil
+	}
+	v, err := c.inner.HasStoreSpending(ctx, buyerID, storeID)
+	if err != nil {
+		return false, err
+	}
+	c.known[key] = v
+	return v, nil
+}
+
 func (s *Service) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
 	return s.d.StoreFacts.StoreFacts(ctx, storeID)
 }
@@ -60,6 +85,7 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (StoreFact, err
 func (s *Service) PerRequest() *Service {
 	d := s.d
 	d.StoreFacts = &storeCache{inner: s.d.StoreFacts, facts: map[int64]StoreFact{}}
+	d.Spending = &spendingCache{inner: s.d.Spending, known: map[spendingKey]bool{}}
 	return &Service{d: d}
 }
 
@@ -122,7 +148,7 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) 
 		if c.StoreID == nil {
 			return false, nil
 		}
-		ok, err := store.New(s.d.DB.Conn(ctx)).HasMembership(ctx, store.HasMembershipParams{StoreID: *c.StoreID, BuyerID: buyerID})
+		ok, err := s.d.Spending.HasStoreSpending(ctx, buyerID, *c.StoreID)
 		if err != nil {
 			return false, fmt.Errorf("coupon：讀買家 %d 在店家 %d 的消費紀錄：%w", buyerID, *c.StoreID, err)
 		}
