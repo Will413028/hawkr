@@ -93,6 +93,22 @@ func TestBuyerOrdersPlacedFromIsInclusiveAndAppliesBeforeTheLimit(t *testing.T) 
 	}
 }
 
+func TestBuyerOrderKeywordMatchesProductsAndOrderNumbersOnly(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	old := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: 3 * time.Hour})
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: time.Hour})
+	others := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusCompleted})
+	seed.item(old.id, uuid.NewV7())
+	seed.item(others.id, uuid.NewV7())
+	for keyword, want := range map[string][]string{"高麗": {old.no}, "一箱": {old.no}, old.no: {old.no}, "王小": {}, "%": {}} {
+		page, err := reads.ListOrders(ctx, 1, OrderFilter{Keyword: keyword}, nil, 1)
+		if err != nil || !slices.Equal(orderNos(page), want) {
+			t.Errorf("keyword %q = %v, %v; want %v", keyword, orderNos(page), err, want)
+		}
+	}
+}
+
 func TestOrderShipmentsAreGroupedByOrder(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()

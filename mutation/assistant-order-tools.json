@@ -40,8 +40,8 @@
       "id": "placed-from-ignored",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
-      "old": "  AND o.placed_at >= $3::timestamptz\n  AND (o.placed_at, o.id) < ($4::timestamptz, $5::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $6::int\n`\n\ntype ListBuyerOrderPageParams",
-      "new": "  AND o.placed_at > $3::timestamptz\n  AND (o.placed_at, o.id) < ($4::timestamptz, $5::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $6::int\n`\n\ntype ListBuyerOrderPageParams",
+      "old": "  AND o.placed_at >= $3::timestamptz\n  AND ($4::text = ''\n    OR o.order_no ILIKE $4::text\n    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $4::text OR i.sku_name ILIKE $4::text)))\n  AND (o.placed_at, o.id) < ($5::timestamptz, $6::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $7::int\n`\n\n",
+      "new": "  AND o.placed_at > $3::timestamptz\n  AND ($4::text = ''\n    OR o.order_no ILIKE $4::text\n    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $4::text OR i.sku_name ILIKE $4::text)))\n  AND (o.placed_at, o.id) < ($5::timestamptz, $6::uuid)\nORDER BY o.placed_at DESC, o.id DESC\nLIMIT $7::int\n`\n\n",
       "test": "internal/modules/ordering ^TestBuyerOrdersPlacedFromIsInclusiveAndAppliesBeforeTheLimit$",
       "why": "下單時間下限不含當下"
     }

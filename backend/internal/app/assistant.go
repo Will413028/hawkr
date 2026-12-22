@@ -50,7 +50,7 @@ func (a assistantOrders) MyOrders(ctx context.Context, buyerID int64, q assistan
 	for _, code := range q.Statuses {
 		statuses = append(statuses, ordering.Status(code))
 	}
-	page, err := a.orders.ListOrders(ctx, buyerID, ordering.OrderFilter{Statuses: statuses, PlacedFrom: q.PlacedFrom}, nil, q.Limit)
+	page, err := a.orders.ListOrders(ctx, buyerID, ordering.OrderFilter{Statuses: statuses, PlacedFrom: q.PlacedFrom, Keyword: q.Keyword}, nil, q.Limit)
 	if err != nil {
 		return assistant.BuyerOrderList{}, err
 	}
@@ -94,7 +94,7 @@ func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, seller
 	out := assistant.BuyerOrder{
 		OrderNo: o.OrderNo, Status: string(o.Status), SellerName: sellerName, Amount: o.PayableAmount, ShippingFee: o.ShippingFee,
 		ShippingMethod: o.ShippingOptionName, RecipientName: o.Recipient.Name, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
-		CompletionDueAt: o.CompletionDueAt, CompletedAt: o.CompletedAt, CancelledAt: o.CancelledAt,
+		CompletedAt: o.CompletedAt, CancelledAt: o.CancelledAt,
 	}
 	for _, it := range o.Items {
 		out.Items = append(out.Items, assistant.BuyerOrderItem{Title: it.ProductTitle, SKU: it.SkuName, Quantity: it.Quantity, Unit: it.Unit, Amount: it.LineTotal})

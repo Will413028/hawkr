@@ -17,6 +17,7 @@ type Orders interface {
 type OrderQuery struct {
 	Statuses   []string
 	PlacedFrom time.Time
+	Keyword    string
 	Limit      int32
 }
 
@@ -26,20 +27,19 @@ type OrderList struct {
 }
 
 type Order struct {
-	OrderNo         string
-	Status          string
-	SellerName      string
-	Amount          int64
-	ShippingFee     int64
-	ShippingMethod  string
-	RecipientName   string
-	PlacedAt        time.Time
-	HandlingDueAt   *time.Time
-	CompletionDueAt *time.Time
-	CompletedAt     *time.Time
-	CancelledAt     *time.Time
-	Items           []OrderItem
-	Shipments       []Shipment
+	OrderNo        string
+	Status         string
+	SellerName     string
+	Amount         int64
+	ShippingFee    int64
+	ShippingMethod string
+	RecipientName  string
+	PlacedAt       time.Time
+	HandlingDueAt  *time.Time
+	CompletedAt    *time.Time
+	CancelledAt    *time.Time
+	Items          []OrderItem
+	Shipments      []Shipment
 }
 
 type OrderItem struct {

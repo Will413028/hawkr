@@ -22,6 +22,7 @@ type OrderCursor struct {
 type OrderFilter struct {
 	Statuses   []Status
 	PlacedFrom time.Time
+	Keyword    string
 }
 
 type SellerOrderFilter struct {

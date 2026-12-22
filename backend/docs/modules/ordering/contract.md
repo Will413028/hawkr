@@ -121,7 +121,7 @@
 | `SellerOrderStatusCounts(storeID) SellerOrderStatusCounts` | 有未結案售後的訂單只計入 `Aftersales`（件數）；其餘 `PAID` 為待出貨、`SHIPPED` 為進行中、`COMPLETED` 與 `CANCELLED` 為已結；`SHIPPED` 但有已結案售後（退貨 `RECEIVED`、`LAPSED`，或「未收到」`APPROVED`）的也算已結 |
 | `StoreOrderStats(days) []StoreOrderStats` | 成立訂單是已付款、未取消、未全額退款，時間窗看 `paid_at`；賣家取消看 `cancelled_at` |
 | `StorePeriodOrderStats(storeID, []StatsWindow) []PeriodOrderStats` | 成立訂單同上，`paid_at` 落在 `[Start, End)`；營收是應付扣已收貨退款 |
-| `ListOrders(buyerID, OrderFilter, after, size) OrderPage` | 狀態清單為空表示全部；`PlacedFrom` 含當下，零值不限；依下單時間新到舊，`Next` 為空表示沒有更多 |
+| `ListOrders(buyerID, OrderFilter, after, size) OrderPage` | 狀態清單為空表示全部；`PlacedFrom` 含當下，零值不限；`Keyword` 比對商品名稱、規格與訂單編號；依下單時間新到舊，`Next` 為空表示沒有更多 |
 | `BuyerOrderView(buyerID, orderNo) OrderDetail` | 不是這個買家的訂單回查無 |
 | `OrderShipments([]orderID) map[orderID][]OrderShipment` | 沒有出貨的訂單不在結果裡；不檢查訂單屬於誰，呼叫端傳自己已經授權過的訂單 |
 

@@ -509,18 +509,22 @@ FROM ordering.orders o
 WHERE o.buyer_id = $1
   AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
   AND o.placed_at >= $3::timestamptz
-  AND (o.placed_at, o.id) < ($4::timestamptz, $5::uuid)
+  AND ($4::text = ''
+    OR o.order_no ILIKE $4::text
+    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $4::text OR i.sku_name ILIKE $4::text)))
+  AND (o.placed_at, o.id) < ($5::timestamptz, $6::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
-LIMIT $6::int
+LIMIT $7::int
 `
 
 type ListBuyerOrderPageParams struct {
-	BuyerID       int64
-	Statuses      []string
-	PlacedFrom    time.Time
-	AfterPlacedAt time.Time
-	AfterID       uuid.UUID
-	PageLimit     int32
+	BuyerID        int64
+	Statuses       []string
+	PlacedFrom     time.Time
+	KeywordPattern string
+	AfterPlacedAt  time.Time
+	AfterID        uuid.UUID
+	PageLimit      int32
 }
 
 type ListBuyerOrderPageRow struct {
@@ -532,6 +536,7 @@ func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPage
 		arg.BuyerID,
 		arg.Statuses,
 		arg.PlacedFrom,
+		arg.KeywordPattern,
 		arg.AfterPlacedAt,
 		arg.AfterID,
 		arg.PageLimit,

@@ -38,7 +38,7 @@ func (s *Service) ListOrders(ctx context.Context, buyerID int64, f model.OrderFi
 	at, id := seek(after)
 	q := s.q(ctx)
 	rows, err := q.ListBuyerOrderPage(ctx, store.ListBuyerOrderPageParams{
-		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), PlacedFrom: from, AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
+		BuyerID: buyerID, Statuses: statusStrings(f.Statuses), PlacedFrom: from, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
 	})
 	if err != nil {
 		return model.OrderPage{}, err

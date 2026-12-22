@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -21,6 +23,7 @@ var ErrBuyerScope = errors.New("buyeragent：session 的買家與這一輪不一
 type orderQueryInput struct {
 	DateRange string   `json:"date_range" jsonschema:"下單日期範圍，只能是 today、last_7_days、last_30_days、all 其中之一"`
 	Statuses  []string `json:"statuses,omitempty" jsonschema:"只列這些狀態碼的訂單（見系統提示的狀態碼表），不給表示全部"`
+	Keyword   string   `json:"keyword,omitempty" jsonschema:"只列商品名稱、規格或訂單編號含有這段文字的訂單，最多 100 字，不給表示不限"`
 	PageSize  int32    `json:"page_size,omitempty" jsonschema:"最多回傳幾筆，1 到 20，不給是 10"`
 }
 
@@ -68,7 +71,6 @@ type orderDetailOutput struct {
 	PlacedAt       string      `json:"placed_at"`
 	ShipBy         string      `json:"ship_by,omitempty"`
 	Shipments      []shipment  `json:"shipments,omitempty"`
-	AutoCompleteAt string      `json:"auto_complete_at,omitempty"`
 	CompletedAt    string      `json:"completed_at,omitempty"`
 	CancelledAt    string      `json:"cancelled_at,omitempty"`
 }
@@ -95,6 +97,7 @@ const (
 	defaultOrderCount = 10
 	maxOrderCount     = 20
 	trackingCount     = 10
+	maxKeywordRunes   = 100
 )
 
 var trackingStatuses = []string{statusPaid, statusShipped}
@@ -142,7 +145,7 @@ func newTool[In, Out any](d Deps, id model.Tool, name, description string, run f
 }
 
 func (d Deps) myOrdersTool() (*guardedTool, error) {
-	return newTool(d, model.ToolGetMyOrders, "get_my_orders", "查詢這位買家的訂單清單，由新到舊，每筆有訂單編號、狀態碼、店家、商品名稱、金額（新台幣元）與下單時間。買家沒有給訂單編號，或想找某段時間、某種狀態、某樣商品的訂單時使用；已知訂單編號要看詳情時用 get_buyer_order_detail。has_more=true 表示符合條件的訂單不只這些，可以縮小條件或加大 page_size 再查。",
+	return newTool(d, model.ToolGetMyOrders, "get_my_orders", "查詢這位買家的訂單清單，由新到舊，每筆有訂單編號、狀態碼、店家、商品名稱、金額（新台幣元）與下單時間。買家沒有給訂單編號，或想找某段時間、某種狀態的訂單時使用，找某樣商品時給 keyword；已知訂單編號要看詳情時用 get_buyer_order_detail。has_more=true 表示符合條件的訂單不只這些，先加大 page_size 或給 keyword 再查；page_size 已是 20 仍為 true 時，告訴買家只列出最近的訂單，更早的請到訂單頁查看，不要說沒有這筆訂單。",
 		func(ctx context.Context, buyerID int64, in orderQueryInput) (orderQueryOutput, error) {
 			q, err := in.query(d.Now())
 			if err != nil {
@@ -157,7 +160,7 @@ func (d Deps) myOrdersTool() (*guardedTool, error) {
 }
 
 func (d Deps) orderDetailTool() (*guardedTool, error) {
-	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、商品明細、金額與運費（新台幣元）、店家、配送方式、收件人姓名、下單時間，以及已經發生的出貨（物流商、物流單號、出貨時間）、完成與取消時間；ship_by 是賣家的出貨期限，auto_complete_at 是系統自動完成訂單的時間。需要先有訂單編號，沒有時先用 get_my_orders 找。沒有出現的欄位表示還沒發生或沒有資料。不含付款方式、配送軌跡與預計送達時間；查不到這筆訂單時回 order_not_found。",
+	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、商品明細、金額與運費（新台幣元）、店家、配送方式、收件人姓名、下單時間，以及已經發生的出貨（物流商、物流單號、出貨時間）、完成與取消時間；ship_by 是賣家的出貨期限。需要先有訂單編號，沒有時先用 get_my_orders 找。沒有出現的欄位表示還沒發生或沒有資料。不含付款方式、退貨與售後進度、自動完成時間、配送軌跡與預計送達時間；查不到這筆訂單時回 order_not_found。",
 		func(ctx context.Context, buyerID int64, in orderDetailInput) (orderDetailOutput, error) {
 			o, err := d.Orders.OrderDetail(ctx, buyerID, in.OrderNo)
 			if err != nil {
@@ -197,7 +200,7 @@ func (d Deps) describe(o Order) orderDetailOutput {
 	return orderDetailOutput{
 		OrderNo: o.OrderNo, Status: o.Status, SellerName: o.SellerName, Items: items, AmountTWD: o.Amount,
 		ShippingFeeTWD: o.ShippingFee, ShippingMethod: o.ShippingMethod, RecipientName: o.RecipientName,
-		PlacedAt: taipeiTime(o.PlacedAt), ShipBy: shipBy(o), Shipments: d.shipments(o), AutoCompleteAt: autoCompleteAt(o),
+		PlacedAt: taipeiTime(o.PlacedAt), ShipBy: shipBy(o), Shipments: d.shipments(o),
 		CompletedAt: optionalTaipeiTime(o.CompletedAt), CancelledAt: optionalTaipeiTime(o.CancelledAt),
 	}
 }
@@ -220,11 +223,14 @@ func (d Deps) track(list OrderList) trackingOutput {
 }
 
 func (in orderQueryInput) query(now time.Time) (OrderQuery, error) {
-	q := OrderQuery{Statuses: in.Statuses, Limit: in.PageSize}
+	q := OrderQuery{Statuses: in.Statuses, Keyword: in.Keyword, Limit: in.PageSize}
 	for _, s := range in.Statuses {
 		if !knownStatus(s) {
 			return OrderQuery{}, fmt.Errorf("不認得的狀態碼 %q", s)
 		}
+	}
+	if utf8.RuneCountInString(in.Keyword) > maxKeywordRunes || strings.ContainsRune(in.Keyword, 0) {
+		return OrderQuery{}, errors.New("keyword 太長或含有不能查詢的字元")
 	}
 	switch {
 	case in.PageSize == 0:
@@ -272,13 +278,6 @@ func shipBy(o Order) string {
 		return ""
 	}
 	return optionalTaipeiTime(o.HandlingDueAt)
-}
-
-func autoCompleteAt(o Order) string {
-	if o.Status != statusShipped {
-		return ""
-	}
-	return optionalTaipeiTime(o.CompletionDueAt)
 }
 
 func taipeiTime(t time.Time) string { return t.In(twtime.Taipei).Format(time.RFC3339) }

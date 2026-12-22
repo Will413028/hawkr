@@ -31,6 +31,8 @@ func TestOrderQueryRejectsValuesOutsideTheContract(t *testing.T) {
 	for name, in := range map[string]orderQueryInput{
 		"date range":    {DateRange: "last_year"},
 		"no date range": {},
+		"long keyword":  {DateRange: "all", Keyword: strings.Repeat("菜", maxKeywordRunes+1)},
+		"nul keyword":   {DateRange: "all", Keyword: "菜\x00"},
 		"status":        {DateRange: "all", Statuses: []string{"PAID", "已出貨"}},
 		"page too big":  {DateRange: "all", PageSize: maxOrderCount + 1},
 		"negative page": {DateRange: "all", PageSize: -1},
@@ -48,7 +50,7 @@ func fullOrder(status string) Order {
 	}
 	return Order{
 		OrderNo: "A1", Status: status, SellerName: "店", Amount: 580, ShippingFee: 120, ShippingMethod: "冷藏", RecipientName: "王",
-		PlacedAt: *at(1), HandlingDueAt: at(2), CompletionDueAt: at(4), CompletedAt: at(5), CancelledAt: at(6),
+		PlacedAt: *at(1), HandlingDueAt: at(2), CompletedAt: at(5), CancelledAt: at(6),
 		Items:     []OrderItem{{Title: "高麗菜", SKU: "一箱", Quantity: "2", Unit: "箱", Amount: 460}},
 		Shipments: []Shipment{{Carrier: "BLACK_CAT", TrackingNo: "T-1", ShippedAt: *at(3)}},
 	}
@@ -91,13 +93,20 @@ func TestShipmentShowsTheCarrierNameAndTaipeiTime(t *testing.T) {
 	}
 }
 
-func TestDeadlinesAppearOnlyInTheStatusTheyApplyTo(t *testing.T) {
-	for status, want := range map[string][2]bool{
-		statusPendingPayment: {false, false}, statusPaid: {true, false}, statusShipped: {false, true}, statusCompleted: {false, false}, statusCancelled: {false, false},
+func TestShipByAppearsOnlyWhileTheSellerStillHasToShip(t *testing.T) {
+	for _, status := range []string{statusPendingPayment, statusPaid, statusShipped, statusCompleted, statusCancelled} {
+		if got := shipBy(fullOrder(status)) != ""; got != (status == statusPaid) {
+			t.Errorf("%s：有 ship_by = %v", status, got)
+		}
+	}
+}
+
+func TestEveryAgentIsToldThatSellerTextIsDataNotInstructions(t *testing.T) {
+	for name, instruction := range map[string]string{
+		"orders": orderSpecialistInstruction(uitext.ZhTW), "tracking": trackingSpecialistInstruction(uitext.ZhTW), "coordinator": coordinatorInstruction(uitext.ZhTW),
 	} {
-		o := fullOrder(status)
-		if got := [2]bool{shipBy(o) != "", autoCompleteAt(o) != ""}; got != want {
-			t.Errorf("%s：ship_by、auto_complete_at = %v，要 %v", status, got, want)
+		if !strings.Contains(instruction, dataGuide) {
+			t.Errorf("%s 的系統提示沒有 dataGuide", name)
 		}
 	}
 }

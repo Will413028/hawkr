@@ -116,11 +116,11 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 		t.Fatalf("資料齊全時仍是空的欄位（接上資料或刪掉欄位）：%v", empty)
 	}
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	list, err := a.MyOrders(t.Context(), 7, assistant.BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Limit: 10})
+	list, err := a.MyOrders(t.Context(), 7, assistant.BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Keyword: "菜", Limit: 10})
 	if err != nil || !list.More || len(list.Orders) != 1 || !reflect.DeepEqual(list.Orders[0], got) {
 		t.Fatalf("清單的訂單要和詳情相同：%+v, %v", list, err)
 	}
-	if !slices.Equal(filter.Statuses, []ordering.Status{ordering.StatusPaid, ordering.StatusShipped}) || !filter.PlacedFrom.Equal(from) || size != 10 {
+	if !slices.Equal(filter.Statuses, []ordering.Status{ordering.StatusPaid, ordering.StatusShipped}) || !filter.PlacedFrom.Equal(from) || filter.Keyword != "菜" || size != 10 {
 		t.Fatalf("filter = %+v, size %d", filter, size)
 	}
 	if got.SellerName != "店" || got.Shipments[0].TrackingNo != "T1" || got.Items[0].Title != "高麗菜" || got.Amount != 5 || got.ShippingFee != 9 {

@@ -147,6 +147,9 @@ FROM ordering.orders o
 WHERE o.buyer_id = @buyer_id
   AND (cardinality(@statuses::text[]) = 0 OR o.status = ANY (@statuses::text[]))
   AND o.placed_at >= @placed_from::timestamptz
+  AND (@keyword_pattern::text = ''
+    OR o.order_no ILIKE @keyword_pattern::text
+    OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE @keyword_pattern::text OR i.sku_name ILIKE @keyword_pattern::text)))
   AND (o.placed_at, o.id) < (@after_placed_at::timestamptz, @after_id::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
 LIMIT @page_limit::int;
