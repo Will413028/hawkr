@@ -148,6 +148,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-22 | [會員資格與客戶消費統計直接讀訂單，不另存投影](2026-12-22-coupon-membership-and-crm-stats-read-ordering.md) | accepted（Will，2026-12-22）；取代… |
 | 2026-12-05 | [coupon 模組 B7 的決定：錢包模型、結帳介面在呼叫方 transaction 內、限店以 store_id 為唯一依據](2026-12-05-coupon-b7-execution-decisions.md) |  |
 | 2026-11-23 | [review、im、crm 遷移 A6 的執行決定：評分重算走 purge、client 整批切換、拿掉回覆引用、特性測試豁免](2026-11-23-review-im-crm-a6-execution-decisions.md) |  |
 | 2026-11-23 | [通知模組 A8 的執行決定：呈現分類取代型別 enum、處分由擁有者發、送出文字保留到期](2026-11-23-notification-a8-execution-decisions.md) |  |
