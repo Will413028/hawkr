@@ -167,6 +167,10 @@ test("列表：篩選操作寫回網址並重新查詢，標籤可移除", async
 	});
 	await until(() => requests.length === 3, "編號查詢");
 	assert.equal(requests[2].orderNo, "O9");
+	assert.equal(
+		navigation.replaced.at(-1),
+		"/admin/transactions?order_no=O9&status=COMPLETED&buyer_id=b-1&store_id=s-1",
+	);
 
 	const chip = doc().querySelector('[aria-label="移除買家篩選"]') as Element;
 	await clickElement(chip);
