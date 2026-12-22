@@ -68,7 +68,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/write/eligibility.go",
       "old": "statusRefusal(it.OrderStatus) == nil && windowRefusal(it.CompletedAt, now) == nil &&",
-      "new": "statusRefusal(it.OrderStatus) == nil &&",
+      "new": "statusRefusal(it.OrderStatus) == nil && (windowRefusal(it.CompletedAt, now) == nil || true) &&",
       "test": "internal/modules/review ^TestItemStates",
       "why": "超過期限仍顯示可評價；「超過期限」要紅。"
     },
