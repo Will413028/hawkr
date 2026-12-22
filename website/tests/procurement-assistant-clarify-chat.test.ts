@@ -292,15 +292,13 @@ test("已記下的條件以不可互動的霧面摘要呈現，snake/camel key �
 		["item", "goods"],
 		["quantity", "cubes"],
 		["unit", "reorder"],
-		["packaging", "box"],
+		["spec", "box"],
 		["budgetPerUnit", "wallet"],
 		["budget_per_unit", "wallet"],
 		["deliveryArea", "location"],
 		["delivery_address", "location"],
 		["deliveryDate", "calendar"],
 		["delivery_date", "calendar"],
-		["exactMatchRequired", "scan"],
-		["exact_match_required", "scan"],
 	] as const) {
 		assert.match(source, new RegExp(`${key}: "${icon}"`));
 	}
@@ -405,7 +403,7 @@ test("品項分類消歧 gate：D「其他」chip 不直接 onPick，而是展�
 		questionCard,
 		/const CROP_DISAMBIGUATION_SLOT_KEY = "crop_disambiguation";/,
 	);
-	assert.match(questionCard, /const CROP_OTHER_OPTION_ID = "crop-other";/);
+	assert.match(questionCard, /const CROP_OTHER_OPTION_ID = "item-other";/);
 	assert.match(
 		questionCard,
 		/if \(isCropOtherOption\) \{\s*openCropOtherForm\(\);\s*return;\s*\}\s*onPick\(\{/,

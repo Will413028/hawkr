@@ -31,7 +31,7 @@ function toRequirement(snapshot: ProcurementSnapshot): DemoRequirement {
 		item: slots.item ?? null,
 		quantity: slots.quantity ?? null,
 		unit: slots.unit ?? null,
-		packaging: slots.packaging ?? null,
+		spec: slots.spec ?? null,
 		deliveryArea: deliveryAreaText(slots.deliveryArea) || null,
 		deliveryDate: slots.deliveryDate ?? null,
 		budgetPerUnit: slots.budgetPerUnit ?? null,

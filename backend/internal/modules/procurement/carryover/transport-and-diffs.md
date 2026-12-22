@@ -115,7 +115,7 @@
 - SubmitAnswer 只收確定性回答（A9-D33(1)）：選項、數量、略過、對到唯一末層的品項文字；提問卡與中斷永遠由 run 擁有（業界：LangGraph interrupt、OpenAI `required_action` 屬於 run／thread）。UNIT、ITEM_DISAMBIGUATION、ITEM_RESOLUTION 不是回答的欄位。
 - 詢價：核准、發布無 hash 與快照複本、無 `candidate_set_policy_version`、`price_preview_version`；核准存 `candidate_set_id`（A9-D35，`ON DELETE SET NULL`）；沒有確認快照與價格預覽兩張表（A9-D35）；hash 由 Go 重算，S3、S5；接受單無 `version`、`request_hash`、`lane`。
 - 狀態值收斂（S6）：發布 `PUBLISHED`；`write_closed_reason` 只有 `DECLINED`；接受單 `state` 為 `ACTIVE`、`CANCELLED`（訂單取消解除 live 鎖）；邀請沒有投遞狀態欄位（A8-3f，D30）。proto `PublicationState` 刪 `SUPERSEDED`、`CANCELLED`。
-- 回價：版本無驗證欄位與 hash 複本；賣家回價身分列無 `buyer_id`、`version`；品相欄位（品級、檢驗備註）已換成選填 `spec_note`（A9-D44）；`conversion_basis` 仍是契約欄位。
+- 回價：版本無驗證欄位與 hash 複本；賣家回價身分列無 `buyer_id`、`version`；品相欄位（品級、檢驗備註）已換成選填 `spec_note`（A9-D44）；契約沒有計價基準與單位換算欄位，數量是整數、單位沿用需求（B8 6f2）。
 - run：無 `controller_kind`、`version`、`domain_ref_type`、`domain_ref_id`（改 typed 外鍵）；`agent_run_inputs` 無 `retention_class`、`input_schema_version`，買家原文是具名欄位；`agent_run_events` 主鍵改 `(run_id, seq)`、無 `schema_version`、`trace_id`；`agent_run_interrupts` 無 `expires_at`、`response_schema_version`（3b 確認是否有寫入者）、`run_artifacts` 無 `domain_ref_*`、`updated_at`。
 - 額度：`usage.usage_count` 改名 `used`，條件 UPDATE，無預約表（A9-D9）。只有 TURN 扣額度，`agent_runs.quota_period_start` 可為 NULL，退款只在非 NULL 時做（A9-D24(3)）。
 - 每買家上限（A9-D24(6)）：進行中數與每分鐘送出數都對 `agent_runs` 計數，在買家的 advisory lock 內；舊 ai-service 的記憶體計數不搬（多 pod 與重啟會各算各的）。沒有「同需求一個進行中」的唯一索引：既有的 integration fixture 會對同一個需求種多個進行中的 run，而買家鎖已序列化同買家的送出（需求只屬於一位買家）。

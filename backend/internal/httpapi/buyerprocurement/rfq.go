@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -60,13 +61,13 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 	}
 	out := &pb.PreviewRfqPriceResponse{
 		BuyerRequestedRange: &pb.BuyerRequestedRange{
-			LowerBoundAmountMinor: p.LowerBoundAmount, UpperBoundAmountMinor: p.UpperBoundAmount, BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit,
+			LowerBoundAmountMinor: p.LowerBoundAmount, UpperBoundAmountMinor: p.UpperBoundAmount,
 		},
 		BuyerCurrencyCode: p.Currency,
 	}
 	if t := p.Total; t != nil {
 		totals := rpc.NewAmounts(t.Currency)
-		out.QuoteTotalRange = &pb.QuoteTotalRange{LowerBoundAmount: totals.Of(t.LowerBoundAmount), UpperBoundAmount: totals.Of(t.UpperBoundAmount), Quantity: t.Quantity, QuantityUnit: t.Unit}
+		out.QuoteTotalRange = &pb.QuoteTotalRange{LowerBoundAmount: totals.Of(t.LowerBoundAmount), UpperBoundAmount: totals.Of(t.UpperBoundAmount), Quantity: t.Quantity, QuantityUnit: rpc.EnumToProto[commonpb.Unit](t.Unit)}
 		if err := totals.Err(); err != nil {
 			return nil, err
 		}
@@ -97,7 +98,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 		return nil, err
 	}
 	in := procurement.PreviewRfqPublicationInput{
-		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ExpectedRevisionID: expected,
+		ExactMatchRequired: msg.GetExactMatchRequired(), BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ExpectedRevisionID: expected,
 		LowerBoundAmount: lower, UpperBoundAmount: upper, BuyerNote: msg.GetBuyerNote(),
 	}
 	if raw := msg.GetCandidateSetId(); raw != "" {

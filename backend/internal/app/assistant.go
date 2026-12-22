@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type assistantOrderReads interface {
@@ -75,7 +77,7 @@ func (a assistantOrders) MyOrders(ctx context.Context, buyerID int64, q assistan
 	}
 	out := assistant.BuyerOrderList{Orders: make([]assistant.BuyerOrder, 0, len(page.Orders)), More: page.Next != nil}
 	for _, o := range page.Orders {
-		out.Orders = append(out.Orders, assistantOrder(o, shipments[o.ID], afterSales[o.ID], names[o.StoreID]))
+		out.Orders = append(out.Orders, assistantOrder(o, shipments[o.ID], afterSales[o.ID], names[o.StoreID], uitext.For(uitext.LocaleFrom(ctx))))
 	}
 	return out, nil
 }
@@ -96,10 +98,10 @@ func (a assistantOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo
 	if err != nil {
 		return assistant.BuyerOrder{}, err
 	}
-	return assistantOrder(d.Order, d.Shipments, afterSales[d.ID], names[d.StoreID]), nil
+	return assistantOrder(d.Order, d.Shipments, afterSales[d.ID], names[d.StoreID], uitext.For(uitext.LocaleFrom(ctx))), nil
 }
 
-func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterSales ordering.AfterSales, sellerName string) assistant.BuyerOrder {
+func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterSales ordering.AfterSales, sellerName string, text uitext.Text) assistant.BuyerOrder {
 	out := assistant.BuyerOrder{
 		OrderNo: o.OrderNo, Status: string(o.Status), SellerName: sellerName, Amount: o.PayableAmount, ShippingFee: o.ShippingFee,
 		ShippingMethod: o.ShippingOptionName, RecipientName: o.Recipient.Name, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
@@ -107,12 +109,17 @@ func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterS
 		AfterSale: latestAfterSale(afterSales),
 	}
 	for _, it := range o.Items {
-		out.Items = append(out.Items, assistant.BuyerOrderItem{Title: it.ProductTitle, SKU: it.SkuName, Quantity: it.Quantity, Unit: it.Unit, Amount: it.LineTotal})
+		out.Items = append(out.Items, assistant.BuyerOrderItem{Title: it.ProductTitle, SKU: it.SkuName, Quantity: strconv.Itoa(int(it.Quantity)), Unit: unitName(text, it.Unit), Amount: it.LineTotal})
 	}
 	for _, s := range shipments {
 		out.Shipments = append(out.Shipments, assistant.BuyerShipment{Carrier: string(s.Carrier), CarrierName: s.CarrierName, TrackingNo: s.TrackingNo, ShippedAt: s.ShippedAt})
 	}
 	return out
+}
+
+func unitName(text uitext.Text, code string) string {
+	label, _ := text.CommonUnit(code)
+	return label
 }
 
 func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {

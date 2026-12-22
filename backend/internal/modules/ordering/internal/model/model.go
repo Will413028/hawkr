@@ -161,7 +161,7 @@ type AcceptanceOrderInput struct {
 	Recipient      ShippingRecipient
 	HandlingDays   int32
 	ProductTitle   string
-	Quantity       string
+	Quantity       int32
 	Unit           string
 	AcceptedAt     time.Time
 }

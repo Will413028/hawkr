@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	BuyerFacingSellerResponseSchema,
 	ListSellerResponsesResponseSchema,
@@ -45,20 +46,19 @@ function protoRow(init: { shortlisted?: boolean; payloadHash?: string } = {}) {
 		store: create(StoreCardSchema, {
 			id: "s1",
 			storeCode: "greenfield",
-			name: "範例鮮果合作社",
+			name: "範例好物合作社",
 		}),
 		quote: {
 			responseType: SellerResponseType.MANUAL_QUOTE,
-			specNote: "抽驗三箱",
-			unitBasis: { quantity: "1", unit: "KG" },
-			offeredQuantity: "500",
-			offeredQuantityUnit: "KG",
+			specNote: "抽驗三件",
+			offeredQuantity: 500,
 			goodsAmount: twd(18000),
 			shippingAmount: twd(0),
 			taxAmount: twd(900),
 			taxInclusionBasis: TaxInclusionBasis.TAX_EXCLUDED,
 			totalAmount: twd(18900),
 		},
+		unit: Unit.PIECE,
 		shortlisted: init.shortlisted ?? false,
 		acceptability: QuoteAcceptability.ACCEPTABLE,
 	});
@@ -95,10 +95,10 @@ describe("比較清單讀取", () => {
 		if (list.status !== "success") return;
 		expect(list.responses[0]).toMatchObject({
 			sellerResponseId: RESPONSE_ID,
-			seller: { displayName: "範例鮮果合作社", storeCode: "greenfield" },
+			seller: { displayName: "範例好物合作社", storeCode: "greenfield" },
 			quote: {
 				totalAmount: "18900",
-				specNote: "抽驗三箱",
+				specNote: "抽驗三件",
 				taxInclusionBasis: "TAX_EXCLUDED",
 				handlingDays: "",
 			},

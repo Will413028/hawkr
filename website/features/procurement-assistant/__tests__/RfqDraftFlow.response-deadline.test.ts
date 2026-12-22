@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -38,9 +39,9 @@ afterEach(() => {
 });
 
 const baseSlots = {
-	item: "蘋果",
+	item: "帆布袋",
 	quantity: 100,
-	unit: "KG",
+	unit: Unit.PIECE,
 	deliveryArea: {
 		regionCode: "TW",
 		administrativeArea: "63000",
@@ -55,8 +56,6 @@ function preview(): RfqPricePreview {
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
-			basisQuantity: "1",
-			basisUnit: "KG",
 		},
 		quoteTotalRange: null,
 	};
@@ -105,7 +104,7 @@ async function renderAtReconfirm(
 			candidates: [
 				{
 					candidateId: "seller-green",
-					displayName: "範例鮮果合作社",
+					displayName: "範例好物合作社",
 					matchedFacts: [],
 					unverifiableFacts: [],
 					factsAsOf: "2026-09-10T12:00:00Z",

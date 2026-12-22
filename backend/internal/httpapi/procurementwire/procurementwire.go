@@ -7,6 +7,7 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -34,13 +35,20 @@ func DeliveryArea(a procurement.DeliveryArea) *pb.DeliveryArea {
 	return &pb.DeliveryArea{RegionCode: a.RegionCode, AdministrativeArea: a.AdministrativeArea, Locality: a.Locality}
 }
 
+func unitOf(code *string) *commonpb.Unit {
+	if code == nil {
+		return nil
+	}
+	return rpc.OptionalUnit(*code)
+}
+
 func SellerFacing(p procurement.SellerFacing, publicationVersion string) (*pb.SellerFacingRfq, error) {
 	amounts := rpc.NewAmounts(p.Currency)
 	out := &pb.SellerFacingRfq{
-		Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, DeliveryArea: DeliveryArea(p.DeliveryArea),
+		Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: unitOf(p.Unit), Spec: p.Spec, ExactMatchRequired: p.ExactMatchRequired, DeliveryArea: DeliveryArea(p.DeliveryArea),
 		DeliveryDate: Date(p.DeliveryDate), ResponseDeadline: Date(&p.ResponseDate), BuyerNote: p.BuyerNote,
 		BuyerRequestedRange: &pb.SellerFacingRequestedRange{
-			BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount),
+			LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount),
 		},
 		PublicationVersion: publicationVersion,
 	}
@@ -62,8 +70,7 @@ func SellerQuote(q procurement.SellerQuote) (*pb.SellerQuote, error) {
 	amounts := rpc.NewAmounts(q.Currency)
 	out := &pb.SellerQuote{
 		ResponseType: typ, SpecNote: q.SpecNote,
-		UnitBasis: &pb.UnitBasis{Quantity: q.UnitBasisQuantity, Unit: q.UnitBasisUnit}, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit,
-		ConversionBasis: q.ConversionBasis, GoodsAmount: amounts.Of(q.GoodsAmount), ShippingAmount: amounts.Of(q.ShippingAmount), TaxAmount: amounts.Of(q.TaxAmount), TaxInclusionBasis: tax,
+		OfferedQuantity: q.OfferedQuantity, GoodsAmount: amounts.Of(q.GoodsAmount), ShippingAmount: amounts.Of(q.ShippingAmount), TaxAmount: amounts.Of(q.TaxAmount), TaxInclusionBasis: tax,
 		TotalAmount: amounts.Of(q.TotalAmount), HandlingDays: &q.HandlingDays, ValidUntilTime: timestamppb.New(q.ValidUntil), TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	}
 	if q.PromisedDelivery != nil {

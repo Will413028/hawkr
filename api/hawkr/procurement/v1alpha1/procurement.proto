@@ -29,6 +29,7 @@ import "google/type/date.proto";
 import "google/type/money.proto";
 import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
+import "hawkr/common/v1alpha1/unit.proto";
 
 // BuyerProcurementAppService 是登入的買家的採購方法。身分取自 session，帳號沒有買家角色時回 permission_denied。
 // 不屬於呼叫者的需求、對話與 run 一律回 not_found。
@@ -67,8 +68,8 @@ service BuyerProcurementAppService {
 
   // PreviewRfqPrice 依買家預期的單價範圍與需求數量算出詢價總額區間；純計算，不寫入任何資料。
   // 買家沒有給合法的範圍（下界與上界是正整數、下界不大於上界）回 INVALID_ARGUMENT；
-  // 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位（算不出計價基準）回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
-  // 需求已有數量與單位卻算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
+  // 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有數量與單位回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
+  // 需求的數量算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
   // 讀到的需求版本不是現行版本回 ABORTED，conflictTarget 是 request_revision；需求不屬於呼叫者回 NOT_FOUND。
   rpc PreviewRfqPrice(PreviewRfqPriceRequest) returns (PreviewRfqPriceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -114,6 +115,10 @@ service BuyerProcurementAppService {
 
   // DeleteShortlistEntry 把賣家回價從入圍清單移除（以回價為單位，不看請求帶的版本）；回被移除那一筆掛的版本，不在清單時回請求帶的版本，present 都是 false。
   rpc DeleteShortlistEntry(DeleteShortlistEntryRequest) returns (DeleteShortlistEntryResponse);
+
+  rpc PreviewQuoteCheckout(PreviewQuoteCheckoutRequest) returns (PreviewQuoteCheckoutResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // AcceptSellerQuote 接受賣家回價的指定版本並凍結成交價，同時建立訂單。報價已改版、已撤回回 ABORTED，
   // conflictTarget 是 seller_response；報價已過有效期回 FAILED_PRECONDITION，reason 是 RFQ_RESPONSE_EXPIRED；
@@ -181,6 +186,8 @@ service SellerProcurementAppService {
 
 // SlotKey 是需求的一個欄位。
 enum SlotKey {
+  reserved 5, 9;
+  reserved "SLOT_KEY_PACKAGING", "SLOT_KEY_EXACT_MATCH_REQUIRED";
   SLOT_KEY_UNSPECIFIED = 0;
   // 品項（買家的原話）。
   SLOT_KEY_ITEM = 1;
@@ -188,13 +195,12 @@ enum SlotKey {
   SLOT_KEY_ITEM_RESOLUTION = 2;
   SLOT_KEY_QUANTITY = 3;
   SLOT_KEY_UNIT = 4;
-  SLOT_KEY_PACKAGING = 5;
   SLOT_KEY_BUDGET_PER_UNIT = 6;
   SLOT_KEY_DELIVERY_ADDRESS = 7;
   SLOT_KEY_DELIVERY_DATE = 8;
-  SLOT_KEY_EXACT_MATCH_REQUIRED = 9;
   // 「品項有多個可能的分類，請買家選一個」這個問題。
   SLOT_KEY_ITEM_DISAMBIGUATION = 10;
+  SLOT_KEY_SPEC = 11;
 }
 
 // RejectionReason 是一個欄位的內容被丟棄或被修正的原因。顯示文字在共用文案目錄，client 依值查，不用伺服器組好的句子。
@@ -218,6 +224,7 @@ enum RejectionReason {
   REJECTION_REASON_RESOLUTION_NO_ITEM = 11;
   REJECTION_REASON_RESOLUTION_NO_LABEL = 12;
   REJECTION_REASON_RESOLUTION_UNKNOWN_KIND = 13;
+  REJECTION_REASON_QUANTITY_NOT_INTEGER = 14;
 }
 
 // RequestStatus 是採購需求的進度。
@@ -457,16 +464,17 @@ message DeliveryArea {
 }
 
 message Slots {
+  reserved 4, 8;
+  reserved "packaging", "exact_match_required";
   optional string item = 1;
   optional int32 quantity = 2;
-  optional string unit = 3;
-  optional string packaging = 4;
+  optional hawkr.common.v1alpha1.Unit unit = 3;
   google.type.Money budget_per_unit = 5;
   DeliveryArea delivery_area = 6;
   optional google.type.Date delivery_date = 7;
-  optional bool exact_match_required = 8;
   // 尚未判定時不設。
   optional ItemResolution item_resolution = 9;
+  optional string spec = 10;
 }
 
 message Block {
@@ -732,20 +740,19 @@ message RewindResponse {
 
 // BuyerRequestedRange 是買家預期的單價範圍。
 message BuyerRequestedRange {
+  reserved 3, 4;
+  reserved "basis_quantity", "basis_unit";
   int64 lower_bound_amount_minor = 1 [(google.api.field_behavior) = REQUIRED];
   int64 upper_bound_amount_minor = 2 [(google.api.field_behavior) = REQUIRED];
-  // 單價的計價基準：每 basis_quantity 個 basis_unit。由伺服器依需求的單位填，請求不帶。
-  int32 basis_quantity = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string basis_unit = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// QuoteTotalRange 是伺服器依單價範圍與需求數量算出的詢價總額區間。client 不自己乘：計價基準因單位而異。
+// QuoteTotalRange 是伺服器依單價範圍與需求數量算出的詢價總額區間。
 message QuoteTotalRange {
   google.type.Money lower_bound_amount = 1;
   google.type.Money upper_bound_amount = 2;
   // 計算採用的數量與單位（取自需求，不是 client 送來的值），讓買家核對。
   int32 quantity = 3;
-  string quantity_unit = 4;
+  hawkr.common.v1alpha1.Unit quantity_unit = 4;
 }
 
 message PreviewRfqPriceRequest {
@@ -762,8 +769,8 @@ message PreviewRfqPriceResponse {
 }
 
 message SellerFacingRequestedRange {
-  int32 basis_quantity = 1;
-  string basis_unit = 2;
+  reserved 1, 2;
+  reserved "basis_quantity", "basis_unit";
   google.type.Money lower_bound_amount = 3;
   google.type.Money upper_bound_amount = 4;
 }
@@ -771,11 +778,12 @@ message SellerFacingRequestedRange {
 // SellerFacingRfq 是賣家看到的詢價內容，只含白名單內的欄位。買家端的發布預覽與賣家端的詢價用同一個型別，
 // 兩邊看到的內容才不會分家。
 message SellerFacingRfq {
+  reserved 5;
+  reserved "packaging";
   string item = 1;
   string item_label = 2;
   optional int32 quantity = 3;
-  optional string unit = 4;
-  optional string packaging = 5;
+  optional hawkr.common.v1alpha1.Unit unit = 4;
   DeliveryArea delivery_area = 6;
   optional google.type.Date delivery_date = 7;
   optional google.type.Date response_deadline = 8;
@@ -784,6 +792,8 @@ message SellerFacingRfq {
   SellerFacingRequestedRange buyer_requested_range = 10;
   // 這筆詢價的版本。賣家送出報價時帶回，把報價綁在他看到的那一版。
   string publication_version = 11;
+  string spec = 12;
+  bool exact_match_required = 13;
 }
 
 message PreviewRfqPublicationRequest {
@@ -803,6 +813,7 @@ message PreviewRfqPublicationRequest {
   repeated string selected_candidate_ids = 7 [(google.api.field_behavior) = REQUIRED];
   // 賣家回價的期限（當日，台北時區），不得早於今天；沒有設定表示不設期限。
   optional google.type.Date response_deadline = 8;
+  bool exact_match_required = 9;
 }
 
 message PreviewRfqPublicationResponse {
@@ -912,15 +923,12 @@ message DeleteConversationResponse {}
 // ---- 賣家回價（買家端） ----
 
 message SellerQuote {
+  reserved 3, 5, 6;
+  reserved "unit_basis", "offered_quantity_unit", "conversion_basis";
   SellerResponseType response_type = 1 [(google.api.field_behavior) = REQUIRED];
   // 賣家對規格的補充說明，選填；最多 1000 字（以 rune 計，頭尾空白由伺服器去除，規則同其他伺服器文字）。平台與 LLM 不代填。
   string spec_note = 2;
-  UnitBasis unit_basis = 3;
-  // 十進位字串。
-  string offered_quantity = 4;
-  string offered_quantity_unit = 5;
-  // 賣家的單位換算說明。
-  string conversion_basis = 6;
+  int32 offered_quantity = 4;
   google.type.Money goods_amount = 7;
   google.type.Money shipping_amount = 8;
   google.type.Money tax_amount = 9;
@@ -934,11 +942,6 @@ message SellerQuote {
   string deviation_disclosure = 16;
 }
 
-message UnitBasis {
-  // 十進位字串。
-  string quantity = 1;
-  string unit = 2;
-}
 
 // BuyerFacingSellerResponse 是買家看到的一份賣家回價；只有公開的店家資料，不含賣家的草稿與聯絡方式。
 message BuyerFacingSellerResponse {
@@ -954,6 +957,7 @@ message BuyerFacingSellerResponse {
   bool outside_buyer_requested_range = 8;
   bool shortlisted = 9;
   QuoteAcceptability acceptability = 10;
+  hawkr.common.v1alpha1.Unit unit = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListSellerResponsesRequest {
@@ -991,6 +995,31 @@ message DeleteShortlistEntryResponse {
   string seller_response_id = 1;
   string seller_response_version = 2;
   bool present = 3;
+}
+
+message PreviewQuoteCheckoutRequest {
+  string request_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string seller_response_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string expected_seller_response_version = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message PreviewQuoteCheckoutResponse {
+  hawkr.common.v1alpha1.StoreCard store = 1;
+  string item = 2;
+  string spec = 3;
+  int32 quantity = 4;
+  hawkr.common.v1alpha1.Unit unit = 5;
+  google.type.Money goods_amount = 6;
+  google.type.Money shipping_amount = 7;
+  google.type.Money tax_amount = 8;
+  google.type.Money total_amount = 9;
+  int32 handling_days = 10;
+  google.protobuf.Timestamp valid_until_time = 11;
+  DeliveryArea delivery_area = 12;
+  QuoteAcceptability acceptability = 13;
+  string payment_publishable_key = 14;
+  string seller_facing_payload_hash = 15;
+  string seller_response_version = 16;
 }
 
 message AcceptSellerQuoteRequest {

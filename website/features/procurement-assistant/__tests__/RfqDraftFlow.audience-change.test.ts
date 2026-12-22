@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	act,
 	cleanup,
@@ -34,9 +35,9 @@ type PublicationPreview = (
 afterEach(cleanup);
 
 const baseSlots = {
-	item: "蘋果",
+	item: "帆布袋",
 	quantity: 100,
-	unit: "KG",
+	unit: Unit.PIECE,
 	deliveryArea: {
 		regionCode: "TW",
 		administrativeArea: "63000",
@@ -50,8 +51,6 @@ function preview(): RfqPricePreview {
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
-			basisQuantity: "1",
-			basisUnit: "KG",
 		},
 		quoteTotalRange: null,
 	} as RfqPricePreview;

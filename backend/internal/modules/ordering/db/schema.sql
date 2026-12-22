@@ -115,14 +115,14 @@ CREATE TABLE ordering.order_items (
     product_title TEXT           NOT NULL,
     sku_name      TEXT           NOT NULL,
     unit_price    BIGINT,
-    quantity      NUMERIC(18, 4) NOT NULL,
+    quantity      INT NOT NULL,
     unit          TEXT,
     line_total    BIGINT         NOT NULL,
     CONSTRAINT order_items_title_check CHECK (char_length(product_title) >= 1 AND char_length(product_title) <= 255 AND char_length(sku_name) <= 255),
     CONSTRAINT order_items_quantity_check CHECK (quantity > 0),
     CONSTRAINT order_items_price_check CHECK (unit_price >= 0 AND line_total >= 0),
     CONSTRAINT order_items_sku_price_check CHECK ((sku_id IS NULL) = (unit_price IS NULL)),
-    CONSTRAINT order_items_unit_check CHECK (unit IS NULL OR (char_length(unit) >= 1 AND char_length(unit) <= 32))
+    CONSTRAINT order_items_unit_check CHECK (unit IN ('PIECE', 'SET', 'BOX', 'PACK', 'PAIR', 'KILOGRAM', 'METER'))
 );
 CREATE INDEX order_items_order ON ordering.order_items (order_id);
 

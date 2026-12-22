@@ -28,7 +28,7 @@ type CardProps = ComponentProps<typeof ClarifyQuestionCard>;
 const customQuestion: ClarifyQuestion = {
 	slotKey: "crop_disambiguation",
 	prompt: "找不到符合的品項，請描述你要的品項：",
-	options: [{ optionId: "crop-other", label: "自行描述品項" }],
+	options: [{ optionId: "item-other", label: "自行描述品項" }],
 	allowFreeText: false,
 	canSkip: false,
 };
@@ -37,9 +37,9 @@ const choiceQuestion: ClarifyQuestion = {
 	...customQuestion,
 	prompt: "找到幾個相符的品項，麻煩選一下你要的是哪一個：",
 	options: [
-		{ optionId: "crop-LA1", label: "甘藍－初秋" },
-		{ optionId: "crop-LA2", label: "甘藍－改良種" },
-		{ optionId: "crop-other", label: "其他（自己輸入）" },
+		{ optionId: "crop-LA1", label: "束口袋－初秋" },
+		{ optionId: "crop-LA2", label: "束口袋－改良種" },
+		{ optionId: "item-other", label: "其他（自己輸入）" },
 	],
 };
 
@@ -48,18 +48,18 @@ const broadQuestion: ClarifyQuestion = {
 	prompt: "先確認你要採購的大品項，請選擇一項，或輸入品項名稱：",
 	allowFreeText: true,
 	options: [
-		{ optionId: "fixture-group-pork", label: "豬肉" },
+		{ optionId: "fixture-group-pork", label: "提袋" },
 		{ optionId: "fixture-group-beef", label: "牛肉" },
-		{ optionId: "crop-other", label: "自行描述品項" },
+		{ optionId: "item-other", label: "自行描述品項" },
 	],
 };
 
 const narrowQuestion: ClarifyQuestion = {
 	...broadQuestion,
-	prompt: "接著確認「豬肉」的細項，請選擇一項，或輸入更具體的名稱：",
+	prompt: "接著確認「提袋」的細項，請選擇一項，或輸入更具體的名稱：",
 	options: [
-		{ optionId: "fixture-item-pork-belly", label: "豬五花" },
-		{ optionId: "fixture-item-pork-loin", label: "豬里肌" },
+		{ optionId: "fixture-item-pork-belly", label: "帆布托特包" },
+		{ optionId: "fixture-item-pork-loin", label: "束口袋" },
 		broadQuestion.options[2],
 	],
 };
@@ -112,9 +112,9 @@ async function expectBroadCategoryRetry(args: CardProps) {
 	const retry = textbox("重新描述品項");
 	await expect.element(retry).toBeVisible();
 	await expect.element(textbox("品項描述")).not.toBeInTheDocument();
-	await userEvent.type(retry, "  臺灣豬五花  ");
+	await userEvent.type(retry, "  臺灣帆布托特包  ");
 	await userEvent.keyboard("{Enter}");
-	expect(args.onSubmitFreeText).toHaveBeenCalledWith("臺灣豬五花");
+	expect(args.onSubmitFreeText).toHaveBeenCalledWith("臺灣帆布托特包");
 	expect(args.onPick).not.toHaveBeenCalled();
 	expect(args.onSubmitCropOther).not.toHaveBeenCalled();
 }
@@ -199,7 +199,7 @@ describe("ClarifyQuestionCard", () => {
 		await expect.element(button("自行描述品項")).not.toBeInTheDocument();
 		await expect.element(textbox("品項描述")).toBeEnabled();
 		await expect
-			.element(textbox("預期單價（新台幣／公斤）"))
+			.element(textbox("預期單價（新台幣／個）"))
 			.not.toBeInTheDocument();
 		await expect.element(button("確認品項")).toBeDisabled();
 		expect(args.onPick).not.toHaveBeenCalled();
@@ -210,14 +210,14 @@ describe("ClarifyQuestionCard", () => {
 		const description = textbox("品項描述");
 		const submit = button("確認品項");
 		await expect.element(submit).toBeDisabled();
-		await userEvent.type(description, "  切絲高麗菜  ");
+		await userEvent.type(description, "  米白色帆布袋  ");
 		await expect.element(submit).toBeEnabled();
 		await userEvent.tab();
 		await expect.element(submit).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
 		expect(args.onSubmitCropOther).toHaveBeenCalledOnce();
 		expect(args.onSubmitCropOther).toHaveBeenCalledWith({
-			description: "切絲高麗菜",
+			description: "米白色帆布袋",
 		});
 		expect(args.onPick).not.toHaveBeenCalled();
 	});
@@ -231,12 +231,12 @@ describe("ClarifyQuestionCard", () => {
 		await expect.element(textbox("品項描述")).toHaveFocus();
 		expect(args.onPick).not.toHaveBeenCalled();
 		expect(args.onSubmitCropOther).not.toHaveBeenCalled();
-		await userEvent.click(button("甘藍－初秋"));
+		await userEvent.click(button("束口袋－初秋"));
 		expect(args.onPick).toHaveBeenCalledOnce();
 		expect(args.onPick).toHaveBeenCalledWith({
 			slotKey: "crop_disambiguation",
 			optionId: "crop-LA1",
-			optionLabel: "甘藍－初秋",
+			optionLabel: "束口袋－初秋",
 		});
 	});
 
@@ -248,11 +248,11 @@ describe("ClarifyQuestionCard", () => {
 	it("keeps re-search and custom description separate at the narrow stage", async () => {
 		const args = setup({ question: narrowQuestion });
 		await expect.element(textbox("重新描述品項")).toBeVisible();
-		await userEvent.click(button("豬五花"));
+		await userEvent.click(button("帆布托特包"));
 		expect(args.onPick).toHaveBeenCalledWith({
 			slotKey: "crop_disambiguation",
 			optionId: "fixture-item-pork-belly",
-			optionLabel: "豬五花",
+			optionLabel: "帆布托特包",
 		});
 		await userEvent.click(button("自行描述品項"));
 		await userEvent.type(textbox("品項描述"), "帶皮五花肉");
@@ -282,12 +282,12 @@ describe("ClarifyQuestionCard", () => {
 		}
 		renderWithIntl(<StagedQuestions />, { frameMaxWidth: 860 });
 		await userEvent.type(textbox("重新描述品項"), "第一題草稿");
-		await userEvent.click(button("豬肉"));
+		await userEvent.click(button("提袋"));
 		await expect.element(heading(narrowQuestion.prompt)).toBeVisible();
 		await expect.element(textbox("重新描述品項")).toHaveValue("");
 		await userEvent.click(button("自行描述品項"));
 		await userEvent.type(textbox("品項描述"), "第二題草稿");
-		await userEvent.click(button("豬五花"));
+		await userEvent.click(button("帆布托特包"));
 		await expect.element(heading("自訂採購品項")).toBeVisible();
 		await expect.element(textbox("重新描述品項")).not.toBeInTheDocument();
 		await expect.element(textbox("品項描述")).toHaveValue("");
@@ -337,7 +337,7 @@ describe("ClarifyQuestionCard", () => {
 		}
 		renderWithIntl(<PendingPreview />, { frameMaxWidth: 860 });
 		await userEvent.click(button("其他（自己輸入）"));
-		await userEvent.type(textbox("品項描述"), "有機甘藍");
+		await userEvent.type(textbox("品項描述"), "有機束口袋");
 		await userEvent.click(button("顯示等待狀態"));
 		await expect.element(button("顯示等待狀態")).not.toBeInTheDocument();
 		const inputs = page.getByRole("textbox");
@@ -348,7 +348,7 @@ describe("ClarifyQuestionCard", () => {
 			await expect.element(input).toBeDisabled();
 		for (const control of buttons.elements())
 			await expect.element(control).toBeDisabled();
-		await expect.element(textbox("品項描述")).toHaveValue("有機甘藍");
+		await expect.element(textbox("品項描述")).toHaveValue("有機束口袋");
 		expect(args.onSubmitCropOther).not.toHaveBeenCalled();
 	});
 

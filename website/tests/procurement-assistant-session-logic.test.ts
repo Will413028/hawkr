@@ -15,13 +15,13 @@ import {
 test("exact retry 沿用 clientRequestId；只要使用者改過文字就建立新 key", () => {
 	let sequence = 0;
 	const createId = () => `cid-${++sequence}`;
-	const first = prepareTurnSubmission(null, "  水果 50 箱  ", createId);
+	const first = prepareTurnSubmission(null, "  文具 50 箱  ", createId);
 	assert.deepEqual(first, {
 		clientRequestId: "cid-1",
-		message: "水果 50 箱",
+		message: "文具 50 箱",
 	});
 
-	const exactRetry = prepareTurnSubmission(first, "水果 50 箱", createId);
+	const exactRetry = prepareTurnSubmission(first, "文具 50 箱", createId);
 	assert.equal(
 		exactRetry,
 		first,
@@ -29,10 +29,10 @@ test("exact retry 沿用 clientRequestId；只要使用者改過文字就建立�
 	);
 	assert.equal(sequence, 1, "exact retry 不得產生第二個 key");
 
-	const edited = prepareTurnSubmission(first, "水果 60 箱", createId);
+	const edited = prepareTurnSubmission(first, "文具 60 箱", createId);
 	assert.deepEqual(edited, {
 		clientRequestId: "cid-2",
-		message: "水果 60 箱",
+		message: "文具 60 箱",
 	});
 });
 

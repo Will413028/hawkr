@@ -26,11 +26,7 @@ const (
 type SellerQuote struct {
 	ResponseType        string
 	SpecNote            string
-	UnitBasisQuantity   string
-	UnitBasisUnit       string
-	OfferedQuantity     string
-	OfferedQuantityUnit string
-	ConversionBasis     string
+	OfferedQuantity     int32
 	Currency            string
 	GoodsAmount         int64
 	ShippingAmount      int64
@@ -52,6 +48,7 @@ type BuyerSellerResponse struct {
 	SubmittedAt time.Time
 	StoreID     int64
 	Quote       SellerQuote
+	Unit        string
 
 	OutsideBuyerRequestedRange bool
 	Shortlisted                bool
@@ -61,6 +58,24 @@ type BuyerSellerResponse struct {
 type SellerResponsePage struct {
 	Responses     []BuyerSellerResponse
 	NextPageToken string
+}
+
+type QuoteCheckout struct {
+	StoreID          int64
+	Item, Spec       string
+	Quantity         int32
+	Unit             string
+	Currency         string
+	GoodsAmount      int64
+	ShippingAmount   int64
+	TaxAmount        int64
+	TotalAmount      int64
+	HandlingDays     int32
+	ValidUntil       time.Time
+	DeliveryArea     DeliveryArea
+	Acceptability    string
+	SellerFacingHash string
+	Version          int32
 }
 
 type ShortlistEntry struct {

@@ -489,10 +489,12 @@ type (
 	SellerResponsePage = model.SellerResponsePage
 
 	ShortlistEntry  = model.ShortlistEntry
+	QuoteCheckout   = model.QuoteCheckout
 	QuoteAcceptance = model.Acceptance
 
-	ListSellerResponsesInput = quote.ListInput
-	AcceptSellerQuoteInput   = quote.AcceptInput
+	ListSellerResponsesInput  = quote.ListInput
+	AcceptSellerQuoteInput    = quote.AcceptInput
+	PreviewQuoteCheckoutInput = quote.CheckoutInput
 )
 
 const (
@@ -523,6 +525,10 @@ func (m *Module) PutShortlistEntry(ctx context.Context, buyerID int64, requestID
 
 func (m *Module) DeleteShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
 	return m.quotes.DeleteShortlist(ctx, buyerID, requestID, sellerResponseID, version)
+}
+
+func (m *Module) PreviewQuoteCheckout(ctx context.Context, in PreviewQuoteCheckoutInput) (QuoteCheckout, error) {
+	return m.quotes.PreviewCheckout(ctx, in)
 }
 
 func (m *Module) AcceptSellerQuote(ctx context.Context, in AcceptSellerQuoteInput) (QuoteAcceptance, error) {

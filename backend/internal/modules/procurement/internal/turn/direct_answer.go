@@ -39,7 +39,7 @@ const (
 )
 
 var answerable = []model.SlotKey{
-	slots.Item, slots.Quantity, slots.Packaging, slots.BudgetPerUnit, slots.DeliveryAddress, slots.DeliveryDate,
+	slots.Item, slots.Quantity, slots.Spec, slots.BudgetPerUnit, slots.DeliveryAddress, slots.DeliveryDate,
 }
 
 type answerPlan struct {
@@ -199,8 +199,8 @@ func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch
 	switch p.slot {
 	case slots.Item:
 		patch.Item, patch.Resolution = &value, res
-	case slots.Packaging:
-		patch.Packaging = &value
+	case slots.Spec:
+		patch.Spec = &value
 	case slots.DeliveryAddress:
 		patch.Destination = p.destination
 	case slots.DeliveryDate:
@@ -217,7 +217,7 @@ func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch
 		switch {
 		case p.unit != "":
 			patch.Unit = &p.unit
-		case current.Unit == nil:
+		case current.Unit == nil && current.Quantity != nil:
 			return slots.Patch{}, apperr.InvalidInputOn([]string{fieldUnitOptionID}, "要選一個單位")
 		}
 	}

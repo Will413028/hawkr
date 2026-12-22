@@ -1,3 +1,4 @@
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import { describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { PublishedRfqPublication } from "@/features/procurement-assistant/types";
@@ -44,9 +45,9 @@ type Props = React.ComponentProps<typeof QuoteBatchSummary>;
 function setup(overrides: Partial<Props> = {}) {
 	const props: Props = {
 		slots: {
-			item: "蘋果",
+			item: "帆布袋",
 			quantity: 100,
-			unit: "公斤",
+			unit: Unit.PIECE,
 			deliveryArea: {
 				regionCode: "TW",
 				administrativeArea: "63000",
@@ -57,8 +58,6 @@ function setup(overrides: Partial<Props> = {}) {
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
-			basisQuantity: "1",
-			basisUnit: "公斤",
 		},
 		publication,
 		counts: { responseCount: 0, shortlistCount: 0, error: null },
@@ -83,7 +82,7 @@ describe("QuoteBatchSummary", () => {
 			.element(page.getByRole("heading", { name: "詢價已發布", exact: true }))
 			.toBeVisible();
 		await expect
-			.element(text("已建立 1 組詢價・5 筆邀請（100 公斤）"))
+			.element(text("已建立 1 組詢價・5 筆邀請（100 件）"))
 			.toBeVisible();
 		await expect.element(text("0 筆")).toBeVisible();
 		await expect.element(text("尚未成立")).toBeVisible();

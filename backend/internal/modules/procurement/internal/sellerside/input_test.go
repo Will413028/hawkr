@@ -16,8 +16,8 @@ func validInput() model.QuoteInput {
 	days := int32(5)
 	until := base.Add(72 * time.Hour)
 	return model.QuoteInput{
-		ResponseType: model.ResponseTypeManualQuote, SpecNote: " 規格如圖 ", UnitBasisQuantity: "1", UnitBasisUnit: " 公斤 ",
-		OfferedQuantity: "12.5", OfferedQuantityUnit: "公斤", Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
+		ResponseType: model.ResponseTypeManualQuote, SpecNote: " 規格如圖 ",
+		OfferedQuantity: 12, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
 		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, HandlingDays: &days, ValidUntil: &until,
 	}
 }
@@ -33,7 +33,7 @@ func fieldOf(t *testing.T, err error) string {
 	return err.Error()
 }
 
-func TestNormalizeQuoteCanonicalizesTextQuantitiesAndTimes(t *testing.T) {
+func TestNormalizeQuoteCanonicalizesTextAndTimes(t *testing.T) {
 	in := validInput()
 	promised := base.In(time.FixedZone("x", 8*3600))
 	in.PromisedDelivery = &promised
@@ -42,7 +42,7 @@ func TestNormalizeQuoteCanonicalizesTextQuantitiesAndTimes(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := n.Quote
-	if q.SpecNote != "規格如圖" || q.UnitBasisUnit != "公斤" || q.UnitBasisQuantity != "1.000" || q.OfferedQuantity != "12.500" || q.Currency != "TWD" {
+	if q.SpecNote != "規格如圖" || q.OfferedQuantity != 12 || q.Currency != "TWD" {
 		t.Errorf("正規化結果 = %+v", q)
 	}
 	if q.PromisedDelivery.Location() != time.UTC || q.PromisedDelivery.Nanosecond() != 123456000 {
@@ -82,13 +82,9 @@ func TestNormalizeQuoteRejects(t *testing.T) {
 		{"沒有回價方式", func(q *model.QuoteInput) { q.ResponseType = "" }, "ResponseType"},
 		{"未知回價方式", func(q *model.QuoteInput) { q.ResponseType = "OTHER" }, "ResponseType"},
 		{"沒有稅別", func(q *model.QuoteInput) { q.TaxInclusionBasis = "" }, "TaxInclusionBasis"},
-		{"基準單位空白", func(q *model.QuoteInput) { q.UnitBasisUnit = "  " }, "UnitBasisUnit"},
-		{"報價單位空", func(q *model.QuoteInput) { q.OfferedQuantityUnit = "" }, "OfferedQuantityUnit"},
-		{"基準數量 0", func(q *model.QuoteInput) { q.UnitBasisQuantity = "0" }, "UnitBasisQuantity"},
-		{"數量四位小數", func(q *model.QuoteInput) { q.OfferedQuantity = "1.2345" }, "OfferedQuantity"},
-		{"數量科學記號", func(q *model.QuoteInput) { q.OfferedQuantity = "1e3" }, "OfferedQuantity"},
-		{"數量負數", func(q *model.QuoteInput) { q.OfferedQuantity = "-1" }, "OfferedQuantity"},
-		{"數量超出 NUMERIC(14,3)", func(q *model.QuoteInput) { q.OfferedQuantity = "123456789012" }, "OfferedQuantity"},
+		{"沒有數量", func(q *model.QuoteInput) { q.OfferedQuantity = 0 }, "OfferedQuantity"},
+		{"數量負數", func(q *model.QuoteInput) { q.OfferedQuantity = -1 }, "OfferedQuantity"},
+		{"數量超過上限", func(q *model.QuoteInput) { q.OfferedQuantity = model.MaxQuantity + 1 }, "OfferedQuantity"},
 		{"總額不等於三項相加", func(q *model.QuoteInput) { q.TotalAmount = 1071 }, "TotalAmount"},
 		{"金額負數", func(q *model.QuoteInput) { q.ShippingAmount = -1; q.TotalAmount = 1019 }, "ShippingAmount"},
 		{"金額相加溢位", func(q *model.QuoteInput) { q.GoodsAmount = 1<<63 - 1; q.ShippingAmount = 1 }, "TotalAmount"},
@@ -97,8 +93,6 @@ func TestNormalizeQuoteRejects(t *testing.T) {
 		{"處理天數 31", func(q *model.QuoteInput) { n := int32(31); q.HandlingDays = &n }, "HandlingDays"},
 		{"沒有有效期限", func(q *model.QuoteInput) { q.ValidUntil = nil }, "ValidUntil"},
 		{"規格說明 1001 字", func(q *model.QuoteInput) { q.SpecNote = strings.Repeat("字", 1001) }, "SpecNote"},
-		{"換算說明 501 字", func(q *model.QuoteInput) { q.ConversionBasis = strings.Repeat("a", 501) }, "ConversionBasis"},
-		{"單位 41 字", func(q *model.QuoteInput) { q.OfferedQuantityUnit = strings.Repeat("a", 41) }, "OfferedQuantityUnit"},
 		{"含 NUL", func(q *model.QuoteInput) { q.TermsNote = "a\x00b" }, "TermsNote"},
 	}
 	for _, c := range cases {
@@ -117,7 +111,7 @@ func TestNormalizeQuoteRejects(t *testing.T) {
 func TestNormalizeQuoteAcceptsBoundaries(t *testing.T) {
 	in := validInput()
 	in.SpecNote = strings.Repeat("字", 1000)
-	in.OfferedQuantity = "99999999999.999"
+	in.OfferedQuantity = model.MaxQuantity
 	in.GoodsAmount, in.ShippingAmount, in.TaxAmount, in.TotalAmount = 0, 0, 0, 0
 	if _, err := normalizeQuote(in); err != nil {
 		t.Fatalf("邊界值要通過：%v", err)
@@ -156,7 +150,7 @@ func TestNormalizeDraftChecksShapeOnly(t *testing.T) {
 		field  string
 	}{
 		{"規格說明 1001 字", func(q *model.QuoteInput) { q.SpecNote = strings.Repeat("字", 1001) }, "SpecNote"},
-		{"數量文字 33 字", func(q *model.QuoteInput) { q.OfferedQuantity = strings.Repeat("1", 33) }, "OfferedQuantity"},
+		{"數量超過上限", func(q *model.QuoteInput) { q.OfferedQuantity = model.MaxQuantity + 1 }, "OfferedQuantity"},
 		{"未知回價方式", func(q *model.QuoteInput) { q.ResponseType = "X" }, "ResponseType"},
 		{"未知稅別", func(q *model.QuoteInput) { q.TaxInclusionBasis = "X" }, "TaxInclusionBasis"},
 		{"金額負數", func(q *model.QuoteInput) { q.TaxAmount = -1 }, "TaxAmount"},
@@ -178,7 +172,7 @@ func TestNormalizeDraftChecksShapeOnly(t *testing.T) {
 
 func TestNormalizeDoesNotCapTheSerializedSize(t *testing.T) {
 	in := validInput()
-	in.SpecNote, in.TermsNote, in.DeviationDisclosure, in.ConversionBasis = strings.Repeat("&", 1000), strings.Repeat("<", 1000), strings.Repeat(">", 1000), strings.Repeat("&", 500)
+	in.SpecNote, in.TermsNote, in.DeviationDisclosure = strings.Repeat("&", 1000), strings.Repeat("<", 1000), strings.Repeat(">", 1000)
 	if _, payload, err := NormalizeDraft(in); err != nil || len(payload) <= 16384 {
 		t.Fatalf("草稿要通過（Go 序列化 %d 位元組）：%v", len(payload), err)
 	}

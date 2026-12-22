@@ -64,7 +64,7 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 		t.Fatalf("還沒有任何輪次：%+v", got)
 	}
 	raw, err := m.SubmitAnswer(ctx, SubmitAnswerInput{
-		BuyerID: mine, RequestID: request, Slot: "QUANTITY", FreeText: "3", UnitOptionID: "unit-kg",
+		BuyerID: mine, RequestID: request, Slot: "QUANTITY", FreeText: "3", UnitOptionID: "unit-piece",
 		ExpectedRevisionID: revision, ClientRequestID: uuid.NewV4(), Locale: uitext.ZhTW,
 	})
 	if err != nil {

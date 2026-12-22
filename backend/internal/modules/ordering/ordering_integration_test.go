@@ -366,7 +366,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 		_, err := pool.Exec(ctx, `
 			INSERT INTO ordering.order_items (
 				id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, unit, line_total
-			) VALUES ($1, $2, $3, $4, '紅茶', '500g', 100, 0, '包', 0)`,
+			) VALUES ($1, $2, $3, $4, '紅茶', '500g', 100, 0, 'PACK', 0)`,
 			mustUUID(t), orderID, mustUUID(t), mustUUID(t))
 		assertPgCode(t, err, "23514", "order_items_quantity_check")
 	})

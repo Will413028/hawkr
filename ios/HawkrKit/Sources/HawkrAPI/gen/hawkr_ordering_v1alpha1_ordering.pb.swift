@@ -830,9 +830,16 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_OrderLine: Sendable {
   /// Clears the value of `image`. Subsequent reads from it will return its default value.
   public mutating func clearImage() {self._image = nil}
 
-  public var quantity: String = String()
+  public var quantity: Int32 = 0
 
-  public var unit: String = String()
+  public var unit: Hawkr_Common_V1alpha1_Unit {
+    get {_unit ?? .unspecified}
+    set {_unit = newValue}
+  }
+  /// Returns true if `unit` has been explicitly set.
+  public var hasUnit: Bool {self._unit != nil}
+  /// Clears the value of `unit`. Subsequent reads from it will return its default value.
+  public mutating func clearUnit() {self._unit = nil}
 
   public var unitPrice: Google_Type_Money {
     get {_unitPrice ?? Google_Type_Money()}
@@ -857,6 +864,7 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_OrderLine: Sendable {
   public init() {}
 
   fileprivate var _image: Hawkr_Common_V1alpha1_Image? = nil
+  fileprivate var _unit: Hawkr_Common_V1alpha1_Unit? = nil
   fileprivate var _unitPrice: Google_Type_Money? = nil
   fileprivate var _lineTotal: Google_Type_Money? = nil
 }
@@ -2587,8 +2595,8 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, 
       case 4: try { try decoder.decodeSingularStringField(value: &self.productTitle) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.skuName) }()
       case 6: try { try decoder.decodeSingularMessageField(value: &self._image) }()
-      case 7: try { try decoder.decodeSingularStringField(value: &self.quantity) }()
-      case 8: try { try decoder.decodeSingularStringField(value: &self.unit) }()
+      case 7: try { try decoder.decodeSingularInt32Field(value: &self.quantity) }()
+      case 8: try { try decoder.decodeSingularEnumField(value: &self._unit) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._unitPrice) }()
       case 10: try { try decoder.decodeSingularMessageField(value: &self._lineTotal) }()
       default: break
@@ -2619,12 +2627,12 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, 
     try { if let v = self._image {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
     } }()
-    if !self.quantity.isEmpty {
-      try visitor.visitSingularStringField(value: self.quantity, fieldNumber: 7)
+    if self.quantity != 0 {
+      try visitor.visitSingularInt32Field(value: self.quantity, fieldNumber: 7)
     }
-    if !self.unit.isEmpty {
-      try visitor.visitSingularStringField(value: self.unit, fieldNumber: 8)
-    }
+    try { if let v = self._unit {
+      try visitor.visitSingularEnumField(value: v, fieldNumber: 8)
+    } }()
     try { if let v = self._unitPrice {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
     } }()
@@ -2642,7 +2650,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderLine: SwiftProtobuf.Message, 
     if lhs.skuName != rhs.skuName {return false}
     if lhs._image != rhs._image {return false}
     if lhs.quantity != rhs.quantity {return false}
-    if lhs.unit != rhs.unit {return false}
+    if lhs._unit != rhs._unit {return false}
     if lhs._unitPrice != rhs._unitPrice {return false}
     if lhs._lineTotal != rhs._lineTotal {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}

@@ -57,11 +57,11 @@ const QUESTION_INPUT_HINTS: Record<
 		inputMode?: React.ComponentProps<"textarea">["inputMode"];
 	}
 > = {
-	item: { placeholder: "例如：芭樂" },
-	crop_disambiguation: { placeholder: "例如：豬五花、帶皮五花肉" },
+	item: { placeholder: "例如：帆布袋" },
+	crop_disambiguation: { placeholder: "例如：帆布托特包、束口袋" },
 	quantity: { placeholder: "例如：50（只填數字）", inputMode: "numeric" },
-	unit: { placeholder: "例如：籃" },
-	packaging: { placeholder: "例如：每箱 10 公斤" },
+	unit: { placeholder: "例如：組" },
+	spec: { placeholder: "例如：米白色，40×35 公分" },
 	budget_per_unit: {
 		placeholder: "例如：800（只填數字）",
 		inputMode: "numeric",
@@ -88,7 +88,7 @@ const DATE_MIN_OFFSET_DAYS = 0;
 const DATE_MAX_OFFSET_DAYS = 365;
 
 const CROP_DISAMBIGUATION_SLOT_KEY = "crop_disambiguation";
-const CROP_OTHER_OPTION_ID = "crop-other";
+const CROP_OTHER_OPTION_ID = "item-other";
 
 function AddressHint() {
 	return useTranslations("procurementAssistant")("deliveryAddressHint");
@@ -477,7 +477,7 @@ function ClarifyQuestionForm({
 									ref={cropOtherDescriptionRef}
 									id={cropOtherDescriptionId}
 									label="品項描述"
-									placeholder="例如：冷凍草莓，製作果醬用"
+									placeholder="例如：可摺疊帆布袋，活動贈品用"
 									variant="bordered"
 									size="md"
 									minRows={3}

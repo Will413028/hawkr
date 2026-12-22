@@ -24,6 +24,13 @@ type quoteFake struct {
 	page     procurement.SellerResponsePage
 	entry    procurement.ShortlistEntry
 	accepted procurement.QuoteAcceptance
+	previews []procurement.PreviewQuoteCheckoutInput
+	checkout procurement.QuoteCheckout
+}
+
+func (f *fakeModule) PreviewQuoteCheckout(_ context.Context, in procurement.PreviewQuoteCheckoutInput) (procurement.QuoteCheckout, error) {
+	f.quote.previews = append(f.quote.previews, in)
+	return f.quote.checkout, f.quote.err
 }
 
 func (f *fakeModule) ListSellerResponses(_ context.Context, in procurement.ListSellerResponsesInput) (procurement.SellerResponsePage, error) {
@@ -53,8 +60,8 @@ func (f *fakeModule) AcceptSellerQuote(_ context.Context, in procurement.AcceptS
 func testQuote() procurement.SellerQuote {
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	return procurement.SellerQuote{
-		ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖", UnitBasisQuantity: "1.000", UnitBasisUnit: "KG", OfferedQuantity: "3.000", OfferedQuantityUnit: "KG",
-		ConversionBasis: "x", Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TaxAmount: 50, TaxInclusionBasis: "TAX_EXCLUDED", TotalAmount: 1050,
+		ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖", OfferedQuantity: 3,
+		Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TaxAmount: 50, TaxInclusionBasis: "TAX_EXCLUDED", TotalAmount: 1050,
 		HandlingDays: 3, PromisedDelivery: &day, ValidUntil: day.Add(96 * time.Hour), TermsNote: "月結", DeviationDisclosure: "無",
 	}
 }
@@ -189,7 +196,7 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 	}
 	q := first.GetQuote()
 	if q.GetResponseType() != pb.SellerResponseType_SELLER_RESPONSE_TYPE_MANUAL_QUOTE || q.GetTaxInclusionBasis() != pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED ||
-		q.GetUnitBasis().GetQuantity() != "1.000" || q.GetSpecNote() != "規格如圖" || q.GetTotalAmount().GetUnits() != 1050 || q.GetTotalAmount().GetCurrencyCode() != "TWD" || q.GetGoodsAmount().GetUnits() != 900 || q.GetHandlingDays() != 3 ||
+		q.GetOfferedQuantity() != 3 || q.GetSpecNote() != "規格如圖" || q.GetTotalAmount().GetUnits() != 1050 || q.GetTotalAmount().GetCurrencyCode() != "TWD" || q.GetGoodsAmount().GetUnits() != 900 || q.GetHandlingDays() != 3 ||
 		q.GetPromisedDeliveryTime() == nil || q.GetValidUntilTime() == nil || q.GetTermsNote() != "月結" || q.GetDeviationDisclosure() != "無" {
 		t.Fatalf("報價 = %+v", q)
 	}
@@ -282,5 +289,36 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		if connect.CodeOf(err) != c2.code {
 			t.Errorf("%s：%v，要 %v", name, err, c2.code)
 		}
+	}
+}
+
+func TestPreviewQuoteCheckoutMapsTheQuoteAndThePublishableKey(t *testing.T) {
+	m := &fakeModule{}
+	c := setup(t, m)
+	m.quote.checkout = procurement.QuoteCheckout{
+		StoreID: 7, Item: "帆布袋", Spec: "米白", Quantity: 50, Unit: "PIECE", Currency: "TWD", GoodsAmount: 9000, ShippingAmount: 100, TaxAmount: 50, TotalAmount: 9150,
+		HandlingDays: 3, ValidUntil: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC), Acceptability: procurement.AcceptabilityExpired,
+		DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, SellerFacingHash: "h", Version: 2,
+	}
+	req := &pb.PreviewQuoteCheckoutRequest{RequestId: goodID, SellerResponseId: goodID, ExpectedSellerResponseVersion: "2"}
+	res, err := c.PreviewQuoteCheckout(t.Context(), as(connect.NewRequest(req), accountID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, r := m.quote.previews[0], res.Msg
+	if in.BuyerID != buyerID || in.RequestID.String() != goodID || in.ResponseID.String() != goodID || in.ExpectedVersion != 2 {
+		t.Fatalf("模組收到 %+v", in)
+	}
+	if r.GetStore().GetName() != "店7" || r.GetItem() != "帆布袋" || r.GetSpec() != "米白" || r.GetQuantity() != 50 || r.GetUnit() != commonpb.Unit_UNIT_PIECE ||
+		r.GetGoodsAmount().GetUnits() != 9000 || r.GetTotalAmount().GetUnits() != 9150 || r.GetAcceptability() != pb.QuoteAcceptability_QUOTE_ACCEPTABILITY_EXPIRED ||
+		r.GetPaymentPublishableKey() != "pk_test_quote" || r.GetSellerFacingPayloadHash() != "h" || r.GetSellerResponseVersion() != "2" || r.GetDeliveryArea().GetLocality() != "63000020" {
+		t.Fatalf("回應 = %v", r)
+	}
+	_, err = c.PreviewQuoteCheckout(t.Context(), as(connect.NewRequest(&pb.PreviewQuoteCheckoutRequest{RequestId: goodID, SellerResponseId: goodID}), accountID))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("沒有版本 = %v", err)
+	}
+	if got := violationFields(t, err); len(got) != 1 || got[0] != "expected_seller_response_version" {
+		t.Fatalf("欄位 = %v", got)
 	}
 }

@@ -1,3 +1,4 @@
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import type {
 	RejectionReason,
 	RunFailureReason,
@@ -66,13 +67,12 @@ export interface DeliveryArea {
 export interface ProcurementSlots {
 	item?: string;
 	quantity?: number;
-	unit?: string;
-	packaging?: string;
+	unit?: Unit;
+	spec?: string;
 	budgetPerUnit?: number;
 	deliveryArea?: DeliveryArea;
 
 	deliveryDate?: string;
-	exactMatchRequired?: boolean;
 	itemResolution?: ProcurementItemResolution;
 }
 

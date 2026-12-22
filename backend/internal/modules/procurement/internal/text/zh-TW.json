@@ -116,13 +116,13 @@
       "message": "相符的品項分散在幾個大類，請先選你要的是哪一類：",
       "description": "品項消歧問句：相符的品項跨多個大類，先問大類。"
     },
-    "prompt.packaging": {
-      "message": "包裝上有什麼需求嗎？",
-      "description": "問題卡問句：包裝。"
-    },
     "prompt.quantity": {
       "message": "大概需要多少數量？",
       "description": "問題卡問句：數量（複合問題，同時收單位）。"
+    },
+    "prompt.spec": {
+      "message": "有指定的品牌、型號、尺寸或顏色嗎？",
+      "description": "問買家有沒有指定規格。"
     },
     "prompt.unit": {
       "message": "這批貨要用什麼單位計算？",
@@ -161,6 +161,10 @@
     "reject.empty": {
       "message": "空值，未採用",
       "description": "欄位被拒的原因：值是空的。"
+    },
+    "reject.quantity_not_integer": {
+      "message": "數量請填整數",
+      "description": "數量不是整數時的說明。"
     },
     "reject.quantity_range": {
       "message": "數量需介於 1 與 {max} 之間",
@@ -294,10 +298,6 @@
       "message": "到貨日期",
       "description": "需求欄位名稱：到貨日期。"
     },
-    "slot.exact_match_required": {
-      "message": "是否需完全相符",
-      "description": "需求欄位名稱：是否只找完全相符的品項。"
-    },
     "slot.item": {
       "message": "品項",
       "description": "需求欄位名稱：品項。"
@@ -306,37 +306,17 @@
       "message": "品項分類",
       "description": "需求欄位名稱：品項被判定的平台分類。"
     },
-    "slot.packaging": {
-      "message": "包裝",
-      "description": "需求欄位名稱：包裝。"
-    },
     "slot.quantity": {
       "message": "數量",
       "description": "需求欄位名稱：數量。"
     },
+    "slot.spec": {
+      "message": "規格",
+      "description": "規格欄位的名稱。"
+    },
     "slot.unit": {
       "message": "單位",
       "description": "需求欄位名稱：單位。"
-    },
-    "unit.catty": {
-      "message": "台斤",
-      "description": "單位選項：CATTY（台斤）。"
-    },
-    "unit.gram": {
-      "message": "公克",
-      "description": "單位選項：GRAM。"
-    },
-    "unit.kg": {
-      "message": "公斤",
-      "description": "單位選項：KG。"
-    },
-    "value.no": {
-      "message": "否",
-      "description": "是否欄位的值：否。"
-    },
-    "value.yes": {
-      "message": "是",
-      "description": "是否欄位的值：是（完全相符）。"
     }
   }
 }

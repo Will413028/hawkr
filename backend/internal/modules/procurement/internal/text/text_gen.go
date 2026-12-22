@@ -184,20 +184,20 @@ func PromptItemGroupChoices(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "相符的品項分散在幾個大類，請先選你要的是哪一類：", Locale: uitext.ZhTW}
 }
 
-func PromptPackaging(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Any packaging requirements?", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "包裝上有什麼需求嗎？", Locale: uitext.ZhTW}
-}
-
 func PromptQuantity(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "Roughly how much do you need?", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "大概需要多少數量？", Locale: uitext.ZhTW}
+}
+
+func PromptSpec(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Any particular brand, model, size or colour?", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "有指定的品牌、型號、尺寸或顏色嗎？", Locale: uitext.ZhTW}
 }
 
 func PromptUnit(l uitext.Locale) uitext.Message {
@@ -262,6 +262,14 @@ func RejectEmpty(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Empty, not used", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "空值，未採用", Locale: uitext.ZhTW}
+}
+
+func RejectQuantityNotInteger(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Please enter the quantity as a whole number", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "數量請填整數", Locale: uitext.ZhTW}
 }
 
 type RejectQuantityRangeArgs struct {
@@ -480,14 +488,6 @@ func SlotDeliveryDate(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "到貨日期", Locale: uitext.ZhTW}
 }
 
-func SlotExactMatchRequired(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Exact match required", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "是否需完全相符", Locale: uitext.ZhTW}
-}
-
 func SlotItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -504,14 +504,6 @@ func SlotItemResolution(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "品項分類", Locale: uitext.ZhTW}
 }
 
-func SlotPackaging(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Packaging", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "包裝", Locale: uitext.ZhTW}
-}
-
 func SlotQuantity(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -520,50 +512,18 @@ func SlotQuantity(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "數量", Locale: uitext.ZhTW}
 }
 
+func SlotSpec(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Specification", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "規格", Locale: uitext.ZhTW}
+}
+
 func SlotUnit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "Unit", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "單位", Locale: uitext.ZhTW}
-}
-
-func UnitCatty(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "catty", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "台斤", Locale: uitext.ZhTW}
-}
-
-func UnitGram(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "g", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "公克", Locale: uitext.ZhTW}
-}
-
-func UnitKg(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "kg", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "公斤", Locale: uitext.ZhTW}
-}
-
-func ValueNo(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "No", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "否", Locale: uitext.ZhTW}
-}
-
-func ValueYes(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Yes", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "是", Locale: uitext.ZhTW}
 }

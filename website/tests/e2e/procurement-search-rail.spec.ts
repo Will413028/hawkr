@@ -99,7 +99,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 		await expect(
 			page
 				.getByRole("log", { name: "Hawkr Agent 採購經理紀錄" })
-				.getByText("我要採購 50 KG 珍珠芭樂", { exact: true }),
+				.getByText("我要採購 50 個 帆布托特包", { exact: true }),
 		).toBeVisible();
 		await expect(page.locator("#procurement-clarify-input")).toBeVisible();
 		await expect(page.locator("#procurement-clarify-input")).toBeDisabled();
@@ -175,7 +175,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			candidateSearchPollHandler: () =>
 				searchFinished
 					? candidateSearchJson("SUCCEEDED", [
-							candidateJson("seller-green", "範例鮮果合作社"),
+							candidateJson("seller-green", "範例好物合作社"),
 						])
 					: runningPoll(),
 			searchWatchFrames: railFrames,
@@ -184,7 +184,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 		const input = page.locator("#procurement-clarify-input");
 		const originalRequest = page
 			.getByRole("log", { name: "Hawkr Agent 採購經理紀錄" })
-			.getByText("我要採購 50 KG 珍珠芭樂", {
+			.getByText("我要採購 50 個 帆布托特包", {
 				exact: true,
 			});
 		await expect(originalRequest).toBeVisible();
@@ -233,7 +233,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			),
 			contentType: "application/json",
 		});
-		await input.fill("數量改成 80 KG");
+		await input.fill("數量改成 80 個");
 
 		const openResults = page.getByTestId("agent-panel-open");
 		await expect(openResults).toHaveAccessibleName("查看成果");
@@ -243,7 +243,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			results.getByRole("tab", { name: "任務", exact: true }),
 		).toHaveCount(0);
 		const selection = results.getByRole("checkbox", {
-			name: "選取 範例鮮果合作社",
+			name: "選取 範例好物合作社",
 		});
 		await results
 			.locator('label[for="procurement-candidate-seller-green"]')
@@ -268,7 +268,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			.getByRole("button", { name: "回到對話", exact: true })
 			.click();
 		await expect(results).toBeHidden();
-		await expect(input).toHaveValue("數量改成 80 KG");
+		await expect(input).toHaveValue("數量改成 80 個");
 		await expect(input).toBeFocused();
 		await openResults.click();
 		await expect(selection).toBeChecked();
@@ -278,9 +278,9 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 
 		const revisedRevisionId = "1234567890123456792";
 		const revisedSlots = {
-			item: "珍珠芭樂",
+			item: "帆布托特包",
 			quantity: 80,
-			unit: "KG",
+			unit: "UNIT_PIECE",
 			deliveryArea: {
 				regionCode: "TW",
 				administrativeArea: "68000",
@@ -288,9 +288,9 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			},
 		};
 		const revisedQuestion = {
-			slotKey: "SLOT_KEY_PACKAGING",
-			prompt: "這批芭樂需要分裝嗎？",
-			options: [{ optionId: "pack-box", label: "分箱包裝" }],
+			slotKey: "SLOT_KEY_SPEC",
+			prompt: "這批帆布袋有指定的品牌、型號、尺寸或顏色嗎？",
+			options: [{ optionId: "spec-ivory", label: "米白色" }],
 			allowFreeText: true,
 			canSkip: true,
 		};
@@ -326,7 +326,7 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 								{ ...RFQ_IDS, revisionId: revisedRevisionId },
 								{
 									slots: revisedSlots,
-									reply: "已把數量更新為 80 KG。",
+									reply: "已把數量更新為 80 個。",
 									question: revisedQuestion,
 								},
 							),
@@ -340,16 +340,18 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 		);
 		await page.getByRole("button", { name: "送出", exact: true }).click();
 		await expect(
-			page.getByText("已把數量更新為 80 KG。", { exact: true }),
+			page.getByText("已把數量更新為 80 個。", { exact: true }),
 		).toBeVisible();
 		expect(turnBodies).toHaveLength(1);
 		expect(turnBodies[0]).toMatchObject({
 			requestId: RFQ_REQUEST_ID,
-			message: "數量改成 80 KG",
+			message: "數量改成 80 個",
 		});
 		expect(turnBodies[0].clientRequestId).toEqual(expect.any(String));
 		const question = page.getByTestId("clarify-question-card");
-		await expect(question).toContainText("這批芭樂需要分裝嗎？");
+		await expect(question).toContainText(
+			"這批帆布袋有指定的品牌、型號、尺寸或顏色嗎？",
+		);
 		await expect(results).toHaveCount(0);
 		await expect(page.getByTestId("agent-panel-open")).toHaveCount(0);
 		const recover = page.getByRole("button", {
@@ -361,9 +363,11 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 		snapshotRecovered = true;
 		await recover.click();
 		await expect(recover).toHaveCount(0);
-		await expect(question).toContainText("這批芭樂需要分裝嗎？");
+		await expect(question).toContainText(
+			"這批帆布袋有指定的品牌、型號、尺寸或顏色嗎？",
+		);
 		await expect(
-			question.getByRole("button", { name: "分箱包裝" }),
+			question.getByRole("button", { name: "米白色" }),
 		).toBeEnabled();
 		await expect(
 			page.getByRole("button", { name: "交給 Hawkr Agent 搜尋" }),

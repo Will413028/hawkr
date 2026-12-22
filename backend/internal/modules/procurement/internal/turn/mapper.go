@@ -12,8 +12,8 @@ import (
 func setFromRevision(r store.ProcurementRequestRevision) slots.Set { return slots.FromRevision(r) }
 
 func revisionParams(s slots.Set, p store.InsertRevisionParams) store.InsertRevisionParams {
-	p.Item, p.Quantity, p.Unit, p.Packaging, p.BudgetPerUnit, p.Currency = s.Item, s.Quantity, s.Unit, s.Packaging, s.BudgetPerUnit, s.BudgetCurrency
-	p.DeliveryDate, p.ExactMatchRequired = s.DeliveryDate, s.ExactMatchRequired
+	p.Item, p.Quantity, p.Unit, p.Spec, p.BudgetPerUnit, p.Currency = s.Item, s.Quantity, s.Unit, s.Spec, s.BudgetPerUnit, s.BudgetCurrency
+	p.DeliveryDate = s.DeliveryDate
 	p.RegionCode, p.AdministrativeArea, p.Locality = nil, nil, nil
 	if s.Destination != nil {
 		d := *s.Destination

@@ -40,21 +40,21 @@ func TestPlanAnswerChecksTheShapeAndNamesTheFields(t *testing.T) {
 		"area with option":              {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), OptionID: "city-taipei"}, []string{"OptionID"}},
 		"area with text":                {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), FreeText: "臺北市"}, []string{"FreeText"}},
 		"area with blank text":          {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), FreeText: " "}, []string{"FreeText"}},
-		"area with unit option":         {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
+		"area with unit option":         {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), UnitOptionID: "unit-box"}, []string{"UnitOptionID"}},
 		"area skipped":                  {AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area(), Skip: true}, []string{"Skip"}},
-		"area on a text slot":           {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", DeliveryArea: area()}, []string{"DeliveryArea"}},
+		"area on a text slot":           {AnswerSlotInput{Slot: slots.Spec, FreeText: "米白", DeliveryArea: area()}, []string{"DeliveryArea"}},
 		"area on quantity":              {AnswerSlotInput{Slot: slots.Quantity, FreeText: "2", DeliveryArea: area()}, []string{"DeliveryArea"}},
-		"nothing":                       {AnswerSlotInput{Slot: slots.Packaging}, []string{"OptionID", "FreeText", "Skip"}},
-		"blank text":                    {AnswerSlotInput{Slot: slots.Packaging, FreeText: " \t　"}, []string{"FreeText"}},
-		"unit option on a single slot":  {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
-		"skip packaging":                {AnswerSlotInput{Slot: slots.Packaging, Skip: true}, nil},
+		"nothing":                       {AnswerSlotInput{Slot: slots.Spec}, []string{"OptionID", "FreeText", "Skip"}},
+		"blank text":                    {AnswerSlotInput{Slot: slots.Spec, FreeText: " \t　"}, []string{"FreeText"}},
+		"unit option on a single slot":  {AnswerSlotInput{Slot: slots.Spec, FreeText: "米白", UnitOptionID: "unit-box"}, []string{"UnitOptionID"}},
+		"skip spec":                     {AnswerSlotInput{Slot: slots.Spec, Skip: true}, nil},
 		"skip budget":                   {AnswerSlotInput{Slot: slots.BudgetPerUnit, Skip: true}, nil},
 		"skip date is quote required":   {AnswerSlotInput{Slot: slots.DeliveryDate, Skip: true}, []string{"Skip"}},
 		"skip quantity":                 {AnswerSlotInput{Slot: slots.Quantity, Skip: true}, []string{"Skip"}},
-		"skip with text":                {AnswerSlotInput{Slot: slots.Packaging, Skip: true, FreeText: "箱"}, []string{"OptionID", "FreeText", "Skip"}},
-		"quantity text and unit":        {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-kg"}, nil},
+		"skip with text":                {AnswerSlotInput{Slot: slots.Spec, Skip: true, FreeText: "米白"}, []string{"OptionID", "FreeText", "Skip"}},
+		"quantity text and unit":        {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-box"}, nil},
 		"quantity text only":            {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"}, nil},
-		"quantity unit only":            {AnswerSlotInput{Slot: slots.Quantity, UnitOptionID: "unit-catty"}, nil},
+		"quantity unit only":            {AnswerSlotInput{Slot: slots.Quantity, UnitOptionID: "unit-set"}, nil},
 		"quantity neither":              {AnswerSlotInput{Slot: slots.Quantity}, []string{"FreeText", "UnitOptionID"}},
 		"quantity option id":            {AnswerSlotInput{Slot: slots.Quantity, OptionID: "x", FreeText: "20"}, []string{"OptionID"}},
 		"quantity not a number":         {AnswerSlotInput{Slot: slots.Quantity, FreeText: "二十"}, []string{"FreeText"}},
@@ -63,11 +63,11 @@ func TestPlanAnswerChecksTheShapeAndNamesTheFields(t *testing.T) {
 		"item by option":                {AnswerSlotInput{Slot: slots.Item, OptionID: optID(1)}, []string{"OptionID"}},
 		"item text":                     {AnswerSlotInput{Slot: slots.Item, FreeText: "蘋果"}, nil},
 		"item skip":                     {AnswerSlotInput{Slot: slots.Item, Skip: true}, []string{"Skip"}},
-		"unit slot folds into quantity": {AnswerSlotInput{Slot: slots.Unit, OptionID: "unit-kg"}, []string{"SlotKey"}},
+		"unit slot folds into quantity": {AnswerSlotInput{Slot: slots.Unit, OptionID: "unit-box"}, []string{"SlotKey"}},
 		"disambiguation is run owned":   {AnswerSlotInput{Slot: slots.ItemDisambiguation, FreeText: "x"}, []string{"SlotKey"}},
 		"resolution is server filled":   {AnswerSlotInput{Slot: slots.ItemResolution, FreeText: "x"}, []string{"SlotKey"}},
 		"no slot":                       {AnswerSlotInput{FreeText: "x"}, []string{"SlotKey"}},
-		"text too long":                 {AnswerSlotInput{Slot: slots.Packaging, FreeText: strings.Repeat("字", MaxFreeTextRunes+1)}, []string{"FreeText"}},
+		"text too long":                 {AnswerSlotInput{Slot: slots.Spec, FreeText: strings.Repeat("字", MaxFreeTextRunes+1)}, []string{"FreeText"}},
 	} {
 		_, err := planAnswer(tc.in)
 		if len(tc.fields) == 0 {
@@ -91,10 +91,10 @@ func TestPlanAnswerMessageIsTheOptionValueOrTheTrimmedText(t *testing.T) {
 		in   AnswerSlotInput
 		want string
 	}{
-		"text":          {AnswerSlotInput{Slot: slots.Packaging, FreeText: "  箱  "}, "箱"},
-		"quantity":      {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-kg"}, "20 KG"},
+		"text":          {AnswerSlotInput{Slot: slots.Spec, FreeText: "  米白  "}, "米白"},
+		"quantity":      {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-box"}, "20 BOX"},
 		"quantity text": {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"}, "20"},
-		"skip":          {AnswerSlotInput{Slot: slots.Packaging, Skip: true}, ""},
+		"skip":          {AnswerSlotInput{Slot: slots.Spec, Skip: true}, ""},
 	} {
 		p, err := planAnswer(tc.in)
 		if err != nil || p.message != tc.want {
@@ -115,7 +115,7 @@ func readyPrior() priorState {
 }
 
 func TestAnswerDecisionAppliesTheAnswerAndRecordsIt(t *testing.T) {
-	prior := priorState{current: slots.Set{Item: sp("蘋果"), Unit: sp("KG")}, requestOf: statusClarifying}
+	prior := priorState{current: slots.Set{Item: sp("蘋果"), Unit: sp("BOX")}, requestOf: statusClarifying}
 	p, err := planAnswer(AnswerSlotInput{Slot: slots.DeliveryAddress, DeliveryArea: area()})
 	if err != nil {
 		t.Fatal(err)
@@ -138,19 +138,24 @@ func TestAnswerDecisionAppliesTheAnswerAndRecordsIt(t *testing.T) {
 func TestAnswerDecisionQuantityNeedsAnExistingUnitOrAUnitOption(t *testing.T) {
 	prior := priorState{current: slots.Set{Item: sp("蘋果")}, requestOf: statusClarifying}
 	p, _ := planAnswer(AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"})
-	_, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
+	defaulted, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
+	if err != nil || defaulted.next.Unit == nil || *defaulted.next.Unit != "PIECE" {
+		t.Fatalf("第一次說數量沒選單位要是 PIECE：%+v %v", defaulted.next, err)
+	}
+	prior.current.Quantity = ip32(3)
+	_, err = answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if got := fieldsOf(t, err); !slices.Equal(got, []string{"UnitOptionID"}) {
 		t.Fatalf("缺單位 = %v", got)
 	}
-	p, _ = planAnswer(AnswerSlotInput{Slot: slots.Quantity, UnitOptionID: "unit-kg"})
+	p, _ = planAnswer(AnswerSlotInput{Slot: slots.Quantity, UnitOptionID: "unit-box"})
 	_, err = answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if got := fieldsOf(t, err); !slices.Equal(got, []string{"FreeText"}) {
 		t.Fatalf("缺數量 = %v", got)
 	}
-	prior.current.Unit = sp("CATTY")
+	prior.current.Unit = sp("SET")
 	p, _ = planAnswer(AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"})
 	d, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
-	if err != nil || d.next.Quantity == nil || *d.next.Quantity != 20 || *d.next.Unit != "CATTY" {
+	if err != nil || d.next.Quantity == nil || *d.next.Quantity != 20 || *d.next.Unit != "SET" {
 		t.Fatalf("已有單位時只給數量 = %+v %v", d.next, err)
 	}
 }
@@ -166,15 +171,15 @@ func TestAnswerDecisionOutOfRangeValuesAreRejectedInTheResultNotAsAnError(t *tes
 func TestAnswerDecisionSkipCarriesTheSkippedSlotAndAsksSomethingElse(t *testing.T) {
 	prior := readyPrior()
 	prior.current.Quantity, prior.current.DeliveryDate = ip32(3), dp()
-	p, _ := planAnswer(AnswerSlotInput{Slot: slots.Packaging, Skip: true})
+	p, _ := planAnswer(AnswerSlotInput{Slot: slots.Spec, Skip: true})
 	d, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(d.plan.Skipped, slots.Packaging) {
+	if !slices.Contains(d.plan.Skipped, slots.Spec) {
 		t.Fatalf("skipped = %v", d.plan.Skipped)
 	}
-	if d.question == nil || d.question.Slot == slots.Packaging {
+	if d.question == nil || d.question.Slot == slots.Spec {
 		t.Errorf("略過的欄位不再問：%+v", d.question)
 	}
 	if !sameContent(prior.current, d.next) {
@@ -200,7 +205,7 @@ func TestAnswerDecisionItemTakesTheResolutionAndRegressesMatching(t *testing.T) 
 }
 
 func TestAnswerDecisionSkipIsNotARejectedInput(t *testing.T) {
-	for _, slot := range []model.SlotKey{slots.Packaging, slots.BudgetPerUnit} {
+	for _, slot := range []model.SlotKey{slots.Spec, slots.BudgetPerUnit} {
 		prior := readyPrior()
 		prior.current.Quantity, prior.current.DeliveryDate = ip32(3), dp()
 		p, err := planAnswer(AnswerSlotInput{Slot: slot, Skip: true})
@@ -223,7 +228,7 @@ func TestAnswerDecisionSkipIsNotARejectedInput(t *testing.T) {
 func TestAnswerDecisionSkippingTheSameSlotTwiceStoresItOnce(t *testing.T) {
 	prior := readyPrior()
 	prior.current.Quantity, prior.current.DeliveryDate = ip32(3), dp()
-	p, _ := planAnswer(AnswerSlotInput{Slot: slots.Packaging, Skip: true})
+	p, _ := planAnswer(AnswerSlotInput{Slot: slots.Spec, Skip: true})
 	d1, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -233,13 +238,13 @@ func TestAnswerDecisionSkippingTheSameSlotTwiceStoresItOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := slices.Index(d2.plan.Skipped, slots.Packaging); n < 0 || slices.Index(d2.plan.Skipped[n+1:], slots.Packaging) >= 0 {
+	if n := slices.Index(d2.plan.Skipped, slots.Spec); n < 0 || slices.Index(d2.plan.Skipped[n+1:], slots.Spec) >= 0 {
 		t.Errorf("skipped = %v，要只出現一次", d2.plan.Skipped)
 	}
 }
 
 func TestPlanAnswerRejectsUnitSlotBecauseUnitAnswersUseQuantity(t *testing.T) {
-	_, err := planAnswer(AnswerSlotInput{Slot: slots.Unit, UnitOptionID: "unit-kg"})
+	_, err := planAnswer(AnswerSlotInput{Slot: slots.Unit, UnitOptionID: "unit-box"})
 	if got := fieldsOf(t, err); !slices.Equal(got, []string{"SlotKey"}) {
 		t.Fatalf("UNIT 回答 = %v，要 SlotKey", got)
 	}

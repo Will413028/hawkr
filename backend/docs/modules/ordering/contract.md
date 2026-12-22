@@ -73,7 +73,7 @@
 - 分頁（三支列表相同）：keyset，排序 `placed_at` 新到舊、同時間依訂單 ID 大到小；`page_size` 0 是 20、超過 50 以 50 計、負數回 `INVALID_ARGUMENT`；`page_token` 帶篩選條件與擁有者的指紋。
 - 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts` 要 seller 的 `CapOrderFulfill`。
 - 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名以 rune 計：3 個以上是首字＋`***`＋尾字，2 個是首字＋`***`，1 個是 `***`（不透露長度），空字串照回空字串；詳情的 `buyer_note` 回空值，列表本來就不帶備註。兩支 `RevealRecipientContact` 回完整值與備註。店主本人與買家看到的內容不遮。
-- 金額是 `google.type.Money`；`quantity` 是十進位字串（目錄訂單是整數，詢價訂單可有四位小數）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
+- 金額是 `google.type.Money`；`quantity` 是整數；`unit` 只有詢價訂單有值（`hawkr.common.v1alpha1.Unit`）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
 - 取消原因 `OrderCancellationReason` 目前只有系統的四種；其餘原因與沒有原因是 `UNSPECIFIED`，賣家原因隨取消功能定稿。
 - 其餘尚未實作的方法的冪等性、停權帳號可否呼叫、請求上限於對應步驟定稿。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
 - 賣家方法需要的 seller 能力沿用舊 gateway 的 `CapOrderFulfill`（出貨、售後回應）與 `CapOrderContract`（取消）對應的 seller 模組能力宣告，步驟 8 對照。
@@ -143,7 +143,7 @@
 
 ### 9.1 D8：RFQ 成交訂單（已決，Will 2026-12-16）
 
-ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價原數量（小數）、單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶接受請求裡的收件資料（`ordering.ShippingRecipient`，經 `ordering.NormalizeRecipient`，與 `ConfirmCheckout` 同一份欄位與驗證）、報價運費與處理天數（ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`）；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
+ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價數量（整數）、需求的單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶接受請求裡的收件資料（`ordering.ShippingRecipient`，經 `ordering.NormalizeRecipient`，與 `ConfirmCheckout` 同一份欄位與驗證）、報價運費與處理天數（ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`）；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
 
 `CreateFromAcceptance` 逐欄來源（步驟 6a3 定稿；「接受單」「回價版本」「發布修訂」都由 procurement 在同一個 transaction 內讀出後傳入，ordering 不讀 procurement 的表）：
 
@@ -161,11 +161,11 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 | `orders.handling_days` | 回價版本的 `handling_days` |
 | `orders.placed_at`、`payment_due_at` | 接受時間、接受時間＋30 分鐘（與 `CATALOG` 同一個常數，D46） |
 | `orders.status`、`paid_at`、`handling_due_at` | 應付大於 0 是 `PENDING_PAYMENT`；應付 0 直接 `PAID` 並寫兩個時間（D10） |
-| `order_items.product_title` | 發布修訂的 `item_resolution_label`，沒有就用 `item` |
+| `order_items.product_title` | 發布修訂的 `item`（買家的品項，不用分類名稱） |
 | `order_items.sku_id`、`product_id`、`sku_name` | 無、無、空字串 |
-| `order_items.quantity`、`unit` | 回價版本的 `offered_quantity`、`offered_quantity_unit` |
+| `order_items.quantity`、`unit` | 回價版本的 `offered_quantity`、發布修訂的 `unit` |
 | `order_items.line_total` | 同 `items_subtotal` |
-| `order_items.unit_price` | 無（NULL，契約的 `unit_price` 不設）：數量是小數，整筆貨款除不出最小單位的整數單價，不編造；`CHECK` 守 `sku_id` 與 `unit_price` 同有同無 |
+| `order_items.unit_price` | 無（NULL，契約的 `unit_price` 不設）：整筆貨款不一定能被數量整除，不編造最小單位的整數單價；`CHECK` 守 `sku_id` 與 `unit_price` 同有同無 |
 
 接受報價的 transaction 順序：冪等回放 → 讀回價取得店家（不鎖）→ 鎖買家並檢查可下單 → 鎖店家並檢查營業中 → 鎖回價列 → 鎖現行修訂並比對 → 鎖對話列（`FOR SHARE`） → 看進行中的成交 → 日曆涵蓋檢查與建單 → 寫接受單。ordering 在這裡只 `INSERT`，不等別人的列鎖，所以建單排在 procurement 的鎖之後不違反全域順序。店家的鎖要與停權的更新互斥：停權先提交就拒絕接受，接受先提交時停權排入的取消 job 一定看得到這張訂單。
 

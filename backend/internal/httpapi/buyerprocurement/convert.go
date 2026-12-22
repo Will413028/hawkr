@@ -215,8 +215,10 @@ func failureReasonToProto(code string) (pb.RunFailureReason, error) {
 
 func slotsToProto(s procurement.RequirementSlots) (*pb.Slots, error) {
 	out := &pb.Slots{
-		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging,
-		ExactMatchRequired: s.ExactMatchRequired,
+		Item: s.Item, Quantity: s.Quantity, Spec: s.Spec,
+	}
+	if s.Unit != nil {
+		out.Unit = rpc.OptionalUnit(*s.Unit)
 	}
 	if a := s.DeliveryArea; a != nil {
 		out.DeliveryArea = procurementwire.DeliveryArea(*a)

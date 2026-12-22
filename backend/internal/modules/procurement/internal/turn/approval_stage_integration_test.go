@@ -72,7 +72,7 @@ func TestPlannerStageFollowsTheUnexpiredPendingApproval(t *testing.T) {
 		{"expired", -time.Hour, "PENDING", `{}`, ""},
 		{"executing is no longer a pending approval", time.Hour, "EXECUTING", `{}`, ""},
 		{"succeeded is no longer a pending approval", time.Hour, "SUCCEEDED", `{}`, ""},
-		{"content changed this turn makes the approval stale", time.Hour, "PENDING", `{"packaging":"箱"}`, reconfirm},
+		{"content changed this turn makes the approval stale", time.Hour, "PENDING", `{"spec":"米白"}`, reconfirm},
 	} {
 		f := newFixture(t)
 		f.runTurn(ok)
@@ -96,7 +96,7 @@ func TestPlannerStageIsStaleWhenTheApprovalIsOnAnEarlierRevision(t *testing.T) {
 	f.runTurn(ok)
 	f.mustAnswerAddress(addrTaipei)
 	f.approve(time.Hour, "PENDING")
-	f.runTurn(`{"packaging":"箱"}`)
+	f.runTurn(`{"spec":"米白"}`)
 	reply := f.runTurn(`{}`)
 	if !strings.Contains(reply, text.ReplyReconfirmWarning(uitext.ZhTW).Text) {
 		t.Errorf("核准在舊版上，要請買家重新確認：%q", reply)

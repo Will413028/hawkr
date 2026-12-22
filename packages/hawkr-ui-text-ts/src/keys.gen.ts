@@ -8,6 +8,7 @@ import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import type { HashtagMatch, ProductAvailability, ProductSort, ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
 import type { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import type { CampaignStatus, DiscountType, TargetType, VoucherOrigin, VoucherStatus } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
 import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
@@ -109,6 +110,13 @@ export type UiTextKey =
 	| "common.StoreCardStatus.STORE_CARD_STATUS_CLOSED"
 	| "common.StoreCardStatus.STORE_CARD_STATUS_OPEN"
 	| "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED"
+	| "common.Unit.UNIT_BOX"
+	| "common.Unit.UNIT_KILOGRAM"
+	| "common.Unit.UNIT_METER"
+	| "common.Unit.UNIT_PACK"
+	| "common.Unit.UNIT_PAIR"
+	| "common.Unit.UNIT_PIECE"
+	| "common.Unit.UNIT_SET"
 	| "common.error.ABORTED"
 	| "common.error.ALREADY_EXISTS"
 	| "common.error.DATA_LOSS"
@@ -323,6 +331,7 @@ export type UiTextKey =
 	| "procurement.RejectionReason.REJECTION_REASON_DATE_PAST"
 	| "procurement.RejectionReason.REJECTION_REASON_DATE_TOO_FAR"
 	| "procurement.RejectionReason.REJECTION_REASON_EMPTY"
+	| "procurement.RejectionReason.REJECTION_REASON_QUANTITY_NOT_INTEGER"
 	| "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE"
 	| "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_ITEM"
 	| "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_LABEL"
@@ -763,6 +772,22 @@ const COMMON_STORE_CARD_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function commonStoreCardStatus(v: StoreCardStatus): UiMessage | undefined {
 	const key = COMMON_STORE_CARD_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const COMMON_UNIT: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "common.Unit.UNIT_PIECE",
+	2: "common.Unit.UNIT_SET",
+	3: "common.Unit.UNIT_BOX",
+	4: "common.Unit.UNIT_PACK",
+	5: "common.Unit.UNIT_PAIR",
+	6: "common.Unit.UNIT_KILOGRAM",
+	7: "common.Unit.UNIT_METER",
+};
+
+export function commonUnit(v: Unit): UiMessage | undefined {
+	const key = COMMON_UNIT[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -1380,6 +1405,7 @@ const PROCUREMENT_REJECTION_REASON: Readonly<Partial<Record<number, UiTextKey>>>
 	11: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_ITEM",
 	12: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_NO_LABEL",
 	13: "procurement.RejectionReason.REJECTION_REASON_RESOLUTION_UNKNOWN_KIND",
+	14: "procurement.RejectionReason.REJECTION_REASON_QUANTITY_NOT_INTEGER",
 };
 
 export function procurementRejectionReason(v: RejectionReason): UiMessage | undefined {

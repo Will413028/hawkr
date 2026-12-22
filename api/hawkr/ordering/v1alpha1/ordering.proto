@@ -9,6 +9,7 @@ import "hawkr/common/v1alpha1/image.proto";
 import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
+import "hawkr/common/v1alpha1/unit.proto";
 
 service OrderingAppService {
   rpc PreviewCheckout(PreviewCheckoutRequest) returns (PreviewCheckoutResponse);
@@ -240,8 +241,8 @@ message OrderLine {
   string product_title = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   string sku_name = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.common.v1alpha1.Image image = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string quantity = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string unit = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 quantity = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional hawkr.common.v1alpha1.Unit unit = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money unit_price = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money line_total = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

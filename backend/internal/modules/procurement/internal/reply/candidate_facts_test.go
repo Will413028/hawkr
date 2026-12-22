@@ -14,7 +14,7 @@ func TestCandidateFactsFromTheRevision(t *testing.T) {
 	q, b := int32(20), int64(30)
 	d := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	full := slots.Set{
-		Item: sp("蘋果"), Quantity: &q, Unit: sp("KG"), BudgetPerUnit: &b, Destination: &slots.Destination{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &d,
+		Item: sp("蘋果"), Quantity: &q, Unit: sp("BOX"), BudgetPerUnit: &b, Destination: &slots.Destination{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &d,
 		Resolution: &slots.Resolution{Kind: slots.CategoryConfirmed, CategoryID: categoryID(5), Label: "蘋果"},
 	}
 	matched, unverifiable := CandidateFacts(uitext.ZhTW, full)
@@ -22,8 +22,8 @@ func TestCandidateFactsFromTheRevision(t *testing.T) {
 		t.Errorf("matched = %+v", matched)
 	}
 	want := []model.UnverifiableFact{
-		{SlotKey: slots.BudgetPerUnit, Description: "需向賣家確認能否符合 30 元／" + unitLabel(uitext.ZhTW, "KG") + " 的單價"},
-		{SlotKey: slots.Quantity, Description: "需向賣家確認是否備有 20 " + unitLabel(uitext.ZhTW, "KG") + " 的供應量"},
+		{SlotKey: slots.BudgetPerUnit, Description: "需向賣家確認能否符合 30 元／" + unitLabel(uitext.ZhTW, "BOX") + " 的單價"},
+		{SlotKey: slots.Quantity, Description: "需向賣家確認是否備有 20 " + unitLabel(uitext.ZhTW, "BOX") + " 的供應量"},
 		{SlotKey: slots.DeliveryAddress, Description: "需向賣家確認是否配送至臺北市信義區"},
 		{SlotKey: slots.DeliveryDate, Description: "需向賣家確認能否於 2026-12-01 前到貨"},
 	}

@@ -17,7 +17,7 @@
 | 請求表 `refund_requests`、`grant_payment_tasks`、`auto_refund_tasks`、`financial_logs` | 跨服務非同步追蹤金流指令與重試狀態 | 不成立：`payment` 與 `ordering` 同庫，但 `payment` 命令拒絕在 tx 內呼叫且 `lockorder` 排在 `ordering` 之前（N2） | 交易內寫業務列與 River 交易式 job，commit 後呼叫 `payment`；結果事實向 `payment` 查詢，不複製帳務副本 | 刪除四張表：改用 River job `ordering.submit_refund`、`ordering.submit_transfer`、`ordering.close_payment`，重試耗盡寫 `ordering.job_discarded` error log（N2、N11） |
 | 台灣地址欄位與單一新台幣整數欄 | 僅服務台灣國內訂單與新台幣整數 | 不成立：採用國際郵政地址模型（ADR `2026-12-16-international-postal-address-model`）與全契約幣別模型（D16、ADR S6） | 存 `region_code`、`postal_code`、`administrative_area`、`locality`、`address_line1`、`address_line2`，金額帶 `currency`（CHECK 限平台幣別表） | `orders` 採國際地址欄位（TW 加格式 CHECK）與 `currency TEXT NOT NULL CHECK (currency IN ('TWD'))`（2b2、2b5a） |
 | 付款逾期掃描 24h／12h（反查 payment）與工作日無覆蓋檢查 | 長付款窗可避免短時回調競爭，且未定義日曆缺失行為 | 不成立：付款窗統一 30 分鐘（N10）；逾期取消前不反查，事後收到付款由 `payment` 自動退款；結帳需先確保營運日曆涵蓋處理天數（N3） | 建單寫入 `payment_due_at`；結帳先驗 `bizcalendar` 涵蓋，並於 12 月起每日告警次年日曆缺失（N3、N10、N11） | 寫死 `payment_due_at`＝建單＋30 分鐘；新增每日 River job `ordering.calendar_coverage_check` 在 12 月 1 日起檢查次年日曆（N3、N10、N11） |
-| RFQ 非目錄明細共用同表並建隱藏 SKU | 舊設計預留 `sku_id` 可空或另建臨時商品 | 不成立：D8 明定 `source_kind` 區分 `CATALOG`／`QUOTE` 並在 `order_items` 支援小數數量與單位 | `orders` 帶 `source_kind` 互斥檢查，`order_items` 存 `NUMERIC(18, 4)` 數量與 `unit` | 實作 `source_kind`（`CATALOG`／`QUOTE`）互斥 CHECK 與 `quantity NUMERIC(18, 4)`＋`unit`（D8） |
+| RFQ 非目錄明細共用同表並建隱藏 SKU | 舊設計預留 `sku_id` 可空或另建臨時商品 | 不成立：D8 明定 `source_kind` 區分 `CATALOG`／`QUOTE` 並在 `order_items` 存數量與單位 | `orders` 帶 `source_kind` 互斥檢查，`order_items` 存整數數量與單位代碼 `unit` | 實作 `source_kind`（`CATALOG`／`QUOTE`）互斥 CHECK 與 整數 `quantity`＋`unit`（D8、D56） |
 | 訂單發票快照表 `order_invoice_snapshots` 與發票事件 | 系統需開立台灣電子發票 | 不成立：台灣電子發票已退場（ADR `2026-12-16-invoice-retirement-and-aftersales-in-ordering` D1） | 不建相關表與欄位 | 刪除（D1） |
 | `order_outbox` 與 RabbitMQ 消費者／發布者 | `order-service` 與 `aftersales`、`invoice`、`review`、`crm` 靠 MQ 溝通 | 不成立：模組都在單體內同庫同交易，`invoice` 已退場，`aftersales` 已併入 | 模組內用 `platform/events` 同交易事件與 River job（單體規則 4） | 刪除 outbox；步驟 3c 僅於 `legacy/paymentrelay` 以 `OwnsOrder` 分流舊系統事件，B8a 全刪（D32） |
 | 舊內部查詢的狀態碼集合（未結 `0,10,20,30,32,35,40`、聯絡放行 `10`–`40`、消費紀錄 `50,60`） | 消費端要知道哪些訂單算未結、成立與消費 | 成立，但代碼與狀態機已換 | 由訂單擁有者依自己的狀態機與子實體定義，回傳布林或已彙總的數字 | 改：消費端不持有狀態集合，口徑寫在規格 §8.2 |
@@ -38,7 +38,7 @@
 
 - 系統從未上線，不搬移 `order-service`／`aftersales-service` 資料，建立全新 9 張表的 Atlas baseline schema（`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`）。
 - 發票快照與相關流程全面退場；售後主線併入 `ordering`；平台介入裁決、補償券、倒數暫停、`DELIVERED`／`DELIVERY_FAILED_NO_REFUND` 狀態與獨立金流任務表全部刪除。
-- `order_no` 改為 `O`＋12 碼 Crockford Base32 隨機碼並於 `db.InSavepoint` 重試碰撞；`orders` 支援 `CATALOG`／`QUOTE` 來源、國際地址模型、平台幣別表與運送設定檔快照；`order_items` 支援小數數量、不存圖片欄。
+- `order_no` 改為 `O`＋12 碼 Crockford Base32 隨機碼並於 `db.InSavepoint` 重試碰撞；`orders` 支援 `CATALOG`／`QUOTE` 來源、國際地址模型、平台幣別表與運送設定檔快照；`order_items` 存整數數量、不存圖片欄。
 - 新增每日 River periodic job `ordering.calendar_coverage_check` 與跨模組唯讀查詢 `OwnsOrder`。
 
 ## 步驟 7：會員資格與客戶統計讀訂單

@@ -101,8 +101,7 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		next := resp.LatestVersion + 1
 		row, err := q.InsertSellerResponseVersion(ctx, store.InsertSellerResponseVersionParams{
 			ID: uuid.NewV7(), SellerResponseID: resp.ID, Version: next, ResponseType: n.Quote.ResponseType, SpecNote: n.Quote.SpecNote,
-			UnitBasisQuantity: n.UnitBasisNum, UnitBasisUnit: n.Quote.UnitBasisUnit, OfferedQuantity: n.OfferedNum, OfferedQuantityUnit: n.Quote.OfferedQuantityUnit,
-			ConversionBasis: n.Quote.ConversionBasis, Currency: n.Quote.Currency, GoodsAmount: n.Quote.GoodsAmount, ShippingAmount: n.Quote.ShippingAmount,
+			OfferedQuantity: n.Quote.OfferedQuantity, Currency: n.Quote.Currency, GoodsAmount: n.Quote.GoodsAmount, ShippingAmount: n.Quote.ShippingAmount,
 			TaxAmount: n.Quote.TaxAmount, TaxInclusionBasis: n.Quote.TaxInclusionBasis, TotalAmount: n.Quote.TotalAmount, HandlingDays: n.Quote.HandlingDays,
 			PromisedDeliveryAt: n.Quote.PromisedDelivery, ValidUntil: n.Quote.ValidUntil, TermsNote: n.Quote.TermsNote, DeviationDisclosure: n.Quote.DeviationDisclosure,
 			PublicationVersion: v.pub.Version, ClientRequestID: in.ClientRequestID, Now: now,
@@ -125,10 +124,7 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 }
 
 func replay(first store.ProcurementSellerResponseVersion, resp store.ProcurementSellerResponse, v view, hash string, in SubmitInput, expectedPublication, expectedResponse int32, now time.Time) (model.SellerResponseVersion, error) {
-	qt, err := quote.QuoteOf(first)
-	if err != nil {
-		return model.SellerResponseVersion{}, err
-	}
+	qt := quote.QuoteOf(first)
 	firstHash, err := quote.PayloadHash(qt)
 	if err != nil {
 		return model.SellerResponseVersion{}, err

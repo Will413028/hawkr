@@ -1,3 +1,4 @@
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	QuoteAcceptability as ProtoAcceptability,
 	type BuyerFacingSellerResponse as ProtoSellerResponse,
@@ -74,11 +75,7 @@ export interface SellerQuotePayload {
 	responseType: SellerQuoteResponseType;
 
 	specNote: string;
-	unitBasis: { quantity: string; unit: string };
-	offeredQuantity: string;
-	offeredQuantityUnit: string;
-
-	conversionBasis: string;
+	offeredQuantity: number;
 	currency: string;
 	goodsAmount: string;
 	shippingAmount: string;
@@ -104,6 +101,7 @@ export interface BuyerFacingSellerResponse {
 	submittedAt: string;
 	seller: SellerIdentityView;
 	quote: SellerQuotePayload;
+	unit: Unit;
 
 	outsideBuyerRequestedRange: boolean;
 	shortlisted: boolean;
@@ -150,13 +148,7 @@ export function sellerResponseFromProto(
 					? "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE"
 					: "MANUAL_QUOTE",
 			specNote: quote.specNote,
-			unitBasis: {
-				quantity: quote.unitBasis?.quantity ?? "",
-				unit: quote.unitBasis?.unit ?? "",
-			},
 			offeredQuantity: quote.offeredQuantity,
-			offeredQuantityUnit: quote.offeredQuantityUnit,
-			conversionBasis: quote.conversionBasis,
 			currency: currencyCodeOf(quote.totalAmount),
 			goodsAmount: String(minorNumber(quote.goodsAmount)),
 			shippingAmount: String(minorNumber(quote.shippingAmount)),
@@ -173,6 +165,7 @@ export function sellerResponseFromProto(
 			termsNote: quote.termsNote,
 			deviationDisclosure: quote.deviationDisclosure,
 		},
+		unit: response.unit,
 		outsideBuyerRequestedRange: response.outsideBuyerRequestedRange,
 		shortlisted: response.shortlisted,
 		acceptability: acceptabilityCode(response.acceptability),
@@ -205,16 +198,15 @@ export type BuyerQuoteResult<T> =
 	| { ok: true; data: T }
 	| { ok: false; error: BuyerQuoteFailure };
 
-export function hasComparableUnitBasis(
-	responses: readonly BuyerFacingSellerResponse[],
-): boolean {
-	const bases = new Set(
-		responses.map(
-			(response) =>
-				`${response.quote.unitBasis.quantity} ${response.quote.unitBasis.unit} ${response.quote.offeredQuantityUnit} ${response.quote.conversionBasis}`,
-		),
-	);
-	return bases.size <= 1;
+export function roundedUnitPrice(
+	goodsAmount: string,
+	quantity: number,
+): string {
+	if (!/^\d+$/.test(goodsAmount) || quantity <= 0) return "";
+	const goods = BigInt(goodsAmount);
+	const count = BigInt(quantity);
+	const two = BigInt(2);
+	return String((goods * two + count) / (count * two));
 }
 
 export function shortVersionLabel(

@@ -4,9 +4,9 @@
     "conversationId": "0192a000-0000-7000-8000-000000000002",
     "revisionId": "0192a000-0000-7000-8000-000000000003",
     "slots": {
-      "item": "小白菜",
+      "item": "帆布袋",
       "quantity": 50,
-      "unit": "KG",
+      "unit": "UNIT_BOX",
       "budgetPerUnit": {
         "currencyCode": "TWD",
         "units": "30"
@@ -23,20 +23,20 @@
       },
       "itemResolution": {
         "kind": "ITEM_RESOLUTION_KIND_CATEGORY_CONFIRMED",
-        "label": "小白菜",
-        "displayValue": "小白菜"
+        "label": "帆布袋",
+        "displayValue": "帆布袋"
       }
     },
     "recordedThisTurn": [
       {
         "key": "SLOT_KEY_ITEM",
         "label": "品項",
-        "value": "小白菜"
+        "value": "帆布袋"
       },
       {
         "key": "SLOT_KEY_ITEM_RESOLUTION",
         "label": "品項分類",
-        "value": "小白菜"
+        "value": "帆布袋"
       },
       {
         "key": "SLOT_KEY_QUANTITY",
@@ -46,7 +46,7 @@
       {
         "key": "SLOT_KEY_UNIT",
         "label": "單位",
-        "value": "公斤"
+        "value": "箱"
       },
       {
         "key": "SLOT_KEY_BUDGET_PER_UNIT",
@@ -64,10 +64,10 @@
         "value": "2026-12-01"
       }
     ],
-    "reply": "好的，主要資訊都到齊了。 包裝上有什麼需求嗎？",
+    "reply": "好的，主要資訊都到齊了。 有指定的品牌、型號、尺寸或顏色嗎？",
     "question": {
-      "slotKey": "SLOT_KEY_PACKAGING",
-      "prompt": "包裝上有什麼需求嗎？",
+      "slotKey": "SLOT_KEY_SPEC",
+      "prompt": "有指定的品牌、型號、尺寸或顏色嗎？",
       "allowFreeText": true,
       "canSkip": true
     },
@@ -78,10 +78,10 @@
       },
       {
         "kind": "BLOCK_KIND_NEXT_STEP",
-        "text": "包裝上有什麼需求嗎？"
+        "text": "有指定的品牌、型號、尺寸或顏色嗎？"
       }
     ],
-    "textFallback": "好的，主要資訊都到齊了。 包裝上有什麼需求嗎？",
+    "textFallback": "好的，主要資訊都到齊了。 有指定的品牌、型號、尺寸或顏色嗎？",
     "messageId": "0192a000-0000-7000-8000-000000000004",
     "createTime": "2026-11-22T03:00:00Z",
     "runId": "0192a000-0000-7000-8000-000000000005"

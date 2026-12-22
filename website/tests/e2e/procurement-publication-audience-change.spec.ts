@@ -26,7 +26,7 @@ test.describe("procurement assistant — 受眾變更使核准失效", {
 		await setupRfqPriceReview(page, {
 			candidateSearchPollHandler: () =>
 				candidateSearchJson("SUCCEEDED", [
-					candidateJson("seller-green", "範例鮮果合作社"),
+					candidateJson("seller-green", "範例好物合作社"),
 					candidateJson("seller-south", "南方果園"),
 					candidateJson("seller-east", "東岸鮮果"),
 				]),
@@ -68,7 +68,7 @@ test.describe("procurement assistant — 受眾變更使核准失效", {
 			await page.locator(`label[for="procurement-candidate-${id}"]`).click();
 		}
 		await expect(
-			page.getByRole("checkbox", { name: "選取 範例鮮果合作社" }),
+			page.getByRole("checkbox", { name: "選取 範例好物合作社" }),
 		).not.toBeChecked();
 
 		await expect(executeCta).toBeHidden();

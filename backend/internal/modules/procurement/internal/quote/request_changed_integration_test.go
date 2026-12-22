@@ -56,6 +56,13 @@ func TestAcceptAllowsAQuoteAfterOnlyTheBudgetChanged(t *testing.T) {
 	f.wantAcceptable(r)
 }
 
+func TestAcceptRefusesAQuoteAfterTheSpecChanged(t *testing.T) {
+	f := newFixture(t)
+	r := f.respond(f.publication, 11, version{goods: 400})
+	f.revise(func(p *store.InsertRevisionParams) { p.Spec = ptr("黑色") })
+	f.wantOutdated(r)
+}
+
 func TestAcceptRefusesAClearedCategoryUntilTheSameOneIsChosenAgain(t *testing.T) {
 	f := newFixture(t)
 	category := uuid.NewV7()
@@ -125,7 +132,7 @@ func (f *fixture) acceptDuringRevision(r uuid.UUID, edit func(*store.InsertRevis
 				return err
 			}
 			p := store.InsertRevisionParams{
-				ID: uuid.NewV7(), RevisionNo: f.revisionNo + 1, ParentRevisionID: &f.revision, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"),
+				ID: uuid.NewV7(), RevisionNo: f.revisionNo + 1, ParentRevisionID: &f.revision, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
 				RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), Now: start, RequestID: f.request, BuyerID: &owner,
 			}
 			edit(&p)

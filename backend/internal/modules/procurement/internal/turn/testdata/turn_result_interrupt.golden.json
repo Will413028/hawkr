@@ -5,7 +5,8 @@
     "revisionId": "0192a000-0000-7000-8000-000000000003",
     "slots": {
       "item": "蘋果",
-      "quantity": 5
+      "quantity": 5,
+      "unit": "UNIT_PIECE"
     },
     "rejected": [
       {
@@ -14,8 +15,7 @@
       }
     ],
     "missingRequired": [
-      "SLOT_KEY_DELIVERY_ADDRESS",
-      "SLOT_KEY_UNIT"
+      "SLOT_KEY_DELIVERY_ADDRESS"
     ],
     "recordedThisTurn": [
       {
@@ -27,6 +27,11 @@
         "key": "SLOT_KEY_QUANTITY",
         "label": "數量",
         "value": "5"
+      },
+      {
+        "key": "SLOT_KEY_UNIT",
+        "label": "單位",
+        "value": "件"
       }
     ],
     "reply": "有幾個內容我沒辦法直接採用：到貨日期：到貨日不可早於今天 找到幾個相符的品項，麻煩選一下你要的是哪一個：",

@@ -24,16 +24,15 @@ type DeliveryArea struct {
 }
 
 type RequirementSlots struct {
-	Item               *string
-	Quantity           *int32
-	Unit               *string
-	Packaging          *string
-	BudgetPerUnit      *int64
-	BudgetCurrency     *string
-	DeliveryArea       *DeliveryArea
-	DeliveryDate       *time.Time
-	ExactMatchRequired *bool
-	ItemResolution     *ItemResolution
+	Item           *string
+	Quantity       *int32
+	Unit           *string
+	Spec           *string
+	BudgetPerUnit  *int64
+	BudgetCurrency *string
+	DeliveryArea   *DeliveryArea
+	DeliveryDate   *time.Time
+	ItemResolution *ItemResolution
 }
 
 type ItemResolution struct {

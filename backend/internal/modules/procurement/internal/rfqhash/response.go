@@ -6,11 +6,7 @@ type SellerResponseInput struct {
 	SchemaVersion       string
 	ResponseType        string
 	SpecNote            string
-	UnitBasisQuantity   string
-	UnitBasisUnit       string
-	OfferedQuantity     string
-	OfferedQuantityUnit string
-	ConversionBasis     string
+	OfferedQuantity     int32
 	Currency            string
 	GoodsAmount         int64
 	ShippingAmount      int64
@@ -26,11 +22,10 @@ type SellerResponseInput struct {
 
 func SellerResponse(in SellerResponseInput) (string, error) {
 	switch in.SchemaVersion {
-	case SchemaV2:
-		return sum(responseV2{
+	case SchemaV3:
+		return sum(responseV3{
 			SchemaVersion: in.SchemaVersion, ResponseType: in.ResponseType, SpecNote: in.SpecNote,
-			UnitBasisQuantity: in.UnitBasisQuantity, UnitBasisUnit: in.UnitBasisUnit, OfferedQuantity: in.OfferedQuantity, OfferedQuantityUnit: in.OfferedQuantityUnit,
-			ConversionBasis: in.ConversionBasis, Currency: in.Currency, GoodsAmount: in.GoodsAmount, ShippingAmount: in.ShippingAmount, TaxAmount: in.TaxAmount,
+			OfferedQuantity: in.OfferedQuantity, Currency: in.Currency, GoodsAmount: in.GoodsAmount, ShippingAmount: in.ShippingAmount, TaxAmount: in.TaxAmount,
 			TaxInclusionBasis: in.TaxInclusionBasis, TotalAmount: in.TotalAmount, HandlingDays: in.HandlingDays, PromisedDelivery: instant(in.PromisedDelivery),
 			ValidUntil: in.ValidUntil.UTC().Format(time.RFC3339Nano), TermsNote: in.TermsNote, DeviationDisclosure: in.DeviationDisclosure,
 		})
@@ -47,15 +42,11 @@ func instant(t *time.Time) *string {
 	return &s
 }
 
-type responseV2 struct {
+type responseV3 struct {
 	SchemaVersion       string  `json:"schemaVersion"`
 	ResponseType        string  `json:"responseType"`
 	SpecNote            string  `json:"specNote"`
-	UnitBasisQuantity   string  `json:"unitBasisQuantity"`
-	UnitBasisUnit       string  `json:"unitBasisUnit"`
-	OfferedQuantity     string  `json:"offeredQuantity"`
-	OfferedQuantityUnit string  `json:"offeredQuantityUnit"`
-	ConversionBasis     string  `json:"conversionBasis"`
+	OfferedQuantity     int32   `json:"offeredQuantity"`
 	Currency            string  `json:"currency"`
 	GoodsAmount         int64   `json:"goodsAmount"`
 	ShippingAmount      int64   `json:"shippingAmount"`

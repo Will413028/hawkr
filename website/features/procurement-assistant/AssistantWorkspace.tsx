@@ -606,7 +606,7 @@ export default function AssistantWorkspace({
 						onSubmitCropOther={({ slotKey, description }) =>
 							void session.submitAnswer({
 								slotKey,
-								optionId: "crop-other",
+								optionId: "item-other",
 								freeText: description,
 							})
 						}

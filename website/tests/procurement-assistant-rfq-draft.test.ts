@@ -67,8 +67,6 @@ test("the preview always carries the buyer's range; there is no pricing-mode swi
 		/buyerRequestedRange: \{[\s\S]*?lowerBoundAmount: desiredPriceLower\.trim\(\)/,
 	);
 	assert.doesNotMatch(rfqDraft, /setDesiredPriceLower\(\s*result/);
-	assert.doesNotMatch(rfqDraft, /basisQuantity:\s*(?:quantity|"1")/);
-	assert.doesNotMatch(rfqDraft, /basisUnit:\s*(?:unit|"KG")/);
 });
 
 test("quantity, unit, city and delivery date are persisted-slot read-only fields", () => {
@@ -93,10 +91,20 @@ test("quantity, unit, city and delivery date are persisted-slot read-only fields
 	assert.match(messages.rfqReadonlyHelp, /回到對話產生新的需求版本/);
 });
 
-test("approval stays fail closed without a canonical server basis", () => {
-	assert.match(rfqDraft, /hasPriceBasis\(preview\)/);
-	assert.match(rfqDraft, /價格資料尚未完整，或與目前需求單位不一致/);
-	assert.match(priceContract, /basisQuantity !== "" && basisUnit !== ""/);
+test("只接受完全相符預設不勾，勾選狀態原樣帶進發布預覽並作廢舊核准", () => {
+	assert.match(
+		rfqDraft,
+		/\[exactMatchRequired, setExactMatchRequired\] = React\.useState\(false\)/,
+	);
+	assert.match(
+		rfqDraft,
+		/setExactMatchRequired\(event\.currentTarget\.checked\);\s*invalidatePublicationApproval\(\);/,
+	);
+	assert.match(
+		rfqDraft,
+		/buyerNote: buyerNote\.trim\(\),\s*exactMatchRequired,/,
+	);
+	assert.match(sessionHook, /exactMatchRequired: command\.exactMatchRequired,/);
 });
 
 test("publication preview and execute retries reuse their stored client request id", () => {
@@ -212,7 +220,7 @@ test("總額區間由伺服器供給，前端不自算也不補值", () => {
 	assert.match(rfqDraft, /formatBuyerAmount\(total\.lowerBoundAmount,/);
 	assert.match(rfqDraft, /formatBuyerAmount\(total\.upperBoundAmount,/);
 	assert.doesNotMatch(rfqDraft, /total\.quantity\s*\*|Number\(total\./);
-	assert.doesNotMatch(rfqDraft, /quantityUnit:\s*"|basisUnit\s*=\s*"/);
+	assert.doesNotMatch(rfqDraft, /quantityUnit:\s*"/);
 
 	assert.match(priceContract, /quoteTotalRange: RfqQuoteTotalRange \| null;/);
 

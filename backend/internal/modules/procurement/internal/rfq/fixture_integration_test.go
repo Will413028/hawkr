@@ -144,7 +144,7 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	}
 	f.revisionNo++
 	p := store.InsertRevisionParams{
-		ID: uuid.NewV7(), RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"),
+		ID: uuid.NewV7(), RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
 		RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), Now: start, RequestID: f.request, BuyerID: &owner,
 	}
 	edit(&p)

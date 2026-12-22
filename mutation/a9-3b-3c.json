@@ -226,15 +226,6 @@
       "why": "The seller-facing content is assembled without the approval's upper price bound."
     },
     {
-      "id": "rfqhash-seller-drops-basis-unit",
-      "stack": "go",
-      "file": "backend/internal/modules/procurement/internal/rfqhash/parts.go",
-      "old": "Range: sellerRangeV2(in.Range),",
-      "new": "Range: sellerRangeV2(SellerRange{BasisQuantity: in.Range.BasisQuantity, Currency: in.Range.Currency, LowerBoundAmount: in.Range.LowerBoundAmount, UpperBoundAmount: in.Range.UpperBoundAmount}),",
-      "test": "internal/modules/procurement/internal/rfqhash ^TestEverySellerFacingFieldChangesTheHash$",
-      "why": "The seller-facing hash preimage drops the price basis unit."
-    },
-    {
       "id": "planner-stage-ignores-the-approval-revision",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/turn/executor.go",

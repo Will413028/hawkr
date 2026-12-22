@@ -207,7 +207,7 @@ func TestOrderViewsAreScopedToTheirOwner(t *testing.T) {
 	seed.notReceived(o.id, "WITHDRAWN")
 
 	mine, err := reads.BuyerOrderView(ctx, 1, o.no)
-	if err != nil || len(mine.Items) != 1 || mine.Items[0].Quantity != "1" || *mine.Items[0].ProductID != product ||
+	if err != nil || len(mine.Items) != 1 || mine.Items[0].Quantity != 1 || *mine.Items[0].ProductID != product ||
 		mine.Cancellation == nil || mine.Cancellation.Role != RoleSeller || mine.Recipient.Phone != "0912345678" {
 		t.Fatalf("buyer view = %+v, %v", mine, err)
 	}

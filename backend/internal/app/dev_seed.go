@@ -18,26 +18,26 @@ func devSeedStores() []seller.DevSeedStore {
 	return []seller.DevSeedStore{
 		{
 			StoreID: devSeedStoreA, StoreCode: 9, AccountID: 9,
-			Name:         "翠綠有機農場",
-			Description:  "嚴選台灣在地有機蔬果，產地直送，新鮮看得見。通過有機農產品驗證，堅持不使用農藥化肥。",
+			Name:         "日常好物選品",
+			Description:  "帆布袋、文具與居家小物，接受客製印刷與大量訂購。",
 			ContactPhone: "0912345678",
 			Address:      postaladdr.Address{RegionCode: "TW", AdministrativeArea: "67000", Locality: "67000180", Lines: []string{"中山路88號"}},
-			ContactName:  "李翠綠", ContactMobile: "0912345678", SupportEmail: "seller1@hawkr.test",
+			ContactName:  "李日常", ContactMobile: "0912345678", SupportEmail: "seller1@hawkr.test",
 			LogoKey: "public/seed/store/1009/logo.jpg", LogoAssetID: uuid.MustParse("0192a000-0000-7000-8000-000000001009"),
 			KYC: seller.KYCDraftInput{
-				SellerType: &individual, ProductType: ptr("有機蔬果"),
+				SellerType: &individual, ProductType: ptr("生活雜貨"),
 			},
 		},
 		{
 			StoreID: devSeedStoreB, StoreCode: 4, AccountID: 4,
-			Name:         "澎湖鮮味水產",
-			Description:  "澎湖直送野生海產，急速冷凍鎖住鮮味。每日漁船現撈，品質保證。",
+			Name:         "晴川辦公用品",
+			Description:  "辦公文具、耗材與包材，公司採購可開立統一編號。",
 			ContactPhone: "0923456789",
 			Address:      postaladdr.Address{RegionCode: "TW", AdministrativeArea: "10016", Locality: "10016010", Lines: []string{"中正路168號"}},
-			ContactName:  "陳海鮮", ContactMobile: "0923456789", SupportEmail: "seller2@hawkr.test",
+			ContactName:  "陳晴川", ContactMobile: "0923456789", SupportEmail: "seller2@hawkr.test",
 			LogoKey: "public/seed/store/1004/logo.jpg", LogoAssetID: uuid.MustParse("0192a000-0000-7000-8000-000000001004"),
 			KYC: seller.KYCDraftInput{
-				SellerType: &individual, ProductType: ptr("水產海鮮"),
+				SellerType: &individual, ProductType: ptr("辦公用品"),
 			},
 		},
 	}

@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -25,9 +26,9 @@ const REQUEST_ID = "1234567890123456788";
 const REVISION_ID = "1234567890123456791";
 
 const baseSlots = {
-	item: "珍珠芭樂",
+	item: "帆布托特包",
 	quantity: 50,
-	unit: "KG",
+	unit: Unit.PIECE,
 	deliveryArea: {
 		regionCode: "TW",
 		administrativeArea: "68000",
@@ -39,7 +40,7 @@ const baseSlots = {
 const candidates = [
 	{
 		candidateId: "seller-green",
-		displayName: "範例鮮果合作社",
+		displayName: "範例好物合作社",
 		matchedFacts: [],
 		unverifiableFacts: [],
 		factsAsOf: "2026-08-14T12:00:00Z",
@@ -55,8 +56,6 @@ function preview(
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
-			basisQuantity: "1",
-			basisUnit: "KG",
 			...overrides,
 		},
 		quoteTotalRange: null,

@@ -130,8 +130,8 @@
       "id": "hash-omits-spec-note",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/quote.go",
-      "old": "ResponseType: q.ResponseType, SpecNote: q.SpecNote,\n\t\tUnitBasisQuantity",
-      "new": "ResponseType: q.ResponseType, SpecNote: \"\",\n\t\tUnitBasisQuantity",
+      "old": "ResponseType: q.ResponseType, SpecNote: q.SpecNote,\n\t\tOfferedQuantity",
+      "new": "ResponseType: q.ResponseType, SpecNote: \"\",\n\t\tOfferedQuantity",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayWithDifferentContentIsRejected$",
       "why": "The shared payload hash ignores spec_note, so a changed spec_note is replayed as the same content."
     },

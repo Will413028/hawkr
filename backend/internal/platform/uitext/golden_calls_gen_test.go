@@ -88,6 +88,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.CommonStoreCardClosedStore(), true
 	case "common.StoreCardStatus":
 		return t.CommonStoreCardStatus(goldenEnum(c.Value, "STORE_CARD_STATUS_"))
+	case "common.Unit":
+		return t.CommonUnit(goldenEnum(c.Value, "UNIT_"))
 	case "common.error":
 		m, ok := t.CommonError(c.Value)
 		return m.Text, ok

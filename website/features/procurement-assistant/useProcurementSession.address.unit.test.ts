@@ -107,7 +107,10 @@ describe("在詢價草稿變更配送地區", () => {
 					requestId: "req-1",
 					revisionId: "rev-2",
 					reply: "收件地區記下了。",
-					question: { slotKey: SlotKey.PACKAGING, prompt: "需要分裝嗎？" },
+					question: {
+						slotKey: SlotKey.SPEC,
+						prompt: "有指定的品牌、型號、尺寸或顏色嗎？",
+					},
 				},
 			}),
 		);
@@ -171,7 +174,7 @@ describe("回答配送地區問題", () => {
 			wrapper,
 		});
 		await act(async () => {
-			await result.current.submitTurn("芭樂", "client-req-1");
+			await result.current.submitTurn("帆布袋", "client-req-1");
 		});
 		await waitFor(() => {
 			expect(result.current.question?.slotKey).toBe("delivery_address");

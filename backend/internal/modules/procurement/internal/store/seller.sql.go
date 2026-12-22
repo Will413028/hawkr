@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -102,7 +101,7 @@ func (q *Queries) GetSellerDraft(ctx context.Context, sellerResponseID uuid.UUID
 }
 
 const getSellerPublicationView = `-- name: GetSellerPublicationView :one
-SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.packaging, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.exact_match_required, rev.created_at
+SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.created_at
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -149,6 +148,7 @@ func (q *Queries) GetSellerPublicationView(ctx context.Context, arg GetSellerPub
 		&i.ProcurementRfqPublicationApproval.BuyerNote,
 		&i.ProcurementRfqPublicationApproval.CandidateSetID,
 		&i.ProcurementRfqPublicationApproval.ResponseDeadline,
+		&i.ProcurementRfqPublicationApproval.ExactMatchRequired,
 		&i.ProcurementRfqPublicationApproval.State,
 		&i.ProcurementRfqPublicationApproval.SchemaVersion,
 		&i.ProcurementRfqPublicationApproval.ClientRequestID,
@@ -167,21 +167,20 @@ func (q *Queries) GetSellerPublicationView(ctx context.Context, arg GetSellerPub
 		&i.ProcurementRequestRevision.ItemResolutionCategoryID,
 		&i.ProcurementRequestRevision.Quantity,
 		&i.ProcurementRequestRevision.Unit,
-		&i.ProcurementRequestRevision.Packaging,
 		&i.ProcurementRequestRevision.BudgetPerUnit,
 		&i.ProcurementRequestRevision.Currency,
 		&i.ProcurementRequestRevision.RegionCode,
 		&i.ProcurementRequestRevision.AdministrativeArea,
 		&i.ProcurementRequestRevision.Locality,
 		&i.ProcurementRequestRevision.DeliveryDate,
-		&i.ProcurementRequestRevision.ExactMatchRequired,
+		&i.ProcurementRequestRevision.Spec,
 		&i.ProcurementRequestRevision.CreatedAt,
 	)
 	return i, err
 }
 
 const getSellerResponseVersionByKey = `-- name: GetSellerResponseVersionByKey :one
-SELECT id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND client_request_id = $2
+SELECT id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND client_request_id = $2
 `
 
 type GetSellerResponseVersionByKeyParams struct {
@@ -198,11 +197,7 @@ func (q *Queries) GetSellerResponseVersionByKey(ctx context.Context, arg GetSell
 		&i.Version,
 		&i.ResponseType,
 		&i.SpecNote,
-		&i.UnitBasisQuantity,
-		&i.UnitBasisUnit,
 		&i.OfferedQuantity,
-		&i.OfferedQuantityUnit,
-		&i.ConversionBasis,
 		&i.Currency,
 		&i.GoodsAmount,
 		&i.ShippingAmount,
@@ -261,14 +256,12 @@ func (q *Queries) InsertSellerDraft(ctx context.Context, arg InsertSellerDraftPa
 
 const insertSellerResponseVersion = `-- name: InsertSellerResponseVersion :one
 INSERT INTO procurement.seller_response_versions (
-    id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit,
-    conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
+    id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
     promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
 VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9,
-    $10, $11, $12, $13, $14, $15, $16, $17,
-    $18, $19, $20, $21, $22, $23, $24, $24)
-RETURNING id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+    $14, $15, $16, $17, $18, $19, $20, $20)
+RETURNING id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at
 `
 
 type InsertSellerResponseVersionParams struct {
@@ -277,11 +270,7 @@ type InsertSellerResponseVersionParams struct {
 	Version             int32
 	ResponseType        string
 	SpecNote            string
-	UnitBasisQuantity   pgtype.Numeric
-	UnitBasisUnit       string
-	OfferedQuantity     pgtype.Numeric
-	OfferedQuantityUnit string
-	ConversionBasis     string
+	OfferedQuantity     int32
 	Currency            string
 	GoodsAmount         int64
 	ShippingAmount      int64
@@ -305,11 +294,7 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 		arg.Version,
 		arg.ResponseType,
 		arg.SpecNote,
-		arg.UnitBasisQuantity,
-		arg.UnitBasisUnit,
 		arg.OfferedQuantity,
-		arg.OfferedQuantityUnit,
-		arg.ConversionBasis,
 		arg.Currency,
 		arg.GoodsAmount,
 		arg.ShippingAmount,
@@ -332,11 +317,7 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 		&i.Version,
 		&i.ResponseType,
 		&i.SpecNote,
-		&i.UnitBasisQuantity,
-		&i.UnitBasisUnit,
 		&i.OfferedQuantity,
-		&i.OfferedQuantityUnit,
-		&i.ConversionBasis,
 		&i.Currency,
 		&i.GoodsAmount,
 		&i.ShippingAmount,
@@ -381,7 +362,7 @@ func (q *Queries) ListActiveAcceptanceRequests(ctx context.Context, requestIds [
 }
 
 const listActiveRevisions = `-- name: ListActiveRevisions :many
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions WHERE request_id = ANY($1::uuid[]) AND status = 'ACTIVE'
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, spec, created_at FROM procurement.request_revisions WHERE request_id = ANY($1::uuid[]) AND status = 'ACTIVE'
 `
 
 func (q *Queries) ListActiveRevisions(ctx context.Context, requestIds []uuid.UUID) ([]ProcurementRequestRevision, error) {
@@ -405,14 +386,13 @@ func (q *Queries) ListActiveRevisions(ctx context.Context, requestIds []uuid.UUI
 			&i.ItemResolutionCategoryID,
 			&i.Quantity,
 			&i.Unit,
-			&i.Packaging,
 			&i.BudgetPerUnit,
 			&i.Currency,
 			&i.RegionCode,
 			&i.AdministrativeArea,
 			&i.Locality,
 			&i.DeliveryDate,
-			&i.ExactMatchRequired,
+			&i.Spec,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -450,7 +430,7 @@ func (q *Queries) ListDeletedConversationRequests(ctx context.Context, requestId
 }
 
 const listSellerPublicationViews = `-- name: ListSellerPublicationViews :many
-SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.packaging, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.exact_match_required, rev.created_at
+SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.created_at
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -515,6 +495,7 @@ func (q *Queries) ListSellerPublicationViews(ctx context.Context, arg ListSeller
 			&i.ProcurementRfqPublicationApproval.BuyerNote,
 			&i.ProcurementRfqPublicationApproval.CandidateSetID,
 			&i.ProcurementRfqPublicationApproval.ResponseDeadline,
+			&i.ProcurementRfqPublicationApproval.ExactMatchRequired,
 			&i.ProcurementRfqPublicationApproval.State,
 			&i.ProcurementRfqPublicationApproval.SchemaVersion,
 			&i.ProcurementRfqPublicationApproval.ClientRequestID,
@@ -533,14 +514,13 @@ func (q *Queries) ListSellerPublicationViews(ctx context.Context, arg ListSeller
 			&i.ProcurementRequestRevision.ItemResolutionCategoryID,
 			&i.ProcurementRequestRevision.Quantity,
 			&i.ProcurementRequestRevision.Unit,
-			&i.ProcurementRequestRevision.Packaging,
 			&i.ProcurementRequestRevision.BudgetPerUnit,
 			&i.ProcurementRequestRevision.Currency,
 			&i.ProcurementRequestRevision.RegionCode,
 			&i.ProcurementRequestRevision.AdministrativeArea,
 			&i.ProcurementRequestRevision.Locality,
 			&i.ProcurementRequestRevision.DeliveryDate,
-			&i.ProcurementRequestRevision.ExactMatchRequired,
+			&i.ProcurementRequestRevision.Spec,
 			&i.ProcurementRequestRevision.CreatedAt,
 		); err != nil {
 			return nil, err

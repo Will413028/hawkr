@@ -27,11 +27,10 @@ const FACT_GLYPH_BY_SLOT: Record<string, AppIconName> = {
 	item_resolution: "leaf",
 	quantity: "cubes",
 	unit: "scan",
-	packaging: "box",
+	spec: "box",
 	budget_per_unit: "tag",
 	delivery_address: "location",
 	delivery_date: "calendar",
-	exact_match_required: "shield",
 };
 
 function factGlyph(key: string): AppIconName {

@@ -14,7 +14,7 @@ const (
 	PromptDeliveryAddress Prompt = "DELIVERY_ADDRESS"
 	PromptQuantity        Prompt = "QUANTITY"
 	PromptUnit            Prompt = "UNIT"
-	PromptPackaging       Prompt = "PACKAGING"
+	PromptSpec            Prompt = "SPEC"
 	PromptBudgetPerUnit   Prompt = "BUDGET_PER_UNIT"
 	PromptDeliveryDate    Prompt = "DELIVERY_DATE"
 
@@ -55,11 +55,10 @@ type Question struct {
 const MaxConsecutiveOptionalQuestions = 3
 
 var optionalSlotOrder = []model.SlotKey{
-	slots.Quantity, slots.DeliveryDate, slots.Packaging, slots.BudgetPerUnit,
+	slots.DeliveryDate, slots.Spec, slots.BudgetPerUnit,
 }
 
 var quoteRequiredOptional = map[model.SlotKey]bool{
-	slots.Quantity:     true,
 	slots.DeliveryDate: true,
 }
 
@@ -68,16 +67,20 @@ var prompts = map[model.SlotKey]Prompt{
 	slots.DeliveryAddress: PromptDeliveryAddress,
 	slots.Quantity:        PromptQuantity,
 	slots.Unit:            PromptUnit,
-	slots.Packaging:       PromptPackaging,
+	slots.Spec:            PromptSpec,
 	slots.BudgetPerUnit:   PromptBudgetPerUnit,
 	slots.DeliveryDate:    PromptDeliveryDate,
 }
 
 var (
 	unitOptions = []Option{
-		{ID: "unit-kg", Value: "KG", Kind: OptionUnit},
-		{ID: "unit-catty", Value: "CATTY", Kind: OptionUnit},
-		{ID: "unit-gram", Value: "GRAM", Kind: OptionUnit},
+		{ID: "unit-piece", Value: "PIECE", Kind: OptionUnit},
+		{ID: "unit-set", Value: "SET", Kind: OptionUnit},
+		{ID: "unit-box", Value: "BOX", Kind: OptionUnit},
+		{ID: "unit-pack", Value: "PACK", Kind: OptionUnit},
+		{ID: "unit-pair", Value: "PAIR", Kind: OptionUnit},
+		{ID: "unit-kilogram", Value: "KILOGRAM", Kind: OptionUnit},
+		{ID: "unit-meter", Value: "METER", Kind: OptionUnit},
 	}
 )
 
@@ -98,9 +101,6 @@ func PickNext(s slots.Set, missing []model.SlotKey, skipped map[model.SlotKey]bo
 func nextEligibleOptional(s slots.Set, skipped map[model.SlotKey]bool) (model.SlotKey, bool) {
 	for _, k := range optionalSlotOrder {
 		if skipped[k] || filled(s, k) {
-			continue
-		}
-		if k == slots.BudgetPerUnit && s.Unit == nil {
 			continue
 		}
 		return k, true
@@ -156,8 +156,8 @@ func filled(s slots.Set, key model.SlotKey) bool {
 		return s.Quantity != nil && s.Unit != nil
 	case slots.Unit:
 		return s.Unit != nil
-	case slots.Packaging:
-		return s.Packaging != nil
+	case slots.Spec:
+		return s.Spec != nil
 	case slots.BudgetPerUnit:
 		return s.BudgetPerUnit != nil
 	case slots.DeliveryDate:

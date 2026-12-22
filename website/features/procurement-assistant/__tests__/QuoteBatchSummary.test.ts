@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -20,9 +21,9 @@ import type { RfqDealTruthCounts } from "../useRfqRuntimeSnapshot";
 afterEach(cleanup);
 
 const slots: ProcurementSlots = {
-	item: "蘋果",
+	item: "帆布袋",
 	quantity: 100,
-	unit: "公斤",
+	unit: Unit.PIECE,
 	deliveryArea: {
 		regionCode: "TW",
 		administrativeArea: "63000",
@@ -115,7 +116,7 @@ describe("① 詢價快照", () => {
 		mount();
 		expect(
 			screen.getByText(
-				"供應商回價時須提交實際品相、驗收條件、計價單位、商品／運費／稅額／總額與有效期限。",
+				"供應商回價時須提交實際品相、驗收條件、商品／運費／稅額／總額與有效期限。",
 			),
 		).toBeTruthy();
 	});
@@ -137,8 +138,6 @@ describe("① 詢價快照", () => {
 			buyerRequestedRange: {
 				lowerBoundAmount: "58",
 				upperBoundAmount: "70",
-				basisQuantity: "1",
-				basisUnit: "公斤",
 			},
 		});
 		const row = screen.getByText("希望詢價").parentElement as HTMLElement;
@@ -172,16 +171,16 @@ describe("① 詢價快照", () => {
 	it("標題那句的邀請筆數來自 recipientCount，數量來自 slots", () => {
 		mount({ publication: publicationWith({ recipientCount: 5 }) });
 		expect(
-			screen.getByText("已建立 1 組詢價・5 筆邀請（100 公斤）"),
+			screen.getByText("已建立 1 組詢價・5 筆邀請（100 件）"),
 		).toBeTruthy();
 	});
 
 	it("數量與配送都來自 slots；缺席就整列不顯示", () => {
-		mount({ slots: { item: "蘋果" } });
+		mount({ slots: { item: "帆布袋" } });
 		expect(screen.queryByText("數量")).toBeNull();
 		expect(screen.queryByText("配送")).toBeNull();
 		const item = screen.getByText("品項").parentElement as HTMLElement;
-		expect(item.textContent).toContain("蘋果");
+		expect(item.textContent).toContain("帆布袋");
 	});
 
 	it("沒有「截止」那一列，也不拿交期頂替", () => {

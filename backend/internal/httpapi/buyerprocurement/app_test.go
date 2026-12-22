@@ -166,7 +166,7 @@ func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAp
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := NewApp(m, buyerLookup{}, cardStub{}, images, slog.New(slog.DiscardHandler))
+	app := NewApp(m, buyerLookup{}, cardStub{}, images, "pk_test_quote", slog.New(slog.DiscardHandler))
 	path, h := procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -644,7 +644,7 @@ func TestSubmitAnswerAndRewindPassTheCallerAndReturnTheStoredTurnResult(t *testi
 	m := &fakeModule{}
 	c := setup(t, m)
 	res, err := c.SubmitAnswer(t.Context(), as(connect.NewRequest(&pb.SubmitAnswerRequest{
-		RequestId: goodID, SlotKey: pb.SlotKey_SLOT_KEY_QUANTITY, FreeText: "20", UnitOptionId: "unit-kg", ExpectedRevisionId: goodID, ClientRequestId: goodID,
+		RequestId: goodID, SlotKey: pb.SlotKey_SLOT_KEY_QUANTITY, FreeText: "20", UnitOptionId: "unit-box", ExpectedRevisionId: goodID, ClientRequestId: goodID,
 	}), accountID))
 	if err != nil {
 		t.Fatal(err)
@@ -653,7 +653,7 @@ func TestSubmitAnswerAndRewindPassTheCallerAndReturnTheStoredTurnResult(t *testi
 	if r.GetReply() != "好的" || r.GetSlots().GetItem() != "蘋果" || r.GetQuestion().GetSlotKey() != pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS {
 		t.Fatalf("結果 = %v", r)
 	}
-	if len(m.answers) != 1 || m.answers[0].BuyerID != buyerID || m.answers[0].Slot != "QUANTITY" || m.answers[0].FreeText != "20" || m.answers[0].UnitOptionID != "unit-kg" || m.answers[0].ExpectedRevisionID.String() != goodID {
+	if len(m.answers) != 1 || m.answers[0].BuyerID != buyerID || m.answers[0].Slot != "QUANTITY" || m.answers[0].FreeText != "20" || m.answers[0].UnitOptionID != "unit-box" || m.answers[0].ExpectedRevisionID.String() != goodID {
 		t.Fatalf("模組收到 %+v", m.answers)
 	}
 	rw, err := c.Rewind(t.Context(), as(connect.NewRequest(&pb.RewindRequest{RequestId: goodID, SlotKey: pb.SlotKey_SLOT_KEY_UNIT, ExpectedRevisionId: goodID, ClientRequestId: goodID}), accountID))

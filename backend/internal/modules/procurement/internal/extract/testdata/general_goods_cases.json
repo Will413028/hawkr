@@ -1,0 +1,13 @@
+[
+  {"message": "想買 50 個米白色帆布袋，40×35 公分", "item": "帆布袋", "specContains": ["米白", "40", "35"], "quantity": 50, "unit": "PIECE"},
+  {"message": "需要 3 箱 Double A A4 影印紙 80 磅", "item": "影印紙", "specContains": ["Double A", "A4", "80"], "quantity": 3, "unit": "BOX"},
+  {"message": "幫我找 Logitech MX Master 3S 滑鼠 10 組", "item": "滑鼠", "specContains": ["MX Master 3S"], "quantity": 10, "unit": "SET"},
+  {"message": "要黑色 L 號的素面棉質 T 恤 200 件", "item": "T 恤", "specContains": ["黑", "L", "棉"], "quantity": 200, "unit": "PIECE"},
+  {"message": "運動襪 30 雙，白色中筒", "item": "運動襪", "specContains": ["白", "中筒"], "quantity": 30, "unit": "PAIR"},
+  {"message": "原子筆 5 打，藍色 0.5", "item": "原子筆", "specContains": ["藍", "0.5"], "quantity": 5, "unit": "打", "unitUnlisted": true},
+  {"message": "鋁擠型 2020 規格要 12.5 公尺", "item": "鋁擠型", "specContains": ["2020"], "fractionalQuantity": true, "unit": "METER"},
+  {"message": "咖啡豆 2.5 公斤，衣索比亞淺焙", "item": "咖啡豆", "specContains": ["衣索比亞", "淺焙"], "fractionalQuantity": true, "unit": "KILOGRAM"},
+  {"message": "想要 80 個 500ml 不鏽鋼保溫瓶，霧面黑", "item": "保溫瓶", "specContains": ["500", "黑"], "quantity": 80, "unit": "PIECE"},
+  {"message": "公司要採購人體工學椅 15", "item": "人體工學椅", "quantity": 15, "unit": ""},
+  {"message": "衛生紙 6 包", "item": "衛生紙", "quantity": 6, "unit": "PACK"}
+]

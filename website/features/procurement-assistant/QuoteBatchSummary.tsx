@@ -4,6 +4,7 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
 import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/date/taipei";
+import { useUiText } from "@/lib/i18n/ui-text";
 import styles from "@/styles/features/procurement-assistant/quote-batch-summary.module.css";
 import {
 	type BuyerQuoteAcceptanceResponse,
@@ -15,6 +16,7 @@ import {
 	type RfqProgressStep,
 } from "./runtime-snapshot-contract";
 import { deliveryAreaText } from "./session-logic";
+import { unitLabel } from "./unit-label";
 import type { ProcurementSlots, PublishedRfqPublication } from "./types";
 import type { RfqDealTruthCounts } from "./useRfqRuntimeSnapshot";
 
@@ -65,6 +67,7 @@ export default function QuoteBatchSummary({
 	onViewSnapshot,
 	onCompareQuotes,
 }: QuoteBatchSummaryProps) {
+	const ut = useUiText();
 	const steps = React.useMemo(
 		() =>
 			deriveRfqProgress({
@@ -78,7 +81,7 @@ export default function QuoteBatchSummary({
 	const itemText = slots?.itemResolution?.displayValue || slots?.item || "";
 	const quantityText = [
 		slots?.quantity === undefined ? "" : String(slots.quantity),
-		slots?.unit ?? "",
+		unitLabel(ut, slots?.unit),
 	]
 		.filter(Boolean)
 		.join(" ");
@@ -91,7 +94,7 @@ export default function QuoteBatchSummary({
 	const rangeText = buyerRequestedRange
 		? `${formatTwdAmount(buyerRequestedRange.lowerBoundAmount)}–${formatTwdAmount(
 				buyerRequestedRange.upperBoundAmount,
-			)} / ${buyerRequestedRange.basisQuantity} ${buyerRequestedRange.basisUnit}`
+			)}${slots?.unit ? ` / ${unitLabel(ut, slots.unit)}` : ""}`
 		: "";
 	const inviteHeadline = publication
 		? `已建立 1 組詢價・${publication.recipientCount} 筆邀請${
@@ -150,7 +153,7 @@ export default function QuoteBatchSummary({
 							<AppIcon name="info" size={17} aria-hidden="true" />
 							<span>
 								{
-									"供應商回價時須提交實際品相、驗收條件、計價單位、商品／運費／稅額／總額與有效期限。"
+									"供應商回價時須提交實際品相、驗收條件、商品／運費／稅額／總額與有效期限。"
 								}
 							</span>
 						</p>

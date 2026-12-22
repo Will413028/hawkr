@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { validateFreeTextAnswer } from "../features/procurement-assistant/answer-validation";
 
 test("一般文字 slot 接受自然語答案，但保留 200 字上限", () => {
-	assert.equal(validateFreeTextAnswer("item", "珍珠芭樂"), null);
+	assert.equal(validateFreeTextAnswer("item", "帆布托特包"), null);
 	assert.match(validateFreeTextAnswer("item", "果".repeat(201)) ?? "", /200/);
 });
 

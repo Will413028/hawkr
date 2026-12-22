@@ -66,12 +66,12 @@ func newTest(f *fakeLLM, shape Shape) *Extractor {
 func strPtr(s string) *string { return &s }
 
 func TestSchemaShapeParsesJSONAndIgnoresResolution(t *testing.T) {
-	f := &fakeLLM{steps: []step{text(`{"item":"小白菜","quantity":50,"unit":"KG","delivery_city":"桃園","delivery_date":"2026-12-01","item_resolution":{"kind":"CATEGORY_CONFIRMED","label":"x"}}`)}}
-	p, err := newTest(f, ShapeSchema).Extract(context.Background(), "我要50公斤小白菜送桃園", slots.Set{})
+	f := &fakeLLM{steps: []step{text(`{"item":"帆布袋","quantity":50,"unit":"BOX","spec":"米白","delivery_city":"桃園","delivery_date":"2026-12-01","item_resolution":{"kind":"CATEGORY_CONFIRMED","label":"x"}}`)}}
+	p, err := newTest(f, ShapeSchema).Extract(context.Background(), "我要50箱米白帆布袋送桃園", slots.Set{})
 	if err != nil {
 		t.Fatalf("Extract：%v", err)
 	}
-	if p.Item == nil || *p.Item != "小白菜" || p.Quantity == nil || *p.Quantity != 50 || p.Unit == nil || *p.Unit != "KG" || p.DeliveryDate == nil || *p.DeliveryDate != "2026-12-01" || p.Destination != nil {
+	if p.Item == nil || *p.Item != "帆布袋" || p.Quantity == nil || *p.Quantity != 50 || p.Unit == nil || *p.Unit != "BOX" || p.Spec == nil || *p.Spec != "米白" || p.FractionalQuantity || p.DeliveryDate == nil || *p.DeliveryDate != "2026-12-01" || p.Destination != nil {
 		t.Errorf("patch = %+v", p)
 	}
 	if p.Resolution != nil {
@@ -84,12 +84,12 @@ func TestSchemaShapeParsesJSONAndIgnoresResolution(t *testing.T) {
 }
 
 func TestToolCallShapeForcesTheToolAndParsesArgs(t *testing.T) {
-	f := &fakeLLM{steps: []step{toolCall(map[string]any{"item": "高麗菜", "budget_per_unit": 30, "exact_match_required": false})}}
-	p, err := newTest(f, ShapeToolCall).Extract(context.Background(), "高麗菜 一斤30", slots.Set{})
+	f := &fakeLLM{steps: []step{toolCall(map[string]any{"item": "抱枕", "budget_per_unit": 30, "spec": "紅色"})}}
+	p, err := newTest(f, ShapeToolCall).Extract(context.Background(), "抱枕紋抱枕 紅色 一個30", slots.Set{})
 	if err != nil {
 		t.Fatalf("Extract：%v", err)
 	}
-	if p.Item == nil || *p.Item != "高麗菜" || p.BudgetPerUnit == nil || *p.BudgetPerUnit != 30 || p.ExactMatchRequired == nil || *p.ExactMatchRequired {
+	if p.Item == nil || *p.Item != "抱枕" || p.BudgetPerUnit == nil || *p.BudgetPerUnit != 30 || p.Spec == nil || *p.Spec != "紅色" {
 		t.Errorf("patch = %+v", p)
 	}
 	cfg := f.reqs[0].Config
@@ -98,9 +98,33 @@ func TestToolCallShapeForcesTheToolAndParsesArgs(t *testing.T) {
 	}
 }
 
+func TestDecimalQuantityIsReportedNotRounded(t *testing.T) {
+	for _, raw := range []string{"12.5", "0.5", "2.0001"} {
+		f := &fakeLLM{steps: []step{text(`{"item":"鋁擠型","quantity":` + raw + `,"unit":"METER"}`)}}
+		p, err := newTest(f, ShapeSchema).Extract(context.Background(), "鋁擠型", slots.Set{})
+		if err != nil {
+			t.Fatalf("Extract：%v", err)
+		}
+		if !p.FractionalQuantity || p.Quantity != nil {
+			t.Errorf("%s：quantity = %v、fractional = %v", raw, p.Quantity, p.FractionalQuantity)
+		}
+	}
+}
+
+func TestUnlistedUnitIsPassedThroughForTheQuestionCard(t *testing.T) {
+	f := &fakeLLM{steps: []step{text(`{"item":"原子筆","quantity":5,"unit":"打"}`)}}
+	p, err := newTest(f, ShapeSchema).Extract(context.Background(), "原子筆 5 打", slots.Set{})
+	if err != nil {
+		t.Fatalf("Extract：%v", err)
+	}
+	if p.Unit == nil || *p.Unit != "打" || p.Quantity == nil || *p.Quantity != 5 {
+		t.Errorf("patch = %+v", p)
+	}
+}
+
 func TestModelInputAndSchemaNeverCarryTheDeliveryAddress(t *testing.T) {
 	f := &fakeLLM{steps: []step{text(`{}`)}}
-	known := slots.Set{Item: strPtr("小白菜"), Destination: &slots.Destination{
+	known := slots.Set{Item: strPtr("帆布袋"), Destination: &slots.Destination{
 		RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}}
 	if _, err := newTest(f, ShapeSchema).Extract(context.Background(), "再加一箱", known); err != nil {
 		t.Fatalf("Extract：%v", err)
@@ -118,7 +142,7 @@ func TestModelInputAndSchemaNeverCarryTheDeliveryAddress(t *testing.T) {
 			t.Errorf("模型輸入含有 %q：%s", leaked, sent)
 		}
 	}
-	if !strings.Contains(string(sent), "小白菜") {
+	if !strings.Contains(string(sent), "帆布袋") {
 		t.Errorf("已知需求沒有進模型輸入：%s", sent)
 	}
 }
@@ -233,7 +257,7 @@ func TestParentCancellationIsReturnedAsIsWithoutRetry(t *testing.T) {
 func TestMessageIsTruncatedAtTheRuneLimitAndKnownSlotsAreSent(t *testing.T) {
 	f := &fakeLLM{steps: []step{text(`{}`)}}
 	long := strings.Repeat("菜", MaxMessageRunes+500)
-	known := slots.Set{Item: strPtr("小白菜")}
+	known := slots.Set{Item: strPtr("帆布袋")}
 	if _, err := newTest(f, ShapeSchema).Extract(context.Background(), long, known); err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +265,7 @@ func TestMessageIsTruncatedAtTheRuneLimitAndKnownSlotsAreSent(t *testing.T) {
 	if got := strings.Count(sent, "菜"); got != MaxMessageRunes+1 {
 		t.Errorf("「菜」共 %d 個，要 %d 個（截斷後的訊息加已知需求裡的 1 個）", got, MaxMessageRunes+1)
 	}
-	if !strings.Contains(sent, `"item":"小白菜"`) {
+	if !strings.Contains(sent, `"item":"帆布袋"`) {
 		t.Errorf("prompt 沒帶已知需求：%s", sent)
 	}
 }

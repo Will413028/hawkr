@@ -89,8 +89,8 @@ func pendingQuestion(ctx context.Context, q *store.Queries, buyerID int64, reque
 
 func slotsOf(s slots.Set) model.RequirementSlots {
 	out := model.RequirementSlots{
-		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit, BudgetCurrency: s.BudgetCurrency,
-		DeliveryDate: s.DeliveryDate, ExactMatchRequired: s.ExactMatchRequired,
+		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Spec: s.Spec, BudgetPerUnit: s.BudgetPerUnit, BudgetCurrency: s.BudgetCurrency,
+		DeliveryDate: s.DeliveryDate,
 	}
 	if s.Destination != nil {
 		out.DeliveryArea = &model.DeliveryArea{RegionCode: s.Destination.RegionCode, AdministrativeArea: s.Destination.AdministrativeArea, Locality: s.Destination.Locality}

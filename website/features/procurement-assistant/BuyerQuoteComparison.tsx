@@ -12,14 +12,15 @@ import {
 	type BuyerQuoteFailure,
 	type BuyerQuoteResult,
 	formatTwdAmount,
-	hasComparableUnitBasis,
 	isAcceptableQuote,
 	type QuoteShortlistTarget,
 	quoteAcceptabilityLabel,
+	roundedUnitPrice,
 	SELLER_QUOTE_RESPONSE_TYPE_LABEL,
 	shortVersionLabel,
 	TAX_INCLUSION_BASIS_LABEL,
 } from "./buyer-quote-contract";
+import { unitLabel } from "./unit-label";
 
 export interface BuyerQuoteComparisonProps {
 	responses: readonly BuyerFacingSellerResponse[];
@@ -62,19 +63,32 @@ function useHandlingDaysText(): (handlingDays: string) => string {
 			: t("quoteHandlingDaysValue", { days: Number(handlingDays) });
 }
 
-function unitBasisText(response: BuyerFacingSellerResponse): string {
-	const { unitBasis } = response.quote;
-	return `每 ${unitBasis.quantity} ${unitBasis.unit}`;
-}
-
-function offeredQuantityText(response: BuyerFacingSellerResponse): string {
-	return `${response.quote.offeredQuantity} ${response.quote.offeredQuantityUnit}`;
+function useQuantityTexts() {
+	const t = useTranslations("procurementAssistant");
+	const ut = useUiText();
+	return {
+		unitPrice: (response: BuyerFacingSellerResponse) => {
+			const price = roundedUnitPrice(
+				response.quote.goodsAmount,
+				response.quote.offeredQuantity,
+			);
+			return price
+				? t("quoteUnitPrice", {
+						price: formatTwdAmount(price),
+						unit: unitLabel(ut, response.unit),
+					})
+				: NOT_PROVIDED;
+		},
+		offeredQuantity: (response: BuyerFacingSellerResponse) =>
+			`${response.quote.offeredQuantity} ${unitLabel(ut, response.unit)}`,
+	};
 }
 
 function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 	const { quote, seller } = response;
 	const t = useTranslations("procurementAssistant");
 	const handlingDaysText = useHandlingDaysText();
+	const texts = useQuantityTexts();
 	return (
 		<dl className={styles.detail}>
 			<div>
@@ -94,17 +108,12 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 				<dd>{quote.specNote || "無"}</dd>
 			</div>
 			<div>
-				<dt>計價基準</dt>
-				<dd>{unitBasisText(response)}</dd>
+				<dt>{t("quoteUnitPriceLabel")}</dt>
+				<dd>{texts.unitPrice(response)}</dd>
 			</div>
 			<div>
 				<dt>供貨量</dt>
-				<dd>{offeredQuantityText(response)}</dd>
-			</div>
-			<div>
-				<dt>換算依據</dt>
-
-				<dd>{quote.conversionBasis || "賣家未提供換算依據"}</dd>
+				<dd>{texts.offeredQuantity(response)}</dd>
 			</div>
 			<div>
 				<dt>貨款</dt>
@@ -167,7 +176,7 @@ export default function BuyerQuoteComparison({
 	const [pendingShortlist, setPendingShortlist] = React.useState<string | null>(
 		null,
 	);
-	const comparable = hasComparableUnitBasis(responses);
+	const texts = useQuantityTexts();
 
 	const toggleShortlist = React.useCallback(
 		async (response: BuyerFacingSellerResponse) => {
@@ -195,20 +204,6 @@ export default function BuyerQuoteComparison({
 				</p>
 			</header>
 
-			{responses.length > 1 && !comparable ? (
-				<div className={styles.notice} data-tone="info">
-					<AppIcon name="info" size={18} aria-hidden="true" />
-					<div>
-						<strong>各家的計價基準不同，單價不可直接相比</strong>
-						<p>
-							{
-								"請先看每一列的計價基準、供貨量單位與換算依據，再判斷金額代表的是不是同一件事。"
-							}
-						</p>
-					</div>
-				</div>
-			) : null}
-
 			{shortlistError ? (
 				<div className={styles.notice} data-tone="warning" role="alert">
 					<AppIcon name="warning" size={18} aria-hidden="true" />
@@ -234,7 +229,7 @@ export default function BuyerQuoteComparison({
 						<thead>
 							<tr>
 								<th scope="col">賣家與版本</th>
-								<th scope="col">計價基準</th>
+								<th scope="col">{t("quoteUnitPriceLabel")}</th>
 								<th scope="col">供貨量</th>
 								<th scope="col">總額</th>
 								<th scope="col">{t("quoteHandlingDays")}</th>
@@ -265,9 +260,11 @@ export default function BuyerQuoteComparison({
 													</span>
 												) : null}
 											</td>
-											<td data-label="計價基準">{unitBasisText(response)}</td>
+											<td data-label={t("quoteUnitPriceLabel")}>
+												{texts.unitPrice(response)}
+											</td>
 											<td data-label="供貨量">
-												{offeredQuantityText(response)}
+												{texts.offeredQuantity(response)}
 											</td>
 											<td data-label="總額">
 												<strong>

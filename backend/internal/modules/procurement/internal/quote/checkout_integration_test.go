@@ -1,0 +1,101 @@
+//go:build integration
+
+package quote_test
+
+import (
+	"testing"
+	"time"
+
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+func (f *fixture) checkoutIn(response uuid.UUID, version int32) quote.CheckoutInput {
+	return quote.CheckoutInput{BuyerID: f.buyer, RequestID: f.request, ResponseID: response, ExpectedVersion: version}
+}
+
+func TestPreviewCheckoutShowsTheQuoteThatAcceptWouldOrder(t *testing.T) {
+	f := newFixture(t)
+	r := f.respond(f.publication, 11, version{goods: 400, quantity: 3})
+	c, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
+	must(t, err)
+	if c.Acceptability != model.AcceptabilityAcceptable || c.StoreID != 11 || c.Item != "帆布袋" || c.Quantity != 3 || c.Unit != "PIECE" ||
+		c.GoodsAmount != 400 || c.ShippingAmount != 10 || c.TaxAmount != 5 || c.TotalAmount != 415 || c.HandlingDays != 3 || c.Version != 1 ||
+		c.SellerFacingHash != f.hash || c.DeliveryArea.Locality != "63000020" || !c.ValidUntil.Equal(start.Add(72*time.Hour)) {
+		t.Fatalf("預覽 = %+v", c)
+	}
+	f.noAcceptance()
+	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
+	must(t, err)
+	if a.AcceptedDealPrice != c.TotalAmount {
+		t.Fatalf("接受價 %d 要等於預覽總額 %d", a.AcceptedDealPrice, c.TotalAmount)
+	}
+}
+
+func TestPreviewCheckoutAgreesWithAcceptWhenTheQuoteCannotBeAccepted(t *testing.T) {
+	for name, c := range map[string]struct {
+		arrange       func(*fixture, uuid.UUID)
+		acceptability string
+		refused       func(*testing.T, error)
+	}{
+		"過期": {
+			func(f *fixture, _ uuid.UUID) { f.now = start.Add(96 * time.Hour) }, model.AcceptabilityExpired,
+			func(t *testing.T, err error) { _ = wantPrecondition(t, err, apperr.ReasonRfqResponseExpired) },
+		},
+		"撤回": {
+			func(f *fixture, r uuid.UUID) {
+				f.exec(`UPDATE procurement.seller_responses SET withdrawn_version = 1, withdrawn_at = $2 WHERE id = $1`, r, start)
+			}, model.AcceptabilityWithdrawn,
+			func(t *testing.T, err error) { wantConflict(t, err, quote.TargetSellerResponse) },
+		},
+		"有新版本": {
+			func(f *fixture, r uuid.UUID) {
+				f.exec(`UPDATE procurement.seller_responses SET latest_version = 2 WHERE id = $1`, r)
+			}, model.AcceptabilitySuperseded,
+			func(t *testing.T, err error) { wantConflict(t, err, quote.TargetSellerResponse) },
+		},
+		"規格改了": {
+			func(f *fixture, _ uuid.UUID) {
+				f.revise(func(p *store.InsertRevisionParams) { p.Spec = ptr("黑色") })
+			}, model.AcceptabilityRequestChanged,
+			func(t *testing.T, err error) { wantConflict(t, err, quote.TargetPublication) },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			r := f.respond(f.publication, 11, version{goods: 400})
+			c.arrange(f, r)
+			preview, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
+			must(t, err)
+			if preview.Acceptability != c.acceptability || preview.TotalAmount != 415 {
+				t.Fatalf("不能接受時仍回內容與原因：%+v", preview)
+			}
+			_, err = f.service().Accept(t.Context(), f.acceptIn(r, 1))
+			c.refused(t, err)
+			f.noAcceptance()
+		})
+	}
+}
+
+func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
+	f := newFixture(t)
+	r := f.respond(f.publication, 11, version{goods: 400})
+	foreign := f.checkoutIn(r, 1)
+	foreign.BuyerID++
+	_, err := f.service().PreviewCheckout(t.Context(), foreign)
+	wantKind(t, err, apperr.KindNotFound)
+	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(uuid.NewV7(), 1))
+	wantKind(t, err, apperr.KindNotFound)
+	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 2))
+	wantKind(t, err, apperr.KindNotFound)
+
+	f.exec(`UPDATE procurement.conversations SET deleted_at = $1 WHERE request_id = $2`, start, f.request)
+	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
+	wantKind(t, err, apperr.KindNotFound)
+	_, err = f.service().Accept(t.Context(), f.acceptIn(r, 1))
+	wantKind(t, err, apperr.KindNotFound)
+}

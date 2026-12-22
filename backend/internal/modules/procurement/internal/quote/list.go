@@ -116,9 +116,9 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 		if err != nil {
 			return err
 		}
-		basisQty, basisUnit := int32(0), ""
+		unit := ""
 		if rev.Unit != nil {
-			basisQty, basisUnit = rfq.Basis(*rev.Unit)
+			unit = *rev.Unit
 		}
 		_, liveErr := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &buyer})
 		if liveErr != nil && !errors.Is(liveErr, pgx.ErrNoRows) {
@@ -135,18 +135,15 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 		now := s.Now()
 		for _, r := range rows {
 			v, resp := r.ProcurementSellerResponseVersion, r.ProcurementSellerResponse
-			qt, err := QuoteOf(v)
-			if err != nil {
-				return err
-			}
+			qt := QuoteOf(v)
 			hash, err := PayloadHash(qt)
 			if err != nil {
 				return err
 			}
 			status := VersionStatus(v.Version, resp.LatestVersion, resp.WithdrawnVersion, v.ValidUntil, now)
 			out.Responses = append(out.Responses, model.BuyerSellerResponse{
-				ID: resp.ID, Version: v.Version, Status: status, PayloadHash: hash, SubmittedAt: v.SubmittedAt, StoreID: resp.StoreID, Quote: qt,
-				OutsideBuyerRequestedRange: OutsideRange(approval.RangeLowerAmount, approval.RangeUpperAmount, basisQty, basisUnit, v),
+				ID: resp.ID, Version: v.Version, Status: status, PayloadHash: hash, SubmittedAt: v.SubmittedAt, StoreID: resp.StoreID, Quote: qt, Unit: unit,
+				OutsideBuyerRequestedRange: OutsideRange(approval.RangeLowerAmount, approval.RangeUpperAmount, v),
 				Shortlisted:                r.Shortlisted,
 				Acceptability:              Acceptability(status, changed, resp.WriteClosedAt != nil, liveErr == nil),
 			})

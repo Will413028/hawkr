@@ -19,6 +19,7 @@ export interface RfqPublicationPreviewCommand {
 		upperBoundAmount: string;
 	};
 	buyerNote: string;
+	exactMatchRequired: boolean;
 	candidateSetId: string;
 
 	selectedCandidateIds: string[];

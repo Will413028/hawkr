@@ -109,8 +109,8 @@ func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 		t.Errorf("runs：%+v", s.Runs)
 	}
 	want, err := rfqhash.SellerFacing(rfqhash.SellerFacingInput{
-		SchemaVersion: rfqhash.SchemaV2, Item: "外套", Quantity: ptr(int32(3)), Unit: ptr("件"), DeliveryArea: rfqhash.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: ptr(epoch.Format(time.DateOnly)),
-		ResponseDeadline: ptr(epoch.AddDate(0, 0, 30).Format(time.DateOnly)), BuyerNote: "請盡快", Range: rfqhash.SellerRange{BasisQuantity: 1, BasisUnit: "件", Currency: "TWD", LowerBoundAmount: 400, UpperBoundAmount: 600},
+		SchemaVersion: rfqhash.SchemaV3, Item: "外套", Quantity: ptr(int32(3)), Unit: ptr("PIECE"), DeliveryArea: rfqhash.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: ptr(epoch.Format(time.DateOnly)),
+		ResponseDeadline: ptr(epoch.AddDate(0, 0, 30).Format(time.DateOnly)), BuyerNote: "請盡快", Range: rfqhash.SellerRange{Currency: "TWD", LowerBoundAmount: 400, UpperBoundAmount: 600},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -154,8 +154,8 @@ func TestGetSnapshotListsTheMissingRequiredSlotsAndHasNoPublicationOrInterruptYe
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(s.MissingRequired, []model.SlotKey{"DELIVERY_ADDRESS", "UNIT"}) {
-		t.Errorf("MissingRequired = %v，要 [DELIVERY_ADDRESS UNIT]", s.MissingRequired)
+	if !slices.Equal(s.MissingRequired, []model.SlotKey{"DELIVERY_ADDRESS", "QUANTITY"}) {
+		t.Errorf("MissingRequired = %v，要 [DELIVERY_ADDRESS QUANTITY]", s.MissingRequired)
 	}
 	if s.PublishedRfq != nil {
 		t.Errorf("還沒發布，PublishedRfq 要是 nil：%+v", s.PublishedRfq)

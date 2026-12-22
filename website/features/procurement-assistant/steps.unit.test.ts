@@ -23,19 +23,19 @@ describe("stepLabel：後端敘述優先，缺席時退回固定短句", () => {
 		expect(
 			stepLabel({
 				code: "VALIDATE_SLOTS",
-				text: "甘藍條件有效，無拒絕欄位。",
-				safeArgs: { item: "甘藍", city: "桃園市" },
+				text: "束口袋條件有效，無拒絕欄位。",
+				safeArgs: { item: "束口袋", city: "桃園市" },
 			}),
-		).toBe("甘藍條件有效，無拒絕欄位。");
+		).toBe("束口袋條件有效，無拒絕欄位。");
 	});
 
 	it("text 缺席時退回既有的動態模板（既有行為不變）", () => {
 		expect(
 			stepLabel({
 				code: "PICK_NEXT_QUESTION",
-				safeArgs: { item: "甘藍" },
+				safeArgs: { item: "束口袋" },
 			}),
-		).toBe("已經抓到【甘藍】，看還缺什麼");
+		).toBe("已經抓到【束口袋】，看還缺什麼");
 	});
 
 	it("text 與 safeArgs 都缺席時退回固定短句，不留空白", () => {
@@ -53,7 +53,7 @@ describe("stepFromProto：text 的取值與清理", () => {
 	const wire = (text: string) => fromWire("VALIDATE_SLOTS", { text });
 
 	it("帶回 text 並去除前後空白", () => {
-		expect(wire("  甘藍條件有效。  ")?.text).toBe("甘藍條件有效。");
+		expect(wire("  束口袋條件有效。  ")?.text).toBe("束口袋條件有效。");
 	});
 
 	it("空字串／全空白視為沒有敘述（讓 stepLabel 走退路，不顯示空行）", () => {
@@ -76,12 +76,12 @@ describe("stepFromProto：text 的取值與清理", () => {
 			label: "伺服器的字",
 			status: StepStatus.WAITING_FOR_INPUT,
 			durationMs: BigInt(125),
-			safeArgs: { item: "高麗菜" },
+			safeArgs: { item: "帆布袋" },
 		});
 		expect(step?.label).toBeUndefined();
 		expect(step?.status).toBe("RUNNING");
 		expect(step?.durationMs).toBe(125);
-		expect(step?.safeArgs).toEqual({ item: "高麗菜" });
+		expect(step?.safeArgs).toEqual({ item: "帆布袋" });
 	});
 });
 
@@ -95,7 +95,7 @@ describe("stepIcon", () => {
 describe("CROP_GATE：新接進 steps[] 的品項分類判定", () => {
 	it("通過白名單，不被 stepFromProto 丟掉", () => {
 		const step = fromWire("CROP_GATE", {
-			text: "品項「高麗菜」的分類判斷已完成。",
+			text: "品項「帆布袋」的分類判斷已完成。",
 		});
 		expect(step?.code).toBe("CROP_GATE");
 	});
@@ -155,11 +155,11 @@ describe("mergeLiveStep", () => {
 		const merged = mergeLiveStep(steps, {
 			code: "UNDERSTAND_INPUT",
 			status: "RUNNING",
-			text: "已讀懂這一輪的珍珠芭樂需求",
+			text: "已讀懂這一輪的帆布托特包需求",
 		});
 
 		expect(merged).not.toBe(steps);
-		expect(stepLabel(merged[0])).toBe("已讀懂這一輪的珍珠芭樂需求");
+		expect(stepLabel(merged[0])).toBe("已讀懂這一輪的帆布托特包需求");
 	});
 
 	it("SUCCEEDED 後的 RUNNING heartbeat 不退回進行中、不清完成內容，且是 no-op", () => {

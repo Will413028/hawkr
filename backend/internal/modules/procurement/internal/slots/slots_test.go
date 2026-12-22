@@ -31,7 +31,7 @@ func TestApplyParity(t *testing.T) {
 	long := strings.Repeat("梨", MaxTextLen+50)
 	truncated := strings.Repeat("梨", MaxTextLen)
 	before80, _ := Set{}.Apply(Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50))}, refNow)
-	beforeKG, _ := Set{}.Apply(Patch{Unit: ptr("KG")}, refNow)
+	beforeSet, _ := Set{}.Apply(Patch{Unit: ptr("SET")}, refNow)
 
 	cases := []struct {
 		name   string
@@ -41,11 +41,11 @@ func TestApplyParity(t *testing.T) {
 		reject []Rejection
 	}{
 		{"accepts valid patch", Set{},
-			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020"), DeliveryDate: ptr("2026-08-20")},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), Destination: dest("63000020"), DeliveryDate: day(2026, 8, 20)},
+			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), Unit: ptr("BOX"), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020"), DeliveryDate: ptr("2026-08-20")},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("BOX"), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), Destination: dest("63000020"), DeliveryDate: day(2026, 8, 20)},
 			nil},
 		{"drops invalid fields, keeps valid ones", Set{},
-			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(0)), Unit: ptr("箱子"), DeliveryDate: ptr("2026-08-01")},
+			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(0)), Unit: ptr("打"), DeliveryDate: ptr("2026-08-01")},
 			Set{Item: ptr("寶島梨禮盒")},
 			[]Rejection{{Quantity, ReasonQuantityRange}, {Unit, ReasonUnitNotAllowed}, {DeliveryDate, ReasonDatePast}}},
 		{"truncates overlong text by runes", Set{},
@@ -58,7 +58,7 @@ func TestApplyParity(t *testing.T) {
 			[]Rejection{{DeliveryDate, ReasonDateTooFar}}},
 		{"preserves untouched fields", before80,
 			Patch{Quantity: ptr(int64(80))},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(80))},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(80)), Unit: ptr("PIECE")},
 			nil},
 		{"normalizes delivery date with year", Set{},
 			Patch{DeliveryDate: ptr("2026/8/20")},
@@ -69,16 +69,20 @@ func TestApplyParity(t *testing.T) {
 			[]Rejection{{DeliveryDate, ReasonDateMissingYear}}},
 		{"golden request from flow 19", Set{},
 			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020"), DeliveryDate: ptr("8/20")},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), Destination: dest("63000020")},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("PIECE"), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), Destination: dest("63000020")},
 			[]Rejection{{DeliveryDate, ReasonDateMissingYear}}},
-		{"unit outside the closed set is rejected", Set{},
-			Patch{Unit: ptr("BOX")},
+		{"unit outside the closed set is rejected and not defaulted", Set{},
+			Patch{Quantity: ptr(int64(3)), Unit: ptr("打")},
+			Set{Quantity: ptr(int32(3))},
+			[]Rejection{{Unit, ReasonUnitNotAllowed}}},
+		{"an unlisted new unit clears the confirmed one", beforeSet,
+			Patch{Unit: ptr("DOZEN")},
 			Set{},
 			[]Rejection{{Unit, ReasonUnitNotAllowed}}},
-		{"invalid new unit keeps the confirmed one", beforeKG,
-			Patch{Unit: ptr("BOX")},
-			Set{Unit: ptr("KG")},
-			[]Rejection{{Unit, ReasonUnitNotAllowed}}},
+		{"fractional quantity is rejected, not rounded", Set{},
+			Patch{FractionalQuantity: true, Unit: ptr("KILOGRAM")},
+			Set{Unit: ptr("KILOGRAM")},
+			[]Rejection{{Quantity, ReasonQuantityNotInteger}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -106,7 +110,7 @@ func TestApplyBounds(t *testing.T) {
 		{"budget zero", Patch{BudgetPerUnit: ptr(int64(0))}, []Rejection{{BudgetPerUnit, ReasonBudgetRange}}},
 		{"budget at upper bound", Patch{BudgetPerUnit: ptr(int64(MaxBudgetPerUnit))}, nil},
 		{"budget above upper bound", Patch{BudgetPerUnit: ptr(int64(MaxBudgetPerUnit + 1))}, []Rejection{{BudgetPerUnit, ReasonBudgetRange}}},
-		{"unit is trimmed and upper-cased", Patch{Unit: ptr("  kg ")}, nil},
+		{"unit is trimmed and upper-cased", Patch{Unit: ptr("  box ")}, nil},
 		{"empty item is dropped", Patch{Item: ptr("   ")}, []Rejection{{Item, ReasonEmpty}}},
 	}
 	for _, c := range cases {
@@ -117,9 +121,9 @@ func TestApplyBounds(t *testing.T) {
 			}
 		})
 	}
-	got, _ := Set{}.Apply(Patch{Unit: ptr("  kg ")}, refNow)
-	if got.Unit == nil || *got.Unit != "KG" {
-		t.Errorf("unit = %v, want KG", got.Unit)
+	got, _ := Set{}.Apply(Patch{Unit: ptr("  box ")}, refNow)
+	if got.Unit == nil || *got.Unit != "BOX" {
+		t.Errorf("unit = %v, want BOX", got.Unit)
 	}
 }
 
@@ -206,11 +210,11 @@ func TestMissingRequired(t *testing.T) {
 		patch Patch
 		want  []model.SlotKey
 	}{
-		{"nothing filled", Patch{}, []model.SlotKey{Item, DeliveryAddress, Unit}},
-		{"address missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), Unit: ptr("KG")}, []model.SlotKey{DeliveryAddress}},
-		{"unit missing", Patch{Item: ptr("梨"), Destination: dest("63000020")}, []model.SlotKey{Unit}},
-		{"flow 19: only unit missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020")}, []model.SlotKey{Unit}},
-		{"complete", Patch{Item: ptr("梨"), Destination: dest("63000020"), Unit: ptr("KG")}, []model.SlotKey{}},
+		{"nothing filled", Patch{}, []model.SlotKey{Item, DeliveryAddress, Quantity}},
+		{"address missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), Unit: ptr("BOX")}, []model.SlotKey{DeliveryAddress}},
+		{"quantity missing", Patch{Item: ptr("梨"), Destination: dest("63000020")}, []model.SlotKey{Quantity}},
+		{"unit defaults with the quantity", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), Destination: dest("63000020")}, []model.SlotKey{}},
+		{"unlisted unit is asked again", Patch{Item: ptr("梨"), Quantity: ptr(int64(3)), Unit: ptr("打"), Destination: dest("63000020")}, []model.SlotKey{Unit}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -224,12 +228,12 @@ func TestMissingRequired(t *testing.T) {
 }
 
 func TestIsRequired(t *testing.T) {
-	for _, k := range []model.SlotKey{Item, DeliveryAddress, Unit} {
+	for _, k := range []model.SlotKey{Item, DeliveryAddress, Quantity, Unit} {
 		if !IsRequired(k) {
 			t.Errorf("%s should be required", k)
 		}
 	}
-	for _, k := range []model.SlotKey{Quantity, BudgetPerUnit, DeliveryDate, Packaging, ExactMatchRequired, ItemResolution} {
+	for _, k := range []model.SlotKey{BudgetPerUnit, DeliveryDate, Spec, ItemResolution} {
 		if IsRequired(k) {
 			t.Errorf("%s should not be required", k)
 		}
@@ -286,9 +290,9 @@ func TestRecordedThisTurn(t *testing.T) {
 		}
 	})
 	t.Run("fixed order, string, number, bool and date", func(t *testing.T) {
-		p := Patch{Destination: dest("63000020"), Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), ExactMatchRequired: ptr(false), DeliveryDate: ptr("2026-08-20")}
+		p := Patch{Destination: dest("63000020"), Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), Spec: ptr("米白"), DeliveryDate: ptr("2026-08-20")}
 		got := RecordedThisTurn(p, Set{}, apply(Set{}, p))
-		want := []Recorded{{Item, "寶島梨禮盒"}, {Quantity, "50"}, {BudgetPerUnit, "800"}, {DeliveryAddress, "臺北市信義區"}, {DeliveryDate, "2026-08-20"}, {ExactMatchRequired, "false"}}
+		want := []Recorded{{Item, "寶島梨禮盒"}, {Spec, "米白"}, {Quantity, "50"}, {Unit, "PIECE"}, {BudgetPerUnit, "800"}, {DeliveryAddress, "臺北市信義區"}, {DeliveryDate, "2026-08-20"}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("got %v, want %v", got, want)
 		}
@@ -330,8 +334,8 @@ func TestRecordedThisTurn(t *testing.T) {
 		}
 	})
 	t.Run("nil next value does not panic", func(t *testing.T) {
-		cur := Set{Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), ExactMatchRequired: ptr(true), DeliveryDate: day(2026, 9, 1)}
-		p := Patch{Quantity: ptr(int64(60)), BudgetPerUnit: ptr(int64(900)), ExactMatchRequired: ptr(false), DeliveryDate: ptr("2026-09-02")}
+		cur := Set{Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), DeliveryDate: day(2026, 9, 1)}
+		p := Patch{Quantity: ptr(int64(60)), BudgetPerUnit: ptr(int64(900)), DeliveryDate: ptr("2026-09-02")}
 		if got := RecordedThisTurn(p, cur, Set{}); len(got) != 0 {
 			t.Errorf("got %v", got)
 		}
@@ -371,14 +375,36 @@ func TestMonthDayOutOfRangeIsAFormatError(t *testing.T) {
 	}
 }
 
-func TestExactMatchDefaultIsNotBuyerSet(t *testing.T) {
-	got, _ := Set{}.Apply(Patch{Item: ptr("梨")}, refNow)
-	if got.ExactMatchRequired != nil || !got.ExactMatch() {
-		t.Errorf("default: stored = %v, effective = %v; want nil stored, true effective", got.ExactMatchRequired, got.ExactMatch())
+func TestEveryUnitIsAccepted(t *testing.T) {
+	for _, u := range []string{"PIECE", "SET", "BOX", "PACK", "PAIR", "KILOGRAM", "METER"} {
+		got, rejected := Set{}.Apply(Patch{Quantity: ptr(int64(2)), Unit: ptr(u)}, refNow)
+		if len(rejected) != 0 || got.Unit == nil || *got.Unit != u {
+			t.Errorf("%s：unit = %v，rejected = %v", u, got.Unit, rejected)
+		}
 	}
-	set, _ := got.Apply(Patch{ExactMatchRequired: ptr(false)}, refNow)
-	if set.ExactMatchRequired == nil || set.ExactMatch() {
-		t.Errorf("buyer-set false: stored = %v, effective = %v", set.ExactMatchRequired, set.ExactMatch())
+}
+
+func TestUnitDefaultsOnlyWhenTheQuantityIsFirstStated(t *testing.T) {
+	without, _ := Set{}.Apply(Patch{Item: ptr("帆布袋")}, refNow)
+	if without.Unit != nil {
+		t.Fatalf("還沒說數量時不補單位：%q", *without.Unit)
+	}
+	stated, _ := without.Apply(Patch{Quantity: ptr(int64(50))}, refNow)
+	if stated.Unit == nil || *stated.Unit != "PIECE" {
+		t.Fatalf("說了數量沒說單位要是 PIECE：%v", stated.Unit)
+	}
+	rejected, _ := stated.Apply(Patch{Unit: ptr("打")}, refNow)
+	later, _ := rejected.Apply(Patch{Quantity: ptr(int64(3))}, refNow)
+	if later.Unit != nil {
+		t.Fatalf("清單外的單位之後不能自己補成 PIECE：%q", *later.Unit)
+	}
+}
+
+func TestApplyBoundsTheSpecByItsOwnLimit(t *testing.T) {
+	long := strings.Repeat("色", MaxSpecLen+1)
+	got, rejected := Set{}.Apply(Patch{Spec: &long}, refNow)
+	if !reflect.DeepEqual(rejected, []Rejection{{Spec, ReasonTruncated}}) || got.Spec == nil || *got.Spec != strings.Repeat("色", MaxSpecLen) {
+		t.Errorf("spec 超過 %d 字要截斷：%v", MaxSpecLen, rejected)
 	}
 }
 

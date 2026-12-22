@@ -15,11 +15,11 @@ import {
 	buyerCurrencySymbol,
 	formatBuyerAmount,
 } from "./buyer-currency";
+import { useUiText } from "@/lib/i18n/ui-text";
 import { countSelectedRecipients } from "./candidate-grouping";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import {
 	BUYER_NOTE_MAX_LENGTH,
-	hasPriceBasis,
 	type RfqCommandFailure,
 	type RfqCommandResult,
 	type RfqPricePreview,
@@ -34,6 +34,7 @@ import {
 	type RfqPublicationResult,
 } from "./rfq-publication-contract";
 import { deliveryAreaText } from "./session-logic";
+import { unitLabel } from "./unit-label";
 
 interface RfqDraftFlowProps {
 	requestId: string | null;
@@ -116,6 +117,7 @@ function RefreshSnapshotButton({
 }
 
 function QuoteTotalRange({ preview }: { preview: RfqPricePreview }) {
+	const ut = useUiText();
 	const total = preview.quoteTotalRange;
 	if (!total) return null;
 	return (
@@ -126,7 +128,7 @@ function QuoteTotalRange({ preview }: { preview: RfqPricePreview }) {
 					{`${formatBuyerAmount(total.lowerBoundAmount, preview.buyerCurrencyCode)} — ${formatBuyerAmount(total.upperBoundAmount, preview.buyerCurrencyCode)}`}
 				</strong>
 				<small>
-					{`${total.quantity} ${total.quantityUnit}・依本次單價範圍計算`}
+					{`${total.quantity} ${unitLabel(ut, total.quantityUnit)}・依本次單價範圍計算`}
 				</small>
 			</div>
 		</div>
@@ -155,6 +157,7 @@ export default function RfqDraftFlow({
 	addressChange,
 }: RfqDraftFlowProps) {
 	const t = useTranslations("procurementAssistant");
+	const ut = useUiText();
 	const locale = useLocale();
 	const [step, setStep] = React.useState(0);
 	const [areaPickerOpen, setAreaPickerOpen] = React.useState(false);
@@ -166,6 +169,7 @@ export default function RfqDraftFlow({
 	>({ status: "idle" });
 	const [snapshotReconfirmed, setSnapshotReconfirmed] = React.useState(false);
 	const [buyerNote, setBuyerNote] = React.useState("");
+	const [exactMatchRequired, setExactMatchRequired] = React.useState(false);
 	const [publicationReconfirmed, setPublicationReconfirmed] =
 		React.useState(false);
 	const [responseDeadline, setResponseDeadline] = React.useState("");
@@ -212,16 +216,12 @@ export default function RfqDraftFlow({
 	const resultHeadingRef = React.useRef<HTMLHeadingElement>(null);
 
 	const quantity = slots.quantity ? String(slots.quantity) : "";
-	const unit = slots.unit ?? "";
+	const unit = unitLabel(ut, slots.unit);
 	const deliveryArea = deliveryAreaText(slots.deliveryArea);
 	const deliveryDate = slots.deliveryDate ?? "";
 	const subject = slots.item ? `${slots.item}採購詢價` : "採購詢價";
 	const itemResolution = slots.itemResolution;
-	const details = [
-		slots.item ?? "",
-		slots.packaging ? `包裝：${slots.packaging}` : "",
-		slots.exactMatchRequired ? "必須完全符合指定品項" : "",
-	]
+	const details = [slots.item ?? "", slots.spec ? `規格：${slots.spec}` : ""]
 		.filter(Boolean)
 		.join("\n");
 	const hasRequiredContext = Boolean(
@@ -254,13 +254,8 @@ export default function RfqDraftFlow({
 	const preview = previewState.status === "success" ? previewState.data : null;
 	const publicationLocked =
 		executionState.status === "loading" || executionState.status === "success";
-	const confirmableBasis = preview ? hasPriceBasis(preview) : false;
 	const canProceed = Boolean(
-		approvalEnabled &&
-			preview &&
-			confirmableBasis &&
-			snapshotReconfirmed &&
-			!refreshingSnapshot,
+		approvalEnabled && preview && snapshotReconfirmed && !refreshingSnapshot,
 	);
 
 	const clearDerivedPriceState = React.useCallback(() => {
@@ -392,6 +387,7 @@ export default function RfqDraftFlow({
 				upperBoundAmount: preview.buyerRequestedRange.upperBoundAmount,
 			},
 			buyerNote: buyerNote.trim(),
+			exactMatchRequired,
 			candidateSetId,
 			selectedCandidateIds,
 			responseDeadline: responseDeadline || undefined,
@@ -428,6 +424,7 @@ export default function RfqDraftFlow({
 		buyerNote,
 		candidateSetId,
 		candidates,
+		exactMatchRequired,
 		hasRecipients,
 		onPreviewRfqPublication,
 		preview,
@@ -517,11 +514,7 @@ export default function RfqDraftFlow({
 
 	const activeError =
 		previewState.status === "error" ? previewState.error : null;
-	const basisSuffix =
-		preview?.buyerRequestedRange.basisQuantity &&
-		preview.buyerRequestedRange.basisUnit
-			? `／${preview.buyerRequestedRange.basisQuantity} ${preview.buyerRequestedRange.basisUnit}`
-			: "";
+	const basisSuffix = unit ? `／${unit}` : "";
 
 	return (
 		<section
@@ -877,10 +870,7 @@ export default function RfqDraftFlow({
 											<div>
 												<small>價格基準</small>
 												<strong>
-													{preview.buyerRequestedRange.basisQuantity &&
-													preview.buyerRequestedRange.basisUnit
-														? `${preview.buyerRequestedRange.basisQuantity} ${preview.buyerRequestedRange.basisUnit}`
-														: "尚未取得"}
+													{unit ? t("priceBasisPerUnit", { unit }) : "尚未取得"}
 												</strong>
 											</div>
 											<Button
@@ -927,20 +917,6 @@ export default function RfqDraftFlow({
 									<strong>尚待正式發布固定</strong>
 								</div>
 							</div>
-							{preview && !confirmableBasis ? (
-								<div
-									className="assistant-rfq-draft__notice"
-									data-tone="warning"
-								>
-									<AppIcon name="warning" size={18} aria-hidden="true" />
-									<div>
-										<strong>價格基準尚不可確認</strong>
-										<p>
-											價格資料尚未完整，或與目前需求單位不一致。本次只能檢視，請重新試算或修改需求。
-										</p>
-									</div>
-								</div>
-							) : null}
 							<div className="assistant-rfq-snapshot__note">
 								<label htmlFor="assistant-rfq-buyer-note">
 									<strong>給供應商的補充說明</strong>
@@ -954,13 +930,8 @@ export default function RfqDraftFlow({
 									rows={3}
 									maxLength={BUYER_NOTE_MAX_LENGTH}
 									value={buyerNote}
-									disabled={
-										!preview ||
-										!confirmableBasis ||
-										!approvalEnabled ||
-										publicationLocked
-									}
-									placeholder="例如：中大果，不要有壓傷"
+									disabled={!preview || !approvalEnabled || publicationLocked}
+									placeholder="例如：印刷位置置中，不要有污漬"
 									onChange={(event) => {
 										setBuyerNote(event.currentTarget.value);
 										invalidatePublicationApproval();
@@ -976,13 +947,22 @@ export default function RfqDraftFlow({
 							<label className="assistant-rfq-snapshot__confirmation">
 								<input
 									type="checkbox"
+									checked={exactMatchRequired}
+									disabled={!preview || !approvalEnabled || publicationLocked}
+									onChange={(event) => {
+										setExactMatchRequired(event.currentTarget.checked);
+										invalidatePublicationApproval();
+									}}
+								/>
+								<span>
+									<strong>{t("exactMatchRequiredLabel")}</strong>
+								</span>
+							</label>
+							<label className="assistant-rfq-snapshot__confirmation">
+								<input
+									type="checkbox"
 									checked={snapshotReconfirmed}
-									disabled={
-										!preview ||
-										!confirmableBasis ||
-										!approvalEnabled ||
-										publicationLocked
-									}
+									disabled={!preview || !approvalEnabled || publicationLocked}
 									onChange={(event) =>
 										setSnapshotReconfirmed(event.currentTarget.checked)
 									}

@@ -1,3 +1,5 @@
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+
 export type DemoStep = "buyer-offer" | "seller-inbox" | "buyer-confirm";
 
 export type SellerDecision = "pending" | "accepted" | "disputed" | "declined";
@@ -7,8 +9,8 @@ export interface DemoRequirement {
 	revisionId: string;
 	item: string | null;
 	quantity: number | null;
-	unit: string | null;
-	packaging: string | null;
+	unit: Unit | null;
+	spec: string | null;
 	deliveryArea: string | null;
 	deliveryDate: string | null;
 
@@ -26,7 +28,7 @@ export interface DemoQuoteTotalRange {
 	lower: number;
 	upper: number;
 	quantity: string;
-	quantityUnit: string;
+	quantityUnit: Unit;
 }
 
 export interface DemoBuyerOffer {

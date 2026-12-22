@@ -10,30 +10,28 @@ import (
 )
 
 var base = struct {
-	item, unit, pkg string
-	dest            slots.Destination
-	qty             int32
-	budget          int64
-	date            time.Time
-}{"水果禮盒", "KG", "簡易", slots.Destination{RegionCode: "TW", AdministrativeArea: "68000", Locality: "68000010"}, 10, 500, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
+	item, unit, spec string
+	dest             slots.Destination
+	qty              int32
+	budget           int64
+	date             time.Time
+}{"帆布袋", "BOX", "米白", slots.Destination{RegionCode: "TW", AdministrativeArea: "68000", Locality: "68000010"}, 10, 500, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
 
 func required() slots.Set { return slots.Set{Item: &base.item, Destination: &base.dest} }
 
 func ready() slots.Set {
 	s := required()
-	s.Unit = &base.unit
+	s.Quantity, s.Unit = &base.qty, &base.unit
 	return s
 }
 
 func TestPickNextParity(t *testing.T) {
-	withQty := func(s slots.Set) slots.Set { s.Quantity = &base.qty; s.Unit = &base.unit; return s }
 	withDate := func(s slots.Set) slots.Set { s.DeliveryDate = &base.date; return s }
-	withPkg := func(s slots.Set) slots.Set { s.Packaging = &base.pkg; return s }
+	withSpec := func(s slots.Set) slots.Set { s.Spec = &base.spec; return s }
 	withBudget := func(s slots.Set) slots.Set { s.BudgetPerUnit = &base.budget; return s }
-	qtyOnly := required()
-	qtyOnly.Quantity = &base.qty
-	qtyOnly = withDate(qtyOnly)
-	full := withBudget(withPkg(withDate(withQty(required()))))
+	noUnit := required()
+	noUnit.Quantity = &base.qty
+	full := withBudget(withSpec(withDate(ready())))
 
 	cases := []struct {
 		name    string
@@ -45,17 +43,15 @@ func TestPickNextParity(t *testing.T) {
 		capHit  bool
 	}{
 		{"required wins over optional", slots.Set{}, []model.SlotKey{slots.DeliveryAddress}, nil, 0, slots.DeliveryAddress, false},
-		{"unit-only missing routes to the quantity compound card", required(), []model.SlotKey{slots.Unit}, nil, 0, slots.Quantity, false},
-		{"first optional is quantity", required(), nil, nil, 0, slots.Quantity, false},
-		{"then delivery date", withQty(required()), nil, nil, 0, slots.DeliveryDate, false},
-		{"then packaging", withDate(withQty(required())), nil, nil, 0, slots.Packaging, false},
-		{"budget last, needs unit", withPkg(withDate(withQty(required()))), nil, nil, 0, slots.BudgetPerUnit, false},
-		{"quantity known, unit missing asks the unit follow-up, not budget", qtyOnly, nil, nil, 0, slots.Quantity, false},
-		{"cap stops asking and reports it", required(), nil, nil, MaxConsecutiveOptionalQuestions, "", true},
+		{"unit-only missing routes to the quantity compound card", noUnit, []model.SlotKey{slots.Unit}, nil, 0, slots.Quantity, false},
+		{"first optional is delivery date", ready(), nil, nil, 0, slots.DeliveryDate, false},
+		{"then spec", withDate(ready()), nil, nil, 0, slots.Spec, false},
+		{"budget last", withSpec(withDate(ready())), nil, nil, 0, slots.BudgetPerUnit, false},
+		{"cap stops asking and reports it", ready(), nil, nil, MaxConsecutiveOptionalQuestions, "", true},
 		{"nothing left, not a cap hit", full, nil, nil, 0, "", false},
 		{"nothing left even at the cap is not a cap hit", full, nil, nil, MaxConsecutiveOptionalQuestions, "", false},
-		{"skipped optional slot is passed over", required(), nil, map[model.SlotKey]bool{slots.Quantity: true}, 0, slots.DeliveryDate, false},
-		{"streak below the cap still asks", required(), nil, nil, MaxConsecutiveOptionalQuestions - 1, slots.Quantity, false},
+		{"skipped optional slot is passed over", ready(), nil, map[model.SlotKey]bool{slots.DeliveryDate: true}, 0, slots.Spec, false},
+		{"streak below the cap still asks", ready(), nil, nil, MaxConsecutiveOptionalQuestions - 1, slots.DeliveryDate, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -81,19 +77,19 @@ func TestBuildForShapes(t *testing.T) {
 		}
 	})
 	t.Run("free-text slot has empty non-nil options", func(t *testing.T) {
-		if q := BuildFor(slots.Packaging, slots.Set{}); q.Options == nil || len(q.Options) != 0 {
+		if q := BuildFor(slots.Spec, slots.Set{}); q.Options == nil || len(q.Options) != 0 {
 			t.Errorf("options = %#v", q.Options)
 		}
 	})
 	t.Run("quantity, both unknown: compound", func(t *testing.T) {
 		q := BuildFor(slots.Quantity, slots.Set{})
-		if q.Slot != slots.Quantity || q.Prompt != PromptQuantity || !q.AllowFreeText || len(q.UnitOptions) != 3 || q.CanSkip {
+		if q.Slot != slots.Quantity || q.Prompt != PromptQuantity || !q.AllowFreeText || len(q.UnitOptions) != len(slots.AllowedUnits) || q.CanSkip {
 			t.Errorf("got %+v", q)
 		}
 	})
 	t.Run("quantity known, unit missing: unit follow-up", func(t *testing.T) {
 		q := BuildFor(slots.Quantity, slots.Set{Quantity: &base.qty})
-		if q.Prompt != PromptUnit || q.AllowFreeText || len(q.UnitOptions) != 3 {
+		if q.Prompt != PromptUnit || q.AllowFreeText || len(q.UnitOptions) != len(slots.AllowedUnits) {
 			t.Errorf("got %+v", q)
 		}
 	})
@@ -105,14 +101,17 @@ func TestBuildForShapes(t *testing.T) {
 	})
 	t.Run("unit options map to unit codes", func(t *testing.T) {
 		q := BuildFor(slots.Unit, slots.Set{})
-		got := []string{q.UnitOptions[0].Value, q.UnitOptions[1].Value, q.UnitOptions[2].Value}
+		got := make([]string, 0, len(q.UnitOptions))
+		for _, o := range q.UnitOptions {
+			got = append(got, o.Value)
+		}
 		if !reflect.DeepEqual(got, slots.AllowedUnits) {
 			t.Errorf("unit option values = %v, want %v", got, slots.AllowedUnits)
 		}
 	})
 	t.Run("returned options are copies of the whitelist", func(t *testing.T) {
 		BuildFor(slots.Unit, slots.Set{}).UnitOptions[0].Value = "改過"
-		if unitOptions[0].Value != "KG" {
+		if unitOptions[0].Value != "PIECE" {
 			t.Error("mutating a built question changed the whitelist")
 		}
 	})
@@ -121,7 +120,7 @@ func TestBuildForShapes(t *testing.T) {
 func TestCanSkip(t *testing.T) {
 	want := map[model.SlotKey]bool{
 		slots.Item: false, slots.DeliveryAddress: false, slots.DeliveryDate: false, slots.Quantity: false,
-		slots.Packaging: true, slots.BudgetPerUnit: true,
+		slots.Spec: true, slots.BudgetPerUnit: true,
 	}
 	for key, w := range want {
 		if got := BuildFor(key, slots.Set{}).CanSkip; got != w {
@@ -175,7 +174,7 @@ func TestItemDisambiguationCapsAtFiveAndLabelsWithThePath(t *testing.T) {
 }
 
 func TestNextOptionalStreakParity(t *testing.T) {
-	pkg := &Question{Slot: slots.Packaging}
+	pkg := &Question{Slot: slots.Spec}
 	cases := []struct {
 		name   string
 		ready  bool
@@ -252,7 +251,7 @@ func TestDecideParity(t *testing.T) {
 func withItem(s slots.Set, item *string) slots.Set { s.Item = item; return s }
 
 func TestDecideSalientFactsCapped(t *testing.T) {
-	rs := []slots.Recorded{{Key: slots.Item, Value: "a"}, {Key: slots.Quantity, Value: "1"}, {Key: slots.Unit, Value: "KG"}}
+	rs := []slots.Recorded{{Key: slots.Item, Value: "a"}, {Key: slots.Quantity, Value: "1"}, {Key: slots.Unit, Value: "BOX"}}
 	p := Decide(Input{Next: ready(), Recorded: rs})
 	if !reflect.DeepEqual(p.Salient, rs[:2]) {
 		t.Errorf("salient = %v", p.Salient)
@@ -263,7 +262,7 @@ func TestDecideSalientFactsCapped(t *testing.T) {
 }
 
 func TestDecidePassesQuestionThrough(t *testing.T) {
-	q := &Question{Slot: slots.Packaging}
+	q := &Question{Slot: slots.Spec}
 	if got := Decide(Input{Next: ready(), Question: q}).Question; got != q {
 		t.Errorf("question = %v", got)
 	}
@@ -290,7 +289,7 @@ func TestTruncatedValueIsAnAdjustmentNotARejection(t *testing.T) {
 
 func TestCorrectedFieldsComeFirstInSalient(t *testing.T) {
 	apple, fuji := "蘋果", "富士蘋果"
-	rs := []slots.Recorded{{Key: slots.Quantity, Value: "5"}, {Key: slots.Packaging, Value: "箱"}, {Key: slots.Item, Value: fuji}}
+	rs := []slots.Recorded{{Key: slots.Quantity, Value: "5"}, {Key: slots.Spec, Value: "米白"}, {Key: slots.Item, Value: fuji}}
 	p := Decide(Input{Current: slots.Set{Item: &apple}, Next: withItem(ready(), &fuji), Recorded: rs})
 	if p.Act != CorrectionApplied || len(p.Salient) != MaxSalientFacts || p.Salient[0].Key != slots.Item {
 		t.Errorf("act = %s, salient = %v; the corrected item must lead", p.Act, p.Salient)
@@ -305,7 +304,7 @@ func TestCorrectedFieldsComeFirstInSalient(t *testing.T) {
 }
 
 func TestDecideCarriesOptionalProgress(t *testing.T) {
-	pkg := &Question{Slot: slots.Packaging}
+	pkg := &Question{Slot: slots.Spec}
 	skipped := []model.SlotKey{slots.Quantity}
 	p := Decide(Input{Next: ready(), Question: pkg, PrevStreak: 2, Skipped: skipped})
 	if p.OptionalStreak != 3 || !reflect.DeepEqual(p.Skipped, skipped) {
@@ -320,16 +319,15 @@ func TestDecideCarriesOptionalProgress(t *testing.T) {
 	}
 }
 
-func TestFirstExplicitExactMatchIsNotACorrection(t *testing.T) {
-	buyerSet := false
-	rs := rec(slots.ExactMatchRequired, "false")
-	first := Decide(Input{Current: ready(), Next: func() slots.Set { s := ready(); s.ExactMatchRequired = &buyerSet; return s }(), Recorded: rs})
+func TestFirstExplicitSpecIsNotACorrection(t *testing.T) {
+	spec, other := "米白", "黑色"
+	rs := rec(slots.Spec, spec)
+	first := Decide(Input{Current: ready(), Next: func() slots.Set { s := ready(); s.Spec = &spec; return s }(), Recorded: rs})
 	if first.Act == CorrectionApplied {
-		t.Error("setting ExactMatchRequired for the first time must not count as a correction")
+		t.Error("setting Spec for the first time must not count as a correction")
 	}
 	cur := ready()
-	yes := true
-	cur.ExactMatchRequired = &yes
+	cur.Spec = &other
 	if Decide(Input{Current: cur, Next: ready(), Recorded: rs}).Act != CorrectionApplied {
 		t.Error("changing a buyer-set value is a correction")
 	}

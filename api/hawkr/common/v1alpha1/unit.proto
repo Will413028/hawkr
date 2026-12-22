@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package hawkr.common.v1alpha1;
+
+enum Unit {
+  UNIT_UNSPECIFIED = 0;
+  UNIT_PIECE = 1;
+  UNIT_SET = 2;
+  UNIT_BOX = 3;
+  UNIT_PACK = 4;
+  UNIT_PAIR = 5;
+  UNIT_KILOGRAM = 6;
+  UNIT_METER = 7;
+}

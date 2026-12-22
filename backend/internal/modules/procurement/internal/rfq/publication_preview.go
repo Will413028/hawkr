@@ -25,6 +25,7 @@ type PreviewPublicationInput struct {
 	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
 	LowerBoundAmount, UpperBoundAmount             int64
 	BuyerNote                                      string
+	ExactMatchRequired                             bool
 	CandidateSetID                                 uuid.UUID
 	SelectedCandidateIDs                           []uuid.UUID
 	ResponseDeadline                               *time.Time
@@ -84,7 +85,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		a := store.InsertApprovalParams{
 			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
 			Currency: model.BuyerCurrency(), RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
-			SchemaVersion: rfqhash.SchemaV2, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL), ResponseDeadline: deadline,
+			ExactMatchRequired: in.ExactMatchRequired, SchemaVersion: rfqhash.SchemaV3, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL), ResponseDeadline: deadline,
 		}
 		n, err := q.InsertApproval(ctx, a)
 		if err != nil {
@@ -173,7 +174,7 @@ func replayApproval(ctx context.Context, q *store.Queries, in PreviewPublication
 		return model.PublicationPreview{}, fmt.Errorf("rfq：讀取發布核准的冪等鍵：%w", err)
 	}
 	if a.RequestID != in.RequestID || a.RequestRevisionID != in.ExpectedRevisionID || a.Currency != model.BuyerCurrency() || a.RangeLowerAmount != in.LowerBoundAmount || a.RangeUpperAmount != in.UpperBoundAmount ||
-		a.BuyerNote != note || !deadlineOf(in.ResponseDeadline, a.CreatedAt).Equal(dateOnly(a.ResponseDeadline)) || a.CandidateSetID != in.CandidateSetID {
+		a.BuyerNote != note || a.ExactMatchRequired != in.ExactMatchRequired || !deadlineOf(in.ResponseDeadline, a.CreatedAt).Equal(dateOnly(a.ResponseDeadline)) || a.CandidateSetID != in.CandidateSetID {
 		return model.PublicationPreview{}, idempotencyMismatch()
 	}
 	c, err := compile(ctx, q, in.BuyerID, a)

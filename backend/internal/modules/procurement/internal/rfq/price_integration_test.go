@@ -18,10 +18,10 @@ func TestPreviewPriceComputesTheTotalAndWritesNothing(t *testing.T) {
 	before := f.count("procurement.rfq_publication_approvals")
 	p, err := f.service().PreviewPrice(context.Background(), f.priceIn())
 	must(t, err)
-	if p.Total == nil || p.Total.LowerBoundAmount != 300 || p.Total.UpperBoundAmount != 600 || p.Total.Quantity != 3 || p.Total.Unit != "KG" {
+	if p.Total == nil || p.Total.LowerBoundAmount != 300 || p.Total.UpperBoundAmount != 600 || p.Total.Quantity != 3 || p.Total.Unit != "PIECE" {
 		t.Fatalf("總額 = %+v", p.Total)
 	}
-	if p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 || p.BasisQuantity != 1 || p.BasisUnit != "KG" {
+	if p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 {
 		t.Fatalf("單價區間或計價基準不對：%+v", p)
 	}
 	if after := f.count("procurement.rfq_publication_approvals"); after != before {
@@ -35,20 +35,12 @@ func TestPreviewPriceComputesTheTotalAndWritesNothing(t *testing.T) {
 	}
 }
 
-func TestPreviewPriceBasisAndTotalByRequirement(t *testing.T) {
+func TestPreviewPriceRequirementWithoutAQuantityIsNotReady(t *testing.T) {
 	f := newFixture(t)
-	f.revise(func(p *store.InsertRevisionParams) { p.Unit, p.Quantity = ptr("GRAM"), ptr(int32(250)) })
-	gram, err := f.service().PreviewPrice(context.Background(), f.priceIn())
-	must(t, err)
-	if gram.BasisQuantity != 1000 || gram.BasisUnit != "GRAM" || gram.Total == nil || gram.Total.LowerBoundAmount != 25 || gram.Total.UpperBoundAmount != 50 {
-		t.Fatalf("GRAM 要以每 1000 計價：%+v", gram)
-	}
 	f.revise(func(p *store.InsertRevisionParams) { p.Quantity = nil })
-	none, err := f.service().PreviewPrice(context.Background(), f.priceIn())
-	must(t, err)
-	if none.Total != nil {
-		t.Fatalf("需求沒有數量時不設總額：%+v", none.Total)
-	}
+	_, err := f.service().PreviewPrice(context.Background(), f.priceIn())
+	wantKind(t, err, apperr.KindFailedPrecondition)
+	wantReason(t, err, apperr.ReasonRequirementNotReady, true)
 }
 
 func TestPreviewPriceBranches(t *testing.T) {

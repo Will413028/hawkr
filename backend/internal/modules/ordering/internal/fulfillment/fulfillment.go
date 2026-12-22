@@ -336,11 +336,7 @@ func (s *Service) CancelOverdueOrder(ctx context.Context, id uuid.UUID) error {
 			if r.SkuID == nil {
 				continue
 			}
-			qty, err := model.QuantityToInt32(r.Quantity)
-			if err != nil {
-				return err
-			}
-			stock = append(stock, catalog.StockItem{SkuID: *r.SkuID, Quantity: qty})
+			stock = append(stock, catalog.StockItem{SkuID: *r.SkuID, Quantity: r.Quantity})
 		}
 	}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {

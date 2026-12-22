@@ -58,7 +58,7 @@ type OrderLine struct {
 	ProductID    *uuid.UUID
 	ProductTitle string
 	SkuName      string
-	Quantity     string
+	Quantity     int32
 	Unit         string
 	UnitPrice    *int64
 	LineTotal    int64

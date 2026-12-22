@@ -39,11 +39,10 @@ describe("slot key", () => {
 			SlotKey.ITEM,
 			SlotKey.QUANTITY,
 			SlotKey.UNIT,
-			SlotKey.PACKAGING,
+			SlotKey.SPEC,
 			SlotKey.BUDGET_PER_UNIT,
 			SlotKey.DELIVERY_ADDRESS,
 			SlotKey.DELIVERY_DATE,
-			SlotKey.EXACT_MATCH_REQUIRED,
 			SlotKey.ITEM_DISAMBIGUATION,
 		]) {
 			expect(slotKeyFromCode(slotKeyCode(key))).toBe(key);
@@ -74,7 +73,7 @@ describe("slotsFromProto", () => {
 	it("日期、金額與品項判定轉成畫面用的型別", () => {
 		const slots = slotsFromProto(
 			create(SlotsSchema, {
-				item: "高麗菜",
+				item: "帆布袋",
 				quantity: 10,
 				deliveryArea: {
 					regionCode: "TW",
@@ -85,19 +84,19 @@ describe("slotsFromProto", () => {
 				deliveryDate: { year: 2026, month: 8, day: 20 },
 				itemResolution: {
 					kind: ItemResolutionKind.CATEGORY_CONFIRMED,
-					label: "甘藍",
-					displayValue: "甘藍（分類）",
+					label: "束口袋",
+					displayValue: "束口袋（分類）",
 				},
 			}),
 		);
 		expect(slots).toMatchObject({
-			item: "高麗菜",
+			item: "帆布袋",
 			quantity: 10,
 			budgetPerUnit: 800,
 			deliveryDate: "2026-08-20",
 			itemResolution: {
 				kind: "CATEGORY_CONFIRMED",
-				displayValue: "甘藍（分類）",
+				displayValue: "束口袋（分類）",
 			},
 		});
 	});
@@ -208,7 +207,7 @@ describe("candidates", () => {
 	const store = create(StoreCardSchema, {
 		id: "store-1",
 		storeCode: "ab12",
-		name: "阿水果行",
+		name: "阿好禮行",
 	});
 
 	it("店家卡片決定名稱與分組鍵；沒有名稱時用呼叫端給的關閉店家文字", () => {
@@ -223,7 +222,7 @@ describe("candidates", () => {
 		);
 		expect(named).toMatchObject({
 			candidateId: "c1",
-			displayName: "阿水果行",
+			displayName: "阿好禮行",
 			storeId: "store-1",
 			storeCode: "ab12",
 			selected: true,

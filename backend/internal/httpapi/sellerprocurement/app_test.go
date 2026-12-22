@@ -138,7 +138,7 @@ func TestEveryQuoteFieldHasAProtoPathForDraftAndSubmit(t *testing.T) {
 			t.Errorf("欄位 %s 沒有對應的請求路徑（draft %q、quote %q）", name, draftPaths[name], submitPaths[name])
 		}
 	}
-	if draftPaths["SpecNote"] != "draft.spec_note" || submitPaths["UnitBasisUnit"] != "quote.unit_basis.unit" || submitPaths["ValidUntil"] != "quote.valid_until_time" {
+	if draftPaths["SpecNote"] != "draft.spec_note" || submitPaths["OfferedQuantity"] != "quote.offered_quantity" || submitPaths["ValidUntil"] != "quote.valid_until_time" {
 		t.Errorf("路徑 = %v / %v", draftPaths, submitPaths)
 	}
 }
@@ -147,8 +147,8 @@ func wireQuote() *pb.SellerQuote {
 	days := int32(5)
 	return &pb.SellerQuote{
 		ResponseType: pb.SellerResponseType_SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE, SpecNote: "規格",
-		UnitBasis: &pb.UnitBasis{Quantity: "1", Unit: "KG"}, OfferedQuantity: "12.5", OfferedQuantityUnit: "KG", ConversionBasis: "一箱十公斤",
-		GoodsAmount: twd(1000), ShippingAmount: twd(50), TaxAmount: twd(20), TaxInclusionBasis: pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED, TotalAmount: twd(1070),
+		OfferedQuantity: 12,
+		GoodsAmount:     twd(1000), ShippingAmount: twd(50), TaxAmount: twd(20), TaxInclusionBasis: pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED, TotalAmount: twd(1070),
 		HandlingDays: &days, PromisedDeliveryTime: timestamppb.New(at.Add(time.Hour)), ValidUntilTime: timestamppb.New(at.Add(48 * time.Hour)), TermsNote: "月結", DeviationDisclosure: "無",
 	}
 }
@@ -179,9 +179,9 @@ func TestSubmitPassesTheDerivedStoreAndTheWholeQuote(t *testing.T) {
 		t.Fatalf("傳給模組的輸入 = %+v", in)
 	}
 	q := in.Quote
-	if q.ResponseType != "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE" || q.TaxInclusionBasis != "TAX_EXCLUDED" || q.UnitBasisQuantity != "1" || q.UnitBasisUnit != "KG" || q.OfferedQuantity != "12.5" ||
+	if q.ResponseType != "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE" || q.TaxInclusionBasis != "TAX_EXCLUDED" || q.OfferedQuantity != 12 ||
 		q.HandlingDays == nil || *q.HandlingDays != 5 || q.PromisedDelivery == nil || !q.PromisedDelivery.Equal(at.Add(time.Hour)) || q.ValidUntil == nil || !q.ValidUntil.Equal(at.Add(48*time.Hour)) ||
-		q.Currency != "TWD" || q.GoodsAmount != 1000 || q.TotalAmount != 1070 || q.ConversionBasis != "一箱十公斤" || q.TermsNote != "月結" || q.DeviationDisclosure != "無" || q.SpecNote != "規格" {
+		q.Currency != "TWD" || q.GoodsAmount != 1000 || q.TotalAmount != 1070 || q.TermsNote != "月結" || q.DeviationDisclosure != "無" || q.SpecNote != "規格" {
 		t.Fatalf("報價內容 = %+v", q)
 	}
 	got := resp.Msg.GetSellerResponse()
@@ -210,7 +210,7 @@ func TestUnspecifiedEnumsAndMissingTimesStayEmptyInADraft(t *testing.T) {
 		t.Fatalf("傳給模組的草稿 = %+v、expected %q", m.draftIn, m.draftExp)
 	}
 	d := resp.Msg.GetDraft()
-	if d.GetDraftVersion() != "3" || d.GetDraft().GetSpecNote() != "只填一點" || d.GetDraft().GetValidUntilTime() != nil || d.GetDraft().HandlingDays != nil || d.GetDraft().GetUnitBasis() != nil {
+	if d.GetDraftVersion() != "3" || d.GetDraft().GetSpecNote() != "只填一點" || d.GetDraft().GetValidUntilTime() != nil || d.GetDraft().HandlingDays != nil || d.GetDraft().GetOfferedQuantity() != 0 {
 		t.Fatalf("回應 = %v", d)
 	}
 	if _, err := app.UpsertSellerResponseDraft(signedIn(), connect.NewRequest(&pb.UpsertSellerResponseDraftRequest{PublicationId: uuid.NewV7().String()})); err == nil {

@@ -41,6 +41,7 @@ type Module interface {
 	ListSellerResponses(ctx context.Context, in procurement.ListSellerResponsesInput) (procurement.SellerResponsePage, error)
 	PutShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
 	DeleteShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
+	PreviewQuoteCheckout(ctx context.Context, in procurement.PreviewQuoteCheckoutInput) (procurement.QuoteCheckout, error)
 	AcceptSellerQuote(ctx context.Context, in procurement.AcceptSellerQuoteInput) (procurement.QuoteAcceptance, error)
 }
 
@@ -54,15 +55,17 @@ type App struct {
 	cards  StoreCards
 	images rpc.Images
 	log    *slog.Logger
+
+	publishableKey string
 }
 
 var _ procurementv1alpha1connect.BuyerProcurementAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images, log *slog.Logger) *App {
+func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, images rpc.Images, publishableKey string, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, buyers: buyers, cards: cards, images: images, log: log}
+	return &App{m: m, buyers: buyers, cards: cards, images: images, publishableKey: publishableKey, log: log}
 }
 
 func (h *App) caller(ctx context.Context) (int64, error) { return rpc.AccountBuyerID(ctx, h.buyers) }

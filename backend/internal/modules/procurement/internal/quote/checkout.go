@@ -1,0 +1,63 @@
+package quote
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+type CheckoutInput struct {
+	BuyerID               int64
+	RequestID, ResponseID uuid.UUID
+	ExpectedVersion       int32
+}
+
+func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.QuoteCheckout, error) {
+	switch {
+	case in.ExpectedVersion <= 0:
+		return model.QuoteCheckout{}, apperr.InvalidInputOn([]string{"expected_seller_response_version"}, "expected_seller_response_version 必須是正整數")
+	case s.Buyers == nil || s.Stores == nil:
+		return model.QuoteCheckout{}, errors.New("quote：Service.Buyers、Stores 必填：預覽與接受用同一個判斷")
+	}
+	var out model.QuoteCheckout
+	err := s.DB.InTx(ctx, func(ctx context.Context) error {
+		j, err := s.judge(ctx, store.New(s.DB.Conn(ctx)), judgeInput{
+			BuyerID: in.BuyerID, RequestID: in.RequestID, ResponseID: in.ResponseID, Version: in.ExpectedVersion,
+			Now: s.Now().UTC().Truncate(time.Microsecond),
+		})
+		if err != nil {
+			return err
+		}
+		if !j.hasVersion {
+			return apperr.NotFound("找不到這個版本的回價")
+		}
+		published := slots.FromRevision(j.published)
+		if published.Item == nil || published.Unit == nil || published.Destination == nil {
+			return errors.New("quote：發布的需求版本缺品項、單位或送達地區")
+		}
+		v := j.version
+		out = model.QuoteCheckout{
+			StoreID: j.response.StoreID, Item: *published.Item, Quantity: v.OfferedQuantity, Unit: *published.Unit,
+			Currency: v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TaxAmount: v.TaxAmount, TotalAmount: v.TotalAmount,
+			HandlingDays: v.HandlingDays, ValidUntil: v.ValidUntil, Acceptability: j.acceptability, SellerFacingHash: j.sellerHash, Version: v.Version,
+			DeliveryArea: model.DeliveryArea{
+				RegionCode: published.Destination.RegionCode, AdministrativeArea: published.Destination.AdministrativeArea, Locality: published.Destination.Locality,
+			},
+		}
+		if published.Spec != nil {
+			out.Spec = *published.Spec
+		}
+		return nil
+	})
+	if err != nil {
+		return model.QuoteCheckout{}, err
+	}
+	return out, nil
+}

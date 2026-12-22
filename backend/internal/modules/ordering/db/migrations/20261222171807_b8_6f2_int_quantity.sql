@@ -1,0 +1,1 @@
+ALTER TABLE "ordering"."order_items" DROP CONSTRAINT "order_items_unit_check", ADD CONSTRAINT "order_items_unit_check" CHECK (unit = ANY (ARRAY['PIECE'::text, 'SET'::text, 'BOX'::text, 'PACK'::text, 'PAIR'::text, 'KILOGRAM'::text, 'METER'::text])), ALTER COLUMN "quantity" TYPE integer;

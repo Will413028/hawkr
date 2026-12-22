@@ -33,7 +33,7 @@ describe("justCompletedTurnId", () => {
 				{
 					id: "req-1-buyer",
 					role: "buyer",
-					text: "我要買蘋果",
+					text: "我要買帆布袋",
 					createdAt: "2026-08-23T00:00:00Z",
 				},
 				{
@@ -131,7 +131,7 @@ describe("applyTurnResult 寫入 justCompletedTurnId（renderHook）", () => {
 		expect(result.current.justCompletedTurnId).toBeNull();
 
 		await act(async () => {
-			await result.current.submitTurn("我要買蘋果", "client-req-1");
+			await result.current.submitTurn("我要買帆布袋", "client-req-1");
 		});
 
 		await waitFor(() => {

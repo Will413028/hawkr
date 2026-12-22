@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { unitLabel } from "@/features/procurement-assistant/unit-label";
+import { useUiText } from "@/lib/i18n/ui-text";
 import styles from "@/styles/features/procurement-rfq-demo/rfq-demo.module.css";
 import {
 	DemoRequirementIncompleteError,
@@ -45,6 +47,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 	const t = useTranslations("procurementAssistant");
+	const ut = useUiText();
 	const [context, setContext] = React.useState<DemoContext | null>(null);
 	const [loadError, setLoadError] = React.useState<string | null>(null);
 	const [step, setStep] = React.useState<DemoStep>("buyer-offer");
@@ -120,7 +123,7 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 	} = context;
 	const quantityLabel =
 		requirement.quantity !== null && requirement.unit
-			? `${requirement.quantity} ${requirement.unit}`
+			? `${requirement.quantity} ${unitLabel(ut, requirement.unit)}`
 			: null;
 
 	async function submitOffer() {
@@ -207,7 +210,7 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 				<dl className={styles.fields}>
 					<Field label="品項" value={requirement.item} />
 					<Field label="數量" value={quantityLabel} />
-					<Field label="包裝" value={requirement.packaging} />
+					<Field label="規格" value={requirement.spec} />
 					<Field
 						label={t("deliveryAreaLabel")}
 						value={requirement.deliveryArea}
@@ -259,9 +262,9 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 						{money(quoteTotalRange.lower)} – {money(quoteTotalRange.upper)}
 					</p>
 					<p className={styles.panelNote}>
-						{quoteTotalRange.quantity} {quoteTotalRange.quantityUnit} ×
-						本次單價範圍，由伺服器計算。前端不自己乘——單價的基準是「每 N
-						單位」，GRAM 品項自己乘會差 1000 倍。
+						{quoteTotalRange.quantity}{" "}
+						{unitLabel(ut, quoteTotalRange.quantityUnit)} ×
+						本次單價範圍，由伺服器計算。
 					</p>
 				</section>
 			) : null}

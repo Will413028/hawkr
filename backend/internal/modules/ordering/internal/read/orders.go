@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"strings"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
@@ -267,14 +265,10 @@ func (s *Service) attachLines(ctx context.Context, orders []model.Order) error {
 		return err
 	}
 	for _, r := range rows {
-		quantity, err := decimalString(r.Quantity)
-		if err != nil {
-			return err
-		}
 		i := index[r.OrderID]
 		orders[i].Items = append(orders[i].Items, model.OrderLine{
 			ID: r.ID, SkuID: r.SkuID, ProductID: r.ProductID, ProductTitle: r.ProductTitle, SkuName: r.SkuName,
-			Quantity: quantity, Unit: deref(r.Unit), UnitPrice: r.UnitPrice, LineTotal: r.LineTotal,
+			Quantity: r.Quantity, Unit: deref(r.Unit), UnitPrice: r.UnitPrice, LineTotal: r.LineTotal,
 		})
 	}
 	return nil
@@ -333,21 +327,6 @@ func keywordPattern(keyword string) string {
 		return ""
 	}
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(keyword) + "%"
-}
-
-func decimalString(n pgtype.Numeric) (string, error) {
-	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
-		return "", fmt.Errorf("ordering/read: invalid quantity")
-	}
-	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(max(n.Exp, -n.Exp))), nil)
-	r := new(big.Rat).SetInt(n.Int)
-	if n.Exp < 0 {
-		r.Quo(r, new(big.Rat).SetInt(scale))
-	} else {
-		r.Mul(r, new(big.Rat).SetInt(scale))
-	}
-	out := r.FloatString(4)
-	return strings.TrimSuffix(strings.TrimRight(out, "0"), "."), nil
 }
 
 func utc(t *time.Time) *time.Time {

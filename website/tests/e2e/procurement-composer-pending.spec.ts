@@ -78,7 +78,7 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 		await expect(page.locator('[data-assistant-mode="live"]')).toBeVisible();
 
 		const textarea = page.locator("#procurement-clarify-input");
-		await textarea.fill("我要訂水果禮盒");
+		await textarea.fill("我要訂馬克杯禮盒");
 		await page.getByRole("button", { name: "送出" }).click();
 
 		await expect(textarea).toBeDisabled();
@@ -131,7 +131,7 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 			conversationId: CONVERSATION_ID,
 			requestId: REQUEST_ID,
 			status: "REQUEST_STATUS_CLARIFYING",
-			title: "蘋果 100 公斤",
+			title: "帆布袋 100 個",
 			messages: [],
 		}));
 		await mockProcurementUnary(page, "GetSnapshot", () => ({
@@ -148,7 +148,7 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 			conversationId: CONVERSATION_ID,
 			requestId: REQUEST_ID,
 			status: "REQUEST_STATUS_CLARIFYING",
-			title: "蘋果 100 公斤",
+			title: "帆布袋 100 個",
 			messages: [],
 			activeRunId: RUN_ID,
 			runs: [
@@ -185,7 +185,7 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 		await expect(page.locator('[data-assistant-mode="live"]')).toBeVisible();
 
 		const textarea = page.locator("#procurement-clarify-input");
-		await textarea.fill("我要訂水果禮盒");
+		await textarea.fill("我要訂馬克杯禮盒");
 		await page.getByRole("button", { name: "送出" }).click();
 
 		const stop = page.getByTestId("agent-stop-run");

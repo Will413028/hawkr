@@ -148,6 +148,15 @@
       "STORE_CARD_STATUS_OPEN": "Open",
       "STORE_CARD_STATUS_PAUSED": "Temporarily closed"
     },
+    "Unit": {
+      "UNIT_BOX": "box",
+      "UNIT_KILOGRAM": "kg",
+      "UNIT_METER": "m",
+      "UNIT_PACK": "pack",
+      "UNIT_PAIR": "pair",
+      "UNIT_PIECE": "pc",
+      "UNIT_SET": "set"
+    },
     "error": {
       "ABORTED": "資源衝突",
       "ALREADY_EXISTS": "資源衝突",
@@ -471,6 +480,7 @@
       "REJECTION_REASON_DATE_PAST": "The date has already passed",
       "REJECTION_REASON_DATE_TOO_FAR": "The date is too far ahead",
       "REJECTION_REASON_EMPTY": "The content is empty",
+      "REJECTION_REASON_QUANTITY_NOT_INTEGER": "The quantity must be a whole number",
       "REJECTION_REASON_QUANTITY_RANGE": "The quantity is out of range",
       "REJECTION_REASON_RESOLUTION_NO_ITEM": "The item is missing or was rejected, so no item category can be set",
       "REJECTION_REASON_RESOLUTION_NO_LABEL": "The item category has no name",

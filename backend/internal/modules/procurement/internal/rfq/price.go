@@ -34,19 +34,17 @@ func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQu
 }
 
 func quote(rev store.ProcurementRequestRevision, currency string, lower, upper int64) (model.PriceQuote, error) {
-	if rev.Unit == nil {
-		return model.PriceQuote{}, notReady("request has no unit to price against")
+	if rev.Unit == nil || rev.Quantity == nil {
+		return model.PriceQuote{}, notReady("request has no quantity and unit to price against")
 	}
-	basisQty, basisUnit := Basis(*rev.Unit)
-	out := model.PriceQuote{Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper, BasisQuantity: basisQty, BasisUnit: basisUnit}
-	if rev.Quantity != nil {
-		lo, up, ok := Total(lower, upper, *rev.Quantity, basisQty)
-		if !ok {
-			return model.PriceQuote{}, apperr.FailedPrecondition("數量與單價相乘超出可算的範圍，請縮小單價範圍")
-		}
-		out.Total = &model.QuoteTotal{Currency: currency, LowerBoundAmount: lo, UpperBoundAmount: up, Quantity: *rev.Quantity, Unit: basisUnit}
+	lo, up, ok := Total(lower, upper, *rev.Quantity)
+	if !ok {
+		return model.PriceQuote{}, apperr.FailedPrecondition("數量與單價相乘超出可算的範圍，請縮小單價範圍")
 	}
-	return out, nil
+	return model.PriceQuote{
+		Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper,
+		Total: &model.QuoteTotal{Currency: currency, LowerBoundAmount: lo, UpperBoundAmount: up, Quantity: *rev.Quantity, Unit: *rev.Unit},
+	}, nil
 }
 
 func checkRange(lower, upper int64) error {
@@ -56,31 +54,12 @@ func checkRange(lower, upper int64) error {
 	return nil
 }
 
-func Basis(unit string) (quantity int32, basisUnit string) {
-	if unit == "GRAM" {
-		return 1000, unit
-	}
-	return 1, unit
-}
-
 func ValidRange(lower, upper int64) bool { return lower > 0 && upper > 0 && lower <= upper }
 
-func Total(lower, upper int64, quantity, basis int32) (totalLower, totalUpper int64, ok bool) {
-	totalLower, ok = scale(lower, int64(quantity), int64(basis))
-	if !ok {
+func Total(lower, upper int64, quantity int32) (totalLower, totalUpper int64, ok bool) {
+	q := int64(quantity)
+	if q <= 0 || lower > math.MaxInt64/q || upper > math.MaxInt64/q {
 		return 0, 0, false
 	}
-	totalUpper, ok = scale(upper, int64(quantity), int64(basis))
-	return totalLower, totalUpper, ok
-}
-
-func scale(unitAmount, quantity, basis int64) (int64, bool) {
-	if unitAmount > math.MaxInt64/quantity {
-		return 0, false
-	}
-	product := unitAmount * quantity
-	if product > math.MaxInt64-basis/2 {
-		return 0, false
-	}
-	return (product + basis/2) / basis, true
+	return lower * q, upper * q, true
 }

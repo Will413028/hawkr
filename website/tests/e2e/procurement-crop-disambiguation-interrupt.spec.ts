@@ -25,10 +25,10 @@ const IDS = {
 
 const CROP_QUESTION = {
 	slotKey: "SLOT_KEY_ITEM_DISAMBIGUATION",
-	prompt: "你說的「高麗菜」是指哪一種？",
+	prompt: "你說的「帆布袋」是指哪一種？",
 	options: [
-		{ optionId: "opt-1", label: "甘藍" },
-		{ optionId: "opt-2", label: "高麗菜芽（高麗菜）" },
+		{ optionId: "opt-1", label: "束口袋" },
+		{ optionId: "opt-2", label: "束口袋（帆布袋）" },
 	],
 	allowFreeText: false,
 	canSkip: false,
@@ -39,7 +39,7 @@ function snapshotJson(extra: Record<string, unknown> = {}) {
 		requestId: REQUEST_ID,
 		revisionId: REVISION_ID,
 		status: "REQUEST_STATUS_CLARIFYING",
-		slots: { item: "高麗菜" },
+		slots: { item: "帆布袋" },
 		missingRequired: [],
 		runs: [],
 		activeRunId: "",
@@ -132,7 +132,7 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 						watchFrame.accepted("d1", "run-2", CONVERSATION_ID),
 						watchFrame.turnResult(
 							"d2",
-							turnResultJson(IDS, { reply: "高麗菜芽記下了。" }),
+							turnResultJson(IDS, { reply: "束口袋記下了。" }),
 						),
 						watchFrame.finished("d3"),
 					],
@@ -143,7 +143,7 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 		await expect(page.locator('[data-assistant-mode="live"]')).toBeVisible();
 
 		const { textarea, send } = composer(page);
-		await textarea.fill("我要訂高麗菜");
+		await textarea.fill("我要訂帆布袋");
 		await send.click();
 
 		await expect(page.getByTestId("clarify-question-card")).toBeVisible({
@@ -152,9 +152,9 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 		await expect(textarea).toBeDisabled();
 		await expect(send).toBeDisabled();
 
-		await page.getByRole("button", { name: "高麗菜芽（高麗菜）" }).click();
+		await page.getByRole("button", { name: "束口袋（帆布袋）" }).click();
 
-		await expect(page.getByText("高麗菜芽記下了。")).toBeVisible({
+		await expect(page.getByText("束口袋記下了。")).toBeVisible({
 			timeout: 10_000,
 		});
 		await expect(textarea).not.toBeDisabled();
@@ -196,7 +196,7 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 			watchFrame.turnResult(
 				"c2",
 				turnResultJson(IDS, {
-					reply: "好的，水果禮盒記下了，還有什麼需要補充的嗎？",
+					reply: "好的，馬克杯禮盒記下了，還有什麼需要補充的嗎？",
 				}),
 			),
 			watchFrame.finished("c3"),
@@ -213,10 +213,10 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 		expect(response?.status()).toBeLessThan(400);
 		const { textarea, send } = composer(page);
 
-		await textarea.fill("我要訂水果禮盒");
+		await textarea.fill("我要訂馬克杯禮盒");
 		await send.click();
 		await expect(
-			page.getByText("好的，水果禮盒記下了，還有什麼需要補充的嗎？"),
+			page.getByText("好的，馬克杯禮盒記下了，還有什麼需要補充的嗎？"),
 		).toBeVisible({ timeout: 10_000 });
 
 		await textarea.fill("再幫我確認一下");
@@ -250,7 +250,7 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 
 		await gotoStreamed(page, PROCUREMENT_PATH);
 		const { textarea, send } = composer(page);
-		await textarea.fill("我要訂水果禮盒");
+		await textarea.fill("我要訂馬克杯禮盒");
 		await send.click();
 
 		await expect(page.getByText(CONFLICT_MESSAGE)).toBeVisible({

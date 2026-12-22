@@ -79,7 +79,7 @@ func fullOrderDetail() ordering.OrderDetail {
 		Order: ordering.Order{
 			ID: uuid.NewV7(), OrderNo: "O1", StoreID: 3, Status: ordering.StatusShipped, PayableAmount: 5, ShippingFee: 9, ShippingOptionName: "宅配",
 			Recipient: ordering.Recipient{Name: "王"}, PlacedAt: *at(1), HandlingDueAt: at(2), CompletionDueAt: at(4), CompletedAt: at(5), CancelledAt: at(6),
-			Items: []ordering.OrderLine{{ProductTitle: "高麗菜", SkuName: "一箱", Quantity: "2", Unit: "箱", LineTotal: 4}},
+			Items: []ordering.OrderLine{{ProductTitle: "高麗菜", SkuName: "一箱", Quantity: 2, Unit: "BOX", LineTotal: 4}},
 		},
 		Shipments: []ordering.OrderShipment{{Carrier: ordering.CarrierOther, CarrierName: "自家車隊", TrackingNo: "T1", ShippedAt: *at(3)}},
 	}

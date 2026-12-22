@@ -50,9 +50,9 @@ func (f *fixture) seed(city, status string) uuid.UUID {
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
 	id := uuid.NewV7()
-	item, kind, label, cat, unit := "小白菜", "CATEGORY_CONFIRMED", "小白菜", catID(18), "KG"
+	item, kind, label, cat, unit, qty := "帆布袋", "CATEGORY_CONFIRMED", "帆布袋", catID(18), "BOX", int32(10)
 	p := store.InsertRevisionParams{
-		ID: id, RevisionNo: 1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: &cat, Unit: &unit,
+		ID: id, RevisionNo: 1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: &cat, Quantity: &qty, Unit: &unit,
 		Now: now, RequestID: f.request, BuyerID: ptr(buyer),
 	}
 	if city != "" {
@@ -215,7 +215,7 @@ func TestAnswerWritesANewRevisionAndTurnWithoutARunOrQuota(t *testing.T) {
 	}
 	f.noRunNoQuota("SubmitAnswer")
 	conv, _ := store.New(f.d.Conn(context.Background())).GetConversationForBuyer(context.Background(), store.GetConversationForBuyerParams{ID: f.conversation, BuyerID: buyer})
-	if conv.LastMessagePreview == "" || conv.Title != "小白菜｜臺中市西屯區" {
+	if conv.LastMessagePreview == "" || conv.Title != "帆布袋｜臺中市西屯區" {
 		t.Errorf("conversation = %+v", conv)
 	}
 }
@@ -234,13 +234,13 @@ func TestAnswerTextAndQuantityAndSkipBranches(t *testing.T) {
 		rev = f.active().ID
 		return rev, view(t, raw)
 	}
-	run(turn.AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-catty"})
-	if a := f.active(); a.Quantity == nil || *a.Quantity != 20 || a.Unit == nil || *a.Unit != "CATTY" {
+	run(turn.AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-set"})
+	if a := f.active(); a.Quantity == nil || *a.Quantity != 20 || a.Unit == nil || *a.Unit != "SET" {
 		t.Fatalf("數量與單位 = %+v", a)
 	}
-	run(turn.AnswerSlotInput{Slot: slots.Packaging, FreeText: "  箱  "})
-	if a := f.active(); a.Packaging == nil || *a.Packaging != "箱" {
-		t.Fatalf("包裝 = %+v", a)
+	run(turn.AnswerSlotInput{Slot: slots.Spec, FreeText: "  米白  "})
+	if a := f.active(); a.Spec == nil || *a.Spec != "米白" {
+		t.Fatalf("規格 = %+v", a)
 	}
 	run(turn.AnswerSlotInput{Slot: slots.BudgetPerUnit, Skip: true})
 	var skipped []string
@@ -274,8 +274,8 @@ func TestAnswerItemTextNeedsExactlyOneLeafCategory(t *testing.T) {
 	if n := f.count(`SELECT count(*) FROM procurement.agent_run_interrupts`); n != 0 {
 		t.Fatalf("SubmitAnswer 不建中斷：%d", n)
 	}
-	raw, err := f.direct().Answer(context.Background(), in("小白菜"))
-	if err != nil || view(t, raw).Slots.Item != "小白菜" {
+	raw, err := f.direct().Answer(context.Background(), in("帆布袋"))
+	if err != nil || view(t, raw).Slots.Item != "帆布袋" {
 		t.Fatalf("唯一對到時直接收下：%s %v", raw, err)
 	}
 }
@@ -442,7 +442,7 @@ func TestAnswerMovesAMatchingRequestBackOnlyWhenTheItemResolutionChanges(t *test
 	})
 	wantErr(t, err, apperr.KindInvalidInput, "")
 	if _, err := f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: buyer, RequestID: f.request, Slot: slots.Item, FreeText: "  小白菜 ", ExpectedRevisionID: f.active().ID, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: buyer, RequestID: f.request, Slot: slots.Item, FreeText: "  帆布袋 ", ExpectedRevisionID: f.active().ID, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestRewindStepsBackAlongTheAncestorChainAndRunsOut(t *testing.T) {
 func TestRewindOfASlotThatWasNeverWrittenIsFailedPrecondition(t *testing.T) {
 	f := newFixture(t)
 	rev := f.seed("臺北市", "REQUIREMENT_READY")
-	_, err := f.rewind(rev, "PACKAGING", uuid.NewV7())
+	_, err := f.rewind(rev, "SPEC", uuid.NewV7())
 	wantErr(t, err, apperr.KindFailedPrecondition, "")
 	_, err = f.rewind(rev, "EXACT_MATCH_REQUIRED", uuid.NewV7())
 	_, fields := wantErr(t, err, apperr.KindInvalidInput, "")
@@ -575,7 +575,7 @@ func TestRewindItemFromMatchingGoesBackToReadyButRewindingTheCityStaysMatching(t
 	f := newFixture(t)
 	rev1 := f.seed("臺北市", "MATCHING")
 	q := store.New(f.d.Conn(context.Background()))
-	item, kind, label, cat, unit := "梨", "CATEGORY_CONFIRMED", "梨", catID(30), "KG"
+	item, kind, label, cat, unit, qty := "梨", "CATEGORY_CONFIRMED", "梨", catID(30), "BOX", int32(10)
 	region, area, town := "TW", "63000", "63000020"
 	if _, err := q.SupersedeActiveRevision(context.Background(), store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: ptr(buyer)}); err != nil {
 		t.Fatal(err)
@@ -583,7 +583,7 @@ func TestRewindItemFromMatchingGoesBackToReadyButRewindingTheCityStaysMatching(t
 	rev2 := uuid.NewV7()
 	if n, err := q.InsertRevision(context.Background(), store.InsertRevisionParams{
 		ID: rev2, RevisionNo: 2, ParentRevisionID: &rev1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: &cat,
-		Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Now: now, RequestID: f.request, BuyerID: ptr(buyer),
+		Quantity: &qty, Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Now: now, RequestID: f.request, BuyerID: ptr(buyer),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertRevision n=%d err=%v", n, err)
 	}
@@ -591,7 +591,7 @@ func TestRewindItemFromMatchingGoesBackToReadyButRewindingTheCityStaysMatching(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a := f.active(); *a.Item != "小白菜" || *a.ItemResolutionCategoryID != catID(18) || f.status() != "REQUIREMENT_READY" {
+	if a := f.active(); *a.Item != "帆布袋" || *a.ItemResolutionCategoryID != catID(18) || f.status() != "REQUIREMENT_READY" {
 		t.Fatalf("品項解析變了要退回：active = %+v status = %s", a, f.status())
 	}
 	if view(t, raw).Question.SlotKey != "SLOT_KEY_ITEM" {
@@ -616,13 +616,13 @@ func TestADirectTurnIsTheBaseOfTheNextRunBasedTurn(t *testing.T) {
 	if _, err := f.answerAddress(rev, addrTaichung, uuid.NewV7()); err != nil {
 		t.Fatal(err)
 	}
-	id := f.submit("加上包裝", uitext.ZhTW)
-	l := &scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"packaging":"箱"}`)}}
+	id := f.submit("加上規格", uitext.ZhTW)
+	l := &scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"spec":"米白"}`)}}
 	if err := f.runWith(ctx, id, f.executor(llmExtractor(l))); err != nil {
 		t.Fatal(err)
 	}
 	a := f.active()
-	if a.Packaging == nil || *a.Locality != "66000060" || a.RevisionNo != 3 {
+	if a.Spec == nil || *a.Locality != "66000060" || a.RevisionNo != 3 {
 		t.Fatalf("run 的新版本要以不經 run 的版本為基礎：%+v", a)
 	}
 	f.requireStoredTurnResult(id)
@@ -634,7 +634,7 @@ func (f *fixture) answer(expected uuid.UUID, in turn.AnswerSlotInput, cid uuid.U
 }
 
 func TestAnswerSkipStoresNoRejectedInput(t *testing.T) {
-	for _, slot := range []model.SlotKey{slots.Packaging, slots.BudgetPerUnit} {
+	for _, slot := range []model.SlotKey{slots.Spec, slots.BudgetPerUnit} {
 		f := newFixture(t)
 		rev := f.seed("臺北市", "REQUIREMENT_READY")
 		cid := uuid.NewV7()
@@ -659,7 +659,7 @@ func TestAnswerReplayWithADifferentSlotIsInvalidArgument(t *testing.T) {
 	skip := func(slot model.SlotKey) turn.AnswerSlotInput { return turn.AnswerSlotInput{Slot: slot, Skip: true} }
 	for name, tc := range map[string]struct{ first, second turn.AnswerSlotInput }{
 		"同一段文字回答不同欄位": {text(slots.Quantity), text(slots.BudgetPerUnit)},
-		"略過不同欄位":      {skip(slots.Packaging), skip(slots.BudgetPerUnit)},
+		"略過不同欄位":      {skip(slots.Spec), skip(slots.BudgetPerUnit)},
 	} {
 		f := newFixture(t)
 		rev := f.seed("臺北市", "REQUIREMENT_READY")
@@ -694,8 +694,8 @@ func TestCommandSlotIsSetOnlyForSubmitAnswerAndRewindTurns(t *testing.T) {
 	if _, err := f.rewind(f.active().ID, "DELIVERY_ADDRESS", rewindCid); err != nil {
 		t.Fatal(err)
 	}
-	id := f.submit("加上包裝", uitext.ZhTW)
-	l := &scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"packaging":"箱"}`)}}
+	id := f.submit("加上規格", uitext.ZhTW)
+	l := &scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"spec":"米白"}`)}}
 	if err := f.runWith(ctx, id, f.executor(llmExtractor(l))); err != nil {
 		t.Fatal(err)
 	}
@@ -743,7 +743,7 @@ func TestResumeRunAnswerTurnHasNoCommandSlotAndIsNeverReplayedBySubmitAnswer(t *
 		t.Fatalf("ResumeRun 的回答輪次要是 source = ANSWER 且 command_slot 為 NULL：%v", err)
 	}
 	first := f.revisions()[0].ID
-	_, err := f.answer(first, turn.AnswerSlotInput{Slot: slots.Packaging, FreeText: message}, cid)
+	_, err := f.answer(first, turn.AnswerSlotInput{Slot: slots.Spec, FreeText: message}, cid)
 	if _, fields := wantErr(t, err, apperr.KindInvalidInput, ""); len(fields) != 1 || fields[0] != "client_request_id" {
 		t.Fatalf("欄位 %v", fields)
 	}

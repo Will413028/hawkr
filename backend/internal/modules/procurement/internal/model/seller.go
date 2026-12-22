@@ -10,10 +10,8 @@ const (
 	MaxSpecNoteRunes            = 1000
 	MaxTermsNoteRunes           = 1000
 	MaxDeviationDisclosureRunes = 1000
-	MaxConversionBasisRunes     = 500
-	MaxQuoteUnitRunes           = 32
-	MaxQuantityTextRunes        = 32
 	MaxReasonCodeRunes          = 64
+	MaxQuantity                 = 1_000_000
 	MinHandlingDays             = 1
 	MaxHandlingDays             = 30
 )
@@ -37,11 +35,7 @@ const (
 type QuoteInput struct {
 	ResponseType        string     `json:"responseType,omitempty"`
 	SpecNote            string     `json:"specNote,omitempty"`
-	UnitBasisQuantity   string     `json:"unitBasisQuantity,omitempty"`
-	UnitBasisUnit       string     `json:"unitBasisUnit,omitempty"`
-	OfferedQuantity     string     `json:"offeredQuantity,omitempty"`
-	OfferedQuantityUnit string     `json:"offeredQuantityUnit,omitempty"`
-	ConversionBasis     string     `json:"conversionBasis,omitempty"`
+	OfferedQuantity     int32      `json:"offeredQuantity,omitempty"`
 	Currency            string     `json:"currency,omitempty"`
 	GoodsAmount         int64      `json:"goodsAmount,omitempty"`
 	ShippingAmount      int64      `json:"shippingAmount,omitempty"`

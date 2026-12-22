@@ -73,7 +73,7 @@ type taxonomy struct{}
 func (taxonomy) CategoryTree(context.Context) ([]resolver.Node, error) {
 	return []resolver.Node{
 		{ID: catID(1), Name: "葉菜"}, {ID: catID(2), Name: "水果"}, {ID: catID(3), Name: "加工品"},
-		{ID: catID(18), ParentID: parentOf(1), Name: "小白菜"},
+		{ID: catID(18), ParentID: parentOf(1), Name: "帆布袋"},
 		{ID: catID(21), ParentID: parentOf(2), Name: "蘋果"}, {ID: catID(22), ParentID: parentOf(3), Name: "蘋果"},
 	}, nil
 }
@@ -252,12 +252,12 @@ func (f *fixture) requireStoredTurnResult(runID uuid.UUID) {
 	}
 }
 
-const ok = `{"item":"小白菜","unit":"KG","delivery_city":"臺北市","quantity":20}`
+const ok = `{"item":"帆布袋","unit":"BOX","delivery_city":"臺北市","quantity":20}`
 
 func TestSuccessWritesRevisionTurnEventsAndKeepsUsageConsumed(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	id := f.submit("我要20公斤小白菜送臺北", uitext.ZhTW)
+	id := f.submit("我要20箱帆布袋送臺北", uitext.ZhTW)
 	var inTx atomic.Bool
 	l := &scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(ok)}, onCall: func(ctx context.Context) {
 		if _, has := db.TxFrom(ctx); has {
@@ -303,7 +303,7 @@ func TestSuccessWritesRevisionTurnEventsAndKeepsUsageConsumed(t *testing.T) {
 		t.Errorf("缺收件地址要追問：%s", turns[0].TurnResult)
 	}
 	conv, _ := store.New(f.d.Conn(ctx)).GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: f.conversation, BuyerID: buyer})
-	if conv.Title != "小白菜" || conv.LastMessagePreview == "" {
+	if conv.Title != "帆布袋" || conv.LastMessagePreview == "" {
 		t.Errorf("conversation = %+v", conv)
 	}
 	if got := f.count(`SELECT count(*) FROM procurement.agent_runs WHERE id = $1 AND result_revision_id IS NOT NULL`, id); got != 0 {
@@ -321,15 +321,15 @@ func TestSecondTurnSupersedesCarriesProgressAndChainsRevisions(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := f.submit("b", uitext.ZhTW)
-	if err := f.runWith(ctx, second, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"packaging":"箱"}`)}}))); err != nil {
+	if err := f.runWith(ctx, second, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"spec":"米白"}`)}}))); err != nil {
 		t.Fatal(err)
 	}
 	revs, _ := store.New(f.d.Conn(ctx)).ListRevisions(ctx, store.ListRevisionsParams{RequestID: f.request, BuyerID: ptr(buyer)})
 	if len(revs) != 3 || revs[1].Status != "SUPERSEDED" || revs[2].Status != "ACTIVE" || revs[2].ParentRevisionID == nil || *revs[2].ParentRevisionID != revs[1].ID {
 		t.Fatalf("revisions = %+v", revs)
 	}
-	if revs[2].Packaging == nil || *revs[2].Packaging != "箱" || revs[2].Item == nil || *revs[2].Item != "小白菜" || revs[2].ItemResolutionCategoryID == nil {
-		t.Errorf("第二輪要保留第一輪的欄位與解析並加上包裝：%+v", revs[2])
+	if revs[2].Spec == nil || *revs[2].Spec != "米白" || revs[2].Item == nil || *revs[2].Item != "帆布袋" || revs[2].ItemResolutionCategoryID == nil {
+		t.Errorf("第二輪要保留第一輪的欄位與解析並加上規格：%+v", revs[2])
 	}
 	requireDestination(t, revs[2], revs[0])
 	last, err := store.New(f.d.Conn(ctx)).GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: f.request, BuyerID: buyer})
@@ -443,7 +443,7 @@ func (e cancelRacingExtractor) Extract(context.Context, string, slots.Set) (slot
 	if _, err := e.f.d.Pool().Exec(context.Background(), `UPDATE procurement.agent_runs SET status = 'CANCEL_REQUESTED' WHERE id = $1`, e.id); err != nil {
 		return slots.Patch{}, err
 	}
-	item := "小白菜"
+	item := "帆布袋"
 	return slots.Patch{Item: &item}, nil
 }
 
@@ -600,7 +600,7 @@ func TestAutoTitleUpdatesOnlyWhileAutoAndStaysEmptyWithoutAnItem(t *testing.T) {
 	if err := f.runWith(ctx, run2, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(ok)}}))); err != nil {
 		t.Fatal(err)
 	}
-	if got, src := title(); got != "小白菜" || src != "AUTO" {
+	if got, src := title(); got != "帆布袋" || src != "AUTO" {
 		t.Fatalf("AUTO 要更新：%q %s", got, src)
 	}
 	if n, err := store.New(f.d.Conn(ctx)).RenameConversation(ctx, store.RenameConversationParams{Title: "我的標題", Now: now, ID: f.conversation, BuyerID: buyer}); err != nil || n != 1 {
@@ -623,9 +623,9 @@ func TestMatchingRegressesOnlyWhenTheItemResolutionChanges(t *testing.T) {
 	}{
 		"改品項": {`{"item":"蘋果"}`, "CLARIFYING"},
 		"改數量": {`{"quantity":21}`, "MATCHING"},
-		"改單位": {`{"unit":"CATTY"}`, "MATCHING"},
+		"改單位": {`{"unit":"SET"}`, "MATCHING"},
 		"改交期": {`{"delivery_date":"2026-12-31"}`, "MATCHING"},
-		"改包裝": {`{"packaging":"箱"}`, "MATCHING"},
+		"改規格": {`{"spec":"米白"}`, "MATCHING"},
 	} {
 		f := newFixture(t)
 		first := f.submit("a", uitext.ZhTW)

@@ -50,8 +50,8 @@ public protocol Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClientInter
 
     /// PreviewRfqPrice 依買家預期的單價範圍與需求數量算出詢價總額區間；純計算，不寫入任何資料。
     /// 買家沒有給合法的範圍（下界與上界是正整數、下界不大於上界）回 INVALID_ARGUMENT；
-    /// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位（算不出計價基準）回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
-    /// 需求已有數量與單位卻算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
+    /// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有數量與單位回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
+    /// 需求的數量算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
     /// 讀到的需求版本不是現行版本回 ABORTED，conflictTarget 是 request_revision；需求不屬於呼叫者回 NOT_FOUND。
     @available(iOS 13, *)
     func `previewRfqPrice`(request: Hawkr_Procurement_V1alpha1_PreviewRfqPriceRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_PreviewRfqPriceResponse>
@@ -96,6 +96,9 @@ public protocol Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClientInter
     /// DeleteShortlistEntry 把賣家回價從入圍清單移除（以回價為單位，不看請求帶的版本）；回被移除那一筆掛的版本，不在清單時回請求帶的版本，present 都是 false。
     @available(iOS 13, *)
     func `deleteShortlistEntry`(request: Hawkr_Procurement_V1alpha1_DeleteShortlistEntryRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_DeleteShortlistEntryResponse>
+
+    @available(iOS 13, *)
+    func `previewQuoteCheckout`(request: Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse>
 
     /// AcceptSellerQuote 接受賣家回價的指定版本並凍結成交價，同時建立訂單。報價已改版、已撤回回 ABORTED，
     /// conflictTarget 是 seller_response；報價已過有效期回 FAILED_PRECONDITION，reason 是 RFQ_RESPONSE_EXPIRED；
@@ -217,6 +220,11 @@ public final class Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClient: 
     }
 
     @available(iOS 13, *)
+    public func `previewQuoteCheckout`(request: Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse> {
+        return await self.client.unary(path: "/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewQuoteCheckout", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `acceptSellerQuote`(request: Hawkr_Procurement_V1alpha1_AcceptSellerQuoteRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_AcceptSellerQuoteResponse> {
         return await self.client.unary(path: "/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -264,6 +272,7 @@ public final class Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClient: 
             public static let listSellerResponses = Connect.MethodSpec(name: "ListSellerResponses", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)
             public static let putShortlistEntry = Connect.MethodSpec(name: "PutShortlistEntry", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)
             public static let deleteShortlistEntry = Connect.MethodSpec(name: "DeleteShortlistEntry", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)
+            public static let previewQuoteCheckout = Connect.MethodSpec(name: "PreviewQuoteCheckout", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)
             public static let acceptSellerQuote = Connect.MethodSpec(name: "AcceptSellerQuote", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)
             public static let renameConversation = Connect.MethodSpec(name: "RenameConversation", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)
             public static let deleteConversation = Connect.MethodSpec(name: "DeleteConversation", service: "hawkr.procurement.v1alpha1.BuyerProcurementAppService", type: .unary)

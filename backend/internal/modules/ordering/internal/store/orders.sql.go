@@ -445,7 +445,7 @@ type InsertOrderItemParams struct {
 	ProductTitle string
 	SkuName      string
 	UnitPrice    *int64
-	Quantity     pgtype.Numeric
+	Quantity     int32
 	Unit         *string
 	LineTotal    int64
 }
@@ -562,7 +562,7 @@ ORDER BY order_id ASC, id ASC
 type ListCatalogItemsByOrderIDsRow struct {
 	OrderID  uuid.UUID
 	SkuID    *uuid.UUID
-	Quantity pgtype.Numeric
+	Quantity int32
 }
 
 func (q *Queries) ListCatalogItemsByOrderIDs(ctx context.Context, orderIds []uuid.UUID) ([]ListCatalogItemsByOrderIDsRow, error) {

@@ -1,3 +1,4 @@
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { minorNumber } from "@/lib/money/minor-units";
 import { buyerCurrencyName } from "./buyer-currency";
@@ -6,16 +7,13 @@ import type { ProcurementFailure } from "./errors";
 export interface RfqBuyerRequestedRange {
 	lowerBoundAmount: string;
 	upperBoundAmount: string;
-
-	basisQuantity: string;
-	basisUnit: string;
 }
 
 export interface RfqQuoteTotalRange {
 	lowerBoundAmount: string;
 	upperBoundAmount: string;
 	quantity: string;
-	quantityUnit: string;
+	quantityUnit: Unit;
 }
 
 export interface RfqPricePreview {
@@ -36,8 +34,6 @@ export function pricePreviewFromProto(
 		buyerRequestedRange: {
 			lowerBoundAmount: String(range.lowerBoundAmountMinor),
 			upperBoundAmount: String(range.upperBoundAmountMinor),
-			basisQuantity: range.basisQuantity > 0 ? String(range.basisQuantity) : "",
-			basisUnit: range.basisUnit,
 		},
 		quoteTotalRange: total
 			? {
@@ -92,9 +88,4 @@ export function validateBuyerDesiredRange(
 		return "希望上限不可低於下限。";
 	}
 	return null;
-}
-
-export function hasPriceBasis(preview: RfqPricePreview): boolean {
-	const { basisQuantity, basisUnit } = preview.buyerRequestedRange;
-	return basisQuantity !== "" && basisUnit !== "";
 }

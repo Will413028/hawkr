@@ -83,6 +83,7 @@ var customerEffects = map[string]Effect{
 	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ListSellerResponses":        EffectRead,
 	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PutShortlistEntry":          EffectWrite,
 	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/DeleteShortlistEntry":       EffectWrite,
+	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewQuoteCheckout":       EffectRead,
 	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote":          EffectWrite,
 	"/hawkr.procurement.v1alpha1.SellerProcurementAppService/ListSellerPublications":    EffectRead,
 	"/hawkr.procurement.v1alpha1.SellerProcurementAppService/GetSellerPublication":      EffectRead,

@@ -83,7 +83,7 @@ func (f *fixture) insertRevision(parent *uuid.UUID, edit func(*store.InsertRevis
 	ctx := context.Background()
 	owner := f.buyer
 	p := store.InsertRevisionParams{
-		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"),
+		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"),
 		Now: start, RequestID: f.request, BuyerID: &owner,
 	}
 	edit(&p)
@@ -154,9 +154,7 @@ type version struct {
 	goods      int64
 	validUntil time.Time
 	submitted  time.Time
-	quantity   string
-	unit       string
-	unitBasis  string
+	quantity   int32
 }
 
 type fakeParties struct{}
@@ -193,14 +191,8 @@ func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID in
 		ON CONFLICT (publication_id, store_id) DO NOTHING`, uuid.NewV7(), publication, storeID, created)
 	must(f.t, store.New(f.d.Conn(ctx)).InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id, PublicationID: publication, RequestID: f.request, StoreID: storeID, Now: created}))
 	for i, v := range versions {
-		if v.quantity == "" {
-			v.quantity = "3"
-		}
-		if v.unit == "" {
-			v.unit = "KG"
-		}
-		if v.unitBasis == "" {
-			v.unitBasis = "1"
+		if v.quantity == 0 {
+			v.quantity = 3
 		}
 		if v.validUntil.IsZero() {
 			v.validUntil = start.Add(72 * time.Hour)
@@ -209,11 +201,10 @@ func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID in
 			v.submitted = start.Add(time.Duration(i+1) * time.Minute)
 		}
 		f.exec(`INSERT INTO procurement.seller_response_versions (
-				id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit,
-				offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
+				id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
 				handling_days, valid_until, publication_version, client_request_id, submitted_at, created_at)
-			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4::text::numeric, 'KG', $5::text::numeric, $11, '', 'TWD', $6::bigint, 10, 5, 'TAX_EXCLUDED', $7::bigint, 3, $8, 1, $9, $10, $10)`,
-			uuid.NewV7(), id, int32(i+1), v.unitBasis, v.quantity, v.goods, v.goods+15, v.validUntil, uuid.NewV7(), v.submitted, v.unit)
+			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4, 'TWD', $5::bigint, 10, 5, 'TAX_EXCLUDED', $6::bigint, 3, $7, 1, $8, $9, $9)`,
+			uuid.NewV7(), id, int32(i+1), v.quantity, v.goods, v.goods+15, v.validUntil, uuid.NewV7(), v.submitted)
 	}
 	f.exec(`UPDATE procurement.seller_responses SET latest_version = $2 WHERE id = $1`, id, int32(len(versions)))
 	return id

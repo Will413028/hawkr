@@ -50,7 +50,7 @@ function snapshot(
 			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 			requestId: "req-1",
 			status: RequestStatus.REQUIREMENT_READY,
-			title: "蘋果 100 公斤",
+			title: "帆布袋 100 個",
 			runs: [run()],
 			...init,
 		}),

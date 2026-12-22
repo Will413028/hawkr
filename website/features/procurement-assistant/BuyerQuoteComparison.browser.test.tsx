@@ -1,3 +1,4 @@
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ViewTransitions } from "@/components/shared/view-transitions";
@@ -22,17 +23,14 @@ function response(
 		payloadHash: "a".repeat(64),
 		submittedAt: "2026-09-13T02:00:00Z",
 		seller: {
-			displayName: "範例鮮果合作社",
+			displayName: "範例好物合作社",
 			partyType: "PLATFORM_SELLER",
 			storeCode: "greenfield",
 		},
 		quote: {
 			responseType: "MANUAL_QUOTE",
-			specNote: "出貨前抽驗三箱",
-			unitBasis: { quantity: "1", unit: "KG" },
-			offeredQuantity: "500",
-			offeredQuantityUnit: "KG",
-			conversionBasis: "",
+			specNote: "出貨前抽驗三件",
+			offeredQuantity: 500,
 			currency: "TWD",
 			goodsAmount: "18000",
 			shippingAmount: "0",
@@ -46,6 +44,7 @@ function response(
 			deviationDisclosure: "",
 			...quoteOverrides,
 		},
+		unit: Unit.PIECE,
 		outsideBuyerRequestedRange: false,
 		shortlisted: false,
 		acceptability: "ACCEPTABLE",
@@ -66,16 +65,13 @@ const externalVendorCatty = response(
 		outsideBuyerRequestedRange: true,
 	},
 	{
-		unitBasis: { quantity: "1", unit: "CATTY" },
-		offeredQuantityUnit: "CATTY",
-		conversionBasis: "1 台斤 = 0.6 公斤",
 		goodsAmount: "12600",
 		shippingAmount: "800",
 		taxAmount: "0",
 		taxInclusionBasis: "TAX_INCLUDED",
 		totalAmount: "13400",
 		handlingDays: "5",
-		deviationDisclosure: "採收量受天候影響，可能短交一成",
+		deviationDisclosure: "備料受天候影響，可能短交一成",
 	},
 );
 
@@ -119,14 +115,8 @@ describe("BuyerQuoteComparison", () => {
 			.element(page.getByText("收到 3 份正式回價", { exact: true }))
 			.toBeVisible();
 		await expect
-			.element(
-				page.getByText("各家的計價基準不同，單價不可直接相比", { exact: true }),
-			)
-			.toBeVisible();
-		await expect
 			.element(page.getByText("已被新版本取代", { exact: true }))
 			.toBeVisible();
-		await expect.element(page.getByText(/37\.8/)).not.toBeInTheDocument();
 	});
 
 	it("shows the version detail", async () => {
@@ -135,15 +125,10 @@ describe("BuyerQuoteComparison", () => {
 			page.getByRole("button", { name: "查看明細", exact: true }),
 		);
 		await expect
-			.element(page.getByText("換算依據", { exact: true }))
+			.element(page.getByText("單價", { exact: true }).first())
 			.toBeVisible();
 		await expect
-			.element(page.getByText("1 台斤 = 0.6 公斤", { exact: true }))
-			.toBeVisible();
-		await expect
-			.element(
-				page.getByText("採收量受天候影響，可能短交一成", { exact: true }),
-			)
+			.element(page.getByText("備料受天候影響，可能短交一成", { exact: true }))
 			.toBeVisible();
 		await expect
 			.element(page.getByText("超出你的希望詢價區間", { exact: true }))

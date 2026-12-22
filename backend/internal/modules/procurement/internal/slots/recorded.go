@@ -12,8 +12,8 @@ type Recorded struct {
 }
 
 var order = []model.SlotKey{
-	Item, ItemResolution, Quantity, Unit, Packaging,
-	BudgetPerUnit, DeliveryAddress, DeliveryDate, ExactMatchRequired,
+	Item, ItemResolution, Spec, Quantity, Unit,
+	BudgetPerUnit, DeliveryAddress, DeliveryDate,
 }
 
 func RecordedThisTurn(patch Patch, current, next Set) []Recorded {
@@ -38,11 +38,11 @@ func changed(key model.SlotKey, p Patch, cur, next Set) (string, bool) {
 			return "", false
 		}
 		return next.Resolution.DisplayValue(), true
-	case Packaging:
-		if p.Packaging == nil || equalPtr(cur.Packaging, next.Packaging) {
+	case Spec:
+		if p.Spec == nil || equalPtr(cur.Spec, next.Spec) {
 			return "", false
 		}
-		return deref(next.Packaging), true
+		return deref(next.Spec), true
 	case DeliveryAddress:
 		if p.Destination == nil || next.Destination == nil || equalPtr(cur.Destination, next.Destination) {
 			return "", false
@@ -54,7 +54,7 @@ func changed(key model.SlotKey, p Patch, cur, next Set) (string, bool) {
 		}
 		return next.DeliveryDate.Format(DateLayout), true
 	case Unit:
-		if p.Unit == nil || equalPtr(cur.Unit, next.Unit) {
+		if next.Unit == nil || equalPtr(cur.Unit, next.Unit) {
 			return "", false
 		}
 		return deref(next.Unit), true
@@ -68,11 +68,6 @@ func changed(key model.SlotKey, p Patch, cur, next Set) (string, bool) {
 			return "", false
 		}
 		return strconv.FormatInt(*next.BudgetPerUnit, 10), true
-	case ExactMatchRequired:
-		if p.ExactMatchRequired == nil || equalPtr(cur.ExactMatchRequired, next.ExactMatchRequired) || next.ExactMatchRequired == nil {
-			return "", false
-		}
-		return strconv.FormatBool(*next.ExactMatchRequired), true
 	}
 	return "", false
 }

@@ -35,7 +35,7 @@ describe("對話列表", () => {
 				conversations: [
 					{
 						id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
-						title: "蘋果",
+						title: "帆布袋",
 						lastMessagePreview: "好的",
 						updateTime: timestampFromDate(new Date("2026-09-13T02:00:00Z")),
 					},
@@ -57,7 +57,7 @@ describe("對話列表", () => {
 			records: [
 				{
 					conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
-					title: "蘋果",
+					title: "帆布袋",
 					updatedAt: "2026-09-13T02:00:00.000Z",
 				},
 			],
@@ -77,15 +77,15 @@ describe("對話紀錄", () => {
 				conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 				requestId: "req-1",
 				status: RequestStatus.CLARIFYING,
-				title: "蘋果",
+				title: "帆布袋",
 				messages: [
-					{ id: "m1", role: ConversationRole.USER, text: "我要買蘋果" },
+					{ id: "m1", role: ConversationRole.USER, text: "我要買帆布袋" },
 					{
 						id: "m2",
 						role: ConversationRole.ASSISTANT,
 						text: "好的",
 						recordedThisTurn: [
-							{ key: SlotKey.ITEM, label: "品項", value: "蘋果" },
+							{ key: SlotKey.ITEM, label: "品項", value: "帆布袋" },
 						],
 					},
 				],
@@ -104,7 +104,7 @@ describe("對話紀錄", () => {
 			["m2", "assistant"],
 		]);
 		expect(transcript.records[1].recordedThisTurn).toEqual([
-			{ key: "item", label: "品項", value: "蘋果" },
+			{ key: "item", label: "品項", value: "帆布袋" },
 		]);
 		expect(transcript.records[0].recordedThisTurn).toBeUndefined();
 	});

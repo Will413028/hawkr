@@ -50,6 +50,7 @@ type quoteWorld struct {
 	requestID   uuid.UUID
 	revisionID  uuid.UUID
 	publication procurement.Publication
+	unit        string
 }
 
 type quoteTerms struct {
@@ -60,6 +61,11 @@ type quoteTerms struct {
 var defaultTerms = quoteTerms{goods: 400, shipping: 60, tax: 20, handlingDays: 3}
 
 func newQuoteWorld(t *testing.T) *quoteWorld {
+	t.Helper()
+	return newQuoteWorldSelling(t, "PIECE")
+}
+
+func newQuoteWorldSelling(t *testing.T, unit string) *quoteWorld {
 	t.Helper()
 	ctx := context.Background()
 	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
@@ -73,7 +79,7 @@ func newQuoteWorld(t *testing.T) *quoteWorld {
 	})
 	m := assembleQuoteModules(t, ctx, d)
 	now := time.Now().UTC()
-	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7()}
+	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: unit}
 
 	buyerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-buyer")
 	profile, err := m.buyers.Profile(ctx, buyerAccount)
@@ -94,7 +100,7 @@ func (w *quoteWorld) publish() {
 	w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'REQUIREMENT_READY', $3, $3)`, w.requestID, w.buyerID, now)
 	w.exec(`INSERT INTO procurement.conversations (id, buyer_id, request_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), w.buyerID, w.requestID, now)
 	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, created_at)
-		VALUES ($1, $2, 1, 'ACTIVE', '小白菜', 3, 'KG', 'TW', '63000', '63000020', $3)`, w.revisionID, w.requestID, now)
+		VALUES ($1, $2, 1, 'ACTIVE', '帆布袋', 3, $4, 'TW', '63000', '63000020', $3)`, w.revisionID, w.requestID, now, w.unit)
 	w.exec(`INSERT INTO procurement.candidate_sets (id, request_id, request_revision_id, buyer_id, created_at) VALUES ($1, $2, $3, $4, $5)`, set, w.requestID, w.revisionID, w.buyerID, now)
 	w.exec(`INSERT INTO procurement.candidates (id, candidate_set_id, store_id, source_id, rank, created_at) VALUES ($1, $2, $3, 'p', 0, $4)`, candidate, set, w.storeID, now)
 	w.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
@@ -144,7 +150,7 @@ func (w *quoteWorld) quoteUntil(terms quoteTerms, validUntil time.Time) procurem
 		StoreID: w.storeID, PublicationID: w.publication.ID, ClientRequestID: uuid.NewV7(), ExpectedPublicationVersion: "1",
 		ExpectedSellerFacingHash: w.publication.SellerFacingHash,
 		Quote: procurement.SellerQuoteInput{
-			ResponseType: "MANUAL_QUOTE", UnitBasisQuantity: "1", UnitBasisUnit: "KG", OfferedQuantity: "3", OfferedQuantityUnit: "KG",
+			ResponseType: "MANUAL_QUOTE", OfferedQuantity: 3,
 			Currency: "TWD", GoodsAmount: terms.goods, ShippingAmount: terms.shipping, TaxAmount: terms.tax, TaxInclusionBasis: "TAX_INCLUDED",
 			TotalAmount: terms.goods + terms.shipping + terms.tax, HandlingDays: &terms.handlingDays, ValidUntil: &validUntil,
 		},
@@ -197,6 +203,21 @@ func wantReason(t *testing.T, err error, reason apperr.Reason) {
 	}
 }
 
+func TestEveryUnitGoesFromInquiryToOrder(t *testing.T) {
+	for _, unit := range []string{"PIECE", "SET", "BOX", "PACK", "PAIR", "KILOGRAM", "METER"} {
+		t.Run(unit, func(t *testing.T) {
+			w := newQuoteWorldSelling(t, unit)
+			a := w.accept(w.quote(defaultTerms))
+			var got string
+			var quantity int32
+			w.must(w.d.Pool().QueryRow(w.ctx, `SELECT i.unit, i.quantity FROM ordering.orders o JOIN ordering.order_items i ON i.order_id = o.id WHERE o.order_no = $1`, a.OrderNo).Scan(&got, &quantity))
+			if got != unit || quantity != 3 {
+				t.Fatalf("訂單品項單位與數量 = %s %d，要 %s 3", got, quantity, unit)
+			}
+		})
+	}
+}
+
 func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *testing.T) {
 	w := newQuoteWorld(t)
 	in := w.quote(defaultTerms)
@@ -220,7 +241,7 @@ func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *test
 	if subtotal != 420 || shipping != 60 || payable != 480 || handling != 3 || acceptanceID != a.ID {
 		t.Fatalf("訂單金額與來源 = %d %d %d %d %s", subtotal, shipping, payable, handling, acceptanceID)
 	}
-	if title != "小白菜" || sku != "" || quantity != "3" || unit != "KG" || lineTotal != 420 || !skuNil || !productNil || !priceNil {
+	if title != "帆布袋" || sku != "" || quantity != "3" || unit != "PIECE" || lineTotal != 420 || !skuNil || !productNil || !priceNil {
 		t.Fatalf("明細 = %q %q %s %s %d %v %v %v", title, sku, quantity, unit, lineTotal, skuNil, productNil, priceNil)
 	}
 	if a.PaymentDeadline == nil || !a.PaymentDeadline.Equal(due) {

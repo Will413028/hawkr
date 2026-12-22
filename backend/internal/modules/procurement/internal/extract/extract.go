@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -191,41 +192,42 @@ var instruction = fmt.Sprintf(`你是採購需求解析器。從買家的訊息�
 
 規則：
 - 只抽訊息中明確出現的資訊；沒提到就不要放進輸出，禁止推測或補預設值
-- quantity 與 budget_per_unit 是整數；budget_per_unit 是「每一單位的新台幣預算」
-- unit 只能用允許清單中的值：%s；買家說「公斤/kg」用 KG、「台斤」用 CATTY、「公克/克/g」用 GRAM
+- item 只放「是什麼東西」；品牌、型號、尺寸、顏色、材質放 spec，不要放進 item
+- spec 是完整的規格文字；買家補充規格時，連同目前已知的 spec 一起輸出
+- quantity 照買家說的數字填；買家說小數就填小數，不要四捨五入、進位或換算
+- budget_per_unit 是整數，意思是「每一單位的新台幣預算」
+- unit 用代碼：%s。件/個是 PIECE、組/套是 SET、箱是 BOX、包是 PACK、雙是 PAIR、公斤/kg 是 KILOGRAM、公尺/米/m 是 METER
+- 買家說了清單以外的單位（例如打、台斤、公克、瓶）時，unit 照買家原詞填，quantity 照原數字填，不要換算；買家沒說單位就不要填 unit
 - delivery_date 照買家原話抽出，不要自行換算、正規化或補年份
   （例如買家說「8/20」就填「8/20」；正規化由系統處理）
-- 不要抽取送達地點、地址或收件人；送達地點由系統請買家選縣市與行政區
-- 買家明確說「可以接受類似品項」時 exact_match_required 才填 false，否則不要填`,
+- 不要抽取送達地點、地址或收件人；送達地點由系統請買家選縣市與行政區`,
 	strings.Join(slots.AllowedUnits, "/"))
 
 func schema() *genai.Schema {
 	return &genai.Schema{
 		Type: genai.TypeObject,
 		Properties: map[string]*genai.Schema{
-			"item":                 {Type: genai.TypeString, MaxLength: genai.Ptr(int64(slots.MaxTextLen))},
-			"packaging":            {Type: genai.TypeString, MaxLength: genai.Ptr(int64(slots.MaxTextLen))},
-			"quantity":             {Type: genai.TypeInteger, Minimum: genai.Ptr(float64(1)), Maximum: genai.Ptr(float64(slots.MaxQuantity))},
-			"budget_per_unit":      {Type: genai.TypeInteger, Minimum: genai.Ptr(float64(1)), Maximum: genai.Ptr(float64(slots.MaxBudgetPerUnit))},
-			"unit":                 {Type: genai.TypeString, Enum: slots.AllowedUnits},
-			"delivery_date":        {Type: genai.TypeString},
-			"exact_match_required": {Type: genai.TypeBoolean},
+			"item":            {Type: genai.TypeString, MaxLength: genai.Ptr(int64(slots.MaxTextLen))},
+			"spec":            {Type: genai.TypeString, MaxLength: genai.Ptr(int64(slots.MaxSpecLen))},
+			"quantity":        {Type: genai.TypeNumber},
+			"budget_per_unit": {Type: genai.TypeInteger, Minimum: genai.Ptr(float64(1)), Maximum: genai.Ptr(float64(slots.MaxBudgetPerUnit))},
+			"unit":            {Type: genai.TypeString},
+			"delivery_date":   {Type: genai.TypeString},
 		},
 	}
 }
 
 type known struct {
-	Item               *string `json:"item,omitempty"`
-	Quantity           *int32  `json:"quantity,omitempty"`
-	Unit               *string `json:"unit,omitempty"`
-	Packaging          *string `json:"packaging,omitempty"`
-	BudgetPerUnit      *int64  `json:"budget_per_unit,omitempty"`
-	DeliveryDate       *string `json:"delivery_date,omitempty"`
-	ExactMatchRequired *bool   `json:"exact_match_required,omitempty"`
+	Item          *string `json:"item,omitempty"`
+	Quantity      *int32  `json:"quantity,omitempty"`
+	Unit          *string `json:"unit,omitempty"`
+	Spec          *string `json:"spec,omitempty"`
+	BudgetPerUnit *int64  `json:"budget_per_unit,omitempty"`
+	DeliveryDate  *string `json:"delivery_date,omitempty"`
 }
 
 func (e *Extractor) request(message string, s slots.Set) (*adkmodel.LLMRequest, error) {
-	k := known{Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit, ExactMatchRequired: s.ExactMatchRequired}
+	k := known{Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Spec: s.Spec, BudgetPerUnit: s.BudgetPerUnit}
 	if s.DeliveryDate != nil {
 		d := s.DeliveryDate.Format(slots.DateLayout)
 		k.DeliveryDate = &d
@@ -259,13 +261,24 @@ func (e *Extractor) request(message string, s slots.Set) (*adkmodel.LLMRequest, 
 }
 
 type wire struct {
-	Item               *string `json:"item"`
-	Packaging          *string `json:"packaging"`
-	Quantity           *int64  `json:"quantity"`
-	BudgetPerUnit      *int64  `json:"budget_per_unit"`
-	Unit               *string `json:"unit"`
-	DeliveryDate       *string `json:"delivery_date"`
-	ExactMatchRequired *bool   `json:"exact_match_required"`
+	Item          *string  `json:"item"`
+	Spec          *string  `json:"spec"`
+	Quantity      *float64 `json:"quantity"`
+	BudgetPerUnit *int64   `json:"budget_per_unit"`
+	Unit          *string  `json:"unit"`
+	DeliveryDate  *string  `json:"delivery_date"`
+}
+
+func quantityPatch(p slots.Patch, v *float64) slots.Patch {
+	switch {
+	case v == nil:
+	case *v != math.Trunc(*v):
+		p.FractionalQuantity = true
+	default:
+		n := int64(math.Max(math.Min(*v, slots.MaxQuantity+1), 0))
+		p.Quantity = &n
+	}
+	return p
 }
 
 var errMalformed = errors.New("模型回應格式錯誤")
@@ -309,8 +322,7 @@ func (e *Extractor) parse(resp *adkmodel.LLMResponse) (slots.Patch, error) {
 	if err := json.Unmarshal(raw, &w); err != nil {
 		return slots.Patch{}, fmt.Errorf("%w：%w", errMalformed, err)
 	}
-	return slots.Patch{
-		Item: w.Item, Packaging: w.Packaging, Quantity: w.Quantity, BudgetPerUnit: w.BudgetPerUnit,
-		Unit: w.Unit, DeliveryDate: w.DeliveryDate, ExactMatchRequired: w.ExactMatchRequired,
-	}, nil
+	return quantityPatch(slots.Patch{
+		Item: w.Item, Spec: w.Spec, BudgetPerUnit: w.BudgetPerUnit, Unit: w.Unit, DeliveryDate: w.DeliveryDate,
+	}, w.Quantity), nil
 }

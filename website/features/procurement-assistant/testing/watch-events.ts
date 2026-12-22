@@ -89,7 +89,7 @@ export function transcriptResponse(
 		conversationId: CONVERSATION_ID,
 		requestId: REQUEST_ID,
 		status: RequestStatus.CLARIFYING,
-		title: "蘋果 100 公斤",
+		title: "帆布袋 100 個",
 		...init,
 	});
 }

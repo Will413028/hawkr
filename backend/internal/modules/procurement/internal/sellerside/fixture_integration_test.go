@@ -77,6 +77,7 @@ func (f *fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 func (f *fakeStores) StoreCurrency(_ context.Context, _ int64) (string, error) { return "TWD", nil }
 
 type fixture struct {
+	exactMatch  bool
 	t           *testing.T
 	d           *db.DB
 	jobs        *jobs.Client
@@ -132,7 +133,7 @@ func (f *fixture) insertRevision(parent *uuid.UUID, edit func(*store.InsertRevis
 	ctx := context.Background()
 	owner := f.buyer
 	p := store.InsertRevisionParams{
-		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"),
+		ID: f.revision, RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"),
 		Now: f.now, RequestID: f.request, BuyerID: &owner,
 	}
 	edit(&p)
@@ -172,7 +173,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	f.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, f.request)
 	p, err := svc.PreviewPublication(ctx, rfq.PreviewPublicationInput{
 		BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ExpectedRevisionID: f.revision, LowerBoundAmount: 100, UpperBoundAmount: 200,
-		CandidateSetID: set, SelectedCandidateIDs: cands,
+		CandidateSetID: set, SelectedCandidateIDs: cands, ExactMatchRequired: f.exactMatch,
 	})
 	must(f.t, err)
 	pub, err := svc.ExecutePublication(ctx, rfq.ExecuteInput{
@@ -210,8 +211,8 @@ func (f *fixture) count(sql string, args ...any) int {
 func (f *fixture) validQuote() model.QuoteInput {
 	until := f.now.Add(72 * time.Hour)
 	return model.QuoteInput{
-		ResponseType: model.ResponseTypeManualQuote, SpecNote: "規格如圖", UnitBasisQuantity: "1", UnitBasisUnit: "KG",
-		OfferedQuantity: "12.5", OfferedQuantityUnit: "KG", Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
+		ResponseType: model.ResponseTypeManualQuote, SpecNote: "規格如圖",
+		OfferedQuantity: 12, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
 		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, HandlingDays: ptr(int32(3)), ValidUntil: &until,
 	}
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
@@ -85,15 +86,15 @@ const CROP_QUESTION = {
 	allowFreeText: false,
 	canSkip: false,
 	options: [
-		{ optionId: "group-moa-group:f102791d", label: "甘藍（甘藍）" },
-		{ optionId: "crop-other", label: "其他（自己輸入）" },
+		{ optionId: "group-moa-group:f102791d", label: "束口袋（束口袋）" },
+		{ optionId: "item-other", label: "其他（自己輸入）" },
 	],
 };
 
-const PACKAGING_QUESTION = {
-	slotKey: SlotKey.PACKAGING,
-	prompt: "這批芭樂需要分裝嗎？",
-	options: [{ optionId: "pack-box", label: "分箱包裝" }],
+const SPEC_QUESTION = {
+	slotKey: SlotKey.SPEC,
+	prompt: "這批帆布袋有指定的品牌、型號、尺寸或顏色嗎？",
+	options: [{ optionId: "spec-ivory", label: "米白色" }],
 	allowFreeText: true,
 	canSkip: true,
 };
@@ -150,7 +151,7 @@ async function arriveAtOpenCropInterrupt() {
 	snapshots(snapshotResponse({ openConfirmation: openConfirmation() }));
 	const { result } = renderProcurementSession();
 	await act(async () => {
-		await result.current.submitTurn("甘藍", "client-req-1");
+		await result.current.submitTurn("束口袋", "client-req-1");
 	});
 	await waitFor(() => {
 		expect(result.current.pendingInterrupt).toEqual(INTERRUPT);
@@ -182,7 +183,7 @@ describe("applyTurnResult 從 turn_result 推導 pendingInterrupt", () => {
 		snapshots(snapshotResponse());
 		const { result } = renderProcurementSession();
 		await act(async () => {
-			await result.current.submitTurn("我要買蘋果", "client-req-1");
+			await result.current.submitTurn("我要買帆布袋", "client-req-1");
 		});
 		await waitFor(() => expect(result.current.pendingTurn).toBe(false));
 		expect(result.current.turns.at(-1)?.role).toBe("assistant");
@@ -237,7 +238,7 @@ describe("WatchRun 的終態", () => {
 		snapshots(snapshotResponse());
 		const { result } = renderProcurementSession();
 		await act(async () => {
-			await result.current.submitTurn("我要買蘋果", "client-req-1");
+			await result.current.submitTurn("我要買帆布袋", "client-req-1");
 		});
 		await waitFor(() => expect(result.current.pendingTurn).toBe(false));
 		expect(result.current.error?.code).toBe("MODEL_UNAVAILABLE");
@@ -250,7 +251,7 @@ describe("WatchRun 的終態", () => {
 		snapshots(snapshotResponse());
 		const { result } = renderProcurementSession();
 		await act(async () => {
-			await result.current.submitTurn("我要買蘋果", "client-req-1");
+			await result.current.submitTurn("我要買帆布袋", "client-req-1");
 		});
 		await waitFor(() => expect(result.current.pendingTurn).toBe(false));
 		expect(result.current.error?.code).toBe("INVALID_RESPONSE");
@@ -272,12 +273,12 @@ describe("WatchRun 的終態", () => {
 			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 			requestId: "req-1",
 			status: RequestStatus.CLARIFYING,
-			title: "蘋果",
+			title: "帆布袋",
 			messages: [],
 		});
 		const { result } = renderProcurementSession();
 		await act(async () => {
-			await result.current.submitTurn("我要買蘋果", "client-req-1");
+			await result.current.submitTurn("我要買帆布袋", "client-req-1");
 		});
 		await waitFor(() => expect(result.current.pendingTurn).toBe(false));
 		expect(read).toHaveBeenCalled();
@@ -293,9 +294,9 @@ describe("普通問句以快照為準", () => {
 		status: RequestStatus.REQUIREMENT_READY,
 		missingRequired: [],
 		slots: {
-			item: "珍珠芭樂",
+			item: "帆布托特包",
 			quantity: 80,
-			unit: "KG",
+			unit: Unit.PIECE,
 			deliveryArea: {
 				regionCode: "TW",
 				administrativeArea: "68000",
@@ -309,8 +310,8 @@ describe("普通問句以快照為準", () => {
 		rpc.handlers.watchRun = watchWith(
 			acceptedEvent("c1"),
 			turnResultEvent("c2", {
-				reply: "已把數量更新為 80 KG。",
-				question: PACKAGING_QUESTION,
+				reply: "已把數量更新為 80 個。",
+				question: SPEC_QUESTION,
 				missingRequired: [],
 			}),
 			finishedEvent("c3"),
@@ -318,9 +319,9 @@ describe("普通問句以快照為準", () => {
 		const read = snapshots(new Error("snapshot unavailable"));
 		const { result } = renderProcurementSession();
 		await act(async () => {
-			await result.current.submitTurn("數量改成 80 KG", "optional-turn");
+			await result.current.submitTurn("數量改成 80 個", "optional-turn");
 		});
-		expect(result.current.question).toMatchObject({ slotKey: "packaging" });
+		expect(result.current.question).toMatchObject({ slotKey: "spec" });
 		expect(result.current.pendingInterrupt).toBeNull();
 		return { result, read };
 	}
@@ -330,14 +331,14 @@ describe("普通問句以快照為準", () => {
 		snapshots(
 			snapshotResponse({
 				...sameRevision,
-				pendingQuestion: PACKAGING_QUESTION,
+				pendingQuestion: SPEC_QUESTION,
 			}),
 		);
 		await act(async () => {
 			expect(await result.current.refreshCurrentSnapshot()).toBe(true);
 		});
 		expect(result.current.stage).toBe("ready");
-		expect(result.current.question).toMatchObject({ slotKey: "packaging" });
+		expect(result.current.question).toMatchObject({ slotKey: "spec" });
 		expect(result.current.pendingInterrupt).toBeNull();
 
 		const submitAnswer = vi.fn((_request: unknown) =>
@@ -346,7 +347,7 @@ describe("普通問句以快照為準", () => {
 					requestId: "req-1",
 					conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 					revisionId: "rev-2",
-					reply: "已記下分箱包裝。",
+					reply: "已記下米白色。",
 				},
 			}),
 		);
@@ -354,15 +355,15 @@ describe("普通問句以快照為準", () => {
 		snapshots(snapshotResponse({ ...sameRevision, revisionId: "rev-2" }));
 		await act(async () => {
 			await result.current.submitAnswer({
-				slotKey: "packaging",
-				optionId: "pack-box",
-				optionLabel: "分箱包裝",
+				slotKey: "spec",
+				optionId: "spec-ivory",
+				optionLabel: "米白色",
 			});
 		});
 		expect(submitAnswer.mock.calls[0][0]).toMatchObject({
 			requestId: "req-1",
-			slotKey: SlotKey.PACKAGING,
-			optionId: "pack-box",
+			slotKey: SlotKey.SPEC,
+			optionId: "spec-ivory",
 			expectedRevisionId: "rev-1",
 		});
 		expect(result.current.question).toBeNull();
@@ -417,13 +418,13 @@ describe("普通問句以快照為準", () => {
 			expect(await result.current.refreshCurrentSnapshot()).toBe(false);
 		});
 		expect(result.current.requestId).toBe("req-1");
-		expect(result.current.question).toMatchObject({ slotKey: "packaging" });
+		expect(result.current.question).toMatchObject({ slotKey: "spec" });
 	});
 });
 
 describe("重新載入還原待答的普通問句", () => {
 	it.each([
-		["包裝問題", PACKAGING_QUESTION, "packaging"],
+		["規格問題", SPEC_QUESTION, "spec"],
 		[
 			"收件地址問題",
 			{
@@ -450,11 +451,11 @@ describe("重新載入還原待答的普通問句", () => {
 describe("分類中斷的權威問句還原", () => {
 	const categoryQuestion = {
 		...CROP_QUESTION,
-		prompt: "請選擇豬肉品項，或補充名稱：",
+		prompt: "請選擇提袋品項，或補充名稱：",
 		allowFreeText: true,
 		options: [
-			{ optionId: "category-102", label: "豬五花" },
-			{ optionId: "crop-other", label: "自行描述品項" },
+			{ optionId: "category-102", label: "帆布托特包" },
+			{ optionId: "item-other", label: "自行描述品項" },
 		],
 	};
 
@@ -486,7 +487,7 @@ describe("分類中斷的權威問句還原", () => {
 		const { result } = renderProcurementSession("req-1");
 		await waitFor(() => expect(result.current.restoring).toBe(false));
 		await act(async () => {
-			await result.current.resume({ freeText: "豬五花" });
+			await result.current.resume({ freeText: "帆布托特包" });
 		});
 		expect(result.current.question).toMatchObject({
 			prompt: categoryQuestion.prompt,
@@ -518,7 +519,7 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 			await result.current.submitAnswer({
 				slotKey: "crop_disambiguation",
 				optionId: "group-moa-group:f102791d",
-				optionLabel: "甘藍（甘藍）",
+				optionLabel: "束口袋（束口袋）",
 			});
 		});
 		expect(resumeRun.mock.calls[0][0]).toMatchObject({
@@ -538,7 +539,7 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 		rpc.handlers.watchRun = watchWith(
 			acceptedEvent("c1"),
 			turnResultEvent("c2", {
-				reply: "請再選一次豬肉的細項。",
+				reply: "請再選一次提袋的細項。",
 				question: CROP_QUESTION,
 				interrupt: interruptInit("int-2"),
 			}),
@@ -547,7 +548,7 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 		await act(async () => {
 			await result.current.submitAnswer({
 				slotKey: "crop_disambiguation",
-				freeText: "豬五花",
+				freeText: "帆布托特包",
 			});
 		});
 		await waitFor(() => expect(result.current.pendingTurn).toBe(false));
@@ -557,7 +558,7 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 		});
 		expect(result.current.turns.at(-1)).toMatchObject({
 			role: "assistant",
-			text: "請再選一次豬肉的細項。",
+			text: "請再選一次提袋的細項。",
 		});
 	});
 
@@ -569,7 +570,7 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 		await act(async () => {
 			await result.current.submitAnswer({
 				slotKey: "crop_disambiguation",
-				optionId: "crop-other",
+				optionId: "item-other",
 				optionLabel: "其他（自己輸入）",
 			});
 		});
@@ -642,7 +643,7 @@ describe("submitAnswer 不樂觀清空 pendingInterrupt", () => {
 		await act(async () => {
 			await result.current.submitAnswer({
 				slotKey: "crop_disambiguation",
-				optionId: "crop-other",
+				optionId: "item-other",
 				optionLabel: "其他（自己輸入）",
 			});
 		});

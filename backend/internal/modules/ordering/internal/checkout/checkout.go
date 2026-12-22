@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"slices"
 	"strconv"
 	"time"
@@ -14,7 +13,6 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -611,7 +609,7 @@ func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUI
 			ProductTitle: snap.ProductTitle,
 			SkuName:      snap.SkuName,
 			UnitPrice:    &unitPrice,
-			Quantity:     pgtype.Numeric{Int: big.NewInt(int64(it.Quantity)), Valid: true},
+			Quantity:     it.Quantity,
 			Unit:         nil,
 			LineTotal:    snap.Price * int64(it.Quantity),
 		}); err != nil {

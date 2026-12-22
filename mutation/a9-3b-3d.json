@@ -12,18 +12,18 @@
     {
       "id": "accept-skips-valid-until-check",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "if standing == Expired {",
-      "new": "if false && standing == Expired {",
+      "file": "backend/internal/modules/procurement/internal/quote/judge.go",
+      "old": "case standing == Expired:",
+      "new": "case false && standing == Expired:",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsAnExpiredVersion$",
       "why": "An expired version can be accepted."
     },
     {
       "id": "accept-skips-hash-comparison",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "if in.ExpectedSellerFacingHash != sellerHash {",
-      "new": "if false && in.ExpectedSellerFacingHash != sellerHash {",
+      "file": "backend/internal/modules/procurement/internal/quote/judge.go",
+      "old": "case in.SellerFacingHash != nil && *in.SellerFacingHash != j.sellerHash:",
+      "new": "case false && in.SellerFacingHash != nil && *in.SellerFacingHash != j.sellerHash:",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptComparesTheHashRecomputedFromTheFrozenPublication$",
       "why": "The expected seller-facing hash is never compared with the server-recomputed one, so a stale tab can accept."
     },
@@ -148,8 +148,8 @@
       "id": "outside-range-ignores-upper-bound",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/quote/quote.go",
-      "old": "return goods.Cmp(scaleBound(lower, offered, basis)) < 0 || goods.Cmp(scaleBound(upper, offered, basis)) > 0",
-      "new": "return goods.Cmp(scaleBound(lower, offered, basis)) < 0",
+      "old": "(v.GoodsAmount-1)/q+1 > upper",
+      "new": "(v.GoodsAmount-1)/q+1 > upper && false",
       "test": "internal/modules/procurement/internal/quote ^TestOutsideRange$",
       "why": "A quote above the buyer's range is not flagged."
     },
@@ -190,20 +190,11 @@
       "why": "Delete echoes the request's version instead of the version of the removed entry."
     },
     {
-      "id": "outside-range-ignores-offered-unit",
-      "stack": "go",
-      "file": "backend/internal/modules/procurement/internal/quote/quote.go",
-      "old": " || v.OfferedQuantityUnit != basisUnit {",
-      "new": " {",
-      "test": "internal/modules/procurement/internal/quote ^TestOutsideRange$",
-      "why": "A quote in a different unit than the request basis is compared against the range."
-    },
-    {
       "id": "outside-range-scale-ignores-quantity",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/quote/quote.go",
-      "old": "product := new(big.Int).Mul(big.NewInt(bound), big.NewInt(offered))",
-      "new": "product := new(big.Int).Mul(big.NewInt(bound), basis)",
+      "old": "q := int64(v.OfferedQuantity)\n",
+      "new": "q := min(int64(v.OfferedQuantity), 1)\n",
       "test": "internal/modules/procurement/internal/quote ^TestOutsideRange$",
       "why": "The range is not scaled to the offered quantity."
     }

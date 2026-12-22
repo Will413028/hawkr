@@ -26,14 +26,13 @@ CREATE TABLE procurement.request_revisions (
     item_resolution_category_id UUID,
     quantity INT,
     unit TEXT,
-    packaging TEXT,
     budget_per_unit BIGINT,
     currency TEXT,
     region_code TEXT,
     administrative_area TEXT,
     locality TEXT,
     delivery_date DATE,
-    exact_match_required BOOLEAN,
+    spec TEXT,
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT request_revisions_no_check CHECK (revision_no >= 1),
     CONSTRAINT request_revisions_status_check CHECK (status IN ('ACTIVE', 'SUPERSEDED')),
@@ -47,8 +46,8 @@ CREATE TABLE procurement.request_revisions (
     ),
     CONSTRAINT request_revisions_item_check CHECK (char_length(item) >= 1 AND char_length(item) <= 200 AND item !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_resolution_label_check CHECK (char_length(item_resolution_label) >= 1 AND char_length(item_resolution_label) <= 200 AND item_resolution_label !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT request_revisions_unit_check CHECK (char_length(unit) >= 1 AND char_length(unit) <= 32 AND unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT request_revisions_packaging_check CHECK (char_length(packaging) >= 1 AND char_length(packaging) <= 200 AND packaging !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT request_revisions_unit_check CHECK (unit IN ('PIECE', 'SET', 'BOX', 'PACK', 'PAIR', 'KILOGRAM', 'METER')),
+    CONSTRAINT request_revisions_spec_check CHECK (char_length(spec) >= 1 AND char_length(spec) <= 500 AND spec !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_destination_check CHECK (
         (region_code IS NULL) = (administrative_area IS NULL)
         AND (region_code IS NULL) = (locality IS NULL)
@@ -106,9 +105,9 @@ CREATE TABLE procurement.turns (
     CONSTRAINT turns_recorded_check CHECK (jsonb_typeof(recorded_this_turn) = 'array'),
     CONSTRAINT turns_turn_result_check CHECK (jsonb_typeof(turn_result) = 'object'),
     CONSTRAINT turns_optional_streak_check CHECK (optional_streak >= 0),
-    CONSTRAINT turns_skipped_slots_check CHECK (skipped_slots <@ ARRAY['PACKAGING', 'BUDGET_PER_UNIT']),
+    CONSTRAINT turns_skipped_slots_check CHECK (skipped_slots <@ ARRAY['SPEC', 'BUDGET_PER_UNIT']),
     CONSTRAINT turns_command_slot_check CHECK (
-        command_slot IS NOT NULL AND command_slot IN ('ITEM', 'QUANTITY', 'PACKAGING', 'BUDGET_PER_UNIT', 'DELIVERY_ADDRESS', 'DELIVERY_DATE')
+        command_slot IS NOT NULL AND command_slot IN ('ITEM', 'QUANTITY', 'SPEC', 'BUDGET_PER_UNIT', 'DELIVERY_ADDRESS', 'DELIVERY_DATE')
         AND source IN ('ANSWER', 'REWIND')
         OR command_slot IS NULL AND source IN ('LLM_EXTRACT', 'ANSWER')
     )
@@ -154,6 +153,7 @@ CREATE TABLE procurement.rfq_publication_approvals (
     buyer_note TEXT NOT NULL DEFAULT '',
     candidate_set_id UUID NOT NULL REFERENCES procurement.candidate_sets (id) ON DELETE RESTRICT,
     response_deadline DATE NOT NULL,
+    exact_match_required BOOLEAN NOT NULL DEFAULT FALSE,
     state TEXT NOT NULL,
     schema_version TEXT NOT NULL,
     client_request_id UUID NOT NULL,
@@ -253,11 +253,7 @@ CREATE TABLE procurement.seller_response_versions (
     version INT NOT NULL,
     response_type TEXT NOT NULL,
     spec_note TEXT NOT NULL DEFAULT '',
-    unit_basis_quantity NUMERIC(14, 3) NOT NULL,
-    unit_basis_unit TEXT NOT NULL,
-    offered_quantity NUMERIC(14, 3) NOT NULL,
-    offered_quantity_unit TEXT NOT NULL,
-    conversion_basis TEXT NOT NULL,
+    offered_quantity INT NOT NULL,
     currency TEXT NOT NULL,
     goods_amount BIGINT NOT NULL,
     shipping_amount BIGINT NOT NULL,
@@ -280,14 +276,11 @@ CREATE TABLE procurement.seller_response_versions (
     CONSTRAINT seller_response_versions_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0 AND tax_amount >= 0),
     CONSTRAINT seller_response_versions_total_check CHECK (total_amount = goods_amount + shipping_amount + tax_amount),
     CONSTRAINT seller_response_versions_handling_days_check CHECK (handling_days BETWEEN 1 AND 30),
-    CONSTRAINT seller_response_versions_quantities_check CHECK (unit_basis_quantity > 0 AND offered_quantity > 0),
+    CONSTRAINT seller_response_versions_quantities_check CHECK (offered_quantity > 0),
     CONSTRAINT seller_response_versions_publication_version_check CHECK (publication_version >= 1),
     CONSTRAINT seller_response_versions_spec_note_check CHECK (char_length(spec_note) <= 1000 AND spec_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT seller_response_versions_terms_check CHECK (char_length(terms_note) <= 1000 AND terms_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_deviation_check CHECK (char_length(deviation_disclosure) <= 1000 AND deviation_disclosure !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_unit_basis_unit_check CHECK (char_length(unit_basis_unit) >= 1 AND char_length(unit_basis_unit) <= 32 AND unit_basis_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_offered_unit_check CHECK (char_length(offered_quantity_unit) >= 1 AND char_length(offered_quantity_unit) <= 32 AND offered_quantity_unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_conversion_basis_check CHECK (char_length(conversion_basis) <= 500 AND conversion_basis !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
+    CONSTRAINT seller_response_versions_deviation_check CHECK (char_length(deviation_disclosure) <= 1000 AND deviation_disclosure !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
 );
 CREATE UNIQUE INDEX seller_response_versions_version ON procurement.seller_response_versions (seller_response_id, version);
 CREATE UNIQUE INDEX seller_response_versions_idempotency ON procurement.seller_response_versions (seller_response_id, client_request_id);

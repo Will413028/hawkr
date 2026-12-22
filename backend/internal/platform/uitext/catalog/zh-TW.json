@@ -362,6 +362,41 @@
       "message": "暫停營業",
       "description": "暫停：沒有關閉，但此刻不可公開曝光（停權、等待刪除、身分認證未核准或收款帳戶還不能收款、缺店名或 logo 或所在地）。"
     },
+    "common.Unit.UNIT_BOX": {
+      "message": "箱",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
+    "common.Unit.UNIT_KILOGRAM": {
+      "message": "公斤",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
+    "common.Unit.UNIT_METER": {
+      "message": "公尺",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
+    "common.Unit.UNIT_PACK": {
+      "message": "包",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
+    "common.Unit.UNIT_PAIR": {
+      "message": "雙",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
+    "common.Unit.UNIT_PIECE": {
+      "message": "件",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
+    "common.Unit.UNIT_SET": {
+      "message": "組",
+      "description": "詢價、報價與訂單明細的數量單位。",
+      "descriptionOverride": "詢價、報價與訂單明細的數量單位。"
+    },
     "common.error.ABORTED": {
       "message": "資源衝突",
       "description": "Connect code ABORTED 的預設文字：伺服器沒有附 LocalizedMessage 時顯示。"
@@ -1309,6 +1344,10 @@
     "procurement.RejectionReason.REJECTION_REASON_EMPTY": {
       "message": "內容是空的",
       "description": "內容是空的。"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_QUANTITY_NOT_INTEGER": {
+      "message": "數量要填整數",
+      "description": "RejectionReason 是一個欄位的內容被丟棄或被修正的原因。顯示文字在共用文案目錄，client 依值查，不用伺服器組好的句子。（值 REJECTION_REASON_QUANTITY_NOT_INTEGER）"
     },
     "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE": {
       "message": "數量不在可接受的範圍內",

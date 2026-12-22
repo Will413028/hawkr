@@ -7,7 +7,6 @@ package store
 import (
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -147,14 +146,13 @@ type ProcurementRequestRevision struct {
 	ItemResolutionCategoryID *uuid.UUID
 	Quantity                 *int32
 	Unit                     *string
-	Packaging                *string
 	BudgetPerUnit            *int64
 	Currency                 *string
 	RegionCode               *string
 	AdministrativeArea       *string
 	Locality                 *string
 	DeliveryDate             *time.Time
-	ExactMatchRequired       *bool
+	Spec                     *string
 	CreatedAt                time.Time
 }
 
@@ -175,24 +173,25 @@ type ProcurementRfqPublication struct {
 }
 
 type ProcurementRfqPublicationApproval struct {
-	ID                uuid.UUID
-	Version           int32
-	BuyerID           *int64
-	RequestID         uuid.UUID
-	RequestRevisionID uuid.UUID
-	Currency          string
-	RangeLowerAmount  int64
-	RangeUpperAmount  int64
-	BuyerNote         string
-	CandidateSetID    uuid.UUID
-	ResponseDeadline  time.Time
-	State             string
-	SchemaVersion     string
-	ClientRequestID   uuid.UUID
-	GeneratedAt       time.Time
-	ExpiresAt         time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID                 uuid.UUID
+	Version            int32
+	BuyerID            *int64
+	RequestID          uuid.UUID
+	RequestRevisionID  uuid.UUID
+	Currency           string
+	RangeLowerAmount   int64
+	RangeUpperAmount   int64
+	BuyerNote          string
+	CandidateSetID     uuid.UUID
+	ResponseDeadline   time.Time
+	ExactMatchRequired bool
+	State              string
+	SchemaVersion      string
+	ClientRequestID    uuid.UUID
+	GeneratedAt        time.Time
+	ExpiresAt          time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type ProcurementRfqPublicationApprovalRecipient struct {
@@ -240,11 +239,7 @@ type ProcurementSellerResponseVersion struct {
 	Version             int32
 	ResponseType        string
 	SpecNote            string
-	UnitBasisQuantity   pgtype.Numeric
-	UnitBasisUnit       string
-	OfferedQuantity     pgtype.Numeric
-	OfferedQuantityUnit string
-	ConversionBasis     string
+	OfferedQuantity     int32
 	Currency            string
 	GoodsAmount         int64
 	ShippingAmount      int64

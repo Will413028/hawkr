@@ -1,3 +1,4 @@
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 /** @vitest-environment jsdom */
 
 import {
@@ -62,17 +63,14 @@ function response(
 		payloadHash: "a".repeat(64),
 		submittedAt: "2026-09-13T02:00:00Z",
 		seller: {
-			displayName: "範例鮮果合作社",
+			displayName: "範例好物合作社",
 			partyType: "PLATFORM_SELLER",
 			storeCode: "greenfield",
 		},
 		quote: {
 			responseType: "MANUAL_QUOTE",
-			specNote: "抽驗三箱",
-			unitBasis: { quantity: "1", unit: "KG" },
-			offeredQuantity: "500",
-			offeredQuantityUnit: "KG",
-			conversionBasis: "",
+			specNote: "抽驗三件",
+			offeredQuantity: 500,
 			currency: "TWD",
 			goodsAmount: "18000",
 			shippingAmount: "0",
@@ -86,6 +84,7 @@ function response(
 			deviationDisclosure: "",
 			...quoteOverrides,
 		},
+		unit: Unit.PIECE,
 		outsideBuyerRequestedRange: false,
 		shortlisted: false,
 		acceptability: "ACCEPTABLE",
@@ -135,7 +134,7 @@ describe("比較清單", () => {
 			],
 		});
 		expect(screen.getByText("收到 2 份正式回價")).toBeTruthy();
-		expect(screen.getByText("範例鮮果合作社")).toBeTruthy();
+		expect(screen.getByText("範例好物合作社")).toBeTruthy();
 		expect(screen.getByText("豐田產地直送")).toBeTruthy();
 		expect(screen.getByText("已被新版本取代")).toBeTruthy();
 	});
@@ -160,41 +159,12 @@ describe("比較清單", () => {
 		expect(screen.queryByText("交期")).toBeNull();
 	});
 
-	it("不顯示任何自算的每單位價", () => {
+	it("單價是貨款除以數量，標「約」並帶單位", () => {
 		renderPanel({ responses: [response()] });
 		const table = screen.getByRole("table");
-		expect(within(table).queryByText(/每單位價|單價/)).toBeNull();
-		expect(document.body.textContent).not.toContain("37.8");
-	});
-
-	it("計價基準不同的兩份報價會警示不可直接相比", () => {
-		renderPanel({
-			responses: [
-				response(),
-				response(
-					{ sellerResponseId: "1234567890123456789" },
-					{
-						unitBasis: { quantity: "1", unit: "CATTY" },
-						offeredQuantityUnit: "CATTY",
-					},
-				),
-			],
-		});
-		expect(
-			screen.getByText("各家的計價基準不同，單價不可直接相比"),
-		).toBeTruthy();
-	});
-
-	it("計價基準一致時不出現那則警示", () => {
-		renderPanel({
-			responses: [
-				response(),
-				response({ sellerResponseId: "1234567890123456789" }),
-			],
-		});
-		expect(
-			screen.queryByText("各家的計價基準不同，單價不可直接相比"),
-		).toBeNull();
+		expect(within(table).getByText("約 NT$36／件")).toBeTruthy();
+		expect(within(table).getByText("500 件")).toBeTruthy();
+		expect(document.body.textContent).not.toContain("UNIT_");
 	});
 
 	it("超出希望詢價區間只中性揭露", () => {
@@ -204,11 +174,10 @@ describe("比較清單", () => {
 		expect(screen.getByText("超出你的希望詢價區間")).toBeTruthy();
 	});
 
-	it("明細展開後可以看到十七欄裡的換算依據與差異揭露", () => {
+	it("明細展開後可以看到單價與差異揭露", () => {
 		renderPanel({ responses: [response()] });
 		fireEvent.click(screen.getByRole("button", { name: "查看明細" }));
-		expect(screen.getByText("換算依據")).toBeTruthy();
-		expect(screen.getByText("賣家未提供換算依據")).toBeTruthy();
+		expect(screen.queryByText("換算依據")).toBeNull();
 		expect(screen.getByText("差異揭露")).toBeTruthy();
 		expect(screen.getByText("條件備註")).toBeTruthy();
 	});
@@ -224,7 +193,7 @@ describe("加入與移出比較", () => {
 	it("送出的是這一列的 exact version，而且不需要冪等鍵", async () => {
 		const { onToggleShortlist } = renderPanel();
 		fireEvent.click(
-			screen.getByRole("button", { name: "將 範例鮮果合作社 加入比較" }),
+			screen.getByRole("button", { name: "將 範例好物合作社 加入比較" }),
 		);
 		await waitFor(() => {
 			expect(onToggleShortlist).toHaveBeenCalledWith(
@@ -244,7 +213,7 @@ describe("加入與移出比較", () => {
 		}));
 		renderPanel({ onToggleShortlist });
 		fireEvent.click(
-			screen.getByRole("button", { name: "將 範例鮮果合作社 加入比較" }),
+			screen.getByRole("button", { name: "將 範例好物合作社 加入比較" }),
 		);
 		expect(await screen.findByText("比較清單沒有更新")).toBeTruthy();
 	});

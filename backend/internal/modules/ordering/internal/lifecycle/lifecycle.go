@@ -512,13 +512,9 @@ func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget)
 		if ir.SkuID == nil {
 			continue
 		}
-		qty, err := model.QuantityToInt32(ir.Quantity)
-		if err != nil {
-			return nil, nil, err
-		}
 		itemsByOrder[ir.OrderID] = append(itemsByOrder[ir.OrderID], catalog.StockItem{
 			SkuID:    *ir.SkuID,
-			Quantity: qty,
+			Quantity: ir.Quantity,
 		})
 	}
 	return candidates, itemsByOrder, nil

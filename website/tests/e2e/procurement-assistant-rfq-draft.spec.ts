@@ -179,9 +179,9 @@ test.describe("procurement assistant — RFQ price review", {
 		).toBeVisible();
 		const summary = page.getByTestId("quote-batch-summary");
 		await expect(
-			summary.getByText("已建立 1 組詢價・1 筆邀請（50 KG）"),
+			summary.getByText("已建立 1 組詢價・1 筆邀請（50 個）"),
 		).toBeVisible();
-		await expect(summary.getByText("珍珠芭樂")).toBeVisible();
+		await expect(summary.getByText("帆布托特包")).toBeVisible();
 		await expect(summary.getByText("桃園市桃園區・2026/09/01")).toBeVisible();
 		await expect(summary.getByText("這次發布的收件人")).toBeVisible();
 		await expect(
@@ -248,7 +248,7 @@ test.describe("procurement assistant — RFQ price review", {
 						}),
 			candidateSearchPollHandler: () =>
 				candidateSearchJson("SUCCEEDED", [
-					candidateJson("seller-green", "範例鮮果合作社", {
+					candidateJson("seller-green", "範例好物合作社", {
 						selected: answers.length > 0,
 					}),
 				]),

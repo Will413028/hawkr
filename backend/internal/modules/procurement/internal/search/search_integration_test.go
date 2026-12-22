@@ -148,7 +148,7 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	b := buyer
 	must(t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &b, Now: now}))
 	must(t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: now}))
-	item, label, unit := "小白菜", "小白菜", "KG"
+	item, label, unit := "帆布袋", "帆布袋", "PIECE"
 	region, area, town := "TW", "63000", "63000020"
 	var cat *uuid.UUID
 	if kind == "CATEGORY_CONFIRMED" {
@@ -322,7 +322,7 @@ func TestBuyerDescribedSearchesByKeyword(t *testing.T) {
 	if err := f.dispatch(s.RunID); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.fakes.queries) != 1 || f.fakes.queries[0] != (candidate.Query{Keyword: "小白菜"}) {
+	if len(f.fakes.queries) != 1 || f.fakes.queries[0] != (candidate.Query{Keyword: "帆布袋"}) {
 		t.Fatalf("queries = %+v", f.fakes.queries)
 	}
 }
@@ -358,7 +358,7 @@ func TestStaleRevisionFailsTheRunWithoutCandidatesOrStatusChange(t *testing.T) {
 		b := buyer
 		_, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: &b})
 		must(t, err)
-		item := "小白菜"
+		item := "帆布袋"
 		n, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: uuid.NewV7(), RevisionNo: 2, ParentRevisionID: &f.rev, Item: &item, Now: now, RequestID: f.request, BuyerID: &b})
 		if err != nil || n != 1 {
 			t.Fatalf("InsertRevision n=%d err=%v", n, err)
@@ -410,7 +410,7 @@ func TestCommitWaitsForAnUncommittedRevisionReplacementThenFailsWithoutCandidate
 				if _, err := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: f.request, BuyerID: &b}); err != nil {
 					return err
 				}
-				item := "小白菜"
+				item := "帆布袋"
 				if _, err := q.InsertRevision(ctx, store.InsertRevisionParams{ID: uuid.NewV7(), RevisionNo: 2, ParentRevisionID: &f.rev, Item: &item, Now: now, RequestID: f.request, BuyerID: &b}); err != nil {
 					return err
 				}
@@ -501,7 +501,7 @@ func TestCategoryNoLongerALeafClearsTheResolutionAndReopensClarification(t *test
 	if active.ItemResolutionKind != nil || active.ItemResolutionLabel != nil || active.ItemResolutionCategoryID != nil {
 		t.Errorf("新版本的品項解析要清掉：%+v", active)
 	}
-	if active.Item == nil || *active.Item != "小白菜" || active.Unit == nil || *active.Unit != "KG" {
+	if active.Item == nil || *active.Item != "帆布袋" || active.Unit == nil || *active.Unit != "PIECE" {
 		t.Errorf("品項文字與其他欄位要保留：%+v", active)
 	}
 	prior, err := store.New(f.d.Conn(context.Background())).GetRevision(context.Background(), store.GetRevisionParams{ID: f.rev, RequestID: f.request, BuyerID: &b})

@@ -32,16 +32,15 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 	closed := f.respond(f.publication, 15, version{goods: 400})
 	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, closed, start)
 	low := f.respond(f.publication, 16, version{goods: 299})
-	otherUnit := f.respond(f.publication, 17, version{goods: 1, unit: "G", quantity: "4"})
-	fractional := f.respond(f.publication, 19, version{goods: 250, quantity: "2.5"})
-	fractionalLow := f.respond(f.publication, 20, version{goods: 249, quantity: "2.5"})
+	uneven := f.respond(f.publication, 19, version{goods: 302})
+	unevenAbove := f.respond(f.publication, 20, version{goods: 1601, quantity: 8})
 	noVersions := uuid.NewV7()
 	f.exec(`INSERT INTO procurement.seller_responses (id, publication_id, request_id, store_id, created_at, updated_at) VALUES ($1, $2, $3, 18, $4, $4)`, noVersions, f.publication, f.request, start)
 
 	page, err := f.service().List(t.Context(), f.listIn())
 	must(t, err)
-	if page.NextPageToken != "" || len(page.Responses) != 9 {
-		t.Fatalf("要 9 筆（沒有版本的不列）且沒有下一頁：%d %q", len(page.Responses), page.NextPageToken)
+	if page.NextPageToken != "" || len(page.Responses) != 8 {
+		t.Fatalf("要 8 筆（沒有版本的不列）且沒有下一頁：%d %q", len(page.Responses), page.NextPageToken)
 	}
 	got := byID(page.Responses)
 	for name, c := range map[string]struct {
@@ -57,9 +56,8 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 		"只列目前版本":  {superseded, 2, model.ResponseActive, model.AcceptabilityAcceptable, true},
 		"賣家停止寫入":  {closed, 1, model.ResponseActive, model.AcceptabilityIneligible, false},
 		"低於區間":    {low, 1, model.ResponseActive, model.AcceptabilityAcceptable, true},
-		"報價單位不同":  {otherUnit, 1, model.ResponseActive, model.AcceptabilityAcceptable, false},
-		"小數數量區間內": {fractional, 1, model.ResponseActive, model.AcceptabilityAcceptable, false},
-		"小數數量低於":  {fractionalLow, 1, model.ResponseActive, model.AcceptabilityAcceptable, true},
+		"除不盡、區間內": {uneven, 1, model.ResponseActive, model.AcceptabilityAcceptable, false},
+		"除不盡、高於":  {unevenAbove, 1, model.ResponseActive, model.AcceptabilityAcceptable, true},
 	} {
 		r, ok := got[c.id]
 		if !ok {
@@ -69,7 +67,7 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 			t.Errorf("%s：版本 %d、狀態 %s、可否接受 %s、超出區間 %v、hash %q", name, r.Version, r.Status, r.Acceptability, r.OutsideBuyerRequestedRange, r.PayloadHash)
 		}
 	}
-	if q := got[active].Quote; q.UnitBasisQuantity != "1.000" || q.OfferedQuantity != "3.000" || q.GoodsAmount != 400 || q.TotalAmount != 415 || q.Currency != "TWD" {
+	if q := got[active].Quote; q.OfferedQuantity != 3 || q.GoodsAmount != 400 || q.TotalAmount != 415 || q.Currency != "TWD" {
 		t.Errorf("報價內容 = %+v", q)
 	}
 
@@ -172,11 +170,9 @@ func TestListPaginationSurvivesASellerRevisingBetweenPages(t *testing.T) {
 	}
 	f.exec(`UPDATE procurement.seller_responses SET latest_version = 2 WHERE id = $1`, ids[0])
 	f.exec(`INSERT INTO procurement.seller_response_versions (
-			id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit,
-			offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
+			id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
 			handling_days, valid_until, publication_version, client_request_id, submitted_at, created_at)
-		SELECT $2, seller_response_id, 2, response_type, spec_note, unit_basis_quantity, unit_basis_unit,
-			offered_quantity, offered_quantity_unit, conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
+		SELECT $2, seller_response_id, 2, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
 			handling_days, valid_until, publication_version, $3, $4, $4
 		FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND version = 1`, ids[0], uuid.NewV7(), uuid.NewV7(), start.Add(time.Hour))
 	in.PageToken = first.NextPageToken

@@ -76,12 +76,10 @@ SELECT * FROM procurement.seller_response_versions WHERE seller_response_id = @s
 
 -- name: InsertSellerResponseVersion :one
 INSERT INTO procurement.seller_response_versions (
-    id, seller_response_id, version, response_type, spec_note, unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit,
-    conversion_basis, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
+    id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
     promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
 VALUES (
-    @id, @seller_response_id, @version, @response_type, @spec_note, @unit_basis_quantity, @unit_basis_unit, @offered_quantity, @offered_quantity_unit,
-    @conversion_basis, @currency, @goods_amount, @shipping_amount, @tax_amount, @tax_inclusion_basis, @total_amount, @handling_days,
+    @id, @seller_response_id, @version, @response_type, @spec_note, @offered_quantity, @currency, @goods_amount, @shipping_amount, @tax_amount, @tax_inclusion_basis, @total_amount, @handling_days,
     @promised_delivery_at, @valid_until, @terms_note, @deviation_disclosure, @publication_version, @client_request_id, @now, @now)
 RETURNING *;
 

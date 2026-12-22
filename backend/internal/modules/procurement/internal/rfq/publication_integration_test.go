@@ -31,7 +31,7 @@ func TestPreviewPublicationFreezesTheRecipientAndTheHashesAreRecomputable(t *tes
 	if p.ApprovalVersion != 1 || !p.ExpiresAt.Equal(f.now.Add(rfq.ApprovalTTL)) {
 		t.Fatalf("版本或到期時間：%+v", p)
 	}
-	if p.Payload.Item != "小白菜" || p.Payload.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 ||
+	if p.Payload.Item != "帆布袋" || p.Payload.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 ||
 		!p.Payload.ResponseDate.Equal(deadline) {
 		t.Fatalf("賣家看得到的內容：%+v", p.Payload)
 	}
@@ -183,7 +183,7 @@ func TestPreviewPublicationStoresTheRangeAndTheTrimmedNote(t *testing.T) {
 	in := f.publicationIn()
 	in.BuyerNote = "  請盡快  "
 	p := f.approved(in)
-	if p.Payload.BuyerNote != "請盡快" || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 || p.Payload.BasisUnit != "KG" || p.Payload.BasisQuantity != 1 {
+	if p.Payload.BuyerNote != "請盡快" || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 || p.Payload.Unit == nil || *p.Payload.Unit != "PIECE" {
 		t.Fatalf("賣家看得到的內容 = %+v", p.Payload)
 	}
 	row, err := store.New(f.d.Conn(ctx)).GetApproval(ctx, store.GetApprovalParams{ID: p.ApprovalID, RequestID: f.request, BuyerID: &f.buyer})
@@ -773,4 +773,21 @@ func TestPreviewPublicationResponseDeadlineIsAtMostNinetyDaysAway(t *testing.T) 
 	if p := f.approved(in); !p.Payload.ResponseDate.Equal(last) {
 		t.Fatalf("第 90 天要收：%s", p.Payload.ResponseDate)
 	}
+}
+
+func TestPublicationCarriesTheSpecAndTheExactMatchRequirementToSellers(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.revise(func(p *store.InsertRevisionParams) { p.Spec = ptr("米白 40×35 公分") })
+	in := f.publicationIn()
+	in.ExactMatchRequired = true
+	p, err := f.service().PreviewPublication(ctx, in)
+	must(t, err)
+	if p.Payload.Spec != "米白 40×35 公分" || !p.Payload.ExactMatchRequired {
+		t.Fatalf("賣家可見內容要帶規格與只接受完全相符：%+v", p.Payload)
+	}
+	replayed := in
+	replayed.ExactMatchRequired = false
+	_, err = f.service().PreviewPublication(ctx, replayed)
+	wantInvalid(t, err, "client_request_id")
 }

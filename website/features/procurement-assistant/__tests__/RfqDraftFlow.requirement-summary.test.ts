@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -19,9 +20,9 @@ const render = (ui: React.ReactElement) =>
 afterEach(cleanup);
 
 const baseSlots = {
-	item: "蘋果",
+	item: "帆布袋",
 	quantity: 100,
-	unit: "KG",
+	unit: Unit.PIECE,
 	deliveryArea: {
 		regionCode: "TW",
 		administrativeArea: "63000",
@@ -35,8 +36,6 @@ function preview(overrides: Partial<RfqPricePreview> = {}): RfqPricePreview {
 		buyerRequestedRange: {
 			lowerBoundAmount: "58",
 			upperBoundAmount: "70",
-			basisQuantity: "1",
-			basisUnit: "KG",
 		},
 		quoteTotalRange: null,
 		...overrides,
@@ -54,7 +53,7 @@ async function renderAtStep2(data: RfqPricePreview) {
 			candidates: [
 				{
 					candidateId: "seller-green",
-					displayName: "範例鮮果合作社",
+					displayName: "範例好物合作社",
 					matchedFacts: [],
 					unverifiableFacts: [],
 					factsAsOf: "2026-08-14T12:00:00Z",
@@ -92,7 +91,7 @@ describe("RfqDraftFlow — P-01 頂部需求摘要", () => {
 		await waitFor(() => {
 			expect(screen.getByText("希望詢價區間")).toBeTruthy();
 		});
-		expect(screen.getByText("100 KG")).toBeTruthy();
+		expect(screen.getByText("100 件")).toBeTruthy();
 		expect(screen.getByText("臺北市大安區")).toBeTruthy();
 		expect(screen.queryByText("品相")).toBeNull();
 		expect(screen.queryByText("買家尚未指定")).toBeNull();

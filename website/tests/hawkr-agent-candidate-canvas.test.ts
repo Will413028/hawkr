@@ -240,11 +240,10 @@ test("候選卡用店面圖示與逐列 glyph 承載資訊，不靠讀文字分�
 		"item",
 		"quantity",
 		"unit",
-		"packaging",
+		"spec",
 		"budget_per_unit",
 		"delivery_address",
 		"delivery_date",
-		"exact_match_required",
 	]) {
 		assert.match(browser, new RegExp(`\\b${slot}: "`));
 	}

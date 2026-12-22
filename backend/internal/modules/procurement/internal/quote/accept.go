@@ -75,71 +75,26 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 		if out, found, err = replay(ctx, q, in, hash); err != nil || found {
 			return err
 		}
-		probe, err := q.GetSellerResponseForBuyer(ctx, store.GetSellerResponseForBuyerParams{ID: in.ResponseID, RequestID: in.RequestID, BuyerID: &in.BuyerID})
-		if err != nil {
-			return owned(err, "則回價")
-		}
-		if err := s.lockParties(ctx, in.BuyerID, probe.StoreID); err != nil {
-			return err
-		}
-		resp, err := q.LockSellerResponse(ctx, probe.ID)
-		if err != nil {
-			return fmt.Errorf("quote：鎖回價 %s：%w", probe.ID, err)
-		}
-		version, versionErr := q.GetSellerResponseVersion(ctx, store.GetSellerResponseVersionParams{SellerResponseID: resp.ID, Version: in.ExpectedVersion})
-		if versionErr != nil && !errors.Is(versionErr, pgx.ErrNoRows) {
-			return fmt.Errorf("quote：讀取回價 %s 的版本 %d：%w", resp.ID, in.ExpectedVersion, versionErr)
-		}
 		now := s.Now().UTC().Truncate(time.Microsecond)
-		standing := StandingOf(resp, in.ExpectedVersion, version.ValidUntil, now)
-		switch standing {
-		case Replaced:
-			return VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse)
-		case Declined:
-			return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
-		case Stands, Expired:
-		}
-		if versionErr != nil {
-			return fmt.Errorf("quote：讀取回價 %s 的版本 %d：%w", resp.ID, in.ExpectedVersion, versionErr)
-		}
-		if standing == Expired {
-			return apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired)
-		}
-		pub, err := q.GetPublication(ctx, store.GetPublicationParams{ID: resp.PublicationID, BuyerID: &in.BuyerID})
-		if err != nil {
-			return fmt.Errorf("quote：讀取回價 %s 的發布：%w", resp.ID, err)
-		}
-		sellerHash, err := rfq.SellerFacingHash(ctx, q, in.BuyerID, in.RequestID, pub.ApprovalID)
+		j, err := s.judge(ctx, q, judgeInput{
+			BuyerID: in.BuyerID, RequestID: in.RequestID, ResponseID: in.ResponseID, Version: in.ExpectedVersion,
+			SellerFacingHash: &in.ExpectedSellerFacingHash, Now: now,
+		})
 		if err != nil {
 			return err
 		}
-		if in.ExpectedSellerFacingHash != sellerHash {
-			return VersionConflict("the seller quoted against a different publication", TargetPublication)
-		}
-		changed, published, err := lockAndCompareRequest(ctx, q, in, pub.ApprovalID)
-		if err != nil {
-			return err
-		}
-		if err := lockLiveConversation(ctx, q, in.RequestID); err != nil {
-			return err
-		}
-		if _, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID}); err == nil {
+		if j.liveAcceptance {
 			out, err = replayOrCollide(ctx, q, in, hash)
 			return err
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("quote：讀取進行中的成交：%w", err)
 		}
-		if changed {
-			return VersionConflict("the request changed after it was published", TargetPublication)
+		if j.refusal != nil {
+			return j.refusal
 		}
+		resp, version, published := j.response, j.version, j.published
 		if !sameArea(published, in.Recipient) {
 			return apperr.FailedPrecondition("the delivery address is outside the area the rfq was published for").WithReason(apperr.ReasonRfqDestinationMismatch)
 		}
-		qt, err := QuoteOf(version)
-		if err != nil {
-			return err
-		}
-		payloadHash, err := PayloadHash(qt)
+		payloadHash, err := PayloadHash(QuoteOf(version))
 		if err != nil {
 			return err
 		}
@@ -151,14 +106,14 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 		order.AcceptanceID, order.BuyerID, order.StoreID = acceptanceID, in.BuyerID, resp.StoreID
 		order.Currency, order.GoodsAmount, order.TaxAmount = version.Currency, version.GoodsAmount, version.TaxAmount
 		order.ShippingAmount, order.DealPrice, order.HandlingDays = version.ShippingAmount, version.TotalAmount, version.HandlingDays
-		order.Quantity, order.Unit, order.AcceptedAt = qt.OfferedQuantity, qt.OfferedQuantityUnit, now
+		order.Quantity, order.AcceptedAt = version.OfferedQuantity, now
 		placed, err := s.Orders.CreateFromAcceptance(ctx, order)
 		if err != nil {
 			return err
 		}
 		n, err := q.InsertAcceptance(ctx, store.InsertAcceptanceParams{
-			ID: acceptanceID, BuyerID: &in.BuyerID, RequestID: in.RequestID, PublicationID: pub.ID, SellerResponseID: resp.ID, SellerResponseVersion: version.Version,
-			SellerResponsePayloadHash: payloadHash, SellerFacingHash: sellerHash, StoreID: resp.StoreID, Currency: version.Currency, GoodsAmount: version.GoodsAmount,
+			ID: acceptanceID, BuyerID: &in.BuyerID, RequestID: in.RequestID, PublicationID: j.publication.ID, SellerResponseID: resp.ID, SellerResponseVersion: version.Version,
+			SellerResponsePayloadHash: payloadHash, SellerFacingHash: j.sellerHash, StoreID: resp.StoreID, Currency: version.Currency, GoodsAmount: version.GoodsAmount,
 			ShippingAmount: version.ShippingAmount, TaxAmount: version.TaxAmount, AcceptedDealPrice: version.TotalAmount, ClientRequestID: in.ClientRequestID, RequestHash: hash,
 			OrderNo: placed.OrderNo, PaymentDeadline: placed.PaymentDueAt, Now: now,
 		})
@@ -205,14 +160,10 @@ func sameArea(published store.ProcurementRequestRevision, r ordering.ShippingRec
 }
 
 func orderInput(published store.ProcurementRequestRevision, recipient ordering.ShippingRecipient) (ordering.AcceptanceOrderInput, error) {
-	title := published.ItemResolutionLabel
-	if title == nil || *title == "" {
-		title = published.Item
+	if published.Item == nil || published.Unit == nil {
+		return ordering.AcceptanceOrderInput{}, fmt.Errorf("quote：需求版本 %s 沒有品項或單位", published.ID)
 	}
-	if title == nil {
-		return ordering.AcceptanceOrderInput{}, fmt.Errorf("quote：需求版本 %s 沒有品項", published.ID)
-	}
-	return ordering.AcceptanceOrderInput{Recipient: recipient, ProductTitle: *title}, nil
+	return ordering.AcceptanceOrderInput{Recipient: recipient, ProductTitle: *published.Item, Unit: *published.Unit}, nil
 }
 
 func lockLiveConversation(ctx context.Context, q *store.Queries, requestID uuid.UUID) error {
@@ -243,12 +194,12 @@ func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled
 	return nil
 }
 
-func lockAndCompareRequest(ctx context.Context, q *store.Queries, in AcceptInput, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
-	approval, published, err := publishedRequest(ctx, q, in.BuyerID, in.RequestID, approvalID)
+func lockAndCompareRequest(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
+	approval, published, err := publishedRequest(ctx, q, buyerID, requestID, approvalID)
 	if err != nil {
 		return false, published, err
 	}
-	current, err := lockCurrentRevision(ctx, q, in)
+	current, err := lockCurrentRevision(ctx, q, buyerID, requestID)
 	if err != nil {
 		return false, published, err
 	}
@@ -258,9 +209,9 @@ func lockAndCompareRequest(ctx context.Context, q *store.Queries, in AcceptInput
 
 const lockRevisionAttempts = 2
 
-func lockCurrentRevision(ctx context.Context, q *store.Queries, in AcceptInput) (*store.ProcurementRequestRevision, error) {
+func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID int64, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
 	for range lockRevisionAttempts {
-		active, err := q.LockActiveRevision(ctx, store.LockActiveRevisionParams{RequestID: in.RequestID, BuyerID: &in.BuyerID})
+		active, err := q.LockActiveRevision(ctx, store.LockActiveRevisionParams{RequestID: requestID, BuyerID: &buyerID})
 		if err == nil {
 			return &active, nil
 		}

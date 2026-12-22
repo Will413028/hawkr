@@ -54,11 +54,11 @@
     "prompt.item_group_choices": {
       "message": "The matching items fall into several categories. Which category do you mean?"
     },
-    "prompt.packaging": {
-      "message": "Any packaging requirements?"
-    },
     "prompt.quantity": {
       "message": "Roughly how much do you need?"
+    },
+    "prompt.spec": {
+      "message": "Any particular brand, model, size or colour?"
     },
     "prompt.unit": {
       "message": "Which unit should this order use?"
@@ -80,6 +80,9 @@
     },
     "reject.empty": {
       "message": "Empty, not used"
+    },
+    "reject.quantity_not_integer": {
+      "message": "Please enter the quantity as a whole number"
     },
     "reject.quantity_range": {
       "message": "Quantity must be between 1 and {max}"
@@ -150,38 +153,20 @@
     "slot.delivery_date": {
       "message": "Delivery date"
     },
-    "slot.exact_match_required": {
-      "message": "Exact match required"
-    },
     "slot.item": {
       "message": "Item"
     },
     "slot.item_resolution": {
       "message": "Item category"
     },
-    "slot.packaging": {
-      "message": "Packaging"
-    },
     "slot.quantity": {
       "message": "Quantity"
     },
+    "slot.spec": {
+      "message": "Specification"
+    },
     "slot.unit": {
       "message": "Unit"
-    },
-    "unit.catty": {
-      "message": "catty"
-    },
-    "unit.gram": {
-      "message": "g"
-    },
-    "unit.kg": {
-      "message": "kg"
-    },
-    "value.no": {
-      "message": "No"
-    },
-    "value.yes": {
-      "message": "Yes"
     }
   }
 }

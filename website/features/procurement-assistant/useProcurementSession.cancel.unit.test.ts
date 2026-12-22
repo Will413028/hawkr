@@ -62,7 +62,7 @@ function runtimeSnapshot(live = true) {
 		conversationId: CONVERSATION_ID,
 		requestId: REQUEST_ID,
 		status: RequestStatus.CLARIFYING,
-		title: "蘋果 100 公斤",
+		title: "帆布袋 100 個",
 		activeRunId: live ? RUN_ID : "",
 		runs: [
 			{
@@ -117,7 +117,7 @@ async function renderWithPendingTurn(live = true) {
 		expect(harness.result.current.conversationId).toBe(CONVERSATION_ID);
 	});
 	act(() => {
-		void harness.result.current.submitTurn("我要買蘋果", "client-req-1");
+		void harness.result.current.submitTurn("我要買帆布袋", "client-req-1");
 	});
 	await waitFor(() => {
 		expect(harness.result.current.pendingTurn).toBe(true);

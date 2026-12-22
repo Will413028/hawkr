@@ -30,9 +30,9 @@ export const RFQ_IDS = {
 };
 
 const RFQ_SLOTS = {
-	item: "珍珠芭樂",
+	item: "帆布托特包",
 	quantity: 50,
-	unit: "KG",
+	unit: "UNIT_PIECE",
 	deliveryArea: {
 		regionCode: "TW",
 		administrativeArea: "68000",
@@ -59,15 +59,13 @@ export function pricePreviewData(
 				overrides.buyerRequestedRange?.lowerBoundAmount ?? "30",
 			upperBoundAmountMinor:
 				overrides.buyerRequestedRange?.upperBoundAmount ?? "42",
-			basisQuantity: 1,
-			basisUnit: "KG",
 		},
 		buyerCurrencyCode: "TWD",
 		quoteTotalRange: {
 			lowerBoundAmount: twdMoneyJson("15000"),
 			upperBoundAmount: twdMoneyJson("21000"),
 			quantity: 500,
-			quantityUnit: "KG",
+			quantityUnit: "UNIT_PIECE",
 		},
 	};
 }
@@ -80,7 +78,7 @@ export function candidateJson(
 	return {
 		id,
 		store: { name },
-		matchedFacts: [{ slotKey: "SLOT_KEY_ITEM", label: "珍珠芭樂" }],
+		matchedFacts: [{ slotKey: "SLOT_KEY_ITEM", label: "帆布托特包" }],
 		unverifiableFacts: [],
 		factsTime: "2026-08-14T12:00:00Z",
 		selected: false,
@@ -161,7 +159,7 @@ export function runtimeSnapshotJson(extra: Record<string, unknown> = {}) {
 		conversationId: RFQ_CONVERSATION_ID,
 		requestId: RFQ_REQUEST_ID,
 		status: "REQUEST_STATUS_MATCHING",
-		title: "珍珠芭樂 50 KG",
+		title: "帆布托特包 50 個",
 		messages: [],
 		runs: [],
 		activeRunId: "",
@@ -264,7 +262,7 @@ export async function setupRfqPriceReview(
 		options.candidateSearchPollHandler
 			? options.candidateSearchPollHandler(request)
 			: candidateSearchJson("SUCCEEDED", [
-					candidateJson("seller-green", "範例鮮果合作社"),
+					candidateJson("seller-green", "範例好物合作社"),
 				]),
 	);
 	await mockProcurementUnaryAbortable(page, "ToggleSelection", (request) => ({
@@ -311,7 +309,7 @@ export async function setupRfqPriceReview(
 	await gotoStreamed(page, RFQ_PATH);
 	await page
 		.locator("#procurement-clarify-input")
-		.fill("我要採購 50 KG 珍珠芭樂");
+		.fill("我要採購 50 個 帆布托特包");
 	await page.getByRole("button", { name: "送出" }).click();
 	await page.getByRole("button", { name: "交給 Hawkr Agent 搜尋" }).click();
 
@@ -322,12 +320,12 @@ export async function setupRfqPriceReview(
 		await expect(openCanvas).toBeVisible({ timeout: 15_000 });
 		await openCanvas.click();
 	}
-	await expect(page.getByText("範例鮮果合作社", { exact: true })).toBeVisible({
+	await expect(page.getByText("範例好物合作社", { exact: true })).toBeVisible({
 		timeout: 15_000,
 	});
 	await page.locator('label[for="procurement-candidate-seller-green"]').click();
 	await expect(
-		page.getByRole("checkbox", { name: "選取 範例鮮果合作社" }),
+		page.getByRole("checkbox", { name: "選取 範例好物合作社" }),
 	).toBeChecked();
 	await page.getByRole("button", { name: "建立詢價草稿" }).click();
 	await expect(

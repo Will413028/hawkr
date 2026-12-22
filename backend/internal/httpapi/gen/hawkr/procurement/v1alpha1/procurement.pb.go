@@ -55,16 +55,15 @@ const (
 	// 品項（買家的原話）。
 	SlotKey_SLOT_KEY_ITEM SlotKey = 1
 	// 品項被判定成的平台分類。
-	SlotKey_SLOT_KEY_ITEM_RESOLUTION      SlotKey = 2
-	SlotKey_SLOT_KEY_QUANTITY             SlotKey = 3
-	SlotKey_SLOT_KEY_UNIT                 SlotKey = 4
-	SlotKey_SLOT_KEY_PACKAGING            SlotKey = 5
-	SlotKey_SLOT_KEY_BUDGET_PER_UNIT      SlotKey = 6
-	SlotKey_SLOT_KEY_DELIVERY_ADDRESS     SlotKey = 7
-	SlotKey_SLOT_KEY_DELIVERY_DATE        SlotKey = 8
-	SlotKey_SLOT_KEY_EXACT_MATCH_REQUIRED SlotKey = 9
+	SlotKey_SLOT_KEY_ITEM_RESOLUTION  SlotKey = 2
+	SlotKey_SLOT_KEY_QUANTITY         SlotKey = 3
+	SlotKey_SLOT_KEY_UNIT             SlotKey = 4
+	SlotKey_SLOT_KEY_BUDGET_PER_UNIT  SlotKey = 6
+	SlotKey_SLOT_KEY_DELIVERY_ADDRESS SlotKey = 7
+	SlotKey_SLOT_KEY_DELIVERY_DATE    SlotKey = 8
 	// 「品項有多個可能的分類，請買家選一個」這個問題。
 	SlotKey_SLOT_KEY_ITEM_DISAMBIGUATION SlotKey = 10
+	SlotKey_SLOT_KEY_SPEC                SlotKey = 11
 )
 
 // Enum value maps for SlotKey.
@@ -75,25 +74,23 @@ var (
 		2:  "SLOT_KEY_ITEM_RESOLUTION",
 		3:  "SLOT_KEY_QUANTITY",
 		4:  "SLOT_KEY_UNIT",
-		5:  "SLOT_KEY_PACKAGING",
 		6:  "SLOT_KEY_BUDGET_PER_UNIT",
 		7:  "SLOT_KEY_DELIVERY_ADDRESS",
 		8:  "SLOT_KEY_DELIVERY_DATE",
-		9:  "SLOT_KEY_EXACT_MATCH_REQUIRED",
 		10: "SLOT_KEY_ITEM_DISAMBIGUATION",
+		11: "SLOT_KEY_SPEC",
 	}
 	SlotKey_value = map[string]int32{
-		"SLOT_KEY_UNSPECIFIED":          0,
-		"SLOT_KEY_ITEM":                 1,
-		"SLOT_KEY_ITEM_RESOLUTION":      2,
-		"SLOT_KEY_QUANTITY":             3,
-		"SLOT_KEY_UNIT":                 4,
-		"SLOT_KEY_PACKAGING":            5,
-		"SLOT_KEY_BUDGET_PER_UNIT":      6,
-		"SLOT_KEY_DELIVERY_ADDRESS":     7,
-		"SLOT_KEY_DELIVERY_DATE":        8,
-		"SLOT_KEY_EXACT_MATCH_REQUIRED": 9,
-		"SLOT_KEY_ITEM_DISAMBIGUATION":  10,
+		"SLOT_KEY_UNSPECIFIED":         0,
+		"SLOT_KEY_ITEM":                1,
+		"SLOT_KEY_ITEM_RESOLUTION":     2,
+		"SLOT_KEY_QUANTITY":            3,
+		"SLOT_KEY_UNIT":                4,
+		"SLOT_KEY_BUDGET_PER_UNIT":     6,
+		"SLOT_KEY_DELIVERY_ADDRESS":    7,
+		"SLOT_KEY_DELIVERY_DATE":       8,
+		"SLOT_KEY_ITEM_DISAMBIGUATION": 10,
+		"SLOT_KEY_SPEC":                11,
 	}
 )
 
@@ -145,6 +142,7 @@ const (
 	RejectionReason_REJECTION_REASON_RESOLUTION_NO_ITEM      RejectionReason = 11
 	RejectionReason_REJECTION_REASON_RESOLUTION_NO_LABEL     RejectionReason = 12
 	RejectionReason_REJECTION_REASON_RESOLUTION_UNKNOWN_KIND RejectionReason = 13
+	RejectionReason_REJECTION_REASON_QUANTITY_NOT_INTEGER    RejectionReason = 14
 )
 
 // Enum value maps for RejectionReason.
@@ -163,6 +161,7 @@ var (
 		11: "REJECTION_REASON_RESOLUTION_NO_ITEM",
 		12: "REJECTION_REASON_RESOLUTION_NO_LABEL",
 		13: "REJECTION_REASON_RESOLUTION_UNKNOWN_KIND",
+		14: "REJECTION_REASON_QUANTITY_NOT_INTEGER",
 	}
 	RejectionReason_value = map[string]int32{
 		"REJECTION_REASON_UNSPECIFIED":             0,
@@ -178,6 +177,7 @@ var (
 		"REJECTION_REASON_RESOLUTION_NO_ITEM":      11,
 		"REJECTION_REASON_RESOLUTION_NO_LABEL":     12,
 		"REJECTION_REASON_RESOLUTION_UNKNOWN_KIND": 13,
+		"REJECTION_REASON_QUANTITY_NOT_INTEGER":    14,
 	}
 )
 
@@ -1592,17 +1592,16 @@ func (x *DeliveryArea) GetLocality() string {
 }
 
 type Slots struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Item               *string                `protobuf:"bytes,1,opt,name=item,proto3,oneof" json:"item,omitempty"`
-	Quantity           *int32                 `protobuf:"varint,2,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
-	Unit               *string                `protobuf:"bytes,3,opt,name=unit,proto3,oneof" json:"unit,omitempty"`
-	Packaging          *string                `protobuf:"bytes,4,opt,name=packaging,proto3,oneof" json:"packaging,omitempty"`
-	BudgetPerUnit      *money.Money           `protobuf:"bytes,5,opt,name=budget_per_unit,json=budgetPerUnit,proto3" json:"budget_per_unit,omitempty"`
-	DeliveryArea       *DeliveryArea          `protobuf:"bytes,6,opt,name=delivery_area,json=deliveryArea,proto3" json:"delivery_area,omitempty"`
-	DeliveryDate       *date.Date             `protobuf:"bytes,7,opt,name=delivery_date,json=deliveryDate,proto3,oneof" json:"delivery_date,omitempty"`
-	ExactMatchRequired *bool                  `protobuf:"varint,8,opt,name=exact_match_required,json=exactMatchRequired,proto3,oneof" json:"exact_match_required,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *string                `protobuf:"bytes,1,opt,name=item,proto3,oneof" json:"item,omitempty"`
+	Quantity      *int32                 `protobuf:"varint,2,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
+	Unit          *v1alpha1.Unit         `protobuf:"varint,3,opt,name=unit,proto3,enum=hawkr.common.v1alpha1.Unit,oneof" json:"unit,omitempty"`
+	BudgetPerUnit *money.Money           `protobuf:"bytes,5,opt,name=budget_per_unit,json=budgetPerUnit,proto3" json:"budget_per_unit,omitempty"`
+	DeliveryArea  *DeliveryArea          `protobuf:"bytes,6,opt,name=delivery_area,json=deliveryArea,proto3" json:"delivery_area,omitempty"`
+	DeliveryDate  *date.Date             `protobuf:"bytes,7,opt,name=delivery_date,json=deliveryDate,proto3,oneof" json:"delivery_date,omitempty"`
 	// 尚未判定時不設。
 	ItemResolution *ItemResolution `protobuf:"bytes,9,opt,name=item_resolution,json=itemResolution,proto3,oneof" json:"item_resolution,omitempty"`
+	Spec           *string         `protobuf:"bytes,10,opt,name=spec,proto3,oneof" json:"spec,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1651,18 +1650,11 @@ func (x *Slots) GetQuantity() int32 {
 	return 0
 }
 
-func (x *Slots) GetUnit() string {
+func (x *Slots) GetUnit() v1alpha1.Unit {
 	if x != nil && x.Unit != nil {
 		return *x.Unit
 	}
-	return ""
-}
-
-func (x *Slots) GetPackaging() string {
-	if x != nil && x.Packaging != nil {
-		return *x.Packaging
-	}
-	return ""
+	return v1alpha1.Unit(0)
 }
 
 func (x *Slots) GetBudgetPerUnit() *money.Money {
@@ -1686,18 +1678,18 @@ func (x *Slots) GetDeliveryDate() *date.Date {
 	return nil
 }
 
-func (x *Slots) GetExactMatchRequired() bool {
-	if x != nil && x.ExactMatchRequired != nil {
-		return *x.ExactMatchRequired
-	}
-	return false
-}
-
 func (x *Slots) GetItemResolution() *ItemResolution {
 	if x != nil {
 		return x.ItemResolution
 	}
 	return nil
+}
+
+func (x *Slots) GetSpec() string {
+	if x != nil && x.Spec != nil {
+		return *x.Spec
+	}
+	return ""
 }
 
 type Block struct {
@@ -3650,11 +3642,8 @@ type BuyerRequestedRange struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	LowerBoundAmountMinor int64                  `protobuf:"varint,1,opt,name=lower_bound_amount_minor,json=lowerBoundAmountMinor,proto3" json:"lower_bound_amount_minor,omitempty"`
 	UpperBoundAmountMinor int64                  `protobuf:"varint,2,opt,name=upper_bound_amount_minor,json=upperBoundAmountMinor,proto3" json:"upper_bound_amount_minor,omitempty"`
-	// 單價的計價基準：每 basis_quantity 個 basis_unit。由伺服器依需求的單位填，請求不帶。
-	BasisQuantity int32  `protobuf:"varint,3,opt,name=basis_quantity,json=basisQuantity,proto3" json:"basis_quantity,omitempty"`
-	BasisUnit     string `protobuf:"bytes,4,opt,name=basis_unit,json=basisUnit,proto3" json:"basis_unit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *BuyerRequestedRange) Reset() {
@@ -3701,28 +3690,14 @@ func (x *BuyerRequestedRange) GetUpperBoundAmountMinor() int64 {
 	return 0
 }
 
-func (x *BuyerRequestedRange) GetBasisQuantity() int32 {
-	if x != nil {
-		return x.BasisQuantity
-	}
-	return 0
-}
-
-func (x *BuyerRequestedRange) GetBasisUnit() string {
-	if x != nil {
-		return x.BasisUnit
-	}
-	return ""
-}
-
-// QuoteTotalRange 是伺服器依單價範圍與需求數量算出的詢價總額區間。client 不自己乘：計價基準因單位而異。
+// QuoteTotalRange 是伺服器依單價範圍與需求數量算出的詢價總額區間。
 type QuoteTotalRange struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	LowerBoundAmount *money.Money           `protobuf:"bytes,1,opt,name=lower_bound_amount,json=lowerBoundAmount,proto3" json:"lower_bound_amount,omitempty"`
 	UpperBoundAmount *money.Money           `protobuf:"bytes,2,opt,name=upper_bound_amount,json=upperBoundAmount,proto3" json:"upper_bound_amount,omitempty"`
 	// 計算採用的數量與單位（取自需求，不是 client 送來的值），讓買家核對。
-	Quantity      int32  `protobuf:"varint,3,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	QuantityUnit  string `protobuf:"bytes,4,opt,name=quantity_unit,json=quantityUnit,proto3" json:"quantity_unit,omitempty"`
+	Quantity      int32         `protobuf:"varint,3,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	QuantityUnit  v1alpha1.Unit `protobuf:"varint,4,opt,name=quantity_unit,json=quantityUnit,proto3,enum=hawkr.common.v1alpha1.Unit" json:"quantity_unit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3778,11 +3753,11 @@ func (x *QuoteTotalRange) GetQuantity() int32 {
 	return 0
 }
 
-func (x *QuoteTotalRange) GetQuantityUnit() string {
+func (x *QuoteTotalRange) GetQuantityUnit() v1alpha1.Unit {
 	if x != nil {
 		return x.QuantityUnit
 	}
-	return ""
+	return v1alpha1.Unit(0)
 }
 
 type PreviewRfqPriceRequest struct {
@@ -3908,8 +3883,6 @@ func (x *PreviewRfqPriceResponse) GetBuyerCurrencyCode() string {
 
 type SellerFacingRequestedRange struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
-	BasisQuantity    int32                  `protobuf:"varint,1,opt,name=basis_quantity,json=basisQuantity,proto3" json:"basis_quantity,omitempty"`
-	BasisUnit        string                 `protobuf:"bytes,2,opt,name=basis_unit,json=basisUnit,proto3" json:"basis_unit,omitempty"`
 	LowerBoundAmount *money.Money           `protobuf:"bytes,3,opt,name=lower_bound_amount,json=lowerBoundAmount,proto3" json:"lower_bound_amount,omitempty"`
 	UpperBoundAmount *money.Money           `protobuf:"bytes,4,opt,name=upper_bound_amount,json=upperBoundAmount,proto3" json:"upper_bound_amount,omitempty"`
 	unknownFields    protoimpl.UnknownFields
@@ -3946,20 +3919,6 @@ func (*SellerFacingRequestedRange) Descriptor() ([]byte, []int) {
 	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{39}
 }
 
-func (x *SellerFacingRequestedRange) GetBasisQuantity() int32 {
-	if x != nil {
-		return x.BasisQuantity
-	}
-	return 0
-}
-
-func (x *SellerFacingRequestedRange) GetBasisUnit() string {
-	if x != nil {
-		return x.BasisUnit
-	}
-	return ""
-}
-
 func (x *SellerFacingRequestedRange) GetLowerBoundAmount() *money.Money {
 	if x != nil {
 		return x.LowerBoundAmount
@@ -3981,8 +3940,7 @@ type SellerFacingRfq struct {
 	Item             string                 `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
 	ItemLabel        string                 `protobuf:"bytes,2,opt,name=item_label,json=itemLabel,proto3" json:"item_label,omitempty"`
 	Quantity         *int32                 `protobuf:"varint,3,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
-	Unit             *string                `protobuf:"bytes,4,opt,name=unit,proto3,oneof" json:"unit,omitempty"`
-	Packaging        *string                `protobuf:"bytes,5,opt,name=packaging,proto3,oneof" json:"packaging,omitempty"`
+	Unit             *v1alpha1.Unit         `protobuf:"varint,4,opt,name=unit,proto3,enum=hawkr.common.v1alpha1.Unit,oneof" json:"unit,omitempty"`
 	DeliveryArea     *DeliveryArea          `protobuf:"bytes,6,opt,name=delivery_area,json=deliveryArea,proto3" json:"delivery_area,omitempty"`
 	DeliveryDate     *date.Date             `protobuf:"bytes,7,opt,name=delivery_date,json=deliveryDate,proto3,oneof" json:"delivery_date,omitempty"`
 	ResponseDeadline *date.Date             `protobuf:"bytes,8,opt,name=response_deadline,json=responseDeadline,proto3,oneof" json:"response_deadline,omitempty"`
@@ -3991,6 +3949,8 @@ type SellerFacingRfq struct {
 	BuyerRequestedRange *SellerFacingRequestedRange `protobuf:"bytes,10,opt,name=buyer_requested_range,json=buyerRequestedRange,proto3" json:"buyer_requested_range,omitempty"`
 	// 這筆詢價的版本。賣家送出報價時帶回，把報價綁在他看到的那一版。
 	PublicationVersion string `protobuf:"bytes,11,opt,name=publication_version,json=publicationVersion,proto3" json:"publication_version,omitempty"`
+	Spec               string `protobuf:"bytes,12,opt,name=spec,proto3" json:"spec,omitempty"`
+	ExactMatchRequired bool   `protobuf:"varint,13,opt,name=exact_match_required,json=exactMatchRequired,proto3" json:"exact_match_required,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -4046,18 +4006,11 @@ func (x *SellerFacingRfq) GetQuantity() int32 {
 	return 0
 }
 
-func (x *SellerFacingRfq) GetUnit() string {
+func (x *SellerFacingRfq) GetUnit() v1alpha1.Unit {
 	if x != nil && x.Unit != nil {
 		return *x.Unit
 	}
-	return ""
-}
-
-func (x *SellerFacingRfq) GetPackaging() string {
-	if x != nil && x.Packaging != nil {
-		return *x.Packaging
-	}
-	return ""
+	return v1alpha1.Unit(0)
 }
 
 func (x *SellerFacingRfq) GetDeliveryArea() *DeliveryArea {
@@ -4102,6 +4055,20 @@ func (x *SellerFacingRfq) GetPublicationVersion() string {
 	return ""
 }
 
+func (x *SellerFacingRfq) GetSpec() string {
+	if x != nil {
+		return x.Spec
+	}
+	return ""
+}
+
+func (x *SellerFacingRfq) GetExactMatchRequired() bool {
+	if x != nil {
+		return x.ExactMatchRequired
+	}
+	return false
+}
+
 type PreviewRfqPublicationRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -4116,9 +4083,10 @@ type PreviewRfqPublicationRequest struct {
 	// 順序有意義。
 	SelectedCandidateIds []string `protobuf:"bytes,7,rep,name=selected_candidate_ids,json=selectedCandidateIds,proto3" json:"selected_candidate_ids,omitempty"`
 	// 賣家回價的期限（當日，台北時區），不得早於今天；沒有設定表示不設期限。
-	ResponseDeadline *date.Date `protobuf:"bytes,8,opt,name=response_deadline,json=responseDeadline,proto3,oneof" json:"response_deadline,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	ResponseDeadline   *date.Date `protobuf:"bytes,8,opt,name=response_deadline,json=responseDeadline,proto3,oneof" json:"response_deadline,omitempty"`
+	ExactMatchRequired bool       `protobuf:"varint,9,opt,name=exact_match_required,json=exactMatchRequired,proto3" json:"exact_match_required,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PreviewRfqPublicationRequest) Reset() {
@@ -4205,6 +4173,13 @@ func (x *PreviewRfqPublicationRequest) GetResponseDeadline() *date.Date {
 		return x.ResponseDeadline
 	}
 	return nil
+}
+
+func (x *PreviewRfqPublicationRequest) GetExactMatchRequired() bool {
+	if x != nil {
+		return x.ExactMatchRequired
+	}
+	return false
 }
 
 type PreviewRfqPublicationResponse struct {
@@ -5050,13 +5025,8 @@ type SellerQuote struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ResponseType SellerResponseType     `protobuf:"varint,1,opt,name=response_type,json=responseType,proto3,enum=hawkr.procurement.v1alpha1.SellerResponseType" json:"response_type,omitempty"`
 	// 賣家對規格的補充說明，選填；最多 1000 字（以 rune 計，頭尾空白由伺服器去除，規則同其他伺服器文字）。平台與 LLM 不代填。
-	SpecNote  string     `protobuf:"bytes,2,opt,name=spec_note,json=specNote,proto3" json:"spec_note,omitempty"`
-	UnitBasis *UnitBasis `protobuf:"bytes,3,opt,name=unit_basis,json=unitBasis,proto3" json:"unit_basis,omitempty"`
-	// 十進位字串。
-	OfferedQuantity     string `protobuf:"bytes,4,opt,name=offered_quantity,json=offeredQuantity,proto3" json:"offered_quantity,omitempty"`
-	OfferedQuantityUnit string `protobuf:"bytes,5,opt,name=offered_quantity_unit,json=offeredQuantityUnit,proto3" json:"offered_quantity_unit,omitempty"`
-	// 賣家的單位換算說明。
-	ConversionBasis   string            `protobuf:"bytes,6,opt,name=conversion_basis,json=conversionBasis,proto3" json:"conversion_basis,omitempty"`
+	SpecNote          string            `protobuf:"bytes,2,opt,name=spec_note,json=specNote,proto3" json:"spec_note,omitempty"`
+	OfferedQuantity   int32             `protobuf:"varint,4,opt,name=offered_quantity,json=offeredQuantity,proto3" json:"offered_quantity,omitempty"`
 	GoodsAmount       *money.Money      `protobuf:"bytes,7,opt,name=goods_amount,json=goodsAmount,proto3" json:"goods_amount,omitempty"`
 	ShippingAmount    *money.Money      `protobuf:"bytes,8,opt,name=shipping_amount,json=shippingAmount,proto3" json:"shipping_amount,omitempty"`
 	TaxAmount         *money.Money      `protobuf:"bytes,9,opt,name=tax_amount,json=taxAmount,proto3" json:"tax_amount,omitempty"`
@@ -5116,32 +5086,11 @@ func (x *SellerQuote) GetSpecNote() string {
 	return ""
 }
 
-func (x *SellerQuote) GetUnitBasis() *UnitBasis {
-	if x != nil {
-		return x.UnitBasis
-	}
-	return nil
-}
-
-func (x *SellerQuote) GetOfferedQuantity() string {
+func (x *SellerQuote) GetOfferedQuantity() int32 {
 	if x != nil {
 		return x.OfferedQuantity
 	}
-	return ""
-}
-
-func (x *SellerQuote) GetOfferedQuantityUnit() string {
-	if x != nil {
-		return x.OfferedQuantityUnit
-	}
-	return ""
-}
-
-func (x *SellerQuote) GetConversionBasis() string {
-	if x != nil {
-		return x.ConversionBasis
-	}
-	return ""
+	return 0
 }
 
 func (x *SellerQuote) GetGoodsAmount() *money.Money {
@@ -5214,59 +5163,6 @@ func (x *SellerQuote) GetDeviationDisclosure() string {
 	return ""
 }
 
-type UnitBasis struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 十進位字串。
-	Quantity      string `protobuf:"bytes,1,opt,name=quantity,proto3" json:"quantity,omitempty"`
-	Unit          string `protobuf:"bytes,2,opt,name=unit,proto3" json:"unit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnitBasis) Reset() {
-	*x = UnitBasis{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[56]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnitBasis) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnitBasis) ProtoMessage() {}
-
-func (x *UnitBasis) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[56]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnitBasis.ProtoReflect.Descriptor instead.
-func (*UnitBasis) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{56}
-}
-
-func (x *UnitBasis) GetQuantity() string {
-	if x != nil {
-		return x.Quantity
-	}
-	return ""
-}
-
-func (x *UnitBasis) GetUnit() string {
-	if x != nil {
-		return x.Unit
-	}
-	return ""
-}
-
 // BuyerFacingSellerResponse 是買家看到的一份賣家回價；只有公開的店家資料，不含賣家的草稿與聯絡方式。
 type BuyerFacingSellerResponse struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
@@ -5282,13 +5178,14 @@ type BuyerFacingSellerResponse struct {
 	OutsideBuyerRequestedRange bool               `protobuf:"varint,8,opt,name=outside_buyer_requested_range,json=outsideBuyerRequestedRange,proto3" json:"outside_buyer_requested_range,omitempty"`
 	Shortlisted                bool               `protobuf:"varint,9,opt,name=shortlisted,proto3" json:"shortlisted,omitempty"`
 	Acceptability              QuoteAcceptability `protobuf:"varint,10,opt,name=acceptability,proto3,enum=hawkr.procurement.v1alpha1.QuoteAcceptability" json:"acceptability,omitempty"`
+	Unit                       v1alpha1.Unit      `protobuf:"varint,11,opt,name=unit,proto3,enum=hawkr.common.v1alpha1.Unit" json:"unit,omitempty"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
 
 func (x *BuyerFacingSellerResponse) Reset() {
 	*x = BuyerFacingSellerResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[57]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5300,7 +5197,7 @@ func (x *BuyerFacingSellerResponse) String() string {
 func (*BuyerFacingSellerResponse) ProtoMessage() {}
 
 func (x *BuyerFacingSellerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[57]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5313,7 +5210,7 @@ func (x *BuyerFacingSellerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuyerFacingSellerResponse.ProtoReflect.Descriptor instead.
 func (*BuyerFacingSellerResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{57}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *BuyerFacingSellerResponse) GetSellerResponseId() string {
@@ -5386,6 +5283,13 @@ func (x *BuyerFacingSellerResponse) GetAcceptability() QuoteAcceptability {
 	return QuoteAcceptability_QUOTE_ACCEPTABILITY_UNSPECIFIED
 }
 
+func (x *BuyerFacingSellerResponse) GetUnit() v1alpha1.Unit {
+	if x != nil {
+		return x.Unit
+	}
+	return v1alpha1.Unit(0)
+}
+
 type ListSellerResponsesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -5399,7 +5303,7 @@ type ListSellerResponsesRequest struct {
 
 func (x *ListSellerResponsesRequest) Reset() {
 	*x = ListSellerResponsesRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[58]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5411,7 +5315,7 @@ func (x *ListSellerResponsesRequest) String() string {
 func (*ListSellerResponsesRequest) ProtoMessage() {}
 
 func (x *ListSellerResponsesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[58]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5424,7 +5328,7 @@ func (x *ListSellerResponsesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSellerResponsesRequest.ProtoReflect.Descriptor instead.
 func (*ListSellerResponsesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{58}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListSellerResponsesRequest) GetRequestId() string {
@@ -5465,7 +5369,7 @@ type ListSellerResponsesResponse struct {
 
 func (x *ListSellerResponsesResponse) Reset() {
 	*x = ListSellerResponsesResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[59]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5477,7 +5381,7 @@ func (x *ListSellerResponsesResponse) String() string {
 func (*ListSellerResponsesResponse) ProtoMessage() {}
 
 func (x *ListSellerResponsesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[59]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5490,7 +5394,7 @@ func (x *ListSellerResponsesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSellerResponsesResponse.ProtoReflect.Descriptor instead.
 func (*ListSellerResponsesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{59}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListSellerResponsesResponse) GetSellerResponses() []*BuyerFacingSellerResponse {
@@ -5518,7 +5422,7 @@ type PutShortlistEntryRequest struct {
 
 func (x *PutShortlistEntryRequest) Reset() {
 	*x = PutShortlistEntryRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[60]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5530,7 +5434,7 @@ func (x *PutShortlistEntryRequest) String() string {
 func (*PutShortlistEntryRequest) ProtoMessage() {}
 
 func (x *PutShortlistEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[60]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5543,7 +5447,7 @@ func (x *PutShortlistEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutShortlistEntryRequest.ProtoReflect.Descriptor instead.
 func (*PutShortlistEntryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{60}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *PutShortlistEntryRequest) GetRequestId() string {
@@ -5578,7 +5482,7 @@ type PutShortlistEntryResponse struct {
 
 func (x *PutShortlistEntryResponse) Reset() {
 	*x = PutShortlistEntryResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[61]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5590,7 +5494,7 @@ func (x *PutShortlistEntryResponse) String() string {
 func (*PutShortlistEntryResponse) ProtoMessage() {}
 
 func (x *PutShortlistEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[61]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5603,7 +5507,7 @@ func (x *PutShortlistEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutShortlistEntryResponse.ProtoReflect.Descriptor instead.
 func (*PutShortlistEntryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{61}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *PutShortlistEntryResponse) GetSellerResponseId() string {
@@ -5638,7 +5542,7 @@ type DeleteShortlistEntryRequest struct {
 
 func (x *DeleteShortlistEntryRequest) Reset() {
 	*x = DeleteShortlistEntryRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[62]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5650,7 +5554,7 @@ func (x *DeleteShortlistEntryRequest) String() string {
 func (*DeleteShortlistEntryRequest) ProtoMessage() {}
 
 func (x *DeleteShortlistEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[62]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5663,7 +5567,7 @@ func (x *DeleteShortlistEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteShortlistEntryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteShortlistEntryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{62}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *DeleteShortlistEntryRequest) GetRequestId() string {
@@ -5698,7 +5602,7 @@ type DeleteShortlistEntryResponse struct {
 
 func (x *DeleteShortlistEntryResponse) Reset() {
 	*x = DeleteShortlistEntryResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[63]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5710,7 +5614,7 @@ func (x *DeleteShortlistEntryResponse) String() string {
 func (*DeleteShortlistEntryResponse) ProtoMessage() {}
 
 func (x *DeleteShortlistEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[63]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5723,7 +5627,7 @@ func (x *DeleteShortlistEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteShortlistEntryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteShortlistEntryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{63}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *DeleteShortlistEntryResponse) GetSellerResponseId() string {
@@ -5747,6 +5651,230 @@ func (x *DeleteShortlistEntryResponse) GetPresent() bool {
 	return false
 }
 
+type PreviewQuoteCheckoutRequest struct {
+	state                         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId                     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	SellerResponseId              string                 `protobuf:"bytes,2,opt,name=seller_response_id,json=sellerResponseId,proto3" json:"seller_response_id,omitempty"`
+	ExpectedSellerResponseVersion string                 `protobuf:"bytes,3,opt,name=expected_seller_response_version,json=expectedSellerResponseVersion,proto3" json:"expected_seller_response_version,omitempty"`
+	unknownFields                 protoimpl.UnknownFields
+	sizeCache                     protoimpl.SizeCache
+}
+
+func (x *PreviewQuoteCheckoutRequest) Reset() {
+	*x = PreviewQuoteCheckoutRequest{}
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewQuoteCheckoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewQuoteCheckoutRequest) ProtoMessage() {}
+
+func (x *PreviewQuoteCheckoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewQuoteCheckoutRequest.ProtoReflect.Descriptor instead.
+func (*PreviewQuoteCheckoutRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *PreviewQuoteCheckoutRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *PreviewQuoteCheckoutRequest) GetSellerResponseId() string {
+	if x != nil {
+		return x.SellerResponseId
+	}
+	return ""
+}
+
+func (x *PreviewQuoteCheckoutRequest) GetExpectedSellerResponseVersion() string {
+	if x != nil {
+		return x.ExpectedSellerResponseVersion
+	}
+	return ""
+}
+
+type PreviewQuoteCheckoutResponse struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	Store                   *v1alpha1.StoreCard    `protobuf:"bytes,1,opt,name=store,proto3" json:"store,omitempty"`
+	Item                    string                 `protobuf:"bytes,2,opt,name=item,proto3" json:"item,omitempty"`
+	Spec                    string                 `protobuf:"bytes,3,opt,name=spec,proto3" json:"spec,omitempty"`
+	Quantity                int32                  `protobuf:"varint,4,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Unit                    v1alpha1.Unit          `protobuf:"varint,5,opt,name=unit,proto3,enum=hawkr.common.v1alpha1.Unit" json:"unit,omitempty"`
+	GoodsAmount             *money.Money           `protobuf:"bytes,6,opt,name=goods_amount,json=goodsAmount,proto3" json:"goods_amount,omitempty"`
+	ShippingAmount          *money.Money           `protobuf:"bytes,7,opt,name=shipping_amount,json=shippingAmount,proto3" json:"shipping_amount,omitempty"`
+	TaxAmount               *money.Money           `protobuf:"bytes,8,opt,name=tax_amount,json=taxAmount,proto3" json:"tax_amount,omitempty"`
+	TotalAmount             *money.Money           `protobuf:"bytes,9,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	HandlingDays            int32                  `protobuf:"varint,10,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
+	ValidUntilTime          *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=valid_until_time,json=validUntilTime,proto3" json:"valid_until_time,omitempty"`
+	DeliveryArea            *DeliveryArea          `protobuf:"bytes,12,opt,name=delivery_area,json=deliveryArea,proto3" json:"delivery_area,omitempty"`
+	Acceptability           QuoteAcceptability     `protobuf:"varint,13,opt,name=acceptability,proto3,enum=hawkr.procurement.v1alpha1.QuoteAcceptability" json:"acceptability,omitempty"`
+	PaymentPublishableKey   string                 `protobuf:"bytes,14,opt,name=payment_publishable_key,json=paymentPublishableKey,proto3" json:"payment_publishable_key,omitempty"`
+	SellerFacingPayloadHash string                 `protobuf:"bytes,15,opt,name=seller_facing_payload_hash,json=sellerFacingPayloadHash,proto3" json:"seller_facing_payload_hash,omitempty"`
+	SellerResponseVersion   string                 `protobuf:"bytes,16,opt,name=seller_response_version,json=sellerResponseVersion,proto3" json:"seller_response_version,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *PreviewQuoteCheckoutResponse) Reset() {
+	*x = PreviewQuoteCheckoutResponse{}
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewQuoteCheckoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewQuoteCheckoutResponse) ProtoMessage() {}
+
+func (x *PreviewQuoteCheckoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewQuoteCheckoutResponse.ProtoReflect.Descriptor instead.
+func (*PreviewQuoteCheckoutResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetStore() *v1alpha1.StoreCard {
+	if x != nil {
+		return x.Store
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetSpec() string {
+	if x != nil {
+		return x.Spec
+	}
+	return ""
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetQuantity() int32 {
+	if x != nil {
+		return x.Quantity
+	}
+	return 0
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetUnit() v1alpha1.Unit {
+	if x != nil {
+		return x.Unit
+	}
+	return v1alpha1.Unit(0)
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetGoodsAmount() *money.Money {
+	if x != nil {
+		return x.GoodsAmount
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetShippingAmount() *money.Money {
+	if x != nil {
+		return x.ShippingAmount
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetTaxAmount() *money.Money {
+	if x != nil {
+		return x.TaxAmount
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetTotalAmount() *money.Money {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetHandlingDays() int32 {
+	if x != nil {
+		return x.HandlingDays
+	}
+	return 0
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetValidUntilTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ValidUntilTime
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetDeliveryArea() *DeliveryArea {
+	if x != nil {
+		return x.DeliveryArea
+	}
+	return nil
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetAcceptability() QuoteAcceptability {
+	if x != nil {
+		return x.Acceptability
+	}
+	return QuoteAcceptability_QUOTE_ACCEPTABILITY_UNSPECIFIED
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetPaymentPublishableKey() string {
+	if x != nil {
+		return x.PaymentPublishableKey
+	}
+	return ""
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetSellerFacingPayloadHash() string {
+	if x != nil {
+		return x.SellerFacingPayloadHash
+	}
+	return ""
+}
+
+func (x *PreviewQuoteCheckoutResponse) GetSellerResponseVersion() string {
+	if x != nil {
+		return x.SellerResponseVersion
+	}
+	return ""
+}
+
 type AcceptSellerQuoteRequest struct {
 	state                         protoimpl.MessageState `protogen:"open.v1"`
 	RequestId                     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -5765,7 +5893,7 @@ type AcceptSellerQuoteRequest struct {
 
 func (x *AcceptSellerQuoteRequest) Reset() {
 	*x = AcceptSellerQuoteRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[64]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5777,7 +5905,7 @@ func (x *AcceptSellerQuoteRequest) String() string {
 func (*AcceptSellerQuoteRequest) ProtoMessage() {}
 
 func (x *AcceptSellerQuoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[64]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5790,7 +5918,7 @@ func (x *AcceptSellerQuoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptSellerQuoteRequest.ProtoReflect.Descriptor instead.
 func (*AcceptSellerQuoteRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{64}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *AcceptSellerQuoteRequest) GetRequestId() string {
@@ -5866,7 +5994,7 @@ type AcceptSellerQuoteResponse struct {
 
 func (x *AcceptSellerQuoteResponse) Reset() {
 	*x = AcceptSellerQuoteResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[65]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5878,7 +6006,7 @@ func (x *AcceptSellerQuoteResponse) String() string {
 func (*AcceptSellerQuoteResponse) ProtoMessage() {}
 
 func (x *AcceptSellerQuoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[65]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5891,7 +6019,7 @@ func (x *AcceptSellerQuoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptSellerQuoteResponse.ProtoReflect.Descriptor instead.
 func (*AcceptSellerQuoteResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{65}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *AcceptSellerQuoteResponse) GetBuyerAcceptanceId() string {
@@ -5961,7 +6089,7 @@ type WatchRunRequest struct {
 
 func (x *WatchRunRequest) Reset() {
 	*x = WatchRunRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[66]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5973,7 +6101,7 @@ func (x *WatchRunRequest) String() string {
 func (*WatchRunRequest) ProtoMessage() {}
 
 func (x *WatchRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[66]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5986,7 +6114,7 @@ func (x *WatchRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRunRequest.ProtoReflect.Descriptor instead.
 func (*WatchRunRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{66}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *WatchRunRequest) GetRunId() string {
@@ -6026,7 +6154,7 @@ type WatchRunResponse struct {
 
 func (x *WatchRunResponse) Reset() {
 	*x = WatchRunResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[67]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6038,7 +6166,7 @@ func (x *WatchRunResponse) String() string {
 func (*WatchRunResponse) ProtoMessage() {}
 
 func (x *WatchRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[67]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6051,7 +6179,7 @@ func (x *WatchRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRunResponse.ProtoReflect.Descriptor instead.
 func (*WatchRunResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{67}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *WatchRunResponse) GetCursor() string {
@@ -6217,7 +6345,7 @@ type RunAccepted struct {
 
 func (x *RunAccepted) Reset() {
 	*x = RunAccepted{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[68]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6229,7 +6357,7 @@ func (x *RunAccepted) String() string {
 func (*RunAccepted) ProtoMessage() {}
 
 func (x *RunAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[68]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6242,7 +6370,7 @@ func (x *RunAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAccepted.ProtoReflect.Descriptor instead.
 func (*RunAccepted) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{68}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *RunAccepted) GetRunId() string {
@@ -6268,7 +6396,7 @@ type TextDelta struct {
 
 func (x *TextDelta) Reset() {
 	*x = TextDelta{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[69]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6280,7 +6408,7 @@ func (x *TextDelta) String() string {
 func (*TextDelta) ProtoMessage() {}
 
 func (x *TextDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[69]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6293,7 +6421,7 @@ func (x *TextDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextDelta.ProtoReflect.Descriptor instead.
 func (*TextDelta) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{69}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *TextDelta) GetText() string {
@@ -6314,7 +6442,7 @@ type StepEvent struct {
 
 func (x *StepEvent) Reset() {
 	*x = StepEvent{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[70]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6326,7 +6454,7 @@ func (x *StepEvent) String() string {
 func (*StepEvent) ProtoMessage() {}
 
 func (x *StepEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[70]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6339,7 +6467,7 @@ func (x *StepEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StepEvent.ProtoReflect.Descriptor instead.
 func (*StepEvent) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{70}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *StepEvent) GetSeq() int32 {
@@ -6378,7 +6506,7 @@ type Activity struct {
 
 func (x *Activity) Reset() {
 	*x = Activity{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[71]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6390,7 +6518,7 @@ func (x *Activity) String() string {
 func (*Activity) ProtoMessage() {}
 
 func (x *Activity) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[71]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6403,7 +6531,7 @@ func (x *Activity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Activity.ProtoReflect.Descriptor instead.
 func (*Activity) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{71}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *Activity) GetRowId() string {
@@ -6485,7 +6613,7 @@ type MessageEvent struct {
 
 func (x *MessageEvent) Reset() {
 	*x = MessageEvent{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[72]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6497,7 +6625,7 @@ func (x *MessageEvent) String() string {
 func (*MessageEvent) ProtoMessage() {}
 
 func (x *MessageEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[72]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6510,7 +6638,7 @@ func (x *MessageEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageEvent.ProtoReflect.Descriptor instead.
 func (*MessageEvent) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{72}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *MessageEvent) GetReply() string {
@@ -6531,7 +6659,7 @@ type ToolResult struct {
 
 func (x *ToolResult) Reset() {
 	*x = ToolResult{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[73]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6543,7 +6671,7 @@ func (x *ToolResult) String() string {
 func (*ToolResult) ProtoMessage() {}
 
 func (x *ToolResult) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[73]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6556,7 +6684,7 @@ func (x *ToolResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolResult.ProtoReflect.Descriptor instead.
 func (*ToolResult) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{73}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ToolResult) GetToolName() string {
@@ -6584,7 +6712,7 @@ type RunFinished struct {
 
 func (x *RunFinished) Reset() {
 	*x = RunFinished{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[74]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6596,7 +6724,7 @@ func (x *RunFinished) String() string {
 func (*RunFinished) ProtoMessage() {}
 
 func (x *RunFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[74]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6609,7 +6737,7 @@ func (x *RunFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunFinished.ProtoReflect.Descriptor instead.
 func (*RunFinished) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{74}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *RunFinished) GetStatus() RunStatus {
@@ -6635,7 +6763,7 @@ type CancelRunRequest struct {
 
 func (x *CancelRunRequest) Reset() {
 	*x = CancelRunRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[75]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6647,7 +6775,7 @@ func (x *CancelRunRequest) String() string {
 func (*CancelRunRequest) ProtoMessage() {}
 
 func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[75]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6660,7 +6788,7 @@ func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelRunRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{75}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *CancelRunRequest) GetRunId() string {
@@ -6681,7 +6809,7 @@ type CancelRunResponse struct {
 
 func (x *CancelRunResponse) Reset() {
 	*x = CancelRunResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[76]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6693,7 +6821,7 @@ func (x *CancelRunResponse) String() string {
 func (*CancelRunResponse) ProtoMessage() {}
 
 func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[76]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6706,7 +6834,7 @@ func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunResponse.ProtoReflect.Descriptor instead.
 func (*CancelRunResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{76}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *CancelRunResponse) GetRunId() string {
@@ -6741,7 +6869,7 @@ type ClarificationResponse struct {
 
 func (x *ClarificationResponse) Reset() {
 	*x = ClarificationResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[77]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6753,7 +6881,7 @@ func (x *ClarificationResponse) String() string {
 func (*ClarificationResponse) ProtoMessage() {}
 
 func (x *ClarificationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[77]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6766,7 +6894,7 @@ func (x *ClarificationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClarificationResponse.ProtoReflect.Descriptor instead.
 func (*ClarificationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{77}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ClarificationResponse) GetOptionId() string {
@@ -6799,7 +6927,7 @@ type ResumeRunRequest struct {
 
 func (x *ResumeRunRequest) Reset() {
 	*x = ResumeRunRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[78]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6811,7 +6939,7 @@ func (x *ResumeRunRequest) String() string {
 func (*ResumeRunRequest) ProtoMessage() {}
 
 func (x *ResumeRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[78]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6824,7 +6952,7 @@ func (x *ResumeRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeRunRequest.ProtoReflect.Descriptor instead.
 func (*ResumeRunRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{78}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ResumeRunRequest) GetInterruptId() string {
@@ -6879,7 +7007,7 @@ type ResumeRunResponse struct {
 
 func (x *ResumeRunResponse) Reset() {
 	*x = ResumeRunResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[79]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6891,7 +7019,7 @@ func (x *ResumeRunResponse) String() string {
 func (*ResumeRunResponse) ProtoMessage() {}
 
 func (x *ResumeRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[79]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6904,7 +7032,7 @@ func (x *ResumeRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeRunResponse.ProtoReflect.Descriptor instead.
 func (*ResumeRunResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{79}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ResumeRunResponse) GetRunId() string {
@@ -6933,7 +7061,7 @@ type SellerPublicationSummary struct {
 
 func (x *SellerPublicationSummary) Reset() {
 	*x = SellerPublicationSummary{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[80]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6945,7 +7073,7 @@ func (x *SellerPublicationSummary) String() string {
 func (*SellerPublicationSummary) ProtoMessage() {}
 
 func (x *SellerPublicationSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[80]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6958,7 +7086,7 @@ func (x *SellerPublicationSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerPublicationSummary.ProtoReflect.Descriptor instead.
 func (*SellerPublicationSummary) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{80}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SellerPublicationSummary) GetPublicationId() string {
@@ -7002,7 +7130,7 @@ type SellerResponseDraft struct {
 
 func (x *SellerResponseDraft) Reset() {
 	*x = SellerResponseDraft{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[81]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7014,7 +7142,7 @@ func (x *SellerResponseDraft) String() string {
 func (*SellerResponseDraft) ProtoMessage() {}
 
 func (x *SellerResponseDraft) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[81]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7027,7 +7155,7 @@ func (x *SellerResponseDraft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerResponseDraft.ProtoReflect.Descriptor instead.
 func (*SellerResponseDraft) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{81}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *SellerResponseDraft) GetDraftVersion() string {
@@ -7073,7 +7201,7 @@ type SellerResponseVersion struct {
 
 func (x *SellerResponseVersion) Reset() {
 	*x = SellerResponseVersion{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[82]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7085,7 +7213,7 @@ func (x *SellerResponseVersion) String() string {
 func (*SellerResponseVersion) ProtoMessage() {}
 
 func (x *SellerResponseVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[82]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7098,7 +7226,7 @@ func (x *SellerResponseVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerResponseVersion.ProtoReflect.Descriptor instead.
 func (*SellerResponseVersion) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{82}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SellerResponseVersion) GetSellerResponseId() string {
@@ -7188,7 +7316,7 @@ type SellerResponseClosure struct {
 
 func (x *SellerResponseClosure) Reset() {
 	*x = SellerResponseClosure{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[83]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7200,7 +7328,7 @@ func (x *SellerResponseClosure) String() string {
 func (*SellerResponseClosure) ProtoMessage() {}
 
 func (x *SellerResponseClosure) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[83]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7213,7 +7341,7 @@ func (x *SellerResponseClosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerResponseClosure.ProtoReflect.Descriptor instead.
 func (*SellerResponseClosure) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{83}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *SellerResponseClosure) GetSellerResponseId() string {
@@ -7272,7 +7400,7 @@ type SellerPublicationListItem struct {
 
 func (x *SellerPublicationListItem) Reset() {
 	*x = SellerPublicationListItem{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[84]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7284,7 +7412,7 @@ func (x *SellerPublicationListItem) String() string {
 func (*SellerPublicationListItem) ProtoMessage() {}
 
 func (x *SellerPublicationListItem) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[84]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7297,7 +7425,7 @@ func (x *SellerPublicationListItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerPublicationListItem.ProtoReflect.Descriptor instead.
 func (*SellerPublicationListItem) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{84}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SellerPublicationListItem) GetPublication() *SellerPublicationSummary {
@@ -7346,7 +7474,7 @@ type ListSellerPublicationsRequest struct {
 
 func (x *ListSellerPublicationsRequest) Reset() {
 	*x = ListSellerPublicationsRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7358,7 +7486,7 @@ func (x *ListSellerPublicationsRequest) String() string {
 func (*ListSellerPublicationsRequest) ProtoMessage() {}
 
 func (x *ListSellerPublicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7371,7 +7499,7 @@ func (x *ListSellerPublicationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSellerPublicationsRequest.ProtoReflect.Descriptor instead.
 func (*ListSellerPublicationsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{85}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ListSellerPublicationsRequest) GetPageSize() int32 {
@@ -7398,7 +7526,7 @@ type ListSellerPublicationsResponse struct {
 
 func (x *ListSellerPublicationsResponse) Reset() {
 	*x = ListSellerPublicationsResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7410,7 +7538,7 @@ func (x *ListSellerPublicationsResponse) String() string {
 func (*ListSellerPublicationsResponse) ProtoMessage() {}
 
 func (x *ListSellerPublicationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7423,7 +7551,7 @@ func (x *ListSellerPublicationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSellerPublicationsResponse.ProtoReflect.Descriptor instead.
 func (*ListSellerPublicationsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{86}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ListSellerPublicationsResponse) GetPublications() []*SellerPublicationListItem {
@@ -7449,7 +7577,7 @@ type GetSellerPublicationRequest struct {
 
 func (x *GetSellerPublicationRequest) Reset() {
 	*x = GetSellerPublicationRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7461,7 +7589,7 @@ func (x *GetSellerPublicationRequest) String() string {
 func (*GetSellerPublicationRequest) ProtoMessage() {}
 
 func (x *GetSellerPublicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7474,7 +7602,7 @@ func (x *GetSellerPublicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSellerPublicationRequest.ProtoReflect.Descriptor instead.
 func (*GetSellerPublicationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{87}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *GetSellerPublicationRequest) GetPublicationId() string {
@@ -7499,7 +7627,7 @@ type GetSellerPublicationResponse struct {
 
 func (x *GetSellerPublicationResponse) Reset() {
 	*x = GetSellerPublicationResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[88]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7511,7 +7639,7 @@ func (x *GetSellerPublicationResponse) String() string {
 func (*GetSellerPublicationResponse) ProtoMessage() {}
 
 func (x *GetSellerPublicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[88]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7524,7 +7652,7 @@ func (x *GetSellerPublicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSellerPublicationResponse.ProtoReflect.Descriptor instead.
 func (*GetSellerPublicationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{88}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GetSellerPublicationResponse) GetPublication() *SellerPublicationSummary {
@@ -7575,7 +7703,7 @@ type UpsertSellerResponseDraftRequest struct {
 
 func (x *UpsertSellerResponseDraftRequest) Reset() {
 	*x = UpsertSellerResponseDraftRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[89]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7587,7 +7715,7 @@ func (x *UpsertSellerResponseDraftRequest) String() string {
 func (*UpsertSellerResponseDraftRequest) ProtoMessage() {}
 
 func (x *UpsertSellerResponseDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[89]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7600,7 +7728,7 @@ func (x *UpsertSellerResponseDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSellerResponseDraftRequest.ProtoReflect.Descriptor instead.
 func (*UpsertSellerResponseDraftRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{89}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UpsertSellerResponseDraftRequest) GetPublicationId() string {
@@ -7633,7 +7761,7 @@ type UpsertSellerResponseDraftResponse struct {
 
 func (x *UpsertSellerResponseDraftResponse) Reset() {
 	*x = UpsertSellerResponseDraftResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[90]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7645,7 +7773,7 @@ func (x *UpsertSellerResponseDraftResponse) String() string {
 func (*UpsertSellerResponseDraftResponse) ProtoMessage() {}
 
 func (x *UpsertSellerResponseDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[90]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7658,7 +7786,7 @@ func (x *UpsertSellerResponseDraftResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpsertSellerResponseDraftResponse.ProtoReflect.Descriptor instead.
 func (*UpsertSellerResponseDraftResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{90}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *UpsertSellerResponseDraftResponse) GetDraft() *SellerResponseDraft {
@@ -7683,7 +7811,7 @@ type SubmitSellerResponseRequest struct {
 
 func (x *SubmitSellerResponseRequest) Reset() {
 	*x = SubmitSellerResponseRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[91]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7695,7 +7823,7 @@ func (x *SubmitSellerResponseRequest) String() string {
 func (*SubmitSellerResponseRequest) ProtoMessage() {}
 
 func (x *SubmitSellerResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[91]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7708,7 +7836,7 @@ func (x *SubmitSellerResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitSellerResponseRequest.ProtoReflect.Descriptor instead.
 func (*SubmitSellerResponseRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{91}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *SubmitSellerResponseRequest) GetPublicationId() string {
@@ -7762,7 +7890,7 @@ type SubmitSellerResponseResponse struct {
 
 func (x *SubmitSellerResponseResponse) Reset() {
 	*x = SubmitSellerResponseResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[92]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7774,7 +7902,7 @@ func (x *SubmitSellerResponseResponse) String() string {
 func (*SubmitSellerResponseResponse) ProtoMessage() {}
 
 func (x *SubmitSellerResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[92]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7787,7 +7915,7 @@ func (x *SubmitSellerResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitSellerResponseResponse.ProtoReflect.Descriptor instead.
 func (*SubmitSellerResponseResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{92}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *SubmitSellerResponseResponse) GetSellerResponse() *SellerResponseVersion {
@@ -7810,7 +7938,7 @@ type WithdrawSellerResponseRequest struct {
 
 func (x *WithdrawSellerResponseRequest) Reset() {
 	*x = WithdrawSellerResponseRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7822,7 +7950,7 @@ func (x *WithdrawSellerResponseRequest) String() string {
 func (*WithdrawSellerResponseRequest) ProtoMessage() {}
 
 func (x *WithdrawSellerResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7835,7 +7963,7 @@ func (x *WithdrawSellerResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawSellerResponseRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawSellerResponseRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{93}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *WithdrawSellerResponseRequest) GetPublicationId() string {
@@ -7875,7 +8003,7 @@ type WithdrawSellerResponseResponse struct {
 
 func (x *WithdrawSellerResponseResponse) Reset() {
 	*x = WithdrawSellerResponseResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7887,7 +8015,7 @@ func (x *WithdrawSellerResponseResponse) String() string {
 func (*WithdrawSellerResponseResponse) ProtoMessage() {}
 
 func (x *WithdrawSellerResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7900,7 +8028,7 @@ func (x *WithdrawSellerResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawSellerResponseResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawSellerResponseResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{94}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *WithdrawSellerResponseResponse) GetClosure() *SellerResponseClosure {
@@ -7921,7 +8049,7 @@ type DeclineRfqPublicationRequest struct {
 
 func (x *DeclineRfqPublicationRequest) Reset() {
 	*x = DeclineRfqPublicationRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7933,7 +8061,7 @@ func (x *DeclineRfqPublicationRequest) String() string {
 func (*DeclineRfqPublicationRequest) ProtoMessage() {}
 
 func (x *DeclineRfqPublicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7946,7 +8074,7 @@ func (x *DeclineRfqPublicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineRfqPublicationRequest.ProtoReflect.Descriptor instead.
 func (*DeclineRfqPublicationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{95}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *DeclineRfqPublicationRequest) GetPublicationId() string {
@@ -7972,7 +8100,7 @@ type DeclineRfqPublicationResponse struct {
 
 func (x *DeclineRfqPublicationResponse) Reset() {
 	*x = DeclineRfqPublicationResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7984,7 +8112,7 @@ func (x *DeclineRfqPublicationResponse) String() string {
 func (*DeclineRfqPublicationResponse) ProtoMessage() {}
 
 func (x *DeclineRfqPublicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7997,7 +8125,7 @@ func (x *DeclineRfqPublicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineRfqPublicationResponse.ProtoReflect.Descriptor instead.
 func (*DeclineRfqPublicationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{96}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *DeclineRfqPublicationResponse) GetClosure() *SellerResponseClosure {
@@ -8011,7 +8139,7 @@ var File_hawkr_procurement_v1alpha1_procurement_proto protoreflect.FileDescripto
 
 const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\n" +
-	",hawkr/procurement/v1alpha1/procurement.proto\x12\x1ahawkr.procurement.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16google/type/date.proto\x1a\x17google/type/money.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\"C\n" +
+	",hawkr/procurement/v1alpha1/procurement.proto\x12\x1ahawkr.procurement.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16google/type/date.proto\x1a\x17google/type/money.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a hawkr/common/v1alpha1/unit.proto\"C\n" +
 	"\x0eQuestionOption\x12\x1b\n" +
 	"\toption_id\x18\x01 \x01(\tR\boptionId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\"\xc1\x02\n" +
@@ -8048,25 +8176,23 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\vregion_code\x18\x01 \x01(\tR\n" +
 	"regionCode\x12/\n" +
 	"\x13administrative_area\x18\x02 \x01(\tR\x12administrativeArea\x12\x1a\n" +
-	"\blocality\x18\x03 \x01(\tR\blocality\"\xc2\x04\n" +
+	"\blocality\x18\x03 \x01(\tR\blocality\"\xad\x04\n" +
 	"\x05Slots\x12\x17\n" +
 	"\x04item\x18\x01 \x01(\tH\x00R\x04item\x88\x01\x01\x12\x1f\n" +
-	"\bquantity\x18\x02 \x01(\x05H\x01R\bquantity\x88\x01\x01\x12\x17\n" +
-	"\x04unit\x18\x03 \x01(\tH\x02R\x04unit\x88\x01\x01\x12!\n" +
-	"\tpackaging\x18\x04 \x01(\tH\x03R\tpackaging\x88\x01\x01\x12:\n" +
+	"\bquantity\x18\x02 \x01(\x05H\x01R\bquantity\x88\x01\x01\x124\n" +
+	"\x04unit\x18\x03 \x01(\x0e2\x1b.hawkr.common.v1alpha1.UnitH\x02R\x04unit\x88\x01\x01\x12:\n" +
 	"\x0fbudget_per_unit\x18\x05 \x01(\v2\x12.google.type.MoneyR\rbudgetPerUnit\x12M\n" +
 	"\rdelivery_area\x18\x06 \x01(\v2(.hawkr.procurement.v1alpha1.DeliveryAreaR\fdeliveryArea\x12;\n" +
-	"\rdelivery_date\x18\a \x01(\v2\x11.google.type.DateH\x04R\fdeliveryDate\x88\x01\x01\x125\n" +
-	"\x14exact_match_required\x18\b \x01(\bH\x05R\x12exactMatchRequired\x88\x01\x01\x12X\n" +
-	"\x0fitem_resolution\x18\t \x01(\v2*.hawkr.procurement.v1alpha1.ItemResolutionH\x06R\x0eitemResolution\x88\x01\x01B\a\n" +
+	"\rdelivery_date\x18\a \x01(\v2\x11.google.type.DateH\x03R\fdeliveryDate\x88\x01\x01\x12X\n" +
+	"\x0fitem_resolution\x18\t \x01(\v2*.hawkr.procurement.v1alpha1.ItemResolutionH\x04R\x0eitemResolution\x88\x01\x01\x12\x17\n" +
+	"\x04spec\x18\n" +
+	" \x01(\tH\x05R\x04spec\x88\x01\x01B\a\n" +
 	"\x05_itemB\v\n" +
 	"\t_quantityB\a\n" +
-	"\x05_unitB\f\n" +
-	"\n" +
-	"_packagingB\x10\n" +
-	"\x0e_delivery_dateB\x17\n" +
-	"\x15_exact_match_requiredB\x12\n" +
-	"\x10_item_resolution\"V\n" +
+	"\x05_unitB\x10\n" +
+	"\x0e_delivery_dateB\x12\n" +
+	"\x10_item_resolutionB\a\n" +
+	"\x05_specJ\x04\b\x04\x10\x05J\x04\b\b\x10\tR\tpackagingR\x14exact_match_required\"V\n" +
 	"\x05Block\x129\n" +
 	"\x04kind\x18\x01 \x01(\x0e2%.hawkr.procurement.v1alpha1.BlockKindR\x04kind\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"5\n" +
@@ -8249,18 +8375,16 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x11client_request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\x0fclientRequestId\x125\n" +
 	"\x14expected_revision_id\x18\x04 \x01(\tB\x03\xe0A\x02R\x12expectedRevisionId\"P\n" +
 	"\x0eRewindResponse\x12>\n" +
-	"\x06result\x18\x01 \x01(\v2&.hawkr.procurement.v1alpha1.TurnResultR\x06result\"\xe1\x01\n" +
+	"\x06result\x18\x01 \x01(\v2&.hawkr.procurement.v1alpha1.TurnResultR\x06result\"\xb9\x01\n" +
 	"\x13BuyerRequestedRange\x12<\n" +
 	"\x18lower_bound_amount_minor\x18\x01 \x01(\x03B\x03\xe0A\x02R\x15lowerBoundAmountMinor\x12<\n" +
-	"\x18upper_bound_amount_minor\x18\x02 \x01(\x03B\x03\xe0A\x02R\x15upperBoundAmountMinor\x12*\n" +
-	"\x0ebasis_quantity\x18\x03 \x01(\x05B\x03\xe0A\x03R\rbasisQuantity\x12\"\n" +
-	"\n" +
-	"basis_unit\x18\x04 \x01(\tB\x03\xe0A\x03R\tbasisUnit\"\xd6\x01\n" +
+	"\x18upper_bound_amount_minor\x18\x02 \x01(\x03B\x03\xe0A\x02R\x15upperBoundAmountMinorJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\x0ebasis_quantityR\n" +
+	"basis_unit\"\xf3\x01\n" +
 	"\x0fQuoteTotalRange\x12@\n" +
 	"\x12lower_bound_amount\x18\x01 \x01(\v2\x12.google.type.MoneyR\x10lowerBoundAmount\x12@\n" +
 	"\x12upper_bound_amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x10upperBoundAmount\x12\x1a\n" +
-	"\bquantity\x18\x03 \x01(\x05R\bquantity\x12#\n" +
-	"\rquantity_unit\x18\x04 \x01(\tR\fquantityUnit\"\xdd\x01\n" +
+	"\bquantity\x18\x03 \x01(\x05R\bquantity\x12@\n" +
+	"\rquantity_unit\x18\x04 \x01(\x0e2\x1b.hawkr.common.v1alpha1.UnitR\fquantityUnit\"\xdd\x01\n" +
 	"\x16PreviewRfqPriceRequest\x12\"\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x125\n" +
@@ -8270,34 +8394,31 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x15buyer_requested_range\x18\x01 \x01(\v2/.hawkr.procurement.v1alpha1.BuyerRequestedRangeR\x13buyerRequestedRange\x12\\\n" +
 	"\x11quote_total_range\x18\x02 \x01(\v2+.hawkr.procurement.v1alpha1.QuoteTotalRangeH\x00R\x0fquoteTotalRange\x88\x01\x01\x123\n" +
 	"\x13buyer_currency_code\x18\x03 \x01(\tB\x03\xe0A\x03R\x11buyerCurrencyCodeB\x14\n" +
-	"\x12_quote_total_range\"\xe6\x01\n" +
-	"\x1aSellerFacingRequestedRange\x12%\n" +
-	"\x0ebasis_quantity\x18\x01 \x01(\x05R\rbasisQuantity\x12\x1d\n" +
-	"\n" +
-	"basis_unit\x18\x02 \x01(\tR\tbasisUnit\x12@\n" +
+	"\x12_quote_total_range\"\xc8\x01\n" +
+	"\x1aSellerFacingRequestedRange\x12@\n" +
 	"\x12lower_bound_amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x10lowerBoundAmount\x12@\n" +
-	"\x12upper_bound_amount\x18\x04 \x01(\v2\x12.google.type.MoneyR\x10upperBoundAmount\"\xfa\x04\n" +
+	"\x12upper_bound_amount\x18\x04 \x01(\v2\x12.google.type.MoneyR\x10upperBoundAmountJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\x0ebasis_quantityR\n" +
+	"basis_unit\"\xbd\x05\n" +
 	"\x0fSellerFacingRfq\x12\x12\n" +
 	"\x04item\x18\x01 \x01(\tR\x04item\x12\x1d\n" +
 	"\n" +
 	"item_label\x18\x02 \x01(\tR\titemLabel\x12\x1f\n" +
-	"\bquantity\x18\x03 \x01(\x05H\x00R\bquantity\x88\x01\x01\x12\x17\n" +
-	"\x04unit\x18\x04 \x01(\tH\x01R\x04unit\x88\x01\x01\x12!\n" +
-	"\tpackaging\x18\x05 \x01(\tH\x02R\tpackaging\x88\x01\x01\x12M\n" +
+	"\bquantity\x18\x03 \x01(\x05H\x00R\bquantity\x88\x01\x01\x124\n" +
+	"\x04unit\x18\x04 \x01(\x0e2\x1b.hawkr.common.v1alpha1.UnitH\x01R\x04unit\x88\x01\x01\x12M\n" +
 	"\rdelivery_area\x18\x06 \x01(\v2(.hawkr.procurement.v1alpha1.DeliveryAreaR\fdeliveryArea\x12;\n" +
-	"\rdelivery_date\x18\a \x01(\v2\x11.google.type.DateH\x03R\fdeliveryDate\x88\x01\x01\x12C\n" +
-	"\x11response_deadline\x18\b \x01(\v2\x11.google.type.DateH\x04R\x10responseDeadline\x88\x01\x01\x12\x1d\n" +
+	"\rdelivery_date\x18\a \x01(\v2\x11.google.type.DateH\x02R\fdeliveryDate\x88\x01\x01\x12C\n" +
+	"\x11response_deadline\x18\b \x01(\v2\x11.google.type.DateH\x03R\x10responseDeadline\x88\x01\x01\x12\x1d\n" +
 	"\n" +
 	"buyer_note\x18\t \x01(\tR\tbuyerNote\x12j\n" +
 	"\x15buyer_requested_range\x18\n" +
 	" \x01(\v26.hawkr.procurement.v1alpha1.SellerFacingRequestedRangeR\x13buyerRequestedRange\x12/\n" +
-	"\x13publication_version\x18\v \x01(\tR\x12publicationVersionB\v\n" +
+	"\x13publication_version\x18\v \x01(\tR\x12publicationVersion\x12\x12\n" +
+	"\x04spec\x18\f \x01(\tR\x04spec\x120\n" +
+	"\x14exact_match_required\x18\r \x01(\bR\x12exactMatchRequiredB\v\n" +
 	"\t_quantityB\a\n" +
-	"\x05_unitB\f\n" +
-	"\n" +
-	"_packagingB\x10\n" +
+	"\x05_unitB\x10\n" +
 	"\x0e_delivery_dateB\x14\n" +
-	"\x12_response_deadline\"\x80\x04\n" +
+	"\x12_response_deadlineJ\x04\b\x05\x10\x06R\tpackaging\"\xb2\x04\n" +
 	"\x1cPreviewRfqPublicationRequest\x12\"\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x127\n" +
@@ -8308,7 +8429,8 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"buyer_note\x18\x05 \x01(\tR\tbuyerNote\x12-\n" +
 	"\x10candidate_set_id\x18\x06 \x01(\tB\x03\xe0A\x02R\x0ecandidateSetId\x129\n" +
 	"\x16selected_candidate_ids\x18\a \x03(\tB\x03\xe0A\x02R\x14selectedCandidateIds\x12C\n" +
-	"\x11response_deadline\x18\b \x01(\v2\x11.google.type.DateH\x00R\x10responseDeadline\x88\x01\x01B\x14\n" +
+	"\x11response_deadline\x18\b \x01(\v2\x11.google.type.DateH\x00R\x10responseDeadline\x88\x01\x01\x120\n" +
+	"\x14exact_match_required\x18\t \x01(\bR\x12exactMatchRequiredB\x14\n" +
 	"\x12_response_deadline\"\x94\x03\n" +
 	"\x1dPreviewRfqPublicationResponse\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
@@ -8376,15 +8498,11 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x19DeleteConversationRequest\x12,\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x0econversationId\x127\n" +
 	"\x11client_request_id\x18\x02 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\x0fclientRequestId\"\x1c\n" +
-	"\x1aDeleteConversationResponse\"\xb7\a\n" +
+	"\x1aDeleteConversationResponse\"\xd9\x06\n" +
 	"\vSellerQuote\x12X\n" +
 	"\rresponse_type\x18\x01 \x01(\x0e2..hawkr.procurement.v1alpha1.SellerResponseTypeB\x03\xe0A\x02R\fresponseType\x12\x1b\n" +
-	"\tspec_note\x18\x02 \x01(\tR\bspecNote\x12D\n" +
-	"\n" +
-	"unit_basis\x18\x03 \x01(\v2%.hawkr.procurement.v1alpha1.UnitBasisR\tunitBasis\x12)\n" +
-	"\x10offered_quantity\x18\x04 \x01(\tR\x0fofferedQuantity\x122\n" +
-	"\x15offered_quantity_unit\x18\x05 \x01(\tR\x13offeredQuantityUnit\x12)\n" +
-	"\x10conversion_basis\x18\x06 \x01(\tR\x0fconversionBasis\x125\n" +
+	"\tspec_note\x18\x02 \x01(\tR\bspecNote\x12)\n" +
+	"\x10offered_quantity\x18\x04 \x01(\x05R\x0fofferedQuantity\x125\n" +
 	"\fgoods_amount\x18\a \x01(\v2\x12.google.type.MoneyR\vgoodsAmount\x12;\n" +
 	"\x0fshipping_amount\x18\b \x01(\v2\x12.google.type.MoneyR\x0eshippingAmount\x121\n" +
 	"\n" +
@@ -8398,10 +8516,8 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\n" +
 	"terms_note\x18\x0f \x01(\tR\ttermsNote\x121\n" +
 	"\x14deviation_disclosure\x18\x10 \x01(\tR\x13deviationDisclosureB\x10\n" +
-	"\x0e_handling_days\";\n" +
-	"\tUnitBasis\x12\x1a\n" +
-	"\bquantity\x18\x01 \x01(\tR\bquantity\x12\x12\n" +
-	"\x04unit\x18\x02 \x01(\tR\x04unit\"\xe2\x04\n" +
+	"\x0e_handling_daysJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\n" +
+	"unit_basisR\x15offered_quantity_unitR\x10conversion_basis\"\x98\x05\n" +
 	"\x19BuyerFacingSellerResponse\x121\n" +
 	"\x12seller_response_id\x18\x01 \x01(\tB\x03\xe0A\bR\x10sellerResponseId\x126\n" +
 	"\x17seller_response_version\x18\x02 \x01(\tR\x15sellerResponseVersion\x12H\n" +
@@ -8414,7 +8530,8 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x1doutside_buyer_requested_range\x18\b \x01(\bR\x1aoutsideBuyerRequestedRange\x12 \n" +
 	"\vshortlisted\x18\t \x01(\bR\vshortlisted\x12T\n" +
 	"\racceptability\x18\n" +
-	" \x01(\x0e2..hawkr.procurement.v1alpha1.QuoteAcceptabilityR\racceptability\"\xa8\x01\n" +
+	" \x01(\x0e2..hawkr.procurement.v1alpha1.QuoteAcceptabilityR\racceptability\x124\n" +
+	"\x04unit\x18\v \x01(\x0e2\x1b.hawkr.common.v1alpha1.UnitB\x03\xe0A\x03R\x04unit\"\xa8\x01\n" +
 	"\x1aListSellerResponsesRequest\x12\"\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x12*\n" +
@@ -8442,7 +8559,31 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x1cDeleteShortlistEntryResponse\x12,\n" +
 	"\x12seller_response_id\x18\x01 \x01(\tR\x10sellerResponseId\x126\n" +
 	"\x17seller_response_version\x18\x02 \x01(\tR\x15sellerResponseVersion\x12\x18\n" +
-	"\apresent\x18\x03 \x01(\bR\apresent\"\xdf\x03\n" +
+	"\apresent\x18\x03 \x01(\bR\apresent\"\xc2\x01\n" +
+	"\x1bPreviewQuoteCheckoutRequest\x12\"\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x121\n" +
+	"\x12seller_response_id\x18\x02 \x01(\tB\x03\xe0A\x02R\x10sellerResponseId\x12L\n" +
+	" expected_seller_response_version\x18\x03 \x01(\tB\x03\xe0A\x02R\x1dexpectedSellerResponseVersion\"\xe6\x06\n" +
+	"\x1cPreviewQuoteCheckoutResponse\x126\n" +
+	"\x05store\x18\x01 \x01(\v2 .hawkr.common.v1alpha1.StoreCardR\x05store\x12\x12\n" +
+	"\x04item\x18\x02 \x01(\tR\x04item\x12\x12\n" +
+	"\x04spec\x18\x03 \x01(\tR\x04spec\x12\x1a\n" +
+	"\bquantity\x18\x04 \x01(\x05R\bquantity\x12/\n" +
+	"\x04unit\x18\x05 \x01(\x0e2\x1b.hawkr.common.v1alpha1.UnitR\x04unit\x125\n" +
+	"\fgoods_amount\x18\x06 \x01(\v2\x12.google.type.MoneyR\vgoodsAmount\x12;\n" +
+	"\x0fshipping_amount\x18\a \x01(\v2\x12.google.type.MoneyR\x0eshippingAmount\x121\n" +
+	"\n" +
+	"tax_amount\x18\b \x01(\v2\x12.google.type.MoneyR\ttaxAmount\x125\n" +
+	"\ftotal_amount\x18\t \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12#\n" +
+	"\rhandling_days\x18\n" +
+	" \x01(\x05R\fhandlingDays\x12D\n" +
+	"\x10valid_until_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x0evalidUntilTime\x12M\n" +
+	"\rdelivery_area\x18\f \x01(\v2(.hawkr.procurement.v1alpha1.DeliveryAreaR\fdeliveryArea\x12T\n" +
+	"\racceptability\x18\r \x01(\x0e2..hawkr.procurement.v1alpha1.QuoteAcceptabilityR\racceptability\x126\n" +
+	"\x17payment_publishable_key\x18\x0e \x01(\tR\x15paymentPublishableKey\x12;\n" +
+	"\x1aseller_facing_payload_hash\x18\x0f \x01(\tR\x17sellerFacingPayloadHash\x126\n" +
+	"\x17seller_response_version\x18\x10 \x01(\tR\x15sellerResponseVersion\"\xdf\x03\n" +
 	"\x18AcceptSellerQuoteRequest\x12\"\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x127\n" +
@@ -8617,20 +8758,19 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\vreason_code\x18\x03 \x01(\tR\n" +
 	"reasonCodeJ\x04\b\x02\x10\x03R\x11client_request_id\"l\n" +
 	"\x1dDeclineRfqPublicationResponse\x12K\n" +
-	"\aclosure\x18\x01 \x01(\v21.hawkr.procurement.v1alpha1.SellerResponseClosureR\aclosure*\xb4\x02\n" +
+	"\aclosure\x18\x01 \x01(\v21.hawkr.procurement.v1alpha1.SellerResponseClosureR\aclosure*\xcb\x02\n" +
 	"\aSlotKey\x12\x18\n" +
 	"\x14SLOT_KEY_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSLOT_KEY_ITEM\x10\x01\x12\x1c\n" +
 	"\x18SLOT_KEY_ITEM_RESOLUTION\x10\x02\x12\x15\n" +
 	"\x11SLOT_KEY_QUANTITY\x10\x03\x12\x11\n" +
-	"\rSLOT_KEY_UNIT\x10\x04\x12\x16\n" +
-	"\x12SLOT_KEY_PACKAGING\x10\x05\x12\x1c\n" +
+	"\rSLOT_KEY_UNIT\x10\x04\x12\x1c\n" +
 	"\x18SLOT_KEY_BUDGET_PER_UNIT\x10\x06\x12\x1d\n" +
 	"\x19SLOT_KEY_DELIVERY_ADDRESS\x10\a\x12\x1a\n" +
-	"\x16SLOT_KEY_DELIVERY_DATE\x10\b\x12!\n" +
-	"\x1dSLOT_KEY_EXACT_MATCH_REQUIRED\x10\t\x12 \n" +
+	"\x16SLOT_KEY_DELIVERY_DATE\x10\b\x12 \n" +
 	"\x1cSLOT_KEY_ITEM_DISAMBIGUATION\x10\n" +
-	"*\x96\x04\n" +
+	"\x12\x11\n" +
+	"\rSLOT_KEY_SPEC\x10\v\"\x04\b\x05\x10\x05\"\x04\b\t\x10\t*\x12SLOT_KEY_PACKAGING*\x1dSLOT_KEY_EXACT_MATCH_REQUIRED*\xc1\x04\n" +
 	"\x0fRejectionReason\x12 \n" +
 	"\x1cREJECTION_REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16REJECTION_REASON_EMPTY\x10\x01\x12\x1e\n" +
@@ -8645,7 +8785,8 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x12'\n" +
 	"#REJECTION_REASON_RESOLUTION_NO_ITEM\x10\v\x12(\n" +
 	"$REJECTION_REASON_RESOLUTION_NO_LABEL\x10\f\x12,\n" +
-	"(REJECTION_REASON_RESOLUTION_UNKNOWN_KIND\x10\r\"\x04\b\x06\x10\x06*\"REJECTION_REASON_CITY_UNRECOGNIZED*\x91\x01\n" +
+	"(REJECTION_REASON_RESOLUTION_UNKNOWN_KIND\x10\r\x12)\n" +
+	"%REJECTION_REASON_QUANTITY_NOT_INTEGER\x10\x0e\"\x04\b\x06\x10\x06*\"REJECTION_REASON_CITY_UNRECOGNIZED*\x91\x01\n" +
 	"\rRequestStatus\x12\x1e\n" +
 	"\x1aREQUEST_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19REQUEST_STATUS_CLARIFYING\x10\x01\x12$\n" +
@@ -8740,7 +8881,7 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x1cCANCEL_DISPOSITION_REQUESTED\x10\x01\x12(\n" +
 	"$CANCEL_DISPOSITION_ALREADY_CANCELLED\x10\x02\x12'\n" +
 	"#CANCEL_DISPOSITION_ALREADY_TERMINAL\x10\x03\x12\x1f\n" +
-	"\x1bCANCEL_DISPOSITION_TOO_LATE\x10\x042\x9a\x16\n" +
+	"\x1bCANCEL_DISPOSITION_TOO_LATE\x10\x042\xab\x17\n" +
 	"\x1aBuyerProcurementAppService\x12k\n" +
 	"\n" +
 	"SubmitTurn\x12-.hawkr.procurement.v1alpha1.SubmitTurnRequest\x1a..hawkr.procurement.v1alpha1.SubmitTurnResponse\x12s\n" +
@@ -8758,7 +8899,8 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x12GetRuntimeSnapshot\x125.hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest\x1a6.hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse\"\x03\x90\x02\x01\x12\x8b\x01\n" +
 	"\x13ListSellerResponses\x126.hawkr.procurement.v1alpha1.ListSellerResponsesRequest\x1a7.hawkr.procurement.v1alpha1.ListSellerResponsesResponse\"\x03\x90\x02\x01\x12\x80\x01\n" +
 	"\x11PutShortlistEntry\x124.hawkr.procurement.v1alpha1.PutShortlistEntryRequest\x1a5.hawkr.procurement.v1alpha1.PutShortlistEntryResponse\x12\x89\x01\n" +
-	"\x14DeleteShortlistEntry\x127.hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest\x1a8.hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse\x12\x80\x01\n" +
+	"\x14DeleteShortlistEntry\x127.hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest\x1a8.hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse\x12\x8e\x01\n" +
+	"\x14PreviewQuoteCheckout\x127.hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest\x1a8.hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse\"\x03\x90\x02\x01\x12\x80\x01\n" +
 	"\x11AcceptSellerQuote\x124.hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest\x1a5.hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse\x12\x83\x01\n" +
 	"\x12RenameConversation\x125.hawkr.procurement.v1alpha1.RenameConversationRequest\x1a6.hawkr.procurement.v1alpha1.RenameConversationResponse\x12\x83\x01\n" +
 	"\x12DeleteConversation\x125.hawkr.procurement.v1alpha1.DeleteConversationRequest\x1a6.hawkr.procurement.v1alpha1.DeleteConversationResponse\x12g\n" +
@@ -8787,7 +8929,7 @@ func file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes = make([]protoimpl.MessageInfo, 98)
+var file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes = make([]protoimpl.MessageInfo, 99)
 var file_hawkr_procurement_v1alpha1_procurement_proto_goTypes = []any{
 	(SlotKey)(0),                              // 0: hawkr.procurement.v1alpha1.SlotKey
 	(RejectionReason)(0),                      // 1: hawkr.procurement.v1alpha1.RejectionReason
@@ -8863,260 +9005,276 @@ var file_hawkr_procurement_v1alpha1_procurement_proto_goTypes = []any{
 	(*DeleteConversationRequest)(nil),         // 71: hawkr.procurement.v1alpha1.DeleteConversationRequest
 	(*DeleteConversationResponse)(nil),        // 72: hawkr.procurement.v1alpha1.DeleteConversationResponse
 	(*SellerQuote)(nil),                       // 73: hawkr.procurement.v1alpha1.SellerQuote
-	(*UnitBasis)(nil),                         // 74: hawkr.procurement.v1alpha1.UnitBasis
-	(*BuyerFacingSellerResponse)(nil),         // 75: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
-	(*ListSellerResponsesRequest)(nil),        // 76: hawkr.procurement.v1alpha1.ListSellerResponsesRequest
-	(*ListSellerResponsesResponse)(nil),       // 77: hawkr.procurement.v1alpha1.ListSellerResponsesResponse
-	(*PutShortlistEntryRequest)(nil),          // 78: hawkr.procurement.v1alpha1.PutShortlistEntryRequest
-	(*PutShortlistEntryResponse)(nil),         // 79: hawkr.procurement.v1alpha1.PutShortlistEntryResponse
-	(*DeleteShortlistEntryRequest)(nil),       // 80: hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
-	(*DeleteShortlistEntryResponse)(nil),      // 81: hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
-	(*AcceptSellerQuoteRequest)(nil),          // 82: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
-	(*AcceptSellerQuoteResponse)(nil),         // 83: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
-	(*WatchRunRequest)(nil),                   // 84: hawkr.procurement.v1alpha1.WatchRunRequest
-	(*WatchRunResponse)(nil),                  // 85: hawkr.procurement.v1alpha1.WatchRunResponse
-	(*RunAccepted)(nil),                       // 86: hawkr.procurement.v1alpha1.RunAccepted
-	(*TextDelta)(nil),                         // 87: hawkr.procurement.v1alpha1.TextDelta
-	(*StepEvent)(nil),                         // 88: hawkr.procurement.v1alpha1.StepEvent
-	(*Activity)(nil),                          // 89: hawkr.procurement.v1alpha1.Activity
-	(*MessageEvent)(nil),                      // 90: hawkr.procurement.v1alpha1.MessageEvent
-	(*ToolResult)(nil),                        // 91: hawkr.procurement.v1alpha1.ToolResult
-	(*RunFinished)(nil),                       // 92: hawkr.procurement.v1alpha1.RunFinished
-	(*CancelRunRequest)(nil),                  // 93: hawkr.procurement.v1alpha1.CancelRunRequest
-	(*CancelRunResponse)(nil),                 // 94: hawkr.procurement.v1alpha1.CancelRunResponse
-	(*ClarificationResponse)(nil),             // 95: hawkr.procurement.v1alpha1.ClarificationResponse
-	(*ResumeRunRequest)(nil),                  // 96: hawkr.procurement.v1alpha1.ResumeRunRequest
-	(*ResumeRunResponse)(nil),                 // 97: hawkr.procurement.v1alpha1.ResumeRunResponse
-	(*SellerPublicationSummary)(nil),          // 98: hawkr.procurement.v1alpha1.SellerPublicationSummary
-	(*SellerResponseDraft)(nil),               // 99: hawkr.procurement.v1alpha1.SellerResponseDraft
-	(*SellerResponseVersion)(nil),             // 100: hawkr.procurement.v1alpha1.SellerResponseVersion
-	(*SellerResponseClosure)(nil),             // 101: hawkr.procurement.v1alpha1.SellerResponseClosure
-	(*SellerPublicationListItem)(nil),         // 102: hawkr.procurement.v1alpha1.SellerPublicationListItem
-	(*ListSellerPublicationsRequest)(nil),     // 103: hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
-	(*ListSellerPublicationsResponse)(nil),    // 104: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
-	(*GetSellerPublicationRequest)(nil),       // 105: hawkr.procurement.v1alpha1.GetSellerPublicationRequest
-	(*GetSellerPublicationResponse)(nil),      // 106: hawkr.procurement.v1alpha1.GetSellerPublicationResponse
-	(*UpsertSellerResponseDraftRequest)(nil),  // 107: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest
-	(*UpsertSellerResponseDraftResponse)(nil), // 108: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse
-	(*SubmitSellerResponseRequest)(nil),       // 109: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
-	(*SubmitSellerResponseResponse)(nil),      // 110: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
-	(*WithdrawSellerResponseRequest)(nil),     // 111: hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
-	(*WithdrawSellerResponseResponse)(nil),    // 112: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
-	(*DeclineRfqPublicationRequest)(nil),      // 113: hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
-	(*DeclineRfqPublicationResponse)(nil),     // 114: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
-	nil,                                       // 115: hawkr.procurement.v1alpha1.Step.SafeArgsEntry
-	(*money.Money)(nil),                       // 116: google.type.Money
-	(*date.Date)(nil),                         // 117: google.type.Date
-	(*timestamppb.Timestamp)(nil),             // 118: google.protobuf.Timestamp
-	(*v1alpha1.StoreCard)(nil),                // 119: hawkr.common.v1alpha1.StoreCard
-	(*v1alpha1.PostalAddress)(nil),            // 120: hawkr.common.v1alpha1.PostalAddress
+	(*BuyerFacingSellerResponse)(nil),         // 74: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
+	(*ListSellerResponsesRequest)(nil),        // 75: hawkr.procurement.v1alpha1.ListSellerResponsesRequest
+	(*ListSellerResponsesResponse)(nil),       // 76: hawkr.procurement.v1alpha1.ListSellerResponsesResponse
+	(*PutShortlistEntryRequest)(nil),          // 77: hawkr.procurement.v1alpha1.PutShortlistEntryRequest
+	(*PutShortlistEntryResponse)(nil),         // 78: hawkr.procurement.v1alpha1.PutShortlistEntryResponse
+	(*DeleteShortlistEntryRequest)(nil),       // 79: hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
+	(*DeleteShortlistEntryResponse)(nil),      // 80: hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
+	(*PreviewQuoteCheckoutRequest)(nil),       // 81: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest
+	(*PreviewQuoteCheckoutResponse)(nil),      // 82: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse
+	(*AcceptSellerQuoteRequest)(nil),          // 83: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
+	(*AcceptSellerQuoteResponse)(nil),         // 84: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
+	(*WatchRunRequest)(nil),                   // 85: hawkr.procurement.v1alpha1.WatchRunRequest
+	(*WatchRunResponse)(nil),                  // 86: hawkr.procurement.v1alpha1.WatchRunResponse
+	(*RunAccepted)(nil),                       // 87: hawkr.procurement.v1alpha1.RunAccepted
+	(*TextDelta)(nil),                         // 88: hawkr.procurement.v1alpha1.TextDelta
+	(*StepEvent)(nil),                         // 89: hawkr.procurement.v1alpha1.StepEvent
+	(*Activity)(nil),                          // 90: hawkr.procurement.v1alpha1.Activity
+	(*MessageEvent)(nil),                      // 91: hawkr.procurement.v1alpha1.MessageEvent
+	(*ToolResult)(nil),                        // 92: hawkr.procurement.v1alpha1.ToolResult
+	(*RunFinished)(nil),                       // 93: hawkr.procurement.v1alpha1.RunFinished
+	(*CancelRunRequest)(nil),                  // 94: hawkr.procurement.v1alpha1.CancelRunRequest
+	(*CancelRunResponse)(nil),                 // 95: hawkr.procurement.v1alpha1.CancelRunResponse
+	(*ClarificationResponse)(nil),             // 96: hawkr.procurement.v1alpha1.ClarificationResponse
+	(*ResumeRunRequest)(nil),                  // 97: hawkr.procurement.v1alpha1.ResumeRunRequest
+	(*ResumeRunResponse)(nil),                 // 98: hawkr.procurement.v1alpha1.ResumeRunResponse
+	(*SellerPublicationSummary)(nil),          // 99: hawkr.procurement.v1alpha1.SellerPublicationSummary
+	(*SellerResponseDraft)(nil),               // 100: hawkr.procurement.v1alpha1.SellerResponseDraft
+	(*SellerResponseVersion)(nil),             // 101: hawkr.procurement.v1alpha1.SellerResponseVersion
+	(*SellerResponseClosure)(nil),             // 102: hawkr.procurement.v1alpha1.SellerResponseClosure
+	(*SellerPublicationListItem)(nil),         // 103: hawkr.procurement.v1alpha1.SellerPublicationListItem
+	(*ListSellerPublicationsRequest)(nil),     // 104: hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
+	(*ListSellerPublicationsResponse)(nil),    // 105: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
+	(*GetSellerPublicationRequest)(nil),       // 106: hawkr.procurement.v1alpha1.GetSellerPublicationRequest
+	(*GetSellerPublicationResponse)(nil),      // 107: hawkr.procurement.v1alpha1.GetSellerPublicationResponse
+	(*UpsertSellerResponseDraftRequest)(nil),  // 108: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest
+	(*UpsertSellerResponseDraftResponse)(nil), // 109: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse
+	(*SubmitSellerResponseRequest)(nil),       // 110: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
+	(*SubmitSellerResponseResponse)(nil),      // 111: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
+	(*WithdrawSellerResponseRequest)(nil),     // 112: hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
+	(*WithdrawSellerResponseResponse)(nil),    // 113: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
+	(*DeclineRfqPublicationRequest)(nil),      // 114: hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
+	(*DeclineRfqPublicationResponse)(nil),     // 115: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
+	nil,                                       // 116: hawkr.procurement.v1alpha1.Step.SafeArgsEntry
+	(v1alpha1.Unit)(0),                        // 117: hawkr.common.v1alpha1.Unit
+	(*money.Money)(nil),                       // 118: google.type.Money
+	(*date.Date)(nil),                         // 119: google.type.Date
+	(*timestamppb.Timestamp)(nil),             // 120: google.protobuf.Timestamp
+	(*v1alpha1.StoreCard)(nil),                // 121: hawkr.common.v1alpha1.StoreCard
+	(*v1alpha1.PostalAddress)(nil),            // 122: hawkr.common.v1alpha1.PostalAddress
 }
 var file_hawkr_procurement_v1alpha1_procurement_proto_depIdxs = []int32{
 	0,   // 0: hawkr.procurement.v1alpha1.ClarifyQuestion.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
 	18,  // 1: hawkr.procurement.v1alpha1.ClarifyQuestion.options:type_name -> hawkr.procurement.v1alpha1.QuestionOption
 	18,  // 2: hawkr.procurement.v1alpha1.ClarifyQuestion.unit_options:type_name -> hawkr.procurement.v1alpha1.QuestionOption
 	6,   // 3: hawkr.procurement.v1alpha1.Step.status:type_name -> hawkr.procurement.v1alpha1.StepStatus
-	115, // 4: hawkr.procurement.v1alpha1.Step.safe_args:type_name -> hawkr.procurement.v1alpha1.Step.SafeArgsEntry
+	116, // 4: hawkr.procurement.v1alpha1.Step.safe_args:type_name -> hawkr.procurement.v1alpha1.Step.SafeArgsEntry
 	0,   // 5: hawkr.procurement.v1alpha1.RecordedField.key:type_name -> hawkr.procurement.v1alpha1.SlotKey
 	0,   // 6: hawkr.procurement.v1alpha1.RejectedField.key:type_name -> hawkr.procurement.v1alpha1.SlotKey
 	1,   // 7: hawkr.procurement.v1alpha1.RejectedField.reason:type_name -> hawkr.procurement.v1alpha1.RejectionReason
 	8,   // 8: hawkr.procurement.v1alpha1.ItemResolution.kind:type_name -> hawkr.procurement.v1alpha1.ItemResolutionKind
-	116, // 9: hawkr.procurement.v1alpha1.Slots.budget_per_unit:type_name -> google.type.Money
-	24,  // 10: hawkr.procurement.v1alpha1.Slots.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	117, // 11: hawkr.procurement.v1alpha1.Slots.delivery_date:type_name -> google.type.Date
-	23,  // 12: hawkr.procurement.v1alpha1.Slots.item_resolution:type_name -> hawkr.procurement.v1alpha1.ItemResolution
-	10,  // 13: hawkr.procurement.v1alpha1.Block.kind:type_name -> hawkr.procurement.v1alpha1.BlockKind
-	7,   // 14: hawkr.procurement.v1alpha1.Interrupt.kind:type_name -> hawkr.procurement.v1alpha1.InterruptKind
-	118, // 15: hawkr.procurement.v1alpha1.QuotaSnapshot.reset_time:type_name -> google.protobuf.Timestamp
-	25,  // 16: hawkr.procurement.v1alpha1.TurnResult.slots:type_name -> hawkr.procurement.v1alpha1.Slots
-	22,  // 17: hawkr.procurement.v1alpha1.TurnResult.rejected:type_name -> hawkr.procurement.v1alpha1.RejectedField
-	0,   // 18: hawkr.procurement.v1alpha1.TurnResult.missing_required:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	21,  // 19: hawkr.procurement.v1alpha1.TurnResult.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
-	20,  // 20: hawkr.procurement.v1alpha1.TurnResult.steps:type_name -> hawkr.procurement.v1alpha1.Step
-	19,  // 21: hawkr.procurement.v1alpha1.TurnResult.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
-	26,  // 22: hawkr.procurement.v1alpha1.TurnResult.blocks:type_name -> hawkr.procurement.v1alpha1.Block
-	27,  // 23: hawkr.procurement.v1alpha1.TurnResult.evidence_refs:type_name -> hawkr.procurement.v1alpha1.EvidenceRef
-	118, // 24: hawkr.procurement.v1alpha1.TurnResult.create_time:type_name -> google.protobuf.Timestamp
-	28,  // 25: hawkr.procurement.v1alpha1.TurnResult.interrupt:type_name -> hawkr.procurement.v1alpha1.Interrupt
-	29,  // 26: hawkr.procurement.v1alpha1.TurnResult.quota:type_name -> hawkr.procurement.v1alpha1.QuotaSnapshot
-	3,   // 27: hawkr.procurement.v1alpha1.RunSummary.run_type:type_name -> hawkr.procurement.v1alpha1.RunType
-	4,   // 28: hawkr.procurement.v1alpha1.RunSummary.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	7,   // 29: hawkr.procurement.v1alpha1.OpenConfirmation.kind:type_name -> hawkr.procurement.v1alpha1.InterruptKind
-	19,  // 30: hawkr.procurement.v1alpha1.OpenConfirmation.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
-	118, // 31: hawkr.procurement.v1alpha1.PublishedRfq.publish_time:type_name -> google.protobuf.Timestamp
-	9,   // 32: hawkr.procurement.v1alpha1.ConversationMessage.role:type_name -> hawkr.procurement.v1alpha1.ConversationRole
-	20,  // 33: hawkr.procurement.v1alpha1.ConversationMessage.steps:type_name -> hawkr.procurement.v1alpha1.Step
-	21,  // 34: hawkr.procurement.v1alpha1.ConversationMessage.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
-	118, // 35: hawkr.procurement.v1alpha1.ConversationMessage.create_time:type_name -> google.protobuf.Timestamp
-	118, // 36: hawkr.procurement.v1alpha1.ConversationSummary.update_time:type_name -> google.protobuf.Timestamp
-	2,   // 37: hawkr.procurement.v1alpha1.GetSnapshotResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
-	25,  // 38: hawkr.procurement.v1alpha1.GetSnapshotResponse.slots:type_name -> hawkr.procurement.v1alpha1.Slots
-	0,   // 39: hawkr.procurement.v1alpha1.GetSnapshotResponse.missing_required:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	31,  // 40: hawkr.procurement.v1alpha1.GetSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
-	32,  // 41: hawkr.procurement.v1alpha1.GetSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
-	33,  // 42: hawkr.procurement.v1alpha1.GetSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
-	19,  // 43: hawkr.procurement.v1alpha1.GetSnapshotResponse.pending_question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
-	0,   // 44: hawkr.procurement.v1alpha1.MatchedFact.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	0,   // 45: hawkr.procurement.v1alpha1.UnverifiableFact.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	40,  // 46: hawkr.procurement.v1alpha1.Candidate.matched_facts:type_name -> hawkr.procurement.v1alpha1.MatchedFact
-	41,  // 47: hawkr.procurement.v1alpha1.Candidate.unverifiable_facts:type_name -> hawkr.procurement.v1alpha1.UnverifiableFact
-	118, // 48: hawkr.procurement.v1alpha1.Candidate.facts_time:type_name -> google.protobuf.Timestamp
-	119, // 49: hawkr.procurement.v1alpha1.Candidate.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	4,   // 50: hawkr.procurement.v1alpha1.StartCandidateSearchResponse.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	4,   // 51: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	5,   // 52: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
-	42,  // 53: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.candidates:type_name -> hawkr.procurement.v1alpha1.Candidate
-	0,   // 54: hawkr.procurement.v1alpha1.SubmitAnswerRequest.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	24,  // 55: hawkr.procurement.v1alpha1.SubmitAnswerRequest.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	30,  // 56: hawkr.procurement.v1alpha1.SubmitAnswerResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
-	0,   // 57: hawkr.procurement.v1alpha1.RewindRequest.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	30,  // 58: hawkr.procurement.v1alpha1.RewindResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
-	116, // 59: hawkr.procurement.v1alpha1.QuoteTotalRange.lower_bound_amount:type_name -> google.type.Money
-	116, // 60: hawkr.procurement.v1alpha1.QuoteTotalRange.upper_bound_amount:type_name -> google.type.Money
-	53,  // 61: hawkr.procurement.v1alpha1.PreviewRfqPriceRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
-	53,  // 62: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
-	54,  // 63: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.quote_total_range:type_name -> hawkr.procurement.v1alpha1.QuoteTotalRange
-	116, // 64: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.lower_bound_amount:type_name -> google.type.Money
-	116, // 65: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.upper_bound_amount:type_name -> google.type.Money
-	24,  // 66: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	117, // 67: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_date:type_name -> google.type.Date
-	117, // 68: hawkr.procurement.v1alpha1.SellerFacingRfq.response_deadline:type_name -> google.type.Date
-	57,  // 69: hawkr.procurement.v1alpha1.SellerFacingRfq.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.SellerFacingRequestedRange
-	53,  // 70: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
-	117, // 71: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.response_deadline:type_name -> google.type.Date
-	58,  // 72: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
-	118, // 73: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.expire_time:type_name -> google.protobuf.Timestamp
-	11,  // 74: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.state:type_name -> hawkr.procurement.v1alpha1.PublicationState
-	118, // 75: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.publish_time:type_name -> google.protobuf.Timestamp
-	35,  // 76: hawkr.procurement.v1alpha1.ListConversationsResponse.conversations:type_name -> hawkr.procurement.v1alpha1.ConversationSummary
-	2,   // 77: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
-	34,  // 78: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
-	2,   // 79: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
-	34,  // 80: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
-	31,  // 81: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
-	32,  // 82: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
-	33,  // 83: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
-	12,  // 84: hawkr.procurement.v1alpha1.SellerQuote.response_type:type_name -> hawkr.procurement.v1alpha1.SellerResponseType
-	74,  // 85: hawkr.procurement.v1alpha1.SellerQuote.unit_basis:type_name -> hawkr.procurement.v1alpha1.UnitBasis
-	116, // 86: hawkr.procurement.v1alpha1.SellerQuote.goods_amount:type_name -> google.type.Money
-	116, // 87: hawkr.procurement.v1alpha1.SellerQuote.shipping_amount:type_name -> google.type.Money
-	116, // 88: hawkr.procurement.v1alpha1.SellerQuote.tax_amount:type_name -> google.type.Money
-	13,  // 89: hawkr.procurement.v1alpha1.SellerQuote.tax_inclusion_basis:type_name -> hawkr.procurement.v1alpha1.TaxInclusionBasis
-	116, // 90: hawkr.procurement.v1alpha1.SellerQuote.total_amount:type_name -> google.type.Money
-	118, // 91: hawkr.procurement.v1alpha1.SellerQuote.promised_delivery_time:type_name -> google.protobuf.Timestamp
-	118, // 92: hawkr.procurement.v1alpha1.SellerQuote.valid_until_time:type_name -> google.protobuf.Timestamp
-	14,  // 93: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
-	118, // 94: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.submit_time:type_name -> google.protobuf.Timestamp
-	119, // 95: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	73,  // 96: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	16,  // 97: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
-	75,  // 98: hawkr.procurement.v1alpha1.ListSellerResponsesResponse.seller_responses:type_name -> hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
-	120, // 99: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	116, // 100: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accepted_deal_price:type_name -> google.type.Money
-	118, // 101: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accept_time:type_name -> google.protobuf.Timestamp
-	118, // 102: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.payment_deadline:type_name -> google.protobuf.Timestamp
-	118, // 103: hawkr.procurement.v1alpha1.WatchRunResponse.event_time:type_name -> google.protobuf.Timestamp
-	86,  // 104: hawkr.procurement.v1alpha1.WatchRunResponse.run_accepted:type_name -> hawkr.procurement.v1alpha1.RunAccepted
-	87,  // 105: hawkr.procurement.v1alpha1.WatchRunResponse.text:type_name -> hawkr.procurement.v1alpha1.TextDelta
-	88,  // 106: hawkr.procurement.v1alpha1.WatchRunResponse.step:type_name -> hawkr.procurement.v1alpha1.StepEvent
-	89,  // 107: hawkr.procurement.v1alpha1.WatchRunResponse.activity:type_name -> hawkr.procurement.v1alpha1.Activity
-	90,  // 108: hawkr.procurement.v1alpha1.WatchRunResponse.message:type_name -> hawkr.procurement.v1alpha1.MessageEvent
-	91,  // 109: hawkr.procurement.v1alpha1.WatchRunResponse.tool_result:type_name -> hawkr.procurement.v1alpha1.ToolResult
-	30,  // 110: hawkr.procurement.v1alpha1.WatchRunResponse.turn_result:type_name -> hawkr.procurement.v1alpha1.TurnResult
-	92,  // 111: hawkr.procurement.v1alpha1.WatchRunResponse.finished:type_name -> hawkr.procurement.v1alpha1.RunFinished
-	20,  // 112: hawkr.procurement.v1alpha1.StepEvent.step:type_name -> hawkr.procurement.v1alpha1.Step
-	6,   // 113: hawkr.procurement.v1alpha1.Activity.status:type_name -> hawkr.procurement.v1alpha1.StepStatus
-	4,   // 114: hawkr.procurement.v1alpha1.RunFinished.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	5,   // 115: hawkr.procurement.v1alpha1.RunFinished.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
-	4,   // 116: hawkr.procurement.v1alpha1.CancelRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	17,  // 117: hawkr.procurement.v1alpha1.CancelRunResponse.cancel_disposition:type_name -> hawkr.procurement.v1alpha1.CancelDisposition
-	95,  // 118: hawkr.procurement.v1alpha1.ResumeRunRequest.clarification:type_name -> hawkr.procurement.v1alpha1.ClarificationResponse
-	4,   // 119: hawkr.procurement.v1alpha1.ResumeRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	118, // 120: hawkr.procurement.v1alpha1.SellerPublicationSummary.publish_time:type_name -> google.protobuf.Timestamp
-	118, // 121: hawkr.procurement.v1alpha1.SellerResponseDraft.update_time:type_name -> google.protobuf.Timestamp
-	73,  // 122: hawkr.procurement.v1alpha1.SellerResponseDraft.draft:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	14,  // 123: hawkr.procurement.v1alpha1.SellerResponseVersion.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
-	118, // 124: hawkr.procurement.v1alpha1.SellerResponseVersion.submit_time:type_name -> google.protobuf.Timestamp
-	73,  // 125: hawkr.procurement.v1alpha1.SellerResponseVersion.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	118, // 126: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_time:type_name -> google.protobuf.Timestamp
-	15,  // 127: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
-	98,  // 128: hawkr.procurement.v1alpha1.SellerPublicationListItem.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
-	58,  // 129: hawkr.procurement.v1alpha1.SellerPublicationListItem.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
-	14,  // 130: hawkr.procurement.v1alpha1.SellerPublicationListItem.latest_response_status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
-	15,  // 131: hawkr.procurement.v1alpha1.SellerPublicationListItem.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
-	102, // 132: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse.publications:type_name -> hawkr.procurement.v1alpha1.SellerPublicationListItem
-	98,  // 133: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
-	99,  // 134: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.draft:type_name -> hawkr.procurement.v1alpha1.SellerResponseDraft
-	100, // 135: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.latest_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
-	58,  // 136: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
-	15,  // 137: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
-	73,  // 138: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest.draft:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	99,  // 139: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse.draft:type_name -> hawkr.procurement.v1alpha1.SellerResponseDraft
-	73,  // 140: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	100, // 141: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse.seller_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
-	101, // 142: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
-	101, // 143: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
-	36,  // 144: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:input_type -> hawkr.procurement.v1alpha1.SubmitTurnRequest
-	38,  // 145: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:input_type -> hawkr.procurement.v1alpha1.GetSnapshotRequest
-	43,  // 146: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:input_type -> hawkr.procurement.v1alpha1.StartCandidateSearchRequest
-	45,  // 147: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:input_type -> hawkr.procurement.v1alpha1.GetCandidateSearchRequest
-	47,  // 148: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:input_type -> hawkr.procurement.v1alpha1.ToggleSelectionRequest
-	49,  // 149: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:input_type -> hawkr.procurement.v1alpha1.SubmitAnswerRequest
-	51,  // 150: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:input_type -> hawkr.procurement.v1alpha1.RewindRequest
-	55,  // 151: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceRequest
-	59,  // 152: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest
-	61,  // 153: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:input_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationRequest
-	63,  // 154: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:input_type -> hawkr.procurement.v1alpha1.ListConversationsRequest
-	65,  // 155: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:input_type -> hawkr.procurement.v1alpha1.GetConversationMessagesRequest
-	67,  // 156: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:input_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest
-	76,  // 157: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:input_type -> hawkr.procurement.v1alpha1.ListSellerResponsesRequest
-	78,  // 158: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:input_type -> hawkr.procurement.v1alpha1.PutShortlistEntryRequest
-	80,  // 159: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:input_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
-	82,  // 160: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:input_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
-	69,  // 161: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:input_type -> hawkr.procurement.v1alpha1.RenameConversationRequest
-	71,  // 162: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:input_type -> hawkr.procurement.v1alpha1.DeleteConversationRequest
-	84,  // 163: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:input_type -> hawkr.procurement.v1alpha1.WatchRunRequest
-	93,  // 164: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:input_type -> hawkr.procurement.v1alpha1.CancelRunRequest
-	96,  // 165: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:input_type -> hawkr.procurement.v1alpha1.ResumeRunRequest
-	103, // 166: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:input_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
-	105, // 167: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:input_type -> hawkr.procurement.v1alpha1.GetSellerPublicationRequest
-	107, // 168: hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft:input_type -> hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest
-	109, // 169: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:input_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
-	111, // 170: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:input_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
-	113, // 171: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:input_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
-	37,  // 172: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:output_type -> hawkr.procurement.v1alpha1.SubmitTurnResponse
-	39,  // 173: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:output_type -> hawkr.procurement.v1alpha1.GetSnapshotResponse
-	44,  // 174: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:output_type -> hawkr.procurement.v1alpha1.StartCandidateSearchResponse
-	46,  // 175: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:output_type -> hawkr.procurement.v1alpha1.GetCandidateSearchResponse
-	48,  // 176: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:output_type -> hawkr.procurement.v1alpha1.ToggleSelectionResponse
-	50,  // 177: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:output_type -> hawkr.procurement.v1alpha1.SubmitAnswerResponse
-	52,  // 178: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:output_type -> hawkr.procurement.v1alpha1.RewindResponse
-	56,  // 179: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceResponse
-	60,  // 180: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse
-	62,  // 181: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:output_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse
-	64,  // 182: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:output_type -> hawkr.procurement.v1alpha1.ListConversationsResponse
-	66,  // 183: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:output_type -> hawkr.procurement.v1alpha1.GetConversationMessagesResponse
-	68,  // 184: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:output_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse
-	77,  // 185: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:output_type -> hawkr.procurement.v1alpha1.ListSellerResponsesResponse
-	79,  // 186: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:output_type -> hawkr.procurement.v1alpha1.PutShortlistEntryResponse
-	81,  // 187: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:output_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
-	83,  // 188: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:output_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
-	70,  // 189: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:output_type -> hawkr.procurement.v1alpha1.RenameConversationResponse
-	72,  // 190: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:output_type -> hawkr.procurement.v1alpha1.DeleteConversationResponse
-	85,  // 191: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:output_type -> hawkr.procurement.v1alpha1.WatchRunResponse
-	94,  // 192: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:output_type -> hawkr.procurement.v1alpha1.CancelRunResponse
-	97,  // 193: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:output_type -> hawkr.procurement.v1alpha1.ResumeRunResponse
-	104, // 194: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:output_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
-	106, // 195: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:output_type -> hawkr.procurement.v1alpha1.GetSellerPublicationResponse
-	108, // 196: hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft:output_type -> hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse
-	110, // 197: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:output_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
-	112, // 198: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:output_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
-	114, // 199: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:output_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
-	172, // [172:200] is the sub-list for method output_type
-	144, // [144:172] is the sub-list for method input_type
-	144, // [144:144] is the sub-list for extension type_name
-	144, // [144:144] is the sub-list for extension extendee
-	0,   // [0:144] is the sub-list for field type_name
+	117, // 9: hawkr.procurement.v1alpha1.Slots.unit:type_name -> hawkr.common.v1alpha1.Unit
+	118, // 10: hawkr.procurement.v1alpha1.Slots.budget_per_unit:type_name -> google.type.Money
+	24,  // 11: hawkr.procurement.v1alpha1.Slots.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	119, // 12: hawkr.procurement.v1alpha1.Slots.delivery_date:type_name -> google.type.Date
+	23,  // 13: hawkr.procurement.v1alpha1.Slots.item_resolution:type_name -> hawkr.procurement.v1alpha1.ItemResolution
+	10,  // 14: hawkr.procurement.v1alpha1.Block.kind:type_name -> hawkr.procurement.v1alpha1.BlockKind
+	7,   // 15: hawkr.procurement.v1alpha1.Interrupt.kind:type_name -> hawkr.procurement.v1alpha1.InterruptKind
+	120, // 16: hawkr.procurement.v1alpha1.QuotaSnapshot.reset_time:type_name -> google.protobuf.Timestamp
+	25,  // 17: hawkr.procurement.v1alpha1.TurnResult.slots:type_name -> hawkr.procurement.v1alpha1.Slots
+	22,  // 18: hawkr.procurement.v1alpha1.TurnResult.rejected:type_name -> hawkr.procurement.v1alpha1.RejectedField
+	0,   // 19: hawkr.procurement.v1alpha1.TurnResult.missing_required:type_name -> hawkr.procurement.v1alpha1.SlotKey
+	21,  // 20: hawkr.procurement.v1alpha1.TurnResult.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
+	20,  // 21: hawkr.procurement.v1alpha1.TurnResult.steps:type_name -> hawkr.procurement.v1alpha1.Step
+	19,  // 22: hawkr.procurement.v1alpha1.TurnResult.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
+	26,  // 23: hawkr.procurement.v1alpha1.TurnResult.blocks:type_name -> hawkr.procurement.v1alpha1.Block
+	27,  // 24: hawkr.procurement.v1alpha1.TurnResult.evidence_refs:type_name -> hawkr.procurement.v1alpha1.EvidenceRef
+	120, // 25: hawkr.procurement.v1alpha1.TurnResult.create_time:type_name -> google.protobuf.Timestamp
+	28,  // 26: hawkr.procurement.v1alpha1.TurnResult.interrupt:type_name -> hawkr.procurement.v1alpha1.Interrupt
+	29,  // 27: hawkr.procurement.v1alpha1.TurnResult.quota:type_name -> hawkr.procurement.v1alpha1.QuotaSnapshot
+	3,   // 28: hawkr.procurement.v1alpha1.RunSummary.run_type:type_name -> hawkr.procurement.v1alpha1.RunType
+	4,   // 29: hawkr.procurement.v1alpha1.RunSummary.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	7,   // 30: hawkr.procurement.v1alpha1.OpenConfirmation.kind:type_name -> hawkr.procurement.v1alpha1.InterruptKind
+	19,  // 31: hawkr.procurement.v1alpha1.OpenConfirmation.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
+	120, // 32: hawkr.procurement.v1alpha1.PublishedRfq.publish_time:type_name -> google.protobuf.Timestamp
+	9,   // 33: hawkr.procurement.v1alpha1.ConversationMessage.role:type_name -> hawkr.procurement.v1alpha1.ConversationRole
+	20,  // 34: hawkr.procurement.v1alpha1.ConversationMessage.steps:type_name -> hawkr.procurement.v1alpha1.Step
+	21,  // 35: hawkr.procurement.v1alpha1.ConversationMessage.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
+	120, // 36: hawkr.procurement.v1alpha1.ConversationMessage.create_time:type_name -> google.protobuf.Timestamp
+	120, // 37: hawkr.procurement.v1alpha1.ConversationSummary.update_time:type_name -> google.protobuf.Timestamp
+	2,   // 38: hawkr.procurement.v1alpha1.GetSnapshotResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
+	25,  // 39: hawkr.procurement.v1alpha1.GetSnapshotResponse.slots:type_name -> hawkr.procurement.v1alpha1.Slots
+	0,   // 40: hawkr.procurement.v1alpha1.GetSnapshotResponse.missing_required:type_name -> hawkr.procurement.v1alpha1.SlotKey
+	31,  // 41: hawkr.procurement.v1alpha1.GetSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
+	32,  // 42: hawkr.procurement.v1alpha1.GetSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
+	33,  // 43: hawkr.procurement.v1alpha1.GetSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
+	19,  // 44: hawkr.procurement.v1alpha1.GetSnapshotResponse.pending_question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
+	0,   // 45: hawkr.procurement.v1alpha1.MatchedFact.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
+	0,   // 46: hawkr.procurement.v1alpha1.UnverifiableFact.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
+	40,  // 47: hawkr.procurement.v1alpha1.Candidate.matched_facts:type_name -> hawkr.procurement.v1alpha1.MatchedFact
+	41,  // 48: hawkr.procurement.v1alpha1.Candidate.unverifiable_facts:type_name -> hawkr.procurement.v1alpha1.UnverifiableFact
+	120, // 49: hawkr.procurement.v1alpha1.Candidate.facts_time:type_name -> google.protobuf.Timestamp
+	121, // 50: hawkr.procurement.v1alpha1.Candidate.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	4,   // 51: hawkr.procurement.v1alpha1.StartCandidateSearchResponse.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	4,   // 52: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	5,   // 53: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
+	42,  // 54: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.candidates:type_name -> hawkr.procurement.v1alpha1.Candidate
+	0,   // 55: hawkr.procurement.v1alpha1.SubmitAnswerRequest.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
+	24,  // 56: hawkr.procurement.v1alpha1.SubmitAnswerRequest.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	30,  // 57: hawkr.procurement.v1alpha1.SubmitAnswerResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
+	0,   // 58: hawkr.procurement.v1alpha1.RewindRequest.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
+	30,  // 59: hawkr.procurement.v1alpha1.RewindResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
+	118, // 60: hawkr.procurement.v1alpha1.QuoteTotalRange.lower_bound_amount:type_name -> google.type.Money
+	118, // 61: hawkr.procurement.v1alpha1.QuoteTotalRange.upper_bound_amount:type_name -> google.type.Money
+	117, // 62: hawkr.procurement.v1alpha1.QuoteTotalRange.quantity_unit:type_name -> hawkr.common.v1alpha1.Unit
+	53,  // 63: hawkr.procurement.v1alpha1.PreviewRfqPriceRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
+	53,  // 64: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
+	54,  // 65: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.quote_total_range:type_name -> hawkr.procurement.v1alpha1.QuoteTotalRange
+	118, // 66: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.lower_bound_amount:type_name -> google.type.Money
+	118, // 67: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.upper_bound_amount:type_name -> google.type.Money
+	117, // 68: hawkr.procurement.v1alpha1.SellerFacingRfq.unit:type_name -> hawkr.common.v1alpha1.Unit
+	24,  // 69: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	119, // 70: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_date:type_name -> google.type.Date
+	119, // 71: hawkr.procurement.v1alpha1.SellerFacingRfq.response_deadline:type_name -> google.type.Date
+	57,  // 72: hawkr.procurement.v1alpha1.SellerFacingRfq.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.SellerFacingRequestedRange
+	53,  // 73: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
+	119, // 74: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.response_deadline:type_name -> google.type.Date
+	58,  // 75: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
+	120, // 76: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.expire_time:type_name -> google.protobuf.Timestamp
+	11,  // 77: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.state:type_name -> hawkr.procurement.v1alpha1.PublicationState
+	120, // 78: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.publish_time:type_name -> google.protobuf.Timestamp
+	35,  // 79: hawkr.procurement.v1alpha1.ListConversationsResponse.conversations:type_name -> hawkr.procurement.v1alpha1.ConversationSummary
+	2,   // 80: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
+	34,  // 81: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
+	2,   // 82: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
+	34,  // 83: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
+	31,  // 84: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
+	32,  // 85: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
+	33,  // 86: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
+	12,  // 87: hawkr.procurement.v1alpha1.SellerQuote.response_type:type_name -> hawkr.procurement.v1alpha1.SellerResponseType
+	118, // 88: hawkr.procurement.v1alpha1.SellerQuote.goods_amount:type_name -> google.type.Money
+	118, // 89: hawkr.procurement.v1alpha1.SellerQuote.shipping_amount:type_name -> google.type.Money
+	118, // 90: hawkr.procurement.v1alpha1.SellerQuote.tax_amount:type_name -> google.type.Money
+	13,  // 91: hawkr.procurement.v1alpha1.SellerQuote.tax_inclusion_basis:type_name -> hawkr.procurement.v1alpha1.TaxInclusionBasis
+	118, // 92: hawkr.procurement.v1alpha1.SellerQuote.total_amount:type_name -> google.type.Money
+	120, // 93: hawkr.procurement.v1alpha1.SellerQuote.promised_delivery_time:type_name -> google.protobuf.Timestamp
+	120, // 94: hawkr.procurement.v1alpha1.SellerQuote.valid_until_time:type_name -> google.protobuf.Timestamp
+	14,  // 95: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
+	120, // 96: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.submit_time:type_name -> google.protobuf.Timestamp
+	121, // 97: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	73,  // 98: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	16,  // 99: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
+	117, // 100: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.unit:type_name -> hawkr.common.v1alpha1.Unit
+	74,  // 101: hawkr.procurement.v1alpha1.ListSellerResponsesResponse.seller_responses:type_name -> hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
+	121, // 102: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	117, // 103: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.unit:type_name -> hawkr.common.v1alpha1.Unit
+	118, // 104: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.goods_amount:type_name -> google.type.Money
+	118, // 105: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.shipping_amount:type_name -> google.type.Money
+	118, // 106: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.tax_amount:type_name -> google.type.Money
+	118, // 107: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.total_amount:type_name -> google.type.Money
+	120, // 108: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.valid_until_time:type_name -> google.protobuf.Timestamp
+	24,  // 109: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	16,  // 110: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
+	122, // 111: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	118, // 112: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accepted_deal_price:type_name -> google.type.Money
+	120, // 113: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accept_time:type_name -> google.protobuf.Timestamp
+	120, // 114: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.payment_deadline:type_name -> google.protobuf.Timestamp
+	120, // 115: hawkr.procurement.v1alpha1.WatchRunResponse.event_time:type_name -> google.protobuf.Timestamp
+	87,  // 116: hawkr.procurement.v1alpha1.WatchRunResponse.run_accepted:type_name -> hawkr.procurement.v1alpha1.RunAccepted
+	88,  // 117: hawkr.procurement.v1alpha1.WatchRunResponse.text:type_name -> hawkr.procurement.v1alpha1.TextDelta
+	89,  // 118: hawkr.procurement.v1alpha1.WatchRunResponse.step:type_name -> hawkr.procurement.v1alpha1.StepEvent
+	90,  // 119: hawkr.procurement.v1alpha1.WatchRunResponse.activity:type_name -> hawkr.procurement.v1alpha1.Activity
+	91,  // 120: hawkr.procurement.v1alpha1.WatchRunResponse.message:type_name -> hawkr.procurement.v1alpha1.MessageEvent
+	92,  // 121: hawkr.procurement.v1alpha1.WatchRunResponse.tool_result:type_name -> hawkr.procurement.v1alpha1.ToolResult
+	30,  // 122: hawkr.procurement.v1alpha1.WatchRunResponse.turn_result:type_name -> hawkr.procurement.v1alpha1.TurnResult
+	93,  // 123: hawkr.procurement.v1alpha1.WatchRunResponse.finished:type_name -> hawkr.procurement.v1alpha1.RunFinished
+	20,  // 124: hawkr.procurement.v1alpha1.StepEvent.step:type_name -> hawkr.procurement.v1alpha1.Step
+	6,   // 125: hawkr.procurement.v1alpha1.Activity.status:type_name -> hawkr.procurement.v1alpha1.StepStatus
+	4,   // 126: hawkr.procurement.v1alpha1.RunFinished.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	5,   // 127: hawkr.procurement.v1alpha1.RunFinished.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
+	4,   // 128: hawkr.procurement.v1alpha1.CancelRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	17,  // 129: hawkr.procurement.v1alpha1.CancelRunResponse.cancel_disposition:type_name -> hawkr.procurement.v1alpha1.CancelDisposition
+	96,  // 130: hawkr.procurement.v1alpha1.ResumeRunRequest.clarification:type_name -> hawkr.procurement.v1alpha1.ClarificationResponse
+	4,   // 131: hawkr.procurement.v1alpha1.ResumeRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	120, // 132: hawkr.procurement.v1alpha1.SellerPublicationSummary.publish_time:type_name -> google.protobuf.Timestamp
+	120, // 133: hawkr.procurement.v1alpha1.SellerResponseDraft.update_time:type_name -> google.protobuf.Timestamp
+	73,  // 134: hawkr.procurement.v1alpha1.SellerResponseDraft.draft:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	14,  // 135: hawkr.procurement.v1alpha1.SellerResponseVersion.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
+	120, // 136: hawkr.procurement.v1alpha1.SellerResponseVersion.submit_time:type_name -> google.protobuf.Timestamp
+	73,  // 137: hawkr.procurement.v1alpha1.SellerResponseVersion.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	120, // 138: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_time:type_name -> google.protobuf.Timestamp
+	15,  // 139: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
+	99,  // 140: hawkr.procurement.v1alpha1.SellerPublicationListItem.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
+	58,  // 141: hawkr.procurement.v1alpha1.SellerPublicationListItem.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
+	14,  // 142: hawkr.procurement.v1alpha1.SellerPublicationListItem.latest_response_status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
+	15,  // 143: hawkr.procurement.v1alpha1.SellerPublicationListItem.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
+	103, // 144: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse.publications:type_name -> hawkr.procurement.v1alpha1.SellerPublicationListItem
+	99,  // 145: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
+	100, // 146: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.draft:type_name -> hawkr.procurement.v1alpha1.SellerResponseDraft
+	101, // 147: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.latest_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
+	58,  // 148: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
+	15,  // 149: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
+	73,  // 150: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest.draft:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	100, // 151: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse.draft:type_name -> hawkr.procurement.v1alpha1.SellerResponseDraft
+	73,  // 152: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	101, // 153: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse.seller_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
+	102, // 154: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
+	102, // 155: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
+	36,  // 156: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:input_type -> hawkr.procurement.v1alpha1.SubmitTurnRequest
+	38,  // 157: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:input_type -> hawkr.procurement.v1alpha1.GetSnapshotRequest
+	43,  // 158: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:input_type -> hawkr.procurement.v1alpha1.StartCandidateSearchRequest
+	45,  // 159: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:input_type -> hawkr.procurement.v1alpha1.GetCandidateSearchRequest
+	47,  // 160: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:input_type -> hawkr.procurement.v1alpha1.ToggleSelectionRequest
+	49,  // 161: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:input_type -> hawkr.procurement.v1alpha1.SubmitAnswerRequest
+	51,  // 162: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:input_type -> hawkr.procurement.v1alpha1.RewindRequest
+	55,  // 163: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceRequest
+	59,  // 164: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest
+	61,  // 165: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:input_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationRequest
+	63,  // 166: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:input_type -> hawkr.procurement.v1alpha1.ListConversationsRequest
+	65,  // 167: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:input_type -> hawkr.procurement.v1alpha1.GetConversationMessagesRequest
+	67,  // 168: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:input_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest
+	75,  // 169: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:input_type -> hawkr.procurement.v1alpha1.ListSellerResponsesRequest
+	77,  // 170: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:input_type -> hawkr.procurement.v1alpha1.PutShortlistEntryRequest
+	79,  // 171: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:input_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
+	81,  // 172: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout:input_type -> hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest
+	83,  // 173: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:input_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
+	69,  // 174: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:input_type -> hawkr.procurement.v1alpha1.RenameConversationRequest
+	71,  // 175: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:input_type -> hawkr.procurement.v1alpha1.DeleteConversationRequest
+	85,  // 176: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:input_type -> hawkr.procurement.v1alpha1.WatchRunRequest
+	94,  // 177: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:input_type -> hawkr.procurement.v1alpha1.CancelRunRequest
+	97,  // 178: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:input_type -> hawkr.procurement.v1alpha1.ResumeRunRequest
+	104, // 179: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:input_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
+	106, // 180: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:input_type -> hawkr.procurement.v1alpha1.GetSellerPublicationRequest
+	108, // 181: hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft:input_type -> hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest
+	110, // 182: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:input_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
+	112, // 183: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:input_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
+	114, // 184: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:input_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
+	37,  // 185: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:output_type -> hawkr.procurement.v1alpha1.SubmitTurnResponse
+	39,  // 186: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:output_type -> hawkr.procurement.v1alpha1.GetSnapshotResponse
+	44,  // 187: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:output_type -> hawkr.procurement.v1alpha1.StartCandidateSearchResponse
+	46,  // 188: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:output_type -> hawkr.procurement.v1alpha1.GetCandidateSearchResponse
+	48,  // 189: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:output_type -> hawkr.procurement.v1alpha1.ToggleSelectionResponse
+	50,  // 190: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:output_type -> hawkr.procurement.v1alpha1.SubmitAnswerResponse
+	52,  // 191: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:output_type -> hawkr.procurement.v1alpha1.RewindResponse
+	56,  // 192: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceResponse
+	60,  // 193: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse
+	62,  // 194: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:output_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse
+	64,  // 195: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:output_type -> hawkr.procurement.v1alpha1.ListConversationsResponse
+	66,  // 196: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:output_type -> hawkr.procurement.v1alpha1.GetConversationMessagesResponse
+	68,  // 197: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:output_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse
+	76,  // 198: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:output_type -> hawkr.procurement.v1alpha1.ListSellerResponsesResponse
+	78,  // 199: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:output_type -> hawkr.procurement.v1alpha1.PutShortlistEntryResponse
+	80,  // 200: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:output_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
+	82,  // 201: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout:output_type -> hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse
+	84,  // 202: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:output_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
+	70,  // 203: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:output_type -> hawkr.procurement.v1alpha1.RenameConversationResponse
+	72,  // 204: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:output_type -> hawkr.procurement.v1alpha1.DeleteConversationResponse
+	86,  // 205: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:output_type -> hawkr.procurement.v1alpha1.WatchRunResponse
+	95,  // 206: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:output_type -> hawkr.procurement.v1alpha1.CancelRunResponse
+	98,  // 207: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:output_type -> hawkr.procurement.v1alpha1.ResumeRunResponse
+	105, // 208: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:output_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
+	107, // 209: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:output_type -> hawkr.procurement.v1alpha1.GetSellerPublicationResponse
+	109, // 210: hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft:output_type -> hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse
+	111, // 211: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:output_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
+	113, // 212: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:output_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
+	115, // 213: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:output_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
+	185, // [185:214] is the sub-list for method output_type
+	156, // [156:185] is the sub-list for method input_type
+	156, // [156:156] is the sub-list for extension type_name
+	156, // [156:156] is the sub-list for extension extendee
+	0,   // [0:156] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_procurement_v1alpha1_procurement_proto_init() }
@@ -9132,8 +9290,8 @@ func file_hawkr_procurement_v1alpha1_procurement_proto_init() {
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[41].OneofWrappers = []any{}
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[50].OneofWrappers = []any{}
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[55].OneofWrappers = []any{}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[65].OneofWrappers = []any{}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[67].OneofWrappers = []any{
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[66].OneofWrappers = []any{}
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[68].OneofWrappers = []any{
 		(*WatchRunResponse_RunAccepted)(nil),
 		(*WatchRunResponse_Text)(nil),
 		(*WatchRunResponse_Step)(nil),
@@ -9143,20 +9301,20 @@ func file_hawkr_procurement_v1alpha1_procurement_proto_init() {
 		(*WatchRunResponse_TurnResult)(nil),
 		(*WatchRunResponse_Finished)(nil),
 	}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[71].OneofWrappers = []any{}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[78].OneofWrappers = []any{
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[72].OneofWrappers = []any{}
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[79].OneofWrappers = []any{
 		(*ResumeRunRequest_Clarification)(nil),
 	}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[83].OneofWrappers = []any{}
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[84].OneofWrappers = []any{}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[88].OneofWrappers = []any{}
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85].OneofWrappers = []any{}
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[89].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc), len(file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc)),
 			NumEnums:      18,
-			NumMessages:   98,
+			NumMessages:   99,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

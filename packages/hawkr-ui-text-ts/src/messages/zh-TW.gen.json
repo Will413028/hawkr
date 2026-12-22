@@ -148,6 +148,15 @@
       "STORE_CARD_STATUS_OPEN": "營業中",
       "STORE_CARD_STATUS_PAUSED": "暫停營業"
     },
+    "Unit": {
+      "UNIT_BOX": "箱",
+      "UNIT_KILOGRAM": "公斤",
+      "UNIT_METER": "公尺",
+      "UNIT_PACK": "包",
+      "UNIT_PAIR": "雙",
+      "UNIT_PIECE": "件",
+      "UNIT_SET": "組"
+    },
     "error": {
       "ABORTED": "資源衝突",
       "ALREADY_EXISTS": "資源衝突",
@@ -471,6 +480,7 @@
       "REJECTION_REASON_DATE_PAST": "日期已經過了",
       "REJECTION_REASON_DATE_TOO_FAR": "日期太久以後",
       "REJECTION_REASON_EMPTY": "內容是空的",
+      "REJECTION_REASON_QUANTITY_NOT_INTEGER": "數量要填整數",
       "REJECTION_REASON_QUANTITY_RANGE": "數量不在可接受的範圍內",
       "REJECTION_REASON_RESOLUTION_NO_ITEM": "品項未確定，無法指定品項分類",
       "REJECTION_REASON_RESOLUTION_NO_LABEL": "品項分類沒有名稱",

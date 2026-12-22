@@ -151,7 +151,7 @@ func sampleOrder() modordering.Order {
 	o := modordering.Order{
 		ID: uuid.NewV7(), OrderNo: "O1", BuyerID: 50, StoreID: 700, Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
 		PayableAmount: 120, BuyerNote: sampleBuyerNote, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
-		Items: []modordering.OrderLine{{ID: uuid.NewV7(), ProductID: &product, ProductTitle: "tea", Quantity: "1"}},
+		Items: []modordering.OrderLine{{ID: uuid.NewV7(), ProductID: &product, ProductTitle: "tea", Quantity: 1}},
 	}
 	o.Recipient.Name, o.Recipient.Phone = "receiver", "0912345678"
 	o.Recipient.Address.RegionCode, o.Recipient.Address.PostalCode = "TW", "100"

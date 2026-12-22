@@ -24,12 +24,12 @@ FOR UPDATE OF v;
 -- name: InsertRevision :execrows
 INSERT INTO procurement.request_revisions (
     id, request_id, revision_no, parent_revision_id, status,
-    item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging,
-    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at)
+    item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, spec,
+    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, created_at)
 SELECT
     @id, r.id, @revision_no, @parent_revision_id, 'ACTIVE',
-    @item, @item_resolution_kind, @item_resolution_label, @item_resolution_category_id, @quantity, @unit, @packaging,
-    @budget_per_unit, @currency, @region_code, @administrative_area, @locality, @delivery_date, @exact_match_required, @now
+    @item, @item_resolution_kind, @item_resolution_label, @item_resolution_category_id, @quantity, @unit, @spec,
+    @budget_per_unit, @currency, @region_code, @administrative_area, @locality, @delivery_date, @now
 FROM procurement.requests r
 WHERE r.id = @request_id AND r.buyer_id = @buyer_id;
 

@@ -83,7 +83,7 @@ func TestRewindTargetCanLandOnAVersionWhereTheSlotWasUnset(t *testing.T) {
 
 func TestRewindTargetNeverWrittenSlotHasNothingToRewind(t *testing.T) {
 	revs := chainOf([]string{"臺北市"}, []int{-1})
-	_, err := rewindTarget(revs, revs[0], slots.Packaging)
+	_, err := rewindTarget(revs, revs[0], slots.Spec)
 	wantNothingToRewind(t, err)
 }
 
@@ -94,10 +94,10 @@ func TestRewindTargetOfTheFirstValueHasNoParentToLandOn(t *testing.T) {
 }
 
 func TestRewindTargetQuantityCoversTheUnit(t *testing.T) {
-	a := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 1, Item: sp("蘋果"), Quantity: new(int32), Unit: sp("KG")}
+	a := store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 1, Item: sp("蘋果"), Quantity: new(int32), Unit: sp("BOX")}
 	*a.Quantity = 3
 	b := a
-	b.ID, b.RevisionNo, b.ParentRevisionID, b.Unit = uuid.NewV7(), 2, &a.ID, sp("CATTY")
+	b.ID, b.RevisionNo, b.ParentRevisionID, b.Unit = uuid.NewV7(), 2, &a.ID, sp("SET")
 	got, err := rewindTarget([]store.ProcurementRequestRevision{a, b}, b, slots.Quantity)
 	if err != nil || got.ID != a.ID {
 		t.Fatalf("只改單位也算改了數量這一格：%v %v", got, err)
@@ -118,10 +118,10 @@ func TestRewindTargetItemIgnoresTheServerFilledResolution(t *testing.T) {
 
 func TestRewindDecisionAsksTheRewoundSlotWithZeroStreakAndForgetsItsSkip(t *testing.T) {
 	prior := readyPrior()
-	prior.prevTurn = &prevTurn{optionalStreak: 2, skipped: []model.SlotKey{slots.Packaging, slots.BudgetPerUnit}}
+	prior.prevTurn = &prevTurn{optionalStreak: 2, skipped: []model.SlotKey{slots.Spec, slots.BudgetPerUnit}}
 	next := prior.current
-	d := rewindDecision(uitext.ZhTW, prior, next, slots.Packaging)
-	if d.question == nil || d.question.Slot != slots.Packaging {
+	d := rewindDecision(uitext.ZhTW, prior, next, slots.Spec)
+	if d.question == nil || d.question.Slot != slots.Spec {
 		t.Fatalf("question = %+v", d.question)
 	}
 	if d.plan.OptionalStreak != 0 || !slices.Equal(d.plan.Skipped, []model.SlotKey{slots.BudgetPerUnit}) {

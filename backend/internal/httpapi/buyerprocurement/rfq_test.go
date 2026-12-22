@@ -9,6 +9,7 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 	"uuid"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -34,8 +35,8 @@ func (f *fakeModule) PreviewRfqPrice(_ context.Context, in procurement.PreviewRf
 		return procurement.PriceQuote{}, f.rfq.err
 	}
 	return procurement.PriceQuote{
-		Currency: "TWD", LowerBoundAmount: in.LowerBoundAmount, UpperBoundAmount: in.UpperBoundAmount, BasisQuantity: 1000, BasisUnit: "GRAM",
-		Total: &procurement.QuoteTotal{Currency: "TWD", LowerBoundAmount: 25, UpperBoundAmount: 50, Quantity: 250, Unit: "GRAM"},
+		Currency: "TWD", LowerBoundAmount: in.LowerBoundAmount, UpperBoundAmount: in.UpperBoundAmount,
+		Total: &procurement.QuoteTotal{Currency: "TWD", LowerBoundAmount: 25, UpperBoundAmount: 50, Quantity: 250, Unit: "METER"},
 	}, nil
 }
 
@@ -45,12 +46,12 @@ func (f *fakeModule) PreviewRfqPublication(_ context.Context, in procurement.Pre
 		return procurement.PublicationPreview{}, f.rfq.err
 	}
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	qty, unit := int32(3), "KG"
+	qty, unit := int32(3), "PIECE"
 	return procurement.PublicationPreview{
 		ApprovalID: rfqID, ApprovalVersion: 1, AudienceHash: "a", SellerFacingHash: "s", ExpiresAt: rfqTime, RecipientCount: 2,
 		Payload: procurement.SellerFacing{
-			Item: "小白菜", ItemLabel: "小白菜", Quantity: &qty, Unit: &unit, DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &day, ResponseDate: day, BuyerNote: "請盡快",
-			BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
+			Item: "帆布袋", ItemLabel: "帆布袋", Quantity: &qty, Unit: &unit, DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &day, ResponseDate: day, BuyerNote: "請盡快",
+			Spec: "米白", ExactMatchRequired: true, Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 		},
 	}, nil
 }
@@ -152,8 +153,7 @@ func TestPreviewRfqPricePassesTheCallerAndMapsTheResult(t *testing.T) {
 		t.Fatalf("模組收到 %+v", got)
 	}
 	r := res.Msg
-	if r.GetBuyerRequestedRange().GetBasisQuantity() != 1000 || r.GetBuyerRequestedRange().GetBasisUnit() != "GRAM" ||
-		r.GetBuyerRequestedRange().GetLowerBoundAmountMinor() != 100 || r.GetBuyerRequestedRange().GetUpperBoundAmountMinor() != 200 || r.GetBuyerCurrencyCode() != "TWD" || r.GetQuoteTotalRange().GetLowerBoundAmount().GetUnits() != 25 || r.GetQuoteTotalRange().GetUpperBoundAmount().GetCurrencyCode() != "TWD" || r.GetQuoteTotalRange().GetQuantity() != 250 || r.GetQuoteTotalRange().GetQuantityUnit() != "GRAM" {
+	if r.GetBuyerRequestedRange().GetLowerBoundAmountMinor() != 100 || r.GetBuyerRequestedRange().GetUpperBoundAmountMinor() != 200 || r.GetBuyerCurrencyCode() != "TWD" || r.GetQuoteTotalRange().GetLowerBoundAmount().GetUnits() != 25 || r.GetQuoteTotalRange().GetUpperBoundAmount().GetCurrencyCode() != "TWD" || r.GetQuoteTotalRange().GetQuantity() != 250 || r.GetQuoteTotalRange().GetQuantityUnit() != commonpb.Unit_UNIT_METER {
 		t.Fatalf("回應 = %v", r)
 	}
 }
@@ -208,7 +208,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID,
 		BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmountMinor: 100, UpperBoundAmountMinor: 200}, BuyerNote: "  請盡快 ",
 		CandidateSetId: goodID, SelectedCandidateIds: []string{second, goodID},
-		ResponseDeadline: &date.Date{Year: 2026, Month: 12, Day: 15},
+		ResponseDeadline: &date.Date{Year: 2026, Month: 12, Day: 15}, ExactMatchRequired: true,
 	}), accountID))
 	if err != nil {
 		t.Fatal(err)
@@ -225,12 +225,12 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 		!r.GetExpireTime().AsTime().Equal(rfqTime) {
 		t.Fatalf("回應 = %v", r)
 	}
-	if pl.GetItem() != "小白菜" || pl.GetQuantity() != 3 || pl.GetUnit() != "KG" || pl.GetDeliveryArea().GetRegionCode() != "TW" || pl.GetDeliveryArea().GetAdministrativeArea() != "63000" || pl.GetDeliveryArea().GetLocality() != "63000020" || pl.GetDeliveryDate().GetDay() != 1 ||
-		pl.GetResponseDeadline().GetMonth() != 12 || pl.GetBuyerNote() != "請盡快" || pl.GetBuyerRequestedRange().GetLowerBoundAmount().GetUnits() != 100 || pl.GetBuyerRequestedRange().GetLowerBoundAmount().GetCurrencyCode() != "TWD" || pl.GetBuyerRequestedRange().GetBasisUnit() != "KG" {
+	if pl.GetItem() != "帆布袋" || pl.GetQuantity() != 3 || pl.GetUnit() != commonpb.Unit_UNIT_PIECE || pl.GetDeliveryArea().GetRegionCode() != "TW" || pl.GetDeliveryArea().GetAdministrativeArea() != "63000" || pl.GetDeliveryArea().GetLocality() != "63000020" || pl.GetDeliveryDate().GetDay() != 1 ||
+		pl.GetResponseDeadline().GetMonth() != 12 || pl.GetBuyerNote() != "請盡快" || pl.GetBuyerRequestedRange().GetLowerBoundAmount().GetUnits() != 100 || pl.GetBuyerRequestedRange().GetLowerBoundAmount().GetCurrencyCode() != "TWD" {
 		t.Fatalf("賣家看得到的內容 = %v", pl)
 	}
-	if pl.Packaging != nil {
-		t.Fatalf("沒有包裝不設值：%v", pl.Packaging)
+	if pl.GetSpec() != "米白" || !pl.GetExactMatchRequired() || !in.ExactMatchRequired {
+		t.Fatalf("規格與只接受完全相符要帶到賣家可見內容：%v %+v", pl, in)
 	}
 
 	_, err = c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPublicationRequest{

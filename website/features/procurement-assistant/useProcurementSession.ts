@@ -1784,6 +1784,7 @@ export function useProcurementSession(
 						),
 					},
 					buyerNote: command.buyerNote,
+					exactMatchRequired: command.exactMatchRequired,
 					candidateSetId: command.candidateSetId,
 					selectedCandidateIds: command.selectedCandidateIds,
 					responseDeadline: command.responseDeadline

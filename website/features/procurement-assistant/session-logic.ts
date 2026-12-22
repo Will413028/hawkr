@@ -71,19 +71,17 @@ const SLOT_LABELS: Record<keyof ProcurementSlots, string> = {
 	itemResolution: "品項分類",
 	quantity: "數量",
 	unit: "單位",
-	packaging: "包裝",
+	spec: "規格",
 	budgetPerUnit: "單價預算",
 	deliveryArea:
 		messagesFor(defaultLocale).procurementAssistant.deliveryAreaLabel,
 	deliveryDate: "到貨日期",
-	exactMatchRequired: "是否需完全相符",
 };
 
 const SNAKE_CASE_ALIASES: Record<string, keyof ProcurementSlots> = {
 	budget_per_unit: "budgetPerUnit",
 	delivery_address: "deliveryArea",
 	delivery_date: "deliveryDate",
-	exact_match_required: "exactMatchRequired",
 };
 
 export function deliveryAreaText(area: DeliveryArea | undefined): string {

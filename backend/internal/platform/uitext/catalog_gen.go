@@ -413,6 +413,44 @@ func (t Text) CommonStoreCardStatus(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) CommonUnit(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PIECE":
+			return "pc", true
+		case "SET":
+			return "set", true
+		case "BOX":
+			return "box", true
+		case "PACK":
+			return "pack", true
+		case "PAIR":
+			return "pair", true
+		case "KILOGRAM":
+			return "kg", true
+		case "METER":
+			return "m", true
+		}
+	}
+	switch v {
+	case "PIECE":
+		return "件", true
+	case "SET":
+		return "組", true
+	case "BOX":
+		return "箱", true
+	case "PACK":
+		return "包", true
+	case "PAIR":
+		return "雙", true
+	case "KILOGRAM":
+		return "公斤", true
+	case "METER":
+		return "公尺", true
+	}
+	return "", false
+}
+
 func (t Text) CommonError(code string) (Message, bool) {
 	switch code {
 	case "ABORTED":
@@ -1519,6 +1557,8 @@ func (t Text) ProcurementRejectionReason(v string) (string, bool) {
 			return "The item category has no name", true
 		case "RESOLUTION_UNKNOWN_KIND":
 			return "The way the item category was decided is unknown", true
+		case "QUANTITY_NOT_INTEGER":
+			return "The quantity must be a whole number", true
 		}
 	}
 	switch v {
@@ -1546,6 +1586,8 @@ func (t Text) ProcurementRejectionReason(v string) (string, bool) {
 		return "品項分類沒有名稱", true
 	case "RESOLUTION_UNKNOWN_KIND":
 		return "品項分類的判定方式不明", true
+	case "QUANTITY_NOT_INTEGER":
+		return "數量要填整數", true
 	}
 	return "", false
 }

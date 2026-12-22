@@ -123,6 +123,27 @@
     "common.StoreCardStatus.STORE_CARD_STATUS_PAUSED": {
       "message": "Temporarily closed"
     },
+    "common.Unit.UNIT_BOX": {
+      "message": "box"
+    },
+    "common.Unit.UNIT_KILOGRAM": {
+      "message": "kg"
+    },
+    "common.Unit.UNIT_METER": {
+      "message": "m"
+    },
+    "common.Unit.UNIT_PACK": {
+      "message": "pack"
+    },
+    "common.Unit.UNIT_PAIR": {
+      "message": "pair"
+    },
+    "common.Unit.UNIT_PIECE": {
+      "message": "pc"
+    },
+    "common.Unit.UNIT_SET": {
+      "message": "set"
+    },
     "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
       "message": "Active"
     },
@@ -524,6 +545,9 @@
     },
     "procurement.RejectionReason.REJECTION_REASON_EMPTY": {
       "message": "The content is empty"
+    },
+    "procurement.RejectionReason.REJECTION_REASON_QUANTITY_NOT_INTEGER": {
+      "message": "The quantity must be a whole number"
     },
     "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE": {
       "message": "The quantity is out of range"

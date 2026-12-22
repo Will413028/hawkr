@@ -105,6 +105,9 @@ const (
 	// BuyerProcurementAppServiceDeleteShortlistEntryProcedure is the fully-qualified name of the
 	// BuyerProcurementAppService's DeleteShortlistEntry RPC.
 	BuyerProcurementAppServiceDeleteShortlistEntryProcedure = "/hawkr.procurement.v1alpha1.BuyerProcurementAppService/DeleteShortlistEntry"
+	// BuyerProcurementAppServicePreviewQuoteCheckoutProcedure is the fully-qualified name of the
+	// BuyerProcurementAppService's PreviewQuoteCheckout RPC.
+	BuyerProcurementAppServicePreviewQuoteCheckoutProcedure = "/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewQuoteCheckout"
 	// BuyerProcurementAppServiceAcceptSellerQuoteProcedure is the fully-qualified name of the
 	// BuyerProcurementAppService's AcceptSellerQuote RPC.
 	BuyerProcurementAppServiceAcceptSellerQuoteProcedure = "/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote"
@@ -169,8 +172,8 @@ type BuyerProcurementAppServiceClient interface {
 	Rewind(context.Context, *connect.Request[v1alpha1.RewindRequest]) (*connect.Response[v1alpha1.RewindResponse], error)
 	// PreviewRfqPrice 依買家預期的單價範圍與需求數量算出詢價總額區間；純計算，不寫入任何資料。
 	// 買家沒有給合法的範圍（下界與上界是正整數、下界不大於上界）回 INVALID_ARGUMENT；
-	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位（算不出計價基準）回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
-	// 需求已有數量與單位卻算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
+	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有數量與單位回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
+	// 需求的數量算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
 	// 讀到的需求版本不是現行版本回 ABORTED，conflictTarget 是 request_revision；需求不屬於呼叫者回 NOT_FOUND。
 	PreviewRfqPrice(context.Context, *connect.Request[v1alpha1.PreviewRfqPriceRequest]) (*connect.Response[v1alpha1.PreviewRfqPriceResponse], error)
 	// PreviewRfqPublication 依需求現行版本、買家的單價範圍與補充說明編出要發給賣家的內容，並建立不可變、只能執行一次的發布核准（有效 24 小時），
@@ -198,6 +201,7 @@ type BuyerProcurementAppServiceClient interface {
 	PutShortlistEntry(context.Context, *connect.Request[v1alpha1.PutShortlistEntryRequest]) (*connect.Response[v1alpha1.PutShortlistEntryResponse], error)
 	// DeleteShortlistEntry 把賣家回價從入圍清單移除（以回價為單位，不看請求帶的版本）；回被移除那一筆掛的版本，不在清單時回請求帶的版本，present 都是 false。
 	DeleteShortlistEntry(context.Context, *connect.Request[v1alpha1.DeleteShortlistEntryRequest]) (*connect.Response[v1alpha1.DeleteShortlistEntryResponse], error)
+	PreviewQuoteCheckout(context.Context, *connect.Request[v1alpha1.PreviewQuoteCheckoutRequest]) (*connect.Response[v1alpha1.PreviewQuoteCheckoutResponse], error)
 	// AcceptSellerQuote 接受賣家回價的指定版本並凍結成交價，同時建立訂單。報價已改版、已撤回回 ABORTED，
 	// conflictTarget 是 seller_response；報價已過有效期回 FAILED_PRECONDITION，reason 是 RFQ_RESPONSE_EXPIRED；
 	// 同一張需求已有進行中的成交回 FAILED_PRECONDITION，reason 是 RFQ_CHECKOUT_ALREADY_ACTIVE（metadata 的 orderNo 是
@@ -333,6 +337,13 @@ func NewBuyerProcurementAppServiceClient(httpClient connect.HTTPClient, baseURL 
 			connect.WithSchema(buyerProcurementAppServiceMethods.ByName("DeleteShortlistEntry")),
 			connect.WithClientOptions(opts...),
 		),
+		previewQuoteCheckout: connect.NewClient[v1alpha1.PreviewQuoteCheckoutRequest, v1alpha1.PreviewQuoteCheckoutResponse](
+			httpClient,
+			baseURL+BuyerProcurementAppServicePreviewQuoteCheckoutProcedure,
+			connect.WithSchema(buyerProcurementAppServiceMethods.ByName("PreviewQuoteCheckout")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		acceptSellerQuote: connect.NewClient[v1alpha1.AcceptSellerQuoteRequest, v1alpha1.AcceptSellerQuoteResponse](
 			httpClient,
 			baseURL+BuyerProcurementAppServiceAcceptSellerQuoteProcedure,
@@ -390,6 +401,7 @@ type buyerProcurementAppServiceClient struct {
 	listSellerResponses     *connect.Client[v1alpha1.ListSellerResponsesRequest, v1alpha1.ListSellerResponsesResponse]
 	putShortlistEntry       *connect.Client[v1alpha1.PutShortlistEntryRequest, v1alpha1.PutShortlistEntryResponse]
 	deleteShortlistEntry    *connect.Client[v1alpha1.DeleteShortlistEntryRequest, v1alpha1.DeleteShortlistEntryResponse]
+	previewQuoteCheckout    *connect.Client[v1alpha1.PreviewQuoteCheckoutRequest, v1alpha1.PreviewQuoteCheckoutResponse]
 	acceptSellerQuote       *connect.Client[v1alpha1.AcceptSellerQuoteRequest, v1alpha1.AcceptSellerQuoteResponse]
 	renameConversation      *connect.Client[v1alpha1.RenameConversationRequest, v1alpha1.RenameConversationResponse]
 	deleteConversation      *connect.Client[v1alpha1.DeleteConversationRequest, v1alpha1.DeleteConversationResponse]
@@ -486,6 +498,12 @@ func (c *buyerProcurementAppServiceClient) DeleteShortlistEntry(ctx context.Cont
 	return c.deleteShortlistEntry.CallUnary(ctx, req)
 }
 
+// PreviewQuoteCheckout calls
+// hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout.
+func (c *buyerProcurementAppServiceClient) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[v1alpha1.PreviewQuoteCheckoutRequest]) (*connect.Response[v1alpha1.PreviewQuoteCheckoutResponse], error) {
+	return c.previewQuoteCheckout.CallUnary(ctx, req)
+}
+
 // AcceptSellerQuote calls hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote.
 func (c *buyerProcurementAppServiceClient) AcceptSellerQuote(ctx context.Context, req *connect.Request[v1alpha1.AcceptSellerQuoteRequest]) (*connect.Response[v1alpha1.AcceptSellerQuoteResponse], error) {
 	return c.acceptSellerQuote.CallUnary(ctx, req)
@@ -544,8 +562,8 @@ type BuyerProcurementAppServiceHandler interface {
 	Rewind(context.Context, *connect.Request[v1alpha1.RewindRequest]) (*connect.Response[v1alpha1.RewindResponse], error)
 	// PreviewRfqPrice 依買家預期的單價範圍與需求數量算出詢價總額區間；純計算，不寫入任何資料。
 	// 買家沒有給合法的範圍（下界與上界是正整數、下界不大於上界）回 INVALID_ARGUMENT；
-	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位（算不出計價基準）回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
-	// 需求已有數量與單位卻算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
+	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有數量與單位回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY；
+	// 需求的數量算不出總額（溢位）回 FAILED_PRECONDITION，沒有 reason。
 	// 讀到的需求版本不是現行版本回 ABORTED，conflictTarget 是 request_revision；需求不屬於呼叫者回 NOT_FOUND。
 	PreviewRfqPrice(context.Context, *connect.Request[v1alpha1.PreviewRfqPriceRequest]) (*connect.Response[v1alpha1.PreviewRfqPriceResponse], error)
 	// PreviewRfqPublication 依需求現行版本、買家的單價範圍與補充說明編出要發給賣家的內容，並建立不可變、只能執行一次的發布核准（有效 24 小時），
@@ -573,6 +591,7 @@ type BuyerProcurementAppServiceHandler interface {
 	PutShortlistEntry(context.Context, *connect.Request[v1alpha1.PutShortlistEntryRequest]) (*connect.Response[v1alpha1.PutShortlistEntryResponse], error)
 	// DeleteShortlistEntry 把賣家回價從入圍清單移除（以回價為單位，不看請求帶的版本）；回被移除那一筆掛的版本，不在清單時回請求帶的版本，present 都是 false。
 	DeleteShortlistEntry(context.Context, *connect.Request[v1alpha1.DeleteShortlistEntryRequest]) (*connect.Response[v1alpha1.DeleteShortlistEntryResponse], error)
+	PreviewQuoteCheckout(context.Context, *connect.Request[v1alpha1.PreviewQuoteCheckoutRequest]) (*connect.Response[v1alpha1.PreviewQuoteCheckoutResponse], error)
 	// AcceptSellerQuote 接受賣家回價的指定版本並凍結成交價，同時建立訂單。報價已改版、已撤回回 ABORTED，
 	// conflictTarget 是 seller_response；報價已過有效期回 FAILED_PRECONDITION，reason 是 RFQ_RESPONSE_EXPIRED；
 	// 同一張需求已有進行中的成交回 FAILED_PRECONDITION，reason 是 RFQ_CHECKOUT_ALREADY_ACTIVE（metadata 的 orderNo 是
@@ -703,6 +722,13 @@ func NewBuyerProcurementAppServiceHandler(svc BuyerProcurementAppServiceHandler,
 		connect.WithSchema(buyerProcurementAppServiceMethods.ByName("DeleteShortlistEntry")),
 		connect.WithHandlerOptions(opts...),
 	)
+	buyerProcurementAppServicePreviewQuoteCheckoutHandler := connect.NewUnaryHandler(
+		BuyerProcurementAppServicePreviewQuoteCheckoutProcedure,
+		svc.PreviewQuoteCheckout,
+		connect.WithSchema(buyerProcurementAppServiceMethods.ByName("PreviewQuoteCheckout")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	buyerProcurementAppServiceAcceptSellerQuoteHandler := connect.NewUnaryHandler(
 		BuyerProcurementAppServiceAcceptSellerQuoteProcedure,
 		svc.AcceptSellerQuote,
@@ -773,6 +799,8 @@ func NewBuyerProcurementAppServiceHandler(svc BuyerProcurementAppServiceHandler,
 			buyerProcurementAppServicePutShortlistEntryHandler.ServeHTTP(w, r)
 		case BuyerProcurementAppServiceDeleteShortlistEntryProcedure:
 			buyerProcurementAppServiceDeleteShortlistEntryHandler.ServeHTTP(w, r)
+		case BuyerProcurementAppServicePreviewQuoteCheckoutProcedure:
+			buyerProcurementAppServicePreviewQuoteCheckoutHandler.ServeHTTP(w, r)
 		case BuyerProcurementAppServiceAcceptSellerQuoteProcedure:
 			buyerProcurementAppServiceAcceptSellerQuoteHandler.ServeHTTP(w, r)
 		case BuyerProcurementAppServiceRenameConversationProcedure:
@@ -856,6 +884,10 @@ func (UnimplementedBuyerProcurementAppServiceHandler) PutShortlistEntry(context.
 
 func (UnimplementedBuyerProcurementAppServiceHandler) DeleteShortlistEntry(context.Context, *connect.Request[v1alpha1.DeleteShortlistEntryRequest]) (*connect.Response[v1alpha1.DeleteShortlistEntryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry is not implemented"))
+}
+
+func (UnimplementedBuyerProcurementAppServiceHandler) PreviewQuoteCheckout(context.Context, *connect.Request[v1alpha1.PreviewQuoteCheckoutRequest]) (*connect.Response[v1alpha1.PreviewQuoteCheckoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout is not implemented"))
 }
 
 func (UnimplementedBuyerProcurementAppServiceHandler) AcceptSellerQuote(context.Context, *connect.Request[v1alpha1.AcceptSellerQuoteRequest]) (*connect.Response[v1alpha1.AcceptSellerQuoteResponse], error) {

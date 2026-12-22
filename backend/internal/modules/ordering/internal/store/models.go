@@ -7,7 +7,6 @@ package store
 import (
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -97,7 +96,7 @@ type OrderingOrderItem struct {
 	ProductTitle string
 	SkuName      string
 	UnitPrice    *int64
-	Quantity     pgtype.Numeric
+	Quantity     int32
 	Unit         *string
 	LineTotal    int64
 }

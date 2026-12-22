@@ -21,7 +21,7 @@
   {
    "id": "accept-ignores-deletion-after-the-lock",
    "stack": "go-integration",
-   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "file": "backend/internal/modules/procurement/internal/quote/judge.go",
    "old": "if err := lockLiveConversation(ctx, q, in.RequestID); err != nil {",
    "new": "if err := lockLiveConversation(ctx, q, in.RequestID); err != nil && false {",
    "test": "internal/modules/procurement/internal/quote ^TestAcceptWaitsForAConcurrentConversationDeletionAndThenRefuses$",

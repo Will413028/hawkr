@@ -4,12 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"math/big"
-	"regexp"
 	"time"
 	"unicode/utf8"
-
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -74,11 +70,6 @@ func NormalizeDraft(in model.QuoteInput) (model.QuoteInput, []byte, error) {
 		max   int
 	}{
 		{"SpecNote", &out.SpecNote, model.MaxSpecNoteRunes},
-		{"UnitBasisQuantity", &out.UnitBasisQuantity, model.MaxQuantityTextRunes},
-		{"UnitBasisUnit", &out.UnitBasisUnit, model.MaxQuoteUnitRunes},
-		{"OfferedQuantity", &out.OfferedQuantity, model.MaxQuantityTextRunes},
-		{"OfferedQuantityUnit", &out.OfferedQuantityUnit, model.MaxQuoteUnitRunes},
-		{"ConversionBasis", &out.ConversionBasis, model.MaxConversionBasisRunes},
 		{"TermsNote", &out.TermsNote, model.MaxTermsNoteRunes},
 		{"DeviationDisclosure", &out.DeviationDisclosure, model.MaxDeviationDisclosureRunes},
 	}
@@ -95,6 +86,9 @@ func NormalizeDraft(in model.QuoteInput) (model.QuoteInput, []byte, error) {
 	}
 	if out.Currency != "" && !money.Accepted(out.Currency) {
 		return model.QuoteInput{}, nil, invalid("Currency", "Currency 的幣別不在平台支援的範圍內")
+	}
+	if out.OfferedQuantity < 0 || out.OfferedQuantity > model.MaxQuantity {
+		return model.QuoteInput{}, nil, invalid("OfferedQuantity", "OfferedQuantity 必須是 1 到 %d 的整數", model.MaxQuantity)
 	}
 	for _, a := range []struct {
 		field string
@@ -138,8 +132,7 @@ func validResponseType(v string) bool {
 func validTaxBasis(v string) bool { return v == model.TaxIncluded || v == model.TaxExcluded }
 
 type normalized struct {
-	Quote                    model.SellerQuote
-	UnitBasisNum, OfferedNum pgtype.Numeric
+	Quote model.SellerQuote
 }
 
 func normalizeQuote(in model.QuoteInput) (normalized, error) {
@@ -154,22 +147,12 @@ func normalizeQuote(in model.QuoteInput) (normalized, error) {
 		return normalized{}, invalid("TaxInclusionBasis", "TaxInclusionBasis 必須是有效的稅別")
 	case d.Currency == "":
 		return normalized{}, invalid("Currency", "Currency 不能是空的")
-	case d.UnitBasisUnit == "":
-		return normalized{}, invalid("UnitBasisUnit", "UnitBasisUnit 不能是空的")
-	case d.OfferedQuantityUnit == "":
-		return normalized{}, invalid("OfferedQuantityUnit", "OfferedQuantityUnit 不能是空的")
+	case d.OfferedQuantity == 0:
+		return normalized{}, invalid("OfferedQuantity", "OfferedQuantity 必須是 1 到 %d 的整數", model.MaxQuantity)
 	case d.HandlingDays == nil:
 		return normalized{}, invalid("HandlingDays", "HandlingDays 不能是空的")
 	case d.ValidUntil == nil:
 		return normalized{}, invalid("ValidUntil", "ValidUntil 不能是空的")
-	}
-	basis, err := milli("UnitBasisQuantity", d.UnitBasisQuantity)
-	if err != nil {
-		return normalized{}, err
-	}
-	offered, err := milli("OfferedQuantity", d.OfferedQuantity)
-	if err != nil {
-		return normalized{}, err
 	}
 	sum, ok := add(d.GoodsAmount, d.ShippingAmount, d.TaxAmount)
 	if !ok || sum != d.TotalAmount {
@@ -178,12 +161,10 @@ func normalizeQuote(in model.QuoteInput) (normalized, error) {
 	return normalized{
 		Quote: model.SellerQuote{
 			ResponseType: d.ResponseType, SpecNote: d.SpecNote,
-			UnitBasisQuantity: decimal3(basis), UnitBasisUnit: d.UnitBasisUnit, OfferedQuantity: decimal3(offered), OfferedQuantityUnit: d.OfferedQuantityUnit,
-			ConversionBasis: d.ConversionBasis, Currency: d.Currency, GoodsAmount: d.GoodsAmount, ShippingAmount: d.ShippingAmount, TaxAmount: d.TaxAmount,
+			OfferedQuantity: d.OfferedQuantity, Currency: d.Currency, GoodsAmount: d.GoodsAmount, ShippingAmount: d.ShippingAmount, TaxAmount: d.TaxAmount,
 			TaxInclusionBasis: d.TaxInclusionBasis, TotalAmount: d.TotalAmount, HandlingDays: *d.HandlingDays, PromisedDelivery: d.PromisedDelivery,
 			ValidUntil: *d.ValidUntil, TermsNote: d.TermsNote, DeviationDisclosure: d.DeviationDisclosure,
 		},
-		UnitBasisNum: numeric(basis), OfferedNum: numeric(offered),
 	}, nil
 }
 
@@ -196,33 +177,4 @@ func add(vs ...int64) (int64, bool) {
 		sum += v
 	}
 	return sum, true
-}
-
-var quantityPattern = regexp.MustCompile(`^[0-9]{1,11}(\.[0-9]{1,3})?$`)
-
-func milli(field, raw string) (int64, error) {
-	if !quantityPattern.MatchString(raw) {
-		return 0, invalid(field, "%s 必須是正的十進位數（最多三位小數）", field)
-	}
-	whole, frac := raw, ""
-	for i := range len(raw) {
-		if raw[i] == '.' {
-			whole, frac = raw[:i], raw[i+1:]
-			break
-		}
-	}
-	for len(frac) < 3 {
-		frac += "0"
-	}
-	n, ok := new(big.Int).SetString(whole+frac, 10)
-	if !ok || !n.IsInt64() || n.Sign() <= 0 {
-		return 0, invalid(field, "%s 必須是正的十進位數（最多三位小數）", field)
-	}
-	return n.Int64(), nil
-}
-
-func decimal3(m int64) string { return fmt.Sprintf("%d.%03d", m/1000, m%1000) }
-
-func numeric(m int64) pgtype.Numeric {
-	return pgtype.Numeric{Int: big.NewInt(m), Exp: -3, Valid: true}
 }

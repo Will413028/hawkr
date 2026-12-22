@@ -95,7 +95,7 @@ func TestGetReturnsTheSellerFacingContentAndSummary(t *testing.T) {
 		t.Fatalf("摘要 = %+v", d.Summary)
 	}
 	p := d.Payload
-	if p.Item != "小白菜" || p.BasisUnit == "" || p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 || d.Draft != nil || d.Latest != nil {
+	if p.Item != "帆布袋" || p.Unit == nil || p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 || d.Draft != nil || d.Latest != nil {
 		t.Fatalf("內容 = %+v", d)
 	}
 	if p.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) {
@@ -125,7 +125,7 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	svc := f.service()
 	d, err := svc.Get(ctx, invitedStore, f.publication)
 	must(t, err)
-	if d.Payload.Item != "小白菜" || d.Latest == nil || d.Summary.SellerFacingHash != f.hash {
+	if d.Payload.Item != "帆布袋" || d.Latest == nil || d.Summary.SellerFacingHash != f.hash {
 		t.Fatalf("買家刪除後被邀請的店要讀得到完整內容：%+v", d)
 	}
 	page, err := svc.List(ctx, invitedStore, 0, "")
@@ -244,9 +244,9 @@ func TestSubmitCreatesAnImmutableVersionWhoseHashMatchesTheBuyersList(t *testing
 	days := int32(30)
 	promised := f.now.Add(24*time.Hour + 123456789*time.Nanosecond)
 	q := f.validQuote()
-	q.HandlingDays, q.PromisedDelivery, q.OfferedQuantity = &days, &promised, "12.5"
+	q.HandlingDays, q.PromisedDelivery, q.OfferedQuantity = &days, &promised, 12
 	v := f.submit(invitedStore, "", q)
-	if v.Version != 1 || v.Replayed || v.Status != model.ResponseActive || v.SupersededByVersion != 0 || v.Quote.Currency != "TWD" || v.Quote.OfferedQuantity != "12.500" ||
+	if v.Version != 1 || v.Replayed || v.Status != model.ResponseActive || v.SupersededByVersion != 0 || v.Quote.Currency != "TWD" || v.Quote.OfferedQuantity != 12 ||
 		v.Quote.HandlingDays != 30 || !v.SubmittedAt.Equal(start) {
 		t.Fatalf("送出結果 = %+v", v)
 	}
@@ -261,22 +261,34 @@ func TestSubmitCreatesAnImmutableVersionWhoseHashMatchesTheBuyersList(t *testing
 		t.Fatalf("Get 的 latest = %+v", d.Latest)
 	}
 	if !v.OutsideRange {
-		t.Error("貨款 1000、數量 12.5 KG，區間 1250 到 2500，要標示在區間外")
+		t.Error("貨款 1000、數量 12 件，區間 1200 到 2400，要標示在區間外")
 	}
 }
 
 func TestSubmitOutsideRangeIsFlaggedFromTheApprovalRange(t *testing.T) {
 	f := newFixture(t)
 	q := f.validQuote()
-	q.OfferedQuantity = "3"
+	q.OfferedQuantity = 3
 	q.GoodsAmount, q.TotalAmount = 100, 170
 	v := f.submit(invitedStore, "", q)
 	if !v.OutsideRange {
-		t.Fatalf("貨款 100 低於 3 KG 的區間 300 到 600：%+v", v)
+		t.Fatalf("貨款 100 低於 3 件的區間 300 到 600：%+v", v)
 	}
 	q.GoodsAmount, q.TotalAmount = 400, 470
 	if v2 := f.submit(invitedStore, "1", q); v2.OutsideRange {
 		t.Fatalf("貨款 400 在區間內：%+v", v2)
+	}
+}
+
+func TestSellersSeeTheSpecAndTheExactMatchRequirement(t *testing.T) {
+	f := newFixture(t)
+	f.revise(func(p *store.InsertRevisionParams) { p.Spec = ptr("米白 40×35 公分") })
+	f.exactMatch = true
+	publication, _ := f.publish()
+	d, err := f.service().Get(t.Context(), invitedStore, publication)
+	must(t, err)
+	if d.Payload.Spec != "米白 40×35 公分" || !d.Payload.ExactMatchRequired {
+		t.Fatalf("賣家內容 = %+v", d.Payload)
 	}
 }
 
@@ -341,7 +353,7 @@ func TestDraftSizeIsMeasuredByTheDatabase(t *testing.T) {
 	control := func(n int) string { return strings.Repeat("\x01", n) }
 	var over model.QuoteInput
 	for m := 1000; m >= 0; m-- {
-		over = model.QuoteInput{SpecNote: control(m), TermsNote: control(1000), DeviationDisclosure: control(1000), ConversionBasis: control(500)}
+		over = model.QuoteInput{SpecNote: control(m), TermsNote: control(1000), DeviationDisclosure: control(1000)}
 		if b, err := json.Marshal(over); err != nil {
 			t.Fatal(err)
 		} else if len(b) <= 16384 {
@@ -361,10 +373,10 @@ func TestDraftSizeIsMeasuredByTheDatabase(t *testing.T) {
 	if !strings.Contains(err.Error(), "Draft") {
 		t.Errorf("要指向 Draft：%v", err)
 	}
-	plain := model.QuoteInput{SpecNote: control(1000), TermsNote: control(1000), DeviationDisclosure: control(1000), ConversionBasis: control(500)}
+	plain := model.QuoteInput{SpecNote: control(1000), TermsNote: control(1000), DeviationDisclosure: control(1000)}
 	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", plain)
 	wantKind(t, err, apperr.KindInvalidInput)
-	amp := model.QuoteInput{SpecNote: strings.Repeat("&", 1000), TermsNote: strings.Repeat("<", 1000), DeviationDisclosure: strings.Repeat(">", 1000), ConversionBasis: strings.Repeat("&", 500)}
+	amp := model.QuoteInput{SpecNote: strings.Repeat("&", 1000), TermsNote: strings.Repeat("<", 1000), DeviationDisclosure: strings.Repeat(">", 1000)}
 	if b, _ := json.Marshal(amp); len(b) <= 16384 {
 		t.Fatalf("測資要讓 Go 序列化超過 16384：%d", len(b))
 	}
@@ -378,7 +390,7 @@ func TestDraftSizeIsMeasuredByTheDatabase(t *testing.T) {
 func TestSubmitIsNotCappedByTheDraftSize(t *testing.T) {
 	f := newFixture(t)
 	q := f.validQuote()
-	q.SpecNote, q.TermsNote, q.DeviationDisclosure, q.ConversionBasis = strings.Repeat("&", 1000), strings.Repeat("<", 1000), strings.Repeat(">", 1000), strings.Repeat("&", 500)
+	q.SpecNote, q.TermsNote, q.DeviationDisclosure = strings.Repeat("&", 1000), strings.Repeat("<", 1000), strings.Repeat(">", 1000)
 	if v := f.submit(invitedStore, "", q); v.Version != 1 {
 		t.Fatalf("送出 = %+v", v)
 	}
@@ -468,7 +480,7 @@ func TestSubmitValidatesTheQuote(t *testing.T) {
 		"金額恆等式不成立":    func(q *model.QuoteInput) { q.TotalAmount = 1 },
 		"規格說明 1001 字": func(q *model.QuoteInput) { q.SpecNote = strings.Repeat("字", 1001) },
 		"有效期限已過":      func(q *model.QuoteInput) { past := f.now.Add(-time.Second); q.ValidUntil = &past },
-		"缺少單位":        func(q *model.QuoteInput) { q.OfferedQuantityUnit = "" },
+		"缺少數量":        func(q *model.QuoteInput) { q.OfferedQuantity = 0 },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

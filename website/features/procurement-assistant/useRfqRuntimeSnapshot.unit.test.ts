@@ -34,7 +34,7 @@ function snapshotResponse(withPublication = true) {
 		conversationId: CONVERSATION_ID,
 		requestId: REQUEST_ID,
 		status: RequestStatus.REQUIREMENT_READY,
-		title: "蘋果 100 公斤",
+		title: "帆布袋 100 個",
 		publishedRfq: withPublication
 			? create(PublishedRfqSchema, {
 					publicationId: "pub-1",

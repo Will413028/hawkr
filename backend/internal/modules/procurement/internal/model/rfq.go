@@ -18,24 +18,22 @@ type QuoteTotal struct {
 type PriceQuote struct {
 	Currency                           string
 	LowerBoundAmount, UpperBoundAmount int64
-	BasisQuantity                      int32
-	BasisUnit                          string
 	Total                              *QuoteTotal
 }
 
 type SellerFacing struct {
-	Item, ItemLabel  string
-	Quantity         *int32
-	Unit, Packaging  *string
-	DeliveryArea     DeliveryArea
-	DeliveryDate     *time.Time
-	ResponseDate     time.Time
-	BuyerNote        string
-	BasisQuantity    int32
-	BasisUnit        string
-	Currency         string
-	LowerBoundAmount int64
-	UpperBoundAmount int64
+	Item, ItemLabel    string
+	Quantity           *int32
+	Unit               *string
+	Spec               string
+	DeliveryArea       DeliveryArea
+	DeliveryDate       *time.Time
+	ResponseDate       time.Time
+	BuyerNote          string
+	ExactMatchRequired bool
+	Currency           string
+	LowerBoundAmount   int64
+	UpperBoundAmount   int64
 }
 
 type PublicationPreview struct {

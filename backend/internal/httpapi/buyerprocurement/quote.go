@@ -116,6 +116,52 @@ func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVer
 	return
 }
 
+func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.PreviewQuoteCheckoutRequest]) (*connect.Response[pb.PreviewQuoteCheckoutResponse], error) {
+	buyerID, err := h.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	requestID, err := rpc.ParseUUID("request_id", msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	responseID, err := rpc.ParseUUID("seller_response_id", msg.GetSellerResponseId())
+	if err != nil {
+		return nil, err
+	}
+	version, err := sellerResponseVersion("expected_seller_response_version", msg.GetExpectedSellerResponseVersion())
+	if err != nil {
+		return nil, err
+	}
+	c, err := h.m.PreviewQuoteCheckout(ctx, procurement.PreviewQuoteCheckoutInput{
+		BuyerID: buyerID, RequestID: requestID, ResponseID: responseID, ExpectedVersion: version,
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, quotePaths)
+	}
+	cards, err := h.storeCards(ctx, []int64{c.StoreID})
+	if err != nil {
+		return nil, err
+	}
+	acceptability, err := procurementwire.Enum[pb.QuoteAcceptability](pb.QuoteAcceptability_value, "QUOTE_ACCEPTABILITY_", "可否接受", c.Acceptability)
+	if err != nil {
+		return nil, err
+	}
+	amounts := rpc.NewAmounts(c.Currency)
+	out := &pb.PreviewQuoteCheckoutResponse{
+		Store: cards[c.StoreID], Item: c.Item, Spec: c.Spec, Quantity: c.Quantity, Unit: rpc.EnumToProto[commonpb.Unit](c.Unit),
+		GoodsAmount: amounts.Of(c.GoodsAmount), ShippingAmount: amounts.Of(c.ShippingAmount), TaxAmount: amounts.Of(c.TaxAmount), TotalAmount: amounts.Of(c.TotalAmount),
+		HandlingDays: c.HandlingDays, ValidUntilTime: timestamppb.New(c.ValidUntil), DeliveryArea: procurementwire.DeliveryArea(c.DeliveryArea),
+		Acceptability: acceptability, PaymentPublishableKey: h.publishableKey, SellerFacingPayloadHash: c.SellerFacingHash,
+		SellerResponseVersion: strconv.Itoa(int(c.Version)),
+	}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.AcceptSellerQuoteRequest]) (*connect.Response[pb.AcceptSellerQuoteResponse], error) {
 	buyerID, err := h.caller(ctx)
 	if err != nil {
@@ -188,6 +234,6 @@ func sellerResponseToProto(r procurement.SellerResponse, card *commonpb.StoreCar
 	return &pb.BuyerFacingSellerResponse{
 		SellerResponseId: r.ID.String(), SellerResponseVersion: strconv.Itoa(int(r.Version)), Status: status, PayloadHash: r.PayloadHash,
 		SubmitTime: timestamppb.New(r.SubmittedAt), Store: card, Quote: quote, OutsideBuyerRequestedRange: r.OutsideBuyerRequestedRange,
-		Shortlisted: r.Shortlisted, Acceptability: acceptability,
+		Shortlisted: r.Shortlisted, Acceptability: acceptability, Unit: rpc.EnumToProto[commonpb.Unit](r.Unit),
 	}, nil
 }

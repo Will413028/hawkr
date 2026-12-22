@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -22,10 +20,6 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 	payable := subtotal + in.ShippingAmount
 	if payable != in.DealPrice {
 		return zero, fmt.Errorf("ordering：接受單 %s 的成交價 %d 不等於貨款含稅加運費 %d", in.AcceptanceID, in.DealPrice, payable)
-	}
-	var quantity pgtype.Numeric
-	if err := quantity.Scan(in.Quantity); err != nil {
-		return zero, fmt.Errorf("ordering：接受單 %s 的數量 %q 不是十進位：%w", in.AcceptanceID, in.Quantity, err)
 	}
 	now := in.AcceptedAt.UTC()
 	paymentDueAt := now.Add(model.PaymentWindow)
@@ -84,7 +78,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 		ID:           s.d.NewID(),
 		OrderID:      orderID,
 		ProductTitle: in.ProductTitle,
-		Quantity:     quantity,
+		Quantity:     in.Quantity,
 		Unit:         unit,
 		LineTotal:    subtotal,
 	}); err != nil {

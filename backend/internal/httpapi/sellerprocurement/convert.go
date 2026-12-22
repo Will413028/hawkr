@@ -79,11 +79,10 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 		return procurement.SellerQuoteInput{}, err
 	}
 	return procurement.SellerQuoteInput{
-		ResponseType:      codeOf(q.GetResponseType().String(), "SELLER_RESPONSE_TYPE_", q.GetResponseType() == pb.SellerResponseType_SELLER_RESPONSE_TYPE_UNSPECIFIED),
-		SpecNote:          q.GetSpecNote(),
-		UnitBasisQuantity: q.GetUnitBasis().GetQuantity(), UnitBasisUnit: q.GetUnitBasis().GetUnit(),
-		OfferedQuantity: q.GetOfferedQuantity(), OfferedQuantityUnit: q.GetOfferedQuantityUnit(), ConversionBasis: q.GetConversionBasis(),
-		Currency: currency, GoodsAmount: goods, ShippingAmount: shipping, TaxAmount: tax,
+		ResponseType:    codeOf(q.GetResponseType().String(), "SELLER_RESPONSE_TYPE_", q.GetResponseType() == pb.SellerResponseType_SELLER_RESPONSE_TYPE_UNSPECIFIED),
+		SpecNote:        q.GetSpecNote(),
+		OfferedQuantity: q.GetOfferedQuantity(),
+		Currency:        currency, GoodsAmount: goods, ShippingAmount: shipping, TaxAmount: tax,
 		TaxInclusionBasis: codeOf(q.GetTaxInclusionBasis().String(), "TAX_INCLUSION_BASIS_", q.GetTaxInclusionBasis() == pb.TaxInclusionBasis_TAX_INCLUSION_BASIS_UNSPECIFIED),
 		TotalAmount:       total, HandlingDays: q.HandlingDays, PromisedDelivery: promised, ValidUntil: validUntil,
 		TermsNote: q.GetTermsNote(), DeviationDisclosure: q.GetDeviationDisclosure(),
@@ -92,7 +91,7 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 
 func quoteInputToProto(q procurement.SellerQuoteInput) (*pb.SellerQuote, error) {
 	out := &pb.SellerQuote{
-		SpecNote: q.SpecNote, OfferedQuantity: q.OfferedQuantity, OfferedQuantityUnit: q.OfferedQuantityUnit, ConversionBasis: q.ConversionBasis,
+		SpecNote: q.SpecNote, OfferedQuantity: q.OfferedQuantity,
 		HandlingDays: q.HandlingDays, TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	}
 	if q.Currency != "" {
@@ -103,9 +102,6 @@ func quoteInputToProto(q procurement.SellerQuoteInput) (*pb.SellerQuote, error) 
 		}
 	} else if q.GoodsAmount != 0 || q.ShippingAmount != 0 || q.TaxAmount != 0 || q.TotalAmount != 0 {
 		return nil, errors.New("seller quote draft has amounts without a currency")
-	}
-	if q.UnitBasisQuantity != "" || q.UnitBasisUnit != "" {
-		out.UnitBasis = &pb.UnitBasis{Quantity: q.UnitBasisQuantity, Unit: q.UnitBasisUnit}
 	}
 	var err error
 	if q.ResponseType != "" {

@@ -13,7 +13,7 @@ import (
 )
 
 const getActiveRevision = `-- name: GetActiveRevision :one
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, spec, created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $2)
 `
 
@@ -37,14 +37,13 @@ func (q *Queries) GetActiveRevision(ctx context.Context, arg GetActiveRevisionPa
 		&i.ItemResolutionCategoryID,
 		&i.Quantity,
 		&i.Unit,
-		&i.Packaging,
 		&i.BudgetPerUnit,
 		&i.Currency,
 		&i.RegionCode,
 		&i.AdministrativeArea,
 		&i.Locality,
 		&i.DeliveryDate,
-		&i.ExactMatchRequired,
+		&i.Spec,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -184,7 +183,7 @@ func (q *Queries) GetRequestForBuyer(ctx context.Context, arg GetRequestForBuyer
 }
 
 const getRevision = `-- name: GetRevision :one
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.id = $1 AND v.request_id = $2
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, spec, created_at FROM procurement.request_revisions v WHERE v.id = $1 AND v.request_id = $2
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $3)
 `
 
@@ -209,14 +208,13 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (Procu
 		&i.ItemResolutionCategoryID,
 		&i.Quantity,
 		&i.Unit,
-		&i.Packaging,
 		&i.BudgetPerUnit,
 		&i.Currency,
 		&i.RegionCode,
 		&i.AdministrativeArea,
 		&i.Locality,
 		&i.DeliveryDate,
-		&i.ExactMatchRequired,
+		&i.Spec,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -296,14 +294,14 @@ func (q *Queries) InsertRequest(ctx context.Context, arg InsertRequestParams) er
 const insertRevision = `-- name: InsertRevision :execrows
 INSERT INTO procurement.request_revisions (
     id, request_id, revision_no, parent_revision_id, status,
-    item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging,
-    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at)
+    item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, spec,
+    budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, created_at)
 SELECT
     $1, r.id, $2, $3, 'ACTIVE',
     $4, $5, $6, $7, $8, $9, $10,
-    $11, $12, $13, $14, $15, $16, $17, $18
+    $11, $12, $13, $14, $15, $16, $17
 FROM procurement.requests r
-WHERE r.id = $19 AND r.buyer_id = $20
+WHERE r.id = $18 AND r.buyer_id = $19
 `
 
 type InsertRevisionParams struct {
@@ -316,14 +314,13 @@ type InsertRevisionParams struct {
 	ItemResolutionCategoryID *uuid.UUID
 	Quantity                 *int32
 	Unit                     *string
-	Packaging                *string
+	Spec                     *string
 	BudgetPerUnit            *int64
 	Currency                 *string
 	RegionCode               *string
 	AdministrativeArea       *string
 	Locality                 *string
 	DeliveryDate             *time.Time
-	ExactMatchRequired       *bool
 	Now                      time.Time
 	RequestID                uuid.UUID
 	BuyerID                  *int64
@@ -340,14 +337,13 @@ func (q *Queries) InsertRevision(ctx context.Context, arg InsertRevisionParams) 
 		arg.ItemResolutionCategoryID,
 		arg.Quantity,
 		arg.Unit,
-		arg.Packaging,
+		arg.Spec,
 		arg.BudgetPerUnit,
 		arg.Currency,
 		arg.RegionCode,
 		arg.AdministrativeArea,
 		arg.Locality,
 		arg.DeliveryDate,
-		arg.ExactMatchRequired,
 		arg.Now,
 		arg.RequestID,
 		arg.BuyerID,
@@ -504,7 +500,7 @@ func (q *Queries) ListConversationsAfter(ctx context.Context, arg ListConversati
 }
 
 const listRevisions = `-- name: ListRevisions :many
-SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, packaging, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, exact_match_required, created_at FROM procurement.request_revisions v WHERE v.request_id = $1
+SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, item_resolution_category_id, quantity, unit, budget_per_unit, currency, region_code, administrative_area, locality, delivery_date, spec, created_at FROM procurement.request_revisions v WHERE v.request_id = $1
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $2)
 ORDER BY revision_no
 `
@@ -535,14 +531,13 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 			&i.ItemResolutionCategoryID,
 			&i.Quantity,
 			&i.Unit,
-			&i.Packaging,
 			&i.BudgetPerUnit,
 			&i.Currency,
 			&i.RegionCode,
 			&i.AdministrativeArea,
 			&i.Locality,
 			&i.DeliveryDate,
-			&i.ExactMatchRequired,
+			&i.Spec,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -602,7 +597,7 @@ func (q *Queries) ListTurnsByRequest(ctx context.Context, arg ListTurnsByRequest
 }
 
 const lockActiveRevision = `-- name: LockActiveRevision :one
-SELECT v.id, v.request_id, v.revision_no, v.parent_revision_id, v.status, v.item, v.item_resolution_kind, v.item_resolution_label, v.item_resolution_category_id, v.quantity, v.unit, v.packaging, v.budget_per_unit, v.currency, v.region_code, v.administrative_area, v.locality, v.delivery_date, v.exact_match_required, v.created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
+SELECT v.id, v.request_id, v.revision_no, v.parent_revision_id, v.status, v.item, v.item_resolution_kind, v.item_resolution_label, v.item_resolution_category_id, v.quantity, v.unit, v.budget_per_unit, v.currency, v.region_code, v.administrative_area, v.locality, v.delivery_date, v.spec, v.created_at FROM procurement.request_revisions v WHERE v.request_id = $1 AND v.status = 'ACTIVE'
   AND EXISTS (SELECT 1 FROM procurement.requests r WHERE r.id = v.request_id AND r.buyer_id = $2)
 FOR UPDATE OF v
 `
@@ -627,14 +622,13 @@ func (q *Queries) LockActiveRevision(ctx context.Context, arg LockActiveRevision
 		&i.ItemResolutionCategoryID,
 		&i.Quantity,
 		&i.Unit,
-		&i.Packaging,
 		&i.BudgetPerUnit,
 		&i.Currency,
 		&i.RegionCode,
 		&i.AdministrativeArea,
 		&i.Locality,
 		&i.DeliveryDate,
-		&i.ExactMatchRequired,
+		&i.Spec,
 		&i.CreatedAt,
 	)
 	return i, err

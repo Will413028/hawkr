@@ -21,27 +21,20 @@ func SlotLabel(l uitext.Locale, key model.SlotKey) string {
 		return text.SlotQuantity(l).Text
 	case slots.Unit:
 		return text.SlotUnit(l).Text
-	case slots.Packaging:
-		return text.SlotPackaging(l).Text
+	case slots.Spec:
+		return text.SlotSpec(l).Text
 	case slots.BudgetPerUnit:
 		return text.SlotBudgetPerUnit(l).Text
 	case slots.DeliveryAddress:
 		return text.SlotDeliveryAddress(l).Text
 	case slots.DeliveryDate:
 		return text.SlotDeliveryDate(l).Text
-	case slots.ExactMatchRequired:
-		return text.SlotExactMatchRequired(l).Text
 	}
 	return string(key)
 }
 
 func RecordedValue(l uitext.Locale, r slots.Recorded) string {
 	switch r.Key {
-	case slots.ExactMatchRequired:
-		if r.Value == "true" {
-			return text.ValueYes(l).Text
-		}
-		return text.ValueNo(l).Text
 	case slots.Unit:
 		return unitLabel(l, r.Value)
 	}
@@ -49,13 +42,8 @@ func RecordedValue(l uitext.Locale, r slots.Recorded) string {
 }
 
 func unitLabel(l uitext.Locale, code string) string {
-	switch code {
-	case "KG":
-		return text.UnitKg(l).Text
-	case "CATTY":
-		return text.UnitCatty(l).Text
-	case "GRAM":
-		return text.UnitGram(l).Text
+	if label, ok := uitext.For(l).CommonUnit(code); ok {
+		return label
 	}
 	return code
 }
@@ -78,6 +66,8 @@ func RejectionReason(l uitext.Locale, r slots.Rejection) string {
 		return text.RejectQuantityRange(l, text.RejectQuantityRangeArgs{Max: slots.MaxQuantity}).Text
 	case slots.ReasonBudgetRange:
 		return text.RejectBudgetRange(l, text.RejectBudgetRangeArgs{Max: slots.MaxBudgetPerUnit}).Text
+	case slots.ReasonQuantityNotInteger:
+		return text.RejectQuantityNotInteger(l).Text
 	case slots.ReasonUnitNotAllowed:
 		return text.RejectUnitNotAllowed(l, text.RejectUnitNotAllowedArgs{Allowed: allowedUnits(l)}).Text
 	case slots.ReasonDateFormat:
@@ -133,8 +123,8 @@ func Prompt(l uitext.Locale, p planner.Prompt) string {
 		return text.PromptQuantity(l).Text
 	case planner.PromptUnit:
 		return text.PromptUnit(l).Text
-	case planner.PromptPackaging:
-		return text.PromptPackaging(l).Text
+	case planner.PromptSpec:
+		return text.PromptSpec(l).Text
 	case planner.PromptBudgetPerUnit:
 		return text.PromptBudgetPerUnit(l).Text
 	case planner.PromptDeliveryDate:

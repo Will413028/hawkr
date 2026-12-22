@@ -52,11 +52,10 @@ func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.Procure
 	if rev.Unit == nil {
 		return model.SellerFacing{}, "", fmt.Errorf("rfq：核准 %s 的需求版本沒有單位", a.ID)
 	}
-	basisQty, basisUnit := Basis(*rev.Unit)
 	payload := model.SellerFacing{
-		Item: deref(rev.Item), ItemLabel: deref(rev.ItemResolutionLabel), Quantity: rev.Quantity, Unit: rev.Unit, Packaging: rev.Packaging,
+		Item: deref(rev.Item), ItemLabel: deref(rev.ItemResolutionLabel), Quantity: rev.Quantity, Unit: rev.Unit, Spec: deref(rev.Spec), ExactMatchRequired: a.ExactMatchRequired,
 		DeliveryArea: model.DeliveryArea{RegionCode: deref(rev.RegionCode), AdministrativeArea: deref(rev.AdministrativeArea), Locality: deref(rev.Locality)}, DeliveryDate: rev.DeliveryDate, ResponseDate: a.ResponseDeadline, BuyerNote: a.BuyerNote,
-		BasisQuantity: basisQty, BasisUnit: basisUnit, Currency: a.Currency, LowerBoundAmount: a.RangeLowerAmount, UpperBoundAmount: a.RangeUpperAmount,
+		Currency: a.Currency, LowerBoundAmount: a.RangeLowerAmount, UpperBoundAmount: a.RangeUpperAmount,
 	}
 	hash, err := rfqhash.SellerFacing(sellerInput(a.SchemaVersion, payload))
 	return payload, hash, err
@@ -93,9 +92,9 @@ func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []int64) 
 
 func sellerInput(schemaVersion string, p model.SellerFacing) rfqhash.SellerFacingInput {
 	return rfqhash.SellerFacingInput{
-		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging,
+		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Spec: p.Spec, Quantity: p.Quantity, Unit: p.Unit, ExactMatchRequired: p.ExactMatchRequired,
 		DeliveryArea: rfqhash.DeliveryArea(p.DeliveryArea), DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(&p.ResponseDate), BuyerNote: p.BuyerNote,
-		Range: rfqhash.SellerRange{BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, Currency: p.Currency, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
+		Range: rfqhash.SellerRange{Currency: p.Currency, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
 	}
 }
 

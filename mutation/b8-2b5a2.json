@@ -22,8 +22,8 @@
       "id": "proc-seller-handler-drops-quote-currency",
       "stack": "go",
       "file": "backend/internal/httpapi/sellerprocurement/convert.go",
-      "old": "Currency: currency, GoodsAmount: goods,",
-      "new": "Currency: currency[:0], GoodsAmount: goods,",
+      "old": "Currency:        currency, GoodsAmount: goods,",
+      "new": "Currency:        currency[:0], GoodsAmount: goods,",
       "test": "internal/httpapi/sellerprocurement ^TestSubmitPassesTheDerivedStoreAndTheWholeQuote$",
       "why": "賣家送的 Money 幣別沒有傳進模組"
     },

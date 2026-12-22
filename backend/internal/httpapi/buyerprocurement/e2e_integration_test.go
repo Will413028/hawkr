@@ -77,7 +77,7 @@ func parentOf(n int) *uuid.UUID {
 func (taxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, error) {
 	return []procurement.TaxonomyNode{
 		{ID: catID(1), Name: "葉菜"}, {ID: catID(2), Name: "水果"}, {ID: catID(3), Name: "加工品"},
-		{ID: catID(18), ParentID: parentOf(1), Name: "小白菜"},
+		{ID: catID(18), ParentID: parentOf(1), Name: "帆布袋"},
 		{ID: catID(21), ParentID: parentOf(2), Name: "蘋果"}, {ID: catID(22), ParentID: parentOf(3), Name: "蘋果"},
 	}, nil
 }
@@ -180,7 +180,7 @@ func finished(t *testing.T, evs []*pb.WatchRunResponse) *pb.RunFinished {
 
 func submit(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, requestID, clientID string) *pb.SubmitTurnResponse {
 	t.Helper()
-	res, err := c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{RequestId: requestID, Message: "我要20公斤小白菜送臺北", ClientRequestId: clientID}), accountID))
+	res, err := c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{RequestId: requestID, Message: "我要20箱帆布袋送臺北", ClientRequestId: clientID}), accountID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func submit(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServic
 }
 
 const (
-	ready    = `{"item":"小白菜","unit":"KG","quantity":20}`
+	ready    = `{"item":"帆布袋","unit":"BOX","quantity":20}`
 	ambigous = `{"item":"蘋果"}`
 	cid1     = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	cid2     = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -226,7 +226,7 @@ func TestSubmitTurnThenWatchRunFinishesAndTheSnapshotReflectsIt(t *testing.T) {
 			t.Errorf("事件缺 cursor 或時間：%v", e)
 		}
 	}
-	if result == nil || result.GetSlots().GetItem() != "小白菜" || result.GetRunId() != sub.GetRunId() {
+	if result == nil || result.GetSlots().GetItem() != "帆布袋" || result.GetRunId() != sub.GetRunId() {
 		t.Fatalf("turn_result = %v", result)
 	}
 	rest := watchFrom(t, c, sub.GetRunId(), evs[len(evs)-1].GetCursor())

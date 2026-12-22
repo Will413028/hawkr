@@ -53,11 +53,10 @@ const SLOT_KEY_CODE: Partial<Record<SlotKey, string>> = {
 	[SlotKey.ITEM_RESOLUTION]: "item_resolution",
 	[SlotKey.QUANTITY]: "quantity",
 	[SlotKey.UNIT]: "unit",
-	[SlotKey.PACKAGING]: "packaging",
+	[SlotKey.SPEC]: "spec",
 	[SlotKey.BUDGET_PER_UNIT]: "budget_per_unit",
 	[SlotKey.DELIVERY_ADDRESS]: "delivery_address",
 	[SlotKey.DELIVERY_DATE]: "delivery_date",
-	[SlotKey.EXACT_MATCH_REQUIRED]: "exact_match_required",
 	[SlotKey.ITEM_DISAMBIGUATION]: "crop_disambiguation",
 };
 
@@ -91,7 +90,7 @@ export function slotsFromProto(
 		item: slots.item,
 		quantity: slots.quantity,
 		unit: slots.unit,
-		packaging: slots.packaging,
+		spec: slots.spec,
 		budgetPerUnit:
 			slots.budgetPerUnit === undefined
 				? undefined
@@ -104,7 +103,6 @@ export function slotsFromProto(
 				}
 			: undefined,
 		deliveryDate: formatDate(slots.deliveryDate) || undefined,
-		exactMatchRequired: slots.exactMatchRequired,
 		itemResolution:
 			kind && resolution && resolution.displayValue !== ""
 				? {

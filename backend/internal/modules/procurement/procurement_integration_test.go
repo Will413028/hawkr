@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -71,14 +70,14 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	}
 	must("InsertRequest", q.InsertRequest(ctx, store.InsertRequestParams{ID: c.request, BuyerID: &buyerID, Now: epoch}))
 	n0, err0 := q.InsertRevision(ctx, store.InsertRevisionParams{
-		ID: c.revision, RequestID: c.request, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Quantity: ptr(int32(3)), Unit: ptr("件"),
-		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
+		ID: c.revision, RequestID: c.request, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"),
+		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), DeliveryDate: ptr(epoch), Now: epoch,
 	})
 	rows("InsertRevision", n0, err0)
 	must("InsertConversation", q.InsertConversation(ctx, store.InsertConversationParams{ID: c.conversation, BuyerID: buyerID, RequestID: c.request, Now: epoch}))
 	n, err := q.InsertTurn(ctx, store.InsertTurnParams{
 		ID: c.turn, RequestID: c.request, ConversationID: c.conversation, BuyerID: buyerID, ResultRevisionID: c.revision, Source: "LLM_EXTRACT",
-		BuyerMessage: "我要三件外套", AssistantReply: "好的", Steps: []byte("[]"), RecordedThisTurn: []byte("[]"), OptionalStreak: 2, SkippedSlots: []string{"PACKAGING"}, TurnResult: []byte("{}"), ClientRequestID: id(), Now: epoch,
+		BuyerMessage: "我要三件外套", AssistantReply: "好的", Steps: []byte("[]"), RecordedThisTurn: []byte("[]"), OptionalStreak: 2, SkippedSlots: []string{"SPEC"}, TurnResult: []byte("{}"), ClientRequestID: id(), Now: epoch,
 	})
 	rows("InsertTurn", n, err)
 	must("InsertCandidateSet", q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: c.candidateSet, RequestID: c.request, RequestRevisionID: c.revision, BuyerID: buyerID, Now: epoch}))
@@ -102,7 +101,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), id()
 	n, err = q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
-		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour), ResponseDeadline: epoch.AddDate(0, 0, 30),
+		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour), ResponseDeadline: epoch.AddDate(0, 0, 30),
 	})
 	rows("InsertApproval", n, err)
 	must("InsertApprovalRecipient", q.InsertApprovalRecipient(ctx, store.InsertApprovalRecipientParams{ApprovalID: c.approval, Position: 0, StoreID: storeID}))
@@ -110,7 +109,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	must("ClaimApprovalForExecute", err)
 	n, err = q.MarkApprovalSucceeded(ctx, store.MarkApprovalSucceededParams{ID: c.approval, Version: claimed.Version, Now: epoch})
 	rows("MarkApprovalSucceeded", n, err)
-	n, err = q.InsertPublication(ctx, store.InsertPublicationParams{ID: c.publication, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v2", ClientRequestID: id(), Now: epoch})
+	n, err = q.InsertPublication(ctx, store.InsertPublicationParams{ID: c.publication, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch})
 	rows("InsertPublication", n, err)
 	must("InsertInvite", q.InsertInvite(ctx, store.InsertInviteParams{ID: c.invite, PublicationID: c.publication, Position: 0, StoreID: storeID, Now: epoch}))
 	must("InsertSellerResponse", q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: c.sellerResponse, PublicationID: c.publication, RequestID: c.request, StoreID: storeID, Now: epoch}))
@@ -213,8 +212,8 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if err != nil || len(turns) != 1 {
 		t.Fatalf("ListTurnsByRequest = %d, %v", len(turns), err)
 	}
-	if turns[0].OptionalStreak != 2 || len(turns[0].SkippedSlots) != 1 || turns[0].SkippedSlots[0] != "PACKAGING" {
-		t.Fatalf("optional progress = %d %v, want 2 [PACKAGING]", turns[0].OptionalStreak, turns[0].SkippedSlots)
+	if turns[0].OptionalStreak != 2 || len(turns[0].SkippedSlots) != 1 || turns[0].SkippedSlots[0] != "SPEC" {
+		t.Fatalf("optional progress = %d %v, want 2 [SPEC]", turns[0].OptionalStreak, turns[0].SkippedSlots)
 	}
 	dup, err := q.InsertTurn(ctx, store.InsertTurnParams{
 		ID: id(), RequestID: c.request, ConversationID: c.conversation, BuyerID: c.buyer, ResultRevisionID: rev2, Source: "ANSWER",
@@ -234,7 +233,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 		t.Fatalf("nil SkippedSlots 讀回 = %v, %v, want 空陣列", got.SkippedSlots, err)
 	}
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.turns SET skipped_slots = ARRAY['QUANTITY'] WHERE id = $1`, c.turn); err == nil {
-		t.Fatal("skipped_slots 只允許 PACKAGING、BUDGET_PER_UNIT：QUANTITY 要被 CHECK 擋下")
+		t.Fatal("skipped_slots 只允許 SPEC、BUDGET_PER_UNIT：QUANTITY 要被 CHECK 擋下")
 	}
 	if got, err := q.GetTurnByClientRequest(ctx, store.GetTurnByClientRequestParams{BuyerID: c.buyer, ClientRequestID: turns[0].ClientRequestID}); err != nil || got.ID != c.turn {
 		t.Fatalf("GetTurnByClientRequest = %+v, %v", got, err)
@@ -280,7 +279,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if got, err := q.GetPublicationByClientRequest(ctx, store.GetPublicationByClientRequestParams{BuyerID: &c.buyer, ClientRequestID: pub.ClientRequestID}); err != nil || got.ID != c.publication {
 		t.Fatalf("GetPublicationByClientRequest = %+v, %v", got, err)
 	}
-	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: id(), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v2", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
+	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: id(), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
 		t.Fatalf("同一個核准只能發布一次：n=%d err=%v", dup, err)
 	}
 	otherBuyer := int64(999)
@@ -326,7 +325,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	expiredApproval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: expiredApproval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
-		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertApproval（過期測試）n=%d err=%v", n, err)
 	}
@@ -475,7 +474,7 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	draft := seed(ctx, t, q, 41, false)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: id(), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600,
-		CandidateSetID: draft.candidateSet, SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		CandidateSetID: draft.candidateSet, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
 	}
@@ -566,27 +565,47 @@ func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	}
 }
 
-func TestSellerResponseVersionAllowsEmptyConversionBasis(t *testing.T) {
+func TestSellerResponseVersionRequiresAPositiveOfferedQuantity(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
 	c := seed(ctx, t, q, 61, true)
-	insert := func(version int, basis string) error {
+	insert := func(version, offered int) error {
 		_, err := d.Pool().Exec(ctx, `
 			INSERT INTO procurement.seller_response_versions (
-				id, seller_response_id, version, response_type, spec_note,
-				unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency,
+				id, seller_response_id, version, response_type, spec_note, offered_quantity, currency,
 				goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, valid_until,
 				publication_version, client_request_id, submitted_at, created_at)
-			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', 1, '件', 1, '件', $4, 'TWD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $5, 1, $6, $5, $5)`,
-			id(), c.sellerResponse, version, basis, epoch, id())
+			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4, 'TWD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $5, 1, $6, $5, $5)`,
+			id(), c.sellerResponse, version, offered, epoch, id())
 		return err
 	}
-	if err := insert(1, ""); err != nil {
-		t.Fatalf("空的 conversion_basis 要能寫入：%v", err)
+	if err := insert(1, 1); err != nil {
+		t.Fatalf("報價數量 1 要能寫入：%v", err)
 	}
-	if err := insert(2, strings.Repeat("a", 501)); err == nil {
-		t.Fatal("超過 500 個字元的 conversion_basis 要被擋")
+	if err := insert(2, 0); err == nil {
+		t.Fatal("報價數量 0 要被擋")
+	}
+}
+
+func TestEveryUnitCanBeStoredOnARevisionAndNothingElse(t *testing.T) {
+	ctx := context.Background()
+	d := newDB(t)
+	q := store.New(d.Pool())
+	c := seed(ctx, t, q, 63, false)
+	set := func(unit string) error {
+		_, err := d.Pool().Exec(ctx, `UPDATE procurement.request_revisions SET unit = $2 WHERE id = $1`, c.revision, unit)
+		return err
+	}
+	for _, unit := range []string{"PIECE", "SET", "BOX", "PACK", "PAIR", "KILOGRAM", "METER"} {
+		if err := set(unit); err != nil {
+			t.Errorf("%s 要能寫入：%v", unit, err)
+		}
+	}
+	for _, unit := range []string{"KG", "CATTY", "GRAM", "打"} {
+		if err := set(unit); err == nil {
+			t.Errorf("%s 要被擋", unit)
+		}
 	}
 }
 
@@ -598,7 +617,7 @@ func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	approval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: approval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
-		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertApproval n=%d err=%v", n, err)
 	}
@@ -687,10 +706,10 @@ func TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget(t *te
 	_, err = d.Pool().Exec(ctx, `
 		INSERT INTO procurement.seller_response_versions (
 			id, seller_response_id, version, response_type, spec_note,
-			unit_basis_quantity, unit_basis_unit, offered_quantity, offered_quantity_unit, conversion_basis, currency,
+			offered_quantity, currency,
 			goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, valid_until,
 			publication_version, client_request_id, submitted_at, created_at)
-		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, '件', 1, '件', '', 'USD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $3, 1, $4, $3, $3)`,
+		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, 'USD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $3, 1, $4, $3, $3)`,
 		id(), c.sellerResponse, epoch, id())
 	wantConstraint("報價幣別不在幣別表", "seller_response_versions_currency_check", err)
 }

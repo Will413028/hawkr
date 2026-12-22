@@ -179,10 +179,7 @@ func loadView(ctx context.Context, q *store.Queries, storeID int64, publicationI
 }
 
 func versionOf(resp store.ProcurementSellerResponse, v store.ProcurementSellerResponseVersion, payload model.SellerFacing, now time.Time) (model.SellerResponseVersion, error) {
-	qt, err := quote.QuoteOf(v)
-	if err != nil {
-		return model.SellerResponseVersion{}, err
-	}
+	qt := quote.QuoteOf(v)
 	hash, err := quote.PayloadHash(qt)
 	if err != nil {
 		return model.SellerResponseVersion{}, err
@@ -191,7 +188,7 @@ func versionOf(resp store.ProcurementSellerResponse, v store.ProcurementSellerRe
 		ResponseID: resp.ID, Version: v.Version, PublicationID: resp.PublicationID,
 		Status:      quote.VersionStatus(v.Version, resp.LatestVersion, resp.WithdrawnVersion, v.ValidUntil, now),
 		PayloadHash: hash, SubmittedAt: v.SubmittedAt, Quote: qt,
-		OutsideRange: quote.OutsideRange(payload.LowerBoundAmount, payload.UpperBoundAmount, payload.BasisQuantity, payload.BasisUnit, v),
+		OutsideRange: quote.OutsideRange(payload.LowerBoundAmount, payload.UpperBoundAmount, v),
 	}
 	if v.Version < resp.LatestVersion {
 		out.SupersededByVersion = v.Version + 1

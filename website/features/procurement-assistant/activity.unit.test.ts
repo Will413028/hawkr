@@ -28,9 +28,9 @@ describe("activityLabel", () => {
 				code: "EXTRACT_SLOTS",
 				label: "",
 				status: "SUCCEEDED",
-				text: "抓到你要的蘋果",
+				text: "抓到你要的帆布袋",
 			}),
-		).toBe("抓到你要的蘋果");
+		).toBe("抓到你要的帆布袋");
 	});
 
 	it("超長文字在展示層截斷", () => {

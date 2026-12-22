@@ -19,14 +19,14 @@ var day = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 func revisionRow() store.ProcurementRequestRevision {
 	return store.ProcurementRequestRevision{
-		ID: uuid.NewV7(), Item: ptr("小白菜"), ItemResolutionLabel: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"), BudgetPerUnit: ptr(int64(90)),
-		RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), DeliveryDate: ptr(day), ExactMatchRequired: ptr(false),
+		ID: uuid.NewV7(), Item: ptr("帆布袋"), ItemResolutionLabel: ptr("帆布袋"), Quantity: ptr(int32(3)), Unit: ptr("PIECE"), Spec: ptr("米白"), BudgetPerUnit: ptr(int64(90)),
+		RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), DeliveryDate: ptr(day),
 	}
 }
 
 func approvalRow() store.ProcurementRfqPublicationApproval {
 	return store.ProcurementRfqPublicationApproval{
-		ID: uuid.NewV7(), SchemaVersion: rfqhash.SchemaV2,
+		ID: uuid.NewV7(), SchemaVersion: rfqhash.SchemaV3,
 		RangeLowerAmount: 100, RangeUpperAmount: 200, BuyerNote: "請盡快", ResponseDeadline: day.AddDate(0, 0, -3),
 	}
 }
@@ -46,6 +46,9 @@ func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 		"approval note": func(a *store.ProcurementRfqPublicationApproval, _ *store.ProcurementRequestRevision) {
 			a.BuyerNote = "x"
 		},
+		"approval exact match": func(a *store.ProcurementRfqPublicationApproval, _ *store.ProcurementRequestRevision) {
+			a.ExactMatchRequired = true
+		},
 		"approval deadline": func(a *store.ProcurementRfqPublicationApproval, _ *store.ProcurementRequestRevision) {
 			a.ResponseDeadline = day
 		},
@@ -59,10 +62,10 @@ func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 			r.Quantity = ptr(int32(4))
 		},
 		"revision unit": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
-			r.Unit = ptr("GRAM")
+			r.Unit = ptr("SET")
 		},
-		"revision packaging": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
-			r.Packaging = nil
+		"revision spec": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
+			r.Spec = nil
 		},
 		"revision city": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
 			r.Locality = ptr("x")
@@ -86,24 +89,24 @@ func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 func TestAssembledSellerHashIgnoresFieldsTheSellerNeverSees(t *testing.T) {
 	base, _ := assemble(approvalRow(), revisionRow(), compiled{})
 	a, r := approvalRow(), revisionRow()
-	r.BudgetPerUnit, r.ExactMatchRequired = ptr(int64(1)), ptr(true)
+	r.BudgetPerUnit = ptr(int64(1))
 	a.ID, a.ExpiresAt = uuid.NewV7(), day
 	got, _ := assemble(a, r, compiled{})
 	if got.sellerHash != base.sellerHash {
-		t.Error("買家自己的預算與精確比對、核准的 ID 與到期時間賣家看不到，不該進賣家可見內容的 hash")
+		t.Error("買家自己的預算、核准的 ID 與到期時間賣家看不到，不該進賣家可見內容的 hash")
 	}
 }
 
 func sellerBase() model.SellerFacing {
 	return model.SellerFacing{
-		Item: "小白菜", ItemLabel: "小白菜", Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"), DeliveryArea: model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"},
+		Item: "帆布袋", ItemLabel: "帆布袋", Quantity: ptr(int32(3)), Unit: ptr("PIECE"), Spec: "米白", DeliveryArea: model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"},
 		DeliveryDate: ptr(day), ResponseDate: day.AddDate(0, 0, -3), BuyerNote: "請盡快",
-		BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
+		Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 	}
 }
 
 func TestSellerHashCoversEveryPayloadField(t *testing.T) {
-	want, err := rfqhash.SellerFacing(sellerInput(rfqhash.SchemaV2, sellerBase()))
+	want, err := rfqhash.SellerFacing(sellerInput(rfqhash.SchemaV3, sellerBase()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,30 +114,29 @@ func TestSellerHashCoversEveryPayloadField(t *testing.T) {
 		"item":        func(p *model.SellerFacing) { p.Item = "x" },
 		"label":       func(p *model.SellerFacing) { p.ItemLabel = "x" },
 		"quantity":    func(p *model.SellerFacing) { p.Quantity = nil },
-		"unit":        func(p *model.SellerFacing) { p.Unit = ptr("GRAM") },
-		"packaging":   func(p *model.SellerFacing) { p.Packaging = nil },
+		"unit":        func(p *model.SellerFacing) { p.Unit = ptr("SET") },
+		"spec":        func(p *model.SellerFacing) { p.Spec = "" },
+		"exact":       func(p *model.SellerFacing) { p.ExactMatchRequired = true },
 		"region":      func(p *model.SellerFacing) { p.DeliveryArea.RegionCode = "x" },
 		"area":        func(p *model.SellerFacing) { p.DeliveryArea.AdministrativeArea = "x" },
 		"locality":    func(p *model.SellerFacing) { p.DeliveryArea.Locality = "x" },
 		"date":        func(p *model.SellerFacing) { p.DeliveryDate = nil },
 		"deadline":    func(p *model.SellerFacing) { p.ResponseDate = day },
 		"note":        func(p *model.SellerFacing) { p.BuyerNote = "x" },
-		"basis q":     func(p *model.SellerFacing) { p.BasisQuantity = 1000 },
-		"basis u":     func(p *model.SellerFacing) { p.BasisUnit = "GRAM" },
 		"currency":    func(p *model.SellerFacing) { p.Currency = "USD" },
 		"lower bound": func(p *model.SellerFacing) { p.LowerBoundAmount++ },
 		"upper bound": func(p *model.SellerFacing) { p.UpperBoundAmount++ },
 	} {
 		p := sellerBase()
 		mutate(&p)
-		if got, _ := rfqhash.SellerFacing(sellerInput(rfqhash.SchemaV2, p)); got == want {
+		if got, _ := rfqhash.SellerFacing(sellerInput(rfqhash.SchemaV3, p)); got == want {
 			t.Errorf("改 %s，賣家可見內容的 hash 沒變", name)
 		}
 	}
 }
 
 func TestAudienceHashCoversEveryApprovalField(t *testing.T) {
-	base := store.ProcurementRfqPublicationApproval{SchemaVersion: rfqhash.SchemaV2}
+	base := store.ProcurementRfqPublicationApproval{SchemaVersion: rfqhash.SchemaV3}
 	want, err := rfqhash.Audience(audienceInput(base, nil))
 	if err != nil {
 		t.Fatal(err)

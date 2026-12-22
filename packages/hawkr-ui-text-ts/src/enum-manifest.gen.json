@@ -456,6 +456,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.common.v1alpha1.Unit",
+      "tsName": "Unit",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.content.v1alpha1.AppType",
       "tsName": "AppType",
       "tsModule": "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb",
