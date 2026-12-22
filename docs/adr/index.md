@@ -121,6 +121,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-22 | [訂單收件個資：揭露必選理由、遮罩補齊姓名與備註、結束 180 天後清除](2026-12-22-order-recipient-pii-reveal-reason-masking-retention.md) |  |
 | 2026-12-21 | [多店一次結帳：優惠券群組鎖、未付款整組取消、多單付款契約與重複付款邊界](2026-12-21-ordering-multi-store-checkout-coupon-payment.md) |  |
 | 2026-12-21 | [訂單生命週期通知目錄與未確認收貨的完成期限（D38）](2026-12-21-ordering-lifecycle-notifications-and-completion-deadline.md) |  |
 | 2026-12-21 | [訂單明細不存商品圖，顯示時向 catalog 讀取目前封面圖（D35）](2026-12-21-ordering-item-images-read-live-catalog.md) |  |

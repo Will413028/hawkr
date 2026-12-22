@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-11-14；收款開通 ADR D62） |
+| 狀態 | accepted（Will，2026-11-14；收款開通 ADR D62）；保存期由 `2026-12-22-order-recipient-pii-reveal-reason-masking-retention.md` 定為五年 |
 | 領域 | architecture |
 | 日期 | 2026-11-14 |
 | 影響範圍 | `internal/platform/adminaudit`（新）、`internal/httpapi/adminauth`（宣告表加紀錄模式）、`internal/modules/payment`（三個後台寫入接上、刪除自有紀錄表）、`cmd/hawkr`（`admin-audit` 營運子命令） |
