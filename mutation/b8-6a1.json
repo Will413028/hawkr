@@ -57,9 +57,9 @@
     {
       "id": "publication-without-address",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
-      "old": "if rev.ShipToID == nil {",
-      "new": "if rev.ShipToID == nil && rev.Unit == nil {",
+      "file": "backend/internal/modules/procurement/internal/rfq/rfq.go",
+      "old": "if set.Destination == nil {",
+      "new": "if set.Destination == nil && rev.Unit == nil {",
       "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit$",
       "why": "A request whose address was rewound can still be published; the failed-precondition assertion after the address is cleared fails."
     },

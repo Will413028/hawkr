@@ -136,7 +136,11 @@ func (w *quoteWorld) count(sql string, args ...any) int {
 
 func (w *quoteWorld) quote(terms quoteTerms) procurement.AcceptSellerQuoteInput {
 	w.t.Helper()
-	validUntil := w.now.Add(48 * time.Hour)
+	return w.quoteUntil(terms, w.now.Add(48*time.Hour))
+}
+
+func (w *quoteWorld) quoteUntil(terms quoteTerms, validUntil time.Time) procurement.AcceptSellerQuoteInput {
+	w.t.Helper()
 	response, err := w.procurement.SubmitSellerResponse(w.ctx, procurement.SubmitSellerResponseInput{
 		StoreID: w.storeID, PublicationID: w.publication.ID, ClientRequestID: uuid.NewV7(), ExpectedPublicationVersion: "1",
 		ExpectedSellerFacingHash: w.publication.SellerFacingHash,

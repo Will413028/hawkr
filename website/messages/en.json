@@ -16,6 +16,8 @@
 		"quoteHandlingDays": "Handling time",
 		"quoteHandlingDaysValue": "{days, plural, one {# working day} other {# working days}}",
 		"rfqMissingContext": "The requirement is missing a quantity, unit or delivery address. Add it in the conversation.",
+		"rfqResponseDeadlineHelp": "Optional. Leave it blank for 30 days from today; the latest is 90 days from today. Suppliers see this date in the invitation and on the request page.",
+		"rfqResponseDeadlineTooLate": "The response deadline cannot be later than 90 days from today.",
 		"rfqReadonlyHelp": "The seller receives your full address only after a deal is made. To change the quantity, unit or date, go back to the conversation to create a new version of the requirement; this screen does not reuse the old estimate, so you will need to confirm again.",
 		"candidateSearchLabel": "Search candidates",
 		"candidateSearchPlaceholder": "Search candidates or criteria",

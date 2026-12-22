@@ -21,6 +21,7 @@ func subscribeProcurement(bus *events.Bus, d *db.DB, log *slog.Logger) {
 	m := newProcurement(d, nil, nil, nil, nil, bus, log)
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnOrderCancelled)
+	events.Subscribe(bus, m.OnOrderShipped)
 }
 
 func newProcurement(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, addresses procurement.AddressReader, sellers procurement.SellerModule, bus *events.Bus, log *slog.Logger) *procurement.Module {

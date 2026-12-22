@@ -82,6 +82,7 @@ type ProcurementBuyerQuoteAcceptance struct {
 	PaymentDeadline           time.Time
 	ClientRequestID           uuid.UUID
 	AcceptedAt                time.Time
+	ShippedAt                 *time.Time
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
 }
@@ -197,7 +198,7 @@ type ProcurementRfqPublicationApproval struct {
 	RangeUpperAmount  int64
 	BuyerNote         string
 	CandidateSetID    uuid.UUID
-	ResponseDeadline  *time.Time
+	ResponseDeadline  time.Time
 	State             string
 	SchemaVersion     string
 	ClientRequestID   uuid.UUID

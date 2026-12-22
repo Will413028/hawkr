@@ -94,8 +94,8 @@
       "id": "replay-after-writable-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)",
-      "new": "case err == nil:\n\t\t\tif err := checkWritable(ctx, q, resp, v, now); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)",
+      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
+      "new": "case err == nil:\n\t\t\tif _, err := checkWritable(ctx, q, resp, v, s.Now); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayReturnsTheFirstVersionBeforeAnyOtherCheck$",
       "why": "A retry after the seller declined (or the window closed) is rejected instead of replayed."
     },
@@ -103,8 +103,8 @@
       "id": "replay-after-publication-cas",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)",
-      "new": "case err == nil:\n\t\t\tif expectedPublication != v.pub.Version || in.ExpectedSellerFacingHash != v.hash {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetPublication)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)",
+      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
+      "new": "case err == nil:\n\t\t\tif expectedPublication != v.pub.Version || in.ExpectedSellerFacingHash != v.hash {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetPublication)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayWithDifferentExpectedFieldsIsRejected$",
       "why": "Replay is checked after the publication CAS, so a retry with a stale expected_publication_version is judged as a version conflict instead of a client_request_id mismatch."
     },
@@ -112,8 +112,8 @@
       "id": "replay-after-response-version-cas",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)",
-      "new": "case err == nil:\n\t\t\tif expectedResponse != resp.LatestVersion {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetSellerResponse)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)",
+      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
+      "new": "case err == nil:\n\t\t\tif expectedResponse != resp.LatestVersion {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetSellerResponse)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayReturnsTheFirstVersionBeforeAnyOtherCheck$",
       "why": "Replay is checked after the response version CAS, so a retry is judged as already submitted."
     },

@@ -54,7 +54,7 @@
 | 發布預覽：候選不在候選集裡 | INVALID_ARGUMENT，欄位 `selected_candidate_ids[i]` | `TestPreviewPublicationDirectBranches` |
 | 發布預覽：候選身分解析失敗（Internal） | 不存在：候選只有 `store_id`（NOT NULL、CHECK > 0） | schema |
 | 發布預覽：回價期限格式 | handler 以 `google.type.Date` 驗證日曆日期，INVALID_ARGUMENT | `TestDateFromProto` |
-| 發布預覽：回價期限早於今天（舊程式不查） | INVALID_ARGUMENT，欄位 `response_deadline`；今天以營業時區（台北）算，執行時再查一次（回 `publication_approval` 衝突，因為 Execute 請求沒有這個欄位） | `TestPreviewPublicationResponseDeadlineIsBoundedByTodayInTaipei`、`TestDeadlinePassedUsesTheTaipeiCalendarDay`、`TestExecuteRechecksTheResponseDeadlineInTaipei` |
+| 發布預覽：回價期限早於今天（舊程式不查） | INVALID_ARGUMENT，欄位 `response_deadline`；沒填取台北今天加 30 天、晚於今天加 90 天也拒絕（B8 步驟 6a4）；今天以營業時區（台北）算，執行時再查一次（回 `publication_approval` 衝突，因為 Execute 請求沒有這個欄位） | `TestPreviewPublicationResponseDeadlineIsBoundedByTodayInTaipei`、`TestDeadlinePassedUsesTheTaipeiCalendarDay`、`TestExecuteRechecksTheResponseDeadlineInTaipei` |
 | 發布預覽：冪等鍵撞到不同核准（IDEMPOTENCY_KEY_CONFLICT） | INVALID_ARGUMENT，欄位 `client_request_id`；內容相同回同一份核准；比對含區間、補充說明與候選集本身，期限在首次呼叫後過了也照回放 | `TestPreviewPublicationRejectsTheSameKeyWithDifferentContent`、`TestPreviewPublicationReplayIsNotBlockedByADeadlineThatPassedSinceTheFirstCall` |
 | 執行：命令重送回原發布 | `Replayed` 為 true，不重複建邀請與事件（先於其餘檢查，過期核准也回放） | `TestExecuteReplaysTheFirstPublicationWithoutNewInvitesOrEvents` |
 | 執行：同鍵不同內容（ErrPublicationCommandConflict） | INVALID_ARGUMENT，欄位 `client_request_id`；比對含 `approval_version` | `TestExecuteRejectsTheSameKeyWithDifferentContent`、`TestExecuteReplayComparesTheApprovalVersion` |
@@ -77,7 +77,7 @@
 |---|---|---|---|---|
 | 讀取詳情時建回價身分列（舊 `ensureIdentity`） | 之後的寫入需要列 | 否：契約標 NO_SIDE_EFFECTS，列只有寫入需要 | 第一次寫入才建（`EnsureSellerResponse` 從邀請列 SELECT，只有被邀請的店插得進去） | 讀取不建列（`TestReadsCreateNoRows`）；Decline 也走同一條 |
 | 回價身分列的列版本 CAS（舊 `seller_responses.version`） | 串行賣家與買家的寫入 | 否：新 schema 沒有該欄 | `SELECT … FOR UPDATE` 鎖身分列，與 `AcceptSellerQuote` 的 `LockSellerResponseForBuyer` 鎖同一列 | 寫入先鎖店家列（`LockNotRetired`）再鎖身分列（seller 在 procurement 之下）；`TestSubmitAndAcceptSerializeOnTheResponseRow` |
-| 「已停止寫入」的儲存狀態（舊 `PUBLICATION_CLOSED`、`OTHER_WON`） | 有寫入者 | 否（S6 只留 `DECLINED`） | 由列推導，不存 | 已婉拒、需求有 ACTIVE 接受單、買家已刪（發布列 `buyer_id` 為 NULL）、`response_deadline` 已過（台北時區當日結束）、需求在發布後已變更（`rfq.RequestChanged`）；婉拒本身不受後四者限制；訂單取消解除 live 鎖後重新可寫（A9-D45(3)）。已知：不同店之間沒有互鎖，另一家店在接受提交的同時改價，改價版本會成為沒有讀取者的版本，無害 |
+| 「已停止寫入」的儲存狀態（舊 `PUBLICATION_CLOSED`、`OTHER_WON`） | 有寫入者 | 否（S6 只留 `DECLINED`） | 由列推導，不存 | 已婉拒、需求有 ACTIVE 接受單、買家已刪（發布列 `buyer_id` 為 NULL）、買家刪除了詢價的對話（B8 步驟 6a4）、`response_deadline` 已過（台北時區當日結束）、需求在發布後已變更（`rfq.RequestChanged`）；婉拒本身不受後五者限制；訂單取消解除 live 鎖後重新可寫（A9-D45(3)）。已知：不同店之間沒有互鎖，另一家店在接受提交的同時改價，改價版本會成為沒有讀取者的版本，無害 |
 | 撤回與婉拒的 command 表（`reason_code` 存在 command 列） | 冪等與稽核 | 否（S4） | 目標狀態的方法，`reason_code` 存在身分列 | `withdrawn_reason_code`、`write_closed_reason_code`（去頭尾空白、最多 64 字、空字串存 NULL，登記在 `trimmedColumns`）；`withdrawn_version` 是單值：版本 1 撤回後送出版本 2 再撤回，版本 1 顯示 SUPERSEDED，買家端只看目前版本，不處理 |
 | 版本表的 `outside_buyer_requested_range` 欄 | 讀取時用 | 否：買家端與賣家端都對核准區間現算（A9-D35(2)） | 不存 | 欄位刪除（migration `procurement_seller_side`）；賣家回應的 `outside_buyer_requested_range` 由 `quote.OutsideRange` 算 |
 | 草稿 JSONB 無上限 | 形狀不固定 | 部分：形狀不固定，但大小必須有界 | 文字欄沿用正式回價的字數上限，整份 jsonb 文字 ≤ 16 KiB（只有 DB CHECK 量，違規對成 INVALID_ARGUMENT／`Draft`；Go 序列化與 jsonb 文字的位元組數不同，不在 Go 重算） | `NormalizeDraft` 去頭尾空白、驗列舉、負數與處理天數值域；`handling_days`（工作日，1–30）在 proto 是 `optional`，草稿可不填、正式送出必填 |

@@ -71,11 +71,10 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		if err != nil {
 			return err
 		}
-		now := s.Now()
 		first, err := q.GetSellerResponseVersionByKey(ctx, store.GetSellerResponseVersionByKeyParams{SellerResponseID: resp.ID, ClientRequestID: in.ClientRequestID})
 		switch {
 		case err == nil:
-			out, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, now)
+			out, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())
 			return err
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("sellerside：讀取回價的冪等鍵：%w", err)
@@ -83,7 +82,8 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		if expectedPublication != v.pub.Version || in.ExpectedSellerFacingHash != v.hash {
 			return quote.VersionConflict("the request publication was updated", quote.TargetPublication)
 		}
-		if err := checkWritable(ctx, q, resp, v, now); err != nil {
+		now, err := checkWritable(ctx, q, resp, v, s.Now)
+		if err != nil {
 			return err
 		}
 		if err := checkRangeCurrency(ctx, n.Quote.Currency, v.payload); err != nil {
@@ -94,6 +94,9 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		}
 		if !n.Quote.ValidUntil.After(now) {
 			return apperr.InvalidInputOn([]string{"ValidUntil"}, "ValidUntil 必須在現在之後")
+		}
+		if n.Quote.ValidUntil.After(now.Add(MaxQuoteValidity)) {
+			return apperr.InvalidInputOn([]string{"ValidUntil"}, "ValidUntil 不得晚於 90 天後")
 		}
 		next := resp.LatestVersion + 1
 		row, err := q.InsertSellerResponseVersion(ctx, store.InsertSellerResponseVersionParams{

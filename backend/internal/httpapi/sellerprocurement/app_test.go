@@ -330,6 +330,7 @@ func TestReadModelsCarryTheWriteClosedReason(t *testing.T) {
 		"ACTIVE_ACCEPTANCE": pb.WriteClosedReason_WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE,
 		"DEADLINE_PASSED":   pb.WriteClosedReason_WRITE_CLOSED_REASON_DEADLINE_PASSED,
 		"REQUEST_CHANGED":   pb.WriteClosedReason_WRITE_CLOSED_REASON_REQUEST_CHANGED,
+		"REQUEST_CLOSED":    pb.WriteClosedReason_WRITE_CLOSED_REASON_REQUEST_CLOSED,
 	}
 	for code, want := range cases {
 		item, err := itemToProto(procurement.SellerPublicationItem{WriteClosedReason: code, Payload: procurement.SellerFacing{Currency: "TWD"}})

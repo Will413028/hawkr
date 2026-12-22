@@ -1,0 +1,130 @@
+{
+ "mutants": [
+  {
+   "id": "erasure-ignores-deadline",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/retention/erasure.go",
+   "old": "if !rfq.DeadlinePassed(p.ResponseDeadline, now) {",
+   "new": "if !rfq.DeadlinePassed(p.ResponseDeadline, now) && false {",
+   "test": "internal/app ^TestErasureKeepsTheAddressUntilTheResponseDeadlineHasPassedInTaipei$",
+   "why": "期限未過不清除"
+  },
+  {
+   "id": "erasure-ignores-standing-quote",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/retention/erasure.go",
+   "old": "== quote.Stands {",
+   "new": "== quote.Standing(-1) {",
+   "test": "internal/app ^TestErasureKeepsTheAddressWhileAQuoteIsStillValid$",
+   "why": "有仍有效回價不清除"
+  },
+  {
+   "id": "erasure-ignores-order-in-progress",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/retention/erasure.go",
+   "old": "if orderInProgress(a.State, a.ShippedAt) {",
+   "new": "if orderInProgress(a.State, a.ShippedAt) && false {",
+   "test": "internal/app ^TestErasureKeepsTheAddressUntilTheOrderShips$",
+   "why": "出貨前不清除"
+  },
+  {
+   "id": "erasure-ignores-idle-period",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/retention/erasure.go",
+   "old": "return !updated.After(now.Add(-IdleAfter)), nil",
+   "new": "return !updated.After(now), nil",
+   "test": "internal/app ^TestErasureOfAnUnpublishedRequestWaitsThirtyIdleDays$",
+   "why": "沒有發布的明細要閒置 30 天"
+  },
+  {
+   "id": "order-shipped-not-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/quote/accept.go",
+   "old": "OrderNo: e.OrderNo, ShippedAt",
+   "new": "OrderNo: e.OrderNo + \"x\", ShippedAt",
+   "test": "internal/app ^TestErasureKeepsTheAddressUntilTheOrderShips$",
+   "why": "出貨事件要寫 shipped_at"
+  },
+  {
+   "id": "conversation-delete-keeps-address",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
+   "old": "Now: s.Now(), RequestID: conv.RequestID}); err != nil {\n\t\t\treturn fmt.Errorf(\"conversation：清除",
+   "new": "Now: s.Now()}); err != nil {\n\t\t\treturn fmt.Errorf(\"conversation：清除",
+   "test": "internal/app ^TestDeletingTheConversationErasesTheAddressAndClosesTheQuoteRequest$",
+   "why": "刪除對話要清除明細"
+  },
+  {
+   "id": "seller-write-ignores-closed-request",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
+   "old": "RequestClosed:    closed,",
+   "new": "RequestClosed:    closed && false,",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "why": "對話刪除後賣家不可寫"
+  },
+  {
+   "id": "seller-write-does-not-lock-conversation",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/store/seller.sql.go",
+   "old": "WHERE request_id = $1 FOR SHARE\n",
+   "new": "WHERE request_id = $1 \n",
+   "test": "internal/modules/procurement/internal/sellerside ^TestSubmitWaitsForAConcurrentConversationDeletionAndThenRejects$",
+   "why": "賣家寫入要與刪除對話序列化"
+  },
+  {
+   "id": "default-deadline-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
+   "old": "AddDate(0, 0, DefaultResponseDays)",
+   "new": "AddDate(0, 0, 0*DefaultResponseDays)",
+   "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationFillsThirtyDaysAndReplaysByTheEffectiveDate$",
+   "why": "沒填期限補 30 天"
+  },
+  {
+   "id": "valid-until-unbounded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
+   "old": "if n.Quote.ValidUntil.After(now.Add(MaxQuoteValidity)) {",
+   "new": "if n.Quote.ValidUntil.After(now.Add(MaxQuoteValidity)) && false {",
+   "test": "internal/modules/procurement/internal/sellerside ^TestSubmitTakesValidUntilNoLaterThanNinetyDaysAhead$",
+   "why": "有效期上限 90 天"
+  },
+  {
+   "id": "response-deadline-unbounded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
+   "old": "if deadline.After(twtime.Day(now).AddDate(0, 0, MaxResponseDays)) {",
+   "new": "if deadline.After(twtime.Day(now).AddDate(0, 0, MaxResponseDays)) && false {",
+   "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationResponseDeadlineIsAtMostNinetyDaysAway$",
+   "why": "回價期限上限 90 天"
+  },
+  {
+   "id": "preview-ignores-erased-address",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
+   "old": "if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil {",
+   "new": "if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil && rev.ShipToID == nil {",
+   "test": "internal/modules/procurement/internal/rfq ^TestAnErasedAddressBlocksPreviewAndExecuteUntilOneIsChosenAgain$",
+   "why": "預覽要擋已清除的地址"
+  },
+  {
+   "id": "execute-ignores-erased-address",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/rfq/publication_execute.go",
+   "old": "if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil {",
+   "new": "if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil && rev.ShipToID == nil {",
+   "test": "internal/modules/procurement/internal/rfq ^TestAnErasedAddressBlocksPreviewAndExecuteUntilOneIsChosenAgain$",
+   "why": "發布要擋已清除的地址"
+  },
+  {
+   "id": "read-point-keeps-erased-address",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/slots/revision.go",
+   "old": "if erased {",
+   "new": "if erased && false {",
+   "test": "internal/modules/procurement/internal/turn ^TestAnErasedAddressIsNeverCarriedIntoANewRevision$",
+   "why": "已清除的地址當作沒有地址"
+  }
+ ]
+}

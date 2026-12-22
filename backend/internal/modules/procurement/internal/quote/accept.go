@@ -75,18 +75,23 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput) (model.Acceptan
 		if err != nil {
 			return fmt.Errorf("quote：鎖回價 %s：%w", probe.ID, err)
 		}
-		if resp.LatestVersion != in.ExpectedVersion || (resp.WithdrawnVersion != nil && *resp.WithdrawnVersion == in.ExpectedVersion) {
-			return VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse)
-		}
-		if resp.WriteClosedAt != nil {
-			return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
-		}
-		version, err := q.GetSellerResponseVersion(ctx, store.GetSellerResponseVersionParams{SellerResponseID: resp.ID, Version: in.ExpectedVersion})
-		if err != nil {
-			return fmt.Errorf("quote：讀取回價 %s 的版本 %d：%w", resp.ID, in.ExpectedVersion, err)
+		version, versionErr := q.GetSellerResponseVersion(ctx, store.GetSellerResponseVersionParams{SellerResponseID: resp.ID, Version: in.ExpectedVersion})
+		if versionErr != nil && !errors.Is(versionErr, pgx.ErrNoRows) {
+			return fmt.Errorf("quote：讀取回價 %s 的版本 %d：%w", resp.ID, in.ExpectedVersion, versionErr)
 		}
 		now := s.Now().UTC().Truncate(time.Microsecond)
-		if now.After(version.ValidUntil) {
+		standing := StandingOf(resp, in.ExpectedVersion, version.ValidUntil, now)
+		switch standing {
+		case Replaced:
+			return VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse)
+		case Declined:
+			return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
+		case Stands, Expired:
+		}
+		if versionErr != nil {
+			return fmt.Errorf("quote：讀取回價 %s 的版本 %d：%w", resp.ID, in.ExpectedVersion, versionErr)
+		}
+		if standing == Expired {
 			return apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired)
 		}
 		pub, err := q.GetPublication(ctx, store.GetPublicationParams{ID: resp.PublicationID, BuyerID: &in.BuyerID})
@@ -223,6 +228,13 @@ func acceptanceOf(id, responseID uuid.UUID, version int32, currency string, pric
 func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled) error {
 	if _, err := store.New(s.DB.Conn(ctx)).CancelAcceptanceByOrderNo(ctx, store.CancelAcceptanceByOrderNoParams{OrderNo: e.OrderNo, Now: s.Now()}); err != nil {
 		return fmt.Errorf("quote：解除訂單 %s 的成交：%w", e.OrderNo, err)
+	}
+	return nil
+}
+
+func (s Service) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) error {
+	if _, err := store.New(s.DB.Conn(ctx)).MarkAcceptanceShipped(ctx, store.MarkAcceptanceShippedParams{OrderNo: e.OrderNo, ShippedAt: e.ShippedAt, Now: s.Now()}); err != nil {
+		return fmt.Errorf("quote：記錄訂單 %s 的出貨：%w", e.OrderNo, err)
 	}
 	return nil
 }

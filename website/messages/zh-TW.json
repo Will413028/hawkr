@@ -16,6 +16,8 @@
 		"quoteHandlingDays": "處理天數",
 		"quoteHandlingDaysValue": "{days} 個工作天",
 		"rfqMissingContext": "需求缺少數量、單位或收件地址，請回到對話補充。",
+		"rfqResponseDeadlineHelp": "選填，不填就是今天起 30 天，最晚可選 90 天後。供應商會在邀請信與需求頁看到這個日期。",
+		"rfqResponseDeadlineTooLate": "回覆期限不能晚於 90 天後",
 		"rfqReadonlyHelp": "完整地址成交後才會提供給賣家。要修改數量、單位或交期，請回到對話產生新的需求版本；本畫面不會沿用舊試算，後續需重新確認。",
 		"candidateSearchLabel": "搜尋候選",
 		"candidateSearchPlaceholder": "搜尋候選或條件",

@@ -206,6 +206,13 @@ func (e Executor) failCategoryUnavailable(ctx context.Context, ld loaded) error 
 		if err != nil {
 			return fmt.Errorf("search：版本序號：%w", err)
 		}
+		set, err := slots.Load(ctx, q, buyer, active)
+		if err != nil {
+			return err
+		}
+		if set.Destination == nil {
+			active.RegionCode, active.AdministrativeArea, active.Locality, active.ShipToID = nil, nil, nil, nil
+		}
 		n, err := q.InsertRevision(ctx, withoutResolution(active, store.InsertRevisionParams{
 			ID: uuid.NewV7(), RevisionNo: no, ParentRevisionID: &active.ID, Now: now, RequestID: ld.run.RequestID, BuyerID: &buyer,
 		}))

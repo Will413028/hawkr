@@ -75,6 +75,10 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 		if err != nil {
 			return err
 		}
+		closed, err := closedRequests(ctx, q, requestIDs)
+		if err != nil {
+			return err
+		}
 		now := s.Now()
 		for _, r := range rows {
 			v, err := newView(r.ProcurementRfqPublication, r.ProcurementRfqPublicationApproval, r.ProcurementRequestRevision)
@@ -86,7 +90,7 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 				return err
 			}
 			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload}
-			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
+			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
 			if st, ok := byPublication[v.pub.ID]; ok {
 				facts.Declined = st.WriteClosedAt != nil
 				item.HasDraft = st.HasDraft
@@ -134,7 +138,11 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 		if err != nil {
 			return err
 		}
-		facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active, RequestChanged: changed}
+		closed, err := closedRequests(ctx, q, []uuid.UUID{v.pub.RequestID})
+		if err != nil {
+			return err
+		}
+		facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active, RequestChanged: changed}
 		resp, err := q.GetSellerResponse(ctx, store.GetSellerResponseParams{PublicationID: publicationID, StoreID: storeID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			out.WriteClosedReason = facts.cause()
@@ -170,4 +178,16 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 		return nil
 	})
 	return out, err
+}
+
+func closedRequests(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	ids, err := q.ListDeletedConversationRequests(ctx, requestIDs)
+	if err != nil {
+		return nil, fmt.Errorf("sellerside：讀取需求的對話：%w", err)
+	}
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
 }

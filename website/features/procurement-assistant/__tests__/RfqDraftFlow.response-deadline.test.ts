@@ -245,6 +245,40 @@ describe("RfqDraftFlow — 回覆期限", () => {
 		).toBe(false);
 	});
 
+	it("上限是台北今天起 90 天", async () => {
+		await renderAtReconfirm();
+
+		expect(deadlineInput().getAttribute("max")).toBe("2026-12-13");
+	});
+
+	it("晚於 90 天時擋下發布並說明原因", async () => {
+		const { fn: onPreviewRfqPublication } = publicationSpy();
+		await renderAtReconfirm(onPreviewRfqPublication);
+
+		fireEvent.change(deadlineInput(), { target: { value: "2026-12-14" } });
+		fireEvent.click(reconfirmCheckbox());
+
+		expect(screen.getByText("回覆期限不能晚於 90 天後")).toBeTruthy();
+		const cta = screen.getByRole("button", { name: "確認並準備發布" });
+		expect(cta.hasAttribute("disabled")).toBe(true);
+		fireEvent.click(cta);
+		expect(onPreviewRfqPublication).not.toHaveBeenCalled();
+	});
+
+	it("剛好第 90 天可以", async () => {
+		await renderAtReconfirm();
+
+		fireEvent.change(deadlineInput(), { target: { value: "2026-12-13" } });
+		fireEvent.click(reconfirmCheckbox());
+
+		expect(screen.queryByText("回覆期限不能晚於 90 天後")).toBeNull();
+		expect(
+			screen
+				.getByRole("button", { name: "確認並準備發布" })
+				.hasAttribute("disabled"),
+		).toBe(false);
+	});
+
 	it("改期限會作廢既有核准", async () => {
 		const { fn: onPreviewRfqPublication, commands } = publicationSpy();
 		await renderAtReconfirm(onPreviewRfqPublication);

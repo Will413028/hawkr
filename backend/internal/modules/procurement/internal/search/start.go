@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -80,6 +81,13 @@ func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (
 		return uuid.UUID{}, fmt.Errorf("search：讀取現行版本：%w", err)
 	}
 	if _, err := queryOf(rev); err != nil {
+		return uuid.UUID{}, notReady()
+	}
+	set, err := slots.Load(ctx, q, in.BuyerID, rev)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	if set.Destination == nil {
 		return uuid.UUID{}, notReady()
 	}
 	id := uuid.NewV7()

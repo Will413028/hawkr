@@ -38,7 +38,7 @@ func SellerFacing(p procurement.SellerFacing, publicationVersion string) (*pb.Se
 	amounts := rpc.NewAmounts(p.Currency)
 	out := &pb.SellerFacingRfq{
 		Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, DeliveryArea: DeliveryArea(p.DeliveryArea),
-		DeliveryDate: Date(p.DeliveryDate), ResponseDeadline: Date(p.ResponseDate), BuyerNote: p.BuyerNote,
+		DeliveryDate: Date(p.DeliveryDate), ResponseDeadline: Date(&p.ResponseDate), BuyerNote: p.BuyerNote,
 		BuyerRequestedRange: &pb.SellerFacingRequestedRange{
 			BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount),
 		},

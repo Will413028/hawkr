@@ -27,7 +27,7 @@ func revisionRow() store.ProcurementRequestRevision {
 func approvalRow() store.ProcurementRfqPublicationApproval {
 	return store.ProcurementRfqPublicationApproval{
 		ID: uuid.NewV7(), SchemaVersion: rfqhash.SchemaV2,
-		RangeLowerAmount: 100, RangeUpperAmount: 200, BuyerNote: "請盡快", ResponseDeadline: ptr(day.AddDate(0, 0, -3)),
+		RangeLowerAmount: 100, RangeUpperAmount: 200, BuyerNote: "請盡快", ResponseDeadline: day.AddDate(0, 0, -3),
 	}
 }
 
@@ -47,7 +47,7 @@ func TestAssembledSellerHashCoversEveryApprovalAndRevisionField(t *testing.T) {
 			a.BuyerNote = "x"
 		},
 		"approval deadline": func(a *store.ProcurementRfqPublicationApproval, _ *store.ProcurementRequestRevision) {
-			a.ResponseDeadline = nil
+			a.ResponseDeadline = day
 		},
 		"revision item": func(_ *store.ProcurementRfqPublicationApproval, r *store.ProcurementRequestRevision) {
 			r.Item = ptr("x")
@@ -97,7 +97,7 @@ func TestAssembledSellerHashIgnoresFieldsTheSellerNeverSees(t *testing.T) {
 func sellerBase() model.SellerFacing {
 	return model.SellerFacing{
 		Item: "小白菜", ItemLabel: "小白菜", Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"), DeliveryArea: model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"},
-		DeliveryDate: ptr(day), ResponseDate: ptr(day.AddDate(0, 0, -3)), BuyerNote: "請盡快",
+		DeliveryDate: ptr(day), ResponseDate: day.AddDate(0, 0, -3), BuyerNote: "請盡快",
 		BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 	}
 }
@@ -117,7 +117,7 @@ func TestSellerHashCoversEveryPayloadField(t *testing.T) {
 		"area":        func(p *model.SellerFacing) { p.DeliveryArea.AdministrativeArea = "x" },
 		"locality":    func(p *model.SellerFacing) { p.DeliveryArea.Locality = "x" },
 		"date":        func(p *model.SellerFacing) { p.DeliveryDate = nil },
-		"deadline":    func(p *model.SellerFacing) { p.ResponseDate = ptr(day) },
+		"deadline":    func(p *model.SellerFacing) { p.ResponseDate = day },
 		"note":        func(p *model.SellerFacing) { p.BuyerNote = "x" },
 		"basis q":     func(p *model.SellerFacing) { p.BasisQuantity = 1000 },
 		"basis u":     func(p *model.SellerFacing) { p.BasisUnit = "GRAM" },
@@ -173,18 +173,19 @@ func TestAudienceShape(t *testing.T) {
 	}
 }
 
-func TestSameDate(t *testing.T) {
-	later := day.Add(5 * time.Hour)
+func TestDeadlineOfDefaultsToThirtyDaysAfterTheTaipeiDayOfTheFirstCall(t *testing.T) {
+	at := time.Date(2026, 11, 22, 16, 30, 0, 0, time.UTC)
+	given := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
-		name       string
-		stored, in *time.Time
-		want       bool
+		name string
+		in   *time.Time
+		want time.Time
 	}{
-		{"both nil", nil, nil, true}, {"stored only", &day, nil, false}, {"input only", nil, &day, false},
-		{"same day other hour", &day, &later, true}, {"other day", &day, ptr(day.AddDate(0, 0, 1)), false},
+		{"沒填", nil, time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)},
+		{"有填只取曆日", &given, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
 	} {
-		if got := sameDate(tc.stored, tc.in); got != tc.want {
-			t.Errorf("%s：sameDate = %v", tc.name, got)
+		if got := deadlineOf(tc.in, at); !got.Equal(tc.want) {
+			t.Errorf("%s：%s，要 %s", tc.name, got, tc.want)
 		}
 	}
 }

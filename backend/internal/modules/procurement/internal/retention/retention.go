@@ -3,6 +3,7 @@ package retention
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -12,9 +13,12 @@ import (
 type Service struct {
 	db  *db.DB
 	now func() time.Time
+	log *slog.Logger
 }
 
-func New(d *db.DB, now func() time.Time) *Service { return &Service{db: d, now: now} }
+func New(d *db.DB, now func() time.Time, log *slog.Logger) *Service {
+	return &Service{db: d, now: now, log: log}
+}
 
 type step struct {
 	name   string

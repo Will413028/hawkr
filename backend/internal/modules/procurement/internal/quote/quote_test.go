@@ -206,3 +206,29 @@ func TestPageTokenRoundTripsAndRejectsGarbage(t *testing.T) {
 		}
 	}
 }
+
+func TestStandingOf(t *testing.T) {
+	at := time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
+	one, closed := int32(1), at
+	latest := store.ProcurementSellerResponse{LatestVersion: 2}
+	for name, c := range map[string]struct {
+		resp       store.ProcurementSellerResponse
+		version    int32
+		validUntil time.Time
+		want       Standing
+	}{
+		"有效":       {latest, 2, at.Add(time.Hour), Stands},
+		"有效期等於現在":  {latest, 2, at, Stands},
+		"剛過期":      {latest, 2, at.Add(-time.Microsecond), Expired},
+		"被新版取代":    {latest, 1, at.Add(time.Hour), Replaced},
+		"目前版本已撤回":  {store.ProcurementSellerResponse{LatestVersion: 1, WithdrawnVersion: &one}, 1, at.Add(time.Hour), Replaced},
+		"撤回的是舊版":   {store.ProcurementSellerResponse{LatestVersion: 2, WithdrawnVersion: &one}, 2, at.Add(time.Hour), Stands},
+		"賣家婉拒":     {store.ProcurementSellerResponse{LatestVersion: 2, WriteClosedAt: &closed}, 2, at.Add(time.Hour), Declined},
+		"婉拒排在過期前":  {store.ProcurementSellerResponse{LatestVersion: 2, WriteClosedAt: &closed}, 2, at.Add(-time.Hour), Declined},
+		"改版排在婉拒前面": {store.ProcurementSellerResponse{LatestVersion: 2, WriteClosedAt: &closed}, 1, at.Add(-time.Hour), Replaced},
+	} {
+		if got := StandingOf(c.resp, c.version, c.validUntil, at); got != c.want {
+			t.Errorf("%s：%d，要 %d", name, got, c.want)
+		}
+	}
+}

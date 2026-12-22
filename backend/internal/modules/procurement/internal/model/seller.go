@@ -31,6 +31,7 @@ const (
 	WriteClosedDeadlinePassed   = "DEADLINE_PASSED"
 	WriteClosedActiveAcceptance = "ACTIVE_ACCEPTANCE"
 	WriteClosedRequestChanged   = "REQUEST_CHANGED"
+	WriteClosedRequestClosed    = "REQUEST_CLOSED"
 )
 
 type QuoteInput struct {

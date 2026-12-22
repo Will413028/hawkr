@@ -101,7 +101,7 @@ func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []int64) 
 func sellerInput(schemaVersion string, p model.SellerFacing) rfqhash.SellerFacingInput {
 	return rfqhash.SellerFacingInput{
 		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging,
-		DeliveryArea: rfqhash.DeliveryArea(p.DeliveryArea), DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(p.ResponseDate), BuyerNote: p.BuyerNote,
+		DeliveryArea: rfqhash.DeliveryArea(p.DeliveryArea), DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(&p.ResponseDate), BuyerNote: p.BuyerNote,
 		Range: rfqhash.SellerRange{BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, Currency: p.Currency, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
 	}
 }

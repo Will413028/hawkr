@@ -772,3 +772,25 @@ func TestResumeRunAnswerTurnHasNoCommandSlotAndIsNeverReplayedBySubmitAnswer(t *
 		t.Fatalf("欄位 %v", fields)
 	}
 }
+
+func TestAnErasedAddressIsNeverCarriedIntoANewRevision(t *testing.T) {
+	f := newFixture(t)
+	rev := f.seed("臺北市", "REQUIREMENT_READY")
+	erased := *f.active().ShipToID
+	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE procurement.request_ship_tos SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1`, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.answer(rev, turn.AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"}, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	a := f.active()
+	if a.ShipToID != nil || a.RegionCode != nil || a.AdministrativeArea != nil || a.Locality != nil {
+		t.Fatalf("已清除的地址不能帶進新版本：%+v", a)
+	}
+	if _, err := f.answerAddress(a.ID, addrTaipei, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.active().ShipToID; got == nil || *got == erased {
+		t.Fatalf("重選地址要寫一列新的收件明細：%v", got)
+	}
+}

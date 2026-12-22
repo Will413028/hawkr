@@ -38,6 +38,12 @@ ON CONFLICT (publication_id, store_id) DO NOTHING;
 -- name: LockSellerResponseForStore :one
 SELECT * FROM procurement.seller_responses WHERE publication_id = @publication_id AND store_id = @store_id FOR UPDATE;
 
+-- name: LockRequestConversationDeleted :one
+SELECT (deleted_at IS NOT NULL)::boolean AS deleted FROM procurement.conversations WHERE request_id = @request_id FOR SHARE;
+
+-- name: ListDeletedConversationRequests :many
+SELECT request_id FROM procurement.conversations WHERE request_id = ANY(@request_ids::uuid[]) AND deleted_at IS NOT NULL;
+
 -- name: LockPublicationBuyer :one
 SELECT buyer_id FROM procurement.rfq_publications WHERE id = @id FOR SHARE;
 

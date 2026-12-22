@@ -104,6 +104,22 @@ describe("詢價草稿變更收件地址", () => {
 		);
 	});
 
+	it("收件地址被清除後仍能重選", () => {
+		render(
+			withAppRouter(
+				React.createElement(
+					RfqDraftFlow,
+					draftProps(async () => {}, {
+						slots: { ...slots, deliveryArea: undefined },
+					}),
+				),
+			),
+		);
+		expect(changeButton().disabled).toBe(false);
+		fireEvent.click(changeButton());
+		expect(screen.getByRole("button", { name: /王小明/ })).toBeTruthy();
+	});
+
 	it.each([
 		["已發布", { published: true }],
 		[

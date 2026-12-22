@@ -87,6 +87,10 @@ SELECT * FROM procurement.buyer_quote_acceptances WHERE request_id = @request_id
 UPDATE procurement.buyer_quote_acceptances SET state = 'CANCELLED', updated_at = @now
 WHERE order_no = @order_no AND state = 'ACTIVE';
 
+-- name: MarkAcceptanceShipped :execrows
+UPDATE procurement.buyer_quote_acceptances SET shipped_at = @shipped_at::timestamptz, updated_at = @now
+WHERE order_no = @order_no AND shipped_at IS NULL;
+
 -- name: GetLatestPendingApprovalByRequest :one
 SELECT * FROM procurement.rfq_publication_approvals
 WHERE request_id = @request_id AND buyer_id = @buyer_id AND state = 'PENDING' AND expires_at > @now::timestamptz

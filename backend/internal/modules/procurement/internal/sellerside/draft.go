@@ -67,7 +67,8 @@ func (s Service) UpsertDraft(ctx context.Context, storeID int64, publicationID u
 		if err != nil {
 			return err
 		}
-		if err := checkWritable(ctx, q, resp, v, s.Now()); err != nil {
+		now, err := checkWritable(ctx, q, resp, v, s.Now)
+		if err != nil {
 			return err
 		}
 		var row store.ProcurementSellerResponseDraft
@@ -77,9 +78,9 @@ func (s Service) UpsertDraft(ctx context.Context, storeID int64, publicationID u
 			} else if !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("sellerside：讀取草稿：%w", err)
 			}
-			row, err = q.InsertSellerDraft(ctx, store.InsertSellerDraftParams{SellerResponseID: resp.ID, Payload: payload, Now: s.Now()})
+			row, err = q.InsertSellerDraft(ctx, store.InsertSellerDraftParams{SellerResponseID: resp.ID, Payload: payload, Now: now})
 		} else {
-			row, err = q.UpdateSellerDraft(ctx, store.UpdateSellerDraftParams{SellerResponseID: resp.ID, Payload: payload, ExpectedVersion: expected, Now: s.Now()})
+			row, err = q.UpdateSellerDraft(ctx, store.UpdateSellerDraftParams{SellerResponseID: resp.ID, Payload: payload, ExpectedVersion: expected, Now: now})
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			return quote.VersionConflict("the draft was updated", TargetDraft)

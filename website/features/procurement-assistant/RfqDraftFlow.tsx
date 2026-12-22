@@ -132,6 +132,8 @@ function QuoteTotalRange({ preview }: { preview: RfqPricePreview }) {
 	);
 }
 
+const MAX_RESPONSE_DEADLINE_DAYS = 90;
+
 export default function RfqDraftFlow({
 	requestId,
 	revisionId,
@@ -240,10 +242,17 @@ export default function RfqDraftFlow({
 		t,
 	);
 	const todayTaipei = formatTaipeiIsoDate(Date.now());
+	const latestDeadlineTaipei = formatTaipeiIsoDate(
+		Date.now() + MAX_RESPONSE_DEADLINE_DAYS * 24 * 60 * 60 * 1000,
+	);
 	const responseDeadlineError =
 		responseDeadline && todayTaipei && responseDeadline < todayTaipei
 			? "回覆期限不能早於今天"
-			: null;
+			: responseDeadline &&
+					latestDeadlineTaipei &&
+					responseDeadline > latestDeadlineTaipei
+				? t("rfqResponseDeadlineTooLate")
+				: null;
 	const desiredRangeBlocking = Boolean(desiredRangeError);
 	const preview = previewState.status === "success" ? previewState.data : null;
 	const publicationLocked =
@@ -1107,15 +1116,14 @@ export default function RfqDraftFlow({
 						<div className="assistant-rfq-reconfirm__deadline">
 							<label htmlFor="assistant-rfq-response-deadline">
 								<strong>回覆期限</strong>
-								<small>
-									選填。供應商會在邀請信與需求頁看到這個日期；不填就不顯示期限。
-								</small>
+								<small>{t("rfqResponseDeadlineHelp")}</small>
 							</label>
 							<input
 								id="assistant-rfq-response-deadline"
 								type="date"
 								value={responseDeadline}
 								min={todayTaipei || undefined}
+								max={latestDeadlineTaipei || undefined}
 								disabled={
 									publicationState.status === "loading" ||
 									executionState.status === "loading" ||

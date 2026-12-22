@@ -48,8 +48,8 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 			out = closureOf(resp)
 			return nil
 		}
-		now := s.Now()
-		if err := checkWithdrawable(ctx, q, resp, v, now); err != nil {
+		now, err := checkWithdrawable(ctx, q, resp, v, s.Now)
+		if err != nil {
 			return err
 		}
 		if resp.LatestVersion != expected {

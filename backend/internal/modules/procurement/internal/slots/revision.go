@@ -1,6 +1,26 @@
 package slots
 
-import "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+import (
+	"context"
+	"fmt"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+)
+
+func Load(ctx context.Context, q *store.Queries, buyerID int64, r store.ProcurementRequestRevision) (Set, error) {
+	s := FromRevision(r)
+	if s.Destination == nil {
+		return s, nil
+	}
+	erased, err := q.IsShipToErased(ctx, store.IsShipToErasedParams{ID: s.Destination.ShipToID, RequestID: r.RequestID, BuyerID: &buyerID})
+	if err != nil {
+		return Set{}, fmt.Errorf("slots：讀取收件資料狀態：%w", err)
+	}
+	if erased {
+		s.Destination = nil
+	}
+	return s, nil
+}
 
 func FromRevision(r store.ProcurementRequestRevision) Set {
 	s := Set{

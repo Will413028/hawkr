@@ -40,8 +40,8 @@
       "id": "seller-write-ignores-the-change",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "\t\tRequestChanged:   changed,\n\t}, nil",
-      "new": "\t\tRequestChanged:   changed && !changed,\n\t}, nil",
+      "old": "\t\tRequestChanged:   changed,\n\t}, now, nil",
+      "new": "\t\tRequestChanged:   changed && !changed,\n\t}, now, nil",
       "test": "internal/modules/procurement/internal/sellerside ^TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored$",
       "why": "Seller writes go through against a changed request; the RFQ_REQUEST_CHANGED assertion on the draft write fails."
     },

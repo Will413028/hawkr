@@ -17,6 +17,9 @@ func TestRequestChangedIsTheLastClosureCause(t *testing.T) {
 		"進行中的成交排在前面": {closureFacts{ActiveAcceptance: true, RequestChanged: true}, model.WriteClosedActiveAcceptance},
 		"期限排在前面":     {closureFacts{DeadlinePassed: true, RequestChanged: true}, model.WriteClosedDeadlinePassed},
 		"買家已刪排在前面":   {closureFacts{RequesterDeleted: true, RequestChanged: true}, model.WriteClosedRequesterDeleted},
+		"買家已刪排在已結束前": {closureFacts{RequesterDeleted: true, RequestClosed: true}, model.WriteClosedRequesterDeleted},
+		"婉拒排在已結束前":   {closureFacts{Declined: true, RequestClosed: true}, model.WriteClosedDeclined},
+		"已結束排在期限前":   {closureFacts{RequestClosed: true, DeadlinePassed: true, ActiveAcceptance: true, RequestChanged: true}, model.WriteClosedRequestClosed},
 		"婉拒排在前面":     {closureFacts{Declined: true, RequestChanged: true}, model.WriteClosedDeclined},
 		"沒有原因":       {closureFacts{}, ""},
 	} {

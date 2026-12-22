@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -21,6 +22,9 @@ const (
 	ApprovalTTL = 24 * time.Hour
 
 	MaxBuyerNoteRunes = 500
+
+	DefaultResponseDays = 30
+	MaxResponseDays     = 90
 )
 
 const (
@@ -61,6 +65,17 @@ func notReady(msg string) error {
 func checkPublishable(req store.ProcurementRequest) error {
 	if !search.Searchable(req.Status) {
 		return notReady("request is not ready to publish an rfq")
+	}
+	return nil
+}
+
+func checkShipTo(ctx context.Context, q *store.Queries, buyerID int64, rev store.ProcurementRequestRevision) error {
+	set, err := slots.Load(ctx, q, buyerID, rev)
+	if err != nil {
+		return err
+	}
+	if set.Destination == nil {
+		return notReady("request has no delivery address")
 	}
 	return nil
 }

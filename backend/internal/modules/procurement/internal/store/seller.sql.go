@@ -427,6 +427,30 @@ func (q *Queries) ListActiveRevisions(ctx context.Context, requestIds []uuid.UUI
 	return items, nil
 }
 
+const listDeletedConversationRequests = `-- name: ListDeletedConversationRequests :many
+SELECT request_id FROM procurement.conversations WHERE request_id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
+`
+
+func (q *Queries) ListDeletedConversationRequests(ctx context.Context, requestIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listDeletedConversationRequests, requestIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var request_id uuid.UUID
+		if err := rows.Scan(&request_id); err != nil {
+			return nil, err
+		}
+		items = append(items, request_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSellerPublicationViews = `-- name: ListSellerPublicationViews :many
 SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.packaging, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.ship_to_id, rev.delivery_date, rev.exact_match_required, rev.created_at
 FROM procurement.rfq_publication_invites i
@@ -590,6 +614,17 @@ func (q *Queries) LockPublicationBuyer(ctx context.Context, id uuid.UUID) (*int6
 	var buyer_id *int64
 	err := row.Scan(&buyer_id)
 	return buyer_id, err
+}
+
+const lockRequestConversationDeleted = `-- name: LockRequestConversationDeleted :one
+SELECT (deleted_at IS NOT NULL)::boolean AS deleted FROM procurement.conversations WHERE request_id = $1 FOR SHARE
+`
+
+func (q *Queries) LockRequestConversationDeleted(ctx context.Context, requestID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, lockRequestConversationDeleted, requestID)
+	var deleted bool
+	err := row.Scan(&deleted)
+	return deleted, err
 }
 
 const lockSellerResponseForStore = `-- name: LockSellerResponseForStore :one

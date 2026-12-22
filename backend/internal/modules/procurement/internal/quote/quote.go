@@ -69,6 +69,27 @@ func VersionStatus(version, latest int32, withdrawn *int32, validUntil, now time
 	}
 }
 
+type Standing int
+
+const (
+	Stands Standing = iota
+	Replaced
+	Declined
+	Expired
+)
+
+func StandingOf(r store.ProcurementSellerResponse, version int32, validUntil, now time.Time) Standing {
+	switch {
+	case r.LatestVersion != version || (r.WithdrawnVersion != nil && *r.WithdrawnVersion == version):
+		return Replaced
+	case r.WriteClosedAt != nil:
+		return Declined
+	case now.After(validUntil):
+		return Expired
+	}
+	return Stands
+}
+
 func Acceptability(status string, requestChanged, writeClosed, requestHasLiveAcceptance bool) string {
 	switch status {
 	case model.ResponseWithdrawn:

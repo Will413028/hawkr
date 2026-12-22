@@ -43,15 +43,19 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 			return err
 		}
 		now := s.Now()
-		if in.ResponseDeadline != nil && DeadlinePassed(*in.ResponseDeadline, now) {
+		deadline := deadlineOf(in.ResponseDeadline, now)
+		if DeadlinePassed(deadline, now) {
 			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不得早於今天")
+		}
+		if deadline.After(twtime.Day(now).AddDate(0, 0, MaxResponseDays)) {
+			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不得晚於 %d 天後", MaxResponseDays)
 		}
 		req, rev, err := lockRequest(ctx, q, in.BuyerID, in.RequestID, in.ExpectedRevisionID)
 		if err != nil {
 			return err
 		}
-		if rev.ShipToID == nil {
-			return notReady("request has no delivery address")
+		if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil {
+			return err
 		}
 		if _, err := quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 			return err
@@ -80,11 +84,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		a := store.InsertApprovalParams{
 			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
 			Currency: model.BuyerCurrency(), RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
-			SchemaVersion: rfqhash.SchemaV2, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL),
-		}
-		if in.ResponseDeadline != nil {
-			d := dateOnly(*in.ResponseDeadline)
-			a.ResponseDeadline = &d
+			SchemaVersion: rfqhash.SchemaV2, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL), ResponseDeadline: deadline,
 		}
 		n, err := q.InsertApproval(ctx, a)
 		if err != nil {
@@ -173,7 +173,7 @@ func replayApproval(ctx context.Context, q *store.Queries, in PreviewPublication
 		return model.PublicationPreview{}, fmt.Errorf("rfq：讀取發布核准的冪等鍵：%w", err)
 	}
 	if a.RequestID != in.RequestID || a.RequestRevisionID != in.ExpectedRevisionID || a.Currency != model.BuyerCurrency() || a.RangeLowerAmount != in.LowerBoundAmount || a.RangeUpperAmount != in.UpperBoundAmount ||
-		a.BuyerNote != note || !sameDate(a.ResponseDeadline, in.ResponseDeadline) || a.CandidateSetID != in.CandidateSetID {
+		a.BuyerNote != note || !deadlineOf(in.ResponseDeadline, a.CreatedAt).Equal(dateOnly(a.ResponseDeadline)) || a.CandidateSetID != in.CandidateSetID {
 		return model.PublicationPreview{}, idempotencyMismatch()
 	}
 	c, err := compile(ctx, q, in.BuyerID, a)
@@ -194,11 +194,11 @@ func replayApproval(ctx context.Context, q *store.Queries, in PreviewPublication
 	return approvalPreviewOf(a, c), nil
 }
 
-func sameDate(stored, in *time.Time) bool {
-	if stored == nil || in == nil {
-		return stored == nil && in == nil
+func deadlineOf(in *time.Time, at time.Time) time.Time {
+	if in == nil {
+		return twtime.Day(at).AddDate(0, 0, DefaultResponseDays)
 	}
-	return dateOnly(*stored).Equal(dateOnly(*in))
+	return dateOnly(*in)
 }
 
 func previewOfApproval(ctx context.Context, q *store.Queries, buyerID int64, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {

@@ -192,6 +192,9 @@
     "RFQ_REQUEST_CHANGED": {
       "message": "The request behind this quote request has changed, so this action is not available right now."
     },
+    "RFQ_REQUEST_CLOSED": {
+      "message": "The buyer has closed this quote request, so it no longer accepts quotes."
+    },
     "RFQ_RESPONSE_DEADLINE_PASSED": {
       "message": "The deadline to respond to this quote request has passed."
     },

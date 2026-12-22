@@ -122,15 +122,9 @@ func (d Direct) Rewind(ctx context.Context, in RewindInput) ([]byte, error) {
 		if err != nil {
 			return decision{}, uuid.UUID{}, err
 		}
-		next := setFromRevision(*target)
-		if next.Destination != nil {
-			erased, err := q.IsShipToErased(ctx, store.IsShipToErasedParams{ID: next.Destination.ShipToID, RequestID: c.request, BuyerID: &c.buyer})
-			if err != nil {
-				return decision{}, uuid.UUID{}, fmt.Errorf("turn：讀取收件資料狀態：%w", err)
-			}
-			if erased {
-				next.Destination = nil
-			}
+		next, err := slots.Load(ctx, q, c.buyer, *target)
+		if err != nil {
+			return decision{}, uuid.UUID{}, err
 		}
 		return rewindDecision(in.Locale, st.prior, next, slot), target.ID, nil
 	}

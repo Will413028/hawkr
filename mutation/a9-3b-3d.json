@@ -13,8 +13,8 @@
       "id": "accept-skips-valid-until-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "if now.After(version.ValidUntil) {",
-      "new": "if false && now.After(version.ValidUntil) {",
+      "old": "if standing == Expired {",
+      "new": "if false && standing == Expired {",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsAnExpiredVersion$",
       "why": "An expired version can be accepted."
     },
@@ -30,17 +30,17 @@
     {
       "id": "accept-skips-latest-version-check",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "if resp.LatestVersion != in.ExpectedVersion || (resp.WithdrawnVersion",
-      "new": "if (resp.WithdrawnVersion",
+      "file": "backend/internal/modules/procurement/internal/quote/quote.go",
+      "old": "r.LatestVersion != version || (r.WithdrawnVersion",
+      "new": "(r.WithdrawnVersion",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsAVersionThatIsNoLongerTheLatest$",
       "why": "A version that is no longer the latest can be accepted."
     },
     {
       "id": "accept-skips-withdrawn-check",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "(resp.WithdrawnVersion != nil && *resp.WithdrawnVersion == in.ExpectedVersion)",
+      "file": "backend/internal/modules/procurement/internal/quote/quote.go",
+      "old": "(r.WithdrawnVersion != nil && *r.WithdrawnVersion == version)",
       "new": "false",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsAWithdrawnVersion$",
       "why": "A withdrawn version can be accepted."
@@ -48,9 +48,9 @@
     {
       "id": "accept-skips-write-closed-check",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/quote/accept.go",
-      "old": "if resp.WriteClosedAt != nil {",
-      "new": "if false && resp.WriteClosedAt != nil {",
+      "file": "backend/internal/modules/procurement/internal/quote/quote.go",
+      "old": "case r.WriteClosedAt != nil:",
+      "new": "case false && r.WriteClosedAt != nil:",
       "test": "internal/modules/procurement/internal/quote ^TestAcceptRejectsWhenTheSellerStoppedWriting$",
       "why": "A response the seller stopped writing (declined) can be accepted."
     },

@@ -49,7 +49,7 @@ func (f *fakeModule) PreviewRfqPublication(_ context.Context, in procurement.Pre
 	return procurement.PublicationPreview{
 		ApprovalID: rfqID, ApprovalVersion: 1, AudienceHash: "a", SellerFacingHash: "s", ExpiresAt: rfqTime, RecipientCount: 2,
 		Payload: procurement.SellerFacing{
-			Item: "小白菜", ItemLabel: "小白菜", Quantity: &qty, Unit: &unit, DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &day, ResponseDate: &day, BuyerNote: "請盡快",
+			Item: "小白菜", ItemLabel: "小白菜", Quantity: &qty, Unit: &unit, DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &day, ResponseDate: day, BuyerNote: "請盡快",
 			BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 100, UpperBoundAmount: 200,
 		},
 	}, nil

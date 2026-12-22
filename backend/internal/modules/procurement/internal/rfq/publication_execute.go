@@ -35,6 +35,9 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		if err != nil {
 			return err
 		}
+		if err := checkShipTo(ctx, q, in.BuyerID, rev); err != nil {
+			return err
+		}
 		stale := versionConflict("the approval is no longer executable", TargetPublicationApproval)
 		approval, err := q.GetApprovalForBuyer(ctx, store.GetApprovalForBuyerParams{ID: in.ApprovalID, BuyerID: &in.BuyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -57,7 +60,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		if err != nil {
 			return fmt.Errorf("rfq：領取發布核准：%w", err)
 		}
-		if claimed.RequestRevisionID != rev.ID || (claimed.ResponseDeadline != nil && DeadlinePassed(*claimed.ResponseDeadline, now)) {
+		if claimed.RequestRevisionID != rev.ID || DeadlinePassed(claimed.ResponseDeadline, now) {
 			return stale
 		}
 		effective, err := search.IsEffective(ctx, q, req, in.BuyerID, claimed.CandidateSetID)

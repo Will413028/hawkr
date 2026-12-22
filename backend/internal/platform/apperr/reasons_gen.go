@@ -80,6 +80,7 @@ var (
 	ReasonRfqRequestChanged            = Reason{name: "RFQ_REQUEST_CHANGED"}
 	ReasonRfqBuyerInactive             = Reason{name: "RFQ_BUYER_INACTIVE"}
 	ReasonRfqStoreNotOpen              = Reason{name: "RFQ_STORE_NOT_OPEN"}
+	ReasonRfqRequestClosed             = Reason{name: "RFQ_REQUEST_CLOSED"}
 )
 
 var allReasons = []Reason{
@@ -159,4 +160,5 @@ var allReasons = []Reason{
 	ReasonRfqRequestChanged,
 	ReasonRfqBuyerInactive,
 	ReasonRfqStoreNotOpen,
+	ReasonRfqRequestClosed,
 }

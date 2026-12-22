@@ -144,7 +144,9 @@ func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementReque
 	if active == nil {
 		return prior, nil
 	}
-	prior.current = setFromRevision(*active)
+	if prior.current, err = slots.Load(ctx, q, buyerID, *active); err != nil {
+		return priorState{}, err
+	}
 	appr, err := q.GetLatestPendingApprovalByRequest(ctx, store.GetLatestPendingApprovalByRequestParams{RequestID: req.ID, BuyerID: buyer, Now: now})
 	switch {
 	case err == nil:

@@ -70,7 +70,11 @@ func (g Reader) read(ctx context.Context, buyerID int64, requestID, runID uuid.U
 	if err != nil {
 		return model.CandidateSearch{}, fmt.Errorf("search：讀取現行版本：%w", err)
 	}
-	matched, unverifiable := reply.CandidateFacts(locale, slots.FromRevision(rev))
+	set, err := slots.Load(ctx, q, buyerID, rev)
+	if err != nil {
+		return model.CandidateSearch{}, err
+	}
+	matched, unverifiable := reply.CandidateFacts(locale, set)
 	rows, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: *r.CandidateSetID, BuyerID: buyerID})
 	if err != nil {
 		return model.CandidateSearch{}, fmt.Errorf("search：讀取候選：%w", err)

@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -116,7 +118,7 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	ctx := t.Context()
 	f.submit(invitedStore, "", f.validQuote())
 	must(t, f.d.InTx(ctx, func(ctx context.Context) error {
-		return retention.New(f.d, func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+		return retention.New(f.d, func() time.Time { return f.now }, slog.New(slog.DiscardHandler)).OnBuyerDeleted(ctx, f.buyer)
 	}))
 	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
 		t.Fatal("買家刪除後發布列的 buyer_id 要是 NULL")
@@ -514,6 +516,7 @@ func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
 		{"回價期限已過", apperr.ReasonRfqResponseDeadlinePassed, model.WriteClosedDeadlinePassed, func(f *fixture) {
 			f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-22'`)
 		}},
+		{"買家已結束詢價", apperr.ReasonRfqRequestClosed, model.WriteClosedRequestClosed, func(f *fixture) { f.closeConversation() }},
 	}
 	for _, b := range blockers {
 		t.Run(b.name, func(t *testing.T) {
@@ -572,6 +575,7 @@ func TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins(t *testing.T) {
 			f.t.Fatal(err)
 		}
 	}
+	closed := func(f *fixture) { f.closeConversation() }
 	cases := []struct {
 		name   string
 		apply  []func(*fixture)
@@ -584,6 +588,10 @@ func TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins(t *testing.T) {
 		{"買家已刪除與期限已過", []func(*fixture){deadline, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
 		{"買家已刪除與進行中的成交", []func(*fixture){active, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
 		{"期限已過與進行中的成交", []func(*fixture){active, deadline}, apperr.ReasonRfqResponseDeadlinePassed, model.WriteClosedDeadlinePassed},
+		{"婉拒與買家已結束", []func(*fixture){closed, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
+		{"買家已刪除與買家已結束", []func(*fixture){closed, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
+		{"買家已結束與期限已過", []func(*fixture){deadline, closed}, apperr.ReasonRfqRequestClosed, model.WriteClosedRequestClosed},
+		{"買家已結束與進行中的成交", []func(*fixture){active, closed}, apperr.ReasonRfqRequestClosed, model.WriteClosedRequestClosed},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -797,7 +805,7 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	deleted := make(chan error, 1)
 	go func() {
 		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
-			return retention.New(f.d, func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+			return retention.New(f.d, func() time.Time { return f.now }, slog.New(slog.DiscardHandler)).OnBuyerDeleted(ctx, f.buyer)
 		})
 	}()
 	blocked := func() bool {
@@ -825,4 +833,113 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
 		t.Fatal("賣家提交後買家刪除要完成")
 	}
+}
+
+func (f *fixture) closeConversation() {
+	f.t.Helper()
+	f.exec(`UPDATE procurement.conversations SET deleted_at = $2, updated_at = $2 WHERE request_id = $1`, f.request, f.now)
+}
+
+func (f *fixture) waitsOnLock(table string, done <-chan error) {
+	f.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for f.count("pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE $1", "%"+table+"%") == 0 {
+		select {
+		case err := <-done:
+			f.t.Fatalf("鎖還沒放開就完成了：%v", err)
+		default:
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatalf("沒有在 %s 上等鎖", table)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestSubmitWaitsForAConcurrentConversationDeletionAndThenRejects(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	deleting, err := f.d.Pool().Begin(ctx)
+	must(t, err)
+	defer func() { _ = deleting.Rollback(context.Background()) }()
+	_, err = deleting.Exec(ctx, `UPDATE procurement.conversations SET deleted_at = $2 WHERE request_id = $1`, f.request, f.now)
+	must(t, err)
+	done := make(chan error, 1)
+	in := f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote())
+	go func() {
+		_, err := f.service().Submit(ctx, in)
+		done <- err
+	}()
+	f.waitsOnLock("conversations", done)
+	must(t, deleting.Commit(ctx))
+	wantClosed(t, <-done, apperr.ReasonRfqRequestClosed)
+	if n := f.count("procurement.seller_response_versions"); n != 0 {
+		t.Fatalf("被擋下的寫入留下版本：%d", n)
+	}
+}
+
+func TestSellerWritesReadTheClockAfterLockingThePublication(t *testing.T) {
+	for name, write := range map[string]func(ctx context.Context, f *fixture, svc sellerside.Service) error{
+		"送出": func(ctx context.Context, f *fixture, svc sellerside.Service) error {
+			_, err := svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
+			return err
+		},
+		"存草稿": func(ctx context.Context, f *fixture, svc sellerside.Service) error {
+			_, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := t.Context()
+			f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-23'`)
+			f.hash = f.currentHash()
+			f.exec(`INSERT INTO procurement.seller_responses (id, publication_id, request_id, store_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)`,
+				uuid.NewV7(), f.publication, f.request, invitedStore, f.now)
+			var clock atomic.Pointer[time.Time]
+			clock.Store(&f.now)
+			svc := f.service()
+			svc.Now = func() time.Time { return *clock.Load() }
+			holder, err := f.d.Pool().Begin(ctx)
+			must(t, err)
+			defer func() { _ = holder.Rollback(context.Background()) }()
+			_, err = holder.Exec(ctx, `SELECT 1 FROM procurement.rfq_publications WHERE id = $1 FOR NO KEY UPDATE`, f.publication)
+			must(t, err)
+			done := make(chan error, 1)
+			go func() { done <- write(ctx, f, svc) }()
+			f.waitsOnLock("rfq_publications", done)
+			after := time.Date(2026, 11, 23, 16, 0, 0, 0, time.UTC)
+			clock.Store(&after)
+			must(t, holder.Commit(ctx))
+			wantClosed(t, <-done, apperr.ReasonRfqResponseDeadlinePassed)
+		})
+	}
+}
+
+func (f *fixture) currentHash() string {
+	f.t.Helper()
+	d, err := f.service().Get(context.Background(), invitedStore, f.publication)
+	must(f.t, err)
+	return d.Summary.SellerFacingHash
+}
+
+func TestSubmitTakesValidUntilNoLaterThanNinetyDaysAhead(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	q := f.validQuote()
+	over := f.now.Add(sellerside.MaxQuoteValidity + time.Microsecond)
+	q.ValidUntil = &over
+	_, err := f.service().Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", q))
+	wantKind(t, err, apperr.KindInvalidInput)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "ValidUntil" {
+		t.Fatalf("要指向 ValidUntil：%v", err)
+	}
+	draft, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", q)
+	if err != nil || draft.Version != 1 {
+		t.Fatalf("草稿不擋有效期：%v", err)
+	}
+	last := f.now.Add(sellerside.MaxQuoteValidity)
+	q.ValidUntil = &last
+	f.submit(invitedStore, "", q)
 }

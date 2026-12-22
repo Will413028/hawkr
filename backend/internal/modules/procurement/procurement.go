@@ -204,7 +204,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(d.DB, d.Now),
+		retention:  retention.New(d.DB, d.Now, d.Logger),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -286,11 +286,20 @@ func executors(d Deps, ledger run.Ledger, rs *resolver.Resolver) map[string]Exec
 func (m *Module) AddWorkers(workers *river.Workers) {
 	m.dispatcher.AddWorker(workers)
 	run.AddWorkers(workers, m.reconciler, m.purger)
+	m.retention.AddWorkers(workers)
 }
 
 func (m *Module) RunHub(ctx context.Context) error { return m.hub.Run(ctx) }
 
-func (m *Module) PeriodicJobs() []*river.PeriodicJob { return run.PeriodicJobs() }
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	return append(run.PeriodicJobs(), m.retention.PeriodicJobs()...)
+}
+
+func (m *Module) EraseDueShipTos(ctx context.Context) error { return m.retention.EraseDueShipTos(ctx) }
+
+func (m *Module) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) error {
+	return m.quotes.OnOrderShipped(ctx, e)
+}
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
 	return m.retention.OnBuyerDeleted(ctx, e.BuyerID)

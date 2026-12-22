@@ -26,6 +26,8 @@ const RequiredCapability = seller.CapMarketing
 const (
 	DefaultPageSize = 20
 	MaxPageSize     = 50
+
+	MaxQuoteValidity = 90 * 24 * time.Hour
 )
 
 type Stores interface {
@@ -85,6 +87,7 @@ func notFound() error { return apperr.NotFound("找不到這筆詢價") }
 type closureFacts struct {
 	Declined         bool
 	RequesterDeleted bool
+	RequestClosed    bool
 	DeadlinePassed   bool
 	ActiveAcceptance bool
 	RequestChanged   bool
@@ -96,6 +99,8 @@ func (f closureFacts) cause() string {
 		return model.WriteClosedDeclined
 	case f.RequesterDeleted:
 		return model.WriteClosedRequesterDeleted
+	case f.RequestClosed:
+		return model.WriteClosedRequestClosed
 	case f.DeadlinePassed:
 		return model.WriteClosedDeadlinePassed
 	case f.ActiveAcceptance:
@@ -112,6 +117,8 @@ func closedError(cause string) error {
 		return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
 	case model.WriteClosedRequesterDeleted:
 		return apperr.FailedPrecondition("the buyer who sent this quote request was deleted").WithReason(apperr.ReasonRfqRequesterDeleted)
+	case model.WriteClosedRequestClosed:
+		return apperr.FailedPrecondition("the buyer closed this quote request").WithReason(apperr.ReasonRfqRequestClosed)
 	case model.WriteClosedDeadlinePassed:
 		return apperr.FailedPrecondition("the response deadline of this quote request has passed").WithReason(apperr.ReasonRfqResponseDeadlinePassed)
 	case model.WriteClosedActiveAcceptance:
@@ -230,48 +237,55 @@ func (s Service) lock(ctx context.Context, q *store.Queries, storeID int64, publ
 }
 
 func deadlinePassed(payload model.SellerFacing, now time.Time) bool {
-	return payload.ResponseDate != nil && rfq.DeadlinePassed(*payload.ResponseDate, now)
+	return rfq.DeadlinePassed(payload.ResponseDate, now)
 }
 
-func checkWritable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) error {
-	facts, err := lockClosureFacts(ctx, q, resp, v, now)
+func checkWritable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, clock func() time.Time) (time.Time, error) {
+	facts, now, err := lockClosureFacts(ctx, q, resp, v, clock)
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
-	return closedError(facts.cause())
+	return now, closedError(facts.cause())
 }
 
-func checkWithdrawable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) error {
-	facts, err := lockClosureFacts(ctx, q, resp, v, now)
+func checkWithdrawable(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, clock func() time.Time) (time.Time, error) {
+	facts, now, err := lockClosureFacts(ctx, q, resp, v, clock)
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
 	facts.RequestChanged = false
-	return closedError(facts.cause())
+	return now, closedError(facts.cause())
 }
 
-func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, now time.Time) (closureFacts, error) {
+func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.ProcurementSellerResponse, v view, clock func() time.Time) (closureFacts, time.Time, error) {
+	none := func(err error) (closureFacts, time.Time, error) { return closureFacts{}, time.Time{}, err }
+	closed, err := q.LockRequestConversationDeleted(ctx, resp.RequestID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return none(fmt.Errorf("sellerside：鎖需求 %s 的對話列：%w", resp.RequestID, err))
+	}
 	buyerID, err := q.LockPublicationBuyer(ctx, v.pub.ID)
 	if err != nil {
-		return closureFacts{}, fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err)
+		return none(fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err))
 	}
+	now := clock()
 	active, err := q.HasActiveAcceptance(ctx, resp.RequestID)
 	if err != nil {
-		return closureFacts{}, fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err)
+		return none(fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", resp.RequestID, err))
 	}
 	current, err := currentRevisions(ctx, q, []uuid.UUID{v.pub.RequestID})
 	if err != nil {
-		return closureFacts{}, err
+		return none(err)
 	}
 	changed, err := v.requestChanged(current)
 	if err != nil {
-		return closureFacts{}, err
+		return none(err)
 	}
 	return closureFacts{
 		Declined:         resp.WriteClosedAt != nil,
 		RequesterDeleted: buyerID == nil,
+		RequestClosed:    closed,
 		DeadlinePassed:   deadlinePassed(v.payload, now),
 		ActiveAcceptance: active,
 		RequestChanged:   changed,
-	}, nil
+	}, now, nil
 }

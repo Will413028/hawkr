@@ -676,3 +676,36 @@ func TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted(t *testing.T) 
 		t.Fatalf("對話已刪除後讀取 = %v，要 NOT_FOUND", err)
 	}
 }
+
+func (f *fixture) eraseShipTos() {
+	f.t.Helper()
+	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE procurement.request_ship_tos SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1`, now); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestStartIsNotReadyOnceTheAddressIsErased(t *testing.T) {
+	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
+	f.eraseShipTos()
+	_, err := f.start(uuid.NewV7())
+	if reason, kind := reasonOf(err); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonRequirementNotReady {
+		t.Fatalf("err = %v", err)
+	}
+	if n := f.count(`SELECT count(*) FROM procurement.candidate_sets`) + f.count(`SELECT count(*) FROM procurement.agent_runs`); n != 0 {
+		t.Errorf("被擋下的 Start 不留列：%d", n)
+	}
+}
+
+func TestCategoryInvalidationDoesNotCarryAnAddressErasedMeanwhile(t *testing.T) {
+	f := newFixture(t, "MATCHING", "CATEGORY_CONFIRMED")
+	f.fakes.notLeaf = true
+	s := f.mustStart()
+	f.fakes.onLeaf = f.eraseShipTos
+	if err := f.dispatch(s.RunID); err != nil {
+		t.Fatal(err)
+	}
+	a := f.activeRevision()
+	if a.ID == f.rev || a.ShipToID != nil || a.RegionCode != nil || a.AdministrativeArea != nil || a.Locality != nil {
+		t.Fatalf("新版本不能沿用已清除的地址：%+v", a)
+	}
+}

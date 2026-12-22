@@ -32,7 +32,7 @@ func TestPreviewPublicationFreezesTheRecipientAndTheHashesAreRecomputable(t *tes
 		t.Fatalf("版本或到期時間：%+v", p)
 	}
 	if p.Payload.Item != "小白菜" || p.Payload.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 ||
-		p.Payload.ResponseDate == nil || !p.Payload.ResponseDate.Equal(deadline) {
+		!p.Payload.ResponseDate.Equal(deadline) {
 		t.Fatalf("賣家看得到的內容：%+v", p.Payload)
 	}
 	again, err := f.service().PreviewPublication(context.Background(), in)
@@ -42,7 +42,7 @@ func TestPreviewPublicationFreezesTheRecipientAndTheHashesAreRecomputable(t *tes
 	}
 	other := f.approved(f.publicationIn())
 	if other.ApprovalID == p.ApprovalID || other.SellerFacingHash == p.SellerFacingHash {
-		t.Fatal("有沒有回價期限，賣家可見內容的 hash 要不同")
+		t.Fatal("回價期限不同，賣家可見內容的 hash 要不同")
 	}
 	if other.AudienceHash != p.AudienceHash {
 		t.Fatal("受眾相同，hash 要相同")
@@ -255,7 +255,7 @@ func TestPreviewPublicationResponseDeadlineIsBoundedByTodayInTaipei(t *testing.T
 	ok := f.publicationIn()
 	ok.ResponseDeadline = &today
 	p := f.approved(ok)
-	if p.Payload.ResponseDate == nil || !p.Payload.ResponseDate.Equal(today) {
+	if !p.Payload.ResponseDate.Equal(today) {
 		t.Fatalf("期限是今天要收：%+v", p.Payload.ResponseDate)
 	}
 }
@@ -720,4 +720,87 @@ func TestPreviewPublicationStampsTheBuyerCurrencyOnTheStoredRange(t *testing.T) 
 	if err := f.d.Pool().QueryRow(ctx, `SELECT currency FROM procurement.rfq_publication_approvals WHERE id = $1`, p.ApprovalID).Scan(&stored); err != nil || stored != "TWD" {
 		t.Fatalf("核准存的幣別 = %q（%v）", stored, err)
 	}
+}
+
+func TestPreviewPublicationFillsThirtyDaysAndReplaysByTheEffectiveDate(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.now = time.Date(2026, 11, 22, 16, 30, 0, 0, time.UTC)
+	want := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	in := f.publicationIn()
+	first := f.approved(in)
+	if !first.Payload.ResponseDate.Equal(want) {
+		t.Fatalf("沒填的期限要是台北今天加 30 天：%s", first.Payload.ResponseDate)
+	}
+	if n := f.count("procurement.rfq_publication_approvals WHERE response_deadline = DATE '2026-12-23'"); n != 1 {
+		t.Fatalf("期限要寫進核准列：%d", n)
+	}
+	f.now = f.now.Add(23 * time.Hour)
+	again, err := f.service().PreviewPublication(ctx, in)
+	must(t, err)
+	if again.ApprovalID != first.ApprovalID || !again.Payload.ResponseDate.Equal(want) {
+		t.Fatalf("隔天重送沒填仍要回第一次的核准：%+v", again)
+	}
+	same := in
+	same.ResponseDeadline = &want
+	again, err = f.service().PreviewPublication(ctx, same)
+	must(t, err)
+	if again.ApprovalID != first.ApprovalID {
+		t.Fatalf("重送帶了同一個生效日期是同一份內容：%+v", again)
+	}
+	other := want.AddDate(0, 0, 1)
+	changed := in
+	changed.ResponseDeadline = &other
+	_, err = f.service().PreviewPublication(ctx, changed)
+	wantInvalid(t, err, "client_request_id")
+}
+
+func TestPreviewPublicationResponseDeadlineIsAtMostNinetyDaysAway(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.now = time.Date(2026, 11, 22, 16, 30, 0, 0, time.UTC)
+	last := time.Date(2027, 2, 21, 0, 0, 0, 0, time.UTC)
+	over := last.AddDate(0, 0, 1)
+	in := f.publicationIn()
+	in.ResponseDeadline = &over
+	_, err := f.service().PreviewPublication(ctx, in)
+	wantInvalid(t, err, "ResponseDeadline")
+	if n := f.count("procurement.rfq_publication_approvals"); n != 0 {
+		t.Fatalf("被拒的請求不寫入：%d", n)
+	}
+	in = f.publicationIn()
+	in.ResponseDeadline = &last
+	if p := f.approved(in); !p.Payload.ResponseDate.Equal(last) {
+		t.Fatalf("第 90 天要收：%s", p.Payload.ResponseDate)
+	}
+}
+
+func TestAnErasedAddressBlocksPreviewAndExecuteUntilOneIsChosenAgain(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	approved := f.approved(f.publicationIn())
+	execute := f.executeIn(approved)
+	preview := f.publicationIn()
+	f.exec(`UPDATE procurement.request_ship_tos SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1`, f.now)
+
+	_, err := f.service().PreviewPublication(ctx, preview)
+	wantReason(t, err, apperr.ReasonRequirementNotReady, true)
+	_, err = f.execute(execute)
+	wantReason(t, err, apperr.ReasonRequirementNotReady, true)
+	if n := f.count("procurement.rfq_publications"); n != 0 {
+		t.Fatalf("地址清除後不能發布：%d", n)
+	}
+
+	shipTo := uuid.NewV7()
+	owner := f.buyer
+	n, err := store.New(f.d.Conn(ctx)).InsertShipTo(ctx, store.InsertShipToParams{
+		ID: shipTo, ReceiverName: "收件人乙", ReceiverPhone: "0922222222", PostalCode: "110", AddressLine1: "新路二段1號",
+		Now: f.now, RequestID: f.request, BuyerID: &owner,
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("InsertShipTo n=%d err=%v", n, err)
+	}
+	f.revise(func(p *store.InsertRevisionParams) { p.ShipToID = &shipTo })
+	_, err = f.execute(f.executeIn(f.approved(f.publicationIn())))
+	must(t, err)
 }
