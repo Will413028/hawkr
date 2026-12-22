@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "start-without-permission",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "if !allowed {\n\t\t\treturn model.Deny(model.DenialAdminNotAllowlisted,",
+      "new": "if !allowed && false {\n\t\t\treturn model.Deny(model.DenialAdminNotAllowlisted,",
+      "test": "internal/modules/delegation ^TestStartDelegationRequiresTheCreatePermission$",
+      "why": "開始代行不再檢查 delegation.sessions.create"
+    },
+    {
+      "id": "schedule-revalidation-without-permission",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/authority.go",
+      "old": "Permission: true, MissingAdminDenies: true,",
+      "new": "MissingAdminDenies: true,",
+      "test": "internal/modules/delegation ^TestAuthorityLostByDirectDataChangeCancelsAtRun$/^管理員角色被刪$",
+      "why": "排程到點重驗不再檢查角色權限"
+    },
+    {
+      "id": "preflight-without-permission",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "Now: now, Permission: checkPermission})",
+      "new": "Now: now, Permission: checkPermission && false})",
+      "test": "internal/modules/delegation ^TestStartDelegationRequiresTheCreatePermission$",
+      "why": "preflight 對沒有角色權限的管理員回可代行"
+    }
+  ]
+}

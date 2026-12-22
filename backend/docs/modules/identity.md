@@ -59,7 +59,7 @@
 - `AdminAllows` 給 delegation 在自己的 transaction 內檢查權限：以 `FOR SHARE` 讀角色列，與撤銷的 DELETE 互相等待；不在 transaction 內呼叫回錯誤。
 - 後台按鈕登出的 Connect handler 直接呼叫 delegation 撤銷進行中的代行；Access 在其他地方登出或 session 到期不會觸發這個呼叫。
 - 後台 `GetSession` 另回 `available_currency_codes`：平台幣別表的收件幣別（`internal/platform/money` 的 accepted 表，不含只供記帳的幣別）。它是平台參考資料，任何已登入的管理員都讀得到，不綁任何權限；後台建立平台券與合輯的表單用它決定幣別，只有一個時顯示唯讀標籤，多於一個時改成下拉選單，送出的金額帶所選（或既有合輯已存）的幣別，不使用 client 端預設值。
-- 管理員沒有停用的功能（後台沒有管理員管理的畫面）。停用單體內的權限是撤銷他的角色（`admin-role revoke`，同時撤銷進行中的代行）；離職處置另須從 Access 白名單移除、在 Zero Trust 撤銷該使用者的 Access sessions，並撤回 delegation 的代行資格。`admins` 的列保留，供代行的歷史 ID 與角色事件參照。
+- 管理員沒有停用的功能（後台沒有管理員管理的畫面）。停用單體內的權限是撤銷他的角色（`admin-role revoke`，同時撤銷進行中的代行）；離職處置另須從 Access 白名單移除、在 Zero Trust 撤銷該使用者的 Access sessions。`admins` 的列保留，供代行的歷史 ID 與角色事件參照。
 - 角色只有 OWNER，授予只有 CLI、沒有經過驗證的操作者。
 
 ## 6. 視角
@@ -97,7 +97,7 @@ schema `identity`（`db/schema.sql`）：
 - `sessions`：opaque session，只存 token 的 SHA-256。
 - `login_flows`：web 登入流程的單次暫存。
 - `app_login_nonces`：App 登入的單次 nonce。
-- 代行資格與行為參數由 delegation 擁有。
+- 代行行為參數由 delegation 擁有。
 
 外部 provider 的 client 在 `internal/`：`oidc`（JWT 簽章與 claims 的驗證，Access 與 Google、LINE 的 ID token 共用）。web 登入的 OAuth client（authorization code ＋ PKCE）在 `internal/provider`。
 
@@ -108,7 +108,7 @@ schema `identity`（`db/schema.sql`）：
 - Google 自動連結信任 `hd`：Workspace 管理員刪除使用者後，同一個地址的新 `sub` 會自動連到舊帳號（ADR 自建登入「已知限制」）。
 - 賣家 CRM 以手機找顧客（legacy 的 `GetAccountByPhone`）一律回「找不到」：帳號沒有手機。
 - 外部 Access 登出不會自動撤銷代行。
-- 代行資格與撤回時的工作階段撤銷由 delegation 管理（`backend/docs/modules/delegation.md` §7）。
+- 能否代行看角色權限；撤銷角色時的工作階段撤銷由 delegation 處理（`backend/docs/modules/delegation.md` §3）。
 
 ## 11. 模組內部結構
 

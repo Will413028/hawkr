@@ -79,7 +79,7 @@ import (
 
 const shutdownTimeout = 30 * time.Second
 
-const usage = "可用的子命令：serve、worker、migrate、dev-token、dev-seed、delegation-eligibility、admin-role、admin-audit、social-recount"
+const usage = "可用的子命令：serve、worker、migrate、dev-token、dev-seed、admin-role、admin-audit、social-recount"
 
 type ServeApp struct {
 	run      func(context.Context) error
@@ -266,8 +266,6 @@ func run(ctx context.Context, args []string) error {
 		return runDevToken(ctx, args[1:], os.Stdout, os.Stderr)
 	case "dev-seed":
 		return runDevSeed(ctx, args[1:], os.Stdout)
-	case "delegation-eligibility":
-		return runDelegationEligibility(ctx, args[1:])
 	case "admin-role":
 		return runAdminRole(ctx, args[1:], os.Stdout)
 	case "admin-audit":

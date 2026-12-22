@@ -19,7 +19,6 @@ import (
 type authorityIn struct {
 	AdminID, StoreID   int64
 	Now                time.Time
-	Eligibility        bool
 	Permission         bool
 	MissingAdminDenies bool
 	Capability         model.Capability
@@ -52,16 +51,6 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 		return s, nil
 	default:
 		return s, fmt.Errorf("delegation：讀取管理員 %d：%w", in.AdminID, err)
-	}
-	if in.Eligibility {
-		eligible, err := q.AdminDelegationEligible(ctx, in.AdminID)
-		if err != nil {
-			return s, fmt.Errorf("delegation：讀取管理員代行資格：%w", err)
-		}
-		if !eligible {
-			s.deny(model.DenialAdminNotAllowlisted)
-			return s, nil
-		}
 	}
 	if in.Permission {
 		allowed, err := m.d.Identity.AdminAllowsNow(ctx, in.AdminID, adminperm.DelegationSessionsCreate)
@@ -128,7 +117,7 @@ func (m *Module) SessionAuthority(ctx context.Context, sessionID, storeID int64)
 	}
 	st, err := m.checkAuthority(ctx, q, authorityIn{
 		AdminID: row.ActorAdminID, StoreID: row.TargetStoreID, Now: m.d.Now(),
-		Eligibility: true, Permission: true, MissingAdminDenies: true, Capability: model.CapabilityPostsPublish,
+		Permission: true, MissingAdminDenies: true, Capability: model.CapabilityPostsPublish,
 	})
 	if err != nil {
 		return false, "", err

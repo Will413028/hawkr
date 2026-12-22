@@ -101,9 +101,6 @@ func newEnv(t *testing.T) *env {
 	if _, err := id.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: e.adminID, Role: adminperm.RoleOwner, Reason: "test admin", Source: identity.AdminRoleSourceCLI}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.m.SetAdminEligibility(ctx, moddelegation.AdminEligibilityChange{AdminID: e.adminID, OperatorAdminID: e.adminID, Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
 	e.ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: e.adminID})
 	return e
 }
@@ -286,9 +283,6 @@ func (e *env) otherAdmin(t *testing.T) context.Context {
 	t.Helper()
 	var id int64
 	if err := e.d.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "other@hawkr.example").Scan(&id); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.m.SetAdminEligibility(context.Background(), moddelegation.AdminEligibilityChange{AdminID: id, OperatorAdminID: e.adminID, Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})

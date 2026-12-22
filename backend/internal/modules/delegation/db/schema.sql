@@ -3,11 +3,6 @@ CREATE SCHEMA IF NOT EXISTS public;
 
 CREATE SCHEMA delegation;
 
-CREATE TABLE delegation.admin_eligibilities (
-    admin_id BIGINT PRIMARY KEY
-);
-
-
 CREATE TABLE delegation.delegated_operation_sessions (
     id                       BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     display_code             TEXT         NOT NULL,

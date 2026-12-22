@@ -41,7 +41,7 @@
       },
       "PreflightDenial": {
         "PREFLIGHT_DENIAL_ACTOR_BUSY": "您已有進行中的代行工作階段，請先結束",
-        "PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": "此管理員尚未開通代行營運，請洽有治理權限的管理員",
+        "PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": "此管理員沒有代行權限",
         "PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND": "此店家尚未開通代行營運",
         "PREFLIGHT_DENIAL_AUTHORIZATION_REVOKED": "此店家的代行營運授權已撤回或已到期，請重新開通",
         "PREFLIGHT_DENIAL_CAPABILITY_DENIED": "目前不可代行",

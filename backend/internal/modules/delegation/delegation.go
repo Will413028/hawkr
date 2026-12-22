@@ -173,7 +173,6 @@ type AuditAction = model.AuditAction
 
 func AuditActions() []AuditAction { return model.AuditActions() }
 
-type AdminEligibilityChange = model.AdminEligibilityChange
 type AuditConfirmInput = model.AuditConfirmInput
 type AuditIntent = model.AuditIntent
 type AuditIntentInput = model.AuditIntentInput
@@ -477,10 +476,6 @@ func (m *Module) ConfirmDelegationAudit(ctx context.Context, in AuditConfirmInpu
 
 func (m *Module) ConfirmDelegationAudits(ctx context.Context, items []AuditConfirmInput) ([]AuditLog, error) {
 	return m.audit.ConfirmDelegationAudits(ctx, items)
-}
-
-func (m *Module) SetAdminEligibility(ctx context.Context, in AdminEligibilityChange) error {
-	return m.session.SetAdminEligibility(ctx, in)
 }
 
 func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRevoked) error {

@@ -1,10 +1,10 @@
 # delegation 模組行為規格
 
-本文是單體 `delegation` 模組行為的唯一來源。代行營運的授權、工作階段、操作稽核與管理員代行資格。
+本文是單體 `delegation` 模組行為的唯一來源。代行營運的授權、工作階段、操作稽核。
 
 ## 1. 範圍與公開介面
 
-- 判定店家授權與管理員資格、建立與撤銷工作階段、核發 credential、兌換一次性 handoff code。
+- 判定店家授權與管理員的角色權限、建立與撤銷工作階段、核發 credential、兌換一次性 handoff code。
 - 管理店家的代行授權及只追加的治理歷史（§4）。
 - 記錄舊 gateway 的兩階段操作稽核與唯讀回看；操作理由與案件編號由工作階段提供（§6）。
 - gateway 編排跨服務寫入，經 `internal/legacy/delegationservice` 呼叫模組的公開 API；舊契約的業務碼與文字映射在該轉接層。gateway、領域服務與兩個前端的代行行為見 [詳細設計書 56](../detailed-design/56-delegated-operations-detailed-design.md)。
@@ -13,9 +13,8 @@
 
 ## 2. 資料
 
-六張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
+五張表在 schema `delegation`（`db/schema.sql`），只保存 identity 的管理員 ID 與其他模組的帳號、店家 ID，不對其他 schema 下 FK；管理員身分資料由 identity 擁有，顯示資料經 identity 的公開 API 取得。
 
-- `admin_eligibilities`：管理員代行資格，只存管理員 ID；沒有列即未開通。
 - `delegated_operation_sessions`：操作者、對象、店家快照、理由、必填案件編號、能力與期限；credential、handoff code 只存雜湊。主鍵是 bigint IDENTITY（舊 gateway 與 admin 契約以數字 ID 指稱）。
 - `seller_delegation_authorizations`：每店終生一列的授權；全域列有定義但營運不建立。
 - `delegation_authorization_audit_logs`：授權治理歷史，只追加。
@@ -33,7 +32,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 結束只有一個轉移點（B4-6b2f，D94）：`FinishDelegationSessions` 以 `WHERE status = 'ACTIVE' AND ended_at IS NULL` 一次性轉移，同 transaction 寫 `end_reason` 並發 `delegation.SessionEnded`；對已結束的 session 再結束回 0 列、不再發事件。主動結束、登出、店家不可代行、撤銷、撤回角色或資格、撤回店家授權、到期七條路徑都經它，`TestOnlyFinishWritesEndedAt` 守住查詢檔只有它寫 `ended_at`。事後撤銷已結束的 session 只把狀態改 `REVOKED`（`MarkEndedDelegationRevoked`），不改 `end_reason`、不再發事件。（ADR `docs/adr/2026-12-13-delegation-session-end-state-machine.md`）
 - `end_reason` 儲存細：`ENDED_BY_OPERATOR`、`OPERATOR_SIGNED_OUT`、`STORE_UNAVAILABLE`、`REVOKED`、`OPERATOR_DEAUTHORIZED`、`STORE_AUTHORIZATION_REVOKED`、`EXPIRED`、`IDLE_EXPIRED`（DB CHECK 與 `ended_at` 同有同無）；到期以掃描寫入，`ended_at` 是 `LEAST(expires_at, last_active_at + 900 秒)`。
 - 到期掃描：river periodic job `delegation.expire_sessions` 每 1 分鐘（`RunOnStart`）呼叫 `SweepExpiredDelegations`，把已到期（hard 或閒置）且 `ended_at` 為空的 session 走同一個 finish。掃描停擺只延遲摘要，請求仍由讀取時推導的到期擋住。
-- `revision` 只在結束與撤銷時增加；輪詢、活動延長與代行讀寫不改它。session 列永不硬刪，只有 `admin_eligibilities` 會 `DELETE`。
+- `revision` 只在結束與撤銷時增加；輪詢、活動延長與代行讀寫不改它。session 列永不硬刪。
 - 輪詢（`ResolveDelegation` 的 activity 為假）不延長閒置期限；代行資源的反查（activity 為真）才會延長。
 - 管理員同時只代行一家、店家同時只被一位管理員代行，由 partial unique index 與寫入檢查守住。
 - 建立只交付一次性 handoff code；handoff code 與 credential 都只存 SHA-256。兌換以一條 CAS 同時清掉 code 雜湊並寫入 credential 雜湊，credential 是兌換時以 CSPRNG 核發的 256 bit 隨機值。同一個 code 再兌換回 9282；
@@ -45,17 +44,17 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 進行中的代行請求的有效能力是工作階段開始時的能力與「當下」授權能力的交集（D92，比照 AWS 在請求時評估權限）：`ResolveDelegation` 對每個請求重讀店家的授權（店家列優先於全域列），授權不存在、已撤回或已過期時有效能力為空。調降授權因此立刻讓進行中的工作階段失去被移除的能力，該能力的請求回 `PERMISSION_DENIED`（`CAPABILITY_DENIED`，稽核記 `FAILED`）；調高授權不會讓進行中的工作階段多出能力（只取交集，不取聯集）。工作階段的儲存值仍是開始時的能力，治理畫面顯示的是儲存值。
 - `display_code` 格式為 `OPS-` 加 13 碼 0-9A-Z，以 CSPRNG 產生，撞號重試。
 - 建立工作階段必須提供 `case_reference`；沿用既有格式，長度 4–200、不得有首尾空白或控制字元，且至少含一個 ASCII 數字。
-- 開始代行要有管理員角色的權限 `delegation.sessions.create`（`platform/adminperm`）：`StartDelegation` 在自己的 transaction 內以 identity 的 `AdminAllows`（`FOR SHARE`）檢查，沒有時回 `DenialAdminNotAllowlisted`（permission denied）。代行資格（`admin_eligibilities`）獨立於角色。
+- 開始代行要有管理員角色的權限 `delegation.sessions.create`（`platform/adminperm`）：`StartDelegation` 在自己的 transaction 內以 identity 的 `AdminAllows`（`FOR SHARE`）檢查，沒有時回 `DenialAdminNotAllowlisted`（permission denied）。角色權限是管理員能否代行的唯一條件；找不到管理員或沒有權限，preflight 與排程重驗都回同一個拒絕。
 
 ### 撤銷
 
-- 模組自己寫入的 `revoke_reason` 是固定值（`internal/model` 的 `RevokeReason*`），DB 只有長度的 CHECK：撤回資格 `delegation_disabled`、撤回店家授權 `authorization_revoked`、撤銷管理員角色 `admin_role_revoked`。
+- 模組自己寫入的 `revoke_reason` 是固定值（`internal/model` 的 `RevokeReason*`），DB 只有長度的 CHECK：撤回店家授權 `authorization_revoked`、撤銷管理員角色 `admin_role_revoked`。
 - `RevokeDelegationSession` 的理由由呼叫端帶入（1–200 字）：gateway 在授權鏈第 8 項命中時帶 `store_not_operable`（`pkg/delegation`），人工撤銷帶操作者填的文字。
 - 角色撤銷的 `revoked_by_admin_id` 是 NULL：系統因角色變動而撤銷，沒有操作者；誰撤的在 identity 的 `admin_role_events`。
 - 後台登出是「結束」不是撤銷：`internal/httpapi/identity` 直接呼叫 `EndDelegationsOfAdmin`，結束管理員進行中的 session（`ended_at` 與 `expires_at` 夾值與 `EndDelegationSession` 相同，憑證立刻失效），不寫 `REVOKED`，也不取消排程。撤銷只留給治理動作（不再信任這個人或授權）。
-- 排程發布的授權重驗與立即取消（A7-D22；社群貼文由 social 擁有，delegation 提供授權實作與取消呼叫）：到點時 social 的 job 鎖貼文列後問 `NewScheduleAuthorizer` 的實作，session 沒被撤銷（已結束或到期不擋）、session 的店家就是排程的店家，加上 `preflight` 與 `StartDelegation` 共用的授權述詞（資格、角色權限、店家可代行、授權有效且含 `posts.publish`；管理員不存在是拒絕不是錯誤），全部用不鎖的讀取（identity 的 `AdminAllowsNow`）；拒絕時排程轉 `AUTHORITY_LOST`。四個觸發點在同一個 transaction 內先取消排程、再改 delegation 的列：撤回店家授權（取消 → 鎖授權列 → 撤銷 session）、撤回代行資格與撤銷管理員角色（不鎖地列出該管理員未撤銷的 session → 取消 → 改資格列或撤銷 session）、治理撤銷單一 session（取消 → 改 session）。取消的範圍包含已結束的 session。
-- 第五個授權失效的觸發點（A7-D25）：訂閱 seller 的 `StoreSuspended`、`StoreClosed`、`StorePendingDeletion`，在同一個 transaction 內先取消該店待發布的代行排程（`AUTHORITY_LOST`，social 的列在 delegation 之前鎖），再結束進行中的 session（`EndDelegationsOfStore`，`expires_at` 夾值同登出，不寫 `REVOKED`）。請求時發現店家不可代行（不存在、已關閉、等待刪除、停權）只拒絕，不撤銷也不結束 session。
-- 撤回代行資格時，刪除資格與撤銷進行中的 session 在同一個 transaction，任一處失敗整個回滾。
+- 排程發布的授權重驗與立即取消（A7-D22；社群貼文由 social 擁有，delegation 提供授權實作與取消呼叫）：到點時 social 的 job 鎖貼文列後問 `NewScheduleAuthorizer` 的實作，session 沒被撤銷（已結束或到期不擋）、session 的店家就是排程的店家，加上 `preflight` 與 `StartDelegation` 共用的授權述詞（角色權限、店家可代行、授權有效且含 `posts.publish`；管理員不存在是拒絕不是錯誤），全部用不鎖的讀取（identity 的 `AdminAllowsNow`）；拒絕時排程轉 `AUTHORITY_LOST`。三個觸發點在同一個 transaction 內先取消排程、再改 delegation 的列：撤回店家授權（取消 → 鎖授權列 → 撤銷 session）、撤銷管理員角色（不鎖地列出該管理員未撤銷的 session → 取消 → 撤銷 session）、治理撤銷單一 session（取消 → 改 session）。取消的範圍包含已結束的 session。
+- 第四個授權失效的觸發點（A7-D25）：訂閱 seller 的 `StoreSuspended`、`StoreClosed`、`StorePendingDeletion`，在同一個 transaction 內先取消該店待發布的代行排程（`AUTHORITY_LOST`，social 的列在 delegation 之前鎖），再結束進行中的 session（`EndDelegationsOfStore`，`expires_at` 夾值同登出，不寫 `REVOKED`）。請求時發現店家不可代行（不存在、已關閉、等待刪除、停權）只拒絕，不撤銷也不結束 session。
+- 撤銷管理員角色時，刪除角色列與撤銷進行中的 session 在同一個 transaction，任一處失敗整個回滾。
 - 訂閱 identity 的 `AdminRoleRevoked`（`OnAdminRoleRevoked`，組裝點 `newDelegation` 訂閱）：剩下的角色不再允許 `delegation.sessions.create` 時，在撤銷角色的同一個 transaction 撤銷該管理員進行中的代行。
 - 撤銷保留較早的結束時間。
 
@@ -63,14 +62,14 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 
 - 授權寫入與治理歷史同 transaction；撤回同時撤銷該店進行中的工作階段。
 - 店家層級授權列一旦存在，即遮蔽全域列，無論它是否有效。
-- 治理需要已開通資格的管理員；授權的店家必須存在。
+- 治理方法的權限由入口依角色宣告把關（`httpapi/adminauth`），模組只要求管理員身分；授權的店家必須存在。
 - 授權的開通、調整與撤回不存冪等鍵：重送由 API 層 `platform/idempotency` 回放；對已開通的店家再開通回 `AUTHORIZATION_ALREADY_ACTIVE`，對已撤回的授權再撤回回 `already_revoked` 而不寫新歷史。
 - `revision` 僅在結束或撤銷時增加；授權寫入以互斥 CAS 判定。
 
 ## 5. 店家狀態
 
 - 店家狀態由模組直接呼叫 seller 的公開 API 讀取（`Deps.Seller`，根套件的 `storeStateOf`）。`Deps.Seller` 必填，nil 時建構就 panic。
-- 只讀店家的場合（運維子命令 `delegation-eligibility`、`admin-role` 與 characterization 測試）傳 `seller.NewReader(db, now)`，只要資料庫；`serve` 傳 seller 模組。
+- 只讀店家的場合（運維子命令 `admin-role` 與 characterization 測試）傳 `seller.NewReader(db, now)`，只要資料庫；`serve` 傳 seller 模組。
 - 只有店家不存在是 `DenialStoreNotDelegable`（legacy 轉接層對應 9265）。已關閉的店家存在，狀態是 `Found` 加 `Closed`，拒絕是 `DenialStoreClosed`（9265 只在 legacy `bizCodes`）。
 - 可營運與原因來自 seller 的 `StoreActionDelegate`（`Store.ActionUnavailableReasons`，由 `CapStorefrontWrite` 缺的條件對應：已關閉、等待刪除、停權）。等待刪除與停權是 `DenialStoreNotOperable`、9272。
 - preflight 的標籤與 `StartDelegation` 被拒時的錯誤是 seller 給的句子（`seller.StoreActionUnavailableText`）；delegation 不自己寫這些句子，不可營運而沒有句子是內部錯誤。
@@ -89,17 +88,12 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
 - 代行 Connect 只有 API 層的單一冪等層（`platform/idempotency`，catalog 規格第 10 節「request_id」）：重送由冪等紀錄回應，delegation 不存重送回應，也沒有寫入後的資源快照。重播（成功與存下的錯誤都算）在冪等紀錄的 transaction 之外記一列 `REPLAYED` 稽核（`RecordDelegatedReplay`，D86；資源 ID、名稱、版本與批次品項複製自同店同 `request_id` 最早的 `SUCCEEDED` 列，所以庫存與批次的重播列也帶資源；第一次是失敗、沒有 `SUCCEEDED` 列時不複製，列仍寫出），被拒的嘗試與第一次執行的錯誤記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾；`failure_reason` 是拒絕的代碼或錯誤的原因）。代行貼文重播的回應是第一次存下的回應，所以回應裡的 `audit_log_id` 指第一次的稽核列，重播自己的稽核列 ID 不回給 client。session 檢查在冪等層之前與寫入內各做一次。
 
-## 7. 管理員代行資格
-
-- 代行資格沒有後台畫面；營運以 `hawkr delegation-eligibility enable|disable` 呼叫 `SetAdminEligibility`，撤回時同步撤銷進行中的工作階段。
-- 建立 session 時鎖住資格列，避免與撤回交錯後留下 active session。
-
-## 8. 分頁
+## 7. 分頁
 
 - 舊 gateway 的列表以 OFFSET 分頁並回總數；分頁參數經驗證，不截斷。
 - 治理 Connect 的四個列表（工作階段、稽核、授權、授權歷史）以 `(created_at, id)` 的 keyset 游標分頁（`DelegationPaging.After`，查詢條件 `(created_at, id) < (游標)`，排序新到舊），仍回 `total_size`。`page_token` 綁定方法與篩選條件，換條件重用回 `INVALID_ARGUMENT`；`page_size` 預設 20、上限 50。
 
-## 9. 商品的代行寫入與批次下架（B4-5d）
+## 8. 商品的代行寫入與批次下架（B4-5d）
 
 - 商品寫入事件（catalog 的 `ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`、`*Repeated`、`ProductsUnpublished`、`ProductDrafted`、`ProductDraftRepeated`、`ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`）由 `OnProduct*` 訂閱者以 `delegatedactor.AuditHandler` 具名訂閱，同 transaction 寫一列 SUCCEEDED（動作與能力由 `ProductWriteFor` 決定：建立、修改、調整與設定庫存 `products.write`，上下架、批次下架與轉草稿 `products.publish`，刪除 `products.delete`）；稽核列以 `session_id` 取得理由與案件編號，不發逐筆賣家通知。
 - API 入口（B4-6b2a3，D74）：商品的代行走店主的 `SellerCatalogAppService`（catalog 規格第 9a 節）。`rpc.NewInterceptor` 收可代行的 App 方法集合（由各 httpapi 套件的代行宣告表組成）：帶 `X-HK-Operation-Session` 的 App 請求只有在集合內才略過帳號檢查，其餘回 `PERMISSION_DENIED`；`httpapi/delegation` 的 interceptor 掛在 App service 上時沒有標頭就照店主路徑，有標頭才以 `ResolveDelegation`、`AuthorizeDelegated` 解析出代行呼叫者。
@@ -108,7 +102,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 批次下架（D29）：一個 `request_id` 一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、`resource_name` 是商品數）；商品逐項記在 `admin_operation_audit_log_items`（`resource_id`、名稱、請求版本、寫入後版本；已下架的項目兩個版本相同）。`DelegatedWriteResult.Items` 在重送時帶回第一次的清單。
 
 
-## 10. 治理 Connect（B4-6b2a4ab）
+## 9. 治理 Connect（B4-6b2a4ab）
 
 - 後台的代行治理走 `hawkr.admin.delegation.v1alpha1.DelegationAdminService`，14 個方法：預檢（`PreflightDelegation`）、開始（`StartDelegation`）、簽發交接連結（`CreateDelegationHandoff`）、工作階段列表與撤銷與摘要（`ListSessions`、`RevokeSession`、`GetSessionSummary`）、稽核列表（`ListAuditLogs`，可依工作階段、管理員、店家、動作、資源種類、結果與時間篩選）、能力目錄（`ListCapabilities`）、授權的列表、讀取、開通、調整、撤回與歷史（`ListAuthorizations`、`GetAuthorization`、`GrantAuthorization`、`UpdateAuthorization`、`RevokeAuthorization`、`ListAuthorizationHistory`）。舊 gateway 路由與 legacy RPC 在 6b2a4c 刪除前並存。
 - 寫入（開始、開通、調整、撤回授權）帶 `request_id`（UUIDv4，必填），冪等走 API 層 `platform/idempotency`，鍵為（店家、方法加呼叫的管理員、`request_id`）：同一個 `request_id` 由同一位管理員重送回放第一次的回應，內容不同回 `INVALID_ARGUMENT`；不同管理員的同一個 `request_id` 互不相干。`request_id` 只寫進模組的 `request_id` 稽核欄，不寫 `idempotency_key`（該欄位到 6b2a4c 才刪）。`RevokeSession` 沒有 `request_id`（撤銷以狀態判定冪等）。
@@ -120,7 +114,7 @@ TTL、閒置、handoff、分頁與保留天數是 `internal/model` 的常數，�
 - 稽核回應不含 `idempotency_key`、`resource_image_key`、`biz_code`、`biz_code_label`、`action_label`；動作文字由 uitext 目錄（`AuditAction`）提供，失敗文字是開放字串 `failure_reason`；`changed_fields[].label` 是儲存的資料。
 - 預檢不允許時以 `PreflightDenial` enum 回原因（不再回 `denied_label` 文字），文字在 uitext 目錄；其餘拒絕沿用模組的錯誤文字。
 
-## 11. 賣家代行活動頁與結束摘要（B4-6b2f，D76、D94）
+## 10. 賣家代行活動頁與結束摘要（B4-6b2f，D76、D94）
 
 - 賣家讀自己店家的代行紀錄走 `hawkr.delegation.v1alpha1.DelegationAppService`，兩個唯讀方法，沒有任何寫入方法：操作者與管理員不能關閉、刪除或修改這份紀錄。呼叫者必須是帳號（`PrincipalAccount`），管理員或代行的 credential 回 `PERMISSION_DENIED`；店家由呼叫者帳號的現任店家決定（`ActingStore`，能力 `CapAccountSelfRead`），請求沒有店家 ID 欄位，所以讀不到別家店。
 - `ListMyDelegationSessions`：本店所有代行 session，新到舊（`created_at`、`id` 倒序），含進行中與已結束，不隱藏任何一筆。每筆帶管理員顯示名（`actor_display_name`，建立 session 時的快照，D76 顯示真名）、`reason`、`case_reference`、能力、`start_time`、`end_time`（進行中為空）、`state`、讀取、修改、揭露個資三個動作數。`state` 是粗分類：`ACTIVE`（進行中且未到期）、`ENDED`（`ENDED_BY_OPERATOR`、`OPERATOR_SIGNED_OUT`、`STORE_UNAVAILABLE`）、`EXPIRED`（`EXPIRED`、`IDLE_EXPIRED`，或已過期但掃描還沒寫入）、`REVOKED`（session 狀態為 `REVOKED`，含事後撤銷）。細的 `end_reason` 與 `revoke_reason` 不給賣家（`revoke_reason` 是管理員的自由文字，D94 B5）。

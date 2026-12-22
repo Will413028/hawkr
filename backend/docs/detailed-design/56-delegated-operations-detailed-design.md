@@ -1,6 +1,6 @@
 # ADM 代行營運（Delegated Operations）詳細設計書
 
-> 本文是仍在運作的代行服務的現行規格：gateway 的授權與路由、product-service／order-service／social-service 的代行讀寫、`pkg/delegation`，以及 admin 與 website 的代行畫面。單體 `delegation` 模組（工作階段、授權、操作稽核、管理員代行資格）的行為見 [`docs/modules/delegation.md`](../modules/delegation.md)，本文與它重疊處以它為準；gateway 經 `account.DelegationService`（`api/proto/account/delegation.proto`）呼叫單體在 legacy gRPC listener 提供的實作（`internal/legacy/delegationservice`）。gateway 的店家狀態重驗經單體的 legacy `SellerService.GetSeller`（`internal/legacy/sellerserver`）；店面的四條代行路由（`/admin/sellers/:store_id/storefront*`）固定回 503，不讀不寫（`DelegatedStorefrontUnavailable`）。本文在 gateway 的代行編排與各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
+> 本文是仍在運作的代行服務的現行規格：gateway 的授權與路由、product-service／order-service／social-service 的代行讀寫、`pkg/delegation`，以及 admin 與 website 的代行畫面。單體 `delegation` 模組（工作階段、授權、操作稽核）的行為見 [`docs/modules/delegation.md`](../modules/delegation.md)，本文與它重疊處以它為準；gateway 經 `account.DelegationService`（`api/proto/account/delegation.proto`）呼叫單體在 legacy gRPC listener 提供的實作（`internal/legacy/delegationservice`）。gateway 的店家狀態重驗經單體的 legacy `SellerService.GetSeller`（`internal/legacy/sellerserver`）；店面的四條代行路由（`/admin/sellers/:store_id/storefront*`）固定回 503，不讀不寫（`DelegatedStorefrontUnavailable`）。本文在 gateway 的代行編排與各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
 
 ## 0. 文件元資訊 (Metadata)
 
@@ -1201,8 +1201,8 @@ Go 側 CAS 寫法固定為 `UPDATE ... SET <欄位...>, version = version + 1 WH
 | **`GET .../delegated-operations/current/summary`** | **`credentialHandle`** | **handler 內自行讀 `X-HK-Operation-Session`** | 結束摘要綠卡在 `hawkr-website`，那個 host 沒有 ADM session ⇒ 上一列打不到（§6.1.11 定版）。⚠️ **它與上一列的分野是「誰能查哪一個」**：本支的 `sessionId` 由 credential 反查、不接受呼叫者指定，否則 credential 就取得了跨工作階段的讀取面 |
 | **`POST .../delegated-operations/handoff/redeem`（S6）** | **四個 helper 都不掛** | **handler 內自行從 body 取 `handoffCode`；此時還沒有 credential** | 它是唯一一支「既沒有 ADM session cookie、也還沒有 operation credential」的端點（§4.5）：授權完全由一次性 handoff code 的四道防護承擔。⚠️ 掛上 `delegatedHandle`／`credentialHandle` 都會要求一個它正要去換的東西，掛上 `adminHandle` 則要求一個 www 上的瀏覽器沒有的東西——三者都讓交接**永遠失敗** |
 | **`POST .../delegated-operations/media/upload_sessions`、`.../{sessionId}/complete`（§6.1.13 兩支）** | **`requireDelegatedSessionOnly()`** | **guard 解析並驗到期；不驗 capability、不驗 target** | 它們不寫任何業務資料、不碰 target store，沒有可授權的對象，因此不挑 capability（§6.1.13 定版二）。⚠️ **但它們一律 `counts_as_activity = true`**（§6.2.4a）：上傳是操作者在做事，而「換一批商品圖」正是最容易停留超過 idle 窗口的動作 |
-| **`GET /delegated-operations`、`GET /delegated-operations/audit-logs`（跨工作階段查詢兩支）** | **`adminHandle`** | **不解析**（治理回看，與呼叫者持不持有工作階段無關） | 它們列的是**全平台**的代行活動：一頁裡的每一列是不同的 admin 與不同的店家。⚠️ **絕不可掛 `credentialHandle`／`delegatedHandle`**：那等於把跨店治理視野發給每一個 operation credential，而且掛 `delegatedHandle` 會先落進 credential-only 白名單而讓 boot 斷言 panic。⚠️ **也不掛 `delegation.admin_eligibilities` 的 allowlist**：那把尺管的是「誰可以發起代行」，回看已經發生的事是稽核 —— 綁在一起會造出「查得到單一工作階段、卻查不到列表」的矛盾，而稽核角色本來就不該有發起代行的資格 |
-| **`GET/POST/PUT .../delegated-operations/authorizations*`、`.../capabilities`（§6.1.15 七支）** | **`adminHandle`** | **不解析**（治理設定動作，發生在任何工作階段之前） | 它們改的是「這家店可不可以被代行」這條規則本身，身分來源是 ADM session，授權閘門是 `delegation.admin_eligibilities`（未通過 9288）。⚠️ **絕不可掛 `credentialHandle`／`delegatedHandle`**：前者等於讓持有 operation credential 的人替自己擴權，後者會要求它們宣告一個不存在的代行 capability |
+| **`GET /delegated-operations`、`GET /delegated-operations/audit-logs`（跨工作階段查詢兩支）** | **`adminHandle`** | **不解析**（治理回看，與呼叫者持不持有工作階段無關） | 它們列的是**全平台**的代行活動：一頁裡的每一列是不同的 admin 與不同的店家。⚠️ **絕不可掛 `credentialHandle`／`delegatedHandle`**：那等於把跨店治理視野發給每一個 operation credential，而且掛 `delegatedHandle` 會先落進 credential-only 白名單而讓 boot 斷言 panic。⚠️ **也不要求 `delegation.sessions.create`**：那個權限管的是「誰可以發起代行」，回看已經發生的事是稽核 —— 綁在一起會造出「查得到單一工作階段、卻查不到列表」的矛盾 |
+| **`GET/POST/PUT .../delegated-operations/authorizations*`、`.../capabilities`（§6.1.15 七支）** | **`adminHandle`** | **不解析**（治理設定動作，發生在任何工作階段之前） | 它們改的是「這家店可不可以被代行」這條規則本身，身分來源是 ADM session，授權閘門是入口依角色宣告的權限（`httpapi/adminauth`）。⚠️ **絕不可掛 `credentialHandle`／`delegatedHandle`**：前者等於讓持有 operation credential 的人替自己擴權，後者會要求它們宣告一個不存在的代行 capability |
 | 其餘 20 支資源端點 | `delegatedHandle` | guard 解析並驗 capability／target／到期 | 逐支見 §6.1.1 端點總表的 capability 欄 |
 
 ⚠️ **`credentialHandle` 不等於「不驗身分」。** 這三支在 handler 內仍必須解析 credential 並反查工作階段——**credential 就是 www host 組的身分本體**。差別只在於解析不出來時的回應形狀由 handler 自己決定（`GET current` 與 `GET current/summary` 回 9274／401、`DELETE current` 回 `200 {"ended": true}`），而不是被 guard 統一轉成 9270／9271／9274。這三支端點的整個存在意義就是「如實報告工作階段現在是什麼狀態、做過什麼」，包含終態。
@@ -1557,7 +1557,7 @@ data.caseReferenceRequired = 任一 reasonOptions[i].caseReferenceRequired 為 t
 
 **判定順序**（每一步都可能終止；完整 flowchart 見 §7.1）
 
-1. 管理員未開通代行（沒有 `delegation.sessions.create` 權限，或沒有代行資格）→ `allowed:false` ＋ `9288`
+1. 管理員未開通代行（沒有 `delegation.sessions.create` 權限）→ `allowed:false` ＋ `9288`
 2. store 不存在 → `allowed:false` ＋ `9265`（**絕不回 404**）
 3. store 已關閉 → `allowed:false` ＋ `9265`
 4. store 停權中或等待刪除 → `allowed:false` ＋ `9272`
@@ -3150,7 +3150,7 @@ func ScopeStorefrontCover() []string  // {coverKey}
 |---|---|
 | 掛載 | `adminHandle(admin, …)` ＝ 既有的 `middleware.JWTAuth()` + `requireAdmin()` 群組。**絕不可**掛 `adminNoAuth`（boot 斷言第 4 條的白名單是雙向比對，多一支即 panic）或 `delegatedHandle`（那會要求一個代行 capability，而治理動作不屬於任何一個） |
 | 身分 | ADM opaque session cookie。`actor_admin_id` 由 Gateway 解析後填入 gRPC request，**前端不可控** |
-| 授權 | actor 必須在 `delegation.admin_eligibilities` allowlist 內（與 preflight 同一把尺），未通過一律 **9288**。⚠️ 實作**收斂成單一具名述詞**（delegation 內 `authorization.governingAdmin`），**不得**在六支 RPC 各自重寫資格查詢 —— 日後治理政策若要求「授權者 ≠ 操作者」，要改的是那一個述詞而不是六個散落的分支。<br/>⚠️ **本列只涵蓋後六支（打 RPC 的那些）**。**端點 1（能力目錄）刻意只要求 `requireAdmin`，不驗 allowlist**，理由三條缺一不可：① 它不打領域服務，而資格只存在於 delegation 的 DB ⇒ 要驗就得為一支回傳**九個常數字串**的端點多付一次 gRPC 往返；② 它回的內容零租戶資料，且 ADM 前端 bundle 本來就把同一份能力名稱送到每個管理員的瀏覽器（`labels.ts`）⇒ 加閘門買不到任何機密性；③ **流程上游已經 fail-closed**：授權面板先打單店詳情（端點 3，有 allowlist），能力目錄只在對話框開啟時才取 ⇒ 未 allowlist 的管理員在面板層就被擋下，對話框根本開不了。<br/>**因此「補上這道閘門」是錯的修法，不是待辦。** 由 `TestDelegationCapabilityCatalogIsAdminOnlyByDesign` 釘住，改動前先讀該測試的說明 |
+| 授權 | 每支治理方法由入口宣告自己的角色權限（`httpapi/adminauth`），缺漏時單體不能啟動；模組不另查資格 |
 | 路徑前綴 | **必須含 `delegated-operation(s)` 字面值**。admin repo 的 catch-all BFF 黑名單只認這兩個字面值（`server/bff-boundary.ts`），命名成 `delegation-authorizations` 會讓前端得以用通用 `api.get` 繞過整套 parser／`safeUpstreamError`／`no-store` 保護。用這個前綴 ⇒ **零前端改動即自動涵蓋** |
 | 禁字 | 路徑不得命中 §6.1.1 的 10 個禁字。⚠️ **`grant` 是其中之一** —— 開通端點因此是 `POST …/authorizations` 而不是 `…/grant`。（該斷言以 registry 為作用域、掃不到這七支，但命名仍照同一條規矩走：一個叫 `/grant` 的 admin 路徑會讓日後把它收進 registry 變成不可能） |
 | 分頁 | `page`／`page_size` 走 §6.1.0 的共通分頁參數（預設 20、值域 1–50、**越界回 9260 不 clamp**） |
@@ -3431,7 +3431,7 @@ D76 移除逐筆代行事件與通知。工作階段結束摘要由 B4-6b2f 定�
 | **9285** | **`DELEGATION_AUTHORIZATION_ALREADY_ACTIVE`** | **409** | 此店家已有一列**未撤回**的代行授權，開通端點（§6.1.15 端點 4）的 `ON CONFLICT … DO UPDATE … WHERE revoked_at IS NOT NULL` 影響 0 列。**這是 CAS 不成立，不是例外、也不是重試訊號** | 重載該店的授權詳情；要改範圍走「調整授權範圍」（端點 5），不要重按開通 |
 | **9286** | **`DELEGATION_AUTHORIZATION_NOT_FOUND`** | **404** | 這家店**從來沒有**授權列。落點是調整（端點 5）／撤回（端點 6）／歷程（端點 7），以及 preflight／create 的「無有效授權」判定（見下方「為什麼拆」與 ⚠️ C12 前置）。⚠️ **單店詳情（端點 3）不回本碼**——它回 `code:0 ＋ exists:false`，理由見 §6.1.15（每開一次分頁就打一次，用錯誤碼表達「還沒開通」會讓它與上游故障長得一樣） | 引導至「開通代行授權」。⚠️ **不得**與 9264 合併顯示 |
 | **9287** | **`DELEGATION_CAPABILITY_DEPENDENCY_INCOMPLETE`** | **400** | 送出的 `grantedCapabilities` 缺少依賴項（例：有 `products.write` 而無 `products.read`）。由 **Gateway** 的閉包驗證發出，fail-closed；依賴表的 SSOT 與規則見 §6.1.15 | 補上缺少的檢視權限後重送。前端的 R1–R4 連動應使它在正常操作下不可能出現——**出現即代表前端連動壞了或有人繞過 UI** |
-| **9288** | **`DELEGATION_ADMIN_NOT_ALLOWLISTED`** | **403** | 執行治理動作的管理員不在 `delegation.admin_eligibilities` allowlist 內。§6.1.15 **後六支**（打 RPC 的那些）共通的前置，由**單一具名述詞**判定。⚠️ **端點 1（能力目錄）不回本碼**，理由見 §6.1.15 該端點列——它不打領域服務，Gateway 手上沒有 allowlist | 顯示「未開通代行營運治理權限」＋聯繫途徑；**不得**與 9265（店家不可代行）共用文案——前者要改的是「我」，後者要改的是「這家店」 |
+| **9288** | **`DELEGATION_ADMIN_NOT_ALLOWLISTED`** | **403** | 開始代行的管理員沒有 `delegation.sessions.create` 權限，或找不到該管理員 | 顯示「沒有代行權限」；**不得**與 9265（店家不可代行）共用文案——前者要改的是「我」，後者要改的是「這家店」 |
 
 **為什麼拆：9264 不被 9286 取代，兩者必須並存，且對每一個讀者都要分開。**
 
@@ -3728,8 +3728,7 @@ return buildSuccessResponse(entity);   // 版本不符時，這裡會回 200 成
 
 | 拒絕點 | 業務碼識別字 | preflight 的表達 | 對前端的可見後果 |
 |---|---|---|---|
-| 管理員未開通代行 | `DELEGATION_ADMIN_NOT_ALLOWLISTED` | `data.allowed=false` | 入口按鈕不可用、顯示「此管理員未開通代行營運」。**不得回 404／503**（C12，前端把這兩個狀態碼讀成「功能尚未部署」並**永久隱藏入口**，而後端看起來只是回了一個 HTTP 狀態） |
-| actor 不在 admin allowlist（`delegation.admin_eligibilities`） | `DELEGATION_STORE_NOT_DELEGABLE` | `data.allowed=false` | 同上 |
+| 管理員未開通代行 | `DELEGATION_ADMIN_NOT_ALLOWLISTED` | `data.allowed=false` | 入口按鈕不可用、顯示「此管理員沒有代行權限」。**不得回 404／503**（C12，前端把這兩個狀態碼讀成「功能尚未部署」並**永久隱藏入口**，而後端看起來只是回了一個 HTTP 狀態） |
 | 店家不存在／已刪除 | `DELEGATION_STORE_NOT_DELEGABLE` | `data.allowed=false` | 同上。**絕不可用 404 表達「查無此賣家」** |
 | 店家停權中 | `DELEGATION_STORE_NOT_OPERABLE` | `data.allowed=false` | 賣家列表該列按鈕 disabled、文案是伺服器給的句子「帳號停權中，無法代行。」 |
 | 無有效代行授權／授權已撤回 | `DELEGATION_AUTHORIZATION_REVOKED` | `data.allowed=false` | 同上 |
@@ -3769,7 +3768,7 @@ flowchart TD
     START(["ADM 於賣家列表點『開始代行管理』"])
 
     subgraph P1 ["P1 preflight 判定（唯讀、可安全重複呼叫）"]
-        P1A["GET .../delegated-operation/preflight"] --> P1C{"管理員有代行資格？<br/>delegation.admin_eligibilities"}
+        P1A["GET .../delegated-operation/preflight"] --> P1C{"管理員有代行權限？<br/>delegation.sessions.create"}
         P1C -- 否 --> DN2["allowed=false<br/>DELEGATION_ADMIN_NOT_ALLOWLISTED"]
         P1C -- 是 --> P1D{"store 存在且未刪除？"}
         P1D -- 否 --> DN3["allowed=false<br/>DELEGATION_STORE_NOT_DELEGABLE<br/>禁用 404 表達查無賣家"]
@@ -4144,7 +4143,7 @@ sequenceDiagram
         GW->>GW: requireAdmin（走 adminHandle，不經 delegatedHandle、無 capability）
         GW->>ACC: Preflight（deadline DELEGATION_GRPC_DEADLINE_PREFLIGHT，§8.5.1）
 
-        ACC->>ACC: ① delegation.admin_eligibilities<br/>② store 存在且未刪除
+        ACC->>ACC: ① 角色權限 delegation.sessions.create<br/>② store 存在且未刪除
         ACC->>SEL: 店家狀態（行程內呼叫 seller 公開 API）
 
             SEL-->>ACC: status／storeName／sellerAccountId
@@ -5768,7 +5767,7 @@ SELECT id, actor_admin_id, actor_display_name,
 | 該店家有一列 active、actor 是別人 | 「一家只能被一人代行」的 partial UNIQUE | 聯繫該 actor；必要時撤銷 |
 | 列存在但 `expires_at` 已過、`ended_at` 為 NULL | 正常。過期列由下一次 create 的同 tx 前置 gate 收尾 | 不需處置 |
 | **`dto_status = 'idle_expired'`**（`expires_at` 還沒到，但 `last_active_at + idle` 已過） | **正常，閒置逾時。** 操作者離開超過 閒置逾時 900 秒（`internal/model.DelegationIdleTimeout`）（預設 900 秒）沒有做任何代行動作；`GET current` 的輪詢**刻意不算活動**，所以工作區開著也會逾時 | 不需處置。要繼續代行請**重新建立**工作階段（`expired` 不可回 `active`，`docs/modules/delegation.md` §3）。⚠️ **不要把它「修好」成延長 `expires_at` 或倒回 `last_active_at`**——那等於手動實作一次 sliding expiration，而 `expires_at` 一經核發永不變動（C8、§4.1.2） |
-| **用 `hawkr delegation-eligibility disable` 撤回資格後仍寫得進去** | 成功的 `SetAdminEligibility` 會在同一 transaction 刪除資格列並撤銷進行中的 session；因此這不是合法的持續狀態 | 查 CLI 錯誤、`delegation.admin_eligibilities` 是否仍有列，以及 session 的 `revoked_at`；確認請求打到同一個資料庫 |
+| **撤銷管理員角色後仍寫得進去** | 撤銷角色後若剩下的角色不再允許 `delegation.sessions.create`，同一 transaction 撤銷進行中的 session；因此這不是合法的持續狀態 | 查 `identity.admin_role_events`、該管理員剩下的角色，以及 session 的 `revoked_at`；確認請求打到同一個資料庫 |
 
 **撤銷單一 session**（等同 §6.1 撤銷端點的效果）：
 
@@ -5816,7 +5815,7 @@ UPDATE delegation.delegated_operation_sessions
 
 **`revoked_by_admin_id == actor_admin_id` 是這一類撤銷的識別特徵**，判讀 §12.4 ① 的查詢結果時據此分流：兩者相同 ＝ 登出連動；不同 ＝ 有人介入。
 
-**取消代行資格的連帶撤銷**（`docs/modules/delegation.md` §7）由 delegation 的 `SetAdminEligibility` 在同一個 transaction 刪除 `admin_eligibilities` 的列並撤銷該管理員仍進行中的工作階段；不是兩次獨立的人工 SQL。`revoked_by_admin_id` 填執行取消的管理員 ID，`revoke_reason` 固定為 `'delegation_disabled'`。已到期或已結束的列不改寫；撤銷述詞與 `RevokeDelegationSession` 的進行中判定一致。
+**撤銷角色的連帶撤銷**（`docs/modules/delegation.md` §3）由 delegation 的 `OnAdminRoleRevoked` 在撤銷角色的同一個 transaction 撤銷該管理員仍進行中的工作階段；不是兩次獨立的人工 SQL。`revoked_by_admin_id` 是 NULL，`revoke_reason` 固定為 `'admin_role_revoked'`。已到期或已結束的列不改寫；撤銷述詞與 `RevokeDelegationSession` 的進行中判定一致。
 
 **`revoke_reason` 的固定字面值目前共五種**，判讀時據此機械分流（**新增第六種必須同步 §8.1.3 的同名清單與 `docs/modules/delegation.md` §3 的觸發者表**）：
 
@@ -5824,7 +5823,7 @@ UPDATE delegation.delegated_operation_sessions
 |---|---|---|
 | `admin_logout` | ADM 登出連動（自動） | ＝ `actor_admin_id`（他自己） |
 | `store_not_operable` | 授權鏈第 8 項命中（自動，§8.1.3） | 當下觸發那次請求的 ADM 自己；排程路徑填該 session 的 `actor_admin_id` |
-| `delegation_disabled` | 取消該 admin 的代行資格（人工，本節） | 執行取消的營運人員 |
+| `admin_role_revoked` | 撤銷該 admin 的角色後不再有代行權限（自動連帶，本節） | NULL（系統撤銷，沒有操作者） |
 | **`authorization_revoked`** | **治理端撤回該店的代行授權（自動連帶，§6.1.15 端點 6）** | **執行撤回的那位管理員**（＝授權列的 `revoked_by_admin_id`，兩張表同一個人） |
 | 維運工單號／自由文字 | 其餘人工撤銷（誤操作、營運判斷…） | 執行撤銷的人 |
 

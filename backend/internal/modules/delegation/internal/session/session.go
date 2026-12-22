@@ -52,8 +52,8 @@ func (m *Module) DelegationPreflight(ctx context.Context, in model.DelegationPre
 	return m.preflight(ctx, m.q(ctx), in, m.d.Now(), true)
 }
 
-func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.DelegationPreflightInput, now time.Time, checkEligibility bool) (model.DelegationPreflight, error) {
-	st, err := m.checkAuthority(ctx, q, authorityIn{AdminID: in.AdminID, StoreID: in.StoreID, Now: now, Eligibility: checkEligibility})
+func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.DelegationPreflightInput, now time.Time, checkPermission bool) (model.DelegationPreflight, error) {
+	st, err := m.checkAuthority(ctx, q, authorityIn{AdminID: in.AdminID, StoreID: in.StoreID, Now: now, Permission: checkPermission})
 	if err != nil {
 		return model.DelegationPreflight{}, err
 	}
@@ -156,12 +156,7 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 			return fmt.Errorf("delegation：檢查管理員的權限：%w", err)
 		}
 		if !allowed {
-			return model.Deny(model.DenialAdminNotAllowlisted, "此管理員沒有開始代行營運的權限")
-		}
-		if _, err := q.LockAdminDelegationEligibility(ctx, in.AdminID); errors.Is(err, pgx.ErrNoRows) {
-			return model.Deny(model.DenialAdminNotAllowlisted, "此管理員未開通代行營運權限")
-		} else if err != nil {
-			return fmt.Errorf("delegation：鎖定管理員代行資格：%w", err)
+			return model.Deny(model.DenialAdminNotAllowlisted, "此管理員沒有代行權限")
 		}
 		if _, err := m.finish(ctx, finishInput{Scope: scopeStale, ActorAdminID: &in.AdminID}); err != nil {
 			return fmt.Errorf("delegation：結束到期的代行：%w", err)
@@ -407,14 +402,24 @@ func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRev
 	if allowed {
 		return nil
 	}
-	return m.revokeDelegationsOfAdmin(ctx, e.AdminID, nil, model.RevokeReasonAdminRoleRevoked)
+	return m.revokeDelegationsOfAdmin(ctx, e.AdminID)
 }
 
-func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID int64, operatorAdminID *int64, reason string) error {
+func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID int64) error {
 	if err := m.cancelSchedulesOfAdmin(ctx, adminID); err != nil {
 		return err
 	}
-	return m.revokeActiveDelegationsOfAdmin(ctx, adminID, operatorAdminID, reason)
+	ids, err := m.finish(ctx, finishInput{
+		Scope: scopeLive, Reason: model.OperatorDeauthorized, ActorAdminID: &adminID,
+		Revoke: &revocation{Reason: model.RevokeReasonAdminRoleRevoked},
+	})
+	if err != nil {
+		return fmt.Errorf("delegation：撤銷管理員進行中的代行：%w", err)
+	}
+	if len(ids) > 0 {
+		m.d.Logger.InfoContext(ctx, "delegation：撤銷管理員進行中的代行", "admin_id", adminID, "sessions", len(ids))
+	}
+	return nil
 }
 
 func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID int64) error {
@@ -430,48 +435,6 @@ func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID int64) erro
 		return fmt.Errorf("delegation：列出管理員的代行：%w", err)
 	}
 	return m.d.CancelSchedules(ctx, ids)
-}
-
-func (m *Module) revokeActiveDelegationsOfAdmin(ctx context.Context, adminID int64, operatorAdminID *int64, reason string) error {
-	ids, err := m.finish(ctx, finishInput{
-		Scope: scopeLive, Reason: model.OperatorDeauthorized, ActorAdminID: &adminID,
-		Revoke: &revocation{ByAdminID: operatorAdminID, Reason: reason},
-	})
-	if err != nil {
-		return fmt.Errorf("delegation：撤銷管理員進行中的代行：%w", err)
-	}
-	if len(ids) > 0 {
-		m.d.Logger.InfoContext(ctx, "delegation：撤銷管理員進行中的代行", "admin_id", adminID, "sessions", len(ids))
-	}
-	return nil
-}
-
-func (m *Module) SetAdminEligibility(ctx context.Context, in model.AdminEligibilityChange) error {
-	if in.AdminID <= 0 || in.OperatorAdminID <= 0 {
-		return model.Deny(model.DenialAdminRequired, "缺少管理員身分")
-	}
-	if in.Enabled {
-		if _, err := m.d.Identity.Admin(ctx, in.AdminID); err != nil {
-			return fmt.Errorf("delegation：讀取管理員：%w", err)
-		}
-		if err := m.q(ctx).EnableAdminDelegation(ctx, in.AdminID); err != nil {
-			return fmt.Errorf("delegation：開通管理員代行資格：%w", err)
-		}
-		return nil
-	}
-	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := m.cancelSchedulesOfAdmin(ctx, in.AdminID); err != nil {
-			return err
-		}
-		if err := m.q(ctx).DisableAdminDelegation(ctx, in.AdminID); err != nil {
-			return fmt.Errorf("delegation：撤回管理員代行資格：%w", err)
-		}
-		return m.revokeActiveDelegationsOfAdmin(ctx, in.AdminID, &in.OperatorAdminID, model.RevokeReasonDelegationDisabled)
-	})
-}
-
-func (m *Module) AdminEligible(ctx context.Context, adminID int64) (bool, error) {
-	return m.q(ctx).AdminDelegationEligible(ctx, adminID)
 }
 
 func (m *Module) RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]int64, error) {

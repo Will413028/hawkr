@@ -102,7 +102,7 @@ func setup(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) admin(t *testing.T, email string, enabled bool) string {
+func (f *fixture) admin(t *testing.T, email string) string {
 	t.Helper()
 	ctx := context.Background()
 	local, _, _ := strings.Cut(email, "@")
@@ -115,12 +115,7 @@ func (f *fixture) admin(t *testing.T, email string, enabled bool) string {
 		t.Fatal(err)
 	}
 	id := a.Principal.ID
-	if enabled {
-		if _, err := f.identity.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: id, Role: adminperm.RoleOwner, Reason: "測試的管理員", Source: identity.AdminRoleSourceCLI}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := f.m.SetAdminEligibility(ctx, delegation.AdminEligibilityChange{AdminID: id, OperatorAdminID: id, Enabled: enabled}); err != nil {
+	if _, err := f.identity.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: id, Role: adminperm.RoleOwner, Reason: "測試的管理員", Source: identity.AdminRoleSourceCLI}); err != nil {
 		t.Fatal(err)
 	}
 	return formatID(id)
@@ -154,7 +149,7 @@ func TestTheWorkspaceFromHandoffToRevoke(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	admin := f.admin(t, "ops@hawkr.example", true)
+	admin := f.admin(t, "ops@hawkr.example")
 	started := f.startSession(t, admin)
 
 	r, err := f.client.RedeemHandoff(ctx, connect.NewRequest(&pb.RedeemHandoffRequest{HandoffCode: started.HandoffCode}))
@@ -227,7 +222,7 @@ func TestErrorsKeepTheLegacyWireBehavior(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	admin := f.admin(t, "ops@hawkr.example", true)
+	admin := f.admin(t, "ops@hawkr.example")
 
 	for _, id := range []string{"7494590778405027840", "not-a-session", uuid.NewV7().String()} {
 		s, err := f.client.GetSessionSummary(ctx, connect.NewRequest(&pb.GetSessionSummaryRequest{SessionId: id}))

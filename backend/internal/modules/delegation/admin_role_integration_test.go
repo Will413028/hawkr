@@ -22,12 +22,13 @@ func TestStartDelegationRequiresTheCreatePermission(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.admin(t, "ops@hawkr.example")
-	if err := f.m.SetAdminEligibility(ctx, AdminEligibilityChange{AdminID: admin, OperatorAdminID: admin, Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
 	f.grant(t, admin, testStore)
 
-	_, err := f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-1"))
+	pre, err := f.m.DelegationPreflight(ctx, DelegationPreflightInput{AdminID: admin, StoreID: testStore})
+	if err != nil || pre.Allowed || pre.Denial != DenialAdminNotAllowlisted {
+		t.Fatalf("沒有角色權限的 preflight = %+v, %v", pre, err)
+	}
+	_, err = f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-1"))
 	wantDenial(t, err, DenialAdminNotAllowlisted)
 	wantKind(t, err, apperr.KindPermissionDenied)
 	if n := f.count(t, `SELECT count(*) FROM delegation.delegated_operation_sessions`); n != 0 {

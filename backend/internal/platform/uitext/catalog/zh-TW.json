@@ -101,9 +101,9 @@
       "descriptionOverride": "無法開始代行的原因：您已有進行中的代行工作階段，請先結束"
     },
     "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_ADMIN_NOT_ALLOWLISTED": {
-      "message": "此管理員尚未開通代行營運，請洽有治理權限的管理員",
-      "description": "無法開始代行的原因：此管理員尚未開通代行營運，請洽有治理權限的管理員",
-      "descriptionOverride": "無法開始代行的原因：此管理員尚未開通代行營運，請洽有治理權限的管理員"
+      "message": "此管理員沒有代行權限",
+      "description": "無法開始代行的原因：此管理員沒有代行權限",
+      "descriptionOverride": "無法開始代行的原因：此管理員沒有代行權限"
     },
     "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_AUTHORIZATION_NOT_FOUND": {
       "message": "此店家尚未開通代行營運",

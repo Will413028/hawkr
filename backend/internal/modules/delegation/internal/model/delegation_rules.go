@@ -171,8 +171,6 @@ const (
 )
 
 const (
-	RevokeReasonDelegationDisabled = "delegation_disabled"
-
 	RevokeReasonAuthorizationRevoked = "authorization_revoked"
 
 	RevokeReasonAdminRoleRevoked = "admin_role_revoked"
@@ -272,7 +270,7 @@ func DeniedLabel(d DelegationDenial) string {
 	case DenialStoreNotDelegable:
 		return "此店家目前不可代行"
 	case DenialAdminNotAllowlisted:
-		return "此管理員尚未開通代行營運，請洽有治理權限的管理員"
+		return "此管理員沒有代行權限"
 	case DenialAuthorizationNotFound:
 		return "此店家尚未開通代行營運"
 	case DenialAuthorizationRevoked:

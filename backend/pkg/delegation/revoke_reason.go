@@ -5,7 +5,5 @@ const (
 
 	RevokeReasonStoreNotOperable = "store_not_operable"
 
-	RevokeReasonDelegationDisabled = "delegation_disabled"
-
 	RevokeReasonAuthorizationRevoked = "authorization_revoked"
 )

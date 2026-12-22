@@ -205,9 +205,6 @@ func TestAuthorityLostByDirectDataChangeCancelsAtRun(t *testing.T) {
 		{"授權不再含 posts.publish", func(t *testing.T, f *fixture, sc scheduler) {
 			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET granted_capabilities = ARRAY['PRODUCTS_READ'] WHERE target_store_id = $1`, sc.storeID)
 		}},
-		{"管理員資格被刪", func(t *testing.T, f *fixture, sc scheduler) {
-			f.exec(t, `DELETE FROM delegation.admin_eligibilities WHERE admin_id = $1`, sc.admin)
-		}},
 		{"管理員角色被刪", func(t *testing.T, f *fixture, sc scheduler) {
 			f.exec(t, `DELETE FROM identity.admin_roles WHERE admin_id = $1`, sc.admin)
 		}},
@@ -254,11 +251,6 @@ func TestTriggersCancelSchedulesIncludingEndedSessions(t *testing.T) {
 	}{
 		{"撤回店家授權", func(t *testing.T, f *fixture, sc scheduler, governor int64) {
 			if _, err := f.m.RevokeDelegationAuthorization(context.Background(), DelegationAuthorizationRevocation{AdminID: governor, StoreID: sc.storeID, Reason: "賣家終止合作"}); err != nil {
-				t.Fatal(err)
-			}
-		}},
-		{"撤回管理員代行資格", func(t *testing.T, f *fixture, sc scheduler, governor int64) {
-			if err := f.m.SetAdminEligibility(context.Background(), AdminEligibilityChange{AdminID: sc.admin, OperatorAdminID: governor}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -387,12 +379,11 @@ func TestRevokeAndScheduledJobDoNotDeadlock(t *testing.T) {
 
 func TestCancelOnTriggerCoversAnOverduePendingScheduleOfAnOldSession(t *testing.T) {
 	f := build(t, true)
-	governor := f.delegationAdmin(t, "governor@hawkr.example", true)
 	sc := f.newScheduler(t, "ops")
 	_, farthest := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, social.MaxScheduleLead)
 
 	f.now = f.now.Add(social.MaxScheduleLead + model.DelegationTTL + time.Minute)
-	if err := f.m.SetAdminEligibility(context.Background(), AdminEligibilityChange{AdminID: sc.admin, OperatorAdminID: governor}); err != nil {
+	if _, err := f.identity.RevokeAdminRole(context.Background(), roleChange(sc.admin)); err != nil {
 		t.Fatal(err)
 	}
 	f.wantSchedule(t, farthest.ID, "CANCELED", "AUTHORITY_LOST")

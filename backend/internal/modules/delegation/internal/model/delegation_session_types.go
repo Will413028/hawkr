@@ -88,12 +88,6 @@ type RedeemedDelegation struct {
 	Session    DelegationSession
 }
 
-type AdminEligibilityChange struct {
-	AdminID         int64
-	OperatorAdminID int64
-	Enabled         bool
-}
-
 type RevokeDelegationInput struct {
 	SessionID int64
 

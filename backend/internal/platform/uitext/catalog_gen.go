@@ -96,7 +96,7 @@ func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (string, bool) {
 func (t Text) AdminDelegationPreflightDenial(v string) (string, bool) {
 	switch v {
 	case "ADMIN_NOT_ALLOWLISTED":
-		return "此管理員尚未開通代行營運，請洽有治理權限的管理員", true
+		return "此管理員沒有代行權限", true
 	case "STORE_NOT_DELEGABLE":
 		return "此店家目前不可代行", true
 	case "AUTHORIZATION_NOT_FOUND":

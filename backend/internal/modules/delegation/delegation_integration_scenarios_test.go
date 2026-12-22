@@ -51,15 +51,11 @@ func fromCapabilities(caps []Capability) []string {
 
 const testStore = int64(2685914682)
 
-func (f *fixture) delegationAdmin(t *testing.T, email string, enabled bool) int64 {
+func (f *fixture) delegationAdmin(t *testing.T, email string, owner bool) int64 {
 	t.Helper()
-	ctx := context.Background()
 	id := f.admin(t, email)
-	if enabled {
+	if owner {
 		f.grantOwner(t, id)
-	}
-	if err := f.m.SetAdminEligibility(ctx, AdminEligibilityChange{AdminID: id, OperatorAdminID: id, Enabled: enabled}); err != nil {
-		t.Fatal(err)
 	}
 	return id
 }
@@ -590,7 +586,7 @@ func TestAdminSignOutEndsItsDelegations(t *testing.T) {
 	}
 }
 
-func TestDisablingAdminEligibilityRevokesSessionsAtomically(t *testing.T) {
+func TestFailedSessionRevocationRollsBackTheRoleRevocation(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
@@ -611,12 +607,11 @@ func TestDisablingAdminEligibilityRevokesSessionsAtomically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.SetAdminEligibility(ctx, AdminEligibilityChange{AdminID: admin, OperatorAdminID: admin}); err == nil {
-		t.Fatal("撤銷 session 失敗時，資格撤回必須一起回滾")
+	if _, err := f.identity.RevokeAdminRole(ctx, roleChange(admin)); err == nil {
+		t.Fatal("撤銷 session 失敗時，角色撤銷必須一起回滾")
 	}
-	eligible, err := f.m.session.AdminEligible(ctx, admin)
-	if err != nil || !eligible {
-		t.Fatalf("回滾後資格 = %v, %v", eligible, err)
+	if n := f.count(t, `SELECT count(*) FROM identity.admin_roles WHERE admin_id = $1`, admin); n != 1 {
+		t.Fatalf("回滾後的角色列 = %d", n)
 	}
 	session, err := f.m.ResolveDelegation(ctx, started.Credential, false)
 	if err != nil || session.Status != DelegationActive {
@@ -625,16 +620,15 @@ func TestDisablingAdminEligibilityRevokesSessionsAtomically(t *testing.T) {
 	if _, err := f.db.Pool().Exec(ctx, `DROP TRIGGER reject_revoke ON delegation.delegated_operation_sessions`); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.SetAdminEligibility(ctx, AdminEligibilityChange{AdminID: admin, OperatorAdminID: admin}); err != nil {
+	if _, err := f.identity.RevokeAdminRole(ctx, roleChange(admin)); err != nil {
 		t.Fatal(err)
 	}
-	eligible, err = f.m.session.AdminEligible(ctx, admin)
-	if err != nil || eligible {
-		t.Fatalf("撤回後資格 = %v, %v", eligible, err)
+	if n := f.count(t, `SELECT count(*) FROM identity.admin_roles WHERE admin_id = $1`, admin); n != 0 {
+		t.Fatalf("撤銷後的角色列 = %d", n)
 	}
 	session, err = f.m.ResolveDelegation(ctx, started.Credential, false)
-	if err != nil || session.Status != DelegationRevoked || session.RevokeReason == nil || *session.RevokeReason != "delegation_disabled" {
-		t.Fatalf("撤回後 session = %+v, %v", session, err)
+	if err != nil || session.Status != DelegationRevoked || session.RevokeReason == nil || *session.RevokeReason != RevokeReasonAdminRoleRevoked {
+		t.Fatalf("撤銷後 session = %+v, %v", session, err)
 	}
 }
 
@@ -1178,22 +1172,9 @@ func TestAuthorizationAndItsHistoryCommitTogether(t *testing.T) {
 	}
 }
 
-func TestGovernanceNeedsAnAllowlistedAdmin(t *testing.T) {
+func TestGovernanceNeedsAnAdminIdentity(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	outsider := f.delegationAdmin(t, "outsider@hawkr.example", false)
-	calls := map[string]error{}
-	_, calls["list"] = f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: outsider, Filter: DelegationAuthorizationFilter{}, Paging: DelegationPaging{}})
-	_, calls["get"] = f.m.DelegationAuthorizationOfStore(ctx, outsider, testStore)
-	_, calls["grant"] = f.m.GrantDelegationAuthorization(ctx, change(outsider, testStore, "", model.CapabilityPostsRead))
-	_, calls["update"] = f.m.UpdateDelegationAuthorization(ctx, change(outsider, testStore, "", model.CapabilityPostsRead))
-	_, calls["revoke"] = f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: outsider, StoreID: testStore, Reason: "x"})
-	_, calls["history"] = f.m.DelegationAuthorizationHistory(ctx, DelegationAuthorizationHistoryInput{AdminID: outsider, StoreID: testStore, Paging: DelegationPaging{}})
-	for name, err := range calls {
-		if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialAdminNotAllowlisted {
-			t.Errorf("%s = %v，預期 9288", name, err)
-		}
-	}
 	_, err := f.m.DelegationAuthorizations(ctx, ListDelegationAuthorizationsInput{AdminID: 0, Filter: DelegationAuthorizationFilter{}, Paging: DelegationPaging{}})
 	wantDenial(t, err, DenialAdminRequired)
 }

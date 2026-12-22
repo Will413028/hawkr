@@ -594,3 +594,32 @@ func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 		}
 	}
 }
+
+func TestDelegationAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
+	want := map[string]adminperm.Permission{
+		delegationv1alpha1connect.DelegationAdminServicePreflightDelegationProcedure:      adminperm.DelegationSessionsPreflight,
+		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure:          adminperm.DelegationSessionsCreate,
+		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure:  adminperm.DelegationSessionsCreate,
+		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             adminperm.DelegationSessionsList,
+		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            adminperm.DelegationSessionsRevoke,
+		delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure:        adminperm.DelegationSessionsGet,
+		delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure:            adminperm.DelegationAuditLogsList,
+		delegationv1alpha1connect.DelegationAdminServiceListCapabilitiesProcedure:         adminperm.DelegationCapabilitiesList,
+		delegationv1alpha1connect.DelegationAdminServiceListAuthorizationsProcedure:       adminperm.DelegationAuthorizationsList,
+		delegationv1alpha1connect.DelegationAdminServiceGetAuthorizationProcedure:         adminperm.DelegationAuthorizationsGet,
+		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure:       adminperm.DelegationAuthorizationsCreate,
+		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure:      adminperm.DelegationAuthorizationsUpdate,
+		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure:      adminperm.DelegationAuthorizationsRevoke,
+		delegationv1alpha1connect.DelegationAdminServiceListAuthorizationHistoryProcedure: adminperm.DelegationAuthorizationHistoryList,
+	}
+	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
+	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))
+	for procedure, permission := range want {
+		if d := declarations[procedure]; d.permission != permission || d.exemptReason != "" {
+			t.Errorf("%s declaration = %+v, want %s", procedure, d, permission)
+		}
+		if err := i.enter(zero, procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+			t.Errorf("zero-role admin calling %s = %v, want permission denied", procedure, err)
+		}
+	}
+}

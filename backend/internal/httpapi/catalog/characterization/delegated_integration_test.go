@@ -56,9 +56,6 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 		t.Fatal(err)
 	}
 	admin := a.Principal.ID
-	if err := m.delegation.SetAdminEligibility(ctx, delegation.AdminEligibilityChange{AdminID: admin, OperatorAdminID: admin, Enabled: true}); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := m.delegation.GrantDelegationAuthorization(ctx, delegation.DelegationAuthorizationChange{
 		AdminID: admin, StoreID: store, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-" + key,
 		Capabilities: caps, OperationReason: "合約簽署", RequestID: "grant-" + key,

@@ -26,7 +26,6 @@ type Deps struct {
 type Sessions interface {
 	ActiveSessionsOfStore(ctx context.Context, storeID int64, now time.Time) (int64, error)
 	RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]int64, error)
-	AdminEligible(ctx context.Context, adminID int64) (bool, error)
 }
 
 type Module struct{ d Deps }

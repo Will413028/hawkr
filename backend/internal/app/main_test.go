@@ -50,12 +50,8 @@ func TestRunRejectsUnknownSubcommand(t *testing.T) {
 
 func TestEveryRoleRequiresADatabaseURL(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
-	for _, role := range []string{"serve", "worker", "migrate", "delegation-eligibility"} {
-		args := []string{role}
-		if role == "delegation-eligibility" {
-			args = append(args, "disable", "-admin-id", "1", "-operator-admin-id", "2")
-		}
-		err := run(context.Background(), args)
+	for _, role := range []string{"serve", "worker", "migrate"} {
+		err := run(context.Background(), []string{role})
 		if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
 			t.Errorf("%s 缺少 DATABASE_URL 時回傳 %v，預期指出 DATABASE_URL", role, err)
 		}

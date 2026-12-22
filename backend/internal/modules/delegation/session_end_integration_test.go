@@ -79,8 +79,8 @@ func TestEverySessionEndPathSendsExactlyOneSummary(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{"operator loses eligibility", OperatorDeauthorized, func(t *testing.T, f *fixture, _ issuedSession, admin, governor int64) {
-			if err := f.m.SetAdminEligibility(ctx, AdminEligibilityChange{AdminID: admin, OperatorAdminID: governor, Enabled: false}); err != nil {
+		{"operator loses the role", OperatorDeauthorized, func(t *testing.T, f *fixture, _ issuedSession, admin, _ int64) {
+			if _, err := f.identity.RevokeAdminRole(ctx, roleChange(admin)); err != nil {
 				t.Fatal(err)
 			}
 		}},

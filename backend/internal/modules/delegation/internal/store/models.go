@@ -10,10 +10,6 @@ import (
 	"uuid"
 )
 
-type DelegationAdminEligibility struct {
-	AdminID int64
-}
-
 type DelegationAdminOperationAuditLog struct {
 	ID                    uuid.UUID
 	SessionID             int64

@@ -86,13 +86,6 @@ func (m *Module) governingAdmin(ctx context.Context, adminID int64) (identity.Ad
 	if err != nil {
 		return a, fmt.Errorf("delegation：讀取管理員 %d：%w", adminID, err)
 	}
-	eligible, err := m.d.Session.AdminEligible(ctx, adminID)
-	if err != nil {
-		return a, fmt.Errorf("delegation：讀取管理員代行資格：%w", err)
-	}
-	if !eligible {
-		return a, model.Deny(model.DenialAdminNotAllowlisted, "此管理員未開通代行營運治理權限")
-	}
 	return a, nil
 }
 
