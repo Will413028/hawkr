@@ -94,7 +94,7 @@
   - 範圍：delegation、`platform/delegatedactor`、`httpapi/delegation`、`httpapi/social/owner.go`、notification（`internal/registry/governance.go`、`internal/intake/subscribers_governance.go`）、social 的 `scheduled_by_ref`。對外已是字串，契約不變。
   - 消費端：`rg -n 'SessionID +\*?int64|sessionID int64|scheduled_by_ref|ScheduledByRef|session_ids?\)::bigint' backend/internal --glob '*.{go,sql}'`。
   - 驗收：共同驗收；integration：已排程的代行貼文到點仍對得到工作階段。
-- [ ] **5. `UpdateMyStore` 接受代行，店主端同步改接**（被擋於：步驟 3；兩步都改 delegation schema 與代行測試的入口，不平行）
+- [x] **5. `UpdateMyStore` 接受代行，店主端同步改接**（被擋於：步驟 3；兩步都改 delegation schema 與代行測試的入口，不平行）
   - 修改：`seller.proto`（必填 `request_id`）、`delegation.proto`（D5）、`httpapi/seller/{app,declaration}.go`、`httpapi/server.go`（傳入 `Idempotency`）、`modules/seller` 的 `UpdateProfile`（代行者參數、`media.Uploader`、事件 `StoreProfileUpdated` 與 `StoreProfileUpdateRepeated`）、`internal/app/delegation.go`、`delegation_audit_wiring_test.go`、稽核動作 migration、規格；店主端 `website/lib/seller/repo.ts` 的 `buildUpdateMyStoreRequest` 同一個 commit 帶 `request_id`。
   - 行為：沒有變更也要發事件，否則代行會因缺稽核列變成內部錯誤。`GetMyStore`、`UpdateMyStore` 與重播的回應經同一個代行投影（D3），投影在讀出冪等紀錄之後做。聯絡人三欄在稽核只記欄位名。
   - 消費端：`rg -ln 'updateMyStore|UpdateMyStore|UpdateProfile\(' website backend/internal`；`rg -ln 'STOREFRONT_(LOGO|COVER)' api backend/internal admin packages website`。
@@ -145,7 +145,7 @@
 | 2 刪 gateway 代行訂單與兩段式稽核 | 完成 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異；CI（`341bbd096`）21 個 workflow 有 20 個通過，mutant 在第二次執行回錯的斷言上變紅；backend Java tests 失敗是既有的：integration 測試 95 個低於下限 100 | 無 | `45509013f` |
 | 3 管理員身分取代代行憑證 | 完成 | 本機檢查；`/code-review`：3a 發現 2、3b 發現 5（第 2 輪再 1）、3c 發現 1，都已修；CI（`34812347e` 與修正 `eda38038c`）全部通過，mutant 在權限與轉接的斷言上變紅；migration、整合測試、website e2e 通過 | Cloudflare Access 與 Vercel 的實際登入：沒有網域，第一次部署前實測 | `f12640baf`、`6adda49ff`、`34812347e`、`eda38038c` |
 | 4 session ID 改 UUIDv7 | 完成 | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修；CI（`4fad16efc`）12 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `88b3127dd` |
-| 5 UpdateMyStore 接受代行 | 程式完成待 CI | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修 | integration、mutation、website e2e：只由 CI 跑 | |
+| 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
 | 6 店面頁共用 | 未開始 | | | |
 | 7 貼文與媒體共用 | 未開始 | | | |
 | 8 代行出貨 | 未開始 | | | |
