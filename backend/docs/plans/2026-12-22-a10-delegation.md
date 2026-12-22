@@ -60,7 +60,7 @@
 
 - [ ] **1. 代行資格併入角色**（被擋於：無）
   - 刪除：`admin_eligibilities` 表（新 migration）與查詢、`internal/app/delegation_eligibility.go` 與子命令、`SetAdminEligibility`、`AdminEligible`、`AdminEligibilityChange`、`RevokeReasonDelegationDisabled`、`pkg/delegation/revoke_reason.go` 的對應值。
-  - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`。治理方法不再查資格，由入口宣告的角色權限把關（`httpapi/adminauth`）。`DenialAdminNotAllowlisted` 保留：找不到管理員與沒有權限仍要它，語意與文字改成「沒有代行權限」。同一個 commit 更新 `monolith-development-guidelines.md`、`docs/modules/delegation.md`、模組的 `AGENTS.md` 與 `CARRYOVER.md`。
+  - 修改：`internal/session/{authority,session}.go`、`internal/authorization/{authorization,service}.go`。治理方法不再查資格，由入口宣告的角色權限把關（`httpapi/adminauth`）。`DenialAdminNotAllowlisted` 保留：找不到管理員與沒有權限仍要它，語意與文字改成「沒有代行權限」。同一個 commit 更新 `monolith-development-guidelines.md`、`backend/docs/modules/delegation.md`、模組的 `AGENTS.md` 與 `CARRYOVER.md`。
   - 消費端與驗收搜尋（為 0）：`rg -n 'AdminEligib|DelegationEligib|AdminDelegation\b|admin_eligibilit|delegation-eligib|DelegationDisabled|delegation_disabled' backend admin website mutation`。
   - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程；開始代行與撤銷角色以 `ListAdminRolesForShare` 的列鎖串行。
   - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效。mutation：`StartDelegation` 拿掉權限檢查、排程重驗拿掉權限檢查，各要變紅。
