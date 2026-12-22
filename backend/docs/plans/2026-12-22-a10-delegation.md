@@ -51,7 +51,7 @@
 4. 單體的 `Authorize` 要求登入者是管理員，且 `actor_admin_id` 等於登入者。不符與不存在回同一個錯誤。店主帳號帶這個標頭會被拒絕。
 5. 轉接層檢查 `Origin` 等於工作區網域，沿用 `X-Requested-With` 檢查（Access 的 cookie 會自動帶出，仍要防 CSRF）。
 6. 白名單：只有 `Host` 等於工作區網域才提供 `/adm`，正式環境必填該設定，只有開發環境可缺；公開網域、`*.vercel.app` 與預覽網域都回 404。middleware 不涵蓋 `api/` 與 `adm/api/`，這兩處在 route handler 檢查。
-7. 工作區網域除了 `/adm`，只允許 `/_next`、`/api/csp-report` 與 `/api/connect` 的 Public service（商品分類等公開資料）；瀏覽器在這個網域一律用相對路徑呼叫。
+7. 工作區網域除了 `/adm`，只允許不含身分的靜態檔（`/_next`、品牌與佔位圖、`robots.txt` 等 middleware 排除的檔）、`/api/csp-report` 與 `/api/connect` 的 Public service（商品分類等公開資料）；瀏覽器在這個網域一律用相對路徑呼叫。
 8. Access 會在請求到 website 之前攔下過期的登入，瀏覽器可能只看到轉址。前端把轉址與不透明回應都當成「請重新登入」。
 9. CI 的 e2e 以 production 模式執行：由 Playwright 送假的 `Cf-Access-Jwt-Assertion`，並設定工作區網域，不放寬第 2 點。
 
@@ -120,9 +120,9 @@
 - [ ] **9. 代行取消與退款**（被擋於：B8 步驟 10、11）
   - 範圍：能力 `ORDERS_REFUND` 同步驟 8 的做法；對象是 B8 新增的賣家取消、同意退貨與退款方法；必填原因；送出前的確認顯示金額。
   - 驗收：同步驟 8；另加 integration：重送不重複退款、超過可退金額被拒（店主方法的規則）。
-- [ ] **10. 收尾**：模組完成的定義逐項核對；design-review 看 diff；附件無空格；行為併入規格；CARRYOVER 每個「到 A10」的列改成現況；延後項搬回主清單；主計畫 A10 打勾；刪本計畫與附件。步驟 8 畫面與步驟 9 若仍等 B8，移到 B8 計畫後即可收尾。
+- [ ] **10. 收尾**：模組完成的定義逐項核對；design-review 看 diff；附件無空格；行為併入規格，設計書 56 仍描述舊 gateway 版的本文刪除、只留規格沒有的部分；CARRYOVER 每個「到 A10」的列改成現況；延後項搬回主清單；主計畫 A10 打勾；刪本計畫與附件。步驟 8 畫面與步驟 9 若仍等 B8，移到 B8 計畫後即可收尾。
 
-需要人做的事：步驟 6、7、8、9 的畫面在實作前給 Will 看；部署前取得網域並做專用網域實測。
+需要人做的事：步驟 6、7、8、9 的畫面在實作前給 Will 看；部署前取得網域並做專用網域實測，並設定 website 的 `WORKSPACE_ORIGIN` 與 admin 的 `NEXT_PUBLIC_WORKSPACE_ORIGIN`（正式環境沒設就拒絕代行）。
 
 ## 決定
 
