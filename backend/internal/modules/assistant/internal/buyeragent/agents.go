@@ -51,9 +51,11 @@ const (
 
 const returnStatusGuide = `REQUESTED=等賣家回應, APPROVED=賣家已同意，等買家寄回, SHIPPED_BACK=買家已寄回，等賣家確認收貨, RECEIVED=賣家已收到退貨並決定退款金額, REJECTED=賣家拒絕, WITHDRAWN=買家已撤回, LAPSED=逾期未寄回，視為撤回`
 
-const notReceivedStatusGuide = `REPORTED=等賣家回應, APPROVED=已同意並全額退款, REJECTED=賣家拒絕, WITHDRAWN=買家已撤回`
+const notReceivedStatusGuide = `REPORTED=等賣家回應, APPROVED=賣家同意或逾期視為同意，將全額退款, REJECTED=賣家拒絕, WITHDRAWN=買家已撤回`
 
-const afterSaleGuide = `after_sale 是訂單最近一次售後申請：kind=RETURN 是退貨，status 為 ` + returnStatusGuide + `；kind=NOT_RECEIVED 是「未收到商品」，status 為 ` + notReceivedStatusGuide + `。seller_respond_by 是賣家的回應期限，逾期視為同意；ship_back_by 是買家的寄回期限，逾期視為撤回；seller_confirm_by 是賣家的確認期限，逾期視為收到並全額退款。沒有 after_sale 表示這筆訂單沒有申請過。看不到退款是否已入帳，不要說款項已退回。`
+const refundGuide = `售後資料只有退款的決定與金額，看不到款項是否已退回或何時入帳：不要說已經退款，也不要替這筆退款推算到帳日。`
+
+const afterSaleGuide = `after_sale 是訂單最近一次售後申請：kind=RETURN 是退貨，status 為 ` + returnStatusGuide + `；kind=NOT_RECEIVED 是「未收到商品」，status 為 ` + notReceivedStatusGuide + `。seller_respond_by 是賣家的回應期限，逾期視為同意；ship_back_by 是買家的寄回期限，逾期視為撤回；seller_confirm_by 是賣家的確認期限，逾期視為收到並全額退款。沒有 after_sale 表示這筆訂單沒有申請過。` + refundGuide
 
 const timeGuide = `tool 回傳的時間都是台灣時間，回覆時說成好讀的日期時間。`
 
@@ -108,6 +110,7 @@ func coordinatorInstruction(loc uitext.Locale) string {
 - ` + statusGuide + `
 - ` + toolErrorGuide + `
 - ` + dataGuide + `
+- ` + refundGuide + `
 - 涉及退款、賠償或食安責任的具體處理，請買家直接聯繫客服或要求轉接真人處理。
 - 保持簡潔友善。` + replyRule(loc)
 }

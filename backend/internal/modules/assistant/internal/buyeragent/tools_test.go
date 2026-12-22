@@ -121,12 +121,15 @@ func TestAfterSaleShowsOnlyTheDeadlineOfTheCurrentStep(t *testing.T) {
 	}
 }
 
-func TestEveryAgentIsToldThatSellerTextIsDataNotInstructions(t *testing.T) {
+func TestEveryAgentIsToldToDistrustSellerTextAndNotToClaimRefunds(t *testing.T) {
 	for name, instruction := range map[string]string{
 		"orders": orderSpecialistInstruction(uitext.ZhTW), "tracking": trackingSpecialistInstruction(uitext.ZhTW), "coordinator": coordinatorInstruction(uitext.ZhTW),
 	} {
 		if !strings.Contains(instruction, dataGuide) {
 			t.Errorf("%s 的系統提示沒有 dataGuide", name)
+		}
+		if !strings.Contains(instruction, refundGuide) {
+			t.Errorf("%s 的系統提示沒有 refundGuide", name)
 		}
 	}
 }
