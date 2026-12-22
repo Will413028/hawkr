@@ -429,6 +429,15 @@ func TestAnswerReplayWithDifferentContentOrRequestIsInvalidArgument(t *testing.T
 			t.Fatalf("%s：欄位 %v", name, fields)
 		}
 	}
+	rev2, textCID := f.active().ID, uuid.NewV7()
+	if _, err := f.answer(rev2, turn.AnswerSlotInput{Slot: slots.Quantity, FreeText: "3"}, textCID); err != nil {
+		t.Fatal(err)
+	}
+	_, err := f.answer(rev2, turn.AnswerSlotInput{Slot: slots.Quantity, FreeText: "4"}, textCID)
+	_, fields := wantErr(t, err, apperr.KindInvalidInput, "")
+	if len(fields) != 1 || fields[0] != "client_request_id" {
+		t.Fatalf("不同的文字：欄位 %v", fields)
+	}
 }
 
 func TestAnswerReplayOfAKeyUsedByARunIsInvalidArgument(t *testing.T) {
