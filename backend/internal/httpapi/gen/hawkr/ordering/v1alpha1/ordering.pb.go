@@ -3135,6 +3135,7 @@ func (x *RevealRecipientContactRequest) GetOrderNo() string {
 type RevealRecipientContactResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Recipient     *OrderRecipient        `protobuf:"bytes,1,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	BuyerNote     string                 `protobuf:"bytes,2,opt,name=buyer_note,json=buyerNote,proto3" json:"buyer_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3174,6 +3175,13 @@ func (x *RevealRecipientContactResponse) GetRecipient() *OrderRecipient {
 		return x.Recipient
 	}
 	return nil
+}
+
+func (x *RevealRecipientContactResponse) GetBuyerNote() string {
+	if x != nil {
+		return x.BuyerNote
+	}
+	return ""
 }
 
 var File_hawkr_ordering_v1alpha1_ordering_proto protoreflect.FileDescriptor
@@ -3426,9 +3434,11 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"aftersales\x18\x04 \x01(\x03B\x03\xe0A\x03R\n" +
 	"aftersales\"E\n" +
 	"\x1dRevealRecipientContactRequest\x12$\n" +
-	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\"l\n" +
+	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\"\x90\x01\n" +
 	"\x1eRevealRecipientContactResponse\x12J\n" +
-	"\trecipient\x18\x01 \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient*\x94\x02\n" +
+	"\trecipient\x18\x01 \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient\x12\"\n" +
+	"\n" +
+	"buyer_note\x18\x02 \x01(\tB\x03\xe0A\x03R\tbuyerNote*\x94\x02\n" +
 	"\aCarrier\x12\x17\n" +
 	"\x13CARRIER_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CARRIER_BLACK_CAT\x10\x01\x12\x1d\n" +

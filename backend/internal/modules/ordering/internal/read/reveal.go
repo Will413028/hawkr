@@ -9,22 +9,30 @@ import (
 
 const revealAuditTarget = "order"
 
-func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string) (model.Recipient, error) {
-	var out model.Recipient
+func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds model.RevealGrounds) (model.RevealedContact, error) {
+	if err := grounds.Validate(); err != nil {
+		return model.RevealedContact{}, err
+	}
+	var out model.RevealedContact
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		r, err := s.q(ctx).GetAnyOrder(ctx, orderNo)
 		if err != nil {
 			return notFound(err)
 		}
-		out = toOrder(r.OrderingOrder).Recipient
-		return s.audit.Record(ctx, revealEntry(actor, orderNo))
+		order := toOrder(r.OrderingOrder)
+		out = model.RevealedContact{Recipient: order.Recipient, BuyerNote: order.BuyerNote}
+		return s.audit.Record(ctx, revealEntry(actor, orderNo, grounds))
 	})
 	if err != nil {
-		return model.Recipient{}, err
+		return model.RevealedContact{}, err
 	}
 	return out, nil
 }
 
-func revealEntry(actor adminaudit.Actor, orderNo string) adminaudit.Entry {
-	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: orderNo}
+func revealEntry(actor adminaudit.Actor, orderNo string, grounds model.RevealGrounds) adminaudit.Entry {
+	detail := map[string]any{"reason": string(grounds.Reason)}
+	if grounds.CaseReference != "" {
+		detail["case_reference"] = grounds.CaseReference
+	}
+	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: orderNo, Detail: detail}
 }

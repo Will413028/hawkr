@@ -418,4 +418,5 @@ message RevealRecipientContactRequest {
 
 message RevealRecipientContactResponse {
   OrderRecipient recipient = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_note = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

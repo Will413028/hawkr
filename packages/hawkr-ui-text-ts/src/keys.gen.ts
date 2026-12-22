@@ -2,6 +2,7 @@
 import { Code } from "@connectrpc/connect";
 import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import type { RecipientRevealReason } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
 import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import type { HashtagMatch, ProductAvailability, ProductSort, ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
@@ -56,6 +57,10 @@ export type UiTextKey =
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_DELEGABLE"
 	| "admin.delegation.PreflightDenial.PREFLIGHT_DENIAL_STORE_NOT_OPERABLE"
 	| "admin.moderation.CaseReport.outcome_unset"
+	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT"
+	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE"
+	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_LEGAL_REQUEST"
+	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE"
@@ -603,6 +608,19 @@ export function adminDelegationPreflightDenial(v: PreflightDenial): UiMessage | 
 
 export function adminModerationCaseReportOutcomeUnset(): UiMessage {
 	return { key: "admin.moderation.CaseReport.outcome_unset" };
+}
+
+const ADMIN_ORDERING_RECIPIENT_REVEAL_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT",
+	2: "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE",
+	3: "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_LEGAL_REQUEST",
+	4: "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION",
+};
+
+export function adminOrderingRecipientRevealReason(v: RecipientRevealReason): UiMessage | undefined {
+	const key = ADMIN_ORDERING_RECIPIENT_REVEAL_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const ASSISTANT_ASSISTANT_TOOL: Readonly<Partial<Record<number, UiTextKey>>> = {

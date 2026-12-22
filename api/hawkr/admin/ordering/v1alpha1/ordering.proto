@@ -138,13 +138,24 @@ message GetOrderResponse {
   repeated hawkr.admin.payment.v1alpha1.PaymentMovement movements = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
+enum RecipientRevealReason {
+  RECIPIENT_REVEAL_REASON_UNSPECIFIED = 0;
+  RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT = 1;
+  RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE = 2;
+  RECIPIENT_REVEAL_REASON_LEGAL_REQUEST = 3;
+  RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION = 4;
+}
+
 message RevealRecipientContactRequest {
   string order_no = 1 [
     (google.api.field_behavior) = REQUIRED,
     (hawkr.common.v1alpha1.limits).max_runes = 64
   ];
+  RecipientRevealReason reason = 2 [(google.api.field_behavior) = REQUIRED];
+  string case_reference = 3 [(hawkr.common.v1alpha1.limits).max_runes = 200];
 }
 
 message RevealRecipientContactResponse {
   hawkr.ordering.v1alpha1.OrderRecipient recipient = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_note = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

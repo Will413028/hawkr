@@ -42,14 +42,18 @@ type fakeReads struct {
 	search     modordering.SearchOrderFilter
 	revealed   []adminaudit.Actor
 	revealErr  error
+	grounds    []modordering.RevealGrounds
 }
 
-func (f *fakeReads) AdminRevealRecipient(_ context.Context, actor adminaudit.Actor, _ string) (modordering.Recipient, error) {
-	f.revealed = append(f.revealed, actor)
-	if f.revealErr != nil {
-		return modordering.Recipient{}, f.revealErr
+func (f *fakeReads) AdminRevealRecipient(_ context.Context, actor adminaudit.Actor, _ string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error) {
+	if err := grounds.Validate(); err != nil {
+		return modordering.RevealedContact{}, err
 	}
-	return f.admin.Recipient, nil
+	f.revealed, f.grounds = append(f.revealed, actor), append(f.grounds, grounds)
+	if f.revealErr != nil {
+		return modordering.RevealedContact{}, f.revealErr
+	}
+	return modordering.RevealedContact{Recipient: f.admin.Recipient, BuyerNote: f.admin.BuyerNote}, nil
 }
 
 func (f *fakeReads) ListOrders(_ context.Context, buyerID int64, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
@@ -140,11 +144,13 @@ func (fakeSessions) AuthorizeDelegated(context.Context, moddelegation.DelegatedC
 	return nil
 }
 
+const sampleBuyerNote = "call 0987654321 first"
+
 func sampleOrder() modordering.Order {
 	product := uuid.NewV7()
 	o := modordering.Order{
 		ID: uuid.NewV7(), OrderNo: "O1", BuyerID: 50, StoreID: 700, Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
-		PayableAmount: 120, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
+		PayableAmount: 120, BuyerNote: sampleBuyerNote, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
 		Items: []modordering.OrderLine{{ID: uuid.NewV7(), ProductID: &product, ProductTitle: "tea", Quantity: "1"}},
 	}
 	o.Recipient.Name, o.Recipient.Phone = "receiver", "0912345678"
@@ -205,7 +211,7 @@ func delegatedRequest[T any](msg *T) *connect.Request[T] {
 
 func requireUnmasked(t *testing.T, r *pb.OrderRecipient) {
 	t.Helper()
-	if r.GetPhone() != "0912345678" || len(r.GetAddress().GetAddressLines()) != 2 || r.GetAddress().GetPostalCode() != "100" {
+	if r.GetName() != "receiver" || r.GetPhone() != "0912345678" || len(r.GetAddress().GetAddressLines()) != 2 || r.GetAddress().GetPostalCode() != "100" {
 		t.Fatalf("owner recipient = %v", r)
 	}
 }
@@ -213,7 +219,7 @@ func requireUnmasked(t *testing.T, r *pb.OrderRecipient) {
 func requireMasked(t *testing.T, r *pb.OrderRecipient) {
 	t.Helper()
 	if r.GetPhone() != "***-678" || len(r.GetAddress().GetAddressLines()) != 0 || r.GetAddress().GetPostalCode() != "" ||
-		r.GetName() != "receiver" || r.GetAddress().GetLocality() != "63000010" {
+		r.GetName() != "r***r" || r.GetAddress().GetLocality() != "63000010" {
 		t.Fatalf("delegated recipient = %v", r)
 	}
 }
@@ -300,6 +306,9 @@ func TestDelegatedReadsAreScopedToTheSessionStoreAndMasked(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireMasked(t, detail.Msg.GetOrder().GetRecipient())
+	if note := detail.Msg.GetOrder().GetBuyerNote(); note != "" {
+		t.Fatalf("delegated detail carries the buyer note %q", note)
+	}
 	counts, err := client.GetSellerOrderStatusCounts(t.Context(), delegatedRequest(&pb.GetSellerOrderStatusCountsRequest{}))
 	if err != nil || counts.Msg.GetAftersales() != 3 {
 		t.Fatalf("counts = %v, %v", counts, err)
@@ -326,6 +335,9 @@ func TestRevealRecipientContactIsDelegatedOnlyAndWithheldWhenNotAudited(t *testi
 		t.Fatal(err)
 	}
 	requireUnmasked(t, res.Msg.GetRecipient())
+	if res.Msg.GetBuyerNote() != sampleBuyerNote {
+		t.Fatalf("delegated reveal note = %q", res.Msg.GetBuyerNote())
+	}
 	if last := f.delegated.calls[len(f.delegated.calls)-1]; last.Method.Action != moddelegation.AuditOrderPIIReveal || f.delegated.ids[len(f.delegated.ids)-1] != "O1" {
 		t.Fatalf("audit = %+v %v", last.Method, f.delegated.ids)
 	}
@@ -360,6 +372,69 @@ func TestMaskPhoneShowsOnlyTheLastThreeDigits(t *testing.T) {
 	}
 }
 
+func TestMaskNameKeepsOnlyTheOuterRunes(t *testing.T) {
+	for name, want := range map[string]string{
+		"": "", "王": "***", "王明": "王***", "王小明": "王***明", "歐陽小明": "歐***明",
+		"A": "***", "Al": "A***", "Amy": "A***y", "John Smith": "J***h",
+	} {
+		if got := maskName(name); got != want {
+			t.Errorf("maskName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote(t *testing.T) {
+	reads := &fakeReads{admin: modordering.AdminOrderDetail{OrderDetail: modordering.OrderDetail{Order: sampleOrder()}}}
+	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})
+	res, err := h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireMasked(t, res.Msg.GetOrder().GetRecipient())
+	if note := res.Msg.GetOrder().GetBuyerNote(); note != "" {
+		t.Fatalf("admin detail carries the buyer note %q", note)
+	}
+}
+
+func TestOwnerAndBuyerDetailsKeepTheBuyerNote(t *testing.T) {
+	f := newQueryFixture(t)
+	owner, err := f.app.GetSellerOrder(accountCtx(5), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buyer, err := f.app.GetOrder(accountCtx(5), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireUnmasked(t, owner.Msg.GetOrder().GetRecipient())
+	if owner.Msg.GetOrder().GetBuyerNote() != sampleBuyerNote || buyer.Msg.GetOrder().GetBuyerNote() != sampleBuyerNote {
+		t.Fatalf("owner note = %q, buyer note = %q", owner.Msg.GetOrder().GetBuyerNote(), buyer.Msg.GetOrder().GetBuyerNote())
+	}
+}
+
+func TestAdminRevealRecipientContactRequiresAKnownReason(t *testing.T) {
+	reads := &fakeReads{}
+	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})
+	for name, msg := range map[string]*adminpb.RevealRecipientContactRequest{
+		"no reason":      {OrderNo: "O1"},
+		"unknown reason": {OrderNo: "O1", Reason: adminpb.RecipientRevealReason(99)},
+		"bad case reference": {
+			OrderNo: "O1", Reason: adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST, CaseReference: " HK-1",
+		},
+	} {
+		res, err := h.RevealRecipientContact(adminCtx(), connect.NewRequest(msg))
+		if apperr.KindOf(err) != apperr.KindInvalidInput || res != nil || len(reads.revealed) != 0 {
+			t.Errorf("%s: %v, %v", name, res, err)
+		}
+	}
+}
+
+func TestRevealReasonsMatchTheContract(t *testing.T) {
+	if got := rpc.EnumMismatches[adminpb.RecipientRevealReason](modordering.RevealReasons()); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
 func newAdminFixture(t *testing.T, reads *fakeReads, payments *fakeAdminPayments, displays fakeDisplays) *Admin {
 	t.Helper()
 	images, err := rpc.NewImages("https://img.example")
@@ -382,7 +457,9 @@ func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testin
 	reads := &fakeReads{admin: modordering.AdminOrderDetail{OrderDetail: modordering.OrderDetail{Order: o}}}
 	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})
 	req := func() *connect.Request[adminpb.RevealRecipientContactRequest] {
-		return connect.NewRequest(&adminpb.RevealRecipientContactRequest{OrderNo: "O1"})
+		return connect.NewRequest(&adminpb.RevealRecipientContactRequest{
+			OrderNo: "O1", Reason: adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE, CaseReference: "HK-2026-1",
+		})
 	}
 	if _, err := h.RevealRecipientContact(accountCtx(5), req()); err == nil || len(reads.revealed) != 0 {
 		t.Fatalf("account reveal = %v, %v", err, reads.revealed)
@@ -392,6 +469,10 @@ func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testin
 		t.Fatal(err)
 	}
 	requireUnmasked(t, res.Msg.GetRecipient())
+	want := modordering.RevealGrounds{Reason: modordering.RevealReasonDeliveryDispute, CaseReference: "HK-2026-1"}
+	if res.Msg.GetBuyerNote() != sampleBuyerNote || !slices.Equal(reads.grounds, []modordering.RevealGrounds{want}) {
+		t.Fatalf("note = %q, grounds = %+v", res.Msg.GetBuyerNote(), reads.grounds)
+	}
 	if len(reads.revealed) != 1 || reads.revealed[0].AdminID != 1 {
 		t.Fatalf("revealed by %+v", reads.revealed)
 	}

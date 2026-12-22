@@ -85,6 +85,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.ordering.v1alpha1.RecipientRevealReason",
+      "tsName": "RecipientRevealReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.ordering.v1alpha1.ReturnReason",
       "tsName": "ReturnReason",
       "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",

@@ -127,6 +127,20 @@ func (t Text) AdminModerationCaseReportOutcomeUnset() string {
 	return "審核中"
 }
 
+func (t Text) AdminOrderingRecipientRevealReason(v string) (string, bool) {
+	switch v {
+	case "BUYER_COMPLAINT":
+		return "買家客訴", true
+	case "DELIVERY_DISPUTE":
+		return "配送爭議", true
+	case "LEGAL_REQUEST":
+		return "法律要求", true
+	case "RISK_INVESTIGATION":
+		return "風險調查", true
+	}
+	return "", false
+}
+
 func (t Text) AssistantAssistantTool(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

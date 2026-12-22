@@ -239,6 +239,13 @@ func recipientFor(r modordering.Recipient, delegated bool) *pb.OrderRecipient {
 	return toRecipient(r)
 }
 
+func buyerNoteFor(note string, delegated bool) string {
+	if delegated {
+		return ""
+	}
+	return note
+}
+
 func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.ListSellerOrdersRequest]) (*connect.Response[pb.ListSellerOrdersResponse], error) {
 	msg := req.Msg
 	size, err := pageSize(msg.GetPageSize())
@@ -343,7 +350,7 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 		}
 		out.Order = &pb.SellerOrder{
 			OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID],
-			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Recipient, delegated), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
+			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Recipient, delegated), BuyerNote: buyerNoteFor(d.BuyerNote, delegated), ShippingOptionName: d.ShippingOptionName,
 			HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 		}
 		return nil
@@ -387,7 +394,7 @@ func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[p
 		if err != nil {
 			return err
 		}
-		out.Recipient = toRecipient(d.Recipient)
+		out.Recipient, out.BuyerNote = toRecipient(d.Recipient), d.BuyerNote
 		return nil
 	})
 	if err != nil {

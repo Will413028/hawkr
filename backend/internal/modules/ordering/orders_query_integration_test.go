@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -239,23 +240,35 @@ func TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing(t *testing
 	actor := adminaudit.Actor{AdminID: 7, Action: "reveal"}
 	audit := adminaudit.New(d, time.Now)
 
-	if _, err := reads.AdminRevealRecipient(ctx, actor, "missing"); !errors.Is(err, ErrOrderNotFound) {
+	grounds := RevealGrounds{Reason: RevealReasonDeliveryDispute, CaseReference: "HK-2026-1"}
+
+	for _, bad := range []RevealGrounds{{}, {Reason: "OTHER"}, {Reason: RevealReasonLegalRequest, CaseReference: "HK"}} {
+		refused, err := reads.AdminRevealRecipient(ctx, actor, o.no, bad)
+		if apperr.KindOf(err) != apperr.KindInvalidInput || refused.Recipient.Phone != "" || refused.BuyerNote != "" {
+			t.Fatalf("grounds %+v = %+v, %v", bad, refused, err)
+		}
+	}
+	if _, err := reads.AdminRevealRecipient(ctx, actor, "missing", grounds); !errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("missing order = %v", err)
 	}
-	got, err := reads.AdminRevealRecipient(ctx, adminaudit.Actor{Action: "reveal"}, o.no)
-	if err == nil || got.Phone != "" || got.Name != "" {
+	got, err := reads.AdminRevealRecipient(ctx, adminaudit.Actor{Action: "reveal"}, o.no, grounds)
+	if err == nil || got.Recipient.Phone != "" || got.Recipient.Name != "" {
 		t.Fatalf("unrecordable reveal = %+v, %v", got, err)
 	}
 	if records, err := audit.List(ctx, adminaudit.Filter{}); err != nil || len(records) != 0 {
 		t.Fatalf("records after refusals = %+v, %v", records, err)
 	}
-	got, err = reads.AdminRevealRecipient(ctx, actor, o.no)
-	if err != nil || got.Phone != "0912345678" {
+	if _, err := d.Conn(ctx).Exec(ctx, "UPDATE ordering.orders SET buyer_note = 'leave with guard' WHERE order_no = $1", o.no); err != nil {
+		t.Fatal(err)
+	}
+	got, err = reads.AdminRevealRecipient(ctx, actor, o.no, grounds)
+	if err != nil || got.Recipient.Phone != "0912345678" || got.BuyerNote != "leave with guard" {
 		t.Fatalf("reveal = %+v, %v", got, err)
 	}
 	records, err := audit.List(ctx, adminaudit.Filter{})
 	if err != nil || len(records) != 1 || records[0].AdminID != 7 || records[0].Action != "reveal" ||
-		records[0].TargetType != "order" || records[0].TargetID != o.no || string(records[0].Detail) != "{}" {
+		records[0].TargetType != "order" || records[0].TargetID != o.no ||
+		string(records[0].Detail) != `{"reason": "DELIVERY_DISPUTE", "case_reference": "HK-2026-1"}` {
 		t.Fatalf("records = %+v, %v", records, err)
 	}
 }

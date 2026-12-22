@@ -144,6 +144,26 @@
       "message": "審核中",
       "description": "案件內的檢舉還沒有結果（outcome 沒有設值）時，結果欄位顯示的文字。"
     },
+    "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT": {
+      "message": "買家客訴",
+      "description": "後台揭露訂單收件資料時，管理員選的理由：買家客訴",
+      "descriptionOverride": "後台揭露訂單收件資料時，管理員選的理由：買家客訴"
+    },
+    "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE": {
+      "message": "配送爭議",
+      "description": "後台揭露訂單收件資料時，管理員選的理由：配送爭議",
+      "descriptionOverride": "後台揭露訂單收件資料時，管理員選的理由：配送爭議"
+    },
+    "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_LEGAL_REQUEST": {
+      "message": "法律要求",
+      "description": "後台揭露訂單收件資料時，管理員選的理由：法律要求",
+      "descriptionOverride": "後台揭露訂單收件資料時，管理員選的理由：法律要求"
+    },
+    "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION": {
+      "message": "風險調查",
+      "description": "後台揭露訂單收件資料時，管理員選的理由：風險調查",
+      "descriptionOverride": "後台揭露訂單收件資料時，管理員選的理由：風險調查"
+    },
     "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL": {
       "message": "正在查詢訂單詳情",
       "description": "查詢單筆訂單的詳情。"

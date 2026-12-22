@@ -55,6 +55,14 @@
       "CaseReport": {
         "outcome_unset": "審核中"
       }
+    },
+    "ordering": {
+      "RecipientRevealReason": {
+        "RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT": "買家客訴",
+        "RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE": "配送爭議",
+        "RECIPIENT_REVEAL_REASON_LEGAL_REQUEST": "法律要求",
+        "RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION": "風險調查"
+      }
     }
   },
   "assistant": {

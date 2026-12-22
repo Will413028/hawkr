@@ -1,0 +1,103 @@
+{
+  "mutants": [
+    {
+      "id": "reveal-without-a-reason",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/model/reveal.go",
+      "old": "if !slices.Contains(RevealReasons(), g.Reason) {",
+      "new": "if !slices.Contains(RevealReasons(), g.Reason) && g.Reason == \"OTHER\" {",
+      "test": "internal/modules/ordering/internal/model ^TestRevealGroundsRequireAKnownReason$",
+      "why": "拿掉揭露理由檢查"
+    },
+    {
+      "id": "reveal-skips-validation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/read/reveal.go",
+      "old": "if err := grounds.Validate(); err != nil {",
+      "new": "if err := grounds.Validate(); err != nil && actor.AdminID == 0 {",
+      "test": "internal/modules/ordering ^TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing$",
+      "why": "揭露不檢查理由就讀資料與寫紀錄"
+    },
+    {
+      "id": "reveal-accepts-any-case-reference",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/model/reveal.go",
+      "old": "if g.CaseReference != \"\" {",
+      "new": "if g.CaseReference == \"never\" {",
+      "test": "internal/modules/ordering/internal/model ^TestRevealGroundsCheckAGivenCaseReference$",
+      "why": "案件編號不檢查"
+    },
+    {
+      "id": "reveal-record-without-detail",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/read/reveal.go",
+      "old": "TargetID: orderNo, Detail: detail}",
+      "new": "TargetID: orderNo}",
+      "test": "internal/modules/ordering/internal/read ^TestRevealEntryRecordsTheGroundsAndNothingElse$",
+      "why": "後台紀錄不寫理由與案件編號"
+    },
+    {
+      "id": "reveal-drops-the-note",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/read/reveal.go",
+      "old": "Recipient: order.Recipient, BuyerNote: order.BuyerNote}",
+      "new": "Recipient: order.Recipient}",
+      "test": "internal/modules/ordering ^TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing$",
+      "why": "後台揭露讀不出買家備註"
+    },
+    {
+      "id": "name-not-masked",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/mapping.go",
+      "old": "out.Name = maskName(r.Name)",
+      "new": "out.Name = r.Name",
+      "test": "internal/httpapi/ordering ^TestDelegatedReadsAreScopedToTheSessionStoreAndMasked$",
+      "why": "姓名不遮"
+    },
+    {
+      "id": "two-rune-name-shows-the-last",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/mapping.go",
+      "old": "return string(r[0]) + \"***\"\n\tdefault:",
+      "new": "return string(r[0]) + \"***\" + string(r[1])\n\tdefault:",
+      "test": "internal/httpapi/ordering ^TestMaskNameKeepsOnlyTheOuterRunes$",
+      "why": "兩個字的姓名整個露出"
+    },
+    {
+      "id": "delegated-detail-carries-the-note",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "BuyerNote: buyerNoteFor(d.BuyerNote, delegated),",
+      "new": "BuyerNote: d.BuyerNote,",
+      "test": "internal/httpapi/ordering ^TestDelegatedReadsAreScopedToTheSessionStoreAndMasked$",
+      "why": "代行詳情帶出買家備註"
+    },
+    {
+      "id": "admin-detail-carries-the-note",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/admin.go",
+      "old": "Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName",
+      "new": "Recipient: toMaskedRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName",
+      "test": "internal/httpapi/ordering ^TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote$",
+      "why": "後台詳情帶出買家備註"
+    },
+    {
+      "id": "delegated-reveal-drops-the-note",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/query.go",
+      "old": "toRecipient(d.Recipient), d.BuyerNote\n",
+      "new": "toRecipient(d.Recipient), \"\"\n",
+      "test": "internal/httpapi/ordering ^TestRevealRecipientContactIsDelegatedOnlyAndWithheldWhenNotAudited$",
+      "why": "代行揭露不帶備註"
+    },
+    {
+      "id": "admin-reveal-drops-the-note",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/admin.go",
+      "old": ", BuyerNote: r.BuyerNote}",
+      "new": "}",
+      "test": "internal/httpapi/ordering ^TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure$",
+      "why": "後台揭露不帶備註"
+    }
+  ]
+}

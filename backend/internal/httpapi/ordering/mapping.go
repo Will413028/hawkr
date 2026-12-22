@@ -134,8 +134,23 @@ func maskPhone(phone string) string {
 	return "***-" + string(r[len(r)-3:])
 }
 
+func maskName(name string) string {
+	r := []rune(name)
+	switch len(r) {
+	case 0:
+		return ""
+	case 1:
+		return "***"
+	case 2:
+		return string(r[0]) + "***"
+	default:
+		return string(r[0]) + "***" + string(r[len(r)-1])
+	}
+}
+
 func toMaskedRecipient(r modordering.Recipient) *pb.OrderRecipient {
 	out := toRecipient(r)
+	out.Name = maskName(r.Name)
 	out.Phone = maskPhone(r.Phone)
 	out.Address.PostalCode = ""
 	out.Address.AddressLines = nil

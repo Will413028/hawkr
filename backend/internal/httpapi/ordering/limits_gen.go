@@ -4,8 +4,9 @@
 package ordering
 
 const (
-	MaxGetOrderRequestOrderNoRunes               = 64
-	MaxRevealRecipientContactRequestOrderNoRunes = 64
-	MaxSearchOrdersRequestOrderNoRunes           = 64
-	MaxSearchOrdersRequestStatuses               = 5
+	MaxGetOrderRequestOrderNoRunes                     = 64
+	MaxRevealRecipientContactRequestOrderNoRunes       = 64
+	MaxRevealRecipientContactRequestCaseReferenceRunes = 200
+	MaxSearchOrdersRequestOrderNoRunes                 = 64
+	MaxSearchOrdersRequestStatuses                     = 5
 )

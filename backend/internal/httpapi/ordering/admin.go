@@ -23,7 +23,7 @@ import (
 type AdminReads interface {
 	SearchOrders(ctx context.Context, f modordering.SearchOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
 	AdminOrderView(ctx context.Context, orderNo string) (modordering.AdminOrderDetail, error)
-	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string) (modordering.Recipient, error)
+	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error)
 }
 
 type AdminPayments interface {
@@ -32,6 +32,8 @@ type AdminPayments interface {
 }
 
 const paymentRecordPageSize = 100
+
+var revealPaths = rpc.FieldPaths{"reason": "reason", "case_reference": "case_reference"}
 
 type Admin struct {
 	m        AdminReads
@@ -146,7 +148,7 @@ func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOr
 	}
 	out := &adminpb.GetOrderResponse{Order: &adminpb.AdminOrder{
 		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID], Store: cards[d.StoreID],
-		Lines: lines, Amounts: amounts, Recipient: toMaskedRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
+		Lines: lines, Amounts: amounts, Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 	}}
 	if out.ReturnRequests, err = toReturnRequests(d.Currency, d.ReturnRequests); err != nil {
@@ -171,11 +173,15 @@ func (h *Admin) RevealRecipientContact(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.m.AdminRevealRecipient(ctx, adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, orderNo)
-	if err != nil {
-		return nil, err
+	grounds := modordering.RevealGrounds{
+		Reason:        rpc.EnumFromProto[modordering.RevealReason](req.Msg.GetReason()),
+		CaseReference: req.Msg.GetCaseReference(),
 	}
-	return connect.NewResponse(&adminpb.RevealRecipientContactResponse{Recipient: toRecipient(r)}), nil
+	r, err := h.m.AdminRevealRecipient(ctx, adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, orderNo, grounds)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, revealPaths)
+	}
+	return connect.NewResponse(&adminpb.RevealRecipientContactResponse{Recipient: toRecipient(r.Recipient), BuyerNote: r.BuyerNote}), nil
 }
 
 func (h *Admin) refunds(ctx context.Context, orderNo string) ([]*paymentpb.PaymentRefund, error) {

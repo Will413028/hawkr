@@ -54,6 +54,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.AdminDelegationPreflightDenial(goldenEnum(c.Value, "PREFLIGHT_DENIAL_"))
 	case "admin.moderation.CaseReport.outcome_unset":
 		return t.AdminModerationCaseReportOutcomeUnset(), true
+	case "admin.ordering.RecipientRevealReason":
+		return t.AdminOrderingRecipientRevealReason(goldenEnum(c.Value, "RECIPIENT_REVEAL_REASON_"))
 	case "assistant.AssistantTool":
 		return t.AssistantAssistantTool(goldenEnum(c.Value, "ASSISTANT_TOOL_"))
 	case "buyer.Gender":

@@ -157,6 +157,9 @@ type (
 	SearchOrderFilter = model.SearchOrderFilter
 	OrderPage         = model.OrderPage
 	Recipient         = model.Recipient
+	RevealReason      = model.RevealReason
+	RevealGrounds     = model.RevealGrounds
+	RevealedContact   = model.RevealedContact
 	OrderShipment     = model.OrderShipment
 	OrderCancellation = model.OrderCancellation
 	OrderDetail       = model.OrderDetail
@@ -170,6 +173,15 @@ type (
 )
 
 var ErrOrderNotFound = model.ErrOrderNotFound
+
+const (
+	RevealReasonBuyerComplaint    = model.RevealReasonBuyerComplaint
+	RevealReasonDeliveryDispute   = model.RevealReasonDeliveryDispute
+	RevealReasonLegalRequest      = model.RevealReasonLegalRequest
+	RevealReasonRiskInvestigation = model.RevealReasonRiskInvestigation
+)
+
+var RevealReasons = model.RevealReasons
 
 type Reader = read.Service
 

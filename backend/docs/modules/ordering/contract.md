@@ -27,7 +27,7 @@
 | `OrderingAppService` | `ListSellerOrders` | 賣家 | `rpc.csv:GetSellerOrders` | 買家與賣家分兩支方法，不再一條路徑兩種身分（`rest.csv:GET /api/v1/app/orders` 同列） |
 | `OrderingAppService` | `GetSellerOrder` | 賣家 | `rpc.csv:GetSellerOrderDetail` | — |
 | `OrderingAppService` | `GetSellerOrderStatusCounts` | 賣家 | `rpc.csv:GetSellerOrderStatusCounts` | — |
-| `OrderingAppService` | `RevealRecipientContact` | 代行 | `rest.csv:GET /api/v1/app/orders/{order_no}` | 代行者在列表與詳情看到的收件電話與詳細地址是遮罩值，取得完整值是一個留稽核的動作（ADR `2026-09-18-adm-delegation-suspension-and-notification`） |
+| `OrderingAppService` | `RevealRecipientContact` | 代行 | `rest.csv:GET /api/v1/app/orders/{order_no}` | 代行者在列表與詳情看到的收件姓名、電話與詳細地址是遮罩值、詳情不帶買家備註，取得完整值與備註是一個留稽核的動作（ADR `2026-09-18-adm-delegation-suspension-and-notification`、`2026-12-22-order-recipient-pii-reveal-reason-masking-retention`） |
 | `OrderingAppService` | `ShipOrder` | 賣家 | — | 出貨記錄由 ordering 擁有（計畫範圍、ADR 2026-11-15 fulfillment-seller-managed-shipping D1）；舊 Java 的出貨路徑隨 shipping-service 在 B3 刪除，沒有可對應的現存列 |
 | `OrderingAppService` | `CancelSellerOrder` | 賣家 | `aftersales/rpc.csv:CancelShipment`；`rest.csv:POST /api/v1/app/orders/{order_no}/seller_cancellations` | — |
 | `OrderingAppService` | `ListSellerAfterSales` | 賣家 | `aftersales/rpc.csv:GetSellerAfterSaleCases`；`aftersales/rest.csv:GET /api/v1/app/seller/after_sales` | — |
@@ -39,7 +39,7 @@
 | `OrderingAppService` | `RejectNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 同上 |
 | `OrderingAdminService` | `SearchOrders` | 後台 | `rpc.csv:SearchOrders`；`rest.csv:GET /api/v1/admin/orders` | — |
 | `OrderingAdminService` | `GetOrder` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 內含售後子實體與退款結果（讀 payment）的唯讀資料（N7） |
-| `OrderingAdminService` | `RevealRecipientContact` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 後台詳情的收件電話與詳細地址是遮罩值，取得完整值是一個留後台紀錄的動作；否則代行揭露的稽核可由後台詳情繞過（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3） |
+| `OrderingAdminService` | `RevealRecipientContact` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 後台詳情的收件姓名、電話與詳細地址是遮罩值、不帶買家備註，取得完整值與備註是一個留後台紀錄的動作；否則代行揭露的稽核可由後台詳情繞過（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3） |
 
 - 步驟 3b 結帳契約（`hawkr.ordering.v1alpha1.OrderingAppService`，`api/hawkr/ordering/v1alpha1/ordering.proto`）：handler 在 `internal/httpapi/ordering`，只做帳號與買家解析、UUID／Money／PostalAddress 欄位轉換、`StoreCards` 與 `CoverKey` 圖片組裝（D35）及 `rpc.WithFieldPaths` 欄位錯誤對映。
 
@@ -65,14 +65,14 @@
 | `ListSellerOrders` | 不標（代行讀取寫稽核） | 可讀 | `ORDERS_READ`／`ORDER_READ` | 篩選 `statuses`、`buyer_id`、`placed_from`（含）與 `placed_to`（不含，必須晚於 `placed_from`）、`keyword`（去頭尾空白後至多 100 個字元，不分大小寫的部分比對，`%`、`_` 照字面；只比對訂單號、收件人姓名、商品與規格名稱，不比對電話與地址） |
 | `GetSellerOrder` | 不標 | 可讀 | `ORDERS_READ`／`ORDER_READ` | 店主看到完整收件資料 |
 | `GetSellerOrderStatusCounts` | 不標 | 可讀 | `ORDERS_READ`／`ORDER_READ` | 四個計數，口徑同 §8.2 的 `SellerOrderStatusCounts` |
-| `RevealRecipientContact` | 不標（每次呼叫都寫一列稽核） | 可讀 | 只限代行：`ORDERS_READ`／`ORDER_PII_REVEAL` | 回完整收件人姓名、電話與地址；店主呼叫回 `PERMISSION_DENIED`；稽核寫不進去就不回資料 |
+| `RevealRecipientContact` | 不標（每次呼叫都寫一列稽核） | 可讀 | 只限代行：`ORDERS_READ`／`ORDER_PII_REVEAL` | 回完整收件人姓名、電話、地址與 `buyer_note`；不帶理由欄位（代行理由記在 session）；店主呼叫回 `PERMISSION_DENIED`；稽核寫不進去就不回資料 |
 | `OrderingAdminService.SearchOrders` | `NO_SIDE_EFFECTS` | — | — | 權限 `ordering.orders.list`；篩選 `order_no`（完全相同）、`buyer_id`、`store_id`、`statuses` |
 | `OrderingAdminService.GetOrder` | `NO_SIDE_EFFECTS` | — | — | 權限 `ordering.orders.get`；收件資料用與代行者相同的遮罩、含退貨、未收到回報、payment 的退款與轉帳（含沖回）紀錄，全部唯讀 |
-| `OrderingAdminService.RevealRecipientContact` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.recipient_contacts.reveal`；`order_no` 1–64 個字元；回完整收件人姓名、電話與地址；同一個 transaction 讀資料並寫 `adminaudit` 紀錄（管理員、程序名、訂單號，不含電話與地址），寫不進去就不回資料；訂單不存在回 `NOT_FOUND`、不寫紀錄（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3） |
+| `OrderingAdminService.RevealRecipientContact` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.recipient_contacts.reveal`；`order_no` 1–64 個字元；`reason` 必填（買家客訴、配送爭議、法律要求、風險調查，由管理員自行填寫），`case_reference` 選填：空字串視為沒填，有填則 4–200 個字元、至少一個數字、首尾不得有空白、不得含控制字元（與代行的 `case_reference` 同一個驗證）；`reason` 未填或不認得、`case_reference` 不合回 `INVALID_ARGUMENT`，不讀收件資料、不寫紀錄。回完整收件人姓名、電話、地址與 `buyer_note`；同一個 transaction 讀資料並寫 `adminaudit` 紀錄（管理員、程序名、訂單號；`detail` 是理由代碼 `reason`（`BUYER_COMPLAINT`、`DELIVERY_DISPUTE`、`LEGAL_REQUEST`、`RISK_INVESTIGATION`）與有填才有的 `case_reference`，不含姓名、電話、地址與備註），寫不進去就不回資料；訂單不存在回 `NOT_FOUND`、不寫紀錄（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3、`2026-12-22-order-recipient-pii-reveal-reason-masking-retention`） |
 
 - 分頁（三支列表相同）：keyset，排序 `placed_at` 新到舊、同時間依訂單 ID 大到小；`page_size` 0 是 20、超過 50 以 50 計、負數回 `INVALID_ARGUMENT`；`page_token` 帶篩選條件與擁有者的指紋。
 - 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts` 要 seller 的 `CapOrderFulfill`。
-- 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名與 `buyer_note` 不遮。
+- 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名以 rune 計：3 個以上是首字＋`***`＋尾字，2 個是首字＋`***`，1 個是 `***`（不透露長度），空字串照回空字串；詳情的 `buyer_note` 回空值，列表本來就不帶備註。兩支 `RevealRecipientContact` 回完整值與備註。店主本人與買家看到的內容不遮。
 - 金額是 `google.type.Money`；`quantity` 是十進位字串（目錄訂單是整數，詢價訂單可有四位小數）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
 - 取消原因 `OrderCancellationReason` 目前只有系統的四種；其餘原因與沒有原因是 `UNSPECIFIED`，賣家原因隨取消功能定稿。
 - 其餘尚未實作的方法的冪等性、停權帳號可否呼叫、請求上限於對應步驟定稿。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
