@@ -8,7 +8,7 @@
 | (b) Swift 6 語言模式編譯 | 成立 |
 | (c) 連線行為 | 四項都成立，但只對「真的 HTTP 層加假資料」測過，沒有對完整單體測 |
 | (d) 生成量與編譯時間 | 59 檔、64,799 行、3.0 MB；乾淨編譯 87–113 秒 |
-| (e) CI 的 `xcode-27` runner | 待 CI |
+| (e) CI 的 `xcode-27` runner | 成立，但兩次都排隊約 10 分鐘 |
 | (f) 傳遞依賴 | 共 16 個套件，6 個要釘回較早版本 |
 | (g) OSV-Scanner 讀 `Package.resolved` | 成立 |
 | (h) `--force-resolved-versions` | 部分成立：過期會失敗，缺檔不會 |
@@ -52,7 +52,21 @@ refused: unavailable NSURLErrorDomain Code=-1004 details 0
 - 錯誤碼只讀 `response.error.code`。`response.code` 是由 HTTP 狀態推出來的，把 `invalid_argument` 變成 `internalError`、`resource_exhausted` 變成 `unavailable`；拿它分類會重試不該重試的請求。
 - 沒收到回應時 `error.exception` 是 `URLError`，伺服器回的錯誤沒有，用它區分兩者。3a 的停止條件因此不會觸發。
 
-## f：套件清單（待同意）
+## e：CI runner
+
+暫時分支的 workflow，`runs-on: xcode-27`，選 `/Applications/Xcode_27.2.app`，啟動現成的 iPhone 17（iOS 27.2）：
+
+```
+Xcode 27.2 ／ Apple Swift version 6.4.2
+Status=4294967295, isTerminal=YES, Elapsed=01:33.   （模擬器冷啟動）
+boot 步驟 success：15:05:22 → 15:08:40
+```
+
+- 排隊：兩次 run 從建立到開始各約 10 分鐘（14:43:21→14:53:25、14:55:03→15:05:08）。只有兩個樣本。
+- 選模擬器要指定 runtime `iOS-27-2` 與裝置名稱。映像另有只給 iPhone Duo 用的 `iOS-27-2-iPhone19-4`，取「最後一個 iOS runtime」會選到它並以 code 403 失敗（第一次 run 因此紅）。
+- 步驟 2a 因此只在 `ios/**`、`api/**` 與自身 workflow 改動時觸發。
+
+## f：套件清單（Will 2026-12-22 同意）
 
 四個直接依賴加 12 個傳遞依賴。預設解析會拿到 6 個發佈未滿兩週的版本（GTMAppAuth 6.1.0、swift-collections 1.7.8、swift-nio 2.106.1、swift-nio-http2 1.47.0、swift-nio-ssl 2.39.1、swift-system 1.9.1），已用 `swift package resolve <套件> --version <版本>` 釘回下表版本，解析成功、OSV-Scanner 沒有已知弱點；含兩個登入 SDK 的 iOS 編譯還沒跑，留給步驟 2a。
 
