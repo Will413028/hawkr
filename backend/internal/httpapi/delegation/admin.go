@@ -2,8 +2,6 @@ package delegation
 
 import (
 	"context"
-	"errors"
-	neturl "net/url"
 	"strconv"
 	"time"
 	"uuid"
@@ -26,7 +24,6 @@ type Governance interface {
 	RecordAdminAction(ctx context.Context, e adminaudit.Entry) error
 	DelegationPreflight(ctx context.Context, in moddelegation.DelegationPreflightInput) (moddelegation.DelegationPreflight, error)
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
-	IssueDelegationHandoff(ctx context.Context, in moddelegation.IssueHandoffInput) (moddelegation.IssuedHandoff, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
 	OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (moddelegation.DelegationSession, error)
@@ -44,13 +41,12 @@ type Governance interface {
 type Admin struct {
 	m    Governance
 	idem rpc.IdempotencyStore
-	web  rpc.WebOrigin
 }
 
 var _ delegationv1alpha1connect.DelegationAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m Governance, idem rpc.IdempotencyStore, web rpc.WebOrigin) *Admin {
-	return &Admin{m: m, idem: idem, web: web}
+func NewAdmin(m Governance, idem rpc.IdempotencyStore) *Admin {
+	return &Admin{m: m, idem: idem}
 }
 
 func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID, storeID int64, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
@@ -302,37 +298,6 @@ func (h *Admin) StartDelegation(ctx context.Context, req *connect.Request[adminp
 	return connect.NewResponse(resp), nil
 }
 
-func (h *Admin) CreateDelegationHandoff(ctx context.Context, req *connect.Request[adminpb.CreateDelegationHandoffRequest]) (*connect.Response[adminpb.CreateDelegationHandoffResponse], error) {
-	adminID, err := rpc.RequireAdmin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
-	if err != nil {
-		return nil, err
-	}
-	if h.web.IsZero() {
-		return nil, errors.New("httpapi/delegation: PUBLIC_WEB_ORIGIN is not configured")
-	}
-	var issued moddelegation.IssuedHandoff
-	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure, adminID, "delegation_session", rpc.FormatID(sessionID), nil, func(ctx context.Context) error {
-		var err error
-		issued, err = h.m.IssueDelegationHandoff(ctx, moddelegation.IssueHandoffInput{SessionID: sessionID, AdminID: adminID})
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	if issued.HandoffCode == "" {
-		return nil, errors.New("httpapi/delegation: the module issued an empty handoff code")
-	}
-	url, err := h.web.URL("/adm/enter?code=" + neturl.QueryEscape(issued.HandoffCode))
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&adminpb.CreateDelegationHandoffResponse{HandoffUrl: url}), nil
-}
-
 func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.ListSessionsRequest]) (*connect.Response[adminpb.ListSessionsResponse], error) {
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
@@ -445,14 +410,18 @@ func (h *Admin) GetSessionSummary(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
+	actions := make([]*adminpb.ActionCount, len(s.ActionCounts))
+	for i, a := range s.ActionCounts {
+		actions[i] = &adminpb.ActionCount{Action: rpc.EnumToProto[dpb.AuditAction](a.Action), SucceededCount: total(a.SucceededCount)}
+	}
 	return connect.NewResponse(&adminpb.GetSessionSummaryResponse{Summary: &adminpb.SessionSummary{
-		Session:                sessionPB(s.Session),
-		DurationSeconds:        int32(min(int64(s.Duration.Seconds()), int64(^uint32(0)>>1))), //nolint:gosec // capped at MaxInt32
-		OperationCount:         total(s.OperationCount),
-		RiskOperationCount:     total(s.RiskOperationCount),
-		FulfillmentActionCount: total(s.FulfillmentActionCount),
-		FinanceActionCount:     total(s.FinanceActionCount),
-		AuditRetentionDays:     int32(s.AuditRetentionDays), //nolint:gosec // fixed at 730
+		Session:              sessionPB(s.Session),
+		DurationSeconds:      int32(min(int64(s.Duration.Seconds()), int64(^uint32(0)>>1))), //nolint:gosec // capped at MaxInt32
+		OperationCount:       total(s.OperationCount),
+		RiskOperationCount:   total(s.RiskOperationCount),
+		FailedOperationCount: total(s.FailedOperationCount),
+		ActionCounts:         actions,
+		AuditRetentionDays:   int32(s.AuditRetentionDays), //nolint:gosec // fixed at 730
 	}}), nil
 }
 

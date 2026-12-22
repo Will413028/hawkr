@@ -19,9 +19,8 @@ export async function GET(
 ): Promise<Response> {
 	const { storeId } = await context.params;
 	return forwardDelegatedConnect(request, () => {
-		const pathStoreId = numericSegment(storeId);
+		numericSegment(storeId);
 		return {
-			storeId: pathStoreId,
 			method: "GET",
 			timeout: "mutation",
 			query: LIST_QUERY,
@@ -46,9 +45,8 @@ export async function POST(
 ): Promise<Response> {
 	const { storeId } = await context.params;
 	return forwardDelegatedConnect(request, () => {
-		const pathStoreId = numericSegment(storeId);
+		numericSegment(storeId);
 		return {
-			storeId: pathStoreId,
 			method: "POST",
 			timeout: "mutation",
 			build: (input) => {

@@ -90,6 +90,8 @@ export interface SellerDataScope {
 
 	ownerStoreId: string | null;
 
+	workspaceBase: string | null;
+
 	ownerStoreName: string | null;
 
 	delegatedCommands: SellerDelegatedCommands | null;
@@ -143,6 +145,7 @@ export function useSellerDataScope(): SellerDataScope {
 			},
 			canRead: (_area, sellerGate) => sellerGate,
 			ownerStoreId: null,
+			workspaceBase: null,
 			ownerStoreName: null,
 			delegatedCommands: null,
 			hasCapability: () => true,

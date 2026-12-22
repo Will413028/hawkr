@@ -190,7 +190,6 @@ var declarations = map[string]declaration{
 
 	delegationv1alpha1connect.DelegationAdminServicePreflightDelegationProcedure:      requires(adminperm.DelegationSessionsPreflight, auditReadOnly),
 	delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure:          requires(adminperm.DelegationSessionsCreate, auditAudited),
-	delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure:  requires(adminperm.DelegationSessionsCreate, auditAudited),
 	delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             requires(adminperm.DelegationSessionsList, auditReadOnly),
 	delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            requires(adminperm.DelegationSessionsRevoke, auditAudited),
 	delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure:               requires(adminperm.DelegationSessionsCreate, auditReadOnly),

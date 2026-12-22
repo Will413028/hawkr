@@ -539,13 +539,13 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	wantCode(t, err, connect.CodeUnauthenticated)
 
 	req = connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
-	req.Header().Set("X-HK-Operation-Session", "delegated-session")
+	req.Header().Set("X-Delegation-Session", "9")
 	_, err = s.client.GetUnreadCount(ctx, req)
 	wantCode(t, err, connect.CodePermissionDenied)
 
 	req = connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
 	req.Header().Set("X-Test-Principal", "admin:3")
-	req.Header().Set("X-HK-Operation-Session", "delegated-session")
+	req.Header().Set("X-Delegation-Session", "9")
 	_, err = s.client.GetUnreadCount(ctx, req)
 	wantCode(t, err, connect.CodePermissionDenied)
 

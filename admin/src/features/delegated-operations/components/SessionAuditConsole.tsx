@@ -17,7 +17,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Button, StatCard } from "@/components/UI";
 import {
-	auditConfirmationText,
 	formatClockTime,
 	sessionDurationText,
 	sessionEndText,
@@ -91,11 +90,6 @@ export default function SessionAuditConsole({
 		{ sessionId },
 	);
 
-	const failedCountQuery = useQuery(
-		DelegationAdminService.method.listAuditLogs,
-		buildAuditLogsRequest({ sessionId, result: AuditResult.FAILED }, "", 1),
-	);
-
 	const auditQuery = useQuery(
 		DelegationAdminService.method.listAuditLogs,
 		buildAuditLogsRequest(
@@ -107,7 +101,6 @@ export default function SessionAuditConsole({
 
 	const report = reportQuery.data?.summary ?? null;
 	const session = report?.session;
-	const failedCount = failedCountQuery.data?.totalSize ?? null;
 	const records = auditQuery.data?.auditLogs ?? [];
 	const total = auditQuery.data?.totalSize ?? 0;
 	const page = currentPage(pageTokens);
@@ -209,9 +202,6 @@ export default function SessionAuditConsole({
 					label="風險操作（成功）"
 					value={report ? `${report.riskOperationCount} 項` : "—"}
 					icon="crisis_alert"
-					variant={
-						report && report.riskOperationCount > 0 ? "danger" : "default"
-					}
 				/>
 			</section>
 
@@ -249,17 +239,23 @@ export default function SessionAuditConsole({
 							<MaterialSymbol name="menu" />
 							<span>操作結果</span>
 							<strong>
-								{failedCount === null
-									? `成功 ${report.operationCount} 項（失敗筆數讀取中）`
-									: `成功 ${report.operationCount} · 失敗 ${failedCount}（共 ${report.operationCount + failedCount} 筆紀錄）`}
+								{`成功 ${report.operationCount} · 失敗 ${report.failedOperationCount}（共 ${report.operationCount + report.failedOperationCount} 筆紀錄）`}
 							</strong>
 						</li>
-						<li>
-							<MaterialSymbol name="verified_user" />
-							<span>稽核狀態</span>
-
-							<strong>{auditConfirmationText(report, failedCount)}</strong>
-						</li>
+						{report.actionCounts.length > 0 && (
+							<li className="adm-audit-close-rows__wide">
+								<MaterialSymbol name="checklist" />
+								<span>成功操作明細</span>
+								<strong>
+									{report.actionCounts
+										.map(
+											({ action, succeededCount }) =>
+												`${auditActionText(action)} ${succeededCount} 項`,
+										)
+										.join("、")}
+								</strong>
+							</li>
+						)}
 						<li>
 							<MaterialSymbol name="assignment" />
 							<span>代行原因</span>
@@ -296,24 +292,6 @@ export default function SessionAuditConsole({
 						</div>
 					)}
 
-					<div
-						className={`adm-audit-safety${
-							report.fulfillmentActionCount + report.financeActionCount > 0
-								? " adm-audit-safety--breached"
-								: ""
-						}`}
-					>
-						<MaterialSymbol name="shield_lock" />
-						{report.fulfillmentActionCount + report.financeActionCount === 0 ? (
-							<span>未執行任何出貨或財務操作</span>
-						) : (
-							<span>
-								偵測到 {report.fulfillmentActionCount} 筆履約與{" "}
-								{report.financeActionCount} 筆財務操作 ——
-								代行不應具備這些能力，請立即上報。
-							</span>
-						)}
-					</div>
 					<p className="adm-audit-retention">
 						依平台稽核政策保留 {report.auditRetentionDays} 天
 					</p>
@@ -437,10 +415,6 @@ export default function SessionAuditConsole({
 									<th scope="col">操作</th>
 									<th scope="col">目標資源</th>
 
-									<th scope="col" className="adm-audit-col-reason">
-										理由
-									</th>
-
 									<th scope="col" className="adm-audit-col-summary">
 										變更摘要
 									</th>
@@ -450,7 +424,7 @@ export default function SessionAuditConsole({
 							<tbody>
 								{records.length === 0 ? (
 									<tr>
-										<td colSpan={6} className="adm-audit-empty">
+										<td colSpan={5} className="adm-audit-empty">
 											{auditQuery.isLoading
 												? "正在載入代行紀錄…"
 												: hasFilters
@@ -476,9 +450,6 @@ export default function SessionAuditConsole({
 											<td>
 												<strong>{delegatedAuditResourceDisplay(entry)}</strong>
 												<span>{auditResourceTypeText(entry.resourceType)}</span>
-											</td>
-											<td className="adm-audit-col-reason">
-												{reasonText(entry.reason)}
 											</td>
 											<td className="adm-audit-col-summary">
 												{changeSummaryOf(entry)}

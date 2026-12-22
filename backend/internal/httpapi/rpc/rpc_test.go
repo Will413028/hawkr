@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -77,6 +78,44 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 				ctx = WithPrincipal(ctx, *c.caller)
 			}
 			err := authorize(ctx, c.procedure)
+			if c.want == 0 && err != nil {
+				t.Fatalf("err = %v", err)
+			}
+			if c.want != 0 && codeOf(err) != c.want {
+				t.Fatalf("err = %v，預期 %v", err, c.want)
+			}
+		})
+	}
+}
+
+func TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod(t *testing.T) {
+	const (
+		delegable = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerOrder"
+		other     = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
+	)
+	owner := &identity.Principal{Kind: identity.PrincipalAccount, ID: 7}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, ID: 7}
+	i := &interceptor{delegable: NewDelegable(delegable)}
+	header := http.Header{}
+	header.Set(DelegationSessionHeader, "1")
+	cases := []struct {
+		name      string
+		procedure string
+		caller    *identity.Principal
+		want      connect.Code
+	}{
+		{"沒有身分", delegable, nil, connect.CodeUnauthenticated},
+		{"店主帳號帶代行標頭", delegable, owner, connect.CodePermissionDenied},
+		{"管理員呼叫可代行的方法", delegable, staff, 0},
+		{"管理員呼叫不可代行的方法", other, staff, connect.CodePermissionDenied},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			if c.caller != nil {
+				ctx = WithPrincipal(ctx, *c.caller)
+			}
+			err := i.authorize(ctx, c.procedure, header)
 			if c.want == 0 && err != nil {
 				t.Fatalf("err = %v", err)
 			}

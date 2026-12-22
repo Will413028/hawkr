@@ -1,6 +1,6 @@
 # ADM 代行營運（Delegated Operations）詳細設計書
 
-> 本文是仍在運作的代行服務的現行規格：gateway 的授權與路由、product-service／order-service／social-service 的代行讀寫、`pkg/delegation`，以及 admin 與 website 的代行畫面。單體 `delegation` 模組（工作階段、授權、操作稽核）的行為見 [`docs/modules/delegation.md`](../modules/delegation.md)，本文與它重疊處以它為準；gateway 經 `account.DelegationService`（`api/proto/account/delegation.proto`）呼叫單體在 legacy gRPC listener 提供的實作（`internal/legacy/delegationservice`）。gateway 的店家狀態重驗經單體的 legacy `SellerService.GetSeller`（`internal/legacy/sellerserver`）；gateway 只剩四條代行工作階段路由：訂單與店面代行路由、寫入編排（`handler/delegation`）與兩段式稽核（intent／confirm）已刪除，稽核只有單體在寫入的同一個 transaction 記一列；店面寫入由 website 的 BFF 直接回 503。下文描述上述已刪除部分的段落不是現行行為。本文在 gateway 的代行編排與各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
+> 單體 `delegation` 模組的行為（工作階段、授權、操作稽核、代行請求的身分驗證）以 [`docs/modules/delegation.md`](../modules/delegation.md) 為準。gateway 的代行路由、`account.DelegationService`、handoff 與代行 credential 已刪除：代行請求是管理員的 `Authorization: Bearer` 加 `X-Delegation-Session`，website 直接打單體的 Connect。本文描述上述已刪除部分的段落不是現行行為；本文在各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
 
 ## 0. 文件元資訊 (Metadata)
 

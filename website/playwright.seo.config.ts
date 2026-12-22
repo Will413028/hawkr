@@ -5,6 +5,7 @@ process.env.NEXT_PUBLIC_SEO_INDEXABLE ??= "true";
 process.env.NEXT_PUBLIC_HAWKR_AGENT_ENABLED ??= "false";
 process.env.NEXT_PUBLIC_WEB_ORIGIN ??= "https://example.com";
 process.env.NEXT_PUBLIC_ADM_ORIGIN ??= "https://admin.example.com";
+process.env.WORKSPACE_ORIGIN ??= "https://workspace.example.com";
 
 export default defineConfig({
 	testDir: "./tests/seo",

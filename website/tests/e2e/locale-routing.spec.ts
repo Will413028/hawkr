@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { mockGuestSession } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
+import { workspaceBaseUrl } from "./helpers/workspace-origin";
 
 test.describe("locale routing", { tag: ["@ui"] }, () => {
 	test.beforeEach(async ({ page }) => {
@@ -189,6 +190,7 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 
 	test("staff and infrastructure paths are not localized", async ({
 		request,
+		baseURL,
 	}) => {
 		const health = await request.get("/api/health");
 		expect(health.status()).toBe(200);
@@ -196,10 +198,17 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		expect((await request.get("/apple-app-site-association")).status()).toBe(
 			200,
 		);
-		const adm = await request.get("/adm/unavailable");
+		const workspace = workspaceBaseUrl(baseURL);
+		expect((await request.get("/adm/unavailable")).status()).toBe(404);
+		expect(
+			(await request.get(`${workspace}/api/auth/get-session`)).status(),
+		).toBe(404);
+		const adm = await request.get(`${workspace}/adm/unavailable`);
 		expect(adm.status()).toBe(200);
 		expect(await adm.text()).toMatch(/<html[^>]*\blang="zh-TW"/);
-		expect((await request.get("/en/adm/unavailable")).status()).toBe(404);
+		expect(
+			(await request.get(`${workspace}/en/adm/unavailable`)).status(),
+		).toBe(404);
 	});
 
 	test("a path that only looks like a file is a plain 404 or meets the guard; the files something serves still resolve", async ({

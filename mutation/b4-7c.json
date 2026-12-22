@@ -1,24 +1,6 @@
 {
   "mutants": [
     {
-      "id": "media-begin-secure-upload-not-delegable",
-      "stack": "go",
-      "file": "backend/internal/httpapi/media/app.go",
-      "old": "\t\tmediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: mediaUploadMethod,\n",
-      "new": "",
-      "test": "internal/httpapi/media ^TestDelegatedBeginSecureUploadUploaderIsTheAdmin$",
-      "why": "BeginSecureUpload 沒有代行宣告，代行 session 開不了機敏上傳會話"
-    },
-    {
-      "id": "media-delegated-secure-skips-capability",
-      "stack": "go",
-      "file": "backend/internal/httpapi/media/app.go",
-      "old": "\tCapability: moddelegation.CapabilityMediaUpload,\n",
-      "new": "\tCapability: moddelegation.CapabilityPostsWrite,\n",
-      "test": "internal/httpapi/media ^TestDelegatedBeginSecureUploadWithoutTheCapabilityIsDenied$",
-      "why": "代行的機敏上傳不要求 media.upload 能力"
-    },
-    {
       "id": "social-delegated-write-request-id-optional",
       "stack": "go",
       "file": "backend/internal/httpapi/social/owner.go",

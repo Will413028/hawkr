@@ -5288,8 +5288,8 @@
 		"代行工作區禁止呼叫賣家端點（${}）：這個資料層還沒切到代行 BFF（/adm/api/*）。": 1
 	},
 	"lib/api/delegated.ts": {
-		"delegatedFetch 只能在瀏覽器使用：代行憑證是 Path=/adm 的 httpOnly cookie，伺服器側沒有它": 1,
-		"代行 BFF 被導向（HTTP ${}）：/adm/api 應該排除在 middleware matcher 之外": 1,
+		"delegatedFetch 只能在瀏覽器使用：代行工作階段取自分頁網址": 1,
+		"請重新登入": 1,
 		"代行請求失敗（HTTP ${}）": 1,
 		"代行請求失敗（HTTP ${}／代碼 ${}）": 1
 	},

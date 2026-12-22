@@ -11,6 +11,7 @@ afterEach(() => {
 function scope() {
 	return createDelegatedScope({
 		storeId: "4",
+		sessionId: "77",
 		bundle: {} as DelegatedRepoBundle,
 		identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 		summary: null,
@@ -44,7 +45,7 @@ describe("delegated scope transport", () => {
 		);
 		expect(calls[0]?.headers.get("x-requested-with")).toBe("XMLHttpRequest");
 		expect(calls[0]?.credentials).toBe("same-origin");
-		expect(calls[0]?.headers.get("x-page-store-id")).toBe("4");
+		expect(calls[0]?.headers.get("x-page-session-id")).toBe("4");
 	});
 
 	it("keeps the capability gate on the injected capabilities", () => {
@@ -58,6 +59,7 @@ describe("delegated scope transport", () => {
 		(capability) => {
 			const s = createDelegatedScope({
 				storeId: "4",
+				sessionId: "77",
 				bundle: {} as DelegatedRepoBundle,
 				identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 				summary: null,

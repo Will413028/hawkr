@@ -1,10 +1,10 @@
-import { expect, test } from "vitest";
-import { getDelegatedCookieName } from "@/features/delegated-operations/server/session";
+import { expect, test, vi } from "vitest";
 
-const CREDENTIAL = "dops_test_credential_0123456789abcdef";
+const IDENTITY = "header.identity.signature";
 const ORIGIN = "http://localhost:3000";
-const STORE_ID = "4";
+const SESSION_ID = "7494590778405027840";
 const SERVICE = "hawkr.catalog.v1alpha1.SellerCatalogAppService";
+const DELEGATION = "hawkr.admin.delegation.v1alpha1.DelegationAdminService";
 
 type Handler = (
 	request: Request,
@@ -27,17 +27,10 @@ function stubFetch(
 			status: 200,
 			headers: { "content-type": "application/json" },
 		}),
-	currentStoreId = STORE_ID,
 ) {
 	const calls: FetchCall[] = [];
 	const original = globalThis.fetch;
 	globalThis.fetch = (async (input: unknown, init: RequestInit = {}) => {
-		if (String(input).endsWith("/admin/delegated-operations/current")) {
-			return Response.json({
-				code: 0,
-				data: { target: { storeId: currentStoreId } },
-			});
-		}
 		calls.push({ url: String(input), init });
 		return responder();
 	}) as typeof fetch;
@@ -51,24 +44,26 @@ function stubFetch(
 
 function request(
 	over: {
-		cookie?: boolean;
+		identity?: boolean;
 		xhr?: boolean;
 		contentType?: string;
 		headers?: Record<string, string>;
-		storeId?: string | null;
+		sessionId?: string | null;
 		method?: string;
+		host?: string;
 	} = {},
 ): Request {
 	const headers = new Headers(over.headers ?? {});
-	if (over.cookie !== false) {
-		headers.set("cookie", `${getDelegatedCookieName()}=${CREDENTIAL}`);
+	if (over.identity !== false) {
+		headers.set("cf-access-jwt-assertion", IDENTITY);
 	}
 	if (over.xhr !== false) headers.set("x-requested-with", "XMLHttpRequest");
 	headers.set("origin", ORIGIN);
 	headers.set("content-type", over.contentType ?? "application/json");
-	if (over.storeId !== null) {
-		headers.set("x-page-store-id", over.storeId ?? STORE_ID);
+	if (over.sessionId !== null) {
+		headers.set("x-page-session-id", over.sessionId ?? SESSION_ID);
 	}
+	if (over.host) headers.set("host", over.host);
 	return new Request(
 		`${ORIGIN}/adm/api/connect/${SERVICE}/${over.method ?? "ListMyProducts"}`,
 		{
@@ -83,7 +78,7 @@ const ctx = (service = SERVICE, method = "ListMyProducts") => ({
 	params: Promise.resolve({ service, method }),
 });
 
-test("Connect 轉送：帶 session 標頭打到同一個 procedure，憑證不出現在 URL", async () => {
+test("Connect 轉送：帶管理員身分與工作階段 ID 打到同一個 procedure", async () => {
 	const handler = await post();
 	const stub = stubFetch();
 	try {
@@ -92,9 +87,10 @@ test("Connect 轉送：帶 session 標頭打到同一個 procedure，憑證不�
 		expect(stub.calls.length).toBe(1);
 		const [call] = stub.calls;
 		expect(call.url.endsWith(`/${SERVICE}/ListMyProducts`)).toBe(true);
-		expect(call.url.includes(CREDENTIAL)).toBe(false);
+		expect(call.url.includes(IDENTITY)).toBe(false);
 		const sent = new Headers(call.init.headers);
-		expect(sent.get("X-HK-Operation-Session")).toBe(CREDENTIAL);
+		expect(sent.get("Authorization")).toBe(`Bearer ${IDENTITY}`);
+		expect(sent.get("X-Delegation-Session")).toBe(SESSION_ID);
 		expect(sent.get("Content-Type")).toBe("application/json");
 		expect(await res.text()).toBe('{"products":[]}');
 		expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -103,13 +99,102 @@ test("Connect 轉送：帶 session 標頭打到同一個 procedure，憑證不�
 	}
 });
 
-test("Connect 轉送：沒有憑證 cookie 回 401 且不打上游", async () => {
+test("Connect 轉送：瀏覽器自帶的 Authorization 與 cookie 被丟掉", async () => {
 	const handler = await post();
 	const stub = stubFetch();
 	try {
-		const res = await handler(request({ cookie: false }), ctx());
+		await handler(
+			request({
+				headers: {
+					authorization: "Bearer browser-supplied",
+					cookie: "session=browser-supplied",
+				},
+			}),
+			ctx(),
+		);
+		const sent = new Headers(stub.calls[0].init.headers);
+		expect(sent.get("Authorization")).toBe(`Bearer ${IDENTITY}`);
+		expect(sent.get("Cookie")).toBeNull();
+	} finally {
+		stub.restore();
+	}
+});
+
+test("Connect 轉送：沒有管理員身分回 401 且不打上游", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		const res = await handler(request({ identity: false }), ctx());
 		expect(res.status).toBe(401);
 		expect(stub.calls.length).toBe(0);
+	} finally {
+		stub.restore();
+	}
+});
+
+test("ADMIN_DEV_TOKEN 只在非正式環境使用", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		vi.stubEnv("ADMIN_DEV_TOKEN", "local-dev-admin-token");
+		const local = await handler(request({ identity: false }), ctx());
+		expect(local.status).toBe(200);
+		expect(new Headers(stub.calls[0].init.headers).get("Authorization")).toBe(
+			"Bearer local-dev-admin-token",
+		);
+
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("WORKSPACE_ORIGIN", ORIGIN);
+		const production = await handler(request({ identity: false }), ctx());
+		expect(production.status).toBe(401);
+		expect(stub.calls.length).toBe(1);
+	} finally {
+		vi.unstubAllEnvs();
+		stub.restore();
+	}
+});
+
+test("只有工作區網域轉送；正式環境沒設定網域時一律拒絕", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		vi.stubEnv("WORKSPACE_ORIGIN", "https://workspace.example");
+		for (const host of ["www.example", "preview-abc.vercel.app"]) {
+			const res = await handler(request({ host }), ctx());
+			expect(res.status).toBe(404);
+		}
+		vi.stubEnv("WORKSPACE_ORIGIN", "");
+		vi.stubEnv("NODE_ENV", "production");
+		const unset = await handler(request({ host: "workspace.example" }), ctx());
+		expect(unset.status).toBe(404);
+		expect(stub.calls.length).toBe(0);
+	} finally {
+		vi.unstubAllEnvs();
+		stub.restore();
+	}
+});
+
+test("DelegationAdminService 只放行 GetSession、EndSession、GetSessionSummary", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		for (const method of [
+			"RevokeSession",
+			"CreateSession",
+			"ListSessions",
+			"ListAuditLogs",
+			"ListSessionAuditLogs",
+			"CreateDelegationHandoff",
+		]) {
+			const res = await handler(request(), ctx(DELEGATION, method));
+			expect(res.status, method).toBe(404);
+		}
+		expect(stub.calls.length).toBe(0);
+		for (const method of ["GetSession", "EndSession", "GetSessionSummary"]) {
+			const res = await handler(request(), ctx(DELEGATION, method));
+			expect(res.status, method).toBe(200);
+		}
+		expect(stub.calls.length).toBe(3);
 	} finally {
 		stub.restore();
 	}
@@ -181,7 +266,7 @@ test("Connect 轉送：瀏覽器自帶的保留標頭被拒", async () => {
 	const stub = stubFetch();
 	try {
 		const res = await handler(
-			request({ headers: { "X-HK-Operation-Session": "forged" } }),
+			request({ headers: { "X-Delegation-Session": "1" } }),
 			ctx(),
 		);
 		expect(res.status).toBeGreaterThanOrEqual(400);
@@ -210,27 +295,29 @@ test("Connect 轉送：上游的 Connect 錯誤狀態與本文原樣回給瀏覽
 	}
 });
 
-test("Connect 轉送：session 目標店與頁面店不同回 403 且不打 procedure", async () => {
+test("Connect 轉送：缺少或字元不合的工作階段 ID 回 400 且不打上游", async () => {
 	const handler = await post();
-	const stub = stubFetch(undefined, "9");
+	const stub = stubFetch();
 	try {
-		const res = await handler(request(), ctx());
-		expect(res.status).toBe(403);
+		for (const sessionId of [null, "a/b", "a".repeat(65)]) {
+			const res = await handler(request({ sessionId }), ctx());
+			expect(res.status).toBe(400);
+		}
 		expect(stub.calls.length).toBe(0);
 	} finally {
 		stub.restore();
 	}
 });
 
-test("Connect 轉送：缺或非數字的頁面店標頭回 400 且不打上游", async () => {
+test("Connect 轉送：上游的轉址不跟隨，回 502", async () => {
 	const handler = await post();
-	const stub = stubFetch();
+	const stub = stubFetch(
+		() => new Response(null, { status: 302, headers: { location: "/login" } }),
+	);
 	try {
-		for (const storeId of [null, "abc"]) {
-			const res = await handler(request({ storeId }), ctx());
-			expect(res.status).toBe(400);
-		}
-		expect(stub.calls.length).toBe(0);
+		const res = await handler(request(), ctx());
+		expect(res.status).toBe(502);
+		expect(stub.calls[0].init.redirect).toBe("manual");
 	} finally {
 		stub.restore();
 	}

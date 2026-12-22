@@ -6,6 +6,10 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { apiProxyRewrites } from "./lib/api/local-proxy";
 import { getEnv } from "./lib/config/env";
+import {
+	assertWorkspaceConfigured,
+	workspaceHostRewrites,
+} from "./lib/config/workspace-host";
 import { allRoutableLocales, defaultLocale } from "./lib/intl/locales";
 import { isNonLocalizedPath } from "./lib/intl/paths";
 import {
@@ -15,6 +19,8 @@ import {
 	uniqueOrigins,
 } from "./lib/security/csp";
 import { PRIVATE_PREFIXES } from "./lib/seo/indexability";
+
+assertWorkspaceConfigured(getEnv().flavor);
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = resolve(projectRoot, "..");
@@ -205,16 +211,12 @@ const nextConfig: NextConfig = {
 					},
 				],
 			},
-			{
-				source: "/adm/enter",
-				headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
-			},
 		];
 	},
 
 	async rewrites() {
 		return {
-			beforeFiles: apiProxyRewrites(),
+			beforeFiles: [...workspaceHostRewrites(), ...apiProxyRewrites()],
 			afterFiles: [
 				{
 					source:
@@ -281,8 +283,8 @@ const nextConfig: NextConfig = {
 		return [
 			...withLocalizedRedirects(pageRedirects),
 			{
-				source: "/adm/:storeId(\\d+)",
-				destination: "/adm/:storeId/products",
+				source: "/adm/:sessionId((?!unavailable$|api$)[A-Za-z0-9_-]{1,64})",
+				destination: "/adm/:sessionId/products",
 				permanent: false,
 			},
 		];

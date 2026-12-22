@@ -109,7 +109,6 @@ describe("non-localized paths", () => {
 			"/api/health",
 			"/api/connect/hawkr.identity.v1.IdentityAppService/GetSession",
 			"/adm",
-			"/adm/enter",
 			"/adm/2685914682/products",
 			"/sentinel",
 			"/.well-known/apple-developer-merchantid-domain-association",

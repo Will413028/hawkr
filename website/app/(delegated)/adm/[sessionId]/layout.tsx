@@ -1,17 +1,18 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import DelegatedRuntimeBoundary from "@/features/delegated-operations/components/DelegatedRuntimeBoundary";
+import { isDelegatedSessionId } from "@/lib/api/delegated-session-id";
 import { getEnv } from "@/lib/config/env";
 
-export default async function DelegatedStoreLayout({
+export default async function DelegatedSessionLayout({
 	children,
 	params,
 }: {
 	children: React.ReactNode;
-	params: Promise<{ storeId: string }>;
+	params: Promise<{ sessionId: string }>;
 }) {
-	const { storeId } = await params;
-	if (!/^\d{1,19}$/.test(storeId)) notFound();
+	const { sessionId } = await params;
+	if (!isDelegatedSessionId(sessionId)) notFound();
 	return (
 		<Suspense fallback={null}>
 			<DelegatedRuntimeBoundary admOrigin={getEnv().admOrigin}>
@@ -22,5 +23,5 @@ export default async function DelegatedStoreLayout({
 }
 
 export function generateStaticParams() {
-	return [{ storeId: "1" }];
+	return [{ sessionId: "1" }];
 }

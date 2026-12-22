@@ -1,9 +1,7 @@
 package grpc
 
 import (
-	"context"
 	"fmt"
-	"time"
 
 	"github.com/Will413028/hawkr/go-pkg/grpcclient"
 	pb "github.com/Will413028/hawkr/go-pkg/proto/account"
@@ -12,9 +10,8 @@ import (
 )
 
 type AccountClient struct {
-	conn       *grpc.ClientConn
-	client     pb.AccountServiceClient
-	delegation pb.DelegationServiceClient
+	conn   *grpc.ClientConn
+	client pb.AccountServiceClient
 }
 
 func NewAccountClient() (*AccountClient, error) {
@@ -30,9 +27,8 @@ func NewAccountClient() (*AccountClient, error) {
 	zap.S().Infof("Connected to account gRPC service at %s", target)
 
 	return &AccountClient{
-		conn:       conn,
-		client:     pb.NewAccountServiceClient(conn),
-		delegation: pb.NewDelegationServiceClient(conn),
+		conn:   conn,
+		client: pb.NewAccountServiceClient(conn),
 	}, nil
 }
 
@@ -41,43 +37,4 @@ func (c *AccountClient) Close() error {
 		return c.conn.Close()
 	}
 	return nil
-}
-
-func (c *AccountClient) GetCurrentDelegationSession(ctx context.Context, credential string, countsAsActivity bool, deadlineMs int) (*pb.GetCurrentSessionResponse, error) {
-	if deadlineMs > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(deadlineMs)*time.Millisecond)
-		defer cancel()
-	}
-	return c.delegation.GetCurrentSession(ctx, &pb.GetCurrentSessionRequest{
-		OperationCredential: credential,
-		CountsAsActivity:    countsAsActivity,
-	})
-}
-
-func withDelegationDeadline(ctx context.Context, deadlineMs int) (context.Context, context.CancelFunc) {
-	if deadlineMs <= 0 {
-		return ctx, func() {}
-	}
-	return context.WithTimeout(ctx, time.Duration(deadlineMs)*time.Millisecond)
-}
-
-func (c *AccountClient) EndDelegationSession(ctx context.Context, credential, requestID string, deadlineMs int) (*pb.EndSessionResponse, error) {
-	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
-	defer cancel()
-
-	return c.delegation.EndSession(ctx, &pb.EndSessionRequest{
-		OperationCredential: credential,
-		RequestId:           requestID,
-	})
-}
-
-func (c *AccountClient) RedeemDelegationHandoff(ctx context.Context, handoffCode, requestID string, deadlineMs int) (*pb.RedeemHandoffResponse, error) {
-	ctx, cancel := withDelegationDeadline(ctx, deadlineMs)
-	defer cancel()
-
-	return c.delegation.RedeemHandoff(ctx, &pb.RedeemHandoffRequest{
-		HandoffCode: handoffCode,
-		RequestId:   requestID,
-	})
 }

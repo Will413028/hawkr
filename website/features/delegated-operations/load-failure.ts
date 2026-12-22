@@ -4,7 +4,11 @@ export const DELEGATION_RESOURCE_NOT_OWNED = 9275;
 
 export const DELEGATION_CAPABILITY_DENIED = 9262;
 
-export type DelegatedLoadFailureKind = "not-owned" | "denied" | "temporary";
+export type DelegatedLoadFailureKind =
+	| "not-owned"
+	| "denied"
+	| "signed-out"
+	| "temporary";
 
 export function delegatedFailureCode(error: unknown): number | string | null {
 	if (typeof error !== "object" || error === null) return null;
@@ -18,7 +22,11 @@ export function classifyDelegatedLoadFailure(
 	if (error instanceof ConnectError) {
 		if (error.code === Code.NotFound) return "not-owned";
 		if (error.code === Code.PermissionDenied) return "denied";
+		if (error.code === Code.Unauthenticated) return "signed-out";
 		return "temporary";
+	}
+	if ((error as { status?: unknown } | null)?.status === 401) {
+		return "signed-out";
 	}
 	switch (delegatedFailureCode(error)) {
 		case DELEGATION_RESOURCE_NOT_OWNED:
@@ -55,6 +63,13 @@ export function delegatedBatchFailureText(code: number): string {
 export function delegatedProductLoadFailureCopy(
 	kind: Exclude<DelegatedLoadFailureKind, "denied">,
 ): DelegatedLoadFailureCopy {
+	if (kind === "signed-out") {
+		return {
+			title: "請重新登入",
+			hint: "登入已失效，請重新整理本頁登入後再繼續。",
+			retryable: false,
+		};
+	}
 	if (kind === "not-owned") {
 		return {
 			title: "找不到這個商品",

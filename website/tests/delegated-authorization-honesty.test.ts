@@ -47,7 +47,7 @@ test("三面具名路由都在渲染賣家中心元件之前過 capability 閘�
 		["storefront", "storefront.read", "SellerProfileClient"],
 	];
 	for (const [face, capability, client] of faces) {
-		const file = source(`app/(delegated)/adm/[storeId]/${face}/page.tsx`);
+		const file = source(`app/(delegated)/adm/[sessionId]/${face}/page.tsx`);
 		assert.match(file, /<DelegatedCapabilityGate\b/u, face);
 		assert.match(file, new RegExp(`capability="${capability}"`), face);
 		assert.ok(
@@ -58,11 +58,11 @@ test("三面具名路由都在渲染賣家中心元件之前過 capability 閘�
 });
 
 test("未開放區域沿用共用的授權空狀態，上架新商品頁由路由閘門接到同一個空狀態", () => {
-	for (const file of ["app/(delegated)/adm/[storeId]/[...area]/page.tsx"]) {
+	for (const file of ["app/(delegated)/adm/[sessionId]/[...area]/page.tsx"]) {
 		assert.match(source(file), /<DelegatedAreaUnauthorized\b/u, file);
 	}
 	assert.match(
-		source("app/(delegated)/adm/[storeId]/products/new/page.tsx"),
+		source("app/(delegated)/adm/[sessionId]/products/new/page.tsx"),
 		/<DelegatedCapabilityGate\b[^>]*capability="products\.write"/u,
 	);
 });
@@ -129,7 +129,7 @@ test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 		"閘門沒有真的看 capability ⇒ 等於沒有閘門",
 	);
 	assert.ok(denied.includes("不在本次代行授權範圍"), denied);
-	assert.ok(denied.includes("/adm/2685914682/posts"), denied);
+	assert.ok(denied.includes("/adm/7494590778405027840/posts"), denied);
 
 	const otherCapability = renderToStaticMarkup(
 		withAppRouter(
@@ -195,6 +195,7 @@ test("結束摘要標「成功操作」並寫明口徑，不得再宣稱「總�
 
 function sessionStub(capabilities: string[]) {
 	return {
+		sessionId: "7494590778405027840",
 		summary: {
 			sessionId: "7494590778405027840",
 			displayCode: "OPS-ABCDEFGHIJKLM",
@@ -204,7 +205,7 @@ function sessionStub(capabilities: string[]) {
 				storeName: "梨山盛花園",
 			},
 			actor: { adminId: "1", displayName: "alexis" },
-			reason: { code: "SUPPORT", label: "協助賣家" },
+			reason: { code: "SUPPORT" },
 			caseReference: null,
 			capabilities,
 			issuedAt: "2026-08-16T04:00:00.000Z",

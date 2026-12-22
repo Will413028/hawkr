@@ -1,8 +1,6 @@
 package model
 
 import (
-	"crypto/sha256"
-	"encoding/base64"
 	"slices"
 	"strings"
 	"testing"
@@ -42,11 +40,11 @@ func TestAuditActionRules(t *testing.T) {
 		label  string
 	}{
 		{AuditProductUpdate, RiskMedium, "編輯商品"},
-		{AuditProductPublish, RiskHigh, "上架商品"},
+		{AuditProductPublish, RiskMedium, "上架商品"},
 		{AuditProductDelete, RiskHigh, "刪除商品"},
 		{AuditProductStockAdjust, RiskMedium, "調整庫存"},
 		{AuditProductStockSet, RiskMedium, "設定庫存"},
-		{AuditProductDraft, RiskHigh, "商品轉為草稿"},
+		{AuditProductDraft, RiskMedium, "商品轉為草稿"},
 		{AuditOrderPIIReveal, RiskHigh, "查看訂單完整收件資訊"},
 		{AuditOrderRead, RiskLow, "查看訂單"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},
@@ -93,29 +91,6 @@ func TestValidateCaseReference(t *testing.T) {
 		if d, ok := DelegationDenialOf(ValidateCaseReference(r)); !ok || d.Denial != DenialInvalidCommand {
 			t.Errorf("%v 應該是 9260", r)
 		}
-	}
-}
-
-func TestHandoffAndOperationCredentialsUseIndependentRandomTokens(t *testing.T) {
-	a, b := NewHandoffCode(), NewHandoffCode()
-	if a == b || !WellFormedToken(a, HandoffPrefix) || WellFormedToken(a, "dops_") {
-		t.Fatalf("a=%q b=%q", a, b)
-	}
-	credential, other := NewOperationCredential(), NewOperationCredential()
-	if credential == other || !WellFormedToken(credential, CredentialPrefix) || WellFormedToken(credential, HandoffPrefix) {
-		t.Fatalf("credential=%q other=%q", credential, other)
-	}
-	bytes, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(credential, CredentialPrefix))
-	if err != nil || len(bytes) != 32 {
-		t.Fatalf("credential random bytes = %d, %v", len(bytes), err)
-	}
-	for _, s := range []string{"", "dhof_", "dhof_" + strings.Repeat("!", 43), "dops_" + strings.Repeat("a", 43), a + "x"} {
-		if WellFormedToken(s, HandoffPrefix) {
-			t.Errorf("%q 不該是 handoff code", s)
-		}
-	}
-	if h := sha256.Sum256([]byte(a)); !slices.Equal(TokenHash(a), h[:]) {
-		t.Fatal("TokenHash 是 SHA-256")
 	}
 }
 

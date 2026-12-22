@@ -23,6 +23,7 @@ import {
 	type PublicDynamicFixtureIds,
 } from "./helpers/dynamic-route-catalog";
 import { gotoStreamed } from "./helpers/streamed-navigation";
+import { workspaceBaseUrl } from "./helpers/workspace-origin";
 
 const STATIC_PAGE_ROUTES = discoverAppPageRoutes({ includeDynamic: false });
 const DYNAMIC_PAGE_ROUTES = discoverAppPageRoutes().filter((route) =>
@@ -466,10 +467,11 @@ test.describe("whole-site route and link contract", () => {
 
 	test("delegated workspace routes stay guest-safe and unindexed", {
 		tag: ["@ui", "@live"],
-	}, async ({ request }) => {
+	}, async ({ request, baseURL }) => {
 		const failures: string[] = [];
+		const workspace = workspaceBaseUrl(baseURL);
 		for (const entry of DELEGATED_DYNAMIC_ROUTES) {
-			const route = materializeDynamicRoute(entry);
+			const route = `${workspace}${materializeDynamicRoute(entry)}`;
 			const response = await request.get(route, {
 				failOnStatusCode: false,
 				maxRedirects: 0,
@@ -494,8 +496,9 @@ test.describe("whole-site route and link contract", () => {
 
 	test("工作區索引在 HTTP 層轉址，且不吃掉同層的具名路由", {
 		tag: ["@ui"],
-	}, async ({ request }) => {
-		const index = await request.get("/adm/1", {
+	}, async ({ request, baseURL }) => {
+		const workspace = workspaceBaseUrl(baseURL);
+		const index = await request.get(`${workspace}/adm/1`, {
 			failOnStatusCode: false,
 			maxRedirects: 0,
 		});
@@ -503,8 +506,8 @@ test.describe("whole-site route and link contract", () => {
 		expect(index.headers().location).toMatch(/\/adm\/1\/products$/);
 
 		const siblings = await Promise.all(
-			["/adm/enter", "/adm/unavailable"].map(async (path) => {
-				const res = await request.get(path, {
+			["/adm/unavailable"].map(async (path) => {
+				const res = await request.get(`${workspace}${path}`, {
 					failOnStatusCode: false,
 					maxRedirects: 0,
 				});

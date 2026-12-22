@@ -112,7 +112,7 @@
    "id": "owner-gets-preview-link",
    "stack": "website",
    "file": "website/features/seller-center/products/productRoutes.ts",
-   "old": "ownerStoreId === null\n\t\t\t\t? null\n\t\t\t\t: (productId)",
+   "old": "workspaceBase === null\n\t\t\t\t? null\n\t\t\t\t: (productId)",
    "new": "false\n\t\t\t\t? null\n\t\t\t\t: (productId)",
    "test": "features/seller-center/products/productRoutes.unit.test.ts links the owner",
    "why": "店主列表出現不存在的逐商品預覽連結"

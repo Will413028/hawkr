@@ -14,7 +14,7 @@ export default function DelegatedSellerDataProvider({
 	storeId: string;
 	children: React.ReactNode;
 }) {
-	const { summary, capabilities } = useDelegatedSession();
+	const { summary, capabilities, sessionId } = useDelegatedSession();
 	const bundle = React.useMemo(() => createDelegatedRepos(storeId), [storeId]);
 
 	const identity = React.useMemo<DelegatedIdentity>(
@@ -29,12 +29,13 @@ export default function DelegatedSellerDataProvider({
 		() =>
 			createDelegatedScope({
 				storeId,
+				sessionId,
 				bundle,
 				identity,
 				summary,
 				capabilities,
 			}),
-		[bundle, capabilities, identity, storeId, summary],
+		[bundle, capabilities, identity, sessionId, storeId, summary],
 	);
 
 	return (

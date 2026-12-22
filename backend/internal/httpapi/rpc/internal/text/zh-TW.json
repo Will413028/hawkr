@@ -113,10 +113,6 @@
       "message": "這個標籤名稱已經存在。",
       "description": "同一家店已有同名標籤（UNIQUE (store_id, name)）。"
     },
-    "DELEGATION_HANDOFF_UNAVAILABLE": {
-      "message": "這個代行工作階段已經不能再取得交接連結，請重新開始代行。",
-      "description": "代行工作階段已被兌換、結束、撤銷、到期或閒置逾時，不能再簽發交接連結。"
-    },
     "DESTINATION_NOT_SERVED": {
       "message": "這個商品無法寄送到所選的收件地址。",
       "description": "店家的運送設定檔沒有涵蓋收件地址，也沒有「其他地區」。"

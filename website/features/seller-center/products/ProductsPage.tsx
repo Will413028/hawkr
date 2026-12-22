@@ -87,8 +87,8 @@ export default function ProductsPage() {
 	const defaults = useDefaultErrorText();
 	const queryClient = useQueryClient();
 	const routes = React.useMemo(
-		() => productRoutes(scope.ownerStoreId),
-		[scope.ownerStoreId],
+		() => productRoutes(scope.workspaceBase),
+		[scope.workspaceBase],
 	);
 	const canPublish = scope.hasCapability("products.publish");
 	const canWrite = scope.hasCapability("products.write");

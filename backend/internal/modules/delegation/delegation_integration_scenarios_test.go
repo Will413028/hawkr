@@ -127,19 +127,27 @@ func (f *fixture) create(t *testing.T, in StartDelegationInput) StartedDelegatio
 	return s
 }
 
-type issuedSession struct {
-	StartedDelegation
-	Credential string
-}
+type issuedSession = StartedDelegation
 
 func (f *fixture) start(t *testing.T, in StartDelegationInput) issuedSession {
 	t.Helper()
-	s := f.create(t, in)
-	r, err := f.m.RedeemDelegationHandoff(context.Background(), s.HandoffCode)
-	if err != nil {
-		t.Fatal(err)
+	return f.create(t, in)
+}
+
+func (f *fixture) end(ctx context.Context, s issuedSession) error {
+	_, err := f.m.EndOwnDelegationSession(ctx, s.Session.ID, s.Session.Actor.AdminID)
+	return err
+}
+
+func (f *fixture) resolve(ctx context.Context, s issuedSession, activity bool) (DelegationSession, error) {
+	got, err := f.m.OwnDelegationSession(ctx, s.Session.ID, s.Session.Actor.AdminID)
+	if err != nil || !activity {
+		return got, err
 	}
-	return issuedSession{StartedDelegation: s, Credential: r.Credential}
+	if err := f.m.TouchDelegation(ctx, s.Session.ID); err != nil {
+		return got, err
+	}
+	return f.m.OwnDelegationSession(ctx, s.Session.ID, s.Session.Actor.AdminID)
 }
 
 func wantDenial(t *testing.T, err error, d DelegationDenial) {
@@ -163,56 +171,33 @@ func TestDelegationLifecycle(t *testing.T) {
 	}
 	started := f.create(t, startInput(admin, testStore, "ik-1"))
 	s := started.Session
-	if !strings.HasPrefix(started.HandoffCode, "dhof_") ||
-		s.Status != model.DelegationActive || s.Revision != 0 || !regexp.MustCompile(`^OPS-[0-9A-Z]{13}$`).MatchString(s.DisplayCode) ||
+	if s.Status != model.DelegationActive || s.Revision != 0 || !regexp.MustCompile(`^OPS-[0-9A-Z]{13}$`).MatchString(s.DisplayCode) ||
 		s.Target.SellerAccountID != testStore+7 || s.ReasonLabel != "賣家請求（管理員記錄）" || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
 		t.Fatalf("建立 = %+v", started)
 	}
-	if n := f.count(t, `SELECT count(*) FROM delegation.delegated_operation_sessions WHERE credential_hash IS NULL AND handoff_code_hash = $1`,
-		tokenHash(started.HandoffCode)); n != 1 {
-		t.Fatalf("建立時未簽發 credential：%d 列", n)
-	}
-	r, err := f.m.RedeemDelegationHandoff(ctx, started.HandoffCode)
-	if err != nil || !strings.HasPrefix(r.Credential, "dops_") || len(r.Credential) != 48 || r.Session.ID != s.ID {
-		t.Fatalf("兌換 = %+v, %v", r, err)
-	}
-	if n := f.count(t, `SELECT count(*) FROM delegation.delegated_operation_sessions WHERE credential_hash = $1 AND handoff_code_hash IS NULL`, tokenHash(r.Credential)); n != 1 {
-		t.Fatalf("只有兌換時的 hash 落庫：%d 列", n)
-	}
 
-	a, err := f.m.ResolveDelegation(ctx, r.Credential, false)
+	a, err := f.resolve(ctx, started, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(10 * time.Second)
-	b, _ := f.m.ResolveDelegation(ctx, r.Credential, false)
+	b, _ := f.resolve(ctx, started, false)
 	if a.ID != s.ID || a.Revision != b.Revision || !a.ExpiresAt.Equal(b.ExpiresAt) || a.Status != b.Status {
 		t.Fatalf("兩次讀取不同：%+v %+v", a, b)
 	}
 
-	_, err = f.m.RedeemDelegationHandoff(ctx, started.HandoffCode)
-	wantDenial(t, err, DenialHandoffInvalid)
-	_, err = f.m.RedeemDelegationHandoff(ctx, "garbage")
-	wantDenial(t, err, DenialHandoffInvalid)
-
 	f.now = f.now.Add(50 * time.Second)
-	if err := f.m.EndDelegation(ctx, r.Credential); err != nil {
+	if err := f.end(ctx, started); err != nil {
 		t.Fatal(err)
 	}
-	ended, err := f.m.ResolveDelegation(ctx, r.Credential, false)
+	ended, err := f.resolve(ctx, started, false)
 	if err != nil || ended.Status != model.DelegationExpired || ended.Revision != 1 || ended.EndedAt == nil ||
 		!ended.ExpiresAt.Equal(s.IssuedAt.Add(time.Minute)) {
 		t.Fatalf("結束後 = %+v, %v", ended, err)
 	}
-	for _, c := range []string{r.Credential, "dops_unknown", ""} {
-		if err := f.m.EndDelegation(ctx, c); err != nil {
-			t.Fatalf("結束 %q = %v", c, err)
-		}
+	if err := f.end(ctx, started); err != nil {
+		t.Fatalf("重複結束 = %v", err)
 	}
-	_, err = f.m.ResolveDelegation(ctx, "dops_unknown", true)
-	wantDenial(t, err, DenialCredentialInvalid)
-	_, err = f.m.ResolveDelegation(ctx, "", false)
-	wantDenial(t, err, DenialCredentialInvalid)
 }
 
 func TestEndingInTheFirstSecondKeepsExpiresAfterIssued(t *testing.T) {
@@ -222,10 +207,10 @@ func TestEndingInTheFirstSecondKeepsExpiresAfterIssued(t *testing.T) {
 	f.grant(t, admin, testStore)
 	started := f.start(t, startInput(admin, testStore, "ik-1"))
 	f.now = f.now.Add(300 * time.Millisecond)
-	if err := f.m.EndDelegation(ctx, started.Credential); err != nil {
+	if err := f.end(ctx, started); err != nil {
 		t.Fatal(err)
 	}
-	s, _ := f.m.ResolveDelegation(ctx, started.Credential, false)
+	s, _ := f.resolve(ctx, started, false)
 	if !s.ExpiresAt.After(s.IssuedAt) {
 		t.Fatalf("expires_at %v 必須晚於 issued_at %v（前端要求差大於零）", s.ExpiresAt, s.IssuedAt)
 	}
@@ -416,20 +401,20 @@ func TestIdleTimeout(t *testing.T) {
 	active := f.start(t, startInput(other, store2, "ik-2"))
 	for range 5 {
 		f.now = f.now.Add(4 * time.Minute)
-		if _, err := f.m.ResolveDelegation(ctx, polled.Credential, false); err != nil {
+		if _, err := f.resolve(ctx, polled, false); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.m.ResolveDelegation(ctx, active.Credential, true); err != nil {
+		if _, err := f.resolve(ctx, active, true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if s, _ := f.m.ResolveDelegation(ctx, polled.Credential, false); s.Status != model.DelegationExpired {
+	if s, _ := f.resolve(ctx, polled, false); s.Status != model.DelegationExpired {
 		t.Fatalf("輪詢不得順延閒置逾時：%s", s.Status)
 	}
-	if s, _ := f.m.ResolveDelegation(ctx, active.Credential, false); s.Status != model.DelegationActive || s.Revision != 0 {
+	if s, _ := f.resolve(ctx, active, false); s.Status != model.DelegationActive || s.Revision != 0 {
 		t.Fatalf("代行資源的路由要順延，而且不動 revision：%+v", s)
 	}
-	s, err := f.m.ResolveDelegation(ctx, polled.Credential, true)
+	s, err := f.resolve(ctx, polled, true)
 	if err != nil || s.Status != model.DelegationExpired {
 		t.Fatalf("= %+v, %v", s, err)
 	}
@@ -448,26 +433,8 @@ func TestIdleTimeout(t *testing.T) {
 		t.Fatal("閒置逾時的列要被結束，否則它繼續佔著 partial unique index")
 	}
 	f.now = active.Session.ExpiresAt
-	if s, _ := f.m.ResolveDelegation(ctx, active.Credential, true); s.Status != model.DelegationExpired {
+	if s, _ := f.resolve(ctx, active, true); s.Status != model.DelegationExpired {
 		t.Fatalf("hard 到期 = %s", s.Status)
-	}
-}
-
-func TestRedeemHandoffRefusesAnExpiredSession(t *testing.T) {
-	f := setup(t)
-	ctx := context.Background()
-	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
-	f.grant(t, admin, testStore)
-	in := startInput(admin, testStore, "ik-1")
-	in.TTLSeconds = 10
-	s := f.create(t, in)
-	f.now = f.now.Add(20 * time.Second)
-	_, err := f.m.RedeemDelegationHandoff(ctx, s.HandoffCode)
-	wantDenial(t, err, DenialHandoffInvalid)
-	if n := f.count(t, `WITH r AS (UPDATE delegation.delegated_operation_sessions SET handoff_code_hash = NULL
-		WHERE handoff_code_hash = $1 AND handoff_expires_at > $2 AND status = 'ACTIVE' AND ended_at IS NULL RETURNING id)
-		SELECT count(*) FROM r`, tokenHash(s.HandoffCode), f.now); n != 1 {
-		t.Fatalf("四述詞版本 %d 列", n)
 	}
 }
 
@@ -504,7 +471,7 @@ func TestRevokeDelegation(t *testing.T) {
 	if second, _ := f.m.DelegationSessionSummary(ctx, s.Session.ID); second.Duration != first.Duration {
 		t.Fatalf("時長 %v → %v", first.Duration, second.Duration)
 	}
-	if r, err := f.m.ResolveDelegation(ctx, s.Credential, true); err != nil || r.Status != DelegationRevoked {
+	if r, err := f.resolve(ctx, s, true); err != nil || r.Status != DelegationRevoked {
 		t.Fatalf("= %+v, %v", r, err)
 	}
 }
@@ -516,7 +483,7 @@ func TestRevokeKeepsAnEarlierEnd(t *testing.T) {
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 	f.now = f.now.Add(2 * time.Minute)
-	if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+	if err := f.end(ctx, s); err != nil {
 		t.Fatal(err)
 	}
 	endedAt := f.now
@@ -534,7 +501,7 @@ func TestSummaryDurationStopsAtIdleTimeout(t *testing.T) {
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
 	f.now = f.now.Add(time.Minute)
-	if _, err := f.m.ResolveDelegation(ctx, s.Credential, true); err != nil {
+	if _, err := f.resolve(ctx, s, true); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(20 * time.Minute)
@@ -564,10 +531,10 @@ func TestAdminSignOutEndsItsDelegations(t *testing.T) {
 	if err := f.m.EndDelegationsOfAdmin(ctx, admin); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := f.m.ResolveDelegation(ctx, mine.Credential, false); err != nil || got.Status != model.DelegationExpired {
+	if got, err := f.resolve(ctx, mine, false); err != nil || got.Status != model.DelegationExpired {
 		t.Fatalf("登出之後 credential 解出的 session 是到期（呼叫方據此拒絕），不是進行中：%+v, %v", got, err)
 	}
-	if got, err := f.m.ResolveDelegation(ctx, mine.Credential, true); err != nil || got.Status != model.DelegationExpired {
+	if got, err := f.resolve(ctx, mine, true); err != nil || got.Status != model.DelegationExpired {
 		t.Fatalf("以活動方式使用也是到期，閒置期限不會把它救回來：%+v, %v", got, err)
 	}
 	s, err := f.m.DelegationSessionSummary(ctx, mine.Session.ID)
@@ -577,7 +544,7 @@ func TestAdminSignOutEndsItsDelegations(t *testing.T) {
 	if !s.Session.ExpiresAt.Equal(f.now) {
 		t.Fatalf("expires_at 被拉回現在（截秒）：%v，現在 %v", s.Session.ExpiresAt, f.now)
 	}
-	if s, _ := f.m.ResolveDelegation(ctx, theirs.Credential, false); s.Status != model.DelegationActive {
+	if s, _ := f.resolve(ctx, theirs, false); s.Status != model.DelegationActive {
 		t.Fatalf("別人的代行不受影響：%+v", s)
 	}
 	if err := f.m.EndDelegationsOfAdmin(ctx, admin); err != nil {
@@ -612,7 +579,7 @@ func TestFailedSessionRevocationRollsBackTheRoleRevocation(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.admin_roles WHERE admin_id = $1`, admin); n != 1 {
 		t.Fatalf("回滾後的角色列 = %d", n)
 	}
-	session, err := f.m.ResolveDelegation(ctx, started.Credential, false)
+	session, err := f.resolve(ctx, started, false)
 	if err != nil || session.Status != DelegationActive {
 		t.Fatalf("回滾後 session = %+v, %v", session, err)
 	}
@@ -625,7 +592,7 @@ func TestFailedSessionRevocationRollsBackTheRoleRevocation(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.admin_roles WHERE admin_id = $1`, admin); n != 0 {
 		t.Fatalf("撤銷後的角色列 = %d", n)
 	}
-	session, err = f.m.ResolveDelegation(ctx, started.Credential, false)
+	session, err = f.resolve(ctx, started, false)
 	if err != nil || session.Status != DelegationRevoked || session.RevokeReason == nil || *session.RevokeReason != RevokeReasonAdminRoleRevoked {
 		t.Fatalf("撤銷後 session = %+v, %v", session, err)
 	}
@@ -818,8 +785,8 @@ func TestAuditLogsAndSummary(t *testing.T) {
 	wantDenial(t, err, DenialSessionNotFound)
 
 	sum, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
-	if err != nil || sum.OperationCount != 2 || sum.RiskOperationCount != 1 ||
-		sum.FulfillmentActionCount != 0 || sum.FinanceActionCount != 0 || sum.AuditRetentionDays != 730 || sum.Session.Status != model.DelegationActive {
+	if err != nil || sum.OperationCount != 2 || sum.RiskOperationCount != 0 ||
+		sum.FailedOperationCount != 0 || !slices.Equal(sum.ActionCounts, []ActionCount{{Action: model.AuditProductPublish, SucceededCount: 1}, {Action: AuditProductUpdate, SucceededCount: 1}}) || sum.AuditRetentionDays != 730 || sum.Session.Status != model.DelegationActive {
 		t.Fatalf("摘要 = %+v, %v", sum, err)
 	}
 	insert := func(action, result string) error {
@@ -832,21 +799,20 @@ func TestAuditLogsAndSummary(t *testing.T) {
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err
 	}
-	if err := insert("ORDER_SHIPMENT_CREATE", "SUCCEEDED"); err == nil || !strings.Contains(err.Error(), "admin_operation_audit_logs_action_check") {
-		t.Fatalf("沒有登錄的動作 = %v", err)
-	}
-	if _, err := f.db.Pool().Exec(ctx, `ALTER TABLE delegation.admin_operation_audit_logs DROP CONSTRAINT admin_operation_audit_logs_action_check`); err != nil {
-		t.Fatal(err)
-	}
 	for _, r := range []struct{ action, result string }{
-		{"ORDER_SHIPMENT_CREATE", "SUCCEEDED"}, {"ORDER_REFUND_APPROVE", "FAILED"}, {"ORDER_FULFILLMENT_CONFIRM", "FAILED"},
+		{"ORDER_READ", "SUCCEEDED"}, {"ORDER_READ", "FAILED"}, {"PRODUCT_DELETE", "FAILED"}, {"PRODUCT_PUBLISH", "SUCCEEDED"}, {"ORDER_PII_REVEAL", "SUCCEEDED"},
 	} {
 		if err := insert(r.action, r.result); err != nil {
 			t.Fatal(err)
 		}
 	}
 	sum, _ = f.m.DelegationSessionSummary(ctx, s.Session.ID)
-	if sum.FulfillmentActionCount != 2 || sum.FinanceActionCount != 1 || sum.OperationCount != 3 {
+	want := []ActionCount{
+		{Action: model.AuditOrderPIIReveal, SucceededCount: 1},
+		{Action: model.AuditProductPublish, SucceededCount: 2},
+		{Action: AuditProductUpdate, SucceededCount: 1},
+	}
+	if sum.OperationCount != 4 || sum.FailedOperationCount != 1 || !slices.Equal(sum.ActionCounts, want) {
 		t.Fatalf("= %+v", sum)
 	}
 	_, err = f.m.DelegationSessionSummary(ctx, missing)
@@ -1044,7 +1010,7 @@ func TestRevokingTheAuthorizationEndsRunningSessions(t *testing.T) {
 	if err != nil || len(out.RevokedSessions) != 1 || out.RevokedSessions[0] != live.Session.ID {
 		t.Fatalf("= %+v, %v", out, err)
 	}
-	s, _ := f.m.ResolveDelegation(ctx, live.Credential, false)
+	s, _ := f.resolve(ctx, live, false)
 	if s.Status != DelegationRevoked || *s.RevokeReason != "authorization_revoked" || *s.RevokedByAdminID != governor || s.EndedAt == nil {
 		t.Fatalf("連帶撤銷 = %+v", s)
 	}
@@ -1258,7 +1224,7 @@ func TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession(t *te
 
 	resolve := func() DelegationSession {
 		t.Helper()
-		s, err := f.m.ResolveDelegation(ctx, live.Credential, false)
+		s, err := f.resolve(ctx, live, false)
 		if err != nil {
 			t.Fatal(err)
 		}

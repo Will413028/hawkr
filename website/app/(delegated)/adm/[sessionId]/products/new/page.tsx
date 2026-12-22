@@ -6,10 +6,10 @@ export const metadata = { title: "上架新商品 — 代行工作區" };
 export default async function Page({
 	params,
 }: {
-	params: Promise<{ storeId: string }>;
+	params: Promise<{ sessionId: string }>;
 }) {
-	const { storeId } = await params;
-	const backHref = `/adm/${encodeURIComponent(storeId)}/products`;
+	const { sessionId } = await params;
+	const backHref = `/adm/${encodeURIComponent(sessionId)}/products`;
 	return (
 		<DelegatedCapabilityGate
 			capability="products.write"

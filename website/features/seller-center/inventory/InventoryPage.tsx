@@ -65,8 +65,8 @@ export default function InventoryPage() {
 	const defaults = useDefaultErrorText();
 	const scope = useSellerDataScope();
 	const routes = React.useMemo(
-		() => productRoutes(scope.ownerStoreId),
-		[scope.ownerStoreId],
+		() => productRoutes(scope.workspaceBase),
+		[scope.workspaceBase],
 	);
 	const canWrite = scope.hasCapability("products.write");
 	const invalidateSellerProducts = useInvalidateSellerProducts();

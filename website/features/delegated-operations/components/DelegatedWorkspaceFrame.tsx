@@ -12,13 +12,11 @@ import OperationContextBar from "./OperationContextBar";
 import OperationEndDialog from "./OperationEndDialog";
 
 export default function DelegatedWorkspaceFrame({
-	storeId,
 	children,
 }: {
-	storeId: string;
 	children: React.ReactNode;
 }) {
-	const { state, loading, returnUrl, endSession, ending } =
+	const { summary, state, loading, returnUrl, endSession, ending } =
 		useDelegatedSession();
 	const [endDialogOpen, setEndDialogOpen] = React.useState(false);
 
@@ -34,7 +32,7 @@ export default function DelegatedWorkspaceFrame({
 		);
 	}
 
-	if (!canRenderDelegatedWorkspace(state)) {
+	if (!summary || !canRenderDelegatedWorkspace(state)) {
 		return (
 			<OperationBlockedState
 				state={state}
@@ -45,11 +43,13 @@ export default function DelegatedWorkspaceFrame({
 		);
 	}
 
+	const { storeId } = summary.target;
+
 	return (
 		<div className="adm-workspace">
 			<AdmRail />
 			<div className="adm-workspace__main">
-				<AdmTopNav storeId={storeId} />
+				<AdmTopNav />
 				<div className="seller-shell" data-hk-seller-workspace-ready>
 					<DelegatedSellerSidebar
 						storeId={storeId}

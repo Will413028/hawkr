@@ -16,7 +16,6 @@ import {
 	RejectReason,
 	UploadError,
 	uploadDelegatedPublicFile,
-	uploadDelegatedSecureFile,
 	uploadPublicFile,
 	uploadSecureFile,
 } from "../src/connect/upload";
@@ -451,23 +450,6 @@ describe("uploadSecureFile", () => {
 			status: 412,
 		});
 		expect(n).toBe(1);
-	});
-
-	it("uses the delegated endpoint and forwards credential headers", async () => {
-		const { app } = secureClient(10, 1);
-		const seen: PutRequest[] = [];
-		const out = await uploadDelegatedSecureFile(app, file, {
-			headers: { "X-HK-Operation-Session": "cred" },
-			put: async (r) => {
-				seen.push(r);
-				return ok(204);
-			},
-		});
-		expect(out).toEqual({ stagedToken: "s/t" });
-		expect(seen[0]?.url).toBe(
-			"/api/files/delegated/secure_uploads/s%2Ft/chunks/0",
-		);
-		expect(seen[0]?.headers["X-HK-Operation-Session"]).toBe("cred");
 	});
 });
 

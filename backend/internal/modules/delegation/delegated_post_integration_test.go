@@ -53,7 +53,7 @@ func (f *fixture) newOperator(t *testing.T, tag string, caps ...Capability) oper
 
 func (f *fixture) caller(t *testing.T, o operator, m DelegatedMethod) DelegatedCaller {
 	t.Helper()
-	s, err := f.m.ResolveDelegation(context.Background(), o.session.Credential, true)
+	s, err := f.resolve(context.Background(), o.session, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestEndedOrRevokedSessionCannotWriteAndLeavesFailedRows(t *testing.T) {
 	wantFailureReason(t, "撤銷的 session", row.failureReason, "SESSION_REVOKED")
 
 	o2 := f.newOperator(t, "ended2")
-	if err := f.m.EndDelegation(ctx, o2.session.Credential); err != nil {
+	if err := f.end(ctx, o2.session); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(time.Second)
@@ -447,7 +447,7 @@ func TestStoreNotDelegableAtRequestTimeRejectsWithoutRevoking(t *testing.T) {
 	if n := f.resultRows(t, sid, "SUCCEEDED"); n != 0 {
 		t.Fatalf("SUCCEEDED %d 列，預期 0", n)
 	}
-	s, err := f.m.ResolveDelegation(ctx, o.session.Credential, false)
+	s, err := f.resolve(ctx, o.session, false)
 	if err != nil || s.Status != DelegationActive || s.RevokedAt != nil {
 		t.Fatalf("請求時發現店家不可代行只拒絕，不撤銷：%+v %v", s, err)
 	}
@@ -528,7 +528,7 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			got, err := f.m.ResolveDelegation(ctx, mine.Credential, true)
+			got, err := f.resolve(ctx, mine, true)
 			if err != nil || got.Status != DelegationExpired {
 				t.Fatalf("該店的 session 被結束（到期，不是進行中）：%+v %v", got, err)
 			}
@@ -539,7 +539,7 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 			if !s.Session.ExpiresAt.Equal(f.now) {
 				t.Fatalf("expires_at 被拉回現在（截秒）：%v，現在 %v", s.Session.ExpiresAt, f.now)
 			}
-			if o, _ := f.m.ResolveDelegation(ctx, theirs.Credential, false); o.Status != DelegationActive {
+			if o, _ := f.resolve(ctx, theirs, false); o.Status != DelegationActive {
 				t.Fatalf("別家店的 session 不受影響：%+v", o)
 			}
 			again := f.start(t, startInput(admin, testStore, "ik-3"))
@@ -552,7 +552,7 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 			}); !errors.Is(err, boom) {
 				t.Fatalf("err = %v", err)
 			}
-			if o, _ := f.m.ResolveDelegation(ctx, again.Credential, false); o.Status != DelegationActive {
+			if o, _ := f.resolve(ctx, again, false); o.Status != DelegationActive {
 				t.Fatalf("transaction 回滾，session 仍進行中：%+v", o)
 			}
 		})
@@ -701,7 +701,7 @@ func TestSucceededDelegatedReadLeavesOneAuditRowAndCountsInTheSummary(t *testing
 		t.Fatalf("賣家的活動頁要看到成功與失敗的讀取：%+v %v", page, err)
 	}
 	seen := f.collectEnded()
-	if err := f.m.EndDelegation(ctx, o.session.Credential); err != nil {
+	if err := f.end(ctx, o.session); err != nil {
 		t.Fatal(err)
 	}
 	if len(*seen) != 1 || (*seen)[0].ReadCount != 1 || (*seen)[0].ChangeCount != 0 {

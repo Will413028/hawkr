@@ -20,7 +20,7 @@ export default function DelegatedSellerSidebar({
 	storeId: string;
 	onRequestEnd: () => void;
 }) {
-	const { summary, ending } = useDelegatedSession();
+	const { summary, ending, sessionId } = useDelegatedSession();
 	const pathname = usePathname() ?? "";
 	const groups = SELLER_NAV_GROUPS.map((group) => ({
 		heading: group.heading,
@@ -53,7 +53,7 @@ export default function DelegatedSellerSidebar({
 							<DelegatedNavLink
 								key={item.href}
 								item={item}
-								storeId={storeId}
+								sessionId={sessionId}
 								pathname={pathname}
 								allItems={allItems}
 							/>
@@ -67,7 +67,7 @@ export default function DelegatedSellerSidebar({
 					<DelegatedNavLink
 						key={item.href}
 						item={item}
-						storeId={storeId}
+						sessionId={sessionId}
 						pathname={pathname}
 						allItems={allItems}
 					/>
@@ -93,17 +93,17 @@ export default function DelegatedSellerSidebar({
 
 function DelegatedNavLink({
 	item,
-	storeId,
+	sessionId,
 	pathname,
 	allItems,
 }: {
 	item: NavItem;
-	storeId: string;
+	sessionId: string;
 	pathname: string;
 	allItems: NavItem[];
 }) {
-	const href = delegatedHref(item.href, storeId);
-	const isActive = isActiveDelegatedItem(item, storeId, pathname, allItems);
+	const href = delegatedHref(item.href, sessionId);
+	const isActive = isActiveDelegatedItem(item, sessionId, pathname, allItems);
 	return (
 		<Link
 			href={href}
@@ -124,15 +124,15 @@ function DelegatedNavLink({
 
 function isActiveDelegatedItem(
 	item: NavItem,
-	storeId: string,
+	sessionId: string,
 	pathname: string,
 	allItems: NavItem[],
 ): boolean {
-	const target = delegatedHref(item.href, storeId);
+	const target = delegatedHref(item.href, sessionId);
 	if (!matches(target, pathname)) return false;
 	return !allItems.some((other) => {
 		if (other === item) return false;
-		const otherTarget = delegatedHref(other.href, storeId);
+		const otherTarget = delegatedHref(other.href, sessionId);
 		return matches(otherTarget, pathname) && otherTarget.length > target.length;
 	});
 }

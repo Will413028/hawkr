@@ -77,8 +77,8 @@ function mutationResource(data: unknown): Wire {
 	return asRecord(asRecord(data).resource);
 }
 
-function delegatedSellerClient(storeId: string) {
-	return createClient(SellerAppService, delegatedTransport({ storeId }));
+function delegatedSellerClient() {
+	return createClient(SellerAppService, delegatedTransport());
 }
 
 export function createDelegatedStorefrontRepo(
@@ -87,7 +87,7 @@ export function createDelegatedStorefrontRepo(
 	sellerClient: Pick<
 		ReturnType<typeof delegatedSellerClient>,
 		"getMyStore"
-	> = delegatedSellerClient(storeId),
+	> = delegatedSellerClient(),
 ): SellerStorefrontRepo {
 	const root = `${STOREFRONT_ROOT}/${encodeURIComponent(storeId)}`;
 

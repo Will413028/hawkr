@@ -70,8 +70,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 148 {
-		t.Fatalf("declarations=%d methods=%d，預期 148", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 147 {
+		t.Fatalf("declarations=%d methods=%d，預期 147", got, want)
 	}
 
 	for procedure := range declarations {
@@ -126,7 +126,6 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 func sharesCreatePermission(a, b string) bool {
 	create := []string{
 		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
 	}
@@ -366,7 +365,6 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure,
 		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiQuotaProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure,
@@ -563,25 +561,6 @@ func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 	}
 }
 
-func TestDelegationHandoffNeedsOnlyTheCreatePermission(t *testing.T) {
-	d, ok := declarations[delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure]
-	if !ok || d.permission != adminperm.DelegationSessionsCreate || d.audit != auditAudited || d.exemptReason != "" {
-		t.Fatalf("declaration = %+v", d)
-	}
-	start := declarations[delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure]
-	if start.permission != d.permission {
-		t.Fatalf("start needs %s, handoff needs %s: a create-only admin must be able to do both", start.permission, d.permission)
-	}
-	for _, p := range []string{
-		delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure,
-	} {
-		if declarations[p].permission == d.permission {
-			t.Errorf("%s shares the create permission, so the test no longer separates create from get", p)
-		}
-	}
-}
-
 func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
 	want := map[string]adminperm.Permission{
 		orderingv1alpha1connect.OrderingAdminServiceSearchOrdersProcedure:           adminperm.OrderingOrdersList,
@@ -604,7 +583,6 @@ func TestDelegationAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *te
 	want := map[string]adminperm.Permission{
 		delegationv1alpha1connect.DelegationAdminServicePreflightDelegationProcedure:      adminperm.DelegationSessionsPreflight,
 		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure:          adminperm.DelegationSessionsCreate,
-		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure:  adminperm.DelegationSessionsCreate,
 		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             adminperm.DelegationSessionsList,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            adminperm.DelegationSessionsRevoke,
 		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure:               adminperm.DelegationSessionsCreate,

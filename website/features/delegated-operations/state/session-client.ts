@@ -1,6 +1,21 @@
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import {
-	type DelegatedSessionSummary,
-	readDelegatedSessionSummary,
+	DelegationAdminService,
+	type Session,
+	type SessionSummary,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import {
+	type AuditAction,
+	Capability,
+	DelegationReason,
+	DelegationStatus,
+} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { pageSessionId } from "@/lib/api/delegated-session-id";
+import { delegatedTransport } from "@/lib/connect/transport";
+import type {
+	DelegatedSessionStatus,
+	DelegatedSessionSummary,
 } from "./session";
 
 export const DELEGATED_QUERY_ROOT = ["delegated"] as const;
@@ -11,91 +26,144 @@ export const DELEGATED_SESSION_QUERY_KEY = [
 	"current",
 ] as const;
 
+export interface DelegatedActionCount {
+	action: AuditAction;
+	succeededCount: number;
+}
+
 export interface DelegatedEndSummary {
-	sessionId: string;
-	displayCode: string;
-	issuedAt: string;
-	endedAt: string | null;
-	durationSeconds: string;
-	status: string;
-	operationCount: string;
-	riskOperationCount: string;
-	fulfillmentActionCount: string;
-	financeActionCount: string;
-	auditRetentionDays: string;
+	durationSeconds: number;
+	operationCount: number;
+	actionCounts: DelegatedActionCount[];
 }
 
 export class DelegatedSessionError extends Error {
-	readonly status: number;
-	readonly code: number | string | null;
-	readonly traceId: string | null;
+	readonly signedOut: boolean;
 
-	constructor(status: number, code: number | string | null, traceId: unknown) {
-		super(`delegated session request failed (${status}/${String(code)})`);
+	constructor(reason: string, signedOut = false) {
+		super(`delegated session request failed (${reason})`);
 		this.name = "DelegatedSessionError";
-		this.status = status;
-		this.code = code;
-		this.traceId = typeof traceId === "string" ? traceId : null;
+		this.signedOut = signedOut;
 	}
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
+const STATUS: Partial<Record<DelegationStatus, DelegatedSessionStatus>> = {
+	[DelegationStatus.ACTIVE]: "active",
+	[DelegationStatus.EXPIRED]: "expired",
+	[DelegationStatus.REVOKED]: "revoked",
+};
+
+function capabilityCode(capability: Capability): string | null {
+	const name = Capability[capability];
+	if (!name || capability === Capability.UNSPECIFIED) return null;
+	const separator = name.lastIndexOf("_");
+	return `${name.slice(0, separator)}.${name.slice(separator + 1)}`.toLowerCase();
 }
 
-async function callSessionBff(
-	path: string,
-	init: RequestInit = {},
-): Promise<unknown> {
-	const method = (init.method ?? "GET").toUpperCase();
-	const headers = new Headers(init.headers);
-	headers.set("Accept", "application/json");
-	if (method !== "GET") headers.set("X-Requested-With", "XMLHttpRequest");
-	const response = await fetch(path, { ...init, headers, cache: "no-store" });
-	let payload: unknown = null;
+export function delegatedSessionSummaryOf(
+	session: Session | undefined,
+): DelegatedSessionSummary | null {
+	if (!session) return null;
+	const { target, actor, issueTime, expireTime } = session;
+	const status = STATUS[session.status];
+	if (
+		!session.id ||
+		!target?.storeId ||
+		!target.storeName ||
+		!actor?.adminId ||
+		!issueTime ||
+		!expireTime ||
+		!status
+	) {
+		return null;
+	}
+	return {
+		sessionId: session.id,
+		displayCode: session.displayCode,
+		target: {
+			storeId: target.storeId,
+			sellerAccountId: target.sellerAccountId,
+			storeName: target.storeName,
+		},
+		actor: { adminId: actor.adminId, displayName: actor.displayName },
+		reason: { code: DelegationReason[session.reason] ?? "" },
+		caseReference: session.caseReference || null,
+		capabilities: session.capabilities
+			.map(capabilityCode)
+			.filter((code): code is string => code !== null),
+		issuedAt: timestampDate(issueTime).toISOString(),
+		expiresAt: timestampDate(expireTime).toISOString(),
+		status,
+		revision: session.revision,
+	};
+}
+
+export function delegatedEndSummaryOf(
+	summary: SessionSummary,
+): DelegatedEndSummary {
+	return {
+		durationSeconds: summary.durationSeconds,
+		operationCount: summary.operationCount,
+		actionCounts: summary.actionCounts.map(({ action, succeededCount }) => ({
+			action,
+			succeededCount,
+		})),
+	};
+}
+
+async function callOwnSession<T>(
+	call: (
+		client: ReturnType<typeof createSessionClient>,
+		sessionId: string,
+	) => Promise<T>,
+): Promise<T> {
+	const sessionId = pageSessionId();
+	if (!sessionId) throw new DelegatedSessionError("NO_SESSION_IN_URL");
 	try {
-		payload = await response.json();
-	} catch {
-		payload = null;
-	}
-	const envelope = isRecord(payload) ? payload : null;
-	const code = envelope?.code ?? null;
-	if (!response.ok || code !== 0) {
+		return await call(createSessionClient(), sessionId);
+	} catch (raw) {
+		const error = ConnectError.from(raw);
 		throw new DelegatedSessionError(
-			response.status,
-			typeof code === "number" || typeof code === "string" ? code : null,
-			envelope?.traceId,
+			Code[error.code],
+			error.code === Code.Unauthenticated,
 		);
 	}
-	return envelope?.data ?? null;
+}
+
+function createSessionClient() {
+	return createClient(DelegationAdminService, delegatedTransport());
 }
 
 export async function fetchDelegatedSessionCurrent(
 	signal?: AbortSignal,
 ): Promise<DelegatedSessionSummary> {
-	const data = await callSessionBff("/adm/api/session/current", { signal });
-	const summary = readDelegatedSessionSummary(data);
-	if (!summary) throw new DelegatedSessionError(200, "CONTRACT_MISMATCH", null);
+	const response = await callOwnSession((client, sessionId) =>
+		client.getSession({ sessionId }, { signal }),
+	);
+	const summary = delegatedSessionSummaryOf(response.session);
+	if (!summary) throw new DelegatedSessionError("CONTRACT_MISMATCH");
 	return summary;
 }
 
 export async function fetchDelegatedEndSummary(
 	signal?: AbortSignal,
 ): Promise<DelegatedEndSummary> {
-	const data = await callSessionBff("/adm/api/session/summary", { signal });
-	if (!isRecord(data)) {
-		throw new DelegatedSessionError(200, "CONTRACT_MISMATCH", null);
-	}
-	return data as unknown as DelegatedEndSummary;
+	const response = await callOwnSession((client, sessionId) =>
+		client.getSessionSummary({ sessionId }, { signal }),
+	);
+	if (!response.summary) throw new DelegatedSessionError("CONTRACT_MISMATCH");
+	return delegatedEndSummaryOf(response.summary);
 }
 
-export async function endDelegatedSession(storeId: string): Promise<void> {
-	const data = await callSessionBff("/adm/api/session/end", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ storeId }),
-	});
-	if (!isRecord(data) || data.ended !== true) {
-		throw new DelegatedSessionError(200, "END_UNPROVEN", null);
+export async function endDelegatedSession(): Promise<void> {
+	const response = await callOwnSession((client, sessionId) =>
+		client.endSession({ sessionId }),
+	);
+	const status = response.session?.status;
+	if (
+		status !== DelegationStatus.EXPIRED &&
+		status !== DelegationStatus.REVOKED
+	) {
+		throw new DelegatedSessionError("END_UNPROVEN");
 	}
 }

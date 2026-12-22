@@ -1,16 +1,14 @@
-import { create } from "@bufbuild/protobuf";
 import { type Timestamp, timestampMs } from "@bufbuild/protobuf/wkt";
-import {
-	type CreateDelegationHandoffRequest,
-	CreateDelegationHandoffRequestSchema,
-	type CreateDelegationHandoffResponse,
-	type Session,
-	type StartDelegationRequest,
-	type StartDelegationResponse,
+import type {
+	Session,
+	StartDelegationRequest,
+	StartDelegationResponse,
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 
-export type StartFailureCode = "INVALID_DELEGATED_OPERATION_CONTRACT";
+export type StartFailureCode =
+	| "INVALID_DELEGATED_OPERATION_CONTRACT"
+	| "WORKSPACE_ORIGIN_MISSING";
 
 export class DelegationStartError extends Error {
 	constructor(readonly code: StartFailureCode) {
@@ -23,25 +21,10 @@ export interface StartFlowClient {
 	startDelegation(
 		request: StartDelegationRequest,
 	): Promise<StartDelegationResponse>;
-	createDelegationHandoff(
-		request: CreateDelegationHandoffRequest,
-	): Promise<CreateDelegationHandoffResponse>;
 }
 
 export interface StartFlowDeps {
 	now?: () => number;
-}
-
-function isHandoffUrl(value: string): boolean {
-	try {
-		const url = new URL(value);
-		return (
-			(url.protocol === "https:" || url.protocol === "http:") &&
-			(url.searchParams.get("code") ?? "") !== ""
-		);
-	} catch {
-		return false;
-	}
 }
 
 function ms(value: Timestamp | undefined): number {
@@ -80,8 +63,12 @@ export async function startSession(
 	client: StartFlowClient,
 	request: StartDelegationRequest,
 	deps: StartFlowDeps = {},
-): Promise<Session> {
+): Promise<{ session: Session; url: string }> {
 	const now = deps.now ?? Date.now;
+	const origin = workspaceOrigin();
+	if (!origin) {
+		throw new DelegationStartError("WORKSPACE_ORIGIN_MISSING");
+	}
 	const started = await client.startDelegation(request);
 	const session = started.session;
 	if (
@@ -91,18 +78,25 @@ export async function startSession(
 	) {
 		throw new DelegationStartError("INVALID_DELEGATED_OPERATION_CONTRACT");
 	}
-	return session;
+	return {
+		session,
+		url: `${origin}/adm/${encodeURIComponent(session.id)}/products`,
+	};
 }
 
-export async function fetchHandoffUrl(
-	client: StartFlowClient,
-	sessionId: string,
-): Promise<string> {
-	const handoff = await client.createDelegationHandoff(
-		create(CreateDelegationHandoffRequestSchema, { sessionId }),
-	);
-	if (!isHandoffUrl(handoff.handoffUrl)) {
-		throw new DelegationStartError("INVALID_DELEGATED_OPERATION_CONTRACT");
+const DEV_WORKSPACE_ORIGIN = "http://localhost:3000";
+
+export function workspaceOrigin(): string | null {
+	const configured = process.env.NEXT_PUBLIC_WORKSPACE_ORIGIN?.trim();
+	const origin =
+		configured ||
+		(process.env.NODE_ENV === "production" ? "" : DEV_WORKSPACE_ORIGIN);
+	try {
+		const url = new URL(origin);
+		return url.protocol === "https:" || url.protocol === "http:"
+			? url.origin
+			: null;
+	} catch {
+		return null;
 	}
-	return handoff.handoffUrl;
 }

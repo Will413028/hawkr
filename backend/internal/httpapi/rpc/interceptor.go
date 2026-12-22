@@ -18,7 +18,7 @@ const (
 	maxTimeout     = 60 * time.Second
 )
 
-const OperationSessionHeader = "X-HK-Operation-Session"
+const DelegationSessionHeader = "X-Delegation-Session"
 
 type Delegable map[string]bool
 
@@ -28,10 +28,6 @@ func NewDelegable(procedures ...string) Delegable {
 		set[p] = true
 	}
 	return set
-}
-
-func (d Delegable) Delegated(r *http.Request) bool {
-	return r.Header.Get(OperationSessionHeader) != "" && d[r.URL.Path]
 }
 
 func NewInterceptor(log *slog.Logger, delegable ...string) connect.Interceptor {
@@ -44,15 +40,23 @@ type interceptor struct {
 }
 
 func (i *interceptor) authorize(ctx context.Context, procedure string, header http.Header) error {
-	if header.Get(OperationSessionHeader) != "" {
+	if header.Get(DelegationSessionHeader) != "" {
 		if audience, _ := AudienceOf(procedure); audience == AudienceApp {
-			if i.delegable[procedure] {
-				return nil
-			}
-			return userError(connect.CodePermissionDenied, CommonText(ctx, connect.CodePermissionDenied))
+			return i.authorizeDelegated(ctx, procedure)
 		}
 	}
 	return authorize(ctx, procedure)
+}
+
+func (i *interceptor) authorizeDelegated(ctx context.Context, procedure string) error {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return userError(connect.CodeUnauthenticated, CommonText(ctx, connect.CodeUnauthenticated))
+	}
+	if !i.delegable[procedure] || p.Kind != identity.PrincipalAdmin {
+		return userError(connect.CodePermissionDenied, CommonText(ctx, connect.CodePermissionDenied))
+	}
+	return nil
 }
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {

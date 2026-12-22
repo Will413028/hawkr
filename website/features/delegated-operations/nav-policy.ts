@@ -24,11 +24,11 @@ const DELEGATED_AREA_SEGMENT: Record<string, string> = {
 	"/seller-center/me": "storefront",
 };
 
-export function delegatedHref(sellerHref: string, storeId: string): string {
+export function delegatedHref(sellerHref: string, sessionId: string): string {
 	const path = sellerHref.split("?")[0];
 	const segment =
 		DELEGATED_AREA_SEGMENT[path] ?? path.replace(/^\/seller-center\/?/, "");
-	const base = `/adm/${encodeURIComponent(storeId)}`;
+	const base = `/adm/${encodeURIComponent(sessionId)}`;
 	return segment ? `${base}/${segment}` : base;
 }
 

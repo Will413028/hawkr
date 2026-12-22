@@ -42,7 +42,6 @@ func NewHolder(
 		BuyerID:      buyerID,
 		MediaBaseURL: cfg.MediaBaseURL,
 		WebBaseURL:   cfg.WebBaseURL,
-		Delegation:   cfg.Delegation,
 
 		Docs: NewDocs(cfg.Docs),
 	}

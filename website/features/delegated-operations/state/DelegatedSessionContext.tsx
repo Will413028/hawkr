@@ -40,6 +40,7 @@ interface DelegatedSessionContextValue {
 	writesAllowed: boolean;
 
 	registerWriteController: (controller: AbortController) => () => void;
+	sessionId: string;
 	ending: boolean;
 	endError: DelegatedSessionError | Error | null;
 	endSession: () => void;
@@ -67,13 +68,11 @@ export function useOptionalDelegatedSession(): DelegatedSessionContextValue | nu
 }
 
 export function DelegatedSessionProvider({
-	storeId,
-	returnUrl,
+	sessionId: pageId,
 	admOrigin,
 	children,
 }: {
-	storeId: string;
-	returnUrl: string;
+	sessionId: string;
 
 	admOrigin: string;
 	children: React.ReactNode;
@@ -108,18 +107,25 @@ export function DelegatedSessionProvider({
 
 	const summary = currentQuery.data ?? null;
 	sessionIdRef.current = summary?.sessionId ?? null;
+	const pageTargetRef = React.useRef({ pageId: "", storeId: "" });
+	if (summary?.sessionId === pageId) {
+		pageTargetRef.current = { pageId, storeId: summary.target.storeId };
+	}
+	const returnUrl =
+		pageTargetRef.current.pageId === pageId
+			? `${admOrigin}/admin/merchants/${encodeURIComponent(pageTargetRef.current.storeId)}`
+			: delegatedAuditUrl(admOrigin, null);
 
 	const state = React.useMemo<DelegatedSessionState>(() => {
 		const error = currentQuery.error;
 		return resolveDelegatedSessionState({
 			summary,
 			failed: currentQuery.isError,
-			failureCode:
-				error instanceof DelegatedSessionError ? (error.code ?? null) : null,
-			expectedStoreId: storeId,
+			signedOut: error instanceof DelegatedSessionError && error.signedOut,
+			expectedSessionId: pageId,
 			now,
 		});
-	}, [currentQuery.error, currentQuery.isError, now, storeId, summary]);
+	}, [currentQuery.error, currentQuery.isError, now, pageId, summary]);
 
 	const endLatched = isEndLatched({
 		blockedInMemory: writesBlockedByEnd,
@@ -155,7 +161,7 @@ export function DelegatedSessionProvider({
 	);
 
 	const endMutation = useMutation({
-		mutationFn: () => endDelegatedSession(storeId),
+		mutationFn: () => endDelegatedSession(),
 		onMutate: async () => {
 			setWritesBlockedByEnd(true);
 			const sessionId = sessionIdRef.current;
@@ -227,6 +233,7 @@ export function DelegatedSessionProvider({
 			hasCapability: (capability) => capabilities.includes(capability),
 			writesAllowed,
 			registerWriteController,
+			sessionId: pageId,
 			ending: endMutation.isPending,
 			endError: endMutation.error,
 			endSession: () => endMutation.mutate(),
@@ -244,6 +251,7 @@ export function DelegatedSessionProvider({
 			endMutation.mutate,
 			loading,
 			now,
+			pageId,
 			registerWriteController,
 			returnUrl,
 			summary,

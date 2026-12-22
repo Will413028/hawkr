@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "delegation-header-accepted-from-a-store-owner",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/interceptor.go",
+      "old": "if !i.delegable[procedure] || p.Kind != identity.PrincipalAdmin {",
+      "new": "if !i.delegable[procedure] || p.Kind < identity.PrincipalAccount {",
+      "test": "internal/httpapi/rpc ^TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod$",
+      "why": "店主帳號帶代行標頭不再被拒"
+    },
+    {
+      "id": "forwarder-allows-revoking-sessions",
+      "stack": "website",
+      "file": "website/app/(delegated)/adm/api/_forward.ts",
+      "old": "new Set([\"GetSession\", \"EndSession\", \"GetSessionSummary\"]),",
+      "new": "new Set([\"GetSession\", \"EndSession\", \"GetSessionSummary\", \"RevokeSession\"]),",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts DelegationAdminService 只放行",
+      "why": "工作區網域轉送撤銷他人工作階段的方法"
+    },
+    {
+      "id": "unset-workspace-domain-serves-production",
+      "stack": "website",
+      "file": "website/lib/config/workspace-host.ts",
+      "old": "if (!env.WORKSPACE_ORIGIN?.trim()) return env.NODE_ENV !== \"production\";",
+      "new": "if (!env.WORKSPACE_ORIGIN?.trim()) return true;",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 正式環境沒設定網域時一律拒絕",
+      "why": "沒設定工作區網域的正式環境在任何網域提供工作區"
+    },
+    {
+      "id": "production-reads-the-dev-admin-token",
+      "stack": "website",
+      "file": "website/app/(delegated)/adm/api/_forward.ts",
+      "old": "(process.env.NODE_ENV === \"production\"\n\t\t\t? null\n\t\t\t: process.env.ADMIN_DEV_TOKEN);",
+      "new": "process.env.ADMIN_DEV_TOKEN;",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts ADMIN_DEV_TOKEN 只在非正式環境使用",
+      "why": "正式環境用開發用管理員身分"
+    },
+    {
+      "id": "end-returns-from-the-purged-summary",
+      "stack": "website",
+      "file": "website/features/delegated-operations/state/DelegatedSessionContext.tsx",
+      "old": "\tif (summary?.sessionId === pageId) {\n\t\tpageTargetRef.current = {",
+      "new": "\tpageTargetRef.current = { pageId: \"\", storeId: \"\" };\n\tif (summary?.sessionId === pageId) {\n\t\tpageTargetRef.current = {",
+      "test": "features/delegated-operations/state/end-session-return.unit.test.ts returns to the store's page even when the session cache is already gone",
+      "why": "結束後快取已清空，導回清單頁而不是該店家"
+    },
+    {
+      "id": "workspace-public-read-omits-the-access-cookie",
+      "stack": "website",
+      "file": "website/lib/connect/transport.ts",
+      "old": "? fetchBehindAccess(input, init)\n\t\t: fetch(input, init);",
+      "new": "? fetch(input, init)\n\t\t: fetch(input, init);",
+      "test": "lib/connect/delegated-transport.unit.test.ts sends the Access cookie from a workspace page",
+      "why": "工作區頁的公開讀取不帶 Access cookie，商品分類載不出來"
+    },
+    {
+      "id": "session-starts-without-a-workspace-origin",
+      "stack": "admin",
+      "file": "admin/src/features/delegated-operations/start.ts",
+      "old": "if (!origin) {",
+      "new": "if (!origin && !client) {",
+      "test": "tests/delegation-start-flow.test.ts 工作區網址是設定的網域加工作階段 ID",
+      "why": "沒設定工作區網址仍建立工作階段"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ describe("product routes", () => {
 	});
 
 	it("links a delegated workspace to its editor and preview pages", () => {
-		const routes = productRoutes("4");
+		const routes = productRoutes("/adm/4");
 		expect(routes.newHref).toBe("/adm/4/products/new");
 		expect(routes.editHref("p1")).toBe("/adm/4/products/p1/edit");
 		expect(routes.previewHref?.("p1")).toBe("/adm/4/products/p1/preview");

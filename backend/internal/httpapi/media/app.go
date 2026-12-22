@@ -34,10 +34,12 @@ var mediaUploadMethod = moddelegation.DelegatedMethod{
 var DelegatedDeclaration = httpdelegation.Declaration{
 	Service: pb.File_hawkr_media_v1alpha1_media_proto.Services().ByName("MediaAppService"),
 	Methods: map[string]moddelegation.DelegatedMethod{
-		mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: mediaUploadMethod,
-		mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       mediaUploadMethod,
-		mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure:    mediaUploadMethod,
-		mediav1alpha1connect.MediaAppServiceGetUploadProcedure:         mediaUploadMethod,
+		mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:    mediaUploadMethod,
+		mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure: mediaUploadMethod,
+		mediav1alpha1connect.MediaAppServiceGetUploadProcedure:      mediaUploadMethod,
+	},
+	NotDelegable: map[string]string{
+		mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: "secure uploads carry identity and appeal documents, which a delegated operator never handles",
 	},
 }
 

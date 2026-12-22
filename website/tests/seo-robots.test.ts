@@ -4,6 +4,8 @@ import { buildRobots } from "../app/robots";
 import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
+process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";

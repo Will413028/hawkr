@@ -37,14 +37,7 @@ type Config struct {
 
 	TrustedProxyCIDRs []string
 
-	Delegation DelegationConfig
-
 	Docs DocsConfig
-}
-
-type DelegationConfig struct {
-	GrpcDeadlineCreateMs  int
-	GrpcDeadlineCurrentMs int
 }
 
 type DocsConfig struct {
@@ -81,11 +74,6 @@ func Load() (*Config, error) {
 		OriginAuthSecret:     os.Getenv("ORIGIN_AUTH_SECRET"),
 		OriginAuthSecretPrev: os.Getenv("ORIGIN_AUTH_SECRET_PREV"),
 		OriginAuthCISecret:   os.Getenv("ORIGIN_AUTH_CI_SECRET"),
-
-		Delegation: DelegationConfig{
-			GrpcDeadlineCreateMs:  pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_CREATE_MS", 2000),
-			GrpcDeadlineCurrentMs: pkgconfig.GetEnvAsIntOrDefault("DELEGATION_GRPC_DEADLINE_CURRENT_MS", 800),
-		},
 
 		Docs: DocsConfig{
 			Username: os.Getenv("DOCS_USERNAME"),

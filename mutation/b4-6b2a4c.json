@@ -35,15 +35,6 @@
       "new": "UPDATE \"delegation\".\"delegated_operation_sessions\" SET \"capabilities\" = ARRAY(SELECT upper(replace(u.c, '.', '_')) FROM unnest(\"capabilities\") WITH ORDINALITY AS u(c, n) ORDER BY u.n DESC);",
       "test": "internal/modules/delegation ^TestCapabilityMigrationMapsOldCodesToUpperSnake$",
       "why": "the stored order of a session's capabilities is not preserved"
-    },
-    {
-      "id": "legacy-wire-capability-sent-as-stored-code",
-      "stack": "go",
-      "file": "backend/internal/legacy/delegationservice/wire.go",
-      "old": "return strings.ToLower(strings.Replace(string(c), \"_\", \".\", 1))",
-      "new": "return string(c)",
-      "test": "internal/legacy/delegationservice ^TestCapabilitiesStayLowercaseDottedOnTheLegacyContract$",
-      "why": "the legacy gRPC leaks the stored UPPER_SNAKE code instead of the lowercase dotted wire value"
     }
   ]
 }

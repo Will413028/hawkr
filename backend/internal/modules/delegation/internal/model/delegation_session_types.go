@@ -79,13 +79,7 @@ type StartDelegationInput struct {
 }
 
 type StartedDelegation struct {
-	HandoffCode string
-	Session     DelegationSession
-}
-
-type RedeemedDelegation struct {
-	Credential string
-	Session    DelegationSession
+	Session DelegationSession
 }
 
 type RevokeDelegationInput struct {
@@ -105,16 +99,6 @@ type RevokeStoreSessionsInput struct {
 type AuditSessionInput struct {
 	ID  int64
 	Now time.Time
-}
-
-type IssueHandoffInput struct {
-	SessionID int64
-	AdminID   int64
-}
-
-type IssuedHandoff struct {
-	HandoffCode string
-	Session     DelegationSession
 }
 
 type EndReason string

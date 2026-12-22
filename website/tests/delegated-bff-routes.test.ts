@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fromJson } from "@bufbuild/protobuf";
 import { UpdatePostRequestSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
-import { getDelegatedCookieName } from "../features/delegated-operations/server/session";
 
-const CREDENTIAL = "dops_test_credential_0123456789abcdef";
+const IDENTITY = "header.identity.signature";
+const SESSION_ID = "7494590778405027840";
 const LOCAL_ORIGIN = "http://localhost:3000";
 
 interface RouteCase {
@@ -15,28 +15,7 @@ interface RouteCase {
 	params: Record<string, string>;
 
 	bff: string;
-
-	gateway: string;
 }
-
-const ROUTES: RouteCase[] = [
-	{
-		module: "session/current",
-		method: "GET",
-		handler: "GET",
-		params: {},
-		bff: "/adm/api/session/current",
-		gateway: "/admin/delegated-operations/current",
-	},
-	{
-		module: "session/summary",
-		method: "GET",
-		handler: "GET",
-		params: {},
-		bff: "/adm/api/session/summary",
-		gateway: "/admin/delegated-operations/current/summary",
-	},
-];
 
 const REFUSED_WRITES: RouteCase[] = [
 	{
@@ -45,7 +24,6 @@ const REFUSED_WRITES: RouteCase[] = [
 		handler: "PATCH",
 		params: { storeId: "4" },
 		bff: "/adm/api/storefront/4",
-		gateway: "",
 	},
 	{
 		module: "storefront/[storeId]/logo",
@@ -53,7 +31,6 @@ const REFUSED_WRITES: RouteCase[] = [
 		handler: "POST",
 		params: { storeId: "4" },
 		bff: "/adm/api/storefront/4/logo",
-		gateway: "",
 	},
 	{
 		module: "storefront/[storeId]/cover",
@@ -61,7 +38,6 @@ const REFUSED_WRITES: RouteCase[] = [
 		handler: "POST",
 		params: { storeId: "4" },
 		bff: "/adm/api/storefront/4/cover",
-		gateway: "",
 	},
 ];
 
@@ -110,18 +86,18 @@ function stubFetch(
 function buildRequest(
 	route: RouteCase,
 	overrides: {
-		cookie?: boolean;
+		identity?: boolean;
 		xhr?: boolean;
 		origin?: string | null;
 		headers?: Record<string, string>;
-		query?: string;
 		body?: string;
 	} = {},
 ): Request {
 	const headers = new Headers(overrides.headers ?? {});
-	if (overrides.cookie !== false) {
-		headers.set("cookie", `${getDelegatedCookieName()}=${CREDENTIAL}`);
+	if (overrides.identity !== false) {
+		headers.set("cf-access-jwt-assertion", IDENTITY);
 	}
+	headers.set("x-page-session-id", SESSION_ID);
 	if (route.method !== "GET") {
 		if (overrides.xhr !== false)
 			headers.set("x-requested-with", "XMLHttpRequest");
@@ -129,7 +105,7 @@ function buildRequest(
 			overrides.origin === undefined ? LOCAL_ORIGIN : overrides.origin;
 		if (origin !== null) headers.set("origin", origin);
 	}
-	return new Request(`${LOCAL_ORIGIN}${route.bff}${overrides.query ?? ""}`, {
+	return new Request(`${LOCAL_ORIGIN}${route.bff}`, {
 		method: route.method,
 		headers,
 		body: route.method === "GET" ? undefined : (overrides.body ?? "{}"),
@@ -144,42 +120,19 @@ async function codeOf(response: Response): Promise<unknown> {
 	return ((await response.json()) as { code: unknown }).code;
 }
 
-test("每一支 BFF 都轉到它自己那一條 gateway 路徑（禁 catch-all 的可列舉性）", async () => {
-	for (const route of ROUTES) {
-		const handler = await loadHandler(route);
-		const fetchStub = stubFetch();
-		try {
-			const response = await handler(buildRequest(route), contextOf(route));
-			assert.equal(response.status, 200, route.bff);
-			assert.equal(fetchStub.calls.length, 1, `${route.bff} 應該只打一次上游`);
-			const [call] = fetchStub.calls;
-			assert.equal(call.init.method, route.method, route.bff);
-			assert.ok(
-				call.url.endsWith(route.gateway),
-				`${route.bff} → ${call.url}，預期結尾 ${route.gateway}`,
-			);
-			const sent = new Headers(call.init.headers);
-			assert.equal(sent.get("X-HK-Operation-Session"), CREDENTIAL, route.bff);
-			assert.ok(!call.url.includes(CREDENTIAL), route.bff);
-		} finally {
-			fetchStub.restore();
-		}
-	}
-});
-
-test("沒有 credential cookie：401 且一次都不打 gateway", async () => {
-	for (const route of [...ROUTES, ...REFUSED_WRITES]) {
+test("沒有管理員身分：401 且一次都不打上游", async () => {
+	for (const route of REFUSED_WRITES) {
 		const handler = await loadHandler(route);
 		const fetchStub = stubFetch(() => {
-			throw new Error(`${route.bff} 在沒有 credential 時打了 gateway`);
+			throw new Error(`${route.bff} 在沒有身分時打了上游`);
 		});
 		try {
 			const response = await handler(
-				buildRequest(route, { cookie: false }),
+				buildRequest(route, { identity: false }),
 				contextOf(route),
 			);
 			assert.equal(response.status, 401, route.bff);
-			assert.equal(await codeOf(response), "CREDENTIAL_MISSING", route.bff);
+			assert.equal(await codeOf(response), "IDENTITY_MISSING", route.bff);
 			assert.equal(fetchStub.calls.length, 0, route.bff);
 		} finally {
 			fetchStub.restore();
@@ -187,7 +140,7 @@ test("沒有 credential cookie：401 且一次都不打 gateway", async () => {
 	}
 });
 
-test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打 gateway", async () => {
+test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打上游", async () => {
 	assert.equal(
 		REFUSED_WRITES.length,
 		3,
@@ -202,7 +155,7 @@ test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打 gateway",
 			{ origin: `${LOCAL_ORIGIN}.evil.example` },
 		]) {
 			const fetchStub = stubFetch(() => {
-				throw new Error(`${route.bff} 在 CSRF 檢查失敗時打了 gateway`);
+				throw new Error(`${route.bff} 在 CSRF 檢查失敗時打了上游`);
 			});
 			try {
 				const response = await handler(
@@ -223,12 +176,16 @@ test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打 gateway",
 	}
 });
 
-test("GET 也受同源保護以外的那道：保留 header 出現即拒絕", async () => {
-	for (const header of ["x-hk-operation-session", "x-hk-origin-auth"]) {
-		const route = ROUTES[0];
+test("瀏覽器帶保留 header 即拒絕", async () => {
+	for (const header of [
+		"x-delegation-session",
+		"x-hk-operation-session",
+		"x-hk-origin-auth",
+	]) {
+		const route = REFUSED_WRITES[0];
 		const handler = await loadHandler(route);
 		const fetchStub = stubFetch(() => {
-			throw new Error("保留 header 被放行到 gateway");
+			throw new Error("保留 header 被放行到上游");
 		});
 		try {
 			const response = await handler(
@@ -265,168 +222,6 @@ test("店面寫入暫不可用：503／503，一次都不打上游", async () =>
 		} finally {
 			fetchStub.restore();
 		}
-	}
-});
-
-test("上游業務碼原碼原狀態轉出；message 一律不透傳", async () => {
-	const route = ROUTES[0];
-	const handler = await loadHandler(route);
-	const fetchStub = stubFetch(() =>
-		Response.json(
-			{
-				code: 9271,
-				message: "代行工作階段已撤銷",
-				traceId: "trace-abc",
-			},
-			{ status: 410 },
-		),
-	);
-	try {
-		const response = await handler(buildRequest(route), contextOf(route));
-		assert.equal(response.status, 410);
-		const body = (await response.json()) as Record<string, unknown>;
-		assert.equal(body.code, 9271);
-		assert.equal(body.traceId, "trace-abc");
-		assert.ok(!("message" in body), "message 不得透傳");
-	} finally {
-		fetchStub.restore();
-	}
-});
-
-test("上游逾時 → 504 UPSTREAM_FAILURE（不是業務失敗）", async () => {
-	const route = ROUTES[0];
-	const handler = await loadHandler(route);
-	const fetchStub = stubFetch(() => {
-		const error = new Error("timed out");
-		error.name = "TimeoutError";
-		throw error;
-	});
-	try {
-		const response = await handler(buildRequest(route), contextOf(route));
-		assert.equal(response.status, 504);
-		assert.equal(await codeOf(response), "UPSTREAM_FAILURE");
-	} finally {
-		fetchStub.restore();
-	}
-});
-
-test("上游回 3xx（§6.1.0 明令不得發生）→ 502，不跟隨重導", async () => {
-	const route = ROUTES[0];
-	const handler = await loadHandler(route);
-	const fetchStub = stubFetch(
-		() => new Response(null, { status: 302, headers: { location: "/login" } }),
-	);
-	try {
-		const response = await handler(buildRequest(route), contextOf(route));
-		assert.equal(response.status, 502);
-		assert.equal(await codeOf(response), "UPSTREAM_FAILURE");
-		assert.equal(fetchStub.calls[0].init.redirect, "manual");
-	} finally {
-		fetchStub.restore();
-	}
-});
-
-test("session/end：target 不符 → 409 且根本不 DELETE", async () => {
-	const { POST } = (await import(
-		"../app/(delegated)/adm/api/session/end/route"
-	)) as { POST: (request: Request) => Promise<Response> };
-	const fetchStub = stubFetch((call) => {
-		assert.equal(
-			call.init.method,
-			"GET",
-			"target 不符時不得送出 DELETE —— 那會結束掉另一家店的工作階段",
-		);
-		return Response.json({
-			code: 0,
-			message: "success",
-			data: { target: { storeId: "9" } },
-		});
-	});
-	try {
-		const response = await POST(
-			new Request(`${LOCAL_ORIGIN}/adm/api/session/end`, {
-				method: "POST",
-				headers: {
-					cookie: `${getDelegatedCookieName()}=${CREDENTIAL}`,
-					"x-requested-with": "XMLHttpRequest",
-					origin: LOCAL_ORIGIN,
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({ storeId: "4" }),
-			}),
-		);
-		assert.equal(response.status, 409);
-		assert.equal(await codeOf(response), "TARGET_MISMATCH");
-		assert.equal(fetchStub.calls.length, 1);
-		assert.equal(
-			response.headers.get("set-cookie"),
-			null,
-			"沒有結束就不得清 cookie",
-		);
-	} finally {
-		fetchStub.restore();
-	}
-});
-
-test("session/end：target 相符 → DELETE，且只有拿到終止證明才清 cookie", async () => {
-	const { POST } = (await import(
-		"../app/(delegated)/adm/api/session/end/route"
-	)) as { POST: (request: Request) => Promise<Response> };
-
-	function endRequest(): Request {
-		return new Request(`${LOCAL_ORIGIN}/adm/api/session/end`, {
-			method: "POST",
-			headers: {
-				cookie: `${getDelegatedCookieName()}=${CREDENTIAL}`,
-				"x-requested-with": "XMLHttpRequest",
-				origin: LOCAL_ORIGIN,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({ storeId: "4" }),
-		});
-	}
-
-	const proven = stubFetch((call) =>
-		call.init.method === "GET"
-			? Response.json({
-					code: 0,
-					message: "success",
-					data: { target: { storeId: "4" } },
-				})
-			: Response.json({ code: 0, message: "success", data: { ended: true } }),
-	);
-	try {
-		const response = await POST(endRequest());
-		assert.equal(response.status, 200);
-		assert.equal(proven.calls.length, 2);
-		assert.equal(proven.calls[1].init.method, "DELETE");
-		assert.ok(
-			proven.calls[1].url.endsWith("/admin/delegated-operations/current"),
-			proven.calls[1].url,
-		);
-		const cookie = response.headers.get("set-cookie") ?? "";
-		assert.match(cookie, /Max-Age=0/);
-		assert.match(cookie, /Path=\/adm/);
-	} finally {
-		proven.restore();
-	}
-
-	const unproven = stubFetch((call) =>
-		call.init.method === "GET"
-			? Response.json({
-					code: 0,
-					message: "success",
-					data: { target: { storeId: "4" } },
-				})
-			: Response.json({ code: 9280, message: "boom" }, { status: 424 }),
-	);
-	try {
-		const response = await POST(endRequest());
-		assert.equal(response.status, 424);
-		assert.equal(await codeOf(response), 9280);
-		assert.equal(response.headers.get("set-cookie"), null);
-	} finally {
-		unproven.restore();
 	}
 });
 
@@ -546,12 +341,13 @@ const CONNECT_POST_ROUTES: ConnectCase[] = [
 
 function connectRequest(
 	route: ConnectCase,
-	extra: { cookie?: boolean; key?: string | null; body?: unknown } = {},
+	extra: { identity?: boolean; key?: string | null; body?: unknown } = {},
 ): Request {
 	const headers = new Headers();
-	if (extra.cookie !== false) {
-		headers.set("cookie", `${getDelegatedCookieName()}=${CREDENTIAL}`);
+	if (extra.identity !== false) {
+		headers.set("cf-access-jwt-assertion", IDENTITY);
 	}
+	headers.set("x-page-session-id", SESSION_ID);
 	if (route.method !== "GET") {
 		headers.set("x-requested-with", "XMLHttpRequest");
 		headers.set("origin", LOCAL_ORIGIN);
@@ -580,22 +376,7 @@ function connectContext(route: ConnectCase) {
 	return { params: Promise.resolve(route.params) };
 }
 
-const CURRENT_PATH = "/admin/delegated-operations/current";
-
-function currentReply(boundStore: string): Response {
-	return Response.json({
-		code: 0,
-		message: "success",
-		data: { target: { storeId: boundStore } },
-	});
-}
-
-function isCurrentRead(call: FetchCall): boolean {
-	return call.url.endsWith(CURRENT_PATH);
-}
-
 function connectReply(call: FetchCall, route: ConnectCase): Response {
-	if (isCurrentRead(call)) return currentReply("4");
 	assert.ok(
 		call.url.includes(`/${SERVICE}/${route.procedure}`),
 		`${route.name} → ${call.url}`,
@@ -603,7 +384,7 @@ function connectReply(call: FetchCall, route: ConnectCase): Response {
 	return Response.json(route.reply);
 }
 
-test("代行貼文的 BFF 打的是 SocialAppService 的 Connect 方法，憑證放 X-HK-Operation-Session", async () => {
+test("代行貼文的 BFF 打 SocialAppService 的 Connect 方法，帶管理員身分與工作階段 ID", async () => {
 	assert.equal(CONNECT_POST_ROUTES.length, 8);
 	for (const route of CONNECT_POST_ROUTES) {
 		const handler = await loadConnectHandler(route);
@@ -614,22 +395,16 @@ test("代行貼文的 BFF 打的是 SocialAppService 的 Connect 方法，憑證
 				connectContext(route),
 			);
 			assert.equal(response.status, 200, route.name);
-			assert.equal(
-				stub.calls.length,
-				2,
-				`${route.name} 應該是一次 session 讀取加一次 Connect 呼叫`,
-			);
-			assert.ok(isCurrentRead(stub.calls[0]), route.name);
-			const call = stub.calls[1];
-			assert.ok(
-				call.url.includes(`/${SERVICE}/${route.procedure}`),
-				`${route.name} → ${call.url}`,
-			);
+			assert.equal(response.headers.get("cache-control"), "private, no-store");
+			assert.equal(stub.calls.length, 1, route.name);
+			const call = stub.calls[0];
 			assert.ok(!call.url.includes("/admin/sellers/"), route.name);
+			assert.equal(call.init.redirect, "error", route.name);
 			const sent = new Headers(call.init.headers);
-			assert.equal(sent.get("X-HK-Operation-Session"), CREDENTIAL, route.name);
-			assert.ok(!call.url.includes(CREDENTIAL), route.name);
-			assert.ok(!String(call.init.body ?? "").includes(CREDENTIAL), route.name);
+			assert.equal(sent.get("Authorization"), `Bearer ${IDENTITY}`, route.name);
+			assert.equal(sent.get("X-Delegation-Session"), SESSION_ID, route.name);
+			assert.ok(!call.url.includes(IDENTITY), route.name);
+			assert.ok(!String(call.init.body ?? "").includes(IDENTITY), route.name);
 			const payload = (await response.json()) as { code: number };
 			assert.equal(payload.code, 0, route.name);
 		} finally {
@@ -648,7 +423,7 @@ test("代行貼文寫入：Idempotency-Key 轉成 request_id，etag 進 Connect 
 			connectRequest(route),
 			connectContext(route),
 		);
-		const raw = stub.calls[1].init.body;
+		const raw = stub.calls[0].init.body;
 		const text =
 			raw instanceof Uint8Array ? new TextDecoder().decode(raw) : String(raw);
 		const sent = fromJson(UpdatePostRequestSchema, JSON.parse(text) as never);
@@ -663,7 +438,7 @@ test("代行貼文寫入：Idempotency-Key 轉成 request_id，etag 進 Connect 
 	}
 });
 
-test("代行貼文的送出前檢查：沒憑證 401、CSRF 403、缺 Idempotency-Key 400", async () => {
+test("代行貼文的送出前檢查：沒身分 401、CSRF 403、缺 Idempotency-Key 400", async () => {
 	for (const route of CONNECT_POST_ROUTES) {
 		const handler = await loadConnectHandler(route);
 		const fail = () =>
@@ -673,11 +448,11 @@ test("代行貼文的送出前檢查：沒憑證 401、CSRF 403、缺 Idempotenc
 		let stub = fail();
 		try {
 			const response = await handler(
-				connectRequest(route, { cookie: false }),
+				connectRequest(route, { identity: false }),
 				connectContext(route),
 			);
 			assert.equal(response.status, 401, route.name);
-			assert.equal(await codeOf(response), "CREDENTIAL_MISSING", route.name);
+			assert.equal(await codeOf(response), "IDENTITY_MISSING", route.name);
 			assert.equal(stub.calls.length, 0, route.name);
 		} finally {
 			stub.restore();
@@ -691,7 +466,8 @@ test("代行貼文的送出前檢查：沒憑證 401、CSRF 403、缺 Idempotenc
 			);
 			assert.equal(noKey.status, 400, `${route.name} 缺 Idempotency-Key`);
 			const headers = new Headers({
-				cookie: `${getDelegatedCookieName()}=${CREDENTIAL}`,
+				"cf-access-jwt-assertion": IDENTITY,
+				"x-page-session-id": SESSION_ID,
 				"idempotency-key": `adm-${KEY_HEX}`,
 			});
 			const csrf = await handler(
@@ -721,13 +497,11 @@ test("代行貼文：Connect 的失敗對回瀏覽器認得的業務碼，不透
 		["invalid_argument", 400, 9260],
 	];
 	for (const [connectCode, status, code] of cases) {
-		const stub = stubFetch((call) =>
-			isCurrentRead(call)
-				? currentReply("4")
-				: Response.json(
-						{ code: connectCode, message: "內部細節 secret-detail" },
-						{ status },
-					),
+		const stub = stubFetch(() =>
+			Response.json(
+				{ code: connectCode, message: "內部細節 secret-detail" },
+				{ status },
+			),
 		);
 		try {
 			const response = await (await loadConnectHandler(route))(
@@ -744,49 +518,21 @@ test("代行貼文：Connect 的失敗對回瀏覽器認得的業務碼，不透
 	}
 });
 
-test("代行貼文：路由的 storeId 不是 session 綁定的店 → 403／9262，而且 Connect 一次都不打", async () => {
-	for (const route of CONNECT_POST_ROUTES) {
-		const handler = await loadConnectHandler(route);
-		const stub = stubFetch((call) => {
-			if (isCurrentRead(call)) return currentReply("9");
-			throw new Error(`${route.name} 在店不符時打了 Connect：${call.url}`);
-		});
-		try {
-			const response = await handler(
-				connectRequest(route),
-				connectContext(route),
-			);
-			assert.equal(response.status, 403, route.name);
-			assert.equal(await codeOf(response), 9262, route.name);
-			assert.equal(stub.calls.length, 1, `${route.name} 只該讀 session`);
-		} finally {
-			stub.restore();
-		}
-	}
-});
-
-test("代行貼文：讀不到 session 綁定的店（已結束或回應不認得）→ 不打 Connect", async () => {
+test("代行貼文：登入失效回 401，不假裝工作階段被撤銷", async () => {
 	const route = CONNECT_POST_ROUTES.find(
 		(r) => r.name === "publish",
 	) as ConnectCase;
-	const replies: Array<[string, Response]> = [
-		["session 已結束", Response.json({ code: 9270 }, { status: 401 })],
-		["沒有 target", Response.json({ code: 0, data: {} })],
-	];
-	for (const [label, reply] of replies) {
-		const stub = stubFetch((call) => {
-			if (isCurrentRead(call)) return reply.clone();
-			throw new Error(`${label}時打了 Connect`);
-		});
-		try {
-			const response = await (await loadConnectHandler(route))(
-				connectRequest(route),
-				connectContext(route),
-			);
-			assert.ok(response.status >= 400, label);
-			assert.equal(stub.calls.length, 1, label);
-		} finally {
-			stub.restore();
-		}
+	const stub = stubFetch(() =>
+		Response.json({ code: "unauthenticated" }, { status: 401 }),
+	);
+	try {
+		const response = await (await loadConnectHandler(route))(
+			connectRequest(route),
+			connectContext(route),
+		);
+		assert.equal(response.status, 401);
+		assert.equal(await codeOf(response), 401);
+	} finally {
+		stub.restore();
 	}
 });

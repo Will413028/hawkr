@@ -199,20 +199,17 @@ type DelegationStatus = model.DelegationStatus
 type DelegationSessionFilter = model.DelegationSessionFilter
 type DelegationSessionPage = model.DelegationSessionPage
 type DelegationSummary = model.DelegationSummary
+type ActionCount = model.ActionCount
 type DelegationTarget = model.DelegationTarget
 type ListDelegationAuthorizationsInput = model.ListDelegationAuthorizationsInput
 type DelegationAuthorizationHistoryInput = model.DelegationAuthorizationHistoryInput
 type GrantedAuthorization = model.GrantedAuthorization
 type GrantOutcome = model.GrantOutcome
-type RedeemedDelegation = model.RedeemedDelegation
 type RevokeDelegationInput = model.RevokeDelegationInput
 type RevokedAuthorization = model.RevokedAuthorization
 type StartDelegationInput = model.StartDelegationInput
 type StartedDelegation = model.StartedDelegation
 
-type IssueHandoffInput = model.IssueHandoffInput
-
-type IssuedHandoff = model.IssuedHandoff
 type RiskLevel = model.RiskLevel
 
 type AuditItem = model.AuditItem
@@ -362,8 +359,6 @@ const DenialAuthorizationAlreadyActive = model.DenialAuthorizationAlreadyActive
 const DenialAuthorizationNotFound = model.DenialAuthorizationNotFound
 const DenialAuthorizationRevoked = model.DenialAuthorizationRevoked
 const DenialCapabilityDenied = model.DenialCapabilityDenied
-const DenialCredentialInvalid = model.DenialCredentialInvalid
-const DenialHandoffInvalid = model.DenialHandoffInvalid
 const DenialInvalidCommand = model.DenialInvalidCommand
 const DenialSessionExpired = model.DenialSessionExpired
 const DenialSessionNotFound = model.DenialSessionNotFound
@@ -374,6 +369,8 @@ const DenialStoreNotOperable = model.DenialStoreNotOperable
 const DenialStoreClosed = model.DenialStoreClosed
 
 func DenialCodes() map[DelegationDenial]string { return model.DenialCodes() }
+
+func DenySessionNotFound() error { return model.SessionNotFound() }
 
 func DenialOfCode(code string) (DelegationDenial, bool) { return model.DenialOfCode(code) }
 
@@ -421,18 +418,6 @@ func (m *Module) StartDelegation(ctx context.Context, in StartDelegationInput) (
 	return m.session.StartDelegation(ctx, in)
 }
 
-func (m *Module) IssueDelegationHandoff(ctx context.Context, in IssueHandoffInput) (IssuedHandoff, error) {
-	return m.session.IssueDelegationHandoff(ctx, in)
-}
-
-func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (RedeemedDelegation, error) {
-	return m.session.RedeemDelegationHandoff(ctx, code)
-}
-
-func (m *Module) ResolveDelegation(ctx context.Context, credential string, activity bool) (DelegationSession, error) {
-	return m.session.ResolveDelegation(ctx, credential, activity)
-}
-
 func (m *Module) OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (DelegationSession, error) {
 	return m.session.OwnSession(ctx, sessionID, adminID)
 }
@@ -443,10 +428,6 @@ func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID, adminID
 
 func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
 	return m.session.TouchDelegation(ctx, sessionID)
-}
-
-func (m *Module) EndDelegation(ctx context.Context, credential string) error {
-	return m.session.EndDelegation(ctx, credential)
 }
 
 func (m *Module) RevokeDelegation(ctx context.Context, in RevokeDelegationInput) (DelegationSession, error) {

@@ -45,21 +45,21 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			session := func(admin, storeID int64, code, hash string) int64 {
+			session := func(admin, storeID int64, code string) int64 {
 				var id int64
 				if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (
-					display_code, credential_hash, actor_admin_id, actor_display_name, target_store_id,
+					display_code, actor_admin_id, actor_display_name, target_store_id,
 					target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities,
 					issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-				) VALUES ($1, decode(repeat($2, 32), 'hex'), $3, 'ops', $4, 2, 'store',
+				) VALUES ($1, $2, 'ops', $3, 2, 'store',
 					'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['POSTS_READ'],
 					date_trunc('second', now()) - interval '5 minutes', date_trunc('second', now()) + interval '25 minutes',
-					date_trunc('second', now()), 'ACTIVE', $1, $1) RETURNING id`, code, hash, admin, storeID).Scan(&id); err != nil {
+					date_trunc('second', now()), 'ACTIVE', $1, $1) RETURNING id`, code, admin, storeID).Scan(&id); err != nil {
 					t.Fatal(err)
 				}
 				return id
 			}
-			target, other := session(adminA, 1, "OPS-0000000000011", "33"), session(adminB, 2, "OPS-0000000000012", "44")
+			target, other := session(adminA, 1, "OPS-0000000000011"), session(adminB, 2, "OPS-0000000000012")
 
 			bus := events.NewBus()
 			log := newLogger()

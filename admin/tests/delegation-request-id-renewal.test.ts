@@ -49,8 +49,7 @@ const DelegationAuthorizationRevokeDialog = requireFromTest(
 	"../src/features/delegated-operations/components/DelegationAuthorizationRevokeDialog",
 ).default as unknown;
 
-const HANDOFF =
-	"https://web.example.com/adm/enter?code=dhof_9tJ0mQx7Kd2ZfVb3Rn8sYuC1Ea6Ph4Lw5Ti0Og2NkJ8";
+const WORKSPACE_URL = "http://localhost:3000/adm/7494008076136087552/products";
 
 const busy = () => new ConnectError("busy", Code.FailedPrecondition);
 const unavailable = () => new ConnectError("down", Code.Unavailable);
@@ -123,26 +122,20 @@ function preflight() {
 
 interface StartRig {
 	starts: string[];
-	handoffs: string[];
 	navigated: string[];
 	other: string[];
 	transport: Transport;
 }
 
-function startRig(
-	failures: (() => ConnectError)[],
-	handoffFailures = 0,
-): StartRig {
+function startRig(failures: (() => ConnectError)[]): StartRig {
 	const rig: StartRig = {
 		starts: [],
-		handoffs: [],
 		navigated: [],
 		other: [],
 		transport: undefined as never,
 	};
 	const viaNetwork = failures[0] === networkError;
 	let attempt = 0;
-	let handoffAttempt = 0;
 	rig.transport = createRouterTransport(({ service }) => {
 		service(DelegationAdminService, {
 			startDelegation: (req) => {
@@ -159,11 +152,6 @@ function startRig(
 						expireTime: at(base, req.ttlSeconds ?? 600),
 					}),
 				};
-			},
-			createDelegationHandoff: (req) => {
-				rig.handoffs.push(req.sessionId);
-				if (handoffAttempt++ < handoffFailures) throw unavailable();
-				return { handoffUrl: HANDOFF };
 			},
 			getSessionSummary: () => {
 				rig.other.push("getSessionSummary");
@@ -214,18 +202,17 @@ test("伺服器核發的 session 時間不受測試時鐘走動影響：每次�
 	t.mock.method(Date, "now", () => realNow() + 7 * tick++);
 	await click("建立工作階段");
 	await until(() => rig.navigated.length === 1, "導向");
-	assert.deepEqual(rig.navigated, [HANDOFF]);
+	assert.deepEqual(rig.navigated, [WORKSPACE_URL]);
 });
 
-test("只有 create 權限（讀取摘要與列表都 PERMISSION_DENIED）也能完成 start、換交接網址、導向", async () => {
+test("只有 create 權限（讀取摘要與列表都 PERMISSION_DENIED）也能完成 start、直接導向工作區", async () => {
 	const rig = startRig([]);
 	await fillAndStart(rig);
 	await click("建立工作階段");
 	await until(() => rig.navigated.length === 1, "導向");
-	assert.deepEqual(rig.navigated, [HANDOFF]);
+	assert.deepEqual(rig.navigated, [WORKSPACE_URL]);
 	assert.equal(rig.starts.length, 1);
 	assert.match(rig.starts[0], UUID_V4);
-	assert.deepEqual(rig.handoffs, ["7494008076136087552"]);
 	assert.deepEqual(rig.other, []);
 });
 
@@ -258,21 +245,6 @@ for (const [name, make] of RETRYABLE) {
 		assert.equal(rig.starts[0], rig.starts[1]);
 	});
 }
-
-test("session 已建立但換交接網址失敗：顯示錯誤、重試只重打交接，不再 start", async () => {
-	const rig = startRig([], 1);
-	await fillAndStart(rig);
-	await click("建立工作階段");
-	await until(
-		() => rig.handoffs.length === 1 && bodyText().includes("工作階段已建立"),
-		"交接失敗",
-	);
-	assert.deepEqual(rig.navigated, []);
-	await click("建立工作階段");
-	await until(() => rig.navigated.length === 1, "重試後導向");
-	assert.equal(rig.starts.length, 1);
-	assert.equal(rig.handoffs.length, 2);
-});
 
 interface AuthRig {
 	grants: string[];

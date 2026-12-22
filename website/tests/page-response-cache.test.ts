@@ -112,7 +112,6 @@ const PRIVATE_PATHS = [
 	"/orders/HK123",
 	"/adm",
 	"/adm/123/dashboard",
-	"/adm/enter",
 	"/quote-confirm",
 	"/seller/onboarding",
 	"/api/health",

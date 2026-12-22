@@ -87,14 +87,25 @@ describe("delegatedFetch", () => {
 		expect(env.data).toBeNull();
 	});
 
-	it("被導向時錯誤訊息指得到 middleware，而不是 JSON parse 失敗", async () => {
-		stubBrowser(() => new Response(null, { status: 307 }));
-		const error = await delegatedFetch("/session/current").catch((e) => e);
-		expect(error).toBeInstanceOf(ApiClientError);
-		expect((error as Error).message).toContain("middleware");
+	it("帶分頁網址裡的工作階段 ID", async () => {
+		const fetchSpy = stubBrowser(jsonResponse({ code: 0, data: null }));
+		await delegatedFetch("/orders");
+		expect(lastCall(fetchSpy).headers.get("X-Page-Session-Id")).toBe("1");
 	});
 
-	it("伺服器側直接擋下：憑證是 Path=/adm 的 cookie，SSR 沒有它", async () => {
+	it("轉址與不透明回應都顯示請重新登入", async () => {
+		const opaque = () =>
+			({ type: "opaqueredirect", status: 0 }) as unknown as Response;
+		for (const reply of [() => new Response(null, { status: 307 }), opaque]) {
+			stubBrowser(reply);
+			const error = await delegatedFetch("/posts/1").catch((e) => e);
+			expect(error).toBeInstanceOf(ApiClientError);
+			expect((error as ApiClientError).status).toBe(401);
+			expect((error as Error).message).toBe("請重新登入");
+		}
+	});
+
+	it("伺服器側直接擋下：工作階段 ID 取自分頁網址，SSR 沒有它", async () => {
 		const fetchSpy = vi.fn();
 		vi.stubGlobal("fetch", fetchSpy);
 		await expect(delegatedFetch("/products")).rejects.toThrow(/瀏覽器/);

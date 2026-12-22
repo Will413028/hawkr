@@ -17,11 +17,6 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	admin := v1.Group(AdminPath)
 	admin.Use(middleware.PrivateNoStore(), middleware.JWTAuth(), requireAdmin())
 
-	adminNoAuth := v1.Group(AdminPath)
-
-	admin.Use(middleware.StripDelegationReservedHeaders())
-	adminNoAuth.Use(middleware.StripDelegationReservedHeaders())
-
 	registerOrderRoutes(app, admin, h)
 	registerCheckoutRoutes(app, h)
 
@@ -29,8 +24,6 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 	registerAfterSalesRoutes(app, r, h)
 	registerAdminNonManagedRoutes(app, admin, h)
 	registerDevRoutes(public, h)
-
-	registerDelegatedOperationRoutes(adminNoAuth, h)
 
 	registerDocsRoutes(r, h.Docs)
 

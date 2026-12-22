@@ -6,6 +6,10 @@ import { RETURN_PATH_HEADER } from "@/lib/auth/return-path";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/session-cookie";
 import { getEnv } from "@/lib/config/env";
 import {
+	isDedicatedWorkspaceHost,
+	servesWorkspace,
+} from "@/lib/config/workspace-host";
+import {
 	canonicalThreadPath,
 	isMissingForumThread,
 	lookupForumThread,
@@ -59,7 +63,21 @@ function withLocaleIndexability(
 export async function siteMiddleware(
 	request: NextRequest,
 ): Promise<NextResponse> {
-	return withHostIndexability(request, await route(request));
+	return withHostIndexability(
+		request,
+		refusedByWorkspaceHost(request)
+			? notFoundResponse(request)
+			: await route(request),
+	);
+}
+
+function refusedByWorkspaceHost(request: NextRequest): boolean {
+	const raw = request.nextUrl.pathname;
+	const { pathname } = splitLocale(routingPathname(raw) ?? raw);
+	const host = request.headers.get("host");
+	return pathname === "/adm" || pathname.startsWith("/adm/")
+		? !servesWorkspace(host)
+		: isDedicatedWorkspaceHost(host);
 }
 
 export function middleware(request: NextRequest): Promise<NextResponse> {

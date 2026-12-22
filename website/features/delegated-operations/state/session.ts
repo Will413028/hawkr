@@ -14,8 +14,6 @@ export interface DelegatedSessionActor {
 
 export interface DelegatedSessionReason {
 	code: string;
-	label: string;
-	caseReferenceRequired?: boolean;
 }
 
 export type DelegatedSessionStatus = "active" | "expired" | "revoked";
@@ -43,91 +41,12 @@ export type DelegatedSessionState =
 	| "revoked"
 	| "end_unknown"
 	| "target_mismatch"
+	| "signed_out"
 	| "invalid";
 
 export const DELEGATED_OPERATION_MAX_TTL_SECONDS = 30 * 60;
 export const DELEGATED_OPERATION_EXPIRING_SECONDS = 5 * 60;
 export const DELEGATED_OPERATION_CLOCK_SKEW_SECONDS = 60;
-
-export const DELEGATED_TERMINAL_BIZ_CODES: Record<
-	number,
-	DelegatedSessionState
-> = {
-	9270: "expired",
-	9271: "revoked",
-	9272: "revoked",
-};
-
-export const DELEGATION_HANDOFF_INVALID_CODE = 9282;
-
-type UnknownRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is UnknownRecord {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function nonEmptyString(value: unknown): string | null {
-	return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-export function readDelegatedSessionSummary(
-	value: unknown,
-): DelegatedSessionSummary | null {
-	if (!isRecord(value)) return null;
-	const target = isRecord(value.target) ? value.target : null;
-	const actor = isRecord(value.actor) ? value.actor : null;
-	const reason = isRecord(value.reason) ? value.reason : null;
-	const storeId = nonEmptyString(target?.storeId);
-	const storeName = nonEmptyString(target?.storeName);
-	const adminId = nonEmptyString(actor?.adminId);
-	const issuedAt = nonEmptyString(value.issuedAt);
-	const expiresAt = nonEmptyString(value.expiresAt);
-	const status = value.status;
-	if (
-		!target ||
-		!actor ||
-		!reason ||
-		!storeId ||
-		!storeName ||
-		!adminId ||
-		!issuedAt ||
-		!expiresAt ||
-		!Array.isArray(value.capabilities) ||
-		(status !== "active" && status !== "expired" && status !== "revoked") ||
-		!Number.isSafeInteger(value.revision) ||
-		(value.revision as number) < 0
-	) {
-		return null;
-	}
-	return {
-		sessionId: nonEmptyString(value.sessionId) ?? "",
-		displayCode: nonEmptyString(value.displayCode) ?? "",
-		target: {
-			storeId,
-			sellerAccountId: nonEmptyString(target.sellerAccountId) ?? "",
-			storeName,
-		},
-		actor: {
-			adminId,
-			displayName: nonEmptyString(actor.displayName) ?? "",
-		},
-		reason: {
-			code: nonEmptyString(reason.code) ?? "",
-			label: nonEmptyString(reason.label) ?? "",
-			...(typeof reason.caseReferenceRequired === "boolean"
-				? { caseReferenceRequired: reason.caseReferenceRequired }
-				: {}),
-		},
-		caseReference: nonEmptyString(value.caseReference),
-		capabilities: value.capabilities.filter(
-			(capability): capability is string => typeof capability === "string",
-		),
-		issuedAt,
-		expiresAt,
-		status,
-		revision: value.revision as number,
-	};
-}
 
 export interface DelegatedIdentity {
 	adminId: string;
@@ -165,11 +84,11 @@ export function delegatedIdentityKey(identity: DelegatedIdentity): string {
 
 export function deriveDelegatedSessionState(
 	summary: DelegatedSessionSummary,
-	expectedStoreId: string,
+	expectedSessionId: string,
 	now: number | Date = Date.now(),
 ): DelegatedSessionState {
-	if (!expectedStoreId || !summary.target.storeId) return "invalid";
-	if (summary.target.storeId !== expectedStoreId) return "target_mismatch";
+	if (!expectedSessionId || !summary.sessionId) return "invalid";
+	if (summary.sessionId !== expectedSessionId) return "target_mismatch";
 
 	const expiresAt = Date.parse(summary.expiresAt);
 	const issuedAt = Date.parse(summary.issuedAt);
@@ -211,20 +130,16 @@ export function resolveDelegatedSessionState(input: {
 
 	failed: boolean;
 
-	failureCode: number | string | null;
-	expectedStoreId: string;
+	signedOut: boolean;
+	expectedSessionId: string;
 	now: number | Date;
 }): DelegatedSessionState {
-	const { summary, failed, failureCode, expectedStoreId, now } = input;
+	const { summary, failed, signedOut, expectedSessionId, now } = input;
 	const derived = summary
-		? deriveDelegatedSessionState(summary, expectedStoreId, now)
+		? deriveDelegatedSessionState(summary, expectedSessionId, now)
 		: null;
 	if (failed) {
-		const terminal =
-			typeof failureCode === "number"
-				? DELEGATED_TERMINAL_BIZ_CODES[failureCode]
-				: undefined;
-		if (terminal) return terminal;
+		if (signedOut) return "signed_out";
 		if (derived && DELEGATED_SETTLED_STATES.has(derived)) return derived;
 		return "invalid";
 	}

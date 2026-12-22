@@ -29,47 +29,47 @@ export interface PublicDynamicFixtureIds {
 
 export const DYNAMIC_ROUTE_CATALOG: readonly DynamicRouteCatalogEntry[] = [
 	{
-		pattern: "/adm/[storeId]/[...area]",
+		pattern: "/adm/[sessionId]/[...area]",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/dashboard",
+		pattern: "/adm/[sessionId]/dashboard",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/posts",
+		pattern: "/adm/[sessionId]/posts",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/posts/new",
+		pattern: "/adm/[sessionId]/posts/new",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/products",
+		pattern: "/adm/[sessionId]/products",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/products/[productId]/edit",
+		pattern: "/adm/[sessionId]/products/[productId]/edit",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/products/[productId]/preview",
+		pattern: "/adm/[sessionId]/products/[productId]/preview",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/products/new",
+		pattern: "/adm/[sessionId]/products/new",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
 	{
-		pattern: "/adm/[storeId]/storefront",
+		pattern: "/adm/[sessionId]/storefront",
 		access: "delegated",
 		fixture: "delegated-workspace",
 	},
@@ -239,7 +239,7 @@ export function materializeDynamicRoute(
 			break;
 		case "delegated-workspace":
 			route = route
-				.replace("[storeId]", "9000000000000000000")
+				.replace("[sessionId]", "9000000000000000000")
 				.replace(/\[[^\]]+\]/g, "route-contract-id");
 			break;
 		case "order-callback":

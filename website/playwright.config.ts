@@ -57,6 +57,7 @@ export default defineConfig({
 				NEXT_PUBLIC_API_BASE_URL: `http://localhost:${PORT}/api/v1`,
 				API_BASE_URL: `http://127.0.0.1:${SESSION_UPSTREAM_PORT}/api/v1`,
 				PLAYWRIGHT_E2E_API_PROXY: "1",
+				WORKSPACE_ORIGIN: `http://127.0.0.1:${PORT}`,
 				NEXT_PUBLIC_DEV_OVERLAYS: "off",
 				NEXT_PUBLIC_GOOGLE_CLIENT_ID:
 					"e2e-dummy-client-id.apps.googleusercontent.com",

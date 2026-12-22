@@ -7,6 +7,8 @@ import { unstable_getResponseFromNextConfig } from "next/dist/experimental/testi
 import { __setEnvForTest, resolveHawkrAgentEnabled } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
+process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
 const root = fileURLToPath(new URL("..", import.meta.url));

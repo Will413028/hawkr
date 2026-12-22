@@ -5,6 +5,7 @@ package characterization
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -65,21 +66,15 @@ func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := m.delegation.RedeemDelegationHandoff(ctx, started.HandoffCode)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := m.delegation.ResolveDelegation(ctx, r.Credential, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := started.Session.ID
 	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(httpdelegation.OperationSessionHeader, r.Credential)
+			req.Header().Set("Authorization", "Bearer "+m.adminToken)
+			req.Header().Set(httpdelegation.DelegationSessionHeader, strconv.FormatInt(id, 10))
 			return next(ctx, req)
 		}
 	})
-	return delegatedPostSession{id: s.ID, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
+	return delegatedPostSession{id: id, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
 }
 
 func (m *monolith) count(t *testing.T, query string, args ...any) int {

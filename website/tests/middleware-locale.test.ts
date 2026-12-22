@@ -160,7 +160,6 @@ test("a guest on a protected page is sent to the login of the SAME locale, and c
 test("staff and infrastructure paths never reach next-intl: no rewrite, no redirect", async () => {
 	for (const path of [
 		"/adm",
-		"/adm/enter",
 		"/adm/2685914682/products",
 		"/adm/unavailable",
 		"/sentinel",

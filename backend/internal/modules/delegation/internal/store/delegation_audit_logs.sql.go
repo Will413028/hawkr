@@ -53,37 +53,57 @@ func (q *Queries) CountDelegationAuditLogs(ctx context.Context, arg CountDelegat
 	return count, err
 }
 
+const delegationAuditActionCounts = `-- name: DelegationAuditActionCounts :many
+SELECT action, count(*) AS succeeded_count
+FROM delegation.admin_operation_audit_logs
+WHERE session_id = $1 AND result = 'SUCCEEDED' AND action NOT LIKE '%\_READ'
+GROUP BY action
+ORDER BY action
+`
+
+type DelegationAuditActionCountsRow struct {
+	Action         string
+	SucceededCount int64
+}
+
+func (q *Queries) DelegationAuditActionCounts(ctx context.Context, sessionID int64) ([]DelegationAuditActionCountsRow, error) {
+	rows, err := q.db.Query(ctx, delegationAuditActionCounts, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DelegationAuditActionCountsRow{}
+	for rows.Next() {
+		var i DelegationAuditActionCountsRow
+		if err := rows.Scan(&i.Action, &i.SucceededCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const delegationAuditSummary = `-- name: DelegationAuditSummary :one
 SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\_READ')    AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
-       count(*) FILTER (WHERE lower(action) LIKE ANY ($1::text[])) AS fulfillment_count,
-       count(*) FILTER (WHERE lower(action) LIKE ANY ($2::text[]))     AS finance_count
+       count(*) FILTER (WHERE result = 'FAILED' AND action NOT LIKE '%\_READ')       AS failed_count
 FROM delegation.admin_operation_audit_logs
-WHERE session_id = $3
+WHERE session_id = $1
 `
 
-type DelegationAuditSummaryParams struct {
-	FulfillmentPatterns []string
-	FinancePatterns     []string
-	SessionID           int64
-}
-
 type DelegationAuditSummaryRow struct {
-	SucceededCount   int64
-	HighRiskCount    int64
-	FulfillmentCount int64
-	FinanceCount     int64
+	SucceededCount int64
+	HighRiskCount  int64
+	FailedCount    int64
 }
 
-func (q *Queries) DelegationAuditSummary(ctx context.Context, arg DelegationAuditSummaryParams) (DelegationAuditSummaryRow, error) {
-	row := q.db.QueryRow(ctx, delegationAuditSummary, arg.FulfillmentPatterns, arg.FinancePatterns, arg.SessionID)
+func (q *Queries) DelegationAuditSummary(ctx context.Context, sessionID int64) (DelegationAuditSummaryRow, error) {
+	row := q.db.QueryRow(ctx, delegationAuditSummary, sessionID)
 	var i DelegationAuditSummaryRow
-	err := row.Scan(
-		&i.SucceededCount,
-		&i.HighRiskCount,
-		&i.FulfillmentCount,
-		&i.FinanceCount,
-	)
+	err := row.Scan(&i.SucceededCount, &i.HighRiskCount, &i.FailedCount)
 	return i, err
 }
 

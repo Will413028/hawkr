@@ -17,16 +17,17 @@ const AREA_READ_CAPABILITY: Record<SellerDataArea, string> = {
 
 export function createDelegatedScope(args: {
 	storeId: string;
+	sessionId: string;
 	bundle: DelegatedRepoBundle;
 	identity: DelegatedIdentity;
 	summary: DelegatedSessionSummary | null;
 	capabilities: readonly string[];
 }): SellerDataScope {
-	const { storeId, bundle, identity, summary, capabilities } = args;
+	const { storeId, sessionId, bundle, identity, summary, capabilities } = args;
 	return {
 		mode: "delegated",
 		repos: bundle.repos,
-		transport: delegatedTransport({ storeId }),
+		transport: delegatedTransport(),
 		keys: {
 			storefront: () => queryKeys.delegated.storefront(identity),
 			products: (params) => queryKeys.delegated.products(identity, params),
@@ -40,6 +41,7 @@ export function createDelegatedScope(args: {
 		canRead: (area) =>
 			Boolean(summary) && capabilities.includes(AREA_READ_CAPABILITY[area]),
 		ownerStoreId: storeId,
+		workspaceBase: `/adm/${encodeURIComponent(sessionId)}`,
 		ownerStoreName: summary?.target.storeName ?? null,
 		hasCapability: (capability) =>
 			!isOwnerOnlyCapability(capability) && capabilities.includes(capability),

@@ -29,6 +29,11 @@ func ValidateRange(from, to *time.Time) error {
 	return nil
 }
 
+type ActionCount struct {
+	Action         AuditAction
+	SucceededCount int64
+}
+
 type DelegationSummary struct {
 	Session DelegationSession
 
@@ -37,8 +42,8 @@ type DelegationSummary struct {
 	OperationCount     int64
 	RiskOperationCount int64
 
-	FulfillmentActionCount int64
-	FinanceActionCount     int64
+	FailedOperationCount int64
+	ActionCounts         []ActionCount
 
 	AuditRetentionDays int
 }

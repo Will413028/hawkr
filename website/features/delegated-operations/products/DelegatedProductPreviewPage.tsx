@@ -32,11 +32,13 @@ export default function DelegatedProductPreviewPage({
 	productId: string;
 }) {
 	const scope = useSellerDataScope();
-	const { summary, hasCapability } = useDelegatedSession();
+	const { summary, hasCapability, sessionId } = useDelegatedSession();
 	const storeId = scope.ownerStoreId ?? summary?.target.storeId ?? "";
 	const canRead = hasCapability("products.read");
-	const productsHref = `/adm/${encodeURIComponent(storeId)}/products`;
-	const editHref = productRoutes(storeId).editHref(productId);
+	const productsHref = `/adm/${encodeURIComponent(sessionId)}/products`;
+	const editHref = productRoutes(
+		`/adm/${encodeURIComponent(sessionId)}`,
+	).editHref(productId);
 	const repo = useProductRepo();
 	const ut = useUiText();
 	const categories = useQuery({

@@ -13,10 +13,6 @@ func NewAccountClientForTest(c accountpb.AccountServiceClient) *AccountClient {
 	return &AccountClient{client: c}
 }
 
-func NewAccountDelegationClientForTest(c accountpb.DelegationServiceClient) *AccountClient {
-	return &AccountClient{delegation: c}
-}
-
 func NewAccountClientOverConnForTest(conn *grpc.ClientConn) *AccountClient {
 	return &AccountClient{conn: conn, client: accountpb.NewAccountServiceClient(conn)}
 }

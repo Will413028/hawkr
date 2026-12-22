@@ -445,8 +445,8 @@
       "id": "b4-6b2a3-delegable-set-not-checked",
       "stack": "go",
       "file": "backend/internal/httpapi/rpc/interceptor.go",
-      "old": "\t\t\tif i.delegable[procedure] {",
-      "new": "\t\t\tif true || i.delegable[procedure] {",
+      "old": "if !i.delegable[procedure] || p.Kind != identity.PrincipalAdmin {",
+      "new": "if p.Kind != identity.PrincipalAdmin {",
       "test": "internal/httpapi/catalog ^TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader$",
       "why": "帶代行標頭的 App 請求不檢查可代行集合，任何 App 方法都略過帳號檢查"
     },
@@ -454,8 +454,8 @@
       "id": "b4-6b2a3-delegable-set-not-checked-monolith",
       "stack": "go-integration",
       "file": "backend/internal/httpapi/rpc/interceptor.go",
-      "old": "\t\t\tif i.delegable[procedure] {",
-      "new": "\t\t\tif true || i.delegable[procedure] {",
+      "old": "if !i.delegable[procedure] || p.Kind != identity.PrincipalAdmin {",
+      "new": "if p.Kind != identity.PrincipalAdmin {",
       "test": "internal/httpapi/catalog/characterization ^TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader$",
       "why": "同上，在組裝好的單體上：不在集合的 App 方法帶代行標頭要被拒"
     },
@@ -566,15 +566,6 @@
       "new": "\t_ = text.Reason\n\treturn uitext.Message{}, false\n",
       "test": "internal/httpapi/catalog/characterization ^TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires$",
       "why": "同鍵不同內容退回通用的 INVALID_ARGUMENT 句子，使用者看不出是請求內容與先前不同。"
-    },
-    {
-      "id": "b4-6b2a3b1-delegated-blocked-by-suspended-cookie",
-      "stack": "go-integration",
-      "file": "backend/internal/httpapi/session.go",
-      "old": "\t\tif delegable.Delegated(r) {\n\t\t\treturn accessGuest\n\t\t}\n",
-      "new": "\t\t_ = delegable\n",
-      "test": "internal/httpapi/catalog/characterization ^TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached$",
-      "why": "代行寫入同時帶著停權顧客的 session 時被當成 App 寫入擋下（ACCOUNT_SUSPENDED），代行操作被無關的顧客憑證破壞。"
     },
     {
       "id": "b4-6b2a3b1-media-wait-stored",

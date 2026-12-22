@@ -4,16 +4,16 @@ export interface ProductRoutes {
 	previewHref: ((productId: string) => string) | null;
 }
 
-export function productRoutes(ownerStoreId: string | null): ProductRoutes {
+export function productRoutes(workspaceBase: string | null): ProductRoutes {
 	const root =
-		ownerStoreId === null
+		workspaceBase === null
 			? "/seller-center/products"
-			: `/adm/${encodeURIComponent(ownerStoreId)}/products`;
+			: `${workspaceBase}/products`;
 	return {
 		newHref: `${root}/new`,
 		editHref: (productId) => `${root}/${encodeURIComponent(productId)}/edit`,
 		previewHref:
-			ownerStoreId === null
+			workspaceBase === null
 				? null
 				: (productId) => `${root}/${encodeURIComponent(productId)}/preview`,
 	};

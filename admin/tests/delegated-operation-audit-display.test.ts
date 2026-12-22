@@ -14,7 +14,6 @@ import {
 	RiskLevel,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import {
-	auditConfirmationText,
 	delegationScopeDelta,
 	sessionDurationText,
 	sessionEndText,
@@ -64,52 +63,6 @@ test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 f
 		const source = await readFile(file, "utf8");
 		assert.match(source, /delegatedAuditResourceDisplay\(entry\)/u, file);
 		assert.doesNotMatch(source, /entry\.resourceName\s*\|\|/u, file);
-	}
-});
-
-test("零筆紀錄不得宣稱「均已確認」——那是對空集合的全稱宣稱", () => {
-	assert.equal(
-		auditConfirmationText({ operationCount: 0 }, 0),
-		"本次沒有任何操作紀錄",
-	);
-});
-
-test("失敗筆數還沒回來且成功為 0 時說「正在確認」，不得當成零筆", () => {
-	assert.equal(
-		auditConfirmationText({ operationCount: 0 }, null),
-		"正在確認稽核紀錄",
-	);
-});
-
-test("有紀錄且都已確認才說「所有結果均已確認」（成功或失敗任一非零皆算有紀錄）", () => {
-	assert.equal(
-		auditConfirmationText({ operationCount: 3 }, 0),
-		"所有結果均已確認",
-	);
-	assert.equal(
-		auditConfirmationText({ operationCount: 0 }, 2),
-		"所有結果均已確認",
-	);
-	assert.equal(
-		auditConfirmationText({ operationCount: 3 }, null),
-		"所有結果均已確認",
-	);
-});
-
-test("稽核狀態的任何文案都不含「寫入」，避免與變更摘要欄的「未寫入」撞語意", () => {
-	const cases: Array<[{ operationCount: number }, number | null]> = [
-		[{ operationCount: 0 }, 0],
-		[{ operationCount: 0 }, null],
-		[{ operationCount: 3 }, 0],
-		[{ operationCount: 0 }, 2],
-	];
-	for (const [counts, failedCount] of cases) {
-		const text = auditConfirmationText(counts, failedCount);
-		assert.doesNotMatch(
-			text,
-			/寫入/u,
-			`${JSON.stringify(counts)} / failed=${failedCount} → 「${text}」含「寫入」`,
-		);
 	}
 });
 
@@ -314,8 +267,8 @@ test("理由欄有自己的下限與換行規則，且兩張表都掛上了", as
 		/--adm-audit-reason-min:/u,
 		"變數沒宣告在 .adm-audit-table-wrap ⇒ 獨立使用該 wrap 的授權歷程表拿不到它",
 	);
+	assert.doesNotMatch(console_, /adm-audit-col-reason|reasonText\(entry/u);
 	for (const [name, source] of [
-		["SessionAuditConsole", console_],
 		["MerchantDelegationAuthorizationPanel", panel],
 	] as const) {
 		assert.equal(

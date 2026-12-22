@@ -107,11 +107,11 @@ test("bootstrap gives automatic events a sanitized page context", async () => {
 		"G-AAA",
 		{
 			send_page_view: false,
-			page_path: "/adm/:storeId/orders/:orderNo?utm_source=google",
+			page_path: "/adm/:sessionId/orders/:orderNo?utm_source=google",
 			page_location:
-				"https://example.com/adm/:storeId/orders/:orderNo?utm_source=google",
+				"https://example.com/adm/:sessionId/orders/:orderNo?utm_source=google",
 			page_referrer: "https://example.com/account/orders/:orderNo",
-			page_title: "/adm/:storeId/orders/:orderNo",
+			page_title: "/adm/:sessionId/orders/:orderNo",
 		},
 	]);
 	assert.doesNotMatch(

@@ -6,13 +6,13 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
@@ -87,14 +87,10 @@ func newEnv(t *testing.T) *env {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: now, Logger: log})
 	e.m = moddelegation.New(moddelegation.Deps{DB: d, Events: events.NewBus(), Identity: id, Seller: liveSeller{}, Social: noSchedules{}, NewID: uuid.NewV7, Now: now, Logger: log})
-	web, err := rpc.NewWebOrigin("https://web.example.test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.h = NewAdmin(e.m, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}), web)
+	e.h = NewAdmin(e.m, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}))
 	e.audit = adminaudit.New(d, now)
 	ctx := context.Background()
-	err = d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
+	err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,24 +256,6 @@ func TestCheckStoredCodesAgainstTheRealConstraintsAndAfterTheyDrift(t *testing.T
 	}
 }
 
-func (e *env) handoff(t *testing.T, ctx context.Context, sessionID string) (string, error) {
-	t.Helper()
-	res, err := e.h.CreateDelegationHandoff(ctx, req(&adminpb.CreateDelegationHandoffRequest{SessionId: sessionID}))
-	if err != nil {
-		return "", err
-	}
-	return res.Msg.GetHandoffUrl(), nil
-}
-
-func codeOf(t *testing.T, url string) string {
-	t.Helper()
-	const prefix = "https://web.example.test/adm/enter?code="
-	if !strings.HasPrefix(url, prefix+"dhof_") {
-		t.Fatalf("handoff_url = %q", url)
-	}
-	return strings.TrimPrefix(url, prefix)
-}
-
 func (e *env) otherAdmin(t *testing.T) context.Context {
 	t.Helper()
 	var id int64
@@ -287,7 +265,7 @@ func (e *env) otherAdmin(t *testing.T) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
 }
 
-func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoHandoff(t *testing.T) {
+func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoSecret(t *testing.T) {
 	e := newEnv(t)
 	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	id := uuid.New().String()
@@ -331,60 +309,42 @@ func TestIdempotencyIsScopedToTheCallingAdmin(t *testing.T) {
 	}
 }
 
-func TestCreateDelegationHandoffIssuesAFreshSingleUseURLEachTime(t *testing.T) {
-	e := newEnv(t)
-	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
-	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
-	firstURL, err := e.handoff(t, e.ctx, s.GetId())
-	if err != nil {
-		t.Fatal(err)
-	}
-	secondURL, err := e.handoff(t, e.ctx, s.GetId())
-	if err != nil {
-		t.Fatal(err)
-	}
-	first, second := codeOf(t, firstURL), codeOf(t, secondURL)
-	if first == second {
-		t.Fatal("a replay must not return the same handoff code")
-	}
-	if _, err := e.m.RedeemDelegationHandoff(e.ctx, first); err == nil {
-		t.Fatal("the superseded code must not redeem")
-	}
-	if _, err := e.m.RedeemDelegationHandoff(e.ctx, second); err != nil {
-		t.Fatal(err)
-	}
-	_, err = e.handoff(t, e.ctx, s.GetId())
-	ce := rpc.ConnectError(e.ctx, err)
-	if connect.CodeOf(ce) != connect.CodeFailedPrecondition || !strings.Contains(ce.Error(), "DELEGATION_HANDOFF_UNAVAILABLE") && !hasReason(ce, "DELEGATION_HANDOFF_UNAVAILABLE") {
-		t.Fatalf("after redeem: %v", err)
-	}
-	var cached int
-	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM idempotency.store_requests WHERE method LIKE '%CreateDelegationHandoff%'`).Scan(&cached); err != nil || cached != 0 {
-		t.Fatalf("handoff responses must never be cached: %d, %v", cached, err)
-	}
-}
-
-func hasReason(err *connect.Error, reason string) bool {
-	for _, d := range err.Details() {
-		v, verr := d.Value()
-		if verr != nil {
-			continue
-		}
-		if info, ok := v.(*errdetails.ErrorInfo); ok && info.GetReason() == reason {
-			return true
-		}
-	}
-	return false
-}
-
-func TestCreateDelegationHandoffIsOwnerOnly(t *testing.T) {
+func TestADelegatedCallIsServedOnlyToTheOwnerOfALiveSession(t *testing.T) {
 	e := newEnv(t)
 	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
 	other := e.otherAdmin(t)
-	_, err := e.handoff(t, other, s.GetId())
-	if connect.CodeOf(rpc.ConnectError(other, err)) != connect.CodeNotFound {
-		t.Fatalf("another admin: %v", err)
+	method := moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityProductsRead, Action: moddelegation.AuditProductRead, Resource: moddelegation.ResourceProduct}
+	codeFor := func(ctx context.Context, session string) connect.Code {
+		header := http.Header{}
+		header.Set(DelegationSessionHeader, session)
+		_, err := Authorize(ctx, e.m, method, header)
+		if err == nil {
+			return 0
+		}
+		return connect.CodeOf(rpc.ConnectError(ctx, err))
+	}
+	account := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	for name, c := range map[string]struct {
+		ctx     context.Context
+		session string
+		want    connect.Code
+	}{
+		"owner":           {e.ctx, s.GetId(), 0},
+		"other admin":     {other, s.GetId(), connect.CodeNotFound},
+		"missing session": {e.ctx, "999999999", connect.CodeNotFound},
+		"store owner":     {account, s.GetId(), connect.CodePermissionDenied},
+		"not logged in":   {context.Background(), s.GetId(), connect.CodeUnauthenticated},
+	} {
+		if got := codeFor(c.ctx, c.session); got != c.want {
+			t.Errorf("%s: code = %v, want %v", name, got, c.want)
+		}
+	}
+	if _, err := e.h.EndSession(e.ctx, req(&adminpb.EndSessionRequest{SessionId: s.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	if got := codeFor(e.ctx, s.GetId()); got != connect.CodeFailedPrecondition {
+		t.Errorf("ended session: code = %v", got)
 	}
 }
 

@@ -14,8 +14,6 @@ service DelegationAdminService {
 
   rpc StartDelegation(StartDelegationRequest) returns (StartDelegationResponse);
 
-  rpc CreateDelegationHandoff(CreateDelegationHandoffRequest) returns (CreateDelegationHandoffResponse);
-
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -147,11 +145,16 @@ message SessionSummary {
   int32 duration_seconds = 2;
   int32 operation_count = 3;
   int32 risk_operation_count = 4;
-  reserved 5;
-  reserved "pending_audit_count";
-  int32 fulfillment_action_count = 6;
-  int32 finance_action_count = 7;
+  reserved 5 to 7;
+  reserved "pending_audit_count", "fulfillment_action_count", "finance_action_count";
   int32 audit_retention_days = 8;
+  int32 failed_operation_count = 9;
+  repeated ActionCount action_counts = 10;
+}
+
+message ActionCount {
+  hawkr.delegation.v1alpha1.AuditAction action = 1;
+  int32 succeeded_count = 2;
 }
 
 message ChangedField {
@@ -257,14 +260,6 @@ message StartDelegationRequest {
 
 message StartDelegationResponse {
   Session session = 1;
-}
-
-message CreateDelegationHandoffRequest {
-  string session_id = 1 [(google.api.field_behavior) = REQUIRED];
-}
-
-message CreateDelegationHandoffResponse {
-  string handoff_url = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListSessionsRequest {

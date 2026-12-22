@@ -6,7 +6,6 @@ import {
 	createClient,
 } from "@connectrpc/connect";
 import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
-import { getEnv } from "@/lib/config/env";
 import {
 	connectBaseUrl,
 	DELEGATED_BATCH_TIMEOUT_MS,
@@ -14,29 +13,24 @@ import {
 } from "@/lib/connect/transport";
 
 const TIMEOUT_MS: Record<DelegatedUpstreamTimeout, number> = {
-	session: 10_000,
 	mutation: 15_000,
 	batch: DELEGATED_BATCH_TIMEOUT_MS,
-	file: 100_000,
 };
 
-export type DelegatedUpstreamTimeout =
-	| "session"
-	| "mutation"
-	| "batch"
-	| "file";
+export type DelegatedUpstreamTimeout = "mutation" | "batch";
 
-export interface DelegatedUpstreamRequest {
-	method: "GET" | "POST" | "PATCH" | "DELETE";
+export interface DelegatedCredentials {
+	identityToken: string;
+	sessionId: string;
+}
 
-	path: string;
-	timeout: DelegatedUpstreamTimeout;
-
-	credential?: string | null;
-	idempotencyKey?: string | null;
-
-	visitorIp?: string | null;
-	json?: unknown;
+export function delegatedUpstreamHeaders(
+	credentials: DelegatedCredentials,
+): Headers {
+	return new Headers({
+		Authorization: `Bearer ${credentials.identityToken}`,
+		"X-Delegation-Session": credentials.sessionId,
+	});
 }
 
 export interface DelegatedUpstreamResult {
@@ -68,117 +62,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export async function callDelegatedUpstream(
-	request: DelegatedUpstreamRequest,
-): Promise<DelegatedUpstreamResult> {
-	const url = `${getEnv().serverApiBase}${request.path}`;
-	const headers = new Headers({
-		"X-Requested-With": "XMLHttpRequest",
-	});
-	if (request.credential) {
-		headers.set("X-HK-Operation-Session", request.credential);
-	}
-	if (request.idempotencyKey) {
-		headers.set("Idempotency-Key", request.idempotencyKey);
-	}
-	if (request.json !== undefined) {
-		headers.set("Content-Type", "application/json");
-	}
-	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
-		"@/lib/api/origin-auth.server"
-	);
-	const attestation = await signOriginAuth({
-		method: request.method,
-		url,
-		visitorIp: request.visitorIp ?? undefined,
-	});
-	if (attestation) headers.set(ORIGIN_AUTH_HEADER, attestation);
-
-	let response: Response;
-	try {
-		response = await fetch(url, {
-			method: request.method,
-			headers,
-			body:
-				request.json === undefined ? undefined : JSON.stringify(request.json),
-			cache: "no-store",
-			redirect: "manual",
-			signal: AbortSignal.timeout(TIMEOUT_MS[request.timeout]),
-		});
-	} catch (error) {
-		throw new DelegatedUpstreamUnavailableError(error);
-	}
-
-	let payload: unknown = null;
-	try {
-		payload = await response.json();
-	} catch {
-		payload = null;
-	}
-	const envelope = isRecord(payload) ? payload : null;
-	const code =
-		envelope && typeof envelope.code === "number" ? envelope.code : null;
-	return {
-		ok: response.ok && code === 0,
-		status: response.status,
-		code,
-		data: envelope ? (envelope.data ?? null) : null,
-		traceId:
-			envelope && typeof envelope.traceId === "string"
-				? envelope.traceId
-				: null,
-	};
-}
-
-export interface DelegatedFileRequest {
-	method: "GET" | "PUT";
-
-	path: string;
-	timeout: DelegatedUpstreamTimeout;
-	credential: string;
-	visitorIp?: string | null;
-
-	body?: ArrayBuffer;
-}
-
-export async function callDelegatedFile(
-	request: DelegatedFileRequest,
-): Promise<Response> {
-	const url = `${connectBaseUrl(false)}${request.path}`;
-	const headers = new Headers({
-		"X-HK-Operation-Session": request.credential,
-	});
-	if (request.body !== undefined) {
-		headers.set("Content-Type", "application/octet-stream");
-		headers.set("Content-Length", String(request.body.byteLength));
-	}
-	const { signOriginAuth, ORIGIN_AUTH_HEADER } = await import(
-		"@/lib/api/origin-auth.server"
-	);
-	const attestation = await signOriginAuth({
-		method: request.method,
-		url,
-		visitorIp: request.visitorIp ?? undefined,
-	});
-	if (attestation) headers.set(ORIGIN_AUTH_HEADER, attestation);
-	try {
-		return await fetch(url, {
-			method: request.method,
-			headers,
-			body: request.body,
-			cache: "no-store",
-			redirect: "manual",
-			signal: AbortSignal.timeout(TIMEOUT_MS[request.timeout]),
-		});
-	} catch (error) {
-		throw new DelegatedUpstreamUnavailableError(error);
-	}
-}
-
 export interface DelegatedRpcRequest {
 	procedure: string;
 	timeout: DelegatedUpstreamTimeout;
-	credential: string;
+	credentials: DelegatedCredentials;
 	visitorIp?: string | null;
 	contentType: string;
 	protocolVersion: string | null;
@@ -202,39 +89,12 @@ export function clampTimeoutMs(
 	return Math.min(ceilingMs, Math.floor(clientTimeoutMs));
 }
 
-export async function assertDelegatedTarget(request: {
-	credential: string;
-	storeId: string;
-	visitorIp?: string | null;
-}): Promise<DelegatedUpstreamResult | null> {
-	const current = await callDelegatedUpstream({
-		method: "GET",
-		path: "/admin/delegated-operations/current",
-		timeout: "session",
-		credential: request.credential,
-		visitorIp: request.visitorIp,
-	});
-	if (!current.ok) return current;
-	if (targetStoreIdOf(current.data) !== request.storeId) {
-		return {
-			ok: false,
-			status: 403,
-			code: 9262,
-			data: null,
-			traceId: current.traceId,
-		};
-	}
-	return null;
-}
-
 export async function callDelegatedRpc(
 	request: DelegatedRpcRequest,
 ): Promise<Response> {
 	const url = `${connectBaseUrl(false)}${request.procedure}`;
-	const headers = new Headers({
-		"X-HK-Operation-Session": request.credential,
-		"Content-Type": request.contentType,
-	});
+	const headers = delegatedUpstreamHeaders(request.credentials);
+	headers.set("Content-Type", request.contentType);
 	if (request.protocolVersion !== null) {
 		headers.set("Connect-Protocol-Version", request.protocolVersion);
 	}
@@ -283,12 +143,6 @@ export function delegatedJson(
 	);
 }
 
-export function targetStoreIdOf(data: unknown): string | null {
-	if (!isRecord(data) || !isRecord(data.target)) return null;
-	const storeId = data.target.storeId;
-	return typeof storeId === "string" && storeId !== "" ? storeId : null;
-}
-
 export async function callDelegatedConnect<
 	S extends DescService = typeof SocialAppService,
 >(request: {
@@ -299,27 +153,18 @@ export async function callDelegatedConnect<
 		options: { headers: Headers; timeoutMs: number },
 	) => Promise<unknown>;
 	timeout: DelegatedUpstreamTimeout;
-	credential: string;
-
-	storeId?: string;
+	credentials: DelegatedCredentials;
 	visitorIp?: string | null;
 }): Promise<DelegatedUpstreamResult> {
-	if (request.storeId !== undefined) {
-		const mismatch = await assertDelegatedTarget({
-			credential: request.credential,
-			storeId: request.storeId,
-			visitorIp: request.visitorIp,
-		});
-		if (mismatch) return mismatch;
-	}
 	const client = createClient(
 		(request.service ?? SocialAppService) as S,
 		publicTransport({
 			locale: "zh-TW",
 			visitorIp: request.visitorIp ?? undefined,
+			noStore: true,
 		}),
 	);
-	const headers = new Headers({ "X-HK-Operation-Session": request.credential });
+	const headers = delegatedUpstreamHeaders(request.credentials);
 	try {
 		const data = await request.call(client, {
 			headers,
@@ -339,7 +184,7 @@ function connectFailure(
 ): { status: number; code: number } | null {
 	switch (error.code) {
 		case Code.Unauthenticated:
-			return { status: 401, code: 9271 };
+			return { status: 401, code: 401 };
 		case Code.PermissionDenied:
 			return { status: 403, code: 9262 };
 		case Code.NotFound:

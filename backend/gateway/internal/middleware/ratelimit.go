@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/gateway/internal/response"
-	"github.com/Will413028/hawkr/go-pkg/errors/bizcode"
 	pkglogger "github.com/Will413028/hawkr/go-pkg/logger"
 	"github.com/Will413028/hawkr/go-pkg/ratelimit"
 	"github.com/gin-gonic/gin"
@@ -133,7 +132,7 @@ func tieredRateLimiter(limiter *ratelimit.Limiter, policy RateLimitPolicy, block
 			limiter.Count(c.Request.Context(), authFailureKey(subject), policy.Window) >= int64(policy.AuthFailurePerWindow) {
 			logBlocked(c, blockLog, "auth_failures", subject)
 			response.SetRateLimitHeaders(c, policy.AuthFailurePerWindow, 0, policy.Window)
-			response.Err(c, http.StatusTooManyRequests, throttleBizCode(c), "too many authentication failures")
+			response.Err(c, http.StatusTooManyRequests, 429, "too many authentication failures")
 			c.Abort()
 			return
 		}
@@ -143,7 +142,7 @@ func tieredRateLimiter(limiter *ratelimit.Limiter, policy RateLimitPolicy, block
 		if !limiter.Allow(c.Request.Context(), key, limit, policy.Window) {
 			logBlocked(c, blockLog, "tier_"+tierNames[t], subject)
 			response.SetRateLimitHeaders(c, limit, 0, policy.Window)
-			response.Err(c, http.StatusTooManyRequests, throttleBizCode(c), "rate limit exceeded")
+			response.Err(c, http.StatusTooManyRequests, 429, "rate limit exceeded")
 			c.Abort()
 			return
 		}
@@ -154,13 +153,6 @@ func tieredRateLimiter(limiter *ratelimit.Limiter, policy RateLimitPolicy, block
 				policy.AuthFailurePerWindow, policy.Window)
 		}
 	}
-}
-
-func throttleBizCode(c *gin.Context) int32 {
-	if IsDelegatedRoute(c) {
-		return bizcode.DelegationRateLimited
-	}
-	return 429
 }
 
 func logBlocked(c *gin.Context, sampler *logSampler, reason, subject string) {

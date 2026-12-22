@@ -39,9 +39,6 @@ const (
 	// DelegationAdminServiceStartDelegationProcedure is the fully-qualified name of the
 	// DelegationAdminService's StartDelegation RPC.
 	DelegationAdminServiceStartDelegationProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/StartDelegation"
-	// DelegationAdminServiceCreateDelegationHandoffProcedure is the fully-qualified name of the
-	// DelegationAdminService's CreateDelegationHandoff RPC.
-	DelegationAdminServiceCreateDelegationHandoffProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/CreateDelegationHandoff"
 	// DelegationAdminServiceListSessionsProcedure is the fully-qualified name of the
 	// DelegationAdminService's ListSessions RPC.
 	DelegationAdminServiceListSessionsProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/ListSessions"
@@ -88,7 +85,6 @@ const (
 type DelegationAdminServiceClient interface {
 	PreflightDelegation(context.Context, *connect.Request[v1alpha1.PreflightDelegationRequest]) (*connect.Response[v1alpha1.PreflightDelegationResponse], error)
 	StartDelegation(context.Context, *connect.Request[v1alpha1.StartDelegationRequest]) (*connect.Response[v1alpha1.StartDelegationResponse], error)
-	CreateDelegationHandoff(context.Context, *connect.Request[v1alpha1.CreateDelegationHandoffRequest]) (*connect.Response[v1alpha1.CreateDelegationHandoffResponse], error)
 	ListSessions(context.Context, *connect.Request[v1alpha1.ListSessionsRequest]) (*connect.Response[v1alpha1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1alpha1.RevokeSessionRequest]) (*connect.Response[v1alpha1.RevokeSessionResponse], error)
 	GetSession(context.Context, *connect.Request[v1alpha1.GetSessionRequest]) (*connect.Response[v1alpha1.GetSessionResponse], error)
@@ -127,12 +123,6 @@ func NewDelegationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+DelegationAdminServiceStartDelegationProcedure,
 			connect.WithSchema(delegationAdminServiceMethods.ByName("StartDelegation")),
-			connect.WithClientOptions(opts...),
-		),
-		createDelegationHandoff: connect.NewClient[v1alpha1.CreateDelegationHandoffRequest, v1alpha1.CreateDelegationHandoffResponse](
-			httpClient,
-			baseURL+DelegationAdminServiceCreateDelegationHandoffProcedure,
-			connect.WithSchema(delegationAdminServiceMethods.ByName("CreateDelegationHandoff")),
 			connect.WithClientOptions(opts...),
 		),
 		listSessions: connect.NewClient[v1alpha1.ListSessionsRequest, v1alpha1.ListSessionsResponse](
@@ -229,7 +219,6 @@ func NewDelegationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 type delegationAdminServiceClient struct {
 	preflightDelegation      *connect.Client[v1alpha1.PreflightDelegationRequest, v1alpha1.PreflightDelegationResponse]
 	startDelegation          *connect.Client[v1alpha1.StartDelegationRequest, v1alpha1.StartDelegationResponse]
-	createDelegationHandoff  *connect.Client[v1alpha1.CreateDelegationHandoffRequest, v1alpha1.CreateDelegationHandoffResponse]
 	listSessions             *connect.Client[v1alpha1.ListSessionsRequest, v1alpha1.ListSessionsResponse]
 	revokeSession            *connect.Client[v1alpha1.RevokeSessionRequest, v1alpha1.RevokeSessionResponse]
 	getSession               *connect.Client[v1alpha1.GetSessionRequest, v1alpha1.GetSessionResponse]
@@ -254,12 +243,6 @@ func (c *delegationAdminServiceClient) PreflightDelegation(ctx context.Context, 
 // StartDelegation calls hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation.
 func (c *delegationAdminServiceClient) StartDelegation(ctx context.Context, req *connect.Request[v1alpha1.StartDelegationRequest]) (*connect.Response[v1alpha1.StartDelegationResponse], error) {
 	return c.startDelegation.CallUnary(ctx, req)
-}
-
-// CreateDelegationHandoff calls
-// hawkr.admin.delegation.v1alpha1.DelegationAdminService.CreateDelegationHandoff.
-func (c *delegationAdminServiceClient) CreateDelegationHandoff(ctx context.Context, req *connect.Request[v1alpha1.CreateDelegationHandoffRequest]) (*connect.Response[v1alpha1.CreateDelegationHandoffResponse], error) {
-	return c.createDelegationHandoff.CallUnary(ctx, req)
 }
 
 // ListSessions calls hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions.
@@ -337,7 +320,6 @@ func (c *delegationAdminServiceClient) ListAuthorizationHistory(ctx context.Cont
 type DelegationAdminServiceHandler interface {
 	PreflightDelegation(context.Context, *connect.Request[v1alpha1.PreflightDelegationRequest]) (*connect.Response[v1alpha1.PreflightDelegationResponse], error)
 	StartDelegation(context.Context, *connect.Request[v1alpha1.StartDelegationRequest]) (*connect.Response[v1alpha1.StartDelegationResponse], error)
-	CreateDelegationHandoff(context.Context, *connect.Request[v1alpha1.CreateDelegationHandoffRequest]) (*connect.Response[v1alpha1.CreateDelegationHandoffResponse], error)
 	ListSessions(context.Context, *connect.Request[v1alpha1.ListSessionsRequest]) (*connect.Response[v1alpha1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1alpha1.RevokeSessionRequest]) (*connect.Response[v1alpha1.RevokeSessionResponse], error)
 	GetSession(context.Context, *connect.Request[v1alpha1.GetSessionRequest]) (*connect.Response[v1alpha1.GetSessionResponse], error)
@@ -371,12 +353,6 @@ func NewDelegationAdminServiceHandler(svc DelegationAdminServiceHandler, opts ..
 		DelegationAdminServiceStartDelegationProcedure,
 		svc.StartDelegation,
 		connect.WithSchema(delegationAdminServiceMethods.ByName("StartDelegation")),
-		connect.WithHandlerOptions(opts...),
-	)
-	delegationAdminServiceCreateDelegationHandoffHandler := connect.NewUnaryHandler(
-		DelegationAdminServiceCreateDelegationHandoffProcedure,
-		svc.CreateDelegationHandoff,
-		connect.WithSchema(delegationAdminServiceMethods.ByName("CreateDelegationHandoff")),
 		connect.WithHandlerOptions(opts...),
 	)
 	delegationAdminServiceListSessionsHandler := connect.NewUnaryHandler(
@@ -472,8 +448,6 @@ func NewDelegationAdminServiceHandler(svc DelegationAdminServiceHandler, opts ..
 			delegationAdminServicePreflightDelegationHandler.ServeHTTP(w, r)
 		case DelegationAdminServiceStartDelegationProcedure:
 			delegationAdminServiceStartDelegationHandler.ServeHTTP(w, r)
-		case DelegationAdminServiceCreateDelegationHandoffProcedure:
-			delegationAdminServiceCreateDelegationHandoffHandler.ServeHTTP(w, r)
 		case DelegationAdminServiceListSessionsProcedure:
 			delegationAdminServiceListSessionsHandler.ServeHTTP(w, r)
 		case DelegationAdminServiceRevokeSessionProcedure:
@@ -515,10 +489,6 @@ func (UnimplementedDelegationAdminServiceHandler) PreflightDelegation(context.Co
 
 func (UnimplementedDelegationAdminServiceHandler) StartDelegation(context.Context, *connect.Request[v1alpha1.StartDelegationRequest]) (*connect.Response[v1alpha1.StartDelegationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation is not implemented"))
-}
-
-func (UnimplementedDelegationAdminServiceHandler) CreateDelegationHandoff(context.Context, *connect.Request[v1alpha1.CreateDelegationHandoffRequest]) (*connect.Response[v1alpha1.CreateDelegationHandoffResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.delegation.v1alpha1.DelegationAdminService.CreateDelegationHandoff is not implemented"))
 }
 
 func (UnimplementedDelegationAdminServiceHandler) ListSessions(context.Context, *connect.Request[v1alpha1.ListSessionsRequest]) (*connect.Response[v1alpha1.ListSessionsResponse], error) {

@@ -19,10 +19,9 @@ export async function POST(
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
 	return forwardDelegatedConnect(request, () => {
-		const pathStoreId = numericSegment(storeId);
+		numericSegment(storeId);
 		const pathPostId = postIdSegment(postId);
 		return {
-			storeId: pathStoreId,
 			method: "POST",
 			timeout: "mutation",
 			build: (input) => {

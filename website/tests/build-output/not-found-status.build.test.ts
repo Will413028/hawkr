@@ -11,6 +11,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 let upstream: http.Server;
 let site: ChildProcess;
 let base = "";
+let workspaceBase = "";
 
 function listen(server: http.Server): Promise<number> {
 	return new Promise((resolve) =>
@@ -43,6 +44,7 @@ before(async () => {
 	const port = await listen(probe);
 	await new Promise((resolve) => probe.close(resolve));
 	base = `http://127.0.0.1:${port}`;
+	workspaceBase = `http://localhost:${port}`;
 	const apiBase = `http://127.0.0.1:${upstreamPort}/api/v1`;
 	site = spawn(
 		process.execPath,
@@ -52,6 +54,7 @@ before(async () => {
 			env: hermeticEnv({
 				API_BASE_URL: apiBase,
 				NEXT_PUBLIC_API_BASE_URL: apiBase,
+				WORKSPACE_ORIGIN: workspaceBase,
 			}) as NodeJS.ProcessEnv,
 			stdio: "ignore",
 		},
@@ -72,8 +75,8 @@ after(async () => {
 	await new Promise((resolve) => upstream?.close(resolve));
 });
 
-async function statusOf(path: string): Promise<number> {
-	const res = await fetch(`${base}${path}`, { redirect: "manual" });
+async function statusOf(path: string, origin = base): Promise<number> {
+	const res = await fetch(`${origin}${path}`, { redirect: "manual" });
 	await res.arrayBuffer();
 	return res.status;
 }
@@ -83,9 +86,18 @@ test("an unknown product id answers 404", async () => {
 	assert.equal(await statusOf("/products/doesnotexist"), 404);
 });
 
-test("an invalid delegated storeId answers 404 on every page under it", async () => {
-	assert.equal(await statusOf("/adm/abc/orders"), 404);
-	assert.equal(await statusOf("/adm/99999999999999999999/orders"), 404);
+test("an invalid delegated session id answers 404 on every page under it", async () => {
+	assert.equal(await statusOf("/adm/a%20b/orders", workspaceBase), 404);
+	assert.equal(
+		await statusOf(`/adm/${"a".repeat(65)}/orders`, workspaceBase),
+		404,
+	);
+});
+
+test("the public host serves no delegated workspace and the workspace host serves nothing else", async () => {
+	assert.equal(await statusOf("/adm/unavailable"), 404);
+	assert.equal(await statusOf("/adm/unavailable", workspaceBase), 200);
+	assert.equal(await statusOf("/faq", workspaceBase), 404);
 });
 
 test("a known page still answers 200 with the header in the document", async () => {

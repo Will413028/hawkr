@@ -18,9 +18,6 @@ func TestTracingRedactsSecureUploadToken(t *testing.T) {
 		"/api/files/secure_uploads//" + token + "/chunks/0",
 		"/api//files/secure_uploads/" + token,
 		"/api/files/delegated/secure_uploads/" + token + "/chunks/0",
-		"/api/files/delegated/secure_uploads/" + token + "/chunks/0?x=1",
-		"/api/files/delegated/secure_uploads/" + token,
-		"/api/files/delegated/secure_uploads//" + token + "/chunks/0",
 	} {
 		rec := tracetest.NewSpanRecorder()
 		tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
@@ -52,14 +49,11 @@ func TestTracingRedactsSecureUploadToken(t *testing.T) {
 
 func TestRedactedTokenPathKeepsTheRoute(t *testing.T) {
 	for in, want := range map[string]string{
-		"/api/files/secure_uploads/T/chunks/0":                 "/api/files/secure_uploads/{token}/chunks/0",
-		"/api/files/secure_uploads/T":                          "/api/files/secure_uploads/{token}",
-		"/api/files/delegated/secure_uploads/T/chunks/12":      "/api/files/delegated/secure_uploads/{token}/chunks/12",
-		"/api/files/delegated/secure_uploads/T":                "/api/files/delegated/secure_uploads/{token}",
-		"/api/files/delegated/secure_uploads/T/chunks/0/extra": "/api/files/delegated/secure_uploads/{redacted}",
-		"/api/files/secure_uploads/T/other":                    "/api/files/secure_uploads/{redacted}",
-		"/api//files/delegated/secure_uploads/T":               "/api/files/{redacted}",
-		"/api/files/delegated/secure_uploads//T/chunks/0":      "/api/files/delegated/secure_uploads/{redacted}",
+		"/api/files/secure_uploads/T/chunks/0":       "/api/files/secure_uploads/{token}/chunks/0",
+		"/api/files/secure_uploads/T":                "/api/files/secure_uploads/{token}",
+		"/api/files/secure_uploads/T/chunks/0/extra": "/api/files/secure_uploads/{redacted}",
+		"/api/files/secure_uploads/T/other":          "/api/files/secure_uploads/{redacted}",
+		"/api/files/delegated/secure_uploads/T":      "/api/files/{redacted}",
 	} {
 		if got, ok := redactedTokenPath(in); !ok || got != want {
 			t.Errorf("redactedTokenPath(%q) = %q, %v，預期 %q", in, got, ok, want)

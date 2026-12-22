@@ -20,7 +20,7 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (identity.Authenticated, error)
 }
 
-func withSession(auth Authenticator, log *slog.Logger, delegable rpc.Delegable, next http.Handler) http.Handler {
+func withSession(auth Authenticator, log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, source := rpc.Credential(r)
 		if token == "" {
@@ -50,7 +50,7 @@ func withSession(auth Authenticator, log *slog.Logger, delegable rpc.Delegable, 
 			ctx = rpc.WithSession(ctx, rpc.Session{ID: a.Session.ID, Client: a.Session.Client, Source: source})
 		}
 		if a.SuspendedAt != nil {
-			switch suspendedAccess(r, delegable) {
+			switch suspendedAccess(r) {
 			case accessGuest:
 				next.ServeHTTP(w, r)
 				return
@@ -73,7 +73,7 @@ const (
 	accessDenied
 )
 
-func suspendedAccess(r *http.Request, delegable rpc.Delegable) suspendedAccessKind {
+func suspendedAccess(r *http.Request) suspendedAccessKind {
 	audience, connectPath := rpc.AudienceOf(r.URL.Path)
 	if !connectPath {
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !asksForUpgrade(r) {
@@ -85,9 +85,6 @@ func suspendedAccess(r *http.Request, delegable rpc.Delegable) suspendedAccessKi
 	case rpc.AudiencePublic:
 		return accessGuest
 	case rpc.AudienceApp:
-		if delegable.Delegated(r) {
-			return accessGuest
-		}
 		if effectOf(r.URL.Path) == EffectWrite {
 			return accessDenied
 		}

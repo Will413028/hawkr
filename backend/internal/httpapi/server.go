@@ -302,14 +302,9 @@ func fileRoutes(deps Deps) []fileRoute {
 	routes := sellerFileRoutes(deps)
 	if deps.Media != nil {
 		secure := httpmedia.NewSecureUploads(deps.Media, deps.Logger)
-		if deps.Delegation != nil {
-			secure.WithDelegation(deps.Delegation)
-		}
 		routes = append(routes,
 			fileRoute{pattern: httpmedia.ChunkRoute, handler: secure.Chunk()},
-			fileRoute{pattern: httpmedia.DelegatedChunkRoute, handler: secure.DelegatedChunk()},
-			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview()},
-			fileRoute{pattern: httpmedia.DelegatedPreviewRoute, handler: secure.DelegatedPreview()})
+			fileRoute{pattern: httpmedia.PreviewRoute, handler: secure.Preview()})
 	}
 	return routes
 }
@@ -386,7 +381,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	}
 	var h http.Handler = mux
 	h = withSubject(deps.OriginAuth, deps.ClientIP, deps.Now, h)
-	h = withSession(deps.Identity, deps.Logger, rpc.NewDelegable(delegableProcedures()...), h)
+	h = withSession(deps.Identity, deps.Logger, h)
 	h = withCookieCSRF(cookieCSRFOrigins(deps.WebOrigin, deps.Origins), h)
 	h = csrf.Handler(h)
 	h = withPaymentWebhook(deps.Payment, deps.Logger, h)
@@ -509,7 +504,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminmoderationconnect.NewModerationAdminServiceHandler(httpmoderation.NewAdmin(deps.Moderation, httpmoderation.EvidenceOwners{
 		Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM,
 	}), opts...))
-	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.Idempotency, deps.WebOrigin), opts...))
+	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.Idempotency), opts...))
 	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, deps.Seller), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
 	socialAdmin, err := httpsocial.NewAdmin(deps.Social, deps.Moderation, deps.Images)
@@ -710,23 +705,18 @@ func restoreURL(next http.Handler) http.Handler {
 	})
 }
 
-const (
-	secureUploadsPrefix          = "/api/files/secure_uploads/"
-	delegatedSecureUploadsPrefix = "/api/files/delegated/secure_uploads/"
-)
+const secureUploadsPrefix = "/api/files/secure_uploads/"
 
 func redactedTokenPath(path string) (string, bool) {
 	if !strings.Contains(path, "secure_uploads") {
 		return "", false
 	}
-	for _, prefix := range []string{secureUploadsPrefix, delegatedSecureUploadsPrefix} {
-		if rest, ok := strings.CutPrefix(path, prefix); ok {
-			_, tail, _ := strings.Cut(rest, "/")
-			if idx, isChunk := strings.CutPrefix(tail, "chunks/"); tail == "" || isChunk && idx != "" && !strings.Contains(idx, "/") {
-				return prefix + "{token}" + strings.TrimSuffix("/"+tail, "/"), true
-			}
-			return prefix + "{redacted}", true
+	if rest, ok := strings.CutPrefix(path, secureUploadsPrefix); ok {
+		_, tail, _ := strings.Cut(rest, "/")
+		if idx, isChunk := strings.CutPrefix(tail, "chunks/"); tail == "" || isChunk && idx != "" && !strings.Contains(idx, "/") {
+			return secureUploadsPrefix + "{token}" + strings.TrimSuffix("/"+tail, "/"), true
 		}
+		return secureUploadsPrefix + "{redacted}", true
 	}
 	return "/api/files/{redacted}", true
 }

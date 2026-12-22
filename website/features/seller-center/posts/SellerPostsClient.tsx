@@ -175,7 +175,7 @@ export default function SellerPostsClient() {
 		(isSuspended || (marketing !== undefined && !marketing.active));
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
 	const composeHref = delegated
-		? `/adm/${encodeURIComponent(scope.ownerStoreId ?? "")}/posts/new`
+		? `${scope.workspaceBase}/posts/new`
 		: "/seller-center/posts/new";
 	const [deleteError, setDeleteError] = React.useState<string | null>(null);
 	const [publishError, setPublishError] = React.useState<string | null>(null);

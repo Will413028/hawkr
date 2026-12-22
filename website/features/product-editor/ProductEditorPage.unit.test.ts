@@ -117,6 +117,7 @@ function sellerScope(
 		},
 		canRead: () => true,
 		ownerStoreId: null,
+		workspaceBase: null,
 		ownerStoreName: null,
 		delegatedCommands: null,
 		hasCapability: (c: string) => capabilities.includes(c),
@@ -603,6 +604,7 @@ describe("product editor AI image enhance", () => {
 	it("is hidden in the delegated scope, which does not forward the image AI service", async () => {
 		const scope = createDelegatedScope({
 			storeId: "4",
+			sessionId: "4",
 			bundle: {
 				repos: {
 					media: { uploadImageFile: mocks.upload },
@@ -622,18 +624,23 @@ describe("product editor AI image enhance", () => {
 });
 
 describe("product editor in the delegated scope", () => {
+	beforeEach(() => {
+		window.history.pushState(null, "", "/adm/4/products");
+	});
+
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		window.history.pushState(null, "", "/");
 	});
 
 	it("reads and writes through the delegated Connect forwarder, never the seller transport", async () => {
-		const calls: { url: string; storeId: string | null }[] = [];
+		const calls: { url: string; sessionId: string | null }[] = [];
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 				calls.push({
 					url: String(input instanceof Request ? input.url : input),
-					storeId: new Headers(init?.headers).get("x-page-store-id"),
+					sessionId: new Headers(init?.headers).get("x-page-session-id"),
 				});
 				return new Response("{}", {
 					status: 200,
@@ -643,6 +650,7 @@ describe("product editor in the delegated scope", () => {
 		);
 		const scope = createDelegatedScope({
 			storeId: "4",
+			sessionId: "4",
 			bundle: {
 				repos: { media: { uploadImageFile: mocks.upload } },
 			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
@@ -656,20 +664,20 @@ describe("product editor in the delegated scope", () => {
 		expect(first?.url).toBe(
 			"/adm/api/connect/hawkr.catalog.v1alpha1.SellerCatalogAppService/GetMyProduct",
 		);
-		expect(first?.storeId).toBe("4");
+		expect(first?.sessionId).toBe("4");
 		expect(calls.every((c) => c.url.startsWith("/adm/api/connect/"))).toBe(
 			true,
 		);
 	});
 	it("renders the create form when the delegated store read returns the store currency", async () => {
-		const calls: { url: string; storeId: string | null }[] = [];
+		const calls: { url: string; sessionId: string | null }[] = [];
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 				const url = String(input instanceof Request ? input.url : input);
 				calls.push({
 					url,
-					storeId: new Headers(init?.headers).get("x-page-store-id"),
+					sessionId: new Headers(init?.headers).get("x-page-session-id"),
 				});
 				return new Response(
 					url.endsWith("SellerAppService/GetMyStore")
@@ -682,6 +690,7 @@ describe("product editor in the delegated scope", () => {
 		const bundle = createDelegatedRepos("4");
 		const scope = createDelegatedScope({
 			storeId: "4",
+			sessionId: "4",
 			bundle: {
 				...bundle,
 				repos: { ...bundle.repos, media: { uploadImageFile: mocks.upload } },
@@ -699,6 +708,6 @@ describe("product editor in the delegated scope", () => {
 		expect(read?.url).toBe(
 			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
 		);
-		expect(read?.storeId).toBe("4");
+		expect(read?.sessionId).toBe("4");
 	});
 });

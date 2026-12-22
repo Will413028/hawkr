@@ -13,17 +13,15 @@ import (
 
 const specPath = "../../../api/openapi/openapi.yaml"
 
-const maxRESTOperations = 38
+const maxRESTOperations = 35
 
 const (
-	notAnnotatedDelegated = "代行營運的 handler 沒有 swag 註解"
 	notAnnotated          = "handler 沒有 swag 註解"
 	swagSkippedAnnotation = "swag 註解後面接的是 type 宣告，swag 沒有收錄"
 	localDevTool          = "本機開發工具（APP_ENV=local／dev 才註冊），不屬於對外 API"
 )
 
 var routesNotInSpec = map[string]string{
-	"GET /api/v1/admin/delegated-operations/current/summary": notAnnotatedDelegated,
 	"GET /docs/{}":     localDevTool,
 	"POST /docs/login": localDevTool,
 }

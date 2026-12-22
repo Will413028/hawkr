@@ -1,7 +1,7 @@
-import { getEnv } from "@/lib/config/env";
+import { workspaceOrigin } from "@/lib/config/workspace-host";
 
 const RESERVED_EXACT = new Set([
-	"x-hk-operation-session",
+	"x-delegation-session",
 	"x-hk-origin-auth",
 	"x-account-id",
 	"x-account-type",
@@ -23,12 +23,12 @@ const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
 export type DelegatedRejectionCode =
 	| "CSRF_REJECTED"
 	| "RESERVED_HEADER"
-	| "CREDENTIAL_MISSING"
+	| "IDENTITY_MISSING"
 	| "INVALID_PATH_PARAM"
 	| "INVALID_QUERY"
 	| "INVALID_BODY"
 	| "INVALID_IDEMPOTENCY_KEY"
-	| "TARGET_MISMATCH";
+	| "HOST_REJECTED";
 
 export class DelegatedRequestRejectedError extends Error {
 	readonly code: DelegatedRejectionCode;
@@ -74,7 +74,7 @@ export function assertSameOriginMutation(request: Request): void {
 	}
 	const origin = request.headers.get("origin");
 	if (!origin) throw new DelegatedRequestRejectedError("CSRF_REJECTED", 403);
-	if (origin !== getEnv().webOrigin && !isLocalDevelopmentOrigin(origin)) {
+	if (origin !== workspaceOrigin() && !isLocalDevelopmentOrigin(origin)) {
 		throw new DelegatedRequestRejectedError("CSRF_REJECTED", 403);
 	}
 }

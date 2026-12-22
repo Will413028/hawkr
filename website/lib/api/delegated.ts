@@ -3,6 +3,10 @@ import {
 	type ApiEnvelope,
 	type AuthedFetchOptions,
 } from "./client";
+import {
+	DELEGATED_SESSION_HEADER,
+	pageSessionId,
+} from "./delegated-session-id";
 import { parseJsonSafe } from "./json";
 
 export const DELEGATED_BFF_PREFIX = "/adm/api";
@@ -72,7 +76,7 @@ export async function delegatedFetch<T = unknown>(
 ): Promise<ApiEnvelope<T>> {
 	if (typeof window === "undefined") {
 		throw new Error(
-			"delegatedFetch 只能在瀏覽器使用：代行憑證是 Path=/adm 的 httpOnly cookie，伺服器側沒有它",
+			"delegatedFetch 只能在瀏覽器使用：代行工作階段取自分頁網址",
 		);
 	}
 	const method = (opts.method ?? "GET").toUpperCase();
@@ -86,6 +90,8 @@ export async function delegatedFetch<T = unknown>(
 		body = JSON.stringify(opts.json);
 	}
 	if (UNSAFE.has(method)) headers.set("X-Requested-With", "XMLHttpRequest");
+	const sessionId = pageSessionId();
+	if (sessionId) headers.set(DELEGATED_SESSION_HEADER, sessionId);
 	if (opts.idempotencyKey) headers.set("Idempotency-Key", opts.idempotencyKey);
 
 	const url = appendQuery(
@@ -110,12 +116,7 @@ export async function delegatedFetch<T = unknown>(
 		res.type === "opaqueredirect" ||
 		(res.status >= 300 && res.status < 400)
 	) {
-		throw new ApiClientError(
-			`代行 BFF 被導向（HTTP ${res.status}）：/adm/api 應該排除在 middleware matcher 之外`,
-			res.status,
-			undefined,
-			null,
-		);
+		throw new ApiClientError("請重新登入", 401, undefined, null);
 	}
 
 	const parsed = await parseEnvelope<T>(res);

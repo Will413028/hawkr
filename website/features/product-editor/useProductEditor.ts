@@ -304,7 +304,7 @@ export function useProductEditor({
 				} catch (err) {
 					if (productId === undefined) {
 						router.replace(
-							productRoutes(scope.ownerStoreId).editHref(created.id),
+							productRoutes(scope.workspaceBase).editHref(created.id),
 						);
 						return false;
 					}

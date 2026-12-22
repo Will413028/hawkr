@@ -26,11 +26,13 @@ describe("product list filter", () => {
 		});
 	});
 
-	it("links to the owner or delegated editor routes by the scope's store", () => {
+	it("links to the owner or delegated editor routes by the scope's workspace", () => {
 		expect(productRoutes(null).editHref("p1")).toBe(
 			"/seller-center/products/p1/edit",
 		);
-		expect(productRoutes("42").newHref).toBe("/adm/42/products/new");
-		expect(productRoutes("42").editHref("p1")).toBe("/adm/42/products/p1/edit");
+		expect(productRoutes("/adm/42").newHref).toBe("/adm/42/products/new");
+		expect(productRoutes("/adm/42").editHref("p1")).toBe(
+			"/adm/42/products/p1/edit",
+		);
 	});
 });

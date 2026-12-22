@@ -41,7 +41,7 @@ func TestEverySessionEndPathSendsExactlyOneSummary(t *testing.T) {
 		trigger func(t *testing.T, f *fixture, s issuedSession, admin, governor int64)
 	}{
 		{"operator ends", EndedByOperator, func(t *testing.T, f *fixture, s issuedSession, _, _ int64) {
-			if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+			if err := f.end(ctx, s); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -106,7 +106,7 @@ func TestEverySessionEndPathSendsExactlyOneSummary(t *testing.T) {
 				t.Fatalf("儲存的結束原因 = %q，要 %q", got, p.want)
 			}
 
-			if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+			if err := f.end(ctx, s); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.m.EndDelegationsOfAdmin(ctx, admin); err != nil {
@@ -139,7 +139,7 @@ func TestRevokingAnEndedSessionKeepsTheEarlierEndAndSendsNothingMore(t *testing.
 	governor := f.delegationAdmin(t, "governor@hawkr.example", true)
 	f.grant(t, admin, testStore)
 	s := f.start(t, startInput(admin, testStore, "ik-1"))
-	if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+	if err := f.end(ctx, s); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(time.Minute)
@@ -166,7 +166,7 @@ func TestSweepLeavesLiveSessionsAlone(t *testing.T) {
 	if n, err := f.m.SweepExpiredDelegations(ctx); err != nil || n != 0 || len(*ended) != 0 {
 		t.Fatalf("進行中的 session 不被掃：%d, %v, %+v", n, err, *ended)
 	}
-	if got, _ := f.m.ResolveDelegation(ctx, s.Credential, false); got.Status != DelegationActive {
+	if got, _ := f.resolve(ctx, s, false); got.Status != DelegationActive {
 		t.Fatalf("= %+v", got)
 	}
 }
@@ -185,7 +185,7 @@ func TestSummaryCountsChangesAndRevealsOfTheSession(t *testing.T) {
 		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
 	})
 	f.failed(t, s.Session, operationInput(s.Session.ID, "ik-failed"))
-	if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+	if err := f.end(ctx, s); err != nil {
 		t.Fatal(err)
 	}
 	if len(*ended) != 1 {
@@ -227,7 +227,7 @@ func TestAdminOperationCountAndDefaultListExcludeSucceededReads(t *testing.T) {
 		t.Fatalf("指定讀取動作時列出全部讀取：%+v, %v", page, err)
 	}
 	ended := f.collectEnded()
-	if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+	if err := f.end(ctx, s); err != nil {
 		t.Fatal(err)
 	}
 	if e := (*ended)[0]; e.ReadCount != 3 || e.ChangeCount != 1 {
@@ -250,7 +250,7 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
 	})
 	f.succeeded(t, operationInput(theirs.Session.ID, "ik-b"))
-	if err := f.m.EndDelegation(ctx, mine.Credential); err != nil {
+	if err := f.end(ctx, mine); err != nil {
 		t.Fatal(err)
 	}
 
@@ -298,7 +298,7 @@ func TestStoreActivityPagesWithTokensNewestFirst(t *testing.T) {
 		ids = append(ids, s.Session.ID)
 		f.succeeded(t, operationInput(s.Session.ID, "ia-"+string(rune('a'+i))))
 		f.now = f.now.Add(time.Minute)
-		if err := f.m.EndDelegation(ctx, s.Credential); err != nil {
+		if err := f.end(ctx, s); err != nil {
 			t.Fatal(err)
 		}
 		f.now = f.now.Add(time.Minute)

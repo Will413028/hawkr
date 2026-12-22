@@ -12,17 +12,6 @@ export function formatClockTime(ts: Timestamp | undefined): string {
 	return formatDateTime(timestampDate(ts));
 }
 
-export function auditConfirmationText(
-	counts: {
-		operationCount: number;
-	},
-	failedCount: number | null,
-): string {
-	if (counts.operationCount > 0) return "所有結果均已確認";
-	if (failedCount === null) return "正在確認稽核紀錄";
-	return failedCount > 0 ? "所有結果均已確認" : "本次沒有任何操作紀錄";
-}
-
 export function sessionEndText(
 	endTime: Timestamp | undefined,
 	status: DelegationStatus,

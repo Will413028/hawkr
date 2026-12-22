@@ -33,7 +33,7 @@ export function sectionsSentence(sections: ReadonlyArray<string>): string {
 }
 
 export default function DelegatedDashboardPage() {
-	const { summary, state, hasCapability } = useDelegatedSession();
+	const { summary, state, hasCapability, sessionId } = useDelegatedSession();
 	const ut = useUiText();
 	const statusLabel = (status: ProductStatus) =>
 		optionalText(ut, catalogProductStatus(status)) ?? "";
@@ -41,7 +41,7 @@ export default function DelegatedDashboardPage() {
 	const ready = canRenderDelegatedWorkspace(state) && Boolean(summary);
 	const canReadProducts = ready && hasCapability("products.read");
 	const canReadPosts = ready && hasCapability("posts.read");
-	const base = `/adm/${encodeURIComponent(storeId)}`;
+	const base = `/adm/${encodeURIComponent(sessionId)}`;
 
 	const productsAll = useMyProductCount(undefined, {
 		enabled: canReadProducts,

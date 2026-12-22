@@ -140,7 +140,7 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	})
 
 	f.now = f.now.Add(45 * time.Minute)
-	if s, _ := f.m.ResolveDelegation(ctx, sc.session.Credential, false); s.Status != model.DelegationExpired {
+	if s, _ := f.resolve(ctx, sc.session, false); s.Status != model.DelegationExpired {
 		t.Fatalf("session 已到期：%+v", s)
 	}
 	f.publishDue(t, sched)
@@ -273,7 +273,7 @@ func TestTriggersCancelSchedulesIncludingEndedSessions(t *testing.T) {
 			_, theirPending := f.scheduledPost(t, theirs.storeID, theirs.session.Session.ID, 2*time.Hour)
 
 			f.now = f.now.Add(40 * time.Minute)
-			if s, _ := f.m.ResolveDelegation(context.Background(), mine.session.Credential, false); s.Status != model.DelegationExpired {
+			if s, _ := f.resolve(context.Background(), mine.session, false); s.Status != model.DelegationExpired {
 				t.Fatalf("要在 session 已結束時觸發：%+v", s)
 			}
 			c.fire(t, f, mine, governor)
@@ -307,7 +307,7 @@ func TestSignOutEndsTheSessionAndTheScheduleStillPublishes(t *testing.T) {
 	if err := f.m.EndDelegationsOfAdmin(ctx, sc.admin); err != nil {
 		t.Fatal(err)
 	}
-	got, err := f.m.ResolveDelegation(ctx, sc.session.Credential, false)
+	got, err := f.resolve(ctx, sc.session, false)
 	if err != nil || got.Status != model.DelegationExpired || got.RevokedAt != nil {
 		t.Fatalf("登出之後 credential 已失效（到期），不是撤銷：%+v, %v", got, err)
 	}

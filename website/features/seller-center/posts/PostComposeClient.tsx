@@ -107,7 +107,7 @@ export default function PostComposeClient({
 
 	const { data: seller } = useSellerSelf();
 	const postsHref = delegated
-		? `/adm/${encodeURIComponent(scope.ownerStoreId ?? "")}/posts`
+		? `${scope.workspaceBase}/posts`
 		: "/seller-center/posts";
 	const myProducts = useMyProducts(ACTIVE_PRODUCTS, {
 		pageSize: PRODUCT_PICKER_SIZE,

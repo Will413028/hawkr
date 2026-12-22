@@ -1020,24 +1020,6 @@
 	font-weight: 600;
 }
 
-.adm-audit-safety {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	margin-top: 14px;
-	padding: 14px 16px;
-	border-radius: var(--admin-radius-card);
-	background: var(--admin-success-soft);
-	color: var(--admin-success);
-	font-size: 14px;
-	font-weight: 600;
-}
-
-.adm-audit-safety--breached {
-	background: var(--admin-danger-soft);
-	color: var(--admin-danger);
-}
-
 .adm-audit-revocation {
 	display: flex;
 	gap: 10px;

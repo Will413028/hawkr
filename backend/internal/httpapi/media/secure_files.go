@@ -12,23 +12,16 @@ import (
 	"strings"
 	"time"
 
-	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 const (
 	ChunkRoute = "PUT /api/files/secure_uploads/{token}/chunks/{index}"
 
-	DelegatedChunkRoute = "PUT /api/files/delegated/secure_uploads/{token}/chunks/{index}"
-
 	PreviewRoute = "GET /api/files/secure_uploads/{token}"
-
-	DelegatedPreviewRoute = "GET /api/files/delegated/secure_uploads/{token}"
 
 	NextIndexHeader = "Hawkr-Next-Index"
 
@@ -46,12 +39,6 @@ type SecureUploads struct {
 	m           SecureFiles
 	log         *slog.Logger
 	readTimeout time.Duration
-	sessions    DelegationAccess
-}
-
-type DelegationAccess interface {
-	httpdelegation.Sessions
-	DelegationReader
 }
 
 func NewSecureUploads(m SecureFiles, log *slog.Logger) *SecureUploads {
@@ -61,86 +48,35 @@ func NewSecureUploads(m SecureFiles, log *slog.Logger) *SecureUploads {
 	return &SecureUploads{m: m, log: log, readTimeout: ChunkReadTimeout}
 }
 
-func (h *SecureUploads) WithDelegation(sessions DelegationAccess) *SecureUploads {
-	h.sessions = sessions
-	return h
-}
-
 func (h *SecureUploads) Chunk() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.chunk(w, r, h.uploader) })
-}
-
-func (h *SecureUploads) DelegatedChunk() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.chunk(w, r, h.delegatedUploader) })
+	return http.HandlerFunc(h.chunk)
 }
 
 func (h *SecureUploads) Preview() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.preview(w, r, h.uploader) })
+	return http.HandlerFunc(h.preview)
 }
-
-func (h *SecureUploads) DelegatedPreview() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.preview(w, r, h.delegatedUploader) })
-}
-
-type authenticate func(w http.ResponseWriter, r *http.Request) (u media.Uploader, touch func(), ok bool)
 
 func sensitiveHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 }
 
-func (h *SecureUploads) uploader(w http.ResponseWriter, r *http.Request) (media.Uploader, func(), bool) {
+func (h *SecureUploads) uploader(w http.ResponseWriter, r *http.Request) (media.Uploader, bool) {
 	sensitiveHeaders(w)
 	p, ok := rpc.PrincipalFrom(r.Context())
 	switch {
 	case !ok:
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-		return media.Uploader{}, nil, false
+		return media.Uploader{}, false
 	case p.Kind != identity.PrincipalAccount:
 		http.Error(w, "forbidden", http.StatusForbidden)
-		return media.Uploader{}, nil, false
+		return media.Uploader{}, false
 	}
-	return media.Uploader{ID: p.ID}, nil, true
+	return media.Uploader{ID: p.ID}, true
 }
 
-func (h *SecureUploads) delegatedUploader(w http.ResponseWriter, r *http.Request) (media.Uploader, func(), bool) {
-	sensitiveHeaders(w)
-	if h.sessions == nil {
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return media.Uploader{}, nil, false
-	}
-	c, err := httpdelegation.Authorize(r.Context(), h.sessions, h.log, r.Pattern, delegatedUploadMethod, r.Header)
-	var u media.Uploader
-	if err == nil {
-		err = h.sessions.DelegatedRead(r.Context(), c, "", func(_ context.Context, st seller.Store) error {
-			u = media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}
-			return nil
-		})
-	}
-	if err == nil {
-		touch := func() { httpdelegation.Touch(r.Context(), h.sessions, h.log, c.Session.ID) }
-		return u, touch, true
-	}
-	switch apperr.KindOf(err) {
-	case apperr.KindUnauthenticated:
-		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-	case apperr.KindPermissionDenied, apperr.KindFailedPrecondition:
-		http.Error(w, "forbidden", http.StatusForbidden)
-	case apperr.KindNotFound, apperr.KindInternal, apperr.KindInvalidInput, apperr.KindVersionConflict, apperr.KindAlreadyExists,
-		apperr.KindUnavailable, apperr.KindResourceExhausted:
-		h.log.ErrorContext(r.Context(), "media：代行上傳驗證代行 session 失敗", "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-	default:
-		h.log.ErrorContext(r.Context(), "media：代行上傳驗證代行 session 失敗", "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-	}
-	return media.Uploader{}, nil, false
-}
-
-var delegatedUploadMethod = DelegatedDeclaration.Methods[mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure]
-
-func (h *SecureUploads) chunk(w http.ResponseWriter, r *http.Request, who authenticate) {
-	u, touch, ok := who(w, r)
+func (h *SecureUploads) chunk(w http.ResponseWriter, r *http.Request) {
+	u, ok := h.uploader(w, r)
 	if !ok {
 		return
 	}
@@ -166,14 +102,11 @@ func (h *SecureUploads) chunk(w http.ResponseWriter, r *http.Request, who authen
 		h.failure(w, r, err)
 		return
 	}
-	if touch != nil {
-		touch()
-	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *SecureUploads) preview(w http.ResponseWriter, r *http.Request, who authenticate) {
-	u, touch, ok := who(w, r)
+func (h *SecureUploads) preview(w http.ResponseWriter, r *http.Request) {
+	u, ok := h.uploader(w, r)
 	if !ok {
 		return
 	}
@@ -188,9 +121,6 @@ func (h *SecureUploads) preview(w http.ResponseWriter, r *http.Request, who auth
 	if err != nil && !errors.Is(err, io.EOF) {
 		h.failure(w, r, err)
 		return
-	}
-	if touch != nil {
-		touch()
 	}
 	w.Header().Set("Content-Type", safeContentType(http.DetectContentType(head)))
 	w.Header().Set("Content-Disposition", "inline")

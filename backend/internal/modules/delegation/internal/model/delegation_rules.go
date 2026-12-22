@@ -2,8 +2,6 @@ package model
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"maps"
 	"regexp"
@@ -19,8 +17,6 @@ const (
 	DelegationTTL = 1800 * time.Second
 
 	DelegationIdleTimeout = 900 * time.Second
-
-	DelegationHandoffTTL = 60 * time.Second
 
 	DelegationAuditRetentionDays = 730
 	delegationDefaultPageSize    = 20
@@ -76,12 +72,12 @@ var capabilityRisks = map[Capability]RiskLevel{
 	CapabilityStorefrontWrite: RiskMedium,
 	CapabilityProductsRead:    RiskLow,
 	CapabilityProductsWrite:   RiskMedium,
-	CapabilityProductsPublish: RiskHigh,
+	CapabilityProductsPublish: RiskMedium,
 	CapabilityProductsDelete:  RiskHigh,
 	CapabilityPostsRead:       RiskLow,
 	CapabilityPostsWrite:      RiskMedium,
-	CapabilityPostsPublish:    RiskHigh,
-	CapabilityOrdersRead:      RiskHigh,
+	CapabilityPostsPublish:    RiskMedium,
+	CapabilityOrdersRead:      RiskMedium,
 	CapabilityMediaUpload:     RiskLow,
 }
 
@@ -202,11 +198,7 @@ const (
 
 	DenialStoreNotOperable
 
-	DenialCredentialInvalid
-
 	DenialSessionNotFound
-
-	DenialHandoffInvalid
 
 	DenialAuthorizationAlreadyActive
 
@@ -221,7 +213,7 @@ func (d DelegationDenial) newError(format string, args ...any) *apperr.Error {
 	switch d {
 	case DenialInvalidCommand:
 		return apperr.InvalidInput(format, args...)
-	case DenialAdminRequired, DenialCredentialInvalid, DenialHandoffInvalid:
+	case DenialAdminRequired:
 		return apperr.Unauthenticated(format, args...)
 	case DenialCapabilityDenied, DenialAdminNotAllowlisted:
 		return apperr.PermissionDenied(format, args...)
@@ -258,6 +250,10 @@ func DenyWithReason(d DelegationDenial, reason apperr.Reason, format string, arg
 	return &DelegationError{Denial: d, err: apperr.FailedPrecondition(format, args...).WithReason(reason)}
 }
 
+func SessionNotFound() error {
+	return Deny(DenialSessionNotFound, "找不到指定的代行工作階段")
+}
+
 func Deny(d DelegationDenial, format string, args ...any) error {
 	return &DelegationError{Denial: d, err: d.newError(format, args...)}
 }
@@ -278,8 +274,7 @@ func DeniedLabel(d DelegationDenial) string {
 		return "此店家已有其他管理員正在代行"
 	case DenialInvalidCommand, DenialAdminRequired, DenialCapabilityDenied,
 		DenialSessionExpired, DenialSessionRevoked,
-		DenialCredentialInvalid, DenialSessionNotFound,
-		DenialHandoffInvalid, DenialAuthorizationAlreadyActive,
+		DenialSessionNotFound, DenialAuthorizationAlreadyActive,
 		DenialStoreNotOperable, DenialStoreClosed:
 		return "目前不可代行"
 	default:
@@ -396,37 +391,6 @@ func SameCapabilitySet(a, b []Capability) bool {
 	return slices.Equal(x, y)
 }
 
-const (
-	HandoffPrefix    = "dhof_"
-	CredentialPrefix = "dops_"
-	tokenLength      = 48
-)
-
-func NewHandoffCode() string {
-	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	return HandoffPrefix + base64.RawURLEncoding.EncodeToString(b)
-}
-
-func NewOperationCredential() string {
-	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	return CredentialPrefix + base64.RawURLEncoding.EncodeToString(b)
-}
-
-func TokenHash(token string) []byte {
-	h := sha256.Sum256([]byte(token))
-	return h[:]
-}
-
-func WellFormedToken(s, prefix string) bool {
-	if len(s) != tokenLength || s[:len(prefix)] != prefix {
-		return false
-	}
-	_, err := base64.RawURLEncoding.DecodeString(s[len(prefix):])
-	return err == nil
-}
-
 const displayCodeAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 func NewDisplayCode() string {
@@ -444,7 +408,7 @@ func NewDisplayCode() string {
 	return string(out)
 }
 
-var denialCodes = map[DelegationDenial]string{ //nolint:gosec // G101 false positive: CREDENTIAL_INVALID is a denial code name, not a secret
+var denialCodes = map[DelegationDenial]string{
 	DenialInvalidCommand:             "INVALID_COMMAND",
 	DenialAdminRequired:              "ADMIN_REQUIRED",
 	DenialCapabilityDenied:           "CAPABILITY_DENIED",
@@ -456,9 +420,7 @@ var denialCodes = map[DelegationDenial]string{ //nolint:gosec // G101 false posi
 	DenialSessionExpired:             "SESSION_EXPIRED",
 	DenialSessionRevoked:             "SESSION_REVOKED",
 	DenialStoreNotOperable:           "STORE_NOT_OPERABLE",
-	DenialCredentialInvalid:          "CREDENTIAL_INVALID",
 	DenialSessionNotFound:            "SESSION_NOT_FOUND",
-	DenialHandoffInvalid:             "HANDOFF_INVALID",
 	DenialAuthorizationAlreadyActive: "AUTHORIZATION_ALREADY_ACTIVE",
 	DenialAuthorizationNotFound:      "AUTHORIZATION_NOT_FOUND",
 	DenialAdminNotAllowlisted:        "ADMIN_NOT_ALLOWLISTED",

@@ -20,10 +20,9 @@ export async function GET(
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
 	return forwardDelegatedConnect(request, () => {
-		const pathStoreId = numericSegment(storeId);
+		numericSegment(storeId);
 		const id = postIdSegment(postId);
 		return {
-			storeId: pathStoreId,
 			method: "GET",
 			timeout: "mutation",
 			build: () => async (client, options) => {
@@ -40,10 +39,9 @@ export async function PATCH(
 ): Promise<Response> {
 	const { storeId, postId } = await context.params;
 	return forwardDelegatedConnect(request, () => {
-		const pathStoreId = numericSegment(storeId);
+		numericSegment(storeId);
 		const id = postIdSegment(postId);
 		return {
-			storeId: pathStoreId,
 			method: "PATCH",
 			timeout: "mutation",
 			build: (input) => {

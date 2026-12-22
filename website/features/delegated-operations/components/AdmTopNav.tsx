@@ -15,10 +15,10 @@ const TOP_NAV_ITEMS = [
 	{ segment: "analytics", label: "數據分析" },
 ];
 
-export default function AdmTopNav({ storeId }: { storeId: string }) {
+export default function AdmTopNav() {
 	const pathname = usePathname() ?? "";
-	const { hasCapability } = useDelegatedSession();
-	const base = `/adm/${encodeURIComponent(storeId)}`;
+	const { hasCapability, sessionId } = useDelegatedSession();
+	const base = `/adm/${encodeURIComponent(sessionId)}`;
 
 	return (
 		<header className="adm-topnav">

@@ -28,15 +28,6 @@
       "why": "503 不重試"
     },
     {
-      "id": "upload-delegated-path",
-      "stack": "ts-package:hawkr-api-ts",
-      "file": "packages/hawkr-api-ts/src/connect/upload.ts",
-      "old": "DELEGATED_SECURE_CHUNK_PATH = \"/api/files/delegated/secure_uploads\"",
-      "new": "DELEGATED_SECURE_CHUNK_PATH = \"/api/files/secure_uploads\"",
-      "test": "tests/upload.test.ts uses the delegated endpoint",
-      "why": "代行走錯端點"
-    },
-    {
       "id": "upload-md5-order",
       "stack": "ts-package:hawkr-api-ts",
       "file": "packages/hawkr-api-ts/src/connect/upload.ts",
@@ -100,31 +91,13 @@
       "why": "重新掛回 app 端 media 路由，守門測試要紅"
     },
     {
-      "id": "b1-4-l6-whitelist-drop-handoff",
-      "stack": "go:backend/gateway",
-      "file": "backend/gateway/internal/router/seller_route_assert.go",
-      "old": "\t\"POST \" + adminPrefix + \"/delegated-operations/handoff/redeem\",\n",
-      "new": "",
-      "test": "internal/router ^TestDelegatedRouteInventory$",
-      "why": "白名單少一條，數量與雙向比對要紅"
-    },
-    {
       "id": "b1-4-l6-openapi-op-cap",
       "stack": "go:backend/gateway",
       "file": "backend/gateway/internal/router/openapi_coverage_test.go",
-      "old": "maxRESTOperations = 38",
-      "new": "maxRESTOperations = 40",
+      "old": "maxRESTOperations = 35",
+      "new": "maxRESTOperations = 37",
       "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
       "why": "端點數上限放寬，鎖低點的斷言要紅"
-    },
-    {
-      "id": "b1-4-l6-activity-flag",
-      "stack": "go:backend/gateway",
-      "file": "backend/gateway/internal/router/delegated_capability.go",
-      "old": "middleware.RegisterDelegatedRoute(method, full)\n\tg.Handle(method, relPath, h)",
-      "new": "_ = middleware.RegisterDelegatedRoute\n\tg.Handle(method, relPath, h)",
-      "test": "internal/router ^TestDelegatedRoutesAreAllRateLimitRegistered$",
-      "why": "credentialHandle 不登錄限流判定"
     },
     {
       "id": "b1-5a-buyer-replace-no-markdeleted",
@@ -490,7 +463,7 @@
       "id": "deleg-pub-begin-declaration-missing",
       "stack": "go",
       "file": "backend/internal/httpapi/media/app.go",
-      "old": "\t\tmediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       mediaUploadMethod,\n",
+      "old": "\t\tmediav1alpha1connect.MediaAppServiceBeginUploadProcedure:    mediaUploadMethod,\n",
       "new": "",
       "test": "internal/httpapi/media ^TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore$",
       "why": "BeginUpload 少了代行宣告（interceptor 建立失敗或放行）"

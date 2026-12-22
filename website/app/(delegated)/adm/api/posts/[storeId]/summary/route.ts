@@ -9,9 +9,8 @@ export async function GET(
 ): Promise<Response> {
 	const { storeId } = await context.params;
 	return forwardDelegatedConnect(request, () => {
-		const pathStoreId = numericSegment(storeId);
+		numericSegment(storeId);
 		return {
-			storeId: pathStoreId,
 			method: "GET",
 			timeout: "mutation",
 			build: () => async (client, options) =>

@@ -1,13 +1,14 @@
 import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
-	getDelegatedCookieName,
-	isSafeOperationCredential,
-} from "@/features/delegated-operations/server/session";
-import { DELEGATED_STORE_HEADER } from "@/lib/connect/transport";
+	DELEGATED_SESSION_HEADER,
+	isDelegatedSessionId,
+} from "@/lib/api/delegated-session-id";
+import { requestHost, servesWorkspace } from "@/lib/config/workspace-host";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import {
 	assertDelegatedBrowserRequest,
@@ -15,11 +16,9 @@ import {
 	readIdempotencyKey,
 } from "./_csrf";
 import {
-	assertDelegatedTarget,
 	callDelegatedConnect,
-	callDelegatedFile,
 	callDelegatedRpc,
-	callDelegatedUpstream,
+	type DelegatedCredentials,
 	type DelegatedUpstreamResult,
 	type DelegatedUpstreamTimeout,
 	DelegatedUpstreamUnavailableError,
@@ -35,11 +34,6 @@ const POST_ID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const STAGED_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{1,1024}$/;
-
-const SECURE_UPLOAD_TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
-const CHUNK_INDEX_PATTERN = /^(?:0|[1-9]\d{0,5})$/;
-
-const SECURE_CHUNK_MAX_BYTES = 4 << 20;
 
 function segment(value: string, pattern: RegExp): string {
 	if (!pattern.test(value)) {
@@ -58,36 +52,6 @@ export function postIdSegment(value: string): string {
 
 export function stagedTokenSegment(value: string): string {
 	return segment(value, STAGED_TOKEN_PATTERN);
-}
-
-export function secureUploadTokenSegment(value: string): string {
-	return segment(value, SECURE_UPLOAD_TOKEN_PATTERN);
-}
-
-export function chunkIndexSegment(value: string): string {
-	return segment(value, CHUNK_INDEX_PATTERN);
-}
-
-export function readOperationCredential(request: Request): string | null {
-	const header = request.headers.get("cookie");
-	if (!header) return null;
-	const name = getDelegatedCookieName();
-	for (const pair of header.split(";")) {
-		const eq = pair.indexOf("=");
-		if (eq === -1) continue;
-		if (pair.slice(0, eq).trim() !== name) continue;
-		const value = pair.slice(eq + 1).trim();
-		return isSafeOperationCredential(value) ? value : null;
-	}
-	return null;
-}
-
-export interface DelegatedForwardSpec {
-	method: "GET" | "POST" | "PATCH" | "DELETE";
-
-	path: string;
-
-	timeout: DelegatedUpstreamTimeout;
 }
 
 function respond(result: DelegatedUpstreamResult): Response {
@@ -136,65 +100,48 @@ function buildQuery(request: Request, allowed: readonly string[]): string {
 	return query === "" ? "" : `?${query}`;
 }
 
+const IDENTITY_HEADER = "cf-access-jwt-assertion";
+
+const IDENTITY_TOKEN_PATTERN = /^[\x21-\x7e]{1,16384}$/;
+
+function readAdminIdentity(request: Request): string | null {
+	const asserted =
+		request.headers.get(IDENTITY_HEADER) ??
+		(process.env.NODE_ENV === "production"
+			? null
+			: process.env.ADMIN_DEV_TOKEN);
+	return asserted && IDENTITY_TOKEN_PATTERN.test(asserted) ? asserted : null;
+}
+
+function assertWorkspaceHost(request: Request): void {
+	if (!servesWorkspace(requestHost(request))) {
+		throw new DelegatedRequestRejectedError("HOST_REJECTED", 404);
+	}
+}
+
+function readCredentials(request: Request): DelegatedCredentials {
+	const identityToken = readAdminIdentity(request);
+	if (!identityToken) {
+		throw new DelegatedRequestRejectedError("IDENTITY_MISSING", 401);
+	}
+	const sessionId = request.headers.get(DELEGATED_SESSION_HEADER) ?? "";
+	if (!isDelegatedSessionId(sessionId)) {
+		throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 400);
+	}
+	return { identityToken, sessionId };
+}
+
 export function refuseDelegatedWrite(request: Request): Response {
 	try {
+		assertWorkspaceHost(request);
 		assertDelegatedBrowserRequest(request);
-		if (!readOperationCredential(request)) {
-			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
-		}
+		readCredentials(request);
 		readIdempotencyKey(request);
 	} catch (error) {
 		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
 		throw error;
 	}
 	return delegatedJson({ code: 503 }, 503);
-}
-
-export async function forwardDelegated(
-	request: Request,
-
-	source: DelegatedForwardSpec | (() => DelegatedForwardSpec),
-): Promise<Response> {
-	let spec: DelegatedForwardSpec;
-	let credential: string | null;
-	let idempotencyKey: string | null;
-	let json: unknown;
-	try {
-		spec = typeof source === "function" ? source() : source;
-		assertDelegatedBrowserRequest(request);
-		credential = readOperationCredential(request);
-		if (!credential) {
-			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
-		}
-		idempotencyKey = readIdempotencyKey(request);
-		buildQuery(request, []);
-		json = spec.method === "GET" ? undefined : await readJsonBody(request);
-	} catch (error) {
-		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
-		throw error;
-	}
-
-	try {
-		return respond(
-			await callDelegatedUpstream({
-				method: spec.method,
-				path: spec.path,
-				timeout: spec.timeout,
-				credential,
-				idempotencyKey,
-				visitorIp: getVisitorIp(request),
-				json,
-			}),
-		);
-	} catch (error) {
-		if (error instanceof DelegatedUpstreamUnavailableError) {
-			return delegatedJson(
-				{ code: UPSTREAM_FAILURE },
-				error.timedOut ? 504 : 502,
-			);
-		}
-		throw error;
-	}
 }
 
 export interface DelegatedConnectInput {
@@ -215,8 +162,6 @@ export interface DelegatedConnectSpec<
 	service?: S;
 	method: "GET" | "POST" | "PATCH";
 	timeout: DelegatedUpstreamTimeout;
-
-	storeId?: string;
 
 	query?: readonly string[];
 
@@ -245,15 +190,13 @@ export async function forwardDelegatedConnect<
 	source: DelegatedConnectSpec<S> | (() => DelegatedConnectSpec<S>),
 ): Promise<Response> {
 	let spec: DelegatedConnectSpec<S>;
-	let credential: string | null;
+	let credentials: DelegatedCredentials;
 	let call: DelegatedConnectCall<S>;
 	try {
+		assertWorkspaceHost(request);
 		spec = typeof source === "function" ? source() : source;
 		assertDelegatedBrowserRequest(request);
-		credential = readOperationCredential(request);
-		if (!credential) {
-			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
-		}
+		credentials = readCredentials(request);
 		const search = buildQuery(request, spec.query ?? []);
 		const json =
 			spec.method === "GET" ? undefined : await readJsonBody(request);
@@ -274,99 +217,10 @@ export async function forwardDelegatedConnect<
 			service: spec.service,
 			call,
 			timeout: spec.timeout,
-			credential,
-			storeId: spec.storeId,
+			credentials,
 			visitorIp: getVisitorIp(request),
 		});
 		return respond(result);
-	} catch (error) {
-		if (error instanceof DelegatedUpstreamUnavailableError) {
-			return delegatedJson(
-				{ code: UPSTREAM_FAILURE },
-				error.timedOut ? 504 : 502,
-			);
-		}
-		throw error;
-	}
-}
-
-export interface DelegatedFileSpec {
-	method: "GET" | "PUT";
-
-	path: string;
-}
-
-const FILE_RESPONSE_HEADERS = [
-	"content-type",
-	"content-disposition",
-	"hawkr-next-index",
-	"retry-after",
-] as const;
-
-function fileResponse(upstream: Response): Response {
-	const headers = new Headers({
-		"Cache-Control": "private, no-store",
-		"X-Content-Type-Options": "nosniff",
-	});
-	const ok = upstream.status >= 200 && upstream.status <= 299;
-	for (const name of FILE_RESPONSE_HEADERS) {
-		if (!ok && (name === "content-type" || name === "content-disposition")) {
-			continue;
-		}
-		const value = upstream.headers.get(name);
-		if (value !== null) headers.set(name, value);
-	}
-	if (upstream.status >= 300 && upstream.status <= 399) {
-		return delegatedJson({ code: UPSTREAM_FAILURE }, 502);
-	}
-	return new Response(ok && upstream.status !== 204 ? upstream.body : null, {
-		status: upstream.status,
-		headers,
-	});
-}
-
-export async function forwardDelegatedFile(
-	request: Request,
-	source: DelegatedFileSpec | (() => DelegatedFileSpec),
-): Promise<Response> {
-	let spec: DelegatedFileSpec;
-	let credential: string | null;
-	let body: ArrayBuffer | undefined;
-	try {
-		spec = typeof source === "function" ? source() : source;
-		assertDelegatedBrowserRequest(request);
-		credential = readOperationCredential(request);
-		if (!credential) {
-			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
-		}
-		if (spec.method === "PUT") {
-			const declared = request.headers.get("content-length");
-			if (declared === null || !/^\d{1,10}$/.test(declared)) {
-				throw new DelegatedRequestRejectedError("INVALID_BODY", 411);
-			}
-			if (Number(declared) > SECURE_CHUNK_MAX_BYTES) {
-				throw new DelegatedRequestRejectedError("INVALID_BODY", 413);
-			}
-			body = await request.arrayBuffer();
-			if (body.byteLength !== Number(declared)) {
-				throw new DelegatedRequestRejectedError("INVALID_BODY", 400);
-			}
-		}
-	} catch (error) {
-		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
-		throw error;
-	}
-	try {
-		return fileResponse(
-			await callDelegatedFile({
-				method: spec.method,
-				path: spec.path,
-				timeout: "file",
-				credential,
-				visitorIp: getVisitorIp(request),
-				body,
-			}),
-		);
 	} catch (error) {
 		if (error instanceof DelegatedUpstreamUnavailableError) {
 			return delegatedJson(
@@ -384,12 +238,19 @@ const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map<
 >([
 	[SellerCatalogAppService.typeName, SellerCatalogAppService],
 	[SellerAppService.typeName, SellerAppService],
+	[DelegationAdminService.typeName, DelegationAdminService],
 ]);
 
 const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
 	string,
 	ReadonlySet<string>
-> = new Map([[SellerAppService.typeName, new Set(["GetMyStore"])]]);
+> = new Map([
+	[SellerAppService.typeName, new Set(["GetMyStore"])],
+	[
+		DelegationAdminService.typeName,
+		new Set(["GetSession", "EndSession", "GetSessionSummary"]),
+	],
+]);
 
 const DELEGATED_RPC_BATCH = new Set(["BatchArchiveProducts"]);
 
@@ -401,11 +262,11 @@ export async function forwardDelegatedRpc(
 	request: Request,
 	target: { service: string; method: string },
 ): Promise<Response> {
-	let credential: string | null;
+	let credentials: DelegatedCredentials;
 	let body: ArrayBuffer;
 	let contentType: string;
-	let storeId: string;
 	try {
+		assertWorkspaceHost(request);
 		assertDelegatedBrowserRequest(request);
 		const service = DELEGATED_RPC_SERVICES.get(target.service);
 		const allowed = DELEGATED_RPC_METHOD_ALLOWLIST.get(target.service);
@@ -415,11 +276,7 @@ export async function forwardDelegatedRpc(
 		) {
 			throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 404);
 		}
-		credential = readOperationCredential(request);
-		if (!credential) {
-			throw new DelegatedRequestRejectedError("CREDENTIAL_MISSING", 401);
-		}
-		storeId = numericSegment(request.headers.get(DELEGATED_STORE_HEADER) ?? "");
+		credentials = readCredentials(request);
 		contentType = request.headers.get("content-type") ?? "";
 		if (!RPC_CONTENT_TYPE.test(contentType)) {
 			throw new DelegatedRequestRejectedError("INVALID_BODY", 415);
@@ -437,16 +294,10 @@ export async function forwardDelegatedRpc(
 		throw error;
 	}
 	try {
-		const mismatch = await assertDelegatedTarget({
-			credential,
-			storeId,
-			visitorIp: getVisitorIp(request),
-		});
-		if (mismatch) return respond(mismatch);
 		const upstream = await callDelegatedRpc({
 			procedure: `/${target.service}/${target.method}`,
 			timeout: DELEGATED_RPC_BATCH.has(target.method) ? "batch" : "mutation",
-			credential,
+			credentials,
 			visitorIp: getVisitorIp(request),
 			contentType,
 			protocolVersion: request.headers.get("connect-protocol-version"),

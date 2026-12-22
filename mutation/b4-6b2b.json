@@ -22,10 +22,10 @@
    "id": "forwarder-drops-session-header",
    "stack": "website",
    "file": "website/app/(delegated)/adm/api/_upstream.ts",
-   "old": "\t\t\"X-HK-Operation-Session\": request.credential,\n\t\t\"Content-Type\": request.contentType,",
-   "new": "\t\t\"Content-Type\": request.contentType,",
-   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 帶 session 標頭打到同一個 procedure",
-   "why": "the Connect forwarder stops sending the operation session header upstream"
+   "old": "\t\t\"X-Delegation-Session\": credentials.sessionId,\n",
+   "new": "",
+   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 帶管理員身分與工作階段 ID",
+   "why": "the forwarder stops sending the delegation session header upstream"
   },
   {
    "id": "forwarder-skips-method-allowlist",
@@ -55,15 +55,6 @@
    "why": "update stops sending the etag the caller read"
   },
   {
-   "id": "rpc-forwarder-skips-target-check",
-   "stack": "website",
-   "file": "website/app/(delegated)/adm/api/_forward.ts",
-   "old": "\t\tif (mismatch) return respond(mismatch);",
-   "new": "\t\tvoid mismatch;",
-   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts session 目標店與頁面店不同回 403",
-   "why": "the RPC forwarder stops rejecting a session whose target store differs from the page store"
-  },
-  {
    "id": "rpc-forwarder-skips-timeout-clamp",
    "stack": "website",
    "file": "website/app/(delegated)/adm/api/_upstream.ts",
@@ -76,10 +67,10 @@
    "id": "transport-drops-page-store-header",
    "stack": "website",
    "file": "website/lib/connect/transport.ts",
-   "old": "\t\theaders.set(DELEGATED_STORE_HEADER, storeId);\n",
-   "new": "",
+   "old": "if (sessionId) headers.set(DELEGATED_SESSION_HEADER, sessionId);",
+   "new": "void sessionId;",
    "test": "features/delegated-operations/state/delegated-scope.unit.test.ts sends product RPCs to the delegated Connect forwarder",
-   "why": "the delegated transport stops sending the page store id the forwarder checks"
+   "why": "the delegated transport stops sending the page session id the forwarder needs"
   }
  ]
 }

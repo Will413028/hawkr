@@ -106,7 +106,7 @@ pnpm lint
 
 目前沒有部署環境：公司時期的 dev / production Worker 環境（`env.*`）、custom domain 與部署 workflow 已刪除。
 `wrangler.jsonc` 只留頂層設定（`pnpm preview`、`pnpm cf-typegen` 用）；部署設定等選定 demo 部署目標時再加。
-`BACKEND_BASE_URL` 是 runtime 變數，沒設時打本機單體；`NEXT_PUBLIC_APP_ENV` 為 build-time。
+`NEXT_PUBLIC_WORKSPACE_ORIGIN` 是代行工作區網域的 origin（build-time；開發模式未設時用 `http://localhost:3000`），要和 website 的 `WORKSPACE_ORIGIN` 相同。`BACKEND_BASE_URL` 是 runtime 變數，沒設時打本機單體；`NEXT_PUBLIC_APP_ENV` 為 build-time。
 
 ## 慣例
 

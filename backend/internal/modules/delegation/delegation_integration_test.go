@@ -4,7 +4,6 @@ package delegation
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"io"
 	"log/slog"
@@ -174,8 +173,6 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int {
 	}
 	return n
 }
-
-func tokenHash(value string) []byte { hash := sha256.Sum256([]byte(value)); return hash[:] }
 
 func ptr[T any](value T) *T { return &value }
 

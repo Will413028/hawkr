@@ -3,7 +3,6 @@
 import {
 	DelegationAdminService,
 	type PreflightDelegationResponse,
-	type Session,
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type { DelegationReason } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
@@ -20,7 +19,6 @@ import { keepsRequestId, useDelegationClient } from "../client";
 import { buildStartDelegationRequest, createRequestId } from "../requests";
 import {
 	DelegationStartError,
-	fetchHandoffUrl,
 	type StartFailureCode,
 	startSession,
 } from "../start";
@@ -28,6 +26,8 @@ import {
 const START_ERROR_MESSAGES: Record<StartFailureCode, string> = {
 	INVALID_DELEGATED_OPERATION_CONTRACT:
 		"代行營運回應無法驗證，已停止建立工作階段。",
+	WORKSPACE_ORIGIN_MISSING:
+		"尚未設定代行工作區網址，無法開始代行。請聯絡系統管理員。",
 };
 
 function startErrorText(caught: unknown): string {
@@ -86,7 +86,6 @@ export default function OperationPreflightDialog({
 	const [requestId, setRequestId] = useState(safeRequestId);
 	const renewRequestId = () => setRequestId(safeRequestId());
 	const navigate = onNavigate ?? ((url: string) => window.location.assign(url));
-	const [startedSession, setStartedSession] = useState<Session | null>(null);
 
 	const ttlOptions = preflight ? ttlOptionsFor(preflight.ttlSeconds) : [];
 	const ttlSeconds =
@@ -131,43 +130,33 @@ export default function OperationPreflightDialog({
 			return;
 		}
 		setSubmitting(true);
-		let created = false;
 		try {
-			let session = startedSession;
-			created = session !== null;
-			if (!session) {
-				const request = buildStartDelegationRequest({
-					requestId,
-					storeId: preflight.target.storeId,
-					reason,
-					caseReference: caseReference.trim(),
-					capabilities: preflight.capabilities,
-					ttlSeconds,
-				});
-				try {
-					session = await startSession(client, request);
-				} catch (caught) {
-					if (
-						!keepsRequestId(
-							caught,
-							DelegationAdminService.method.startDelegation,
-							request,
-						)
-					) {
-						renewRequestId();
-					}
-					throw caught;
+			const request = buildStartDelegationRequest({
+				requestId,
+				storeId: preflight.target.storeId,
+				reason,
+				caseReference: caseReference.trim(),
+				capabilities: preflight.capabilities,
+				ttlSeconds,
+			});
+			let url: string;
+			try {
+				({ url } = await startSession(client, request));
+			} catch (caught) {
+				if (
+					!keepsRequestId(
+						caught,
+						DelegationAdminService.method.startDelegation,
+						request,
+					)
+				) {
+					renewRequestId();
 				}
-				setStartedSession(session);
+				throw caught;
 			}
-			created = true;
-			navigate(await fetchHandoffUrl(client, session.id));
+			navigate(url);
 		} catch (caught) {
-			setValidationError(
-				created
-					? `工作階段已建立，但無法進入工作區，請按「建立工作階段」重試：${startErrorText(caught)}`
-					: startErrorText(caught),
-			);
+			setValidationError(startErrorText(caught));
 			setSubmitting(false);
 		}
 	};

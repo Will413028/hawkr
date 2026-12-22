@@ -40,9 +40,9 @@ vi.mock(
 	stubModule("storefront"),
 );
 
-import PostsRoute from "../../app/(delegated)/adm/[storeId]/posts/page";
-import ProductsRoute from "../../app/(delegated)/adm/[storeId]/products/page";
-import StorefrontRoute from "../../app/(delegated)/adm/[storeId]/storefront/page";
+import PostsRoute from "../../app/(delegated)/adm/[sessionId]/posts/page";
+import ProductsRoute from "../../app/(delegated)/adm/[sessionId]/products/page";
+import StorefrontRoute from "../../app/(delegated)/adm/[sessionId]/storefront/page";
 
 function sessionStub(capabilities: string[]) {
 	return {

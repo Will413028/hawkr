@@ -25,7 +25,7 @@
 
 ## 2a. 店主與代行共用的 `SocialAppService`（B4-7c，D74）
 
-- 貼文的店主管理與代行營運呼叫同一支 `SocialAppService`（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）；沒有 `SocialDelegatedService`。請求帶 `X-HK-Operation-Session` 就是代行：目標店家只來自 session，以 session 的代行能力授權；沒帶就是店主，以帳號的賣家能力授權。
+- 貼文的店主管理與代行營運呼叫同一支 `SocialAppService`（ADR `docs/adr/2026-12-10-delegated-access-same-resource-service.md`）；沒有 `SocialDelegatedService`。請求帶 `X-Delegation-Session`（加管理員的 Bearer）就是代行：目標店家只來自 session，以 session 的代行能力授權；沒帶就是店主，以帳號的賣家能力授權。
 - 可代行的方法與代行能力在 `internal/httpapi/social/declaration.go`：`GetStoreSocialSummary`、`ListMyPosts`、`GetMyPost` 是 `posts.read`；`CreatePost`、`UpdatePost` 是 `posts.write`；`PublishPost`、`UnpublishPost`、`SchedulePost` 是 `posts.publish`。`CreatePost` 帶 `publish=true` 時代行另需 `posts.publish`（稽核動作仍是 `POST_CREATE`），缺能力回 `permission_denied` 並記一列失敗稽核。其餘方法（`DeletePost`、`CancelPostSchedule`、`ListPendingSchedules`、`ListStoreComments`、買家互動）不可代行：帶代行憑證回 `permission_denied`。
 - 所有寫入必填 `request_id`（UUIDv4，AIP-155）：`CreatePost`、`UpdatePost`、`PublishPost`、`UnpublishPost`、`SchedulePost`；`UpdatePost` 另必填 `post.etag`、`PublishPost`／`UnpublishPost`／`SchedulePost` 必填 `etag`（AIP-154），缺少回 `INVALID_ARGUMENT`。API 層冪等鍵是（被操作的店家、Connect 方法全名、`request_id`），店主與代行共用，存第一次的回應並重播，語意同 catalog 規格 §9a；同鍵內容不同回 `INVALID_ARGUMENT`＋`IDEMPOTENCY_KEY_REUSED`。
 - 代行寫入的回應不帶稽核編號；稽核列照舊在同一個 transaction 內寫入。

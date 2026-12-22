@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -124,14 +123,11 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 	}
 
 	issued := now.Truncate(time.Second)
-	handoff := model.NewHandoffCode()
 	displayName := in.AdminDisplayName
 	if displayName == "" {
 		displayName = pre.Actor.DisplayName
 	}
 	params := store.InsertDelegationSessionParams{
-		HandoffCodeHash:       model.TokenHash(handoff),
-		HandoffExpiresAt:      issued.Add(model.DelegationHandoffTTL),
 		ActorAdminID:          in.AdminID,
 		ActorDisplayName:      displayName,
 		TargetStoreID:         pre.Target.StoreID,
@@ -168,7 +164,7 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 			params.DisplayCode = model.NewDisplayCode()
 			row, err := q.InsertDelegationSession(ctx, params)
 			if err == nil {
-				out = model.StartedDelegation{HandoffCode: handoff, Session: toDelegationSession(row, now)}
+				out = model.StartedDelegation{Session: toDelegationSession(row, now)}
 				return nil
 			}
 			if !errors.Is(err, pgx.ErrNoRows) {
@@ -211,86 +207,6 @@ func validateStart(in model.StartDelegationInput) error {
 	return nil
 }
 
-func (m *Module) IssueDelegationHandoff(ctx context.Context, in model.IssueHandoffInput) (model.IssuedHandoff, error) {
-	now := m.d.Now()
-	code := model.NewHandoffCode()
-	var out model.IssuedHandoff
-	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := m.q(ctx)
-		row, err := q.IssueDelegationHandoff(ctx, store.IssueDelegationHandoffParams{
-			HandoffCodeHash: model.TokenHash(code), HandoffExpiresAt: now.Truncate(time.Second).Add(model.DelegationHandoffTTL),
-			ID: in.SessionID, ActorAdminID: in.AdminID, Now: now, IdleSince: model.IdleSince(now),
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			existing, gerr := q.GetDelegationSession(ctx, in.SessionID)
-			if errors.Is(gerr, pgx.ErrNoRows) || (gerr == nil && existing.ActorAdminID != in.AdminID) {
-				return model.Deny(model.DenialSessionNotFound, "delegation session not found")
-			}
-			if gerr != nil {
-				return fmt.Errorf("delegation：讀取代行：%w", gerr)
-			}
-			return model.DenyWithReason(model.DenialHandoffInvalid, apperr.ReasonDelegationHandoffUnavailable, "the delegation session can no longer issue a handoff")
-		}
-		if err != nil {
-			return fmt.Errorf("delegation：簽發 handoff code：%w", err)
-		}
-		out = model.IssuedHandoff{HandoffCode: code, Session: toDelegationSession(row, now)}
-		return nil
-	})
-	return out, err
-}
-
-func (m *Module) RedeemDelegationHandoff(ctx context.Context, code string) (model.RedeemedDelegation, error) {
-	invalid := model.Deny(model.DenialHandoffInvalid, "此代行連結已失效，請回管理後台重新開始")
-	if !model.WellFormedToken(code, model.HandoffPrefix) {
-		return model.RedeemedDelegation{}, invalid
-	}
-	now := m.d.Now()
-	credential := model.NewOperationCredential()
-	row, err := m.q(ctx).RedeemDelegationHandoff(ctx, store.RedeemDelegationHandoffParams{
-		HandoffCodeHash: model.TokenHash(code), CredentialHash: model.TokenHash(credential), Now: now, IdleSince: model.IdleSince(now),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.RedeemedDelegation{}, invalid
-	}
-	if err != nil {
-		return model.RedeemedDelegation{}, fmt.Errorf("delegation：兌換 handoff code：%w", err)
-	}
-	return model.RedeemedDelegation{Credential: credential, Session: toDelegationSession(row, now)}, nil
-}
-
-func (m *Module) ResolveDelegation(ctx context.Context, credential string, activity bool) (model.DelegationSession, error) {
-	if credential == "" {
-		return model.DelegationSession{}, model.Deny(model.DenialCredentialInvalid, "缺少代行憑證")
-	}
-	now := m.d.Now()
-	q := m.q(ctx)
-	var (
-		row store.DelegationDelegatedOperationSession
-		err error
-	)
-	if activity {
-		row, err = q.TouchDelegationSession(ctx, store.TouchDelegationSessionParams{
-			Now: now, IdleSince: model.IdleSince(now), CredentialHash: model.TokenHash(credential),
-		})
-	} else {
-		row, err = q.GetDelegationSessionByCredential(ctx, model.TokenHash(credential))
-	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.DelegationSession{}, model.Deny(model.DenialCredentialInvalid, "代行憑證無效，請重新建立工作階段")
-	}
-	if err != nil {
-		return model.DelegationSession{}, fmt.Errorf("delegation：以 credential 讀取代行：%w", err)
-	}
-	out := toDelegationSession(row, now)
-	if out.Status == model.DelegationActive {
-		if out.Capabilities, err = m.effectiveCapabilities(ctx, q, out.Target.StoreID, out.Capabilities, now); err != nil {
-			return model.DelegationSession{}, err
-		}
-	}
-	return out, nil
-}
-
 func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
 	auth, err := q.GetDelegationAuthorizationForStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -309,24 +225,6 @@ func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
 	now := m.d.Now()
 	if err := m.q(ctx).TouchDelegationSessionByID(ctx, store.TouchDelegationSessionByIDParams{Now: now, IdleSince: model.IdleSince(now), ID: sessionID}); err != nil {
 		return fmt.Errorf("delegation：順延閒置逾時：%w", err)
-	}
-	return nil
-}
-
-func (m *Module) EndDelegation(ctx context.Context, credential string) error {
-	if credential == "" {
-		return nil
-	}
-	q := m.q(ctx)
-	row, err := q.GetDelegationSessionByCredential(ctx, model.TokenHash(credential))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("delegation：以 credential 讀取代行：%w", err)
-	}
-	if _, err := m.finish(ctx, finishInput{Scope: scopeAny, Reason: model.EndedByOperator, ID: &row.ID, Clamp: true}); err != nil {
-		return fmt.Errorf("delegation：結束代行：%w", err)
 	}
 	return nil
 }

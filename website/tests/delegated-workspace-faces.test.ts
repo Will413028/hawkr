@@ -176,7 +176,7 @@ test("逐面路由是薄殼，內容 import 既有賣家中心元件", () => {
 	];
 	for (const [face, source] of faces) {
 		const file = readFileSync(
-			`app/(delegated)/adm/[storeId]/${face}/page.tsx`,
+			`app/(delegated)/adm/[sessionId]/${face}/page.tsx`,
 			"utf8",
 		);
 		assert.match(file, new RegExp(source.replace(/\//g, "\\/")), face);
@@ -192,10 +192,10 @@ test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／
 	const files = [
 		"features/delegated-operations/state/DelegatedSellerDataProvider.tsx",
 		"lib/seller-data/delegated-repos.ts",
-		"app/(delegated)/adm/[storeId]/storefront/page.tsx",
-		"app/(delegated)/adm/[storeId]/products/page.tsx",
-		"app/(delegated)/adm/[storeId]/posts/page.tsx",
-		"app/(delegated)/adm/[storeId]/posts/new/page.tsx",
+		"app/(delegated)/adm/[sessionId]/storefront/page.tsx",
+		"app/(delegated)/adm/[sessionId]/products/page.tsx",
+		"app/(delegated)/adm/[sessionId]/posts/page.tsx",
+		"app/(delegated)/adm/[sessionId]/posts/new/page.tsx",
 	];
 	for (const file of files) {
 		const source = readFileSync(file, "utf8");
@@ -206,7 +206,7 @@ test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／
 });
 
 test("nav-policy 的可操作段 ↔ 工作區的具名路由目錄，雙向對得起來", () => {
-	const workspaceRoot = "app/(delegated)/adm/[storeId]";
+	const workspaceRoot = "app/(delegated)/adm/[sessionId]";
 	const prefix = "/adm/1/";
 	const operableSegments = Object.keys(DELEGATED_AREA_CAPABILITY).map((href) =>
 		delegatedHref(href, "1").slice(prefix.length),
@@ -250,7 +250,7 @@ test("建立商品：兩個入口與具名路由對得起來", () => {
 	assert.match(list, /canWrite && \(/u);
 
 	assert.ok(
-		existsSync("app/(delegated)/adm/[storeId]/products/new/page.tsx"),
+		existsSync("app/(delegated)/adm/[sessionId]/products/new/page.tsx"),
 		"缺具名路由 ⇒ CTA 會落到空狀態頁",
 	);
 });
@@ -279,12 +279,12 @@ test("版本衝突：共用編輯器與單筆上下架都提供兩個出口", ()
 
 test("/adm/{storeId} 的導向在 next.config，不在 server component", () => {
 	assert.ok(
-		!existsSync("app/(delegated)/adm/[storeId]/page.tsx"),
+		!existsSync("app/(delegated)/adm/[sessionId]/page.tsx"),
 		"別名頁回來了 ⇒ 導向又會降級成 200 包 RSC payload",
 	);
 	const config = readFileSync("next.config.ts", "utf8");
 	assert.match(
 		config,
-		/source:\s*"\/adm\/:storeId\(\\\\d\+\)",\s*destination:\s*"\/adm\/:storeId\/products",\s*permanent:\s*false/u,
+		/source:\s*"\/adm\/:sessionId\([^"]+\)",\s*destination:\s*"\/adm\/:sessionId\/products",\s*permanent:\s*false/u,
 	);
 });

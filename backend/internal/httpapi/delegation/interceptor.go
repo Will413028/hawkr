@@ -7,19 +7,19 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-const OperationSessionHeader = rpc.OperationSessionHeader
+const DelegationSessionHeader = rpc.DelegationSessionHeader
 
 type Sessions interface {
-	ResolveDelegation(ctx context.Context, credential string, activity bool) (moddelegation.DelegationSession, error)
+	OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (moddelegation.DelegationSession, error)
 	TouchDelegation(ctx context.Context, sessionID int64) error
 	AuthorizeDelegated(ctx context.Context, c moddelegation.DelegatedCaller) error
 }
@@ -106,7 +106,7 @@ func (d Declaration) Procedures() []string {
 }
 
 func (i *interceptor) enter(ctx context.Context, procedure string, header http.Header) (context.Context, error) {
-	if header.Get(OperationSessionHeader) == "" {
+	if header.Get(DelegationSessionHeader) == "" {
 		if audience, _ := rpc.AudienceOf(procedure); audience == rpc.AudienceApp {
 			return ctx, nil
 		}
@@ -115,21 +115,24 @@ func (i *interceptor) enter(ctx context.Context, procedure string, header http.H
 	if !ok {
 		return ctx, fmt.Errorf("httpapi/delegation：%s 沒有能力宣告", procedure)
 	}
-	caller, err := Authorize(ctx, i.sessions, i.logger, procedure, method, header)
+	caller, err := Authorize(ctx, i.sessions, method, header)
 	if err != nil {
 		return ctx, err
 	}
 	return context.WithValue(ctx, callerKey{}, caller), nil
 }
 
-func Authorize(ctx context.Context, sessions Sessions, logger *slog.Logger, procedure string, method moddelegation.DelegatedMethod, header http.Header) (Caller, error) {
-	credential := header.Get(OperationSessionHeader)
-	s, err := sessions.ResolveDelegation(ctx, credential, false)
+func Authorize(ctx context.Context, sessions Sessions, method moddelegation.DelegatedMethod, header http.Header) (Caller, error) {
+	adminID, err := rpc.RequireAdmin(ctx)
 	if err != nil {
-		if apperr.KindOf(err) == apperr.KindUnauthenticated {
-			logger.WarnContext(ctx, "代行憑證解析不到 session", "security_event", "delegation_credential_unresolved",
-				"procedure", procedure, "credential_present", credential != "", "trace_id", rpc.TraceID(ctx), "user_agent", header.Get("User-Agent"))
-		}
+		return Caller{}, err
+	}
+	sessionID, err := strconv.ParseInt(header.Get(DelegationSessionHeader), 10, 64)
+	if err != nil {
+		return Caller{}, moddelegation.DenySessionNotFound()
+	}
+	s, err := sessions.OwnDelegationSession(ctx, sessionID, adminID)
+	if err != nil {
 		return Caller{}, err
 	}
 	caller := Caller{Session: s, Method: method, CorrelationID: rpc.TraceID(ctx), UserAgent: header.Get("User-Agent")}

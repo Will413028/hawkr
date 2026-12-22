@@ -1,15 +1,14 @@
 
 -- name: InsertDelegationSession :one
 INSERT INTO delegation.delegated_operation_sessions (
-    display_code, handoff_code_hash, handoff_expires_at,
+    display_code,
     actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
     reason_code, reason_label, case_reference, capabilities,
     issued_at, expires_at, last_active_at, status,
     create_request_id, create_correlation_id, create_user_agent,
     created_at, updated_at
 ) VALUES (
-    sqlc.arg(display_code), sqlc.arg(handoff_code_hash),
-    sqlc.arg(handoff_expires_at)::timestamptz,
+    sqlc.arg(display_code),
     sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name), sqlc.arg(target_store_id),
     sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     sqlc.arg(reason_code), sqlc.arg(reason_label), sqlc.arg(case_reference), sqlc.arg(capabilities)::text[],
@@ -32,21 +31,6 @@ SELECT EXISTS (
     SELECT 1 FROM delegation.delegated_operation_sessions
     WHERE id = sqlc.arg(id) AND actor_admin_id <> sqlc.arg(actor_admin_id)
 ) AS owned_by_another;
-
--- name: GetDelegationSessionByCredential :one
-SELECT * FROM delegation.delegated_operation_sessions WHERE credential_hash = $1;
-
--- name: TouchDelegationSession :one
-UPDATE delegation.delegated_operation_sessions
-SET last_active_at = CASE
-        WHEN status = 'ACTIVE' AND ended_at IS NULL
-             AND sqlc.arg(now)::timestamptz < expires_at
-             AND last_active_at > sqlc.arg(idle_since)::timestamptz
-        THEN date_trunc('second', sqlc.arg(now)::timestamptz)
-        ELSE last_active_at
-    END
-WHERE credential_hash = sqlc.arg(credential_hash)
-RETURNING *;
 
 -- name: TouchDelegationSessionByID :exec
 UPDATE delegation.delegated_operation_sessions
@@ -88,27 +72,6 @@ WHERE target_store_id = sqlc.arg(target_store_id)
   AND status = 'ACTIVE' AND ended_at IS NULL
   AND sqlc.arg(now)::timestamptz < expires_at
   AND last_active_at > sqlc.arg(idle_since)::timestamptz;
-
--- name: RedeemDelegationHandoff :one
-UPDATE delegation.delegated_operation_sessions
-SET handoff_code_hash = NULL, credential_hash = sqlc.arg(credential_hash)
-WHERE handoff_code_hash = sqlc.arg(handoff_code_hash)
-  AND handoff_expires_at > sqlc.arg(now)::timestamptz
-  AND credential_hash IS NULL
-  AND status = 'ACTIVE' AND ended_at IS NULL
-  AND sqlc.arg(now)::timestamptz < expires_at
-  AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING *;
-
--- name: IssueDelegationHandoff :one
-UPDATE delegation.delegated_operation_sessions
-SET handoff_code_hash = sqlc.arg(handoff_code_hash), handoff_expires_at = sqlc.arg(handoff_expires_at)::timestamptz
-WHERE id = sqlc.arg(id) AND actor_admin_id = sqlc.arg(actor_admin_id)
-  AND credential_hash IS NULL
-  AND status = 'ACTIVE' AND ended_at IS NULL
-  AND sqlc.arg(now)::timestamptz < expires_at
-  AND last_active_at > sqlc.arg(idle_since)::timestamptz
-RETURNING *;
 
 -- name: ListUnrevokedDelegationSessionIDsOfActor :many
 SELECT id FROM delegation.delegated_operation_sessions

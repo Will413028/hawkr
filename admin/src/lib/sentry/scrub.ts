@@ -13,6 +13,7 @@ type SentryLikeEvent = {
 
 const SENSITIVE_HEADER_NAMES = new Set([
 	"authorization",
+	"cf-access-jwt-assertion",
 	"cookie",
 	"set-cookie",
 	"x-delegated-operation-session",

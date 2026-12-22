@@ -373,10 +373,10 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = f.db.Pool().Exec(ctx, `INSERT INTO delegation.delegated_operation_sessions (
-		display_code, credential_hash, actor_admin_id, actor_display_name, target_store_id,
+		display_code, actor_admin_id, actor_display_name, target_store_id,
 		target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities,
 		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-	) VALUES ('OPS-0000000000001', decode(repeat('11', 32), 'hex'), $1, 'ops', 1, 2, 'store',
+	) VALUES ('OPS-0000000000001', $1, 'ops', 1, 2, 'store',
 		'SELLER_REQUEST', 'seller request', 'HK-2026-0001', ARRAY['PRODUCTS_READ'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
 		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test')`, adminID)

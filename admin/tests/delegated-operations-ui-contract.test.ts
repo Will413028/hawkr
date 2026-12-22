@@ -105,13 +105,13 @@ test("賣家列表提供分離的詳情與代行入口，且 preflight 只在開
 	assert.doesNotMatch(preflight, /type="checkbox"/u);
 });
 
-test("建立工作階段走產生的 StartDelegation，交接用 handoff_url，瀏覽器端不自組工作區網址", async () => {
+test("建立工作階段走產生的 StartDelegation，直接開工作區網址，沒有交接碼", async () => {
 	const preflight = await readFile(
 		"src/features/delegated-operations/components/OperationPreflightDialog.tsx",
 		"utf8",
 	);
 	assert.match(preflight, /startSession\(/u);
-	assert.match(preflight, /fetchHandoffUrl\(/u);
+	assert.match(preflight, /navigate\(url\)/u);
 	assert.match(preflight, /buildStartDelegationRequest\(/u);
 	assert.match(preflight, /window\.location\.assign\(/u);
 	assert.doesNotMatch(preflight, /method: "post"/u);

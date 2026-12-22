@@ -84,7 +84,6 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/account/reviews",
 	"/account/settings",
 	"/account/wallet",
-	"/adm/enter",
 	"/adm/unavailable",
 	"/cart",
 	"/checkout",
@@ -133,24 +132,21 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 
 const DYNAMIC_ROUTE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 	[
-		/^\/adm\/(?!api(?:\/|$)|enter(?:\/|$)|unavailable(?:\/|$))[^/]+\/orders\/[^/]+(?:\/.*)?$/,
-		"/adm/:storeId/orders/:orderNo",
+		/^\/adm\/(?!api(?:\/|$)|unavailable(?:\/|$))[^/]+\/orders\/[^/]+(?:\/.*)?$/,
+		"/adm/:sessionId/orders/:orderNo",
 	],
 	[
-		/^\/adm\/(?!api(?:\/|$)|enter(?:\/|$)|unavailable(?:\/|$))[^/]+\/products\/[^/]+\/(edit|preview)\/?$/,
-		"/adm/:storeId/products/:productId/$1",
+		/^\/adm\/(?!api(?:\/|$)|unavailable(?:\/|$))[^/]+\/products\/[^/]+\/(edit|preview)\/?$/,
+		"/adm/:sessionId/products/:productId/$1",
 	],
 	[
-		/^\/adm\/(?!api(?:\/|$)|enter(?:\/|$)|unavailable(?:\/|$))[^/]+\/products\/[^/]+(?:\/.*)?$/,
-		"/adm/:storeId/products/:productId",
+		/^\/adm\/(?!api(?:\/|$)|unavailable(?:\/|$))[^/]+\/products\/[^/]+(?:\/.*)?$/,
+		"/adm/:sessionId/products/:productId",
 	],
+	[/^\/adm\/(?!api(?:\/|$)|unavailable(?:\/|$))[^/]+\/?$/, "/adm/:sessionId"],
 	[
-		/^\/adm\/(?!api(?:\/|$)|enter(?:\/|$)|unavailable(?:\/|$))[^/]+\/?$/,
-		"/adm/:storeId",
-	],
-	[
-		/^\/adm\/(?!api(?:\/|$)|enter(?:\/|$)|unavailable(?:\/|$))[^/]+(?:\/.*)?$/,
-		"/adm/:storeId/:area",
+		/^\/adm\/(?!api(?:\/|$)|unavailable(?:\/|$))[^/]+(?:\/.*)?$/,
+		"/adm/:sessionId/:area",
 	],
 	[
 		/^\/seller-center\/coupons\/[^/]+(?:\/.*)?$/,

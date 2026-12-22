@@ -9,7 +9,6 @@ import {
 export { RejectReason };
 
 const SECURE_CHUNK_PATH = "/api/files/secure_uploads";
-const DELEGATED_SECURE_CHUNK_PATH = "/api/files/delegated/secure_uploads";
 const NEXT_INDEX_HEADER = "Hawkr-Next-Index";
 
 const DEFAULT_POLL_INTERVAL_MS = 1000;
@@ -236,18 +235,6 @@ export function uploadSecureFile(
 		(size, signal) => client.beginSecureUpload({ size }, { signal }),
 		file,
 		{ chunkPath: SECURE_CHUNK_PATH, ...opts },
-	);
-}
-
-export function uploadDelegatedSecureFile(
-	client: SecureUploadClient,
-	file: Blob,
-	opts: SecureUploadOptions = {},
-): Promise<SecureUploadOutcome> {
-	return uploadChunks(
-		(size, signal) => client.beginSecureUpload({ size }, { signal }),
-		file,
-		{ chunkPath: DELEGATED_SECURE_CHUNK_PATH, ...opts },
 	);
 }
 

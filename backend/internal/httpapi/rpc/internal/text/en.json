@@ -81,9 +81,6 @@
     "CRM_TAG_NAME_TAKEN": {
       "message": "A tag with this name already exists."
     },
-    "DELEGATION_HANDOFF_UNAVAILABLE": {
-      "message": "This delegation can no longer hand off. Please start a new one."
-    },
     "DESTINATION_NOT_SERVED": {
       "message": "This item can't be shipped to the selected address."
     },

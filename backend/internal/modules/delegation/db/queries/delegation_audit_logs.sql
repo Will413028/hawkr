@@ -96,10 +96,16 @@ WHERE (sqlc.narg(session_id)::bigint IS NULL OR session_id = sqlc.narg(session_i
 -- name: DelegationAuditSummary :one
 SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\_READ')    AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
-       count(*) FILTER (WHERE lower(action) LIKE ANY (sqlc.arg(fulfillment_patterns)::text[])) AS fulfillment_count,
-       count(*) FILTER (WHERE lower(action) LIKE ANY (sqlc.arg(finance_patterns)::text[]))     AS finance_count
+       count(*) FILTER (WHERE result = 'FAILED' AND action NOT LIKE '%\_READ')       AS failed_count
 FROM delegation.admin_operation_audit_logs
 WHERE session_id = sqlc.arg(session_id);
+
+-- name: DelegationAuditActionCounts :many
+SELECT action, count(*) AS succeeded_count
+FROM delegation.admin_operation_audit_logs
+WHERE session_id = sqlc.arg(session_id) AND result = 'SUCCEEDED' AND action NOT LIKE '%\_READ'
+GROUP BY action
+ORDER BY action;
 
 -- name: InsertDelegationAuditLogItem :exec
 INSERT INTO delegation.admin_operation_audit_log_items (audit_log_id, resource_id, resource_name, resource_version_before, resource_version_after)

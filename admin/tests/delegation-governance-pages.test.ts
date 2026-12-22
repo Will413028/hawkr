@@ -278,7 +278,7 @@ test("工作階段列表：查詢框的代號變成篩選、數字 ID 直接開�
 	]);
 });
 
-test("單一工作階段稽核：摘要、失敗筆數與列表各打自己的請求，動作篩選與工作階段 ID 進請求", async () => {
+test("單一工作階段稽核：失敗筆數與各動作筆數取自摘要，列表不顯示理由，動作篩選與工作階段 ID 進請求", async () => {
 	const audits: ListAuditLogsRequest[] = [];
 	const summaries: GetSessionSummaryRequest[] = [];
 	const transport = createRouterTransport(({ service }) => {
@@ -291,6 +291,10 @@ test("單一工作階段稽核：摘要、失敗筆數與列表各打自己的�
 						durationSeconds: 327,
 						operationCount: 2,
 						riskOperationCount: 1,
+						failedOperationCount: 3,
+						actionCounts: [
+							{ action: AuditAction.PRODUCT_DELETE, succeededCount: 2 },
+						],
 						auditRetentionDays: 730,
 					},
 				};
@@ -300,7 +304,7 @@ test("單一工作階段稽核：摘要、失敗筆數與列表各打自己的�
 				return {
 					auditLogs: [auditLog({ resourceName: "梨山盛花園" })],
 					nextPageToken: "",
-					totalSize: req.result === AuditResult.FAILED ? 3 : 1,
+					totalSize: 1,
 				};
 			},
 		});
@@ -314,10 +318,18 @@ test("單一工作階段稽核：摘要、失敗筆數與列表各打自己的�
 	assert.match(bodyText(), /OPS-1KXP05J5SRQPS/);
 	assert.match(bodyText(), /成功 2 · 失敗 3/);
 	assert.match(bodyText(), /更新店面資料/);
-	const failed = audits.find((r) => r.result === AuditResult.FAILED);
-	assert.ok(failed);
-	assert.equal(failed.pageSize, 1);
-	assert.equal(failed.sessionId, "7494008076136087552");
+	assert.match(bodyText(), /成功操作明細刪除商品 2 項/);
+	assert.doesNotMatch(bodyText(), /稽核狀態|未執行任何出貨或財務操作/);
+	assert.equal(
+		[...doc().querySelectorAll(".adm-audit-table th")].some(
+			(th) => th.textContent === "理由",
+		),
+		false,
+	);
+	assert.equal(
+		audits.some((r) => r.result === AuditResult.FAILED),
+		false,
+	);
 	for (const request of audits) {
 		assert.equal(request.sessionId, "7494008076136087552");
 	}

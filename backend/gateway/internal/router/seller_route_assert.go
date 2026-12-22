@@ -34,48 +34,12 @@ func underAnyPrefix(path string, prefixes []string) bool {
 
 var adminPrefix = APIV1Path + AdminPath
 
-var adminNoAuthWhitelist = []string{
-	"GET " + adminPrefix + "/delegated-operations/current",
-	"DELETE " + adminPrefix + "/delegated-operations/current",
-	"GET " + adminPrefix + "/delegated-operations/current/summary",
-	"POST " + adminPrefix + "/delegated-operations/handoff/redeem",
-}
-
 func checkAdminNoWildcard(routes []gin.RouteInfo) []string {
 	var problems []string
 	for _, ri := range routes {
 		if underPrefix(ri.Path, adminPrefix) && strings.Contains(ri.Path, "/*") {
 			problems = append(problems,
 				"wildcard route under /admin (deny-by-default 保證失效，路由表≠攻擊面全集): "+ri.Method+" "+ri.Path)
-		}
-	}
-	return problems
-}
-
-func checkAdminNoAuthWhitelist(mounted map[string]struct{}, noAuth []string, whitelist []string) []string {
-	allowed := make(map[string]struct{}, len(whitelist))
-	for _, w := range whitelist {
-		allowed[w] = struct{}{}
-	}
-	registered := make(map[string]struct{}, len(noAuth))
-	for _, k := range noAuth {
-		registered[k] = struct{}{}
-	}
-
-	var problems []string
-	for _, k := range noAuth {
-		if _, ok := allowed[k]; !ok {
-			problems = append(problems,
-				"/api/v1/admin 前綴不再蘊含 admin 身分，此路由略過 requireAdmin() 卻未列入 A31 白名單: "+k)
-		}
-	}
-	for _, w := range whitelist {
-		if _, ok := registered[w]; !ok {
-			problems = append(problems, "A31 白名單有一支未被掛載為 credential-only 路由: "+w)
-			continue
-		}
-		if _, ok := mounted[w]; !ok {
-			problems = append(problems, "A31 白名單路由未出現在 engine.Routes()（registry 漂移）: "+w)
 		}
 	}
 	return problems
@@ -115,8 +79,6 @@ func assertRouteCoverage(r *gin.Engine) {
 	}
 
 	problems = append(problems, checkAdminNoWildcard(routes)...)
-
-	problems = append(problems, checkAdminNoAuthWhitelist(routeSet, registeredAdminNoAuth(), adminNoAuthWhitelist)...)
 
 	if len(problems) > 0 {
 		panic("route capability assertion failed (46 §3.8 / 56 §8.1.2):\n  " + strings.Join(problems, "\n  "))

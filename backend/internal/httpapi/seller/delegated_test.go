@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -20,7 +21,7 @@ import (
 )
 
 const (
-	delegatedCredential = "good-session"
+	delegatedCredential = "9"
 	delegatedStore      = int64(5)
 )
 
@@ -31,9 +32,9 @@ type delegatedSessions struct {
 
 func (s *delegatedSessions) TouchDelegation(context.Context, int64) error { return nil }
 
-func (s *delegatedSessions) ResolveDelegation(_ context.Context, credential string, _ bool) (moddelegation.DelegationSession, error) {
-	if credential != delegatedCredential {
-		return moddelegation.DelegationSession{}, apperr.Unauthenticated("代行憑證無效")
+func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id, adminID int64) (moddelegation.DelegationSession, error) {
+	if id != 9 || adminID != 31 {
+		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
 	return moddelegation.DelegationSession{
 		ID: 9, Status: moddelegation.DelegationActive, Capabilities: s.caps,
@@ -79,14 +80,23 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 		connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), delegated, owner))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(asAdmin(mux, 31))
 	t.Cleanup(srv.Close)
 	return &delegatedRig{sessions: sessions, runner: runner, acting: acting, client: sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)}
 }
 
+func asAdmin(next http.Handler, adminID int64) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: adminID}))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func asDelegated[T any](msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
-	req.Header().Set(httpdelegation.OperationSessionHeader, delegatedCredential)
+	req.Header().Set(httpdelegation.DelegationSessionHeader, delegatedCredential)
 	return req
 }
 

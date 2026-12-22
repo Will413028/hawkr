@@ -3,12 +3,13 @@ package social
 import (
 	"bytes"
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strings"
+	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -34,15 +35,16 @@ import (
 )
 
 const (
-	goodSession     = "good-session"
+	goodSession     = "9"
 	delegatedStore  = int64(5)
 	delegatedSessID = int64(9)
+	delegatedAdmin  = int64(31)
 )
 
 type fakeSessions struct {
 	sessions map[string]moddelegation.DelegationSession
 	resolved []string
-	activity []bool
+	admins   []int64
 	denied   []string
 	touched  []int64
 }
@@ -52,14 +54,14 @@ func (f *fakeSessions) TouchDelegation(_ context.Context, id int64) error {
 	return nil
 }
 
-func (f *fakeSessions) ResolveDelegation(_ context.Context, c string, activity bool) (moddelegation.DelegationSession, error) {
-	f.resolved = append(f.resolved, c)
-	f.activity = append(f.activity, activity)
-	s, ok := f.sessions[c]
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id, adminID int64) (moddelegation.DelegationSession, error) {
+	f.resolved = append(f.resolved, strconv.FormatInt(id, 10))
+	f.admins = append(f.admins, adminID)
+	v, ok := f.sessions[strconv.FormatInt(id, 10)]
 	if !ok {
-		return moddelegation.DelegationSession{}, apperr.Unauthenticated("代行憑證無效")
+		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
-	return s, nil
+	return v, nil
 }
 
 func (f *fakeSessions) AuthorizeDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
@@ -281,15 +283,30 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(withTestPrincipal(mux))
 	t.Cleanup(srv.Close)
 	return &delegatedEnv{sessions: s, runner: r, idem: idem, posts: p, logs: logs, client: socialv1alpha1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
+}
+
+func withTestPrincipal(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
+			switch r.Header.Get("X-Test-Principal") {
+			case "none":
+			case "account":
+				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5}))
+			default:
+				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: delegatedAdmin}))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func withCredential[T any](msg *T, c string) *connect.Request[T] {
 	req := connect.NewRequest(msg)
 	if c != "" {
-		req.Header().Set(httpdelegation.OperationSessionHeader, c)
+		req.Header().Set(httpdelegation.DelegationSessionHeader, c)
 	}
 	return req
 }
@@ -371,8 +388,8 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 			t.Errorf("代行的 %s 傳給 social 的代行者 = %+v，預期元件交來的那一個", m, a)
 		}
 	}
-	if len(e.sessions.activity) != len(all) || slices.Contains(e.sessions.activity, true) {
-		t.Fatalf("解析 %v，預期每個請求唯讀解析 1 次", e.sessions.activity)
+	if len(e.sessions.resolved) != len(all) || slices.ContainsFunc(e.sessions.admins, func(id int64) bool { return id != delegatedAdmin }) {
+		t.Fatalf("解析 %v（管理員 %v），預期每個請求以登入的管理員解析 1 次", e.sessions.resolved, e.sessions.admins)
 	}
 	if len(e.sessions.touched) != len(all) {
 		t.Fatalf("成功的請求順延 %d 次，預期 %d 次", len(e.sessions.touched), len(all))
@@ -382,22 +399,31 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 	}
 }
 
-func TestInvalidCredentialIsUnauthenticatedAndOnlyLogged(t *testing.T) {
+func TestAnUnknownOrMalformedSessionIDIsNotFound(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	for proc, do := range delegatedCalls(t, e, "secret-credential-value") {
-		if err := do(); connect.CodeOf(err) != connect.CodeUnauthenticated {
-			t.Errorf("%s：%v，預期 unauthenticated", proc, err)
+	for _, id := range []string{"12", "not-a-number"} {
+		for proc, do := range delegatedCalls(t, e, id) {
+			if err := do(); connect.CodeOf(err) != connect.CodeNotFound {
+				t.Errorf("%s %s：%v，預期 not_found", proc, id, err)
+			}
 		}
 	}
 	if len(e.runner.calls) != 0 || len(e.sessions.denied) != 0 {
 		t.Fatalf("不該到元件或授權：%v %v", e.runner.calls, e.sessions.denied)
 	}
-	logs := e.logs.String()
-	if n := strings.Count(logs, "delegation_credential_unresolved"); n != len(DelegatedDeclaration.Methods) {
-		t.Fatalf("安全 log %d 筆，預期每個請求一筆（%d）：%s", n, len(DelegatedDeclaration.Methods), logs)
+}
+
+func TestADelegationHeaderNeedsAnAdminLogin(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	for principal, want := range map[string]connect.Code{"account": connect.CodePermissionDenied, "none": connect.CodeUnauthenticated} {
+		req := withCredential(&pb.ListMyPostsRequest{}, goodSession)
+		req.Header().Set("X-Test-Principal", principal)
+		if _, err := e.client.ListMyPosts(t.Context(), req); connect.CodeOf(err) != want {
+			t.Errorf("%s：%v，預期 %v", principal, err, want)
+		}
 	}
-	if !strings.Contains(logs, socialv1alpha1connect.SocialAppServiceCreatePostProcedure) || strings.Contains(logs, "secret-credential-value") {
-		t.Fatalf("log 要有 procedure、不得有憑證的值：%s", logs)
+	if len(e.runner.calls) != 0 || len(e.sessions.resolved) != 0 {
+		t.Fatalf("不該解析代行 session 或到元件：%v %v", e.sessions.resolved, e.runner.calls)
 	}
 }
 
@@ -405,11 +431,11 @@ func TestWithoutAnyCredentialTheDelegatedPathIsNotEntered(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	for proc, do := range delegatedCalls(t, e, "") {
 		if err := do(); connect.CodeOf(err) != connect.CodeUnauthenticated {
-			t.Errorf("%s：%v，預期 unauthenticated（沒有登入也沒有代行憑證）", proc, err)
+			t.Errorf("%s：%v，預期 unauthenticated（沒有登入也沒有代行標頭）", proc, err)
 		}
 	}
 	if len(e.runner.calls) != 0 || len(e.sessions.resolved) != 0 {
-		t.Fatalf("不該到元件或解析代行憑證：%v %v", e.runner.calls, e.sessions.resolved)
+		t.Fatalf("不該到元件或解析代行 session：%v %v", e.runner.calls, e.sessions.resolved)
 	}
 }
 
@@ -424,8 +450,8 @@ func TestEndedSessionsAreRejectedAndAudited(t *testing.T) {
 		if len(e.runner.calls) != 0 {
 			t.Fatalf("%s 的 session 不該到元件：%v", status, e.runner.calls)
 		}
-		if slices.Contains(e.sessions.activity, true) || len(e.sessions.touched) != 0 {
-			t.Fatalf("%s：被拒絕的請求不該算活動（順延閒置逾時）：%v %v", status, e.sessions.activity, e.sessions.touched)
+		if len(e.sessions.touched) != 0 {
+			t.Fatalf("%s：被拒絕的請求不該算活動（順延閒置逾時）：%v", status, e.sessions.touched)
 		}
 		if len(e.sessions.denied) != len(DelegatedDeclaration.Methods) || !slices.Contains(e.sessions.denied, "POST_READ") {
 			t.Fatalf("%s：被拒絕的請求 %v，預期每個方法一次（含讀取的 POST_READ）", status, e.sessions.denied)

@@ -197,14 +197,14 @@ test("normalizes assistant conversations before generic message threads", () => 
 test("normalizes delegated store, order, and product identifiers", () => {
 	assert.equal(
 		navigationActionId("push", "/adm/2685914682/orders/HK260830001"),
-		"navigate_push_to_adm_storeId_orders_orderNo",
+		"navigate_push_to_adm_sessionId_orders_orderNo",
 	);
 	assert.equal(
 		navigationActionId(
 			"push",
 			"/adm/2685914682/products/843856384063471760/edit",
 		),
-		"navigate_push_to_adm_storeId_products_productId_edit",
+		"navigate_push_to_adm_sessionId_products_productId_edit",
 	);
 });
 

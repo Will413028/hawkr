@@ -21,6 +21,10 @@ import {
 	DelegatedRuntimeTransportError,
 	isDelegatedRuntime,
 } from "@/lib/api/delegated-runtime";
+import {
+	DELEGATED_SESSION_HEADER,
+	pageSessionId,
+} from "@/lib/api/delegated-session-id";
 import { getEnv } from "@/lib/config/env";
 import { activeLocale } from "@/lib/intl/active-locale";
 import type { AppLocale } from "@/lib/intl/locales";
@@ -35,6 +39,9 @@ export function connectBaseUrl(
 ): string {
 	const e = getEnv();
 	if (!isBrowser) return apiHostRoot(e.serverApiBase);
+	if (typeof location !== "undefined" && isWorkspacePath(location.pathname)) {
+		return FIRST_PARTY_CONNECT_PATH;
+	}
 	const base = e.apiBaseUrl;
 	if (base.startsWith("/")) return FIRST_PARTY_CONNECT_PATH;
 	const origin = originOf(base);
@@ -42,6 +49,10 @@ export function connectBaseUrl(
 		return `${origin}${FIRST_PARTY_CONNECT_PATH}`;
 	}
 	return apiHostRoot(base);
+}
+
+function isWorkspacePath(pathname: string | undefined): boolean {
+	return pathname === "/adm" || Boolean(pathname?.startsWith("/adm/"));
 }
 
 function apiHostRoot(restBase: string): string {
@@ -64,6 +75,7 @@ export interface TransportOptions {
 
 export interface PublicTransportOptions extends TransportOptions {
 	visitorIp?: string;
+	noStore?: boolean;
 }
 
 function transportLocale(opts: TransportOptions): AppLocale {
@@ -87,9 +99,9 @@ export function publicTransport(opts: PublicTransportOptions = {}): Transport {
 	const isBrowser = typeof window !== "undefined";
 	return createConnectTransport({
 		baseUrl: connectBaseUrl(isBrowser),
-		useHttpGet: true,
+		useHttpGet: !opts.noStore,
 		defaultTimeoutMs: getEnv().apiTimeoutMs,
-		fetch: publicFetch(isBrowser, opts.visitorIp),
+		fetch: publicFetch(isBrowser, opts.visitorIp, opts.noStore),
 		interceptors: [
 			languageInterceptor(opts),
 			reportInterceptor(),
@@ -121,7 +133,11 @@ function optionalAuthFetch(
 ): typeof fetch {
 	if (!isBrowser) return publicFetch(false, visitorIp);
 	return (input, init) =>
-		fetch(input, { ...init, credentials: "include", cache: "no-store" });
+		fetchOnPage(input, {
+			...init,
+			credentials: "include",
+			cache: "no-store",
+		});
 }
 
 export function authedTransport(opts: TransportOptions = {}): Transport {
@@ -145,20 +161,16 @@ export function authedTransport(opts: TransportOptions = {}): Transport {
 
 export const DELEGATED_CONNECT_PATH = "/adm/api/connect";
 
-export const DELEGATED_STORE_HEADER = "X-Page-Store-Id";
-
 export const DELEGATED_BATCH_TIMEOUT_MS = 60_000;
 
-export function delegatedTransport(
-	opts: TransportOptions & { storeId: string },
-): Transport {
+export function delegatedTransport(opts: TransportOptions = {}): Transport {
 	return createConnectTransport({
 		baseUrl: DELEGATED_CONNECT_PATH,
 		defaultTimeoutMs: Math.max(
 			getEnv().apiTimeoutMs,
 			DELEGATED_BATCH_TIMEOUT_MS,
 		),
-		fetch: delegatedFetch(opts.storeId),
+		fetch: delegatedFetch(),
 		interceptors: [
 			languageInterceptor({ locale: "zh-TW", ...opts }),
 			reportInterceptor(sentryCapture("authed")),
@@ -167,19 +179,44 @@ export function delegatedTransport(
 	});
 }
 
-function delegatedFetch(storeId: string): typeof fetch {
-	return (input, init) => {
+function delegatedFetch(): typeof fetch {
+	return async (input, init) => {
 		const headers = new Headers(init?.headers);
 		headers.set("X-Requested-With", "XMLHttpRequest");
-		headers.set(DELEGATED_STORE_HEADER, storeId);
-		return fetch(input, {
-			...init,
-			headers,
-			credentials: "same-origin",
-			cache: "no-store",
-			redirect: "manual",
-		});
+		const sessionId = pageSessionId();
+		if (sessionId) headers.set(DELEGATED_SESSION_HEADER, sessionId);
+		return fetchBehindAccess(input, { ...init, headers, cache: "no-store" });
 	};
+}
+
+async function fetchBehindAccess(
+	input: RequestInfo | URL,
+	init: RequestInit,
+): Promise<Response> {
+	const response = await fetch(input, {
+		...init,
+		credentials: "same-origin",
+		redirect: "manual",
+	});
+	if (
+		response.type === "opaqueredirect" ||
+		(response.status >= 300 && response.status < 400)
+	) {
+		throw new ConnectError(
+			"delegated session is signed out",
+			Code.Unauthenticated,
+		);
+	}
+	return response;
+}
+
+function fetchOnPage(
+	input: RequestInfo | URL,
+	init: RequestInit,
+): Promise<Response> {
+	return typeof location !== "undefined" && isWorkspacePath(location.pathname)
+		? fetchBehindAccess(input, init)
+		: fetch(input, init);
 }
 
 export function streamTransport(opts: TransportOptions = {}): Transport {
@@ -343,7 +380,11 @@ function emitAuthExpired(detail: { path: string; message: string }): void {
 	window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail }));
 }
 
-function publicFetch(isBrowser: boolean, visitorIp?: string): typeof fetch {
+function publicFetch(
+	isBrowser: boolean,
+	visitorIp?: string,
+	noStore?: boolean,
+): typeof fetch {
 	return async (input, init) => {
 		const headers = new Headers(init?.headers);
 		if (!isBrowser) {
@@ -357,10 +398,11 @@ function publicFetch(isBrowser: boolean, visitorIp?: string): typeof fetch {
 			});
 			if (attestation) headers.set(ORIGIN_AUTH_HEADER, attestation);
 		}
-		return fetch(input, {
+		return fetchOnPage(input, {
 			...init,
 			headers,
 			credentials: "omit",
+			...(noStore ? { cache: "no-store" as const } : {}),
 		});
 	};
 }

@@ -3,6 +3,8 @@ import test from "node:test";
 import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
+process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
 
 type Redirect = {
@@ -67,7 +69,7 @@ test("dev routes /en, so every page redirect exists under /en too, with the pref
 
 test("the staff workspace redirect has no locale twin: /adm is not localized", async () => {
 	const { redirects } = await loadConfig("dev", "dev-adm");
-	assert.ok(redirects.some((r) => r.source === "/adm/:storeId(\\d+)"));
+	assert.ok(redirects.some((r) => r.source.startsWith("/adm/:sessionId(")));
 	assert.equal(
 		redirects.some(
 			(r) => r.source.includes("/adm/") && r.source.startsWith("/en"),

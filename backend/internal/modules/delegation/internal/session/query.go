@@ -65,30 +65,23 @@ func (m *Module) ActiveSessionsOfStore(ctx context.Context, storeID int64, now t
 	})
 }
 
-var (
-	fulfillmentAreaTerms = []string{"fulfillment", "shipment", "cancel"}
-	financeAreaTerms     = []string{"refund", "payment", "finance"}
-)
-
-func likePatterns(terms []string) []string {
-	out := make([]string, len(terms))
-	for i, t := range terms {
-		out[i] = "%" + t + "%"
-	}
-	return out
-}
-
 func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.DelegationSummary, error) {
 	q := m.q(ctx)
 	s, err := delegationSessionRow(ctx, q, id)
 	if err != nil {
 		return model.DelegationSummary{}, err
 	}
-	c, err := q.DelegationAuditSummary(ctx, store.DelegationAuditSummaryParams{
-		FulfillmentPatterns: likePatterns(fulfillmentAreaTerms), FinancePatterns: likePatterns(financeAreaTerms), SessionID: id,
-	})
+	c, err := q.DelegationAuditSummary(ctx, id)
 	if err != nil {
 		return model.DelegationSummary{}, fmt.Errorf("delegation：計算代行摘要：%w", err)
+	}
+	actionRows, err := q.DelegationAuditActionCounts(ctx, id)
+	if err != nil {
+		return model.DelegationSummary{}, fmt.Errorf("delegation：計算代行各動作筆數：%w", err)
+	}
+	actions := make([]model.ActionCount, len(actionRows))
+	for i, r := range actionRows {
+		actions[i] = model.ActionCount{Action: model.AuditAction(r.Action), SucceededCount: r.SucceededCount}
 	}
 	now := m.d.Now()
 	end := now
@@ -111,13 +104,13 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id int64) (model.
 		session.RevokedByDisplayName = revokerDisplayName(admins, s.RevokedByAdminID)
 	}
 	return model.DelegationSummary{
-		Session:                session,
-		Duration:               duration,
-		OperationCount:         c.SucceededCount,
-		RiskOperationCount:     c.HighRiskCount,
-		FulfillmentActionCount: c.FulfillmentCount,
-		FinanceActionCount:     c.FinanceCount,
-		AuditRetentionDays:     model.DelegationAuditRetentionDays,
+		Session:              session,
+		Duration:             duration,
+		OperationCount:       c.SucceededCount,
+		RiskOperationCount:   c.HighRiskCount,
+		FailedOperationCount: c.FailedCount,
+		ActionCounts:         actions,
+		AuditRetentionDays:   model.DelegationAuditRetentionDays,
 	}, nil
 }
 

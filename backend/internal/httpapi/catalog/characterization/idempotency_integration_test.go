@@ -12,7 +12,6 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 
-	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
@@ -158,23 +157,10 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store int64, caps ...
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := m.delegation.RedeemDelegationHandoff(ctx, started.HandoffCode)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := m.delegation.ResolveDelegation(ctx, r.Credential, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(httpdelegation.OperationSessionHeader, r.Credential)
-			return next(ctx, req)
-		}
-	})
+	id := started.Session.ID
 	return delegatedSession{
-		id: s.ID, credential: r.Credential, storeID: store,
-		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header)),
+		id: id, adminID: a.Principal.ID, storeID: store,
+		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
 	}
 }
 
@@ -205,7 +191,7 @@ func TestTheSameRequestIDFromAnotherSessionDoesNotRerun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.delegation.EndDelegation(ctx, a.credential); err != nil {
+	if _, err := m.delegation.EndOwnDelegationSession(ctx, a.id, a.adminID); err != nil {
 		t.Fatal(err)
 	}
 	b := m.delegateAgain(t, "idem-b", storeID, productCaps...)

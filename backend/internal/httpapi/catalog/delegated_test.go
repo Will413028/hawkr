@@ -3,11 +3,13 @@ package catalog
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"testing"
 	"uuid"
 
@@ -31,7 +33,7 @@ import (
 )
 
 const (
-	goodCredential = "good-session"
+	goodCredential = "9"
 	sessionStore   = int64(5)
 	sessionID      = int64(9)
 	sessionAdmin   = int64(31)
@@ -46,12 +48,12 @@ type fakeSessions struct {
 
 func (f *fakeSessions) TouchDelegation(context.Context, int64) error { return nil }
 
-func (f *fakeSessions) ResolveDelegation(_ context.Context, c string, _ bool) (moddelegation.DelegationSession, error) {
-	s, ok := f.sessions[c]
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id, _ int64) (moddelegation.DelegationSession, error) {
+	v, ok := f.sessions[strconv.FormatInt(id, 10)]
 	if !ok {
-		return moddelegation.DelegationSession{}, apperr.Unauthenticated("代行憑證無效")
+		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
 	}
-	return s, nil
+	return v, nil
 }
 
 func (f *fakeSessions) AuthorizeDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
@@ -258,14 +260,23 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	path, handler := catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(asAdmin(mux, 31))
 	t.Cleanup(srv.Close)
 	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
 }
 
+func asAdmin(next http.Handler, adminID int64) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: adminID}))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func asSession[T any](msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
-	req.Header().Set(httpdelegation.OperationSessionHeader, goodCredential)
+	req.Header().Set(httpdelegation.DelegationSessionHeader, goodCredential)
 	return req
 }
 
@@ -461,12 +472,13 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 		return nil, nil
 	})
 	req := connect.NewRequest(&pb.ListMyProductsRequest{})
-	req.Header().Set(httpdelegation.OperationSessionHeader, goodCredential)
-	_, err := rpc.NewInterceptor(logger).WrapUnary(inner)(t.Context(), &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
+	req.Header().Set(httpdelegation.DelegationSessionHeader, goodCredential)
+	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 31})
+	_, err := rpc.NewInterceptor(logger).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
 	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
 		t.Fatalf("不在集合的 App 方法帶代行標頭：%v（called=%v），預期 permission_denied", err, called)
 	}
-	_, err = rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...).WrapUnary(inner)(t.Context(), &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
+	_, err = rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
 	if err != nil || !called {
 		t.Fatalf("集合內的 App 方法帶代行標頭：%v（called=%v），預期放行給代行 interceptor", err, called)
 	}

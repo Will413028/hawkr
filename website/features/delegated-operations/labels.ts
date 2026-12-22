@@ -92,6 +92,13 @@ export function delegatedSessionStateCopy(state: DelegatedSessionState): {
 				description:
 					"為避免操作錯誤店家，已停止所有代行操作。請返回 ADM 重新選擇目標。",
 			};
+		case "signed_out":
+			return {
+				label: "請重新登入",
+				title: "請重新登入",
+				description:
+					"登入已失效，已停止所有代行操作。請重新整理本頁登入後再繼續。",
+			};
 		default:
 			return {
 				label: "代行不可用",

@@ -1,6 +1,7 @@
 "use client";
 
 import type * as React from "react";
+import { sessionIdFromPath } from "@/lib/api/delegated-session-id";
 import { usePathname } from "@/lib/intl/navigation";
 import { DelegatedSessionProvider } from "../state/DelegatedSessionContext";
 import DelegatedWorkspaceFrame from "./DelegatedWorkspaceFrame";
@@ -13,20 +14,13 @@ export default function DelegatedRuntimeBoundary({
 	children: React.ReactNode;
 }) {
 	const pathname = usePathname() ?? "";
-	const segment = pathname.split("/")[2] ?? "";
-	const storeId = /^\d{1,19}$/.test(segment) ? segment : null;
+	const sessionId = sessionIdFromPath(pathname);
 
-	if (!storeId) return <>{children}</>;
+	if (!sessionId) return <>{children}</>;
 
 	return (
-		<DelegatedSessionProvider
-			storeId={storeId}
-			returnUrl={`${admOrigin}/admin/merchants/${encodeURIComponent(storeId)}`}
-			admOrigin={admOrigin}
-		>
-			<DelegatedWorkspaceFrame storeId={storeId}>
-				{children}
-			</DelegatedWorkspaceFrame>
+		<DelegatedSessionProvider sessionId={sessionId} admOrigin={admOrigin}>
+			<DelegatedWorkspaceFrame>{children}</DelegatedWorkspaceFrame>
 		</DelegatedSessionProvider>
 	);
 }

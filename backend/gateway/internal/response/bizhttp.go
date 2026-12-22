@@ -21,7 +21,6 @@ var bizHTTPStatus = map[int32]int{
 	bizcode.DelegationSessionExpired:       http.StatusGone,
 	bizcode.DelegationSessionRevoked:       http.StatusGone,
 	bizcode.DelegationSessionNotFound:      http.StatusGone,
-	bizcode.DelegationHandoffInvalid:       http.StatusGone,
 	bizcode.DelegationStoreNotOperable:     http.StatusUnprocessableEntity,
 	bizcode.DelegationRateLimited:          http.StatusTooManyRequests,
 	bizcode.DelegationUpstreamUnavailable:  http.StatusFailedDependency,

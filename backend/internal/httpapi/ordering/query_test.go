@@ -136,7 +136,7 @@ func (f *fakeDelegated) DelegatedRead(ctx context.Context, c moddelegation.Deleg
 
 type fakeSessions struct{}
 
-func (fakeSessions) ResolveDelegation(context.Context, string, bool) (moddelegation.DelegationSession, error) {
+func (fakeSessions) OwnDelegationSession(context.Context, int64, int64) (moddelegation.DelegationSession, error) {
 	return moddelegation.DelegationSession{ID: 3}, nil
 }
 func (fakeSessions) TouchDelegation(context.Context, int64) error { return nil }
@@ -198,7 +198,11 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})))
+		p := identity.Principal{Kind: identity.PrincipalAccount, ID: 5}
+		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
+			p = identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}
+		}
+		mux.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), p)))
 	}))
 	t.Cleanup(srv.Close)
 	return orderingv1alpha1connect.NewOrderingAppServiceClient(srv.Client(), srv.URL)
@@ -206,7 +210,7 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 
 func delegatedRequest[T any](msg *T) *connect.Request[T] {
 	r := connect.NewRequest(msg)
-	r.Header().Set(httpdelegation.OperationSessionHeader, "operation-credential")
+	r.Header().Set(httpdelegation.DelegationSessionHeader, "9")
 	return r
 }
 

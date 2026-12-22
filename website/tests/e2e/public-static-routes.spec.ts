@@ -14,6 +14,7 @@ import {
 import { installProviderMocks } from "./helpers/mock-gsi";
 import { assertNoResidualLoading } from "./helpers/page-stability";
 import { gotoStreamed } from "./helpers/streamed-navigation";
+import { workspaceBaseUrl } from "./helpers/workspace-origin";
 
 const LOADER_KEY = "hawkr:initial-loader-seen";
 const PERMANENT_REDIRECT_SOURCES = new Set(
@@ -259,7 +260,7 @@ async function assertPublicStaticRoute(
 	guestState: GuestPageState,
 ) {
 	const runtimeIssues = attachRuntimeMonitors(page, baseURL);
-	const response = await gotoStreamed(page, route, {
+	const response = await gotoStreamed(page, new URL(route, baseURL).href, {
 		timeout: 25_000,
 	});
 	expect(response, `${route} returned no document response`).toBeTruthy();
@@ -345,7 +346,9 @@ test.describe("canonical public static route browser health", {
 			tag: ["@live"],
 		}, async ({ page, baseURL }) => {
 			test.setTimeout(45_000);
-			const appBaseURL = baseURL ?? "http://localhost:3000";
+			const appBaseURL = route.startsWith("/adm/")
+				? workspaceBaseUrl(baseURL)
+				: (baseURL ?? "http://localhost:3000");
 			const guestState = await prepareGuestPage(page);
 			await assertPublicStaticRoute(page, route, appBaseURL, guestState);
 		});

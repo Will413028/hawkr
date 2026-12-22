@@ -18,15 +18,14 @@ export default function DelegatedCapabilityGate({
 	backLabel?: string;
 	children: React.ReactNode;
 }) {
-	const { hasCapability, summary } = useDelegatedSession();
-	const storeId = summary?.target.storeId ?? "";
+	const { hasCapability, sessionId } = useDelegatedSession();
 	return (
 		<DelegatedCapabilityGateView
 			granted={hasCapability(capability)}
 			reason={reason}
 			backHref={
-				backSegment && storeId
-					? `/adm/${encodeURIComponent(storeId)}/${backSegment}`
+				backSegment
+					? `/adm/${encodeURIComponent(sessionId)}/${backSegment}`
 					: undefined
 			}
 			backLabel={backLabel}

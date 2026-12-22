@@ -114,11 +114,10 @@ test("known dynamic routes collapse identifiers to stable templates", () => {
 			origin: ORIGIN,
 		}),
 		{
-			pagePath: "/adm/:storeId/orders/:orderNo",
-			pageLocation: `${ORIGIN}/adm/:storeId/orders/:orderNo`,
+			pagePath: "/adm/:sessionId/orders/:orderNo",
+			pageLocation: `${ORIGIN}/adm/:sessionId/orders/:orderNo`,
 		},
 	);
-	assert.equal(privacySafeRoutePathname("/adm/enter"), "/adm/enter");
 });
 
 test("unknown and 404 paths fail closed instead of exposing path input", () => {
@@ -142,13 +141,13 @@ test("unknown and 404 paths fail closed instead of exposing path input", () => {
 test("delegated catch-all routes collapse the complete unknown area", () => {
 	assert.equal(
 		privacySafeRoutePathname("/adm/2685914682/private@example.com"),
-		"/adm/:storeId/:area",
+		"/adm/:sessionId/:area",
 	);
 	assert.equal(
 		privacySafeRoutePathname(
 			"/adm/2685914682/orders/HK260830001/private@example.com",
 		),
-		"/adm/:storeId/orders/:orderNo",
+		"/adm/:sessionId/orders/:orderNo",
 	);
 });
 
@@ -203,7 +202,7 @@ test("dynamic page titles collapse to their safe route template", () => {
 			"訂單 HK260830001｜Hawkr",
 			"/adm/2685914682/orders/HK260830001",
 		),
-		"/adm/:storeId/orders/:orderNo",
+		"/adm/:sessionId/orders/:orderNo",
 	);
 });
 

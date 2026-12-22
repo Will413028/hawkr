@@ -2,7 +2,7 @@
 // @generated from file hawkr/social/v1alpha1/social.proto (package hawkr.social.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-// social 模組給前台的 API：店家貼文與留言的公開讀取（SocialPublicService），瀏覽打點（RecordPostView），以及登入者的互動寫入與店主的貼文管理（SocialAppService：分享、讚、留言、討論區；店主與代行營運的貼文 CRUD、發布、排程、店家範圍的留言與動態數；代行以 X-HK-Operation-Session 標頭帶代行 session，能力 posts.read、posts.write、posts.publish 依方法宣告）。
+// social 模組給前台的 API：店家貼文與留言的公開讀取（SocialPublicService），瀏覽打點（RecordPostView），以及登入者的互動寫入與店主的貼文管理（SocialAppService：分享、讚、留言、討論區；店主與代行營運的貼文 CRUD、發布、排程、店家範圍的留言與動態數）。
 //
 // ID 是不透明的字串（貼文與留言是 UUID，店家是過渡期的十進位整數字串），client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image，店家卡片是 hawkr.common.v1alpha1.StoreCard。

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getDelegatedCookieName } from "../features/delegated-operations/server/session";
 
-const CREDENTIAL = "dops_test_credential_0123456789abcdef";
+const IDENTITY = "header.identity.signature";
+const SESSION_ID = "7494590778405027840";
 const LOCAL_ORIGIN = "http://localhost:3000";
 const SERVICE = "hawkr.media.v1alpha1.MediaAppService";
 const TOKEN = "eyJhbGciOiJIUzI1NiJ9.payload.sig";
@@ -39,12 +39,13 @@ function stubFetch(responder: (call: Call) => Response): {
 function request(
 	path: string,
 	method: "GET" | "POST",
-	extra: { cookie?: boolean; body?: unknown } = {},
+	extra: { identity?: boolean; body?: unknown } = {},
 ): Request {
 	const headers = new Headers();
-	if (extra.cookie !== false) {
-		headers.set("cookie", `${getDelegatedCookieName()}=${CREDENTIAL}`);
+	if (extra.identity !== false) {
+		headers.set("cf-access-jwt-assertion", IDENTITY);
 	}
+	headers.set("x-page-session-id", SESSION_ID);
 	if (method === "POST") {
 		headers.set("x-requested-with", "XMLHttpRequest");
 		headers.set("origin", LOCAL_ORIGIN);
@@ -84,7 +85,7 @@ async function get(): Promise<Handler> {
 
 const ctx = (sessionId: string) => ({ params: Promise.resolve({ sessionId }) });
 
-test("BeginUpload：打 MediaAppService，憑證在標頭，回 stagedToken、uploadUrl、uploadHeaders，不讀 session 綁定店", async () => {
+test("BeginUpload：打 MediaAppService，身分在標頭，回 stagedToken、uploadUrl、uploadHeaders", async () => {
 	const stub = stubFetch(() =>
 		Response.json({
 			stagedToken: TOKEN,
@@ -101,8 +102,9 @@ test("BeginUpload：打 MediaAppService，憑證在標頭，回 stagedToken、up
 		assert.equal(stub.calls.length, 1);
 		assert.ok(stub.calls[0].url.includes(`/${SERVICE}/BeginUpload`));
 		const sent = new Headers(stub.calls[0].init.headers);
-		assert.equal(sent.get("X-HK-Operation-Session"), CREDENTIAL);
-		assert.ok(!stub.calls[0].url.includes(CREDENTIAL));
+		assert.equal(sent.get("Authorization"), `Bearer ${IDENTITY}`);
+		assert.equal(sent.get("X-Delegation-Session"), SESSION_ID);
+		assert.ok(!stub.calls[0].url.includes(IDENTITY));
 		const payload = (await response.json()) as {
 			code: number;
 			data: { stagedToken: string; uploadUrl: string };
@@ -152,19 +154,19 @@ test("CompleteUpload 與 GetUpload：staged token 取自路徑，GetUpload 回�
 	}
 });
 
-test("送出前檢查：沒憑證 401、非法 token 路徑段 400、begin 的 body 不合法 400，都不打上游", async () => {
+test("送出前檢查：沒身分 401、非法 token 路徑段 400、begin 的 body 不合法 400，都不打上游", async () => {
 	const stub = stubFetch(() => {
 		throw new Error("檢查失敗時打了上游");
 	});
 	try {
-		const noCookie = await (await begin())(
+		const noIdentity = await (await begin())(
 			request("/adm/api/media/upload_sessions", "POST", {
-				cookie: false,
+				identity: false,
 				body: BEGIN_BODY,
 			}),
 			ctx(""),
 		);
-		assert.equal(noCookie.status, 401);
+		assert.equal(noIdentity.status, 401);
 
 		for (const body of [
 			{},

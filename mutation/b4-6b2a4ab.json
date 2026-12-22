@@ -37,15 +37,6 @@
    "why": "the module stops enforcing capability dependencies at grant, update and start"
   },
   {
-   "id": "handoff-code-replayed",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/delegation/internal/session/session.go",
-   "old": "code := model.NewHandoffCode()\n\tvar out model.IssuedHandoff",
-   "new": "code := \"dhof_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"\n\tvar out model.IssuedHandoff",
-   "test": "internal/httpapi/delegation ^TestCreateDelegationHandoffIssuesAFreshSingleUseURLEachTime$",
-   "why": "the handoff RPC hands out the same code on every call, as a cached replay would"
-  },
-  {
    "id": "idempotency-scope-without-the-actor",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/delegation/admin.go",

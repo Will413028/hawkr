@@ -38,10 +38,10 @@ func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
 }
 
 type delegatedSession struct {
-	id         int64
-	credential string
-	storeID    int64
-	client     catalogv1alpha1connect.SellerCatalogAppServiceClient
+	id      int64
+	adminID int64
+	storeID int64
+	client  catalogv1alpha1connect.SellerCatalogAppServiceClient
 }
 
 func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...delegation.Capability) delegatedSession {
@@ -69,23 +69,20 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := m.delegation.RedeemDelegationHandoff(ctx, started.HandoffCode)
-	if err != nil {
-		t.Fatal(err)
+	id := started.Session.ID
+	return delegatedSession{
+		id: id, adminID: admin, storeID: store,
+		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
 	}
-	s, err := m.delegation.ResolveDelegation(ctx, r.Credential, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+}
+
+func (m *monolith) asDelegate(sessionID int64) connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(httpdelegation.OperationSessionHeader, r.Credential)
+			req.Header().Set("Authorization", "Bearer "+m.adminToken)
+			req.Header().Set(httpdelegation.DelegationSessionHeader, strconv.FormatInt(sessionID, 10))
 			return next(ctx, req)
 		}
-	})
-	return delegatedSession{
-		id: s.ID, credential: r.Credential, storeID: store,
-		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header)),
 	}
 }
 
@@ -252,13 +249,7 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 	ctx := t.Context()
 	_, store := m.newCustomer(t, true)
 	s := m.delegate(t, "outside", store, productCaps...)
-	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(httpdelegation.OperationSessionHeader, s.credential)
-			return next(ctx, req)
-		}
-	})
-	social := socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))
+	social := socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(s.id)))
 	_, err := social.LikePost(ctx, connect.NewRequest(&socialpb.LikePostRequest{PostId: uuid.NewV4().String()}))
 	wantCode(t, err, connect.CodePermissionDenied)
 }
@@ -272,7 +263,7 @@ func bearer(token string) connect.UnaryInterceptorFunc {
 	}
 }
 
-func TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached(t *testing.T) {
+func TestAStoreOwnerBearerWithADelegationSessionIsRejected(t *testing.T) {
 	m := startMonolith(t)
 	ctx := t.Context()
 	_, store := m.newCustomer(t, true)
@@ -290,15 +281,18 @@ func TestDelegatedCreateSucceedsWhenASuspendedCustomersBearerIsAlsoAttached(t *t
 	}
 	header := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(httpdelegation.OperationSessionHeader, s.credential)
+			req.Header().Set(httpdelegation.DelegationSessionHeader, strconv.FormatInt(s.id, 10))
 			return next(ctx, req)
 		}
 	})
 	delegated := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token), header))
 	category := m.leafCategory(t)
-	if _, err := delegated.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號旁的代行")})); err != nil {
-		t.Fatal(err)
-	}
+	_, err = delegated.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號帶代行標頭")}))
+	wantCode(t, err, connect.CodePermissionDenied)
+	ownerToken, _ := m.newCustomer(t, true)
+	owner := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken), header))
+	_, err = owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "店主帶代行標頭")}))
+	wantCode(t, err, connect.CodePermissionDenied)
 	suspendedOnly := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
 	_, err = suspendedOnly.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號自己寫")}))
 	wantCode(t, err, connect.CodePermissionDenied)

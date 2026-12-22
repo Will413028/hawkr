@@ -3,8 +3,6 @@ import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
-	type CreateDelegationHandoffRequest,
-	CreateDelegationHandoffResponseSchema,
 	type StartDelegationRequest,
 	StartDelegationResponseSchema,
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
@@ -19,14 +17,11 @@ import {
 } from "../src/features/delegated-operations/requests";
 import {
 	DelegationStartError,
-	fetchHandoffUrl,
 	type StartFlowClient,
 	startSession,
 } from "../src/features/delegated-operations/start";
 import { at, session, UUID_V4 } from "./fixtures/delegation-fixtures";
 
-const URL_OK =
-	"https://web.example.com/adm/enter?code=dhof_9tJ0mQx7Kd2ZfVb3Rn8sYuC1Ea6Ph4Lw5Ti0Og2NkJ8";
 const NOW = timestampMs(at(2));
 const deps = { now: () => NOW };
 
@@ -41,21 +36,12 @@ function request(): StartDelegationRequest {
 	});
 }
 
-function clientOf(started: ReturnType<typeof startedWith>, url = URL_OK) {
-	const calls = {
-		start: [] as StartDelegationRequest[],
-		handoff: [] as CreateDelegationHandoffRequest[],
-	};
+function clientOf(started: ReturnType<typeof startedWith>) {
+	const calls = { start: [] as StartDelegationRequest[] };
 	const client: StartFlowClient = {
 		startDelegation: async (req) => {
 			calls.start.push(req);
 			return started;
-		},
-		createDelegationHandoff: async (req) => {
-			calls.handoff.push(req);
-			return create(CreateDelegationHandoffResponseSchema, {
-				handoffUrl: url,
-			});
 		},
 	};
 	return { client, calls };
@@ -65,15 +51,11 @@ function startedWith(init: Parameters<typeof session>[0] = {}) {
 	return create(StartDelegationResponseSchema, { session: session(init) });
 }
 
-test("開始代行只送 start（UUIDv4 request_id），再用 session id 換交接網址，不讀摘要或列表", async () => {
+test("開始代行只送 start（UUIDv4 request_id），不讀摘要或列表", async () => {
 	const { client, calls } = clientOf(startedWith());
 	const started = await startSession(client, request(), deps);
-	assert.equal(started.id, "7494008076136087552");
-	assert.equal(calls.handoff.length, 0);
+	assert.equal(started.session.id, "7494008076136087552");
 	assert.match(calls.start[0].requestId, UUID_V4);
-	const url = await fetchHandoffUrl(client, started.id);
-	assert.equal(url, URL_OK);
-	assert.equal(calls.handoff[0].sessionId, "7494008076136087552");
 	assert.equal(calls.start.length, 1);
 });
 
@@ -86,33 +68,51 @@ test("start 回應與請求對不上：整個擋下", async () => {
 		startedWith({ status: DelegationStatus.REVOKED }),
 		startedWith({ expireTime: at(60) }),
 	]) {
-		const { client, calls } = clientOf(response);
+		const { client } = clientOf(response);
 		await assert.rejects(
 			startSession(client, request(), deps),
 			(error: unknown) =>
 				error instanceof DelegationStartError &&
 				error.code === "INVALID_DELEGATED_OPERATION_CONTRACT",
 		);
-		assert.equal(calls.handoff.length, 0);
 	}
 });
 
-test("交接網址是空的、不是 http(s)、或缺少 code：不得導向", async () => {
-	for (const url of [
-		"",
-		"not a url",
-		"javascript:alert(1)",
-		"ftp://web.example.com/adm/enter?code=abc",
-		"https://web.example.com/adm/enter",
-		"https://web.example.com/adm/enter?code=",
-	]) {
-		const { client } = clientOf(startedWith(), url);
+test("工作區網址是設定的網域加工作階段 ID；沒設定或格式不對就不建立工作階段", async (t) => {
+	const original = {
+		origin: process.env.NEXT_PUBLIC_WORKSPACE_ORIGIN,
+		mode: process.env.NODE_ENV,
+	};
+	const env = process.env as Record<string, string | undefined>;
+	t.after(() => {
+		env.NEXT_PUBLIC_WORKSPACE_ORIGIN = original.origin;
+		env.NODE_ENV = original.mode;
+		if (original.origin === undefined) delete env.NEXT_PUBLIC_WORKSPACE_ORIGIN;
+		if (original.mode === undefined) delete env.NODE_ENV;
+	});
+
+	env.NEXT_PUBLIC_WORKSPACE_ORIGIN = "https://workspace.example";
+	const { url } = await startSession(
+		clientOf(startedWith()).client,
+		request(),
+		deps,
+	);
+	assert.equal(
+		url,
+		"https://workspace.example/adm/7494008076136087552/products",
+	);
+
+	env.NODE_ENV = "production";
+	for (const origin of [undefined, "workspace.example"]) {
+		if (origin === undefined) delete env.NEXT_PUBLIC_WORKSPACE_ORIGIN;
+		else env.NEXT_PUBLIC_WORKSPACE_ORIGIN = origin;
+		const { client, calls } = clientOf(startedWith());
 		await assert.rejects(
-			fetchHandoffUrl(client, "7494008076136087552"),
+			startSession(client, request(), deps),
 			(error: unknown) =>
 				error instanceof DelegationStartError &&
-				error.code === "INVALID_DELEGATED_OPERATION_CONTRACT",
-			url,
+				error.code === "WORKSPACE_ORIGIN_MISSING",
 		);
+		assert.equal(calls.start.length, 0);
 	}
 });

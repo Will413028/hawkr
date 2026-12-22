@@ -1,8 +1,10 @@
 "use client";
 
+import { commonUnknown, delegationAuditAction } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 import {
 	type DelegatedEndSummary,
@@ -73,8 +75,6 @@ export default function OperationEndDialog({
 					</p>
 				)}
 
-				{summary ? <SafetyCard summary={summary} /> : null}
-
 				<p className="text-center text-[0.75rem] text-foreground-soft">
 					結束後將清除本機暫存的商店資料並返回 ADM 商家詳情。
 				</p>
@@ -91,36 +91,31 @@ export default function OperationEndDialog({
 }
 
 function EndSummaryRows({ summary }: { summary: DelegatedEndSummary }) {
-	const durationMinutes = Math.max(
-		0,
-		Math.round(Number(summary.durationSeconds) / 60),
-	);
+	const ut = useUiText();
+	const durationMinutes = Math.max(0, Math.round(summary.durationSeconds / 60));
 	return (
 		<>
 			<dl className="flex flex-col gap-2 rounded-hk-md bg-default-50 p-4 text-[0.8125rem]">
 				<Row label="工作時長" value={`${durationMinutes} 分鐘`} />
 
 				<Row label="成功操作" value={`${summary.operationCount} 項操作`} />
+
+				{summary.actionCounts.map(({ action, succeededCount }) => (
+					<Row
+						key={action}
+						label={
+							optionalText(ut, delegationAuditAction(action)) ??
+							ut(commonUnknown())
+						}
+						value={`${succeededCount} 項`}
+					/>
+				))}
 			</dl>
 			<p className="text-[0.75rem] text-foreground-soft">
 				「成功操作」<strong>只含已成功</strong>
 				的紀錄，失敗不計入。完整的成功／失敗紀錄，請看 ADM 的「代行紀錄」。
 			</p>
 		</>
-	);
-}
-
-function SafetyCard({ summary }: { summary: DelegatedEndSummary }) {
-	const clean =
-		summary.fulfillmentActionCount === "0" &&
-		summary.financeActionCount === "0";
-	return clean ? (
-		<p className="adm-end-dialog__safe">未執行任何出貨或財務操作</p>
-	) : (
-		<p className="adm-end-dialog__alert" role="alert">
-			偵測到出貨或財務操作（{summary.fulfillmentActionCount} /{" "}
-			{summary.financeActionCount}）。代行不具備這些能力，請立即回報平台工程。
-		</p>
 	);
 }
 

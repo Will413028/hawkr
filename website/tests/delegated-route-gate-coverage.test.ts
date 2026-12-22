@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { DELEGATED_AREA_CAPABILITY } from "../features/delegated-operations/nav-policy";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const WORKSPACE = "app/(delegated)/adm/[storeId]";
+const WORKSPACE = "app/(delegated)/adm/[sessionId]";
 
 function source(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8");
@@ -24,7 +24,7 @@ const COVERAGE: Record<string, Coverage> = {
 		why: "catch-all 本身就是「本期未開放」的空狀態頁",
 		proof: [
 			[
-				"app/(delegated)/adm/[storeId]/[...area]/page.tsx",
+				"app/(delegated)/adm/[sessionId]/[...area]/page.tsx",
 				/<DelegatedAreaUnauthorized\b/u,
 			],
 		],

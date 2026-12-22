@@ -20,8 +20,6 @@ tags:
   description: 售後-賣家
 - name: Checkout
   description: 結帳：結帳流程
-- name: DelegatedOperations
-  description: 代行營運
 - name: Dev
   description: 開發工具：開發環境工具
 - name: Health
@@ -367,131 +365,6 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '409':
           description: AFTERSALE_INVALID_STATUS (status 不在 20/25/27/28)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/admin/delegated-operations/current:
-    delete:
-      operationId: endCurrentDelegatedOperation
-      summary: 結束當前代行工作階段
-      description: 結束＝立刻到期（expires_at 收到 now），語意與 expired 一致，不需要任何排程器。冪等：已結束／已到期／已撤銷仍回同樣的 200；credential 無法解析時同樣回 200 {"ended":true}——此時不存在任何以該 credential 進行的代行，而回 401／404 會讓前端判定「結果不明」並把工作區寫入永久封鎖。
-      tags:
-      - DelegatedOperations
-      parameters:
-      - name: X-HK-Operation-Session
-        in: header
-        description: operation credential
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/DelegationEndData'
-                  message:
-                    type: string
-        '424':
-          description: Failed Dependency
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-    get:
-      operationId: getCurrentDelegatedOperation
-      summary: 查詢當前代行工作階段
-      description: 由 operation credential 反查工作階段摘要，含終態（status 為 active／expired／revoked 三值之一，hard 到期與閒置逾時共用 expired）。完全唯讀：不 bump revision、不延長 expiresAt、不順延 last_active_at——工作區每 30 秒輪詢一次，把輪詢算成活動閒置逾時就永遠不會觸發。無 query、無 body：目標店家只能由工作階段快照決定。
-      tags:
-      - DelegatedOperations
-      parameters:
-      - name: X-HK-Operation-Session
-        in: header
-        description: operation credential
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/DelegationSessionData'
-                  message:
-                    type: string
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '424':
-          description: Failed Dependency
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/admin/delegated-operations/handoff/redeem:
-    post:
-      operationId: redeemDelegationHandoff
-      summary: 兌換代行交接碼
-      description: ADM 與代行工作區在兩個不同 host，兩邊的憑證都是 host-only cookie 彼此讀不到，因此跨 host 傳遞的是一把單次、60 秒、與工作階段綁定的兌換碼，credential 本身從不離開伺服器之間的連線。本端點不要 ADM session、也不要 operation credential，授權完全由 code 自己的四道防護承擔。失敗一律 9282／410：不存在、已兌換、逾時、工作階段已不可用四種成因刻意共用同一個碼——分開等於送給攻擊者一支「這把 code 存在嗎」的探測器。
-      tags:
-      - DelegatedOperations
-      requestBody:
-        description: handoff code
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RedeemDelegationHandoffRequest'
-        x-originalParamName: request
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    $ref: '#/components/schemas/DelegationRedeemData'
-                  message:
-                    type: string
-        '410':
-          description: Gone
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '424':
-          description: Failed Dependency
           content:
             application/json:
               schema:
@@ -3125,80 +2998,6 @@ components:
           type: string
         refundAmount:
           type: string
-    DelegationActorData:
-      type: object
-      properties:
-        adminId:
-          type: string
-        displayName:
-          type: string
-    DelegationEndData:
-      type: object
-      properties:
-        ended:
-          type: boolean
-    DelegationReasonData:
-      type: object
-      properties:
-        caseReferenceRequired:
-          type: boolean
-        code:
-          type: string
-        label:
-          type: string
-    DelegationRedeemData:
-      type: object
-      properties:
-        operationCredential:
-          type: string
-        session:
-          $ref: '#/components/schemas/DelegationSessionData'
-    DelegationSessionData:
-      type: object
-      required:
-      - caseReference
-      properties:
-        actor:
-          $ref: '#/components/schemas/DelegationActorData'
-        capabilities:
-          type: array
-          items:
-            type: string
-        caseReference:
-          type: string
-          description: 必填，取自工作階段
-        displayCode:
-          type: string
-        expiresAt:
-          type: string
-        issuedAt:
-          type: string
-        reason:
-          $ref: '#/components/schemas/DelegationReasonData'
-        revision:
-          type: integer
-          description: Revision 同為 §4 的值域安全例外：JSON number，安全整數 ≥ 0。
-        sessionId:
-          type: string
-        status:
-          type: string
-          description: |-
-            Status 恰三值：active / expired / revoked（小寫）。hard 到期與閒置逾時共用
-            expired，前端不需要也不得區分。
-        target:
-          $ref: '#/components/schemas/DelegationTargetData'
-    DelegationTargetData:
-      type: object
-      properties:
-        sellerAccountId:
-          type: string
-          description: |-
-            SellerAccountID 是該店家的登入 principal（accounts PK），不是營運鍵。
-            名稱由 56 號契約定版，前端據此比對 preflight ↔ create ↔ current 三者。
-        storeId:
-          type: string
-        storeName:
-          type: string
     DeleteMarketWatchTargetResponse:
       type: object
     DeleteNotificationsRequest:
@@ -3851,11 +3650,6 @@ components:
         rating5Count:
           type: string
         totalCount:
-          type: string
-    RedeemDelegationHandoffRequest:
-      type: object
-      properties:
-        handoffCode:
           type: string
     RefundRequestResponse:
       type: object

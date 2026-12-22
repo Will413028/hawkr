@@ -25,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/catalogconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/catalogserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/delegationservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
@@ -518,7 +517,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			mux.Handle(paymentconnect.NewPaymentServiceHandler(paymentserver.New(payments)))
 			mux.Handle(productconnect.NewProductServiceHandler(catalogserver.New(catalogModule, log)))
 			mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, ratingPorts.legacy, buyerModule, log)))
-			mux.Handle(accountconnect.NewDelegationServiceHandler(delegationservice.New(del, log)))
 		},
 	})
 	if err != nil {

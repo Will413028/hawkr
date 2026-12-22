@@ -677,16 +677,16 @@ func (x *Session) GetRevokeReason() string {
 }
 
 type SessionSummary struct {
-	state                  protoimpl.MessageState `protogen:"open.v1"`
-	Session                *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
-	DurationSeconds        int32                  `protobuf:"varint,2,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
-	OperationCount         int32                  `protobuf:"varint,3,opt,name=operation_count,json=operationCount,proto3" json:"operation_count,omitempty"`
-	RiskOperationCount     int32                  `protobuf:"varint,4,opt,name=risk_operation_count,json=riskOperationCount,proto3" json:"risk_operation_count,omitempty"`
-	FulfillmentActionCount int32                  `protobuf:"varint,6,opt,name=fulfillment_action_count,json=fulfillmentActionCount,proto3" json:"fulfillment_action_count,omitempty"`
-	FinanceActionCount     int32                  `protobuf:"varint,7,opt,name=finance_action_count,json=financeActionCount,proto3" json:"finance_action_count,omitempty"`
-	AuditRetentionDays     int32                  `protobuf:"varint,8,opt,name=audit_retention_days,json=auditRetentionDays,proto3" json:"audit_retention_days,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Session              *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	DurationSeconds      int32                  `protobuf:"varint,2,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
+	OperationCount       int32                  `protobuf:"varint,3,opt,name=operation_count,json=operationCount,proto3" json:"operation_count,omitempty"`
+	RiskOperationCount   int32                  `protobuf:"varint,4,opt,name=risk_operation_count,json=riskOperationCount,proto3" json:"risk_operation_count,omitempty"`
+	AuditRetentionDays   int32                  `protobuf:"varint,8,opt,name=audit_retention_days,json=auditRetentionDays,proto3" json:"audit_retention_days,omitempty"`
+	FailedOperationCount int32                  `protobuf:"varint,9,opt,name=failed_operation_count,json=failedOperationCount,proto3" json:"failed_operation_count,omitempty"`
+	ActionCounts         []*ActionCount         `protobuf:"bytes,10,rep,name=action_counts,json=actionCounts,proto3" json:"action_counts,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *SessionSummary) Reset() {
@@ -747,23 +747,75 @@ func (x *SessionSummary) GetRiskOperationCount() int32 {
 	return 0
 }
 
-func (x *SessionSummary) GetFulfillmentActionCount() int32 {
-	if x != nil {
-		return x.FulfillmentActionCount
-	}
-	return 0
-}
-
-func (x *SessionSummary) GetFinanceActionCount() int32 {
-	if x != nil {
-		return x.FinanceActionCount
-	}
-	return 0
-}
-
 func (x *SessionSummary) GetAuditRetentionDays() int32 {
 	if x != nil {
 		return x.AuditRetentionDays
+	}
+	return 0
+}
+
+func (x *SessionSummary) GetFailedOperationCount() int32 {
+	if x != nil {
+		return x.FailedOperationCount
+	}
+	return 0
+}
+
+func (x *SessionSummary) GetActionCounts() []*ActionCount {
+	if x != nil {
+		return x.ActionCounts
+	}
+	return nil
+}
+
+type ActionCount struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Action         v1alpha1.AuditAction   `protobuf:"varint,1,opt,name=action,proto3,enum=hawkr.delegation.v1alpha1.AuditAction" json:"action,omitempty"`
+	SucceededCount int32                  `protobuf:"varint,2,opt,name=succeeded_count,json=succeededCount,proto3" json:"succeeded_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ActionCount) Reset() {
+	*x = ActionCount{}
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionCount) ProtoMessage() {}
+
+func (x *ActionCount) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionCount.ProtoReflect.Descriptor instead.
+func (*ActionCount) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ActionCount) GetAction() v1alpha1.AuditAction {
+	if x != nil {
+		return x.Action
+	}
+	return v1alpha1.AuditAction(0)
+}
+
+func (x *ActionCount) GetSucceededCount() int32 {
+	if x != nil {
+		return x.SucceededCount
 	}
 	return 0
 }
@@ -780,7 +832,7 @@ type ChangedField struct {
 
 func (x *ChangedField) Reset() {
 	*x = ChangedField{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[5]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +844,7 @@ func (x *ChangedField) String() string {
 func (*ChangedField) ProtoMessage() {}
 
 func (x *ChangedField) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[5]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -805,7 +857,7 @@ func (x *ChangedField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangedField.ProtoReflect.Descriptor instead.
 func (*ChangedField) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{5}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ChangedField) GetField() string {
@@ -867,7 +919,7 @@ type AuditLog struct {
 
 func (x *AuditLog) Reset() {
 	*x = AuditLog{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[6]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -879,7 +931,7 @@ func (x *AuditLog) String() string {
 func (*AuditLog) ProtoMessage() {}
 
 func (x *AuditLog) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[6]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -892,7 +944,7 @@ func (x *AuditLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditLog.ProtoReflect.Descriptor instead.
 func (*AuditLog) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{6}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AuditLog) GetId() string {
@@ -1067,7 +1119,7 @@ type CapabilityDescriptor struct {
 
 func (x *CapabilityDescriptor) Reset() {
 	*x = CapabilityDescriptor{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[7]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +1131,7 @@ func (x *CapabilityDescriptor) String() string {
 func (*CapabilityDescriptor) ProtoMessage() {}
 
 func (x *CapabilityDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[7]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +1144,7 @@ func (x *CapabilityDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilityDescriptor.ProtoReflect.Descriptor instead.
 func (*CapabilityDescriptor) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{7}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CapabilityDescriptor) GetCapability() v1alpha1.Capability {
@@ -1141,7 +1193,7 @@ type Authorization struct {
 
 func (x *Authorization) Reset() {
 	*x = Authorization{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[8]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1153,7 +1205,7 @@ func (x *Authorization) String() string {
 func (*Authorization) ProtoMessage() {}
 
 func (x *Authorization) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[8]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,7 +1218,7 @@ func (x *Authorization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Authorization.ProtoReflect.Descriptor instead.
 func (*Authorization) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{8}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Authorization) GetId() string {
@@ -1310,7 +1362,7 @@ type AuthorizationHistoryEntry struct {
 
 func (x *AuthorizationHistoryEntry) Reset() {
 	*x = AuthorizationHistoryEntry{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[9]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1374,7 @@ func (x *AuthorizationHistoryEntry) String() string {
 func (*AuthorizationHistoryEntry) ProtoMessage() {}
 
 func (x *AuthorizationHistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[9]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1387,7 @@ func (x *AuthorizationHistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorizationHistoryEntry.ProtoReflect.Descriptor instead.
 func (*AuthorizationHistoryEntry) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AuthorizationHistoryEntry) GetId() string {
@@ -1445,7 +1497,7 @@ type PreflightDelegationRequest struct {
 
 func (x *PreflightDelegationRequest) Reset() {
 	*x = PreflightDelegationRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[10]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1509,7 @@ func (x *PreflightDelegationRequest) String() string {
 func (*PreflightDelegationRequest) ProtoMessage() {}
 
 func (x *PreflightDelegationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[10]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1522,7 @@ func (x *PreflightDelegationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreflightDelegationRequest.ProtoReflect.Descriptor instead.
 func (*PreflightDelegationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PreflightDelegationRequest) GetStoreId() string {
@@ -1497,7 +1549,7 @@ type PreflightDelegationResponse struct {
 
 func (x *PreflightDelegationResponse) Reset() {
 	*x = PreflightDelegationResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[11]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1561,7 @@ func (x *PreflightDelegationResponse) String() string {
 func (*PreflightDelegationResponse) ProtoMessage() {}
 
 func (x *PreflightDelegationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[11]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1574,7 @@ func (x *PreflightDelegationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreflightDelegationResponse.ProtoReflect.Descriptor instead.
 func (*PreflightDelegationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PreflightDelegationResponse) GetAllowed() bool {
@@ -1602,7 +1654,7 @@ type StartDelegationRequest struct {
 
 func (x *StartDelegationRequest) Reset() {
 	*x = StartDelegationRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[12]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1614,7 +1666,7 @@ func (x *StartDelegationRequest) String() string {
 func (*StartDelegationRequest) ProtoMessage() {}
 
 func (x *StartDelegationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[12]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1627,7 +1679,7 @@ func (x *StartDelegationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDelegationRequest.ProtoReflect.Descriptor instead.
 func (*StartDelegationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *StartDelegationRequest) GetRequestId() string {
@@ -1681,7 +1733,7 @@ type StartDelegationResponse struct {
 
 func (x *StartDelegationResponse) Reset() {
 	*x = StartDelegationResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[13]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1693,7 +1745,7 @@ func (x *StartDelegationResponse) String() string {
 func (*StartDelegationResponse) ProtoMessage() {}
 
 func (x *StartDelegationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[13]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1706,7 +1758,7 @@ func (x *StartDelegationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDelegationResponse.ProtoReflect.Descriptor instead.
 func (*StartDelegationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{13}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *StartDelegationResponse) GetSession() *Session {
@@ -1714,94 +1766,6 @@ func (x *StartDelegationResponse) GetSession() *Session {
 		return x.Session
 	}
 	return nil
-}
-
-type CreateDelegationHandoffRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateDelegationHandoffRequest) Reset() {
-	*x = CreateDelegationHandoffRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateDelegationHandoffRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateDelegationHandoffRequest) ProtoMessage() {}
-
-func (x *CreateDelegationHandoffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateDelegationHandoffRequest.ProtoReflect.Descriptor instead.
-func (*CreateDelegationHandoffRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *CreateDelegationHandoffRequest) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
-}
-
-type CreateDelegationHandoffResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HandoffUrl    string                 `protobuf:"bytes,1,opt,name=handoff_url,json=handoffUrl,proto3" json:"handoff_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateDelegationHandoffResponse) Reset() {
-	*x = CreateDelegationHandoffResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateDelegationHandoffResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateDelegationHandoffResponse) ProtoMessage() {}
-
-func (x *CreateDelegationHandoffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateDelegationHandoffResponse.ProtoReflect.Descriptor instead.
-func (*CreateDelegationHandoffResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *CreateDelegationHandoffResponse) GetHandoffUrl() string {
-	if x != nil {
-		return x.HandoffUrl
-	}
-	return ""
 }
 
 type ListSessionsRequest struct {
@@ -1819,7 +1783,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[16]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1831,7 +1795,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[16]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1844,7 +1808,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{16}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListSessionsRequest) GetPageSize() int32 {
@@ -1907,7 +1871,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[17]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1919,7 +1883,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[17]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1932,7 +1896,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*Session {
@@ -1966,7 +1930,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[18]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1978,7 +1942,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[18]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1991,7 +1955,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{18}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RevokeSessionRequest) GetSessionId() string {
@@ -2017,7 +1981,7 @@ type RevokeSessionResponse struct {
 
 func (x *RevokeSessionResponse) Reset() {
 	*x = RevokeSessionResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[19]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2029,7 +1993,7 @@ func (x *RevokeSessionResponse) String() string {
 func (*RevokeSessionResponse) ProtoMessage() {}
 
 func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[19]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2042,7 +2006,7 @@ func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{19}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RevokeSessionResponse) GetSession() *Session {
@@ -2061,7 +2025,7 @@ type GetSessionRequest struct {
 
 func (x *GetSessionRequest) Reset() {
 	*x = GetSessionRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[20]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2073,7 +2037,7 @@ func (x *GetSessionRequest) String() string {
 func (*GetSessionRequest) ProtoMessage() {}
 
 func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[20]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2086,7 +2050,7 @@ func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetSessionRequest) GetSessionId() string {
@@ -2105,7 +2069,7 @@ type GetSessionResponse struct {
 
 func (x *GetSessionResponse) Reset() {
 	*x = GetSessionResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[21]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +2081,7 @@ func (x *GetSessionResponse) String() string {
 func (*GetSessionResponse) ProtoMessage() {}
 
 func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[21]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2094,7 @@ func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetSessionResponse) GetSession() *Session {
@@ -2149,7 +2113,7 @@ type EndSessionRequest struct {
 
 func (x *EndSessionRequest) Reset() {
 	*x = EndSessionRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[22]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2161,7 +2125,7 @@ func (x *EndSessionRequest) String() string {
 func (*EndSessionRequest) ProtoMessage() {}
 
 func (x *EndSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[22]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2174,7 +2138,7 @@ func (x *EndSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionRequest.ProtoReflect.Descriptor instead.
 func (*EndSessionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{22}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *EndSessionRequest) GetSessionId() string {
@@ -2193,7 +2157,7 @@ type EndSessionResponse struct {
 
 func (x *EndSessionResponse) Reset() {
 	*x = EndSessionResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[23]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2205,7 +2169,7 @@ func (x *EndSessionResponse) String() string {
 func (*EndSessionResponse) ProtoMessage() {}
 
 func (x *EndSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[23]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2218,7 +2182,7 @@ func (x *EndSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSessionResponse.ProtoReflect.Descriptor instead.
 func (*EndSessionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{23}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *EndSessionResponse) GetSession() *Session {
@@ -2237,7 +2201,7 @@ type GetSessionSummaryRequest struct {
 
 func (x *GetSessionSummaryRequest) Reset() {
 	*x = GetSessionSummaryRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[24]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2249,7 +2213,7 @@ func (x *GetSessionSummaryRequest) String() string {
 func (*GetSessionSummaryRequest) ProtoMessage() {}
 
 func (x *GetSessionSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[24]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2262,7 +2226,7 @@ func (x *GetSessionSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{24}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetSessionSummaryRequest) GetSessionId() string {
@@ -2281,7 +2245,7 @@ type GetSessionSummaryResponse struct {
 
 func (x *GetSessionSummaryResponse) Reset() {
 	*x = GetSessionSummaryResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[25]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2293,7 +2257,7 @@ func (x *GetSessionSummaryResponse) String() string {
 func (*GetSessionSummaryResponse) ProtoMessage() {}
 
 func (x *GetSessionSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[25]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2306,7 +2270,7 @@ func (x *GetSessionSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{25}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetSessionSummaryResponse) GetSummary() *SessionSummary {
@@ -2334,7 +2298,7 @@ type ListAuditLogsRequest struct {
 
 func (x *ListAuditLogsRequest) Reset() {
 	*x = ListAuditLogsRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[26]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2346,7 +2310,7 @@ func (x *ListAuditLogsRequest) String() string {
 func (*ListAuditLogsRequest) ProtoMessage() {}
 
 func (x *ListAuditLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[26]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2359,7 +2323,7 @@ func (x *ListAuditLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditLogsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditLogsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{26}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListAuditLogsRequest) GetPageSize() int32 {
@@ -2443,7 +2407,7 @@ type ListAuditLogsResponse struct {
 
 func (x *ListAuditLogsResponse) Reset() {
 	*x = ListAuditLogsResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[27]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2419,7 @@ func (x *ListAuditLogsResponse) String() string {
 func (*ListAuditLogsResponse) ProtoMessage() {}
 
 func (x *ListAuditLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[27]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2432,7 @@ func (x *ListAuditLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditLogsResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditLogsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{27}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListAuditLogsResponse) GetAuditLogs() []*AuditLog {
@@ -2500,7 +2464,7 @@ type ListCapabilitiesRequest struct {
 
 func (x *ListCapabilitiesRequest) Reset() {
 	*x = ListCapabilitiesRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[28]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2512,7 +2476,7 @@ func (x *ListCapabilitiesRequest) String() string {
 func (*ListCapabilitiesRequest) ProtoMessage() {}
 
 func (x *ListCapabilitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[28]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2525,7 +2489,7 @@ func (x *ListCapabilitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCapabilitiesRequest.ProtoReflect.Descriptor instead.
 func (*ListCapabilitiesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{28}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{27}
 }
 
 type ListCapabilitiesResponse struct {
@@ -2537,7 +2501,7 @@ type ListCapabilitiesResponse struct {
 
 func (x *ListCapabilitiesResponse) Reset() {
 	*x = ListCapabilitiesResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[29]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2549,7 +2513,7 @@ func (x *ListCapabilitiesResponse) String() string {
 func (*ListCapabilitiesResponse) ProtoMessage() {}
 
 func (x *ListCapabilitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[29]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2562,7 +2526,7 @@ func (x *ListCapabilitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCapabilitiesResponse.ProtoReflect.Descriptor instead.
 func (*ListCapabilitiesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{29}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListCapabilitiesResponse) GetCapabilities() []*CapabilityDescriptor {
@@ -2584,7 +2548,7 @@ type ListAuthorizationsRequest struct {
 
 func (x *ListAuthorizationsRequest) Reset() {
 	*x = ListAuthorizationsRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[30]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2596,7 +2560,7 @@ func (x *ListAuthorizationsRequest) String() string {
 func (*ListAuthorizationsRequest) ProtoMessage() {}
 
 func (x *ListAuthorizationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[30]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2609,7 +2573,7 @@ func (x *ListAuthorizationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorizationsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuthorizationsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{30}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListAuthorizationsRequest) GetPageSize() int32 {
@@ -2651,7 +2615,7 @@ type ListAuthorizationsResponse struct {
 
 func (x *ListAuthorizationsResponse) Reset() {
 	*x = ListAuthorizationsResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[31]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2663,7 +2627,7 @@ func (x *ListAuthorizationsResponse) String() string {
 func (*ListAuthorizationsResponse) ProtoMessage() {}
 
 func (x *ListAuthorizationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[31]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2676,7 +2640,7 @@ func (x *ListAuthorizationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorizationsResponse.ProtoReflect.Descriptor instead.
 func (*ListAuthorizationsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{31}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListAuthorizationsResponse) GetAuthorizations() []*Authorization {
@@ -2709,7 +2673,7 @@ type GetAuthorizationRequest struct {
 
 func (x *GetAuthorizationRequest) Reset() {
 	*x = GetAuthorizationRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[32]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2721,7 +2685,7 @@ func (x *GetAuthorizationRequest) String() string {
 func (*GetAuthorizationRequest) ProtoMessage() {}
 
 func (x *GetAuthorizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[32]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2734,7 +2698,7 @@ func (x *GetAuthorizationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthorizationRequest.ProtoReflect.Descriptor instead.
 func (*GetAuthorizationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{32}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetAuthorizationRequest) GetStoreId() string {
@@ -2754,7 +2718,7 @@ type GetAuthorizationResponse struct {
 
 func (x *GetAuthorizationResponse) Reset() {
 	*x = GetAuthorizationResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[33]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2766,7 +2730,7 @@ func (x *GetAuthorizationResponse) String() string {
 func (*GetAuthorizationResponse) ProtoMessage() {}
 
 func (x *GetAuthorizationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[33]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2779,7 +2743,7 @@ func (x *GetAuthorizationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthorizationResponse.ProtoReflect.Descriptor instead.
 func (*GetAuthorizationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{33}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetAuthorizationResponse) GetAuthorization() *Authorization {
@@ -2811,7 +2775,7 @@ type GrantAuthorizationRequest struct {
 
 func (x *GrantAuthorizationRequest) Reset() {
 	*x = GrantAuthorizationRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[34]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2823,7 +2787,7 @@ func (x *GrantAuthorizationRequest) String() string {
 func (*GrantAuthorizationRequest) ProtoMessage() {}
 
 func (x *GrantAuthorizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[34]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2836,7 +2800,7 @@ func (x *GrantAuthorizationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantAuthorizationRequest.ProtoReflect.Descriptor instead.
 func (*GrantAuthorizationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{34}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GrantAuthorizationRequest) GetRequestId() string {
@@ -2898,7 +2862,7 @@ type GrantAuthorizationResponse struct {
 
 func (x *GrantAuthorizationResponse) Reset() {
 	*x = GrantAuthorizationResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[35]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2910,7 +2874,7 @@ func (x *GrantAuthorizationResponse) String() string {
 func (*GrantAuthorizationResponse) ProtoMessage() {}
 
 func (x *GrantAuthorizationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[35]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2923,7 +2887,7 @@ func (x *GrantAuthorizationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantAuthorizationResponse.ProtoReflect.Descriptor instead.
 func (*GrantAuthorizationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{35}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GrantAuthorizationResponse) GetAuthorization() *Authorization {
@@ -2955,7 +2919,7 @@ type UpdateAuthorizationRequest struct {
 
 func (x *UpdateAuthorizationRequest) Reset() {
 	*x = UpdateAuthorizationRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[36]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2967,7 +2931,7 @@ func (x *UpdateAuthorizationRequest) String() string {
 func (*UpdateAuthorizationRequest) ProtoMessage() {}
 
 func (x *UpdateAuthorizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[36]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2980,7 +2944,7 @@ func (x *UpdateAuthorizationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAuthorizationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAuthorizationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{36}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdateAuthorizationRequest) GetRequestId() string {
@@ -3041,7 +3005,7 @@ type UpdateAuthorizationResponse struct {
 
 func (x *UpdateAuthorizationResponse) Reset() {
 	*x = UpdateAuthorizationResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[37]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3053,7 +3017,7 @@ func (x *UpdateAuthorizationResponse) String() string {
 func (*UpdateAuthorizationResponse) ProtoMessage() {}
 
 func (x *UpdateAuthorizationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[37]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3066,7 +3030,7 @@ func (x *UpdateAuthorizationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAuthorizationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAuthorizationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{37}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpdateAuthorizationResponse) GetAuthorization() *Authorization {
@@ -3087,7 +3051,7 @@ type RevokeAuthorizationRequest struct {
 
 func (x *RevokeAuthorizationRequest) Reset() {
 	*x = RevokeAuthorizationRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[38]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3099,7 +3063,7 @@ func (x *RevokeAuthorizationRequest) String() string {
 func (*RevokeAuthorizationRequest) ProtoMessage() {}
 
 func (x *RevokeAuthorizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[38]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3112,7 +3076,7 @@ func (x *RevokeAuthorizationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAuthorizationRequest.ProtoReflect.Descriptor instead.
 func (*RevokeAuthorizationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{38}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RevokeAuthorizationRequest) GetRequestId() string {
@@ -3147,7 +3111,7 @@ type RevokeAuthorizationResponse struct {
 
 func (x *RevokeAuthorizationResponse) Reset() {
 	*x = RevokeAuthorizationResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[39]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3159,7 +3123,7 @@ func (x *RevokeAuthorizationResponse) String() string {
 func (*RevokeAuthorizationResponse) ProtoMessage() {}
 
 func (x *RevokeAuthorizationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[39]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3172,7 +3136,7 @@ func (x *RevokeAuthorizationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAuthorizationResponse.ProtoReflect.Descriptor instead.
 func (*RevokeAuthorizationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{39}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RevokeAuthorizationResponse) GetAuthorization() *Authorization {
@@ -3207,7 +3171,7 @@ type ListAuthorizationHistoryRequest struct {
 
 func (x *ListAuthorizationHistoryRequest) Reset() {
 	*x = ListAuthorizationHistoryRequest{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[40]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3219,7 +3183,7 @@ func (x *ListAuthorizationHistoryRequest) String() string {
 func (*ListAuthorizationHistoryRequest) ProtoMessage() {}
 
 func (x *ListAuthorizationHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[40]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3232,7 +3196,7 @@ func (x *ListAuthorizationHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorizationHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ListAuthorizationHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{40}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListAuthorizationHistoryRequest) GetStoreId() string {
@@ -3267,7 +3231,7 @@ type ListAuthorizationHistoryResponse struct {
 
 func (x *ListAuthorizationHistoryResponse) Reset() {
 	*x = ListAuthorizationHistoryResponse{}
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[41]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3279,7 +3243,7 @@ func (x *ListAuthorizationHistoryResponse) String() string {
 func (*ListAuthorizationHistoryResponse) ProtoMessage() {}
 
 func (x *ListAuthorizationHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[41]
+	mi := &file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3292,7 +3256,7 @@ func (x *ListAuthorizationHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorizationHistoryResponse.ProtoReflect.Descriptor instead.
 func (*ListAuthorizationHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{41}
+	return file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListAuthorizationHistoryResponse) GetEntries() []*AuthorizationHistoryEntry {
@@ -3355,15 +3319,19 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\rrevoke_reason\x18\x10 \x01(\tH\x02R\frevokeReason\x88\x01\x01B\x16\n" +
 	"\x14_revoked_by_admin_idB\x1a\n" +
 	"\x18_revoked_by_display_nameB\x10\n" +
-	"\x0e_revoke_reason\"\x93\x03\n" +
+	"\x0e_revoke_reason\"\xe0\x03\n" +
 	"\x0eSessionSummary\x12B\n" +
 	"\asession\x18\x01 \x01(\v2(.hawkr.admin.delegation.v1alpha1.SessionR\asession\x12)\n" +
 	"\x10duration_seconds\x18\x02 \x01(\x05R\x0fdurationSeconds\x12'\n" +
 	"\x0foperation_count\x18\x03 \x01(\x05R\x0eoperationCount\x120\n" +
-	"\x14risk_operation_count\x18\x04 \x01(\x05R\x12riskOperationCount\x128\n" +
-	"\x18fulfillment_action_count\x18\x06 \x01(\x05R\x16fulfillmentActionCount\x120\n" +
-	"\x14finance_action_count\x18\a \x01(\x05R\x12financeActionCount\x120\n" +
-	"\x14audit_retention_days\x18\b \x01(\x05R\x12auditRetentionDaysJ\x04\b\x05\x10\x06R\x13pending_audit_count\"h\n" +
+	"\x14risk_operation_count\x18\x04 \x01(\x05R\x12riskOperationCount\x120\n" +
+	"\x14audit_retention_days\x18\b \x01(\x05R\x12auditRetentionDays\x124\n" +
+	"\x16failed_operation_count\x18\t \x01(\x05R\x14failedOperationCount\x12Q\n" +
+	"\raction_counts\x18\n" +
+	" \x03(\v2,.hawkr.admin.delegation.v1alpha1.ActionCountR\factionCountsJ\x04\b\x05\x10\bR\x13pending_audit_countR\x18fulfillment_action_countR\x14finance_action_count\"v\n" +
+	"\vActionCount\x12>\n" +
+	"\x06action\x18\x01 \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditActionR\x06action\x12'\n" +
+	"\x0fsucceeded_count\x18\x02 \x01(\x05R\x0esucceededCount\"h\n" +
 	"\fChangedField\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
@@ -3482,13 +3450,7 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"ttlSeconds\x88\x01\x01B\x0e\n" +
 	"\f_ttl_seconds\"]\n" +
 	"\x17StartDelegationResponse\x12B\n" +
-	"\asession\x18\x01 \x01(\v2(.hawkr.admin.delegation.v1alpha1.SessionR\asession\"D\n" +
-	"\x1eCreateDelegationHandoffRequest\x12\"\n" +
-	"\n" +
-	"session_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tsessionId\"G\n" +
-	"\x1fCreateDelegationHandoffResponse\x12$\n" +
-	"\vhandoff_url\x18\x01 \x01(\tB\x03\xe0A\x03R\n" +
-	"handoffUrl\"\xb2\x02\n" +
+	"\asession\x18\x01 \x01(\v2(.hawkr.admin.delegation.v1alpha1.SessionR\asession\"\xb2\x02\n" +
 	"\x13ListSessionsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -3639,11 +3601,10 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\fGrantOutcome\x12\x1d\n" +
 	"\x19GRANT_OUTCOME_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15GRANT_OUTCOME_CREATED\x10\x01\x12\x1c\n" +
-	"\x18GRANT_OUTCOME_REINSTATED\x10\x022\xf9\x11\n" +
+	"\x18GRANT_OUTCOME_REINSTATED\x10\x022\xda\x10\n" +
 	"\x16DelegationAdminService\x12\x95\x01\n" +
 	"\x13PreflightDelegation\x12;.hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest\x1a<.hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse\"\x03\x90\x02\x01\x12\x84\x01\n" +
-	"\x0fStartDelegation\x127.hawkr.admin.delegation.v1alpha1.StartDelegationRequest\x1a8.hawkr.admin.delegation.v1alpha1.StartDelegationResponse\x12\x9c\x01\n" +
-	"\x17CreateDelegationHandoff\x12?.hawkr.admin.delegation.v1alpha1.CreateDelegationHandoffRequest\x1a@.hawkr.admin.delegation.v1alpha1.CreateDelegationHandoffResponse\x12\x80\x01\n" +
+	"\x0fStartDelegation\x127.hawkr.admin.delegation.v1alpha1.StartDelegationRequest\x1a8.hawkr.admin.delegation.v1alpha1.StartDelegationResponse\x12\x80\x01\n" +
 	"\fListSessions\x124.hawkr.admin.delegation.v1alpha1.ListSessionsRequest\x1a5.hawkr.admin.delegation.v1alpha1.ListSessionsResponse\"\x03\x90\x02\x01\x12~\n" +
 	"\rRevokeSession\x125.hawkr.admin.delegation.v1alpha1.RevokeSessionRequest\x1a6.hawkr.admin.delegation.v1alpha1.RevokeSessionResponse\x12z\n" +
 	"\n" +
@@ -3674,7 +3635,7 @@ func file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDescGZIP() []byte 
 }
 
 var file_hawkr_admin_delegation_v1alpha1_delegation_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_hawkr_admin_delegation_v1alpha1_delegation_proto_goTypes = []any{
 	(PreflightDenial)(0),                     // 0: hawkr.admin.delegation.v1alpha1.PreflightDenial
 	(AuditOrigin)(0),                         // 1: hawkr.admin.delegation.v1alpha1.AuditOrigin
@@ -3687,167 +3648,166 @@ var file_hawkr_admin_delegation_v1alpha1_delegation_proto_goTypes = []any{
 	(*ReasonOption)(nil),                     // 8: hawkr.admin.delegation.v1alpha1.ReasonOption
 	(*Session)(nil),                          // 9: hawkr.admin.delegation.v1alpha1.Session
 	(*SessionSummary)(nil),                   // 10: hawkr.admin.delegation.v1alpha1.SessionSummary
-	(*ChangedField)(nil),                     // 11: hawkr.admin.delegation.v1alpha1.ChangedField
-	(*AuditLog)(nil),                         // 12: hawkr.admin.delegation.v1alpha1.AuditLog
-	(*CapabilityDescriptor)(nil),             // 13: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor
-	(*Authorization)(nil),                    // 14: hawkr.admin.delegation.v1alpha1.Authorization
-	(*AuthorizationHistoryEntry)(nil),        // 15: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry
-	(*PreflightDelegationRequest)(nil),       // 16: hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest
-	(*PreflightDelegationResponse)(nil),      // 17: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse
-	(*StartDelegationRequest)(nil),           // 18: hawkr.admin.delegation.v1alpha1.StartDelegationRequest
-	(*StartDelegationResponse)(nil),          // 19: hawkr.admin.delegation.v1alpha1.StartDelegationResponse
-	(*CreateDelegationHandoffRequest)(nil),   // 20: hawkr.admin.delegation.v1alpha1.CreateDelegationHandoffRequest
-	(*CreateDelegationHandoffResponse)(nil),  // 21: hawkr.admin.delegation.v1alpha1.CreateDelegationHandoffResponse
-	(*ListSessionsRequest)(nil),              // 22: hawkr.admin.delegation.v1alpha1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),             // 23: hawkr.admin.delegation.v1alpha1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),             // 24: hawkr.admin.delegation.v1alpha1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),            // 25: hawkr.admin.delegation.v1alpha1.RevokeSessionResponse
-	(*GetSessionRequest)(nil),                // 26: hawkr.admin.delegation.v1alpha1.GetSessionRequest
-	(*GetSessionResponse)(nil),               // 27: hawkr.admin.delegation.v1alpha1.GetSessionResponse
-	(*EndSessionRequest)(nil),                // 28: hawkr.admin.delegation.v1alpha1.EndSessionRequest
-	(*EndSessionResponse)(nil),               // 29: hawkr.admin.delegation.v1alpha1.EndSessionResponse
-	(*GetSessionSummaryRequest)(nil),         // 30: hawkr.admin.delegation.v1alpha1.GetSessionSummaryRequest
-	(*GetSessionSummaryResponse)(nil),        // 31: hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse
-	(*ListAuditLogsRequest)(nil),             // 32: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest
-	(*ListAuditLogsResponse)(nil),            // 33: hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse
-	(*ListCapabilitiesRequest)(nil),          // 34: hawkr.admin.delegation.v1alpha1.ListCapabilitiesRequest
-	(*ListCapabilitiesResponse)(nil),         // 35: hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse
-	(*ListAuthorizationsRequest)(nil),        // 36: hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest
-	(*ListAuthorizationsResponse)(nil),       // 37: hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse
-	(*GetAuthorizationRequest)(nil),          // 38: hawkr.admin.delegation.v1alpha1.GetAuthorizationRequest
-	(*GetAuthorizationResponse)(nil),         // 39: hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse
-	(*GrantAuthorizationRequest)(nil),        // 40: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest
-	(*GrantAuthorizationResponse)(nil),       // 41: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse
-	(*UpdateAuthorizationRequest)(nil),       // 42: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest
-	(*UpdateAuthorizationResponse)(nil),      // 43: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse
-	(*RevokeAuthorizationRequest)(nil),       // 44: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationRequest
-	(*RevokeAuthorizationResponse)(nil),      // 45: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse
-	(*ListAuthorizationHistoryRequest)(nil),  // 46: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryRequest
-	(*ListAuthorizationHistoryResponse)(nil), // 47: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse
-	(v1alpha1.DelegationReason)(0),           // 48: hawkr.delegation.v1alpha1.DelegationReason
-	(v1alpha1.Capability)(0),                 // 49: hawkr.delegation.v1alpha1.Capability
-	(*timestamppb.Timestamp)(nil),            // 50: google.protobuf.Timestamp
-	(v1alpha1.DelegationStatus)(0),           // 51: hawkr.delegation.v1alpha1.DelegationStatus
-	(v1alpha1.AuditAction)(0),                // 52: hawkr.delegation.v1alpha1.AuditAction
-	(v1alpha1.RiskLevel)(0),                  // 53: hawkr.delegation.v1alpha1.RiskLevel
-	(v1alpha1.AuditResourceType)(0),          // 54: hawkr.delegation.v1alpha1.AuditResourceType
-	(v1alpha1.AuditResult)(0),                // 55: hawkr.delegation.v1alpha1.AuditResult
+	(*ActionCount)(nil),                      // 11: hawkr.admin.delegation.v1alpha1.ActionCount
+	(*ChangedField)(nil),                     // 12: hawkr.admin.delegation.v1alpha1.ChangedField
+	(*AuditLog)(nil),                         // 13: hawkr.admin.delegation.v1alpha1.AuditLog
+	(*CapabilityDescriptor)(nil),             // 14: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor
+	(*Authorization)(nil),                    // 15: hawkr.admin.delegation.v1alpha1.Authorization
+	(*AuthorizationHistoryEntry)(nil),        // 16: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry
+	(*PreflightDelegationRequest)(nil),       // 17: hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest
+	(*PreflightDelegationResponse)(nil),      // 18: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse
+	(*StartDelegationRequest)(nil),           // 19: hawkr.admin.delegation.v1alpha1.StartDelegationRequest
+	(*StartDelegationResponse)(nil),          // 20: hawkr.admin.delegation.v1alpha1.StartDelegationResponse
+	(*ListSessionsRequest)(nil),              // 21: hawkr.admin.delegation.v1alpha1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),             // 22: hawkr.admin.delegation.v1alpha1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),             // 23: hawkr.admin.delegation.v1alpha1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),            // 24: hawkr.admin.delegation.v1alpha1.RevokeSessionResponse
+	(*GetSessionRequest)(nil),                // 25: hawkr.admin.delegation.v1alpha1.GetSessionRequest
+	(*GetSessionResponse)(nil),               // 26: hawkr.admin.delegation.v1alpha1.GetSessionResponse
+	(*EndSessionRequest)(nil),                // 27: hawkr.admin.delegation.v1alpha1.EndSessionRequest
+	(*EndSessionResponse)(nil),               // 28: hawkr.admin.delegation.v1alpha1.EndSessionResponse
+	(*GetSessionSummaryRequest)(nil),         // 29: hawkr.admin.delegation.v1alpha1.GetSessionSummaryRequest
+	(*GetSessionSummaryResponse)(nil),        // 30: hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse
+	(*ListAuditLogsRequest)(nil),             // 31: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest
+	(*ListAuditLogsResponse)(nil),            // 32: hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse
+	(*ListCapabilitiesRequest)(nil),          // 33: hawkr.admin.delegation.v1alpha1.ListCapabilitiesRequest
+	(*ListCapabilitiesResponse)(nil),         // 34: hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse
+	(*ListAuthorizationsRequest)(nil),        // 35: hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest
+	(*ListAuthorizationsResponse)(nil),       // 36: hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse
+	(*GetAuthorizationRequest)(nil),          // 37: hawkr.admin.delegation.v1alpha1.GetAuthorizationRequest
+	(*GetAuthorizationResponse)(nil),         // 38: hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse
+	(*GrantAuthorizationRequest)(nil),        // 39: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest
+	(*GrantAuthorizationResponse)(nil),       // 40: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse
+	(*UpdateAuthorizationRequest)(nil),       // 41: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest
+	(*UpdateAuthorizationResponse)(nil),      // 42: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse
+	(*RevokeAuthorizationRequest)(nil),       // 43: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationRequest
+	(*RevokeAuthorizationResponse)(nil),      // 44: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse
+	(*ListAuthorizationHistoryRequest)(nil),  // 45: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryRequest
+	(*ListAuthorizationHistoryResponse)(nil), // 46: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse
+	(v1alpha1.DelegationReason)(0),           // 47: hawkr.delegation.v1alpha1.DelegationReason
+	(v1alpha1.Capability)(0),                 // 48: hawkr.delegation.v1alpha1.Capability
+	(*timestamppb.Timestamp)(nil),            // 49: google.protobuf.Timestamp
+	(v1alpha1.DelegationStatus)(0),           // 50: hawkr.delegation.v1alpha1.DelegationStatus
+	(v1alpha1.AuditAction)(0),                // 51: hawkr.delegation.v1alpha1.AuditAction
+	(v1alpha1.RiskLevel)(0),                  // 52: hawkr.delegation.v1alpha1.RiskLevel
+	(v1alpha1.AuditResourceType)(0),          // 53: hawkr.delegation.v1alpha1.AuditResourceType
+	(v1alpha1.AuditResult)(0),                // 54: hawkr.delegation.v1alpha1.AuditResult
 }
 var file_hawkr_admin_delegation_v1alpha1_delegation_proto_depIdxs = []int32{
-	48, // 0: hawkr.admin.delegation.v1alpha1.ReasonOption.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
+	47, // 0: hawkr.admin.delegation.v1alpha1.ReasonOption.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
 	6,  // 1: hawkr.admin.delegation.v1alpha1.Session.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
 	7,  // 2: hawkr.admin.delegation.v1alpha1.Session.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
-	48, // 3: hawkr.admin.delegation.v1alpha1.Session.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
-	49, // 4: hawkr.admin.delegation.v1alpha1.Session.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	50, // 5: hawkr.admin.delegation.v1alpha1.Session.issue_time:type_name -> google.protobuf.Timestamp
-	50, // 6: hawkr.admin.delegation.v1alpha1.Session.expire_time:type_name -> google.protobuf.Timestamp
-	50, // 7: hawkr.admin.delegation.v1alpha1.Session.end_time:type_name -> google.protobuf.Timestamp
-	51, // 8: hawkr.admin.delegation.v1alpha1.Session.status:type_name -> hawkr.delegation.v1alpha1.DelegationStatus
-	50, // 9: hawkr.admin.delegation.v1alpha1.Session.revoke_time:type_name -> google.protobuf.Timestamp
+	47, // 3: hawkr.admin.delegation.v1alpha1.Session.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
+	48, // 4: hawkr.admin.delegation.v1alpha1.Session.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 5: hawkr.admin.delegation.v1alpha1.Session.issue_time:type_name -> google.protobuf.Timestamp
+	49, // 6: hawkr.admin.delegation.v1alpha1.Session.expire_time:type_name -> google.protobuf.Timestamp
+	49, // 7: hawkr.admin.delegation.v1alpha1.Session.end_time:type_name -> google.protobuf.Timestamp
+	50, // 8: hawkr.admin.delegation.v1alpha1.Session.status:type_name -> hawkr.delegation.v1alpha1.DelegationStatus
+	49, // 9: hawkr.admin.delegation.v1alpha1.Session.revoke_time:type_name -> google.protobuf.Timestamp
 	9,  // 10: hawkr.admin.delegation.v1alpha1.SessionSummary.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	50, // 11: hawkr.admin.delegation.v1alpha1.AuditLog.create_time:type_name -> google.protobuf.Timestamp
-	50, // 12: hawkr.admin.delegation.v1alpha1.AuditLog.confirm_time:type_name -> google.protobuf.Timestamp
-	7,  // 13: hawkr.admin.delegation.v1alpha1.AuditLog.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
-	6,  // 14: hawkr.admin.delegation.v1alpha1.AuditLog.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
-	52, // 15: hawkr.admin.delegation.v1alpha1.AuditLog.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
-	53, // 16: hawkr.admin.delegation.v1alpha1.AuditLog.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
-	49, // 17: hawkr.admin.delegation.v1alpha1.AuditLog.capability:type_name -> hawkr.delegation.v1alpha1.Capability
-	54, // 18: hawkr.admin.delegation.v1alpha1.AuditLog.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
-	48, // 19: hawkr.admin.delegation.v1alpha1.AuditLog.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
-	55, // 20: hawkr.admin.delegation.v1alpha1.AuditLog.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
-	11, // 21: hawkr.admin.delegation.v1alpha1.AuditLog.changed_fields:type_name -> hawkr.admin.delegation.v1alpha1.ChangedField
-	1,  // 22: hawkr.admin.delegation.v1alpha1.AuditLog.origin:type_name -> hawkr.admin.delegation.v1alpha1.AuditOrigin
-	49, // 23: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.capability:type_name -> hawkr.delegation.v1alpha1.Capability
-	53, // 24: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
-	49, // 25: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.depends_on:type_name -> hawkr.delegation.v1alpha1.Capability
-	2,  // 26: hawkr.admin.delegation.v1alpha1.Authorization.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	49, // 27: hawkr.admin.delegation.v1alpha1.Authorization.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	50, // 28: hawkr.admin.delegation.v1alpha1.Authorization.effective_from:type_name -> google.protobuf.Timestamp
-	50, // 29: hawkr.admin.delegation.v1alpha1.Authorization.effective_until:type_name -> google.protobuf.Timestamp
-	50, // 30: hawkr.admin.delegation.v1alpha1.Authorization.approve_time:type_name -> google.protobuf.Timestamp
-	50, // 31: hawkr.admin.delegation.v1alpha1.Authorization.revoke_time:type_name -> google.protobuf.Timestamp
-	50, // 32: hawkr.admin.delegation.v1alpha1.Authorization.create_time:type_name -> google.protobuf.Timestamp
-	50, // 33: hawkr.admin.delegation.v1alpha1.Authorization.update_time:type_name -> google.protobuf.Timestamp
-	3,  // 34: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.action:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationAction
-	2,  // 35: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	49, // 36: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_before:type_name -> hawkr.delegation.v1alpha1.Capability
-	49, // 37: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_after:type_name -> hawkr.delegation.v1alpha1.Capability
-	50, // 38: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_before:type_name -> google.protobuf.Timestamp
-	50, // 39: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_after:type_name -> google.protobuf.Timestamp
-	50, // 40: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.create_time:type_name -> google.protobuf.Timestamp
-	0,  // 41: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.denial:type_name -> hawkr.admin.delegation.v1alpha1.PreflightDenial
-	6,  // 42: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
-	7,  // 43: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
-	8,  // 44: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.reason_options:type_name -> hawkr.admin.delegation.v1alpha1.ReasonOption
-	49, // 45: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	48, // 46: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
-	49, // 47: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	9,  // 48: hawkr.admin.delegation.v1alpha1.StartDelegationResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	50, // 49: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_start:type_name -> google.protobuf.Timestamp
-	50, // 50: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_end:type_name -> google.protobuf.Timestamp
-	9,  // 51: hawkr.admin.delegation.v1alpha1.ListSessionsResponse.sessions:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	9,  // 52: hawkr.admin.delegation.v1alpha1.RevokeSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	9,  // 53: hawkr.admin.delegation.v1alpha1.GetSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	9,  // 54: hawkr.admin.delegation.v1alpha1.EndSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	10, // 55: hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse.summary:type_name -> hawkr.admin.delegation.v1alpha1.SessionSummary
-	52, // 56: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
-	54, // 57: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
-	55, // 58: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
-	50, // 59: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_start:type_name -> google.protobuf.Timestamp
-	50, // 60: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_end:type_name -> google.protobuf.Timestamp
-	12, // 61: hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse.audit_logs:type_name -> hawkr.admin.delegation.v1alpha1.AuditLog
-	13, // 62: hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse.capabilities:type_name -> hawkr.admin.delegation.v1alpha1.CapabilityDescriptor
-	4,  // 63: hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest.status:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter
-	14, // 64: hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse.authorizations:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	14, // 65: hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	2,  // 66: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	49, // 67: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	50, // 68: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
-	14, // 69: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	5,  // 70: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.outcome:type_name -> hawkr.admin.delegation.v1alpha1.GrantOutcome
-	2,  // 71: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	49, // 72: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	50, // 73: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
-	14, // 74: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	14, // 75: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	15, // 76: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse.entries:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry
-	16, // 77: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:input_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest
-	18, // 78: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:input_type -> hawkr.admin.delegation.v1alpha1.StartDelegationRequest
-	20, // 79: hawkr.admin.delegation.v1alpha1.DelegationAdminService.CreateDelegationHandoff:input_type -> hawkr.admin.delegation.v1alpha1.CreateDelegationHandoffRequest
-	22, // 80: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:input_type -> hawkr.admin.delegation.v1alpha1.ListSessionsRequest
-	24, // 81: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:input_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionRequest
-	26, // 82: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionRequest
-	28, // 83: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:input_type -> hawkr.admin.delegation.v1alpha1.EndSessionRequest
-	30, // 84: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryRequest
-	32, // 85: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:input_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest
-	34, // 86: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:input_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesRequest
-	36, // 87: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest
-	38, // 88: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationRequest
-	40, // 89: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest
-	42, // 90: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest
-	44, // 91: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationRequest
-	46, // 92: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryRequest
-	17, // 93: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:output_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse
-	19, // 94: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:output_type -> hawkr.admin.delegation.v1alpha1.StartDelegationResponse
-	21, // 95: hawkr.admin.delegation.v1alpha1.DelegationAdminService.CreateDelegationHandoff:output_type -> hawkr.admin.delegation.v1alpha1.CreateDelegationHandoffResponse
-	23, // 96: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:output_type -> hawkr.admin.delegation.v1alpha1.ListSessionsResponse
-	25, // 97: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:output_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionResponse
-	27, // 98: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionResponse
-	29, // 99: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:output_type -> hawkr.admin.delegation.v1alpha1.EndSessionResponse
-	31, // 100: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse
-	33, // 101: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:output_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse
-	35, // 102: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:output_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse
-	37, // 103: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse
-	39, // 104: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse
-	41, // 105: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse
-	43, // 106: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse
-	45, // 107: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse
-	47, // 108: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse
-	93, // [93:109] is the sub-list for method output_type
-	77, // [77:93] is the sub-list for method input_type
-	77, // [77:77] is the sub-list for extension type_name
-	77, // [77:77] is the sub-list for extension extendee
-	0,  // [0:77] is the sub-list for field type_name
+	11, // 11: hawkr.admin.delegation.v1alpha1.SessionSummary.action_counts:type_name -> hawkr.admin.delegation.v1alpha1.ActionCount
+	51, // 12: hawkr.admin.delegation.v1alpha1.ActionCount.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
+	49, // 13: hawkr.admin.delegation.v1alpha1.AuditLog.create_time:type_name -> google.protobuf.Timestamp
+	49, // 14: hawkr.admin.delegation.v1alpha1.AuditLog.confirm_time:type_name -> google.protobuf.Timestamp
+	7,  // 15: hawkr.admin.delegation.v1alpha1.AuditLog.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
+	6,  // 16: hawkr.admin.delegation.v1alpha1.AuditLog.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
+	51, // 17: hawkr.admin.delegation.v1alpha1.AuditLog.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
+	52, // 18: hawkr.admin.delegation.v1alpha1.AuditLog.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
+	48, // 19: hawkr.admin.delegation.v1alpha1.AuditLog.capability:type_name -> hawkr.delegation.v1alpha1.Capability
+	53, // 20: hawkr.admin.delegation.v1alpha1.AuditLog.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
+	47, // 21: hawkr.admin.delegation.v1alpha1.AuditLog.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
+	54, // 22: hawkr.admin.delegation.v1alpha1.AuditLog.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
+	12, // 23: hawkr.admin.delegation.v1alpha1.AuditLog.changed_fields:type_name -> hawkr.admin.delegation.v1alpha1.ChangedField
+	1,  // 24: hawkr.admin.delegation.v1alpha1.AuditLog.origin:type_name -> hawkr.admin.delegation.v1alpha1.AuditOrigin
+	48, // 25: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.capability:type_name -> hawkr.delegation.v1alpha1.Capability
+	52, // 26: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
+	48, // 27: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.depends_on:type_name -> hawkr.delegation.v1alpha1.Capability
+	2,  // 28: hawkr.admin.delegation.v1alpha1.Authorization.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 29: hawkr.admin.delegation.v1alpha1.Authorization.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 30: hawkr.admin.delegation.v1alpha1.Authorization.effective_from:type_name -> google.protobuf.Timestamp
+	49, // 31: hawkr.admin.delegation.v1alpha1.Authorization.effective_until:type_name -> google.protobuf.Timestamp
+	49, // 32: hawkr.admin.delegation.v1alpha1.Authorization.approve_time:type_name -> google.protobuf.Timestamp
+	49, // 33: hawkr.admin.delegation.v1alpha1.Authorization.revoke_time:type_name -> google.protobuf.Timestamp
+	49, // 34: hawkr.admin.delegation.v1alpha1.Authorization.create_time:type_name -> google.protobuf.Timestamp
+	49, // 35: hawkr.admin.delegation.v1alpha1.Authorization.update_time:type_name -> google.protobuf.Timestamp
+	3,  // 36: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.action:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationAction
+	2,  // 37: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 38: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_before:type_name -> hawkr.delegation.v1alpha1.Capability
+	48, // 39: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_after:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 40: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_before:type_name -> google.protobuf.Timestamp
+	49, // 41: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_after:type_name -> google.protobuf.Timestamp
+	49, // 42: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.create_time:type_name -> google.protobuf.Timestamp
+	0,  // 43: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.denial:type_name -> hawkr.admin.delegation.v1alpha1.PreflightDenial
+	6,  // 44: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
+	7,  // 45: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
+	8,  // 46: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.reason_options:type_name -> hawkr.admin.delegation.v1alpha1.ReasonOption
+	48, // 47: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	47, // 48: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
+	48, // 49: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	9,  // 50: hawkr.admin.delegation.v1alpha1.StartDelegationResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	49, // 51: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_start:type_name -> google.protobuf.Timestamp
+	49, // 52: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_end:type_name -> google.protobuf.Timestamp
+	9,  // 53: hawkr.admin.delegation.v1alpha1.ListSessionsResponse.sessions:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	9,  // 54: hawkr.admin.delegation.v1alpha1.RevokeSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	9,  // 55: hawkr.admin.delegation.v1alpha1.GetSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	9,  // 56: hawkr.admin.delegation.v1alpha1.EndSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	10, // 57: hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse.summary:type_name -> hawkr.admin.delegation.v1alpha1.SessionSummary
+	51, // 58: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
+	53, // 59: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
+	54, // 60: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
+	49, // 61: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_start:type_name -> google.protobuf.Timestamp
+	49, // 62: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_end:type_name -> google.protobuf.Timestamp
+	13, // 63: hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse.audit_logs:type_name -> hawkr.admin.delegation.v1alpha1.AuditLog
+	14, // 64: hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse.capabilities:type_name -> hawkr.admin.delegation.v1alpha1.CapabilityDescriptor
+	4,  // 65: hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest.status:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter
+	15, // 66: hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse.authorizations:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	15, // 67: hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	2,  // 68: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 69: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 70: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
+	15, // 71: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	5,  // 72: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.outcome:type_name -> hawkr.admin.delegation.v1alpha1.GrantOutcome
+	2,  // 73: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 74: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 75: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
+	15, // 76: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	15, // 77: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	16, // 78: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse.entries:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry
+	17, // 79: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:input_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest
+	19, // 80: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:input_type -> hawkr.admin.delegation.v1alpha1.StartDelegationRequest
+	21, // 81: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:input_type -> hawkr.admin.delegation.v1alpha1.ListSessionsRequest
+	23, // 82: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:input_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionRequest
+	25, // 83: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionRequest
+	27, // 84: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:input_type -> hawkr.admin.delegation.v1alpha1.EndSessionRequest
+	29, // 85: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryRequest
+	31, // 86: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:input_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest
+	33, // 87: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:input_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesRequest
+	35, // 88: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest
+	37, // 89: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationRequest
+	39, // 90: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest
+	41, // 91: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest
+	43, // 92: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationRequest
+	45, // 93: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryRequest
+	18, // 94: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:output_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse
+	20, // 95: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:output_type -> hawkr.admin.delegation.v1alpha1.StartDelegationResponse
+	22, // 96: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:output_type -> hawkr.admin.delegation.v1alpha1.ListSessionsResponse
+	24, // 97: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:output_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionResponse
+	26, // 98: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionResponse
+	28, // 99: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:output_type -> hawkr.admin.delegation.v1alpha1.EndSessionResponse
+	30, // 100: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse
+	32, // 101: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:output_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse
+	34, // 102: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:output_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse
+	36, // 103: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse
+	38, // 104: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse
+	40, // 105: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse
+	42, // 106: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse
+	44, // 107: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse
+	46, // 108: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse
+	94, // [94:109] is the sub-list for method output_type
+	79, // [79:94] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_delegation_v1alpha1_delegation_proto_init() }
@@ -3856,19 +3816,19 @@ func file_hawkr_admin_delegation_v1alpha1_delegation_proto_init() {
 		return
 	}
 	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[3].OneofWrappers = []any{}
-	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[6].OneofWrappers = []any{}
-	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[8].OneofWrappers = []any{}
+	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[7].OneofWrappers = []any{}
 	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[9].OneofWrappers = []any{}
-	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[11].OneofWrappers = []any{}
+	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[10].OneofWrappers = []any{}
 	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[12].OneofWrappers = []any{}
-	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[33].OneofWrappers = []any{}
+	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[13].OneofWrappers = []any{}
+	file_hawkr_admin_delegation_v1alpha1_delegation_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc), len(file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   42,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

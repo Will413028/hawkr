@@ -2,7 +2,6 @@ package handler
 
 import (
 	"github.com/Will413028/hawkr/gateway/internal/buyerid"
-	"github.com/Will413028/hawkr/gateway/internal/config"
 	grpcclient "github.com/Will413028/hawkr/gateway/internal/grpc"
 	"github.com/Will413028/hawkr/gateway/internal/storeid"
 )
@@ -18,6 +17,4 @@ type Holder struct {
 	MediaBaseURL string
 	WebBaseURL   string
 	Docs         *Docs
-
-	Delegation config.DelegationConfig
 }
