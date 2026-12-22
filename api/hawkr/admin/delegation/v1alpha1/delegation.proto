@@ -22,6 +22,14 @@ service DelegationAdminService {
 
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
 
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc EndSession(EndSessionRequest) returns (EndSessionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
   rpc GetSessionSummary(GetSessionSummaryRequest) returns (GetSessionSummaryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -281,6 +289,22 @@ message RevokeSessionRequest {
 }
 
 message RevokeSessionResponse {
+  Session session = 1;
+}
+
+message GetSessionRequest {
+  string session_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetSessionResponse {
+  Session session = 1;
+}
+
+message EndSessionRequest {
+  string session_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message EndSessionResponse {
   Session session = 1;
 }
 

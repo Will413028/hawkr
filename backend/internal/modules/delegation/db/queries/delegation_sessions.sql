@@ -23,6 +23,16 @@ RETURNING *;
 -- name: GetDelegationSession :one
 SELECT * FROM delegation.delegated_operation_sessions WHERE id = $1;
 
+-- name: GetOwnDelegationSession :one
+SELECT * FROM delegation.delegated_operation_sessions
+WHERE id = sqlc.arg(id) AND actor_admin_id = sqlc.arg(actor_admin_id);
+
+-- name: DelegationSessionOwnedByAnother :one
+SELECT EXISTS (
+    SELECT 1 FROM delegation.delegated_operation_sessions
+    WHERE id = sqlc.arg(id) AND actor_admin_id <> sqlc.arg(actor_admin_id)
+) AS owned_by_another;
+
 -- name: GetDelegationSessionByCredential :one
 SELECT * FROM delegation.delegated_operation_sessions WHERE credential_hash = $1;
 

@@ -75,6 +75,25 @@ func (q *Queries) DelegationActorSlotTaken(ctx context.Context, actorAdminID int
 	return taken, err
 }
 
+const delegationSessionOwnedByAnother = `-- name: DelegationSessionOwnedByAnother :one
+SELECT EXISTS (
+    SELECT 1 FROM delegation.delegated_operation_sessions
+    WHERE id = $1 AND actor_admin_id <> $2
+) AS owned_by_another
+`
+
+type DelegationSessionOwnedByAnotherParams struct {
+	ID           int64
+	ActorAdminID int64
+}
+
+func (q *Queries) DelegationSessionOwnedByAnother(ctx context.Context, arg DelegationSessionOwnedByAnotherParams) (bool, error) {
+	row := q.db.QueryRow(ctx, delegationSessionOwnedByAnother, arg.ID, arg.ActorAdminID)
+	var owned_by_another bool
+	err := row.Scan(&owned_by_another)
+	return owned_by_another, err
+}
+
 const delegationStoreSlotTaken = `-- name: DelegationStoreSlotTaken :one
 SELECT EXISTS (
     SELECT 1 FROM delegation.delegated_operation_sessions
@@ -353,6 +372,53 @@ SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at,
 
 func (q *Queries) GetDelegationSessionByCredential(ctx context.Context, credentialHash []byte) (DelegationDelegatedOperationSession, error) {
 	row := q.db.QueryRow(ctx, getDelegationSessionByCredential, credentialHash)
+	var i DelegationDelegatedOperationSession
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayCode,
+		&i.CredentialHash,
+		&i.HandoffCodeHash,
+		&i.HandoffExpiresAt,
+		&i.ActorAdminID,
+		&i.ActorDisplayName,
+		&i.TargetStoreID,
+		&i.TargetSellerAccountID,
+		&i.TargetStoreName,
+		&i.ReasonCode,
+		&i.ReasonLabel,
+		&i.CaseReference,
+		&i.Capabilities,
+		&i.IssuedAt,
+		&i.ExpiresAt,
+		&i.LastActiveAt,
+		&i.EndedAt,
+		&i.EndReason,
+		&i.RevokedAt,
+		&i.RevokedByAdminID,
+		&i.RevokeReason,
+		&i.Status,
+		&i.Revision,
+		&i.CreateRequestID,
+		&i.CreateCorrelationID,
+		&i.CreateUserAgent,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOwnDelegationSession = `-- name: GetOwnDelegationSession :one
+SELECT id, display_code, credential_hash, handoff_code_hash, handoff_expires_at, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name, reason_code, reason_label, case_reference, capabilities, issued_at, expires_at, last_active_at, ended_at, end_reason, revoked_at, revoked_by_admin_id, revoke_reason, status, revision, create_request_id, create_correlation_id, create_user_agent, created_at, updated_at FROM delegation.delegated_operation_sessions
+WHERE id = $1 AND actor_admin_id = $2
+`
+
+type GetOwnDelegationSessionParams struct {
+	ID           int64
+	ActorAdminID int64
+}
+
+func (q *Queries) GetOwnDelegationSession(ctx context.Context, arg GetOwnDelegationSessionParams) (DelegationDelegatedOperationSession, error) {
+	row := q.db.QueryRow(ctx, getOwnDelegationSession, arg.ID, arg.ActorAdminID)
 	var i DelegationDelegatedOperationSession
 	err := row.Scan(
 		&i.ID,

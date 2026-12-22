@@ -29,6 +29,8 @@ type Governance interface {
 	IssueDelegationHandoff(ctx context.Context, in moddelegation.IssueHandoffInput) (moddelegation.IssuedHandoff, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
+	OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (moddelegation.DelegationSession, error)
+	EndOwnDelegationSession(ctx context.Context, sessionID, adminID int64) (moddelegation.DelegationSession, error)
 	DelegationSessionSummary(ctx context.Context, id int64) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
@@ -392,6 +394,43 @@ func (h *Admin) RevokeSession(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.RevokeSessionResponse{Session: sessionPB(s)}), nil
+}
+
+func (h *Admin) GetSession(ctx context.Context, req *connect.Request[adminpb.GetSessionRequest]) (*connect.Response[adminpb.GetSessionResponse], error) {
+	adminID, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	s, err := h.m.OwnDelegationSession(ctx, sessionID, adminID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.GetSessionResponse{Session: sessionPB(s)}), nil
+}
+
+func (h *Admin) EndSession(ctx context.Context, req *connect.Request[adminpb.EndSessionRequest]) (*connect.Response[adminpb.EndSessionResponse], error) {
+	adminID, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sessionID, err := rpc.ParseID("session_id", req.Msg.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	var s moddelegation.DelegationSession
+	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure, adminID, "delegation_session", rpc.FormatID(sessionID), nil, func(ctx context.Context) error {
+		var err error
+		s, err = h.m.EndOwnDelegationSession(ctx, sessionID, adminID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&adminpb.EndSessionResponse{Session: sessionPB(s)}), nil
 }
 
 func (h *Admin) GetSessionSummary(ctx context.Context, req *connect.Request[adminpb.GetSessionSummaryRequest]) (*connect.Response[adminpb.GetSessionSummaryResponse], error) {

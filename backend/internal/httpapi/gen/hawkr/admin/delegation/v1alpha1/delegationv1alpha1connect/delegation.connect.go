@@ -48,6 +48,12 @@ const (
 	// DelegationAdminServiceRevokeSessionProcedure is the fully-qualified name of the
 	// DelegationAdminService's RevokeSession RPC.
 	DelegationAdminServiceRevokeSessionProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/RevokeSession"
+	// DelegationAdminServiceGetSessionProcedure is the fully-qualified name of the
+	// DelegationAdminService's GetSession RPC.
+	DelegationAdminServiceGetSessionProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/GetSession"
+	// DelegationAdminServiceEndSessionProcedure is the fully-qualified name of the
+	// DelegationAdminService's EndSession RPC.
+	DelegationAdminServiceEndSessionProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/EndSession"
 	// DelegationAdminServiceGetSessionSummaryProcedure is the fully-qualified name of the
 	// DelegationAdminService's GetSessionSummary RPC.
 	DelegationAdminServiceGetSessionSummaryProcedure = "/hawkr.admin.delegation.v1alpha1.DelegationAdminService/GetSessionSummary"
@@ -85,6 +91,8 @@ type DelegationAdminServiceClient interface {
 	CreateDelegationHandoff(context.Context, *connect.Request[v1alpha1.CreateDelegationHandoffRequest]) (*connect.Response[v1alpha1.CreateDelegationHandoffResponse], error)
 	ListSessions(context.Context, *connect.Request[v1alpha1.ListSessionsRequest]) (*connect.Response[v1alpha1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1alpha1.RevokeSessionRequest]) (*connect.Response[v1alpha1.RevokeSessionResponse], error)
+	GetSession(context.Context, *connect.Request[v1alpha1.GetSessionRequest]) (*connect.Response[v1alpha1.GetSessionResponse], error)
+	EndSession(context.Context, *connect.Request[v1alpha1.EndSessionRequest]) (*connect.Response[v1alpha1.EndSessionResponse], error)
 	GetSessionSummary(context.Context, *connect.Request[v1alpha1.GetSessionSummaryRequest]) (*connect.Response[v1alpha1.GetSessionSummaryResponse], error)
 	ListAuditLogs(context.Context, *connect.Request[v1alpha1.ListAuditLogsRequest]) (*connect.Response[v1alpha1.ListAuditLogsResponse], error)
 	ListCapabilities(context.Context, *connect.Request[v1alpha1.ListCapabilitiesRequest]) (*connect.Response[v1alpha1.ListCapabilitiesResponse], error)
@@ -138,6 +146,20 @@ func NewDelegationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			httpClient,
 			baseURL+DelegationAdminServiceRevokeSessionProcedure,
 			connect.WithSchema(delegationAdminServiceMethods.ByName("RevokeSession")),
+			connect.WithClientOptions(opts...),
+		),
+		getSession: connect.NewClient[v1alpha1.GetSessionRequest, v1alpha1.GetSessionResponse](
+			httpClient,
+			baseURL+DelegationAdminServiceGetSessionProcedure,
+			connect.WithSchema(delegationAdminServiceMethods.ByName("GetSession")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		endSession: connect.NewClient[v1alpha1.EndSessionRequest, v1alpha1.EndSessionResponse](
+			httpClient,
+			baseURL+DelegationAdminServiceEndSessionProcedure,
+			connect.WithSchema(delegationAdminServiceMethods.ByName("EndSession")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
 		getSessionSummary: connect.NewClient[v1alpha1.GetSessionSummaryRequest, v1alpha1.GetSessionSummaryResponse](
@@ -210,6 +232,8 @@ type delegationAdminServiceClient struct {
 	createDelegationHandoff  *connect.Client[v1alpha1.CreateDelegationHandoffRequest, v1alpha1.CreateDelegationHandoffResponse]
 	listSessions             *connect.Client[v1alpha1.ListSessionsRequest, v1alpha1.ListSessionsResponse]
 	revokeSession            *connect.Client[v1alpha1.RevokeSessionRequest, v1alpha1.RevokeSessionResponse]
+	getSession               *connect.Client[v1alpha1.GetSessionRequest, v1alpha1.GetSessionResponse]
+	endSession               *connect.Client[v1alpha1.EndSessionRequest, v1alpha1.EndSessionResponse]
 	getSessionSummary        *connect.Client[v1alpha1.GetSessionSummaryRequest, v1alpha1.GetSessionSummaryResponse]
 	listAuditLogs            *connect.Client[v1alpha1.ListAuditLogsRequest, v1alpha1.ListAuditLogsResponse]
 	listCapabilities         *connect.Client[v1alpha1.ListCapabilitiesRequest, v1alpha1.ListCapabilitiesResponse]
@@ -246,6 +270,16 @@ func (c *delegationAdminServiceClient) ListSessions(ctx context.Context, req *co
 // RevokeSession calls hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession.
 func (c *delegationAdminServiceClient) RevokeSession(ctx context.Context, req *connect.Request[v1alpha1.RevokeSessionRequest]) (*connect.Response[v1alpha1.RevokeSessionResponse], error) {
 	return c.revokeSession.CallUnary(ctx, req)
+}
+
+// GetSession calls hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession.
+func (c *delegationAdminServiceClient) GetSession(ctx context.Context, req *connect.Request[v1alpha1.GetSessionRequest]) (*connect.Response[v1alpha1.GetSessionResponse], error) {
+	return c.getSession.CallUnary(ctx, req)
+}
+
+// EndSession calls hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession.
+func (c *delegationAdminServiceClient) EndSession(ctx context.Context, req *connect.Request[v1alpha1.EndSessionRequest]) (*connect.Response[v1alpha1.EndSessionResponse], error) {
+	return c.endSession.CallUnary(ctx, req)
 }
 
 // GetSessionSummary calls hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary.
@@ -306,6 +340,8 @@ type DelegationAdminServiceHandler interface {
 	CreateDelegationHandoff(context.Context, *connect.Request[v1alpha1.CreateDelegationHandoffRequest]) (*connect.Response[v1alpha1.CreateDelegationHandoffResponse], error)
 	ListSessions(context.Context, *connect.Request[v1alpha1.ListSessionsRequest]) (*connect.Response[v1alpha1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1alpha1.RevokeSessionRequest]) (*connect.Response[v1alpha1.RevokeSessionResponse], error)
+	GetSession(context.Context, *connect.Request[v1alpha1.GetSessionRequest]) (*connect.Response[v1alpha1.GetSessionResponse], error)
+	EndSession(context.Context, *connect.Request[v1alpha1.EndSessionRequest]) (*connect.Response[v1alpha1.EndSessionResponse], error)
 	GetSessionSummary(context.Context, *connect.Request[v1alpha1.GetSessionSummaryRequest]) (*connect.Response[v1alpha1.GetSessionSummaryResponse], error)
 	ListAuditLogs(context.Context, *connect.Request[v1alpha1.ListAuditLogsRequest]) (*connect.Response[v1alpha1.ListAuditLogsResponse], error)
 	ListCapabilities(context.Context, *connect.Request[v1alpha1.ListCapabilitiesRequest]) (*connect.Response[v1alpha1.ListCapabilitiesResponse], error)
@@ -354,6 +390,20 @@ func NewDelegationAdminServiceHandler(svc DelegationAdminServiceHandler, opts ..
 		DelegationAdminServiceRevokeSessionProcedure,
 		svc.RevokeSession,
 		connect.WithSchema(delegationAdminServiceMethods.ByName("RevokeSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	delegationAdminServiceGetSessionHandler := connect.NewUnaryHandler(
+		DelegationAdminServiceGetSessionProcedure,
+		svc.GetSession,
+		connect.WithSchema(delegationAdminServiceMethods.ByName("GetSession")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	delegationAdminServiceEndSessionHandler := connect.NewUnaryHandler(
+		DelegationAdminServiceEndSessionProcedure,
+		svc.EndSession,
+		connect.WithSchema(delegationAdminServiceMethods.ByName("EndSession")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
 	delegationAdminServiceGetSessionSummaryHandler := connect.NewUnaryHandler(
@@ -428,6 +478,10 @@ func NewDelegationAdminServiceHandler(svc DelegationAdminServiceHandler, opts ..
 			delegationAdminServiceListSessionsHandler.ServeHTTP(w, r)
 		case DelegationAdminServiceRevokeSessionProcedure:
 			delegationAdminServiceRevokeSessionHandler.ServeHTTP(w, r)
+		case DelegationAdminServiceGetSessionProcedure:
+			delegationAdminServiceGetSessionHandler.ServeHTTP(w, r)
+		case DelegationAdminServiceEndSessionProcedure:
+			delegationAdminServiceEndSessionHandler.ServeHTTP(w, r)
 		case DelegationAdminServiceGetSessionSummaryProcedure:
 			delegationAdminServiceGetSessionSummaryHandler.ServeHTTP(w, r)
 		case DelegationAdminServiceListAuditLogsProcedure:
@@ -473,6 +527,14 @@ func (UnimplementedDelegationAdminServiceHandler) ListSessions(context.Context, 
 
 func (UnimplementedDelegationAdminServiceHandler) RevokeSession(context.Context, *connect.Request[v1alpha1.RevokeSessionRequest]) (*connect.Response[v1alpha1.RevokeSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession is not implemented"))
+}
+
+func (UnimplementedDelegationAdminServiceHandler) GetSession(context.Context, *connect.Request[v1alpha1.GetSessionRequest]) (*connect.Response[v1alpha1.GetSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession is not implemented"))
+}
+
+func (UnimplementedDelegationAdminServiceHandler) EndSession(context.Context, *connect.Request[v1alpha1.EndSessionRequest]) (*connect.Response[v1alpha1.EndSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession is not implemented"))
 }
 
 func (UnimplementedDelegationAdminServiceHandler) GetSessionSummary(context.Context, *connect.Request[v1alpha1.GetSessionSummaryRequest]) (*connect.Response[v1alpha1.GetSessionSummaryResponse], error) {

@@ -388,6 +388,45 @@ func TestCreateDelegationHandoffIsOwnerOnly(t *testing.T) {
 	}
 }
 
+func TestGetAndEndSessionServeOnlyTheCallingAdmin(t *testing.T) {
+	e := newEnv(t)
+	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	other := e.otherAdmin(t)
+	audits := func() int {
+		t.Helper()
+		var n int
+		if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM adminaudit.records WHERE action = $1`, delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	_, otherGet := e.h.GetSession(other, req(&adminpb.GetSessionRequest{SessionId: s.GetId()}))
+	_, otherEnd := e.h.EndSession(other, req(&adminpb.EndSessionRequest{SessionId: s.GetId()}))
+	_, missingGet := e.h.GetSession(other, req(&adminpb.GetSessionRequest{SessionId: "999999999"}))
+	for name, err := range map[string]error{"get": otherGet, "end": otherEnd} {
+		if connect.CodeOf(rpc.ConnectError(other, err)) != connect.CodeNotFound || err.Error() != missingGet.Error() {
+			t.Fatalf("%s another admin's session = %v, missing = %v", name, err, missingGet)
+		}
+	}
+	if n := audits(); n != 0 {
+		t.Fatalf("a refused end wrote %d audit records", n)
+	}
+
+	got, err := e.h.GetSession(e.ctx, req(&adminpb.GetSessionRequest{SessionId: s.GetId()}))
+	if err != nil || got.Msg.GetSession().GetStatus() != dpb.DelegationStatus_DELEGATION_STATUS_ACTIVE || len(got.Msg.GetSession().GetCapabilities()) != 1 {
+		t.Fatalf("own session = %+v, %v", got, err)
+	}
+	ended, err := e.h.EndSession(e.ctx, req(&adminpb.EndSessionRequest{SessionId: s.GetId()}))
+	if err != nil || ended.Msg.GetSession().GetEndTime() == nil || ended.Msg.GetSession().GetStatus() == dpb.DelegationStatus_DELEGATION_STATUS_ACTIVE {
+		t.Fatalf("end = %+v, %v", ended, err)
+	}
+	if n := audits(); n != 1 {
+		t.Fatalf("admin audit rows = %d", n)
+	}
+}
+
 func TestIncompleteCapabilitiesAreRejectedByTheModuleThroughTheHandler(t *testing.T) {
 	e := newEnv(t)
 	_, err := e.h.GrantAuthorization(e.ctx, req(&adminpb.GrantAuthorizationRequest{

@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "own-session-query-ignores-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/store/delegation_sessions.sql.go",
+      "old": "WHERE id = $1 AND actor_admin_id = $2\n",
+      "new": "WHERE id = $1 AND $2::bigint IS NOT NULL\n",
+      "test": "internal/modules/delegation ^TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne$",
+      "why": "拿掉 actor_admin_id 條件（參數個數不變），別人的工作階段讀得到"
+    },
+    {
+      "id": "get-own-session-extends-idle",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/own.go",
+      "old": "\treturn m.ownSessionView(ctx, q, row)\n",
+      "new": "\tif err := m.TouchDelegation(ctx, id); err != nil {\n\t\treturn model.DelegationSession{}, err\n\t}\n\treturn m.ownSessionView(ctx, q, row)\n",
+      "test": "internal/modules/delegation ^TestOwnSessionShowsTheCurrentCapabilitiesWithoutExtendingIdleness$",
+      "why": "GetSession 順延閒置期限"
+    },
+    {
+      "id": "end-own-session-hides-expiry",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/session/own.go",
+      "old": "\t\tif _, err := m.finish(ctx, finishInput{Scope: scopeStale, ID: &id, ActorAdminID: &adminID}); err != nil {\n\t\t\treturn fmt.Errorf(\"delegation：結束已到期的代行：%w\", err)\n\t\t}\n",
+      "new": "",
+      "test": "internal/modules/delegation ^TestEndingAnExpiredOwnSessionKeepsTheExpiryReason$",
+      "why": "已閒置到期的工作階段被記成操作者結束"
+    },
+    {
+      "id": "ended-session-still-active",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/model/rules.go",
+      "old": "case endedAt != nil, !now.Before(expiresAt)",
+      "new": "case !now.Before(expiresAt)",
+      "test": "internal/modules/delegation ^TestEndingTheOwnSessionEndsItOnce$",
+      "why": "開始後一秒內就結束的工作階段仍被當成進行中"
+    }
+  ]
+}

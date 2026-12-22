@@ -23,7 +23,7 @@ func toSellerSession(r store.DelegationDelegatedOperationSession, c store.Sessio
 		IssuedAt:      r.IssuedAt,
 		EndedAt:       r.EndedAt,
 		EndReason:     endReasonOf(r.EndReason),
-		Active:        now.Status == model.DelegationActive && r.EndedAt == nil,
+		Active:        now.Status == model.DelegationActive,
 		Revoked:       r.Status == string(model.DelegationRevoked),
 		ReadCount:     c.ReadCount,
 		ChangeCount:   c.ChangeCount,

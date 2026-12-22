@@ -23,7 +23,7 @@ func idleExpired(s store.DelegationDelegatedOperationSession, now time.Time) boo
 }
 
 func delegationStatus(s store.DelegationDelegatedOperationSession, now time.Time) model.DelegationStatus {
-	return model.SessionStatus(s.Status, s.ExpiresAt, s.LastActiveAt, now)
+	return model.SessionStatus(s.Status, s.EndedAt, s.ExpiresAt, s.LastActiveAt, now)
 }
 
 func toDelegationSession(s store.DelegationDelegatedOperationSession, now time.Time) model.DelegationSession {

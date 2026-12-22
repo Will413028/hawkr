@@ -433,6 +433,14 @@ func (m *Module) ResolveDelegation(ctx context.Context, credential string, activ
 	return m.session.ResolveDelegation(ctx, credential, activity)
 }
 
+func (m *Module) OwnDelegationSession(ctx context.Context, sessionID, adminID int64) (DelegationSession, error) {
+	return m.session.OwnSession(ctx, sessionID, adminID)
+}
+
+func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID, adminID int64) (DelegationSession, error) {
+	return m.session.EndOwnSession(ctx, sessionID, adminID)
+}
+
 func (m *Module) TouchDelegation(ctx context.Context, sessionID int64) error {
 	return m.session.TouchDelegation(ctx, sessionID)
 }

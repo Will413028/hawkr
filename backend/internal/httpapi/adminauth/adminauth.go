@@ -193,6 +193,8 @@ var declarations = map[string]declaration{
 	delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure:  requires(adminperm.DelegationSessionsCreate, auditAudited),
 	delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             requires(adminperm.DelegationSessionsList, auditReadOnly),
 	delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            requires(adminperm.DelegationSessionsRevoke, auditAudited),
+	delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure:               requires(adminperm.DelegationSessionsCreate, auditReadOnly),
+	delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure:               requires(adminperm.DelegationSessionsCreate, auditAudited),
 	delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure:        requires(adminperm.DelegationSessionsGet, auditReadOnly),
 	delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure:            requires(adminperm.DelegationAuditLogsList, auditReadOnly),
 	delegationv1alpha1connect.DelegationAdminServiceListCapabilitiesProcedure:         requires(adminperm.DelegationCapabilitiesList, auditReadOnly),

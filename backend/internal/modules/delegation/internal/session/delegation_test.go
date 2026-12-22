@@ -60,6 +60,10 @@ func TestDelegationStatusFollowsTheOrderedRules(t *testing.T) {
 		{"閒置逾時的前一刻", issued.Add(model.DelegationIdleTimeout - time.Second), nil, model.DelegationActive},
 		{"閒置逾時", issued.Add(model.DelegationIdleTimeout), nil, model.DelegationExpired},
 		{"hard 到期", issued.Add(30 * time.Minute), func(s *store.DelegationDelegatedOperationSession) { s.LastActiveAt = issued.Add(29 * time.Minute) }, model.DelegationExpired},
+		{"剛開始就結束，期限還沒到", issued.Add(time.Second / 2), func(s *store.DelegationDelegatedOperationSession) {
+			ended := issued.Add(time.Second / 4)
+			s.EndedAt = &ended
+		}, model.DelegationExpired},
 		{"撤銷優先於到期", issued.Add(time.Hour), func(s *store.DelegationDelegatedOperationSession) { s.Status = "REVOKED" }, model.DelegationRevoked},
 	}
 	for _, c := range cases {

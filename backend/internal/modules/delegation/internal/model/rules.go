@@ -8,11 +8,11 @@ func IdleExpired(lastActiveAt, now time.Time) bool {
 	return !now.Before(lastActiveAt.Add(DelegationIdleTimeout))
 }
 
-func SessionStatus(status string, expiresAt, lastActiveAt, now time.Time) DelegationStatus {
+func SessionStatus(status string, endedAt *time.Time, expiresAt, lastActiveAt, now time.Time) DelegationStatus {
 	switch {
 	case status == string(DelegationRevoked):
 		return DelegationRevoked
-	case !now.Before(expiresAt), IdleExpired(lastActiveAt, now):
+	case endedAt != nil, !now.Before(expiresAt), IdleExpired(lastActiveAt, now):
 		return DelegationExpired
 	default:
 		return DelegationActive

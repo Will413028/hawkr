@@ -70,8 +70,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 146 {
-		t.Fatalf("declarations=%d methods=%d，預期 146", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 148 {
+		t.Fatalf("declarations=%d methods=%d，預期 148", got, want)
 	}
 
 	for procedure := range declarations {
@@ -124,9 +124,13 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 }
 
 func sharesCreatePermission(a, b string) bool {
-	start := delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure
-	handoff := delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure
-	return (a == start && b == handoff) || (a == handoff && b == start)
+	create := []string{
+		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
+	}
+	return slices.Contains(create, a) && slices.Contains(create, b)
 }
 
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
@@ -364,6 +368,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure,
+		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
@@ -602,6 +607,8 @@ func TestDelegationAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *te
 		delegationv1alpha1connect.DelegationAdminServiceCreateDelegationHandoffProcedure:  adminperm.DelegationSessionsCreate,
 		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             adminperm.DelegationSessionsList,
 		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            adminperm.DelegationSessionsRevoke,
+		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure:               adminperm.DelegationSessionsCreate,
+		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure:               adminperm.DelegationSessionsCreate,
 		delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure:        adminperm.DelegationSessionsGet,
 		delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure:            adminperm.DelegationAuditLogsList,
 		delegationv1alpha1connect.DelegationAdminServiceListCapabilitiesProcedure:         adminperm.DelegationCapabilitiesList,
