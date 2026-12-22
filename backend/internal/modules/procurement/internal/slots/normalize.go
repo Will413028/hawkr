@@ -4,40 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
-
-var mergedCounties = map[string]string{
-	"臺北縣": "新北市", "桃園縣": "桃園市", "臺中縣": "臺中市", "臺南縣": "臺南市", "高雄縣": "高雄市",
-}
-
-var cityNames = func() map[string]string {
-	m := map[string]string{}
-	short := map[string][]string{}
-	for _, c := range twaddr.Counties() {
-		m[c.Name] = c.Name
-		r := []rune(c.Name)
-		base := string(r[:len(r)-1])
-		short[base] = append(short[base], c.Name)
-	}
-	for base, names := range short {
-		if len(names) == 1 {
-			m[base] = names[0]
-		}
-	}
-	return m
-}()
-
-func normalizeCity(raw string) (string, bool) {
-	v := strings.ReplaceAll(raw, "台", "臺")
-	if c, ok := mergedCounties[v]; ok {
-		return c, true
-	}
-	c, ok := cityNames[v]
-	return c, ok
-}
 
 var fullDatePattern = regexp.MustCompile(`^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$`)
 

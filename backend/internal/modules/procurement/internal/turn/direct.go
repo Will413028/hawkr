@@ -22,8 +22,9 @@ const sourceRewind = "REWIND"
 type Direct struct {
 	DB *db.DB
 
-	Resolver Resolver
-	Now      func() time.Time
+	Resolver  Resolver
+	Addresses AddressBook
+	Now       func() time.Time
 }
 
 type commandKey struct {
@@ -32,6 +33,7 @@ type commandKey struct {
 	message  string
 	expected uuid.UUID
 	slot     model.SlotKey
+	address  int64
 }
 
 type directState struct {
@@ -47,7 +49,7 @@ type command struct {
 	expected        uuid.UUID
 	key             commandKey
 	history         bool
-	compute         func(directState) (decision, uuid.UUID, error)
+	compute         func(context.Context, *store.Queries, directState) (decision, uuid.UUID, error)
 }
 
 func errReplayMismatch() error {
@@ -61,7 +63,7 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 	}
 	c := command{
 		buyer: in.BuyerID, request: in.RequestID, clientRequestID: in.ClientRequestID, expected: in.ExpectedRevisionID,
-		key: commandKey{request: in.RequestID, source: sourceAnswer, message: plan.message, expected: in.ExpectedRevisionID, slot: plan.slot},
+		key: commandKey{request: in.RequestID, source: sourceAnswer, message: plan.message, expected: in.ExpectedRevisionID, slot: plan.slot, address: plan.addressID},
 	}
 	if out, ok, err := d.replay(ctx, store.New(d.DB.Conn(ctx)), c); err != nil || ok {
 		return out, err
@@ -72,8 +74,19 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 			return nil, err
 		}
 	}
-	c.compute = func(st directState) (decision, uuid.UUID, error) {
-		dec, err := answerDecision(in.Locale, d.Now(), st.prior, plan, res)
+	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
+		p := plan
+		if p.slot == slots.DeliveryAddress {
+			dest, err := d.snapshotShipTo(ctx, q, c, p.addressID)
+			if err != nil {
+				return decision{}, uuid.UUID{}, err
+			}
+			p.destination = &dest
+		}
+		dec, err := answerDecision(in.Locale, d.Now(), st.prior, p, res)
+		if p.destination != nil {
+			dec.buyerMessage = p.destination.Display()
+		}
 		return dec, st.active.ID, err
 	}
 	return d.execute(ctx, c, sourceAnswer, plan.message)
@@ -104,12 +117,22 @@ func (d Direct) Rewind(ctx context.Context, in RewindInput) ([]byte, error) {
 		key:     commandKey{request: in.RequestID, source: sourceRewind, expected: in.ExpectedRevisionID, slot: slot},
 		history: true,
 	}
-	c.compute = func(st directState) (decision, uuid.UUID, error) {
+	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
 		target, err := rewindTarget(st.revisions, st.active, slot)
 		if err != nil {
 			return decision{}, uuid.UUID{}, err
 		}
-		return rewindDecision(in.Locale, st.prior, setFromRevision(*target), slot), target.ID, nil
+		next := setFromRevision(*target)
+		if next.Destination != nil {
+			erased, err := q.IsShipToErased(ctx, store.IsShipToErasedParams{ID: next.Destination.ShipToID, RequestID: c.request, BuyerID: &c.buyer})
+			if err != nil {
+				return decision{}, uuid.UUID{}, fmt.Errorf("turn：讀取收件資料狀態：%w", err)
+			}
+			if erased {
+				next.Destination = nil
+			}
+		}
+		return rewindDecision(in.Locale, st.prior, next, slot), target.ID, nil
 	}
 	return d.execute(ctx, c, sourceRewind, "")
 }
@@ -139,7 +162,10 @@ func (d Direct) replay(ctx context.Context, q *store.Queries, c command) ([]byte
 
 func (d Direct) sameCommand(ctx context.Context, q *store.Queries, t store.ProcurementTurn, c command) (bool, error) {
 	k := c.key
-	if t.RequestID != k.request || t.Source != k.source || t.BuyerMessage != k.message {
+	if t.RequestID != k.request || t.Source != k.source || (k.slot != slots.DeliveryAddress && t.BuyerMessage != k.message) {
+		return false, nil
+	}
+	if derefID(t.AddressID) != k.address {
 		return false, nil
 	}
 	buyer := c.buyer
@@ -160,6 +186,13 @@ func (d Direct) sameCommand(ctx context.Context, q *store.Queries, t store.Procu
 		return false, nil
 	}
 	return t.CommandSlot != nil && *t.CommandSlot == string(k.slot), nil
+}
+
+func derefID(id *int64) int64 {
+	if id == nil {
+		return 0
+	}
+	return *id
 }
 
 func hasRevision(revs []store.ProcurementRequestRevision, no int32, id uuid.UUID) bool {
@@ -186,7 +219,7 @@ func (d Direct) execute(ctx context.Context, c command, source, message string) 
 		if err != nil {
 			return err
 		}
-		dec, parent, err := c.compute(st)
+		dec, parent, err := c.compute(ctx, q, st)
 		if err != nil {
 			return err
 		}
@@ -200,9 +233,13 @@ func (d Direct) execute(ctx context.Context, c command, source, message string) 
 		if err != nil {
 			return fmt.Errorf("turn：組 turn_result：%w", err)
 		}
+		written := message
+		if dec.buyerMessage != "" {
+			written = dec.buyerMessage
+		}
 		if err := writeTurn(ctx, q, turnWrite{
-			ids: id, buyerID: c.buyer, parent: &parent, d: dec, source: source, message: message,
-			clientRequestID: c.clientRequestID, fromStatus: req.Status, result: result, commandSlot: c.key.slot, now: now,
+			ids: id, buyerID: c.buyer, parent: &parent, d: dec, source: source, message: written,
+			clientRequestID: c.clientRequestID, fromStatus: req.Status, result: result, commandSlot: c.key.slot, addressID: c.key.address, now: now,
 		}); err != nil {
 			return err
 		}

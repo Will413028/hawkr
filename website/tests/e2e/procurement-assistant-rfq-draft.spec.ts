@@ -1,13 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { mockBuyerAddresses } from "./helpers/mock-gateway";
+import {
+	mockProcurementUnaryAbortable,
+	turnResultJson,
+} from "./helpers/mock-procurement-connect";
 import {
 	pricePreviewData,
 	publicationResultJson,
 	RFQ_APPROVAL_ID,
+	RFQ_IDS,
 	RFQ_REQUEST_ID,
 	RFQ_REVISION_ID,
 	RFQ_SELLER_PAYLOAD_HASH,
 	runtimeSnapshotJson,
 	setupRfqPriceReview,
+	snapshotReadyJson,
 } from "./helpers/mock-procurement-rfq";
 
 test.describe("procurement assistant — RFQ price review", {
@@ -34,7 +41,7 @@ test.describe("procurement assistant — RFQ price review", {
 		await expect(page.getByText(/品相狀態/)).toHaveCount(0);
 		await page.getByRole("button", { name: /需求版本$/ }).click();
 		await expect(page.getByLabel("需求數量")).toHaveAttribute("readonly", "");
-		await expect(page.getByLabel("配送城市")).toHaveAttribute("readonly", "");
+		await expect(page.getByLabel("配送地區")).toHaveAttribute("readonly", "");
 		await page.getByRole("button", { name: /價格確認$/ }).click();
 		await expect
 			.poll(() =>
@@ -221,5 +228,58 @@ test.describe("procurement assistant — RFQ price review", {
 		).toBeVisible();
 		await expect(summary.getByText(/已建立 1 組詢價/)).toHaveCount(0);
 		await expect(summary.getByText("這次發布的收件人")).toHaveCount(0);
+	});
+
+	test("changing the delivery address on the draft keeps the buyer on the draft", async ({
+		page,
+	}) => {
+		test.setTimeout(45_000);
+		const nextRevisionId = "1234567890123456792";
+		const answers: Array<Record<string, unknown>> = [];
+		await mockBuyerAddresses(page, [
+			{
+				id: "7",
+				receiverName: "王小明",
+				receiverPhone: "0912345678",
+				locality: "63000030",
+				addressLine: "和平東路 1 號",
+				defaultAddress: true,
+			},
+		]);
+		await setupRfqPriceReview(page, {
+			snapshotHandler: () =>
+				answers.length === 0
+					? snapshotReadyJson()
+					: snapshotReadyJson({
+							revisionId: nextRevisionId,
+							status: "REQUEST_STATUS_MATCHING",
+						}),
+		});
+		await mockProcurementUnaryAbortable(page, "SubmitAnswer", (request) => {
+			answers.push(request);
+			return {
+				result: turnResultJson(
+					{ ...RFQ_IDS, revisionId: nextRevisionId },
+					{ reply: "收件地區記下了。" },
+				),
+			};
+		});
+
+		await page.getByRole("button", { name: /需求版本$/ }).click();
+		await page.getByRole("button", { name: "變更收件地址" }).click();
+		await page.getByRole("button", { name: /王小明/ }).click();
+
+		await expect.poll(() => answers.length).toBe(1);
+		expect(answers[0]).toMatchObject({
+			addressId: "7",
+			expectedRevisionId: RFQ_REVISION_ID,
+			slotKey: "SLOT_KEY_DELIVERY_ADDRESS",
+		});
+		await expect(
+			page.getByRole("button", { name: "變更收件地址" }),
+		).toBeEnabled();
+		await expect(
+			page.getByRole("heading", { name: "核對需求與價格" }),
+		).toBeVisible();
 	});
 });

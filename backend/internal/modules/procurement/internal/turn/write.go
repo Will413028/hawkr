@@ -23,6 +23,7 @@ type turnWrite struct {
 	fromStatus      string
 	result          []byte
 	commandSlot     model.SlotKey
+	addressID       int64
 	now             time.Time
 }
 
@@ -61,10 +62,14 @@ func writeTurn(ctx context.Context, q *store.Queries, w turnWrite) error {
 		cs := string(w.commandSlot)
 		commandSlot = &cs
 	}
+	var addressID *int64
+	if w.addressID != 0 {
+		addressID = &w.addressID
+	}
 	n, err = q.InsertTurn(ctx, store.InsertTurnParams{
 		ID: id.turn, RequestID: id.request, ConversationID: id.conversation, BuyerID: buyer, ResultRevisionID: id.revision,
 		Source: w.source, BuyerMessage: w.message, AssistantReply: d.replyText, Steps: []byte("[]"), RecordedThisTurn: recorded,
-		OptionalStreak: int32(streak), SkippedSlots: skipped, TurnResult: w.result, CommandSlot: commandSlot, ClientRequestID: w.clientRequestID, Now: w.now,
+		OptionalStreak: int32(streak), SkippedSlots: skipped, TurnResult: w.result, CommandSlot: commandSlot, AddressID: addressID, ClientRequestID: w.clientRequestID, Now: w.now,
 	})
 	if err != nil {
 		return fmt.Errorf("turn：寫入輪次：%w", err)

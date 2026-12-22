@@ -34,16 +34,16 @@ func ConfirmBudgetUnit(l uitext.Locale, a ConfirmBudgetUnitArgs) uitext.Message 
 	return uitext.Message{Text: "需向賣家確認能否符合 " + strconv.Itoa(a.Budget) + " 元／" + a.Unit + " 的單價", Locale: uitext.ZhTW}
 }
 
-type ConfirmDeliveryCityArgs struct {
-	City string
+type ConfirmDeliveryAreaArgs struct {
+	Area string
 }
 
-func ConfirmDeliveryCity(l uitext.Locale, a ConfirmDeliveryCityArgs) uitext.Message {
+func ConfirmDeliveryArea(l uitext.Locale, a ConfirmDeliveryAreaArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they deliver to " + a.City, Locale: uitext.EN}
+		return uitext.Message{Text: "Ask the seller whether they deliver to " + a.Area, Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "需向賣家確認是否配送至" + a.City, Locale: uitext.ZhTW}
+	return uitext.Message{Text: "需向賣家確認是否配送至" + a.Area, Locale: uitext.ZhTW}
 }
 
 type ConfirmDeliveryDateArgs struct {
@@ -136,12 +136,12 @@ func PromptBudgetPerUnit(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "單價預算大概抓多少？", Locale: uitext.ZhTW}
 }
 
-func PromptDeliveryCity(l uitext.Locale) uitext.Message {
+func PromptDeliveryAddress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Which city should it be delivered to?", Locale: uitext.EN}
+		return uitext.Message{Text: "Where should it be delivered? Choose an address from your address book", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "要送到哪個城市呢？", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "要送到哪裡呢？請從地址簿選一個收件地址", Locale: uitext.ZhTW}
 }
 
 func PromptDeliveryDate(l uitext.Locale) uitext.Message {
@@ -218,14 +218,6 @@ func RejectBudgetRange(l uitext.Locale, a RejectBudgetRangeArgs) uitext.Message 
 		return uitext.Message{Text: "Budget per unit must be between NT$1 and NT$" + strconv.Itoa(a.Max), Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "單價預算需介於 1 與 " + strconv.Itoa(a.Max) + " 元之間", Locale: uitext.ZhTW}
-}
-
-func RejectCityUnrecognized(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Not a recognizable city or county name", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "不是可辨識的縣市名稱", Locale: uitext.ZhTW}
 }
 
 func RejectDateFormat(l uitext.Locale) uitext.Message {
@@ -472,12 +464,12 @@ func SlotBudgetPerUnit(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "單價預算", Locale: uitext.ZhTW}
 }
 
-func SlotDeliveryCity(l uitext.Locale) uitext.Message {
+func SlotDeliveryAddress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Delivery city", Locale: uitext.EN}
+		return uitext.Message{Text: "Delivery address", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "配送城市", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "收件地址", Locale: uitext.ZhTW}
 }
 
 func SlotDeliveryDate(l uitext.Locale) uitext.Message {

@@ -15,6 +15,7 @@ import {
 	formatBuyerAmount,
 } from "./buyer-currency";
 import { countSelectedRecipients } from "./candidate-grouping";
+import DeliveryAddressSheet from "./DeliveryAddressSheet";
 import {
 	BUYER_NOTE_MAX_LENGTH,
 	hasPriceBasis,
@@ -31,6 +32,7 @@ import {
 	type RfqPublicationPreviewCommand,
 	type RfqPublicationResult,
 } from "./rfq-publication-contract";
+import { deliveryAreaText } from "./session-logic";
 
 interface RfqDraftFlowProps {
 	requestId: string | null;
@@ -54,6 +56,12 @@ interface RfqDraftFlowProps {
 	onInteractionLockChange?: (locked: boolean) => void;
 	onPublicationExecuted?: () => void;
 	approvalEnabled: boolean;
+	published?: boolean;
+	addressChange?: {
+		returnPath: string;
+		pending: boolean;
+		onChange: (addressId: string, addressLabel: string) => Promise<void>;
+	};
 }
 
 type RemoteState<T> =
@@ -140,10 +148,17 @@ export default function RfqDraftFlow({
 	onInteractionLockChange,
 	onPublicationExecuted,
 	approvalEnabled,
+	published = false,
+	addressChange,
 }: RfqDraftFlowProps) {
 	const t = useTranslations("procurementAssistant");
 	const locale = useLocale();
 	const [step, setStep] = React.useState(0);
+	const [addressSheetOpen, setAddressSheetOpen] = React.useState(false);
+	const closeAddressSheet = React.useCallback(
+		() => setAddressSheetOpen(false),
+		[],
+	);
 	const [furthestStep, setFurthestStep] = React.useState(0);
 	const [desiredPriceLower, setDesiredPriceLower] = React.useState("");
 	const [desiredPriceUpper, setDesiredPriceUpper] = React.useState("");
@@ -199,7 +214,7 @@ export default function RfqDraftFlow({
 
 	const quantity = slots.quantity ? String(slots.quantity) : "";
 	const unit = slots.unit ?? "";
-	const deliveryCity = slots.deliveryCity ?? "";
+	const deliveryArea = deliveryAreaText(slots.deliveryArea);
 	const deliveryDate = slots.deliveryDate ?? "";
 	const subject = slots.item ? `${slots.item}採購詢價` : "採購詢價";
 	const itemResolution = slots.itemResolution;
@@ -211,7 +226,7 @@ export default function RfqDraftFlow({
 		.filter(Boolean)
 		.join("\n");
 	const hasRequiredContext = Boolean(
-		requestId && revisionId && quantity && unit && deliveryCity,
+		requestId && revisionId && quantity && unit && deliveryArea,
 	);
 	const currencyCode =
 		(previewState.status === "success"
@@ -272,12 +287,12 @@ export default function RfqDraftFlow({
 			!revisionId
 		)
 			return;
-		if (!deliveryCity || !quantity || !unit) {
+		if (!deliveryArea || !quantity || !unit) {
 			setPreviewState({
 				status: "error",
 				error: {
 					code: "STALE_CONTEXT",
-					detail: "需求缺少數量、單位或配送城市，請回到對話補充。",
+					detail: t("rfqMissingContext"),
 					retryable: false,
 				},
 			});
@@ -331,7 +346,7 @@ export default function RfqDraftFlow({
 			}
 		}
 	}, [
-		deliveryCity,
+		deliveryArea,
 		desiredPriceLower,
 		desiredPriceUpper,
 		desiredRangeBlocking,
@@ -341,6 +356,7 @@ export default function RfqDraftFlow({
 		quantity,
 		requestId,
 		revisionId,
+		t,
 		unit,
 	]);
 
@@ -564,10 +580,24 @@ export default function RfqDraftFlow({
 								</label>
 							</div>
 							<div className="assistant-rfq-draft__field-row">
-								<label>
-									<span>配送城市</span>
-									<input value={deliveryCity} readOnly />
-								</label>
+								<div>
+									<label>
+										<span>{t("deliveryAreaLabel")}</span>
+										<input value={deliveryArea} readOnly />
+									</label>
+									{addressChange ? (
+										<button
+											type="button"
+											className="assistant-rfq-draft__field-action"
+											disabled={
+												published || publicationLocked || addressChange.pending
+											}
+											onClick={() => setAddressSheetOpen(true)}
+										>
+											{t("changeDeliveryAddress")}
+										</button>
+									) : null}
+								</div>
 								<label>
 									<span>交貨日期</span>
 									<input value={deliveryDate} readOnly />
@@ -580,8 +610,18 @@ export default function RfqDraftFlow({
 								</label>
 							) : null}
 							<p className="assistant-rfq-draft__readonly-help">
-								要修改數量、單位、城市或交期，請回到對話產生新的需求版本；本畫面不會沿用舊試算，後續需重新確認。
+								{t("rfqReadonlyHelp")}
 							</p>
+							{addressChange && addressSheetOpen ? (
+								<DeliveryAddressSheet
+									returnPath={addressChange.returnPath}
+									fallbackLabel={t("deliveryAddressAnswer")}
+									onPick={(addressId, addressLabel) =>
+										void addressChange.onChange(addressId, addressLabel)
+									}
+									onClose={closeAddressSheet}
+								/>
+							) : null}
 						</div>
 					</section>
 				) : null}
@@ -636,8 +676,8 @@ export default function RfqDraftFlow({
 									<dd>{[quantity, unit].filter(Boolean).join(" ") || "—"}</dd>
 								</div>
 								<div>
-									<dt>配送城市</dt>
-									<dd>{deliveryCity || "—"}</dd>
+									<dt>{t("deliveryAreaLabel")}</dt>
+									<dd>{deliveryArea || "—"}</dd>
 								</div>
 							</dl>
 							<p>供應商回價時提供實際品相與驗收條件。</p>
@@ -982,7 +1022,7 @@ export default function RfqDraftFlow({
 									</div>
 									<div>
 										<dt>配送</dt>
-										<dd>{deliveryCity || "—"}</dd>
+										<dd>{deliveryArea || "—"}</dd>
 									</div>
 									{slots.deliveryDate ? (
 										<div>

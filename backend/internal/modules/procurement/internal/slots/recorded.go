@@ -13,7 +13,7 @@ type Recorded struct {
 
 var order = []model.SlotKey{
 	Item, ItemResolution, Quantity, Unit, Packaging,
-	BudgetPerUnit, DeliveryCity, DeliveryDate, ExactMatchRequired,
+	BudgetPerUnit, DeliveryAddress, DeliveryDate, ExactMatchRequired,
 }
 
 func RecordedThisTurn(patch Patch, current, next Set) []Recorded {
@@ -43,11 +43,11 @@ func changed(key model.SlotKey, p Patch, cur, next Set) (string, bool) {
 			return "", false
 		}
 		return deref(next.Packaging), true
-	case DeliveryCity:
-		if p.DeliveryCity == nil || equalPtr(cur.DeliveryCity, next.DeliveryCity) {
+	case DeliveryAddress:
+		if p.Destination == nil || next.Destination == nil || equalPtr(cur.Destination, next.Destination) {
 			return "", false
 		}
-		return deref(next.DeliveryCity), true
+		return next.Destination.Display(), true
 	case DeliveryDate:
 		if p.DeliveryDate == nil || equalPtr(cur.DeliveryDate, next.DeliveryDate) || next.DeliveryDate == nil {
 			return "", false

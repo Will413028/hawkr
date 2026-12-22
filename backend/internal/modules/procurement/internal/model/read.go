@@ -16,6 +16,11 @@ type RequestSnapshot struct {
 	ActiveRunID      *uuid.UUID
 	OpenConfirmation *OpenConfirmation
 	PublishedRfq     *PublishedRfq
+	PendingQuestion  *ClarifyQuestion
+}
+
+type DeliveryArea struct {
+	RegionCode, AdministrativeArea, Locality string
 }
 
 type RequirementSlots struct {
@@ -25,7 +30,7 @@ type RequirementSlots struct {
 	Packaging          *string
 	BudgetPerUnit      *int64
 	BudgetCurrency     *string
-	DeliveryCity       *string
+	DeliveryArea       *DeliveryArea
 	DeliveryDate       *time.Time
 	ExactMatchRequired *bool
 	ItemResolution     *ItemResolution

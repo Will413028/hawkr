@@ -14,7 +14,7 @@ import {
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 
 export const REQUEST_ID = "req-1";
-export const CONVERSATION_ID = "conv-1";
+export const CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01";
 export const RUN_ID = "run-1";
 
 export function submitTurnResponse(runId = RUN_ID) {

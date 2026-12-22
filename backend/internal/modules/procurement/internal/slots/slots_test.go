@@ -12,6 +12,14 @@ import (
 
 func ptr[T any](v T) *T { return &v }
 
+func dest(town string) *Destination {
+	t, ok := twaddr.TownByCode(town)
+	if !ok {
+		panic("unknown town " + town)
+	}
+	return &Destination{RegionCode: "TW", AdministrativeArea: t.CountyCode, Locality: t.Code, ShipToID: categoryID(1)}
+}
+
 var refNow = time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC)
 
 func day(y int, m time.Month, d int) *time.Time {
@@ -33,13 +41,13 @@ func TestApplyParity(t *testing.T) {
 		reject []Rejection
 	}{
 		{"accepts valid patch", Set{},
-			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園市"), DeliveryDate: ptr("2026-08-20")},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), DeliveryCity: ptr("桃園市"), DeliveryDate: day(2026, 8, 20)},
+			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020"), DeliveryDate: ptr("2026-08-20")},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), Unit: ptr("KG"), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), Destination: dest("63000020"), DeliveryDate: day(2026, 8, 20)},
 			nil},
 		{"drops invalid fields, keeps valid ones", Set{},
-			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(0)), Unit: ptr("箱子"), DeliveryCity: ptr("不存在市"), DeliveryDate: ptr("2026-08-01")},
+			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(0)), Unit: ptr("箱子"), DeliveryDate: ptr("2026-08-01")},
 			Set{Item: ptr("寶島梨禮盒")},
-			[]Rejection{{Quantity, ReasonQuantityRange}, {Unit, ReasonUnitNotAllowed}, {DeliveryCity, ReasonCityUnrecognized}, {DeliveryDate, ReasonDatePast}}},
+			[]Rejection{{Quantity, ReasonQuantityRange}, {Unit, ReasonUnitNotAllowed}, {DeliveryDate, ReasonDatePast}}},
 		{"truncates overlong text by runes", Set{},
 			Patch{Item: &long},
 			Set{Item: &truncated},
@@ -52,13 +60,6 @@ func TestApplyParity(t *testing.T) {
 			Patch{Quantity: ptr(int64(80))},
 			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(80))},
 			nil},
-		{"normalizes city alias", Set{},
-			Patch{DeliveryCity: ptr("桃園")},
-			Set{DeliveryCity: ptr("桃園市")}, nil},
-		{"ambiguous city stays rejected", Set{},
-			Patch{DeliveryCity: ptr("新竹")},
-			Set{},
-			[]Rejection{{DeliveryCity, ReasonCityUnrecognized}}},
 		{"normalizes delivery date with year", Set{},
 			Patch{DeliveryDate: ptr("2026/8/20")},
 			Set{DeliveryDate: day(2026, 8, 20)}, nil},
@@ -67,8 +68,8 @@ func TestApplyParity(t *testing.T) {
 			Set{},
 			[]Rejection{{DeliveryDate, ReasonDateMissingYear}}},
 		{"golden request from flow 19", Set{},
-			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園"), DeliveryDate: ptr("8/20")},
-			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), DeliveryCity: ptr("桃園市")},
+			Patch{Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020"), DeliveryDate: ptr("8/20")},
+			Set{Item: ptr("寶島梨禮盒"), Quantity: ptr(int32(50)), BudgetPerUnit: ptr(int64(800)), BudgetCurrency: ptr("TWD"), Destination: dest("63000020")},
 			[]Rejection{{DeliveryDate, ReasonDateMissingYear}}},
 		{"unit outside the closed set is rejected", Set{},
 			Patch{Unit: ptr("BOX")},
@@ -205,11 +206,11 @@ func TestMissingRequired(t *testing.T) {
 		patch Patch
 		want  []model.SlotKey
 	}{
-		{"nothing filled", Patch{}, []model.SlotKey{Item, DeliveryCity, Unit}},
-		{"city missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), Unit: ptr("KG")}, []model.SlotKey{DeliveryCity}},
-		{"unit missing", Patch{Item: ptr("梨"), DeliveryCity: ptr("桃園市")}, []model.SlotKey{Unit}},
-		{"flow 19: only unit missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), DeliveryCity: ptr("桃園")}, []model.SlotKey{Unit}},
-		{"complete", Patch{Item: ptr("梨"), DeliveryCity: ptr("桃園市"), Unit: ptr("KG")}, []model.SlotKey{}},
+		{"nothing filled", Patch{}, []model.SlotKey{Item, DeliveryAddress, Unit}},
+		{"address missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), Unit: ptr("KG")}, []model.SlotKey{DeliveryAddress}},
+		{"unit missing", Patch{Item: ptr("梨"), Destination: dest("63000020")}, []model.SlotKey{Unit}},
+		{"flow 19: only unit missing", Patch{Item: ptr("梨"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), Destination: dest("63000020")}, []model.SlotKey{Unit}},
+		{"complete", Patch{Item: ptr("梨"), Destination: dest("63000020"), Unit: ptr("KG")}, []model.SlotKey{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -223,7 +224,7 @@ func TestMissingRequired(t *testing.T) {
 }
 
 func TestIsRequired(t *testing.T) {
-	for _, k := range []model.SlotKey{Item, DeliveryCity, Unit} {
+	for _, k := range []model.SlotKey{Item, DeliveryAddress, Unit} {
 		if !IsRequired(k) {
 			t.Errorf("%s should be required", k)
 		}
@@ -235,36 +236,24 @@ func TestIsRequired(t *testing.T) {
 	}
 }
 
-func TestNormalizeCity(t *testing.T) {
-	aliases := map[string]string{
-		"桃園": "桃園市", "桃園縣": "桃園市", "台北": "臺北市", "臺北": "臺北市", "台北市": "臺北市", "新北": "新北市",
-		"台北縣": "新北市", "臺北縣": "新北市", "台中縣": "臺中市", "高雄": "高雄市", "高雄縣": "高雄市", "苗栗": "苗栗縣",
-		"台東": "臺東縣", "臺東": "臺東縣", "桃園市": "桃園市",
+func TestDestinationDisplayIsCountyAndTown(t *testing.T) {
+	if got := dest("10018020").Display(); got != "新竹市北區" {
+		t.Errorf("Display = %q", got)
 	}
-	for raw, want := range aliases {
-		if got, ok := normalizeCity(raw); !ok || got != want {
-			t.Errorf("normalizeCity(%q) = %q, %v; want %q", raw, got, ok, want)
-		}
-	}
-	for _, raw := range []string{"新竹", "嘉義", "不存在市", ""} {
-		if _, ok := normalizeCity(raw); ok {
-			t.Errorf("normalizeCity(%q) must not match", raw)
-		}
+	free := Destination{RegionCode: "JP", AdministrativeArea: "Tokyo", Locality: "Minato"}
+	if got := free.Display(); got != "TokyoMinato" {
+		t.Errorf("Display = %q", got)
 	}
 }
 
-func TestEveryTwaddrCountyIsAccepted(t *testing.T) {
-	counties := twaddr.Counties()
-	if len(counties) != 22 {
-		t.Fatalf("counties = %d, want 22", len(counties))
-	}
-	for _, c := range counties {
-		for _, spelling := range []string{c.Name, strings.ReplaceAll(c.Name, "臺", "台")} {
-			got, rejected := Set{}.Apply(Patch{DeliveryCity: ptr(spelling)}, refNow)
-			if len(rejected) != 0 || got.DeliveryCity == nil || *got.DeliveryCity != c.Name {
-				t.Errorf("%q: city = %v, rejected = %v, want %q", spelling, got.DeliveryCity, rejected, c.Name)
-			}
-		}
+func TestAnyAddressChangeIsRecordedEvenWithinOneDistrict(t *testing.T) {
+	first := dest("63000020")
+	moved := *first
+	moved.ShipToID = categoryID(2)
+	next, _ := Set{Destination: first}.Apply(Patch{Destination: &moved}, refNow)
+	got := RecordedThisTurn(Patch{Destination: &moved}, Set{Destination: first}, next)
+	if want := []Recorded{{DeliveryAddress, "臺北市信義區"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
@@ -308,9 +297,9 @@ func TestRecordedThisTurn(t *testing.T) {
 		}
 	})
 	t.Run("fixed order, string, number, bool and date", func(t *testing.T) {
-		p := Patch{DeliveryCity: ptr("桃園市"), Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), ExactMatchRequired: ptr(false), DeliveryDate: ptr("2026-08-20")}
+		p := Patch{Destination: dest("63000020"), Item: ptr("寶島梨禮盒"), Quantity: ptr(int64(50)), BudgetPerUnit: ptr(int64(800)), ExactMatchRequired: ptr(false), DeliveryDate: ptr("2026-08-20")}
 		got := RecordedThisTurn(p, Set{}, apply(Set{}, p))
-		want := []Recorded{{Item, "寶島梨禮盒"}, {Quantity, "50"}, {BudgetPerUnit, "800"}, {DeliveryCity, "桃園市"}, {DeliveryDate, "2026-08-20"}, {ExactMatchRequired, "false"}}
+		want := []Recorded{{Item, "寶島梨禮盒"}, {Quantity, "50"}, {BudgetPerUnit, "800"}, {DeliveryAddress, "臺北市信義區"}, {DeliveryDate, "2026-08-20"}, {ExactMatchRequired, "false"}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("got %v, want %v", got, want)
 		}
@@ -324,17 +313,17 @@ func TestRecordedThisTurn(t *testing.T) {
 	})
 	t.Run("unchanged earlier fields are not repeated", func(t *testing.T) {
 		first := apply(Set{}, Patch{Item: ptr("寶島梨禮盒")})
-		p := Patch{DeliveryCity: ptr("桃園市")}
+		p := Patch{Destination: dest("63000020")}
 		got := RecordedThisTurn(p, first, apply(first, p))
-		if want := []Recorded{{DeliveryCity, "桃園市"}}; !reflect.DeepEqual(got, want) {
+		if want := []Recorded{{DeliveryAddress, "臺北市信義區"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("got %v, want %v", got, want)
 		}
 	})
 	t.Run("correction reappears", func(t *testing.T) {
-		first := apply(Set{}, Patch{DeliveryCity: ptr("台北市")})
-		p := Patch{DeliveryCity: ptr("桃園市")}
+		first := apply(Set{}, Patch{Destination: dest("63000030")})
+		p := Patch{Destination: dest("63000020")}
 		got := RecordedThisTurn(p, first, apply(first, p))
-		if want := []Recorded{{DeliveryCity, "桃園市"}}; !reflect.DeepEqual(got, want) {
+		if want := []Recorded{{DeliveryAddress, "臺北市信義區"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("got %v, want %v", got, want)
 		}
 	})

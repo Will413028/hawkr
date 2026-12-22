@@ -208,7 +208,10 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 					<Field label="品項" value={requirement.item} />
 					<Field label="數量" value={quantityLabel} />
 					<Field label="包裝" value={requirement.packaging} />
-					<Field label="配送城市" value={requirement.deliveryCity} />
+					<Field
+						label={t("deliveryAreaLabel")}
+						value={requirement.deliveryArea}
+					/>
 					<Field label="到貨日期" value={requirement.deliveryDate} />
 					<Field
 						label="釐清輪填的單價預算"

@@ -26,8 +26,8 @@ type SellerResponseInput struct {
 
 func SellerResponse(in SellerResponseInput) (string, error) {
 	switch in.SchemaVersion {
-	case SchemaV1:
-		return sum(responseV1{
+	case SchemaV2:
+		return sum(responseV2{
 			SchemaVersion: in.SchemaVersion, ResponseType: in.ResponseType, SpecNote: in.SpecNote,
 			UnitBasisQuantity: in.UnitBasisQuantity, UnitBasisUnit: in.UnitBasisUnit, OfferedQuantity: in.OfferedQuantity, OfferedQuantityUnit: in.OfferedQuantityUnit,
 			ConversionBasis: in.ConversionBasis, Currency: in.Currency, GoodsAmount: in.GoodsAmount, ShippingAmount: in.ShippingAmount, TaxAmount: in.TaxAmount,
@@ -47,7 +47,7 @@ func instant(t *time.Time) *string {
 	return &s
 }
 
-type responseV1 struct {
+type responseV2 struct {
 	SchemaVersion       string  `json:"schemaVersion"`
 	ResponseType        string  `json:"responseType"`
 	SpecNote            string  `json:"specNote"`

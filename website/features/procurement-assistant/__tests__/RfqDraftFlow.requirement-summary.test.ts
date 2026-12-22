@@ -22,7 +22,11 @@ const baseSlots = {
 	item: "蘋果",
 	quantity: 100,
 	unit: "KG",
-	deliveryCity: "臺北市",
+	deliveryArea: {
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000030",
+	},
 	deliveryDate: "2026-08-28",
 };
 
@@ -82,13 +86,14 @@ async function renderAtStep2(data: RfqPricePreview) {
 }
 
 describe("RfqDraftFlow — P-01 頂部需求摘要", () => {
-	it("顯示品項、數量、配送城市，不顯示品相", async () => {
+	it("顯示品項、數量、配送地區，不顯示品相", async () => {
 		await renderAtStep2(preview());
 
 		await waitFor(() => {
 			expect(screen.getByText("希望詢價區間")).toBeTruthy();
 		});
 		expect(screen.getByText("100 KG")).toBeTruthy();
+		expect(screen.getByText("臺北市大安區")).toBeTruthy();
 		expect(screen.queryByText("品相")).toBeNull();
 		expect(screen.queryByText("買家尚未指定")).toBeNull();
 	});

@@ -57,13 +57,19 @@ export interface ProcurementItemResolution {
 	displayValue: string;
 }
 
+export interface DeliveryArea {
+	regionCode: string;
+	administrativeArea: string;
+	locality: string;
+}
+
 export interface ProcurementSlots {
 	item?: string;
 	quantity?: number;
 	unit?: string;
 	packaging?: string;
 	budgetPerUnit?: number;
-	deliveryCity?: string;
+	deliveryArea?: DeliveryArea;
 
 	deliveryDate?: string;
 	exactMatchRequired?: boolean;
@@ -149,6 +155,7 @@ export interface ProcurementSnapshot {
 		| null;
 	publishedPublication: PublishedRfqPublication | null;
 	buyerCurrencyCode: string;
+	pendingQuestion: ClarifyQuestion | null;
 }
 
 export interface ProcurementTurnResult {

@@ -72,7 +72,12 @@ test("the preview always carries the buyer's range; there is no pricing-mode swi
 });
 
 test("quantity, unit, city and delivery date are persisted-slot read-only fields", () => {
-	for (const label of ["需求數量", "單位", "配送城市", "交貨日期"]) {
+	for (const label of [
+		"需求數量",
+		"單位",
+		'\\{t\\("deliveryAreaLabel"\\)\\}',
+		"交貨日期",
+	]) {
 		const field = rfqDraft.match(
 			new RegExp(`<span>${label}<\\/span>[\\s\\S]*?<input[\\s\\S]*?\\/>`),
 		)?.[0];
@@ -80,7 +85,12 @@ test("quantity, unit, city and delivery date are persisted-slot read-only fields
 		assert.match(field, /readOnly/, label);
 		assert.doesNotMatch(field, /onChange/, label);
 	}
-	assert.match(rfqDraft, /回到對話產生新的需求版本/);
+	assert.match(rfqDraft, /t\("rfqReadonlyHelp"\)/);
+	const messages = JSON.parse(
+		readFileSync(new URL("../messages/zh-TW.json", import.meta.url), "utf8"),
+	).procurementAssistant;
+	assert.match(messages.rfqReadonlyHelp, /完整地址成交後才會提供給賣家/);
+	assert.match(messages.rfqReadonlyHelp, /回到對話產生新的需求版本/);
 });
 
 test("approval stays fail closed without a canonical server basis", () => {
@@ -126,7 +136,7 @@ test("the price acknowledgement is fail-closed and navigation locks while the pu
 	);
 	assert.match(
 		assistantWorkspace,
-		/const resultsVisible = hasResults && panelOpen && !isProcessing/,
+		/const resultsVisible =\s*hasResults && panelOpen && \(!isProcessing || changingAddress\)/,
 	);
 	assert.match(assistantWorkspace, /hidden=\{!resultsVisible\}/);
 });

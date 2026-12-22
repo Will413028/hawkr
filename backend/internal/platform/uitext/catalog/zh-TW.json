@@ -1283,10 +1283,6 @@
       "message": "單價預算不在可接受的範圍內",
       "description": "RejectionReason 是一個欄位的內容被丟棄或被修正的原因。顯示文字在共用文案目錄，client 依值查，不用伺服器組好的句子。（值 REJECTION_REASON_BUDGET_RANGE）"
     },
-    "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED": {
-      "message": "無法辨識這個縣市",
-      "description": "RejectionReason 是一個欄位的內容被丟棄或被修正的原因。顯示文字在共用文案目錄，client 依值查，不用伺服器組好的句子。（值 REJECTION_REASON_CITY_UNRECOGNIZED）"
-    },
     "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT": {
       "message": "日期格式不正確",
       "description": "RejectionReason 是一個欄位的內容被丟棄或被修正的原因。顯示文字在共用文案目錄，client 依值查，不用伺服器組好的句子。（值 REJECTION_REASON_DATE_FORMAT）"

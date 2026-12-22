@@ -13,7 +13,7 @@ TURN 與 CLARIFICATION_RESUME run 的 executor（A9-D24(2)、D28、D30）：TURN
 - 中斷 payload（`InterruptPayload`）是接續的唯一狀態，內含渲染好的 `question`。`ApplyAnswer`（純函式，唯一 I/O 是 resolver）只認卡上的選項；選大類只在其底下找末層；「其他」或打字查無結果進 `DESCRIBE`，DESCRIBE 查無結果才是 `BUYER_DESCRIBED`；無效回 `OutcomeInvalid` 加原因代碼。
 - ITEM 選項確認前以分類 ID 查現行分類樹（`Resolver.Leaf`），已不是末層就用現在的命中重新出卡（有 `rootId` 時只在該大類內，1 個確認、0 個 `DESCRIBE`）。
 - 需求狀態：`searchAffectingFields` 只剩品項解析（A9-D29(2)），MATCHING 時改了才退回，其餘欄位改了維持 MATCHING；有效的候選集＝需求在 MATCHING 時最新一筆成功搜尋的候選集，不另設過期欄位。品項未解析不算齊全。
-- 自動標題 `品項｜縣市`（rune 截 40）只在 `title_source = 'AUTO'` 時寫，品項未知不寫；語系取自 `agent_run_inputs.locale`（`run.LocaleOf`），不讀 ctx。
+- 自動標題 `品項｜縣市行政區`（rune 截 40）只在 `title_source = 'AUTO'` 時寫，品項未知不寫；語系取自 `agent_run_inputs.locale`（`run.LocaleOf`），不讀 ctx。
 - `turn_result` 與中斷 payload 的線格式是手工 proto JSON（`wire.go`）：`testdata/*.golden.json` 釘住輸出，`internal/httpapi/procurement_wire_test.go` 以 protojson 解析；刻意改格式用 `UPDATE_GOLDEN=1`。
 - `TurnResult.quota`、`steps`、`evidence_refs` 不填；`agent_runs.result_revision_id` 不寫。
 - 回答中斷（`AnswerExecutor`，不呼叫模型、不扣額度）：`ApplyAnswer` 的結果經 `finish`（與 `decide` 共用）接成 `decision`，`commit` 寫 `source = ANSWER` 的版本與輪次，同交易解決中斷與提問的 run；`OutcomeInvalid` 是 `ANSWER_REJECTED`，中斷維持 PENDING、不還原。

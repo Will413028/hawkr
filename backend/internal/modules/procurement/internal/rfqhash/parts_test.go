@@ -5,13 +5,13 @@ import "testing"
 func ptr[T any](v T) *T { return &v }
 
 func audienceBase() AudienceInput {
-	return AudienceInput{SchemaVersion: SchemaV1, StoreIDs: []int64{7, 3}}
+	return AudienceInput{SchemaVersion: SchemaV2, StoreIDs: []int64{7, 3}}
 }
 
 func sellerBase() SellerFacingInput {
 	return SellerFacingInput{
-		SchemaVersion: SchemaV1, Item: "外套", ItemLabel: "冬季外套", Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"),
-		DeliveryCity: "台北市", DeliveryDate: ptr("2026-12-01"), ResponseDeadline: ptr("2026-11-30"), BuyerNote: "請盡快",
+		SchemaVersion: SchemaV2, Item: "外套", ItemLabel: "冬季外套", Quantity: ptr(int32(3)), Unit: ptr("KG"), Packaging: ptr("箱"),
+		DeliveryArea: DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: ptr("2026-12-01"), ResponseDeadline: ptr("2026-11-30"), BuyerNote: "請盡快",
 		Range: SellerRange{BasisQuantity: 1, BasisUnit: "KG", Currency: "TWD", LowerBoundAmount: 400, UpperBoundAmount: 600},
 	}
 }
@@ -21,8 +21,8 @@ func TestPartsAreDeterministicAndPinned(t *testing.T) {
 		got    func() (string, error)
 		golden string
 	}{
-		"audience": {func() (string, error) { return Audience(audienceBase()) }, "9ccc7e54e4a53829449f42efa1dca04d549902af5c230f5b28b8d3a08a0c4faf"},
-		"seller":   {func() (string, error) { return SellerFacing(sellerBase()) }, "2f3eef58c7a572076cdbf4ca7e54cc601be16ea530ea3ab5155d13d959edcb57"},
+		"audience": {func() (string, error) { return Audience(audienceBase()) }, "bf2e0e61a1b0faff0b60978ca0fefe5a55a469946bcebf89a958de86402d273d"},
+		"seller":   {func() (string, error) { return SellerFacing(sellerBase()) }, "2df9656937b924e9f019002666ff310fa033916b30e1c9842673b32f66c0843e"},
 	} {
 		a, err := tc.got()
 		if err != nil {
@@ -38,7 +38,7 @@ func TestPartsAreDeterministicAndPinned(t *testing.T) {
 }
 
 func TestPartsRejectUnknownSchemaVersions(t *testing.T) {
-	for _, v := range []string{"", "v0", "v2", "V1"} {
+	for _, v := range []string{"", "v0", "v1", "V2"} {
 		a, s := audienceBase(), sellerBase()
 		a.SchemaVersion, s.SchemaVersion = v, v
 		if got, err := Audience(a); err == nil {
@@ -81,7 +81,9 @@ func TestEverySellerFacingFieldChangesTheHash(t *testing.T) {
 		"quantity":  func(i *SellerFacingInput) { i.Quantity = ptr(int32(4)) },
 		"unit":      func(i *SellerFacingInput) { i.Unit = nil },
 		"packaging": func(i *SellerFacingInput) { i.Packaging = ptr("x") },
-		"city":      func(i *SellerFacingInput) { i.DeliveryCity = "x" },
+		"region":    func(i *SellerFacingInput) { i.DeliveryArea.RegionCode = "x" },
+		"area":      func(i *SellerFacingInput) { i.DeliveryArea.AdministrativeArea = "x" },
+		"locality":  func(i *SellerFacingInput) { i.DeliveryArea.Locality = "x" },
 		"date":      func(i *SellerFacingInput) { i.DeliveryDate = ptr("2026-12-02") },
 		"deadline":  func(i *SellerFacingInput) { i.ResponseDeadline = nil },
 		"note":      func(i *SellerFacingInput) { i.BuyerNote = "x" },

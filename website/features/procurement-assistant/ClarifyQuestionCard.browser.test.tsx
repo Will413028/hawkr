@@ -5,6 +5,15 @@ import Button from "@/components/ui/Button";
 import { renderWithIntl } from "@/tests/browser/render";
 import ClarifyQuestionCard from "./ClarifyQuestionCard";
 import type { ClarifyQuestion } from "./types";
+
+vi.mock("@/lib/hooks/useAddresses", () => ({
+	useAddresses: () => ({ addresses: savedAddresses.list, loading: false }),
+}));
+
+const savedAddresses = vi.hoisted(() => ({
+	list: [] as Array<Record<string, unknown>>,
+}));
+
 import "@/styles/features/messages.css";
 import "@/styles/features/procurement-assistant.css";
 
@@ -63,6 +72,7 @@ function makeArgs(overrides: Partial<CardProps> = {}): CardProps {
 	return {
 		question: customQuestion,
 		pending: false,
+		addressReturnPath: "/account/messages/assistant/procurement",
 		onPick: vi.fn<CardProps["onPick"]>(),
 		onSubmitFreeText: vi.fn<NonNullable<CardProps["onSubmitFreeText"]>>(),
 		onSubmitCropOther: vi.fn<NonNullable<CardProps["onSubmitCropOther"]>>(),
@@ -101,7 +111,52 @@ async function expectBroadCategoryRetry(args: CardProps) {
 	expect(args.onSubmitCropOther).not.toHaveBeenCalled();
 }
 
+const addressQuestion: ClarifyQuestion = {
+	slotKey: "delivery_address",
+	prompt: "要送到哪裡？",
+	options: [],
+	allowFreeText: false,
+	canSkip: false,
+};
+
 describe("ClarifyQuestionCard", () => {
+	it("answers the delivery address only from the address book", async () => {
+		savedAddresses.list = [
+			{
+				id: "7",
+				etag: "1",
+				receiverName: "王小明",
+				receiverPhone: "0912345678",
+				postalCode: "106",
+				administrativeArea: "63000",
+				locality: "63000030",
+				addressLines: ["和平東路一段 1 號"],
+				isDefault: true,
+			},
+		];
+		const onPickAddress = vi.fn<NonNullable<CardProps["onPickAddress"]>>();
+		setup({
+			question: addressQuestion,
+			onPickAddress,
+			addressReturnPath: "/account/messages/assistant/42",
+		});
+		await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
+		await expect.element(button("跳過")).not.toBeInTheDocument();
+		await userEvent.click(button("選擇收件地址"));
+		await expect
+			.element(page.getByRole("link", { name: "新增收件地址" }))
+			.toHaveAttribute(
+				"href",
+				"/account/addresses/new?redirect=/account/messages/assistant/42",
+			);
+		await userEvent.click(button(/王小明/));
+		expect(onPickAddress).toHaveBeenCalledWith({
+			slotKey: "delivery_address",
+			addressId: "7",
+			addressLabel: "臺北市大安區",
+		});
+	});
+
 	it("shows only the custom description form when blank", async () => {
 		const args = setup();
 		await expect.element(heading("自訂採購品項")).toBeVisible();

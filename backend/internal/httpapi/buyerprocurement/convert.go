@@ -11,6 +11,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
@@ -163,16 +164,24 @@ func confirmationToProto(c *procurement.OpenConfirmation) (*pb.OpenConfirmation,
 	if err != nil {
 		return nil, err
 	}
-	key, err := slotKeyToProto(c.Question.SlotKey)
+	question, err := questionToProto(&c.Question)
 	if err != nil {
 		return nil, err
 	}
-	return &pb.OpenConfirmation{
-		InterruptId: c.InterruptID.String(), Kind: kind, Processing: c.Processing,
-		Question: &pb.ClarifyQuestion{
-			SlotKey: key, Prompt: c.Question.Prompt, Options: optionsToProto(c.Question.Options), UnitOptions: optionsToProto(c.Question.UnitOptions),
-			AllowFreeText: c.Question.AllowFreeText, CanSkip: c.Question.CanSkip,
-		},
+	return &pb.OpenConfirmation{InterruptId: c.InterruptID.String(), Kind: kind, Processing: c.Processing, Question: question}, nil
+}
+
+func questionToProto(q *procurement.ClarifyQuestion) (*pb.ClarifyQuestion, error) {
+	if q == nil {
+		return nil, nil
+	}
+	key, err := slotKeyToProto(q.SlotKey)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ClarifyQuestion{
+		SlotKey: key, Prompt: q.Prompt, Options: optionsToProto(q.Options), UnitOptions: optionsToProto(q.UnitOptions),
+		AllowFreeText: q.AllowFreeText, CanSkip: q.CanSkip,
 	}, nil
 }
 
@@ -207,7 +216,10 @@ func failureReasonToProto(code string) (pb.RunFailureReason, error) {
 func slotsToProto(s procurement.RequirementSlots) (*pb.Slots, error) {
 	out := &pb.Slots{
 		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging,
-		DeliveryCity: s.DeliveryCity, ExactMatchRequired: s.ExactMatchRequired,
+		ExactMatchRequired: s.ExactMatchRequired,
+	}
+	if a := s.DeliveryArea; a != nil {
+		out.DeliveryArea = procurementwire.DeliveryArea(*a)
 	}
 	if s.BudgetPerUnit != nil {
 		if s.BudgetCurrency == nil {
@@ -259,6 +271,9 @@ func requestSnapshotToProto(s procurement.RequestSnapshot) (*pb.GetSnapshotRespo
 		return nil, err
 	}
 	out.PublishedRfq = publishedToProto(s.PublishedRfq)
+	if out.PendingQuestion, err = questionToProto(s.PendingQuestion); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 

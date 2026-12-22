@@ -34,7 +34,7 @@ describe("對話列表", () => {
 			create(ListConversationsResponseSchema, {
 				conversations: [
 					{
-						id: "conv-1",
+						id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 						title: "蘋果",
 						lastMessagePreview: "好的",
 						updateTime: timestampFromDate(new Date("2026-09-13T02:00:00Z")),
@@ -56,7 +56,7 @@ describe("對話列表", () => {
 			available: true,
 			records: [
 				{
-					conversationId: "conv-1",
+					conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 					title: "蘋果",
 					updatedAt: "2026-09-13T02:00:00.000Z",
 				},
@@ -74,7 +74,7 @@ describe("對話紀錄", () => {
 	it("一次讀整份、角色轉成 buyer／assistant、還原當輪已記下的條件", async () => {
 		const get = vi.fn(() =>
 			create(GetConversationMessagesResponseSchema, {
-				conversationId: "conv-1",
+				conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 				requestId: "req-1",
 				status: RequestStatus.CLARIFYING,
 				title: "蘋果",
@@ -93,7 +93,9 @@ describe("對話紀錄", () => {
 		);
 		rpc.handlers.getConversationMessages = get;
 
-		const transcript = await fetchAgentTranscript("conv-1");
+		const transcript = await fetchAgentTranscript(
+			"018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
+		);
 
 		expect(get).toHaveBeenCalledTimes(1);
 		expect(transcript.requestId).toBe("req-1");
@@ -115,11 +117,14 @@ describe("改名與刪除", () => {
 		rpc.handlers.renameConversation = rename as never;
 		rpc.handlers.deleteConversation = remove as never;
 
-		await renameAgentConversation("conv-1", "新名稱");
-		await deleteAgentConversation("conv-1");
+		await renameAgentConversation(
+			"018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
+			"新名稱",
+		);
+		await deleteAgentConversation("018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01");
 
 		expect(rename.mock.calls[0][0]).toMatchObject({
-			conversationId: "conv-1",
+			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 			title: "新名稱",
 		});
 		const renameId = (rename.mock.calls[0][0] as { clientRequestId: string })

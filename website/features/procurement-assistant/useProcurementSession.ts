@@ -68,6 +68,7 @@ import {
 } from "./runtime-snapshot-contract";
 import {
 	applyOptimisticSelection,
+	deliveryAreaText,
 	deriveStageFromStatus,
 	isTerminalCandidateStatus,
 	slotLabel,
@@ -219,7 +220,10 @@ export function restoredStateFrom(
 	const slots = snapshot.slots;
 	const filled = (Object.keys(slots) as Array<keyof ProcurementSlots>)
 		.filter((key) => slots[key] !== undefined)
-		.map((key) => `${slotLabel(key)}=${String(slots[key])}`);
+		.map(
+			(key) =>
+				`${slotLabel(key)}=${key === "deliveryArea" ? deliveryAreaText(slots.deliveryArea) : String(slots[key])}`,
+		);
 	const turns: ProcurementChatTurn[] = (transcript?.records ?? []).map((m) => ({
 		id: m.id,
 		role: m.role,
@@ -236,7 +240,7 @@ export function restoredStateFrom(
 		slots,
 		missingRequired: snapshot.missingRequired,
 		stage: deriveStageFromStatus(snapshot.status),
-		question: confirmation?.question ?? null,
+		question: confirmation?.question ?? snapshot.pendingQuestion ?? null,
 		pendingInterrupt: confirmation
 			? { interruptId: confirmation.interruptId, reason: confirmation.reason }
 			: null,
@@ -607,19 +611,10 @@ export function useProcurementSession(
 					)
 						return existing;
 					const confirmation = snapshot.openConfirmation;
-					const preserveRegularQuestion =
-						snapshot.requestId === existing.requestId &&
-						snapshot.revisionId === existing.revisionId &&
-						(snapshot.status === "CLARIFYING" ||
-							snapshot.status === "REQUIREMENT_READY") &&
-						confirmation === null &&
-						!existing.pendingInterrupt;
 					const keepExistingQuestion =
-						(confirmation !== null &&
-							confirmation.question === null &&
-							confirmation.interruptId ===
-								existing.pendingInterrupt?.interruptId) ||
-						preserveRegularQuestion;
+						confirmation !== null &&
+						confirmation.question === null &&
+						confirmation.interruptId === existing.pendingInterrupt?.interruptId;
 					return {
 						...existing,
 						revisionId: snapshot.revisionId,
@@ -628,7 +623,9 @@ export function useProcurementSession(
 						stage: deriveStageFromStatus(snapshot.status),
 						question:
 							confirmation?.question ??
-							(keepExistingQuestion ? existing.question : null),
+							(keepExistingQuestion
+								? existing.question
+								: snapshot.pendingQuestion),
 						pendingInterrupt: confirmation
 							? {
 									interruptId: confirmation.interruptId,
@@ -704,6 +701,7 @@ export function useProcurementSession(
 			assistantTurnId: string,
 			operation: SessionOperation,
 			terminalTelemetry: TerminalTelemetryObservation | null,
+			keepResults = false,
 		) => {
 			if (!operationGuard.isCurrent(operation)) return;
 			if (!operationGuard.acceptsResult(operation, data.requestId)) {
@@ -751,7 +749,7 @@ export function useProcurementSession(
 					liveActivity: [],
 					terminalTelemetry,
 					pendingInterrupt: data.interrupt,
-					...(revisionChanged
+					...(revisionChanged && !keepResults
 						? {
 								runId: null,
 								candidateSet: null,
@@ -783,17 +781,38 @@ export function useProcurementSession(
 					snapshot.revisionId !== data.revisionId
 				)
 					return;
+				if (keepResults && snapshot.status === "MATCHING") {
+					const runId = stateRef.current.candidateSet?.runId;
+					if (!runId) return;
+					const search = candidateSearchFromProto(
+						await buyerProcurementClient().getCandidateSearch({
+							requestId: data.requestId,
+							runId,
+						}),
+						closedStoreName,
+					);
+					if (!operationGuard.isCurrent(operation)) return;
+					setState((s) =>
+						operationGuard.isCurrent(operation) &&
+						s.candidateSet?.runId === search.runId
+							? { ...s, candidateSet: search }
+							: s,
+					);
+					return;
+				}
 				setState((s) =>
 					operationGuard.isCurrent(operation)
 						? {
 								...s,
 								stage: deriveStageFromStatus(snapshot.status),
+								...(keepResults ? { runId: null, candidateSet: null } : {}),
 							}
 						: s,
 				);
 			} catch {}
 		},
 		[
+			closedStoreName,
 			fetchSnapshot,
 			invalidateCandidateSelections,
 			operationGuard,
@@ -1063,6 +1082,9 @@ export function useProcurementSession(
 			unitOptionId?: string;
 			unitLabel?: string;
 			skip?: boolean;
+			addressId?: string;
+			addressLabel?: string;
+			keepResults?: boolean;
 		}) => {
 			const current = stateRef.current;
 			if (!current.requestId || !current.revisionId || current.pendingTurn)
@@ -1087,7 +1109,10 @@ export function useProcurementSession(
 				? "略過"
 				: answer.unitOptionId
 					? [answer.freeText, answer.unitLabel].filter(Boolean).join(" ")
-					: (answer.optionLabel ?? answer.freeText ?? "");
+					: (answer.addressLabel ??
+						answer.optionLabel ??
+						answer.freeText ??
+						"");
 			if (!buyerText) return;
 			const clientRequestId = crypto.randomUUID();
 			sessionGenerationGuard.invalidate();
@@ -1191,6 +1216,7 @@ export function useProcurementSession(
 						freeText: answer.freeText ?? "",
 						unitOptionId: answer.unitOptionId ?? "",
 						skip: answer.skip ?? false,
+						addressId: answer.addressId ?? "",
 						expectedRevisionId: current.revisionId,
 						clientRequestId,
 					},
@@ -1219,6 +1245,7 @@ export function useProcurementSession(
 					`${clientRequestId}-assistant`,
 					operation,
 					terminalTelemetry,
+					answer.keepResults,
 				);
 			} catch (err) {
 				if (!operationGuard.isCurrent(operation)) return;
@@ -1259,17 +1286,24 @@ export function useProcurementSession(
 										missingRequired: snapshot.missingRequired,
 										stage: deriveStageFromStatus(snapshot.status),
 										buyerCurrencyCode: snapshot.buyerCurrencyCode,
+										question:
+											snapshot.openConfirmation?.question ??
+											snapshot.pendingQuestion,
 									}
 								: s,
 						);
 					}
 					return;
 				}
+				if (answer.keepResults) toast.error(failure.detail);
 				setState((s) =>
 					operationGuard.isCurrent(operation)
 						? {
 								...s,
 								pendingTurn: false,
+								turns: answer.keepResults
+									? s.turns.filter((t) => t.id !== clientRequestId)
+									: s.turns,
 								error: failure,
 								terminalTelemetry,
 							}

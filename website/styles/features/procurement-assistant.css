@@ -1472,7 +1472,8 @@
 	line-height: 1.45;
 }
 
-.assistant-rfq-draft__section > header > button {
+.assistant-rfq-draft__section > header > button,
+.assistant-rfq-draft__field-action {
 	min-width: 44px;
 	min-height: 44px;
 	padding: 0 8px;
@@ -1486,8 +1487,14 @@
 	cursor: pointer;
 }
 
-.assistant-rfq-draft__section > header > button:hover {
+.assistant-rfq-draft__section > header > button:hover,
+.assistant-rfq-draft__field-action:enabled:hover {
 	background: color-mix(in srgb, var(--hkui-primary) 8%, transparent);
+}
+
+.assistant-rfq-draft__field-action:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 
 .assistant-rfq-draft__section-icon,

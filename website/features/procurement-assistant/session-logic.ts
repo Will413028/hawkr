@@ -1,9 +1,12 @@
+import { countyByCode, townByCode } from "@hawkr/twaddr/lookup";
 import type {
+	DeliveryArea,
 	ProcurementCandidate,
 	ProcurementCandidateSearch,
 	ProcurementSlots,
 	ProcurementSnapshot,
 } from "@/features/procurement-assistant/types";
+import { defaultLocale, messagesFor } from "@/lib/intl/config";
 import type { ClarifyQuestion, ProcurementStage } from "./types";
 
 export interface TurnSubmissionIdentity {
@@ -70,17 +73,25 @@ const SLOT_LABELS: Record<keyof ProcurementSlots, string> = {
 	unit: "單位",
 	packaging: "包裝",
 	budgetPerUnit: "單價預算",
-	deliveryCity: "配送城市",
+	deliveryArea:
+		messagesFor(defaultLocale).procurementAssistant.deliveryAreaLabel,
 	deliveryDate: "到貨日期",
 	exactMatchRequired: "是否需完全相符",
 };
 
 const SNAKE_CASE_ALIASES: Record<string, keyof ProcurementSlots> = {
 	budget_per_unit: "budgetPerUnit",
-	delivery_city: "deliveryCity",
+	delivery_address: "deliveryArea",
 	delivery_date: "deliveryDate",
 	exact_match_required: "exactMatchRequired",
 };
+
+export function deliveryAreaText(area: DeliveryArea | undefined): string {
+	if (!area) return "";
+	const town = townByCode(area.locality);
+	if (town) return `${town.countyName}${town.name}`;
+	return countyByCode(area.administrativeArea)?.name ?? "";
+}
 
 export function slotLabel(key: string): string {
 	const camelKey = (SNAKE_CASE_ALIASES[key] ?? key) as keyof ProcurementSlots;

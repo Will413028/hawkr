@@ -597,8 +597,6 @@
   {"key":"procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE","fn":"procurement.RejectionReason","value":"REJECTION_REASON_BUDGET_RANGE","audience":"default","locale":"en","want":"The budget per unit is out of range"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED","fn":"procurement.RejectionReason","value":"REJECTION_REASON_UNIT_NOT_ALLOWED","audience":"default","locale":"zh-TW","want":"這個單位不支援"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED","fn":"procurement.RejectionReason","value":"REJECTION_REASON_UNIT_NOT_ALLOWED","audience":"default","locale":"en","want":"This unit is not supported"},
-  {"key":"procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED","fn":"procurement.RejectionReason","value":"REJECTION_REASON_CITY_UNRECOGNIZED","audience":"default","locale":"zh-TW","want":"無法辨識這個縣市"},
-  {"key":"procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED","fn":"procurement.RejectionReason","value":"REJECTION_REASON_CITY_UNRECOGNIZED","audience":"default","locale":"en","want":"The city could not be recognized"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT","fn":"procurement.RejectionReason","value":"REJECTION_REASON_DATE_FORMAT","audience":"default","locale":"zh-TW","want":"日期格式不正確"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT","fn":"procurement.RejectionReason","value":"REJECTION_REASON_DATE_FORMAT","audience":"default","locale":"en","want":"The date format is not valid"},
   {"key":"procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR","fn":"procurement.RejectionReason","value":"REJECTION_REASON_DATE_MISSING_YEAR","audience":"default","locale":"zh-TW","want":"日期缺少西元年份"},

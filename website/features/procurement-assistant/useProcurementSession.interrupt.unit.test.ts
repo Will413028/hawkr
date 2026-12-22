@@ -143,7 +143,7 @@ async function arriveAtOpenCropInterrupt() {
 			reply: CROP_QUESTION.prompt,
 			question: CROP_QUESTION,
 			interrupt: interruptInit(),
-			missingRequired: [SlotKey.DELIVERY_CITY, SlotKey.UNIT],
+			missingRequired: [SlotKey.DELIVERY_ADDRESS, SlotKey.UNIT],
 		}),
 		finishedEvent("c3", RunStatus.SUCCEEDED),
 	);
@@ -269,7 +269,7 @@ describe("WatchRun 的終態", () => {
 			}),
 		);
 		rpc.handlers.getConversationMessages = () => ({
-			conversationId: "conv-1",
+			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 			requestId: "req-1",
 			status: RequestStatus.CLARIFYING,
 			title: "蘋果",
@@ -287,7 +287,7 @@ describe("WatchRun 的終態", () => {
 	});
 });
 
-describe("普通選填問句的 snapshot 重試", () => {
+describe("普通問句以快照為準", () => {
 	const sameRevision = {
 		revisionId: "rev-1",
 		status: RequestStatus.REQUIREMENT_READY,
@@ -296,7 +296,11 @@ describe("普通選填問句的 snapshot 重試", () => {
 			item: "珍珠芭樂",
 			quantity: 80,
 			unit: "KG",
-			deliveryCity: "桃園市",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "68000",
+				locality: "68000010",
+			},
 		},
 	};
 
@@ -321,9 +325,14 @@ describe("普通選填問句的 snapshot 重試", () => {
 		return { result, read };
 	}
 
-	it("相同 request/revision 的普通選填問題保留，仍可經 SubmitAnswer 作答", async () => {
+	it("快照帶著待答的普通問題就顯示它，仍可經 SubmitAnswer 作答", async () => {
 		const { result } = await arriveAtOptionalQuestion();
-		snapshots(snapshotResponse(sameRevision));
+		snapshots(
+			snapshotResponse({
+				...sameRevision,
+				pendingQuestion: PACKAGING_QUESTION,
+			}),
+		);
 		await act(async () => {
 			expect(await result.current.refreshCurrentSnapshot()).toBe(true);
 		});
@@ -335,7 +344,7 @@ describe("普通選填問句的 snapshot 重試", () => {
 			create(SubmitAnswerResponseSchema, {
 				result: {
 					requestId: "req-1",
-					conversationId: "conv-1",
+					conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 					revisionId: "rev-2",
 					reply: "已記下分箱包裝。",
 				},
@@ -362,8 +371,9 @@ describe("普通選填問句的 snapshot 重試", () => {
 	it.each([
 		["新版 revision", { revisionId: "rev-2" }],
 		["已在搜尋候選", { status: RequestStatus.MATCHING }],
+		["同一版需求但快照沒有待答問題", {}],
 		["新中斷未提供問題", { openConfirmation: openConfirmation(null) }],
-	])("%s 不沿用普通選填問題", async (_case, overrides) => {
+	])("%s：清掉畫面上的普通問題", async (_case, overrides) => {
 		const { result } = await arriveAtOptionalQuestion();
 		snapshots(snapshotResponse({ ...sameRevision, ...overrides }));
 		await act(async () => {
@@ -408,6 +418,32 @@ describe("普通選填問句的 snapshot 重試", () => {
 		});
 		expect(result.current.requestId).toBe("req-1");
 		expect(result.current.question).toMatchObject({ slotKey: "packaging" });
+	});
+});
+
+describe("重新載入還原待答的普通問句", () => {
+	it.each([
+		["包裝問題", PACKAGING_QUESTION, "packaging"],
+		[
+			"收件地址問題",
+			{
+				slotKey: SlotKey.DELIVERY_ADDRESS,
+				prompt: "要送到哪裡呢？",
+				options: [],
+				allowFreeText: false,
+				canSkip: false,
+			},
+			"delivery_address",
+		],
+	])("%s", async (_case, pendingQuestion, slotKey) => {
+		snapshots(snapshotResponse({ pendingQuestion }));
+		const { result } = renderProcurementSession("req-1");
+		await waitFor(() => expect(result.current.restoring).toBe(false));
+		expect(result.current.question).toMatchObject({
+			slotKey,
+			prompt: pendingQuestion.prompt,
+		});
+		expect(result.current.pendingInterrupt).toBeNull();
 	});
 });
 
@@ -568,7 +604,7 @@ describe("問題卡答題的傳輸路由：有未回覆的 interrupt 時走 Resu
 			create(SubmitAnswerResponseSchema, {
 				result: {
 					requestId: "req-1",
-					conversationId: "conv-1",
+					conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 					revisionId: "rev-2",
 					reply: "已記下。",
 				},

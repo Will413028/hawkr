@@ -2,7 +2,7 @@ package rfqhash
 
 import "time"
 
-const SchemaV1 = "v1"
+const SchemaV2 = "v2"
 
 func Date(t *time.Time) *string {
 	if t == nil {

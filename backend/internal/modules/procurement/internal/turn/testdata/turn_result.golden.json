@@ -11,7 +11,11 @@
         "currencyCode": "TWD",
         "units": "30"
       },
-      "deliveryCity": "臺北市",
+      "deliveryArea": {
+        "regionCode": "TW",
+        "administrativeArea": "63000",
+        "locality": "63000020"
+      },
       "deliveryDate": {
         "year": 2026,
         "month": 12,
@@ -50,9 +54,9 @@
         "value": "30"
       },
       {
-        "key": "SLOT_KEY_DELIVERY_CITY",
-        "label": "配送城市",
-        "value": "臺北市"
+        "key": "SLOT_KEY_DELIVERY_ADDRESS",
+        "label": "收件地址",
+        "value": "臺北市信義區"
       },
       {
         "key": "SLOT_KEY_DELIVERY_DATE",

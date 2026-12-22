@@ -1,6 +1,7 @@
 import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
 import { candidateFromProto } from "@/features/procurement-assistant/proto-map";
 import { pricePreviewFromProto } from "@/features/procurement-assistant/rfq-price-contract";
+import { deliveryAreaText } from "@/features/procurement-assistant/session-logic";
 import { fetchProcurementSnapshot } from "@/features/procurement-assistant/snapshot";
 import type { ProcurementSnapshot } from "@/features/procurement-assistant/types";
 import { buyerProcurementClient } from "@/lib/connect/procurement";
@@ -31,7 +32,7 @@ function toRequirement(snapshot: ProcurementSnapshot): DemoRequirement {
 		quantity: slots.quantity ?? null,
 		unit: slots.unit ?? null,
 		packaging: slots.packaging ?? null,
-		deliveryCity: slots.deliveryCity ?? null,
+		deliveryArea: deliveryAreaText(slots.deliveryArea) || null,
 		deliveryDate: slots.deliveryDate ?? null,
 		budgetPerUnit: slots.budgetPerUnit ?? null,
 	};
@@ -80,8 +81,8 @@ export async function runPricePreview(
 	requirement: DemoRequirement,
 	buyerRange: { lower: number; upper: number },
 ): Promise<PricePreviewOutcome> {
-	if (!requirement.deliveryCity) {
-		return { quoteTotalRange: null, reason: "MISSING_DELIVERY_CITY" };
+	if (!requirement.deliveryArea) {
+		return { quoteTotalRange: null, reason: "MISSING_DELIVERY_ADDRESS" };
 	}
 	try {
 		const res = await buyerProcurementClient().previewRfqPrice({

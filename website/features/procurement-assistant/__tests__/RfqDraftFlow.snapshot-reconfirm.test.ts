@@ -30,7 +30,11 @@ const baseSlots = {
 	item: "蘋果",
 	quantity: 100,
 	unit: "KG",
-	deliveryCity: "臺北市",
+	deliveryArea: {
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000030",
+	},
 	deliveryDate: "2026-08-28",
 };
 

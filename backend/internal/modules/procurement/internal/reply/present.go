@@ -25,8 +25,8 @@ func SlotLabel(l uitext.Locale, key model.SlotKey) string {
 		return text.SlotPackaging(l).Text
 	case slots.BudgetPerUnit:
 		return text.SlotBudgetPerUnit(l).Text
-	case slots.DeliveryCity:
-		return text.SlotDeliveryCity(l).Text
+	case slots.DeliveryAddress:
+		return text.SlotDeliveryAddress(l).Text
 	case slots.DeliveryDate:
 		return text.SlotDeliveryDate(l).Text
 	case slots.ExactMatchRequired:
@@ -80,8 +80,6 @@ func RejectionReason(l uitext.Locale, r slots.Rejection) string {
 		return text.RejectBudgetRange(l, text.RejectBudgetRangeArgs{Max: slots.MaxBudgetPerUnit}).Text
 	case slots.ReasonUnitNotAllowed:
 		return text.RejectUnitNotAllowed(l, text.RejectUnitNotAllowedArgs{Allowed: allowedUnits(l)}).Text
-	case slots.ReasonCityUnrecognized:
-		return text.RejectCityUnrecognized(l).Text
 	case slots.ReasonDateFormat:
 		return text.RejectDateFormat(l).Text
 	case slots.ReasonDateMissingYear:
@@ -129,8 +127,8 @@ func Prompt(l uitext.Locale, p planner.Prompt) string {
 	switch p {
 	case planner.PromptItem:
 		return text.PromptItem(l).Text
-	case planner.PromptDeliveryCity:
-		return text.PromptDeliveryCity(l).Text
+	case planner.PromptDeliveryAddress:
+		return text.PromptDeliveryAddress(l).Text
 	case planner.PromptQuantity:
 		return text.PromptQuantity(l).Text
 	case planner.PromptUnit:
@@ -196,8 +194,8 @@ func CandidateFacts(l uitext.Locale, s slots.Set) ([]model.MatchedFact, []model.
 			add(slots.Quantity, text.ConfirmQuantity(l, text.ConfirmQuantityArgs{Quantity: int(*s.Quantity)}).Text)
 		}
 	}
-	if s.DeliveryCity != nil {
-		add(slots.DeliveryCity, text.ConfirmDeliveryCity(l, text.ConfirmDeliveryCityArgs{City: *s.DeliveryCity}).Text)
+	if s.Destination != nil {
+		add(slots.DeliveryAddress, text.ConfirmDeliveryArea(l, text.ConfirmDeliveryAreaArgs{Area: s.Destination.Display()}).Text)
 	}
 	if s.DeliveryDate != nil {
 		add(slots.DeliveryDate, text.ConfirmDeliveryDate(l, text.ConfirmDeliveryDateArgs{Date: s.DeliveryDate.Format(time.DateOnly)}).Text)

@@ -27,10 +27,17 @@ func Date(t *time.Time) *date.Date {
 	return &date.Date{Year: int32(t.Year()), Month: int32(t.Month()), Day: int32(t.Day())} //nolint:gosec // time.Time 的日曆欄位在 Date 的範圍內
 }
 
+func DeliveryArea(a procurement.DeliveryArea) *pb.DeliveryArea {
+	if a == (procurement.DeliveryArea{}) {
+		return nil
+	}
+	return &pb.DeliveryArea{RegionCode: a.RegionCode, AdministrativeArea: a.AdministrativeArea, Locality: a.Locality}
+}
+
 func SellerFacing(p procurement.SellerFacing, publicationVersion string) (*pb.SellerFacingRfq, error) {
 	amounts := rpc.NewAmounts(p.Currency)
 	out := &pb.SellerFacingRfq{
-		Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, DeliveryCity: p.DeliveryCity,
+		Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, DeliveryArea: DeliveryArea(p.DeliveryArea),
 		DeliveryDate: Date(p.DeliveryDate), ResponseDeadline: Date(p.ResponseDate), BuyerNote: p.BuyerNote,
 		BuyerRequestedRange: &pb.SellerFacingRequestedRange{
 			BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, LowerBoundAmount: amounts.Of(p.LowerBoundAmount), UpperBoundAmount: amounts.Of(p.UpperBoundAmount),

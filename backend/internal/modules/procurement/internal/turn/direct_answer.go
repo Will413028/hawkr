@@ -24,6 +24,7 @@ type AnswerSlotInput struct {
 	FreeText           string
 	UnitOptionID       string
 	Skip               bool
+	AddressID          int64
 	ExpectedRevisionID uuid.UUID
 	ClientRequestID    uuid.UUID
 	Locale             uitext.Locale
@@ -33,10 +34,11 @@ const (
 	fieldSlotKey      = "SlotKey"
 	fieldUnitOptionID = "UnitOptionID"
 	fieldSkip         = "Skip"
+	fieldAddressID    = "AddressID"
 )
 
 var answerable = []model.SlotKey{
-	slots.Item, slots.Quantity, slots.Packaging, slots.BudgetPerUnit, slots.DeliveryCity, slots.DeliveryDate,
+	slots.Item, slots.Quantity, slots.Packaging, slots.BudgetPerUnit, slots.DeliveryAddress, slots.DeliveryDate,
 }
 
 type answerPlan struct {
@@ -45,11 +47,19 @@ type answerPlan struct {
 	text, option, unit string
 	number             *int64
 	message            string
+	addressID          int64
+	destination        *slots.Destination
 }
 
 func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 	if !slices.Contains(answerable, in.Slot) {
 		return answerPlan{}, apperr.InvalidInputOn([]string{fieldSlotKey}, "這個欄位不能用回答送出")
+	}
+	if in.Slot == slots.DeliveryAddress {
+		return planAddressAnswer(in)
+	}
+	if in.AddressID != 0 {
+		return answerPlan{}, apperr.InvalidInputOn([]string{fieldAddressID}, "只有送達地址能帶地址")
 	}
 	text := trimtext.Trim(in.FreeText)
 	if utf8.RuneCountInString(text) > MaxFreeTextRunes {
@@ -77,6 +87,26 @@ func planAnswer(in AnswerSlotInput) (answerPlan, error) {
 	}
 	p.message = p.messageText()
 	return p, nil
+}
+
+func planAddressAnswer(in AnswerSlotInput) (answerPlan, error) {
+	for _, f := range []struct {
+		set   bool
+		field string
+	}{
+		{in.OptionID != "", fieldOptionID},
+		{in.FreeText != "", fieldFreeText},
+		{in.UnitOptionID != "", fieldUnitOptionID},
+		{in.Skip, fieldSkip},
+	} {
+		if f.set {
+			return answerPlan{}, apperr.InvalidInputOn([]string{f.field}, "送達地址只能從地址簿選")
+		}
+	}
+	if in.AddressID <= 0 {
+		return answerPlan{}, apperr.InvalidInputOn([]string{fieldAddressID}, "要選一個送達地址")
+	}
+	return answerPlan{slot: in.Slot, addressID: in.AddressID}, nil
 }
 
 func (p *answerPlan) planQuantity(in AnswerSlotInput, card *planner.Question) error {
@@ -164,8 +194,8 @@ func (p answerPlan) patch(current slots.Set, res *slots.Resolution) (slots.Patch
 		patch.Item, patch.Resolution = &value, res
 	case slots.Packaging:
 		patch.Packaging = &value
-	case slots.DeliveryCity:
-		patch.DeliveryCity = &value
+	case slots.DeliveryAddress:
+		patch.Destination = p.destination
 	case slots.DeliveryDate:
 		patch.DeliveryDate = &value
 	case slots.BudgetPerUnit:

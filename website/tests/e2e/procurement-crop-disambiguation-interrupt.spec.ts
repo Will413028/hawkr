@@ -16,7 +16,7 @@ const PROCUREMENT_PATH = "/account/messages/assistant/procurement";
 
 const REQUEST_ID = "1234567890123456788";
 const REVISION_ID = "1234567890123456791";
-const CONVERSATION_ID = "9876543210987654321";
+const CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02";
 const IDS = {
 	requestId: REQUEST_ID,
 	conversationId: CONVERSATION_ID,

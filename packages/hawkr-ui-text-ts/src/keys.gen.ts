@@ -316,7 +316,6 @@ export type UiTextKey =
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_SUPERSEDED"
 	| "procurement.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN"
 	| "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE"
-	| "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED"
 	| "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT"
 	| "procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR"
 	| "procurement.RejectionReason.REJECTION_REASON_DATE_PAST"
@@ -1371,7 +1370,6 @@ const PROCUREMENT_REJECTION_REASON: Readonly<Partial<Record<number, UiTextKey>>>
 	3: "procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE",
 	4: "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE",
 	5: "procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED",
-	6: "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED",
 	7: "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT",
 	8: "procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR",
 	9: "procurement.RejectionReason.REJECTION_REASON_DATE_PAST",

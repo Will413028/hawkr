@@ -96,13 +96,27 @@ func TestGetReturnsTheSellerFacingContentAndSummary(t *testing.T) {
 	if p.Item != "小白菜" || p.BasisUnit == "" || p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 || d.Draft != nil || d.Latest != nil {
 		t.Fatalf("內容 = %+v", d)
 	}
+	if p.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) {
+		t.Fatalf("送達地區 = %+v", p.DeliveryArea)
+	}
+	page, err := f.service().List(t.Context(), invitedStore, 0, "")
+	must(t, err)
+	read, err := json.Marshal([]any{d, page})
+	must(t, err)
+	for _, detail := range []string{"收件人甲", "0912345678", "秘密路一段99號", "秘密樓層7F"} {
+		if strings.Contains(string(read), detail) {
+			t.Errorf("賣家讀到收件明細 %q：%s", detail, read)
+		}
+	}
 }
 
 func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	f.submit(invitedStore, "", f.validQuote())
-	must(t, f.d.InTx(ctx, func(ctx context.Context) error { return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer) }))
+	must(t, f.d.InTx(ctx, func(ctx context.Context) error {
+		return retention.New(f.d, func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+	}))
 	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
 		t.Fatal("買家刪除後發布列的 buyer_id 要是 NULL")
 	}
@@ -781,7 +795,9 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	}
 	deleted := make(chan error, 1)
 	go func() {
-		deleted <- f.d.InTx(ctx, func(ctx context.Context) error { return retention.New(f.d).OnBuyerDeleted(ctx, f.buyer) })
+		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
+			return retention.New(f.d, func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+		})
 	}()
 	blocked := func() bool {
 		return f.count("pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%rfq_publications%'") > 0

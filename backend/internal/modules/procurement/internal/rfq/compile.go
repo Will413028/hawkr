@@ -55,7 +55,7 @@ func SellerFacingOf(a store.ProcurementRfqPublicationApproval, rev store.Procure
 	basisQty, basisUnit := Basis(*rev.Unit)
 	payload := model.SellerFacing{
 		Item: deref(rev.Item), ItemLabel: deref(rev.ItemResolutionLabel), Quantity: rev.Quantity, Unit: rev.Unit, Packaging: rev.Packaging,
-		DeliveryCity: deref(rev.DeliveryCity), DeliveryDate: rev.DeliveryDate, ResponseDate: a.ResponseDeadline, BuyerNote: a.BuyerNote,
+		DeliveryArea: model.DeliveryArea{RegionCode: deref(rev.RegionCode), AdministrativeArea: deref(rev.AdministrativeArea), Locality: deref(rev.Locality)}, DeliveryDate: rev.DeliveryDate, ResponseDate: a.ResponseDeadline, BuyerNote: a.BuyerNote,
 		BasisQuantity: basisQty, BasisUnit: basisUnit, Currency: a.Currency, LowerBoundAmount: a.RangeLowerAmount, UpperBoundAmount: a.RangeUpperAmount,
 	}
 	hash, err := rfqhash.SellerFacing(sellerInput(a.SchemaVersion, payload))
@@ -79,7 +79,7 @@ func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []int64) 
 func sellerInput(schemaVersion string, p model.SellerFacing) rfqhash.SellerFacingInput {
 	return rfqhash.SellerFacingInput{
 		SchemaVersion: schemaVersion, Item: p.Item, ItemLabel: p.ItemLabel, Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging,
-		DeliveryCity: p.DeliveryCity, DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(p.ResponseDate), BuyerNote: p.BuyerNote,
+		DeliveryArea: rfqhash.DeliveryArea(p.DeliveryArea), DeliveryDate: rfqhash.Date(p.DeliveryDate), ResponseDeadline: rfqhash.Date(p.ResponseDate), BuyerNote: p.BuyerNote,
 		Range: rfqhash.SellerRange{BasisQuantity: p.BasisQuantity, BasisUnit: p.BasisUnit, Currency: p.Currency, LowerBoundAmount: p.LowerBoundAmount, UpperBoundAmount: p.UpperBoundAmount},
 	}
 }

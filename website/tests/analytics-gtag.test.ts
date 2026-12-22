@@ -47,7 +47,8 @@ test("every event overrides GA page context with identifier-free values", async 
 		gtag: (...args: unknown[]) => calls.push(args),
 		location: {
 			origin: "https://example.com",
-			pathname: "/account/messages/assistant/843856384063471760",
+			pathname:
+				"/account/messages/assistant/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f04",
 			search: "?requestId=req-secret-123",
 		},
 	};
@@ -72,7 +73,7 @@ test("every event overrides GA page context with identifier-free values", async 
 	]);
 	assert.doesNotMatch(
 		JSON.stringify(calls[0]),
-		/843856384063471760|req-secret/,
+		/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f04|req-secret/,
 	);
 });
 

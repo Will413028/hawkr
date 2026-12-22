@@ -8,9 +8,9 @@
 
 ## 擁有的資料
 
-schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 的 `modules()`。20 張業務表：
+schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 的 `modules()`。21 張業務表：
 
-- 需求：`requests`、`request_revisions`、`conversations`、`turns`。
+- 需求：`requests`、`request_revisions`、`request_ship_tos`（收件明細，只清除不改）、`conversations`、`turns`。
 - 候選：`candidate_sets`、`candidates`。
 - 詢價：`rfq_publication_approvals` 與 `_recipients`、`rfq_publications`、`_invites`。
 - 賣家回價與接受：`seller_responses`、`seller_response_versions`、`_drafts`、`buyer_shortlist_entries`、`buyer_quote_acceptances`。

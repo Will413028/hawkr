@@ -121,7 +121,7 @@ func (f *fakeModule) ToggleSelection(_ context.Context, in procurement.ToggleSel
 	return f.toggleErr
 }
 
-const storedTurnResult = `{"requestId":"r","conversationId":"c","revisionId":"v","slots":{"item":"蘋果"},"reply":"好的","question":{"slotKey":"SLOT_KEY_DELIVERY_CITY","prompt":"送到哪裡","canSkip":false},"textFallback":"好的","messageId":"m","createTime":"2026-11-23T00:00:00Z"}`
+const storedTurnResult = `{"requestId":"r","conversationId":"c","revisionId":"v","slots":{"item":"蘋果"},"reply":"好的","question":{"slotKey":"SLOT_KEY_DELIVERY_ADDRESS","prompt":"送到哪裡","canSkip":false},"textFallback":"好的","messageId":"m","createTime":"2026-11-23T00:00:00Z"}`
 
 func (f *fakeModule) SubmitAnswer(_ context.Context, in procurement.SubmitAnswerInput) ([]byte, error) {
 	f.answers = append(f.answers, in)
@@ -595,7 +595,7 @@ func TestToggleSelectionPassesTheBuyerAndTargetStateAndMapsErrors(t *testing.T) 
 func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
-	slot := pb.SlotKey_SLOT_KEY_DELIVERY_CITY
+	slot := pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS
 	for name, tc := range map[string]struct {
 		req   *pb.SubmitAnswerRequest
 		field string
@@ -605,6 +605,7 @@ func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 		"expected_revision_id 不合法": {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, ExpectedRevisionId: "abc", ClientRequestId: goodID}, "expected_revision_id"},
 		"沒有 expected_revision_id":  {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, ClientRequestId: goodID}, "expected_revision_id"},
 		"client_request_id 不是 v4":  {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, ExpectedRevisionId: goodID, ClientRequestId: "abc"}, "client_request_id"},
+		"address_id 不是 ID":         {&pb.SubmitAnswerRequest{RequestId: goodID, SlotKey: slot, AddressId: "abc", ExpectedRevisionId: goodID, ClientRequestId: goodID}, "address_id"},
 	} {
 		_, err := c.SubmitAnswer(t.Context(), as(connect.NewRequest(tc.req), accountID))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -614,6 +615,9 @@ func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 		if got := violationFields(t, err); len(got) != 1 || got[0] != tc.field {
 			t.Errorf("SubmitAnswer %s：欄位 = %v，要 [%s]", name, got, tc.field)
 		}
+		if tc.req.GetAddressId() != "" {
+			continue
+		}
 		rw := &pb.RewindRequest{RequestId: tc.req.GetRequestId(), SlotKey: tc.req.GetSlotKey(), ExpectedRevisionId: tc.req.GetExpectedRevisionId(), ClientRequestId: tc.req.GetClientRequestId()}
 		_, err = c.Rewind(t.Context(), as(connect.NewRequest(rw), accountID))
 		if got := violationFields(t, err); len(got) != 1 || got[0] != tc.field {
@@ -622,6 +626,19 @@ func TestSubmitAnswerAndRewindValidateAtTheEntryAndNameTheField(t *testing.T) {
 	}
 	if len(m.answers)+len(m.rewinds) != 0 {
 		t.Fatalf("被拒絕的請求不得到達模組：%+v %+v", m.answers, m.rewinds)
+	}
+}
+
+func TestSubmitAnswerPassesTheAddressID(t *testing.T) {
+	m := &fakeModule{}
+	c := setup(t, m)
+	if _, err := c.SubmitAnswer(t.Context(), as(connect.NewRequest(&pb.SubmitAnswerRequest{
+		RequestId: goodID, SlotKey: pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS, AddressId: "42", ExpectedRevisionId: goodID, ClientRequestId: goodID,
+	}), accountID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.answers) != 1 || m.answers[0].AddressID != 42 || m.answers[0].Slot != "DELIVERY_ADDRESS" {
+		t.Fatalf("answers = %+v", m.answers)
 	}
 }
 
@@ -635,7 +652,7 @@ func TestSubmitAnswerAndRewindPassTheCallerAndReturnTheStoredTurnResult(t *testi
 		t.Fatal(err)
 	}
 	r := res.Msg.GetResult()
-	if r.GetReply() != "好的" || r.GetSlots().GetItem() != "蘋果" || r.GetQuestion().GetSlotKey() != pb.SlotKey_SLOT_KEY_DELIVERY_CITY {
+	if r.GetReply() != "好的" || r.GetSlots().GetItem() != "蘋果" || r.GetQuestion().GetSlotKey() != pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS {
 		t.Fatalf("結果 = %v", r)
 	}
 	if len(m.answers) != 1 || m.answers[0].BuyerID != buyerID || m.answers[0].Slot != "QUANTITY" || m.answers[0].FreeText != "20" || m.answers[0].UnitOptionID != "unit-kg" || m.answers[0].ExpectedRevisionID.String() != goodID {

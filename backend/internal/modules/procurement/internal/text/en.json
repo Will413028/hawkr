@@ -6,8 +6,8 @@
     "confirm.budget_unit": {
       "message": "Ask the seller whether they can meet a unit price of NT${budget} per {unit}"
     },
-    "confirm.delivery_city": {
-      "message": "Ask the seller whether they deliver to {city}"
+    "confirm.delivery_area": {
+      "message": "Ask the seller whether they deliver to {area}"
     },
     "confirm.delivery_date": {
       "message": "Ask the seller whether they can deliver by {date}"
@@ -36,8 +36,8 @@
     "prompt.budget_per_unit": {
       "message": "Roughly what is your budget per unit?"
     },
-    "prompt.delivery_city": {
-      "message": "Which city should it be delivered to?"
+    "prompt.delivery_address": {
+      "message": "Where should it be delivered? Choose an address from your address book"
     },
     "prompt.delivery_date": {
       "message": "When would you like it delivered?"
@@ -65,9 +65,6 @@
     },
     "reject.budget_range": {
       "message": "Budget per unit must be between NT$1 and NT${max}"
-    },
-    "reject.city_unrecognized": {
-      "message": "Not a recognizable city or county name"
     },
     "reject.date_format": {
       "message": "Date must be in YYYY-MM-DD format"
@@ -147,8 +144,8 @@
     "slot.budget_per_unit": {
       "message": "Budget per unit"
     },
-    "slot.delivery_city": {
-      "message": "Delivery city"
+    "slot.delivery_address": {
+      "message": "Delivery address"
     },
     "slot.delivery_date": {
       "message": "Delivery date"

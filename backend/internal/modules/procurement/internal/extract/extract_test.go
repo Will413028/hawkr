@@ -2,12 +2,14 @@ package extract
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"iter"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
@@ -65,12 +67,12 @@ func newTest(f *fakeLLM, shape Shape) *Extractor {
 func strPtr(s string) *string { return &s }
 
 func TestSchemaShapeParsesJSONAndIgnoresResolution(t *testing.T) {
-	f := &fakeLLM{steps: []step{text(`{"item":"小白菜","quantity":50,"unit":"KG","delivery_city":"桃園","item_resolution":{"kind":"CATEGORY_CONFIRMED","label":"x"}}`)}}
+	f := &fakeLLM{steps: []step{text(`{"item":"小白菜","quantity":50,"unit":"KG","delivery_city":"桃園","delivery_date":"2026-12-01","item_resolution":{"kind":"CATEGORY_CONFIRMED","label":"x"}}`)}}
 	p, err := newTest(f, ShapeSchema).Extract(context.Background(), "我要50公斤小白菜送桃園", slots.Set{})
 	if err != nil {
 		t.Fatalf("Extract：%v", err)
 	}
-	if p.Item == nil || *p.Item != "小白菜" || p.Quantity == nil || *p.Quantity != 50 || p.Unit == nil || *p.Unit != "KG" || p.DeliveryCity == nil || *p.DeliveryCity != "桃園" {
+	if p.Item == nil || *p.Item != "小白菜" || p.Quantity == nil || *p.Quantity != 50 || p.Unit == nil || *p.Unit != "KG" || p.DeliveryDate == nil || *p.DeliveryDate != "2026-12-01" || p.Destination != nil {
 		t.Errorf("patch = %+v", p)
 	}
 	if p.Resolution != nil {
@@ -94,6 +96,32 @@ func TestToolCallShapeForcesTheToolAndParsesArgs(t *testing.T) {
 	cfg := f.reqs[0].Config
 	if len(cfg.Tools) != 1 || cfg.ToolConfig == nil || cfg.ToolConfig.FunctionCallingConfig.Mode != genai.FunctionCallingConfigModeAny || len(cfg.ToolConfig.FunctionCallingConfig.AllowedFunctionNames) != 0 || cfg.ResponseSchema != nil {
 		t.Errorf("tool 形狀的請求不對：%+v", cfg)
+	}
+}
+
+func TestModelInputAndSchemaNeverCarryTheDeliveryAddress(t *testing.T) {
+	f := &fakeLLM{steps: []step{text(`{}`)}}
+	known := slots.Set{Item: strPtr("小白菜"), Destination: &slots.Destination{
+		RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020", ShipToID: uuid.MustParse("0192a000-0000-7000-8000-0000000000aa"),
+	}}
+	if _, err := newTest(f, ShapeSchema).Extract(context.Background(), "再加一箱", known); err != nil {
+		t.Fatalf("Extract：%v", err)
+	}
+	req := f.reqs[0]
+	sent, err := json.Marshal(struct {
+		Contents []*genai.Content
+		Config   *genai.GenerateContentConfig
+	}{req.Contents, req.Config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leaked := range []string{"63000", "臺北市", "信義區", "0192a000-0000-7000-8000-0000000000aa", "delivery_city", "delivery_area", "ship_to"} {
+		if strings.Contains(string(sent), leaked) {
+			t.Errorf("模型輸入含有 %q：%s", leaked, sent)
+		}
+	}
+	if !strings.Contains(string(sent), "小白菜") {
+		t.Errorf("已知需求沒有進模型輸入：%s", sent)
 	}
 }
 

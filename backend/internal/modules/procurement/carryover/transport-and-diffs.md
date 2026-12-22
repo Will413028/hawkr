@@ -42,7 +42,7 @@
 | 價格預覽：有單位數量卻算不出（QUANTITY_UNIT_UNCONVERTIBLE） | FAILED_PRECONDITION，無 reason（只剩溢位） | `TestPreviewPriceOverflowIsAFailedPreconditionWithoutAReason`、`TestTotalReportsOverflow` |
 | 價格預覽：`referenceBasis`（GRAM 每 1000） | 同 | `TestPreviewPriceBasisAndTotalByRequirement`、`TestBasis` |
 | 價格預覽：沒有單位（舊程式留空的計價基準） | FAILED_PRECONDITION／REQUIREMENT_NOT_READY（SSOT 沒寫，取最窄的擋法） | `TestPreviewPriceRequirementWithoutAUnitIsNotReady` |
-| 價格預覽：`delivery_city` 欄位 | 刪（Q6）；賣家看到的交貨縣市取需求版本 | proto |
+| 價格預覽：送達縣市欄位 | 刪（Q6）；賣家看到的送達地區取需求版本的地區代碼 | proto |
 | 價格預覽：不屬於買家的需求 | NOT_FOUND（含已刪除的對話） | `TestPreviewPriceBranches` |
 | 需求狀態不是 REQUIREMENT_READY 或 MATCHING（舊程式不查） | FAILED_PRECONDITION／REQUIREMENT_NOT_READY；試算、發布預覽與執行都查（A9-D35(5)） | `TestPreviewPriceRequiresAReadyOrMatchingRequest`、`TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit`、`TestExecuteRequiresAReadyOrMatchingRequest` |
 | 確認快照：buyer_note 過長（200）、冪等、過期、預覽不符 | 刪（A9-D35）；補充說明移到發布預覽，INVALID_ARGUMENT 欄位 `buyer_note`，上限 500 字、先去頭尾空白，先於版本檢查 | `TestPreviewPublicationStoresTheRangeAndTheTrimmedNote`、`TestPreviewPublicationValidatesInputsBeforeTheRevisionCheck` |

@@ -75,7 +75,7 @@ var (
 	}
 	watchPaths  = rpc.FieldPaths{"cursor": "cursor"}
 	answerPaths = rpc.FieldPaths{
-		"SlotKey": "slot_key", "OptionID": "option_id", "FreeText": "free_text", "UnitOptionID": "unit_option_id", "Skip": "skip",
+		"SlotKey": "slot_key", "OptionID": "option_id", "FreeText": "free_text", "UnitOptionID": "unit_option_id", "Skip": "skip", "AddressID": "address_id",
 		"client_request_id": "client_request_id",
 	}
 	rewindPaths = rpc.FieldPaths{"SlotKey": "slot_key", "client_request_id": "client_request_id"}
@@ -289,9 +289,15 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 	if err != nil {
 		return nil, err
 	}
+	var addressID int64
+	if raw := msg.GetAddressId(); raw != "" {
+		if addressID, err = rpc.ParseID("address_id", raw); err != nil {
+			return nil, err
+		}
+	}
 	raw, err := h.m.SubmitAnswer(ctx, procurement.SubmitAnswerInput{
 		BuyerID: buyerID, RequestID: requestID, Slot: slot, OptionID: msg.GetOptionId(), FreeText: msg.GetFreeText(),
-		UnitOptionID: msg.GetUnitOptionId(), Skip: msg.GetSkip(), ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.LocaleFrom(ctx),
+		UnitOptionID: msg.GetUnitOptionId(), Skip: msg.GetSkip(), AddressID: addressID, ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.LocaleFrom(ctx),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, answerPaths)

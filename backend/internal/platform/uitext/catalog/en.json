@@ -507,9 +507,6 @@
     "procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE": {
       "message": "The budget per unit is out of range"
     },
-    "procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED": {
-      "message": "The city could not be recognized"
-    },
     "procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT": {
       "message": "The date format is not valid"
     },

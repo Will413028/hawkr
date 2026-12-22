@@ -41,7 +41,7 @@ describe("slot key", () => {
 			SlotKey.UNIT,
 			SlotKey.PACKAGING,
 			SlotKey.BUDGET_PER_UNIT,
-			SlotKey.DELIVERY_CITY,
+			SlotKey.DELIVERY_ADDRESS,
 			SlotKey.DELIVERY_DATE,
 			SlotKey.EXACT_MATCH_REQUIRED,
 			SlotKey.ITEM_DISAMBIGUATION,
@@ -53,11 +53,34 @@ describe("slot key", () => {
 });
 
 describe("slotsFromProto", () => {
+	it("收件地區只帶縣市與行政區代碼", () => {
+		expect(
+			slotsFromProto(
+				create(SlotsSchema, {
+					deliveryArea: {
+						regionCode: "TW",
+						administrativeArea: "63000",
+						locality: "63000030",
+					},
+				}),
+			).deliveryArea,
+		).toEqual({
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000030",
+		});
+	});
+
 	it("日期、金額與品項判定轉成畫面用的型別", () => {
 		const slots = slotsFromProto(
 			create(SlotsSchema, {
 				item: "高麗菜",
 				quantity: 10,
+				deliveryArea: {
+					regionCode: "TW",
+					administrativeArea: "63000",
+					locality: "63000030",
+				},
 				budgetPerUnit: { currencyCode: "TWD", units: BigInt(800), nanos: 0 },
 				deliveryDate: { year: 2026, month: 8, day: 20 },
 				itemResolution: {
@@ -98,7 +121,7 @@ describe("turnResultFromProto", () => {
 			create(TurnResultSchema, {
 				requestId: "req-1",
 				revisionId: "rev-1",
-				conversationId: "conv-1",
+				conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 				reply: "好",
 				blocks: [
 					{ kind: BlockKind.WARNING, text: "注意" },

@@ -9,7 +9,7 @@ export interface DemoRequirement {
 	quantity: number | null;
 	unit: string | null;
 	packaging: string | null;
-	deliveryCity: string | null;
+	deliveryArea: string | null;
 	deliveryDate: string | null;
 
 	budgetPerUnit: number | null;

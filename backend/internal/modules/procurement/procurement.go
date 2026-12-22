@@ -79,6 +79,8 @@ type Deps struct {
 
 	Entitlements EntitlementReader
 
+	Addresses AddressReader
+
 	Limits run.Limits
 
 	Orders OrderCreator
@@ -99,6 +101,20 @@ type SellerStoreGuard = sellerside.Stores
 
 type EntitlementReader interface {
 	Entitlement(ctx context.Context, buyerID int64) (buyer.Entitlement, error)
+}
+
+type AddressReader interface {
+	GetAddress(ctx context.Context, buyerID, addressID int64) (buyer.Address, error)
+}
+
+type addressBook struct{ r AddressReader }
+
+func (a addressBook) ShipToOf(ctx context.Context, buyerID, addressID int64) (turn.ShipTo, error) {
+	got, err := a.r.GetAddress(ctx, buyerID, addressID)
+	if err != nil {
+		return turn.ShipTo{}, err
+	}
+	return turn.ShipTo{ReceiverName: got.ReceiverName, ReceiverPhone: got.ReceiverPhone, Postal: got.Postal}, nil
 }
 
 type quotaOf struct{ r EntitlementReader }
@@ -188,7 +204,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(d.DB),
+		retention:  retention.New(d.DB, d.Now),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -197,6 +213,9 @@ func New(d Deps) *Module {
 	m.selector = search.Selector{DB: d.DB, Now: d.Now}
 	m.resumer = turn.Resumer{Submitter: m.submitter}
 	m.direct = turn.Direct{DB: d.DB, Now: d.Now}
+	if !isNil(d.Addresses) {
+		m.direct.Addresses = addressBook{d.Addresses}
+	}
 	if rs != nil {
 		m.direct.Resolver = rs
 	}
@@ -416,6 +435,7 @@ func (m *Module) WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, c
 type (
 	RequestSnapshot      = model.RequestSnapshot
 	RequirementSlots     = model.RequirementSlots
+	DeliveryArea         = model.DeliveryArea
 	ItemResolution       = model.ItemResolution
 	ConversationSummary  = model.ConversationSummary
 	ConversationPage     = model.ConversationPage

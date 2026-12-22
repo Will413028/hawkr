@@ -48,7 +48,7 @@ func checkGolden(t *testing.T, name string, got []byte) {
 func TestWireGolden(t *testing.T) {
 	rs := &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{match(18, "小白菜", "葉菜 > 小白菜")}}}
 	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{
-		Item: sp("小白菜"), Unit: sp("kg"), DeliveryCity: sp("台北"), Quantity: ip(50), BudgetPerUnit: ip(30), DeliveryDate: sp("2026-12-01"),
+		Item: sp("小白菜"), Unit: sp("kg"), Destination: dest("63000020"), Quantity: ip(50), BudgetPerUnit: ip(30), DeliveryDate: sp("2026-12-01"),
 	})
 	ev, err := turnResultEvent(d, goldenIDs(), now, uuid.UUID{})
 	if err != nil {

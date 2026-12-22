@@ -11,7 +11,7 @@ import { gotoStreamed } from "./streamed-navigation";
 
 export const RFQ_PATH = "/account/messages/assistant/demo";
 export const RFQ_REQUEST_ID = "1234567890123456788";
-export const RFQ_CONVERSATION_ID = "1234567890123456790";
+export const RFQ_CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f03";
 export const RFQ_REVISION_ID = "1234567890123456791";
 
 export const RFQ_RUN_ID = "1234567890123456800";
@@ -33,7 +33,11 @@ const RFQ_SLOTS = {
 	item: "珍珠芭樂",
 	quantity: 50,
 	unit: "KG",
-	deliveryCity: "桃園市",
+	deliveryArea: {
+		regionCode: "TW",
+		administrativeArea: "68000",
+		locality: "68000010",
+	},
 	deliveryDate: { year: 2026, month: 9, day: 1 },
 };
 

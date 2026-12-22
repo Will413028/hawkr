@@ -301,7 +301,6 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"procurement.RejectionReason.REJECTION_REASON_QUANTITY_RANGE": () => "數量不在可接受的範圍內",
 	"procurement.RejectionReason.REJECTION_REASON_BUDGET_RANGE": () => "單價預算不在可接受的範圍內",
 	"procurement.RejectionReason.REJECTION_REASON_UNIT_NOT_ALLOWED": () => "這個單位不支援",
-	"procurement.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED": () => "無法辨識這個縣市",
 	"procurement.RejectionReason.REJECTION_REASON_DATE_FORMAT": () => "日期格式不正確",
 	"procurement.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR": () => "日期缺少西元年份",
 	"procurement.RejectionReason.REJECTION_REASON_DATE_PAST": () => "日期已經過了",

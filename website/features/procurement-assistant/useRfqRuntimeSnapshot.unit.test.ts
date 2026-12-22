@@ -26,7 +26,7 @@ vi.mock("@/lib/i18n/ui-text", async () => {
 	return uiTextStub;
 });
 
-const CONVERSATION_ID = "conv-1";
+const CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01";
 const REQUEST_ID = "req-1";
 
 function snapshotResponse(withPublication = true) {

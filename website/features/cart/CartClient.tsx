@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 import { emitCartToast } from "@/components/shared/CartSnackbar";
@@ -15,7 +16,6 @@ import {
 	selectCartSeller,
 } from "@/features/cart/cartSelection";
 import { useCartUiStore } from "@/features/cart/cartUiStore";
-import { AddressPickerSheet } from "@/features/cart/components/AddressPickerSheet";
 import { AddressTargetRow } from "@/features/cart/components/AddressTargetRow";
 import {
 	CartRowOperationContext,
@@ -1098,6 +1098,7 @@ export default function CartClient() {
 				addresses={addresses.addresses}
 				selectedId={selectedAddressId}
 				loading={addresses.loading}
+				returnPath="/cart"
 				onSelect={(id) => setSelectedAddressId(id)}
 				onClose={() => setAddressPickerOpen(false)}
 			/>

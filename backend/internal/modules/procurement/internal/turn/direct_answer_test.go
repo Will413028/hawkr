@@ -32,16 +32,21 @@ func TestPlanAnswerChecksTheShapeAndNamesTheFields(t *testing.T) {
 		in     AnswerSlotInput
 		fields []string
 	}{
-		"city by option":                {AnswerSlotInput{Slot: slots.DeliveryCity, OptionID: "city-taipei"}, nil},
-		"city by text":                  {AnswerSlotInput{Slot: slots.DeliveryCity, FreeText: "宜蘭縣"}, nil},
-		"city option not on the card":   {AnswerSlotInput{Slot: slots.DeliveryCity, OptionID: "city-mars"}, []string{"OptionID"}},
-		"city option and text":          {AnswerSlotInput{Slot: slots.DeliveryCity, OptionID: "city-taipei", FreeText: "x"}, []string{"OptionID", "FreeText", "Skip"}},
-		"nothing":                       {AnswerSlotInput{Slot: slots.DeliveryCity}, []string{"OptionID", "FreeText", "Skip"}},
+		"address by id":                 {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5}, nil},
+		"address missing":               {AnswerSlotInput{Slot: slots.DeliveryAddress}, []string{"AddressID"}},
+		"address negative":              {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: -1}, []string{"AddressID"}},
+		"address with option":           {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, OptionID: "city-taipei"}, []string{"OptionID"}},
+		"address with text":             {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, FreeText: "臺北市"}, []string{"FreeText"}},
+		"address with blank text":       {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, FreeText: " "}, []string{"FreeText"}},
+		"address with unit option":      {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
+		"address skipped":               {AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5, Skip: true}, []string{"Skip"}},
+		"address id on a text slot":     {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", AddressID: 5}, []string{"AddressID"}},
+		"address id on quantity":        {AnswerSlotInput{Slot: slots.Quantity, FreeText: "2", AddressID: 5}, []string{"AddressID"}},
+		"nothing":                       {AnswerSlotInput{Slot: slots.Packaging}, []string{"OptionID", "FreeText", "Skip"}},
 		"blank text":                    {AnswerSlotInput{Slot: slots.Packaging, FreeText: " \t　"}, []string{"FreeText"}},
 		"unit option on a single slot":  {AnswerSlotInput{Slot: slots.Packaging, FreeText: "箱", UnitOptionID: "unit-kg"}, []string{"UnitOptionID"}},
 		"skip packaging":                {AnswerSlotInput{Slot: slots.Packaging, Skip: true}, nil},
 		"skip budget":                   {AnswerSlotInput{Slot: slots.BudgetPerUnit, Skip: true}, nil},
-		"skip city is required":         {AnswerSlotInput{Slot: slots.DeliveryCity, Skip: true}, []string{"Skip"}},
 		"skip date is quote required":   {AnswerSlotInput{Slot: slots.DeliveryDate, Skip: true}, []string{"Skip"}},
 		"skip quantity":                 {AnswerSlotInput{Slot: slots.Quantity, Skip: true}, []string{"Skip"}},
 		"skip with text":                {AnswerSlotInput{Slot: slots.Packaging, Skip: true, FreeText: "箱"}, []string{"OptionID", "FreeText", "Skip"}},
@@ -84,7 +89,6 @@ func TestPlanAnswerMessageIsTheOptionValueOrTheTrimmedText(t *testing.T) {
 		in   AnswerSlotInput
 		want string
 	}{
-		"city option":   {AnswerSlotInput{Slot: slots.DeliveryCity, OptionID: "city-taipei"}, "臺北市"},
 		"text":          {AnswerSlotInput{Slot: slots.Packaging, FreeText: "  箱  "}, "箱"},
 		"quantity":      {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20", UnitOptionID: "unit-kg"}, "20 KG"},
 		"quantity text": {AnswerSlotInput{Slot: slots.Quantity, FreeText: "20"}, "20"},
@@ -106,15 +110,16 @@ func readyPrior() priorState {
 
 func TestAnswerDecisionAppliesTheAnswerAndRecordsIt(t *testing.T) {
 	prior := priorState{current: slots.Set{Item: sp("蘋果"), Unit: sp("KG")}, requestOf: statusClarifying}
-	p, err := planAnswer(AnswerSlotInput{Slot: slots.DeliveryCity, OptionID: "city-taipei"})
+	p, err := planAnswer(AnswerSlotInput{Slot: slots.DeliveryAddress, AddressID: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.destination = dest("63000020")
 	d, err := answerDecision(uitext.ZhTW, now, prior, p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.next.DeliveryCity == nil || *d.next.DeliveryCity != "臺北市" || len(d.recorded) != 1 || d.interrupt != nil {
+	if d.next.Destination == nil || *d.next.Destination != *p.destination || len(d.recorded) != 1 || d.recorded[0].Value != "臺北市信義區" || d.interrupt != nil {
 		t.Fatalf("decision = %+v", d)
 	}
 	if d.question == nil && d.status == statusClarifying {

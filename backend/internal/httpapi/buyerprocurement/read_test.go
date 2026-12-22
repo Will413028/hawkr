@@ -101,12 +101,12 @@ func TestRenameAndDeleteValidateTheIdempotencyKeyAndMapTitleViolations(t *testin
 
 func TestGetSnapshotMapsEveryFieldAndRejectsUnspecified(t *testing.T) {
 	now := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
-	item, qty, city := "蘋果", int32(3), "台北市"
+	item, qty := "蘋果", int32(3)
 	date := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	active := ownedRun
 	m := &fakeModule{requestSnapshot: procurement.RequestSnapshot{
 		RequestID: ownedRun, RevisionID: ownedRun, Status: "CLARIFYING",
-		Slots: procurement.RequirementSlots{Item: &item, Quantity: &qty, DeliveryCity: &city, DeliveryDate: &date,
+		Slots: procurement.RequirementSlots{Item: &item, Quantity: &qty, DeliveryArea: &procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, DeliveryDate: &date,
 			ItemResolution: &procurement.ItemResolution{Kind: "CATEGORY_CONFIRMED", Label: "蘋果", DisplayValue: "蘋果"}},
 		MissingRequired: []procurement.SlotKey{"UNIT"},
 		Runs:            []procurement.RunSummary{{RunID: ownedRun, RunType: "TURN", Status: "RUNNING", LastCursor: "2"}},
@@ -121,7 +121,7 @@ func TestGetSnapshotMapsEveryFieldAndRejectsUnspecified(t *testing.T) {
 	s := res.Msg
 	d := s.GetSlots().GetDeliveryDate()
 	if s.GetRevisionId() != ownedRun.String() || s.GetStatus() != pb.RequestStatus_REQUEST_STATUS_CLARIFYING || s.GetSlots().GetItem() != "蘋果" || s.GetSlots().GetQuantity() != 3 ||
-		s.GetSlots().GetDeliveryCity() != "台北市" || d.GetYear() != 2026 || d.GetMonth() != 12 || d.GetDay() != 1 ||
+		s.GetSlots().GetDeliveryArea().GetRegionCode() != "TW" || s.GetSlots().GetDeliveryArea().GetAdministrativeArea() != "63000" || s.GetSlots().GetDeliveryArea().GetLocality() != "63000020" || d.GetYear() != 2026 || d.GetMonth() != 12 || d.GetDay() != 1 ||
 		s.GetSlots().GetItemResolution().GetKind() != pb.ItemResolutionKind_ITEM_RESOLUTION_KIND_CATEGORY_CONFIRMED ||
 		len(s.GetMissingRequired()) != 1 || s.GetMissingRequired()[0] != pb.SlotKey_SLOT_KEY_UNIT ||
 		s.GetActiveRunId() != active.String() || s.GetRuns()[0].GetStatus() != pb.RunStatus_RUN_STATUS_RUNNING ||
@@ -205,5 +205,31 @@ func TestSlotsCarryTheBudgetAsMoneyWithItsStoredCurrency(t *testing.T) {
 	bad := "JPY"
 	if _, err := slotsToProto(procurement.RequirementSlots{BudgetPerUnit: &budget, BudgetCurrency: &bad}); err == nil {
 		t.Fatal("表外幣別要回錯誤")
+	}
+}
+
+func TestGetSnapshotMapsThePendingQuestion(t *testing.T) {
+	m := &fakeModule{requestSnapshot: procurement.RequestSnapshot{
+		RequestID: ownedRun, RevisionID: ownedRun, Status: "CLARIFYING",
+		PendingQuestion: &procurement.ClarifyQuestion{SlotKey: "DELIVERY_ADDRESS", Prompt: "送到哪裡", CanSkip: true, AllowFreeText: true,
+			Options: []procurement.QuestionOption{{OptionID: "o1", Label: "A"}}, UnitOptions: []procurement.QuestionOption{{OptionID: "u1", Label: "kg"}}},
+	}}
+	c := setup(t, m)
+	get := func() *pb.GetSnapshotResponse {
+		t.Helper()
+		res, err := c.GetSnapshot(t.Context(), as(connect.NewRequest(&pb.GetSnapshotRequest{RequestId: ownedRun.String()}), accountID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+	q := get().GetPendingQuestion()
+	if q.GetSlotKey() != pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS || q.GetPrompt() != "送到哪裡" || !q.GetCanSkip() || !q.GetAllowFreeText() ||
+		len(q.GetOptions()) != 1 || q.GetOptions()[0].GetOptionId() != "o1" || len(q.GetUnitOptions()) != 1 || q.GetUnitOptions()[0].GetLabel() != "kg" {
+		t.Fatalf("pending_question = %v", q)
+	}
+	m.requestSnapshot.PendingQuestion = nil
+	if got := get().GetPendingQuestion(); got != nil {
+		t.Fatalf("沒有待答問題時不設：%v", got)
 	}
 }

@@ -50,6 +50,9 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		if err != nil {
 			return err
 		}
+		if rev.ShipToID == nil {
+			return notReady("request has no delivery address")
+		}
 		if _, err := quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 			return err
 		}
@@ -77,7 +80,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		a := store.InsertApprovalParams{
 			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID,
 			Currency: model.BuyerCurrency(), RangeLowerAmount: in.LowerBoundAmount, RangeUpperAmount: in.UpperBoundAmount, BuyerNote: note, CandidateSetID: in.CandidateSetID,
-			SchemaVersion: rfqhash.SchemaV1, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL),
+			SchemaVersion: rfqhash.SchemaV2, ClientRequestID: in.ClientRequestID, Now: now, ExpiresAt: now.Add(ApprovalTTL),
 		}
 		if in.ResponseDeadline != nil {
 			d := dateOnly(*in.ResponseDeadline)

@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import AppIcon from "@/components/shared/AppIcon";
 import { DatePicker, Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
@@ -9,10 +11,12 @@ import {
 	TEXTAREA_RESET,
 } from "@/components/ui/inputWrapperClasses";
 import SendButton from "@/features/messages/components/SendButton";
+import type { Address } from "@/lib/addresses/repo";
 import { taipeiParts } from "@/lib/date/taipei";
+import { useAddresses } from "@/lib/hooks/useAddresses";
 import { validateFreeTextAnswer } from "./answer-validation";
 import HawkrAgentMark from "./HawkrAgentMark";
-import { questionHasUnitOptions } from "./session-logic";
+import { deliveryAreaText, questionHasUnitOptions } from "./session-logic";
 import type { ClarifyQuestion } from "./types";
 
 interface ClarifyQuestionCardProps {
@@ -37,6 +41,14 @@ interface ClarifyQuestionCardProps {
 
 	onSubmitCropOther?: (payload: { description: string }) => void;
 
+	onPickAddress?: (payload: {
+		slotKey: string;
+		addressId: string;
+		addressLabel: string;
+	}) => void;
+
+	addressReturnPath: string;
+
 	autoFocusFirstOption?: boolean;
 }
 
@@ -56,7 +68,6 @@ const QUESTION_INPUT_HINTS: Record<
 		placeholder: "例如：800（只填數字）",
 		inputMode: "numeric",
 	},
-	delivery_city: { placeholder: "例如：新竹市" },
 	delivery_date: {
 		placeholder: "例如：2026-08-20",
 		inputMode: "numeric",
@@ -64,6 +75,7 @@ const QUESTION_INPUT_HINTS: Record<
 };
 
 const DATE_SLOT_KEY = "delivery_date";
+const ADDRESS_SLOT_KEY = "delivery_address";
 
 function taipeiIsoDate(offsetDays: number): string {
 	const parts = taipeiParts(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
@@ -80,6 +92,69 @@ const DATE_MAX_OFFSET_DAYS = 365;
 const CROP_DISAMBIGUATION_SLOT_KEY = "crop_disambiguation";
 const CROP_OTHER_OPTION_ID = "crop-other";
 
+function AddressHint() {
+	return useTranslations("procurementAssistant")("deliveryAddressHint");
+}
+
+function AddressAnswer({
+	pending,
+	returnPath,
+	autoFocus,
+	onPick,
+}: {
+	pending: boolean;
+	returnPath: string;
+	autoFocus: boolean;
+	onPick: (address: Address, label: string) => void;
+}) {
+	const t = useTranslations("procurementAssistant");
+	const { addresses, loading } = useAddresses();
+	const [open, setOpen] = React.useState(false);
+	const buttonRef = React.useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+	const close = React.useCallback(() => setOpen(false), []);
+
+	React.useEffect(() => {
+		if (!autoFocus) return;
+		const frame = requestAnimationFrame(() => buttonRef.current?.focus());
+		return () => cancelAnimationFrame(frame);
+	}, [autoFocus]);
+
+	return (
+		<>
+			<Button
+				ref={buttonRef}
+				type="button"
+				size="lg"
+				disabled={pending}
+				startContent={<AppIcon name="pin" size={18} aria-hidden="true" />}
+				onClick={() => setOpen(true)}
+			>
+				{t("chooseDeliveryAddress")}
+			</Button>
+			<AddressPickerSheet
+				open={open}
+				addresses={addresses}
+				selectedId={null}
+				loading={loading}
+				returnPath={returnPath}
+				onSelect={(id) => {
+					const picked = addresses.find((address) => address.id === id);
+					if (!picked) return;
+					onPick(
+						picked,
+						deliveryAreaText({
+							regionCode: "TW",
+							administrativeArea: picked.administrativeArea,
+							locality: picked.locality,
+						}) || t("deliveryAddressAnswer"),
+					);
+				}}
+				onClose={close}
+			/>
+		</>
+	);
+}
+
 export default function ClarifyQuestionCard(props: ClarifyQuestionCardProps) {
 	const questionKey = JSON.stringify(props.question);
 	return <ClarifyQuestionForm key={questionKey} {...props} />;
@@ -93,6 +168,8 @@ function ClarifyQuestionForm({
 	onSkip,
 	onPickUnit,
 	onSubmitCropOther,
+	onPickAddress,
+	addressReturnPath,
 	autoFocusFirstOption = false,
 }: ClarifyQuestionCardProps) {
 	const firstOptionRef = React.useRef<HTMLButtonElement | null>(null);
@@ -110,6 +187,7 @@ function ClarifyQuestionForm({
 		placeholder: "請輸入答案",
 	};
 	const isDateQuestion = question.slotKey === DATE_SLOT_KEY;
+	const isAddressQuestion = question.slotKey === ADDRESS_SLOT_KEY;
 	const dateInputId = `clarify-free-text-${question.slotKey}`;
 	const [fieldFocused, setFieldFocused] = React.useState(false);
 	const canSubmitFreeText =
@@ -229,28 +307,47 @@ function ClarifyQuestionForm({
 						{isCropOtherOnly ? "自訂採購品項" : question.prompt}
 					</h2>
 					<p>
-						{isCropOtherOnly
-							? question.prompt
-							: canRetryCropDescription
-								? "選擇符合的品項，也可以補充名稱或規格重新查找。"
-								: isCropDisambiguation
-									? "選擇最接近的分類，或自行填寫品項。"
-									: isCompoundQuantity
-										? "先輸入數量，再選擇單位。"
-										: isUnitFollowUp
-											? "選擇這批貨要用的單位。"
-											: question.options.length > 0
-												? "選擇最接近的答案，也可以直接輸入。"
-												: onSkip
-													? "在下方輸入答案，或選擇跳過。"
-													: "在下方輸入答案。"}
+						{isAddressQuestion ? (
+							<AddressHint />
+						) : isCropOtherOnly ? (
+							question.prompt
+						) : canRetryCropDescription ? (
+							"選擇符合的品項，也可以補充名稱或規格重新查找。"
+						) : isCropDisambiguation ? (
+							"選擇最接近的分類，或自行填寫品項。"
+						) : isCompoundQuantity ? (
+							"先輸入數量，再選擇單位。"
+						) : isUnitFollowUp ? (
+							"選擇這批貨要用的單位。"
+						) : question.options.length > 0 ? (
+							"選擇最接近的答案，也可以直接輸入。"
+						) : onSkip ? (
+							"在下方輸入答案，或選擇跳過。"
+						) : (
+							"在下方輸入答案。"
+						)}
 					</p>
 				</header>
 
-				{question.options.length > 0 ||
-				question.allowFreeText ||
-				onSkip ||
-				hasUnitOptions ? (
+				{isAddressQuestion ? (
+					<div className="hawkr-agent-question-card__controls">
+						<AddressAnswer
+							pending={pending || !onPickAddress}
+							returnPath={addressReturnPath}
+							autoFocus={autoFocusFirstOption}
+							onPick={(address, addressLabel) =>
+								onPickAddress?.({
+									slotKey: question.slotKey,
+									addressId: address.id,
+									addressLabel,
+								})
+							}
+						/>
+					</div>
+				) : question.options.length > 0 ||
+					question.allowFreeText ||
+					onSkip ||
+					hasUnitOptions ? (
 					<div className="hawkr-agent-question-card__controls">
 						{question.options.length > 0 && !isCropOtherOnly ? (
 							<fieldset

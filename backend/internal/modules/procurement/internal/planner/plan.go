@@ -133,8 +133,8 @@ func wasSet(s slots.Set, key model.SlotKey) bool {
 		return s.Packaging != nil
 	case slots.BudgetPerUnit:
 		return s.BudgetPerUnit != nil
-	case slots.DeliveryCity:
-		return s.DeliveryCity != nil
+	case slots.DeliveryAddress:
+		return s.Destination != nil
 	case slots.DeliveryDate:
 		return s.DeliveryDate != nil
 	case slots.ExactMatchRequired:

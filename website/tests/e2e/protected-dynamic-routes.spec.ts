@@ -265,7 +265,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			).toBeVisible();
 			await assertText(
 				page,
-				"告訴我你想採購什麼——品項、數量、預算、配送城市與到貨日，想到什麼先說什麼。",
+				"告訴我你想採購什麼——品項、數量、預算與到貨日，想到什麼先說什麼。",
 			);
 
 			const composeInput = page.getByLabel("採購需求輸入");

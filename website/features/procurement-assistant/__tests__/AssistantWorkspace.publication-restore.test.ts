@@ -117,6 +117,7 @@ function publicationOnlySnapshot(): ProcurementSnapshot {
 		activeRunId: "",
 		buyerCurrencyCode: "TWD",
 		openConfirmation: null,
+		pendingQuestion: null,
 		publishedPublication: {
 			publicationId: "1234567890123456804",
 			version: "1",

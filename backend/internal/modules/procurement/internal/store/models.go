@@ -153,10 +153,25 @@ type ProcurementRequestRevision struct {
 	Packaging                *string
 	BudgetPerUnit            *int64
 	Currency                 *string
-	DeliveryCity             *string
+	RegionCode               *string
+	AdministrativeArea       *string
+	Locality                 *string
+	ShipToID                 *uuid.UUID
 	DeliveryDate             *time.Time
 	ExactMatchRequired       *bool
 	CreatedAt                time.Time
+}
+
+type ProcurementRequestShipTo struct {
+	ID            uuid.UUID
+	RequestID     uuid.UUID
+	ReceiverName  *string
+	ReceiverPhone *string
+	PostalCode    *string
+	AddressLine1  *string
+	AddressLine2  *string
+	CreatedAt     time.Time
+	ErasedAt      *time.Time
 }
 
 type ProcurementRfqPublication struct {
@@ -278,6 +293,7 @@ type ProcurementTurn struct {
 	SkippedSlots     []string
 	TurnResult       []byte
 	CommandSlot      *string
+	AddressID        *int64
 	ClientRequestID  uuid.UUID
 	CreatedAt        time.Time
 }

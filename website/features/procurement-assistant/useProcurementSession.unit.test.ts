@@ -22,6 +22,7 @@ const baseSnapshot: ProcurementSnapshot = {
 	runs: [],
 	activeRunId: "",
 	openConfirmation: null,
+	pendingQuestion: null,
 	publishedPublication: null,
 	buyerCurrencyCode: "TWD",
 };

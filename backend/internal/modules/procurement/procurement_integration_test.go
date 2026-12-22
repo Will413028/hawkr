@@ -70,9 +70,15 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 		}
 	}
 	must("InsertRequest", q.InsertRequest(ctx, store.InsertRequestParams{ID: c.request, BuyerID: &buyerID, Now: epoch}))
+	shipTo := id()
+	nShip, errShip := q.InsertShipTo(ctx, store.InsertShipToParams{
+		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號", AddressLine2: ptr("秘密樓層7F"),
+		Now: epoch, RequestID: c.request, BuyerID: &buyerID,
+	})
+	rows("InsertShipTo", nShip, errShip)
 	n0, err0 := q.InsertRevision(ctx, store.InsertRevisionParams{
 		ID: c.revision, RequestID: c.request, BuyerID: &buyerID, RevisionNo: 1, Item: ptr("外套"), Quantity: ptr(int32(3)), Unit: ptr("件"),
-		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), DeliveryCity: ptr("台北市"), DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
+		BudgetPerUnit: ptr(int64(500)), Currency: ptr("TWD"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo, DeliveryDate: ptr(epoch), ExactMatchRequired: ptr(false), Now: epoch,
 	})
 	rows("InsertRevision", n0, err0)
 	must("InsertConversation", q.InsertConversation(ctx, store.InsertConversationParams{ID: c.conversation, BuyerID: buyerID, RequestID: c.request, Now: epoch}))
@@ -102,7 +108,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	c.approval, c.publication, c.invite, c.sellerResponse, c.acceptance = id(), id(), id(), id(), id()
 	n, err = q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: c.approval, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600, BuyerNote: "請盡快", CandidateSetID: c.candidateSet,
-		SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	})
 	rows("InsertApproval", n, err)
 	must("InsertApprovalRecipient", q.InsertApprovalRecipient(ctx, store.InsertApprovalRecipientParams{ApprovalID: c.approval, Position: 0, StoreID: storeID}))
@@ -110,7 +116,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	must("ClaimApprovalForExecute", err)
 	n, err = q.MarkApprovalSucceeded(ctx, store.MarkApprovalSucceededParams{ID: c.approval, Version: claimed.Version, Now: epoch})
 	rows("MarkApprovalSucceeded", n, err)
-	n, err = q.InsertPublication(ctx, store.InsertPublicationParams{ID: c.publication, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v1", ClientRequestID: id(), Now: epoch})
+	n, err = q.InsertPublication(ctx, store.InsertPublicationParams{ID: c.publication, BuyerID: &buyerID, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v2", ClientRequestID: id(), Now: epoch})
 	rows("InsertPublication", n, err)
 	must("InsertInvite", q.InsertInvite(ctx, store.InsertInviteParams{ID: c.invite, PublicationID: c.publication, Position: 0, StoreID: storeID, Now: epoch}))
 	must("InsertSellerResponse", q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: c.sellerResponse, PublicationID: c.publication, RequestID: c.request, StoreID: storeID, Now: epoch}))
@@ -280,7 +286,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if got, err := q.GetPublicationByClientRequest(ctx, store.GetPublicationByClientRequestParams{BuyerID: &c.buyer, ClientRequestID: pub.ClientRequestID}); err != nil || got.ID != c.publication {
 		t.Fatalf("GetPublicationByClientRequest = %+v, %v", got, err)
 	}
-	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: id(), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v1", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
+	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: id(), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v2", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
 		t.Fatalf("同一個核准只能發布一次：n=%d err=%v", dup, err)
 	}
 	otherBuyer := int64(999)
@@ -326,7 +332,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	expiredApproval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: expiredApproval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
-		SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertApproval（過期測試）n=%d err=%v", n, err)
 	}
@@ -485,7 +491,7 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	draft := seed(ctx, t, q, 41, false)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: id(), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600,
-		CandidateSetID: draft.candidateSet, SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		CandidateSetID: draft.candidateSet, SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
 	}
@@ -608,7 +614,7 @@ func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	approval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: approval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
-		SchemaVersion: "v1", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
+		SchemaVersion: "v2", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
 	}); err != nil || n != 1 {
 		t.Fatalf("InsertApproval n=%d err=%v", n, err)
 	}

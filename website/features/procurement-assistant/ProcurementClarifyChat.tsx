@@ -31,8 +31,8 @@ const RECORDED_FIELD_ICON: Readonly<Record<string, AppIconName>> = {
 	packaging: "box",
 	budgetPerUnit: "wallet",
 	budget_per_unit: "wallet",
-	deliveryCity: "location",
-	delivery_city: "location",
+	deliveryArea: "location",
+	delivery_address: "location",
 	deliveryDate: "calendar",
 	delivery_date: "calendar",
 	exactMatchRequired: "scan",
@@ -80,6 +80,12 @@ interface ProcurementClarifyChatProps {
 
 	onSubmitFreeText?: (payload: { slotKey: string; freeText: string }) => void;
 
+	onPickAddress?: (payload: {
+		slotKey: string;
+		addressId: string;
+		addressLabel: string;
+	}) => void;
+	addressReturnPath: string;
 	onPickUnit?: (payload: {
 		slotKey: string;
 		unitOptionId: string;
@@ -105,6 +111,8 @@ export default function ProcurementClarifyChat({
 	onSkipOption,
 	onSubmitFreeText,
 	onPickUnit,
+	onPickAddress,
+	addressReturnPath,
 	onSubmitCropOther,
 }: ProcurementClarifyChatProps) {
 	const answeredViaChipRef = React.useRef(false);
@@ -128,7 +136,7 @@ export default function ProcurementClarifyChat({
 			{turns.length === 0 && !restoredSummary ? (
 				<li className="hawkr-agent-narrative">
 					<p>
-						告訴我你想採購什麼——品項、數量、預算、配送城市與到貨日，想到什麼先說什麼。
+						告訴我你想採購什麼——品項、數量、預算與到貨日，想到什麼先說什麼。
 					</p>
 				</li>
 			) : null}
@@ -312,6 +320,15 @@ export default function ProcurementClarifyChat({
 								}
 							: undefined
 					}
+					onPickAddress={
+						onPickAddress
+							? (payload) => {
+									answeredViaChipRef.current = true;
+									onPickAddress(payload);
+								}
+							: undefined
+					}
+					addressReturnPath={addressReturnPath}
 					autoFocusFirstOption={answeredViaChipRef.current}
 				/>
 			) : null}

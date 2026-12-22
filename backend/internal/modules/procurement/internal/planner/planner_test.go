@@ -10,13 +10,14 @@ import (
 )
 
 var base = struct {
-	item, city, unit, pkg string
-	qty                   int32
-	budget                int64
-	date                  time.Time
-}{"水果禮盒", "桃園市", "KG", "簡易", 10, 500, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
+	item, unit, pkg string
+	dest            slots.Destination
+	qty             int32
+	budget          int64
+	date            time.Time
+}{"水果禮盒", "KG", "簡易", slots.Destination{RegionCode: "TW", AdministrativeArea: "68000", Locality: "68000010"}, 10, 500, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)}
 
-func required() slots.Set { return slots.Set{Item: &base.item, DeliveryCity: &base.city} }
+func required() slots.Set { return slots.Set{Item: &base.item, Destination: &base.dest} }
 
 func ready() slots.Set {
 	s := required()
@@ -43,7 +44,7 @@ func TestPickNextParity(t *testing.T) {
 		want    model.SlotKey
 		capHit  bool
 	}{
-		{"required wins over optional", slots.Set{}, []model.SlotKey{slots.DeliveryCity}, nil, 0, slots.DeliveryCity, false},
+		{"required wins over optional", slots.Set{}, []model.SlotKey{slots.DeliveryAddress}, nil, 0, slots.DeliveryAddress, false},
 		{"unit-only missing routes to the quantity compound card", required(), []model.SlotKey{slots.Unit}, nil, 0, slots.Quantity, false},
 		{"first optional is quantity", required(), nil, nil, 0, slots.Quantity, false},
 		{"then delivery date", withQty(required()), nil, nil, 0, slots.DeliveryDate, false},
@@ -73,13 +74,10 @@ func TestPickNextParity(t *testing.T) {
 }
 
 func TestBuildForShapes(t *testing.T) {
-	t.Run("delivery city offers the six cities and free text", func(t *testing.T) {
-		q := BuildFor(slots.DeliveryCity, slots.Set{})
-		if len(q.Options) != 6 || !q.AllowFreeText || q.Prompt != PromptDeliveryCity {
+	t.Run("delivery address is answered only from the address book", func(t *testing.T) {
+		q := BuildFor(slots.DeliveryAddress, slots.Set{})
+		if q.Options == nil || len(q.Options) != 0 || q.AllowFreeText || q.CanSkip || q.Prompt != PromptDeliveryAddress {
 			t.Errorf("got %+v", q)
-		}
-		if q.Options[0].Value != "臺北市" || q.Options[0].Kind != OptionValue {
-			t.Errorf("first option = %+v", q.Options[0])
 		}
 	})
 	t.Run("free-text slot has empty non-nil options", func(t *testing.T) {
@@ -113,8 +111,8 @@ func TestBuildForShapes(t *testing.T) {
 		}
 	})
 	t.Run("returned options are copies of the whitelist", func(t *testing.T) {
-		BuildFor(slots.DeliveryCity, slots.Set{}).Options[0].Value = "改過"
-		if cityOptions[0].Value != "臺北市" {
+		BuildFor(slots.Unit, slots.Set{}).UnitOptions[0].Value = "改過"
+		if unitOptions[0].Value != "KG" {
 			t.Error("mutating a built question changed the whitelist")
 		}
 	})
@@ -122,7 +120,7 @@ func TestBuildForShapes(t *testing.T) {
 
 func TestCanSkip(t *testing.T) {
 	want := map[model.SlotKey]bool{
-		slots.Item: false, slots.DeliveryCity: false, slots.DeliveryDate: false, slots.Quantity: false,
+		slots.Item: false, slots.DeliveryAddress: false, slots.DeliveryDate: false, slots.Quantity: false,
 		slots.Packaging: true, slots.BudgetPerUnit: true,
 	}
 	for key, w := range want {
@@ -186,12 +184,12 @@ func TestNextOptionalStreakParity(t *testing.T) {
 		prev   int
 		want   int
 	}{
-		{"still clarifying resets", false, &Question{Slot: slots.DeliveryCity}, false, 5, 0},
+		{"still clarifying resets", false, &Question{Slot: slots.DeliveryAddress}, false, 5, 0},
 		{"optional question asked increments", true, pkg, false, 2, 3},
 		{"cap hit keeps the streak", true, nil, true, MaxConsecutiveOptionalQuestions, MaxConsecutiveOptionalQuestions},
 		{"disambiguation does not move the streak", true, &Question{Slot: slots.ItemDisambiguation}, false, 2, 2},
 		{"nothing left to ask resets", true, nil, false, 2, 0},
-		{"required-slot question when ready resets", true, &Question{Slot: slots.DeliveryCity}, false, 2, 0},
+		{"required-slot question when ready resets", true, &Question{Slot: slots.DeliveryAddress}, false, 2, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -299,8 +297,8 @@ func TestCorrectedFieldsComeFirstInSalient(t *testing.T) {
 	}
 	q := 3
 	qty := int32(q)
-	cur := slots.Set{Item: &apple, Quantity: &qty, DeliveryCity: &base.city}
-	three := []slots.Recorded{{Key: slots.Item, Value: fuji}, {Key: slots.Quantity, Value: "4"}, {Key: slots.DeliveryCity, Value: "臺北市"}}
+	cur := slots.Set{Item: &apple, Quantity: &qty, Destination: &base.dest}
+	three := []slots.Recorded{{Key: slots.Item, Value: fuji}, {Key: slots.Quantity, Value: "4"}, {Key: slots.DeliveryAddress, Value: "臺北市"}}
 	if got := Decide(Input{Current: cur, Next: ready(), Recorded: three}).Salient; len(got) != 3 {
 		t.Errorf("salient = %v, want every corrected field", got)
 	}

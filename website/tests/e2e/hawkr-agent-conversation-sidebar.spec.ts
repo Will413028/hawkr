@@ -6,17 +6,18 @@ import {
 import { mockProcurementUnary } from "./helpers/mock-procurement-connect";
 import { gotoStreamed, reloadStreamed } from "./helpers/streamed-navigation";
 
-const ACTIVE_PATH = "/account/messages/assistant/1002";
+const ACTIVE_PATH =
+	"/account/messages/assistant/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f12";
 const CONVERSATION_FIXTURES = [
-	{ id: "1001", title: "高麗菜配送" },
-	{ id: "1002", title: "水果配送" },
-	{ id: "1003", title: "海鮮配送" },
-	{ id: "1004", title: "肉品配送" },
-	{ id: "1005", title: "蛋奶配送" },
-	{ id: "1006", title: "加工食品配送" },
-	{ id: "1007", title: "香料配送" },
-	{ id: "1008", title: "穀物配送" },
-	{ id: "1009", title: "花卉配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f11", title: "高麗菜配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f12", title: "水果配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f13", title: "海鮮配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f14", title: "肉品配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f15", title: "蛋奶配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f16", title: "加工食品配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f17", title: "香料配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f18", title: "穀物配送" },
+	{ id: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f19", title: "花卉配送" },
 ] as const;
 
 test.describe("Hawkr Agent 對話側欄", { tag: ["@ui"] }, () => {
@@ -44,7 +45,7 @@ test.describe("Hawkr Agent 對話側欄", { tag: ["@ui"] }, () => {
 		});
 
 		await mockProcurementUnary(page, "GetConversationMessages", () => ({
-			conversationId: "1002",
+			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f12",
 			requestId: "",
 			status: "REQUEST_STATUS_CLARIFYING",
 			title: "水果配送",
@@ -72,7 +73,7 @@ test.describe("Hawkr Agent 對話側欄", { tag: ["@ui"] }, () => {
 		}
 
 		const activeRow = page.locator(
-			'a.chat-sidebar__item[href="/account/messages/assistant/1002"]',
+			'a.chat-sidebar__item[href="/account/messages/assistant/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f12"]',
 		);
 		await expect(activeRow).toHaveAttribute("aria-current", "page");
 		const activeStyle = await activeRow.evaluate((node) => {
@@ -97,7 +98,7 @@ test.describe("Hawkr Agent 對話側欄", { tag: ["@ui"] }, () => {
 			"true",
 		);
 		const collapsedActiveRow = page.locator(
-			'a.chat-sidebar__item[href="/account/messages/assistant/1002"]',
+			'a.chat-sidebar__item[href="/account/messages/assistant/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f12"]',
 		);
 		await collapsedActiveRow.focus();
 		const collapsedFocusStyle = await collapsedActiveRow.evaluate((node) => ({

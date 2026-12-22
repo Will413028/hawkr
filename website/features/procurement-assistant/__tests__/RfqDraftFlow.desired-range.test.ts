@@ -28,7 +28,11 @@ const baseSlots = {
 	item: "珍珠芭樂",
 	quantity: 50,
 	unit: "KG",
-	deliveryCity: "桃園市",
+	deliveryArea: {
+		regionCode: "TW",
+		administrativeArea: "68000",
+		locality: "68000010",
+	},
 	deliveryDate: "2026-09-01",
 };
 

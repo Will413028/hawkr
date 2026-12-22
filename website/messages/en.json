@@ -7,6 +7,13 @@
 		"memberFallback": "Member"
 	},
 	"procurementAssistant": {
+		"changeDeliveryAddress": "Change delivery address",
+		"deliveryAreaLabel": "Delivery area",
+		"chooseDeliveryAddress": "Choose a delivery address",
+		"deliveryAddressHint": "Pick a delivery address from your address book.",
+		"deliveryAddressAnswer": "Delivery address",
+		"rfqMissingContext": "The requirement is missing a quantity, unit or delivery address. Add it in the conversation.",
+		"rfqReadonlyHelp": "The seller receives your full address only after a deal is made. To change the quantity, unit or date, go back to the conversation to create a new version of the requirement; this screen does not reuse the old estimate, so you will need to confirm again.",
 		"candidateSearchLabel": "Search candidates",
 		"candidateSearchPlaceholder": "Search candidates or criteria",
 		"candidateTableLabel": "Candidate data",

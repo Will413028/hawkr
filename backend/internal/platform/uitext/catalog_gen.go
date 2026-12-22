@@ -1501,8 +1501,6 @@ func (t Text) ProcurementRejectionReason(v string) (string, bool) {
 			return "The budget per unit is out of range", true
 		case "UNIT_NOT_ALLOWED":
 			return "This unit is not supported", true
-		case "CITY_UNRECOGNIZED":
-			return "The city could not be recognized", true
 		case "DATE_FORMAT":
 			return "The date format is not valid", true
 		case "DATE_MISSING_YEAR":
@@ -1530,8 +1528,6 @@ func (t Text) ProcurementRejectionReason(v string) (string, bool) {
 		return "單價預算不在可接受的範圍內", true
 	case "UNIT_NOT_ALLOWED":
 		return "這個單位不支援", true
-	case "CITY_UNRECOGNIZED":
-		return "無法辨識這個縣市", true
 	case "DATE_FORMAT":
 		return "日期格式不正確", true
 	case "DATE_MISSING_YEAR":

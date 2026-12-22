@@ -62,15 +62,15 @@ ai-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 | `PlanDialogue` 輸入的冗餘旗標（`Ready` 與 `Missing`、`HasRejected` 與 `Rejected`、`CropDisambiguationPending` 與 `Question`） | 呼叫端各自算好餵入 | 否：它們由同一份資料決定，分開傳是兩個真相來源 | 由單一來源推導 | 改：由 `Next.MissingRequired()`、`len(Rejected)`、`Question.Slot` 推導 |
 | 問題卡的 `Source`、選項的 `Value` 在 wire 上 | 前端 types.ts 已宣告 | 否：新 proto 的 `QuestionOption` 只有 `option_id`、`label`，`ClarifyQuestion` 沒有 source | 契約是唯一來源 | 刪 `Source`；`Value` 留在伺服器內部，回答時以選項 ID 反查 |
 | 欄位代碼的小寫字串（`item`、`delivery_city`）與 `crop_disambiguation` | 前端 JSON 的 key | 否：proto `SlotKey` 值名（`ITEM`、`ITEM_DISAMBIGUATION`） | 契約是唯一來源 | 改：用 `model.SlotKey`，值是 proto 值名；「crop」是農產內容的舊稱，改叫 item（選項 ID `item-other`、`category-<id>`） |
-| 必填欄位＝品項、配送城市、單位；選填順序＝數量（含單位）、到貨日、包裝、單價預算；連續選填上限 3；數量與到貨日不可跳過；單位折進數量的複合問題卡 | 產品決定（舊註解：2026-08-09、2026-08-23 Will；報價單前提） | 是（產品規則，計畫沒有改它） | — | 沿用，原樣搬，有對照測試 |
-| `AllowedUnits` 只收重量單位、`AllowedCities` 手寫 26 個字串（臺／台兩種寫法）、別名表、六都選項、到貨日 ≤365 天、數量 ≤1,000,000、單價預算 ≤10,000,000 | 需要可比對的固定值 | 部分：縣市在 `platform/twaddr` 有正規資料 | 縣市取自代碼表而不是第二份手寫清單 | 改（A9-D25 第 2 項）：刪手寫清單，縣市層級取自 `platform/twaddr.Counties()`，輸入的「台」統一成代碼表的「臺」，存與回傳只有一種拼法；簡稱（去掉市／縣）只在唯一時收，新竹、嘉義有市有縣不收；升格前的舊縣名（臺北縣等 5 個）無法由代碼表推導，留一張小表。單位、數字上限、六都選項照搬（`TestEveryTwaddrCountyIsAccepted`、`TestNormalizeCity`） |
+| 必填欄位＝品項、收件地址、單位；選填順序＝數量（含單位）、到貨日、包裝、單價預算；連續選填上限 3；數量與到貨日不可跳過；單位折進數量的複合問題卡 | 產品決定（舊註解：2026-08-09、2026-08-23 Will；報價單前提） | 是（產品規則，計畫沒有改它） | — | 沿用必填與順序，有對照測試；送達城市改成從地址簿選收件地址（B8 步驟 6a1，ADR `2026-12-16-rfq-orders-quote-source-and-request-ship-to`） |
+| `AllowedUnits` 只收重量單位、手寫的送達城市清單、到貨日 ≤365 天、數量 ≤1,000,000、單價預算 ≤10,000,000 | 需要可比對的固定值 | 部分：地區在 `platform/twaddr` 有正規資料 | 送達地區取自地址簿的代碼，不收文字 | 改（B8 步驟 6a1）：城市清單、別名與六都選項全部刪除；單位與上限照搬（`TestApplyBounds`、`TestApplyDateBoundariesUseTaipeiCalendarDay`） |
 | `RecordedThisTurn` 的「前後是否不同」規則與 `computeHasCorrection`（recorded 的欄位在 Current 已有值就是更正） | 讓更正與第一次填分開回應 | 是 | — | 沿用；`ExactMatchRequired` 改（A9-D25 第 6 項）：`Apply` 不再補預設值，`nil` 是系統預設、`Set.ExactMatch()` 取生效值，只有改掉買家設過的值才算更正（`TestExactMatchDefaultIsNotBuyerSet`、`TestFirstExplicitExactMatchIsNotACorrection`） |
 | 模板文字 `REQUEST_BASICS_READY` 的「我現在就去幫你找找看合適的候選」 | 舊流程需求齊備後自動搜尋 | 否：A9-D24 第 3 項把候選搜尋拆成買家觸發的獨立 run | 只說已發生或買家下一步要做的事 | 改（A9-D25 第 4 項）：zh-TW「需求已齊，可以開始找候選」，en 同義句 |
 
 A9-D25 對開放問題的決定（Will 2026-11-21）：
 
 1. 連續選填計數與跳過的欄位：`turns.optional_streak`、`turns.skipped_slots`（具名欄位，CHECK 限選填欄位），每輪寫入（`InsertTurn`）；`planner.Input` 帶上一輪的值，`planner.Plan` 回這一輪要存的值。讀上一輪、寫這一輪的接線在 3b-2c 的 turn 用例。
-2. 縣市：見上表。
+2. 送達地區：見上表。
 3. 品項消歧：已由 A9-D28(1) 取代（一層為主，狀態只在中斷 payload，確認後存 `item_resolution_category_id`）；wave 1 的實作與 stage 欄位見 `internal/turn/AGENTS.md`。
 4. `REQUEST_BASICS_READY`：見上表。
 5. `RejectedField.reason`：proto 加列舉 `RejectionReason`（`REJECTION_REASON_*`，UNSPECIFIED=0），client 依值查共用文案目錄（`procurement.RejectionReason.*`）；敘述段落裡帶上限數字的原因句仍在模組 `internal/text`（`reject.*`）。

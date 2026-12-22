@@ -310,7 +310,6 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_UNSPECIFIED": 0,
 	"hawkr.procurement.v1alpha1.QuoteAcceptability.QUOTE_ACCEPTABILITY_WITHDRAWN": 3,
 	"hawkr.procurement.v1alpha1.RejectionReason.REJECTION_REASON_BUDGET_RANGE": 4,
-	"hawkr.procurement.v1alpha1.RejectionReason.REJECTION_REASON_CITY_UNRECOGNIZED": 6,
 	"hawkr.procurement.v1alpha1.RejectionReason.REJECTION_REASON_DATE_FORMAT": 7,
 	"hawkr.procurement.v1alpha1.RejectionReason.REJECTION_REASON_DATE_MISSING_YEAR": 8,
 	"hawkr.procurement.v1alpha1.RejectionReason.REJECTION_REASON_DATE_PAST": 9,

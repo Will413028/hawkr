@@ -6,7 +6,6 @@ var protoReasons = map[Reason]string{
 	ReasonQuantityRange:         "REJECTION_REASON_QUANTITY_RANGE",
 	ReasonBudgetRange:           "REJECTION_REASON_BUDGET_RANGE",
 	ReasonUnitNotAllowed:        "REJECTION_REASON_UNIT_NOT_ALLOWED",
-	ReasonCityUnrecognized:      "REJECTION_REASON_CITY_UNRECOGNIZED",
 	ReasonDateFormat:            "REJECTION_REASON_DATE_FORMAT",
 	ReasonDateMissingYear:       "REJECTION_REASON_DATE_MISSING_YEAR",
 	ReasonDatePast:              "REJECTION_REASON_DATE_PAST",

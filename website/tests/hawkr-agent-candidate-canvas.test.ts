@@ -211,7 +211,7 @@ test("右欄只含成果，思考固定留在主對話", () => {
 		workspace,
 		/const hasResults = hasProcurementResults\(session\);/,
 	);
-	assert.match(workspace, /const resultsVisible = hasResults && panelOpen/);
+	assert.match(workspace, /const resultsVisible =\s*hasResults && panelOpen/);
 	assert.match(workspace, /\{hasResults \? \(\s*<AgentSidePanel/);
 	assert.match(
 		workspace,
@@ -242,7 +242,7 @@ test("候選卡用店面圖示與逐列 glyph 承載資訊，不靠讀文字分�
 		"unit",
 		"packaging",
 		"budget_per_unit",
-		"delivery_city",
+		"delivery_address",
 		"delivery_date",
 		"exact_match_required",
 	]) {

@@ -38,6 +38,7 @@ type fixture struct {
 	buyer         int64
 	request       uuid.UUID
 	revision      uuid.UUID
+	shipTo        uuid.UUID
 	revisionNo    int32
 	bus           *events.Bus
 	stores        stores
@@ -143,9 +144,18 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 		parent = &p
 	}
 	f.revisionNo++
+	if f.revisionNo == 1 {
+		f.shipTo = uuid.NewV7()
+		if n, err := q.InsertShipTo(ctx, store.InsertShipToParams{
+			ID: f.shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號",
+			Now: start, RequestID: f.request, BuyerID: &owner,
+		}); err != nil || n != 1 {
+			f.t.Fatalf("InsertShipTo n=%d err=%v", n, err)
+		}
+	}
 	p := store.InsertRevisionParams{
 		ID: uuid.NewV7(), RevisionNo: f.revisionNo, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"),
-		DeliveryCity: ptr("台北市"), Now: start, RequestID: f.request, BuyerID: &owner,
+		RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &f.shipTo, Now: start, RequestID: f.request, BuyerID: &owner,
 	}
 	edit(&p)
 	if n, err := q.InsertRevision(ctx, p); err != nil || n != 1 {

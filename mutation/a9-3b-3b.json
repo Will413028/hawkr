@@ -85,7 +85,7 @@
    "id": "replay-message-comparison-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/turn/direct.go",
-   "old": " || t.BuyerMessage != k.message {",
+   "old": " || (k.slot != slots.DeliveryAddress && t.BuyerMessage != k.message) {",
    "new": " {",
    "test": "internal/modules/procurement/internal/turn ^TestAnswerReplayWithDifferentContentOrRequestIsInvalidArgument$",
    "why": "重送不比對回答內容：同一個鍵換一個選項也被當成重送"
@@ -157,8 +157,8 @@
    "id": "rewind-new-revision-parent-is-the-active-one",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/turn/direct.go",
-   "old": "setFromRevision(*target), slot), target.ID, nil",
-   "new": "setFromRevision(*target), slot), st.active.ID, nil",
+   "old": "rewindDecision(in.Locale, st.prior, next, slot), target.ID, nil",
+   "new": "rewindDecision(in.Locale, st.prior, next, slot), st.active.ID, nil",
    "test": "internal/modules/procurement/internal/turn ^TestRewindStepsBackAlongTheAncestorChainAndRunsOut$",
    "why": "倒回的新版本祖先記成被取代的現行版，不是目標版：第二次倒回在兩個值之間來回"
   },

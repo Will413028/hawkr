@@ -189,7 +189,7 @@ enum SlotKey {
   SLOT_KEY_UNIT = 4;
   SLOT_KEY_PACKAGING = 5;
   SLOT_KEY_BUDGET_PER_UNIT = 6;
-  SLOT_KEY_DELIVERY_CITY = 7;
+  SLOT_KEY_DELIVERY_ADDRESS = 7;
   SLOT_KEY_DELIVERY_DATE = 8;
   SLOT_KEY_EXACT_MATCH_REQUIRED = 9;
   // 「品項有多個可能的分類，請買家選一個」這個問題。
@@ -206,7 +206,8 @@ enum RejectionReason {
   REJECTION_REASON_QUANTITY_RANGE = 3;
   REJECTION_REASON_BUDGET_RANGE = 4;
   REJECTION_REASON_UNIT_NOT_ALLOWED = 5;
-  REJECTION_REASON_CITY_UNRECOGNIZED = 6;
+  reserved 6;
+  reserved "REJECTION_REASON_CITY_UNRECOGNIZED";
   REJECTION_REASON_DATE_FORMAT = 7;
   // 日期只有月日、沒有西元年；不替買家補年份。
   REJECTION_REASON_DATE_MISSING_YEAR = 8;
@@ -456,13 +457,19 @@ message ItemResolution {
   string display_value = 3;
 }
 
+message DeliveryArea {
+  string region_code = 1;
+  string administrative_area = 2;
+  string locality = 3;
+}
+
 message Slots {
   optional string item = 1;
   optional int32 quantity = 2;
   optional string unit = 3;
   optional string packaging = 4;
   google.type.Money budget_per_unit = 5;
-  optional string delivery_city = 6;
+  DeliveryArea delivery_area = 6;
   optional google.type.Date delivery_date = 7;
   optional bool exact_match_required = 8;
   // 尚未判定時不設。
@@ -610,6 +617,7 @@ message GetSnapshotResponse {
   optional OpenConfirmation open_confirmation = 9;
   optional PublishedRfq published_rfq = 10;
   string buyer_currency_code = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ClarifyQuestion pending_question = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ---- 候選賣家 ----
@@ -703,6 +711,7 @@ message SubmitAnswerRequest {
     (google.api.field_behavior) = REQUIRED,
     (google.api.field_info).format = UUID4
   ];
+  string address_id = 9;
 }
 
 message SubmitAnswerResponse {
@@ -772,7 +781,7 @@ message SellerFacingRfq {
   optional int32 quantity = 3;
   optional string unit = 4;
   optional string packaging = 5;
-  string delivery_city = 6;
+  DeliveryArea delivery_area = 6;
   optional google.type.Date delivery_date = 7;
   optional google.type.Date response_deadline = 8;
   // 買家的補充說明，原文。沒有時是空字串。

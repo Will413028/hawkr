@@ -8,9 +8,11 @@ import (
 	"io"
 	"iter"
 	"log/slog"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -18,16 +20,19 @@ import (
 	"github.com/riverqueue/river/rivertype"
 	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
+	"google.golang.org/protobuf/encoding/prototext"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -118,6 +123,21 @@ func (l *lateQueue) CancelJob(ctx context.Context, id int64) (rivertype.JobState
 	return l.q.CancelJob(ctx, id)
 }
 
+const addressID = "5"
+
+var addressDetails = []string{"收件人甲", "0912345678", "秘密路一段99號"}
+
+type addresses struct{}
+
+func (addresses) GetAddress(_ context.Context, _, id int64) (buyer.Address, error) {
+	if id != 5 {
+		return buyer.Address{}, apperr.NotFound("找不到這個地址")
+	}
+	return buyer.Address{ReceiverName: addressDetails[0], ReceiverPhone: addressDetails[1], Postal: postaladdr.Address{
+		RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020", PostalCode: "110", Lines: []string{addressDetails[2]},
+	}}, nil
+}
+
 func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}), testdb.Jobs())
@@ -125,7 +145,7 @@ func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcure
 	lq := &lateQueue{}
 	m := procurement.New(procurement.Deps{
 		DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewModel(l, "stub", llm.Gemini), Taxonomy: taxonomy{},
-		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(),
+		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Addresses: addresses{},
 	})
 	workers := river.NewWorkers()
 	m.AddWorkers(workers)
@@ -187,7 +207,7 @@ func submit(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServic
 }
 
 const (
-	ready    = `{"item":"小白菜","unit":"KG","delivery_city":"臺北市","quantity":20}`
+	ready    = `{"item":"小白菜","unit":"KG","quantity":20}`
 	ambigous = `{"item":"蘋果"}`
 	cid1     = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 	cid2     = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -237,7 +257,23 @@ func TestSubmitTurnThenWatchRunFinishesAndTheSnapshotReflectsIt(t *testing.T) {
 		t.Errorf("重送 = %v，要回放 %v", again, sub)
 	}
 
+	answered, err := c.SubmitAnswer(t.Context(), as(connect.NewRequest(&pb.SubmitAnswerRequest{
+		RequestId: sub.GetRequestId(), SlotKey: pb.SlotKey_SLOT_KEY_DELIVERY_ADDRESS, AddressId: addressID,
+		ExpectedRevisionId: result.GetRevisionId(), ClientRequestId: cid3,
+	}), accountID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := answered.Msg.GetResult().GetSlots().GetDeliveryArea(); got.GetLocality() != "63000020" {
+		t.Fatalf("delivery_area = %v", got)
+	}
+
 	snap := snapshot(t, c, sub.GetConversationId())
+	for _, detail := range addressDetails {
+		if strings.Contains(prototext.Format(snap), detail) || strings.Contains(prototext.Format(answered.Msg), detail) {
+			t.Errorf("回應含有收件明細 %q", detail)
+		}
+	}
 	if snap.GetStatus() != pb.RequestStatus_REQUEST_STATUS_REQUIREMENT_READY || snap.GetRequestId() != sub.GetRequestId() || snap.GetActiveRunId() != "" ||
 		len(snap.GetRuns()) != 1 || snap.GetRuns()[0].GetStatus() != pb.RunStatus_RUN_STATUS_SUCCEEDED || !snap.GetRuns()[0].GetTerminal() ||
 		snap.GetRuns()[0].GetLastCursor() != evs[len(evs)-1].GetCursor() || len(snap.GetMessages()) < 2 {

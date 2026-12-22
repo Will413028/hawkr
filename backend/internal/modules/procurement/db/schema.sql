@@ -14,6 +14,27 @@ CREATE TABLE procurement.requests (
 );
 CREATE INDEX requests_buyer ON procurement.requests (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 
+CREATE TABLE procurement.request_ship_tos (
+    id UUID PRIMARY KEY,
+    request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
+    receiver_name TEXT,
+    receiver_phone TEXT,
+    postal_code TEXT,
+    address_line1 TEXT,
+    address_line2 TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    erased_at TIMESTAMPTZ,
+    CONSTRAINT request_ship_tos_erasure_check CHECK (
+        (erased_at IS NULL AND receiver_name IS NOT NULL AND receiver_phone IS NOT NULL AND postal_code IS NOT NULL AND address_line1 IS NOT NULL)
+        OR (erased_at IS NOT NULL AND receiver_name IS NULL AND receiver_phone IS NULL AND postal_code IS NULL AND address_line1 IS NULL AND address_line2 IS NULL)
+    ),
+    CONSTRAINT request_ship_tos_receiver_name_check CHECK (char_length(receiver_name) >= 1 AND char_length(receiver_name) <= 100 AND receiver_name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT request_ship_tos_receiver_phone_check CHECK (char_length(receiver_phone) >= 1 AND char_length(receiver_phone) <= 50 AND receiver_phone !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT request_ship_tos_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
+    CONSTRAINT request_ship_tos_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) BETWEEN 1 AND 255))
+);
+CREATE INDEX request_ship_tos_request ON procurement.request_ship_tos (request_id);
+
 CREATE TABLE procurement.request_revisions (
     id UUID PRIMARY KEY,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
@@ -29,7 +50,10 @@ CREATE TABLE procurement.request_revisions (
     packaging TEXT,
     budget_per_unit BIGINT,
     currency TEXT,
-    delivery_city TEXT,
+    region_code TEXT,
+    administrative_area TEXT,
+    locality TEXT,
+    ship_to_id UUID REFERENCES procurement.request_ship_tos (id),
     delivery_date DATE,
     exact_match_required BOOLEAN,
     created_at TIMESTAMPTZ NOT NULL,
@@ -47,7 +71,13 @@ CREATE TABLE procurement.request_revisions (
     CONSTRAINT request_revisions_resolution_label_check CHECK (char_length(item_resolution_label) >= 1 AND char_length(item_resolution_label) <= 200 AND item_resolution_label !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_unit_check CHECK (char_length(unit) >= 1 AND char_length(unit) <= 40 AND unit !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT request_revisions_packaging_check CHECK (char_length(packaging) >= 1 AND char_length(packaging) <= 200 AND packaging !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT request_revisions_delivery_city_check CHECK (char_length(delivery_city) >= 1 AND char_length(delivery_city) <= 100 AND delivery_city !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT request_revisions_destination_check CHECK (
+        (region_code IS NULL) = (ship_to_id IS NULL)
+        AND (administrative_area IS NULL) = (ship_to_id IS NULL)
+        AND (locality IS NULL) = (ship_to_id IS NULL)
+    ),
+    CONSTRAINT request_revisions_region_code_check CHECK (region_code ~ '^[A-Z]{2}$'),
+    CONSTRAINT request_revisions_tw_address_check CHECK (region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND left(locality, 5) = administrative_area)),
     CONSTRAINT request_revisions_quantity_check CHECK (quantity > 0),
     CONSTRAINT request_revisions_budget_check CHECK (budget_per_unit >= 0),
     CONSTRAINT request_revisions_currency_check CHECK (currency IN ('TWD')),
@@ -89,6 +119,7 @@ CREATE TABLE procurement.turns (
     skipped_slots TEXT[] NOT NULL DEFAULT '{}',
     turn_result JSONB NOT NULL,
     command_slot TEXT,
+    address_id BIGINT,
     client_request_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT turns_buyer_check CHECK (buyer_id > 0),
@@ -101,9 +132,13 @@ CREATE TABLE procurement.turns (
     CONSTRAINT turns_optional_streak_check CHECK (optional_streak >= 0),
     CONSTRAINT turns_skipped_slots_check CHECK (skipped_slots <@ ARRAY['PACKAGING', 'BUDGET_PER_UNIT']),
     CONSTRAINT turns_command_slot_check CHECK (
-        command_slot IS NOT NULL AND command_slot IN ('ITEM', 'QUANTITY', 'PACKAGING', 'BUDGET_PER_UNIT', 'DELIVERY_CITY', 'DELIVERY_DATE')
+        command_slot IS NOT NULL AND command_slot IN ('ITEM', 'QUANTITY', 'PACKAGING', 'BUDGET_PER_UNIT', 'DELIVERY_ADDRESS', 'DELIVERY_DATE')
         AND source IN ('ANSWER', 'REWIND')
         OR command_slot IS NULL AND source IN ('LLM_EXTRACT', 'ANSWER')
+    ),
+    CONSTRAINT turns_address_check CHECK (
+        (address_id IS NOT NULL) = (command_slot IS NOT DISTINCT FROM 'DELIVERY_ADDRESS' AND source = 'ANSWER')
+        AND (address_id IS NULL OR address_id > 0)
     )
 );
 CREATE UNIQUE INDEX turns_idempotency ON procurement.turns (buyer_id, client_request_id);

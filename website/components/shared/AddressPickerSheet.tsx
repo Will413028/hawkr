@@ -5,14 +5,15 @@ import "@/styles/features/cart-typography.css";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
+import { CartSheetPortal } from "@/features/cart/components/CartSheetPortal";
 import { type Address, addressText } from "@/lib/addresses/repo";
-import { CartSheetPortal } from "./CartSheetPortal";
 
 interface Props {
 	open: boolean;
 	addresses: Address[];
 	selectedId: string | null;
 	loading?: boolean;
+	returnPath: string;
 	onSelect: (id: string) => void;
 	onClose: () => void;
 }
@@ -22,9 +23,11 @@ export function AddressPickerSheet({
 	addresses,
 	selectedId,
 	loading,
+	returnPath,
 	onSelect,
 	onClose,
 }: Props) {
+	const newAddressHref = `/account/addresses/new?redirect=${encodeURIComponent(returnPath).replaceAll("%2F", "/")}`;
 	React.useEffect(() => {
 		if (!open) return;
 		const onKey = (e: KeyboardEvent) => {
@@ -74,7 +77,7 @@ export function AddressPickerSheet({
 							<div className="cart-sheet__empty">
 								<p>還沒有收件地址。</p>
 								<Button
-									href="/account/addresses/new?redirect=/cart"
+									href={newAddressHref}
 									size="lg"
 									className="cart-sheet__primary-action"
 									onClick={onClose}
@@ -121,7 +124,7 @@ export function AddressPickerSheet({
 					</div>
 					<footer className="cart-sheet__footer">
 						<Button
-							href="/account/addresses/new?redirect=/cart"
+							href={newAddressHref}
 							variant="bordered"
 							size="md"
 							fullWidth

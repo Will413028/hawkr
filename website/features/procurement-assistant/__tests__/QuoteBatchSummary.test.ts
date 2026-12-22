@@ -23,7 +23,11 @@ const slots: ProcurementSlots = {
 	item: "蘋果",
 	quantity: 100,
 	unit: "公斤",
-	deliveryCity: "臺北市",
+	deliveryArea: {
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000030",
+	},
 	deliveryDate: "2026-08-25",
 };
 
@@ -185,6 +189,7 @@ describe("① 詢價快照", () => {
 		mount();
 		expect(screen.queryByText("截止")).toBeNull();
 		const delivery = screen.getByText("配送").parentElement as HTMLElement;
+		expect(delivery.textContent).toContain("臺北市大安區");
 		expect(delivery.textContent).toContain("2026/08/25");
 	});
 });

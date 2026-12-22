@@ -1,4 +1,4 @@
-h1:msxbwOk96/7jcjEFe16FHc5SA0SyKZCElu/dylwr4fo=
+h1:1xhHE6QSa+M6CdPgNd3xU4dH2j+5odiaxAXv88UwVds=
 20261121020526_procurement_schema.sql h1:/Oy+ijKqP3S0R86GK3w8ZXptDmMqOR3iVt5q2voV584=
 20261121050422_procurement_run_lifecycle.sql h1:FGJOUKMrLUnigKLG8TQaRbW6D1pMXpQ4gDC6oi5EQuw=
 20261121121937_procurement_turn_optional_progress.sql h1:KfEvmUx+CTIoqjYashYSbG5dv9PRWOomI3JRiYNKnsI=
@@ -20,3 +20,4 @@ h1:msxbwOk96/7jcjEFe16FHc5SA0SyKZCElu/dylwr4fo=
 20261125120000_procurement_drop_invite_delivery_state.sql h1:wsFr3AcTEjR9nza4mqeJEiGJSGj5vWrhSMfidNhyEJM=
 20261127051430_procurement_category_uuid.sql h1:7btpN3NI1uzsE/d4rlYOsD5P4bQzpOR2cy5MnpcBJsU=
 20261217071356_b8_2b5a2_money_currency.sql h1:CAbBn6Cp6wHedTnjnQJiu+gqn1dkC4P2xQnJNNEl5+U=
+20261222062922_b8_6a1_request_ship_to.sql h1:rtAs7G56306og39rUild+rDt32YO+WCyBv5VYQQB448=

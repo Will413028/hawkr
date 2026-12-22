@@ -295,8 +295,8 @@ test("已記下的條件以不可互動的霧面摘要呈現，snake/camel key �
 		["packaging", "box"],
 		["budgetPerUnit", "wallet"],
 		["budget_per_unit", "wallet"],
-		["deliveryCity", "location"],
-		["delivery_city", "location"],
+		["deliveryArea", "location"],
+		["delivery_address", "location"],
 		["deliveryDate", "calendar"],
 		["delivery_date", "calendar"],
 		["exactMatchRequired", "scan"],
@@ -363,7 +363,7 @@ test("quantity 複合問題卡：單位 chip 在數字欄驗證通過前 disable
 	);
 	assert.match(
 		questionCard,
-		/import \{ questionHasUnitOptions \} from "\.\/session-logic";/,
+		/import \{[^}]*\bquestionHasUnitOptions \} from "\.\/session-logic";/,
 	);
 	assert.match(
 		questionCard,

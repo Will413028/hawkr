@@ -14,7 +14,7 @@
       }
     ],
     "missingRequired": [
-      "SLOT_KEY_DELIVERY_CITY",
+      "SLOT_KEY_DELIVERY_ADDRESS",
       "SLOT_KEY_UNIT"
     ],
     "recordedThisTurn": [

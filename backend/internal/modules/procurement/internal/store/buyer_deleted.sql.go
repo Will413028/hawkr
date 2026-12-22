@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const anonymizeBuyerAcceptances = `-- name: AnonymizeBuyerAcceptances :execrows
@@ -139,6 +140,26 @@ WHERE r.buyer_id = $1
 
 func (q *Queries) DeleteUnpublishedBuyerRequests(ctx context.Context, buyerID *int64) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteUnpublishedBuyerRequests, buyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const eraseBuyerShipTos = `-- name: EraseBuyerShipTos :execrows
+UPDATE procurement.request_ship_tos
+SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = $1::timestamptz
+WHERE erased_at IS NULL
+  AND request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = $2)
+`
+
+type EraseBuyerShipTosParams struct {
+	Now     time.Time
+	BuyerID *int64
+}
+
+func (q *Queries) EraseBuyerShipTos(ctx context.Context, arg EraseBuyerShipTosParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseBuyerShipTos, arg.Now, arg.BuyerID)
 	if err != nil {
 		return 0, err
 	}

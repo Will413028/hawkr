@@ -130,8 +130,8 @@
       "id": "serve-procurement-without-seller-module",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)",
-      "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, nil, deps.Events.Bus, deps.Logger)",
+      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)",
+      "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Buyer, nil, deps.Events.Bus, deps.Logger)",
       "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve assembles procurement without the seller module, so every publication fails the store check."
     },

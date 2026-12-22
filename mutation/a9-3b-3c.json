@@ -199,13 +199,13 @@
       "why": "The approval stops storing the candidate set, so Execute has nothing to re-check."
     },
     {
-      "id": "rfq-seller-hash-drops-delivery-city",
+      "id": "rfq-seller-hash-drops-delivery-area",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
-      "old": "DeliveryCity: p.DeliveryCity,",
-      "new": "DeliveryCity: \"\",",
+      "old": "DeliveryArea: rfqhash.DeliveryArea(p.DeliveryArea),",
+      "new": "DeliveryArea: rfqhash.DeliveryArea{},",
       "test": "internal/modules/procurement/internal/rfq ^TestAssembledSellerHashCoversEveryApprovalAndRevisionField$",
-      "why": "The seller-facing hash input drops the delivery city."
+      "why": "The seller-facing hash input drops the delivery area."
     },
     {
       "id": "rfq-seller-hash-drops-buyer-note",
@@ -229,8 +229,8 @@
       "id": "rfqhash-seller-drops-basis-unit",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/rfqhash/parts.go",
-      "old": "Range: sellerRangeV1(in.Range),",
-      "new": "Range: sellerRangeV1(SellerRange{BasisQuantity: in.Range.BasisQuantity, LowerBoundAmount: in.Range.LowerBoundAmount, UpperBoundAmount: in.Range.UpperBoundAmount}),",
+      "old": "Range: sellerRangeV2(in.Range),",
+      "new": "Range: sellerRangeV2(SellerRange{BasisQuantity: in.Range.BasisQuantity, Currency: in.Range.Currency, LowerBoundAmount: in.Range.LowerBoundAmount, UpperBoundAmount: in.Range.UpperBoundAmount}),",
       "test": "internal/modules/procurement/internal/rfqhash ^TestEverySellerFacingFieldChangesTheHash$",
       "why": "The seller-facing hash preimage drops the price basis unit."
     },
@@ -274,8 +274,8 @@
       "id": "assembly-drops-the-event-bus",
       "stack": "go-integration",
       "file": "backend/internal/app/procurement.go",
-      "old": "\treturn procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Events: bus}\n",
-      "new": "\treturn procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Events: nil}\n",
+      "old": "Addresses: addresses, Sellers: sellers, Stores: sellers, Events: bus}\n",
+      "new": "Addresses: addresses, Sellers: sellers, Stores: sellers, Events: nil}\n",
       "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
       "why": "serve procurement dependencies 未收到實際 event bus 後，typed dependency 行為測試應失敗。"
     }

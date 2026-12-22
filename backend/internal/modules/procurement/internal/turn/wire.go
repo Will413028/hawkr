@@ -20,10 +20,16 @@ type slotsJSON struct {
 	Unit               *string         `json:"unit,omitempty"`
 	Packaging          *string         `json:"packaging,omitempty"`
 	BudgetPerUnit      *moneyJSON      `json:"budgetPerUnit,omitempty"`
-	DeliveryCity       *string         `json:"deliveryCity,omitempty"`
+	DeliveryArea       *areaJSON       `json:"deliveryArea,omitempty"`
 	DeliveryDate       *dateJSON       `json:"deliveryDate,omitempty"`
 	ExactMatchRequired *bool           `json:"exactMatchRequired,omitempty"`
 	ItemResolution     *resolutionJSON `json:"itemResolution,omitempty"`
+}
+
+type areaJSON struct {
+	RegionCode         string `json:"regionCode"`
+	AdministrativeArea string `json:"administrativeArea"`
+	Locality           string `json:"locality"`
 }
 
 type moneyJSON struct {
@@ -103,7 +109,10 @@ func slotKey(k model.SlotKey) string { return slotKeyPrefix + string(k) }
 
 func slotsWire(s slots.Set) (slotsJSON, error) {
 	out := slotsJSON{
-		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, DeliveryCity: s.DeliveryCity, ExactMatchRequired: s.ExactMatchRequired,
+		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, ExactMatchRequired: s.ExactMatchRequired,
+	}
+	if s.Destination != nil {
+		out.DeliveryArea = &areaJSON{RegionCode: s.Destination.RegionCode, AdministrativeArea: s.Destination.AdministrativeArea, Locality: s.Destination.Locality}
 	}
 	if s.BudgetPerUnit != nil {
 		if s.BudgetCurrency == nil {

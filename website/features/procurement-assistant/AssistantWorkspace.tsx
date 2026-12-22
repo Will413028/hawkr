@@ -23,7 +23,7 @@ import { consumeHawkrAgentHandoff } from "./handoff";
 import ProcurementClarifyChat, {
 	ProcurementClarifyComposer,
 } from "./ProcurementClarifyChat";
-import { ASSISTANT_PROCUREMENT_PATH } from "./routes";
+import { ASSISTANT_PROCUREMENT_PATH, assistantReturnPath } from "./routes";
 import {
 	hasProcurementResults,
 	prepareTurnSubmission,
@@ -164,7 +164,13 @@ export default function AssistantWorkspace({
 		session.stage === "ready" ||
 		needsRequirementRefresh;
 	const isProcessing = session.pendingTurn || session.stage === "searching";
-	const resultsVisible = hasResults && panelOpen && !isProcessing;
+	const [changingAddress, setChangingAddress] = React.useState(false);
+	const resultsVisible =
+		hasResults && panelOpen && (!isProcessing || changingAddress);
+	const addressReturnPath = assistantReturnPath(
+		session.conversationId,
+		session.requestId,
+	);
 	const selectionPending = session.pendingSelectionCandidateIds.size > 0;
 	const candidateHeadingRef = React.useRef<HTMLHeadingElement | null>(null);
 	const panelTriggerRef = React.useRef<HTMLButtonElement | null>(null);
@@ -361,7 +367,10 @@ export default function AssistantWorkspace({
 
 	const questionNeedsUnitPick = questionHasUnitOptions(session.question);
 	const composerAnswerMode =
-		canClarify && Boolean(session.question) && !questionNeedsUnitPick;
+		canClarify &&
+		Boolean(session.question) &&
+		!questionNeedsUnitPick &&
+		session.question?.slotKey !== "delivery_address";
 
 	const latestStep = session.turnStartObserved
 		? (session.liveSteps.findLast((step) => step.status === "RUNNING") ??
@@ -607,6 +616,8 @@ export default function AssistantWorkspace({
 								: undefined
 						}
 						onPickUnit={(payload) => void session.submitAnswer(payload)}
+						onPickAddress={(payload) => void session.submitAnswer(payload)}
+						addressReturnPath={addressReturnPath}
 					/>
 
 					{needsRequirementRefresh && !isProcessing ? (
@@ -742,6 +753,23 @@ export default function AssistantWorkspace({
 						onPreviewRfqPublication={session.previewRfqPublication}
 						onExecuteRfqPublication={session.executeRfqPublication}
 						onRefreshSnapshot={session.refreshCurrentSnapshot}
+						addressChange={{
+							returnPath: addressReturnPath,
+							pending: session.pendingTurn,
+							onChange: async (addressId, addressLabel) => {
+								setChangingAddress(true);
+								try {
+									await session.submitAnswer({
+										slotKey: "delivery_address",
+										addressId,
+										addressLabel,
+										keepResults: true,
+									});
+								} finally {
+									setChangingAddress(false);
+								}
+							},
+						}}
 						rfqPriceRangeEnabled={
 							capabilities.WEB_PROCUREMENT_RFQ_PRICE_RANGE_V1
 						}

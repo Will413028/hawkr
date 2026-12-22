@@ -29,8 +29,8 @@ func TestRenderParity(t *testing.T) {
 			[]Block{b(Understood, "已收到你的訊息。")}},
 		{"ack and ask required, with facts and missing",
 			planner.Plan{Act: planner.AckAndAskRequired, Salient: []slots.Recorded{{Key: slots.Item, Value: "寶島梨"}}},
-			Args{Missing: []model.SlotKey{slots.DeliveryCity, slots.Quantity}},
-			[]Block{b(Understood, "已記錄：品項：寶島梨"), b(NextStep, "還想請你補充：配送城市、數量")}},
+			Args{Missing: []model.SlotKey{slots.DeliveryAddress, slots.Quantity}},
+			[]Block{b(Understood, "已記錄：品項：寶島梨"), b(NextStep, "還想請你補充：收件地址、數量")}},
 		{"ack and ask optional uses the question prompt",
 			planner.Plan{Act: planner.AckAndAskOptional, Question: packaging}, Args{},
 			[]Block{b(Understood, "好的，主要資訊都到齊了。"), b(NextStep, "包裝上有什麼需求嗎？")}},
@@ -38,8 +38,8 @@ func TestRenderParity(t *testing.T) {
 			planner.Plan{Act: planner.CorrectionApplied, Salient: []slots.Recorded{{Key: slots.Quantity, Value: "50"}}}, Args{},
 			[]Block{b(Understood, "已經幫你更新：數量：50")}},
 		{"input rejected",
-			planner.Plan{Act: planner.InputRejected}, Args{Rejected: []slots.Rejection{{Key: slots.DeliveryCity, Reason: slots.ReasonCityUnrecognized}}},
-			[]Block{b(Warning, "有幾個內容我沒辦法直接採用：配送城市：不是可辨識的縣市名稱"), b(NextStep, "麻煩再確認一下。")}},
+			planner.Plan{Act: planner.InputRejected}, Args{Rejected: []slots.Rejection{{Key: slots.DeliveryDate, Reason: slots.ReasonDatePast}}},
+			[]Block{b(Warning, "有幾個內容我沒辦法直接採用：到貨日期：到貨日不可早於今天"), b(NextStep, "麻煩再確認一下。")}},
 		{"request basics ready",
 			planner.Plan{Act: planner.RequestBasicsReady}, Args{},
 			[]Block{b(Understood, "好的，資料都齊了。"), b(NextStep, "需求已齊，可以開始找候選。")}},
@@ -96,8 +96,8 @@ func TestRenderEnglishIsNotChinese(t *testing.T) {
 }
 
 func TestTextFallbackJoinsWithSpace(t *testing.T) {
-	got := TextFallback([]Block{b(Understood, "已收到你的需求。"), b(NextStep, "還想請你補充：配送城市。")})
-	if got != "已收到你的需求。 還想請你補充：配送城市。" {
+	got := TextFallback([]Block{b(Understood, "已收到你的需求。"), b(NextStep, "還想請你補充：收件地址。")})
+	if got != "已收到你的需求。 還想請你補充：收件地址。" {
 		t.Errorf("got %q", got)
 	}
 	if TextFallback(nil) != "" {
@@ -112,7 +112,6 @@ func TestRejectionReasonsInZhTW(t *testing.T) {
 		slots.ReasonQuantityRange:    "數量需介於 1 與 1000000 之間",
 		slots.ReasonBudgetRange:      "單價預算需介於 1 與 10000000 元之間",
 		slots.ReasonUnitNotAllowed:   "單位不在允許清單內：公斤、台斤、公克",
-		slots.ReasonCityUnrecognized: "不是可辨識的縣市名稱",
 		slots.ReasonDateFormat:       "日期格式需為 YYYY-MM-DD",
 		slots.ReasonDateMissingYear:  "缺少西元年份，請補上年份（例如 2026-08-20）",
 		slots.ReasonDatePast:         "到貨日不可早於今天",
@@ -126,7 +125,7 @@ func TestRejectionReasonsInZhTW(t *testing.T) {
 	}
 	for _, r := range []slots.Reason{
 		slots.ReasonEmpty, slots.ReasonTruncated, slots.ReasonQuantityRange, slots.ReasonBudgetRange, slots.ReasonUnitNotAllowed,
-		slots.ReasonCityUnrecognized, slots.ReasonDateFormat, slots.ReasonDateMissingYear, slots.ReasonDatePast, slots.ReasonDateTooFar,
+		slots.ReasonDateFormat, slots.ReasonDateMissingYear, slots.ReasonDatePast, slots.ReasonDateTooFar,
 		slots.ReasonResolutionNoItem, slots.ReasonResolutionNoLabel, slots.ReasonResolutionUnknownKind,
 	} {
 		for _, l := range []uitext.Locale{zh, en} {
@@ -140,7 +139,7 @@ func TestRejectionReasonsInZhTW(t *testing.T) {
 func TestSlotLabelsInZhTW(t *testing.T) {
 	want := map[model.SlotKey]string{
 		slots.Item: "品項", slots.ItemResolution: "品項分類", slots.Quantity: "數量", slots.Unit: "單位", slots.Packaging: "包裝",
-		slots.BudgetPerUnit: "單價預算", slots.DeliveryCity: "配送城市", slots.DeliveryDate: "到貨日期", slots.ExactMatchRequired: "是否需完全相符",
+		slots.BudgetPerUnit: "單價預算", slots.DeliveryAddress: "收件地址", slots.DeliveryDate: "到貨日期", slots.ExactMatchRequired: "是否需完全相符",
 	}
 	for k, w := range want {
 		if got := SlotLabel(zh, k); got != w {
@@ -166,7 +165,7 @@ func TestRecordedValueRendersBooleans(t *testing.T) {
 
 func TestQuestionTextParity(t *testing.T) {
 	prompts := map[model.SlotKey]string{
-		slots.Item: "這次想採購什麼品項？", slots.DeliveryCity: "要送到哪個城市呢？", slots.Packaging: "包裝上有什麼需求嗎？",
+		slots.Item: "這次想採購什麼品項？", slots.DeliveryAddress: "要送到哪裡呢？請從地址簿選一個收件地址", slots.Packaging: "包裝上有什麼需求嗎？",
 		slots.BudgetPerUnit: "單價預算大概抓多少？", slots.DeliveryDate: "希望什麼時候送達？",
 	}
 	for k, w := range prompts {
@@ -189,9 +188,9 @@ func TestQuestionTextParity(t *testing.T) {
 	if followUp.Prompt != "這批貨要用什麼單位計算？" {
 		t.Errorf("unit follow-up prompt = %q", followUp.Prompt)
 	}
-	city := Question(zh, planner.BuildFor(slots.DeliveryCity, slots.Set{}))
-	if len(city.Options) != 6 || city.Options[0].ID != "city-taipei" || city.Options[0].Label != "臺北市" {
-		t.Errorf("city options = %+v", city.Options)
+	address := Question(zh, planner.BuildFor(slots.DeliveryAddress, slots.Set{}))
+	if len(address.Options) != 0 || address.AllowFreeText || address.CanSkip {
+		t.Errorf("address question = %+v", address)
 	}
 
 	choices := Question(zh, planner.BuildItemDisambiguation([]planner.ItemCandidate{{CategoryID: categoryID(18), Label: "有機小白菜"}}))
@@ -220,7 +219,7 @@ func TestAdjustedValueWarnsInsideTheNormalAct(t *testing.T) {
 		t.Errorf("got %v\nwant %v", got, want)
 	}
 	rejected := planner.Plan{Act: planner.InputRejected, Adjusted: plan.Adjusted}
-	args := Args{Rejected: []slots.Rejection{{Key: slots.Item, Reason: slots.ReasonTruncated}, {Key: slots.Unit, Reason: slots.ReasonCityUnrecognized}}}
+	args := Args{Rejected: []slots.Rejection{{Key: slots.Item, Reason: slots.ReasonTruncated}, {Key: slots.Unit, Reason: slots.ReasonUnitNotAllowed}}}
 	blocks := Render(zh, rejected, args)
 	if strings.Contains(blocks[0].Text, "截斷") {
 		t.Errorf("the rejection list must not repeat the adjustment: %q", blocks[0].Text)
@@ -234,12 +233,12 @@ func TestCorrectionCarriesTheNextStep(t *testing.T) {
 	if len(got) != 2 || got[1].Kind != NextStep || got[1].Text != "找到幾個相符的品項，麻煩選一下你要的是哪一個：" {
 		t.Errorf("disambiguation: %v", got)
 	}
-	got = Render(zh, planner.Plan{Act: planner.CorrectionApplied, Salient: salient, Question: disamb}, Args{Missing: []model.SlotKey{slots.DeliveryCity, slots.Unit}})
+	got = Render(zh, planner.Plan{Act: planner.CorrectionApplied, Salient: salient, Question: disamb}, Args{Missing: []model.SlotKey{slots.DeliveryAddress, slots.Unit}})
 	if len(got) != 2 || got[1].Kind != NextStep || got[1].Text != "找到幾個相符的品項，麻煩選一下你要的是哪一個：" {
 		t.Errorf("disambiguation outranks missing required fields: %v", got)
 	}
-	got = Render(zh, planner.Plan{Act: planner.CorrectionApplied, Salient: salient}, Args{Missing: []model.SlotKey{slots.DeliveryCity, slots.Unit}})
-	if len(got) != 2 || got[1].Kind != NextStep || got[1].Text != "還想請你補充：配送城市、單位" {
+	got = Render(zh, planner.Plan{Act: planner.CorrectionApplied, Salient: salient}, Args{Missing: []model.SlotKey{slots.DeliveryAddress, slots.Unit}})
+	if len(got) != 2 || got[1].Kind != NextStep || got[1].Text != "還想請你補充：收件地址、單位" {
 		t.Errorf("missing required: %v", got)
 	}
 	got = Render(zh, planner.Plan{Act: planner.CorrectionApplied, Salient: salient}, Args{})
@@ -250,9 +249,9 @@ func TestCorrectionCarriesTheNextStep(t *testing.T) {
 
 func TestRejectedAndCorrectionRepliesEndWithThePendingQuestion(t *testing.T) {
 	disamb := planner.BuildItemDisambiguation([]planner.ItemCandidate{{CategoryID: categoryID(1), Label: "蘋果"}})
-	rej := Args{Rejected: []slots.Rejection{{Key: slots.DeliveryCity, Reason: slots.ReasonCityUnrecognized}}}
+	rej := Args{Rejected: []slots.Rejection{{Key: slots.DeliveryDate, Reason: slots.ReasonDatePast}}}
 	got := Render(zh, planner.Plan{Act: planner.InputRejected, Question: disamb}, rej)
-	want := []Block{b(Warning, "有幾個內容我沒辦法直接採用：配送城市：不是可辨識的縣市名稱"), b(NextStep, "找到幾個相符的品項，麻煩選一下你要的是哪一個：")}
+	want := []Block{b(Warning, "有幾個內容我沒辦法直接採用：到貨日期：到貨日不可早於今天"), b(NextStep, "找到幾個相符的品項，麻煩選一下你要的是哪一個：")}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("rejected + disambiguation:\n got %v\nwant %v", got, want)
 	}

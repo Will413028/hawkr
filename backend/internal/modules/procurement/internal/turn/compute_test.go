@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -66,10 +67,18 @@ func (f *fakeResolver) Resolve(_ context.Context, term string) (resolver.Resolut
 func sp(s string) *string { return &s }
 func ip(i int64) *int64   { return &i }
 
+func dest(town string) *slots.Destination {
+	t, ok := twaddr.TownByCode(town)
+	if !ok {
+		panic("unknown town " + town)
+	}
+	return &slots.Destination{RegionCode: "TW", AdministrativeArea: t.CountyCode, Locality: t.Code, ShipToID: catID(900)}
+}
+
 func resolved() slots.Set {
 	return slots.Set{
 		Item: sp("蘋果"), Resolution: &slots.Resolution{Kind: slots.CategoryConfirmed, CategoryID: catID(5), Label: "蘋果"},
-		Unit: sp("KG"), DeliveryCity: sp("臺北市"),
+		Unit: sp("KG"), Destination: dest("63000020"),
 	}
 }
 
@@ -111,7 +120,7 @@ func decideOK(t *testing.T, rs Resolver, prior priorState, patch slots.Patch) de
 
 func TestSingleMatchConfirmsTheCategoryWithItsID(t *testing.T) {
 	rs := &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{match(18, "小白菜", "葉菜 > 小白菜")}}}
-	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("小白菜"), Unit: sp("kg"), DeliveryCity: sp("台北")})
+	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("小白菜"), Unit: sp("kg"), Destination: dest("63000020")})
 	r := d.next.Resolution
 	if r == nil || r.Kind != slots.CategoryConfirmed || r.CategoryID != catID(18) || r.Label != "小白菜" {
 		t.Fatalf("resolution = %+v", r)
@@ -134,7 +143,7 @@ func TestAmbiguousItemPausesWithAOneLevelCardCappedAtFive(t *testing.T) {
 		ms = append(ms, match(i, "品項", "大類 > 品項"))
 	}
 	rs := &fakeResolver{res: resolver.Resolution{Matches: ms}}
-	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("品項"), Unit: sp("KG"), DeliveryCity: sp("臺北市")})
+	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("品項"), Unit: sp("KG"), Destination: dest("63000020")})
 	if d.interrupt == nil {
 		t.Fatal("多個命中要中斷等買家選")
 	}
@@ -242,7 +251,7 @@ func TestMatchingRegressesOnlyWhenASearchFieldChanges(t *testing.T) {
 		}, statusRequirementReady},
 		{"數量", func(s *slots.Set) { v := int32(11); s.Quantity = &v }, statusMatching},
 		{"單位", func(s *slots.Set) { s.Unit = sp("CATTY") }, statusMatching},
-		{"縣市", func(s *slots.Set) { s.DeliveryCity = sp("高雄市") }, statusMatching},
+		{"地址", func(s *slots.Set) { s.Destination = dest("64000080") }, statusMatching},
 		{"交期", func(s *slots.Set) { d := d0.AddDate(0, 0, 1); s.DeliveryDate = &d }, statusMatching},
 	}
 	for _, c := range cases {
@@ -274,9 +283,9 @@ func TestAutoTitle(t *testing.T) {
 		in   slots.Set
 		want string
 	}{
-		"品項加縣市":      {slots.Set{Item: sp("小白菜"), DeliveryCity: sp("桃園市")}, "小白菜｜桃園市"},
+		"品項加地址":      {slots.Set{Item: sp("小白菜"), Destination: dest("63000020")}, "小白菜｜臺北市信義區"},
 		"只有品項":       {slots.Set{Item: sp("小白菜")}, "小白菜"},
-		"品項未知留空":     {slots.Set{DeliveryCity: sp("桃園市")}, ""},
+		"品項未知留空":     {slots.Set{Destination: dest("63000020")}, ""},
 		"截斷 40 rune": {slots.Set{Item: &long}, strings.Repeat("菜", 40)},
 	} {
 		if got := autoTitle(c.in); got != c.want {
@@ -291,12 +300,12 @@ func TestRevisionMapperKeepsEveryFieldAndTheCategoryID(t *testing.T) {
 	exact := false
 	in := slots.Set{
 		Item: sp("蘋果"), Resolution: &slots.Resolution{Kind: slots.CategoryConfirmed, CategoryID: catID(5), Label: "蘋果"}, Quantity: &q, Unit: sp("KG"),
-		Packaging: sp("箱"), BudgetPerUnit: ip(30), BudgetCurrency: sp("TWD"), DeliveryCity: sp("臺北市"), DeliveryDate: &d, ExactMatchRequired: &exact,
+		Packaging: sp("箱"), BudgetPerUnit: ip(30), BudgetCurrency: sp("TWD"), Destination: dest("63000020"), DeliveryDate: &d, ExactMatchRequired: &exact,
 	}
 	p := revisionParams(in, store.InsertRevisionParams{})
 	rev := store.ProcurementRequestRevision{
 		Item: p.Item, ItemResolutionKind: p.ItemResolutionKind, ItemResolutionLabel: p.ItemResolutionLabel, ItemResolutionCategoryID: p.ItemResolutionCategoryID,
-		Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, BudgetPerUnit: p.BudgetPerUnit, Currency: p.Currency, DeliveryCity: p.DeliveryCity,
+		Quantity: p.Quantity, Unit: p.Unit, Packaging: p.Packaging, BudgetPerUnit: p.BudgetPerUnit, Currency: p.Currency, RegionCode: p.RegionCode, AdministrativeArea: p.AdministrativeArea, Locality: p.Locality, ShipToID: p.ShipToID,
 		DeliveryDate: p.DeliveryDate, ExactMatchRequired: p.ExactMatchRequired,
 	}
 	if out := setFromRevision(rev); !sameContent(out, in) {
@@ -429,12 +438,12 @@ func TestTruncatedLabelIsAnAdjustmentNotARejection(t *testing.T) {
 
 func TestNotReadyWhileTheItemHasNoResolution(t *testing.T) {
 	rs := &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{match(1, "蘋果", "水果 > 蘋果"), match(2, "蘋果乾", "加工品 > 蘋果乾")}}}
-	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("蘋果"), Unit: sp("KG"), DeliveryCity: sp("臺北市")})
+	d := decideOK(t, rs, priorState{requestOf: statusClarifying}, slots.Patch{Item: sp("蘋果"), Unit: sp("KG"), Destination: dest("63000020")})
 	if len(d.missing) != 0 || d.next.Resolution != nil || d.status != statusClarifying {
 		t.Errorf("missing = %v, resolution = %+v, status = %q：必填齊全但品項未解析，不能進 REQUIREMENT_READY", d.missing, d.next.Resolution, d.status)
 	}
 	if got := decideOK(t, &fakeResolver{res: resolver.Resolution{Matches: []resolver.Match{match(1, "蘋果", "")}}}, priorState{requestOf: statusClarifying},
-		slots.Patch{Item: sp("蘋果"), Unit: sp("KG"), DeliveryCity: sp("臺北市")}); got.status != statusRequirementReady {
+		slots.Patch{Item: sp("蘋果"), Unit: sp("KG"), Destination: dest("63000020")}); got.status != statusRequirementReady {
 		t.Errorf("已解析且必填齊全 status = %q", got.status)
 	}
 }

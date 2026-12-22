@@ -78,8 +78,15 @@ func (f *fixture) insertRevision(no int32, parent *uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	owner := f.buyer
+	shipTo := uuid.NewV7()
+	if n, err := store.New(f.d.Conn(ctx)).InsertShipTo(ctx, store.InsertShipToParams{
+		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號",
+		Now: start, RequestID: f.request, BuyerID: &owner,
+	}); err != nil || n != 1 {
+		f.t.Fatalf("InsertShipTo n=%d err=%v", n, err)
+	}
 	p := store.InsertRevisionParams{
-		ID: f.revision, RevisionNo: no, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), DeliveryCity: ptr("台北市"),
+		ID: f.revision, RevisionNo: no, ParentRevisionID: parent, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo,
 		Now: start, RequestID: f.request, BuyerID: &owner,
 	}
 	if n, err := store.New(f.d.Conn(ctx)).InsertRevision(ctx, p); err != nil || n != 1 {

@@ -16,6 +16,7 @@ import { cleanup } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import { ViewTransitions } from "@/components/shared/view-transitions";
 import Button from "@/components/ui/Button";
 import {
@@ -38,7 +39,6 @@ import "@/styles/features/cart.css";
 import "@/styles/components/sheet.css";
 import { minorUnits } from "@/lib/money/minor-units";
 import { twd } from "@/tests/helpers/money";
-import { AddressPickerSheet } from "./AddressPickerSheet";
 import { AddressTargetRow } from "./AddressTargetRow";
 import { CartPageHeader } from "./CartPageHeader";
 import { CartProductTile } from "./CartProductTile";
@@ -472,6 +472,7 @@ function AddressPreview() {
 				open={open}
 				addresses={addresses}
 				selectedId={selectedAddress}
+				returnPath="/cart"
 				onSelect={setSelectedAddress}
 				onClose={() => setOpen(false)}
 			/>

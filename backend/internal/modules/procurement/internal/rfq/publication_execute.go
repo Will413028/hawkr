@@ -79,7 +79,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		}
 		pub := store.InsertPublicationParams{
 			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: in.RequestID, RequestRevisionID: rev.ID, ApprovalID: claimed.ID, ApprovalVersion: in.ApprovalVersion,
-			SchemaVersion: rfqhash.SchemaV1, ClientRequestID: in.ClientRequestID, Now: now,
+			SchemaVersion: rfqhash.SchemaV2, ClientRequestID: in.ClientRequestID, Now: now,
 		}
 		n, err := q.InsertPublication(ctx, pub)
 		if err != nil {

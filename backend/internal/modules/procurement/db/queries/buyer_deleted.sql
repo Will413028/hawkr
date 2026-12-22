@@ -30,6 +30,12 @@ UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE buyer_id = @buyer_
 -- name: AnonymizeBuyerAcceptances :execrows
 UPDATE procurement.buyer_quote_acceptances SET buyer_id = NULL WHERE buyer_id = @buyer_id;
 
+-- name: EraseBuyerShipTos :execrows
+UPDATE procurement.request_ship_tos
+SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, erased_at = @now::timestamptz
+WHERE erased_at IS NULL
+  AND request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = @buyer_id);
+
 -- name: AnonymizeBuyerRequests :execrows
 UPDATE procurement.requests SET buyer_id = NULL WHERE buyer_id = @buyer_id;
 

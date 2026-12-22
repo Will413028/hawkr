@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+	type MockBuyerAddress,
+	mockBuyerAddresses,
 	seedStoredActiveRole,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
@@ -20,15 +22,21 @@ const REASONING_SENTINEL =
 	"SENTINEL-RAW-COT-品項已知，城市未知且為必填，優先詢問。";
 
 const REQUEST_ID = "1234567890123456788";
-const CONVERSATION_ID = "9876543210987654321";
+const CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02";
 
 const SLOT = {
 	item: "SLOT_KEY_ITEM",
 	quantity: "SLOT_KEY_QUANTITY",
 	unit: "SLOT_KEY_UNIT",
 	packaging: "SLOT_KEY_PACKAGING",
-	city: "SLOT_KEY_DELIVERY_CITY",
+	address: "SLOT_KEY_DELIVERY_ADDRESS",
 } as const;
+
+const TAOYUAN = {
+	regionCode: "TW",
+	administrativeArea: "68000",
+	locality: "68000010",
+};
 
 type Wire = Record<string, unknown>;
 
@@ -135,6 +143,172 @@ async function mockClarifyFlow(
 
 const HANDOFF_ITEM_ONLY = { slots: { item: "水果禮盒" } } as const;
 
+const ADDRESS_TURN = {
+	slots: { item: "水果禮盒" },
+	missingRequired: [SLOT.address],
+	reply: "要送到哪裡呢？",
+	question: {
+		slotKey: SLOT.address,
+		prompt: "要送到哪裡呢？",
+		allowFreeText: false,
+		canSkip: false,
+	},
+};
+
+async function askForAddress(page: Page) {
+	await page.addInitScript(() => {
+		sessionStorage.setItem("hawkr:initial-loader-seen", "1");
+	});
+	const response = await gotoStreamed(page, PROCUREMENT_PATH);
+	expect(response?.status()).toBeLessThan(400);
+	await page.locator("#procurement-clarify-input").fill("我要訂水果禮盒");
+	await page.getByRole("button", { name: "送出" }).click();
+	const card = page.getByTestId("clarify-question-card");
+	await expect(card).toBeVisible();
+	await expect(card.getByRole("textbox")).toHaveCount(0);
+	await expect(card.getByRole("button", { name: "跳過" })).toHaveCount(0);
+	await card.getByRole("button", { name: "選擇收件地址" }).click();
+}
+
+test.describe("procurement assistant — 收件地址只能從地址簿選", {
+	tag: ["@ui"],
+}, () => {
+	test.skip(
+		({ browserName }) => browserName !== "chromium",
+		"single representative browser is enough for this mocked-gateway flow",
+	);
+
+	test("選定地址後以 addressId 回答，不帶 freeText", async ({
+		page,
+		baseURL,
+	}) => {
+		test.setTimeout(30_000);
+		await setupShell(page, baseURL ?? "http://localhost:3000");
+		await mockBuyerAddresses(page, [
+			{
+				id: "7",
+				receiverName: "王小明",
+				receiverPhone: "0912345678",
+				locality: "68000010",
+				addressLine: "中正路 1 號",
+				defaultAddress: true,
+			},
+		]);
+		const flow = await mockClarifyFlow(page, {
+			turn: () => ADDRESS_TURN,
+			answer: () => ({
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
+				reply: "收件地區記下了。",
+			}),
+		});
+
+		await askForAddress(page);
+		await page
+			.getByRole("dialog", { name: "選擇收件地址" })
+			.getByRole("button", { name: /王小明/ })
+			.click();
+
+		await expect(
+			page.getByText("收件地區記下了。", { exact: true }),
+		).toBeVisible({ timeout: 10_000 });
+		expect(flow.answerRequests).toHaveLength(1);
+		expect(flow.answerRequests[0]).toMatchObject({
+			slotKey: SLOT.address,
+			addressId: "7",
+		});
+		expect(flow.answerRequests[0]).not.toHaveProperty("freeText");
+		expect(flow.answerRequests[0]).not.toHaveProperty("optionId");
+	});
+
+	test("沒有地址時新增地址後回到同一個對話，問題卡仍在且可選新地址", async ({
+		page,
+		baseURL,
+	}) => {
+		test.setTimeout(60_000);
+		await setupShell(page, baseURL ?? "http://localhost:3000");
+		const flow = await mockClarifyFlow(page, {
+			turn: () => ADDRESS_TURN,
+			answer: () => ({
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
+				reply: "收件地區記下了。",
+			}),
+		});
+		await mockProcurementUnary(page, "GetConversationMessages", () => ({
+			conversationId: CONVERSATION_ID,
+			requestId: REQUEST_ID,
+			status: "REQUEST_STATUS_CLARIFYING",
+			title: "水果禮盒",
+			messages: [],
+		}));
+		await mockProcurementUnary(page, "GetSnapshot", () => ({
+			requestId: REQUEST_ID,
+			revisionId: revisionOf(1),
+			status: "REQUEST_STATUS_CLARIFYING",
+			slots: ADDRESS_TURN.slots,
+			missingRequired: ADDRESS_TURN.missingRequired,
+			runs: [],
+			activeRunId: "",
+			pendingQuestion: ADDRESS_TURN.question,
+		}));
+
+		const addresses: MockBuyerAddress[] = [];
+		await mockBuyerAddresses(page, addresses);
+		await page.route(
+			/\/api\/connect\/hawkr\.buyer\.v1alpha1\.BuyerAppService\/CreateAddress/,
+			(route) => {
+				addresses.push({
+					id: "8",
+					receiverName: "王小明",
+					receiverPhone: "0912345678",
+					locality: "68000010",
+					addressLine: "中正路 1 號",
+					defaultAddress: true,
+				});
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: JSON.stringify({ address: { id: "8", etag: "etag-8" } }),
+				});
+			},
+		);
+
+		await askForAddress(page);
+		const add = page
+			.getByRole("dialog", { name: "選擇收件地址" })
+			.getByRole("link", { name: "新增收件地址" });
+		await expect(add).toHaveAttribute(
+			"href",
+			`/account/addresses/new?redirect=/account/messages/assistant/${CONVERSATION_ID}`,
+		);
+		await add.click();
+
+		await page.getByLabel("收件人姓名").fill("王小明");
+		await page.getByLabel("聯絡電話").fill("0912345678");
+		await page.getByRole("button", { name: /^縣市/ }).click();
+		await page.getByRole("option", { name: "桃園市" }).click();
+		await page.getByRole("button", { name: /^鄉鎮市區/ }).click();
+		await page.getByRole("option", { name: "桃園區" }).click();
+		await page.getByLabel("詳細地址").fill("中正路 1 號");
+		await page.getByRole("button", { name: "儲存地址" }).click();
+
+		await expect(page).toHaveURL(
+			new RegExp(`/account/messages/assistant/${CONVERSATION_ID}$`),
+		);
+		const card = page.getByTestId("clarify-question-card");
+		await expect(card).toBeVisible({ timeout: 10_000 });
+		await card.getByRole("button", { name: "選擇收件地址" }).click();
+		await page
+			.getByRole("dialog", { name: "選擇收件地址" })
+			.getByRole("button", { name: /王小明/ })
+			.click();
+		await expect.poll(() => flow.answerRequests.length).toBe(1);
+		expect(flow.answerRequests[0]).toMatchObject({
+			slotKey: SLOT.address,
+			addressId: "8",
+		});
+	});
+});
+
 test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 	tag: ["@ui"],
 }, () => {
@@ -154,8 +328,8 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		await mockClarifyFlow(page, {
 			turn: () => ({
 				slots: { item: "水果禮盒" },
-				missingRequired: [SLOT.city],
-				reply: "好的，記下水果禮盒了。方便告訴我要送到哪個城市嗎？",
+				missingRequired: [SLOT.address],
+				reply: "好的，記下水果禮盒了。方便告訴我要送到哪裡嗎？",
 				steps: [
 					{
 						code: "UNDERSTAND_INPUT",
@@ -174,17 +348,17 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 					{ key: SLOT.item, label: "品項", value: "水果禮盒" },
 				],
 				question: {
-					slotKey: SLOT.city,
-					prompt: "要送到哪個城市呢？",
+					slotKey: SLOT.packaging,
+					prompt: "要怎麼包裝呢？",
 					options: [
-						{ optionId: "city-taoyuan", label: "桃園市" },
-						{ optionId: "city-taipei", label: "台北市" },
+						{ optionId: "pack-box", label: "紙箱" },
+						{ optionId: "pack-basket", label: "籃裝" },
 					],
 					allowFreeText: true,
 				},
 			}),
 			answer: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，那我先幫您找桃園能送水果禮盒的賣家，馬上開始搜尋！",
 				steps: [
 					{
@@ -201,7 +375,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 					},
 				],
 				recordedThisTurn: [
-					{ key: SLOT.city, label: "配送城市", value: "桃園市" },
+					{ key: SLOT.address, label: "配送地區", value: "桃園市桃園區" },
 				],
 			}),
 		});
@@ -226,7 +400,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 			.first();
 		await expect(buyerBubble.getByText("你", { exact: true })).toHaveCount(0);
 		await expect(
-			page.getByText("好的，記下水果禮盒了。方便告訴我要送到哪個城市嗎？", {
+			page.getByText("好的，記下水果禮盒了。方便告訴我要送到哪裡嗎？", {
 				exact: true,
 			}),
 		).toBeVisible({ timeout: 10_000 });
@@ -261,11 +435,11 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		const questionCard = page.getByTestId("clarify-question-card");
 		await expect(questionCard).toBeVisible();
 		await expect(
-			questionCard.getByRole("button", { name: "台北市" }),
+			questionCard.getByRole("button", { name: "籃裝" }),
 		).toBeVisible();
-		const taipeiOption = questionCard.getByRole("button", { name: "台北市" });
-		await taipeiOption.hover();
-		const optionMark = taipeiOption.locator(
+		const basketOption = questionCard.getByRole("button", { name: "籃裝" });
+		await basketOption.hover();
+		const optionMark = basketOption.locator(
 			".hawkr-agent-question-card__option-mark",
 		);
 		const checkMark = optionMark.locator('[data-icon-name="check"]');
@@ -276,31 +450,38 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 			questionCard.getByRole("button", { name: "跳過" }),
 		).toHaveCount(0);
 		await questionCard.getByRole("button", { name: "其他…" }).click();
-		const customCity = questionCard.getByRole("textbox", {
-			name: "要送到哪個城市呢？的答案",
+		const customAnswer = questionCard.getByRole("textbox", {
+			name: "要怎麼包裝呢？的答案",
 		});
-		await expect(customCity).toBeVisible();
-		await expect(customCity).toHaveAttribute("placeholder", "例如：新竹市");
+		await expect(customAnswer).toBeVisible();
+		await expect(customAnswer).toHaveAttribute(
+			"placeholder",
+			"例如：每箱 10 公斤",
+		);
 
 		await expect(page.getByText("需求快照")).toHaveCount(0);
 		await expect(page.locator(".assistant-snapshot")).toHaveCount(0);
 
-		await questionCard.getByRole("button", { name: "桃園市" }).click();
+		await questionCard.getByRole("button", { name: "紙箱" }).click();
 		await expect(
 			page.getByText(
 				"好的，那我先幫您找桃園能送水果禮盒的賣家，馬上開始搜尋！",
 				{ exact: true },
 			),
 		).toBeVisible({ timeout: 10_000 });
-		const cityFact = recordedFacts.locator('[data-slot-key="delivery_city"]');
-		await expect(cityFact.getByText("配送城市：桃園市")).toBeVisible();
-		await expect(cityFact.locator('[data-icon-name="location"]')).toBeVisible();
+		const addressFact = recordedFacts.locator(
+			'[data-slot-key="delivery_address"]',
+		);
+		await expect(addressFact.getByText("配送地區：桃園市桃園區")).toBeVisible();
+		await expect(
+			addressFact.locator('[data-icon-name="location"]'),
+		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "交給 Hawkr Agent 搜尋" }),
 		).toBeVisible();
 		await expect(page.getByText("必要條件都補齊了")).toHaveCount(0);
 		await expect(page).toHaveURL(
-			/\/account\/messages\/assistant\/9876543210987654321$/,
+			/\/account\/messages\/assistant\/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02$/,
 		);
 
 		if (isMobile) {
@@ -339,7 +520,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		const flow = await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply:
 					"好的，那我先幫您找桃園能送水果禮盒的賣家！方便說一下大概數量嗎？",
 				steps: [
@@ -351,7 +532,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 					},
 				],
 				recordedThisTurn: [
-					{ key: SLOT.city, label: "配送城市", value: "桃園市" },
+					{ key: SLOT.address, label: "配送地區", value: "桃園市桃園區" },
 				],
 				question: {
 					slotKey: SLOT.quantity,
@@ -361,7 +542,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 				},
 			}),
 			answer: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市", quantity: 30 },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN, quantity: 30 },
 				reply: "收到，數量先記為 30。",
 				recordedThisTurn: [{ key: SLOT.quantity, label: "數量", value: "30" }],
 			}),
@@ -416,11 +597,11 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		const flow = await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply:
 					"好的，那我先幫您找桃園能送水果禮盒的賣家！方便說一下大概數量嗎？",
 				recordedThisTurn: [
-					{ key: SLOT.city, label: "配送城市", value: "桃園市" },
+					{ key: SLOT.address, label: "配送地區", value: "桃園市桃園區" },
 				],
 				question: {
 					slotKey: SLOT.packaging,
@@ -431,7 +612,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 				},
 			}),
 			answer: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "了解，那我先不記包裝，其他資訊都齊了。",
 			}),
 		});
@@ -476,7 +657,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，方便說一下大概數量嗎？",
 				question: {
 					slotKey: SLOT.quantity,
@@ -515,7 +696,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		const flow = await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，方便說一下大概數量嗎？",
 				question: {
 					slotKey: SLOT.quantity,
@@ -531,7 +712,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 			answer: () => ({
 				slots: {
 					item: "水果禮盒",
-					deliveryCity: "桃園市",
+					deliveryArea: TAOYUAN,
 					quantity: 50,
 					unit: "箱",
 				},
@@ -597,7 +778,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		const flow = await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市", quantity: 50 },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN, quantity: 50 },
 				reply: "50 先記下了，這批貨要用什麼單位計算？",
 				recordedThisTurn: [{ key: SLOT.quantity, label: "數量", value: "50" }],
 				question: {
@@ -614,7 +795,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 			answer: () => ({
 				slots: {
 					item: "水果禮盒",
-					deliveryCity: "桃園市",
+					deliveryArea: TAOYUAN,
 					quantity: 50,
 					unit: "箱",
 				},
@@ -677,7 +858,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 					? {
 							slots: {
 								item: "水果禮盒",
-								deliveryCity: "桃園市",
+								deliveryArea: TAOYUAN,
 								quantity: 50,
 								unit: "箱",
 							},
@@ -688,7 +869,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 							],
 						}
 					: {
-							slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+							slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 							reply: "好的，方便說一下大概數量嗎？",
 							question: {
 								slotKey: SLOT.quantity,
@@ -732,7 +913,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，方便說一下大概數量嗎？",
 				question: {
 					slotKey: SLOT.quantity,
@@ -771,20 +952,20 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		await mockClarifyFlow(page, {
 			turn: () => ({
 				slots: { item: "水果禮盒" },
-				missingRequired: [SLOT.city],
-				reply: "要送到哪個城市呢？",
+				missingRequired: [SLOT.packaging],
+				reply: "要怎麼包裝呢？",
 				question: {
-					slotKey: SLOT.city,
-					prompt: "要送到哪個城市呢？",
-					options: [{ optionId: "city-taoyuan", label: "桃園市" }],
+					slotKey: SLOT.packaging,
+					prompt: "要怎麼包裝呢？",
+					options: [{ optionId: "pack-box", label: "紙箱" }],
 					allowFreeText: true,
 				},
 			}),
 			answer: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市", quantity: 50 },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN, quantity: 50 },
 				reply: "50 先記下了，這批貨要用什麼單位計算？",
 				recordedThisTurn: [
-					{ key: SLOT.city, label: "配送城市", value: "桃園市" },
+					{ key: SLOT.address, label: "配送地區", value: "桃園市桃園區" },
 				],
 				question: {
 					slotKey: SLOT.quantity,
@@ -809,9 +990,9 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		await textarea.fill("我要訂水果禮盒");
 		await page.getByRole("button", { name: "送出" }).click();
 
-		const cityQuestionCard = page.getByTestId("clarify-question-card");
-		await expect(cityQuestionCard).toBeVisible();
-		await cityQuestionCard.getByRole("button", { name: "桃園市" }).click();
+		const packagingQuestionCard = page.getByTestId("clarify-question-card");
+		await expect(packagingQuestionCard).toBeVisible();
+		await packagingQuestionCard.getByRole("button", { name: "紙箱" }).click();
 
 		const unitQuestionCard = page.getByTestId("clarify-question-card");
 		await expect(unitQuestionCard).toHaveAttribute(
@@ -832,7 +1013,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，方便說一下大概數量嗎？",
 				question: {
 					slotKey: SLOT.quantity,
@@ -878,7 +1059,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		const flow = await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，方便說一下大概數量嗎？",
 				question: {
 					slotKey: SLOT.quantity,
@@ -895,7 +1076,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 			answer: () => ({
 				slots: {
 					item: "水果禮盒",
-					deliveryCity: "桃園市",
+					deliveryArea: TAOYUAN,
 					quantity: 50,
 					unit: "台斤",
 				},
@@ -947,7 +1128,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		await mockClarifyFlow(page, {
 			turn: () => ({
-				slots: { item: "水果禮盒", deliveryCity: "桃園市" },
+				slots: { item: "水果禮盒", deliveryArea: TAOYUAN },
 				reply: "好的，方便說一下大概數量嗎？",
 				question: {
 					slotKey: SLOT.quantity,
@@ -1051,8 +1232,8 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		await mockClarifyFlow(page, {
 			turn: () => ({
 				slots: { item: "水果禮盒" },
-				missingRequired: [SLOT.city],
-				reply: "好的，記下水果禮盒了。方便告訴我要送到哪個城市嗎？",
+				missingRequired: [SLOT.address],
+				reply: "好的，記下水果禮盒了。方便告訴我要送到哪裡嗎？",
 			}),
 		});
 		await page.addInitScript(() => {
@@ -1064,12 +1245,12 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		await textarea.fill("我要訂水果禮盒");
 		await page.getByRole("button", { name: "送出" }).click();
 		await expect(
-			page.getByText("好的，記下水果禮盒了。方便告訴我要送到哪個城市嗎？", {
+			page.getByText("好的，記下水果禮盒了。方便告訴我要送到哪裡嗎？", {
 				exact: true,
 			}),
 		).toBeVisible({ timeout: 10_000 });
 		await expect(page).toHaveURL(
-			/\/account\/messages\/assistant\/9876543210987654321$/,
+			/\/account\/messages\/assistant\/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02$/,
 		);
 
 		await page.getByRole("button", { name: "開新對話" }).click();
@@ -1184,7 +1365,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		await mockProcurementUnary(page, "SubmitTurn", () => ({
 			requestId: "1234567890123456788",
-			conversationId: "9876543210987654321",
+			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02",
 			runId: "1",
 		}));
 		await mockProcurementUnary(page, "GetSnapshot", () => ({
@@ -1192,7 +1373,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 			revisionId: "1234567890123456791",
 			status: "REQUEST_STATUS_CLARIFYING",
 			slots: { item: "番茄" },
-			missingRequired: ["SLOT_KEY_DELIVERY_CITY"],
+			missingRequired: ["SLOT_KEY_DELIVERY_ADDRESS"],
 			runs: [],
 			activeRunId: "",
 		}));
@@ -1238,10 +1419,10 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 							turnResult: {
 								requestId: "1234567890123456788",
 								revisionId: "1234567890123456791",
-								conversationId: "9876543210987654321",
+								conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02",
 								slots: { item: "番茄" },
-								missingRequired: ["SLOT_KEY_DELIVERY_CITY"],
-								reply: "好的，番茄記下了。請問要配送到哪個城市呢？",
+								missingRequired: ["SLOT_KEY_DELIVERY_ADDRESS"],
+								reply: "好的，番茄記下了。請問要配送到哪裡呢？",
 								steps: [
 									{
 										code: "VALIDATE_SLOTS",
@@ -1268,7 +1449,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 								cursor: "c0",
 								runAccepted: {
 									runId: "1",
-									conversationId: "9876543210987654321",
+									conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02",
 								},
 							}),
 						);
@@ -1356,7 +1537,7 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 
 		await advanceFrame();
 		const finalReply = page.getByText(
-			"好的，番茄記下了。請問要配送到哪個城市呢？",
+			"好的，番茄記下了。請問要配送到哪裡呢？",
 			{ exact: true },
 		);
 		await expect(finalReply).toBeVisible();

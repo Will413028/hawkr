@@ -12,7 +12,7 @@ import (
 
 func TestProcurementServeDependenciesRequireTheEventBus(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if procurement.New(procurementServeDeps(new(db.DB), nil, nil, nil, events.NewBus(), log)) == nil {
+	if procurement.New(procurementServeDeps(new(db.DB), nil, nil, nil, nil, events.NewBus(), log)) == nil {
 		t.Fatal("serve 角色的採購模組沒組出來")
 	}
 	defer func() {
@@ -20,5 +20,5 @@ func TestProcurementServeDependenciesRequireTheEventBus(t *testing.T) {
 			t.Fatal("沒有事件匯流排，組裝要失敗")
 		}
 	}()
-	procurement.New(procurementServeDeps(new(db.DB), nil, nil, nil, nil, log))
+	procurement.New(procurementServeDeps(new(db.DB), nil, nil, nil, nil, nil, log))
 }

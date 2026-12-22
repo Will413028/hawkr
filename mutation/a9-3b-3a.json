@@ -220,8 +220,8 @@
    "id": "rfqhash-schema-version-out-of-preimage",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/rfqhash/parts.go",
-   "old": "SchemaVersion    string        `json:\"schemaVersion\"`",
-   "new": "SchemaVersion    string        `json:\"-\"`",
+   "old": "SchemaVersion    string         `json:\"schemaVersion\"`\n\tItem ",
+   "new": "SchemaVersion    string         `json:\"-\"`\n\tItem ",
    "test": "internal/modules/procurement/internal/rfqhash ^TestPartsAreDeterministicAndPinned$",
    "why": "賣家可見內容的原像不含 schema_version：hash 不再綁版本"
   },

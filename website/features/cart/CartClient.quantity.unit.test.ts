@@ -121,7 +121,7 @@ vi.mock("@/components/ui/Button", async () => {
 		},
 	};
 });
-vi.mock("@/features/cart/components/AddressPickerSheet", () => ({
+vi.mock("@/components/shared/AddressPickerSheet", () => ({
 	AddressPickerSheet: () => null,
 }));
 vi.mock("@/features/cart/components/AddressTargetRow", () => ({

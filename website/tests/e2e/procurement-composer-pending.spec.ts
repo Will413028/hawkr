@@ -9,7 +9,7 @@ import { gotoStreamed } from "./helpers/streamed-navigation";
 
 const PATH = "/account/messages/assistant/demo";
 
-const CONVERSATION_ID = "1234567890123456780";
+const CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02";
 const REQUEST_ID = "1234567890123456781";
 const RUN_ID = "1234567890123456801";
 const SUBMIT_TURN_URL =

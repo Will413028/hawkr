@@ -193,8 +193,9 @@ var instruction = fmt.Sprintf(`你是採購需求解析器。從買家的訊息�
 - 只抽訊息中明確出現的資訊；沒提到就不要放進輸出，禁止推測或補預設值
 - quantity 與 budget_per_unit 是整數；budget_per_unit 是「每一單位的新台幣預算」
 - unit 只能用允許清單中的值：%s；買家說「公斤/kg」用 KG、「台斤」用 CATTY、「公克/克/g」用 GRAM
-- delivery_city／delivery_date 照買家原話抽出，不要自行換算、正規化或補年份
-  （例如買家說「桃園」就填「桃園」、說「8/20」就填「8/20」；正規化由系統處理）
+- delivery_date 照買家原話抽出，不要自行換算、正規化或補年份
+  （例如買家說「8/20」就填「8/20」；正規化由系統處理）
+- 不要抽取送達地點、地址或收件人；送達地址由系統請買家從地址簿選擇
 - 買家明確說「可以接受類似品項」時 exact_match_required 才填 false，否則不要填`,
 	strings.Join(slots.AllowedUnits, "/"))
 
@@ -207,7 +208,6 @@ func schema() *genai.Schema {
 			"quantity":             {Type: genai.TypeInteger, Minimum: genai.Ptr(float64(1)), Maximum: genai.Ptr(float64(slots.MaxQuantity))},
 			"budget_per_unit":      {Type: genai.TypeInteger, Minimum: genai.Ptr(float64(1)), Maximum: genai.Ptr(float64(slots.MaxBudgetPerUnit))},
 			"unit":                 {Type: genai.TypeString, Enum: slots.AllowedUnits},
-			"delivery_city":        {Type: genai.TypeString},
 			"delivery_date":        {Type: genai.TypeString},
 			"exact_match_required": {Type: genai.TypeBoolean},
 		},
@@ -220,13 +220,12 @@ type known struct {
 	Unit               *string `json:"unit,omitempty"`
 	Packaging          *string `json:"packaging,omitempty"`
 	BudgetPerUnit      *int64  `json:"budget_per_unit,omitempty"`
-	DeliveryCity       *string `json:"delivery_city,omitempty"`
 	DeliveryDate       *string `json:"delivery_date,omitempty"`
 	ExactMatchRequired *bool   `json:"exact_match_required,omitempty"`
 }
 
 func (e *Extractor) request(message string, s slots.Set) (*adkmodel.LLMRequest, error) {
-	k := known{Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit, DeliveryCity: s.DeliveryCity, ExactMatchRequired: s.ExactMatchRequired}
+	k := known{Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit, ExactMatchRequired: s.ExactMatchRequired}
 	if s.DeliveryDate != nil {
 		d := s.DeliveryDate.Format(slots.DateLayout)
 		k.DeliveryDate = &d
@@ -265,7 +264,6 @@ type wire struct {
 	Quantity           *int64  `json:"quantity"`
 	BudgetPerUnit      *int64  `json:"budget_per_unit"`
 	Unit               *string `json:"unit"`
-	DeliveryCity       *string `json:"delivery_city"`
 	DeliveryDate       *string `json:"delivery_date"`
 	ExactMatchRequired *bool   `json:"exact_match_required"`
 }
@@ -313,6 +311,6 @@ func (e *Extractor) parse(resp *adkmodel.LLMResponse) (slots.Patch, error) {
 	}
 	return slots.Patch{
 		Item: w.Item, Packaging: w.Packaging, Quantity: w.Quantity, BudgetPerUnit: w.BudgetPerUnit,
-		Unit: w.Unit, DeliveryCity: w.DeliveryCity, DeliveryDate: w.DeliveryDate, ExactMatchRequired: w.ExactMatchRequired,
+		Unit: w.Unit, DeliveryDate: w.DeliveryDate, ExactMatchRequired: w.ExactMatchRequired,
 	}, nil
 }

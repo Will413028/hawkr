@@ -148,7 +148,14 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	b := buyer
 	must(t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &b, Now: now}))
 	must(t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: now}))
-	item, label, unit, city := "小白菜", "小白菜", "KG", "臺北市"
+	item, label, unit := "小白菜", "小白菜", "KG"
+	region, area, town, shipTo := "TW", "63000", "63000020", uuid.NewV7()
+	if n, err := q.InsertShipTo(ctx, store.InsertShipToParams{
+		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號",
+		Now: now, RequestID: f.request, BuyerID: &b,
+	}); err != nil || n != 1 {
+		t.Fatalf("InsertShipTo n=%d err=%v", n, err)
+	}
 	var cat *uuid.UUID
 	if kind == "CATEGORY_CONFIRMED" {
 		c := categoryID(18)
@@ -156,7 +163,7 @@ func newFixture(t *testing.T, status, kind string) *fixture {
 	}
 	n, err := q.InsertRevision(ctx, store.InsertRevisionParams{
 		ID: f.rev, RevisionNo: 1, Item: &item, ItemResolutionKind: &kind, ItemResolutionLabel: &label, ItemResolutionCategoryID: cat,
-		Unit: &unit, DeliveryCity: &city, Now: now, RequestID: f.request, BuyerID: &b,
+		Unit: &unit, RegionCode: &region, AdministrativeArea: &area, Locality: &town, ShipToID: &shipTo, Now: now, RequestID: f.request, BuyerID: &b,
 	})
 	if err != nil || n != 1 {
 		t.Fatalf("InsertRevision n=%d err=%v", n, err)
@@ -502,6 +509,12 @@ func TestCategoryNoLongerALeafClearsTheResolutionAndReopensClarification(t *test
 	}
 	if active.Item == nil || *active.Item != "小白菜" || active.Unit == nil || *active.Unit != "KG" {
 		t.Errorf("品項文字與其他欄位要保留：%+v", active)
+	}
+	prior, err := store.New(f.d.Conn(context.Background())).GetRevision(context.Background(), store.GetRevisionParams{ID: f.rev, RequestID: f.request, BuyerID: &b})
+	must(t, err)
+	if prior.ShipToID == nil || active.ShipToID == nil || *active.ShipToID != *prior.ShipToID || active.RegionCode == nil || *active.RegionCode != "TW" ||
+		active.AdministrativeArea == nil || *active.AdministrativeArea != "63000" || active.Locality == nil || *active.Locality != "63000020" {
+		t.Errorf("收件地址要沿用：%+v", active)
 	}
 	if len(f.fakes.queries) != 0 || len(f.candidates(s.CandidateSetID)) != 0 {
 		t.Error("分類不再是末層就不搜尋、不寫候選")

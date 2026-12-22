@@ -27,7 +27,7 @@ type SellerFacing struct {
 	Item, ItemLabel            string
 	Quantity                   *int32
 	Unit, Packaging            *string
-	DeliveryCity               string
+	DeliveryArea               DeliveryArea
 	DeliveryDate, ResponseDate *time.Time
 	BuyerNote                  string
 	BasisQuantity              int32

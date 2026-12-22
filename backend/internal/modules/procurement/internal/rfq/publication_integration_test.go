@@ -31,7 +31,7 @@ func TestPreviewPublicationFreezesTheRecipientAndTheHashesAreRecomputable(t *tes
 	if p.ApprovalVersion != 1 || !p.ExpiresAt.Equal(f.now.Add(rfq.ApprovalTTL)) {
 		t.Fatalf("版本或到期時間：%+v", p)
 	}
-	if p.Payload.Item != "小白菜" || p.Payload.DeliveryCity != "台北市" || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 ||
+	if p.Payload.Item != "小白菜" || p.Payload.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) || p.Payload.LowerBoundAmount != 100 || p.Payload.UpperBoundAmount != 200 ||
 		p.Payload.ResponseDate == nil || !p.Payload.ResponseDate.Equal(deadline) {
 		t.Fatalf("賣家看得到的內容：%+v", p.Payload)
 	}
@@ -223,6 +223,12 @@ func TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit(t *testing.T)
 	if _, err := f.service().PreviewPublication(ctx, f.publicationIn()); err != nil {
 		t.Fatalf("MATCHING 要收：%v", err)
 	}
+	f.revise(func(p *store.InsertRevisionParams) {
+		p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = nil, nil, nil, nil
+	})
+	_, err = f.service().PreviewPublication(ctx, f.publicationIn())
+	wantKind(t, err, apperr.KindFailedPrecondition)
+	wantReason(t, err, apperr.ReasonRequirementNotReady, true)
 	f.revise(func(p *store.InsertRevisionParams) { p.Unit = nil })
 	_, err = f.service().PreviewPublication(ctx, f.publicationIn())
 	wantKind(t, err, apperr.KindFailedPrecondition)

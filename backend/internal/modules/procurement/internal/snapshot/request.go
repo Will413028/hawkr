@@ -2,6 +2,7 @@ package snapshot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -48,16 +50,50 @@ func (r Reader) readRequest(ctx context.Context, buyerID int64, requestID uuid.U
 	if err != nil {
 		return model.RequestSnapshot{}, err
 	}
+	var pending *model.ClarifyQuestion
+	if (req.Status == "CLARIFYING" || req.Status == "REQUIREMENT_READY") && p.confirmation == nil && p.active == nil {
+		if pending, err = pendingQuestion(ctx, q, buyerID, requestID, rev.ID); err != nil {
+			return model.RequestSnapshot{}, err
+		}
+	}
 	return model.RequestSnapshot{
-		RequestID: req.ID, RevisionID: rev.ID, Status: req.Status, Slots: slotsOf(set), MissingRequired: set.MissingRequired(),
+		PendingQuestion: pending,
+		RequestID:       req.ID, RevisionID: rev.ID, Status: req.Status, Slots: slotsOf(set), MissingRequired: set.MissingRequired(),
 		Runs: p.runs, ActiveRunID: p.active, OpenConfirmation: p.confirmation, PublishedRfq: p.published,
 	}, nil
+}
+
+func pendingQuestion(ctx context.Context, q *store.Queries, buyerID int64, requestID, revisionID uuid.UUID) (*model.ClarifyQuestion, error) {
+	latest, err := q.GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: requestID, BuyerID: buyerID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("snapshot：讀取最新一輪：%w", err)
+	}
+	if latest.ResultRevisionID != revisionID {
+		return nil, nil
+	}
+	var result struct {
+		Question *turn.QuestionJSON `json:"question"`
+	}
+	if err := json.Unmarshal(latest.TurnResult, &result); err != nil {
+		return nil, fmt.Errorf("snapshot：解析輪次 %s 的 turn_result：%w", latest.ID, err)
+	}
+	if result.Question == nil || slotKeyOf(result.Question.SlotKey) == slots.ItemDisambiguation {
+		return nil, nil
+	}
+	out := questionOf(*result.Question)
+	return &out, nil
 }
 
 func slotsOf(s slots.Set) model.RequirementSlots {
 	out := model.RequirementSlots{
 		Item: s.Item, Quantity: s.Quantity, Unit: s.Unit, Packaging: s.Packaging, BudgetPerUnit: s.BudgetPerUnit, BudgetCurrency: s.BudgetCurrency,
-		DeliveryCity: s.DeliveryCity, DeliveryDate: s.DeliveryDate, ExactMatchRequired: s.ExactMatchRequired,
+		DeliveryDate: s.DeliveryDate, ExactMatchRequired: s.ExactMatchRequired,
+	}
+	if s.Destination != nil {
+		out.DeliveryArea = &model.DeliveryArea{RegionCode: s.Destination.RegionCode, AdministrativeArea: s.Destination.AdministrativeArea, Locality: s.Destination.Locality}
 	}
 	if s.Resolution != nil {
 		out.ItemResolution = &model.ItemResolution{Kind: string(s.Resolution.Kind), Label: s.Resolution.Label, DisplayValue: s.Resolution.DisplayValue()}

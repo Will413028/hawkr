@@ -29,7 +29,7 @@ const FACT_GLYPH_BY_SLOT: Record<string, AppIconName> = {
 	unit: "scan",
 	packaging: "box",
 	budget_per_unit: "tag",
-	delivery_city: "location",
+	delivery_address: "location",
 	delivery_date: "calendar",
 	exact_match_required: "shield",
 };

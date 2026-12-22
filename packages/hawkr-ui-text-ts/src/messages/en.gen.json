@@ -463,7 +463,6 @@
     },
     "RejectionReason": {
       "REJECTION_REASON_BUDGET_RANGE": "The budget per unit is out of range",
-      "REJECTION_REASON_CITY_UNRECOGNIZED": "The city could not be recognized",
       "REJECTION_REASON_DATE_FORMAT": "The date format is not valid",
       "REJECTION_REASON_DATE_MISSING_YEAR": "The date is missing the year",
       "REJECTION_REASON_DATE_PAST": "The date has already passed",

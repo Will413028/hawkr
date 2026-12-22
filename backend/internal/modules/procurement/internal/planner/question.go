@@ -10,13 +10,13 @@ import (
 type Prompt string
 
 const (
-	PromptItem          Prompt = "ITEM"
-	PromptDeliveryCity  Prompt = "DELIVERY_CITY"
-	PromptQuantity      Prompt = "QUANTITY"
-	PromptUnit          Prompt = "UNIT"
-	PromptPackaging     Prompt = "PACKAGING"
-	PromptBudgetPerUnit Prompt = "BUDGET_PER_UNIT"
-	PromptDeliveryDate  Prompt = "DELIVERY_DATE"
+	PromptItem            Prompt = "ITEM"
+	PromptDeliveryAddress Prompt = "DELIVERY_ADDRESS"
+	PromptQuantity        Prompt = "QUANTITY"
+	PromptUnit            Prompt = "UNIT"
+	PromptPackaging       Prompt = "PACKAGING"
+	PromptBudgetPerUnit   Prompt = "BUDGET_PER_UNIT"
+	PromptDeliveryDate    Prompt = "DELIVERY_DATE"
 
 	PromptItemChoices  Prompt = "ITEM_CHOICES"
 	PromptItemDescribe Prompt = "ITEM_DESCRIBE"
@@ -64,24 +64,16 @@ var quoteRequiredOptional = map[model.SlotKey]bool{
 }
 
 var prompts = map[model.SlotKey]Prompt{
-	slots.Item:          PromptItem,
-	slots.DeliveryCity:  PromptDeliveryCity,
-	slots.Quantity:      PromptQuantity,
-	slots.Unit:          PromptUnit,
-	slots.Packaging:     PromptPackaging,
-	slots.BudgetPerUnit: PromptBudgetPerUnit,
-	slots.DeliveryDate:  PromptDeliveryDate,
+	slots.Item:            PromptItem,
+	slots.DeliveryAddress: PromptDeliveryAddress,
+	slots.Quantity:        PromptQuantity,
+	slots.Unit:            PromptUnit,
+	slots.Packaging:       PromptPackaging,
+	slots.BudgetPerUnit:   PromptBudgetPerUnit,
+	slots.DeliveryDate:    PromptDeliveryDate,
 }
 
 var (
-	cityOptions = []Option{
-		{ID: "city-taipei", Value: "臺北市", Kind: OptionValue},
-		{ID: "city-newtaipei", Value: "新北市", Kind: OptionValue},
-		{ID: "city-taoyuan", Value: "桃園市", Kind: OptionValue},
-		{ID: "city-taichung", Value: "臺中市", Kind: OptionValue},
-		{ID: "city-tainan", Value: "臺南市", Kind: OptionValue},
-		{ID: "city-kaohsiung", Value: "高雄市", Kind: OptionValue},
-	}
 	unitOptions = []Option{
 		{ID: "unit-kg", Value: "KG", Kind: OptionUnit},
 		{ID: "unit-catty", Value: "CATTY", Kind: OptionUnit},
@@ -134,12 +126,8 @@ func BuildFor(key model.SlotKey, s slots.Set) *Question {
 	if key == slots.Quantity || key == slots.Unit {
 		return buildQuantity(s)
 	}
-	var opts []Option
-	if key == slots.DeliveryCity {
-		opts = cityOptions
-	}
 	return &Question{
-		Slot: key, Prompt: prompts[key], Options: copyOptions(opts), AllowFreeText: true,
+		Slot: key, Prompt: prompts[key], Options: []Option{}, AllowFreeText: key != slots.DeliveryAddress,
 		CanSkip: !slots.IsRequired(key) && !quoteRequiredOptional[key],
 	}
 }

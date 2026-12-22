@@ -45,7 +45,8 @@ test("hidden Agent redirects cannot leak requestId from the messages landing pag
 
 test("assistant conversation page views use a route template instead of the id", () => {
 	const result = privacySafePageViewLocation({
-		pathname: "/account/messages/assistant/843856384063471760",
+		pathname:
+			"/account/messages/assistant/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f04",
 		query: "",
 		origin: ORIGIN,
 	});
@@ -54,7 +55,10 @@ test("assistant conversation page views use a route template instead of the id",
 		pagePath: "/account/messages/assistant/:conversationId",
 		pageLocation: `${ORIGIN}/account/messages/assistant/:conversationId`,
 	});
-	assert.doesNotMatch(JSON.stringify(result), /843856384063471760/);
+	assert.doesNotMatch(
+		JSON.stringify(result),
+		/018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f04/,
+	);
 });
 
 test("only exact static Agent paths are public; future nested values stay redacted", () => {
@@ -81,7 +85,7 @@ test("non-attribution query values are removed on every route", () => {
 		privacySafePageViewLocation({
 			pathname: "/search",
 			query:
-				"q=apple&token=secret&buyerId=843856384063471760&buyerName=王小明&utm_source=google&gclid=Cj0KCQjw1234567890AB",
+				"q=apple&token=secret&buyerId=018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f04&buyerName=王小明&utm_source=google&gclid=Cj0KCQjw1234567890AB",
 			origin: ORIGIN,
 		}),
 		{

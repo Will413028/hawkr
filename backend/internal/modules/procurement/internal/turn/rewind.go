@@ -75,8 +75,8 @@ func slotHasValue(k model.SlotKey, s slots.Set) bool {
 		return s.Packaging != nil
 	case slots.BudgetPerUnit:
 		return s.BudgetPerUnit != nil
-	case slots.DeliveryCity:
-		return s.DeliveryCity != nil
+	case slots.DeliveryAddress:
+		return s.Destination != nil
 	case slots.DeliveryDate:
 		return s.DeliveryDate != nil
 	}
@@ -93,8 +93,8 @@ func sameSlot(k model.SlotKey, a, b slots.Set) bool {
 		return samePtr(a.Packaging, b.Packaging)
 	case slots.BudgetPerUnit:
 		return samePtr(a.BudgetPerUnit, b.BudgetPerUnit)
-	case slots.DeliveryCity:
-		return samePtr(a.DeliveryCity, b.DeliveryCity)
+	case slots.DeliveryAddress:
+		return samePtr(a.Destination, b.Destination)
 	case slots.DeliveryDate:
 		return samePtr(day(a.DeliveryDate), day(b.DeliveryDate))
 	}

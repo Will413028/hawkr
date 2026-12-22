@@ -7,7 +7,9 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -18,7 +20,7 @@ const (
 	Unit               model.SlotKey = "UNIT"
 	Packaging          model.SlotKey = "PACKAGING"
 	BudgetPerUnit      model.SlotKey = "BUDGET_PER_UNIT"
-	DeliveryCity       model.SlotKey = "DELIVERY_CITY"
+	DeliveryAddress    model.SlotKey = "DELIVERY_ADDRESS"
 	DeliveryDate       model.SlotKey = "DELIVERY_DATE"
 	ExactMatchRequired model.SlotKey = "EXACT_MATCH_REQUIRED"
 
@@ -38,7 +40,7 @@ const (
 
 var AllowedUnits = []string{"KG", "CATTY", "GRAM"}
 
-var requiredSlots = []model.SlotKey{Item, DeliveryCity, Unit}
+var requiredSlots = []model.SlotKey{Item, DeliveryAddress, Unit}
 
 type ItemResolutionKind string
 
@@ -55,6 +57,20 @@ type Resolution struct {
 	Label      string
 }
 
+type Destination struct {
+	RegionCode, AdministrativeArea, Locality string
+	ShipToID                                 uuid.UUID
+}
+
+func (d Destination) Display() string {
+	county, countyOK := twaddr.CountyByCode(d.AdministrativeArea)
+	town, townOK := twaddr.TownByCode(d.Locality)
+	if d.RegionCode == postaladdr.SellerRegion && countyOK && townOK {
+		return county.Name + town.Name
+	}
+	return d.AdministrativeArea + d.Locality
+}
+
 type Set struct {
 	Item               *string
 	Resolution         *Resolution
@@ -63,7 +79,7 @@ type Set struct {
 	Packaging          *string
 	BudgetPerUnit      *int64
 	BudgetCurrency     *string
-	DeliveryCity       *string
+	Destination        *Destination
 	DeliveryDate       *time.Time
 	ExactMatchRequired *bool
 }
@@ -75,7 +91,7 @@ type Patch struct {
 	Unit               *string
 	Packaging          *string
 	BudgetPerUnit      *int64
-	DeliveryCity       *string
+	Destination        *Destination
 	DeliveryDate       *string
 	ExactMatchRequired *bool
 }
@@ -88,7 +104,6 @@ const (
 	ReasonQuantityRange         Reason = "QUANTITY_RANGE"
 	ReasonBudgetRange           Reason = "BUDGET_RANGE"
 	ReasonUnitNotAllowed        Reason = "UNIT_NOT_ALLOWED"
-	ReasonCityUnrecognized      Reason = "CITY_UNRECOGNIZED"
 	ReasonDateFormat            Reason = "DATE_FORMAT"
 	ReasonDateMissingYear       Reason = "DATE_MISSING_YEAR"
 	ReasonDatePast              Reason = "DATE_PAST"
@@ -167,12 +182,9 @@ func (s Set) Apply(p Patch, now time.Time) (Set, []Rejection) {
 		}
 	}
 
-	if p.DeliveryCity != nil {
-		if canonical, ok := normalizeCity(trimtext.Trim(*p.DeliveryCity)); ok {
-			out.DeliveryCity = &canonical
-		} else {
-			reject(DeliveryCity, ReasonCityUnrecognized)
-		}
+	if p.Destination != nil {
+		v := *p.Destination
+		out.Destination = &v
 	}
 
 	if p.DeliveryDate != nil {
@@ -235,9 +247,9 @@ func (s Set) ExactMatch() bool { return s.ExactMatchRequired == nil || *s.ExactM
 
 func (s Set) MissingRequired() []model.SlotKey {
 	filled := map[model.SlotKey]bool{
-		Item:         s.Item != nil,
-		DeliveryCity: s.DeliveryCity != nil,
-		Unit:         s.Unit != nil,
+		Item:            s.Item != nil,
+		DeliveryAddress: s.Destination != nil,
+		Unit:            s.Unit != nil,
 	}
 	out := []model.SlotKey{}
 	for _, k := range requiredSlots {

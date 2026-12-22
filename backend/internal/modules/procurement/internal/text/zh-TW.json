@@ -21,14 +21,14 @@
       },
       "description": "賣家需確認的事項：買家填了單價預算與單位。"
     },
-    "confirm.delivery_city": {
-      "message": "需向賣家確認是否配送至{city}",
+    "confirm.delivery_area": {
+      "message": "需向賣家確認是否配送至{area}",
       "params": {
-        "city": {
+        "area": {
           "type": "string"
         }
       },
-      "description": "賣家需確認的事項：配送縣市。"
+      "description": "賣家需確認的事項：配送縣市與行政區。"
     },
     "confirm.delivery_date": {
       "message": "需向賣家確認能否於 {date} 前到貨",
@@ -92,9 +92,9 @@
       "message": "單價預算大概抓多少？",
       "description": "問題卡問句：單價預算。"
     },
-    "prompt.delivery_city": {
-      "message": "要送到哪個城市呢？",
-      "description": "問題卡問句：配送城市。"
+    "prompt.delivery_address": {
+      "message": "要送到哪裡呢？請從地址簿選一個收件地址",
+      "description": "問題卡問句：收件地址。"
     },
     "prompt.delivery_date": {
       "message": "希望什麼時候送達？",
@@ -136,10 +136,6 @@
         }
       },
       "description": "欄位被拒的原因：單價預算不在範圍內（新台幣元）。"
-    },
-    "reject.city_unrecognized": {
-      "message": "不是可辨識的縣市名稱",
-      "description": "欄位被拒的原因：配送城市不是台灣的縣市（含新竹、嘉義這類市縣同名而有歧義的簡稱）。"
     },
     "reject.date_format": {
       "message": "日期格式需為 YYYY-MM-DD",
@@ -290,9 +286,9 @@
       "message": "單價預算",
       "description": "需求欄位名稱：每單位預算。"
     },
-    "slot.delivery_city": {
-      "message": "配送城市",
-      "description": "需求欄位名稱：配送城市。"
+    "slot.delivery_address": {
+      "message": "收件地址",
+      "description": "需求欄位名稱：收件地址。"
     },
     "slot.delivery_date": {
       "message": "到貨日期",

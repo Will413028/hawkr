@@ -3,6 +3,7 @@ import test from "node:test";
 import type { ProcurementCandidate } from "@/features/procurement-assistant/types";
 import {
 	applyOptimisticSelection,
+	deliveryAreaText,
 	deriveStageFromStatus,
 	isTerminalCandidateStatus,
 	prepareTurnSubmission,
@@ -47,15 +48,35 @@ test("handoff 只在桌面 autofocus，mobile/SSR 不主動叫出軟鍵盤", () 
 	);
 });
 
+test("deliveryAreaText shows the county and district names, never a code", () => {
+	assert.equal(
+		deliveryAreaText({
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "63000030",
+		}),
+		"臺北市大安區",
+	);
+	assert.equal(
+		deliveryAreaText({
+			regionCode: "TW",
+			administrativeArea: "63000",
+			locality: "99999999",
+		}),
+		"臺北市",
+	);
+	assert.equal(deliveryAreaText(undefined), "");
+});
+
 test("slotLabel maps known keys and falls back to the key itself", () => {
-	assert.equal(slotLabel("deliveryCity"), "配送城市");
+	assert.equal(slotLabel("deliveryArea"), "配送地區");
 	assert.equal(slotLabel("budgetPerUnit"), "單價預算");
 	assert.equal(slotLabel("unknownKey"), "unknownKey");
 });
 
 test("slotLabel also recognizes the raw snake_case wire spellings from missingRequired/rejected[].key", () => {
 	assert.equal(slotLabel("budget_per_unit"), "單價預算");
-	assert.equal(slotLabel("delivery_city"), "配送城市");
+	assert.equal(slotLabel("delivery_address"), "配送地區");
 	assert.equal(slotLabel("delivery_date"), "到貨日期");
 	assert.equal(slotLabel("exact_match_required"), "是否需完全相符");
 });

@@ -14,6 +14,7 @@ import {
 	deriveRfqProgress,
 	type RfqProgressStep,
 } from "./runtime-snapshot-contract";
+import { deliveryAreaText } from "./session-logic";
 import type { ProcurementSlots, PublishedRfqPublication } from "./types";
 import type { RfqDealTruthCounts } from "./useRfqRuntimeSnapshot";
 
@@ -90,7 +91,7 @@ export default function QuoteBatchSummary({
 		.filter(Boolean)
 		.join(" ");
 	const deliveryText = [
-		slots?.deliveryCity ?? "",
+		deliveryAreaText(slots?.deliveryArea),
 		slots?.deliveryDate ? formatTaipeiDate(slots.deliveryDate) : "",
 	]
 		.filter(Boolean)

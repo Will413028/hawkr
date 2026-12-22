@@ -112,8 +112,15 @@ func (f *fixture) adopt(buyer int64) {
 	q := store.New(f.d.Conn(ctx))
 	must(f.t, q.InsertRequest(ctx, store.InsertRequestParams{ID: f.request, BuyerID: &buyer, Now: f.now}))
 	must(f.t, q.InsertConversation(ctx, store.InsertConversationParams{ID: uuid.NewV7(), BuyerID: buyer, RequestID: f.request, Now: f.now}))
+	shipTo := uuid.NewV7()
+	if n, err := q.InsertShipTo(ctx, store.InsertShipToParams{
+		ID: shipTo, ReceiverName: "收件人甲", ReceiverPhone: "0912345678", PostalCode: "110", AddressLine1: "秘密路一段99號", AddressLine2: ptr("秘密樓層7F"),
+		Now: f.now, RequestID: f.request, BuyerID: &buyer,
+	}); err != nil || n != 1 {
+		f.t.Fatalf("InsertShipTo n=%d err=%v", n, err)
+	}
 	if n, err := q.InsertRevision(ctx, store.InsertRevisionParams{
-		ID: f.revision, RevisionNo: 1, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), DeliveryCity: ptr("台北市"),
+		ID: f.revision, RevisionNo: 1, Item: ptr("小白菜"), Quantity: ptr(int32(3)), Unit: ptr("KG"), RegionCode: ptr("TW"), AdministrativeArea: ptr("63000"), Locality: ptr("63000020"), ShipToID: &shipTo,
 		Now: f.now, RequestID: f.request, BuyerID: &buyer,
 	}); err != nil || n != 1 {
 		f.t.Fatalf("InsertRevision n=%d err=%v", n, err)

@@ -25,7 +25,7 @@ describe("justCompletedTurnId", () => {
 
 	it("restoredStateFrom 不寫入 justCompletedTurnId，reload path 維持 null（歷史 turn 不得被標成「剛完成」）", () => {
 		const transcript: AgentTranscript = {
-			conversationId: "conv-1",
+			conversationId: "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01",
 			requestId: "req-1",
 			status: "CLARIFYING",
 			title: "測試對話",
@@ -53,6 +53,7 @@ describe("justCompletedTurnId", () => {
 			runs: [],
 			activeRunId: "",
 			openConfirmation: null,
+			pendingQuestion: null,
 			publishedPublication: null,
 			buyerCurrencyCode: "TWD",
 		};

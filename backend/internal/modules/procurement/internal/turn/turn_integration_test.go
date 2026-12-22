@@ -292,12 +292,18 @@ func TestSuccessWritesRevisionTurnEventsAndKeepsUsageConsumed(t *testing.T) {
 	if f.used() != 1 {
 		t.Errorf("成功後 usage.used = %d，額度維持已扣", f.used())
 	}
+	if rev.ShipToID != nil || rev.RegionCode != nil {
+		t.Errorf("模型回傳的送達城市不得寫進地址：%+v", rev)
+	}
 	req, _ := store.New(f.d.Conn(ctx)).GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: f.request, BuyerID: ptr(buyer)})
-	if req.Status != "REQUIREMENT_READY" {
+	if req.Status != "CLARIFYING" {
 		t.Errorf("request status = %s", req.Status)
 	}
+	if !strings.Contains(string(turns[0].TurnResult), "SLOT_KEY_DELIVERY_ADDRESS") {
+		t.Errorf("缺收件地址要追問：%s", turns[0].TurnResult)
+	}
 	conv, _ := store.New(f.d.Conn(ctx)).GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: f.conversation, BuyerID: buyer})
-	if conv.Title != "小白菜｜臺北市" || conv.LastMessagePreview == "" {
+	if conv.Title != "小白菜" || conv.LastMessagePreview == "" {
 		t.Errorf("conversation = %+v", conv)
 	}
 	if got := f.count(`SELECT count(*) FROM procurement.agent_runs WHERE id = $1 AND result_revision_id IS NOT NULL`, id); got != 0 {
@@ -592,14 +598,14 @@ func TestAutoTitleUpdatesOnlyWhileAutoAndStaysEmptyWithoutAnItem(t *testing.T) {
 	if err := f.runWith(ctx, run2, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(ok)}}))); err != nil {
 		t.Fatal(err)
 	}
-	if got, src := title(); got != "小白菜｜臺北市" || src != "AUTO" {
+	if got, src := title(); got != "小白菜" || src != "AUTO" {
 		t.Fatalf("AUTO 要更新：%q %s", got, src)
 	}
 	if n, err := store.New(f.d.Conn(ctx)).RenameConversation(ctx, store.RenameConversationParams{Title: "我的標題", Now: now, ID: f.conversation, BuyerID: buyer}); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
 	run3 := f.submit("c", uitext.ZhTW)
-	if err := f.runWith(ctx, run3, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"delivery_city":"高雄"}`)}}))); err != nil {
+	if err := f.runWith(ctx, run3, f.executor(llmExtractor(&scripted{steps: []func(context.Context) (*adkmodel.LLMResponse, error){say(`{"quantity":21}`)}}))); err != nil {
 		t.Fatal(err)
 	}
 	if got, src := title(); got != "我的標題" || src != "USER" {
@@ -614,7 +620,6 @@ func TestMatchingRegressesOnlyWhenTheItemResolutionChanges(t *testing.T) {
 		want  string
 	}{
 		"改品項": {`{"item":"蘋果"}`, "CLARIFYING"},
-		"改縣市": {`{"delivery_city":"高雄"}`, "MATCHING"},
 		"改數量": {`{"quantity":21}`, "MATCHING"},
 		"改單位": {`{"unit":"CATTY"}`, "MATCHING"},
 		"改交期": {`{"delivery_date":"2026-12-31"}`, "MATCHING"},

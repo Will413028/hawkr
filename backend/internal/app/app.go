@@ -135,7 +135,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return serveGraph{}, err
 	}
-	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)
+	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Buyer, deps.Seller, deps.Events.Bus, deps.Logger)
 	if err := validateServeProcurementDeps(procurementDeps); err != nil {
 		return serveGraph{}, err
 	}
@@ -164,6 +164,9 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 func validateServeProcurementDeps(deps procurement.Deps) error {
 	if deps.Entitlements == nil {
 		return errors.New("app: missing required serve procurement dependency Entitlements")
+	}
+	if deps.Addresses == nil {
+		return errors.New("app: missing required serve procurement dependency Addresses")
 	}
 	if deps.Sellers == nil {
 		return errors.New("app: missing required serve procurement dependency Sellers")

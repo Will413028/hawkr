@@ -281,7 +281,11 @@ test.describe("procurement assistant — 候選搜尋步驟軌", {
 			item: "珍珠芭樂",
 			quantity: 80,
 			unit: "KG",
-			deliveryCity: "桃園市",
+			deliveryArea: {
+				regionCode: "TW",
+				administrativeArea: "68000",
+				locality: "68000010",
+			},
 		};
 		let snapshotRecovered = false;
 		let failedSnapshots = 0;

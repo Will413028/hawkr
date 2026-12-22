@@ -65,6 +65,8 @@ type decision struct {
 	missing   []model.SlotKey
 	interrupt *InterruptPayload
 	status    string
+
+	buyerMessage string
 }
 
 func decide(ctx context.Context, rs Resolver, l uitext.Locale, now time.Time, prior priorState, patch slots.Patch) (decision, error) {
@@ -204,8 +206,8 @@ func autoTitle(s slots.Set) string {
 		return ""
 	}
 	t := *s.Item
-	if s.DeliveryCity != nil {
-		t += titleSeparator + *s.DeliveryCity
+	if s.Destination != nil {
+		t += titleSeparator + s.Destination.Display()
 	}
 	return bounded(t, maxTitleRunes)
 }

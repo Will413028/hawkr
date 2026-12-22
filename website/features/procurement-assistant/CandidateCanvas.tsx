@@ -65,6 +65,7 @@ interface CandidateCanvasProps {
 	onRefreshSnapshot: () => Promise<boolean>;
 	rfqPriceRangeEnabled: boolean;
 	rfqApprovalEnabled: boolean;
+	addressChange: React.ComponentProps<typeof RfqDraftFlow>["addressChange"];
 }
 
 export default function CandidateCanvas({
@@ -90,6 +91,7 @@ export default function CandidateCanvas({
 	onRefreshSnapshot,
 	rfqPriceRangeEnabled,
 	rfqApprovalEnabled,
+	addressChange,
 }: CandidateCanvasProps) {
 	const [workspaceView, setWorkspaceView] = React.useState<WorkspaceView>(
 		candidateSet ? "candidates" : "quote-invites",
@@ -235,6 +237,8 @@ export default function CandidateCanvas({
 							onInteractionLockChange={setRfqInteractionLocked}
 							onPublicationExecuted={() => setPublicationExecuted(true)}
 							approvalEnabled={rfqApprovalEnabled}
+							addressChange={addressChange}
+							published={published}
 						/>
 					</div>
 				) : null}

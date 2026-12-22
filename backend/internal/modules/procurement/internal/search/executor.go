@@ -229,6 +229,7 @@ func (e Executor) failCategoryUnavailable(ctx context.Context, ld loaded) error 
 
 func withoutResolution(v store.ProcurementRequestRevision, p store.InsertRevisionParams) store.InsertRevisionParams {
 	p.Item, p.Quantity, p.Unit, p.Packaging, p.BudgetPerUnit, p.Currency = v.Item, v.Quantity, v.Unit, v.Packaging, v.BudgetPerUnit, v.Currency
-	p.DeliveryCity, p.DeliveryDate, p.ExactMatchRequired = v.DeliveryCity, v.DeliveryDate, v.ExactMatchRequired
+	p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = v.RegionCode, v.AdministrativeArea, v.Locality, v.ShipToID
+	p.DeliveryDate, p.ExactMatchRequired = v.DeliveryDate, v.ExactMatchRequired
 	return p
 }

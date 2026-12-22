@@ -158,14 +158,14 @@ func confirmationOf(i run.OpenInterrupt) (*model.OpenConfirmation, error) {
 	if err := json.Unmarshal(i.Payload, &p); err != nil {
 		return nil, fmt.Errorf("snapshot：解析中斷 %s 的 payload：%w", i.ID, err)
 	}
-	return &model.OpenConfirmation{
-		InterruptID: i.ID, Kind: i.InterruptKind, Processing: i.Processing,
-		Question: model.ClarifyQuestion{
-			SlotKey: slotKeyOf(p.Question.SlotKey), Prompt: p.Question.Prompt,
-			Options: optionsOf(p.Question.Options), UnitOptions: optionsOf(p.Question.UnitOptions),
-			AllowFreeText: p.Question.AllowFreeText, CanSkip: p.Question.CanSkip,
-		},
-	}, nil
+	return &model.OpenConfirmation{InterruptID: i.ID, Kind: i.InterruptKind, Processing: i.Processing, Question: questionOf(p.Question)}, nil
+}
+
+func questionOf(q turn.QuestionJSON) model.ClarifyQuestion {
+	return model.ClarifyQuestion{
+		SlotKey: slotKeyOf(q.SlotKey), Prompt: q.Prompt, Options: optionsOf(q.Options), UnitOptions: optionsOf(q.UnitOptions),
+		AllowFreeText: q.AllowFreeText, CanSkip: q.CanSkip,
+	}
 }
 
 func optionsOf(in []turn.OptionJSON) []model.QuestionOption {

@@ -55,7 +55,7 @@ const SLOT_KEY_CODE: Partial<Record<SlotKey, string>> = {
 	[SlotKey.UNIT]: "unit",
 	[SlotKey.PACKAGING]: "packaging",
 	[SlotKey.BUDGET_PER_UNIT]: "budget_per_unit",
-	[SlotKey.DELIVERY_CITY]: "delivery_city",
+	[SlotKey.DELIVERY_ADDRESS]: "delivery_address",
 	[SlotKey.DELIVERY_DATE]: "delivery_date",
 	[SlotKey.EXACT_MATCH_REQUIRED]: "exact_match_required",
 	[SlotKey.ITEM_DISAMBIGUATION]: "crop_disambiguation",
@@ -96,7 +96,13 @@ export function slotsFromProto(
 			slots.budgetPerUnit === undefined
 				? undefined
 				: minorNumber(slots.budgetPerUnit),
-		deliveryCity: slots.deliveryCity,
+		deliveryArea: slots.deliveryArea
+			? {
+					regionCode: slots.deliveryArea.regionCode,
+					administrativeArea: slots.deliveryArea.administrativeArea,
+					locality: slots.deliveryArea.locality,
+				}
+			: undefined,
 		deliveryDate: formatDate(slots.deliveryDate) || undefined,
 		exactMatchRequired: slots.exactMatchRequired,
 		itemResolution:
@@ -325,6 +331,7 @@ export function snapshotFromProto(
 		openConfirmation: openConfirmationFromProto(res.openConfirmation),
 		publishedPublication: publishedRfqFromProto(res.publishedRfq),
 		buyerCurrencyCode: res.buyerCurrencyCode,
+		pendingQuestion: questionFromProto(res.pendingQuestion),
 	};
 }
 

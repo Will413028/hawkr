@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "search-revision-drops-ship-to",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/search/executor.go",
+      "old": "p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = v.RegionCode, v.AdministrativeArea, v.Locality, v.ShipToID",
+      "new": "p.RegionCode, p.AdministrativeArea, p.Locality, p.ShipToID = nil, nil, nil, nil",
+      "test": "internal/modules/procurement/internal/search ^TestCategoryNoLongerALeafClearsTheResolutionAndReopensClarification$",
+      "why": "The revision written when the category stops being a leaf loses the ship-to; the carried-over address assertion fails."
+    },
+    {
+      "id": "buyer-deleted-keeps-ship-to-details",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/buyer_deleted.sql.go",
+      "old": "WHERE erased_at IS NULL\n  AND request_id IN",
+      "new": "WHERE erased_at IS NULL AND FALSE\n  AND request_id IN",
+      "test": "internal/modules/procurement ^TestBuyerDeletedErasesShipToDetailsAndKeepsTheRevision$",
+      "why": "Account deletion no longer erases the receiver details of published requests; the erased-row count assertion fails."
+    },
+    {
+      "id": "address-lookup-ignores-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/store/shipping_addresses.sql.go",
+      "old": "WHERE buyer_id = $1 AND address_id = $2\n`\n\ntype AddressParams",
+      "new": "WHERE (buyer_id = $1 OR TRUE) AND address_id = $2\n`\n\ntype AddressParams",
+      "test": "internal/modules/procurement ^TestSubmitAnswerTakesOnlyTheBuyersOwnAddress$",
+      "why": "Another buyer's address_id is accepted; the NOT_FOUND assertion fails."
+    },
+    {
+      "id": "replay-ignores-address-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/turn/direct.go",
+      "old": "if derefID(t.AddressID) != k.address {",
+      "new": "if derefID(t.AddressID) != k.address && k.address == 0 {",
+      "test": "internal/modules/procurement/internal/turn ^TestResendingWithAnotherAddressIsRefused$",
+      "why": "A resend with a different address replays the first result; the client_request_id violation assertion fails."
+    },
+    {
+      "id": "seller-content-carries-ship-to-reference",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
+      "old": "Locality: deref(rev.Locality)}",
+      "new": "Locality: rev.ShipToID.String()}",
+      "test": "internal/modules/procurement/internal/sellerside ^TestGetReturnsTheSellerFacingContentAndSummary$",
+      "why": "Seller-facing content carries a reference to the receiver snapshot instead of a coarse code; the delivery area equality assertion fails. The seller model has no receiver-detail field and compile never loads the snapshot row, so this is the closest break that still builds."
+    },
+    {
+      "id": "pending-question-ignores-active-revision",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/snapshot/request.go",
+      "old": "if latest.ResultRevisionID != revisionID {",
+      "new": "if latest.ResultRevisionID != revisionID && revisionID == (uuid.UUID{}) {",
+      "test": "internal/modules/procurement ^TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer$",
+      "why": "GetSnapshot returns the question of a turn whose revision has been replaced; the no-stale-question assertion after the new revision fails."
+    },
+    {
+      "id": "publication-without-address",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
+      "old": "if rev.ShipToID == nil {",
+      "new": "if rev.ShipToID == nil && rev.Unit == nil {",
+      "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationRequiresAReadyOrMatchingRequestAndAUnit$",
+      "why": "A request whose address was rewound can still be published; the failed-precondition assertion after the address is cleared fails."
+    },
+    {
+      "id": "pending-question-returns-cancelled-disambiguation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/snapshot/request.go",
+      "old": "if result.Question == nil || slotKeyOf(result.Question.SlotKey) == slots.ItemDisambiguation {",
+      "new": "if result.Question == nil || slotKeyOf(result.Question.SlotKey) == slots.Unit {",
+      "test": "internal/modules/procurement ^TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer$",
+      "why": "GetSnapshot returns a disambiguation question that only ResumeRun can answer; the cancelled-interrupt assertion fails."
+    }
+  ]
+}
