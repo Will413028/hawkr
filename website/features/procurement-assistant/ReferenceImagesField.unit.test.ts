@@ -11,6 +11,7 @@ import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "@/messages/zh-TW.json";
+import ClarifyQuestionCard from "./ClarifyQuestionCard";
 import ReferenceImagesField, {
 	type ReferenceImageUpload,
 } from "./ReferenceImagesField";
@@ -47,6 +48,41 @@ function mount(value: AttachedImage[], upload?: ReferenceImageUpload) {
 		});
 	const inputs = () => view.container.querySelectorAll('input[type="file"]');
 	return { onChange, pick, inputs };
+}
+
+vi.mock("@/lib/hooks/useAddresses", () => ({
+	useAddresses: () => ({ addresses: [], loading: false }),
+}));
+
+function mountSpecQuestion(images: AttachedImage[], changed: boolean) {
+	const onSkip = vi.fn();
+	render(
+		React.createElement(NextIntlClientProvider, {
+			locale: "zh-TW",
+			messages,
+			children: React.createElement(ClarifyQuestionCard, {
+				question: {
+					slotKey: "spec",
+					prompt: "有指定的規格嗎？",
+					options: [],
+					allowFreeText: true,
+					canSkip: true,
+				},
+				pending: false,
+				addressReturnPath: "/assistant",
+				onPick: vi.fn(),
+				onSkip,
+				referenceImages: {
+					images,
+					changed,
+					uploading: false,
+					setUploading: vi.fn(),
+					setImages: vi.fn(),
+				},
+			}),
+		}),
+	);
+	return onSkip;
 }
 
 afterEach(cleanup);
@@ -103,5 +139,19 @@ describe("參考圖欄位", () => {
 describe("只附圖的回答", () => {
 	it("泡泡文字是圖的張數", () => {
 		expect(referenceImagesAnswerText(2)).toBe("參考圖 2 張");
+	});
+});
+
+describe("規格問題的跳過", () => {
+	it("附了新圖就不能跳過，圖不會不見", () => {
+		const onSkip = mountSpecQuestion([image(1)], true);
+		fireEvent.click(screen.getByRole("button", { name: "跳過" }));
+		expect(onSkip).not.toHaveBeenCalled();
+	});
+
+	it("沒有附新圖可以跳過", () => {
+		const onSkip = mountSpecQuestion([], false);
+		fireEvent.click(screen.getByRole("button", { name: "跳過" }));
+		expect(onSkip).toHaveBeenCalledWith({ slotKey: "spec", skip: true });
 	});
 });

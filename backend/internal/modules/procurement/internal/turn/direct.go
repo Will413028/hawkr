@@ -70,6 +70,9 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 		key:    commandKey{request: in.RequestID, source: sourceAnswer, message: plan.message, expected: in.ExpectedRevisionID, slot: plan.slot},
 		images: in.ReferenceImages,
 	}
+	if plan.message == "" && in.ReferenceImages != nil {
+		c.imageCount = len(*in.ReferenceImages)
+	}
 	if out, ok, err := d.replay(ctx, store.New(d.DB.Conn(ctx)), c); err != nil || ok {
 		return out, err
 	}
@@ -78,9 +81,6 @@ func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) 
 		if res, err = d.resolveItem(ctx, plan.text); err != nil {
 			return nil, err
 		}
-	}
-	if plan.message == "" && in.ReferenceImages != nil {
-		c.imageCount = len(*in.ReferenceImages)
 	}
 	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
 		p := plan

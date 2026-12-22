@@ -260,6 +260,15 @@
       "new": "return String(slots[key]);",
       "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 參考圖寫張數，品項分類寫名稱",
       "why": "摘要退回 String()：預期紅在 toContain 參考圖 2 張"
+    },
+    {
+      "id": "web-skip-drops-images",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ClarifyQuestionCard.tsx",
+      "old": "pending || images?.uploading || hasNewImages",
+      "new": "pending || images?.uploading",
+      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 附了新圖就不能跳過，圖不會不見",
+      "why": "附圖仍可跳過：預期紅在 onSkip not.toHaveBeenCalled"
     }
   ]
 }

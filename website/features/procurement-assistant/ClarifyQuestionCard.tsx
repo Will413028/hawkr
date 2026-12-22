@@ -145,8 +145,8 @@ function ClarifyQuestionForm({
 	const dateInputId = `clarify-free-text-${question.slotKey}`;
 	const [fieldFocused, setFieldFocused] = React.useState(false);
 	const images = question.slotKey === "spec" ? referenceImages : undefined;
-	const canSubmitImagesOnly =
-		Boolean(images?.changed && images.images.length > 0) && !freeText.trim();
+	const hasNewImages = Boolean(images?.changed && images.images.length > 0);
+	const canSubmitImagesOnly = hasNewImages && !freeText.trim();
 	const canSubmitFreeText =
 		question.allowFreeText &&
 		(Boolean(freeText.trim()) || canSubmitImagesOnly) &&
@@ -587,7 +587,7 @@ function ClarifyQuestionForm({
 								<span>這題之後也可以再補充</span>
 								<button
 									type="button"
-									disabled={pending || images?.uploading}
+									disabled={pending || images?.uploading || hasNewImages}
 									onClick={() =>
 										onSkip({ slotKey: question.slotKey, skip: true })
 									}
