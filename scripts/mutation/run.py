@@ -596,34 +596,57 @@ def execute_baseline(mutants: list[Mutant], repo: Path = REPO, builder=build_com
     return 1 if errors or not results else 0
 
 
-def compile_mutant(m: Mutant, repo: Path, runner, tmp: Path) -> str:
-    g = go_stack(m.stack)
-    if g is None or not m.file.endswith(".go"):
-        return SKIPPED
-    repo = repo.resolve()
-    path = (repo / m.file).resolve()
-    text = path.read_text(encoding="utf-8")
-    if text.count(m.old) != 1:
-        return APPLY_FAILED
-    integration, moddir = g
-    replacement = tmp / path.name
-    replacement.write_text(text.replace(m.old, m.new, 1), encoding="utf-8")
-    overlay = tmp / "overlay.json"
-    overlay.write_text(json.dumps({"Replace": {str(path): str(replacement)}}), encoding="utf-8")
-    argv = ["go", "vet", "-atomic", "-overlay", str(overlay)]
+def vet_command(m: Mutant, repo: Path, overlay: Path | None = None) -> Command:
+    integration, moddir = go_stack(m.stack)
+    argv = ["go", "vet", "-atomic"]
+    if overlay is not None:
+        argv += ["-overlay", str(overlay)]
     if integration:
         argv += ["-tags", "integration"]
     head, _ = split_selector(m.test)
     argv.append(f"./{head.strip('/')}/")
-    outcome = runner(Command(argv, repo / moddir, {**os.environ, "GOWORK": "off"}, m.stack))
-    if outcome in (TIMEOUT, ERROR):
+    return Command(argv, repo / moddir, {**os.environ, "GOWORK": "off"}, m.stack)
+
+
+def compile_mutant(m: Mutant, repo: Path, runner, tmp: Path) -> str:
+    if go_stack(m.stack) is None or not m.file.endswith(".go"):
+        return SKIPPED
+    path = (repo / m.file).resolve()
+    text = path.read_text(encoding="utf-8")
+    if text.count(m.old) != 1:
+        return APPLY_FAILED
+    replacement = tmp / path.name
+    replacement.write_text(text.replace(m.old, m.new, 1), encoding="utf-8")
+    overlay = tmp / "overlay.json"
+    overlay.write_text(json.dumps({"Replace": {str(path): str(replacement)}}), encoding="utf-8")
+    outcome = runner(vet_command(m, repo, overlay))
+    if outcome in (PASS, TIMEOUT, ERROR):
         return outcome
-    return PASS if outcome == PASS else BUILD_FAILED
+    return BUILD_FAILED
+
+
+def separate_broken_packages(results: list[tuple[Mutant, str]], repo: Path, runner) -> list[tuple[Mutant, str]]:
+    """套件本來就編譯不過（缺系統函式庫、程式寫到一半）時改報 ERROR，不算 mutant 壞掉。"""
+    healthy: dict[tuple[str, ...], bool] = {}
+    out = []
+    for m, result in results:
+        if result == BUILD_FAILED:
+            cmd = vet_command(m, repo)
+            key = (str(cmd.cwd), *cmd.argv)
+            if key not in healthy:
+                healthy[key] = runner(cmd) == PASS
+                if not healthy[key]:
+                    print(f"    {cmd.argv[-1]} 沒套用 mutant 也編譯不過，先修環境或程式")
+            if not healthy[key]:
+                result = ERROR
+        out.append((m, result))
+    return out
 
 
 def execute_compile(mutants: list[Mutant], repo: Path = REPO, runner=run_test) -> int:
     """逐個 mutant 用 go 的 -overlay 疊上改過的檔做型別檢查；工作樹不動，所以能平行跑。
     overlay 的鍵要是解開 symlink 的路徑，否則 go 不會套用、壞的 mutant 會通過。"""
+    repo = repo.resolve()
     with tempfile.TemporaryDirectory(prefix="mutation-compile-") as tmp:
         def one(item: tuple[int, Mutant]) -> str:
             i, m = item
@@ -633,6 +656,7 @@ def execute_compile(mutants: list[Mutant], repo: Path = REPO, runner=run_test) -
 
         with ThreadPoolExecutor(COMPILE_WORKERS) as pool:
             results = list(zip(mutants, pool.map(one, enumerate(mutants))))
+        results = separate_broken_packages(results, repo, runner)
     for m, result in results:
         print(f"{result}: {m.id}  ({m.why})", flush=True)
     summary = summarize(results, compile_mode=True)
@@ -655,7 +679,11 @@ def changed_since(mutants: list[Mutant], ref: str, repo: Path = REPO) -> list[Mu
     for source in {m.source for m in mutants}:
         rel = Path(source).resolve().relative_to(repo.resolve()).as_posix()
         shown = git("show", f"{ref}:{rel}")
-        before[source] = json.loads(shown.stdout).get("mutants", []) if shown.returncode == 0 else []
+        try:
+            items = json.loads(shown.stdout)["mutants"] if shown.returncode == 0 else []
+        except (json.JSONDecodeError, KeyError, TypeError):
+            items = []
+        before[source] = items if isinstance(items, list) else []
     return [m for m in mutants if {k: getattr(m, k) for k in REQUIRED} not in before[m.source]]
 
 

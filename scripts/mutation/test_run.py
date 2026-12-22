@@ -501,7 +501,7 @@ class CompileTest(Base):
         return code, out.getvalue()
 
     def test_broken_mutant_fails_and_is_named(self):
-        code, out = self.compile([self.go_mutant()], lambda cmd: "FAIL")
+        code, out = self.compile([self.go_mutant()], lambda cmd: "FAIL" if "-overlay" in cmd.argv else "PASS")
         self.assertEqual(code, 1)
         self.assertIn("BUILD-FAILED: m", out)
         self.assertIn("0/1 編譯通過", out)
@@ -526,6 +526,8 @@ class CompileTest(Base):
         mutants = [self.go_mutant(id=f"m{i}", new=f"N{i}") for i in range(6)]
 
         def runner(cmd):
+            if "-overlay" not in cmd.argv:
+                return "PASS"
             overlay = json.loads(Path(cmd.argv[cmd.argv.index("-overlay") + 1]).read_text(encoding="utf-8"))
             text = Path(next(iter(overlay["Replace"].values()))).read_text(encoding="utf-8")
             return "FAIL" if "N3" in text else "PASS"
@@ -535,6 +537,17 @@ class CompileTest(Base):
         self.assertEqual([ln.split(":")[0] + ln.split(":")[1].split()[0] for ln in out.splitlines()
                           if ln.startswith(("PASS:", "BUILD-FAILED:"))],
                          ["PASSm0", "PASSm1", "PASSm2", "BUILD-FAILEDm3", "PASSm4", "PASSm5"])
+
+    def test_package_that_never_compiled_is_an_error_not_a_broken_mutant(self):
+        calls = []
+        code, out = self.compile([self.go_mutant(id="a"), self.go_mutant(id="b")],
+                                 lambda cmd: calls.append("-overlay" in cmd.argv) or "FAIL")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR: a", out)
+        self.assertIn("ERROR: b", out)
+        self.assertNotIn("BUILD-FAILED", out)
+        self.assertIn("沒套用 mutant 也編譯不過", out)
+        self.assertEqual(calls.count(False), 1)
 
     def test_stale_old_is_apply_failed(self):
         code, out = self.compile([self.go_mutant(old="gone")], lambda cmd: self.fail("runner called"))
@@ -578,6 +591,18 @@ class ChangedSinceTest(Base):
         mutants = run.select([str(old), str(fresh)], None)
         self.assertEqual([m.id for m in run.changed_since(mutants, "HEAD", self.repo)], ["edited", "added", "other"])
 
+    def test_unreadable_old_manifest_counts_every_mutant_as_new(self):
+        self.git("init", "-q")
+        path = self.repo / "m.json"
+        for broken in ("{not json", "[]", '{"mutants": 3}'):
+            with self.subTest(broken=broken):
+                path.write_text(broken, encoding="utf-8")
+                self.git("add", "m.json")
+                self.git("commit", "-qm", "x")
+                self.manifest({"mutants": [self.entry("a")]})
+                mutants = run.select([str(path)], None)
+                self.assertEqual([m.id for m in run.changed_since(mutants, "HEAD", self.repo)], ["a"])
+
     def test_unknown_ref_is_an_error(self):
         self.git("init", "-q")
         path = self.manifest({"mutants": [self.entry("a")]})
@@ -588,6 +613,62 @@ class ChangedSinceTest(Base):
         path = self.manifest({"mutants": [self.entry("a")]})
         with mock.patch.object(run, "changed_since", return_value=[]):
             self.assertEqual(run.main(["--compile", "--changed-since", "HEAD", str(path)]), 0)
+
+
+class PrePushScriptTest(Base):
+    SCRIPT = run.REPO / "scripts/pre-push-mutation-compile.sh"
+
+    def setUp(self):
+        super().setUp()
+        stub = self.repo / "bin"
+        stub.mkdir()
+        for name, body in (("python3", 'echo "RUN $*"'), ("go", "exit 0")):
+            (stub / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+            (stub / name).chmod(0o755)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PRE_COMMIT_"))}
+        self.env["PATH"] = f"{stub}{os.pathsep}{self.env['PATH']}"
+        self.git("init", "-q")
+        self.commit("one")
+        self.commit("two")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                               "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+                              check=True, capture_output=True, text=True, env=self.env).stdout.strip()
+
+    def commit(self, text):
+        for d in ("mutation/m.json", "backend/a.go"):
+            (self.repo / d).parent.mkdir(exist_ok=True)
+            (self.repo / d).write_text(text, encoding="utf-8")
+        self.git("add", "mutation", "backend")
+        self.git("commit", "-qm", text)
+
+    def push(self, **env):
+        return subprocess.run(["bash", str(self.SCRIPT), "mutation/m.json"], cwd=self.repo, text=True,
+                              capture_output=True, env={**self.env, **env})
+
+    def test_checks_the_range_being_pushed(self):
+        base = self.git("rev-parse", "HEAD~1")
+        done = self.push(PRE_COMMIT_FROM_REF=base, PRE_COMMIT_TO_REF="HEAD")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn(f"--compile --changed-since {base} mutation/m.json", done.stdout)
+        self.assertEqual(done.stderr, "")
+
+    def test_another_branch_is_not_judged_by_this_checkout(self):
+        done = self.push(PRE_COMMIT_FROM_REF="HEAD~1", PRE_COMMIT_TO_REF="HEAD~1")
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+        self.assertIn("略過", done.stderr)
+
+    def test_uncommitted_go_or_manifest_changes_are_pointed_out(self):
+        (self.repo / "backend/a.go").write_text("dirty", encoding="utf-8")
+        done = self.push(PRE_COMMIT_FROM_REF="HEAD~1", PRE_COMMIT_TO_REF="HEAD")
+        self.assertIn("RUN", done.stdout)
+        self.assertIn("backend/a.go", done.stderr)
+
+    def test_no_comparable_base_does_not_block_the_push(self):
+        done = self.push(PRE_COMMIT_TO_REF="HEAD")
+        self.assertEqual((done.returncode, done.stdout), (0, ""))
+        self.assertIn("略過", done.stderr)
 
 
 class AtlasSumTest(Base):
