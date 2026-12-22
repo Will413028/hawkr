@@ -40,6 +40,7 @@
 - 不做：收款帳戶、身分驗證、帳號安全、關店的代行（ADR D5）；退款金額上限與雙人覆核（沒有需求）；`DelegationContext` proto（B8 步驟 9 隨 Java 刪）。
 - 延後（收尾時搬回主清單）：
   - **專用網域實測**。觸發：取得網域、第一次部署之前。內容：後台與工作區兩個網域放進同一個 Access application，核對 AUD 相同、開啟 Access cookie 的 HttpOnly 並核對 SameSite、上傳與寫入都帶到身分、登入過期能辨識、`*.vercel.app` 直連被單體拒絕、`/.well-known/acme-challenge/*` 與 `/.well-known/vercel/*` 公開。不通過時依 ADR「撤銷條件」。
+  - **代行異常通知**（D8）。觸發：第一次部署前接監控時。內容：使用他人的工作階段 ID、短時間多次被拒、退款異常，各一條通知規則；事件來源是步驟 3a 的安全 log 與稽核列。
   - 設計文件裡 `social-service` 的殘留字樣（主計畫第 294 行）。觸發：下次修改該文件。
 
 ## 請求怎麼走（步驟 3 的設計）
@@ -64,7 +65,7 @@
   - 消費端與驗收搜尋（為 0）：`rg -n 'AdminEligib|DelegationEligib|AdminDelegation\b|admin_eligibilit|delegation-eligib|DelegationDisabled|delegation_disabled' backend admin website mutation`。
   - 不能動：撤銷角色時同一個 transaction 撤銷工作階段並取消排程；開始代行與撤銷角色以 `ListAdminRolesForShare` 的列鎖串行。
   - 驗收：共同驗收；integration：沒有角色不能開始、撤銷後工作階段與排程都失效。mutation：`StartDelegation` 拿掉權限檢查、排程重驗拿掉權限檢查，各要變紅。
-- [ ] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（程式完成，待 CI）（被擋於：步驟 1；兩步都改 delegation schema）
+- [x] **2. 刪 gateway 代行訂單、店面路由與兩段式稽核**（被擋於：步驟 1；兩步都改 delegation schema）
   - 理由：訂單頁是舊憑證鏈在 gateway 的最後一個使用者，先移走，步驟 3 才能整套刪除。
   - 範圍：附件標 2 的每一列。店面四條現在固定回 503，一起刪，`adm/api/storefront` 的寫入在步驟 6 前由 website 自己回「暫不可用」。工作階段四條路由還用到的 `delegated_capability.go`、`delegated_routes.go`、`delegation_context.go`、`delegation_client.go`、`pkg/delegation` 與 `DELEGATION_GRPC_*` 留到步驟 3。
   - 訂單頁（D7）：刪 `website/features/delegated-operations/orders/**` 與 `adm/api/orders/**`，選單的「訂單」改成既有的空狀態，步驟 8 接上店主的訂單頁。
@@ -77,15 +78,16 @@
   - **3b 切換並刪舊的入口**：
     - 單體：查詢條件本身就是 `id` 加 `actor_admin_id`，模組不提供沒有管理員 ID 的版本；標頭改名 `X-Delegation-Session`；`httpapi/rpc/interceptor.go` 改認管理員；刪 `httpapi/session.go` 讓停權店主帶標頭時當訪客的分支。用了別人的 ID 要記安全 log（登入者、session ID、是否屬於他人）。
     - website：照「請求怎麼走」改 `_upstream.ts`、`_forward.ts`、`_csrf.ts`、`middleware.ts`、`next.config.ts`、`lib/config/env.ts`、`lib/connect/transport.ts`、`lib/api/delegated.ts`、`delegated-runtime.ts`、`server/session.ts`、`state/**`、`load-failure.ts`、`lib/analytics/page-view-privacy.ts`、`adm/unavailable`；頁面目錄由 `[storeId]` 改 `[sessionId]`，ID 當不透明字串，只限字元與長度；`OperationEndDialog.tsx` 依 D6。
-    - admin：`start.ts`、`OperationPreflightDialog.tsx` 直接開工作區網址；`SessionAuditConsole.tsx` 的「履約或財務筆數大於 0 即違規」警示與 proto 的兩個計數欄、`fulfillmentAreaTerms` 字串比對一起刪（畫面先給 Will 看）。
+    - admin：`start.ts`、`OperationPreflightDialog.tsx` 直接開工作區網址；稽核頁依 D8。
+    - 稽核摘要（D8）：`SessionSummary` 刪 `fulfillment_action_count`、`finance_action_count`，新增失敗筆數與「動作、成功筆數」清單，由 SQL 依動作代碼分組，讀取類不列入；刪 `fulfillmentAreaTerms`、`financeAreaTerms`、`likePatterns`。`AuditAction` 與 `Capability` 的高風險只留動到錢或貨、查看個資、無法復原的項目（現有的是 `ORDER_PII_REVEAL`、`PRODUCT_DELETE` 與 `PRODUCTS_DELETE`），發布、下架、排程、轉草稿改中風險。`SessionAuditConsole.tsx` 刪警示區塊、「稽核狀態」與表格的「理由」欄，摘要列出各動作筆數，風險筆數保留但不用警示色；`AllAuditLogConsole.tsx` 的「理由」欄保留。後台與結束對話框讀同一份摘要。
     - 兩邊的 `lib/sentry/scrub.ts` 加 `cf-access-jwt-assertion`。
     - 刪除：`CreateDelegationHandoff`、兌換、`adm/enter`、`adm/api/session/**`、`assertDelegatedTarget`、代行 cookie、gateway 工作階段路由與留下的檔案、`internal/legacy/delegationservice`、`pkg/delegation`；代行的機敏上傳（`adm/api/media/secure_uploads/**`、`DelegatedChunkRoute`、`DelegatedPreviewRoute`、`delegatedUploader`，`BeginSecureUpload` 改列不可代行）：只有證件與申訴在用，代行畫面沒有呼叫。
     - 轉接清單：資源 service 只列 service，授權由單體宣告表判斷；`DelegationAdminService` 只轉發 `GetSession`、`EndSession`、`GetSessionSummary`。
-  - **3c 刪欄位**：憑證與交接碼欄位、`reason_label`、`case_reference_required`、`OFFSET` 分頁死參數。
+  - **3c 刪欄位**：憑證與交接碼欄位、`reason_label`、`case_reference_required`、`OFFSET` 分頁死參數。狀態推導已看 `ended_at`（3a），所以 `finish` 結束時改寫 `expires_at` 的 `Clamp` 不再需要：確認沒有其他讀取端依賴後刪除，讓到期時間保留原值。
   - 消費端與驗收搜尋（為 0；另排除凍結的 CodeMeta 生成檔；所有排除寫在最後，否則會被前面的 `--glob` 蓋過）：`rg -n 'HandoffCode|DelegationHandoff|RedeemHandoff|handoff_code|handoff_expires|handoff/redeem|adm/enter|X-HK-Operation-Session|OperationCredential|credential_hash|assertDelegatedTarget|legacy/delegationservice|hk_delegated_operation|secure_uploads' backend/internal backend/gateway backend/cmd api admin/src website`；`secure_uploads` 的店主路徑列為允許剩餘。
   - 既有 mutation 要改寫或刪除並寫明由誰接手：`b1-3c3`、`b4-6`、`b4-6b2a4ab`、`b4-6b2a4c`、`b4-6b2b`、`b4-6b2f`。
   - 文件：`api-design-guidelines-connect.md`、`social.md`、`catalog.md`、`media.md`、`delegation.md`、模組 `AGENTS.md`、設計書 56。規格寫明代行與後台共用同一個管理員限流額度。
-  - 不能動：期限常數、`finish`、店主的機敏上傳、代行頁的版面。
+  - 不能動：期限常數、`finish` 的轉移規則（3c 的 `Clamp` 除外）、店主的機敏上傳、代行頁的版面。
   - 驗收：共同驗收；integration：甲的工作階段由乙讀取、使用、結束都被拒，店主帳號帶標頭被拒，沒有登入被拒，已結束的 ID 被拒，撤銷角色後立即被拒，店家收回授權後能力變少，`GetSession` 不延長閒置。website 測試：預覽與公開網域的 `/adm` 是 404、正式環境不讀 `ADMIN_DEV_TOKEN`、瀏覽器自帶的 `Authorization` 被丟掉、轉址或不透明回應顯示重新登入、工作區網域能載入商品分類、該網域的 `/api/auth` 被拒。mutation 各要變紅：拿掉查詢的 `actor_admin_id` 條件、接受店主身分、`GetSession` 會延長、轉接清單放進 `RevokeSession`、網域檢查改成未設定就放行。
   - 停止條件：含管理員身分的回應會進入共用快取。
 - [ ] **4. session ID 改 UUIDv7**（被擋於：步驟 3；legacy proto 以 `int64` 帶它）
@@ -120,7 +122,7 @@
   - 驗收：同步驟 8；另加 integration：重送不重複退款、超過可退金額被拒（店主方法的規則）。
 - [ ] **10. 收尾**：模組完成的定義逐項核對；design-review 看 diff；附件無空格；行為併入規格；CARRYOVER 每個「到 A10」的列改成現況；延後項搬回主清單；主計畫 A10 打勾；刪本計畫與附件。步驟 8 畫面與步驟 9 若仍等 B8，移到 B8 計畫後即可收尾。
 
-需要人做的事：步驟 3（後台稽核頁）、6、7、8、9 的畫面在實作前給 Will 看；部署前取得網域並做專用網域實測。
+需要人做的事：步驟 6、7、8、9 的畫面在實作前給 Will 看；部署前取得網域並做專用網域實測。
 
 ## 決定
 
@@ -133,13 +135,14 @@
 | D5 改店面的稽核 | 一次更新一筆 `STOREFRONT_UPDATE`，列出變更欄位。重新評估：要單獨篩選「換 logo」 | 已決（Will 2026-12-22） |
 | D7 代行訂單頁的過渡 | 先移除，等 B8 步驟 8 的店主訂單頁完成後直接共用；期間 dev 不能代行看訂單。不現在改接：新契約沒有總筆數、依篩選的狀態筆數、物流狀態與付款方式，改完仍會被店主頁取代 | 已決（Will 2026-12-22） |
 | D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
+| D8 後台稽核頁 | 稽核頁只如實列出做了什麼：摘要依動作統計，不顯示違規警示與「稽核狀態」；高風險只標動到錢或貨、查看個資、無法復原的動作；單一工作階段的表格不重複理由；異常改由監控通知 | 已決（Will 2026-12-22），ADR D7 |
 
 ## 進度
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
 | 1 資格併入角色 | 完成 | 本機檢查；`/code-review` 無發現；CI（`6b93c9d8c`）16 個 workflow 有 15 個通過，3 個 mutant 都在拒絕或排程狀態的斷言上變紅；backend monolith 失敗的 13 個測試與前一個 commit `38f2d1833` 完全相同（B8 6a3 接受報價），delegation 相關套件全過 | 無 | `1ceade4d9` |
-| 2 刪 gateway 代行訂單與兩段式稽核 | 程式完成待驗收 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異 | integration、mutation 只由 CI 跑 | `45509013f` |
+| 2 刪 gateway 代行訂單與兩段式稽核 | 完成 | 本機檢查；`/code-review` 4 個發現都已修；`atlas-diff` 重放全部 migration 無差異；CI（`341bbd096`）21 個 workflow 有 20 個通過，mutant 在第二次執行回錯的斷言上變紅；backend Java tests 失敗是既有的：integration 測試 95 個低於下限 100 | 無 | `45509013f` |
 | 3 管理員身分取代代行憑證 | 未開始 | | | |
 | 4 session ID 改 UUIDv7 | 未開始 | | | |
 | 5 UpdateMyStore 接受代行 | 未開始 | | | |

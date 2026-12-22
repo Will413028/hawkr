@@ -32,6 +32,7 @@
 - **D4 出貨與退款**：開放，各為獨立能力 `ORDERS_FULFILL`、`ORDERS_REFUND`（取消訂單與退款）。管理員角色與店家授權都要包含才可用，不在預設能力內。可退金額、狀態與防重送沿用店主的方法。
 - **D5 仍不可代行**：收款帳戶、身分驗證、帳號安全、關店。這些動作決定錢進誰的帳戶、店家歸誰控制。
 - **D6 資格**：併入後台角色，刪除 `delegation.admin_eligibilities`；有 `delegation.sessions.create` 權限就能開始代行。這是 `2026-10-04-admin-roles.md` 原定的 A10 收尾，取代整合版 ADR 仍列為現行的資格表。需要「是 OWNER 但不能代行」時，用另一個角色表達。
+- **D7 稽核頁**（Will，2026-12-22）：權限負責擋，稽核頁只如實列出做了什麼，異常由監控通知。摘要依動作代碼統計；高風險只標動到錢或貨、查看個資、無法復原的動作，是標記而不是違規。不保留頁面上的違規警示：要有人打開才看得到，而且未授權的操作已被權限擋下。代價是發布與下架不再有高風險標記，異常通知要等第一次部署前接監控才有。
 
 ## 理由
 
@@ -50,6 +51,7 @@ A 的每個補丁都在讓第二套身分追上第一套；拿掉第二套，連
 ## 撤銷條件
 
 - 實測發現 Access 身分無法穩定送到 Vercel 上的 website：先改由後台的 Worker 代理工作區，仍不行才回到 A。
+- 法規或合約要求發布類操作逐筆覆核：重訂 D7 的高風險範圍。
 - 代行者不再是平台管理員（例如開放外部服務商）：重新評估身分來源。
 
 ## 相關
@@ -58,4 +60,5 @@ A 的每個補丁都在讓第二套身分追上第一套；拿掉第二套，連
 - 微軟 GDAP：https://learn.microsoft.com/en-us/partner-center/customers/gdap-introduction
 - Clerk：https://clerk.com/docs/guides/users/impersonation 、WorkOS：https://workos.com/docs/authkit/impersonation
 - Cloudflare Access 多網域：https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/
+- Shopify 活動紀錄：https://help.shopify.com/en/manual/shopify-admin/activity-logs 、Google Access Transparency：https://docs.cloud.google.com/assured-workloads/access-transparency/docs/reading-logs
 - Vercel 反向代理：https://vercel.com/docs/security/reverse-proxy
