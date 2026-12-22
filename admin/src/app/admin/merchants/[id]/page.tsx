@@ -34,7 +34,10 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { amountText } from "@/app/admin/anomalies/payment-lists";
 import { setSellerQuotaRequest } from "@/app/admin/coupons/coupon-management";
 import ProductTakedownDialog from "@/app/admin/products/ProductTakedownDialog";
-import { orderHref } from "@/app/admin/transactions/order-filters";
+import {
+	orderHref,
+	orderListHref,
+} from "@/app/admin/transactions/order-filters";
 import {
 	orderStatusText,
 	orderStatusVariant,
@@ -1120,52 +1123,62 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 							</button>
 						</div>
 					) : orders.length > 0 ? (
-						<table className="tab-table">
-							<thead>
-								<tr>
-									<th>訂單編號</th>
-									<th>訂單時間</th>
-									<th>買家</th>
-									<th>訂單金額</th>
-									<th>訂單狀態</th>
-									<th>操作</th>
-								</tr>
-							</thead>
-							<tbody>
-								{orders.map((o) => {
-									const buyerName =
-										o.buyer?.displayName || o.buyer?.buyerId || "-";
-									return (
-										<tr key={o.orderNo}>
-											<td>{o.orderNo}</td>
-											<td>{timeText(o.placedAt)}</td>
-											<td>
-												<div className="order-buyer">
-													<div className="order-buyer-avatar">
-														<span>{buyerName.charAt(0)}</span>
+						<>
+							<table className="tab-table">
+								<thead>
+									<tr>
+										<th>訂單編號</th>
+										<th>訂單時間</th>
+										<th>買家</th>
+										<th>訂單金額</th>
+										<th>訂單狀態</th>
+										<th>操作</th>
+									</tr>
+								</thead>
+								<tbody>
+									{orders.map((o) => {
+										const buyerName =
+											o.buyer?.displayName || o.buyer?.buyerId || "-";
+										return (
+											<tr key={o.orderNo}>
+												<td>{o.orderNo}</td>
+												<td>{timeText(o.placedAt)}</td>
+												<td>
+													<div className="order-buyer">
+														<div className="order-buyer-avatar">
+															<span>{buyerName.charAt(0)}</span>
+														</div>
+														<span>{buyerName}</span>
 													</div>
-													<span>{buyerName}</span>
-												</div>
-											</td>
-											<td>{amountText(o.payableAmount)}</td>
-											<td>
-												<StatusBadge variant={orderStatusVariant(o.status)}>
-													{orderStatusText(o.status)}
-												</StatusBadge>
-											</td>
-											<td>
-												<Link
-													className="btn-view-item"
-													href={orderHref(o.orderNo)}
-												>
-													查看訂單
-												</Link>
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
+												</td>
+												<td>{amountText(o.payableAmount)}</td>
+												<td>
+													<StatusBadge variant={orderStatusVariant(o.status)}>
+														{orderStatusText(o.status)}
+													</StatusBadge>
+												</td>
+												<td>
+													<Link
+														className="btn-view-item"
+														href={orderHref(o.orderNo)}
+													>
+														查看訂單
+													</Link>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+							{ordersQuery.data?.nextPageToken ? (
+								<Link
+									className="btn-view-item"
+									href={orderListHref({ storeId: storeIdStr })}
+								>
+									查看全部訂單
+								</Link>
+							) : null}
+						</>
 					) : (
 						<div className="tab-empty-state">
 							<MaterialSymbol name="list_alt" />

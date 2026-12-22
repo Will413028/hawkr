@@ -187,7 +187,7 @@ function Lines({ order }: { order: AdminOrder }) {
 									</div>
 									<div className="cell-sub">{line.skuName}</div>
 								</td>
-								<td>{amountText(line.unitPrice)}</td>
+								<td>{line.unitPrice ? amountText(line.unitPrice) : "—"}</td>
 								<td>{quantityText(line.quantity, line.unit)}</td>
 								<td>{amountText(line.lineTotal)}</td>
 							</tr>

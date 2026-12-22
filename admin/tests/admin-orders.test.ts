@@ -210,6 +210,11 @@ test("列表：載入更多依游標接續，不重複不遺漏；換篩選回�
 	await until(() => requests.length === 4, "換篩選");
 	assert.equal(requests[3].pageToken, "");
 	await until(() => rowOrderNos().length === 2, "回第一頁");
+
+	await click("全部");
+	await until(() => requests.length === 5, "換回原篩選");
+	await until(() => rowOrderNos().length === 2, "換回原篩選仍從第一頁開始");
+	assert.equal(requests[4].pageToken, "");
 });
 
 test("列表：刷新只留第一頁", async () => {
@@ -359,7 +364,6 @@ test("詳情：詢價訂單沒有商品連結，顯示數量與單位，買家�
 							productTitle: "有機米",
 							quantity: 3,
 							unit: Unit.KILOGRAM,
-							unitPrice: money(100),
 							lineTotal: money(300),
 						},
 					],
@@ -368,7 +372,7 @@ test("詳情：詢價訂單沒有商品連結，顯示數量與單位，買家�
 	});
 	const text = bodyText();
 	assert.ok(text.includes("來源：詢價"));
-	assert.ok(text.includes("3 公斤"));
+	assert.ok(text.includes("—3 公斤"));
 	assert.ok(text.includes("已刪除"));
 	assert.equal(doc().querySelector('a[href^="/admin/products/"]'), null);
 });
@@ -636,7 +640,7 @@ test("商家頁歷史訂單：以店家 ID 查詢並連到訂單詳情", async (
 			service(OrderingAdminService, {
 				searchOrders: (req: Search) => {
 					requests.push(req);
-					return { orders: [item("O7")] };
+					return { orders: [item("O7")], nextPageToken: "p2" };
 				},
 			} as never);
 		}),
@@ -649,4 +653,8 @@ test("商家頁歷史訂單：以店家 ID 查詢並連到訂單詳情", async (
 	assert.equal(requests[0].storeId, "s-1");
 	assert.equal(requests[0].pageSize, 50);
 	assert.ok(doc().querySelector('a[href="/admin/transactions/O7"]'));
+	assert.ok(
+		doc().querySelector('a[href="/admin/transactions?store_id=s-1"]'),
+		"還有更多訂單時要連到這家店的完整列表",
+	);
 });

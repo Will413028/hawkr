@@ -179,6 +179,33 @@
    "new": "? { pageSize: MERCHANT_ORDER_PAGE_SIZE }",
    "test": "tests/admin-orders.test.ts 商家頁歷史訂單",
    "why": "商家訂單沒有以店家篩選"
+  },
+  {
+   "id": "quote-line-without-unit-price",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "line.unitPrice ? amountText(line.unitPrice) : \"—\"",
+   "new": "amountText(line.unitPrice)",
+   "test": "tests/admin-orders.test.ts 詳情：詢價訂單沒有商品連結",
+   "why": "詢價明細沒有單價就壞：預期紅在算繪拋 MoneyError"
+  },
+  {
+   "id": "filter-return-keeps-old-pages",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/page.tsx",
+   "old": "if (paging.key !== filterKey)",
+   "new": "if (false)",
+   "test": "tests/admin-orders.test.ts 列表：載入更多依游標接續",
+   "why": "換回原篩選沿用舊游標：預期紅在換回後的列數"
+  },
+  {
+   "id": "store-orders-hide-the-rest",
+   "stack": "admin",
+   "file": "admin/src/app/admin/merchants/[id]/page.tsx",
+   "old": "ordersQuery.data?.nextPageToken ?",
+   "new": "!ordersQuery.data?.nextPageToken ?",
+   "test": "tests/admin-orders.test.ts 商家頁歷史訂單",
+   "why": "超過一頁沒有提示：預期紅在完整列表連結"
   }
  ]
 }

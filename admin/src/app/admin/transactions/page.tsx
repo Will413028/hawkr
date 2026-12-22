@@ -43,6 +43,8 @@ export default function OrdersPage() {
 	const [paging, setPaging] = useState<{ key: string; tokens: PageTokens }>(
 		() => ({ key: filterKey, tokens: firstPage() }),
 	);
+	if (paging.key !== filterKey)
+		setPaging({ key: filterKey, tokens: firstPage() });
 	const tokens = paging.key === filterKey ? paging.tokens : firstPage();
 
 	const transport = useTransport();
