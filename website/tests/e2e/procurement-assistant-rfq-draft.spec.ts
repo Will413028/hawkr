@@ -5,6 +5,8 @@ import {
 	turnResultJson,
 } from "./helpers/mock-procurement-connect";
 import {
+	candidateJson,
+	candidateSearchJson,
 	pricePreviewData,
 	publicationResultJson,
 	RFQ_APPROVAL_ID,
@@ -244,6 +246,12 @@ test.describe("procurement assistant — RFQ price review", {
 							revisionId: nextRevisionId,
 							status: "REQUEST_STATUS_MATCHING",
 						}),
+			candidateSearchPollHandler: () =>
+				candidateSearchJson("SUCCEEDED", [
+					candidateJson("seller-green", "範例鮮果合作社", {
+						selected: answers.length > 0,
+					}),
+				]),
 		});
 		await mockBuyerAddresses(page, [
 			{

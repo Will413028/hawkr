@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { ViewTransitions } from "@/components/shared/view-transitions";
 import Button from "@/components/ui/Button";
 import { renderWithIntl } from "@/tests/browser/render";
 import ClarifyQuestionCard from "./ClarifyQuestionCard";
@@ -90,9 +91,11 @@ type RenderOptions = Parameters<typeof renderWithIntl>[1];
 function setup(overrides: Partial<CardProps> = {}, options?: RenderOptions) {
 	const args = makeArgs(overrides);
 	renderWithIntl(
-		<QuestionList>
-			<ClarifyQuestionCard {...args} />
-		</QuestionList>,
+		<ViewTransitions>
+			<QuestionList>
+				<ClarifyQuestionCard {...args} />
+			</QuestionList>
+		</ViewTransitions>,
 		{ frameMaxWidth: 860, ...options },
 	);
 	return args;
