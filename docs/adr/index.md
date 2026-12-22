@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 143 份 ADR：現行有效 116 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 144 份 ADR：現行有效 117 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -149,7 +149,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-22 | [會員資格與客戶消費統計直接讀訂單，不另存投影](2026-12-22-coupon-membership-and-crm-stats-read-ordering.md) | accepted（Will，2026-12-22）；取代… |
-| 2026-12-05 | [coupon 模組 B7 的決定：錢包模型、結帳介面在呼叫方 transaction 內、限店以 store_id 為唯一依據](2026-12-05-coupon-b7-execution-decisions.md) |  |
+| 2026-12-05 | [coupon 模組 B7 的決定：錢包模型、結帳介面在呼叫方 transaction 內、限店以 store_id 為唯一依據](2026-12-05-coupon-b7-execution-decisions.md) | accepted（Will，2026-11-23 至 2026-12-05 分次決定）；「MEMBER 資格（D3、D17）」由… |
 | 2026-11-23 | [review、im、crm 遷移 A6 的執行決定：評分重算走 purge、client 整批切換、拿掉回覆引用、特性測試豁免](2026-11-23-review-im-crm-a6-execution-decisions.md) |  |
 | 2026-11-23 | [通知模組 A8 的執行決定：呈現分類取代型別 enum、處分由擁有者發、送出文字保留到期](2026-11-23-notification-a8-execution-decisions.md) |  |
 | 2026-11-22 | [評價、聊天、CRM 搬進單體的產品與資料政策](2026-11-22-review-chat-crm-policy-in-monolith.md) |  |
@@ -160,6 +160,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [詢價適用一般商品，接受報價走一般結帳，需求不存收件個資](2026-12-23-rfq-general-goods-and-accept-through-checkout.md) | proposed（方向由 Will 2026-12-22 決定；欄位與畫面細節待確認）；接受後取代… |
 | 2026-11-23 | [買家接受報價比對「賣家實際收到內容的 hash」，不再比對確認快照的 hash](2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md) | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
 | 2026-11-20 | [ai-service 遷移 A9 的執行決定：記憶體輪次、每 run 一個 job、草稿加單次核准、邀請制詢價、修圖計數器配額](2026-11-20-ai-service-a9-execution-decisions.md) |  |
 | 2026-11-19 | [ai-service 搬進單體：只留平台內採購、三個模組、串流改 Connect](2026-11-19-ai-service-monolith-scope.md) |  |

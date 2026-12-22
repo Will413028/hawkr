@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-11-23 至 2026-12-05 分次決定） |
+| 狀態 | accepted（Will，2026-11-23 至 2026-12-05 分次決定）；「MEMBER 資格（D3、D17）」由 `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md` 取代 |
 | 領域 | engagement |
 | 日期 | 2026-12-05 |
 | 影響範圍 | `backend/internal/modules/coupon`、`backend/internal/legacy/couponserver`、`backend/internal/legacy/couponconsumer`、`api/` 的 coupon 契約、website、admin、buyer-app、seller-app 的券畫面 |
