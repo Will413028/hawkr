@@ -10,13 +10,13 @@
       "why": "分類失效重開時要沿用配送地區"
     },
     {
-      "id": "seller-content-carries-ship-to-reference",
+      "id": "seller-content-repeats-the-city-as-the-district",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/rfq/compile.go",
       "old": "Locality: deref(rev.Locality)}",
-      "new": "Locality: rev.ShipToID.String()}",
+      "new": "Locality: deref(rev.AdministrativeArea)}",
       "test": "internal/modules/procurement/internal/sellerside ^TestGetReturnsTheSellerFacingContentAndSummary$",
-      "why": "Seller-facing content carries a reference to the receiver snapshot instead of a coarse code; the delivery area equality assertion fails. The seller model has no receiver-detail field and compile never loads the snapshot row, so this is the closest break that still builds."
+      "why": "Sellers are shown the city code where the district belongs; the delivery area equality assertion fails."
     },
     {
       "id": "pending-question-ignores-active-revision",
