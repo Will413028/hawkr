@@ -170,7 +170,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "crm.erase_party", "crm.erase_sweep",
 		"review.purge_author", "legacy.review_created", "legacy.buyer_order_completed",
-		"legacy.crm_order_completed", "legacy.crm_refund_completed", "contentmatch.cleanup_expired_bank_entries",
+		"contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.submit_transfer",
 	}
@@ -179,7 +179,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 			t.Errorf("River rejected registered kind %q: %v", kind, err)
 		}
 	}
-	wantConsumers := []string{"buyer", "crm", "coupon", "catalog"}
+	wantConsumers := []string{"buyer", "catalog"}
 	gotConsumers := make([]string, 0, len(app.graph.consumers))
 	for _, consumer := range app.graph.consumers {
 		gotConsumers = append(gotConsumers, consumer.name)

@@ -42,14 +42,22 @@ func Insert(ctx context.Context, d *db.DB, o Order) (uuid.UUID, error) {
 	return id, err
 }
 
+func rejectReason(status string) *string {
+	if status != "REJECTED" {
+		return nil
+	}
+	reason := "已提供簽收證明"
+	return &reason
+}
+
 func Return(ctx context.Context, d *db.DB, orderID uuid.UUID, status string, refund *int64, at time.Time) error {
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount)
-		VALUES ($1, $2, $3, 'DEFECTIVE', $4, $4, $5)`, uuid.NewV7(), orderID, status, at, refund)
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount, reject_reason)
+		VALUES ($1, $2, $3, 'DEFECTIVE', $4, $4, $5, $6)`, uuid.NewV7(), orderID, status, at, refund, rejectReason(status))
 	return err
 }
 
 func NotReceived(ctx context.Context, d *db.DB, orderID uuid.UUID, status string, at time.Time) error {
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at)
-		VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), orderID, status, at)
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at, reject_reason)
+		VALUES ($1, $2, $3, $4, $4, $5)`, uuid.NewV7(), orderID, status, at, rejectReason(status))
 	return err
 }

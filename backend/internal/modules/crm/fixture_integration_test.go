@@ -3,11 +3,8 @@
 package crm_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"sync"
@@ -92,36 +89,6 @@ func (q *queue) count(kind string) int {
 	return n
 }
 
-type logSink struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (l *logSink) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.Write(p)
-}
-
-func (l *logSink) levels() []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	var out []string
-	for _, line := range bytes.Split(l.buf.Bytes(), []byte("\n")) {
-		if len(line) == 0 {
-			continue
-		}
-		var r struct {
-			Level string `json:"level"`
-		}
-		if err := json.Unmarshal(line, &r); err != nil {
-			panic(err)
-		}
-		out = append(out, r.Level)
-	}
-	return out
-}
-
 type fixture struct {
 	t       *testing.T
 	db      *db.DB
@@ -129,7 +96,6 @@ type fixture struct {
 	q       *queue
 	owner   *buyer.Module
 	bus     *events.Bus
-	logs    *logSink
 	gate    *suspendable
 	tick    *atomic.Int64
 	onNewID *atomic.Pointer[func()]
@@ -212,7 +178,6 @@ func setup(t *testing.T) *fixture {
 		storeIDs[i] = storeID
 	}
 	seedBuyers(t, d, buyer1, buyer1+99)
-	logs := &logSink{}
 	ids, hook := newIDs(), &atomic.Pointer[func()]{}
 	newID := func() uuid.UUID {
 		if h := hook.Load(); h != nil {
@@ -220,10 +185,10 @@ func setup(t *testing.T) *fixture {
 		}
 		return ids()
 	}
-	m := crm.New(crm.Deps{DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newID, Now: now, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
+	m := crm.New(crm.Deps{DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newID, Now: now, Logger: log})
 	events.Subscribe(bus, m.OnBuyerDeleted)
 	events.Subscribe(bus, m.OnStoreRetired)
-	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, logs: logs, gate: gate, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
+	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, gate: gate, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
 }
 
 func (f *fixture) exec(sql string, args ...any) {
@@ -301,7 +266,5 @@ func noErrors(t *testing.T, errs []error) {
 		}
 	}
 }
-
-func sn(n int) string { return fmt.Sprintf("%d", n) }
 
 func errOnly[T any](_ T, err error) error { return err }

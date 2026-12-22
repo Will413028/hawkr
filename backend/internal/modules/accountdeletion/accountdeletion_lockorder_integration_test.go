@@ -255,8 +255,8 @@ func TestDeletionLocksBuyerAndSellerBeforeCrmRows(t *testing.T) {
 			events.Subscribe(f.bus, m.OnBuyerDeleted)
 			id, buyerID := f.account(t)
 			s := f.store(t, id)
-			if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO crm.customers (store_id, buyer_id, total_spent, order_count, first_order_at, updated_at, currency)
-				VALUES ($1, $2, 100, 1, now(), now(), 'TWD')`, s.StoreID, buyerID); err != nil {
+			if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO crm.customers (store_id, buyer_id, updated_at)
+				VALUES ($1, $2, now())`, s.StoreID, buyerID); err != nil {
 				t.Fatal(err)
 			}
 			f.orders.mu.Lock()
