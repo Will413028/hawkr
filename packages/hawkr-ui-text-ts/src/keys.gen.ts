@@ -285,6 +285,12 @@ export type UiTextKey =
 	| "ordering.OrderStatus.ORDER_STATUS_PAID"
 	| "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT"
 	| "ordering.OrderStatus.ORDER_STATUS_SHIPPED"
+	| "ordering.SellerOrder.carrier_name_label"
+	| "ordering.SellerOrder.open_ship_form_action"
+	| "ordering.SellerOrder.ship_action"
+	| "ordering.SellerOrder.ship_by_banner"
+	| "ordering.SellerOrder.shipping_title"
+	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING"
 	| "payment.PaymentAccountStatus.PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED"
@@ -1293,9 +1299,30 @@ export function orderingOrderStatus(v: OrderStatus): UiMessage | undefined {
 	return { key };
 }
 
+export function orderingSellerOrderCarrierNameLabel(): UiMessage {
+	return { key: "ordering.SellerOrder.carrier_name_label" };
+}
+
+export function orderingSellerOrderOpenShipFormAction(): UiMessage {
+	return { key: "ordering.SellerOrder.open_ship_form_action" };
+}
+
+export function orderingSellerOrderShipAction(): UiMessage {
+	return { key: "ordering.SellerOrder.ship_action" };
+}
+
+export function orderingSellerOrderShipByBanner(a: { time: string }): UiMessage {
+	return { key: "ordering.SellerOrder.ship_by_banner", values: { time: a.time } };
+}
+
+export function orderingSellerOrderShippingTitle(): UiMessage {
+	return { key: "ordering.SellerOrder.shipping_title" };
+}
+
 const PAYMENT_EARNINGS_HOLD_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE",
 	2: "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING",
+	3: "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED",
 };
 
 export function paymentEarningsHoldReason(v: EarningsHoldReason): UiMessage | undefined {

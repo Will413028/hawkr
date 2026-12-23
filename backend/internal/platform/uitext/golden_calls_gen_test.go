@@ -173,6 +173,16 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderSource(goldenEnum(c.Value, "ORDER_SOURCE_"))
 	case "ordering.OrderStatus":
 		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
+	case "ordering.SellerOrder.carrier_name_label":
+		return t.OrderingSellerOrderCarrierNameLabel(), true
+	case "ordering.SellerOrder.open_ship_form_action":
+		return t.OrderingSellerOrderOpenShipFormAction(), true
+	case "ordering.SellerOrder.ship_action":
+		return t.OrderingSellerOrderShipAction(), true
+	case "ordering.SellerOrder.ship_by_banner":
+		return t.OrderingSellerOrderShipByBanner(goldenString(c, "time")), true
+	case "ordering.SellerOrder.shipping_title":
+		return t.OrderingSellerOrderShippingTitle(), true
 	case "payment.EarningsHoldReason":
 		return t.PaymentEarningsHoldReason(goldenEnum(c.Value, "EARNINGS_HOLD_REASON_"))
 	case "payment.PaymentAccountStatus":

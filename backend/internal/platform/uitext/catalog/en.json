@@ -414,6 +414,24 @@
     "ordering.OrderStatus.ORDER_STATUS_SHIPPED": {
       "message": "Shipped"
     },
+    "ordering.SellerOrder.carrier_name_label": {
+      "message": "Carrier name"
+    },
+    "ordering.SellerOrder.open_ship_form_action": {
+      "message": "Add shipping details"
+    },
+    "ordering.SellerOrder.ship_action": {
+      "message": "Ship"
+    },
+    "ordering.SellerOrder.ship_by_banner": {
+      "message": "Ship by {time}"
+    },
+    "ordering.SellerOrder.shipping_title": {
+      "message": "Shipment"
+    },
+    "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": {
+      "message": "Paid out after the order completes"
+    },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
       "message": "Your payout account isn't active yet. We'll transfer this once it's active."
     },

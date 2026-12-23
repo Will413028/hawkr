@@ -108,6 +108,8 @@ const (
 	HoldPayoutAccountInactive EarningsHoldReason = "PAYOUT_ACCOUNT_INACTIVE"
 
 	HoldProcessing EarningsHoldReason = "PROCESSING"
+
+	HoldOrderNotCompleted EarningsHoldReason = "ORDER_NOT_COMPLETED"
 )
 
 type OrderEarnings struct {

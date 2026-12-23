@@ -34,6 +34,26 @@ func TestTheOrderEarningsNetIsWhatWasMovedAndAnOutstandingAmountWaitsForTheAccou
 	}
 }
 
+func TestAPaidOrderThatIsNotCompletedCarriesTheExpectedAmountAndSaysItWaitsForCompletion(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.paidPayment(t, "E-4", 100)
+	got, err := f.module.OrderEarnings(ctx, 7, "E-4")
+	must(t, err)
+	if !netIs(got, 0) || got.Outstanding == nil || *got.Outstanding != 100 || got.HoldReason != "ORDER_NOT_COMPLETED" {
+		t.Fatalf("完成之前：%+v", got)
+	}
+	f.enableAccount(t, 7, "acct_7", true)
+	f.release(t, "E-4")
+	f.settle(t)
+	got, err = f.module.OrderEarnings(ctx, 7, "E-4")
+	must(t, err)
+	if !netIs(got, 100) || got.Outstanding != nil || got.HoldReason != "" {
+		t.Fatalf("完成之後：%+v", got)
+	}
+}
+
 func TestTheOrderEarningsOfAnotherStoreIsNotFound(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

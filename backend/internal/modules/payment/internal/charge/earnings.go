@@ -53,9 +53,6 @@ func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo st
 		net := moved.Transferred - moved.Reversed
 		out = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}
 	}
-	if row.ReleasedAt == nil {
-		return out, nil
-	}
 	missing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)
 	if err != nil {
 		return model.OrderEarnings{}, err
@@ -73,9 +70,13 @@ func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo st
 		return out, nil
 	}
 	out.Outstanding = &diff
-	out.HoldReason = model.HoldProcessing
-	if row.SettleBlockedReason != nil && *row.SettleBlockedReason == string(model.SettleAccountInactive) {
+	switch {
+	case row.ReleasedAt == nil:
+		out.HoldReason = model.HoldOrderNotCompleted
+	case row.SettleBlockedReason != nil && *row.SettleBlockedReason == string(model.SettleAccountInactive):
 		out.HoldReason = model.HoldPayoutAccountInactive
+	default:
+		out.HoldReason = model.HoldProcessing
 	}
 	return out, nil
 }

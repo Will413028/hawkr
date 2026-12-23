@@ -1292,6 +1292,41 @@ func (t Text) OrderingOrderStatus(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingSellerOrderCarrierNameLabel() string {
+	if t.Locale() == EN {
+		return "Carrier name"
+	}
+	return "承運商名稱"
+}
+
+func (t Text) OrderingSellerOrderOpenShipFormAction() string {
+	if t.Locale() == EN {
+		return "Add shipping details"
+	}
+	return "填寫出貨資訊"
+}
+
+func (t Text) OrderingSellerOrderShipAction() string {
+	if t.Locale() == EN {
+		return "Ship"
+	}
+	return "出貨"
+}
+
+func (t Text) OrderingSellerOrderShipByBanner(time string) string {
+	if t.Locale() == EN {
+		return "Ship by " + time
+	}
+	return "請在 " + time + " 前出貨"
+}
+
+func (t Text) OrderingSellerOrderShippingTitle() string {
+	if t.Locale() == EN {
+		return "Shipment"
+	}
+	return "出貨"
+}
+
 func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1299,6 +1334,8 @@ func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
 			return "Your payout account isn't active yet. We'll transfer this once it's active.", true
 		case "PROCESSING":
 			return "Processing. No action needed on your side.", true
+		case "ORDER_NOT_COMPLETED":
+			return "Paid out after the order completes", true
 		}
 	}
 	switch v {
@@ -1306,6 +1343,8 @@ func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
 		return "收款帳戶尚未開通，開通後會自動轉入。", true
 	case "PROCESSING":
 		return "處理中，你不需要做任何事。", true
+	case "ORDER_NOT_COMPLETED":
+		return "訂單完成後撥款", true
 	}
 	return "", false
 }

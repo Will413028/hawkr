@@ -1173,6 +1173,36 @@
       "description": "賣家已出貨，待買家收貨與鑑賞期結束。",
       "descriptionOverride": "賣家已出貨，待買家收貨與鑑賞期結束。"
     },
+    "ordering.SellerOrder.carrier_name_label": {
+      "message": "承運商名稱",
+      "description": "賣家出貨對話框選「其他」承運商時，承運商名稱欄位的標籤。"
+    },
+    "ordering.SellerOrder.open_ship_form_action": {
+      "message": "填寫出貨資訊",
+      "description": "待出貨訂單詳情開啟出貨對話框的按鈕。"
+    },
+    "ordering.SellerOrder.ship_action": {
+      "message": "出貨",
+      "description": "待出貨訂單清單列開啟出貨對話框的按鈕。"
+    },
+    "ordering.SellerOrder.ship_by_banner": {
+      "message": "請在 {time} 前出貨",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "待出貨訂單詳情的出貨期限提示。time 是已格式化的出貨期限。"
+    },
+    "ordering.SellerOrder.shipping_title": {
+      "message": "出貨",
+      "description": "待出貨訂單詳情出貨區塊的標題。"
+    },
+    "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": {
+      "message": "訂單完成後撥款",
+      "description": "訂單還沒完成，撥款還沒開始。",
+      "descriptionOverride": "訂單還沒完成，撥款還沒開始。"
+    },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": {
       "message": "收款帳戶尚未開通，開通後會自動轉入。",
       "description": "賣家要去開通收款帳戶。",

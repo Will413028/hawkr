@@ -410,10 +410,18 @@
       "ORDER_STATUS_PAID": "待出貨",
       "ORDER_STATUS_PENDING_PAYMENT": "待付款",
       "ORDER_STATUS_SHIPPED": "已出貨"
+    },
+    "SellerOrder": {
+      "carrier_name_label": "承運商名稱",
+      "open_ship_form_action": "填寫出貨資訊",
+      "ship_action": "出貨",
+      "ship_by_banner": "請在 {time} 前出貨",
+      "shipping_title": "出貨"
     }
   },
   "payment": {
     "EarningsHoldReason": {
+      "EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": "訂單完成後撥款",
       "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "收款帳戶尚未開通，開通後會自動轉入。",
       "EARNINGS_HOLD_REASON_PROCESSING": "處理中，你不需要做任何事。"
     },

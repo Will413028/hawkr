@@ -442,6 +442,7 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf
   case unspecified // = 0
   case payoutAccountInactive // = 1
   case processing // = 2
+  case orderNotCompleted // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -453,6 +454,7 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf
     case 0: self = .unspecified
     case 1: self = .payoutAccountInactive
     case 2: self = .processing
+    case 3: self = .orderNotCompleted
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -462,6 +464,7 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf
     case .unspecified: return 0
     case .payoutAccountInactive: return 1
     case .processing: return 2
+    case .orderNotCompleted: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -471,6 +474,7 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf
     .unspecified,
     .payoutAccountInactive,
     .processing,
+    .orderNotCompleted,
   ]
 
 }
@@ -808,7 +812,7 @@ nonisolated extension Hawkr_Payment_V1alpha1_SettlementBlockedReason: SwiftProto
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EARNINGS_HOLD_REASON_UNSPECIFIED\0\u{1}EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE\0\u{1}EARNINGS_HOLD_REASON_PROCESSING\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EARNINGS_HOLD_REASON_UNSPECIFIED\0\u{1}EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE\0\u{1}EARNINGS_HOLD_REASON_PROCESSING\0\u{1}EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED\0")
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_PaymentAnomalyKind: SwiftProtobuf._ProtoNameProviding {

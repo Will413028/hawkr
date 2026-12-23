@@ -410,10 +410,18 @@
       "ORDER_STATUS_PAID": "Paid",
       "ORDER_STATUS_PENDING_PAYMENT": "Pending payment",
       "ORDER_STATUS_SHIPPED": "Shipped"
+    },
+    "SellerOrder": {
+      "carrier_name_label": "Carrier name",
+      "open_ship_form_action": "Add shipping details",
+      "ship_action": "Ship",
+      "ship_by_banner": "Ship by {time}",
+      "shipping_title": "Shipment"
     }
   },
   "payment": {
     "EarningsHoldReason": {
+      "EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": "Paid out after the order completes",
       "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "Your payout account isn't active yet. We'll transfer this once it's active.",
       "EARNINGS_HOLD_REASON_PROCESSING": "Processing. No action needed on your side."
     },
