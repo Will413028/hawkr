@@ -131,7 +131,7 @@ func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcure
 	})
 	workers := river.NewWorkers()
 	m.AddWorkers(workers)
-	jc, err := jobs.NewWorker(d, workers, map[string]int{river.QueueDefault: 5}, nil)
+	jc, err := jobs.NewWorker(d, workers, map[string]int{river.QueueDefault: 5}, nil, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

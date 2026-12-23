@@ -412,7 +412,7 @@ func TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubsc
 
 	workers := river.NewWorkers()
 	f.catalog.AddWorkers(workers)
-	worker, err := jobs.NewWorker(f.d, workers, map[string]int{river.QueueDefault: 2}, nil)
+	worker, err := jobs.NewWorker(f.d, workers, map[string]int{river.QueueDefault: 2}, nil, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

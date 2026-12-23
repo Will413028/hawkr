@@ -910,7 +910,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	c, err := jobs.NewWorker(d, workerGraph.workers, queues, workerGraph.periodic)
+	c, err := jobs.NewWorker(d, workerGraph.workers, queues, workerGraph.periodic, log)
 	if err != nil {
 		return nil, err
 	}

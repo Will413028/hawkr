@@ -76,6 +76,15 @@ N2 的「請求列」改為在 ordering transaction 內以 River 交易式入列
 
 - **N11 告警機制**（Will 2026-12-16）：單體目前沒有任何指標輸出。日曆次年未匯入與 job 重試耗盡先寫 error 等級結構化 log（固定事件名 `ordering.calendar_next_year_missing`、`ordering.job_discarded`），接告警的機制延後到上線前。替代方案：現在加 Prometheus 指標與規則（新依賴，且沒有規則與推送管道）；admin 列耗盡 job（與 N7 衝突）。
 
+## 修訂 3（2026-12-23，架構審查修正計畫步驟 2）
+
+原決策段保留歷史。N11 的 job 重試耗盡事件改由平台寫：`backend/internal/platform/jobs` 的 worker client 以 River 的 `ErrorHandler` 對所有模組統一寫 `jobs.job_discarded`，取代 `ordering` 專屬的 `ordering.job_discarded`。
+
+- 理由：原做法靠每個 worker 自己包一層，只有 `ordering` 有包，其他模組的 job 被丟棄時沒有任何紀錄。放在 client 一處，新 worker 不必記得。
+- 替代方案：把包裝函式搬到平台讓各模組呼叫（漏包仍然沒有聲音）；後台列出耗盡的 job（與 N7 衝突，維持否決）。
+- 限制：程序當掉後由 River 的 rescuer 直接丟棄的 job 不經過 `ErrorHandler`，不會有這筆事件；接指標時以 `river.river_job` 的狀態計數補上。
+- N11 的另一個事件 `ordering.calendar_next_year_missing` 與「告警在上線前接」不變。
+
 ## Followup
 
 - 無（實作在計畫步驟 3、10、11）。

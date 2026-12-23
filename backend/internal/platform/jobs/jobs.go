@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -42,23 +43,28 @@ func NewInsertOnly(d *db.DB) (*Client, error) {
 	return &Client{river: c}, nil
 }
 
-func NewWorker(d *db.DB, workers *river.Workers, queues map[string]int, periodic []*river.PeriodicJob) (*Client, error) {
-	qc := make(map[string]river.QueueConfig, len(queues))
-	for name, n := range queues {
-		qc[name] = river.QueueConfig{MaxWorkers: n}
-	}
-	c, err := river.NewClient(riverpgxv5.New(d.Pool()), &river.Config{
-		Schema:       Schema,
-		Queues:       qc,
-		Workers:      workers,
-		PeriodicJobs: periodic,
-
-		RescueStuckJobsAfter: RescueStuckJobsAfter,
-	})
+func NewWorker(d *db.DB, workers *river.Workers, queues map[string]int, periodic []*river.PeriodicJob, log *slog.Logger) (*Client, error) {
+	c, err := river.NewClient(riverpgxv5.New(d.Pool()), workerConfig(workers, queues, periodic, log))
 	if err != nil {
 		return nil, fmt.Errorf("jobs：建立 worker client：%w", err)
 	}
 	return &Client{river: c}, nil
+}
+
+func workerConfig(workers *river.Workers, queues map[string]int, periodic []*river.PeriodicJob, log *slog.Logger) *river.Config {
+	qc := make(map[string]river.QueueConfig, len(queues))
+	for name, n := range queues {
+		qc[name] = river.QueueConfig{MaxWorkers: n}
+	}
+	return &river.Config{
+		Schema:       Schema,
+		Queues:       qc,
+		Workers:      workers,
+		PeriodicJobs: periodic,
+		ErrorHandler: discardHandler{log: log},
+
+		RescueStuckJobsAfter: RescueStuckJobsAfter,
+	}
 }
 
 func (c *Client) Enqueue(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {

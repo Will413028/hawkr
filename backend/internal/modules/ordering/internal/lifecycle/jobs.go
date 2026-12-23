@@ -2,7 +2,6 @@ package lifecycle
 
 import (
 	"context"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -69,9 +68,7 @@ type submitRefundWorker struct {
 }
 
 func (w *submitRefundWorker) Work(ctx context.Context, job *river.Job[SubmitRefundArgs]) error {
-	return RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.SubmitRefund(ctx, job.Args)
-	})
+	return w.svc.SubmitRefund(ctx, job.Args)
 }
 
 type closePaymentWorker struct {
@@ -80,9 +77,7 @@ type closePaymentWorker struct {
 }
 
 func (w *closePaymentWorker) Work(ctx context.Context, job *river.Job[ClosePaymentArgs]) error {
-	return RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.ClosePayment(ctx, job.Args.OrderNo)
-	})
+	return w.svc.ClosePayment(ctx, job.Args.OrderNo)
 }
 
 type cancelStorePendingOrdersWorker struct {
@@ -91,9 +86,7 @@ type cancelStorePendingOrdersWorker struct {
 }
 
 func (w *cancelStorePendingOrdersWorker) Work(ctx context.Context, job *river.Job[CancelStorePendingOrdersArgs]) error {
-	return RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.CancelStorePendingOrders(ctx, job.Args.StoreID, job.Args.SuspensionEventID)
-	})
+	return w.svc.CancelStorePendingOrders(ctx, job.Args.StoreID, job.Args.SuspensionEventID)
 }
 
 type cancelExpiredPaymentsWorker struct {
@@ -102,23 +95,7 @@ type cancelExpiredPaymentsWorker struct {
 }
 
 func (w *cancelExpiredPaymentsWorker) Work(ctx context.Context, job *river.Job[CancelExpiredPaymentsArgs]) error {
-	return RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.CancelExpiredPayments(ctx)
-	})
-}
-
-func RunJob[T river.JobArgs](ctx context.Context, log *slog.Logger, job *river.Job[T], fn func() error) error {
-	err := fn()
-	if err != nil && job.Attempt >= job.MaxAttempts {
-		log.ErrorContext(ctx, "ordering.job_discarded",
-			"job_kind", job.Args.Kind(),
-			"job_id", job.ID,
-			"attempt", job.Attempt,
-			"max_attempts", job.MaxAttempts,
-			"error", err,
-		)
-	}
-	return err
+	return w.svc.CancelExpiredPayments(ctx)
 }
 
 func AddWorkers(workers *river.Workers, s *Service) {

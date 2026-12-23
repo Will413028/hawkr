@@ -6,7 +6,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -61,9 +60,7 @@ type warnHandlingDueWorker struct {
 }
 
 func (w *warnHandlingDueWorker) Work(ctx context.Context, job *river.Job[WarnHandlingDueArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.WarnHandlingDue(ctx)
-	})
+	return w.svc.WarnHandlingDue(ctx)
 }
 
 type ResubmitTransfersArgs struct{}
@@ -80,9 +77,7 @@ type resubmitTransfersWorker struct {
 }
 
 func (w *resubmitTransfersWorker) Work(ctx context.Context, job *river.Job[ResubmitTransfersArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.ResubmitUnreleasedTransfers(ctx)
-	})
+	return w.svc.ResubmitUnreleasedTransfers(ctx)
 }
 
 type submitTransferWorker struct {
@@ -91,9 +86,7 @@ type submitTransferWorker struct {
 }
 
 func (w *submitTransferWorker) Work(ctx context.Context, job *river.Job[SubmitTransferArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.SubmitTransfer(ctx, job.Args.OrderNo)
-	})
+	return w.svc.SubmitTransfer(ctx, job.Args.OrderNo)
 }
 
 type cancelOverdueShipmentsWorker struct {
@@ -102,9 +95,7 @@ type cancelOverdueShipmentsWorker struct {
 }
 
 func (w *cancelOverdueShipmentsWorker) Work(ctx context.Context, job *river.Job[CancelOverdueShipmentsArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.CancelOverdueUnshipped(ctx)
-	})
+	return w.svc.CancelOverdueUnshipped(ctx)
 }
 
 type completeDueOrdersWorker struct {
@@ -113,9 +104,7 @@ type completeDueOrdersWorker struct {
 }
 
 func (w *completeDueOrdersWorker) Work(ctx context.Context, job *river.Job[CompleteDueOrdersArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.CompleteDueOrders(ctx)
-	})
+	return w.svc.CompleteDueOrders(ctx)
 }
 
 func AddWorkers(workers *river.Workers, s *Service) {

@@ -5,6 +5,7 @@ package jobs_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -101,7 +102,7 @@ func TestWorkerRunsEnqueuedJobsAndStopsWithTheContext(t *testing.T) {
 	w := &pingWorker{got: make(chan int, 1)}
 	workers := river.NewWorkers()
 	river.AddWorker(workers, w)
-	c, err := jobs.NewWorker(d, workers, map[string]int{river.QueueDefault: 2}, nil)
+	c, err := jobs.NewWorker(d, workers, map[string]int{river.QueueDefault: 2}, nil, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

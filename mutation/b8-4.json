@@ -46,15 +46,6 @@
       "why": "已付款訂單收到第二筆 PAYMENT_SUCCEEDED 時誤當成重複付款而入列自動退款，違反 D-4，測試要紅。"
     },
     {
-      "id": "ordering-worker-skips-job-discarded-log",
-      "stack": "go",
-      "file": "backend/internal/modules/ordering/internal/lifecycle/jobs.go",
-      "old": "\tif err != nil && job.Attempt >= job.MaxAttempts {",
-      "new": "\tif false && err != nil && job.Attempt >= job.MaxAttempts {",
-      "test": "internal/modules/ordering/internal/lifecycle ^TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt$",
-      "why": "River job 重試耗盡時不再寫出 ordering.job_discarded error log（N11），測試要紅。"
-    },
-    {
       "id": "coupon-partial-release-returns-voucher",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",

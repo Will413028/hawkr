@@ -41,7 +41,7 @@
 
 ## 12. 已知限制
 
-- 本文為步驟 4 定稿版本（§1–§4、§6.4 `ordering.job_discarded`、§8.1 結帳、§8.2 3a／4 方法與 §11 結帳原因已定稿）；D12 定案前不改寫步驟 8／11 的售後與出貨畫面流程。
+- 本文為步驟 4 定稿版本（§1–§4、§6.4 `jobs.job_discarded`、§8.1 結帳、§8.2 3a／4 方法與 §11 結帳原因已定稿）；D12 定案前不改寫步驟 8／11 的售後與出貨畫面流程。
 - 售後主線的通知型別、賣家能力名稱，在步驟 5b、8、11 開工時裁決。
 - 步驟 5a 沒有實作的消費端：`OrderForReview`（review 的 `OrderItem.OrderItemID` 是 `int64`，ordering 的明細主鍵是 UUID，兩邊不相容；步驟 5a 只發 `OrderCompleted`）、crm 與 coupon MEMBER 對 `OrderCompleted` 的訂閱。
 - 訂單完成後 `OrderCompleted` 的訂閱者（review、crm、coupon MEMBER）與賣家工作區訊號、通知列都在 5b 以後。

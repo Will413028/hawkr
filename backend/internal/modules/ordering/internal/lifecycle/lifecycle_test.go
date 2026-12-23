@@ -3,7 +3,6 @@ package lifecycle
 import (
 	"bytes"
 	"context"
-	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
-	"github.com/riverqueue/river/rivertype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -297,35 +295,6 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	ref := j.enqueued[0].args.(SubmitRefundArgs)
 	if ref.OrderNo != "O-CANCEL" || ref.Amount != 800 || !ref.Auto {
 		t.Fatalf("unexpected refund args: %+v", ref)
-	}
-}
-
-func TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt(t *testing.T) {
-	t.Parallel()
-	var logBuf bytes.Buffer
-	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
-	boom := errors.New("boom")
-
-	jobRetry := &river.Job[ClosePaymentArgs]{
-		JobRow: &rivertype.JobRow{ID: 42, Attempt: 6, MaxAttempts: 7},
-		Args:   ClosePaymentArgs{OrderNo: "O-1"},
-	}
-	if err := RunJob(context.Background(), logger, jobRetry, func() error { return boom }); !errors.Is(err, boom) {
-		t.Fatalf("err = %v", err)
-	}
-	if logBuf.Len() != 0 {
-		t.Fatalf("must not log ordering.job_discarded before final attempt: %s", logBuf.String())
-	}
-
-	jobFinal := &river.Job[ClosePaymentArgs]{
-		JobRow: &rivertype.JobRow{ID: 42, Attempt: 7, MaxAttempts: 7},
-		Args:   ClosePaymentArgs{OrderNo: "O-1"},
-	}
-	if err := RunJob(context.Background(), logger, jobFinal, func() error { return boom }); !errors.Is(err, boom) {
-		t.Fatalf("err = %v", err)
-	}
-	if !strings.Contains(logBuf.String(), "ordering.job_discarded") || !strings.Contains(logBuf.String(), KindClosePayment) {
-		t.Fatalf("expected ordering.job_discarded structured log, got %s", logBuf.String())
 	}
 }
 

@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -49,9 +48,7 @@ type respondDueWorker struct {
 }
 
 func (w *respondDueWorker) Work(ctx context.Context, job *river.Job[RespondDueAfterSalesArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.RespondOverdue(ctx)
-	})
+	return w.svc.RespondOverdue(ctx)
 }
 
 type lapseUnshippedWorker struct {
@@ -60,9 +57,7 @@ type lapseUnshippedWorker struct {
 }
 
 func (w *lapseUnshippedWorker) Work(ctx context.Context, job *river.Job[LapseUnshippedReturnsArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.LapseUnshippedReturns(ctx)
-	})
+	return w.svc.LapseUnshippedReturns(ctx)
 }
 
 type confirmDueWorker struct {
@@ -71,9 +66,7 @@ type confirmDueWorker struct {
 }
 
 func (w *confirmDueWorker) Work(ctx context.Context, job *river.Job[ConfirmDueReturnsArgs]) error {
-	return lifecycle.RunJob(ctx, w.svc.d.Logger, job, func() error {
-		return w.svc.ConfirmOverdueReturns(ctx)
-	})
+	return w.svc.ConfirmOverdueReturns(ctx)
 }
 
 func AddWorkers(workers *river.Workers, s *Service) {

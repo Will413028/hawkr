@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "jobs-worker-config-drops-error-handler",
+      "stack": "go",
+      "file": "backend/internal/platform/jobs/jobs.go",
+      "old": "\t\tErrorHandler: discardHandler{log: log},\n",
+      "new": "",
+      "test": "internal/platform/jobs ^TestWorkerConfigReportsDiscardedJobsToTheGivenLogger$",
+      "why": "worker client 不帶 ErrorHandler，被丟棄的 job 不再寫 jobs.job_discarded，測試要紅。"
+    },
+    {
+      "id": "jobs-discard-event-on-every-failure",
+      "stack": "go",
+      "file": "backend/internal/platform/jobs/discard.go",
+      "old": "\tif job.Attempt < job.MaxAttempts {\n\t\treturn\n\t}\n",
+      "new": "",
+      "test": "internal/platform/jobs ^TestHandle(Error|Panic)LogsDiscardedOnlyOnTheFinalAttempt$",
+      "why": "拿掉次數判斷，每次失敗都寫丟棄事件，測試要紅。"
+    }
+  ]
+}

@@ -36,7 +36,7 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	})
 	workers := river.NewWorkers()
 	f.module.AddWorkers(workers)
-	runner, err := jobs.NewWorker(f.db, workers, map[string]int{river.QueueDefault: 4}, nil)
+	runner, err := jobs.NewWorker(f.db, workers, map[string]int{river.QueueDefault: 4}, nil, slog.New(slog.DiscardHandler))
 	must(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
