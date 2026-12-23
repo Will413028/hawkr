@@ -360,89 +360,6 @@ func TestWritesJoinTheCallersTransaction(t *testing.T) {
 	}
 }
 
-func TestCompensationResendCreatesOneVoucher(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	in := coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-1", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 500, EndAt: base.Add(30 * windowLen), Title: "售後補償券",
-		Issuer: coupon.Issuer{StoreID: storeA},
-	}
-	var created atomic.Int32
-	errs := parallel(6, func(int) error {
-		r, err := f.m.IssueCompensation(context.Background(), in)
-		if err == nil && r.Created {
-			created.Add(1)
-		}
-		return err
-	})
-	for _, err := range errs {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	again, err := f.m.IssueCompensation(context.Background(), in)
-	if err != nil || again.Created {
-		t.Fatalf("重送 = %+v, %v", again, err)
-	}
-	if created.Load() != 1 {
-		t.Fatalf("Created = %d 次，要 1", created.Load())
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = 'AS-1'"); got != 1 {
-		t.Fatalf("券 %d 張，要 1", got)
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE source_id = 'AS-1'"); got != 1 {
-		t.Fatalf("活動 %d 個，要 1", got)
-	}
-	if again.Voucher.Origin != coupon.OriginCompensation || again.Campaign.TargetType != coupon.TargetCompensation {
-		t.Fatalf("補償券 = %+v", again)
-	}
-
-	li := f.lockInput(again.Voucher, "O1")
-	li.Orders[0].Amount = 500
-	if r, err := f.m.Lock(context.Background(), li); err != nil || r.Discount != 100 {
-		t.Fatalf("鎖補償券 = %+v, %v", r, err)
-	}
-
-	other := in
-	other.BuyerID = buyer2
-	if _, err := f.m.IssueCompensation(context.Background(), other); err == nil {
-		t.Fatal("同一個來源給另一位買家要被擋下")
-	}
-}
-
-func TestIssueCompensationRequiresFirstExposure(t *testing.T) {
-	f := setup(t)
-	in := coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-private-store", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
-	}
-	f.dir.firstExposed[storeA] = true
-	_, err := f.m.IssueCompensation(context.Background(), in)
-	wantReason(t, err, coupon.ReasonStoreNotPublic)
-	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = $1", in.SourceID); n != 0 {
-		t.Fatalf("拒絕的補償券仍寫入資料庫：%d", n)
-	}
-	f.dir.firstExposed[storeA] = false
-	res, err := f.m.IssueCompensation(context.Background(), in)
-	if err != nil || !res.Created || res.Campaign.StoreID == nil || *res.Campaign.StoreID != storeA {
-		t.Fatalf("有公開名片的店家發補償券：result=%+v err=%v", res, err)
-	}
-}
-
-func TestIssueCompensationPreservesClosedStoreBehavior(t *testing.T) {
-	f := setup(t)
-	f.dir.closed[storeA] = true
-	in := coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-CLOSED-STORE", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
-	}
-	res, err := f.m.IssueCompensation(context.Background(), in)
-	if err != nil || !res.Created {
-		t.Fatalf("補償路徑目前不檢查店家關閉狀態：result=%+v err=%v", res, err)
-	}
-}
-
 func TestClaimRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	c := f.sellerCampaign(storeA)
@@ -456,40 +373,6 @@ func TestClaimRequiresFirstExposure(t *testing.T) {
 	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
 	if err != nil || !r.Created {
 		t.Fatalf("有公開名片時領券要成功：result=%+v err=%v", r, err)
-	}
-}
-
-func TestCompensationRules(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ok := coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-2", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(windowLen), Title: "補償", Issuer: coupon.Issuer{StoreID: storeA},
-	}
-	for name, mod := range map[string]func(*coupon.CompensationInput){
-		"門檻不到面額 5 倍":   func(in *coupon.CompensationInput) { in.MinOrderAmount = 499 },
-		"門檻與面額差不到 100": func(in *coupon.CompensationInput) { in.Amount, in.MinOrderAmount = 10, 50 },
-		"賣家沒有門檻":       func(in *coupon.CompensationInput) { in.MinOrderAmount = 0 },
-		"面額 0":         func(in *coupon.CompensationInput) { in.Amount = 0 },
-		"店家與發行者不同":     func(in *coupon.CompensationInput) { in.StoreID = storeB },
-		"沒有店家":         func(in *coupon.CompensationInput) { in.StoreID = 0 },
-		"來源種類未知":       func(in *coupon.CompensationInput) { in.SourceType = "OTHER" },
-		"沒有來源 id":      func(in *coupon.CompensationInput) { in.SourceID = "" },
-		"已過期":          func(in *coupon.CompensationInput) { in.EndAt = base },
-	} {
-		in := ok
-		mod(&in)
-		if _, err := f.m.IssueCompensation(context.Background(), in); err == nil {
-			t.Errorf("%s：要被擋下", name)
-		}
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns"); got != 0 {
-		t.Fatalf("被擋下的補償不能留下活動：%d", got)
-	}
-	admin := ok
-	admin.SourceType, admin.SourceID, admin.MinOrderAmount, admin.Issuer = coupon.SourceAftersalesCase, "AS-ADMIN-1", 0, coupon.Issuer{AdminID: adminID}
-	if _, err := f.m.IssueCompensation(context.Background(), admin); err != nil {
-		t.Fatalf("admin 的補償可以沒有門檻：%v", err)
 	}
 }
 

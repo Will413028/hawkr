@@ -97,24 +97,6 @@
 
 ---
 
-## ShippingTemperature
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: product, order, cart, shipping
-- **DB 儲存欄位**: orders.delivery_temp（存 Value）、product_sku.shipping_method JSONB .temperature（存 Value）
-- **說明**: 運送溫層
-- **特殊方法**: 無（原 compatibleShippingTemps 為 0 caller 死碼，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 已刪除）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| AMBIENT | AMBIENT | 3201 | 常溫 | 常溫運送 |
-| CHILLED | CHILLED | 3202 | 冷藏 | 冷藏運送 |
-| FROZEN | FROZEN | 3203 | 冷凍 | 冷凍運送 |
-
----
-
 ## ShippingFeePayer
 
 - **類別**: 業務類型碼
@@ -200,23 +182,6 @@
 | NOT_AS_DESCRIBED | NOT_AS_DESCRIBED | 5003 | 與描述不符 | 與商品頁描述不同 |
 | CHANGE_OF_MIND | CHANGE_OF_MIND | 5004 | 改變心意 | 個人因素 |
 | OTHER | OTHER | 5005 | 其他原因 | 其他退款原因 |
-
----
-
-## FinancialLogType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order
-- **DB 儲存欄位**: financial_logs.type（存 Value）
-- **說明**: 財務流水紀錄類型
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| RECEIPT | RECEIPT | 1 | 收款 | 訂單付款收入 |
-| REFUND_ORIGINAL | REFUND_ORIGINAL | 2 | 退款（原路） | 退款至原支付管道 |
-| REFUND_COUPON | REFUND_COUPON | 3 | 退款（優惠券） | 退款為優惠券 |
 
 ---
 
@@ -348,79 +313,6 @@
 
 ---
 
-## AfterSaleAppealEventType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_appeal_events.event_type（存 Value）
-- **說明**: 售後申訴事件類型（供 timeline 展示）；詳見設計書 §10.4.4
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| APPEAL_SUBMITTED | APPEAL_SUBMITTED | APPEAL_SUBMITTED | 申訴提交 | 買家提交申訴 |
-| DECISION_MADE | DECISION_MADE | DECISION_MADE | 平台裁決 | Admin 做出裁決 |
-| AUTO_ESCALATED | AUTO_ESCALATED | AUTO_ESCALATED | 系統自動升級 | 賣家處理逾時，系統自動升級至 admin 仲裁（CaseProcessTimeoutWorker，§5.10） |
-
----
-
-## AfterSaleResolutionSource
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_resolutions.resolution_source（存 Value）
-- **說明**: 售後處置決策來源（區分賣家自行處置 vs 平台裁決）；詳見設計書 §10.4.2
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| SELLER | SELLER | SELLER | 賣家決策 | 賣家自行處置（既有路徑，預設值） |
-| PLATFORM | PLATFORM | PLATFORM | 平台裁決 | Admin 平台裁決產生的處置 |
-
----
-
-## OrderCancelReason
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order, aftersales
-- **DB 儲存欄位**: orders.cancel_reason（存 Value）、seller_cancel_requests.reason（存 Value）
-- **說明**: 訂單取消原因。涵蓋系統 / 賣家 / 買家三種觸發來源，編碼前綴區分：91xx 系統觸發、92xx 賣家觸發、93xx 預留買家觸發。買家自願取消未付款訂單時不寫此欄位（NULL），僅以 OrderCancelByRole=BUYER 區分。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PAYMENT_TIMEOUT | PAYMENT_TIMEOUT | 9101 | 付款逾時自動取消 | 系統排程：訂單超過付款期限未付款 |
-| SHIPMENT_TIMEOUT | SHIPMENT_TIMEOUT | 9102 | 出貨逾時自動取消 | 系統排程：賣家未在 §5.9 處理期限內安排出貨 |
-| SHIPMENT_CREATE_TIMEOUT | SHIPMENT_CREATE_TIMEOUT | 9103 | 建單逾時自動取消 | 系統排程：付款後超過寬限期仍無法建立物流單，重試上限後自動取消並退款（見 03 §8.11） |
-| SELLER_SUSPENDED | SELLER_SUSPENDED | 9104 | 賣家停權 | 賣家被停權時系統批次取消其未付款訂單（連動 saga，見 46 §5） |
-| FORCE_MAJEURE | FORCE_MAJEURE | 9201 | 天災因素無法配送 | 天災或不可抗力因素 |
-| OUT_OF_STOCK | OUT_OF_STOCK | 9202 | 商品缺貨 | 庫存不足無法出貨 |
-| QUALITY_ISSUE | QUALITY_ISSUE | 9203 | 商品品質問題 | 商品有品質問題不宜出貨 |
-| SUGGEST_SPLIT | SUGGEST_SPLIT | 9204 | 建議買家拆單重下 | 建議買家拆成多張較小訂單重新下單（生鮮跨區常見場景）|
-| OTHER | OTHER | 9299 | 其他原因 | 賣家自填原因，搭配 cancel_remark 顯示 |
-
----
-
-## OrderCancelByRole
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order
-- **DB 儲存欄位**: orders.cancel_by_role（存 Value）
-- **說明**: 訂單取消者角色。前端依此 role + cancel_reason 渲染差異化文案（見 [03 §5.3.3](../detailed-design/03-order-service-detailed-design.md#533-前端文案對照buyer-視角)）。Value 直接使用字串便於前端 switch case，與 AfterSaleAuditActor 的 numeric value 慣例不同（後者前端不可見）。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| SYSTEM | SYSTEM | SYSTEM | 系統 | 系統排程自動取消（payment timeout / shipment timeout）|
-| SELLER | SELLER | SELLER | 賣家 | 賣家透過售後申請取消（aftersales SellerCancel） |
-| BUYER | BUYER | BUYER | 買家 | 買家自願取消未付款訂單 |
-
----
-
 ## ProductSort
 
 - **類別**: 業務類型碼
@@ -458,30 +350,6 @@
 | PAYMENT | PAYMENT | PAYMENT | 付款 | 付款收單環節（PayUni 交易建立 / 授權 / 入帳）。同時帶出 `providerTradeNo` |
 | PAYMENT_REFUND | PAYMENT_REFUND | PAYMENT_REFUND | 付款退款 | 金流退款環節（PayUni 退款請求與結果）。同時帶出 `providerRefundNo` |
 | SHIPPING | SHIPPING | SHIPPING | 物流 | 物流環節（建單 / 叫件 / 配送狀態回拋）。同時帶出 `shipTradeNo` |
-
----
-
-## CartItemUnavailableReason
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: cart, order, gateway
-- **DB 儲存欄位**: 無（推導值，不落地；purchasability 由 product.status + sku.stock_qty + requested_qty 即時推導）
-- **說明**: 購物車內單筆 SKU 「不可購買」的原因。由 `common-core/utils/code/helper/ProductPurchasabilityRules.evaluate(...)` 從 `is_active` / `stock_qty` / `requested_qty` 推導，供 cart-service `GetCart`、order-service `CheckoutValidate` / `CheckoutPreview` / `CheckoutConfirm` 統一回傳。詳見 [04 §5.2](../detailed-design/04-cart-service-detailed-design.md#52-查詢購物車-getcart---lazy-loading--grouping) 與 [20 §4.14](../detailed-design/20-checkout-module-detailed-design.md)。
-- **特殊方法**: 無（推導規則放 `ProductPurchasabilityRules`，跨服務共用，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2）
-- **編碼選擇**: Value 採字串（同 `AppType` / `AfterSalePlatformDecisionOutcome` 慣例），避免與 `GrpcResponseCode` 數字號段衝突，便於前端 `switch` 判斷與 query string round-trip。
-- **優先序兩義**（避免混淆）：
-  - **判定鏈執行順序**（程式碼層面，由 `ProductPurchasabilityRules.evaluate` 強制）：`LOOKUP_FAILED` → `DELISTED` → `OUT_OF_STOCK` → `INSUFFICIENT_STOCK`。`LOOKUP_FAILED` 必須第一個 check（lookup 失敗時其餘欄位無從判斷，避免 NPE）
-  - **業務嚴重度**（給 UX / 文案使用，「商品最終會不會回來」維度）：`DELISTED` > `OUT_OF_STOCK` > `INSUFFICIENT_STOCK` > `LOOKUP_FAILED`。`DELISTED` 最不可逆、`LOOKUP_FAILED` 通常重試即可恢復
-  - 同時成立時取「判定鏈先命中者」（即 LOOKUP_FAILED 失敗就先回，後續不檢查）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| DELISTED | DELISTED | DELISTED | 已下架 | 商品已被賣家下架或軟刪除（`product.status != ACTIVE` 或 `deleted_at IS NOT NULL`），不會自動恢復 |
-| OUT_OF_STOCK | OUT_OF_STOCK | OUT_OF_STOCK | 已售完 | SKU 即時 `stock_qty <= 0`，賣家補貨後下次查詢自動恢復 |
-| INSUFFICIENT_STOCK | INSUFFICIENT_STOCK | INSUFFICIENT_STOCK | 庫存不足 | `0 < stock_qty < requested_qty`（庫存有但不夠勾選量）；買家可手動調降數量重試 |
-| LOOKUP_FAILED | LOOKUP_FAILED | LOOKUP_FAILED | 暫時無法確認 | product-service 查詢失敗（cache miss + RPC timeout / SkuCartInfo 為 null）；前端文案應引導買家稍後再試而非「下架」 |
 
 ---
 
@@ -856,6 +724,3 @@
 |------|------|-------|-------|-------------|
 | SELLER_TO_BUYER | SELLER_TO_BUYER | SELLER_TO_BUYER | 賣家對買家開立 | 賣家為開票人。**現況全部訂單皆為本值** |
 | PLATFORM_TO_BUYER | PLATFORM_TO_BUYER | PLATFORM_TO_BUYER | 平台對買家開立 | 平台為開票人（受託代銷）。必須搭配 `collection_model = PLATFORM_AGENT_MERCHANT` |
-
----
-

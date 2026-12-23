@@ -181,7 +181,7 @@ func TestToolOutputsToTheModelAreLanguageNeutralCodes(t *testing.T) {
 
 func TestOrderNotFoundIsACodeAndTheDownstreamTextIsNotShown(t *testing.T) {
 	llm := &scriptedLLM{script: []scriptedCall{call("get_buyer_order_detail", map[string]any{"order_no": "ZZ"}), say("好")}}
-	orders := &fakeOrders{detailErrs: map[string]error{"ZZ": errors.Join(buyeragent.ErrOrderNotFound, errors.New("grpc code=404 host=order-service.internal"))}}
+	orders := &fakeOrders{detailErrs: map[string]error{"ZZ": errors.Join(buyeragent.ErrOrderNotFound, errors.New("grpc code=404 host=ordering.internal"))}}
 	e := newExecutor(t, llm, orders, nil)
 	ref, err := e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicOrders, Message: "ZZ"})
 	if err != nil {

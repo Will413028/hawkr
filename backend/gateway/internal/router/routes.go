@@ -2,7 +2,6 @@ package router
 
 import (
 	"github.com/Will413028/hawkr/gateway/internal/handler"
-	"github.com/Will413028/hawkr/gateway/internal/middleware"
 	"github.com/gin-gonic/gin"
 )
 
@@ -11,21 +10,7 @@ func SetupRoutes(r *gin.Engine, h *handler.Holder) {
 
 	v1 := r.Group(APIV1Path)
 	registerHealthRoutes(v1, h)
-
-	public := v1.Group(PublicPath)
-	app := v1.Group(AppPath)
-	admin := v1.Group(AdminPath)
-	admin.Use(middleware.PrivateNoStore(), middleware.JWTAuth(), requireAdmin())
-
-	registerOrderRoutes(app, admin, h)
-	registerCheckoutRoutes(app, h)
-
-	registerBuyerRoutes(app, h)
-	registerAfterSalesRoutes(app, r, h)
-	registerAdminNonManagedRoutes(app, admin, h)
-	registerDevRoutes(public, h)
+	registerDevRoutes(v1.Group(PublicPath), h)
 
 	registerDocsRoutes(r, h.Docs)
-
-	assertRouteCoverage(r)
 }

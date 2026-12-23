@@ -1,33 +1,6 @@
 {
   "mutants": [
     {
-      "id": "review-relay-not-subscribed",
-      "stack": "go-integration",
-      "file": "backend/internal/app/review.go",
-      "old": "subscribeReviewRelay(bus, jc)\n",
-      "new": "_ = reviewrelay.OnReviewCreated(jc)\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 ReviewCreated relay 訂閱後，constructed bus 行為測試應發現 handler 缺少。"
-    },
-    {
-      "id": "review-relay-worker-not-registered",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
-      "new": "",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 review relay worker registry registration 後，registry 行為測試應發現 worker kind 缺少。"
-    },
-    {
-      "id": "review-relay-worker-referenced-not-called",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)\n",
-      "new": "_ = deps.Review\n",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "只建立 review relay worker 但未加入 registry 後，registry 行為測試應發現 worker kind 缺少。"
-    },
-    {
       "id": "crm-lifecycle-subscribers-removed",
       "stack": "go-integration",
       "file": "backend/internal/app/crm.go",
@@ -78,15 +51,15 @@
       "file": "backend/internal/app/app.go",
       "old": "deps.HandlerDeps.BuyerPorts.CRM = deps.CRM\n",
       "new": "deps.HandlerDeps.BuyerPorts.CRM = nil\n",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "會員卡的 VIP 狀態不再讀 crm 模組"
     },
     {
       "id": "gateway-chat-route-resurrected",
       "stack": "go:backend/gateway",
       "file": "backend/gateway/internal/router/routes.go",
-      "old": "\tregisterDevRoutes(public, h)\n",
-      "new": "\tapp.GET(\"/chat/unread\", func(c *gin.Context) {})\n\tregisterDevRoutes(public, h)\n",
+      "old": "\tregisterHealthRoutes(v1, h)\n",
+      "new": "\tregisterHealthRoutes(v1, h)\n\tv1.GET(\"/chat/unread\", func(c *gin.Context) {})\n",
       "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
       "why": "gateway 又註冊一條 /app/chat 路由：聊天已在單體，清單沒有這條，路由與清單對照必須失敗"
     }

@@ -10,7 +10,7 @@ import "hawkr/coupon/v1alpha1/coupon.proto";
 // CouponAdminService 只有管理員能呼叫。
 service CouponAdminService {
   // CreateCampaign 建立不綁店家的平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
-  // target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。COMPENSATION 只由系統建立。
+  // target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。
   rpc CreateCampaign(CreateCampaignRequest) returns (CreateCampaignResponse);
 
   // PublishCampaign 把平台發的 DRAFT 活動發布成 ACTIVE。活動不存在、是店家發的活動、是系統建立的補償活動都回 not_found；不是 DRAFT 或結束時間已過回 failed_precondition。
@@ -51,7 +51,7 @@ service CouponAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // ListBuyerVouchers 列出某位買家持有的券（含補償券），新到舊，用來找要作廢的券 ID。
+  // ListBuyerVouchers 列出某位買家持有的券，新到舊，用來找要作廢的券 ID。
   rpc ListBuyerVouchers(ListBuyerVouchersRequest) returns (ListBuyerVouchersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -109,7 +109,7 @@ message AdminCampaignInput {
   }
   // 門檻，至少 0；現金折抵的金額不得超過門檻（門檻 0 不套用）。
   google.type.Money threshold_amount = 4 [(google.api.field_behavior) = REQUIRED];
-  // 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
+  // 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。
   hawkr.coupon.v1alpha1.TargetType target_type = 5 [(google.api.field_behavior) = REQUIRED];
   reserved 6;
   reserved "store_id";

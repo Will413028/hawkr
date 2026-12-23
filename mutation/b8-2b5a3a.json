@@ -145,15 +145,6 @@
    "why": "列表試算不比對訂單幣別"
   },
   {
-   "id": "coupon-compensation-campaign-ignores-store-currency",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "Currency: fact.Currency,",
-   "new": "Currency: \"TWD\" + fact.Currency[:0],",
-   "test": "internal/modules/coupon ^TestCompensationForAStoreWithACurrencyOutsideTheTableIsRefused$",
-   "why": "補償活動的幣別不取自店家"
-  },
-  {
    "id": "coupon-campaign-currency-nullable",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/db/migrations/20261217142546_b8_2b5a3a_campaign_currency.sql",
@@ -170,24 +161,6 @@
    "new": "CHECK (true)",
    "test": "internal/modules/coupon ^TestSchemaChecksAndUniqueKeys$",
    "why": "活動 currency 沒有 CHECK"
-  },
-  {
-   "id": "coupon-legacy-quote-skips-store-currency",
-   "stack": "go-integration",
-   "file": "backend/internal/legacy/couponserver/server.go",
-   "old": "\tres, err := s.coupon.Quote(ctx, coupon.LockInput{\n\t\tVoucherID:     v.ID,\n\t\tBuyerID:       m.GetBuyerId(),\n\t\tOrderCurrency: currency,",
-   "new": "\tres, err := s.coupon.Quote(ctx, coupon.LockInput{\n\t\tVoucherID:     v.ID,\n\t\tBuyerID:       m.GetBuyerId(),\n\t\tOrderCurrency: \"TWD\" + currency[:0],",
-   "test": "internal/legacy/couponserver ^TestValidateAndReserveUseTheOrderStoresCurrency$",
-   "why": "legacy ValidateCoupon 不帶店家幣別"
-  },
-  {
-   "id": "coupon-legacy-lock-skips-store-currency",
-   "stack": "go-integration",
-   "file": "backend/internal/legacy/couponserver/server.go",
-   "old": "\t\t\tres, err = s.coupon.Lock(ctx, coupon.LockInput{\n\t\t\t\tVoucherID:     v.ID,\n\t\t\t\tBuyerID:       m.GetBuyerId(),\n\t\t\t\tLockKey:       m.GetOrderNo(),\n\t\t\t\tOrderCurrency: currency,",
-   "new": "\t\t\tres, err = s.coupon.Lock(ctx, coupon.LockInput{\n\t\t\t\tVoucherID:     v.ID,\n\t\t\t\tBuyerID:       m.GetBuyerId(),\n\t\t\t\tLockKey:       m.GetOrderNo(),\n\t\t\t\tOrderCurrency: \"TWD\" + currency[:0],",
-   "test": "internal/legacy/couponserver ^TestValidateAndReserveUseTheOrderStoresCurrency$",
-   "why": "legacy ReserveCoupon 不帶店家幣別"
   },
   {
    "id": "coupon-app-adapter-drops-store-currency",

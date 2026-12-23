@@ -319,12 +319,6 @@ func loggerMetadataOnly(c *gin.Context) {
 		zap.String("app_type", truncateHeaderValue(c.GetHeader("X-App-Type"))),
 	}
 
-	if actorID, ok := c.Get("accountId"); ok {
-		if id, ok := actorID.(int64); ok {
-			fields = append(fields, zap.Int64("actor_id", id))
-		}
-	}
-
 	if status >= http.StatusBadRequest {
 		fields = append(fields, zap.String("error", truncateHeaderValue(c.Errors.String())))
 	}

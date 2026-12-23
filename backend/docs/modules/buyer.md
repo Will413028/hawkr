@@ -9,7 +9,7 @@
 - 業務事件在同一個 transaction 內發布（含進入刪除中時的 `BuyerDeletionRequested`、關閉時的 `BuyerDeleted`）；River 釋放頭像與清理 PII。
 - 買家不是 identity 的角色：建立與關閉買家都不授予、移除角色，也不自己鎖帳號。
 - buyer_id、address_id 是資料庫發號的 IDENTITY 整數；membership 是 UUIDv7；收藏、追蹤、補貨等關聯用複合自然鍵；商品與 SKU 在 catalog，ID 是 UUIDv7（`favorites`、`visit_history`、`restock_subscriptions` 的 `product_id`、`sku_id`，不建跨 schema FK）（ADR `2026-09-25-row-identity-by-data-kind`）。
-- HTTP 路由屬於 httpapi。legacy gRPC（`internal/legacy/buyerserver`）、RabbitMQ relay 與 consumer 在 `internal/legacy`，服務還沒搬進單體的舊服務經它們呼叫 buyer。
+- HTTP 路由屬於 httpapi。legacy gRPC（`internal/legacy/buyerserver`）在 `internal/legacy`，服務還沒搬進單體的舊服務經它們呼叫 buyer。
 
 ## 2. 買家的建立與生命週期
 

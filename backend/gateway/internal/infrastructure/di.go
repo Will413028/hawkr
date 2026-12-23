@@ -7,7 +7,6 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/Will413028/hawkr/gateway/internal/bizcarrier"
 	"github.com/Will413028/hawkr/gateway/internal/cache"
 	"github.com/Will413028/hawkr/gateway/internal/config"
 	"github.com/Will413028/hawkr/gateway/internal/handler"
@@ -110,7 +109,6 @@ func newEngine(cfg *config.Config, l *zap.Logger, h *handler.Holder) *gin.Engine
 	middleware.SetOriginAuthSecrets(cfg.OriginAuthSecret, cfg.OriginAuthSecretPrev, cfg.OriginAuthCISecret, l)
 	r.Use(gin.Recovery())
 	r.Use(middleware.TracingMiddleware())
-	r.Use(bizcarrier.Middleware())
 	r.Use(ginmw.TraceLogger(l))
 	r.Use(middleware.HTTPMetrics())
 	r.Use(middleware.NewRateLimiter(middleware.RateLimitPolicy{

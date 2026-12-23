@@ -2,28 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	AFTER_SALE_APPEAL_LABEL,
-	AFTER_SALE_APPEAL_NEXT_STEP,
 	AFTER_SALE_STATUS_LABEL,
 	afterSaleCanAppeal,
 	afterSaleCanCancel,
-	afterSaleCanConfirmReceipt,
-	afterSaleCanResolve,
 	afterSaleCanSupplement,
 	afterSaleDisplayLabel,
 	afterSaleDisplayTone,
 	afterSaleGroupOf,
 	afterSaleIsAppealLocked,
 	afterSaleIsAppealResolved,
-	afterSaleIsTerminal,
 	afterSaleIsUnderAppeal,
 	afterSaleNarrative,
-	afterSaleNeedsSeller,
 	afterSaleStatusLabel,
 	afterSaleSteps,
 	afterSaleTone,
 	arbitrationEventLabel,
 	arbitrationOutcomeLabel,
-	buildAfterSaleLookup,
 	returnLogisticsStatusLabel,
 } from "../lib/after-sales/status";
 import {
@@ -91,57 +85,6 @@ test("afterSaleTone follows the status/tone matrix and defaults to muted", () =>
 	assert.equal(afterSaleTone("999"), "muted");
 });
 
-test("afterSaleNeedsSeller gates seller action to 0/27/30 only", () => {
-	const needsSeller = [
-		AFTER_SALE_STATUS.PENDING,
-		AFTER_SALE_STATUS.RETURN_DELIVERED,
-		AFTER_SALE_STATUS.RETURN_RECEIVED,
-	];
-	for (const status of needsSeller) {
-		assert.equal(
-			afterSaleNeedsSeller(makeCase({ status })),
-			true,
-			`status ${status} should need seller action`,
-		);
-	}
-	const buyerOrIdle = [
-		AFTER_SALE_STATUS.RETURN_PENDING,
-		AFTER_SALE_STATUS.RETURN_SHIPPING,
-		AFTER_SALE_STATUS.RETURN_AT_STORE,
-		AFTER_SALE_STATUS.RETURN_FAILED,
-		AFTER_SALE_STATUS.REFUNDING,
-		AFTER_SALE_STATUS.CLOSED,
-		AFTER_SALE_STATUS.REJECTED,
-		AFTER_SALE_STATUS.CANCELLED,
-	];
-	for (const status of buyerOrIdle) {
-		assert.equal(
-			afterSaleNeedsSeller(makeCase({ status })),
-			false,
-			`status ${status} should NOT need seller action`,
-		);
-	}
-});
-
-test("afterSaleNeedsSeller is false for a missing case", () => {
-	assert.equal(afterSaleNeedsSeller(undefined), false);
-});
-
-test("afterSaleNeedsSeller drops a case once it is under platform appeal", () => {
-	assert.equal(
-		afterSaleNeedsSeller(makeCase({ status: "0", appealState: "10" })),
-		false,
-	);
-	assert.equal(
-		afterSaleNeedsSeller(makeCase({ status: "30", appealState: "20" })),
-		false,
-	);
-	assert.equal(
-		afterSaleNeedsSeller(makeCase({ status: "0", appealState: "0" })),
-		true,
-	);
-});
-
 test("afterSaleDisplayLabel folds 申訴仲裁中 over the raw status under appeal", () => {
 	assert.equal(afterSaleDisplayLabel("60", "10"), AFTER_SALE_APPEAL_LABEL);
 	assert.equal(afterSaleDisplayLabel("20", "20"), AFTER_SALE_APPEAL_LABEL);
@@ -157,34 +100,6 @@ test("afterSaleDisplayTone uses warning under appeal, raw tone otherwise", () =>
 	assert.equal(afterSaleDisplayTone("60", "10"), "warning");
 	assert.equal(afterSaleDisplayTone("60", "0"), afterSaleTone("60"));
 	assert.equal(afterSaleDisplayTone("40", undefined), afterSaleTone("40"));
-});
-
-test("AFTER_SALE_APPEAL_NEXT_STEP is the shared seller next-step string", () => {
-	assert.equal(AFTER_SALE_APPEAL_NEXT_STEP, "等待平台裁決");
-});
-
-test("afterSaleIsTerminal is true only for 50/60/70", () => {
-	assert.equal(afterSaleIsTerminal(makeCase({ status: "50" })), true);
-	assert.equal(afterSaleIsTerminal(makeCase({ status: "60" })), true);
-	assert.equal(afterSaleIsTerminal(makeCase({ status: "70" })), true);
-	for (const status of ["0", "20", "25", "26", "27", "28", "30", "40"]) {
-		assert.equal(
-			afterSaleIsTerminal(makeCase({ status })),
-			false,
-			`status ${status} should not be terminal`,
-		);
-	}
-});
-
-test("afterSaleIsTerminal is false for a rejected case that is under appeal", () => {
-	assert.equal(
-		afterSaleIsTerminal(makeCase({ status: "60", appealState: "10" })),
-		false,
-	);
-	assert.equal(
-		afterSaleIsTerminal(makeCase({ status: "60", appealState: "30" })),
-		true,
-	);
 });
 
 const ALL_STATUSES = [
@@ -230,55 +145,6 @@ test("appeal predicates read codemeta Values only — Names are not accepted", (
 	assert.equal(afterSaleIsAppealLocked(""), false);
 });
 
-test("appeal lock disables seller resolve and confirm-receipt (backend 500/409 guard)", () => {
-	assert.equal(afterSaleCanResolve(AFTER_SALE_STATUS.PENDING, undefined), true);
-	assert.equal(
-		afterSaleCanConfirmReceipt(AFTER_SALE_STATUS.RETURN_DELIVERED, undefined),
-		true,
-	);
-	for (const status of ALL_STATUSES) {
-		assert.equal(
-			afterSaleCanResolve(status, "10"),
-			false,
-			`status ${status} must not allow resolve under appeal`,
-		);
-		assert.equal(
-			afterSaleCanConfirmReceipt(status, "10"),
-			false,
-			`status ${status} must not allow confirm-receipt under appeal`,
-		);
-	}
-});
-
-test("afterSaleCanResolve allows only 0 待處理", () => {
-	for (const status of ALL_STATUSES) {
-		assert.equal(
-			afterSaleCanResolve(status, undefined),
-			status === AFTER_SALE_STATUS.PENDING,
-			`status ${status}`,
-		);
-	}
-});
-
-test("afterSaleCanConfirmReceipt allows only delivered/received returns, not in-transit logistics", () => {
-	for (const status of ALL_STATUSES) {
-		assert.equal(
-			afterSaleCanConfirmReceipt(status, undefined),
-			status === AFTER_SALE_STATUS.RETURN_DELIVERED ||
-				status === AFTER_SALE_STATUS.RETURN_RECEIVED,
-			`status ${status}`,
-		);
-	}
-	assert.equal(
-		afterSaleCanConfirmReceipt(AFTER_SALE_STATUS.RETURN_SHIPPING, undefined),
-		false,
-	);
-	assert.equal(
-		afterSaleCanConfirmReceipt(AFTER_SALE_STATUS.RETURN_AT_STORE, undefined),
-		false,
-	);
-});
-
 test("buyer actions are all gated off once under appeal", () => {
 	assert.equal(afterSaleCanAppeal(true, undefined), true);
 	assert.equal(afterSaleCanAppeal(true, "10"), false);
@@ -316,9 +182,7 @@ test("afterSaleCanSupplement allows 0/20 and never under appeal", () => {
 	}
 });
 
-test("empty status (drawer header before detail loads) enables nothing", () => {
-	assert.equal(afterSaleCanResolve("", undefined), false);
-	assert.equal(afterSaleCanConfirmReceipt("", undefined), false);
+test("empty status (before the detail loads) enables nothing", () => {
 	assert.equal(afterSaleCanCancel("", undefined), false);
 	assert.equal(afterSaleCanSupplement("", undefined), false);
 });
@@ -424,49 +288,6 @@ test("arbitrationEventLabel accepts names and ordinals", () => {
 	assert.equal(arbitrationEventLabel("APPEAL_SUBMITTED"), "申訴提交");
 	assert.equal(arbitrationEventLabel("2"), "平台裁決");
 	assert.equal(arbitrationEventLabel("UNKNOWN"), "UNKNOWN");
-});
-
-test("buildAfterSaleLookup keeps the latest case per order", () => {
-	const older = makeCase({
-		caseNo: "AS001",
-		orderNo: "O001",
-		createdAt: "2026-06-01T00:00:00Z",
-	});
-	const newer = makeCase({
-		caseNo: "AS002",
-		orderNo: "O001",
-		createdAt: "2026-06-05T00:00:00Z",
-	});
-	const lookup = buildAfterSaleLookup([newer, older]);
-	assert.equal(lookup.size, 1);
-	assert.equal(lookup.get("O001")?.caseNo, "AS002");
-});
-
-test("buildAfterSaleLookup drops rejected/cancelled cases and empty orderNo", () => {
-	const lookup = buildAfterSaleLookup([
-		makeCase({ caseNo: "AS001", orderNo: "O001", status: "60" }),
-		makeCase({ caseNo: "AS002", orderNo: "O002", status: "70" }),
-		makeCase({ caseNo: "AS003", orderNo: "", status: "0" }),
-		makeCase({ caseNo: "AS004", orderNo: "O004", status: "27" }),
-	]);
-	assert.equal(lookup.size, 1);
-	assert.equal(lookup.get("O004")?.caseNo, "AS004");
-	assert.equal(lookup.has("O001"), false);
-	assert.equal(lookup.has("O002"), false);
-});
-
-test("buildAfterSaleLookup keeps a rejected case that is under appeal", () => {
-	const lookup = buildAfterSaleLookup([
-		makeCase({ caseNo: "AS001", orderNo: "O001", status: "60" }),
-		makeCase({
-			caseNo: "AS002",
-			orderNo: "O002",
-			status: "60",
-			appealState: "10",
-		}),
-	]);
-	assert.equal(lookup.has("O001"), false);
-	assert.equal(lookup.get("O002")?.caseNo, "AS002");
 });
 
 test("afterSaleGroupOf buckets an appealed case as active 待處理, not 已結案", () => {

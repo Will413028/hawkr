@@ -1,1 +1,0 @@
-ALTER TABLE orders ADD COLUMN refund_total_amount BIGINT NOT NULL DEFAULT 0;

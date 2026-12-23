@@ -6,7 +6,6 @@ on:
       - 'backend/internal/**'
       - 'backend/cmd/**'
       - 'backend/gateway/**'
-      - 'backend/services/**'
       - 'backend/pkg/**'
       - 'backend/go.mod'
       - 'backend/go.sum'
@@ -52,8 +51,7 @@ jobs:
             for f in backend/internal/httpapi/*/characterization/legacy.sh; do
               [ -e "$f" ] || continue
               module=$(basename "$(dirname "$(dirname "$f")")")
-              maven_pl=$(bash -c 'source "$1"; printf %s "${MAVEN_PL-}"' _ "$f")
-              jq -n --arg module "$module" --arg maven_pl "$maven_pl" '{module: $module, maven_pl: $maven_pl}'
+              jq -n --arg module "$module" '{module: $module}'
             done | jq -sc .
           )
           echo "modules=$modules" >> "$GITHUB_OUTPUT"
@@ -82,19 +80,6 @@ jobs:
         with:
           go-version-file: backend/.go-version
           cache-dependency-path: backend/**/go.sum
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: matrix.maven_pl != ''
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-          cache-dependency-path: backend/services/java/**/pom.xml
-      - name: 建 Java 舊服務的 jar
-        if: matrix.maven_pl != ''
-        working-directory: backend/services/java
-        env:
-          MAVEN_PL: ${{ matrix.maven_pl }}
-        run: ./mvnw package -B -q -pl ":$MAVEN_PL" -am -DskipTests
       - name: 確認 lsof
         run: command -v lsof >/dev/null || { sudo apt-get update && sudo apt-get install -y lsof; }
       - name: 起 Postgres、Redis、RabbitMQ 與 Garage

@@ -120,8 +120,6 @@ func subscribeAppEvents(w appEventWiring) error {
 	if err := validateAppEventWiring(w); err != nil {
 		return err
 	}
-	subscribeSellerRelay(w.Bus, w.Jobs)
-	subscribePaymentRelay(w.Bus, w.Jobs, w.Ordering)
 	events.Subscribe(w.Bus, w.Ordering.OnPaymentChanged)
 	events.Subscribe(w.Bus, w.Ordering.OnStoreSuspended)
 	subscribeBuyerLifecycle(w.Bus, w.Buyer)
@@ -140,7 +138,7 @@ func subscribeAppEvents(w appEventWiring) error {
 func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeCartEvents(w.Bus, w.Cart)
 	subscribeCouponEvents(w.Bus, w.Coupon)
-	subscribeReview(w.Bus, w.Review, w.Jobs)
+	subscribeReview(w.Bus, w.Review)
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)

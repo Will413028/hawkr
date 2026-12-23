@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Dialog } from "@/components/ui/Dialog";
@@ -9,15 +10,15 @@ interface Rule {
 	a: React.ReactNode;
 }
 
+function CampaignLimitAnswer() {
+	const t = useTranslations("sellerCenter.coupons");
+	return <p className="m-0">{t("campaignLimitAnswer")}</p>;
+}
+
 const RULES: Rule[] = [
 	{
 		q: "每店最多能有幾種優惠券？",
-		a: (
-			<p className="m-0">
-				每間店鋪最多同時擁有 5
-				種「有效中」的優惠券。已過期或已收回的會自動釋出名額；補償券不佔用配額。達到上限時將無法建立新券，可先收回不需要的券再建立。
-			</p>
-		),
+		a: <CampaignLimitAnswer />,
 	},
 	{
 		q: "折抵金額與門檻有什麼限制？",

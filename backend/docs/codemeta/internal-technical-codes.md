@@ -161,63 +161,6 @@
 
 ---
 
-## AfterSaleAuditActor
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_audit_logs.actor_type（存 Value）
-- **說明**: 售後稽核日誌操作者類型。獨立於 AccountType（前者表「稽核行為的觸發者」，後者表「使用者帳號類型」）。
-- **歷史背景**: 2026-04-07 從 AfterSalesConstants.ACTOR_* 抽出。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| BUYER | BUYER | 8401 | 買家 | 買家行為觸發 |
-| SELLER | SELLER | 8402 | 賣家 | 賣家行為觸發 |
-| SYSTEM | SYSTEM | 8403 | 系統 | 排程/Worker 觸發 |
-| ADMIN | ADMIN | 8404 | 管理員 | 平台管理員/ops 行為觸發（含 retry API、申訴裁決等） |
-
----
-
-## AfterSaleAuditAction
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_audit_logs.action（存 Value）
-- **說明**: 售後稽核日誌動作類型。
-- **歷史背景**: 2026-04-07 從 AfterSalesConstants.ACTION_* 抽出。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| CREATE_CASE | CREATE_CASE | 8501 | 建立案件 | 買家申請售後 |
-| SUPPLEMENT_EVIDENCE | SUPPLEMENT_EVIDENCE | 8502 | 補充證據 | 補上傳證據照片 |
-| CANCEL_CASE | CANCEL_CASE | 8503 | 取消案件 | 買家撤銷申請 |
-| RESOLVE_RETURN_REFUND | RESOLVE_RETURN_REFUND | 8505 | 同意退貨退款 | 賣家決策 |
-| RESOLVE_PARTIAL_REFUND | RESOLVE_PARTIAL_REFUND | 8506 | 部分退款 | 賣家決策 |
-| RESOLVE_FULL_REFUND_NO_RETURN | RESOLVE_FULL_REFUND_NO_RETURN | 8507 | 全額退款（免退貨） | 賣家決策 |
-| RESOLVE_COUPON_COMPENSATION | RESOLVE_COUPON_COMPENSATION | 8508 | 補償優惠券 | 賣家決策 |
-| RESOLVE_REJECT | RESOLVE_REJECT | 8509 | 拒絕售後 | 賣家決策 |
-| CONFIRM_RETURN_RECEIPT | CONFIRM_RETURN_RECEIPT | 8510 | 確認收退貨 | 賣家確認 |
-| CANCEL_SHIPMENT | CANCEL_SHIPMENT | 8511 | 取消出貨 | 賣家取消 |
-| REFUND_SUCCEEDED | REFUND_SUCCEEDED | 8513 | 退款成功 | 系統 |
-| REFUND_FAILED | REFUND_FAILED | 8514 | 退款失敗 | 系統 |
-| REFUND_MANUAL_INTERVENTION | REFUND_MANUAL_INTERVENTION | 8515 | 退款需人工 | 系統 |
-| CANCEL_REFUND_SUCCEEDED | CANCEL_REFUND_SUCCEEDED | 8516 | 取消退款成功 | 系統 |
-| RETURN_IN_TRANSIT | RETURN_IN_TRANSIT | 8517 | 退貨運送中 | 系統 |
-| RETURN_DELIVERED | RETURN_DELIVERED | 8518 | 退貨已送達 | 系統 |
-| RETURN_ABNORMAL | RETURN_ABNORMAL | 8519 | 退貨異常 | 系統 |
-| RETURN_TIMEOUT_ESCALATED | RETURN_TIMEOUT_ESCALATED | 8520 | 退貨逾時升級 | 系統（**Deprecated 2026-06-15**：原 30 天逾時只寫 audit log 流程；新流程於 status=20 自動關案改寫 RETURN_TIMEOUT_AUTO_CLOSED(8528)。enum 保留作歷史相容，新寫入不再使用） |
-| AUTO_CANCEL_PROCESSING_TIMEOUT | AUTO_CANCEL_PROCESSING_TIMEOUT | 8521 | 逾期自動取消 | 系統排程：賣家逾期未處理訂單，自動取消出貨 |
-| AUTO_CONFIRM_RECEIPT | AUTO_CONFIRM_RECEIPT | 8526 | 自動確認收貨 | 系統排程：賣家未於 auto_confirm_at 期限內確認收貨，scheduler 自動確認並啟動退款 |
-| FORCE_CONFIRM_RECEIPT | FORCE_CONFIRM_RECEIPT | 8527 | Admin 強制確認收貨 | Admin 介入：PayUni 漏發送達 / 物流失敗 / 賣家失聯，強制推進 status→30 並啟動退款（extra 含 reason、priorStatus）|
-| RETURN_TIMEOUT_AUTO_CLOSED | RETURN_TIMEOUT_AUTO_CLOSED | 8528 | 退貨待寄回逾時自動關案 | 系統（ReturnTimeoutWorker）：buyer 進入 RETURN_PENDING(20) 後逾 ship_back_deadline_at 未寄回，CAS 自動推進至 AUTO_COMPLETED_RETURN_PENDING_TIMEOUT(33)，退款資格解除；extra 含 shipBackDeadlineAt、returnPendingAt（= deadline - timeoutDays） |
-| CANCELLED_BY_CONFIRM_RECEIPT | CANCELLED_BY_CONFIRM_RECEIPT | 8529 | 確認收貨自動取消 | 系統（order-service confirmReceipt 同步觸發 #1225）：買家於售後待處理階段（PENDING(0)）主動確認收貨，aftersales CAS 自動推進至 CANCELLED_BY_CONFIRM_RECEIPT(71)；actor=buyer；extra 含 orderNo、priorStatus。與買家手動撤銷 CANCEL_CASE(8503) 區分（前者由確認收貨副作用觸發） |
-
----
-
 ## AfterSaleEvidenceType
 
 - **類別**: 內部技術碼
@@ -232,68 +175,6 @@
 |------|------|-------|-------------|-------------|
 | PHOTO | PHOTO | 8601 | 照片 | 證據照片（買家申請/補件時上傳） |
 | INSPECTION_PHOTO | INSPECTION_PHOTO | 8602 | 驗貨照片 | 賣家確認收貨時上傳的驗貨照片（支持驗貨扣款） |
-
----
-
-## OrderEventType
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: order, shipping, aftersales, im, seller, product
-- **DB 儲存欄位**: 無（MQ event_type metadata）
-- **說明**: 訂單事件 MQ 類型，由 `OrderEventPublisher` 發布到 `hawkr.order` exchange。🔴 **本 enum 的 `Value` 欄是點分式 routing key**（`order.paid`），`Code` 才是 UPPER_SNAKE（`ORDER_PAID`）——`OrderCompletionTxHandler` 傳給 publisher 的正是 `.value()`，也就是點分式。⚠️ **repo 內兩種 `Value` 慣例並存**：本 enum（Java 領域）的 `Value` 是 routing key；Go 領域的 `InvoiceEventType`／`BuyerEventType`／`SocialEventType` 的 `Value` 是 UPPER_SNAKE 的 event_type，routing key 另寫在 `pkg/mq/exchanges.go`。新增列一律跟**該 enum 自己的**慣例，不要跨領域套用。
-- **歷史背景**: 2026-04-07 新建。原本 6 個 event_type 散布為 `MqConstants.EVENT_TYPE_ORDER_*` 字面字串常數，違反 §15.2「跨服務語意必須在 common-core/utils/code/」，且未在 CodeMeta markdown 登記。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| ORDER_PAID | ORDER_PAID | order.paid | 訂單已付款 | 付款成功，觸發 Shipping Service 自動建單 |
-| ORDER_COMPLETED | ORDER_COMPLETED | order.completed | 訂單已完成 | 訂單流程結束，觸發下游撥款 |
-| PAYOUT_COMPLETED | PAYOUT_COMPLETED | payout.completed | 撥款完成 | 平台撥款指示成功後通知賣家款項已入帳（GrantPaymentWorker emit，#1286）|
-| ORDER_CANCELLED | ORDER_CANCELLED | order.cancelled | 訂單取消 | 觸發 Product Service 非同步庫存歸還 |
-| ORDER_DELIVERED | ORDER_DELIVERED | order.delivered | 訂單已送達 | 物流送達，通知前端/推播 |
-| ORDER_RECEIPT_CONFIRMED | ORDER_RECEIPT_CONFIRMED | order.receipt.confirmed | 確認收貨 | 通知 Shipping Service 標記 receipt_confirmed |
-| ORDER_SALES_ACCUMULATED | ORDER_SALES_ACCUMULATED | order.sales.accumulated | 訂單銷量累計 | 付款成功時發出，product-service 依 productId 累計 sales_count（見 [35 設計書](../detailed-design/35-product-sort-and-sales-count-detailed-design.md)） |
-| ORDER_REFUND_FINALIZED | ORDER_REFUND_FINALIZED | order.refund.finalized | 訂單退款落定 | 訂單層唯一權威退款事件，三個發布點皆在 order-service 交易內落 order_outbox；invoice-service 據此判定作廢／折讓（58 §6.3.2.3） |
-
----
-
----
-
-## AfterSalesEventType
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: No
-- **使用服務**: aftersales, order
-- **DB 儲存欄位**: 無（MQ routing key）
-- **說明**: 售後事件 MQ 類型（Value 同時作為 routing key），由 `AfterSalesEventPublisherImpl` 發布到 `aftersales.events` exchange。Order Service `AfterSalesCountdownConsumer` 依不同 routing key 暫停或恢復訂單 60h 自動完成倒數。
-- **歷史背景**: 2026-05-20 新建。原 17 個 routing key 散落於 `MqConstants.ROUTING_KEY_AFTERSALES_*`，違反 enum 集中規範。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| REFUND_COMPLETED | REFUND_COMPLETED | aftersales.refund.completed | 退款完成 | 售後退款任務完成 |
-| CANCEL_COMPLETED | CANCEL_COMPLETED | aftersales.cancel.completed | 取消出貨完成 | 賣家取消出貨流程完成 |
-| APPEAL_SUBMITTED | APPEAL_SUBMITTED | aftersales.appeal.submitted | 申訴提交 | 買家提交平台申訴 |
-| PLATFORM_DECISION_MADE | PLATFORM_DECISION_MADE | aftersales.platform_decision.made | 平台仲裁決策 | 平台仲裁決策做出 |
-| CASE_AUTO_REJECTED | CASE_AUTO_REJECTED | aftersales.case.auto_rejected | 自動拒絕 | §5.10 賣家處理逾期自動代為拒絕 |
-| CASE_AUTO_ESCALATED | CASE_AUTO_ESCALATED | aftersales.case.auto_escalated | 自動升級 | §5.10 賣家處理逾期自動升級至平台 |
-| CASE_APPLIED | CASE_APPLIED | aftersales.case.applied | 案件已申請 | 買家提出售後申請 |
-| CASE_RETURN_APPROVED | CASE_RETURN_APPROVED | aftersales.case.return_approved | 退貨已核准 | 賣家核准退貨 |
-| CASE_REFUND_APPROVED | CASE_REFUND_APPROVED | aftersales.case.refund_approved | 退款已核准 | 賣家核准退款 |
-| CASE_COUPON_COMPENSATED | CASE_COUPON_COMPENSATED | aftersales.case.coupon_compensated | 優惠券補償 | 賣家以優惠券補償 |
-| CASE_REJECTED | CASE_REJECTED | aftersales.case.rejected | 案件已拒絕 | 賣家主動拒絕 |
-| CASE_CANCELLED_BY_BUYER | CASE_CANCELLED_BY_BUYER | aftersales.case.cancelled_by_buyer | 買家取消案件 | 買家主動取消售後申請 |
-| CASE_CANCELLED_BY_CONFIRM_RECEIPT | CASE_CANCELLED_BY_CONFIRM_RECEIPT | aftersales.case.cancelled_by_confirm_receipt | 確認收貨取消案件 | 買家於售後待處理階段（PENDING(0)）主動「確認收貨」，aftersales 同步 CAS 終結案件至 CANCELLED_BY_CONFIRM_RECEIPT(71)（#1225）；經 publishCaseTransitionWithContext 自動補發 seller.after_sale.updated realtime + 通知賣家。訂單隨後完成，故 order-service 不需據此恢復倒數（倒數已隨案件終結而與已完成訂單無關） |
-| CASE_RETURN_RECEIVED | CASE_RETURN_RECEIVED | aftersales.case.return_received | 退貨已收件 | 賣家收到退貨包裹 |
-| CASE_RETURN_AT_STORE_24H | CASE_RETURN_AT_STORE_24H | aftersales.case.return_at_store_24h | 超商待取剩 24h | 超商待取剩餘 24 小時未取貨預警 |
-| CASE_RETURN_DELIVERED_24H | CASE_RETURN_DELIVERED_24H | aftersales.case.return_delivered_24h | 確認收貨剩 24h | 賣家確認收貨剩餘 24 小時未操作預警 |
-| CASE_AUTO_COMPLETED_STORE_PICKUP_TIMEOUT | CASE_AUTO_COMPLETED_STORE_PICKUP_TIMEOUT | aftersales.case.auto_completed_store_pickup_timeout | 超商待取逾時自動完成 | 賣家逾 72h 未從超商取回退貨包裹，系統自動確認收貨並退款 |
-| CASE_AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT | CASE_AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT | aftersales.case.auto_completed_confirm_receipt_timeout | 確認收貨逾時自動完成 | 賣家逾 48h 未確認收貨，系統自動確認收貨並退款 |
-| CASE_RETURN_PENDING_24H | CASE_RETURN_PENDING_24H | aftersales.case.return_pending_24h | 待寄回剩 24h | 買家於 RETURN_PENDING(20) 距 ship_back_deadline_at 剩 24h 仍未寄出，ReturnTwentyFourHourWarnScheduler D-1 預警 FCM（推目標 = 買家）；冪等靠 notification 端 notifications_inbox_dedup_idx（reference_id = case_return_pending_24h_#{case_no}）；warned_ship_back_24h_at 為事後記錄非閘門，見 issue #2294 §1-3 |
-| CASE_AUTO_COMPLETED_RETURN_PENDING_TIMEOUT | CASE_AUTO_COMPLETED_RETURN_PENDING_TIMEOUT | aftersales.case.auto_completed_return_pending_timeout | 待寄回逾時自動關案 | 買家逾 ship_back_deadline_at（預設 7 天）未寄回，ReturnTimeoutWorker CAS 自動推進 20→33，退款資格解除；通知買賣雙方（買家 visible：「逾時未寄回，退款資格已解除」；賣家 visible：「售後案件已關閉，款項照常撥付」）；同時通知 order-service 嘗試恢復倒數 |
 
 ---
 
@@ -447,6 +328,3 @@
 | BAN_USER | BAN_USER | BAN_USER | 停權使用者 | 對應 `ReportResolveAction.BAN_USER` |
 | DISMISS | DISMISS | DISMISS | 駁回檢舉 | 對應 `ReportResolveAction.DISMISS` |
 | REOPEN | REOPEN | REOPEN | 重開申訴 | 被處置者申訴後由管理員重開，檢舉單轉 `APPEALED`；不是終態裁決，故不存在於 `ReportResolveAction` |
-
----
-

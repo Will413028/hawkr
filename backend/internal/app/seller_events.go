@@ -5,22 +5,16 @@ import (
 	"fmt"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/sellerrelay"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func subscribeSellerViews(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, func(ctx context.Context, e buyer.ProductViewed) error {
 		return module.IngestProductView(ctx, seller.ProductView{EventID: e.EventID, ProductID: e.ProductID, OccurredAt: e.OccurredAt})
 	})
-}
-
-func subscribeSellerRelay(bus *events.Bus, queue jobs.Enqueuer) {
-	events.SubscribeNamed(bus, "seller.relay_store_suspended", sellerrelay.OnStoreSuspended(queue))
 }
 
 type sellerProducts struct{ catalog *catalog.Module }

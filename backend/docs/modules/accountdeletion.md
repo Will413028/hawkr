@@ -41,7 +41,6 @@
 
 - 先確認有 `PENDING_ORDERS` 申請才發任何訂單 RPC；沒有待辦的帳號直接回 FailedPrecondition。
 - 買家側結清後再查店家側；兩側都沒有未結訂單才在同一個 transaction 關閉 buyer（與店家）、刪帳號並標記申請完成。仍有未結訂單則維持等待。
-- order.completed 的 legacy consumer（`buyerconsumer`，帶 `store_id`，以 seller 的公開 API 解析店家的帳號）呼叫 `CompletePending` 加速收斂，一側失敗不擋另一側；有 `store_id` 卻沒有設定解析器是錯誤。
 - 每小時的 River reconciliation 在啟動時補跑一次，依 `account_id` 有界 keyset 掃描 `PENDING_ORDERS` 的申請並呼叫 `CompletePending`，逐筆失敗仍繼續；事件遺失或晚到由它補上，對帳查兩側。
 - 帳號只由本模組刪除，不訂閱 identity 的 `AccountDeleted`。
 
@@ -61,4 +60,4 @@
 ## 9. 已知限制
 
 - Java 訂單服務在單體外，訂單查詢只能在 transaction 前，查完到交易之間的變化靠交易內的重讀與 `PENDING_ORDERS` 對帳補上。
-- 對帳每小時一次；訂單結案不即時刪帳，事件只加速收斂。
+- 對帳每小時一次；訂單結案後由下一次對帳完成刪除，沒有即時觸發。

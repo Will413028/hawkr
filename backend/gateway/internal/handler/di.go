@@ -1,48 +1,14 @@
 package handler
 
 import (
-	"github.com/Will413028/hawkr/gateway/internal/buyerid"
 	"github.com/Will413028/hawkr/gateway/internal/config"
-	grpcclient "github.com/Will413028/hawkr/gateway/internal/grpc"
-	"github.com/Will413028/hawkr/gateway/internal/storeid"
 	"go.uber.org/fx"
 )
 
 var Module = fx.Module("handler",
-	fx.Provide(newStoreResolver),
-	fx.Provide(newBuyerResolver),
 	fx.Provide(NewHolder),
 )
 
-func newStoreResolver(seller *grpcclient.SellerClient) *storeid.Resolver {
-	return storeid.New(seller)
-}
-
-func newBuyerResolver(buyer *grpcclient.BuyerClient) *buyerid.Resolver {
-	return buyerid.New(buyer)
-}
-
-func NewHolder(
-	account *grpcclient.AccountClient,
-	seller *grpcclient.SellerClient,
-	buyer *grpcclient.BuyerClient,
-	order *grpcclient.OrderClient,
-	aftersales *grpcclient.AftersalesClient,
-	storeID *storeid.Resolver,
-	buyerID *buyerid.Resolver,
-	cfg *config.Config,
-) *Holder {
-	return &Holder{
-		Account:      account,
-		Seller:       seller,
-		Buyer:        buyer,
-		Order:        order,
-		Aftersales:   aftersales,
-		Store:        storeID,
-		BuyerID:      buyerID,
-		MediaBaseURL: cfg.MediaBaseURL,
-		WebBaseURL:   cfg.WebBaseURL,
-
-		Docs: NewDocs(cfg.Docs),
-	}
+func NewHolder(cfg *config.Config) *Holder {
+	return &Holder{Docs: NewDocs(cfg.Docs)}
 }

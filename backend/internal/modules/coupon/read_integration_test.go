@@ -180,18 +180,12 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer2, buyer3}
 	})
 	b1 := f.sellerCampaign(storeB)
-	if _, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "c1", BuyerID: buyer1, StoreID: storeA, Title: "補償", Amount: 100, MinOrderAmount: 500,
-		EndAt: base.Add(windowLen), Issuer: coupon.Issuer{AdminID: adminID},
-	}); err != nil {
-		t.Fatalf("補償券：%v", err)
-	}
 	page, err := f.m.ListSellerCampaigns(context.Background(), coupon.SellerListInput{StoreID: storeA})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(page.Campaigns) != 2 || page.Campaigns[0].Campaign.ID != a2.ID || page.Campaigns[1].Campaign.ID != a1.ID {
-		t.Fatalf("A 店的列表（不含 B 店與補償）：%+v", page.Campaigns)
+		t.Fatalf("A 店的列表（不含 B 店）：%+v", page.Campaigns)
 	}
 	if page.MaxActive != coupon.DefaultSellerQuota || page.CurrentActive != 2 {
 		t.Fatalf("配額 %d、進行中 %d，預期 %d、2", page.MaxActive, page.CurrentActive, coupon.DefaultSellerQuota)

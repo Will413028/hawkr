@@ -482,10 +482,6 @@ func (m *Module) EffectTermination(ctx context.Context, measureID uuid.UUID) err
 	return m.closing.EffectTermination(ctx, measureID)
 }
 
-func (m *Module) AdvanceTerminations(ctx context.Context, storeID int64) error {
-	return m.closing.AdvanceStore(ctx, storeID)
-}
-
 func (m *Module) ReconcileTerminations(ctx context.Context) (int, error) {
 	return m.closing.ReconcileTerminations(ctx)
 }

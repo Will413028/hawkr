@@ -52,7 +52,7 @@ func TestLoggerProd_NeverReadsRequestBody(t *testing.T) {
 	}
 }
 
-func TestLoggerProd_RecordsActorIDAndBoundedError(t *testing.T) {
+func TestLoggerProd_RecordsBoundedError(t *testing.T) {
 	t.Setenv("ENV", "prod")
 	core, logs := observer.New(zap.InfoLevel)
 	restore := zap.ReplaceGlobals(zap.New(core))
@@ -62,7 +62,6 @@ func TestLoggerProd_RecordsActorIDAndBoundedError(t *testing.T) {
 	r := gin.New()
 	r.Use(middleware.Logger())
 	r.GET("/api/v1/app/buyers/me", func(c *gin.Context) {
-		c.Set("accountId", int64(700123456))
 		c.Error(assertError{"validation failed: " + longString(200)})
 		c.Status(http.StatusBadRequest)
 	})
@@ -72,9 +71,6 @@ func TestLoggerProd_RecordsActorIDAndBoundedError(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	fields := entriesOrFail(t, logs)
-	if actorID, ok := fields["actor_id"].(int64); !ok || actorID != 700123456 {
-		t.Fatalf("actor_id missing/wrong: %v", fields)
-	}
 	errMsg, _ := fields["error"].(string)
 	if len([]rune(errMsg)) != 32 {
 		t.Fatalf("error field must be bounded to 32 runes, got %d: %q", len([]rune(errMsg)), errMsg)

@@ -556,8 +556,6 @@ func (t Text) CouponTargetType(v string) (string, bool) {
 			return "Members", true
 		case "DESIGNATED":
 			return "Designated list", true
-		case "COMPENSATION":
-			return "Compensation", true
 		}
 	}
 	switch v {
@@ -567,8 +565,6 @@ func (t Text) CouponTargetType(v string) (string, bool) {
 		return "會員", true
 	case "DESIGNATED":
 		return "指定名單", true
-	case "COMPENSATION":
-		return "系統補償", true
 	}
 	return "", false
 }
@@ -580,8 +576,6 @@ func (t Text) CouponVoucherOrigin(v string) (string, bool) {
 			return "Claimed", true
 		case "GRANT":
 			return "Granted", true
-		case "COMPENSATION":
-			return "Compensation", true
 		}
 	}
 	switch v {
@@ -589,8 +583,6 @@ func (t Text) CouponVoucherOrigin(v string) (string, bool) {
 		return "買家領取", true
 	case "GRANT":
 		return "指定發放", true
-	case "COMPENSATION":
-		return "系統補償", true
 	}
 	return "", false
 }

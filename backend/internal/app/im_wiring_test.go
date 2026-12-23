@@ -3,19 +3,12 @@ package app
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net"
 	"net/http"
 	"slices"
 	"testing"
 	"time"
 )
-
-type workerRunnerProbe struct {
-	run func(context.Context)
-}
-
-func (p workerRunnerProbe) Run(ctx context.Context, _ string, _ *slog.Logger) { p.run(ctx) }
 
 func TestServeRunnerRegistryRunsIMAndNotification(t *testing.T) {
 	called := make(chan string, 2)
@@ -37,24 +30,6 @@ func TestServeRunnerRegistryRunsIMAndNotification(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, []string{"im", "notification"}) {
 		t.Fatalf("runners called = %v", got)
-	}
-}
-
-func TestWorkerConsumerRegistryRunsBuyerAndCatalogConsumers(t *testing.T) {
-	called := map[string]bool{}
-	consumers := newWorkerConsumers(
-		workerRunnerProbe{run: func(context.Context) { called["buyer"] = true }},
-		workerRunnerProbe{run: func(context.Context) { called["catalog"] = true }},
-		"rabbitmq://test", nil,
-	)
-	for _, consumer := range consumers {
-		consumer.run(t.Context())
-	}
-	if got := []string{consumers[0].name, consumers[1].name}; !slices.Equal(got, []string{"buyer", "catalog"}) {
-		t.Fatalf("worker consumer names = %v", got)
-	}
-	if len(called) != 2 {
-		t.Fatalf("consumers called = %v", called)
 	}
 }
 

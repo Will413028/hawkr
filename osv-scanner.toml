@@ -12,23 +12,3 @@ reason = "基準：Go golang.org/x/net@0.61.0（修正版 0.62.0；無 CVSS 分�
 id = "GO-2026-6866"
 ignoreUntil = 2026-11-29
 reason = "基準：Go golang.org/x/net@0.61.0（修正版 0.62.0；無 CVSS 分數，UNSCORED）；升級待核准"
-
-[[IgnoredVulns]]
-id = "GHSA-mgvc-8q2h-5pgc"
-ignoreUntil = 2027-02-13
-reason = "基準：Maven org.springframework.boot:spring-boot-starter-actuator@3.2.1（CVSS 8.2，HIGH）；修正需 Spring Boot 3.2→3.5，有 Spring Cloud／alibaba／grpc-spring-boot 相容風險；Java 服務在 B8 收尾時刪除；不受影響：兩個服務都沒有 Spring Security 的 web 過濾器（只間接帶到 spring-security-crypto），也沒有 /cloudfoundryapplication 底下的端點，且 management.cloudfoundry.enabled=false；Will 2026-11-15 核准延後"
-
-[[IgnoredVulns]]
-id = "GHSA-xxph-c9ww-hj94"
-ignoreUntil = 2027-03-15
-reason = "基準：Maven com.google.guava:guava@32.0.1-android，內含在 nacos-client-2.3.0.jar（Java 服務；CVSS 3.1 AV:N/AC:H/A:H，HIGH，2026-11-15 發現；修正版 33.7.2）；上游 nacos-client 最新 3.3.0 仍內含 guava 33.5.0，沒有修正版；系統未上線，Java 服務在遷移 phase B 移除時一併刪除本筆，不升級"
-
-[[IgnoredVulns]]
-id = "GHSA-w573-9ffj-6ff9"
-ignoreUntil = 2027-05-13
-reason = "基準：Maven io.netty:netty-transport-native-epoll@4.1.93.Final，內含在 nacos-client-2.3.0.jar（Java 服務；CVSS 3.1 AV:L，MODERATE，2026-11-15 發現；修正版 4.1.135.Final）；系統未上線，Java 服務在遷移 phase B 移除時一併刪除本筆，不升級"
-
-[[IgnoredVulns]]
-id = "GHSA-crwc-vw2r-qr6m"
-ignoreUntil = 2027-05-13
-reason = "基準：Maven ognl:ognl@3.4.2，內含在 mybatis-3.5.15.jar（Java 服務；CVSS 3.1 AV:N/AC:H，MODERATE，2026-11-15 發現；修正版 3.4.13）；修正需覆寫 mybatis 3.6.0；系統未上線，Java 服務在遷移 phase B 移除時一併刪除本筆，不升級"

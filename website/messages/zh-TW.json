@@ -448,6 +448,10 @@
 		"methodSelect": "選擇寄送方式"
 	},
 	"sellerCenter": {
+		"coupons": {
+			"campaignLimitAnswer": "每間店鋪最多同時擁有 5 種「有效中」的優惠券。已過期或已收回的會自動釋出名額；達到上限時將無法建立新券，可先收回不需要的券再建立。",
+			"subtitle": "建立活動券吸引回購。共 {count} 張"
+		},
 		"products": {
 			"skuShipping": {
 				"unconfiguredCarrier": "（黑貓，未設定）"
@@ -480,9 +484,6 @@
 			"selectSegment": "全選此分群",
 			"updatingCategory": "更新分類中…",
 			"loaded": "已載入 {count} 位客戶，還有更多"
-		},
-		"afterSales": {
-			"refundingLead": "退款已送出，等待金流完成。"
 		},
 		"inventory": {
 			"title": "庫存管理",

@@ -3,7 +3,6 @@ name: backend migration inventory
 on:
   pull_request:
     paths: &inventory_paths
-      - 'backend/services/**'
       - 'backend/gateway/**'
       - 'backend/docs/plans/2026-09-24-go-modular-monolith/**'
       - 'backend/scripts/check-migration-inventory.py'

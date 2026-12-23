@@ -1,28 +1,8 @@
-*.class
-
 *.log
 
-*.ctxt
-
-.mtj.tmp/
-
-*.jar
-*.war
-*.nar
-*.ear
 *.zip
 *.tar.gz
 *.rar
-
-hs_err_pid*
-replay_pid*
-
-target/
-.m2-local/
-*.lastUpdated
-.mvn/timing.properties
-.mvn/maven.buildinfo
-.m2/
 
 .idea/
 *.iml
@@ -56,24 +36,11 @@ gateway/gateway
 gateway/gateway-*
 gateway/main
 monitoring/discord-webhook-gateway/discord-webhook-gateway
-services/*/bin/
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
-
-services/*/*.exe
-services/*/target/release/*
-!services/*/target/release/.gitkeep
-
-services/**/*.pb.go
-services/**/*_grpc.pb.go
-!services/java/shipping-service/proto/**/*.pb.go
-!services/java/shipping-service/proto/**/*_grpc.pb.go
-
-services/java/shared/*/target/
-services/java/*/target/
 
 node_modules/
 
@@ -86,7 +53,6 @@ credentials/
 AC_Analysis/
 
 *-linux
-services/*-service/*-linux
 
 docs/jira-import.sh
 docs/jira_import.py

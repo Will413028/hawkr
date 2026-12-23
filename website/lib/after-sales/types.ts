@@ -182,30 +182,3 @@ export interface CreateAfterSaleInput {
 
 	photoTokens?: string[];
 }
-
-export interface ResolveAfterSaleInput {
-	caseNo: string;
-
-	resolutionType: string;
-
-	returnShippingMethod?: string;
-
-	refundAmount?: string;
-
-	couponAmount?: string;
-	couponMinSpend?: string;
-	couponMessage?: string;
-
-	rejectReason?: string;
-	rejectMessage?: string;
-}
-
-export interface ConfirmReceiptInput {
-	caseNo: string;
-	actualRefundAmount: string;
-
-	deductionReason?: string;
-	inspectionNote?: string;
-
-	inspectionPhotoTokens?: string[];
-}

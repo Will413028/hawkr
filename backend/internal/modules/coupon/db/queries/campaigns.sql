@@ -1,14 +1,13 @@
 
--- name: InsertCampaign :execrows
+-- name: InsertCampaign :exec
 INSERT INTO coupon.coupon_campaigns (
     id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency,
     target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at,
-    total_limit, status, source_type, source_id, created_at, updated_at)
+    total_limit, status, created_at, updated_at)
 VALUES (
     sqlc.arg(id), sqlc.arg(title), sqlc.arg(discount_type), sqlc.narg(discount_amount), sqlc.narg(discount_percent), sqlc.narg(max_discount_amount), sqlc.arg(threshold_amount), sqlc.arg(currency),
     sqlc.arg(target_type), sqlc.narg(store_id), sqlc.arg(issuer_type), sqlc.narg(issuer_admin_id), sqlc.narg(issuer_store_id), sqlc.arg(start_at), sqlc.arg(end_at),
-    sqlc.narg(total_limit), sqlc.arg(status), sqlc.narg(source_type), sqlc.narg(source_id), sqlc.arg(now), sqlc.arg(now))
-ON CONFLICT (source_type, source_id) DO NOTHING;
+    sqlc.narg(total_limit), sqlc.arg(status), sqlc.arg(now), sqlc.arg(now));
 
 -- name: GetCampaign :one
 SELECT * FROM coupon.coupon_campaigns WHERE id = sqlc.arg(id);
@@ -18,9 +17,6 @@ SELECT * FROM coupon.coupon_campaigns WHERE id = sqlc.arg(id) FOR UPDATE;
 
 -- name: GetCampaignForShare :one
 SELECT * FROM coupon.coupon_campaigns WHERE id = sqlc.arg(id) FOR SHARE;
-
--- name: GetCampaignBySource :one
-SELECT * FROM coupon.coupon_campaigns WHERE source_type = sqlc.arg(source_type) AND source_id = sqlc.arg(source_id);
 
 -- name: IncrementIssued :execrows
 UPDATE coupon.coupon_campaigns
@@ -38,7 +34,7 @@ WHERE id = sqlc.arg(id) AND status = 'ACTIVE';
 
 -- name: CountActiveSellerCampaigns :one
 SELECT count(*) FROM coupon.coupon_campaigns
-WHERE issuer_store_id = sqlc.arg(store_id) AND status = 'ACTIVE' AND end_at >= sqlc.arg(now) AND target_type <> 'COMPENSATION';
+WHERE issuer_store_id = sqlc.arg(store_id) AND status = 'ACTIVE' AND end_at >= sqlc.arg(now);
 
 -- name: InsertQuotaIfAbsent :exec
 INSERT INTO coupon.seller_coupon_quotas (store_id, updated_at) VALUES (sqlc.arg(store_id), sqlc.arg(now))
@@ -64,7 +60,7 @@ SELECT EXISTS (
 
 -- name: ListSellerCampaigns :many
 SELECT * FROM coupon.coupon_campaigns
-WHERE issuer_store_id = sqlc.arg(store_id) AND target_type <> 'COMPENSATION'
+WHERE issuer_store_id = sqlc.arg(store_id)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
@@ -72,8 +68,7 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListAdminCampaigns :many
 SELECT * FROM coupon.coupon_campaigns
-WHERE target_type <> 'COMPENSATION'
-  AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
+WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(issuer_type)::text IS NULL OR issuer_type = sqlc.narg(issuer_type)::text)
   AND (sqlc.narg(issuer_store_id)::bigint IS NULL OR issuer_store_id = sqlc.narg(issuer_store_id)::bigint)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -82,7 +77,7 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListClaimCandidates :many
 SELECT c.* FROM coupon.coupon_campaigns c
-WHERE c.status = 'ACTIVE' AND c.target_type <> 'COMPENSATION'
+WHERE c.status = 'ACTIVE'
   AND c.start_at <= sqlc.arg(now)::timestamptz AND c.end_at >= sqlc.arg(now)::timestamptz
   AND (c.total_limit IS NULL OR c.issued_count < c.total_limit)
   AND (sqlc.narg(store_id)::bigint IS NULL OR c.store_id IS NULL OR c.store_id = sqlc.narg(store_id)::bigint)

@@ -82,24 +82,6 @@
    "why": "賣家的淨額幣別取成訂單幣別而不是入帳幣別；變紅的行是 earn.Currency != \"USD\"。"
   },
   {
-   "id": "legacy-guard-removed-unit",
-   "stack": "go",
-   "file": "backend/internal/legacy/legacyamount/legacyamount.go",
-   "old": "\tif err == nil && exponent == 0 {\n\t\treturn nil\n\t}",
-   "new": "\tif true {\n\t\treturn nil\n\t}",
-   "test": "internal/legacy/paymentserver ^TestEveryAmountPathRefusesAnOrderWhoseBookingUnitIsNotWhole$",
-   "why": "舊付款介面的整數單位守門拿掉：小數位不是 0 的訂單照樣收發金額；變紅的行是 CreateRefund 的 refund.Msg.GetCode() != codeFailedPrecondition。"
-  },
-  {
-   "id": "second-currency-accepted-while-the-legacy-interface-exists",
-   "stack": "go",
-   "file": "backend/internal/platform/money/money.go",
-   "old": "var accepted = map[string]struct{}{\n\t\"TWD\": {},\n}",
-   "new": "var accepted = map[string]struct{}{\n\t\"TWD\": {},\n\t\"USD\": {},\n}",
-   "test": "internal/arch ^TestLegacyPaymentServerExistsOnlyWhileThePlatformHasOneCurrency$",
-   "why": "舊付款介面還在時加入第二個可收幣別，沒有被擋；變紅的行是 len(codes) != 1 的 t.Fatalf。"
-  },
-  {
    "id": "admin-missing-money-shows-zero",
    "stack": "admin",
    "file": "admin/src/app/admin/anomalies/payment-lists.ts",
@@ -134,33 +116,6 @@
    "new": "\tnet := moved.Transferred - moved.Reversed\n\tout := model.OrderEarnings{NetAmount: &net, Currency: row.Currency}\n\tif row.SettlementCurrency != nil {\n\t\tout.Currency = *row.SettlementCurrency\n\t}\n",
    "test": "internal/modules/payment ^TestTheOrderEarningsHaveNoNetAmountBeforeTheSettlementFactsArrive$",
    "why": "入帳幣別未定時又退用訂單幣別帶出 net_amount；變紅的行是 got.NetAmount != nil || got.Currency != \"\" 的 t.Fatalf。"
-  },
-  {
-   "id": "relay-payment-guard-checks-a-fixed-currency",
-   "stack": "go",
-   "file": "backend/internal/legacy/paymentrelay/relay.go",
-   "old": "legacyamount.Check(ctx, slog.Default(), o.Currency)",
-   "new": "legacyamount.Check(ctx, slog.Default(), \"TWD\"+o.Currency[:0])",
-   "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
-   "why": "付款事件的守門不看每張訂單的幣別：USD 訂單的整數金額被送給舊 Java；變紅的行是 OnPaymentChanged 對含 USD 訂單的事件沒有回錯。"
-  },
-  {
-   "id": "relay-refund-succeeded-skips-the-guard",
-   "stack": "go",
-   "file": "backend/internal/legacy/paymentrelay/relay.go",
-   "old": "\t\tcase payment.RefundSucceeded:\n\t\t\tif err := legacyamount.Check(ctx, slog.Default(), e.Currency); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
-   "new": "\t\tcase payment.RefundSucceeded:\n",
-   "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
-   "why": "退款成功事件沒有守門：USD 退款被送出；變紅的行是 OnRefundChanged 的 err == nil || len(q.args) != 0。"
-  },
-  {
-   "id": "relay-refund-failed-skips-the-guard",
-   "stack": "go",
-   "file": "backend/internal/legacy/paymentrelay/relay.go",
-   "old": "\t\tcase payment.RefundFailed:\n\t\t\tif err := legacyamount.Check(ctx, slog.Default(), e.Currency); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n",
-   "new": "\t\tcase payment.RefundFailed:\n",
-   "test": "internal/legacy/paymentrelay ^TestAnOrderWhoseBookingUnitIsNotWholeIsNeverRelayedAndFailsTheJob$",
-   "why": "退款失敗事件沒有守門：USD 退款被送出；變紅的行同上。"
   }
  ]
 }

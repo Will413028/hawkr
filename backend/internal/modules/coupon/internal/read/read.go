@@ -380,7 +380,7 @@ func (s *Service) GetSellerCampaign(ctx context.Context, storeID int64, id uuid.
 		return CampaignDetail{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	return s.detail(ctx, id, func(c model.Campaign) bool {
-		return c.IssuerStoreID == nil || *c.IssuerStoreID != storeID || c.TargetType == model.TargetCompensation
+		return c.IssuerStoreID == nil || *c.IssuerStoreID != storeID
 	})
 }
 

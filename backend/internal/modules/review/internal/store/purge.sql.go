@@ -23,48 +23,6 @@ func (q *Queries) DeleteReviewsByID(ctx context.Context, ids []uuid.UUID) (int64
 	return result.RowsAffected(), nil
 }
 
-const getReviewByID = `-- name: GetReviewByID :one
-SELECT id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, created_at, reply_content, replied_at, currency FROM review.reviews WHERE id = $1
-`
-
-func (q *Queries) GetReviewByID(ctx context.Context, id uuid.UUID) (ReviewReview, error) {
-	row := q.db.QueryRow(ctx, getReviewByID, id)
-	var i ReviewReview
-	err := row.Scan(
-		&i.ID,
-		&i.OrderNo,
-		&i.OrderItemID,
-		&i.BuyerID,
-		&i.StoreID,
-		&i.ProductID,
-		&i.Rating,
-		&i.Content,
-		&i.SkuName,
-		&i.Price,
-		&i.CreatedAt,
-		&i.ReplyContent,
-		&i.RepliedAt,
-		&i.Currency,
-	)
-	return i, err
-}
-
-const isReviewPublic = `-- name: IsReviewPublic :one
-SELECT EXISTS (
-  SELECT 1 FROM review.reviews AS r
-  WHERE r.id = $1
-    AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
-    AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
-)
-`
-
-func (q *Queries) IsReviewPublic(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, isReviewPublic, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const listInactiveBuyersWithReviews = `-- name: ListInactiveBuyersWithReviews :many
 SELECT ib.buyer_id FROM buyer.pub_inactive_buyers() AS ib
 WHERE ib.buyer_id > $1::bigint

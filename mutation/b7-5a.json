@@ -10,21 +10,12 @@
       "why": "略過 production review worker 註冊後，River 不再接受 review.purge_author，worker assembly 測試應失敗。"
     },
     {
-      "id": "coupon-legacy-server-not-mounted",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "legacyMux.Handle(path, couponHandler)\n",
-      "new": "_ = path\n\t_ = couponHandler\n",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
-      "why": "移除 coupon legacy Connect procedure 的 mux registration 後，httptest 行為測試應收到 404。"
-    },
-    {
       "id": "coupon-buyer-deleted-subscription-missing",
       "stack": "go-integration",
       "file": "backend/internal/app/coupon.go",
       "old": "events.SubscribeNamed(bus, \"coupon.buyer_deleted\", m.OnBuyerDeleted)\n",
       "new": "_ = m.OnBuyerDeleted\n",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "移除 coupon BuyerDeleted subscription 後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
@@ -33,7 +24,7 @@
       "file": "backend/internal/app/module_events.go",
       "old": "subscribeCouponEvents(w.Bus, w.Coupon)\n",
       "new": "_ = w.Coupon.OnBuyerDeleted\n",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "serve 與 worker 共用的 module event constructor 未訂閱 coupon 後，constructed bus 行為測試應發現 handler 缺少。"
     },
     {
@@ -85,8 +76,8 @@
       "id": "coupon-buyer-deleted-subscription-order",
       "stack": "go-integration",
       "file": "backend/internal/app/module_events.go",
-      "old": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
-      "new": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeReview(w.Bus, w.Review, w.Jobs)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "old": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeReview(w.Bus, w.Review)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "new": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeReview(w.Bus, w.Review)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
       "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
       "why": "把 coupon BuyerDeleted subscriber 移到 moderation 之後，production event constructor 的 lockorder integration scenario 應回報 violation。"
     },
@@ -139,19 +130,10 @@
       "id": "serve-event-wiring-missing",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
-      "new": "Events: func() appEventWiring { _ = eventWiring; return appEventWiring{} }(), Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "old": "Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "new": "Events: func() appEventWiring { _ = eventWiring; return appEventWiring{} }(), Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "移除 production serve builder 傳給 assembly 的 event bus 後，必填依賴檢查與 app builder 行為測試應失敗。"
-    },
-    {
-      "id": "serve-coupon-module-wiring-missing",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
-      "new": "Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
-      "why": "移除 production serve builder 傳給 assembly 的 Coupon module 後，必填依賴檢查與 coupon route 行為測試應失敗。"
     }
   ]
 }

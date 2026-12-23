@@ -167,7 +167,7 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) 
 			return false, fmt.Errorf("coupon：讀買家 %d 在店家 %d 的消費紀錄：%w", buyerID, *c.StoreID, err)
 		}
 		return ok, nil
-	case model.TargetDesignated, model.TargetCompensation:
+	case model.TargetDesignated:
 		return store.New(s.d.DB.Conn(ctx)).HasTargetAccount(ctx, store.HasTargetAccountParams{CampaignID: c.ID, BuyerID: buyerID})
 	default:
 		return false, nil

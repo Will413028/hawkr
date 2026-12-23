@@ -16,6 +16,7 @@ export interface Env {
 const PUBLIC_KEY_PREFIX = "public/";
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+const FALLBACK_CACHE_CONTROL = "public, max-age=60";
 
 const CORS_ALLOW_ORIGIN = "*";
 const PREFLIGHT_MAX_AGE = "86400";
@@ -85,21 +86,26 @@ async function buildResponse(
   const bytes = await object.arrayBuffer();
 
   if (preset === ORIGINAL_PRESET_NAME || !contentType.startsWith("image/") || format === null) {
-    return originalResponse(bytes, contentType, contentDisposition);
+    return originalResponse(bytes, contentType, contentDisposition, IMMUTABLE_CACHE_CONTROL);
   }
 
   try {
     return await transformedResponse(env, bytes, preset, format);
   } catch (err) {
     console.error(`ImageGateway.transform.fallback preset=${preset} key=${objectKey}`, err);
-    return originalResponse(bytes, contentType, contentDisposition);
+    return originalResponse(bytes, contentType, contentDisposition, FALLBACK_CACHE_CONTROL);
   }
 }
 
-function originalResponse(bytes: ArrayBuffer, contentType: string, contentDisposition: string | undefined): Response {
+function originalResponse(
+  bytes: ArrayBuffer,
+  contentType: string,
+  contentDisposition: string | undefined,
+  cacheControl: string,
+): Response {
   const headers = new Headers();
   headers.set("Content-Type", contentType);
-  headers.set("Cache-Control", IMMUTABLE_CACHE_CONTROL);
+  headers.set("Cache-Control", cacheControl);
   if (contentDisposition) {
     headers.set("Content-Disposition", contentDisposition);
   }

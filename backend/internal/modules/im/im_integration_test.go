@@ -258,7 +258,7 @@ func TestSendFailsClosedAndWritesNothing(t *testing.T) {
 	t.Run("orders lookup fails while blocked", func(t *testing.T) {
 		f := setup(t)
 		f.buyers.blocking = true
-		f.orders.err = fmt.Errorf("order-service down")
+		f.orders.err = fmt.Errorf("ordering down")
 		_, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeText, Text: "hi"})
 		if kindOf(err) != apperr.KindUnavailable {
 			t.Fatalf("err = %v", err)

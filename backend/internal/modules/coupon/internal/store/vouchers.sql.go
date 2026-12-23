@@ -74,7 +74,7 @@ func (q *Queries) GetActiveVoucherOrderByOrderNo(ctx context.Context, orderNo st
 }
 
 const getVoucher = `-- name: GetVoucher :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1
+SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1
 `
 
 func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVoucher, error) {
@@ -85,8 +85,6 @@ func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVou
 		&i.CampaignID,
 		&i.BuyerID,
 		&i.Origin,
-		&i.SourceType,
-		&i.SourceID,
 		&i.Status,
 		&i.LockKey,
 		&i.LockedAt,
@@ -99,7 +97,7 @@ func (q *Queries) GetVoucher(ctx context.Context, id uuid.UUID) (CouponCouponVou
 }
 
 const getVoucherByCampaignBuyer = `-- name: GetVoucherByCampaignBuyer :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id = $2
+SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id = $2
 `
 
 type GetVoucherByCampaignBuyerParams struct {
@@ -115,8 +113,6 @@ func (q *Queries) GetVoucherByCampaignBuyer(ctx context.Context, arg GetVoucherB
 		&i.CampaignID,
 		&i.BuyerID,
 		&i.Origin,
-		&i.SourceType,
-		&i.SourceID,
 		&i.Status,
 		&i.LockKey,
 		&i.LockedAt,
@@ -129,7 +125,7 @@ func (q *Queries) GetVoucherByCampaignBuyer(ctx context.Context, arg GetVoucherB
 }
 
 const getVoucherByLockKey = `-- name: GetVoucherByLockKey :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE lock_key = $1
+SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE lock_key = $1
 `
 
 func (q *Queries) GetVoucherByLockKey(ctx context.Context, lockKey *string) (CouponCouponVoucher, error) {
@@ -140,38 +136,6 @@ func (q *Queries) GetVoucherByLockKey(ctx context.Context, lockKey *string) (Cou
 		&i.CampaignID,
 		&i.BuyerID,
 		&i.Origin,
-		&i.SourceType,
-		&i.SourceID,
-		&i.Status,
-		&i.LockKey,
-		&i.LockedAt,
-		&i.RedeemedAt,
-		&i.VoidedAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const getVoucherBySource = `-- name: GetVoucherBySource :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE source_type = $1 AND source_id = $2
-`
-
-type GetVoucherBySourceParams struct {
-	SourceType *string
-	SourceID   *string
-}
-
-func (q *Queries) GetVoucherBySource(ctx context.Context, arg GetVoucherBySourceParams) (CouponCouponVoucher, error) {
-	row := q.db.QueryRow(ctx, getVoucherBySource, arg.SourceType, arg.SourceID)
-	var i CouponCouponVoucher
-	err := row.Scan(
-		&i.ID,
-		&i.CampaignID,
-		&i.BuyerID,
-		&i.Origin,
-		&i.SourceType,
-		&i.SourceID,
 		&i.Status,
 		&i.LockKey,
 		&i.LockedAt,
@@ -184,7 +148,7 @@ func (q *Queries) GetVoucherBySource(ctx context.Context, arg GetVoucherBySource
 }
 
 const getVoucherForUpdate = `-- name: GetVoucherForUpdate :one
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1 FOR UPDATE
+SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetVoucherForUpdate(ctx context.Context, id uuid.UUID) (CouponCouponVoucher, error) {
@@ -195,8 +159,6 @@ func (q *Queries) GetVoucherForUpdate(ctx context.Context, id uuid.UUID) (Coupon
 		&i.CampaignID,
 		&i.BuyerID,
 		&i.Origin,
-		&i.SourceType,
-		&i.SourceID,
 		&i.Status,
 		&i.LockKey,
 		&i.LockedAt,
@@ -243,8 +205,8 @@ func (q *Queries) InsertLog(ctx context.Context, arg InsertLogParams) error {
 }
 
 const insertVoucher = `-- name: InsertVoucher :execrows
-INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, source_type, source_id, status, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, 'AVAILABLE', $7, $7)
+INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, status, created_at, updated_at)
+VALUES ($1, $2, $3, $4, 'AVAILABLE', $5, $5)
 ON CONFLICT (campaign_id, buyer_id) DO NOTHING
 `
 
@@ -253,8 +215,6 @@ type InsertVoucherParams struct {
 	CampaignID uuid.UUID
 	BuyerID    int64
 	Origin     string
-	SourceType *string
-	SourceID   *string
 	Now        time.Time
 }
 
@@ -264,8 +224,6 @@ func (q *Queries) InsertVoucher(ctx context.Context, arg InsertVoucherParams) (i
 		arg.CampaignID,
 		arg.BuyerID,
 		arg.Origin,
-		arg.SourceType,
-		arg.SourceID,
 		arg.Now,
 	)
 	if err != nil {
@@ -299,7 +257,7 @@ func (q *Queries) InsertVoucherOrder(ctx context.Context, arg InsertVoucherOrder
 }
 
 const listBuyerVouchers = `-- name: ListBuyerVouchers :many
-SELECT id, campaign_id, buyer_id, origin, source_type, source_id, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers
+SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_at, voided_at, created_at, updated_at FROM coupon.coupon_vouchers
 WHERE buyer_id = $1
   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
   AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
@@ -335,8 +293,6 @@ func (q *Queries) ListBuyerVouchers(ctx context.Context, arg ListBuyerVouchersPa
 			&i.CampaignID,
 			&i.BuyerID,
 			&i.Origin,
-			&i.SourceType,
-			&i.SourceID,
 			&i.Status,
 			&i.LockKey,
 			&i.LockedAt,

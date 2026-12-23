@@ -3,9 +3,9 @@ package middleware
 import (
 	"context"
 
-	grpcClient "github.com/Will413028/hawkr/gateway/internal/grpc"
 	pkgotel "github.com/Will413028/hawkr/go-pkg/otel"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/baggage"
@@ -56,12 +56,11 @@ func TracingMiddleware() gin.HandlerFunc {
 
 		requestID := c.GetHeader("x-request-id")
 		if requestID == "" {
-			requestID = grpcClient.GenerateRequestID()
+			requestID = uuid.NewString()
 		}
 		c.Set("request_id", requestID)
 		c.Header("x-request-id", requestID)
 
-		ctx = grpcClient.WithTraceContext(ctx, traceID, requestID)
 		c.Request = c.Request.WithContext(ctx)
 
 		c.Next()

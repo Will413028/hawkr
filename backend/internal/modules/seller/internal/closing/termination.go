@@ -126,21 +126,6 @@ func stateOf(m store.SellerMeasure, now time.Time) model.MeasureState {
 	return model.StateOf(model.MeasureStatus(m.Status), model.MeasureKind(m.Kind), m.StartsAt, m.EndsAt, now)
 }
 
-func (s *Service) AdvanceStore(ctx context.Context, storeID int64) error {
-	owner, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, storeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	sanctions, err := stint.Effective(ctx, store.New(s.d.DB.Conn(ctx)), owner.AccountID, s.now())
-	if err != nil {
-		return err
-	}
-	return s.effectAll(ctx, sanctions)
-}
-
 func (s *Service) effectAll(ctx context.Context, sanctions *model.Sanctions) error {
 	var errs []error
 	for _, m := range sanctions.Measures {

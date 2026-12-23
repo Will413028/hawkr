@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,11 +24,20 @@ ${names.map((n) => `\t"${n}",`).join("\n")}
 export type ImagePreset = (typeof IMAGE_PRESETS)[number];
 `;
 
+const swift = `// ${header}
+
+public enum ImagePreset: String, Sendable {
+${names.map((n) => `  case ${n}`).join("\n")}
+}
+`;
+
 const outputs = {
 	"website/lib/media/image-presets.generated.ts": ts,
 	"admin/src/utils/image-presets.generated.ts": ts,
+	"ios/HawkrKit/Sources/HawkrKit/gen/ImagePreset.gen.swift": swift,
 };
 for (const [path, content] of Object.entries(outputs)) {
+	mkdirSync(dirname(join(root, path)), { recursive: true });
 	writeFileSync(join(root, path), content);
 	console.log(`✓ ${path}`);
 }

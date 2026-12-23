@@ -107,29 +107,6 @@ func TestEndCampaignIsScopedToTheIssuingStore(t *testing.T) {
 	wantReason(t, err, coupon.ReasonCampaignNotFound)
 }
 
-func TestEndCampaignRejectsStoreEndingACompensationCampaign(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	r, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-end", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 500, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.m.EndCampaign(context.Background(), coupon.EndCampaignInput{CampaignID: r.Campaign.ID, StoreID: storeA})
-	wantReason(t, err, coupon.ReasonCampaignNotFound)
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE source_id = 'AS-end' AND status = 'ACTIVE'"); got != 1 {
-		t.Fatalf("活動不該被結束，ACTIVE 的有 %d 個", got)
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = 'AS-end' AND status = 'AVAILABLE'"); got != 1 {
-		t.Fatalf("券不該被作廢，AVAILABLE 的有 %d 張", got)
-	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_redemption_logs WHERE action = 'END_CAMPAIGN'"); got != 0 {
-		t.Fatalf("不該有結束活動的稽核，有 %d 筆", got)
-	}
-}
-
 func TestCreateCampaignRejectsDiscountAboveThreshold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -180,7 +157,6 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 		"門檻為負":          func(in *coupon.CreateCampaignInput) { in.ThresholdAmount = -1 },
 		"起日晚於迄日":        func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
 		"未知的折抵方式":       func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
-		"補償券不能直接建立":     func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetCompensation },
 		"平台活動不能以會員設定對象": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
 		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
 		"名單含非正數": func(in *coupon.CreateCampaignInput) {
@@ -312,12 +288,6 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	}
 	if _, err := create(); err != nil {
 		t.Fatalf("結束的活動不占配額：%v", err)
-	}
-	if _, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-quota", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 500, EndAt: base.Add(windowLen), Title: "補償", Issuer: coupon.Issuer{StoreID: storeA},
-	}); err != nil {
-		t.Fatalf("補償券不受配額限制：%v", err)
 	}
 	if err := f.m.SetSellerQuota(context.Background(), storeA, 0); err != nil {
 		t.Fatal(err)

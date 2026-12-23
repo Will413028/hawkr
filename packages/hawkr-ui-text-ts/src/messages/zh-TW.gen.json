@@ -197,13 +197,11 @@
     },
     "TargetType": {
       "TARGET_TYPE_ALL": "全部",
-      "TARGET_TYPE_COMPENSATION": "系統補償",
       "TARGET_TYPE_DESIGNATED": "指定名單",
       "TARGET_TYPE_MEMBER": "會員"
     },
     "VoucherOrigin": {
       "VOUCHER_ORIGIN_CLAIM": "買家領取",
-      "VOUCHER_ORIGIN_COMPENSATION": "系統補償",
       "VOUCHER_ORIGIN_GRANT": "指定發放"
     },
     "VoucherStatus": {

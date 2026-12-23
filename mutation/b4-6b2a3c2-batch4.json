@@ -118,24 +118,6 @@
       "why": "CRM_STORE_TAG_LIMIT 的英文句子不再說是店家"
     },
     {
-      "id": "legacy-coupon-message-leaks-developer-string",
-      "stack": "go-integration",
-      "file": "backend/internal/legacy/couponserver/errors.go",
-      "old": "\t\t\treturn m.Text\n",
-      "new": "\t\t\treturn ae.Message + m.Text[:0]\n",
-      "test": "internal/legacy/couponserver ^TestLegacyFailuresCarryTheReasonSentenceInTheRequestLocale$",
-      "why": "legacy 券 RPC 的說明回的是英文開發者訊息，不是請求語系的 reason 句子"
-    },
-    {
-      "id": "legacy-coupon-grant-message-leaks-developer-string",
-      "stack": "go-integration",
-      "file": "backend/internal/legacy/couponserver/errors.go",
-      "old": "\t\t\treturn m.Text\n",
-      "new": "\t\t\treturn ae.Message + m.Text[:0]\n",
-      "test": "internal/legacy/couponserver ^TestLegacyGrantCompensationNeverPublicStoreCarriesTheReasonSentenceInTheRequestLocale$",
-      "why": "補償券發放失敗的訊息回英文開發者訊息，不是請求語系的 reason 句子"
-    },
-    {
       "id": "review-item-has-no-product-maps-to-order-not-reviewable",
       "stack": "go",
       "file": "backend/internal/httpapi/review/review.go",

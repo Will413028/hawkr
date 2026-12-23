@@ -8,12 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Will413028/hawkr/gateway/internal/config"
+	"github.com/Will413028/hawkr/gateway/internal/handler"
+	"github.com/gin-gonic/gin"
 	yaml "go.yaml.in/yaml/v2"
 )
 
 const specPath = "../../../api/openapi/openapi.yaml"
 
-const maxRESTOperations = 35
+const maxRESTOperations = 4
 
 const (
 	notAnnotated          = "handler 沒有 swag 註解"
@@ -59,6 +62,15 @@ func specRoutes(t *testing.T) map[string]string {
 }
 
 var holderMethod = regexp.MustCompile(`\.\(\*Holder\)\.([A-Za-z0-9_]+)-fm$`)
+
+func buildFullRouter(t *testing.T) *gin.Engine {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	docs := handler.NewDocs(config.DocsConfig{Username: "u", Password: "p", SignKey: "k"})
+	SetupRoutes(r, &handler.Holder{Docs: docs})
+	return r
+}
 
 func TestEveryRouteIsInOpenAPISpec(t *testing.T) {
 	t.Setenv("APP_ENV", "local")

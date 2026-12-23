@@ -12,7 +12,8 @@
   這兩類不可經公開網域讀取）。
 - preset 白名單是**全平台唯一定義點**（`src/presets.ts`）——前端只能傳表內 preset 名，
   不接受任意 width/height/quality/format 參數。未知 preset 一律 400。
-- Images binding 轉換失敗（來源不可解碼、binding 回空輸出）時 degrade 直出原檔，不破圖。
+- Images binding 轉換失敗（來源不可解碼、binding 回空輸出）時 degrade 直出原檔，不破圖，且只快取 60 秒
+  （ADR `docs/adr/2026-12-23-ios-image-loading-with-nuke.md`）。
 
 不做：驗權、R2→OSS fallback、任意尺寸參數。詳見設計書 §2.2 邊界表。
 
@@ -32,9 +33,9 @@
 | `avatar` | 160×160 cover q60 | 買家/賣家/聊天頭像 |
 | `thumb` | 240×240 內 cover q70 | 商品縮圖/購物車/訂單項/聊天商品卡 |
 | `card` | 720×540 cover q75 | 商品卡/貼文卡/首頁卡 |
-| `detail` | 1280 長邊 scale-down q80 | 商品詳情/貼文詳情 |
-| `banner` | 1600 長邊 scale-down q85 | 首頁/商家 banner、賣家封面 |
-| `chat` | 720 長邊 scale-down q75 | 聊天圖片訊息 |
+| `detail` | 寬 1280 scale-down q80 | 商品詳情/貼文詳情 |
+| `banner` | 寬 1600 scale-down q85 | 首頁/商家 banner、賣家封面 |
+| `chat` | 寬 720 scale-down q75 | 聊天圖片訊息 |
 | `original` | 不轉換 | 全螢幕檢視、畫質敏感圖、PDF 等非圖片檔 |
 
 `format` 一律 `format=auto` 語意：Worker 依請求 `Accept` header 自行協商

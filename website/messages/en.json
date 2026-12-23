@@ -448,6 +448,10 @@
 		"methodSelect": "Choose shipping method"
 	},
 	"sellerCenter": {
+		"coupons": {
+			"campaignLimitAnswer": "Each store can have up to 5 active coupons at a time. Expired or withdrawn coupons free up their slots automatically. Once you reach the limit you cannot create new coupons; withdraw one you no longer need first.",
+			"subtitle": "Create campaign coupons to bring buyers back. {count} in total."
+		},
 		"products": {
 			"skuShipping": {
 				"unconfiguredCarrier": "(TA-Q-BIN, not configured)"
@@ -480,9 +484,6 @@
 			"selectSegment": "Select this segment",
 			"updatingCategory": "Updating category…",
 			"loaded": "{count} customers loaded, more available"
-		},
-		"afterSales": {
-			"refundingLead": "The refund has been submitted and is waiting for the payment provider."
 		},
 		"inventory": {
 			"title": "Inventory",

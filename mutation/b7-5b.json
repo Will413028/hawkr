@@ -46,15 +46,6 @@
       "why": "確保賣家建立限店活動前會拒絕沒有公開名片的店家。"
     },
     {
-      "id": "compensation-requires-public-card",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-      "old": "if !fact.FirstExposed {\n\t\treturn StoreFact{}, model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
-      "new": "if false {\n\t\treturn StoreFact{}, model.Precondition(ctx, model.ReasonStoreNotPublic)\n\t}",
-      "test": "internal/modules/coupon ^TestIssueCompensationRequiresFirstExposure$",
-      "why": "確保補償券發放前會拒絕沒有公開名片的店家。"
-    },
-    {
       "id": "campaign-conversion-requires-store-field",
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/convert.go",

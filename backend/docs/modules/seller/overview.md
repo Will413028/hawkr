@@ -72,7 +72,7 @@
 - `status`：`ACTIVE`、`PENDING_DELETION`（隨帳號刪除進入等待）、`CLOSED`；停權不存在這裡，由措施在讀取時推導（§5）。轉移：`Apply` 建立 `ACTIVE`；關店（賣家自助、終止合作、帳號刪除）`ACTIVE` → `CLOSED`；帳號刪除等待 `ACTIVE` → `PENDING_DELETION`，刪除流程關閉後 → `CLOSED`；恢復營業（終止合作撤銷或申覆成立，退場前，§11）`CLOSED` → `ACTIVE`；退場與個資清理後 row 保留。
 - 索引：`stores_current_account`（`UNIQUE(account_id) WHERE status <> 'CLOSED'`，每個帳號至多一個目前的 stint，「找某人現在的店」走它）、`stores_account`（以帳號找全部的 stint）、`stores_store_code`（MerID 唯一性的防線）。
 - 只有賣家走 insert-new-stint：帳號再次開店另開新列、舊列保留，新列必須鑄新 `store_code`。買家與帳號同生命週期，不重新授予。
-- `seller.deleted`（MQ `hawkr.seller`／`seller.deleted`，at-least-once，`event_id` 為冪等鍵）在 stint 退場（關店後的第一段清理，`StoreRetired`）時由 legacy relay 轉出；關店本身（`StoreClosed`）不發，因為關店在退場前可逆。`account.deleted` 只在帳號刪除時經 accountdeletion 發，關店時帳號仍在，不發。
+- 店家的下游清理在 stint 退場（關店後的第一段清理）發 `StoreRetired` 時進行；關店本身（`StoreClosed`）不觸發，因為關店在退場前可逆。帳號刪除的事件只由 accountdeletion 發，關店時帳號仍在，不發。
 - legacy 讀取 `GetCurrentStoreID(account_id)`：回帳號目前的 `store_id`，沒有目前的店回 `NotFound`（呼叫方只認 gRPC `NotFound`，不解析業務碼字串）；`ResolvePrincipals` 回 `{code, message, principals, unresolved_ids}`，只解析存活（未關閉）stint 的 `store_id` 到 `account_id`，已關閉或不存在的 id（含非正數）只出現在 `unresolved_ids`，不把 id 原樣回填；`principals` 的 value 保持 int64（純內部呼叫，不經 gateway）；批次上限 `MaxBatchSize`，呼叫方一次送整批。
 
 ## 3. 店家 profile、logo 與封面

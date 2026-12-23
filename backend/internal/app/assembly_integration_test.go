@@ -10,18 +10,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
+	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -32,10 +28,6 @@ import (
 type assemblyJobArgs struct{ name string }
 
 func (a assemblyJobArgs) Kind() string { return a.name }
-
-type assemblySender struct{}
-
-func (assemblySender) Publish(context.Context, string, string, []byte) error { return nil }
 
 func builderTestOptions(t *testing.T) appOptions {
 	t.Helper()
@@ -49,7 +41,6 @@ func builderTestOptions(t *testing.T) appOptions {
 		"PUBLIC_WEB_ORIGIN":          "https://web.example.test",
 		"GATEWAY_URL":                "http://127.0.0.1:9900",
 		"LEGACY_GRPC_ADDR":           "127.0.0.1:0",
-		"RABBITMQ_URL":               "amqp://127.0.0.1:5672/%2F",
 		"MEDIA_STORAGE":              "s3compat",
 		"MEDIA_S3_ENDPOINT":          "http://127.0.0.1:9000",
 		"MEDIA_S3_REGION":            "test",
@@ -64,9 +55,6 @@ func builderTestOptions(t *testing.T) appOptions {
 	options.openMediaStore = func(media.StoreConfig) (media.ObjectStore, error) {
 		return media.NewMemoryStore(), nil
 	}
-	options.newPublisher = func(string) (rabbitmq.Sender, func() error, error) {
-		return assemblySender{}, func() error { return nil }, nil
-	}
 	options.newLLMModel = func(role llm.Role, _ llm.Config, _ *slog.Logger) llm.Model {
 		return llm.New(role, llm.Config{}, logger)
 	}
@@ -77,7 +65,7 @@ func builderTestOptions(t *testing.T) appOptions {
 	return options
 }
 
-func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
+func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 	options := builderTestOptions(t)
 	app, err := buildServeApp(t.Context(), options)
 	if err != nil {
@@ -97,43 +85,16 @@ func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
 		t.Fatal("serve app is missing the content match measure subscriber")
 	}
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, couponconnect.CouponServiceValidateCouponProcedure, strings.NewReader("{"))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, accountconnect.AccountServiceGetAccountInfoProcedure, strings.NewReader("{"))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Connect-Protocol-Version", "1")
 	response := httptest.NewRecorder()
 	app.graph.legacyMux.ServeHTTP(response, request)
 	if response.Code == http.StatusNotFound || response.Code == http.StatusOK {
-		t.Fatalf("coupon Connect procedure returned %d: %s", response.Code, response.Body.String())
+		t.Fatalf("account Connect procedure returned %d: %s", response.Code, response.Body.String())
 	}
 	if app.graph.handler == nil || app.graph.hub == nil {
 		t.Fatalf("serve graph handler=%T hub=%T", app.graph.handler, app.graph.hub)
-	}
-}
-
-func TestServeAppLegacyListenerServesCatalogStockProcedures(t *testing.T) {
-	options := builderTestOptions(t)
-	app, err := buildServeApp(t.Context(), options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := app.close(); err != nil {
-			t.Errorf("close serve app: %v", err)
-		}
-	})
-	for _, procedure := range []string{
-		productconnect.ProductServiceDeductStockProcedure,
-		productconnect.ProductServiceRestoreStockProcedure,
-		productconnect.ProductServiceBatchGetProductForCheckoutProcedure,
-	} {
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader("{"))
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Connect-Protocol-Version", "1")
-		response := httptest.NewRecorder()
-		app.graph.legacyMux.ServeHTTP(response, request)
-		if response.Code == http.StatusNotFound || response.Code == http.StatusOK {
-			t.Fatalf("%s returned %d: %s", procedure, response.Code, response.Body.String())
-		}
 	}
 }
 
@@ -153,9 +114,6 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "crm.store_retired") {
 		t.Fatal("worker app is missing the CRM store retirement subscriber")
 	}
-	if !events.HasNamed[review.ReviewCreated](options.bus, "review.relay_created") {
-		t.Fatal("worker app is missing the review relay subscriber")
-	}
 	if !events.HasNamed[seller.MeasureRevised](options.bus, "contentmatch.measure_revised") ||
 		!events.HasNamed[seller.MeasureEnded](options.bus, "contentmatch.measure_ended") ||
 		!events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
@@ -169,7 +127,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "crm.erase_party", "crm.erase_sweep",
-		"review.purge_author", "legacy.review_created", "legacy.buyer_order_completed",
+		"review.purge_author",
 		"contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.submit_transfer",
@@ -178,13 +136,5 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		if err := app.client.Enqueue(t.Context(), assemblyJobArgs{name: kind}, &river.InsertOpts{Queue: river.QueueDefault}); err != nil {
 			t.Errorf("River rejected registered kind %q: %v", kind, err)
 		}
-	}
-	wantConsumers := []string{"buyer", "catalog"}
-	gotConsumers := make([]string, 0, len(app.graph.consumers))
-	for _, consumer := range app.graph.consumers {
-		gotConsumers = append(gotConsumers, consumer.name)
-	}
-	if !slices.Equal(gotConsumers, wantConsumers) {
-		t.Fatalf("consumer registrations = %v, want %v", gotConsumers, wantConsumers)
 	}
 }

@@ -117,7 +117,7 @@ func adminKind(err error) error {
 var (
 	targetEnum = map[Target]pb.TargetType{
 		TargetAll: pb.TargetType_TARGET_TYPE_ALL, TargetMember: pb.TargetType_TARGET_TYPE_MEMBER,
-		TargetDesignated: pb.TargetType_TARGET_TYPE_DESIGNATED, TargetCompensation: pb.TargetType_TARGET_TYPE_COMPENSATION,
+		TargetDesignated: pb.TargetType_TARGET_TYPE_DESIGNATED,
 	}
 	statusEnum = map[Status]pb.CampaignStatus{
 		StatusDraft: pb.CampaignStatus_CAMPAIGN_STATUS_DRAFT, StatusActive: pb.CampaignStatus_CAMPAIGN_STATUS_ACTIVE, StatusEnded: pb.CampaignStatus_CAMPAIGN_STATUS_ENDED,

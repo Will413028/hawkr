@@ -91,31 +91,31 @@ AccountService,RevokeToken,account-service,removed: 沒有 JWT 與撤銷名單�
 AccountService,RevokeAllCredentials,account-service,removed: 全部登出，沒有 client，Will 2026-09-27
 AccountService,CheckCredential,account-service,removed: 沒有撤銷名單，session 每個請求都查 identity（ADR 2026-09-27-identity-opaque-sessions）
 AccountService,GetAccountStatsForAdmin,account-service,removed: 沒有 client，Will 2026-09-27
-AfterSalesService,CreateAfterSaleCase,aftersales-service,
-AfterSalesService,GetMyAfterSaleCases,aftersales-service,
-AfterSalesService,GetAfterSaleCaseDetail,aftersales-service,
-AfterSalesService,SupplementEvidence,aftersales-service,
-AfterSalesService,CancelAfterSaleCase,aftersales-service,
-AfterSalesService,GetRefundPageUrl,aftersales-service,
-AfterSalesService,GetSellerAfterSaleCases,aftersales-service,
-AfterSalesService,GetSellerAfterSaleCaseDetail,aftersales-service,
-AfterSalesService,ResolveAfterSaleCase,aftersales-service,
-AfterSalesService,ConfirmReturnReceipt,aftersales-service,
-AfterSalesService,CancelShipment,aftersales-service,
-AfterSalesService,RetryPrintReturnLabel,aftersales-service,
-AfterSalesService,SubmitAppeal,aftersales-service,
-AfterSalesService,GetArbitration,aftersales-service,
-AfterSalesService,GetSellerArbitration,aftersales-service,
-AfterSalesService,ListAppealsForAdmin,aftersales-service,
-AfterSalesService,DecideAppealForAdmin,aftersales-service,
-AfterSalesService,GetAppealDetailForAdmin,aftersales-service,
-AfterSalesService,HandleRefundPageReturn,aftersales-service,
-AfterSalesService,HasActiveCase,aftersales-service,
-AfterSalesService,CancelActiveCaseOnConfirmReceipt,aftersales-service,
-AfterSalesService,GetOrderPayoutHold,aftersales-service,
-AfterSalesService,GetSellerCaseClassification,aftersales-service,
-AfterSalesService,ListAfterSaleCasesForAdmin,aftersales-service,
-AfterSalesService,ForceConfirmReceiptForAdmin,aftersales-service,
+AfterSalesService,CreateAfterSaleCase,aftersales-service,"api: Connect CreateReturnRequest（退貨）與 ReportNotReceived（未收到），兩種子實體分開（ADR 2026-12-16 ordering-b8 D3）；前置條件改為訂單已出貨且未完成（D5），取代 Java 的「訂單 DELIVERED 且送達後 60 小時內」（AfterSaleCaseService.java:49-51,74-81）；N1 已決：同一筆訂單同時只有一筆未結案退貨，結案（被拒、撤回、逾期視為撤回）後完成前可再申請；案件編號取模產生（AfterSaleCaseService.java:94，與 order_no 同一個撞號缺陷，defects A-6）不沿用，子實體只用 UUIDv7；N6 已決：原因碼 5 值、整單退、證據申請時一次最多 3 張且不補件、說明選填（步驟 10）"
+AfterSalesService,GetMyAfterSaleCases,aftersales-service,api: Connect ListAfterSales（買家，keyset 分頁；退貨與未收到合併列出，以 kind 區分）（步驟 10）
+AfterSalesService,GetAfterSaleCaseDetail,aftersales-service,api: Connect GetAfterSale（買家）；訂單詳情另內嵌售後子實體摘要（步驟 10）
+AfterSalesService,SupplementEvidence,aftersales-service,removed: 證據在申請時一次附上最多 3 張，不補件
+AfterSalesService,CancelAfterSaleCase,aftersales-service,"api: Connect WithdrawAfterSale（買家撤回，僅限賣家尚未回應時；Java 只允許 PENDING，AfterSaleCaseService.java:196-218）；撤回結案時完成期限 = max(原期限, 結案 + 3 天)（D6）（步驟 10）"
+AfterSalesService,GetRefundPageUrl,aftersales-service,removed: PayUni ATM 頁面退款專屬，proto 與 Java 都已無此方法，rpc-servers.csv 這列是舊快照殘留（payment B2 步驟 4 已標 removed）
+AfterSalesService,GetSellerAfterSaleCases,aftersales-service,api: Connect ListSellerAfterSales（賣家，keyset 分頁）；賣家首頁售後計數由 ordering 同庫查詢，B8a 到 B8b 間回 0（ADR 2026-12-16 invoice-retirement D5）（步驟 10）
+AfterSalesService,GetSellerAfterSaleCaseDetail,aftersales-service,api: Connect GetSellerAfterSale（步驟 10）
+AfterSalesService,ResolveAfterSaleCase,aftersales-service,api: Connect ApproveReturnRequest／RejectReturnRequest（拒絕必填原因）與 ApproveNotReceivedReport（同意即退款）／RejectNotReceivedReport；Java 的 6 種 resolution_type 去向：RETURN_REFUND 在 Java 已是 INVALID_PARAM（AfterSaleResolutionService.java:84，defects A-1）、PARTIAL_REFUND 與 FULL_REFUND_NO_RETURN 的免退貨路徑不沿用（主線是退貨後退款、未收到同意即全額，D6）、COUPON_COMPENSATION 刪（D13、D14）、REJECT 保留、INSPECTION_DEDUCTION 併入確認收貨的退款金額（見 ConfirmReturnReceipt）（步驟 10）
+AfterSalesService,ConfirmReturnReceipt,aftersales-service,"api: Connect ConfirmReturnReceipt（賣家）：退款金額全額或指定，不得超過可退上限（主計畫 B9 範圍；上限 = 訂單應收 − 非失敗退款累計，payment 以同一規則最終把關，payment/internal/charge/refund.go:117-123）；少於全額必填原因沿用 Java（ReturnReceiptService.java:326-330）；退款意圖同 tx 入列 ordering.submit_refund（N2）；N9 已決：買家寄回起 7 天（confirm_due_at）賣家未確認，由 job 視為收到並全額退款（完成期限 = max(原期限, 結案 + 3 天)）（步驟 10）"
+AfterSalesService,CancelShipment,aftersales-service,api: Connect CancelSellerOrder（賣家，歸 ordering 的取消子實體）：只能取消未出貨訂單、必填原因、全額退款、不發補償券（D13）；待付款訂單取消不產生退款（Java SellerCancelService.java:68-74 同）；Java 先寫 seller_cancel_requests 再經 gRPC 取消訂單的兩段式（SellerCancelService.java:76-101，失敗留 FAILED 列）不沿用，取消與退款意圖同一個 ordering tx（退款呼叫 payment 的方式見 N2）（步驟 10）
+AfterSalesService,RetryPrintReturnLabel,aftersales-service,removed: 平台建退貨物流單與標籤重試已刪（主計畫 B9 範圍 AfterSaleLabelRetryService；ADR 2026-11-15 seller-managed-shipping），proto 與 Java 都已無此方法
+AfterSalesService,SubmitAppeal,aftersales-service,removed: 平台介入裁決不做（主計畫 B9 範圍，Will 2026-11-23；ADR 2026-12-16 invoice-retirement D3）；賣家拒絕後買家的救濟見 N1
+AfterSalesService,GetArbitration,aftersales-service,removed: 平台介入裁決不做（同 SubmitAppeal）
+AfterSalesService,GetSellerArbitration,aftersales-service,removed: 平台介入裁決不做（同 SubmitAppeal）
+AfterSalesService,ListAppealsForAdmin,aftersales-service,removed: 平台介入裁決不做；admin disputes 畫面（admin/src/app/admin/disputes）隨 B8a／步驟 8 刪
+AfterSalesService,DecideAppealForAdmin,aftersales-service,removed: 平台介入裁決不做
+AfterSalesService,GetAppealDetailForAdmin,aftersales-service,removed: 平台介入裁決不做
+AfterSalesService,HandleRefundPageReturn,aftersales-service,removed: PayUni ATM 退款頁回跳專屬，proto 與 Java 都已無此方法
+AfterSalesService,HasActiveCase,aftersales-service,removed: 未結案售後由 ordering 以子實體 EXISTS 推導（D3），不再有跨服務查詢，也不寫轉接（ADR 2026-12-16 invoice-retirement D4）；沒有 isInternalCall 檢查的缺陷（defects A-3）隨之消失
+AfterSalesService,CancelActiveCaseOnConfirmReceipt,aftersales-service,removed: 確認收貨不取消售後單，也不被售後阻擋（D3、D5：確認收貨只是事實欄位，未結案售後只擋完成與撥款）；N8 已決：有未結案「未收到」時仍可確認收貨（只記時間、不自動撤回，完成仍被 EXISTS 擋）
+AfterSalesService,GetOrderPayoutHold,aftersales-service,removed: 申訴窗與 payout hold 不沿用；撥款前的等待由完成期限取代（確認收貨後 7 天、未確認出貨後 14 天），未結案售後以 EXISTS 擋完成與撥款（D3、D5）
+AfterSalesService,GetSellerCaseClassification,aftersales-service,removed: 賣家訂單狀態計數與首頁售後計數由 ordering 同庫查詢（D3）；B8a 到 B8b 間回 0（ADR 2026-12-16 invoice-retirement D5）
+AfterSalesService,ListAfterSaleCasesForAdmin,aftersales-service,removed: 後台不做獨立售後列表與覆寫；admin GetOrder 內含售後子實體唯讀；沒有平台裁決就沒有 admin 寫入
+AfterSalesService,ForceConfirmReceiptForAdmin,aftersales-service,removed: admin 強制確認收貨是平台介入，主計畫 B9 不做；卡住的退貨由期限推進（D6，賣家逾期未確認收貨見 N9）
 BuyerService,GetBuyerProfile,buyer-service,api: buyer.Profile（seller-service 以 account_id 查）；舊服務經 internal/legacy/buyerserver；client 改用 BuyerAppService.GetProfile
 BuyerService,GetBuyerProfileByBuyerID,buyer-service,api: buyer.ProfileByBuyerID；舊服務經 internal/legacy/buyerserver
 BuyerService,GetBuyerProfileBatch,buyer-service,removed: 沒有呼叫方（A3 計畫「不搬」）
@@ -388,40 +388,40 @@ NotificationService,GetUnreadCount,notification-service,api: notification 模組
 NotificationService,MarkAsRead,notification-service,api: notification 模組的 NotificationAppService.MarkAsRead（A8-2b）
 NotificationService,MarkAllAsRead,notification-service,api: notification 模組的 NotificationAppService.MarkAllAsRead（A8-2b）
 NotificationService,DeleteNotifications,notification-service,api: notification 模組的 NotificationAppService.DeleteNotifications（A8-2b）
-OrderService,CreateOrder,order-service,
-OrderService,CreateRfqOrder,order-service,
-OrderService,CancelOrder,order-service,
-OrderService,GetMyOrders,order-service,
-OrderService,GetMyOrderStatusCounts,order-service,
-OrderService,GetOrder,order-service,
-OrderService,ConfirmReceipt,order-service,
-OrderService,GetSellerOrders,order-service,
-OrderService,GetSellerOrderDetail,order-service,
-OrderService,GetOrderForReview,order-service,
-OrderService,GetOrderForShipping,order-service,
-OrderService,GetBuyerMerchantSummary,order-service,
-OrderService,GetBuyerOrdersForSeller,order-service,
-OrderService,GetOrderForAfterSales,order-service,
-OrderService,CancelOrderInternal,order-service,
-OrderService,HasOrderBetween,order-service,
-OrderService,CheckoutValidate,order-service,
-OrderService,CheckoutShippingFee,order-service,
-OrderService,CheckoutPreview,order-service,
-OrderService,CheckoutConfirm,order-service,
-OrderService,GetOrderForPayment,order-service,
+OrderService,CreateOrder,order-service,removed: 結帳才建單（CheckoutConfirm 同 tx 建單）；website 沒有呼叫方、Connect 不新增 CreateOrder。證據：repo.ts:902 無 caller、api/ 無 ordering proto
+OrderService,CreateRfqOrder,order-service,api: ordering 模組 API（例如 CreateFromAcceptance），與 procurement 接受報價同 transaction 建單，冪等鍵由 Java BIGINT acceptance_id 改為接受單 UUID；RPC 與 RFQ ADR 2026-09-18 標 superseded（計畫 B8 第 436 行附近；procurement carryover transport-and-diffs.md:95；ADR a9 D45）
+OrderService,CancelOrder,order-service,api: Connect CancelOrder（買家，僅待付款）＋模組 API 給賣家停權等內部取消；同 tx 還券、還庫存、通知 payment CloseForOrder
+OrderService,GetMyOrders,order-service,api: Connect ListOrders（買家，keyset）＋模組 API 給 assistant（assistant→ordering 已在 backend/internal/arch/modules.go:32 允許）
+OrderService,GetMyOrderStatusCounts,order-service,api: Connect 狀態計數＋模組 API「買家有無未結訂單」（accountdeletion CARRYOVER.md:11 與 buyer CARRYOVER.md:86 要求搬進單體後由 ordering 公開 API 提供、檢查移入刪帳 transaction）
+OrderService,GetOrder,order-service,api: Connect GetOrder（買家）＋模組 API 給 assistant；回傳去掉 PayUni 狀態碼字串的 shipping_status（計畫 B8「訂單的付款經 payment port」）
+OrderService,ConfirmReceipt,order-service,api: Connect ConfirmReceipt（買家）：只記 receipt_confirmed_at 並把完成期限改為確認＋7 天，不直接完成（ADR 2026-12-16 ordering-b8 D5）；未結案售後只擋完成與撥款，不擋確認收貨：Java 的 CancelActiveCaseOnConfirmReceipt 取消案件與 AFTERSALE_CONFIRM_RECEIPT_BLOCKED 不沿用（D3：售後是子實體，以 EXISTS 推導）；N8 已決：有未結案「未收到」時照常記 receipt_confirmed_at、不自動撤回未收到單，完成仍被 EXISTS 擋；確認收貨不存媒體引用（D35：order_items 不存圖，由展示層向 catalog 讀目前商品圖；media.Confirm 僅供步驟 11 售後證據使用）
+OrderService,GetSellerOrders,order-service,api: Connect 賣家訂單列表＋模組 API（HasOpenStoreOrders、代行營運唯讀 delegation→ordering，modules.go:26）
+OrderService,GetSellerOrderDetail,order-service,api: Connect 賣家訂單詳情＋代行營運唯讀（遮罩規則 applyDelegatedProjection 搬進模組）
+OrderService,GetOrderForReview,order-service,api: 模組 API（review→ordering，modules.go:20）；ADR review-chat-crm D6：先評後退款的評價排除在此一併處理
+OrderService,GetOrderForShipping,order-service,removed: 不在 api/proto/order/order.proto（RPC 已隨 shipping-service 刪除，B3），rpc-servers.csv 這列只是快照殘留，Java 方法為死碼
+OrderService,GetBuyerMerchantSummary,order-service,api: 模組 API（會員卡累計消費）；coupon 的 MEMBER 資格改由 ordering 完成事件同 tx 餵 store_buyer_membership 並 backfill（計畫 B8 B7 延後項、coupon CARRYOVER.md:23）
+OrderService,GetBuyerOrdersForSeller,order-service,api: 模組 API（消費紀錄；改穩定 keyset 以解 buyer CARRYOVER.md:87 的重複漏項限制）；gateway 包裝刪除
+OrderService,GetOrderForAfterSales,order-service,api: 模組 API（crm 與 procurement 的 OrderParties 改 in-process）；售後併入 ordering、Java aftersales 與 order-service 同在 B8a 刪除，不寫 legacy orderserver 轉接（ADR 2026-12-16 invoice-retirement D3、D4）；RPC 隨 B8a 刪
+OrderService,CancelOrderInternal,order-service,api: 模組 API（賣家停權與付款逾時的系統取消，同 tx 還券還庫存）；賣家取消與買家取消是 ordering 自己的取消子實體（D13：只能取消未出貨訂單、必填原因、全額退款、不發補償券），退款意圖的寫法見設計書與 N2；Java aftersales 同在 B8a 刪除，不寫轉接，RPC 隨 B8a 刪（ADR 2026-12-16 invoice-retirement D3、D4）
+OrderService,HasOrderBetween,order-service,api: 模組 API（im→ordering，modules.go:21）；判準「進行中訂單」精確化（im CARRYOVER.md:32、ADR review-chat-crm D1／後果 42 要求 B8 換精確 in-process 查詢）
+OrderService,CheckoutValidate,order-service,removed: 由 Connect PreviewCheckout 與 ConfirmCheckout 內建重算與價格比對取代，不另設獨立 RPC（ordering.md §8.1）；購物車預覽驗證由 cart／catalog 讀取模型回答
+OrderService,CheckoutShippingFee,order-service,removed: 不在 api/proto/order/order.proto；運費改為 seller.QuoteStoreShippingFee 在結帳 tx 內呼叫並快照（計畫 B8 結帳運費）
+OrderService,CheckoutPreview,order-service,"api: Connect PreviewCheckout：無 Redis 快照，依買家確認內容 (sku, 件數, 預期單價) 重算，含運費報價與離島擋下（計畫 B8 價格變動與離島條目）"
+OrderService,CheckoutConfirm,order-service,api: Connect CheckoutConfirm：單一 transaction 扣庫存（catalog.DeductStock）、建單、鎖券（coupon.Lock）、cart.RemovePurchased、payment.CreatePayment；多店拆單（計畫 B8 與 ADR cart-b6 2026-12-09 修訂）
+OrderService,GetOrderForPayment,order-service,api: 模組 API（payment 的 PaymentOrders port 由 ordering 實作：payment.go:279 charge.Orders，N 張訂單一次 CreatePayment）；RPC 與 legacy paymentserver 轉接隨 B8a 刪（payment carryover/core.md:45；ADR 2026-12-16 invoice-retirement D4）
 OrderService,SnapshotPaymentInfo,order-service,removed: 唯一呼叫者 Java payment-service 已刪（B2 步驟 6），order 需要的付款方式由 payment.success 事件帶，RPC 與訊息一併從 proto 刪除
-OrderService,SearchOrders,order-service,
-OrderService,GetAdminOrderDetail,order-service,
-OrderService,GetSellerOrderStatusCounts,order-service,
-OrderService,GetTopSellersByRevenue,order-service,
-OrderService,ListStoreOrderStats,order-service,
-OrderService,GetStorePeriodOrderStats,order-service,
+OrderService,SearchOrders,order-service,api: admin Connect（SearchOrders，keyset；後台只有 zh-TW）
+OrderService,GetAdminOrderDetail,order-service,api: admin Connect GetOrder；資金流水（financial_logs）改讀 payment 模組，不複製
+OrderService,GetSellerOrderStatusCounts,order-service,api: 模組 API（賣家儀表板狀態計數）與 Connect 賣家計數
+OrderService,GetTopSellersByRevenue,order-service,removed: 沒有呼叫方；探索排名改用 ListStoreOrderStats（discovery ADR 2026-10-03 recommended-sellers-scoring）
+OrderService,ListStoreOrderStats,order-service,api: 模組 API（discovery→ordering，modules.go:25）；成立訂單口徑（已付款、未取消、未全額退款，以付款時間計）搬進 ordering 的讀取模型
+OrderService,GetStorePeriodOrderStats,order-service,api: 模組 API（儀表板期間統計）；同口徑
 OrderService,GetSellerDashboardGrowth,order-service,removed: 唯一的呼叫方是 gateway 的賣家儀表板，已刪除（A3b 步驟 10c）；legacy 的實作已刪
-OrderService,RetryGrant,order-service,
-OrderService,ListAbnormalOrdersForAdmin,order-service,
-OrderService,GetOrderInvoiceSnapshotInternal,order-service,
-OrderService,ReviseOrderInvoiceSnapshotInternal,order-service,
-OrderService,GetUberQuoteForCheckout,order-service,
+OrderService,RetryGrant,order-service,removed: 撥款任務表（grant_payment_tasks）由 ordering.submit_transfer River job 呼叫 payment.ReleaseOrderSettlement（payment.go:447）與 payment 內部對平佇列及異常清單取代（2b5a3d1a 刪 ResolveAnomaly）；後台沒有畫面
+OrderService,ListAbnormalOrdersForAdmin,order-service,removed: admin orders/abnormal 刪，異常看 payment 的失敗列表
+OrderService,GetOrderInvoiceSnapshotInternal,order-service,removed: 發票退場（ADR 2026-12-16 invoice-retirement D1），沒有快照表、沒有呼叫方（invoice-service 同退場）
+OrderService,ReviseOrderInvoiceSnapshotInternal,order-service,removed: 發票退場（ADR 2026-12-16 invoice-retirement D1），沒有快照表、沒有呼叫方（invoice-service 同退場）
+OrderService,GetUberQuoteForCheckout,order-service,removed: 不在 proto；Uber 即時配送已退場（ADR 2026-11-15 D4、replicas.csv 第 9 列）
 PaymentService,CreatePayment,payment-service,http: 買家 Connect PaymentService.CreatePayment（B2 步驟 5），經 payment 模組 API 與 provider port 建 Stripe PaymentIntent（transfer_group）；過渡期不經 legacy
 PaymentService,GetPayment,payment-service,http: 買家 Connect PaymentService.GetPayment（buyer 歸屬檢查，他人回 NOT_FOUND）
 PaymentService,GetPaymentHistory,payment-service,http: 買家 Connect 付款嘗試歷程（B2 步驟 5；預設保留，單一 PaymentIntent 下是否仍需多次嘗試歷程見盤點 Open items）

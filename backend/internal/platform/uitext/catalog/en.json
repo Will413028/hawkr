@@ -162,9 +162,6 @@
     "coupon.TargetType.TARGET_TYPE_ALL": {
       "message": "All buyers"
     },
-    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
-      "message": "Compensation"
-    },
     "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
       "message": "Designated list"
     },
@@ -173,9 +170,6 @@
     },
     "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
       "message": "Claimed"
-    },
-    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
-      "message": "Compensation"
     },
     "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
       "message": "Granted"

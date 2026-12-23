@@ -23,14 +23,6 @@ func InvalidAdminMemberTarget(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台活動不能以會員設定對象", Locale: uitext.ZhTW}
 }
 
-func InvalidAmountInvalid(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The amount or minimum order amount is out of range", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "補償金額或使用門檻超出允許範圍", Locale: uitext.ZhTW}
-}
-
 func InvalidBuyerCountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -55,14 +47,6 @@ func InvalidBuyerNotFound(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "買家不存在", Locale: uitext.ZhTW}
 }
 
-func InvalidBuyerStoreIssuerInvalid(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The buyer, store or issuer is not valid", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "買家、店家或發行者不正確", Locale: uitext.ZhTW}
-}
-
 func InvalidCashDiscountNoPercent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -77,22 +61,6 @@ func InvalidCashDiscountPositive(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The cash discount must be greater than 0", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "現金折抵金額必須大於 0", Locale: uitext.ZhTW}
-}
-
-func InvalidCompensationNotCreatable(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A compensation campaign cannot be created manually", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "補償活動不能手動建立", Locale: uitext.ZhTW}
-}
-
-func InvalidCompensationRuleInvalid(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The minimum order amount must be at least 5 times the discount, leaving at least 100 after the discount", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "補償券的使用門檻必須至少是折抵金額的 5 倍，且訂單折抵後至少剩 100 元", Locale: uitext.ZhTW}
 }
 
 func InvalidCurrencyStoreMismatch(l uitext.Locale) uitext.Message {
@@ -229,30 +197,6 @@ func InvalidReasonLength(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "The reason must be at most 255 characters", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "理由不能超過 255 個字", Locale: uitext.ZhTW}
-}
-
-func InvalidSellerCompensationNeedsThreshold(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A store compensation coupon needs a minimum order amount", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "店家發的補償券必須設定使用門檻", Locale: uitext.ZhTW}
-}
-
-func InvalidSourceInvalid(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "The compensation source is not valid", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "補償來源不正確", Locale: uitext.ZhTW}
-}
-
-func InvalidSourceOtherBuyer(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "This compensation source was already issued to another buyer", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "這個補償來源已經發給另一位買家", Locale: uitext.ZhTW}
 }
 
 func InvalidStoreClosed(l uitext.Locale) uitext.Message {

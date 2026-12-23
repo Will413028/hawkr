@@ -32,22 +32,6 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
 	"80": "已取消",
 };
 
-export const OrderItemStatus = {
-	NORMAL: "0",
-	REFUND_PROCESSING: "10",
-	REFUNDED_ORIGINAL: "20",
-	REFUNDED_COUPON: "21",
-} as const;
-export type OrderItemStatusCode = keyof typeof OrderItemStatus;
-export type OrderItemStatusValue = (typeof OrderItemStatus)[OrderItemStatusCode];
-
-export const ORDER_ITEM_STATUS_LABEL: Record<string, string> = {
-	"0": "正常",
-	"10": "退款流程中",
-	"20": "已退款（原路）",
-	"21": "已退款（優惠券）",
-};
-
 export const PaymentStatus = {
 	UNPAID: "1101",
 	SUCCESS: "1102",
@@ -148,24 +132,6 @@ export const MEDIA_UPLOAD_SESSION_STATUS_LABEL: Record<string, string> = {
 	"7004": "EXPIRED",
 };
 
-export const RefundRequestStatus = {
-	PENDING_AUDIT: "0",
-	WAIT_USER_ACTION: "1",
-	PROCESSING: "2",
-	COMPLETED: "3",
-	REJECTED: "9",
-} as const;
-export type RefundRequestStatusCode = keyof typeof RefundRequestStatus;
-export type RefundRequestStatusValue = (typeof RefundRequestStatus)[RefundRequestStatusCode];
-
-export const REFUND_REQUEST_STATUS_LABEL: Record<string, string> = {
-	"0": "待審核",
-	"1": "待用戶操作",
-	"2": "處理中",
-	"3": "完成",
-	"9": "已駁回",
-};
-
 export const RefundStatus = {
 	REQUESTED: "0",
 	PROCESSING: "1",
@@ -250,44 +216,6 @@ export const SHIPPING_STATUS_LABEL: Record<string, string> = {
 	"993": "理賠受理中",
 };
 
-export const AfterSaleCaseStatus = {
-	PENDING: "0",
-	RETURN_PENDING: "20",
-	RETURN_SHIPPING: "25",
-	RETURN_AT_STORE: "26",
-	RETURN_DELIVERED: "27",
-	RETURN_FAILED: "28",
-	RETURN_RECEIVED: "30",
-	AUTO_COMPLETED_STORE_PICKUP_TIMEOUT: "31",
-	AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT: "32",
-	AUTO_COMPLETED_RETURN_PENDING_TIMEOUT: "33",
-	REFUND_PROCESSING: "40",
-	CLOSED: "50",
-	REJECTED: "60",
-	CANCELLED: "70",
-	CANCELLED_BY_CONFIRM_RECEIPT: "71",
-} as const;
-export type AfterSaleCaseStatusCode = keyof typeof AfterSaleCaseStatus;
-export type AfterSaleCaseStatusValue = (typeof AfterSaleCaseStatus)[AfterSaleCaseStatusCode];
-
-export const AFTER_SALE_CASE_STATUS_LABEL: Record<string, string> = {
-	"0": "待處理",
-	"20": "待退貨",
-	"25": "退貨運送中",
-	"26": "退貨已到店待取",
-	"27": "退貨已送達",
-	"28": "退貨物流失敗",
-	"30": "已收退貨",
-	"31": "超商待取逾時自動完成",
-	"32": "確認收貨逾時自動完成",
-	"33": "待寄回逾時自動關案",
-	"40": "退款處理中",
-	"50": "已結案",
-	"60": "已拒絕",
-	"70": "已取消",
-	"71": "買家已確認收貨",
-};
-
 export const AfterSaleAppealState = {
 	NONE: "0",
 	APPEALED: "10",
@@ -302,40 +230,6 @@ export const AFTER_SALE_APPEAL_STATE_LABEL: Record<string, string> = {
 	"10": "已申訴",
 	"20": "平台調查中",
 	"30": "已裁決",
-};
-
-export const WorkerTaskStatus = {
-	PENDING: "0",
-	PROCESSING: "10",
-	DONE: "20",
-	FAILED: "30",
-	MANUAL_INTERVENTION: "40",
-} as const;
-export type WorkerTaskStatusCode = keyof typeof WorkerTaskStatus;
-export type WorkerTaskStatusValue = (typeof WorkerTaskStatus)[WorkerTaskStatusCode];
-
-export const WORKER_TASK_STATUS_LABEL: Record<string, string> = {
-	"0": "待執行",
-	"10": "執行中",
-	"20": "已完成",
-	"30": "失敗",
-	"40": "人工介入",
-};
-
-export const SellerCancelStatus = {
-	PENDING: "0",
-	REFUND_PROCESSING: "10",
-	COMPLETED: "20",
-	FAILED: "30",
-} as const;
-export type SellerCancelStatusCode = keyof typeof SellerCancelStatus;
-export type SellerCancelStatusValue = (typeof SellerCancelStatus)[SellerCancelStatusCode];
-
-export const SELLER_CANCEL_STATUS_LABEL: Record<string, string> = {
-	"0": "待處理",
-	"10": "退款處理中",
-	"20": "已完成",
-	"30": "失敗",
 };
 
 export const PostPublishStatus = {
@@ -808,20 +702,6 @@ export const SHIPPING_TYPE_LABEL: Record<string, string> = {
 	"3654": "商家自送",
 };
 
-export const ShippingTemperature = {
-	AMBIENT: "3201",
-	CHILLED: "3202",
-	FROZEN: "3203",
-} as const;
-export type ShippingTemperatureCode = keyof typeof ShippingTemperature;
-export type ShippingTemperatureValue = (typeof ShippingTemperature)[ShippingTemperatureCode];
-
-export const SHIPPING_TEMPERATURE_LABEL: Record<string, string> = {
-	"3201": "常溫",
-	"3202": "冷藏",
-	"3203": "冷凍",
-};
-
 export const ShippingFeePayer = {
 	BUYER: "3101",
 	SELLER: "3102",
@@ -890,20 +770,6 @@ export const REFUND_REASON_LABEL: Record<string, string> = {
 	"5005": "其他原因",
 };
 
-export const FinancialLogType = {
-	RECEIPT: "1",
-	REFUND_ORIGINAL: "2",
-	REFUND_COUPON: "3",
-} as const;
-export type FinancialLogTypeCode = keyof typeof FinancialLogType;
-export type FinancialLogTypeValue = (typeof FinancialLogType)[FinancialLogTypeCode];
-
-export const FINANCIAL_LOG_TYPE_LABEL: Record<string, string> = {
-	"1": "收款",
-	"2": "退款（原路）",
-	"3": "退款（優惠券）",
-};
-
 export const StagedTokenScope = {
 	MEDIA_UPLOAD_SESSION: "7201",
 	MEDIA_SECURE_UPLOAD: "7202",
@@ -970,60 +836,6 @@ export const AFTER_SALE_PLATFORM_DECISION_OUTCOME_LABEL: Record<string, string> 
 	"REJECT_APPEAL": "駁回申訴",
 };
 
-export const AfterSaleAppealEventType = {
-	APPEAL_SUBMITTED: "APPEAL_SUBMITTED",
-	DECISION_MADE: "DECISION_MADE",
-	AUTO_ESCALATED: "AUTO_ESCALATED",
-} as const;
-export type AfterSaleAppealEventTypeCode = keyof typeof AfterSaleAppealEventType;
-export type AfterSaleAppealEventTypeValue = (typeof AfterSaleAppealEventType)[AfterSaleAppealEventTypeCode];
-
-export const AFTER_SALE_APPEAL_EVENT_TYPE_LABEL: Record<string, string> = {
-	"APPEAL_SUBMITTED": "申訴提交",
-	"DECISION_MADE": "平台裁決",
-	"AUTO_ESCALATED": "系統自動升級",
-};
-
-export const OrderCancelReason = {
-	PAYMENT_TIMEOUT: "9101",
-	SHIPMENT_TIMEOUT: "9102",
-	SHIPMENT_CREATE_TIMEOUT: "9103",
-	SELLER_SUSPENDED: "9104",
-	FORCE_MAJEURE: "9201",
-	OUT_OF_STOCK: "9202",
-	QUALITY_ISSUE: "9203",
-	SUGGEST_SPLIT: "9204",
-	OTHER: "9299",
-} as const;
-export type OrderCancelReasonCode = keyof typeof OrderCancelReason;
-export type OrderCancelReasonValue = (typeof OrderCancelReason)[OrderCancelReasonCode];
-
-export const ORDER_CANCEL_REASON_LABEL: Record<string, string> = {
-	"9101": "付款逾時自動取消",
-	"9102": "出貨逾時自動取消",
-	"9103": "建單逾時自動取消",
-	"9104": "賣家停權",
-	"9201": "天災因素無法配送",
-	"9202": "商品缺貨",
-	"9203": "商品品質問題",
-	"9204": "建議買家拆單重下",
-	"9299": "其他原因",
-};
-
-export const OrderCancelByRole = {
-	SYSTEM: "SYSTEM",
-	SELLER: "SELLER",
-	BUYER: "BUYER",
-} as const;
-export type OrderCancelByRoleCode = keyof typeof OrderCancelByRole;
-export type OrderCancelByRoleValue = (typeof OrderCancelByRole)[OrderCancelByRoleCode];
-
-export const ORDER_CANCEL_BY_ROLE_LABEL: Record<string, string> = {
-	"SYSTEM": "系統",
-	"SELLER": "賣家",
-	"BUYER": "買家",
-};
-
 export const ProductSort = {
 	LATEST: "LATEST",
 	PRICE_ASC: "PRICE_ASC",
@@ -1054,22 +866,6 @@ export const PROVIDER_SOURCE_LABEL: Record<string, string> = {
 	"PAYMENT": "付款",
 	"PAYMENT_REFUND": "付款退款",
 	"SHIPPING": "物流",
-};
-
-export const CartItemUnavailableReason = {
-	DELISTED: "DELISTED",
-	OUT_OF_STOCK: "OUT_OF_STOCK",
-	INSUFFICIENT_STOCK: "INSUFFICIENT_STOCK",
-	LOOKUP_FAILED: "LOOKUP_FAILED",
-} as const;
-export type CartItemUnavailableReasonCode = keyof typeof CartItemUnavailableReason;
-export type CartItemUnavailableReasonValue = (typeof CartItemUnavailableReason)[CartItemUnavailableReasonCode];
-
-export const CART_ITEM_UNAVAILABLE_REASON_LABEL: Record<string, string> = {
-	"DELISTED": "已下架",
-	"OUT_OF_STOCK": "已售完",
-	"INSUFFICIENT_STOCK": "庫存不足",
-	"LOOKUP_FAILED": "暫時無法確認",
 };
 
 export const ProcurementArtifactType = {

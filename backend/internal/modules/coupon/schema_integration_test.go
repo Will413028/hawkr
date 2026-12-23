@@ -77,14 +77,6 @@ func TestSchemaChecksAndUniqueKeys(t *testing.T) {
 	}
 	wantConstraint(t, f.exec(insertVoucherOrder, "OX2", "00000000-0000-7000-8000-000000000202", "ORD-X", "LOCKED"), "voucher_orders_active_order")
 	wantConstraint(t, f.exec(insertVoucherOrder, "OX", "00000000-0000-7000-8000-000000000202", "ORD-Y", "BAD"), "voucher_orders_status_check")
-	const insertComp = `INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, source_type, source_id, status, created_at, updated_at)
-		VALUES ($1, $2, $3, 'COMPENSATION', 'AFTERSALES_CASE', 'AS-9', 'AVAILABLE', now(), now())`
-	if err := f.exec(insertComp, "00000000-0000-7000-8000-000000000204", c2.ID, buyer3); err != nil {
-		t.Fatal(err)
-	}
-	wantConstraint(t, f.exec(insertComp, "00000000-0000-7000-8000-000000000205", c.ID, buyer3), "vouchers_source_key")
-	wantConstraint(t, f.exec("UPDATE coupon.coupon_vouchers SET source_id = NULL WHERE id = $1", "00000000-0000-7000-8000-000000000204"), "vouchers_source_check")
-
 	wantConstraint(t, f.exec(`INSERT INTO coupon.coupon_redemption_logs (campaign_id, action, reason, created_at) VALUES ($1, 'VOID', ' x', now())`, c.ID), "redemption_logs_reason_check")
 	wantConstraint(t, f.exec(`INSERT INTO coupon.coupon_redemption_logs (campaign_id, action, created_at) VALUES ($1, 'REFUND', now())`, c.ID), "redemption_logs_action_check")
 }

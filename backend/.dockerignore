@@ -8,13 +8,9 @@
 *.ipr
 *.iws
 
-**/target/
 **/build/
 **/bin/
 **/out/
-**/*.class
-**/*.jar
-!**/target/*.jar
 
 **/node_modules/
 
@@ -27,7 +23,6 @@
 **/Thumbs.db
 
 **/*_test.go
-**/*Test.java
 **/test/
 **/tests/
 **/__tests__/

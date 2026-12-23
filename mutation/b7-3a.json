@@ -139,8 +139,8 @@
       "id": "seller-detail-not-scoped",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/read/read.go",
-      "old": "c.IssuerStoreID == nil || *c.IssuerStoreID != storeID || c.TargetType == model.TargetCompensation",
-      "new": "c.TargetType == model.TargetCompensation",
+      "old": "return c.IssuerStoreID == nil || *c.IssuerStoreID != storeID\n",
+      "new": "return c.IssuerStoreID == nil && storeID < 0\n",
       "test": "internal/modules/coupon ^TestSellerCampaignsListAndDetailAreScopedToTheStore$",
       "why": "賣家明細不比對發行店家：賣家讀得到別家的活動（防枚舉被破壞），測試要紅。"
     },
@@ -152,15 +152,6 @@
       "new": "co.shares())\n\tif err != nil {\n\t\treturn 0, true, nil\n\t}\n",
       "test": "internal/modules/coupon ^TestListVouchersCheckoutUsesTheLockChecks$",
       "why": "結帳列表不套用店家範圍與門檻：列出鎖不了的券（validate 與 reserve 兩套規則，BD1、BD2），測試要紅。"
-    },
-    {
-      "id": "end-campaign-allows-store-ending-compensation",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
-      "old": " || model.TargetType(row.TargetType) == model.TargetCompensation) {",
-      "new": "){",
-      "test": "internal/modules/coupon ^TestEndCampaignRejectsStoreEndingACompensationCampaign$",
-      "why": "店家結束補償活動不再回 NotFound：買家的補償券被作廢，測試要紅。"
     },
     {
       "id": "designated-list-accepts-non-customers",

@@ -57,7 +57,6 @@ type (
 	CampaignStatus = model.CampaignStatus
 	VoucherStatus  = model.VoucherStatus
 	Origin         = model.Origin
-	SourceType     = model.SourceType
 	Issuer         = model.Issuer
 	CampaignSpec   = model.CampaignSpec
 	Reason         = model.Reason
@@ -66,18 +65,16 @@ type (
 	EndCampaignInput    = campaign.EndInput
 	EndCampaignResult   = campaign.EndResult
 
-	ClaimResult        = voucher.ClaimResult
-	IssueInput         = voucher.IssueInput
-	IssueResult        = voucher.IssueResult
-	CompensationInput  = voucher.CompensationInput
-	CompensationResult = voucher.CompensationResult
-	LockInput          = voucher.LockInput
-	LockResult         = voucher.LockResult
-	OrderShare         = qualify.OrderShare
-	OrderDiscount      = qualify.OrderDiscount
-	RedeemResult       = voucher.RedeemResult
-	ReleaseResult      = voucher.ReleaseResult
-	VoidVoucherInput   = voucher.VoidInput
+	ClaimResult      = voucher.ClaimResult
+	IssueInput       = voucher.IssueInput
+	IssueResult      = voucher.IssueResult
+	LockInput        = voucher.LockInput
+	LockResult       = voucher.LockResult
+	OrderShare       = qualify.OrderShare
+	OrderDiscount    = qualify.OrderDiscount
+	RedeemResult     = voucher.RedeemResult
+	ReleaseResult    = voucher.ReleaseResult
+	VoidVoucherInput = voucher.VoidInput
 
 	Checkout           = read.Checkout
 	StoreAmount        = read.StoreAmount
@@ -99,10 +96,9 @@ const (
 	DiscountCash    = model.DiscountCash
 	DiscountPercent = model.DiscountPercent
 
-	TargetAll          = model.TargetAll
-	TargetMember       = model.TargetMember
-	TargetDesignated   = model.TargetDesignated
-	TargetCompensation = model.TargetCompensation
+	TargetAll        = model.TargetAll
+	TargetMember     = model.TargetMember
+	TargetDesignated = model.TargetDesignated
 
 	StatusDraft  = model.StatusDraft
 	StatusActive = model.StatusActive
@@ -113,11 +109,8 @@ const (
 	VoucherRedeemed  = model.VoucherRedeemed
 	VoucherVoided    = model.VoucherVoided
 
-	OriginClaim        = model.OriginClaim
-	OriginGrant        = model.OriginGrant
-	OriginCompensation = model.OriginCompensation
-
-	SourceAftersalesCase = model.SourceAftersalesCase
+	OriginClaim = model.OriginClaim
+	OriginGrant = model.OriginGrant
 
 	DefaultPageSize = read.DefaultPageSize
 	MaxPageSize     = read.MaxPageSize
@@ -220,10 +213,6 @@ func (m *Module) Issue(ctx context.Context, in IssueInput) (IssueResult, error) 
 	return m.voucher.Issue(ctx, in)
 }
 
-func (m *Module) IssueCompensation(ctx context.Context, in CompensationInput) (CompensationResult, error) {
-	return m.voucher.IssueCompensation(ctx, in)
-}
-
 func (m *Module) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 	return m.voucher.Quote(ctx, in)
 }
@@ -238,10 +227,6 @@ func (m *Module) Redeem(ctx context.Context, orderNo string) (RedeemResult, erro
 
 func (m *Module) Release(ctx context.Context, orderNo string) (ReleaseResult, error) {
 	return m.voucher.Release(ctx, orderNo)
-}
-
-func (m *Module) VoucherForCampaign(ctx context.Context, buyerID int64, campaignID uuid.UUID) (Voucher, error) {
-	return m.voucher.ForCampaign(ctx, buyerID, campaignID)
 }
 
 func (m *Module) VoidVoucher(ctx context.Context, in VoidVoucherInput) error {

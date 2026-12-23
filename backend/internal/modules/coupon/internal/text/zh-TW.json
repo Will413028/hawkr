@@ -8,10 +8,6 @@
       "message": "平台活動不能以會員設定對象",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
-    "invalid.amount_invalid": {
-      "message": "補償金額或使用門檻超出允許範圍",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
     "invalid.buyer_count_invalid": {
       "message": "一次發放的買家人數必須是 1 到 500",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
@@ -24,24 +20,12 @@
       "message": "買家不存在",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
-    "invalid.buyer_store_issuer_invalid": {
-      "message": "買家、店家或發行者不正確",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
     "invalid.cash_discount_no_percent": {
       "message": "現金折抵不能設定折抵百分比或折抵上限",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
     "invalid.cash_discount_positive": {
       "message": "現金折抵金額必須大於 0",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
-    "invalid.compensation_not_creatable": {
-      "message": "補償活動不能手動建立",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
-    "invalid.compensation_rule_invalid": {
-      "message": "補償券的使用門檻必須至少是折抵金額的 5 倍，且訂單折抵後至少剩 100 元",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
     "invalid.currency_store_mismatch": {
@@ -110,18 +94,6 @@
     },
     "invalid.reason_length": {
       "message": "理由不能超過 255 個字",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
-    "invalid.seller_compensation_needs_threshold": {
-      "message": "店家發的補償券必須設定使用門檻",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
-    "invalid.source_invalid": {
-      "message": "補償來源不正確",
-      "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
-    },
-    "invalid.source_other_buyer": {
-      "message": "這個補償來源已經發給另一位買家",
       "description": "欄位檢查失敗的使用者面句子（InvalidInput）。"
     },
     "invalid.store_closed": {

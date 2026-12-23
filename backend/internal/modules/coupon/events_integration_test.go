@@ -144,12 +144,6 @@ func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
 	if _, err := f.m.Issue(ctx, coupon.IssueInput{CampaignID: designated.ID, AdminID: adminID, BuyerIDs: []int64{buyer1}}); err == nil {
 		t.Fatal("已刪帳的買家不該被指定發放")
 	}
-	if _, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-gone", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 500, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
-	}); err == nil {
-		t.Fatal("已刪帳的買家不該收到補償券")
-	}
 	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE buyer_id = $1 AND status <> 'VOIDED'", buyer1); n != 0 {
 		t.Fatalf("已刪帳的買家還有 %d 張有效的券", n)
 	}

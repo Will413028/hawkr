@@ -6,9 +6,6 @@
     "invalid.admin_member_target": {
       "message": "Platform campaigns cannot target members"
     },
-    "invalid.amount_invalid": {
-      "message": "The amount or minimum order amount is out of range"
-    },
     "invalid.buyer_count_invalid": {
       "message": "The number of buyers must be 1 to 500"
     },
@@ -18,20 +15,11 @@
     "invalid.buyer_not_found": {
       "message": "The buyer does not exist"
     },
-    "invalid.buyer_store_issuer_invalid": {
-      "message": "The buyer, store or issuer is not valid"
-    },
     "invalid.cash_discount_no_percent": {
       "message": "A cash discount cannot have a percentage or a cap"
     },
     "invalid.cash_discount_positive": {
       "message": "The cash discount must be greater than 0"
-    },
-    "invalid.compensation_not_creatable": {
-      "message": "A compensation campaign cannot be created manually"
-    },
-    "invalid.compensation_rule_invalid": {
-      "message": "The minimum order amount must be at least 5 times the discount, leaving at least 100 after the discount"
     },
     "invalid.currency_store_mismatch": {
       "message": "The campaign currency must be the store currency"
@@ -83,15 +71,6 @@
     },
     "invalid.reason_length": {
       "message": "The reason must be at most 255 characters"
-    },
-    "invalid.seller_compensation_needs_threshold": {
-      "message": "A store compensation coupon needs a minimum order amount"
-    },
-    "invalid.source_invalid": {
-      "message": "The compensation source is not valid"
-    },
-    "invalid.source_other_buyer": {
-      "message": "This compensation source was already issued to another buyer"
     },
     "invalid.store_closed": {
       "message": "The store is closed, so a campaign limited to it cannot be created"

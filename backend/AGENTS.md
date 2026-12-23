@@ -1,6 +1,6 @@
 # backend
 
-後端正在從 `services/` 的微服務（Go 與 `services/java/`）加 gateway，遷移成 Go modular monolith。
+後端正在從微服務加 gateway 遷移成 Go modular monolith；舊服務只剩 gateway。
 
 - 決策與理由：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D1–D9）
 - 步驟、驗收與進度：`backend/docs/plans/2026-09-24-go-modular-monolith.md`；搬遷清單在同名目錄
@@ -8,7 +8,7 @@
 遷移期間有兩套程式碼：
 
 - 單體（新）：`go.mod`、`cmd/`、`internal/`，新功能寫在這裡，遵守下方規則。
-- 舊服務：`gateway/`、`services/`、`pkg/`、`services/java/`，逐一搬進單體後刪除；只做維持運作所需的修改。
+- 舊服務：`gateway/`、`pkg/`，搬進單體後刪除；只做維持運作所需的修改。
 
 ## 單體的結構
 

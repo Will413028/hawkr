@@ -27,7 +27,6 @@
 
 以下目錄隨單體遷移刪除，保留相對 backend 的舊寫法，不受路徑檢查；刪除時從清單移除。
 
-- `backend/services/`
 - `backend/gateway/`
 - `backend/pkg/`
 - `backend/docs/detailed-design/`

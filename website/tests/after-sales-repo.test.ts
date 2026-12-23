@@ -56,64 +56,6 @@ afterEach(() => {
 	delete globals.localStorage;
 });
 
-test("resolveAfterSale posts compensation-coupon decisions without leaking caseNo", async () => {
-	responseBody = {
-		code: 0,
-		data: {
-			return_shipment_no: "S001",
-			partner_id: "P001",
-			validation_no: "V001",
-		},
-	};
-
-	const { resolveAfterSale } = await import("../lib/after-sales/seller-repo");
-	const result = await resolveAfterSale({
-		caseNo: "AS 001",
-		resolutionType: "4",
-		couponAmount: "80",
-		couponMinSpend: "300",
-		couponMessage: "售後補償",
-	});
-
-	assert.equal(fetchCalls.length, 1);
-	assert.match(
-		fetchCalls[0].url,
-		/\/app\/seller\/after_sales\/AS%20001\/resolve$/,
-	);
-	assert.equal(fetchCalls[0].init.method, "POST");
-	assert.deepEqual(bodyJson(fetchCalls[0]), {
-		resolutionType: "4",
-		couponAmount: "80",
-		couponMinSpend: "300",
-		couponMessage: "售後補償",
-	});
-	assert.deepEqual(result, {
-		returnShipmentNo: "S001",
-		partnerId: "P001",
-		validationNo: "V001",
-	});
-});
-
-test("confirmReceipt always sends inspectionPhotoTokens as an array", async () => {
-	const { confirmReceipt } = await import("../lib/after-sales/seller-repo");
-	const ok = await confirmReceipt({
-		caseNo: "AS001",
-		actualRefundAmount: "120",
-		deductionReason: "商品已拆封",
-	});
-
-	assert.equal(ok, true);
-	assert.match(
-		fetchCalls[0].url,
-		/\/app\/seller\/after_sales\/AS001\/confirm_receipt$/,
-	);
-	assert.deepEqual(bodyJson(fetchCalls[0]), {
-		actualRefundAmount: "120",
-		deductionReason: "商品已拆封",
-		inspectionPhotoTokens: [],
-	});
-});
-
 test("buyer after-sale creation and follow-up actions keep their API bodies stable", async () => {
 	responseBody = { code: 0, data: { case_no: "AS900" } };
 	const {

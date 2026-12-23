@@ -6,7 +6,7 @@ import {
 	enterDelegatedRuntime,
 } from "@/lib/api/delegated-runtime";
 import { createMediaUploadRepo, uploadImageFile } from "@/lib/media/upload";
-import { createOrderRepo, fetchOrders } from "@/lib/orders/repo";
+import { fetchOrder } from "@/lib/orders/repo";
 import { fetchMyStore, fetchSellerPosts } from "@/lib/seller/repo";
 
 const release: (() => void)[] = [];
@@ -39,7 +39,7 @@ afterEach(() => {
 const sellerEntryPoints: ReadonlyArray<[string, () => Promise<unknown>]> = [
 	["fetchMyStore", () => fetchMyStore()],
 	["fetchSellerPosts", () => fetchSellerPosts(undefined, { pageSize: 50 })],
-	["fetchOrders", () => fetchOrders({ view: "seller" })],
+	["fetchOrder", () => fetchOrder("A1")],
 	[
 		"uploadImageFile",
 		() =>
@@ -66,11 +66,8 @@ describe("① 代行執行期：未切換的賣家資料層必須壞掉", () => 
 
 describe("② 賣家路徑：同一批函式一個都不能 throw", () => {
 	it("讀取類全部送得出請求，且打的是 /app/*", async () => {
-		const { fetchSpy, urls } = stubBrowserFetch({
-			code: 0,
-			data: { records: [] },
-		});
-		await expect(fetchOrders({ view: "seller" })).resolves.toBeDefined();
+		const { fetchSpy, urls } = stubBrowserFetch({ code: 0, data: {} });
+		await expect(fetchOrder("A1")).resolves.toBeDefined();
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 		expect(urls.every((url) => url.includes("/app/"))).toBe(true);
 		expect(urls.some((url) => url.includes("/adm/"))).toBe(false);
@@ -106,7 +103,6 @@ describe("③ 注入的 fetcher：代行執行期照常運作", () => {
 		enterDelegated();
 		const { seen, fetcher } = recordingFetcher();
 
-		await createOrderRepo(fetcher, { root: "/orders" }).fetchOrders({});
 		await createMediaUploadRepo(fetcher, { root: "/media/upload_sessions" })
 			.uploadImageFile(
 				new File([new Uint8Array([1])], "a.png", { type: "image/png" }),
@@ -115,16 +111,19 @@ describe("③ 注入的 fetcher：代行執行期照常運作", () => {
 			)
 			.catch(() => undefined);
 
-		expect(seen.map((call) => call.path)).toEqual([
-			"/orders?page=1&page_size=20",
-			"/media/upload_sessions",
-		]);
+		expect(seen.map((call) => call.path)).toEqual(["/media/upload_sessions"]);
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
 	it("工廠不帶 root 時等於賣家路徑（預設值就是既有端點）", async () => {
 		const { seen, fetcher } = recordingFetcher();
-		await createOrderRepo(fetcher).fetchOrder("A1");
-		expect(seen.map((call) => call.path)).toEqual(["/app/orders/A1"]);
+		await createMediaUploadRepo(fetcher)
+			.uploadImageFile(
+				new File([new Uint8Array([1])], "a.png", { type: "image/png" }),
+				undefined,
+				{ compress: false },
+			)
+			.catch(() => undefined);
+		expect(seen.map((call) => call.path)).toEqual(["/media/upload_sessions"]);
 	});
 });

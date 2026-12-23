@@ -1,20 +1,5 @@
 package handler
 
-import (
-	"github.com/Will413028/hawkr/gateway/internal/buyerid"
-	grpcclient "github.com/Will413028/hawkr/gateway/internal/grpc"
-	"github.com/Will413028/hawkr/gateway/internal/storeid"
-)
-
 type Holder struct {
-	Account      *grpcclient.AccountClient
-	Seller       *grpcclient.SellerClient
-	Buyer        *grpcclient.BuyerClient
-	Order        *grpcclient.OrderClient
-	Aftersales   *grpcclient.AftersalesClient
-	Store        *storeid.Resolver
-	BuyerID      *buyerid.Resolver
-	MediaBaseURL string
-	WebBaseURL   string
-	Docs         *Docs
+	Docs *Docs
 }

@@ -42,6 +42,7 @@
 | `apple/swift-protobuf` | 1.42.1 | 2026-12-02 | connect-swift 要求 1.31.0 以上；1.43.0 之後的版本到 2026-12-22 才滿或未滿兩週 |
 | `google/GoogleSignIn-iOS` | 10.1.0 | 2026-10-23 | iOS 15 以上；`GIDSignIn.h` 的登入方法直接收 `nonce`；傳遞依賴有 AppAuth-iOS、app-check、GTMAppAuth、gtm-session-fetcher、GoogleUtilities |
 | `line/line-sdk-ios-swift` | 5.18.0 | 2026-12-01 | iOS 15 以上；`LoginManager.Parameters.IDTokenNonce` |
+| `kean/Nuke` | 13.2.3 | 2026-11-08 | iOS 15 以上、沒有傳遞依賴；只用 `Nuke`、`NukeUI`；14 要求 Xcode 27（ADR `docs/adr/2026-12-23-ios-image-loading-with-nuke.md`） |
 
 ## 建置環境
 

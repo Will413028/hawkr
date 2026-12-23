@@ -26,26 +26,6 @@ export function coerceWeightUnitCode(raw?: string | null): WeightUnitValue {
 	return WEIGHT_LABEL_TO_CODE[v] ?? WeightUnit.KG;
 }
 
-export const SellerCancelReason = {
-	FORCE_MAJEURE: "9201",
-	OUT_OF_STOCK: "9202",
-	QUALITY_ISSUE: "9203",
-	OTHER: "9299",
-} as const;
-export type SellerCancelReasonCode = keyof typeof SellerCancelReason;
-export type SellerCancelReasonValue =
-	(typeof SellerCancelReason)[SellerCancelReasonCode];
-
-export const SELLER_CANCEL_REASON_LABEL: Record<
-	SellerCancelReasonValue,
-	string
-> = {
-	"9201": "天災因素無法配送",
-	"9202": "商品缺貨",
-	"9203": "商品品質問題",
-	"9299": "其他原因",
-};
-
 export const AfterSaleEvidenceType = {
 	PHOTO: "8601",
 

@@ -1,7 +1,7 @@
 # Proto numeric-field allowlist — grandfathered §6 violations (ratchet).
 #
 # Each line is a response-exposed proto field that still uses int64/int32/double,
-# in violation of `backend/docs/dev-guidelines/proto-management-guidelines.md` §6.1. They are tolerated only
+# in violation of `backend/docs/dev-guidelines/proto-management-guidelines.md` §4.1. They are tolerated only
 # because they predate the gate; `protonumericlint` (pkg/cmd/protonumericlint) blocks
 # any NEW violation and FAILS if a line here is no longer a violation (stale).
 #
@@ -31,8 +31,6 @@ hawkr.account.AccountInfo.updated_at
 #       compares revision numerically.
 hawkr.account.OperationSessionSummary.revision
 hawkr.account.RevokeSessionData.revision
-hawkr.aftersales.AfterSaleCaseDetailView.process_deadline_hours
-hawkr.aftersales.HasActiveCaseResponse.active_count
 # §6.2 #3 exception — internal-only cross-service batch profile lookup;
 # buyer_id is the native int64 map key and never crosses an HTTP response boundary.
 hawkr.buyer.ListFavoritedProductIdsResponse.product_ids
@@ -46,18 +44,9 @@ hawkr.buyer.ResolvePrincipalsResponse.principals
 # input values back for membership-checking, never gateway-exposed. Kept
 # native int64 for the same reason as .principals, not separate backlog.
 hawkr.buyer.ResolvePrincipalsResponse.unresolved_ids
-hawkr.order.GetSellerOrderStatusCountsResponse.aftersales_count
-hawkr.order.GetSellerOrderStatusCountsResponse.completed_count
-hawkr.order.GetSellerOrderStatusCountsResponse.in_progress_count
-hawkr.order.GetSellerOrderStatusCountsResponse.pending_shipment_count
-hawkr.order.SellerRevenue.order_count
-hawkr.order.SellerRevenue.total_revenue
 # §6.2 #3 exception — ListStoreOrderStats is an internal-only service-to-service RPC
 # (discovery 的店家排序取數)；計數欄位是小整數（天數上限 90 內的店家訂單數），不經任何 HTTP 回應，
 # 也不是 ID，沒有 2^53 精度問題。NOT Track-1 backlog。
-hawkr.order.StoreOrderStats.distinct_buyers
-hawkr.order.StoreOrderStats.qualifying_orders
-hawkr.order.StoreOrderStats.seller_cancelled_orders
 # §6.2 #3 exception — pure seller-service<->gateway internal RPC (issue #2266):
 # GetCurrentStoreID backs gateway's storeid.Resolver only, deliberately with no
 # business-code envelope (see resolver.go's SellerGetter doc). The int64

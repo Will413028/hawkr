@@ -68,7 +68,6 @@ enum TargetType {
   // 名單內的買家。
   TARGET_TYPE_DESIGNATED = 3;
   // 售後或營運補償：只有收補償的那位買家，由系統建立。
-  TARGET_TYPE_COMPENSATION = 4;
 }
 
 // CampaignStatus 是活動的狀態。到期不是狀態：看 Campaign 的 end_time。
@@ -101,7 +100,6 @@ enum VoucherOrigin {
   // 指定發放。
   VOUCHER_ORIGIN_GRANT = 2;
   // 補償。
-  VOUCHER_ORIGIN_COMPENSATION = 3;
 }
 
 // CashDiscount 是現金折抵。

@@ -61,17 +61,3 @@ func TestCurrencyChecksListExactlyThePlatformCurrencyTable(t *testing.T) {
 		t.Fatalf("入帳幣別 CHECK 找到 %d 個，預期 payment 的 payments 有 1 個", foundSettlement)
 	}
 }
-
-func TestLegacyPaymentServerExistsOnlyWhileThePlatformHasOneCurrency(t *testing.T) {
-	dir := filepath.Join(moduleRoot(t), "internal", "legacy", "paymentserver")
-	info, err := os.Stat(dir)
-	if os.IsNotExist(err) {
-		return
-	}
-	if err != nil || !info.IsDir() {
-		t.Fatalf("stat %s: %v", dir, err)
-	}
-	if codes := money.Codes(); len(codes) != 1 {
-		t.Fatalf("legacy paymentserver 的金額介面只能表示一種整數幣別，幣別表現在有 %v；加第二個幣別之前要先刪除 %s", codes, dir)
-	}
-}

@@ -14,7 +14,7 @@
 
 - KYC 審核的鎖順序：店家列（`stint.LockAccountOf`，帳號全部的 stint）先於申請列，鎖內重新確認版本與狀態，再寫決定、審核紀錄與事件，同一個 transaction（賣家自己的寫入鎖單一店家列再鎖申請列）。`TestKYCApproveAndRejectAreSerialisedUnderTheLock` 驗證。核准在同一個 transaction 寫入收款帳戶的「建立中」列並排入建立 job（鎖順序：店家列、申請列），外部呼叫不在 transaction 內；核准與退回的版本檢查先於狀態檢查，不推斷重送：命令已經生效後帶舊版本再送一次一律 VersionConflict，不重複寫審核紀錄與事件：`TestStaleEtagAfterApproveAndRejectConflicts`。
 
-- KYC 事件在寫入的 transaction 內發出，`EventID` 是審核紀錄的 UUIDv7（穩定，relay 重送時不變）：`KYCSubmitted`、`KYCApproved`（人工決定）、`KYCRejected`（帶退回理由）、`KYCCancelled`。四個 KYC 事件都不轉成舊的 `merchant.verification.*`（`internal/legacy/sellerrelay` 不訂閱，見 §14）。收款帳戶的結果不是 KYC 事件，也見 §14。
+- KYC 事件在寫入的 transaction 內發出，`EventID` 是審核紀錄的 UUIDv7：`KYCSubmitted`、`KYCApproved`（人工決定）、`KYCRejected`（帶退回理由）、`KYCCancelled`。收款帳戶的結果不是 KYC 事件，也見 §14。
 
 - 公司補充文件（最多 10 張）是機敏資產：存檔時在寫入申請的 transaction 內 `Confirm` 新文件，被換掉的文件 `MarkDeleted`（只算不再被任何位置指著的 asset，改順序不刪）、申請取消與個資清理把全部文件 `MarkDeleted`。對外的 `asset_id` 是資產 UUID 的文字。草稿的文件是狀態：`KYCDraftInput.CompanyDocuments`（nil 保留、非 nil 整個換成清單，順序是位置、空清單清掉全部），每個元素是這份申請目前的文件（`AssetID`，保留）或新的 `StagedToken`；同一個 staged token 或 asset 在同一份清單只能出現一次；沒有帶版本（要建立）卻已有申請回 AlreadyExists（`VERSION_CONFLICT`）。`TestKYCDocumentsAreConfirmedWithTheApplicationAndReplacedOnesMarkedDeleted`、`TestKYCDocumentsAreReplacedAsState` 驗證。
 
@@ -88,6 +88,6 @@
 ## 14. 收款帳戶與舊通知的邊界
 
 - 店家的收款帳戶（建立、審核狀態、轉帳能力）由 payment 模組擁有（規格 `backend/docs/modules/payment.md`）；seller 只在核准的 transaction 內呼叫 `RequestAccount`、個資清理時呼叫 `ForgetOwners`，並存轉帳能力的閘門副本（§13.1）。單體沒有 PayUni 的註冊、綁定、同步、輪詢、webhook 或狀態觀測。
-- 平台審核的事件（`KYCSubmitted`、`KYCApproved`、`KYCRejected`、`KYCCancelled`）在寫入的 transaction 內發出，`EventID` 是審核紀錄的 UUIDv7；它們沒有轉成舊的 `merchant.verification.*`（`internal/legacy/sellerrelay` 只轉店家生命週期、停權、資料與曝光五種事件）。守門：`TestSellerRelaySubscribesOnlyTheStoreEvents`。
+- 平台審核的事件（`KYCSubmitted`、`KYCApproved`、`KYCRejected`、`KYCCancelled`）在寫入的 transaction 內發出，`EventID` 是審核紀錄的 UUIDv7。
 - 舊契約（`internal/legacy/sellerserver`）的 `SellerMeta` 商店代號欄位與 `GetSellerShippingProfile` 的 `mer_id` 一律是空字串，單體不由 `store_code` 組出商店代號。守門：`TestMerchantIDFieldsAreEmpty`。
 - 賣家端的單張訂單收入（`GetMyOrderEarnings`，路由在 `httpapi/seller`，資料與規則由 payment 擁有，見 `payment/charges.md`「對外金額」）：`net_amount`、`outstanding_amount` 是 `google.type.Money`，只帶入帳幣別；入帳幣別未定時兩者都不設，原因由 `hold_reason` 的 `PROCESSING` 表達。訂單還沒完成時，`outstanding_amount` 是預計撥入的金額，`hold_reason` 是 `ORDER_NOT_COMPLETED`。
