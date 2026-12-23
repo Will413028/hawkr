@@ -100,7 +100,7 @@
   - 消費端：`rg -ln 'updateMyStore|UpdateMyStore|UpdateProfile\(' website backend/internal`；`rg -ln 'STOREFRONT_(LOGO|COVER)' api backend/internal admin packages website`。
   - 不能動：etag 規則、KYC 審核中不能清信箱與地址。
   - 驗收：共同驗收；integration：代行改文字、換 logo、沒有變更、重送、版本衝突、缺能力、停權，各核對稽核列；店主寫入不產生代行稽核；店主重送只寫一次。mutation 各要變紅：不帶代行者、圖片以店主身分確認、回應沒有投影、沒有變更時不發事件。
-- [ ] **6. 店面頁共用一套**（被擋於：步驟 5；畫面依 D9）
+- [x] **6. 店面頁共用一套**（被擋於：步驟 5；畫面依 D9）
   - 修改：店面 repo 用 `createSellerStorefrontRepo` 加代行 transport；`SellerProfileClient.tsx`、`SellerProfileBranding.tsx` 的代行分支改成能力判斷（店家能力與 `storefront.write` 都要成立；`store.contact`、`store.close`、`account.profile` 是店主專屬）；錯誤處理、按鈕文案、預覽預設都用店主那套；`features/seller-center/profile/actions.ts` 的快取更新接受管理員身分，以 `GetSession` 核對店家後才更新。
   - 刪除：`adm/api/storefront/**`（gateway 四條店面路由與 `storefront_unavailable.go` 已在步驟 2 刪除）。
   - 消費端與驗收搜尋（為 0）：`rg -n 'STOREFRONT_ROOT|createDelegatedStorefrontRepo|DelegatedStorefrontUnavailable|adm/api/storefront' website backend`。
@@ -147,7 +147,7 @@
 | 3 管理員身分取代代行憑證 | 完成 | 本機檢查；`/code-review`：3a 發現 2、3b 發現 5（第 2 輪再 1）、3c 發現 1，都已修；CI（`34812347e` 與修正 `eda38038c`）全部通過，mutant 在權限與轉接的斷言上變紅；migration、整合測試、website e2e 通過 | Cloudflare Access 與 Vercel 的實際登入：沒有網域，第一次部署前實測 | `f12640baf`、`6adda49ff`、`34812347e`、`eda38038c` |
 | 4 session ID 改 UUIDv7 | 完成 | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修；CI（`4fad16efc`）12 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `88b3127dd` |
 | 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
-| 6 店面頁共用 | 程式完成待 CI | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修 | 整合測試、mutation、website e2e 只由 CI 跑；代行上傳圖片到物件儲存未實測 | |
+| 6 店面頁共用 | 完成 | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修；CI（`3188693ff`）10 個 workflow 有 9 個通過，含整合測試、website e2e；mutation 只有一個舊清單的 mutant 編譯不過（步驟 5 移動了它比對的位置），其餘都變紅，清單已修 | 代行上傳圖片到物件儲存：沒有實測 | `3188693ff` |
 | 7 貼文與媒體共用 | 未開始 | | | |
 | 8 代行出貨 | 未開始 | | | |
 | 9 代行取消與退款 | 未開始 | | | |
