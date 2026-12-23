@@ -47,6 +47,10 @@ import {
 	orderStatusVariant,
 	timeText,
 } from "@/app/admin/transactions/order-text";
+import {
+	RevealAccountEmailDialog,
+	RevealStoreContactDialog,
+} from "@/components/reveal/RevealContactDialogs";
 import { Button, DeadlineLine, StatusBadge, useToast } from "@/components/UI";
 import MerchantDelegationAuthorizationPanel from "@/features/delegated-operations/components/MerchantDelegationAuthorizationPanel";
 import MerchantOperationEntry from "@/features/delegated-operations/components/MerchantOperationEntry";
@@ -109,10 +113,6 @@ import {
 import { OnboardingSummaryCard } from "./OnboardingSummaryCard";
 import { PaymentAccountSection } from "./PaymentAccountCard";
 import RejectKycDialog from "./RejectKycDialog";
-import {
-	RevealAccountEmailDialog,
-	RevealStoreContactDialog,
-} from "./RevealContactDialogs";
 import SellerAccountDeleteDialog from "./SellerAccountDeleteDialog";
 import {
 	closerLabel,

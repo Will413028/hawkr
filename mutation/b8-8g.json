@@ -260,6 +260,24 @@
    "new": "text.includes(\"\\n\")",
    "test": "tests/contact-reveal.test.ts 會員搜尋",
    "why": "完整信箱當成帳號 ID 送出"
+  },
+  {
+   "id": "admin-member-reveal-survives-paging",
+   "stack": "admin",
+   "file": "admin/src/app/admin/members/page.tsx",
+   "old": "setRevealed(null);\n",
+   "new": "",
+   "test": "tests/contact-reveal.test.ts 買家列表：逐列揭露信箱",
+   "why": "換頁後仍顯示完整信箱"
+  },
+  {
+   "id": "admin-member-reveal-shows-on-every-row",
+   "stack": "admin",
+   "file": "admin/src/app/admin/members/page.tsx",
+   "old": "{revealed?.id === account.id\n",
+   "new": "{revealed\n",
+   "test": "tests/contact-reveal.test.ts 買家列表：逐列揭露信箱",
+   "why": "揭露一個帳號後每一列都顯示它的信箱"
   }
  ]
 }

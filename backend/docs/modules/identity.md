@@ -73,7 +73,7 @@
 
 - `IdentityAdminService.ListAccounts` 與 `GetAccount` 的 `email` 在伺服器遮罩（`platform/redact.Email`）：保留本地端第一個字元與完整網域，其餘固定三個星號（`w***@example.com`）；本地端只有一個字元時全遮；沒有 email 是空字串。管理員自己的 email（`GetSession`）不遮。
 - `ListAccounts.query` 只比對帳號 ID（去掉前後空白後的正整數，完全相符）；其他文字回空清單。`email` 欄位是完整 email 相符（不分大小寫，比對前去掉前後空白），不做部分比對；email 不唯一，可能符合多個帳號。兩者空字串都不篩選。
-- `RevealAccountEmail(account_id, reason, case_reference)` 回原值（沒有 email 是空字串），權限 `identity.account_emails.reveal`。不存在與已刪除的帳號回 `not_found`。讀取與後台紀錄在同一個 transaction（對象 `account`、帳號 ID；`detail` 只有理由代碼與案件編號），寫不進紀錄就不回原值。
+- `RevealAccountEmail(account_id, reason, case_reference)` 回原值（沒有 email 是空字串），權限 `identity.account_emails.reveal`。不存在與已刪除的帳號回 `not_found`。後台的買家列表（逐列）與商家詳情頁都可以揭露；只有買家身分的帳號沒有詳情頁。讀取與後台紀錄在同一個 transaction（對象 `account`、帳號 ID；`detail` 只有理由代碼與案件編號），寫不進紀錄就不回原值。
 - 理由（`ContactRevealReason`，與店家聯絡資料共用；`UNSPECIFIED` 與不認得的值回 `invalid_argument`）：
   - `USER_SUPPORT`（客服聯繫）：使用者來詢問或回報問題，要聯絡他或確認是不是本人。
   - `REVIEW_FOLLOW_UP`（審核與治理聯繫）：商家認證審核、檢舉處理、措施與申覆需要聯絡對方。

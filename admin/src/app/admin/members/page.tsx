@@ -6,6 +6,7 @@ import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alph
 import { keepPreviousData } from "@tanstack/react-query";
 import type React from "react";
 import { useState } from "react";
+import { RevealAccountEmailDialog } from "@/components/reveal/RevealContactDialogs";
 import { formatStat } from "@/lib/format";
 import {
 	currentPage,
@@ -15,6 +16,7 @@ import {
 	pageCount,
 	previousPage,
 } from "@/lib/keyset-pages";
+import { useRevealed } from "@/lib/use-revealed";
 import { accountSearch, formatCreateDate } from "./account-list";
 import "@/styles/pages/MemberList.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
@@ -28,6 +30,8 @@ const MemberList: React.FC = () => {
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const [searchKeyword, setSearchKeyword] = useState("");
 	const [appliedKeyword, setAppliedKeyword] = useState("");
+	const [revealed, setRevealed] = useRevealed<{ id: string; email: string }>();
+	const [revealId, setRevealId] = useState<string | null>(null);
 	const pageSize = 10;
 
 	const listQuery = useConnectQuery(
@@ -47,8 +51,13 @@ const MemberList: React.FC = () => {
 		? ""
 		: (listQuery.data?.nextPageToken ?? "");
 
+	const changePage = (update: typeof previousPage) => {
+		setRevealed(null);
+		setPageTokens(update);
+	};
+
 	const applySearch = () => {
-		setPageTokens(firstPage());
+		changePage(firstPage);
 		setAppliedKeyword(searchKeyword);
 	};
 
@@ -135,7 +144,24 @@ const MemberList: React.FC = () => {
 							accountList.map((account) => (
 								<tr key={account.id}>
 									<td>{account.id}</td>
-									<td>{account.email || "-"}</td>
+									<td>
+										{revealed?.id === account.id
+											? revealed.email || "-"
+											: account.email || "-"}
+										{account.email && revealed?.id !== account.id && (
+											<>
+												{" "}
+												<button
+													type="button"
+													className="btn-reset"
+													aria-label={`查看帳號 ${account.id} 的完整信箱`}
+													onClick={() => setRevealId(account.id)}
+												>
+													查看完整信箱
+												</button>
+											</>
+										)}
+									</td>
 									<td>{formatCreateDate(account.createTime)}</td>
 								</tr>
 							))
@@ -150,7 +176,7 @@ const MemberList: React.FC = () => {
 						type="button"
 						className="btn-page"
 						disabled={page <= 1}
-						onClick={() => setPageTokens(previousPage)}
+						onClick={() => changePage(previousPage)}
 					>
 						<MaterialSymbol name="keyboard_arrow_left" /> 上一頁
 					</button>
@@ -161,11 +187,22 @@ const MemberList: React.FC = () => {
 						type="button"
 						className="btn-page"
 						disabled={!nextPageToken}
-						onClick={() => setPageTokens((t) => nextPage(t, nextPageToken))}
+						onClick={() => changePage((t) => nextPage(t, nextPageToken))}
 					>
 						下一頁 <MaterialSymbol name="keyboard_arrow_right" />
 					</button>
 				</div>
+			)}
+
+			{revealId && (
+				<RevealAccountEmailDialog
+					accountId={revealId}
+					onClose={() => setRevealId(null)}
+					onRevealed={(email) => {
+						setRevealed({ id: revealId, email });
+						setRevealId(null);
+					}}
+				/>
 			)}
 		</div>
 	);

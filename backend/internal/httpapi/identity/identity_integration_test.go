@@ -365,7 +365,7 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	if err != nil || len(next.Msg.GetAccounts()) != 1 || next.Msg.GetNextPageToken() != "" {
 		t.Fatalf("第二頁 = %v, %v", next, err)
 	}
-	if got := next.Msg.GetAccounts()[0].GetEmail(); got != "dev_a@dev.localhost" {
+	if got := next.Msg.GetAccounts()[0].GetEmail(); got != "d***@dev.localhost" {
 		t.Fatalf("最舊的帳號的 email = %q", got)
 	}
 	adminID, err := strconv.ParseInt(s.Msg.GetAdmin().GetId(), 10, 64)
@@ -384,7 +384,7 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	exact, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{Email: " DEV_A@dev.localhost "}))
-	if err != nil || len(exact.Msg.GetAccounts()) != 1 || exact.Msg.GetAccounts()[0].GetEmail() != "dev_a@dev.localhost" || exact.Msg.GetTotalSize() != 1 {
+	if err != nil || len(exact.Msg.GetAccounts()) != 1 || exact.Msg.GetAccounts()[0].GetId() != next.Msg.GetAccounts()[0].GetId() || exact.Msg.GetTotalSize() != 1 {
 		t.Fatalf("email 完全相符 = %v, %v", exact, err)
 	}
 	if none, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{Email: "dev_a@dev"})); err != nil || len(none.Msg.GetAccounts()) != 0 {
@@ -437,21 +437,13 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	}
 	characterize.GrantAdminOwner(t, f.m, f.adminToken(t, "dev_ops"))
 	admin := f.admin(headers("Authorization", "Bearer "+f.adminToken(t, "dev_ops")))
-	page, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{PageSize: 10}))
-	if err != nil {
-		t.Fatal(err)
+	page, err := admin.ListAccounts(ctx, connect.NewRequest(&adminpb.ListAccountsRequest{Email: "dev_a@dev.localhost"}))
+	if err != nil || len(page.Msg.GetAccounts()) != 1 {
+		t.Fatalf("找不到 dev_a：%v, %v", page, err)
 	}
-	var aID string
-	for _, a := range page.Msg.GetAccounts() {
-		if a.GetEmail() == "dev_a@dev.localhost" {
-			aID = a.GetId()
-		}
-	}
-	if aID == "" {
-		t.Fatalf("列表裡找不到 dev_a：%v", page.Msg.GetAccounts())
-	}
+	aID := page.Msg.GetAccounts()[0].GetId()
 	got, err := admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: aID}))
-	if err != nil || got.Msg.GetAccount().GetId() != aID || got.Msg.GetAccount().GetEmail() != "dev_a@dev.localhost" {
+	if err != nil || got.Msg.GetAccount().GetId() != aID || got.Msg.GetAccount().GetEmail() != "d***@dev.localhost" {
 		t.Fatalf("存活的帳號 = %v, %v", got, err)
 	}
 	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "999999999"}))

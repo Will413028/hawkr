@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Code, createRouterTransport } from "@connectrpc/connect";
+import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1alpha1/buyer_pb";
 import { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
@@ -11,6 +12,7 @@ import {
 	buttonByText,
 	byId,
 	click,
+	clickElement,
 	dom,
 	mount,
 	navigation,
@@ -24,6 +26,8 @@ import { withMessage } from "./fixtures/report-fixtures";
 const h = React.createElement;
 const { useState } = requireFromTest("react") as typeof import("react");
 const MerchantPage = requireFromTest("../src/app/admin/merchants/[id]/page")
+	.default as unknown;
+const MembersPage = requireFromTest("../src/app/admin/members/page")
 	.default as unknown;
 const { ToastProvider } = requireFromTest("../src/components/UI/Toast") as {
 	ToastProvider: unknown;
@@ -219,6 +223,49 @@ test("揭露信箱：失敗顯示伺服器句子且不顯示原值，可再送�
 	});
 	assert.ok(!hasSecret(bodyText()));
 	assert.ok(bodyText().includes("w***@example.com"));
+});
+
+test("買家列表：逐列揭露信箱，只顯示那一列，換頁後遮回", async () => {
+	const requests: unknown[] = [];
+	const accounts = [
+		{ id: "42", email: "w***@example.com" },
+		{ id: "43", email: "k***@example.com" },
+	];
+	const m = mount(
+		h(MembersPage as never),
+		createRouterTransport(({ service }) => {
+			service(BuyerAdminService, {
+				getBuyerStats: () => ({ totalBuyers: 12 }),
+			} as never);
+			service(IdentityAdminService, {
+				listAccounts: (req: { pageToken: string }) => ({
+					accounts,
+					totalSize: 12,
+					nextPageToken: req.pageToken ? "" : "next",
+				}),
+				revealAccountEmail: (req: Reveal & { accountId: string }) => {
+					requests.push([req.accountId, req.reason]);
+					return { email: "will@example.com" };
+				},
+			} as never);
+		}),
+	);
+	await m.render({ settle: false });
+	const rowButton = () =>
+		doc().querySelector('[aria-label="查看帳號 42 的完整信箱"]');
+	await until(() => !!rowButton(), "買家列表");
+	assert.ok(!hasSecret(bodyText()));
+	await clickElement(rowButton() as Element);
+	await choose("account-reveal", ContactRevealReason.USER_SUPPORT);
+	await click("查看");
+	await until(() => bodyText().includes("will@example.com"), "完整信箱");
+	assert.deepEqual(requests, [["42", ContactRevealReason.USER_SUPPORT]]);
+	assert.ok(bodyText().includes("k***@example.com"));
+	assert.equal(bodyText().split("will@example.com").length, 2);
+	const next = [...doc().querySelectorAll(".btn-page")].at(-1);
+	await clickElement(next as Element);
+	await until(() => !!rowButton(), "換頁後");
+	assert.ok(!hasSecret(bodyText()));
 });
 
 test("會員搜尋：含 @ 的字當完整信箱送出，其他當帳號 ID", () => {
