@@ -223,6 +223,9 @@ func (h *Admin) RevealReturnDetails(ctx context.Context, req *connect.Request[ad
 			Id: e.ID.String(), Role: rpc.EnumToProto[pb.AfterSaleEvidenceRole](e.Role), Url: adminEvidencePath + e.ID.String(),
 		})
 	}
+	if r.Label != nil {
+		out.ReturnLabelUrl = adminEvidencePath + r.Label.ID.String()
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -285,6 +288,7 @@ func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refun
 				buyerPhotos++
 			case modordering.EvidenceSellerInspection:
 				sellerPhotos++
+			case modordering.EvidenceReturnLabel:
 			}
 		}
 		out[i] = &adminpb.ReturnRequest{
@@ -297,6 +301,7 @@ func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refun
 			ReturnAddress: toReturnAddress(r.ReturnAddress, true), ShippingPayer: rpc.EnumToProto[pb.ReturnShippingPayer](r.ShippingPayer),
 			ReturnCarrierName: r.ReturnCarrierName, ConfirmExtendedAt: optionalTime(r.ConfirmExtendedAt),
 			BuyerEvidenceCount: buyerPhotos, SellerEvidenceCount: sellerPhotos, Refund: refund,
+			HasReturnLabel: r.Label != nil,
 		}
 	}
 	return out, amounts.Err()

@@ -760,7 +760,19 @@
       "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
     },
     "return_approved_buyer.body_auto": {
-      "message": "賣家未在期限內回覆，系統已同意訂單 {orderNo} 的退貨申請，請在 {deadline} 前寄回商品。",
+      "message": "賣家未在期限內回覆，系統已同意訂單 {orderNo} 的退貨申請，寄回運費由你負擔，請在 {deadline} 前寄回商品。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_approved_buyer.body_with_label": {
+      "message": "賣家同意了訂單 {orderNo} 的退貨申請並附上退貨單，請下載退貨單，在 {deadline} 前寄回商品。",
       "params": {
         "deadline": {
           "type": "string"
@@ -776,7 +788,7 @@
       "description": "收件匣與推播的標題：退貨申請通過，通知買家（return_approved_buyer 型別）。"
     },
     "return_auto_approved_seller.body": {
-      "message": "訂單 {orderNo} 的退貨申請超過回覆期限，系統已同意，買家會寄到你的店家地址，寄回期限是 {deadline}。",
+      "message": "訂單 {orderNo} 的退貨申請超過回覆期限，系統已同意，寄回運費由買家負擔，買家會寄到你的店家地址，寄回期限是 {deadline}。",
       "params": {
         "deadline": {
           "type": "string"
@@ -804,7 +816,7 @@
       "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
     },
     "return_auto_refunded_seller.body_without_return": {
-      "message": "訂單 {orderNo} 的退貨申請超過回覆期限，且店家沒有可寄回的地址，系統已免寄回全額退款 {amount}。",
+      "message": "訂單 {orderNo} 的退貨申請超過回覆期限，系統已免寄回全額退款 {amount}。",
       "params": {
         "amount": {
           "type": "string"

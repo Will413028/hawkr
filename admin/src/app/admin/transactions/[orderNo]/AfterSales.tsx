@@ -116,6 +116,7 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 		? revealed.returnAddress
 		: request.returnAddress;
 	const photos = request.buyerEvidenceCount + request.sellerEvidenceCount;
+	const labelHref = revealed ? documentSrc(revealed.returnLabelUrl) : undefined;
 	return (
 		<>
 			<div className="info-grid">
@@ -151,11 +152,19 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 						</Field>
 					</>
 				)}
+				<Field label="退貨單">{request.hasReturnLabel ? "有" : "無"}</Field>
 				<Field label="證據照片" fullWidth>
 					買家 {request.buyerEvidenceCount} 張、賣家{" "}
 					{request.sellerEvidenceCount} 張
 				</Field>
 			</div>
+			{labelHref && (
+				<div>
+					<a href={labelHref} target="_blank" rel="noreferrer">
+						開啟退貨單
+					</a>
+				</div>
+			)}
 			{revealed?.evidence.map((photo, index) => {
 				const href = documentSrc(photo.url);
 				const owner =
@@ -172,7 +181,7 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 					)
 				);
 			})}
-			{!revealed && (address || photos > 0) && (
+			{!revealed && (address || photos > 0 || request.hasReturnLabel) && (
 				<Button variant="outline" onClick={() => setDialogOpen(true)}>
 					查看完整寄回資料與照片
 				</Button>

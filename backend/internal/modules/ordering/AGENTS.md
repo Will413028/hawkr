@@ -52,4 +52,4 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 
 ## 決策紀錄
 
-從 `order-service` 與 `aftersales-service` 沿用的每個機制、當時的決定與理由，以及差異紀錄於同目錄的 `CARRYOVER.md`。相關 ADR 見 `docs/adr/index.md` 的 ordering 相關條目；售後規則以 `docs/adr/2026-12-23-aftersales-limits-without-platform-ruling.md` 為準。
+從 `order-service` 與 `aftersales-service` 沿用的每個機制、當時的決定與理由，以及差異紀錄於同目錄的 `CARRYOVER.md`。相關 ADR 見 `docs/adr/index.md` 的 ordering 相關條目；售後規則以 `docs/adr/2026-12-23-aftersales-limits-without-platform-ruling.md` 與 `docs/adr/2026-12-23-seller-paid-return-label.md` 為準。

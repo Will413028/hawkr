@@ -43,7 +43,7 @@
 | `OrderingAdminService` | `SearchOrders` | 後台 | `rpc.csv:SearchOrders`；`rest.csv:GET /api/v1/admin/orders` | — |
 | `OrderingAdminService` | `GetOrder` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 內含售後子實體與退款結果（讀 payment）的唯讀資料（N7） |
 | `OrderingAdminService` | `RevealRecipientContact` | 後台 | `rpc.csv:GetAdminOrderDetail`；`rest.csv:GET /api/v1/admin/orders/{order_no}` | 後台詳情的收件姓名、電話與詳細地址是遮罩值、不帶買家備註，取得完整值與備註是一個留後台紀錄的動作；否則代行揭露的稽核可由後台詳情繞過（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3） |
-| `OrderingAdminService` | `RevealReturnDetails` | 後台 | — | 退貨地址與證據照片預設不給，揭露是一個留後台紀錄的動作 |
+| `OrderingAdminService` | `RevealReturnDetails` | 後台 | — | 退貨地址、證據照片與退貨單檔案預設不給，揭露是一個留後台紀錄的動作 |
 
 - 步驟 3b 結帳契約（`hawkr.ordering.v1alpha1.OrderingAppService`，`api/hawkr/ordering/v1alpha1/ordering.proto`）：handler 在 `internal/httpapi/ordering`，只做帳號與買家解析、UUID／Money／PostalAddress 欄位轉換、`StoreCards` 與 `CoverKey` 圖片組裝（D35）及 `rpc.WithFieldPaths` 欄位錯誤對映。
 
@@ -68,10 +68,10 @@
 | `CreateReturnRequest` | `request_id`（UUIDv4） | 拒絕 | `order_no`、`reason` 必填、`description` <= 2000、`evidence_staged_tokens` <= 3 |
 | `ReportNotReceived` | `request_id` | 拒絕 | `order_no` 必填、`description` <= 2000 |
 | `WithdrawAfterSale` | 依狀態 | 拒絕 | `after_sale_id`（退貨或未收到） |
-| `ShipReturn` | 依狀態 | 拒絕 | `carrier`、`carrier_name`（只有 `OTHER`，<= 50）、`tracking_no` 1–128 |
+| `ShipReturn` | 依狀態 | 拒絕 | 沒有退貨單：`carrier` 必填、`carrier_name`（只有 `OTHER`，<= 50）、`tracking_no` 1–128；有退貨單：三者都不收 |
 | `ListAfterSales`／`ListSellerAfterSales` | 讀取 | 可讀 | `open_only`、keyset（建立時間、id），每頁預設 20、上限 50 |
 | `GetAfterSale`／`GetSellerAfterSale` | 讀取 | 可讀 | `after_sale_id` |
-| `ApproveReturnRequest` | 依狀態 | 拒絕 | `return_address`（收件人、電話、`PostalAddress`，正規化規則同收件資料）、`shipping_payer`（`CHANGE_OF_MIND`、`OTHER` 必填） |
+| `ApproveReturnRequest` | 依狀態 | 拒絕 | `return_address`（收件人、電話、`PostalAddress`，正規化規則同收件資料）、`shipping_payer`（`CHANGE_OF_MIND`、`OTHER` 必填）、`return_label`（賣家負擔運費時必填、買家負擔時不收：`staged_token`、`carrier`、`carrier_name` 只有 `OTHER`，<= 50、`tracking_no` 1–128） |
 | `RejectReturnRequest`／`RejectNotReceivedReport` | 依狀態 | 拒絕 | `reason` 1–500 |
 | `RefundReturnWithoutShipping`／`ExtendReturnConfirmation`／`ApproveNotReceivedReport` | 依狀態 | 拒絕 | 只帶 id |
 | `ConfirmReturnReceipt` | 依狀態 | 拒絕 | `refund_amount`、`short_refund_reason` <= 500、`evidence_staged_tokens` <= 3 |
@@ -91,9 +91,9 @@
 | `GetSellerOrderStatusCounts` | 不標 | 可讀 | `ORDERS_READ`／`ORDER_READ` | 四個計數，口徑同 §8.2 的 `SellerOrderStatusCounts` |
 | `RevealRecipientContact` | 不標（每次呼叫都寫一列稽核） | 可讀 | 只限代行：`ORDERS_READ`／`ORDER_PII_REVEAL` | 回完整收件人姓名、電話、地址與 `buyer_note`；不帶理由欄位（代行理由記在 session）；店主呼叫回 `PERMISSION_DENIED`；稽核寫不進去就不回資料 |
 | `OrderingAdminService.SearchOrders` | `NO_SIDE_EFFECTS` | — | — | 權限 `ordering.orders.list`；篩選 `order_no`（完全相同）、`buyer_id`、`store_id`、`statuses` |
-| `OrderingAdminService.GetOrder` | `NO_SIDE_EFFECTS` | — | — | 權限 `ordering.orders.get`；收件資料用與代行者相同的遮罩、含退貨（地址遮罩、照片只給張數）、未收到回報、賣家主動退款與各自的退款結果、payment 的退款與轉帳（含沖回）紀錄，全部唯讀 |
+| `OrderingAdminService.GetOrder` | `NO_SIDE_EFFECTS` | — | — | 權限 `ordering.orders.get`；收件資料用與代行者相同的遮罩、含退貨（地址遮罩、照片只給張數、退貨單只給有無）、未收到回報、賣家主動退款與各自的退款結果、payment 的退款與轉帳（含沖回）紀錄，全部唯讀 |
 | `OrderingAdminService.RevealRecipientContact` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.recipient_contacts.reveal`；`order_no` 1–64 個字元；`reason` 必填（買家客訴、配送爭議、法律要求、風險調查，由管理員自行填寫），`case_reference` 選填：空字串視為沒填，有填則 4–200 個字元、至少一個數字、首尾不得有空白、不得含控制字元（與代行的 `case_reference` 同一個驗證）；`reason` 未填或不認得、`case_reference` 不合回 `INVALID_ARGUMENT`，不讀收件資料、不寫紀錄。回完整收件人姓名、電話、地址與 `buyer_note`；同一個 transaction 讀資料並寫 `adminaudit` 紀錄（管理員、程序名、訂單號；`detail` 是理由代碼 `reason`（`BUYER_COMPLAINT`、`DELIVERY_DISPUTE`、`LEGAL_REQUEST`、`RISK_INVESTIGATION`）與有填才有的 `case_reference`，不含姓名、電話、地址與備註），寫不進去就不回資料；訂單不存在回 `NOT_FOUND`、不寫紀錄（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3、`2026-12-22-order-recipient-pii-reveal-reason-masking-retention`） |
-| `OrderingAdminService.RevealReturnDetails` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.return_details.reveal`；`return_request_id`、`reason` 必填，`case_reference` 規則同上一列。回未遮罩的退貨地址與照片清單（後台檔案路徑）；同一個 transaction 寫 `adminaudit` 紀錄（目標 `return_request`），寫不進去就不回資料；退貨不存在回 `NOT_FOUND`、不寫紀錄 |
+| `OrderingAdminService.RevealReturnDetails` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.return_details.reveal`；`return_request_id`、`reason` 必填，`case_reference` 規則同上一列。回未遮罩的退貨地址、照片清單與退貨單連結（後台檔案路徑）；同一個 transaction 寫 `adminaudit` 紀錄（目標 `return_request`），寫不進去就不回資料；退貨不存在回 `NOT_FOUND`、不寫紀錄 |
 
 - 分頁（三支列表相同）：keyset，排序 `placed_at` 新到舊、同時間依訂單 ID 大到小；`page_size` 0 是 20、超過 50 以 50 計、負數回 `INVALID_ARGUMENT`；`page_token` 帶篩選條件與擁有者的指紋。
 - 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`、`ShipOrder` 要 seller 的 `CapOrderFulfill`（只要求店沒有關閉；店家停權與刪帳等待中仍可履約）。`ConfirmReceipt` 是買家方法，不需 seller 能力。`CancelSellerOrder` 要 `CapOrderContract`（seller 能力表的「取消出貨與退款受理」，見 `backend/docs/modules/seller/lifecycle.md` §10.1）。

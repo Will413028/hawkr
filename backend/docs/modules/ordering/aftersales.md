@@ -14,18 +14,19 @@
 
 ### 6.2 退貨（`return_requests`）
 
-規則來源：ADR `docs/adr/2026-12-23-aftersales-limits-without-platform-ruling.md`。申請前置條件：訂單 `shipped`（未完成）、應付大於 0、尚未全額退款、沒有未結案的退貨或「未收到」、沒有已收貨結案（`RECEIVED`）的退貨、同一訂單累計退貨申請少於 2 次。整單退。原因碼 5 值（`DEFECTIVE`、`WRONG_ITEM`、`NOT_AS_DESCRIBED`、`CHANGE_OF_MIND`、`OTHER`），說明選填（2000 字內），照片 0–3 張、申請時一次附上。
+規則來源：ADR `docs/adr/2026-12-23-aftersales-limits-without-platform-ruling.md` 與 `docs/adr/2026-12-23-seller-paid-return-label.md`。申請前置條件：訂單 `shipped`（未完成）、應付大於 0、尚未全額退款、沒有未結案的退貨或「未收到」、沒有已收貨結案（`RECEIVED`）的退貨、同一訂單累計退貨申請少於 2 次。整單退。原因碼 5 值（`DEFECTIVE`、`WRONG_ITEM`、`NOT_AS_DESCRIBED`、`CHANGE_OF_MIND`、`OTHER`），說明選填（2000 字內），照片 0–3 張、申請時一次附上。
 
 | 轉移 | 操作者 | 前置條件 | 期限與效果 |
 |---|---|---|---|
 | 申請 → `REQUESTED` | 買家 | 見上 | `respond_due_at`＝申請＋3 個日曆天 |
-| `REQUESTED → APPROVED` | 賣家同意 | `respond_due_at` 之前 | 必填退貨地址（收件人、電話、`PostalAddress`，存快照）；瑕疵、寄錯、與描述不符一律賣家付寄回運費，其餘兩種原因由賣家指定；`ship_back_due_at`＝同意＋7 個日曆天 |
-| `REQUESTED → APPROVED` | job：`respond_due_at` 屆滿視為同意 | 店家有至少一行地址行 | 地址取店家資料（收件人取聯絡人、沒有就取店名；電話取手機、沒有就取市話、都沒有就空白）；寄回運費記為賣家負擔 |
-| `REQUESTED → RECEIVED` | job：同上 | 店家沒有地址行 | 免寄回，全額退款 |
+| `REQUESTED → APPROVED` | 賣家同意 | `respond_due_at` 之前 | 必填退貨地址（收件人、電話、`PostalAddress`，存快照）；瑕疵、寄錯、與描述不符一律賣家付寄回運費，其餘兩種原因由賣家指定；賣家負擔時必附退貨單（`return_label`：私有資產的 staged token、承運商、`OTHER` 時的名稱、追蹤號），買家負擔時帶了退貨單回欄位錯誤；`ship_back_due_at`＝同意＋7 個日曆天 |
+| `REQUESTED → RECEIVED` | job：`respond_due_at` 屆滿 | 原因是瑕疵、寄錯、與描述不符 | 免寄回，全額退款 |
+| `REQUESTED → APPROVED` | job：同上，視為同意 | 原因是 `CHANGE_OF_MIND`、`OTHER`，且店家有至少一行地址行 | 地址取店家資料（收件人取聯絡人、沒有就取店名；電話取手機、沒有就取市話、都沒有就空白）；寄回運費記為買家負擔 |
+| `REQUESTED → RECEIVED` | job：同上 | 原因是 `CHANGE_OF_MIND`、`OTHER`，且店家沒有地址行 | 免寄回，全額退款 |
 | `REQUESTED → RECEIVED` | 賣家免寄回直接退款 | `respond_due_at` 之前 | 全額退款 |
 | `REQUESTED → REJECTED` | 賣家，必填原因（1–500 字） | 只限 `CHANGE_OF_MIND`、`OTHER`；其他原因回 `RETURN_REJECTION_NOT_ALLOWED` | 結案 |
 | `REQUESTED → WITHDRAWN` | 買家 | `respond_due_at` 之前 | 結案 |
-| `APPROVED → SHIPPED_BACK` | 買家回填承運商與追蹤號 | `ship_back_due_at` 之前 | `confirm_due_at`＝寄回當下起該訂單最長 `transit_days_max` 個工作日結束，再加 7 個日曆天 |
+| `APPROVED → SHIPPED_BACK` | 買家回填承運商與追蹤號；有退貨單時只確認寄出，物流取退貨單的資料，帶了物流欄位回欄位錯誤 | `ship_back_due_at` 之前 | `confirm_due_at`＝寄回當下起該訂單最長 `transit_days_max` 個工作日結束，再加 7 個日曆天 |
 | `APPROVED → LAPSED` | job：`ship_back_due_at` 屆滿 | — | 結案 |
 | `SHIPPED_BACK`（延長） | 賣家「還沒收到」 | `confirm_due_at` 之前，只能一次 | `confirm_due_at` 再加 14 個日曆天 |
 | `SHIPPED_BACK → RECEIVED` | 賣家確認收貨並指定退款額 | `confirm_due_at` 之前 | 退款額介於下限與可退金額之間；下限是可退金額的一半、奇數最小單位往上取（`refundable - refundable/2`）。少於可退金額必填原因（1–500 字）且至少一張照片（最多 3 張）；全額時不收原因與照片 |
@@ -47,12 +48,13 @@
 
 - `RefundSellerOrder`：自己店、訂單 `shipped`（未完成）、沒有未結案售後（有則回 `AFTER_SALE_ALREADY_OPEN`），全額或部分，原因必填（1–500 字），不需寄回。金額累計不得超過可退金額（超過回 `REFUND_AMOUNT_EXCEEDED`）。以 `request_id` 經店家範圍的共用冪等層重送回第一次的回應。不改完成期限。代行（能力 `ORDERS_REFUND`）適用相同規則。
 
-### 6.3.2 證據照片與退貨地址
+### 6.3.2 證據照片、退貨單與退貨地址
 
-- 照片是 `SECURE` 私有資產（media `Confirm`，上傳者是操作的帳號），登記在 `after_sale_evidence`（`BUYER_CLAIM` 或 `SELLER_INSPECTION`），下載走 `GET /api/files/app/after_sale_evidence/{id}`：該訂單的買家與該店成員看得到兩種角色的照片，其他帳號回 404，代行工作階段拿不到。
-- 釋放：`ReleaseOrderEvidence(orderID)` 在同一 tx 刪掉該訂單的證據列並 `MarkDeleted`；目前沒有呼叫端，訂單個資清除流程實作時呼叫它。
+- 照片是 `SECURE` 私有資產（media `Confirm`，上傳者是操作的帳號），登記在 `after_sale_evidence`（`BUYER_CLAIM` 或 `SELLER_INSPECTION`），下載走 `GET /api/files/app/after_sale_evidence/{id}`：該訂單的買家與該店成員看得到兩種角色的照片，其他帳號回 404，代行工作階段拿不到。不是圖片的檔案（PDF）以附件下載（`Content-Disposition: attachment`），不在站內網域當網頁開啟。
+- 退貨單是同一張表的 `RETURN_LABEL` 角色，每筆退貨最多一份（partial UNIQUE）；圖片或 PDF；不算證據照片，不出現在照片清單與張數裡。讀取權限與下載路由同照片；回應以 `return_label_url` 帶連結，承運商與追蹤號存在退貨的寄回物流欄位（同意時寫入）。代行工作階段的回應沒有連結。
+- 釋放：`ReleaseOrderEvidence(orderID)` 在同一 tx 刪掉該訂單的證據列（含退貨單）並 `MarkDeleted`；目前沒有呼叫端，訂單個資清除流程實作時呼叫它。
 - 退貨地址與電話的完整值只出現在該訂單買家與賣家的回應；代行者看到與收件資料相同的遮罩，且看不到售後說明與照片。
-- 後台訂單詳情的退貨地址與電話用同一種遮罩，照片只給買家與賣家各幾張。`RevealReturnDetails` 必填理由、同一個 transaction 寫 `adminaudit` 紀錄後才回完整地址與照片清單；照片下載走 `GET /api/files/admin/ordering/after_sale_evidence/{id}`，需要權限 `ordering.return_details.reveal`。
+- 後台訂單詳情的退貨地址與電話用同一種遮罩，照片只給買家與賣家各幾張，退貨單只給有無（`has_return_label`），承運商與追蹤號照實顯示。`RevealReturnDetails` 必填理由、同一個 transaction 寫 `adminaudit` 紀錄後才回完整地址、照片清單與退貨單連結；照片下載走 `GET /api/files/admin/ordering/after_sale_evidence/{id}`，需要權限 `ordering.return_details.reveal`。
 - 已全額退款（view `ordering.order_refunds` 的 `fully_refunded`，含「未收到」同意）的訂單不可評價，`OrderForReview` 帶出這個事實。
 - 「未結案售後」的定義是 view `ordering.after_sale_cases` 的 `is_open`；賣家首頁的售後計數是有未結案售後的訂單數，與賣家售後列表的 `openOnly` 同一份定義。
 

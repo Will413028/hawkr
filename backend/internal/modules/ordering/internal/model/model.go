@@ -333,6 +333,7 @@ type EvidenceRole string
 const (
 	EvidenceBuyerClaim       EvidenceRole = "BUYER_CLAIM"
 	EvidenceSellerInspection EvidenceRole = "SELLER_INSPECTION"
+	EvidenceReturnLabel      EvidenceRole = "RETURN_LABEL"
 )
 
 type ReturnShippingPayer string

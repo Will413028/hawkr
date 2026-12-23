@@ -32,6 +32,8 @@ const (
 	MaxRejectReturnRequestRequestReasonRunes             = 500
 	MaxReportNotReceivedRequestOrderNoRunes              = 64
 	MaxReportNotReceivedRequestDescriptionRunes          = 2000
+	MaxReturnLabelCarrierNameRunes                       = 50
+	MaxReturnLabelTrackingNoRunes                        = 128
 	MaxRevealRecipientContactRequestOrderNoRunes         = 64
 	MaxShipOrderRequestOrderNoRunes                      = 64
 	MaxShipOrderRequestCarrierNameRunes                  = 50

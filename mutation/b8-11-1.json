@@ -22,8 +22,8 @@
    "id": "rejectable-defective",
    "stack": "go",
    "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
-   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn false",
-   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r == ReturnReasonDefective",
+   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn true",
+   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r != ReturnReasonDefective",
    "test": "internal/modules/ordering/internal/model ^TestOnlySellerFaultReasonsCannotBeRejected$",
    "why": "defective 變成可拒絕"
   },
@@ -31,8 +31,8 @@
    "id": "rejectable-wrong-item",
    "stack": "go",
    "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
-   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn false",
-   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r == ReturnReasonWrongItem",
+   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn true",
+   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r != ReturnReasonWrongItem",
    "test": "internal/modules/ordering/internal/model ^TestOnlySellerFaultReasonsCannotBeRejected$",
    "why": "wrong-item 變成可拒絕"
   },
@@ -40,8 +40,8 @@
    "id": "rejectable-not-as-described",
    "stack": "go",
    "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
-   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn false",
-   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r == ReturnReasonNotAsDescribed",
+   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn true",
+   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r != ReturnReasonNotAsDescribed",
    "test": "internal/modules/ordering/internal/model ^TestOnlySellerFaultReasonsCannotBeRejected$",
    "why": "not-as-described 變成可拒絕"
   },
@@ -51,7 +51,7 @@
    "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
    "old": "model.ReturnStatus(r.Status) != model.ReturnRequested || s.now().Before(r.RespondDueAt)",
    "new": "model.ReturnStatus(r.Status) != model.ReturnRequested || !s.now().IsZero()",
-   "test": "internal/modules/ordering ^TestB8AfterSaleRespondDeadlineApprovesWithStoreAddressOrRefundsWithoutOne$",
+   "test": "internal/modules/ordering ^TestB8AfterSaleRespondDeadlineFollowsTheReturnReason$",
    "why": "退貨回覆期限屆滿不推進"
   },
   {
@@ -168,7 +168,7 @@
    "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
    "old": "address, ok := storeReturnAddress(shop.Profile)\n\t\tif !ok {",
    "new": "address, ok := storeReturnAddress(shop.Profile)\n\t\tif !ok && false {",
-   "test": "internal/modules/ordering ^TestB8AfterSaleRespondDeadlineApprovesWithStoreAddressOrRefundsWithoutOne$",
+   "test": "internal/modules/ordering ^TestB8AfterSaleRespondDeadlineFollowsTheReturnReason$",
    "why": "店家缺地址時仍同意退貨而非退款"
   },
   {

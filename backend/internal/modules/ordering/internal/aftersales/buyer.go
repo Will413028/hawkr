@@ -322,11 +322,32 @@ func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID int64, id uuid.
 	})
 }
 
-func (s *Service) ShipReturn(ctx context.Context, in ShipReturnInput) error {
-	details, err := model.NewCarrierDetails(in.Carrier, in.CarrierName, in.TrackingNo)
-	if err != nil {
-		return err
+func returnShipment(r store.LockReturnRequestRow, in ShipReturnInput) (store.ShipReturnRequestParams, error) {
+	if r.ReturnCarrierCode == nil {
+		details, err := model.NewCarrierDetails(in.Carrier, in.CarrierName, in.TrackingNo)
+		if err != nil {
+			return store.ShipReturnRequestParams{}, err
+		}
+		code := string(details.Carrier)
+		return store.ShipReturnRequestParams{CarrierCode: &code, CarrierName: details.StoredName, TrackingNo: &details.TrackingNo}, nil
 	}
+	var given []string
+	if in.Carrier != "" {
+		given = append(given, "carrier")
+	}
+	if trimtext.Trim(in.CarrierName) != "" {
+		given = append(given, "carrier_name")
+	}
+	if trimtext.Trim(in.TrackingNo) != "" {
+		given = append(given, "tracking_no")
+	}
+	if len(given) > 0 {
+		return store.ShipReturnRequestParams{}, apperr.InvalidInputOn(given, "物流資料以退貨單為準，只需確認已寄出")
+	}
+	return store.ShipReturnRequestParams{CarrierCode: r.ReturnCarrierCode, CarrierName: r.ReturnCarrierName, TrackingNo: r.ReturnTrackingNo}, nil
+}
+
+func (s *Service) ShipReturn(ctx context.Context, in ShipReturnInput) error {
 	return s.onReturn(ctx, in.ReturnID, buyerIs(in.BuyerID), func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
 		if r.ShippedBackAt != nil {
 			return nil
@@ -335,15 +356,17 @@ func (s *Service) ShipReturn(ctx context.Context, in ShipReturnInput) error {
 		if model.ReturnStatus(r.Status) != model.ReturnApproved || r.ShipBackDueAt == nil || !now.Before(*r.ShipBackDueAt) {
 			return statusInvalid()
 		}
+		params, err := returnShipment(r, in)
+		if err != nil {
+			return err
+		}
 		transit, err := s.transitEnd(ctx, o, now)
 		if err != nil {
 			return err
 		}
 		due := transit.Add(model.ReturnConfirmGrace)
-		code := string(details.Carrier)
-		if err := changed(s.q(ctx).ShipReturnRequest(ctx, store.ShipReturnRequestParams{
-			ID: r.ID, CarrierCode: &code, CarrierName: details.StoredName, TrackingNo: &details.TrackingNo, ShippedBackAt: &now, ConfirmDueAt: &due,
-		})); err != nil {
+		params.ID, params.ShippedBackAt, params.ConfirmDueAt = r.ID, &now, &due
+		if err := changed(s.q(ctx).ShipReturnRequest(ctx, params)); err != nil {
 			return err
 		}
 		facts, err := s.openFacts(ctx, o, r.ID, now)

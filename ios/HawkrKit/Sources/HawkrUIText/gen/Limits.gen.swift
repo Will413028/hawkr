@@ -113,6 +113,10 @@ public let orderingReportNotReceivedRequestOrderNoMaxRunes = 64
 
 public let orderingReportNotReceivedRequestDescriptionMaxRunes = 2000
 
+public let orderingReturnLabelCarrierNameMaxRunes = 50
+
+public let orderingReturnLabelTrackingNoMaxRunes = 128
+
 public let orderingRevealRecipientContactRequestOrderNoMaxRunes = 64
 
 public let orderingShipOrderRequestOrderNoMaxRunes = 64

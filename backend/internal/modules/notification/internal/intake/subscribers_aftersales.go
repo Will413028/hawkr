@@ -40,7 +40,9 @@ func (s *Service) OnReturnShipped(ctx context.Context, e ordering.ReturnShipped)
 }
 
 func (s *Service) OnReturnApprovedBuyer(ctx context.Context, e ordering.ReturnRequestApproved) error {
-	return s.Accept(ctx, "return_approved_buyer", buyerAfterSale(e.AfterSaleFacts))
+	p := buyerAfterSale(e.AfterSaleFacts)
+	p.HasLabel = e.HasReturnLabel
+	return s.Accept(ctx, "return_approved_buyer", p)
 }
 
 func (s *Service) OnReturnApprovedSeller(ctx context.Context, e ordering.ReturnRequestApproved) error {

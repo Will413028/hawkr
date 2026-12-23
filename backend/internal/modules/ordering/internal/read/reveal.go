@@ -59,7 +59,7 @@ func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit
 		if i < 0 {
 			return model.ErrAfterSaleNotFound
 		}
-		out = model.RevealedReturn{ReturnAddress: requests[i].ReturnAddress, Evidence: requests[i].Evidence}
+		out = model.RevealedReturn{ReturnAddress: requests[i].ReturnAddress, Evidence: requests[i].Evidence, Label: requests[i].Label}
 		return s.audit.Record(ctx, revealEntry(actor, returnRevealAuditTarget, returnID.String(), grounds))
 	})
 	if err != nil {

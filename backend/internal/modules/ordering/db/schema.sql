@@ -189,6 +189,7 @@ CREATE TABLE ordering.return_requests (
     CONSTRAINT return_requests_shipping_payer_check CHECK (return_shipping_payer IS NULL OR return_shipping_payer IN ('BUYER', 'SELLER')),
     CONSTRAINT return_requests_received_by_check CHECK (received_by IS NULL OR (status = 'RECEIVED' AND received_by IN ('SELLER', 'DEADLINE'))),
     CONSTRAINT return_requests_return_address_check CHECK (status NOT IN ('APPROVED', 'SHIPPED_BACK') OR (return_address_line1 IS NOT NULL AND return_shipping_payer IS NOT NULL)),
+    CONSTRAINT return_requests_seller_paid_shipment_check CHECK (status NOT IN ('APPROVED', 'SHIPPED_BACK') OR return_shipping_payer IS DISTINCT FROM 'SELLER' OR (return_carrier_code IS NOT NULL AND return_tracking_no IS NOT NULL)),
     CONSTRAINT return_requests_return_carrier_name_check CHECK (return_carrier_name IS NULL OR (return_carrier_code = 'OTHER' AND char_length(return_carrier_name) >= 1 AND char_length(return_carrier_name) <= 50)),
     CONSTRAINT return_requests_status_check CHECK (status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK', 'RECEIVED', 'REJECTED', 'WITHDRAWN', 'LAPSED')),
     CONSTRAINT return_requests_reason_code_check CHECK (reason_code IN ('DEFECTIVE', 'WRONG_ITEM', 'NOT_AS_DESCRIBED', 'CHANGE_OF_MIND', 'OTHER')),
@@ -249,8 +250,10 @@ CREATE TABLE ordering.after_sale_evidence (
     not_received_report_id UUID REFERENCES ordering.not_received_reports (id),
     asset_id               UUID NOT NULL,
     role                   TEXT NOT NULL,
-    CONSTRAINT after_sale_evidence_role_check CHECK (role IN ('BUYER_CLAIM', 'SELLER_INSPECTION')),
+    CONSTRAINT after_sale_evidence_role_check CHECK (role IN ('BUYER_CLAIM', 'SELLER_INSPECTION', 'RETURN_LABEL')),
+    CONSTRAINT after_sale_evidence_return_label_check CHECK (role <> 'RETURN_LABEL' OR return_request_id IS NOT NULL),
     CONSTRAINT after_sale_evidence_target_check CHECK (((return_request_id IS NOT NULL)::int + (not_received_report_id IS NOT NULL)::int) = 1)
 );
 CREATE INDEX after_sale_evidence_return ON ordering.after_sale_evidence (return_request_id) WHERE return_request_id IS NOT NULL;
+CREATE UNIQUE INDEX after_sale_evidence_return_label ON ordering.after_sale_evidence (return_request_id) WHERE role = 'RETURN_LABEL';
 CREATE INDEX after_sale_evidence_not_received ON ordering.after_sale_evidence (not_received_report_id) WHERE not_received_report_id IS NOT NULL;

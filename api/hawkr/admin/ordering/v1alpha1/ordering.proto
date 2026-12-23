@@ -76,6 +76,7 @@ message ReturnRequest {
   int32 buyer_evidence_count = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
   int32 seller_evidence_count = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.ordering.v1alpha1.OrderRefund refund = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_return_label = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message NotReceivedReport {
@@ -156,4 +157,5 @@ message RevealReturnDetailsRequest {
 message RevealReturnDetailsResponse {
   hawkr.ordering.v1alpha1.ReturnAddress return_address = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated hawkr.ordering.v1alpha1.AfterSaleEvidence evidence = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string return_label_url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

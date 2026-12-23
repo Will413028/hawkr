@@ -566,6 +566,43 @@ test("揭露退貨資料：理由必選，成功後才顯示地址與照片", as
 	assert.equal(requests[0].returnRequestId, "rr-1");
 	assert.equal(requests[0].reason, RecipientRevealReason.LEGAL_REQUEST);
 	assert.ok(photo());
+	assert.ok(!bodyText().includes("開啟退貨單"));
+});
+
+test("退貨單：揭露前只顯示有無與物流，揭露後才能開啟檔案", async () => {
+	const href =
+		'a[href="/api/bff/api/files/admin/ordering/after_sale_evidence/label-1"]';
+	await openDetail({
+		getOrder: () =>
+			response({
+				returnRequests: [
+					{
+						id: "rr-1",
+						status: ReturnRequestStatus.APPROVED,
+						hasReturnLabel: true,
+						returnCarrier: Carrier.BLACK_CAT,
+						returnTrackingNo: "LABEL-9",
+					},
+				],
+			}),
+		revealReturn: () => ({
+			returnLabelUrl: "/api/files/admin/ordering/after_sale_evidence/label-1",
+		}),
+	});
+	assert.ok(bodyText().includes("退貨單有"));
+	assert.ok(bodyText().includes("LABEL-9"));
+	assert.ok(bodyText().includes("買家 0 張、賣家 0 張"));
+	assert.equal(doc().querySelector(href), null);
+	await click("查看完整寄回資料與照片");
+	await React.act(async () =>
+		setValue(
+			byId("return-reveal-reason"),
+			String(RecipientRevealReason.LEGAL_REQUEST),
+		),
+	);
+	await submitDialog();
+	await until(() => doc().querySelector(href) !== null, "揭露完成");
+	assert.ok(bodyText().includes("開啟退貨單"));
 });
 
 test("詳情：找不到訂單沒有重試；其他失敗顯示伺服器句子並可重試", async () => {

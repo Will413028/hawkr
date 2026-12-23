@@ -633,6 +633,16 @@ message AfterSaleEvidence {
   string url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
+message ReturnLabel {
+  string staged_token = 1 [(google.api.field_behavior) = REQUIRED];
+  Carrier carrier = 2 [(google.api.field_behavior) = REQUIRED];
+  string carrier_name = 3 [(hawkr.common.v1alpha1.limits).max_runes = 50];
+  string tracking_no = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 128
+  ];
+}
+
 message ReturnAddress {
   string receiver_name = 1 [(google.api.field_behavior) = REQUIRED];
   string receiver_phone = 2 [(google.api.field_behavior) = REQUIRED];
@@ -661,6 +671,7 @@ message ReturnRequest {
   google.protobuf.Timestamp closed_at = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated AfterSaleEvidence evidence = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderRefund refund = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string return_label_url = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message NotReceivedReport {
@@ -720,12 +731,9 @@ message WithdrawAfterSaleResponse {
 
 message ShipReturnRequest {
   string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
-  Carrier carrier = 2 [(google.api.field_behavior) = REQUIRED];
+  Carrier carrier = 2;
   string carrier_name = 3 [(hawkr.common.v1alpha1.limits).max_runes = 50];
-  string tracking_no = 4 [
-    (google.api.field_behavior) = REQUIRED,
-    (hawkr.common.v1alpha1.limits).max_runes = 128
-  ];
+  string tracking_no = 4 [(hawkr.common.v1alpha1.limits).max_runes = 128];
 }
 
 message ShipReturnResponse {
@@ -784,6 +792,7 @@ message ApproveReturnRequestRequest {
   string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
   ReturnAddress return_address = 2 [(google.api.field_behavior) = REQUIRED];
   ReturnShippingPayer shipping_payer = 3;
+  ReturnLabel return_label = 4;
 }
 
 message ApproveReturnRequestResponse {

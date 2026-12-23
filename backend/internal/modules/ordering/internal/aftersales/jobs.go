@@ -142,20 +142,27 @@ func (s *Service) ApproveOverdueReturn(ctx context.Context, id uuid.UUID) error 
 		if model.ReturnStatus(r.Status) != model.ReturnRequested || s.now().Before(r.RespondDueAt) {
 			return nil
 		}
+		if model.ReturnReasonCode(r.ReasonCode).SellerPaysShipping() {
+			return s.refundWithoutReturnByDeadline(ctx, o, r)
+		}
 		shop, err := s.d.Stores.Store(ctx, o.StoreID)
 		if err != nil {
 			return err
 		}
 		address, ok := storeReturnAddress(shop.Profile)
 		if !ok {
-			amount, err := s.refundable(ctx, o)
-			if err != nil {
-				return err
-			}
-			return s.receive(ctx, o, r, receipt{amount: amount, by: model.ReceivedByDeadline})
+			return s.refundWithoutReturnByDeadline(ctx, o, r)
 		}
-		return s.approve(ctx, o, r, returnSnapshot(o, address, model.ShippingPaidBySeller), false)
+		return s.approve(ctx, o, r, returnSnapshot(o, address, model.ShippingPaidByBuyer), false)
 	}))
+}
+
+func (s *Service) refundWithoutReturnByDeadline(ctx context.Context, o order, r store.LockReturnRequestRow) error {
+	amount, err := s.refundable(ctx, o)
+	if err != nil {
+		return err
+	}
+	return s.receive(ctx, o, r, receipt{amount: amount, by: model.ReceivedByDeadline})
 }
 
 func (s *Service) ApproveOverdueReport(ctx context.Context, id uuid.UUID) error {

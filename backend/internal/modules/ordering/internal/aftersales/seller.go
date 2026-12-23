@@ -2,6 +2,7 @@ package aftersales
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"unicode/utf8"
 	"uuid"
@@ -15,11 +16,20 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+type ReturnLabelInput struct {
+	StagedToken string
+	Carrier     model.Carrier
+	CarrierName string
+	TrackingNo  string
+}
+
 type ApproveReturnInput struct {
-	StoreID  int64
-	ReturnID uuid.UUID
-	Address  model.ShippingRecipient
-	Payer    model.ReturnShippingPayer
+	StoreID   int64
+	AccountID int64
+	ReturnID  uuid.UUID
+	Address   model.ShippingRecipient
+	Payer     model.ReturnShippingPayer
+	Label     *ReturnLabelInput
 }
 
 type ConfirmReturnInput struct {
@@ -89,7 +99,7 @@ func (s *Service) approve(ctx context.Context, o order, r store.LockReturnReques
 		return err
 	}
 	facts.Reason, facts.DueAt, facts.Auto = r.ReasonCode, &due, !respondedBySeller
-	return publish(ctx, s, o, model.ReturnRequestApproved{AfterSaleFacts: facts})
+	return publish(ctx, s, o, model.ReturnRequestApproved{AfterSaleFacts: facts, HasReturnLabel: params.CarrierCode != nil})
 }
 
 type receipt struct {
@@ -127,31 +137,109 @@ func (s *Service) refundable(ctx context.Context, o order) (int64, error) {
 	return money.Refundable, err
 }
 
-func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInput) error {
-	return s.onReturn(ctx, in.ReturnID, storeIs(in.StoreID), func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
-		status := model.ReturnStatus(r.Status)
-		if r.RespondedAt != nil && status != model.ReturnRejected && r.ReturnAddressLine1 != nil {
-			return nil
+func approvedBySeller(r store.LockReturnRequestRow) bool {
+	return r.RespondedAt != nil && model.ReturnStatus(r.Status) != model.ReturnRejected && r.ReturnAddressLine1 != nil
+}
+
+func underReturnLabel(err error) error {
+	var e *apperr.Error
+	if !errors.As(err, &e) {
+		return err
+	}
+	violations := e.FieldViolations()
+	for i := range violations {
+		violations[i].Field = "return_label." + violations[i].Field
+	}
+	return apperr.InvalidInputFields(violations, "%s", e.Message)
+}
+
+func returnShippingPayer(reason model.ReturnReasonCode, chosen model.ReturnShippingPayer) (model.ReturnShippingPayer, error) {
+	if reason.SellerPaysShipping() {
+		if chosen == model.ShippingPaidByBuyer {
+			return "", apperr.InvalidInputOn([]string{"shipping_payer"}, "這個退貨原因的寄回運費由賣家負擔")
 		}
-		if status != model.ReturnRequested || !s.now().Before(r.RespondDueAt) {
+		return model.ShippingPaidBySeller, nil
+	}
+	if chosen != model.ShippingPaidByBuyer && chosen != model.ShippingPaidBySeller {
+		return "", apperr.InvalidInputOn([]string{"shipping_payer"}, "請選擇寄回運費由誰負擔")
+	}
+	return chosen, nil
+}
+
+func checkReturnLabelPresence(payer model.ReturnShippingPayer, label *ReturnLabelInput) error {
+	if payer == model.ShippingPaidBySeller && label == nil {
+		return apperr.InvalidInputOn([]string{"return_label"}, "寄回運費由賣家負擔時要附退貨單")
+	}
+	if payer == model.ShippingPaidByBuyer && label != nil {
+		return apperr.InvalidInputOn([]string{"return_label"}, "寄回運費由買家負擔時不收退貨單")
+	}
+	return nil
+}
+
+func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInput) error {
+	var details model.CarrierDetails
+	if in.Label != nil {
+		var err error
+		if details, err = model.NewCarrierDetails(in.Label.Carrier, in.Label.CarrierName, in.Label.TrackingNo); err != nil {
+			return underReturnLabel(err)
+		}
+	}
+	ref, err := s.afterSaleRef(ctx, in.ReturnID, storeIs(in.StoreID))
+	if err != nil {
+		return err
+	}
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		var assets []media.ConfirmedAsset
+		if in.Label != nil {
+			var err error
+			assets, err = media.ConfirmFields(ctx, s.d.Media, media.Uploader{ID: in.AccountID},
+				[]media.ConfirmItem{{Field: "return_label.staged_token", Token: in.Label.StagedToken}}, media.VisibilitySecure)
+			if err != nil {
+				return err
+			}
+		}
+		o, err := s.lockOrder(ctx, ref.OrderID)
+		if err != nil {
+			return err
+		}
+		r, err := s.lockReturn(ctx, in.ReturnID)
+		if err != nil {
+			return err
+		}
+		if approvedBySeller(r) {
+			return errReplayed
+		}
+		if model.ReturnStatus(r.Status) != model.ReturnRequested || !s.now().Before(r.RespondDueAt) {
 			return statusInvalid()
 		}
-		payer := in.Payer
-		if !model.ReturnReasonCode(r.ReasonCode).Rejectable() {
-			if payer == model.ShippingPaidByBuyer {
-				return apperr.InvalidInputOn([]string{"shipping_payer"}, "這個退貨原因的寄回運費由賣家負擔")
-			}
-			payer = model.ShippingPaidBySeller
+		payer, err := returnShippingPayer(model.ReturnReasonCode(r.ReasonCode), in.Payer)
+		if err != nil {
+			return err
 		}
-		if payer != model.ShippingPaidByBuyer && payer != model.ShippingPaidBySeller {
-			return apperr.InvalidInputOn([]string{"shipping_payer"}, "請選擇寄回運費由誰負擔")
+		if err := checkReturnLabelPresence(payer, in.Label); err != nil {
+			return err
 		}
 		address, err := s.d.Normalize(uitext.LocaleFrom(ctx), in.Address)
 		if err != nil {
 			return err
 		}
-		return s.approve(ctx, o, r, returnSnapshot(o, address, payer), true)
+		params := returnSnapshot(o, address, payer)
+		if in.Label != nil {
+			code := string(details.Carrier)
+			params.CarrierCode, params.CarrierName, params.TrackingNo = &code, details.StoredName, &details.TrackingNo
+			if err := s.insertEvidence(ctx, r.ID, model.EvidenceReturnLabel, assets); err != nil {
+				return err
+			}
+		}
+		return s.approve(ctx, o, r, params, true)
 	})
+	if err == nil {
+		return nil
+	}
+	if r, lookupErr := s.q(ctx).LockReturnRequest(ctx, in.ReturnID); lookupErr == nil && approvedBySeller(r) {
+		return nil
+	}
+	return err
 }
 
 func (s *Service) RejectReturnRequest(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {

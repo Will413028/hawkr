@@ -2357,6 +2357,24 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_AfterSaleEvidence: Sendable {
   public init() {}
 }
 
+public nonisolated struct Hawkr_Ordering_V1alpha1_ReturnLabel: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var stagedToken: String = String()
+
+  public var carrier: Hawkr_Ordering_V1alpha1_Carrier = .unspecified
+
+  public var carrierName: String = String()
+
+  public var trackingNo: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Hawkr_Ordering_V1alpha1_ReturnAddress: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -2535,6 +2553,11 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_ReturnRequest: @unchecked Send
   public var hasRefund: Bool {_storage._refund != nil}
   /// Clears the value of `refund`. Subsequent reads from it will return its default value.
   public mutating func clearRefund() {_uniqueStorage()._refund = nil}
+
+  public var returnLabelURL: String {
+    get {_storage._returnLabelURL}
+    set {_uniqueStorage()._returnLabelURL = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3010,11 +3033,21 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest: S
 
   public var shippingPayer: Hawkr_Ordering_V1alpha1_ReturnShippingPayer = .unspecified
 
+  public var returnLabel: Hawkr_Ordering_V1alpha1_ReturnLabel {
+    get {_returnLabel ?? Hawkr_Ordering_V1alpha1_ReturnLabel()}
+    set {_returnLabel = newValue}
+  }
+  /// Returns true if `returnLabel` has been explicitly set.
+  public var hasReturnLabel: Bool {self._returnLabel != nil}
+  /// Clears the value of `returnLabel`. Subsequent reads from it will return its default value.
+  public mutating func clearReturnLabel() {self._returnLabel = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _returnAddress: Hawkr_Ordering_V1alpha1_ReturnAddress? = nil
+  fileprivate var _returnLabel: Hawkr_Ordering_V1alpha1_ReturnLabel? = nil
 }
 
 public nonisolated struct Hawkr_Ordering_V1alpha1_ApproveReturnRequestResponse: Sendable {
@@ -6277,6 +6310,51 @@ nonisolated extension Hawkr_Ordering_V1alpha1_AfterSaleEvidence: SwiftProtobuf.M
   }
 }
 
+nonisolated extension Hawkr_Ordering_V1alpha1_ReturnLabel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ReturnLabel"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}staged_token\0\u{1}carrier\0\u{3}carrier_name\0\u{3}tracking_no\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.stagedToken) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.carrier) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.carrierName) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.trackingNo) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.stagedToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.stagedToken, fieldNumber: 1)
+    }
+    if self.carrier != .unspecified {
+      try visitor.visitSingularEnumField(value: self.carrier, fieldNumber: 2)
+    }
+    if !self.carrierName.isEmpty {
+      try visitor.visitSingularStringField(value: self.carrierName, fieldNumber: 3)
+    }
+    if !self.trackingNo.isEmpty {
+      try visitor.visitSingularStringField(value: self.trackingNo, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Ordering_V1alpha1_ReturnLabel, rhs: Hawkr_Ordering_V1alpha1_ReturnLabel) -> Bool {
+    if lhs.stagedToken != rhs.stagedToken {return false}
+    if lhs.carrier != rhs.carrier {return false}
+    if lhs.carrierName != rhs.carrierName {return false}
+    if lhs.trackingNo != rhs.trackingNo {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Hawkr_Ordering_V1alpha1_ReturnAddress: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReturnAddress"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}receiver_name\0\u{3}receiver_phone\0\u{1}address\0")
@@ -6323,7 +6401,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ReturnAddress: SwiftProtobuf.Messa
 
 nonisolated extension Hawkr_Ordering_V1alpha1_ReturnRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ReturnRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}reason\0\u{1}description\0\u{3}respond_due_at\0\u{3}responded_at\0\u{3}reject_reason\0\u{3}ship_back_due_at\0\u{3}return_address\0\u{3}shipping_payer\0\u{3}return_carrier\0\u{3}return_carrier_name\0\u{3}return_tracking_no\0\u{3}shipped_back_at\0\u{3}confirm_due_at\0\u{3}confirm_extended_at\0\u{3}received_at\0\u{3}refund_amount\0\u{3}short_refund_reason\0\u{3}closed_at\0\u{1}evidence\0\u{1}refund\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}reason\0\u{1}description\0\u{3}respond_due_at\0\u{3}responded_at\0\u{3}reject_reason\0\u{3}ship_back_due_at\0\u{3}return_address\0\u{3}shipping_payer\0\u{3}return_carrier\0\u{3}return_carrier_name\0\u{3}return_tracking_no\0\u{3}shipped_back_at\0\u{3}confirm_due_at\0\u{3}confirm_extended_at\0\u{3}received_at\0\u{3}refund_amount\0\u{3}short_refund_reason\0\u{3}closed_at\0\u{1}evidence\0\u{1}refund\0\u{4}\u{4}return_label_url\0")
 
   fileprivate class _StorageClass {
     var _status: Hawkr_Ordering_V1alpha1_ReturnRequestStatus = .unspecified
@@ -6347,6 +6425,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ReturnRequest: SwiftProtobuf.Messa
     var _closedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _evidence: [Hawkr_Ordering_V1alpha1_AfterSaleEvidence] = []
     var _refund: Hawkr_Ordering_V1alpha1_OrderRefund? = nil
+    var _returnLabelURL: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -6378,6 +6457,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ReturnRequest: SwiftProtobuf.Messa
       _closedAt = source._closedAt
       _evidence = source._evidence
       _refund = source._refund
+      _returnLabelURL = source._returnLabelURL
     }
   }
 
@@ -6417,6 +6497,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ReturnRequest: SwiftProtobuf.Messa
         case 19: try { try decoder.decodeSingularMessageField(value: &_storage._closedAt) }()
         case 20: try { try decoder.decodeRepeatedMessageField(value: &_storage._evidence) }()
         case 21: try { try decoder.decodeSingularMessageField(value: &_storage._refund) }()
+        case 25: try { try decoder.decodeSingularStringField(value: &_storage._returnLabelURL) }()
         default: break
         }
       }
@@ -6492,6 +6573,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ReturnRequest: SwiftProtobuf.Messa
       try { if let v = _storage._refund {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 21)
       } }()
+      if !_storage._returnLabelURL.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._returnLabelURL, fieldNumber: 25)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -6522,6 +6606,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ReturnRequest: SwiftProtobuf.Messa
         if _storage._closedAt != rhs_storage._closedAt {return false}
         if _storage._evidence != rhs_storage._evidence {return false}
         if _storage._refund != rhs_storage._refund {return false}
+        if _storage._returnLabelURL != rhs_storage._returnLabelURL {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -7351,7 +7436,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_GetSellerAfterSaleResponse: SwiftP
 
 nonisolated extension Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ApproveReturnRequestRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}return_request_id\0\u{3}return_address\0\u{3}shipping_payer\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}return_request_id\0\u{3}return_address\0\u{3}shipping_payer\0\u{3}return_label\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7362,6 +7447,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest: Swift
       case 1: try { try decoder.decodeSingularStringField(value: &self.returnRequestID) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._returnAddress) }()
       case 3: try { try decoder.decodeSingularEnumField(value: &self.shippingPayer) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._returnLabel) }()
       default: break
       }
     }
@@ -7381,6 +7467,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest: Swift
     if self.shippingPayer != .unspecified {
       try visitor.visitSingularEnumField(value: self.shippingPayer, fieldNumber: 3)
     }
+    try { if let v = self._returnLabel {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -7388,6 +7477,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest: Swift
     if lhs.returnRequestID != rhs.returnRequestID {return false}
     if lhs._returnAddress != rhs._returnAddress {return false}
     if lhs.shippingPayer != rhs.shippingPayer {return false}
+    if lhs._returnLabel != rhs._returnLabel {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

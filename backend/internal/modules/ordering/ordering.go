@@ -193,6 +193,7 @@ type (
 	ReportNotReceivedInput    = aftersales.ReportNotReceivedInput
 	ShipReturnInput           = aftersales.ShipReturnInput
 	ApproveReturnRequestInput = aftersales.ApproveReturnInput
+	ReturnLabelInput          = aftersales.ReturnLabelInput
 	ConfirmReturnReceiptInput = aftersales.ConfirmReturnInput
 	RefundSellerOrderInput    = aftersales.SellerRefundInput
 	AfterSale                 = model.AfterSale
@@ -226,6 +227,7 @@ const (
 	ShippingPaidBySeller     = model.ShippingPaidBySeller
 	EvidenceBuyerClaim       = model.EvidenceBuyerClaim
 	EvidenceSellerInspection = model.EvidenceSellerInspection
+	EvidenceReturnLabel      = model.EvidenceReturnLabel
 
 	DefaultAfterSalePageSize = model.DefaultAfterSalePageSize
 	MaxAfterSalePageSize     = model.MaxAfterSalePageSize

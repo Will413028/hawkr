@@ -102,6 +102,15 @@ func TestEveryAfterSaleEventReachesItsRecipientsOnce(t *testing.T) {
 	}
 }
 
+func TestReturnApprovalTellsTheBuyerAboutTheReturnLabel(t *testing.T) {
+	e := setupOrders(t)
+	facts := e.afterSaleFacts(false)
+	emit(t, e.fixture, ordering.ReturnRequestApproved{AfterSaleFacts: facts, HasReturnLabel: true})
+	if n := e.count(t, `SELECT count(*) FROM notification.inbox_items WHERE params->>'after_sale_id' = $1 AND params->>'has_return_label' = 'true'`, facts.AfterSaleID.String()); n != 1 {
+		t.Fatalf("labelled rows = %d", n)
+	}
+}
+
 func TestAfterSaleNoticesUseTheAgreedChannels(t *testing.T) {
 	e := setupOrders(t)
 	emit(t, e.fixture, ordering.ReturnRequestOpened{AfterSaleFacts: e.afterSaleFacts(false)})

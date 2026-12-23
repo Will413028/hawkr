@@ -54,6 +54,8 @@ var (
 	shipReturnPaths    = rpc.FieldPaths{"carrier": "carrier", "carrier_name": "carrier_name", "tracking_no": "tracking_no"}
 	approveReturnPaths = postal.Merge(rpc.FieldPaths{
 		"receiver_name": "return_address.receiver_name", "receiver_phone": "return_address.receiver_phone", "shipping_payer": "shipping_payer",
+		"return_label": "return_label", "return_label.staged_token": "return_label.staged_token", "return_label.carrier": "return_label.carrier",
+		"return_label.carrier_name": "return_label.carrier_name", "return_label.tracking_no": "return_label.tracking_no",
 	}, postal.Paths("destination", "return_address.address"))
 	rejectPaths        = rpc.FieldPaths{"reason": "reason"}
 	confirmReturnPaths = rpc.FieldPaths{
@@ -113,6 +115,15 @@ func currentSummary(o modordering.Order, all map[uuid.UUID]modordering.AfterSale
 	return toAfterSaleSummary(a)
 }
 
+func fromReturnLabel(l *pb.ReturnLabel) *modordering.ReturnLabelInput {
+	if l == nil {
+		return nil
+	}
+	return &modordering.ReturnLabelInput{
+		StagedToken: l.GetStagedToken(), Carrier: fromCarrier(l.GetCarrier()), CarrierName: l.GetCarrierName(), TrackingNo: l.GetTrackingNo(),
+	}
+}
+
 func toReturnAddress(r *modordering.ShippingRecipient, delegated bool) *pb.ReturnAddress {
 	if r == nil {
 		return nil
@@ -155,6 +166,9 @@ func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.
 					Id: e.ID.String(), Role: rpc.EnumToProto[pb.AfterSaleEvidenceRole](e.Role), Url: afterSaleEvidencePath + e.ID.String(),
 				})
 			}
+		}
+		if !delegated && r.Label != nil {
+			detail.ReturnLabelUrl = afterSaleEvidencePath + r.Label.ID.String()
 		}
 		out.Detail = &pb.AfterSale_ReturnRequest{ReturnRequest: detail}
 	case a.NotReceived != nil:
@@ -450,13 +464,14 @@ func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.Fie
 
 func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.ApproveReturnRequestRequest]) (*connect.Response[pb.ApproveReturnRequestResponse], error) {
 	msg := req.Msg
-	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, _ int64, id uuid.UUID) error {
+	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, accountID int64, id uuid.UUID) error {
 		address := msg.GetReturnAddress()
 		if address.GetAddress() == nil {
 			return rpc.RequiredField("return_address.address", "請填寫退貨地址")
 		}
 		return h.m.ApproveReturnRequest(ctx, modordering.ApproveReturnRequestInput{
-			StoreID: st.StoreID, ReturnID: id, Payer: rpc.EnumFromProto[modordering.ReturnShippingPayer](msg.GetShippingPayer()),
+			StoreID: st.StoreID, AccountID: accountID, ReturnID: id, Label: fromReturnLabel(msg.GetReturnLabel()),
+			Payer: rpc.EnumFromProto[modordering.ReturnShippingPayer](msg.GetShippingPayer()),
 			Address: modordering.ShippingRecipient{
 				ReceiverName: address.GetReceiverName(), ReceiverPhone: address.GetReceiverPhone(), Destination: postal.FromProto(address.GetAddress()),
 			},

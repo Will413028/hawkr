@@ -43,8 +43,9 @@ UPDATE ordering.return_requests
 SET status = 'APPROVED', responded_at = $1, ship_back_due_at = $2,
     return_receiver_name = $3, return_receiver_phone = $4, return_region_code = $5,
     return_postal_code = $6, return_administrative_area = $7, return_locality = $8,
-    return_address_line1 = $9, return_address_line2 = $10, return_shipping_payer = $11
-WHERE id = $12 AND status = 'REQUESTED'
+    return_address_line1 = $9, return_address_line2 = $10, return_shipping_payer = $11,
+    return_carrier_code = $12, return_carrier_name = $13, return_tracking_no = $14
+WHERE id = $15 AND status = 'REQUESTED'
 `
 
 type ApproveReturnRequestParams struct {
@@ -59,6 +60,9 @@ type ApproveReturnRequestParams struct {
 	AddressLine1       *string
 	AddressLine2       *string
 	ShippingPayer      *string
+	CarrierCode        *string
+	CarrierName        *string
+	TrackingNo         *string
 	ID                 uuid.UUID
 }
 
@@ -75,6 +79,9 @@ func (q *Queries) ApproveReturnRequest(ctx context.Context, arg ApproveReturnReq
 		arg.AddressLine1,
 		arg.AddressLine2,
 		arg.ShippingPayer,
+		arg.CarrierCode,
+		arg.CarrierName,
+		arg.TrackingNo,
 		arg.ID,
 	)
 	if err != nil {
@@ -533,7 +540,7 @@ func (q *Queries) LockNotReceivedReport(ctx context.Context, id uuid.UUID) (Lock
 
 const lockReturnRequest = `-- name: LockReturnRequest :one
 SELECT id, order_id, status, reason_code, respond_due_at, responded_at, ship_back_due_at, shipped_back_at, confirm_due_at, confirm_extended_at,
-    received_by, return_address_line1
+    received_by, return_address_line1, return_carrier_code, return_carrier_name, return_tracking_no
 FROM ordering.return_requests
 WHERE id = $1
 FOR UPDATE
@@ -552,6 +559,9 @@ type LockReturnRequestRow struct {
 	ConfirmExtendedAt  *time.Time
 	ReceivedBy         *string
 	ReturnAddressLine1 *string
+	ReturnCarrierCode  *string
+	ReturnCarrierName  *string
+	ReturnTrackingNo   *string
 }
 
 func (q *Queries) LockReturnRequest(ctx context.Context, id uuid.UUID) (LockReturnRequestRow, error) {
@@ -570,6 +580,9 @@ func (q *Queries) LockReturnRequest(ctx context.Context, id uuid.UUID) (LockRetu
 		&i.ConfirmExtendedAt,
 		&i.ReceivedBy,
 		&i.ReturnAddressLine1,
+		&i.ReturnCarrierCode,
+		&i.ReturnCarrierName,
+		&i.ReturnTrackingNo,
 	)
 	return i, err
 }

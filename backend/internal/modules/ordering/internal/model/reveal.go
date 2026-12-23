@@ -40,4 +40,5 @@ type RevealedContact struct {
 type RevealedReturn struct {
 	ReturnAddress *ShippingRecipient
 	Evidence      []AfterSaleEvidence
+	Label         *AfterSaleEvidence
 }

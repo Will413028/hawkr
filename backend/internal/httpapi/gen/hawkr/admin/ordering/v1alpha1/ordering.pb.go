@@ -348,6 +348,7 @@ type ReturnRequest struct {
 	BuyerEvidenceCount  int32                        `protobuf:"varint,22,opt,name=buyer_evidence_count,json=buyerEvidenceCount,proto3" json:"buyer_evidence_count,omitempty"`
 	SellerEvidenceCount int32                        `protobuf:"varint,23,opt,name=seller_evidence_count,json=sellerEvidenceCount,proto3" json:"seller_evidence_count,omitempty"`
 	Refund              *v1alpha1.OrderRefund        `protobuf:"bytes,24,opt,name=refund,proto3" json:"refund,omitempty"`
+	HasReturnLabel      bool                         `protobuf:"varint,25,opt,name=has_return_label,json=hasReturnLabel,proto3" json:"has_return_label,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -548,6 +549,13 @@ func (x *ReturnRequest) GetRefund() *v1alpha1.OrderRefund {
 		return x.Refund
 	}
 	return nil
+}
+
+func (x *ReturnRequest) GetHasReturnLabel() bool {
+	if x != nil {
+		return x.HasReturnLabel
+	}
+	return false
 }
 
 type NotReceivedReport struct {
@@ -1111,11 +1119,12 @@ func (x *RevealReturnDetailsRequest) GetCaseReference() string {
 }
 
 type RevealReturnDetailsResponse struct {
-	state         protoimpl.MessageState        `protogen:"open.v1"`
-	ReturnAddress *v1alpha1.ReturnAddress       `protobuf:"bytes,1,opt,name=return_address,json=returnAddress,proto3" json:"return_address,omitempty"`
-	Evidence      []*v1alpha1.AfterSaleEvidence `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState        `protogen:"open.v1"`
+	ReturnAddress  *v1alpha1.ReturnAddress       `protobuf:"bytes,1,opt,name=return_address,json=returnAddress,proto3" json:"return_address,omitempty"`
+	Evidence       []*v1alpha1.AfterSaleEvidence `protobuf:"bytes,2,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	ReturnLabelUrl string                        `protobuf:"bytes,3,opt,name=return_label_url,json=returnLabelUrl,proto3" json:"return_label_url,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RevealReturnDetailsResponse) Reset() {
@@ -1162,6 +1171,13 @@ func (x *RevealReturnDetailsResponse) GetEvidence() []*v1alpha1.AfterSaleEvidenc
 	return nil
 }
 
+func (x *RevealReturnDetailsResponse) GetReturnLabelUrl() string {
+	if x != nil {
+		return x.ReturnLabelUrl
+	}
+	return ""
+}
+
 var File_hawkr_admin_ordering_v1alpha1_ordering_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
@@ -1192,7 +1208,7 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\rhandling_days\x18\v \x01(\x05B\x03\xe0A\x03R\fhandlingDays\x12I\n" +
 	"\tshipments\x18\f \x03(\v2&.hawkr.ordering.v1alpha1.OrderShipmentB\x03\xe0A\x03R\tshipments\x12S\n" +
 	"\fcancellation\x18\r \x01(\v2*.hawkr.ordering.v1alpha1.OrderCancellationB\x03\xe0A\x03R\fcancellation\x12G\n" +
-	"\btimeline\x18\x0e \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\x88\f\n" +
+	"\btimeline\x18\x0e \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\xb7\f\n" +
 	"\rReturnRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12I\n" +
 	"\x06status\x18\x02 \x01(\x0e2,.hawkr.ordering.v1alpha1.ReturnRequestStatusB\x03\xe0A\x03R\x06status\x12B\n" +
@@ -1219,7 +1235,8 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x13confirm_extended_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x11confirmExtendedAt\x125\n" +
 	"\x14buyer_evidence_count\x18\x16 \x01(\x05B\x03\xe0A\x03R\x12buyerEvidenceCount\x127\n" +
 	"\x15seller_evidence_count\x18\x17 \x01(\x05B\x03\xe0A\x03R\x13sellerEvidenceCount\x12A\n" +
-	"\x06refund\x18\x18 \x01(\v2$.hawkr.ordering.v1alpha1.OrderRefundB\x03\xe0A\x03R\x06refund\"\xfa\x04\n" +
+	"\x06refund\x18\x18 \x01(\v2$.hawkr.ordering.v1alpha1.OrderRefundB\x03\xe0A\x03R\x06refund\x12-\n" +
+	"\x10has_return_label\x18\x19 \x01(\bB\x03\xe0A\x03R\x0ehasReturnLabel\"\xfa\x04\n" +
 	"\x11NotReceivedReport\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12M\n" +
 	"\x06status\x18\x02 \x01(\x0e20.hawkr.ordering.v1alpha1.NotReceivedReportStatusB\x03\xe0A\x03R\x06status\x12$\n" +
@@ -1266,10 +1283,11 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x1aRevealReturnDetailsRequest\x125\n" +
 	"\x11return_request_id\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10$R\x0freturnRequestId\x12Q\n" +
 	"\x06reason\x18\x02 \x01(\x0e24.hawkr.admin.ordering.v1alpha1.RecipientRevealReasonB\x03\xe0A\x02R\x06reason\x12.\n" +
-	"\x0ecase_reference\x18\x03 \x01(\tB\a\x92\xb5\x18\x03\x10\xc8\x01R\rcaseReference\"\xbe\x01\n" +
+	"\x0ecase_reference\x18\x03 \x01(\tB\a\x92\xb5\x18\x03\x10\xc8\x01R\rcaseReference\"\xed\x01\n" +
 	"\x1bRevealReturnDetailsResponse\x12R\n" +
 	"\x0ereturn_address\x18\x01 \x01(\v2&.hawkr.ordering.v1alpha1.ReturnAddressB\x03\xe0A\x03R\rreturnAddress\x12K\n" +
-	"\bevidence\x18\x02 \x03(\v2*.hawkr.ordering.v1alpha1.AfterSaleEvidenceB\x03\xe0A\x03R\bevidence*\xf6\x01\n" +
+	"\bevidence\x18\x02 \x03(\v2*.hawkr.ordering.v1alpha1.AfterSaleEvidenceB\x03\xe0A\x03R\bevidence\x12-\n" +
+	"\x10return_label_url\x18\x03 \x01(\tB\x03\xe0A\x03R\x0ereturnLabelUrl*\xf6\x01\n" +
 	"\x15RecipientRevealReason\x12'\n" +
 	"#RECIPIENT_REVEAL_REASON_UNSPECIFIED\x10\x00\x12+\n" +
 	"'RECIPIENT_REVEAL_REASON_BUYER_COMPLAINT\x10\x01\x12,\n" +

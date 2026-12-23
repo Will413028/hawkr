@@ -78,7 +78,7 @@ func (f *fakeReads) AdminRevealReturnDetails(_ context.Context, actor adminaudit
 		return modordering.RevealedReturn{}, f.revealErr
 	}
 	request := f.admin.ReturnRequests[0]
-	return modordering.RevealedReturn{ReturnAddress: request.ReturnAddress, Evidence: request.Evidence}, nil
+	return modordering.RevealedReturn{ReturnAddress: request.ReturnAddress, Evidence: request.Evidence, Label: request.Label}, nil
 }
 
 func (f *fakeReads) ListOrders(_ context.Context, buyerID int64, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
@@ -617,7 +617,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 		got.GetShippingPayer() != pb.ReturnShippingPayer_RETURN_SHIPPING_PAYER_SELLER {
 		t.Fatalf("return request = %v", got)
 	}
-	if strings.Contains(res.Msg.String(), claim.String()) || strings.Contains(res.Msg.String(), inspection.String()) {
+	if got.GetHasReturnLabel() || strings.Contains(res.Msg.String(), claim.String()) || strings.Contains(res.Msg.String(), inspection.String()) {
 		t.Fatalf("the order read must not carry evidence identifiers: %v", res.Msg)
 	}
 	seller := res.Msg.GetSellerRefunds()
@@ -642,6 +642,27 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 	if revealed.Msg.GetReturnAddress().GetReceiverPhone() != o.Recipient.Phone || len(urls) != 2 ||
 		urls[0].GetUrl() != "/api/files/admin/ordering/after_sale_evidence/"+claim.String() || len(reads.revealed) != 1 || reads.revealed[0].AdminID != 1 {
 		t.Fatalf("revealed = %v by %+v", revealed.Msg, reads.revealed)
+	}
+	if revealed.Msg.GetReturnLabelUrl() != "" {
+		t.Fatalf("no label, url = %q", revealed.Msg.GetReturnLabelUrl())
+	}
+
+	label := uuid.NewV7()
+	reads.admin.ReturnRequests[0].Label = &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel}
+	res, err = h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = res.Msg.GetReturnRequests()[0]
+	if !got.GetHasReturnLabel() || got.GetBuyerEvidenceCount() != 1 || got.GetSellerEvidenceCount() != 1 || strings.Contains(res.Msg.String(), label.String()) {
+		t.Fatalf("with a label = %v", got)
+	}
+	revealed, err = h.RevealReturnDetails(adminCtx(), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revealed.Msg.GetReturnLabelUrl() != "/api/files/admin/ordering/after_sale_evidence/"+label.String() || len(revealed.Msg.GetEvidence()) != 2 {
+		t.Fatalf("revealed with a label = %v", revealed.Msg)
 	}
 }
 

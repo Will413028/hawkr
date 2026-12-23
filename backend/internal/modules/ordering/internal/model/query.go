@@ -132,6 +132,7 @@ type ReturnRequest struct {
 	ConfirmExtendedAt *time.Time
 	ReceivedBy        ReturnReceivedBy
 	Evidence          []AfterSaleEvidence
+	Label             *AfterSaleEvidence
 }
 
 type AfterSaleEvidence struct {

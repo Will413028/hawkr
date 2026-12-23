@@ -32,14 +32,24 @@ func (r ReturnReasonCode) Valid() bool {
 	return slices.Contains([]ReturnReasonCode{ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed, ReturnReasonChangeOfMind, ReturnReasonOther}, r)
 }
 
-func (r ReturnReasonCode) Rejectable() bool {
+func (r ReturnReasonCode) SellerPaysShipping() bool {
 	switch r {
 	case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:
-		return false
-	case ReturnReasonChangeOfMind, ReturnReasonOther:
 		return true
+	case ReturnReasonChangeOfMind, ReturnReasonOther:
+		return false
 	}
 	return false
+}
+
+func (r ReturnReasonCode) Rejectable() bool { return r.Valid() && !r.SellerPaysShipping() }
+
+func (r *ReturnRequest) AddEvidence(e AfterSaleEvidence) {
+	if e.Role == EvidenceReturnLabel {
+		r.Label = &e
+		return
+	}
+	r.Evidence = append(r.Evidence, e)
 }
 
 func (s ReturnStatus) Open() bool {
@@ -130,7 +140,10 @@ type AfterSaleFacts struct {
 
 type ReturnRequestOpened struct{ AfterSaleFacts }
 
-type ReturnRequestApproved struct{ AfterSaleFacts }
+type ReturnRequestApproved struct {
+	AfterSaleFacts
+	HasReturnLabel bool
+}
 
 type ReturnRequestRejected struct{ AfterSaleFacts }
 

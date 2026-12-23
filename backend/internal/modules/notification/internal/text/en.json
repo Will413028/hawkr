@@ -340,13 +340,16 @@
       "message": "The seller approved the return for order {orderNo}. Please send the items back by {deadline}."
     },
     "return_approved_buyer.body_auto": {
-      "message": "The seller did not respond in time, so the return for order {orderNo} was approved automatically. Please send the items back by {deadline}."
+      "message": "The seller did not respond in time, so your return request for order {orderNo} was approved automatically. You pay the return shipping. Send the item back by {deadline}."
+    },
+    "return_approved_buyer.body_with_label": {
+      "message": "The seller approved your return request for order {orderNo} and attached a return label. Download the label and send the item back by {deadline}."
     },
     "return_approved_buyer.title": {
       "message": "Return approved"
     },
     "return_auto_approved_seller.body": {
-      "message": "The response deadline passed, so the return for order {orderNo} was approved automatically. The buyer will send it to your store address by {deadline}."
+      "message": "The return request for order {orderNo} passed the response deadline and was approved automatically. The buyer pays the return shipping and will send the item to your store address by {deadline}."
     },
     "return_auto_approved_seller.title": {
       "message": "Return approved automatically"
@@ -355,7 +358,7 @@
       "message": "The confirmation deadline passed, so the return for order {orderNo} was treated as received and refunded {amount} in full automatically."
     },
     "return_auto_refunded_seller.body_without_return": {
-      "message": "The response deadline passed and your store has no return address, so order {orderNo} was refunded {amount} in full automatically without a return."
+      "message": "The return request for order {orderNo} passed the response deadline, so {amount} was refunded in full without a return."
     },
     "return_auto_refunded_seller.title": {
       "message": "Return refunded automatically"

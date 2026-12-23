@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -138,6 +139,103 @@ func TestSellerOrderDetailMasksTheReturnAddressForADelegatedOperator(t *testing.
 		masked.GetReturnAddress().GetAddress().GetPostalCode() != "" || len(masked.GetReturnAddress().GetAddress().GetAddressLines()) != 0 ||
 		len(masked.GetEvidence()) != 0 || masked.GetDescription() != "" {
 		t.Fatalf("delegated view = %v", masked)
+	}
+}
+
+type approvingModule struct {
+	fakeModule
+	in  []modordering.ApproveReturnRequestInput
+	err error
+}
+
+func (m *approvingModule) ApproveReturnRequest(_ context.Context, in modordering.ApproveReturnRequestInput) error {
+	m.in = append(m.in, in)
+	return m.err
+}
+
+func TestApproveReturnRequestPassesTheReturnLabelWithTheActingAccount(t *testing.T) {
+	f := newQueryFixture(t)
+	m := &approvingModule{err: apperr.InvalidInputOn([]string{"return_label.tracking_no"}, "追蹤號碼必填")}
+	f.app.m = m
+	request := &pb.ApproveReturnRequestRequest{
+		ReturnRequestId: uuid.NewV7().String(),
+		ReturnAddress:   &pb.ReturnAddress{ReceiverName: "倉管", Address: &commonpb.PostalAddress{RegionCode: "TW"}},
+		ReturnLabel:     &pb.ReturnLabel{StagedToken: "label-1", Carrier: pb.Carrier_CARRIER_OTHER, CarrierName: "快遞", TrackingNo: "R-1"},
+	}
+	if _, err := f.app.ApproveReturnRequest(accountCtx(5), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("err = %v", err)
+	}
+	want := modordering.ReturnLabelInput{StagedToken: "label-1", Carrier: modordering.CarrierOther, CarrierName: "快遞", TrackingNo: "R-1"}
+	if len(m.in) != 1 || m.in[0].AccountID != 5 || m.in[0].StoreID != 700 || m.in[0].Label == nil || *m.in[0].Label != want {
+		t.Fatalf("input = %+v", m.in)
+	}
+	request.ReturnLabel = nil
+	_, _ = f.app.ApproveReturnRequest(accountCtx(5), connect.NewRequest(request))
+	if len(m.in) != 2 || m.in[1].Label != nil {
+		t.Fatalf("input without a label = %+v", m.in)
+	}
+}
+
+func TestReturnLabelLinkIsGivenToThePartiesButNotToADelegatedOperator(t *testing.T) {
+	f := newQueryFixture(t)
+	id := f.m.page.Orders[0].ID
+	f.m.detail.ID = id
+	now := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	label := uuid.NewV7()
+	f.m.afterSales = map[uuid.UUID]modordering.AfterSales{id: {ReturnRequests: []modordering.ReturnRequest{{
+		ID: uuid.NewV7(), Status: "APPROVED", Reason: "DEFECTIVE", RequestedAt: now, RespondDueAt: now, ShipBackDueAt: &now,
+		ShippingPayer: modordering.ShippingPaidBySeller, ReturnCarrier: modordering.CarrierBlackCat, ReturnTrackingNo: "R-1",
+		Label: &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel},
+	}}}}
+	member, err := f.app.GetSellerOrder(accountCtx(5), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := member.Msg.GetOrder().GetAfterSales()[0].GetReturnRequest()
+	if own.GetReturnLabelUrl() != "/api/files/app/after_sale_evidence/"+label.String() || len(own.GetEvidence()) != 0 ||
+		own.GetReturnCarrier() != pb.Carrier_CARRIER_BLACK_CAT || own.GetReturnTrackingNo() != "R-1" {
+		t.Fatalf("member view = %v", own)
+	}
+	delegated, err := f.client(t).GetSellerOrder(context.Background(), delegatedRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if masked := delegated.Msg.GetOrder().GetAfterSales()[0].GetReturnRequest(); masked.GetReturnLabelUrl() != "" {
+		t.Fatalf("delegated view = %v", masked)
+	}
+}
+
+type typedEvidence struct {
+	fakeEvidence
+	contentType string
+}
+
+func (e typedEvidence) ReadEvidence(context.Context, uuid.UUID) (io.ReadCloser, string, error) {
+	return io.NopCloser(strings.NewReader("file")), e.contentType, nil
+}
+
+func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) {
+	t.Parallel()
+	for contentType, want := range map[string]string{
+		"application/pdf": `attachment; filename="after-sale-document.pdf"`,
+		"image/png":       "",
+	} {
+		for name, h := range map[string]struct {
+			handler http.Handler
+			ctx     context.Context
+		}{
+			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, fakeBuyers{5: 50}, &fakeActing{}, nil), accountCtx(5)},
+			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, nil), adminCtx()},
+		} {
+			r := httptest.NewRequestWithContext(h.ctx, http.MethodGet, "/", nil)
+			r.SetPathValue("evidence", uuid.NewV7().String())
+			w := httptest.NewRecorder()
+			h.handler.ServeHTTP(w, r)
+			if w.Code != http.StatusOK || w.Header().Get("Content-Disposition") != want ||
+				w.Header().Get("Content-Type") != contentType || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Errorf("%s %s: %d %v", name, contentType, w.Code, w.Header())
+			}
+		}
 	}
 }
 

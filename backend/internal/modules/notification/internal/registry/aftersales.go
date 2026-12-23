@@ -25,6 +25,7 @@ type AfterSaleParams struct {
 	DueAt       *time.Time             `json:"due_at,omitempty"`
 	Auto        bool                   `json:"auto,omitempty"`
 	ShippedBack bool                   `json:"shipped_back,omitempty"`
+	HasLabel    bool                   `json:"has_return_label,omitempty"`
 	OccurredAt  time.Time              `json:"occurred_at"`
 }
 
@@ -197,6 +198,9 @@ var returnApprovedBuyer = defineAfterSale(afterSaleDefinition{
 		deadline, err := deadlineText(l, p)
 		if p.Auto {
 			return text.ReturnApprovedBuyerBodyAuto(l, text.ReturnApprovedBuyerBodyAutoArgs{OrderNo: p.OrderNo, Deadline: deadline}), err
+		}
+		if p.HasLabel {
+			return text.ReturnApprovedBuyerBodyWithLabel(l, text.ReturnApprovedBuyerBodyWithLabelArgs{OrderNo: p.OrderNo, Deadline: deadline}), err
 		}
 		return text.ReturnApprovedBuyerBody(l, text.ReturnApprovedBuyerBodyArgs{OrderNo: p.OrderNo, Deadline: deadline}), err
 	},

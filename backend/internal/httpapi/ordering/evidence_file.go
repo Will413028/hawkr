@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -107,6 +108,9 @@ func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uu
 	}
 	defer func() { _ = body.Close() }()
 	w.Header().Set("Content-Type", contentType)
+	if !strings.HasPrefix(contentType, "image/") {
+		w.Header().Set("Content-Disposition", `attachment; filename="after-sale-document.pdf"`)
+	}
 	if _, err := io.Copy(w, body); err != nil {
 		h.log.WarnContext(r.Context(), "httpapi.after_sale_evidence_write_failed", "error", err)
 	}

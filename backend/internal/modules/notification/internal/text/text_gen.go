@@ -1119,9 +1119,22 @@ type ReturnApprovedBuyerBodyAutoArgs struct {
 func ReturnApprovedBuyerBodyAuto(l uitext.Locale, a ReturnApprovedBuyerBodyAutoArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller did not respond in time, so the return for order " + a.OrderNo + " was approved automatically. Please send the items back by " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.Message{Text: "The seller did not respond in time, so your return request for order " + a.OrderNo + " was approved automatically. You pay the return shipping. Send the item back by " + a.Deadline + ".", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "賣家未在期限內回覆，系統已同意訂單 " + a.OrderNo + " 的退貨申請，請在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "賣家未在期限內回覆，系統已同意訂單 " + a.OrderNo + " 的退貨申請，寄回運費由你負擔，請在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+}
+
+type ReturnApprovedBuyerBodyWithLabelArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnApprovedBuyerBodyWithLabel(l uitext.Locale, a ReturnApprovedBuyerBodyWithLabelArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller approved your return request for order " + a.OrderNo + " and attached a return label. Download the label and send the item back by " + a.Deadline + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家同意了訂單 " + a.OrderNo + " 的退貨申請並附上退貨單，請下載退貨單，在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
 }
 
 func ReturnApprovedBuyerTitle(l uitext.Locale) uitext.Message {
@@ -1140,9 +1153,9 @@ type ReturnAutoApprovedSellerBodyArgs struct {
 func ReturnAutoApprovedSellerBody(l uitext.Locale, a ReturnAutoApprovedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The response deadline passed, so the return for order " + a.OrderNo + " was approved automatically. The buyer will send it to your store address by " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.Message{Text: "The return request for order " + a.OrderNo + " passed the response deadline and was approved automatically. The buyer pays the return shipping and will send the item to your store address by " + a.Deadline + ".", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，系統已同意，買家會寄到你的店家地址，寄回期限是 " + a.Deadline + "。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，系統已同意，寄回運費由買家負擔，買家會寄到你的店家地址，寄回期限是 " + a.Deadline + "。", Locale: uitext.ZhTW}
 }
 
 func ReturnAutoApprovedSellerTitle(l uitext.Locale) uitext.Message {
@@ -1174,9 +1187,9 @@ type ReturnAutoRefundedSellerBodyWithoutReturnArgs struct {
 func ReturnAutoRefundedSellerBodyWithoutReturn(l uitext.Locale, a ReturnAutoRefundedSellerBodyWithoutReturnArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The response deadline passed and your store has no return address, so order " + a.OrderNo + " was refunded " + a.Amount + " in full automatically without a return.", Locale: uitext.EN}
+		return uitext.Message{Text: "The return request for order " + a.OrderNo + " passed the response deadline, so " + a.Amount + " was refunded in full without a return.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，且店家沒有可寄回的地址，系統已免寄回全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，系統已免寄回全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
 }
 
 func ReturnAutoRefundedSellerTitle(l uitext.Locale) uitext.Message {

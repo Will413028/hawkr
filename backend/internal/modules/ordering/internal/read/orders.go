@@ -236,8 +236,11 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 			ShortRefundReason: deref(r.ShortRefundReason), ClosedAt: utc(r.ClosedAt),
 			ReturnAddress: returnAddress(r), ShippingPayer: model.ReturnShippingPayer(deref(r.ReturnShippingPayer)),
 			ReturnCarrierName: deref(r.ReturnCarrierName), ConfirmExtendedAt: utc(r.ConfirmExtendedAt), ReceivedBy: model.ReturnReceivedBy(deref(r.ReceivedBy)),
-			Evidence: evidence[r.ID],
 		})
+		added := &a.ReturnRequests[len(a.ReturnRequests)-1]
+		for _, e := range evidence[r.ID] {
+			added.AddEvidence(e)
+		}
 		out[r.OrderID] = a
 	}
 	reports, err := q.ListOrderNotReceivedReports(ctx, orderIDs)

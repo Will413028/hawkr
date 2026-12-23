@@ -37,7 +37,7 @@ VALUES (@id, @return_request_id, @not_received_report_id, @asset_id, @role);
 
 -- name: LockReturnRequest :one
 SELECT id, order_id, status, reason_code, respond_due_at, responded_at, ship_back_due_at, shipped_back_at, confirm_due_at, confirm_extended_at,
-    received_by, return_address_line1
+    received_by, return_address_line1, return_carrier_code, return_carrier_name, return_tracking_no
 FROM ordering.return_requests
 WHERE id = @id
 FOR UPDATE;
@@ -53,7 +53,8 @@ UPDATE ordering.return_requests
 SET status = 'APPROVED', responded_at = @responded_at, ship_back_due_at = @ship_back_due_at,
     return_receiver_name = @receiver_name, return_receiver_phone = @receiver_phone, return_region_code = @region_code,
     return_postal_code = @postal_code, return_administrative_area = @administrative_area, return_locality = @locality,
-    return_address_line1 = @address_line1, return_address_line2 = @address_line2, return_shipping_payer = @shipping_payer
+    return_address_line1 = @address_line1, return_address_line2 = @address_line2, return_shipping_payer = @shipping_payer,
+    return_carrier_code = sqlc.narg('carrier_code'), return_carrier_name = sqlc.narg('carrier_name'), return_tracking_no = sqlc.narg('tracking_no')
 WHERE id = @id AND status = 'REQUESTED';
 
 -- name: RejectReturnRequest :execrows

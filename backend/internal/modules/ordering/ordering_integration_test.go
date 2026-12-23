@@ -354,10 +354,19 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err = pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, return_address_line1, return_shipping_payer)
-			VALUES ($1, $2, gen_random_uuid(), 'APPROVED', 'WRONG_ITEM', $3, $4, '信義路 2 號', 'SELLER')`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, return_address_line1, return_shipping_payer, return_carrier_code, return_tracking_no)
+			VALUES ($1, $2, gen_random_uuid(), 'APPROVED', 'WRONG_ITEM', $3, $4, '信義路 2 號', 'SELLER', 'BLACK_CAT', 'R-1')`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23505", "return_requests_open_order")
+
+		_, err = pool.Exec(ctx, `UPDATE ordering.return_requests SET status = 'APPROVED', return_address_line1 = '信義路 2 號', return_shipping_payer = 'SELLER' WHERE id = $1`, retID)
+		assertPgCode(t, err, "23514", "return_requests_seller_paid_shipment_check")
+		insertLabel := `INSERT INTO ordering.after_sale_evidence (id, return_request_id, asset_id, role) VALUES ($1, $2, $3, 'RETURN_LABEL')`
+		if _, err := pool.Exec(ctx, insertLabel, mustUUID(t), retID, mustUUID(t)); err != nil {
+			t.Fatal(err)
+		}
+		_, err = pool.Exec(ctx, insertLabel, mustUUID(t), retID, mustUUID(t))
+		assertPgCode(t, err, "23505", "after_sale_evidence_return_label")
 
 		if _, err := pool.Exec(ctx, `UPDATE ordering.return_requests SET status = 'REJECTED', reject_reason = '不符合條件', responded_at = $2, closed_at = $2 WHERE id = $1`, retID, now); err != nil {
 			t.Fatal(err)
