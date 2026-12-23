@@ -25,7 +25,7 @@ struct TransportErrorHTTPClient: HTTPClientInterface {
 extension HTTPResponse {
   fileprivate func failingOnTransportError() -> HTTPResponse {
     guard let error, !(error is ConnectError) else { return self }
-    let code = Code.unavailable
+    let code: Code = (error as? URLError)?.code == .cancelled ? .canceled : .unavailable
     return HTTPResponse(
       code: code,
       headers: [:],

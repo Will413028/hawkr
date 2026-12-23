@@ -2,48 +2,40 @@ import Connect
 import Foundation
 import HawkrAPI
 
-public enum HawkrError: Error, Equatable {
-  case transport
-  case server(Code)
-
-  init(_ error: ConnectError) {
-    self = error.exception is URLError ? .transport : .server(error.code)
-  }
-}
-
 public struct HawkrClient: Sendable {
-  private let language: String
   private let discovery: Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient
 
   public init(
     baseURL: URL,
     language: String,
-    httpClient: any HTTPClientInterface = URLSessionHTTPClient()
+    httpClient: any HTTPClientInterface = URLSessionHTTPClient(),
+    token: @escaping @Sendable () async -> String? = { nil },
+    timeout: TimeInterval = 15,
+    sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    jitter: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) }
   ) {
     let config = ProtocolClientConfig(
       host: baseURL.absoluteString,
       networkProtocol: .connect,
       codec: ProtoCodec(),
-      unaryGET: .alwaysEnabled
+      unaryGET: .alwaysEnabled,
+      timeout: timeout
     )
-    self.language = language
     self.discovery = Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(
-      client: ProtocolClient(
-        httpClient: TransportErrorHTTPClient(base: httpClient), config: config))
+      client: RetryingClient(
+        base: ProtocolClient(
+          httpClient: TransportErrorHTTPClient(base: httpClient), config: config),
+        language: language, token: token, sleep: sleep, jitter: jitter))
   }
 
   public func homeFeed() async throws -> HomeFeed {
-    let response = await discovery.listHomeBlocks(request: .init(), headers: headers)
+    let response = await discovery.listHomeBlocks(request: .init(), headers: [:])
     switch response.result {
     case .success(let message):
       return HomeFeed(blocks: message.blocks.map(HomeBlock.init), isPartial: message.partial)
     case .failure(let error):
-      throw HawkrError(error)
+      throw error.exception as? HawkrError ?? error
     }
-  }
-
-  private var headers: Headers {
-    ["accept-language": [language]]
   }
 }
 

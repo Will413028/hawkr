@@ -5,14 +5,31 @@ import HawkrAPI
 final class StubHTTPClient: HTTPClientInterface, @unchecked Sendable {
   private let lock = NSLock()
   private var recorded: [HTTPRequest<Data?>] = []
-  private let response: HTTPResponse
+  private let responses: [HTTPResponse]
 
   var requests: [HTTPRequest<Data?>] {
     lock.withLock { recorded }
   }
 
   init(response: HTTPResponse) {
-    self.response = response
+    self.responses = [response]
+  }
+
+  init(sequence: [StubHTTPClient]) {
+    self.responses = sequence.flatMap(\.responses)
+  }
+
+  static func unreceived(code: Code, error: URLError) -> StubHTTPClient {
+    StubHTTPClient(
+      response: HTTPResponse(
+        code: code,
+        headers: [:],
+        message: nil,
+        trailers: [:],
+        error: ConnectError(code: code, message: "unreceived", exception: error),
+        tracingInfo: nil
+      )
+    )
   }
 
   static func ok(_ message: Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse) throws
@@ -61,8 +78,11 @@ final class StubHTTPClient: HTTPClientInterface, @unchecked Sendable {
     onMetrics: @escaping @Sendable (HTTPMetrics) -> Void,
     onResponse: @escaping @Sendable (HTTPResponse) -> Void
   ) -> Cancelable {
-    lock.withLock { recorded.append(request) }
-    onResponse(response)
+    let index = lock.withLock {
+      recorded.append(request)
+      return recorded.count - 1
+    }
+    onResponse(responses[min(index, responses.count - 1)])
     return Cancelable {}
   }
 

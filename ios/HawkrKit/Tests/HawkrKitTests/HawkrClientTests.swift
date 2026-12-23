@@ -50,7 +50,7 @@ private let baseURL = URL(string: "http://hawkr.test")!
       httpStatus: 400, json: #"{"code":"invalid_argument","message":"bad"}"#)
     let client = HawkrClient(baseURL: baseURL, language: "zh-TW", httpClient: stub)
 
-    await #expect(throws: HawkrError.server(.invalidArgument)) {
+    await #expect(throws: HawkrError(kind: .message, message: "參數錯誤")) {
       try await client.homeFeed()
     }
   }
@@ -59,9 +59,9 @@ private let baseURL = URL(string: "http://hawkr.test")!
   func reportsADroppedResponseBodyAsATransportError(encoding: [String: [String]]) async throws {
     let client = HawkrClient(
       baseURL: baseURL, language: "zh-TW",
-      httpClient: StubHTTPClient.droppedBody(encoding: encoding))
+      httpClient: StubHTTPClient.droppedBody(encoding: encoding), sleep: { _ in })
 
-    await #expect(throws: HawkrError.transport) {
+    await #expect(throws: HawkrError(kind: .retryable, message: "服務暫時不可用")) {
       try await client.homeFeed()
     }
   }
@@ -75,9 +75,10 @@ private let baseURL = URL(string: "http://hawkr.test")!
   }
 
   @Test func reportsARefusedConnectionAsATransportError() async throws {
-    let client = HawkrClient(baseURL: URL(string: "http://127.0.0.1:1")!, language: "zh-TW")
+    let client = HawkrClient(
+      baseURL: URL(string: "http://127.0.0.1:1")!, language: "zh-TW", sleep: { _ in })
 
-    await #expect(throws: HawkrError.transport) {
+    await #expect(throws: HawkrError(kind: .retryable, message: "服務暫時不可用")) {
       try await client.homeFeed()
     }
   }

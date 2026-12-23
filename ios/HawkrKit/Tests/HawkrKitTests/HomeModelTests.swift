@@ -9,7 +9,8 @@ import Testing
   private func model(_ stub: StubHTTPClient) -> HomeModel {
     HomeModel(
       client: HawkrClient(
-        baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", httpClient: stub))
+        baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", httpClient: stub,
+        sleep: { _ in }))
   }
 
   @Test func startsLoading() throws {
