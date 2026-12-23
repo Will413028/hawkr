@@ -40,8 +40,8 @@
       "id": "proc-quote-currency-optional-on-submit",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "\tcase !money.Accepted(out.Currency):\n\t\treturn model.QuoteInput{}, invalid(\"Currency\", \"Currency 的幣別不在平台支援的範圍內\")\n",
-      "new": "",
+      "old": "case !money.Accepted(out.Currency):",
+      "new": "case false && !money.Accepted(out.Currency):",
       "test": "internal/modules/procurement/internal/sellerside ^TestNormalizeCurrency$",
       "why": "送出報價時空幣別或平台不支援的幣別被當成有效值"
     },
