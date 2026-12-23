@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 152 份 ADR：現行有效 125 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 153 份 ADR：現行有效 126 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -97,6 +97,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [商品瀏覽與搜尋合成一個方法，篩選選項件數用獨立方法](2026-12-23-product-search-single-method-and-filter-options.md) | accepted（Will，2026-12-23）；取代… |
 | 2026-12-15 | [catalog 的寫入規則與 Connect 契約：內容上限、狀態切換、庫存調整、批次下架、Postgres 擴充清單](2026-12-15-catalog-write-model-and-connect-contract-decisions.md) |  |
 | 2026-12-14 | [商品限制措施：買家可見性是內嵌的單一標準條件，政策類別用單一適用表，措施只收申覆](2026-12-14-product-restriction-measures-visibility-and-categories.md) |  |
 | 2026-12-13 | [admin 商品頁改用 CatalogAdminService：只顯示識別、擁有者與狀態，別的領域資料以引用取得](2026-12-13-admin-product-pages-catalog-admin.md) |  |
@@ -176,10 +177,10 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-23 | [iOS App 第一階段的畫面對齊業界基準：放寬「不改後端」，補篩選資訊、店家頁與評價](2026-12-23-ios-phase-one-screens-against-industry-baseline.md) |  |
+| 2026-12-23 | [iOS App 第一階段的畫面對齊業界基準：放寬「不改後端」，補篩選資訊、店家頁與評價](2026-12-23-ios-phase-one-screens-against-industry-baseline.md) | accepted（Will，2026-12-23）；P1 中選項件數放在列表回應的部分由… |
 | 2026-12-23 | [iOS 圖片載入用 Nuke 並包在 RemoteImage 內；image gateway 的轉檔失敗回應只短暫快取](2026-12-23-ios-image-loading-with-nuke.md) |  |
 | 2026-12-22 | [iOS App 第一階段的基礎決定：最低版本、生成碼、識別碼、視覺方向與範圍](2026-12-22-ios-phase-one-foundations.md) |  |
-| 2026-12-15 | [買家端商品列表：載入更多翻頁、有上限的搜尋總數、卡片欄位、首頁由伺服器區塊組成](2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md) |  |
+| 2026-12-15 | [買家端商品列表：載入更多翻頁、有上限的搜尋總數、卡片欄位、首頁由伺服器區塊組成](2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md) | accepted（Will，2026-12-08 至 2026-12-10；結案時補寫成文，整合 D60–D69、D72；D62 延後）；D61 中「… |
 | 2026-12-13 | [賣家商品列表：完整編輯只有一個編輯頁，列上的快速動作各走單一欄位的 API，列表不顯示 hashtag](2026-12-13-seller-product-list-field-scoped-quick-actions.md) |  |
 | 2026-12-13 | [賣家庫存頁只做查看與調整，庫存比對失敗回 VERSION_CONFLICT 並附目前數量](2026-12-13-inventory-page-operational-stock-conflict-reason.md) |  |
 | 2026-12-11 | [代行工作區：與店主同一套頁面，不逐筆確認，差異只用權限表達](2026-12-11-delegated-workspace-same-pages-no-per-write-confirm.md) |  |

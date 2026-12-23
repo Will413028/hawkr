@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-08 至 2026-12-10；結案時補寫成文，整合 D60–D69、D72；D62 延後） |
+| 狀態 | accepted（Will，2026-12-08 至 2026-12-10；結案時補寫成文，整合 D60–D69、D72；D62 延後）；D61 中「`ListProducts` 不加總數」由 `docs/adr/2026-12-23-product-search-single-method-and-filter-options.md` 取代 |
 | 領域 | frontend |
 | 日期 | 2026-12-15 |
 | 影響範圍 | `api/hawkr/catalog/v1alpha1`、`api/hawkr/discovery`、`backend/internal/modules/catalog`、`backend/internal/modules/discovery`、`website/features/home`、`website/features/market`、`website/features/product`、`website/features/search`、`backend/docs/modules/catalog.md` §6、§8、`backend/docs/modules/discovery.md` |

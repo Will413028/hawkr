@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-23） |
+| 狀態 | accepted（Will，2026-12-23）；P1 中選項件數放在列表回應的部分由 `docs/adr/2026-12-23-product-search-single-method-and-filter-options.md` 取代 |
 | 領域 | frontend |
 | 日期 | 2026-12-23 |
 | 影響範圍 | `ios/`、`api/hawkr/catalog`、`backend/internal/modules/catalog`、計畫 `docs/plans/2026-12-22-ios-app.md` |
