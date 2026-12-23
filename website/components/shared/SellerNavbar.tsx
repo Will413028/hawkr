@@ -5,6 +5,7 @@ import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import BrandLogo from "@/components/shared/BrandLogo";
 import ChatBubble from "@/components/shared/ChatBubble";
+import GoShoppingMenuButton from "@/components/shared/GoShoppingMenuButton";
 import Link from "@/components/shared/Link";
 import NotificationBell from "@/components/shared/NotificationBell";
 import {
@@ -376,6 +377,7 @@ function SellerAccountMenu({ setupIncomplete }: { setupIncomplete: boolean }) {
 						</span>
 					)}
 					<div className={SITE_NAV_USER_MENU_FOOTER}>
+						<GoShoppingMenuButton menuItemProps={menu.menuItemProps} />
 						<Button
 							data-testid="logout-button"
 							{...menu.menuItemProps}
@@ -633,6 +635,7 @@ export function SellerMenu({
 						))}
 					</ul>
 					<div className={SITE_NAV_USER_MENU_FOOTER}>
+						<GoShoppingMenuButton menuItemProps={menu.menuItemProps} />
 						<Button
 							data-testid="logout-button"
 							{...menu.menuItemProps}

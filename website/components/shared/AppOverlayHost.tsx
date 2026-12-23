@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import LoginRequiredModal from "@/components/shared/auth/LoginRequiredModal";
+import SwitchToBuyerDialog from "@/components/shared/auth/SwitchToBuyerDialog";
 import { usePathname } from "@/lib/intl/navigation";
 import {
 	type LoginRequiredOverlayPayload,
@@ -26,10 +27,18 @@ export default function AppOverlayHost() {
 	}, [pathname, closeOverlay]);
 
 	if (!overlay) return null;
+	if (overlay.name === "switch-to-buyer") {
+		return (
+			<SwitchToBuyerDialog
+				onClose={closeOverlay}
+				onConfirm={overlay.payload.onConfirm}
+			/>
+		);
+	}
 	if (overlay.name !== "login-required") {
 		if (process.env.NODE_ENV !== "production") {
 			console.warn(
-				`[AppOverlayHost] 未知的 overlay「${overlay.name}」，沒有對應的元件可渲染。`,
+				`[AppOverlayHost] 未知的 overlay「${(overlay as { name: string }).name}」，沒有對應的元件可渲染。`,
 			);
 		}
 		return null;

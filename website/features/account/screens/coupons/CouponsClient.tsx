@@ -2,10 +2,13 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Avatar from "@/components/shared/Avatar";
+import ClaimableCoupons from "@/components/shared/coupon/ClaimableCoupons";
+import CouponTicket from "@/components/shared/coupon/CouponTicket";
 import Link from "@/components/shared/Link";
 import { ScPill } from "@/components/shared/ScPrimitives";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
@@ -23,6 +26,8 @@ import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
+const CLAIMABLE_TAB = "claimable";
+
 const TABS: Array<{ value: string; label: string }> = [
 	{ value: "unused", label: "可使用" },
 	{ value: "used", label: "已使用" },
@@ -31,32 +36,10 @@ const TABS: Array<{ value: string; label: string }> = [
 
 const formatExpire = formatTaipeiDate;
 
-type CouponKindVisual = {
-	kind: "cash" | "percent";
-
-	amountLabel: string;
-
-	typeLabel: string;
-};
-
-function couponVisual(c: CouponItem): CouponKindVisual {
-	const kind: CouponKindVisual["kind"] =
-		c.kind === "percent" || c.type === "percent" ? "percent" : "cash";
-
-	if (kind === "percent") {
-		const pct = c.value ? Math.round(c.value) : 0;
-		return {
-			kind,
-			amountLabel: pct ? `${pct}% OFF` : "折扣",
-			typeLabel: "優惠折扣券",
-		};
-	}
-	const amt = c.value ? Math.round(c.value) : 0;
-	return {
-		kind,
-		amountLabel: amt ? `折 $${amt.toLocaleString()}` : "現金折抵",
-		typeLabel: "現金折價券",
-	};
+function tabOf(value: string): string {
+	return value === CLAIMABLE_TAB || TABS.some((tab) => tab.value === value)
+		? value
+		: "unused";
 }
 
 export default function CouponsClient() {
@@ -66,13 +49,26 @@ export default function CouponsClient() {
 	const defaults = useDefaultErrorText();
 	const ut = useUiText();
 	const closedStoreName = ut(commonStoreCardClosedStore());
-	const [tab, setTab] = React.useState("unused");
+	const t = useTranslations("coupons");
+	const tabParam = useSearchParams()?.get("tab") ?? "";
+	const [tab, setTab] = React.useState(() => tabOf(tabParam));
+	React.useEffect(() => setTab(tabOf(tabParam)), [tabParam]);
+	const claimable = tab === CLAIMABLE_TAB;
+	const selectTab = (value: string) => {
+		setTab(value);
+		const url = new URL(window.location.href);
+		if (value === "unused") url.searchParams.delete("tab");
+		else url.searchParams.set("tab", value);
+		window.history.replaceState(window.history.state, "", url);
+	};
 
 	const query = useQuery({
 		queryKey: queryKeys.buyer.coupons(identity, { status: tab, pageSize: 50 }),
-		queryFn: accountQueryFn(status, () =>
-			fetchMyCoupons({ status: tab, pageSize: 50 }),
-		),
+		queryFn: claimable
+			? skipToken
+			: accountQueryFn(status, () =>
+					fetchMyCoupons({ status: tab, pageSize: 50 }),
+				),
 		placeholderData: keepPreviousData,
 	});
 	const list: Array<MyCouponItem | CouponItem> = query.data ?? [];
@@ -89,35 +85,39 @@ export default function CouponsClient() {
 				subtitle={tCoupons("subtitle")}
 				toolbar={
 					<div className="flex flex-wrap gap-2">
-						{TABS.map((t) => (
-							<ScPill
-								key={t.value}
-								as="button"
-								active={tab === t.value}
-								onClick={() => setTab(t.value)}
-							>
-								{t.label}
-							</ScPill>
-						))}
+						{[...TABS, { value: CLAIMABLE_TAB, label: t("claimableTab") }].map(
+							(item) => (
+								<ScPill
+									key={item.value}
+									as="button"
+									active={tab === item.value}
+									onClick={() => selectTab(item.value)}
+								>
+									{item.label}
+								</ScPill>
+							),
+						)}
 					</div>
 				}
 			>
-				{error && (
+				{claimable ? <ClaimableCoupons layout="account" /> : null}
+
+				{!claimable && error && (
 					<p className="text-danger-700 text-sm font-semibold" role="alert">
 						{error}
 					</p>
 				)}
 
-				{loading && list.length === 0 ? (
+				{claimable ? null : loading && list.length === 0 ? (
 					<p className="text-foreground-soft text-sm">載入中…</p>
 				) : list.length === 0 ? (
 					<div className="flex flex-col items-center justify-center gap-3 py-8 px-5 text-center text-foreground-soft">
 						<AccountEmptyStateIcon variant="coupons" />
 						<p className="text-base font-extrabold text-foreground">
-							這個分類沒有優惠券
+							{t("emptyTitle")}
 						</p>
 						<p className="max-w-[32ch] text-sm leading-relaxed">
-							市集首頁與商家頁會不定期推出優惠券，可以追蹤喜歡的小農。
+							{t("emptyHint")}
 						</p>
 					</div>
 				) : (
@@ -126,12 +126,8 @@ export default function CouponsClient() {
 							const my = c as MyCouponItem;
 							const status = my.status;
 							const isUsed = status === "used" || status === "expired";
-							const visual = couponVisual(c);
 							const expiry = c.expires_at
-								? `有效期限 ${formatExpire(c.expires_at)}`
-								: "";
-							const threshold = c.min_spend
-								? `滿 NT$${Number(c.min_spend).toLocaleString()} 可用`
+								? t("validUntil", { date: formatExpire(c.expires_at) })
 								: "";
 
 							const storeName = c.sellerName;
@@ -142,11 +138,6 @@ export default function CouponsClient() {
 									: undefined;
 							const sellerHref = storeView?.href || null;
 
-							const badgeColor = isUsed
-								? "bg-default-100 text-default-600 dark:bg-hk-ink-100/8 dark:text-hk-ink-100/60"
-								: visual.kind === "cash"
-									? "bg-hkui-primary-50 text-hkui-primary-700 dark:bg-hk-ink-300/18 dark:text-hk-ink-200"
-									: "bg-warning-50 text-warning-700 dark:bg-[#f1cd70]/16 dark:text-[#f1cd70]";
 							const statusColor =
 								status === "used"
 									? "bg-default-100 text-default-600 dark:bg-hk-ink-100/8 dark:text-hk-ink-100/60"
@@ -155,24 +146,13 @@ export default function CouponsClient() {
 										: "bg-success-50 text-success-700 dark:bg-hk-ink-300/18 dark:text-hk-ink-200";
 
 							return (
-								<li
+								<CouponTicket
 									key={String(c.id)}
-									className={`grid grid-cols-[112px_1fr_auto] [grid-template-areas:'badge_info_aside'] gap-4 items-center max-[600px]:grid-cols-[96px_1fr] max-[600px]:[grid-template-areas:'badge_info'_'badge_aside'] bg-content1 dark:bg-white/4 border border-divider dark:border-[#f5dea5]/14 rounded-hkui-lg p-4 transition-colors hover:border-hkui-primary-200${isUsed ? " opacity-60" : ""}`}
-								>
-									<div
-										className={`[grid-area:badge] flex flex-col items-center justify-center gap-1 w-28 h-22 max-[600px]:w-24 max-[600px]:h-20 rounded-hkui-md py-2 px-3 text-center ${badgeColor}`}
-										aria-hidden="true"
-									>
-										<span className="font-display text-lg font-bold tracking-[-0.02em] leading-[1.1]">
-											{visual.amountLabel}
-										</span>
-										<span className="text-xs font-semibold opacity-90">
-											{visual.typeLabel}
-										</span>
-									</div>
-
-									<div className="[grid-area:info] flex flex-col gap-0.5 min-w-0">
-										{c.hasStore ? (
+									coupon={c}
+									dimmed={isUsed}
+									expiry={expiry}
+									storeLine={
+										c.hasStore ? (
 											sellerHref ? (
 												<Link
 													href={sellerHref}
@@ -224,46 +204,34 @@ export default function CouponsClient() {
 													Hawkr · 全平台券
 												</span>
 											</span>
-										)}
-										<strong className="text-base font-bold text-foreground dark:text-[#f5e9c3] truncate">
-											{c.name}
-										</strong>
-										{threshold && (
-											<span className="text-xs text-foreground-soft dark:text-hk-ink-100/70 truncate">
-												{threshold}
-											</span>
-										)}
-										{expiry && (
-											<span className="text-xs text-foreground-soft dark:text-hk-ink-100/70 truncate">
-												{expiry}
-											</span>
-										)}
-									</div>
-
-									<div className="[grid-area:aside] flex flex-col items-end gap-2 shrink-0 max-[600px]:flex-row max-[600px]:items-center max-[600px]:justify-end">
-										<span
-											className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${statusColor}`}
-										>
-											{status === "used"
-												? "已使用"
-												: status === "expired"
-													? "已過期"
-													: "可使用"}
-										</span>
-										{isUsed ? (
-											<span className="text-sm text-foreground-soft dark:text-hk-ink-100/55">
-												查看詳情
-											</span>
-										) : (
-											<Link
-												href="/market/products"
-												className="text-sm font-semibold text-hkui-primary dark:text-hk-ink-200 no-underline hover:text-hkui-primary-700 dark:hover:text-hk-ink-100 hover:underline"
+										)
+									}
+									aside={
+										<>
+											<span
+												className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${statusColor}`}
 											>
-												去使用
-											</Link>
-										)}
-									</div>
-								</li>
+												{status === "used"
+													? "已使用"
+													: status === "expired"
+														? "已過期"
+														: "可使用"}
+											</span>
+											{isUsed ? (
+												<span className="text-sm text-foreground-soft dark:text-hk-ink-100/55">
+													查看詳情
+												</span>
+											) : (
+												<Link
+													href="/market/products"
+													className="text-sm font-semibold text-hkui-primary dark:text-hk-ink-200 no-underline hover:text-hkui-primary-700 dark:hover:text-hk-ink-100 hover:underline"
+												>
+													去使用
+												</Link>
+											)}
+										</>
+									}
+								/>
 							);
 						})}
 					</ul>

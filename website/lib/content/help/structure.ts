@@ -51,6 +51,7 @@ export const faqStructure = [
 		icon: "coupon",
 		audience: "buyer",
 		items: [
+			{ id: "claim-coupon", steps: ["find", "claim", "use"] },
 			{ id: "my-coupons" },
 			{ id: "member-card" },
 			{ id: "favorite" },
@@ -212,7 +213,14 @@ export const guideStructure = [
 				id: "s2-1",
 				no: "2.1",
 				summary: true,
-				notes: ["operations", "marketing", "finance", "locked", "suspended"],
+				notes: [
+					"operations",
+					"marketing",
+					"finance",
+					"accountMenu",
+					"locked",
+					"suspended",
+				],
 			},
 			{
 				id: "s2-2",

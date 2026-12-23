@@ -140,6 +140,21 @@ func TestListClaimableUsesTheClaimQualification(t *testing.T) {
 	}
 }
 
+func TestListClaimableForGuestsOnlyShowsCampaignsOpenToEveryBuyer(t *testing.T) {
+	f := setup(t)
+	open := f.sellerCampaign(storeA)
+	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
+	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+	})
+	f.sellerCampaign(storeB)
+	f.stores.set(storeB, true)
+	p, err := f.m.ListClaimable(context.Background(), coupon.ClaimableInput{})
+	if err != nil || len(p.Campaigns) != 1 || p.Campaigns[0].ID != open.ID {
+		t.Fatalf("訪客可領清單：err=%v %+v", err, p.Campaigns)
+	}
+}
+
 func TestListClaimableScopesToTheStoreAndFailsWhenAPortFails(t *testing.T) {
 	f := setup(t)
 	platform := f.campaign()

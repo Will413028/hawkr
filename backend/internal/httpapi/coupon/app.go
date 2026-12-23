@@ -292,44 +292,6 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	return connect.NewResponse(&pb.ListMyVouchersResponse{Vouchers: out, NextPageToken: nextToken(scope, page.Next)}), nil
 }
 
-func (h *App) ListClaimableCampaigns(ctx context.Context, req *connect.Request[pb.ListClaimableCampaignsRequest]) (*connect.Response[pb.ListClaimableCampaignsResponse], error) {
-	msg := req.Msg
-	const procedure = couponv1alpha1connect.CouponAppServiceListClaimableCampaignsProcedure
-	size, err := pageSize(msg.GetPageSize())
-	if err != nil {
-		return nil, err
-	}
-	in := coupon.ClaimableInput{Size: size}
-	storeKey := ""
-	if msg.StoreId != nil {
-		if in.StoreID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
-			return nil, err
-		}
-		storeKey = rpc.FormatID(in.StoreID)
-	}
-	if in.BuyerID, err = h.buyerID(ctx); err != nil {
-		return nil, err
-	}
-	scope := rpc.FilterScope(procedure, rpc.FormatID(in.BuyerID), storeKey)
-	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
-		return nil, err
-	}
-	page, err := h.module.ListClaimable(ctx, in)
-	if err != nil {
-		return nil, h.failure(err, noFieldPaths)
-	}
-	cards := h.storeCards(ctx, campaignStoreIDs(page.Campaigns))
-	out := make([]*pb.Campaign, 0, len(page.Campaigns))
-	for _, c := range page.Campaigns {
-		campaign, err := toCampaign(c, cards)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, campaign)
-	}
-	return connect.NewResponse(&pb.ListClaimableCampaignsResponse{Campaigns: out, NextPageToken: nextToken(scope, page.Next)}), nil
-}
-
 func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCouponRequest]) (*connect.Response[pb.ClaimCouponResponse], error) {
 	id, err := rpc.ParseUUID("campaign_id", req.Msg.GetCampaignId())
 	if err != nil {

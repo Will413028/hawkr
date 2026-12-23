@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppDownloadCTA from "@/components/shared/AppDownloadCTA";
+import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import BrandLogo from "@/components/shared/BrandLogo";
 import CartBubble from "@/components/shared/CartBubble";
@@ -143,7 +144,7 @@ const SITE_NAV_SELLER_CTA = cn(
 );
 
 function BuyerMenu({ onSignOut }: { onSignOut: SignOutAction }) {
-	const { identity } = useAuth();
+	const { identity, hasSeller } = useAuth();
 	const [open, setOpen] = React.useState(false);
 	const [isSigningOut, setIsSigningOut] = React.useState(false);
 	const signOutPendingRef = React.useRef(false);
@@ -176,6 +177,7 @@ function BuyerMenu({ onSignOut }: { onSignOut: SignOutAction }) {
 
 	const tCommon = useTranslations("common");
 	const tMenu = useTranslations("account.menu");
+	const tRole = useTranslations("roleSwitch");
 	const displayName = identity?.nickname || tCommon("memberFallback");
 	const avatar = identity?.avatarKey;
 
@@ -242,6 +244,29 @@ function BuyerMenu({ onSignOut }: { onSignOut: SignOutAction }) {
 								</Link>
 							</li>
 						))}
+						{hasSeller ? (
+							<li>
+								<Link
+									href="/seller-center/dashboard"
+									{...menu.menuItemProps}
+									aria-disabled={isSigningOut || undefined}
+									className={cn(
+										SITE_NAV_USER_MENU_ITEM,
+										isSigningOut && "pointer-events-none opacity-50",
+									)}
+									onClick={(event) => {
+										if (isSigningOut) {
+											event.preventDefault();
+											return;
+										}
+										setOpen(false);
+									}}
+								>
+									<AppIcon name="leaf" size={18} />
+									{tRole("sellerCenter")}
+								</Link>
+							</li>
+						) : null}
 					</ul>
 					<div className={SITE_NAV_USER_MENU_FOOTER}>
 						<Button

@@ -239,7 +239,7 @@ type CampaignPage struct {
 }
 
 func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (CampaignPage, error) {
-	if in.BuyerID <= 0 {
+	if in.BuyerID < 0 {
 		return CampaignPage{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	if in.StoreID < 0 {

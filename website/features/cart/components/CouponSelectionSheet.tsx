@@ -2,7 +2,9 @@
 
 import "@/styles/features/cart-typography.css";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import Link from "@/components/shared/Link";
 import { Button, Dialog } from "@/components/ui";
 import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
@@ -58,6 +60,7 @@ export function CouponSelectionSheet({
 	onRetry,
 	onClose,
 }: Props) {
+	const tCoupons = useTranslations("coupons");
 	const rows = React.useMemo<CouponRowModel[]>(
 		() =>
 			coupons.map((coupon) => {
@@ -126,7 +129,13 @@ export function CouponSelectionSheet({
 			) : rows.length === 0 ? (
 				<div className="coupon-dialog__empty">
 					<strong>目前沒有優惠券</strong>
-					<p>可到領券中心查看最新優惠，領取後再回購物車套用。</p>
+					<p>
+						{tCoupons.rich("claimHint", {
+							link: (chunks) => (
+								<Link href="/account/coupons?tab=claimable">{chunks}</Link>
+							),
+						})}
+					</p>
 				</div>
 			) : (
 				<div className="coupon-dialog__sections">

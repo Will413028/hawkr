@@ -14,6 +14,7 @@ import Button from "@/components/ui/Button";
 import TerminationNoticeBanner from "@/features/seller/measures/TerminationNoticeBanner";
 import { SELLER_SUSPENDED_EVENT } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/context";
+import { useGoShopping } from "@/lib/auth/useGoShopping";
 import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
 import { useChatUnread } from "@/lib/chat/unread-context";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
@@ -53,6 +54,8 @@ export default function SellerCenterShell({
 	const router = useObservedRouter("seller_center_shell");
 	const { signOut } = useAuth();
 	const tSetup = useTranslations("seller.setup");
+	const goShopping = useGoShopping();
+	const tRole = useTranslations("roleSwitch");
 	const {
 		avatar,
 		isPendingDeletion,
@@ -334,6 +337,22 @@ export default function SellerCenterShell({
 								badges={navBadges}
 							/>
 						))}
+						{goShopping ? (
+							<Button
+								type="button"
+								variant="light"
+								color="default"
+								className="seller-sidebar__item h-auto justify-start"
+								onClick={goShopping}
+							>
+								<span className="seller-sidebar__icon" aria-hidden="true">
+									<SellerSidebarIcon name="goods" />
+								</span>
+								<span className="seller-sidebar__label">
+									{tRole("goShopping")}
+								</span>
+							</Button>
+						) : null}
 						<Button
 							type="button"
 							variant="light"

@@ -484,6 +484,11 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponAppServiceHandler(couponApp, opts...))
+	couponPublic, err := httpcoupon.NewPublic(deps.Coupon, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
+	if err != nil {
+		return nil, err
+	}
+	add(couponv1alpha1connect.NewCouponPublicServiceHandler(couponPublic, opts...))
 	cartApp, err := httpcart.NewApp(deps.Cart, deps.Buyer, deps.Seller, deps.Images)
 	if err != nil {
 		return nil, err

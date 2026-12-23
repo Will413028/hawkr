@@ -7,6 +7,7 @@ import StoryRail, {
 } from "@/features/feed/components/StoryRail";
 import { sortNearbyStories } from "@/features/feed/nearbyStories";
 import { useAuth } from "@/lib/auth/context";
+import { useAppUiStore } from "@/lib/state/app-ui-store";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 export type StoryTabKey = "recommend" | "follow" | "nearby";
@@ -51,7 +52,7 @@ export default function FeedStories({
 	reserveRegion = false,
 }: FeedStoriesProps) {
 	const { status, activeRole } = useAuth();
-	const isBuyer = activeRole === "buyer";
+	const openSwitchToBuyer = useAppUiStore((state) => state.openSwitchToBuyer);
 	const [nearbyItems, setNearbyItems] = React.useState<StoryItem[] | null>(
 		null,
 	);
@@ -68,20 +69,20 @@ export default function FeedStories({
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
 
-	const ensureBuyerSession = (): boolean => {
+	const runAsBuyer = (action: () => void) => {
 		if (status === "unknown") {
 			setEmptyMessage("正在確認登入狀態...");
-			return false;
+			return;
 		}
 		if (status !== "signedIn") {
 			openLoginRequired();
-			return false;
+			return;
 		}
-		if (!isBuyer) {
-			setEmptyMessage("請切換到買家帳號後再使用追蹤與附近商家。");
-			return false;
+		if (activeRole !== "buyer") {
+			openSwitchToBuyer(action);
+			return;
 		}
-		return true;
+		action();
 	};
 
 	const loadNearby = React.useCallback(async () => {
@@ -116,15 +117,16 @@ export default function FeedStories({
 			setEmptyMessage(null);
 			return;
 		}
-		if (!ensureBuyerSession()) return;
-		onTabChange(nextKey);
-		if (nextKey === "follow") {
-			setEmptyMessage(null);
-			return;
-		}
-		if (nextKey === "nearby") {
-			void loadNearby();
-		}
+		runAsBuyer(() => {
+			onTabChange(nextKey);
+			if (nextKey === "follow") {
+				setEmptyMessage(null);
+				return;
+			}
+			if (nextKey === "nearby") {
+				void loadNearby();
+			}
+		});
 	};
 
 	const visibleItems = activeTab === "nearby" ? (nearbyItems ?? items) : items;

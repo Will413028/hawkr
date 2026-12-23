@@ -189,6 +189,7 @@ func (f *fakeStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, e
 
 type rig struct {
 	app    *App
+	public *Public
 	module *fakeModule
 	buyers *fakeBuyers
 	custs  *fakeCustomers
@@ -203,6 +204,10 @@ func newRig(t *testing.T) *rig {
 	}
 	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}}
 	r.app, err = NewApp(r.module, r.buyers, r.custs, r.stores, im, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.public, err = NewPublic(r.module, r.buyers, r.stores, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -602,7 +607,7 @@ func TestBuyerListsKeepStoreScopedRowsWithoutPublicCards(t *testing.T) {
 	storeScoped := campaign()
 	next := &coupon.Cursor{At: now, ID: uuid.UUID{9}}
 	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{storeScoped}, Next: next}
-	claimable, err := r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
+	claimable, err := r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -625,7 +630,7 @@ func TestBuyerListsKeepRowsWhenStoreCardReadFails(t *testing.T) {
 	r.stores.cardsErr = errors.New("seller unavailable")
 	c := campaign()
 	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{c}}
-	claimable, err := r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{}))
+	claimable, err := r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{}))
 	if err != nil || len(claimable.Msg.GetCampaigns()) != 1 || claimable.Msg.GetCampaigns()[0].GetStoreId() != strconv.FormatInt(callerStoreID, 10) || claimable.Msg.GetCampaigns()[0].GetStore() != nil {
 		t.Fatalf("買家可領活動不能因卡片讀取失敗丟列：res=%v err=%v", claimable, err)
 	}
@@ -731,16 +736,16 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	r := newRig(t)
 	next := &coupon.Cursor{At: now, ID: voucherA}
 	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: next}
-	first, err := r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
+	first, err := r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
 		t.Fatalf("err=%v token=%q", err, first.Msg.GetNextPageToken())
 	}
 	store := "11"
-	_, err = r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken(), StoreId: &store}))
+	_, err = r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken(), StoreId: &store}))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("換了 store_id 還用舊 token 要回 invalid_argument：%v", err)
 	}
-	if _, err = r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken()})); err != nil {
+	if _, err = r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken()})); err != nil {
 		t.Fatal(err)
 	}
 	if r.module.claimableIn.After == nil || r.module.claimableIn.After.ID != voucherA {
@@ -834,10 +839,38 @@ func withAccount(next http.Handler) http.Handler {
 	})
 }
 
+func TestGuestsAndAdminsListClaimableAsNobody(t *testing.T) {
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	for name, ctx := range map[string]context.Context{"未登入": context.Background(), "管理員": admin} {
+		r := newRig(t)
+		if _, err := r.public.ListClaimableCampaigns(ctx, connect.NewRequest(&pb.ListClaimableCampaignsRequest{})); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if r.module.claimableIn.BuyerID != 0 {
+			t.Fatalf("%s：BuyerID = %d，要以訪客查詢", name, r.module.claimableIn.BuyerID)
+		}
+	}
+}
+
+func TestClaimablePageTokenDoesNotCrossTheSignedInBoundary(t *testing.T) {
+	r := newRig(t)
+	r.module.claimable = coupon.CampaignPage{Campaigns: []coupon.Campaign{campaign()}, Next: &coupon.Cursor{At: now, ID: voucherA}}
+	for name, pair := range map[string][2]context.Context{"訪客到登入": {context.Background(), signedIn()}, "登入到訪客": {signedIn(), context.Background()}} {
+		first, err := r.public.ListClaimableCampaigns(pair[0], connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 1}))
+		if err != nil || first.Msg.GetNextPageToken() == "" {
+			t.Fatalf("%s：err=%v", name, err)
+		}
+		_, err = r.public.ListClaimableCampaigns(pair[1], connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageToken: first.Msg.GetNextPageToken()}))
+		if codeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("%s：舊 token 要回 invalid_argument：%v", name, err)
+		}
+	}
+}
+
 func TestMalformedIDsAreRejectedNotSwallowed(t *testing.T) {
 	r := newRig(t)
 	bad := "x"
-	_, err := r.app.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{StoreId: &bad}))
+	_, err := r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{StoreId: &bad}))
 	_, fields := reasonAndFields(err)
 	if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"store_id"}) {
 		t.Fatalf("store_id：code=%v fields=%v", codeOf(err), fields)

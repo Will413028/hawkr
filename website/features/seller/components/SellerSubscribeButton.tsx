@@ -5,7 +5,8 @@ import AppIcon from "@/components/shared/AppIcon";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import Button from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/context";
-import { useAuthGate } from "@/lib/auth/useAuthGate";
+import { useBuyerGate } from "@/lib/auth/useBuyerGate";
+import { useFollowAsBuyer } from "@/lib/follow/useFollowAsBuyer";
 import { useSetFollowedSeller } from "@/lib/hooks/useFollowedSellers";
 import { useSellerSubscription } from "@/lib/hooks/useSellerSubscription";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
@@ -44,7 +45,8 @@ export default function SellerSubscribeButton({
 		[],
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
-	const { authGate, authWaiting } = useAuthGate(() => {
+	const followAsBuyer = useFollowAsBuyer();
+	const { buyerGate, authWaiting } = useBuyerGate(() => {
 		setNotice(null);
 		openLoginRequired();
 	});
@@ -55,21 +57,26 @@ export default function SellerSubscribeButton({
 		return () => window.clearTimeout(timer);
 	}, [notice]);
 
-	const runToggle = React.useCallback(async () => {
-		const next = !active;
-		setFollowed(sellerId, next);
-		try {
-			const result = await toggle();
-			setFollowed(sellerId, result);
-		} catch (error) {
-			setFollowed(sellerId, active);
-			if (error instanceof Error && error.name === "UnauthorizedError") {
-				openLoginRequired();
-			} else {
-				setNotice("訂閱暫時無法使用，請稍後再試。");
+	const runToggle = React.useCallback(
+		async (switched: boolean) => {
+			const next = switched || !active;
+			setFollowed(sellerId, next);
+			try {
+				const result = switched
+					? await followAsBuyer(sellerId)
+					: await toggle();
+				setFollowed(sellerId, result);
+			} catch (error) {
+				setFollowed(sellerId, active);
+				if (error instanceof Error && error.name === "UnauthorizedError") {
+					openLoginRequired();
+				} else {
+					setNotice("訂閱暫時無法使用，請稍後再試。");
+				}
 			}
-		}
-	}, [active, setFollowed, openLoginRequired, sellerId, toggle]);
+		},
+		[active, followAsBuyer, setFollowed, openLoginRequired, sellerId, toggle],
+	);
 
 	const handleClick = () => {
 		if (previewMode) return;
@@ -83,13 +90,7 @@ export default function SellerSubscribeButton({
 		lastClickAtRef.current = now;
 		if (pending) return;
 
-		authGate(({ activeRole: resolvedRole }) => {
-			if (resolvedRole !== "buyer") {
-				setNotice("請切換到買家帳號後再訂閱商家。");
-				return;
-			}
-			void runToggle();
-		});
+		buyerGate((switched) => void runToggle(switched));
 	};
 
 	return (

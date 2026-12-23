@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "guest-sees-restricted-campaigns",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if buyerID <= 0 && c.TargetType != model.TargetAll {\n\t\treturn false, nil",
+      "new": "if buyerID <= 0 && c.TargetType != model.TargetAll {\n\t\treturn true, nil",
+      "test": "internal/modules/coupon ^TestListClaimableForGuestsOnlyShowsCampaignsOpenToEveryBuyer$",
+      "why": "未登入時回會員限定與指定對象的活動"
+    },
+    {
+      "id": "seller-still-sent-away-from-public-pages",
+      "stack": "website",
+      "file": "website/components/shared/SellerWorkspaceLock.tsx",
+      "old": "[\"/cart\", \"/orders\", \"/payment\"]",
+      "new": "[\"/cart\", \"/orders\", \"/payment\", \"/sellers\"]",
+      "test": "components/shared/__tests__/seller-workspace-lock.test.ts 不會被導回工作區",
+      "why": "賣家身分仍被導離公開的賣家頁"
+    },
+    {
+      "id": "claim-resumes-every-reload",
+      "stack": "website",
+      "file": "website/components/shared/coupon/useClaimCoupon.ts",
+      "old": "url.searchParams.delete(CLAIM_PARAM);",
+      "new": "url.searchParams.get(CLAIM_PARAM);",
+      "test": "components/shared/coupon/ClaimableCoupons.unit.test.ts resumes the claim once after login",
+      "why": "續做的意圖沒從網址拿掉，重新整理會再領一次"
+    }
+  ]
+}

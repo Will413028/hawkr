@@ -111,7 +111,7 @@
     {
       "id": "malformed-store-id-swallowed",
       "stack": "go",
-      "file": "backend/internal/httpapi/coupon/app.go",
+      "file": "backend/internal/httpapi/coupon/public.go",
       "old": "\t\tif in.StoreID, err = rpc.ParseID(\"store_id\", msg.GetStoreId()); err != nil {\n\t\t\treturn nil, err\n\t\t}",
       "new": "\t\tif in.StoreID, err = rpc.ParseID(\"store_id\", msg.GetStoreId()); err != nil {\n\t\t\tin.StoreID = 0\n\t\t}",
       "test": "internal/httpapi/coupon ^TestMalformedIDsAreRejectedNotSwallowed$",

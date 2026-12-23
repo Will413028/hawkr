@@ -3,8 +3,9 @@
 import * as React from "react";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import Button from "@/components/ui/Button";
-import { useAuthGate } from "@/lib/auth/useAuthGate";
+import { useBuyerGate } from "@/lib/auth/useBuyerGate";
 import { toggleFollow } from "@/lib/follow/repo";
+import { useFollowAsBuyer } from "@/lib/follow/useFollowAsBuyer";
 import {
 	useIsFollowedSeller,
 	useSetFollowedSeller,
@@ -33,7 +34,6 @@ export default function SellerFollowChip({
 		"follow" | "unfollow" | null
 	>(null);
 	const loading = pendingAction !== null;
-	const [roleNotice, setRoleNotice] = React.useState(false);
 	const lastClickAtRef = React.useRef(0);
 	const loginPayload = React.useMemo(
 		() => ({
@@ -44,13 +44,8 @@ export default function SellerFollowChip({
 		[],
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
-	const { authGate, authWaiting } = useAuthGate(openLoginRequired);
-
-	React.useEffect(() => {
-		if (!roleNotice) return;
-		const timer = window.setTimeout(() => setRoleNotice(false), 2800);
-		return () => window.clearTimeout(timer);
-	}, [roleNotice]);
+	const { buyerGate, authWaiting } = useBuyerGate(openLoginRequired);
+	const followAsBuyer = useFollowAsBuyer();
 
 	const active = localActive ?? followedFlag ?? false;
 
@@ -59,19 +54,17 @@ export default function SellerFollowChip({
 		if (now - lastClickAtRef.current < CLICK_THROTTLE_MS) return;
 		lastClickAtRef.current = now;
 
-		authGate(({ activeRole }) => {
-			if (activeRole !== "buyer") {
-				setRoleNotice(true);
-				return;
-			}
+		buyerGate((switched) => {
 			if (loading) return;
-			const previous = active;
+			const previous = switched ? false : active;
 			setPendingAction(previous ? "unfollow" : "follow");
 			setLocalActive(!previous);
 			setFollowed(sellerId, !previous);
 			void (async () => {
 				try {
-					const next = await toggleFollow(sellerId, "seller");
+					const next = switched
+						? await followAsBuyer(sellerId)
+						: await toggleFollow(sellerId, "seller");
 					setLocalActive(next);
 					setFollowed(sellerId, next);
 				} catch {
@@ -102,7 +95,7 @@ export default function SellerFollowChip({
 				aria-pressed={active}
 				data-active={active ? "true" : undefined}
 			>
-				{roleNotice ? "請用買家帳號" : active ? activeLabel : label}
+				{active ? activeLabel : label}
 			</Button>
 			<AuthGateWaitModal open={authWaiting} />
 		</>

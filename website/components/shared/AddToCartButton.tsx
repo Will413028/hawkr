@@ -6,7 +6,7 @@ import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import { emitCartToast } from "@/components/shared/CartSnackbar";
 import Button from "@/components/ui/Button";
 import { trackAddToCart } from "@/lib/analytics/events";
-import { useAuthGate } from "@/lib/auth/useAuthGate";
+import { useBuyerGate } from "@/lib/auth/useBuyerGate";
 import { addToCart, findCartLineInCart } from "@/lib/cart";
 import { flyToCart } from "@/lib/cart/flyToCart";
 import { actionErrorText } from "@/lib/connect/error-text";
@@ -75,7 +75,7 @@ export default function AddToCartButton({
 		[],
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
-	const { authGate, authWaiting } = useAuthGate(openLoginRequired);
+	const { buyerGate, authWaiting } = useBuyerGate(openLoginRequired);
 
 	const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
 		if (stopPropagation) event.stopPropagation();
@@ -83,7 +83,7 @@ export default function AddToCartButton({
 		hadFocusRef.current =
 			typeof document !== "undefined" &&
 			document.activeElement === buttonRef.current;
-		authGate(() => void performAdd());
+		buyerGate(() => void performAdd());
 	};
 
 	const performAdd = async () => {

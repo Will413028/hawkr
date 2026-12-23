@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
@@ -23,6 +24,7 @@ export default function AccountSidebar() {
 
 	const tCommon = useTranslations("common");
 	const tMenu = useTranslations("account.menu");
+	const tRole = useTranslations("roleSwitch");
 	const displayName = identity.nickname || tCommon("memberFallback");
 	const avatar = identity.avatarKey;
 
@@ -100,6 +102,19 @@ export default function AccountSidebar() {
 						})}
 					</div>
 				))}
+				{identity.isSeller ? (
+					<Link href="/seller-center/dashboard" className={baseItemClass}>
+						<span
+							className="inline-flex items-center justify-center w-[22px] h-[22px] shrink-0 text-current transition-colors duration-150"
+							aria-hidden="true"
+						>
+							<AppIcon name="leaf" size={20} />
+						</span>
+						<span className="flex-1 min-w-0 truncate">
+							{tRole("sellerCenter")}
+						</span>
+					</Link>
+				) : null}
 			</nav>
 
 			<div className="relative z-1 mt-auto pt-3 border-t border-t-[rgb(var(--color-ink-700-rgb)/0.1)] dark:border-t-[#f5dea5]/12">

@@ -19,16 +19,6 @@ vi.mock("@/lib/auth/context", () => ({
 		status: "signedIn",
 	}),
 }));
-vi.mock("@/lib/auth/redirect", async (importActual) => {
-	const actual = await importActual<typeof import("@/lib/auth/redirect")>();
-	return {
-		...actual,
-		requiredAccessForPath: (pathname: string) =>
-			pathname === "/account-level-page"
-				? "account"
-				: actual.requiredAccessForPath(pathname),
-	};
-});
 vi.mock("@/lib/auth/storage", () => ({ getActiveRole: () => "seller" }));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => ({ replace: mocks.replace }),
@@ -47,27 +37,28 @@ function visit(pathname: string) {
 	render(React.createElement(SellerWorkspaceLock));
 }
 
-describe("SellerWorkspaceLock 與帳號層級的措施與申覆頁", () => {
+describe("SellerWorkspaceLock", () => {
 	beforeEach(() => mocks.replace.mockReset());
 	afterEach(cleanup);
 
 	it.each([
+		"/",
+		"/market/products",
+		"/products/p1",
+		"/sellers/2601234567",
+		"/account/orders",
+		"/checkout",
 		"/seller/measures",
-		"/seller/measures/m1",
-		"/seller/measures/m1/appeal",
-		"/seller/measures/m1/remediation",
 	])("seller 視角進 %s 不會被導回工作區", (pathname) => {
 		visit(pathname);
 		expect(mocks.replace).not.toHaveBeenCalled();
 	});
 
-	it("seller 視角進存取類別不屬於任何工作區的頁面，不看路徑前綴", () => {
-		visit("/account-level-page");
-		expect(mocks.replace).not.toHaveBeenCalled();
-	});
-
-	it("seller 視角進買家頁面仍被導回工作區", () => {
-		visit("/account/orders");
-		expect(mocks.replace).toHaveBeenCalledWith("/seller-center/dashboard");
-	});
+	it.each(["/cart", "/orders/A1", "/payment/return"])(
+		"seller 視角進沒有 ZoneGate 的買家頁 %s 仍被導回工作區",
+		(pathname) => {
+			visit(pathname);
+			expect(mocks.replace).toHaveBeenCalledWith("/seller-center/dashboard");
+		},
+	);
 });

@@ -6,7 +6,7 @@
 
 - 活動（Campaign）是折抵規則、總量與資格；券（Voucher）是買家持有的一張。領券、指定發放都只是建立一張券；每位買家在同一個活動至多持有一張。
 - 到期從活動的 `end_time` 推導（`Voucher.expired`），不是狀態。
-- 買家與店家共用 `CouponAppService`，身分由方法決定：`ListMyVouchers`、`ListClaimableCampaigns`、`ClaimCoupon` 以呼叫者的買家身分；`CreateCampaign`、`ListCampaigns`、`GetCampaign`、`EndCampaign` 以呼叫者此刻的店，店家不由請求指定。
+- 可領活動在 `CouponPublicService.ListClaimableCampaigns`，未登入也能讀；買家與店家共用 `CouponAppService`，身分由方法決定：`ListMyVouchers`、`ClaimCoupon` 以呼叫者的買家身分（賣家帳號用它的買家身分）；`CreateCampaign`、`ListCampaigns`、`GetCampaign`、`EndCampaign` 以呼叫者此刻的店，店家不由請求指定。
 - 後台可以看到平台與店家的所有活動，但只能建立與發布平台的活動；店家的活動由店家自己管理，後台對它們的動作只有作廢單張券；提前結束與指定發放只能用在平台的活動。後台寫入都留後台動作紀錄（與領域變更同一個 transaction），唯讀方法不留。
 
 ## 2. ID
@@ -24,7 +24,15 @@
 - `ALL` 是所有買家；`DESIGNATED` 是指定名單內的買家。
 - `MEMBER` 只限店家活動：買家在該店至少有一張已完成且未全額退款的訂單（「未收到」已同意視為全額退款）。領券與鎖券都當下向 ordering 查，不存複本，定義在 `backend/docs/modules/ordering/contract.md`。
 
-## 5. 列出持有的券（`ListMyVouchers`）
+## 5. 列出可領活動（`CouponPublicService.ListClaimableCampaigns`）
+
+- 列出現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、發行店家未停權也不在刪除中、呼叫者符合資格、而且還沒有這個活動的券；判定與 `ClaimCoupon` 是同一份。
+- 未登入、管理員與停權帳號視為訪客：只列對象是 `ALL` 的活動。已登入的帳號（含賣家）以它的買家身分判定。
+- `store_id` 有值時只列該店與全平台的活動。`page_size` 預設 20、上限 100，負數回 `INVALID_ARGUMENT`。
+- `page_token` 只能用在同一個 `store_id` 與同一個呼叫者身分（訪客與登入者不互通）。
+- 帶憑證的回應是 `private, no-store`，不帶憑證的是 `public, no-cache`。
+
+## 6. 列出持有的券（`ListMyVouchers`）
 
 - 只列呼叫者（買家）持有的券，新到舊。`statuses` 為空是全部狀態；到期的券仍是 `AVAILABLE`，以 `expired` 呈現。`page_size` 預設 20、上限 100，負數回 `INVALID_ARGUMENT`。
 - 帶 `checkout` 是結帳情境：`statuses` 必須為空或只含 `AVAILABLE`。`checkout.stores` 是各店的訂單金額（商品小計），1 到 100 筆（與結帳的店數上限相同），`store_id` 不重複，幣別一致，每筆大於 0 且各店合計不超過金額上限；違反回 `INVALID_ARGUMENT`，欄位是 `checkout.stores` 或 `checkout.stores[i].store_id`／`.order_amount`。

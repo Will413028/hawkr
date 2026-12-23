@@ -1,11 +1,12 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import * as React from "react";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
 import Button from "@/components/ui/Button";
 import { trackAddToWishlist } from "@/lib/analytics/events";
 import { useAuth } from "@/lib/auth/context";
-import { useAuthGate } from "@/lib/auth/useAuthGate";
+import { useBuyerGate } from "@/lib/auth/useBuyerGate";
 import { toggleFavorite } from "@/lib/favorites/repo";
 import { useIsFavorited, useSetFavorited } from "@/lib/hooks/useFavoriteIds";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
@@ -59,7 +60,8 @@ export default function FavoriteButton({
 		[],
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
-	const { authGate, authWaiting } = useAuthGate(openLoginRequired);
+	const { buyerGate, authWaiting } = useBuyerGate(openLoginRequired);
+	const queryClient = React.useContext(QueryClientContext);
 
 	React.useEffect(() => {
 		setActive(initialFavorited);
@@ -89,10 +91,10 @@ export default function FavoriteButton({
 			return;
 		lastClickAtRef.current = now;
 
-		authGate(() => void performToggle());
+		buyerGate((switched) => void performToggle(switched));
 	};
 
-	const performToggle = async () => {
+	const performToggle = async (switched: boolean) => {
 		if (inFlightRef.current) return;
 		inFlightRef.current = true;
 		const previous = active;
@@ -110,6 +112,9 @@ export default function FavoriteButton({
 				trackAddToWishlist({ productId, productName });
 			}
 			if (serverNext !== nextActive) bumpCount((serverNext ? 1 : -1) - delta);
+			if (switched) {
+				await queryClient?.invalidateQueries({ queryKey: ["buyer"] });
+			}
 		} catch (error) {
 			setActive(previous);
 			setFavorited(productId, previous);

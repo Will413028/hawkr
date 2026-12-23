@@ -584,6 +584,7 @@
 	},
 	"sellerCenter": {
 		"coupons": {
+			"claimHint": "See the latest offers in the <link>coupon center</link>, claim one, then apply it in your cart.",
 			"campaignLimitAnswer": "Each store can have up to 5 active coupons at a time. Expired or withdrawn coupons free up their slots automatically. Once you reach the limit you cannot create new coupons; withdraw one you no longer need first.",
 			"subtitle": "Create campaign coupons to bring buyers back. {count} in total.",
 			"revokeConfirm": "Revoke this coupon? Vouchers that buyers haven't used will be voided immediately.",
@@ -1557,5 +1558,48 @@
 		"limit": "Up to {max} photos",
 		"failed": "Upload failed. Try again.",
 		"alt": "Uploaded photo {index}"
+	},
+	"coupons": {
+		"claimHint": "See the latest offers in the <link>coupon center</link>, claim one, then apply it in your cart.",
+		"storefrontHeading": "Coupons to claim",
+		"cashOff": "{amount} off",
+		"cashFallback": "Money off",
+		"percentOff": "{percent}% off",
+		"percentFallback": "Discount",
+		"cashType": "Cash coupon",
+		"percentType": "Percentage coupon",
+		"maxDiscount": "Up to {amount} off",
+		"threshold": "Min. spend {amount}",
+		"memberOnly": "Members only",
+		"until": "Until {date}",
+		"validUntil": "Valid until {date}",
+		"platform": "All stores",
+		"claim": "Claim",
+		"claiming": "Claiming…",
+		"claimed": "Claimed",
+		"claimedMessage": "Saved to My coupons. You can use it at checkout.",
+		"claimFailed": "{name}: {reason}",
+		"viewAll": "View all",
+		"allTitle": "Coupons you can claim",
+		"claimableTab": "Claimable",
+		"loading": "Loading…",
+		"claimableEmptyTitle": "No coupons to claim right now",
+		"claimableEmptyHint": "New coupons from stores will appear here.",
+		"claimableFailed": "Couldn't load the coupons you can claim",
+		"retry": "Reload",
+		"emptyTitle": "No coupons in this category",
+		"emptyHint": "Claim coupons from the Claimable tab, a seller page or a product page.",
+		"loginTitle": "Sign in to claim coupons",
+		"loginDescription": "After signing in you'll come back to this page and the coupon will be claimed.",
+		"loginAction": "Sign in / Sign up"
+	},
+	"roleSwitch": {
+		"title": "Switch to your buyer account",
+		"description": "You're using your seller account. This action needs your buyer account, and it will continue after you switch.",
+		"confirm": "Switch and continue",
+		"cancel": "Cancel",
+		"switchToBuyer": "Switch to buyer account",
+		"goShopping": "Go shopping",
+		"sellerCenter": "Seller center"
 	}
 }

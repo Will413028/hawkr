@@ -15,7 +15,7 @@ import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
 import type { DetailSku } from "@/features/product/detailView";
 import { useAuth } from "@/lib/auth/context";
-import { useAuthGate } from "@/lib/auth/useAuthGate";
+import { useBuyerGate } from "@/lib/auth/useBuyerGate";
 import { addToCart } from "@/lib/cart";
 import { ProductAvailability } from "@/lib/catalog/public";
 import { actionErrorText } from "@/lib/connect/error-text";
@@ -46,6 +46,8 @@ interface ProductPurchaseBoxProps {
 
 	previewMode?: boolean;
 
+	couponSlot?: React.ReactNode;
+
 	similarHref?: string;
 }
 
@@ -69,6 +71,7 @@ export default function ProductPurchaseBox({
 
 	previewMode = false,
 	similarHref,
+	couponSlot,
 }: ProductPurchaseBoxProps) {
 	const ut = useUiText();
 	const t = useTranslations("product.detail");
@@ -87,7 +90,7 @@ export default function ProductPurchaseBox({
 		[],
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
-	const { authGate, authWaiting } = useAuthGate(openLoginRequired);
+	const { buyerGate, authWaiting } = useBuyerGate(openLoginRequired);
 
 	React.useEffect(() => {
 		if (!skus.length) return;
@@ -155,7 +158,7 @@ export default function ProductPurchaseBox({
 
 	const handleRestockNotify = () => {
 		if (restockPendingRef.current) return;
-		authGate(() => void runRestockNotify());
+		buyerGate(() => void runRestockNotify());
 	};
 
 	const runRestockNotify = async () => {
@@ -201,7 +204,7 @@ export default function ProductPurchaseBox({
 
 	const handleBuyNow = () => {
 		if (buyingNow) return;
-		authGate(() => void runBuyNow());
+		buyerGate(() => void runBuyNow());
 	};
 
 	const runBuyNow = async () => {
@@ -271,6 +274,8 @@ export default function ProductPurchaseBox({
 					</div>
 				)}
 			</div>
+
+			{couponSlot}
 
 			<section className="flex flex-col gap-3">
 				<header className="flex items-baseline gap-3.5">

@@ -22,6 +22,8 @@ export const GET_STORE_REVIEW_STATS_PATH =
 	"/hawkr.review.v1alpha1.ReviewPublicService/GetStoreReviewStats";
 export const LIST_STORE_REVIEWS_PATH =
 	"/hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews";
+export const LIST_CLAIMABLE_CAMPAIGNS_PATH =
+	"/hawkr.coupon.v1alpha1.CouponPublicService/ListClaimableCampaigns";
 export const STORE_REVIEW_COUNT = 200;
 
 export const SESSION_VALUE_PREFIX = "e2e-session-";
@@ -140,6 +142,12 @@ export function createFakeSessionUpstream(): http.Server {
 			res
 				.writeHead(200, { "content-type": "application/json" })
 				.end(JSON.stringify({ reviews: [], nextPageToken: "" }));
+			return;
+		}
+		if (url.pathname.endsWith(LIST_CLAIMABLE_CAMPAIGNS_PATH)) {
+			res
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ campaigns: [], nextPageToken: "" }));
 			return;
 		}
 		if (url.pathname.endsWith(GET_STORE_PATH)) {

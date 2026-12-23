@@ -4,6 +4,7 @@ package characterization
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -20,6 +21,41 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		err = d.AdminPublish(ctx, ch.Anonymous, d.Unknown())
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
+	}},
+	{Name: "guests see only campaigns open to every buyer and cannot claim them", Run: func(ctx context.Context, t ch.T, d Driver) {
+		sellerReady(ctx, t, d)
+		open := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
+		member := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetMember))))
+		var seen []string
+		for token := ""; ; {
+			ids, next, err := d.Claimable(ctx, ch.Anonymous, 100, token)
+			if err != nil {
+				t.Fatalf("未登入讀可領活動：%v", err)
+			}
+			seen = append(seen, ids...)
+			if token = next; token == "" {
+				break
+			}
+		}
+		if !slices.Contains(seen, open.ID) || slices.Contains(seen, member.ID) {
+			t.Fatalf("未登入只列對所有人開放的活動：open=%s member=%s seen=%v", open.ID, member.ID, seen)
+		}
+		_, err := d.Claim(ctx, ch.Anonymous, open.ID)
+		ch.WantKind(t, err, ch.ErrUnauthenticated)
+	}},
+	{Name: "claimable page tokens do not cross the signed-in boundary", Run: func(ctx context.Context, t ch.T, d Driver) {
+		sellerReady(ctx, t, d)
+		for range 2 {
+			ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
+		}
+		for _, pair := range [][2]ch.Caller{{ch.Anonymous, ch.Buyer}, {ch.Buyer, ch.Anonymous}} {
+			_, next, err := d.Claimable(ctx, pair[0], 1, "")
+			if err != nil || next == "" {
+				t.Fatalf("第一頁：err=%v next=%q", err, next)
+			}
+			_, _, err = d.Claimable(ctx, pair[1], 1, next)
+			ch.WantKind(t, err, ch.ErrInvalid)
+		}
 	}},
 	{Name: "my coupons list decodes used records", Run: func(ctx context.Context, t ch.T, d Driver) {
 		for _, status := range []string{"", "USED"} {

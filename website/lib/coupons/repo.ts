@@ -1,11 +1,12 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	type Campaign,
+	TargetType,
 	type Voucher,
 	VoucherStatus,
 } from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
 import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
-import { couponAppClient } from "../connect/coupon";
+import { couponAppClient, couponPublicClient } from "../connect/coupon";
 import { imageUri } from "../media/image";
 import {
 	minorNumber,
@@ -37,6 +38,10 @@ export interface CouponItem {
 	applicableStoreId?: string;
 	claimRequired?: boolean;
 	claimed?: boolean;
+	cashMoney?: MoneyValue;
+	maxDiscountMoney?: MoneyValue;
+	thresholdMoney?: MoneyValue;
+	memberOnly?: boolean;
 }
 
 export interface MyCouponItem extends CouponItem {
@@ -95,6 +100,16 @@ function campaignToCoupon(campaign: Campaign): CouponItem {
 		applicableStoreId: campaign.storeId || undefined,
 		claimRequired: true,
 		claimed: false,
+		cashMoney:
+			campaign.discount.case === "cash"
+				? campaign.discount.value.amount
+				: undefined,
+		maxDiscountMoney:
+			campaign.discount.case === "percent"
+				? campaign.discount.value.maxAmount
+				: undefined,
+		thresholdMoney: campaign.thresholdAmount,
+		memberOnly: campaign.targetType === TargetType.MEMBER,
 	};
 }
 
@@ -259,14 +274,21 @@ export async function fetchClaimableCampaigns({
 	pageSize?: number;
 	storeId?: string;
 } = {}): Promise<CouponItem[]> {
-	const response = await couponAppClient().listClaimableCampaigns({
+	const response = await couponPublicClient().listClaimableCampaigns({
 		pageSize: pageSizeOf(pageSize, 20),
 		storeId,
 	});
 	return response.campaigns.map(campaignToCoupon);
 }
 
+export async function claimCouponVoucher(
+	campaignId: string,
+): Promise<MyCouponItem | undefined> {
+	const response = await couponAppClient().claimCoupon({ campaignId });
+	return response.voucher ? voucherToCoupon(response.voucher) : undefined;
+}
+
 export async function claimCoupon(campaignId: string): Promise<boolean> {
-	await couponAppClient().claimCoupon({ campaignId });
+	await claimCouponVoucher(campaignId);
 	return true;
 }

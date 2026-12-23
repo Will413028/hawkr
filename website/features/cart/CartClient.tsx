@@ -815,7 +815,8 @@ export default function CartClient() {
 							) : cartCoupons.coupons.length === 0 ? (
 								<p className="cart-page__summary-foot">
 									目前沒有可用優惠券，去{" "}
-									<Link href="/account/coupons">領券中心</Link> 看看
+									<Link href="/account/coupons?tab=claimable">領券中心</Link>{" "}
+									看看
 								</p>
 							) : (
 								<button

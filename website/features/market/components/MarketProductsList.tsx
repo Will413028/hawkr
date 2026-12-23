@@ -27,6 +27,7 @@ import {
 	takeMarketListSnapshot,
 } from "@/lib/market/listSnapshot";
 import type { MarketProductItem } from "@/lib/market/types";
+import { useAppUiStore } from "@/lib/state/app-ui-store";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 export type { MarketProductItem } from "@/lib/market/types";
@@ -268,6 +269,8 @@ export default function MarketProductsList({
 		[t],
 	);
 	const openLoginRequired = useLoginRequiredOverlay(loginPayload);
+	const tRole = useTranslations("roleSwitch");
+	const openSwitchToBuyer = useAppUiStore((state) => state.openSwitchToBuyer);
 	const followPending =
 		isFollowMode && (followGate === "checking" || initialLoading);
 	const followBlocked =
@@ -398,6 +401,14 @@ export default function MarketProductsList({
 							onClick={() => openLoginRequired()}
 						>
 							{t("guestAction")}
+						</Button>
+					) : followGate === "switchRole" ? (
+						<Button
+							variant="solid"
+							color="primary"
+							onClick={() => openSwitchToBuyer(() => {})}
+						>
+							{tRole("switchToBuyer")}
 						</Button>
 					) : failed ? (
 						<Button variant="bordered" onClick={() => void retry()}>

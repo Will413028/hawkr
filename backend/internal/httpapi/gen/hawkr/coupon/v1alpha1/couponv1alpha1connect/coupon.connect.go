@@ -21,6 +21,8 @@ import (
 const _ = connect.IsAtLeastVersion1_13_0
 
 const (
+	// CouponPublicServiceName is the fully-qualified name of the CouponPublicService service.
+	CouponPublicServiceName = "hawkr.coupon.v1alpha1.CouponPublicService"
 	// CouponAppServiceName is the fully-qualified name of the CouponAppService service.
 	CouponAppServiceName = "hawkr.coupon.v1alpha1.CouponAppService"
 )
@@ -33,12 +35,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// CouponPublicServiceListClaimableCampaignsProcedure is the fully-qualified name of the
+	// CouponPublicService's ListClaimableCampaigns RPC.
+	CouponPublicServiceListClaimableCampaignsProcedure = "/hawkr.coupon.v1alpha1.CouponPublicService/ListClaimableCampaigns"
 	// CouponAppServiceListMyVouchersProcedure is the fully-qualified name of the CouponAppService's
 	// ListMyVouchers RPC.
 	CouponAppServiceListMyVouchersProcedure = "/hawkr.coupon.v1alpha1.CouponAppService/ListMyVouchers"
-	// CouponAppServiceListClaimableCampaignsProcedure is the fully-qualified name of the
-	// CouponAppService's ListClaimableCampaigns RPC.
-	CouponAppServiceListClaimableCampaignsProcedure = "/hawkr.coupon.v1alpha1.CouponAppService/ListClaimableCampaigns"
 	// CouponAppServiceClaimCouponProcedure is the fully-qualified name of the CouponAppService's
 	// ClaimCoupon RPC.
 	CouponAppServiceClaimCouponProcedure = "/hawkr.coupon.v1alpha1.CouponAppService/ClaimCoupon"
@@ -56,12 +58,82 @@ const (
 	CouponAppServiceEndCampaignProcedure = "/hawkr.coupon.v1alpha1.CouponAppService/EndCampaign"
 )
 
+// CouponPublicServiceClient is a client for the hawkr.coupon.v1alpha1.CouponPublicService service.
+type CouponPublicServiceClient interface {
+	ListClaimableCampaigns(context.Context, *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error)
+}
+
+// NewCouponPublicServiceClient constructs a client for the
+// hawkr.coupon.v1alpha1.CouponPublicService service. By default, it uses the Connect protocol with
+// the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To use
+// the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewCouponPublicServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) CouponPublicServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	couponPublicServiceMethods := v1alpha1.File_hawkr_coupon_v1alpha1_coupon_proto.Services().ByName("CouponPublicService").Methods()
+	return &couponPublicServiceClient{
+		listClaimableCampaigns: connect.NewClient[v1alpha1.ListClaimableCampaignsRequest, v1alpha1.ListClaimableCampaignsResponse](
+			httpClient,
+			baseURL+CouponPublicServiceListClaimableCampaignsProcedure,
+			connect.WithSchema(couponPublicServiceMethods.ByName("ListClaimableCampaigns")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// couponPublicServiceClient implements CouponPublicServiceClient.
+type couponPublicServiceClient struct {
+	listClaimableCampaigns *connect.Client[v1alpha1.ListClaimableCampaignsRequest, v1alpha1.ListClaimableCampaignsResponse]
+}
+
+// ListClaimableCampaigns calls hawkr.coupon.v1alpha1.CouponPublicService.ListClaimableCampaigns.
+func (c *couponPublicServiceClient) ListClaimableCampaigns(ctx context.Context, req *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error) {
+	return c.listClaimableCampaigns.CallUnary(ctx, req)
+}
+
+// CouponPublicServiceHandler is an implementation of the hawkr.coupon.v1alpha1.CouponPublicService
+// service.
+type CouponPublicServiceHandler interface {
+	ListClaimableCampaigns(context.Context, *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error)
+}
+
+// NewCouponPublicServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewCouponPublicServiceHandler(svc CouponPublicServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	couponPublicServiceMethods := v1alpha1.File_hawkr_coupon_v1alpha1_coupon_proto.Services().ByName("CouponPublicService").Methods()
+	couponPublicServiceListClaimableCampaignsHandler := connect.NewUnaryHandler(
+		CouponPublicServiceListClaimableCampaignsProcedure,
+		svc.ListClaimableCampaigns,
+		connect.WithSchema(couponPublicServiceMethods.ByName("ListClaimableCampaigns")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/hawkr.coupon.v1alpha1.CouponPublicService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case CouponPublicServiceListClaimableCampaignsProcedure:
+			couponPublicServiceListClaimableCampaignsHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedCouponPublicServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedCouponPublicServiceHandler struct{}
+
+func (UnimplementedCouponPublicServiceHandler) ListClaimableCampaigns(context.Context, *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.v1alpha1.CouponPublicService.ListClaimableCampaigns is not implemented"))
+}
+
 // CouponAppServiceClient is a client for the hawkr.coupon.v1alpha1.CouponAppService service.
 type CouponAppServiceClient interface {
 	ListMyVouchers(context.Context, *connect.Request[v1alpha1.ListMyVouchersRequest]) (*connect.Response[v1alpha1.ListMyVouchersResponse], error)
-	// ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
-	// store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
-	ListClaimableCampaigns(context.Context, *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error)
 	// ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；活動店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC；不是進行中、不在時間窗、發行店家停權、
 	// 不符合資格回 failed_precondition（reason 見 ErrorReason 的 COUPON_*）；領完了回 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED；
 	// 曾經領過但券已被作廢回 failed_precondition。
@@ -94,13 +166,6 @@ func NewCouponAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+CouponAppServiceListMyVouchersProcedure,
 			connect.WithSchema(couponAppServiceMethods.ByName("ListMyVouchers")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		listClaimableCampaigns: connect.NewClient[v1alpha1.ListClaimableCampaignsRequest, v1alpha1.ListClaimableCampaignsResponse](
-			httpClient,
-			baseURL+CouponAppServiceListClaimableCampaignsProcedure,
-			connect.WithSchema(couponAppServiceMethods.ByName("ListClaimableCampaigns")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -143,23 +208,17 @@ func NewCouponAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // couponAppServiceClient implements CouponAppServiceClient.
 type couponAppServiceClient struct {
-	listMyVouchers         *connect.Client[v1alpha1.ListMyVouchersRequest, v1alpha1.ListMyVouchersResponse]
-	listClaimableCampaigns *connect.Client[v1alpha1.ListClaimableCampaignsRequest, v1alpha1.ListClaimableCampaignsResponse]
-	claimCoupon            *connect.Client[v1alpha1.ClaimCouponRequest, v1alpha1.ClaimCouponResponse]
-	createCampaign         *connect.Client[v1alpha1.CreateCampaignRequest, v1alpha1.CreateCampaignResponse]
-	listCampaigns          *connect.Client[v1alpha1.ListCampaignsRequest, v1alpha1.ListCampaignsResponse]
-	getCampaign            *connect.Client[v1alpha1.GetCampaignRequest, v1alpha1.GetCampaignResponse]
-	endCampaign            *connect.Client[v1alpha1.EndCampaignRequest, v1alpha1.EndCampaignResponse]
+	listMyVouchers *connect.Client[v1alpha1.ListMyVouchersRequest, v1alpha1.ListMyVouchersResponse]
+	claimCoupon    *connect.Client[v1alpha1.ClaimCouponRequest, v1alpha1.ClaimCouponResponse]
+	createCampaign *connect.Client[v1alpha1.CreateCampaignRequest, v1alpha1.CreateCampaignResponse]
+	listCampaigns  *connect.Client[v1alpha1.ListCampaignsRequest, v1alpha1.ListCampaignsResponse]
+	getCampaign    *connect.Client[v1alpha1.GetCampaignRequest, v1alpha1.GetCampaignResponse]
+	endCampaign    *connect.Client[v1alpha1.EndCampaignRequest, v1alpha1.EndCampaignResponse]
 }
 
 // ListMyVouchers calls hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers.
 func (c *couponAppServiceClient) ListMyVouchers(ctx context.Context, req *connect.Request[v1alpha1.ListMyVouchersRequest]) (*connect.Response[v1alpha1.ListMyVouchersResponse], error) {
 	return c.listMyVouchers.CallUnary(ctx, req)
-}
-
-// ListClaimableCampaigns calls hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns.
-func (c *couponAppServiceClient) ListClaimableCampaigns(ctx context.Context, req *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error) {
-	return c.listClaimableCampaigns.CallUnary(ctx, req)
 }
 
 // ClaimCoupon calls hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon.
@@ -191,9 +250,6 @@ func (c *couponAppServiceClient) EndCampaign(ctx context.Context, req *connect.R
 // service.
 type CouponAppServiceHandler interface {
 	ListMyVouchers(context.Context, *connect.Request[v1alpha1.ListMyVouchersRequest]) (*connect.Response[v1alpha1.ListMyVouchersResponse], error)
-	// ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
-	// store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
-	ListClaimableCampaigns(context.Context, *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error)
 	// ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；活動店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC；不是進行中、不在時間窗、發行店家停權、
 	// 不符合資格回 failed_precondition（reason 見 ErrorReason 的 COUPON_*）；領完了回 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED；
 	// 曾經領過但券已被作廢回 failed_precondition。
@@ -222,13 +278,6 @@ func NewCouponAppServiceHandler(svc CouponAppServiceHandler, opts ...connect.Han
 		CouponAppServiceListMyVouchersProcedure,
 		svc.ListMyVouchers,
 		connect.WithSchema(couponAppServiceMethods.ByName("ListMyVouchers")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	couponAppServiceListClaimableCampaignsHandler := connect.NewUnaryHandler(
-		CouponAppServiceListClaimableCampaignsProcedure,
-		svc.ListClaimableCampaigns,
-		connect.WithSchema(couponAppServiceMethods.ByName("ListClaimableCampaigns")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -270,8 +319,6 @@ func NewCouponAppServiceHandler(svc CouponAppServiceHandler, opts ...connect.Han
 		switch r.URL.Path {
 		case CouponAppServiceListMyVouchersProcedure:
 			couponAppServiceListMyVouchersHandler.ServeHTTP(w, r)
-		case CouponAppServiceListClaimableCampaignsProcedure:
-			couponAppServiceListClaimableCampaignsHandler.ServeHTTP(w, r)
 		case CouponAppServiceClaimCouponProcedure:
 			couponAppServiceClaimCouponHandler.ServeHTTP(w, r)
 		case CouponAppServiceCreateCampaignProcedure:
@@ -293,10 +340,6 @@ type UnimplementedCouponAppServiceHandler struct{}
 
 func (UnimplementedCouponAppServiceHandler) ListMyVouchers(context.Context, *connect.Request[v1alpha1.ListMyVouchersRequest]) (*connect.Response[v1alpha1.ListMyVouchersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers is not implemented"))
-}
-
-func (UnimplementedCouponAppServiceHandler) ListClaimableCampaigns(context.Context, *connect.Request[v1alpha1.ListClaimableCampaignsRequest]) (*connect.Response[v1alpha1.ListClaimableCampaignsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns is not implemented"))
 }
 
 func (UnimplementedCouponAppServiceHandler) ClaimCoupon(context.Context, *connect.Request[v1alpha1.ClaimCouponRequest]) (*connect.Response[v1alpha1.ClaimCouponResponse], error) {

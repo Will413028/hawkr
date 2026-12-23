@@ -197,7 +197,7 @@ var customerEffects = map[string]Effect{
 	"/hawkr.ordering.v1alpha1.OrderingAppService/RejectNotReceivedReport":      EffectWrite,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/RefundSellerOrder":            EffectWrite,
 	"/hawkr.coupon.v1alpha1.CouponAppService/ListMyVouchers":                   EffectRead,
-	"/hawkr.coupon.v1alpha1.CouponAppService/ListClaimableCampaigns":           EffectRead,
+	"/hawkr.coupon.v1alpha1.CouponPublicService/ListClaimableCampaigns":        EffectRead,
 	"/hawkr.coupon.v1alpha1.CouponAppService/ClaimCoupon":                      EffectWrite,
 	"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign":                   EffectWrite,
 	"/hawkr.coupon.v1alpha1.CouponAppService/ListCampaigns":                    EffectRead,

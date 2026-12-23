@@ -28,9 +28,8 @@ var declarations = map[string]declaration{
 	couponv1alpha1connect.CouponAppServiceGetCampaignProcedure:    requires(seller.CapContentContract),
 	couponv1alpha1connect.CouponAppServiceEndCampaignProcedure:    requires(seller.CapContentContract),
 
-	couponv1alpha1connect.CouponAppServiceListMyVouchersProcedure:         exempt(buyerOnlyReason),
-	couponv1alpha1connect.CouponAppServiceListClaimableCampaignsProcedure: exempt(buyerOnlyReason),
-	couponv1alpha1connect.CouponAppServiceClaimCouponProcedure:            exempt(buyerOnlyReason),
+	couponv1alpha1connect.CouponAppServiceListMyVouchersProcedure: exempt(buyerOnlyReason),
+	couponv1alpha1connect.CouponAppServiceClaimCouponProcedure:    exempt(buyerOnlyReason),
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {

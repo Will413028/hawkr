@@ -6,6 +6,7 @@ import {
 	COMPACT_BACK_CONTROL_CLASSNAME,
 	CompactBackIcon,
 } from "@/components/shared/CompactBackControl";
+import ClaimableCoupons from "@/components/shared/coupon/ClaimableCoupons";
 import ReportMenu from "@/features/report/ReportMenu";
 import SellerChatButton from "@/features/seller/components/SellerChatButton";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
@@ -259,6 +260,10 @@ export default function SellerProfileV2({
 			</div>
 
 			{description && <SellerProfileDescription description={description} />}
+
+			{!previewMode && storeId ? (
+				<ClaimableCoupons storeId={storeId} layout="storefront" />
+			) : null}
 
 			<SellerProfileTabs sellerId={sellerId} basePath={tabBasePath} />
 		</header>

@@ -10,14 +10,19 @@ export interface LoginRequiredOverlayPayload {
 	actionLabel?: string;
 }
 
-type AppOverlay = {
-	name: "login-required";
-	payload?: LoginRequiredOverlayPayload;
-} | null;
+export interface SwitchToBuyerOverlayPayload {
+	onConfirm: () => void;
+}
+
+type AppOverlay =
+	| { name: "login-required"; payload?: LoginRequiredOverlayPayload }
+	| { name: "switch-to-buyer"; payload: SwitchToBuyerOverlayPayload }
+	| null;
 
 type AppUiState = {
 	overlay: AppOverlay;
 	openLoginRequired: (payload?: LoginRequiredOverlayPayload) => void;
+	openSwitchToBuyer: (onConfirm: () => void) => void;
 	closeOverlay: () => void;
 };
 
@@ -30,6 +35,12 @@ export const useAppUiStore = create<AppUiState>()(
 					{ overlay: { name: "login-required", payload } },
 					false,
 					"app-ui/openLoginRequired",
+				),
+			openSwitchToBuyer: (onConfirm) =>
+				set(
+					{ overlay: { name: "switch-to-buyer", payload: { onConfirm } } },
+					false,
+					"app-ui/openSwitchToBuyer",
 				),
 			closeOverlay: () => set({ overlay: null }, false, "app-ui/closeOverlay"),
 		}),

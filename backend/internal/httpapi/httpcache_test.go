@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -91,6 +92,12 @@ func TestCachePolicyCredential(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestClaimableCampaignsAreNotSharedCachedWithCredentials(t *testing.T) {
+	if !isViewerDependent(couponv1alpha1connect.CouponPublicServiceListClaimableCampaignsProcedure) {
+		t.Fatal("可領活動依登入身分而不同，帶憑證的回應不能進共享快取")
 	}
 }
 

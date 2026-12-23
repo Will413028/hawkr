@@ -8,15 +8,15 @@ import "google/type/money.proto";
 import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/common/v1alpha1/store_card.proto";
 
+service CouponPublicService {
+  rpc ListClaimableCampaigns(ListClaimableCampaignsRequest) returns (ListClaimableCampaignsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
 // CouponAppService 是登入帳號的優惠券。
 service CouponAppService {
   rpc ListMyVouchers(ListMyVouchersRequest) returns (ListMyVouchersResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-
-  // ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
-  // store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
-  rpc ListClaimableCampaigns(ListClaimableCampaignsRequest) returns (ListClaimableCampaignsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 

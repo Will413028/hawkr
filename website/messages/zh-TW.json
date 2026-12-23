@@ -584,6 +584,7 @@
 	},
 	"sellerCenter": {
 		"coupons": {
+			"claimHint": "可到<link>領券中心</link>查看最新優惠，領取後再回購物車套用。",
 			"campaignLimitAnswer": "每間店鋪最多同時擁有 5 種「有效中」的優惠券。已過期或已收回的會自動釋出名額；達到上限時將無法建立新券，可先收回不需要的券再建立。",
 			"subtitle": "建立活動券吸引回購。共 {count} 張",
 			"revokeConfirm": "確定要收回這張優惠券？收回後，買家尚未使用的券會立即作廢。",
@@ -1557,5 +1558,48 @@
 		"limit": "最多 {max} 張照片",
 		"failed": "上傳失敗，請再試一次",
 		"alt": "已上傳照片 {index}"
+	},
+	"coupons": {
+		"claimHint": "可到<link>領券中心</link>查看最新優惠，領取後再回購物車套用。",
+		"storefrontHeading": "可領取的優惠券",
+		"cashOff": "折 {amount}",
+		"cashFallback": "現金折抵",
+		"percentOff": "{fold} 折",
+		"percentFallback": "折扣",
+		"cashType": "現金折價券",
+		"percentType": "優惠折扣券",
+		"maxDiscount": "最多折 {amount}",
+		"threshold": "滿 {amount} 可用",
+		"memberOnly": "會員限定",
+		"until": "{date} 前",
+		"validUntil": "有效期限 {date}",
+		"platform": "全平台券",
+		"claim": "領取",
+		"claiming": "領取中…",
+		"claimed": "已領取",
+		"claimedMessage": "已存到我的優惠券，結帳時可選用",
+		"claimFailed": "{name}：{reason}",
+		"viewAll": "查看全部",
+		"allTitle": "可領取的優惠券",
+		"claimableTab": "可領取",
+		"loading": "載入中…",
+		"claimableEmptyTitle": "目前沒有可領取的優惠券",
+		"claimableEmptyHint": "店家發出新的優惠券後會出現在這裡。",
+		"claimableFailed": "可領取的優惠券載入失敗",
+		"retry": "重新載入",
+		"emptyTitle": "這個分類沒有優惠券",
+		"emptyHint": "可以到「可領取」分頁，或在賣家頁、商品頁領取優惠券。",
+		"loginTitle": "登入後即可領取優惠券",
+		"loginDescription": "登入後會回到這一頁並完成領取。",
+		"loginAction": "登入 / 註冊"
+	},
+	"roleSwitch": {
+		"title": "切換到買家身分",
+		"description": "你目前是賣家身分，這個動作需要用買家身分進行。切換後會繼續完成。",
+		"confirm": "切換並繼續",
+		"cancel": "取消",
+		"switchToBuyer": "切換到買家身分",
+		"goShopping": "前往賣場購物",
+		"sellerCenter": "賣家中心"
 	}
 }

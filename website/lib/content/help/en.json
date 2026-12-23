@@ -59,7 +59,7 @@
 					},
 					"dual-role": {
 						"q": "Can I be both a buyer and a seller?",
-						"a": "Yes. One account covers both. After you open a store, going to Seller Center switches you to the seller side, and opening My account switches you back. Notification settings are kept separately for each."
+						"a": "Yes. One account covers both. To shop as a buyer, choose Go shopping in the seller account menu. If you add to cart, buy, claim a coupon, save or follow on a public page while using your seller account, you're asked whether to switch to your buyer account and continue. To return, choose Seller center in the account menu. Notification settings are kept separately for each."
 					}
 				}
 			},
@@ -154,9 +154,18 @@
 			"buyer-coupon": {
 				"name": "Coupons and favorites",
 				"items": {
+					"claim-coupon": {
+						"q": "How do I claim a coupon?",
+						"a": "Choose Claim on a seller page, a product page or the Claimable tab of My coupons. If you aren't signed in, you'll be asked to sign in first, then returned to the page and the coupon is claimed.",
+						"steps": {
+							"find": "Open a seller page, a product page, or My coupons in the account menu and switch to the Claimable tab.",
+							"claim": "Choose Claim on the coupon you want. It then shows Claimed; each coupon can be claimed once per person.",
+							"use": "At checkout, pick it from the coupon list in your cart."
+						}
+					},
 					"my-coupons": {
 						"q": "Where are my coupons?",
-						"a": "My coupons in the account menu lists the coupons you can use, have used and have let expire."
+						"a": "My coupons in the account menu lists the coupons you can use, have used and have let expire. The Claimable tab lists the coupons you can claim now."
 					},
 					"member-card": {
 						"q": "What is a member card?",
@@ -483,6 +492,7 @@
 						"title": "Seller Center menu",
 						"summary": "Seller Center features are in the side menu, grouped into Operations, Marketing and Finance and settings.",
 						"notes": {
+							"accountMenu": "Account menu: Go shopping, at the bottom of the side menu and in the account menu at the top right, switches to your buyer account and opens the home page.",
 							"operations": "Operations: Overview, Notification center, Store preview, Orders, Buyer requests, Products and Inventory.",
 							"marketing": "Marketing: Posts, Coupons, Customers and Messages.",
 							"finance": "Finance and settings: Wallet and verification, Enforcement and appeals, Platform inquiries, Blocked buyers and the delegation log. Store settings sits below.",

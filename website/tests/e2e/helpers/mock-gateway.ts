@@ -64,6 +64,12 @@ export function couponMethod(method: string): RegExp {
 	);
 }
 
+export function couponPublicMethod(method: string): RegExp {
+	return new RegExp(
+		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponPublicService/${method}(?:\\?|$)`,
+	);
+}
+
 export function catalogPublicMethod(method: string): RegExp {
 	return new RegExp(
 		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.CatalogPublicService/${method}(?:\\?|$)`,
@@ -1072,10 +1078,7 @@ export async function mockCouponDefaults(
 ): Promise<void> {
 	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> =
 		role === "buyer"
-			? [
-					["ListMyVouchers", { vouchers: [], nextPageToken: "" }],
-					["ListClaimableCampaigns", { campaigns: [], nextPageToken: "" }],
-				]
+			? [["ListMyVouchers", { vouchers: [], nextPageToken: "" }]]
 			: [
 					[
 						"ListCampaigns",
@@ -1450,6 +1453,9 @@ export async function setupGatewayMocks(
 	for (const role of new Set(identity.roles)) {
 		await mockCouponDefaults(page, role);
 	}
+	await page.route(couponPublicMethod("ListClaimableCampaigns"), (route) => {
+		void fulfillConnect(route, { campaigns: [], nextPageToken: "" });
+	});
 	if (identity.roles.includes("seller")) await mockShippingOptionDefaults(page);
 
 	await mockMyMeasures(page, opts.measures ?? []);

@@ -9,16 +9,37 @@ import Connect
 import Foundation
 import SwiftProtobuf
 
+public protocol Hawkr_Coupon_V1alpha1_CouponPublicServiceClientInterface: Sendable {
+
+    @available(iOS 13, *)
+    func `listClaimableCampaigns`(request: Hawkr_Coupon_V1alpha1_ListClaimableCampaignsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ListClaimableCampaignsResponse>
+}
+
+/// Concrete implementation of `Hawkr_Coupon_V1alpha1_CouponPublicServiceClientInterface`.
+public final class Hawkr_Coupon_V1alpha1_CouponPublicServiceClient: Hawkr_Coupon_V1alpha1_CouponPublicServiceClientInterface, Sendable {
+    private let client: Connect.ProtocolClientInterface
+
+    public init(client: Connect.ProtocolClientInterface) {
+        self.client = client
+    }
+
+    @available(iOS 13, *)
+    public func `listClaimableCampaigns`(request: Hawkr_Coupon_V1alpha1_ListClaimableCampaignsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ListClaimableCampaignsResponse> {
+        return await self.client.unary(path: "/hawkr.coupon.v1alpha1.CouponPublicService/ListClaimableCampaigns", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    public enum Metadata {
+        public enum Methods {
+            public static let listClaimableCampaigns = Connect.MethodSpec(name: "ListClaimableCampaigns", service: "hawkr.coupon.v1alpha1.CouponPublicService", type: .unary)
+        }
+    }
+}
+
 /// CouponAppService 是登入帳號的優惠券。
 public protocol Hawkr_Coupon_V1alpha1_CouponAppServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `listMyVouchers`(request: Hawkr_Coupon_V1alpha1_ListMyVouchersRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ListMyVouchersResponse>
-
-    /// ListClaimableCampaigns 列出呼叫者現在領得到的活動，新到舊：進行中、在時間窗內、還有名額、呼叫者符合資格、而且還沒有這個活動的券（與 ClaimCoupon 同一個資格判定）。
-    /// store_id 有值時只列該店與全平台的活動。page_token 只能用在同一個 store_id。
-    @available(iOS 13, *)
-    func `listClaimableCampaigns`(request: Hawkr_Coupon_V1alpha1_ListClaimableCampaignsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ListClaimableCampaignsResponse>
 
     /// ClaimCoupon 領取活動的券，回傳領到的券。已經領過回既有的那張（冪等，不再計數）。活動不存在回 not_found；活動店家沒有公開店家卡片回 failed_precondition 與 COUPON_STORE_NOT_PUBLIC；不是進行中、不在時間窗、發行店家停權、
     /// 不符合資格回 failed_precondition（reason 見 ErrorReason 的 COUPON_*）；領完了回 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED；
@@ -60,11 +81,6 @@ public final class Hawkr_Coupon_V1alpha1_CouponAppServiceClient: Hawkr_Coupon_V1
     }
 
     @available(iOS 13, *)
-    public func `listClaimableCampaigns`(request: Hawkr_Coupon_V1alpha1_ListClaimableCampaignsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ListClaimableCampaignsResponse> {
-        return await self.client.unary(path: "/hawkr.coupon.v1alpha1.CouponAppService/ListClaimableCampaigns", idempotencyLevel: .noSideEffects, request: request, headers: headers)
-    }
-
-    @available(iOS 13, *)
     public func `claimCoupon`(request: Hawkr_Coupon_V1alpha1_ClaimCouponRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Coupon_V1alpha1_ClaimCouponResponse> {
         return await self.client.unary(path: "/hawkr.coupon.v1alpha1.CouponAppService/ClaimCoupon", idempotencyLevel: .idempotent, request: request, headers: headers)
     }
@@ -92,7 +108,6 @@ public final class Hawkr_Coupon_V1alpha1_CouponAppServiceClient: Hawkr_Coupon_V1
     public enum Metadata {
         public enum Methods {
             public static let listMyVouchers = Connect.MethodSpec(name: "ListMyVouchers", service: "hawkr.coupon.v1alpha1.CouponAppService", type: .unary)
-            public static let listClaimableCampaigns = Connect.MethodSpec(name: "ListClaimableCampaigns", service: "hawkr.coupon.v1alpha1.CouponAppService", type: .unary)
             public static let claimCoupon = Connect.MethodSpec(name: "ClaimCoupon", service: "hawkr.coupon.v1alpha1.CouponAppService", type: .unary)
             public static let createCampaign = Connect.MethodSpec(name: "CreateCampaign", service: "hawkr.coupon.v1alpha1.CouponAppService", type: .unary)
             public static let listCampaigns = Connect.MethodSpec(name: "ListCampaigns", service: "hawkr.coupon.v1alpha1.CouponAppService", type: .unary)

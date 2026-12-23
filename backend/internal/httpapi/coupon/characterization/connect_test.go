@@ -29,6 +29,7 @@ type who struct{ Account, Buyer, Store string }
 
 type connectDriver struct {
 	clients map[ch.Caller]couponv1alpha1connect.CouponAppServiceClient
+	publics map[ch.Caller]couponv1alpha1connect.CouponPublicServiceClient
 	admins  map[ch.Caller]admincouponconnect.CouponAdminServiceClient
 	ids     map[ch.Caller]who
 	buyerOf map[string]string
@@ -41,6 +42,7 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 	drv := &connectDriver{
 		clients: map[ch.Caller]couponv1alpha1connect.CouponAppServiceClient{}, admins: map[ch.Caller]admincouponconnect.CouponAdminServiceClient{},
 		ids: ids, buyerOf: map[string]string{}, db: d,
+		publics: map[ch.Caller]couponv1alpha1connect.CouponPublicServiceClient{},
 	}
 	for _, w := range ids {
 		drv.buyerOf[w.Account] = w.Buyer
@@ -56,6 +58,7 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 			}
 		}))
 		drv.clients[c] = couponv1alpha1connect.NewCouponAppServiceClient(httpClient, base, auth)
+		drv.publics[c] = couponv1alpha1connect.NewCouponPublicServiceClient(httpClient, base, auth)
 		drv.admins[c] = admincouponconnect.NewCouponAdminServiceClient(httpClient, base, auth)
 	}
 	return drv
@@ -236,7 +239,7 @@ func (d *connectDriver) ListMyCoupons(ctx context.Context, c ch.Caller, q ListQu
 	}
 	if wantAvailable {
 		for token := ""; ; {
-			res, err := client.ListClaimableCampaigns(ctx, connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 100, PageToken: token}))
+			res, err := d.publics[c].ListClaimableCampaigns(ctx, connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: 100, PageToken: token}))
 			if err != nil {
 				return out, kindOf(err)
 			}
@@ -299,6 +302,18 @@ func (d *connectDriver) ListAvailable(ctx context.Context, c ch.Caller, q Availa
 		}
 	}
 	return AvailableList{Records: pageOf(all, q.Page), Total: len(all)}, nil
+}
+
+func (d *connectDriver) Claimable(ctx context.Context, c ch.Caller, size int32, token string) ([]string, string, error) {
+	res, err := d.publics[c].ListClaimableCampaigns(ctx, connect.NewRequest(&pb.ListClaimableCampaignsRequest{PageSize: size, PageToken: token}))
+	if err != nil {
+		return nil, "", kindOf(err)
+	}
+	ids := make([]string, 0, len(res.Msg.GetCampaigns()))
+	for _, camp := range res.Msg.GetCampaigns() {
+		ids = append(ids, camp.GetId())
+	}
+	return ids, res.Msg.GetNextPageToken(), nil
 }
 
 func (d *connectDriver) Claim(ctx context.Context, c ch.Caller, id string) (ClaimResult, error) {

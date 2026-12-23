@@ -29,7 +29,8 @@ const emitCartToast = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/cart", () => ({ addToCart, findCartLineInCart }));
 vi.mock("@/lib/auth/useAuthGate", () => ({
 	useAuthGate: () => ({
-		authGate: (callback: () => void) => callback(),
+		authGate: (callback: (snapshot: { activeRole: "buyer" }) => void) =>
+			callback({ activeRole: "buyer" }),
 		authWaiting: false,
 	}),
 }));

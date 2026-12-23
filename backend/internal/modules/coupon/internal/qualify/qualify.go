@@ -155,6 +155,9 @@ func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, no
 }
 
 func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) (bool, error) {
+	if buyerID <= 0 && c.TargetType != model.TargetAll {
+		return false, nil
+	}
 	switch c.TargetType {
 	case model.TargetAll:
 		return true, nil

@@ -91,7 +91,7 @@ coupon-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 
 ## B7-3a 對外契約的決定（計畫沒寫的欄位級取捨）
 
-- 服務名稱 `CouponAppService`（資源被買家與店家共用，API 設計規範 §二），7 支 RPC：買家 `ListMyVouchers`、`ListClaimableCampaigns`、`ClaimCoupon`，賣家 `CreateCampaign`、`ListCampaigns`、`GetCampaign`、`EndCampaign`。賣家的店家一律由呼叫者此刻的店推導，請求不帶 `store_id`。
+- 服務名稱 `CouponAppService`（資源被買家與店家共用，API 設計規範 §二），7 支 RPC：公開 `CouponPublicService.ListClaimableCampaigns`（未登入可讀），買家 `ListMyVouchers`、`ClaimCoupon`，賣家 `CreateCampaign`、`ListCampaigns`、`GetCampaign`、`EndCampaign`。賣家的店家一律由呼叫者此刻的店推導，請求不帶 `store_id`。
 - 賣家第 5 支 `ListBuyerCouponsForSeller` 沒有做：計畫的 BD33 與 D6 判為刪除（沒有消費端、對 production 資料永遠不命中），派工的「8 支」與它牴觸，已回報。
 - 「無發放上限」與「上限 0」：`optional int32 total_issue_limit`，不設是無上限、設了至少 1，0 回 invalid_argument（`TestCreateCampaignDistinguishesNoLimitFromZero`、`TestSellerCampaignWireKeepsNoLimitUnset`）。
 - 列表的過濾在 SQL：可領列表排除時間窗外與別人的 DESIGNATED，停權狀態在一個請求內每家店只問 `StoreFacts` 一次（`qualify.PerRequest`）；`SellerCampaign.expired` 由模組的時鐘算。port 讀取失敗仍讓整個請求失敗。

@@ -166,6 +166,7 @@ type Driver interface {
 	ListMyCoupons(ctx context.Context, c ch.Caller, q ListQuery) (MyCoupons, error)
 	ListAvailable(ctx context.Context, c ch.Caller, q AvailableQuery) (AvailableList, error)
 	Claim(ctx context.Context, c ch.Caller, templateID string) (ClaimResult, error)
+	Claimable(ctx context.Context, c ch.Caller, size int32, token string) ([]string, string, error)
 
 	SellerCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error)
 	SellerList(ctx context.Context, c ch.Caller, status Status, p Page) (TemplateList, error)

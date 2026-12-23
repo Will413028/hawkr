@@ -41,6 +41,7 @@ export default function SellerChatButton({
 	const chatHref = `/account/messages/${encodeURIComponent(sellerId)}`;
 	const openChat = useChatDrawerStore((state) => state.openChat);
 	const openLoginRequired = useAppUiStore((state) => state.openLoginRequired);
+	const openSwitchToBuyer = useAppUiStore((state) => state.openSwitchToBuyer);
 	const { activeRole, hasSeller, status } = useAuth();
 	const {
 		data: sellerSelf,
@@ -112,7 +113,7 @@ export default function SellerChatButton({
 
 	const handleClick = () => {
 		if (previewMode) return;
-		authGate(({ activeRole }) => {
+		authGate(function open({ activeRole }) {
 			const decision = decideSellerChatAction({
 				activeRole,
 				targetSellerId: sellerId,
@@ -121,7 +122,7 @@ export default function SellerChatButton({
 
 			switch (decision) {
 				case "switch_role":
-					setNotice("請切換到買家帳號後再和商家聊天。");
+					openSwitchToBuyer(() => open({ activeRole: "buyer" }));
 					return;
 				case "own_store":
 					setNotice("這是你的商店，無法傳訊息給自己。");

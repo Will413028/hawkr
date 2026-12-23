@@ -3,6 +3,7 @@
 import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import ClaimableCoupons from "@/components/shared/coupon/ClaimableCoupons";
 import Link from "@/components/shared/Link";
 import { Stars } from "@/components/ui/Stars";
 import ProductBackButton from "@/features/product/components/ProductBackButton";
@@ -320,6 +321,11 @@ export default function ProductDetailLayout({
 							name={productName}
 							skus={skus}
 							previewMode={previewMode}
+							couponSlot={
+								!previewMode && sellerStoreId ? (
+									<ClaimableCoupons storeId={sellerStoreId} layout="product" />
+								) : null
+							}
 							{...(categoryTrail.length > 0
 								? {
 										similarHref: `/market/products?categories=${encodeURIComponent(categoryTrail.at(-1) ?? "")}`,

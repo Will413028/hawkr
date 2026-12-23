@@ -200,7 +200,7 @@ ContentService,CreateRecipeForAdmin,content-service,http: ContentAdminService.Cr
 ContentService,UpdateRecipeForAdmin,content-service,http: ContentAdminService.UpdateRecipe（加上 etag）
 ContentService,DeleteRecipeForAdmin,content-service,http: ContentAdminService.DeleteRecipe
 CouponService,ListMyCoupons,coupon-service,api: CouponAppService.ListMyVouchers over coupon_vouchers (steps B7-2/B7-3; BD11/12/13)
-CouponService,ListAvailableCoupons,coupon-service,api: CouponAppService.ListClaimableCampaigns with qualification checks (steps B7-2/B7-3)
+CouponService,ListAvailableCoupons,coupon-service,api: CouponPublicService.ListClaimableCampaigns with qualification checks (steps B7-2/B7-3)
 CouponService,BuyerClaimCoupon,coupon-service,api: CouponAppService.ClaimCoupon (steps B7-2/B7-3)
 CouponService,ValidateCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)
 CouponService,ReserveCoupon,coupon-service,api: moved to internal/legacy/couponserver; retained for Java order CheckoutCouponGrpcClient until B8 (D1)

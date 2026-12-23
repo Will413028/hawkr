@@ -1959,10 +1959,11 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\rVoucherOrigin\x12\x1e\n" +
 	"\x1aVOUCHER_ORIGIN_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14VOUCHER_ORIGIN_CLAIM\x10\x01\x12\x18\n" +
-	"\x14VOUCHER_ORIGIN_GRANT\x10\x022\xb4\x06\n" +
+	"\x14VOUCHER_ORIGIN_GRANT\x10\x022\xa2\x01\n" +
+	"\x13CouponPublicService\x12\x8a\x01\n" +
+	"\x16ListClaimableCampaigns\x124.hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest\x1a5.hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse\"\x03\x90\x02\x012\xa7\x05\n" +
 	"\x10CouponAppService\x12r\n" +
-	"\x0eListMyVouchers\x12,.hawkr.coupon.v1alpha1.ListMyVouchersRequest\x1a-.hawkr.coupon.v1alpha1.ListMyVouchersResponse\"\x03\x90\x02\x01\x12\x8a\x01\n" +
-	"\x16ListClaimableCampaigns\x124.hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest\x1a5.hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse\"\x03\x90\x02\x01\x12i\n" +
+	"\x0eListMyVouchers\x12,.hawkr.coupon.v1alpha1.ListMyVouchersRequest\x1a-.hawkr.coupon.v1alpha1.ListMyVouchersResponse\"\x03\x90\x02\x01\x12i\n" +
 	"\vClaimCoupon\x12).hawkr.coupon.v1alpha1.ClaimCouponRequest\x1a*.hawkr.coupon.v1alpha1.ClaimCouponResponse\"\x03\x90\x02\x02\x12m\n" +
 	"\x0eCreateCampaign\x12,.hawkr.coupon.v1alpha1.CreateCampaignRequest\x1a-.hawkr.coupon.v1alpha1.CreateCampaignResponse\x12o\n" +
 	"\rListCampaigns\x12+.hawkr.coupon.v1alpha1.ListCampaignsRequest\x1a,.hawkr.coupon.v1alpha1.ListCampaignsResponse\"\x03\x90\x02\x01\x12i\n" +
@@ -2056,15 +2057,15 @@ var file_hawkr_coupon_v1alpha1_coupon_proto_depIdxs = []int32{
 	17, // 35: hawkr.coupon.v1alpha1.GetCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
 	24, // 36: hawkr.coupon.v1alpha1.GetCampaignResponse.designated_buyers:type_name -> hawkr.coupon.v1alpha1.DesignatedBuyer
 	17, // 37: hawkr.coupon.v1alpha1.EndCampaignResponse.campaign:type_name -> hawkr.coupon.v1alpha1.SellerCampaign
-	11, // 38: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:input_type -> hawkr.coupon.v1alpha1.ListMyVouchersRequest
-	13, // 39: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:input_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
+	13, // 38: hawkr.coupon.v1alpha1.CouponPublicService.ListClaimableCampaigns:input_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest
+	11, // 39: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:input_type -> hawkr.coupon.v1alpha1.ListMyVouchersRequest
 	15, // 40: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:input_type -> hawkr.coupon.v1alpha1.ClaimCouponRequest
 	19, // 41: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:input_type -> hawkr.coupon.v1alpha1.CreateCampaignRequest
 	21, // 42: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:input_type -> hawkr.coupon.v1alpha1.ListCampaignsRequest
 	23, // 43: hawkr.coupon.v1alpha1.CouponAppService.GetCampaign:input_type -> hawkr.coupon.v1alpha1.GetCampaignRequest
 	26, // 44: hawkr.coupon.v1alpha1.CouponAppService.EndCampaign:input_type -> hawkr.coupon.v1alpha1.EndCampaignRequest
-	12, // 45: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:output_type -> hawkr.coupon.v1alpha1.ListMyVouchersResponse
-	14, // 46: hawkr.coupon.v1alpha1.CouponAppService.ListClaimableCampaigns:output_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
+	14, // 45: hawkr.coupon.v1alpha1.CouponPublicService.ListClaimableCampaigns:output_type -> hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse
+	12, // 46: hawkr.coupon.v1alpha1.CouponAppService.ListMyVouchers:output_type -> hawkr.coupon.v1alpha1.ListMyVouchersResponse
 	16, // 47: hawkr.coupon.v1alpha1.CouponAppService.ClaimCoupon:output_type -> hawkr.coupon.v1alpha1.ClaimCouponResponse
 	20, // 48: hawkr.coupon.v1alpha1.CouponAppService.CreateCampaign:output_type -> hawkr.coupon.v1alpha1.CreateCampaignResponse
 	22, // 49: hawkr.coupon.v1alpha1.CouponAppService.ListCampaigns:output_type -> hawkr.coupon.v1alpha1.ListCampaignsResponse
@@ -2104,7 +2105,7 @@ func file_hawkr_coupon_v1alpha1_coupon_proto_init() {
 			NumEnums:      5,
 			NumMessages:   23,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_hawkr_coupon_v1alpha1_coupon_proto_goTypes,
 		DependencyIndexes: file_hawkr_coupon_v1alpha1_coupon_proto_depIdxs,
