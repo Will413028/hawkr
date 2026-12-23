@@ -315,10 +315,6 @@ extension Hawkr_Coupon_V1alpha1_TargetType {
       return "指定名單"
     case (.en, 3):
       return "Designated list"
-    case (.zhTw, 4):
-      return "系統補償"
-    case (.en, 4):
-      return "Compensation"
     default:
       return nil
     }
@@ -336,10 +332,6 @@ extension Hawkr_Coupon_V1alpha1_VoucherOrigin {
       return "指定發放"
     case (.en, 2):
       return "Granted"
-    case (.zhTw, 3):
-      return "系統補償"
-    case (.en, 3):
-      return "Compensation"
     default:
       return nil
     }
