@@ -45,7 +45,7 @@ func TestClerkEnvironmentIsNotRead(t *testing.T) {
 	}
 	for name, clerk := range cases {
 		t.Run(name, func(t *testing.T) {
-			m := map[string]string{"DEV_AUTH_KEY_FILE": keyFile}
+			m := map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": keyFile}
 			for k, v := range clerk {
 				m[k] = v
 			}
@@ -64,28 +64,23 @@ func TestClerkEnvironmentIsNotRead(t *testing.T) {
 	}
 }
 
-func TestDevAuthKeyFileExcludesAccess(t *testing.T) {
+func TestDevModeExcludesAccess(t *testing.T) {
 	keyFile := writeDevKey(t)
-	access := map[string]string{"CF_ACCESS_TEAM_DOMAIN": "https://team.cloudflareaccess.com", "CF_ACCESS_ADMIN_AUD": "aud"}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	env := config.FromMap(map[string]string{"DEV_AUTH_KEY_FILE": keyFile})
-	if readIdentityConfig(ctx, env); env.Err() != nil {
-		t.Fatalf("只有 DEV_AUTH_KEY_FILE：%v", env.Err())
+	env := config.FromMap(map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": keyFile})
+	if c := readIdentityConfig(ctx, env); env.Err() != nil || c.providers.Admin == nil {
+		t.Fatalf("dev＋dev 金鑰：%v %v", c.providers.Admin, env.Err())
 	}
-	env = config.FromMap(access)
+	env = config.FromMap(accessEnv())
 	if c := readIdentityConfig(ctx, env); env.Err() != nil || c.providers.Admin == nil {
 		t.Fatalf("只有 Access：%v %v", c.providers.Admin, env.Err())
 	}
-	both := map[string]string{"DEV_AUTH_KEY_FILE": keyFile}
-	for k, v := range access {
-		both[k] = v
-	}
-	env = config.FromMap(both)
+	env = config.FromMap(mergeEnv(accessEnv(), map[string]string{"HAWKR_DEV": "1"}))
 	readIdentityConfig(ctx, env)
-	if err := env.Err(); err == nil || !strings.Contains(err.Error(), "DEV_AUTH_KEY_FILE 不能與 Cloudflare Access 設定同時使用") {
-		t.Fatalf("DEV_AUTH_KEY_FILE 與 Access 同時設定必須被拒：%v", err)
+	if err := env.Err(); err == nil || !strings.Contains(err.Error(), "HAWKR_DEV=1 不能與 Cloudflare Access 設定同時使用") {
+		t.Fatalf("dev 與 Access 同時設定必須被拒：%v", err)
 	}
 }
 
@@ -105,7 +100,7 @@ func TestAppleEnvironmentIsNotRead(t *testing.T) {
 	}
 	for name, apple := range cases {
 		t.Run(name, func(t *testing.T) {
-			m := map[string]string{"DEV_AUTH_KEY_FILE": keyFile}
+			m := map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": keyFile}
 			for k, v := range apple {
 				m[k] = v
 			}

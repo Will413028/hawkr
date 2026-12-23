@@ -58,6 +58,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("HAWKR_DEV", "1")
 	t.Setenv("DEV_AUTH_KEY_FILE", path)
 	d, err := db.Open(ctx, db.Config{URL: url, MaxConns: 4})
 	if err != nil {
@@ -818,7 +819,8 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 func TestDevSeedRefusesAnEnvironmentThatIsNotLocalDevelopment(t *testing.T) {
 	ctx := context.Background()
 	for name, setup := range map[string]func(t *testing.T){
-		"沒有 DEV_AUTH_KEY_FILE": func(t *testing.T) { t.Setenv("DEV_AUTH_KEY_FILE", "") },
+		"沒有 HAWKR_DEV":   func(t *testing.T) { t.Setenv("HAWKR_DEV", "") },
+		"HAWKR_DEV=true": func(t *testing.T) { t.Setenv("HAWKR_DEV", "true") },
 		"DEV_AUTH_KEY_FILE 不是金鑰": func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "not-a-key")
 			if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {

@@ -94,7 +94,9 @@
 
 - 顧客：dev 使用者以帳號 ID 識別，不建假的登入身分。`make dev-token args='-account <帳號 ID>'` 為既有的帳號在資料庫建一個 App 種類的 session 並印出 token（以 `Authorization: Bearer` 帶；帳號不存在是錯誤，不會默默建立）；不帶 `-account` 時建立一個沒有登入身分的新帳號（ID 印到 stderr）。
 - 後台：`make dev-token args='-admin -user dev_ops'` 以本機的 RSA 金鑰簽 24 小時的 Access 形狀 JWT（使用者是 `dev_` 開頭的 ID），第一個請求時建立管理員。`-account` 與 `-admin` 不能並用。
-- `DEV_AUTH_KEY_FILE`（`make dev-key` 產生）設了才接受後台的 dev token 與執行 `dev-token`、`dev-seed`；不能與 Cloudflare Access 設定同時使用，同時設定時 serve 拒絕啟動。
+- dev 環境只由 `HAWKR_DEV=1` 決定；不設定是關閉，其他值啟動失敗。`make` 的本機目標預設帶 `HAWKR_DEV=1`。
+- 開 dev：可執行 `dev-token`、`dev-seed`，可選 fake 金流與通知替身；設了 `DEV_AUTH_KEY_FILE`（`make dev-key` 產生）才接受後台的 dev token 與簽發 `dev-token -admin`。不能與 Cloudflare Access 設定同時使用，同時設定時啟動失敗。
+- 沒開 dev：設了 `DEV_AUTH_KEY_FILE` 啟動失敗；`serve` 必填 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`、`ORIGIN_AUTH_SECRET`。`worker`、`migrate` 與營運子命令不要求這三項。
 
 ## 9. 資料
 

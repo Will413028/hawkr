@@ -184,6 +184,7 @@ func TestWorkerRunsQueuedJobs(t *testing.T) {
 	t.Setenv("KYC_HASH_KEYS", "test1:dGVzdC1reWMtaGFzaC1obWFjLWtleS0wMDAwMDAwMDE=")
 	t.Setenv("SMS_SENDER", "log")
 	setMediaEnv(t, "dev1:ZGV2LW9ubHktbWVkaWEta2VrLTAwMDAwMDAwMDAwMDA=")
+	t.Setenv("HAWKR_DEV", "1")
 	t.Setenv("DEV_AUTH_KEY_FILE", writeDevKey(t))
 	t.Setenv("MEDIA_ORIGIN", "http://localhost:8787")
 	ctx := context.Background()

@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "dev-key-allowed-without-switch",
+      "stack": "go",
+      "file": "backend/internal/app/identity.go",
+      "old": "\tcase !dev:\n\t\te.Fail(\"DEV_AUTH_KEY_FILE 只能在 dev 環境使用：要設 HAWKR_DEV=1\")\n",
+      "new": "",
+      "test": "internal/app ^TestServeStartupByDevMode$",
+      "why": "拿掉沒開 dev 卻有金鑰的檢查；變紅的斷言是「沒開 dev＋dev 金鑰失敗」的「啟動必須失敗：config accepted」"
+    },
+    {
+      "id": "origin-auth-secret-not-required",
+      "stack": "go",
+      "file": "backend/internal/app/identity.go",
+      "old": "\"CF_ACCESS_ADMIN_AUD\", \"ORIGIN_AUTH_SECRET\"}",
+      "new": "\"CF_ACCESS_ADMIN_AUD\"}",
+      "test": "internal/app ^TestServeStartupByDevMode$",
+      "why": "拿掉 ORIGIN_AUTH_SECRET 必填；變紅的斷言是「沒開 dev＋Access＋沒有 ORIGIN_AUTH_SECRET 失敗」的「啟動必須失敗：config accepted」"
+    },
+    {
+      "id": "dev-allowed-with-access",
+      "stack": "go",
+      "file": "backend/internal/app/identity.go",
+      "old": "\tcase dev && accessConfigured(e):\n\t\te.Fail(\"HAWKR_DEV=1 不能與 Cloudflare Access 設定同時使用\")\n",
+      "new": "",
+      "test": "internal/app ^TestServeStartupByDevMode$",
+      "why": "拿掉 dev 與 Access 互斥；變紅的斷言是「開 dev＋Access 失敗」的「啟動必須失敗：config accepted」"
+    }
+  ]
+}

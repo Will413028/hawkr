@@ -322,6 +322,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		}
 		cleanup()
 	}()
+	requireDeployedServeSettings(e)
 	idc := readIdentityConfig(verifierCtx, e)
 	kycMAC := readKYCHashKeys(e)
 	paymentProvider := readPayment(e, log)

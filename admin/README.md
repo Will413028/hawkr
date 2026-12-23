@@ -48,8 +48,8 @@ Hawkr 的後台管理平台，用於管理商戶、會員、商品、訂單、Ba
 ### 環境（固定 per deployment）
 - dev / prod 各自 build+deploy，無 runtime 切換
 - 後端（單體的入口）由 server-side `BACKEND_BASE_URL` env var 決定（`services/backend.ts`）；未設則是本機的單體 `http://localhost:8080`
-- 部署時只在單體設定 `CF_ACCESS_TEAM_DOMAIN`（完整 `https://<team>.cloudflareaccess.com`）及 `CF_ACCESS_ADMIN_AUD`（application AUD tag）。後台 BFF 不讀這兩項；後台網域、workers.dev 與 preview 必須同受 Access 保護或關閉後兩者。
-- 本機在 `admin/.env.local` 設 `ADMIN_DEV_TOKEN`，值由 `backend` 執行 `make dev-token args='-admin -user dev_ops'` 產生；單體以相同 `DEV_AUTH_KEY_FILE` 執行 `make serve`。部署時不設定 dev key 或 dev token；單體在 dev key 與 Access 設定並存時會拒絕啟動。
+- 部署時只在單體設定 `CF_ACCESS_TEAM_DOMAIN`（完整 `https://<team>.cloudflareaccess.com`）及 `CF_ACCESS_ADMIN_AUD`（application AUD tag）。後台 BFF 不讀這兩項；沒開 `HAWKR_DEV` 時單體的 `serve` 缺這兩項或 `ORIGIN_AUTH_SECRET` 任一項就拒絕啟動。後台網域、workers.dev 與 preview 必須同受 Access 保護或關閉後兩者。
+- 本機在 `admin/.env.local` 設 `ADMIN_DEV_TOKEN`，值由 `backend` 執行 `make dev-token args='-admin -user dev_ops'` 產生；單體以相同 `DEV_AUTH_KEY_FILE` 執行 `make serve`（帶 `HAWKR_DEV=1`）。部署時不設定 `HAWKR_DEV`、dev key 或 dev token；單體在沒開 `HAWKR_DEV` 卻有 dev key，或開了 `HAWKR_DEV` 又有 Access 設定時拒絕啟動。
 - 瀏覽器只打同源 `/api/bff`，無 CORS 問題
 
 ### API 路徑（經 Gateway proxy）

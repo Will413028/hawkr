@@ -21,15 +21,15 @@ func readProviders(m map[string]string) (notificationProviders, error) {
 func TestNotificationProviderFakesOnlyInDevEnvironment(t *testing.T) {
 	keyFile := writeDevKey(t)
 	for name, env := range map[string]map[string]string{
-		"沒有 dev 金鑰":         {},
-		"dev 金鑰與 Access 並存": {"DEV_AUTH_KEY_FILE": keyFile, "CF_ACCESS_TEAM_DOMAIN": "https://team.cloudflareaccess.com", "CF_ACCESS_ADMIN_AUD": "aud"},
+		"沒開 dev":            {},
+		"開 dev 與 Access 並存": {"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": keyFile, "CF_ACCESS_TEAM_DOMAIN": "https://team.cloudflareaccess.com", "CF_ACCESS_ADMIN_AUD": "aud"},
 	} {
 		_, err := readProviders(env)
 		if err == nil || !strings.Contains(err.Error(), "FCM_PROJECT_ID") || !strings.Contains(err.Error(), "RESEND_API_KEY") {
 			t.Errorf("%s：err = %v，預期推播與 email 都讓啟動失敗", name, err)
 		}
 	}
-	p, err := readProviders(map[string]string{"DEV_AUTH_KEY_FILE": keyFile})
+	p, err := readProviders(map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": keyFile})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestNotificationProviderFakesOnlyInDevEnvironment(t *testing.T) {
 }
 
 func TestNotificationProvidersRequireTheirSettingsTogether(t *testing.T) {
-	dev := map[string]string{"DEV_AUTH_KEY_FILE": writeDevKey(t)}
+	dev := map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": writeDevKey(t)}
 	with := func(m map[string]string) map[string]string {
 		for k, v := range dev {
 			m[k] = v
@@ -87,7 +87,7 @@ func TestPushImageURLUsesTheMediaOriginAndPushPreset(t *testing.T) {
 }
 
 func TestSuppressionKeysConfig(t *testing.T) {
-	dev := map[string]string{"DEV_AUTH_KEY_FILE": writeDevKey(t)}
+	dev := map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": writeDevKey(t)}
 	with := func(kv ...string) map[string]string {
 		m := map[string]string{}
 		for k, v := range dev {

@@ -35,14 +35,15 @@ func TestFakePaymentProviderOnlyInDevEnvironment(t *testing.T) {
 		return m
 	}
 	if p, err := readPaymentWith(env(nil)); err == nil || !strings.Contains(err.Error(), "PAYMENT_PROVIDER") {
-		t.Errorf("fake 沒有 dev 金鑰必須讓啟動失敗：%v %v", p, err)
+		t.Errorf("fake 沒開 dev 必須讓啟動失敗：%v %v", p, err)
 	}
 	withAccess := env(access)
+	withAccess["HAWKR_DEV"] = "1"
 	withAccess["DEV_AUTH_KEY_FILE"] = keyFile
 	if p, err := readPaymentWith(withAccess); err == nil || !strings.Contains(err.Error(), "PAYMENT_PROVIDER") {
 		t.Errorf("fake 在有 Cloudflare Access 的環境必須讓啟動失敗：%v %v", p, err)
 	}
-	if p, err := readPaymentWith(env(map[string]string{"DEV_AUTH_KEY_FILE": keyFile})); p == nil || err != nil {
+	if p, err := readPaymentWith(env(map[string]string{"HAWKR_DEV": "1", "DEV_AUTH_KEY_FILE": keyFile})); p == nil || err != nil {
 		t.Errorf("fake 在 dev 環境：%v %v", p, err)
 	}
 }

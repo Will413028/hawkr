@@ -82,7 +82,7 @@
   - 不能動：`RequestKey` 的組成；退款上限在列鎖下檢查；payment 的 `CreateRefund` 不在交易內被呼叫；鎖順序。
   - 驗收：先寫在現況會失敗的 integration 測試，五種來源各一案加關閉付款一案：照 `fulfillment_integration_test.go:817-879` 的做法刪掉 `river.river_job` 的列模擬 job 遺失，直接呼叫完成程序，再跑 job，斷言退款送出、買家看到已退款（關閉付款：payment 的付款進入已結束狀態）。另兩案：payment 已有成功的退款列時完成程序不再入列；payment 明確拒絕後有一筆 `FAILED` 的退款列、買家看到退款失敗、完成程序不再入列。mutation 清單 `mutation/arch-fixes-step1.json`：拿掉完成程序的入列 → 第一組失敗；把候選條件改成也撈已有退款列的 → 「不再入列」失敗；拿掉拒絕時落 `FAILED` 列 → 最後一案失敗。integration 與 mutation 待 CI。
   - 停止條件：某種退款來源在已提交的列上推導不出金額；或拒絕落成 `FAILED` 列會改變 `api/` 對外的退款狀態語意。
-- [ ] **2. 平台統一處理被丟棄的 job**（被擋於：無）
+- [x] **2. 平台統一處理被丟棄的 job**（被擋於：無）
   - 範圍：（改）`internal/platform/jobs/jobs.go`：River client 設 `ErrorHandler`，`HandleError` 與 `HandlePanic` 在 `Attempt >= MaxAttempts` 時寫一筆固定事件名的 error log（job kind、id、次數、錯誤）。（刪）`ordering` 的 `RunJob` 與它的 12 個呼叫點、`TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt`、`mutation/b8-4.json` 對應的 mutant。payment、seller、notification、social 那 9 處「最後一次嘗試」是業務上的終態處理，不動。（改）`backend/docs/modules/ordering.md` §6.4、`ordering/errors-limits.md`、`ordering/aftersales.md`。以修訂段改寫 `docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md` 的 N11（固定事件名從 ordering 專屬改成平台共用）；不新增列出丟棄 job 的後台或子命令（N7 維持），告警在步驟 3 接。
   - 消費端：`rg -n "RunJob\(|job_discarded" backend mutation docs`
   - 不能動：各模組 job 的重試上限與唯一鍵；上述 9 處。
@@ -189,9 +189,9 @@
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
 | 1 退款與關閉付款不因 job 遺失而停住 | 未開始 | | | |
-| 2 平台處理被丟棄的 job | 程式完成待驗收 | 本機：單元測試、lint（含 integration tag）0 issues、vet、mutation 清單 `--validate`；`/code-review` 0 個發現 | integration 與 mutation 待 CI | |
+| 2 平台處理被丟棄的 job | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`0bfb4d777`）的 backend monolith 含 integration 與 mutation 通過，兩個新 mutant 皆 KILLED | 無 | `454b52f11` |
 | 3 觀測以 OTLP 送出 | 未開始 | | | |
-| 4 dev 模式開關 | 未開始 | | | |
+| 4 dev 模式開關 | 程式完成待驗收 | 本機：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、mutation 清單 `--validate`；`/code-review` 0 個發現 | integration、mutation 與特性測試待 CI | |
 | 5 DB 逾時、連線池、死結重試 | 未開始 | | | |
 | 6 spike：目標模組地圖 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |

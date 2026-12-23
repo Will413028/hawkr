@@ -35,6 +35,7 @@ func builderTestOptions(t *testing.T) appOptions {
 	key := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 	env := config.FromMap(map[string]string{
 		"DATABASE_URL":               pg.NewURL(t, testdb.Jobs(), testdb.Migrations(migrations()...)),
+		"HAWKR_DEV":                  "1",
 		"DEV_AUTH_KEY_FILE":          writeDevKey(t),
 		"KYC_HASH_KEYS":              "test1:" + key,
 		"MEDIA_ORIGIN":               "https://media.example.test",

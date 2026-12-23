@@ -40,18 +40,25 @@ func readIdentityConfig(ctx context.Context, e *config.Env) identityConfig {
 			c.providers.Admin = admin
 		}
 	}
-	if path := e.StringOr("DEV_AUTH_KEY_FILE", ""); path != "" {
-		if accessConfigured(e) {
-			e.Fail("DEV_AUTH_KEY_FILE 不能與 Cloudflare Access 設定同時使用")
+	dev, err := devMode(e)
+	if err != nil {
+		e.Fail("%v", err)
+	}
+	path := e.StringOr("DEV_AUTH_KEY_FILE", "")
+	switch {
+	case dev && accessConfigured(e):
+		e.Fail("HAWKR_DEV=1 不能與 Cloudflare Access 設定同時使用")
+	case path == "":
+	case !dev:
+		e.Fail("DEV_AUTH_KEY_FILE 只能在 dev 環境使用：要設 HAWKR_DEV=1")
+	default:
+		key, err := readDevKey(path)
+		if err != nil {
+			e.Fail("DEV_AUTH_KEY_FILE：%v", err)
+		} else if auth, err := identity.NewDevAuth(key); err != nil {
+			e.Fail("DEV_AUTH_KEY_FILE：%v", err)
 		} else {
-			key, err := readDevKey(path)
-			if err != nil {
-				e.Fail("DEV_AUTH_KEY_FILE：%v", err)
-			} else if dev, err := identity.NewDevAuth(key); err != nil {
-				e.Fail("DEV_AUTH_KEY_FILE：%v", err)
-			} else {
-				c.providers.Admin = dev.Admins()
-			}
+			c.providers.Admin = auth.Admins()
 		}
 	}
 	c.webLogin = map[identity.Provider]webClient{}
@@ -74,18 +81,43 @@ func accessConfigured(e *config.Env) bool {
 	return anySet(e, "CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_ADMIN_AUD")
 }
 
+func devMode(e *config.Env) (bool, error) {
+	switch v := e.StringOr("HAWKR_DEV", ""); v {
+	case "":
+		return false, nil
+	case "1":
+		return true, nil
+	default:
+		return false, fmt.Errorf("HAWKR_DEV 只接受 1（開）或不設定（關），收到 %q", v)
+	}
+}
+
 func requireDevEnvironment(e *config.Env) error {
-	path := e.StringOr("DEV_AUTH_KEY_FILE", "")
-	if path == "" {
-		return errors.New("這個子命令只給本機開發使用：沒有設定 DEV_AUTH_KEY_FILE（make dev-key 產生）")
+	dev, err := devMode(e)
+	if err != nil {
+		return err
+	}
+	if !dev {
+		return errors.New("只給本機開發使用：要設 HAWKR_DEV=1")
 	}
 	if accessConfigured(e) {
-		return errors.New("這個子命令只給本機開發使用：DEV_AUTH_KEY_FILE 不能與 Cloudflare Access 設定同時使用")
+		return errors.New("只給本機開發使用：HAWKR_DEV=1 不能與 Cloudflare Access 設定同時使用")
 	}
-	if _, err := readDevKey(path); err != nil {
-		return fmt.Errorf("DEV_AUTH_KEY_FILE：%w", err)
+	if path := e.StringOr("DEV_AUTH_KEY_FILE", ""); path != "" {
+		if _, err := readDevKey(path); err != nil {
+			return fmt.Errorf("DEV_AUTH_KEY_FILE：%w", err)
+		}
 	}
 	return nil
+}
+
+func requireDeployedServeSettings(e *config.Env) {
+	if dev, err := devMode(e); dev || err != nil {
+		return
+	}
+	for _, key := range []string{"CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_ADMIN_AUD", "ORIGIN_AUTH_SECRET"} {
+		e.String(key)
+	}
 }
 
 func anySet(e *config.Env, keys ...string) bool {
@@ -132,7 +164,11 @@ func runDevToken(ctx context.Context, args []string, out, errOut io.Writer) erro
 		return err
 	}
 	if opts.admin {
-		key, err := readDevKey(e.StringOr("DEV_AUTH_KEY_FILE", ""))
+		path := e.StringOr("DEV_AUTH_KEY_FILE", "")
+		if path == "" {
+			return errors.New("-admin 需要 DEV_AUTH_KEY_FILE（make dev-key 產生）")
+		}
+		key, err := readDevKey(path)
 		if err != nil {
 			return fmt.Errorf("DEV_AUTH_KEY_FILE：%w", err)
 		}
