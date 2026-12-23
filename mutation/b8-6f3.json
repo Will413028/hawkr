@@ -310,8 +310,8 @@
       "id": "web-failure-stays-in-dialog",
       "stack": "website",
       "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
-      "old": "else if (result) setFailure(result.detail);",
-      "new": "else if (result) onClose();",
+      "old": "setFailure(result.detail);\n\t\t\t\tsetUnconfirmed",
+      "new": "onClose();\n\t\t\t\tsetUnconfirmed",
       "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 失敗留在視窗；同一份清單沿用冪等鍵，改了清單才換",
       "why": "失敗就關：預期紅在 findByRole alert"
     },
