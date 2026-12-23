@@ -701,6 +701,27 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 		t.Fatalf("expected ReasonShippingFeeNotConfigured on confirm, got %v", err)
 	}
 
+	for _, reason := range []apperr.Reason{apperr.ReasonDestinationNotServed, apperr.ReasonShippingFeeNotConfigured} {
+		for name, call := range map[string]func(*Service) error{
+			"preview": func(svc *Service) error {
+				_, err := svc.Preview(context.Background(), model.PreviewCheckoutInput{Owner: base.Owner, Items: base.Items, Destination: base.Destination})
+				return err
+			},
+			"confirm": func(svc *Service) error {
+				_, err := svc.Confirm(context.Background(), base)
+				return err
+			},
+		} {
+			svc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{},
+				fakeStores{quoteErr: apperr.FailedPrecondition("no shipping quote").WithReason(reason)},
+				&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
+			var e *apperr.Error
+			if err := call(svc); !errors.As(err, &e) || e.Metadata["storeId"] != "201" {
+				t.Errorf("%s %s: metadata storeId should name store 201, got %v", reason, name, err)
+			}
+		}
+	}
+
 	inVoucher := base
 	inVoucher.VoucherID = &voucherID
 	coupFallbackSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},

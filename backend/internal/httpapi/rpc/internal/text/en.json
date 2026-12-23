@@ -217,7 +217,7 @@
       "message": "Your seller account is suspended, so this action is not available."
     },
     "SHIPPING_FEE_NOT_CONFIGURED": {
-      "message": "This store has not set up shipping fees yet. Please set them up first."
+      "message": "This store has not set up shipping fees yet. Products can be listed or ordered once they are set."
     },
     "STORE_CLOSED": {
       "message": "This store is closed, so chat is not available."

@@ -112,8 +112,8 @@
       "id": "checkout-ignores-quote-shipping-error",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
-      "old": "\tquote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)\n\tif err != nil {\n\t\treturn seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err\n\t}",
-      "new": "\tquote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)\n\tif false && err != nil {\n\t\treturn seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err\n\t}",
+      "old": "\tquote, err := s.quoteStore(ctx, ps, dest)\n\tif err != nil {\n\t\treturn seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err\n\t}",
+      "new": "\tquote, err := s.quoteStore(ctx, ps, dest)\n\tif false && err != nil {\n\t\treturn seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err\n\t}",
       "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutErrorMappings$",
       "why": "Confirm 的運費報價失敗（例如 DESTINATION_NOT_SERVED）被吞掉，錯進選項匹配。"
     },

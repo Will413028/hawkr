@@ -596,9 +596,9 @@ func ReasonSellerSuspended(l uitext.Locale) uitext.Message {
 func ReasonShippingFeeNotConfigured(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This store has not set up shipping fees yet. Please set them up first.", Locale: uitext.EN}
+		return uitext.Message{Text: "This store has not set up shipping fees yet. Products can be listed or ordered once they are set.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "店家還沒有設定運費，請先設定運費。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "這家店還沒有設定運費，設定完成後才能上架或下單。", Locale: uitext.ZhTW}
 }
 
 func ReasonStoreClosed(l uitext.Locale) uitext.Message {

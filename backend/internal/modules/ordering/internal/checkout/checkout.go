@@ -216,7 +216,7 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 	quotes := make([]seller.ShippingQuote, len(prepared.stores))
 	selectedOpts := make([]seller.ShippingOptionQuote, len(prepared.stores))
 	for i, ps := range prepared.stores {
-		quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, normDest)
+		quote, err := s.quoteStore(ctx, ps, normDest)
 		if err != nil {
 			return model.PreviewCheckoutResult{}, err
 		}
@@ -777,8 +777,17 @@ func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, it
 	}, nil
 }
 
-func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps preparedStore, dest postaladdr.Address, sel model.ConfirmStoreSelection) (seller.ShippingQuote, seller.ShippingOptionQuote, error) {
+func (s *Service) quoteStore(ctx context.Context, ps preparedStore, dest postaladdr.Address) (seller.ShippingQuote, error) {
 	quote, err := s.d.Stores.QuoteStoreShippingFee(ctx, ps.storeID, ps.quoteLines, dest)
+	var e *apperr.Error
+	if errors.As(err, &e) && (e.Reason == apperr.ReasonDestinationNotServed || e.Reason == apperr.ReasonShippingFeeNotConfigured) {
+		_ = e.WithMetadata("storeId", strconv.FormatInt(ps.storeID, 10))
+	}
+	return quote, err
+}
+
+func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps preparedStore, dest postaladdr.Address, sel model.ConfirmStoreSelection) (seller.ShippingQuote, seller.ShippingOptionQuote, error) {
+	quote, err := s.quoteStore(ctx, ps, dest)
 	if err != nil {
 		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err
 	}

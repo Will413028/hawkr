@@ -299,7 +299,7 @@
       "description": "賣家帳號停權中，這個操作不在停權時仍可做的範圍。"
     },
     "SHIPPING_FEE_NOT_CONFIGURED": {
-      "message": "店家還沒有設定運費，請先設定運費。",
+      "message": "這家店還沒有設定運費，設定完成後才能上架或下單。",
       "description": "店家尚未設定運費：讀取運費設定，或在沒有運費設定時上架商品。"
     },
     "STORE_CLOSED": {

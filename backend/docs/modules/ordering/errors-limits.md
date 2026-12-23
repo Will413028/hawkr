@@ -13,8 +13,8 @@
 | `INSUFFICIENT_STOCK` | `failed_precondition` | 既有共用原因；庫存不足且 > 0，帶 `metadata["availableQuantity"]`（步驟 3b 定稿） |
 | `OUT_OF_STOCK` | `failed_precondition` | 既有共用原因；庫存 <= 0（步驟 3b 定稿） |
 | `PRODUCT_NOT_PURCHASABLE` | `failed_precondition` | 既有共用原因；商品／SKU 已下架、停用或刪除（步驟 3b 定稿） |
-| `DESTINATION_NOT_SERVED` | `failed_precondition` | 既有共用原因；賣家運送設定檔不涵蓋收件地址（步驟 3b 定稿） |
-| `SHIPPING_FEE_NOT_CONFIGURED` | `failed_precondition` | 既有共用原因；賣家尚未設定預設運送設定檔（步驟 3b 定稿） |
+| `DESTINATION_NOT_SERVED` | `failed_precondition` | 既有共用原因；賣家運送設定檔不涵蓋收件地址，帶 `metadata["storeId"]`（步驟 3b、8d 定稿） |
+| `SHIPPING_FEE_NOT_CONFIGURED` | `failed_precondition` | 既有共用原因；賣家尚未設定預設運送設定檔，帶 `metadata["storeId"]`（步驟 3b、8d 定稿） |
 | `CHECKOUT_VOUCHER_UNAVAILABLE` | `failed_precondition` | 非契約外失敗（例如未達門檻、非本人、與店家不符）導致券無法套用（步驟 3b 定稿） |
 | `COUPON_*`（8 個既有契約原因） | `failed_precondition` / `not_found` | `CAMPAIGN_NOT_ACTIVE`、`OUTSIDE_WINDOW`、`NOT_ELIGIBLE`、`STORE_SUSPENDED`、`ISSUE_LIMIT_REACHED`、`QUOTA_EXCEEDED`、`STORE_NOT_FOUND`（`not_found`）、`STORE_NOT_PUBLIC` 原樣透傳（步驟 3b 定稿） |
 | `IDEMPOTENCY_KEY_REUSED` | `failed_precondition` | 既有共用原因；同 `(buyer_id, idempotency_key)` 帶不同 `request_hash`（步驟 3b 定稿） |
