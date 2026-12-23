@@ -151,6 +151,7 @@ message SessionSummary {
   int32 audit_retention_days = 8;
   int32 failed_operation_count = 9;
   repeated ActionCount action_counts = 10;
+  bool records_expired = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ActionCount {

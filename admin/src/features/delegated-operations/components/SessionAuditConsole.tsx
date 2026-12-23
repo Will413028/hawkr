@@ -102,6 +102,7 @@ export default function SessionAuditConsole({
 
 	const report = reportQuery.data?.summary ?? null;
 	const session = report?.session;
+	const recordsExpired = report?.recordsExpired ?? false;
 	const records = auditQuery.data?.auditLogs ?? [];
 	const total = auditQuery.data?.totalSize ?? 0;
 	const page = currentPage(pageTokens);
@@ -194,22 +195,32 @@ export default function SessionAuditConsole({
 					value={session ? formatClockTime(session.issueTime) : "—"}
 					icon="schedule"
 				/>
-				<StatCard
-					label="成功操作"
-					value={report ? `${report.operationCount} 項` : "—"}
-					icon="checklist"
-				/>
-				<StatCard
-					label="風險操作（成功）"
-					value={report ? `${report.riskOperationCount} 項` : "—"}
-					icon="crisis_alert"
-				/>
+				{!recordsExpired && (
+					<>
+						<StatCard
+							label="成功操作"
+							value={report ? `${report.operationCount} 項` : "—"}
+							icon="checklist"
+						/>
+						<StatCard
+							label="風險操作（成功）"
+							value={report ? `${report.riskOperationCount} 項` : "—"}
+							icon="crisis_alert"
+						/>
+					</>
+				)}
 			</section>
 
-			<p className="adm-audit-summary-note">
-				這兩個計數只含<strong>已成功</strong>
-				的紀錄；失敗不計入，見下方「操作結果」。
-			</p>
+			{recordsExpired ? (
+				<p className="adm-audit-summary-note" role="status">
+					操作紀錄已超過 {report?.auditRetentionDays} 天的保留期限
+				</p>
+			) : (
+				<p className="adm-audit-summary-note">
+					這兩個計數只含<strong>已成功</strong>
+					的紀錄；失敗不計入，見下方「操作結果」。
+				</p>
+			)}
 
 			{report && session && (
 				<section className="adm-audit-close-summary" aria-label="結束摘要">
@@ -236,14 +247,16 @@ export default function SessionAuditConsole({
 							</strong>
 						</li>
 
-						<li className="adm-audit-close-rows__wide">
-							<MaterialSymbol name="menu" />
-							<span>操作結果</span>
-							<strong>
-								{`成功 ${report.operationCount} · 失敗 ${report.failedOperationCount}（共 ${report.operationCount + report.failedOperationCount} 筆紀錄）`}
-							</strong>
-						</li>
-						{report.actionCounts.length > 0 && (
+						{!recordsExpired && (
+							<li className="adm-audit-close-rows__wide">
+								<MaterialSymbol name="menu" />
+								<span>操作結果</span>
+								<strong>
+									{`成功 ${report.operationCount} · 失敗 ${report.failedOperationCount}（共 ${report.operationCount + report.failedOperationCount} 筆紀錄）`}
+								</strong>
+							</li>
+						)}
+						{!recordsExpired && report.actionCounts.length > 0 && (
 							<li className="adm-audit-close-rows__wide">
 								<MaterialSymbol name="checklist" />
 								<span>成功操作明細</span>
@@ -299,219 +312,221 @@ export default function SessionAuditConsole({
 				</section>
 			)}
 
-			<div className="adm-audit-main">
-				<section className="adm-audit-filters" aria-label="稽核紀錄篩選">
-					<div className="adm-operation-field">
-						<label htmlFor="adm-audit-action">操作類型</label>
-						<select
-							id="adm-audit-action"
-							value={action}
-							onChange={(event) => {
-								setAction(Number(event.target.value) as AuditAction | 0);
-								setPageTokens(firstPage());
-							}}
+			{!recordsExpired && (
+				<div className="adm-audit-main">
+					<section className="adm-audit-filters" aria-label="稽核紀錄篩選">
+						<div className="adm-operation-field">
+							<label htmlFor="adm-audit-action">操作類型</label>
+							<select
+								id="adm-audit-action"
+								value={action}
+								onChange={(event) => {
+									setAction(Number(event.target.value) as AuditAction | 0);
+									setPageTokens(firstPage());
+								}}
+							>
+								<option value={0}>全部</option>
+								{actionGroups.map((group) => (
+									<optgroup
+										key={group.resourceType}
+										label={auditResourceTypeText(group.resourceType)}
+									>
+										{group.actions.map((value) => (
+											<option key={value} value={value}>
+												{auditActionText(value)}
+											</option>
+										))}
+									</optgroup>
+								))}
+							</select>
+						</div>
+						<div className="adm-operation-field">
+							<label htmlFor="adm-audit-resource">資源</label>
+							<select
+								id="adm-audit-resource"
+								value={resourceType}
+								onChange={(event) => {
+									setResourceType(
+										Number(event.target.value) as AuditResourceType | 0,
+									);
+									setPageTokens(firstPage());
+								}}
+							>
+								<option value={0}>全部</option>
+								{DELEGATED_AUDIT_RESOURCE_TYPES.map((value) => (
+									<option key={value} value={value}>
+										{auditResourceTypeText(value)}
+									</option>
+								))}
+							</select>
+						</div>
+						<div className="adm-operation-field">
+							<label htmlFor="adm-audit-result">結果</label>
+							<select
+								id="adm-audit-result"
+								value={result}
+								onChange={(event) => {
+									setResult(Number(event.target.value) as AuditResult | 0);
+									setPageTokens(firstPage());
+								}}
+							>
+								<option value={0}>全部</option>
+								{DELEGATED_AUDIT_RESULTS.map((value) => (
+									<option key={value} value={value}>
+										{auditResultText(value)}
+									</option>
+								))}
+							</select>
+						</div>
+						<div className="adm-operation-field">
+							<label htmlFor="adm-audit-date-from">起始時間</label>
+							<input
+								id="adm-audit-date-from"
+								type="datetime-local"
+								value={dateFrom}
+								onChange={(event) => {
+									setDateFrom(event.target.value);
+									setPageTokens(firstPage());
+								}}
+							/>
+						</div>
+						<div className="adm-operation-field">
+							<label htmlFor="adm-audit-date-to">結束時間</label>
+							<input
+								id="adm-audit-date-to"
+								type="datetime-local"
+								value={dateTo}
+								onChange={(event) => {
+									setDateTo(event.target.value);
+									setPageTokens(firstPage());
+								}}
+							/>
+						</div>
+						<Button
+							variant="outline"
+							type="button"
+							onClick={resetFilters}
+							disabled={!hasFilters}
 						>
-							<option value={0}>全部</option>
-							{actionGroups.map((group) => (
-								<optgroup
-									key={group.resourceType ?? "other"}
-									label={
-										group.resourceType === null
-											? "其他"
-											: auditResourceTypeText(group.resourceType)
-									}
-								>
-									{group.actions.map((value) => (
-										<option key={value} value={value}>
-											{auditActionText(value)}
-										</option>
-									))}
-								</optgroup>
-							))}
-						</select>
-					</div>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-audit-resource">資源</label>
-						<select
-							id="adm-audit-resource"
-							value={resourceType}
-							onChange={(event) => {
-								setResourceType(
-									Number(event.target.value) as AuditResourceType | 0,
-								);
-								setPageTokens(firstPage());
-							}}
-						>
-							<option value={0}>全部</option>
-							{DELEGATED_AUDIT_RESOURCE_TYPES.map((value) => (
-								<option key={value} value={value}>
-									{auditResourceTypeText(value)}
-								</option>
-							))}
-						</select>
-					</div>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-audit-result">結果</label>
-						<select
-							id="adm-audit-result"
-							value={result}
-							onChange={(event) => {
-								setResult(Number(event.target.value) as AuditResult | 0);
-								setPageTokens(firstPage());
-							}}
-						>
-							<option value={0}>全部</option>
-							{DELEGATED_AUDIT_RESULTS.map((value) => (
-								<option key={value} value={value}>
-									{auditResultText(value)}
-								</option>
-							))}
-						</select>
-					</div>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-audit-date-from">起始時間</label>
-						<input
-							id="adm-audit-date-from"
-							type="datetime-local"
-							value={dateFrom}
-							onChange={(event) => {
-								setDateFrom(event.target.value);
-								setPageTokens(firstPage());
-							}}
-						/>
-					</div>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-audit-date-to">結束時間</label>
-						<input
-							id="adm-audit-date-to"
-							type="datetime-local"
-							value={dateTo}
-							onChange={(event) => {
-								setDateTo(event.target.value);
-								setPageTokens(firstPage());
-							}}
-						/>
-					</div>
-					<Button
-						variant="outline"
-						type="button"
-						onClick={resetFilters}
-						disabled={!hasFilters}
-					>
-						重設
-					</Button>
-				</section>
+							重設
+						</Button>
+					</section>
 
-				{auditQuery.isError ? (
-					<div className="adm-operation-error" role="alert">
-						<MaterialSymbol name="error" />
-						<div>{errorMessage(auditQuery.error)}</div>
-					</div>
-				) : (
-					<div className="adm-audit-table-wrap">
-						<table className="adm-audit-table">
-							<thead>
-								<tr>
-									<th scope="col">時間</th>
-									<th scope="col">操作</th>
-									<th scope="col">目標資源</th>
-
-									<th scope="col" className="adm-audit-col-summary">
-										變更摘要
-									</th>
-									<th scope="col">結果</th>
-								</tr>
-							</thead>
-							<tbody>
-								{records.length === 0 ? (
+					{auditQuery.isError ? (
+						<div className="adm-operation-error" role="alert">
+							<MaterialSymbol name="error" />
+							<div>{errorMessage(auditQuery.error)}</div>
+						</div>
+					) : (
+						<div className="adm-audit-table-wrap">
+							<table className="adm-audit-table">
+								<thead>
 									<tr>
-										<td colSpan={5} className="adm-audit-empty">
-											{auditQuery.isLoading
-												? "正在載入代行紀錄…"
-												: hasFilters
-													? "目前的篩選條件沒有符合的代行紀錄。"
-													: "這個工作階段還沒有任何代行操作。"}
-										</td>
+										<th scope="col">時間</th>
+										<th scope="col">操作</th>
+										<th scope="col">目標資源</th>
+
+										<th scope="col" className="adm-audit-col-summary">
+											變更摘要
+										</th>
+										<th scope="col">結果</th>
 									</tr>
-								) : (
-									records.map((entry) => (
-										<tr
-											key={entry.id}
-											className={entry.id === selectedId ? "is-selected" : ""}
-										>
-											<td>{formatClockTime(entry.createTime)}</td>
-											<td>
-												<strong>{auditActionText(entry.action)}</strong>
-												{riskBadgeText(entry.riskLevel) !== undefined && (
-													<span className="adm-audit-risk adm-audit-risk--high">
-														{riskBadgeText(entry.riskLevel)}
-													</span>
-												)}
-											</td>
-											<td>
-												<strong>{delegatedAuditResourceDisplay(entry)}</strong>
-												<span>{auditResourceTypeText(entry.resourceType)}</span>
-											</td>
-											<td className="adm-audit-col-summary">
-												{changeSummaryOf(entry)}
-											</td>
-											<td>
-												<span
-													className={`adm-audit-result adm-audit-result--${enumClass(AuditResult, entry.result)}`}
-												>
-													{auditResultText(entry.result)}
-												</span>
-												<button
-													type="button"
-													className="adm-audit-detail-trigger"
-													onClick={() => setSelectedId(entry.id)}
-												>
-													查看前後差異
-												</button>
+								</thead>
+								<tbody>
+									{records.length === 0 ? (
+										<tr>
+											<td colSpan={5} className="adm-audit-empty">
+												{auditQuery.isLoading
+													? "正在載入代行紀錄…"
+													: hasFilters
+														? "目前的篩選條件沒有符合的代行紀錄。"
+														: "這個工作階段還沒有任何代行操作。"}
 											</td>
 										</tr>
-									))
-								)}
-							</tbody>
-						</table>
-					</div>
-				)}
-
-				{total > 0 && (
-					<div className="adm-audit-pagination">
-						<span>
-							顯示第 {(page - 1) * PAGE_SIZE + 1} 至{" "}
-							{(page - 1) * PAGE_SIZE + records.length} 筆，
-							{hasFilters
-								? `符合篩選條件的共 ${total} 筆`
-								: `共 ${total} 筆紀錄（含成功與失敗）`}
-						</span>
-						<div>
-							<Button
-								variant="outline"
-								type="button"
-								disabled={page <= 1}
-								onClick={() => setPageTokens(previousPage)}
-							>
-								上一頁
-							</Button>
-							<span className="adm-audit-page-indicator">
-								{page} / {totalPages}
-							</span>
-							<Button
-								variant="outline"
-								type="button"
-								disabled={nextPageToken === ""}
-								onClick={() =>
-									setPageTokens((tokens) => nextPage(tokens, nextPageToken))
-								}
-							>
-								下一頁
-							</Button>
+									) : (
+										records.map((entry) => (
+											<tr
+												key={entry.id}
+												className={entry.id === selectedId ? "is-selected" : ""}
+											>
+												<td>{formatClockTime(entry.createTime)}</td>
+												<td>
+													<strong>{auditActionText(entry.action)}</strong>
+													{riskBadgeText(entry.riskLevel) !== undefined && (
+														<span className="adm-audit-risk adm-audit-risk--high">
+															{riskBadgeText(entry.riskLevel)}
+														</span>
+													)}
+												</td>
+												<td>
+													<strong>
+														{delegatedAuditResourceDisplay(entry)}
+													</strong>
+													<span>
+														{auditResourceTypeText(entry.resourceType)}
+													</span>
+												</td>
+												<td className="adm-audit-col-summary">
+													{changeSummaryOf(entry)}
+												</td>
+												<td>
+													<span
+														className={`adm-audit-result adm-audit-result--${enumClass(AuditResult, entry.result)}`}
+													>
+														{auditResultText(entry.result)}
+													</span>
+													<button
+														type="button"
+														className="adm-audit-detail-trigger"
+														onClick={() => setSelectedId(entry.id)}
+													>
+														查看前後差異
+													</button>
+												</td>
+											</tr>
+										))
+									)}
+								</tbody>
+							</table>
 						</div>
-					</div>
-				)}
-			</div>
+					)}
+
+					{total > 0 && (
+						<div className="adm-audit-pagination">
+							<span>
+								顯示第 {(page - 1) * PAGE_SIZE + 1} 至{" "}
+								{(page - 1) * PAGE_SIZE + records.length} 筆，
+								{hasFilters
+									? `符合篩選條件的共 ${total} 筆`
+									: `共 ${total} 筆紀錄（含成功與失敗）`}
+							</span>
+							<div>
+								<Button
+									variant="outline"
+									type="button"
+									disabled={page <= 1}
+									onClick={() => setPageTokens(previousPage)}
+								>
+									上一頁
+								</Button>
+								<span className="adm-audit-page-indicator">
+									{page} / {totalPages}
+								</span>
+								<Button
+									variant="outline"
+									type="button"
+									disabled={nextPageToken === ""}
+									onClick={() =>
+										setPageTokens((tokens) => nextPage(tokens, nextPageToken))
+									}
+								>
+									下一頁
+								</Button>
+							</div>
+						</div>
+					)}
+				</div>
+			)}
 
 			{selected && (
 				<AuditDetailDialog

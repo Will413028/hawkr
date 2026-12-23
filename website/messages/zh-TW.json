@@ -256,6 +256,7 @@
 			"emptyTitle": "目前沒有任何平台人員代行過你的店家",
 			"emptyDescription": "之後若有，會在這裡逐筆列出",
 			"retry": "重試",
+			"recordsExpired": "操作紀錄已超過 {days} 天的保留期限",
 			"expand": "查看動作",
 			"collapse": "收合動作",
 			"actionsLabel": "動作（新到舊）",

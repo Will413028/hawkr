@@ -14,6 +14,7 @@ import {
 } from "../src/features/delegated-operations/governance";
 import {
 	auditActionText,
+	auditResourceTypeText,
 	auditResultText,
 	capabilityText,
 } from "../src/features/delegated-operations/labels";
@@ -47,7 +48,7 @@ test("沒有案件編號就不送出開始代行", async () => {
 	assert.doesNotMatch(dialog, /案件編號可選填|（選填）/u);
 });
 
-test("操作類型的分組涵蓋每一個動作各一次，且每一類都有資源種類", () => {
+test("操作類型的分組涵蓋每一個動作各一次，且每一類都有資源種類名稱", () => {
 	const groups = delegatedAuditActionGroups();
 	const seen = groups.flatMap((group) => group.actions);
 	assert.equal(new Set(seen).size, seen.length);
@@ -60,7 +61,9 @@ test("操作類型的分組涵蓋每一個動作各一次，且每一類都有�
 	]) {
 		assert.ok(seen.includes(action), AuditAction[action]);
 	}
-	assert.ok(groups.every((group) => group.resourceType !== null));
+	assert.ok(
+		groups.every((group) => auditResourceTypeText(group.resourceType) !== ""),
+	);
 });
 
 test("列舉的使用者面文字來自共用文案目錄，沒有手寫的對照表", async () => {

@@ -428,6 +428,7 @@ func (h *Admin) GetSessionSummary(ctx context.Context, req *connect.Request[admi
 		FailedOperationCount: total(s.FailedOperationCount),
 		ActionCounts:         actions,
 		AuditRetentionDays:   int32(s.AuditRetentionDays), //nolint:gosec // fixed at 730
+		RecordsExpired:       s.RecordsExpired,
 	}}), nil
 }
 

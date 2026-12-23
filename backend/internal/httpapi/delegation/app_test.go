@@ -132,3 +132,20 @@ func TestSessionAndActionMappingKeepsWhatTheSellerSees(t *testing.T) {
 		t.Fatalf("action = %+v", a)
 	}
 }
+
+func TestSellerSessionsCarryTheRetentionFlagAndDays(t *testing.T) {
+	m := &fakeActivity{sessions: moddelegation.SellerSessionPage{
+		Sessions:           []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000001"), RecordsExpired: true}, {ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000002")}},
+		AuditRetentionDays: 730,
+	}}
+	h := NewApp(m, fakeStores{5: 77})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	res, err := h.ListMyDelegationSessions(ctx, connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Msg.GetSessions()
+	if len(got) != 2 || !got[0].GetRecordsExpired() || got[1].GetRecordsExpired() || res.Msg.GetAuditRetentionDays() != 730 {
+		t.Fatalf("= %v", res.Msg)
+	}
+}

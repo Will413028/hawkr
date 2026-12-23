@@ -12,7 +12,7 @@ const DELEGATED_ONLY = [
 ] as const;
 
 const DELEGATED_SCOPE_TOKENS =
-	/useSellerDataScope|useDelegatedSession|useOptionalDelegatedSession/;
+	/useSellerDataScope|useDelegatedSession|useOptionalDelegatedSession|useStorefrontRepo|usePostRepo|useMediaUploadRepo|useShippingProfileRepo|useProductRepo/;
 
 const PUBLIC_ROUTE_GROUPS = [
 	"(public)",

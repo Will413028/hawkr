@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -12,7 +13,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
 
-func toSellerSession(r store.DelegationDelegatedOperationSession, c store.SessionActionCountsOfRow, now model.DelegationSession) model.SellerSession {
+func toSellerSession(r store.DelegationDelegatedOperationSession, c store.SessionActionCountsOfRow, at time.Time) model.SellerSession {
+	now := toDelegationSession(r, at)
 	return model.SellerSession{
 		ID:            r.ID,
 		DisplayCode:   r.DisplayCode,
@@ -28,7 +30,13 @@ func toSellerSession(r store.DelegationDelegatedOperationSession, c store.Sessio
 		ReadCount:     c.ReadCount,
 		ChangeCount:   c.ChangeCount,
 		RevealCount:   c.RevealCount,
+
+		RecordsExpired: recordsExpired(r.IssuedAt, at),
 	}
+}
+
+func recordsExpired(issuedAt, now time.Time) bool {
+	return issuedAt.Before(model.AuditRetentionCutoff(now))
 }
 
 func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.DelegationPaging) (model.SellerSessionPage, error) {
@@ -62,9 +70,9 @@ func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.Deleg
 		byID[c.SessionID] = c
 	}
 	now := m.d.Now()
-	out := model.SellerSessionPage{Sessions: make([]model.SellerSession, 0, len(rows)), Next: next}
+	out := model.SellerSessionPage{Sessions: make([]model.SellerSession, 0, len(rows)), Next: next, AuditRetentionDays: model.DelegationAuditRetentionDays}
 	for _, r := range rows {
-		out.Sessions = append(out.Sessions, toSellerSession(r, byID[r.ID], toDelegationSession(r, now)))
+		out.Sessions = append(out.Sessions, toSellerSession(r, byID[r.ID], now))
 	}
 	return out, nil
 }
@@ -83,5 +91,5 @@ func (m *Module) StoreSession(ctx context.Context, storeID int64, sessionID uuid
 		return model.SellerSession{}, fmt.Errorf("delegation：計算本店代行的動作數：%w", err)
 	}
 	c := store.SessionActionCountsOfRow{SessionID: r.ID, ReadCount: counts.ReadCount, ChangeCount: counts.ChangeCount, RevealCount: counts.RevealCount}
-	return toSellerSession(r, c, toDelegationSession(r, m.d.Now())), nil
+	return toSellerSession(r, c, m.d.Now()), nil
 }

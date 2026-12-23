@@ -119,6 +119,28 @@ describe("DelegationActivityPage", () => {
 		expect(screen.getByText("之後若有，會在這裡逐筆列出")).toBeTruthy();
 	});
 
+	it("replaces the counts and the actions of a session past retention with one line", async () => {
+		rpc.sessions.mockReturnValue(
+			create(ListMyDelegationSessionsResponseSchema, {
+				sessions: [
+					session("A", {
+						recordsExpired: true,
+						changeCount: 0,
+						revealCount: 0,
+					}),
+				],
+				auditRetentionDays: 730,
+			}),
+		);
+		render();
+		expect(
+			await screen.findByText("操作紀錄已超過 730 天的保留期限"),
+		).toBeTruthy();
+		expect(screen.queryByText(/讀取|修改/)).toBeNull();
+		expect(screen.queryByRole("button", { name: "查看動作" })).toBeNull();
+		expect(rpc.actions).not.toHaveBeenCalled();
+	});
+
 	it("lists each session with state, reason, case, period and counts", async () => {
 		rpc.sessions.mockReturnValue(
 			create(ListMyDelegationSessionsResponseSchema, {

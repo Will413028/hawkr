@@ -140,7 +140,13 @@ function SessionActions({
 	);
 }
 
-function SessionRow({ session }: { session: DelegationSessionView }) {
+function SessionRow({
+	session,
+	retentionDays,
+}: {
+	session: DelegationSessionView;
+	retentionDays: number;
+}) {
 	const t = useTranslations("seller.delegationActivity");
 	const ut = useUiText();
 	const [open, setOpen] = React.useState(false);
@@ -180,33 +186,42 @@ function SessionRow({ session }: { session: DelegationSessionView }) {
 						{t("staffName", { name: session.adminDisplayName })}
 					</span>
 					<span className="text-xs text-foreground-soft">
-						{countsText(t, session)}
+						{session.recordsExpired
+							? t("recordsExpired", { days: retentionDays })
+							: countsText(t, session)}
 					</span>
 				</div>
 			</div>
-			<div className="flex justify-end">
-				<Button
-					variant="bordered"
-					color="default"
-					size="sm"
-					aria-expanded={open}
-					aria-controls={panelId}
-					endContent={
-						<AppIcon name={open ? "chevron-up" : "chevron-down"} size={16} />
-					}
-					onClick={() => setOpen((current) => !current)}
-				>
-					{open ? t("collapse") : t("expand")}
-				</Button>
-			</div>
-			{open ? (
-				<div id={panelId}>
-					<SessionActions
-						sessionId={session.id}
-						startedAt={session.startedAt}
-					/>
-				</div>
-			) : null}
+			{session.recordsExpired ? null : (
+				<>
+					<div className="flex justify-end">
+						<Button
+							variant="bordered"
+							color="default"
+							size="sm"
+							aria-expanded={open}
+							aria-controls={panelId}
+							endContent={
+								<AppIcon
+									name={open ? "chevron-up" : "chevron-down"}
+									size={16}
+								/>
+							}
+							onClick={() => setOpen((current) => !current)}
+						>
+							{open ? t("collapse") : t("expand")}
+						</Button>
+					</div>
+					{open ? (
+						<div id={panelId}>
+							<SessionActions
+								sessionId={session.id}
+								startedAt={session.startedAt}
+							/>
+						</div>
+					) : null}
+				</>
+			)}
 		</li>
 	);
 }
@@ -253,7 +268,11 @@ export default function DelegationActivityPage() {
 				<div className="flex flex-col gap-[var(--hkui-space-4)]">
 					<ul className="m-0 flex list-none flex-col gap-3 p-0">
 						{sessions.map((session) => (
-							<SessionRow key={session.id} session={session} />
+							<SessionRow
+								key={session.id}
+								session={session}
+								retentionDays={query.data?.pages[0]?.auditRetentionDays ?? 0}
+							/>
 						))}
 					</ul>
 					{query.isError ? (

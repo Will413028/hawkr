@@ -468,3 +468,7 @@ func CheckSession(s DelegationSession, c Capability) error {
 	}
 	return nil
 }
+
+func AuditRetentionCutoff(now time.Time) time.Time {
+	return now.Add(-DelegationAuditRetentionDays * 24 * time.Hour)
+}

@@ -109,6 +109,8 @@ public nonisolated struct Hawkr_Delegation_V1alpha1_SellerDelegationSession: Sen
 
   public var revealCount: Int32 = 0
 
+  public var recordsExpired: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -175,6 +177,8 @@ public nonisolated struct Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsResp
 
   public var nextPageToken: String = String()
 
+  public var auditRetentionDays: Int32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -220,7 +224,7 @@ nonisolated extension Hawkr_Delegation_V1alpha1_SellerDelegationState: SwiftProt
 
 nonisolated extension Hawkr_Delegation_V1alpha1_SellerDelegationSession: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SellerDelegationSession"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_code\0\u{3}admin_display_name\0\u{1}reason\0\u{3}case_reference\0\u{1}capabilities\0\u{3}start_time\0\u{3}end_time\0\u{1}state\0\u{3}read_count\0\u{3}change_count\0\u{3}reveal_count\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}display_code\0\u{3}admin_display_name\0\u{1}reason\0\u{3}case_reference\0\u{1}capabilities\0\u{3}start_time\0\u{3}end_time\0\u{1}state\0\u{3}read_count\0\u{3}change_count\0\u{3}reveal_count\0\u{3}records_expired\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -240,6 +244,7 @@ nonisolated extension Hawkr_Delegation_V1alpha1_SellerDelegationSession: SwiftPr
       case 10: try { try decoder.decodeSingularInt32Field(value: &self.readCount) }()
       case 11: try { try decoder.decodeSingularInt32Field(value: &self.changeCount) }()
       case 12: try { try decoder.decodeSingularInt32Field(value: &self.revealCount) }()
+      case 13: try { try decoder.decodeSingularBoolField(value: &self.recordsExpired) }()
       default: break
       }
     }
@@ -286,6 +291,9 @@ nonisolated extension Hawkr_Delegation_V1alpha1_SellerDelegationSession: SwiftPr
     if self.revealCount != 0 {
       try visitor.visitSingularInt32Field(value: self.revealCount, fieldNumber: 12)
     }
+    if self.recordsExpired != false {
+      try visitor.visitSingularBoolField(value: self.recordsExpired, fieldNumber: 13)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -302,6 +310,7 @@ nonisolated extension Hawkr_Delegation_V1alpha1_SellerDelegationSession: SwiftPr
     if lhs.readCount != rhs.readCount {return false}
     if lhs.changeCount != rhs.changeCount {return false}
     if lhs.revealCount != rhs.revealCount {return false}
+    if lhs.recordsExpired != rhs.recordsExpired {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -413,7 +422,7 @@ nonisolated extension Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsRequest:
 
 nonisolated extension Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListMyDelegationSessionsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sessions\0\u{3}next_page_token\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sessions\0\u{3}next_page_token\0\u{3}audit_retention_days\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -423,6 +432,7 @@ nonisolated extension Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsResponse
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.sessions) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.auditRetentionDays) }()
       default: break
       }
     }
@@ -435,12 +445,16 @@ nonisolated extension Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsResponse
     if !self.nextPageToken.isEmpty {
       try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
     }
+    if self.auditRetentionDays != 0 {
+      try visitor.visitSingularInt32Field(value: self.auditRetentionDays, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsResponse, rhs: Hawkr_Delegation_V1alpha1_ListMyDelegationSessionsResponse) -> Bool {
     if lhs.sessions != rhs.sessions {return false}
     if lhs.nextPageToken != rhs.nextPageToken {return false}
+    if lhs.auditRetentionDays != rhs.auditRetentionDays {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

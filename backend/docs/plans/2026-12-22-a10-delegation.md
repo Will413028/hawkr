@@ -130,7 +130,7 @@
   - 依據：D14。能力 `ORDERS_REFUND`（依賴 `ORDERS_READ`、高風險、不在預設）、角色權限 `delegation.orders.refund`、稽核動作 `ORDER_CANCEL`；`CancelSellerOrder` 可代行，店主與代行都必填 `request_id`；成功時通知店主；代行的確認視窗依 D14。
   - 不能動：取消的狀態規則與退款金額、店主的畫面、買家通知。
   - 驗收：同步驟 8a；另加 integration：重送只取消一次、只退款一次、只通知店主一次；店主自己取消時不通知店主。
-- [ ] **9b. 代行主動退款**（被擋於：步驟 9a、B8 步驟 11 進 dev）
+- [x] **9b. 代行主動退款**（被擋於：步驟 9a、B8 步驟 11 進 dev）
   - `RefundSellerOrder` 可代行，稽核動作 `ORDER_REFUND`，其餘同 9a；售後案件的方法全部維持不可代行並有測試守門。
   - 驗收：同 9a；另加 integration：超過可退金額被拒。
 - [ ] **10. 收尾**：模組完成的定義逐項核對；design-review 看 diff；附件無空格；行為併入規格，設計書 56 仍描述舊 gateway 版的本文刪除、只留規格沒有的部分；CARRYOVER 每個「到 A10」的列改成現況；延後項搬回主清單；主計畫 A10 打勾；刪本計畫與附件。步驟 8 畫面與步驟 9 若仍等 B8，移到 B8 計畫後即可收尾。
@@ -172,5 +172,5 @@
 | 8a 代行出貨後端 | 完成 | 本機檢查；`/code-review` 沒有重要發現；CI（`8e9778fe1`）：整合測試、`a10-8a` 的 mutation、iOS 通過 | 工作階段開始時的角色過濾沒有專屬測試 | `8e9778fe1` |
 | 8b 代行訂單頁 | 完成 | 本機檢查；`/code-review` 發現 2（e2e 的按鈕名稱比對太寬；代行的搜尋提示寫了查不到的收件人），都已修；CI（`215ab27a2`）9 個 workflow 全部通過，含 website e2e 與 mutation | | `215ab27a2` |
 | 9a 代行取消訂單 | 完成 | 本機檢查全過；審查 3 個發現都已修；`01fc24cfd` 的 CI 16 個 workflow 全過（含 integration、mutation、e2e、iOS） | | |
-| 9b 代行主動退款 | 程式完成，畫面待 CI | 後端 `c2de84baf` 的 CI 15 個 workflow 全過（含 integration、mutation、e2e），審查 1 個發現已修；畫面本機檢查全過，審查 0 個發現 | 畫面的 e2e、mutation 由 CI 跑；iOS 因沒有 macOS 機器未執行，重跑中 | |
-| 10 收尾 | 未開始 | | | |
+| 9b 代行主動退款 | 完成 | 後端 `c2de84baf`、畫面 `249e57262` 的 CI 除 iOS 外全過（含 integration、mutation、e2e）；審查 1 個發現已修 | iOS 因沒有 macOS 機器未執行，看之後版本的結果 | |
+| 10 收尾 | 進行中 | design-review 17 個發現已處理（D15），主要修正 `d03b5fc1c` 已推 dev、待 CI；審查 7 個小問題已修 6 個、1 個只影響顯示不改 | 規格併入、設計書 56 舊本文、CARRYOVER、延後項搬回、主計畫打勾、刪計畫與附件、清 worktree 尚未做 | |

@@ -37,6 +37,7 @@ message SellerDelegationSession {
   int32 read_count = 10;
   int32 change_count = 11;
   int32 reveal_count = 12;
+  bool records_expired = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerDelegationAction {
@@ -58,6 +59,7 @@ message ListMyDelegationSessionsRequest {
 message ListMyDelegationSessionsResponse {
   repeated SellerDelegationSession sessions = 1;
   string next_page_token = 2;
+  int32 audit_retention_days = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListMyDelegationActionsRequest {

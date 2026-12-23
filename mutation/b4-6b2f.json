@@ -112,8 +112,8 @@
    "id": "activity-page-loads-actions-before-expanding",
    "stack": "website",
    "file": "website/features/seller-delegation-activity/DelegationActivityPage.tsx",
-   "old": "{open ? (\n\t\t\t\t<div id={panelId}>",
-   "new": "{true ? (\n\t\t\t\t<div id={panelId}>",
+   "old": "{open ? (\n\t\t\t\t\t\t<div id={panelId}>",
+   "new": "{true ? (\n\t\t\t\t\t\t<div id={panelId}>",
    "test": "features/seller-delegation-activity/DelegationActivityPage.unit.test.ts loads actions only when a row is expanded",
    "why": "the activity page fetches every session's actions up front instead of on expand"
   },

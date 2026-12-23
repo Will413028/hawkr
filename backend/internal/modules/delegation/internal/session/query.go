@@ -111,6 +111,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 		FailedOperationCount: c.FailedCount,
 		ActionCounts:         actions,
 		AuditRetentionDays:   model.DelegationAuditRetentionDays,
+		RecordsExpired:       recordsExpired(s.IssuedAt, now),
 	}, nil
 }
 

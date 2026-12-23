@@ -93,3 +93,26 @@ func TestAuditRetentionDeletesOnlyRowsOlderThan730DaysInBatches(t *testing.T) {
 		t.Fatalf("重跑刪除 %d 列, %v", again, err)
 	}
 }
+
+func TestSessionRecordsExpireAtTheRetentionCutoff(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+	f.grant(t, admin, testStore)
+	s := f.start(t, startInput(admin, testStore, "ik-1"))
+
+	for _, c := range []struct {
+		age  time.Duration
+		want bool
+	}{{730 * 24 * time.Hour, false}, {730*24*time.Hour + time.Microsecond, true}} {
+		f.now = s.Session.IssuedAt.Add(c.age)
+		page, err := f.m.StoreDelegationSessions(ctx, testStore, DelegationPaging{})
+		if err != nil || len(page.Sessions) != 1 || page.Sessions[0].RecordsExpired != c.want || page.AuditRetentionDays != model.DelegationAuditRetentionDays {
+			t.Fatalf("經過 %s：%+v, %v", c.age, page, err)
+		}
+		summary, err := f.m.DelegationSessionSummary(ctx, s.Session.ID)
+		if err != nil || summary.RecordsExpired != c.want {
+			t.Fatalf("經過 %s：摘要 records expired = %v, %v", c.age, summary.RecordsExpired, err)
+		}
+	}
+}

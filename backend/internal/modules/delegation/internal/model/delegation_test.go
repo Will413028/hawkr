@@ -43,7 +43,7 @@ func TestCapabilitiesAreTheClosedFourteen(t *testing.T) {
 
 func TestAuditActionRules(t *testing.T) {
 	if n := len(AuditActions()); n != 26 {
-		t.Fatalf("登錄的動作 %d 個，預期 27", n)
+		t.Fatalf("登錄的動作 %d 個，預期 26", n)
 	}
 	cases := []struct {
 		action AuditAction

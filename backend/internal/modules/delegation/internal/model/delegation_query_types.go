@@ -47,6 +47,7 @@ type DelegationSummary struct {
 	ActionCounts         []ActionCount
 
 	AuditRetentionDays int
+	RecordsExpired     bool
 }
 
 type DelegationSessionFilter struct {

@@ -3,14 +3,13 @@ package audit
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
 
 func (m *Module) PurgeExpired(ctx context.Context) (int64, error) {
-	before := m.d.Now().Add(-model.DelegationAuditRetentionDays * 24 * time.Hour)
+	before := model.AuditRetentionCutoff(m.d.Now())
 	var total int64
 	for {
 		n, err := m.q(ctx).DeleteExpiredAuditLogs(ctx, store.DeleteExpiredAuditLogsParams{Before: before, RowLimit: model.AuditPurgeBatch})

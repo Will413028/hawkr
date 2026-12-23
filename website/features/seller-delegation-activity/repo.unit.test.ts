@@ -111,6 +111,7 @@ describe("listDelegationSessions", () => {
 				readCount: 1,
 				changeCount: 2,
 				revealCount: 3,
+				recordsExpired: false,
 			},
 		]);
 	});

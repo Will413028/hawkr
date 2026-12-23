@@ -27,7 +27,7 @@
 | 每個代行寫入另算 `payload_hash` 存進稽核列 | 有人用它比對或舉證 | 不成立：沒有比對、沒有讀取端 | 同上 | 刪除欄位、參數、`Actor.PayloadHash` 與各處的雜湊。 |
 | 稽核列先寫後改、另有 `confirmed_at` | 寫入前先記 `PENDING`，事後確認 | 不成立：結果在 INSERT 前就完整 | 稽核紀錄只追加不改（NIST SP 800-53 AU-9） | 單一 INSERT 寫最終結果，刪 `confirmed_at`。 |
 | 工作階段時間強制整秒（CHECK、`date_trunc`） | 舊 parser 只收 3 位小數秒 | 不成立：parser 已刪，對外是 `google.protobuf.Timestamp` | `timestamptz` 原精度，顯示端決定格式 | 刪除 CHECK 與截秒。 |
-| 維運補正動作 `AUDIT_CORRECTION` | 有補正流程與寫入端 | 不成立：沒有寫入端，`PENDING` 已刪 | 有流程時再加 | 從 enum、CHECK 與文案刪除，proto 編號保留不用。 |
+| 維運補正動作 `AUDIT_CORRECTION` | 有補正流程與寫入端 | 不成立：沒有寫入端，`PENDING` 已刪 | 有流程時再加 | 從 enum、CHECK 與文案刪除，proto 編號重排，不留 `reserved`。 |
 | 單體代行寫入的重送讀回資源（B4-5d） | 重送回第一次的結果 | 需求成立；讀回不成立：兩次之間資源被改或刪，重送回目前的樣子或 NOT_FOUND | 冪等回應與稽核分開存、各有保存期限（Stripe idempotency keys、Brandur 的 Postgres `idempotency_keys`） | 回應由 API 層的 `platform/idempotency` 存 24 小時（D79），delegation 不存回應：B4-5d 的事件快照、重送回應表與回放用的快照型別由 B4-6b2a3b2 刪除；重播記一列 `REPLAYED` 稽核，資源與批次品項複製自第一次的稽核列。守門：`TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems`、`TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason`（mutation `b4-6.json`） |
 | CodeMeta 下發中文標籤、session 存理由快照 | 舊契約仍讀文字 | 不成立：Connect 只傳理由 enum | 文字由 client 呈現；事實快照按需保存 | session 只存 `reason_code`，沒有理由標籤欄。 |
 | `admin_accounts.delegation_enabled` 人工 SQL，取消不撤銷 | 小型營運名單 | 資格屬代行；跨 schema 兩步無原子性 | 併入後台角色權限 `delegation.sessions.create`，不另存資格；撤銷角色與撤銷 session 同 transaction | 沒有資格表；`OnAdminRoleRevoked` 撤銷 active session。 |

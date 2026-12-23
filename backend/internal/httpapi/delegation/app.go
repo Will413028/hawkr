@@ -69,6 +69,7 @@ func sellerSessionPB(s moddelegation.SellerSession) *dpb.SellerDelegationSession
 		Reason: rpc.EnumToProto[dpb.DelegationReason](s.Reason), CaseReference: s.CaseReference,
 		Capabilities: capabilitiesToProto(s.Capabilities), StartTime: timestamppb.New(s.IssuedAt),
 		State: sellerStateToProto(s), ReadCount: count(s.ReadCount), ChangeCount: count(s.ChangeCount), RevealCount: count(s.RevealCount),
+		RecordsExpired: s.RecordsExpired,
 	}
 	if s.EndedAt != nil {
 		out.EndTime = timestamppb.New(*s.EndedAt)
@@ -98,7 +99,8 @@ func (h *App) ListMyDelegationSessions(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	out := &dpb.ListMyDelegationSessionsResponse{Sessions: make([]*dpb.SellerDelegationSession, len(page.Sessions)), NextPageToken: nextToken(scope, page.Next)}
+	out := &dpb.ListMyDelegationSessionsResponse{Sessions: make([]*dpb.SellerDelegationSession, len(page.Sessions)), NextPageToken: nextToken(scope, page.Next),
+		AuditRetentionDays: int32(page.AuditRetentionDays)} //nolint:gosec // fixed at 730
 	for i, s := range page.Sessions {
 		out.Sessions[i] = sellerSessionPB(s)
 	}

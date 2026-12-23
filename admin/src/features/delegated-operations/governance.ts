@@ -62,36 +62,26 @@ export const DELEGATED_AUDIT_RESOURCE_TYPES =
 export const DELEGATED_AUDIT_ACTIONS = enumMembers<AuditAction>(AuditAction);
 
 export interface DelegatedAuditActionGroup {
-	resourceType: AuditResourceType | null;
+	resourceType: AuditResourceType;
 	actions: AuditAction[];
 }
 
-const ACTION_RESOURCE_PREFIXES: ReadonlyArray<
-	readonly [AuditResourceType, string]
-> = [
-	[AuditResourceType.STOREFRONT, "STOREFRONT_"],
-	[AuditResourceType.PRODUCT, "PRODUCT_"],
-	[AuditResourceType.POST, "POST_"],
-	[AuditResourceType.ORDER, "ORDER_"],
-	[AuditResourceType.MEDIA, "MEDIA_"],
-];
+type AssertNever<T extends never> = T;
+
+export type UngroupedAuditActionName = AssertNever<
+	Exclude<
+		keyof typeof AuditAction,
+		"UNSPECIFIED" | `${keyof typeof AuditResourceType}_${string}`
+	>
+>;
 
 export function delegatedAuditActionGroups(): DelegatedAuditActionGroup[] {
-	const groups: DelegatedAuditActionGroup[] = ACTION_RESOURCE_PREFIXES.map(
-		([resourceType]) => ({ resourceType, actions: [] }),
-	);
-	const other: DelegatedAuditActionGroup = {
-		resourceType: null,
-		actions: [],
-	};
-	for (const action of DELEGATED_AUDIT_ACTIONS) {
-		const name = AuditAction[action];
-		const index = ACTION_RESOURCE_PREFIXES.findIndex(([, prefix]) =>
-			name.startsWith(prefix),
-		);
-		(index === -1 ? other : groups[index]).actions.push(action);
-	}
-	return [...groups, other].filter((group) => group.actions.length > 0);
+	return DELEGATED_AUDIT_RESOURCE_TYPES.map((resourceType) => ({
+		resourceType,
+		actions: DELEGATED_AUDIT_ACTIONS.filter((action) =>
+			AuditAction[action].startsWith(`${AuditResourceType[resourceType]}_`),
+		),
+	})).filter((group) => group.actions.length > 0);
 }
 
 export function enumClass(

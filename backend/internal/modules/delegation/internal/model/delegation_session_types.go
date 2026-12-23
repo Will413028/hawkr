@@ -154,11 +154,15 @@ type SellerSession struct {
 	ReadCount     int64
 	ChangeCount   int64
 	RevealCount   int64
+
+	RecordsExpired bool
 }
 
 type SellerSessionPage struct {
 	Sessions []SellerSession
 	Next     *PageKey
+
+	AuditRetentionDays int
 }
 
 type SellerAction struct {

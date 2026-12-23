@@ -152,3 +152,28 @@ test("變更摘要：只記欄位名的只列名稱，有前後值的列出前�
 	await view.render();
 	assert.ok(bodyText().includes("店家名稱；商店 Logo；庫存 3 → 5"));
 });
+
+test("超過保留期的工作階段：一行說明取代動作數與稽核清單，不顯示 0", async () => {
+	const transport = createRouterTransport(({ service }) => {
+		service(DelegationAdminService, {
+			getSessionSummary: () => ({
+				summary: {
+					session: session(),
+					durationSeconds: 327,
+					auditRetentionDays: 730,
+					recordsExpired: true,
+				},
+			}),
+			listAuditLogs: () => ({ auditLogs: [], nextPageToken: "", totalSize: 0 }),
+		});
+	});
+	const view = mount(
+		h(SessionAuditConsole, { sessionId: SESSION_ID }),
+		transport,
+	);
+	await view.render();
+	const text = bodyText();
+	assert.ok(text.includes("操作紀錄已超過 730 天的保留期限"));
+	assert.doesNotMatch(text, /成功操作|風險操作|操作結果|還沒有任何代行操作/u);
+	assert.equal(dom.window.document.querySelector(".adm-audit-table"), null);
+});

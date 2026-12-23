@@ -256,6 +256,7 @@
 			"emptyTitle": "No platform staff have operated your store",
 			"emptyDescription": "If they ever do, each session will be listed here",
 			"retry": "Retry",
+			"recordsExpired": "Activity records are past the {days}-day retention period",
 			"expand": "View actions",
 			"collapse": "Hide actions",
 			"actionsLabel": "Actions (newest first)",

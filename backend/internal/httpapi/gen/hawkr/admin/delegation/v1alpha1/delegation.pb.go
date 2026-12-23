@@ -677,6 +677,7 @@ type SessionSummary struct {
 	AuditRetentionDays   int32                  `protobuf:"varint,8,opt,name=audit_retention_days,json=auditRetentionDays,proto3" json:"audit_retention_days,omitempty"`
 	FailedOperationCount int32                  `protobuf:"varint,9,opt,name=failed_operation_count,json=failedOperationCount,proto3" json:"failed_operation_count,omitempty"`
 	ActionCounts         []*ActionCount         `protobuf:"bytes,10,rep,name=action_counts,json=actionCounts,proto3" json:"action_counts,omitempty"`
+	RecordsExpired       bool                   `protobuf:"varint,11,opt,name=records_expired,json=recordsExpired,proto3" json:"records_expired,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -758,6 +759,13 @@ func (x *SessionSummary) GetActionCounts() []*ActionCount {
 		return x.ActionCounts
 	}
 	return nil
+}
+
+func (x *SessionSummary) GetRecordsExpired() bool {
+	if x != nil {
+		return x.RecordsExpired
+	}
+	return false
 }
 
 type ActionCount struct {
@@ -3294,7 +3302,7 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\rrevoke_reason\x18\x10 \x01(\tH\x02R\frevokeReason\x88\x01\x01B\x16\n" +
 	"\x14_revoked_by_admin_idB\x1a\n" +
 	"\x18_revoked_by_display_nameB\x10\n" +
-	"\x0e_revoke_reason\"\xe0\x03\n" +
+	"\x0e_revoke_reason\"\x8e\x04\n" +
 	"\x0eSessionSummary\x12B\n" +
 	"\asession\x18\x01 \x01(\v2(.hawkr.admin.delegation.v1alpha1.SessionR\asession\x12)\n" +
 	"\x10duration_seconds\x18\x02 \x01(\x05R\x0fdurationSeconds\x12'\n" +
@@ -3303,7 +3311,8 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x14audit_retention_days\x18\b \x01(\x05R\x12auditRetentionDays\x124\n" +
 	"\x16failed_operation_count\x18\t \x01(\x05R\x14failedOperationCount\x12Q\n" +
 	"\raction_counts\x18\n" +
-	" \x03(\v2,.hawkr.admin.delegation.v1alpha1.ActionCountR\factionCountsJ\x04\b\x05\x10\bR\x13pending_audit_countR\x18fulfillment_action_countR\x14finance_action_count\"v\n" +
+	" \x03(\v2,.hawkr.admin.delegation.v1alpha1.ActionCountR\factionCounts\x12,\n" +
+	"\x0frecords_expired\x18\v \x01(\bB\x03\xe0A\x03R\x0erecordsExpiredJ\x04\b\x05\x10\bR\x13pending_audit_countR\x18fulfillment_action_countR\x14finance_action_count\"v\n" +
 	"\vActionCount\x12>\n" +
 	"\x06action\x18\x01 \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditActionR\x06action\x12'\n" +
 	"\x0fsucceeded_count\x18\x02 \x01(\x05R\x0esucceededCount\"h\n" +

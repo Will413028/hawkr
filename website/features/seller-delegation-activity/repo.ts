@@ -37,6 +37,7 @@ export interface DelegationSessionView {
 	readCount: number;
 	changeCount: number;
 	revealCount: number;
+	recordsExpired: boolean;
 }
 
 export interface DelegationActionView {
@@ -53,6 +54,7 @@ export interface DelegationActionView {
 export interface DelegationSessionsPage {
 	sessions: DelegationSessionView[];
 	nextPageToken: string;
+	auditRetentionDays: number;
 }
 
 export interface DelegationActionsPage {
@@ -81,6 +83,7 @@ export function delegationSessionFrom(
 		readCount: s.readCount,
 		changeCount: s.changeCount,
 		revealCount: s.revealCount,
+		recordsExpired: s.recordsExpired,
 	};
 }
 
@@ -118,6 +121,7 @@ export async function listDelegationSessions(
 	return {
 		sessions: res.sessions.map(delegationSessionFrom),
 		nextPageToken: res.nextPageToken,
+		auditRetentionDays: res.auditRetentionDays,
 	};
 }
 

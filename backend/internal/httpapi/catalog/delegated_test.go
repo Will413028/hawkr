@@ -739,7 +739,7 @@ func TestBatchUnpublishValidatesItems(t *testing.T) {
 	}
 }
 
-func TestBatchUnpublishIsOneComponentCallOneModuleCallAndOrderIndependentHash(t *testing.T) {
+func TestBatchUnpublishIsOneComponentCallOneModuleCallAndOrderIndependentItems(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	a, b := uuid.UUID{2}, uuid.UUID{1}

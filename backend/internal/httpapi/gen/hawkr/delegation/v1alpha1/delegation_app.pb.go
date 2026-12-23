@@ -92,6 +92,7 @@ type SellerDelegationSession struct {
 	ReadCount        int32                  `protobuf:"varint,10,opt,name=read_count,json=readCount,proto3" json:"read_count,omitempty"`
 	ChangeCount      int32                  `protobuf:"varint,11,opt,name=change_count,json=changeCount,proto3" json:"change_count,omitempty"`
 	RevealCount      int32                  `protobuf:"varint,12,opt,name=reveal_count,json=revealCount,proto3" json:"reveal_count,omitempty"`
+	RecordsExpired   bool                   `protobuf:"varint,13,opt,name=records_expired,json=recordsExpired,proto3" json:"records_expired,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -208,6 +209,13 @@ func (x *SellerDelegationSession) GetRevealCount() int32 {
 		return x.RevealCount
 	}
 	return 0
+}
+
+func (x *SellerDelegationSession) GetRecordsExpired() bool {
+	if x != nil {
+		return x.RecordsExpired
+	}
+	return false
 }
 
 type SellerDelegationAction struct {
@@ -363,11 +371,12 @@ func (x *ListMyDelegationSessionsRequest) GetPageToken() string {
 }
 
 type ListMyDelegationSessionsResponse struct {
-	state         protoimpl.MessageState     `protogen:"open.v1"`
-	Sessions      []*SellerDelegationSession `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
-	NextPageToken string                     `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState     `protogen:"open.v1"`
+	Sessions           []*SellerDelegationSession `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	NextPageToken      string                     `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	AuditRetentionDays int32                      `protobuf:"varint,3,opt,name=audit_retention_days,json=auditRetentionDays,proto3" json:"audit_retention_days,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ListMyDelegationSessionsResponse) Reset() {
@@ -412,6 +421,13 @@ func (x *ListMyDelegationSessionsResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *ListMyDelegationSessionsResponse) GetAuditRetentionDays() int32 {
+	if x != nil {
+		return x.AuditRetentionDays
+	}
+	return 0
 }
 
 type ListMyDelegationActionsRequest struct {
@@ -530,7 +546,7 @@ var File_hawkr_delegation_v1alpha1_delegation_app_proto protoreflect.FileDescrip
 
 const file_hawkr_delegation_v1alpha1_delegation_app_proto_rawDesc = "" +
 	"\n" +
-	".hawkr/delegation/v1alpha1/delegation_app.proto\x12\x19hawkr.delegation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a*hawkr/delegation/v1alpha1/delegation.proto\"\xd0\x04\n" +
+	".hawkr/delegation/v1alpha1/delegation_app.proto\x12\x19hawkr.delegation.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a*hawkr/delegation/v1alpha1/delegation.proto\"\xfe\x04\n" +
 	"\x17SellerDelegationSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_code\x18\x02 \x01(\tR\vdisplayCode\x12,\n" +
@@ -546,7 +562,8 @@ const file_hawkr_delegation_v1alpha1_delegation_app_proto_rawDesc = "" +
 	"read_count\x18\n" +
 	" \x01(\x05R\treadCount\x12!\n" +
 	"\fchange_count\x18\v \x01(\x05R\vchangeCount\x12!\n" +
-	"\freveal_count\x18\f \x01(\x05R\vrevealCount\"\xc5\x03\n" +
+	"\freveal_count\x18\f \x01(\x05R\vrevealCount\x12,\n" +
+	"\x0frecords_expired\x18\r \x01(\bB\x03\xe0A\x03R\x0erecordsExpired\"\xc5\x03\n" +
 	"\x16SellerDelegationAction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12>\n" +
 	"\x06action\x18\x02 \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditActionR\x06action\x12E\n" +
@@ -563,10 +580,11 @@ const file_hawkr_delegation_v1alpha1_delegation_app_proto_rawDesc = "" +
 	"\x1fListMyDelegationSessionsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"\x9a\x01\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\xd1\x01\n" +
 	" ListMyDelegationSessionsResponse\x12N\n" +
 	"\bsessions\x18\x01 \x03(\v22.hawkr.delegation.v1alpha1.SellerDelegationSessionR\bsessions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x80\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x125\n" +
+	"\x14audit_retention_days\x18\x03 \x01(\x05B\x03\xe0A\x03R\x12auditRetentionDays\"\x80\x01\n" +
 	"\x1eListMyDelegationActionsRequest\x12\"\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tsessionId\x12\x1b\n" +

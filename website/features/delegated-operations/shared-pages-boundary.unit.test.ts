@@ -24,6 +24,9 @@ const DELEGATION_DECISIONS = [
 	/\bdelegationSessionId\b/,
 	/\bworkspaceBase\s*(?:[!=]==?|\?\?|\|\||&&|\?(?![.:]))/,
 	/![\w.]*\bworkspaceBase\b/,
+	/\bworkspaceBase\s*(?:\?\.|\.)\s*(?:startsWith|includes|endsWith|length)\b/,
+	/\bownerStoreId\s*[!=]==?\s*null\b/,
+	/\bnull\s*[!=]==?\s*[\w.]*\bownerStoreId\b/,
 	/\.mode\s*[!=]==?/,
 	/\bscope\.mode\b/,
 	/\{[^}]*\bmode\b[^}]*\}\s*=\s*useSellerDataScope/,
@@ -110,6 +113,13 @@ test("守門 regex 自我檢查", () => {
 		'href={`${scope.workspaceBase ?? "/seller-center"}/orders`}',
 		"scope.workspaceBase ? a : b",
 		"if (!scope.workspaceBase) return;",
+		'scope.workspaceBase.startsWith("/adm")',
+		'scope.workspaceBase?.includes("/adm/")',
+		'scope.workspaceBase.endsWith("seller-center")',
+		"scope.workspaceBase.length > 14",
+		"const delegated = scope.ownerStoreId !== null;",
+		"if (scope.ownerStoreId == null) return;",
+		"null === scope.ownerStoreId",
 	]) {
 		expect(decidesByDelegation(source), source).toBe(true);
 	}
@@ -117,6 +127,7 @@ test("守門 regex 自我檢查", () => {
 		'scope.hasCapability("orders.after_sales")',
 		"href={`${scope.workspaceBase}/orders`}",
 		"() => productRoutes(scope.workspaceBase),",
+		"const sellerId = scope.ownerStoreId ?? storeIdOf(seller);",
 	]) {
 		expect(decidesByDelegation(source), source).toBe(false);
 	}
