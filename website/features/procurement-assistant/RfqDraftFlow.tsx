@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
+import AppImage from "@/components/shared/AppImage";
 import { Button } from "@/components/ui";
 import type {
 	DeliveryArea,
@@ -18,8 +19,10 @@ import {
 } from "./buyer-currency";
 import { countSelectedRecipients } from "./candidate-grouping";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
-import ReferenceImagesField from "./ReferenceImagesField";
-import type { AttachedImage } from "./reference-images";
+import ReferenceImagesDialog, {
+	type ReferenceImagesSave,
+	type ReferenceImagesSaveResult,
+} from "./ReferenceImagesDialog";
 import {
 	BUYER_NOTE_MAX_LENGTH,
 	type RfqCommandFailure,
@@ -62,14 +65,10 @@ interface RfqDraftFlowProps {
 	approvalEnabled: boolean;
 	published?: boolean;
 	referenceImagesChange?: {
-		value: AttachedImage[];
-		unsent: boolean;
-		uploading: boolean;
-		sending: boolean;
 		pending: boolean;
-		onUploadingChange: (uploading: boolean) => void;
-		onChange: (images: AttachedImage[], blocked: boolean) => void;
-		onDiscard: () => void;
+		onSave: (
+			command: ReferenceImagesSave,
+		) => Promise<ReferenceImagesSaveResult>;
 	};
 	addressChange?: {
 		returnPath: string;
@@ -174,6 +173,7 @@ export default function RfqDraftFlow({
 	const locale = useLocale();
 	const [step, setStep] = React.useState(0);
 	const [areaPickerOpen, setAreaPickerOpen] = React.useState(false);
+	const [imagesEditing, setImagesEditing] = React.useState(false);
 	const [furthestStep, setFurthestStep] = React.useState(0);
 	const [desiredPriceLower, setDesiredPriceLower] = React.useState("");
 	const [desiredPriceUpper, setDesiredPriceUpper] = React.useState("");
@@ -270,19 +270,8 @@ export default function RfqDraftFlow({
 	const preview = previewState.status === "success" ? previewState.data : null;
 	const publicationLocked =
 		executionState.status === "loading" || executionState.status === "success";
-	const imagesBlocking = Boolean(
-		referenceImagesChange?.uploading || referenceImagesChange?.unsent,
-	);
-	const imagesLocked = published || publicationLocked;
-	const imagesBusy = imagesLocked || Boolean(referenceImagesChange?.pending);
-	const imagesBusyRef = React.useRef(imagesBusy);
-	imagesBusyRef.current = imagesBusy;
 	const canProceed = Boolean(
-		approvalEnabled &&
-			preview &&
-			snapshotReconfirmed &&
-			!refreshingSnapshot &&
-			!imagesBlocking,
+		approvalEnabled && preview && snapshotReconfirmed && !refreshingSnapshot,
 	);
 
 	const clearDerivedPriceState = React.useCallback(() => {
@@ -311,7 +300,6 @@ export default function RfqDraftFlow({
 		if (
 			previewInFlightRef.current === previewOperationRef.current ||
 			publicationLocked ||
-			imagesBlocking ||
 			!requestId ||
 			!revisionId
 		)
@@ -379,7 +367,6 @@ export default function RfqDraftFlow({
 		desiredPriceLower,
 		desiredPriceUpper,
 		desiredRangeBlocking,
-		imagesBlocking,
 		invalidatePublicationApproval,
 		onPreviewRfqPrice,
 		publicationLocked,
@@ -398,7 +385,6 @@ export default function RfqDraftFlow({
 	const runPublicationPreview = React.useCallback(async () => {
 		if (
 			publicationInFlightRef.current ||
-			imagesBlocking ||
 			!hasRecipients ||
 			!publicationReconfirmed ||
 			responseDeadlineError ||
@@ -456,7 +442,6 @@ export default function RfqDraftFlow({
 		candidates,
 		exactMatchRequired,
 		hasRecipients,
-		imagesBlocking,
 		onPreviewRfqPublication,
 		preview,
 		publicationReconfirmed,
@@ -471,7 +456,6 @@ export default function RfqDraftFlow({
 			publicationState.status === "success" ? publicationState.data : null;
 		if (
 			executionInFlightRef.current ||
-			imagesBlocking ||
 			!current ||
 			!revisionId ||
 			executionState.status === "success"
@@ -512,7 +496,6 @@ export default function RfqDraftFlow({
 		}
 	}, [
 		executionState.status,
-		imagesBlocking,
 		invalidatePublicationApproval,
 		onExecuteRfqPublication,
 		onPublicationExecuted,
@@ -537,7 +520,6 @@ export default function RfqDraftFlow({
 	};
 
 	const goToStep = (nextStep: number) => {
-		if (imagesBlocking) return;
 		if (publicationLocked && nextStep !== 2 && nextStep !== RECONFIRM_STEP)
 			return;
 		if (nextStep === RECONFIRM_STEP && !(preview && snapshotReconfirmed))
@@ -569,7 +551,6 @@ export default function RfqDraftFlow({
 						key={label}
 						type="button"
 						disabled={
-							imagesBlocking ||
 							index > furthestStep ||
 							(publicationLocked && index !== 2 && index !== RECONFIRM_STEP)
 						}
@@ -603,58 +584,58 @@ export default function RfqDraftFlow({
 								<span>需求內容</span>
 								<textarea value={details} readOnly rows={3} />
 							</label>
-							{referenceImagesChange || slots.referenceImages ? (
-								<ReferenceImagesField
-									value={
-										referenceImagesChange?.value ?? slots.referenceImages ?? []
-									}
-									onChange={(images) =>
-										referenceImagesChange?.onChange(
-											images,
-											imagesBusyRef.current,
-										)
-									}
-									onUploadingChange={referenceImagesChange?.onUploadingChange}
-									disabled={
-										!referenceImagesChange ||
-										referenceImagesChange.uploading ||
-										imagesBusy
-									}
-								/>
-							) : null}
-							{referenceImagesChange?.unsent &&
-							!referenceImagesChange.sending ? (
-								<div role="status">
-									<p>
-										{imagesLocked
-											? t("referenceImagesUnsentPublished")
-											: t("referenceImagesUnsent")}
-									</p>
-									{imagesLocked ? null : (
-										<Button
-											variant="bordered"
-											color="default"
-											size="sm"
-											disabled={imagesBusy}
-											onClick={() =>
-												referenceImagesChange.onChange(
-													referenceImagesChange.value,
-													imagesBusyRef.current,
-												)
-											}
-										>
-											{t("referenceImagesResend")}
-										</Button>
-									)}
-									<Button
-										variant="light"
-										color="default"
-										size="sm"
-										onClick={referenceImagesChange.onDiscard}
+							<div className="assistant-rfq-draft__reference-images">
+								<span>{t("referenceImagesLabel")}</span>
+								{slots.referenceImages?.length ? (
+									<ul>
+										{slots.referenceImages.map((image, index) => (
+											<li key={image.key}>
+												{image.url ? (
+													<AppImage
+														src={image.url}
+														alt={t("referenceImageAlt", { index: index + 1 })}
+														width={64}
+														height={64}
+														sizes="64px"
+														className="w-16 h-16 rounded-hkui-md object-cover bg-default-100"
+													/>
+												) : (
+													t("referenceImageRemoved")
+												)}
+											</li>
+										))}
+									</ul>
+								) : (
+									<p>{t("referenceImagesEmpty")}</p>
+								)}
+								{referenceImagesChange ? (
+									<button
+										type="button"
+										className="assistant-rfq-draft__field-action"
+										disabled={
+											!revisionId ||
+											published ||
+											publicationLocked ||
+											referenceImagesChange.pending
+										}
+										onClick={() => setImagesEditing(true)}
 									>
-										{t("referenceImagesDiscard")}
-									</Button>
-								</div>
+										{t("referenceImagesChange")}
+									</button>
+								) : null}
+							</div>
+							{referenceImagesChange && imagesEditing && revisionId ? (
+								<ReferenceImagesDialog
+									revisionId={revisionId}
+									saved={slots.referenceImages ?? []}
+									disabled={
+										published ||
+										publicationLocked ||
+										referenceImagesChange.pending
+									}
+									onSave={referenceImagesChange.onSave}
+									onClose={() => setImagesEditing(false)}
+								/>
 							) : null}
 							<div className="assistant-rfq-draft__field-row">
 								<label>
@@ -1346,7 +1327,7 @@ export default function RfqDraftFlow({
 								回到對話修改
 							</Button>
 							<Button
-								disabled={!hasRequiredContext || imagesBlocking}
+								disabled={!hasRequiredContext}
 								onClick={() => goToStep(1)}
 								endContent={
 									<AppIcon name="arrow-right" size={17} aria-hidden="true" />
@@ -1417,8 +1398,7 @@ export default function RfqDraftFlow({
 									!hasRecipients ||
 									!publicationReconfirmed ||
 									Boolean(responseDeadlineError) ||
-									publicationState.status === "success" ||
-									imagesBlocking
+									publicationState.status === "success"
 								}
 								isLoading={publicationState.status === "loading"}
 								loadingLabel="取得核准中…"
@@ -1436,9 +1416,7 @@ export default function RfqDraftFlow({
 							</Button>
 							{publicationState.status === "success" ? (
 								<Button
-									disabled={
-										executionState.status === "success" || imagesBlocking
-									}
+									disabled={executionState.status === "success"}
 									isLoading={executionState.status === "loading"}
 									loadingLabel="發布中…"
 									onClick={() => void runPublicationExecute()}

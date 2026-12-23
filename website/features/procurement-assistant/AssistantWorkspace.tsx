@@ -40,7 +40,6 @@ import {
 	trackHawkrAgentEntryPromptSubmit,
 	trackHawkrAgentEntryView,
 } from "./telemetry";
-import { useDraftReferenceImages } from "./useDraftReferenceImages";
 import { useProcurementSession } from "./useProcurementSession";
 import { useReferenceImageDraft } from "./useReferenceImageDraft";
 import { useRunActivityStream } from "./useRunActivityStream";
@@ -181,26 +180,16 @@ export default function AssistantWorkspace({
 		needsRequirementRefresh;
 	const isProcessing = session.pendingTurn || session.stage === "searching";
 	const [editingDraft, setEditingDraft] = React.useState(false);
-	const draftEditsRef = React.useRef(0);
 	const submitDraftEdit = async (
 		answer: Parameters<typeof session.submitAnswer>[0],
 	) => {
-		draftEditsRef.current += 1;
 		setEditingDraft(true);
 		try {
-			return Boolean(
-				await session.submitAnswer({ ...answer, keepResults: true }),
-			);
+			return await session.submitAnswer({ ...answer, keepResults: true });
 		} finally {
-			draftEditsRef.current -= 1;
-			if (draftEditsRef.current === 0) setEditingDraft(false);
+			setEditingDraft(false);
 		}
 	};
-	const draftImages = useDraftReferenceImages(
-		session.requestId ?? "",
-		session.slots.referenceImages,
-		(referenceImages) => submitDraftEdit({ slotKey: "spec", referenceImages }),
-	);
 	const resultsVisible =
 		hasResults && panelOpen && (!isProcessing || editingDraft);
 	const addressReturnPath = assistantReturnPath(
@@ -799,15 +788,14 @@ export default function AssistantWorkspace({
 						onExecuteRfqPublication={session.executeRfqPublication}
 						onRefreshSnapshot={session.refreshCurrentSnapshot}
 						referenceImagesChange={{
-							value: draftImages.images,
-							unsent: draftImages.unsent,
-							uploading: draftImages.uploading,
-							sending: draftImages.sending,
 							pending: session.pendingTurn || Boolean(session.pendingInterrupt),
-							onUploadingChange: draftImages.setUploading,
-							onChange: (images, blocked) =>
-								void draftImages.change(images, blocked),
-							onDiscard: draftImages.discard,
+							onSave: ({ images, expectedRevisionId, clientRequestId }) =>
+								submitDraftEdit({
+									slotKey: "spec",
+									referenceImages: images,
+									expectedRevisionId,
+									clientRequestId,
+								}),
 						}}
 						addressChange={{
 							returnPath: addressReturnPath,

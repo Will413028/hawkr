@@ -226,24 +226,6 @@
       "why": "附圖後仍再問規格：預期紅在「want question for BUDGET_PER_UNIT」"
     },
     {
-      "id": "web-upload-blocks-publish",
-      "stack": "website",
-      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
-      "old": "executionState.status === \"success\" || imagesBlocking\n",
-      "new": "executionState.status === \"success\"\n",
-      "test": "features/procurement-assistant/__tests__/RfqDraftFlow.publication-execute.test.ts 參考圖上傳中按發布不會送出",
-      "why": "發布鈕不擋上傳中：預期紅在 cta.disabled toBe(true)"
-    },
-    {
-      "id": "web-busy-upload-is-held",
-      "stack": "website",
-      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
-      "old": "imagesBusyRef.current = imagesBusy;",
-      "new": "imagesBusyRef.current = false;",
-      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳完成時需求處理中：圖留著、可重試，不送出",
-      "why": "完成時不重查處理中：預期紅在 submitAnswer not.toHaveBeenCalled"
-    },
-    {
       "id": "web-draft-edit-keeps-panel",
       "stack": "website",
       "file": "website/features/procurement-assistant/AssistantWorkspace.tsx",
@@ -269,6 +251,150 @@
       "new": "pending || images?.uploading",
       "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 附了新圖就不能跳過，圖不會不見",
       "why": "附圖仍可跳過：預期紅在 onSkip not.toHaveBeenCalled"
+    },
+    {
+      "id": "web-review-has-no-controls",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
+      "old": "<span>{t(\"referenceImagesLabel\")}</span>",
+      "new": "<span>\n{t(\"referenceImagesLabel\")}<input type=\"file\" /></span>",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 核對頁只顯示圖，沒有新增或移除的控制項",
+      "why": "核對頁多了上傳控制項：預期紅在 input[type=file] 為 null"
+    },
+    {
+      "id": "web-unchanged-list-not-saved",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "disabled={busy || unchanged || disabled}",
+      "new": "disabled={busy || disabled}",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 儲存只送一次，帶開啟時的版本，成功才關",
+      "why": "清單沒變也能儲存：預期紅在 儲存.disabled toBe(true)"
+    },
+    {
+      "id": "web-save-carries-opened-revision",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "expectedRevisionId: opened.revisionId,",
+      "new": "expectedRevisionId: \"\",",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 儲存只送一次，帶開啟時的版本，成功才關",
+      "why": "沒帶開啟時版本：預期紅在 toEqual 的 expectedRevisionId"
+    },
+    {
+      "id": "web-success-closes",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "if (result === true) onClose();",
+      "new": "if (result === true) setFailure(null);",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 儲存只送一次，帶開啟時的版本，成功才關",
+      "why": "成功不關：預期紅在 editor() === null"
+    },
+    {
+      "id": "web-retry-keeps-key",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "if (attemptRef.current?.fingerprint !== fingerprint)",
+      "new": "if (fingerprint)",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 失敗留在視窗；同一份清單沿用冪等鍵，改了清單才換",
+      "why": "每次換鍵：預期紅在 ids[1] toBe(ids[0])"
+    },
+    {
+      "id": "web-changed-list-new-key",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "if (attemptRef.current?.fingerprint !== fingerprint)",
+      "new": "if (!attemptRef.current)",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 失敗留在視窗；同一份清單沿用冪等鍵，改了清單才換",
+      "why": "改清單沿用舊鍵：預期紅在 ids[2] not.toBe(ids[0])"
+    },
+    {
+      "id": "web-failure-stays-in-dialog",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "else if (result) setFailure(result.detail);",
+      "new": "else if (result) onClose();",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 失敗留在視窗；同一份清單沿用冪等鍵，改了清單才換",
+      "why": "失敗就關：預期紅在 findByRole alert"
+    },
+    {
+      "id": "web-uploading-blocks-buttons",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "const busy = uploading || sending;",
+      "new": "const busy = sending;",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳中不能儲存，也關不掉",
+      "why": "上傳中可按：預期紅在 儲存.disabled toBe(true)"
+    },
+    {
+      "id": "web-busy-not-dismissable",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "isDismissable={!busy}",
+      "new": "isDismissable",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳中不能儲存，也關不掉",
+      "why": "忙碌時可點背景關：預期紅在 backdrop.disabled toBe(true)"
+    },
+    {
+      "id": "web-cancel-sends-nothing",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "onClick={onClose}",
+      "new": "onClick={() => void save()}",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 取消不送出，重開是已存的清單",
+      "why": "取消變儲存：預期紅在 submitAnswer not.toHaveBeenCalled"
+    },
+    {
+      "id": "web-new-revision-closes-editor",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/CandidateCanvas.tsx",
+      "old": "\t\trevisionId ?? null,\n",
+      "new": "",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 需求版本變了就關掉視窗，舊清單不送出",
+      "why": "版本變了視窗留著：預期紅在 editor() === null"
+    },
+    {
+      "id": "web-published-cannot-change",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
+      "old": "!revisionId ||\n\t\t\t\t\t\t\t\t\t\t\tpublished ||\n",
+      "new": "!revisionId ||\n",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 已發布 時不能更改",
+      "why": "已發布仍可按：預期紅在 disabled toBe(true)"
+    },
+    {
+      "id": "web-processing-cannot-change",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/RfqDraftFlow.tsx",
+      "old": "referenceImagesChange.pending\n\t\t\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t\t\t\tonClick",
+      "new": "false\n\t\t\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t\t\t\tonClick",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 需求處理中 時不能更改",
+      "why": "處理中仍可按：預期紅在 disabled toBe(true)"
+    },
+    {
+      "id": "web-save-passes-revision",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/useProcurementSession.ts",
+      "old": "answer.expectedRevisionId ?? current.revisionId",
+      "new": "current.revisionId",
+      "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 改參考圖帶呼叫端的版本與冪等鍵，失敗交回呼叫端、不另跳提示",
+      "why": "忽略呼叫端版本：預期紅在 expectedRevisionId rev-0"
+    },
+    {
+      "id": "web-save-passes-request-id",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/useProcurementSession.ts",
+      "old": "answer.clientRequestId ?? crypto.randomUUID()",
+      "new": "crypto.randomUUID()",
+      "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 改參考圖帶呼叫端的版本與冪等鍵，失敗交回呼叫端、不另跳提示",
+      "why": "忽略呼叫端冪等鍵：預期紅在 clientRequestId edit-1"
+    },
+    {
+      "id": "web-save-failure-no-toast",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/useProcurementSession.ts",
+      "old": "if (answer.keepResults && !answer.referenceImages)",
+      "new": "if (answer.keepResults)",
+      "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 改參考圖帶呼叫端的版本與冪等鍵，失敗交回呼叫端、不另跳提示",
+      "why": "視窗外又跳提示：預期紅在 toast.error not.toHaveBeenCalled"
     }
   ]
 }

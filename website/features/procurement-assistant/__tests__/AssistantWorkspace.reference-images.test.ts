@@ -8,6 +8,7 @@ import {
 	render as renderWithoutIntl,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -170,86 +171,216 @@ const workspace = () =>
 		},
 	});
 
-async function startUpload(submitAnswer: Session["submitAnswer"]) {
+const kept = (id: string) => ({
+	key: id,
+	referenceImageId: id,
+	url: `https://media.example.com/${id}`,
+});
+
+type Submit = Session["submitAnswer"];
+type State = Partial<ReturnType<typeof initialState>>;
+
+const failure = { code: "UNAVAILABLE", detail: "伺服器現在無法處理" };
+
+async function openDraft(
+	submitAnswer: Submit,
+	images: unknown[] = [kept("a"), kept("b")],
+	extra: State = {},
+) {
 	setViewport(true);
-	const pending = deferred<typeof asset>();
-	upload.mockReturnValue(pending.promise);
-	const session = (state: Partial<ReturnType<typeof initialState>> = {}) => ({
-		...sessionWith(draftState(state)),
-		submitAnswer,
-	});
-	mocked.session = session();
+	const session = (state: State) => {
+		const base = draftState({ ...extra, ...state });
+		return {
+			...sessionWith({
+				...base,
+				slots: { ...base.slots, referenceImages: images } as never,
+			}),
+			submitAnswer,
+		};
+	};
+	mocked.session = session({});
 	const view = render(workspace());
 	fireEvent.click(await screen.findByRole("button", { name: "建立詢價草稿" }));
-	const input = await waitFor(() => {
-		const found = view.container.ownerDocument.querySelector(
-			'.assistant-rfq-draft input[type="file"]',
-		);
-		expect(found).not.toBeNull();
-		return found as HTMLInputElement;
+	const draft = await waitFor(() => {
+		const found = document.querySelector(".assistant-rfq-draft");
+		expect(found === null).toBe(false);
+		return found as HTMLElement;
 	});
-	fireEvent.change(input, {
-		target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
-	});
-	const update = (state: Partial<ReturnType<typeof initialState>>) => {
+	const update = (state: State) => {
 		mocked.session = session(state);
 		view.rerender(workspace());
 	};
-	return { finish: () => pending.resolve(asset), update };
+	return { draft, update };
 }
 
-const nextStep = () =>
-	screen.getByRole("button", { name: "查看預計名單" }) as HTMLButtonElement;
+const changeButton = () =>
+	screen.getByRole("button", { name: "更改參考圖" }) as HTMLButtonElement;
 
-const attached = [{ key: "tok", stagedToken: "tok", url: asset.previewUrl }];
+async function openEditor(submitAnswer: Submit) {
+	const opened = await openDraft(submitAnswer);
+	fireEvent.click(changeButton());
+	const dialog = await screen.findByRole("dialog", { name: "更改參考圖" });
+	const button = (name: string) =>
+		within(dialog).getByRole("button", { name }) as HTMLButtonElement;
+	const removeFirst = () =>
+		fireEvent.click(within(dialog).getAllByRole("button", { name: "移除" })[0]);
+	return { ...opened, dialog, button, removeFirst };
+}
 
-const command = {
-	slotKey: "spec",
-	referenceImages: attached,
-	keepResults: true,
-};
+const editor = () => screen.queryByRole("dialog", { name: "更改參考圖" });
+
+const sent = (submitAnswer: ReturnType<typeof vi.fn>) =>
+	submitAnswer.mock.calls.map((call) => call[0] as Parameters<Submit>[0]);
 
 describe("詢價草稿的參考圖", () => {
-	it("上傳中不能換步驟，完成後送出", async () => {
-		const submitAnswer = vi.fn(async () => true as const);
-		const { finish } = await startUpload(submitAnswer);
-		expect(nextStep().disabled).toBe(true);
-		finish();
-		await waitFor(() => expect(submitAnswer).toHaveBeenCalledWith(command));
-		await waitFor(() => expect(nextStep().disabled).toBe(false));
+	it("核對頁只顯示圖，沒有新增或移除的控制項", async () => {
+		const { draft } = await openDraft(vi.fn(), [
+			kept("a"),
+			{ key: "gone", referenceImageId: "gone" },
+		]);
+		expect(draft.querySelector('input[type="file"]') === null).toBe(true);
+		expect(
+			within(draft).queryByRole("button", { name: "移除", hidden: true }) ===
+				null,
+		).toBe(true);
+		expect(within(draft).getByAltText("參考圖 1")).toBeTruthy();
+		expect(within(draft).getByText("買家已移除")).toBeTruthy();
 	});
 
-	it("上傳完成時需求處理中：圖留著、可重試，不送出", async () => {
-		const submitAnswer = vi.fn(async () => true as const);
-		const { finish, update } = await startUpload(submitAnswer);
-		update({ pendingTurn: true });
-		finish();
-		const resend = await screen.findByRole("button", {
-			name: "重新送出",
-			hidden: true,
-		});
+	it("沒有圖時寫沒有參考圖", async () => {
+		const { draft } = await openDraft(vi.fn(), []);
+		expect(within(draft).getByText("沒有參考圖")).toBeTruthy();
+	});
+
+	it("儲存只送一次，帶開啟時的版本，成功才關", async () => {
+		const reply = deferred<true>();
+		const submitAnswer = vi.fn((_answer: unknown) => reply.promise);
+		const { button, removeFirst } = await openEditor(submitAnswer);
+		expect(button("儲存").disabled).toBe(true);
+		removeFirst();
 		expect(submitAnswer).not.toHaveBeenCalled();
-		expect((resend as HTMLButtonElement).disabled).toBe(true);
-		update({});
-		expect(nextStep().disabled).toBe(true);
-		fireEvent.click(screen.getByRole("button", { name: "重新送出" }));
-		await waitFor(() => expect(submitAnswer).toHaveBeenCalledWith(command));
-		await waitFor(() =>
-			expect(screen.queryByRole("button", { name: "重新送出" })).toBeNull(),
+		fireEvent.click(button("儲存"));
+		fireEvent.click(button("儲存"));
+		expect(sent(submitAnswer)).toEqual([
+			{
+				slotKey: "spec",
+				referenceImages: [kept("b")],
+				keepResults: true,
+				expectedRevisionId: "1234567890123456791",
+				clientRequestId: expect.any(String),
+			},
+		]);
+		expect(button("取消").disabled).toBe(true);
+		expect(editor() === null).toBe(false);
+		reply.resolve(true);
+		await waitFor(() => expect(editor() === null).toBe(true));
+	});
+
+	it("失敗留在視窗；同一份清單沿用冪等鍵，改了清單才換", async () => {
+		const submitAnswer = vi.fn(async (_answer: unknown) => failure as never);
+		const { dialog, button, removeFirst } = await openEditor(submitAnswer);
+		removeFirst();
+		fireEvent.click(button("儲存"));
+		expect((await within(dialog).findByRole("alert")).textContent).toBe(
+			failure.detail,
+		);
+		expect(
+			within(dialog).getAllByRole("button", { name: "移除" }),
+		).toHaveLength(1);
+		await waitFor(() => expect(button("儲存").disabled).toBe(false));
+		fireEvent.click(button("儲存"));
+		await waitFor(() => expect(button("儲存").disabled).toBe(false));
+		removeFirst();
+		fireEvent.click(button("儲存"));
+		await waitFor(() => expect(submitAnswer).toHaveBeenCalledTimes(3));
+		const ids = sent(submitAnswer).map((answer) => answer.clientRequestId);
+		expect(ids[1]).toBe(ids[0]);
+		expect(ids[2]).not.toBe(ids[0]);
+	});
+
+	it("上傳中不能儲存，也關不掉", async () => {
+		const pending = deferred<typeof asset>();
+		upload.mockReturnValue(pending.promise);
+		const { dialog, button, removeFirst } = await openEditor(vi.fn());
+		removeFirst();
+		fireEvent.change(
+			dialog.querySelector('input[type="file"]') as HTMLInputElement,
+			{ target: { files: [new File(["x"], "a.png", { type: "image/png" })] } },
+		);
+		await waitFor(() => expect(upload).toHaveBeenCalled());
+		expect(button("儲存").disabled).toBe(true);
+		expect(button("取消").disabled).toBe(true);
+		fireEvent.keyDown(document, { key: "Escape" });
+		const backdrop = dialog
+			.closest("[data-hk-overlay-root]")
+			?.querySelector(":scope > button") as HTMLButtonElement;
+		fireEvent.click(backdrop);
+		expect(button("取消").disabled).toBe(true);
+		expect(backdrop.disabled).toBe(true);
+		pending.resolve(asset);
+		await waitFor(() => expect(button("儲存").disabled).toBe(false));
+		expect(editor() === null).toBe(false);
+	});
+
+	it("取消不送出，重開是已存的清單", async () => {
+		const submitAnswer = vi.fn();
+		const { button, removeFirst } = await openEditor(submitAnswer);
+		removeFirst();
+		fireEvent.click(button("取消"));
+		await waitFor(() => expect(editor() === null).toBe(true));
+		expect(submitAnswer).not.toHaveBeenCalled();
+		fireEvent.click(changeButton());
+		const again = await screen.findByRole("dialog", { name: "更改參考圖" });
+		expect(within(again).getAllByRole("button", { name: "移除" })).toHaveLength(
+			2,
 		);
 	});
 
+	it("需求版本變了就關掉視窗，舊清單不送出", async () => {
+		const submitAnswer = vi.fn();
+		const { update, removeFirst } = await openEditor(submitAnswer);
+		removeFirst();
+		update({ revisionId: "1234567890123456799" });
+		await waitFor(() => expect(editor() === null).toBe(true));
+		expect(submitAnswer).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		[
+			"已發布",
+			{
+				publishedPublication: {
+					publicationId: "1234567890123456804",
+					version: "1",
+					publishedAt: "2026-08-22T12:40:00Z",
+					recipientCount: 1,
+					queuedCount: 1,
+					sellerFacingHash: "a".repeat(64),
+				},
+			},
+		],
+		["需求處理中", { pendingTurn: true }],
+	])("%s 時不能更改", async (_case, state) => {
+		const { update } = await openDraft(vi.fn());
+		update(state as State);
+		const found = document.querySelector<HTMLButtonElement>(
+			".assistant-rfq-draft__reference-images button",
+		);
+		expect(found?.textContent).toBe("更改參考圖");
+		expect(found?.disabled).toBe(true);
+	});
+
 	it("送出期間結果面板不消失", async () => {
-		const sent = deferred<true>();
-		const submitAnswer = vi.fn(() => sent.promise);
-		const { finish, update } = await startUpload(submitAnswer);
-		finish();
-		await waitFor(() => expect(submitAnswer).toHaveBeenCalled());
+		const reply = deferred<true>();
+		const submitAnswer = vi.fn((_answer: unknown) => reply.promise);
+		const { update, button, removeFirst } = await openEditor(submitAnswer);
+		removeFirst();
+		fireEvent.click(button("儲存"));
 		update({ pendingTurn: true });
-		expect(
-			screen.queryByRole("complementary", { name: "採購成果" }),
-		).not.toBeNull();
-		sent.resolve(true);
+		expect(document.getElementById("hawkr-agent-side-panel")?.hidden).toBe(
+			false,
+		);
+		reply.resolve(true);
 	});
 });
 

@@ -1514,6 +1514,29 @@
 	padding: 16px;
 }
 
+.assistant-rfq-draft__reference-images {
+	display: grid;
+	gap: 7px;
+	justify-items: start;
+	color: var(--hkui-foreground-soft);
+	font-size: var(--hkui-text-tiny, 0.75rem);
+	font-weight: 650;
+}
+
+.assistant-rfq-draft__reference-images ul {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.assistant-rfq-draft__reference-images p {
+	margin: 0;
+}
+
 .assistant-rfq-draft__fields label {
 	display: grid;
 	gap: 7px;

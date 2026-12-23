@@ -2,6 +2,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	GetSnapshotResponseSchema,
 	RequestStatus,
@@ -13,6 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { toast } from "@/lib/feedback/toast";
 import {
 	acceptedEvent,
 	finishedEvent,
@@ -146,6 +148,67 @@ describe("在詢價草稿變更配送地區", () => {
 		expect(result.current.candidateSet?.candidateSetId).toBe("set-1");
 		expect(result.current.turns).toEqual([]);
 		expect(result.current.pendingTurn).toBe(false);
+	});
+
+	const imageSave = {
+		slotKey: "spec",
+		referenceImages: [{ key: "a", referenceImageId: "a" }],
+		keepResults: true,
+		expectedRevisionId: "rev-0",
+		clientRequestId: "edit-1",
+	};
+
+	it("改參考圖帶呼叫端的版本與冪等鍵，失敗交回呼叫端、不另跳提示", async () => {
+		const result = await arriveAtCandidates({});
+		vi.mocked(toast.error).mockClear();
+		const submit = vi.fn((_request: unknown) => {
+			throw new ConnectError("not found", Code.NotFound);
+		});
+		rpc.handlers.submitAnswer = submit;
+		let reply: unknown;
+		await act(async () => {
+			reply = await result.current.submitAnswer(imageSave);
+		});
+		expect(submit.mock.calls[0][0]).toMatchObject({
+			expectedRevisionId: "rev-0",
+			clientRequestId: "edit-1",
+		});
+		expect(reply).toMatchObject({ detail: expect.any(String) });
+		expect(toast.error).not.toHaveBeenCalled();
+		expect(result.current.turns).toEqual([]);
+	});
+
+	it("需求版本已變：重新讀取並提示，舊清單只送過那一次", async () => {
+		const result = await arriveAtCandidates({});
+		vi.mocked(toast.error).mockClear();
+		const submit = vi.fn((_request: unknown) => {
+			throw new ConnectError("stale", Code.Aborted, undefined, [
+				{
+					desc: ErrorInfoSchema,
+					value: create(ErrorInfoSchema, {
+						domain: "hawkr",
+						reason: "VERSION_CONFLICT",
+						metadata: { conflictTarget: "request_revision" },
+					}),
+				},
+			]);
+		});
+		rpc.handlers.submitAnswer = submit;
+		rpc.handlers.getSnapshot = () =>
+			create(GetSnapshotResponseSchema, {
+				requestId: "req-1",
+				revisionId: "rev-2",
+				status: RequestStatus.MATCHING,
+			});
+		await act(async () => {
+			await result.current.submitAnswer({
+				...imageSave,
+				expectedRevisionId: "rev-1",
+			});
+		});
+		expect(result.current.revisionId).toBe("rev-2");
+		expect(toast.error).toHaveBeenCalledTimes(1);
+		expect(submit).toHaveBeenCalledTimes(1);
 	});
 });
 

@@ -1103,6 +1103,8 @@ export function useProcurementSession(
 			addressLabel?: string;
 			keepResults?: boolean;
 			referenceImages?: AttachedImage[];
+			expectedRevisionId?: string;
+			clientRequestId?: string;
 		}) => {
 			const current = stateRef.current;
 			if (!current.requestId || !current.revisionId || current.pendingTurn)
@@ -1140,7 +1142,7 @@ export function useProcurementSession(
 							? referenceImagesAnswerText(answer.referenceImages.length)
 							: ""));
 			if (!buyerText && !answer.referenceImages) return;
-			const clientRequestId = crypto.randomUUID();
+			const clientRequestId = answer.clientRequestId ?? crypto.randomUUID();
 			sessionGenerationGuard.invalidate();
 			setRestoring(false);
 			const operation = operationGuard.begin({
@@ -1248,7 +1250,7 @@ export function useProcurementSession(
 						referenceImages:
 							answer.referenceImages &&
 							referenceImagesToProto(answer.referenceImages),
-						expectedRevisionId: current.revisionId,
+						expectedRevisionId: answer.expectedRevisionId ?? current.revisionId,
 						clientRequestId,
 					},
 					{ signal: operation.signal },
@@ -1269,7 +1271,7 @@ export function useProcurementSession(
 								}
 							: s,
 					);
-					return;
+					return TURN_RESULT_INVALID;
 				}
 				await applyTurnResult(
 					turnResultFromProto(res.result),
@@ -1325,9 +1327,10 @@ export function useProcurementSession(
 								: s,
 						);
 					}
-					return;
+					return failure;
 				}
-				if (answer.keepResults) toast.error(failure.detail);
+				if (answer.keepResults && !answer.referenceImages)
+					toast.error(failure.detail);
 				setState((s) =>
 					operationGuard.isCurrent(operation)
 						? {
@@ -1341,6 +1344,7 @@ export function useProcurementSession(
 							}
 						: s,
 				);
+				return failure;
 			}
 		},
 		[
