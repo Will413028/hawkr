@@ -39,7 +39,7 @@
     {
       "id": "ios-3d-on-sale-list-as-subplan",
       "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "file": "backend/internal/modules/catalog/db/queries/products.sql",
       "old": "(d.product_id IS NOT NULL)::boolean AS discounted\n    FROM catalog.products AS p\n    LEFT JOIN (SELECT o.product_id FROM catalog.product_skus o WHERE o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL GROUP BY o.product_id) AS d ON d.product_id = p.id\n",
       "new": "(p.id IN (SELECT o.product_id FROM catalog.product_skus o WHERE o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))::boolean AS discounted\n    FROM catalog.products AS p\n",
       "test": "internal/app ^TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf$",

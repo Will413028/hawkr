@@ -312,7 +312,10 @@ describe("market filter options", () => {
 		expect(onSaleBox().closest("label")?.textContent).toContain("2");
 		view.rerender(layout({ q: "ab" }));
 		await act(async () => answers[2]?.(options({ onSaleCount: 9 })));
-		await act(async () => answers[1]?.(options({ onSaleCount: 5 })));
+		await act(async () => {
+			answers[1]?.(options({ onSaleCount: 5 }));
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		});
 		expect(onSaleBox().closest("label")?.textContent).toContain("9");
 		expect(onSaleBox().closest("label")?.textContent).not.toContain("5");
 		expect(signals).toHaveLength(3);
