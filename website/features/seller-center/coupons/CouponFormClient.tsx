@@ -346,7 +346,7 @@ export default function CouponFormClient({
 												{opt.title}
 											</strong>
 											<small className="text-xs text-hk-muted leading-normal">
-												{t(`targetHint.${opt.value}`)}
+												{opt.desc}
 											</small>
 										</span>
 										{active && (
