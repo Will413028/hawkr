@@ -23,6 +23,17 @@ private final class Recorder<Value: Sendable>: @unchecked Sendable {
   }
 }
 
+private final class Clock: @unchecked Sendable {
+  private let lock = NSLock()
+  private var instant = ContinuousClock.now
+
+  var now: ContinuousClock.Instant { lock.withLock { instant } }
+
+  func advance(by duration: Duration) {
+    lock.withLock { instant += duration }
+  }
+}
+
 private func failing(
   _ code: String, httpStatus: Int = 503, details: [ConnectError.Detail] = []
 ) -> StubHTTPClient {
@@ -48,13 +59,21 @@ private func client(
   slept: Recorder<Duration> = Recorder(),
   jitter: Double = 0
 ) -> RetryingClient {
-  RetryingClient(
-    base: ProtocolClient(
-      httpClient: TransportErrorHTTPClient(base: stub),
-      config: ProtocolClientConfig(
-        host: baseURL.absoluteString, codec: ProtoCodec(), unaryGET: .alwaysEnabled,
-        timeout: timeout)),
-    language: language, token: token, sleep: { slept.record($0) }, jitter: { jitter })
+  let clock = Clock()
+  return RetryingClient(
+    base: { remaining in
+      ProtocolClient(
+        httpClient: TransportErrorHTTPClient(base: stub),
+        config: ProtocolClientConfig(
+          host: baseURL.absoluteString, codec: ProtoCodec(), unaryGET: .alwaysEnabled,
+          timeout: remaining))
+    },
+    timeout: timeout, language: language, token: token,
+    sleep: {
+      slept.record($0)
+      clock.advance(by: $0)
+    },
+    jitter: { jitter }, now: { clock.now })
 }
 
 private func read(
@@ -100,6 +119,39 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
     #expect(result.error == nil)
     #expect(stub.requests.count == 2)
     #expect(slept.values == [.seconds(3)])
+  }
+
+  @Test func givesUpAtOnceWhenRetryInfoOutlastsTheDeadline() async throws {
+    let limited = failing(
+      "resource_exhausted", httpStatus: 429, details: [try detail(retryInfo(seconds: 55))])
+    let slept = Recorder<Duration>()
+
+    let result = await read(client(limited, slept: slept))
+
+    #expect(failure(result)?.kind == .retryable)
+    #expect(limited.requests.count == 1)
+    #expect(slept.values.isEmpty)
+  }
+
+  @Test func spendsOneDeadlineAcrossAllAttempts() async throws {
+    let limited = failing("resource_exhausted", details: [try detail(retryInfo(seconds: 6))])
+
+    _ = await read(client(limited))
+
+    #expect(
+      limited.requests.map { $0.headers["connect-timeout-ms"] } == [["15000"], ["9000"], ["3000"]])
+  }
+
+  @Test func aRequestCancelledAfterTheHeadersIsCanceledAndSentOnce() async {
+    let stub = StubHTTPClient(
+      response: HTTPResponse(
+        code: .ok, headers: ["content-type": ["application/proto"]], message: nil, trailers: [:],
+        error: URLError(.cancelled), tracingInfo: .init(httpStatus: 200)))
+
+    let result = await read(client(stub))
+
+    #expect(failure(result) == HawkrError(kind: .canceled, message: nil))
+    #expect(stub.requests.count == 1)
   }
 
   @Test(arguments: [
@@ -180,7 +232,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
     #expect(try #require(stub.requests.first).headers["authorization"] == nil)
   }
 
-  @Test func readsTheTokenAgainForEveryAttempt() async throws {
+  @Test func keepsTheSameAccountForEveryAttempt() async throws {
     let stub = StubHTTPClient(sequence: [unavailable(), unavailable(), try succeeding()])
     let reads = Recorder<Void>()
 
@@ -188,13 +240,12 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
       client(
         stub,
         token: {
-          let count = reads.record(())
-          return count == 3 ? nil : "token-\(count)"
+          "token-\(reads.record(()))"
         }))
 
     #expect(
       stub.requests.map { $0.headers["authorization"] }
-        == [["Bearer token-1"], ["Bearer token-2"], nil])
+        == [["Bearer token-1"], ["Bearer token-1"], ["Bearer token-1"]])
   }
 
   @Test func keepsTheTokenAndTheDeveloperMessageOutOfTheError() async {
@@ -235,11 +286,11 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
 
   @Test(.timeLimit(.minutes(1)))
   func stopsWaitingWhenTheCallerIsCancelled() async throws {
-    let limited = failing("resource_exhausted", details: [try detail(retryInfo(seconds: 3600))])
+    let limited = failing("resource_exhausted", details: [try detail(retryInfo(seconds: 10))])
     let (sleeping, signal) = AsyncStream.makeStream(of: Void.self)
     var retrying = client(limited)
     retrying = RetryingClient(
-      base: retrying.base, language: "zh-TW", token: { nil },
+      base: retrying.base, timeout: 15, language: "zh-TW", token: { nil },
       sleep: {
         signal.yield()
         try await Task.sleep(for: $0)

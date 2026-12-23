@@ -38,6 +38,9 @@ private final class UnansweringServer: @unchecked Sendable {
           let connection = accept(listener, nil, nil)
           guard connection >= 0 else { return }
           lock.withLock { connections.append(connection) }
+          var enabled: Int32 = 1
+          setsockopt(
+            connection, SOL_SOCKET, SO_NOSIGPIPE, &enabled, socklen_t(MemoryLayout<Int32>.size))
           var buffer = [UInt8](repeating: 0, count: 4096)
           _ = recv(connection, &buffer, buffer.count, 0)
           let head =
@@ -94,12 +97,14 @@ private func read(
   _ url: URL, through http: CountingHTTPClient, timeout: TimeInterval
 ) async -> ResponseMessage<Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse> {
   let client = RetryingClient(
-    base: ProtocolClient(
-      httpClient: TransportErrorHTTPClient(base: http),
-      config: ProtocolClientConfig(
-        host: url.absoluteString, codec: ProtoCodec(), unaryGET: .alwaysEnabled,
-        timeout: timeout)),
-    language: "zh-TW", token: { nil }, sleep: { _ in }, jitter: { 0 })
+    base: { remaining in
+      ProtocolClient(
+        httpClient: TransportErrorHTTPClient(base: http),
+        config: ProtocolClientConfig(
+          host: url.absoluteString, codec: ProtoCodec(), unaryGET: .alwaysEnabled,
+          timeout: remaining))
+    },
+    timeout: timeout, language: "zh-TW", token: { nil }, sleep: { _ in }, jitter: { 0 })
   return await Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
     .listHomeBlocks(request: .init(), headers: [:])
 }
@@ -122,13 +127,9 @@ private func read(
     #expect(http.sends == 1)
   }
 
-  @Test(
-    .timeLimit(.minutes(1)),
-    arguments: [UnansweringServer.Behaviour.silent, .stallsAfterHeaders])
-  fileprivate func aCancellationIsCanceledAndSentOnce(
-    behaviour: UnansweringServer.Behaviour
-  ) async throws {
-    let server = try UnansweringServer(behaviour)
+  @Test(.timeLimit(.minutes(1)))
+  func aCancellationIsCanceledAndSentOnce() async throws {
+    let server = try UnansweringServer(.silent)
     defer { server.stop() }
     let http = CountingHTTPClient()
 

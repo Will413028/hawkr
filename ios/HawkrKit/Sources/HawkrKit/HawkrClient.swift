@@ -14,18 +14,21 @@ public struct HawkrClient: Sendable {
     sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
     jitter: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) }
   ) {
-    let config = ProtocolClientConfig(
-      host: baseURL.absoluteString,
-      networkProtocol: .connect,
-      codec: ProtoCodec(),
-      unaryGET: .alwaysEnabled,
-      timeout: timeout
-    )
+    let transport = TransportErrorHTTPClient(base: httpClient)
     self.discovery = Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(
       client: RetryingClient(
-        base: ProtocolClient(
-          httpClient: TransportErrorHTTPClient(base: httpClient), config: config),
-        language: language, token: token, sleep: sleep, jitter: jitter))
+        base: { remaining in
+          ProtocolClient(
+            httpClient: transport,
+            config: ProtocolClientConfig(
+              host: baseURL.absoluteString,
+              networkProtocol: .connect,
+              codec: ProtoCodec(),
+              unaryGET: .alwaysEnabled,
+              timeout: remaining
+            ))
+        },
+        timeout: timeout, language: language, token: token, sleep: sleep, jitter: jitter))
   }
 
   public func homeFeed() async throws -> HomeFeed {

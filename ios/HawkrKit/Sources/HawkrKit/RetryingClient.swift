@@ -3,11 +3,13 @@ import Foundation
 import SwiftProtobuf
 
 struct RetryingClient: ProtocolClientInterface {
-  let base: any ProtocolClientInterface
+  let base: @Sendable (TimeInterval) -> any ProtocolClientInterface
+  let timeout: TimeInterval
   let language: String
   let token: @Sendable () async -> String?
   let sleep: @Sendable (Duration) async throws -> Void
   let jitter: @Sendable () -> Double
+  var now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
 
   private static let maximumRetries = 2
 
@@ -17,21 +19,24 @@ struct RetryingClient: ProtocolClientInterface {
     request: Input,
     headers: Headers
   ) async -> ResponseMessage<Output> {
+    let headers = await outgoing(headers)
+    let deadline = now() + .seconds(timeout)
+    var remaining = timeout
     var retries = 0
     while true {
-      let response: ResponseMessage<Output> = await base.unary(
-        path: path, idempotencyLevel: idempotencyLevel, request: request,
-        headers: await outgoing(headers))
+      let response: ResponseMessage<Output> = await base(remaining).unary(
+        path: path, idempotencyLevel: idempotencyLevel, request: request, headers: headers)
       guard let error = response.error else { return response }
       let facts = ErrorFacts(error, idempotency: idempotencyLevel, request: request)
       let decision = classify(facts)
-      guard case .retry(let delay) = decision, retries < Self.maximumRetries else {
-        return response.failing(
-          with: HawkrError(facts: facts, decision: decision, language: language))
-      }
+      let failed = response.failing(
+        with: HawkrError(facts: facts, decision: decision, language: language))
+      guard case .retry(let delay) = decision, retries < Self.maximumRetries else { return failed }
       let wait = delay.map { Duration.milliseconds($0) } ?? backoff(retries)
+      guard now() + wait < deadline else { return failed }
       try? await sleep(wait)
       retries += 1
+      remaining = max((deadline - now()) / .seconds(1), 0.001)
     }
   }
 
@@ -68,7 +73,7 @@ struct RetryingClient: ProtocolClientInterface {
     headers: Headers,
     onResult: @escaping @Sendable (StreamResult<Output>) -> Void
   ) -> any BidirectionalStreamInterface<Input> {
-    base.bidirectionalStream(path: path, headers: headers, onResult: onResult)
+    base(timeout).bidirectionalStream(path: path, headers: headers, onResult: onResult)
   }
 
   func clientOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
@@ -76,7 +81,7 @@ struct RetryingClient: ProtocolClientInterface {
     headers: Headers,
     onResult: @escaping @Sendable (StreamResult<Output>) -> Void
   ) -> any ClientOnlyStreamInterface<Input> {
-    base.clientOnlyStream(path: path, headers: headers, onResult: onResult)
+    base(timeout).clientOnlyStream(path: path, headers: headers, onResult: onResult)
   }
 
   func serverOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
@@ -84,28 +89,28 @@ struct RetryingClient: ProtocolClientInterface {
     headers: Headers,
     onResult: @escaping @Sendable (StreamResult<Output>) -> Void
   ) -> any ServerOnlyStreamInterface<Input> {
-    base.serverOnlyStream(path: path, headers: headers, onResult: onResult)
+    base(timeout).serverOnlyStream(path: path, headers: headers, onResult: onResult)
   }
 
   func bidirectionalStream<Input: ProtobufMessage, Output: ProtobufMessage>(
     path: String,
     headers: Headers
   ) -> any BidirectionalAsyncStreamInterface<Input, Output> {
-    base.bidirectionalStream(path: path, headers: headers)
+    base(timeout).bidirectionalStream(path: path, headers: headers)
   }
 
   func clientOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
     path: String,
     headers: Headers
   ) -> any ClientOnlyAsyncStreamInterface<Input, Output> {
-    base.clientOnlyStream(path: path, headers: headers)
+    base(timeout).clientOnlyStream(path: path, headers: headers)
   }
 
   func serverOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
     path: String,
     headers: Headers
   ) -> any ServerOnlyAsyncStreamInterface<Input, Output> {
-    base.serverOnlyStream(path: path, headers: headers)
+    base(timeout).serverOnlyStream(path: path, headers: headers)
   }
 }
 
