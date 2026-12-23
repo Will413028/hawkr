@@ -31,8 +31,8 @@
       "id": "reveal-record-without-detail",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/read/reveal.go",
-      "old": "TargetID: orderNo, Detail: detail}",
-      "new": "TargetID: orderNo}",
+      "old": "reveal.AuditDetail(string(grounds.Reason), grounds.CaseReference)",
+      "new": "reveal.AuditDetail(\"\", \"\")",
       "test": "internal/modules/ordering/internal/read ^TestRevealEntryRecordsTheGroundsAndNothingElse$",
       "why": "後台紀錄不寫理由與案件編號"
     },
