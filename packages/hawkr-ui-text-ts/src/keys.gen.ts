@@ -20,7 +20,7 @@ import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moder
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import type { Carrier, OrderCancellationReason, OrderCancellationRole, OrderSource, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
@@ -372,6 +372,26 @@ export type UiTextKey =
 	| "procurement.RunFailureReason.RUN_FAILURE_REASON_SEARCH_FAILED"
 	| "procurement.RunFailureReason.RUN_FAILURE_REASON_TURN_PIPELINE_ERROR"
 	| "procurement.RunFailureReason.RUN_FAILURE_REASON_WORKER_LOST"
+	| "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_ACTIVE"
+	| "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_EXPIRED"
+	| "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_SUPERSEDED"
+	| "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_WITHDRAWN"
+	| "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_ACTIVE"
+	| "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED"
+	| "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN"
+	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE"
+	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DEADLINE_PASSED"
+	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DECLINED"
+	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUESTER_DELETED"
+	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CHANGED"
+	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CLOSED"
+	| "procurement.WriteClosedReason.seller_banner_open_quote.WRITE_CLOSED_REASON_DEADLINE_PASSED"
+	| "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE"
+	| "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DEADLINE_PASSED"
+	| "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DECLINED"
+	| "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUESTER_DELETED"
+	| "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CHANGED"
+	| "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CLOSED"
 	| "review.Review.rating_label_1"
 	| "review.Review.rating_label_2"
 	| "review.Review.rating_label_3"
@@ -1549,6 +1569,71 @@ const PROCUREMENT_RUN_FAILURE_REASON: Readonly<Partial<Record<number, UiTextKey>
 
 export function procurementRunFailureReason(v: RunFailureReason): UiMessage | undefined {
 	const key = PROCUREMENT_RUN_FAILURE_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_SELLER_RESPONSE_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_ACTIVE",
+	2: "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_SUPERSEDED",
+	3: "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_WITHDRAWN",
+	4: "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_EXPIRED",
+};
+
+export function procurementSellerResponseStatus(v: SellerResponseStatus): UiMessage | undefined {
+	const key = PROCUREMENT_SELLER_RESPONSE_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_SELLER_RESPONSE_STATUS_SELLER_BANNER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_ACTIVE",
+	3: "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN",
+	4: "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED",
+};
+
+export function procurementSellerResponseStatusSellerBanner(v: SellerResponseStatus, a: { time: string }): UiMessage | undefined {
+	const key = PROCUREMENT_SELLER_RESPONSE_STATUS_SELLER_BANNER[v];
+	if (key === undefined) return undefined;
+	return { key, values: { time: a.time } };
+}
+
+const PROCUREMENT_WRITE_CLOSED_REASON_SELLER_BANNER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DECLINED",
+	2: "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUESTER_DELETED",
+	3: "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE",
+	4: "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DEADLINE_PASSED",
+	5: "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CHANGED",
+	6: "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CLOSED",
+};
+
+export function procurementWriteClosedReasonSellerBanner(v: WriteClosedReason): UiMessage | undefined {
+	const key = PROCUREMENT_WRITE_CLOSED_REASON_SELLER_BANNER[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PROCUREMENT_WRITE_CLOSED_REASON_SELLER_BANNER_OPEN_QUOTE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	4: "procurement.WriteClosedReason.seller_banner_open_quote.WRITE_CLOSED_REASON_DEADLINE_PASSED",
+};
+
+export function procurementWriteClosedReasonSellerBannerOpenQuote(v: WriteClosedReason, a: { time: string }): UiMessage | undefined {
+	const key = PROCUREMENT_WRITE_CLOSED_REASON_SELLER_BANNER_OPEN_QUOTE[v];
+	if (key === undefined) return undefined;
+	return { key, values: { time: a.time } };
+}
+
+const PROCUREMENT_WRITE_CLOSED_REASON_SELLER_LABEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DECLINED",
+	2: "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUESTER_DELETED",
+	3: "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE",
+	4: "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DEADLINE_PASSED",
+	5: "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CHANGED",
+	6: "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CLOSED",
+};
+
+export function procurementWriteClosedReasonSellerLabel(v: WriteClosedReason): UiMessage | undefined {
+	const key = PROCUREMENT_WRITE_CLOSED_REASON_SELLER_LABEL[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

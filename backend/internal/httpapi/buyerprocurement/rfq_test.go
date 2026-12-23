@@ -11,6 +11,7 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -305,7 +306,7 @@ func TestDateFromProto(t *testing.T) {
 		{"day 0", &date.Date{Year: 2026, Month: 1, Day: 0}, false}, {"year 0", &date.Date{Year: 0, Month: 1, Day: 1}, false}, {"all zero", &date.Date{}, false},
 		{"year 10000", &date.Date{Year: 10000, Month: 1, Day: 1}, false},
 	} {
-		got, err := dateFromProto("response_deadline", tc.in)
+		got, err := procurementwire.ParseDate("response_deadline", tc.in)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s：err = %v", tc.name, err)
 			continue

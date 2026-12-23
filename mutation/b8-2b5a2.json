@@ -40,7 +40,7 @@
       "id": "proc-quote-currency-optional-on-submit",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "\tcase d.Currency == \"\":\n\t\treturn normalized{}, invalid(\"Currency\", \"Currency 不能是空的\")\n",
+      "old": "\tcase out.Currency == \"\":\n\t\treturn model.QuoteInput{}, invalid(\"Currency\", \"Currency 不能是空的\")\n",
       "new": "",
       "test": "internal/modules/procurement/internal/sellerside ^TestNormalizeCurrency$",
       "why": "送出報價時空幣別被當成有效值"
@@ -170,15 +170,6 @@
       "new": "apperr.FailedPrecondition(\"%s\", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text[:0]+\"the quote currency differs from the currency of the buyer requested range\")",
       "test": "internal/modules/procurement/internal/sellerside ^TestQuoteCurrencyMustEqualTheRangeCurrency$",
       "why": "幣別不符的錯誤改回寫死的英文句子，不走模組文字目錄"
-    },
-    {
-      "id": "proc-seller-handler-silently-drops-amounts-without-currency",
-      "stack": "go",
-      "file": "backend/internal/httpapi/sellerprocurement/convert.go",
-      "old": "} else if q.GoodsAmount != 0 || q.ShippingAmount != 0 || q.TaxAmount != 0 || q.TotalAmount != 0 {",
-      "new": "} else if false {",
-      "test": "internal/httpapi/sellerprocurement ^TestQuoteAmountsCarryOneCurrencyOrNone$",
-      "why": "草稿有金額沒幣別時靜默丟掉金額"
     }
   ]
 }

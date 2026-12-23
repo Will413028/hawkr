@@ -19,8 +19,6 @@ const (
 const (
 	ResponseTypeManualQuote   = "MANUAL_QUOTE"
 	ResponseTypeAcceptNonTerm = "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE"
-	TaxIncluded               = "TAX_INCLUDED"
-	TaxExcluded               = "TAX_EXCLUDED"
 	WriteClosedDeclined       = "DECLINED"
 )
 
@@ -33,20 +31,18 @@ const (
 )
 
 type QuoteInput struct {
-	ResponseType        string     `json:"responseType,omitempty"`
-	SpecNote            string     `json:"specNote,omitempty"`
-	OfferedQuantity     int32      `json:"offeredQuantity,omitempty"`
-	Currency            string     `json:"currency,omitempty"`
-	GoodsAmount         int64      `json:"goodsAmount,omitempty"`
-	ShippingAmount      int64      `json:"shippingAmount,omitempty"`
-	TaxAmount           int64      `json:"taxAmount,omitempty"`
-	TaxInclusionBasis   string     `json:"taxInclusionBasis,omitempty"`
-	TotalAmount         int64      `json:"totalAmount,omitempty"`
-	HandlingDays        *int32     `json:"handlingDays,omitempty"`
-	PromisedDelivery    *time.Time `json:"promisedDelivery,omitempty"`
-	ValidUntil          *time.Time `json:"validUntil,omitempty"`
-	TermsNote           string     `json:"termsNote,omitempty"`
-	DeviationDisclosure string     `json:"deviationDisclosure,omitempty"`
+	ResponseType         string
+	SpecNote             string
+	OfferedQuantity      int32
+	Currency             string
+	GoodsAmount          int64
+	ShippingAmount       int64
+	TotalAmount          int64
+	HandlingDays         *int32
+	PromisedDeliveryDate *time.Time
+	ValidDays            int32
+	TermsNote            string
+	DeviationDisclosure  string
 }
 
 type SellerPublicationSummary struct {
@@ -54,12 +50,6 @@ type SellerPublicationSummary struct {
 	Version          int32
 	SellerFacingHash string
 	PublishedAt      time.Time
-}
-
-type SellerDraft struct {
-	Version   int32
-	UpdatedAt time.Time
-	Quote     QuoteInput
 }
 
 type SellerResponseVersion struct {
@@ -79,8 +69,13 @@ type SellerPublicationItem struct {
 	Summary              SellerPublicationSummary
 	Payload              SellerFacing
 	LatestResponseStatus *string
-	HasDraft             bool
 	WriteClosedReason    string
+	Acceptance           *SellerAcceptance
+}
+
+type SellerAcceptance struct {
+	OrderNo string
+	Version int32
 }
 
 type SellerPublicationPage struct {
@@ -91,10 +86,10 @@ type SellerPublicationPage struct {
 type SellerPublicationDetail struct {
 	Summary SellerPublicationSummary
 	Payload SellerFacing
-	Draft   *SellerDraft
 	Latest  *SellerResponseVersion
 
 	WriteClosedReason string
+	Acceptance        *SellerAcceptance
 }
 
 type ResponseClosure struct {

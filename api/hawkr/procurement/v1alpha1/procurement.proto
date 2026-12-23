@@ -12,8 +12,7 @@ syntax = "proto3";
 // 冪等：會改變狀態的方法帶 client_request_id（UUIDv4，AIP-155）：同一位呼叫者以同一個值重送回第一次的結果，
 // 內容不同回 INVALID_ARGUMENT。例外是本身可以安全重送的方法：ToggleSelection、PutShortlistEntry、
 // DeleteShortlistEntry 的請求指明目標狀態，重送結果相同；WithdrawSellerResponse、DeclineRfqPublication 同樣是目標狀態的方法
-// （撤回指定的版本、婉拒這筆詢價），重送結果相同、不帶 client_request_id；UpsertSellerResponseDraft 以 expected_draft_version
-// 把關，重送時版本已前進，回 ABORTED 而不重複生效；CancelRun 依語意冪等（非終態的 run 被取消，終態的 run 回 OK 並以
+// （撤回指定的版本、婉拒這筆詢價），重送結果相同、不帶 client_request_id；CancelRun 依語意冪等（非終態的 run 被取消，終態的 run 回 OK 並以
 // cancel_disposition 說明結果），不帶版本。request_id 在本檔指採購需求（一張詢價單從釐清到發布的整段對話），不是冪等鍵。
 //
 // 樂觀並發：expected_* 欄位是讀到的版本，與目前不符回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，
@@ -77,16 +76,16 @@ service BuyerProcurementAppService {
   }
 
   // PreviewRfqPublication 依需求現行版本、買家的單價範圍與補充說明編出要發給賣家的內容，並建立不可變、只能執行一次的發布核准（有效 24 小時），
-  // 不發布、不通知。核准存單價範圍、補充說明、回價期限、受眾與候選集。
+  // 不發布、不通知。核准存單價範圍、補充說明、回覆期限、受眾與候選集。
   // 需求版本過時回 ABORTED，conflictTarget 是 request_revision；候選集不是有效的候選集（見 ToggleSelection）回 ABORTED，conflictTarget 是 candidate_set。
   // 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位，回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
   // 候選集不屬於呼叫者回 NOT_FOUND；單價範圍不合法、buyer_note 超過 500 字、受眾欄位不合（沒帶候選集或候選、候選重複、候選不在候選集裡）、
-  // 回價期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
+  // 回覆期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
   rpc PreviewRfqPublication(PreviewRfqPublicationRequest) returns (PreviewRfqPublicationResponse);
 
   // ExecuteRfqPublication 以發布核准的版本執行發布。成功只代表伺服器已建立發布，不代表已投遞或賣家已看到；不建 run。
   // 需求版本過時回 ABORTED，conflictTarget 是 request_revision；核准不是這個需求的、版本不符、已執行過、已過期、凍結的需求版本已不是現行版本、
-  // 核准的回價期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
+  // 核准的回覆期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
   // 候選集已不是有效的候選集回 ABORTED，conflictTarget 是 candidate_set；核准不屬於呼叫者回 NOT_FOUND。
   // 需求狀態不是 REQUIREMENT_READY 或 MATCHING 回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
   // 重送同一個 client_request_id 回第一次的發布（replayed 為 true），內容不同回 INVALID_ARGUMENT。
@@ -149,30 +148,26 @@ service BuyerProcurementAppService {
 // SellerProcurementAppService 是登入的賣家的回價方法。店家取自呼叫者目前的店家，需要賣家能力 CAP_MARKETING。
 // 只能看到發給自己的詢價，也只能處理自己的回價；其他的一律回 not_found（包含詢價的買家已刪除：被邀請的店照常讀得到）。
 //
-// 寫入（UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
+// 寫入（SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
 // reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_REQUEST_CLOSED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE、RFQ_REQUEST_CHANGED（多個同時成立時的順序見模組規格）。
-// 讀取不受影響。RFQ_REQUEST_CHANGED 不擋 WithdrawSellerResponse；DeclineRfqPublication 不受這些條件限制。
+// 讀取不受影響。RFQ_REQUEST_CHANGED 與 RFQ_RESPONSE_DEADLINE_PASSED 不擋 WithdrawSellerResponse；DeclineRfqPublication 不受這些條件限制。
 service SellerProcurementAppService {
   // ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
   rpc ListSellerPublications(ListSellerPublicationsRequest) returns (ListSellerPublicationsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetSellerPublication 回傳一筆詢價的內容，加上呼叫者自己的草稿與目前的正式回價。只含呼叫者自己的回價。
+  // GetSellerPublication 回傳一筆詢價的內容，加上呼叫者目前的正式回價。只含呼叫者自己的回價。
   rpc GetSellerPublication(GetSellerPublicationRequest) returns (GetSellerPublicationResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-
-  // UpsertSellerResponseDraft 建立或更新回價草稿。草稿不驗金額恆等式與必填欄位，買家讀不到；只驗形狀與長度：
-  // 文字欄不得超過正式回價的上限，整份草稿由伺服器存下的 JSON 文字不得超過 16 KiB，超過回 INVALID_ARGUMENT 並指出欄位。
-  rpc UpsertSellerResponseDraft(UpsertSellerResponseDraftRequest) returns (UpsertSellerResponseDraftResponse);
 
   // SubmitSellerResponse 送出正式回價，產生不可變的新版本。詢價已被改版回 ABORTED，conflictTarget 是 publication；
   // 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
   // conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
   // spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
   // FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
-  // 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
+  // 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。
   rpc SubmitSellerResponse(SubmitSellerResponseRequest) returns (SubmitSellerResponseResponse);
 
   // WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）：該版已撤回時回目前的結案狀態，不改動。
@@ -349,15 +344,6 @@ enum SellerResponseType {
   SELLER_RESPONSE_TYPE_MANUAL_QUOTE = 1;
   // 接受買家的非價格條款，但仍須自行填齊全部金額。
   SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE = 2;
-}
-
-// TaxInclusionBasis 是報價與稅的關係。
-enum TaxInclusionBasis {
-  TAX_INCLUSION_BASIS_UNSPECIFIED = 0;
-  // total_amount 已含 tax_amount。
-  TAX_INCLUSION_BASIS_TAX_INCLUDED = 1;
-  // tax_amount 另計，仍計入 total_amount。
-  TAX_INCLUSION_BASIS_TAX_EXCLUDED = 2;
 }
 
 // SellerResponseStatus 是賣家回價的一個版本的狀態。
@@ -943,25 +929,20 @@ message DeleteConversationResponse {}
 // ---- 賣家回價（買家端） ----
 
 message SellerQuote {
-  reserved 3, 5, 6;
-  reserved "unit_basis", "offered_quantity_unit", "conversion_basis";
   SellerResponseType response_type = 1 [(google.api.field_behavior) = REQUIRED];
   // 賣家對規格的補充說明，選填；最多 1000 字（以 rune 計，頭尾空白由伺服器去除，規則同其他伺服器文字）。平台與 LLM 不代填。
   string spec_note = 2;
-  int32 offered_quantity = 4;
-  google.type.Money goods_amount = 7;
-  google.type.Money shipping_amount = 8;
-  google.type.Money tax_amount = 9;
-  TaxInclusionBasis tax_inclusion_basis = 10;
-  // 伺服器驗證等於 goods_amount + shipping_amount + tax_amount，不符回 INVALID_ARGUMENT。
-  google.type.Money total_amount = 11;
-  optional int32 handling_days = 12;
-  google.protobuf.Timestamp promised_delivery_time = 13;
-  google.protobuf.Timestamp valid_until_time = 14;
-  string terms_note = 15;
-  string deviation_disclosure = 16;
+  int32 offered_quantity = 3;
+  google.type.Money goods_amount = 4;
+  google.type.Money shipping_amount = 5;
+  google.type.Money total_amount = 6;
+  optional int32 handling_days = 7;
+  google.type.Date promised_delivery_date = 8;
+  int32 valid_days = 9 [(google.api.field_behavior) = INPUT_ONLY];
+  google.protobuf.Timestamp valid_until_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string terms_note = 11;
+  string deviation_disclosure = 12;
 }
-
 
 // BuyerFacingSellerResponse 是買家看到的一份賣家回價；只有公開的店家資料，不含賣家的草稿與聯絡方式。
 message BuyerFacingSellerResponse {
@@ -1031,16 +1012,15 @@ message PreviewQuoteCheckoutResponse {
   hawkr.common.v1alpha1.Unit unit = 5;
   google.type.Money goods_amount = 6;
   google.type.Money shipping_amount = 7;
-  google.type.Money tax_amount = 8;
-  google.type.Money total_amount = 9;
-  int32 handling_days = 10;
-  google.protobuf.Timestamp valid_until_time = 11;
-  DeliveryArea delivery_area = 12;
-  QuoteAcceptability acceptability = 13;
-  string payment_publishable_key = 14;
-  string seller_facing_payload_hash = 15;
-  string seller_response_version = 16;
-  repeated ReferenceImage reference_images = 17;
+  google.type.Money total_amount = 8;
+  int32 handling_days = 9;
+  google.protobuf.Timestamp valid_until_time = 10;
+  DeliveryArea delivery_area = 11;
+  QuoteAcceptability acceptability = 12;
+  string payment_publishable_key = 13;
+  string seller_facing_payload_hash = 14;
+  string seller_response_version = 15;
+  repeated ReferenceImage reference_images = 16;
 }
 
 message AcceptSellerQuoteRequest {
@@ -1213,14 +1193,6 @@ message SellerPublicationSummary {
   google.protobuf.Timestamp publish_time = 5;
 }
 
-// SellerResponseDraft 是賣家自己的回價草稿。
-message SellerResponseDraft {
-  // 修改草稿時帶回；client 當成不透明的字串。
-  string draft_version = 1;
-  google.protobuf.Timestamp update_time = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  SellerQuote draft = 3;
-}
-
 // SellerResponseVersion 是賣家送出的一個正式回價版本，不可變。
 message SellerResponseVersion {
   string seller_response_id = 1 [(google.api.field_behavior) = IDENTIFIER];
@@ -1250,13 +1222,18 @@ message SellerResponseClosure {
   WriteClosedReason write_closed_reason = 6;
 }
 
+message SellerAcceptance {
+  string order_no = 1;
+  string seller_response_version = 2;
+}
+
 message SellerPublicationListItem {
   SellerPublicationSummary publication = 1;
   SellerFacingRfq seller_facing_payload = 2;
   // 呼叫者還沒有正式回價時不設。
   optional SellerResponseStatus latest_response_status = 3;
-  bool has_draft = 4;
-  WriteClosedReason write_closed_reason = 5;
+  WriteClosedReason write_closed_reason = 4;
+  optional SellerAcceptance acceptance = 5;
 }
 
 message ListSellerPublicationsRequest {
@@ -1276,24 +1253,11 @@ message GetSellerPublicationRequest {
 
 message GetSellerPublicationResponse {
   SellerPublicationSummary publication = 1;
-  // 還沒存過草稿時不設。
-  optional SellerResponseDraft draft = 2;
   // 還沒有正式回價時不設。
-  optional SellerResponseVersion latest_response = 3;
-  SellerFacingRfq seller_facing_payload = 4;
-  WriteClosedReason write_closed_reason = 5;
-}
-
-message UpsertSellerResponseDraftRequest {
-  string publication_id = 1 [(google.api.field_behavior) = REQUIRED];
-  // 空字串表示建立第一版；草稿已存在時回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，metadata 的 conflictTarget 是 draft。
-  // 更新時帶讀到的草稿版本，不符同樣回 ABORTED。
-  string expected_draft_version = 2;
-  SellerQuote draft = 3 [(google.api.field_behavior) = REQUIRED];
-}
-
-message UpsertSellerResponseDraftResponse {
-  SellerResponseDraft draft = 1;
+  optional SellerResponseVersion latest_response = 2;
+  SellerFacingRfq seller_facing_payload = 3;
+  WriteClosedReason write_closed_reason = 4;
+  optional SellerAcceptance acceptance = 5;
 }
 
 message SubmitSellerResponseRequest {

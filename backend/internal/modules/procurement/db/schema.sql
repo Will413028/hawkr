@@ -274,11 +274,9 @@ CREATE TABLE procurement.seller_response_versions (
     currency TEXT NOT NULL,
     goods_amount BIGINT NOT NULL,
     shipping_amount BIGINT NOT NULL,
-    tax_amount BIGINT NOT NULL,
-    tax_inclusion_basis TEXT NOT NULL,
     total_amount BIGINT NOT NULL,
     handling_days INT NOT NULL,
-    promised_delivery_at TIMESTAMPTZ,
+    promised_delivery_date DATE,
     valid_until TIMESTAMPTZ NOT NULL,
     terms_note TEXT NOT NULL DEFAULT '',
     deviation_disclosure TEXT NOT NULL DEFAULT '',
@@ -288,10 +286,9 @@ CREATE TABLE procurement.seller_response_versions (
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT seller_response_versions_version_check CHECK (version >= 1),
     CONSTRAINT seller_response_versions_type_check CHECK (response_type IN ('MANUAL_QUOTE', 'ACCEPT_NON_PRICE_TERMS_WITH_QUOTE')),
-    CONSTRAINT seller_response_versions_tax_basis_check CHECK (tax_inclusion_basis IN ('TAX_INCLUDED', 'TAX_EXCLUDED')),
     CONSTRAINT seller_response_versions_currency_check CHECK (currency IN ('TWD')),
-    CONSTRAINT seller_response_versions_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0 AND tax_amount >= 0),
-    CONSTRAINT seller_response_versions_total_check CHECK (total_amount = goods_amount + shipping_amount + tax_amount),
+    CONSTRAINT seller_response_versions_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0),
+    CONSTRAINT seller_response_versions_total_check CHECK (total_amount = goods_amount + shipping_amount),
     CONSTRAINT seller_response_versions_handling_days_check CHECK (handling_days BETWEEN 1 AND 30),
     CONSTRAINT seller_response_versions_quantities_check CHECK (offered_quantity > 0),
     CONSTRAINT seller_response_versions_publication_version_check CHECK (publication_version >= 1),
@@ -301,17 +298,6 @@ CREATE TABLE procurement.seller_response_versions (
 );
 CREATE UNIQUE INDEX seller_response_versions_version ON procurement.seller_response_versions (seller_response_id, version);
 CREATE UNIQUE INDEX seller_response_versions_idempotency ON procurement.seller_response_versions (seller_response_id, client_request_id);
-
-CREATE TABLE procurement.seller_response_drafts (
-    seller_response_id UUID PRIMARY KEY REFERENCES procurement.seller_responses (id) ON DELETE CASCADE,
-    payload JSONB NOT NULL,
-    version INT NOT NULL DEFAULT 1,
-    created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT seller_response_drafts_payload_check CHECK (jsonb_typeof(payload) = 'object'),
-    CONSTRAINT seller_response_drafts_payload_size_check CHECK (octet_length(payload::text) <= 16384),
-    CONSTRAINT seller_response_drafts_version_check CHECK (version >= 1)
-);
 
 CREATE TABLE procurement.buyer_shortlist_entries (
     id UUID PRIMARY KEY,
@@ -337,7 +323,6 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     currency TEXT NOT NULL,
     goods_amount BIGINT NOT NULL,
     shipping_amount BIGINT NOT NULL,
-    tax_amount BIGINT NOT NULL,
     accepted_deal_price BIGINT NOT NULL,
     state TEXT NOT NULL DEFAULT 'ACTIVE',
     order_no TEXT NOT NULL,
@@ -352,8 +337,8 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     CONSTRAINT buyer_quote_acceptances_store_check CHECK (store_id > 0),
     CONSTRAINT buyer_quote_acceptances_state_check CHECK (state IN ('ACTIVE', 'CANCELLED')),
     CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
-    CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0 AND tax_amount >= 0),
-    CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount + tax_amount),
+    CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0),
+    CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount),
     CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL) AND octet_length(request_hash) = 32)
 );
 CREATE UNIQUE INDEX buyer_quote_acceptances_idempotency ON procurement.buyer_quote_acceptances (buyer_id, client_request_id);

@@ -779,8 +779,7 @@ function quoteResponse(acceptability = QuoteAcceptability.ACCEPTABLE) {
 		quantity: 50,
 		goodsAmount: twd(9000),
 		shippingAmount: twd(200),
-		taxAmount: twd(460),
-		totalAmount: twd(9660),
+		totalAmount: twd(9200),
 		handlingDays: 5,
 		validUntilTime: timestampFromDate(new Date("2027-01-15T10:00:00Z")),
 		deliveryArea: {

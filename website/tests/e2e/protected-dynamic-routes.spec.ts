@@ -38,6 +38,7 @@ const BUYER_ACCOUNT_ID = 300;
 const SELLER_ID = "200";
 const BUYER_ID = "300";
 const POST_ID = "400";
+const PUBLICATION_ID = "0190a000-0000-7000-8000-000000000004";
 const PRODUCT_ID = "500";
 const ORDER_NO = "HK-ROUTE-SMOKE";
 const CASE_NO = "AS-ROUTE-SMOKE";
@@ -714,6 +715,37 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 			await expect(page.getByLabel(/商品名稱/)).toHaveValue("路由測試青菜");
 		},
 	},
+	{
+		id: "seller-rfq-detail",
+		pattern: "/seller-center/rfqs/[publicationId]",
+		role: "seller",
+		url: `/seller-center/rfqs/${PUBLICATION_ID}`,
+		pathname: `/seller-center/rfqs/${PUBLICATION_ID}`,
+		mocks: [],
+		async setup(page) {
+			await page.route(
+				/\/api\/connect\/hawkr\.procurement\.v1alpha1\.SellerProcurementAppService\/GetSellerPublication(?:\?|$)/,
+				(route) =>
+					fulfillConnect(route, {
+						publication: {
+							publicationId: PUBLICATION_ID,
+							publicationVersion: "1",
+							sellerFacingPayloadHash: "hash-1",
+						},
+						sellerFacingPayload: {
+							item: "路由測試帆布袋",
+							quantity: 50,
+							unit: "UNIT_PIECE",
+						},
+					}),
+			);
+		},
+		requiredRequests: [],
+		async assertVisible(page) {
+			await assertHeading(page, "路由測試帆布袋");
+			await expect(page.getByLabel("貨款")).toBeVisible();
+		},
+	},
 ];
 
 const ERROR_SHELL =
@@ -969,7 +1001,7 @@ test.describe("authenticated protected dynamic route smoke", {
 				entry.access !== "account",
 		).map(({ access, pattern }) => ({ role: access, pattern }));
 		const covered = ROUTE_CASES.map(({ role, pattern }) => ({ role, pattern }));
-		expect(covered).toHaveLength(16);
+		expect(covered).toHaveLength(17);
 		expect(covered).toEqual(expected);
 	});
 

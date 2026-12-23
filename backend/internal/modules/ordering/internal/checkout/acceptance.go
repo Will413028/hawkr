@@ -16,10 +16,9 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 	if _, ok := db.TxFrom(ctx); !ok {
 		return zero, errors.New("ordering：CreateFromAcceptance 必須在呼叫端的 transaction 內呼叫")
 	}
-	subtotal := in.GoodsAmount + in.TaxAmount
-	payable := subtotal + in.ShippingAmount
+	payable := in.GoodsAmount + in.ShippingAmount
 	if payable != in.DealPrice {
-		return zero, fmt.Errorf("ordering：接受單 %s 的成交價 %d 不等於貨款含稅加運費 %d", in.AcceptanceID, in.DealPrice, payable)
+		return zero, fmt.Errorf("ordering：接受單 %s 的成交價 %d 不等於貨款加運費 %d", in.AcceptanceID, in.DealPrice, payable)
 	}
 	now := in.AcceptedAt.UTC()
 	paymentDueAt := now.Add(model.PaymentWindow)
@@ -48,7 +47,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 			StoreID:            in.StoreID,
 			Status:             string(status),
 			Currency:           in.Currency,
-			ItemsSubtotal:      subtotal,
+			ItemsSubtotal:      in.GoodsAmount,
 			ShippingFee:        in.ShippingAmount,
 			PayableAmount:      payable,
 			ReceiverName:       in.Recipient.ReceiverName,
@@ -80,7 +79,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 		ProductTitle: in.ProductTitle,
 		Quantity:     in.Quantity,
 		Unit:         unit,
-		LineTotal:    subtotal,
+		LineTotal:    in.GoodsAmount,
 	}); err != nil {
 		return zero, err
 	}

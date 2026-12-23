@@ -271,8 +271,8 @@
       "description": "買家已刪除詢價的對話，賣家再寫入回價。"
     },
     "RFQ_RESPONSE_DEADLINE_PASSED": {
-      "message": "這筆詢價的回價期限已過。",
-      "description": "詢價的回價期限（response_deadline，台北時區當日結束）已過，賣家再寫入回價；與某份報價的有效期（RFQ_RESPONSE_EXPIRED）不同。"
+      "message": "這筆詢價的回覆期限已過。",
+      "description": "詢價的回覆期限（response_deadline，台北時區當日結束）已過，賣家再寫入回價；與某份報價的有效期（RFQ_RESPONSE_EXPIRED）不同。"
     },
     "RFQ_RESPONSE_EXPIRED": {
       "message": "這份報價已過有效期限，無法接受。",

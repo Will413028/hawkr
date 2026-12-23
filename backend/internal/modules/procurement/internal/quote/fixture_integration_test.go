@@ -201,10 +201,10 @@ func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID in
 			v.submitted = start.Add(time.Duration(i+1) * time.Minute)
 		}
 		f.exec(`INSERT INTO procurement.seller_response_versions (
-				id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
+				id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount,
 				handling_days, valid_until, publication_version, client_request_id, submitted_at, created_at)
-			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4, 'TWD', $5::bigint, 10, 5, 'TAX_EXCLUDED', $6::bigint, 3, $7, 1, $8, $9, $9)`,
-			uuid.NewV7(), id, int32(i+1), v.quantity, v.goods, v.goods+15, v.validUntil, uuid.NewV7(), v.submitted)
+			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4, 'TWD', $5::bigint, 10, $6::bigint, 3, $7, 1, $8, $9, $9)`,
+			uuid.NewV7(), id, int32(i+1), v.quantity, v.goods, v.goods+10, v.validUntil, uuid.NewV7(), v.submitted)
 	}
 	f.exec(`UPDATE procurement.seller_responses SET latest_version = $2 WHERE id = $1`, id, int32(len(versions)))
 	return id

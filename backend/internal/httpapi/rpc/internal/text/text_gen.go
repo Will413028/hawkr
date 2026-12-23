@@ -542,7 +542,7 @@ func ReasonRfqResponseDeadlinePassed(l uitext.Locale) uitext.Message {
 	case uitext.EN:
 		return uitext.Message{Text: "The deadline to respond to this quote request has passed.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "這筆詢價的回價期限已過。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "這筆詢價的回覆期限已過。", Locale: uitext.ZhTW}
 }
 
 func ReasonRfqResponseExpired(l uitext.Locale) uitext.Message {

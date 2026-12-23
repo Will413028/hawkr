@@ -68,11 +68,11 @@ func (m *gatedMedia) Confirm(ctx context.Context, u media.Uploader, token string
 }
 
 type quoteTerms struct {
-	goods, shipping, tax int64
-	handlingDays         int32
+	goods, shipping int64
+	handlingDays    int32
 }
 
-var defaultTerms = quoteTerms{goods: 400, shipping: 60, tax: 20, handlingDays: 3}
+var defaultTerms = quoteTerms{goods: 400, shipping: 60, handlingDays: 3}
 
 func newQuoteWorld(t *testing.T) *quoteWorld {
 	t.Helper()
@@ -164,18 +164,13 @@ func (w *quoteWorld) count(sql string, args ...any) int {
 
 func (w *quoteWorld) quote(terms quoteTerms) procurement.AcceptSellerQuoteInput {
 	w.t.Helper()
-	return w.quoteUntil(terms, w.now.Add(48*time.Hour))
-}
-
-func (w *quoteWorld) quoteUntil(terms quoteTerms, validUntil time.Time) procurement.AcceptSellerQuoteInput {
-	w.t.Helper()
 	response, err := w.procurement.SubmitSellerResponse(w.ctx, procurement.SubmitSellerResponseInput{
 		StoreID: w.storeID, PublicationID: w.publication.ID, ClientRequestID: uuid.NewV7(), ExpectedPublicationVersion: "1",
 		ExpectedSellerFacingHash: w.publication.SellerFacingHash,
 		Quote: procurement.SellerQuoteInput{
 			ResponseType: "MANUAL_QUOTE", OfferedQuantity: 3,
-			Currency: "TWD", GoodsAmount: terms.goods, ShippingAmount: terms.shipping, TaxAmount: terms.tax, TaxInclusionBasis: "TAX_INCLUDED",
-			TotalAmount: terms.goods + terms.shipping + terms.tax, HandlingDays: &terms.handlingDays, ValidUntil: &validUntil,
+			Currency: "TWD", GoodsAmount: terms.goods, ShippingAmount: terms.shipping,
+			TotalAmount: terms.goods + terms.shipping, HandlingDays: &terms.handlingDays, ValidDays: 7,
 		},
 	})
 	w.must(err)
@@ -244,6 +239,17 @@ func TestEveryUnitGoesFromInquiryToOrder(t *testing.T) {
 func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *testing.T) {
 	w := newQuoteWorld(t)
 	in := w.quote(defaultTerms)
+
+	seen, err := w.procurement.ListSellerResponses(w.ctx, procurement.ListSellerResponsesInput{BuyerID: w.buyerID, RequestID: w.requestID, PublicationID: w.publication.ID})
+	w.must(err)
+	if len(seen.Responses) != 1 || seen.Responses[0].ID != in.ResponseID || seen.Responses[0].Quote.GoodsAmount != 400 || seen.Responses[0].Quote.ShippingAmount != 60 || seen.Responses[0].Quote.TotalAmount != 460 {
+		t.Fatalf("買家看到的報價 = %+v", seen.Responses)
+	}
+	checkout, err := w.procurement.PreviewQuoteCheckout(w.ctx, procurement.PreviewQuoteCheckoutInput{BuyerID: w.buyerID, RequestID: w.requestID, ResponseID: in.ResponseID, ExpectedVersion: in.ExpectedVersion})
+	w.must(err)
+	if checkout.GoodsAmount != 400 || checkout.ShippingAmount != 60 || checkout.TotalAmount != 460 {
+		t.Fatalf("結帳預覽金額 = %d %d %d", checkout.GoodsAmount, checkout.ShippingAmount, checkout.TotalAmount)
+	}
 	a := w.accept(in)
 
 	var source, status, name, phone, postal, line1, line2, area, locality, title, sku, quantity, unit string
@@ -261,10 +267,10 @@ func TestAcceptSellerQuoteCreatesTheOrderWithTheQuotedFieldsAndReplaysIt(t *test
 	if source != "QUOTE" || status != "PENDING_PAYMENT" || name != "收件人甲" || phone != "0912345678" || postal != "110" || line1 != "測試路一段99號" || line2 != "5 樓" || area != "63000" || locality != "63000020" {
 		t.Fatalf("訂單收件資料 = %s %s %s %s %s %s %s %s %s", source, status, name, phone, postal, line1, line2, area, locality)
 	}
-	if subtotal != 420 || shipping != 60 || payable != 480 || handling != 3 || acceptanceID != a.ID {
+	if subtotal != 400 || shipping != 60 || payable != 460 || handling != 3 || acceptanceID != a.ID {
 		t.Fatalf("訂單金額與來源 = %d %d %d %d %s", subtotal, shipping, payable, handling, acceptanceID)
 	}
-	if title != "帆布袋" || sku != "" || quantity != "3" || unit != "PIECE" || lineTotal != 420 || !skuNil || !productNil || !priceNil {
+	if title != "帆布袋" || sku != "" || quantity != "3" || unit != "PIECE" || lineTotal != 400 || !skuNil || !productNil || !priceNil {
 		t.Fatalf("明細 = %q %q %s %s %d %v %v %v", title, sku, quantity, unit, lineTotal, skuNil, productNil, priceNil)
 	}
 	if a.PaymentDeadline == nil || !a.PaymentDeadline.Equal(due) {
@@ -308,7 +314,12 @@ func TestDeletingTheConversationClosesTheQuoteRequest(t *testing.T) {
 	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT id FROM procurement.conversations WHERE request_id = $1`, w.requestID).Scan(&conversationID))
 	w.must(w.procurement.DeleteConversation(w.ctx, w.buyerID, conversationID))
 
-	_, err := w.procurement.UpsertSellerResponseDraft(w.ctx, w.storeID, w.publication.ID, "", procurement.SellerQuoteInput{})
+	days := int32(3)
+	_, err := w.procurement.SubmitSellerResponse(w.ctx, procurement.SubmitSellerResponseInput{
+		StoreID: w.storeID, PublicationID: w.publication.ID, ClientRequestID: uuid.NewV7(), ExpectedPublicationVersion: "1",
+		ExpectedSellerFacingHash: w.publication.SellerFacingHash, ExpectedResponseVersion: "1",
+		Quote: procurement.SellerQuoteInput{ResponseType: "MANUAL_QUOTE", OfferedQuantity: 3, Currency: "TWD", GoodsAmount: 400, ShippingAmount: 60, TotalAmount: 460, HandlingDays: &days, ValidDays: 7},
+	})
 	wantReason(t, err, apperr.ReasonRfqRequestClosed)
 	detail, err := w.procurement.GetSellerPublication(w.ctx, w.storeID, w.publication.ID)
 	w.must(err)

@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"uuid"
 
@@ -115,7 +113,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 		}
 		in.SelectedCandidateIDs = append(in.SelectedCandidateIDs, id)
 	}
-	if in.ResponseDeadline, err = dateFromProto("response_deadline", msg.ResponseDeadline); err != nil {
+	if in.ResponseDeadline, err = procurementwire.ParseDate("response_deadline", msg.ResponseDeadline); err != nil {
 		return nil, err
 	}
 	p, err := h.m.PreviewRfqPublication(ctx, in)
@@ -193,15 +191,4 @@ func publicationStateToProto(code string) (pb.PublicationState, error) {
 		return 0, fmt.Errorf("buyerprocurement：發布狀態 %q 沒有對應的 PublicationState", code)
 	}
 	return pb.PublicationState(v), nil
-}
-
-func dateFromProto(path string, d *date.Date) (*time.Time, error) {
-	if d == nil {
-		return nil, nil
-	}
-	t := time.Date(int(d.GetYear()), time.Month(d.GetMonth()), int(d.GetDay()), 0, 0, 0, 0, time.UTC)
-	if d.GetYear() < 1 || d.GetYear() > 9999 || t.Year() != int(d.GetYear()) || t.Month() != time.Month(d.GetMonth()) || t.Day() != int(d.GetDay()) {
-		return nil, rpc.RequiredField(path, path+" 不是合法的日期")
-	}
-	return &t, nil
 }

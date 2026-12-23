@@ -29,16 +29,16 @@ func TestAcceptFreezesThePriceAndRecordsTheOrderInTheSameTransaction(t *testing.
 	in := f.acceptIn(r, 1)
 	a, err := f.service().Accept(t.Context(), in)
 	must(t, err)
-	if a.Replayed || a.SellerResponseID != r || a.Version != 1 || a.AcceptedDealPrice != 415 || !a.AcceptedAt.Equal(start) || a.OrderNo != orderNoOf(a.ID) || a.PaymentDeadline == nil || !a.PaymentDeadline.Equal(start.Add(30*time.Minute)) {
+	if a.Replayed || a.SellerResponseID != r || a.Version != 1 || a.AcceptedDealPrice != 410 || !a.AcceptedAt.Equal(start) || a.OrderNo != orderNoOf(a.ID) || a.PaymentDeadline == nil || !a.PaymentDeadline.Equal(start.Add(30*time.Minute)) {
 		t.Fatalf("回應 = %+v", a)
 	}
-	var goods, shipping, tax, price int64
+	var goods, shipping, price int64
 	var state, sellerHash, payloadHash, orderNo string
 	var storeID int64
-	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT goods_amount, shipping_amount, tax_amount, accepted_deal_price, state, seller_facing_hash, seller_response_payload_hash, store_id, order_no
-		FROM procurement.buyer_quote_acceptances WHERE id = $1`, a.ID).Scan(&goods, &shipping, &tax, &price, &state, &sellerHash, &payloadHash, &storeID, &orderNo))
-	if goods != 400 || shipping != 10 || tax != 5 || price != 415 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != 11 || orderNo != a.OrderNo {
-		t.Fatalf("接受單 = %d %d %d %d %s %s %s %d %s", goods, shipping, tax, price, state, sellerHash, payloadHash, storeID, orderNo)
+	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT goods_amount, shipping_amount, accepted_deal_price, state, seller_facing_hash, seller_response_payload_hash, store_id, order_no
+		FROM procurement.buyer_quote_acceptances WHERE id = $1`, a.ID).Scan(&goods, &shipping, &price, &state, &sellerHash, &payloadHash, &storeID, &orderNo))
+	if goods != 400 || shipping != 10 || price != 410 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != 11 || orderNo != a.OrderNo {
+		t.Fatalf("接受單 = %d %d %d %s %s %s %d %s", goods, shipping, price, state, sellerHash, payloadHash, storeID, orderNo)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 	f.revise(func(*store.InsertRevisionParams) {})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
-	if a.AcceptedDealPrice != 415 {
+	if a.AcceptedDealPrice != 410 {
 		t.Fatalf("%+v", a)
 	}
 }

@@ -122,8 +122,8 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 func acceptanceParams(c chain, buyerID int64, acceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
 	return store.InsertAcceptanceParams{
 		ID: acceptanceID, BuyerID: &buyerID, RequestID: c.request, PublicationID: c.publication, SellerResponseID: c.sellerResponse, SellerResponseVersion: 1,
-		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100, TaxAmount: 50,
-		AcceptedDealPrice: 1150, ClientRequestID: clientRequest, RequestHash: make([]byte, 32), OrderNo: "O-" + acceptanceID.String(), PaymentDeadline: epoch, Now: epoch,
+		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100,
+		AcceptedDealPrice: 1100, ClientRequestID: clientRequest, RequestHash: make([]byte, 32), OrderNo: "O-" + acceptanceID.String(), PaymentDeadline: epoch, Now: epoch,
 	}
 }
 
@@ -575,9 +575,9 @@ func TestSellerResponseVersionRequiresAPositiveOfferedQuantity(t *testing.T) {
 		_, err := d.Pool().Exec(ctx, `
 			INSERT INTO procurement.seller_response_versions (
 				id, seller_response_id, version, response_type, spec_note, offered_quantity, currency,
-				goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, valid_until,
+				goods_amount, shipping_amount, total_amount, handling_days, valid_until,
 				publication_version, client_request_id, submitted_at, created_at)
-			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4, 'TWD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $5, 1, $6, $5, $5)`,
+			VALUES ($1, $2, $3, 'MANUAL_QUOTE', '', $4, 'TWD', 100, 0, 100, 3, $5, 1, $6, $5, $5)`,
 			id(), c.sellerResponse, version, offered, epoch, id())
 		return err
 	}
@@ -708,9 +708,9 @@ func TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget(t *te
 		INSERT INTO procurement.seller_response_versions (
 			id, seller_response_id, version, response_type, spec_note,
 			offered_quantity, currency,
-			goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, valid_until,
+			goods_amount, shipping_amount, total_amount, handling_days, valid_until,
 			publication_version, client_request_id, submitted_at, created_at)
-		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, 'USD', 100, 0, 0, 'TAX_INCLUDED', 100, 3, $3, 1, $4, $3, $3)`,
+		VALUES ($1, $2, 1, 'MANUAL_QUOTE', '', 1, 'USD', 100, 0, 100, 3, $3, 1, $4, $3, $3)`,
 		id(), c.sellerResponse, epoch, id())
 	wantConstraint("報價幣別不在幣別表", "seller_response_versions_currency_check", err)
 }

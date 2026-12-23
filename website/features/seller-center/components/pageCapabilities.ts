@@ -32,6 +32,7 @@ const PAGES: readonly PageRule[] = [
 	{ prefix: "/seller-center/posts", capability: C.MARKETING },
 	{ prefix: "/seller-center/blocked-buyers", capability: C.CONTENT_CONTRACT },
 	{ prefix: "/seller-center/coupons", capability: C.MARKETING },
+	{ prefix: "/seller-center/rfqs", capability: C.MARKETING },
 	{ prefix: "/seller-center/customers", capability: C.MARKETING },
 	{ prefix: "/seller-center/messages", capability: C.CHAT_READ },
 	{ prefix: "/seller-center/wallet", capability: C.STOREFRONT_WRITE },

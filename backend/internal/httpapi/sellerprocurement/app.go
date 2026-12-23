@@ -20,7 +20,6 @@ import (
 type Module interface {
 	ListSellerPublications(ctx context.Context, storeID int64, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
 	GetSellerPublication(ctx context.Context, storeID int64, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
-	UpsertSellerResponseDraft(ctx context.Context, storeID int64, publicationID uuid.UUID, expectedDraftVersion string, draft procurement.SellerQuoteInput) (procurement.SellerDraft, error)
 	SubmitSellerResponse(ctx context.Context, in procurement.SubmitSellerResponseInput) (procurement.SellerResponseVersion, error)
 	WithdrawSellerResponse(ctx context.Context, storeID int64, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
 	DeclineRfqPublication(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
@@ -77,19 +76,17 @@ func (h *App) storeID(ctx context.Context) (int64, error) {
 
 func paths(quotePrefix string) rpc.FieldPaths {
 	p := rpc.FieldPaths{
-		"PageSize": "page_size", "page_token": "page_token", "expected_draft_version": "expected_draft_version",
-		"expected_publication_version": "expected_publication_version", "expected_seller_facing_payload_hash": "expected_seller_facing_payload_hash",
+		"PageSize": "page_size", "page_token": "page_token", "expected_publication_version": "expected_publication_version", "expected_seller_facing_payload_hash": "expected_seller_facing_payload_hash",
 		"expected_seller_response_version": "expected_seller_response_version", "client_request_id": "client_request_id", "reason_code": "reason_code",
 	}
 	if quotePrefix == "" {
 		return p
 	}
-	p["Draft"] = quotePrefix
 	for field, path := range map[string]string{
 		"ResponseType": "response_type", "SpecNote": "spec_note",
 		"OfferedQuantity": "offered_quantity",
-		"Currency":        "total_amount", "GoodsAmount": "goods_amount", "ShippingAmount": "shipping_amount", "TaxAmount": "tax_amount", "TaxInclusionBasis": "tax_inclusion_basis",
-		"TotalAmount": "total_amount", "HandlingDays": "handling_days", "PromisedDelivery": "promised_delivery_time", "ValidUntil": "valid_until_time",
+		"Currency":        "total_amount", "GoodsAmount": "goods_amount", "ShippingAmount": "shipping_amount",
+		"TotalAmount": "total_amount", "HandlingDays": "handling_days", "PromisedDeliveryDate": "promised_delivery_date", "ValidDays": "valid_days",
 		"TermsNote": "terms_note", "DeviationDisclosure": "deviation_disclosure",
 	} {
 		p[field] = quotePrefix + "." + path
@@ -99,7 +96,6 @@ func paths(quotePrefix string) rpc.FieldPaths {
 
 var (
 	listPaths     = paths("")
-	draftPaths    = paths("draft")
 	submitPaths   = paths("quote")
 	withdrawPaths = paths("")
 	declinePaths  = paths("")
@@ -156,34 +152,6 @@ func (h *App) GetSellerPublication(ctx context.Context, req *connect.Request[pb.
 	}
 	out.SellerFacingPayload.ReferenceImages = procurementwire.ReferenceImages(d.Payload.ReferenceImages, h.images)
 	return connect.NewResponse(out), nil
-}
-
-func (h *App) UpsertSellerResponseDraft(ctx context.Context, req *connect.Request[pb.UpsertSellerResponseDraftRequest]) (*connect.Response[pb.UpsertSellerResponseDraftResponse], error) {
-	msg := req.Msg
-	publicationID, err := rpc.ParseUUID("publication_id", msg.GetPublicationId())
-	if err != nil {
-		return nil, err
-	}
-	if msg.GetDraft() == nil {
-		return nil, rpc.RequiredField("draft", "draft 不能是空的")
-	}
-	draft, err := quoteInputFromProto(msg.GetDraft(), "draft")
-	if err != nil {
-		return nil, err
-	}
-	storeID, err := h.storeID(ctx)
-	if err != nil {
-		return nil, err
-	}
-	d, err := h.m.UpsertSellerResponseDraft(ctx, storeID, publicationID, msg.GetExpectedDraftVersion(), draft)
-	if err != nil {
-		return nil, rpc.WithFieldPaths(err, draftPaths)
-	}
-	pd, err := draftToProto(&d)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.UpsertSellerResponseDraftResponse{Draft: pd}), nil
 }
 
 func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.SubmitSellerResponseRequest]) (*connect.Response[pb.SubmitSellerResponseResponse], error) {

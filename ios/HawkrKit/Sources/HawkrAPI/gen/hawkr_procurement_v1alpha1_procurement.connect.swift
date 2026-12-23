@@ -57,17 +57,17 @@ public protocol Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClientInter
     func `previewRfqPrice`(request: Hawkr_Procurement_V1alpha1_PreviewRfqPriceRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_PreviewRfqPriceResponse>
 
     /// PreviewRfqPublication 依需求現行版本、買家的單價範圍與補充說明編出要發給賣家的內容，並建立不可變、只能執行一次的發布核准（有效 24 小時），
-    /// 不發布、不通知。核准存單價範圍、補充說明、回價期限、受眾與候選集。
+    /// 不發布、不通知。核准存單價範圍、補充說明、回覆期限、受眾與候選集。
     /// 需求版本過時回 ABORTED，conflictTarget 是 request_revision；候選集不是有效的候選集（見 ToggleSelection）回 ABORTED，conflictTarget 是 candidate_set。
     /// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位，回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
     /// 候選集不屬於呼叫者回 NOT_FOUND；單價範圍不合法、buyer_note 超過 500 字、受眾欄位不合（沒帶候選集或候選、候選重複、候選不在候選集裡）、
-    /// 回價期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
+    /// 回覆期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
     @available(iOS 13, *)
     func `previewRfqPublication`(request: Hawkr_Procurement_V1alpha1_PreviewRfqPublicationRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_PreviewRfqPublicationResponse>
 
     /// ExecuteRfqPublication 以發布核准的版本執行發布。成功只代表伺服器已建立發布，不代表已投遞或賣家已看到；不建 run。
     /// 需求版本過時回 ABORTED，conflictTarget 是 request_revision；核准不是這個需求的、版本不符、已執行過、已過期、凍結的需求版本已不是現行版本、
-    /// 核准的回價期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
+    /// 核准的回覆期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
     /// 候選集已不是有效的候選集回 ABORTED，conflictTarget 是 candidate_set；核准不屬於呼叫者回 NOT_FOUND。
     /// 需求狀態不是 REQUIREMENT_READY 或 MATCHING 回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
     /// 重送同一個 client_request_id 回第一次的發布（replayed 為 true），內容不同回 INVALID_ARGUMENT。
@@ -286,30 +286,25 @@ public final class Hawkr_Procurement_V1alpha1_BuyerProcurementAppServiceClient: 
 /// SellerProcurementAppService 是登入的賣家的回價方法。店家取自呼叫者目前的店家，需要賣家能力 CAP_MARKETING。
 /// 只能看到發給自己的詢價，也只能處理自己的回價；其他的一律回 not_found（包含詢價的買家已刪除：被邀請的店照常讀得到）。
 ///
-/// 寫入（UpsertSellerResponseDraft、SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
+/// 寫入（SubmitSellerResponse、WithdrawSellerResponse）在停止寫入時回 FAILED_PRECONDITION，
 /// reason 依原因分別是 RFQ_DECLINED_BY_SELLER、RFQ_REQUESTER_DELETED、RFQ_REQUEST_CLOSED、RFQ_RESPONSE_DEADLINE_PASSED、RFQ_CHECKOUT_ALREADY_ACTIVE、RFQ_REQUEST_CHANGED（多個同時成立時的順序見模組規格）。
-/// 讀取不受影響。RFQ_REQUEST_CHANGED 不擋 WithdrawSellerResponse；DeclineRfqPublication 不受這些條件限制。
+/// 讀取不受影響。RFQ_REQUEST_CHANGED 與 RFQ_RESPONSE_DEADLINE_PASSED 不擋 WithdrawSellerResponse；DeclineRfqPublication 不受這些條件限制。
 public protocol Hawkr_Procurement_V1alpha1_SellerProcurementAppServiceClientInterface: Sendable {
 
     /// ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
     @available(iOS 13, *)
     func `listSellerPublications`(request: Hawkr_Procurement_V1alpha1_ListSellerPublicationsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_ListSellerPublicationsResponse>
 
-    /// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者自己的草稿與目前的正式回價。只含呼叫者自己的回價。
+    /// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者目前的正式回價。只含呼叫者自己的回價。
     @available(iOS 13, *)
     func `getSellerPublication`(request: Hawkr_Procurement_V1alpha1_GetSellerPublicationRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_GetSellerPublicationResponse>
-
-    /// UpsertSellerResponseDraft 建立或更新回價草稿。草稿不驗金額恆等式與必填欄位，買家讀不到；只驗形狀與長度：
-    /// 文字欄不得超過正式回價的上限，整份草稿由伺服器存下的 JSON 文字不得超過 16 KiB，超過回 INVALID_ARGUMENT 並指出欄位。
-    @available(iOS 13, *)
-    func `upsertSellerResponseDraft`(request: Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftResponse>
 
     /// SubmitSellerResponse 送出正式回價，產生不可變的新版本。詢價已被改版回 ABORTED，conflictTarget 是 publication；
     /// 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
     /// conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
     /// spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
     /// FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
-    /// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
+    /// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。
     @available(iOS 13, *)
     func `submitSellerResponse`(request: Hawkr_Procurement_V1alpha1_SubmitSellerResponseRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_SubmitSellerResponseResponse>
 
@@ -344,11 +339,6 @@ public final class Hawkr_Procurement_V1alpha1_SellerProcurementAppServiceClient:
     }
 
     @available(iOS 13, *)
-    public func `upsertSellerResponseDraft`(request: Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftResponse> {
-        return await self.client.unary(path: "/hawkr.procurement.v1alpha1.SellerProcurementAppService/UpsertSellerResponseDraft", idempotencyLevel: .unknown, request: request, headers: headers)
-    }
-
-    @available(iOS 13, *)
     public func `submitSellerResponse`(request: Hawkr_Procurement_V1alpha1_SubmitSellerResponseRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Procurement_V1alpha1_SubmitSellerResponseResponse> {
         return await self.client.unary(path: "/hawkr.procurement.v1alpha1.SellerProcurementAppService/SubmitSellerResponse", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -367,7 +357,6 @@ public final class Hawkr_Procurement_V1alpha1_SellerProcurementAppServiceClient:
         public enum Methods {
             public static let listSellerPublications = Connect.MethodSpec(name: "ListSellerPublications", service: "hawkr.procurement.v1alpha1.SellerProcurementAppService", type: .unary)
             public static let getSellerPublication = Connect.MethodSpec(name: "GetSellerPublication", service: "hawkr.procurement.v1alpha1.SellerProcurementAppService", type: .unary)
-            public static let upsertSellerResponseDraft = Connect.MethodSpec(name: "UpsertSellerResponseDraft", service: "hawkr.procurement.v1alpha1.SellerProcurementAppService", type: .unary)
             public static let submitSellerResponse = Connect.MethodSpec(name: "SubmitSellerResponse", service: "hawkr.procurement.v1alpha1.SellerProcurementAppService", type: .unary)
             public static let withdrawSellerResponse = Connect.MethodSpec(name: "WithdrawSellerResponse", service: "hawkr.procurement.v1alpha1.SellerProcurementAppService", type: .unary)
             public static let declineRfqPublication = Connect.MethodSpec(name: "DeclineRfqPublication", service: "hawkr.procurement.v1alpha1.SellerProcurementAppService", type: .unary)

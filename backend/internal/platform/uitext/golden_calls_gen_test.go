@@ -215,6 +215,16 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.ProcurementRejectionReason(goldenEnum(c.Value, "REJECTION_REASON_"))
 	case "procurement.RunFailureReason":
 		return t.ProcurementRunFailureReason(goldenEnum(c.Value, "RUN_FAILURE_REASON_"))
+	case "procurement.SellerResponseStatus":
+		return t.ProcurementSellerResponseStatus(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"))
+	case "procurement.SellerResponseStatus.seller_banner":
+		return t.ProcurementSellerResponseStatusSellerBanner(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"), goldenString(c, "time"))
+	case "procurement.WriteClosedReason.seller_banner":
+		return t.ProcurementWriteClosedReasonSellerBanner(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))
+	case "procurement.WriteClosedReason.seller_banner_open_quote":
+		return t.ProcurementWriteClosedReasonSellerBannerOpenQuote(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"), goldenString(c, "time"))
+	case "procurement.WriteClosedReason.seller_label":
+		return t.ProcurementWriteClosedReasonSellerLabel(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))
 	case "review.Review.rating_label_1":
 		return t.ReviewReviewRatingLabel1(), true
 	case "review.Review.rating_label_2":

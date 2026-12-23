@@ -47,10 +47,10 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		now := s.Now()
 		deadline := deadlineOf(in.ResponseDeadline, now)
 		if DeadlinePassed(deadline, now) {
-			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不得早於今天")
+			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回覆期限不得早於今天")
 		}
 		if deadline.After(twtime.Day(now).AddDate(0, 0, MaxResponseDays)) {
-			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不得晚於 %d 天後", MaxResponseDays)
+			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回覆期限不得晚於 %d 天後", MaxResponseDays)
 		}
 		req, rev, err := lockRequest(ctx, q, in.BuyerID, in.RequestID, in.ExpectedRevisionID)
 		if err != nil {
@@ -128,7 +128,7 @@ func DeadlinePassed(deadline, now time.Time) bool { return dateOnly(deadline).Be
 
 func checkAudienceShape(in PreviewPublicationInput) error {
 	if in.ResponseDeadline != nil && in.ResponseDeadline.IsZero() {
-		return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回價期限不是合法的日期")
+		return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回覆期限不是合法的日期")
 	}
 	if in.CandidateSetID == (uuid.UUID{}) {
 		return apperr.InvalidInputOn([]string{"CandidateSetID"}, "要帶候選集")

@@ -536,6 +536,38 @@
       "RUN_FAILURE_REASON_SEARCH_FAILED": "候選搜尋失敗，請重新搜尋。",
       "RUN_FAILURE_REASON_TURN_PIPELINE_ERROR": "這一輪處理時發生錯誤，請重新送出。",
       "RUN_FAILURE_REASON_WORKER_LOST": "這一輪處理中斷了，請重新送出。"
+    },
+    "SellerResponseStatus": {
+      "SELLER_RESPONSE_STATUS_ACTIVE": "已報價",
+      "SELLER_RESPONSE_STATUS_EXPIRED": "報價已過期",
+      "SELLER_RESPONSE_STATUS_SUPERSEDED": "已被新版本取代",
+      "SELLER_RESPONSE_STATUS_WITHDRAWN": "已撤回",
+      "seller_banner": {
+        "SELLER_RESPONSE_STATUS_ACTIVE": "已送出報價，買家可在 {time} 前接受。",
+        "SELLER_RESPONSE_STATUS_EXPIRED": "報價已過有效期限。",
+        "SELLER_RESPONSE_STATUS_WITHDRAWN": "你已撤回這份報價。"
+      }
+    },
+    "WriteClosedReason": {
+      "seller_banner": {
+        "WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": "買家已接受其他報價。若該訂單取消，這裡會重新開放。",
+        "WRITE_CLOSED_REASON_DEADLINE_PASSED": "回覆期限已過，不能送出或修訂報價。",
+        "WRITE_CLOSED_REASON_DECLINED": "你已婉拒這筆詢價。",
+        "WRITE_CLOSED_REASON_REQUESTER_DELETED": "買家已刪除帳號，這筆詢價不再收報價。",
+        "WRITE_CLOSED_REASON_REQUEST_CHANGED": "買家修改了需求，目前不能報價。以下是發布當時的內容。",
+        "WRITE_CLOSED_REASON_REQUEST_CLOSED": "買家已結束這筆詢價。"
+      },
+      "seller_banner_open_quote": {
+        "WRITE_CLOSED_REASON_DEADLINE_PASSED": "回覆期限已過，不能修訂；買家仍可在 {time} 前接受，你也可以撤回。"
+      },
+      "seller_label": {
+        "WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": "已由其他報價成交",
+        "WRITE_CLOSED_REASON_DEADLINE_PASSED": "期限已過",
+        "WRITE_CLOSED_REASON_DECLINED": "已婉拒",
+        "WRITE_CLOSED_REASON_REQUESTER_DELETED": "買家已結束",
+        "WRITE_CLOSED_REASON_REQUEST_CHANGED": "需求已變更",
+        "WRITE_CLOSED_REASON_REQUEST_CLOSED": "買家已結束"
+      }
     }
   },
   "review": {

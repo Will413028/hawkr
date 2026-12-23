@@ -536,6 +536,38 @@
       "RUN_FAILURE_REASON_SEARCH_FAILED": "The candidate search failed. Please search again.",
       "RUN_FAILURE_REASON_TURN_PIPELINE_ERROR": "Something went wrong while processing this round. Please send it again.",
       "RUN_FAILURE_REASON_WORKER_LOST": "This round was interrupted. Please send it again."
+    },
+    "SellerResponseStatus": {
+      "SELLER_RESPONSE_STATUS_ACTIVE": "Quoted",
+      "SELLER_RESPONSE_STATUS_EXPIRED": "Quote expired",
+      "SELLER_RESPONSE_STATUS_SUPERSEDED": "Superseded",
+      "SELLER_RESPONSE_STATUS_WITHDRAWN": "Withdrawn",
+      "seller_banner": {
+        "SELLER_RESPONSE_STATUS_ACTIVE": "Quote sent. The buyer can accept it until {time}.",
+        "SELLER_RESPONSE_STATUS_EXPIRED": "This quote has expired.",
+        "SELLER_RESPONSE_STATUS_WITHDRAWN": "You withdrew this quote."
+      }
+    },
+    "WriteClosedReason": {
+      "seller_banner": {
+        "WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": "The buyer accepted another quote. This reopens if that order is cancelled.",
+        "WRITE_CLOSED_REASON_DEADLINE_PASSED": "The response deadline has passed. You can't send or revise a quote.",
+        "WRITE_CLOSED_REASON_DECLINED": "You declined this request.",
+        "WRITE_CLOSED_REASON_REQUESTER_DELETED": "The buyer deleted their account. This request no longer accepts quotes.",
+        "WRITE_CLOSED_REASON_REQUEST_CHANGED": "The buyer changed the request, so you can't quote now. Shown below is the published version.",
+        "WRITE_CLOSED_REASON_REQUEST_CLOSED": "The buyer closed this request."
+      },
+      "seller_banner_open_quote": {
+        "WRITE_CLOSED_REASON_DEADLINE_PASSED": "The response deadline has passed, so you can't revise. The buyer can still accept until {time}, and you can withdraw."
+      },
+      "seller_label": {
+        "WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": "Another quote accepted",
+        "WRITE_CLOSED_REASON_DEADLINE_PASSED": "Deadline passed",
+        "WRITE_CLOSED_REASON_DECLINED": "Declined",
+        "WRITE_CLOSED_REASON_REQUESTER_DELETED": "Closed by buyer",
+        "WRITE_CLOSED_REASON_REQUEST_CHANGED": "Request changed",
+        "WRITE_CLOSED_REASON_REQUEST_CLOSED": "Closed by buyer"
+      }
     }
   },
   "review": {

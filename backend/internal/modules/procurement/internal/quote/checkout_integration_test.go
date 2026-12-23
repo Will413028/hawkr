@@ -24,7 +24,7 @@ func TestPreviewCheckoutShowsTheQuoteThatAcceptWouldOrder(t *testing.T) {
 	c, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
 	must(t, err)
 	if c.Acceptability != model.AcceptabilityAcceptable || c.StoreID != 11 || c.Item != "帆布袋" || c.Quantity != 3 || c.Unit != "PIECE" ||
-		c.GoodsAmount != 400 || c.ShippingAmount != 10 || c.TaxAmount != 5 || c.TotalAmount != 415 || c.HandlingDays != 3 || c.Version != 1 ||
+		c.GoodsAmount != 400 || c.ShippingAmount != 10 || c.TotalAmount != 410 || c.HandlingDays != 3 || c.Version != 1 ||
 		c.SellerFacingHash != f.hash || c.DeliveryArea.Locality != "63000020" || !c.ValidUntil.Equal(start.Add(72*time.Hour)) {
 		t.Fatalf("預覽 = %+v", c)
 	}
@@ -71,7 +71,7 @@ func TestPreviewCheckoutAgreesWithAcceptWhenTheQuoteCannotBeAccepted(t *testing.
 			c.arrange(f, r)
 			preview, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
 			must(t, err)
-			if preview.Acceptability != c.acceptability || preview.TotalAmount != 415 {
+			if preview.Acceptability != c.acceptability || preview.TotalAmount != 410 {
 				t.Fatalf("不能接受時仍回內容與原因：%+v", preview)
 			}
 			_, err = f.service().Accept(t.Context(), f.acceptIn(r, 1))

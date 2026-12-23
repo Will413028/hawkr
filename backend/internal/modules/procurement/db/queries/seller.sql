@@ -21,10 +21,9 @@ ORDER BY p.published_at DESC, p.id DESC
 LIMIT @page_size;
 
 -- name: ListSellerResponseStates :many
-SELECT r.publication_id, r.latest_version, r.withdrawn_version, r.write_closed_at, v.valid_until, (d.seller_response_id IS NOT NULL)::boolean AS has_draft
+SELECT r.publication_id, r.latest_version, r.withdrawn_version, r.write_closed_at, v.valid_until
 FROM procurement.seller_responses r
 LEFT JOIN procurement.seller_response_versions v ON v.seller_response_id = r.id AND v.version = r.latest_version
-LEFT JOIN procurement.seller_response_drafts d ON d.seller_response_id = r.id
 WHERE r.store_id = @store_id AND r.publication_id = ANY(@publication_ids::uuid[]);
 
 -- name: EnsureSellerResponse :exec
@@ -53,34 +52,23 @@ SELECT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances WHERE request_i
 -- name: ListActiveAcceptanceRequests :many
 SELECT DISTINCT request_id FROM procurement.buyer_quote_acceptances WHERE request_id = ANY(@request_ids::uuid[]) AND state = 'ACTIVE';
 
+-- name: ListStoreAcceptances :many
+SELECT publication_id, order_no, seller_response_version FROM procurement.buyer_quote_acceptances
+WHERE store_id = @store_id AND publication_id = ANY(@publication_ids::uuid[]) AND state = 'ACTIVE';
+
 -- name: ListActiveRevisions :many
 SELECT * FROM procurement.request_revisions WHERE request_id = ANY(@request_ids::uuid[]) AND status = 'ACTIVE';
-
--- name: GetSellerDraft :one
-SELECT * FROM procurement.seller_response_drafts WHERE seller_response_id = @seller_response_id;
-
--- name: InsertSellerDraft :one
-INSERT INTO procurement.seller_response_drafts (seller_response_id, payload, version, created_at, updated_at)
-VALUES (@seller_response_id, @payload::jsonb, 1, @now, @now)
-ON CONFLICT (seller_response_id) DO NOTHING
-RETURNING *;
-
--- name: UpdateSellerDraft :one
-UPDATE procurement.seller_response_drafts
-SET payload = @payload::jsonb, version = version + 1, updated_at = @now
-WHERE seller_response_id = @seller_response_id AND version = @expected_version
-RETURNING *;
 
 -- name: GetSellerResponseVersionByKey :one
 SELECT * FROM procurement.seller_response_versions WHERE seller_response_id = @seller_response_id AND client_request_id = @client_request_id;
 
 -- name: InsertSellerResponseVersion :one
 INSERT INTO procurement.seller_response_versions (
-    id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
-    promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
+    id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount, handling_days,
+    promised_delivery_date, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
 VALUES (
-    @id, @seller_response_id, @version, @response_type, @spec_note, @offered_quantity, @currency, @goods_amount, @shipping_amount, @tax_amount, @tax_inclusion_basis, @total_amount, @handling_days,
-    @promised_delivery_at, @valid_until, @terms_note, @deviation_disclosure, @publication_version, @client_request_id, @now, @now)
+    @id, @seller_response_id, @version, @response_type, @spec_note, @offered_quantity, @currency, @goods_amount, @shipping_amount, @total_amount, @handling_days,
+    @promised_delivery_date, @valid_until, @terms_note, @deviation_disclosure, @publication_version, @client_request_id, @now, @now)
 RETURNING *;
 
 -- name: BumpSellerResponseVersion :execrows

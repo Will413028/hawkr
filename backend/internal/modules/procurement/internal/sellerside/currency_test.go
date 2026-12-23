@@ -64,23 +64,19 @@ func TestQuoteCurrencyMustEqualTheRangeCurrency(t *testing.T) {
 }
 
 func TestNormalizeCurrency(t *testing.T) {
-	_, _, err := NormalizeDraft(model.QuoteInput{GoodsAmount: 5})
-	wantInvalidField(t, err, "Currency")
-	_, _, err = NormalizeDraft(model.QuoteInput{Currency: "USD"})
-	wantInvalidField(t, err, "Currency")
-	if _, _, err := NormalizeDraft(model.QuoteInput{SpecNote: "只有文字"}); err != nil {
-		t.Fatalf("沒有金額的草稿不需要幣別：%v", err)
-	}
 	q := validInput()
+	q.Currency = "USD"
+	_, err := normalizeQuote(q)
+	wantInvalidField(t, err, "Currency")
 	q.Currency = ""
 	_, err = normalizeQuote(q)
 	wantInvalidField(t, err, "Currency")
 	free := validInput()
-	free.Currency, free.GoodsAmount, free.ShippingAmount, free.TaxAmount, free.TotalAmount = "", 0, 0, 0, 0
+	free.Currency, free.GoodsAmount, free.ShippingAmount, free.TotalAmount = "", 0, 0, 0
 	_, err = normalizeQuote(free)
 	wantInvalidField(t, err, "Currency")
 	got, err := normalizeQuote(validInput())
-	if err != nil || got.Quote.Currency != "TWD" {
-		t.Fatalf("報價的幣別 = %q（%v）", got.Quote.Currency, err)
+	if err != nil || got.Currency != "TWD" {
+		t.Fatalf("報價的幣別 = %q（%v）", got.Currency, err)
 	}
 }

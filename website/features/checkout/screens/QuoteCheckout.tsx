@@ -345,10 +345,6 @@ export default function QuoteCheckout({
 							value={formatOrderMoney(quote.shippingAmount)}
 						/>
 						<SummaryRow
-							label={t("tax")}
-							value={formatOrderMoney(quote.taxAmount)}
-						/>
-						<SummaryRow
 							label={t("payable")}
 							value={formatOrderMoney(quote.totalAmount)}
 							total

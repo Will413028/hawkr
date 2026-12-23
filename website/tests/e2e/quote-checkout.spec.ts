@@ -46,8 +46,7 @@ test("accept and pay a quote with the locked quote lines and an address in its d
 				quantity: 50,
 				goodsAmount: { currencyCode: "TWD", units: "9000" },
 				shippingAmount: { currencyCode: "TWD", units: "200" },
-				taxAmount: { currencyCode: "TWD", units: "460" },
-				totalAmount: { currencyCode: "TWD", units: "9660" },
+				totalAmount: { currencyCode: "TWD", units: "9200" },
 				handlingDays: 5,
 				validUntilTime: "2099-01-01T00:00:00Z",
 				deliveryArea: {
@@ -79,7 +78,7 @@ test("accept and pay a quote with the locked quote lines and an address in its d
 		payment: {
 			orderNos: [ORDER_NO],
 			status: "PAYMENT_STATUS_SUCCEEDED",
-			amount: { currencyCode: "TWD", units: "9660" },
+			amount: { currencyCode: "TWD", units: "9200" },
 		},
 	};
 	for (const method of ["CreatePayment", "GetPayment"] as const) {
@@ -94,7 +93,7 @@ test("accept and pay a quote with the locked quote lines and an address in its d
 				order: {
 					orderNo: ORDER_NO,
 					status: "ORDER_STATUS_PAID",
-					amounts: { payableAmount: { currencyCode: "TWD", units: "9660" } },
+					amounts: { payableAmount: { currencyCode: "TWD", units: "9200" } },
 				},
 			}),
 	);

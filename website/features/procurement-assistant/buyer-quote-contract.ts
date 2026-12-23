@@ -2,7 +2,6 @@ import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	QuoteAcceptability as ProtoAcceptability,
 	type BuyerFacingSellerResponse as ProtoSellerResponse,
-	TaxInclusionBasis as ProtoTaxBasis,
 	SellerResponseStatus,
 	SellerResponseType,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
@@ -32,13 +31,6 @@ export const SELLER_QUOTE_RESPONSE_TYPE_LABEL: Record<
 > = {
 	MANUAL_QUOTE: "自行報價",
 	ACCEPT_NON_PRICE_TERMS_WITH_QUOTE: "接受非價格條件並報價",
-};
-
-export type TaxInclusionBasis = "TAX_INCLUDED" | "TAX_EXCLUDED";
-
-export const TAX_INCLUSION_BASIS_LABEL: Record<TaxInclusionBasis, string> = {
-	TAX_INCLUDED: "總額已含稅",
-	TAX_EXCLUDED: "總額未含稅",
 };
 
 export type QuoteAcceptability =
@@ -79,14 +71,12 @@ export interface SellerQuotePayload {
 	currency: string;
 	goodsAmount: string;
 	shippingAmount: string;
-	taxAmount: string;
-	taxInclusionBasis: TaxInclusionBasis;
 
 	totalAmount: string;
 
 	handlingDays: string;
 
-	promisedDeliveryAt: string;
+	promisedDeliveryDate: string;
 
 	validUntil: string;
 	termsNote: string;
@@ -123,6 +113,14 @@ function acceptabilityCode(value: ProtoAcceptability): QuoteAcceptability {
 	return ACCEPTABILITY_CODE[value] ?? "INELIGIBLE";
 }
 
+function calendarDateIso(
+	date: { year: number; month: number; day: number } | undefined,
+): string {
+	if (!date) return "";
+	const pad = (value: number) => String(value).padStart(2, "0");
+	return `${date.year}-${pad(date.month)}-${pad(date.day)}`;
+}
+
 export function sellerResponseFromProto(
 	response: ProtoSellerResponse,
 	closedStoreName: string,
@@ -152,15 +150,10 @@ export function sellerResponseFromProto(
 			currency: currencyCodeOf(quote.totalAmount),
 			goodsAmount: String(minorNumber(quote.goodsAmount)),
 			shippingAmount: String(minorNumber(quote.shippingAmount)),
-			taxAmount: String(minorNumber(quote.taxAmount)),
-			taxInclusionBasis:
-				quote.taxInclusionBasis === ProtoTaxBasis.TAX_INCLUDED
-					? "TAX_INCLUDED"
-					: "TAX_EXCLUDED",
 			totalAmount: String(minorNumber(quote.totalAmount)),
 			handlingDays:
 				quote.handlingDays === undefined ? "" : String(quote.handlingDays),
-			promisedDeliveryAt: timestampIso(quote.promisedDeliveryTime),
+			promisedDeliveryDate: calendarDateIso(quote.promisedDeliveryDate),
 			validUntil: timestampIso(quote.validUntilTime),
 			termsNote: quote.termsNote,
 			deviationDisclosure: quote.deviationDisclosure,

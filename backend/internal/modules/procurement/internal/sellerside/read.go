@@ -80,6 +80,10 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 		if err != nil {
 			return err
 		}
+		mine, err := storeAcceptances(ctx, q, storeID, ids)
+		if err != nil {
+			return err
+		}
 		now := s.Now()
 		images := make([][]model.ReferenceImage, 0, len(rows))
 		for _, r := range rows {
@@ -91,12 +95,11 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 			if err != nil {
 				return err
 			}
-			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload}
+			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload, Acceptance: mine[v.pub.ID]}
 			images = append(images, item.Payload.ReferenceImages)
 			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
 			if st, ok := byPublication[v.pub.ID]; ok {
 				facts.Declined = st.WriteClosedAt != nil
-				item.HasDraft = st.HasDraft
 				if st.LatestVersion > 0 && st.ValidUntil != nil {
 					status := quote.VersionStatus(st.LatestVersion, st.LatestVersion, st.WithdrawnVersion, *st.ValidUntil, now)
 					item.LatestResponseStatus = &status
@@ -135,6 +138,11 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 		if err := refimage.Fill(ctx, q, out.Payload.ReferenceImages); err != nil {
 			return err
 		}
+		mine, err := storeAcceptances(ctx, q, storeID, []uuid.UUID{publicationID})
+		if err != nil {
+			return err
+		}
+		out.Acceptance = mine[publicationID]
 		active, err := q.HasActiveAcceptance(ctx, v.pub.RequestID)
 		if err != nil {
 			return fmt.Errorf("sellerside：讀取需求 %s 的成交：%w", v.pub.RequestID, err)
@@ -162,16 +170,6 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 		}
 		facts.Declined = resp.WriteClosedAt != nil
 		out.WriteClosedReason = facts.cause()
-		draft, err := q.GetSellerDraft(ctx, resp.ID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-		case err != nil:
-			return fmt.Errorf("sellerside：讀取草稿：%w", err)
-		default:
-			if out.Draft, err = draftOf(draft); err != nil {
-				return err
-			}
-		}
 		if resp.LatestVersion == 0 {
 			return nil
 		}

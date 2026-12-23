@@ -9,7 +9,6 @@ import {
 	ListSellerResponsesResponseSchema,
 	QuoteAcceptability,
 	SellerResponseType,
-	TaxInclusionBasis,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -54,9 +53,8 @@ function protoRow(init: { shortlisted?: boolean; payloadHash?: string } = {}) {
 			offeredQuantity: 500,
 			goodsAmount: twd(18000),
 			shippingAmount: twd(0),
-			taxAmount: twd(900),
-			taxInclusionBasis: TaxInclusionBasis.TAX_EXCLUDED,
-			totalAmount: twd(18900),
+			totalAmount: twd(18000),
+			promisedDeliveryDate: { year: 2026, month: 9, day: 20 },
 		},
 		unit: Unit.PIECE,
 		shortlisted: init.shortlisted ?? false,
@@ -97,9 +95,9 @@ describe("比較清單讀取", () => {
 			sellerResponseId: RESPONSE_ID,
 			seller: { displayName: "範例好物合作社", storeCode: "greenfield" },
 			quote: {
-				totalAmount: "18900",
+				totalAmount: "18000",
+				promisedDeliveryDate: "2026-09-20",
 				specNote: "抽驗三件",
-				taxInclusionBasis: "TAX_EXCLUDED",
 				handlingDays: "",
 			},
 			acceptability: "ACCEPTABLE",

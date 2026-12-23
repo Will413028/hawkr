@@ -6,7 +6,7 @@
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
       "old": "Declined:         resp.WriteClosedAt != nil,",
       "new": "Declined:         false,",
-      "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+      "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
       "why": "A seller who declined can still write a draft, submit and withdraw."
     },
     {
@@ -24,7 +24,7 @@
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
       "old": "DeadlinePassed:   deadlinePassed(v.payload, now),",
       "new": "DeadlinePassed:   false,",
-      "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+      "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
       "why": "Writes stay open after the response deadline."
     },
     {
@@ -33,7 +33,7 @@
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
       "old": "ActiveAcceptance: active,",
       "new": "ActiveAcceptance: false && active,",
-      "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+      "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
       "why": "Writes stay open while the request has an ACTIVE acceptance."
     },
     {
@@ -94,8 +94,8 @@
       "id": "replay-after-writable-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
-      "new": "case err == nil:\n\t\t\tif _, err := checkWritable(ctx, q, resp, v, s.Now); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
+      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())",
+      "new": "case err == nil:\n\t\t\tif _, err := checkWritable(ctx, q, resp, v, s.Now); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayReturnsTheFirstVersionBeforeAnyOtherCheck$",
       "why": "A retry after the seller declined (or the window closed) is rejected instead of replayed."
     },
@@ -103,8 +103,8 @@
       "id": "replay-after-publication-cas",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
-      "new": "case err == nil:\n\t\t\tif expectedPublication != v.pub.Version || in.ExpectedSellerFacingHash != v.hash {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetPublication)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
+      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())",
+      "new": "case err == nil:\n\t\t\tif expectedPublication != v.pub.Version || in.ExpectedSellerFacingHash != v.hash {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetPublication)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayWithDifferentExpectedFieldsIsRejected$",
       "why": "Replay is checked after the publication CAS, so a retry with a stale expected_publication_version is judged as a version conflict instead of a client_request_id mismatch."
     },
@@ -112,8 +112,8 @@
       "id": "replay-after-response-version-cas",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
-      "new": "case err == nil:\n\t\t\tif expectedResponse != resp.LatestVersion {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetSellerResponse)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())",
+      "old": "case err == nil:\n\t\t\tout, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())",
+      "new": "case err == nil:\n\t\t\tif expectedResponse != resp.LatestVersion {\n\t\t\t\treturn quote.VersionConflict(\"x\", quote.TargetSellerResponse)\n\t\t\t}\n\t\t\tout, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayReturnsTheFirstVersionBeforeAnyOtherCheck$",
       "why": "Replay is checked after the response version CAS, so a retry is judged as already submitted."
     },
@@ -122,7 +122,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
       "old": "if firstHash != hash || expectedPublication",
-      "new": "if _ = firstHash; expectedPublication",
+      "new": "if _, _ = firstHash, hash; expectedPublication",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayWithDifferentContentIsRejected$",
       "why": "The same client_request_id with different content is replayed instead of rejected."
     },
@@ -166,46 +166,19 @@
       "id": "total-identity-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "if !ok || sum != d.TotalAmount {",
+      "old": "if !ok || sum != out.TotalAmount {",
       "new": "if !ok || sum < 0 {",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitValidatesTheQuote$",
-      "why": "A total that differs from goods + shipping + tax is accepted."
-    },
-    {
-      "id": "valid-until-future-not-checked",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": "if !n.Quote.ValidUntil.After(now) {",
-      "new": "if false {",
-      "test": "internal/modules/procurement/internal/sellerside ^TestSubmitValidatesTheQuote$",
-      "why": "A quote that is already expired can be submitted."
+      "why": "A total that differs from goods + shipping is accepted."
     },
     {
       "id": "currency-not-twd",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "Currency: d.Currency,",
-      "new": "Currency: \"USD\",",
+      "old": "OfferedQuantity: in.OfferedQuantity, Currency: in.Currency,",
+      "new": "OfferedQuantity: in.OfferedQuantity, Currency: \"USD\",",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitCreatesAnImmutableVersionWhoseHashMatchesTheBuyersList$",
       "why": "The stored currency is not TWD."
-    },
-    {
-      "id": "draft-create-overwrites",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/store/seller.sql.go",
-      "old": "ON CONFLICT (seller_response_id) DO NOTHING",
-      "new": "ON CONFLICT (seller_response_id) DO UPDATE SET payload = EXCLUDED.payload",
-      "test": "internal/modules/procurement/internal/sellerside ^TestInsertSellerDraftKeepsTheFirstPayloadOnConflict$",
-      "why": "Creating a draft over an existing one overwrites it instead of reporting a draft version conflict."
-    },
-    {
-      "id": "draft-update-ignores-version",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/store/seller.sql.go",
-      "old": "WHERE seller_response_id = $3 AND version = $4",
-      "new": "WHERE seller_response_id = $3 AND $4::int > 0",
-      "test": "internal/modules/procurement/internal/sellerside ^TestDraftCreateUpdateAndVersionConflicts$",
-      "why": "A stale draft version overwrites the draft."
     },
     {
       "id": "withdraw-replay-rewrites",
@@ -271,24 +244,6 @@
       "why": "The latest_version bump no longer matches the locked row, so a submit fails."
     },
     {
-      "id": "draft-cap-in-shared-normalizer",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "d, _, err := NormalizeDraft(in)",
-      "new": "d, capped, err := NormalizeDraft(in)\n\tif err == nil && len(capped) > 16384 {\n\t\treturn normalized{}, invalid(\"Draft\", \"Draft too large\")\n\t}",
-      "test": "internal/modules/procurement/internal/sellerside ^TestSubmitIsNotCappedByTheDraftSize$",
-      "why": "A submit with per-field-valid content is refused by the draft-only size cap."
-    },
-    {
-      "id": "draft-size-violation-unmapped",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/sellerside/draft.go",
-      "old": "return errors.As(err, &pg) && pg.Code == \"23514\" && pg.ConstraintName == draftSizeConstraint",
-      "new": "return false && errors.As(err, &pg) && pg.Code == \"23514\" && pg.ConstraintName == draftSizeConstraint",
-      "test": "internal/modules/procurement/internal/sellerside ^TestDraftSizeIsMeasuredByTheDatabase$",
-      "why": "An oversized draft surfaces as INTERNAL instead of INVALID_ARGUMENT."
-    },
-    {
       "id": "replay-ignores-expected-publication-version",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
@@ -301,7 +256,7 @@
       "id": "replay-ignores-expected-hash",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-      "old": " || in.ExpectedSellerFacingHash != v.hash || expectedResponse",
+      "old": " || expectedHash != v.hash || expectedResponse",
       "new": " || expectedResponse",
       "test": "internal/modules/procurement/internal/sellerside ^TestSubmitReplayWithDifferentExpectedFieldsIsRejected$",
       "why": "A replay with a different expected_seller_facing_payload_hash is served."
@@ -332,15 +287,6 @@
       "new": "FROM procurement.rfq_publications WHERE id = $1",
       "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletionWaitsForTheSellerWriteTransaction$",
       "why": "A buyer deletion can slip between the writable check and the seller write because the publication row is only read, not share-locked."
-    },
-    {
-      "id": "draft-create-skips-existing-check",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/sellerside/draft.go",
-      "old": "\t\t\t\treturn quote.VersionConflict(\"the draft was updated\", TargetDraft)\n\t\t\t} else if",
-      "new": "\t\t\t\t_ = 0\n\t\t\t} else if",
-      "test": "internal/modules/procurement/internal/sellerside ^TestDraftSizeIsMeasuredByTheDatabase$",
-      "why": "An oversized create against an existing draft reports the size error instead of the version conflict."
     }
   ]
 }

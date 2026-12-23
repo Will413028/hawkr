@@ -13,12 +13,11 @@ import (
 )
 
 var declarations = map[string]seller.Capability{
-	procurementv1alpha1connect.SellerProcurementAppServiceListSellerPublicationsProcedure:    procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:      procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceUpsertSellerResponseDraftProcedure: procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:      procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure:    procurement.RequiredSellerCapability,
-	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:     procurement.RequiredSellerCapability,
+	procurementv1alpha1connect.SellerProcurementAppServiceListSellerPublicationsProcedure: procurement.RequiredSellerCapability,
+	procurementv1alpha1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:   procurement.RequiredSellerCapability,
+	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   procurement.RequiredSellerCapability,
+	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: procurement.RequiredSellerCapability,
+	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  procurement.RequiredSellerCapability,
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {

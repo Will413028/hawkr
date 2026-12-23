@@ -6,7 +6,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
    "old": "RequestClosed:    closed,",
    "new": "RequestClosed:    closed && false,",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "對話刪除後賣家不可寫"
   },
   {
@@ -26,15 +26,6 @@
    "new": "AddDate(0, 0, 0*DefaultResponseDays)",
    "test": "internal/modules/procurement/internal/rfq ^TestPreviewPublicationFillsThirtyDaysAndReplaysByTheEffectiveDate$",
    "why": "沒填期限補 30 天"
-  },
-  {
-   "id": "valid-until-unbounded",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/procurement/internal/sellerside/submit.go",
-   "old": "if n.Quote.ValidUntil.After(now.Add(MaxQuoteValidity)) {",
-   "new": "if n.Quote.ValidUntil.After(now.Add(MaxQuoteValidity)) && false {",
-   "test": "internal/modules/procurement/internal/sellerside ^TestSubmitTakesValidUntilNoLaterThanNinetyDaysAhead$",
-   "why": "有效期上限 90 天"
   },
   {
    "id": "response-deadline-unbounded",

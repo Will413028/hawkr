@@ -1787,6 +1787,136 @@ func (t Text) ProcurementRunFailureReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) ProcurementSellerResponseStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ACTIVE":
+			return "Quoted", true
+		case "SUPERSEDED":
+			return "Superseded", true
+		case "WITHDRAWN":
+			return "Withdrawn", true
+		case "EXPIRED":
+			return "Quote expired", true
+		}
+	}
+	switch v {
+	case "ACTIVE":
+		return "已報價", true
+	case "SUPERSEDED":
+		return "已被新版本取代", true
+	case "WITHDRAWN":
+		return "已撤回", true
+	case "EXPIRED":
+		return "報價已過期", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementSellerResponseStatusSellerBanner(v string, time string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "ACTIVE":
+			return "Quote sent. The buyer can accept it until " + time + ".", true
+		case "WITHDRAWN":
+			return "You withdrew this quote.", true
+		case "EXPIRED":
+			return "This quote has expired.", true
+		}
+	}
+	switch v {
+	case "ACTIVE":
+		return "已送出報價，買家可在 " + time + " 前接受。", true
+	case "WITHDRAWN":
+		return "你已撤回這份報價。", true
+	case "EXPIRED":
+		return "報價已過有效期限。", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementWriteClosedReasonSellerBanner(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DECLINED":
+			return "You declined this request.", true
+		case "REQUESTER_DELETED":
+			return "The buyer deleted their account. This request no longer accepts quotes.", true
+		case "ACTIVE_ACCEPTANCE":
+			return "The buyer accepted another quote. This reopens if that order is cancelled.", true
+		case "DEADLINE_PASSED":
+			return "The response deadline has passed. You can't send or revise a quote.", true
+		case "REQUEST_CHANGED":
+			return "The buyer changed the request, so you can't quote now. Shown below is the published version.", true
+		case "REQUEST_CLOSED":
+			return "The buyer closed this request.", true
+		}
+	}
+	switch v {
+	case "DECLINED":
+		return "你已婉拒這筆詢價。", true
+	case "REQUESTER_DELETED":
+		return "買家已刪除帳號，這筆詢價不再收報價。", true
+	case "ACTIVE_ACCEPTANCE":
+		return "買家已接受其他報價。若該訂單取消，這裡會重新開放。", true
+	case "DEADLINE_PASSED":
+		return "回覆期限已過，不能送出或修訂報價。", true
+	case "REQUEST_CHANGED":
+		return "買家修改了需求，目前不能報價。以下是發布當時的內容。", true
+	case "REQUEST_CLOSED":
+		return "買家已結束這筆詢價。", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementWriteClosedReasonSellerBannerOpenQuote(v string, time string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DEADLINE_PASSED":
+			return "The response deadline has passed, so you can't revise. The buyer can still accept until " + time + ", and you can withdraw.", true
+		}
+	}
+	switch v {
+	case "DEADLINE_PASSED":
+		return "回覆期限已過，不能修訂；買家仍可在 " + time + " 前接受，你也可以撤回。", true
+	}
+	return "", false
+}
+
+func (t Text) ProcurementWriteClosedReasonSellerLabel(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DECLINED":
+			return "Declined", true
+		case "REQUESTER_DELETED":
+			return "Closed by buyer", true
+		case "ACTIVE_ACCEPTANCE":
+			return "Another quote accepted", true
+		case "DEADLINE_PASSED":
+			return "Deadline passed", true
+		case "REQUEST_CHANGED":
+			return "Request changed", true
+		case "REQUEST_CLOSED":
+			return "Closed by buyer", true
+		}
+	}
+	switch v {
+	case "DECLINED":
+		return "已婉拒", true
+	case "REQUESTER_DELETED":
+		return "買家已結束", true
+	case "ACTIVE_ACCEPTANCE":
+		return "已由其他報價成交", true
+	case "DEADLINE_PASSED":
+		return "期限已過", true
+	case "REQUEST_CHANGED":
+		return "需求已變更", true
+	case "REQUEST_CLOSED":
+		return "買家已結束", true
+	}
+	return "", false
+}
+
 func (t Text) ReviewReviewRatingLabel1() string {
 	if t.Locale() == EN {
 		return "Very dissatisfied"

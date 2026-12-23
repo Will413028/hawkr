@@ -16,8 +16,7 @@
 // 冪等：會改變狀態的方法帶 client_request_id（UUIDv4，AIP-155）：同一位呼叫者以同一個值重送回第一次的結果，
 // 內容不同回 INVALID_ARGUMENT。例外是本身可以安全重送的方法：ToggleSelection、PutShortlistEntry、
 // DeleteShortlistEntry 的請求指明目標狀態，重送結果相同；WithdrawSellerResponse、DeclineRfqPublication 同樣是目標狀態的方法
-// （撤回指定的版本、婉拒這筆詢價），重送結果相同、不帶 client_request_id；UpsertSellerResponseDraft 以 expected_draft_version
-// 把關，重送時版本已前進，回 ABORTED 而不重複生效；CancelRun 依語意冪等（非終態的 run 被取消，終態的 run 回 OK 並以
+// （撤回指定的版本、婉拒這筆詢價），重送結果相同、不帶 client_request_id；CancelRun 依語意冪等（非終態的 run 被取消，終態的 run 回 OK 並以
 // cancel_disposition 說明結果），不帶版本。request_id 在本檔指採購需求（一張詢價單從釐清到發布的整段對話），不是冪等鍵。
 //
 // 樂觀並發：expected_* 欄位是讀到的版本，與目前不符回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，
@@ -835,58 +834,6 @@ func (SellerResponseType) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{12}
 }
 
-// TaxInclusionBasis 是報價與稅的關係。
-type TaxInclusionBasis int32
-
-const (
-	TaxInclusionBasis_TAX_INCLUSION_BASIS_UNSPECIFIED TaxInclusionBasis = 0
-	// total_amount 已含 tax_amount。
-	TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_INCLUDED TaxInclusionBasis = 1
-	// tax_amount 另計，仍計入 total_amount。
-	TaxInclusionBasis_TAX_INCLUSION_BASIS_TAX_EXCLUDED TaxInclusionBasis = 2
-)
-
-// Enum value maps for TaxInclusionBasis.
-var (
-	TaxInclusionBasis_name = map[int32]string{
-		0: "TAX_INCLUSION_BASIS_UNSPECIFIED",
-		1: "TAX_INCLUSION_BASIS_TAX_INCLUDED",
-		2: "TAX_INCLUSION_BASIS_TAX_EXCLUDED",
-	}
-	TaxInclusionBasis_value = map[string]int32{
-		"TAX_INCLUSION_BASIS_UNSPECIFIED":  0,
-		"TAX_INCLUSION_BASIS_TAX_INCLUDED": 1,
-		"TAX_INCLUSION_BASIS_TAX_EXCLUDED": 2,
-	}
-)
-
-func (x TaxInclusionBasis) Enum() *TaxInclusionBasis {
-	p := new(TaxInclusionBasis)
-	*p = x
-	return p
-}
-
-func (x TaxInclusionBasis) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (TaxInclusionBasis) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[13].Descriptor()
-}
-
-func (TaxInclusionBasis) Type() protoreflect.EnumType {
-	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[13]
-}
-
-func (x TaxInclusionBasis) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use TaxInclusionBasis.Descriptor instead.
-func (TaxInclusionBasis) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{13}
-}
-
 // SellerResponseStatus 是賣家回價的一個版本的狀態。
 type SellerResponseStatus int32
 
@@ -929,11 +876,11 @@ func (x SellerResponseStatus) String() string {
 }
 
 func (SellerResponseStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[14].Descriptor()
+	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[13].Descriptor()
 }
 
 func (SellerResponseStatus) Type() protoreflect.EnumType {
-	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[14]
+	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[13]
 }
 
 func (x SellerResponseStatus) Number() protoreflect.EnumNumber {
@@ -942,7 +889,7 @@ func (x SellerResponseStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SellerResponseStatus.Descriptor instead.
 func (SellerResponseStatus) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{14}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{13}
 }
 
 type WriteClosedReason int32
@@ -990,11 +937,11 @@ func (x WriteClosedReason) String() string {
 }
 
 func (WriteClosedReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[15].Descriptor()
+	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[14].Descriptor()
 }
 
 func (WriteClosedReason) Type() protoreflect.EnumType {
-	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[15]
+	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[14]
 }
 
 func (x WriteClosedReason) Number() protoreflect.EnumNumber {
@@ -1003,7 +950,7 @@ func (x WriteClosedReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WriteClosedReason.Descriptor instead.
 func (WriteClosedReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{15}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{14}
 }
 
 // QuoteAcceptability 是買家能不能接受一份回價。
@@ -1054,11 +1001,11 @@ func (x QuoteAcceptability) String() string {
 }
 
 func (QuoteAcceptability) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[16].Descriptor()
+	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[15].Descriptor()
 }
 
 func (QuoteAcceptability) Type() protoreflect.EnumType {
-	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[16]
+	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[15]
 }
 
 func (x QuoteAcceptability) Number() protoreflect.EnumNumber {
@@ -1067,7 +1014,7 @@ func (x QuoteAcceptability) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QuoteAcceptability.Descriptor instead.
 func (QuoteAcceptability) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{16}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{15}
 }
 
 // CancelDisposition 是取消命令的結果。
@@ -1113,11 +1060,11 @@ func (x CancelDisposition) String() string {
 }
 
 func (CancelDisposition) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[17].Descriptor()
+	return file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[16].Descriptor()
 }
 
 func (CancelDisposition) Type() protoreflect.EnumType {
-	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[17]
+	return &file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes[16]
 }
 
 func (x CancelDisposition) Number() protoreflect.EnumNumber {
@@ -1126,7 +1073,7 @@ func (x CancelDisposition) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CancelDisposition.Descriptor instead.
 func (CancelDisposition) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{16}
 }
 
 type QuestionOption struct {
@@ -5227,19 +5174,17 @@ type SellerQuote struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ResponseType SellerResponseType     `protobuf:"varint,1,opt,name=response_type,json=responseType,proto3,enum=hawkr.procurement.v1alpha1.SellerResponseType" json:"response_type,omitempty"`
 	// 賣家對規格的補充說明，選填；最多 1000 字（以 rune 計，頭尾空白由伺服器去除，規則同其他伺服器文字）。平台與 LLM 不代填。
-	SpecNote          string            `protobuf:"bytes,2,opt,name=spec_note,json=specNote,proto3" json:"spec_note,omitempty"`
-	OfferedQuantity   int32             `protobuf:"varint,4,opt,name=offered_quantity,json=offeredQuantity,proto3" json:"offered_quantity,omitempty"`
-	GoodsAmount       *money.Money      `protobuf:"bytes,7,opt,name=goods_amount,json=goodsAmount,proto3" json:"goods_amount,omitempty"`
-	ShippingAmount    *money.Money      `protobuf:"bytes,8,opt,name=shipping_amount,json=shippingAmount,proto3" json:"shipping_amount,omitempty"`
-	TaxAmount         *money.Money      `protobuf:"bytes,9,opt,name=tax_amount,json=taxAmount,proto3" json:"tax_amount,omitempty"`
-	TaxInclusionBasis TaxInclusionBasis `protobuf:"varint,10,opt,name=tax_inclusion_basis,json=taxInclusionBasis,proto3,enum=hawkr.procurement.v1alpha1.TaxInclusionBasis" json:"tax_inclusion_basis,omitempty"`
-	// 伺服器驗證等於 goods_amount + shipping_amount + tax_amount，不符回 INVALID_ARGUMENT。
-	TotalAmount          *money.Money           `protobuf:"bytes,11,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	HandlingDays         *int32                 `protobuf:"varint,12,opt,name=handling_days,json=handlingDays,proto3,oneof" json:"handling_days,omitempty"`
-	PromisedDeliveryTime *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=promised_delivery_time,json=promisedDeliveryTime,proto3" json:"promised_delivery_time,omitempty"`
-	ValidUntilTime       *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=valid_until_time,json=validUntilTime,proto3" json:"valid_until_time,omitempty"`
-	TermsNote            string                 `protobuf:"bytes,15,opt,name=terms_note,json=termsNote,proto3" json:"terms_note,omitempty"`
-	DeviationDisclosure  string                 `protobuf:"bytes,16,opt,name=deviation_disclosure,json=deviationDisclosure,proto3" json:"deviation_disclosure,omitempty"`
+	SpecNote             string                 `protobuf:"bytes,2,opt,name=spec_note,json=specNote,proto3" json:"spec_note,omitempty"`
+	OfferedQuantity      int32                  `protobuf:"varint,3,opt,name=offered_quantity,json=offeredQuantity,proto3" json:"offered_quantity,omitempty"`
+	GoodsAmount          *money.Money           `protobuf:"bytes,4,opt,name=goods_amount,json=goodsAmount,proto3" json:"goods_amount,omitempty"`
+	ShippingAmount       *money.Money           `protobuf:"bytes,5,opt,name=shipping_amount,json=shippingAmount,proto3" json:"shipping_amount,omitempty"`
+	TotalAmount          *money.Money           `protobuf:"bytes,6,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	HandlingDays         *int32                 `protobuf:"varint,7,opt,name=handling_days,json=handlingDays,proto3,oneof" json:"handling_days,omitempty"`
+	PromisedDeliveryDate *date.Date             `protobuf:"bytes,8,opt,name=promised_delivery_date,json=promisedDeliveryDate,proto3" json:"promised_delivery_date,omitempty"`
+	ValidDays            int32                  `protobuf:"varint,9,opt,name=valid_days,json=validDays,proto3" json:"valid_days,omitempty"`
+	ValidUntilTime       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=valid_until_time,json=validUntilTime,proto3" json:"valid_until_time,omitempty"`
+	TermsNote            string                 `protobuf:"bytes,11,opt,name=terms_note,json=termsNote,proto3" json:"terms_note,omitempty"`
+	DeviationDisclosure  string                 `protobuf:"bytes,12,opt,name=deviation_disclosure,json=deviationDisclosure,proto3" json:"deviation_disclosure,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -5309,20 +5254,6 @@ func (x *SellerQuote) GetShippingAmount() *money.Money {
 	return nil
 }
 
-func (x *SellerQuote) GetTaxAmount() *money.Money {
-	if x != nil {
-		return x.TaxAmount
-	}
-	return nil
-}
-
-func (x *SellerQuote) GetTaxInclusionBasis() TaxInclusionBasis {
-	if x != nil {
-		return x.TaxInclusionBasis
-	}
-	return TaxInclusionBasis_TAX_INCLUSION_BASIS_UNSPECIFIED
-}
-
 func (x *SellerQuote) GetTotalAmount() *money.Money {
 	if x != nil {
 		return x.TotalAmount
@@ -5337,11 +5268,18 @@ func (x *SellerQuote) GetHandlingDays() int32 {
 	return 0
 }
 
-func (x *SellerQuote) GetPromisedDeliveryTime() *timestamppb.Timestamp {
+func (x *SellerQuote) GetPromisedDeliveryDate() *date.Date {
 	if x != nil {
-		return x.PromisedDeliveryTime
+		return x.PromisedDeliveryDate
 	}
 	return nil
+}
+
+func (x *SellerQuote) GetValidDays() int32 {
+	if x != nil {
+		return x.ValidDays
+	}
+	return 0
 }
 
 func (x *SellerQuote) GetValidUntilTime() *timestamppb.Timestamp {
@@ -5922,16 +5860,15 @@ type PreviewQuoteCheckoutResponse struct {
 	Unit                    v1alpha1.Unit          `protobuf:"varint,5,opt,name=unit,proto3,enum=hawkr.common.v1alpha1.Unit" json:"unit,omitempty"`
 	GoodsAmount             *money.Money           `protobuf:"bytes,6,opt,name=goods_amount,json=goodsAmount,proto3" json:"goods_amount,omitempty"`
 	ShippingAmount          *money.Money           `protobuf:"bytes,7,opt,name=shipping_amount,json=shippingAmount,proto3" json:"shipping_amount,omitempty"`
-	TaxAmount               *money.Money           `protobuf:"bytes,8,opt,name=tax_amount,json=taxAmount,proto3" json:"tax_amount,omitempty"`
-	TotalAmount             *money.Money           `protobuf:"bytes,9,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	HandlingDays            int32                  `protobuf:"varint,10,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
-	ValidUntilTime          *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=valid_until_time,json=validUntilTime,proto3" json:"valid_until_time,omitempty"`
-	DeliveryArea            *DeliveryArea          `protobuf:"bytes,12,opt,name=delivery_area,json=deliveryArea,proto3" json:"delivery_area,omitempty"`
-	Acceptability           QuoteAcceptability     `protobuf:"varint,13,opt,name=acceptability,proto3,enum=hawkr.procurement.v1alpha1.QuoteAcceptability" json:"acceptability,omitempty"`
-	PaymentPublishableKey   string                 `protobuf:"bytes,14,opt,name=payment_publishable_key,json=paymentPublishableKey,proto3" json:"payment_publishable_key,omitempty"`
-	SellerFacingPayloadHash string                 `protobuf:"bytes,15,opt,name=seller_facing_payload_hash,json=sellerFacingPayloadHash,proto3" json:"seller_facing_payload_hash,omitempty"`
-	SellerResponseVersion   string                 `protobuf:"bytes,16,opt,name=seller_response_version,json=sellerResponseVersion,proto3" json:"seller_response_version,omitempty"`
-	ReferenceImages         []*ReferenceImage      `protobuf:"bytes,17,rep,name=reference_images,json=referenceImages,proto3" json:"reference_images,omitempty"`
+	TotalAmount             *money.Money           `protobuf:"bytes,8,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	HandlingDays            int32                  `protobuf:"varint,9,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
+	ValidUntilTime          *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=valid_until_time,json=validUntilTime,proto3" json:"valid_until_time,omitempty"`
+	DeliveryArea            *DeliveryArea          `protobuf:"bytes,11,opt,name=delivery_area,json=deliveryArea,proto3" json:"delivery_area,omitempty"`
+	Acceptability           QuoteAcceptability     `protobuf:"varint,12,opt,name=acceptability,proto3,enum=hawkr.procurement.v1alpha1.QuoteAcceptability" json:"acceptability,omitempty"`
+	PaymentPublishableKey   string                 `protobuf:"bytes,13,opt,name=payment_publishable_key,json=paymentPublishableKey,proto3" json:"payment_publishable_key,omitempty"`
+	SellerFacingPayloadHash string                 `protobuf:"bytes,14,opt,name=seller_facing_payload_hash,json=sellerFacingPayloadHash,proto3" json:"seller_facing_payload_hash,omitempty"`
+	SellerResponseVersion   string                 `protobuf:"bytes,15,opt,name=seller_response_version,json=sellerResponseVersion,proto3" json:"seller_response_version,omitempty"`
+	ReferenceImages         []*ReferenceImage      `protobuf:"bytes,16,rep,name=reference_images,json=referenceImages,proto3" json:"reference_images,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -6011,13 +5948,6 @@ func (x *PreviewQuoteCheckoutResponse) GetGoodsAmount() *money.Money {
 func (x *PreviewQuoteCheckoutResponse) GetShippingAmount() *money.Money {
 	if x != nil {
 		return x.ShippingAmount
-	}
-	return nil
-}
-
-func (x *PreviewQuoteCheckoutResponse) GetTaxAmount() *money.Money {
-	if x != nil {
-		return x.TaxAmount
 	}
 	return nil
 }
@@ -7327,68 +7257,6 @@ func (x *SellerPublicationSummary) GetPublishTime() *timestamppb.Timestamp {
 	return nil
 }
 
-// SellerResponseDraft 是賣家自己的回價草稿。
-type SellerResponseDraft struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 修改草稿時帶回；client 當成不透明的字串。
-	DraftVersion  string                 `protobuf:"bytes,1,opt,name=draft_version,json=draftVersion,proto3" json:"draft_version,omitempty"`
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	Draft         *SellerQuote           `protobuf:"bytes,3,opt,name=draft,proto3" json:"draft,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SellerResponseDraft) Reset() {
-	*x = SellerResponseDraft{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SellerResponseDraft) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SellerResponseDraft) ProtoMessage() {}
-
-func (x *SellerResponseDraft) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SellerResponseDraft.ProtoReflect.Descriptor instead.
-func (*SellerResponseDraft) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{85}
-}
-
-func (x *SellerResponseDraft) GetDraftVersion() string {
-	if x != nil {
-		return x.DraftVersion
-	}
-	return ""
-}
-
-func (x *SellerResponseDraft) GetUpdateTime() *timestamppb.Timestamp {
-	if x != nil {
-		return x.UpdateTime
-	}
-	return nil
-}
-
-func (x *SellerResponseDraft) GetDraft() *SellerQuote {
-	if x != nil {
-		return x.Draft
-	}
-	return nil
-}
-
 // SellerResponseVersion 是賣家送出的一個正式回價版本，不可變。
 type SellerResponseVersion struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
@@ -7411,7 +7279,7 @@ type SellerResponseVersion struct {
 
 func (x *SellerResponseVersion) Reset() {
 	*x = SellerResponseVersion{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7423,7 +7291,7 @@ func (x *SellerResponseVersion) String() string {
 func (*SellerResponseVersion) ProtoMessage() {}
 
 func (x *SellerResponseVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7436,7 +7304,7 @@ func (x *SellerResponseVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerResponseVersion.ProtoReflect.Descriptor instead.
 func (*SellerResponseVersion) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{86}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SellerResponseVersion) GetSellerResponseId() string {
@@ -7526,7 +7394,7 @@ type SellerResponseClosure struct {
 
 func (x *SellerResponseClosure) Reset() {
 	*x = SellerResponseClosure{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7538,7 +7406,7 @@ func (x *SellerResponseClosure) String() string {
 func (*SellerResponseClosure) ProtoMessage() {}
 
 func (x *SellerResponseClosure) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7551,7 +7419,7 @@ func (x *SellerResponseClosure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SellerResponseClosure.ProtoReflect.Descriptor instead.
 func (*SellerResponseClosure) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{87}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *SellerResponseClosure) GetSellerResponseId() string {
@@ -7596,14 +7464,66 @@ func (x *SellerResponseClosure) GetWriteClosedReason() WriteClosedReason {
 	return WriteClosedReason_WRITE_CLOSED_REASON_UNSPECIFIED
 }
 
+type SellerAcceptance struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo               string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	SellerResponseVersion string                 `protobuf:"bytes,2,opt,name=seller_response_version,json=sellerResponseVersion,proto3" json:"seller_response_version,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *SellerAcceptance) Reset() {
+	*x = SellerAcceptance{}
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SellerAcceptance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SellerAcceptance) ProtoMessage() {}
+
+func (x *SellerAcceptance) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SellerAcceptance.ProtoReflect.Descriptor instead.
+func (*SellerAcceptance) Descriptor() ([]byte, []int) {
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *SellerAcceptance) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *SellerAcceptance) GetSellerResponseVersion() string {
+	if x != nil {
+		return x.SellerResponseVersion
+	}
+	return ""
+}
+
 type SellerPublicationListItem struct {
 	state               protoimpl.MessageState    `protogen:"open.v1"`
 	Publication         *SellerPublicationSummary `protobuf:"bytes,1,opt,name=publication,proto3" json:"publication,omitempty"`
 	SellerFacingPayload *SellerFacingRfq          `protobuf:"bytes,2,opt,name=seller_facing_payload,json=sellerFacingPayload,proto3" json:"seller_facing_payload,omitempty"`
 	// 呼叫者還沒有正式回價時不設。
 	LatestResponseStatus *SellerResponseStatus `protobuf:"varint,3,opt,name=latest_response_status,json=latestResponseStatus,proto3,enum=hawkr.procurement.v1alpha1.SellerResponseStatus,oneof" json:"latest_response_status,omitempty"`
-	HasDraft             bool                  `protobuf:"varint,4,opt,name=has_draft,json=hasDraft,proto3" json:"has_draft,omitempty"`
-	WriteClosedReason    WriteClosedReason     `protobuf:"varint,5,opt,name=write_closed_reason,json=writeClosedReason,proto3,enum=hawkr.procurement.v1alpha1.WriteClosedReason" json:"write_closed_reason,omitempty"`
+	WriteClosedReason    WriteClosedReason     `protobuf:"varint,4,opt,name=write_closed_reason,json=writeClosedReason,proto3,enum=hawkr.procurement.v1alpha1.WriteClosedReason" json:"write_closed_reason,omitempty"`
+	Acceptance           *SellerAcceptance     `protobuf:"bytes,5,opt,name=acceptance,proto3,oneof" json:"acceptance,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -7659,18 +7579,18 @@ func (x *SellerPublicationListItem) GetLatestResponseStatus() SellerResponseStat
 	return SellerResponseStatus_SELLER_RESPONSE_STATUS_UNSPECIFIED
 }
 
-func (x *SellerPublicationListItem) GetHasDraft() bool {
-	if x != nil {
-		return x.HasDraft
-	}
-	return false
-}
-
 func (x *SellerPublicationListItem) GetWriteClosedReason() WriteClosedReason {
 	if x != nil {
 		return x.WriteClosedReason
 	}
 	return WriteClosedReason_WRITE_CLOSED_REASON_UNSPECIFIED
+}
+
+func (x *SellerPublicationListItem) GetAcceptance() *SellerAcceptance {
+	if x != nil {
+		return x.Acceptance
+	}
+	return nil
 }
 
 type ListSellerPublicationsRequest struct {
@@ -7825,12 +7745,11 @@ func (x *GetSellerPublicationRequest) GetPublicationId() string {
 type GetSellerPublicationResponse struct {
 	state       protoimpl.MessageState    `protogen:"open.v1"`
 	Publication *SellerPublicationSummary `protobuf:"bytes,1,opt,name=publication,proto3" json:"publication,omitempty"`
-	// 還沒存過草稿時不設。
-	Draft *SellerResponseDraft `protobuf:"bytes,2,opt,name=draft,proto3,oneof" json:"draft,omitempty"`
 	// 還沒有正式回價時不設。
-	LatestResponse      *SellerResponseVersion `protobuf:"bytes,3,opt,name=latest_response,json=latestResponse,proto3,oneof" json:"latest_response,omitempty"`
-	SellerFacingPayload *SellerFacingRfq       `protobuf:"bytes,4,opt,name=seller_facing_payload,json=sellerFacingPayload,proto3" json:"seller_facing_payload,omitempty"`
-	WriteClosedReason   WriteClosedReason      `protobuf:"varint,5,opt,name=write_closed_reason,json=writeClosedReason,proto3,enum=hawkr.procurement.v1alpha1.WriteClosedReason" json:"write_closed_reason,omitempty"`
+	LatestResponse      *SellerResponseVersion `protobuf:"bytes,2,opt,name=latest_response,json=latestResponse,proto3,oneof" json:"latest_response,omitempty"`
+	SellerFacingPayload *SellerFacingRfq       `protobuf:"bytes,3,opt,name=seller_facing_payload,json=sellerFacingPayload,proto3" json:"seller_facing_payload,omitempty"`
+	WriteClosedReason   WriteClosedReason      `protobuf:"varint,4,opt,name=write_closed_reason,json=writeClosedReason,proto3,enum=hawkr.procurement.v1alpha1.WriteClosedReason" json:"write_closed_reason,omitempty"`
+	Acceptance          *SellerAcceptance      `protobuf:"bytes,5,opt,name=acceptance,proto3,oneof" json:"acceptance,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -7872,13 +7791,6 @@ func (x *GetSellerPublicationResponse) GetPublication() *SellerPublicationSummar
 	return nil
 }
 
-func (x *GetSellerPublicationResponse) GetDraft() *SellerResponseDraft {
-	if x != nil {
-		return x.Draft
-	}
-	return nil
-}
-
 func (x *GetSellerPublicationResponse) GetLatestResponse() *SellerResponseVersion {
 	if x != nil {
 		return x.LatestResponse
@@ -7900,108 +7812,9 @@ func (x *GetSellerPublicationResponse) GetWriteClosedReason() WriteClosedReason 
 	return WriteClosedReason_WRITE_CLOSED_REASON_UNSPECIFIED
 }
 
-type UpsertSellerResponseDraftRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PublicationId string                 `protobuf:"bytes,1,opt,name=publication_id,json=publicationId,proto3" json:"publication_id,omitempty"`
-	// 空字串表示建立第一版；草稿已存在時回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，metadata 的 conflictTarget 是 draft。
-	// 更新時帶讀到的草稿版本，不符同樣回 ABORTED。
-	ExpectedDraftVersion string       `protobuf:"bytes,2,opt,name=expected_draft_version,json=expectedDraftVersion,proto3" json:"expected_draft_version,omitempty"`
-	Draft                *SellerQuote `protobuf:"bytes,3,opt,name=draft,proto3" json:"draft,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *UpsertSellerResponseDraftRequest) Reset() {
-	*x = UpsertSellerResponseDraftRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpsertSellerResponseDraftRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpsertSellerResponseDraftRequest) ProtoMessage() {}
-
-func (x *UpsertSellerResponseDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
+func (x *GetSellerPublicationResponse) GetAcceptance() *SellerAcceptance {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpsertSellerResponseDraftRequest.ProtoReflect.Descriptor instead.
-func (*UpsertSellerResponseDraftRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{93}
-}
-
-func (x *UpsertSellerResponseDraftRequest) GetPublicationId() string {
-	if x != nil {
-		return x.PublicationId
-	}
-	return ""
-}
-
-func (x *UpsertSellerResponseDraftRequest) GetExpectedDraftVersion() string {
-	if x != nil {
-		return x.ExpectedDraftVersion
-	}
-	return ""
-}
-
-func (x *UpsertSellerResponseDraftRequest) GetDraft() *SellerQuote {
-	if x != nil {
-		return x.Draft
-	}
-	return nil
-}
-
-type UpsertSellerResponseDraftResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Draft         *SellerResponseDraft   `protobuf:"bytes,1,opt,name=draft,proto3" json:"draft,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpsertSellerResponseDraftResponse) Reset() {
-	*x = UpsertSellerResponseDraftResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpsertSellerResponseDraftResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpsertSellerResponseDraftResponse) ProtoMessage() {}
-
-func (x *UpsertSellerResponseDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpsertSellerResponseDraftResponse.ProtoReflect.Descriptor instead.
-func (*UpsertSellerResponseDraftResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{94}
-}
-
-func (x *UpsertSellerResponseDraftResponse) GetDraft() *SellerResponseDraft {
-	if x != nil {
-		return x.Draft
+		return x.Acceptance
 	}
 	return nil
 }
@@ -8021,7 +7834,7 @@ type SubmitSellerResponseRequest struct {
 
 func (x *SubmitSellerResponseRequest) Reset() {
 	*x = SubmitSellerResponseRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8033,7 +7846,7 @@ func (x *SubmitSellerResponseRequest) String() string {
 func (*SubmitSellerResponseRequest) ProtoMessage() {}
 
 func (x *SubmitSellerResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8046,7 +7859,7 @@ func (x *SubmitSellerResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitSellerResponseRequest.ProtoReflect.Descriptor instead.
 func (*SubmitSellerResponseRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{95}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *SubmitSellerResponseRequest) GetPublicationId() string {
@@ -8100,7 +7913,7 @@ type SubmitSellerResponseResponse struct {
 
 func (x *SubmitSellerResponseResponse) Reset() {
 	*x = SubmitSellerResponseResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8112,7 +7925,7 @@ func (x *SubmitSellerResponseResponse) String() string {
 func (*SubmitSellerResponseResponse) ProtoMessage() {}
 
 func (x *SubmitSellerResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8125,7 +7938,7 @@ func (x *SubmitSellerResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitSellerResponseResponse.ProtoReflect.Descriptor instead.
 func (*SubmitSellerResponseResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{96}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *SubmitSellerResponseResponse) GetSellerResponse() *SellerResponseVersion {
@@ -8148,7 +7961,7 @@ type WithdrawSellerResponseRequest struct {
 
 func (x *WithdrawSellerResponseRequest) Reset() {
 	*x = WithdrawSellerResponseRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[97]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8160,7 +7973,7 @@ func (x *WithdrawSellerResponseRequest) String() string {
 func (*WithdrawSellerResponseRequest) ProtoMessage() {}
 
 func (x *WithdrawSellerResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[97]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8173,7 +7986,7 @@ func (x *WithdrawSellerResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawSellerResponseRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawSellerResponseRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{97}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *WithdrawSellerResponseRequest) GetPublicationId() string {
@@ -8213,7 +8026,7 @@ type WithdrawSellerResponseResponse struct {
 
 func (x *WithdrawSellerResponseResponse) Reset() {
 	*x = WithdrawSellerResponseResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[98]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8225,7 +8038,7 @@ func (x *WithdrawSellerResponseResponse) String() string {
 func (*WithdrawSellerResponseResponse) ProtoMessage() {}
 
 func (x *WithdrawSellerResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[98]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8238,7 +8051,7 @@ func (x *WithdrawSellerResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawSellerResponseResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawSellerResponseResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{98}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *WithdrawSellerResponseResponse) GetClosure() *SellerResponseClosure {
@@ -8259,7 +8072,7 @@ type DeclineRfqPublicationRequest struct {
 
 func (x *DeclineRfqPublicationRequest) Reset() {
 	*x = DeclineRfqPublicationRequest{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[99]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8271,7 +8084,7 @@ func (x *DeclineRfqPublicationRequest) String() string {
 func (*DeclineRfqPublicationRequest) ProtoMessage() {}
 
 func (x *DeclineRfqPublicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[99]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8284,7 +8097,7 @@ func (x *DeclineRfqPublicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineRfqPublicationRequest.ProtoReflect.Descriptor instead.
 func (*DeclineRfqPublicationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{99}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *DeclineRfqPublicationRequest) GetPublicationId() string {
@@ -8310,7 +8123,7 @@ type DeclineRfqPublicationResponse struct {
 
 func (x *DeclineRfqPublicationResponse) Reset() {
 	*x = DeclineRfqPublicationResponse{}
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[100]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8322,7 +8135,7 @@ func (x *DeclineRfqPublicationResponse) String() string {
 func (*DeclineRfqPublicationResponse) ProtoMessage() {}
 
 func (x *DeclineRfqPublicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[100]
+	mi := &file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8335,7 +8148,7 @@ func (x *DeclineRfqPublicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineRfqPublicationResponse.ProtoReflect.Descriptor instead.
 func (*DeclineRfqPublicationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{100}
+	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *DeclineRfqPublicationResponse) GetClosure() *SellerResponseClosure {
@@ -8720,26 +8533,24 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x19DeleteConversationRequest\x12,\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x0econversationId\x127\n" +
 	"\x11client_request_id\x18\x02 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\x0fclientRequestId\"\x1c\n" +
-	"\x1aDeleteConversationResponse\"\xd9\x06\n" +
+	"\x1aDeleteConversationResponse\"\xa0\x05\n" +
 	"\vSellerQuote\x12X\n" +
 	"\rresponse_type\x18\x01 \x01(\x0e2..hawkr.procurement.v1alpha1.SellerResponseTypeB\x03\xe0A\x02R\fresponseType\x12\x1b\n" +
 	"\tspec_note\x18\x02 \x01(\tR\bspecNote\x12)\n" +
-	"\x10offered_quantity\x18\x04 \x01(\x05R\x0fofferedQuantity\x125\n" +
-	"\fgoods_amount\x18\a \x01(\v2\x12.google.type.MoneyR\vgoodsAmount\x12;\n" +
-	"\x0fshipping_amount\x18\b \x01(\v2\x12.google.type.MoneyR\x0eshippingAmount\x121\n" +
+	"\x10offered_quantity\x18\x03 \x01(\x05R\x0fofferedQuantity\x125\n" +
+	"\fgoods_amount\x18\x04 \x01(\v2\x12.google.type.MoneyR\vgoodsAmount\x12;\n" +
+	"\x0fshipping_amount\x18\x05 \x01(\v2\x12.google.type.MoneyR\x0eshippingAmount\x125\n" +
+	"\ftotal_amount\x18\x06 \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12(\n" +
+	"\rhandling_days\x18\a \x01(\x05H\x00R\fhandlingDays\x88\x01\x01\x12G\n" +
+	"\x16promised_delivery_date\x18\b \x01(\v2\x11.google.type.DateR\x14promisedDeliveryDate\x12\"\n" +
 	"\n" +
-	"tax_amount\x18\t \x01(\v2\x12.google.type.MoneyR\ttaxAmount\x12]\n" +
-	"\x13tax_inclusion_basis\x18\n" +
-	" \x01(\x0e2-.hawkr.procurement.v1alpha1.TaxInclusionBasisR\x11taxInclusionBasis\x125\n" +
-	"\ftotal_amount\x18\v \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12(\n" +
-	"\rhandling_days\x18\f \x01(\x05H\x00R\fhandlingDays\x88\x01\x01\x12P\n" +
-	"\x16promised_delivery_time\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x14promisedDeliveryTime\x12D\n" +
-	"\x10valid_until_time\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0evalidUntilTime\x12\x1d\n" +
+	"valid_days\x18\t \x01(\x05B\x03\xe0A\x04R\tvalidDays\x12I\n" +
+	"\x10valid_until_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x0evalidUntilTime\x12\x1d\n" +
 	"\n" +
-	"terms_note\x18\x0f \x01(\tR\ttermsNote\x121\n" +
-	"\x14deviation_disclosure\x18\x10 \x01(\tR\x13deviationDisclosureB\x10\n" +
-	"\x0e_handling_daysJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\n" +
-	"unit_basisR\x15offered_quantity_unitR\x10conversion_basis\"\x98\x05\n" +
+	"terms_note\x18\v \x01(\tR\ttermsNote\x121\n" +
+	"\x14deviation_disclosure\x18\f \x01(\tR\x13deviationDisclosureB\x10\n" +
+	"\x0e_handling_days\"\x98\x05\n" +
 	"\x19BuyerFacingSellerResponse\x121\n" +
 	"\x12seller_response_id\x18\x01 \x01(\tB\x03\xe0A\bR\x10sellerResponseId\x126\n" +
 	"\x17seller_response_version\x18\x02 \x01(\tR\x15sellerResponseVersion\x12H\n" +
@@ -8786,7 +8597,7 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x121\n" +
 	"\x12seller_response_id\x18\x02 \x01(\tB\x03\xe0A\x02R\x10sellerResponseId\x12L\n" +
-	" expected_seller_response_version\x18\x03 \x01(\tB\x03\xe0A\x02R\x1dexpectedSellerResponseVersion\"\xbd\a\n" +
+	" expected_seller_response_version\x18\x03 \x01(\tB\x03\xe0A\x02R\x1dexpectedSellerResponseVersion\"\x8a\a\n" +
 	"\x1cPreviewQuoteCheckoutResponse\x126\n" +
 	"\x05store\x18\x01 \x01(\v2 .hawkr.common.v1alpha1.StoreCardR\x05store\x12\x12\n" +
 	"\x04item\x18\x02 \x01(\tR\x04item\x12\x12\n" +
@@ -8794,19 +8605,17 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\bquantity\x18\x04 \x01(\x05R\bquantity\x12/\n" +
 	"\x04unit\x18\x05 \x01(\x0e2\x1b.hawkr.common.v1alpha1.UnitR\x04unit\x125\n" +
 	"\fgoods_amount\x18\x06 \x01(\v2\x12.google.type.MoneyR\vgoodsAmount\x12;\n" +
-	"\x0fshipping_amount\x18\a \x01(\v2\x12.google.type.MoneyR\x0eshippingAmount\x121\n" +
-	"\n" +
-	"tax_amount\x18\b \x01(\v2\x12.google.type.MoneyR\ttaxAmount\x125\n" +
-	"\ftotal_amount\x18\t \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12#\n" +
-	"\rhandling_days\x18\n" +
-	" \x01(\x05R\fhandlingDays\x12D\n" +
-	"\x10valid_until_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x0evalidUntilTime\x12M\n" +
-	"\rdelivery_area\x18\f \x01(\v2(.hawkr.procurement.v1alpha1.DeliveryAreaR\fdeliveryArea\x12T\n" +
-	"\racceptability\x18\r \x01(\x0e2..hawkr.procurement.v1alpha1.QuoteAcceptabilityR\racceptability\x126\n" +
-	"\x17payment_publishable_key\x18\x0e \x01(\tR\x15paymentPublishableKey\x12;\n" +
-	"\x1aseller_facing_payload_hash\x18\x0f \x01(\tR\x17sellerFacingPayloadHash\x126\n" +
-	"\x17seller_response_version\x18\x10 \x01(\tR\x15sellerResponseVersion\x12U\n" +
-	"\x10reference_images\x18\x11 \x03(\v2*.hawkr.procurement.v1alpha1.ReferenceImageR\x0freferenceImages\"\xdf\x03\n" +
+	"\x0fshipping_amount\x18\a \x01(\v2\x12.google.type.MoneyR\x0eshippingAmount\x125\n" +
+	"\ftotal_amount\x18\b \x01(\v2\x12.google.type.MoneyR\vtotalAmount\x12#\n" +
+	"\rhandling_days\x18\t \x01(\x05R\fhandlingDays\x12D\n" +
+	"\x10valid_until_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\x0evalidUntilTime\x12M\n" +
+	"\rdelivery_area\x18\v \x01(\v2(.hawkr.procurement.v1alpha1.DeliveryAreaR\fdeliveryArea\x12T\n" +
+	"\racceptability\x18\f \x01(\x0e2..hawkr.procurement.v1alpha1.QuoteAcceptabilityR\racceptability\x126\n" +
+	"\x17payment_publishable_key\x18\r \x01(\tR\x15paymentPublishableKey\x12;\n" +
+	"\x1aseller_facing_payload_hash\x18\x0e \x01(\tR\x17sellerFacingPayloadHash\x126\n" +
+	"\x17seller_response_version\x18\x0f \x01(\tR\x15sellerResponseVersion\x12U\n" +
+	"\x10reference_images\x18\x10 \x03(\v2*.hawkr.procurement.v1alpha1.ReferenceImageR\x0freferenceImages\"\xdf\x03\n" +
 	"\x18AcceptSellerQuoteRequest\x12\"\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x03\xe0A\x02R\trequestId\x127\n" +
@@ -8902,12 +8711,7 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x0epublication_id\x18\x01 \x01(\tR\rpublicationId\x12/\n" +
 	"\x13publication_version\x18\x02 \x01(\tR\x12publicationVersion\x12;\n" +
 	"\x1aseller_facing_payload_hash\x18\x03 \x01(\tR\x17sellerFacingPayloadHash\x12=\n" +
-	"\fpublish_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishTimeJ\x04\b\x04\x10\x05R\x0edelivery_state\"\xbb\x01\n" +
-	"\x13SellerResponseDraft\x12#\n" +
-	"\rdraft_version\x18\x01 \x01(\tR\fdraftVersion\x12@\n" +
-	"\vupdate_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"updateTime\x12=\n" +
-	"\x05draft\x18\x03 \x01(\v2'.hawkr.procurement.v1alpha1.SellerQuoteR\x05draft\"\xa5\x04\n" +
+	"\fpublish_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishTimeJ\x04\b\x04\x10\x05R\x0edelivery_state\"\xa5\x04\n" +
 	"\x15SellerResponseVersion\x121\n" +
 	"\x12seller_response_id\x18\x01 \x01(\tB\x03\xe0A\bR\x10sellerResponseId\x126\n" +
 	"\x17seller_response_version\x18\x02 \x01(\tR\x15sellerResponseVersion\x12%\n" +
@@ -8928,14 +8732,20 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x11withdrawn_version\x18\x04 \x01(\tR\x10withdrawnVersion\x12K\n" +
 	"\x11write_closed_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\x0fwriteClosedTime\x88\x01\x01\x12]\n" +
 	"\x13write_closed_reason\x18\x06 \x01(\x0e2-.hawkr.procurement.v1alpha1.WriteClosedReasonR\x11writeClosedReasonB\x14\n" +
-	"\x12_write_closed_time\"\xd8\x03\n" +
+	"\x12_write_closed_time\"e\n" +
+	"\x10SellerAcceptance\x12\x19\n" +
+	"\border_no\x18\x01 \x01(\tR\aorderNo\x126\n" +
+	"\x17seller_response_version\x18\x02 \x01(\tR\x15sellerResponseVersion\"\x9d\x04\n" +
 	"\x19SellerPublicationListItem\x12V\n" +
 	"\vpublication\x18\x01 \x01(\v24.hawkr.procurement.v1alpha1.SellerPublicationSummaryR\vpublication\x12_\n" +
 	"\x15seller_facing_payload\x18\x02 \x01(\v2+.hawkr.procurement.v1alpha1.SellerFacingRfqR\x13sellerFacingPayload\x12k\n" +
-	"\x16latest_response_status\x18\x03 \x01(\x0e20.hawkr.procurement.v1alpha1.SellerResponseStatusH\x00R\x14latestResponseStatus\x88\x01\x01\x12\x1b\n" +
-	"\thas_draft\x18\x04 \x01(\bR\bhasDraft\x12]\n" +
-	"\x13write_closed_reason\x18\x05 \x01(\x0e2-.hawkr.procurement.v1alpha1.WriteClosedReasonR\x11writeClosedReasonB\x19\n" +
-	"\x17_latest_response_status\"[\n" +
+	"\x16latest_response_status\x18\x03 \x01(\x0e20.hawkr.procurement.v1alpha1.SellerResponseStatusH\x00R\x14latestResponseStatus\x88\x01\x01\x12]\n" +
+	"\x13write_closed_reason\x18\x04 \x01(\x0e2-.hawkr.procurement.v1alpha1.WriteClosedReasonR\x11writeClosedReason\x12Q\n" +
+	"\n" +
+	"acceptance\x18\x05 \x01(\v2,.hawkr.procurement.v1alpha1.SellerAcceptanceH\x01R\n" +
+	"acceptance\x88\x01\x01B\x19\n" +
+	"\x17_latest_response_statusB\r\n" +
+	"\v_acceptance\"[\n" +
 	"\x1dListSellerPublicationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -8944,21 +8754,17 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\fpublications\x18\x01 \x03(\v25.hawkr.procurement.v1alpha1.SellerPublicationListItemR\fpublications\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"I\n" +
 	"\x1bGetSellerPublicationRequest\x12*\n" +
-	"\x0epublication_id\x18\x01 \x01(\tB\x03\xe0A\x02R\rpublicationId\"\x81\x04\n" +
+	"\x0epublication_id\x18\x01 \x01(\tB\x03\xe0A\x02R\rpublicationId\"\x8d\x04\n" +
 	"\x1cGetSellerPublicationResponse\x12V\n" +
-	"\vpublication\x18\x01 \x01(\v24.hawkr.procurement.v1alpha1.SellerPublicationSummaryR\vpublication\x12J\n" +
-	"\x05draft\x18\x02 \x01(\v2/.hawkr.procurement.v1alpha1.SellerResponseDraftH\x00R\x05draft\x88\x01\x01\x12_\n" +
-	"\x0flatest_response\x18\x03 \x01(\v21.hawkr.procurement.v1alpha1.SellerResponseVersionH\x01R\x0elatestResponse\x88\x01\x01\x12_\n" +
-	"\x15seller_facing_payload\x18\x04 \x01(\v2+.hawkr.procurement.v1alpha1.SellerFacingRfqR\x13sellerFacingPayload\x12]\n" +
-	"\x13write_closed_reason\x18\x05 \x01(\x0e2-.hawkr.procurement.v1alpha1.WriteClosedReasonR\x11writeClosedReasonB\b\n" +
-	"\x06_draftB\x12\n" +
-	"\x10_latest_response\"\xc8\x01\n" +
-	" UpsertSellerResponseDraftRequest\x12*\n" +
-	"\x0epublication_id\x18\x01 \x01(\tB\x03\xe0A\x02R\rpublicationId\x124\n" +
-	"\x16expected_draft_version\x18\x02 \x01(\tR\x14expectedDraftVersion\x12B\n" +
-	"\x05draft\x18\x03 \x01(\v2'.hawkr.procurement.v1alpha1.SellerQuoteB\x03\xe0A\x02R\x05draft\"j\n" +
-	"!UpsertSellerResponseDraftResponse\x12E\n" +
-	"\x05draft\x18\x01 \x01(\v2/.hawkr.procurement.v1alpha1.SellerResponseDraftR\x05draft\"\xa9\x03\n" +
+	"\vpublication\x18\x01 \x01(\v24.hawkr.procurement.v1alpha1.SellerPublicationSummaryR\vpublication\x12_\n" +
+	"\x0flatest_response\x18\x02 \x01(\v21.hawkr.procurement.v1alpha1.SellerResponseVersionH\x00R\x0elatestResponse\x88\x01\x01\x12_\n" +
+	"\x15seller_facing_payload\x18\x03 \x01(\v2+.hawkr.procurement.v1alpha1.SellerFacingRfqR\x13sellerFacingPayload\x12]\n" +
+	"\x13write_closed_reason\x18\x04 \x01(\x0e2-.hawkr.procurement.v1alpha1.WriteClosedReasonR\x11writeClosedReason\x12Q\n" +
+	"\n" +
+	"acceptance\x18\x05 \x01(\v2,.hawkr.procurement.v1alpha1.SellerAcceptanceH\x01R\n" +
+	"acceptance\x88\x01\x01B\x12\n" +
+	"\x10_latest_responseB\r\n" +
+	"\v_acceptance\"\xa9\x03\n" +
 	"\x1bSubmitSellerResponseRequest\x12*\n" +
 	"\x0epublication_id\x18\x01 \x01(\tB\x03\xe0A\x02R\rpublicationId\x127\n" +
 	"\x11client_request_id\x18\x02 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\x0fclientRequestId\x12E\n" +
@@ -9072,11 +8878,7 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x12SellerResponseType\x12$\n" +
 	" SELLER_RESPONSE_TYPE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!SELLER_RESPONSE_TYPE_MANUAL_QUOTE\x10\x01\x12:\n" +
-	"6SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE\x10\x02*\x84\x01\n" +
-	"\x11TaxInclusionBasis\x12#\n" +
-	"\x1fTAX_INCLUSION_BASIS_UNSPECIFIED\x10\x00\x12$\n" +
-	" TAX_INCLUSION_BASIS_TAX_INCLUDED\x10\x01\x12$\n" +
-	" TAX_INCLUSION_BASIS_TAX_EXCLUDED\x10\x02*\xd2\x01\n" +
+	"6SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE\x10\x02*\xd2\x01\n" +
 	"\x14SellerResponseStatus\x12&\n" +
 	"\"SELLER_RESPONSE_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSELLER_RESPONSE_STATUS_ACTIVE\x10\x01\x12%\n" +
@@ -9129,11 +8931,10 @@ const file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc = "" +
 	"\x12DeleteConversation\x125.hawkr.procurement.v1alpha1.DeleteConversationRequest\x1a6.hawkr.procurement.v1alpha1.DeleteConversationResponse\x12g\n" +
 	"\bWatchRun\x12+.hawkr.procurement.v1alpha1.WatchRunRequest\x1a,.hawkr.procurement.v1alpha1.WatchRunResponse0\x01\x12h\n" +
 	"\tCancelRun\x12,.hawkr.procurement.v1alpha1.CancelRunRequest\x1a-.hawkr.procurement.v1alpha1.CancelRunResponse\x12h\n" +
-	"\tResumeRun\x12,.hawkr.procurement.v1alpha1.ResumeRunRequest\x1a-.hawkr.procurement.v1alpha1.ResumeRunResponse2\x8d\a\n" +
+	"\tResumeRun\x12,.hawkr.procurement.v1alpha1.ResumeRunRequest\x1a-.hawkr.procurement.v1alpha1.ResumeRunResponse2\xf2\x05\n" +
 	"\x1bSellerProcurementAppService\x12\x94\x01\n" +
 	"\x16ListSellerPublications\x129.hawkr.procurement.v1alpha1.ListSellerPublicationsRequest\x1a:.hawkr.procurement.v1alpha1.ListSellerPublicationsResponse\"\x03\x90\x02\x01\x12\x8e\x01\n" +
-	"\x14GetSellerPublication\x127.hawkr.procurement.v1alpha1.GetSellerPublicationRequest\x1a8.hawkr.procurement.v1alpha1.GetSellerPublicationResponse\"\x03\x90\x02\x01\x12\x98\x01\n" +
-	"\x19UpsertSellerResponseDraft\x12<.hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest\x1a=.hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse\x12\x89\x01\n" +
+	"\x14GetSellerPublication\x127.hawkr.procurement.v1alpha1.GetSellerPublicationRequest\x1a8.hawkr.procurement.v1alpha1.GetSellerPublicationResponse\"\x03\x90\x02\x01\x12\x89\x01\n" +
 	"\x14SubmitSellerResponse\x127.hawkr.procurement.v1alpha1.SubmitSellerResponseRequest\x1a8.hawkr.procurement.v1alpha1.SubmitSellerResponseResponse\x12\x8f\x01\n" +
 	"\x16WithdrawSellerResponse\x129.hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest\x1a:.hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse\x12\x8c\x01\n" +
 	"\x15DeclineRfqPublication\x128.hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest\x1a9.hawkr.procurement.v1alpha1.DeclineRfqPublicationResponseB\xa5\x02\n" +
@@ -9151,363 +8952,352 @@ func file_hawkr_procurement_v1alpha1_procurement_proto_rawDescGZIP() []byte {
 	return file_hawkr_procurement_v1alpha1_procurement_proto_rawDescData
 }
 
-var file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes = make([]protoimpl.MessageInfo, 102)
+var file_hawkr_procurement_v1alpha1_procurement_proto_enumTypes = make([]protoimpl.EnumInfo, 17)
+var file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes = make([]protoimpl.MessageInfo, 100)
 var file_hawkr_procurement_v1alpha1_procurement_proto_goTypes = []any{
-	(SlotKey)(0),                              // 0: hawkr.procurement.v1alpha1.SlotKey
-	(RejectionReason)(0),                      // 1: hawkr.procurement.v1alpha1.RejectionReason
-	(RequestStatus)(0),                        // 2: hawkr.procurement.v1alpha1.RequestStatus
-	(RunType)(0),                              // 3: hawkr.procurement.v1alpha1.RunType
-	(RunStatus)(0),                            // 4: hawkr.procurement.v1alpha1.RunStatus
-	(RunFailureReason)(0),                     // 5: hawkr.procurement.v1alpha1.RunFailureReason
-	(StepStatus)(0),                           // 6: hawkr.procurement.v1alpha1.StepStatus
-	(InterruptKind)(0),                        // 7: hawkr.procurement.v1alpha1.InterruptKind
-	(ItemResolutionKind)(0),                   // 8: hawkr.procurement.v1alpha1.ItemResolutionKind
-	(ConversationRole)(0),                     // 9: hawkr.procurement.v1alpha1.ConversationRole
-	(BlockKind)(0),                            // 10: hawkr.procurement.v1alpha1.BlockKind
-	(PublicationState)(0),                     // 11: hawkr.procurement.v1alpha1.PublicationState
-	(SellerResponseType)(0),                   // 12: hawkr.procurement.v1alpha1.SellerResponseType
-	(TaxInclusionBasis)(0),                    // 13: hawkr.procurement.v1alpha1.TaxInclusionBasis
-	(SellerResponseStatus)(0),                 // 14: hawkr.procurement.v1alpha1.SellerResponseStatus
-	(WriteClosedReason)(0),                    // 15: hawkr.procurement.v1alpha1.WriteClosedReason
-	(QuoteAcceptability)(0),                   // 16: hawkr.procurement.v1alpha1.QuoteAcceptability
-	(CancelDisposition)(0),                    // 17: hawkr.procurement.v1alpha1.CancelDisposition
-	(*QuestionOption)(nil),                    // 18: hawkr.procurement.v1alpha1.QuestionOption
-	(*ClarifyQuestion)(nil),                   // 19: hawkr.procurement.v1alpha1.ClarifyQuestion
-	(*Step)(nil),                              // 20: hawkr.procurement.v1alpha1.Step
-	(*RecordedField)(nil),                     // 21: hawkr.procurement.v1alpha1.RecordedField
-	(*RejectedField)(nil),                     // 22: hawkr.procurement.v1alpha1.RejectedField
-	(*ItemResolution)(nil),                    // 23: hawkr.procurement.v1alpha1.ItemResolution
-	(*DeliveryArea)(nil),                      // 24: hawkr.procurement.v1alpha1.DeliveryArea
-	(*Slots)(nil),                             // 25: hawkr.procurement.v1alpha1.Slots
-	(*ReferenceImage)(nil),                    // 26: hawkr.procurement.v1alpha1.ReferenceImage
-	(*ReferenceImageInput)(nil),               // 27: hawkr.procurement.v1alpha1.ReferenceImageInput
-	(*ReferenceImageList)(nil),                // 28: hawkr.procurement.v1alpha1.ReferenceImageList
-	(*Block)(nil),                             // 29: hawkr.procurement.v1alpha1.Block
-	(*EvidenceRef)(nil),                       // 30: hawkr.procurement.v1alpha1.EvidenceRef
-	(*Interrupt)(nil),                         // 31: hawkr.procurement.v1alpha1.Interrupt
-	(*QuotaSnapshot)(nil),                     // 32: hawkr.procurement.v1alpha1.QuotaSnapshot
-	(*TurnResult)(nil),                        // 33: hawkr.procurement.v1alpha1.TurnResult
-	(*RunSummary)(nil),                        // 34: hawkr.procurement.v1alpha1.RunSummary
-	(*OpenConfirmation)(nil),                  // 35: hawkr.procurement.v1alpha1.OpenConfirmation
-	(*PublishedRfq)(nil),                      // 36: hawkr.procurement.v1alpha1.PublishedRfq
-	(*ConversationMessage)(nil),               // 37: hawkr.procurement.v1alpha1.ConversationMessage
-	(*ConversationSummary)(nil),               // 38: hawkr.procurement.v1alpha1.ConversationSummary
-	(*SubmitTurnRequest)(nil),                 // 39: hawkr.procurement.v1alpha1.SubmitTurnRequest
-	(*SubmitTurnResponse)(nil),                // 40: hawkr.procurement.v1alpha1.SubmitTurnResponse
-	(*GetSnapshotRequest)(nil),                // 41: hawkr.procurement.v1alpha1.GetSnapshotRequest
-	(*GetSnapshotResponse)(nil),               // 42: hawkr.procurement.v1alpha1.GetSnapshotResponse
-	(*MatchedFact)(nil),                       // 43: hawkr.procurement.v1alpha1.MatchedFact
-	(*UnverifiableFact)(nil),                  // 44: hawkr.procurement.v1alpha1.UnverifiableFact
-	(*Candidate)(nil),                         // 45: hawkr.procurement.v1alpha1.Candidate
-	(*StartCandidateSearchRequest)(nil),       // 46: hawkr.procurement.v1alpha1.StartCandidateSearchRequest
-	(*StartCandidateSearchResponse)(nil),      // 47: hawkr.procurement.v1alpha1.StartCandidateSearchResponse
-	(*GetCandidateSearchRequest)(nil),         // 48: hawkr.procurement.v1alpha1.GetCandidateSearchRequest
-	(*GetCandidateSearchResponse)(nil),        // 49: hawkr.procurement.v1alpha1.GetCandidateSearchResponse
-	(*ToggleSelectionRequest)(nil),            // 50: hawkr.procurement.v1alpha1.ToggleSelectionRequest
-	(*ToggleSelectionResponse)(nil),           // 51: hawkr.procurement.v1alpha1.ToggleSelectionResponse
-	(*SubmitAnswerRequest)(nil),               // 52: hawkr.procurement.v1alpha1.SubmitAnswerRequest
-	(*SubmitAnswerResponse)(nil),              // 53: hawkr.procurement.v1alpha1.SubmitAnswerResponse
-	(*RewindRequest)(nil),                     // 54: hawkr.procurement.v1alpha1.RewindRequest
-	(*RewindResponse)(nil),                    // 55: hawkr.procurement.v1alpha1.RewindResponse
-	(*BuyerRequestedRange)(nil),               // 56: hawkr.procurement.v1alpha1.BuyerRequestedRange
-	(*QuoteTotalRange)(nil),                   // 57: hawkr.procurement.v1alpha1.QuoteTotalRange
-	(*PreviewRfqPriceRequest)(nil),            // 58: hawkr.procurement.v1alpha1.PreviewRfqPriceRequest
-	(*PreviewRfqPriceResponse)(nil),           // 59: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse
-	(*SellerFacingRequestedRange)(nil),        // 60: hawkr.procurement.v1alpha1.SellerFacingRequestedRange
-	(*SellerFacingRfq)(nil),                   // 61: hawkr.procurement.v1alpha1.SellerFacingRfq
-	(*PreviewRfqPublicationRequest)(nil),      // 62: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest
-	(*PreviewRfqPublicationResponse)(nil),     // 63: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse
-	(*ExecuteRfqPublicationRequest)(nil),      // 64: hawkr.procurement.v1alpha1.ExecuteRfqPublicationRequest
-	(*ExecuteRfqPublicationResponse)(nil),     // 65: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse
-	(*ListConversationsRequest)(nil),          // 66: hawkr.procurement.v1alpha1.ListConversationsRequest
-	(*ListConversationsResponse)(nil),         // 67: hawkr.procurement.v1alpha1.ListConversationsResponse
-	(*GetConversationMessagesRequest)(nil),    // 68: hawkr.procurement.v1alpha1.GetConversationMessagesRequest
-	(*GetConversationMessagesResponse)(nil),   // 69: hawkr.procurement.v1alpha1.GetConversationMessagesResponse
-	(*GetRuntimeSnapshotRequest)(nil),         // 70: hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest
-	(*GetRuntimeSnapshotResponse)(nil),        // 71: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse
-	(*RenameConversationRequest)(nil),         // 72: hawkr.procurement.v1alpha1.RenameConversationRequest
-	(*RenameConversationResponse)(nil),        // 73: hawkr.procurement.v1alpha1.RenameConversationResponse
-	(*DeleteConversationRequest)(nil),         // 74: hawkr.procurement.v1alpha1.DeleteConversationRequest
-	(*DeleteConversationResponse)(nil),        // 75: hawkr.procurement.v1alpha1.DeleteConversationResponse
-	(*SellerQuote)(nil),                       // 76: hawkr.procurement.v1alpha1.SellerQuote
-	(*BuyerFacingSellerResponse)(nil),         // 77: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
-	(*ListSellerResponsesRequest)(nil),        // 78: hawkr.procurement.v1alpha1.ListSellerResponsesRequest
-	(*ListSellerResponsesResponse)(nil),       // 79: hawkr.procurement.v1alpha1.ListSellerResponsesResponse
-	(*PutShortlistEntryRequest)(nil),          // 80: hawkr.procurement.v1alpha1.PutShortlistEntryRequest
-	(*PutShortlistEntryResponse)(nil),         // 81: hawkr.procurement.v1alpha1.PutShortlistEntryResponse
-	(*DeleteShortlistEntryRequest)(nil),       // 82: hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
-	(*DeleteShortlistEntryResponse)(nil),      // 83: hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
-	(*PreviewQuoteCheckoutRequest)(nil),       // 84: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest
-	(*PreviewQuoteCheckoutResponse)(nil),      // 85: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse
-	(*AcceptSellerQuoteRequest)(nil),          // 86: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
-	(*AcceptSellerQuoteResponse)(nil),         // 87: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
-	(*WatchRunRequest)(nil),                   // 88: hawkr.procurement.v1alpha1.WatchRunRequest
-	(*WatchRunResponse)(nil),                  // 89: hawkr.procurement.v1alpha1.WatchRunResponse
-	(*RunAccepted)(nil),                       // 90: hawkr.procurement.v1alpha1.RunAccepted
-	(*TextDelta)(nil),                         // 91: hawkr.procurement.v1alpha1.TextDelta
-	(*StepEvent)(nil),                         // 92: hawkr.procurement.v1alpha1.StepEvent
-	(*Activity)(nil),                          // 93: hawkr.procurement.v1alpha1.Activity
-	(*MessageEvent)(nil),                      // 94: hawkr.procurement.v1alpha1.MessageEvent
-	(*ToolResult)(nil),                        // 95: hawkr.procurement.v1alpha1.ToolResult
-	(*RunFinished)(nil),                       // 96: hawkr.procurement.v1alpha1.RunFinished
-	(*CancelRunRequest)(nil),                  // 97: hawkr.procurement.v1alpha1.CancelRunRequest
-	(*CancelRunResponse)(nil),                 // 98: hawkr.procurement.v1alpha1.CancelRunResponse
-	(*ClarificationResponse)(nil),             // 99: hawkr.procurement.v1alpha1.ClarificationResponse
-	(*ResumeRunRequest)(nil),                  // 100: hawkr.procurement.v1alpha1.ResumeRunRequest
-	(*ResumeRunResponse)(nil),                 // 101: hawkr.procurement.v1alpha1.ResumeRunResponse
-	(*SellerPublicationSummary)(nil),          // 102: hawkr.procurement.v1alpha1.SellerPublicationSummary
-	(*SellerResponseDraft)(nil),               // 103: hawkr.procurement.v1alpha1.SellerResponseDraft
-	(*SellerResponseVersion)(nil),             // 104: hawkr.procurement.v1alpha1.SellerResponseVersion
-	(*SellerResponseClosure)(nil),             // 105: hawkr.procurement.v1alpha1.SellerResponseClosure
-	(*SellerPublicationListItem)(nil),         // 106: hawkr.procurement.v1alpha1.SellerPublicationListItem
-	(*ListSellerPublicationsRequest)(nil),     // 107: hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
-	(*ListSellerPublicationsResponse)(nil),    // 108: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
-	(*GetSellerPublicationRequest)(nil),       // 109: hawkr.procurement.v1alpha1.GetSellerPublicationRequest
-	(*GetSellerPublicationResponse)(nil),      // 110: hawkr.procurement.v1alpha1.GetSellerPublicationResponse
-	(*UpsertSellerResponseDraftRequest)(nil),  // 111: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest
-	(*UpsertSellerResponseDraftResponse)(nil), // 112: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse
-	(*SubmitSellerResponseRequest)(nil),       // 113: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
-	(*SubmitSellerResponseResponse)(nil),      // 114: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
-	(*WithdrawSellerResponseRequest)(nil),     // 115: hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
-	(*WithdrawSellerResponseResponse)(nil),    // 116: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
-	(*DeclineRfqPublicationRequest)(nil),      // 117: hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
-	(*DeclineRfqPublicationResponse)(nil),     // 118: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
-	nil,                                       // 119: hawkr.procurement.v1alpha1.Step.SafeArgsEntry
-	(v1alpha1.Unit)(0),                        // 120: hawkr.common.v1alpha1.Unit
-	(*money.Money)(nil),                       // 121: google.type.Money
-	(*date.Date)(nil),                         // 122: google.type.Date
-	(*v1alpha1.Image)(nil),                    // 123: hawkr.common.v1alpha1.Image
-	(*timestamppb.Timestamp)(nil),             // 124: google.protobuf.Timestamp
-	(*v1alpha1.StoreCard)(nil),                // 125: hawkr.common.v1alpha1.StoreCard
-	(*v1alpha1.PostalAddress)(nil),            // 126: hawkr.common.v1alpha1.PostalAddress
+	(SlotKey)(0),                            // 0: hawkr.procurement.v1alpha1.SlotKey
+	(RejectionReason)(0),                    // 1: hawkr.procurement.v1alpha1.RejectionReason
+	(RequestStatus)(0),                      // 2: hawkr.procurement.v1alpha1.RequestStatus
+	(RunType)(0),                            // 3: hawkr.procurement.v1alpha1.RunType
+	(RunStatus)(0),                          // 4: hawkr.procurement.v1alpha1.RunStatus
+	(RunFailureReason)(0),                   // 5: hawkr.procurement.v1alpha1.RunFailureReason
+	(StepStatus)(0),                         // 6: hawkr.procurement.v1alpha1.StepStatus
+	(InterruptKind)(0),                      // 7: hawkr.procurement.v1alpha1.InterruptKind
+	(ItemResolutionKind)(0),                 // 8: hawkr.procurement.v1alpha1.ItemResolutionKind
+	(ConversationRole)(0),                   // 9: hawkr.procurement.v1alpha1.ConversationRole
+	(BlockKind)(0),                          // 10: hawkr.procurement.v1alpha1.BlockKind
+	(PublicationState)(0),                   // 11: hawkr.procurement.v1alpha1.PublicationState
+	(SellerResponseType)(0),                 // 12: hawkr.procurement.v1alpha1.SellerResponseType
+	(SellerResponseStatus)(0),               // 13: hawkr.procurement.v1alpha1.SellerResponseStatus
+	(WriteClosedReason)(0),                  // 14: hawkr.procurement.v1alpha1.WriteClosedReason
+	(QuoteAcceptability)(0),                 // 15: hawkr.procurement.v1alpha1.QuoteAcceptability
+	(CancelDisposition)(0),                  // 16: hawkr.procurement.v1alpha1.CancelDisposition
+	(*QuestionOption)(nil),                  // 17: hawkr.procurement.v1alpha1.QuestionOption
+	(*ClarifyQuestion)(nil),                 // 18: hawkr.procurement.v1alpha1.ClarifyQuestion
+	(*Step)(nil),                            // 19: hawkr.procurement.v1alpha1.Step
+	(*RecordedField)(nil),                   // 20: hawkr.procurement.v1alpha1.RecordedField
+	(*RejectedField)(nil),                   // 21: hawkr.procurement.v1alpha1.RejectedField
+	(*ItemResolution)(nil),                  // 22: hawkr.procurement.v1alpha1.ItemResolution
+	(*DeliveryArea)(nil),                    // 23: hawkr.procurement.v1alpha1.DeliveryArea
+	(*Slots)(nil),                           // 24: hawkr.procurement.v1alpha1.Slots
+	(*ReferenceImage)(nil),                  // 25: hawkr.procurement.v1alpha1.ReferenceImage
+	(*ReferenceImageInput)(nil),             // 26: hawkr.procurement.v1alpha1.ReferenceImageInput
+	(*ReferenceImageList)(nil),              // 27: hawkr.procurement.v1alpha1.ReferenceImageList
+	(*Block)(nil),                           // 28: hawkr.procurement.v1alpha1.Block
+	(*EvidenceRef)(nil),                     // 29: hawkr.procurement.v1alpha1.EvidenceRef
+	(*Interrupt)(nil),                       // 30: hawkr.procurement.v1alpha1.Interrupt
+	(*QuotaSnapshot)(nil),                   // 31: hawkr.procurement.v1alpha1.QuotaSnapshot
+	(*TurnResult)(nil),                      // 32: hawkr.procurement.v1alpha1.TurnResult
+	(*RunSummary)(nil),                      // 33: hawkr.procurement.v1alpha1.RunSummary
+	(*OpenConfirmation)(nil),                // 34: hawkr.procurement.v1alpha1.OpenConfirmation
+	(*PublishedRfq)(nil),                    // 35: hawkr.procurement.v1alpha1.PublishedRfq
+	(*ConversationMessage)(nil),             // 36: hawkr.procurement.v1alpha1.ConversationMessage
+	(*ConversationSummary)(nil),             // 37: hawkr.procurement.v1alpha1.ConversationSummary
+	(*SubmitTurnRequest)(nil),               // 38: hawkr.procurement.v1alpha1.SubmitTurnRequest
+	(*SubmitTurnResponse)(nil),              // 39: hawkr.procurement.v1alpha1.SubmitTurnResponse
+	(*GetSnapshotRequest)(nil),              // 40: hawkr.procurement.v1alpha1.GetSnapshotRequest
+	(*GetSnapshotResponse)(nil),             // 41: hawkr.procurement.v1alpha1.GetSnapshotResponse
+	(*MatchedFact)(nil),                     // 42: hawkr.procurement.v1alpha1.MatchedFact
+	(*UnverifiableFact)(nil),                // 43: hawkr.procurement.v1alpha1.UnverifiableFact
+	(*Candidate)(nil),                       // 44: hawkr.procurement.v1alpha1.Candidate
+	(*StartCandidateSearchRequest)(nil),     // 45: hawkr.procurement.v1alpha1.StartCandidateSearchRequest
+	(*StartCandidateSearchResponse)(nil),    // 46: hawkr.procurement.v1alpha1.StartCandidateSearchResponse
+	(*GetCandidateSearchRequest)(nil),       // 47: hawkr.procurement.v1alpha1.GetCandidateSearchRequest
+	(*GetCandidateSearchResponse)(nil),      // 48: hawkr.procurement.v1alpha1.GetCandidateSearchResponse
+	(*ToggleSelectionRequest)(nil),          // 49: hawkr.procurement.v1alpha1.ToggleSelectionRequest
+	(*ToggleSelectionResponse)(nil),         // 50: hawkr.procurement.v1alpha1.ToggleSelectionResponse
+	(*SubmitAnswerRequest)(nil),             // 51: hawkr.procurement.v1alpha1.SubmitAnswerRequest
+	(*SubmitAnswerResponse)(nil),            // 52: hawkr.procurement.v1alpha1.SubmitAnswerResponse
+	(*RewindRequest)(nil),                   // 53: hawkr.procurement.v1alpha1.RewindRequest
+	(*RewindResponse)(nil),                  // 54: hawkr.procurement.v1alpha1.RewindResponse
+	(*BuyerRequestedRange)(nil),             // 55: hawkr.procurement.v1alpha1.BuyerRequestedRange
+	(*QuoteTotalRange)(nil),                 // 56: hawkr.procurement.v1alpha1.QuoteTotalRange
+	(*PreviewRfqPriceRequest)(nil),          // 57: hawkr.procurement.v1alpha1.PreviewRfqPriceRequest
+	(*PreviewRfqPriceResponse)(nil),         // 58: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse
+	(*SellerFacingRequestedRange)(nil),      // 59: hawkr.procurement.v1alpha1.SellerFacingRequestedRange
+	(*SellerFacingRfq)(nil),                 // 60: hawkr.procurement.v1alpha1.SellerFacingRfq
+	(*PreviewRfqPublicationRequest)(nil),    // 61: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest
+	(*PreviewRfqPublicationResponse)(nil),   // 62: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse
+	(*ExecuteRfqPublicationRequest)(nil),    // 63: hawkr.procurement.v1alpha1.ExecuteRfqPublicationRequest
+	(*ExecuteRfqPublicationResponse)(nil),   // 64: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse
+	(*ListConversationsRequest)(nil),        // 65: hawkr.procurement.v1alpha1.ListConversationsRequest
+	(*ListConversationsResponse)(nil),       // 66: hawkr.procurement.v1alpha1.ListConversationsResponse
+	(*GetConversationMessagesRequest)(nil),  // 67: hawkr.procurement.v1alpha1.GetConversationMessagesRequest
+	(*GetConversationMessagesResponse)(nil), // 68: hawkr.procurement.v1alpha1.GetConversationMessagesResponse
+	(*GetRuntimeSnapshotRequest)(nil),       // 69: hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest
+	(*GetRuntimeSnapshotResponse)(nil),      // 70: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse
+	(*RenameConversationRequest)(nil),       // 71: hawkr.procurement.v1alpha1.RenameConversationRequest
+	(*RenameConversationResponse)(nil),      // 72: hawkr.procurement.v1alpha1.RenameConversationResponse
+	(*DeleteConversationRequest)(nil),       // 73: hawkr.procurement.v1alpha1.DeleteConversationRequest
+	(*DeleteConversationResponse)(nil),      // 74: hawkr.procurement.v1alpha1.DeleteConversationResponse
+	(*SellerQuote)(nil),                     // 75: hawkr.procurement.v1alpha1.SellerQuote
+	(*BuyerFacingSellerResponse)(nil),       // 76: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
+	(*ListSellerResponsesRequest)(nil),      // 77: hawkr.procurement.v1alpha1.ListSellerResponsesRequest
+	(*ListSellerResponsesResponse)(nil),     // 78: hawkr.procurement.v1alpha1.ListSellerResponsesResponse
+	(*PutShortlistEntryRequest)(nil),        // 79: hawkr.procurement.v1alpha1.PutShortlistEntryRequest
+	(*PutShortlistEntryResponse)(nil),       // 80: hawkr.procurement.v1alpha1.PutShortlistEntryResponse
+	(*DeleteShortlistEntryRequest)(nil),     // 81: hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
+	(*DeleteShortlistEntryResponse)(nil),    // 82: hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
+	(*PreviewQuoteCheckoutRequest)(nil),     // 83: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest
+	(*PreviewQuoteCheckoutResponse)(nil),    // 84: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse
+	(*AcceptSellerQuoteRequest)(nil),        // 85: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
+	(*AcceptSellerQuoteResponse)(nil),       // 86: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
+	(*WatchRunRequest)(nil),                 // 87: hawkr.procurement.v1alpha1.WatchRunRequest
+	(*WatchRunResponse)(nil),                // 88: hawkr.procurement.v1alpha1.WatchRunResponse
+	(*RunAccepted)(nil),                     // 89: hawkr.procurement.v1alpha1.RunAccepted
+	(*TextDelta)(nil),                       // 90: hawkr.procurement.v1alpha1.TextDelta
+	(*StepEvent)(nil),                       // 91: hawkr.procurement.v1alpha1.StepEvent
+	(*Activity)(nil),                        // 92: hawkr.procurement.v1alpha1.Activity
+	(*MessageEvent)(nil),                    // 93: hawkr.procurement.v1alpha1.MessageEvent
+	(*ToolResult)(nil),                      // 94: hawkr.procurement.v1alpha1.ToolResult
+	(*RunFinished)(nil),                     // 95: hawkr.procurement.v1alpha1.RunFinished
+	(*CancelRunRequest)(nil),                // 96: hawkr.procurement.v1alpha1.CancelRunRequest
+	(*CancelRunResponse)(nil),               // 97: hawkr.procurement.v1alpha1.CancelRunResponse
+	(*ClarificationResponse)(nil),           // 98: hawkr.procurement.v1alpha1.ClarificationResponse
+	(*ResumeRunRequest)(nil),                // 99: hawkr.procurement.v1alpha1.ResumeRunRequest
+	(*ResumeRunResponse)(nil),               // 100: hawkr.procurement.v1alpha1.ResumeRunResponse
+	(*SellerPublicationSummary)(nil),        // 101: hawkr.procurement.v1alpha1.SellerPublicationSummary
+	(*SellerResponseVersion)(nil),           // 102: hawkr.procurement.v1alpha1.SellerResponseVersion
+	(*SellerResponseClosure)(nil),           // 103: hawkr.procurement.v1alpha1.SellerResponseClosure
+	(*SellerAcceptance)(nil),                // 104: hawkr.procurement.v1alpha1.SellerAcceptance
+	(*SellerPublicationListItem)(nil),       // 105: hawkr.procurement.v1alpha1.SellerPublicationListItem
+	(*ListSellerPublicationsRequest)(nil),   // 106: hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
+	(*ListSellerPublicationsResponse)(nil),  // 107: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
+	(*GetSellerPublicationRequest)(nil),     // 108: hawkr.procurement.v1alpha1.GetSellerPublicationRequest
+	(*GetSellerPublicationResponse)(nil),    // 109: hawkr.procurement.v1alpha1.GetSellerPublicationResponse
+	(*SubmitSellerResponseRequest)(nil),     // 110: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
+	(*SubmitSellerResponseResponse)(nil),    // 111: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
+	(*WithdrawSellerResponseRequest)(nil),   // 112: hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
+	(*WithdrawSellerResponseResponse)(nil),  // 113: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
+	(*DeclineRfqPublicationRequest)(nil),    // 114: hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
+	(*DeclineRfqPublicationResponse)(nil),   // 115: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
+	nil,                                     // 116: hawkr.procurement.v1alpha1.Step.SafeArgsEntry
+	(v1alpha1.Unit)(0),                      // 117: hawkr.common.v1alpha1.Unit
+	(*money.Money)(nil),                     // 118: google.type.Money
+	(*date.Date)(nil),                       // 119: google.type.Date
+	(*v1alpha1.Image)(nil),                  // 120: hawkr.common.v1alpha1.Image
+	(*timestamppb.Timestamp)(nil),           // 121: google.protobuf.Timestamp
+	(*v1alpha1.StoreCard)(nil),              // 122: hawkr.common.v1alpha1.StoreCard
+	(*v1alpha1.PostalAddress)(nil),          // 123: hawkr.common.v1alpha1.PostalAddress
 }
 var file_hawkr_procurement_v1alpha1_procurement_proto_depIdxs = []int32{
 	0,   // 0: hawkr.procurement.v1alpha1.ClarifyQuestion.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	18,  // 1: hawkr.procurement.v1alpha1.ClarifyQuestion.options:type_name -> hawkr.procurement.v1alpha1.QuestionOption
-	18,  // 2: hawkr.procurement.v1alpha1.ClarifyQuestion.unit_options:type_name -> hawkr.procurement.v1alpha1.QuestionOption
+	17,  // 1: hawkr.procurement.v1alpha1.ClarifyQuestion.options:type_name -> hawkr.procurement.v1alpha1.QuestionOption
+	17,  // 2: hawkr.procurement.v1alpha1.ClarifyQuestion.unit_options:type_name -> hawkr.procurement.v1alpha1.QuestionOption
 	6,   // 3: hawkr.procurement.v1alpha1.Step.status:type_name -> hawkr.procurement.v1alpha1.StepStatus
-	119, // 4: hawkr.procurement.v1alpha1.Step.safe_args:type_name -> hawkr.procurement.v1alpha1.Step.SafeArgsEntry
+	116, // 4: hawkr.procurement.v1alpha1.Step.safe_args:type_name -> hawkr.procurement.v1alpha1.Step.SafeArgsEntry
 	0,   // 5: hawkr.procurement.v1alpha1.RecordedField.key:type_name -> hawkr.procurement.v1alpha1.SlotKey
 	0,   // 6: hawkr.procurement.v1alpha1.RejectedField.key:type_name -> hawkr.procurement.v1alpha1.SlotKey
 	1,   // 7: hawkr.procurement.v1alpha1.RejectedField.reason:type_name -> hawkr.procurement.v1alpha1.RejectionReason
 	8,   // 8: hawkr.procurement.v1alpha1.ItemResolution.kind:type_name -> hawkr.procurement.v1alpha1.ItemResolutionKind
-	120, // 9: hawkr.procurement.v1alpha1.Slots.unit:type_name -> hawkr.common.v1alpha1.Unit
-	121, // 10: hawkr.procurement.v1alpha1.Slots.budget_per_unit:type_name -> google.type.Money
-	24,  // 11: hawkr.procurement.v1alpha1.Slots.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	122, // 12: hawkr.procurement.v1alpha1.Slots.delivery_date:type_name -> google.type.Date
-	23,  // 13: hawkr.procurement.v1alpha1.Slots.item_resolution:type_name -> hawkr.procurement.v1alpha1.ItemResolution
-	26,  // 14: hawkr.procurement.v1alpha1.Slots.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImage
-	123, // 15: hawkr.procurement.v1alpha1.ReferenceImage.image:type_name -> hawkr.common.v1alpha1.Image
-	27,  // 16: hawkr.procurement.v1alpha1.ReferenceImageList.images:type_name -> hawkr.procurement.v1alpha1.ReferenceImageInput
+	117, // 9: hawkr.procurement.v1alpha1.Slots.unit:type_name -> hawkr.common.v1alpha1.Unit
+	118, // 10: hawkr.procurement.v1alpha1.Slots.budget_per_unit:type_name -> google.type.Money
+	23,  // 11: hawkr.procurement.v1alpha1.Slots.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	119, // 12: hawkr.procurement.v1alpha1.Slots.delivery_date:type_name -> google.type.Date
+	22,  // 13: hawkr.procurement.v1alpha1.Slots.item_resolution:type_name -> hawkr.procurement.v1alpha1.ItemResolution
+	25,  // 14: hawkr.procurement.v1alpha1.Slots.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImage
+	120, // 15: hawkr.procurement.v1alpha1.ReferenceImage.image:type_name -> hawkr.common.v1alpha1.Image
+	26,  // 16: hawkr.procurement.v1alpha1.ReferenceImageList.images:type_name -> hawkr.procurement.v1alpha1.ReferenceImageInput
 	10,  // 17: hawkr.procurement.v1alpha1.Block.kind:type_name -> hawkr.procurement.v1alpha1.BlockKind
 	7,   // 18: hawkr.procurement.v1alpha1.Interrupt.kind:type_name -> hawkr.procurement.v1alpha1.InterruptKind
-	124, // 19: hawkr.procurement.v1alpha1.QuotaSnapshot.reset_time:type_name -> google.protobuf.Timestamp
-	25,  // 20: hawkr.procurement.v1alpha1.TurnResult.slots:type_name -> hawkr.procurement.v1alpha1.Slots
-	22,  // 21: hawkr.procurement.v1alpha1.TurnResult.rejected:type_name -> hawkr.procurement.v1alpha1.RejectedField
+	121, // 19: hawkr.procurement.v1alpha1.QuotaSnapshot.reset_time:type_name -> google.protobuf.Timestamp
+	24,  // 20: hawkr.procurement.v1alpha1.TurnResult.slots:type_name -> hawkr.procurement.v1alpha1.Slots
+	21,  // 21: hawkr.procurement.v1alpha1.TurnResult.rejected:type_name -> hawkr.procurement.v1alpha1.RejectedField
 	0,   // 22: hawkr.procurement.v1alpha1.TurnResult.missing_required:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	21,  // 23: hawkr.procurement.v1alpha1.TurnResult.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
-	20,  // 24: hawkr.procurement.v1alpha1.TurnResult.steps:type_name -> hawkr.procurement.v1alpha1.Step
-	19,  // 25: hawkr.procurement.v1alpha1.TurnResult.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
-	29,  // 26: hawkr.procurement.v1alpha1.TurnResult.blocks:type_name -> hawkr.procurement.v1alpha1.Block
-	30,  // 27: hawkr.procurement.v1alpha1.TurnResult.evidence_refs:type_name -> hawkr.procurement.v1alpha1.EvidenceRef
-	124, // 28: hawkr.procurement.v1alpha1.TurnResult.create_time:type_name -> google.protobuf.Timestamp
-	31,  // 29: hawkr.procurement.v1alpha1.TurnResult.interrupt:type_name -> hawkr.procurement.v1alpha1.Interrupt
-	32,  // 30: hawkr.procurement.v1alpha1.TurnResult.quota:type_name -> hawkr.procurement.v1alpha1.QuotaSnapshot
+	20,  // 23: hawkr.procurement.v1alpha1.TurnResult.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
+	19,  // 24: hawkr.procurement.v1alpha1.TurnResult.steps:type_name -> hawkr.procurement.v1alpha1.Step
+	18,  // 25: hawkr.procurement.v1alpha1.TurnResult.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
+	28,  // 26: hawkr.procurement.v1alpha1.TurnResult.blocks:type_name -> hawkr.procurement.v1alpha1.Block
+	29,  // 27: hawkr.procurement.v1alpha1.TurnResult.evidence_refs:type_name -> hawkr.procurement.v1alpha1.EvidenceRef
+	121, // 28: hawkr.procurement.v1alpha1.TurnResult.create_time:type_name -> google.protobuf.Timestamp
+	30,  // 29: hawkr.procurement.v1alpha1.TurnResult.interrupt:type_name -> hawkr.procurement.v1alpha1.Interrupt
+	31,  // 30: hawkr.procurement.v1alpha1.TurnResult.quota:type_name -> hawkr.procurement.v1alpha1.QuotaSnapshot
 	3,   // 31: hawkr.procurement.v1alpha1.RunSummary.run_type:type_name -> hawkr.procurement.v1alpha1.RunType
 	4,   // 32: hawkr.procurement.v1alpha1.RunSummary.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
 	7,   // 33: hawkr.procurement.v1alpha1.OpenConfirmation.kind:type_name -> hawkr.procurement.v1alpha1.InterruptKind
-	19,  // 34: hawkr.procurement.v1alpha1.OpenConfirmation.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
-	124, // 35: hawkr.procurement.v1alpha1.PublishedRfq.publish_time:type_name -> google.protobuf.Timestamp
+	18,  // 34: hawkr.procurement.v1alpha1.OpenConfirmation.question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
+	121, // 35: hawkr.procurement.v1alpha1.PublishedRfq.publish_time:type_name -> google.protobuf.Timestamp
 	9,   // 36: hawkr.procurement.v1alpha1.ConversationMessage.role:type_name -> hawkr.procurement.v1alpha1.ConversationRole
-	20,  // 37: hawkr.procurement.v1alpha1.ConversationMessage.steps:type_name -> hawkr.procurement.v1alpha1.Step
-	21,  // 38: hawkr.procurement.v1alpha1.ConversationMessage.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
-	124, // 39: hawkr.procurement.v1alpha1.ConversationMessage.create_time:type_name -> google.protobuf.Timestamp
-	124, // 40: hawkr.procurement.v1alpha1.ConversationSummary.update_time:type_name -> google.protobuf.Timestamp
+	19,  // 37: hawkr.procurement.v1alpha1.ConversationMessage.steps:type_name -> hawkr.procurement.v1alpha1.Step
+	20,  // 38: hawkr.procurement.v1alpha1.ConversationMessage.recorded_this_turn:type_name -> hawkr.procurement.v1alpha1.RecordedField
+	121, // 39: hawkr.procurement.v1alpha1.ConversationMessage.create_time:type_name -> google.protobuf.Timestamp
+	121, // 40: hawkr.procurement.v1alpha1.ConversationSummary.update_time:type_name -> google.protobuf.Timestamp
 	2,   // 41: hawkr.procurement.v1alpha1.GetSnapshotResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
-	25,  // 42: hawkr.procurement.v1alpha1.GetSnapshotResponse.slots:type_name -> hawkr.procurement.v1alpha1.Slots
+	24,  // 42: hawkr.procurement.v1alpha1.GetSnapshotResponse.slots:type_name -> hawkr.procurement.v1alpha1.Slots
 	0,   // 43: hawkr.procurement.v1alpha1.GetSnapshotResponse.missing_required:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	34,  // 44: hawkr.procurement.v1alpha1.GetSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
-	35,  // 45: hawkr.procurement.v1alpha1.GetSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
-	36,  // 46: hawkr.procurement.v1alpha1.GetSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
-	19,  // 47: hawkr.procurement.v1alpha1.GetSnapshotResponse.pending_question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
+	33,  // 44: hawkr.procurement.v1alpha1.GetSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
+	34,  // 45: hawkr.procurement.v1alpha1.GetSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
+	35,  // 46: hawkr.procurement.v1alpha1.GetSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
+	18,  // 47: hawkr.procurement.v1alpha1.GetSnapshotResponse.pending_question:type_name -> hawkr.procurement.v1alpha1.ClarifyQuestion
 	0,   // 48: hawkr.procurement.v1alpha1.MatchedFact.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
 	0,   // 49: hawkr.procurement.v1alpha1.UnverifiableFact.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	43,  // 50: hawkr.procurement.v1alpha1.Candidate.matched_facts:type_name -> hawkr.procurement.v1alpha1.MatchedFact
-	44,  // 51: hawkr.procurement.v1alpha1.Candidate.unverifiable_facts:type_name -> hawkr.procurement.v1alpha1.UnverifiableFact
-	124, // 52: hawkr.procurement.v1alpha1.Candidate.facts_time:type_name -> google.protobuf.Timestamp
-	125, // 53: hawkr.procurement.v1alpha1.Candidate.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	42,  // 50: hawkr.procurement.v1alpha1.Candidate.matched_facts:type_name -> hawkr.procurement.v1alpha1.MatchedFact
+	43,  // 51: hawkr.procurement.v1alpha1.Candidate.unverifiable_facts:type_name -> hawkr.procurement.v1alpha1.UnverifiableFact
+	121, // 52: hawkr.procurement.v1alpha1.Candidate.facts_time:type_name -> google.protobuf.Timestamp
+	122, // 53: hawkr.procurement.v1alpha1.Candidate.store:type_name -> hawkr.common.v1alpha1.StoreCard
 	4,   // 54: hawkr.procurement.v1alpha1.StartCandidateSearchResponse.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
 	4,   // 55: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
 	5,   // 56: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
-	45,  // 57: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.candidates:type_name -> hawkr.procurement.v1alpha1.Candidate
+	44,  // 57: hawkr.procurement.v1alpha1.GetCandidateSearchResponse.candidates:type_name -> hawkr.procurement.v1alpha1.Candidate
 	0,   // 58: hawkr.procurement.v1alpha1.SubmitAnswerRequest.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	24,  // 59: hawkr.procurement.v1alpha1.SubmitAnswerRequest.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	28,  // 60: hawkr.procurement.v1alpha1.SubmitAnswerRequest.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImageList
-	33,  // 61: hawkr.procurement.v1alpha1.SubmitAnswerResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
+	23,  // 59: hawkr.procurement.v1alpha1.SubmitAnswerRequest.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	27,  // 60: hawkr.procurement.v1alpha1.SubmitAnswerRequest.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImageList
+	32,  // 61: hawkr.procurement.v1alpha1.SubmitAnswerResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
 	0,   // 62: hawkr.procurement.v1alpha1.RewindRequest.slot_key:type_name -> hawkr.procurement.v1alpha1.SlotKey
-	33,  // 63: hawkr.procurement.v1alpha1.RewindResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
-	121, // 64: hawkr.procurement.v1alpha1.QuoteTotalRange.lower_bound_amount:type_name -> google.type.Money
-	121, // 65: hawkr.procurement.v1alpha1.QuoteTotalRange.upper_bound_amount:type_name -> google.type.Money
-	120, // 66: hawkr.procurement.v1alpha1.QuoteTotalRange.quantity_unit:type_name -> hawkr.common.v1alpha1.Unit
-	56,  // 67: hawkr.procurement.v1alpha1.PreviewRfqPriceRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
-	56,  // 68: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
-	57,  // 69: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.quote_total_range:type_name -> hawkr.procurement.v1alpha1.QuoteTotalRange
-	121, // 70: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.lower_bound_amount:type_name -> google.type.Money
-	121, // 71: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.upper_bound_amount:type_name -> google.type.Money
-	120, // 72: hawkr.procurement.v1alpha1.SellerFacingRfq.unit:type_name -> hawkr.common.v1alpha1.Unit
-	24,  // 73: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	122, // 74: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_date:type_name -> google.type.Date
-	122, // 75: hawkr.procurement.v1alpha1.SellerFacingRfq.response_deadline:type_name -> google.type.Date
-	60,  // 76: hawkr.procurement.v1alpha1.SellerFacingRfq.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.SellerFacingRequestedRange
-	26,  // 77: hawkr.procurement.v1alpha1.SellerFacingRfq.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImage
-	56,  // 78: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
-	122, // 79: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.response_deadline:type_name -> google.type.Date
-	61,  // 80: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
-	124, // 81: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.expire_time:type_name -> google.protobuf.Timestamp
+	32,  // 63: hawkr.procurement.v1alpha1.RewindResponse.result:type_name -> hawkr.procurement.v1alpha1.TurnResult
+	118, // 64: hawkr.procurement.v1alpha1.QuoteTotalRange.lower_bound_amount:type_name -> google.type.Money
+	118, // 65: hawkr.procurement.v1alpha1.QuoteTotalRange.upper_bound_amount:type_name -> google.type.Money
+	117, // 66: hawkr.procurement.v1alpha1.QuoteTotalRange.quantity_unit:type_name -> hawkr.common.v1alpha1.Unit
+	55,  // 67: hawkr.procurement.v1alpha1.PreviewRfqPriceRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
+	55,  // 68: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
+	56,  // 69: hawkr.procurement.v1alpha1.PreviewRfqPriceResponse.quote_total_range:type_name -> hawkr.procurement.v1alpha1.QuoteTotalRange
+	118, // 70: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.lower_bound_amount:type_name -> google.type.Money
+	118, // 71: hawkr.procurement.v1alpha1.SellerFacingRequestedRange.upper_bound_amount:type_name -> google.type.Money
+	117, // 72: hawkr.procurement.v1alpha1.SellerFacingRfq.unit:type_name -> hawkr.common.v1alpha1.Unit
+	23,  // 73: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	119, // 74: hawkr.procurement.v1alpha1.SellerFacingRfq.delivery_date:type_name -> google.type.Date
+	119, // 75: hawkr.procurement.v1alpha1.SellerFacingRfq.response_deadline:type_name -> google.type.Date
+	59,  // 76: hawkr.procurement.v1alpha1.SellerFacingRfq.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.SellerFacingRequestedRange
+	25,  // 77: hawkr.procurement.v1alpha1.SellerFacingRfq.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImage
+	55,  // 78: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.buyer_requested_range:type_name -> hawkr.procurement.v1alpha1.BuyerRequestedRange
+	119, // 79: hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest.response_deadline:type_name -> google.type.Date
+	60,  // 80: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
+	121, // 81: hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse.expire_time:type_name -> google.protobuf.Timestamp
 	11,  // 82: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.state:type_name -> hawkr.procurement.v1alpha1.PublicationState
-	124, // 83: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.publish_time:type_name -> google.protobuf.Timestamp
-	38,  // 84: hawkr.procurement.v1alpha1.ListConversationsResponse.conversations:type_name -> hawkr.procurement.v1alpha1.ConversationSummary
+	121, // 83: hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse.publish_time:type_name -> google.protobuf.Timestamp
+	37,  // 84: hawkr.procurement.v1alpha1.ListConversationsResponse.conversations:type_name -> hawkr.procurement.v1alpha1.ConversationSummary
 	2,   // 85: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
-	37,  // 86: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
+	36,  // 86: hawkr.procurement.v1alpha1.GetConversationMessagesResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
 	2,   // 87: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.status:type_name -> hawkr.procurement.v1alpha1.RequestStatus
-	37,  // 88: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
-	34,  // 89: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
-	35,  // 90: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
-	36,  // 91: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
+	36,  // 88: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.messages:type_name -> hawkr.procurement.v1alpha1.ConversationMessage
+	33,  // 89: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.runs:type_name -> hawkr.procurement.v1alpha1.RunSummary
+	34,  // 90: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.open_confirmation:type_name -> hawkr.procurement.v1alpha1.OpenConfirmation
+	35,  // 91: hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse.published_rfq:type_name -> hawkr.procurement.v1alpha1.PublishedRfq
 	12,  // 92: hawkr.procurement.v1alpha1.SellerQuote.response_type:type_name -> hawkr.procurement.v1alpha1.SellerResponseType
-	121, // 93: hawkr.procurement.v1alpha1.SellerQuote.goods_amount:type_name -> google.type.Money
-	121, // 94: hawkr.procurement.v1alpha1.SellerQuote.shipping_amount:type_name -> google.type.Money
-	121, // 95: hawkr.procurement.v1alpha1.SellerQuote.tax_amount:type_name -> google.type.Money
-	13,  // 96: hawkr.procurement.v1alpha1.SellerQuote.tax_inclusion_basis:type_name -> hawkr.procurement.v1alpha1.TaxInclusionBasis
-	121, // 97: hawkr.procurement.v1alpha1.SellerQuote.total_amount:type_name -> google.type.Money
-	124, // 98: hawkr.procurement.v1alpha1.SellerQuote.promised_delivery_time:type_name -> google.protobuf.Timestamp
-	124, // 99: hawkr.procurement.v1alpha1.SellerQuote.valid_until_time:type_name -> google.protobuf.Timestamp
-	14,  // 100: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
-	124, // 101: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.submit_time:type_name -> google.protobuf.Timestamp
-	125, // 102: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	76,  // 103: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	16,  // 104: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
-	120, // 105: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.unit:type_name -> hawkr.common.v1alpha1.Unit
-	77,  // 106: hawkr.procurement.v1alpha1.ListSellerResponsesResponse.seller_responses:type_name -> hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
-	125, // 107: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
-	120, // 108: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.unit:type_name -> hawkr.common.v1alpha1.Unit
-	121, // 109: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.goods_amount:type_name -> google.type.Money
-	121, // 110: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.shipping_amount:type_name -> google.type.Money
-	121, // 111: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.tax_amount:type_name -> google.type.Money
-	121, // 112: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.total_amount:type_name -> google.type.Money
-	124, // 113: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.valid_until_time:type_name -> google.protobuf.Timestamp
-	24,  // 114: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
-	16,  // 115: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
-	26,  // 116: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImage
-	126, // 117: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
-	121, // 118: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accepted_deal_price:type_name -> google.type.Money
-	124, // 119: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accept_time:type_name -> google.protobuf.Timestamp
-	124, // 120: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.payment_deadline:type_name -> google.protobuf.Timestamp
-	124, // 121: hawkr.procurement.v1alpha1.WatchRunResponse.event_time:type_name -> google.protobuf.Timestamp
-	90,  // 122: hawkr.procurement.v1alpha1.WatchRunResponse.run_accepted:type_name -> hawkr.procurement.v1alpha1.RunAccepted
-	91,  // 123: hawkr.procurement.v1alpha1.WatchRunResponse.text:type_name -> hawkr.procurement.v1alpha1.TextDelta
-	92,  // 124: hawkr.procurement.v1alpha1.WatchRunResponse.step:type_name -> hawkr.procurement.v1alpha1.StepEvent
-	93,  // 125: hawkr.procurement.v1alpha1.WatchRunResponse.activity:type_name -> hawkr.procurement.v1alpha1.Activity
-	94,  // 126: hawkr.procurement.v1alpha1.WatchRunResponse.message:type_name -> hawkr.procurement.v1alpha1.MessageEvent
-	95,  // 127: hawkr.procurement.v1alpha1.WatchRunResponse.tool_result:type_name -> hawkr.procurement.v1alpha1.ToolResult
-	33,  // 128: hawkr.procurement.v1alpha1.WatchRunResponse.turn_result:type_name -> hawkr.procurement.v1alpha1.TurnResult
-	96,  // 129: hawkr.procurement.v1alpha1.WatchRunResponse.finished:type_name -> hawkr.procurement.v1alpha1.RunFinished
-	20,  // 130: hawkr.procurement.v1alpha1.StepEvent.step:type_name -> hawkr.procurement.v1alpha1.Step
-	6,   // 131: hawkr.procurement.v1alpha1.Activity.status:type_name -> hawkr.procurement.v1alpha1.StepStatus
-	4,   // 132: hawkr.procurement.v1alpha1.RunFinished.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	5,   // 133: hawkr.procurement.v1alpha1.RunFinished.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
-	4,   // 134: hawkr.procurement.v1alpha1.CancelRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	17,  // 135: hawkr.procurement.v1alpha1.CancelRunResponse.cancel_disposition:type_name -> hawkr.procurement.v1alpha1.CancelDisposition
-	99,  // 136: hawkr.procurement.v1alpha1.ResumeRunRequest.clarification:type_name -> hawkr.procurement.v1alpha1.ClarificationResponse
-	4,   // 137: hawkr.procurement.v1alpha1.ResumeRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
-	124, // 138: hawkr.procurement.v1alpha1.SellerPublicationSummary.publish_time:type_name -> google.protobuf.Timestamp
-	124, // 139: hawkr.procurement.v1alpha1.SellerResponseDraft.update_time:type_name -> google.protobuf.Timestamp
-	76,  // 140: hawkr.procurement.v1alpha1.SellerResponseDraft.draft:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	14,  // 141: hawkr.procurement.v1alpha1.SellerResponseVersion.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
-	124, // 142: hawkr.procurement.v1alpha1.SellerResponseVersion.submit_time:type_name -> google.protobuf.Timestamp
-	76,  // 143: hawkr.procurement.v1alpha1.SellerResponseVersion.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	124, // 144: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_time:type_name -> google.protobuf.Timestamp
-	15,  // 145: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
-	102, // 146: hawkr.procurement.v1alpha1.SellerPublicationListItem.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
-	61,  // 147: hawkr.procurement.v1alpha1.SellerPublicationListItem.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
-	14,  // 148: hawkr.procurement.v1alpha1.SellerPublicationListItem.latest_response_status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
-	15,  // 149: hawkr.procurement.v1alpha1.SellerPublicationListItem.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
-	106, // 150: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse.publications:type_name -> hawkr.procurement.v1alpha1.SellerPublicationListItem
-	102, // 151: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
-	103, // 152: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.draft:type_name -> hawkr.procurement.v1alpha1.SellerResponseDraft
-	104, // 153: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.latest_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
-	61,  // 154: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
-	15,  // 155: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
-	76,  // 156: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest.draft:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	103, // 157: hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse.draft:type_name -> hawkr.procurement.v1alpha1.SellerResponseDraft
-	76,  // 158: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
-	104, // 159: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse.seller_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
-	105, // 160: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
-	105, // 161: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
-	39,  // 162: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:input_type -> hawkr.procurement.v1alpha1.SubmitTurnRequest
-	41,  // 163: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:input_type -> hawkr.procurement.v1alpha1.GetSnapshotRequest
-	46,  // 164: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:input_type -> hawkr.procurement.v1alpha1.StartCandidateSearchRequest
-	48,  // 165: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:input_type -> hawkr.procurement.v1alpha1.GetCandidateSearchRequest
-	50,  // 166: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:input_type -> hawkr.procurement.v1alpha1.ToggleSelectionRequest
-	52,  // 167: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:input_type -> hawkr.procurement.v1alpha1.SubmitAnswerRequest
-	54,  // 168: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:input_type -> hawkr.procurement.v1alpha1.RewindRequest
-	58,  // 169: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceRequest
-	62,  // 170: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest
-	64,  // 171: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:input_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationRequest
-	66,  // 172: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:input_type -> hawkr.procurement.v1alpha1.ListConversationsRequest
-	68,  // 173: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:input_type -> hawkr.procurement.v1alpha1.GetConversationMessagesRequest
-	70,  // 174: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:input_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest
-	78,  // 175: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:input_type -> hawkr.procurement.v1alpha1.ListSellerResponsesRequest
-	80,  // 176: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:input_type -> hawkr.procurement.v1alpha1.PutShortlistEntryRequest
-	82,  // 177: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:input_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
-	84,  // 178: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout:input_type -> hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest
-	86,  // 179: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:input_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
-	72,  // 180: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:input_type -> hawkr.procurement.v1alpha1.RenameConversationRequest
-	74,  // 181: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:input_type -> hawkr.procurement.v1alpha1.DeleteConversationRequest
-	88,  // 182: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:input_type -> hawkr.procurement.v1alpha1.WatchRunRequest
-	97,  // 183: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:input_type -> hawkr.procurement.v1alpha1.CancelRunRequest
-	100, // 184: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:input_type -> hawkr.procurement.v1alpha1.ResumeRunRequest
-	107, // 185: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:input_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
-	109, // 186: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:input_type -> hawkr.procurement.v1alpha1.GetSellerPublicationRequest
-	111, // 187: hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft:input_type -> hawkr.procurement.v1alpha1.UpsertSellerResponseDraftRequest
-	113, // 188: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:input_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
-	115, // 189: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:input_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
-	117, // 190: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:input_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
-	40,  // 191: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:output_type -> hawkr.procurement.v1alpha1.SubmitTurnResponse
-	42,  // 192: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:output_type -> hawkr.procurement.v1alpha1.GetSnapshotResponse
-	47,  // 193: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:output_type -> hawkr.procurement.v1alpha1.StartCandidateSearchResponse
-	49,  // 194: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:output_type -> hawkr.procurement.v1alpha1.GetCandidateSearchResponse
-	51,  // 195: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:output_type -> hawkr.procurement.v1alpha1.ToggleSelectionResponse
-	53,  // 196: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:output_type -> hawkr.procurement.v1alpha1.SubmitAnswerResponse
-	55,  // 197: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:output_type -> hawkr.procurement.v1alpha1.RewindResponse
-	59,  // 198: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceResponse
-	63,  // 199: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse
-	65,  // 200: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:output_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse
-	67,  // 201: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:output_type -> hawkr.procurement.v1alpha1.ListConversationsResponse
-	69,  // 202: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:output_type -> hawkr.procurement.v1alpha1.GetConversationMessagesResponse
-	71,  // 203: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:output_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse
-	79,  // 204: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:output_type -> hawkr.procurement.v1alpha1.ListSellerResponsesResponse
-	81,  // 205: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:output_type -> hawkr.procurement.v1alpha1.PutShortlistEntryResponse
-	83,  // 206: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:output_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
-	85,  // 207: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout:output_type -> hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse
-	87,  // 208: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:output_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
-	73,  // 209: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:output_type -> hawkr.procurement.v1alpha1.RenameConversationResponse
-	75,  // 210: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:output_type -> hawkr.procurement.v1alpha1.DeleteConversationResponse
-	89,  // 211: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:output_type -> hawkr.procurement.v1alpha1.WatchRunResponse
-	98,  // 212: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:output_type -> hawkr.procurement.v1alpha1.CancelRunResponse
-	101, // 213: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:output_type -> hawkr.procurement.v1alpha1.ResumeRunResponse
-	108, // 214: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:output_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
-	110, // 215: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:output_type -> hawkr.procurement.v1alpha1.GetSellerPublicationResponse
-	112, // 216: hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft:output_type -> hawkr.procurement.v1alpha1.UpsertSellerResponseDraftResponse
-	114, // 217: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:output_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
-	116, // 218: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:output_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
-	118, // 219: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:output_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
-	191, // [191:220] is the sub-list for method output_type
-	162, // [162:191] is the sub-list for method input_type
-	162, // [162:162] is the sub-list for extension type_name
-	162, // [162:162] is the sub-list for extension extendee
-	0,   // [0:162] is the sub-list for field type_name
+	118, // 93: hawkr.procurement.v1alpha1.SellerQuote.goods_amount:type_name -> google.type.Money
+	118, // 94: hawkr.procurement.v1alpha1.SellerQuote.shipping_amount:type_name -> google.type.Money
+	118, // 95: hawkr.procurement.v1alpha1.SellerQuote.total_amount:type_name -> google.type.Money
+	119, // 96: hawkr.procurement.v1alpha1.SellerQuote.promised_delivery_date:type_name -> google.type.Date
+	121, // 97: hawkr.procurement.v1alpha1.SellerQuote.valid_until_time:type_name -> google.protobuf.Timestamp
+	13,  // 98: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
+	121, // 99: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.submit_time:type_name -> google.protobuf.Timestamp
+	122, // 100: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	75,  // 101: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	15,  // 102: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
+	117, // 103: hawkr.procurement.v1alpha1.BuyerFacingSellerResponse.unit:type_name -> hawkr.common.v1alpha1.Unit
+	76,  // 104: hawkr.procurement.v1alpha1.ListSellerResponsesResponse.seller_responses:type_name -> hawkr.procurement.v1alpha1.BuyerFacingSellerResponse
+	122, // 105: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.store:type_name -> hawkr.common.v1alpha1.StoreCard
+	117, // 106: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.unit:type_name -> hawkr.common.v1alpha1.Unit
+	118, // 107: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.goods_amount:type_name -> google.type.Money
+	118, // 108: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.shipping_amount:type_name -> google.type.Money
+	118, // 109: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.total_amount:type_name -> google.type.Money
+	121, // 110: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.valid_until_time:type_name -> google.protobuf.Timestamp
+	23,  // 111: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.delivery_area:type_name -> hawkr.procurement.v1alpha1.DeliveryArea
+	15,  // 112: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.acceptability:type_name -> hawkr.procurement.v1alpha1.QuoteAcceptability
+	25,  // 113: hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse.reference_images:type_name -> hawkr.procurement.v1alpha1.ReferenceImage
+	123, // 114: hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest.destination:type_name -> hawkr.common.v1alpha1.PostalAddress
+	118, // 115: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accepted_deal_price:type_name -> google.type.Money
+	121, // 116: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.accept_time:type_name -> google.protobuf.Timestamp
+	121, // 117: hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse.payment_deadline:type_name -> google.protobuf.Timestamp
+	121, // 118: hawkr.procurement.v1alpha1.WatchRunResponse.event_time:type_name -> google.protobuf.Timestamp
+	89,  // 119: hawkr.procurement.v1alpha1.WatchRunResponse.run_accepted:type_name -> hawkr.procurement.v1alpha1.RunAccepted
+	90,  // 120: hawkr.procurement.v1alpha1.WatchRunResponse.text:type_name -> hawkr.procurement.v1alpha1.TextDelta
+	91,  // 121: hawkr.procurement.v1alpha1.WatchRunResponse.step:type_name -> hawkr.procurement.v1alpha1.StepEvent
+	92,  // 122: hawkr.procurement.v1alpha1.WatchRunResponse.activity:type_name -> hawkr.procurement.v1alpha1.Activity
+	93,  // 123: hawkr.procurement.v1alpha1.WatchRunResponse.message:type_name -> hawkr.procurement.v1alpha1.MessageEvent
+	94,  // 124: hawkr.procurement.v1alpha1.WatchRunResponse.tool_result:type_name -> hawkr.procurement.v1alpha1.ToolResult
+	32,  // 125: hawkr.procurement.v1alpha1.WatchRunResponse.turn_result:type_name -> hawkr.procurement.v1alpha1.TurnResult
+	95,  // 126: hawkr.procurement.v1alpha1.WatchRunResponse.finished:type_name -> hawkr.procurement.v1alpha1.RunFinished
+	19,  // 127: hawkr.procurement.v1alpha1.StepEvent.step:type_name -> hawkr.procurement.v1alpha1.Step
+	6,   // 128: hawkr.procurement.v1alpha1.Activity.status:type_name -> hawkr.procurement.v1alpha1.StepStatus
+	4,   // 129: hawkr.procurement.v1alpha1.RunFinished.status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	5,   // 130: hawkr.procurement.v1alpha1.RunFinished.failure_reason:type_name -> hawkr.procurement.v1alpha1.RunFailureReason
+	4,   // 131: hawkr.procurement.v1alpha1.CancelRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	16,  // 132: hawkr.procurement.v1alpha1.CancelRunResponse.cancel_disposition:type_name -> hawkr.procurement.v1alpha1.CancelDisposition
+	98,  // 133: hawkr.procurement.v1alpha1.ResumeRunRequest.clarification:type_name -> hawkr.procurement.v1alpha1.ClarificationResponse
+	4,   // 134: hawkr.procurement.v1alpha1.ResumeRunResponse.run_status:type_name -> hawkr.procurement.v1alpha1.RunStatus
+	121, // 135: hawkr.procurement.v1alpha1.SellerPublicationSummary.publish_time:type_name -> google.protobuf.Timestamp
+	13,  // 136: hawkr.procurement.v1alpha1.SellerResponseVersion.status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
+	121, // 137: hawkr.procurement.v1alpha1.SellerResponseVersion.submit_time:type_name -> google.protobuf.Timestamp
+	75,  // 138: hawkr.procurement.v1alpha1.SellerResponseVersion.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	121, // 139: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_time:type_name -> google.protobuf.Timestamp
+	14,  // 140: hawkr.procurement.v1alpha1.SellerResponseClosure.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
+	101, // 141: hawkr.procurement.v1alpha1.SellerPublicationListItem.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
+	60,  // 142: hawkr.procurement.v1alpha1.SellerPublicationListItem.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
+	13,  // 143: hawkr.procurement.v1alpha1.SellerPublicationListItem.latest_response_status:type_name -> hawkr.procurement.v1alpha1.SellerResponseStatus
+	14,  // 144: hawkr.procurement.v1alpha1.SellerPublicationListItem.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
+	104, // 145: hawkr.procurement.v1alpha1.SellerPublicationListItem.acceptance:type_name -> hawkr.procurement.v1alpha1.SellerAcceptance
+	105, // 146: hawkr.procurement.v1alpha1.ListSellerPublicationsResponse.publications:type_name -> hawkr.procurement.v1alpha1.SellerPublicationListItem
+	101, // 147: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.publication:type_name -> hawkr.procurement.v1alpha1.SellerPublicationSummary
+	102, // 148: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.latest_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
+	60,  // 149: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.seller_facing_payload:type_name -> hawkr.procurement.v1alpha1.SellerFacingRfq
+	14,  // 150: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.write_closed_reason:type_name -> hawkr.procurement.v1alpha1.WriteClosedReason
+	104, // 151: hawkr.procurement.v1alpha1.GetSellerPublicationResponse.acceptance:type_name -> hawkr.procurement.v1alpha1.SellerAcceptance
+	75,  // 152: hawkr.procurement.v1alpha1.SubmitSellerResponseRequest.quote:type_name -> hawkr.procurement.v1alpha1.SellerQuote
+	102, // 153: hawkr.procurement.v1alpha1.SubmitSellerResponseResponse.seller_response:type_name -> hawkr.procurement.v1alpha1.SellerResponseVersion
+	103, // 154: hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
+	103, // 155: hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse.closure:type_name -> hawkr.procurement.v1alpha1.SellerResponseClosure
+	38,  // 156: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:input_type -> hawkr.procurement.v1alpha1.SubmitTurnRequest
+	40,  // 157: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:input_type -> hawkr.procurement.v1alpha1.GetSnapshotRequest
+	45,  // 158: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:input_type -> hawkr.procurement.v1alpha1.StartCandidateSearchRequest
+	47,  // 159: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:input_type -> hawkr.procurement.v1alpha1.GetCandidateSearchRequest
+	49,  // 160: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:input_type -> hawkr.procurement.v1alpha1.ToggleSelectionRequest
+	51,  // 161: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:input_type -> hawkr.procurement.v1alpha1.SubmitAnswerRequest
+	53,  // 162: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:input_type -> hawkr.procurement.v1alpha1.RewindRequest
+	57,  // 163: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceRequest
+	61,  // 164: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:input_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationRequest
+	63,  // 165: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:input_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationRequest
+	65,  // 166: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:input_type -> hawkr.procurement.v1alpha1.ListConversationsRequest
+	67,  // 167: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:input_type -> hawkr.procurement.v1alpha1.GetConversationMessagesRequest
+	69,  // 168: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:input_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotRequest
+	77,  // 169: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:input_type -> hawkr.procurement.v1alpha1.ListSellerResponsesRequest
+	79,  // 170: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:input_type -> hawkr.procurement.v1alpha1.PutShortlistEntryRequest
+	81,  // 171: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:input_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryRequest
+	83,  // 172: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout:input_type -> hawkr.procurement.v1alpha1.PreviewQuoteCheckoutRequest
+	85,  // 173: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:input_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteRequest
+	71,  // 174: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:input_type -> hawkr.procurement.v1alpha1.RenameConversationRequest
+	73,  // 175: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:input_type -> hawkr.procurement.v1alpha1.DeleteConversationRequest
+	87,  // 176: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:input_type -> hawkr.procurement.v1alpha1.WatchRunRequest
+	96,  // 177: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:input_type -> hawkr.procurement.v1alpha1.CancelRunRequest
+	99,  // 178: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:input_type -> hawkr.procurement.v1alpha1.ResumeRunRequest
+	106, // 179: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:input_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsRequest
+	108, // 180: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:input_type -> hawkr.procurement.v1alpha1.GetSellerPublicationRequest
+	110, // 181: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:input_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseRequest
+	112, // 182: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:input_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseRequest
+	114, // 183: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:input_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationRequest
+	39,  // 184: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitTurn:output_type -> hawkr.procurement.v1alpha1.SubmitTurnResponse
+	41,  // 185: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetSnapshot:output_type -> hawkr.procurement.v1alpha1.GetSnapshotResponse
+	46,  // 186: hawkr.procurement.v1alpha1.BuyerProcurementAppService.StartCandidateSearch:output_type -> hawkr.procurement.v1alpha1.StartCandidateSearchResponse
+	48,  // 187: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetCandidateSearch:output_type -> hawkr.procurement.v1alpha1.GetCandidateSearchResponse
+	50,  // 188: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ToggleSelection:output_type -> hawkr.procurement.v1alpha1.ToggleSelectionResponse
+	52,  // 189: hawkr.procurement.v1alpha1.BuyerProcurementAppService.SubmitAnswer:output_type -> hawkr.procurement.v1alpha1.SubmitAnswerResponse
+	54,  // 190: hawkr.procurement.v1alpha1.BuyerProcurementAppService.Rewind:output_type -> hawkr.procurement.v1alpha1.RewindResponse
+	58,  // 191: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPrice:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPriceResponse
+	62,  // 192: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewRfqPublication:output_type -> hawkr.procurement.v1alpha1.PreviewRfqPublicationResponse
+	64,  // 193: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ExecuteRfqPublication:output_type -> hawkr.procurement.v1alpha1.ExecuteRfqPublicationResponse
+	66,  // 194: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListConversations:output_type -> hawkr.procurement.v1alpha1.ListConversationsResponse
+	68,  // 195: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetConversationMessages:output_type -> hawkr.procurement.v1alpha1.GetConversationMessagesResponse
+	70,  // 196: hawkr.procurement.v1alpha1.BuyerProcurementAppService.GetRuntimeSnapshot:output_type -> hawkr.procurement.v1alpha1.GetRuntimeSnapshotResponse
+	78,  // 197: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ListSellerResponses:output_type -> hawkr.procurement.v1alpha1.ListSellerResponsesResponse
+	80,  // 198: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PutShortlistEntry:output_type -> hawkr.procurement.v1alpha1.PutShortlistEntryResponse
+	82,  // 199: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteShortlistEntry:output_type -> hawkr.procurement.v1alpha1.DeleteShortlistEntryResponse
+	84,  // 200: hawkr.procurement.v1alpha1.BuyerProcurementAppService.PreviewQuoteCheckout:output_type -> hawkr.procurement.v1alpha1.PreviewQuoteCheckoutResponse
+	86,  // 201: hawkr.procurement.v1alpha1.BuyerProcurementAppService.AcceptSellerQuote:output_type -> hawkr.procurement.v1alpha1.AcceptSellerQuoteResponse
+	72,  // 202: hawkr.procurement.v1alpha1.BuyerProcurementAppService.RenameConversation:output_type -> hawkr.procurement.v1alpha1.RenameConversationResponse
+	74,  // 203: hawkr.procurement.v1alpha1.BuyerProcurementAppService.DeleteConversation:output_type -> hawkr.procurement.v1alpha1.DeleteConversationResponse
+	88,  // 204: hawkr.procurement.v1alpha1.BuyerProcurementAppService.WatchRun:output_type -> hawkr.procurement.v1alpha1.WatchRunResponse
+	97,  // 205: hawkr.procurement.v1alpha1.BuyerProcurementAppService.CancelRun:output_type -> hawkr.procurement.v1alpha1.CancelRunResponse
+	100, // 206: hawkr.procurement.v1alpha1.BuyerProcurementAppService.ResumeRun:output_type -> hawkr.procurement.v1alpha1.ResumeRunResponse
+	107, // 207: hawkr.procurement.v1alpha1.SellerProcurementAppService.ListSellerPublications:output_type -> hawkr.procurement.v1alpha1.ListSellerPublicationsResponse
+	109, // 208: hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication:output_type -> hawkr.procurement.v1alpha1.GetSellerPublicationResponse
+	111, // 209: hawkr.procurement.v1alpha1.SellerProcurementAppService.SubmitSellerResponse:output_type -> hawkr.procurement.v1alpha1.SubmitSellerResponseResponse
+	113, // 210: hawkr.procurement.v1alpha1.SellerProcurementAppService.WithdrawSellerResponse:output_type -> hawkr.procurement.v1alpha1.WithdrawSellerResponseResponse
+	115, // 211: hawkr.procurement.v1alpha1.SellerProcurementAppService.DeclineRfqPublication:output_type -> hawkr.procurement.v1alpha1.DeclineRfqPublicationResponse
+	184, // [184:212] is the sub-list for method output_type
+	156, // [156:184] is the sub-list for method input_type
+	156, // [156:156] is the sub-list for extension type_name
+	156, // [156:156] is the sub-list for extension extendee
+	0,   // [0:156] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_procurement_v1alpha1_procurement_proto_init() }
@@ -9542,7 +9332,7 @@ func file_hawkr_procurement_v1alpha1_procurement_proto_init() {
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[82].OneofWrappers = []any{
 		(*ResumeRunRequest_Clarification)(nil),
 	}
-	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[87].OneofWrappers = []any{}
+	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[86].OneofWrappers = []any{}
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[88].OneofWrappers = []any{}
 	file_hawkr_procurement_v1alpha1_procurement_proto_msgTypes[92].OneofWrappers = []any{}
 	type x struct{}
@@ -9550,8 +9340,8 @@ func file_hawkr_procurement_v1alpha1_procurement_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc), len(file_hawkr_procurement_v1alpha1_procurement_proto_rawDesc)),
-			NumEnums:      18,
-			NumMessages:   102,
+			NumEnums:      17,
+			NumMessages:   100,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

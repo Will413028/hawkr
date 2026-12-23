@@ -67,7 +67,7 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 			t.Errorf("%s：版本 %d、狀態 %s、可否接受 %s、超出區間 %v、hash %q", name, r.Version, r.Status, r.Acceptability, r.OutsideBuyerRequestedRange, r.PayloadHash)
 		}
 	}
-	if q := got[active].Quote; q.OfferedQuantity != 3 || q.GoodsAmount != 400 || q.TotalAmount != 415 || q.Currency != "TWD" {
+	if q := got[active].Quote; q.OfferedQuantity != 3 || q.GoodsAmount != 400 || q.TotalAmount != 410 || q.Currency != "TWD" {
 		t.Errorf("報價內容 = %+v", q)
 	}
 
@@ -170,9 +170,9 @@ func TestListPaginationSurvivesASellerRevisingBetweenPages(t *testing.T) {
 	}
 	f.exec(`UPDATE procurement.seller_responses SET latest_version = 2 WHERE id = $1`, ids[0])
 	f.exec(`INSERT INTO procurement.seller_response_versions (
-			id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
+			id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount,
 			handling_days, valid_until, publication_version, client_request_id, submitted_at, created_at)
-		SELECT $2, seller_response_id, 2, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount,
+		SELECT $2, seller_response_id, 2, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount,
 			handling_days, valid_until, publication_version, $3, $4, $4
 		FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND version = 1`, ids[0], uuid.NewV7(), uuid.NewV7(), start.Add(time.Hour))
 	in.PageToken = first.NextPageToken

@@ -156,7 +156,6 @@ type AcceptanceOrderInput struct {
 	StoreID        int64
 	Currency       string
 	GoodsAmount    int64
-	TaxAmount      int64
 	ShippingAmount int64
 	DealPrice      int64
 	Recipient      ShippingRecipient

@@ -209,11 +209,10 @@ func (f *fixture) count(sql string, args ...any) int {
 }
 
 func (f *fixture) validQuote() model.QuoteInput {
-	until := f.now.Add(72 * time.Hour)
 	return model.QuoteInput{
 		ResponseType: model.ResponseTypeManualQuote, SpecNote: "規格如圖",
-		OfferedQuantity: 12, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50, TaxAmount: 20,
-		TaxInclusionBasis: model.TaxExcluded, TotalAmount: 1070, HandlingDays: ptr(int32(3)), ValidUntil: &until,
+		OfferedQuantity: 12, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 50,
+		TotalAmount: 1050, HandlingDays: ptr(int32(3)), ValidDays: 7,
 	}
 }
 

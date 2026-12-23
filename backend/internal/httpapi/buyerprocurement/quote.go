@@ -151,7 +151,7 @@ func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.
 	amounts := rpc.NewAmounts(c.Currency)
 	out := &pb.PreviewQuoteCheckoutResponse{
 		Store: cards[c.StoreID], Item: c.Item, Spec: c.Spec, Quantity: c.Quantity, Unit: rpc.EnumToProto[commonpb.Unit](c.Unit),
-		GoodsAmount: amounts.Of(c.GoodsAmount), ShippingAmount: amounts.Of(c.ShippingAmount), TaxAmount: amounts.Of(c.TaxAmount), TotalAmount: amounts.Of(c.TotalAmount),
+		GoodsAmount: amounts.Of(c.GoodsAmount), ShippingAmount: amounts.Of(c.ShippingAmount), TotalAmount: amounts.Of(c.TotalAmount),
 		HandlingDays: c.HandlingDays, ValidUntilTime: timestamppb.New(c.ValidUntil), DeliveryArea: procurementwire.DeliveryArea(c.DeliveryArea),
 		Acceptability: acceptability, PaymentPublishableKey: h.publishableKey, SellerFacingPayloadHash: c.SellerFacingHash,
 		SellerResponseVersion: strconv.Itoa(int(c.Version)),

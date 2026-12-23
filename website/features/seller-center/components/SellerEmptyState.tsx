@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { AppIconName } from "@/components/shared/AppIcon";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 
@@ -14,7 +15,8 @@ export type SellerEmptyVariant =
 	| "messages"
 	| "insights"
 	| "todos"
-	| "violations";
+	| "violations"
+	| "rfqs";
 
 interface VariantConfig {
 	icon: AppIconName;
@@ -22,7 +24,10 @@ interface VariantConfig {
 	description: string;
 }
 
-const VARIANT_CONFIG: Record<SellerEmptyVariant, VariantConfig> = {
+const VARIANT_CONFIG: Record<
+	Exclude<SellerEmptyVariant, "rfqs">,
+	VariantConfig
+> = {
 	orders: {
 		icon: "box",
 		title: "目前沒有訂單",
@@ -104,7 +109,15 @@ export function SellerEmptyState({
 	iconSize,
 	className,
 }: SellerEmptyStateProps) {
-	const config = VARIANT_CONFIG[variant];
+	const t = useTranslations("sellerRfqs");
+	const config: VariantConfig =
+		variant === "rfqs"
+			? {
+					icon: "message",
+					title: t("emptyTitle"),
+					description: t("emptyBody"),
+				}
+			: VARIANT_CONFIG[variant];
 	const trimmed = searchQuery?.trim();
 	const isSearch = Boolean(trimmed);
 

@@ -8,6 +8,7 @@ export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([
 	"/seller/inquiries",
 	"/seller-center/blocked-buyers",
 	"/seller-center/delegation-activity",
+	"/seller-center/rfqs",
 ]);
 
 export const DELEGATED_AREA_CAPABILITY: Record<

@@ -553,11 +553,11 @@ func (m *Module) AcceptSellerQuote(ctx context.Context, in AcceptSellerQuoteInpu
 
 type (
 	SellerPublicationSummary = model.SellerPublicationSummary
+	SellerAcceptance         = model.SellerAcceptance
 	SellerPublicationItem    = model.SellerPublicationItem
 	SellerPublicationPage    = model.SellerPublicationPage
 	SellerPublicationDetail  = model.SellerPublicationDetail
 
-	SellerDraft           = model.SellerDraft
 	SellerQuoteInput      = model.QuoteInput
 	SellerResponseVersion = model.SellerResponseVersion
 	SellerResponseClosure = model.ResponseClosure
@@ -580,10 +580,6 @@ func (m *Module) ListSellerPublications(ctx context.Context, storeID int64, page
 
 func (m *Module) GetSellerPublication(ctx context.Context, storeID int64, publicationID uuid.UUID) (SellerPublicationDetail, error) {
 	return m.sellers.Get(ctx, storeID, publicationID)
-}
-
-func (m *Module) UpsertSellerResponseDraft(ctx context.Context, storeID int64, publicationID uuid.UUID, expectedDraftVersion string, draft SellerQuoteInput) (SellerDraft, error) {
-	return m.sellers.UpsertDraft(ctx, storeID, publicationID, expectedDraftVersion, draft)
 }
 
 func (m *Module) SubmitSellerResponse(ctx context.Context, in SubmitSellerResponseInput) (SellerResponseVersion, error) {

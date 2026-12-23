@@ -6,7 +6,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
    "old": "WithReason(apperr.ReasonRfqRequesterDeleted)",
    "new": "WithReason(apperr.ReasonRfqDeclinedBySeller)",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "買家已刪除回成賣家已婉拒的 reason，各原因又合成共用 reason"
   },
   {
@@ -15,7 +15,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
    "old": "WithReason(apperr.ReasonRfqResponseDeadlinePassed)",
    "new": "WithReason(apperr.ReasonRfqCheckoutAlreadyActive)",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "回價期限已過回成進行中成交的 reason"
   },
   {
@@ -42,7 +42,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
    "old": "\t\tfacts.Declined = resp.WriteClosedAt != nil\n\t\tout.WriteClosedReason = facts.cause()",
    "new": "\t\tfacts.Declined = resp.WriteClosedAt != nil",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "詳情在有回價身分列時不帶停止寫入原因"
   },
   {
@@ -51,7 +51,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
    "old": "\t\t\titem.WriteClosedReason = facts.cause()\n",
    "new": "",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "清單不帶停止寫入原因"
   },
   {
@@ -60,7 +60,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
    "old": "facts.Declined = st.WriteClosedAt != nil",
    "new": "facts.Declined = false",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "清單看不到賣家已婉拒"
   },
   {
@@ -105,7 +105,7 @@
    "file": "backend/internal/modules/procurement/internal/sellerside/read.go",
    "old": "DeadlinePassed: deadlinePassed(v.payload, now), ",
    "new": "",
-   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw$",
+   "test": "internal/modules/procurement/internal/sellerside ^TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw$",
    "why": "清單的讀取模型略過期限已過"
   }
  ]

@@ -14,7 +14,7 @@ export type NavBadgeMap = Partial<Record<NavBadgeKey, number>>;
 export type NavItem = {
 	href: string;
 	label: string;
-	labelKey?: "delegationActivity.navLabel";
+	labelKey?: "delegationActivity.navLabel" | "buyerRequests.navLabel";
 	icon: React.ReactNode;
 	badge?: string | number;
 	badgeKey?: NavBadgeKey;
@@ -51,6 +51,12 @@ export const SELLER_NAV_GROUPS: NavGroup[] = [
 				label: "訂單管理",
 				icon: <SellerSidebarIcon name="box" />,
 				badgeKey: "orders",
+			},
+			{
+				href: "/seller-center/rfqs",
+				label: "Buyer requests",
+				labelKey: "buyerRequests.navLabel",
+				icon: <SellerSidebarIcon name="paper" />,
 			},
 			{
 				href: "/seller-center/products",

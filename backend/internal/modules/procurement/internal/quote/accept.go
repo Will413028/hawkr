@@ -104,7 +104,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 			return err
 		}
 		order.AcceptanceID, order.BuyerID, order.StoreID = acceptanceID, in.BuyerID, resp.StoreID
-		order.Currency, order.GoodsAmount, order.TaxAmount = version.Currency, version.GoodsAmount, version.TaxAmount
+		order.Currency, order.GoodsAmount = version.Currency, version.GoodsAmount
 		order.ShippingAmount, order.DealPrice, order.HandlingDays = version.ShippingAmount, version.TotalAmount, version.HandlingDays
 		order.Quantity, order.AcceptedAt = version.OfferedQuantity, now
 		placed, err := s.Orders.CreateFromAcceptance(ctx, order)
@@ -114,7 +114,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 		n, err := q.InsertAcceptance(ctx, store.InsertAcceptanceParams{
 			ID: acceptanceID, BuyerID: &in.BuyerID, RequestID: in.RequestID, PublicationID: j.publication.ID, SellerResponseID: resp.ID, SellerResponseVersion: version.Version,
 			SellerResponsePayloadHash: payloadHash, SellerFacingHash: j.sellerHash, StoreID: resp.StoreID, Currency: version.Currency, GoodsAmount: version.GoodsAmount,
-			ShippingAmount: version.ShippingAmount, TaxAmount: version.TaxAmount, AcceptedDealPrice: version.TotalAmount, ClientRequestID: in.ClientRequestID, RequestHash: hash,
+			ShippingAmount: version.ShippingAmount, AcceptedDealPrice: version.TotalAmount, ClientRequestID: in.ClientRequestID, RequestHash: hash,
 			OrderNo: placed.OrderNo, PaymentDeadline: placed.PaymentDueAt, Now: now,
 		})
 		if err != nil {

@@ -143,7 +143,7 @@
 
 ### 9.1 D8：RFQ 成交訂單（已決，Will 2026-12-16）
 
-ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價數量（整數）、需求的單位與整筆貨款含稅。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶接受請求裡的收件資料（`ordering.ShippingRecipient`，經 `ordering.NormalizeRecipient`，與 `ConfirmCheckout` 同一份欄位與驗證）、報價運費與處理天數（ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`）；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
+ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂單帶 `source_kind`，`CHECK` 決定 `sku_id`、`checkout_id`、`quote_acceptance_id` 誰必填；明細存快照，`QUOTE` 明細存報價數量（整數）、需求的單位與整筆貨款。扣庫存、還庫存與 `RecordSales` 只送 `CATALOG` 明細。`CreateFromAcceptance` 帶接受請求裡的收件資料（`ordering.ShippingRecipient`，經 `ordering.NormalizeRecipient`，與 `ConfirmCheckout` 同一份欄位與驗證）、報價運費與處理天數（ADR `docs/adr/2026-12-23-rfq-general-goods-and-accept-through-checkout.md`）；出貨期限 = 付款時間 + 處理天數（工作日，D6）。
 
 `CreateFromAcceptance` 逐欄來源（步驟 6a3 定稿；「接受單」「回價版本」「發布修訂」都由 procurement 在同一個 transaction 內讀出後傳入，ordering 不讀 procurement 的表）：
 
@@ -152,7 +152,7 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 | `orders.source_kind`、`quote_acceptance_id` | `QUOTE`、接受單 UUID（`UNIQUE`；重送由 procurement 的冪等鍵先擋，這裡撞鍵就是錯誤，不另做回放） |
 | `orders.checkout_id`、`voucher_id`、`shipping_option_*`、`order_shipping_profiles` | 無 |
 | `orders.buyer_id`、`store_id`、`currency` | 接受單 |
-| `orders.items_subtotal` | 回價版本的 `goods_amount + tax_amount`（貨款含稅） |
+| `orders.items_subtotal` | 回價版本的 `goods_amount` |
 | `orders.shipping_fee` | 回價版本的 `shipping_amount` |
 | `orders.discount_amount` | 0 |
 | `orders.payable_amount` | `items_subtotal + shipping_fee`，必須等於接受單的成交價，不等就回內部錯誤並回滾 |

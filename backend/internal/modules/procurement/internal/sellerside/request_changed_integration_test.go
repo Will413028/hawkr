@@ -57,8 +57,6 @@ func TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored(t *testing.T
 	if !reflect.DeepEqual(after.Payload, before.Payload) || after.Summary.SellerFacingHash != before.Summary.SellerFacingHash {
 		t.Fatalf("賣家看到的內容要仍是發布當時的：%+v", after.Payload)
 	}
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-	wantClosed(t, err, apperr.ReasonRfqRequestChanged)
 	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
 	wantClosed(t, err, apperr.ReasonRfqRequestChanged)
 
@@ -69,8 +67,6 @@ func TestAChangedRequestClosesSellerWritesUntilTheContentIsRestored(t *testing.T
 	if got := f.buyerAcceptability(); got != model.AcceptabilityAcceptable {
 		t.Fatalf("恢復後買家列表 = %s", got)
 	}
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-	must(t, err)
 	f.submit(invitedStore, "1", f.validQuote())
 	_, err = svc.Withdraw(ctx, invitedStore, f.publication, v.ResponseID, "2", "")
 	must(t, err)
@@ -113,7 +109,7 @@ func TestAnActiveAcceptanceOutranksAChangedRequest(t *testing.T) {
 	if list, detail := f.sellerReasons(); list != model.WriteClosedActiveAcceptance || detail != model.WriteClosedActiveAcceptance {
 		t.Fatalf("清單 %q、詳情 %q", list, detail)
 	}
-	_, err = f.service().UpsertDraft(t.Context(), invitedStore, f.publication, "", f.validQuote())
+	_, err = f.service().Submit(t.Context(), f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
 	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
 }
 

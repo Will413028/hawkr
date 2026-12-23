@@ -47,7 +47,7 @@ func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.Q
 		out = model.QuoteCheckout{
 			StoreID: j.response.StoreID, Item: *published.Item, Quantity: v.OfferedQuantity, Unit: *published.Unit,
 			ReferenceImages: refimage.Of(j.published.ReferenceImageIds),
-			Currency:        v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TaxAmount: v.TaxAmount, TotalAmount: v.TotalAmount,
+			Currency:        v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TotalAmount: v.TotalAmount,
 			HandlingDays: v.HandlingDays, ValidUntil: v.ValidUntil, Acceptability: j.acceptability, SellerFacingHash: j.sellerHash, Version: v.Version,
 			DeliveryArea: model.DeliveryArea{
 				RegionCode: published.Destination.RegionCode, AdministrativeArea: published.Destination.AdministrativeArea, Locality: published.Destination.Locality,

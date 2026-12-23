@@ -2,9 +2,9 @@ package sellerside
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,9 +26,24 @@ const RequiredCapability = seller.CapMarketing
 const (
 	DefaultPageSize = 20
 	MaxPageSize     = 50
-
-	MaxQuoteValidity = 90 * 24 * time.Hour
 )
+
+var validDayChoices = []int32{7, 14, 30, 60, 90}
+
+func validUntil(from time.Time, days int32) time.Time {
+	return from.UTC().AddDate(0, 0, int(days))
+}
+
+func ParseVersion(field, raw string) (int32, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	v, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || v <= 0 {
+		return 0, apperr.InvalidInputOn([]string{field}, "%s 不是有效的版本", field)
+	}
+	return int32(v), nil
+}
 
 type Stores interface {
 	LockNotRetired(ctx context.Context, storeID int64) error
@@ -149,6 +164,18 @@ func (v view) requestChanged(current map[uuid.UUID]*store.ProcurementRequestRevi
 	return rfq.RequestChanged(v.approval, v.published, current[v.pub.RequestID])
 }
 
+func storeAcceptances(ctx context.Context, q *store.Queries, storeID int64, publicationIDs []uuid.UUID) (map[uuid.UUID]*model.SellerAcceptance, error) {
+	rows, err := q.ListStoreAcceptances(ctx, store.ListStoreAcceptancesParams{StoreID: storeID, PublicationIds: publicationIDs})
+	if err != nil {
+		return nil, fmt.Errorf("sellerside：讀取本店的成交：%w", err)
+	}
+	out := make(map[uuid.UUID]*model.SellerAcceptance, len(rows))
+	for _, r := range rows {
+		out[r.PublicationID] = &model.SellerAcceptance{OrderNo: r.OrderNo, Version: r.SellerResponseVersion}
+	}
+	return out, nil
+}
+
 func currentRevisions(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) (map[uuid.UUID]*store.ProcurementRequestRevision, error) {
 	rows, err := q.ListActiveRevisions(ctx, requestIDs)
 	if err != nil {
@@ -194,14 +221,6 @@ func versionOf(resp store.ProcurementSellerResponse, v store.ProcurementSellerRe
 		out.SupersededByVersion = v.Version + 1
 	}
 	return out, nil
-}
-
-func draftOf(d store.ProcurementSellerResponseDraft) (*model.SellerDraft, error) {
-	var q model.QuoteInput
-	if err := json.Unmarshal(d.Payload, &q); err != nil {
-		return nil, fmt.Errorf("sellerside：草稿 %s 的內容讀不開：%w", d.SellerResponseID, err)
-	}
-	return &model.SellerDraft{Version: d.Version, UpdatedAt: d.UpdatedAt, Quote: q}, nil
 }
 
 func closureOf(r store.ProcurementSellerResponse) model.ResponseClosure {
@@ -251,6 +270,7 @@ func checkWithdrawable(ctx context.Context, q *store.Queries, resp store.Procure
 		return time.Time{}, err
 	}
 	facts.RequestChanged = false
+	facts.DeadlinePassed = false
 	return now, closedError(facts.cause())
 }
 

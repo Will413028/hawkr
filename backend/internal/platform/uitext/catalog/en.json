@@ -642,6 +642,66 @@
     "procurement.RunFailureReason.RUN_FAILURE_REASON_WORKER_LOST": {
       "message": "This round was interrupted. Please send it again."
     },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_ACTIVE": {
+      "message": "Quoted"
+    },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_EXPIRED": {
+      "message": "Quote expired"
+    },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_SUPERSEDED": {
+      "message": "Superseded"
+    },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_WITHDRAWN": {
+      "message": "Withdrawn"
+    },
+    "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_ACTIVE": {
+      "message": "Quote sent. The buyer can accept it until {time}."
+    },
+    "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED": {
+      "message": "This quote has expired."
+    },
+    "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN": {
+      "message": "You withdrew this quote."
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": {
+      "message": "The buyer accepted another quote. This reopens if that order is cancelled."
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DEADLINE_PASSED": {
+      "message": "The response deadline has passed. You can't send or revise a quote."
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DECLINED": {
+      "message": "You declined this request."
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUESTER_DELETED": {
+      "message": "The buyer deleted their account. This request no longer accepts quotes."
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CHANGED": {
+      "message": "The buyer changed the request, so you can't quote now. Shown below is the published version."
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CLOSED": {
+      "message": "The buyer closed this request."
+    },
+    "procurement.WriteClosedReason.seller_banner_open_quote.WRITE_CLOSED_REASON_DEADLINE_PASSED": {
+      "message": "The response deadline has passed, so you can't revise. The buyer can still accept until {time}, and you can withdraw."
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": {
+      "message": "Another quote accepted"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DEADLINE_PASSED": {
+      "message": "Deadline passed"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DECLINED": {
+      "message": "Declined"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUESTER_DELETED": {
+      "message": "Closed by buyer"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CHANGED": {
+      "message": "Request changed"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CLOSED": {
+      "message": "Closed by buyer"
+    },
     "review.Review.rating_label_1": {
       "message": "Very dissatisfied"
     },

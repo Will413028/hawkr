@@ -64,7 +64,7 @@ func (q *Queries) GetSellerResponseForBuyer(ctx context.Context, arg GetSellerRe
 }
 
 const getSellerResponseVersion = `-- name: GetSellerResponseVersion :one
-SELECT id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND version = $2
+SELECT id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount, handling_days, promised_delivery_date, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND version = $2
 `
 
 type GetSellerResponseVersionParams struct {
@@ -85,11 +85,9 @@ func (q *Queries) GetSellerResponseVersion(ctx context.Context, arg GetSellerRes
 		&i.Currency,
 		&i.GoodsAmount,
 		&i.ShippingAmount,
-		&i.TaxAmount,
-		&i.TaxInclusionBasis,
 		&i.TotalAmount,
 		&i.HandlingDays,
-		&i.PromisedDeliveryAt,
+		&i.PromisedDeliveryDate,
 		&i.ValidUntil,
 		&i.TermsNote,
 		&i.DeviationDisclosure,
@@ -102,7 +100,7 @@ func (q *Queries) GetSellerResponseVersion(ctx context.Context, arg GetSellerRes
 }
 
 const listCurrentSellerResponses = `-- name: ListCurrentSellerResponses :many
-SELECT r.id, r.publication_id, r.request_id, r.store_id, r.latest_version, r.withdrawn_version, r.withdrawn_at, r.write_closed_at, r.write_closed_reason, r.withdrawn_reason_code, r.write_closed_reason_code, r.created_at, r.updated_at, v.id, v.seller_response_id, v.version, v.response_type, v.spec_note, v.offered_quantity, v.currency, v.goods_amount, v.shipping_amount, v.tax_amount, v.tax_inclusion_basis, v.total_amount, v.handling_days, v.promised_delivery_at, v.valid_until, v.terms_note, v.deviation_disclosure, v.publication_version, v.client_request_id, v.submitted_at, v.created_at, (s.id IS NOT NULL)::boolean AS shortlisted
+SELECT r.id, r.publication_id, r.request_id, r.store_id, r.latest_version, r.withdrawn_version, r.withdrawn_at, r.write_closed_at, r.write_closed_reason, r.withdrawn_reason_code, r.write_closed_reason_code, r.created_at, r.updated_at, v.id, v.seller_response_id, v.version, v.response_type, v.spec_note, v.offered_quantity, v.currency, v.goods_amount, v.shipping_amount, v.total_amount, v.handling_days, v.promised_delivery_date, v.valid_until, v.terms_note, v.deviation_disclosure, v.publication_version, v.client_request_id, v.submitted_at, v.created_at, (s.id IS NOT NULL)::boolean AS shortlisted
 FROM procurement.seller_responses r
 JOIN procurement.rfq_publications p ON p.id = r.publication_id
 JOIN procurement.seller_response_versions v ON v.seller_response_id = r.id AND v.version = r.latest_version
@@ -169,11 +167,9 @@ func (q *Queries) ListCurrentSellerResponses(ctx context.Context, arg ListCurren
 			&i.ProcurementSellerResponseVersion.Currency,
 			&i.ProcurementSellerResponseVersion.GoodsAmount,
 			&i.ProcurementSellerResponseVersion.ShippingAmount,
-			&i.ProcurementSellerResponseVersion.TaxAmount,
-			&i.ProcurementSellerResponseVersion.TaxInclusionBasis,
 			&i.ProcurementSellerResponseVersion.TotalAmount,
 			&i.ProcurementSellerResponseVersion.HandlingDays,
-			&i.ProcurementSellerResponseVersion.PromisedDeliveryAt,
+			&i.ProcurementSellerResponseVersion.PromisedDeliveryDate,
 			&i.ProcurementSellerResponseVersion.ValidUntil,
 			&i.ProcurementSellerResponseVersion.TermsNote,
 			&i.ProcurementSellerResponseVersion.DeviationDisclosure,

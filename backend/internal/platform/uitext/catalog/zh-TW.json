@@ -1551,6 +1551,96 @@
       "message": "這一輪處理中斷了，請重新送出。",
       "description": "執行 run 的 job 消失（程序重啟或被丟棄），由週期 reconciler 標成失敗並退回額度。買家重送。"
     },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_ACTIVE": {
+      "message": "已報價",
+      "description": "目前最新版、未撤回、未過期。"
+    },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_EXPIRED": {
+      "message": "報價已過期",
+      "description": "SellerResponseStatus 是賣家回價的一個版本的狀態。（值 SELLER_RESPONSE_STATUS_EXPIRED）"
+    },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_SUPERSEDED": {
+      "message": "已被新版本取代",
+      "description": "賣家已提交更新的版本。"
+    },
+    "procurement.SellerResponseStatus.SELLER_RESPONSE_STATUS_WITHDRAWN": {
+      "message": "已撤回",
+      "description": "SellerResponseStatus 是賣家回價的一個版本的狀態。（值 SELLER_RESPONSE_STATUS_WITHDRAWN）"
+    },
+    "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_ACTIVE": {
+      "message": "已送出報價，買家可在 {time} 前接受。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家詢價頁依自己最新一版報價的狀態顯示的橫幅。（值 SELLER_RESPONSE_STATUS_ACTIVE）"
+    },
+    "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED": {
+      "message": "報價已過有效期限。",
+      "description": "賣家詢價頁依自己最新一版報價的狀態顯示的橫幅。（值 SELLER_RESPONSE_STATUS_EXPIRED）"
+    },
+    "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN": {
+      "message": "你已撤回這份報價。",
+      "description": "賣家詢價頁依自己最新一版報價的狀態顯示的橫幅。（值 SELLER_RESPONSE_STATUS_WITHDRAWN）"
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": {
+      "message": "買家已接受其他報價。若該訂單取消，這裡會重新開放。",
+      "description": "賣家詢價詳情的停止寫入橫幅。（值 WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE）"
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DEADLINE_PASSED": {
+      "message": "回覆期限已過，不能送出或修訂報價。",
+      "description": "賣家詢價詳情的停止寫入橫幅。（值 WRITE_CLOSED_REASON_DEADLINE_PASSED）"
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DECLINED": {
+      "message": "你已婉拒這筆詢價。",
+      "description": "賣家詢價詳情的停止寫入橫幅。（值 WRITE_CLOSED_REASON_DECLINED）"
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUESTER_DELETED": {
+      "message": "買家已刪除帳號，這筆詢價不再收報價。",
+      "description": "賣家詢價詳情的停止寫入橫幅。（值 WRITE_CLOSED_REASON_REQUESTER_DELETED）"
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CHANGED": {
+      "message": "買家修改了需求，目前不能報價。以下是發布當時的內容。",
+      "description": "賣家詢價詳情的停止寫入橫幅。（值 WRITE_CLOSED_REASON_REQUEST_CHANGED）"
+    },
+    "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUEST_CLOSED": {
+      "message": "買家已結束這筆詢價。",
+      "description": "賣家詢價詳情的停止寫入橫幅。（值 WRITE_CLOSED_REASON_REQUEST_CLOSED）"
+    },
+    "procurement.WriteClosedReason.seller_banner_open_quote.WRITE_CLOSED_REASON_DEADLINE_PASSED": {
+      "message": "回覆期限已過，不能修訂；買家仍可在 {time} 前接受，你也可以撤回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "回覆期限已過但賣家的報價仍有效時的橫幅。（值 WRITE_CLOSED_REASON_DEADLINE_PASSED）"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": {
+      "message": "已由其他報價成交",
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。（值 WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE）"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DEADLINE_PASSED": {
+      "message": "期限已過",
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。（值 WRITE_CLOSED_REASON_DEADLINE_PASSED）"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_DECLINED": {
+      "message": "已婉拒",
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。（值 WRITE_CLOSED_REASON_DECLINED）"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUESTER_DELETED": {
+      "message": "買家已結束",
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。（值 WRITE_CLOSED_REASON_REQUESTER_DELETED）"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CHANGED": {
+      "message": "需求已變更",
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。（值 WRITE_CLOSED_REASON_REQUEST_CHANGED）"
+    },
+    "procurement.WriteClosedReason.seller_label.WRITE_CLOSED_REASON_REQUEST_CLOSED": {
+      "message": "買家已結束",
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。（值 WRITE_CLOSED_REASON_REQUEST_CLOSED）"
+    },
     "review.Review.rating_label_1": {
       "message": "非常不滿意",
       "description": "評價的星等 1（Review.rating 是 1 到 5）對應的文字。"
@@ -2395,6 +2485,32 @@
         ]
       },
       "description": "代行稽核紀錄上的風險標記；只有高風險有標記。"
+    },
+    "procurement.SellerResponseStatus.seller_banner": {
+      "omit": {
+        "default": [
+          "SELLER_RESPONSE_STATUS_SUPERSEDED"
+        ]
+      },
+      "description": "賣家詢價頁依自己最新一版報價的狀態顯示的橫幅。"
+    },
+    "procurement.WriteClosedReason.seller_banner": {
+      "description": "賣家詢價詳情的停止寫入橫幅。"
+    },
+    "procurement.WriteClosedReason.seller_banner_open_quote": {
+      "omit": {
+        "default": [
+          "WRITE_CLOSED_REASON_DECLINED",
+          "WRITE_CLOSED_REASON_REQUESTER_DELETED",
+          "WRITE_CLOSED_REASON_REQUEST_CLOSED",
+          "WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE",
+          "WRITE_CLOSED_REASON_REQUEST_CHANGED"
+        ]
+      },
+      "description": "回覆期限已過但賣家的報價仍有效時的橫幅。"
+    },
+    "procurement.WriteClosedReason.seller_label": {
+      "description": "賣家詢價清單與詳情的停止寫入狀態標籤。"
     },
     "seller.MeasureRequestKind.submitted_note": {
       "description": "請求已提交、等候平台複核的說明行。"

@@ -24,20 +24,18 @@ const (
 )
 
 type SellerQuote struct {
-	ResponseType        string
-	SpecNote            string
-	OfferedQuantity     int32
-	Currency            string
-	GoodsAmount         int64
-	ShippingAmount      int64
-	TaxAmount           int64
-	TaxInclusionBasis   string
-	TotalAmount         int64
-	HandlingDays        int32
-	PromisedDelivery    *time.Time
-	ValidUntil          time.Time
-	TermsNote           string
-	DeviationDisclosure string
+	ResponseType         string
+	SpecNote             string
+	OfferedQuantity      int32
+	Currency             string
+	GoodsAmount          int64
+	ShippingAmount       int64
+	TotalAmount          int64
+	HandlingDays         int32
+	PromisedDeliveryDate *time.Time
+	ValidUntil           time.Time
+	TermsNote            string
+	DeviationDisclosure  string
 }
 
 type BuyerSellerResponse struct {
@@ -69,7 +67,6 @@ type QuoteCheckout struct {
 	Currency         string
 	GoodsAmount      int64
 	ShippingAmount   int64
-	TaxAmount        int64
 	TotalAmount      int64
 	HandlingDays     int32
 	ValidUntil       time.Time

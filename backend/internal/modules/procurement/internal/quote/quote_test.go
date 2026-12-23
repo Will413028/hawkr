@@ -91,7 +91,7 @@ func TestOutsideRange(t *testing.T) {
 func TestPayloadHashIsTheRecomputedContentHash(t *testing.T) {
 	v := store.ProcurementSellerResponseVersion{
 		ID: uuid.NewV7(), SellerResponseID: uuid.NewV7(), Version: 1, ResponseType: "MANUAL_QUOTE", SpecNote: "規格如圖",
-		OfferedQuantity: 3, Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TaxAmount: 50, TaxInclusionBasis: "TAX_EXCLUDED", TotalAmount: 1050,
+		OfferedQuantity: 3, Currency: "TWD", GoodsAmount: 900, ShippingAmount: 100, TotalAmount: 1000,
 		ValidUntil: now, SubmittedAt: now, ClientRequestID: uuid.NewV7(),
 	}
 	q := QuoteOf(v)

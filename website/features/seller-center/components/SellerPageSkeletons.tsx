@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import "@/styles/components/seller-mobile-disclosure.css";
 import { SellerTableSkeletonRows } from "./SellerSkeletons";
@@ -142,6 +143,24 @@ export function SellerOrdersSkeletonRows({ rows = 6 }: RowsProps) {
 					<CellBar label="金額" align="right" />
 					<CellBar label="配送方式" align="center" />
 					<CellPill label="訂單狀態" />
+					<CellButton />
+				</tr>
+			))}
+		</>
+	);
+}
+
+export function SellerRfqsSkeletonRows({ rows = 6 }: RowsProps) {
+	const t = useTranslations("sellerRfqs.columns");
+	return (
+		<>
+			{useRowKeys(rows, "skel-rfq").map((key) => (
+				<tr key={key} className="seller-skeleton__row">
+					<CellBar label={t("item")} />
+					<CellBar label={t("quantity")} />
+					<CellBar label={t("area")} />
+					<CellBar label={t("deadline")} />
+					<CellPill label={t("status")} />
 					<CellButton />
 				</tr>
 			))}

@@ -731,49 +731,6 @@ public nonisolated enum Hawkr_Procurement_V1alpha1_SellerResponseType: SwiftProt
 
 }
 
-/// TaxInclusionBasis 是報價與稅的關係。
-public nonisolated enum Hawkr_Procurement_V1alpha1_TaxInclusionBasis: SwiftProtobuf.Enum, Swift.CaseIterable {
-  public typealias RawValue = Int
-  case unspecified // = 0
-
-  /// total_amount 已含 tax_amount。
-  case taxIncluded // = 1
-
-  /// tax_amount 另計，仍計入 total_amount。
-  case taxExcluded // = 2
-  case UNRECOGNIZED(Int)
-
-  public init() {
-    self = .unspecified
-  }
-
-  public init?(rawValue: Int) {
-    switch rawValue {
-    case 0: self = .unspecified
-    case 1: self = .taxIncluded
-    case 2: self = .taxExcluded
-    default: self = .UNRECOGNIZED(rawValue)
-    }
-  }
-
-  public var rawValue: Int {
-    switch self {
-    case .unspecified: return 0
-    case .taxIncluded: return 1
-    case .taxExcluded: return 2
-    case .UNRECOGNIZED(let i): return i
-    }
-  }
-
-  // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Procurement_V1alpha1_TaxInclusionBasis] = [
-    .unspecified,
-    .taxIncluded,
-    .taxExcluded,
-  ]
-
-}
-
 /// SellerResponseStatus 是賣家回價的一個版本的狀態。
 public nonisolated enum Hawkr_Procurement_V1alpha1_SellerResponseStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
@@ -2682,21 +2639,6 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SellerQuote: @unchecked Sen
   /// Clears the value of `shippingAmount`. Subsequent reads from it will return its default value.
   public mutating func clearShippingAmount() {_uniqueStorage()._shippingAmount = nil}
 
-  public var taxAmount: Google_Type_Money {
-    get {_storage._taxAmount ?? Google_Type_Money()}
-    set {_uniqueStorage()._taxAmount = newValue}
-  }
-  /// Returns true if `taxAmount` has been explicitly set.
-  public var hasTaxAmount: Bool {_storage._taxAmount != nil}
-  /// Clears the value of `taxAmount`. Subsequent reads from it will return its default value.
-  public mutating func clearTaxAmount() {_uniqueStorage()._taxAmount = nil}
-
-  public var taxInclusionBasis: Hawkr_Procurement_V1alpha1_TaxInclusionBasis {
-    get {_storage._taxInclusionBasis}
-    set {_uniqueStorage()._taxInclusionBasis = newValue}
-  }
-
-  /// 伺服器驗證等於 goods_amount + shipping_amount + tax_amount，不符回 INVALID_ARGUMENT。
   public var totalAmount: Google_Type_Money {
     get {_storage._totalAmount ?? Google_Type_Money()}
     set {_uniqueStorage()._totalAmount = newValue}
@@ -2715,14 +2657,19 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SellerQuote: @unchecked Sen
   /// Clears the value of `handlingDays`. Subsequent reads from it will return its default value.
   public mutating func clearHandlingDays() {_uniqueStorage()._handlingDays = nil}
 
-  public var promisedDeliveryTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_storage._promisedDeliveryTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_uniqueStorage()._promisedDeliveryTime = newValue}
+  public var promisedDeliveryDate: Google_Type_Date {
+    get {_storage._promisedDeliveryDate ?? Google_Type_Date()}
+    set {_uniqueStorage()._promisedDeliveryDate = newValue}
   }
-  /// Returns true if `promisedDeliveryTime` has been explicitly set.
-  public var hasPromisedDeliveryTime: Bool {_storage._promisedDeliveryTime != nil}
-  /// Clears the value of `promisedDeliveryTime`. Subsequent reads from it will return its default value.
-  public mutating func clearPromisedDeliveryTime() {_uniqueStorage()._promisedDeliveryTime = nil}
+  /// Returns true if `promisedDeliveryDate` has been explicitly set.
+  public var hasPromisedDeliveryDate: Bool {_storage._promisedDeliveryDate != nil}
+  /// Clears the value of `promisedDeliveryDate`. Subsequent reads from it will return its default value.
+  public mutating func clearPromisedDeliveryDate() {_uniqueStorage()._promisedDeliveryDate = nil}
+
+  public var validDays: Int32 {
+    get {_storage._validDays}
+    set {_uniqueStorage()._validDays = newValue}
+  }
 
   public var validUntilTime: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {_storage._validUntilTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
@@ -2996,15 +2943,6 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutRespons
   public var hasShippingAmount: Bool {_storage._shippingAmount != nil}
   /// Clears the value of `shippingAmount`. Subsequent reads from it will return its default value.
   public mutating func clearShippingAmount() {_uniqueStorage()._shippingAmount = nil}
-
-  public var taxAmount: Google_Type_Money {
-    get {_storage._taxAmount ?? Google_Type_Money()}
-    set {_uniqueStorage()._taxAmount = newValue}
-  }
-  /// Returns true if `taxAmount` has been explicitly set.
-  public var hasTaxAmount: Bool {_storage._taxAmount != nil}
-  /// Clears the value of `taxAmount`. Subsequent reads from it will return its default value.
-  public mutating func clearTaxAmount() {_uniqueStorage()._taxAmount = nil}
 
   public var totalAmount: Google_Type_Money {
     get {_storage._totalAmount ?? Google_Type_Money()}
@@ -3553,41 +3491,6 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SellerPublicationSummary: S
   fileprivate var _publishTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
-/// SellerResponseDraft 是賣家自己的回價草稿。
-public nonisolated struct Hawkr_Procurement_V1alpha1_SellerResponseDraft: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  /// 修改草稿時帶回；client 當成不透明的字串。
-  public var draftVersion: String = String()
-
-  public var updateTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_updateTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_updateTime = newValue}
-  }
-  /// Returns true if `updateTime` has been explicitly set.
-  public var hasUpdateTime: Bool {self._updateTime != nil}
-  /// Clears the value of `updateTime`. Subsequent reads from it will return its default value.
-  public mutating func clearUpdateTime() {self._updateTime = nil}
-
-  public var draft: Hawkr_Procurement_V1alpha1_SellerQuote {
-    get {_draft ?? Hawkr_Procurement_V1alpha1_SellerQuote()}
-    set {_draft = newValue}
-  }
-  /// Returns true if `draft` has been explicitly set.
-  public var hasDraft: Bool {self._draft != nil}
-  /// Clears the value of `draft`. Subsequent reads from it will return its default value.
-  public mutating func clearDraft() {self._draft = nil}
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-
-  fileprivate var _updateTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-  fileprivate var _draft: Hawkr_Procurement_V1alpha1_SellerQuote? = nil
-}
-
 /// SellerResponseVersion 是賣家送出的一個正式回價版本，不可變。
 public nonisolated struct Hawkr_Procurement_V1alpha1_SellerResponseVersion: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -3673,6 +3576,20 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SellerResponseClosure: Send
   fileprivate var _writeClosedTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
+public nonisolated struct Hawkr_Procurement_V1alpha1_SellerAcceptance: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var orderNo: String = String()
+
+  public var sellerResponseVersion: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Hawkr_Procurement_V1alpha1_SellerPublicationListItem: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -3706,9 +3623,16 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SellerPublicationListItem: 
   /// Clears the value of `latestResponseStatus`. Subsequent reads from it will return its default value.
   public mutating func clearLatestResponseStatus() {self._latestResponseStatus = nil}
 
-  public var hasDraft_p: Bool = false
-
   public var writeClosedReason: Hawkr_Procurement_V1alpha1_WriteClosedReason = .unspecified
+
+  public var acceptance: Hawkr_Procurement_V1alpha1_SellerAcceptance {
+    get {_acceptance ?? Hawkr_Procurement_V1alpha1_SellerAcceptance()}
+    set {_acceptance = newValue}
+  }
+  /// Returns true if `acceptance` has been explicitly set.
+  public var hasAcceptance: Bool {self._acceptance != nil}
+  /// Clears the value of `acceptance`. Subsequent reads from it will return its default value.
+  public mutating func clearAcceptance() {self._acceptance = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3717,6 +3641,7 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_SellerPublicationListItem: 
   fileprivate var _publication: Hawkr_Procurement_V1alpha1_SellerPublicationSummary? = nil
   fileprivate var _sellerFacingPayload: Hawkr_Procurement_V1alpha1_SellerFacingRfq? = nil
   fileprivate var _latestResponseStatus: Hawkr_Procurement_V1alpha1_SellerResponseStatus? = nil
+  fileprivate var _acceptance: Hawkr_Procurement_V1alpha1_SellerAcceptance? = nil
 }
 
 public nonisolated struct Hawkr_Procurement_V1alpha1_ListSellerPublicationsRequest: Sendable {
@@ -3774,16 +3699,6 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_GetSellerPublicationRespons
   /// Clears the value of `publication`. Subsequent reads from it will return its default value.
   public mutating func clearPublication() {_uniqueStorage()._publication = nil}
 
-  /// 還沒存過草稿時不設。
-  public var draft: Hawkr_Procurement_V1alpha1_SellerResponseDraft {
-    get {_storage._draft ?? Hawkr_Procurement_V1alpha1_SellerResponseDraft()}
-    set {_uniqueStorage()._draft = newValue}
-  }
-  /// Returns true if `draft` has been explicitly set.
-  public var hasDraft: Bool {_storage._draft != nil}
-  /// Clears the value of `draft`. Subsequent reads from it will return its default value.
-  public mutating func clearDraft() {_uniqueStorage()._draft = nil}
-
   /// 還沒有正式回價時不設。
   public var latestResponse: Hawkr_Procurement_V1alpha1_SellerResponseVersion {
     get {_storage._latestResponse ?? Hawkr_Procurement_V1alpha1_SellerResponseVersion()}
@@ -3808,59 +3723,20 @@ public nonisolated struct Hawkr_Procurement_V1alpha1_GetSellerPublicationRespons
     set {_uniqueStorage()._writeClosedReason = newValue}
   }
 
+  public var acceptance: Hawkr_Procurement_V1alpha1_SellerAcceptance {
+    get {_storage._acceptance ?? Hawkr_Procurement_V1alpha1_SellerAcceptance()}
+    set {_uniqueStorage()._acceptance = newValue}
+  }
+  /// Returns true if `acceptance` has been explicitly set.
+  public var hasAcceptance: Bool {_storage._acceptance != nil}
+  /// Clears the value of `acceptance`. Subsequent reads from it will return its default value.
+  public mutating func clearAcceptance() {_uniqueStorage()._acceptance = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
-}
-
-public nonisolated struct Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftRequest: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var publicationID: String = String()
-
-  /// 空字串表示建立第一版；草稿已存在時回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，metadata 的 conflictTarget 是 draft。
-  /// 更新時帶讀到的草稿版本，不符同樣回 ABORTED。
-  public var expectedDraftVersion: String = String()
-
-  public var draft: Hawkr_Procurement_V1alpha1_SellerQuote {
-    get {_draft ?? Hawkr_Procurement_V1alpha1_SellerQuote()}
-    set {_draft = newValue}
-  }
-  /// Returns true if `draft` has been explicitly set.
-  public var hasDraft: Bool {self._draft != nil}
-  /// Clears the value of `draft`. Subsequent reads from it will return its default value.
-  public mutating func clearDraft() {self._draft = nil}
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-
-  fileprivate var _draft: Hawkr_Procurement_V1alpha1_SellerQuote? = nil
-}
-
-public nonisolated struct Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftResponse: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var draft: Hawkr_Procurement_V1alpha1_SellerResponseDraft {
-    get {_draft ?? Hawkr_Procurement_V1alpha1_SellerResponseDraft()}
-    set {_draft = newValue}
-  }
-  /// Returns true if `draft` has been explicitly set.
-  public var hasDraft: Bool {self._draft != nil}
-  /// Clears the value of `draft`. Subsequent reads from it will return its default value.
-  public mutating func clearDraft() {self._draft = nil}
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-
-  fileprivate var _draft: Hawkr_Procurement_V1alpha1_SellerResponseDraft? = nil
 }
 
 public nonisolated struct Hawkr_Procurement_V1alpha1_SubmitSellerResponseRequest: Sendable {
@@ -4046,10 +3922,6 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PublicationState: SwiftProtobuf
 
 nonisolated extension Hawkr_Procurement_V1alpha1_SellerResponseType: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SELLER_RESPONSE_TYPE_UNSPECIFIED\0\u{1}SELLER_RESPONSE_TYPE_MANUAL_QUOTE\0\u{1}SELLER_RESPONSE_TYPE_ACCEPT_NON_PRICE_TERMS_WITH_QUOTE\0")
-}
-
-nonisolated extension Hawkr_Procurement_V1alpha1_TaxInclusionBasis: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TAX_INCLUSION_BASIS_UNSPECIFIED\0\u{1}TAX_INCLUSION_BASIS_TAX_INCLUDED\0\u{1}TAX_INCLUSION_BASIS_TAX_EXCLUDED\0")
 }
 
 nonisolated extension Hawkr_Procurement_V1alpha1_SellerResponseStatus: SwiftProtobuf._ProtoNameProviding {
@@ -7149,7 +7021,7 @@ nonisolated extension Hawkr_Procurement_V1alpha1_DeleteConversationResponse: Swi
 
 nonisolated extension Hawkr_Procurement_V1alpha1_SellerQuote: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SellerQuote"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}response_type\0\u{3}spec_note\0\u{4}\u{2}offered_quantity\0\u{4}\u{3}goods_amount\0\u{3}shipping_amount\0\u{3}tax_amount\0\u{3}tax_inclusion_basis\0\u{3}total_amount\0\u{3}handling_days\0\u{3}promised_delivery_time\0\u{3}valid_until_time\0\u{3}terms_note\0\u{3}deviation_disclosure\0\u{b}unit_basis\0\u{b}offered_quantity_unit\0\u{b}conversion_basis\0\u{c}\u{3}\u{1}\u{c}\u{5}\u{1}\u{c}\u{6}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}response_type\0\u{3}spec_note\0\u{3}offered_quantity\0\u{3}goods_amount\0\u{3}shipping_amount\0\u{3}total_amount\0\u{3}handling_days\0\u{3}promised_delivery_date\0\u{3}valid_days\0\u{3}valid_until_time\0\u{3}terms_note\0\u{3}deviation_disclosure\0")
 
   fileprivate class _StorageClass {
     var _responseType: Hawkr_Procurement_V1alpha1_SellerResponseType = .unspecified
@@ -7157,11 +7029,10 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerQuote: SwiftProtobuf.Mess
     var _offeredQuantity: Int32 = 0
     var _goodsAmount: Google_Type_Money? = nil
     var _shippingAmount: Google_Type_Money? = nil
-    var _taxAmount: Google_Type_Money? = nil
-    var _taxInclusionBasis: Hawkr_Procurement_V1alpha1_TaxInclusionBasis = .unspecified
     var _totalAmount: Google_Type_Money? = nil
     var _handlingDays: Int32? = nil
-    var _promisedDeliveryTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _promisedDeliveryDate: Google_Type_Date? = nil
+    var _validDays: Int32 = 0
     var _validUntilTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
     var _termsNote: String = String()
     var _deviationDisclosure: String = String()
@@ -7180,11 +7051,10 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerQuote: SwiftProtobuf.Mess
       _offeredQuantity = source._offeredQuantity
       _goodsAmount = source._goodsAmount
       _shippingAmount = source._shippingAmount
-      _taxAmount = source._taxAmount
-      _taxInclusionBasis = source._taxInclusionBasis
       _totalAmount = source._totalAmount
       _handlingDays = source._handlingDays
-      _promisedDeliveryTime = source._promisedDeliveryTime
+      _promisedDeliveryDate = source._promisedDeliveryDate
+      _validDays = source._validDays
       _validUntilTime = source._validUntilTime
       _termsNote = source._termsNote
       _deviationDisclosure = source._deviationDisclosure
@@ -7208,17 +7078,16 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerQuote: SwiftProtobuf.Mess
         switch fieldNumber {
         case 1: try { try decoder.decodeSingularEnumField(value: &_storage._responseType) }()
         case 2: try { try decoder.decodeSingularStringField(value: &_storage._specNote) }()
-        case 4: try { try decoder.decodeSingularInt32Field(value: &_storage._offeredQuantity) }()
-        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._goodsAmount) }()
-        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._shippingAmount) }()
-        case 9: try { try decoder.decodeSingularMessageField(value: &_storage._taxAmount) }()
-        case 10: try { try decoder.decodeSingularEnumField(value: &_storage._taxInclusionBasis) }()
-        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._totalAmount) }()
-        case 12: try { try decoder.decodeSingularInt32Field(value: &_storage._handlingDays) }()
-        case 13: try { try decoder.decodeSingularMessageField(value: &_storage._promisedDeliveryTime) }()
-        case 14: try { try decoder.decodeSingularMessageField(value: &_storage._validUntilTime) }()
-        case 15: try { try decoder.decodeSingularStringField(value: &_storage._termsNote) }()
-        case 16: try { try decoder.decodeSingularStringField(value: &_storage._deviationDisclosure) }()
+        case 3: try { try decoder.decodeSingularInt32Field(value: &_storage._offeredQuantity) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._goodsAmount) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._shippingAmount) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._totalAmount) }()
+        case 7: try { try decoder.decodeSingularInt32Field(value: &_storage._handlingDays) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._promisedDeliveryDate) }()
+        case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._validDays) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._validUntilTime) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._termsNote) }()
+        case 12: try { try decoder.decodeSingularStringField(value: &_storage._deviationDisclosure) }()
         default: break
         }
       }
@@ -7238,37 +7107,34 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerQuote: SwiftProtobuf.Mess
         try visitor.visitSingularStringField(value: _storage._specNote, fieldNumber: 2)
       }
       if _storage._offeredQuantity != 0 {
-        try visitor.visitSingularInt32Field(value: _storage._offeredQuantity, fieldNumber: 4)
+        try visitor.visitSingularInt32Field(value: _storage._offeredQuantity, fieldNumber: 3)
       }
       try { if let v = _storage._goodsAmount {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
       } }()
       try { if let v = _storage._shippingAmount {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
       } }()
-      try { if let v = _storage._taxAmount {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
-      } }()
-      if _storage._taxInclusionBasis != .unspecified {
-        try visitor.visitSingularEnumField(value: _storage._taxInclusionBasis, fieldNumber: 10)
-      }
       try { if let v = _storage._totalAmount {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
       } }()
       try { if let v = _storage._handlingDays {
-        try visitor.visitSingularInt32Field(value: v, fieldNumber: 12)
+        try visitor.visitSingularInt32Field(value: v, fieldNumber: 7)
       } }()
-      try { if let v = _storage._promisedDeliveryTime {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+      try { if let v = _storage._promisedDeliveryDate {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
       } }()
+      if _storage._validDays != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._validDays, fieldNumber: 9)
+      }
       try { if let v = _storage._validUntilTime {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
       } }()
       if !_storage._termsNote.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._termsNote, fieldNumber: 15)
+        try visitor.visitSingularStringField(value: _storage._termsNote, fieldNumber: 11)
       }
       if !_storage._deviationDisclosure.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._deviationDisclosure, fieldNumber: 16)
+        try visitor.visitSingularStringField(value: _storage._deviationDisclosure, fieldNumber: 12)
       }
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -7284,11 +7150,10 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerQuote: SwiftProtobuf.Mess
         if _storage._offeredQuantity != rhs_storage._offeredQuantity {return false}
         if _storage._goodsAmount != rhs_storage._goodsAmount {return false}
         if _storage._shippingAmount != rhs_storage._shippingAmount {return false}
-        if _storage._taxAmount != rhs_storage._taxAmount {return false}
-        if _storage._taxInclusionBasis != rhs_storage._taxInclusionBasis {return false}
         if _storage._totalAmount != rhs_storage._totalAmount {return false}
         if _storage._handlingDays != rhs_storage._handlingDays {return false}
-        if _storage._promisedDeliveryTime != rhs_storage._promisedDeliveryTime {return false}
+        if _storage._promisedDeliveryDate != rhs_storage._promisedDeliveryDate {return false}
+        if _storage._validDays != rhs_storage._validDays {return false}
         if _storage._validUntilTime != rhs_storage._validUntilTime {return false}
         if _storage._termsNote != rhs_storage._termsNote {return false}
         if _storage._deviationDisclosure != rhs_storage._deviationDisclosure {return false}
@@ -7723,7 +7588,7 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutRequest: Sw
 
 nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PreviewQuoteCheckoutResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0\u{1}item\0\u{1}spec\0\u{1}quantity\0\u{1}unit\0\u{3}goods_amount\0\u{3}shipping_amount\0\u{3}tax_amount\0\u{3}total_amount\0\u{3}handling_days\0\u{3}valid_until_time\0\u{3}delivery_area\0\u{1}acceptability\0\u{3}payment_publishable_key\0\u{3}seller_facing_payload_hash\0\u{3}seller_response_version\0\u{3}reference_images\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0\u{1}item\0\u{1}spec\0\u{1}quantity\0\u{1}unit\0\u{3}goods_amount\0\u{3}shipping_amount\0\u{3}total_amount\0\u{3}handling_days\0\u{3}valid_until_time\0\u{3}delivery_area\0\u{1}acceptability\0\u{3}payment_publishable_key\0\u{3}seller_facing_payload_hash\0\u{3}seller_response_version\0\u{3}reference_images\0")
 
   fileprivate class _StorageClass {
     var _store: Hawkr_Common_V1alpha1_StoreCard? = nil
@@ -7733,7 +7598,6 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse: S
     var _unit: Hawkr_Common_V1alpha1_Unit = .unspecified
     var _goodsAmount: Google_Type_Money? = nil
     var _shippingAmount: Google_Type_Money? = nil
-    var _taxAmount: Google_Type_Money? = nil
     var _totalAmount: Google_Type_Money? = nil
     var _handlingDays: Int32 = 0
     var _validUntilTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
@@ -7760,7 +7624,6 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse: S
       _unit = source._unit
       _goodsAmount = source._goodsAmount
       _shippingAmount = source._shippingAmount
-      _taxAmount = source._taxAmount
       _totalAmount = source._totalAmount
       _handlingDays = source._handlingDays
       _validUntilTime = source._validUntilTime
@@ -7795,16 +7658,15 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse: S
         case 5: try { try decoder.decodeSingularEnumField(value: &_storage._unit) }()
         case 6: try { try decoder.decodeSingularMessageField(value: &_storage._goodsAmount) }()
         case 7: try { try decoder.decodeSingularMessageField(value: &_storage._shippingAmount) }()
-        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._taxAmount) }()
-        case 9: try { try decoder.decodeSingularMessageField(value: &_storage._totalAmount) }()
-        case 10: try { try decoder.decodeSingularInt32Field(value: &_storage._handlingDays) }()
-        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._validUntilTime) }()
-        case 12: try { try decoder.decodeSingularMessageField(value: &_storage._deliveryArea) }()
-        case 13: try { try decoder.decodeSingularEnumField(value: &_storage._acceptability) }()
-        case 14: try { try decoder.decodeSingularStringField(value: &_storage._paymentPublishableKey) }()
-        case 15: try { try decoder.decodeSingularStringField(value: &_storage._sellerFacingPayloadHash) }()
-        case 16: try { try decoder.decodeSingularStringField(value: &_storage._sellerResponseVersion) }()
-        case 17: try { try decoder.decodeRepeatedMessageField(value: &_storage._referenceImages) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._totalAmount) }()
+        case 9: try { try decoder.decodeSingularInt32Field(value: &_storage._handlingDays) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._validUntilTime) }()
+        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._deliveryArea) }()
+        case 12: try { try decoder.decodeSingularEnumField(value: &_storage._acceptability) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._paymentPublishableKey) }()
+        case 14: try { try decoder.decodeSingularStringField(value: &_storage._sellerFacingPayloadHash) }()
+        case 15: try { try decoder.decodeSingularStringField(value: &_storage._sellerResponseVersion) }()
+        case 16: try { try decoder.decodeRepeatedMessageField(value: &_storage._referenceImages) }()
         default: break
         }
       }
@@ -7838,35 +7700,32 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse: S
       try { if let v = _storage._shippingAmount {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
       } }()
-      try { if let v = _storage._taxAmount {
+      try { if let v = _storage._totalAmount {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
       } }()
-      try { if let v = _storage._totalAmount {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
-      } }()
       if _storage._handlingDays != 0 {
-        try visitor.visitSingularInt32Field(value: _storage._handlingDays, fieldNumber: 10)
+        try visitor.visitSingularInt32Field(value: _storage._handlingDays, fieldNumber: 9)
       }
       try { if let v = _storage._validUntilTime {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
       } }()
       try { if let v = _storage._deliveryArea {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
       } }()
       if _storage._acceptability != .unspecified {
-        try visitor.visitSingularEnumField(value: _storage._acceptability, fieldNumber: 13)
+        try visitor.visitSingularEnumField(value: _storage._acceptability, fieldNumber: 12)
       }
       if !_storage._paymentPublishableKey.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._paymentPublishableKey, fieldNumber: 14)
+        try visitor.visitSingularStringField(value: _storage._paymentPublishableKey, fieldNumber: 13)
       }
       if !_storage._sellerFacingPayloadHash.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._sellerFacingPayloadHash, fieldNumber: 15)
+        try visitor.visitSingularStringField(value: _storage._sellerFacingPayloadHash, fieldNumber: 14)
       }
       if !_storage._sellerResponseVersion.isEmpty {
-        try visitor.visitSingularStringField(value: _storage._sellerResponseVersion, fieldNumber: 16)
+        try visitor.visitSingularStringField(value: _storage._sellerResponseVersion, fieldNumber: 15)
       }
       if !_storage._referenceImages.isEmpty {
-        try visitor.visitRepeatedMessageField(value: _storage._referenceImages, fieldNumber: 17)
+        try visitor.visitRepeatedMessageField(value: _storage._referenceImages, fieldNumber: 16)
       }
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -7884,7 +7743,6 @@ nonisolated extension Hawkr_Procurement_V1alpha1_PreviewQuoteCheckoutResponse: S
         if _storage._unit != rhs_storage._unit {return false}
         if _storage._goodsAmount != rhs_storage._goodsAmount {return false}
         if _storage._shippingAmount != rhs_storage._shippingAmount {return false}
-        if _storage._taxAmount != rhs_storage._taxAmount {return false}
         if _storage._totalAmount != rhs_storage._totalAmount {return false}
         if _storage._handlingDays != rhs_storage._handlingDays {return false}
         if _storage._validUntilTime != rhs_storage._validUntilTime {return false}
@@ -8783,50 +8641,6 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerPublicationSummary: Swift
   }
 }
 
-nonisolated extension Hawkr_Procurement_V1alpha1_SellerResponseDraft: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".SellerResponseDraft"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}draft_version\0\u{3}update_time\0\u{1}draft\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.draftVersion) }()
-      case 2: try { try decoder.decodeSingularMessageField(value: &self._updateTime) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._draft) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.draftVersion.isEmpty {
-      try visitor.visitSingularStringField(value: self.draftVersion, fieldNumber: 1)
-    }
-    try { if let v = self._updateTime {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
-    } }()
-    try { if let v = self._draft {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    } }()
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Procurement_V1alpha1_SellerResponseDraft, rhs: Hawkr_Procurement_V1alpha1_SellerResponseDraft) -> Bool {
-    if lhs.draftVersion != rhs.draftVersion {return false}
-    if lhs._updateTime != rhs._updateTime {return false}
-    if lhs._draft != rhs._draft {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
 nonisolated extension Hawkr_Procurement_V1alpha1_SellerResponseVersion: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SellerResponseVersion"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}seller_response_id\0\u{3}seller_response_version\0\u{3}publication_id\0\u{1}status\0\u{3}payload_hash\0\u{3}submit_time\0\u{3}superseded_by_version\0\u{3}outside_buyer_requested_range\0\u{1}quote\0\u{1}replayed\0")
@@ -8965,9 +8779,44 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerResponseClosure: SwiftPro
   }
 }
 
+nonisolated extension Hawkr_Procurement_V1alpha1_SellerAcceptance: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SellerAcceptance"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{3}seller_response_version\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.sellerResponseVersion) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.orderNo.isEmpty {
+      try visitor.visitSingularStringField(value: self.orderNo, fieldNumber: 1)
+    }
+    if !self.sellerResponseVersion.isEmpty {
+      try visitor.visitSingularStringField(value: self.sellerResponseVersion, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Procurement_V1alpha1_SellerAcceptance, rhs: Hawkr_Procurement_V1alpha1_SellerAcceptance) -> Bool {
+    if lhs.orderNo != rhs.orderNo {return false}
+    if lhs.sellerResponseVersion != rhs.sellerResponseVersion {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Hawkr_Procurement_V1alpha1_SellerPublicationListItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SellerPublicationListItem"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}publication\0\u{3}seller_facing_payload\0\u{3}latest_response_status\0\u{3}has_draft\0\u{3}write_closed_reason\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}publication\0\u{3}seller_facing_payload\0\u{3}latest_response_status\0\u{3}write_closed_reason\0\u{1}acceptance\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8978,8 +8827,8 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerPublicationListItem: Swif
       case 1: try { try decoder.decodeSingularMessageField(value: &self._publication) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._sellerFacingPayload) }()
       case 3: try { try decoder.decodeSingularEnumField(value: &self._latestResponseStatus) }()
-      case 4: try { try decoder.decodeSingularBoolField(value: &self.hasDraft_p) }()
-      case 5: try { try decoder.decodeSingularEnumField(value: &self.writeClosedReason) }()
+      case 4: try { try decoder.decodeSingularEnumField(value: &self.writeClosedReason) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._acceptance) }()
       default: break
       }
     }
@@ -8999,12 +8848,12 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerPublicationListItem: Swif
     try { if let v = self._latestResponseStatus {
       try visitor.visitSingularEnumField(value: v, fieldNumber: 3)
     } }()
-    if self.hasDraft_p != false {
-      try visitor.visitSingularBoolField(value: self.hasDraft_p, fieldNumber: 4)
-    }
     if self.writeClosedReason != .unspecified {
-      try visitor.visitSingularEnumField(value: self.writeClosedReason, fieldNumber: 5)
+      try visitor.visitSingularEnumField(value: self.writeClosedReason, fieldNumber: 4)
     }
+    try { if let v = self._acceptance {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -9012,8 +8861,8 @@ nonisolated extension Hawkr_Procurement_V1alpha1_SellerPublicationListItem: Swif
     if lhs._publication != rhs._publication {return false}
     if lhs._sellerFacingPayload != rhs._sellerFacingPayload {return false}
     if lhs._latestResponseStatus != rhs._latestResponseStatus {return false}
-    if lhs.hasDraft_p != rhs.hasDraft_p {return false}
     if lhs.writeClosedReason != rhs.writeClosedReason {return false}
+    if lhs._acceptance != rhs._acceptance {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -9121,14 +8970,14 @@ nonisolated extension Hawkr_Procurement_V1alpha1_GetSellerPublicationRequest: Sw
 
 nonisolated extension Hawkr_Procurement_V1alpha1_GetSellerPublicationResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetSellerPublicationResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}publication\0\u{1}draft\0\u{3}latest_response\0\u{3}seller_facing_payload\0\u{3}write_closed_reason\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}publication\0\u{3}latest_response\0\u{3}seller_facing_payload\0\u{3}write_closed_reason\0\u{1}acceptance\0")
 
   fileprivate class _StorageClass {
     var _publication: Hawkr_Procurement_V1alpha1_SellerPublicationSummary? = nil
-    var _draft: Hawkr_Procurement_V1alpha1_SellerResponseDraft? = nil
     var _latestResponse: Hawkr_Procurement_V1alpha1_SellerResponseVersion? = nil
     var _sellerFacingPayload: Hawkr_Procurement_V1alpha1_SellerFacingRfq? = nil
     var _writeClosedReason: Hawkr_Procurement_V1alpha1_WriteClosedReason = .unspecified
+    var _acceptance: Hawkr_Procurement_V1alpha1_SellerAcceptance? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -9140,10 +8989,10 @@ nonisolated extension Hawkr_Procurement_V1alpha1_GetSellerPublicationResponse: S
 
     init(copying source: _StorageClass) {
       _publication = source._publication
-      _draft = source._draft
       _latestResponse = source._latestResponse
       _sellerFacingPayload = source._sellerFacingPayload
       _writeClosedReason = source._writeClosedReason
+      _acceptance = source._acceptance
     }
   }
 
@@ -9163,10 +9012,10 @@ nonisolated extension Hawkr_Procurement_V1alpha1_GetSellerPublicationResponse: S
         // enabled. https://github.com/apple/swift-protobuf/issues/1034
         switch fieldNumber {
         case 1: try { try decoder.decodeSingularMessageField(value: &_storage._publication) }()
-        case 2: try { try decoder.decodeSingularMessageField(value: &_storage._draft) }()
-        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._latestResponse) }()
-        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._sellerFacingPayload) }()
-        case 5: try { try decoder.decodeSingularEnumField(value: &_storage._writeClosedReason) }()
+        case 2: try { try decoder.decodeSingularMessageField(value: &_storage._latestResponse) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._sellerFacingPayload) }()
+        case 4: try { try decoder.decodeSingularEnumField(value: &_storage._writeClosedReason) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._acceptance) }()
         default: break
         }
       }
@@ -9182,18 +9031,18 @@ nonisolated extension Hawkr_Procurement_V1alpha1_GetSellerPublicationResponse: S
       try { if let v = _storage._publication {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
       } }()
-      try { if let v = _storage._draft {
+      try { if let v = _storage._latestResponse {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
       } }()
-      try { if let v = _storage._latestResponse {
+      try { if let v = _storage._sellerFacingPayload {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
       } }()
-      try { if let v = _storage._sellerFacingPayload {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-      } }()
       if _storage._writeClosedReason != .unspecified {
-        try visitor.visitSingularEnumField(value: _storage._writeClosedReason, fieldNumber: 5)
+        try visitor.visitSingularEnumField(value: _storage._writeClosedReason, fieldNumber: 4)
       }
+      try { if let v = _storage._acceptance {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -9204,92 +9053,14 @@ nonisolated extension Hawkr_Procurement_V1alpha1_GetSellerPublicationResponse: S
         let _storage = _args.0
         let rhs_storage = _args.1
         if _storage._publication != rhs_storage._publication {return false}
-        if _storage._draft != rhs_storage._draft {return false}
         if _storage._latestResponse != rhs_storage._latestResponse {return false}
         if _storage._sellerFacingPayload != rhs_storage._sellerFacingPayload {return false}
         if _storage._writeClosedReason != rhs_storage._writeClosedReason {return false}
+        if _storage._acceptance != rhs_storage._acceptance {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".UpsertSellerResponseDraftRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}publication_id\0\u{3}expected_draft_version\0\u{1}draft\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.publicationID) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.expectedDraftVersion) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._draft) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.publicationID.isEmpty {
-      try visitor.visitSingularStringField(value: self.publicationID, fieldNumber: 1)
-    }
-    if !self.expectedDraftVersion.isEmpty {
-      try visitor.visitSingularStringField(value: self.expectedDraftVersion, fieldNumber: 2)
-    }
-    try { if let v = self._draft {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    } }()
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftRequest, rhs: Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftRequest) -> Bool {
-    if lhs.publicationID != rhs.publicationID {return false}
-    if lhs.expectedDraftVersion != rhs.expectedDraftVersion {return false}
-    if lhs._draft != rhs._draft {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".UpsertSellerResponseDraftResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}draft\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._draft) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._draft {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    } }()
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftResponse, rhs: Hawkr_Procurement_V1alpha1_UpsertSellerResponseDraftResponse) -> Bool {
-    if lhs._draft != rhs._draft {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

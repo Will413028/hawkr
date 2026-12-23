@@ -74,7 +74,6 @@ type ProcurementBuyerQuoteAcceptance struct {
 	Currency                  string
 	GoodsAmount               int64
 	ShippingAmount            int64
-	TaxAmount                 int64
 	AcceptedDealPrice         int64
 	State                     string
 	OrderNo                   string
@@ -236,36 +235,26 @@ type ProcurementSellerResponse struct {
 	UpdatedAt             time.Time
 }
 
-type ProcurementSellerResponseDraft struct {
-	SellerResponseID uuid.UUID
-	Payload          []byte
-	Version          int32
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-}
-
 type ProcurementSellerResponseVersion struct {
-	ID                  uuid.UUID
-	SellerResponseID    uuid.UUID
-	Version             int32
-	ResponseType        string
-	SpecNote            string
-	OfferedQuantity     int32
-	Currency            string
-	GoodsAmount         int64
-	ShippingAmount      int64
-	TaxAmount           int64
-	TaxInclusionBasis   string
-	TotalAmount         int64
-	HandlingDays        int32
-	PromisedDeliveryAt  *time.Time
-	ValidUntil          time.Time
-	TermsNote           string
-	DeviationDisclosure string
-	PublicationVersion  int32
-	ClientRequestID     uuid.UUID
-	SubmittedAt         time.Time
-	CreatedAt           time.Time
+	ID                   uuid.UUID
+	SellerResponseID     uuid.UUID
+	Version              int32
+	ResponseType         string
+	SpecNote             string
+	OfferedQuantity      int32
+	Currency             string
+	GoodsAmount          int64
+	ShippingAmount       int64
+	TotalAmount          int64
+	HandlingDays         int32
+	PromisedDeliveryDate *time.Time
+	ValidUntil           time.Time
+	TermsNote            string
+	DeviationDisclosure  string
+	PublicationVersion   int32
+	ClientRequestID      uuid.UUID
+	SubmittedAt          time.Time
+	CreatedAt            time.Time
 }
 
 type ProcurementTurn struct {

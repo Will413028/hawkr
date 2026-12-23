@@ -50,16 +50,12 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 	if err != nil {
 		return model.SellerResponseVersion{}, err
 	}
-	hash, err := quote.PayloadHash(n.Quote)
-	if err != nil {
-		return model.SellerResponseVersion{}, err
-	}
 	var out model.SellerResponseVersion
 	err = s.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.guardWrite(ctx, in.StoreID); err != nil {
 			return err
 		}
-		if err := s.checkQuoteCurrency(ctx, in.StoreID, n.Quote.Currency); err != nil {
+		if err := s.checkQuoteCurrency(ctx, in.StoreID, n.Currency); err != nil {
 			return err
 		}
 		q := store.New(s.DB.Conn(ctx))
@@ -74,7 +70,7 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		first, err := q.GetSellerResponseVersionByKey(ctx, store.GetSellerResponseVersionByKeyParams{SellerResponseID: resp.ID, ClientRequestID: in.ClientRequestID})
 		switch {
 		case err == nil:
-			out, err = replay(first, resp, v, hash, in, expectedPublication, expectedResponse, s.Now())
+			out, err = replay(first, resp, v, n, in.ExpectedSellerFacingHash, expectedPublication, expectedResponse, s.Now())
 			return err
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("sellerside：讀取回價的冪等鍵：%w", err)
@@ -86,24 +82,20 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 		if err != nil {
 			return err
 		}
-		if err := checkRangeCurrency(ctx, n.Quote.Currency, v.payload); err != nil {
+		now = now.UTC().Truncate(time.Microsecond)
+		if err := checkRangeCurrency(ctx, n.Currency, v.payload); err != nil {
 			return err
 		}
 		if expectedResponse != resp.LatestVersion {
 			return quote.VersionConflict("the seller response changed", quote.TargetSellerResponse)
 		}
-		if !n.Quote.ValidUntil.After(now) {
-			return apperr.InvalidInputOn([]string{"ValidUntil"}, "ValidUntil 必須在現在之後")
-		}
-		if n.Quote.ValidUntil.After(now.Add(MaxQuoteValidity)) {
-			return apperr.InvalidInputOn([]string{"ValidUntil"}, "ValidUntil 不得晚於 90 天後")
-		}
 		next := resp.LatestVersion + 1
+		qt := quoteOf(n, validUntil(now, n.ValidDays))
 		row, err := q.InsertSellerResponseVersion(ctx, store.InsertSellerResponseVersionParams{
-			ID: uuid.NewV7(), SellerResponseID: resp.ID, Version: next, ResponseType: n.Quote.ResponseType, SpecNote: n.Quote.SpecNote,
-			OfferedQuantity: n.Quote.OfferedQuantity, Currency: n.Quote.Currency, GoodsAmount: n.Quote.GoodsAmount, ShippingAmount: n.Quote.ShippingAmount,
-			TaxAmount: n.Quote.TaxAmount, TaxInclusionBasis: n.Quote.TaxInclusionBasis, TotalAmount: n.Quote.TotalAmount, HandlingDays: n.Quote.HandlingDays,
-			PromisedDeliveryAt: n.Quote.PromisedDelivery, ValidUntil: n.Quote.ValidUntil, TermsNote: n.Quote.TermsNote, DeviationDisclosure: n.Quote.DeviationDisclosure,
+			ID: uuid.NewV7(), SellerResponseID: resp.ID, Version: next, ResponseType: qt.ResponseType, SpecNote: qt.SpecNote,
+			OfferedQuantity: qt.OfferedQuantity, Currency: qt.Currency, GoodsAmount: qt.GoodsAmount, ShippingAmount: qt.ShippingAmount,
+			TotalAmount: qt.TotalAmount, HandlingDays: qt.HandlingDays,
+			PromisedDeliveryDate: qt.PromisedDeliveryDate, ValidUntil: qt.ValidUntil, TermsNote: qt.TermsNote, DeviationDisclosure: qt.DeviationDisclosure,
 			PublicationVersion: v.pub.Version, ClientRequestID: in.ClientRequestID, Now: now,
 		})
 		if err != nil {
@@ -123,13 +115,16 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 	return out, err
 }
 
-func replay(first store.ProcurementSellerResponseVersion, resp store.ProcurementSellerResponse, v view, hash string, in SubmitInput, expectedPublication, expectedResponse int32, now time.Time) (model.SellerResponseVersion, error) {
-	qt := quote.QuoteOf(first)
-	firstHash, err := quote.PayloadHash(qt)
+func replay(first store.ProcurementSellerResponseVersion, resp store.ProcurementSellerResponse, v view, in model.QuoteInput, expectedHash string, expectedPublication, expectedResponse int32, now time.Time) (model.SellerResponseVersion, error) {
+	firstHash, err := quote.PayloadHash(quote.QuoteOf(first))
 	if err != nil {
 		return model.SellerResponseVersion{}, err
 	}
-	if firstHash != hash || expectedPublication != first.PublicationVersion || in.ExpectedSellerFacingHash != v.hash || expectedResponse != first.Version-1 {
+	hash, err := quote.PayloadHash(quoteOf(in, validUntil(first.SubmittedAt, in.ValidDays)))
+	if err != nil {
+		return model.SellerResponseVersion{}, err
+	}
+	if firstHash != hash || expectedPublication != first.PublicationVersion || expectedHash != v.hash || expectedResponse != first.Version-1 {
 		return model.SellerResponseVersion{}, quote.IdempotencyMismatch()
 	}
 	out, err := versionOf(resp, first, v.payload, now)

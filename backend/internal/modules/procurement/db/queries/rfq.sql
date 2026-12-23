@@ -69,11 +69,11 @@ SELECT * FROM procurement.seller_responses WHERE publication_id = @publication_i
 -- name: InsertAcceptance :execrows
 INSERT INTO procurement.buyer_quote_acceptances (
     id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
-    seller_facing_hash, store_id, currency, goods_amount, shipping_amount, tax_amount, accepted_deal_price,
+    seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price,
     client_request_id, request_hash, order_no, payment_deadline, accepted_at, created_at, updated_at)
 VALUES (
     @id, @buyer_id, @request_id, @publication_id, @seller_response_id, @seller_response_version, @seller_response_payload_hash,
-    @seller_facing_hash, @store_id, @currency, @goods_amount, @shipping_amount, @tax_amount, @accepted_deal_price,
+    @seller_facing_hash, @store_id, @currency, @goods_amount, @shipping_amount, @accepted_deal_price,
     @client_request_id, @request_hash, @order_no, @payment_deadline, @now, @now, @now)
 ON CONFLICT DO NOTHING;
 

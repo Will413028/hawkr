@@ -226,6 +226,12 @@ const LOCAL_TIME_ALLOWLIST: Record<string, LocalTimeBudget> = {
 			"賣家分析的今天/昨天/7d/30d 區間邊界（dayStart/dayEnd/resolveRange）。" +
 			"改邊界會改變統計筆數。待裁決。",
 	},
+	"features/seller-center/rfqs/quoteInput.ts": {
+		count: 3,
+		reason:
+			"預計到貨日的最早可選日（今天）。DatePicker 產出的是瀏覽器本地的民曆字串，" +
+			"下限必須用同一套曆法比較；不渲染成文字。",
+	},
 };
 
 interface Violation {

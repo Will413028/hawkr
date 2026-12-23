@@ -116,17 +116,17 @@ func OutsideRange(lower, upper int64, v store.ProcurementSellerResponseVersion) 
 func QuoteOf(v store.ProcurementSellerResponseVersion) model.SellerQuote {
 	return model.SellerQuote{
 		ResponseType: v.ResponseType, SpecNote: v.SpecNote, OfferedQuantity: v.OfferedQuantity,
-		Currency: v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount, TaxAmount: v.TaxAmount,
-		TaxInclusionBasis: v.TaxInclusionBasis, TotalAmount: v.TotalAmount, HandlingDays: v.HandlingDays, PromisedDelivery: v.PromisedDeliveryAt,
+		Currency: v.Currency, GoodsAmount: v.GoodsAmount, ShippingAmount: v.ShippingAmount,
+		TotalAmount: v.TotalAmount, HandlingDays: v.HandlingDays, PromisedDeliveryDate: v.PromisedDeliveryDate,
 		ValidUntil: v.ValidUntil, TermsNote: v.TermsNote, DeviationDisclosure: v.DeviationDisclosure,
 	}
 }
 
 func PayloadHash(q model.SellerQuote) (string, error) {
 	return rfqhash.SellerResponse(rfqhash.SellerResponseInput{
-		SchemaVersion: rfqhash.SchemaV3, ResponseType: q.ResponseType, SpecNote: q.SpecNote,
-		OfferedQuantity: q.OfferedQuantity, Currency: q.Currency, GoodsAmount: q.GoodsAmount, ShippingAmount: q.ShippingAmount, TaxAmount: q.TaxAmount,
-		TaxInclusionBasis: q.TaxInclusionBasis, TotalAmount: q.TotalAmount, HandlingDays: q.HandlingDays, PromisedDelivery: q.PromisedDelivery,
+		SchemaVersion: rfqhash.ResponseSchemaV4, ResponseType: q.ResponseType, SpecNote: q.SpecNote,
+		OfferedQuantity: q.OfferedQuantity, Currency: q.Currency, GoodsAmount: q.GoodsAmount, ShippingAmount: q.ShippingAmount,
+		TotalAmount: q.TotalAmount, HandlingDays: q.HandlingDays, PromisedDeliveryDate: q.PromisedDeliveryDate,
 		ValidUntil: q.ValidUntil, TermsNote: q.TermsNote, DeviationDisclosure: q.DeviationDisclosure,
 	})
 }

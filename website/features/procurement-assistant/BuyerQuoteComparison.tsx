@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
-import { formatTaipeiDateTime } from "@/lib/date/taipei";
+import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/date/taipei";
 import { useUiText } from "@/lib/i18n/ui-text";
 import styles from "@/styles/features/procurement-assistant/buyer-quote-compare.module.css";
 import {
@@ -18,7 +18,6 @@ import {
 	roundedUnitPrice,
 	SELLER_QUOTE_RESPONSE_TYPE_LABEL,
 	shortVersionLabel,
-	TAX_INCLUSION_BASIS_LABEL,
 } from "./buyer-quote-contract";
 import { unitLabel } from "./unit-label";
 
@@ -106,7 +105,7 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 				</dd>
 			</div>
 			<div>
-				<dt>驗貨說明</dt>
+				<dt>{t("quoteSpecNoteLabel")}</dt>
 				<dd>{quote.specNote || "無"}</dd>
 			</div>
 			<div>
@@ -126,14 +125,6 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 				<dd>{formatTwdAmount(quote.shippingAmount)}</dd>
 			</div>
 			<div>
-				<dt>稅額</dt>
-				<dd>{formatTwdAmount(quote.taxAmount)}</dd>
-			</div>
-			<div>
-				<dt>稅務口徑</dt>
-				<dd>{TAX_INCLUSION_BASIS_LABEL[quote.taxInclusionBasis]}</dd>
-			</div>
-			<div>
 				<dt>總額</dt>
 				<dd>{`${formatTwdAmount(quote.totalAmount)} ${quote.currency}`}</dd>
 			</div>
@@ -143,7 +134,7 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 			</div>
 			<div>
 				<dt>承諾到貨</dt>
-				<dd>{taipeiOrDash(quote.promisedDeliveryAt)}</dd>
+				<dd>{formatTaipeiDate(quote.promisedDeliveryDate) || NOT_PROVIDED}</dd>
 			</div>
 			<div>
 				<dt>有效至</dt>
@@ -274,13 +265,6 @@ export default function BuyerQuoteComparison({
 												<strong>
 													{formatTwdAmount(response.quote.totalAmount)}
 												</strong>
-												<span>
-													{
-														TAX_INCLUSION_BASIS_LABEL[
-															response.quote.taxInclusionBasis
-														]
-													}
-												</span>
 											</td>
 											<td data-label={t("quoteHandlingDays")}>
 												{handlingDaysText(response.quote.handlingDays)}

@@ -100,6 +100,7 @@ const (
 	sellerDelegationPath = "/seller-center/delegation-activity"
 	sellerOnboardingPath = "/seller/onboarding"
 	sellerWalletPath     = "/seller-center/wallet"
+	sellerRfqsPath       = "/seller-center/rfqs"
 )
 
 var (
@@ -526,7 +527,7 @@ var rfqInvited = Define(Definition[RfqInvitedParams]{
 	Audiences:         []model.Audience{model.AudienceStore},
 	Category:          model.CategoryProcurement,
 	Presentation:      model.PresentationProcurement,
-	Channels:          inboxPush,
+	Channels:          inboxPushEmail,
 	IdempotencySource: "procurement.RfqPublished.Invites[].InviteID",
 	IdempotencyKey:    func(p RfqInvitedParams) string { return p.InviteID.String() },
 	OccurredAt:        func(p RfqInvitedParams) time.Time { return p.OccurredAt },
@@ -534,7 +535,8 @@ var rfqInvited = Define(Definition[RfqInvitedParams]{
 	Text: func(l uitext.Locale, _ RfqInvitedParams) (Content, error) {
 		return Content{Title: text.RfqInvitedTitle(l), Body: text.RfqInvitedBody(l)}, nil
 	},
-	Example: RfqInvitedParams{StoreID: 11, PublicationID: exampleReportID, InviteID: exampleRequestID, OccurredAt: exampleAt},
+	DeepLink: func(p RfqInvitedParams) string { return sellerRfqsPath + "/" + p.PublicationID.String() },
+	Example:  RfqInvitedParams{StoreID: 11, PublicationID: exampleReportID, InviteID: exampleRequestID, OccurredAt: exampleAt},
 })
 
 func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) {

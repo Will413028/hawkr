@@ -15,8 +15,6 @@ import (
 
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -43,8 +41,6 @@ func TestAnotherStoreAndAnUninvitedStoreSeeNothingAndCannotWrite(t *testing.T) {
 	if len(page.Items) != 0 {
 		t.Fatalf("沒被邀請的店列得到 %d 筆", len(page.Items))
 	}
-	_, err = svc.UpsertDraft(ctx, outsider, f.publication, "", f.validQuote())
-	wantKind(t, err, apperr.KindNotFound)
 	_, err = svc.Submit(ctx, f.submitIn(outsider, uuid.NewV7(), "", f.validQuote()))
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = svc.Decline(ctx, outsider, f.publication, "")
@@ -96,7 +92,7 @@ func TestGetReturnsTheSellerFacingContentAndSummary(t *testing.T) {
 		t.Fatalf("摘要 = %+v", d.Summary)
 	}
 	p := d.Payload
-	if p.Item != "帆布袋" || p.Unit == nil || p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 || d.Draft != nil || d.Latest != nil {
+	if p.Item != "帆布袋" || p.Unit == nil || p.LowerBoundAmount != 100 || p.UpperBoundAmount != 200 || d.Acceptance != nil || d.Latest != nil {
 		t.Fatalf("內容 = %+v", d)
 	}
 	if p.DeliveryArea != (model.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}) {
@@ -136,8 +132,6 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	}
 	_, err = svc.Get(ctx, outsider, f.publication)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
 	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	_, err = svc.Withdraw(ctx, invitedStore, f.publication, d.Latest.ResponseID, "1", "")
@@ -153,17 +147,14 @@ func TestListPagesByPublishTimeNewestFirst(t *testing.T) {
 	second := f.sibling(2, start.Add(time.Minute))
 	third := f.sibling(3, start.Add(2*time.Minute))
 	f.submit(invitedStore, "", f.validQuote())
-	if _, err := f.service().UpsertDraft(ctx, invitedStore, second.publication, "", model.QuoteInput{SpecNote: "草稿"}); err != nil {
-		t.Fatal(err)
-	}
 	svc := f.service()
 	first, err := svc.List(ctx, invitedStore, 2, "")
 	must(t, err)
 	if len(first.Items) != 2 || first.Items[0].Summary.PublicationID != third.publication || first.Items[1].Summary.PublicationID != second.publication || first.NextPageToken == "" {
 		t.Fatalf("第一頁 = %+v", first.Items)
 	}
-	if !first.Items[1].HasDraft || first.Items[1].LatestResponseStatus != nil || first.Items[0].HasDraft {
-		t.Fatalf("草稿與回價狀態 = %+v", first.Items)
+	if first.Items[0].LatestResponseStatus != nil || first.Items[1].LatestResponseStatus != nil {
+		t.Fatalf("沒回價的詢價沒有回價狀態 = %+v", first.Items)
 	}
 	rest, err := svc.List(ctx, invitedStore, 2, first.NextPageToken)
 	must(t, err)
@@ -179,76 +170,17 @@ func TestListPagesByPublishTimeNewestFirst(t *testing.T) {
 	wantKind(t, err, apperr.KindInvalidInput)
 }
 
-func TestDraftCreateUpdateAndVersionConflicts(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	svc := f.service()
-	days := int32(1)
-	in := model.QuoteInput{SpecNote: "草稿", Currency: "TWD", GoodsAmount: 10, HandlingDays: &days}
-	d1, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", in)
-	must(t, err)
-	if d1.Version != 1 {
-		t.Fatalf("第一版 = %+v", d1)
-	}
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", in)
-	wantConflict(t, err, sellerside.TargetDraft)
-	in.SpecNote = "草稿二"
-	d2, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "1", in)
-	must(t, err)
-	if d2.Version != 2 {
-		t.Fatalf("第二版 = %+v", d2)
-	}
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "1", in)
-	wantConflict(t, err, sellerside.TargetDraft)
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "x", in)
-	wantKind(t, err, apperr.KindInvalidInput)
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", model.QuoteInput{SpecNote: strings.Repeat("字", 1001)})
-	wantKind(t, err, apperr.KindInvalidInput)
-	got, err := svc.Get(ctx, invitedStore, f.publication)
-	must(t, err)
-	if got.Draft == nil || got.Draft.Version != 2 || got.Draft.Quote.SpecNote != "草稿二" || got.Draft.Quote.GoodsAmount != 10 || got.Draft.Quote.HandlingDays == nil || *got.Draft.Quote.HandlingDays != 1 {
-		t.Fatalf("讀回的草稿 = %+v", got.Draft)
-	}
-	if got.Latest != nil {
-		t.Fatal("草稿不是正式回價")
-	}
-}
-
-func TestInsertSellerDraftKeepsTheFirstPayloadOnConflict(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	in := model.QuoteInput{SpecNote: "第一份", Currency: "TWD", GoodsAmount: 10}
-	if _, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", in); err != nil {
-		t.Fatal(err)
-	}
-	var responseID uuid.UUID
-	if err := f.d.Pool().QueryRow(ctx, `SELECT seller_response_id FROM procurement.seller_response_drafts`).Scan(&responseID); err != nil {
-		t.Fatal(err)
-	}
-	q := store.New(f.d.Pool())
-	_, err := q.InsertSellerDraft(ctx, store.InsertSellerDraftParams{SellerResponseID: responseID, Payload: []byte(`{"SpecNote":"第二份"}`), Now: start})
-	if !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("已有草稿時要沒有列回來，得到 %v", err)
-	}
-	got, err := q.GetSellerDraft(ctx, responseID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Version != 1 || strings.Contains(string(got.Payload), "第二份") || !strings.Contains(string(got.Payload), "第一份") {
-		t.Fatalf("草稿被覆蓋：version=%d payload=%s", got.Version, got.Payload)
-	}
-}
-
 func TestSubmitCreatesAnImmutableVersionWhoseHashMatchesTheBuyersList(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 	days := int32(30)
-	promised := f.now.Add(24*time.Hour + 123456789*time.Nanosecond)
+	promised := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 	q := f.validQuote()
-	q.HandlingDays, q.PromisedDelivery, q.OfferedQuantity = &days, &promised, 12
+	q.HandlingDays, q.PromisedDeliveryDate, q.OfferedQuantity = &days, &promised, 12
 	v := f.submit(invitedStore, "", q)
 	if v.Version != 1 || v.Replayed || v.Status != model.ResponseActive || v.SupersededByVersion != 0 || v.Quote.Currency != "TWD" || v.Quote.OfferedQuantity != 12 ||
-		v.Quote.HandlingDays != 30 || !v.SubmittedAt.Equal(start) {
+		v.Quote.HandlingDays != 30 || !v.SubmittedAt.Equal(start) || !v.Quote.ValidUntil.Equal(start.AddDate(0, 0, 7)) ||
+		v.Quote.PromisedDeliveryDate == nil || !v.Quote.PromisedDeliveryDate.Equal(promised) {
 		t.Fatalf("送出結果 = %+v", v)
 	}
 	page, err := f.buyerQuotes().List(ctx, quote.ListInput{BuyerID: f.buyer, RequestID: f.request, PublicationID: f.publication})
@@ -270,12 +202,12 @@ func TestSubmitOutsideRangeIsFlaggedFromTheApprovalRange(t *testing.T) {
 	f := newFixture(t)
 	q := f.validQuote()
 	q.OfferedQuantity = 3
-	q.GoodsAmount, q.TotalAmount = 100, 170
+	q.GoodsAmount, q.TotalAmount = 100, 150
 	v := f.submit(invitedStore, "", q)
 	if !v.OutsideRange {
 		t.Fatalf("貨款 100 低於 3 件的區間 300 到 600：%+v", v)
 	}
-	q.GoodsAmount, q.TotalAmount = 400, 470
+	q.GoodsAmount, q.TotalAmount = 400, 450
 	if v2 := f.submit(invitedStore, "1", q); v2.OutsideRange {
 		t.Fatalf("貨款 400 在區間內：%+v", v2)
 	}
@@ -347,56 +279,6 @@ func TestSubmitReplayWithDifferentExpectedFieldsIsRejected(t *testing.T) {
 	}
 }
 
-func TestDraftSizeIsMeasuredByTheDatabase(t *testing.T) {
-	f := newFixture(t)
-	ctx := t.Context()
-	svc := f.service()
-	control := func(n int) string { return strings.Repeat("\x01", n) }
-	var over model.QuoteInput
-	for m := 1000; m >= 0; m-- {
-		over = model.QuoteInput{SpecNote: control(m), TermsNote: control(1000), DeviationDisclosure: control(1000)}
-		if b, err := json.Marshal(over); err != nil {
-			t.Fatal(err)
-		} else if len(b) <= 16384 {
-			break
-		}
-	}
-	var jsonbBytes int
-	payload, _ := json.Marshal(over)
-	if err := f.d.Pool().QueryRow(ctx, `SELECT octet_length($1::jsonb::text)`, string(payload)).Scan(&jsonbBytes); err != nil {
-		t.Fatal(err)
-	}
-	if len(payload) > 16384 || jsonbBytes <= 16384 {
-		t.Fatalf("測資要 Go 序列化在上限內（%d）、jsonb 文字超過（%d）", len(payload), jsonbBytes)
-	}
-	_, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", over)
-	wantKind(t, err, apperr.KindInvalidInput)
-	if !strings.Contains(err.Error(), "Draft") {
-		t.Errorf("要指向 Draft：%v", err)
-	}
-	plain := model.QuoteInput{SpecNote: control(1000), TermsNote: control(1000), DeviationDisclosure: control(1000)}
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", plain)
-	wantKind(t, err, apperr.KindInvalidInput)
-	amp := model.QuoteInput{SpecNote: strings.Repeat("&", 1000), TermsNote: strings.Repeat("<", 1000), DeviationDisclosure: strings.Repeat(">", 1000)}
-	if b, _ := json.Marshal(amp); len(b) <= 16384 {
-		t.Fatalf("測資要讓 Go 序列化超過 16384：%d", len(b))
-	}
-	if _, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", amp); err != nil {
-		t.Fatalf("& 很多但 jsonb 在上限內的草稿要收下：%v", err)
-	}
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", over)
-	wantConflict(t, err, sellerside.TargetDraft)
-}
-
-func TestSubmitIsNotCappedByTheDraftSize(t *testing.T) {
-	f := newFixture(t)
-	q := f.validQuote()
-	q.SpecNote, q.TermsNote, q.DeviationDisclosure = strings.Repeat("&", 1000), strings.Repeat("<", 1000), strings.Repeat(">", 1000)
-	if v := f.submit(invitedStore, "", q); v.Version != 1 {
-		t.Fatalf("送出 = %+v", v)
-	}
-}
-
 func TestListPageTokensAreBoundToTheirList(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
@@ -423,7 +305,7 @@ func TestSubmitReplayWithDifferentContentIsRejected(t *testing.T) {
 	_, err := f.service().Submit(ctx, f.submitIn(invitedStore, cid, "", f.validQuote()))
 	must(t, err)
 	changed := f.validQuote()
-	changed.GoodsAmount, changed.TotalAmount = 1001, 1071
+	changed.GoodsAmount, changed.TotalAmount = 1001, 1051
 	_, err = f.service().Submit(ctx, f.submitIn(invitedStore, cid, "", changed))
 	wantKind(t, err, apperr.KindInvalidInput)
 	if n := f.count("procurement.seller_response_versions"); n != 1 {
@@ -431,6 +313,10 @@ func TestSubmitReplayWithDifferentContentIsRejected(t *testing.T) {
 	}
 	changed = f.validQuote()
 	changed.SpecNote = "另一份規格"
+	_, err = f.service().Submit(ctx, f.submitIn(invitedStore, cid, "", changed))
+	wantKind(t, err, apperr.KindInvalidInput)
+	changed = f.validQuote()
+	changed.ValidDays = 14
 	_, err = f.service().Submit(ctx, f.submitIn(invitedStore, cid, "", changed))
 	wantKind(t, err, apperr.KindInvalidInput)
 }
@@ -480,7 +366,7 @@ func TestSubmitValidatesTheQuote(t *testing.T) {
 	cases := map[string]func(*model.QuoteInput){
 		"金額恆等式不成立":    func(q *model.QuoteInput) { q.TotalAmount = 1 },
 		"規格說明 1001 字": func(q *model.QuoteInput) { q.SpecNote = strings.Repeat("字", 1001) },
-		"有效期限已過":      func(q *model.QuoteInput) { past := f.now.Add(-time.Second); q.ValidUntil = &past },
+		"有效天數不在清單":    func(q *model.QuoteInput) { q.ValidDays = 15 },
 		"缺少數量":        func(q *model.QuoteInput) { q.OfferedQuantity = 0 },
 	}
 	for name, mutate := range cases {
@@ -501,7 +387,7 @@ func TestSubmitValidatesTheQuote(t *testing.T) {
 	}
 }
 
-func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
+func TestEveryWriteBlockConditionClosesSubmitAndAllButTheDeadlineCloseWithdraw(t *testing.T) {
 	type blocker struct {
 		name   string
 		reason apperr.Reason
@@ -540,17 +426,16 @@ func TestEveryWriteBlockConditionClosesDraftSubmitAndWithdraw(t *testing.T) {
 			d, err := svc.Get(ctx, invitedStore, f.publication)
 			must(t, err)
 			f.hash = d.Summary.SellerFacingHash
-			_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-			wantClosed(t, err, b.reason)
 			_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
 			wantClosed(t, err, b.reason)
 			_, err = svc.Withdraw(ctx, invitedStore, f.publication, mine.ResponseID, "1", "")
-			wantClosed(t, err, b.reason)
+			if b.closed == model.WriteClosedDeadlinePassed {
+				must(t, err)
+			} else {
+				wantClosed(t, err, b.reason)
+			}
 			if n := f.count("procurement.seller_response_versions WHERE seller_response_id = $1", mine.ResponseID); n != 1 {
 				t.Fatalf("被擋下的寫入留下版本：%d", n)
-			}
-			if n := f.count("procurement.seller_response_drafts"); n != 0 {
-				t.Fatalf("被擋下的寫入留下草稿：%d", n)
 			}
 			got, err := svc.Get(ctx, invitedStore, f.publication)
 			if err != nil || got.Latest == nil {
@@ -613,7 +498,8 @@ func TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins(t *testing.T) {
 				apply(f)
 			}
 			svc := f.service()
-			_, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
+			f.hash = f.currentHash()
+			_, err := svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 			wantClosed(t, err, c.reason)
 			d, err := svc.Get(ctx, invitedStore, f.publication)
 			must(t, err)
@@ -651,10 +537,10 @@ func TestADeadlineOfTodayStillAllowsWritesAndAFailedOrderReopensThem(t *testing.
 	mine := f.submit(otherInvitedStore, "", f.validQuote())
 	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
 	must(t, err)
-	_, err = f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
+	_, err = f.service().Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
 	must(f.t, f.buyerQuotes().OnOrderCancelled(context.Background(), ordering.OrderCancelled{OrderNo: a.OrderNo}))
-	if _, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote()); err != nil {
+	if _, err := f.service().Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote())); err != nil {
 		t.Fatalf("建單失敗後賣家要能再寫入：%v", err)
 	}
 }
@@ -751,14 +637,14 @@ func TestSuspendedAndRetiredStoresAreRefused(t *testing.T) {
 	wantKind(t, err, apperr.KindPermissionDenied)
 	_, err = svc.Get(ctx, invitedStore, f.publication)
 	wantKind(t, err, apperr.KindPermissionDenied)
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
+	_, err = svc.Withdraw(ctx, invitedStore, f.publication, uuid.NewV7(), "1", "")
 	wantKind(t, err, apperr.KindPermissionDenied)
 	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 	wantKind(t, err, apperr.KindPermissionDenied)
 	_, err = svc.Decline(ctx, invitedStore, f.publication, "")
 	wantKind(t, err, apperr.KindPermissionDenied)
 	f.stores.set(false, true)
-	_, err = svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
+	_, err = svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 	wantKind(t, err, apperr.KindNotFound)
 	if n := f.count("procurement.seller_responses"); n != 0 {
 		t.Fatalf("被拒絕的寫入留下 %d 列", n)
@@ -896,10 +782,6 @@ func TestSellerWritesReadTheClockAfterLockingThePublication(t *testing.T) {
 			_, err := svc.Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", f.validQuote()))
 			return err
 		},
-		"存草稿": func(ctx context.Context, f *fixture, svc sellerside.Service) error {
-			_, err := svc.UpsertDraft(ctx, invitedStore, f.publication, "", f.validQuote())
-			return err
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -935,23 +817,90 @@ func (f *fixture) currentHash() string {
 	return d.Summary.SellerFacingHash
 }
 
-func TestSubmitTakesValidUntilNoLaterThanNinetyDaysAhead(t *testing.T) {
+func TestSubmitCountsTheValidityFromTheSubmissionTime(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	q := f.validQuote()
-	over := f.now.Add(sellerside.MaxQuoteValidity + time.Microsecond)
-	q.ValidUntil = &over
-	_, err := f.service().Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "", q))
-	wantKind(t, err, apperr.KindInvalidInput)
-	var ae *apperr.Error
-	if !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "ValidUntil" {
-		t.Fatalf("要指向 ValidUntil：%v", err)
+	f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-25'`)
+	f.hash = f.currentHash()
+	f.now = start.Add(25 * time.Hour)
+	version := ""
+	for i, days := range []int32{7, 14, 30, 60, 90} {
+		q := f.validQuote()
+		q.ValidDays = days
+		v := f.submit(invitedStore, version, q)
+		if want := f.now.AddDate(0, 0, int(days)); !v.Quote.ValidUntil.Equal(want) {
+			t.Fatalf("有效 %d 天 = %v，要 %v", days, v.Quote.ValidUntil, want)
+		}
+		version = sellerside.FormatVersion(int32(i + 1))
 	}
-	draft, err := f.service().UpsertDraft(ctx, invitedStore, f.publication, "", q)
-	if err != nil || draft.Version != 1 {
-		t.Fatalf("草稿不擋有效期：%v", err)
+	for _, days := range []int32{0, -7, 1, 15, 91} {
+		q := f.validQuote()
+		q.ValidDays = days
+		_, err := f.service().Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), version, q))
+		var ae *apperr.Error
+		if !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "ValidDays" {
+			t.Fatalf("有效 %d 天要指向 ValidDays：%v", days, err)
+		}
 	}
-	last := f.now.Add(sellerside.MaxQuoteValidity)
-	q.ValidUntil = &last
-	f.submit(invitedStore, "", q)
+}
+
+func TestWithdrawStaysPossibleAfterTheResponseDeadline(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-23'`)
+	f.hash = f.currentHash()
+	v := f.submit(invitedStore, "", f.validQuote())
+	f.now = start.Add(48 * time.Hour)
+	_, err := f.service().Submit(ctx, f.submitIn(invitedStore, uuid.NewV7(), "1", f.validQuote()))
+	wantClosed(t, err, apperr.ReasonRfqResponseDeadlinePassed)
+	c, err := f.service().Withdraw(ctx, invitedStore, f.publication, v.ResponseID, "1", "")
+	must(t, err)
+	if c.WithdrawnVersion != 1 {
+		t.Fatalf("撤回結果 = %+v", c)
+	}
+}
+
+func TestAnAcceptedQuoteCannotBeWithdrawnAfterTheDeadline(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-23'`)
+	f.hash = f.currentHash()
+	v := f.submit(invitedStore, "", f.validQuote())
+	_, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: v.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
+	must(t, err)
+	f.now = start.Add(48 * time.Hour)
+	_, err = f.service().Withdraw(ctx, invitedStore, f.publication, v.ResponseID, "1", "")
+	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
+}
+
+func TestOnlyTheAcceptedStoreSeesItsAcceptanceUntilTheOrderIsCancelled(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	svc := f.service()
+	f.submit(invitedStore, "", f.validQuote())
+	mine := f.submit(invitedStore, "1", f.validQuote())
+	f.submit(otherInvitedStore, "", f.validQuote())
+	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 2, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
+	must(t, err)
+	acceptanceOf := func(store int64) (detail, listed *model.SellerAcceptance) {
+		d, err := svc.Get(ctx, store, f.publication)
+		must(t, err)
+		page, err := svc.List(ctx, store, 0, "")
+		must(t, err)
+		if len(page.Items) != 1 {
+			t.Fatalf("清單 = %+v", page.Items)
+		}
+		return d.Acceptance, page.Items[0].Acceptance
+	}
+	want := &model.SellerAcceptance{OrderNo: a.OrderNo, Version: 2}
+	if detail, listed := acceptanceOf(invitedStore); !reflect.DeepEqual(detail, want) || !reflect.DeepEqual(listed, want) {
+		t.Fatalf("成交的店要看得到訂單編號與版本：詳情 %+v、清單 %+v", detail, listed)
+	}
+	if detail, listed := acceptanceOf(otherInvitedStore); detail != nil || listed != nil {
+		t.Fatalf("別家成交不能帶出任何資訊：詳情 %+v、清單 %+v", detail, listed)
+	}
+	must(t, f.buyerQuotes().OnOrderCancelled(ctx, ordering.OrderCancelled{OrderNo: a.OrderNo}))
+	if detail, listed := acceptanceOf(invitedStore); detail != nil || listed != nil {
+		t.Fatalf("訂單取消後不再帶出：詳情 %+v、清單 %+v", detail, listed)
+	}
 }

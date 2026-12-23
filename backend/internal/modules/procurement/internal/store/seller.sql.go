@@ -83,23 +83,6 @@ func (q *Queries) EnsureSellerResponse(ctx context.Context, arg EnsureSellerResp
 	return err
 }
 
-const getSellerDraft = `-- name: GetSellerDraft :one
-SELECT seller_response_id, payload, version, created_at, updated_at FROM procurement.seller_response_drafts WHERE seller_response_id = $1
-`
-
-func (q *Queries) GetSellerDraft(ctx context.Context, sellerResponseID uuid.UUID) (ProcurementSellerResponseDraft, error) {
-	row := q.db.QueryRow(ctx, getSellerDraft, sellerResponseID)
-	var i ProcurementSellerResponseDraft
-	err := row.Scan(
-		&i.SellerResponseID,
-		&i.Payload,
-		&i.Version,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const getSellerPublicationView = `-- name: GetSellerPublicationView :one
 SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
 FROM procurement.rfq_publication_invites i
@@ -181,7 +164,7 @@ func (q *Queries) GetSellerPublicationView(ctx context.Context, arg GetSellerPub
 }
 
 const getSellerResponseVersionByKey = `-- name: GetSellerResponseVersionByKey :one
-SELECT id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND client_request_id = $2
+SELECT id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount, handling_days, promised_delivery_date, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at FROM procurement.seller_response_versions WHERE seller_response_id = $1 AND client_request_id = $2
 `
 
 type GetSellerResponseVersionByKeyParams struct {
@@ -202,11 +185,9 @@ func (q *Queries) GetSellerResponseVersionByKey(ctx context.Context, arg GetSell
 		&i.Currency,
 		&i.GoodsAmount,
 		&i.ShippingAmount,
-		&i.TaxAmount,
-		&i.TaxInclusionBasis,
 		&i.TotalAmount,
 		&i.HandlingDays,
-		&i.PromisedDeliveryAt,
+		&i.PromisedDeliveryDate,
 		&i.ValidUntil,
 		&i.TermsNote,
 		&i.DeviationDisclosure,
@@ -229,63 +210,35 @@ func (q *Queries) HasActiveAcceptance(ctx context.Context, requestID uuid.UUID) 
 	return active, err
 }
 
-const insertSellerDraft = `-- name: InsertSellerDraft :one
-INSERT INTO procurement.seller_response_drafts (seller_response_id, payload, version, created_at, updated_at)
-VALUES ($1, $2::jsonb, 1, $3, $3)
-ON CONFLICT (seller_response_id) DO NOTHING
-RETURNING seller_response_id, payload, version, created_at, updated_at
-`
-
-type InsertSellerDraftParams struct {
-	SellerResponseID uuid.UUID
-	Payload          []byte
-	Now              time.Time
-}
-
-func (q *Queries) InsertSellerDraft(ctx context.Context, arg InsertSellerDraftParams) (ProcurementSellerResponseDraft, error) {
-	row := q.db.QueryRow(ctx, insertSellerDraft, arg.SellerResponseID, arg.Payload, arg.Now)
-	var i ProcurementSellerResponseDraft
-	err := row.Scan(
-		&i.SellerResponseID,
-		&i.Payload,
-		&i.Version,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const insertSellerResponseVersion = `-- name: InsertSellerResponseVersion :one
 INSERT INTO procurement.seller_response_versions (
-    id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days,
-    promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
+    id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount, handling_days,
+    promised_delivery_date, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at)
 VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-    $14, $15, $16, $17, $18, $19, $20, $20)
-RETURNING id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, tax_amount, tax_inclusion_basis, total_amount, handling_days, promised_delivery_at, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+    $12, $13, $14, $15, $16, $17, $18, $18)
+RETURNING id, seller_response_id, version, response_type, spec_note, offered_quantity, currency, goods_amount, shipping_amount, total_amount, handling_days, promised_delivery_date, valid_until, terms_note, deviation_disclosure, publication_version, client_request_id, submitted_at, created_at
 `
 
 type InsertSellerResponseVersionParams struct {
-	ID                  uuid.UUID
-	SellerResponseID    uuid.UUID
-	Version             int32
-	ResponseType        string
-	SpecNote            string
-	OfferedQuantity     int32
-	Currency            string
-	GoodsAmount         int64
-	ShippingAmount      int64
-	TaxAmount           int64
-	TaxInclusionBasis   string
-	TotalAmount         int64
-	HandlingDays        int32
-	PromisedDeliveryAt  *time.Time
-	ValidUntil          time.Time
-	TermsNote           string
-	DeviationDisclosure string
-	PublicationVersion  int32
-	ClientRequestID     uuid.UUID
-	Now                 time.Time
+	ID                   uuid.UUID
+	SellerResponseID     uuid.UUID
+	Version              int32
+	ResponseType         string
+	SpecNote             string
+	OfferedQuantity      int32
+	Currency             string
+	GoodsAmount          int64
+	ShippingAmount       int64
+	TotalAmount          int64
+	HandlingDays         int32
+	PromisedDeliveryDate *time.Time
+	ValidUntil           time.Time
+	TermsNote            string
+	DeviationDisclosure  string
+	PublicationVersion   int32
+	ClientRequestID      uuid.UUID
+	Now                  time.Time
 }
 
 func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSellerResponseVersionParams) (ProcurementSellerResponseVersion, error) {
@@ -299,11 +252,9 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 		arg.Currency,
 		arg.GoodsAmount,
 		arg.ShippingAmount,
-		arg.TaxAmount,
-		arg.TaxInclusionBasis,
 		arg.TotalAmount,
 		arg.HandlingDays,
-		arg.PromisedDeliveryAt,
+		arg.PromisedDeliveryDate,
 		arg.ValidUntil,
 		arg.TermsNote,
 		arg.DeviationDisclosure,
@@ -322,11 +273,9 @@ func (q *Queries) InsertSellerResponseVersion(ctx context.Context, arg InsertSel
 		&i.Currency,
 		&i.GoodsAmount,
 		&i.ShippingAmount,
-		&i.TaxAmount,
-		&i.TaxInclusionBasis,
 		&i.TotalAmount,
 		&i.HandlingDays,
-		&i.PromisedDeliveryAt,
+		&i.PromisedDeliveryDate,
 		&i.ValidUntil,
 		&i.TermsNote,
 		&i.DeviationDisclosure,
@@ -537,10 +486,9 @@ func (q *Queries) ListSellerPublicationViews(ctx context.Context, arg ListSeller
 }
 
 const listSellerResponseStates = `-- name: ListSellerResponseStates :many
-SELECT r.publication_id, r.latest_version, r.withdrawn_version, r.write_closed_at, v.valid_until, (d.seller_response_id IS NOT NULL)::boolean AS has_draft
+SELECT r.publication_id, r.latest_version, r.withdrawn_version, r.write_closed_at, v.valid_until
 FROM procurement.seller_responses r
 LEFT JOIN procurement.seller_response_versions v ON v.seller_response_id = r.id AND v.version = r.latest_version
-LEFT JOIN procurement.seller_response_drafts d ON d.seller_response_id = r.id
 WHERE r.store_id = $1 AND r.publication_id = ANY($2::uuid[])
 `
 
@@ -555,7 +503,6 @@ type ListSellerResponseStatesRow struct {
 	WithdrawnVersion *int32
 	WriteClosedAt    *time.Time
 	ValidUntil       *time.Time
-	HasDraft         bool
 }
 
 func (q *Queries) ListSellerResponseStates(ctx context.Context, arg ListSellerResponseStatesParams) ([]ListSellerResponseStatesRow, error) {
@@ -573,8 +520,43 @@ func (q *Queries) ListSellerResponseStates(ctx context.Context, arg ListSellerRe
 			&i.WithdrawnVersion,
 			&i.WriteClosedAt,
 			&i.ValidUntil,
-			&i.HasDraft,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreAcceptances = `-- name: ListStoreAcceptances :many
+SELECT publication_id, order_no, seller_response_version FROM procurement.buyer_quote_acceptances
+WHERE store_id = $1 AND publication_id = ANY($2::uuid[]) AND state = 'ACTIVE'
+`
+
+type ListStoreAcceptancesParams struct {
+	StoreID        int64
+	PublicationIds []uuid.UUID
+}
+
+type ListStoreAcceptancesRow struct {
+	PublicationID         uuid.UUID
+	OrderNo               string
+	SellerResponseVersion int32
+}
+
+func (q *Queries) ListStoreAcceptances(ctx context.Context, arg ListStoreAcceptancesParams) ([]ListStoreAcceptancesRow, error) {
+	rows, err := q.db.Query(ctx, listStoreAcceptances, arg.StoreID, arg.PublicationIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoreAcceptancesRow{}
+	for rows.Next() {
+		var i ListStoreAcceptancesRow
+		if err := rows.Scan(&i.PublicationID, &i.OrderNo, &i.SellerResponseVersion); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -631,38 +613,6 @@ func (q *Queries) LockSellerResponseForStore(ctx context.Context, arg LockSeller
 		&i.WriteClosedReason,
 		&i.WithdrawnReasonCode,
 		&i.WriteClosedReasonCode,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const updateSellerDraft = `-- name: UpdateSellerDraft :one
-UPDATE procurement.seller_response_drafts
-SET payload = $1::jsonb, version = version + 1, updated_at = $2
-WHERE seller_response_id = $3 AND version = $4
-RETURNING seller_response_id, payload, version, created_at, updated_at
-`
-
-type UpdateSellerDraftParams struct {
-	Payload          []byte
-	Now              time.Time
-	SellerResponseID uuid.UUID
-	ExpectedVersion  int32
-}
-
-func (q *Queries) UpdateSellerDraft(ctx context.Context, arg UpdateSellerDraftParams) (ProcurementSellerResponseDraft, error) {
-	row := q.db.QueryRow(ctx, updateSellerDraft,
-		arg.Payload,
-		arg.Now,
-		arg.SellerResponseID,
-		arg.ExpectedVersion,
-	)
-	var i ProcurementSellerResponseDraft
-	err := row.Scan(
-		&i.SellerResponseID,
-		&i.Payload,
-		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

@@ -14,8 +14,7 @@
 // 冪等：會改變狀態的方法帶 client_request_id（UUIDv4，AIP-155）：同一位呼叫者以同一個值重送回第一次的結果，
 // 內容不同回 INVALID_ARGUMENT。例外是本身可以安全重送的方法：ToggleSelection、PutShortlistEntry、
 // DeleteShortlistEntry 的請求指明目標狀態，重送結果相同；WithdrawSellerResponse、DeclineRfqPublication 同樣是目標狀態的方法
-// （撤回指定的版本、婉拒這筆詢價），重送結果相同、不帶 client_request_id；UpsertSellerResponseDraft 以 expected_draft_version
-// 把關，重送時版本已前進，回 ABORTED 而不重複生效；CancelRun 依語意冪等（非終態的 run 被取消，終態的 run 回 OK 並以
+// （撤回指定的版本、婉拒這筆詢價），重送結果相同、不帶 client_request_id；CancelRun 依語意冪等（非終態的 run 被取消，終態的 run 回 OK 並以
 // cancel_disposition 說明結果），不帶版本。request_id 在本檔指採購需求（一張詢價單從釐清到發布的整段對話），不是冪等鍵。
 //
 // 樂觀並發：expected_* 欄位是讀到的版本，與目前不符回 ABORTED，ErrorInfo.reason 是 VERSION_CONFLICT，
@@ -132,9 +131,6 @@ const (
 	// SellerProcurementAppServiceGetSellerPublicationProcedure is the fully-qualified name of the
 	// SellerProcurementAppService's GetSellerPublication RPC.
 	SellerProcurementAppServiceGetSellerPublicationProcedure = "/hawkr.procurement.v1alpha1.SellerProcurementAppService/GetSellerPublication"
-	// SellerProcurementAppServiceUpsertSellerResponseDraftProcedure is the fully-qualified name of the
-	// SellerProcurementAppService's UpsertSellerResponseDraft RPC.
-	SellerProcurementAppServiceUpsertSellerResponseDraftProcedure = "/hawkr.procurement.v1alpha1.SellerProcurementAppService/UpsertSellerResponseDraft"
 	// SellerProcurementAppServiceSubmitSellerResponseProcedure is the fully-qualified name of the
 	// SellerProcurementAppService's SubmitSellerResponse RPC.
 	SellerProcurementAppServiceSubmitSellerResponseProcedure = "/hawkr.procurement.v1alpha1.SellerProcurementAppService/SubmitSellerResponse"
@@ -177,15 +173,15 @@ type BuyerProcurementAppServiceClient interface {
 	// 讀到的需求版本不是現行版本回 ABORTED，conflictTarget 是 request_revision；需求不屬於呼叫者回 NOT_FOUND。
 	PreviewRfqPrice(context.Context, *connect.Request[v1alpha1.PreviewRfqPriceRequest]) (*connect.Response[v1alpha1.PreviewRfqPriceResponse], error)
 	// PreviewRfqPublication 依需求現行版本、買家的單價範圍與補充說明編出要發給賣家的內容，並建立不可變、只能執行一次的發布核准（有效 24 小時），
-	// 不發布、不通知。核准存單價範圍、補充說明、回價期限、受眾與候選集。
+	// 不發布、不通知。核准存單價範圍、補充說明、回覆期限、受眾與候選集。
 	// 需求版本過時回 ABORTED，conflictTarget 是 request_revision；候選集不是有效的候選集（見 ToggleSelection）回 ABORTED，conflictTarget 是 candidate_set。
 	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位，回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
 	// 候選集不屬於呼叫者回 NOT_FOUND；單價範圍不合法、buyer_note 超過 500 字、受眾欄位不合（沒帶候選集或候選、候選重複、候選不在候選集裡）、
-	// 回價期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
+	// 回覆期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
 	PreviewRfqPublication(context.Context, *connect.Request[v1alpha1.PreviewRfqPublicationRequest]) (*connect.Response[v1alpha1.PreviewRfqPublicationResponse], error)
 	// ExecuteRfqPublication 以發布核准的版本執行發布。成功只代表伺服器已建立發布，不代表已投遞或賣家已看到；不建 run。
 	// 需求版本過時回 ABORTED，conflictTarget 是 request_revision；核准不是這個需求的、版本不符、已執行過、已過期、凍結的需求版本已不是現行版本、
-	// 核准的回價期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
+	// 核准的回覆期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
 	// 候選集已不是有效的候選集回 ABORTED，conflictTarget 是 candidate_set；核准不屬於呼叫者回 NOT_FOUND。
 	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING 回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
 	// 重送同一個 client_request_id 回第一次的發布（replayed 為 true），內容不同回 INVALID_ARGUMENT。
@@ -567,15 +563,15 @@ type BuyerProcurementAppServiceHandler interface {
 	// 讀到的需求版本不是現行版本回 ABORTED，conflictTarget 是 request_revision；需求不屬於呼叫者回 NOT_FOUND。
 	PreviewRfqPrice(context.Context, *connect.Request[v1alpha1.PreviewRfqPriceRequest]) (*connect.Response[v1alpha1.PreviewRfqPriceResponse], error)
 	// PreviewRfqPublication 依需求現行版本、買家的單價範圍與補充說明編出要發給賣家的內容，並建立不可變、只能執行一次的發布核准（有效 24 小時），
-	// 不發布、不通知。核准存單價範圍、補充說明、回價期限、受眾與候選集。
+	// 不發布、不通知。核准存單價範圍、補充說明、回覆期限、受眾與候選集。
 	// 需求版本過時回 ABORTED，conflictTarget 是 request_revision；候選集不是有效的候選集（見 ToggleSelection）回 ABORTED，conflictTarget 是 candidate_set。
 	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING，或還沒有單位，回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
 	// 候選集不屬於呼叫者回 NOT_FOUND；單價範圍不合法、buyer_note 超過 500 字、受眾欄位不合（沒帶候選集或候選、候選重複、候選不在候選集裡）、
-	// 回價期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
+	// 回覆期限不是合法日期或早於今天（台北時區）回 INVALID_ARGUMENT。
 	PreviewRfqPublication(context.Context, *connect.Request[v1alpha1.PreviewRfqPublicationRequest]) (*connect.Response[v1alpha1.PreviewRfqPublicationResponse], error)
 	// ExecuteRfqPublication 以發布核准的版本執行發布。成功只代表伺服器已建立發布，不代表已投遞或賣家已看到；不建 run。
 	// 需求版本過時回 ABORTED，conflictTarget 是 request_revision；核准不是這個需求的、版本不符、已執行過、已過期、凍結的需求版本已不是現行版本、
-	// 核准的回價期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
+	// 核准的回覆期限已早於今天（台北時區），或 payload_hash 與核准的內容不符回 ABORTED，conflictTarget 是 publication_approval；
 	// 候選集已不是有效的候選集回 ABORTED，conflictTarget 是 candidate_set；核准不屬於呼叫者回 NOT_FOUND。
 	// 需求狀態不是 REQUIREMENT_READY 或 MATCHING 回 FAILED_PRECONDITION，reason 是 REQUIREMENT_NOT_READY。
 	// 重送同一個 client_request_id 回第一次的發布（replayed 為 true），內容不同回 INVALID_ARGUMENT。
@@ -919,17 +915,14 @@ func (UnimplementedBuyerProcurementAppServiceHandler) ResumeRun(context.Context,
 type SellerProcurementAppServiceClient interface {
 	// ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
 	ListSellerPublications(context.Context, *connect.Request[v1alpha1.ListSellerPublicationsRequest]) (*connect.Response[v1alpha1.ListSellerPublicationsResponse], error)
-	// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者自己的草稿與目前的正式回價。只含呼叫者自己的回價。
+	// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者目前的正式回價。只含呼叫者自己的回價。
 	GetSellerPublication(context.Context, *connect.Request[v1alpha1.GetSellerPublicationRequest]) (*connect.Response[v1alpha1.GetSellerPublicationResponse], error)
-	// UpsertSellerResponseDraft 建立或更新回價草稿。草稿不驗金額恆等式與必填欄位，買家讀不到；只驗形狀與長度：
-	// 文字欄不得超過正式回價的上限，整份草稿由伺服器存下的 JSON 文字不得超過 16 KiB，超過回 INVALID_ARGUMENT 並指出欄位。
-	UpsertSellerResponseDraft(context.Context, *connect.Request[v1alpha1.UpsertSellerResponseDraftRequest]) (*connect.Response[v1alpha1.UpsertSellerResponseDraftResponse], error)
 	// SubmitSellerResponse 送出正式回價，產生不可變的新版本。詢價已被改版回 ABORTED，conflictTarget 是 publication；
 	// 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
 	// conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
 	// spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
 	// FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
-	// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
+	// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。
 	SubmitSellerResponse(context.Context, *connect.Request[v1alpha1.SubmitSellerResponseRequest]) (*connect.Response[v1alpha1.SubmitSellerResponseResponse], error)
 	// WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）：該版已撤回時回目前的結案狀態，不改動。
 	// expected_seller_response_version 不是目前的版本回 ABORTED，conflictTarget 是 seller_response。已停止寫入回
@@ -966,12 +959,6 @@ func NewSellerProcurementAppServiceClient(httpClient connect.HTTPClient, baseURL
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		upsertSellerResponseDraft: connect.NewClient[v1alpha1.UpsertSellerResponseDraftRequest, v1alpha1.UpsertSellerResponseDraftResponse](
-			httpClient,
-			baseURL+SellerProcurementAppServiceUpsertSellerResponseDraftProcedure,
-			connect.WithSchema(sellerProcurementAppServiceMethods.ByName("UpsertSellerResponseDraft")),
-			connect.WithClientOptions(opts...),
-		),
 		submitSellerResponse: connect.NewClient[v1alpha1.SubmitSellerResponseRequest, v1alpha1.SubmitSellerResponseResponse](
 			httpClient,
 			baseURL+SellerProcurementAppServiceSubmitSellerResponseProcedure,
@@ -995,12 +982,11 @@ func NewSellerProcurementAppServiceClient(httpClient connect.HTTPClient, baseURL
 
 // sellerProcurementAppServiceClient implements SellerProcurementAppServiceClient.
 type sellerProcurementAppServiceClient struct {
-	listSellerPublications    *connect.Client[v1alpha1.ListSellerPublicationsRequest, v1alpha1.ListSellerPublicationsResponse]
-	getSellerPublication      *connect.Client[v1alpha1.GetSellerPublicationRequest, v1alpha1.GetSellerPublicationResponse]
-	upsertSellerResponseDraft *connect.Client[v1alpha1.UpsertSellerResponseDraftRequest, v1alpha1.UpsertSellerResponseDraftResponse]
-	submitSellerResponse      *connect.Client[v1alpha1.SubmitSellerResponseRequest, v1alpha1.SubmitSellerResponseResponse]
-	withdrawSellerResponse    *connect.Client[v1alpha1.WithdrawSellerResponseRequest, v1alpha1.WithdrawSellerResponseResponse]
-	declineRfqPublication     *connect.Client[v1alpha1.DeclineRfqPublicationRequest, v1alpha1.DeclineRfqPublicationResponse]
+	listSellerPublications *connect.Client[v1alpha1.ListSellerPublicationsRequest, v1alpha1.ListSellerPublicationsResponse]
+	getSellerPublication   *connect.Client[v1alpha1.GetSellerPublicationRequest, v1alpha1.GetSellerPublicationResponse]
+	submitSellerResponse   *connect.Client[v1alpha1.SubmitSellerResponseRequest, v1alpha1.SubmitSellerResponseResponse]
+	withdrawSellerResponse *connect.Client[v1alpha1.WithdrawSellerResponseRequest, v1alpha1.WithdrawSellerResponseResponse]
+	declineRfqPublication  *connect.Client[v1alpha1.DeclineRfqPublicationRequest, v1alpha1.DeclineRfqPublicationResponse]
 }
 
 // ListSellerPublications calls
@@ -1013,12 +999,6 @@ func (c *sellerProcurementAppServiceClient) ListSellerPublications(ctx context.C
 // hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication.
 func (c *sellerProcurementAppServiceClient) GetSellerPublication(ctx context.Context, req *connect.Request[v1alpha1.GetSellerPublicationRequest]) (*connect.Response[v1alpha1.GetSellerPublicationResponse], error) {
 	return c.getSellerPublication.CallUnary(ctx, req)
-}
-
-// UpsertSellerResponseDraft calls
-// hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft.
-func (c *sellerProcurementAppServiceClient) UpsertSellerResponseDraft(ctx context.Context, req *connect.Request[v1alpha1.UpsertSellerResponseDraftRequest]) (*connect.Response[v1alpha1.UpsertSellerResponseDraftResponse], error) {
-	return c.upsertSellerResponseDraft.CallUnary(ctx, req)
 }
 
 // SubmitSellerResponse calls
@@ -1044,17 +1024,14 @@ func (c *sellerProcurementAppServiceClient) DeclineRfqPublication(ctx context.Co
 type SellerProcurementAppServiceHandler interface {
 	// ListSellerPublications 列出發給呼叫者的詢價，最新的在前。
 	ListSellerPublications(context.Context, *connect.Request[v1alpha1.ListSellerPublicationsRequest]) (*connect.Response[v1alpha1.ListSellerPublicationsResponse], error)
-	// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者自己的草稿與目前的正式回價。只含呼叫者自己的回價。
+	// GetSellerPublication 回傳一筆詢價的內容，加上呼叫者目前的正式回價。只含呼叫者自己的回價。
 	GetSellerPublication(context.Context, *connect.Request[v1alpha1.GetSellerPublicationRequest]) (*connect.Response[v1alpha1.GetSellerPublicationResponse], error)
-	// UpsertSellerResponseDraft 建立或更新回價草稿。草稿不驗金額恆等式與必填欄位，買家讀不到；只驗形狀與長度：
-	// 文字欄不得超過正式回價的上限，整份草稿由伺服器存下的 JSON 文字不得超過 16 KiB，超過回 INVALID_ARGUMENT 並指出欄位。
-	UpsertSellerResponseDraft(context.Context, *connect.Request[v1alpha1.UpsertSellerResponseDraftRequest]) (*connect.Response[v1alpha1.UpsertSellerResponseDraftResponse], error)
 	// SubmitSellerResponse 送出正式回價，產生不可變的新版本。詢價已被改版回 ABORTED，conflictTarget 是 publication；
 	// 帶的 expected_seller_response_version 不是目前的版本（賣家已改價或撤回，或空字串卻已有正式回價）回 ABORTED，
 	// conflictTarget 是 seller_response，client 必須明確告知使用者報價已變動，不得改用最新版靜默重送。
 	// spec_note 超過 1000 字、金額恆等式不成立、必填欄位缺漏或格式不合回 INVALID_ARGUMENT。已停止寫入（見檔頭）回
 	// FAILED_PRECONDITION。重送同一個 client_request_id：內容與 expected_* 欄位都相同回第一次的版本（replayed 為 true、不建新版本，
-	// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。幣別一律是 TWD，伺服器補上。
+	// 先於版本與停止寫入的檢查），任何請求欄位（內容或 expected_* 欄位）不同回 INVALID_ARGUMENT（client_request_id）。
 	SubmitSellerResponse(context.Context, *connect.Request[v1alpha1.SubmitSellerResponseRequest]) (*connect.Response[v1alpha1.SubmitSellerResponseResponse], error)
 	// WithdrawSellerResponse 撤回指定版本的正式回價（目標狀態的方法）：該版已撤回時回目前的結案狀態，不改動。
 	// expected_seller_response_version 不是目前的版本回 ABORTED，conflictTarget 是 seller_response。已停止寫入回
@@ -1086,12 +1063,6 @@ func NewSellerProcurementAppServiceHandler(svc SellerProcurementAppServiceHandle
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	sellerProcurementAppServiceUpsertSellerResponseDraftHandler := connect.NewUnaryHandler(
-		SellerProcurementAppServiceUpsertSellerResponseDraftProcedure,
-		svc.UpsertSellerResponseDraft,
-		connect.WithSchema(sellerProcurementAppServiceMethods.ByName("UpsertSellerResponseDraft")),
-		connect.WithHandlerOptions(opts...),
-	)
 	sellerProcurementAppServiceSubmitSellerResponseHandler := connect.NewUnaryHandler(
 		SellerProcurementAppServiceSubmitSellerResponseProcedure,
 		svc.SubmitSellerResponse,
@@ -1116,8 +1087,6 @@ func NewSellerProcurementAppServiceHandler(svc SellerProcurementAppServiceHandle
 			sellerProcurementAppServiceListSellerPublicationsHandler.ServeHTTP(w, r)
 		case SellerProcurementAppServiceGetSellerPublicationProcedure:
 			sellerProcurementAppServiceGetSellerPublicationHandler.ServeHTTP(w, r)
-		case SellerProcurementAppServiceUpsertSellerResponseDraftProcedure:
-			sellerProcurementAppServiceUpsertSellerResponseDraftHandler.ServeHTTP(w, r)
 		case SellerProcurementAppServiceSubmitSellerResponseProcedure:
 			sellerProcurementAppServiceSubmitSellerResponseHandler.ServeHTTP(w, r)
 		case SellerProcurementAppServiceWithdrawSellerResponseProcedure:
@@ -1139,10 +1108,6 @@ func (UnimplementedSellerProcurementAppServiceHandler) ListSellerPublications(co
 
 func (UnimplementedSellerProcurementAppServiceHandler) GetSellerPublication(context.Context, *connect.Request[v1alpha1.GetSellerPublicationRequest]) (*connect.Response[v1alpha1.GetSellerPublicationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.procurement.v1alpha1.SellerProcurementAppService.GetSellerPublication is not implemented"))
-}
-
-func (UnimplementedSellerProcurementAppServiceHandler) UpsertSellerResponseDraft(context.Context, *connect.Request[v1alpha1.UpsertSellerResponseDraftRequest]) (*connect.Response[v1alpha1.UpsertSellerResponseDraftResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.procurement.v1alpha1.SellerProcurementAppService.UpsertSellerResponseDraft is not implemented"))
 }
 
 func (UnimplementedSellerProcurementAppServiceHandler) SubmitSellerResponse(context.Context, *connect.Request[v1alpha1.SubmitSellerResponseRequest]) (*connect.Response[v1alpha1.SubmitSellerResponseResponse], error) {

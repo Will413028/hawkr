@@ -263,6 +263,11 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "order-counts", params ?? {}] as const,
 		afterSales: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["seller", ...idPrefix(id), "after-sales", params ?? {}] as const,
+		rfqs: (id: QueryIdentity) => ["seller", ...idPrefix(id), "rfqs"] as const,
+		rfqList: (id: QueryIdentity) =>
+			["seller", ...idPrefix(id), "rfqs", "list"] as const,
+		rfq: (id: QueryIdentity, publicationId: string) =>
+			["seller", ...idPrefix(id), "rfqs", "detail", publicationId] as const,
 		forum: (
 			id: QueryIdentity,
 			sellerId: string | number,

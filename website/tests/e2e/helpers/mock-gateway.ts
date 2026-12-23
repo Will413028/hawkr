@@ -1176,6 +1176,15 @@ export function orderingMethod(method: string): RegExp {
 	);
 }
 
+async function mockSellerProcurementDefaults(page: Page): Promise<void> {
+	await page.route(
+		/\/api\/connect\/hawkr\.procurement\.v1alpha1\.SellerProcurementAppService\/ListSellerPublications(?:\?|$)/,
+		(route) => {
+			void fulfillConnect(route, { publications: [], nextPageToken: "" });
+		},
+	);
+}
+
 async function mockOrderingDefaults(page: Page): Promise<void> {
 	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
 		["ListOrders", { orders: [], nextPageToken: "" }],
@@ -1418,6 +1427,7 @@ export async function setupGatewayMocks(
 	await mockSocialDefaults(page);
 	await mockReviewDefaults(page);
 	await mockOrderingDefaults(page);
+	await mockSellerProcurementDefaults(page);
 	await mockChatDefaults(page);
 	await mockProcurementDefaults(page);
 	await mockNotificationDefaults(page);
