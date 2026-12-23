@@ -76,12 +76,12 @@
     - 先讀來源並列出：五種退款來源各自的入列點、`RequestKey`、已提交的業務列上哪些欄位足以推導「該退多少」（對照在 `fulfillment/refunds.go`）；關閉付款的觸發點與 payment 那邊的終態。
     - （改）`ordering`：新增定期的完成程序，從已提交的業務列推導「該送而 payment 沒有對應退款列」的退款，重新入列同一個 job（同一個 `RequestKey`；job 的唯一鍵擋住重複）；做法與 `ResubmitTransfers` 相同，寬限時間取同一個值。關閉付款同樣由完成程序補送：已取消而 payment 那邊仍是未結束狀態的付款。
     - （改）「付款尚未入帳」是等待：job 回可辨識的結果，不消耗重試次數的意義由完成程序承接。
-    - （改）payment 明確拒絕（超過可退上限、不可退的付款）不是等待：`ordering` 在對應的業務列記下「退款需人工處理」與原因，完成程序不再補送，後台售後清單顯示它。這是新欄位或新狀態值，開工時先列出要改的表；若會改到 `api/` 的 enum 就停下。
+    - （改）payment 明確拒絕（超過可退上限、不可退的付款）不是等待：`payment` 的 `CreateRefund` 把這次拒絕落成一筆 `FAILED` 的退款列並帶原因，結果仍然只向 payment 讀（維持 `docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md` 修訂的「ordering 不存 payment 狀態副本」）；完成程序看到已有退款列就不再補送；後台既有的退款清單顯示它。開工時先確認 `FAILED` 列不佔可退上限（`RefundTotals` 的 `NonFailed`）也不擋同一把 `RequestKey` 之外的新退款。
     - （改）`backend/docs/modules/ordering/aftersales.md`、`ordering/errors-limits.md`、`payment.md`。
   - 消費端：`rg -n "KindSubmitRefund|KindClosePayment|SubmitRefundArgs|ClosePaymentArgs|RefundsByRequestKeys|CloseOrderPayment" backend/internal mutation backend/docs`；買家看到的退款狀態在 `fulfillment/refunds.go` 的 `refundStates`。
   - 不能動：`RequestKey` 的組成；退款上限在列鎖下檢查；payment 的 `CreateRefund` 不在交易內被呼叫；鎖順序。
-  - 驗收：先寫在現況會失敗的 integration 測試，五種來源各一案加關閉付款一案：照 `fulfillment_integration_test.go:817-879` 的做法刪掉 `river.river_job` 的列模擬 job 遺失，直接呼叫完成程序，再跑 job，斷言退款送出、買家看到已退款（關閉付款：payment 的付款進入已結束狀態）。另兩案：payment 已有成功的退款列時完成程序不再入列；payment 明確拒絕後業務列進「需人工處理」且不再入列。mutation 清單 `mutation/arch-fixes-step1.json`：拿掉完成程序的入列 → 第一組失敗；把候選條件改成也撈已有退款列的 → 「不再入列」失敗；拿掉記下人工處理 → 最後一案失敗。integration 與 mutation 待 CI。
-  - 停止條件：某種退款來源在已提交的列上推導不出金額；或「需人工處理」要改到 `api/` 的 enum。
+  - 驗收：先寫在現況會失敗的 integration 測試，五種來源各一案加關閉付款一案：照 `fulfillment_integration_test.go:817-879` 的做法刪掉 `river.river_job` 的列模擬 job 遺失，直接呼叫完成程序，再跑 job，斷言退款送出、買家看到已退款（關閉付款：payment 的付款進入已結束狀態）。另兩案：payment 已有成功的退款列時完成程序不再入列；payment 明確拒絕後有一筆 `FAILED` 的退款列、買家看到退款失敗、完成程序不再入列。mutation 清單 `mutation/arch-fixes-step1.json`：拿掉完成程序的入列 → 第一組失敗；把候選條件改成也撈已有退款列的 → 「不再入列」失敗；拿掉拒絕時落 `FAILED` 列 → 最後一案失敗。integration 與 mutation 待 CI。
+  - 停止條件：某種退款來源在已提交的列上推導不出金額；或拒絕落成 `FAILED` 列會改變 `api/` 對外的退款狀態語意。
 - [ ] **2. 平台統一處理被丟棄的 job**（被擋於：無）
   - 範圍：（改）`internal/platform/jobs/jobs.go`：River client 設 `ErrorHandler`，`HandleError` 與 `HandlePanic` 在 `Attempt >= MaxAttempts` 時寫一筆固定事件名的 error log（job kind、id、次數、錯誤）。（刪）`ordering` 的 `RunJob` 與它的 12 個呼叫點、`TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt`、`mutation/b8-4.json` 對應的 mutant。payment、seller、notification、social 那 9 處「最後一次嘗試」是業務上的終態處理，不動。（改）`docs/modules/ordering.md` §6.4、`ordering/errors-limits.md`、`ordering/aftersales.md`。新 ADR 取代 `docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md` 的 N11（固定事件名從 ordering 專屬改成平台共用）；不新增列出丟棄 job 的後台或子命令（N7 維持），告警在步驟 3 接。
   - 消費端：`rg -n "RunJob\(|job_discarded" backend mutation docs`
@@ -174,7 +174,7 @@
 - **D2 Postgres 放哪**（已決 2026-12-23，Will）：自架在 `oci-a1`。附帶義務：每日異地備份與一次還原演練（步驟 15）。
 - **D3 死結與序列化失敗**（已決 2026-12-23，Will）：最外層交易自動重試（步驟 5）。前提是交易閉包沒有資料庫以外的副作用，由步驟 5 的盤點與 arch 測試守住。
 - **D6 退款與關閉付款由誰保存指令**（未決；擋住步驟 1。Will 2026-12-23 同意的原方案是選項 B，審查發現它和鎖順序衝突，所以重新交出）
-  - A：`ordering` 已提交的業務列就是指令，`ordering` 的完成程序把「該送而 payment 沒有退款列」的補送到完成，payment 明確拒絕的進人工處理。和撥款同一個模式；不動鎖順序，payment 的 API 不變。Stripe 工程師 Brandur 描述的 completer 是這個形狀（<https://brandur.org/idempotency-keys>）。失效條件：某種退款來源在已提交的列上推導不出金額。（建議）
+  - A：`ordering` 已提交的業務列就是指令，`ordering` 的完成程序把「該送而 payment 沒有退款列」的補送到完成，payment 明確拒絕的落成 `FAILED` 的退款列。和撥款同一個模式；不動鎖順序；維持 2026-12-16 的決定（job 列當 outbox、不建請求表、ordering 不存 payment 狀態副本），補上它缺的那一塊：job 遺失後的補送。Stripe 工程師 Brandur 描述的 completer 是這個形狀（<https://brandur.org/idempotency-keys>）。失效條件：某種退款來源在已提交的列上推導不出金額。（建議）
   - B：在 `ordering` 的業務交易裡建立 payment 的退款列。指令從一開始就在 payment。失效條件（已成立）：payment 在鎖順序排在 ordering 之前，五個入口都要改成先鎖 payment 的列再鎖自己的列，還要新增一個跨模組的鎖方法，正是 D1 要減少的東西；`CreateRefund` 現在明文拒絕在交易內被呼叫。
   - C：`ordering` 新增一張退款請求表（明確的指令列），完成程序讀它。比 A 多一張表與一份要和業務列保持一致的狀態；A 推導不出金額時才需要。
 - **D4 模組地圖的細節**（未決；擋住步驟 9、10、11、12；需要的事實：步驟 6）：新模組的名稱與層級、關店流程併入 `accountdeletion` 成為「退場」流程模組還是另立、service 所屬的 proto package 要不要跟著搬。步驟 6 完成時附建議一次交出。
