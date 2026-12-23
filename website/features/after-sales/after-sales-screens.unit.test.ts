@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+
+import { create } from "@bufbuild/protobuf";
+import {
+	AfterSaleSchema,
+	OrderRefundSchema,
+	OrderRefundState,
+	ReturnRequestStatus,
+	SellerOrderSchema,
+	SellerRefundSchema,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import * as React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const env = vi.hoisted(() => ({ entry: undefined as unknown }));
+vi.mock("@/components/shared/Link", () => ({
+	default: ({ children }: { children: React.ReactNode }) =>
+		React.createElement("a", null, children),
+}));
+vi.mock("@/components/shared/AppImage", () => ({
+	default: ({ alt }: { alt: string }) =>
+		React.createElement("img", { alt, src: "data:," }),
+}));
+vi.mock("@/components/shared/SellerPageShell", () => ({
+	SellerPageShell: ({ children }: { children: React.ReactNode }) =>
+		React.createElement("div", null, children),
+}));
+vi.mock("@/lib/hooks/useAfterSales", () => ({
+	useBuyerAfterSale: () => ({
+		afterSale: env.entry,
+		loading: false,
+		error: null,
+		retry: vi.fn(),
+	}),
+	useAfterSaleCapability: () => ({
+		canHandle: true,
+		suspended: false,
+		delegated: false,
+	}),
+	useRefreshBuyerAfterSales: () => vi.fn(),
+	useRefreshSellerAfterSales: () => vi.fn(),
+	useWithdrawAfterSale: () => ({ reset: vi.fn() }),
+	useShipReturn: () => ({ reset: vi.fn() }),
+	useExtendReturnConfirmation: () => ({ reset: vi.fn(), error: null }),
+}));
+vi.mock("@/features/seller-center/orders/AfterSaleDialogs", () => ({
+	ApproveReturnDialog: () => null,
+	ConfirmActionDialog: () => null,
+	ConfirmReceiptDialog: () => null,
+	RejectDialog: () => null,
+}));
+
+import AfterSaleDetailClient from "@/features/account/screens/after-sales/AfterSaleDetailClient";
+import HelpPage from "@/features/account/screens/help/HelpPage";
+import AfterSaleSellerSection from "@/features/seller-center/orders/AfterSaleSellerSection";
+import { AfterSalesTabBody } from "@/features/seller-center/orders/AfterSalesTabBody";
+import zhTW from "@/messages/zh-TW.json";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
+import { afterSaleSteps } from "./components/AfterSaleProgress";
+import RefundList from "./components/RefundList";
+
+afterEach(cleanup);
+
+const mount = (element: React.ReactElement) =>
+	render(
+		React.createElement(
+			IntlTestWrapper,
+			null,
+			React.createElement(
+				QueryClientProvider,
+				{ client: new QueryClient() },
+				element,
+			),
+		),
+	);
+
+const refund = (state: OrderRefundState) =>
+	create(OrderRefundSchema, {
+		state,
+		amount: { currencyCode: "TWD", units: BigInt(60) },
+	});
+
+const received = (state: OrderRefundState, extra: object = {}) =>
+	create(AfterSaleSchema, {
+		id: "1",
+		orderNo: "O1",
+		detail: {
+			case: "returnRequest",
+			value: {
+				status: ReturnRequestStatus.RECEIVED,
+				shortRefundReason: "包裝拆封",
+				refundAmount: { currencyCode: "TWD", units: BigInt(60) },
+				refund: refund(state),
+				...extra,
+			},
+		},
+	});
+
+describe("refund text follows the refund state", () => {
+	it("does not call a seller refund in progress refunded, and keeps the note apart", () => {
+		const running = refund(OrderRefundState.IN_PROGRESS);
+		mount(
+			React.createElement(RefundList, {
+				refunds: [running],
+				sellerRefunds: [
+					create(SellerRefundSchema, {
+						id: "9",
+						amount: running.amount,
+						reason: "補償",
+						refund: running,
+					}),
+				],
+			}),
+		);
+		expect(screen.getAllByText("退款處理中")).toHaveLength(1);
+		expect(screen.getByText("賣家說明：補償")).toBeTruthy();
+		expect(screen.queryByText(/已退款/)).toBeNull();
+	});
+
+	it("shows the buyer the state of a partial refund beside the deduction note", () => {
+		env.entry = received(OrderRefundState.NOT_COMPLETED);
+		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
+		expect(screen.getByText(/^退款未完成/)).toBeTruthy();
+		expect(screen.getByText("賣家說明：包裝拆封")).toBeTruthy();
+		expect(screen.queryByText(/已退款 NT/)).toBeNull();
+	});
+
+	it("marks the refund step by the refund state and drops the ship step without a shipment", () => {
+		expect(
+			afterSaleSteps(received(OrderRefundState.IN_PROGRESS)).map(
+				(step) => `${step.key}:${step.state}`,
+			),
+		).toEqual([
+			"progressRequested:done",
+			"progressApproved:done",
+			"progressRefunded:current",
+		]);
+		const shipped = afterSaleSteps(
+			received(OrderRefundState.NOT_COMPLETED, {
+				shippedBackAt: { seconds: BigInt(1) },
+			}),
+		);
+		expect(shipped.map((step) => step.state)).toEqual([
+			"done",
+			"done",
+			"done",
+			"failed",
+		]);
+	});
+});
+
+describe("what the seller is shown", () => {
+	it("keeps the failure and a retry visible above loaded after-sales", () => {
+		const retry = vi.fn();
+		mount(
+			React.createElement(AfterSalesTabBody, {
+				list: {
+					entries: [
+						{
+							summary: {
+								id: "1",
+								orderNo: "O1",
+								status: { case: "returnStatus", value: 1 },
+							},
+						},
+					],
+					error: new Error("boom"),
+					loading: false,
+					loadingMore: false,
+					hasMore: true,
+					retry,
+				} as never,
+				openDetail: vi.fn(),
+			}),
+		);
+		expect(screen.getByRole("alert")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		expect(retry).toHaveBeenCalled();
+		expect(screen.getByText("O1")).toBeTruthy();
+	});
+
+	it("shows the seller's inspection photos without an empty buyer grid", () => {
+		const entry = received(OrderRefundState.REFUNDED, {
+			evidence: [{ id: "e1", role: 2, url: "/api/files/e1" }],
+		});
+		mount(
+			React.createElement(AfterSaleSellerSection, {
+				order: create(SellerOrderSchema, {
+					orderNo: "O1",
+					afterSales: [entry],
+				}),
+			}),
+		);
+		expect(screen.getByRole("img")).toBeTruthy();
+		expect(screen.getByText(zhTW.afterSales.inspectionPhotos)).toBeTruthy();
+		expect(screen.queryByText(zhTW.afterSales.noPhotos)).toBeNull();
+	});
+});
+
+describe("help page", () => {
+	it("explains returns with the same text as the FAQ", () => {
+		mount(React.createElement(HelpPage));
+		expect(screen.getByText(zhTW.content.faqReturnApplyA)).toBeTruthy();
+		expect(screen.queryByText(/申請退換貨/)).toBeNull();
+	});
+});

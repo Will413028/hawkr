@@ -2,6 +2,7 @@
 
 import {
 	type AfterSale,
+	type AfterSaleEvidence,
 	AfterSaleEvidenceRole,
 	NotReceivedReportStatus,
 	ReturnRequestStatus,
@@ -172,13 +173,15 @@ function AfterSaleCard({
 								{detail.value.description}
 							</p>
 						) : null}
-						{detail.value.evidence.length > 0 ? (
-							<AfterSaleEvidenceGrid
-								photos={detail.value.evidence.filter(
-									(photo) => photo.role === AfterSaleEvidenceRole.BUYER_CLAIM,
-								)}
-							/>
-						) : null}
+						<EvidencePhotos
+							photos={detail.value.evidence}
+							role={AfterSaleEvidenceRole.BUYER_CLAIM}
+						/>
+						<EvidencePhotos
+							photos={detail.value.evidence}
+							role={AfterSaleEvidenceRole.SELLER_INSPECTION}
+							title={t("inspectionPhotos")}
+						/>
 						{detail.value.returnAddress ? (
 							<p className="m-0 break-words text-hk-muted">
 								{t("returnAddressTitle")}{" "}
@@ -372,6 +375,25 @@ function AfterSaleCard({
 				/>
 			) : null}
 		</section>
+	);
+}
+
+function EvidencePhotos({
+	photos,
+	role,
+	title,
+}: {
+	photos: readonly AfterSaleEvidence[];
+	role: AfterSaleEvidenceRole;
+	title?: string;
+}) {
+	const shown = photos.filter((photo) => photo.role === role);
+	if (shown.length === 0) return null;
+	return (
+		<>
+			{title ? <p className="m-0 font-semibold">{title}</p> : null}
+			<AfterSaleEvidenceGrid photos={shown} />
+		</>
 	);
 }
 

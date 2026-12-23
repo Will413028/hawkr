@@ -703,6 +703,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingOrderRefundPartiallyRefunded(locale)
   case "ordering.OrderRefund.refunded_amount":
     return orderingOrderRefundRefundedAmount(locale, amount: try golden.string("amount"))
+  case "ordering.OrderRefund.seller_note":
+    return orderingOrderRefundSellerNote(locale, reason: try golden.string("reason"))
   case "ordering.OrderRefundState":
     return Hawkr_Ordering_V1alpha1_OrderRefundState(rawValue: try number("hawkr.ordering.v1alpha1.OrderRefundState", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderSource":
@@ -727,8 +729,6 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingReturnRequestExtendAction(locale)
   case "ordering.ReturnRequest.lapsed_notice":
     return orderingReturnRequestLapsedNotice(locale)
-  case "ordering.ReturnRequest.partial_refund_notice":
-    return orderingReturnRequestPartialRefundNotice(locale, amount: try golden.string("amount"), reason: try golden.string("reason"))
   case "ordering.ReturnRequest.refund_without_return_action":
     return orderingReturnRequestRefundWithoutReturnAction(locale)
   case "ordering.ReturnRequest.reject_action":

@@ -1587,6 +1587,13 @@ func (t Text) OrderingOrderRefundRefundedAmount(amount string) string {
 	return "已退款 " + amount
 }
 
+func (t Text) OrderingOrderRefundSellerNote(reason string) string {
+	if t.Locale() == EN {
+		return "Seller's note: " + reason
+	}
+	return "賣家說明：" + reason
+}
+
 func (t Text) OrderingOrderRefundState(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1741,13 +1748,6 @@ func (t Text) OrderingReturnRequestLapsedNotice() string {
 		return "The return deadline passed and the request was closed."
 	}
 	return "超過寄回期限，申請已取消。"
-}
-
-func (t Text) OrderingReturnRequestPartialRefundNotice(amount string, reason string) string {
-	if t.Locale() == EN {
-		return "Refunded " + amount + ". Seller's note: " + reason
-	}
-	return "已退款 " + amount + "。賣家說明：" + reason
 }
 
 func (t Text) OrderingReturnRequestRefundWithoutReturnAction() string {

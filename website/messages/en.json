@@ -1521,7 +1521,6 @@
 		"inspection": "Inspection photos",
 		"inspectionRequired": "Attach a photo to explain the deduction",
 		"confirmRefundTitle": "Confirm refund?",
-		"sellerRefundNote": "Refunded {amount}. Seller's note: {reason}",
 		"refundsTitle": "Refunds",
 		"dashboardTodo": "{count, plural, one {{count} return or claim} other {{count} returns or claims}} open",
 		"dashboardAction": "Handle",

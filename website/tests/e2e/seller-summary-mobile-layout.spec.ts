@@ -585,7 +585,7 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 		await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
 	});
 
-	test("320px 客戶抽屜也套用滑軌；訂單狀態則維持三顆緊湊按鈕", async ({
+	test("320px 客戶抽屜也套用滑軌；訂單狀態與售後是四顆等寬緊湊按鈕", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 320, height: 800 });
@@ -617,32 +617,53 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 		expect(drawerGeometry.documentOverflow).toBe(0);
 		await expectLastCardReachable(drawerRail);
 
-		await page.goto("/seller-center/orders");
-		const statusTabs = page.locator(
-			".seller-orders > .seller-orders__status-tabs",
-		);
-		await expect(statusTabs).toBeVisible();
-		const statusGeometry = await statusTabs.evaluate((node) => {
-			const host = node as HTMLElement;
-			const rects = Array.from(host.children).map((child) =>
-				(child as HTMLElement).getBoundingClientRect(),
+		for (const path of ["/seller-center/orders", "/en/seller-center/orders"]) {
+			await page.goto(path);
+			const statusTabs = page.locator(
+				".seller-orders > .seller-orders__status-tabs",
 			);
-			return {
-				widths: rects.map((rect) => rect.width),
-				heights: rects.map((rect) => rect.height),
-				documentOverflow: Math.max(
-					0,
-					document.documentElement.scrollWidth -
-						document.documentElement.clientWidth,
-				),
-			};
-		});
-		expect(statusGeometry.widths).toHaveLength(3);
-		expect(
-			Math.max(...statusGeometry.widths) - Math.min(...statusGeometry.widths),
-		).toBeLessThanOrEqual(1);
-		expect(Math.max(...statusGeometry.widths)).toBeLessThanOrEqual(104);
-		expect(Math.max(...statusGeometry.heights)).toBeLessThanOrEqual(70);
-		expect(statusGeometry.documentOverflow).toBe(0);
+			await expect(statusTabs.locator(":scope > *")).toHaveCount(4);
+			const statusGeometry = await statusTabs.evaluate((node) => {
+				const host = node as HTMLElement;
+				const rects = Array.from(host.children).map((child) =>
+					(child as HTMLElement).getBoundingClientRect(),
+				);
+				return {
+					widths: rects.map((rect) => rect.width),
+					heights: rects.map((rect) => rect.height),
+					tops: rects.map((rect) => rect.top),
+					clippedLabels: Array.from(host.querySelectorAll("small")).filter(
+						(label) => {
+							const text = label.getBoundingClientRect();
+							const card = (
+								label.parentElement as HTMLElement
+							).getBoundingClientRect();
+							return (
+								label.scrollWidth > label.clientWidth ||
+								text.left < card.left ||
+								text.right > card.right ||
+								text.bottom > card.bottom
+							);
+						},
+					).length,
+					railOverflow: host.scrollWidth - host.clientWidth,
+					documentOverflow: Math.max(
+						0,
+						document.documentElement.scrollWidth -
+							document.documentElement.clientWidth,
+					),
+				};
+			});
+			expect(statusGeometry.widths).toHaveLength(4);
+			expect(
+				Math.max(...statusGeometry.widths) - Math.min(...statusGeometry.widths),
+			).toBeLessThanOrEqual(1);
+			expect(Math.max(...statusGeometry.widths)).toBeLessThanOrEqual(80);
+			expect(Math.max(...statusGeometry.heights)).toBeLessThanOrEqual(70);
+			expect(new Set(statusGeometry.tops).size).toBe(1);
+			expect(statusGeometry.clippedLabels).toBe(0);
+			expect(statusGeometry.railOverflow).toBeLessThanOrEqual(0);
+			expect(statusGeometry.documentOverflow).toBe(0);
+		}
 	});
 });

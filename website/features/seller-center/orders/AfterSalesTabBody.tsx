@@ -29,26 +29,27 @@ export function AfterSalesTabBody({
 	const defaults = useDefaultErrorText();
 	const now = Date.now();
 
-	if (list.error && list.entries.length === 0) {
-		return (
-			<div role="alert" className="flex flex-wrap items-center gap-3">
-				<span className="text-sm text-danger-700">
-					{actionErrorText(list.error, defaults)}
-				</span>
-				<Button
-					size="sm"
-					variant="bordered"
-					color="default"
-					onClick={() => void list.retry()}
-				>
-					{t("retry")}
-				</Button>
-			</div>
-		);
-	}
+	const failed = list.error ? (
+		<div role="alert" className="flex flex-wrap items-center gap-3">
+			<span className="text-sm text-danger-700">
+				{actionErrorText(list.error, defaults)}
+			</span>
+			<Button
+				size="sm"
+				variant="bordered"
+				color="default"
+				onClick={() => void list.retry()}
+			>
+				{t("retry")}
+			</Button>
+		</div>
+	) : null;
+
+	if (failed && list.entries.length === 0) return failed;
 
 	return (
 		<div className="seller-orders__card">
+			{failed}
 			<ScrollableTableRegion label={t("sellerTableLabel")}>
 				<table className="seller-orders__table">
 					<thead>

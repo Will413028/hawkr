@@ -3880,7 +3880,9 @@ button.seller-inventory__stat:focus-visible {
 
 @media (max-width: 960px) {
 	.seller-orders > .seller-orders__status-tabs {
-		grid-template-columns: repeat(3, minmax(64px, 1fr));
+		grid-template-columns: none;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(64px, 1fr);
 		gap: var(--hkui-space-2);
 		max-width: 100%;
 		padding: 3px 2px 5px;
@@ -3934,7 +3936,8 @@ button.seller-inventory__stat:focus-visible {
 	.seller-orders > .seller-orders__status-tabs .seller-inventory__stat small {
 		font-size: 0.6875rem;
 		line-height: 1.2;
-		white-space: nowrap;
+		white-space: normal;
+		text-wrap: balance;
 	}
 }
 

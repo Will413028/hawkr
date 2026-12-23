@@ -516,6 +516,9 @@
     "ordering.OrderRefund.refunded_amount": {
       "message": "Refunded {amount}"
     },
+    "ordering.OrderRefund.seller_note": {
+      "message": "Seller's note: {reason}"
+    },
     "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": {
       "message": "Refund in progress"
     },
@@ -584,9 +587,6 @@
     },
     "ordering.ReturnRequest.lapsed_notice": {
       "message": "The return deadline passed and the request was closed."
-    },
-    "ordering.ReturnRequest.partial_refund_notice": {
-      "message": "Refunded {amount}. Seller's note: {reason}"
     },
     "ordering.ReturnRequest.refund_without_return_action": {
       "message": "Refund without return"

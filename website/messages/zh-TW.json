@@ -1521,7 +1521,6 @@
 		"inspection": "檢查照片",
 		"inspectionRequired": "扣款需要附上照片",
 		"confirmRefundTitle": "確認退款？",
-		"sellerRefundNote": "已退款 {amount}。賣家說明：{reason}",
 		"refundsTitle": "退款",
 		"dashboardTodo": "{count} 筆售後處理中",
 		"dashboardAction": "處理",

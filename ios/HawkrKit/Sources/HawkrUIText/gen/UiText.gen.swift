@@ -2802,6 +2802,15 @@ public func orderingOrderRefundRefundedAmount(_ locale: UiLocale, amount: String
   }
 }
 
+public func orderingOrderRefundSellerNote(_ locale: UiLocale, reason: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "賣家說明：\(reason)"
+  case .en:
+    return "Seller's note: \(reason)"
+  }
+}
+
 public func orderingReturnRequestApproveAction(_ locale: UiLocale) -> String {
   switch locale {
   case .zhTw:
@@ -2871,15 +2880,6 @@ public func orderingReturnRequestLapsedNotice(_ locale: UiLocale) -> String {
     return "超過寄回期限，申請已取消。"
   case .en:
     return "The return deadline passed and the request was closed."
-  }
-}
-
-public func orderingReturnRequestPartialRefundNotice(_ locale: UiLocale, amount: String, reason: String) -> String {
-  switch locale {
-  case .zhTw:
-    return "已退款 \(amount)。賣家說明：\(reason)"
-  case .en:
-    return "Refunded \(amount). Seller's note: \(reason)"
   }
 }
 

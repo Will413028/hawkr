@@ -1,5 +1,6 @@
 import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
+import zhTW from "@/messages/zh-TW.json";
 
 export const metadata = { title: "客服中心" };
 
@@ -9,8 +10,8 @@ const FAQ = [
 		a: "賣家通常在收到訂單後 1-3 個工作天備貨並交付物流。可在訂單詳情看到即時狀態。",
 	},
 	{
-		q: "如何申請退貨？",
-		a: "進入訂單詳情頁，點選「申請退換貨」即可選擇商品、原因與退貨方式。請於收到貨後 7 天內提出。",
+		q: zhTW.content.faqReturnApplyQ,
+		a: zhTW.content.faqReturnApplyA,
 	},
 	{
 		q: "會員卡是什麼？",

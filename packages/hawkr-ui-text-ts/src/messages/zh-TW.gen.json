@@ -473,7 +473,8 @@
     "OrderRefund": {
       "not_completed_notice": "退款未完成，請聯絡客服",
       "partially_refunded": "部分退款",
-      "refunded_amount": "已退款 {amount}"
+      "refunded_amount": "已退款 {amount}",
+      "seller_note": "賣家說明：{reason}"
     },
     "OrderRefundState": {
       "ORDER_REFUND_STATE_IN_PROGRESS": "退款處理中",
@@ -507,7 +508,6 @@
       "confirm_warning": "將退款 {amount} 給買家，無法復原。",
       "extend_action": "還沒收到",
       "lapsed_notice": "超過寄回期限，申請已取消。",
-      "partial_refund_notice": "已退款 {amount}。賣家說明：{reason}",
       "refund_without_return_action": "免寄回直接退款",
       "reject_action": "拒絕",
       "request_note": "整筆訂單退貨。賣家 3 天內沒回覆視為同意。",

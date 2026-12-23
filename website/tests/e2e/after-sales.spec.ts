@@ -203,7 +203,7 @@ test("a seller refunds part of a returned order with a reason and a private phot
 
 	await gotoStreamed(page, `/seller-center/orders/${ORDER_NO}`);
 	await page.getByRole("button", { name: "確認收到" }).click();
-	const dialog = page.getByRole("dialog");
+	const dialog = page.getByRole("dialog", { name: "確認收到並退款" });
 	await dialog.getByRole("radio", { name: "部分" }).check();
 	await dialog
 		.getByLabel(/^退款金額/)
@@ -215,7 +215,8 @@ test("a seller refunds part of a returned order with a reason and a private phot
 		mimeType: "image/png",
 		buffer: PNG,
 	});
-	await expect(dialog.getByRole("img")).toBeVisible();
+	await page.getByRole("button", { name: /^(確認上傳|完成)$/ }).click();
+	await expect(dialog.getByRole("img", { name: /已上傳照片 1/ })).toBeVisible();
 	await dialog.getByRole("button", { name: "確認並退款" }).click();
 	expect(confirmed).toBeUndefined();
 	await expect(dialog.getByRole("status")).toContainText("無法復原");

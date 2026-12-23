@@ -18,6 +18,7 @@ import {
 	orderingCarrier,
 	orderingOrderRefundNotCompletedNotice,
 	orderingOrderRefundRefundedAmount,
+	orderingOrderRefundSellerNote,
 	orderingOrderRefundState,
 	orderingOrderStatus,
 } from "@hawkr/ui-text/keys";
@@ -87,6 +88,17 @@ export function refundDetailText(ut: UiText, refund: OrderRefund): string {
 		default:
 			return refundStateText(ut, refund);
 	}
+}
+
+export function refundLines(
+	ut: UiText,
+	refund: OrderRefund | undefined,
+	note: string,
+): string[] {
+	return [
+		...(refund ? [refundDetailText(ut, refund)] : []),
+		...(note ? [ut(orderingOrderRefundSellerNote({ reason: note }))] : []),
+	];
 }
 
 export function refundBadgeStatus(refund: OrderRefund): OrderStatus {

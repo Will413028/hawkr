@@ -334,6 +334,7 @@ export type UiTextKey =
 	| "ordering.OrderRefund.not_completed_notice"
 	| "ordering.OrderRefund.partially_refunded"
 	| "ordering.OrderRefund.refunded_amount"
+	| "ordering.OrderRefund.seller_note"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED"
@@ -357,7 +358,6 @@ export type UiTextKey =
 	| "ordering.ReturnRequest.confirm_warning"
 	| "ordering.ReturnRequest.extend_action"
 	| "ordering.ReturnRequest.lapsed_notice"
-	| "ordering.ReturnRequest.partial_refund_notice"
 	| "ordering.ReturnRequest.refund_without_return_action"
 	| "ordering.ReturnRequest.reject_action"
 	| "ordering.ReturnRequest.request_note"
@@ -1585,6 +1585,10 @@ export function orderingOrderRefundRefundedAmount(a: { amount: string }): UiMess
 	return { key: "ordering.OrderRefund.refunded_amount", values: { amount: a.amount } };
 }
 
+export function orderingOrderRefundSellerNote(a: { reason: string }): UiMessage {
+	return { key: "ordering.OrderRefund.seller_note", values: { reason: a.reason } };
+}
+
 const ORDERING_ORDER_REFUND_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS",
 	2: "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED",
@@ -1666,10 +1670,6 @@ export function orderingReturnRequestExtendAction(): UiMessage {
 
 export function orderingReturnRequestLapsedNotice(): UiMessage {
 	return { key: "ordering.ReturnRequest.lapsed_notice" };
-}
-
-export function orderingReturnRequestPartialRefundNotice(a: { amount: string; reason: string }): UiMessage {
-	return { key: "ordering.ReturnRequest.partial_refund_notice", values: { amount: a.amount, reason: a.reason } };
 }
 
 export function orderingReturnRequestRefundWithoutReturnAction(): UiMessage {

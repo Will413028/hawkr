@@ -62,6 +62,24 @@
       "new": "return { token: result.referenceId.slice(1), previewUrl",
       "test": "features/after-sales/evidenceUpload.unit.test.ts stages the photo as a private asset and previews the local file",
       "why": "送出的不是機敏 staged token"
+    },
+    {
+      "id": "refund-reopen-new-key",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/useRefundLedger.ts",
+      "old": "const requestId = requestIdFor(entry.attempt, content);",
+      "new": "const requestId = requestIdFor(emptyAttempt(), content);",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts keeps the request id across reopening after an unknown result, once the order is re-read",
+      "why": "重開視窗換新鍵，可能退兩次"
+    },
+    {
+      "id": "refund-text-ignores-state",
+      "stack": "website",
+      "file": "website/features/orders/components/orderPresentation.ts",
+      "old": "...(refund ? [refundDetailText(ut, refund)] : []),",
+      "new": "...(refund ? [ut(orderingOrderRefundRefundedAmount({ amount: formatOrderMoney(refund.amount) }))] : []),",
+      "test": "features/after-sales/after-sales-screens.unit.test.ts does not call a seller refund in progress refunded, and keeps the note apart",
+      "why": "退款文字不看狀態"
     }
   ]
 }

@@ -473,7 +473,8 @@
     "OrderRefund": {
       "not_completed_notice": "Refund not completed. Please contact support.",
       "partially_refunded": "Partially refunded",
-      "refunded_amount": "Refunded {amount}"
+      "refunded_amount": "Refunded {amount}",
+      "seller_note": "Seller's note: {reason}"
     },
     "OrderRefundState": {
       "ORDER_REFUND_STATE_IN_PROGRESS": "Refund in progress",
@@ -507,7 +508,6 @@
       "confirm_warning": "{amount} will be refunded. This can't be undone.",
       "extend_action": "Not received yet",
       "lapsed_notice": "The return deadline passed and the request was closed.",
-      "partial_refund_notice": "Refunded {amount}. Seller's note: {reason}",
       "refund_without_return_action": "Refund without return",
       "reject_action": "Decline",
       "request_note": "The whole order is returned. If the seller does not reply within 3 days, the request is approved.",

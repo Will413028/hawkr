@@ -59,7 +59,7 @@ import {
 	sellerRefundProblems,
 	shortRefundProblems,
 } from "@/lib/orders/refund-input";
-import { emptyAttempt, requestIdFor } from "@/lib/orders/request-id";
+import type { RefundLedger } from "./useRefundLedger";
 
 function fieldsOf(error: unknown) {
 	const failure = error ? afterSaleFailure(error) : null;
@@ -81,6 +81,7 @@ function ActionDialog({
 	onClose,
 	shownFields,
 	blocked = false,
+	onRefresh,
 	children,
 }: {
 	title: string;
@@ -90,6 +91,7 @@ function ActionDialog({
 	onClose: () => void;
 	shownFields?: readonly string[];
 	blocked?: boolean;
+	onRefresh?: () => void;
 	children: React.ReactNode;
 }) {
 	const t = useTranslations("afterSales");
@@ -116,10 +118,13 @@ function ActionDialog({
 				{children}
 				<AfterSaleSubmitError
 					error={mutation.error}
-					onRefresh={() => {
-						mutation.reset();
-						void refresh();
-					}}
+					onRefresh={
+						onRefresh ??
+						(() => {
+							mutation.reset();
+							void refresh();
+						})
+					}
 					shownFields={shownFields}
 				/>
 				<div className="flex justify-end gap-2">
@@ -548,17 +553,19 @@ export function SellerRefundDialog({
 	orderNo,
 	currency,
 	refundable,
+	ledger,
 	onClose,
 }: {
 	orderNo: string;
 	currency: string;
 	refundable: bigint;
+	ledger: RefundLedger;
 	onClose: () => void;
 }) {
 	const t = useTranslations("afterSales");
 	const ut = useUiText();
+	const tCancel = useTranslations("orderCancel");
 	const refund = useRefundSellerOrder();
-	const attempt = React.useRef(emptyAttempt());
 	const [partial, setPartial] = React.useState(false);
 	const [text, setText] = React.useState("");
 	const [reason, setReason] = React.useState("");
@@ -589,10 +596,17 @@ export function SellerRefundDialog({
 			amount: minorToMoney(currency, amount),
 			reason,
 		};
-		refund.mutate(
-			{ ...input, requestId: requestIdFor(attempt.current, input) },
-			{ onSuccess: onClose },
-		);
+		void ledger
+			.send(input, (requestId) => refund.mutateAsync({ ...input, requestId }))
+			.then((sent) => {
+				if (sent) onClose();
+			});
+	};
+
+	const reread = () => {
+		void ledger.reread().then((read) => {
+			if (read) refund.reset();
+		});
 	};
 
 	return (
@@ -603,6 +617,8 @@ export function SellerRefundDialog({
 			onSubmit={submit}
 			onClose={onClose}
 			shownFields={["amount", "reason"]}
+			blocked={ledger.blocked}
+			onRefresh={reread}
 		>
 			<p className="m-0 text-sm">
 				{t("refundAmount", { amount: money(refundable) })}
@@ -642,6 +658,22 @@ export function SellerRefundDialog({
 				isInvalid={Boolean(reasonError)}
 			/>
 			<p className="m-0 text-sm">{ut(orderingSellerRefundNote())}</p>
+			{ledger.unread && !refund.error ? (
+				<div className="flex flex-wrap items-center gap-3" role="alert">
+					<span className="text-sm text-danger-700">
+						{tCancel("unknownResult")}
+					</span>
+					<Button
+						type="button"
+						size="sm"
+						variant="bordered"
+						color="default"
+						onClick={reread}
+					>
+						{tCancel("refresh")}
+					</Button>
+				</div>
+			) : null}
 		</ActionDialog>
 	);
 }

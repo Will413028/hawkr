@@ -3,6 +3,8 @@
 import {
 	type AfterSale,
 	NotReceivedReportStatus,
+	type OrderRefund,
+	OrderRefundState,
 	ReturnRequestStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { useTranslations } from "next-intl";
@@ -47,12 +49,26 @@ const NOT_RECEIVED_STEPS: readonly AfterSaleStepKey[] = [
 	"progressRefunded",
 ];
 
+function settledSteps(
+	keys: readonly AfterSaleStepKey[],
+	refund: OrderRefund | undefined,
+): AfterSaleStep[] {
+	if (refund?.state === OrderRefundState.REFUNDED) {
+		return stepsUpTo(keys, keys.length, false);
+	}
+	return stepsUpTo(
+		keys,
+		keys.length - 1,
+		refund?.state === OrderRefundState.NOT_COMPLETED,
+	);
+}
+
 export function afterSaleSteps(entry: AfterSale): AfterSaleStep[] {
 	const detail = entry.detail;
 	if (detail.case === "notReceivedReport") {
 		const status = detail.value.status;
 		if (status === NotReceivedReportStatus.APPROVED) {
-			return stepsUpTo(NOT_RECEIVED_STEPS, NOT_RECEIVED_STEPS.length, false);
+			return settledSteps(NOT_RECEIVED_STEPS, detail.value.refund);
 		}
 		return stepsUpTo(
 			NOT_RECEIVED_STEPS,
@@ -73,7 +89,12 @@ export function afterSaleSteps(entry: AfterSale): AfterSaleStep[] {
 		case ReturnRequestStatus.SHIPPED_BACK:
 			return stepsUpTo(RETURN_STEPS, 3, false);
 		case ReturnRequestStatus.RECEIVED:
-			return stepsUpTo(RETURN_STEPS, RETURN_STEPS.length, false);
+			return settledSteps(
+				detail.value.shippedBackAt
+					? RETURN_STEPS
+					: RETURN_STEPS.filter((key) => key !== "progressShippedBack"),
+				detail.value.refund,
+			);
 		default:
 			return stepsUpTo(RETURN_STEPS, approved ? 2 : 1, true);
 	}

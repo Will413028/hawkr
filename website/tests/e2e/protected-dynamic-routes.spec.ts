@@ -369,7 +369,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "申請售後");
-			await assertText(page, "我沒收到商品");
+			await assertText(page, "我還沒收到包裹");
 			await assertText(page, "我收到了，想退貨退款");
 		},
 	},

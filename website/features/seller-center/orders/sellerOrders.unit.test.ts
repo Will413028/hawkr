@@ -913,6 +913,63 @@ describe("seller-initiated refund", () => {
 		expect(keys().size).toBe(2);
 	}, 60000);
 
+	it("keeps the request id across reopening after an unknown result, once the order is re-read", async () => {
+		let readable = true;
+		const calls = serve({
+			GetSellerOrder: () =>
+				readable
+					? connectOk({ order: shipped() })
+					: connectError(Code.Unavailable),
+			RefundSellerOrder: () => {
+				readable = false;
+				return connectError(Code.Unavailable);
+			},
+		});
+		mountDetail();
+		const open = async () => {
+			fireEvent.click(
+				await screen.findByRole("button", { name: "退款給買家" }),
+			);
+			return within(await screen.findByRole("dialog"));
+		};
+		const sent = () =>
+			calls.filter((c) => c.method === "RefundSellerOrder").map((c) => c.body);
+		const submit = (dialog: ReturnType<typeof within>) =>
+			dialog.getByRole("button", { name: "確認退款" }) as HTMLButtonElement;
+		const fill = (dialog: ReturnType<typeof within>) =>
+			fireEvent.change(dialog.getByLabelText("退款原因（買家看得到）"), {
+				target: { value: "補償" },
+			});
+
+		let dialog = await open();
+		fill(dialog);
+		fireEvent.click(submit(dialog));
+		await waitFor(() => expect(sent().length).toBeGreaterThan(0), {
+			timeout: 20000,
+		});
+		await dialog.findByRole("button", { name: "重新整理" }, { timeout: 20000 });
+		fireEvent.click(dialog.getByRole("button", { name: "取消" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		dialog = await open();
+		fill(dialog);
+		const before = sent().length;
+		expect(submit(dialog).disabled).toBe(true);
+		fireEvent.click(submit(dialog));
+		expect(sent()).toHaveLength(before);
+
+		readable = true;
+		fireEvent.click(dialog.getByRole("button", { name: "重新整理" }));
+		await waitFor(() => expect(submit(dialog).disabled).toBe(false), {
+			timeout: 20000,
+		});
+		fireEvent.click(submit(dialog));
+		await waitFor(() => expect(sent().length).toBeGreaterThan(before), {
+			timeout: 20000,
+		});
+		expect(new Set(sent().map((body) => body.requestId)).size).toBe(1);
+	}, 90000);
+
 	it("is not offered once the order is fully refunded", async () => {
 		serve({
 			GetSellerOrder: () =>

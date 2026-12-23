@@ -241,6 +241,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderRefundPartiallyRefunded(), true
 	case "ordering.OrderRefund.refunded_amount":
 		return t.OrderingOrderRefundRefundedAmount(goldenString(c, "amount")), true
+	case "ordering.OrderRefund.seller_note":
+		return t.OrderingOrderRefundSellerNote(goldenString(c, "reason")), true
 	case "ordering.OrderRefundState":
 		return t.OrderingOrderRefundState(goldenEnum(c.Value, "ORDER_REFUND_STATE_"))
 	case "ordering.OrderSource":
@@ -265,8 +267,6 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingReturnRequestExtendAction(), true
 	case "ordering.ReturnRequest.lapsed_notice":
 		return t.OrderingReturnRequestLapsedNotice(), true
-	case "ordering.ReturnRequest.partial_refund_notice":
-		return t.OrderingReturnRequestPartialRefundNotice(goldenString(c, "amount"), goldenString(c, "reason")), true
 	case "ordering.ReturnRequest.refund_without_return_action":
 		return t.OrderingReturnRequestRefundWithoutReturnAction(), true
 	case "ordering.ReturnRequest.reject_action":

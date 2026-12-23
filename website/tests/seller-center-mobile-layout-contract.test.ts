@@ -326,7 +326,7 @@ test("product and inventory summaries reuse the order tile geometry on phones on
 	);
 });
 
-test("order status controls are a compact three-column phone rail", () => {
+test("order status controls are a compact equal-column phone rail", () => {
 	assert.match(
 		orders,
 		/className="seller-inventory__stats seller-orders__status-tabs"/,
@@ -338,17 +338,15 @@ test("order status controls are a compact three-column phone rail", () => {
 		".seller-inventory__card {",
 	);
 	assert.match(statusRail, /@media \(max-width: 960px\)/);
-	assert.match(
-		statusRail,
-		/grid-template-columns:\s*repeat\(3, minmax\(64px, 1fr\)\)/,
-	);
+	assert.match(statusRail, /grid-auto-columns:\s*minmax\(64px, 1fr\)/);
+	assert.match(statusRail, /grid-auto-flow:\s*column/);
 	assert.match(statusRail, /overflow-x:\s*auto/);
 	assert.match(statusRail, /min-height:\s*68px/);
 	assert.match(
 		statusRail,
 		/\.seller-inventory__stat-icon\s*\{\s*display:\s*none/s,
 	);
-	assert.match(statusRail, /small\s*\{[^}]*white-space:\s*nowrap/s);
+	assert.match(statusRail, /small\s*\{[^}]*white-space:\s*normal/s);
 });
 
 test("shared compact stat sizing follows the desktop declarations", () => {

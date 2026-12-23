@@ -11,6 +11,7 @@ import { useAfterSaleCapability } from "@/lib/hooks/useAfterSales";
 import { useUiText } from "@/lib/i18n/ui-text";
 import { refundableMinor, sellerMayRefund } from "@/lib/orders/after-sale";
 import { SellerRefundDialog } from "./AfterSaleDialogs";
+import { useRefundLedger } from "./useRefundLedger";
 
 export default function SellerRefundAction({
 	order,
@@ -22,6 +23,7 @@ export default function SellerRefundAction({
 	const ut = useUiText();
 	const { canHandle, suspended } = useAfterSaleCapability();
 	const [open, setOpen] = React.useState(false);
+	const ledger = useRefundLedger(order.orderNo);
 	const payable = order.amounts?.payableAmount;
 	const eligible = sellerMayRefund(order, { canHandle });
 	return (
@@ -49,6 +51,7 @@ export default function SellerRefundAction({
 					orderNo={order.orderNo}
 					currency={payable?.currencyCode ?? "TWD"}
 					refundable={refundableMinor(payable, order.refunds)}
+					ledger={ledger}
 					onClose={() => {
 						setOpen(false);
 						onMutated?.();

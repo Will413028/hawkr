@@ -18,7 +18,6 @@ import {
 	orderingReturnReason,
 	orderingReturnRequestConfirmDeadlineNotice,
 	orderingReturnRequestLapsedNotice,
-	orderingReturnRequestPartialRefundNotice,
 	orderingReturnRequestShipByBanner,
 	orderingReturnShippingPayer,
 } from "@hawkr/ui-text/keys";
@@ -38,9 +37,9 @@ import {
 import {
 	addressText,
 	carrierText,
-	formatOrderMoney,
 	formatOrderTime,
 	refundDetailText,
+	refundLines,
 } from "@/features/orders/components/orderPresentation";
 import { actionErrorText } from "@/lib/connect/error-text";
 import {
@@ -249,18 +248,9 @@ function StateNotice({ entry, now }: { entry: AfterSale; now: number }) {
 				);
 				break;
 			case ReturnRequestStatus.RECEIVED:
-				if (request.refund) {
-					lines.push(
-						request.shortRefundReason
-							? ut(
-									orderingReturnRequestPartialRefundNotice({
-										amount: formatOrderMoney(request.refundAmount),
-										reason: request.shortRefundReason,
-									}),
-								)
-							: refundDetailText(ut, request.refund),
-					);
-				}
+				lines.push(
+					...refundLines(ut, request.refund, request.shortRefundReason),
+				);
 				break;
 			case ReturnRequestStatus.REJECTED:
 				lines.push(

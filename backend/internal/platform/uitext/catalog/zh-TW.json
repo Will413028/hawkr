@@ -1414,6 +1414,15 @@
       },
       "description": "訂單詳情的退款結果：退款成功。amount 是已格式化的金額。"
     },
+    "ordering.OrderRefund.seller_note": {
+      "message": "賣家說明：{reason}",
+      "params": {
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "部分退款的扣款原因或賣家主動退款的原因，與退款狀態分開一行。"
+    },
     "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": {
       "message": "退款處理中",
       "description": "退款結果：已產生退款，還沒有結果",
@@ -1530,18 +1539,6 @@
     "ordering.ReturnRequest.lapsed_notice": {
       "message": "超過寄回期限，申請已取消。",
       "description": "買家看逾期未寄回的退貨。"
-    },
-    "ordering.ReturnRequest.partial_refund_notice": {
-      "message": "已退款 {amount}。賣家說明：{reason}",
-      "params": {
-        "amount": {
-          "type": "string"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "description": "賣家部分退款時買家看到的說明。"
     },
     "ordering.ReturnRequest.refund_without_return_action": {
       "message": "免寄回直接退款",

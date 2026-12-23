@@ -48,6 +48,23 @@ export function refundableMinor(
 	return left > BigInt(0) ? left : BigInt(0);
 }
 
+export function refundsNotFromSeller(
+	refunds: readonly OrderRefund[],
+	sellerRefunds: readonly { refund?: OrderRefund }[],
+): OrderRefund[] {
+	const rest = [...refunds];
+	for (const { refund } of sellerRefunds) {
+		if (!refund) continue;
+		const index = rest.findIndex(
+			(candidate) =>
+				candidate.state === refund.state &&
+				minor(candidate.amount) === minor(refund.amount),
+		);
+		if (index >= 0) rest.splice(index, 1);
+	}
+	return rest;
+}
+
 export function isFullyRefunded(
 	payable: MoneyValue | undefined,
 	refunds: readonly OrderRefund[],
