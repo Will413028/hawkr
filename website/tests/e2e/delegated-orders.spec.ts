@@ -21,7 +21,7 @@ async function open(
 	page: Page,
 	baseURL: string | undefined,
 	path: string,
-	orders: "fulfill" | "read",
+	orders: "fulfill" | "refund" | "read",
 ) {
 	const store = delegatedStoreFixture({ orders });
 	await gotoStreamed(
@@ -97,4 +97,30 @@ test("a delegate without the fulfil capability cannot ship or cancel", {
 	).toBeVisible();
 	for (const name of ["填寫出貨資訊", "取消訂單", "傳送訊息"])
 		await expect(page.getByRole("button", { name })).toHaveCount(0);
+});
+
+test("a delegate with the refund capability cancels and sees what is refunded", {
+	tag: ["@ui"],
+}, async ({ page, baseURL }) => {
+	await open(page, baseURL, `orders/${FAKE_ORDER_NO}`, "refund");
+	await expect(page.getByRole("button", { name: "填寫出貨資訊" })).toHaveCount(
+		0,
+	);
+	await page.getByRole("button", { name: "取消訂單" }).click();
+	const dialog = page.getByRole("dialog", { name: "取消這筆訂單？" });
+	await expect(dialog.getByText("退款金額：NT$ 660")).toBeVisible();
+	await expect(
+		dialog.getByText("以店家名義執行，並記錄你的身分。"),
+	).toBeVisible();
+	await dialog.getByLabel("取消原因（買家看得到）").fill("店家來電要求取消");
+	const sent = page.waitForRequest((request) =>
+		request.url().endsWith("/CancelSellerOrder"),
+	);
+	await dialog.getByRole("button", { name: "取消訂單" }).click();
+	expect((await sent).postDataJSON()).toMatchObject({
+		orderNo: FAKE_ORDER_NO,
+		remark: "店家來電要求取消",
+		requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+	});
+	await expect(page.getByRole("button", { name: "取消訂單" })).toHaveCount(0);
 });

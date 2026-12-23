@@ -208,6 +208,7 @@ func validateStart(in model.StartDelegationInput) error {
 
 var capabilityPermissions = map[model.Capability]adminperm.Permission{
 	model.CapabilityOrdersFulfill: adminperm.DelegationOrdersFulfill,
+	model.CapabilityOrdersRefund:  adminperm.DelegationOrdersRefund,
 }
 
 func (m *Module) roleAllowed(ctx context.Context, adminID int64, granted []model.Capability) ([]model.Capability, error) {

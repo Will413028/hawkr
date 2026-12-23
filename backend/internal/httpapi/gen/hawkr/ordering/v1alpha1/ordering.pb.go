@@ -1678,6 +1678,7 @@ type CancelSellerOrderRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	Remark        string                 `protobuf:"bytes,2,opt,name=remark,proto3" json:"remark,omitempty"`
+	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1722,6 +1723,13 @@ func (x *CancelSellerOrderRequest) GetOrderNo() string {
 func (x *CancelSellerOrderRequest) GetRemark() string {
 	if x != nil {
 		return x.Remark
+	}
+	return ""
+}
+
+func (x *CancelSellerOrderRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -3755,11 +3763,13 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x123\n" +
 	"\x13cancelled_order_nos\x18\x03 \x03(\tB\x03\xe0A\x03R\x11cancelledOrderNos\x12B\n" +
-	"\fcancelled_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vcancelledAt\"d\n" +
+	"\fcancelled_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\vcancelledAt\"\x90\x01\n" +
 	"\x18CancelSellerOrderRequest\x12$\n" +
 	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\x12\"\n" +
 	"\x06remark\x18\x02 \x01(\tB\n" +
-	"\xe0A\x02\x92\xb5\x18\x03\x10\xf4\x03R\x06remark\"\xc2\x01\n" +
+	"\xe0A\x02\x92\xb5\x18\x03\x10\xf4\x03R\x06remark\x12*\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"\xc2\x01\n" +
 	"\x19CancelSellerOrderResponse\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12B\n" +

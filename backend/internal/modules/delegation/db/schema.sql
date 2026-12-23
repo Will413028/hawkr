@@ -61,12 +61,12 @@ CREATE TABLE delegation.delegated_operation_sessions (
     ),
     CONSTRAINT delegated_operation_sessions_display_code_check CHECK (display_code ~ '^OPS-[0-9A-Z]{13}$'),
     CONSTRAINT delegated_operation_sessions_capabilities_check CHECK (
-        cardinality(capabilities) >= 1 AND cardinality(capabilities) <= 13
+        cardinality(capabilities) >= 1 AND cardinality(capabilities) <= 14
         AND capabilities <@ ARRAY[
               'STOREFRONT_READ', 'STOREFRONT_WRITE',
               'PRODUCTS_READ', 'PRODUCTS_WRITE', 'PRODUCTS_PUBLISH', 'PRODUCTS_DELETE',
               'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH', 'POSTS_DELETE',
-              'ORDERS_READ', 'ORDERS_FULFILL', 'MEDIA_UPLOAD'
+              'ORDERS_READ', 'ORDERS_FULFILL', 'ORDERS_REFUND', 'MEDIA_UPLOAD'
             ]::text[]
         AND cardinality(capabilities) =
               (CASE WHEN 'STOREFRONT_READ'  = ANY (capabilities) THEN 1 ELSE 0 END)
@@ -81,6 +81,7 @@ CREATE TABLE delegation.delegated_operation_sessions (
             + (CASE WHEN 'POSTS_DELETE'     = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'ORDERS_READ'      = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'ORDERS_FULFILL'   = ANY (capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'ORDERS_REFUND'    = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'MEDIA_UPLOAD'     = ANY (capabilities) THEN 1 ELSE 0 END)
     )
 );
@@ -132,12 +133,12 @@ CREATE TABLE delegation.seller_delegation_authorizations (
         revoke_reason IS NULL OR char_length(revoke_reason) BETWEEN 1 AND 200
     ),
     CONSTRAINT seller_delegation_authorizations_capabilities_check CHECK (
-        cardinality(granted_capabilities) >= 1 AND cardinality(granted_capabilities) <= 13
+        cardinality(granted_capabilities) >= 1 AND cardinality(granted_capabilities) <= 14
         AND granted_capabilities <@ ARRAY[
               'STOREFRONT_READ', 'STOREFRONT_WRITE',
               'PRODUCTS_READ', 'PRODUCTS_WRITE', 'PRODUCTS_PUBLISH', 'PRODUCTS_DELETE',
               'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH', 'POSTS_DELETE',
-              'ORDERS_READ', 'ORDERS_FULFILL', 'MEDIA_UPLOAD'
+              'ORDERS_READ', 'ORDERS_FULFILL', 'ORDERS_REFUND', 'MEDIA_UPLOAD'
             ]::text[]
         AND cardinality(granted_capabilities) =
               (CASE WHEN 'STOREFRONT_READ'  = ANY (granted_capabilities) THEN 1 ELSE 0 END)
@@ -152,6 +153,7 @@ CREATE TABLE delegation.seller_delegation_authorizations (
             + (CASE WHEN 'POSTS_DELETE'     = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'ORDERS_READ'      = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'ORDERS_FULFILL'   = ANY (granted_capabilities) THEN 1 ELSE 0 END)
+            + (CASE WHEN 'ORDERS_REFUND'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'MEDIA_UPLOAD'     = ANY (granted_capabilities) THEN 1 ELSE 0 END)
     )
 );
@@ -203,7 +205,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
             'PRODUCT_CREATE', 'PRODUCT_UPDATE', 'PRODUCT_PUBLISH', 'PRODUCT_UNPUBLISH', 'PRODUCT_BATCH_UNPUBLISH',
             'PRODUCT_DELETE', 'PRODUCT_STOCK_ADJUST', 'PRODUCT_STOCK_SET', 'PRODUCT_DRAFT',
             'POST_CREATE', 'POST_UPDATE', 'POST_PUBLISH', 'POST_UNPUBLISH', 'POST_SCHEDULE', 'POST_SCHEDULE_CANCEL', 'POST_DELETE',
-            'ORDER_PII_REVEAL', 'ORDER_SHIP', 'STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'AUDIT_CORRECTION', 'MEDIA_UPLOAD'
+            'ORDER_PII_REVEAL', 'ORDER_SHIP', 'ORDER_CANCEL', 'STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'AUDIT_CORRECTION', 'MEDIA_UPLOAD'
         )
     ),
     CONSTRAINT admin_operation_audit_logs_capability_check CHECK (
@@ -211,7 +213,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
             'STOREFRONT_READ', 'STOREFRONT_WRITE',
             'PRODUCTS_READ', 'PRODUCTS_WRITE', 'PRODUCTS_PUBLISH', 'PRODUCTS_DELETE',
             'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH', 'POSTS_DELETE',
-            'ORDERS_READ', 'ORDERS_FULFILL', 'MEDIA_UPLOAD'
+            'ORDERS_READ', 'ORDERS_FULFILL', 'ORDERS_REFUND', 'MEDIA_UPLOAD'
         )
     )
 );

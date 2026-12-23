@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "a10-9a-refund-role-check-removed",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "\tmodel.CapabilityOrdersRefund:  adminperm.DelegationOrdersRefund,\n",
+      "new": "",
+      "test": "internal/modules/delegation/internal/session ^TestCancellationNeedsBothTheStoreGrantAndTheAdminRole$",
+      "why": "管理員角色沒有取消退款權限仍可取消"
+    },
+    {
+      "id": "a10-9a-refund-store-grant-check-removed",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "return model.IntersectCapabilities(held, granted), nil",
+      "new": "return model.IntersectCapabilities(held, append(granted, held...)), nil",
+      "test": "internal/modules/delegation/internal/session ^TestCancellationNeedsBothTheStoreGrantAndTheAdminRole$",
+      "why": "店家沒有授權取消退款仍可取消"
+    },
+    {
+      "id": "a10-9a-replay-cancels-again",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,\n\t\thttpdelegation.Write[*pb.CancelSellerOrderResponse]{",
+      "new": "\trequestID = uuid.New()\n\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,\n\t\thttpdelegation.Write[*pb.CancelSellerOrderResponse]{",
+      "test": "internal/httpapi/ordering ^TestDelegatedCancellationCancelsOnceAsTheDelegateAndReplaysTheFirstResponse$",
+      "why": "代行重送換了冪等鍵，再取消一次"
+    },
+    {
+      "id": "a10-9a-owner-cancel-notifies-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/intake/subscribers_orders.go",
+      "old": "\tif e.Actor == nil {\n\t\treturn nil\n\t}\n",
+      "new": "\tif e.Actor == nil && e.Role != ordering.RoleSeller {\n\t\treturn nil\n\t}\n",
+      "test": "internal/modules/notification ^TestADelegateCancellationTellsTheStoreOwnerOnceAndAnOwnerCancellationDoesNot$",
+      "why": "店主自己取消也通知店主"
+    },
+    {
+      "id": "a10-9a-delegate-audit-missing",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "in.StoreID, in.Actor = st.StoreID, actor\n\t\t\treturn h.cancelSeller(ctx, in)",
+      "new": "in.StoreID, in.Actor = st.StoreID, nil\n\t\t\treturn h.cancelSeller(ctx, in)",
+      "test": "internal/httpapi/ordering ^TestDelegatedCancellationCancelsOnceAsTheDelegateAndReplaysTheFirstResponse$",
+      "why": "代行取消沒帶代行者，不寫稽核也不通知店主"
+    },
+    {
+      "id": "a10-9a-delegate-confirmation-amount-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/CancelSellerOrderDialog.tsx",
+      "old": "{delegated && refunded ? (",
+      "new": "{delegated && !refunded ? (",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts confirms a delegated cancellation with the refund amount",
+      "why": "代行確認視窗沒有退款金額"
+    }
+  ]
+}

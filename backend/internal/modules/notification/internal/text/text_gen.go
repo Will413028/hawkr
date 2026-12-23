@@ -466,6 +466,41 @@ func OrderCancelledByBuyerSellerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "買家取消了訂單", Locale: uitext.ZhTW}
 }
 
+type OrderCancelledByDelegateSellerBodyArgs struct {
+	Amount  string
+	OrderNo string
+	Reason  string
+}
+
+func OrderCancelledByDelegateSellerBody(l uitext.Locale, a OrderCancelledByDelegateSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff cancelled order " + a.OrderNo + " in your store's name. " + a.Amount + " will be refunded to the buyer in full. Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員以你的店家名義取消訂單 " + a.OrderNo + "，將全額退款 " + a.Amount + " 給買家。原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+func OrderCancelledByDelegateSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff cancelled an order for you", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員已替你取消訂單", Locale: uitext.ZhTW}
+}
+
+type OrderCancelledByDelegateSellerNoRefundBodyArgs struct {
+	OrderNo string
+	Reason  string
+}
+
+func OrderCancelledByDelegateSellerNoRefundBody(l uitext.Locale, a OrderCancelledByDelegateSellerNoRefundBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff cancelled order " + a.OrderNo + " in your store's name. Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員以你的店家名義取消訂單 " + a.OrderNo + "。原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
 type OrderCancelledBySellerBuyerBodyArgs struct {
 	OrderNo string
 	Reason  string

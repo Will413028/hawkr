@@ -18,6 +18,7 @@ import * as React from "react";
 import { Dialog, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import CancelSubmitError from "@/features/orders/components/CancelSubmitError";
+import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
 import {
 	useCancelSellerOrder,
 	useRefreshSellerOrders,
@@ -25,6 +26,7 @@ import {
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { minorNumber } from "@/lib/money/minor-units";
 import { useNotificationToast } from "@/lib/notifications/toast-context";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 
 interface Props {
 	order: SellerOrder;
@@ -43,6 +45,9 @@ export default function CancelSellerOrderDialog({
 	const toast = useNotificationToast();
 	const cancel = useCancelSellerOrder();
 	const refresh = useRefreshSellerOrders();
+	const delegated = useSellerDataScope().delegationSessionId !== null;
+	const refunded = minorNumber(order.amounts?.payableAmount) > 0;
+	const attempt = React.useRef({ content: "", requestId: "" });
 	const [remark, setRemark] = React.useState("");
 	const [remarkError, setRemarkError] = React.useState("");
 	const busy = cancel.isPending || cancel.isSuccess;
@@ -71,8 +76,16 @@ export default function CancelSellerOrderDialog({
 			return;
 		}
 		setRemarkError("");
+		const input = { orderNo: order.orderNo, remark };
+		const content = JSON.stringify(input);
+		if (attempt.current.content !== content) {
+			attempt.current = { content, requestId: crypto.randomUUID() };
+		}
 		try {
-			await cancel.mutateAsync({ orderNo: order.orderNo, remark });
+			await cancel.mutateAsync({
+				...input,
+				requestId: attempt.current.requestId,
+			});
 		} catch {
 			return;
 		}
@@ -105,10 +118,20 @@ export default function CancelSellerOrderDialog({
 						errorMessage={shownRemarkError}
 						isInvalid={Boolean(shownRemarkError)}
 					/>
-					{minorNumber(order.amounts?.payableAmount) > 0 ? (
+					{refunded ? (
 						<p className="m-0 text-[0.8125rem] text-hk-muted">
 							{ut(orderingSellerOrderCancelRefundNote())}
 						</p>
+					) : null}
+					{delegated && refunded ? (
+						<p className="m-0 text-sm">
+							{t("delegatedRefundAmount", {
+								amount: formatOrderMoney(order.amounts?.payableAmount),
+							})}
+						</p>
+					) : null}
+					{delegated ? (
+						<p className="m-0 text-sm">{t("delegatedActor")}</p>
 					) : null}
 					{serverRemarkError ? null : (
 						<CancelSubmitError

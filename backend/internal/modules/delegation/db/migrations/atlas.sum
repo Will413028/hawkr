@@ -1,4 +1,4 @@
-h1:V95JyKBUSBlUanF2v6tZtQM+CHYfwONB+wg1kFNE/js=
+h1:JqoIK3dAzm2Kp7TEyLqpkISEnUFULL78yqJ/trurUGU=
 20260927153806_delegation_schema.sql h1:v1TWDk8q/cMgK2Dsb7NcY/HlIZuMMa0cQ/857ift7z8=
 20260927162008_delegation_tables.sql h1:6EgTOEtJdT+WGpjZhGHUrm6hYf4RDYmCEkECYRkHyHQ=
 20260928041020_eligibility_and_redeem_credential.sql h1:SVGa8yZ3y1poW6/BE5HLF4xUrHXx53X4vIhfkT9w7qY=
@@ -22,3 +22,4 @@ h1:V95JyKBUSBlUanF2v6tZtQM+CHYfwONB+wg1kFNE/js=
 20261223090001_single_storefront_update_action.sql h1:cOKAixUnxXXVEDrgbYeyX3LL0Plpjq0uaMoc+Hsk/VQ=
 20261223090002_post_delete_and_schedule_cancel.sql h1:+tyFgm0e/bSjcofq6KcLi2k9bQgBDwes8bEMi9g3IU4=
 20261223090003_order_fulfilment.sql h1:Mj9Mq1T+S6hdB1zktqsnE0q/0c2ApKS1azyL/Hy7kNc=
+20261223113105_order_cancellation.sql h1:RP5j0d0J16aov0nrt5Ik9CtrWORKC0vPdMJ55sN4hWg=

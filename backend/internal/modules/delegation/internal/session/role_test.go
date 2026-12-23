@@ -96,3 +96,29 @@ func TestAFailingRoleSourceIsAnErrorNotAGrant(t *testing.T) {
 		t.Fatalf("got %v, %v", got, err)
 	}
 }
+
+func TestCancellationNeedsBothTheStoreGrantAndTheAdminRole(t *testing.T) {
+	held := []model.Capability{model.CapabilityOrdersRead, model.CapabilityOrdersRefund}
+	effective := func(roles *roleSource, granted ...string) []model.Capability {
+		m := New(Deps{RoleAllows: roles.allow})
+		got, err := m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), 42, 5, held, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	both := []string{"ORDERS_READ", "ORDERS_REFUND"}
+	roles := &roleSource{allows: true}
+	if got := effective(roles, both...); !slices.Equal(got, held) {
+		t.Fatalf("role and grant = %v", got)
+	}
+	if !slices.Equal(roles.asked, []adminperm.Permission{adminperm.DelegationOrdersRefund}) {
+		t.Fatalf("asked %v", roles.asked)
+	}
+	if got := effective(&roleSource{}, both...); !slices.Equal(got, held[:1]) {
+		t.Fatalf("role lacks the permission = %v", got)
+	}
+	if got := effective(&roleSource{allows: true}, "ORDERS_READ"); !slices.Equal(got, held[:1]) {
+		t.Fatalf("store did not grant it = %v", got)
+	}
+}

@@ -92,8 +92,7 @@ export function preflightDenialText(value: PreflightDenial): string {
 }
 
 export const DELEGATED_OPERATION_PROHIBITED_LABELS = [
-	"備貨、出貨與物流狀態",
-	"取消、退款與售後決策",
+	"退貨與未收到等售後案件的決定",
 	"付款、結算、銀行與財務資料",
 	"身分、認證、密碼與帳號安全",
 ] as const;

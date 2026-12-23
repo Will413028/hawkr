@@ -24,14 +24,14 @@ schema `delegation`（`db/schema.sql`）四張表：`delegated_operation_session
 - 代行沒有自己的憑證：呼叫者只來自已驗證的後台身分，代行請求另帶工作階段 ID，工作階段以 `id` 加 `actor_admin_id` 查詢，別人的與不存在回同一個 `NOT_FOUND` 並記安全 log；店主帳號帶代行標頭一律拒絕。守門：`TestADelegatedCallIsServedOnlyToTheOwnerOfALiveSession`、`TestAStoreOwnerBearerWithADelegationSessionIsRejected`。規格：`backend/docs/modules/delegation.md` §3。
 - 管理員同時只代行一家、店家同時只被一位管理員代行。守門：DB 約束 `uidx_delegated_operation_sessions_active_actor`、`uidx_delegated_operation_sessions_active_store`。規格：§3。
 - 狀態只儲存 ACTIVE、REVOKED（儲存的代碼一律 UPPER_SNAKE，ADR 2026-09-25-codemeta-retirement D3；守門：`TestStoredCodesInChecksAreUpperSnake`），到期在讀取時推導；輪詢不延長閒置期限。守門：`TestDelegationStatusFollowsTheOrderedRules`、`TestIdleTimeout`。規格：§3。
-- 能力是封閉的十三項，拒絕退款與金流。守門：`TestCapabilitiesAreTheClosedThirteen`、DB CHECK `delegated_operation_sessions_capabilities_check`。規格：§3。
+- 能力是封閉的十四項，金流只有 `ORDERS_REFUND`。守門：`TestCapabilitiesAreTheClosedFourteen`、DB CHECK `delegated_operation_sessions_capabilities_check`。規格：§3。
 - 店家層級授權列一旦存在，即遮蔽全域列。守門：`TestPreflightDenials`。規格：§4。
 - 授權寫入與治理歷史同 transaction；撤回同時撤銷該店進行中的工作階段。守門：`TestAuthorizationAndItsHistoryCommitTogether`、`TestRevokingTheAuthorizationEndsRunningSessions`。規格：§4。
 - 撤銷管理員角色在同一個 transaction 撤銷進行中的 session（固定值 `RevokeReason*`）；後台登出是「結束」（`EndDelegationsOfAdmin`，同 `EndOwnDelegationSession` 寫 `ended_at`、`expires_at` 不改，之後的代行請求立即被拒），不寫 `REVOKED`、不取消排程。守門：`TestFailedSessionRevocationRollsBackTheRoleRevocation`、`TestAdminSignOutEndsItsDelegations`、`TestRoleRevocationAndDelegationRevocationRollBackTogether`。規格：§3「撤銷」。
 - 排程發布（social 擁有排程）的授權失效有三個觸發點：撤回店家授權、撤銷管理員角色、治理撤銷單一 session；同 transaction 內一律「先取消排程、再鎖或改 delegation 的列」（social 在 delegation 之前鎖）。守門：`TestTriggersCancelSchedulesIncludingEndedSessions`、`TestRevokeAndScheduledJobDoNotDeadlock`、`platform/lockorder`。規格：§3、§6。
 - 第五個觸發點（A7-D25）：seller 的 `StoreSuspended`、`StoreClosed`、`StorePendingDeletion` 同 transaction 先取消該店的待發布排程、再結束進行中的 session（`EndDelegationsOfStore`，同登出的「結束」）；請求時發現店家不可代行只拒絕。守門：`TestStoreTriggersCancelSchedulesBeforeTouchingSessions`、`TestStoreSuspendedAndClosedEndThatStoresSessions`、`TestStoreNotDelegableAtRequestTimeRejectsWithoutRevoking`。規格：§3。
 - 稽核（與寫入同 transaction 的 `SUCCEEDED` 與 `FAILED`、排程發布的重驗與稽核）的不變量在 `internal/audit/AGENTS.md`。代行寫入不由 delegation 開 transaction（A7-D26），`OnPostCreated` 等訂閱者在 social 的 transaction 內寫 `SUCCEEDED`（A7-D27）。
-- `ORDERS_FULFILL` 另要管理員角色的 `delegation.orders.fulfill`，每個請求重算。守門：`TestFulfilmentNeedsBothTheStoreGrantAndTheAdminRole`。規格：§3。
+- `ORDERS_FULFILL`、`ORDERS_REFUND` 另要管理員角色的 `delegation.orders.*`，每個請求重算。守門：`TestFulfilmentNeedsBothTheStoreGrantAndTheAdminRole`。規格：§3。
 - 開始代行要有 `delegation.sessions.create` 權限。守門：`TestStartDelegationRequiresTheCreatePermission`。規格：§3。
 - 店家狀態只經 seller 的公開 API 讀取，`Deps.Seller` 必填，句子由 seller 提供。`Deps.Social` 必填（取消排程）。守門：`TestPreflightDenials`。規格：§5。
 

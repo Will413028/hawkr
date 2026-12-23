@@ -147,6 +147,15 @@
     "order_cancelled_by_buyer_seller.title": {
       "message": "The buyer cancelled an order"
     },
+    "order_cancelled_by_delegate_seller.body": {
+      "message": "Platform staff cancelled order {orderNo} in your store's name. {amount} will be refunded to the buyer in full. Reason: {reason}"
+    },
+    "order_cancelled_by_delegate_seller.title": {
+      "message": "Platform staff cancelled an order for you"
+    },
+    "order_cancelled_by_delegate_seller_no_refund.body": {
+      "message": "Platform staff cancelled order {orderNo} in your store's name. Reason: {reason}"
+    },
     "order_cancelled_by_seller_buyer.body": {
       "message": "The seller cancelled order {orderNo}. You will get a full refund. Reason: {reason}"
     },

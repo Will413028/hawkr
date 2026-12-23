@@ -277,6 +277,51 @@ describe("delegated order detail", () => {
 	});
 
 	it.each([
+		{ capabilities: ["orders.read", "orders.refund"], shown: true },
+		{ capabilities: READ_AND_FULFILL, shown: false },
+	])("cancel entry follows orders.refund: $shown", async (c) => {
+		serve();
+		mount(detail(), c.capabilities);
+		await screen.findByText("王遮罩");
+		expect(screen.queryByRole("button", { name: "取消訂單" }) !== null).toBe(
+			c.shown,
+		);
+	});
+
+	it("confirms a delegated cancellation with the refund amount and repeats the request id after an unknown result", async () => {
+		const calls = serve({
+			CancelSellerOrder: () => connectError(Code.Unavailable),
+		});
+		mount(detail(), ["orders.read", "orders.refund"]);
+		fireEvent.click(await screen.findByRole("button", { name: "取消訂單" }));
+		const dialog = within(await screen.findByRole("dialog"));
+		expect(dialog.getByText("退款金額：NT$ 660")).toBeTruthy();
+		expect(dialog.getByText("以店家名義執行，並記錄你的身分。")).toBeTruthy();
+		const reason = dialog.getByLabelText("取消原因（買家看得到）");
+		fireEvent.change(reason, { target: { value: "缺貨" } });
+		const sent = () => calls.filter((c) => c.method === "CancelSellerOrder");
+		const submit = async () => {
+			const before = sent().length;
+			const button = () =>
+				dialog.getByRole("button", { name: "取消訂單" }) as HTMLButtonElement;
+			await waitFor(() => expect(button().disabled).toBe(false));
+			fireEvent.click(button());
+			await waitFor(() => expect(sent().length).toBeGreaterThan(before));
+			await waitFor(() => expect(button().disabled).toBe(false), {
+				timeout: 5000,
+			});
+		};
+		await submit();
+		await submit();
+		const ids = new Set(sent().map((c) => c.body.requestId));
+		expect(ids.size).toBe(1);
+		expect(sent()[0].path).toContain("/adm/api/connect/");
+		fireEvent.change(reason, { target: { value: "店家要求" } });
+		await submit();
+		expect(sent().at(-1)?.body.requestId).not.toBe([...ids][0]);
+	});
+
+	it.each([
 		{ capabilities: READ_AND_FULFILL, shown: true },
 		{ capabilities: ["orders.read"], shown: false },
 	])("ship entry follows orders.fulfill: $shown", async (c) => {

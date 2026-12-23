@@ -33,8 +33,8 @@
       "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
       "old": "if model.CancellationRole(c.Role) != role {",
       "new": "if model.CancellationRole(c.Role) != role && o.OrderNo == \"\" {",
-      "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
-      "why": "別的角色取消的訂單被當成重送，斷言 seller cancel after buyer cancel 變紅"
+      "test": "internal/modules/ordering ^TestStep10PaidQuoteOrderIsCancelledBySellerOnly$",
+      "why": "別的角色取消的訂單被當成重送，斷言 buyer cancel after seller cancel 變紅"
     },
     {
       "id": "stock-not-restored",
@@ -121,8 +121,8 @@
       "id": "zero-amount-notice-promises-refund",
       "stack": "go",
       "file": "backend/internal/modules/notification/internal/registry/orders.go",
-      "old": "if p.RefundAmount > 0 {",
-      "new": "if p.RefundAmount >= 0 {",
+      "old": "if p.RefundAmount > 0 {\n\t\t\tbody = text.OrderCancelledBySellerBuyerBody",
+      "new": "if p.RefundAmount >= 0 {\n\t\t\tbody = text.OrderCancelledBySellerBuyerBody",
       "test": "internal/modules/notification/internal/registry ^TestOrderTypesGoldenRendering$",
       "why": "0 元也寫會退款：買家通知的 seller cancel without a refund 變紅"
     },
@@ -130,7 +130,7 @@
       "id": "website-zero-amount-dialog-promises-refund",
       "stack": "website",
       "file": "website/features/seller-center/orders/CancelSellerOrderDialog.tsx",
-      "old": "{minorNumber(order.amounts?.payableAmount) > 0 ? (",
+      "old": "{refunded ? (",
       "new": "{minorNumber(order.amounts?.payableAmount) >= 0 ? (",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts does not promise a refund for a zero amount order",
       "why": "0 元訂單的賣家取消視窗也寫會退款"

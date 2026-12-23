@@ -11,10 +11,7 @@ func orderMethod(action moddelegation.AuditAction) moddelegation.DelegatedMethod
 	return moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityOrdersRead, Action: action, Resource: moddelegation.ResourceOrder}
 }
 
-const (
-	reasonBuyer  = "buyer method: a delegated operator acts for a store, never for a buyer"
-	reasonRefund = "cancelling refunds the buyer: a delegated operator never moves money"
-)
+const reasonBuyer = "buyer method: a delegated operator acts for a store, never for a buyer"
 
 var DelegatedDeclaration = httpdelegation.Declaration{
 	Service: pb.File_hawkr_ordering_v1alpha1_ordering_proto.Services().ByName("OrderingAppService"),
@@ -24,6 +21,7 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceGetSellerOrderStatusCountsProcedure: orderMethod(moddelegation.AuditOrderRead),
 		orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure:     orderMethod(moddelegation.AuditOrderPIIReveal),
 		orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:                  {Capability: moddelegation.CapabilityOrdersFulfill, Action: moddelegation.AuditOrderShip, Resource: moddelegation.ResourceOrder},
+		orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:          {Capability: moddelegation.CapabilityOrdersRefund, Action: moddelegation.AuditOrderCancel, Resource: moddelegation.ResourceOrder},
 	},
 	NotDelegable: map[string]string{
 		orderingv1alpha1connect.OrderingAppServicePreviewCheckoutProcedure:      reasonBuyer,
@@ -33,6 +31,5 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceGetOrderProcedure:             reasonBuyer,
 		orderingv1alpha1connect.OrderingAppServiceGetOrderStatusCountsProcedure: reasonBuyer,
 		orderingv1alpha1connect.OrderingAppServiceCancelOrderProcedure:          reasonBuyer,
-		orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:    reasonRefund,
 	},
 }

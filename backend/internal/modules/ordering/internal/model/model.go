@@ -222,6 +222,7 @@ type OrderCancelled struct {
 
 	GroupOrderNos     []string
 	SuspensionEventID *uuid.UUID
+	Actor             *delegatedactor.Actor
 }
 
 type CheckoutPaid struct {

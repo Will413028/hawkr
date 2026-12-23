@@ -58,6 +58,7 @@ const (
 	DelegationAuthorizationsRevoke         Permission = "delegation.authorizations.revoke"
 	DelegationAuthorizationHistoryList     Permission = "delegation.authorization_history.list"
 	DelegationOrdersFulfill                Permission = "delegation.orders.fulfill"
+	DelegationOrdersRefund                 Permission = "delegation.orders.refund"
 	IdentityAccountsList                   Permission = "identity.accounts.list"
 	IdentityAccountsGet                    Permission = "identity.accounts.get"
 	IdentityAccountsDelete                 Permission = "identity.accounts.delete"
@@ -175,7 +176,7 @@ func Catalog() []Permission {
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
 		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
-		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList, DelegationOrdersFulfill,
+		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList, DelegationOrdersFulfill, DelegationOrdersRefund,
 		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete, IdentityAccountEmailsReveal,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,

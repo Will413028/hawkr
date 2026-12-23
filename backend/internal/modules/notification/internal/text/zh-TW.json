@@ -307,6 +307,37 @@
       "message": "買家取消了訂單",
       "description": "收件匣與推播的標題：買家取消已付款的訂單，通知賣家（order_cancelled_by_buyer_seller 型別）。"
     },
+    "order_cancelled_by_delegate_seller.body": {
+      "message": "平台人員以你的店家名義取消訂單 {orderNo}，將全額退款 {amount} 給買家。原因：{reason}",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是退款金額，reason 是代行者填寫的取消原因。"
+    },
+    "order_cancelled_by_delegate_seller.title": {
+      "message": "平台人員已替你取消訂單",
+      "description": "收件匣、推播與 email 的標題：代行取消訂單，通知店主（order_cancelled_by_delegate_seller 型別）。"
+    },
+    "order_cancelled_by_delegate_seller_no_refund.body": {
+      "message": "平台人員以你的店家名義取消訂單 {orderNo}。原因：{reason}",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：應付 0 元、沒有退款時使用；orderNo 是訂單號，reason 是代行者填寫的取消原因。"
+    },
     "order_cancelled_by_seller_buyer.body": {
       "message": "訂單 {orderNo} 已被賣家取消，款項會全額退款。取消原因：{reason}",
       "params": {

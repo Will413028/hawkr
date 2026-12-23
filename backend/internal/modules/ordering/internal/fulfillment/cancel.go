@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -30,6 +31,7 @@ type SellerCancelInput struct {
 	StoreID int64
 	OrderNo string
 	Remark  string
+	Actor   *delegatedactor.Actor
 }
 
 type paidCancel struct {
@@ -38,6 +40,7 @@ type paidCancel struct {
 	remark    string
 	overdueAt *time.Time
 	at        time.Time
+	actor     *delegatedactor.Actor
 }
 
 func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelResult, error) {
@@ -85,11 +88,16 @@ func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (
 	if err != nil {
 		return CancelResult{}, err
 	}
-	if model.Status(o.Status) == model.StatusPaid {
-		err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleSeller, reason: model.CancelReasonSellerCancelled, remark: remark, at: s.d.Now().UTC()})
-		if err != nil && !errors.Is(err, errStateChanged) {
-			return CancelResult{}, err
-		}
+	if model.Status(o.Status) != model.StatusPaid {
+		return CancelResult{}, statusInvalid()
+	}
+	at := s.d.Now().UTC()
+	err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleSeller, reason: model.CancelReasonSellerCancelled, remark: remark, at: at, actor: in.Actor})
+	if errors.Is(err, errStateChanged) {
+		return CancelResult{}, statusInvalid()
+	}
+	if err != nil {
+		return CancelResult{}, err
 	}
 	return s.cancelledBy(ctx, orderNo, model.RoleSeller, owned)
 }
@@ -184,7 +192,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 		}); err != nil {
 			return err
 		}
-		if err := publish(ctx, s.d.Events, model.OrderCancelled{
+		if err := delegatedactor.Publish(ctx, s.d.Events, model.OrderCancelled{
 			OrderID:      o.ID,
 			OrderNo:      o.OrderNo,
 			CheckoutID:   o.CheckoutID,
@@ -198,7 +206,8 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 			RefundAmount: max(o.PayableAmount, 0),
 
 			GroupOrderNos: []string{o.OrderNo},
-		}); err != nil {
+			Actor:         c.actor,
+		}, c.actor); err != nil {
 			return err
 		}
 		if err := s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID); err != nil {

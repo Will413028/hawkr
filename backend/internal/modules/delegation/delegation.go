@@ -227,6 +227,7 @@ const (
 	CapabilityPostsDelete     = model.CapabilityPostsDelete
 	CapabilityOrdersRead      = model.CapabilityOrdersRead
 	CapabilityOrdersFulfill   = model.CapabilityOrdersFulfill
+	CapabilityOrdersRefund    = model.CapabilityOrdersRefund
 )
 
 const (
@@ -285,6 +286,7 @@ const (
 	AuditPostDelete            = model.AuditPostDelete
 	AuditOrderPIIReveal        = model.AuditOrderPIIReveal
 	AuditOrderShip             = model.AuditOrderShip
+	AuditOrderCancel           = model.AuditOrderCancel
 	AuditStorefrontRead        = model.AuditStorefrontRead
 	AuditProductRead           = model.AuditProductRead
 	AuditPostRead              = model.AuditPostRead

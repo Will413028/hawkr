@@ -29,7 +29,7 @@ const ORDERING_PATH = "/hawkr.ordering.v1alpha1.OrderingAppService/";
 const LIST_PRODUCTS_PATH =
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/ListMyProducts";
 
-const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([1-4])000([0-9]{8})$/;
+const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([1-5])000([0-9]{8})$/;
 
 const POST_CAPABILITIES = [
 	Capability.POSTS_READ,
@@ -73,11 +73,11 @@ export function delegatedStoreFixture({
 	orders,
 }: {
 	postsLimited?: boolean;
-	orders?: "fulfill" | "read";
+	orders?: "fulfill" | "refund" | "read";
 } = {}) {
 	const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
 	let variant = postsLimited ? 2 : 1;
-	if (orders) variant = orders === "fulfill" ? 3 : 4;
+	if (orders) variant = { fulfill: 3, read: 4, refund: 5 }[orders];
 	const sessionId = `0196a2b0-0000-7000-8000-${variant}000${digits}`;
 	return {
 		sessionId,
@@ -100,8 +100,9 @@ function fixtureOfSession(sessionId: string) {
 		storeCode: `8${digits}`,
 		storeName: storeNames.get(storeId) ?? `代行店 ${digits}`,
 		postsLimited: variant === "2",
-		orders: variant === "3" || variant === "4",
+		orders: variant === "3" || variant === "4" || variant === "5",
 		fulfillsOrders: variant === "3",
+		refundsOrders: variant === "5",
 	};
 }
 
@@ -224,6 +225,9 @@ export function handleDelegation(
 										Capability.ORDERS_READ,
 										...(fixture.fulfillsOrders
 											? [Capability.ORDERS_FULFILL]
+											: []),
+										...(fixture.refundsOrders
+											? [Capability.ORDERS_REFUND]
 											: []),
 									]
 								: [

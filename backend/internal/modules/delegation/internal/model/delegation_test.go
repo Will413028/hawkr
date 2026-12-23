@@ -8,14 +8,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func TestCapabilitiesAreTheClosedThirteen(t *testing.T) {
+func TestCapabilitiesAreTheClosedFourteen(t *testing.T) {
 	defaults := []Capability{
 		"STOREFRONT_READ", "STOREFRONT_WRITE", "PRODUCTS_READ", "PRODUCTS_WRITE", "PRODUCTS_PUBLISH",
 		"POSTS_READ", "POSTS_WRITE", "POSTS_PUBLISH", "ORDERS_READ", "MEDIA_UPLOAD",
 	}
 	all := slices.Insert(slices.Clone(defaults), 5, "PRODUCTS_DELETE")
 	all = slices.Insert(all, 9, "POSTS_DELETE")
-	all = slices.Insert(all, 11, "ORDERS_FULFILL")
+	all = slices.Insert(all, 11, "ORDERS_FULFILL", "ORDERS_REFUND")
 	if got := Capabilities(); !slices.Equal(got, all) {
 		t.Fatalf("Capabilities() = %v", got)
 	}
@@ -31,16 +31,19 @@ func TestCapabilitiesAreTheClosedThirteen(t *testing.T) {
 	if !CapabilityOrdersFulfill.Valid() || CapabilityOrdersFulfill.RiskLevel() != RiskHigh || !slices.Equal(CapabilityOrdersFulfill.DependsOn(), []Capability{CapabilityOrdersRead}) {
 		t.Error("ORDERS_FULFILL is a high-risk capability that depends on ORDERS_READ")
 	}
+	if !CapabilityOrdersRefund.Valid() || CapabilityOrdersRefund.RiskLevel() != RiskHigh || !slices.Equal(CapabilityOrdersRefund.DependsOn(), []Capability{CapabilityOrdersRead}) {
+		t.Error("ORDERS_REFUND is a high-risk capability that depends on ORDERS_READ")
+	}
 	for _, c := range []Capability{"STOREFRONT.READ", "ORDERS_WRITE", "payments.read", ""} {
 		if c.Valid() {
-			t.Errorf("%q 不在封閉的十三個值內", c)
+			t.Errorf("%q 不在封閉的十四個值內", c)
 		}
 	}
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 25 {
-		t.Fatalf("登錄的動作 %d 個，預期 25", n)
+	if n := len(AuditActions()); n != 26 {
+		t.Fatalf("登錄的動作 %d 個，預期 26", n)
 	}
 	cases := []struct {
 		action AuditAction
@@ -58,6 +61,7 @@ func TestAuditActionRules(t *testing.T) {
 		{AuditOrderPIIReveal, RiskHigh, "查看訂單完整收件資訊"},
 		{AuditOrderRead, RiskLow, "查看訂單"},
 		{AuditOrderShip, RiskHigh, "出貨訂單"},
+		{AuditOrderCancel, RiskHigh, "取消訂單"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},
 	}
 	for _, c := range cases {

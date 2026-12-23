@@ -950,6 +950,8 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest: Send
 
   public var remark: String = String()
 
+  public var requestID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2931,7 +2933,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_CancelOrderResponse: SwiftProtobuf
 
 nonisolated extension Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CancelSellerOrderRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}remark\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}remark\0\u{3}request_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2941,6 +2943,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest: SwiftPro
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.remark) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
       default: break
       }
     }
@@ -2953,12 +2956,16 @@ nonisolated extension Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest: SwiftPro
     if !self.remark.isEmpty {
       try visitor.visitSingularStringField(value: self.remark, fieldNumber: 2)
     }
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest, rhs: Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest) -> Bool {
     if lhs.orderNo != rhs.orderNo {return false}
     if lhs.remark != rhs.remark {return false}
+    if lhs.requestID != rhs.requestID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

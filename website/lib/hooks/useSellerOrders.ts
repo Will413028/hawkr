@@ -318,7 +318,7 @@ export function useCancelCapability() {
 	const auth = useAuth();
 	return {
 		canCancel:
-			scope.hasCapability("orders.cancel") &&
+			scope.hasCapability("orders.refund") &&
 			storeAllows(SellerCapability.ORDER_CONTRACT),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
 	};
@@ -366,8 +366,11 @@ export function useCancelSellerOrder() {
 	const refresh = useRefreshSellerOrders();
 	return useMutation({
 		mutationKey: ["ordering", "cancel-seller-order"],
-		mutationFn: (input: { orderNo: string; remark: string }) =>
-			orderingAppClient(scope.transport).cancelSellerOrder(input),
+		mutationFn: (input: {
+			orderNo: string;
+			remark: string;
+			requestId: string;
+		}) => orderingAppClient(scope.transport).cancelSellerOrder(input),
 		onSuccess: () => refresh(),
 		onError: (error) => (isResultUnknown(error) ? undefined : refresh()),
 	});

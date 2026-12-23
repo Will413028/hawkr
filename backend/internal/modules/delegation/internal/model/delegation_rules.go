@@ -40,6 +40,7 @@ const (
 	CapabilityPostsDelete     Capability = "POSTS_DELETE"
 	CapabilityOrdersRead      Capability = "ORDERS_READ"
 	CapabilityOrdersFulfill   Capability = "ORDERS_FULFILL"
+	CapabilityOrdersRefund    Capability = "ORDERS_REFUND"
 
 	CapabilityMediaUpload Capability = "MEDIA_UPLOAD"
 )
@@ -49,12 +50,12 @@ func Capabilities() []Capability {
 		CapabilityStorefrontRead, CapabilityStorefrontWrite,
 		CapabilityProductsRead, CapabilityProductsWrite, CapabilityProductsPublish, CapabilityProductsDelete,
 		CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish, CapabilityPostsDelete,
-		CapabilityOrdersRead, CapabilityOrdersFulfill, CapabilityMediaUpload,
+		CapabilityOrdersRead, CapabilityOrdersFulfill, CapabilityOrdersRefund, CapabilityMediaUpload,
 	}
 }
 
 func DefaultCapabilities() []Capability {
-	optIn := []Capability{CapabilityProductsDelete, CapabilityPostsDelete, CapabilityOrdersFulfill}
+	optIn := []Capability{CapabilityProductsDelete, CapabilityPostsDelete, CapabilityOrdersFulfill, CapabilityOrdersRefund}
 	return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return slices.Contains(optIn, c) })
 }
 
@@ -83,6 +84,7 @@ var capabilityRisks = map[Capability]RiskLevel{
 	CapabilityPostsDelete:     RiskHigh,
 	CapabilityOrdersRead:      RiskMedium,
 	CapabilityOrdersFulfill:   RiskHigh,
+	CapabilityOrdersRefund:    RiskHigh,
 	CapabilityMediaUpload:     RiskLow,
 }
 
@@ -94,6 +96,7 @@ var capabilityDependencies = map[Capability][]Capability{
 	CapabilityPostsPublish:    {CapabilityPostsRead, CapabilityPostsWrite},
 	CapabilityPostsDelete:     {CapabilityPostsRead},
 	CapabilityOrdersFulfill:   {CapabilityOrdersRead},
+	CapabilityOrdersRefund:    {CapabilityOrdersRead},
 }
 
 func (c Capability) RiskLevel() RiskLevel {

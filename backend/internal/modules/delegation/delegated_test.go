@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -604,5 +605,28 @@ func TestOrderShippedLeavesOneAuditRowForADelegateAndNoneForTheOwner(t *testing.
 	rec = &recorder{}
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderShipped(t.Context(), other); err == nil || len(rec.recorded) != 0 {
 		t.Fatalf("another store: %v, %d rows", err, len(rec.recorded))
+	}
+}
+
+func TestOrderCancelledLeavesOneAuditRowWithTheReasonForADelegateAndNoneForTheOwner(t *testing.T) {
+	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: 1, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h"}
+	cancelled := ordering.OrderCancelled{OrderNo: "O1", StoreID: 5, BuyerID: 9, Remark: "缺貨", RefundAmount: 660, Actor: actor}
+	rec := &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderCancelled(t.Context(), cancelled); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditOrderCancel || rec.recorded[0].Capability != CapabilityOrdersRefund ||
+		rec.recorded[0].ResourceType != ResourceOrder || rec.recorded[0].ResourceID != "O1" || rec.recorded[0].ResourceName != "O1" || rec.recorded[0].RequestID != actor.RequestID {
+		t.Fatalf("audit = %+v", rec.recorded)
+	}
+	if got := rec.outcomes[0].ChangedFields; !slices.Equal(got, []ChangedField{{Field: "cancel_reason", Label: "取消原因", After: "缺貨"}}) {
+		t.Fatalf("changed fields = %+v", got)
+	}
+
+	owner := cancelled
+	owner.Actor = nil
+	rec = &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderCancelled(t.Context(), owner); err != nil || len(rec.recorded) != 0 {
+		t.Fatalf("owner: %v, %d rows", err, len(rec.recorded))
 	}
 }

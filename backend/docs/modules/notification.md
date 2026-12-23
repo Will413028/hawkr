@@ -60,6 +60,7 @@
 | `order_handling_overdue_buyer` | `OrderCancelled`（原因 `HANDLING_OVERDUE`） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
 | `order_cancelled_by_buyer_seller` | `OrderCancelled`（角色 `BUYER` 且訂單已付款） | STORE | 收件匣、推播 | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
 | `order_cancelled_by_seller_buyer` | `OrderCancelled`（角色 `SELLER`，帶賣家原因） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
+| `order_cancelled_by_delegate_seller` | `OrderCancelled`（帶代行者） | STORE | 收件匣、推播、email | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
 | `order_shipped_buyer` | `OrderShipped` | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
 | `order_new_seller` | `OrderPaid`；0 元成立（不發 `OrderPaid`）用 `OrderPlaced`（已付款） | STORE | 收件匣、推播、email | 型別 + `order_id` | `new_order:<store_id>` | `/seller-center/orders/{orderNo}` |
 | `order_handling_due_soon_seller` | `OrderHandlingDueSoon` | STORE | 收件匣、推播 | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
@@ -69,8 +70,8 @@
 規則：
 
 - 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
-- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
-- 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。
+- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
+- 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。代行取消給店主的通知依同一規則選文案，大於 0 時帶金額（`NT$ 1,234`）。
 - 停權取消通知不含受影響訂單數：取消以結帳群組為單位在各自的 transaction 完成，事件發布時買家的總數未知，冪等鍵又是每次停權每位買家第一則勝出，寫數量會少算。
 - 型別尚未實作、列在這裡只是為了不重複裁決：
 
@@ -82,7 +83,7 @@
 
 ## 3. 意圖管線
 
-逐筆代行寫入不建立通知；session 結束摘要由 B4-6b2f 定義與實作。
+除代行取消訂單外，逐筆代行寫入不建立通知；session 結束摘要由 B4-6b2f 定義與實作。
 
 - 來源模組的 transaction 內，同步訂閱者只呼叫 `intake.Accept`：插一列 `intents`（冪等鍵 = 型別名稱加事件來源身分，UNIQUE 加 `ON CONFLICT`）並排 `notification.process_intent` job。唯一例外是登記在 `tokenPurgeSubscribers` 的 token 清除訂閱者（停權與刪帳號時同 transaction 刪 token）。
 - worker（`Process`）解析收件人 `(account_id, 受眾, store_id)`、鎖收件人（順序：identity 帳號列、買家或店家列、notification 的列，`platform/lockorder`）、略過已刪除、關閉或退場的收件人、略過自己（以帳號比對）與封鎖雙方（買家對買家、買家對店雙向）、套偏好，然後寫收件匣（有聚合鍵時未讀列 upsert 合併）與每渠道投遞紀錄，並為每筆新投遞紀錄在同 transaction 排 `notification.deliver` job。收件人需要展開的型別（追蹤者、補貨）走 `notification.fanout_intent` 分頁，每位收件人各自的意圖與冪等鍵。

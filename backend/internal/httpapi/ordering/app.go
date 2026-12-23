@@ -303,7 +303,20 @@ func (h *App) CancelOrder(ctx context.Context, req *connect.Request[pb.CancelOrd
 }
 
 func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.CancelSellerOrderRequest]) (*connect.Response[pb.CancelSellerOrderResponse], error) {
+	msg := req.Msg
+	in := modordering.CancelSellerOrderInput{OrderNo: msg.GetOrderNo(), Remark: msg.GetRemark()}
+	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
+		return h.cancelDelegated(ctx, c, msg, in)
+	}
 	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	hash, err := rpc.RequestHash(msg)
 	if err != nil {
 		return nil, err
 	}
@@ -311,19 +324,61 @@ func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.Can
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.m.CancelSellerOrder(ctx, modordering.CancelSellerOrderInput{
-		StoreID: st.StoreID,
-		OrderNo: req.Msg.GetOrderNo(),
-		Remark:  req.Msg.GetRemark(),
+	in.StoreID = st.StoreID
+	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure, RequestID: requestID}
+	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newCancelSellerOrderResponse, func(ctx context.Context) (*pb.CancelSellerOrderResponse, error) {
+		return h.cancelSeller(ctx, in)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) cancelDelegated(ctx context.Context, c moddelegation.DelegatedCaller, msg *pb.CancelSellerOrderRequest, in modordering.CancelSellerOrderInput) (*connect.Response[pb.CancelSellerOrderResponse], error) {
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	out, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,
+		httpdelegation.Write[*pb.CancelSellerOrderResponse]{
+			Procedure: orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure, Request: msg, New: newCancelSellerOrderResponse,
+			Audit: moddelegation.DelegatedWrite{
+				RequestID: requestID, ResourceID: orderNo, ResourceName: orderNo,
+				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditOrderCancel, in.OrderNo, in.Remark),
+			},
+		},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (*pb.CancelSellerOrderResponse, error) {
+			in.StoreID, in.Actor = st.StoreID, actor
+			return h.cancelSeller(ctx, in)
+		},
+		func(_ context.Context, res *pb.CancelSellerOrderResponse, _ moddelegation.DelegatedWriteResult) (*pb.CancelSellerOrderResponse, error) {
+			return res, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func newCancelSellerOrderResponse() *pb.CancelSellerOrderResponse {
+	return &pb.CancelSellerOrderResponse{}
+}
+
+func (h *App) cancelSeller(ctx context.Context, in modordering.CancelSellerOrderInput) (*pb.CancelSellerOrderResponse, error) {
+	res, err := h.m.CancelSellerOrder(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, cancelSellerPaths)
 	}
-	return connect.NewResponse(&pb.CancelSellerOrderResponse{
+	return &pb.CancelSellerOrderResponse{
 		OrderNo:     res.OrderNo,
 		Status:      toOrderStatus(res.Status),
 		CancelledAt: timestamppb.New(res.CancelledAt),
-	}), nil
+	}, nil
 }
 
 func buildPreviewInput(o modordering.Owner, msg *pb.PreviewCheckoutRequest) (modordering.PreviewCheckoutInput, error) {

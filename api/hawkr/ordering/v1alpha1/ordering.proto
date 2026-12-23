@@ -222,6 +222,7 @@ message CancelSellerOrderRequest {
     (google.api.field_behavior) = REQUIRED,
     (hawkr.common.v1alpha1.limits).max_runes = 500
   ];
+  string request_id = 3 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
 }
 
 message CancelSellerOrderResponse {

@@ -74,6 +74,30 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			},
 		},
 		{
+			name: "delegate cancel with a refund", typ: "order_cancelled_by_delegate_seller", locale: uitext.ZhTW,
+			params: `{"store_id":7,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":1234567,"occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "平台人員已替你取消訂單", Body: "平台人員以你的店家名義取消訂單 O7K3M9Q2X4ZB，將全額退款 NT$ 1,234,567 給買家。原因：缺貨", DeepLink: "/seller-center/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationRefund, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			name: "delegate cancel without a refund", typ: "order_cancelled_by_delegate_seller", locale: uitext.ZhTW,
+			params: `{"store_id":7,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":0,"occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "平台人員已替你取消訂單", Body: "平台人員以你的店家名義取消訂單 O7K3M9Q2X4ZB。原因：缺貨", DeepLink: "/seller-center/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationRefund, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			name: "delegate cancel in English", typ: "order_cancelled_by_delegate_seller", locale: uitext.EN,
+			params: `{"store_id":7,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":660,"occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "Platform staff cancelled an order for you", Body: "Platform staff cancelled order O7K3M9Q2X4ZB in your store's name. NT$ 660 will be refunded to the buyer in full. Reason: 缺貨", DeepLink: "/en/seller-center/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationRefund, StateHint: model.StateHintOrder, Locale: uitext.EN,
+			},
+		},
+		{
 			name: "seller cancel with a refund", typ: "order_cancelled_by_seller_buyer", locale: uitext.ZhTW,
 			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":660,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
@@ -160,6 +184,7 @@ func TestOrderTypesIdempotencyKeysFollowTheCatalog(t *testing.T) {
 		{"order_store_suspended_buyer", `{"buyer_id":10,"suspension_event_id":"` + suspension + `","occurred_at":"2026-11-23T04:30:00Z"}`, "order_store_suspended_buyer:" + suspension + "/10"},
 		{"order_new_seller", `{"store_id":7,"order_id":"` + order + `","order_no":"A","occurred_at":"2026-11-23T04:30:00Z"}`, "order_new_seller:" + order},
 		{"order_shipped_buyer", `{"buyer_id":9,"order_id":"` + order + `","order_no":"A","carrier":"ECAN","tracking_no":"T","occurred_at":"2026-11-23T04:30:00Z"}`, "order_shipped_buyer:" + order},
+		{"order_cancelled_by_delegate_seller", `{"store_id":7,"order_id":"` + order + `","order_no":"A","reason":"r","refund_amount":1,"occurred_at":"2026-11-23T04:30:00Z"}`, "order_cancelled_by_delegate_seller:" + order},
 		{"order_handling_due_soon_seller", `{"store_id":7,"order_id":"` + order + `","order_no":"A","handling_due_at":"2026-11-24T04:30:00Z","occurred_at":"2026-11-23T04:30:00Z"}`, "order_handling_due_soon_seller:" + order},
 		{"transfer_succeeded_seller", `{"store_id":7,"transfer_id":"` + order + `","occurred_at":"2026-11-23T04:30:00Z"}`, "transfer_succeeded_seller:" + order},
 	} {
@@ -191,6 +216,7 @@ func TestOrderTypesAudienceCategoryAndChannelsFollowTheCatalog(t *testing.T) {
 		{"order_handling_overdue_seller", model.AudienceStore, model.CategoryOrder, all3, false},
 		{"order_cancelled_by_buyer_seller", model.AudienceStore, model.CategoryOrder, inboxPushOnly, false},
 		{"order_cancelled_by_seller_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
+		{"order_cancelled_by_delegate_seller", model.AudienceStore, model.CategoryOrder, all3, false},
 		{"transfer_succeeded_seller", model.AudienceStore, model.CategoryPayout, all3, true},
 	} {
 		e, ok := Lookup(tc.typ)

@@ -572,6 +572,11 @@
       "description": "代行稽核紀錄的動作：上傳檔案（被拒絕）",
       "descriptionOverride": "代行稽核紀錄的動作：上傳檔案（被拒絕）"
     },
+    "delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL": {
+      "message": "取消訂單",
+      "description": "代行稽核紀錄的動作：取消訂單",
+      "descriptionOverride": "代行稽核紀錄的動作：取消訂單"
+    },
     "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL": {
       "message": "查看訂單完整收件資訊",
       "description": "代行稽核紀錄的動作：查看訂單完整收件資訊",
@@ -765,6 +770,11 @@
       "message": "查看訂單",
       "description": "代行可授權的能力：查看訂單",
       "descriptionOverride": "代行可授權的能力：查看訂單"
+    },
+    "delegation.Capability.CAPABILITY_ORDERS_REFUND": {
+      "message": "取消與退款訂單",
+      "description": "代行可授權的能力：取消與退款訂單",
+      "descriptionOverride": "代行可授權的能力：取消與退款訂單"
     },
     "delegation.Capability.CAPABILITY_POSTS_DELETE": {
       "message": "刪除貼文",

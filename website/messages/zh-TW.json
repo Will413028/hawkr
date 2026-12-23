@@ -898,6 +898,8 @@
 		"close": "關閉",
 		"pending": "送出中…",
 		"reason": "取消原因（買家看得到）",
+		"delegatedRefundAmount": "退款金額：{amount}",
+		"delegatedActor": "以店家名義執行，並記錄你的身分。",
 		"reasonRequired": "請填寫取消原因",
 		"reasonTooLong": "取消原因最多 {max} 字。",
 		"cancelled": "已取消訂單",

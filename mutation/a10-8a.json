@@ -22,8 +22,8 @@
       "id": "replay-ships-again",
       "stack": "go",
       "file": "backend/internal/httpapi/ordering/app.go",
-      "old": "\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,",
-      "new": "\trequestID = uuid.New()\n\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,",
+      "old": "\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,\n\t\thttpdelegation.Write[*pb.ShipOrderResponse]{",
+      "new": "\trequestID = uuid.New()\n\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,\n\t\thttpdelegation.Write[*pb.ShipOrderResponse]{",
       "test": "internal/httpapi/ordering ^TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse$",
       "why": "代行重送換了冪等鍵，再出貨一次"
     },
@@ -31,8 +31,8 @@
       "id": "delegated-shipping-without-actor",
       "stack": "go",
       "file": "backend/internal/httpapi/ordering/app.go",
-      "old": "in.StoreID, in.Actor = st.StoreID, actor",
-      "new": "in.StoreID, in.Actor = st.StoreID, nil",
+      "old": "in.StoreID, in.Actor = st.StoreID, actor\n\t\t\treturn h.ship(ctx, in)",
+      "new": "in.StoreID, in.Actor = st.StoreID, nil\n\t\t\treturn h.ship(ctx, in)",
       "test": "internal/httpapi/ordering ^TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse$",
       "why": "代行出貨沒帶代行者，不會寫稽核"
     },

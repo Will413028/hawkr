@@ -468,6 +468,22 @@ func (m *Module) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) er
 		model.OperationOutcome{ResourceID: e.OrderNo, ResourceName: e.OrderNo})
 }
 
+var orderCancelWrite = postWrite{CapabilityOrdersRefund, AuditOrderCancel}
+
+func (m *Module) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled) error {
+	a := e.Actor
+	if a == nil {
+		return nil
+	}
+	if err := m.checkWriteStore(ctx, "訂單", e.StoreID, a); err != nil {
+		return err
+	}
+	return m.audit.RecordOperation(ctx, m.writeAuditInput(orderCancelWrite, ResourceOrder, a, e.OrderNo, e.OrderNo),
+		model.OperationOutcome{ResourceID: e.OrderNo, ResourceName: e.OrderNo, ChangedFields: []ChangedField{
+			{Field: "cancel_reason", Label: "取消原因", After: e.Remark},
+		}})
+}
+
 func BatchResourceName(n int) string { return fmt.Sprintf("%d 項商品", n) }
 
 func (m *Module) checkWriteStore(ctx context.Context, what string, storeID int64, a *delegatedactor.Actor) error {

@@ -216,8 +216,8 @@ func TestStep10PaidQuoteOrderIsCancelledBySellerOnly(t *testing.T) {
 		t.Fatalf("cancellation = %d %q %q %q", n, role, reason, remark)
 	}
 	again, err := f.ordering.CancelSellerOrder(ctx, CancelSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Remark: "另一個理由"})
-	if err != nil || !again.CancelledAt.Equal(first.CancelledAt) {
-		t.Fatalf("replay = %+v err=%v", again, err)
+	if reasonOfErr(err) != "ORDER_STATUS_INVALID" || first.CancelledAt.IsZero() {
+		t.Fatalf("second cancellation = %+v err=%v", again, err)
 	}
 	if _, _, _, remark := f.cancellationRows(t, o.ID); remark != "做不出來" || f.jobCount(t, "ordering.submit_refund") != 1 || len(f.cancelEvents(o.No)) != 1 {
 		t.Fatalf("replay changed something: remark=%q", remark)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
 type orderEnv struct {
@@ -294,5 +295,27 @@ func TestSellerCancellationNotifiesOnlyTheBuyer(t *testing.T) {
 	}
 	if got := e.channels(t, e.buyerAccount); !slices.Equal(got, []string{"EMAIL", "PUSH"}) {
 		t.Fatalf("買家渠道 %v", got)
+	}
+}
+
+func TestADelegateCancellationTellsTheStoreOwnerOnceAndAnOwnerCancellationDoesNot(t *testing.T) {
+	e := setupOrders(t)
+	checkout := uuid.NewV7()
+	own := e.cancelled(&checkout, "OA", ordering.CancelReasonSellerCancelled, []string{"OA"}, nil)
+	own.Role, own.Paid, own.Remark, own.RefundAmount = ordering.RoleSeller, true, "缺貨", 660
+	emit(t, e.fixture, own)
+	if got := e.sellerRows(t); len(got) != 0 {
+		t.Fatalf("an owner cancellation notified the owner: %v", got)
+	}
+	delegated := e.cancelled(&checkout, "OB", ordering.CancelReasonSellerCancelled, []string{"OB"}, nil)
+	delegated.Role, delegated.Paid, delegated.Remark, delegated.RefundAmount = ordering.RoleSeller, true, "缺貨", 660
+	delegated.Actor = &delegatedactor.Actor{AdminID: 1, StoreID: e.storeID}
+	emit(t, e.fixture, delegated)
+	emit(t, e.fixture, delegated)
+	if got := e.sellerRows(t); !slices.Equal(got, []string{"order_cancelled_by_delegate_seller"}) {
+		t.Fatalf("store owner inbox = %v", got)
+	}
+	if got := e.channels(t, e.sellerAccount); !slices.Equal(got, []string{"EMAIL", "PUSH"}) {
+		t.Fatalf("store owner channels = %v", got)
 	}
 }

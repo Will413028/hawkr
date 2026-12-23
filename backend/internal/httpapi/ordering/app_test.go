@@ -47,6 +47,7 @@ type fakeModule struct {
 	cancelRes    modordering.CancelOrderResult
 	cancelErr    error
 	sellerCancel *modordering.CancelSellerOrderInput
+	cancelCount  int
 }
 
 func (m *fakeModule) CancelOrder(_ context.Context, buyerID int64, orderNo string) (modordering.CancelOrderResult, error) {
@@ -56,6 +57,7 @@ func (m *fakeModule) CancelOrder(_ context.Context, buyerID int64, orderNo strin
 
 func (m *fakeModule) CancelSellerOrder(_ context.Context, in modordering.CancelSellerOrderInput) (modordering.CancelOrderResult, error) {
 	m.sellerCancel = &in
+	m.cancelCount++
 	return m.cancelRes, m.cancelErr
 }
 
@@ -491,7 +493,7 @@ func TestCancelErrorsKeepTheirReasonAndFieldPath(t *testing.T) {
 		t.Fatalf("code=%v info=%v", code, info)
 	}
 	m.cancelErr = apperr.InvalidInputOn([]string{"remark"}, "a cancellation reason is required").WithReason(apperr.ReasonCancelReasonRequired)
-	_, err = h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1"}))
+	_, err = h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", RequestId: cancelRequestID}))
 	code, info = errorInfoOf(t, err)
 	if code != connect.CodeInvalidArgument || info.GetReason() != "CANCEL_REASON_REQUIRED" || !slices.Equal(fieldViolationPaths(t, err), []string{"remark"}) {
 		t.Fatalf("code=%v info=%v paths=%v", code, info, fieldViolationPaths(t, err))
@@ -503,7 +505,7 @@ func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testin
 	m := &fakeModule{cancelRes: modordering.CancelOrderResult{OrderNo: "O1", Status: modordering.StatusCancelled, CancelledAt: time.Date(2026, 12, 23, 1, 0, 0, 0, time.UTC)}}
 	acting := &fakeActing{storeID: 700}
 	h := newTestAppWithActing(t, m, &fakeCards{}, acting)
-	if _, err := h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨"})); err != nil {
+	if _, err := h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err != nil {
 		t.Fatal(err)
 	}
 	if acting.asked != seller.CapOrderContract || m.sellerCancel == nil || *m.sellerCancel != (modordering.CancelSellerOrderInput{StoreID: 700, OrderNo: "O1", Remark: "缺貨"}) {
@@ -511,7 +513,7 @@ func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testin
 	}
 	refused := &fakeModule{}
 	denied := newTestAppWithActing(t, refused, &fakeCards{}, &fakeActing{err: apperr.PermissionDenied("no")})
-	if _, err := denied.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨"})); err == nil {
+	if _, err := denied.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err == nil {
 		t.Fatal("expected error")
 	}
 	if refused.sellerCancel != nil {

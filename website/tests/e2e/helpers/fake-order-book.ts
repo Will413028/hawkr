@@ -1,6 +1,7 @@
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
+	CancelSellerOrderResponseSchema,
 	GetSellerOrderResponseSchema,
 	GetSellerOrderStatusCountsResponseSchema,
 	ListSellerOrdersResponseSchema,
@@ -47,7 +48,11 @@ const buyer = { buyerId: "88", displayName: "買家甲" };
 
 export function createOrderBook() {
 	let shipped = false;
-	const status = () => (shipped ? OrderStatus.SHIPPED : OrderStatus.PAID);
+	let cancelled = false;
+	const status = () => {
+		if (cancelled) return OrderStatus.CANCELLED;
+		return shipped ? OrderStatus.SHIPPED : OrderStatus.PAID;
+	};
 	const placedAt = () => timestampFromDate(new Date("2026-12-22T04:00:00Z"));
 	return {
 		answer(method: string): string | null {
@@ -104,6 +109,16 @@ export function createOrderBook() {
 						create(RevealRecipientContactResponseSchema, {
 							recipient: recipient(REVEALED_NAME, REVEALED_PHONE),
 							buyerNote: REVEALED_NOTE,
+						}),
+					);
+				case "CancelSellerOrder":
+					cancelled = true;
+					return toJsonString(
+						CancelSellerOrderResponseSchema,
+						create(CancelSellerOrderResponseSchema, {
+							orderNo: FAKE_ORDER_NO,
+							status: OrderStatus.CANCELLED,
+							cancelledAt: placedAt(),
 						}),
 					);
 				case "ShipOrder":

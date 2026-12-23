@@ -3,7 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2026-12-23）；修訂 `2026-12-22-delegation-own-admin-identity-and-order-actions.md` 的 D4，限定 `ORDERS_REFUND` 涵蓋的動作，其餘仍有效 |
-| 領域 | admin-access |
+| 領域 | identity |
 | 日期 | 2026-12-23 |
 | 影響範圍 | `api/hawkr/ordering`、`api/hawkr/delegation`、`backend/internal/modules/{ordering,delegation,notification}`、website 的賣家訂單頁、admin 的授權與稽核文字 |
 | 相關 | `2026-12-23-aftersales-limits-without-platform-ruling.md`（不做平台裁決，仍有效）、`2026-12-10-delegation-reason-per-session-and-seller-activity-log.md`（理由與案件編號，仍有效） |

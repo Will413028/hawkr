@@ -452,6 +452,8 @@ extension Hawkr_Delegation_V1alpha1_AuditAction {
       return "取消貼文排程"
     case (.zhTw, 27), (.en, 27):
       return "出貨訂單"
+    case (.zhTw, 28), (.en, 28):
+      return "取消訂單"
     default:
       return nil
     }
@@ -547,6 +549,8 @@ extension Hawkr_Delegation_V1alpha1_Capability {
       return "刪除貼文"
     case (.zhTw, 13), (.en, 13):
       return "出貨"
+    case (.zhTw, 14), (.en, 14):
+      return "取消與退款訂單"
     default:
       return nil
     }

@@ -898,6 +898,8 @@
 		"close": "Close",
 		"pending": "Submitting…",
 		"reason": "Reason (visible to the buyer)",
+		"delegatedRefundAmount": "Refund amount: {amount}",
+		"delegatedActor": "Done in the store's name, and your identity is recorded.",
 		"reasonRequired": "Enter a reason.",
 		"reasonTooLong": "Use {max} characters or fewer.",
 		"cancelled": "Order cancelled",

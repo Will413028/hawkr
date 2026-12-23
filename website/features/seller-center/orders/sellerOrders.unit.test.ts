@@ -702,6 +702,8 @@ describe("seller cancellation", () => {
 		mountDetail();
 		const dialog = await openCancel();
 		expect(dialog.getByText("會全額退款給買家。")).toBeTruthy();
+		expect(dialog.queryByText(/退款金額/)).toBeNull();
+		expect(dialog.queryByText(/以店家名義執行/)).toBeNull();
 		fireEvent.change(reason(dialog), { target: { value: "  \u3000 " } });
 		send(dialog);
 		expect(await dialog.findByText("請填寫取消原因")).toBeTruthy();
@@ -745,7 +747,13 @@ describe("seller cancellation", () => {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(
 			calls.filter((c) => c.method === "CancelSellerOrder").map((c) => c.body),
-		).toEqual([{ orderNo: "O7K1", remark: "缺貨" }]);
+		).toEqual([
+			{
+				orderNo: "O7K1",
+				remark: "缺貨",
+				requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+			},
+		]);
 	});
 
 	it("keeps the typed reason and offers a refresh when the result is unknown", async () => {

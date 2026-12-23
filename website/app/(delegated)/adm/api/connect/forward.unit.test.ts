@@ -276,6 +276,7 @@ test.each([
 			"ListSellerOrders",
 			"RevealRecipientContact",
 			"ShipOrder",
+			"CancelSellerOrder",
 		],
 		["ConfirmCheckout", "ConfirmReceipt", "GetOrder", "ListOrders"],
 	],

@@ -59,6 +59,15 @@ type OrderSellerCancelledParams struct {
 	OccurredAt   time.Time `json:"occurred_at"`
 }
 
+type OrderDelegateCancelledParams struct {
+	StoreID      int64     `json:"store_id"`
+	OrderID      uuid.UUID `json:"order_id"`
+	OrderNo      string    `json:"order_no"`
+	Reason       string    `json:"reason"`
+	RefundAmount int64     `json:"refund_amount"`
+	OccurredAt   time.Time `json:"occurred_at"`
+}
+
 type OrderHandlingDueSoonParams struct {
 	StoreID       int64     `json:"store_id"`
 	OrderID       uuid.UUID `json:"order_id"`
@@ -82,7 +91,7 @@ var exampleCheckoutID = uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
 
 var orderTypes = []Entry{
 	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
-	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
+	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderCancelledByDelegateSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
 }
 
 func groupKey(checkoutID *uuid.UUID, orderID uuid.UUID) string {
@@ -308,6 +317,38 @@ var orderCancelledBySellerBuyer = Define(Definition[OrderSellerCancelledParams]{
 	DeepLink: func(p OrderSellerCancelledParams) string { return buyerOrderLink([]string{p.OrderNo}) },
 	Example:  OrderSellerCancelledParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", RefundAmount: 660, OccurredAt: exampleAt},
 })
+
+var orderCancelledByDelegateSeller = Define(Definition[OrderDelegateCancelledParams]{
+	Name:              "order_cancelled_by_delegate_seller",
+	Audiences:         []model.Audience{model.AudienceStore},
+	Category:          model.CategoryOrder,
+	Presentation:      model.PresentationRefund,
+	StateHint:         model.StateHintOrder,
+	Channels:          inboxPushEmail,
+	IdempotencySource: "ordering.OrderCancelled.OrderID",
+	IdempotencyKey:    func(p OrderDelegateCancelledParams) string { return p.OrderID.String() },
+	OccurredAt:        func(p OrderDelegateCancelledParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p OrderDelegateCancelledParams) (*Expansion, error) {
+		return StoreRecipient(ctx, r, p.StoreID)
+	},
+	Text: func(l uitext.Locale, p OrderDelegateCancelledParams) (Content, error) {
+		body := text.OrderCancelledByDelegateSellerNoRefundBody(l, text.OrderCancelledByDelegateSellerNoRefundBodyArgs{OrderNo: p.OrderNo, Reason: p.Reason})
+		if p.RefundAmount > 0 {
+			body = text.OrderCancelledByDelegateSellerBody(l, text.OrderCancelledByDelegateSellerBodyArgs{OrderNo: p.OrderNo, Amount: messageAmount(p.RefundAmount), Reason: p.Reason})
+		}
+		return Content{Title: text.OrderCancelledByDelegateSellerTitle(l), Body: body}, nil
+	},
+	DeepLink: func(p OrderDelegateCancelledParams) string { return sellerOrderLink(p.OrderNo) },
+	Example:  OrderDelegateCancelledParams{StoreID: exampleStoreID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", RefundAmount: 1660, OccurredAt: exampleAt},
+})
+
+func messageAmount(units int64) string {
+	digits := strconv.FormatInt(units, 10)
+	for i := len(digits) - 3; i > 0; i -= 3 {
+		digits = digits[:i] + "," + digits[i:]
+	}
+	return "NT$ " + digits
+}
 
 var orderHandlingDueSoonSeller = Define(Definition[OrderHandlingDueSoonParams]{
 	Name:              "order_handling_due_soon_seller",

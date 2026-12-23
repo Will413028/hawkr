@@ -705,6 +705,8 @@ func (t Text) DelegationAuditAction(v string) (string, bool) {
 		return "取消貼文排程", true
 	case "ORDER_SHIP":
 		return "出貨訂單", true
+	case "ORDER_CANCEL":
+		return "取消訂單", true
 	}
 	return "", false
 }
@@ -789,6 +791,8 @@ func (t Text) DelegationCapability(v string) (string, bool) {
 		return "刪除貼文", true
 	case "ORDERS_FULFILL":
 		return "出貨", true
+	case "ORDERS_REFUND":
+		return "取消與退款訂單", true
 	}
 	return "", false
 }
