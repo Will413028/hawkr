@@ -67,7 +67,7 @@
       "id": "earnings-ignores-outstanding",
       "stack": "website",
       "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
-      "old": "(outstandingAmount ? minorUnits(outstandingAmount) : BigInt(0))",
+      "old": "(outstandingAmount ? moneyToMinor(outstandingAmount) : BigInt(0))",
       "new": "BigInt(0)",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows expected and outstanding amounts after release",
       "why": "預計撥入漏掉待撥金額；預期找不到 NT$ 620"
@@ -193,7 +193,7 @@
       "id": "earnings-repeats-the-same-amount",
       "stack": "website",
       "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
-      "old": "minorUnits(outstandingAmount) !== expected",
+      "old": "moneyToMinor(outstandingAmount) !== expected",
       "new": "true",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows the expected amount and why before the order completes",
       "why": "同一金額列兩次；queryByText 尚未轉出 toBeNull 要紅"
@@ -206,6 +206,33 @@
       "new": "{false ? null : (",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts does not promise a payout for a cancelled order",
       "why": "已取消的訂單顯示會撥款；queryByText 或 not.toHaveBeenCalled 要紅"
+    },
+    {
+      "id": "earnings-formats-as-whole-units",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
+      "old": "amount: formatMoney(minorToMoney(netAmount.currencyCode, expected)),",
+      "new": "amount: String(expected),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows the payout in the settlement currency",
+      "why": "入帳幣別有小數；找不到 18.50 要紅"
+    },
+    {
+      "id": "export-amount-is-display-text",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
+      "old": "String(minorNumber(order.payableAmount)),",
+      "new": "formatOrderMoney(order.payableAmount),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts exports plain numbers for the amount",
+      "why": "匯出金額要能加總；toBe(\"1660\") 或等值斷言要紅"
+    },
+    {
+      "id": "csv-runs-buyer-formulas",
+      "stack": "website",
+      "file": "website/lib/csv/export.ts",
+      "old": "FORMULA_START.test(cell) && !PLAIN_NUMBER.test(cell)",
+      "new": "false",
+      "test": "lib/csv/export.unit.test.ts keeps buyer text from running as a formula",
+      "why": "公式開頭的儲存格沒有加單引號；toBe 要紅"
     }
   ]
 }

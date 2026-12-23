@@ -67,7 +67,7 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 			"分開查看待出貨、已出貨與已結束訂單",
 			"依訂單編號或顧客搜尋，並篩選待處理項目",
 			"查看商品、顧客、付款資料與狀態時間軸",
-			"核對買家實付；後端有回傳時，同頁列出平台手續費與賣家入帳金額",
+			"核對買家實付與預計撥入的金額",
 		],
 	},
 

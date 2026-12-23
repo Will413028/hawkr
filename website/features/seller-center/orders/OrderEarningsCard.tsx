@@ -2,17 +2,20 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import type { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import {
+	formatMoney,
+	minorToMoney,
+	moneyToMinor,
+} from "@hawkr/api/proto/money";
 import { paymentEarningsHoldReason } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
-import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
 import { useSellerOrderEarnings } from "@/lib/hooks/useSellerOrders";
 import {
 	optionalText,
 	useDefaultErrorText,
 	useUiText,
 } from "@/lib/i18n/ui-text";
-import { minorToWholeMoney, minorUnits } from "@/lib/money/minor-units";
 
 export default function OrderEarningsCard({
 	orderNo,
@@ -56,21 +59,19 @@ export default function OrderEarningsCard({
 		const amountUnknown = Boolean(reason) && !outstandingAmount;
 		const expected =
 			netAmount && !amountUnknown
-				? minorUnits(netAmount) +
-					(outstandingAmount ? minorUnits(outstandingAmount) : BigInt(0))
+				? moneyToMinor(netAmount) +
+					(outstandingAmount ? moneyToMinor(outstandingAmount) : BigInt(0))
 				: undefined;
 		const lines = [
 			netAmount && expected !== undefined && expected > BigInt(0)
 				? t("expected", {
-						amount: formatOrderMoney(
-							minorToWholeMoney(netAmount.currencyCode, expected),
-						),
+						amount: formatMoney(minorToMoney(netAmount.currencyCode, expected)),
 					})
 				: null,
 			outstandingAmount &&
-			minorUnits(outstandingAmount) > BigInt(0) &&
-			minorUnits(outstandingAmount) !== expected
-				? t("outstanding", { amount: formatOrderMoney(outstandingAmount) })
+			moneyToMinor(outstandingAmount) > BigInt(0) &&
+			moneyToMinor(outstandingAmount) !== expected
+				? t("outstanding", { amount: formatMoney(outstandingAmount) })
 				: null,
 			reason ?? null,
 		].filter((line) => line !== null);

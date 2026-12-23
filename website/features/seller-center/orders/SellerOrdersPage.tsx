@@ -42,6 +42,7 @@ import {
 	useUiText,
 } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
+import { minorNumber } from "@/lib/money/minor-units";
 import { LOCATION_CHANGE_EVENT } from "@/lib/navigation/location-change";
 import { formatNullableCount } from "@/lib/seller/order-dashboard-counts";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
@@ -195,7 +196,7 @@ export default function SellerOrdersPage() {
 					order.recipient?.phone ?? "",
 					orderProductText(order),
 					orderQuantityText(ut, order.lines),
-					formatOrderMoney(order.payableAmount),
+					String(minorNumber(order.payableAmount)),
 					orderStatusText(ut, order.status),
 				]),
 			]);

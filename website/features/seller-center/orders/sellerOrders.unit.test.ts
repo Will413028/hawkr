@@ -59,8 +59,10 @@ vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	}),
 }));
 vi.mock("./SellerOrderDetailDrawer", () => ({ default: () => null }));
+vi.mock("@/lib/csv/export", () => ({ downloadCsv: vi.fn() }));
 
 import OrderShippingInfo from "@/features/orders/components/OrderShippingInfo";
+import { downloadCsv } from "@/lib/csv/export";
 import { connectError, connectOk } from "@/tests/mocks/connect-response";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { server } from "@/tests/mocks/server";
@@ -205,6 +207,22 @@ const listCalls = (calls: Array<{ method: string; body: Body }>) =>
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
 
 describe("seller order list", () => {
+	it("exports plain numbers for the amount", async () => {
+		serve({
+			ListSellerOrders: () =>
+				connectOk({
+					orders: [row("O1", undefined, { payableAmount: money(1660) })],
+				}),
+			GetSellerOrderStatusCounts: counts,
+		});
+		mountList();
+		await screen.findAllByText("O1");
+		fireEvent.click(screen.getByRole("button", { name: /匯出/ }));
+		await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
+		const [, rows] = vi.mocked(downloadCsv).mock.calls[0];
+		expect(rows[1][6]).toBe("1660");
+	});
+
 	it("a paid order shows its handling deadline and a ship button", async () => {
 		serve({
 			ListSellerOrders: () => connectOk({ orders: [row("O1")] }),
@@ -424,6 +442,25 @@ describe("seller order detail", () => {
 		expect(await screen.findByText("預計撥入 NT$ 600")).toBeTruthy();
 		expect(screen.getByText("訂單完成後撥款")).toBeTruthy();
 		expect(screen.queryByText(/尚未轉出/)).toBeNull();
+	});
+
+	it("shows the payout in the settlement currency", async () => {
+		const usd = (units: number, nanos = 0) => ({
+			currencyCode: "USD",
+			units: String(units),
+			nanos,
+		});
+		serve({
+			GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
+			GetMyOrderEarnings: () =>
+				connectOk({
+					netAmount: usd(0),
+					outstandingAmount: usd(18, 500_000_000),
+					holdReason: "EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED",
+				}),
+		});
+		mountDetail();
+		expect(await screen.findByText(/^預計撥入 .*18\.50$/)).toBeTruthy();
 	});
 
 	it("does not promise a payout for a cancelled order", async () => {
