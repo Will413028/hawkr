@@ -1,4 +1,4 @@
-import { listProducts, searchProducts } from "@/lib/catalog/public";
+import { searchProducts } from "@/lib/catalog/public";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import { requestLocale } from "@/lib/intl/request-locale";
 import {
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
 	const topCategoryId = result.items.find((p) => p.categoryId)?.categoryId;
 	if (topCategoryId && items.length < RELATED_CAP && !request.signal.aborted) {
 		try {
-			const related = await listProducts(
+			const related = await searchProducts(
 				{ filter: { categoryIds: [topCategoryId] }, pageSize: RELATED_CAP },
 				transport,
 			);

@@ -151,37 +151,32 @@ export async function listCategories(
 	return res.categories.map(map);
 }
 
-export async function listProducts(
+export async function listCollectionProducts(
 	params: {
-		filter?: ProductListFilter;
-		sort?: ProductSort;
+		collectionId: string;
 		pageSize?: number;
 		pageToken?: string;
-		collectionId?: string;
 	},
 	opts: CatalogReadOptions = {},
 ): Promise<ProductCardPage> {
 	const { client, call } = split(opts);
-	const res = await client.listProducts(
+	const res = await client.listCollectionProducts(
 		{
-			filter: toFilter(params.filter),
-			sort: params.sort ?? ProductSort.UNSPECIFIED,
+			collectionId: params.collectionId,
 			pageSize: params.pageSize ?? 0,
 			pageToken: params.pageToken ?? "",
-			...(params.collectionId ? { collectionId: params.collectionId } : {}),
 		},
 		call,
 	);
 	return {
 		items: res.products.map(toProductCard),
 		nextPageToken: res.nextPageToken,
-		priceFilterCurrencyCode: res.priceFilterCurrencyCode,
 	};
 }
 
 export async function searchProducts(
 	params: {
-		query: string;
+		query?: string;
 		filter?: ProductListFilter;
 		sort?: ProductSort;
 		pageSize?: number;
@@ -192,7 +187,7 @@ export async function searchProducts(
 	const { client, call } = split(opts);
 	const res = await client.searchProducts(
 		{
-			query: params.query,
+			query: params.query ?? "",
 			filter: toFilter(params.filter),
 			sort: params.sort ?? ProductSort.UNSPECIFIED,
 			pageSize: params.pageSize ?? 0,

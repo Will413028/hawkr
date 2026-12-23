@@ -29,10 +29,10 @@ vi.mock("@/components/shared/Link", () => ({
 		className?: string;
 	}) => React.createElement("a", { href, className }, children),
 }));
-const listProducts = vi.hoisted(() =>
+const searchProducts = vi.hoisted(() =>
 	vi.fn(async () => ({ items: [] as unknown[], nextPageToken: "" })),
 );
-vi.mock("@/lib/catalog/public", () => ({ listProducts }));
+vi.mock("@/lib/catalog/public", () => ({ searchProducts }));
 
 import ChatContextPanel from "./ChatContextPanel";
 
@@ -102,7 +102,7 @@ describe("ChatContextPanel store states (B11)", () => {
 
 describe("ChatContextPanel products", () => {
 	it("lists the store's products by store id", async () => {
-		listProducts.mockResolvedValueOnce({
+		searchProducts.mockResolvedValueOnce({
 			items: [
 				{
 					id: "p1",
@@ -122,7 +122,7 @@ describe("ChatContextPanel products", () => {
 		renderPanel(StoreCardStatus.OPEN);
 		expect(await screen.findByText("高山茶")).toBeTruthy();
 		expect(screen.getByText("NT$ 300")).toBeTruthy();
-		expect(listProducts).toHaveBeenCalledWith(
+		expect(searchProducts).toHaveBeenCalledWith(
 			{ filter: { storeIds: ["7"] }, pageSize: 3 },
 			expect.anything(),
 		);
@@ -142,7 +142,7 @@ describe("ChatContextPanel seller switch", () => {
 				}),
 			]),
 		);
-		listProducts
+		searchProducts
 			.mockResolvedValueOnce({
 				items: [
 					{

@@ -13,6 +13,8 @@ public let catalogBulletListItemsMaxItems = 50
 
 public let catalogBulletListItemsMaxRunes = 200
 
+public let catalogGetProductFilterOptionsRequestQueryMaxRunes = 100
+
 public let catalogImageInputAltMaxRunes = 200
 
 public let catalogMyProductFilterQueryMaxRunes = 100

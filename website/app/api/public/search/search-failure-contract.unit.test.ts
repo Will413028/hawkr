@@ -4,12 +4,10 @@ import { GET as getSuggestions } from "./suggest/route";
 
 const mocks = vi.hoisted(() => ({
 	search: vi.fn(),
-	list: vi.fn(),
 	suggest: vi.fn(),
 }));
 vi.mock("@/lib/catalog/public", () => ({
 	searchProducts: mocks.search,
-	listProducts: mocks.list,
 	suggestProductNames: mocks.suggest,
 }));
 
@@ -25,7 +23,6 @@ function request(path: string, query = "q=芒果&page_size=6&locale=en") {
 
 beforeEach(() => {
 	vi.resetAllMocks();
-	mocks.list.mockResolvedValue({ items: [], nextPageToken: "" });
 });
 
 describe("public search BFF", () => {
@@ -43,7 +40,7 @@ describe("public search BFF", () => {
 			expect(body).not.toHaveProperty("items");
 			expect(body).not.toHaveProperty("suggestions");
 			expect(JSON.stringify(body)).not.toContain("private upstream diagnostic");
-			expect(mocks.list).not.toHaveBeenCalled();
+			expect(upstream).toHaveBeenCalledTimes(1);
 		},
 	);
 
@@ -93,13 +90,13 @@ describe("public search BFF", () => {
 	});
 
 	it("fills with same-category products without duplicates and keeps the keyword total", async () => {
-		mocks.search.mockResolvedValue({
+		mocks.search.mockResolvedValueOnce({
 			items: [card("mango")],
 			nextPageToken: "next",
 			total: 1000,
 			totalIsLowerBound: true,
 		});
-		mocks.list.mockResolvedValue({
+		mocks.search.mockResolvedValueOnce({
 			items: [card("mango"), card("pineapple")],
 			nextPageToken: "",
 		});
@@ -112,20 +109,21 @@ describe("public search BFF", () => {
 		]);
 		expect(body.total).toBe(1000);
 		expect(body.totalIsLowerBound).toBe(true);
-		expect(mocks.list).toHaveBeenCalledWith(
+		expect(mocks.search).toHaveBeenNthCalledWith(
+			2,
 			{ filter: { categoryIds: ["fruit"] }, pageSize: 8 },
 			expect.objectContaining({ locale: "en" }),
 		);
 	});
 
 	it("keeps authoritative keyword hits when the optional category fill fails", async () => {
-		mocks.search.mockResolvedValue({
+		mocks.search.mockResolvedValueOnce({
 			items: [card("mango")],
 			nextPageToken: "",
 			total: 21,
 			totalIsLowerBound: false,
 		});
-		mocks.list.mockRejectedValue(new Error("optional fill unavailable"));
+		mocks.search.mockRejectedValueOnce(new Error("optional fill unavailable"));
 		const response = await getProducts(request("products"));
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
@@ -133,6 +131,7 @@ describe("public search BFF", () => {
 			total: 21,
 			totalIsLowerBound: false,
 		});
+		expect(mocks.search).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not start an optional category request after the visitor has canceled", async () => {
@@ -151,7 +150,7 @@ describe("public search BFF", () => {
 			};
 		});
 		await getProducts(req);
-		expect(mocks.list).not.toHaveBeenCalled();
+		expect(mocks.search).toHaveBeenCalledTimes(1);
 	});
 
 	it("returns trimmed, de-duplicated product name suggestions", async () => {

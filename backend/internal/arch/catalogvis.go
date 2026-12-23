@@ -54,24 +54,26 @@ type CatalogBuyerQuery struct {
 }
 
 var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
-	"GetPublicProduct":             {Variants: []CatalogVariant{CatalogViewable}},
-	"ListPublicProductsLatest":     {Variants: []CatalogVariant{CatalogVisible}},
-	"ListPublicProductsPriceAsc":   {Variants: []CatalogVariant{CatalogVisible}},
-	"ListPublicProductsPriceDesc":  {Variants: []CatalogVariant{CatalogVisible}},
-	"ListPublicProductsSales":      {Variants: []CatalogVariant{CatalogVisible}},
-	"ListPublicProductsRating":     {Variants: []CatalogVariant{CatalogVisible}},
-	"ListPublicProductsRelevance":  {Variants: []CatalogVariant{CatalogVisible}},
-	"CountPublicProducts":          {Variants: []CatalogVariant{CatalogVisible}},
-	"SuggestProductNames":          {Variants: []CatalogVariant{CatalogVisible}},
-	"SuggestHashtags":              {Variants: []CatalogVariant{CatalogVisible}},
-	"TrendingHashtags":             {Variants: []CatalogVariant{CatalogVisible}},
-	"ListStoresWithPublicProducts": {Variants: []CatalogVariant{CatalogVisible}},
-	"DeductSkuStock":               {Variants: []CatalogVariant{CatalogVisible}},
-	"GetLiveSkuStock":              {Variants: []CatalogVariant{CatalogVisible}},
-	"GetProductCards":              {Variants: []CatalogVariant{CatalogVisible, CatalogViewable}, RawAliases: []string{"p"}},
-	"GetSkuSnapshots":              {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
-	"GetSkuRestockState":           {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
-	"ListPublicCollectionProducts": {Variants: []CatalogVariant{CatalogVisible}},
+	"GetPublicProduct":              {Variants: []CatalogVariant{CatalogViewable}},
+	"ListPublicProductsLatest":      {Variants: []CatalogVariant{CatalogVisible}},
+	"ListPublicProductsPriceAsc":    {Variants: []CatalogVariant{CatalogVisible}},
+	"ListPublicProductsPriceDesc":   {Variants: []CatalogVariant{CatalogVisible}},
+	"ListPublicProductsSales":       {Variants: []CatalogVariant{CatalogVisible}},
+	"ListPublicProductsRating":      {Variants: []CatalogVariant{CatalogVisible}},
+	"ListPublicProductsRelevance":   {Variants: []CatalogVariant{CatalogVisible}},
+	"CountPublicProducts":           {Variants: []CatalogVariant{CatalogVisible}},
+	"ListPublicFilterOptionRows":    {Variants: []CatalogVariant{CatalogVisible}},
+	"SuggestProductNames":           {Variants: []CatalogVariant{CatalogVisible}},
+	"SuggestHashtags":               {Variants: []CatalogVariant{CatalogVisible}},
+	"TrendingHashtags":              {Variants: []CatalogVariant{CatalogVisible}},
+	"ListStoresWithPublicProducts":  {Variants: []CatalogVariant{CatalogVisible}},
+	"DeductSkuStock":                {Variants: []CatalogVariant{CatalogVisible}},
+	"GetLiveSkuStock":               {Variants: []CatalogVariant{CatalogVisible}},
+	"GetProductCards":               {Variants: []CatalogVariant{CatalogVisible, CatalogViewable}, RawAliases: []string{"p"}},
+	"GetSkuSnapshots":               {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
+	"GetSkuRestockState":            {Variants: []CatalogVariant{CatalogVisible}, RawAliases: []string{"p"}},
+	"ListPublicCollectionProducts":  {Variants: []CatalogVariant{CatalogVisible}},
+	"CountPublicCollectionProducts": {Variants: []CatalogVariant{CatalogVisible}},
 }
 
 func CatalogVisibilityPredicate(variant CatalogVariant, alias string) string {
@@ -91,6 +93,7 @@ var (
 	catalogSellerGate    = regexp.MustCompile(`(?i)\bseller\.pub_(exposable_stores|content_takedowns|open_match_reviews)\b`)
 	catalogSetOperation  = regexp.MustCompile(`(?i)\b(union|intersect|except)\b`)
 	catalogOuterJoin     = regexp.MustCompile(`(?i)\b(left|right|full|outer)\s+(outer\s+)?join\b`)
+	catalogChildFlagJoin = regexp.MustCompile(`\bLEFT JOIN \(SELECT (\w+)\.product_id FROM catalog\.(product_skus|product_images|product_hashtags) (\w+) WHERE [^()]* GROUP BY (\w+)\.product_id\) AS (\w+) ON (\w+)\.product_id = (\w+)\.id WHERE\b`)
 	catalogOrToken       = regexp.MustCompile(`(?i)\bor\b`)
 	catalogConjunctLead  = regexp.MustCompile(`(?i)\b(where|and)\s$`)
 	catalogOrLead        = regexp.MustCompile(`(?i)^\s*or\b`)
@@ -202,12 +205,27 @@ func catalogOrAtGroup(body string, groups []int, group int) bool {
 	return false
 }
 
+type catalogChildFlag struct {
+	product, table, alias string
+}
+
+func catalogChildFlagJoins(body string) map[catalogChildFlag]bool {
+	out := map[catalogChildFlag]bool{}
+	for _, m := range catalogChildFlagJoin.FindAllStringSubmatch(body, -1) {
+		if m[1] == m[3] && m[3] == m[4] && m[5] == m[6] {
+			out[catalogChildFlag{product: m[7], table: m[2], alias: m[3]}] = true
+		}
+	}
+	return out
+}
+
 func CheckCatalogBuyerQuery(file string, q CatalogQuery, spec CatalogBuyerQuery) []string {
 	var out []string
 	flag := func(format string, a ...any) {
 		out = append(out, fmt.Sprintf("catalog 的 %s 的 %s ", file, q.Name)+fmt.Sprintf(format, a...))
 	}
-	if catalogSetOperation.MatchString(q.Body) || catalogOuterJoin.MatchString(q.Body) {
+	flagged := catalogChildFlagJoins(q.Body)
+	if catalogSetOperation.MatchString(q.Body) || len(catalogOuterJoin.FindAllString(q.Body, -1)) > len(flagged) {
 		flag("用了 UNION／INTERSECT／EXCEPT 或外連接：可見性條件綁不到商品別名，買家面 query 不得使用")
 	}
 	groups := catalogGroups(q.Body)
@@ -287,7 +305,8 @@ func CheckCatalogBuyerQuery(file string, q CatalogQuery, spec CatalogBuyerQuery)
 			}
 			linked := false
 			for p := range aliases {
-				if p != "" && (strings.Contains(q.Body, b.alias+".product_id = "+p+".id") || strings.Contains(q.Body, p+".id = "+b.alias+".product_id")) {
+				if p != "" && (strings.Contains(q.Body, b.alias+".product_id = "+p+".id") || strings.Contains(q.Body, p+".id = "+b.alias+".product_id") ||
+					flagged[catalogChildFlag{product: p, table: table, alias: b.alias}]) {
 					linked = true
 				}
 			}

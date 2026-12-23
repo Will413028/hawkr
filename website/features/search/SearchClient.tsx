@@ -14,7 +14,7 @@ export default function SearchClient({
 	landing: React.ReactNode;
 }) {
 	const params = useUrlSearchParams();
-	const query = params.get("q") ?? "";
+	const query = (params.get("q") ?? "").trim();
 	const sort = params.get("sort") || "推薦";
 	const isLanding = !query;
 

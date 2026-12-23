@@ -32,7 +32,7 @@
 |---|---|---|---|---|
 | 橫幅 | 有，5 秒輪播 | 沒有 | `ListLiveBanners` | 有，手動滑動，不自動輪播 |
 | 商品區塊 | 固定一塊「商品推薦」6 件 | 後台設定的多塊，橫向捲動 | `HomeBlock.title`、`intro`、`products` | 照後台設定，橫向捲動 |
-| 查看全部 | 到市集 | 在同一列再載入 | `ListProducts` 的 `collection_id` | 點標題進該合輯的列表 |
+| 查看全部 | 到市集 | 在同一列再載入 | `ListCollectionProducts` | 點標題進該合輯的列表 |
 | 推薦店家 | 沒有 | 有 | `SuggestRecommendedSellers` | 有，點了進店家頁（D11） |
 | 貼文 | 有 | 有 | 首頁區塊只有標題 | 略過（D7） |
 | 分類捷徑 | 沒有 | 有 | `ListCategories` | 不放，已有分類分頁 |
@@ -78,7 +78,7 @@
 | 建議 | 有 | 有 | `SuggestProductNames` | 有，等注音選字完成才查 |
 | 結果件數 | 已載入數 | 「N+ 件」 | `total_size`、`total_size_is_lower_bound` | 「128 件商品」；是下限時寫「超過 1,000 件商品」 |
 | 結果的排序與篩選 | 沒有 | 只有排序 | 都支援 | 都有；多一種「推薦」並設為預設，篩選多一個分類選項 |
-| 人氣商品 | 有 | 有 | `ListProducts` | 不放，首頁已有 |
+| 人氣商品 | 有 | 有 | `SearchProducts`（不帶關鍵字） | 不放，首頁已有 |
 | 沒有結果 | 一句話 | 一句話 | 不需要 | 提供熱門標籤與分類 |
 
 ## 商品頁
@@ -108,7 +108,7 @@
 | 欄位或區塊 | 契約 | 提案 |
 |---|---|---|
 | 標誌、店名、介紹、評分、粉絲數 | `GetStore` 的 `PublicStore`、`StoreStats` | 都有；介紹先收合成兩行；統計讀不到時不顯示，不寫成 0 |
-| 店內商品、排序 | `ListProducts` 的 `store_ids` | 都有，附總數 |
+| 店內商品、排序 | `SearchProducts` 的 `store_ids` | 都有，附總數 |
 | 店內搜尋 | `SearchProducts` 的 `store_ids` | 有 |
 | 所在地、網站 | 地區只有代碼；`website_url` | 不放 |
 | 追蹤、聊天、貼文、檢舉店家 | 有 | 不放，屬於社群與店家階段 |

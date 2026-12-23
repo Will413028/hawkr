@@ -98,7 +98,7 @@ message CategoryFilterOption {
 }
 ```
 
-## 行為（實作時寫進 `backend/docs/modules/catalog.md`）
+## 行為（現行規格在 `backend/docs/modules/catalog/public-lists.md`）
 
 - `query` 選填：空白是瀏覽，排序預設 `LATEST`，指定 `RELEVANCE` 回 `invalid_argument`；有值是搜尋，預設 `RELEVANCE`。`GetProductFilterOptions` 的比對規則相同。`SearchProductsResponse` 的欄位不變。
 - `categories`：忽略 `category_ids`，其他條件照算。只回葉節點，沒有列出的分類是 0 件。名稱由 client 以 `ListCategories` 對照；大類的件數是底下葉節點的和。

@@ -96,7 +96,10 @@ type (
 
 	PublicFilter = model.PublicFilter
 
-	CappedCount = model.CappedCount
+	CappedCount   = model.CappedCount
+	CategoryCount = model.CategoryCount
+	PriceRange    = model.PriceRange
+	FilterOptions = model.FilterOptions
 
 	SellerFilter = model.SellerFilter
 
@@ -615,6 +618,10 @@ func (m *Module) CountPublicProducts(ctx context.Context, at time.Time, f Public
 	return m.product.CountPublic(ctx, at, f, limit)
 }
 
+func (m *Module) PublicFilterOptions(ctx context.Context, at time.Time, f PublicFilter, buyerCurrency string, totalLimit int32) (FilterOptions, error) {
+	return m.product.PublicFilterOptions(ctx, at, f, buyerCurrency, totalLimit)
+}
+
 func (m *Module) SuggestProductNames(ctx context.Context, at time.Time, query string, limit int32) ([]string, error) {
 	return m.product.SuggestNames(ctx, at, query, limit)
 }
@@ -649,4 +656,8 @@ func (m *Module) AdminListCollections(ctx context.Context, after *ListCursor, si
 
 func (m *Module) ListCollectionProducts(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size int32) (ProductPage, int64, error) {
 	return m.collection.ListProducts(ctx, at, id, after, size)
+}
+
+func (m *Module) ListCollectionProductsWithTotal(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size, totalLimit int32) (ProductPage, int64, CappedCount, error) {
+	return m.collection.ListProductsWithTotal(ctx, at, id, after, size, totalLimit)
 }

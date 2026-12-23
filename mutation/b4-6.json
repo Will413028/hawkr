@@ -58,8 +58,8 @@
       "id": "b4-6b1-search-total-unfiltered",
       "stack": "go",
       "file": "backend/internal/httpapi/catalog/public.go",
-      "old": "\ttotal, err := h.m.CountPublicProducts(ctx, at, f, searchTotalCap)\n",
-      "new": "\ttotal, err := h.m.CountPublicProducts(ctx, at, catalog.PublicFilter{Query: f.Query}, searchTotalCap)\n",
+      "old": "\ttotal, err := h.m.CountPublicProducts(ctx, at, f, searchTotalCap)\n\tif err != nil {\n\t\treturn nil, failure(ctx, err, publicListPaths)",
+      "new": "\ttotal, err := h.m.CountPublicProducts(ctx, at, catalog.PublicFilter{Query: f.Query}, searchTotalCap)\n\tif err != nil {\n\t\treturn nil, failure(ctx, err, publicListPaths)",
       "test": "internal/httpapi/catalog ^TestSearchProductsReportsACappedTotalOverTheSameFilter$",
       "why": "計數不帶列表的篩選，總數與實際結果不一致。"
     },
@@ -211,8 +211,8 @@
       "id": "b4-6b1e1a-manual-visibility-dropped",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/internal/store/collections.sql.go",
-      "old": "WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)",
-      "new": "WHERE p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)",
+      "old": "\nWHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)",
+      "new": "\nWHERE p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)",
       "test": "internal/modules/catalog ^TestManualCollectionKeepsTheGivenOrderAndSkipsInvisibleProducts$",
       "why": "人工集合不檢查商品狀態，草稿出現在公開列表。"
     },
@@ -222,7 +222,7 @@
       "file": "backend/internal/httpapi/catalog/cursor.go",
       "old": "collectionCursor{Version: version, Key: next.Key, ID: next.ID}",
       "new": "collectionCursor{Version: 1, Key: next.Key, ID: next.ID}",
-      "test": "internal/httpapi/catalog ^TestListProductsByCollectionBindsTheTokenToTheCollectionAndItsVersion$",
+      "test": "internal/httpapi/catalog ^TestListCollectionProductsBindsTheTokenToTheCollectionAndItsVersion$",
       "why": "集合的 token 不帶版本，集合改過之後舊 token 仍被接受。"
     },
     {
@@ -373,9 +373,9 @@
       "id": "b4-6b1e3-query-signal-dropped",
       "stack": "website",
       "file": "website/features/home/components/HomeCollectionSection.tsx",
-      "old": "listProducts,\n\t\t\t\tsignal,\n\t\t\t),",
-      "new": "listProducts,\n\t\t\t),",
-      "test": "features/home/home-blocks.unit.test.ts forwards the useInfiniteQuery abort signal to ListProducts",
+      "old": "listCollectionProducts,\n\t\t\t\tsignal,\n\t\t\t),",
+      "new": "listCollectionProducts,\n\t\t\t),",
+      "test": "features/home/home-blocks.unit.test.ts forwards the useInfiniteQuery abort signal to ListCollectionProducts",
       "why": "載入更多忽略 TanStack 傳來的 abort signal，逾時後重試無法開始新請求。"
     },
     {

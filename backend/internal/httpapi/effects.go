@@ -243,8 +243,9 @@ var customerEffects = map[string]Effect{
 	"/hawkr.notification.v1alpha1.NotificationAppService/DeleteDeviceToken":            EffectSelfService,
 	"/hawkr.notification.v1alpha1.NotificationAppService/WatchNotifications":           EffectRead,
 
-	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListProducts":            EffectRead,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts":          EffectRead,
+	"/hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions": EffectRead,
+	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts":  EffectRead,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/SuggestProductNames":     EffectRead,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/GetProduct":              EffectRead,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories":          EffectRead,

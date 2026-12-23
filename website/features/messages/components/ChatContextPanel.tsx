@@ -4,7 +4,7 @@ import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";
 import ChatPeerAvatar from "@/features/messages/components/ChatPeerAvatar";
-import { listProducts, type ProductCard } from "@/lib/catalog/public";
+import { type ProductCard, searchProducts } from "@/lib/catalog/public";
 import { formatPriceRange } from "@/lib/products/pricing";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
@@ -17,7 +17,7 @@ export default function ChatContextPanel({ sellerId }: { sellerId: string }) {
 		setProducts([]);
 		if (!sellerId) return;
 		const controller = new AbortController();
-		listProducts(
+		searchProducts(
 			{ filter: { storeIds: [sellerId] }, pageSize: 3 },
 			{ signal: controller.signal },
 		)

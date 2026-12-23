@@ -46,7 +46,7 @@ test("the passive-scroll stability matrix includes a real product detail fixture
 	);
 	assert.match(
 		stabilitySource,
-		/postListProducts\(request, 50\)[\s\S]*?productId: productId \|\| undefined/,
+		/postSearchProducts\(request, 50\)[\s\S]*?productId: productId \|\| undefined/,
 	);
 	assert.match(
 		stabilitySource,

@@ -12,6 +12,31 @@ import (
 	"uuid"
 )
 
+const countPublicCollectionProducts = `-- name: CountPublicCollectionProducts :one
+SELECT count(*)::integer
+FROM (
+    SELECT 1
+    FROM catalog.product_collection_items AS ci
+    JOIN catalog.products AS p ON p.id = ci.product_id
+    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+      AND ci.collection_id = $2
+    LIMIT $3
+) t
+`
+
+type CountPublicCollectionProductsParams struct {
+	At           time.Time
+	CollectionID uuid.UUID
+	CountLimit   int32
+}
+
+func (q *Queries) CountPublicCollectionProducts(ctx context.Context, arg CountPublicCollectionProductsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicCollectionProducts, arg.At, arg.CollectionID, arg.CountLimit)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteCollection = `-- name: DeleteCollection :execrows
 DELETE FROM catalog.product_collections WHERE id = $1
 `

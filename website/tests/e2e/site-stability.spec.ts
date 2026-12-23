@@ -7,7 +7,10 @@ import {
 	test,
 } from "@playwright/test";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
-import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
+import {
+	catalogProducts,
+	postSearchProducts,
+} from "./helpers/catalog-fixtures";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { fulfillConnectError, GET_SESSION_URL } from "./helpers/mock-gateway";
 import {
@@ -414,7 +417,7 @@ async function collectionCount(
 async function discoverPageFixtures(
 	request: APIRequestContext,
 ): Promise<PageFixtures> {
-	const response = await postListProducts(request, 50);
+	const response = await postSearchProducts(request, 50);
 	expect(response.status(), "seller fixture response").toBe(200);
 	const records = catalogProducts(await response.json());
 	const productId = records

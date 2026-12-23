@@ -122,6 +122,19 @@ func publicFilter(in *pb.ProductFilter) (catalog.PublicFilter, []string, error) 
 	return f, filterScope(in.GetCategoryIds(), f, in.GetHashtags(), in.GetHashtagMatch(), in.GetStoreIds(), in.GetOnSale()), nil
 }
 
+func searchInput(rawQuery string, in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
+	query := normalizeQuery(rawQuery)
+	if err := tooLong("query", query, maxSearchRunes); err != nil {
+		return catalog.PublicFilter{}, nil, err
+	}
+	f, parts, err := publicFilter(in)
+	if err != nil {
+		return f, nil, err
+	}
+	f.Query = query
+	return f, parts, nil
+}
+
 func ruleFilter(prefix string, in *adminpb.CollectionRuleFilter) (catalog.PublicFilter, error) {
 	f, err := sharedFilter(prefix, filterFields{
 		categoryIDs: in.GetCategoryIds(), hashtags: in.GetHashtags(), hashtagMatch: in.GetHashtagMatch(), storeIDs: in.GetStoreIds(), onSale: in.GetOnSale(),

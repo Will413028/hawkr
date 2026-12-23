@@ -61,6 +61,7 @@ type planNode struct {
 	Type     string
 	Relation string
 	Index    string
+	Parent   string
 }
 
 func planNodes(t *testing.T, raw []byte) []planNode {
@@ -78,6 +79,7 @@ func planNodes(t *testing.T, raw []byte) []planNode {
 		node.Type, _ = n["Node Type"].(string)
 		node.Relation, _ = n["Relation Name"].(string)
 		node.Index, _ = n["Index Name"].(string)
+		node.Parent, _ = n["Parent Relationship"].(string)
 		out = append(out, node)
 		children, _ := n["Plans"].([]any)
 		for _, c := range children {

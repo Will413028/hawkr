@@ -291,17 +291,7 @@ func (d *connectDriver) PublicList(ctx context.Context, c ch.Caller, q PublicQue
 		v := q.PriceMax
 		filter.PriceMax = &v
 	}
-	if q.Keyword != "" {
-		return d.search(ctx, c, q.Keyword, filter)
-	}
-	items, err := pages(func(token string) ([]*pb.ProductSummary, string, error) {
-		res, err := d.public[c].ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: filter, PageSize: connectPageSize, PageToken: token}))
-		if err != nil {
-			return nil, "", err
-		}
-		return res.Msg.GetProducts(), res.Msg.GetNextPageToken(), nil
-	})
-	return summaries(items, err)
+	return d.search(ctx, c, q.Keyword, filter)
 }
 
 func (d *connectDriver) Search(ctx context.Context, c ch.Caller, keyword string) ([]Product, error) {

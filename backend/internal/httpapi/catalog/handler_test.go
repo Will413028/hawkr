@@ -43,6 +43,9 @@ type fakeModule struct {
 	collAfter    *catalog.CollectionCursor
 	collPage     catalog.ProductPage
 	collVersion  int64
+	collCount    catalog.CappedCount
+	options      catalog.FilterOptions
+	currencies   []string
 	collection   catalog.Collection
 	stores       []int64
 	uploader     []int64
@@ -85,6 +88,19 @@ func (f *fakeModule) CountPublicProducts(_ context.Context, at time.Time, fl cat
 	f.rec("CountPublicProducts")
 	f.at, f.filters, f.limits = append(f.at, at), append(f.filters, fl), append(f.limits, limit)
 	return f.count, f.err
+}
+
+func (f *fakeModule) PublicFilterOptions(_ context.Context, at time.Time, fl catalog.PublicFilter, currency string, limit int32) (catalog.FilterOptions, error) {
+	f.rec("PublicFilterOptions")
+	f.at, f.filters, f.currencies, f.limits = append(f.at, at), append(f.filters, fl), append(f.currencies, currency), append(f.limits, limit)
+	return f.options, f.err
+}
+
+func (f *fakeModule) ListCollectionProductsWithTotal(_ context.Context, at time.Time, id uuid.UUID, after *catalog.CollectionCursor, _, limit int32) (catalog.ProductPage, int64, catalog.CappedCount, error) {
+	f.rec("ListCollectionProductsWithTotal")
+	f.collID, f.collAfter = id, after
+	f.at, f.limits = append(f.at, at), append(f.limits, limit)
+	return f.collPage, f.collVersion, f.collCount, f.err
 }
 
 func (f *fakeModule) SuggestProductNames(_ context.Context, at time.Time, query string, _ int32) ([]string, error) {
@@ -447,10 +463,16 @@ func TestPublicReadsPassTheRequestClock(t *testing.T) {
 	r := newRig(t)
 	r.m.product = sampleProduct()
 	ctx := context.Background()
-	if _, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{})); err != nil {
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "山藥"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.pub.GetProductFilterOptions(ctx, connect.NewRequest(&pb.GetProductFilterOptionsRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.pub.ListCollectionProducts(ctx, connect.NewRequest(&pb.ListCollectionProductsRequest{CollectionId: uuid.UUID{1}.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.pub.GetProduct(ctx, connect.NewRequest(&pb.GetProductRequest{ProductId: uuid.UUID{1}.String()})); err != nil {
@@ -465,8 +487,8 @@ func TestPublicReadsPassTheRequestClock(t *testing.T) {
 	if _, err := r.pub.SuggestTrendingHashtags(ctx, connect.NewRequest(&pb.SuggestTrendingHashtagsRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.m.at) != 7 {
-		t.Fatalf("模組被呼叫 %d 次，預期 7", len(r.m.at))
+	if len(r.m.at) != 10 {
+		t.Fatalf("模組被呼叫 %d 次，預期 10", len(r.m.at))
 	}
 	for _, at := range r.m.at {
 		if !at.Equal(fixedNow) {
@@ -485,17 +507,17 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 		field string
 	}{
 		{"負的 page_size", func() error {
-			_, e := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{PageSize: -1}))
+			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{PageSize: -1}))
 			return e
 		}, "page_size"},
-		{"列表不接受相關度", func() error {
-			_, e := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Sort: pb.ProductSort_PRODUCT_SORT_RELEVANCE}))
+		{"瀏覽不接受相關度", func() error {
+			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Sort: pb.ProductSort_PRODUCT_SORT_RELEVANCE}))
 			return e
 		}, "sort"},
-		{"空白關鍵字", func() error {
-			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: " 　 "}))
+		{"空白關鍵字等同瀏覽，不接受相關度", func() error {
+			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: " 　 ", Sort: pb.ProductSort_PRODUCT_SORT_RELEVANCE}))
 			return e
-		}, "query"},
+		}, "sort"},
 		{"關鍵字太長", func() error {
 			q := make([]rune, int(maxSearchRunes)+1)
 			for i := range q {
@@ -504,20 +526,28 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: string(q)}))
 			return e
 		}, "query"},
+		{"選項的關鍵字太長", func() error {
+			_, e := r.pub.GetProductFilterOptions(ctx, connect.NewRequest(&pb.GetProductFilterOptionsRequest{Query: strings.Repeat("山", int(maxSearchRunes)+1)}))
+			return e
+		}, "query"},
+		{"選項的壞分類 ID", func() error {
+			_, e := r.pub.GetProductFilterOptions(ctx, connect.NewRequest(&pb.GetProductFilterOptionsRequest{Filter: &pb.ProductFilter{CategoryIds: []string{"x"}}}))
+			return e
+		}, "filter.category_ids"},
 		{"店家太多", func() error {
 			ids := make([]string, int(maxFilterStores)+1)
 			for i := range ids {
 				ids[i] = rpc.FormatID(int64(i + 1))
 			}
-			_, e := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: ids}}))
+			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: ids}}))
 			return e
 		}, "filter.store_ids"},
 		{"壞的店家 ID", func() error {
-			_, e := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"abc"}}}))
+			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"abc"}}}))
 			return e
 		}, "filter.store_ids"},
 		{"壞的分類 ID", func() error {
-			_, e := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{CategoryIds: []string{"x"}}}))
+			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{CategoryIds: []string{"x"}}}))
 			return e
 		}, "filter.category_ids"},
 		{"負的 max_results", func() error {
@@ -535,6 +565,17 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 	if len(r.m.calls) != 0 {
 		t.Fatalf("擋在入口的輸入不該碰模組：%v", r.m.calls)
 	}
+	for _, query := range []string{"", "  　 "} {
+		if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: query})); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.m.sorts[len(r.m.sorts)-1]; got != catalog.SortLatest {
+			t.Fatalf("瀏覽沒有指定排序的預設 = %q，預期 LATEST", got)
+		}
+		if got := r.m.filters[len(r.m.filters)-1].Query; got != "" {
+			t.Fatalf("空白關鍵字要當成沒有：%q", got)
+		}
+	}
 	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "  山藥 "})); err != nil {
 		t.Fatal(err)
 	}
@@ -551,7 +592,7 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	r := newRig(t)
 	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{{ID: uuid.UUID{1}, StoreID: 7, Currency: "TWD"}}, Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
 	ctx := context.Background()
-	first, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}}))
+	first, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,17 +600,25 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	if token == "" {
 		t.Fatal("有下一頁要回 token")
 	}
-	if _, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: token})); err != nil {
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: token})); err != nil {
 		t.Fatalf("同一組篩選要接得上：%v", err)
 	}
-	for name, req := range map[string]*pb.ListProductsRequest{
-		"換店家":     {Filter: &pb.ProductFilter{StoreIds: []string{"8"}}, PageToken: token},
-		"換排序":     {Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, Sort: pb.ProductSort_PRODUCT_SORT_SALES, PageToken: token},
-		"壞 token": {Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: "garbage"},
+	for name, req := range map[string]*pb.SearchProductsRequest{
+		"換店家":            {Filter: &pb.ProductFilter{StoreIds: []string{"8"}}, PageToken: token},
+		"換排序":            {Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, Sort: pb.ProductSort_PRODUCT_SORT_SALES, PageToken: token},
+		"壞 token":        {Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: "garbage"},
+		"瀏覽的 token 拿去搜尋": {Query: "山", Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: token},
 	} {
-		if _, err := r.pub.ListProducts(ctx, connect.NewRequest(req)); codeOf(err) != connect.CodeInvalidArgument {
+		if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(req)); codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：code=%v，預期 invalid_argument", name, codeOf(err))
 		}
+	}
+	searched, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "山", Filter: &pb.ProductFilter{StoreIds: []string{"7"}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: searched.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("搜尋的 token 不能拿去瀏覽：%v", err)
 	}
 	sellerFirst, err := r.app.ListMyProducts(signedIn(), connect.NewRequest(&pb.ListMyProductsRequest{}))
 	if err != nil {
@@ -668,7 +717,10 @@ func TestFieldPathsExistInTheRequests(t *testing.T) {
 			return rpc.CheckFieldPaths((&pb.ListMyProductsRequest{}).ProtoReflect().Descriptor(), sellerListPaths)
 		}},
 		{"public list", publicListPaths, func() []string {
-			return rpc.CheckFieldPaths((&pb.ListProductsRequest{}).ProtoReflect().Descriptor(), publicListPaths)
+			return rpc.CheckFieldPaths((&pb.SearchProductsRequest{}).ProtoReflect().Descriptor(), publicListPaths)
+		}},
+		{"filter options", filterOptionsPaths, func() []string {
+			return rpc.CheckFieldPaths((&pb.GetProductFilterOptionsRequest{}).ProtoReflect().Descriptor(), filterOptionsPaths)
 		}},
 	}
 	for _, c := range checks {
@@ -962,7 +1014,79 @@ func TestSearchProductsReportsACappedTotalOverTheSameFilter(t *testing.T) {
 	}
 }
 
+func TestBrowsingReportsTheTotalOnEveryPageAndNeverAggregates(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	ctx := context.Background()
+	r.m.count = catalog.CappedCount{Size: 42}
+	r.m.page = catalog.ProductPage{Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
+	first, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{PageToken: first.Msg.GetNextPageToken()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Msg.GetTotalSize() != 42 || second.Msg.GetTotalSize() != 42 {
+		t.Fatalf("總數 = %d、%d，預期每頁都是 42", first.Msg.GetTotalSize(), second.Msg.GetTotalSize())
+	}
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "山"})); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(r.m.calls, "PublicFilterOptions") || slices.Contains(r.m.calls, "ListCollectionProductsWithTotal") {
+		t.Fatalf("列表與搜尋不觸發聚合：%v", r.m.calls)
+	}
+}
+
+func TestGetProductFilterOptionsReturnsTheModuleAggregates(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	id := uuid.NewV7()
+	r.m.options = catalog.FilterOptions{Categories: []catalog.CategoryCount{{CategoryID: id, Count: 3200}}, OnSaleCount: 17, Price: &catalog.PriceRange{Min: 100, Max: 900, Currency: "TWD"}}
+	r.m.options.Total = catalog.CappedCount{Size: 1000, LowerBound: true}
+	res, err := r.pub.GetProductFilterOptions(context.Background(), connect.NewRequest(&pb.GetProductFilterOptionsRequest{Query: " 山藥 ", Filter: &pb.ProductFilter{OnSale: true}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.Msg
+	if len(m.GetCategories()) != 1 || m.GetCategories()[0].GetCategoryId() != id.String() || m.GetCategories()[0].GetProductCount() != 3200 {
+		t.Fatalf("分類 = %v", m.GetCategories())
+	}
+	if m.GetOnSaleProductCount() != 17 || m.GetTotalSize() != 1000 || !m.GetTotalSizeIsLowerBound() {
+		t.Fatalf("件數 = %d、%d、%v", m.GetOnSaleProductCount(), m.GetTotalSize(), m.GetTotalSizeIsLowerBound())
+	}
+	if m.GetMinPrice().GetUnits() != 100 || m.GetMaxPrice().GetUnits() != 900 || m.GetMinPrice().GetCurrencyCode() != "TWD" {
+		t.Fatalf("價格 = %v、%v", m.GetMinPrice(), m.GetMaxPrice())
+	}
+	if len(r.m.currencies) != 1 || r.m.currencies[0] != "TWD" {
+		t.Fatalf("價格上下限用買家幣別：%v", r.m.currencies)
+	}
+	if len(r.m.limits) != 1 || r.m.limits[0] != 1000 {
+		t.Fatalf("總數的上限 = %v", r.m.limits)
+	}
+	if len(r.m.filters) != 1 || r.m.filters[0].Query != "山藥" || !r.m.filters[0].OnSale {
+		t.Fatalf("模組收到的條件：%+v", r.m.filters)
+	}
+	if !slices.Equal(r.m.calls, []string{"PublicFilterOptions"}) {
+		t.Fatalf("模組只呼叫一次：%v", r.m.calls)
+	}
+}
+
+func TestGetProductFilterOptionsLeavesThePriceUnsetWithoutProducts(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	res, err := r.pub.GetProductFilterOptions(context.Background(), connect.NewRequest(&pb.GetProductFilterOptionsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.MinPrice != nil || res.Msg.MaxPrice != nil {
+		t.Fatalf("沒有商品時價格不設：%v %v", res.Msg.MinPrice, res.Msg.MaxPrice)
+	}
+}
+
 func (f *fakeModule) ListCollectionProducts(_ context.Context, _ time.Time, id uuid.UUID, after *catalog.CollectionCursor, _ int32) (catalog.ProductPage, int64, error) {
+	f.rec("ListCollectionProducts")
 	f.collID, f.collAfter = id, after
 	return f.collPage, f.collVersion, f.err
 }

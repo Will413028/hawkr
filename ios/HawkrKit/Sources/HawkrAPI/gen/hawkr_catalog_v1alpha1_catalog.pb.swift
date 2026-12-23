@@ -158,7 +158,7 @@ public nonisolated enum Hawkr_Catalog_V1alpha1_StockStatus: SwiftProtobuf.Enum, 
 public nonisolated enum Hawkr_Catalog_V1alpha1_ProductSort: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
 
-  /// 不指定：ListProducts 是 LATEST，SearchProducts 是 RELEVANCE。
+  /// 不指定：沒有關鍵字是 LATEST，有關鍵字是 RELEVANCE。
   case unspecified // = 0
 
   /// 最新上架（first_publish_time 遞減）。
@@ -176,7 +176,7 @@ public nonisolated enum Hawkr_Catalog_V1alpha1_ProductSort: SwiftProtobuf.Enum, 
   /// 評分高到低。
   case rating // = 5
 
-  /// 相關度（只有 SearchProducts 接受；ListProducts 收到回 invalid_argument）。
+  /// 相關度（要有關鍵字，沒有時回 invalid_argument）。
   case relevance // = 6
   case UNRECOGNIZED(Int)
 
@@ -313,60 +313,11 @@ public nonisolated struct Hawkr_Catalog_V1alpha1_ProductFilter: Sendable {
   fileprivate var _priceMax: Int64? = nil
 }
 
-public nonisolated struct Hawkr_Catalog_V1alpha1_ListProductsRequest: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var filter: Hawkr_Catalog_V1alpha1_ProductFilter {
-    get {_filter ?? Hawkr_Catalog_V1alpha1_ProductFilter()}
-    set {_filter = newValue}
-  }
-  /// Returns true if `filter` has been explicitly set.
-  public var hasFilter: Bool {self._filter != nil}
-  /// Clears the value of `filter`. Subsequent reads from it will return its default value.
-  public mutating func clearFilter() {self._filter = nil}
-
-  /// 不指定是 LATEST；不接受 RELEVANCE。
-  public var sort: Hawkr_Catalog_V1alpha1_ProductSort = .unspecified
-
-  /// 預設 20，上限 100；負數回 invalid_argument。
-  public var pageSize: Int32 = 0
-
-  /// page_token 與 filter、sort 綁定，其中任何一個與取得 token 時不同回 invalid_argument。
-  public var pageToken: String = String()
-
-  public var collectionID: String = String()
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-
-  fileprivate var _filter: Hawkr_Catalog_V1alpha1_ProductFilter? = nil
-}
-
-public nonisolated struct Hawkr_Catalog_V1alpha1_ListProductsResponse: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var products: [Hawkr_Catalog_V1alpha1_ProductSummary] = []
-
-  public var nextPageToken: String = String()
-
-  public var priceFilterCurrencyCode: String = String()
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-}
-
 public nonisolated struct Hawkr_Catalog_V1alpha1_SearchProductsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 關鍵字；去頭尾空白後不得為空。
   public var query: String = String()
 
   public var filter: Hawkr_Catalog_V1alpha1_ProductFilter {
@@ -378,13 +329,10 @@ public nonisolated struct Hawkr_Catalog_V1alpha1_SearchProductsRequest: Sendable
   /// Clears the value of `filter`. Subsequent reads from it will return its default value.
   public mutating func clearFilter() {self._filter = nil}
 
-  /// 不指定是 RELEVANCE。
   public var sort: Hawkr_Catalog_V1alpha1_ProductSort = .unspecified
 
-  /// 預設 20，上限 100。
   public var pageSize: Int32 = 0
 
-  /// page_token 與 query、filter、sort 綁定。
   public var pageToken: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -403,13 +351,121 @@ public nonisolated struct Hawkr_Catalog_V1alpha1_SearchProductsResponse: Sendabl
 
   public var nextPageToken: String = String()
 
-  /// 符合 query 與 filter 的商品數，最多計到 1000；超過時是 1000，total_size_is_lower_bound 為 true。每一頁都回。
   public var totalSize: Int32 = 0
 
-  /// total_size 只是下限（實際筆數更多）。
   public var totalSizeIsLowerBound: Bool = false
 
   public var priceFilterCurrencyCode: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var query: String = String()
+
+  public var filter: Hawkr_Catalog_V1alpha1_ProductFilter {
+    get {_filter ?? Hawkr_Catalog_V1alpha1_ProductFilter()}
+    set {_filter = newValue}
+  }
+  /// Returns true if `filter` has been explicitly set.
+  public var hasFilter: Bool {self._filter != nil}
+  /// Clears the value of `filter`. Subsequent reads from it will return its default value.
+  public mutating func clearFilter() {self._filter = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _filter: Hawkr_Catalog_V1alpha1_ProductFilter? = nil
+}
+
+public nonisolated struct Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var categories: [Hawkr_Catalog_V1alpha1_CategoryFilterOption] = []
+
+  public var onSaleProductCount: Int32 = 0
+
+  public var minPrice: Google_Type_Money {
+    get {_minPrice ?? Google_Type_Money()}
+    set {_minPrice = newValue}
+  }
+  /// Returns true if `minPrice` has been explicitly set.
+  public var hasMinPrice: Bool {self._minPrice != nil}
+  /// Clears the value of `minPrice`. Subsequent reads from it will return its default value.
+  public mutating func clearMinPrice() {self._minPrice = nil}
+
+  public var maxPrice: Google_Type_Money {
+    get {_maxPrice ?? Google_Type_Money()}
+    set {_maxPrice = newValue}
+  }
+  /// Returns true if `maxPrice` has been explicitly set.
+  public var hasMaxPrice: Bool {self._maxPrice != nil}
+  /// Clears the value of `maxPrice`. Subsequent reads from it will return its default value.
+  public mutating func clearMaxPrice() {self._maxPrice = nil}
+
+  public var totalSize: Int32 = 0
+
+  public var totalSizeIsLowerBound: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _minPrice: Google_Type_Money? = nil
+  fileprivate var _maxPrice: Google_Type_Money? = nil
+}
+
+public nonisolated struct Hawkr_Catalog_V1alpha1_CategoryFilterOption: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var categoryID: String = String()
+
+  public var productCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var collectionID: String = String()
+
+  public var pageSize: Int32 = 0
+
+  public var pageToken: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var products: [Hawkr_Catalog_V1alpha1_ProductSummary] = []
+
+  public var nextPageToken: String = String()
+
+  public var totalSize: Int32 = 0
+
+  public var totalSizeIsLowerBound: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2089,100 +2145,6 @@ nonisolated extension Hawkr_Catalog_V1alpha1_ProductFilter: SwiftProtobuf.Messag
   }
 }
 
-nonisolated extension Hawkr_Catalog_V1alpha1_ListProductsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".ListProductsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}filter\0\u{1}sort\0\u{3}page_size\0\u{3}page_token\0\u{3}collection_id\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._filter) }()
-      case 2: try { try decoder.decodeSingularEnumField(value: &self.sort) }()
-      case 3: try { try decoder.decodeSingularInt32Field(value: &self.pageSize) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.pageToken) }()
-      case 5: try { try decoder.decodeSingularStringField(value: &self.collectionID) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._filter {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    } }()
-    if self.sort != .unspecified {
-      try visitor.visitSingularEnumField(value: self.sort, fieldNumber: 2)
-    }
-    if self.pageSize != 0 {
-      try visitor.visitSingularInt32Field(value: self.pageSize, fieldNumber: 3)
-    }
-    if !self.pageToken.isEmpty {
-      try visitor.visitSingularStringField(value: self.pageToken, fieldNumber: 4)
-    }
-    if !self.collectionID.isEmpty {
-      try visitor.visitSingularStringField(value: self.collectionID, fieldNumber: 5)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Catalog_V1alpha1_ListProductsRequest, rhs: Hawkr_Catalog_V1alpha1_ListProductsRequest) -> Bool {
-    if lhs._filter != rhs._filter {return false}
-    if lhs.sort != rhs.sort {return false}
-    if lhs.pageSize != rhs.pageSize {return false}
-    if lhs.pageToken != rhs.pageToken {return false}
-    if lhs.collectionID != rhs.collectionID {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Hawkr_Catalog_V1alpha1_ListProductsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".ListProductsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}products\0\u{3}next_page_token\0\u{3}price_filter_currency_code\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.products) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
-      case 3: try { try decoder.decodeSingularStringField(value: &self.priceFilterCurrencyCode) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.products.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.products, fieldNumber: 1)
-    }
-    if !self.nextPageToken.isEmpty {
-      try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
-    }
-    if !self.priceFilterCurrencyCode.isEmpty {
-      try visitor.visitSingularStringField(value: self.priceFilterCurrencyCode, fieldNumber: 3)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Catalog_V1alpha1_ListProductsResponse, rhs: Hawkr_Catalog_V1alpha1_ListProductsResponse) -> Bool {
-    if lhs.products != rhs.products {return false}
-    if lhs.nextPageToken != rhs.nextPageToken {return false}
-    if lhs.priceFilterCurrencyCode != rhs.priceFilterCurrencyCode {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
 nonisolated extension Hawkr_Catalog_V1alpha1_SearchProductsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SearchProductsRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}query\0\u{1}filter\0\u{1}sort\0\u{3}page_size\0\u{3}page_token\0")
@@ -2282,6 +2244,224 @@ nonisolated extension Hawkr_Catalog_V1alpha1_SearchProductsResponse: SwiftProtob
     if lhs.totalSize != rhs.totalSize {return false}
     if lhs.totalSizeIsLowerBound != rhs.totalSizeIsLowerBound {return false}
     if lhs.priceFilterCurrencyCode != rhs.priceFilterCurrencyCode {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetProductFilterOptionsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}query\0\u{1}filter\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.query) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._filter) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.query.isEmpty {
+      try visitor.visitSingularStringField(value: self.query, fieldNumber: 1)
+    }
+    try { if let v = self._filter {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest, rhs: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest) -> Bool {
+    if lhs.query != rhs.query {return false}
+    if lhs._filter != rhs._filter {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetProductFilterOptionsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}categories\0\u{3}on_sale_product_count\0\u{3}min_price\0\u{3}max_price\0\u{3}total_size\0\u{3}total_size_is_lower_bound\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.categories) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.onSaleProductCount) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._minPrice) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._maxPrice) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.totalSize) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.totalSizeIsLowerBound) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.categories.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.categories, fieldNumber: 1)
+    }
+    if self.onSaleProductCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.onSaleProductCount, fieldNumber: 2)
+    }
+    try { if let v = self._minPrice {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._maxPrice {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    if self.totalSize != 0 {
+      try visitor.visitSingularInt32Field(value: self.totalSize, fieldNumber: 5)
+    }
+    if self.totalSizeIsLowerBound != false {
+      try visitor.visitSingularBoolField(value: self.totalSizeIsLowerBound, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse, rhs: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse) -> Bool {
+    if lhs.categories != rhs.categories {return false}
+    if lhs.onSaleProductCount != rhs.onSaleProductCount {return false}
+    if lhs._minPrice != rhs._minPrice {return false}
+    if lhs._maxPrice != rhs._maxPrice {return false}
+    if lhs.totalSize != rhs.totalSize {return false}
+    if lhs.totalSizeIsLowerBound != rhs.totalSizeIsLowerBound {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Catalog_V1alpha1_CategoryFilterOption: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CategoryFilterOption"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}category_id\0\u{3}product_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.categoryID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.productCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.categoryID.isEmpty {
+      try visitor.visitSingularStringField(value: self.categoryID, fieldNumber: 1)
+    }
+    if self.productCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.productCount, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Catalog_V1alpha1_CategoryFilterOption, rhs: Hawkr_Catalog_V1alpha1_CategoryFilterOption) -> Bool {
+    if lhs.categoryID != rhs.categoryID {return false}
+    if lhs.productCount != rhs.productCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListCollectionProductsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}collection_id\0\u{3}page_size\0\u{3}page_token\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.collectionID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.pageSize) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.pageToken) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.collectionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.collectionID, fieldNumber: 1)
+    }
+    if self.pageSize != 0 {
+      try visitor.visitSingularInt32Field(value: self.pageSize, fieldNumber: 2)
+    }
+    if !self.pageToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.pageToken, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest, rhs: Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest) -> Bool {
+    if lhs.collectionID != rhs.collectionID {return false}
+    if lhs.pageSize != rhs.pageSize {return false}
+    if lhs.pageToken != rhs.pageToken {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListCollectionProductsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}products\0\u{3}next_page_token\0\u{3}total_size\0\u{3}total_size_is_lower_bound\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.products) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.totalSize) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.totalSizeIsLowerBound) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.products.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.products, fieldNumber: 1)
+    }
+    if !self.nextPageToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
+    }
+    if self.totalSize != 0 {
+      try visitor.visitSingularInt32Field(value: self.totalSize, fieldNumber: 3)
+    }
+    if self.totalSizeIsLowerBound != false {
+      try visitor.visitSingularBoolField(value: self.totalSizeIsLowerBound, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse, rhs: Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse) -> Bool {
+    if lhs.products != rhs.products {return false}
+    if lhs.nextPageToken != rhs.nextPageToken {return false}
+    if lhs.totalSize != rhs.totalSize {return false}
+    if lhs.totalSizeIsLowerBound != rhs.totalSizeIsLowerBound {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

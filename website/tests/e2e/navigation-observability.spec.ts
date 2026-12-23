@@ -1,12 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
-import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
+import {
+	catalogProducts,
+	postSearchProducts,
+} from "./helpers/catalog-fixtures";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
 async function publicCatalogHasProducts(
 	request: import("@playwright/test").APIRequestContext,
 ): Promise<boolean> {
-	const response = await postListProducts(request, 1);
+	const response = await postSearchProducts(request, 1);
 	expect(response.status()).toBeLessThan(500);
 	if (!response.ok()) return false;
 	return catalogProducts(await response.json()).length > 0;

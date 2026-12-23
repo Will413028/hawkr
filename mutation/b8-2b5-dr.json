@@ -112,10 +112,10 @@
    "id": "list-products-drops-the-price-filter-currency",
    "stack": "website",
    "file": "website/lib/catalog/public.ts",
-   "old": "nextPageToken: res.nextPageToken,\n\t\tpriceFilterCurrencyCode: res.priceFilterCurrencyCode,\n\t};\n}\n\nexport async function searchProducts",
-   "new": "nextPageToken: res.nextPageToken,\n\t};\n}\n\nexport async function searchProducts",
+   "old": "\t\tpriceFilterCurrencyCode: res.priceFilterCurrencyCode,\n",
+   "new": "",
    "test": "lib/catalog/public.unit.test.ts returns the currency the server used for the price filter",
-   "why": "listProducts 的回傳沒帶 price_filter_currency_code；變紅的行是 expect((await listProducts({})).priceFilterCurrencyCode).toBe(\"TWD\")。"
+   "why": "searchProducts 的回傳沒帶 price_filter_currency_code；變紅的行是 expect((await searchProducts({})).priceFilterCurrencyCode).toBe(\"USD\")。"
   },
   {
    "id": "shipping-basis-hides-a-non-taiwan-default-address",

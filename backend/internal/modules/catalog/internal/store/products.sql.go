@@ -770,6 +770,100 @@ func (q *Queries) ListProductImages(ctx context.Context, productID uuid.UUID) ([
 	return items, nil
 }
 
+const listPublicFilterOptionRows = `-- name: ListPublicFilterOptionRows :many
+WITH matched AS MATERIALIZED (
+    SELECT p.category_id, p.min_price, p.max_price, p.currency,
+           (cardinality($3::uuid[]) = 0
+               OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY($3::uuid[]) OR c.parent_id = ANY($3::uuid[]))) AS category_ok,
+           (($4::bigint IS NULL OR p.max_price >= $4::bigint)
+               AND ($5::bigint IS NULL OR p.min_price <= $5::bigint)
+               AND ($6::text IS NULL OR p.currency = $6::text)) AS price_ok,
+           (d.product_id IS NOT NULL)::boolean AS discounted
+    FROM catalog.products AS p
+    LEFT JOIN (SELECT o.product_id FROM catalog.product_skus o WHERE o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL GROUP BY o.product_id) AS d ON d.product_id = p.id
+    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($7::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+      AND (cardinality($8::text[]) = 0
+           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($8::text[]))
+              >= CASE WHEN $9::boolean THEN cardinality($8::text[]) ELSE 1 END)
+      AND (cardinality($10::bigint[]) = 0 OR p.store_id = ANY($10::bigint[]))
+      AND ($11::text = '' OR p.searchable_text ILIKE $11::text)
+)
+SELECT m.category_id,
+       (count(*) FILTER (WHERE m.price_ok AND (NOT $1::boolean OR m.discounted)))::integer AS category_count,
+       (count(*) FILTER (WHERE m.category_ok AND m.price_ok AND m.discounted))::integer AS on_sale_count,
+       (count(*) FILTER (WHERE m.category_ok AND m.price_ok AND (NOT $1::boolean OR m.discounted)))::integer AS total_count,
+       (count(*) FILTER (WHERE m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)))::integer AS price_count,
+       COALESCE(min(m.min_price) FILTER (WHERE m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)), 0)::bigint AS min_price,
+       COALESCE(max(m.max_price) FILTER (WHERE m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)), 0)::bigint AS max_price
+FROM matched AS m
+GROUP BY m.category_id
+ORDER BY m.category_id
+`
+
+type ListPublicFilterOptionRowsParams struct {
+	OnSale        bool
+	BuyerCurrency string
+	CategoryIds   []uuid.UUID
+	PriceMin      *int64
+	PriceMax      *int64
+	PriceCurrency *string
+	At            time.Time
+	Hashtags      []string
+	HashtagAll    bool
+	StoreIds      []int64
+	QueryPattern  string
+}
+
+type ListPublicFilterOptionRowsRow struct {
+	CategoryID    uuid.UUID
+	CategoryCount int32
+	OnSaleCount   int32
+	TotalCount    int32
+	PriceCount    int32
+	MinPrice      int64
+	MaxPrice      int64
+}
+
+func (q *Queries) ListPublicFilterOptionRows(ctx context.Context, arg ListPublicFilterOptionRowsParams) ([]ListPublicFilterOptionRowsRow, error) {
+	rows, err := q.db.Query(ctx, listPublicFilterOptionRows,
+		arg.OnSale,
+		arg.BuyerCurrency,
+		arg.CategoryIds,
+		arg.PriceMin,
+		arg.PriceMax,
+		arg.PriceCurrency,
+		arg.At,
+		arg.Hashtags,
+		arg.HashtagAll,
+		arg.StoreIds,
+		arg.QueryPattern,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPublicFilterOptionRowsRow{}
+	for rows.Next() {
+		var i ListPublicFilterOptionRowsRow
+		if err := rows.Scan(
+			&i.CategoryID,
+			&i.CategoryCount,
+			&i.OnSaleCount,
+			&i.TotalCount,
+			&i.PriceCount,
+			&i.MinPrice,
+			&i.MaxPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublicProductsLatest = `-- name: ListPublicProductsLatest :many
 SELECT p.id, p.store_id, p.category_id, p.title, p.status, p.first_published_at, p.min_price, p.max_price, p.currency, p.sales_count, p.favorite_count, p.rating_average, p.review_count, p.low_stock_threshold, p.content_version, p.created_at,
        COALESCE((SELECT i.object_key FROM catalog.product_images i WHERE i.product_id = p.id AND i.kind = 'GALLERY' ORDER BY i.position LIMIT 1), '')::text AS cover_key,

@@ -4,8 +4,8 @@ import { cacheLife, cacheTag } from "next/cache";
 import {
 	getProduct,
 	listCategories,
-	listProducts,
 	ProductSort,
+	searchProducts,
 	trendingHashtags,
 } from "@/lib/catalog/public";
 import { getEnv } from "@/lib/config/env";
@@ -256,14 +256,14 @@ async function readHotProducts(limit: number, locale: AppLocale) {
 		"hot-products",
 		async () =>
 			(
-				await listProducts(
+				await searchProducts(
 					{ sort: ProductSort.SALES, pageSize: limit },
 					{ locale, signal: upstreamSignal() },
 				)
 			).items,
 		{
 			key: ["hot-products", String(limit), locale],
-			endpoint: "CatalogPublicService/ListProducts",
+			endpoint: "CatalogPublicService/SearchProducts",
 		},
 	);
 }
@@ -278,10 +278,10 @@ async function readMarketFirstPage(pageSize: number, locale: AppLocale) {
 	applyCacheTier("COMMERCE_LIVE");
 	return fillFetch(
 		"market-first-page",
-		() => listProducts({ pageSize }, { locale, signal: upstreamSignal() }),
+		() => searchProducts({ pageSize }, { locale, signal: upstreamSignal() }),
 		{
 			key: ["market-first-page", String(pageSize), locale],
-			endpoint: "CatalogPublicService/ListProducts",
+			endpoint: "CatalogPublicService/SearchProducts",
 		},
 	);
 }
@@ -497,13 +497,13 @@ async function readStoreProducts(
 	return fillFetch(
 		"store-products",
 		() =>
-			listProducts(
+			searchProducts(
 				{ filter: { storeIds: [storeId] }, pageSize },
 				{ locale, signal: upstreamSignal() },
 			),
 		{
 			key: ["store-products", storeId, String(pageSize), locale],
-			endpoint: "CatalogPublicService/ListProducts",
+			endpoint: "CatalogPublicService/SearchProducts",
 		},
 	);
 }

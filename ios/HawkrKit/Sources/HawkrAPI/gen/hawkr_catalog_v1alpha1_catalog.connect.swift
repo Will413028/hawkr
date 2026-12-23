@@ -15,14 +15,14 @@ import SwiftProtobuf
 /// 公開訊息不帶賣家的狀態 enum，只帶 availability。
 public protocol Hawkr_Catalog_V1alpha1_CatalogPublicServiceClientInterface: Sendable {
 
-    /// ListProducts 是買家瀏覽的商品列表（分類頁、市集、店家的商品頁）；不帶關鍵字，關鍵字搜尋用 SearchProducts。filter 的欄位全部選填，之間是 AND。
-    /// 要看收藏的商品用 BuyerAppService.ListFavorites，追蹤的店家的商品用 BuyerAppService.ListFollowedStoreProducts。
-    @available(iOS 13, *)
-    func `listProducts`(request: Hawkr_Catalog_V1alpha1_ListProductsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_ListProductsResponse>
-
-    /// SearchProducts 依關鍵字找商品（標題、描述文字、標籤、分類名稱與選項的 searchable_text，pg_trgm），預設依相關度排序。
     @available(iOS 13, *)
     func `searchProducts`(request: Hawkr_Catalog_V1alpha1_SearchProductsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_SearchProductsResponse>
+
+    @available(iOS 13, *)
+    func `getProductFilterOptions`(request: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse>
+
+    @available(iOS 13, *)
+    func `listCollectionProducts`(request: Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse>
 
     /// SuggestProductNames 是搜尋框輸入時的建議：商品名稱符合的前幾筆，不分頁，最多 20 筆。
     @available(iOS 13, *)
@@ -56,13 +56,18 @@ public final class Hawkr_Catalog_V1alpha1_CatalogPublicServiceClient: Hawkr_Cata
     }
 
     @available(iOS 13, *)
-    public func `listProducts`(request: Hawkr_Catalog_V1alpha1_ListProductsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_ListProductsResponse> {
-        return await self.client.unary(path: "/hawkr.catalog.v1alpha1.CatalogPublicService/ListProducts", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    public func `searchProducts`(request: Hawkr_Catalog_V1alpha1_SearchProductsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_SearchProductsResponse> {
+        return await self.client.unary(path: "/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
 
     @available(iOS 13, *)
-    public func `searchProducts`(request: Hawkr_Catalog_V1alpha1_SearchProductsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_SearchProductsResponse> {
-        return await self.client.unary(path: "/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    public func `getProductFilterOptions`(request: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse> {
+        return await self.client.unary(path: "/hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `listCollectionProducts`(request: Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse> {
+        return await self.client.unary(path: "/hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
 
     @available(iOS 13, *)
@@ -92,8 +97,9 @@ public final class Hawkr_Catalog_V1alpha1_CatalogPublicServiceClient: Hawkr_Cata
 
     public enum Metadata {
         public enum Methods {
-            public static let listProducts = Connect.MethodSpec(name: "ListProducts", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)
             public static let searchProducts = Connect.MethodSpec(name: "SearchProducts", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)
+            public static let getProductFilterOptions = Connect.MethodSpec(name: "GetProductFilterOptions", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)
+            public static let listCollectionProducts = Connect.MethodSpec(name: "ListCollectionProducts", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)
             public static let suggestProductNames = Connect.MethodSpec(name: "SuggestProductNames", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)
             public static let getProduct = Connect.MethodSpec(name: "GetProduct", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)
             public static let listCategories = Connect.MethodSpec(name: "ListCategories", service: "hawkr.catalog.v1alpha1.CatalogPublicService", type: .unary)

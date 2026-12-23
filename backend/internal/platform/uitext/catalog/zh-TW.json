@@ -270,7 +270,7 @@
     },
     "catalog.ProductSort.PRODUCT_SORT_RELEVANCE": {
       "message": "推薦",
-      "description": "相關度（只有 SearchProducts 接受；ListProducts 收到回 invalid_argument）。"
+      "description": "相關度（要有關鍵字，沒有時回 invalid_argument）。"
     },
     "catalog.ProductSort.PRODUCT_SORT_SALES": {
       "message": "銷量最高",

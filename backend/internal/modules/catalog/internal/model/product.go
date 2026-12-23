@@ -306,6 +306,24 @@ type CappedCount struct {
 	LowerBound bool
 }
 
+type CategoryCount struct {
+	CategoryID uuid.UUID
+	Count      int32
+}
+
+type PriceRange struct {
+	Min      int64
+	Max      int64
+	Currency string
+}
+
+type FilterOptions struct {
+	Categories  []CategoryCount
+	OnSaleCount int32
+	Price       *PriceRange
+	Total       CappedCount
+}
+
 type HashtagCount struct {
 	Name         string
 	Display      string

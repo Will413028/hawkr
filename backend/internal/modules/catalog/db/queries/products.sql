@@ -386,6 +386,35 @@ FROM (
     LIMIT sqlc.arg(count_limit)
 ) t;
 
+-- name: ListPublicFilterOptionRows :many
+WITH matched AS MATERIALIZED (
+    SELECT p.category_id, p.min_price, p.max_price, p.currency,
+           (cardinality(sqlc.arg(category_ids)::uuid[]) = 0
+               OR p.category_id IN (SELECT c.id FROM catalog.categories c WHERE c.id = ANY(sqlc.arg(category_ids)::uuid[]) OR c.parent_id = ANY(sqlc.arg(category_ids)::uuid[]))) AS category_ok,
+           ((sqlc.narg(price_min)::bigint IS NULL OR p.max_price >= sqlc.narg(price_min)::bigint)
+               AND (sqlc.narg(price_max)::bigint IS NULL OR p.min_price <= sqlc.narg(price_max)::bigint)
+               AND (sqlc.narg(price_currency)::text IS NULL OR p.currency = sqlc.narg(price_currency)::text)) AS price_ok,
+           (d.product_id IS NOT NULL)::boolean AS discounted
+    FROM catalog.products AS p
+    LEFT JOIN (SELECT o.product_id FROM catalog.product_skus o WHERE o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL GROUP BY o.product_id) AS d ON d.product_id = p.id
+    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+      AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
+           OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
+              >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
+      AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+      AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
+)
+SELECT m.category_id,
+       (count(*) FILTER (WHERE m.price_ok AND (NOT sqlc.arg(on_sale)::boolean OR m.discounted)))::integer AS category_count,
+       (count(*) FILTER (WHERE m.category_ok AND m.price_ok AND m.discounted))::integer AS on_sale_count,
+       (count(*) FILTER (WHERE m.category_ok AND m.price_ok AND (NOT sqlc.arg(on_sale)::boolean OR m.discounted)))::integer AS total_count,
+       (count(*) FILTER (WHERE m.category_ok AND m.currency = sqlc.arg(buyer_currency)::text AND (NOT sqlc.arg(on_sale)::boolean OR m.discounted)))::integer AS price_count,
+       COALESCE(min(m.min_price) FILTER (WHERE m.category_ok AND m.currency = sqlc.arg(buyer_currency)::text AND (NOT sqlc.arg(on_sale)::boolean OR m.discounted)), 0)::bigint AS min_price,
+       COALESCE(max(m.max_price) FILTER (WHERE m.category_ok AND m.currency = sqlc.arg(buyer_currency)::text AND (NOT sqlc.arg(on_sale)::boolean OR m.discounted)), 0)::bigint AS max_price
+FROM matched AS m
+GROUP BY m.category_id
+ORDER BY m.category_id;
+
 -- name: ListPublicProductsRelevance :many
 SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.currency, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (

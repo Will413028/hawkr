@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import StorefrontProductGrid from "@/features/sellers/storefront/StorefrontProductGrid";
-import { listProducts, type ProductCardPage } from "@/lib/catalog/public";
+import { type ProductCardPage, searchProducts } from "@/lib/catalog/public";
 import { useLoadMoreList } from "@/lib/hooks/useLoadMoreList";
 import { productCardToItem } from "@/lib/market/productItem";
 
@@ -24,7 +24,7 @@ export default function SellerProductsClient({
 	const t = useTranslations("seller.storefront");
 	const fetchPage = React.useCallback(
 		(pageToken: string, signal: AbortSignal) =>
-			listProducts(
+			searchProducts(
 				{ filter: { storeIds: [sellerId] }, pageSize: PAGE_SIZE, pageToken },
 				{ signal },
 			),

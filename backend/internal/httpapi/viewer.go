@@ -31,8 +31,9 @@ var publicViewerDependent = map[string]bool{
 	"/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners": false,
 	"/hawkr.content.v1alpha1.ContentPublicService/CheckAppVersion": false,
 
-	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListProducts":            false,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts":          false,
+	"/hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions": false,
+	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts":  false,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/SuggestProductNames":     false,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/GetProduct":              false,
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories":          false,

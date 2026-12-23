@@ -316,7 +316,7 @@ func TestNonExposableStoreProductsAreInvisibleToThePublic(t *testing.T) {
 	shown := e.w.Active(shownStore, shownAcct, e.w.Input("正常店的蘋果", 3))
 
 	visible := func() (list, search []string, getErr error) {
-		l, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{}))
+		l, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -340,7 +340,14 @@ func TestNonExposableStoreProductsAreInvisibleToThePublic(t *testing.T) {
 	if !contains(list, shown.ID) || !contains(search, shown.ID) {
 		t.Fatalf("另一家可曝光的店的商品不該消失：list=%v search=%v", list, search)
 	}
-	byStore, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(hiddenStore, 10)}}}))
+	options, err := e.public.GetProductFilterOptions(ctx, connect.NewRequest(&pb.GetProductFilterOptionsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if categories := options.Msg.GetCategories(); options.Msg.GetTotalSize() != 1 || len(categories) != 1 || categories[0].GetProductCount() != 1 {
+		t.Fatalf("不可曝光的店的商品計入了選項：total=%d categories=%v", options.Msg.GetTotalSize(), categories)
+	}
+	byStore, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(hiddenStore, 10)}}}))
 	if err != nil || len(byStore.Msg.GetProducts()) != 0 {
 		t.Fatalf("指定不可曝光的店 = %v, %v", byStore, err)
 	}
@@ -376,7 +383,7 @@ func TestArchivedProductPageIsReadableButNotPurchasable(t *testing.T) {
 	if got.GetTitle() != "香蕉" || got.GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED || got.GetSkus()[0].GetAvailability() != pb.ProductAvailability_PRODUCT_AVAILABILITY_DISCONTINUED || got.GetSkus()[0].GetStockQty() != 4 {
 		t.Fatalf("ARCHIVED 的商品頁 = %v", got)
 	}
-	l, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{}))
+	l, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{}))
 	if err != nil || contains(listedIDs(l.Msg.GetProducts()), p.ID) {
 		t.Fatalf("下架的商品不該在列表：%v %v", l, err)
 	}
@@ -405,7 +412,7 @@ func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 	seen := map[string]bool{}
 	token := ""
 	for range 10 {
-		r, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{PageSize: 2, PageToken: token}))
+		r, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{PageSize: 2, PageToken: token}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -555,7 +562,7 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 	}
 	many := e.w.Active(store, acct, multi)
 	plain := e.w.Active(store, acct, e.w.Input("無劃線", 3))
-	r, err := e.public.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(store, 10)}}}))
+	r, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(store, 10)}}}))
 	if err != nil {
 		t.Fatal(err)
 	}

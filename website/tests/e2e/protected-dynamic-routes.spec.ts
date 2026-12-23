@@ -223,7 +223,7 @@ function chatSetup(
 		await mockChatConversations(page, side, [
 			{ id: "conv-route-1", peerId: targetId, peerName: targetNickname },
 		]);
-		await page.route(catalogPublicMethod("ListProducts"), (route) =>
+		await page.route(catalogPublicMethod("SearchProducts"), (route) =>
 			fulfillConnect(route, { products: [], nextPageToken: "" }),
 		);
 	};

@@ -7,9 +7,9 @@
 | 畫面 | RPC | 登入 |
 |---|---|---|
 | 首頁 | `DiscoveryPublicService.ListHomeBlocks`、`SuggestRecommendedSellers`、`ContentPublicService.ListLiveBanners` | 否 |
-| 分類與列表 | `CatalogPublicService.ListCategories`、`ListProducts` | 否 |
+| 分類與列表 | `CatalogPublicService.ListCategories`、`SearchProducts`（不帶關鍵字）、`GetProductFilterOptions`、`ListCollectionProducts` | 否 |
 | 搜尋 | `CatalogPublicService.SuggestProductNames`、`SuggestTrendingHashtags`、`SearchProducts` | 否 |
-| 店家頁 | `SellerPublicService.GetStore`、`CatalogPublicService.ListProducts`、`SearchProducts`（`store_ids`） | 否 |
+| 店家頁 | `SellerPublicService.GetStore`、`CatalogPublicService.SearchProducts`（`store_ids`） | 否 |
 | 評價列表 | `ReviewPublicService.ListProductReviews`、`GetProductReviewStats` | 否 |
 | 檢舉評價 | `SubmitReport`（`api/hawkr/moderation/v1alpha1/`） | Bearer |
 | 商品頁 | `CatalogPublicService.GetProduct`、`ReviewPublicService.GetProductReviewStats`、`ListProductReviews`、`SellerPublicService.RecordProductView` | 否 |

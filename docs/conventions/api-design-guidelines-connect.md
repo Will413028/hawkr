@@ -80,7 +80,7 @@
 - 請求：`int32 page_size`、`string page_token`；回應：`string next_page_token`，空字串表示最後一頁。
 - `page_size` 為 0 時用預設值；超過上限時以上限計；負數回 `INVALID_ARGUMENT`。預設值與上限寫在模組規格（`backend/docs/modules/`）。
 - `page_token` 是不透明的字串：內容是上一頁最後一筆的排序鍵（keyset，不是 offset，翻頁途中有新增或刪除也不會重複或漏掉）與請求其他參數的指紋。其他參數與取得 token 時不同，或 token 無法解讀，回 `INVALID_ARGUMENT`。
-- 需要總數時才加 `int32 total_size`；目前沒有畫面需要。
+- 需要總數時才加 `int32 total_size`。總數有上限時另加 `bool total_size_is_lower_bound`，上限寫在模組規格（例如 catalog 的商品列表、搜尋與集合最多 1000）。
 
 ## 七、修改與並發
 

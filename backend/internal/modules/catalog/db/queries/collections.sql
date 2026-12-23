@@ -60,3 +60,14 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (sqlc.narg(after_key)::bigint IS NULL OR ci.position > sqlc.narg(after_key)::bigint)
 ORDER BY ci.position
 LIMIT sqlc.arg(row_limit);
+
+-- name: CountPublicCollectionProducts :one
+SELECT count(*)::integer
+FROM (
+    SELECT 1
+    FROM catalog.product_collection_items AS ci
+    JOIN catalog.products AS p ON p.id = ci.product_id
+    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e) AND NOT EXISTS (SELECT 1 FROM seller.pub_content_takedowns() t WHERE t.content_kind = 'PRODUCT' AND t.content_id = p.id) AND NOT EXISTS (SELECT 1 FROM seller.pub_open_match_reviews() r WHERE r.content_kind = 'PRODUCT' AND r.content_id = p.id)
+      AND ci.collection_id = sqlc.arg(collection_id)
+    LIMIT sqlc.arg(count_limit)
+) t;

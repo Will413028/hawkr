@@ -3,7 +3,7 @@ import {
 	HomeBlockKind,
 } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
 import {
-	listProducts,
+	listCollectionProducts,
 	ProductAvailability,
 	type ProductCard,
 	toProductCard,
@@ -193,7 +193,7 @@ export function buildHomeBlocks(
 export async function loadNextCollectionPage(
 	block: Pick<HomeCollectionBlock, "collectionId" | "nextPageToken">,
 	locale: AppLocale,
-	list: typeof listProducts = listProducts,
+	list: typeof listCollectionProducts = listCollectionProducts,
 	signal?: AbortSignal,
 ): Promise<{ products: MarketProductItem[]; nextPageToken: string }> {
 	const page = await list(

@@ -6,8 +6,8 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
-const listProducts = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/catalog/public", () => ({ listProducts }));
+const searchProducts = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/catalog/public", () => ({ searchProducts }));
 vi.mock("@/features/sellers/storefront/StorefrontProductGrid", () => ({
 	default: (props: { items: { name: string }[]; footer: React.ReactNode }) =>
 		React.createElement(
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe("SellerProductsClient", () => {
 	it("loads the next segment of this store with the server's token", async () => {
-		listProducts.mockResolvedValueOnce({
+		searchProducts.mockResolvedValueOnce({
 			items: [card("2")],
 			nextPageToken: "",
 		});
@@ -59,7 +59,7 @@ describe("SellerProductsClient", () => {
 		fireEvent.click(screen.getByRole("button", { name: "載入更多" }));
 		expect(await screen.findByText("商品2")).toBeTruthy();
 		expect(screen.getByText("商品1")).toBeTruthy();
-		expect(listProducts).toHaveBeenCalledWith(
+		expect(searchProducts).toHaveBeenCalledWith(
 			{ filter: { storeIds: ["1001"] }, pageSize: 12, pageToken: "t2" },
 			expect.anything(),
 		);
@@ -81,7 +81,7 @@ describe("SellerProductsClient", () => {
 
 	it("offers a way back to the first segment after restoring from the URL", async () => {
 		window.history.replaceState(null, "", "/sellers/1001?after=t3");
-		listProducts.mockResolvedValueOnce({
+		searchProducts.mockResolvedValueOnce({
 			items: [card("9")],
 			nextPageToken: "",
 		});

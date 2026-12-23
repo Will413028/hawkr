@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
+import {
+	catalogProducts,
+	postSearchProducts,
+} from "./helpers/catalog-fixtures";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import { isGetSessionUrl } from "./helpers/mock-gateway";
 import { installProviderMocks } from "./helpers/mock-gsi";
@@ -597,7 +600,7 @@ async function firstProductId(
 	let lastFailure = "request was not attempted";
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const res = await postListProducts(request, 1, LOCAL_ORIGIN);
+			const res = await postSearchProducts(request, 1, LOCAL_ORIGIN);
 			if (res.status() >= 500) {
 				lastFailure = `${res.status()} products fixture`;
 				continue;

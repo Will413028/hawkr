@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 	"uuid"
@@ -465,10 +466,64 @@ func (s *Service) CountPublic(ctx context.Context, at time.Time, f model.PublicF
 	if err != nil {
 		return model.CappedCount{}, err
 	}
+	return capped(n, limit), nil
+}
+
+func capped(n, limit int32) model.CappedCount {
 	if n > limit {
-		return model.CappedCount{Size: limit, LowerBound: true}, nil
+		return model.CappedCount{Size: limit, LowerBound: true}
 	}
-	return model.CappedCount{Size: n}, nil
+	return model.CappedCount{Size: n}
+}
+
+func (s *Service) CountPublicManual(ctx context.Context, at time.Time, collectionID uuid.UUID, limit int32) (model.CappedCount, error) {
+	if limit <= 0 {
+		return model.CappedCount{}, model.Invalid("Limit", model.ReasonInvalid)
+	}
+	n, err := s.q(ctx).CountPublicCollectionProducts(ctx, store.CountPublicCollectionProductsParams{At: at, CollectionID: collectionID, CountLimit: limit + 1})
+	if err != nil {
+		return model.CappedCount{}, err
+	}
+	return capped(n, limit), nil
+}
+
+func (s *Service) PublicFilterOptions(ctx context.Context, at time.Time, f model.PublicFilter, buyerCurrency string, totalLimit int32) (model.FilterOptions, error) {
+	if totalLimit <= 0 {
+		return model.FilterOptions{}, model.Invalid("Limit", model.ReasonInvalid)
+	}
+	if err := checkPriceFilter(f); err != nil {
+		return model.FilterOptions{}, err
+	}
+	names, err := filterHashtags(f.Hashtags)
+	if err != nil {
+		return model.FilterOptions{}, err
+	}
+	rows, err := s.q(ctx).ListPublicFilterOptionRows(ctx, store.ListPublicFilterOptionRowsParams{
+		At: at, CategoryIds: nonNil(f.CategoryIDs), PriceMin: f.PriceMin, PriceMax: f.PriceMax, PriceCurrency: priceCurrency(f),
+		Hashtags: nonNil(names), HashtagAll: f.HashtagAll, StoreIds: nonNil(f.StoreIDs), OnSale: f.OnSale, QueryPattern: likePattern(f.Query),
+		BuyerCurrency: buyerCurrency,
+	})
+	if err != nil {
+		return model.FilterOptions{}, err
+	}
+	out := model.FilterOptions{Categories: []model.CategoryCount{}}
+	var onSale, total int64
+	for _, r := range rows {
+		onSale += int64(r.OnSaleCount)
+		total += int64(r.TotalCount)
+		if r.PriceCount > 0 {
+			if out.Price == nil {
+				out.Price = &model.PriceRange{Min: r.MinPrice, Max: r.MaxPrice, Currency: buyerCurrency}
+			}
+			out.Price.Min, out.Price.Max = min(out.Price.Min, r.MinPrice), max(out.Price.Max, r.MaxPrice)
+		}
+		if r.CategoryCount > 0 {
+			out.Categories = append(out.Categories, model.CategoryCount{CategoryID: r.CategoryID, Count: r.CategoryCount})
+		}
+	}
+	out.OnSaleCount = int32(min(onSale, math.MaxInt32))
+	out.Total = capped(int32(min(total, math.MaxInt32)), totalLimit)
+	return out, nil
 }
 
 func nonNil[T any](s []T) []T {

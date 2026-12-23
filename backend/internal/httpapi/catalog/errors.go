@@ -57,17 +57,18 @@ func inputPaths(prefix string) rpc.FieldPaths {
 }
 
 var (
-	createPaths     = inputPaths("product.")
-	updatePaths     = merge(inputPaths("product."), rpc.FieldPaths{"Etag": "etag"})
-	statusPaths     = rpc.FieldPaths{"Status": "status", "Etag": "etag"}
-	deletePaths     = rpc.FieldPaths{"Etag": "etag"}
-	adjustPaths     = rpc.FieldPaths{"RequestID": "request_id", "Delta": "delta"}
-	setPaths        = rpc.FieldPaths{"RequestID": "request_id", "Quantity": "quantity"}
-	batchPaths      = rpc.FieldPaths{"Items": "items", "Etag": "items[].etag"}
-	sellerListPaths = rpc.FieldPaths{"Status": "filter.status", "StockStatus": "filter.stock_status"}
-	publicListPaths = rpc.FieldPaths{"Sort": "sort", "Hashtags": "filter.hashtags"}
-	noPaths         = rpc.FieldPaths{}
-	collectionPaths = rpc.FieldPaths{
+	createPaths        = inputPaths("product.")
+	updatePaths        = merge(inputPaths("product."), rpc.FieldPaths{"Etag": "etag"})
+	statusPaths        = rpc.FieldPaths{"Status": "status", "Etag": "etag"}
+	deletePaths        = rpc.FieldPaths{"Etag": "etag"}
+	adjustPaths        = rpc.FieldPaths{"RequestID": "request_id", "Delta": "delta"}
+	setPaths           = rpc.FieldPaths{"RequestID": "request_id", "Quantity": "quantity"}
+	batchPaths         = rpc.FieldPaths{"Items": "items", "Etag": "items[].etag"}
+	sellerListPaths    = rpc.FieldPaths{"Status": "filter.status", "StockStatus": "filter.stock_status"}
+	publicListPaths    = rpc.FieldPaths{"Sort": "sort", "Hashtags": "filter.hashtags"}
+	filterOptionsPaths = rpc.FieldPaths{"Hashtags": "filter.hashtags"}
+	noPaths            = rpc.FieldPaths{}
+	collectionPaths    = rpc.FieldPaths{
 		"Kind": "collection.kind", "Name": "collection.name", "Rule": "collection.rule_filter", "Sort": "collection.rule_sort",
 		"ProductIDs": "collection.product_ids", "CategoryIDs": "collection.rule_filter.category_ids", "Hashtags": "collection.rule_filter.hashtags",
 		"StoreIDs": "collection.rule_filter.store_ids", "Price": "collection.rule_filter.price_min", "Etag": "etag",

@@ -1,15 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	listProducts,
-	ProductSort,
-	searchProducts,
-} from "@/lib/catalog/public";
+import { ProductSort, searchProducts } from "@/lib/catalog/public";
 import { buyerAppClient } from "@/lib/connect/buyer";
 import { fetchMarketTokenPage } from "./fetchMarketPage";
 
 vi.mock("@/lib/catalog/public", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/lib/catalog/public")>()),
-	listProducts: vi.fn(),
 	searchProducts: vi.fn(),
 }));
 vi.mock("@/lib/connect/buyer", () => ({ buyerAppClient: vi.fn() }));
@@ -25,7 +20,6 @@ beforeEach(() => {
 		products: [],
 		nextPageToken: "f2",
 	});
-	vi.mocked(listProducts).mockResolvedValue({ items: [], nextPageToken: "l2" });
 	vi.mocked(searchProducts).mockResolvedValue({
 		items: [],
 		nextPageToken: "s2",
@@ -45,7 +39,6 @@ describe("fetchMarketTokenPage", () => {
 			{ pageSize: 24, pageToken: "f1" },
 			{ signal: undefined },
 		);
-		expect(listProducts).not.toHaveBeenCalled();
 		expect(searchProducts).not.toHaveBeenCalled();
 		expect(page.nextPageToken).toBe("f2");
 	});
@@ -69,13 +62,12 @@ describe("fetchMarketTokenPage", () => {
 			},
 			{ locale: "en", signal: undefined },
 		);
-		expect(listProducts).not.toHaveBeenCalled();
 	});
 
-	it("lists by category ids, price and sort without a keyword", async () => {
+	it("browses by category ids, price and sort without a keyword", async () => {
 		const page = await fetchMarketTokenPage({
 			fetchParams: {
-				keyword: "",
+				keyword: "  ",
 				categoryIds: ["c1", "c2"],
 				priceMin: 100,
 				priceMax: 500,
@@ -84,8 +76,9 @@ describe("fetchMarketTokenPage", () => {
 			pageSize: 24,
 			pageToken: "l1",
 		});
-		expect(listProducts).toHaveBeenCalledWith(
+		expect(searchProducts).toHaveBeenCalledWith(
 			{
+				query: "",
 				filter: { categoryIds: ["c1", "c2"], priceMin: 100, priceMax: 500 },
 				sort: ProductSort.PRICE_ASC,
 				pageSize: 24,
@@ -93,7 +86,6 @@ describe("fetchMarketTokenPage", () => {
 			},
 			{ signal: undefined },
 		);
-		expect(searchProducts).not.toHaveBeenCalled();
-		expect(page.nextPageToken).toBe("l2");
+		expect(page.nextPageToken).toBe("s2");
 	});
 });

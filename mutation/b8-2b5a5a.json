@@ -49,10 +49,10 @@
    "id": "list-response-drops-filter-currency",
    "stack": "go",
    "file": "backend/internal/httpapi/catalog/public.go",
-   "old": "NextPageToken: nextToken(scope, page.Next), PriceFilterCurrencyCode: buyerCurrency()}), nil",
-   "new": "NextPageToken: nextToken(scope, page.Next)}), nil",
+   "old": "\t\tPriceFilterCurrencyCode: buyerCurrency(),\n",
+   "new": "\t\tPriceFilterCurrencyCode: map[bool]string{false: buyerCurrency()}[f.Query == \"\"],\n",
    "test": "internal/httpapi/catalog ^TestPublicListAndSearchTellTheClientTheFilterCurrency$",
-   "why": "列表回應沒有回 price_filter_currency_code"
+   "why": "沒有關鍵字的瀏覽回應漏掉價格篩選幣別。"
   },
   {
    "id": "filter-scope-forgets-currency",

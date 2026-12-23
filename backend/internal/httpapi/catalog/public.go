@@ -35,63 +35,28 @@ func NewPublic(m PublicModule, p *Presenter, now func() time.Time) (*Public, err
 	return &Public{m: m, p: p, now: now}, nil
 }
 
-func (h *Public) ListProducts(ctx context.Context, req *connect.Request[pb.ListProductsRequest]) (*connect.Response[pb.ListProductsResponse], error) {
-	msg := req.Msg
-	if err := checkPageSize(msg.GetPageSize()); err != nil {
-		return nil, err
-	}
-	if msg.GetSort() == pb.ProductSort_PRODUCT_SORT_RELEVANCE {
-		return nil, fieldError("sort", "商品列表不接受相關度排序")
-	}
-	if msg.GetCollectionId() != "" {
-		return h.listCollection(ctx, msg)
-	}
-	f, parts, err := publicFilter(msg.GetFilter())
-	if err != nil {
-		return nil, err
-	}
-	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListProductsProcedure, append(parts, msg.GetSort().String())...)
-	after, err := decodeCursor(scope, msg.GetPageToken())
-	if err != nil {
-		return nil, err
-	}
-	sort := rpc.EnumFromProto[catalog.ProductSort](msg.GetSort())
-	page, err := h.m.ListPublicProducts(ctx, h.now(), f, sort, after, msg.GetPageSize())
-	if err != nil {
-		return nil, failure(ctx, err, publicListPaths)
-	}
-	products, err := h.p.Summaries(ctx, page.Items)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: nextToken(scope, page.Next), PriceFilterCurrencyCode: buyerCurrency()}), nil
-}
-
 func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.SearchProductsRequest]) (*connect.Response[pb.SearchProductsResponse], error) {
 	msg := req.Msg
 	if err := checkPageSize(msg.GetPageSize()); err != nil {
 		return nil, err
 	}
-	query := normalizeQuery(msg.GetQuery())
-	if query == "" {
-		return nil, fieldError("query", "請輸入搜尋關鍵字")
-	}
-	if err := tooLong("query", query, maxSearchRunes); err != nil {
-		return nil, err
-	}
-	f, parts, err := publicFilter(msg.GetFilter())
-	if err != nil {
-		return nil, err
-	}
-	f.Query = query
-	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceSearchProductsProcedure, append(parts, query, msg.GetSort().String())...)
-	after, err := decodeCursor(scope, msg.GetPageToken())
+	f, parts, err := searchInput(msg.GetQuery(), msg.GetFilter())
 	if err != nil {
 		return nil, err
 	}
 	sort := rpc.EnumFromProto[catalog.ProductSort](msg.GetSort())
-	if sort == "" {
+	switch {
+	case f.Query == "" && sort == catalog.SortRelevance:
+		return nil, fieldError("sort", "沒有關鍵字時不能依相關度排序")
+	case f.Query == "" && sort == "":
+		sort = catalog.SortLatest
+	case sort == "":
 		sort = catalog.SortRelevance
+	}
+	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceSearchProductsProcedure, append(parts, f.Query, msg.GetSort().String())...)
+	after, err := decodeCursor(scope, msg.GetPageToken())
+	if err != nil {
+		return nil, err
 	}
 	at := h.now()
 	page, err := h.m.ListPublicProducts(ctx, at, f, sort, after, msg.GetPageSize())
@@ -113,6 +78,59 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 		TotalSizeIsLowerBound:   total.LowerBound,
 		PriceFilterCurrencyCode: buyerCurrency(),
 	}), nil
+}
+
+func (h *Public) GetProductFilterOptions(ctx context.Context, req *connect.Request[pb.GetProductFilterOptionsRequest]) (*connect.Response[pb.GetProductFilterOptionsResponse], error) {
+	f, _, err := searchInput(req.Msg.GetQuery(), req.Msg.GetFilter())
+	if err != nil {
+		return nil, err
+	}
+	options, err := h.m.PublicFilterOptions(ctx, h.now(), f, buyerCurrency(), searchTotalCap)
+	if err != nil {
+		return nil, failure(ctx, err, filterOptionsPaths)
+	}
+	out := &pb.GetProductFilterOptionsResponse{
+		Categories:            make([]*pb.CategoryFilterOption, len(options.Categories)),
+		OnSaleProductCount:    options.OnSaleCount,
+		TotalSize:             options.Total.Size,
+		TotalSizeIsLowerBound: options.Total.LowerBound,
+	}
+	for i, c := range options.Categories {
+		out.Categories[i] = &pb.CategoryFilterOption{CategoryId: c.CategoryID.String(), ProductCount: c.Count}
+	}
+	if p := options.Price; p != nil {
+		amounts := rpc.NewAmounts(p.Currency)
+		out.MinPrice, out.MaxPrice = amounts.Of(p.Min), amounts.Of(p.Max)
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *Public) ListCollectionProducts(ctx context.Context, req *connect.Request[pb.ListCollectionProductsRequest]) (*connect.Response[pb.ListCollectionProductsResponse], error) {
+	msg := req.Msg
+	if err := checkPageSize(msg.GetPageSize()); err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID("collection_id", msg.GetCollectionId())
+	if err != nil {
+		return nil, err
+	}
+	scope := collectionScope(id)
+	after, err := decodeCollectionCursor(scope, msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, version, total, err := h.m.ListCollectionProductsWithTotal(ctx, h.now(), id, after, msg.GetPageSize(), searchTotalCap)
+	if err != nil {
+		return nil, failure(ctx, err, noPaths)
+	}
+	products, token, err := h.collectionSummaries(ctx, scope, page, version)
+	if err != nil {
+		return nil, failure(ctx, err, noPaths)
+	}
+	return connect.NewResponse(&pb.ListCollectionProductsResponse{Products: products, NextPageToken: token, TotalSize: total.Size, TotalSizeIsLowerBound: total.LowerBound}), nil
 }
 
 func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[pb.SuggestProductNamesRequest]) (*connect.Response[pb.SuggestProductNamesResponse], error) {
@@ -207,42 +225,22 @@ func hashtagCounts(in []catalog.HashtagCount) []*pb.HashtagCount {
 	return out
 }
 
-func (h *Public) listCollection(ctx context.Context, msg *pb.ListProductsRequest) (*connect.Response[pb.ListProductsResponse], error) {
-	if msg.GetFilter() != nil || msg.GetSort() != pb.ProductSort_PRODUCT_SORT_UNSPECIFIED {
-		return nil, fieldError("collection_id", "指定商品集合時不能另帶 filter 或 sort")
-	}
-	id, err := rpc.ParseUUID("collection_id", msg.GetCollectionId())
-	if err != nil {
-		return nil, err
-	}
-	scope := collectionScope(id)
-	after, err := decodeCollectionCursor(scope, msg.GetPageToken())
-	if err != nil {
-		return nil, err
-	}
-	products, token, err := h.collectionPage(ctx, id, scope, after, msg.GetPageSize())
-	if err != nil {
-		return nil, failure(ctx, err, noPaths)
-	}
-	return connect.NewResponse(&pb.ListProductsResponse{Products: products, NextPageToken: token, PriceFilterCurrencyCode: buyerCurrency()}), nil
-}
-
 func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int32) ([]*pb.ProductSummary, string, error) {
 	if size < 0 {
 		return nil, "", fmt.Errorf("negative collection page size: %d", size)
 	}
-	return h.collectionPage(ctx, id, collectionScope(id), nil, size)
-}
-
-func collectionScope(id uuid.UUID) string {
-	return rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListProductsProcedure, "collection", id.String())
-}
-
-func (h *Public) collectionPage(ctx context.Context, id uuid.UUID, scope string, after *catalog.CollectionCursor, size int32) ([]*pb.ProductSummary, string, error) {
-	page, version, err := h.m.ListCollectionProducts(ctx, h.now(), id, after, size)
+	page, version, err := h.m.ListCollectionProducts(ctx, h.now(), id, nil, size)
 	if err != nil {
 		return nil, "", err
 	}
+	return h.collectionSummaries(ctx, collectionScope(id), page, version)
+}
+
+func collectionScope(id uuid.UUID) string {
+	return rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListCollectionProductsProcedure, id.String())
+}
+
+func (h *Public) collectionSummaries(ctx context.Context, scope string, page catalog.ProductPage, version int64) ([]*pb.ProductSummary, string, error) {
 	products, err := h.p.Summaries(ctx, page.Items)
 	if err != nil {
 		return nil, "", err

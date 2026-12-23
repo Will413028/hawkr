@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "ios-3c-categories-keep-their-own-condition",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "(count(*) FILTER (WHERE m.price_ok AND (NOT $1::boolean OR m.discounted)))::integer AS category_count",
+      "new": "(count(*) FILTER (WHERE m.category_ok AND m.price_ok AND (NOT $1::boolean OR m.discounted)))::integer AS category_count",
+      "test": "internal/modules/catalog ^TestFilterOptionsCategoriesIgnoreTheSelectedCategories$",
+      "why": "分類件數不排除自身條件，沒選的分類消失。"
+    },
+    {
+      "id": "ios-3c-on-sale-count-follows-its-own-condition",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "(count(*) FILTER (WHERE m.category_ok AND m.price_ok AND m.discounted))::integer AS on_sale_count",
+      "new": "(count(*) FILTER (WHERE m.category_ok AND m.price_ok AND (m.discounted OR NOT $1::boolean)))::integer AS on_sale_count",
+      "test": "internal/modules/catalog ^TestFilterOptionsOnSaleCountFollowsTheOtherConditionsOnly$",
+      "why": "特價件數照請求的勾選而不是固定套用特價條件，沒勾時算成全部商品。"
+    },
+    {
+      "id": "ios-3c-price-range-keeps-its-own-bounds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "(count(*) FILTER (WHERE m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)))::integer AS price_count,\n       COALESCE(min(m.min_price) FILTER (WHERE m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)), 0)::bigint AS min_price,\n       COALESCE(max(m.max_price) FILTER (WHERE m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)), 0)::bigint AS max_price",
+      "new": "(count(*) FILTER (WHERE m.price_ok AND m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)))::integer AS price_count,\n       COALESCE(min(m.min_price) FILTER (WHERE m.price_ok AND m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)), 0)::bigint AS min_price,\n       COALESCE(max(m.max_price) FILTER (WHERE m.price_ok AND m.category_ok AND m.currency = $2::text AND (NOT $1::boolean OR m.discounted)), 0)::bigint AS max_price",
+      "test": "internal/modules/catalog ^TestFilterOptionsPriceRangeIgnoresThePriceBounds$",
+      "why": "價格上下限不排除自身條件。"
+    },
+    {
+      "id": "ios-3c-on-sale-count-capped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "(count(*) FILTER (WHERE m.category_ok AND m.price_ok AND m.discounted))::integer AS on_sale_count",
+      "new": "LEAST(count(*) FILTER (WHERE m.category_ok AND m.price_ok AND m.discounted), 1000)::integer AS on_sale_count",
+      "test": "internal/modules/catalog ^TestFilterOptionCountsAreExactBeyondTheTotalCap$",
+      "why": "特價件數沿用總數的封頂。"
+    },
+    {
+      "id": "ios-3c-category-counts-capped",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "(count(*) FILTER (WHERE m.price_ok AND (NOT $1::boolean OR m.discounted)))::integer AS category_count",
+      "new": "LEAST(count(*) FILTER (WHERE m.price_ok AND (NOT $1::boolean OR m.discounted)), 1000)::integer AS category_count",
+      "test": "internal/modules/catalog ^TestFilterOptionCountsAreExactBeyondTheTotalCap$",
+      "why": "分類件數沿用總數的封頂。"
+    },
+    {
+      "id": "ios-3c-filter-options-include-unexposable-stores",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($7::timestamptz) e)",
+      "new": "p.status = 'ACTIVE' AND p.deleted_at IS NULL AND $7::timestamptz IS NOT NULL",
+      "test": "internal/modules/catalog ^TestFilterOptionsCountOnlyProductsBuyersSee$",
+      "why": "分類件數、特價件數與價格上下限計入不可曝光店家的商品。"
+    },
+    {
+      "id": "ios-3c-collection-total-includes-unexposable-stores",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/collections.sql.go",
+      "old": "    JOIN catalog.products AS p ON p.id = ci.product_id\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)",
+      "new": "    JOIN catalog.products AS p ON p.id = ci.product_id\n    WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND $1::timestamptz IS NOT NULL",
+      "test": "internal/modules/catalog ^TestCollectionTotalCountsVisibleProductsOfBothKinds$",
+      "why": "人工集合總數計入不可曝光店家的商品。"
+    },
+    {
+      "id": "ios-3c-empty-categories-dropped-before-summing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/read.go",
+      "old": "onSale += int64(r.OnSaleCount)\n",
+      "new": "if r.CategoryCount == 0 {\n\t\t\tcontinue\n\t\t}\n\t\tonSale += int64(r.OnSaleCount)\n",
+      "test": "internal/modules/catalog ^TestFilterOptionsPriceRangeKeepsCategoriesWithoutACountedProduct$",
+      "why": "先丟掉 0 件的分類再加總，那些分類的價格不計入上下限。"
+    }
+  ]
+}

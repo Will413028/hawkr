@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -14,47 +15,82 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 )
 
-func TestListProductsByCollectionBindsTheTokenToTheCollectionAndItsVersion(t *testing.T) {
+func TestListCollectionProductsBindsTheTokenToTheCollectionAndItsVersion(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	ctx := context.Background()
 	id := uuid.NewV7()
 	r.m.collPage = catalog.ProductPage{Next: &catalog.ListCursor{Key: 3, ID: uuid.NewV7()}}
 	r.m.collVersion = 4
-	res, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{CollectionId: id.String()}))
+	res, err := r.pub.ListCollectionProducts(ctx, connect.NewRequest(&pb.ListCollectionProductsRequest{CollectionId: id.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.m.collID != id || r.m.collAfter != nil {
 		t.Fatalf("first page reads the collection without a cursor: %v %v", r.m.collID, r.m.collAfter)
 	}
-	if _, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{CollectionId: id.String(), PageToken: res.Msg.GetNextPageToken()})); err != nil {
+	if _, err := r.pub.ListCollectionProducts(ctx, connect.NewRequest(&pb.ListCollectionProductsRequest{CollectionId: id.String(), PageToken: res.Msg.GetNextPageToken()})); err != nil {
 		t.Fatal(err)
 	}
 	if a := r.m.collAfter; a == nil || a.Version != 4 || a.After.Key != 3 {
 		t.Fatalf("the token carries the collection version and cursor: %+v", a)
 	}
 	other := uuid.NewV7().String()
-	if _, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{CollectionId: other, PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.pub.ListCollectionProducts(ctx, connect.NewRequest(&pb.ListCollectionProductsRequest{CollectionId: other, PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a token from another collection is rejected: %v", err)
 	}
-	if _, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a collection token does not page the plain list: %v", err)
 	}
 }
 
-func TestListProductsByCollectionRejectsAFilterOrSort(t *testing.T) {
+func TestListCollectionProductsRejectsABadIDOrPageSize(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	id := uuid.NewV7().String()
-	for name, req := range map[string]*pb.ListProductsRequest{
-		"filter": {CollectionId: id, Filter: &pb.ProductFilter{OnSale: true}},
-		"sort":   {CollectionId: id, Sort: pb.ProductSort_PRODUCT_SORT_SALES},
-		"bad id": {CollectionId: "x"},
+	for name, tc := range map[string]struct {
+		req   *pb.ListCollectionProductsRequest
+		field string
+	}{
+		"blank id":           {&pb.ListCollectionProductsRequest{}, "collection_id"},
+		"bad id":             {&pb.ListCollectionProductsRequest{CollectionId: "x"}, "collection_id"},
+		"negative page size": {&pb.ListCollectionProductsRequest{CollectionId: id, PageSize: -1}, "page_size"},
 	} {
-		if _, err := r.pub.ListProducts(context.Background(), connect.NewRequest(req)); codeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("%s: %v", name, err)
+		_, err := r.pub.ListCollectionProducts(context.Background(), connect.NewRequest(tc.req))
+		if _, fields := reasonAndFields(err); codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{tc.field}) {
+			t.Errorf("%s: %v %v", name, err, fields)
 		}
+	}
+	if len(r.m.calls) != 0 {
+		t.Fatalf("rejected input does not reach the module: %v", r.m.calls)
+	}
+}
+
+func TestListCollectionProductsReportsTheTotalFromTheSameRead(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	r.m.collVersion = 9
+	r.m.collCount = catalog.CappedCount{Size: 1000, LowerBound: true}
+	res, err := r.pub.ListCollectionProducts(context.Background(), connect.NewRequest(&pb.ListCollectionProductsRequest{CollectionId: uuid.NewV7().String()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetTotalSize() != 1000 || !res.Msg.GetTotalSizeIsLowerBound() {
+		t.Fatalf("total = %d %v", res.Msg.GetTotalSize(), res.Msg.GetTotalSizeIsLowerBound())
+	}
+	if !slices.Equal(r.m.calls, []string{"ListCollectionProductsWithTotal"}) || !slices.Equal(r.m.limits, []int32{1000}) {
+		t.Fatalf("one read with the cap: %v %v", r.m.calls, r.m.limits)
+	}
+}
+
+func TestCollectionFirstPageDoesNotCountTheCollection(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	if _, _, err := r.pub.CollectionFirstPage(context.Background(), uuid.NewV7(), 20); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.m.calls, []string{"ListCollectionProducts"}) {
+		t.Fatalf("the home block reads the page only: %v", r.m.calls)
 	}
 }
 
@@ -62,14 +98,14 @@ func TestOnSaleFilterReachesTheModuleAndBindsTheToken(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.m.page = catalog.ProductPage{Next: &catalog.ListCursor{Key: 1, ID: uuid.NewV7()}}
-	res, err := r.pub.ListProducts(context.Background(), connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{OnSale: true}}))
+	res, err := r.pub.SearchProducts(context.Background(), connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{OnSale: true}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.m.filters) != 1 || !r.m.filters[0].OnSale {
+	if len(r.m.filters) != 2 || !r.m.filters[0].OnSale || !r.m.filters[1].OnSale {
 		t.Fatal("on_sale reaches the module")
 	}
-	if _, err := r.pub.ListProducts(context.Background(), connect.NewRequest(&pb.ListProductsRequest{PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.pub.SearchProducts(context.Background(), connect.NewRequest(&pb.SearchProductsRequest{PageToken: res.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a token taken with on_sale does not page the list without it: %v", err)
 	}
 }
@@ -131,7 +167,7 @@ func TestPublicListAndSearchTellTheClientTheFilterCurrency(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
 	lo := int64(50)
-	list, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{Filter: &pb.ProductFilter{PriceMin: &lo}}))
+	list, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{PriceMin: &lo}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +177,7 @@ func TestPublicListAndSearchTellTheClientTheFilterCurrency(t *testing.T) {
 	if f := r.m.filters[len(r.m.filters)-1]; f.PriceCurrency != "TWD" || *f.PriceMin != 50 {
 		t.Fatalf("the module gets the filled currency: %+v", f)
 	}
-	empty, err := r.pub.ListProducts(ctx, connect.NewRequest(&pb.ListProductsRequest{}))
+	empty, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

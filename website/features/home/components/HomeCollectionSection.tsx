@@ -3,7 +3,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import HomeCompactNewArrivals from "@/features/home/components/HomeCompactNewArrivals";
-import { listProducts } from "@/lib/catalog/public";
+import { listCollectionProducts } from "@/lib/catalog/public";
 import {
 	type HomeCollectionBlock,
 	homeCollectionPageFingerprint,
@@ -43,7 +43,7 @@ export default function HomeCollectionSection({
 					nextPageToken: pageParam,
 				},
 				locale,
-				listProducts,
+				listCollectionProducts,
 				signal,
 			),
 		initialPageParam: seedFirstPage ? "" : block.nextPageToken,

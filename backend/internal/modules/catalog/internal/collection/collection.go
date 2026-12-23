@@ -172,27 +172,52 @@ func (s *Service) List(ctx context.Context, after *model.ListCursor, size int32)
 }
 
 func (s *Service) ListProducts(ctx context.Context, at time.Time, id uuid.UUID, after *model.CollectionCursor, size int32) (model.ProductPage, int64, error) {
+	_, page, version, err := s.readPage(ctx, at, id, after, size)
+	return page, version, err
+}
+
+func (s *Service) ListProductsWithTotal(ctx context.Context, at time.Time, id uuid.UUID, after *model.CollectionCursor, size, totalLimit int32) (model.ProductPage, int64, model.CappedCount, error) {
+	var page model.ProductPage
+	var version int64
+	var total model.CappedCount
+	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		c, read, v, err := s.readPage(ctx, at, id, after, size)
+		if err != nil {
+			return err
+		}
+		page, version = read, v
+		if c.Kind == model.CollectionManual {
+			total, err = s.d.Products.CountPublicManual(ctx, at, id, totalLimit)
+			return err
+		}
+		total, err = s.d.Products.CountPublic(ctx, at, c.Filter, totalLimit)
+		return err
+	})
+	return page, version, total, err
+}
+
+func (s *Service) readPage(ctx context.Context, at time.Time, id uuid.UUID, after *model.CollectionCursor, size int32) (model.Collection, model.ProductPage, int64, error) {
 	row, err := s.q(ctx).GetCollection(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ProductPage{}, 0, model.ErrCollectionNotFound
+		return model.Collection{}, model.ProductPage{}, 0, model.ErrCollectionNotFound
 	}
 	if err != nil {
-		return model.ProductPage{}, 0, err
+		return model.Collection{}, model.ProductPage{}, 0, err
 	}
 	var cur *model.ListCursor
 	if after != nil {
 		if after.Version != row.Version {
-			return model.ProductPage{}, 0, model.ErrCollectionCursorStale
+			return model.Collection{}, model.ProductPage{}, 0, model.ErrCollectionCursorStale
 		}
 		cur = &after.After
 	}
 	c := convert(row, nil)
 	if c.Kind == model.CollectionManual {
 		page, err := s.d.Products.ListPublicManual(ctx, at, id, cur, size)
-		return page, row.Version, err
+		return c, page, row.Version, err
 	}
 	page, err := s.d.Products.ListPublic(ctx, at, c.Filter, c.Sort, cur, size)
-	return page, row.Version, err
+	return c, page, row.Version, err
 }
 
 func (s *Service) check(ctx context.Context, in model.CollectionInput) (model.CollectionInput, error) {

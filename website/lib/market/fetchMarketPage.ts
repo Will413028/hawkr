@@ -1,5 +1,4 @@
 import {
-	listProducts,
 	type ProductCardPage,
 	type ProductListFilter,
 	searchProducts,
@@ -43,16 +42,16 @@ async function fetchCards(
 			nextPageToken: res.nextPageToken,
 		};
 	}
-	const query = params.keyword.trim();
-	const common = {
-		filter: toListFilter(params),
-		...(params.sort !== undefined ? { sort: params.sort } : {}),
-		pageSize,
-		pageToken,
-	};
-	return query
-		? searchProducts({ query, ...common }, { ...transport, signal })
-		: listProducts(common, { ...transport, signal });
+	return searchProducts(
+		{
+			query: params.keyword.trim(),
+			filter: toListFilter(params),
+			...(params.sort !== undefined ? { sort: params.sort } : {}),
+			pageSize,
+			pageToken,
+		},
+		{ ...transport, signal },
+	);
 }
 
 export async function fetchMarketTokenPage({

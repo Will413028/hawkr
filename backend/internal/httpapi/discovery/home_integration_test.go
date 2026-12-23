@@ -109,7 +109,7 @@ func homeHTTPFixture(t *testing.T) (*catalogtest.World, *discoverymod.Module, *h
 	return w, homeModule, catalogPublic
 }
 
-func TestListHomeBlocksCollectionProductsMatchCatalogListProductsFirstPage(t *testing.T) {
+func TestListHomeBlocksCollectionProductsMatchCatalogCollectionFirstPage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w, homeModule, catalogPublic := homeHTTPFixture(t)
@@ -137,8 +137,8 @@ func TestListHomeBlocksCollectionProductsMatchCatalogListProductsFirstPage(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	pageRequest := connect.NewRequest(&catalogpb.ListProductsRequest{CollectionId: collectionID.String(), PageSize: 20})
-	want, err := catalogPublic.ListProducts(ctx, pageRequest)
+	pageRequest := connect.NewRequest(&catalogpb.ListCollectionProductsRequest{CollectionId: collectionID.String(), PageSize: 20})
+	want, err := catalogPublic.ListCollectionProducts(ctx, pageRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,11 +158,11 @@ func TestListHomeBlocksCollectionProductsMatchCatalogListProductsFirstPage(t *te
 	if block.GetNextPageToken() == "" || block.GetNextPageToken() != want.Msg.GetNextPageToken() {
 		t.Fatalf("home token=%q catalog token=%q", block.GetNextPageToken(), want.Msg.GetNextPageToken())
 	}
-	next, err := catalogPublic.ListProducts(ctx, connect.NewRequest(&catalogpb.ListProductsRequest{
+	next, err := catalogPublic.ListCollectionProducts(ctx, connect.NewRequest(&catalogpb.ListCollectionProductsRequest{
 		CollectionId: collectionID.String(), PageToken: block.GetNextPageToken(), PageSize: 20,
 	}))
 	if err != nil || len(next.Msg.GetProducts()) != 1 {
-		t.Fatalf("home token is not accepted by ListProducts: products=%v err=%v", next.Msg.GetProducts(), err)
+		t.Fatalf("home token is not accepted by ListCollectionProducts: products=%v err=%v", next.Msg.GetProducts(), err)
 	}
 }
 

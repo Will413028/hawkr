@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { twd } from "@/tests/helpers/money";
 
 const client = vi.hoisted(() => ({
-	listProducts: vi.fn(),
+	listCollectionProducts: vi.fn(),
 	searchProducts: vi.fn(),
 	getProduct: vi.fn(),
 	suggestProductNames: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("@/lib/connect/catalog", () => ({
 
 const {
 	getProduct,
-	listProducts,
+	listCollectionProducts,
 	searchProducts,
 	suggestHashtags,
 	toProductCard,
@@ -44,9 +44,12 @@ beforeEach(() => {
 
 describe("catalog public reads", () => {
 	it("sends the filter as the contract shape and keeps the signal out of the transport", async () => {
-		client.listProducts.mockResolvedValue({ products: [], nextPageToken: "" });
+		client.searchProducts.mockResolvedValue({
+			products: [],
+			nextPageToken: "",
+		});
 		const signal = new AbortController().signal;
-		await listProducts(
+		await searchProducts(
 			{
 				filter: {
 					categoryIds: ["c1"],
@@ -66,8 +69,9 @@ describe("catalog public reads", () => {
 			locale: "en",
 			visitorIp: "203.0.113.8",
 		});
-		expect(client.listProducts).toHaveBeenCalledWith(
+		expect(client.searchProducts).toHaveBeenCalledWith(
 			{
+				query: "",
 				filter: {
 					categoryIds: ["c1"],
 					priceMin: BigInt(100),
@@ -85,11 +89,6 @@ describe("catalog public reads", () => {
 	});
 
 	it("returns the currency the server used for the price filter", async () => {
-		client.listProducts.mockResolvedValue({
-			products: [],
-			nextPageToken: "",
-			priceFilterCurrencyCode: "TWD",
-		});
 		client.searchProducts.mockResolvedValue({
 			products: [],
 			nextPageToken: "",
@@ -97,21 +96,48 @@ describe("catalog public reads", () => {
 			totalSizeIsLowerBound: false,
 			priceFilterCurrencyCode: "USD",
 		});
-		expect((await listProducts({})).priceFilterCurrencyCode).toBe("TWD");
-		expect(
-			(await searchProducts({ query: "芒果" })).priceFilterCurrencyCode,
-		).toBe("USD");
+		expect((await searchProducts({})).priceFilterCurrencyCode).toBe("USD");
 	});
 
 	it("leaves unset prices out and matches any hashtag by default", async () => {
-		client.listProducts.mockResolvedValue({ products: [], nextPageToken: "" });
-		await listProducts({});
-		const [req] = client.listProducts.mock.calls[0];
+		client.searchProducts.mockResolvedValue({
+			products: [],
+			nextPageToken: "",
+		});
+		await searchProducts({});
+		const [req] = client.searchProducts.mock.calls[0];
+		expect(req.query).toBe("");
 		expect(req.filter).not.toHaveProperty("priceMin");
 		expect(req.filter).not.toHaveProperty("priceMax");
 		expect(req.filter.hashtagMatch).toBe(HashtagMatch.ANY);
 		expect(req.sort).toBe(ProductSort.UNSPECIFIED);
 		expect(req.pageToken).toBe("");
+	});
+
+	it("reads a collection page by its id and token", async () => {
+		client.listCollectionProducts.mockResolvedValue({
+			products: [
+				create(ProductSummarySchema, {
+					id: "p1",
+					minPrice: twd(1),
+					maxPrice: twd(1),
+				}),
+			],
+			nextPageToken: "next",
+		});
+		const signal = new AbortController().signal;
+		const page = await listCollectionProducts(
+			{ collectionId: "col-1", pageSize: 20, pageToken: "prev" },
+			{ locale: "en", signal },
+		);
+		expect(transport).toHaveBeenCalledWith({ locale: "en" });
+		expect(client.listCollectionProducts).toHaveBeenCalledWith(
+			{ collectionId: "col-1", pageSize: 20, pageToken: "prev" },
+			{ signal },
+		);
+		expect(client.searchProducts).not.toHaveBeenCalled();
+		expect(page.nextPageToken).toBe("next");
+		expect(page.items.map((p) => p.id)).toEqual(["p1"]);
 	});
 
 	it("returns the search page with its token and the total's lower-bound flag", async () => {

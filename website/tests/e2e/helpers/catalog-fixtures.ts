@@ -1,19 +1,19 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
-export const LIST_PRODUCTS_PATH =
-	"/api/connect/hawkr.catalog.v1alpha1.CatalogPublicService/ListProducts";
+export const SEARCH_PRODUCTS_PATH =
+	"/api/connect/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts";
 
 export interface CatalogProductRef {
 	productId: string;
 	storeId: string;
 }
 
-export async function postListProducts(
+export async function postSearchProducts(
 	request: APIRequestContext,
 	pageSize: number,
 	origin = "",
 ): Promise<APIResponse> {
-	return request.post(`${origin}${LIST_PRODUCTS_PATH}`, {
+	return request.post(`${origin}${SEARCH_PRODUCTS_PATH}`, {
 		data: { pageSize },
 		headers: { "Connect-Protocol-Version": "1" },
 		failOnStatusCode: false,

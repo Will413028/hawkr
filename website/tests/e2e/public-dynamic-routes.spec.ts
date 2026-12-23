@@ -5,7 +5,10 @@ import {
 	test,
 } from "@playwright/test";
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
-import { catalogProducts, postListProducts } from "./helpers/catalog-fixtures";
+import {
+	catalogProducts,
+	postSearchProducts,
+} from "./helpers/catalog-fixtures";
 import {
 	DYNAMIC_ROUTE_CATALOG,
 	materializeDynamicRoute,
@@ -51,7 +54,7 @@ async function discoverFixtureIds(
 	let lastFailure = "not attempted";
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const response = await postListProducts(request, 1);
+			const response = await postSearchProducts(request, 1);
 			if (response.status() >= 500) {
 				lastFailure = `${response.status()} product fixture`;
 				continue;

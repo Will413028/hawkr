@@ -80,7 +80,7 @@ describe("home blocks", () => {
 	});
 
 	it("loads a collection continuation with its collection ID and returned token", async () => {
-		const listProducts = vi.fn().mockResolvedValue({
+		const listCollectionProducts = vi.fn().mockResolvedValue({
 			items: [],
 			nextPageToken: "next-2",
 		});
@@ -88,10 +88,10 @@ describe("home blocks", () => {
 		await loadNextCollectionPage(
 			{ collectionId: "collection-1", nextPageToken: "next-1" },
 			"en",
-			listProducts,
+			listCollectionProducts,
 		);
 
-		expect(listProducts).toHaveBeenCalledWith(
+		expect(listCollectionProducts).toHaveBeenCalledWith(
 			{ collectionId: "collection-1", pageToken: "next-1", pageSize: 20 },
 			{ locale: "en" },
 		);
@@ -241,7 +241,7 @@ describe("home blocks", () => {
 		const firstRequest = new AbortController();
 		const retryRequest = new AbortController();
 		const receivedSignals: Array<AbortSignal | undefined> = [];
-		const listProducts = vi
+		const listCollectionProducts = vi
 			.fn()
 			.mockImplementationOnce((_params, options) => {
 				receivedSignals.push(options.signal);
@@ -256,22 +256,22 @@ describe("home blocks", () => {
 			loadNextCollectionPage(
 				{ collectionId: "collection-1", nextPageToken: "next-1" },
 				"en",
-				listProducts,
+				listCollectionProducts,
 				firstRequest.signal,
 			),
 		).rejects.toThrow("aborted");
 		await loadNextCollectionPage(
 			{ collectionId: "collection-1", nextPageToken: "next-1" },
 			"en",
-			listProducts,
+			listCollectionProducts,
 			retryRequest.signal,
 		);
 
-		expect(listProducts).toHaveBeenCalledTimes(2);
+		expect(listCollectionProducts).toHaveBeenCalledTimes(2);
 		expect(receivedSignals).toEqual([firstRequest.signal, retryRequest.signal]);
 	});
 
-	it("forwards the useInfiniteQuery abort signal to ListProducts", async () => {
+	it("forwards the useInfiniteQuery abort signal to ListCollectionProducts", async () => {
 		const { readFile } = await import("node:fs/promises");
 		const { fileURLToPath } = await import("node:url");
 		const component = await readFile(
@@ -282,7 +282,7 @@ describe("home blocks", () => {
 		);
 
 		expect(component).toMatch(/queryFn:\s*\(\{ pageParam, signal \}\)/);
-		expect(component).toMatch(/listProducts,\s*signal/);
+		expect(component).toMatch(/listCollectionProducts,\s*signal/);
 	});
 
 	it("hides only a failed home section while sibling data still resolves", async () => {

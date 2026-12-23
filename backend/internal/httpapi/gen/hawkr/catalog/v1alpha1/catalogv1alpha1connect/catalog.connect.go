@@ -43,12 +43,15 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// CatalogPublicServiceListProductsProcedure is the fully-qualified name of the
-	// CatalogPublicService's ListProducts RPC.
-	CatalogPublicServiceListProductsProcedure = "/hawkr.catalog.v1alpha1.CatalogPublicService/ListProducts"
 	// CatalogPublicServiceSearchProductsProcedure is the fully-qualified name of the
 	// CatalogPublicService's SearchProducts RPC.
 	CatalogPublicServiceSearchProductsProcedure = "/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts"
+	// CatalogPublicServiceGetProductFilterOptionsProcedure is the fully-qualified name of the
+	// CatalogPublicService's GetProductFilterOptions RPC.
+	CatalogPublicServiceGetProductFilterOptionsProcedure = "/hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions"
+	// CatalogPublicServiceListCollectionProductsProcedure is the fully-qualified name of the
+	// CatalogPublicService's ListCollectionProducts RPC.
+	CatalogPublicServiceListCollectionProductsProcedure = "/hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts"
 	// CatalogPublicServiceSuggestProductNamesProcedure is the fully-qualified name of the
 	// CatalogPublicService's SuggestProductNames RPC.
 	CatalogPublicServiceSuggestProductNamesProcedure = "/hawkr.catalog.v1alpha1.CatalogPublicService/SuggestProductNames"
@@ -99,11 +102,9 @@ const (
 // CatalogPublicServiceClient is a client for the hawkr.catalog.v1alpha1.CatalogPublicService
 // service.
 type CatalogPublicServiceClient interface {
-	// ListProducts 是買家瀏覽的商品列表（分類頁、市集、店家的商品頁）；不帶關鍵字，關鍵字搜尋用 SearchProducts。filter 的欄位全部選填，之間是 AND。
-	// 要看收藏的商品用 BuyerAppService.ListFavorites，追蹤的店家的商品用 BuyerAppService.ListFollowedStoreProducts。
-	ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error)
-	// SearchProducts 依關鍵字找商品（標題、描述文字、標籤、分類名稱與選項的 searchable_text，pg_trgm），預設依相關度排序。
 	SearchProducts(context.Context, *connect.Request[v1alpha1.SearchProductsRequest]) (*connect.Response[v1alpha1.SearchProductsResponse], error)
+	GetProductFilterOptions(context.Context, *connect.Request[v1alpha1.GetProductFilterOptionsRequest]) (*connect.Response[v1alpha1.GetProductFilterOptionsResponse], error)
+	ListCollectionProducts(context.Context, *connect.Request[v1alpha1.ListCollectionProductsRequest]) (*connect.Response[v1alpha1.ListCollectionProductsResponse], error)
 	// SuggestProductNames 是搜尋框輸入時的建議：商品名稱符合的前幾筆，不分頁，最多 20 筆。
 	SuggestProductNames(context.Context, *connect.Request[v1alpha1.SuggestProductNamesRequest]) (*connect.Response[v1alpha1.SuggestProductNamesResponse], error)
 	// GetProduct 讀一個公開可見的商品的完整內容（含 SKU 與庫存）。ACTIVE 與 ARCHIVED 讀得到（ARCHIVED 的 availability 是不可購買）；
@@ -130,17 +131,24 @@ func NewCatalogPublicServiceClient(httpClient connect.HTTPClient, baseURL string
 	baseURL = strings.TrimRight(baseURL, "/")
 	catalogPublicServiceMethods := v1alpha1.File_hawkr_catalog_v1alpha1_catalog_proto.Services().ByName("CatalogPublicService").Methods()
 	return &catalogPublicServiceClient{
-		listProducts: connect.NewClient[v1alpha1.ListProductsRequest, v1alpha1.ListProductsResponse](
-			httpClient,
-			baseURL+CatalogPublicServiceListProductsProcedure,
-			connect.WithSchema(catalogPublicServiceMethods.ByName("ListProducts")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 		searchProducts: connect.NewClient[v1alpha1.SearchProductsRequest, v1alpha1.SearchProductsResponse](
 			httpClient,
 			baseURL+CatalogPublicServiceSearchProductsProcedure,
 			connect.WithSchema(catalogPublicServiceMethods.ByName("SearchProducts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getProductFilterOptions: connect.NewClient[v1alpha1.GetProductFilterOptionsRequest, v1alpha1.GetProductFilterOptionsResponse](
+			httpClient,
+			baseURL+CatalogPublicServiceGetProductFilterOptionsProcedure,
+			connect.WithSchema(catalogPublicServiceMethods.ByName("GetProductFilterOptions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCollectionProducts: connect.NewClient[v1alpha1.ListCollectionProductsRequest, v1alpha1.ListCollectionProductsResponse](
+			httpClient,
+			baseURL+CatalogPublicServiceListCollectionProductsProcedure,
+			connect.WithSchema(catalogPublicServiceMethods.ByName("ListCollectionProducts")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -184,8 +192,9 @@ func NewCatalogPublicServiceClient(httpClient connect.HTTPClient, baseURL string
 
 // catalogPublicServiceClient implements CatalogPublicServiceClient.
 type catalogPublicServiceClient struct {
-	listProducts            *connect.Client[v1alpha1.ListProductsRequest, v1alpha1.ListProductsResponse]
 	searchProducts          *connect.Client[v1alpha1.SearchProductsRequest, v1alpha1.SearchProductsResponse]
+	getProductFilterOptions *connect.Client[v1alpha1.GetProductFilterOptionsRequest, v1alpha1.GetProductFilterOptionsResponse]
+	listCollectionProducts  *connect.Client[v1alpha1.ListCollectionProductsRequest, v1alpha1.ListCollectionProductsResponse]
 	suggestProductNames     *connect.Client[v1alpha1.SuggestProductNamesRequest, v1alpha1.SuggestProductNamesResponse]
 	getProduct              *connect.Client[v1alpha1.GetProductRequest, v1alpha1.GetProductResponse]
 	listCategories          *connect.Client[v1alpha1.ListCategoriesRequest, v1alpha1.ListCategoriesResponse]
@@ -193,14 +202,20 @@ type catalogPublicServiceClient struct {
 	suggestTrendingHashtags *connect.Client[v1alpha1.SuggestTrendingHashtagsRequest, v1alpha1.SuggestTrendingHashtagsResponse]
 }
 
-// ListProducts calls hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts.
-func (c *catalogPublicServiceClient) ListProducts(ctx context.Context, req *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error) {
-	return c.listProducts.CallUnary(ctx, req)
-}
-
 // SearchProducts calls hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts.
 func (c *catalogPublicServiceClient) SearchProducts(ctx context.Context, req *connect.Request[v1alpha1.SearchProductsRequest]) (*connect.Response[v1alpha1.SearchProductsResponse], error) {
 	return c.searchProducts.CallUnary(ctx, req)
+}
+
+// GetProductFilterOptions calls
+// hawkr.catalog.v1alpha1.CatalogPublicService.GetProductFilterOptions.
+func (c *catalogPublicServiceClient) GetProductFilterOptions(ctx context.Context, req *connect.Request[v1alpha1.GetProductFilterOptionsRequest]) (*connect.Response[v1alpha1.GetProductFilterOptionsResponse], error) {
+	return c.getProductFilterOptions.CallUnary(ctx, req)
+}
+
+// ListCollectionProducts calls hawkr.catalog.v1alpha1.CatalogPublicService.ListCollectionProducts.
+func (c *catalogPublicServiceClient) ListCollectionProducts(ctx context.Context, req *connect.Request[v1alpha1.ListCollectionProductsRequest]) (*connect.Response[v1alpha1.ListCollectionProductsResponse], error) {
+	return c.listCollectionProducts.CallUnary(ctx, req)
 }
 
 // SuggestProductNames calls hawkr.catalog.v1alpha1.CatalogPublicService.SuggestProductNames.
@@ -232,11 +247,9 @@ func (c *catalogPublicServiceClient) SuggestTrendingHashtags(ctx context.Context
 // CatalogPublicServiceHandler is an implementation of the
 // hawkr.catalog.v1alpha1.CatalogPublicService service.
 type CatalogPublicServiceHandler interface {
-	// ListProducts 是買家瀏覽的商品列表（分類頁、市集、店家的商品頁）；不帶關鍵字，關鍵字搜尋用 SearchProducts。filter 的欄位全部選填，之間是 AND。
-	// 要看收藏的商品用 BuyerAppService.ListFavorites，追蹤的店家的商品用 BuyerAppService.ListFollowedStoreProducts。
-	ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error)
-	// SearchProducts 依關鍵字找商品（標題、描述文字、標籤、分類名稱與選項的 searchable_text，pg_trgm），預設依相關度排序。
 	SearchProducts(context.Context, *connect.Request[v1alpha1.SearchProductsRequest]) (*connect.Response[v1alpha1.SearchProductsResponse], error)
+	GetProductFilterOptions(context.Context, *connect.Request[v1alpha1.GetProductFilterOptionsRequest]) (*connect.Response[v1alpha1.GetProductFilterOptionsResponse], error)
+	ListCollectionProducts(context.Context, *connect.Request[v1alpha1.ListCollectionProductsRequest]) (*connect.Response[v1alpha1.ListCollectionProductsResponse], error)
 	// SuggestProductNames 是搜尋框輸入時的建議：商品名稱符合的前幾筆，不分頁，最多 20 筆。
 	SuggestProductNames(context.Context, *connect.Request[v1alpha1.SuggestProductNamesRequest]) (*connect.Response[v1alpha1.SuggestProductNamesResponse], error)
 	// GetProduct 讀一個公開可見的商品的完整內容（含 SKU 與庫存）。ACTIVE 與 ARCHIVED 讀得到（ARCHIVED 的 availability 是不可購買）；
@@ -258,17 +271,24 @@ type CatalogPublicServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewCatalogPublicServiceHandler(svc CatalogPublicServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	catalogPublicServiceMethods := v1alpha1.File_hawkr_catalog_v1alpha1_catalog_proto.Services().ByName("CatalogPublicService").Methods()
-	catalogPublicServiceListProductsHandler := connect.NewUnaryHandler(
-		CatalogPublicServiceListProductsProcedure,
-		svc.ListProducts,
-		connect.WithSchema(catalogPublicServiceMethods.ByName("ListProducts")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
 	catalogPublicServiceSearchProductsHandler := connect.NewUnaryHandler(
 		CatalogPublicServiceSearchProductsProcedure,
 		svc.SearchProducts,
 		connect.WithSchema(catalogPublicServiceMethods.ByName("SearchProducts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogPublicServiceGetProductFilterOptionsHandler := connect.NewUnaryHandler(
+		CatalogPublicServiceGetProductFilterOptionsProcedure,
+		svc.GetProductFilterOptions,
+		connect.WithSchema(catalogPublicServiceMethods.ByName("GetProductFilterOptions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogPublicServiceListCollectionProductsHandler := connect.NewUnaryHandler(
+		CatalogPublicServiceListCollectionProductsProcedure,
+		svc.ListCollectionProducts,
+		connect.WithSchema(catalogPublicServiceMethods.ByName("ListCollectionProducts")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -309,10 +329,12 @@ func NewCatalogPublicServiceHandler(svc CatalogPublicServiceHandler, opts ...con
 	)
 	return "/hawkr.catalog.v1alpha1.CatalogPublicService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case CatalogPublicServiceListProductsProcedure:
-			catalogPublicServiceListProductsHandler.ServeHTTP(w, r)
 		case CatalogPublicServiceSearchProductsProcedure:
 			catalogPublicServiceSearchProductsHandler.ServeHTTP(w, r)
+		case CatalogPublicServiceGetProductFilterOptionsProcedure:
+			catalogPublicServiceGetProductFilterOptionsHandler.ServeHTTP(w, r)
+		case CatalogPublicServiceListCollectionProductsProcedure:
+			catalogPublicServiceListCollectionProductsHandler.ServeHTTP(w, r)
 		case CatalogPublicServiceSuggestProductNamesProcedure:
 			catalogPublicServiceSuggestProductNamesHandler.ServeHTTP(w, r)
 		case CatalogPublicServiceGetProductProcedure:
@@ -332,12 +354,16 @@ func NewCatalogPublicServiceHandler(svc CatalogPublicServiceHandler, opts ...con
 // UnimplementedCatalogPublicServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCatalogPublicServiceHandler struct{}
 
-func (UnimplementedCatalogPublicServiceHandler) ListProducts(context.Context, *connect.Request[v1alpha1.ListProductsRequest]) (*connect.Response[v1alpha1.ListProductsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.catalog.v1alpha1.CatalogPublicService.ListProducts is not implemented"))
-}
-
 func (UnimplementedCatalogPublicServiceHandler) SearchProducts(context.Context, *connect.Request[v1alpha1.SearchProductsRequest]) (*connect.Response[v1alpha1.SearchProductsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.catalog.v1alpha1.CatalogPublicService.SearchProducts is not implemented"))
+}
+
+func (UnimplementedCatalogPublicServiceHandler) GetProductFilterOptions(context.Context, *connect.Request[v1alpha1.GetProductFilterOptionsRequest]) (*connect.Response[v1alpha1.GetProductFilterOptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.catalog.v1alpha1.CatalogPublicService.GetProductFilterOptions is not implemented"))
+}
+
+func (UnimplementedCatalogPublicServiceHandler) ListCollectionProducts(context.Context, *connect.Request[v1alpha1.ListCollectionProductsRequest]) (*connect.Response[v1alpha1.ListCollectionProductsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.catalog.v1alpha1.CatalogPublicService.ListCollectionProducts is not implemented"))
 }
 
 func (UnimplementedCatalogPublicServiceHandler) SuggestProductNames(context.Context, *connect.Request[v1alpha1.SuggestProductNamesRequest]) (*connect.Response[v1alpha1.SuggestProductNamesResponse], error) {

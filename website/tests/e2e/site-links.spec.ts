@@ -13,8 +13,8 @@ import {
 import { canonicalSellerSegment } from "./helpers/canonical-seller";
 import {
 	catalogProducts,
-	LIST_PRODUCTS_PATH,
-	postListProducts,
+	postSearchProducts,
+	SEARCH_PRODUCTS_PATH,
 } from "./helpers/catalog-fixtures";
 import {
 	DYNAMIC_ROUTE_CATALOG,
@@ -113,14 +113,14 @@ interface DocumentResponse {
 	body: string;
 }
 
-async function listProductsWithRetry(
+async function searchProductsWithRetry(
 	request: APIRequestContext,
 ): Promise<JsonResponse> {
-	const url = LIST_PRODUCTS_PATH;
+	const url = SEARCH_PRODUCTS_PATH;
 	let lastFailure = "request was not attempted";
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
-			const response = await postListProducts(request, 1);
+			const response = await postSearchProducts(request, 1);
 			const status = response.status();
 			if (status >= 400 && status < 500) {
 				throw new Error(`${status} ${url}`);
@@ -149,7 +149,7 @@ async function listProductsWithRetry(
 async function discoverPublicDynamicFixtures(
 	request: APIRequestContext,
 ): Promise<PublicDynamicFixtureIds | null> {
-	const { body } = await listProductsWithRetry(request);
+	const { body } = await searchProductsWithRetry(request);
 	const [record] = catalogProducts(body);
 	if (!record) return null;
 	const { productId, storeId } = record;
