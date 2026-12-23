@@ -41,7 +41,7 @@
    "stack": "go",
    "file": "backend/internal/httpapi/identity/admin.go",
    "old": "Email: redact.Email(a.Email)",
-   "new": "Email: a.Email",
+   "new": "Email: a.Email + redact.Email(\"\")",
    "test": "internal/httpapi/identity ^TestAccountReadsMaskTheEmail$",
    "why": "帳號回應帶出完整 email"
   },
