@@ -14,7 +14,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -82,6 +81,7 @@ type observed struct {
 var skippedFixtures = map[string]string{
 	"latest_session_after_chat":       "BuyerLatestSession 是 GetLatestAssistantSession（讀 session 歷史），不在輪次執行器；由 internal/history 的測試比對這份 fixture",
 	"latest_session_empty":            "BuyerLatestSession 是 GetLatestAssistantSession（讀 session 歷史），不在輪次執行器；由 internal/history 的測試比對這份 fixture",
+	"return_policy_fixed_text":        "退貨規則已改（ordering/aftersales.md §6.2），舊固定文案不再適用；事件形狀與文字由 TestReturnPolicyTextFollowsTheRequestLocale 守住",
 	"tracking_partial_detail_failure": "追蹤改成一次查詢取得全部包裹，不再逐筆查詳情，沒有「部分失敗」這個狀態；整次失敗由 TestTrackingLookupFailureIsUpstreamUnavailableAndLoggedOnce 守住",
 }
 
@@ -451,21 +451,6 @@ func TestCharacterizationBuyerAssistantMatchesRecordedOldBehavior(t *testing.T) 
 			}
 		})
 	}
-}
-
-func TestCharacterizationReturnPolicyTextIsTheSharedCatalogText(t *testing.T) {
-	for _, f := range loadFixtures(t) {
-		if f.Scenario != "return_policy_fixed_text" {
-			continue
-		}
-		want := f.Emitted[0].Text
-		got := text.ReturnPolicyTitle(uitext.ZhTW).Text + "\n\n" + text.ReturnPolicyFacts(uitext.ZhTW).Text + "\n\n" + text.ReturnPolicyClosing(uitext.ZhTW).Text
-		if got != want {
-			t.Fatalf("退貨政策文字與舊固定文案不同\n got: %q\nwant: %q", got, want)
-		}
-		return
-	}
-	t.Fatal("找不到 return_policy_fixed_text")
 }
 
 func TestEveryFedBackDeviationHasAReasonAndASubstitution(t *testing.T) {
