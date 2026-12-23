@@ -42,7 +42,7 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | 舊值 | 去向 |
 |---|---|
 | `CartItemStatus`（NORMAL、LOCKED） | 刪除：沒有鎖定（D2），表沒有狀態欄 |
-| `CartItemUnavailableReason`（含 `LOOKUP_FAILED`） | proto enum `CartLineUnavailableReason`（NOT_PURCHASABLE、OUT_OF_STOCK、INSUFFICIENT_STOCK）；`LOOKUP_FAILED` 刪除（D4）。CodeMeta 那段仍被 Java order-service 引用，延後到 B8 |
+| `CartItemUnavailableReason`（含 `LOOKUP_FAILED`） | proto enum `CartLineUnavailableReason`（NOT_PURCHASABLE、OUT_OF_STOCK、INSUFFICIENT_STOCK）；`LOOKUP_FAILED` 刪除（D4）。CodeMeta 那段已在 B8 步驟 9 刪除 |
 | 503 `SERVICE_UNAVAILABLE` | 刪除：in-process，catalog 讀取失敗是內部錯誤 |
 | 6001 `CART_ITEM_NOT_FOUND` | not_found 與模組句子，不帶 reason |
 | 6002 `INVALID_SKU` | 加入時查不到規格：not_found 與模組句子；不能買：failed_precondition 與 `PRODUCT_NOT_PURCHASABLE` |

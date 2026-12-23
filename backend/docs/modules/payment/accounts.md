@@ -12,7 +12,7 @@
   - 對外契約的收款帳戶列舉（`PaymentAccountStatus`、`RequirementCollection`）與呼叫端宣告用的內嵌開通執行環境列舉（`EmbeddedOnboardingRuntime`）由 payment 擁有，在 `hawkr.payment.v1alpha1`（`api/hawkr/payment/v1alpha1/payment.proto`）；seller 與 admin payment 的 proto 都 import 它，共用文案目錄的 key 是 `payment.PaymentAccountStatus.*`、`payment.RequirementCollection.*`。
   - webhook：`ReceiveEvent`（HTTP 入口 `POST /webhooks/stripe`，`internal/httpapi/payment`）；付款事件 `ReceivePaymentEvent`（`POST /webhooks/stripe-payments`，獨立的 destination 與簽章密鑰）。
   - 付款：`CreatePayment(buyerID, orderNos)`（一次結帳的 N 張訂單，過渡期一張）、`GetPayment`（買家，§9）、`ChargeConfigured`；job 的內容 `CreatePaymentIntent`、`SyncPayment`、`SweepPayments` 給 worker 與測試。
-  - 服務間讀取與關閉（過渡期 legacy paymentserver 用，§13）：`PaymentByOrderNo`、`PaymentsByOrderNos`、`RefundByRequestKey`、`RefundsByRequestKeys`、`LatestRefundsByOrderNos`、`CloseOrderPayment`；job 的內容 `CloseOrderPaymentAttempt`。
+  - 服務間讀取與關閉（§13）：`PaymentByOrderNo`、`PaymentsByOrderNos`、`RefundByRequestKey`、`RefundsByRequestKeys`、`LatestRefundsByOrderNos`、`CloseOrderPayment`；job 的內容 `CloseOrderPaymentAttempt`。
   - 退款：`CreatePaymentRefund`（§12）；job 的內容 `RefundPayment`、`SyncPaymentRefund` 給 worker 與測試。
   - 賣家款項（§10）：`ReleaseOrderSettlement`（放行）、`RetryOrderSettlement`（後台重新嘗試）、`OrdersWaitingForAccount`、`ListPaymentMovements`、`ListBlockedSettlements`；job 的內容 `SendMovement`、`RunSettle` 給 worker 與測試。
   - 事件：`PayoutAccountChanged`、`PaymentChanged`、`RefundChanged`、`AutoRefundCompleted`（§5）。

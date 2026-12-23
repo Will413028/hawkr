@@ -1224,14 +1224,3 @@ func (q *Queries) MaxTransitDaysByOrderID(ctx context.Context, orderID uuid.UUID
 	err := row.Scan(&transit_days_max)
 	return transit_days_max, err
 }
-
-const ownsOrder = `-- name: OwnsOrder :one
-SELECT EXISTS (SELECT 1 FROM ordering.orders WHERE order_no = $1)
-`
-
-func (q *Queries) OwnsOrder(ctx context.Context, orderNo string) (bool, error) {
-	row := q.db.QueryRow(ctx, ownsOrder, orderNo)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}

@@ -1,7 +1,6 @@
 package config
 
 import (
-	"fmt"
 	"os"
 	"strings"
 
@@ -16,10 +15,6 @@ type Config struct {
 	TLSCert     string
 	TLSKey      string
 	GinMode     string
-
-	MediaBaseURL string
-
-	WebBaseURL string
 
 	RateLimitWindowSeconds     int
 	RateLimitModeratePerWindow int
@@ -52,15 +47,13 @@ func (c *Config) TLSEnabled() bool {
 
 func Load() (*Config, error) {
 	cfg := &Config{
-		Env:          pkgconfig.GetEnvOrDefault("APP_ENV", "development"),
-		Port:         pkgconfig.GetEnvOrDefault("PORT", "9900"),
-		DebugPort:    pkgconfig.GetEnvOrDefault("DEBUG_PORT", "9901"),
-		MetricsPort:  pkgconfig.GetEnvOrDefault("METRICS_PORT", "9902"),
-		TLSCert:      os.Getenv("TLS_CERT_PATH"),
-		TLSKey:       os.Getenv("TLS_KEY_PATH"),
-		GinMode:      os.Getenv("GIN_MODE"),
-		MediaBaseURL: pkgconfig.GetEnvOrDefault("MEDIA_BASE_URL", ""),
-		WebBaseURL:   pkgconfig.GetEnvOrDefault("WEB_BASE_URL", "http://localhost:3000"),
+		Env:         pkgconfig.GetEnvOrDefault("APP_ENV", "development"),
+		Port:        pkgconfig.GetEnvOrDefault("PORT", "9900"),
+		DebugPort:   pkgconfig.GetEnvOrDefault("DEBUG_PORT", "9901"),
+		MetricsPort: pkgconfig.GetEnvOrDefault("METRICS_PORT", "9902"),
+		TLSCert:     os.Getenv("TLS_CERT_PATH"),
+		TLSKey:      os.Getenv("TLS_KEY_PATH"),
+		GinMode:     os.Getenv("GIN_MODE"),
 
 		RateLimitWindowSeconds:        pkgconfig.GetEnvAsIntOrDefault("RATE_LIMIT_WINDOW_SECONDS", 60),
 		RateLimitModeratePerWindow:    pkgconfig.GetEnvAsIntOrDefault("RATE_LIMIT_MODERATE_PER_WINDOW", 600),
@@ -81,9 +74,6 @@ func Load() (*Config, error) {
 			SignKey:  os.Getenv("DOCS_SIGN_KEY"),
 		},
 	}
-	if err := cfg.Validate(); err != nil {
-		return nil, err
-	}
 	return cfg, nil
 }
 
@@ -99,11 +89,4 @@ func splitCSV(v string) []string {
 		}
 	}
 	return out
-}
-
-func (c *Config) Validate() error {
-	if c.MediaBaseURL == "" {
-		return fmt.Errorf("missing required config: MEDIA_BASE_URL")
-	}
-	return nil
 }

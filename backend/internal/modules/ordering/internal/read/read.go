@@ -54,10 +54,6 @@ func pageBounds(page, size int) (limit int32, offset int64, err error) {
 	return int32(size), int64(page-1) * int64(size), nil
 }
 
-func (s *Service) OwnsOrder(ctx context.Context, orderNo string) (bool, error) {
-	return s.q(ctx).OwnsOrder(ctx, orderNo)
-}
-
 func (s *Service) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	return s.q(ctx).HasBuyerStoreSpending(ctx, store.HasBuyerStoreSpendingParams{BuyerID: buyerID, StoreID: storeID})
 }

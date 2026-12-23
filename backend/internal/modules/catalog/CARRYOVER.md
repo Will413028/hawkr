@@ -89,4 +89,4 @@ Java product-service 對外發的事件只有 `ProductEventPublisher` 的五個�
 
 | 項目 | 現況 | 擁有者與移除條件 |
 |---|---|---|
-| `ShippingTemperature`（CodeMeta 與 `api/proto/product/product.proto` 的 `temperature`） | Java order-service 結帳仍讀（`ProductGrpcClient`、`BatchGetProductForCheckout`），catalog 不存溫層 | 擁有者 B8（ordering）；移除條件：Java order-service 刪除，屆時刪 CodeMeta 的 `ShippingTemperature`、`product.proto` 與 `services/java/shared/java-proto` 的 `temperature` 欄位 |
+| `ShippingTemperature`（CodeMeta 與舊 `product.proto` 的 `temperature`） | 已在 B8 步驟 9 刪除 | 無 |

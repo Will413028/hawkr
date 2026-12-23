@@ -4,11 +4,8 @@ on:
   pull_request:
     paths: &proto_paths
       - 'backend/api/proto/**'
-      - 'backend/internal/legacy/proto/**'
       - 'backend/pkg/proto/**'
-      - 'backend/services/java/shared/java-proto/src/main/proto/**'
       - 'backend/scripts/gen-go-proto.sh'
-      - 'backend/scripts/gen-java-proto.sh'
       - 'backend/scripts/proto/**'
       - '.github/workflows/backend-proto-generated-diff.yml'
   push:
@@ -100,42 +97,7 @@ jobs:
                 ./scripts/gen-go-proto.sh
                 git add pkg/proto && git commit
 
-            改了 proto 的完整同步流程見 10 檔 §3——Go 生成檔只是第一步，Java 端還要：
-
-                ./scripts/gen-java-proto.sh      # combine api/proto + internal/legacy/proto/{coupon,invoice} → java-proto + mvn install
-
-            以及移除欄位前先 grep 全部 Go caller。
-
-          EOF
-          exit 1
-
-      - name: Java 端 proto 副本與 source protos 對拍
-        if: always()
-        run: |
-          set -uo pipefail
-          JAVA_PROTO="services/java/shared/java-proto/src/main/proto"
-          EXPECTED_PROTO="$(mktemp -d)"
-          trap 'rm -rf "$EXPECTED_PROTO"' EXIT
-          cp -R api/proto/. "$EXPECTED_PROTO/"
-          mkdir -p "$EXPECTED_PROTO/coupon"
-          cp internal/legacy/proto/coupon/coupon.proto "$EXPECTED_PROTO/coupon/coupon.proto"
-          mkdir -p "$EXPECTED_PROTO/invoice"
-          cp internal/legacy/proto/invoice/invoice.proto "$EXPECTED_PROTO/invoice/invoice.proto"
-          if diff -r -x '.DS_Store' "$EXPECTED_PROTO" "$JAVA_PROTO"; then
-            echo "✓ Java 端 proto 副本與 API／legacy proto sources 一致"
-            exit 0
-          fi
-          echo ""
-          echo "::error::$JAVA_PROTO 與 API／legacy proto sources 不同步"
-          cat <<'EOF'
-
-            Java 微服務透過 proto-common JAR 取得 proto（10 檔 §3：禁止服務本地 src/main/proto），
-            這份副本落後 = 所有 Java 服務都在用舊的 message 定義編譯。
-
-            修法：
-
-                ./scripts/gen-java-proto.sh
-                git add services/java/shared/java-proto/src/main/proto && git commit
+            移除欄位前先 grep 全部 Go caller。
 
           EOF
           exit 1

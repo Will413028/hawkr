@@ -1,29 +1,8 @@
 package config
 
 import (
-	"strings"
 	"testing"
 )
-
-func TestConfig_Validate(t *testing.T) {
-	t.Run("valid config", func(t *testing.T) {
-		cfg := &Config{MediaBaseURL: "https://test-media.example.com"}
-		if err := cfg.Validate(); err != nil {
-			t.Fatalf("expected nil, got %v", err)
-		}
-	})
-
-	t.Run("missing MediaBaseURL", func(t *testing.T) {
-		cfg := &Config{}
-		err := cfg.Validate()
-		if err == nil {
-			t.Fatal("expected error for missing MEDIA_BASE_URL")
-		}
-		if !strings.Contains(err.Error(), "MEDIA_BASE_URL") {
-			t.Errorf("error should mention MEDIA_BASE_URL: %v", err)
-		}
-	})
-}
 
 func TestConfig_LoadDefaults(t *testing.T) {
 	cfg := &Config{
@@ -44,26 +23,6 @@ func TestConfig_LoadDefaults(t *testing.T) {
 	}
 	if cfg.MetricsPort != "9902" {
 		t.Errorf("expected MetricsPort=9902, got %s", cfg.MetricsPort)
-	}
-}
-
-func TestConfig_LoadMediaBaseURLRequired(t *testing.T) {
-	t.Setenv("MEDIA_BASE_URL", "")
-	if _, err := Load(); err == nil {
-		t.Fatal("expected Load() to fail when MEDIA_BASE_URL is unset, got nil error")
-	} else if !strings.Contains(err.Error(), "MEDIA_BASE_URL") {
-		t.Fatalf("error should name MEDIA_BASE_URL, got %v", err)
-	}
-}
-
-func TestConfig_LoadMediaBaseURLOverride(t *testing.T) {
-	t.Setenv("MEDIA_BASE_URL", "https://media.example.com")
-	cfg, err := Load()
-	if err != nil {
-		t.Fatalf("Load() failed: %v", err)
-	}
-	if cfg.MediaBaseURL != "https://media.example.com" {
-		t.Errorf("expected MediaBaseURL override, got %s", cfg.MediaBaseURL)
 	}
 }
 

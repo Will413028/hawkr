@@ -40,21 +40,18 @@ func TestServeRunnerRegistryRunsIMAndNotification(t *testing.T) {
 	}
 }
 
-func TestWorkerConsumerRegistryRunsBuyerAndCatalogConsumers(t *testing.T) {
-	called := map[string]bool{}
+func TestWorkerConsumerRegistryRunsBuyerConsumer(t *testing.T) {
+	called := false
 	consumers := newWorkerConsumers(
-		workerRunnerProbe{run: func(context.Context) { called["buyer"] = true }},
-		workerRunnerProbe{run: func(context.Context) { called["catalog"] = true }},
+		workerRunnerProbe{run: func(context.Context) { called = true }},
 		"rabbitmq://test", nil,
 	)
-	for _, consumer := range consumers {
-		consumer.run(t.Context())
+	if len(consumers) != 1 || consumers[0].name != "buyer" {
+		t.Fatalf("worker consumers = %v", consumers)
 	}
-	if got := []string{consumers[0].name, consumers[1].name}; !slices.Equal(got, []string{"buyer", "catalog"}) {
-		t.Fatalf("worker consumer names = %v", got)
-	}
-	if len(called) != 2 {
-		t.Fatalf("consumers called = %v", called)
+	consumers[0].run(t.Context())
+	if !called {
+		t.Fatal("buyer consumer was not run")
 	}
 }
 

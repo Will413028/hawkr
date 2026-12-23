@@ -1,7 +1,7 @@
 
 -- name: InsertVoucher :execrows
-INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, source_type, source_id, status, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(campaign_id), sqlc.arg(buyer_id), sqlc.arg(origin), sqlc.narg(source_type), sqlc.narg(source_id), 'AVAILABLE', sqlc.arg(now), sqlc.arg(now))
+INSERT INTO coupon.coupon_vouchers (id, campaign_id, buyer_id, origin, status, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(campaign_id), sqlc.arg(buyer_id), sqlc.arg(origin), 'AVAILABLE', sqlc.arg(now), sqlc.arg(now))
 ON CONFLICT (campaign_id, buyer_id) DO NOTHING;
 
 -- name: ListHeldBuyers :many
@@ -90,9 +90,6 @@ WHERE voucher_id = sqlc.arg(voucher_id) AND lock_key = sqlc.arg(lock_key) AND st
 -- name: InsertLog :exec
 INSERT INTO coupon.coupon_redemption_logs (campaign_id, voucher_id, buyer_id, action, order_no, operator_admin_id, operator_store_id, reason, voided_count, created_at)
 VALUES (sqlc.arg(campaign_id), sqlc.narg(voucher_id), sqlc.narg(buyer_id), sqlc.arg(action), sqlc.narg(order_no), sqlc.narg(operator_admin_id), sqlc.narg(operator_store_id), sqlc.narg(reason), sqlc.narg(voided_count), sqlc.arg(now));
-
--- name: GetVoucherBySource :one
-SELECT * FROM coupon.coupon_vouchers WHERE source_type = sqlc.arg(source_type) AND source_id = sqlc.arg(source_id);
 
 -- name: ListBuyerVouchers :many
 SELECT * FROM coupon.coupon_vouchers

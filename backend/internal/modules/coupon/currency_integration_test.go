@@ -78,37 +78,6 @@ func TestSellerCampaignMustUseTheStoreCurrency(t *testing.T) {
 	}
 }
 
-func TestCompensationCampaignTakesTheStoreCurrency(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	res, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-CUR", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(windowLen), Title: "補償", Issuer: coupon.Issuer{StoreID: storeA},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Campaign.Currency != "TWD" || f.campaignCurrency(res.Campaign.ID) != "TWD" {
-		t.Fatalf("補償活動的幣別 = %q，DB = %q", res.Campaign.Currency, f.campaignCurrency(res.Campaign.ID))
-	}
-}
-
-func TestCompensationForAStoreWithACurrencyOutsideTheTableIsRefused(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	f.dir.setCurrency(storeA, "USD")
-	_, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-USD", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 600, EndAt: base.Add(windowLen), Title: "補償", Issuer: coupon.Issuer{StoreID: storeA},
-	})
-	if err == nil {
-		t.Fatal("補償活動的幣別取自店家；店家幣別不在平台幣別表時不能建立")
-	}
-	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns"); n != 0 {
-		t.Fatalf("被拒的補償寫了 %d 張活動", n)
-	}
-}
-
 func TestLockAndQuoteTreatAnOrderInAnotherCurrencyAsNotApplicable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

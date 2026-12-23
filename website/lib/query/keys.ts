@@ -263,8 +263,6 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "order-counts", params ?? {}] as const,
 		afterSales: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["seller", ...idPrefix(id), "after-sales", params ?? {}] as const,
-		afterSale: (id: QueryIdentity, caseNo: string) =>
-			["seller", ...idPrefix(id), "after-sales", String(caseNo)] as const,
 		forum: (
 			id: QueryIdentity,
 			sellerId: string | number,
@@ -326,8 +324,6 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "customers", params ?? {}] as const,
 		customer: (id: QueryIdentity, buyerId: string | number) =>
 			["seller", ...idPrefix(id), "customers", String(buyerId)] as const,
-		customerLookup: (id: QueryIdentity, buyerId: string | number) =>
-			["seller", ...idPrefix(id), "customer-lookups", String(buyerId)] as const,
 		tags: (id: QueryIdentity) => ["seller", ...idPrefix(id), "tags"] as const,
 		coupons: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["seller", ...idPrefix(id), "coupons", params ?? {}] as const,

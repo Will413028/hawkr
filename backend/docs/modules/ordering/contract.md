@@ -99,7 +99,6 @@
 | `Module` | `HasOpenOrders` | accountdeletion、accountsuspension | `rpc.csv:GetMyOrderStatusCounts` | 以「有無未結訂單」布林取代整組計數 |
 | `Module` | `HasOpenStoreOrders` | seller（`seller.Orders` port） | `rpc.csv:GetSellerOrderStatusCounts` | 以「店家有無未結訂單」布林供賣家關店檢查 |
 | `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | `rpc.csv:GetSellerOrderStatusCounts` | 供賣家儀表板讀取各狀態計數 |
-| `Module` | `OwnsOrder` | internal/legacy/paymentrelay（D32） | — | 步驟 3a／3c 判斷訂單是否屬新 ordering，使新流程付款／退款事件不轉送 Java（已於步驟 3a 定稿） |
 | `Module` | `StoreOrderStats` | discovery | `rpc.csv:ListStoreOrderStats` | — |
 | `Module` | `StorePeriodOrderStats` | seller 儀表板 | `rpc.csv:GetStorePeriodOrderStats` | — |
 | `Module` | `ListOrders` | assistant | `rpc.csv:GetMyOrders` | — |

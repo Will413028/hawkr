@@ -16,8 +16,7 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -77,7 +76,7 @@ func builderTestOptions(t *testing.T) appOptions {
 	return options
 }
 
-func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
+func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 	options := builderTestOptions(t)
 	app, err := buildServeApp(t.Context(), options)
 	if err != nil {
@@ -97,43 +96,16 @@ func TestServeAppBuilderRegistersCouponRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
 		t.Fatal("serve app is missing the content match measure subscriber")
 	}
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, couponconnect.CouponServiceValidateCouponProcedure, strings.NewReader("{"))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, accountconnect.DelegationServiceGetCurrentSessionProcedure, strings.NewReader("{"))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Connect-Protocol-Version", "1")
 	response := httptest.NewRecorder()
 	app.graph.legacyMux.ServeHTTP(response, request)
 	if response.Code == http.StatusNotFound || response.Code == http.StatusOK {
-		t.Fatalf("coupon Connect procedure returned %d: %s", response.Code, response.Body.String())
+		t.Fatalf("account Connect procedure returned %d: %s", response.Code, response.Body.String())
 	}
 	if app.graph.handler == nil || app.graph.hub == nil {
 		t.Fatalf("serve graph handler=%T hub=%T", app.graph.handler, app.graph.hub)
-	}
-}
-
-func TestServeAppLegacyListenerServesCatalogStockProcedures(t *testing.T) {
-	options := builderTestOptions(t)
-	app, err := buildServeApp(t.Context(), options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := app.close(); err != nil {
-			t.Errorf("close serve app: %v", err)
-		}
-	})
-	for _, procedure := range []string{
-		productconnect.ProductServiceDeductStockProcedure,
-		productconnect.ProductServiceRestoreStockProcedure,
-		productconnect.ProductServiceBatchGetProductForCheckoutProcedure,
-	} {
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader("{"))
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Connect-Protocol-Version", "1")
-		response := httptest.NewRecorder()
-		app.graph.legacyMux.ServeHTTP(response, request)
-		if response.Code == http.StatusNotFound || response.Code == http.StatusOK {
-			t.Fatalf("%s returned %d: %s", procedure, response.Code, response.Body.String())
-		}
 	}
 }
 
@@ -179,7 +151,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 			t.Errorf("River rejected registered kind %q: %v", kind, err)
 		}
 	}
-	wantConsumers := []string{"buyer", "catalog"}
+	wantConsumers := []string{"buyer"}
 	gotConsumers := make([]string, 0, len(app.graph.consumers))
 	for _, consumer := range app.graph.consumers {
 		gotConsumers = append(gotConsumers, consumer.name)

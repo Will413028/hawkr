@@ -64,24 +64,6 @@
    "why": "The store-side method no longer declares the chat-read capability."
   },
   {
-   "id": "seller-order-buyer-filter-resolved-as-account",
-   "stack": "go:backend/gateway",
-   "file": "backend/gateway/internal/handler/order.go",
-   "old": "buyerIDFilter, ok := parseSellerViewBuyerFilter(c, c.DefaultQuery(\"buyer_id\", \"\"))",
-   "new": "buyerIDFilter, ok := h.resolveOptionalBuyerFilterQuery(c, c.DefaultQuery(\"buyer_id\", \"\"))",
-   "test": "internal/handler ^TestGetMyOrders_SellerView_BuyerIDIsTheCRMSurrogateNotAnAccountID$",
-   "why": "The seller view treats buyer_id as an account ID again, so a CRM buyer surrogate is replaced by another buyer."
-  },
-  {
-   "id": "seller-order-buyer-filter-allows-zero",
-   "stack": "go:backend/gateway",
-   "file": "backend/gateway/internal/handler/resolve_buyer.go",
-   "old": "err != nil || id <= 0",
-   "new": "err != nil || id < 0",
-   "test": "internal/handler ^TestGetMyOrders_SellerView_InvalidBuyerIDIs400AndNeverReachesOrderService$",
-   "why": "buyer_id=0 is accepted and downstream treats it as no filter."
-  },
-  {
    "id": "review-is-mine-ignores-the-viewer",
    "stack": "go",
    "file": "backend/internal/httpapi/review/review.go",

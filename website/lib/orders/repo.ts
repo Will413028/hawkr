@@ -1,37 +1,6 @@
 import { authedFetch } from "../api/client";
-import type { RepoFetcher } from "../api/delegated";
-import {
-	OrderStatus as CodeMetaOrderStatus,
-	type SellerCancelReasonValue,
-} from "../codemeta/enums";
-import type {
-	CreateOrderInput,
-	CreateOrderResult,
-	Order,
-	OrderListResult,
-} from "./types";
-
-interface ServerListShape {
-	records?: unknown[];
-	list?: unknown[];
-	rows?: unknown[];
-	items?: unknown[];
-	page?: string | number;
-	pageSize?: string | number;
-	page_size?: string | number;
-	currentPage?: string | number;
-	current_page?: string | number;
-	total?: string | number;
-	totalCount?: string | number;
-	total_count?: string | number;
-	totalElements?: string | number;
-	total_elements?: string | number;
-	count?: string | number;
-	pagination?: Record<string, unknown>;
-	pageInfo?: Record<string, unknown>;
-	page_info?: Record<string, unknown>;
-	meta?: Record<string, unknown>;
-}
+import { OrderStatus as CodeMetaOrderStatus } from "../codemeta/enums";
+import type { Order } from "./types";
 
 const STATUS_NAME_BY_VALUE: Record<string, string> = {
 	[CodeMetaOrderStatus.PENDING_PAYMENT]: "pending_payment",
@@ -51,21 +20,6 @@ function normalizeStatus(raw: unknown): string {
 	const code = String(raw ?? "");
 	if (!code) return "pending_payment";
 	return STATUS_NAME_BY_VALUE[code] ?? code;
-}
-
-const STATUS_VALUE_BY_NAME: Record<string, string> = Object.fromEntries(
-	Object.entries(STATUS_NAME_BY_VALUE).map(([code, name]) => [name, code]),
-);
-
-function denormalizeStatus(name: string): string {
-	if (!name.includes(",")) return STATUS_VALUE_BY_NAME[name] ?? name;
-	return name
-		.split(",")
-		.map((token) => {
-			const trimmed = token.trim();
-			return STATUS_VALUE_BY_NAME[trimmed] ?? trimmed;
-		})
-		.join(",");
 }
 
 const ITEMS_KEY_ALIASES = [
@@ -730,170 +684,9 @@ export function normalizeOrder(raw: Record<string, unknown>): Order {
 	};
 }
 
-export interface FetchOrdersParams {
-	status?: string;
-	page?: number;
-	pageSize?: number;
-	buyerId?: string;
-
-	view?: "seller";
-
-	signal?: AbortSignal;
-}
-
-export interface OrderRepo {
-	fetchOrders(params?: FetchOrdersParams): Promise<OrderListResult>;
-	fetchOrder(orderNo: string, opts?: { view?: "seller" }): Promise<Order>;
-}
-
-export interface OrderRepoOptions {
-	root?: string;
-}
-
-export function createOrderRepo(
-	fetcher: RepoFetcher,
-	options: OrderRepoOptions = {},
-): OrderRepo {
-	const root = options.root ?? "/app/orders";
-	return {
-		fetchOrders: (params) => fetchOrdersWith(fetcher, root, params),
-		fetchOrder: (orderNo, opts) => fetchOrderWith(fetcher, root, orderNo, opts),
-	};
-}
-
-export const orderRepo = createOrderRepo(authedFetch);
-
-async function fetchOrdersWith(
-	fetcher: RepoFetcher,
-	root: string,
-	{
-		status,
-		page = 1,
-		pageSize = 20,
-		buyerId,
-		view,
-		signal,
-	}: FetchOrdersParams = {},
-): Promise<OrderListResult> {
-	const qs = new URLSearchParams({
-		page: String(page),
-		page_size: String(pageSize),
-	});
-	if (status) qs.set("status", denormalizeStatus(status));
-	if (view) qs.set("view", view);
-	if (buyerId) qs.set("buyer_id", buyerId);
-	const env = await fetcher<ServerListShape | unknown[]>(`${root}?${qs}`, {
-		signal,
-	});
-	const data = env.data;
-	const dataRecord = asRecord(data);
-	const pagination = dataRecord
-		? pickFirstRecord(dataRecord, [
-				"pagination",
-				"pageInfo",
-				"page_info",
-				"meta",
-			])
-		: undefined;
-	const rawList = Array.isArray(data)
-		? data
-		: dataRecord
-			? (pickFirstArray(dataRecord, ["records", "list", "rows", "items"]) ?? [])
-			: [];
-	const list = rawList as Record<string, unknown>[];
-	const resolvedPage = dataRecord
-		? (pickFirst(dataRecord, ["page", "currentPage", "current_page"]) ??
-			(pagination
-				? pickFirst(pagination, ["page", "currentPage", "current_page"])
-				: undefined))
-		: undefined;
-	const resolvedPageSize = dataRecord
-		? (pickFirst(dataRecord, ["pageSize", "page_size", "size", "limit"]) ??
-			(pagination
-				? pickFirst(pagination, ["pageSize", "page_size", "size", "limit"])
-				: undefined))
-		: undefined;
-	const resolvedTotal = dataRecord
-		? (pickFirst(dataRecord, [
-				"total",
-				"totalCount",
-				"total_count",
-				"totalElements",
-				"total_elements",
-				"count",
-			]) ??
-			(pagination
-				? pickFirst(pagination, [
-						"total",
-						"totalCount",
-						"total_count",
-						"totalElements",
-						"total_elements",
-						"count",
-					])
-				: undefined))
-		: undefined;
-	return {
-		records: list.map(normalizeOrder),
-		page: numberOrFallback(resolvedPage, page),
-		pageSize: numberOrFallback(resolvedPageSize, pageSize),
-		total: numberOrFallback(resolvedTotal, list.length),
-	};
-}
-
-export const fetchOrders: OrderRepo["fetchOrders"] = (params) =>
-	orderRepo.fetchOrders(params);
-
-export const fetchOrder: OrderRepo["fetchOrder"] = (orderNo, opts) =>
-	orderRepo.fetchOrder(orderNo, opts);
-
-async function fetchOrderWith(
-	fetcher: RepoFetcher,
-	root: string,
-	orderNo: string,
-	opts?: { view?: "seller" },
-): Promise<Order> {
-	const qs = opts?.view ? `?view=${opts.view}` : "";
-	const env = await fetcher<Record<string, unknown>>(
-		`${root}/${encodeURIComponent(orderNo)}${qs}`,
+export async function fetchOrder(orderNo: string): Promise<Order> {
+	const env = await authedFetch<Record<string, unknown>>(
+		`/app/orders/${encodeURIComponent(orderNo)}`,
 	);
 	return normalizeOrder(env.data ?? {});
-}
-
-export async function createOrder(
-	input: CreateOrderInput,
-): Promise<CreateOrderResult> {
-	const env = await authedFetch<Record<string, unknown>>("/app/orders", {
-		method: "POST",
-		json: input,
-	});
-	const data = env.data ?? {};
-	return {
-		orderNo: String(data.orderNo ?? data.order_no ?? ""),
-		tradeNo: data.tradeNo as string | undefined,
-		redirectUrl: data.redirectUrl as string | undefined,
-		uppFormData: data.uppFormData as Record<string, string> | undefined,
-	};
-}
-
-export interface SellerCancelResult {
-	orderNo: string;
-	refundAmount: string;
-}
-
-export async function cancelSellerOrder(
-	orderNo: string,
-	args: { reason: SellerCancelReasonValue; remark?: string },
-): Promise<SellerCancelResult> {
-	const body: Record<string, unknown> = { reason: args.reason };
-	if (args.remark?.trim()) body.remark = args.remark.trim();
-	const env = await authedFetch<Record<string, unknown>>(
-		`/app/orders/${encodeURIComponent(orderNo)}/seller_cancellations`,
-		{ method: "POST", json: body },
-	);
-	const data = env.data ?? {};
-	return {
-		orderNo: String(data.orderNo ?? orderNo),
-		refundAmount: String(data.refundAmount ?? ""),
-	};
 }

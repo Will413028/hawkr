@@ -5,10 +5,6 @@ const ordersSource = readFileSync(
 	new URL("./SellerOrdersPage.tsx", import.meta.url),
 	"utf8",
 );
-const afterSaleSource = readFileSync(
-	new URL("./AfterSalePanel.tsx", import.meta.url),
-	"utf8",
-);
 const orderLinesSource = readFileSync(
 	new URL("../../orders/components/OrderLineList.tsx", import.meta.url),
 	"utf8",
@@ -80,7 +76,6 @@ describe("seller order mobile work list", () => {
 		expect(mobileCard).not.toMatch(
 			/className="seller-orders__mobile-card-main"[^>]*aria-label=/,
 		);
-		expect(afterSaleSource).toContain("查看售後案件詳情");
 	});
 
 	it("collapses every phone order to one controlled summary row", () => {
@@ -122,12 +117,5 @@ describe("seller order mobile work list", () => {
 			'import AppImage from "@/components/shared/AppImage"',
 		);
 		expect(orderLinesSource).not.toContain('import Image from "next/image"');
-	});
-
-	it("gives after-sale cases the same phone list-to-drawer path", () => {
-		expect(afterSaleSource).toContain("seller-orders__mobile-view--aftersale");
-		expect(afterSaleSource).toContain("seller-orders__mobile-card--aftersale");
-		expect(afterSaleSource).toContain("onClick={() => setActiveCase(c)}");
-		expect(afterSaleSource).toContain("<AfterSaleDecisionDrawer");
 	});
 });

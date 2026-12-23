@@ -41,7 +41,6 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - `handling_due_at` 與運送期限是「第 N 個工作日結束」＝隔天台北 00:00（`model.BusinessDayEnd`）；細節見規格 §13。
 - `submit_transfer` 被丟棄後由 `ordering.resubmit_transfers` 補送；細節見規格 §13。
 - 全額退款、有實際消費與淨額只定義在 view `ordering.order_refunds`，query 不另寫（`TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders`）。
-- `OwnsOrder` 為純 `SELECT EXISTS` 查詢，不使用 `db.InReadSnapshot`，可安全融入呼叫端交易（`backend/AGENTS.md` 規則 3）。
 
 ## 不負責
 

@@ -185,12 +185,7 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 	if _, err := f.m.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: shopB.ID, StoreID: storeA + 1}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-9", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
-		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{StoreID: storeA},
-	}); err != nil {
-		t.Fatal(err)
-	}
+	f.compensationRow(t, coupon.Issuer{StoreID: storeA})
 
 	list := func(in coupon.AdminListInput) []uuid.UUID {
 		t.Helper()
@@ -291,20 +286,14 @@ func TestAdminEndCampaignRejectsStoreAndCompensationCampaigns(t *testing.T) {
 	ctx := context.Background()
 	shop := f.sellerCampaign(storeA)
 	shopVoucher := f.claim(shop, buyer1)
-	comp, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-ADM-1", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
-		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{AdminID: adminID},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, id := range map[string]uuid.UUID{"店家活動": shop.ID, "補償活動": comp.Campaign.ID} {
+	comp := f.compensationRow(t, coupon.Issuer{AdminID: adminID})
+	for name, id := range map[string]uuid.UUID{"店家活動": shop.ID, "補償活動": comp} {
 		_, err := f.m.AdminEndCampaign(ctx, actor("end"), coupon.EndCampaignInput{CampaignID: id, Reason: "x"})
 		if coupon.ReasonOf(err) != coupon.ReasonCampaignNotFound {
 			t.Errorf("%s：原因 = %q（%v），預期 %s", name, coupon.ReasonOf(err), err, coupon.ReasonCampaignNotFound)
 		}
 	}
-	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE id = ANY($1) AND status = 'ACTIVE'", []uuid.UUID{shop.ID, comp.Campaign.ID}); n != 2 {
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE id = ANY($1) AND status = 'ACTIVE'", []uuid.UUID{shop.ID, comp}); n != 2 {
 		t.Fatalf("兩個活動都不該被結束，ACTIVE 的有 %d 個", n)
 	}
 	if got := f.voucherStatus(shopVoucher.ID); got != "AVAILABLE" {
@@ -365,16 +354,10 @@ func TestAdminEndCampaignAuditUsesTheNormalizedReason(t *testing.T) {
 func TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	comp, err := f.m.IssueCompensation(ctx, coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-ADM-2", BuyerID: buyer1, StoreID: storeA, Amount: 100, MinOrderAmount: 500,
-		EndAt: base.Add(30 * windowLen), Title: "補償", Issuer: coupon.Issuer{AdminID: adminID},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: comp.Campaign.ID, BuyerIDs: []int64{buyer2}})
+	comp := f.compensationRow(t, coupon.Issuer{AdminID: adminID})
+	_, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: comp, BuyerIDs: []int64{buyer2}})
 	wantReason(t, err, coupon.ReasonCampaignNotFound)
-	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", comp.Campaign.ID); n != 1 {
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", comp); n != 1 {
 		t.Fatalf("補償活動的券 %d 張，預期仍是原本的 1 張", n)
 	}
 	if n := f.auditRows("grant"); n != 0 {

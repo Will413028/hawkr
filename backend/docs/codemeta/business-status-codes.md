@@ -33,24 +33,6 @@
 
 ---
 
-## OrderItemStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order
-- **DB 儲存欄位**: order_items.refund_status（存 Value）
-- **說明**: 訂單明細退款狀態
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| NORMAL | NORMAL | 0 | 正常 | 正常狀態 |
-| REFUND_PROCESSING | REFUND_PROCESSING | 10 | 退款流程中 | 申請/審核/選擇/執行中 |
-| REFUNDED_ORIGINAL | REFUNDED_ORIGINAL | 20 | 已退款（原路） | 退款至原支付管道 |
-| REFUNDED_COUPON | REFUNDED_COUPON | 21 | 已退款（優惠券） | 退款為優惠券 |
-
----
-
 ## PaymentStatus
 
 - **類別**: 業務狀態碼
@@ -170,26 +152,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 
 ---
 
-## RefundRequestStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order
-- **DB 儲存欄位**: refund_requests.status（存 Value）
-- **說明**: 退款申請審核流程狀態
-- **特殊方法**: 無（原 isTerminal 為 0 caller 死碼，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 已刪除）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PENDING_AUDIT | PENDING_AUDIT | 0 | 待審核 | 待 Admin 審核 |
-| WAIT_USER_ACTION | WAIT_USER_ACTION | 1 | 待用戶操作 | 審核通過，待用戶選擇退款方式 |
-| PROCESSING | PROCESSING | 2 | 處理中 | 系統執行退款中 |
-| COMPLETED | COMPLETED | 3 | 完成 | 退款已完成 |
-| REJECTED | REJECTED | 9 | 已駁回 | 審核駁回 |
-
----
-
 ## RefundStatus
 
 - **類別**: 業務狀態碼
@@ -254,36 +216,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 
 ---
 
-## AfterSaleCaseStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales, order
-- **DB 儲存欄位**: aftersale_cases.status（存 Value）
-- **說明**: 售後單生命週期狀態
-- **特殊方法**: 無（原 .md 標示但實作從未存在，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 對齊）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PENDING | PENDING | 0 | 待處理 | 買家已申請，等待賣家處理 |
-| RETURN_PENDING | RETURN_PENDING | 20 | 待退貨 | 賣家同意退貨退款，等待買家寄回 |
-| RETURN_SHIPPING | RETURN_SHIPPING | 25 | 退貨運送中 | 買家已寄出，物流配送中 |
-| RETURN_AT_STORE | RETURN_AT_STORE | 26 | 退貨已到店待取 | 超商退貨配達退貨門市，等待賣家領取（72 小時內未取則系統自動完成確認收貨）。僅超商退貨（returnShippingMethod=3002）使用 |
-| RETURN_DELIVERED | RETURN_DELIVERED | 27 | 退貨已送達 | 超商退貨：賣家從門市實際取貨完成；宅配退貨：包裹送達賣家地址並簽收。等待賣家確認收貨（48 小時內未確認則系統自動完成） |
-| RETURN_FAILED | RETURN_FAILED | 28 | 退貨物流失敗 | 退貨物流發生 PayUni ABNORMAL 狀態（包裹遺失/退回買家等），需 Admin 介入或走申訴流程 |
-| RETURN_RECEIVED | RETURN_RECEIVED | 30 | 已收退貨 | 賣家手動確認收貨完成（含 Admin 強制確認） |
-| AUTO_COMPLETED_STORE_PICKUP_TIMEOUT | AUTO_COMPLETED_STORE_PICKUP_TIMEOUT | 31 | 超商待取逾時自動完成 | 超商退貨配達門市後賣家逾 72 小時未領取，系統自動推進完成確認收貨並退款。前端可直接以本狀態 label 顯示 |
-| AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT | AUTO_COMPLETED_CONFIRM_RECEIPT_TIMEOUT | 32 | 確認收貨逾時自動完成 | 退貨送達後賣家逾 48 小時未確認收貨，系統自動推進完成確認收貨並退款。前端可直接以本狀態 label 顯示 |
-| AUTO_COMPLETED_RETURN_PENDING_TIMEOUT | AUTO_COMPLETED_RETURN_PENDING_TIMEOUT | 33 | 待寄回逾時自動關案 | 進入 RETURN_PENDING(20) 後買家逾 ship_back_deadline_at（預設 7 天）未寄回，系統自動關案，退款資格解除，訂單款項照常撥付賣家。本狀態為「不退款」終態（不轉 REFUND_PROCESSING）；買家不服可走 §10 申訴流程，Admin 裁決退款時 status 改回 REFUND_PROCESSING(40)，裁決駁回時轉 CLOSED(50)。前端可直接以本狀態 label 顯示 |
-| REFUND_PROCESSING | REFUND_PROCESSING | 40 | 退款處理中 | 退款任務建立並執行中 |
-| CLOSED | CLOSED | 50 | 已結案 | 退款完成或優惠券已發放 |
-| REJECTED | REJECTED | 60 | 已拒絕 | 賣家拒絕售後申請（買家不再可重啟，僅可走 §10 申訴） |
-| CANCELLED | CANCELLED | 70 | 已取消 | 買家自行取消 |
-| CANCELLED_BY_CONFIRM_RECEIPT | CANCELLED_BY_CONFIRM_RECEIPT | 71 | 買家已確認收貨 | 買家於售後待處理階段（PENDING(0)）主動「確認收貨」，系統自動取消售後案件（#1225）。label 採「買家已確認收貨」純描述動作（避免「確認收貨取消」被誤讀為取消按鈕）；售後被取消的語意由詳情頁長描述補足。語意等同買家主動取消，但與一般買家取消 CANCELLED(70) 區分，以利對帳與客服追溯撥款歸屬。本狀態為終態，所有判定（isActive / isTerminalOverrideToCompleted / overridesOrderLifecycle / countActiveCasesByOrder）行為一律比照 CANCELLED(70)：非活躍、不退款、售後未成立（訂單回歸自身狀態）。僅作用於 MANUAL 確認收貨（有活躍 case 時訂單永不自動完成）。前端可直接以本狀態 label 顯示 |
-
----
-
 ## AfterSaleAppealState
 
 - **類別**: 業務狀態碼
@@ -299,45 +231,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 | APPEALED | APPEALED | 10 | 已申訴 | 買家已提交申訴，案件凍結等待 Admin 裁決 |
 | INVESTIGATING | INVESTIGATING | 20 | 平台調查中 | Admin 已接手但尚未裁決（Phase 2 保留，Phase 1 不設定此值） |
 | RESOLVED | RESOLVED | 30 | 已裁決 | Admin 已做出裁決 |
-
----
-
-## WorkerTaskStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— 售後案件回應 `refundTaskStatus` 直接送 Value 給買賣家端（`gateway/internal/handler/aftersales.go:72,104`）
-- **使用服務**: order, aftersales
-- **DB 儲存欄位**: `auto_refund_tasks.status` / `cart_cleanup_retry_tasks.status` / `coupon_consumption_tasks.status` / `grant_payment_tasks.status` / `refund_tasks.status`（全部存 Value）
-- **說明**: 通用 Worker 任務執行狀態。所有非同步重試任務（退款、清車、券核銷、撥款等）共用同一套狀態流：待執行 → 執行中 → 完成 / 失敗 / 人工介入。
-- **歷史背景**: 2026-04-08 從原 `RefundTaskStatus` 改名為 `WorkerTaskStatus`。原命名僅反映退款任務一種使用場景，但實際 5 個 task 表共用該 enum（透過 `OrderConstants.TASK_STATUS_*`），名稱誤導，故統一改名。Value 數字保持不變。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PENDING | PENDING | 0 | 待執行 | 任務已建立，等待 Worker 處理 |
-| PROCESSING | PROCESSING | 10 | 執行中 | Worker 已 Claim，執行任務中 |
-| DONE | DONE | 20 | 已完成 | 任務成功完成 |
-| FAILED | FAILED | 30 | 失敗 | 任務失敗（Worker retry 後仍失敗）|
-| MANUAL_INTERVENTION | MANUAL_INTERVENTION | 40 | 人工介入 | 業務策略明確轉人工（Phase 1 退款任務目前不寫此值，既有歷史資料保留）|
-
----
-
-## SellerCancelStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales
-- **DB 儲存欄位**: seller_cancel_requests.status（存 Value）
-- **說明**: 賣家取消出貨狀態
-- **特殊方法**: 無（原 .md 標示但實作從未存在，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 對齊）
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PENDING | PENDING | 0 | 待處理 | 已建立，待退款 |
-| REFUND_PROCESSING | REFUND_PROCESSING | 10 | 退款處理中 | 退款執行中 |
-| COMPLETED | COMPLETED | 20 | 已完成 | 退款完成，訂單已取消 |
-| FAILED | FAILED | 30 | 失敗 | 退款失敗 |
 
 ---
 

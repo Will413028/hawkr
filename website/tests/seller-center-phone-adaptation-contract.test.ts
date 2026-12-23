@@ -12,7 +12,6 @@ function source(relativePath: string): string {
 
 const css = source("styles/features/seller-center.css");
 const orders = source("features/seller-center/orders/SellerOrdersPage.tsx");
-const afterSales = source("features/seller-center/orders/AfterSalePanel.tsx");
 const productEditor = source("features/product-editor/ProductEditorPage.tsx");
 const products = source("features/seller-center/products/ProductsPage.tsx");
 const imageUploader = source("components/ui/ImageUploader.tsx");
@@ -20,8 +19,6 @@ const imageUploader = source("components/ui/ImageUploader.tsx");
 test("order records use dedicated phone work cards", () => {
 	assert.match(orders, /className="seller-orders__mobile-view"/);
 	assert.match(orders, /function MobileOrderCard\(/);
-	assert.match(afterSales, /seller-orders__mobile-view--aftersale/);
-	assert.match(afterSales, /seller-orders__mobile-card--aftersale/);
 
 	const orderMobileMarker = css.indexOf(".seller-orders__desktop-view {");
 	const phoneStylesStart = css.lastIndexOf(

@@ -15,8 +15,6 @@ groups:
       - alert: ProdServiceAbsent
         expr: |
           absent(up{job="gateway", env="prod"})
-          or absent(up{job="order-service", env="prod"})
-          or absent(up{job="aftersales-service", env="prod"})
         for: 5m
         labels:
           severity: critical
@@ -160,15 +158,6 @@ groups:
           summary: "{{ $labels.job }} queue {{ $labels.queue }} consumer 失敗率過高"
           description: '{{ $value | humanizePercentage }} of {{ $labels.queue }} deliveries ended in retry/dlq/requeue over 10m (threshold: 10%)'
 
-      - alert: MQJavaConsumerFailureHigh
-        expr: |
-          sum(rate(mq_java_consume_failure_total[10m])) by (job, queue) > 0.1
-        for: 10m
-        labels:
-          severity: warning
-        annotations:
-          summary: "{{ $labels.job }} queue {{ $labels.queue }} consumer 持續 retry/dlq"
-          description: '{{ $labels.queue }} averaging {{ printf "%.2f" $value }} retry/dlq outcomes/s over 10m (threshold: 0.1/s)'
 
   - name: rate-limit-alerts
     interval: 30s

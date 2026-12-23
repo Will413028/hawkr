@@ -22,7 +22,6 @@ FORCE_FULL_PATH_PATTERNS = (
     "api/**",
     "backend/internal/app/modules.go",
     "backend/cmd/new-module/templates/**",
-    "backend/gateway/internal/authz/capability.go",
     "backend/internal/arch/check.go",
     "backend/internal/arch/modules.go",
     "backend/internal/modules/*/db/schema.sql",

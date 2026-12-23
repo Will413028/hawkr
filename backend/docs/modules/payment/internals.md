@@ -23,4 +23,3 @@
 
 - 讀取（不驗呼叫者，不回 `client_secret`）：`PaymentByOrderNo`（沒有回 NotFound）、`PaymentsByOrderNos`（兩者回付款群組加被問到的那張訂單應收，`OrderPayment`）、`RefundByRequestKey`（鍵對到多張訂單應收的退款回 FailedPrecondition）、`RefundsByRequestKeys`、`LatestRefundsByOrderNos`（每張訂單建立時間最新的一筆）；批次一次最多 500 筆、鍵不得為空。退款的 `OrderNo` 在建立與這些讀取都帶上。
 - 關閉：`CloseOrderPayment(orderNo)` 回是否排入 `payment.charge_close`；job 與狀態規則見 `internal/charge/AGENTS.md`。鎖順序：付款列（`LockPaymentByOrderNo`），之後不再鎖別的列。建立中的付款先等建立收斂（job snooze、不放棄）才取消（D-G）。N>1 時一張訂單取消是否關掉整筆付款由 B8 決定（目前以付款為單位）。
-- 舊 gRPC 與 RabbitMQ 的對應、識別、狀態碼與差異見 `CARRYOVER.md` 與 `internal/legacy/paymentserver`、`internal/legacy/paymentrelay` 的套件說明；B8、B9 隨呼叫者搬進單體而刪除。

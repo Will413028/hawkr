@@ -285,7 +285,7 @@ func TestRD9OrderOutageIsUnavailableNotNotFound(t *testing.T) {
 	in := review.SubmitInput{BuyerID: b.BuyerID, OrderNo: it.orderNo, OrderItemID: it.itemID, Rating: 5}
 
 	f.orders.mu.Lock()
-	f.orders.err = fmt.Errorf("order-service：connection refused")
+	f.orders.err = fmt.Errorf("ordering：connection refused")
 	f.orders.mu.Unlock()
 	_, err := f.module.Submit(ctx, in)
 	if kindOf(err) != apperr.KindUnavailable || review.ReasonOf(err) != "" {

@@ -59,24 +59,12 @@ const (
 	OriginCompensation Origin = "COMPENSATION"
 )
 
-type SourceType string
-
-const (
-	SourceAftersalesCase SourceType = "AFTERSALES_CASE"
-)
-
-func (s SourceType) Valid() bool {
-	return s == SourceAftersalesCase
-}
-
 const (
 	MaxTitleRunes = 100
 
 	MaxReasonRunes = 255
 
 	MaxOrderNoLen = 128
-
-	MaxSourceIDLen = 128
 
 	MaxIssueBatch = 500
 
@@ -209,91 +197,79 @@ func Precondition(ctx context.Context, r Reason) error {
 type InvalidKey string
 
 const (
-	InvalidTitleLength                      InvalidKey = "invalid.title_length"
-	InvalidReasonLength                     InvalidKey = "invalid.reason_length"
-	InvalidCashDiscountPositive             InvalidKey = "invalid.cash_discount_positive"
-	InvalidCashDiscountNoPercent            InvalidKey = "invalid.cash_discount_no_percent"
-	InvalidDiscountAboveThreshold           InvalidKey = "invalid.discount_above_threshold"
-	InvalidPercentOutOfRange                InvalidKey = "invalid.percent_out_of_range"
-	InvalidPercentNeedsCap                  InvalidKey = "invalid.percent_needs_cap"
-	InvalidPercentNoAmount                  InvalidKey = "invalid.percent_no_amount"
-	InvalidUnknownDiscountType              InvalidKey = "invalid.unknown_discount_type"
-	InvalidThresholdNegative                InvalidKey = "invalid.threshold_negative"
-	InvalidPeriodOrder                      InvalidKey = "invalid.period_order"
-	InvalidEndInPast                        InvalidKey = "invalid.end_in_past"
-	InvalidIDPositive                       InvalidKey = "invalid.id_positive"
-	InvalidIssuerInvalid                    InvalidKey = "invalid.issuer_invalid"
-	InvalidTotalLimitNegative               InvalidKey = "invalid.total_limit_negative"
-	InvalidStoreOrTargetInvalid             InvalidKey = "invalid.store_or_target_invalid"
-	InvalidAdminMemberTarget                InvalidKey = "invalid.admin_member_target"
-	InvalidCompensationNotCreatable         InvalidKey = "invalid.compensation_not_creatable"
-	InvalidTargetTypeInvalid                InvalidKey = "invalid.target_type_invalid"
-	InvalidTargetListOnlyDesignated         InvalidKey = "invalid.target_list_only_designated"
-	InvalidDesignatedNeedsBuyers            InvalidKey = "invalid.designated_needs_buyers"
-	InvalidOwnStoreOnly                     InvalidKey = "invalid.own_store_only"
-	InvalidQuotaInvalid                     InvalidKey = "invalid.quota_invalid"
-	InvalidOrderNoInvalid                   InvalidKey = "invalid.order_no_invalid"
-	InvalidBuyerIDInvalid                   InvalidKey = "invalid.buyer_id_invalid"
-	InvalidAdminIDInvalid                   InvalidKey = "invalid.admin_id_invalid"
-	InvalidBuyerCountInvalid                InvalidKey = "invalid.buyer_count_invalid"
-	InvalidSourceInvalid                    InvalidKey = "invalid.source_invalid"
-	InvalidBuyerStoreIssuerInvalid          InvalidKey = "invalid.buyer_store_issuer_invalid"
-	InvalidAmountInvalid                    InvalidKey = "invalid.amount_invalid"
-	InvalidCompensationRuleInvalid          InvalidKey = "invalid.compensation_rule_invalid"
-	InvalidSellerCompensationNeedsThreshold InvalidKey = "invalid.seller_compensation_needs_threshold"
-	InvalidSourceOtherBuyer                 InvalidKey = "invalid.source_other_buyer"
-	InvalidStoreInvalid                     InvalidKey = "invalid.store_invalid"
-	InvalidOrderAmountInvalid               InvalidKey = "invalid.order_amount_invalid"
-	InvalidBuyerNotFound                    InvalidKey = "invalid.buyer_not_found"
-	InvalidStoreNotFound                    InvalidKey = "invalid.store_not_found"
-	InvalidStoreClosed                      InvalidKey = "invalid.store_closed"
-	InvalidCurrencyUnsupported              InvalidKey = "invalid.currency_unsupported"
-	InvalidCurrencyStoreMismatch            InvalidKey = "invalid.currency_store_mismatch"
-	InvalidOrderCurrencyRequired            InvalidKey = "invalid.order_currency_required"
+	InvalidTitleLength              InvalidKey = "invalid.title_length"
+	InvalidReasonLength             InvalidKey = "invalid.reason_length"
+	InvalidCashDiscountPositive     InvalidKey = "invalid.cash_discount_positive"
+	InvalidCashDiscountNoPercent    InvalidKey = "invalid.cash_discount_no_percent"
+	InvalidDiscountAboveThreshold   InvalidKey = "invalid.discount_above_threshold"
+	InvalidPercentOutOfRange        InvalidKey = "invalid.percent_out_of_range"
+	InvalidPercentNeedsCap          InvalidKey = "invalid.percent_needs_cap"
+	InvalidPercentNoAmount          InvalidKey = "invalid.percent_no_amount"
+	InvalidUnknownDiscountType      InvalidKey = "invalid.unknown_discount_type"
+	InvalidThresholdNegative        InvalidKey = "invalid.threshold_negative"
+	InvalidPeriodOrder              InvalidKey = "invalid.period_order"
+	InvalidEndInPast                InvalidKey = "invalid.end_in_past"
+	InvalidIDPositive               InvalidKey = "invalid.id_positive"
+	InvalidIssuerInvalid            InvalidKey = "invalid.issuer_invalid"
+	InvalidTotalLimitNegative       InvalidKey = "invalid.total_limit_negative"
+	InvalidStoreOrTargetInvalid     InvalidKey = "invalid.store_or_target_invalid"
+	InvalidAdminMemberTarget        InvalidKey = "invalid.admin_member_target"
+	InvalidCompensationNotCreatable InvalidKey = "invalid.compensation_not_creatable"
+	InvalidTargetTypeInvalid        InvalidKey = "invalid.target_type_invalid"
+	InvalidTargetListOnlyDesignated InvalidKey = "invalid.target_list_only_designated"
+	InvalidDesignatedNeedsBuyers    InvalidKey = "invalid.designated_needs_buyers"
+	InvalidOwnStoreOnly             InvalidKey = "invalid.own_store_only"
+	InvalidQuotaInvalid             InvalidKey = "invalid.quota_invalid"
+	InvalidOrderNoInvalid           InvalidKey = "invalid.order_no_invalid"
+	InvalidBuyerIDInvalid           InvalidKey = "invalid.buyer_id_invalid"
+	InvalidAdminIDInvalid           InvalidKey = "invalid.admin_id_invalid"
+	InvalidBuyerCountInvalid        InvalidKey = "invalid.buyer_count_invalid"
+	InvalidStoreInvalid             InvalidKey = "invalid.store_invalid"
+	InvalidOrderAmountInvalid       InvalidKey = "invalid.order_amount_invalid"
+	InvalidBuyerNotFound            InvalidKey = "invalid.buyer_not_found"
+	InvalidStoreNotFound            InvalidKey = "invalid.store_not_found"
+	InvalidStoreClosed              InvalidKey = "invalid.store_closed"
+	InvalidCurrencyUnsupported      InvalidKey = "invalid.currency_unsupported"
+	InvalidCurrencyStoreMismatch    InvalidKey = "invalid.currency_store_mismatch"
+	InvalidOrderCurrencyRequired    InvalidKey = "invalid.order_currency_required"
 )
 
 var invalidText = map[InvalidKey]func(uitext.Locale) uitext.Message{
-	InvalidTitleLength:                      text.InvalidTitleLength,
-	InvalidReasonLength:                     text.InvalidReasonLength,
-	InvalidCashDiscountPositive:             text.InvalidCashDiscountPositive,
-	InvalidCashDiscountNoPercent:            text.InvalidCashDiscountNoPercent,
-	InvalidDiscountAboveThreshold:           text.InvalidDiscountAboveThreshold,
-	InvalidPercentOutOfRange:                text.InvalidPercentOutOfRange,
-	InvalidPercentNeedsCap:                  text.InvalidPercentNeedsCap,
-	InvalidPercentNoAmount:                  text.InvalidPercentNoAmount,
-	InvalidUnknownDiscountType:              text.InvalidUnknownDiscountType,
-	InvalidThresholdNegative:                text.InvalidThresholdNegative,
-	InvalidPeriodOrder:                      text.InvalidPeriodOrder,
-	InvalidEndInPast:                        text.InvalidEndInPast,
-	InvalidIDPositive:                       text.InvalidIdPositive,
-	InvalidIssuerInvalid:                    text.InvalidIssuerInvalid,
-	InvalidTotalLimitNegative:               text.InvalidTotalLimitNegative,
-	InvalidStoreOrTargetInvalid:             text.InvalidStoreOrTargetInvalid,
-	InvalidAdminMemberTarget:                text.InvalidAdminMemberTarget,
-	InvalidCompensationNotCreatable:         text.InvalidCompensationNotCreatable,
-	InvalidTargetTypeInvalid:                text.InvalidTargetTypeInvalid,
-	InvalidTargetListOnlyDesignated:         text.InvalidTargetListOnlyDesignated,
-	InvalidDesignatedNeedsBuyers:            text.InvalidDesignatedNeedsBuyers,
-	InvalidOwnStoreOnly:                     text.InvalidOwnStoreOnly,
-	InvalidQuotaInvalid:                     text.InvalidQuotaInvalid,
-	InvalidOrderNoInvalid:                   text.InvalidOrderNoInvalid,
-	InvalidBuyerIDInvalid:                   text.InvalidBuyerIdInvalid,
-	InvalidAdminIDInvalid:                   text.InvalidAdminIdInvalid,
-	InvalidBuyerCountInvalid:                text.InvalidBuyerCountInvalid,
-	InvalidSourceInvalid:                    text.InvalidSourceInvalid,
-	InvalidBuyerStoreIssuerInvalid:          text.InvalidBuyerStoreIssuerInvalid,
-	InvalidAmountInvalid:                    text.InvalidAmountInvalid,
-	InvalidCompensationRuleInvalid:          text.InvalidCompensationRuleInvalid,
-	InvalidSellerCompensationNeedsThreshold: text.InvalidSellerCompensationNeedsThreshold,
-	InvalidSourceOtherBuyer:                 text.InvalidSourceOtherBuyer,
-	InvalidStoreInvalid:                     text.InvalidStoreInvalid,
-	InvalidOrderAmountInvalid:               text.InvalidOrderAmountInvalid,
-	InvalidBuyerNotFound:                    text.InvalidBuyerNotFound,
-	InvalidStoreNotFound:                    text.InvalidStoreNotFound,
-	InvalidStoreClosed:                      text.InvalidStoreClosed,
-	InvalidCurrencyUnsupported:              text.InvalidCurrencyUnsupported,
-	InvalidCurrencyStoreMismatch:            text.InvalidCurrencyStoreMismatch,
-	InvalidOrderCurrencyRequired:            text.InvalidOrderCurrencyRequired,
+	InvalidTitleLength:              text.InvalidTitleLength,
+	InvalidReasonLength:             text.InvalidReasonLength,
+	InvalidCashDiscountPositive:     text.InvalidCashDiscountPositive,
+	InvalidCashDiscountNoPercent:    text.InvalidCashDiscountNoPercent,
+	InvalidDiscountAboveThreshold:   text.InvalidDiscountAboveThreshold,
+	InvalidPercentOutOfRange:        text.InvalidPercentOutOfRange,
+	InvalidPercentNeedsCap:          text.InvalidPercentNeedsCap,
+	InvalidPercentNoAmount:          text.InvalidPercentNoAmount,
+	InvalidUnknownDiscountType:      text.InvalidUnknownDiscountType,
+	InvalidThresholdNegative:        text.InvalidThresholdNegative,
+	InvalidPeriodOrder:              text.InvalidPeriodOrder,
+	InvalidEndInPast:                text.InvalidEndInPast,
+	InvalidIDPositive:               text.InvalidIdPositive,
+	InvalidIssuerInvalid:            text.InvalidIssuerInvalid,
+	InvalidTotalLimitNegative:       text.InvalidTotalLimitNegative,
+	InvalidStoreOrTargetInvalid:     text.InvalidStoreOrTargetInvalid,
+	InvalidAdminMemberTarget:        text.InvalidAdminMemberTarget,
+	InvalidCompensationNotCreatable: text.InvalidCompensationNotCreatable,
+	InvalidTargetTypeInvalid:        text.InvalidTargetTypeInvalid,
+	InvalidTargetListOnlyDesignated: text.InvalidTargetListOnlyDesignated,
+	InvalidDesignatedNeedsBuyers:    text.InvalidDesignatedNeedsBuyers,
+	InvalidOwnStoreOnly:             text.InvalidOwnStoreOnly,
+	InvalidQuotaInvalid:             text.InvalidQuotaInvalid,
+	InvalidOrderNoInvalid:           text.InvalidOrderNoInvalid,
+	InvalidBuyerIDInvalid:           text.InvalidBuyerIdInvalid,
+	InvalidAdminIDInvalid:           text.InvalidAdminIdInvalid,
+	InvalidBuyerCountInvalid:        text.InvalidBuyerCountInvalid,
+	InvalidStoreInvalid:             text.InvalidStoreInvalid,
+	InvalidOrderAmountInvalid:       text.InvalidOrderAmountInvalid,
+	InvalidBuyerNotFound:            text.InvalidBuyerNotFound,
+	InvalidStoreNotFound:            text.InvalidStoreNotFound,
+	InvalidStoreClosed:              text.InvalidStoreClosed,
+	InvalidCurrencyUnsupported:      text.InvalidCurrencyUnsupported,
+	InvalidCurrencyStoreMismatch:    text.InvalidCurrencyStoreMismatch,
+	InvalidOrderCurrencyRequired:    text.InvalidOrderCurrencyRequired,
 }
 
 func Invalid(ctx context.Context, field string, key InvalidKey) error {

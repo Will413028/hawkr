@@ -82,16 +82,6 @@ func (h *Holder) GetSeller(c *gin.Context) {
 | 503 | Unavailable | 503 |
 | 其他（4001, 7003 等） | FailedPrecondition | 409 |
 
-Java 服務的細粒度業務碼（如 4001 庫存不足）會被映射為 `FailedPrecondition`，原始碼保留在 message 中（`[4001] 庫存不足`）。
-
-### 2.4 實作位置
-
-| 檔案 | 用途 |
-|------|------|
-| `gateway/internal/grpc/envelope_guard_interceptor.go` | Interceptor 實作 |
-| `gateway/internal/grpc/client.go` → `DefaultDialOpts()` | 統一 dial options（含 interceptor） |
-| 所有 `*_client.go` | 使用 `DefaultDialOpts()` |
-
 ---
 
 ### 2.5 越權回應策略（防枚舉）

@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -224,31 +222,5 @@ func TestPendingDeletionKeepsFulfilmentAndDropsBusinessCapabilities(t *testing.T
 	got := tokensOf(seller.ActiveCapabilities(seller.CapabilitiesOf(storeIn(seller.PendingDeletion))))
 	if slices.Contains(got, "CAP_PRODUCT_MANAGE") || slices.Contains(got, "CAP_MARKETING") || !slices.Contains(got, "CAP_ORDER_FULFILL") {
 		t.Fatalf("等待刪除的能力 = %v", got)
-	}
-}
-
-func TestCapabilityTokensMatchGateway(t *testing.T) {
-	src, err := os.ReadFile("../../../gateway/internal/authz/capability.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`(?s)var AllCapabilities = \[\]Capability\{(.*?)\}`).FindSubmatch(src)
-	if m == nil {
-		t.Fatal("gateway 的 AllCapabilities 找不到")
-	}
-	block := string(m[1])
-	var want []string
-	for _, name := range regexp.MustCompile(`Cap\w+`).FindAllString(block, -1) {
-		m := regexp.MustCompile(name + ` Capability = "([A-Z_]+)"`).FindStringSubmatch(string(src))
-		if m == nil {
-			t.Fatalf("gateway 的 %s 找不到 token", name)
-		}
-		want = append(want, m[1])
-	}
-	got := tokensOf(seller.Capabilities())
-	slices.Sort(want)
-	slices.Sort(got)
-	if len(want) == 0 || !slices.Equal(got, want) {
-		t.Fatalf("seller 能力 %v 與 gateway authz 能力 %v 不是一對一", got, want)
 	}
 }

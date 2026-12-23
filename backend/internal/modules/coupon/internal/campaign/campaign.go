@@ -131,12 +131,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, e
 				return err
 			}
 		}
-		n, err := q.InsertCampaign(ctx, p)
-		if err != nil {
+		if err := q.InsertCampaign(ctx, p); err != nil {
 			return err
-		}
-		if n != 1 {
-			return errors.New("coupon：建立活動沒有寫入任何列")
 		}
 		if len(buyers) > 0 {
 			if _, err := q.InsertTargetAccounts(ctx, store.InsertTargetAccountsParams{CampaignID: p.ID, BuyerIds: buyers, Now: now}); err != nil {

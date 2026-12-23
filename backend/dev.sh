@@ -8,10 +8,6 @@ INFRA_SERVICES=(postgres redis rabbitmq otel-collector)
 
 GO_SERVICES=(gateway)
 
-JAVA_SERVICES=(order-service aftersales-service)
-
-ALL_APP_SERVICES=("${GO_SERVICES[@]}" "${JAVA_SERVICES[@]}")
-
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
@@ -27,7 +23,6 @@ err()   { echo -e "${RED}✗ ${NC}$*"; }
 title() { echo -e "\n${BOLD}${CYAN}══ $* ══${NC}\n"; }
 
 is_go_service()   { printf '%s\n' "${GO_SERVICES[@]}"   | grep -qx "$1"; }
-is_java_service() { printf '%s\n' "${JAVA_SERVICES[@]}" | grep -qx "$1"; }
 
 air_build_failed() {
   docker logs --tail 60 "$1" 2>&1 \
@@ -206,96 +201,28 @@ cmd_down() {
 cmd_rebuild() {
   title "重建微服務"
 
-  local services_to_rebuild=()
-  local go_to_rebuild=()
-
-  if [[ $# -gt 0 ]]; then
-    for svc in "$@"; do
-      if [[ "$svc" != *-service ]] && ! is_go_service "$svc"; then
-        svc="${svc}-service"
-      fi
-      if is_java_service "$svc"; then
-        services_to_rebuild+=("$svc")
-      elif is_go_service "$svc"; then
-        go_to_rebuild+=("$svc")
-      else
-        warn "$svc 不是本專案的服務（用 ./dev.sh help 看服務清單）"
-      fi
-    done
-  else
-    info "偵測 Java 服務程式碼變更..."
-    local changed_files
-    changed_files=$(git diff --name-only HEAD 2>/dev/null || true)
-    changed_files+=$'\n'
-    changed_files+=$(git diff --name-only --cached 2>/dev/null || true)
-    changed_files+=$'\n'
-    changed_files+=$(git ls-files --others --exclude-standard 2>/dev/null || true)
-
-    local shared_changed=false
-    if echo "$changed_files" | grep -q "^services/java/shared/"; then
-      shared_changed=true
-      warn "services/java/shared/ 有變更，所有 Java 服務都需要 rebuild"
-    fi
-
-    for svc in "${JAVA_SERVICES[@]}"; do
-      local svc_dir="services/java/${svc}"
-      if $shared_changed; then
-        services_to_rebuild+=("$svc")
-      elif echo "$changed_files" | grep -q "^${svc_dir}/"; then
-        services_to_rebuild+=("$svc")
-      fi
-    done
-
-    if [[ ${#services_to_rebuild[@]} -eq 0 ]]; then
-      ok "沒有偵測到 Java 服務程式碼變更"
-      info "提示：可手動指定 → ./dev.sh rebuild order aftersales"
-      return 0
-    fi
+  if [[ $# -eq 0 ]]; then
+    warn "請指定服務名稱，例如：./dev.sh rebuild gateway"
+    return 1
   fi
 
-  if [[ ${#services_to_rebuild[@]} -eq 0 && ${#go_to_rebuild[@]} -eq 0 ]]; then
+  local go_to_rebuild=()
+  for svc in "$@"; do
+    if is_go_service "$svc"; then
+      go_to_rebuild+=("$svc")
+    else
+      warn "$svc 不是本專案的服務（用 ./dev.sh help 看服務清單）"
+    fi
+  done
+
+  if [[ ${#go_to_rebuild[@]} -eq 0 ]]; then
     warn "沒有需要 rebuild 的服務"
     return 0
   fi
 
-  if [[ ${#go_to_rebuild[@]} -gt 0 ]]; then
-    echo -e "${BOLD}即將 rebuild（Go dev image）：${NC}${go_to_rebuild[*]}"
-    echo ""
-    for svc in "${go_to_rebuild[@]}"; do
-      info "Docker building $svc..."
-      if $COMPOSE build "$svc" 2>&1 | tail -3; then
-        ok "$svc image build 完成"
-      else
-        err "$svc image build 失敗"
-        continue
-      fi
-      info "Restarting $svc..."
-      $COMPOSE up -d --force-recreate "$svc"
-      ok "$svc 已重啟"
-      echo ""
-    done
-  fi
-
-  if [[ ${#services_to_rebuild[@]} -eq 0 ]]; then
-    info "等待服務就緒..."
-    sleep 8
-    cmd_status || true
-    return 0
-  fi
-
-  echo -e "${BOLD}即將 rebuild：${NC}${services_to_rebuild[*]}"
+  echo -e "${BOLD}即將 rebuild（Go dev image）：${NC}${go_to_rebuild[*]}"
   echo ""
-
-  local mvn_pl
-  mvn_pl=$(printf ":%s," "${services_to_rebuild[@]}" | sed 's/,$//')
-  info "(cd services/java && ./mvnw install -pl $mvn_pl -am -T 1C -Dmaven.test.skip=true)"
-  if ! (cd services/java && ./mvnw install -pl "$mvn_pl" -am -T 1C -B -Dmaven.test.skip=true); then
-    err "mvnw reactor build 失敗，rebuild 中止"
-    return 1
-  fi
-  ok "mvnw reactor build 完成"
-
-  for svc in "${services_to_rebuild[@]}"; do
+  for svc in "${go_to_rebuild[@]}"; do
     info "Docker building $svc..."
     if $COMPOSE build "$svc" 2>&1 | tail -3; then
       ok "$svc image build 完成"
@@ -303,7 +230,6 @@ cmd_rebuild() {
       err "$svc image build 失敗"
       continue
     fi
-
     info "Restarting $svc..."
     $COMPOSE up -d --force-recreate "$svc"
     ok "$svc 已重啟"
@@ -374,9 +300,7 @@ cmd_logs() {
       --all|-a)       shift ;;
       -*)             warn "未知選項: $1"; shift ;;
       *)
-        local svc="$1"
-        [[ "$svc" != *-service && "$svc" != "gateway" ]] && svc="${svc}-service"
-        services+=("$svc")
+        services+=("$1")
         shift
         ;;
     esac
@@ -390,7 +314,7 @@ cmd_logs() {
   if [[ ${#services[@]} -gt 0 ]]; then
     cmd+=" ${services[*]}"
   else
-    cmd+=" gateway order-service"
+    cmd+=" gateway"
   fi
 
   title "查看日誌"
@@ -517,12 +441,11 @@ cmd_seed() {
 
 cmd_restart() {
   if [[ $# -eq 0 ]]; then
-    warn "請指定服務名稱，例如：./dev.sh restart order aftersales"
+    warn "請指定服務名稱，例如：./dev.sh restart gateway"
     return 1
   fi
 
   for svc in "$@"; do
-    [[ "$svc" != *-service && "$svc" != "gateway" ]] && svc="${svc}-service"
     info "重啟 $svc..."
     $COMPOSE restart "$svc"
     ok "$svc 已重啟"
@@ -552,30 +475,23 @@ cmd_help() {
 
     down            停止全部服務
 
-    restart <服務>  重啟指定服務（支援簡寫：order = order-service）
-                    例：./dev.sh restart order gateway
+    restart <服務>  重啟指定服務
+                    例：./dev.sh restart gateway
 
-  ─── Java 服務更新 ──────────────────────────────────────────
+  ─── 服務重建 ────────────────────────────────────────────────
 
-    rebuild         自動偵測有程式碼變更的 Java 服務並重建
-                    • 比對 git diff 判斷哪些服務需要 rebuild
-                    • services/java/shared/ 變更時全部 Java 服務 rebuild
-                    • 不自動偵測 Go 服務（改 code 由 Air 自動生效，不需 rebuild）
+    rebuild <服務>  重建指定服務的 dev image
+                    例：./dev.sh rebuild gateway
 
-    rebuild <服務>  手動指定要 rebuild 的服務（Java 或 Go 皆可）
-                    例：./dev.sh rebuild order aftersales
-                    例：./dev.sh rebuild order  (自動補 -service)
-                    例：./dev.sh rebuild gateway                 (Go：重建 dev image)
-
-                    Go 服務何時需要手動 rebuild：./dev.sh status 報
-                    「Up 但 Air build 失敗」時——dev image 烘進 layer 的
+                    改 code 由 Air 自動生效，只有 ./dev.sh status 報
+                    「Up 但 Air build 失敗」時需要——dev image 烘進 layer 的
                     /go/pkg/mod 快照太舊，重建 image 才能刷新（#2025）。
 
   ─── 日誌查看 ────────────────────────────────────────────────
 
     logs            即時追蹤我們負責的微服務日誌
     logs <服務>     即時追蹤指定服務日誌
-                    例：./dev.sh logs order gateway
+                    例：./dev.sh logs gateway
 
     logs 選項：
       -e, --error     只顯示 ERROR/FATAL 等級
@@ -586,7 +502,7 @@ cmd_help() {
 
     常用範例：
       ./dev.sh logs -e                    # 只看錯誤
-      ./dev.sh logs order -g "PayUni"     # 看 order 中含 PayUni 的日誌
+      ./dev.sh logs gateway -g "health"   # 看 gateway 中含 health 的日誌
       ./dev.sh logs gateway -w            # 看 gateway 的警告和錯誤
       ./dev.sh logs -n -t 200             # 顯示最近 200 行（不追蹤）
 
@@ -606,15 +522,11 @@ cmd_help() {
   ─── 架構說明 ────────────────────────────────────────────────
 
     Go 服務（改 code 自動生效，無需任何操作）：
-      gateway, seller,
-      ai
+      gateway
 
-    單體（content 等已搬進的模組，不在 compose 裡）：
+    單體（不在 compose 裡）：
       在本機另外跑 make infra-up、make migrate、make serve（:8080），
-      gateway 以 Connect 代理給它（MONOLITH_HOST 預設 host.docker.internal）
-
-    Java 服務（改完需 ./dev.sh rebuild）：
-      order, aftersales
+      gateway 由單體反向代理轉入（GATEWAY_URL，:9900）
 
     基礎設施：
       postgres (5432), redis (6379), rabbitmq (5672/15672),

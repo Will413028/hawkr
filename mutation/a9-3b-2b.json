@@ -87,7 +87,7 @@
       "file": "backend/internal/app/app.go",
       "old": "hub: procurementModule,",
       "new": "hub: nil,",
-      "test": "internal/app ^TestServeAppBuilderRegistersCouponRouteAndSubscriptions$",
+      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "serve assembly 遺漏 procurement hub 後，integration 行為測試應發現 graph 沒有 hub。"
     },
     {

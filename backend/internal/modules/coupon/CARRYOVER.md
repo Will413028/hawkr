@@ -114,6 +114,6 @@ B7-6 對照現行程式碼的結果（清單來源：維護者的公司時期未
 - 沒有資料搬移：schema 是新的 baseline；舊的 `coupon_templates`、`coupon_instances`、`coupon_claims`、`coupon_redemption_logs` 不搬。
 - 狀態碼從數字字串改為 UPPER_SNAKE 文字加 CHECK；主鍵從 TSID 改為 UUIDv7。
 - 領券、指定發放、補償都建立券；結帳只能鎖已存在的券（沒領過回「未領取」，由轉接層處理，D1）。
-- 補償券多一個必填的來源識別（`source_type`、`source_id`）；賣家補償的到期日由呼叫方給。
+- 補償券在 B8 步驟 9 移除發行路徑與來源識別（`IssueCompensation`、`source_type`、`source_id`，D14）；下方盤點裡提到它與 `legacy/couponserver` 的列是當時的決定。
 - 活動提前結束後，已鎖定的券可繼續核銷或釋放；釋放時活動已結束則券作廢。
 - `usage_limit_per_account`、FREE_SHIPPING、Redis 快取、`coupon.issued` 事件、對帳與自動過期 job 都不搬。

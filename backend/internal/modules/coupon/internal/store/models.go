@@ -30,8 +30,6 @@ type CouponCouponCampaign struct {
 	TotalLimit        *int32
 	IssuedCount       int32
 	Status            string
-	SourceType        *string
-	SourceID          *string
 	EndedAt           *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -62,8 +60,6 @@ type CouponCouponVoucher struct {
 	CampaignID uuid.UUID
 	BuyerID    int64
 	Origin     string
-	SourceType *string
-	SourceID   *string
 	Status     string
 	LockKey    *string
 	LockedAt   *time.Time

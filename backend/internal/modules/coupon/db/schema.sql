@@ -22,8 +22,6 @@ CREATE TABLE coupon.coupon_campaigns (
     total_limit         INTEGER,
     issued_count        INTEGER     NOT NULL DEFAULT 0,
     status              TEXT        NOT NULL,
-    source_type         TEXT,
-    source_id           TEXT,
     ended_at            TIMESTAMPTZ,
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
@@ -48,12 +46,7 @@ CREATE TABLE coupon.coupon_campaigns (
     CONSTRAINT campaigns_total_limit_check CHECK (total_limit >= 1),
     CONSTRAINT campaigns_issued_count_check CHECK (issued_count >= 0 AND (total_limit IS NULL OR issued_count <= total_limit)),
     CONSTRAINT campaigns_status_check CHECK (status IN ('DRAFT', 'ACTIVE', 'ENDED')),
-    CONSTRAINT campaigns_ended_check CHECK ((status = 'ENDED') = (ended_at IS NOT NULL)),
-    CONSTRAINT campaigns_source_check CHECK (
-        (source_type IS NULL AND source_id IS NULL AND target_type <> 'COMPENSATION') OR
-        (source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128 AND target_type = 'COMPENSATION')
-    ),
-    CONSTRAINT campaigns_source_key UNIQUE (source_type, source_id)
+    CONSTRAINT campaigns_ended_check CHECK ((status = 'ENDED') = (ended_at IS NOT NULL))
 );
 CREATE INDEX campaigns_by_issuer_store ON coupon.coupon_campaigns (issuer_store_id, status) WHERE issuer_store_id IS NOT NULL;
 CREATE INDEX campaigns_admin_list ON coupon.coupon_campaigns (created_at DESC, id DESC) WHERE target_type <> 'COMPENSATION';
@@ -63,8 +56,6 @@ CREATE TABLE coupon.coupon_vouchers (
     campaign_id UUID        NOT NULL REFERENCES coupon.coupon_campaigns (id),
     buyer_id    BIGINT      NOT NULL,
     origin      TEXT        NOT NULL,
-    source_type TEXT,
-    source_id   TEXT,
     status      TEXT        NOT NULL,
     lock_key    TEXT,
     locked_at   TIMESTAMPTZ,
@@ -73,13 +64,8 @@ CREATE TABLE coupon.coupon_vouchers (
     created_at  TIMESTAMPTZ NOT NULL,
     updated_at  TIMESTAMPTZ NOT NULL,
     CONSTRAINT vouchers_campaign_buyer_key UNIQUE (campaign_id, buyer_id),
-    CONSTRAINT vouchers_source_key UNIQUE (source_type, source_id),
     CONSTRAINT vouchers_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT vouchers_origin_check CHECK (origin IN ('CLAIM', 'GRANT', 'COMPENSATION')),
-    CONSTRAINT vouchers_source_check CHECK (
-        (origin <> 'COMPENSATION' AND source_type IS NULL AND source_id IS NULL) OR
-        (origin = 'COMPENSATION' AND source_type IS NOT NULL AND source_id IS NOT NULL AND source_type IN ('AFTERSALES_CASE') AND char_length(source_id) >= 1 AND char_length(source_id) <= 128)
-    ),
     CONSTRAINT vouchers_status_check CHECK (status IN ('AVAILABLE', 'LOCKED', 'REDEEMED', 'VOIDED')),
     CONSTRAINT vouchers_lock_key_check CHECK (char_length(lock_key) >= 1 AND char_length(lock_key) <= 128),
     CONSTRAINT vouchers_state_check CHECK (

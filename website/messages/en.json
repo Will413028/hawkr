@@ -481,9 +481,6 @@
 			"updatingCategory": "Updating category…",
 			"loaded": "{count} customers loaded, more available"
 		},
-		"afterSales": {
-			"refundingLead": "The refund has been submitted and is waiting for the payment provider."
-		},
 		"inventory": {
 			"title": "Inventory",
 			"subtitle": "Watch stock and adjust it per option in place",

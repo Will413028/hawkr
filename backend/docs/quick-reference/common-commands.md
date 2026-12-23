@@ -19,7 +19,7 @@ Gateway 監聽 `http://127.0.0.1:9900`，健康檢查：
 curl -s http://127.0.0.1:9900/api/v1/health
 ```
 
-⚠️ **不要在本機裸跑微服務**（`go run ./cmd/...`、`mvn spring-boot:run`）。同一個服務同時存在兩個實例時，RabbitMQ 會 round-robin 分派訊息，事件會無聲地跑進你沒在看的那個進程；Gateway 另外還會直接撞 9900 port（`./dev.sh up` 會偵測並提示）。
+⚠️ **不要在本機裸跑微服務**（`go run ./cmd/...`）。同一個服務同時存在兩個實例時，RabbitMQ 會 round-robin 分派訊息，事件會無聲地跑進你沒在看的那個進程；Gateway 另外還會直接撞 9900 port（`./dev.sh up` 會偵測並提示）。
 
 ---
 
@@ -28,20 +28,11 @@ curl -s http://127.0.0.1:9900/api/v1/health
 | 服務類型 | 動作 |
 |---|---|
 | Go：gateway, account, buyer, seller, social, crm, ai, im, review, content, notification, pricebook | 存檔即生效（容器內 Air 熱重載），不需任何指令 |
-| Java：payment, media, product, order, cart, coupon, shipping, aftersales, payuni-webhook | `./dev.sh rebuild`（自動偵測有變更的服務）或指定服務：`./dev.sh rebuild payment shipping` |
 
-`./dev.sh rebuild` 用 `services/java` 的 mvnw reactor 帶 `-am` 一併編共用模組（common-core / observability-common / proto-common），不需要手動逐個 `mvn install`。
-
-只想單獨編共用模組時：
+重啟單一服務：
 
 ```bash
-cd services/java && ./mvnw install -pl :common-core -am -DskipTests
-```
-
-重啟單一服務（改 configmap／Flyway migration 後看啟動 log）：
-
-```bash
-./dev.sh restart shipping gateway     # 支援簡寫，payment = payment-service
+./dev.sh restart account gateway
 ```
 
 ---
@@ -52,7 +43,6 @@ cd services/java && ./mvnw install -pl :common-core -am -DskipTests
 
 ```bash
 ./scripts/gen-go-proto.sh      # Go：protoc 與 plugin 全部跑在 docker 內，本機不必裝 protoc
-./scripts/gen-java-proto.sh    # Java：同步到 java-proto 並 install proto-common
 ```
 
 CI 有 `proto-generated-diff` gate，改了 proto 沒重新生成會擋 PR。規則見 [Proto 管理規範](../dev-guidelines/proto-management-guidelines.md)。

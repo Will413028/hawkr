@@ -142,7 +142,6 @@ proto-gen:
 	./scripts/gen-go-proto.sh
 
 proto-lint:
-	buf lint internal/legacy/proto
 	buf lint api/proto
 
 proto-lint-numeric:

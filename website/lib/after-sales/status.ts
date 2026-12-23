@@ -110,24 +110,6 @@ const SELLER_ACTION_STATUSES = new Set([
 	AFTER_SALE_STATUS.RETURN_RECEIVED,
 ]);
 
-export function afterSaleNeedsSeller(c: AfterSaleCase | undefined): boolean {
-	if (!c) return false;
-	if (afterSaleIsUnderAppeal(c.appealState)) return false;
-	return SELLER_ACTION_STATUSES.has(c.status as never);
-}
-
-const TERMINAL_STATUSES = new Set([
-	AFTER_SALE_STATUS.CLOSED,
-	AFTER_SALE_STATUS.REJECTED,
-	AFTER_SALE_STATUS.CANCELLED,
-	AFTER_SALE_STATUS.AUTO_COMPLETED_RETURN_PENDING_TIMEOUT,
-]);
-
-export function afterSaleIsTerminal(c: AfterSaleCase): boolean {
-	if (afterSaleIsUnderAppeal(c.appealState)) return false;
-	return TERMINAL_STATUSES.has(c.status as never);
-}
-
 const APPEAL_STATE_PENDING: ReadonlySet<string> = new Set([
 	AfterSaleAppealState.APPEALED,
 	AfterSaleAppealState.INVESTIGATING,
@@ -179,30 +161,7 @@ export function afterSaleCanSupplement(
 	);
 }
 
-export function afterSaleCanResolve(
-	status: string,
-	appealState: string | undefined,
-): boolean {
-	return (
-		!afterSaleIsAppealLocked(appealState) &&
-		status === AFTER_SALE_STATUS.PENDING
-	);
-}
-
-export function afterSaleCanConfirmReceipt(
-	status: string,
-	appealState: string | undefined,
-): boolean {
-	return (
-		!afterSaleIsAppealLocked(appealState) &&
-		(status === AFTER_SALE_STATUS.RETURN_RECEIVED ||
-			status === AFTER_SALE_STATUS.RETURN_DELIVERED)
-	);
-}
-
 export const AFTER_SALE_APPEAL_LABEL = "申訴仲裁中";
-export const AFTER_SALE_APPEAL_NEXT_STEP = "等待平台裁決";
-
 export function afterSaleDisplayLabel(
 	status: string,
 	appealState: string | undefined,
@@ -314,29 +273,4 @@ export function afterSaleSteps(status: string): AfterSaleStep[] {
 		else state = "upcoming";
 		return { key: order[i], label: STEP_LABELS[i], state };
 	});
-}
-
-const EXCLUDED_FROM_LOOKUP = new Set([
-	AFTER_SALE_STATUS.REJECTED,
-	AFTER_SALE_STATUS.CANCELLED,
-]);
-
-export function buildAfterSaleLookup(
-	cases: ReadonlyArray<AfterSaleCase>,
-): Map<string, AfterSaleCase> {
-	const map = new Map<string, AfterSaleCase>();
-	for (const c of cases) {
-		if (!c.orderNo) continue;
-		if (
-			EXCLUDED_FROM_LOOKUP.has(c.status as never) &&
-			!afterSaleIsUnderAppeal(c.appealState)
-		) {
-			continue;
-		}
-		const existing = map.get(c.orderNo);
-		if (!existing || (c.createdAt ?? "") > (existing.createdAt ?? "")) {
-			map.set(c.orderNo, c);
-		}
-	}
-	return map;
 }

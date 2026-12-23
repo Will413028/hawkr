@@ -4,8 +4,8 @@
       "id": "gateway-ai-route-resurrected",
       "stack": "go:backend/gateway",
       "file": "backend/gateway/internal/router/routes.go",
-      "old": "\tregisterDevRoutes(public, h)\n",
-      "new": "\tapp.POST(\"/image_transformations\", func(c *gin.Context) {})\n\tregisterDevRoutes(public, h)\n",
+      "old": "\tregisterHealthRoutes(v1, h)\n",
+      "new": "\tregisterHealthRoutes(v1, h)\n\tv1.POST(\"/image_transformations\", func(c *gin.Context) {})\n",
       "test": "internal/router ^TestEveryRouteIsInOpenAPISpec$",
       "why": "gateway 又註冊一條 AI 路由：AI 已在單體，清單沒有這條，路由與清單對照必須失敗"
     }

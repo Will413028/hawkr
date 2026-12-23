@@ -151,7 +151,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
 			return err
 		}
-		v, err := s.create(ctx, q, c.ID, buyerID, model.OriginClaim, nil, nil, now)
+		v, err := s.create(ctx, q, c.ID, buyerID, model.OriginClaim, now)
 		if err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	return res, err
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.UUID, buyerID int64, origin model.Origin, srcType, srcID *string, now time.Time) (model.Voucher, error) {
+func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.UUID, buyerID int64, origin model.Origin, now time.Time) (model.Voucher, error) {
 	n, err := q.IncrementIssued(ctx, store.IncrementIssuedParams{ID: campaignID, Count: 1, Now: now})
 	if err != nil {
 		return model.Voucher{}, err
@@ -174,7 +174,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 	}
 	id := s.d.NewID()
 	n, err = q.InsertVoucher(ctx, store.InsertVoucherParams{
-		ID: id, CampaignID: campaignID, BuyerID: buyerID, Origin: string(origin), SourceType: srcType, SourceID: srcID, Now: now})
+		ID: id, CampaignID: campaignID, BuyerID: buyerID, Origin: string(origin), Now: now})
 	if err != nil {
 		return model.Voucher{}, err
 	}
@@ -295,125 +295,6 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 		return IssueResult{}, err
 	}
 	return res, nil
-}
-
-type CompensationInput struct {
-	SourceType model.SourceType
-	SourceID   string
-	BuyerID    int64
-
-	StoreID int64
-	Amount  int64
-
-	MinOrderAmount int64
-	EndAt          time.Time
-	Title          string
-	Issuer         model.Issuer
-}
-
-type CompensationResult struct {
-	Voucher  model.Voucher
-	Campaign model.Campaign
-	Created  bool
-}
-
-func (s *Service) IssueCompensation(ctx context.Context, in CompensationInput) (CompensationResult, error) {
-	sourceID := in.SourceID
-	if !in.SourceType.Valid() || utf8.RuneCountInString(sourceID) < 1 || utf8.RuneCountInString(sourceID) > model.MaxSourceIDLen {
-		return CompensationResult{}, model.Invalid(ctx, "SourceID", model.InvalidSourceInvalid)
-	}
-	if in.BuyerID <= 0 || in.StoreID <= 0 || !in.Issuer.Valid() || (in.Issuer.StoreID > 0 && in.Issuer.StoreID != in.StoreID) {
-		return CompensationResult{}, model.Invalid(ctx, "StoreID", model.InvalidBuyerStoreIssuerInvalid)
-	}
-	if in.Amount <= 0 || in.Amount > model.MaxOrderAmount/5 || in.MinOrderAmount < 0 || in.MinOrderAmount > model.MaxOrderAmount {
-		return CompensationResult{}, model.Invalid(ctx, "Amount", model.InvalidAmountInvalid)
-	}
-	if in.MinOrderAmount > 0 && (in.MinOrderAmount < in.Amount*5 || in.MinOrderAmount-in.Amount < 100) {
-		return CompensationResult{}, model.Invalid(ctx, "MinOrderAmount", model.InvalidCompensationRuleInvalid)
-	}
-	if in.Issuer.StoreID > 0 && in.MinOrderAmount == 0 {
-		return CompensationResult{}, model.Invalid(ctx, "MinOrderAmount", model.InvalidSellerCompensationNeedsThreshold)
-	}
-	now := s.d.Now()
-	spec := model.CampaignSpec{Title: in.Title, DiscountType: model.DiscountCash, DiscountAmount: in.Amount, ThresholdAmount: in.MinOrderAmount, StartAt: now, EndAt: in.EndAt}
-	title, err := spec.Validate(ctx)
-	if err != nil {
-		return CompensationResult{}, err
-	}
-	if !in.EndAt.After(now) {
-		return CompensationResult{}, model.Invalid(ctx, "EndAt", model.InvalidEndInPast)
-	}
-	fact, err := qualify.RequireCampaignStore(ctx, s.d.StoreFacts, in.StoreID, false)
-	if err != nil {
-		return CompensationResult{}, err
-	}
-
-	var res CompensationResult
-	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.requireBuyer(ctx, in.BuyerID); err != nil {
-			return err
-		}
-		q := s.q(ctx)
-		srcType := string(in.SourceType)
-		campaignID := s.d.NewID()
-		one := int32(1)
-		p := store.InsertCampaignParams{
-			ID: campaignID, Title: title, DiscountType: string(model.DiscountCash), DiscountAmount: &in.Amount, ThresholdAmount: in.MinOrderAmount, Currency: fact.Currency,
-			TargetType: string(model.TargetCompensation), StoreID: &in.StoreID, StartAt: now, EndAt: in.EndAt, TotalLimit: &one,
-			Status: string(model.StatusActive), SourceType: &srcType, SourceID: &sourceID, Now: now,
-		}
-		if in.Issuer.StoreID > 0 {
-			p.IssuerType, p.IssuerStoreID = "SELLER", &in.Issuer.StoreID
-		} else {
-			p.IssuerType, p.IssuerAdminID = "ADMIN", &in.Issuer.AdminID
-		}
-		n, err := q.InsertCampaign(ctx, p)
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return s.existingCompensation(ctx, q, in, &res)
-		}
-		if _, err := q.InsertTargetAccounts(ctx, store.InsertTargetAccountsParams{CampaignID: campaignID, BuyerIds: []int64{in.BuyerID}, Now: now}); err != nil {
-			return err
-		}
-		v, err := s.create(ctx, q, campaignID, in.BuyerID, model.OriginCompensation, &srcType, &sourceID, now)
-		if err != nil {
-			return err
-		}
-		crow, err := q.GetCampaign(ctx, campaignID)
-		if err != nil {
-			return err
-		}
-		buyer := in.BuyerID
-		log := store.InsertLogParams{CampaignID: campaignID, VoucherID: uid(v.ID), BuyerID: &buyer, Action: "ISSUE"}
-		if in.Issuer.AdminID > 0 {
-			log.OperatorAdminID = &in.Issuer.AdminID
-		}
-		if err := s.logOp(ctx, q, log); err != nil {
-			return err
-		}
-		res = CompensationResult{Voucher: v, Campaign: rows.Campaign(crow), Created: true}
-		return nil
-	})
-	return res, err
-}
-
-func (s *Service) existingCompensation(ctx context.Context, q *store.Queries, in CompensationInput, res *CompensationResult) error {
-	srcType, srcID := string(in.SourceType), in.SourceID
-	vrow, err := q.GetVoucherBySource(ctx, store.GetVoucherBySourceParams{SourceType: &srcType, SourceID: &srcID})
-	if err != nil {
-		return err
-	}
-	if vrow.BuyerID != in.BuyerID {
-		return model.Invalid(ctx, "SourceID", model.InvalidSourceOtherBuyer)
-	}
-	crow, err := q.GetCampaign(ctx, vrow.CampaignID)
-	if err != nil {
-		return err
-	}
-	*res = CompensationResult{Voucher: rows.Voucher(vrow), Campaign: rows.Campaign(crow)}
-	return nil
 }
 
 type LockInput struct {
@@ -760,33 +641,6 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: uid(row.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
 	})
 	return res, err
-}
-
-func (s *Service) ForCampaign(ctx context.Context, buyerID int64, campaignID uuid.UUID) (model.Voucher, error) {
-	if buyerID <= 0 {
-		return model.Voucher{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
-	}
-	row, err := s.q(ctx).GetVoucherByCampaignBuyer(ctx, store.GetVoucherByCampaignBuyerParams{CampaignID: campaignID, BuyerID: buyerID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Voucher{}, model.NotFound(ctx, model.ReasonVoucherNotFound)
-	}
-	if err != nil {
-		return model.Voucher{}, err
-	}
-	v := rows.Voucher(row)
-	if row.LockKey != nil {
-		orders, err := s.q(ctx).ListVoucherOrdersByLockKey(ctx, *row.LockKey)
-		if err != nil {
-			return model.Voucher{}, err
-		}
-		if len(orders) > 0 {
-			v.OrderNos = make([]string, len(orders))
-			for i, o := range orders {
-				v.OrderNos[i] = o.OrderNo
-			}
-		}
-	}
-	return v, nil
 }
 
 type VoidInput struct {

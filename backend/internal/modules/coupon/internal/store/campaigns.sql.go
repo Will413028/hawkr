@@ -49,7 +49,7 @@ func (q *Queries) EndCampaign(ctx context.Context, arg EndCampaignParams) (int64
 }
 
 const getCampaign = `-- name: GetCampaign :one
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1
+SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1
 `
 
 func (q *Queries) GetCampaign(ctx context.Context, id uuid.UUID) (CouponCouponCampaign, error) {
@@ -74,48 +74,6 @@ func (q *Queries) GetCampaign(ctx context.Context, id uuid.UUID) (CouponCouponCa
 		&i.TotalLimit,
 		&i.IssuedCount,
 		&i.Status,
-		&i.SourceType,
-		&i.SourceID,
-		&i.EndedAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const getCampaignBySource = `-- name: GetCampaignBySource :one
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE source_type = $1 AND source_id = $2
-`
-
-type GetCampaignBySourceParams struct {
-	SourceType *string
-	SourceID   *string
-}
-
-func (q *Queries) GetCampaignBySource(ctx context.Context, arg GetCampaignBySourceParams) (CouponCouponCampaign, error) {
-	row := q.db.QueryRow(ctx, getCampaignBySource, arg.SourceType, arg.SourceID)
-	var i CouponCouponCampaign
-	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.DiscountType,
-		&i.DiscountAmount,
-		&i.DiscountPercent,
-		&i.MaxDiscountAmount,
-		&i.ThresholdAmount,
-		&i.Currency,
-		&i.TargetType,
-		&i.StoreID,
-		&i.IssuerType,
-		&i.IssuerAdminID,
-		&i.IssuerStoreID,
-		&i.StartAt,
-		&i.EndAt,
-		&i.TotalLimit,
-		&i.IssuedCount,
-		&i.Status,
-		&i.SourceType,
-		&i.SourceID,
 		&i.EndedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -124,7 +82,7 @@ func (q *Queries) GetCampaignBySource(ctx context.Context, arg GetCampaignBySour
 }
 
 const getCampaignForShare = `-- name: GetCampaignForShare :one
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1 FOR SHARE
+SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1 FOR SHARE
 `
 
 func (q *Queries) GetCampaignForShare(ctx context.Context, id uuid.UUID) (CouponCouponCampaign, error) {
@@ -149,8 +107,6 @@ func (q *Queries) GetCampaignForShare(ctx context.Context, id uuid.UUID) (Coupon
 		&i.TotalLimit,
 		&i.IssuedCount,
 		&i.Status,
-		&i.SourceType,
-		&i.SourceID,
 		&i.EndedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -159,7 +115,7 @@ func (q *Queries) GetCampaignForShare(ctx context.Context, id uuid.UUID) (Coupon
 }
 
 const getCampaignForUpdate = `-- name: GetCampaignForUpdate :one
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1 FOR UPDATE
+SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetCampaignForUpdate(ctx context.Context, id uuid.UUID) (CouponCouponCampaign, error) {
@@ -184,8 +140,6 @@ func (q *Queries) GetCampaignForUpdate(ctx context.Context, id uuid.UUID) (Coupo
 		&i.TotalLimit,
 		&i.IssuedCount,
 		&i.Status,
-		&i.SourceType,
-		&i.SourceID,
 		&i.EndedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -242,16 +196,15 @@ func (q *Queries) IncrementIssued(ctx context.Context, arg IncrementIssuedParams
 	return result.RowsAffected(), nil
 }
 
-const insertCampaign = `-- name: InsertCampaign :execrows
+const insertCampaign = `-- name: InsertCampaign :exec
 INSERT INTO coupon.coupon_campaigns (
     id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency,
     target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at,
-    total_limit, status, source_type, source_id, created_at, updated_at)
+    total_limit, status, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $12, $13, $14, $15,
-    $16, $17, $18, $19, $20, $20)
-ON CONFLICT (source_type, source_id) DO NOTHING
+    $16, $17, $18, $18)
 `
 
 type InsertCampaignParams struct {
@@ -272,13 +225,11 @@ type InsertCampaignParams struct {
 	EndAt             time.Time
 	TotalLimit        *int32
 	Status            string
-	SourceType        *string
-	SourceID          *string
 	Now               time.Time
 }
 
-func (q *Queries) InsertCampaign(ctx context.Context, arg InsertCampaignParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertCampaign,
+func (q *Queries) InsertCampaign(ctx context.Context, arg InsertCampaignParams) error {
+	_, err := q.db.Exec(ctx, insertCampaign,
 		arg.ID,
 		arg.Title,
 		arg.DiscountType,
@@ -296,14 +247,9 @@ func (q *Queries) InsertCampaign(ctx context.Context, arg InsertCampaignParams) 
 		arg.EndAt,
 		arg.TotalLimit,
 		arg.Status,
-		arg.SourceType,
-		arg.SourceID,
 		arg.Now,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	return err
 }
 
 const insertQuotaIfAbsent = `-- name: InsertQuotaIfAbsent :exec
@@ -342,7 +288,7 @@ func (q *Queries) InsertTargetAccounts(ctx context.Context, arg InsertTargetAcco
 }
 
 const listAdminCampaigns = `-- name: ListAdminCampaigns :many
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
+SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
 WHERE target_type <> 'COMPENSATION'
   AND ($1::text IS NULL OR status = $1::text)
   AND ($2::text IS NULL OR issuer_type = $2::text)
@@ -396,8 +342,6 @@ func (q *Queries) ListAdminCampaigns(ctx context.Context, arg ListAdminCampaigns
 			&i.TotalLimit,
 			&i.IssuedCount,
 			&i.Status,
-			&i.SourceType,
-			&i.SourceID,
 			&i.EndedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -413,7 +357,7 @@ func (q *Queries) ListAdminCampaigns(ctx context.Context, arg ListAdminCampaigns
 }
 
 const listCampaignsByIDs = `-- name: ListCampaignsByIDs :many
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = ANY($1::uuid[])
+SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) ListCampaignsByIDs(ctx context.Context, ids []uuid.UUID) ([]CouponCouponCampaign, error) {
@@ -444,8 +388,6 @@ func (q *Queries) ListCampaignsByIDs(ctx context.Context, ids []uuid.UUID) ([]Co
 			&i.TotalLimit,
 			&i.IssuedCount,
 			&i.Status,
-			&i.SourceType,
-			&i.SourceID,
 			&i.EndedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -461,7 +403,7 @@ func (q *Queries) ListCampaignsByIDs(ctx context.Context, ids []uuid.UUID) ([]Co
 }
 
 const listClaimCandidates = `-- name: ListClaimCandidates :many
-SELECT c.id, c.title, c.discount_type, c.discount_amount, c.discount_percent, c.max_discount_amount, c.threshold_amount, c.currency, c.target_type, c.store_id, c.issuer_type, c.issuer_admin_id, c.issuer_store_id, c.start_at, c.end_at, c.total_limit, c.issued_count, c.status, c.source_type, c.source_id, c.ended_at, c.created_at, c.updated_at FROM coupon.coupon_campaigns c
+SELECT c.id, c.title, c.discount_type, c.discount_amount, c.discount_percent, c.max_discount_amount, c.threshold_amount, c.currency, c.target_type, c.store_id, c.issuer_type, c.issuer_admin_id, c.issuer_store_id, c.start_at, c.end_at, c.total_limit, c.issued_count, c.status, c.ended_at, c.created_at, c.updated_at FROM coupon.coupon_campaigns c
 WHERE c.status = 'ACTIVE' AND c.target_type <> 'COMPENSATION'
   AND c.start_at <= $1::timestamptz AND c.end_at >= $1::timestamptz
   AND (c.total_limit IS NULL OR c.issued_count < c.total_limit)
@@ -517,8 +459,6 @@ func (q *Queries) ListClaimCandidates(ctx context.Context, arg ListClaimCandidat
 			&i.TotalLimit,
 			&i.IssuedCount,
 			&i.Status,
-			&i.SourceType,
-			&i.SourceID,
 			&i.EndedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -534,7 +474,7 @@ func (q *Queries) ListClaimCandidates(ctx context.Context, arg ListClaimCandidat
 }
 
 const listSellerCampaigns = `-- name: ListSellerCampaigns :many
-SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, source_type, source_id, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
+SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
 WHERE issuer_store_id = $1 AND target_type <> 'COMPENSATION'
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
@@ -584,8 +524,6 @@ func (q *Queries) ListSellerCampaigns(ctx context.Context, arg ListSellerCampaig
 			&i.TotalLimit,
 			&i.IssuedCount,
 			&i.Status,
-			&i.SourceType,
-			&i.SourceID,
 			&i.EndedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,

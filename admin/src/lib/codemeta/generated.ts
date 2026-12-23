@@ -614,20 +614,6 @@ export const SHIPPING_TYPE_LABEL: Record<string, string> = {
 	"3654": "商家自送",
 };
 
-export const ShippingTemperature = {
-	AMBIENT: "3201",
-	CHILLED: "3202",
-	FROZEN: "3203",
-} as const;
-export type ShippingTemperatureCode = keyof typeof ShippingTemperature;
-export type ShippingTemperatureValue = (typeof ShippingTemperature)[ShippingTemperatureCode];
-
-export const SHIPPING_TEMPERATURE_LABEL: Record<string, string> = {
-	"3201": "常溫",
-	"3202": "冷藏",
-	"3203": "冷凍",
-};
-
 export const ShippingFeePayer = {
 	BUYER: "3101",
 	SELLER: "3102",

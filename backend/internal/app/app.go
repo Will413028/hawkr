@@ -22,17 +22,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/accountservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/catalogconsumer"
-	"github.com/Will413028/hawkr/backend/internal/legacy/catalogserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/couponserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/coupon/couponconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/payment/paymentconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/product/productconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/paymentserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
 	"github.com/Will413028/hawkr/backend/internal/legacy/reviewrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerrelay"
@@ -111,7 +104,6 @@ type serveGraph struct {
 
 type serveAssemblyDeps struct {
 	Events          appEventWiring
-	Coupon          *coupon.Module
 	Buyer           *buyer.Module
 	Seller          *seller.Module
 	CRM             *crm.Module
@@ -146,9 +138,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err != nil {
 		return serveGraph{}, err
 	}
-	path, couponHandler := couponconnect.NewCouponServiceHandler(couponserver.New(deps.Coupon, deps.Seller, deps.Logger, rpc.ReasonSentence))
 	legacyMux := http.NewServeMux()
-	legacyMux.Handle(path, couponHandler)
 	deps.MountLegacy(legacyMux)
 	return serveGraph{
 		handler: handler, legacyMux: legacyMux, hub: procurementModule,
@@ -180,9 +170,6 @@ func validateServeProcurementDeps(deps procurement.Deps) error {
 func (deps serveAssemblyDeps) validate() error {
 	if deps.DB == nil {
 		return errors.New("app: missing required serve dependency DB")
-	}
-	if deps.Coupon == nil {
-		return errors.New("app: missing required serve dependency Coupon")
 	}
 	if deps.Buyer == nil {
 		return errors.New("app: missing required serve dependency Buyer")
@@ -509,13 +496,11 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Logger:                log,
 	}
 	serveGraph, err := assembleServeGraph(serveAssemblyDeps{
-		Events: eventWiring, Coupon: couponModule, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule, Ordering: orderingModule,
+		Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule, Ordering: orderingModule,
 		DB: d, Jobs: jc, Logger: log, HandlerDeps: handlerDeps, IMRun: imModule.Run, NotificationRun: notificationModule.Run,
 		MountLegacy: func(mux *http.ServeMux) {
 			mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
 			mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
-			mux.Handle(paymentconnect.NewPaymentServiceHandler(paymentserver.New(payments)))
-			mux.Handle(productconnect.NewProductServiceHandler(catalogserver.New(catalogModule, log)))
 			mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, ratingPorts.legacy, buyerModule, log)))
 		},
 	})
@@ -607,7 +592,6 @@ type workerAssemblyDeps struct {
 	RabbitURL         string
 	Logger            *slog.Logger
 	BuyerConsumer     *buyerconsumer.Consumer
-	CatalogConsumer   consumerRunner
 	BuyerRunner       consumerRunner
 	Revalidate        *revalidate.Worker
 	Media             *media.Module
@@ -679,9 +663,6 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.BuyerConsumer == nil {
 		return errors.New("app: missing required worker dependency BuyerConsumer")
-	}
-	if deps.CatalogConsumer == nil {
-		return errors.New("app: missing required worker dependency CatalogConsumer")
 	}
 	if deps.BuyerRunner == nil {
 		return errors.New("app: missing required worker dependency BuyerRunner")
@@ -813,14 +794,13 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{
 		workers: registry.workers, periodic: registry.periodic,
-		consumers: newWorkerConsumers(deps.BuyerRunner, deps.CatalogConsumer, deps.RabbitURL, deps.Logger),
+		consumers: newWorkerConsumers(deps.BuyerRunner, deps.RabbitURL, deps.Logger),
 	}
 }
 
-func newWorkerConsumers(buyer, catalog consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
+func newWorkerConsumers(buyer consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
 	return []workerConsumer{
 		{name: "buyer", run: func(ctx context.Context) { buyer.Run(ctx, rabbitURL, logger) }},
-		{name: "catalog", run: func(ctx context.Context) { catalog.Run(ctx, rabbitURL, logger) }},
 	}
 }
 
@@ -1007,7 +987,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
-	catalogConsumer := catalogconsumer.Consumer{Catalog: catalogModule}
 	publisher := rabbitmq.NewWorker(pub)
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
@@ -1016,8 +995,8 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
 		Jobs: jc, RabbitURL: rabbitURL, Logger: log,
 		BuyerConsumer: &consumer,
-		BuyerRunner:   consumer, CatalogConsumer: catalogConsumer,
-		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
+		BuyerRunner:   consumer,
+		Revalidate:    revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
 		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch, Delegation: del, Ordering: orderingModule,

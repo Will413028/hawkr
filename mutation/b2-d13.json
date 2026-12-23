@@ -91,15 +91,6 @@
    "why": "handler 不檢查 reason：沒設原因的請求進到模組。"
   },
   {
-   "id": "relay-sends-only-the-first-order",
-   "stack": "go",
-   "file": "backend/internal/legacy/paymentrelay/relay.go",
-   "old": "\t\tfor _, o := range legacyOrders {\n\t\t\tid := uuid",
-   "new": "\t\tfor _, o := range legacyOrders[:1] {\n\t\t\tid := uuid",
-   "test": "internal/legacy/paymentrelay ^TestAPaymentOfTwoOrdersRelaysOneMessagePerOrderWithItsOwnAmount$",
-   "why": "舊事件 relay 一筆付款只送第一張訂單：其他訂單沒有收到 payment.success。"
-  },
-  {
    "id": "resolve-note-not-trimmed",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",

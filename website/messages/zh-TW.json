@@ -481,9 +481,6 @@
 			"updatingCategory": "更新分類中…",
 			"loaded": "已載入 {count} 位客戶，還有更多"
 		},
-		"afterSales": {
-			"refundingLead": "退款已送出，等待金流完成。"
-		},
 		"inventory": {
 			"title": "庫存管理",
 			"subtitle": "監控商品庫存，逐規格就地調整",

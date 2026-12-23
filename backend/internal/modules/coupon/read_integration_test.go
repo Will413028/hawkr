@@ -180,12 +180,7 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer2, buyer3}
 	})
 	b1 := f.sellerCampaign(storeB)
-	if _, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "c1", BuyerID: buyer1, StoreID: storeA, Title: "補償", Amount: 100, MinOrderAmount: 500,
-		EndAt: base.Add(windowLen), Issuer: coupon.Issuer{AdminID: adminID},
-	}); err != nil {
-		t.Fatalf("補償券：%v", err)
-	}
+	f.compensationRow(t, coupon.Issuer{AdminID: adminID})
 	page, err := f.m.ListSellerCampaigns(context.Background(), coupon.SellerListInput{StoreID: storeA})
 	if err != nil {
 		t.Fatal(err)

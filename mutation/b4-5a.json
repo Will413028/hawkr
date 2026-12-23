@@ -127,24 +127,6 @@
    "why": "社群商品卡的 Available 不看買家可見性：停權店家的商品卡仍可購買，該測試要紅。"
   },
   {
-   "id": "legacy-deduct-maps-not-purchasable-to-system-error",
-   "stack": "go",
-   "file": "backend/internal/legacy/catalogserver/server.go",
-   "old": "case errors.Is(err, catalog.ErrProductNotPurchasable):",
-   "new": "case errors.Is(err, catalog.ErrProductNotPurchasable) && false:",
-   "test": "internal/legacy/catalogserver ^TestNotPurchasableSkuIsReportedAsInsufficientWithZeroAvailable$",
-   "why": "不可購買回到預設的 SYSTEM_ERROR（會被 order 重試）：該測試要紅。"
-  },
-  {
-   "id": "legacy-deduct-not-purchasable-reports-stock",
-   "stack": "go",
-   "file": "backend/internal/legacy/catalogserver/server.go",
-   "old": "found && !snap.Deleted && !unavailable",
-   "new": "found && !snap.Deleted",
-   "test": "internal/legacy/catalogserver ^TestNotPurchasableSkuIsReportedAsInsufficientWithZeroAvailable$",
-   "why": "不可購買的 SKU 明細回報現有庫存而不是 0：available 的斷言要紅。"
-  },
-  {
    "id": "arch-lint-accepts-or-bypass",
    "stack": "go",
    "file": "backend/internal/arch/catalogvis.go",

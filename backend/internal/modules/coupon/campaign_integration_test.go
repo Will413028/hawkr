@@ -110,19 +110,13 @@ func TestEndCampaignIsScopedToTheIssuingStore(t *testing.T) {
 func TestEndCampaignRejectsStoreEndingACompensationCampaign(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	r, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-end", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 500, EndAt: base.Add(30 * windowLen), Title: "售後補償券", Issuer: coupon.Issuer{StoreID: storeA},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.m.EndCampaign(context.Background(), coupon.EndCampaignInput{CampaignID: r.Campaign.ID, StoreID: storeA})
+	campaignID := f.compensationRow(t, coupon.Issuer{StoreID: storeA})
+	_, err := f.m.EndCampaign(context.Background(), coupon.EndCampaignInput{CampaignID: campaignID, StoreID: storeA})
 	wantReason(t, err, coupon.ReasonCampaignNotFound)
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE source_id = 'AS-end' AND status = 'ACTIVE'"); got != 1 {
+	if got := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE id = $1 AND status = 'ACTIVE'", campaignID); got != 1 {
 		t.Fatalf("活動不該被結束，ACTIVE 的有 %d 個", got)
 	}
-	if got := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE source_id = 'AS-end' AND status = 'AVAILABLE'"); got != 1 {
+	if got := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND status = 'AVAILABLE'", campaignID); got != 1 {
 		t.Fatalf("券不該被作廢，AVAILABLE 的有 %d 張", got)
 	}
 	if got := f.scalar("SELECT count(*) FROM coupon.coupon_redemption_logs WHERE action = 'END_CAMPAIGN'"); got != 0 {
@@ -313,12 +307,7 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	if _, err := create(); err != nil {
 		t.Fatalf("結束的活動不占配額：%v", err)
 	}
-	if _, err := f.m.IssueCompensation(context.Background(), coupon.CompensationInput{
-		SourceType: coupon.SourceAftersalesCase, SourceID: "AS-quota", BuyerID: buyer1, StoreID: storeA,
-		Amount: 100, MinOrderAmount: 500, EndAt: base.Add(windowLen), Title: "補償", Issuer: coupon.Issuer{StoreID: storeA},
-	}); err != nil {
-		t.Fatalf("補償券不受配額限制：%v", err)
-	}
+	f.compensationRow(t, coupon.Issuer{StoreID: storeA})
 	if err := f.m.SetSellerQuota(context.Background(), storeA, 0); err != nil {
 		t.Fatal(err)
 	}

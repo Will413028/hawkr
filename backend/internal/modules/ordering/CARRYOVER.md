@@ -29,7 +29,7 @@
 |---|---|---|---|---|
 | gRPC metadata 傳 `account_id` 並當成 `buyer_id` | 假設兩者數值相同或信任上游轉傳 | 不成立：`account_id` 與 `buyer_id`／`store_id` 不可互換 | 入口由 session 解析帳號後向 `buyer`／`seller` 解析業務鍵（`httpapi` 職責） | 刪除：模組方法收業務鍵 `buyer_id`／`store_id`（步驟 3b 起，Connect 在 `httpapi/ordering`） |
 | `GrpcResponseCode` 與舊 REST 字串數字欄位 | 舊版 gateway REST 與 gRPC 相容 | 不成立：改用 Connect 與 protobuf JSON 規範（`docs/conventions/api-design-guidelines-connect.md`） | Connect status code＋`apperr` `ErrorReason`＋`google.type.Money` | 改為 Connect `OrderingAppService`／`OrderingAdminService`（步驟 3b–8，本步 3a 不含 Connect） |
-| 內部服務 RPC 不檢查呼叫者權限（defects D-11） | 跨服務內網邊界信任 | 不成立：模組間為 Go in-process 呼叫，無網路邊界 | 對外只暴露買家／賣家／後台 Connect，跨模組改為 Go 方法（`OwnsOrder` 等） | 改為 Go 公開方法；舊內部 RPC 隨 B8a 刪除 |
+| 內部服務 RPC 不檢查呼叫者權限（defects D-11） | 跨服務內網邊界信任 | 不成立：模組間為 Go in-process 呼叫，無網路邊界 | 對外只暴露買家／賣家／後台 Connect，跨模組改為 Go 方法 | 改為 Go 公開方法；舊內部 RPC 隨 B8a 刪除 |
 | 訂單列表的 offset 分頁與依狀態回傳的顯示字串 | 畫面要跳頁與總筆數 | 不成立：client 尚未改接，API 規範以 keyset 分頁、顯示文字在 client | AIP-158 keyset；狀態回 enum | 改：`placed_at, id` keyset，不回狀態文字 |
 | 代行專用的訂單列表、詳情、收件人聯絡三支 REST 與專用 DTO（遮罩手機、城市與區） | 代行者看到的資料形狀與店主不同 | 成立：代行者仍不得直接看到電話與詳細地址 | 同一支 API 換主體、以欄位遮蔽表達（ADR `2026-12-10-delegated-access-same-resource-service`） | 改：與店主共用 `OrderingAppService`，遮罩在欄位上，揭露是另一支留稽核的方法 |
 | 代行訂單 keyword 不比對電話與地址 | 搜尋命中與否會揭露沒有顯示的個資 | 成立 | 搜尋範圍不超過呼叫者看得到的欄位 | 沿用，店主也套同一範圍 |
@@ -39,7 +39,7 @@
 - 系統從未上線，不搬移 `order-service`／`aftersales-service` 資料，建立全新 9 張表的 Atlas baseline schema（`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`）。
 - 發票快照與相關流程全面退場；售後主線併入 `ordering`；平台介入裁決、補償券、倒數暫停、`DELIVERED`／`DELIVERY_FAILED_NO_REFUND` 狀態與獨立金流任務表全部刪除。
 - `order_no` 改為 `O`＋12 碼 Crockford Base32 隨機碼並於 `db.InSavepoint` 重試碰撞；`orders` 支援 `CATALOG`／`QUOTE` 來源、國際地址模型、平台幣別表與運送設定檔快照；`order_items` 存整數數量、不存圖片欄。
-- 新增每日 River periodic job `ordering.calendar_coverage_check` 與跨模組唯讀查詢 `OwnsOrder`。
+- 新增每日 River periodic job `ordering.calendar_coverage_check` 。
 
 ## 步驟 7：會員資格與客戶統計讀訂單
 
@@ -47,3 +47,26 @@
 |---|---|---|
 | 全額退款的判斷在各 query 各寫一份 | 一個定義，讀取者共用 | 改：view `ordering.order_refunds`，期限 job、統計、消費紀錄與 `pub_store_customers` 共用 |
 | `OrderParties`（舊 `GetOrderForAfterSales`） | 沒有呼叫端就不留 | 刪除：唯一呼叫端 `legacy/crmconsumer` 已退場 |
+
+## 步驟 9：CodeMeta 訂單、售後值域的去向
+
+舊 `order-service`、`aftersales-service` 與舊 gateway 端點刪除後從 CodeMeta 移除。狀態與原因由 `ordering` 的型別與 CHECK、`api/` 的 proto enum 擁有，顯示文字在各 client。
+
+| CodeMeta 值域 | 去向 |
+|---|---|
+| `OrderItemStatus` | 刪除：明細沒有退款狀態欄，退款由子實體與 `payment` 推導 |
+| `OrderCancelReason`、`OrderCancelByRole` | `ordering.cancellations` 的原因與取消方 |
+| `SellerCancelStatus` | 刪除：賣家取消只限未出貨，沒有自己的狀態機（D13） |
+| `RefundRequestStatus` | 刪除：沒有退款請求表，退款狀態只向 `payment` 讀 |
+| `AfterSaleCaseStatus` | `ordering.return_requests`、`not_received_reports` 與 `cancellations` 各自的狀態 |
+| `AfterSaleAppealEventType`、`AfterSaleResolutionSource` | 刪除：沒有平台介入裁決（主計畫 B9） |
+| `AfterSaleAuditActor`、`AfterSaleAuditAction` | 刪除：操作者記在子實體的欄位，後台操作由 `adminaudit` 記 |
+| `OrderEventType`、`AfterSalesEventType` | 模組內的 `platform/events` 型別 |
+| `WorkerTaskStatus` | River job 狀態 |
+| `FinancialLogType` | `payment` 的帳務事實 |
+| `ShippingTemperature` | 刪除：不做溫層 |
+| `CartItemUnavailableReason` | `api/` 的 `CartLineUnavailableReason` |
+
+仍被 website、admin 的舊訂單與售後畫面引用、這一步不刪：`OrderStatus`、`AfterSaleAppealState`、`AfterSaleResolutionType`、`AfterSaleRejectReason`、`AfterSalePlatformDecisionOutcome`、`AfterSaleEvidenceType`、`RefundReason`、`ShippingMethod`，步驟 11 換畫面時移除。
+
+`RefundSource`、`CommerceModel`、`CollectionModel`、`FulfillmentMode`、`InvoiceModel` 與配送域的值域同時掛在 payment、invoice、shipping 名下（`RefundSource` 等五個也在 `GO_REGISTRY_ENUMS`），不屬於只由訂單、售後使用的值域，留到階段 C 隨 CodeMeta 一起刪。

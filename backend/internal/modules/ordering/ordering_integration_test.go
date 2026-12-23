@@ -102,78 +102,10 @@ func assertPgCode(t *testing.T, err error, wantCode, wantConstraint string) {
 	}
 }
 
-func TestOwnsOrderReturnsTrueOnlyForExistingOrderNo(t *testing.T) {
-	t.Parallel()
-	d := setup(t)
-	ctx := context.Background()
-	m := New(Deps{
-		DB:        d,
-		Jobs:      stubJobs{},
-		Calendar:  bizcalendar.New(d, adminaudit.New(d, time.Now)),
-		Buyers:    stubBuyers{},
-		Stores:    stubStores{},
-		Catalog:   stubCatalog{},
-		Cart:      stubCart{},
-		Coupon:    stubCoupon{},
-		Payments:  stubPayments{},
-		Events:    events.NewBus(),
-		Workspace: &recordingWorkspace{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		Logger:    slog.Default(),
-	})
-
-	owned, err := m.OwnsOrder(ctx, "O000000000001")
-	if err != nil {
-		t.Fatalf("OwnsOrder() error = %v", err)
-	}
-	if owned {
-		t.Fatal("expected false before order exists")
-	}
-
-	cid := insertCheckout(t, ctx, d.Pool(), 101, "idem-owns")
-	if err := insertCatalogOrder(ctx, d.Pool(), mustUUID(t), cid, "O000000000001"); err != nil {
-		t.Fatal(err)
-	}
-
-	owned, err = m.OwnsOrder(ctx, "O000000000001")
-	if err != nil {
-		t.Fatalf("OwnsOrder() error = %v", err)
-	}
-	if !owned {
-		t.Fatal("expected true for existing order_no")
-	}
-
-	other, err := m.OwnsOrder(ctx, "O000000000002")
-	if err != nil {
-		t.Fatalf("OwnsOrder() error = %v", err)
-	}
-	if other {
-		t.Fatal("expected false for unknown order_no")
-	}
-}
-
 func TestInsertWithOrderNoRetriesCollisionInSavepoint(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
 	ctx := context.Background()
-	m := New(Deps{
-		DB:        d,
-		Jobs:      stubJobs{},
-		Calendar:  bizcalendar.New(d, adminaudit.New(d, time.Now)),
-		Buyers:    stubBuyers{},
-		Stores:    stubStores{},
-		Catalog:   stubCatalog{},
-		Cart:      stubCart{},
-		Coupon:    stubCoupon{},
-		Payments:  stubPayments{},
-		Events:    events.NewBus(),
-		Workspace: &recordingWorkspace{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		Logger:    slog.Default(),
-	})
-
 	cid1 := insertCheckout(t, ctx, d.Pool(), 101, "idem-1")
 	const colliding = "O111111111111"
 	const fresh = "O222222222222"
@@ -207,9 +139,10 @@ func TestInsertWithOrderNoRetriesCollisionInSavepoint(t *testing.T) {
 		t.Fatalf("generator called %d times, want 2", idx)
 	}
 	for _, code := range []string{colliding, fresh} {
-		ok, err := m.OwnsOrder(ctx, code)
+		var ok bool
+		err := d.Pool().QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM ordering.orders WHERE order_no = $1)", code).Scan(&ok)
 		if err != nil || !ok {
-			t.Fatalf("OwnsOrder(%q) = %v, err = %v; want true", code, ok, err)
+			t.Fatalf("order %q stored = %v, err = %v; want true", code, ok, err)
 		}
 	}
 }

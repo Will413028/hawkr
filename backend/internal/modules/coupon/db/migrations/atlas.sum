@@ -1,4 +1,4 @@
-h1:hNST8dPNPGBmLWnQ3GPLOOMZEuq47KRpsFouE8JbnVo=
+h1:a6Jf20gnPGMt0GQqUgukDDRge00FWhCkY8ov/ACK6DU=
 20261123135154_coupon_baseline.sql h1:affWXrMzWE+fPDMZ2Tbbi+wk5Yznk/F6eAXaAD9y34I=
 20261124073005_coupon_admin_list_index.sql h1:TAkfM4UYd/ah/kAABZ7bIM79euZBsQSwGDI5X5hs0Tc=
 20261124104040_store_buyer_membership.sql h1:1OHpdmlVw4iml6ahn63mIuTwgAlzS142w5545MStlH0=
@@ -7,3 +7,4 @@ h1:hNST8dPNPGBmLWnQ3GPLOOMZEuq47KRpsFouE8JbnVo=
 20261217142546_b8_2b5a3a_campaign_currency.sql h1:sDR+X7Z1JPNPsNv8NIqXXRtGiOebZ1IMSeqafID1Md4=
 20261221103251_voucher_orders_group_lock.sql h1:0oIeIdWRI7Sua3LI2N9oW9FAVY9LjsJ3RgbQ1akVk9s=
 20261222160637_drop_store_buyer_membership.sql h1:MX4xZX2N4P2y2p3QZKjFyp3PvRJam0c3xO9i1380ZHo=
+20261223025550_drop_compensation_source.sql h1:H5i9rpcpUn2fwj7pURpV8vu/RCEqnCHQMIrrfM6F1TY=
