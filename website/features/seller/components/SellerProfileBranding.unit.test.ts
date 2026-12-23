@@ -13,6 +13,7 @@ vi.mock("@/lib/seller-data/scope", () => ({
 	}),
 }));
 
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { SellerProfileBranding } from "./SellerProfileBranding";
 
 function mount(capabilities: string[]) {
@@ -31,6 +32,7 @@ function mount(capabilities: string[]) {
 			onSaved: () => {},
 			onError: () => {},
 		}),
+		{ wrapper: IntlTestWrapper },
 	);
 }
 
