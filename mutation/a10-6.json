@@ -1,0 +1,85 @@
+{
+  "mutants": [
+    {
+      "id": "storefront-store-capability-ignored",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+      "old": "sessionCanWrite &&\n\t\thasCapability(serverSelf, SellerCapability.STOREFRONT_WRITE);",
+      "new": "sessionCanWrite;",
+      "test": "features/seller-center/profile/SellerProfileClient.unit.test.ts is read-only for a delegate when the store capability is inactive",
+      "why": "店家能力不成立時代行仍可編輯"
+    },
+    {
+      "id": "storefront-session-capability-ignored",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+      "old": "const sessionCanWrite = scope.hasCapability(\"storefront.write\");",
+      "new": "const sessionCanWrite = true;",
+      "test": "features/seller-center/profile/SellerProfileClient.unit.test.ts is read-only for a delegate whose session lacks storefront.write",
+      "why": "工作階段沒有 storefront.write 仍可編輯"
+    },
+    {
+      "id": "storefront-contact-drawn-for-delegate",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+      "old": "const showsContact = scope.hasCapability(\"store.contact\");",
+      "new": "const showsContact = true;",
+      "test": "features/seller-center/profile/SellerProfileClient.unit.test.ts replaces the three contact fields with one line and keeps the shop phone editable",
+      "why": "代行畫出聯絡人三欄"
+    },
+    {
+      "id": "storefront-cache-refresh-outside-workspace",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/actions.ts",
+      "old": "\tif (!servesWorkspace(incoming.get(\"host\"))) return null;\n",
+      "new": "",
+      "test": "features/seller-center/profile/actions.unit.test.ts refuses an admin identity outside the workspace host",
+      "why": "an admin identity on the public host can expire a store page"
+    },
+    {
+      "id": "storefront-update-not-forwarded",
+      "stack": "website",
+      "file": "website/app/(delegated)/adm/api/_forward.ts",
+      "old": "new Set([\"GetMyStore\", \"UpdateMyStore\"])",
+      "new": "new Set([\"GetMyStore\"])",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts SellerAppService",
+      "why": "UpdateMyStore 不在轉送清單"
+    },
+    {
+      "id": "storefront-refresh-failure-reported-as-save-failure",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+      "old": "\t\t\tSentry.captureException(cause);\n\t\t\treturn false;",
+      "new": "\t\t\tthrow cause;",
+      "test": "features/seller-center/profile/SellerProfileClient.unit.test.ts does not report a saved store as failed when the public page refresh fails",
+      "why": "a saved store is reported as failed when only the public page refresh failed"
+    },
+    {
+      "id": "storefront-cache-ignores-session-status",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/actions.ts",
+      "old": "if (session?.status !== DelegationStatus.ACTIVE) return null;\n\t\treturn session.target",
+      "new": "void DelegationStatus;\n\t\treturn session?.target",
+      "test": "features/seller-center/profile/actions.unit.test.ts refuses a session that is no longer live",
+      "why": "已到期或撤銷的工作階段仍可更新快取"
+    },
+    {
+      "id": "storefront-image-change-skips-public-refresh",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+      "old": "\t\t\t\t\t\t\t\t\tawait refreshPublicStore();\n",
+      "new": "",
+      "test": "features/seller-center/profile/SellerProfileClient.unit.test.ts refreshes the public page after an image change",
+      "why": "buyers keep seeing the old logo or cover until the cache expires"
+    },
+    {
+      "id": "storefront-upload-capability-ignored",
+      "stack": "website",
+      "file": "website/features/seller/components/SellerProfileBranding.tsx",
+      "old": "\t\tscope.hasCapability(\"storefront.write\") &&\n\t\tscope.hasCapability(\"media.upload\");",
+      "new": "\t\tscope.hasCapability(\"storefront.write\");",
+      "test": "features/seller/components/SellerProfileBranding.unit.test.ts offers none with only storefront.write",
+      "why": "a delegate without the upload capability is offered an upload the server refuses"
+    }
+  ]
+}

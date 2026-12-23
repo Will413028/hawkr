@@ -517,6 +517,9 @@
 			"mismatch": "The stock of this option was just updated and is now {current}. Your change was not applied; check it and adjust again.",
 			"loadFailed": "Could not load the options. Try again later.",
 			"loadingSkus": "Loading options…"
+		},
+		"storefront": {
+			"contactOwnerOnly": "The store owner maintains the contact name, mobile number and support email, so they are hidden during delegated access."
 		}
 	},
 	"content": {

@@ -50,15 +50,14 @@ export function SellerProfileBranding({
 }: SellerProfileBrandingProps) {
 	const scope = useSellerDataScope();
 
-	const canWrite =
+	const canUpload =
 		!readOnly &&
-		(scope.mode !== "delegated" || scope.hasCapability("storefront.write"));
+		scope.hasCapability("storefront.write") &&
+		scope.hasCapability("media.upload");
 	const [uploadingLogo, setUploadingLogo] = React.useState(false);
 	const [uploadingCover, setUploadingCover] = React.useState(false);
 	const [activeTab, setActiveTab] = React.useState<SellerPreviewTab>("shop");
-	const [viewMode, setViewMode] = React.useState<"mobile" | "web">(
-		scope.mode === "delegated" ? "web" : "mobile",
-	);
+	const [viewMode, setViewMode] = React.useState<"mobile" | "web">("mobile");
 	const coverInputRef = React.useRef<HTMLInputElement>(null);
 	const avatarInputRef = React.useRef<HTMLInputElement>(null);
 	const coverObjectUrlRef = React.useRef<string | null>(null);
@@ -264,7 +263,7 @@ export function SellerProfileBranding({
 				}`}
 				data-view-mode={viewMode}
 			>
-				{canWrite && (
+				{canUpload && (
 					<>
 						<input
 							ref={coverInputRef}
@@ -406,7 +405,7 @@ export function SellerProfileBranding({
 								</div>
 							</div>
 						</div>
-						{canWrite && (
+						{canUpload && (
 							<>
 								<EditCallout
 									target="cover"
@@ -452,7 +451,7 @@ export function SellerProfileBranding({
 							uploadingLogo={uploadingLogo}
 						/>
 
-						{canWrite && (
+						{canUpload && (
 							<>
 								<EditCallout
 									target="cover"

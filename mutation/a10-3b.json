@@ -30,7 +30,7 @@
     {
       "id": "production-reads-the-dev-admin-token",
       "stack": "website",
-      "file": "website/app/(delegated)/adm/api/_forward.ts",
+      "file": "website/lib/auth/admin-identity.server.ts",
       "old": "(process.env.NODE_ENV === \"production\"\n\t\t\t? null\n\t\t\t: process.env.ADMIN_DEV_TOKEN);",
       "new": "process.env.ADMIN_DEV_TOKEN;",
       "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts ADMIN_DEV_TOKEN 只在非正式環境使用",

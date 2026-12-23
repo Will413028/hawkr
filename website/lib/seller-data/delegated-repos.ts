@@ -10,10 +10,12 @@ import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { delegatedTransport } from "@/lib/connect/transport";
 import { createMediaUploadRepo } from "@/lib/media/upload";
 import { createOrderRepo } from "@/lib/orders/repo";
-import type { SellerPostRepo, SellerStorefrontRepo } from "@/lib/seller/repo";
+import {
+	createSellerStorefrontRepo,
+	type SellerPostRepo,
+} from "@/lib/seller/repo";
 import type { SellerDataRepos } from "./scope";
 
-const STOREFRONT_ROOT = "/storefront";
 const POSTS_ROOT = "/posts";
 const MEDIA_ROOT = "/media/upload_sessions";
 
@@ -23,13 +25,6 @@ export class DelegatedEndpointMissingError extends Error {
 			`代行工作階段沒有「${operation}」這個能力，請回到 ADM 以治理流程處理。`,
 		);
 		this.name = "DelegatedEndpointMissingError";
-	}
-}
-
-export class DelegatedRepoNotWiredError extends Error {
-	constructor(operation: string) {
-		super(`代行工作區的「${operation}」本期尚未接線。`);
-		this.name = "DelegatedRepoNotWiredError";
 	}
 }
 
@@ -75,52 +70,6 @@ function asRecord(value: unknown): Wire {
 
 function mutationResource(data: unknown): Wire {
 	return asRecord(asRecord(data).resource);
-}
-
-function delegatedSellerClient() {
-	return createClient(SellerAppService, delegatedTransport());
-}
-
-export function createDelegatedStorefrontRepo(
-	fetcher: RepoFetcher,
-	storeId: string,
-	sellerClient: Pick<
-		ReturnType<typeof delegatedSellerClient>,
-		"getMyStore"
-	> = delegatedSellerClient(),
-): SellerStorefrontRepo {
-	const root = `${STOREFRONT_ROOT}/${encodeURIComponent(storeId)}`;
-
-	async function unavailable(
-		operation: string,
-		path: string,
-		init?: Parameters<RepoFetcher>[1],
-	): Promise<never> {
-		await fetcher<unknown>(path, init);
-		throw new DelegatedRepoNotWiredError(operation);
-	}
-
-	return {
-		fetchMyStore: () => sellerClient.getMyStore({}),
-		updateMyStore: async (_update, meta) =>
-			unavailable("儲存商店資訊", root, {
-				method: "PATCH",
-				json: mutationBody(meta ?? {}),
-				idempotencyKey: newIdempotencyKey(),
-			}),
-		updateStoreLogo: async (_etag, stagedToken, meta) =>
-			unavailable("更換商店頭像", `${root}/logo`, {
-				method: "POST",
-				json: mutationBody(meta ?? {}, { stagedToken }),
-				idempotencyKey: newIdempotencyKey(),
-			}),
-		updateStoreCover: async (_etag, stagedToken, meta) =>
-			unavailable("更換商店封面", `${root}/cover`, {
-				method: "POST",
-				json: mutationBody(meta ?? {}, { stagedToken }),
-				idempotencyKey: newIdempotencyKey(),
-			}),
-	};
 }
 
 export interface DelegatedPostCommands {
@@ -329,7 +278,9 @@ export function createDelegatedRepos(
 	const posts = createDelegatedPostRepo(fetcher, storeId);
 	return {
 		repos: {
-			storefront: createDelegatedStorefrontRepo(fetcher, storeId),
+			storefront: createSellerStorefrontRepo(() =>
+				createClient(SellerAppService, delegatedTransport()),
+			),
 			posts,
 			orders: createOrderRepo(ordersUnavailable),
 			media: createMediaUploadRepo(fetcher, { root: MEDIA_ROOT }),

@@ -7,39 +7,10 @@ const IDENTITY = "header.identity.signature";
 const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
 const LOCAL_ORIGIN = "http://localhost:3000";
 
-interface RouteCase {
-	module: string;
-	method: "GET" | "POST" | "PATCH" | "DELETE";
-
-	handler: "GET" | "POST" | "PATCH";
-	params: Record<string, string>;
-
-	bff: string;
-}
-
-const REFUSED_WRITES: RouteCase[] = [
-	{
-		module: "storefront/[storeId]",
-		method: "PATCH",
-		handler: "PATCH",
-		params: { storeId: "4" },
-		bff: "/adm/api/storefront/4",
-	},
-	{
-		module: "storefront/[storeId]/logo",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4" },
-		bff: "/adm/api/storefront/4/logo",
-	},
-	{
-		module: "storefront/[storeId]/cover",
-		method: "POST",
-		handler: "POST",
-		params: { storeId: "4" },
-		bff: "/adm/api/storefront/4/cover",
-	},
-];
+type RouteCase = Pick<
+	ConnectCase,
+	"module" | "method" | "handler" | "params" | "bff"
+>;
 
 type Handler = (
 	request: Request,
@@ -112,6 +83,10 @@ function buildRequest(
 	});
 }
 
+function writeRoutes(): RouteCase[] {
+	return CONNECT_POST_ROUTES.filter((route) => route.method !== "GET");
+}
+
 function contextOf(route: RouteCase) {
 	return { params: Promise.resolve(route.params) };
 }
@@ -120,33 +95,10 @@ async function codeOf(response: Response): Promise<unknown> {
 	return ((await response.json()) as { code: unknown }).code;
 }
 
-test("沒有管理員身分：401 且一次都不打上游", async () => {
-	for (const route of REFUSED_WRITES) {
-		const handler = await loadHandler(route);
-		const fetchStub = stubFetch(() => {
-			throw new Error(`${route.bff} 在沒有身分時打了上游`);
-		});
-		try {
-			const response = await handler(
-				buildRequest(route, { identity: false }),
-				contextOf(route),
-			);
-			assert.equal(response.status, 401, route.bff);
-			assert.equal(await codeOf(response), "IDENTITY_MISSING", route.bff);
-			assert.equal(fetchStub.calls.length, 0, route.bff);
-		} finally {
-			fetchStub.restore();
-		}
-	}
-});
-
 test("非 GET 缺 X-Requested-With 或 Origin 不符：403，且不打上游", async () => {
-	assert.equal(
-		REFUSED_WRITES.length,
-		3,
-		"mutation 路由數不對，這張表可能被改壞了",
-	);
-	for (const route of REFUSED_WRITES) {
+	const writes = writeRoutes();
+	assert.equal(writes.length, 5, "mutation 路由數不對，這張表可能被改壞了");
+	for (const route of writes) {
 		const handler = await loadHandler(route);
 		for (const overrides of [
 			{ xhr: false },
@@ -182,7 +134,7 @@ test("瀏覽器帶保留 header 即拒絕", async () => {
 		"x-hk-operation-session",
 		"x-hk-origin-auth",
 	]) {
-		const route = REFUSED_WRITES[0];
+		const route = writeRoutes()[0] as RouteCase;
 		const handler = await loadHandler(route);
 		const fetchStub = stubFetch(() => {
 			throw new Error("保留 header 被放行到上游");
@@ -195,30 +147,6 @@ test("瀏覽器帶保留 header 即拒絕", async () => {
 			assert.equal(response.status, 400, header);
 			assert.equal(await codeOf(response), "RESERVED_HEADER", header);
 			assert.equal(fetchStub.calls.length, 0, header);
-		} finally {
-			fetchStub.restore();
-		}
-	}
-});
-
-test("店面寫入暫不可用：503／503，一次都不打上游", async () => {
-	for (const route of REFUSED_WRITES) {
-		const handler = await loadHandler(route);
-		const fetchStub = stubFetch(() => {
-			throw new Error(`${route.bff} 打了上游`);
-		});
-		try {
-			const response = await handler(buildRequest(route), contextOf(route));
-			assert.equal(response.status, 503, route.bff);
-			assert.equal(await codeOf(response), 503, route.bff);
-			assert.equal(fetchStub.calls.length, 0, route.bff);
-
-			const malformed = await handler(
-				buildRequest(route, { headers: { "Idempotency-Key": "short" } }),
-				contextOf(route),
-			);
-			assert.equal(malformed.status, 400, route.bff);
-			assert.equal(await codeOf(malformed), "INVALID_IDEMPOTENCY_KEY");
 		} finally {
 			fetchStub.restore();
 		}

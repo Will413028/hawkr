@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductRepo } from "@/lib/products/repo";
-import type { DelegatedRepoBundle } from "@/lib/seller-data/delegated-repos";
+import {
+	createDelegatedRepos,
+	type DelegatedRepoBundle,
+} from "@/lib/seller-data/delegated-repos";
 import { OWNER_ONLY_CAPABILITIES } from "@/lib/seller-data/scope";
 import { createDelegatedScope } from "./delegated-scope";
 
@@ -51,6 +54,42 @@ describe("delegated scope transport", () => {
 		expect(calls[0]?.credentials).toBe("same-origin");
 		expect(calls[0]?.headers.get("x-page-session-id")).toBe(
 			"0196a2b0-0000-7000-8000-000000000002",
+		);
+	});
+
+	it("saves the store through UpdateMyStore on the delegated forwarder without any contact path", async () => {
+		const calls: { url: string; body: string }[] = [];
+		vi.stubGlobal("window", {
+			location: {
+				pathname: "/adm/0196a2b0-0000-7000-8000-000000000002/storefront",
+			},
+		});
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				calls.push({
+					url: String(input instanceof Request ? input.url : input),
+					body: new TextDecoder().decode(init?.body as Uint8Array),
+				});
+				return new Response('{"store":{"etag":"e2"}}', {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			}),
+		);
+		const written = await createDelegatedRepos(
+			"4",
+		).repos.storefront.updateMyStore({ etag: "e1", storeName: "新店名" });
+		expect(written.etag).toBe("e2");
+		expect(calls.map((call) => call.url)).toEqual([
+			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore",
+		]);
+		expect(JSON.parse(calls[0]?.body ?? "{}").updateMask).toBe("storeName");
+	});
+
+	it("names its own session for the public page refresh", () => {
+		expect(scope().delegationSessionId).toBe(
+			"0196a2b0-0000-7000-8000-000000000001",
 		);
 	});
 

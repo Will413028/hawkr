@@ -517,6 +517,9 @@
 			"mismatch": "這個規格的庫存剛被更新，現在是 {current} 件，沒有套用你的變更，請確認後再調整。",
 			"loadFailed": "規格載入失敗，請稍後再試。",
 			"loadingSkus": "載入規格中…"
+		},
+		"storefront": {
+			"contactOwnerOnly": "聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。"
 		}
 	},
 	"content": {

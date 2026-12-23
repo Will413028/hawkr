@@ -8,6 +8,7 @@ import {
 	DELEGATED_SESSION_HEADER,
 	isDelegatedSessionId,
 } from "@/lib/api/delegated-session-id";
+import { readAdminIdentity } from "@/lib/auth/admin-identity.server";
 import { requestHost, servesWorkspace } from "@/lib/config/workspace-host";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import {
@@ -100,19 +101,6 @@ function buildQuery(request: Request, allowed: readonly string[]): string {
 	return query === "" ? "" : `?${query}`;
 }
 
-const IDENTITY_HEADER = "cf-access-jwt-assertion";
-
-const IDENTITY_TOKEN_PATTERN = /^[\x21-\x7e]{1,16384}$/;
-
-function readAdminIdentity(request: Request): string | null {
-	const asserted =
-		request.headers.get(IDENTITY_HEADER) ??
-		(process.env.NODE_ENV === "production"
-			? null
-			: process.env.ADMIN_DEV_TOKEN);
-	return asserted && IDENTITY_TOKEN_PATTERN.test(asserted) ? asserted : null;
-}
-
 function assertWorkspaceHost(request: Request): void {
 	if (!servesWorkspace(requestHost(request))) {
 		throw new DelegatedRequestRejectedError("HOST_REJECTED", 404);
@@ -120,7 +108,7 @@ function assertWorkspaceHost(request: Request): void {
 }
 
 function readCredentials(request: Request): DelegatedCredentials {
-	const identityToken = readAdminIdentity(request);
+	const identityToken = readAdminIdentity(request.headers);
 	if (!identityToken) {
 		throw new DelegatedRequestRejectedError("IDENTITY_MISSING", 401);
 	}
@@ -129,19 +117,6 @@ function readCredentials(request: Request): DelegatedCredentials {
 		throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 400);
 	}
 	return { identityToken, sessionId };
-}
-
-export function refuseDelegatedWrite(request: Request): Response {
-	try {
-		assertWorkspaceHost(request);
-		assertDelegatedBrowserRequest(request);
-		readCredentials(request);
-		readIdempotencyKey(request);
-	} catch (error) {
-		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
-		throw error;
-	}
-	return delegatedJson({ code: 503 }, 503);
 }
 
 export interface DelegatedConnectInput {
@@ -245,7 +220,7 @@ const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
 	string,
 	ReadonlySet<string>
 > = new Map([
-	[SellerAppService.typeName, new Set(["GetMyStore"])],
+	[SellerAppService.typeName, new Set(["GetMyStore", "UpdateMyStore"])],
 	[
 		DelegationAdminService.typeName,
 		new Set(["GetSession", "EndSession", "GetSessionSummary"]),

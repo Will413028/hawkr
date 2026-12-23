@@ -3,7 +3,9 @@
 import { errorText } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import * as Sentry from "@sentry/nextjs";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { Input, Textarea } from "@/components/ui";
@@ -64,11 +66,14 @@ export default function SellerProfileClient() {
 	} = useSellerSelf();
 	const invalidateSelf = useInvalidateSellerSelf();
 	const scope = useSellerDataScope();
-	const delegated = scope.mode === "delegated";
+	const t = useTranslations("sellerCenter.storefront");
 
-	const canWrite = delegated
-		? scope.hasCapability("storefront.write")
-		: hasCapability(serverSelf, SellerCapability.STOREFRONT_WRITE);
+	const sessionCanWrite = scope.hasCapability("storefront.write");
+	const canWrite =
+		sessionCanWrite &&
+		hasCapability(serverSelf, SellerCapability.STOREFRONT_WRITE);
+	const showsContact = scope.hasCapability("store.contact");
+	const showsAccount = scope.hasCapability("account.profile");
 	const identity = useQueryIdentity();
 	const serverStore = serverSelf?.store;
 	const baseline = React.useMemo(() => storeFormOf(serverStore), [serverStore]);
@@ -111,9 +116,9 @@ export default function SellerProfileClient() {
 	const accountQuery = useQuery({
 		queryKey: queryKeys.buyer.profile(identity),
 		queryFn: () => fetchProfile({ suppressAuthExpired: true }),
-		enabled: !delegated,
+		enabled: showsAccount,
 	});
-	const account = accountQuery.data ?? null;
+	const account = showsAccount ? (accountQuery.data ?? null) : null;
 	const loading = accountQuery.isLoading;
 
 	const [, tick] = React.useReducer((n: number) => n + 1, 0);
@@ -144,6 +149,16 @@ export default function SellerProfileClient() {
 			: localContactErrors;
 	const hasPendingProfileChanges =
 		Object.keys(pendingProfileChanges).length > 0;
+
+	const refreshPublicStore = async (): Promise<boolean> => {
+		try {
+			await revalidateOwnSellerProfile(scope.delegationSessionId ?? undefined);
+			return true;
+		} catch (cause) {
+			Sentry.captureException(cause);
+			return false;
+		}
+	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -176,17 +191,12 @@ export default function SellerProfileClient() {
 			setServerContactErrors(null);
 			setSavedAt(Date.now());
 			await invalidateSelf();
-			if (!delegated) {
-				await revalidateOwnSellerProfile({
-					accountId: serverStore.id,
-					storeCode: serverStore.storeCode,
-				});
-			}
+			const refreshed = await refreshPublicStore();
 			toast.success("商店資訊已儲存", {
-				description: "買家看到的商店頁資料已更新。",
+				description: refreshed ? "買家看到的商店頁資料已更新。" : undefined,
 			});
 		} catch (e2) {
-			const failure = delegated ? null : submitError(e2, defaults);
+			const failure = submitError(e2, defaults);
 			if (failure?.kind === "conflict") {
 				await adoptLatestStore();
 			} else {
@@ -303,7 +313,7 @@ export default function SellerProfileClient() {
 									readOnly={!canWrite}
 									maxLength={20}
 								/>
-								{!delegated && (
+								{showsContact ? (
 									<>
 										<Input
 											variant="bordered"
@@ -349,6 +359,10 @@ export default function SellerProfileClient() {
 											maxLength={SUPPORT_EMAIL_MAX_LENGTH}
 										/>
 									</>
+								) : (
+									<p className="seller-profile__grid-full text-sm text-foreground-muted">
+										{t("contactOwnerOnly")}
+									</p>
 								)}
 
 								<TownFields
@@ -437,12 +451,10 @@ export default function SellerProfileClient() {
 									if (written.etag) setEtag(written.etag);
 									setSavedAt(Date.now());
 									await invalidateSelf();
+									await refreshPublicStore();
 								}}
 								onError={async (msg, cause) => {
-									if (
-										!delegated &&
-										submitError(cause, defaults).kind === "conflict"
-									) {
+									if (submitError(cause, defaults).kind === "conflict") {
 										await adoptLatestStore("已載入最新版本，請重新上傳圖片。");
 										return;
 									}
@@ -468,9 +480,9 @@ export default function SellerProfileClient() {
 				<div className="seller-profile__save-bar">
 					<small className="seller-profile__save-hint">
 						{!canWrite
-							? delegated
-								? "本工作階段沒有核發店面編輯權限，這裡只能檢視"
-								: "商店目前無法編輯，這裡只能檢視"
+							? sessionCanWrite
+								? "商店目前無法編輯，這裡只能檢視"
+								: "本工作階段沒有核發店面編輯權限，這裡只能檢視"
 							: uploading
 								? "圖片上傳中，請稍候…"
 								: formatSaveHint(savedAt, hasPendingProfileChanges)}
@@ -485,13 +497,13 @@ export default function SellerProfileClient() {
 								uploading ? <UploadLoadingIndicator size={18} /> : undefined
 							}
 						>
-							{delegated ? "檢視變更並儲存" : "儲存商店資訊"}
+							儲存商店資訊
 						</Button>
 					)}
 				</div>
 			</form>
 
-			{delegated ? null : <CloseStoreSection />}
+			{scope.hasCapability("store.close") ? <CloseStoreSection /> : null}
 		</div>
 	);
 }

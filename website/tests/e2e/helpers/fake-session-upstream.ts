@@ -1,6 +1,10 @@
 import http from "node:http";
 import { SESSION_COOKIE_NAME } from "../../../lib/auth/session-cookie";
 import {
+	delegatedPublicStore,
+	handleDelegation,
+} from "./fake-delegation-upstream";
+import {
 	anonymousStorePosts,
 	GET_STORE_PATH,
 	getStoreAnswer,
@@ -83,6 +87,7 @@ export function createFakeSessionUpstream(): http.Server {
 			res.writeHead(200, { "content-type": "text/plain" }).end("ok");
 			return;
 		}
+		if (handleDelegation(req, res, url.pathname)) return;
 		if (url.pathname.endsWith(LIST_HOME_BLOCKS_PATH)) {
 			res
 				.writeHead(200, { "content-type": "application/json" })
@@ -145,6 +150,13 @@ export function createFakeSessionUpstream(): http.Server {
 				storeCode = message.storeCode || undefined;
 			} catch {
 				req.socket.destroy();
+				return;
+			}
+			const delegated = delegatedPublicStore(storeCode);
+			if (delegated) {
+				res
+					.writeHead(200, { "content-type": "application/json" })
+					.end(JSON.stringify(delegated));
 				return;
 			}
 			const store = getStoreAnswer(storeCode);

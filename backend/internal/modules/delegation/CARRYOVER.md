@@ -46,6 +46,9 @@
 | gateway 的請求大小與限流 | 代行入口需防濫用 | 成立；規則屬入口 | 邊界統一限制大小與頻率 | 過渡期 gateway 原有護欄，新 Connect 由 `internal/httpapi` 的共用護欄管理。 |
 | gateway 產生/傳遞 trace、request ID | 跨服務稽核須串聯 | 成立 | 可信入口產生 ID 並往下傳 | adapter 保存既有 correlation/request ID；新入口依共用 tracing 規則。 |
 | seller-service 讀取 1200ms deadline，confirm 重試 | 舊跨服務編排 | 店家讀取不再跨服務、confirm 已刪除，皆不成立 | 同程序呼叫沿用請求的 ctx | 店家讀取是同程序呼叫，沒有獨立 deadline；confirm 重試隨 gateway 編排刪除（A10 步驟 2）。 |
+| website 的店面專用 BFF 路由與代行專用 storefront repo | 代行寫入沒有可用的方法 | 不成立（A10 步驟 5 起 `UpdateMyStore` 可代行） | 代登入走原產品的同一套頁面與 API | 刪除；代行用店主的 repo 加代行 transport，差異只用能力表達（`store.contact`、`store.close`、`account.profile` 只有店主有）。 |
+| 公開頁快取更新只認店主的登入 | 只有店主能改店面 | 不成立：代行者沒有店主登入 | 伺服器端以操作者身分核對目標後失效快取 | server action 以管理員身分呼叫 `GetSession`，店家 ID 只取自工作階段。 |
+
 
 ## 與 account-service 的差異
 

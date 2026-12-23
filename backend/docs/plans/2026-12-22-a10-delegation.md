@@ -102,7 +102,7 @@
   - 驗收：共同驗收；integration：代行改文字、換 logo、沒有變更、重送、版本衝突、缺能力、停權，各核對稽核列；店主寫入不產生代行稽核；店主重送只寫一次。mutation 各要變紅：不帶代行者、圖片以店主身分確認、回應沒有投影、沒有變更時不發事件。
 - [ ] **6. 店面頁共用一套**（被擋於：步驟 5；畫面依 D9）
   - 修改：店面 repo 用 `createSellerStorefrontRepo` 加代行 transport；`SellerProfileClient.tsx`、`SellerProfileBranding.tsx` 的代行分支改成能力判斷（店家能力與 `storefront.write` 都要成立；`store.contact`、`store.close`、`account.profile` 是店主專屬）；錯誤處理、按鈕文案、預覽預設都用店主那套；`features/seller-center/profile/actions.ts` 的快取更新接受管理員身分，以 `GetSession` 核對店家後才更新。
-  - 刪除：`adm/api/storefront/**`、gateway 四條店面路由、`storefront_unavailable.go`。
+  - 刪除：`adm/api/storefront/**`（gateway 四條店面路由與 `storefront_unavailable.go` 已在步驟 2 刪除）。
   - 消費端與驗收搜尋（為 0）：`rg -n 'STOREFRONT_ROOT|createDelegatedStorefrontRepo|DelegatedStorefrontUnavailable|adm/api/storefront' website backend`。
   - 不能動：店主頁的版面與流程。
   - 驗收：共同驗收；`KNOWN_MODE_READERS` 刪掉店面兩列；e2e：沒有店主登入的代行者存檔後顯示成功、公開頁快取有更新。
@@ -136,7 +136,7 @@
 | D7 代行訂單頁的過渡 | 先移除，等 B8 步驟 8 的店主訂單頁完成後直接共用；期間 dev 不能代行看訂單。不現在改接：新契約沒有總筆數、依篩選的狀態筆數、物流狀態與付款方式，改完仍會被店主頁取代 | 已決（Will 2026-12-22） |
 | D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
 | D8 後台稽核頁 | 稽核頁只如實列出做了什麼：摘要依動作統計，不顯示違規警示與「稽核狀態」；高風險只標動到錢或貨、查看個資、無法復原的動作；單一工作階段的表格不重複理由；異常改由監控通知 | 已決（Will 2026-12-22），ADR D7 |
-| D9 代行店面頁 | 版面與店主的商店設定頁相同。差異：聯絡人三欄的位置放一行「聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。」；不顯示登入資訊與關閉商店。儲存按鈕、版本衝突的處理、預覽預設手機版都與店主相同；店家能力與代行授權都成立才能編輯，否則整頁唯讀並說明是哪個原因 | 已決（Will 2026-12-23） |
+| D9 代行店面頁 | 版面與店主的商店設定頁相同。差異：聯絡人三欄的位置放一行「聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。」；不顯示登入資訊與關閉商店。儲存按鈕、版本衝突的處理、預覽預設手機版都與店主相同；店家能力與代行授權都成立才能編輯，否則整頁唯讀並說明是哪個原因；停權的店家不會走到這頁，代行工作階段在停權時就結束（ADR `docs/adr/2026-12-08-delegation-module-consolidated.md`） | 已決（Will 2026-12-23） |
 
 ## 進度
 
@@ -147,7 +147,7 @@
 | 3 管理員身分取代代行憑證 | 完成 | 本機檢查；`/code-review`：3a 發現 2、3b 發現 5（第 2 輪再 1）、3c 發現 1，都已修；CI（`34812347e` 與修正 `eda38038c`）全部通過，mutant 在權限與轉接的斷言上變紅；migration、整合測試、website e2e 通過 | Cloudflare Access 與 Vercel 的實際登入：沒有網域，第一次部署前實測 | `f12640baf`、`6adda49ff`、`34812347e`、`eda38038c` |
 | 4 session ID 改 UUIDv7 | 完成 | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修；CI（`4fad16efc`）12 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `88b3127dd` |
 | 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
-| 6 店面頁共用 | 未開始 | | | |
+| 6 店面頁共用 | 程式完成待 CI | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修 | 整合測試、mutation、website e2e 只由 CI 跑；代行上傳圖片到物件儲存未實測 | |
 | 7 貼文與媒體共用 | 未開始 | | | |
 | 8 代行出貨 | 未開始 | | | |
 | 9 代行取消與退款 | 未開始 | | | |

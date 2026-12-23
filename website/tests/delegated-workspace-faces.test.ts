@@ -7,11 +7,7 @@ import {
 } from "../features/delegated-operations/nav-policy";
 import type { ApiEnvelope } from "../lib/api/client";
 import type { RepoFetcher } from "../lib/api/delegated";
-import {
-	createDelegatedPostRepo,
-	createDelegatedStorefrontRepo,
-	DelegatedRepoNotWiredError,
-} from "../lib/seller-data/delegated-repos";
+import { createDelegatedPostRepo } from "../lib/seller-data/delegated-repos";
 
 const STORE_ID = "2685914682";
 const META = {};
@@ -43,84 +39,6 @@ function recorder(data: unknown = {}) {
 	}) as RepoFetcher;
 	return { sent, fetcher };
 }
-
-function stubSeller(
-	getMyStore: () => Promise<unknown> = async () => {
-		throw new Error("getMyStore was not expected");
-	},
-) {
-	return { getMyStore } as never;
-}
-
-test("店面：讀取店面走 SellerAppService.GetMyStore，回傳店家的幣別", async () => {
-	const { fetcher, sent } = recorder();
-	const response = { store: { currencyCode: "TWD" } };
-	let calls = 0;
-	const repo = createDelegatedStorefrontRepo(
-		fetcher,
-		STORE_ID,
-		stubSeller(async () => {
-			calls += 1;
-			return response;
-		}),
-	);
-
-	assert.equal(await repo.fetchMyStore(), response);
-	assert.equal(calls, 1);
-	assert.deepEqual(sent, []);
-});
-
-test("店面：請求照樣送出，503 原樣交給呼叫端，不轉換任何資料", async () => {
-	const unavailable = new Error("503");
-	const sent: Sent[] = [];
-	const fetcher = (async (
-		path: string,
-		opts: { method?: string; json?: unknown; idempotencyKey?: string } = {},
-	) => {
-		sent.push({
-			path,
-			method: opts.method ?? "GET",
-			json: opts.json as Record<string, unknown> | undefined,
-			idempotencyKey: opts.idempotencyKey,
-		});
-		throw unavailable;
-	}) as RepoFetcher;
-	const repo = createDelegatedStorefrontRepo(fetcher, STORE_ID, stubSeller());
-
-	await assert.rejects(
-		() => repo.updateMyStore({ etag: "1", storeName: "梨山盛花園" }, META),
-		unavailable,
-	);
-	await assert.rejects(
-		() => repo.updateStoreLogo("1", "stg_logo_1", META),
-		unavailable,
-	);
-	await assert.rejects(
-		() => repo.updateStoreCover("1", "stg_cover_1", META),
-		unavailable,
-	);
-
-	assert.deepEqual(
-		sent.map((s) => `${s.method} ${s.path}`),
-		[
-			`PATCH /storefront/${STORE_ID}`,
-			`POST /storefront/${STORE_ID}/logo`,
-			`POST /storefront/${STORE_ID}/cover`,
-		],
-	);
-	assert.deepEqual(sent[0].json, {});
-	assert.equal(sent[1].json?.stagedToken, "stg_logo_1");
-});
-
-test("店面：萬一回應成功也不讀它（還沒有契約的形狀不猜）", async () => {
-	const { fetcher } = recorder({ storeId: STORE_ID, name: "梨山盛花園" });
-	const repo = createDelegatedStorefrontRepo(fetcher, STORE_ID, stubSeller());
-
-	await assert.rejects(
-		() => repo.updateMyStore({ etag: "1", prize: "x" }, META),
-		DelegatedRepoNotWiredError,
-	);
-});
 
 test("貼文：建立一律是未發布，發布是第二支端點", async () => {
 	const { sent, fetcher } = recorder({

@@ -230,12 +230,12 @@ test("Connect 轉送：只放行白名單 service 與它的方法", async () => 
 	}
 });
 
-test("Connect 轉送：SellerAppService 只放行 GetMyStore", async () => {
+test("Connect 轉送：SellerAppService 只放行 GetMyStore 與 UpdateMyStore", async () => {
 	const handler = await post();
 	const stub = stubFetch();
 	const service = "hawkr.seller.v1alpha1.SellerAppService";
 	try {
-		for (const method of ["UpdateMyStore", "SubmitKYC", "CloseMyStore"]) {
+		for (const method of ["SubmitKYC", "CloseMyStore"]) {
 			const res = await handler(request(), ctx(service, method));
 			expect(res.status).toBe(404);
 		}
@@ -244,6 +244,9 @@ test("Connect 轉送：SellerAppService 只放行 GetMyStore", async () => {
 		expect(ok.status).toBe(200);
 		expect(stub.calls.length).toBe(1);
 		expect(stub.calls[0].url.endsWith(`/${service}/GetMyStore`)).toBe(true);
+		const saved = await handler(request(), ctx(service, "UpdateMyStore"));
+		expect(saved.status).toBe(200);
+		expect(stub.calls[1]?.url.endsWith(`/${service}/UpdateMyStore`)).toBe(true);
 	} finally {
 		stub.restore();
 	}

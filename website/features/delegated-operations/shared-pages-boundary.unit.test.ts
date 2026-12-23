@@ -21,8 +21,6 @@ const KNOWN_IMPORTERS: Readonly<Record<string, string>> = {
 const KNOWN_MODE_READERS: Readonly<Record<string, string>> = {
 	"features/seller-center/posts/PostComposeClient.tsx": "B4-6b2f",
 	"features/seller-center/posts/SellerPostsClient.tsx": "B4-6b2f",
-	"features/seller-center/profile/SellerProfileClient.tsx": "later",
-	"features/seller/components/SellerProfileBranding.tsx": "later",
 };
 
 function walk(dir: string): string[] {

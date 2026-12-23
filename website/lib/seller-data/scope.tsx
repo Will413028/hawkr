@@ -46,6 +46,9 @@ export type DelegationCapability =
 export const OWNER_ONLY_CAPABILITIES = [
 	"imageai.enhance",
 	"reviews.read",
+	"store.contact",
+	"store.close",
+	"account.profile",
 ] as const;
 
 export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];
@@ -93,6 +96,8 @@ export interface SellerDataScope {
 	workspaceBase: string | null;
 
 	ownerStoreName: string | null;
+
+	delegationSessionId: string | null;
 
 	delegatedCommands: SellerDelegatedCommands | null;
 
@@ -147,6 +152,7 @@ export function useSellerDataScope(): SellerDataScope {
 			ownerStoreId: null,
 			workspaceBase: null,
 			ownerStoreName: null,
+			delegationSessionId: null,
 			delegatedCommands: null,
 			hasCapability: () => true,
 		}),

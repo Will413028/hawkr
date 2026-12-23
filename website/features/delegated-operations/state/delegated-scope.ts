@@ -43,6 +43,7 @@ export function createDelegatedScope(args: {
 		ownerStoreId: storeId,
 		workspaceBase: `/adm/${encodeURIComponent(sessionId)}`,
 		ownerStoreName: summary?.target.storeName ?? null,
+		delegationSessionId: sessionId,
 		hasCapability: (capability) =>
 			!isOwnerOnlyCapability(capability) && capabilities.includes(capability),
 		delegatedCommands: {

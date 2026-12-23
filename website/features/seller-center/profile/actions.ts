@@ -1,42 +1,69 @@
 "use server";
 
 import { createClient } from "@connectrpc/connect";
-import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { revalidateTag } from "next/cache";
+import { headers } from "next/headers";
+import { isDelegatedSessionId } from "@/lib/api/delegated-session-id";
+import { readAdminIdentity } from "@/lib/auth/admin-identity.server";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie.server";
-import { authedTransport } from "@/lib/connect/transport";
+import { servesWorkspace } from "@/lib/config/workspace-host";
+import { authedTransport, publicTransport } from "@/lib/connect/transport";
 import { defaultLocale } from "@/lib/intl/locales";
 import { sellerTag } from "@/lib/seo/tags";
 
-function validSellerCacheId(value: string | undefined): value is string {
-	return Boolean(value && /^\d{1,20}$/.test(value));
+function validSellerCacheId(value: string): boolean {
+	return /^\d{1,20}$/.test(value);
 }
 
-async function hasLiveSession(): Promise<boolean> {
+async function ownStoreIds(): Promise<string[] | null> {
 	const cookie = await sessionCookieHeader();
-	if (!cookie) return false;
+	if (!cookie) return null;
 	try {
-		const res = await createClient(
-			IdentityAppService,
+		const { store } = await createClient(
+			SellerAppService,
 			authedTransport({ locale: defaultLocale, cookie }),
-		).getSession({});
-		return Boolean(res.account?.id);
+		).getMyStore({});
+		return store ? [store.id, store.storeCode] : null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
-export async function revalidateOwnSellerProfile(input: {
-	accountId?: string;
-	storeCode?: string;
-}): Promise<void> {
-	if (!(await hasLiveSession())) {
+async function delegatedStoreIds(sessionId: string): Promise<string[] | null> {
+	const incoming = await headers();
+	if (!servesWorkspace(incoming.get("host"))) return null;
+	const identityToken = readAdminIdentity(incoming);
+	if (!identityToken || !isDelegatedSessionId(sessionId)) return null;
+	try {
+		const { session } = await createClient(
+			DelegationAdminService,
+			publicTransport({ locale: defaultLocale, noStore: true }),
+		).getSession(
+			{ sessionId },
+			{ headers: { Authorization: `Bearer ${identityToken}` } },
+		);
+		if (session?.status !== DelegationStatus.ACTIVE) return null;
+		return session.target ? [session.target.storeId] : null;
+	} catch {
+		return null;
+	}
+}
+
+export async function revalidateOwnSellerProfile(
+	delegationSessionId?: string,
+): Promise<void> {
+	const candidates =
+		delegationSessionId === undefined
+			? await ownStoreIds()
+			: await delegatedStoreIds(delegationSessionId);
+	if (!candidates) {
 		throw new Error("登入狀態已失效，無法更新公開商店頁");
 	}
 
-	const ids = new Set(
-		[input.accountId, input.storeCode].filter(validSellerCacheId),
-	);
+	const ids = new Set(candidates.filter(validSellerCacheId));
 	if (ids.size === 0) {
 		throw new Error("缺少可更新的商店識別碼");
 	}

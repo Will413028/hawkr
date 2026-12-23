@@ -148,7 +148,7 @@ flowchart LR
 | # | 面向 | 代行能力 | 後端範圍 | 硬性限制 |
 |---|---|---|---|---|
 | 1 | Operation Session 生命週期 | preflight／建立／查詢當前／結束／撤銷 | 單體 delegation `DelegationService` ＋ Gateway 5 支端點 | hard expiry ≤ 1800 秒 ＋ idle expiry 900 秒；一次只綁一個 target；軟終止不硬刪 |
-| 2 | 店面 | 查看、編輯公開店面欄位 | 目前四條店面路由固定回 503（`DelegatedStorefrontUnavailable`），不讀不寫；欄位 allow-list 見 §6.1.7 | 法定名稱、統編、負責人、銀行、PayUni、認證、KYC 欄位**排除**；SEO 欄位（`seoTitle`／`seoDescription`）亦不在代行 allow-list（§6.1.7） |
+| 2 | 店面 | 單體 `SellerAppService` 的 `GetMyStore`、`UpdateMyStore`（與店主同一支）；見 §6.1.7 | 目前四條店面路由固定回 503（`DelegatedStorefrontUnavailable`），不讀不寫；欄位 allow-list 見 §6.1.7 | 法定名稱、統編、負責人、銀行、PayUni、認證、KYC 欄位**排除**；SEO 欄位（`seoTitle`／`seoDescription`）亦不在代行 allow-list（§6.1.7） |
 | 3 | 商品 | 列表、詳情、建立／編輯草稿、單品上下架、受控批次下架 | product-service 既有**讀寫** RPC 加 `DelegationContext`；新增批次下架 RPC 與批次 before 快照讀 RPC（§7.2.8）與 `@Version` | 上下架與批次屬**獨立 capability**＋二次確認＋單筆 reason 必填＋通知賣家 |
 | 4 | 動態／貼文 | 列表、草稿、媒體、標籤、關聯商品、發布／下架、排程發布 | social-service 既有**讀寫** RPC 加 `DelegationContext`；排程器（滿足多副本搶佔規範） | 草稿與發布**分權**（建立草稿與發布是兩支端點）；不代回覆私人訊息 |
 | 5 | 訂單 | 列表、篩選、詳情、狀態時間線、完整地址揭露 | order-service 既有**賣家唯讀** RPC 加 `DelegationContext`（代行讀取一律走賣家 RPC，見 §6.2.1）；完整地址走獨立端點 | **唯讀**；不得出現任何 shipment／payment mutation；PII 預設遮罩 |
@@ -1955,105 +1955,11 @@ Content-Type: application/json
 
 #### 6.1.7 資源 API｜店面（storefront）
 
-四條店面路由（`GET`／`PATCH` storefront、`POST` storefront/logo、`POST` storefront/cover）的掛載與授權鏈照舊，handler 固定回 503（`DelegatedStorefrontUnavailable`），不讀不寫；以下是店面代行的欄位 allow-list 與值域。
+代行沒有自己的店面 API：website 的店面頁與店主共用，經 `/adm/api/connect/` 轉送 `hawkr.seller.v1alpha1.SellerAppService` 的 `GetMyStore` 與 `UpdateMyStore`。行為（欄位、部分更新語意、版本衝突、聯絡人三欄由店主維護、稽核）以 `backend/docs/modules/seller/overview.md` 為準；圖片先經 `MediaAppService` 上傳（需 `media.upload`），再以 staged token 帶進 `UpdateMyStore`。
 
-**`GET /api/v1/admin/sellers/{storeId}/storefront`** — `storefront.read`
+`UpdateMyStore` 的純量欄位以 `update_mask` 決定：沒列的保留，列了就覆寫，空字串是值。
 
-回應 `data` 為公開欄位 allow-list：
-
-```json
-{
-  "code": 0,
-  "message": "success",
-  "data": {
-    "storeId": "2685914682",
-    "version": "7",
-    "name": "梨山盛花園",
-    "description": "海拔 2000 公尺的高山果園…",
-    "prize": "2025 十大精品水果",
-    "contactPhone": "04-25989123",
-    "city": "台中市",
-    "district": "和平區",
-    "addressDetail": "梨山里中正路 100 號",
-    "websiteUrl": "https://lishan.example.com",
-    "logoKey": "seller/2685914682/logo/abc.jpg",
-    "coverKey": "seller/2685914682/cover/def.jpg"
-  }
-}
-```
-
-⚠️ **allow-list 是 deny-by-default**：法定名稱、統一編號、負責人、銀行帳戶、PayUni 設定、KYC、發票、物流開通、`birthday`、`gender`、`foodBusinessRegNo`、`seoTitle`／`seoDescription` **一律不出現在 DTO**。SEO 是治理動作，走既有的 `PATCH /api/v1/admin/sellers/{store_id}/seo`，不進代行工作區。
-
-註：媒體欄位一律只回 **objectKey**（`logoKey` / `coverKey`），完整 URL 由前端以 `buildImageUrl(key, preset)` 組裝（49 號設計書；[多媒體與圖片 URL 規範](../dev-guidelines/media-and-image-url-guidelines.md)）。欄位名必須誠實：存 key 就叫 `*Key`。
-
-**`PATCH /api/v1/admin/sellers/{storeId}/storefront`** — `storefront.write`
-
-```json
-{
-  "expectedVersion": "7",
-  "name": "梨山盛花園",
-  "description": "海拔 2000 公尺的高山果園…",
-  "prize": "2025 十大精品水果",
-  "contactPhone": "04-25989123",
-  "city": "台中市",
-  "district": "和平區",
-  "addressDetail": "梨山里中正路 100 號",
-  "websiteUrl": "https://lishan.example.com"
-}
-```
-
-**逐欄值域（定版；Gateway DTO 的 binding tag 直接照本表寫）**
-
-| 欄位 | 型別 | 必填 | 值域 | 逾越／不合法 |
-|---|---|---|---|---|
-| `expectedVersion` | string | ✔ | `^\d{1,19}$` | 9260 / 400；不符現行版本 → 9266 / 409 |
-| `name` | `*string` | — | trim 後 1–255 字，**不得為空白字串** | 9260 / 400 |
-| `description` | `*string` | — | 0–**5000** 字（DB 為 `text`，上限由本書定；空字串＝清空） | 9260 / 400 |
-| `prize` | `*string` | — | 0–255 字 | 9260 / 400 |
-| `contactPhone` | `*string` | — | 0–50 字；**格式不在 Gateway 驗**，由 seller-service 既有 `phone.NormalizeToLocal` 正規化 | 9260 / 400（僅長度） |
-| `city` | `*string` | — | **封閉列舉**：22 個縣市之一（全文見下方註），或空字串（＝清空）。另接受「臺北市／臺中市／臺南市／臺東縣」四個異體字寫法，但落庫與回傳一律正規化成「台」字寫法 | 9260 / 400 |
-| `district` | `*string` | — | 0–50 字；**沒有封閉列舉**，但必須是該縣市底下的正式區名（見下方註） | 9260 / 400 |
-| `addressDetail` | `*string` | — | 0–255 字 | 9260 / 400 |
-| `websiteUrl` | `*string` | — | 0–500 字；非空時 scheme 必須是 `http`／`https` 且 host 非空 | 9260 / 400 |
-
-- **長度上限的來源是 DB 欄位定義**（`services/seller-service/db/schema/schema.sql` 的 `sellers`：`store_name varchar(255)`／`description text`／`contact_phone varchar(50)`／`city varchar(50)`／`district varchar(50)`／`address_detail varchar(255)`／`prize varchar(255)`／`website_url varchar(500)`）。**不得只靠 DB 擋**：`varchar` 超長在 PostgreSQL 是 `22001` 例外，會冒成 500 而不是 9260，且**稽核 intent 已經寫進去了**（兩階段稽核，§6.1.0）⇒ 留下一列永遠 `FAILED` 的稽核與一個看起來像後端壞掉的錯誤。
-- `websiteUrl` 的判定與 seller-service 既有 `validateWebsiteURL`（`internal/usecase/website_url_validation.go`）**同規則**，Gateway 只是提前失敗；領域服務仍是權威。
-- **`postalCode` 不是可送欄位**：它由 seller-service 依 `city`＋`district` 反查（`twaddr.LookupPostalCodeByCityDistrict`），送進來即 9260 / 400。
-- **`city` 是封閉列舉，Gateway 必須自己擋**（理由與 `websiteUrl` 同形：提前失敗，領域服務仍是權威）。合法值恰為以下 22 個（`services/seller-service/db/schema/schema.sql` 的 `chk_sellers_city`，與 `pkg/twaddr/city.go` 的 `TaiwanCities` 逐字相同）：基隆市、台北市、新北市、桃園市、新竹市、新竹縣、苗栗縣、台中市、彰化縣、南投縣、雲林縣、嘉義市、嘉義縣、台南市、高雄市、屏東縣、宜蘭縣、花蓮縣、台東縣、澎湖縣、金門縣、連江縣。另有四個異體字別名（`臺北市`／`臺中市`／`臺南市`／`臺東縣`）由 `twaddr.CanonicalCity`（`pkg/twaddr/city.go`）接受並正規化成「台」字寫法，**Gateway 一併接受**——提前失敗不得比領域服務嚴格，否則會擋掉一個下游其實收得下的值。**不合法值走不到 DB CHECK**：`SellerUseCase.UpdateProfile`（`services/seller-service/internal/usecase/seller.go`）在寫入前就以 `errors.NewInvalidInput` 拒絕，回的是通用碼 **400** —— 它不在 §6.5.1 的封閉碼表內，而前端一律不透傳 `message`（§6.1 開頭）⇒ 操作者拿到一個對應不到任何恢復動作的錯誤，同時稽核已落一列 `FAILED`。Gateway 擋成 9260 / 400 才有可解釋的失敗。
-- 註：**UI mockup 的商店設定頁把縣市與區合併成單一下拉，值寫作「臺中市 和平區」**。異體字本身不會被擋下，但落庫與回傳一律是「台中市」⇒ 前端選項字串請直接用「台」字寫法，否則操作者會看到自己剛送出的值在儲存後被改寫。合併成一個下拉屬前端形式（前端權威），後端契約仍是 `city`／`district` 兩個獨立欄位。
-- ⚠️ **同一張稿的「詳細地址」欄填的是含縣市與區的完整地址**（值形如「台中市和平區梨山里中正路 123 號」），**實作以本表為準**：`addressDetail` 是**街道級明細**，縣市與區各有獨立欄位。照稿把縣市區一併塞進 `addressDetail`，買家頁與稽核 before／after 都會出現雙份縣市，而回應是 `code: 0`、稽核是 `SUCCEEDED`、沒有任何錯誤訊號。
-- ⚠️ **`district` 沒有封閉列舉，填錯不會報錯，只會讓 `postalCode` 靜默錯。** `LookupPostalCodeByCityDistrict`（`pkg/twaddr/postal_code.go`）以 `city ＋ district` 的**精確字串**查表，未命中時**退回該縣市的中心區碼**（`台中市`＋`和平區` → `424`；`台中市`＋拼錯或空的區名 → `400`），而回應仍是 `code: 0`、稽核仍是 `SUCCEEDED`、沒有任何錯誤 log。⇒ 前端必須提供**與縣市連動的區名下拉**，不得自由輸入。本書**不把區名列入 Gateway 值域**：`pkg/twaddr` 那張表是郵遞區號查表（設計上就允許「只給縣市」的降級），不是行政區劃的 SSOT，拿它當值域等於讓一份查表資料悄悄變成對外契約。
-- 只接受本表欄位；出現 allow-list 以外的 key → **9260 / 400**（不靜默忽略）
-- **語意定版為部分更新（PATCH）**：`expectedVersion` 是必填控制欄，其餘每個內容欄位都選填 —— **未出現的 key 保留原值，出現的 key 一律覆寫**
-- **未送的欄位由 orchestrator 以 before 快照回填後整份送下游，不得送空字串。** 下游 `UpdateSellerRequest` 的空字串語意**逐欄不同**：`store_name`／`birthday`／`gender` 的空字串＝「前端沒送、保留原值」，而 `description`／`prize`／`address_detail` 的空字串＝**清空**（`services/seller-service/internal/usecase/seller.go` 與其註解）。⇒ 把「未送」直接翻譯成空字串，會讓「只改店名」的請求把賣家的店面介紹與獎項一起清掉，而且 `code: 0`
-- ⚠️ **「未送」與「送空字串」是兩件不同的事**：`{"prize": ""}` ＝ 把獎項清空，完全不出現 `prize` ＝ 不要動它。Go 端 DTO 因此必須以指標（`*string`）承接：`nil` ＝ 未送、指向 `""` ＝ 清空。用值型別會讓兩者都變成 `""`，於是每一次「只改店名」的請求都會把賣家沒碰過的欄位一併清空 —— 而且因為 `expectedVersion` 相符、回應 `code: 0`，這個破壞是靜默的
-- **不得以「全量替換」實作**（把整份 DTO 寫回去）：代行工作區的表單只渲染 allow-list 內的欄位，全量替換會讓任何不在表單上、但在 DTO 裡的欄位被寫成零值
-- 回應為 §6.1.0 的統一 mutation 形狀，`resource` 即 GET 的同一份 DTO，**全欄回傳**（不只回本次改動的欄位；前端據此重繪整個表單並更新 `expectedVersion`）
-
-**店面設定沒有草稿狀態，UI 不得提供「儲存草稿」（定版）**
-
-`PATCH .../storefront` 直接寫 `sellers` 表，該表**沒有任何發布狀態或草稿欄位**（`services/seller-service/db/schema/schema.sql` 的 `CREATE TABLE "sellers"` 全文：只有 `status`（`active`／`suspended`／`suspended_governance`／`closed`）這個**帳號級**狀態，沒有 `publish_status` 之類的**內容級**狀態）。全書「建立時不對外公開」只適用商品（§6.1.8，落 `ProductStatus.INACTIVE`）與貼文（§6.1.9，落 `PostPublishStatus.DRAFT`）——那兩者各自有 `product.status` 與 `cms_post.publish_status` 可承載。
-
-⚠️ **UI mockup 的商店設定頁底部有「儲存草稿」次要按鈕，實作不得照做。** 它在後端沒有對應語意，只能落到 `PATCH .../storefront` 這一條路：按下去會**當場改掉買家看得到的店面**，而按鈕字面承諾的是「還沒公開」⇒ 操作者會相信自己的修改還沒被看見。這與 §5.1.5 為貼文草稿寫的那段警告是同一個病，差別在店面**連 `publish_status` 這種可補救的欄位都沒有**。要「暫存未完成的編輯」只有兩條路：做成**前端本機暫存**（完全不呼叫後端），或不做。**為店面引入草稿態不在本期範圍**——它會改變買家頁的讀取路徑（同 §5.1.5 那條「每一支公開查詢都要加過濾」的連帶義務），是一次獨立的契約變更。
-
-**下游 proto 的身分軸是兩根，不是一根**：`UpdateSellerRequest` / `UpdateLogoRequest` / `UpdateCoverRequest` 的 `account_id`（欄位 1）承載的是**登入 principal**，只有賣家自己的路徑填它（`gateway/internal/handler/seller.go` 的 `UpdateMySeller` 取自 JWT）；代行路徑一律填 **`store_id`**（`UpdateSellerRequest` 欄位 16、logo／cover 欄位 4），語意與 `GetSellerRequest.store_id` 相同、與 `account_id` 互斥。
-
-⚠️ **不要把 `account_id` 讀成「其實是 store surrogate」**（照那樣實作會產生一個回 `code: 0` 的跨店寫入）：`sellers` 是 store-stint 表，`account_id` **非唯一**，而「某帳號的 `account_id` 恰好等於另一列的 `store_id`」在 TSID 值域裡完全可能。以 `account_id` 為鍵的寫入因此會靜默落到別家店。兩軸在**首任賣家**上相等（`store_id == account_id`），所以本機 seed 與所有既有測試都看不出差別——這正是它能一路測到最終驗收的原因。服務端已對「代行請求未填 `store_id`」fail-closed（`delegation.Validate` 的 S4 owner-key 檢查讀 `store_id`）。
-
-**`POST .../storefront/logo`、`POST .../storefront/cover`** — `storefront.write`
-
-```json
-{ "expectedVersion": "7", "stagedToken": "stg_…" }
-```
-
-| 欄位 | 型別 | 必填 | 值域 |
-|---|---|---|---|
-| `expectedVersion` | string | ✔ | `^\d{1,19}$`；不符 → 9266 / 409 |
-| `stagedToken` | string | ✔ | 值域與 log 禁令見 §6.1.13 |
-
-本表以外的 key → **9260 / 400**（不靜默忽略）。回應同統一 mutation 形狀，`resource` 為 `{ "logoKey": "…" }` 或 `{ "coverKey": "…" }`。
-
-註：前端可控輸入**只收 stagedToken 與 objectKey**，禁止收完整 URL 回存（[多媒體與圖片 URL 規範](../dev-guidelines/media-and-image-url-guidelines.md)）。`stagedToken` 從哪裡來、算誰的、值域與 log 禁令，定版見 **§6.1.13**。
+代行存檔後，website 以 `DelegationAdminService.GetSession` 核對工作階段屬於這位管理員且仍有效，再以工作階段的店家 ID 讓公開頁快取失效。
 
 ---
 

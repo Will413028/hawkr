@@ -125,6 +125,11 @@ async function renderBranding(capabilities: string[] | null): Promise<string> {
 	);
 }
 
+test("代行的商店預覽預設手機版，與店主相同", async () => {
+	const html = await renderBranding(["storefront.read", "storefront.write"]);
+	assert.match(html, /data-view-mode="mobile"/);
+});
+
 const AVATAR_CTA = "點此換大頭貼";
 const COVER_CTA = "點此換背景";
 
@@ -150,17 +155,15 @@ test("唯讀工作階段：商店設定的兩顆換圖入口與檔案輸入完�
 	);
 });
 
-test("具備 storefront.write 的代行工作階段：兩顆換圖入口照舊", async () => {
+test("具備 storefront.write 與 media.upload 的代行工作階段：兩顆換圖入口照舊", async () => {
 	const html = await renderBranding([
 		"storefront.read",
 		"storefront.write",
+		"media.upload",
 		"products.read",
 	]);
-	assert.ok(
-		html.includes(AVATAR_CTA),
-		"有 storefront.write 卻拿不到換頭像入口",
-	);
-	assert.ok(html.includes(COVER_CTA), "有 storefront.write 卻拿不到換封面入口");
+	assert.ok(html.includes(AVATAR_CTA), "有編輯與上傳權限卻拿不到換頭像入口");
+	assert.ok(html.includes(COVER_CTA), "有編輯與上傳權限卻拿不到換封面入口");
 	assert.ok(html.includes('type="file"'));
 });
 
@@ -177,8 +180,8 @@ test("商店設定：每個可編輯欄位在無 storefront.write 時都不可�
 	const text = source(PROFILE);
 	assert.match(
 		text,
-		/const canWrite = delegated\s*\?\s*scope\.hasCapability\("storefront\.write"\)\s*:\s*hasCapability\(serverSelf, SellerCapability\.STOREFRONT_WRITE\)/,
-		"canWrite 代行路徑必須來自 storefront.write，賣家路徑來自 GetMyStore 的 STOREFRONT_WRITE",
+		/const canWrite =\s*sessionCanWrite &&\s*hasCapability\(serverSelf, SellerCapability\.STOREFRONT_WRITE\)/,
+		"canWrite 必須同時看工作階段的 storefront.write 與 GetMyStore 的 STOREFRONT_WRITE",
 	);
 
 	const editable = [
@@ -247,7 +250,7 @@ test("商店設定：唯讀時不渲染儲存鍵，提示也不再承諾寫入",
 
 	assert.match(
 		text,
-		/\{!canWrite\s*\?\s*delegated\s*\?\s*"本工作階段沒有核發店面編輯權限[^"]*"/,
+		/\{!canWrite\s*\?\s*sessionCanWrite\s*\?\s*"商店目前無法編輯[^"]*"\s*:\s*"本工作階段沒有核發店面編輯權限[^"]*"/,
 		"唯讀時的提示仍寫著「將以平台管理員身分寫入」⇒ 指向一顆已經不在的按鈕",
 	);
 });
@@ -301,8 +304,8 @@ test("商品頁：勾選欄只在具備 products.publish 時渲染", () => {
 test("賣家路徑：預覽與商品頁短路成現況，商店設定看 GetMyStore 的能力", () => {
 	assert.match(
 		source(BRANDING),
-		/const canWrite =\s*!readOnly &&\s*\(scope\.mode !== "delegated" \|\| scope\.hasCapability\("storefront\.write"\)\)/,
-		"預覽元件的 canWrite 少了賣家路徑短路或 readOnly",
+		/const canUpload =\s*!readOnly &&\s*scope\.hasCapability\("storefront\.write"\) &&\s*scope\.hasCapability\("media\.upload"\)/,
+		"預覽元件的 canUpload 少了能力判斷或 readOnly",
 	);
 	for (const [file, expected] of [
 		[PROFILE, 0],

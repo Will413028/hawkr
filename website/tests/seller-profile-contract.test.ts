@@ -88,20 +88,6 @@ test("seller profile editor saves and renders the official website field", () =>
 	assert.match(profileEditor, /isValidWebsiteUrl/);
 });
 
-test("profile save expires both public seller cache identities", () => {
-	const profileEditor = source(
-		"../features/seller-center/profile/SellerProfileClient.tsx",
-	);
-	const action = source("../features/seller-center/profile/actions.ts");
-
-	assert.match(profileEditor, /revalidateOwnSellerProfile\(\{/);
-	assert.match(profileEditor, /accountId: serverStore\.id/);
-	assert.match(profileEditor, /storeCode: serverStore\.storeCode/);
-	assert.match(action, /\(await hasLiveSession\(\)\)/);
-	assert.doesNotMatch(action, /clerk/i);
-	assert.match(action, /revalidateTag\(sellerTag\(id\), \{ expire: 0 \}\)/);
-});
-
 test("the submitted application lands on the KYC query the gate reads", () => {
 	const hooks = source("../lib/hooks/useSellerSelf.ts");
 	assert.match(

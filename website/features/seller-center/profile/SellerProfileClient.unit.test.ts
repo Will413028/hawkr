@@ -14,6 +14,7 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render as renderWithoutIntl,
@@ -43,11 +44,16 @@ const cache = vi.hoisted(() => {
 
 const mocks = vi.hoisted(() => ({
 	mode: "seller" as "seller" | "delegated",
+	sessionCapabilities: [] as string[],
+	revalidate: vi.fn(),
+	fetchProfile: vi.fn(),
+	captureException: vi.fn(),
 	invalidate: vi.fn(),
 	updateMyStore: vi.fn(),
 	fetchMyStore: vi.fn(),
 	brandingProps: null as null | {
 		onError: (m: string, cause?: unknown) => Promise<void> | void;
+		onSaved: (written: { etag?: string }) => Promise<void> | void;
 		readOnly?: boolean;
 	},
 	toastError: vi.fn(),
@@ -70,19 +76,25 @@ vi.mock("@/lib/hooks/useQueryIdentity", () => ({
 	useQueryIdentity: () => ({ accountId: "1", activeRole: "seller" }),
 }));
 vi.mock("@/lib/profile/repo", () => ({
-	fetchProfile: async () => null,
+	fetchProfile: mocks.fetchProfile,
+}));
+vi.mock("@sentry/nextjs", () => ({
+	captureException: mocks.captureException,
 }));
 vi.mock("@/lib/feedback/toast", () => ({
 	toast: { error: mocks.toastError, success: mocks.toastSuccess },
 }));
 vi.mock("@/features/seller-center/profile/actions", () => ({
-	revalidateOwnSellerProfile: async () => {},
+	revalidateOwnSellerProfile: mocks.revalidate,
 }));
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => ({
 		mode: mocks.mode,
 		ownerStoreId: null,
-		hasCapability: () => true,
+		delegationSessionId: mocks.mode === "delegated" ? "session-1" : null,
+		hasCapability: (capability: string) =>
+			mocks.mode !== "delegated" ||
+			mocks.sessionCapabilities.includes(capability),
 		confirmMutation: async () => ({ ok: true }),
 		repos: {
 			storefront: {
@@ -95,6 +107,7 @@ vi.mock("@/lib/seller-data/scope", () => ({
 vi.mock("@/features/seller/components/SellerProfileBranding", () => ({
 	SellerProfileBranding: (props: {
 		onError: (m: string, cause?: unknown) => Promise<void> | void;
+		onSaved: (written: { etag?: string }) => Promise<void> | void;
 		readOnly?: boolean;
 	}) => {
 		mocks.brandingProps = props;
@@ -105,7 +118,7 @@ vi.mock("@/features/seller-center/profile/SellerShareCardPreview", () => ({
 	default: () => null,
 }));
 vi.mock("@/features/seller-center/profile/CloseStoreSection", () => ({
-	default: () => null,
+	default: () => "close-store-section",
 }));
 vi.mock("@/components/shared/UploadLoadingIndicator", () => ({
 	default: () => null,
@@ -239,6 +252,12 @@ async function save() {
 
 beforeEach(() => {
 	mocks.mode = "seller";
+	mocks.sessionCapabilities = ["storefront.read", "storefront.write"];
+	mocks.revalidate.mockReset();
+	mocks.revalidate.mockResolvedValue(undefined);
+	mocks.fetchProfile.mockReset();
+	mocks.fetchProfile.mockResolvedValue({ email: "owner@example.com" });
+	mocks.captureException.mockReset();
 	cache.set(store(FIRST));
 	mocks.invalidate.mockReset();
 	mocks.invalidate.mockResolvedValue(undefined);
@@ -252,13 +271,110 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
+const OWNER_LINE = "聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。";
+const STORE_READ_ONLY = "商店目前無法編輯，這裡只能檢視";
+const SESSION_READ_ONLY = "本工作階段沒有核發店面編輯權限，這裡只能檢視";
+
+function nameField() {
+	return screen.findByLabelText("商店名稱") as Promise<HTMLInputElement>;
+}
+
 describe("SellerProfileClient delegated view", () => {
-	it("does not draw the contact fields the server withholds from a delegate", async () => {
+	it("replaces the three contact fields with one line and keeps the shop phone editable", async () => {
 		mocks.mode = "delegated";
 		mount();
-		expect(await screen.findByLabelText("商店電話")).toBeTruthy();
+		const phone = (await screen.findByLabelText(
+			"商店電話",
+		)) as HTMLInputElement;
+		expect(phone.readOnly).toBe(false);
+		expect(screen.getByText(OWNER_LINE)).toBeTruthy();
 		for (const label of ["聯絡人姓名", "聯絡人手機", "客服電子信箱"])
 			expect(screen.queryByLabelText(label)).toBeNull();
+		expect(screen.queryByText("登入資訊")).toBeNull();
+		expect(screen.queryByText("close-store-section")).toBeNull();
+		expect(mocks.fetchProfile).not.toHaveBeenCalled();
+	});
+
+	it("shows the owner the contact fields, login information and close-store section", async () => {
+		mount();
+		expect(await screen.findByText("登入資訊")).toBeTruthy();
+		expect(screen.getByLabelText("聯絡人姓名")).toBeTruthy();
+		expect(screen.getByText("close-store-section")).toBeTruthy();
+		expect(screen.queryByText(OWNER_LINE)).toBeNull();
+	});
+
+	it("is read-only for a delegate when the store capability is inactive", async () => {
+		mocks.mode = "delegated";
+		cache.set(store({ ...FIRST, capabilities: activeStatuses([]) }));
+		mount();
+		expect((await nameField()).readOnly).toBe(true);
+		expect(mocks.brandingProps?.readOnly).toBe(true);
+		expect(screen.getByText(STORE_READ_ONLY)).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "儲存商店資訊" })).toBeNull();
+	});
+
+	it("is read-only for a delegate whose session lacks storefront.write", async () => {
+		mocks.mode = "delegated";
+		mocks.sessionCapabilities = ["storefront.read"];
+		mount();
+		expect((await nameField()).readOnly).toBe(true);
+		expect(mocks.brandingProps?.readOnly).toBe(true);
+		expect(screen.getByText(SESSION_READ_ONLY)).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "儲存商店資訊" })).toBeNull();
+	});
+
+	it("saves directly, sends no contact field and refreshes by session", async () => {
+		mocks.mode = "delegated";
+		mocks.updateMyStore.mockResolvedValue({ etag: "e2" });
+		mount();
+		fireEvent.change(await nameField(), { target: { value: "代行改名" } });
+		await save();
+		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
+		expect(mocks.updateMyStore.mock.calls[0]?.[0]).toEqual({
+			etag: "e1",
+			storeName: "代行改名",
+		});
+		expect(mocks.revalidate).toHaveBeenCalledWith("session-1");
+	});
+
+	it.each(["seller", "delegated"] as const)(
+		"does not report a saved store as failed when the public page refresh fails (%s)",
+		async (mode) => {
+			mocks.mode = mode;
+			mocks.updateMyStore.mockResolvedValue({ etag: "e2" });
+			mocks.revalidate.mockRejectedValue(new Error("refresh failed"));
+			mount();
+			fireEvent.change(await nameField(), { target: { value: "代行改名" } });
+			await save();
+			await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
+			expect(mocks.toastError).not.toHaveBeenCalled();
+			expect(mocks.captureException).toHaveBeenCalledOnce();
+			expect(
+				mocks.toastSuccess.mock.calls[0]?.[1]?.description,
+			).toBeUndefined();
+		},
+	);
+
+	it("refreshes the public page after an image change", async () => {
+		mount();
+		await nameField();
+		await act(async () => {
+			await mocks.brandingProps?.onSaved({ etag: "e2" });
+		});
+		expect(mocks.revalidate).toHaveBeenCalledOnce();
+	});
+
+	it("loads the latest version and says so when a delegate's save conflicts", async () => {
+		mocks.mode = "delegated";
+		mocks.updateMyStore.mockRejectedValue(conflict());
+		mount();
+		fireEvent.change(await nameField(), { target: { value: "代行改名" } });
+		await save();
+		await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+		expect(mocks.toastError.mock.calls[0]?.[0]).toBe(
+			"商店資料已在其他地方更新",
+		);
+		expect(mocks.fetchMyStore).toHaveBeenCalled();
 	});
 });
 
