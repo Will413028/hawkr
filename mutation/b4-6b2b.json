@@ -22,7 +22,7 @@
    "id": "forwarder-drops-session-header",
    "stack": "website",
    "file": "website/app/(delegated)/adm/api/_upstream.ts",
-   "old": "\t\t\"X-Delegation-Session\": credentials.sessionId,\n",
+   "old": "\t\t[DELEGATED_SESSION_HEADER]: credentials.sessionId,\n",
    "new": "",
    "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 帶管理員身分與工作階段 ID",
    "why": "the forwarder stops sending the delegation session header upstream"

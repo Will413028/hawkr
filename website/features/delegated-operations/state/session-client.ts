@@ -13,6 +13,7 @@ import {
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { pageSessionId } from "@/lib/api/delegated-session-id";
 import { delegatedTransport } from "@/lib/connect/transport";
+import type { DelegationCapability } from "@/lib/seller-data/scope";
 import type {
 	DelegatedSessionStatus,
 	DelegatedSessionSummary,
@@ -20,11 +21,9 @@ import type {
 
 export const DELEGATED_QUERY_ROOT = ["delegated"] as const;
 
-export const DELEGATED_SESSION_QUERY_KEY = [
-	"delegated",
-	"session",
-	"current",
-] as const;
+export function delegatedSessionQueryKey(sessionId: string) {
+	return [...DELEGATED_QUERY_ROOT, "session", sessionId] as const;
+}
 
 export interface DelegatedActionCount {
 	action: AuditAction;
@@ -53,11 +52,10 @@ const STATUS: Partial<Record<DelegationStatus, DelegatedSessionStatus>> = {
 	[DelegationStatus.REVOKED]: "revoked",
 };
 
-function capabilityCode(capability: Capability): string | null {
-	const name = Capability[capability];
-	if (!name || capability === Capability.UNSPECIFIED) return null;
-	const separator = name.lastIndexOf("_");
-	return `${name.slice(0, separator)}.${name.slice(separator + 1)}`.toLowerCase();
+function isDelegationCapability(
+	capability: Capability,
+): capability is DelegationCapability {
+	return capability !== Capability.UNSPECIFIED && capability in Capability;
 }
 
 export function delegatedSessionSummaryOf(
@@ -88,9 +86,7 @@ export function delegatedSessionSummaryOf(
 		actor: { adminId: actor.adminId, displayName: actor.displayName },
 		reason: { code: DelegationReason[session.reason] ?? "" },
 		caseReference: session.caseReference || null,
-		capabilities: session.capabilities
-			.map(capabilityCode)
-			.filter((code): code is string => code !== null),
+		capabilities: session.capabilities.filter(isDelegationCapability),
 		issuedAt: timestampDate(issueTime).toISOString(),
 		expiresAt: timestampDate(expireTime).toISOString(),
 		status,
@@ -119,6 +115,16 @@ async function callOwnSession<T>(
 ): Promise<T> {
 	const sessionId = pageSessionId();
 	if (!sessionId) throw new DelegatedSessionError("NO_SESSION_IN_URL");
+	return callSession(sessionId, (client) => call(client, sessionId));
+}
+
+async function callSession<T>(
+	sessionId: string,
+	call: (
+		client: ReturnType<typeof createSessionClient>,
+		sessionId: string,
+	) => Promise<T>,
+): Promise<T> {
 	try {
 		return await call(createSessionClient(), sessionId);
 	} catch (raw) {
@@ -135,9 +141,10 @@ function createSessionClient() {
 }
 
 export async function fetchDelegatedSessionCurrent(
+	sessionId: string,
 	signal?: AbortSignal,
 ): Promise<DelegatedSessionSummary> {
-	const response = await callOwnSession((client, sessionId) =>
+	const response = await callSession(sessionId, (client) =>
 		client.getSession({ sessionId }, { signal }),
 	);
 	const summary = delegatedSessionSummaryOf(response.session);

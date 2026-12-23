@@ -8,6 +8,7 @@ import {
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import {
 	GetMyStoreResponseSchema,
 	SellerCapability,
@@ -44,7 +45,7 @@ const cache = vi.hoisted(() => {
 
 const mocks = vi.hoisted(() => ({
 	mode: "seller" as "seller" | "delegated",
-	sessionCapabilities: [] as string[],
+	sessionCapabilities: [] as number[],
 	revalidate: vi.fn(),
 	fetchProfile: vi.fn(),
 	captureException: vi.fn(),
@@ -84,24 +85,19 @@ vi.mock("@sentry/nextjs", () => ({
 vi.mock("@/lib/feedback/toast", () => ({
 	toast: { error: mocks.toastError, success: mocks.toastSuccess },
 }));
-vi.mock("@/features/seller-center/profile/actions", () => ({
-	revalidateOwnSellerProfile: mocks.revalidate,
+const storefrontRepo = vi.hoisted(() => ({
+	updateMyStore: (...args: unknown[]) => mocks.updateMyStore(...args),
+	fetchMyStore: (...args: unknown[]) => mocks.fetchMyStore(...args),
 }));
 vi.mock("@/lib/seller-data/scope", () => ({
+	useStorefrontRepo: () => storefrontRepo,
 	useSellerDataScope: () => ({
-		mode: mocks.mode,
 		ownerStoreId: null,
-		delegationSessionId: mocks.mode === "delegated" ? "session-1" : null,
-		hasCapability: (capability: string) =>
+		revalidatePublicProfile: mocks.revalidate,
+		hasCapability: (capability: Capability) =>
 			mocks.mode !== "delegated" ||
 			mocks.sessionCapabilities.includes(capability),
 		confirmMutation: async () => ({ ok: true }),
-		repos: {
-			storefront: {
-				updateMyStore: mocks.updateMyStore,
-				fetchMyStore: mocks.fetchMyStore,
-			},
-		},
 	}),
 }));
 vi.mock("@/features/seller/components/SellerProfileBranding", () => ({
@@ -252,7 +248,10 @@ async function save() {
 
 beforeEach(() => {
 	mocks.mode = "seller";
-	mocks.sessionCapabilities = ["storefront.read", "storefront.write"];
+	mocks.sessionCapabilities = [
+		Capability.STOREFRONT_READ,
+		Capability.STOREFRONT_WRITE,
+	];
 	mocks.revalidate.mockReset();
 	mocks.revalidate.mockResolvedValue(undefined);
 	mocks.fetchProfile.mockReset();
@@ -315,7 +314,7 @@ describe("SellerProfileClient delegated view", () => {
 
 	it("is read-only for a delegate whose session lacks storefront.write", async () => {
 		mocks.mode = "delegated";
-		mocks.sessionCapabilities = ["storefront.read"];
+		mocks.sessionCapabilities = [Capability.STOREFRONT_READ];
 		mount();
 		expect((await nameField()).readOnly).toBe(true);
 		expect(mocks.brandingProps?.readOnly).toBe(true);
@@ -334,7 +333,7 @@ describe("SellerProfileClient delegated view", () => {
 			etag: "e1",
 			storeName: "代行改名",
 		});
-		expect(mocks.revalidate).toHaveBeenCalledWith("session-1");
+		expect(mocks.revalidate).toHaveBeenCalledOnce();
 	});
 
 	it.each(["seller", "delegated"] as const)(

@@ -1,5 +1,6 @@
 "use client";
 
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -30,7 +31,7 @@ import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { postCardPresetForMedia } from "@/lib/media/cdn";
 import type { PostListFilter } from "@/lib/posts/owner";
 import { capabilityStatus, storeIdOf } from "@/lib/seller/store";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { usePostRepo, useSellerDataScope } from "@/lib/seller-data/scope";
 import { PostPublishStatusBadge, postScheduleOf } from "./PostDraftBadge";
 import { PostHiddenBadge } from "./PostHiddenBadge";
 import PostPublishControl from "./PostPublishControl";
@@ -150,6 +151,7 @@ function MobilePostThumbnail({
 
 export default function SellerPostsClient() {
 	const scope = useSellerDataScope();
+	const postRepo = usePostRepo();
 	const errorDefaults = useDefaultErrorText();
 	const { data: seller, loading: sellerLoading } = useSellerSelf();
 	const { isSuspended } = useSellerIdentity();
@@ -158,13 +160,11 @@ export default function SellerPostsClient() {
 	const marketing = capabilityStatus(seller, SellerCapability.MARKETING);
 	const writeLocked =
 		isSuspended || (marketing !== undefined && !marketing.active);
-	const canWrite = scope.hasCapability("posts.write");
-	const canPublish = scope.hasCapability("posts.publish");
-	const canDelete = scope.hasCapability("posts.delete");
+	const canWrite = scope.hasCapability(Capability.POSTS_WRITE);
+	const canPublish = scope.hasCapability(Capability.POSTS_PUBLISH);
+	const canDelete = scope.hasCapability(Capability.POSTS_DELETE);
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
-	const postsHref = scope.workspaceBase
-		? `${scope.workspaceBase}/posts`
-		: "/seller-center/posts";
+	const postsHref = `${scope.workspaceBase}/posts`;
 	const composeHref = `${postsHref}/new`;
 	const [filter, setFilter] = React.useState<PostListFilter>("all");
 	const [actionError, setActionError] = React.useState<string | null>(null);
@@ -185,7 +185,7 @@ export default function SellerPostsClient() {
 			filter,
 		}),
 		queryFn: ({ pageParam }) =>
-			scope.repos.posts.fetchSellerPosts(sellerId, {
+			postRepo.fetchSellerPosts(sellerId, {
 				pageSize: PAGE_SIZE,
 				filter,
 				pageToken: pageParam,
@@ -196,7 +196,7 @@ export default function SellerPostsClient() {
 	});
 	const countsQuery = useQuery({
 		queryKey: scope.keys.posts(sellerId ?? "none", { kind: "counts" }),
-		queryFn: () => scope.repos.posts.fetchPostCounts(),
+		queryFn: () => postRepo.fetchPostCounts(),
 		enabled: readable,
 	});
 	const counts = countsQuery.data;
@@ -229,7 +229,7 @@ export default function SellerPostsClient() {
 			return;
 		}
 		let cancelled = false;
-		scope.repos.posts
+		postRepo
 			.fetchSellerPostDetail(targetPost)
 			.then((detail) => {
 				if (!cancelled) setDeepLinkPost(detailToListItem(detail));
@@ -238,28 +238,20 @@ export default function SellerPostsClient() {
 		return () => {
 			cancelled = true;
 		};
-	}, [query.isLoading, items, scope.repos.posts]);
+	}, [query.isLoading, items, postRepo]);
 
 	const commandMutation = useMutation({
 		mutationFn: (command: PostCommand) => {
 			const { id, etag } = command.post;
 			switch (command.kind) {
 				case "publish":
-					return scope.repos.posts.setSellerPostPublishStatus(
-						id,
-						command.target,
-						etag,
-					);
+					return postRepo.setSellerPostPublishStatus(id, command.target, etag);
 				case "reschedule":
-					return scope.repos.posts.scheduleSellerPost(
-						id,
-						command.publishTime,
-						etag,
-					);
+					return postRepo.scheduleSellerPost(id, command.publishTime, etag);
 				case "cancelSchedule":
-					return scope.repos.posts.cancelSellerPostSchedule(id, etag);
+					return postRepo.cancelSellerPostSchedule(id, etag);
 				case "delete":
-					return scope.repos.posts.deleteSellerPost(id, etag);
+					return postRepo.deleteSellerPost(id, etag);
 			}
 		},
 		onMutate: () => setActionError(null),

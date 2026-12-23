@@ -117,15 +117,16 @@ func wantFailureReason(t *testing.T, what string, got *string, want string) {
 }
 
 type written struct {
-	Post      social.Post
-	Res       DelegatedWriteResult
-	PublishAt *time.Time
+	Post       social.Post
+	AuditLogID uuid.UUID
+	PublishAt  *time.Time
 }
 
 func (f *fixture) writePost(c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error)) (written, error) {
 	ctx := context.Background()
 	var out written
-	res, err := f.m.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	err := f.m.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+		out.AuditLogID = actor.AuditID
 		p, at, err := do(ctx, st, actor)
 		if err != nil {
 			return err
@@ -137,12 +138,11 @@ func (f *fixture) writePost(c DelegatedCaller, w DelegatedWrite, do func(ctx con
 		f.m.RecordDelegatedFailure(ctx, c, w, err)
 		return written{}, err
 	}
-	out.Res = res
 	return out, nil
 }
 
 func (f *fixture) createPost(c DelegatedCaller, op uuid.UUID, body, token string) (written, error) {
-	return f.writePost(c, DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, body, token)},
+	return f.writePost(c, DelegatedWrite{RequestID: op},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: token}, actor)
 			return p, nil, err
@@ -159,7 +159,7 @@ func (f *fixture) mustCreate(t *testing.T, o operator, op uuid.UUID, body string
 }
 
 func (f *fixture) updatePost(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, body string) (written, error) {
-	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostUpdate, id, version, body)},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.UpdatePost(ctx, st, social.UpdatePostInput{PostID: id, Version: version, Body: &body}, actor)
 			return p, nil, err
@@ -168,7 +168,7 @@ func (f *fixture) updatePost(c DelegatedCaller, op uuid.UUID, id uuid.UUID, vers
 
 func (f *fixture) transition(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64) (written, error) {
 	action := c.Method.Action
-	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(action, id, version)},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			var p social.Post
 			var err error
@@ -183,7 +183,7 @@ func (f *fixture) transition(c DelegatedCaller, op uuid.UUID, id uuid.UUID, vers
 
 func (f *fixture) schedulePost(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, at time.Time) (written, error) {
 	by := social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: fmt.Sprint(c.Session.ID)}
-	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostSchedule, id, version, at.UTC())},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			s, err := f.realSocial.SchedulePost(ctx, st, social.SchedulePostInput{PostID: id, Version: version, PublishAt: at, By: by}, actor)
 			sat := s.Schedule.PublishAt
@@ -257,18 +257,17 @@ func TestEveryDelegatedPostWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		}
 		var (
 			result, origin, capability, resourceType, resourceID, requestID string
-			confirmed                                                       bool
 			after                                                           *int64
 			id                                                              uuid.UUID
 		)
 		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, origin, capability, resource_type, resource_id, request_id,
-			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
-			Scan(&id, &result, &origin, &capability, &resourceType, &resourceID, &requestID, &confirmed, &after); err != nil {
+			resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
+			Scan(&id, &result, &origin, &capability, &resourceType, &resourceID, &requestID, &after); err != nil {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || origin != "INTERACTIVE" || capability != w.capability || resourceType != "POST" || resourceID != created.Post.ID.String() ||
-			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Post.Version {
-			t.Fatalf("%s 的稽核列 = %s %s %s %s %s confirmed=%v id=%s after=%v", w.action, result, origin, capability, resourceType, resourceID, confirmed, id, after)
+			id != w.result.AuditLogID || after == nil || *after != w.result.Post.Version {
+			t.Fatalf("%s 的稽核列 = %s %s %s %s %s id=%s after=%v", w.action, result, origin, capability, resourceType, resourceID, id, after)
 		}
 		if requestID != w.op.String() {
 			t.Fatalf("%s 的 request_id %q，預期是 %s", w.action, requestID, w.op)
@@ -569,7 +568,7 @@ func TestReasonlessFailureRecordsInternal(t *testing.T) {
 	sid := o.session.Session.ID
 	c := f.caller(t, o, methodCreate)
 	op := f.op("內部錯誤")
-	_, err := f.writePost(c, DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, "x", "tok-internal")},
+	_, err := f.writePost(c, DelegatedWrite{RequestID: op},
 		func(context.Context, seller.Store, *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			return social.Post{}, nil, errors.New("boom")
 		})
@@ -590,9 +589,9 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 		_, err := f.db.Pool().Exec(context.Background(), `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
-			 created_at, confirmed_at, failure_reason)
+			 created_at, failure_reason)
 			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', 'POSTS_WRITE', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
-			        $5, $5, $6)`,
+			        $5, $6)`,
 			uuid.NewV7(), o.session.Session.ID, o.storeID, result, f.now, reason)
 		return err
 	}
@@ -721,7 +720,7 @@ func TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate(
 	op := f.op("店家請我們代為建立並上架")
 	method := DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostCreate, Resource: ResourcePost}
 	token := fmt.Sprintf("tok-%d", f.next())
-	r, err := f.writePost(f.caller(t, o, method), DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, "建立並發布", token, true)},
+	r, err := f.writePost(f.caller(t, o, method), DelegatedWrite{RequestID: op},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: "建立並發布", ImageToken: token, Publish: true}, actor)
 			return p, nil, err
@@ -746,14 +745,14 @@ func TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate(
 		}
 	}
 	var id string
-	if err := f.db.Pool().QueryRow(ctx, `SELECT id::text FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND action = $3`, sid, op.String(), string(AuditPostCreate)).Scan(&id); err != nil || id != r.Res.AuditLogID.String() {
-		t.Fatalf("回給呼叫者的稽核 ID = %s，建立列 = %s（%v）", r.Res.AuditLogID, id, err)
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id::text FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND action = $3`, sid, op.String(), string(AuditPostCreate)).Scan(&id); err != nil || id != r.AuditLogID.String() {
+		t.Fatalf("回給呼叫者的稽核 ID = %s，建立列 = %s（%v）", r.AuditLogID, id, err)
 	}
 }
 
 func (f *fixture) createScheduledPost(c DelegatedCaller, op uuid.UUID, body, token string, at time.Time) (written, error) {
 	by := social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: fmt.Sprint(c.Session.ID)}
-	return f.writePost(c, DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, body, token, at.UTC())},
+	return f.writePost(c, DelegatedWrite{RequestID: op},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: token, Schedule: &social.ScheduleRequest{PublishAt: at, By: by}}, actor)
 			return p, nil, err
@@ -761,7 +760,7 @@ func (f *fixture) createScheduledPost(c DelegatedCaller, op uuid.UUID, body, tok
 }
 
 func (f *fixture) cancelPostSchedule(c DelegatedCaller, op, id uuid.UUID, version int64) (written, error) {
-	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostScheduleCancel, id, version)},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			next, err := f.realSocial.CancelPostSchedule(ctx, st, id, version, actor)
 			return social.Post{ID: id, Version: next}, nil, err
@@ -769,7 +768,7 @@ func (f *fixture) cancelPostSchedule(c DelegatedCaller, op, id uuid.UUID, versio
 }
 
 func (f *fixture) deletePost(c DelegatedCaller, op, id uuid.UUID, version int64) (written, error) {
-	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostDelete, id, version)},
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			return social.Post{ID: id}, nil, f.realSocial.DeleteOwnPost(ctx, st, id, version, actor)
 		})

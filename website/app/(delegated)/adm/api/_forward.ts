@@ -60,46 +60,10 @@ const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map<
 	[DelegationAdminService.typeName, DelegationAdminService],
 ]);
 
-const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
-	string,
-	ReadonlySet<string>
-> = new Map([
-	[SellerAppService.typeName, new Set(["GetMyStore", "UpdateMyStore"])],
-	[
-		SocialAppService.typeName,
-		new Set([
-			"CancelPostSchedule",
-			"CreatePost",
-			"DeletePost",
-			"GetMyPost",
-			"GetStoreSocialSummary",
-			"ListMyPosts",
-			"PublishPost",
-			"SchedulePost",
-			"UnpublishPost",
-			"UpdatePost",
-		]),
-	],
-	[
-		MediaAppService.typeName,
-		new Set(["BeginUpload", "CompleteUpload", "GetUpload"]),
-	],
-	[
-		OrderingAppService.typeName,
-		new Set([
-			"GetSellerOrder",
-			"GetSellerOrderStatusCounts",
-			"ListSellerOrders",
-			"RevealRecipientContact",
-			"ShipOrder",
-			"CancelSellerOrder",
-			"RefundSellerOrder",
-		]),
-	],
-	[
-		DelegationAdminService.typeName,
-		new Set(["GetSession", "EndSession", "GetSessionSummary"]),
-	],
+const DELEGATION_METHODS: ReadonlySet<string> = new Set([
+	"GetSession",
+	"EndSession",
+	"GetSessionSummary",
 ]);
 
 const DELEGATED_RPC_BATCH = new Set(["BatchArchiveProducts"]);
@@ -119,10 +83,10 @@ export async function forwardDelegatedRpc(
 		assertWorkspaceHost(request);
 		assertDelegatedBrowserRequest(request);
 		const service = DELEGATED_RPC_SERVICES.get(target.service);
-		const allowed = DELEGATED_RPC_METHOD_ALLOWLIST.get(target.service);
 		if (
 			!service?.methods.some((m) => m.name === target.method) ||
-			(allowed !== undefined && !allowed.has(target.method))
+			(service.typeName === DelegationAdminService.typeName &&
+				!DELEGATION_METHODS.has(target.method))
 		) {
 			throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 404);
 		}

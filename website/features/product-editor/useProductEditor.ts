@@ -6,6 +6,7 @@ import {
 	ProductStatus,
 	type SellerProduct,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { productRoutes } from "@/features/seller-center/products/productRoutes";
@@ -15,9 +16,11 @@ import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import type { ProductInput } from "@/lib/products/repo";
 import { queryKeys } from "@/lib/query/keys";
 import {
+	useMediaUploadRepo,
 	useProductRepo,
 	useSellerDataScope,
 	useShippingProfileRepo,
+	useStorefrontRepo,
 } from "@/lib/seller-data/scope";
 import {
 	draftFromProduct,
@@ -52,13 +55,15 @@ export function useProductEditor({
 	backHref: string;
 }) {
 	const scope = useSellerDataScope();
+	const storefrontRepo = useStorefrontRepo();
+	const mediaRepo = useMediaUploadRepo();
 	const repo = useProductRepo();
 	const queryClient = useQueryClient();
 	const router = useObservedRouter("product_editor");
 	const defaults = useDefaultErrorText();
 
-	const canWrite = scope.hasCapability("products.write");
-	const canPublish = scope.hasCapability("products.publish");
+	const canWrite = scope.hasCapability(Capability.PRODUCTS_WRITE);
+	const canPublish = scope.hasCapability(Capability.PRODUCTS_PUBLISH);
 	const canEnhanceImages = scope.hasCapability("imageai.enhance");
 
 	const detailKey = React.useMemo(
@@ -78,7 +83,7 @@ export function useProductEditor({
 	const storeCurrency = useQuery({
 		queryKey: [...scope.keys.storefront(), "currency"],
 		queryFn: async () => {
-			const res = await scope.repos.storefront.fetchMyStore();
+			const res = await storefrontRepo.fetchMyStore();
 			return res.store?.currencyCode ?? "";
 		},
 		enabled: productId === undefined,
@@ -303,9 +308,7 @@ export function useProductEditor({
 					saved = await changeStatus(created, ProductStatus.ACTIVE);
 				} catch (err) {
 					if (productId === undefined) {
-						router.replace(
-							productRoutes(scope.workspaceBase).editHref(created.id),
-						);
+						router.replace(productRoutes(scope).editHref(created.id));
 						return false;
 					}
 					throw err;
@@ -343,6 +346,6 @@ export function useProductEditor({
 		categoriesFailed: categories.isError,
 		shippingProfiles: shippingProfiles.data ?? [],
 		shippingProfilesFailed: shippingProfiles.isError,
-		upload: scope.repos.media.uploadImageFile,
+		upload: mediaRepo.uploadImageFile,
 	};
 }

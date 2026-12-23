@@ -12,7 +12,8 @@ export default async function Page({
 	const backHref = `/adm/${encodeURIComponent(sessionId)}/products`;
 	return (
 		<DelegatedCapabilityGate
-			capability="products.write"
+			area="products"
+			level="write"
 			reason="本次代行工作階段沒有「商品編輯」能力，無法建立商品。"
 			backSegment="products"
 			backLabel="返回商品列表"

@@ -30,7 +30,6 @@ func toAuditLog(l store.DelegationAdminOperationAuditLog) model.AuditLog {
 		UserAgent:             l.UserAgent,
 		RiskLevel:             model.RiskLevel(l.RiskLevel),
 		CreatedAt:             l.CreatedAt,
-		ConfirmedAt:           l.ConfirmedAt,
 	}
 }
 

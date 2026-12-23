@@ -1,17 +1,24 @@
 "use client";
 
-import type { Transport } from "@connectrpc/connect";
+import { createClient, type Transport } from "@connectrpc/connect";
+import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import * as React from "react";
 import { authedTransport } from "@/lib/connect/transport";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
-import { type MediaUploadRepo, mediaUploadRepo } from "@/lib/media/upload";
+import {
+	createMediaUploadRepo,
+	type MediaUploadRepo,
+} from "@/lib/media/upload";
 import { createProductRepo, type ProductRepo } from "@/lib/products/repo";
 import { queryKeys } from "@/lib/query/keys";
 import {
+	createSellerPostRepo,
+	createSellerStorefrontRepo,
 	type SellerPostRepo,
 	type SellerStorefrontRepo,
-	sellerPostRepo,
-	sellerStorefrontRepo,
 } from "@/lib/seller/repo";
 import {
 	createShippingProfileRepo,
@@ -20,21 +27,7 @@ import {
 
 export type SellerDataArea = "storefront" | "products" | "posts" | "orders";
 
-export type DelegationCapability =
-	| "storefront.read"
-	| "storefront.write"
-	| "products.read"
-	| "products.write"
-	| "products.publish"
-	| "products.delete"
-	| "posts.read"
-	| "posts.write"
-	| "posts.publish"
-	| "posts.delete"
-	| "orders.read"
-	| "orders.fulfill"
-	| "orders.refund"
-	| "media.upload";
+export type DelegationCapability = Exclude<Capability, Capability.UNSPECIFIED>;
 
 export const OWNER_ONLY_CAPABILITIES = [
 	"imageai.enhance",
@@ -47,6 +40,10 @@ export const OWNER_ONLY_CAPABILITIES = [
 	"orders.export",
 	"orders.message_buyer",
 	"orders.view_recipient",
+	"orders.after_sales",
+	"orders.buyer_link",
+	"products.public_link",
+	"store.state",
 ] as const;
 
 export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];
@@ -54,15 +51,9 @@ export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];
 export type ScopeCapability = DelegationCapability | OwnerOnlyCapability;
 
 export function isOwnerOnlyCapability(
-	capability: string,
+	capability: ScopeCapability,
 ): capability is OwnerOnlyCapability {
-	return (OWNER_ONLY_CAPABILITIES as readonly string[]).includes(capability);
-}
-
-export interface SellerDataRepos {
-	storefront: SellerStorefrontRepo;
-	posts: SellerPostRepo;
-	media: MediaUploadRepo;
+	return typeof capability === "string";
 }
 
 export interface SellerDataKeys {
@@ -81,8 +72,6 @@ export interface SellerDataKeys {
 }
 
 export interface SellerDataScope {
-	mode: "seller" | "delegated";
-	repos: SellerDataRepos;
 	transport: Transport;
 	keys: SellerDataKeys;
 
@@ -90,20 +79,16 @@ export interface SellerDataScope {
 
 	ownerStoreId: string | null;
 
-	workspaceBase: string | null;
+	workspaceBase: string;
 
 	ownerStoreName: string | null;
 
-	delegationSessionId: string | null;
+	actingNotice: string | null;
+
+	revalidatePublicProfile(): Promise<void>;
 
 	hasCapability(capability: ScopeCapability): boolean;
 }
-
-export const sellerDataRepos: SellerDataRepos = {
-	storefront: sellerStorefrontRepo,
-	posts: sellerPostRepo,
-	media: mediaUploadRepo,
-};
 
 const SellerDataScopeContext = React.createContext<SellerDataScope | null>(
 	null,
@@ -129,8 +114,6 @@ export function useSellerDataScope(): SellerDataScope {
 
 	const sellerScope = React.useMemo<SellerDataScope>(
 		() => ({
-			mode: "seller",
-			repos: sellerDataRepos,
 			transport: authedTransport(),
 			keys: {
 				storefront: () => queryKeys.seller.self(identity),
@@ -144,9 +127,15 @@ export function useSellerDataScope(): SellerDataScope {
 			},
 			canRead: (_area, sellerGate) => sellerGate,
 			ownerStoreId: null,
-			workspaceBase: null,
+			workspaceBase: "/seller-center",
 			ownerStoreName: null,
-			delegationSessionId: null,
+			actingNotice: null,
+			revalidatePublicProfile: async () => {
+				const { revalidateOwnSellerProfile } = await import(
+					"@/lib/seller/public-profile-actions"
+				);
+				await revalidateOwnSellerProfile();
+			},
 			hasCapability: () => true,
 		}),
 		[identity],
@@ -155,12 +144,36 @@ export function useSellerDataScope(): SellerDataScope {
 	return injected ?? sellerScope;
 }
 
-export function useShippingProfileRepo(): ShippingProfileRepo {
+function useTransportRepo<T>(create: (transport: Transport) => T): T {
 	const { transport } = useSellerDataScope();
-	return React.useMemo(() => createShippingProfileRepo(transport), [transport]);
+	return React.useMemo(() => create(transport), [create, transport]);
+}
+
+const storefrontRepoOn = (transport: Transport) =>
+	createSellerStorefrontRepo(() => createClient(SellerAppService, transport));
+
+const postRepoOn = (transport: Transport) =>
+	createSellerPostRepo(() => createClient(SocialAppService, transport));
+
+const mediaUploadRepoOn = (transport: Transport) =>
+	createMediaUploadRepo(() => createClient(MediaAppService, transport));
+
+export function useStorefrontRepo(): SellerStorefrontRepo {
+	return useTransportRepo(storefrontRepoOn);
+}
+
+export function usePostRepo(): SellerPostRepo {
+	return useTransportRepo(postRepoOn);
+}
+
+export function useMediaUploadRepo(): MediaUploadRepo {
+	return useTransportRepo(mediaUploadRepoOn);
+}
+
+export function useShippingProfileRepo(): ShippingProfileRepo {
+	return useTransportRepo(createShippingProfileRepo);
 }
 
 export function useProductRepo(): ProductRepo {
-	const { transport } = useSellerDataScope();
-	return React.useMemo(() => createProductRepo(transport), [transport]);
+	return useTransportRepo(createProductRepo);
 }

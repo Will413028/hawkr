@@ -40,7 +40,6 @@ var AuditActionDeclarations = map[dpb.AuditAction]moddelegation.AuditAction{
 	dpb.AuditAction_AUDIT_ACTION_PRODUCT_READ:            moddelegation.AuditProductRead,
 	dpb.AuditAction_AUDIT_ACTION_POST_READ:               moddelegation.AuditPostRead,
 	dpb.AuditAction_AUDIT_ACTION_ORDER_READ:              moddelegation.AuditOrderRead,
-	dpb.AuditAction_AUDIT_ACTION_AUDIT_CORRECTION:        moddelegation.AuditCorrection,
 	dpb.AuditAction_AUDIT_ACTION_MEDIA_UPLOAD:            moddelegation.AuditMediaUpload,
 }
 

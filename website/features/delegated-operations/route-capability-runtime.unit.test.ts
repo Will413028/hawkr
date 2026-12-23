@@ -1,3 +1,4 @@
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import React from "react";
@@ -7,10 +8,10 @@ import { withAppRouter } from "../../tests/mocks/app-router";
 import { DelegatedSessionContext } from "./state/DelegatedSessionContext";
 
 const READ_CAPABILITIES = [
-	"orders.read",
-	"products.read",
-	"posts.read",
-	"storefront.read",
+	Capability.ORDERS_READ,
+	Capability.PRODUCTS_READ,
+	Capability.POSTS_READ,
+	Capability.STOREFRONT_READ,
 ];
 
 const UNAUTHORIZED = "不在本次代行授權範圍";
@@ -44,7 +45,7 @@ import PostsRoute from "../../app/(delegated)/adm/[sessionId]/posts/page";
 import ProductsRoute from "../../app/(delegated)/adm/[sessionId]/products/page";
 import StorefrontRoute from "../../app/(delegated)/adm/[sessionId]/storefront/page";
 
-function sessionStub(capabilities: string[]) {
+function sessionStub(capabilities: Capability[]) {
 	return {
 		summary: {
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
@@ -67,9 +68,9 @@ function sessionStub(capabilities: string[]) {
 		loading: false,
 		now: Date.parse("2026-08-16T04:10:00.000Z"),
 		capabilities,
-		hasCapability: (capability: string) => capabilities.includes(capability),
+		hasCapability: (capability: Capability) =>
+			capabilities.includes(capability),
 		writesAllowed: true,
-		registerWriteController: () => () => undefined,
 		ending: false,
 		endError: null,
 		endSession: () => undefined,
@@ -92,7 +93,7 @@ interface RenderResult {
 
 function render(
 	node: React.ReactElement,
-	capabilities: string[],
+	capabilities: Capability[],
 	probeName: string,
 ): RenderResult {
 	probe.mounts[probeName] = 0;
@@ -128,7 +129,7 @@ function render(
 	}
 }
 
-const without = (capability: string) =>
+const without = (capability: Capability) =>
 	READ_CAPABILITIES.filter((entry) => entry !== capability);
 
 afterEach(() => {
@@ -138,19 +139,19 @@ afterEach(() => {
 describe.each([
 	{
 		face: "商品管理",
-		capability: "products.read",
+		capability: Capability.PRODUCTS_READ,
 		Route: ProductsRoute,
 		probeName: "products",
 	},
 	{
 		face: "動態管理",
-		capability: "posts.read",
+		capability: Capability.POSTS_READ,
 		Route: PostsRoute,
 		probeName: "posts",
 	},
 	{
 		face: "商店設定",
-		capability: "storefront.read",
+		capability: Capability.STOREFRONT_READ,
 		Route: StorefrontRoute,
 		probeName: "storefront",
 	},

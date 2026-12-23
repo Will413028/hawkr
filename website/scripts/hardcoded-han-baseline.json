@@ -3124,7 +3124,7 @@
 		"打開名片": 1,
 		"買家掃 QR code 開啟一頁式名片": 1
 	},
-	"features/seller-center/profile/actions.ts": {
+	"lib/seller/public-profile-actions.ts": {
 		"登入狀態已失效，無法更新公開商店頁": 1,
 		"缺少可更新的商店識別碼": 1
 	},
@@ -4065,7 +4065,7 @@
 		"香料": 1
 	},
 	"lib/api/delegated-runtime.ts": {
-		"代行工作區禁止呼叫賣家端點（${}）：這個資料層還沒切到代行 BFF（/adm/api/*）。": 1
+		"代行工作區禁止呼叫賣家端點（${}）：代行工作區的資料一律用 scope 的 transport。": 1
 	},
 	"lib/auth/redirect.ts": {
 		"買家": 1,

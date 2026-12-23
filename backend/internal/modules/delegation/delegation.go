@@ -62,6 +62,7 @@ type auditor interface {
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
 	StoreSessionActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error)
+	PurgeExpired(ctx context.Context) (int64, error)
 }
 
 type Module struct {
@@ -293,7 +294,6 @@ const (
 	AuditPostRead              = model.AuditPostRead
 	AuditMediaUpload           = model.AuditMediaUpload
 	AuditOrderRead             = model.AuditOrderRead
-	AuditCorrection            = model.AuditCorrection
 )
 
 const (

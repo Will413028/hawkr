@@ -1,7 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
-import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
 import { SellerDataScopeProvider } from "@/lib/seller-data/scope";
 import { useDelegatedSession } from "./DelegatedSessionContext";
 import { createDelegatedScope } from "./delegated-scope";
@@ -15,14 +15,14 @@ export default function DelegatedSellerDataProvider({
 	children: React.ReactNode;
 }) {
 	const { summary, capabilities, sessionId } = useDelegatedSession();
-	const repos = React.useMemo(() => createDelegatedRepos(), []);
+	const actingNotice = useTranslations("orderCancel")("delegatedActor");
 
 	const identity = React.useMemo<DelegatedIdentity>(
 		() =>
 			summary
 				? delegatedIdentityOf(summary)
-				: { adminId: "", storeId, issuedAt: "", revision: 0 },
-		[storeId, summary],
+				: { sessionId, adminId: "", storeId, issuedAt: "", revision: 0 },
+		[sessionId, storeId, summary],
 	);
 
 	const scope = React.useMemo(
@@ -30,12 +30,12 @@ export default function DelegatedSellerDataProvider({
 			createDelegatedScope({
 				storeId,
 				sessionId,
-				repos,
 				identity,
 				summary,
 				capabilities,
+				actingNotice,
 			}),
-		[repos, capabilities, identity, sessionId, storeId, summary],
+		[actingNotice, capabilities, identity, sessionId, storeId, summary],
 	);
 
 	return (

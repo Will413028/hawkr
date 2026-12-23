@@ -1,4 +1,6 @@
-export type DelegatedCapability = string;
+import type { DelegationCapability } from "@/lib/seller-data/scope";
+
+export type DelegatedCapability = DelegationCapability;
 
 export interface DelegatedSessionTarget {
 	storeId: string;
@@ -40,7 +42,6 @@ export type DelegatedSessionState =
 	| "expired"
 	| "revoked"
 	| "end_unknown"
-	| "target_mismatch"
 	| "signed_out"
 	| "invalid";
 
@@ -49,6 +50,7 @@ export const DELEGATED_OPERATION_EXPIRING_SECONDS = 5 * 60;
 export const DELEGATED_OPERATION_CLOCK_SKEW_SECONDS = 60;
 
 export interface DelegatedIdentity {
+	sessionId: string;
 	adminId: string;
 	storeId: string;
 	issuedAt: string;
@@ -56,6 +58,7 @@ export interface DelegatedIdentity {
 }
 
 export const DELEGATED_PENDING_IDENTITY: DelegatedIdentity = {
+	sessionId: "",
 	adminId: "",
 	storeId: "",
 	issuedAt: "",
@@ -66,6 +69,7 @@ export function delegatedIdentityOf(
 	summary: DelegatedSessionSummary,
 ): DelegatedIdentity {
 	return {
+		sessionId: summary.sessionId,
 		adminId: summary.actor.adminId,
 		storeId: summary.target.storeId,
 		issuedAt: summary.issuedAt,
@@ -75,6 +79,7 @@ export function delegatedIdentityOf(
 
 export function delegatedIdentityKey(identity: DelegatedIdentity): string {
 	return [
+		identity.sessionId,
 		identity.adminId,
 		identity.storeId,
 		identity.issuedAt,
@@ -84,11 +89,9 @@ export function delegatedIdentityKey(identity: DelegatedIdentity): string {
 
 export function deriveDelegatedSessionState(
 	summary: DelegatedSessionSummary,
-	expectedSessionId: string,
 	now: number | Date = Date.now(),
 ): DelegatedSessionState {
-	if (!expectedSessionId || !summary.sessionId) return "invalid";
-	if (summary.sessionId !== expectedSessionId) return "target_mismatch";
+	if (!summary.sessionId) return "invalid";
 
 	const expiresAt = Date.parse(summary.expiresAt);
 	const issuedAt = Date.parse(summary.issuedAt);
@@ -122,7 +125,6 @@ export function canRenderDelegatedWorkspace(
 const DELEGATED_SETTLED_STATES: ReadonlySet<DelegatedSessionState> = new Set([
 	"expired",
 	"revoked",
-	"target_mismatch",
 ]);
 
 export function resolveDelegatedSessionState(input: {
@@ -131,13 +133,10 @@ export function resolveDelegatedSessionState(input: {
 	failed: boolean;
 
 	signedOut: boolean;
-	expectedSessionId: string;
 	now: number | Date;
 }): DelegatedSessionState {
-	const { summary, failed, signedOut, expectedSessionId, now } = input;
-	const derived = summary
-		? deriveDelegatedSessionState(summary, expectedSessionId, now)
-		: null;
+	const { summary, failed, signedOut, now } = input;
+	const derived = summary ? deriveDelegatedSessionState(summary, now) : null;
 	if (failed) {
 		if (signedOut) return "signed_out";
 		if (derived && DELEGATED_SETTLED_STATES.has(derived)) return derived;

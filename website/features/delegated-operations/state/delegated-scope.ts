@@ -1,32 +1,31 @@
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { delegatedTransport } from "@/lib/connect/transport";
 import { queryKeys } from "@/lib/query/keys";
 import {
+	type DelegationCapability,
 	isOwnerOnlyCapability,
 	type SellerDataArea,
-	type SellerDataRepos,
 	type SellerDataScope,
 } from "@/lib/seller-data/scope";
 import type { DelegatedIdentity, DelegatedSessionSummary } from "./session";
 
-const AREA_READ_CAPABILITY: Record<SellerDataArea, string> = {
-	storefront: "storefront.read",
-	products: "products.read",
-	posts: "posts.read",
-	orders: "orders.read",
+const AREA_READ_CAPABILITY: Record<SellerDataArea, DelegationCapability> = {
+	storefront: Capability.STOREFRONT_READ,
+	products: Capability.PRODUCTS_READ,
+	posts: Capability.POSTS_READ,
+	orders: Capability.ORDERS_READ,
 };
 
 export function createDelegatedScope(args: {
 	storeId: string;
 	sessionId: string;
-	repos: SellerDataRepos;
 	identity: DelegatedIdentity;
 	summary: DelegatedSessionSummary | null;
-	capabilities: readonly string[];
+	capabilities: readonly DelegationCapability[];
+	actingNotice: string;
 }): SellerDataScope {
-	const { storeId, sessionId, repos, identity, summary, capabilities } = args;
+	const { storeId, sessionId, identity, summary, capabilities } = args;
 	return {
-		mode: "delegated",
-		repos,
 		transport: delegatedTransport(),
 		keys: {
 			storefront: () => queryKeys.delegated.storefront(identity),
@@ -43,7 +42,13 @@ export function createDelegatedScope(args: {
 		ownerStoreId: storeId,
 		workspaceBase: `/adm/${encodeURIComponent(sessionId)}`,
 		ownerStoreName: summary?.target.storeName ?? null,
-		delegationSessionId: sessionId,
+		actingNotice: args.actingNotice,
+		revalidatePublicProfile: async () => {
+			const { revalidateOwnSellerProfile } = await import(
+				"@/lib/seller/public-profile-actions"
+			);
+			await revalidateOwnSellerProfile(sessionId);
+		},
 		hasCapability: (capability) =>
 			!isOwnerOnlyCapability(capability) && capabilities.includes(capability),
 	};

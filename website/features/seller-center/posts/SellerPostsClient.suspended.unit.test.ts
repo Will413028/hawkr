@@ -10,36 +10,39 @@ import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 const state = vi.hoisted(() => ({
 	suspended: false,
-	mode: "seller",
+	delegated: false,
 	self: null as unknown,
 }));
 const fetchSellerPosts = vi.fn();
 
-vi.mock("@/lib/seller-data/scope", () => ({
-	useSellerDataScope: () => ({
-		mode: state.mode,
-		ownerStoreId: "7",
-		workspaceBase: null,
-		hasCapability: () => true,
-		keys: {
-			posts: (id: string, params: unknown) => ["posts", id, params],
+vi.mock("@/lib/seller-data/scope", () => {
+	const posts = {
+		posts: {
+			fetchSellerPosts: (...args: unknown[]) => fetchSellerPosts(...args),
+			fetchSellerPostDetail: vi.fn(),
+			fetchPostCounts: async () => ({
+				all: 1,
+				published: 1,
+				scheduled: 0,
+				draft: 0,
+				unpublished: 0,
+			}),
 		},
-		canRead: () => true,
-		repos: {
-			posts: {
-				fetchSellerPosts: (...args: unknown[]) => fetchSellerPosts(...args),
-				fetchSellerPostDetail: vi.fn(),
-				fetchPostCounts: async () => ({
-					all: 1,
-					published: 1,
-					scheduled: 0,
-					draft: 0,
-					unpublished: 0,
-				}),
+	}.posts;
+	return {
+		usePostRepo: () => posts,
+		useSellerDataScope: () => ({
+			ownerStoreId: "7",
+			workspaceBase: "/seller-center",
+			hasCapability: (capability: unknown) =>
+				!state.delegated || typeof capability !== "string",
+			keys: {
+				posts: (id: string, params: unknown) => ["posts", id, params],
 			},
-		},
-	}),
-}));
+			canRead: () => true,
+		}),
+	};
+});
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useSellerSelf: () => ({ data: state.self, loading: false }),
 }));
@@ -154,7 +157,7 @@ afterEach(() => {
 	cleanup();
 	fetchSellerPosts.mockReset();
 	state.suspended = false;
-	state.mode = "seller";
+	state.delegated = false;
 	state.self = null;
 });
 
@@ -210,7 +213,7 @@ describe("seller posts list while the store is restricted", () => {
 
 	it("a delegated admin follows the same store state as the owner", async () => {
 		state.suspended = true;
-		state.mode = "delegated";
+		state.delegated = true;
 		fetchSellerPosts.mockResolvedValue({
 			items: [post("1")],
 			nextPageToken: "",

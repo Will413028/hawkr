@@ -6,6 +6,7 @@ import {
 	ErrorInfoSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -42,8 +43,10 @@ vi.mock("@/lib/hooks/useQueryIdentity", () => ({
 
 import OrderDetailClient from "@/features/seller-center/orders/OrderDetailClient";
 import SellerOrdersPage from "@/features/seller-center/orders/SellerOrdersPage";
-import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
-import { SellerDataScopeProvider } from "@/lib/seller-data/scope";
+import {
+	type DelegationCapability,
+	SellerDataScopeProvider,
+} from "@/lib/seller-data/scope";
 import { withAppRouter } from "@/tests/mocks/app-router";
 import { connectError, connectOk } from "@/tests/mocks/connect-response";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
@@ -53,7 +56,10 @@ import { createDelegatedScope } from "./state/delegated-scope";
 afterEach(cleanup);
 
 const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
-const READ_AND_FULFILL = ["orders.read", "orders.fulfill"];
+const READ_AND_FULFILL: DelegationCapability[] = [
+	Capability.ORDERS_READ,
+	Capability.ORDERS_FULFILL,
+];
 const AT = "2026-12-22T04:00:00Z";
 const money = (units: number) => ({
 	currencyCode: "TWD",
@@ -144,12 +150,15 @@ function serve(handlers: Record<string, Handler> = {}) {
 	return calls;
 }
 
-function scopeOf(capabilities: readonly string[], sessionId = SESSION_ID) {
+function scopeOf(
+	capabilities: readonly DelegationCapability[],
+	sessionId = SESSION_ID,
+) {
 	return createDelegatedScope({
 		storeId: "9001",
 		sessionId,
-		repos: createDelegatedRepos(),
 		identity: {
+			sessionId,
 			adminId: "1",
 			storeId: "9001",
 			issuedAt: AT,
@@ -169,12 +178,13 @@ function scopeOf(capabilities: readonly string[], sessionId = SESSION_ID) {
 			revision: 0,
 		},
 		capabilities,
+		actingNotice: "以店家名義執行，並記錄你的身分。",
 	});
 }
 
 function mount(
 	element: React.ReactElement,
-	capabilities: readonly string[] = READ_AND_FULFILL,
+	capabilities: readonly DelegationCapability[] = READ_AND_FULFILL,
 ) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
@@ -230,9 +240,9 @@ describe("delegated order list", () => {
 		expect(screen.queryByRole("menuitem", { name: "聯絡買家" })).toBeNull();
 	});
 
-	it.each([
+	it.each<{ capabilities: DelegationCapability[]; shown: boolean }>([
 		{ capabilities: READ_AND_FULFILL, shown: true },
-		{ capabilities: ["orders.read"], shown: false },
+		{ capabilities: [Capability.ORDERS_READ], shown: false },
 	])("ship button follows orders.fulfill: $shown", async (c) => {
 		const calls = serve();
 		mount(React.createElement(SellerOrdersPage), c.capabilities);
@@ -267,11 +277,13 @@ describe("delegated order detail", () => {
 		const calls = serve();
 		mount(detail(), [
 			...READ_AND_FULFILL,
-			"orders.cancel",
-			"orders.earnings",
-			"orders.export",
-			"orders.message_buyer",
-			"orders.view_recipient",
+			...([
+				"orders.cancel",
+				"orders.earnings",
+				"orders.export",
+				"orders.message_buyer",
+				"orders.view_recipient",
+			] as unknown as DelegationCapability[]),
 		]);
 		await screen.findByText("王遮罩");
 		expect(screen.queryByRole("button", { name: "取消訂單" })).toBeNull();
@@ -302,7 +314,7 @@ describe("delegated order detail", () => {
 					}),
 				}),
 		});
-		mount(detail(), [...READ_AND_FULFILL, "orders.refund"]);
+		mount(detail(), [...READ_AND_FULFILL, Capability.ORDERS_REFUND]);
 		await screen.findByText(/申請原因|退貨原因|不想要了/);
 		for (const name of [
 			"同意退貨",
@@ -316,8 +328,11 @@ describe("delegated order detail", () => {
 		expect(methods(calls)).not.toContain("GetMyStore");
 	});
 
-	it.each([
-		{ capabilities: ["orders.read", "orders.refund"], shown: true },
+	it.each<{ capabilities: DelegationCapability[]; shown: boolean }>([
+		{
+			capabilities: [Capability.ORDERS_READ, Capability.ORDERS_REFUND],
+			shown: true,
+		},
 		{ capabilities: READ_AND_FULFILL, shown: false },
 	])("cancel entry follows orders.refund: $shown", async (c) => {
 		serve();
@@ -332,7 +347,7 @@ describe("delegated order detail", () => {
 		const calls = serve({
 			CancelSellerOrder: () => connectError(Code.Unavailable),
 		});
-		mount(detail(), ["orders.read", "orders.refund"]);
+		mount(detail(), [Capability.ORDERS_READ, Capability.ORDERS_REFUND]);
 		fireEvent.click(await screen.findByRole("button", { name: "取消訂單" }));
 		const dialog = within(await screen.findByRole("dialog"));
 		expect(dialog.getByText("退款金額：NT$ 660")).toBeTruthy();
@@ -374,8 +389,11 @@ describe("delegated order detail", () => {
 	const confirm = (dialog: ReturnType<typeof within>) =>
 		dialog.getByRole("button", { name: "確認退款" }) as HTMLButtonElement;
 
-	it.each([
-		{ capabilities: ["orders.read", "orders.refund"], shown: true },
+	it.each<{ capabilities: DelegationCapability[]; shown: boolean }>([
+		{
+			capabilities: [Capability.ORDERS_READ, Capability.ORDERS_REFUND],
+			shown: true,
+		},
 		{ capabilities: READ_AND_FULFILL, shown: false },
 	])("refund entry follows orders.refund: $shown", async (c) => {
 		const calls = serve({
@@ -394,7 +412,7 @@ describe("delegated order detail", () => {
 			GetSellerOrder: () => connectOk({ order: shipped() }),
 			RefundSellerOrder: () => connectError(Code.Unavailable),
 		});
-		mount(detail(), ["orders.read", "orders.refund"]);
+		mount(detail(), [Capability.ORDERS_READ, Capability.ORDERS_REFUND]);
 		const dialog = await openRefundDialog();
 		expect(dialog.getByText(DELEGATED_LINE)).toBeTruthy();
 		expect(dialog.getByDisplayValue("660")).toBeTruthy();
@@ -465,15 +483,15 @@ describe("delegated order detail", () => {
 			GetSellerOrder: () => connectOk({ order: shipped() }),
 			RefundSellerOrder: () => connectError(c.code, "refused", c.details),
 		});
-		mount(detail(), ["orders.read", "orders.refund"]);
+		mount(detail(), [Capability.ORDERS_READ, Capability.ORDERS_REFUND]);
 		const dialog = await openRefundDialog();
 		fireEvent.click(confirm(dialog));
 		expect(await dialog.findByText(c.shown)).toBeTruthy();
 	});
 
-	it.each([
+	it.each<{ capabilities: DelegationCapability[]; shown: boolean }>([
 		{ capabilities: READ_AND_FULFILL, shown: true },
-		{ capabilities: ["orders.read"], shown: false },
+		{ capabilities: [Capability.ORDERS_READ], shown: false },
 	])("ship entry follows orders.fulfill: $shown", async (c) => {
 		serve();
 		mount(detail(), c.capabilities);

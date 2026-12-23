@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -41,7 +42,15 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 	if id == (uuid.UUID{}) {
 		id = m.d.NewID()
 	}
-	row, err := q.InsertOperationAuditLog(ctx, store.InsertOperationAuditLogParams{
+	var after *int64
+	if outcome.VersionAfter != 0 {
+		after = &outcome.VersionAfter
+	}
+	changed, err := encodeChangedFields(outcome.ChangedFields)
+	if err != nil {
+		return fmt.Errorf("delegation：編碼變更的欄位：%w", err)
+	}
+	err = q.InsertOperationAuditLog(ctx, store.InsertOperationAuditLogParams{
 		Result:                string(result),
 		ID:                    id,
 		SessionID:             s.ID,
@@ -53,12 +62,13 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 		Capability:            string(in.Capability),
 		Action:                string(in.Action),
 		ResourceType:          string(in.ResourceType),
-		ResourceID:            model.Optional(in.ResourceID),
-		ResourceName:          model.Optional(truncateRunes(in.ResourceName, model.ResourceNameMaxRunes)),
+		ResourceID:            model.Optional(cmp.Or(in.ResourceID, outcome.ResourceID)),
+		ResourceName:          model.Optional(truncateRunes(cmp.Or(outcome.ResourceName, in.ResourceName), model.ResourceNameMaxRunes)),
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
-		PayloadHash:           model.Optional(in.PayloadHash),
 		ResourceVersionBefore: in.ResourceVersionBefore,
+		ResourceVersionAfter:  after,
+		ChangedFields:         changed,
 		UserAgent:             model.Optional(in.UserAgent),
 		RiskLevel:             string(in.Action.RiskLevel()),
 		Now:                   now,
@@ -66,31 +76,13 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 	if err != nil {
 		return fmt.Errorf("delegation：寫入代行稽核：%w", err)
 	}
-	var after *int64
-	if outcome.VersionAfter != 0 {
-		after = &outcome.VersionAfter
-	}
-	changed, err := encodeChangedFields(outcome.ChangedFields)
-	if err != nil {
-		return fmt.Errorf("delegation：編碼變更的欄位：%w", err)
-	}
-	row, err = q.SetAuditLogOutcome(ctx, store.SetAuditLogOutcomeParams{
-		ChangedFields:        changed,
-		ID:                   row.ID,
-		ResourceID:           model.Optional(outcome.ResourceID),
-		ResourceName:         model.Optional(truncateRunes(outcome.ResourceName, model.ResourceNameMaxRunes)),
-		ResourceVersionAfter: after,
-	})
-	if err != nil {
-		return fmt.Errorf("delegation：補上代行稽核的資源：%w", err)
-	}
 	if len(outcome.Items) > 0 && in.Action != model.AuditProductBatchUnpublish {
 		return fmt.Errorf("delegation：只有批次動作的稽核列帶商品清單，卻收到 %s 的 %d 項", in.Action, len(outcome.Items))
 	}
 	for _, it := range outcome.Items {
 		before, after := it.VersionBefore, it.VersionAfter
 		if err := q.InsertDelegationAuditLogItem(ctx, store.InsertDelegationAuditLogItemParams{
-			AuditLogID: row.ID, ResourceID: it.ResourceID, ResourceName: model.Optional(truncateRunes(it.ResourceName, model.ResourceNameMaxRunes)),
+			AuditLogID: id, ResourceID: it.ResourceID, ResourceName: model.Optional(truncateRunes(it.ResourceName, model.ResourceNameMaxRunes)),
 			ResourceVersionBefore: &before, ResourceVersionAfter: &after,
 		}); err != nil {
 			return fmt.Errorf("delegation：寫入批次稽核的商品 %s：%w", it.ResourceID, err)
@@ -143,8 +135,8 @@ func validateOperation(in model.OperationAuditInput) error {
 		return model.Deny(model.DenialInvalidCommand, "resourceType 不正確")
 	case !in.Capability.Valid():
 		return model.Deny(model.DenialInvalidCommand, "capability 不正確")
-	case in.RequestID == "" || (in.PayloadHash == "" && !in.Action.IsRead()):
-		return model.Deny(model.DenialInvalidCommand, "requestId 與請求內容雜湊為必填")
+	case in.RequestID == "":
+		return model.Deny(model.DenialInvalidCommand, "requestId 為必填")
 	}
 	return nil
 }
@@ -155,7 +147,7 @@ func (m *Module) RecordFailure(ctx context.Context, in model.FailureAuditInput) 
 	}
 	s := in.Session
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		_, err := m.q(ctx).InsertFailedAuditLog(ctx, store.InsertFailedAuditLogParams{
+		err := m.q(ctx).InsertFailedAuditLog(ctx, store.InsertFailedAuditLogParams{
 			ID:                    m.d.NewID(),
 			SessionID:             s.ID,
 			ActorAdminID:          s.Actor.AdminID,

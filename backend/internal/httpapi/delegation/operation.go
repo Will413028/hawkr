@@ -26,7 +26,7 @@ func ParseRequestID(requestID string) (uuid.UUID, error) {
 type Runner interface {
 	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error
 	CheckDelegated(ctx context.Context, c moddelegation.DelegatedCaller) error
-	DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error)
+	DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error
 	RecordDelegatedFailure(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, cause error)
 	RecordDelegatedReplay(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) error
 }
@@ -38,9 +38,8 @@ type Write[Resp proto.Message] struct {
 	New       func() Resp
 }
 
-func IdempotentWrite[T any, Resp proto.Message](ctx context.Context, runner Runner, idem rpc.IdempotencyStore, log *slog.Logger, c moddelegation.DelegatedCaller, w Write[Resp],
-	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (T, error),
-	respond func(ctx context.Context, v T, res moddelegation.DelegatedWriteResult) (Resp, error)) (Resp, error) {
+func IdempotentWrite[Resp proto.Message](ctx context.Context, runner Runner, idem rpc.IdempotencyStore, log *slog.Logger, c moddelegation.DelegatedCaller, w Write[Resp],
+	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (Resp, error)) (Resp, error) {
 	var zero Resp
 	hash, err := rpc.RequestHash(w.Request)
 	if err != nil {
@@ -52,10 +51,10 @@ func IdempotentWrite[T any, Resp proto.Message](ctx context.Context, runner Runn
 	}
 	key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure, RequestID: w.Audit.RequestID}
 	out, info, err := rpc.Idempotent(ctx, idem, key, hash, w.New, func(ctx context.Context) (Resp, error) {
-		var v T
-		res, err := runner.DelegatedWrite(ctx, c, w.Audit, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+		var resp Resp
+		err := runner.DelegatedWrite(ctx, c, w.Audit, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			var err error
-			v, err = do(ctx, st, actor)
+			resp, err = do(ctx, st, actor)
 			return err
 		})
 		if _, denied := moddelegation.DelegationDenialOf(err); denied {
@@ -64,7 +63,7 @@ func IdempotentWrite[T any, Resp proto.Message](ctx context.Context, runner Runn
 		if err != nil {
 			return zero, err
 		}
-		return respond(ctx, v, res)
+		return resp, nil
 	})
 	switch {
 	case info.Replayed:

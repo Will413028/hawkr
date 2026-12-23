@@ -12,9 +12,6 @@ vi.mock("@/features/feed/components/InfiniteFeed", () => ({
 	default: () => null,
 }));
 vi.mock("./reviews/ReviewsClient", () => ({ default: () => null }));
-vi.mock("./reviews/ReviewList", () => ({
-	StarsSvg: () => null,
-}));
 vi.mock("@/components/seo/JsonLd", () => ({ default: () => null }));
 vi.mock("./card/SellerCardPage", () => ({ default: () => null }));
 

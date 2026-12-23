@@ -53,7 +53,7 @@ func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.Deleg
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	counts, err := q.SessionActionCountsOf(ctx, ids)
+	counts, err := q.SessionActionCountsOf(ctx, store.SessionActionCountsOfParams{SessionIds: ids, ReadActions: model.ReadAuditActions()})
 	if err != nil {
 		return model.SellerSessionPage{}, fmt.Errorf("delegation：計算本店代行的動作數：%w", err)
 	}
@@ -78,7 +78,7 @@ func (m *Module) StoreSession(ctx context.Context, storeID int64, sessionID uuid
 	if err != nil {
 		return model.SellerSession{}, fmt.Errorf("delegation：讀取本店的代行：%w", err)
 	}
-	counts, err := q.SessionActionCounts(ctx, r.ID)
+	counts, err := q.SessionActionCounts(ctx, store.SessionActionCountsParams{SessionID: r.ID, ReadActions: model.ReadAuditActions()})
 	if err != nil {
 		return model.SellerSession{}, fmt.Errorf("delegation：計算本店代行的動作數：%w", err)
 	}

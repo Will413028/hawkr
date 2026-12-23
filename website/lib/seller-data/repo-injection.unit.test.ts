@@ -5,7 +5,7 @@ import {
 	enterDelegatedRuntime,
 } from "@/lib/api/delegated-runtime";
 import { uploadImageFile } from "@/lib/media/upload";
-import { fetchMyStore, fetchSellerPosts } from "@/lib/seller/repo";
+import { createSellerPostRepo, fetchMyStore } from "@/lib/seller/repo";
 
 const release: (() => void)[] = [];
 
@@ -36,7 +36,10 @@ afterEach(() => {
 
 const sellerEntryPoints: ReadonlyArray<[string, () => Promise<unknown>]> = [
 	["fetchMyStore", () => fetchMyStore()],
-	["fetchSellerPosts", () => fetchSellerPosts(undefined, { pageSize: 50 })],
+	[
+		"fetchSellerPosts",
+		() => createSellerPostRepo().fetchSellerPosts(undefined, { pageSize: 50 }),
+	],
 	["authedFetch", () => authedFetch("/app/orders/A1")],
 	[
 		"uploadImageFile",

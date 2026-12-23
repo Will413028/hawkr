@@ -1,3 +1,4 @@
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { describe, expect, it } from "vitest";
 import {
 	type DelegatedSessionSummary,
@@ -23,7 +24,7 @@ function summaryOf(
 		actor: { adminId: "1", displayName: "alexis" },
 		reason: { code: "SUPPORT" },
 		caseReference: null,
-		capabilities: ["products.read"],
+		capabilities: [Capability.PRODUCTS_READ],
 		issuedAt: ISSUED_AT,
 		expiresAt: EXPIRES_AT,
 		status: "active",
@@ -42,7 +43,6 @@ describe("resolveDelegatedSessionState", () => {
 				summary: summaryOf(),
 				failed: false,
 				signedOut: false,
-				expectedSessionId: SESSION_ID,
 				now: during,
 			}),
 		).toBe("active");
@@ -54,7 +54,6 @@ describe("resolveDelegatedSessionState", () => {
 				summary: summaryOf({ status: "revoked" }),
 				failed: false,
 				signedOut: false,
-				expectedSessionId: SESSION_ID,
 				now: during,
 			}),
 		).toBe("revoked");
@@ -67,7 +66,6 @@ describe("resolveDelegatedSessionState", () => {
 					summary,
 					failed: true,
 					signedOut: true,
-					expectedSessionId: SESSION_ID,
 					now: during,
 				}),
 			).toBe("signed_out");
@@ -80,31 +78,20 @@ describe("resolveDelegatedSessionState", () => {
 				summary: summaryOf(),
 				failed: true,
 				signedOut: false,
-				expectedSessionId: SESSION_ID,
 				now: after,
 			}),
 		).toBe("expired");
 	});
 
-	it("已撤銷／目標不符同樣不因傳輸失敗而退回 invalid", () => {
+	it("已撤銷同樣不因傳輸失敗而退回 invalid", () => {
 		expect(
 			resolveDelegatedSessionState({
 				summary: summaryOf({ status: "revoked" }),
 				failed: true,
 				signedOut: false,
-				expectedSessionId: SESSION_ID,
 				now: during,
 			}),
 		).toBe("revoked");
-		expect(
-			resolveDelegatedSessionState({
-				summary: summaryOf(),
-				failed: true,
-				signedOut: false,
-				expectedSessionId: "0196a2b0-0000-7000-8000-000000000002",
-				now: during,
-			}),
-		).toBe("target_mismatch");
 	});
 
 	it("尚未到期時的傳輸失敗仍是 invalid（不得把不知道講成有效）", () => {
@@ -113,7 +100,6 @@ describe("resolveDelegatedSessionState", () => {
 				summary: summaryOf(),
 				failed: true,
 				signedOut: false,
-				expectedSessionId: SESSION_ID,
 				now: during,
 			}),
 		).toBe("invalid");
@@ -125,7 +111,6 @@ describe("resolveDelegatedSessionState", () => {
 				summary: null,
 				failed: false,
 				signedOut: false,
-				expectedSessionId: SESSION_ID,
 				now: during,
 			}),
 		).toBe("invalid");

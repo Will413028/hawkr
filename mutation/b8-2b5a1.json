@@ -138,9 +138,9 @@
   {
    "id": "delegated-fetch-my-store-throws-again",
    "stack": "website",
-   "file": "website/lib/seller-data/delegated-repos.ts",
-   "old": "createClient(SellerAppService, delegatedTransport()),",
-   "new": "{\n\t\t\t\tthrow new Error(\"unwired storefront\");\n\t\t\t},",
+   "file": "website/lib/seller-data/scope.tsx",
+   "old": "createSellerStorefrontRepo(() => createClient(SellerAppService, transport));",
+   "new": "createSellerStorefrontRepo(() => {\n\t\tthrow new Error(\"unwired storefront\");\n\t});",
    "test": "features/product-editor/ProductEditorPage.unit.test.ts renders the create form when the delegated store read",
    "why": "代行的店面讀取又退回丟出未接線錯誤，建立商品頁讀不到店家幣別"
   }

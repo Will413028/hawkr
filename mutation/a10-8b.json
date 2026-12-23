@@ -31,7 +31,7 @@
       "id": "ship-button-ignores-capability",
       "stack": "website",
       "file": "website/lib/hooks/useSellerOrders.ts",
-      "old": "scope.hasCapability(\"orders.fulfill\") &&\n\t\t\tstoreAllows",
+      "old": "scope.hasCapability(Capability.ORDERS_FULFILL) &&\n\t\t\tstoreAllows",
       "new": "storeAllows",
       "test": "features/delegated-operations/delegated-orders.unit.test.ts ship entry follows orders.fulfill: false",
       "why": "沒有 orders.fulfill 的代行者仍看到出貨按鈕"

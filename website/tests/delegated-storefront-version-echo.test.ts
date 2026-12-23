@@ -42,7 +42,7 @@ test("商店設定：背景 refetch 的 etag 只在第一次載入與版本衝�
 	const source = read(PROFILE_CLIENT);
 	assert.match(
 		source,
-		/adoptLatestStore = useVersionConflict\(\{[\s\S]*?await scope\.repos\.storefront\.fetchMyStore\(\)[\s\S]*?adopt: \(latest\) => \{\s*if \(latest\.store\?\.etag\) setEtag\(latest\.store\.etag\)/,
+		/adoptLatestStore = useVersionConflict\(\{[\s\S]*?await storefrontRepo\.fetchMyStore\(\)[\s\S]*?adopt: \(latest\) => \{\s*if \(latest\.store\?\.etag\) setEtag\(latest\.store\.etag\)/,
 		"版本衝突後要直接讀最新版本取 etag：快取已是最新版本時 query 的 etag 不會再變",
 	);
 });
@@ -52,7 +52,7 @@ test("商店設定：兩條寫入路徑都用自己那一次的回應更新版�
 
 	assert.match(
 		source,
-		/const written = await scope\.repos\.storefront\.updateMyStore\(/,
+		/const written = await storefrontRepo\.updateMyStore\(/,
 		"updateMyStore 的回傳值被丟掉 ⇒ 第二次儲存必版本衝突",
 	);
 
@@ -74,7 +74,7 @@ test("商店預覽：finalize 的版本要往上傳給 onSaved，不是原地丟
 
 	assert.match(
 		source,
-		/const written = logo\s*\?\s*await scope\.repos\.storefront\.updateStoreLogo\(/,
+		/const written = logo\s*\?\s*await storefrontRepo\.updateStoreLogo\(/,
 		"finalize 的回傳值被丟掉 ⇒ 換完圖再儲存必版本衝突",
 	);
 	assert.match(source, /await onSaved\(written\)/);

@@ -1,3 +1,4 @@
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import type { DelegatedCapability } from "./state/session";
 
 export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([
@@ -16,10 +17,10 @@ export const DELEGATED_AREA_CAPABILITY: Record<
 	DelegatedCapability | null
 > = {
 	"/seller-center/dashboard": null,
-	"/seller-center/products": "products.read",
-	"/seller-center/posts": "posts.read",
-	"/seller-center/orders": "orders.read",
-	"/seller-center/me": "storefront.read",
+	"/seller-center/products": Capability.PRODUCTS_READ,
+	"/seller-center/posts": Capability.POSTS_READ,
+	"/seller-center/orders": Capability.ORDERS_READ,
+	"/seller-center/me": Capability.STOREFRONT_READ,
 };
 
 const DELEGATED_AREA_SEGMENT: Record<string, string> = {

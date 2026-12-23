@@ -137,7 +137,7 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 	post, sched := f.scheduledPost(t, sc.storeID, sc.session.Session.ID, time.Hour)
 	f.succeeded(t, model.OperationAuditInput{
 		SessionID: sc.session.Session.ID, Capability: CapabilityPostsPublish, Action: AuditPostSchedule, ResourceType: ResourcePost,
-		ResourceID: post.ID.String(), RequestID: "req", CorrelationID: "corr", PayloadHash: "hash",
+		ResourceID: post.ID.String(), RequestID: "req", CorrelationID: "corr",
 	})
 
 	f.now = f.now.Add(45 * time.Minute)

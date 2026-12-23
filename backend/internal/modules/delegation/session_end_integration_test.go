@@ -183,7 +183,7 @@ func TestSummaryCountsChangesAndRevealsOfTheSession(t *testing.T) {
 	f.succeeded(t, operationInput(s.Session.ID, "ik-b"))
 	f.succeeded(t, model.OperationAuditInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii",
 	})
 	f.failed(t, s.Session, operationInput(s.Session.ID, "ik-failed"))
 	if err := f.end(ctx, s); err != nil {
@@ -248,7 +248,7 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 	f.succeeded(t, operationInput(mine.Session.ID, "ik-a"))
 	f.succeeded(t, model.OperationAuditInput{
 		SessionID: mine.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii",
 	})
 	f.succeeded(t, operationInput(theirs.Session.ID, "ik-b"))
 	if err := f.end(ctx, mine); err != nil {

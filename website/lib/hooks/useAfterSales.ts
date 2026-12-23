@@ -173,15 +173,14 @@ export function useShipReturn() {
 export function useAfterSaleCapability() {
 	const scope = useSellerDataScope();
 	const auth = useAuth();
-	const ownStore = scope.delegationSessionId === null;
-	const { data: self } = useSellerSelf({ enabled: ownStore });
+	const handles = scope.hasCapability("orders.after_sales");
+	const { data: self } = useSellerSelf({ enabled: handles });
 	return {
 		canHandle:
-			ownStore &&
+			handles &&
 			self !== null &&
 			hasCapability(self, SellerCapability.ORDER_CONTRACT),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
-		delegated: !ownStore,
 	};
 }
 
@@ -190,7 +189,7 @@ export function useSellerAfterSaleList(shown: boolean) {
 	const identity = useQueryIdentity();
 	const active =
 		shown &&
-		scope.delegationSessionId === null &&
+		scope.hasCapability("orders.after_sales") &&
 		scope.canRead("orders", identity.activeRole !== null);
 	const query = useInfiniteQuery({
 		queryKey: queryKeys.seller.afterSales(identity, { openOnly: true }),

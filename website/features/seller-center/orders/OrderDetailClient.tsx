@@ -66,7 +66,7 @@ export default function OrderDetailClient({
 
 	const back = bare ? null : (
 		<BackLink
-			fallbackHref={`${scope.workspaceBase ?? "/seller-center"}/orders`}
+			fallbackHref={`${scope.workspaceBase}/orders`}
 			className="seller-order-detail__back"
 		>
 			<AppIcon name="arrow-left" size={16} />
@@ -171,7 +171,7 @@ export default function OrderDetailClient({
 						<OrderLineList
 							lines={order.lines}
 							source={order.source}
-							linkProducts={scope.workspaceBase === null}
+							linkProducts={scope.hasCapability("products.public_link")}
 						/>
 					</section>
 

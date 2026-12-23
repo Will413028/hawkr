@@ -24,32 +24,31 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
   public typealias RawValue = Int
   case unspecified // = 0
   case storefrontUpdate // = 1
-  case productCreate // = 4
-  case productUpdate // = 5
-  case productPublish // = 6
-  case productUnpublish // = 7
-  case productBatchUnpublish // = 8
-  case productDelete // = 9
-  case productStockAdjust // = 10
-  case productStockSet // = 11
-  case productDraft // = 12
-  case postCreate // = 13
-  case postUpdate // = 14
-  case postPublish // = 15
-  case postUnpublish // = 16
-  case postSchedule // = 17
-  case orderPiiReveal // = 18
-  case storefrontRead // = 19
-  case productRead // = 20
-  case postRead // = 21
-  case orderRead // = 22
-  case auditCorrection // = 23
-  case mediaUpload // = 24
-  case postDelete // = 25
-  case postScheduleCancel // = 26
-  case orderShip // = 27
-  case orderCancel // = 28
-  case orderRefund // = 29
+  case productCreate // = 2
+  case productUpdate // = 3
+  case productPublish // = 4
+  case productUnpublish // = 5
+  case productBatchUnpublish // = 6
+  case productDelete // = 7
+  case productStockAdjust // = 8
+  case productStockSet // = 9
+  case productDraft // = 10
+  case postCreate // = 11
+  case postUpdate // = 12
+  case postPublish // = 13
+  case postUnpublish // = 14
+  case postSchedule // = 15
+  case orderPiiReveal // = 16
+  case storefrontRead // = 17
+  case productRead // = 18
+  case postRead // = 19
+  case orderRead // = 20
+  case mediaUpload // = 21
+  case postDelete // = 22
+  case postScheduleCancel // = 23
+  case orderShip // = 24
+  case orderCancel // = 25
+  case orderRefund // = 26
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -60,32 +59,31 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .storefrontUpdate
-    case 4: self = .productCreate
-    case 5: self = .productUpdate
-    case 6: self = .productPublish
-    case 7: self = .productUnpublish
-    case 8: self = .productBatchUnpublish
-    case 9: self = .productDelete
-    case 10: self = .productStockAdjust
-    case 11: self = .productStockSet
-    case 12: self = .productDraft
-    case 13: self = .postCreate
-    case 14: self = .postUpdate
-    case 15: self = .postPublish
-    case 16: self = .postUnpublish
-    case 17: self = .postSchedule
-    case 18: self = .orderPiiReveal
-    case 19: self = .storefrontRead
-    case 20: self = .productRead
-    case 21: self = .postRead
-    case 22: self = .orderRead
-    case 23: self = .auditCorrection
-    case 24: self = .mediaUpload
-    case 25: self = .postDelete
-    case 26: self = .postScheduleCancel
-    case 27: self = .orderShip
-    case 28: self = .orderCancel
-    case 29: self = .orderRefund
+    case 2: self = .productCreate
+    case 3: self = .productUpdate
+    case 4: self = .productPublish
+    case 5: self = .productUnpublish
+    case 6: self = .productBatchUnpublish
+    case 7: self = .productDelete
+    case 8: self = .productStockAdjust
+    case 9: self = .productStockSet
+    case 10: self = .productDraft
+    case 11: self = .postCreate
+    case 12: self = .postUpdate
+    case 13: self = .postPublish
+    case 14: self = .postUnpublish
+    case 15: self = .postSchedule
+    case 16: self = .orderPiiReveal
+    case 17: self = .storefrontRead
+    case 18: self = .productRead
+    case 19: self = .postRead
+    case 20: self = .orderRead
+    case 21: self = .mediaUpload
+    case 22: self = .postDelete
+    case 23: self = .postScheduleCancel
+    case 24: self = .orderShip
+    case 25: self = .orderCancel
+    case 26: self = .orderRefund
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -94,32 +92,31 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     switch self {
     case .unspecified: return 0
     case .storefrontUpdate: return 1
-    case .productCreate: return 4
-    case .productUpdate: return 5
-    case .productPublish: return 6
-    case .productUnpublish: return 7
-    case .productBatchUnpublish: return 8
-    case .productDelete: return 9
-    case .productStockAdjust: return 10
-    case .productStockSet: return 11
-    case .productDraft: return 12
-    case .postCreate: return 13
-    case .postUpdate: return 14
-    case .postPublish: return 15
-    case .postUnpublish: return 16
-    case .postSchedule: return 17
-    case .orderPiiReveal: return 18
-    case .storefrontRead: return 19
-    case .productRead: return 20
-    case .postRead: return 21
-    case .orderRead: return 22
-    case .auditCorrection: return 23
-    case .mediaUpload: return 24
-    case .postDelete: return 25
-    case .postScheduleCancel: return 26
-    case .orderShip: return 27
-    case .orderCancel: return 28
-    case .orderRefund: return 29
+    case .productCreate: return 2
+    case .productUpdate: return 3
+    case .productPublish: return 4
+    case .productUnpublish: return 5
+    case .productBatchUnpublish: return 6
+    case .productDelete: return 7
+    case .productStockAdjust: return 8
+    case .productStockSet: return 9
+    case .productDraft: return 10
+    case .postCreate: return 11
+    case .postUpdate: return 12
+    case .postPublish: return 13
+    case .postUnpublish: return 14
+    case .postSchedule: return 15
+    case .orderPiiReveal: return 16
+    case .storefrontRead: return 17
+    case .productRead: return 18
+    case .postRead: return 19
+    case .orderRead: return 20
+    case .mediaUpload: return 21
+    case .postDelete: return 22
+    case .postScheduleCancel: return 23
+    case .orderShip: return 24
+    case .orderCancel: return 25
+    case .orderRefund: return 26
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -147,7 +144,6 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     .productRead,
     .postRead,
     .orderRead,
-    .auditCorrection,
     .mediaUpload,
     .postDelete,
     .postScheduleCancel,
@@ -465,7 +461,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_DelegationStatus: SwiftProtobu
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 nonisolated extension Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_ACTION_UNSPECIFIED\0\u{1}AUDIT_ACTION_STOREFRONT_UPDATE\0\u{2}\u{3}AUDIT_ACTION_PRODUCT_CREATE\0\u{1}AUDIT_ACTION_PRODUCT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_PUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_DELETE\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_ADJUST\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_SET\0\u{1}AUDIT_ACTION_PRODUCT_DRAFT\0\u{1}AUDIT_ACTION_POST_CREATE\0\u{1}AUDIT_ACTION_POST_UPDATE\0\u{1}AUDIT_ACTION_POST_PUBLISH\0\u{1}AUDIT_ACTION_POST_UNPUBLISH\0\u{1}AUDIT_ACTION_POST_SCHEDULE\0\u{1}AUDIT_ACTION_ORDER_PII_REVEAL\0\u{1}AUDIT_ACTION_STOREFRONT_READ\0\u{1}AUDIT_ACTION_PRODUCT_READ\0\u{1}AUDIT_ACTION_POST_READ\0\u{1}AUDIT_ACTION_ORDER_READ\0\u{1}AUDIT_ACTION_AUDIT_CORRECTION\0\u{1}AUDIT_ACTION_MEDIA_UPLOAD\0\u{1}AUDIT_ACTION_POST_DELETE\0\u{1}AUDIT_ACTION_POST_SCHEDULE_CANCEL\0\u{1}AUDIT_ACTION_ORDER_SHIP\0\u{1}AUDIT_ACTION_ORDER_CANCEL\0\u{1}AUDIT_ACTION_ORDER_REFUND\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_ACTION_UNSPECIFIED\0\u{1}AUDIT_ACTION_STOREFRONT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_CREATE\0\u{1}AUDIT_ACTION_PRODUCT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_PUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_DELETE\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_ADJUST\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_SET\0\u{1}AUDIT_ACTION_PRODUCT_DRAFT\0\u{1}AUDIT_ACTION_POST_CREATE\0\u{1}AUDIT_ACTION_POST_UPDATE\0\u{1}AUDIT_ACTION_POST_PUBLISH\0\u{1}AUDIT_ACTION_POST_UNPUBLISH\0\u{1}AUDIT_ACTION_POST_SCHEDULE\0\u{1}AUDIT_ACTION_ORDER_PII_REVEAL\0\u{1}AUDIT_ACTION_STOREFRONT_READ\0\u{1}AUDIT_ACTION_PRODUCT_READ\0\u{1}AUDIT_ACTION_POST_READ\0\u{1}AUDIT_ACTION_ORDER_READ\0\u{1}AUDIT_ACTION_MEDIA_UPLOAD\0\u{1}AUDIT_ACTION_POST_DELETE\0\u{1}AUDIT_ACTION_POST_SCHEDULE_CANCEL\0\u{1}AUDIT_ACTION_ORDER_SHIP\0\u{1}AUDIT_ACTION_ORDER_CANCEL\0\u{1}AUDIT_ACTION_ORDER_REFUND\0")
 }
 
 nonisolated extension Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf._ProtoNameProviding {

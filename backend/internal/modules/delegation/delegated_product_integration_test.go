@@ -54,15 +54,16 @@ func handlerErr(err error) error {
 }
 
 type wroteProduct struct {
-	Product catalog.Product
-	Res     DelegatedWriteResult
+	Product    catalog.Product
+	AuditLogID uuid.UUID
 }
 
 func (f *fixture) writeProduct(c DelegatedCaller, w DelegatedWrite,
 	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error)) (wroteProduct, error) {
 	ctx := context.Background()
 	var out wroteProduct
-	res, err := f.m.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	err := f.m.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+		out.AuditLogID = actor.AuditID
 		p, err := do(ctx, st, actor)
 		out.Product = p
 		return handlerErr(err)
@@ -71,13 +72,12 @@ func (f *fixture) writeProduct(c DelegatedCaller, w DelegatedWrite,
 		f.m.RecordDelegatedFailure(ctx, c, w, err)
 		return wroteProduct{}, err
 	}
-	out.Res = res
 	return out, nil
 }
 
 func (f *fixture) createProduct(t *testing.T, c DelegatedCaller, op uuid.UUID, in catalog.ProductInput) (wroteProduct, error) {
 	t.Helper()
-	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceName: AuditName(in.Title), PayloadHash: DelegatedPayloadHash(AuditProductCreate, in.Title, in.Gallery[0].Token)},
+	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceName: AuditName(in.Title)},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.CreateProduct(ctx, st.StoreID, f.uploader(st.StoreID), in, actor)
 		})
@@ -93,32 +93,34 @@ func (f *fixture) mustCreateProduct(t *testing.T, o operator, title string) cata
 }
 
 func (f *fixture) updateProduct(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, in catalog.ProductInput) (wroteProduct, error) {
-	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditProductUpdate, id, version, in.Title)},
+	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.UpdateProduct(ctx, st.StoreID, f.uploader(st.StoreID), id, version, in, actor)
 		})
 }
 
 func (f *fixture) setProductStatus(c DelegatedCaller, op uuid.UUID, id uuid.UUID, version int64, to catalog.ProductStatus) (wroteProduct, error) {
-	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(c.Method.Action, id, version)},
+	return f.writeProduct(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error) {
 			return f.catalog.SetProductStatus(ctx, st.StoreID, id, version, to, actor)
 		})
 }
 
-func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalog.VersionedProduct) (DelegatedWriteResult, error) {
+func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalog.VersionedProduct) (uuid.UUID, error) {
 	sorted := slices.Clone(items)
 	slices.SortFunc(sorted, func(a, b catalog.VersionedProduct) int { return a.ProductID.Compare(b.ProductID) })
-	w := DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items)), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, sorted)}
-	res, err := f.m.DelegatedWrite(context.Background(), c, w,
+	w := DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items))}
+	var auditID uuid.UUID
+	err := f.m.DelegatedWrite(context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+			auditID = actor.AuditID
 			_, err := f.catalog.UnpublishProducts(ctx, st.StoreID, items, actor)
 			return handlerErr(err)
 		})
 	if err != nil {
 		f.m.RecordDelegatedFailure(context.Background(), c, w, err)
 	}
-	return res, err
+	return auditID, err
 }
 
 func (f *fixture) productStatus(t *testing.T, storeID int64, id uuid.UUID) (catalog.ProductStatus, int64) {
@@ -194,18 +196,17 @@ func TestEveryDelegatedProductWriteLeavesOneSucceededAuditRow(t *testing.T) {
 		}
 		var (
 			result, capability, resourceType, resourceID, name string
-			confirmed                                          bool
 			after                                              *int64
 			id                                                 uuid.UUID
 		)
 		if err := f.db.Pool().QueryRow(ctx, `SELECT id, result, capability, resource_type, resource_id, resource_name,
-			confirmed_at IS NOT NULL, resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
-			Scan(&id, &result, &capability, &resourceType, &resourceID, &name, &confirmed, &after); err != nil {
+			resource_version_after FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, w.action).
+			Scan(&id, &result, &capability, &resourceType, &resourceID, &name, &after); err != nil {
 			t.Fatal(err)
 		}
 		if result != "SUCCEEDED" || capability != w.capability || resourceType != "PRODUCT" || resourceID != created.Product.ID.String() || name != w.name ||
-			!confirmed || id != w.result.Res.AuditLogID || after == nil || *after != w.result.Product.Version {
-			t.Fatalf("%s 的稽核列 = %s %s %s %s %q confirmed=%v id=%s after=%v", w.action, result, capability, resourceType, resourceID, name, confirmed, id, after)
+			id != w.result.AuditLogID || after == nil || *after != w.result.Product.Version {
+			t.Fatalf("%s 的稽核列 = %s %s %s %s %q id=%s after=%v", w.action, result, capability, resourceType, resourceID, name, id, after)
 		}
 	}
 	if f.resultRows(t, sid, "FAILED") != 0 {
@@ -300,7 +301,7 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItems(t *testing.T) {
 	op := f.op("店家要求全部下架")
 	items := versioned(a, b, already)
 
-	res, err := f.batchUnpublish(call, op, items)
+	auditID, err := f.batchUnpublish(call, op, items)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,14 +320,14 @@ func TestBatchUnpublishWritesOneAuditRowWithItsItems(t *testing.T) {
 		resourceID *string
 		name       string
 	)
-	if err := f.db.Pool().QueryRow(ctx, `SELECT resource_id, resource_name FROM delegation.admin_operation_audit_logs WHERE id = $1`, res.AuditLogID).
+	if err := f.db.Pool().QueryRow(ctx, `SELECT resource_id, resource_name FROM delegation.admin_operation_audit_logs WHERE id = $1`, auditID).
 		Scan(&resourceID, &name); err != nil {
 		t.Fatal(err)
 	}
 	if resourceID != nil || name != "3 項商品" {
 		t.Fatalf("批次列 resource_id=%v name=%q", resourceID, name)
 	}
-	rows := f.batchItemRows(t, res.AuditLogID)
+	rows := f.batchItemRows(t, auditID)
 	ids := []uuid.UUID{a.ID, b.ID, already.ID}
 	slices.SortFunc(ids, uuid.UUID.Compare)
 	if len(rows) != 3 {

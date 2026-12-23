@@ -34,7 +34,7 @@ SELECT EXISTS (
 
 -- name: TouchDelegationSessionByID :exec
 UPDATE delegation.delegated_operation_sessions
-SET last_active_at = date_trunc('second', sqlc.arg(now)::timestamptz)
+SET last_active_at = sqlc.arg(now)::timestamptz
 WHERE id = sqlc.arg(id)
   AND status = 'ACTIVE' AND ended_at IS NULL
   AND sqlc.arg(now)::timestamptz < expires_at
@@ -105,7 +105,7 @@ SET ended_at = CASE
         WHEN sqlc.arg(scope)::text = 'STALE'
             THEN LEAST(expires_at, last_active_at + make_interval(secs => sqlc.arg(idle_seconds)::int))
         WHEN sqlc.arg(revoke)::boolean
-            THEN LEAST(expires_at, date_trunc('second', sqlc.arg(now)::timestamptz))
+            THEN LEAST(expires_at, sqlc.arg(now)::timestamptz)
         ELSE sqlc.arg(now)::timestamptz
     END,
     end_reason = CASE
@@ -114,7 +114,7 @@ SET ended_at = CASE
         ELSE sqlc.arg(end_reason)::text
     END,
     status = CASE WHEN sqlc.arg(revoke)::boolean THEN 'REVOKED' ELSE status END,
-    revoked_at = CASE WHEN sqlc.arg(revoke)::boolean THEN date_trunc('second', sqlc.arg(now)::timestamptz) ELSE revoked_at END,
+    revoked_at = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.arg(now)::timestamptz ELSE revoked_at END,
     revoked_by_admin_id = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoked_by_admin_id)::bigint ELSE revoked_by_admin_id END,
     revoke_reason = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoke_reason)::text ELSE revoke_reason END,
     revision = revision + 1,
@@ -133,7 +133,7 @@ RETURNING *;
 -- name: MarkEndedDelegationRevoked :one
 UPDATE delegation.delegated_operation_sessions
 SET status = 'REVOKED',
-    revoked_at = date_trunc('second', sqlc.arg(now)::timestamptz),
+    revoked_at = sqlc.arg(now)::timestamptz,
     revoke_reason = sqlc.arg(revoke_reason)::text,
     revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::bigint,
     revision = revision + 1,

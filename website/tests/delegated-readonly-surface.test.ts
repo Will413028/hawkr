@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -68,7 +69,7 @@ function openingTags(text: string, name: string): string[] {
 	return out;
 }
 
-function delegatedScope(capabilities: string[]) {
+function delegatedScope(capabilities: Capability[]) {
 	const keys = {
 		storefront: () => ["storefront"],
 		products: () => ["products"],
@@ -78,16 +79,18 @@ function delegatedScope(capabilities: string[]) {
 		orderCounts: () => ["orderCounts"],
 	};
 	return {
-		mode: "delegated" as const,
 		keys,
 		canRead: () => true,
 		ownerStoreId: "2685914682",
 		confirmMutation: async () => ({ ok: true as const }),
-		hasCapability: (capability: string) => capabilities.includes(capability),
+		hasCapability: (capability: Capability) =>
+			capabilities.includes(capability),
 	};
 }
 
-async function renderBranding(capabilities: string[] | null): Promise<string> {
+async function renderBranding(
+	capabilities: Capability[] | null,
+): Promise<string> {
 	mock.reset();
 	mock.module("@/lib/hooks/useQueryIdentity", {
 		exports: {
@@ -113,8 +116,6 @@ async function renderBranding(capabilities: string[] | null): Promise<string> {
 						scopeModule.SellerDataScopeProvider,
 						{
 							scope: {
-								...scopeModule.sellerDataRepos,
-								repos: scopeModule.sellerDataRepos,
 								...delegatedScope(capabilities),
 							} as never,
 						},
@@ -125,7 +126,10 @@ async function renderBranding(capabilities: string[] | null): Promise<string> {
 }
 
 test("代行的商店預覽預設手機版，與店主相同", async () => {
-	const html = await renderBranding(["storefront.read", "storefront.write"]);
+	const html = await renderBranding([
+		Capability.STOREFRONT_READ,
+		Capability.STOREFRONT_WRITE,
+	]);
 	assert.match(html, /data-view-mode="mobile"/);
 });
 
@@ -134,10 +138,10 @@ const COVER_CTA = "點此換背景";
 
 test("唯讀工作階段：商店設定的兩顆換圖入口與檔案輸入完全不渲染", async () => {
 	const html = await renderBranding([
-		"orders.read",
-		"storefront.read",
-		"products.read",
-		"posts.read",
+		Capability.ORDERS_READ,
+		Capability.STOREFRONT_READ,
+		Capability.PRODUCTS_READ,
+		Capability.POSTS_READ,
 	]);
 	assert.ok(html.includes("商店外觀預覽"), "預覽被一起拿掉了");
 	assert.ok(
@@ -156,10 +160,10 @@ test("唯讀工作階段：商店設定的兩顆換圖入口與檔案輸入完�
 
 test("具備 storefront.write 與 media.upload 的代行工作階段：兩顆換圖入口照舊", async () => {
 	const html = await renderBranding([
-		"storefront.read",
-		"storefront.write",
-		"media.upload",
-		"products.read",
+		Capability.STOREFRONT_READ,
+		Capability.STOREFRONT_WRITE,
+		Capability.MEDIA_UPLOAD,
+		Capability.PRODUCTS_READ,
 	]);
 	assert.ok(html.includes(AVATAR_CTA), "有編輯與上傳權限卻拿不到換頭像入口");
 	assert.ok(html.includes(COVER_CTA), "有編輯與上傳權限卻拿不到換封面入口");
@@ -269,7 +273,7 @@ test("商品頁：勾選欄只在具備 products.publish 時渲染", () => {
 	const text = source(PRODUCTS);
 	assert.match(
 		text,
-		/const canPublish = scope\.hasCapability\("products\.publish"\)/,
+		/const canPublish = scope\.hasCapability\(Capability\.PRODUCTS_PUBLISH\)/,
 		"canPublish 必須直接問 scope 的能力，共用頁不讀代行模式",
 	);
 
@@ -303,7 +307,7 @@ test("商品頁：勾選欄只在具備 products.publish 時渲染", () => {
 test("賣家路徑：預覽與商品頁短路成現況，商店設定看 GetMyStore 的能力", () => {
 	assert.match(
 		source(BRANDING),
-		/const canUpload =\s*!readOnly &&\s*scope\.hasCapability\("storefront\.write"\) &&\s*scope\.hasCapability\("media\.upload"\)/,
+		/const canUpload =\s*!readOnly &&\s*scope\.hasCapability\(Capability\.STOREFRONT_WRITE\) &&\s*scope\.hasCapability\(Capability\.MEDIA_UPLOAD\)/,
 		"預覽元件的 canUpload 少了能力判斷或 readOnly",
 	);
 	for (const [file, expected] of [

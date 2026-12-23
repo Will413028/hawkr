@@ -1,35 +1,71 @@
+// @vitest-environment jsdom
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { renderHook } from "@testing-library/react";
+import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductRepo } from "@/lib/products/repo";
-import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
 import {
 	OWNER_ONLY_CAPABILITIES,
-	type SellerDataRepos,
+	SellerDataScopeProvider,
+	usePostRepo,
+	useStorefrontRepo,
 } from "@/lib/seller-data/scope";
 import { createDelegatedScope } from "./delegated-scope";
 
+const revalidate = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/seller/public-profile-actions", () => ({
+	revalidateOwnSellerProfile: revalidate,
+}));
+
 afterEach(() => {
 	vi.unstubAllGlobals();
+	window.history.pushState(null, "", "/");
 });
 
 function scope() {
 	return createDelegatedScope({
 		storeId: "4",
 		sessionId: "0196a2b0-0000-7000-8000-000000000001",
-		repos: {} as SellerDataRepos,
-		identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+		identity: {
+			sessionId: "s",
+			adminId: "a",
+			storeId: "4",
+			issuedAt: "",
+			revision: 1,
+		},
 		summary: null,
-		capabilities: ["products.read"],
+		capabilities: [Capability.PRODUCTS_READ],
+		actingNotice: "notice",
 	});
 }
+
+function reposOf(injected: ReturnType<typeof scope> | null) {
+	return renderHook(
+		() => ({ storefront: useStorefrontRepo(), posts: usePostRepo() }),
+		{
+			wrapper: ({ children }: { children: React.ReactNode }) =>
+				injected
+					? React.createElement(SellerDataScopeProvider, {
+							scope: injected,
+							children,
+						})
+					: React.createElement(React.Fragment, null, children),
+		},
+	).result.current;
+}
+
+vi.mock("@/lib/hooks/useQueryIdentity", () => ({
+	useQueryIdentity: () => ({}),
+}));
 
 describe("delegated scope transport", () => {
 	it("sends product RPCs to the delegated Connect forwarder with the CSRF marker and no seller cookie route", async () => {
 		const calls: { url: string; headers: Headers; credentials?: string }[] = [];
-		vi.stubGlobal("window", {
-			location: {
-				pathname: "/adm/0196a2b0-0000-7000-8000-000000000002/products",
-			},
-		});
+		window.history.pushState(
+			null,
+			"",
+			"/adm/0196a2b0-0000-7000-8000-000000000002/products",
+		);
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -52,18 +88,18 @@ describe("delegated scope transport", () => {
 		);
 		expect(calls[0]?.headers.get("x-requested-with")).toBe("XMLHttpRequest");
 		expect(calls[0]?.credentials).toBe("same-origin");
-		expect(calls[0]?.headers.get("x-page-session-id")).toBe(
+		expect(calls[0]?.headers.get("x-delegation-session")).toBe(
 			"0196a2b0-0000-7000-8000-000000000002",
 		);
 	});
 
 	it("saves the store through UpdateMyStore on the delegated forwarder without any contact path", async () => {
 		const calls: { url: string; body: string }[] = [];
-		vi.stubGlobal("window", {
-			location: {
-				pathname: "/adm/0196a2b0-0000-7000-8000-000000000002/storefront",
-			},
-		});
+		window.history.pushState(
+			null,
+			"",
+			"/adm/0196a2b0-0000-7000-8000-000000000002/storefront",
+		);
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -77,7 +113,7 @@ describe("delegated scope transport", () => {
 				});
 			}),
 		);
-		const written = await createDelegatedRepos().storefront.updateMyStore({
+		const written = await reposOf(scope()).storefront.updateMyStore({
 			etag: "e1",
 			storeName: "新店名",
 		});
@@ -90,11 +126,11 @@ describe("delegated scope transport", () => {
 
 	it("creates, lists and uploads posts through the same forwarder with the owner's methods", async () => {
 		const calls: { url: string; marker: string | null }[] = [];
-		vi.stubGlobal("window", {
-			location: {
-				pathname: "/adm/0196a2b0-0000-7000-8000-000000000002/posts",
-			},
-		});
+		window.history.pushState(
+			null,
+			"",
+			"/adm/0196a2b0-0000-7000-8000-000000000002/posts",
+		);
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -109,7 +145,7 @@ describe("delegated scope transport", () => {
 				);
 			}),
 		);
-		const repos = createDelegatedRepos();
+		const repos = reposOf(scope());
 		await repos.posts.createSellerPost(
 			{ content: "x", release: { kind: "publish" } },
 			"0196a2b0-0000-4000-8000-000000000009",
@@ -126,16 +162,21 @@ describe("delegated scope transport", () => {
 		expect(calls[0]?.marker).toBe("XMLHttpRequest");
 	});
 
-	it("names its own session for the public page refresh", () => {
-		expect(scope().delegationSessionId).toBe(
+	it("names its own session when refreshing the public page", async () => {
+		await scope().revalidatePublicProfile();
+		expect(revalidate).toHaveBeenCalledWith(
 			"0196a2b0-0000-7000-8000-000000000001",
 		);
 	});
 
+	it("carries the acting notice the provider gave", () => {
+		expect(scope().actingNotice).toBe("notice");
+	});
+
 	it("keeps the capability gate on the injected capabilities", () => {
 		const s = scope();
-		expect(s.hasCapability("products.read")).toBe(true);
-		expect(s.hasCapability("products.delete")).toBe(false);
+		expect(s.hasCapability(Capability.PRODUCTS_READ)).toBe(true);
+		expect(s.hasCapability(Capability.PRODUCTS_DELETE)).toBe(false);
 	});
 
 	it.each(OWNER_ONLY_CAPABILITIES)(
@@ -144,13 +185,22 @@ describe("delegated scope transport", () => {
 			const s = createDelegatedScope({
 				storeId: "4",
 				sessionId: "0196a2b0-0000-7000-8000-000000000001",
-				repos: {} as SellerDataRepos,
-				identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+				identity: {
+					sessionId: "s",
+					adminId: "a",
+					storeId: "4",
+					issuedAt: "",
+					revision: 1,
+				},
 				summary: null,
-				capabilities: ["products.read", capability],
+				capabilities: [
+					Capability.PRODUCTS_READ,
+					capability as unknown as Capability.PRODUCTS_READ,
+				],
+				actingNotice: "notice",
 			});
 			expect(s.hasCapability(capability)).toBe(false);
-			expect(s.hasCapability("products.read")).toBe(true);
+			expect(s.hasCapability(Capability.PRODUCTS_READ)).toBe(true);
 		},
 	);
 
@@ -158,5 +208,7 @@ describe("delegated scope transport", () => {
 		const s = scope();
 		// @ts-expect-error unknown capability must not type-check
 		expect(s.hasCapability("not.a.capability")).toBe(false);
+		// @ts-expect-error a misspelt delegable capability must not type-check
+		expect(s.hasCapability(Capability.PRODUCT_READ)).toBe(false);
 	});
 });

@@ -13,6 +13,7 @@ const modalProps = vi.fn((_props: unknown) => null);
 
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => scope,
+	usePostRepo: () => scope.repos.posts,
 }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useSellerSelf: () => ({ data: null, loading: false }),
@@ -55,9 +56,8 @@ vi.mock("./useSellerPostsViewport", () => ({
 }));
 
 const scope = {
-	mode: "seller",
 	ownerStoreId: "7",
-	workspaceBase: null,
+	workspaceBase: "/seller-center",
 	hasCapability: () => true,
 	keys: {
 		posts: (id: string, params: unknown) => ["posts", id, params],

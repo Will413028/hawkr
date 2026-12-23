@@ -122,15 +122,12 @@ func (r *delegationRunner) CheckDelegated(context.Context, moddelegation.Delegat
 	return nil
 }
 
-func (r *delegationRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, model.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+func (r *delegationRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, model.Store, *delegatedactor.Actor) error) error {
 	r.writes = append(r.writes, w)
 	st := r.store
 	st.StoreID = c.Session.Target.StoreID
 	actor := &delegatedactor.Actor{SessionID: c.Session.ID, AdminID: c.Session.Actor.AdminID, StoreID: st.StoreID, RequestID: w.RequestID.String()}
-	if err := do(ctx, st, actor); err != nil {
-		return moddelegation.DelegatedWriteResult{}, err
-	}
-	return moddelegation.DelegatedWriteResult{Store: st}, nil
+	return do(ctx, st, actor)
 }
 
 func (r *delegationRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {

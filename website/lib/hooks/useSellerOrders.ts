@@ -1,6 +1,7 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import {
 	type Carrier,
 	OrderStatus,
@@ -264,10 +265,7 @@ function idleRecipientReveal(key: string) {
 
 export function useRecipientReveal(orderNo: string) {
 	const scope = useSellerDataScope();
-	const key = JSON.stringify([
-		scope.delegationSessionId,
-		scope.keys.order(orderNo),
-	]);
+	const key = JSON.stringify(scope.keys.order(orderNo));
 	const [stored, setStored] = useState(() => idleRecipientReveal(key));
 	const current = stored.key === key ? stored : idleRecipientReveal(key);
 	if (stored.key !== key) setStored(current);
@@ -296,10 +294,10 @@ export function useRecipientReveal(orderNo: string) {
 
 function useOwnStoreStatus() {
 	const scope = useSellerDataScope();
-	const ownStore = scope.delegationSessionId === null;
-	const { data: self } = useSellerSelf({ enabled: ownStore });
+	const readsStoreState = scope.hasCapability("store.state");
+	const { data: self } = useSellerSelf({ enabled: readsStoreState });
 	return (capability: SellerCapability) =>
-		!ownStore || (self !== null && hasCapability(self, capability));
+		!readsStoreState || (self !== null && hasCapability(self, capability));
 }
 
 export function useShipCapability() {
@@ -308,7 +306,7 @@ export function useShipCapability() {
 	const auth = useAuth();
 	return {
 		canShip:
-			scope.hasCapability("orders.fulfill") &&
+			scope.hasCapability(Capability.ORDERS_FULFILL) &&
 			storeAllows(SellerCapability.ORDER_FULFILL),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
 	};
@@ -320,7 +318,7 @@ export function useRefundCapability() {
 	const auth = useAuth();
 	return {
 		canRefund:
-			scope.hasCapability("orders.refund") &&
+			scope.hasCapability(Capability.ORDERS_REFUND) &&
 			storeAllows(SellerCapability.ORDER_CONTRACT),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
 	};

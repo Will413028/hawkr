@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -14,7 +15,7 @@ import type { PostListItem } from "@/lib/api/openapi-types";
 import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
-const state = vi.hoisted(() => ({ denied: [] as string[] }));
+const state = vi.hoisted(() => ({ denied: [] as number[] }));
 const fetchSellerPosts = vi.fn();
 const cancelSellerPostSchedule = vi.fn();
 const deleteSellerPost = vi.fn();
@@ -24,7 +25,7 @@ const fetchPostCounts = vi.fn();
 const scope = {
 	workspaceBase: "/adm/s",
 	ownerStoreId: "7",
-	hasCapability: (capability: string) => !state.denied.includes(capability),
+	hasCapability: (capability: Capability) => !state.denied.includes(capability),
 	keys: {
 		posts: (id: string, params: unknown) => ["posts", id, params],
 	},
@@ -44,6 +45,7 @@ const scope = {
 
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => scope,
+	usePostRepo: () => scope.repos.posts,
 }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useSellerSelf: () => ({ data: null, loading: false }),
@@ -189,8 +191,8 @@ describe("seller posts list actions", () => {
 	});
 
 	it.each([
-		["posts.delete", ["刪除"], ["改期", "取消排程"]],
-		["posts.publish", ["改期", "取消排程"], ["刪除"]],
+		[Capability.POSTS_DELETE, ["刪除"], ["改期", "取消排程"]],
+		[Capability.POSTS_PUBLISH, ["改期", "取消排程"], ["刪除"]],
 	])(
 		"hides the buttons %s guards and keeps the rest",
 		async (denied, hidden, kept) => {
@@ -231,7 +233,7 @@ describe("seller posts list actions", () => {
 	});
 
 	it("hides new post and edit without posts.write", async () => {
-		state.denied = ["posts.write"];
+		state.denied = [Capability.POSTS_WRITE];
 		mount();
 		await waitFor(() => expect(button("改期")).toBeTruthy());
 		expect(screen.queryByText("編輯")).toBeNull();

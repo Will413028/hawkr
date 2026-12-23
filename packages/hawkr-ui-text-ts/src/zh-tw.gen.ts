@@ -157,7 +157,6 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ": () => "查看商品",
 	"delegation.AuditAction.AUDIT_ACTION_POST_READ": () => "查看貼文",
 	"delegation.AuditAction.AUDIT_ACTION_ORDER_READ": () => "查看訂單",
-	"delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION": () => "稽核補正（維運）",
 	"delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD": () => "上傳檔案（被拒絕）",
 	"delegation.AuditAction.AUDIT_ACTION_POST_DELETE": () => "刪除貼文",
 	"delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL": () => "取消貼文排程",

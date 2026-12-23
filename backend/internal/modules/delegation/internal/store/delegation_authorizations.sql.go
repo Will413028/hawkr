@@ -25,8 +25,7 @@ func (q *Queries) CountDelegationAuthorizationAuditLogs(ctx context.Context, tar
 
 const countDelegationAuthorizations = `-- name: CountDelegationAuthorizations :one
 SELECT count(*) FROM delegation.seller_delegation_authorizations a
-WHERE a.target_store_id IS NOT NULL
-  AND ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
+WHERE ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
   AND ($2::text = ''
        OR ($2::text = 'effective')
           = (a.revoked_at IS NULL
@@ -45,35 +44,6 @@ func (q *Queries) CountDelegationAuthorizations(ctx context.Context, arg CountDe
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const getDelegationAuthorizationForStore = `-- name: GetDelegationAuthorizationForStore :one
-SELECT id, target_store_id, source, source_reference, granted_capabilities, effective_from, effective_until, approved_by_admin_id, approved_at, revoked_at, revoked_by_admin_id, revoke_reason, created_at, updated_at FROM delegation.seller_delegation_authorizations
-WHERE target_store_id = $1::bigint OR target_store_id IS NULL
-ORDER BY (target_store_id IS NULL)
-LIMIT 1
-`
-
-func (q *Queries) GetDelegationAuthorizationForStore(ctx context.Context, targetStoreID int64) (DelegationSellerDelegationAuthorization, error) {
-	row := q.db.QueryRow(ctx, getDelegationAuthorizationForStore, targetStoreID)
-	var i DelegationSellerDelegationAuthorization
-	err := row.Scan(
-		&i.ID,
-		&i.TargetStoreID,
-		&i.Source,
-		&i.SourceReference,
-		&i.GrantedCapabilities,
-		&i.EffectiveFrom,
-		&i.EffectiveUntil,
-		&i.ApprovedByAdminID,
-		&i.ApprovedAt,
-		&i.RevokedAt,
-		&i.RevokedByAdminID,
-		&i.RevokeReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
 }
 
 const getDelegationAuthorizationOfStore = `-- name: GetDelegationAuthorizationOfStore :one
@@ -113,7 +83,7 @@ INSERT INTO delegation.seller_delegation_authorizations (
     $6::timestamptz, $7, $8,
     $6::timestamptz, $6::timestamptz, $6::timestamptz
 )
-ON CONFLICT (target_store_id) WHERE target_store_id IS NOT NULL
+ON CONFLICT (target_store_id)
 DO UPDATE SET
     source               = EXCLUDED.source,
     source_reference     = EXCLUDED.source_reference,
@@ -309,8 +279,7 @@ func (q *Queries) ListDelegationAuthorizationAuditLogs(ctx context.Context, arg 
 const listDelegationAuthorizations = `-- name: ListDelegationAuthorizations :many
 SELECT a.id, a.target_store_id, a.source, a.source_reference, a.granted_capabilities, a.effective_from, a.effective_until, a.approved_by_admin_id, a.approved_at, a.revoked_at, a.revoked_by_admin_id, a.revoke_reason, a.created_at, a.updated_at
 FROM delegation.seller_delegation_authorizations a
-WHERE a.target_store_id IS NOT NULL
-  AND ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
+WHERE ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
   AND ($2::text = ''
        OR ($2::text = 'effective')
           = (a.revoked_at IS NULL

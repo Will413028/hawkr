@@ -2,9 +2,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import {
 	encodeGenericBffPath,
 	isAllowedGenericBffRequestHeader,
-	isDelegatedOperationNamespace,
-	isReservedDelegatedOperationHeader,
-} from "@/features/delegated-operations/server/bff-boundary";
+	isUnsafeProxyPath,
+} from "@/lib/generic-bff";
 import { adminSession } from "@/lib/session";
 import { BACKEND_BASE_URL } from "@/services/backend";
 
@@ -29,25 +28,11 @@ type Ctx = { params: Promise<{ path?: string[] }> };
 
 async function handler(request: NextRequest, ctx: Ctx) {
 	const { path } = await ctx.params;
-	if (isDelegatedOperationNamespace(path ?? [])) {
+	if (isUnsafeProxyPath(path ?? [])) {
 		return NextResponse.json(
-			{
-				code: "DELEGATED_OPERATION_REQUIRES_DEDICATED_BFF",
-				message: "代行營運請求不得使用一般 BFF",
-			},
-			{ status: 403 },
+			{ code: "INVALID_PATH", message: "請求路徑不合法" },
+			{ status: 400 },
 		);
-	}
-	for (const name of request.headers.keys()) {
-		if (isReservedDelegatedOperationHeader(name)) {
-			return NextResponse.json(
-				{
-					code: "RESERVED_OPERATION_HEADER",
-					message: "請求包含保留的代行營運標頭",
-				},
-				{ status: 403 },
-			);
-		}
 	}
 	const token = await adminSession.token(request);
 	if (!token) {

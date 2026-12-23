@@ -484,7 +484,6 @@ func auditLogPB(l moddelegation.AuditLog) *adminpb.AuditLog {
 		Id:                    l.ID.String(),
 		SessionId:             l.SessionID.String(),
 		CreateTime:            timestamppb.New(l.CreatedAt),
-		ConfirmTime:           timePB(&l.ConfirmedAt),
 		Actor:                 actorPB(l.Actor),
 		Target:                targetPB(l.Target),
 		Action:                auditActionToProto(l.Action),

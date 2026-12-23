@@ -21,9 +21,7 @@ vi.mock("@/lib/auth/context", () => ({
 }));
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => ({
-		mode: "seller",
 		keys: { storefront: () => ["seller", "storefront"] },
-		repos: {},
 		canRead: () => false,
 	}),
 }));

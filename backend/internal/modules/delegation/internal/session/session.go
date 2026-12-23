@@ -121,7 +121,6 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		}
 	}
 
-	issued := now.Truncate(time.Second)
 	displayName := in.AdminDisplayName
 	if displayName == "" {
 		displayName = pre.Actor.DisplayName
@@ -136,8 +135,8 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		ReasonCode:            string(in.Reason),
 		CaseReference:         in.CaseReference,
 		Capabilities:          model.FromCapabilities(in.Capabilities),
-		IssuedAt:              issued,
-		ExpiresAt:             issued.Add(time.Duration(in.TTLSeconds) * time.Second),
+		IssuedAt:              now,
+		ExpiresAt:             now.Add(time.Duration(in.TTLSeconds) * time.Second),
 		RequestID:             in.RequestID,
 		CorrelationID:         in.CorrelationID,
 		UserAgent:             model.Optional(in.UserAgent),
@@ -229,7 +228,7 @@ func (m *Module) roleAllowed(ctx context.Context, adminID int64, granted []model
 }
 
 func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
-	auth, err := q.GetDelegationAuthorizationForStore(ctx, storeID)
+	auth, err := q.GetDelegationAuthorizationOfStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []model.Capability{}, nil
 	}

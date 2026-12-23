@@ -46,8 +46,13 @@ func (m *Module) SweepExpiredDelegations(ctx context.Context) (int, error) {
 	return m.session.SweepExpired(ctx)
 }
 
+func (m *Module) PurgeExpiredAuditLogs(ctx context.Context) (int64, error) {
+	return m.audit.PurgeExpired(ctx)
+}
+
 func (m *Module) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &expiryWorker{m: m})
+	river.AddWorker(workers, &auditPurgeWorker{m: m})
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
@@ -56,6 +61,11 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 			river.PeriodicInterval(ExpirySweepInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return ExpirySweepArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "delegation.expire_sessions", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(AuditPurgeInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return AuditPurgeArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "delegation.purge_audit_logs", RunOnStart: true},
 		),
 	}
 }

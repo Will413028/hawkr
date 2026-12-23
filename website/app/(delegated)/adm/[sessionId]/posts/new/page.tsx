@@ -10,7 +10,8 @@ export const metadata = { title: "新增貼文 — 代行工作區" };
 export default function Page() {
 	return (
 		<DelegatedCapabilityGate
-			capability="posts.write"
+			area="posts"
+			level="write"
 			reason={text.gateCreateReason}
 			backSegment="posts"
 			backLabel={text.gateBack}

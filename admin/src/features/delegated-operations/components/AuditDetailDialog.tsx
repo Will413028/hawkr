@@ -193,9 +193,6 @@ export default function AuditDetailDialog({
 			</DetailRow>
 			<DetailRow label="紀錄時間">
 				<span>{formatClockTime(entry.createTime)}</span>
-				<span className="adm-audit-detail-sub">
-					確認時間 · {formatClockTime(entry.confirmTime)}
-				</span>
 				<span className="adm-audit-detail-sub">Audit Log ID · {entry.id}</span>
 			</DetailRow>
 		</Dialog>

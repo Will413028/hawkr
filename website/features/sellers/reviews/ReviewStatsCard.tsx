@@ -1,5 +1,5 @@
 import type { ReviewStats } from "@/lib/reviews/repo";
-import { StarsSvg } from "./ReviewList";
+import { StarsSvg } from "./StarsSvg";
 
 export type SellerReviewStats = ReviewStats;
 

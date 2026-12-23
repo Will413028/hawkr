@@ -217,7 +217,7 @@ func TestDelegatedUpdatePassesTheActorAndOmitsTheOwnerContacts(t *testing.T) {
 	if in := r.module.update; in.StoreID != delegatedStore || in.ExpectedVersion != 3 || in.UploaderID != 0 {
 		t.Fatalf("input = %+v", in)
 	}
-	if w := r.runner.writes[0]; w.Version == nil || *w.Version != 3 || w.ResourceID != "5" || w.PayloadHash == "" {
+	if w := r.runner.writes[0]; w.Version == nil || *w.Version != 3 || w.ResourceID != "5" {
 		t.Fatalf("audit = %+v", w)
 	}
 }

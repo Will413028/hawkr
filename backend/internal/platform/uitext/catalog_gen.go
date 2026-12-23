@@ -699,8 +699,6 @@ func (t Text) DelegationAuditAction(v string) (string, bool) {
 		return "查看貼文", true
 	case "ORDER_READ":
 		return "查看訂單", true
-	case "AUDIT_CORRECTION":
-		return "稽核補正（維運）", true
 	case "MEDIA_UPLOAD":
 		return "上傳檔案（被拒絕）", true
 	case "POST_DELETE":

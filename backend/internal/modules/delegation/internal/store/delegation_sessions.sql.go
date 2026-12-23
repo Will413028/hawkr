@@ -116,7 +116,7 @@ SET ended_at = CASE
         WHEN $1::text = 'STALE'
             THEN LEAST(expires_at, last_active_at + make_interval(secs => $2::int))
         WHEN $3::boolean
-            THEN LEAST(expires_at, date_trunc('second', $4::timestamptz))
+            THEN LEAST(expires_at, $4::timestamptz)
         ELSE $4::timestamptz
     END,
     end_reason = CASE
@@ -125,7 +125,7 @@ SET ended_at = CASE
         ELSE $5::text
     END,
     status = CASE WHEN $3::boolean THEN 'REVOKED' ELSE status END,
-    revoked_at = CASE WHEN $3::boolean THEN date_trunc('second', $4::timestamptz) ELSE revoked_at END,
+    revoked_at = CASE WHEN $3::boolean THEN $4::timestamptz ELSE revoked_at END,
     revoked_by_admin_id = CASE WHEN $3::boolean THEN $6::bigint ELSE revoked_by_admin_id END,
     revoke_reason = CASE WHEN $3::boolean THEN $7::text ELSE revoke_reason END,
     revision = revision + 1,
@@ -702,7 +702,7 @@ func (q *Queries) ListUnrevokedDelegationSessionIDsOfActor(ctx context.Context, 
 const markEndedDelegationRevoked = `-- name: MarkEndedDelegationRevoked :one
 UPDATE delegation.delegated_operation_sessions
 SET status = 'REVOKED',
-    revoked_at = date_trunc('second', $1::timestamptz),
+    revoked_at = $1::timestamptz,
     revoke_reason = $2::text,
     revoked_by_admin_id = $3::bigint,
     revision = revision + 1,
@@ -758,7 +758,7 @@ func (q *Queries) MarkEndedDelegationRevoked(ctx context.Context, arg MarkEndedD
 
 const touchDelegationSessionByID = `-- name: TouchDelegationSessionByID :exec
 UPDATE delegation.delegated_operation_sessions
-SET last_active_at = date_trunc('second', $1::timestamptz)
+SET last_active_at = $1::timestamptz
 WHERE id = $2
   AND status = 'ACTIVE' AND ended_at IS NULL
   AND $1::timestamptz < expires_at

@@ -19,6 +19,7 @@ const (
 	DelegationIdleTimeout = 900 * time.Second
 
 	DelegationAuditRetentionDays = 730
+	AuditPurgeBatch              = 500
 	delegationDefaultPageSize    = 20
 	delegationMaxPageSize        = 50
 )

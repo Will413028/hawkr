@@ -34,7 +34,7 @@ describe("delegatedTransport", () => {
 		expect(error).toBeInstanceOf(ConnectError);
 		expect((error as ConnectError).code).toBe(Code.Unauthenticated);
 		const [, init] = fetchSpy.mock.calls[0];
-		expect(new Headers(init?.headers).get("x-page-session-id")).toBe(
+		expect(new Headers(init?.headers).get("x-delegation-session")).toBe(
 			"0196a2b0-0000-7000-8000-000000000001",
 		);
 	});

@@ -28,14 +28,12 @@ type DelegationAdminOperationAuditLog struct {
 	FailureReason         *string
 	RequestID             string
 	CorrelationID         string
-	PayloadHash           *string
 	ChangedFields         []byte
 	ResourceVersionBefore *int64
 	ResourceVersionAfter  *int64
 	UserAgent             *string
 	RiskLevel             string
 	CreatedAt             time.Time
-	ConfirmedAt           time.Time
 }
 
 type DelegationAdminOperationAuditLogItem struct {
@@ -95,7 +93,7 @@ type DelegationDelegationAuthorizationAuditLog struct {
 
 type DelegationSellerDelegationAuthorization struct {
 	ID                  uuid.UUID
-	TargetStoreID       *int64
+	TargetStoreID       int64
 	Source              string
 	SourceReference     string
 	GrantedCapabilities []string

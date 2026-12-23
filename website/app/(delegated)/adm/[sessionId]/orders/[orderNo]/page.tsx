@@ -15,7 +15,8 @@ export default async function Page({
 	const { orderNo } = await params;
 	return (
 		<DelegatedCapabilityGate
-			capability="orders.read"
+			area="orders"
+			level="read"
 			reason={text.delegatedGateReason}
 		>
 			<OrderDetailClient orderNo={decodeURIComponent(orderNo)} />

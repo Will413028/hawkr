@@ -2,6 +2,7 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";
@@ -36,7 +37,11 @@ import {
 	POST_TAG_LIMIT,
 	type PostTaggingMode,
 } from "@/lib/posts/tags";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import {
+	useMediaUploadRepo,
+	usePostRepo,
+	useSellerDataScope,
+} from "@/lib/seller-data/scope";
 import { highlightHashtags } from "./highlightHashtags";
 import PostComposePreview from "./PostComposePreview";
 import PostReleaseFields, { type ReleaseChoice } from "./PostReleaseFields";
@@ -69,13 +74,15 @@ export default function PostComposeClient({
 } = {}) {
 	const router = useObservedRouter("seller_post_compose");
 	const scope = useSellerDataScope();
+	const postRepo = usePostRepo();
+	const mediaRepo = useMediaUploadRepo();
 	const errorDefaults = useDefaultErrorText();
 	const t = useTranslations("seller.postComposer");
 	const tPosts = useTranslations("seller.posts");
 	const tSchedule = useTranslations("seller.postSchedule");
-	const canWrite = scope.hasCapability("posts.write");
-	const canPublish = scope.hasCapability("posts.publish");
-	const canUpload = scope.hasCapability("media.upload");
+	const canWrite = scope.hasCapability(Capability.POSTS_WRITE);
+	const canPublish = scope.hasCapability(Capability.POSTS_PUBLISH);
+	const canUpload = scope.hasCapability(Capability.MEDIA_UPLOAD);
 	const canEnhance = scope.hasCapability("imageai.enhance");
 	const refreshSellerPosts = useRefreshSellerPosts();
 	const isEdit = edit != null;
@@ -116,9 +123,7 @@ export default function PostComposeClient({
 		React.useState(false);
 
 	const { data: seller } = useSellerSelf();
-	const postsHref = scope.workspaceBase
-		? `${scope.workspaceBase}/posts`
-		: "/seller-center/posts";
+	const postsHref = `${scope.workspaceBase}/posts`;
 	const myProducts = useMyProducts(ACTIVE_PRODUCTS, {
 		pageSize: PRODUCT_PICKER_SIZE,
 	});
@@ -277,7 +282,7 @@ export default function PostComposeClient({
 			let stagedToken: string | undefined;
 			if (imageFile) {
 				if (uploaded.current?.file !== imageFile) {
-					const asset = await scope.repos.media.uploadImageFile(imageFile);
+					const asset = await mediaRepo.uploadImageFile(imageFile);
 					uploaded.current = {
 						file: imageFile,
 						stagedToken: asset.stagedToken,
@@ -302,7 +307,7 @@ export default function PostComposeClient({
 			}
 			const { requestId } = attempt.current;
 			if (edit) {
-				await scope.repos.posts.updateSellerPost(
+				await postRepo.updateSellerPost(
 					edit.id,
 					{
 						...fields,
@@ -314,7 +319,7 @@ export default function PostComposeClient({
 					requestId,
 				);
 			} else {
-				await scope.repos.posts.createSellerPost(
+				await postRepo.createSellerPost(
 					{
 						...fields,
 						stagedToken,

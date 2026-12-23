@@ -62,7 +62,7 @@ func TestDelegatedRefundRefundsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 	if m.count != 1 || !proto.Equal(first.Msg, again.Msg) || len(f.delegated.replays) != 1 {
 		t.Fatalf("refunded %d times, replays %d, %v then %v", m.count, len(f.delegated.replays), first.Msg, again.Msg)
 	}
-	if w := f.delegated.writes; len(w) != 1 || w[0].ResourceID != "O1" || w[0].ResourceName != "O1" || w[0].PayloadHash == "" || w[0].RequestID.String() != refundRequestID {
+	if w := f.delegated.writes; len(w) != 1 || w[0].ResourceID != "O1" || w[0].ResourceName != "O1" || w[0].RequestID.String() != refundRequestID {
 		t.Fatalf("audit writes = %+v", w)
 	}
 }

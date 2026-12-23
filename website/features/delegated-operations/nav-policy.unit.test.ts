@@ -1,3 +1,4 @@
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { describe, expect, it } from "vitest";
 import {
 	SELLER_FOOTER_ITEMS,
@@ -48,7 +49,7 @@ describe("delegated nav policy", () => {
 	it("opens the orders entry only with the read capability", () => {
 		expect(isDelegatedHiddenHref("/seller-center/orders")).toBe(false);
 		expect(
-			delegatedAreaOperable("/seller-center/orders", ["orders.read"]),
+			delegatedAreaOperable("/seller-center/orders", [Capability.ORDERS_READ]),
 		).toBe(true);
 		expect(delegatedAreaOperable("/seller-center/orders", [])).toBe(false);
 	});

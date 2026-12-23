@@ -18,7 +18,7 @@ import {
 import { fetchMyPaymentAccount } from "@/lib/seller/payment-account";
 import { confirmPaymentReturn } from "@/lib/seller/payment-onboarding";
 import { isStoreMissing, type MyStore } from "@/lib/seller/store";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { useSellerDataScope, useStorefrontRepo } from "@/lib/seller-data/scope";
 import { useQueryIdentity } from "./useQueryIdentity";
 
 interface UseSellerSelfResult {
@@ -34,9 +34,10 @@ export function useSellerSelf(
 ): UseSellerSelfResult {
 	const { hasSeller, status } = useAuth();
 	const scope = useSellerDataScope();
+	const storefrontRepo = useStorefrontRepo();
 	const query = useQuery({
 		queryKey: scope.keys.storefront(),
-		queryFn: () => scope.repos.storefront.fetchMyStore(),
+		queryFn: () => storefrontRepo.fetchMyStore(),
 		enabled:
 			scope.canRead("storefront", hasSeller) && (options.enabled ?? true),
 		staleTime: 30_000,
@@ -44,10 +45,9 @@ export function useSellerSelf(
 	});
 	return {
 		data: query.data ?? null,
-		loading:
-			scope.mode === "delegated"
-				? query.isLoading
-				: accountQueryPending(status, query.isLoading),
+		loading: scope.hasCapability("account.profile")
+			? accountQueryPending(status, query.isLoading)
+			: query.isLoading,
 		error: query.error,
 		refresh: async () => {
 			await query.refetch();
@@ -89,7 +89,10 @@ function useMyKycQuery<T>(
 		queryKey: queryKeys.seller.kyc(identity),
 		queryFn: () => fetchMyKyc(),
 		select,
-		enabled: scope.mode === "seller" && hasSeller && (enabledOption ?? true),
+		enabled:
+			scope.hasCapability("account.profile") &&
+			hasSeller &&
+			(enabledOption ?? true),
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
 	});
@@ -131,7 +134,10 @@ export function useMyPaymentAccount(options?: {
 	const query = useQuery({
 		queryKey: queryKeys.seller.paymentAccount(identity),
 		queryFn: () => fetchMyPaymentAccount(),
-		enabled: scope.mode === "seller" && hasSeller && (options?.enabled ?? true),
+		enabled:
+			scope.hasCapability("account.profile") &&
+			hasSeller &&
+			(options?.enabled ?? true),
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
 	});
@@ -157,7 +163,9 @@ export function useMyOnboarding(options?: {
 	const scope = useSellerDataScope();
 	const identity = useQueryIdentity();
 	const enabled =
-		scope.mode === "seller" && hasSeller && (options?.enabled ?? true);
+		scope.hasCapability("account.profile") &&
+		hasSeller &&
+		(options?.enabled ?? true);
 	const query = useQuery({
 		queryKey: queryKeys.seller.onboarding(identity),
 		queryFn: () => fetchMyOnboarding(),

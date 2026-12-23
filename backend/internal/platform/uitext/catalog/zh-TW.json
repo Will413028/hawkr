@@ -566,11 +566,6 @@
       "message": "VIP",
       "description": "CustomerType 是店家對買家的分類。（值 CUSTOMER_TYPE_VIP）"
     },
-    "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION": {
-      "message": "稽核補正（維運）",
-      "description": "代行稽核紀錄的動作：稽核補正（維運）",
-      "descriptionOverride": "代行稽核紀錄的動作：稽核補正（維運）"
-    },
     "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD": {
       "message": "上傳檔案（被拒絕）",
       "description": "代行稽核紀錄的動作：上傳檔案（被拒絕）",

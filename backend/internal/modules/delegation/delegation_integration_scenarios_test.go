@@ -280,15 +280,7 @@ func TestPreflightDenials(t *testing.T) {
 	wantDenied(preflight(admin, store2), DenialActorBusy)
 	wantDenied(preflight(other, store2), DenialStoreBusy)
 
-	const store3, store4 = testStore + 2, testStore + 3
-	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.seller_delegation_authorizations
-		(id, target_store_id, source, source_reference, granted_capabilities, effective_from, approved_by_admin_id, approved_at)
-		VALUES ($1, NULL, 'PLATFORM_POLICY', 'POLICY-2026-1', '{POSTS_READ}', $2, $3, $2)`, uuid.NewV7(), f.now, admin); err != nil {
-		t.Fatal(err)
-	}
-	if p := preflight(other, store3); !p.Allowed || !slices.Equal(p.Capabilities, []Capability{model.CapabilityPostsRead}) {
-		t.Fatalf("全域列 = %+v", p)
-	}
+	const store4 = testStore + 3
 	f.grant(t, admin, store4)
 	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: store4, Reason: "合約到期"}); err != nil {
 		t.Fatal(err)
@@ -586,7 +578,7 @@ func operationInput(sessionID uuid.UUID, key string) model.OperationAuditInput {
 	return model.OperationAuditInput{
 		SessionID: sessionID, Capability: CapabilityProductsWrite, Action: AuditProductUpdate, ResourceType: ResourceProduct,
 		ResourceID: "2701445588392017", ResourceName: "梨山水蜜桃",
-		RequestID: "req-" + key, CorrelationID: "corr-" + key, PayloadHash: "hash-" + key,
+		RequestID: "req-" + key, CorrelationID: "corr-" + key,
 	}
 }
 
@@ -637,7 +629,7 @@ func TestRecordedOperationCarriesTheOutcomeAndSessionReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := f.auditRow(t, in.AuditID)
-	if l.Result != model.AuditSucceeded || l.ConfirmedAt.IsZero() || len(l.ChangedFields) != 1 ||
+	if l.Result != model.AuditSucceeded || len(l.ChangedFields) != 1 ||
 		l.ResourceID == nil || *l.ResourceID != "2701445588392017" || l.ResourceVersionAfter == nil || *l.ResourceVersionAfter != 13 {
 		t.Fatalf("稽核列 = %+v", l)
 	}
@@ -653,7 +645,7 @@ func TestPIIRevealAuditUsesSessionReason(t *testing.T) {
 	s := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityOrdersRead))
 	id := f.succeeded(t, model.OperationAuditInput{
 		SessionID: s.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
-		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii", PayloadHash: "hash-pii",
+		ResourceID: "O123456789", RequestID: "req-pii", CorrelationID: "corr-pii",
 	})
 	l := f.auditRow(t, id)
 	if l.ResourceID == nil || *l.ResourceID != "O123456789" || l.ResourceName != nil || l.RiskLevel != model.RiskHigh ||
@@ -695,7 +687,6 @@ func TestOperationAuditRequiresAUsableSessionAndAValidInput(t *testing.T) {
 		"不認得的動作": func(in *model.OperationAuditInput) { in.Action = "ORDER_REFUND_APPROVE" },
 		"資源種類":   func(in *model.OperationAuditInput) { in.ResourceType = "Product" },
 		"沒有能力":   func(in *model.OperationAuditInput) { in.Capability = "" },
-		"沒有內容雜湊": func(in *model.OperationAuditInput) { in.PayloadHash = "" },
 	}
 	for name, mut := range invalid {
 		in := operationInput(s.Session.ID, "ik-"+name)
@@ -706,7 +697,7 @@ func TestOperationAuditRequiresAUsableSessionAndAValidInput(t *testing.T) {
 		}
 	}
 	read := operationInput(s.Session.ID, "ik-read")
-	read.Action, read.Capability, read.PayloadHash = model.AuditProductRead, model.CapabilityProductsRead, ""
+	read.Action, read.Capability = model.AuditProductRead, model.CapabilityProductsRead
 	f.succeeded(t, read)
 
 	wantDenial(t, record(operationInput(uuid.NewV7(), "ik-x")), DenialSessionNotFound)
@@ -777,9 +768,9 @@ func TestAuditLogsAndSummary(t *testing.T) {
 		_, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
-			 created_at, confirmed_at, failure_reason)
+			 created_at, failure_reason)
 			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
-			        $7, $7, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
+			        $7, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err
 	}
@@ -999,7 +990,7 @@ func TestRevokingTheAuthorizationEndsRunningSessions(t *testing.T) {
 		t.Fatalf("連帶撤銷 = %+v", s)
 	}
 	if n := f.count(t, `SELECT count(*) FROM delegation.delegation_authorization_audit_logs
-		WHERE target_store_id = $1 AND action = 'REVOKE' AND date_trunc('second', created_at) = $2`, testStore, *s.RevokedAt); n != 1 {
+		WHERE target_store_id = $1 AND action = 'REVOKE' AND created_at = $2`, testStore, *s.RevokedAt); n != 1 {
 		t.Fatal("撤回的歷史與 session 的 revoked_at 要是同一個時刻")
 	}
 	if p, _ := f.m.DelegationAuthorizationOfStore(ctx, governor, testStore); p.ActiveSessions != 0 || !p.Exists || p.Authorization.Effective {

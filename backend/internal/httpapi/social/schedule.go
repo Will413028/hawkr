@@ -31,7 +31,6 @@ func (h *App) CancelPostSchedule(ctx context.Context, req *connect.Request[pb.Ca
 		procedure: socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure, request: req.Msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceID: id.String(), Version: &version,
-			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostScheduleCancel, id, version),
 		},
 	}, func() *pb.CancelPostScheduleResponse { return &pb.CancelPostScheduleResponse{} },
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {

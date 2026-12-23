@@ -1,6 +1,7 @@
 "use client";
 
 import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
@@ -11,7 +12,7 @@ import { SummaryStatCard } from "@/features/seller-center/components/SummaryStat
 import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
-import { delegatedPostRepo } from "@/lib/seller-data/delegated-repos";
+import { usePostRepo } from "@/lib/seller-data/scope";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 import {
 	canRenderDelegatedWorkspace,
@@ -38,8 +39,8 @@ export default function DelegatedDashboardPage() {
 		optionalText(ut, catalogProductStatus(status)) ?? "";
 	const storeId = summary?.target.storeId ?? "";
 	const ready = canRenderDelegatedWorkspace(state) && Boolean(summary);
-	const canReadProducts = ready && hasCapability("products.read");
-	const canReadPosts = ready && hasCapability("posts.read");
+	const canReadProducts = ready && hasCapability(Capability.PRODUCTS_READ);
+	const canReadPosts = ready && hasCapability(Capability.POSTS_READ);
 	const base = `/adm/${encodeURIComponent(sessionId)}`;
 
 	const productsAll = useMyProductCount(undefined, {
@@ -158,17 +159,11 @@ function useDelegatedPostTotal(enabled: boolean): number | null {
 	const identity = summary
 		? delegatedIdentityOf(summary)
 		: DELEGATED_PENDING_IDENTITY;
-	const repo = React.useMemo(
-		() => (storeId ? delegatedPostRepo() : null),
-		[storeId],
-	);
+	const repo = usePostRepo();
 	const query = useQuery({
 		queryKey: queryKeys.delegated.posts(identity, { kind: "total" }),
-		queryFn: () => {
-			if (!repo) throw new Error("代行貼文資料層尚未就緒（缺少目標店家）");
-			return repo.fetchPostCounts().then((counts) => counts.all);
-		},
-		enabled: enabled && repo !== null,
+		queryFn: () => repo.fetchPostCounts().then((counts) => counts.all),
+		enabled: enabled && storeId !== "",
 	});
 	return enabled ? (query.data ?? null) : null;
 }

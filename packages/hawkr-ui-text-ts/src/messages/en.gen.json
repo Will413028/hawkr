@@ -227,7 +227,6 @@
   },
   "delegation": {
     "AuditAction": {
-      "AUDIT_ACTION_AUDIT_CORRECTION": "稽核補正（維運）",
       "AUDIT_ACTION_MEDIA_UPLOAD": "上傳檔案（被拒絕）",
       "AUDIT_ACTION_ORDER_CANCEL": "取消訂單",
       "AUDIT_ACTION_ORDER_PII_REVEAL": "查看訂單完整收件資訊",

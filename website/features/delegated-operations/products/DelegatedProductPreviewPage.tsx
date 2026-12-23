@@ -1,6 +1,7 @@
 "use client";
 
 import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
@@ -17,7 +18,11 @@ import { queryKeys } from "@/lib/query/keys";
 import { type MyStore, storeImageUrls } from "@/lib/seller/store";
 import { townLocation } from "@/lib/seller/store-form";
 import { sellerProductPreviewView } from "@/lib/seller/storefront-preview";
-import { useProductRepo, useSellerDataScope } from "@/lib/seller-data/scope";
+import {
+	useProductRepo,
+	useSellerDataScope,
+	useStorefrontRepo,
+} from "@/lib/seller-data/scope";
 import DelegatedAreaUnauthorized from "../components/DelegatedAreaUnauthorized";
 import {
 	classifyDelegatedLoadFailure,
@@ -32,13 +37,12 @@ export default function DelegatedProductPreviewPage({
 	productId: string;
 }) {
 	const scope = useSellerDataScope();
+	const storefrontRepo = useStorefrontRepo();
 	const { summary, hasCapability, sessionId } = useDelegatedSession();
 	const storeId = scope.ownerStoreId ?? summary?.target.storeId ?? "";
-	const canRead = hasCapability("products.read");
+	const canRead = hasCapability(Capability.PRODUCTS_READ);
 	const productsHref = `/adm/${encodeURIComponent(sessionId)}/products`;
-	const editHref = productRoutes(
-		`/adm/${encodeURIComponent(sessionId)}`,
-	).editHref(productId);
+	const editHref = productRoutes(scope).editHref(productId);
 	const repo = useProductRepo();
 	const ut = useUiText();
 	const categories = useQuery({
@@ -70,18 +74,18 @@ export default function DelegatedProductPreviewPage({
 	}, [load]);
 
 	React.useEffect(() => {
-		if (!storeId || !hasCapability("storefront.read")) return;
+		if (!storeId || !hasCapability(Capability.STOREFRONT_READ)) return;
 		let cancelled = false;
 		void (async () => {
 			try {
-				const self = await scope.repos.storefront.fetchMyStore();
+				const self = await storefrontRepo.fetchMyStore();
 				if (!cancelled) setStorefront(self);
 			} catch {}
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [hasCapability, scope.repos.storefront, storeId]);
+	}, [hasCapability, storefrontRepo, storeId]);
 
 	if (!canRead) {
 		return (

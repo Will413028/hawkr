@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, expect, it } from "vitest";
@@ -11,7 +12,11 @@ afterEach(cleanup);
 it("shows the count and lists the capabilities by area on demand", async () => {
 	render(
 		React.createElement(SessionCapabilities, {
-			capabilities: ["orders.read", "orders.fulfill", "media.upload"],
+			capabilities: [
+				Capability.ORDERS_READ,
+				Capability.ORDERS_FULFILL,
+				Capability.MEDIA_UPLOAD,
+			],
 		}),
 		{ wrapper: IntlTestWrapper },
 	);

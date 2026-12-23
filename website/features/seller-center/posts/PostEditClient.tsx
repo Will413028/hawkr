@@ -8,7 +8,7 @@ import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { ApiClientError } from "@/lib/api/client";
 import type { MyPostDetail } from "@/lib/api/openapi-types";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { usePostRepo, useSellerDataScope } from "@/lib/seller-data/scope";
 import PostComposeClient from "./PostComposeClient";
 
 function isNotFound(error: unknown): boolean {
@@ -22,7 +22,7 @@ function isNotFound(error: unknown): boolean {
 export default function PostEditClient({ id }: { id: string }) {
 	const t = useTranslations("seller.postComposer");
 	const scope = useSellerDataScope();
-	const posts = scope.repos.posts;
+	const posts = usePostRepo();
 	const [detail, setDetail] = React.useState<MyPostDetail | null>(null);
 	const [loading, setLoading] = React.useState(true);
 	const [failure, setFailure] = React.useState<
@@ -62,11 +62,7 @@ export default function PostEditClient({ id }: { id: string }) {
 		return (
 			<div className="post-compose">
 				<BackLink
-					fallbackHref={
-						scope.workspaceBase
-							? `${scope.workspaceBase}/posts`
-							: "/seller-center/posts"
-					}
+					fallbackHref={`${scope.workspaceBase}/posts`}
 					className="post-compose__back"
 				>
 					<AppIcon name="arrow-left" size={16} />

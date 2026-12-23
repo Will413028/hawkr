@@ -15,6 +15,7 @@ export type { DelegatedIdentity };
 function delegatedPrefix(id: DelegatedIdentity) {
 	return [
 		"delegated",
+		id.sessionId,
 		id.adminId,
 		id.storeId,
 		id.issuedAt,

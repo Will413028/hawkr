@@ -169,26 +169,25 @@ message AuditLog {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   string session_id = 2;
   google.protobuf.Timestamp create_time = 3;
-  google.protobuf.Timestamp confirm_time = 4;
-  Actor actor = 5;
-  Target target = 6;
-  hawkr.delegation.v1alpha1.AuditAction action = 7;
-  hawkr.delegation.v1alpha1.RiskLevel risk_level = 8;
-  hawkr.delegation.v1alpha1.Capability capability = 9;
-  hawkr.delegation.v1alpha1.AuditResourceType resource_type = 10;
-  string resource_id = 11;
-  string resource_name = 12;
-  hawkr.delegation.v1alpha1.DelegationReason reason = 13;
-  string case_reference = 14;
-  hawkr.delegation.v1alpha1.AuditResult result = 15;
-  string failure_reason = 16;
-  optional int64 resource_version_before = 17;
-  optional int64 resource_version_after = 18;
-  repeated ChangedField changed_fields = 19;
-  string correlation_id = 20;
-  string request_id = 21;
-  AuditOrigin origin = 22;
-  string user_agent = 23;
+  Actor actor = 4;
+  Target target = 5;
+  hawkr.delegation.v1alpha1.AuditAction action = 6;
+  hawkr.delegation.v1alpha1.RiskLevel risk_level = 7;
+  hawkr.delegation.v1alpha1.Capability capability = 8;
+  hawkr.delegation.v1alpha1.AuditResourceType resource_type = 9;
+  string resource_id = 10;
+  string resource_name = 11;
+  hawkr.delegation.v1alpha1.DelegationReason reason = 12;
+  string case_reference = 13;
+  hawkr.delegation.v1alpha1.AuditResult result = 14;
+  string failure_reason = 15;
+  optional int64 resource_version_before = 16;
+  optional int64 resource_version_after = 17;
+  repeated ChangedField changed_fields = 18;
+  string correlation_id = 19;
+  string request_id = 20;
+  AuditOrigin origin = 21;
+  string user_agent = 22;
 }
 
 message CapabilityDescriptor {

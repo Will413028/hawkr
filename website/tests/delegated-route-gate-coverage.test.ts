@@ -13,7 +13,7 @@ function source(path: string): string {
 }
 
 type Coverage =
-	| { kind: "page"; capability: string; client: string }
+	| { kind: "page"; area: string; level: string; client: string }
 	| { kind: "component"; capability: string; files: string[] }
 	| { kind: "postHoc"; capability: string; file: string; marker: string }
 	| { kind: "exempt"; why: string; proof: [string, RegExp][] };
@@ -36,11 +36,11 @@ const COVERAGE: Record<string, Coverage> = {
 		proof: [
 			[
 				"features/delegated-operations/dashboard/DelegatedDashboardPage.tsx",
-				/hasCapability\("products\.read"\)/u,
+				/hasCapability\(Capability\.PRODUCTS_READ\)/u,
 			],
 			[
 				"features/delegated-operations/dashboard/DelegatedDashboardPage.tsx",
-				/hasCapability\("posts\.read"\)/u,
+				/hasCapability\(Capability\.POSTS_READ\)/u,
 			],
 			[
 				"features/delegated-operations/dashboard/DelegatedDashboardPage.tsx",
@@ -51,44 +51,51 @@ const COVERAGE: Record<string, Coverage> = {
 
 	orders: {
 		kind: "page",
-		capability: "orders.read",
+		area: "orders",
+		level: "read",
 		client: "SellerOrdersPage",
 	},
 	"orders/[orderNo]": {
 		kind: "page",
-		capability: "orders.read",
+		area: "orders",
+		level: "read",
 		client: "OrderDetailClient",
 	},
 
 	posts: {
 		kind: "page",
-		capability: "posts.read",
+		area: "posts",
+		level: "read",
 		client: "SellerPostsClient",
 	},
 	"posts/new": {
 		kind: "page",
-		capability: "posts.write",
+		area: "posts",
+		level: "write",
 		client: "PostComposeClient",
 	},
 	"posts/[postId]/edit": {
 		kind: "page",
-		capability: "posts.write",
+		area: "posts",
+		level: "write",
 		client: "PostEditClient",
 	},
 
 	products: {
 		kind: "page",
-		capability: "products.read",
+		area: "products",
+		level: "read",
 		client: "ProductsPage",
 	},
 	"products/new": {
 		kind: "page",
-		capability: "products.write",
+		area: "products",
+		level: "write",
 		client: "ProductEditorPage",
 	},
 	"products/[productId]/preview": {
 		kind: "component",
-		capability: "products.read",
+		capability: "PRODUCTS_READ",
 		files: [
 			"features/delegated-operations/products/DelegatedProductPreviewPage.tsx",
 		],
@@ -96,13 +103,15 @@ const COVERAGE: Record<string, Coverage> = {
 
 	"products/[productId]/edit": {
 		kind: "page",
-		capability: "products.read",
+		area: "products",
+		level: "read",
 		client: "ProductEditorPage",
 	},
 
 	storefront: {
 		kind: "page",
-		capability: "storefront.read",
+		area: "storefront",
+		level: "read",
 		client: "SellerProfileClient",
 	},
 };
@@ -148,7 +157,11 @@ test("路由層閘門：capability 對得上，且真的包住賣家中心元件
 	for (const [route, spec] of faces) {
 		const file = source(`${WORKSPACE}/${route}/page.tsx`);
 		assert.match(file, /<DelegatedCapabilityGate\b/u, route);
-		assert.match(file, new RegExp(`capability="${spec.capability}"`), route);
+		assert.match(
+			file,
+			new RegExp(`area="${spec.area}"\\s+level="${spec.level}"`),
+			route,
+		);
 		assert.ok(
 			file.indexOf("<DelegatedCapabilityGate") <
 				file.indexOf(`<${spec.client} `),
@@ -173,7 +186,7 @@ test("元件層閘門：路由確實接到那支元件，而元件在發請求�
 		const bundle = spec.files.map(source).join("\n");
 		assert.match(
 			bundle,
-			new RegExp(`hasCapability\\("${spec.capability.replace(".", "\\.")}"\\)`),
+			new RegExp(`hasCapability\\(Capability\\.${spec.capability}\\)`),
 			`${route}：找不到 ${spec.capability} 的判斷 ⇒ 這一面沒有人在擋`,
 		);
 		assert.match(

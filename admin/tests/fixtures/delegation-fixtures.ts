@@ -47,7 +47,6 @@ export function auditLog(init: MessageInitShape<typeof AuditLogSchema> = {}) {
 		id: "7494008268352651264",
 		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		createTime: at(1),
-		confirmTime: at(1),
 		actor: { adminId: "2661027599", displayName: "alexischen" },
 		target: {
 			storeId: "2685914682",

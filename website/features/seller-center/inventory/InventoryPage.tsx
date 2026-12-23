@@ -4,6 +4,7 @@ import type {
 	ProductStatus,
 	SellerProductSummary,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -64,11 +65,8 @@ export default function InventoryPage() {
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();
 	const scope = useSellerDataScope();
-	const routes = React.useMemo(
-		() => productRoutes(scope.workspaceBase),
-		[scope.workspaceBase],
-	);
-	const canWrite = scope.hasCapability("products.write");
+	const routes = React.useMemo(() => productRoutes(scope), [scope]);
+	const canWrite = scope.hasCapability(Capability.PRODUCTS_WRITE);
 	const invalidateSellerProducts = useInvalidateSellerProducts();
 	const filter = useSellerInventoryUiStore((state) => state.filter);
 	const setFilter = useSellerInventoryUiStore((state) => state.setFilter);

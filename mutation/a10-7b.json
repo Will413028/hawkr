@@ -58,8 +58,8 @@
       "id": "list-delete-without-capability",
       "stack": "website",
       "file": "website/features/seller-center/posts/SellerPostsClient.tsx",
-      "old": "const canDelete = scope.hasCapability(\"posts.delete\");",
-      "new": "const canDelete = scope.hasCapability(\"posts.write\");",
+      "old": "const canDelete = scope.hasCapability(Capability.POSTS_DELETE);",
+      "new": "const canDelete = scope.hasCapability(Capability.POSTS_WRITE);",
       "test": "features/seller-center/posts/SellerPostsClient.actions.unit.test.ts hides the buttons posts.delete guards",
       "why": "沒有 posts.delete 仍看得到刪除"
     },

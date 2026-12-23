@@ -76,7 +76,7 @@
    "id": "write-capability-ignored",
    "stack": "website",
    "file": "website/features/product-editor/useProductEditor.ts",
-   "old": "const canWrite = scope.hasCapability(\"products.write\");",
+   "old": "const canWrite = scope.hasCapability(Capability.PRODUCTS_WRITE);",
    "new": "const canWrite = true;",
    "test": "features/product-editor/ProductEditorPage.unit.test.ts hides every write action",
    "why": "沒有編輯能力仍可寫"
@@ -112,8 +112,8 @@
    "id": "owner-gets-preview-link",
    "stack": "website",
    "file": "website/features/seller-center/products/productRoutes.ts",
-   "old": "workspaceBase === null\n\t\t\t\t? null\n\t\t\t\t: (productId)",
-   "new": "false\n\t\t\t\t? null\n\t\t\t\t: (productId)",
+   "old": "!hasCapability(\"products.public_link\")",
+   "new": "true",
    "test": "features/seller-center/products/productRoutes.unit.test.ts links the owner",
    "why": "店主列表出現不存在的逐商品預覽連結"
   },

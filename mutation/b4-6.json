@@ -436,8 +436,8 @@
       "id": "b4-6b2a3-delegated-write-skips-audit",
       "stack": "go",
       "file": "backend/internal/httpapi/delegation/operation.go",
-      "old": "\t\tres, err := runner.DelegatedWrite(ctx, c, w.Audit, func(",
-      "new": "\t\tres, err := func(ctx context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, f func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {\n\t\t\treturn moddelegation.DelegatedWriteResult{}, f(ctx, seller.Store{StoreID: c.Session.Target.StoreID}, nil)\n\t\t}(ctx, c, w.Audit, func(",
+      "old": "\t\terr := runner.DelegatedWrite(ctx, c, w.Audit, func(",
+      "new": "\t\terr := func(ctx context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, f func(context.Context, seller.Store, *delegatedactor.Actor) error) error {\n\t\t\treturn f(ctx, seller.Store{StoreID: c.Session.Target.StoreID}, nil)\n\t\t}(ctx, c, w.Audit, func(",
       "test": "internal/httpapi/catalog ^TestEveryDelegatedWriteGoesThroughTheAuditedComponent$",
       "why": "代行寫入略過 DelegatedWrite：不稽核、不防重送"
     },

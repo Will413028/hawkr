@@ -62,7 +62,7 @@ function request(
 	headers.set("origin", over.origin ?? ORIGIN);
 	headers.set("content-type", over.contentType ?? "application/json");
 	if (over.sessionId !== null) {
-		headers.set("x-page-session-id", over.sessionId ?? SESSION_ID);
+		headers.set("x-delegation-session", over.sessionId ?? SESSION_ID);
 	}
 	if (over.host) headers.set("host", over.host);
 	return new Request(
@@ -228,12 +228,11 @@ test.each(["https://evil.example", "http://localhost:3000.evil.example"])(
 	},
 );
 
-test("Connect 轉送：只放行白名單 service 與它的方法", async () => {
+test("Connect 轉送：名單外的 service 與不存在的方法回 404 且不打上游", async () => {
 	const handler = await post();
 	const stub = stubFetch();
 	try {
 		for (const [service, method] of [
-			["hawkr.social.v1alpha1.SocialAppService", "ListStoreComments"],
 			[SERVICE, "NoSuchMethod"],
 			["hawkr.admin.seller.v1alpha1.AdminSellerGovernanceService", "X"],
 		]) {
@@ -247,95 +246,58 @@ test("Connect 轉送：只放行白名單 service 與它的方法", async () => 
 });
 
 test.each([
-	[
-		"hawkr.social.v1alpha1.SocialAppService",
-		[
-			"CancelPostSchedule",
-			"CreatePost",
-			"DeletePost",
-			"GetMyPost",
-			"GetStoreSocialSummary",
-			"ListMyPosts",
-			"PublishPost",
-			"SchedulePost",
-			"UnpublishPost",
-			"UpdatePost",
-		],
-		["ListStoreComments", "CreateComment", "ListMySanctions"],
-	],
-	[
-		"hawkr.media.v1alpha1.MediaAppService",
-		["BeginUpload", "CompleteUpload", "GetUpload"],
-		["BeginSecureUpload", "NoSuchMethod"],
-	],
-	[
-		"hawkr.ordering.v1alpha1.OrderingAppService",
-		[
-			"GetSellerOrder",
-			"GetSellerOrderStatusCounts",
-			"ListSellerOrders",
-			"RevealRecipientContact",
-			"ShipOrder",
-			"CancelSellerOrder",
-			"RefundSellerOrder",
-		],
-		[
-			"ConfirmCheckout",
-			"ConfirmReceipt",
-			"GetOrder",
-			"ListOrders",
-			"ListAfterSales",
-			"GetAfterSale",
-			"ListSellerAfterSales",
-			"GetSellerAfterSale",
-			"ApproveReturnRequest",
-			"RejectReturnRequest",
-			"RefundReturnWithoutShipping",
-			"ConfirmReturnReceipt",
-			"ExtendReturnConfirmation",
-			"ApproveNotReceivedReport",
-			"RejectNotReceivedReport",
-		],
-	],
+	["hawkr.social.v1alpha1.SocialAppService", "ListStoreComments"],
+	["hawkr.media.v1alpha1.MediaAppService", "BeginSecureUpload"],
+	["hawkr.ordering.v1alpha1.OrderingAppService", "ConfirmCheckout"],
+	["hawkr.seller.v1alpha1.SellerAppService", "CloseMyStore"],
 ])(
-	"Connect 轉送：%s 只放行代行可用的方法",
-	async (service, allowed, denied) => {
+	"Connect 轉送：資源 service 只比對 service，%s/%s 交給單體判斷",
+	async (service, method) => {
 		const handler = await post();
-		const stub = stubFetch();
+		const stub = stubFetch(
+			() =>
+				new Response('{"code":"permission_denied"}', {
+					status: 403,
+					headers: { "content-type": "application/json" },
+				}),
+		);
 		try {
-			for (const method of denied) {
-				const res = await handler(request(), ctx(service, method));
-				expect(res.status).toBe(404);
-			}
-			expect(stub.calls.length).toBe(0);
-			for (const method of allowed) {
-				const res = await handler(request(), ctx(service, method));
-				expect(res.status).toBe(200);
-			}
-			expect(stub.calls.length).toBe(allowed.length);
+			const res = await handler(request(), ctx(service, method));
+			expect(res.status).toBe(403);
+			expect(stub.calls.length).toBe(1);
+			expect(stub.calls[0].url.endsWith(`/${service}/${method}`)).toBe(true);
 		} finally {
 			stub.restore();
 		}
 	},
 );
 
-test("Connect 轉送：SellerAppService 只放行 GetMyStore 與 UpdateMyStore", async () => {
+test("Connect 轉送：瀏覽器夾帶的其他標頭一個都不轉發", async () => {
 	const handler = await post();
 	const stub = stubFetch();
-	const service = "hawkr.seller.v1alpha1.SellerAppService";
 	try {
-		for (const method of ["SubmitKYC", "CloseMyStore"]) {
-			const res = await handler(request(), ctx(service, method));
-			expect(res.status).toBe(404);
-		}
-		expect(stub.calls.length).toBe(0);
-		const ok = await handler(request(), ctx(service, "GetMyStore"));
-		expect(ok.status).toBe(200);
-		expect(stub.calls.length).toBe(1);
-		expect(stub.calls[0].url.endsWith(`/${service}/GetMyStore`)).toBe(true);
-		const saved = await handler(request(), ctx(service, "UpdateMyStore"));
-		expect(saved.status).toBe(200);
-		expect(stub.calls[1]?.url.endsWith(`/${service}/UpdateMyStore`)).toBe(true);
+		const res = await handler(
+			request({
+				headers: {
+					"x-account-id": "1",
+					"x-admin-actor-id": "2",
+					"x-delegated-store-id": "3",
+					"x-hk-operation-session": "4",
+					"x-hk-origin-auth": "5",
+					"x-delegation-audit-id": "6",
+					"x-page-session-id": "7",
+				},
+			}),
+			ctx(),
+		);
+		expect(res.status).toBe(200);
+		const sent = [...new Headers(stub.calls[0].init.headers).keys()].sort();
+		expect(sent).toEqual([
+			"authorization",
+			"connect-timeout-ms",
+			"content-type",
+			"x-delegation-session",
+		]);
 	} finally {
 		stub.restore();
 	}
@@ -347,26 +309,6 @@ test("Connect 轉送：拒絕非 JSON／proto 的內容型別", async () => {
 	try {
 		const res = await handler(request({ contentType: "text/plain" }), ctx());
 		expect(res.status).toBe(415);
-		expect(stub.calls.length).toBe(0);
-	} finally {
-		stub.restore();
-	}
-});
-
-test.each([
-	"X-Delegation-Session",
-	"X-HK-Operation-Session",
-	"X-HK-Origin-Auth",
-])("Connect 轉送：瀏覽器自帶的保留標頭 %s 被拒", async (header) => {
-	const handler = await post();
-	const stub = stubFetch();
-	try {
-		const res = await handler(
-			request({ headers: { [header]: "spoofed" } }),
-			ctx(),
-		);
-		expect(res.status).toBeGreaterThanOrEqual(400);
-		expect(res.status).toBeLessThan(500);
 		expect(stub.calls.length).toBe(0);
 	} finally {
 		stub.restore();

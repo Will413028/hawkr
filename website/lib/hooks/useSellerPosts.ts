@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { storeIdOf } from "@/lib/seller/store";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { usePostRepo, useSellerDataScope } from "@/lib/seller-data/scope";
 import { useQueryIdentity } from "./useQueryIdentity";
 import { useSellerSelf } from "./useSellerSelf";
 
@@ -16,11 +16,12 @@ export function useSellerPosts(options?: {
 }): UseSellerPostsResult {
 	const identity = useQueryIdentity();
 	const scope = useSellerDataScope();
+	const postRepo = usePostRepo();
 	const { data: seller, loading: sellerLoading } = useSellerSelf();
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
 	const query = useQuery({
 		queryKey: scope.keys.posts(sellerId ?? "none", { kind: "count" }),
-		queryFn: async () => (await scope.repos.posts.fetchPostCounts()).all,
+		queryFn: async () => (await postRepo.fetchPostCounts()).all,
 		enabled:
 			scope.canRead("posts", identity.activeRole === "seller") &&
 			Boolean(sellerId) &&

@@ -49,8 +49,8 @@
       "id": "a10-9a-delegate-confirmation-amount-dropped",
       "stack": "website",
       "file": "website/features/seller-center/orders/CancelSellerOrderDialog.tsx",
-      "old": "{delegated && refunded ? (",
-      "new": "{delegated && !refunded ? (",
+      "old": "{actingNotice && refunded ? (",
+      "new": "{actingNotice && !refunded ? (",
       "test": "features/delegated-operations/delegated-orders.unit.test.ts confirms a delegated cancellation with the refund amount",
       "why": "代行確認視窗沒有退款金額"
     }

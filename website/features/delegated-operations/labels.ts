@@ -22,9 +22,9 @@ export interface DelegatedCapabilityGroup {
 
 const text = uiTextFor(defaultLocale);
 
-function capabilityLabel(code: DelegatedCapability): string | undefined {
-	const name = code.replace(".", "_").toUpperCase() as keyof typeof Capability;
-	return optionalText(text, delegationCapability(Capability[name]));
+function capabilityArea(capability: DelegatedCapability): string {
+	const name = Capability[capability];
+	return name.slice(0, name.lastIndexOf("_")).toLowerCase();
 }
 
 export function delegatedCapabilityGroups(
@@ -33,8 +33,8 @@ export function delegatedCapabilityGroups(
 	return CAPABILITY_AREAS.map((area) => ({
 		area,
 		labels: capabilities
-			.filter((capability) => capability.startsWith(`${area}.`))
-			.map(capabilityLabel)
+			.filter((capability) => capabilityArea(capability) === area)
+			.map((capability) => optionalText(text, delegationCapability(capability)))
 			.filter((label) => label !== undefined),
 	})).filter((group) => group.labels.length > 0);
 }
@@ -77,13 +77,6 @@ export function delegatedSessionStateCopy(state: DelegatedSessionState): {
 				title: "工作階段結束結果尚未確認",
 				description:
 					"為避免在狀態不明時繼續操作，已停止所有代行寫入。請重試結束，或返回 ADM。",
-			};
-		case "target_mismatch":
-			return {
-				label: "目標不相符",
-				title: "工作階段與目前店家不相符",
-				description:
-					"為避免操作錯誤店家，已停止所有代行操作。請返回 ADM 重新選擇目標。",
 			};
 		case "signed_out":
 			return {

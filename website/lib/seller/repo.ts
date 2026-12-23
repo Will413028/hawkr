@@ -69,25 +69,16 @@ export interface StorefrontWriteResult {
 	store?: Store;
 }
 
-export interface DelegatedMutationMeta {
-	expectedVersion?: string;
-}
-
 export interface SellerStorefrontRepo {
 	fetchMyStore(): Promise<GetMyStoreResponse>;
-	updateMyStore(
-		update: StoreUpdate,
-		meta?: DelegatedMutationMeta,
-	): Promise<StorefrontWriteResult>;
+	updateMyStore(update: StoreUpdate): Promise<StorefrontWriteResult>;
 	updateStoreLogo(
 		etag: string,
 		stagedToken: string,
-		meta?: DelegatedMutationMeta,
 	): Promise<StorefrontWriteResult>;
 	updateStoreCover(
 		etag: string,
 		stagedToken: string,
-		meta?: DelegatedMutationMeta,
 	): Promise<StorefrontWriteResult>;
 }
 
@@ -142,15 +133,13 @@ export function createSellerStorefrontRepo(
 	return repo;
 }
 
-export const sellerStorefrontRepo = createSellerStorefrontRepo();
+const sellerStorefrontRepo = createSellerStorefrontRepo();
 
 export const fetchMyStore: SellerStorefrontRepo["fetchMyStore"] = () =>
 	sellerStorefrontRepo.fetchMyStore();
 
-export const updateMyStore: SellerStorefrontRepo["updateMyStore"] = (
-	update,
-	meta,
-) => sellerStorefrontRepo.updateMyStore(update, meta);
+export const updateMyStore: SellerStorefrontRepo["updateMyStore"] = (update) =>
+	sellerStorefrontRepo.updateMyStore(update);
 
 export async function completeOnboarding(etag: string): Promise<Store> {
 	const res = await sellerAppClient().completeMyStoreOnboarding({ etag });
@@ -484,10 +473,3 @@ export function createSellerPostRepo(
 		},
 	};
 }
-
-export const sellerPostRepo = createSellerPostRepo();
-
-export const fetchSellerPosts: SellerPostRepo["fetchSellerPosts"] = (
-	sellerId,
-	params,
-) => sellerPostRepo.fetchSellerPosts(sellerId, params);

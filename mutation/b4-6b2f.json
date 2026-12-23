@@ -139,8 +139,8 @@
    "id": "admin-operation-count-includes-reads",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",
-   "old": "WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\\_READ')",
-   "new": "WHERE result = 'SUCCEEDED')",
+   "old": "SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action <> ALL($1::text[])) AS succeeded_count,",
+   "new": "SELECT count(*) FILTER (WHERE result = 'SUCCEEDED') AS succeeded_count,",
    "test": "internal/modules/delegation ^TestAdminOperationCountAndDefaultListExcludeSucceededReads$",
    "why": "the admin operation count grows with every read"
   },
@@ -148,8 +148,8 @@
    "id": "admin-default-list-includes-succeeded-reads",
    "stack": "go-integration",
    "file": "backend/internal/modules/delegation/internal/store/delegation_audit_logs.sql.go",
-   "old": "  AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action LIKE '%\\_READ'))\n",
-   "new": "",
+   "old": "  AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action = ANY($5::text[])))\n",
+   "new": "  AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action = ANY($5::text[]) AND false))\n",
    "test": "internal/modules/delegation ^TestAdminOperationCountAndDefaultListExcludeSucceededReads$",
    "why": "the admin audit list is flooded by successful reads by default"
   },

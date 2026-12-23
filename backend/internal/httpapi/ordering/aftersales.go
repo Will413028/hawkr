@@ -602,15 +602,11 @@ func (h *App) refundDelegated(ctx context.Context, c moddelegation.DelegatedCall
 			Procedure: orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure, Request: msg, New: newRefundSellerOrderResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: in.OrderNo, ResourceName: in.OrderNo,
-				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditOrderRefund, in.OrderNo, in.Currency, in.Amount, in.Reason),
 			},
 		},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (*pb.RefundSellerOrderResponse, error) {
 			in.StoreID, in.Actor = st.StoreID, actor
 			return h.refundSeller(ctx, in)
-		},
-		func(_ context.Context, res *pb.RefundSellerOrderResponse, _ moddelegation.DelegatedWriteResult) (*pb.RefundSellerOrderResponse, error) {
-			return res, nil
 		})
 	if err != nil {
 		return nil, err

@@ -1,22 +1,24 @@
 // @vitest-environment jsdom
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ capabilities: [] as string[] }));
+const mocks = vi.hoisted(() => ({ capabilities: [] as number[] }));
 
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => ({
-		hasCapability: (capability: string) =>
+		hasCapability: (capability: Capability) =>
 			mocks.capabilities.includes(capability),
-		repos: {},
 	}),
+	useStorefrontRepo: () => ({}),
+	useMediaUploadRepo: () => ({}),
 }));
 
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { SellerProfileBranding } from "./SellerProfileBranding";
 
-function mount(capabilities: string[]) {
+function mount(capabilities: Capability[]) {
 	mocks.capabilities = capabilities;
 	return render(
 		React.createElement(SellerProfileBranding, {
@@ -40,11 +42,14 @@ afterEach(() => cleanup());
 
 describe("SellerProfileBranding upload buttons", () => {
 	it("offers uploads when the store may be edited and files may be uploaded", () => {
-		const { container } = mount(["storefront.write", "media.upload"]);
+		const { container } = mount([
+			Capability.STOREFRONT_WRITE,
+			Capability.MEDIA_UPLOAD,
+		]);
 		expect(container.querySelector('input[type="file"]')).not.toBeNull();
 	});
 
-	it.each([[["storefront.write"]], [["media.upload"]]])(
+	it.each([[[Capability.STOREFRONT_WRITE]], [[Capability.MEDIA_UPLOAD]]])(
 		"offers none with only %s",
 		(capabilities) => {
 			const { container } = mount(capabilities);

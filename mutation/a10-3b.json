@@ -13,8 +13,8 @@
       "id": "forwarder-allows-revoking-sessions",
       "stack": "website",
       "file": "website/app/(delegated)/adm/api/_forward.ts",
-      "old": "new Set([\"GetSession\", \"EndSession\", \"GetSessionSummary\"]),",
-      "new": "new Set([\"GetSession\", \"EndSession\", \"GetSessionSummary\", \"RevokeSession\"]),",
+      "old": "\t\"GetSessionSummary\",\n]);",
+      "new": "\t\"GetSessionSummary\",\n\t\"RevokeSession\",\n]);",
       "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts DelegationAdminService 只放行",
       "why": "工作區網域轉送撤銷他人工作階段的方法"
     },

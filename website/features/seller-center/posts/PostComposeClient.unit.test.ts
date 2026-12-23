@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -19,13 +20,13 @@ const scheduleSellerPost = vi.fn();
 const uploadImageFile = vi.fn();
 const refresh = vi.fn();
 const push = vi.fn();
-const state = vi.hoisted(() => ({ denied: [] as string[] }));
+const state = vi.hoisted(() => ({ denied: [] as number[] }));
 const productList = { products: [], loading: false };
 
 const scope = {
-	workspaceBase: null as string | null,
+	workspaceBase: "/seller-center",
 	ownerStoreName: null,
-	hasCapability: (capability: string) => !state.denied.includes(capability),
+	hasCapability: (capability: Capability) => !state.denied.includes(capability),
 	repos: {
 		posts: {
 			createSellerPost: (...args: unknown[]) => createSellerPost(...args),
@@ -40,6 +41,8 @@ const scope = {
 
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => scope,
+	usePostRepo: () => scope.repos.posts,
+	useMediaUploadRepo: () => scope.repos.media,
 }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useSellerSelf: () => ({
@@ -226,7 +229,7 @@ describe("post composer", () => {
 	});
 
 	it("offers only the draft, with the reason, without the publish capability", () => {
-		state.denied = ["posts.publish"];
+		state.denied = [Capability.POSTS_PUBLISH];
 		mount();
 		expect(screen.getAllByRole("radio")).toHaveLength(1);
 		expect(submitButton().textContent).toContain("存成草稿");

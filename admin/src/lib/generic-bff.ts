@@ -1,20 +1,4 @@
-const RESERVED_EXACT_HEADERS = new Set([
-	"x-active-store",
-	"x-target-seller-id",
-	"x-admin-actor-id",
-	"x-operation-session",
-	"x-operation-session-id",
-	"x-delegated-store-id",
-	"x-impersonated-user-id",
-	"x-hk-origin-auth",
-]);
-
-const RESERVED_HEADER_PREFIXES = [
-	"x-hk-operation-",
-	"x-delegated-operation-",
-] as const;
-
-const MAX_DELEGATED_PATH_DECODE_PASSES = 16;
+const MAX_PATH_DECODE_PASSES = 16;
 
 const GENERIC_BFF_FORWARDED_HEADERS = new Set([
 	"accept",
@@ -48,19 +32,11 @@ function hasUnsafeProxyPathCharacter(segment: string): boolean {
 	return false;
 }
 
-export function isReservedDelegatedOperationHeader(name: string): boolean {
-	const lower = name.toLowerCase();
-	return (
-		RESERVED_EXACT_HEADERS.has(lower) ||
-		RESERVED_HEADER_PREFIXES.some((prefix) => lower.startsWith(prefix))
-	);
-}
-
-export function isDelegatedOperationNamespace(path: string[]): boolean {
+export function isUnsafeProxyPath(path: string[]): boolean {
 	return path.some((rawSegment) => {
 		let segment = rawSegment;
 		let stable = false;
-		for (let pass = 0; pass < MAX_DELEGATED_PATH_DECODE_PASSES; pass += 1) {
+		for (let pass = 0; pass < MAX_PATH_DECODE_PASSES; pass += 1) {
 			try {
 				const decoded = decodeURIComponent(segment);
 				if (decoded === segment) {
@@ -72,15 +48,11 @@ export function isDelegatedOperationNamespace(path: string[]): boolean {
 				return true;
 			}
 		}
-		if (!stable) return true;
-		if (
+		return (
+			!stable ||
 			segment === "." ||
 			segment === ".." ||
 			hasUnsafeProxyPathCharacter(segment)
-		) {
-			return true;
-		}
-		const lower = segment.toLowerCase();
-		return lower === "delegated-operation" || lower === "delegated-operations";
+		);
 	});
 }

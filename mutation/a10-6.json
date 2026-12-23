@@ -13,7 +13,7 @@
       "id": "storefront-session-capability-ignored",
       "stack": "website",
       "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
-      "old": "const sessionCanWrite = scope.hasCapability(\"storefront.write\");",
+      "old": "const sessionCanWrite = scope.hasCapability(Capability.STOREFRONT_WRITE);",
       "new": "const sessionCanWrite = true;",
       "test": "features/seller-center/profile/SellerProfileClient.unit.test.ts is read-only for a delegate whose session lacks storefront.write",
       "why": "工作階段沒有 storefront.write 仍可編輯"
@@ -30,20 +30,20 @@
     {
       "id": "storefront-cache-refresh-outside-workspace",
       "stack": "website",
-      "file": "website/features/seller-center/profile/actions.ts",
+      "file": "website/lib/seller/public-profile-actions.ts",
       "old": "\tif (!servesWorkspace(incoming.get(\"host\"))) return null;\n",
       "new": "",
-      "test": "features/seller-center/profile/actions.unit.test.ts refuses an admin identity outside the workspace host",
+      "test": "lib/seller/public-profile-actions.unit.test.ts refuses an admin identity outside the workspace host",
       "why": "an admin identity on the public host can expire a store page"
     },
     {
       "id": "storefront-update-not-forwarded",
       "stack": "website",
       "file": "website/app/(delegated)/adm/api/_forward.ts",
-      "old": "new Set([\"GetMyStore\", \"UpdateMyStore\"])",
-      "new": "new Set([\"GetMyStore\"])",
-      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts SellerAppService",
-      "why": "UpdateMyStore 不在轉送清單"
+      "old": "\t[SellerAppService.typeName, SellerAppService],\n",
+      "new": "",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts SellerAppService/CloseMyStore",
+      "why": "代行的店面請求在工作區網域被擋下"
     },
     {
       "id": "storefront-refresh-failure-reported-as-save-failure",
@@ -57,10 +57,10 @@
     {
       "id": "storefront-cache-ignores-session-status",
       "stack": "website",
-      "file": "website/features/seller-center/profile/actions.ts",
+      "file": "website/lib/seller/public-profile-actions.ts",
       "old": "if (session?.status !== DelegationStatus.ACTIVE) return null;\n\t\treturn session.target",
       "new": "void DelegationStatus;\n\t\treturn session?.target",
-      "test": "features/seller-center/profile/actions.unit.test.ts refuses a session that is no longer live",
+      "test": "lib/seller/public-profile-actions.unit.test.ts refuses a session that is no longer live",
       "why": "已到期或撤銷的工作階段仍可更新快取"
     },
     {
@@ -76,8 +76,8 @@
       "id": "storefront-upload-capability-ignored",
       "stack": "website",
       "file": "website/features/seller/components/SellerProfileBranding.tsx",
-      "old": "\t\tscope.hasCapability(\"storefront.write\") &&\n\t\tscope.hasCapability(\"media.upload\");",
-      "new": "\t\tscope.hasCapability(\"storefront.write\");",
+      "old": "\t\tscope.hasCapability(Capability.STOREFRONT_WRITE) &&\n\t\tscope.hasCapability(Capability.MEDIA_UPLOAD);",
+      "new": "\t\tscope.hasCapability(Capability.STOREFRONT_WRITE);",
       "test": "features/seller/components/SellerProfileBranding.unit.test.ts offers none with only storefront.write",
       "why": "a delegate without the upload capability is offered an upload the server refuses"
     }

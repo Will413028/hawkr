@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import DelegatedAreaUnauthorized from "../features/delegated-operations/components/DelegatedAreaUnauthorized";
@@ -41,16 +42,16 @@ test("授權空狀態的標題只在 DelegatedAreaUnauthorized 裡渲染一次",
 });
 
 test("三面具名路由都在渲染賣家中心元件之前過 capability 閘門", () => {
-	const faces: [string, string, string][] = [
-		["posts", "posts.read", "SellerPostsClient"],
-		["posts/new", "posts.write", "PostComposeClient"],
-		["posts/[postId]/edit", "posts.write", "PostEditClient"],
-		["storefront", "storefront.read", "SellerProfileClient"],
+	const faces: [string, string, string, string][] = [
+		["posts", "posts", "read", "SellerPostsClient"],
+		["posts/new", "posts", "write", "PostComposeClient"],
+		["posts/[postId]/edit", "posts", "write", "PostEditClient"],
+		["storefront", "storefront", "read", "SellerProfileClient"],
 	];
-	for (const [face, capability, client] of faces) {
+	for (const [face, area, level, client] of faces) {
 		const file = source(`app/(delegated)/adm/[sessionId]/${face}/page.tsx`);
 		assert.match(file, /<DelegatedCapabilityGate\b/u, face);
-		assert.match(file, new RegExp(`capability="${capability}"`), face);
+		assert.match(file, new RegExp(`area="${area}"\\s+level="${level}"`), face);
 		assert.ok(
 			file.indexOf("<DelegatedCapabilityGate") < file.indexOf(`<${client} `),
 			`${face}：賣家中心元件必須在閘門之內`,
@@ -64,7 +65,7 @@ test("未開放區域沿用共用的授權空狀態，上架新商品頁由路�
 	}
 	assert.match(
 		source("app/(delegated)/adm/[sessionId]/products/new/page.tsx"),
-		/<DelegatedCapabilityGate\b[^>]*capability="products\.write"/u,
+		/<DelegatedCapabilityGate\b[^>]*area="products"\s+level="write"/u,
 	);
 });
 
@@ -100,7 +101,7 @@ test("閘門 deny 時不渲染 children，grant 時不渲染空狀態", () => {
 
 test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 	const child = React.createElement("p", null, "共 11 則動態");
-	const render = (capabilities: string[]) =>
+	const render = (capabilities: Capability[]) =>
 		renderToStaticMarkup(
 			withAppRouter(
 				React.createElement(
@@ -109,7 +110,8 @@ test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 					React.createElement(
 						DelegatedCapabilityGate,
 						{
-							capability: "posts.read",
+							area: "posts",
+							level: "read",
 							reason: "本次工作階段沒有核發動態讀取權限。",
 							backSegment: "posts",
 							backLabel: "返回動態管理",
@@ -120,11 +122,11 @@ test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 			),
 		);
 
-	const granted = render(["posts.read", "orders.read"]);
+	const granted = render([Capability.POSTS_READ, Capability.ORDERS_READ]);
 	assert.ok(granted.includes("共 11 則動態"), granted);
 	assert.ok(!granted.includes("不在本次代行授權範圍"), granted);
 
-	const denied = render(["orders.read"]);
+	const denied = render([Capability.ORDERS_READ]);
 	assert.ok(
 		!denied.includes("共 11 則動態"),
 		"閘門沒有真的看 capability ⇒ 等於沒有閘門",
@@ -139,10 +141,14 @@ test("閘門把 capability 真的接到工作階段（不是恆真）", () => {
 		withAppRouter(
 			React.createElement(
 				DelegatedSessionContext.Provider,
-				{ value: sessionStub(["posts.read"]) },
+				{ value: sessionStub([Capability.POSTS_READ]) },
 				React.createElement(
 					DelegatedCapabilityGate,
-					{ capability: "posts.write", reason: "沒有核發動態編輯權限。" },
+					{
+						area: "posts",
+						level: "write",
+						reason: "沒有核發動態編輯權限。",
+					},
 					child,
 				),
 			),
@@ -200,7 +206,7 @@ test("結束摘要標「成功操作」並寫明口徑，不得再宣稱「總�
 	assert.match(dialog, /只含已成功/u, "口徑要寫在畫面上，不是只寫在註解裡");
 });
 
-function sessionStub(capabilities: string[]) {
+function sessionStub(capabilities: Capability[]) {
 	return {
 		sessionId: "0196a2b0-0000-7000-8000-000000000001",
 		summary: {
@@ -224,9 +230,9 @@ function sessionStub(capabilities: string[]) {
 		loading: false,
 		now: Date.parse("2026-08-16T04:10:00.000Z"),
 		capabilities,
-		hasCapability: (capability: string) => capabilities.includes(capability),
+		hasCapability: (capability: Capability) =>
+			capabilities.includes(capability),
 		writesAllowed: true,
-		registerWriteController: () => () => undefined,
 		ending: false,
 		endError: null,
 		endSession: () => undefined,

@@ -39,7 +39,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	}
 	rows, err := q.ListDelegationAuditLogs(ctx, store.ListDelegationAuditLogsParams{
 		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
-		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To,
+		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
 		AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),
 		RowLimit: p.Limit(),
 	})
@@ -51,7 +51,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	})
 	total, err := q.CountDelegationAuditLogs(ctx, store.CountDelegationAuditLogsParams{
 		SessionID: f.SessionID, ActorAdminID: f.AdminID, TargetStoreID: f.StoreID, Action: string(f.Action),
-		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To,
+		ResourceType: string(f.ResourceType), Result: string(f.Result), DateFrom: f.From, DateTo: f.To, ReadActions: model.ReadAuditActions(),
 	})
 	if err != nil {
 		return model.AuditLogPage{}, fmt.Errorf("delegation：計算代行稽核數：%w", err)

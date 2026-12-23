@@ -45,7 +45,7 @@ export default function CancelSellerOrderDialog({
 	const toast = useNotificationToast();
 	const cancel = useCancelSellerOrder();
 	const refresh = useRefreshSellerOrders();
-	const delegated = useSellerDataScope().delegationSessionId !== null;
+	const { actingNotice } = useSellerDataScope();
 	const refunded = minorNumber(order.amounts?.payableAmount) > 0;
 	const attempt = React.useRef({ content: "", requestId: "" });
 	const [remark, setRemark] = React.useState("");
@@ -123,16 +123,14 @@ export default function CancelSellerOrderDialog({
 							{ut(orderingSellerOrderCancelRefundNote())}
 						</p>
 					) : null}
-					{delegated && refunded ? (
+					{actingNotice && refunded ? (
 						<p className="m-0 text-sm">
 							{t("delegatedRefundAmount", {
 								amount: formatOrderMoney(order.amounts?.payableAmount),
 							})}
 						</p>
 					) : null}
-					{delegated ? (
-						<p className="m-0 text-sm">{t("delegatedActor")}</p>
-					) : null}
+					{actingNotice ? <p className="m-0 text-sm">{actingNotice}</p> : null}
 					{serverRemarkError ? null : (
 						<CancelSubmitError
 							error={cancel.error}

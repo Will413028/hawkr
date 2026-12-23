@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { DELEGATED_SESSION_HEADER } from "@/lib/api/delegated-session-id";
 import {
 	connectBaseUrl,
 	DELEGATED_BATCH_TIMEOUT_MS,
@@ -21,7 +22,7 @@ export function delegatedUpstreamHeaders(
 ): Headers {
 	return new Headers({
 		Authorization: `Bearer ${credentials.identityToken}`,
-		"X-Delegation-Session": credentials.sessionId,
+		[DELEGATED_SESSION_HEADER]: credentials.sessionId,
 	});
 }
 

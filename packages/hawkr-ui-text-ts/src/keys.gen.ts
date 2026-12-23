@@ -159,7 +159,6 @@ export type UiTextKey =
 	| "crm.CustomerSort.CUSTOMER_SORT_TOTAL_SPENT"
 	| "crm.CustomerType.CUSTOMER_TYPE_NORMAL"
 	| "crm.CustomerType.CUSTOMER_TYPE_VIP"
-	| "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION"
 	| "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD"
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL"
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL"
@@ -1084,32 +1083,31 @@ export function crmCustomerType(v: CustomerType): UiMessage | undefined {
 
 const DELEGATION_AUDIT_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_UPDATE",
-	4: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE",
-	5: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE",
-	6: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH",
-	7: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH",
-	8: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH",
-	9: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE",
-	10: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST",
-	11: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET",
-	12: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT",
-	13: "delegation.AuditAction.AUDIT_ACTION_POST_CREATE",
-	14: "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE",
-	15: "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH",
-	16: "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH",
-	17: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE",
-	18: "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL",
-	19: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ",
-	20: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ",
-	21: "delegation.AuditAction.AUDIT_ACTION_POST_READ",
-	22: "delegation.AuditAction.AUDIT_ACTION_ORDER_READ",
-	23: "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION",
-	24: "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD",
-	25: "delegation.AuditAction.AUDIT_ACTION_POST_DELETE",
-	26: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL",
-	27: "delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP",
-	28: "delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL",
-	29: "delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND",
+	2: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_CREATE",
+	3: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UPDATE",
+	4: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_PUBLISH",
+	5: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_UNPUBLISH",
+	6: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH",
+	7: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DELETE",
+	8: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_ADJUST",
+	9: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_STOCK_SET",
+	10: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_DRAFT",
+	11: "delegation.AuditAction.AUDIT_ACTION_POST_CREATE",
+	12: "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE",
+	13: "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH",
+	14: "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH",
+	15: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE",
+	16: "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL",
+	17: "delegation.AuditAction.AUDIT_ACTION_STOREFRONT_READ",
+	18: "delegation.AuditAction.AUDIT_ACTION_PRODUCT_READ",
+	19: "delegation.AuditAction.AUDIT_ACTION_POST_READ",
+	20: "delegation.AuditAction.AUDIT_ACTION_ORDER_READ",
+	21: "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD",
+	22: "delegation.AuditAction.AUDIT_ACTION_POST_DELETE",
+	23: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL",
+	24: "delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP",
+	25: "delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL",
+	26: "delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND",
 };
 
 export function delegationAuditAction(v: AuditAction): UiMessage | undefined {

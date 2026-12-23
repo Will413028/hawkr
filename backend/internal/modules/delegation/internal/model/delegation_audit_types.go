@@ -35,7 +35,6 @@ const (
 	AuditProductRead           AuditAction = "PRODUCT_READ"
 	AuditPostRead              AuditAction = "POST_READ"
 	AuditOrderRead             AuditAction = "ORDER_READ"
-	AuditCorrection            AuditAction = "AUDIT_CORRECTION"
 	AuditMediaUpload           AuditAction = "MEDIA_UPLOAD"
 )
 
@@ -78,7 +77,6 @@ var auditActions = map[AuditAction]auditActionRule{
 	AuditProductRead:           {"查看商品", RiskLow},
 	AuditPostRead:              {"查看貼文", RiskLow},
 	AuditOrderRead:             {"查看訂單", RiskLow},
-	AuditCorrection:            {"稽核補正（維運）", RiskLow},
 	AuditMediaUpload:           {"上傳檔案（被拒絕）", RiskLow},
 }
 
@@ -112,6 +110,16 @@ func (a AuditAction) RiskLevel() RiskLevel {
 
 func (a AuditAction) IsRead() bool {
 	return a == AuditStorefrontRead || a == AuditProductRead || a == AuditPostRead || a == AuditOrderRead
+}
+
+func ReadAuditActions() []string {
+	out := []string{}
+	for _, a := range AuditActions() {
+		if a.IsRead() {
+			out = append(out, string(a))
+		}
+	}
+	return out
 }
 
 func (a AuditAction) DenialOnly() bool {
@@ -180,8 +188,7 @@ type AuditLog struct {
 	UserAgent             *string
 	RiskLevel             RiskLevel
 
-	CreatedAt   time.Time
-	ConfirmedAt time.Time
+	CreatedAt time.Time
 }
 
 const ResourceNameMaxRunes = 160
@@ -211,8 +218,6 @@ type OperationAuditInput struct {
 	RequestID     string
 	CorrelationID string
 	UserAgent     string
-
-	PayloadHash string
 
 	AuditID uuid.UUID
 }

@@ -36,13 +36,15 @@ vi.mock("@/lib/seller/repo", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/seller/repo")>();
 	return {
 		...original,
-		sellerStorefrontRepo: {
-			...original.sellerStorefrontRepo,
+		createSellerStorefrontRepo: (
+			...args: Parameters<typeof original.createSellerStorefrontRepo>
+		) => ({
+			...original.createSellerStorefrontRepo(...args),
 			fetchMyStore: async () => ({
 				store: { id: "9", storeName: "S", onboardingCompleted: true },
 				capabilities: [],
 			}),
-		},
+		}),
 	};
 });
 

@@ -6,62 +6,51 @@ INSERT INTO delegation.admin_operation_audit_logs (
     origin, capability, action, resource_type, resource_id, resource_name,
     result,
     request_id, correlation_id,
-    risk_level, created_at, confirmed_at
+    risk_level, created_at
 ) VALUES (
     sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name),
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'SCHEDULED', 'POSTS_PUBLISH', 'POST_PUBLISH', 'POST', sqlc.arg(resource_id)::text, sqlc.narg(resource_name),
     'SUCCEEDED',
     sqlc.arg(request_id), sqlc.arg(correlation_id),
-    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)
+    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz
 );
 
--- name: InsertOperationAuditLog :one
+-- name: InsertOperationAuditLog :exec
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
     result,
-    request_id, correlation_id, payload_hash,
-    resource_version_before, user_agent,
-    risk_level, created_at, confirmed_at
+    request_id, correlation_id,
+    resource_version_before, resource_version_after, changed_fields, user_agent,
+    risk_level, created_at
 ) VALUES (
     sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name),
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'INTERACTIVE', sqlc.arg(capability), sqlc.arg(action), sqlc.arg(resource_type), sqlc.narg(resource_id)::text, sqlc.narg(resource_name),
     sqlc.arg(result)::text,
-    sqlc.arg(request_id), sqlc.arg(correlation_id), sqlc.arg(payload_hash),
-    sqlc.narg(resource_version_before), sqlc.narg(user_agent),
-    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)
-)
-RETURNING *;
+    sqlc.arg(request_id), sqlc.arg(correlation_id),
+    sqlc.narg(resource_version_before), sqlc.narg(resource_version_after), sqlc.narg(changed_fields)::jsonb, sqlc.narg(user_agent),
+    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz
+);
 
--- name: InsertFailedAuditLog :one
+-- name: InsertFailedAuditLog :exec
 INSERT INTO delegation.admin_operation_audit_logs (
     id, session_id, actor_admin_id, actor_display_name,
     target_store_id, target_seller_account_id, target_store_name,
     origin, capability, action, resource_type, resource_id, resource_name,
     result, failure_reason,
     request_id, correlation_id, resource_version_before, user_agent,
-    risk_level, created_at, confirmed_at
+    risk_level, created_at
 ) VALUES (
     sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(actor_admin_id), sqlc.arg(actor_display_name),
     sqlc.arg(target_store_id), sqlc.arg(target_seller_account_id), sqlc.arg(target_store_name),
     'INTERACTIVE', sqlc.arg(capability), sqlc.arg(action), sqlc.arg(resource_type), sqlc.narg(resource_id)::text, sqlc.narg(resource_name),
     'FAILED', sqlc.arg(failure_reason)::text,
     sqlc.arg(request_id), sqlc.arg(correlation_id), sqlc.narg(resource_version_before), sqlc.narg(user_agent),
-    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz, date_trunc('second', sqlc.arg(now)::timestamptz)
-)
-RETURNING *;
-
--- name: SetAuditLogOutcome :one
-UPDATE delegation.admin_operation_audit_logs
-SET resource_id = COALESCE(resource_id, sqlc.narg(resource_id)::text),
-    resource_name = COALESCE(sqlc.narg(resource_name), resource_name),
-    resource_version_after = sqlc.narg(resource_version_after),
-    changed_fields = COALESCE(sqlc.narg(changed_fields)::jsonb, changed_fields)
-WHERE id = sqlc.arg(id)
-RETURNING *;
+    sqlc.arg(risk_level), sqlc.arg(now)::timestamptz
+);
 
 -- name: ListDelegationAuditLogs :many
 SELECT sqlc.embed(a), s.reason_code, s.case_reference
@@ -71,7 +60,7 @@ WHERE (sqlc.narg(session_id)::uuid IS NULL OR a.session_id = sqlc.narg(session_i
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR a.actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(action)::text = '' OR a.action = sqlc.arg(action)::text)
-  AND (sqlc.arg(action)::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action LIKE '%\_READ'))
+  AND (sqlc.arg(action)::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action = ANY(sqlc.arg(read_actions)::text[])))
   AND (sqlc.arg(resource_type)::text = '' OR a.resource_type = sqlc.arg(resource_type)::text)
   AND (sqlc.arg(result)::text = '' OR a.result = sqlc.arg(result)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR a.created_at >= sqlc.narg(date_from)::timestamptz)
@@ -87,23 +76,23 @@ WHERE (sqlc.narg(session_id)::uuid IS NULL OR session_id = sqlc.narg(session_id)
   AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(action)::text = '' OR action = sqlc.arg(action)::text)
-  AND (sqlc.arg(action)::text <> '' OR NOT (result = 'SUCCEEDED' AND action LIKE '%\_READ'))
+  AND (sqlc.arg(action)::text <> '' OR NOT (result = 'SUCCEEDED' AND action = ANY(sqlc.arg(read_actions)::text[])))
   AND (sqlc.arg(resource_type)::text = '' OR resource_type = sqlc.arg(resource_type)::text)
   AND (sqlc.arg(result)::text = '' OR result = sqlc.arg(result)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR created_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR created_at <= sqlc.narg(date_to)::timestamptz);
 
 -- name: DelegationAuditSummary :one
-SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT LIKE '%\_READ')    AS succeeded_count,
+SELECT count(*) FILTER (WHERE result = 'SUCCEEDED' AND action <> ALL(sqlc.arg(read_actions)::text[])) AS succeeded_count,
        count(*) FILTER (WHERE risk_level = 'HIGH' AND result = 'SUCCEEDED') AS high_risk_count,
-       count(*) FILTER (WHERE result = 'FAILED' AND action NOT LIKE '%\_READ')       AS failed_count
+       count(*) FILTER (WHERE result = 'FAILED' AND action <> ALL(sqlc.arg(read_actions)::text[])) AS failed_count
 FROM delegation.admin_operation_audit_logs
 WHERE session_id = sqlc.arg(session_id);
 
 -- name: DelegationAuditActionCounts :many
 SELECT action, count(*) AS succeeded_count
 FROM delegation.admin_operation_audit_logs
-WHERE session_id = sqlc.arg(session_id) AND result = 'SUCCEEDED' AND action NOT LIKE '%\_READ'
+WHERE session_id = sqlc.arg(session_id) AND result = 'SUCCEEDED' AND action <> ALL(sqlc.arg(read_actions)::text[])
 GROUP BY action
 ORDER BY action;
 
@@ -139,17 +128,30 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: SessionActionCounts :one
 SELECT
-    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ'))::bigint AS read_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = ANY(sqlc.arg(read_actions)::text[]))::bigint AS read_count,
     count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
-    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action <> ALL(sqlc.arg(read_actions)::text[]) AND action <> 'ORDER_PII_REVEAL')::bigint AS change_count
 FROM delegation.admin_operation_audit_logs
 WHERE session_id = sqlc.arg(session_id);
 
 -- name: SessionActionCountsOf :many
 SELECT session_id,
-    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ'))::bigint AS read_count,
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = ANY(sqlc.arg(read_actions)::text[]))::bigint AS read_count,
     count(*) FILTER (WHERE result = 'SUCCEEDED' AND action = 'ORDER_PII_REVEAL')::bigint AS reveal_count,
-    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action NOT IN ('STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'ORDER_PII_REVEAL', 'AUDIT_CORRECTION'))::bigint AS change_count
+    count(*) FILTER (WHERE result = 'SUCCEEDED' AND action <> ALL(sqlc.arg(read_actions)::text[]) AND action <> 'ORDER_PII_REVEAL')::bigint AS change_count
 FROM delegation.admin_operation_audit_logs
 WHERE session_id = ANY(sqlc.arg(session_ids)::uuid[])
 GROUP BY session_id;
+
+-- name: DeleteExpiredAuditLogs :execrows
+WITH expired AS (
+    SELECT l.id FROM delegation.admin_operation_audit_logs AS l
+    WHERE l.created_at < sqlc.arg(before)::timestamptz
+    ORDER BY l.created_at
+    LIMIT sqlc.arg(row_limit)
+), expired_items AS (
+    DELETE FROM delegation.admin_operation_audit_log_items
+    WHERE audit_log_id IN (SELECT id FROM expired)
+)
+DELETE FROM delegation.admin_operation_audit_logs
+WHERE id IN (SELECT id FROM expired);

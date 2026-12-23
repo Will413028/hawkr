@@ -168,10 +168,10 @@ func (f *fakeDelegated) CheckDelegated(context.Context, moddelegation.DelegatedC
 	return f.deny
 }
 
-func (f *fakeDelegated) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+func (f *fakeDelegated) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, seller.Store, *delegatedactor.Actor) error) error {
 	f.calls, f.writes = append(f.calls, c), append(f.writes, w)
 	st := seller.Store{StoreID: 900}
-	return moddelegation.DelegatedWriteResult{Store: st}, do(ctx, st, &delegatedactor.Actor{StoreID: st.StoreID, RequestID: w.RequestID.String()})
+	return do(ctx, st, &delegatedactor.Actor{StoreID: st.StoreID, RequestID: w.RequestID.String()})
 }
 
 func (f *fakeDelegated) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {

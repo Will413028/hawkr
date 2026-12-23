@@ -70,7 +70,7 @@ func TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 	if f.m.shipCount != 1 || !proto.Equal(first.Msg, again.Msg) || len(f.delegated.replays) != 1 {
 		t.Fatalf("shipped %d times, replays %d, %v then %v", f.m.shipCount, len(f.delegated.replays), first.Msg, again.Msg)
 	}
-	if w := f.delegated.writes; len(w) != 1 || w[0].ResourceID != "O1" || w[0].ResourceName != "O1" || w[0].PayloadHash == "" || w[0].RequestID.String() != shipRequestID {
+	if w := f.delegated.writes; len(w) != 1 || w[0].ResourceID != "O1" || w[0].ResourceName != "O1" || w[0].RequestID.String() != shipRequestID {
 		t.Fatalf("audit writes = %+v", w)
 	}
 }

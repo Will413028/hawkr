@@ -46,7 +46,7 @@ func TestDelegatedCancellationCancelsOnceAsTheDelegateAndReplaysTheFirstResponse
 	if f.m.cancelCount != 1 || !proto.Equal(first.Msg, again.Msg) || len(f.delegated.replays) != 1 {
 		t.Fatalf("cancelled %d times, replays %d, %v then %v", f.m.cancelCount, len(f.delegated.replays), first.Msg, again.Msg)
 	}
-	if w := f.delegated.writes; len(w) != 1 || w[0].ResourceID != "O1" || w[0].ResourceName != "O1" || w[0].PayloadHash == "" || w[0].RequestID.String() != cancelRequestID {
+	if w := f.delegated.writes; len(w) != 1 || w[0].ResourceID != "O1" || w[0].ResourceName != "O1" || w[0].RequestID.String() != cancelRequestID {
 		t.Fatalf("audit writes = %+v", w)
 	}
 }

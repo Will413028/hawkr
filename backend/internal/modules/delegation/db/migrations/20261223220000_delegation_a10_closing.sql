@@ -1,0 +1,7 @@
+ALTER TABLE "delegation"."admin_operation_audit_logs" DROP CONSTRAINT "admin_operation_audit_logs_action_check", ADD CONSTRAINT "admin_operation_audit_logs_action_check" CHECK (action = ANY (ARRAY['STOREFRONT_UPDATE'::text, 'PRODUCT_CREATE'::text, 'PRODUCT_UPDATE'::text, 'PRODUCT_PUBLISH'::text, 'PRODUCT_UNPUBLISH'::text, 'PRODUCT_BATCH_UNPUBLISH'::text, 'PRODUCT_DELETE'::text, 'PRODUCT_STOCK_ADJUST'::text, 'PRODUCT_STOCK_SET'::text, 'PRODUCT_DRAFT'::text, 'POST_CREATE'::text, 'POST_UPDATE'::text, 'POST_PUBLISH'::text, 'POST_UNPUBLISH'::text, 'POST_SCHEDULE'::text, 'POST_SCHEDULE_CANCEL'::text, 'POST_DELETE'::text, 'ORDER_PII_REVEAL'::text, 'ORDER_SHIP'::text, 'ORDER_CANCEL'::text, 'ORDER_REFUND'::text, 'STOREFRONT_READ'::text, 'PRODUCT_READ'::text, 'POST_READ'::text, 'ORDER_READ'::text, 'MEDIA_UPLOAD'::text])), DROP COLUMN "payload_hash", DROP COLUMN "confirmed_at";
+CREATE INDEX "idx_admin_operation_audit_logs_created_at" ON "delegation"."admin_operation_audit_logs" ("created_at");
+ALTER TABLE "delegation"."delegated_operation_sessions" DROP CONSTRAINT "delegated_operation_sessions_second_precision_check";
+DROP INDEX "delegation"."uidx_seller_delegation_authorizations_global";
+DROP INDEX "delegation"."uidx_seller_delegation_authorizations_store";
+ALTER TABLE "delegation"."seller_delegation_authorizations" DROP CONSTRAINT "seller_delegation_authorizations_global_check", ALTER COLUMN "target_store_id" SET NOT NULL;
+CREATE UNIQUE INDEX "uidx_seller_delegation_authorizations_store" ON "delegation"."seller_delegation_authorizations" ("target_store_id");

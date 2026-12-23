@@ -42,7 +42,7 @@ func TestCapabilitiesAreTheClosedFourteen(t *testing.T) {
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 27 {
+	if n := len(AuditActions()); n != 26 {
 		t.Fatalf("登錄的動作 %d 個，預期 27", n)
 	}
 	cases := []struct {
@@ -137,5 +137,30 @@ func TestMediaUploadAuditIsDenialOnly(t *testing.T) {
 	}
 	if !ResourceMedia.Valid() || !CapabilityMediaUpload.Valid() {
 		t.Fatal("MEDIA 資源與 media.upload 能力必須在封閉集合內")
+	}
+}
+
+func TestEveryAuditActionIsClassifiedAsReadOrNot(t *testing.T) {
+	read := map[AuditAction]bool{
+		AuditStorefrontUpdate: false, AuditProductCreate: false, AuditProductUpdate: false, AuditProductPublish: false,
+		AuditProductUnpublish: false, AuditProductBatchUnpublish: false, AuditProductDelete: false, AuditProductStockAdjust: false,
+		AuditProductStockSet: false, AuditProductDraft: false, AuditPostCreate: false, AuditPostUpdate: false, AuditPostPublish: false,
+		AuditPostUnpublish: false, AuditPostSchedule: false, AuditPostScheduleCancel: false, AuditPostDelete: false,
+		AuditOrderPIIReveal: false, AuditOrderShip: false, AuditOrderCancel: false, AuditOrderRefund: false, AuditMediaUpload: false,
+		AuditStorefrontRead: true, AuditProductRead: true, AuditPostRead: true, AuditOrderRead: true,
+	}
+	listed := ReadAuditActions()
+	for _, a := range AuditActions() {
+		want, ok := read[a]
+		if !ok {
+			t.Errorf("%s 沒有分類：新增動作時要決定它是不是讀取", a)
+			continue
+		}
+		if a.IsRead() != want || slices.Contains(listed, string(a)) != want {
+			t.Errorf("%s：IsRead=%v、在查詢清單=%v，預期 %v", a, a.IsRead(), slices.Contains(listed, string(a)), want)
+		}
+	}
+	if len(read) != len(AuditActions()) {
+		t.Errorf("分類表 %d 項、動作 %d 個", len(read), len(AuditActions()))
 	}
 }

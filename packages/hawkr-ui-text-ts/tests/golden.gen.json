@@ -300,8 +300,6 @@
   {"key":"delegation.AuditAction.AUDIT_ACTION_POST_READ","fn":"delegation.AuditAction","value":"AUDIT_ACTION_POST_READ","audience":"default","locale":"en","want":"查看貼文"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_READ","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_READ","audience":"default","locale":"zh-TW","want":"查看訂單"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_READ","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_READ","audience":"default","locale":"en","want":"查看訂單"},
-  {"key":"delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION","fn":"delegation.AuditAction","value":"AUDIT_ACTION_AUDIT_CORRECTION","audience":"default","locale":"zh-TW","want":"稽核補正（維運）"},
-  {"key":"delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION","fn":"delegation.AuditAction","value":"AUDIT_ACTION_AUDIT_CORRECTION","audience":"default","locale":"en","want":"稽核補正（維運）"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD","fn":"delegation.AuditAction","value":"AUDIT_ACTION_MEDIA_UPLOAD","audience":"default","locale":"zh-TW","want":"上傳檔案（被拒絕）"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD","fn":"delegation.AuditAction","value":"AUDIT_ACTION_MEDIA_UPLOAD","audience":"default","locale":"en","want":"上傳檔案（被拒絕）"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_POST_DELETE","fn":"delegation.AuditAction","value":"AUDIT_ACTION_POST_DELETE","audience":"default","locale":"zh-TW","want":"刪除貼文"},

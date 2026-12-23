@@ -4,6 +4,7 @@ import {
 	ProductStatus,
 	type SellerProductSummary,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -86,16 +87,10 @@ export default function ProductsPage() {
 	const t = useTranslations("sellerCenter.products");
 	const defaults = useDefaultErrorText();
 	const queryClient = useQueryClient();
-	const routes = React.useMemo(
-		() => productRoutes(scope.workspaceBase),
-		[scope.workspaceBase],
-	);
-	const canPublish = scope.hasCapability("products.publish");
-	const canWrite = scope.hasCapability("products.write");
-	const previewHref = scope.hasCapability("products.read")
-		? routes.previewHref
-		: null;
-	const canDelete = scope.hasCapability("products.delete");
+	const routes = React.useMemo(() => productRoutes(scope), [scope]);
+	const canPublish = scope.hasCapability(Capability.PRODUCTS_PUBLISH);
+	const canWrite = scope.hasCapability(Capability.PRODUCTS_WRITE);
+	const canDelete = scope.hasCapability(Capability.PRODUCTS_DELETE);
 	const canReadReviews = scope.hasCapability("reviews.read");
 	const invalidateSellerProducts = useInvalidateSellerProducts();
 	const { onboarding, refetch: refetchOnboarding } = useMyOnboarding();
@@ -388,9 +383,9 @@ export default function ProductsPage() {
 						>
 							{productRowActionLabel(canWrite)}
 						</Link>
-						{previewHref && (
+						{routes.previewHref && (
 							<Link
-								href={previewHref(p.id)}
+								href={routes.previewHref(p.id)}
 								className="seller-table__action"
 								title={t("previewHint")}
 							>
@@ -430,7 +425,7 @@ export default function ProductsPage() {
 			handleDelete,
 			handleSetStatus,
 			openReviews,
-			previewHref,
+			routes.previewHref,
 			routes,
 			selectedIds,
 			t,
@@ -796,9 +791,9 @@ export default function ProductsPage() {
 														>
 															{productRowActionLabel(canWrite)}
 														</Link>
-														{previewHref && (
+														{routes.previewHref && (
 															<Link
-																href={previewHref(p.id)}
+																href={routes.previewHref(p.id)}
 																className="seller-table__action"
 																title={t("previewHint")}
 															>

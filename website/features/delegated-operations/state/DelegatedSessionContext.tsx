@@ -22,8 +22,8 @@ import {
 } from "./session";
 import {
 	DELEGATED_QUERY_ROOT,
-	DELEGATED_SESSION_QUERY_KEY,
 	DelegatedSessionError,
+	delegatedSessionQueryKey,
 	endDelegatedSession,
 	fetchDelegatedSessionCurrent,
 } from "./session-client";
@@ -39,7 +39,6 @@ interface DelegatedSessionContextValue {
 	hasCapability: (capability: DelegatedCapability) => boolean;
 	writesAllowed: boolean;
 
-	registerWriteController: (controller: AbortController) => () => void;
 	sessionId: string;
 	ending: boolean;
 	endError: DelegatedSessionError | Error | null;
@@ -79,8 +78,6 @@ export function DelegatedSessionProvider({
 	const [endPendingSessionId, setEndPendingSessionId] = React.useState<
 		string | null
 	>(null);
-	const writeControllersRef = React.useRef(new Set<AbortController>());
-	const writableRef = React.useRef(false);
 	const previousIdentityRef = React.useRef<string | null>(null);
 
 	const sessionIdRef = React.useRef<string | null>(null);
@@ -92,8 +89,8 @@ export function DelegatedSessionProvider({
 	React.useEffect(() => enterDelegatedRuntime(), []);
 
 	const currentQuery = useQuery({
-		queryKey: DELEGATED_SESSION_QUERY_KEY,
-		queryFn: ({ signal }) => fetchDelegatedSessionCurrent(signal),
+		queryKey: delegatedSessionQueryKey(pageId),
+		queryFn: ({ signal }) => fetchDelegatedSessionCurrent(pageId, signal),
 		retry: false,
 		staleTime: 0,
 		refetchInterval: 30_000,
@@ -118,10 +115,9 @@ export function DelegatedSessionProvider({
 			summary,
 			failed: currentQuery.isError,
 			signedOut: error instanceof DelegatedSessionError && error.signedOut,
-			expectedSessionId: pageId,
 			now,
 		});
-	}, [currentQuery.error, currentQuery.isError, now, pageId, summary]);
+	}, [currentQuery.error, currentQuery.isError, now, summary]);
 
 	const endLatched = isEndLatched({
 		blockedInMemory: writesBlockedByEnd,
@@ -132,29 +128,10 @@ export function DelegatedSessionProvider({
 	const effectiveState: DelegatedSessionState =
 		endLatched && canRenderDelegatedWorkspace(state) ? "end_unknown" : state;
 
-	const abortRegisteredWrites = React.useCallback(() => {
-		for (const controller of writeControllersRef.current) controller.abort();
-		writeControllersRef.current.clear();
-	}, []);
-
 	const purgeDelegatedCache = React.useCallback(async () => {
 		await queryClient.cancelQueries({ queryKey: DELEGATED_QUERY_ROOT });
 		queryClient.removeQueries({ queryKey: DELEGATED_QUERY_ROOT });
 	}, [queryClient]);
-
-	const registerWriteController = React.useCallback(
-		(controller: AbortController) => {
-			if (!writableRef.current) {
-				controller.abort();
-				return () => undefined;
-			}
-			writeControllersRef.current.add(controller);
-			return () => {
-				writeControllersRef.current.delete(controller);
-			};
-		},
-		[],
-	);
 
 	const endMutation = useMutation({
 		mutationFn: () => endDelegatedSession(),
@@ -165,8 +142,6 @@ export function DelegatedSessionProvider({
 				writeEndPendingSessionId(sessionId);
 				setEndPendingSessionId(sessionId);
 			}
-			writableRef.current = false;
-			abortRegisteredWrites();
 			await purgeDelegatedCache();
 		},
 		onSuccess: async () => {
@@ -181,7 +156,6 @@ export function DelegatedSessionProvider({
 		canRenderDelegatedWorkspace(effectiveState) &&
 		!endLatched &&
 		!endMutation.isPending;
-	writableRef.current = writesAllowed;
 
 	React.useEffect(() => {
 		if (!summary || summary.status !== "active") return;
@@ -195,18 +169,15 @@ export function DelegatedSessionProvider({
 	React.useEffect(() => {
 		const previous = previousIdentityRef.current;
 		if (previous !== null && identity !== previous) {
-			abortRegisteredWrites();
 			void purgeDelegatedCache();
 		}
 		previousIdentityRef.current = identity;
-	}, [abortRegisteredWrites, identity, purgeDelegatedCache]);
+	}, [identity, purgeDelegatedCache]);
 
 	React.useEffect(() => {
 		if (canRenderDelegatedWorkspace(effectiveState)) return;
-		writableRef.current = false;
-		abortRegisteredWrites();
 		void purgeDelegatedCache();
-	}, [abortRegisteredWrites, effectiveState, purgeDelegatedCache]);
+	}, [effectiveState, purgeDelegatedCache]);
 
 	const currentSessionId = summary?.sessionId ?? null;
 	React.useEffect(() => {
@@ -228,7 +199,6 @@ export function DelegatedSessionProvider({
 			capabilities,
 			hasCapability: (capability) => capabilities.includes(capability),
 			writesAllowed,
-			registerWriteController,
 			sessionId: pageId,
 			ending: endMutation.isPending,
 			endError: endMutation.error,
@@ -248,7 +218,6 @@ export function DelegatedSessionProvider({
 			loading,
 			now,
 			pageId,
-			registerWriteController,
 			returnUrl,
 			summary,
 			writesAllowed,

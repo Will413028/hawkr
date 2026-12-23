@@ -24,16 +24,16 @@ var (
 	methodProductStockSet    = DelegatedMethod{Capability: CapabilityProductsWrite, Action: AuditProductStockSet, Resource: ResourceProduct}
 )
 
-func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id uuid.UUID, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
-	w := DelegatedWrite{RequestID: op, ResourceID: id.String(), PayloadHash: DelegatedPayloadHash(c.Method.Action, id, op)}
-	res, err := f.m.DelegatedWrite(context.Background(), c, w,
+func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id uuid.UUID, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
+	w := DelegatedWrite{RequestID: op, ResourceID: id.String()}
+	err := f.m.DelegatedWrite(context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			return handlerErr(do(ctx, st, actor))
 		})
 	if err != nil {
 		f.m.RecordDelegatedFailure(context.Background(), c, w, err)
 	}
-	return res, err
+	return err
 }
 
 func (f *fixture) productAuditRow(t *testing.T, sid uuid.UUID, action string) (result, capability, resourceID string, after *int64) {
@@ -78,7 +78,7 @@ func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *tes
 	if _, err := f.setProductStatus(f.caller(t, o, methodProductDraft), f.op("轉草稿"), p.ID, p.Version, catalog.StatusDraft); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.delegatedDo(f.caller(t, o, methodProductStockAdjust), f.op("補貨"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	if err := f.delegatedDo(f.caller(t, o, methodProductStockAdjust), f.op("補貨"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.AdjustStock(ctx, st.StoreID, sku, 5, actor)
 	}); err != nil {
 		t.Fatal(err)
@@ -88,14 +88,14 @@ func TestDelegatedDraftStockAndDeleteEachLeaveOneAuditRowOfTheirOwnAction(t *tes
 		t.Fatal(err)
 	}
 	afterAdjust := cur.Skus[0].StockQty
-	if _, err := f.delegatedDo(f.caller(t, o, methodProductStockSet), f.op("盤點"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	if err := f.delegatedDo(f.caller(t, o, methodProductStockSet), f.op("盤點"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.SetStock(ctx, st.StoreID, sku, 2, cur.Skus[0].StockQty, actor)
 	}); err != nil {
 		t.Fatal(err)
 	}
 	f.requireStockFields(t, sid, "PRODUCT_STOCK_ADJUST", sku, afterAdjust-5, afterAdjust)
 	f.requireStockFields(t, sid, "PRODUCT_STOCK_SET", sku, afterAdjust, 2)
-	if _, err := f.delegatedDo(f.caller(t, o, methodProductDelete), f.op("刪除"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	if err := f.delegatedDo(f.caller(t, o, methodProductDelete), f.op("刪除"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.DeleteProduct(ctx, st.StoreID, p.ID, cur.Version, actor)
 	}); err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestDeleteWithoutTheDeleteCapabilityIsDeniedAndTheProductStays(t *testing.T
 		t.Fatalf("沒有 products.delete 的授權檢查 = %+v", d)
 	}
 	called := false
-	if _, err := f.delegatedDo(c, f.op("刪除"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	if err := f.delegatedDo(c, f.op("刪除"), p.ID, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		called = true
 		return f.catalog.DeleteProduct(ctx, st.StoreID, p.ID, 0, actor)
 	}); !isCapabilityDenied(err) {
@@ -207,8 +207,8 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 
 	adjustCall := f.caller(t, o, methodProductStockAdjust)
 	adjustOp := f.op("補貨")
-	adjustWrite := DelegatedWrite{RequestID: adjustOp, PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 3)}
-	if _, err := f.m.DelegatedWrite(ctx, adjustCall, adjustWrite, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	adjustWrite := DelegatedWrite{RequestID: adjustOp}
+	if err := f.m.DelegatedWrite(ctx, adjustCall, adjustWrite, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.AdjustStock(ctx, st.StoreID, a.Skus[0].ID, 3, actor)
 	}); err != nil {
 		t.Fatal(err)
@@ -241,7 +241,7 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 	if _, err := f.batchUnpublish(batchCall, batchOp, items); err != nil {
 		t.Fatal(err)
 	}
-	batchWrite := DelegatedWrite{RequestID: batchOp, ResourceName: BatchResourceName(2), PayloadHash: DelegatedPayloadHash(AuditProductBatchUnpublish, items)}
+	batchWrite := DelegatedWrite{RequestID: batchOp, ResourceName: BatchResourceName(2)}
 	if err := f.m.RecordDelegatedReplay(ctx, batchCall, batchWrite); err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestDelegatedReplayOfAnOwnersFirstRequestStillLeavesOneAuditRowWithTheResou
 	if err := f.catalog.AdjustStock(ctx, o.session.Session.Target.StoreID, a.Skus[0].ID, 2, nil); err != nil {
 		t.Fatal(err)
 	}
-	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丙", PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 2)}
+	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丙"}
 	if err := f.m.RecordDelegatedReplay(ctx, call, write); err != nil {
 		t.Fatalf("店主先送、代行重送：%v，預期仍記一列稽核", err)
 	}
@@ -307,7 +307,7 @@ func TestReplayWithoutAnyFirstSucceededRowLeavesOneReplayRowAndNoFailedRow(t *te
 
 	call := f.caller(t, o, methodProductStockAdjust)
 	op := f.op("先失敗")
-	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丁", PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 2)}
+	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丁"}
 	f.m.RecordDelegatedFailure(ctx, call, write, apperr.NotFound("商品不存在"))
 	if err := f.m.RecordDelegatedReplay(ctx, call, write); err != nil {
 		t.Fatalf("先失敗後重送：%v，預期仍留一列重送稽核", err)
@@ -326,7 +326,7 @@ func TestDelegatedReplayStillWritesItsRowWhenTheRequestContextIsCancelled(t *tes
 
 	call := f.caller(t, o, methodProductStockAdjust)
 	op := f.op("取消後重送")
-	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "戊", PayloadHash: DelegatedPayloadHash(AuditProductStockAdjust, a.Skus[0].ID, 2)}
+	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "戊"}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	if err := f.m.RecordDelegatedReplay(cancelled, call, write); err != nil {

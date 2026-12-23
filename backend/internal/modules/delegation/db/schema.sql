@@ -36,11 +36,6 @@ CREATE TABLE delegation.delegated_operation_sessions (
     CONSTRAINT delegated_operation_sessions_lifetime_check CHECK (
         expires_at > issued_at AND expires_at <= issued_at + INTERVAL '1800 seconds'
     ),
-    CONSTRAINT delegated_operation_sessions_second_precision_check CHECK (
-        issued_at = date_trunc('second', issued_at)
-        AND expires_at = date_trunc('second', expires_at)
-        AND last_active_at = date_trunc('second', last_active_at)
-    ),
     CONSTRAINT delegated_operation_sessions_last_active_check CHECK (
         last_active_at >= issued_at AND last_active_at <= expires_at
     ),
@@ -101,7 +96,7 @@ CREATE INDEX idx_delegated_operation_sessions_unfinished
 
 CREATE TABLE delegation.seller_delegation_authorizations (
     id                   UUID         PRIMARY KEY,
-    target_store_id      BIGINT,
+    target_store_id      BIGINT       NOT NULL,
     source               TEXT         NOT NULL,
     source_reference     TEXT         NOT NULL,
     granted_capabilities TEXT[]       NOT NULL,
@@ -116,9 +111,6 @@ CREATE TABLE delegation.seller_delegation_authorizations (
     updated_at           TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     CONSTRAINT seller_delegation_authorizations_source_check CHECK (
         source::text IN ('CONTRACT', 'TICKET', 'PLATFORM_POLICY')
-    ),
-    CONSTRAINT seller_delegation_authorizations_global_check CHECK (
-        target_store_id IS NOT NULL OR source = 'PLATFORM_POLICY'
     ),
     CONSTRAINT seller_delegation_authorizations_source_reference_check CHECK (
         char_length(source_reference) >= 4 AND char_length(source_reference) <= 200 AND source_reference ~ '[0-9]'
@@ -159,9 +151,7 @@ CREATE TABLE delegation.seller_delegation_authorizations (
 );
 
 CREATE UNIQUE INDEX uidx_seller_delegation_authorizations_store
-    ON delegation.seller_delegation_authorizations (target_store_id) WHERE target_store_id IS NOT NULL;
-CREATE UNIQUE INDEX uidx_seller_delegation_authorizations_global
-    ON delegation.seller_delegation_authorizations ((target_store_id IS NULL)) WHERE target_store_id IS NULL;
+    ON delegation.seller_delegation_authorizations (target_store_id);
 
 CREATE TABLE delegation.admin_operation_audit_logs (
     id                       UUID         PRIMARY KEY,
@@ -181,14 +171,12 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     failure_reason           TEXT,
     request_id               TEXT         NOT NULL,
     correlation_id           TEXT         NOT NULL,
-    payload_hash             TEXT,
     changed_fields           JSONB,
     resource_version_before  BIGINT,
     resource_version_after   BIGINT,
     user_agent               TEXT,
     risk_level               TEXT         NOT NULL,
     created_at               TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    confirmed_at             TIMESTAMPTZ  NOT NULL,
     CONSTRAINT admin_operation_audit_logs_result_check CHECK (result::text IN ('SUCCEEDED', 'FAILED', 'REPLAYED')),
     CONSTRAINT admin_operation_audit_logs_failure_reason_check CHECK (
         (result = 'FAILED') = (failure_reason IS NOT NULL)
@@ -205,7 +193,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
             'PRODUCT_CREATE', 'PRODUCT_UPDATE', 'PRODUCT_PUBLISH', 'PRODUCT_UNPUBLISH', 'PRODUCT_BATCH_UNPUBLISH',
             'PRODUCT_DELETE', 'PRODUCT_STOCK_ADJUST', 'PRODUCT_STOCK_SET', 'PRODUCT_DRAFT',
             'POST_CREATE', 'POST_UPDATE', 'POST_PUBLISH', 'POST_UNPUBLISH', 'POST_SCHEDULE', 'POST_SCHEDULE_CANCEL', 'POST_DELETE',
-            'ORDER_PII_REVEAL', 'ORDER_SHIP', 'ORDER_CANCEL', 'ORDER_REFUND', 'STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'AUDIT_CORRECTION', 'MEDIA_UPLOAD'
+            'ORDER_PII_REVEAL', 'ORDER_SHIP', 'ORDER_CANCEL', 'ORDER_REFUND', 'STOREFRONT_READ', 'PRODUCT_READ', 'POST_READ', 'ORDER_READ', 'MEDIA_UPLOAD'
         )
     ),
     CONSTRAINT admin_operation_audit_logs_capability_check CHECK (
@@ -224,6 +212,8 @@ CREATE INDEX idx_admin_operation_audit_logs_store_created_at
     ON delegation.admin_operation_audit_logs (target_store_id, created_at DESC);
 CREATE INDEX idx_admin_operation_audit_logs_actor_created_at
     ON delegation.admin_operation_audit_logs (actor_admin_id, created_at DESC);
+CREATE INDEX idx_admin_operation_audit_logs_created_at
+    ON delegation.admin_operation_audit_logs (created_at);
 
 CREATE TABLE delegation.admin_operation_audit_log_items (
     audit_log_id            UUID   NOT NULL REFERENCES delegation.admin_operation_audit_logs (id),

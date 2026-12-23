@@ -74,7 +74,7 @@ func (m *Module) finish(ctx context.Context, in finishInput) ([]store.Delegation
 			return err
 		}
 		for _, r := range rows {
-			counts, err := q.SessionActionCounts(ctx, r.ID)
+			counts, err := q.SessionActionCounts(ctx, store.SessionActionCountsParams{SessionID: r.ID, ReadActions: model.ReadAuditActions()})
 			if err != nil {
 				return fmt.Errorf("delegation：計算代行動作數：%w", err)
 			}

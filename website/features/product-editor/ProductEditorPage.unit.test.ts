@@ -1,3 +1,4 @@
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
@@ -10,6 +11,7 @@ import {
 	type SetProductStatusRequest,
 	type UpdateProductRequest,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	act,
@@ -71,8 +73,8 @@ vi.mock("@/lib/catalog/public", () => ({
 }));
 
 import { createDelegatedScope } from "@/features/delegated-operations/state/delegated-scope";
-import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
 import {
+	type ScopeCapability,
 	type SellerDataScope,
 	SellerDataScopeProvider,
 } from "@/lib/seller-data/scope";
@@ -83,13 +85,18 @@ import ProductEditorPage from "./ProductEditorPage";
 const UUID4 =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+vi.mock("@/lib/media/upload", async (original) => ({
+	...(await original<typeof import("@/lib/media/upload")>()),
+	createMediaUploadRepo: () => ({ uploadImageFile: mocks.upload }),
+}));
+
 type Handlers = Partial<ServiceImpl<typeof SellerCatalogAppService>>;
 
 function sellerScope(
 	handlers: Handlers,
-	capabilities: readonly string[] = [
-		"products.write",
-		"products.publish",
+	capabilities: readonly ScopeCapability[] = [
+		Capability.PRODUCTS_WRITE,
+		Capability.PRODUCTS_PUBLISH,
 		"imageai.enhance",
 	],
 	fetchMyStore: () => Promise<unknown> = async () => ({
@@ -97,15 +104,13 @@ function sellerScope(
 	}),
 ): SellerDataScope {
 	return {
-		mode: "seller",
-		repos: {
-			media: { uploadImageFile: mocks.upload },
-			storefront: {
-				fetchMyStore,
-			},
-		},
 		transport: createRouterTransport(({ service }) => {
 			service(SellerCatalogAppService, handlers);
+			service(SellerAppService, {
+				getMyStore: fetchMyStore as ServiceImpl<
+					typeof SellerAppService
+				>["getMyStore"],
+			});
 		}),
 		keys: {
 			storefront: () => ["t", "storefront"],
@@ -117,9 +122,9 @@ function sellerScope(
 		},
 		canRead: () => true,
 		ownerStoreId: null,
-		workspaceBase: null,
+		workspaceBase: "/seller-center",
 		ownerStoreName: null,
-		hasCapability: (c: string) => capabilities.includes(c),
+		hasCapability: (c: ScopeCapability) => capabilities.includes(c),
 	} as unknown as SellerDataScope;
 }
 
@@ -258,10 +263,14 @@ describe("product editor", () => {
 	it("shows the load failure instead of the form when the store query fails, and retries", async () => {
 		let failing = true;
 		mount(
-			sellerScope({}, ["products.write", "products.publish"], async () => {
-				if (failing) throw new Error("store down");
-				return { store: { currencyCode: "TWD" } };
-			}),
+			sellerScope(
+				{},
+				[Capability.PRODUCTS_WRITE, Capability.PRODUCTS_PUBLISH],
+				async () => {
+					if (failing) throw new Error("store down");
+					return { store: { currencyCode: "TWD" } };
+				},
+			),
 		);
 		const alert = await screen.findByRole("alert");
 		expect(
@@ -276,9 +285,13 @@ describe("product editor", () => {
 
 	it("shows the load failure when the store has no currency code", async () => {
 		mount(
-			sellerScope({}, ["products.write", "products.publish"], async () => ({
-				store: { currencyCode: "" },
-			})),
+			sellerScope(
+				{},
+				[Capability.PRODUCTS_WRITE, Capability.PRODUCTS_PUBLISH],
+				async () => ({
+					store: { currencyCode: "" },
+				}),
+			),
 		);
 		await screen.findByRole("alert");
 		expect(screen.queryByLabelText(/商品名稱/)).toBeNull();
@@ -373,7 +386,7 @@ describe("product editor", () => {
 	it("hides publish and unpublish without the publish capability", async () => {
 		mount(
 			sellerScope({ getMyProduct: () => ({ product: existing() }) }, [
-				"products.write",
+				Capability.PRODUCTS_WRITE,
 			]),
 			{ productId: "p-1" },
 		);
@@ -595,24 +608,47 @@ describe("product editor fix round 2", () => {
 });
 
 describe("product editor AI image enhance", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
 	it("is offered in the seller scope", async () => {
 		await mountCreate(sellerScope({}));
 		expect(screen.getByRole("button", { name: "AI 美化後上傳" })).toBeTruthy();
 	});
 
 	it("is hidden in the delegated scope, which does not forward the image AI service", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				async (input: RequestInfo | URL) =>
+					new Response(
+						String(input instanceof Request ? input.url : input).endsWith(
+							"SellerAppService/GetMyStore",
+						)
+							? JSON.stringify({ store: { id: "4", currencyCode: "TWD" } })
+							: "{}",
+						{ status: 200, headers: { "content-type": "application/json" } },
+					),
+			),
+		);
 		const scope = createDelegatedScope({
+			actingNotice: "notice",
 			storeId: "4",
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
-			repos: {
-				media: { uploadImageFile: mocks.upload },
-				storefront: {
-					fetchMyStore: async () => ({ store: { currencyCode: "TWD" } }),
-				},
-			} as unknown as Parameters<typeof createDelegatedScope>[0]["repos"],
-			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+			identity: {
+				sessionId: "s",
+				adminId: "a",
+				storeId: "4",
+				issuedAt: "",
+				revision: 1,
+			},
 			summary: null,
-			capabilities: ["products.write", "products.publish", "media.upload"],
+			capabilities: [
+				Capability.PRODUCTS_WRITE,
+				Capability.PRODUCTS_PUBLISH,
+				Capability.MEDIA_UPLOAD,
+			],
 		});
 		await mountCreate(scope);
 		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();
@@ -641,7 +677,7 @@ describe("product editor in the delegated scope", () => {
 			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 				calls.push({
 					url: String(input instanceof Request ? input.url : input),
-					sessionId: new Headers(init?.headers).get("x-page-session-id"),
+					sessionId: new Headers(init?.headers).get("x-delegation-session"),
 				});
 				return new Response("{}", {
 					status: 200,
@@ -650,14 +686,18 @@ describe("product editor in the delegated scope", () => {
 			}),
 		);
 		const scope = createDelegatedScope({
+			actingNotice: "notice",
 			storeId: "4",
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
-			repos: {
-				media: { uploadImageFile: mocks.upload },
-			} as unknown as Parameters<typeof createDelegatedScope>[0]["repos"],
-			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+			identity: {
+				sessionId: "s",
+				adminId: "a",
+				storeId: "4",
+				issuedAt: "",
+				revision: 1,
+			},
 			summary: null,
-			capabilities: ["products.write"],
+			capabilities: [Capability.PRODUCTS_WRITE],
 		});
 		mount(scope, { productId: "p-1" });
 		await waitFor(() => expect(calls.length).toBeGreaterThan(0));
@@ -678,7 +718,7 @@ describe("product editor in the delegated scope", () => {
 				const url = String(input instanceof Request ? input.url : input);
 				calls.push({
 					url,
-					sessionId: new Headers(init?.headers).get("x-page-session-id"),
+					sessionId: new Headers(init?.headers).get("x-delegation-session"),
 				});
 				return new Response(
 					url.endsWith("SellerAppService/GetMyStore")
@@ -688,14 +728,19 @@ describe("product editor in the delegated scope", () => {
 				);
 			}),
 		);
-		const repos = createDelegatedRepos();
 		const scope = createDelegatedScope({
+			actingNotice: "notice",
 			storeId: "4",
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
-			repos: { ...repos, media: { uploadImageFile: mocks.upload } },
-			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
+			identity: {
+				sessionId: "s",
+				adminId: "a",
+				storeId: "4",
+				issuedAt: "",
+				revision: 1,
+			},
 			summary: null,
-			capabilities: ["products.write", "storefront.read"],
+			capabilities: [Capability.PRODUCTS_WRITE, Capability.STOREFRONT_READ],
 		});
 		await mountCreate(scope);
 		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();

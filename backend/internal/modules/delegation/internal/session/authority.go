@@ -74,7 +74,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	}
 	s.Store, s.StoreFound = st, true
 
-	auth, err := q.GetDelegationAuthorizationForStore(ctx, in.StoreID)
+	auth, err := q.GetDelegationAuthorizationOfStore(ctx, in.StoreID)
 	s.HasAuth = err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return s, fmt.Errorf("delegation：讀取代行授權：%w", err)

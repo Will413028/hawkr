@@ -885,26 +885,25 @@ type AuditLog struct {
 	Id                    string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	SessionId             string                     `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	CreateTime            *timestamppb.Timestamp     `protobuf:"bytes,3,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	ConfirmTime           *timestamppb.Timestamp     `protobuf:"bytes,4,opt,name=confirm_time,json=confirmTime,proto3" json:"confirm_time,omitempty"`
-	Actor                 *Actor                     `protobuf:"bytes,5,opt,name=actor,proto3" json:"actor,omitempty"`
-	Target                *Target                    `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`
-	Action                v1alpha1.AuditAction       `protobuf:"varint,7,opt,name=action,proto3,enum=hawkr.delegation.v1alpha1.AuditAction" json:"action,omitempty"`
-	RiskLevel             v1alpha1.RiskLevel         `protobuf:"varint,8,opt,name=risk_level,json=riskLevel,proto3,enum=hawkr.delegation.v1alpha1.RiskLevel" json:"risk_level,omitempty"`
-	Capability            v1alpha1.Capability        `protobuf:"varint,9,opt,name=capability,proto3,enum=hawkr.delegation.v1alpha1.Capability" json:"capability,omitempty"`
-	ResourceType          v1alpha1.AuditResourceType `protobuf:"varint,10,opt,name=resource_type,json=resourceType,proto3,enum=hawkr.delegation.v1alpha1.AuditResourceType" json:"resource_type,omitempty"`
-	ResourceId            string                     `protobuf:"bytes,11,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
-	ResourceName          string                     `protobuf:"bytes,12,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
-	Reason                v1alpha1.DelegationReason  `protobuf:"varint,13,opt,name=reason,proto3,enum=hawkr.delegation.v1alpha1.DelegationReason" json:"reason,omitempty"`
-	CaseReference         string                     `protobuf:"bytes,14,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
-	Result                v1alpha1.AuditResult       `protobuf:"varint,15,opt,name=result,proto3,enum=hawkr.delegation.v1alpha1.AuditResult" json:"result,omitempty"`
-	FailureReason         string                     `protobuf:"bytes,16,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
-	ResourceVersionBefore *int64                     `protobuf:"varint,17,opt,name=resource_version_before,json=resourceVersionBefore,proto3,oneof" json:"resource_version_before,omitempty"`
-	ResourceVersionAfter  *int64                     `protobuf:"varint,18,opt,name=resource_version_after,json=resourceVersionAfter,proto3,oneof" json:"resource_version_after,omitempty"`
-	ChangedFields         []*ChangedField            `protobuf:"bytes,19,rep,name=changed_fields,json=changedFields,proto3" json:"changed_fields,omitempty"`
-	CorrelationId         string                     `protobuf:"bytes,20,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
-	RequestId             string                     `protobuf:"bytes,21,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Origin                AuditOrigin                `protobuf:"varint,22,opt,name=origin,proto3,enum=hawkr.admin.delegation.v1alpha1.AuditOrigin" json:"origin,omitempty"`
-	UserAgent             string                     `protobuf:"bytes,23,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	Actor                 *Actor                     `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	Target                *Target                    `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	Action                v1alpha1.AuditAction       `protobuf:"varint,6,opt,name=action,proto3,enum=hawkr.delegation.v1alpha1.AuditAction" json:"action,omitempty"`
+	RiskLevel             v1alpha1.RiskLevel         `protobuf:"varint,7,opt,name=risk_level,json=riskLevel,proto3,enum=hawkr.delegation.v1alpha1.RiskLevel" json:"risk_level,omitempty"`
+	Capability            v1alpha1.Capability        `protobuf:"varint,8,opt,name=capability,proto3,enum=hawkr.delegation.v1alpha1.Capability" json:"capability,omitempty"`
+	ResourceType          v1alpha1.AuditResourceType `protobuf:"varint,9,opt,name=resource_type,json=resourceType,proto3,enum=hawkr.delegation.v1alpha1.AuditResourceType" json:"resource_type,omitempty"`
+	ResourceId            string                     `protobuf:"bytes,10,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	ResourceName          string                     `protobuf:"bytes,11,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	Reason                v1alpha1.DelegationReason  `protobuf:"varint,12,opt,name=reason,proto3,enum=hawkr.delegation.v1alpha1.DelegationReason" json:"reason,omitempty"`
+	CaseReference         string                     `protobuf:"bytes,13,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
+	Result                v1alpha1.AuditResult       `protobuf:"varint,14,opt,name=result,proto3,enum=hawkr.delegation.v1alpha1.AuditResult" json:"result,omitempty"`
+	FailureReason         string                     `protobuf:"bytes,15,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
+	ResourceVersionBefore *int64                     `protobuf:"varint,16,opt,name=resource_version_before,json=resourceVersionBefore,proto3,oneof" json:"resource_version_before,omitempty"`
+	ResourceVersionAfter  *int64                     `protobuf:"varint,17,opt,name=resource_version_after,json=resourceVersionAfter,proto3,oneof" json:"resource_version_after,omitempty"`
+	ChangedFields         []*ChangedField            `protobuf:"bytes,18,rep,name=changed_fields,json=changedFields,proto3" json:"changed_fields,omitempty"`
+	CorrelationId         string                     `protobuf:"bytes,19,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
+	RequestId             string                     `protobuf:"bytes,20,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Origin                AuditOrigin                `protobuf:"varint,21,opt,name=origin,proto3,enum=hawkr.admin.delegation.v1alpha1.AuditOrigin" json:"origin,omitempty"`
+	UserAgent             string                     `protobuf:"bytes,22,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -956,13 +955,6 @@ func (x *AuditLog) GetSessionId() string {
 func (x *AuditLog) GetCreateTime() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreateTime
-	}
-	return nil
-}
-
-func (x *AuditLog) GetConfirmTime() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ConfirmTime
 	}
 	return nil
 }
@@ -3319,41 +3311,39 @@ const file_hawkr_admin_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x04 \x01(\tR\x05after\"\xa1\n" +
-	"\n" +
+	"\x05after\x18\x04 \x01(\tR\x05after\"\xe2\t\n" +
 	"\bAuditLog\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\x12;\n" +
 	"\vcreate_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\x12=\n" +
-	"\fconfirm_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vconfirmTime\x12<\n" +
-	"\x05actor\x18\x05 \x01(\v2&.hawkr.admin.delegation.v1alpha1.ActorR\x05actor\x12?\n" +
-	"\x06target\x18\x06 \x01(\v2'.hawkr.admin.delegation.v1alpha1.TargetR\x06target\x12>\n" +
-	"\x06action\x18\a \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditActionR\x06action\x12C\n" +
+	"createTime\x12<\n" +
+	"\x05actor\x18\x04 \x01(\v2&.hawkr.admin.delegation.v1alpha1.ActorR\x05actor\x12?\n" +
+	"\x06target\x18\x05 \x01(\v2'.hawkr.admin.delegation.v1alpha1.TargetR\x06target\x12>\n" +
+	"\x06action\x18\x06 \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditActionR\x06action\x12C\n" +
 	"\n" +
-	"risk_level\x18\b \x01(\x0e2$.hawkr.delegation.v1alpha1.RiskLevelR\triskLevel\x12E\n" +
+	"risk_level\x18\a \x01(\x0e2$.hawkr.delegation.v1alpha1.RiskLevelR\triskLevel\x12E\n" +
 	"\n" +
-	"capability\x18\t \x01(\x0e2%.hawkr.delegation.v1alpha1.CapabilityR\n" +
+	"capability\x18\b \x01(\x0e2%.hawkr.delegation.v1alpha1.CapabilityR\n" +
 	"capability\x12Q\n" +
-	"\rresource_type\x18\n" +
-	" \x01(\x0e2,.hawkr.delegation.v1alpha1.AuditResourceTypeR\fresourceType\x12\x1f\n" +
-	"\vresource_id\x18\v \x01(\tR\n" +
+	"\rresource_type\x18\t \x01(\x0e2,.hawkr.delegation.v1alpha1.AuditResourceTypeR\fresourceType\x12\x1f\n" +
+	"\vresource_id\x18\n" +
+	" \x01(\tR\n" +
 	"resourceId\x12#\n" +
-	"\rresource_name\x18\f \x01(\tR\fresourceName\x12C\n" +
-	"\x06reason\x18\r \x01(\x0e2+.hawkr.delegation.v1alpha1.DelegationReasonR\x06reason\x12%\n" +
-	"\x0ecase_reference\x18\x0e \x01(\tR\rcaseReference\x12>\n" +
-	"\x06result\x18\x0f \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditResultR\x06result\x12%\n" +
-	"\x0efailure_reason\x18\x10 \x01(\tR\rfailureReason\x12;\n" +
-	"\x17resource_version_before\x18\x11 \x01(\x03H\x00R\x15resourceVersionBefore\x88\x01\x01\x129\n" +
-	"\x16resource_version_after\x18\x12 \x01(\x03H\x01R\x14resourceVersionAfter\x88\x01\x01\x12T\n" +
-	"\x0echanged_fields\x18\x13 \x03(\v2-.hawkr.admin.delegation.v1alpha1.ChangedFieldR\rchangedFields\x12%\n" +
-	"\x0ecorrelation_id\x18\x14 \x01(\tR\rcorrelationId\x12\x1d\n" +
+	"\rresource_name\x18\v \x01(\tR\fresourceName\x12C\n" +
+	"\x06reason\x18\f \x01(\x0e2+.hawkr.delegation.v1alpha1.DelegationReasonR\x06reason\x12%\n" +
+	"\x0ecase_reference\x18\r \x01(\tR\rcaseReference\x12>\n" +
+	"\x06result\x18\x0e \x01(\x0e2&.hawkr.delegation.v1alpha1.AuditResultR\x06result\x12%\n" +
+	"\x0efailure_reason\x18\x0f \x01(\tR\rfailureReason\x12;\n" +
+	"\x17resource_version_before\x18\x10 \x01(\x03H\x00R\x15resourceVersionBefore\x88\x01\x01\x129\n" +
+	"\x16resource_version_after\x18\x11 \x01(\x03H\x01R\x14resourceVersionAfter\x88\x01\x01\x12T\n" +
+	"\x0echanged_fields\x18\x12 \x03(\v2-.hawkr.admin.delegation.v1alpha1.ChangedFieldR\rchangedFields\x12%\n" +
+	"\x0ecorrelation_id\x18\x13 \x01(\tR\rcorrelationId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x15 \x01(\tR\trequestId\x12D\n" +
-	"\x06origin\x18\x16 \x01(\x0e2,.hawkr.admin.delegation.v1alpha1.AuditOriginR\x06origin\x12\x1d\n" +
+	"request_id\x18\x14 \x01(\tR\trequestId\x12D\n" +
+	"\x06origin\x18\x15 \x01(\x0e2,.hawkr.admin.delegation.v1alpha1.AuditOriginR\x06origin\x12\x1d\n" +
 	"\n" +
-	"user_agent\x18\x17 \x01(\tR\tuserAgentB\x1a\n" +
+	"user_agent\x18\x16 \x01(\tR\tuserAgentB\x1a\n" +
 	"\x18_resource_version_beforeB\x19\n" +
 	"\x17_resource_version_after\"\xe8\x01\n" +
 	"\x14CapabilityDescriptor\x12E\n" +
@@ -3691,106 +3681,105 @@ var file_hawkr_admin_delegation_v1alpha1_delegation_proto_depIdxs = []int32{
 	11, // 11: hawkr.admin.delegation.v1alpha1.SessionSummary.action_counts:type_name -> hawkr.admin.delegation.v1alpha1.ActionCount
 	51, // 12: hawkr.admin.delegation.v1alpha1.ActionCount.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
 	49, // 13: hawkr.admin.delegation.v1alpha1.AuditLog.create_time:type_name -> google.protobuf.Timestamp
-	49, // 14: hawkr.admin.delegation.v1alpha1.AuditLog.confirm_time:type_name -> google.protobuf.Timestamp
-	7,  // 15: hawkr.admin.delegation.v1alpha1.AuditLog.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
-	6,  // 16: hawkr.admin.delegation.v1alpha1.AuditLog.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
-	51, // 17: hawkr.admin.delegation.v1alpha1.AuditLog.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
-	52, // 18: hawkr.admin.delegation.v1alpha1.AuditLog.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
-	48, // 19: hawkr.admin.delegation.v1alpha1.AuditLog.capability:type_name -> hawkr.delegation.v1alpha1.Capability
-	53, // 20: hawkr.admin.delegation.v1alpha1.AuditLog.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
-	47, // 21: hawkr.admin.delegation.v1alpha1.AuditLog.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
-	54, // 22: hawkr.admin.delegation.v1alpha1.AuditLog.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
-	12, // 23: hawkr.admin.delegation.v1alpha1.AuditLog.changed_fields:type_name -> hawkr.admin.delegation.v1alpha1.ChangedField
-	1,  // 24: hawkr.admin.delegation.v1alpha1.AuditLog.origin:type_name -> hawkr.admin.delegation.v1alpha1.AuditOrigin
-	48, // 25: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.capability:type_name -> hawkr.delegation.v1alpha1.Capability
-	52, // 26: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
-	48, // 27: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.depends_on:type_name -> hawkr.delegation.v1alpha1.Capability
-	2,  // 28: hawkr.admin.delegation.v1alpha1.Authorization.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	48, // 29: hawkr.admin.delegation.v1alpha1.Authorization.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	49, // 30: hawkr.admin.delegation.v1alpha1.Authorization.effective_from:type_name -> google.protobuf.Timestamp
-	49, // 31: hawkr.admin.delegation.v1alpha1.Authorization.effective_until:type_name -> google.protobuf.Timestamp
-	49, // 32: hawkr.admin.delegation.v1alpha1.Authorization.approve_time:type_name -> google.protobuf.Timestamp
-	49, // 33: hawkr.admin.delegation.v1alpha1.Authorization.revoke_time:type_name -> google.protobuf.Timestamp
-	49, // 34: hawkr.admin.delegation.v1alpha1.Authorization.create_time:type_name -> google.protobuf.Timestamp
-	49, // 35: hawkr.admin.delegation.v1alpha1.Authorization.update_time:type_name -> google.protobuf.Timestamp
-	3,  // 36: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.action:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationAction
-	2,  // 37: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	48, // 38: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_before:type_name -> hawkr.delegation.v1alpha1.Capability
-	48, // 39: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_after:type_name -> hawkr.delegation.v1alpha1.Capability
-	49, // 40: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_before:type_name -> google.protobuf.Timestamp
-	49, // 41: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_after:type_name -> google.protobuf.Timestamp
-	49, // 42: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.create_time:type_name -> google.protobuf.Timestamp
-	0,  // 43: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.denial:type_name -> hawkr.admin.delegation.v1alpha1.PreflightDenial
-	6,  // 44: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
-	7,  // 45: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
-	8,  // 46: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.reason_options:type_name -> hawkr.admin.delegation.v1alpha1.ReasonOption
-	48, // 47: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	47, // 48: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
-	48, // 49: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	9,  // 50: hawkr.admin.delegation.v1alpha1.StartDelegationResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	49, // 51: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_start:type_name -> google.protobuf.Timestamp
-	49, // 52: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_end:type_name -> google.protobuf.Timestamp
-	9,  // 53: hawkr.admin.delegation.v1alpha1.ListSessionsResponse.sessions:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	9,  // 54: hawkr.admin.delegation.v1alpha1.RevokeSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	9,  // 55: hawkr.admin.delegation.v1alpha1.GetSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	9,  // 56: hawkr.admin.delegation.v1alpha1.EndSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
-	10, // 57: hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse.summary:type_name -> hawkr.admin.delegation.v1alpha1.SessionSummary
-	51, // 58: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
-	53, // 59: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
-	54, // 60: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
-	49, // 61: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_start:type_name -> google.protobuf.Timestamp
-	49, // 62: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_end:type_name -> google.protobuf.Timestamp
-	13, // 63: hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse.audit_logs:type_name -> hawkr.admin.delegation.v1alpha1.AuditLog
-	14, // 64: hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse.capabilities:type_name -> hawkr.admin.delegation.v1alpha1.CapabilityDescriptor
-	4,  // 65: hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest.status:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter
-	15, // 66: hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse.authorizations:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	15, // 67: hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	2,  // 68: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	48, // 69: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	49, // 70: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
-	15, // 71: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	5,  // 72: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.outcome:type_name -> hawkr.admin.delegation.v1alpha1.GrantOutcome
-	2,  // 73: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
-	48, // 74: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
-	49, // 75: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
-	15, // 76: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	15, // 77: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
-	16, // 78: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse.entries:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry
-	17, // 79: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:input_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest
-	19, // 80: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:input_type -> hawkr.admin.delegation.v1alpha1.StartDelegationRequest
-	21, // 81: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:input_type -> hawkr.admin.delegation.v1alpha1.ListSessionsRequest
-	23, // 82: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:input_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionRequest
-	25, // 83: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionRequest
-	27, // 84: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:input_type -> hawkr.admin.delegation.v1alpha1.EndSessionRequest
-	29, // 85: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryRequest
-	31, // 86: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:input_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest
-	33, // 87: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:input_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesRequest
-	35, // 88: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest
-	37, // 89: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationRequest
-	39, // 90: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest
-	41, // 91: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest
-	43, // 92: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationRequest
-	45, // 93: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryRequest
-	18, // 94: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:output_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse
-	20, // 95: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:output_type -> hawkr.admin.delegation.v1alpha1.StartDelegationResponse
-	22, // 96: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:output_type -> hawkr.admin.delegation.v1alpha1.ListSessionsResponse
-	24, // 97: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:output_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionResponse
-	26, // 98: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionResponse
-	28, // 99: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:output_type -> hawkr.admin.delegation.v1alpha1.EndSessionResponse
-	30, // 100: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse
-	32, // 101: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:output_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse
-	34, // 102: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:output_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse
-	36, // 103: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse
-	38, // 104: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse
-	40, // 105: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse
-	42, // 106: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse
-	44, // 107: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse
-	46, // 108: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse
-	94, // [94:109] is the sub-list for method output_type
-	79, // [79:94] is the sub-list for method input_type
-	79, // [79:79] is the sub-list for extension type_name
-	79, // [79:79] is the sub-list for extension extendee
-	0,  // [0:79] is the sub-list for field type_name
+	7,  // 14: hawkr.admin.delegation.v1alpha1.AuditLog.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
+	6,  // 15: hawkr.admin.delegation.v1alpha1.AuditLog.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
+	51, // 16: hawkr.admin.delegation.v1alpha1.AuditLog.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
+	52, // 17: hawkr.admin.delegation.v1alpha1.AuditLog.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
+	48, // 18: hawkr.admin.delegation.v1alpha1.AuditLog.capability:type_name -> hawkr.delegation.v1alpha1.Capability
+	53, // 19: hawkr.admin.delegation.v1alpha1.AuditLog.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
+	47, // 20: hawkr.admin.delegation.v1alpha1.AuditLog.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
+	54, // 21: hawkr.admin.delegation.v1alpha1.AuditLog.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
+	12, // 22: hawkr.admin.delegation.v1alpha1.AuditLog.changed_fields:type_name -> hawkr.admin.delegation.v1alpha1.ChangedField
+	1,  // 23: hawkr.admin.delegation.v1alpha1.AuditLog.origin:type_name -> hawkr.admin.delegation.v1alpha1.AuditOrigin
+	48, // 24: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.capability:type_name -> hawkr.delegation.v1alpha1.Capability
+	52, // 25: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.risk_level:type_name -> hawkr.delegation.v1alpha1.RiskLevel
+	48, // 26: hawkr.admin.delegation.v1alpha1.CapabilityDescriptor.depends_on:type_name -> hawkr.delegation.v1alpha1.Capability
+	2,  // 27: hawkr.admin.delegation.v1alpha1.Authorization.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 28: hawkr.admin.delegation.v1alpha1.Authorization.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 29: hawkr.admin.delegation.v1alpha1.Authorization.effective_from:type_name -> google.protobuf.Timestamp
+	49, // 30: hawkr.admin.delegation.v1alpha1.Authorization.effective_until:type_name -> google.protobuf.Timestamp
+	49, // 31: hawkr.admin.delegation.v1alpha1.Authorization.approve_time:type_name -> google.protobuf.Timestamp
+	49, // 32: hawkr.admin.delegation.v1alpha1.Authorization.revoke_time:type_name -> google.protobuf.Timestamp
+	49, // 33: hawkr.admin.delegation.v1alpha1.Authorization.create_time:type_name -> google.protobuf.Timestamp
+	49, // 34: hawkr.admin.delegation.v1alpha1.Authorization.update_time:type_name -> google.protobuf.Timestamp
+	3,  // 35: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.action:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationAction
+	2,  // 36: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 37: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_before:type_name -> hawkr.delegation.v1alpha1.Capability
+	48, // 38: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.capabilities_after:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 39: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_before:type_name -> google.protobuf.Timestamp
+	49, // 40: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.effective_until_after:type_name -> google.protobuf.Timestamp
+	49, // 41: hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry.create_time:type_name -> google.protobuf.Timestamp
+	0,  // 42: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.denial:type_name -> hawkr.admin.delegation.v1alpha1.PreflightDenial
+	6,  // 43: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.target:type_name -> hawkr.admin.delegation.v1alpha1.Target
+	7,  // 44: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.actor:type_name -> hawkr.admin.delegation.v1alpha1.Actor
+	8,  // 45: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.reason_options:type_name -> hawkr.admin.delegation.v1alpha1.ReasonOption
+	48, // 46: hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	47, // 47: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.reason:type_name -> hawkr.delegation.v1alpha1.DelegationReason
+	48, // 48: hawkr.admin.delegation.v1alpha1.StartDelegationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	9,  // 49: hawkr.admin.delegation.v1alpha1.StartDelegationResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	49, // 50: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_start:type_name -> google.protobuf.Timestamp
+	49, // 51: hawkr.admin.delegation.v1alpha1.ListSessionsRequest.issue_time_end:type_name -> google.protobuf.Timestamp
+	9,  // 52: hawkr.admin.delegation.v1alpha1.ListSessionsResponse.sessions:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	9,  // 53: hawkr.admin.delegation.v1alpha1.RevokeSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	9,  // 54: hawkr.admin.delegation.v1alpha1.GetSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	9,  // 55: hawkr.admin.delegation.v1alpha1.EndSessionResponse.session:type_name -> hawkr.admin.delegation.v1alpha1.Session
+	10, // 56: hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse.summary:type_name -> hawkr.admin.delegation.v1alpha1.SessionSummary
+	51, // 57: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.action:type_name -> hawkr.delegation.v1alpha1.AuditAction
+	53, // 58: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.resource_type:type_name -> hawkr.delegation.v1alpha1.AuditResourceType
+	54, // 59: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.result:type_name -> hawkr.delegation.v1alpha1.AuditResult
+	49, // 60: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_start:type_name -> google.protobuf.Timestamp
+	49, // 61: hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest.create_time_end:type_name -> google.protobuf.Timestamp
+	13, // 62: hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse.audit_logs:type_name -> hawkr.admin.delegation.v1alpha1.AuditLog
+	14, // 63: hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse.capabilities:type_name -> hawkr.admin.delegation.v1alpha1.CapabilityDescriptor
+	4,  // 64: hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest.status:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter
+	15, // 65: hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse.authorizations:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	15, // 66: hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	2,  // 67: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 68: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 69: hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
+	15, // 70: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	5,  // 71: hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse.outcome:type_name -> hawkr.admin.delegation.v1alpha1.GrantOutcome
+	2,  // 72: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.source:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationSource
+	48, // 73: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.capabilities:type_name -> hawkr.delegation.v1alpha1.Capability
+	49, // 74: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest.effective_until:type_name -> google.protobuf.Timestamp
+	15, // 75: hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	15, // 76: hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse.authorization:type_name -> hawkr.admin.delegation.v1alpha1.Authorization
+	16, // 77: hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse.entries:type_name -> hawkr.admin.delegation.v1alpha1.AuthorizationHistoryEntry
+	17, // 78: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:input_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationRequest
+	19, // 79: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:input_type -> hawkr.admin.delegation.v1alpha1.StartDelegationRequest
+	21, // 80: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:input_type -> hawkr.admin.delegation.v1alpha1.ListSessionsRequest
+	23, // 81: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:input_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionRequest
+	25, // 82: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionRequest
+	27, // 83: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:input_type -> hawkr.admin.delegation.v1alpha1.EndSessionRequest
+	29, // 84: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:input_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryRequest
+	31, // 85: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:input_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsRequest
+	33, // 86: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:input_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesRequest
+	35, // 87: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsRequest
+	37, // 88: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationRequest
+	39, // 89: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationRequest
+	41, // 90: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationRequest
+	43, // 91: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:input_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationRequest
+	45, // 92: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:input_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryRequest
+	18, // 93: hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation:output_type -> hawkr.admin.delegation.v1alpha1.PreflightDelegationResponse
+	20, // 94: hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation:output_type -> hawkr.admin.delegation.v1alpha1.StartDelegationResponse
+	22, // 95: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions:output_type -> hawkr.admin.delegation.v1alpha1.ListSessionsResponse
+	24, // 96: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeSession:output_type -> hawkr.admin.delegation.v1alpha1.RevokeSessionResponse
+	26, // 97: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSession:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionResponse
+	28, // 98: hawkr.admin.delegation.v1alpha1.DelegationAdminService.EndSession:output_type -> hawkr.admin.delegation.v1alpha1.EndSessionResponse
+	30, // 99: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetSessionSummary:output_type -> hawkr.admin.delegation.v1alpha1.GetSessionSummaryResponse
+	32, // 100: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs:output_type -> hawkr.admin.delegation.v1alpha1.ListAuditLogsResponse
+	34, // 101: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListCapabilities:output_type -> hawkr.admin.delegation.v1alpha1.ListCapabilitiesResponse
+	36, // 102: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationsResponse
+	38, // 103: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GetAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GetAuthorizationResponse
+	40, // 104: hawkr.admin.delegation.v1alpha1.DelegationAdminService.GrantAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.GrantAuthorizationResponse
+	42, // 105: hawkr.admin.delegation.v1alpha1.DelegationAdminService.UpdateAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.UpdateAuthorizationResponse
+	44, // 106: hawkr.admin.delegation.v1alpha1.DelegationAdminService.RevokeAuthorization:output_type -> hawkr.admin.delegation.v1alpha1.RevokeAuthorizationResponse
+	46, // 107: hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizationHistory:output_type -> hawkr.admin.delegation.v1alpha1.ListAuthorizationHistoryResponse
+	93, // [93:108] is the sub-list for method output_type
+	78, // [78:93] is the sub-list for method input_type
+	78, // [78:78] is the sub-list for extension type_name
+	78, // [78:78] is the sub-list for extension extendee
+	0,  // [0:78] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_delegation_v1alpha1_delegation_proto_init() }

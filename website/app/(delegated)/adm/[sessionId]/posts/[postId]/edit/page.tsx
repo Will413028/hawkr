@@ -13,7 +13,8 @@ export default async function Page({
 	const { postId } = await params;
 	return (
 		<DelegatedCapabilityGate
-			capability="posts.write"
+			area="posts"
+			level="write"
 			reason={text.gateEditReason}
 			backSegment="posts"
 			backLabel={text.gateBack}

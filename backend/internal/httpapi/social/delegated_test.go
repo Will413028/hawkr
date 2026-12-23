@@ -90,7 +90,6 @@ type fakeRunner struct {
 	calls    []string
 	caller   moddelegation.DelegatedCaller
 	write    moddelegation.DelegatedWrite
-	audit    uuid.UUID
 	err      error
 	failures []error
 	replays  []string
@@ -140,17 +139,14 @@ func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.Delegate
 }
 
 func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite,
-	do func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+	do func(context.Context, seller.Store, *delegatedactor.Actor) error) error {
 	f.calls = append(f.calls, "write:"+string(c.Method.Action))
 	f.caller, f.write = c, w
 	if f.err != nil {
-		return moddelegation.DelegatedWriteResult{}, f.err
+		return f.err
 	}
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
-	if err := do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}); err != nil {
-		return moddelegation.DelegatedWriteResult{}, err
-	}
-	return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit}, nil
+	return do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID})
 }
 
 type fakePosts struct {
@@ -289,7 +285,7 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 		t.Fatal(err)
 	}
 	s := &fakeSessions{sessions: sessions}
-	r := &fakeRunner{audit: uuid.New()}
+	r := &fakeRunner{}
 	p := &fakePosts{post: social.Post{ID: uuid.New(), StoreID: delegatedStore, Body: "內文", Version: 3, Status: social.StatusDraft, CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}}
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
@@ -624,7 +620,7 @@ func TestCreatePassesTheRequestIDAndTheSessionToTheComponent(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := e.runner.write
-	if w.RequestID.String() != requestID || w.PayloadHash == "" {
+	if w.RequestID.String() != requestID {
 		t.Fatalf("write = %+v", w)
 	}
 	if e.posts.create.Body != "新貼文" || e.posts.create.ImageToken != "tok" || !slices.Equal(e.posts.create.Hashtags, []string{"#a"}) {
@@ -635,13 +631,6 @@ func TestCreatePassesTheRequestIDAndTheSessionToTheComponent(t *testing.T) {
 	}
 	if resp.Msg.GetPost().GetBody() != e.posts.post.Body {
 		t.Fatalf("response = %v", resp.Msg)
-	}
-	first := e.runner.write.PayloadHash
-	if _, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: requestID, Body: "另一篇"}, goodSession)); err != nil {
-		t.Fatal(err)
-	}
-	if e.runner.write.PayloadHash == first {
-		t.Fatal("不同內容的雜湊相同")
 	}
 }
 func TestUpdateMergesOnlyTheMaskedFields(t *testing.T) {
@@ -842,13 +831,6 @@ func TestDelegatedCreateWithAPublishTimeNeedsThePublishCapability(t *testing.T) 
 	}
 	if e.runner.caller.Method.Capability != moddelegation.CapabilityPostsPublish || e.runner.caller.Method.Action != moddelegation.AuditPostCreate || e.posts.actors["CreatePost"] == nil {
 		t.Fatalf("交給元件的宣告 %+v", e.runner.caller.Method)
-	}
-	first := e.runner.write.PayloadHash
-	if _, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Release: publishAt(at.Add(time.Hour))}, goodSession)); err != nil {
-		t.Fatal(err)
-	}
-	if e.runner.write.PayloadHash == first {
-		t.Fatal("不同發布時間的雜湊相同")
 	}
 }
 

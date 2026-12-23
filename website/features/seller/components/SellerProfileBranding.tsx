@@ -1,5 +1,6 @@
 "use client";
 
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
@@ -7,7 +8,11 @@ import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
 import { ossImageUrl } from "@/lib/media/cdn";
 import type { StorefrontWriteResult } from "@/lib/seller/repo";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import {
+	useMediaUploadRepo,
+	useSellerDataScope,
+	useStorefrontRepo,
+} from "@/lib/seller-data/scope";
 
 export interface SellerProfileBrandingProps {
 	logoUrl: string | null | undefined;
@@ -49,11 +54,13 @@ export function SellerProfileBranding({
 	readOnly = false,
 }: SellerProfileBrandingProps) {
 	const scope = useSellerDataScope();
+	const storefrontRepo = useStorefrontRepo();
+	const mediaRepo = useMediaUploadRepo();
 
 	const canUpload =
 		!readOnly &&
-		scope.hasCapability("storefront.write") &&
-		scope.hasCapability("media.upload");
+		scope.hasCapability(Capability.STOREFRONT_WRITE) &&
+		scope.hasCapability(Capability.MEDIA_UPLOAD);
 	const [uploadingLogo, setUploadingLogo] = React.useState(false);
 	const [uploadingCover, setUploadingCover] = React.useState(false);
 	const [activeTab, setActiveTab] = React.useState<SellerPreviewTab>("shop");
@@ -136,17 +143,15 @@ export function SellerProfileBranding({
 			const logo = field === "logo";
 			setBusy(true);
 			try {
-				const uploaded = await scope.repos.media.uploadImageFile(file);
+				const uploaded = await mediaRepo.uploadImageFile(file);
 				const written = logo
-					? await scope.repos.storefront.updateStoreLogo(
+					? await storefrontRepo.updateStoreLogo(
 							storeEtag,
 							uploaded.stagedToken,
-							{ expectedVersion: storeEtag },
 						)
-					: await scope.repos.storefront.updateStoreCover(
+					: await storefrontRepo.updateStoreCover(
 							storeEtag,
 							uploaded.stagedToken,
-							{ expectedVersion: storeEtag },
 						);
 				await onSaved(written);
 			} catch (e) {
@@ -156,7 +161,14 @@ export function SellerProfileBranding({
 				setBusy(false);
 			}
 		},
-		[onError, onSaved, replaceLocalPreview, scope, storeEtag],
+		[
+			mediaRepo,
+			onError,
+			onSaved,
+			replaceLocalPreview,
+			storefrontRepo,
+			storeEtag,
+		],
 	);
 
 	const onFileInput =

@@ -71,11 +71,11 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 	if err != nil {
 		return model.DelegationSummary{}, err
 	}
-	c, err := q.DelegationAuditSummary(ctx, id)
+	c, err := q.DelegationAuditSummary(ctx, store.DelegationAuditSummaryParams{SessionID: id, ReadActions: model.ReadAuditActions()})
 	if err != nil {
 		return model.DelegationSummary{}, fmt.Errorf("delegation：計算代行摘要：%w", err)
 	}
-	actionRows, err := q.DelegationAuditActionCounts(ctx, id)
+	actionRows, err := q.DelegationAuditActionCounts(ctx, store.DelegationAuditActionCountsParams{SessionID: id, ReadActions: model.ReadAuditActions()})
 	if err != nil {
 		return model.DelegationSummary{}, fmt.Errorf("delegation：計算代行各動作筆數：%w", err)
 	}

@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "a10-10-after-sales-granted-to-delegate",
+      "stack": "website",
+      "file": "website/features/delegated-operations/state/delegated-scope.ts",
+      "old": "!isOwnerOnlyCapability(capability) && capabilities.includes(capability)",
+      "new": "capability === \"orders.after_sales\" ||\n\t\t\t(!isOwnerOnlyCapability(capability) && capabilities.includes(capability))",
+      "test": "features/delegated-operations/state/delegated-scope.unit.test.ts never grants the owner-only capability orders.after_sales",
+      "why": "代行拿到只限店主的售後處理"
+    },
+    {
+      "id": "a10-10-acting-notice-missing",
+      "stack": "website",
+      "file": "website/features/delegated-operations/state/delegated-scope.ts",
+      "old": "actingNotice: args.actingNotice,",
+      "new": "actingNotice: null,",
+      "test": "features/delegated-operations/state/delegated-scope.unit.test.ts carries the acting notice the provider gave",
+      "why": "代行確認視窗沒有說明"
+    },
+    {
+      "id": "a10-10-session-key-without-id",
+      "stack": "website",
+      "file": "website/features/delegated-operations/state/session-client.ts",
+      "old": "[...DELEGATED_QUERY_ROOT, \"session\", sessionId] as const",
+      "new": "[...DELEGATED_QUERY_ROOT, \"session\", sessionId.slice(0, 0)] as const",
+      "test": "features/delegated-operations/state/end-session-return.unit.test.ts never shows the previous session's data under another session's address",
+      "why": "換工作階段時沿用前一個的快取"
+    },
+    {
+      "id": "a10-10-smuggled-header-forwarded",
+      "stack": "website",
+      "file": "website/app/(delegated)/adm/api/_forward.ts",
+      "old": "acceptLanguage: request.headers.get(\"accept-language\"),",
+      "new": "acceptLanguage: request.headers.get(\"x-account-id\"),",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 瀏覽器夾帶的其他標頭一個都不轉發",
+      "why": "瀏覽器夾帶的標頭值被轉給單體"
+    }
+  ]
+}

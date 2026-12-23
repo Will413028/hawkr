@@ -20,8 +20,6 @@ type Actor struct {
 
 	AuditID uuid.UUID
 
-	PayloadHash string
-
 	ResourceVersionBefore *int64
 	CorrelationID         string
 	UserAgent             string

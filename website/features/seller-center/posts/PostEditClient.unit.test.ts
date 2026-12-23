@@ -11,7 +11,7 @@ const fetchSellerPostDetail = vi.fn();
 const composeProps = vi.fn((_props: unknown) => null);
 
 const scope = {
-	workspaceBase: null,
+	workspaceBase: "/seller-center",
 	repos: {
 		posts: {
 			fetchSellerPostDetail: (id: string) => fetchSellerPostDetail(id),
@@ -21,6 +21,7 @@ const scope = {
 
 vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => scope,
+	usePostRepo: () => scope.repos.posts,
 }));
 vi.mock("./PostComposeClient", () => ({
 	default: (props: unknown) => {

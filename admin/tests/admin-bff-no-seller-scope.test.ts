@@ -46,15 +46,23 @@ function captureUpstream(setCookies: string[] = []) {
 	return seen;
 }
 
-test("general BFF rejects a request carrying a reserved delegated-operation header", async () => {
+test("general BFF does not forward a smuggled delegation or identity header", async () => {
 	const upstream = captureUpstream();
 	const response = await bffRequest(["api", "v1", "admin", "sellers", "42"], {
-		headers: { "X-HK-Operation-Session": "should-be-rejected" },
+		headers: {
+			"X-Delegation-Session": "smuggled",
+			"X-HK-Operation-Session": "smuggled",
+			"X-HK-Origin-Auth": "smuggled",
+		},
 	});
-	assert.equal(response.status, 403);
-	const body = await response.json();
-	assert.equal(body.message, "請求包含保留的代行營運標頭");
-	assert.equal(upstream.calls, 0);
+	assert.equal(response.status, 200);
+	for (const name of [
+		"x-delegation-session",
+		"x-hk-operation-session",
+		"x-hk-origin-auth",
+	]) {
+		assert.equal(upstream.headers?.get(name), null, name);
+	}
 });
 
 test("general BFF sends the Access JWT as Bearer and forwards no browser credential", async () => {

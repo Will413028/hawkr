@@ -2,9 +2,6 @@ package delegation
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -42,19 +39,6 @@ type DelegatedWrite struct {
 	ResourceName string
 
 	Version *int64
-
-	PayloadHash string
-}
-
-type DelegatedWriteResult struct {
-	Store      seller.Store
-	AuditLogID uuid.UUID
-}
-
-func DelegatedPayloadHash(parts ...any) string {
-	raw, _ := json.Marshal(parts)
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
 }
 
 func (m *Module) operableStore(ctx context.Context, storeID int64) (seller.Store, error) {
@@ -112,9 +96,6 @@ func (m *Module) recordRead(ctx context.Context, c DelegatedCaller, resourceID s
 		SessionID: c.Session.ID, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource, ResourceID: resourceID,
 		RequestID: requestID, CorrelationID: c.CorrelationID, UserAgent: c.UserAgent,
 	}
-	if !c.Method.Action.IsRead() {
-		in.PayloadHash = DelegatedPayloadHash(c.Method.Action, resourceID)
-	}
 	err := m.audit.RecordOperation(ctx, in, model.OperationOutcome{})
 	if err != nil {
 		return fmt.Errorf("delegation：代行讀取沒有寫進稽核：%w", err)
@@ -130,30 +111,27 @@ func (m *Module) CheckDelegated(ctx context.Context, c DelegatedCaller) error {
 	return err
 }
 
-func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) (DelegatedWriteResult, error) {
-	if w.PayloadHash == "" {
-		return DelegatedWriteResult{}, model.Deny(model.DenialInvalidCommand, "請求內容雜湊為必填")
-	}
+func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
 	if err := model.CheckSession(c.Session, c.Method.Capability); err != nil {
-		return DelegatedWriteResult{}, err
+		return err
 	}
 	st, err := m.operableStore(ctx, c.Session.Target.StoreID)
 	if err != nil {
-		return DelegatedWriteResult{}, err
+		return err
 	}
 	in := auditInput(c, w)
 	in.AuditID = m.newID()
 	if err := do(ctx, st, actorOf(in, c)); err != nil {
-		return DelegatedWriteResult{}, err
+		return err
 	}
 	found, err := m.audit.SucceededOperationExists(ctx, in.AuditID)
 	if err != nil {
-		return DelegatedWriteResult{}, err
+		return err
 	}
 	if !found {
-		return DelegatedWriteResult{}, fmt.Errorf("delegation：代行寫入 %s 成功，卻沒有稽核列（不變式被破壞：資源模組沒發事件？）", in.RequestID)
+		return fmt.Errorf("delegation：代行寫入 %s 成功，卻沒有稽核列（不變式被破壞：資源模組沒發事件？）", in.RequestID)
 	}
-	return DelegatedWriteResult{Store: st, AuditLogID: in.AuditID}, nil
+	return nil
 }
 
 func (m *Module) RecordDelegatedFailure(ctx context.Context, c DelegatedCaller, w DelegatedWrite, cause error) {
@@ -166,22 +144,18 @@ func (m *Module) RecordDelegatedReplay(ctx context.Context, c DelegatedCaller, w
 	return m.audit.RecordReplay(ctx, auditInput(c, w))
 }
 
-func auditPayloadHash(w DelegatedWrite) string {
-	return w.PayloadHash
-}
-
 func auditInput(c DelegatedCaller, w DelegatedWrite) model.OperationAuditInput {
 	return model.OperationAuditInput{
 		SessionID: c.Session.ID, Capability: c.Method.Capability, Action: c.Method.Action, ResourceType: c.Method.Resource,
 		ResourceID: w.ResourceID, ResourceName: w.ResourceName, ResourceVersionBefore: w.Version,
-		RequestID: w.RequestID.String(), CorrelationID: c.CorrelationID, UserAgent: c.UserAgent, PayloadHash: auditPayloadHash(w),
+		RequestID: w.RequestID.String(), CorrelationID: c.CorrelationID, UserAgent: c.UserAgent,
 	}
 }
 
 func actorOf(in model.OperationAuditInput, c DelegatedCaller) *delegatedactor.Actor {
 	return &delegatedactor.Actor{
 		SessionID: c.Session.ID, AdminID: c.Session.Actor.AdminID, StoreID: c.Session.Target.StoreID,
-		RequestID: in.RequestID, PayloadHash: in.PayloadHash, AuditID: in.AuditID,
+		RequestID: in.RequestID, AuditID: in.AuditID,
 		ResourceVersionBefore: in.ResourceVersionBefore, CorrelationID: in.CorrelationID, UserAgent: in.UserAgent,
 	}
 }
@@ -523,7 +497,7 @@ func (m *Module) writeAuditInput(w postWrite, rt AuditResourceType, a *delegated
 	return model.OperationAuditInput{
 		SessionID: a.SessionID, Capability: w.capability, Action: w.action, ResourceType: rt,
 		ResourceID: resourceID, ResourceName: name, ResourceVersionBefore: a.ResourceVersionBefore,
-		RequestID: a.RequestID, CorrelationID: a.CorrelationID, UserAgent: a.UserAgent, PayloadHash: a.PayloadHash,
+		RequestID: a.RequestID, CorrelationID: a.CorrelationID, UserAgent: a.UserAgent,
 		AuditID: a.AuditID,
 	}
 }

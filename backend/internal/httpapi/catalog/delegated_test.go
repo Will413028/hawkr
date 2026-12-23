@@ -75,7 +75,6 @@ func sessionWith(caps ...moddelegation.Capability) moddelegation.DelegationSessi
 type fakeRunner struct {
 	readID   string
 	write    moddelegation.DelegatedWrite
-	audit    uuid.UUID
 	failures []error
 	replays  []string
 	deny     error
@@ -90,16 +89,13 @@ func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.Delegate
 }
 
 func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite,
-	do func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+	do func(context.Context, seller.Store, *delegatedactor.Actor) error) error {
 	f.write, f.action, f.capability = w, c.Method.Action, c.Method.Capability
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
 	if f.deny != nil {
-		return moddelegation.DelegatedWriteResult{}, f.deny
+		return f.deny
 	}
-	if err := do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}); err != nil {
-		return moddelegation.DelegatedWriteResult{}, err
-	}
-	return moddelegation.DelegatedWriteResult{Store: st, AuditLogID: f.audit}, nil
+	return do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID})
 }
 
 func (f *fakeRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error { return nil }
@@ -246,7 +242,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	}
 	logger := slog.New(slog.DiscardHandler)
 	sessions := &fakeSessions{sessions: map[string]moddelegation.DelegationSession{goodSessionRef: sessionWith(caps...)}}
-	runner := &fakeRunner{audit: uuid.New()}
+	runner := &fakeRunner{}
 	m := &fakeDelegatedModule{product: sampleProduct()}
 	idem := &fakeIdem{}
 	h, err := NewApp(m, noOwner{}, runner, idem, images, logger)
@@ -440,7 +436,7 @@ func TestEveryDelegatedWriteGoesThroughTheAuditedComponent(t *testing.T) {
 		if err := r.calls(t)[proc](); err != nil {
 			t.Fatalf("%s：%v", proc, err)
 		}
-		if r.runner.write.RequestID == (uuid.UUID{}) || r.runner.write.PayloadHash == "" {
+		if r.runner.write.RequestID == (uuid.UUID{}) {
 			t.Errorf("%s 沒有經過 DelegatedWrite：%+v", proc, r.runner.write)
 		}
 	}
@@ -536,32 +532,25 @@ func TestCreatePassesTheOperationRequestIDToTheRunner(t *testing.T) {
 	if w.RequestID.String() != op {
 		t.Fatalf("交給元件的 request_id = %s", w.RequestID)
 	}
-	if w.ResourceName != "山藥" || w.PayloadHash == "" {
+	if w.ResourceName != "山藥" {
 		t.Fatalf("建立的稽核資料 = %+v", w)
 	}
 }
 
-func TestDelegatedUpdateReplacesTheWholeInputAndHashesItsContent(t *testing.T) {
+func TestDelegatedUpdateReplacesTheWholeInput(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
 	id := uuid.UUID{1}.String()
-	send := func(title string) string {
+	send := func(title string) {
 		in := sampleInput()
 		in.Title = title
 		if _, err := r.client.UpdateProduct(t.Context(), asSession(&pb.UpdateProductRequest{RequestId: operation(), ProductId: id, Etag: catalog.Etag(41), Product: in})); err != nil {
 			t.Fatal(err)
 		}
-		return r.runner.write.PayloadHash
 	}
-	h1 := send("同一個")
+	send("同一個")
 	if got := r.m.inputs[0]; got.Title != "同一個" || r.m.versions[0] != 41 {
 		t.Fatalf("模組收到 %+v、版本 %d，預期整份輸入與 etag 的 41", got, r.m.versions[0])
-	}
-	if send("同一個") != h1 {
-		t.Fatal("同樣的內容，請求內容雜湊不同")
-	}
-	if send("不同") == h1 {
-		t.Fatal("內容不同，請求內容雜湊卻相同")
 	}
 	if r.runner.write.ResourceID != id || r.runner.write.Version == nil || *r.runner.write.Version != 41 {
 		t.Fatalf("稽核的資源 = %+v", r.runner.write)
@@ -773,13 +762,6 @@ func TestBatchUnpublishIsOneComponentCallOneModuleCallAndOrderIndependentHash(t 
 	}
 	if unpublish != 1 || r.runner.write.ResourceName != "2 項商品" {
 		t.Fatalf("模組批次呼叫 %d 次、稽核名稱 %q", unpublish, r.runner.write.ResourceName)
-	}
-	h1 := r.runner.write.PayloadHash
-	if _, err := r.client.BatchArchiveProducts(t.Context(), asSession(batchRequest(item(1, catalog.Etag(7)), item(2, catalog.Etag(4))))); err != nil {
-		t.Fatal(err)
-	}
-	if r.runner.write.PayloadHash != h1 {
-		t.Fatal("同一批商品換了順序，請求內容雜湊不同")
 	}
 	ps := res.Msg.GetProducts()
 	if len(ps) != 2 || ps[0].GetProductId() != a.String() || ps[0].GetEtag() != catalog.Etag(5) || ps[1].GetStatus() != pb.ProductStatus_PRODUCT_STATUS_ARCHIVED {

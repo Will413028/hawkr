@@ -214,8 +214,12 @@ func idempotentPostWrite[Resp proto.Message](ctx context.Context, h *App, wc wri
 		}
 		return httpdelegation.IdempotentWrite(ctx, h.runner, h.idem, h.log, c,
 			httpdelegation.Write[Resp]{Procedure: wc.procedure, Request: wc.request, Audit: wc.audit, New: newResp},
-			do,
-			func(ctx context.Context, v writtenPost, _ moddelegation.DelegatedWriteResult) (Resp, error) {
+			func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (Resp, error) {
+				v, err := do(ctx, st, actor)
+				if err != nil {
+					var zero Resp
+					return zero, err
+				}
 				return respond(ctx, v)
 			})
 	}
@@ -270,7 +274,6 @@ func (h *App) CreatePost(ctx context.Context, req *connect.Request[pb.CreatePost
 		procedure: socialv1alpha1connect.SocialAppServiceCreatePostProcedure, method: method, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceName: postPreview(msg.GetBody()),
-			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostCreate, msg.GetBody(), msg.GetImageStagedToken(), productID, msg.GetHashtagInputs(), publishNow, publishAt),
 		},
 	}, func() *pb.CreatePostResponse { return &pb.CreatePostResponse{} },
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
@@ -373,7 +376,6 @@ func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePost
 		procedure: socialv1alpha1connect.SocialAppServiceUpdatePostProcedure, request: req.Msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceID: id.String(), Version: &version,
-			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostUpdate, in.PostID, in.Version, in.Body, in.ImageToken, in.ClearImage, in.SetProduct, in.ProductID, in.Hashtags),
 		},
 	}, func() *pb.UpdatePostResponse { return &pb.UpdatePostResponse{} },
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
@@ -407,7 +409,7 @@ func transition[Resp proto.Message](ctx context.Context, h *App, procedure strin
 	}
 	return idempotentPostWrite(ctx, h, writeCall{
 		procedure: procedure, request: req,
-		audit: moddelegation.DelegatedWrite{RequestID: idRequest, ResourceID: id.String(), Version: &version, PayloadHash: moddelegation.DelegatedPayloadHash(action, id, version)},
+		audit: moddelegation.DelegatedWrite{RequestID: idRequest, ResourceID: id.String(), Version: &version},
 	}, newResp,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
 			p, err := do(ctx, st, id, version, actor)
@@ -462,7 +464,7 @@ func (h *App) DeletePost(ctx context.Context, req *connect.Request[pb.DeletePost
 	if err != nil {
 		return nil, err
 	}
-	audit := moddelegation.DelegatedWrite{RequestID: requestID, ResourceID: id.String(), PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostDelete, id, version)}
+	audit := moddelegation.DelegatedWrite{RequestID: requestID, ResourceID: id.String()}
 	if version != 0 {
 		audit.Version = &version
 	}
@@ -503,7 +505,6 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 		procedure: socialv1alpha1connect.SocialAppServiceSchedulePostProcedure, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceID: id.String(), Version: &version,
-			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostSchedule, id, version, publishAt.UTC()),
 		},
 	}, func() *pb.SchedulePostResponse { return &pb.SchedulePostResponse{} },
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {

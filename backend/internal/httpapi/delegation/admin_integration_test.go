@@ -140,9 +140,9 @@ func (e *env) auditRow(t *testing.T, sessionID uuid.UUID, action moddelegation.A
 	t.Helper()
 	if _, err := e.d.Pool().Exec(e.ctx, `INSERT INTO delegation.admin_operation_audit_logs
 		(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
-		 origin, capability, action, resource_type, resource_id, resource_name, result, request_id, correlation_id, risk_level, created_at, confirmed_at)
+		 origin, capability, action, resource_type, resource_id, resource_name, result, request_id, correlation_id, risk_level, created_at)
 		SELECT $1, id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
-		 'INTERACTIVE', $3, $4, $5, '1', 'x', 'SUCCEEDED', $6, 'c', $7, $8::timestamptz, $8::timestamptz
+		 'INTERACTIVE', $3, $4, $5, '1', 'x', 'SUCCEEDED', $6, 'c', $7, $8::timestamptz
 		FROM delegation.delegated_operation_sessions WHERE id = $2`,
 		uuid.NewV7(), sessionID, string(capability), string(action), string(resource), uuid.NewV7().String(), string(action.RiskLevel()), e.now); err != nil {
 		t.Fatal(err)

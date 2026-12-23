@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import { delegatedCapabilityGroups } from "./labels";
 
 const EVERY_CAPABILITY = Object.values(Capability)
-	.filter((value) => typeof value === "string")
-	.filter((name) => name !== "UNSPECIFIED")
-	.map((name) => name.toLowerCase().replace("_", "."));
+	.filter((value) => typeof value === "number")
+	.filter((value) => value !== Capability.UNSPECIFIED);
 
 describe("delegatedCapabilityGroups", () => {
 	it("lists every capability of the contract exactly once", () => {
@@ -20,17 +19,13 @@ describe("delegatedCapabilityGroups", () => {
 	it("groups by area and names each capability from the shared catalog", () => {
 		expect(
 			delegatedCapabilityGroups([
-				"orders.fulfill",
-				"posts.publish",
-				"orders.read",
+				Capability.ORDERS_FULFILL,
+				Capability.POSTS_PUBLISH,
+				Capability.ORDERS_READ,
 			]),
 		).toEqual([
 			{ area: "posts", labels: ["發布與下架貼文"] },
 			{ area: "orders", labels: ["出貨", "查看訂單"] },
 		]);
-	});
-
-	it("skips a capability the catalog does not know", () => {
-		expect(delegatedCapabilityGroups(["posts.teleport"])).toEqual([]);
 	});
 });

@@ -2,6 +2,7 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import * as Sentry from "@sentry/nextjs";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +13,6 @@ import { Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { SellerProfileBranding } from "@/features/seller/components/SellerProfileBranding";
-import { revalidateOwnSellerProfile } from "@/features/seller-center/profile/actions";
 import CloseStoreSection from "@/features/seller-center/profile/CloseStoreSection";
 import SellerShareCardPreview from "@/features/seller-center/profile/SellerShareCardPreview";
 import { toast } from "@/lib/feedback/toast";
@@ -47,7 +47,7 @@ import {
 	isValidWebsiteUrl,
 	normalizeWebsiteUrl,
 } from "@/lib/seller/website-url";
-import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { useSellerDataScope, useStorefrontRepo } from "@/lib/seller-data/scope";
 
 function formatSaveHint(savedAt: number | null, hasUnsavedChanges: boolean) {
 	if (hasUnsavedChanges) return "尚有未儲存的商店資料";
@@ -66,9 +66,10 @@ export default function SellerProfileClient() {
 	} = useSellerSelf();
 	const invalidateSelf = useInvalidateSellerSelf();
 	const scope = useSellerDataScope();
+	const storefrontRepo = useStorefrontRepo();
 	const t = useTranslations("sellerCenter.storefront");
 
-	const sessionCanWrite = scope.hasCapability("storefront.write");
+	const sessionCanWrite = scope.hasCapability(Capability.STOREFRONT_WRITE);
 	const canWrite =
 		sessionCanWrite &&
 		hasCapability(serverSelf, SellerCapability.STOREFRONT_WRITE);
@@ -90,7 +91,7 @@ export default function SellerProfileClient() {
 	const adoptLatestStore = useVersionConflict({
 		reload: async () => {
 			try {
-				return await scope.repos.storefront.fetchMyStore();
+				return await storefrontRepo.fetchMyStore();
 			} finally {
 				await invalidateSelf();
 			}
@@ -152,7 +153,7 @@ export default function SellerProfileClient() {
 
 	const refreshPublicStore = async (): Promise<boolean> => {
 		try {
-			await revalidateOwnSellerProfile(scope.delegationSessionId ?? undefined);
+			await scope.revalidatePublicProfile();
 			return true;
 		} catch (cause) {
 			Sentry.captureException(cause);
@@ -182,10 +183,10 @@ export default function SellerProfileClient() {
 		const changes = storeFormChanges(submitted, baseline);
 		setSaving(true);
 		try {
-			const written = await scope.repos.storefront.updateMyStore(
-				{ etag, ...changes },
-				{ expectedVersion: etag },
-			);
+			const written = await storefrontRepo.updateMyStore({
+				etag,
+				...changes,
+			});
 			if (written.etag) setEtag(written.etag);
 			setEdits({});
 			setServerContactErrors(null);

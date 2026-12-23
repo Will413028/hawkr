@@ -1,24 +1,7 @@
 import { workspaceOrigin } from "@/lib/config/workspace-host";
 
-const RESERVED_EXACT = new Set([
-	"x-delegation-session",
-	"x-hk-origin-auth",
-	"x-account-id",
-	"x-account-type",
-	"x-admin-actor-id",
-	"x-delegated-store-id",
-	"x-impersonated-user-id",
-	"x-delegation-session-id",
-	"x-delegation-capability",
-	"x-delegation-audit-id",
-	"x-acting-store-id",
-]);
-
-const RESERVED_PREFIXES = ["x-hk-operation-", "x-delegated-operation-"];
-
 export type DelegatedRejectionCode =
 	| "CSRF_REJECTED"
-	| "RESERVED_HEADER"
 	| "IDENTITY_MISSING"
 	| "INVALID_PATH_PARAM"
 	| "INVALID_BODY"
@@ -34,14 +17,6 @@ export class DelegatedRequestRejectedError extends Error {
 		this.code = code;
 		this.status = status;
 	}
-}
-
-function isReservedHeader(name: string): boolean {
-	const lower = name.toLowerCase();
-	return (
-		RESERVED_EXACT.has(lower) ||
-		RESERVED_PREFIXES.some((prefix) => lower.startsWith(prefix))
-	);
 }
 
 function isLocalDevelopmentOrigin(origin: string): boolean {
@@ -61,7 +36,7 @@ function isLocalDevelopmentOrigin(origin: string): boolean {
 	);
 }
 
-export function assertSameOriginMutation(request: Request): void {
+export function assertDelegatedBrowserRequest(request: Request): void {
 	if (request.method === "GET" || request.method === "HEAD") return;
 	if (request.headers.get("x-requested-with") !== "XMLHttpRequest") {
 		throw new DelegatedRequestRejectedError("CSRF_REJECTED", 403);
@@ -71,17 +46,4 @@ export function assertSameOriginMutation(request: Request): void {
 	if (origin !== workspaceOrigin() && !isLocalDevelopmentOrigin(origin)) {
 		throw new DelegatedRequestRejectedError("CSRF_REJECTED", 403);
 	}
-}
-
-export function assertNoReservedHeaders(request: Request): void {
-	for (const [name] of request.headers) {
-		if (isReservedHeader(name)) {
-			throw new DelegatedRequestRejectedError("RESERVED_HEADER", 400);
-		}
-	}
-}
-
-export function assertDelegatedBrowserRequest(request: Request): void {
-	assertNoReservedHeaders(request);
-	assertSameOriginMutation(request);
 }

@@ -404,57 +404,55 @@ extension Hawkr_Delegation_V1alpha1_AuditAction {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
       return "更新店面資料"
-    case (.zhTw, 4), (.en, 4):
+    case (.zhTw, 2), (.en, 2):
       return "建立商品"
-    case (.zhTw, 5), (.en, 5):
+    case (.zhTw, 3), (.en, 3):
       return "編輯商品"
-    case (.zhTw, 6), (.en, 6):
+    case (.zhTw, 4), (.en, 4):
       return "上架商品"
-    case (.zhTw, 7), (.en, 7):
+    case (.zhTw, 5), (.en, 5):
       return "下架商品"
-    case (.zhTw, 8), (.en, 8):
+    case (.zhTw, 6), (.en, 6):
       return "批次下架商品"
-    case (.zhTw, 9), (.en, 9):
+    case (.zhTw, 7), (.en, 7):
       return "刪除商品"
-    case (.zhTw, 10), (.en, 10):
+    case (.zhTw, 8), (.en, 8):
       return "調整庫存"
-    case (.zhTw, 11), (.en, 11):
+    case (.zhTw, 9), (.en, 9):
       return "設定庫存"
-    case (.zhTw, 12), (.en, 12):
+    case (.zhTw, 10), (.en, 10):
       return "商品轉為草稿"
-    case (.zhTw, 13), (.en, 13):
+    case (.zhTw, 11), (.en, 11):
       return "建立貼文"
-    case (.zhTw, 14), (.en, 14):
+    case (.zhTw, 12), (.en, 12):
       return "編輯貼文"
-    case (.zhTw, 15), (.en, 15):
+    case (.zhTw, 13), (.en, 13):
       return "發布貼文"
-    case (.zhTw, 16), (.en, 16):
+    case (.zhTw, 14), (.en, 14):
       return "下架貼文"
-    case (.zhTw, 17), (.en, 17):
+    case (.zhTw, 15), (.en, 15):
       return "排程發布貼文"
-    case (.zhTw, 18), (.en, 18):
+    case (.zhTw, 16), (.en, 16):
       return "查看訂單完整收件資訊"
-    case (.zhTw, 19), (.en, 19):
+    case (.zhTw, 17), (.en, 17):
       return "查看店面內容"
-    case (.zhTw, 20), (.en, 20):
+    case (.zhTw, 18), (.en, 18):
       return "查看商品"
-    case (.zhTw, 21), (.en, 21):
+    case (.zhTw, 19), (.en, 19):
       return "查看貼文"
-    case (.zhTw, 22), (.en, 22):
+    case (.zhTw, 20), (.en, 20):
       return "查看訂單"
-    case (.zhTw, 23), (.en, 23):
-      return "稽核補正（維運）"
-    case (.zhTw, 24), (.en, 24):
+    case (.zhTw, 21), (.en, 21):
       return "上傳檔案（被拒絕）"
-    case (.zhTw, 25), (.en, 25):
+    case (.zhTw, 22), (.en, 22):
       return "刪除貼文"
-    case (.zhTw, 26), (.en, 26):
+    case (.zhTw, 23), (.en, 23):
       return "取消貼文排程"
-    case (.zhTw, 27), (.en, 27):
+    case (.zhTw, 24), (.en, 24):
       return "出貨訂單"
-    case (.zhTw, 28), (.en, 28):
+    case (.zhTw, 25), (.en, 25):
       return "取消訂單"
-    case (.zhTw, 29), (.en, 29):
+    case (.zhTw, 26), (.en, 26):
       return "訂單退款"
     default:
       return nil

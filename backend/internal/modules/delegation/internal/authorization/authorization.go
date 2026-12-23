@@ -24,6 +24,7 @@ func authorizationEffective(a store.DelegationSellerDelegationAuthorization, now
 func toDelegationAuthorization(a store.DelegationSellerDelegationAuthorization, admins map[int64]identity.Admin, now time.Time) model.DelegationAuthorization {
 	out := model.DelegationAuthorization{
 		ID:                    a.ID,
+		StoreID:               a.TargetStoreID,
 		Source:                model.AuthorizationSource(a.Source),
 		SourceReference:       a.SourceReference,
 		Capabilities:          model.ToCapabilities(a.GrantedCapabilities),
@@ -38,9 +39,6 @@ func toDelegationAuthorization(a store.DelegationSellerDelegationAuthorization, 
 		Effective:             authorizationEffective(a, now),
 		CreatedAt:             a.CreatedAt,
 		UpdatedAt:             a.UpdatedAt,
-	}
-	if a.TargetStoreID != nil {
-		out.StoreID = *a.TargetStoreID
 	}
 	if a.RevokedByAdminID != nil {
 		if revoker, ok := admins[*a.RevokedByAdminID]; ok {
@@ -421,6 +419,7 @@ func (m *Module) writeAuthorizationAudit(ctx context.Context, q *store.Queries, 
 	params := store.InsertDelegationAuthorizationAuditLogParams{
 		ID:                  m.d.NewID(),
 		AuthorizationID:     a.row.ID,
+		TargetStoreID:       a.row.TargetStoreID,
 		Action:              string(a.action),
 		ActorAdminID:        a.admin.ID,
 		ActorDisplayName:    a.admin.Email,
@@ -430,9 +429,6 @@ func (m *Module) writeAuthorizationAudit(ctx context.Context, q *store.Queries, 
 		RequestID:           model.Optional(a.requestID),
 		CorrelationID:       model.Optional(a.correlationID),
 		Now:                 now,
-	}
-	if a.row.TargetStoreID != nil {
-		params.TargetStoreID = *a.row.TargetStoreID
 	}
 	if a.found {
 		params.CapabilitiesBefore = a.before.GrantedCapabilities

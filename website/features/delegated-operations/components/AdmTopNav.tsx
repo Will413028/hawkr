@@ -1,5 +1,6 @@
 "use client";
 
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
 import ThemeToggle from "@/components/shared/ThemeToggle";
@@ -46,7 +47,7 @@ export default function AdmTopNav() {
 			</nav>
 
 			<div className="adm-topnav__actions">
-				{hasCapability("products.write") ? (
+				{hasCapability(Capability.PRODUCTS_WRITE) ? (
 					<Link
 						href={`${base}/products/new`}
 						data-hkui-button=""

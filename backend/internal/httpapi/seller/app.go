@@ -336,7 +336,6 @@ func (h *App) delegatedUpdate(ctx context.Context, c httpdelegation.Caller, req 
 			Procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure, Request: req, New: newUpdateMyStoreResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: strconv.FormatInt(in.StoreID, 10), Version: &version,
-				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditStorefrontUpdate, req.GetStore(), paths),
 			},
 		},
 		func(ctx context.Context, _ model.Store, actor *delegatedactor.Actor) (*pb.UpdateMyStoreResponse, error) {
@@ -344,9 +343,6 @@ func (h *App) delegatedUpdate(ctx context.Context, c httpdelegation.Caller, req 
 				return nil, apperr.PermissionDenied("聯絡人姓名、手機與客服信箱只能由店主維護")
 			}
 			return h.updateStore(ctx, in, actor)
-		},
-		func(_ context.Context, out *pb.UpdateMyStoreResponse, _ moddelegation.DelegatedWriteResult) (*pb.UpdateMyStoreResponse, error) {
-			return out, nil
 		})
 	if err != nil {
 		return nil, err

@@ -143,8 +143,8 @@ export default function SellerOrdersPage() {
 
 	const keyword = useDebouncedKeyword(search);
 	const scope = useSellerDataScope();
-	const delegated = scope.delegationSessionId !== null;
-	const afterSalesTab = activeTab === "after_sales" && !delegated;
+	const handlesAfterSales = scope.hasCapability("orders.after_sales");
+	const afterSalesTab = activeTab === "after_sales" && handlesAfterSales;
 	const listTab = activeTab === "after_sales" ? "pending" : activeTab;
 	const filter = {
 		statuses: SELLER_ORDER_TAB_STATUSES[listTab],
@@ -258,16 +258,16 @@ export default function SellerOrdersPage() {
 			tint: "primary",
 			icon: "check",
 		},
-		...(delegated
-			? []
-			: [
+		...(handlesAfterSales
+			? [
 					{
 						key: "after_sales" as const,
 						label: ut(orderingAfterSaleSellerTab()),
 						tint: "accent" as const,
 						icon: "paper" as const,
 					},
-				]),
+				]
+			: []),
 	];
 
 	return (
@@ -765,7 +765,7 @@ function OrderRow({ order, onOpenDetail, onShip }: OrderRowProps) {
 	const ut = useUiText();
 	const name = buyerName(order, t("deletedBuyer"));
 	const buyerId = order.buyer?.buyerId;
-	const { workspaceBase } = useSellerDataScope();
+	const linksBuyer = useSellerDataScope().hasCapability("orders.buyer_link");
 
 	return (
 		<tr
@@ -795,7 +795,7 @@ function OrderRow({ order, onOpenDetail, onShip }: OrderRowProps) {
 						</span>
 					</span>
 					<span className="seller-orders__buyer-text">
-						{buyerId && workspaceBase === null ? (
+						{buyerId && linksBuyer ? (
 							<Link
 								href={`/seller-center/customers/${encodeURIComponent(buyerId)}`}
 								className="seller-orders__buyer-link"

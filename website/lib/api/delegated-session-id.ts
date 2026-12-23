@@ -1,4 +1,4 @@
-export const DELEGATED_SESSION_HEADER = "X-Page-Session-Id";
+export const DELEGATED_SESSION_HEADER = "X-Delegation-Session";
 
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 

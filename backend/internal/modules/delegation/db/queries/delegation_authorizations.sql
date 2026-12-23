@@ -1,10 +1,4 @@
 
--- name: GetDelegationAuthorizationForStore :one
-SELECT * FROM delegation.seller_delegation_authorizations
-WHERE target_store_id = sqlc.arg(target_store_id)::bigint OR target_store_id IS NULL
-ORDER BY (target_store_id IS NULL)
-LIMIT 1;
-
 -- name: GetDelegationAuthorizationOfStore :one
 SELECT * FROM delegation.seller_delegation_authorizations
 WHERE target_store_id = sqlc.arg(target_store_id)::bigint;
@@ -17,8 +11,7 @@ FOR UPDATE;
 -- name: ListDelegationAuthorizations :many
 SELECT a.*
 FROM delegation.seller_delegation_authorizations a
-WHERE a.target_store_id IS NOT NULL
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
+WHERE (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(status)::text = ''
        OR (sqlc.arg(status)::text = 'effective')
           = (a.revoked_at IS NULL
@@ -31,8 +24,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationAuthorizations :one
 SELECT count(*) FROM delegation.seller_delegation_authorizations a
-WHERE a.target_store_id IS NOT NULL
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
+WHERE (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(status)::text = ''
        OR (sqlc.arg(status)::text = 'effective')
           = (a.revoked_at IS NULL
@@ -49,7 +41,7 @@ INSERT INTO delegation.seller_delegation_authorizations (
     sqlc.arg(now)::timestamptz, sqlc.narg(effective_until), sqlc.arg(approved_by_admin_id),
     sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz
 )
-ON CONFLICT (target_store_id) WHERE target_store_id IS NOT NULL
+ON CONFLICT (target_store_id)
 DO UPDATE SET
     source               = EXCLUDED.source,
     source_reference     = EXCLUDED.source_reference,

@@ -52,7 +52,7 @@ type PublicUploader = (
 	onProgress?: (ratio: number) => void,
 ) => ReturnType<typeof uploadPublicFile>;
 
-export const mediaUploadRepo = createMediaUploadRepo();
+const mediaUploadRepo = createMediaUploadRepo();
 
 export const uploadImageFile: MediaUploadRepo["uploadImageFile"] = (
 	file,

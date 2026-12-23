@@ -31,7 +31,7 @@ test("逐面路由是薄殼，內容 import 既有賣家中心元件", () => {
 test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／queryKeys.buyer", () => {
 	const files = [
 		"features/delegated-operations/state/DelegatedSellerDataProvider.tsx",
-		"lib/seller-data/delegated-repos.ts",
+		"features/delegated-operations/state/delegated-scope.ts",
 		"app/(delegated)/adm/[sessionId]/storefront/page.tsx",
 		"app/(delegated)/adm/[sessionId]/products/page.tsx",
 		"app/(delegated)/adm/[sessionId]/posts/page.tsx",
@@ -86,10 +86,10 @@ test("建立商品：兩個入口與具名路由對得起來", () => {
 
 	assert.match(topNav, /＋ 上架新商品/u);
 	assert.match(topNav, /products\/new/u);
-	assert.match(topNav, /hasCapability\("products\.write"\)/u);
+	assert.match(topNav, /hasCapability\(Capability\.PRODUCTS_WRITE\)/u);
 
 	assert.match(list, /routes\.newHref/u);
-	assert.match(list, /hasCapability\("products\.write"\)/u);
+	assert.match(list, /hasCapability\(Capability\.PRODUCTS_WRITE\)/u);
 	assert.match(list, /canWrite && \(/u);
 
 	assert.ok(

@@ -5,12 +5,29 @@ import { expect, test } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-const SHARED_DIRS = ["features/seller-center", "features/seller"] as const;
+const SHARED_DIRS = [
+	"features/seller-center",
+	"features/seller",
+	"features/product-editor",
+	"lib/hooks",
+] as const;
+
+const ACTING_NOTICE_DIALOGS = [
+	"features/seller-center/orders/AfterSaleDialogs.tsx",
+	"features/seller-center/orders/CancelSellerOrderDialog.tsx",
+];
 
 const DELEGATED_IMPORT =
-	/(?:from\s+|import\s*\(?\s*)["'](?:@\/features\/delegated-operations(?:\/[^"']*)?|@\/lib\/seller-data\/delegated-repos|@\/lib\/api\/delegated(?:-runtime)?|(?:\.\.?\/)+delegated-operations(?:\/[^"']*)?)["']/;
+	/(?:from\s+|import\s*\(?\s*)["'](?:@\/features\/delegated-operations(?:\/[^"']*)?|@\/lib\/api\/delegated(?:-runtime)?|(?:\.\.?\/)+delegated-operations(?:\/[^"']*)?)["']/;
 
-const DELEGATED_MODE_READ = /\.mode\s*[!=]==\s*["']delegated["']/;
+const DELEGATION_DECISIONS = [
+	/\bdelegationSessionId\b/,
+	/\bworkspaceBase\s*(?:[!=]==?|\?\?|\|\||&&|\?(?![.:]))/,
+	/![\w.]*\bworkspaceBase\b/,
+	/\.mode\s*[!=]==?/,
+	/\bscope\.mode\b/,
+	/\{[^}]*\bmode\b[^}]*\}\s*=\s*useSellerDataScope/,
+];
 
 const DELEGATED_COMMANDS = /\bdelegatedCommands\b/;
 
@@ -36,18 +53,28 @@ function sharedFiles(): string[] {
 	return SHARED_DIRS.flatMap((d) => walk(d));
 }
 
-function filesMatching(pattern: RegExp): string[] {
-	return sharedFiles().filter((f) =>
-		pattern.test(readFileSync(join(ROOT, f), "utf8")),
-	);
+function filesMatching(...patterns: RegExp[]): string[] {
+	return sharedFiles().filter((f) => {
+		const source = readFileSync(join(ROOT, f), "utf8");
+		return patterns.some((pattern) => pattern.test(source));
+	});
 }
+
+const decidesByDelegation = (source: string) =>
+	DELEGATION_DECISIONS.some((pattern) => pattern.test(source));
 
 test("共用賣家頁不 import 代行專用程式", () => {
 	expect(filesMatching(DELEGATED_IMPORT)).toEqual([]);
 });
 
-test("共用賣家頁不讀代行模式", () => {
-	expect(filesMatching(DELEGATED_MODE_READ)).toEqual([]);
+test("共用賣家頁與共用 hook 不以工作階段 ID、工作區路徑或 mode 判斷代行", () => {
+	expect(filesMatching(...DELEGATION_DECISIONS)).toEqual([]);
+});
+
+test("代行說明只由取消與退款的確認視窗讀取", () => {
+	expect(filesMatching(/\bactingNotice\b/).sort()).toEqual(
+		ACTING_NOTICE_DIALOGS,
+	);
 });
 
 test("共用賣家頁不用 delegatedCommands", () => {
@@ -62,7 +89,7 @@ test("守門 regex 自我檢查", () => {
 	).toBe(true);
 	expect(
 		DELEGATED_IMPORT.test(
-			'import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";',
+			'import { delegatedTransportOf } from "@/lib/api/delegated";',
 		),
 	).toBe(true);
 	expect(
@@ -74,10 +101,23 @@ test("守門 regex 自我檢查", () => {
 	expect(DELEGATED_IMPORT.test('import { x } from "@/lib/api/client";')).toBe(
 		false,
 	);
-	expect(DELEGATED_MODE_READ.test('if (scope.mode === "delegated") {')).toBe(
-		true,
-	);
-	expect(DELEGATED_MODE_READ.test('if (scope.mode === "seller") {')).toBe(
-		false,
-	);
+	for (const source of [
+		"const delegated = scope.delegationSessionId !== null;",
+		'if (scope.mode === "delegated") {',
+		'enabled: scope.mode === "seller" && hasSeller,',
+		"const { mode } = useSellerDataScope();",
+		"linkProducts={scope.workspaceBase === null}",
+		'href={`${scope.workspaceBase ?? "/seller-center"}/orders`}',
+		"scope.workspaceBase ? a : b",
+		"if (!scope.workspaceBase) return;",
+	]) {
+		expect(decidesByDelegation(source), source).toBe(true);
+	}
+	for (const source of [
+		'scope.hasCapability("orders.after_sales")',
+		"href={`${scope.workspaceBase}/orders`}",
+		"() => productRoutes(scope.workspaceBase),",
+	]) {
+		expect(decidesByDelegation(source), source).toBe(false);
+	}
 });

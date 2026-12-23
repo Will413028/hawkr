@@ -238,15 +238,11 @@ func (h *App) shipDelegated(ctx context.Context, c moddelegation.DelegatedCaller
 			Procedure: orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure, Request: msg, New: newShipOrderResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: orderNo, ResourceName: orderNo,
-				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditOrderShip, in.OrderNo, in.Carrier, in.CarrierName, in.TrackingNo),
 			},
 		},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (*pb.ShipOrderResponse, error) {
 			in.StoreID, in.Actor = st.StoreID, actor
 			return h.ship(ctx, in)
-		},
-		func(_ context.Context, res *pb.ShipOrderResponse, _ moddelegation.DelegatedWriteResult) (*pb.ShipOrderResponse, error) {
-			return res, nil
 		})
 	if err != nil {
 		return nil, err
@@ -350,15 +346,11 @@ func (h *App) cancelDelegated(ctx context.Context, c moddelegation.DelegatedCall
 			Procedure: orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure, Request: msg, New: newCancelSellerOrderResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: orderNo, ResourceName: orderNo,
-				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditOrderCancel, in.OrderNo, in.Remark),
 			},
 		},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (*pb.CancelSellerOrderResponse, error) {
 			in.StoreID, in.Actor = st.StoreID, actor
 			return h.cancelSeller(ctx, in)
-		},
-		func(_ context.Context, res *pb.CancelSellerOrderResponse, _ moddelegation.DelegatedWriteResult) (*pb.CancelSellerOrderResponse, error) {
-			return res, nil
 		})
 	if err != nil {
 		return nil, err
