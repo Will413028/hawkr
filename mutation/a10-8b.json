@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "delegate-recipient-treated-as-unmasked",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+      "old": "const canViewRecipient = scope.hasCapability(\"orders.view_recipient\");",
+      "new": "const canViewRecipient = true;",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts keeps the recipient masked and reads no owner-only data",
+      "why": "代行者沒有顯示按鈕，遮罩值可複製、可撥打"
+    },
+    {
+      "id": "delegate-reads-earnings",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "scope.hasCapability(\"orders.earnings\") &&\n\t\torderStatus",
+      "new": "orderStatus",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts keeps the recipient masked and reads no owner-only data",
+      "why": "代行者呼叫 GetMyOrderEarnings"
+    },
+    {
+      "id": "export-shown-to-delegate",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
+      "old": "{canExport ? (",
+      "new": "{canExport || true ? (",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts offers no export, no buyer message and no customer link",
+      "why": "代行者可匯出整批收件資料"
+    },
+    {
+      "id": "ship-button-ignores-capability",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "scope.hasCapability(\"orders.fulfill\") &&\n\t\t\tstoreAllows",
+      "new": "storeAllows",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts ship entry follows orders.fulfill: false",
+      "why": "沒有 orders.fulfill 的代行者仍看到出貨按鈕"
+    },
+    {
+      "id": "ship-retry-regenerates-request-id",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/ShipOrderDialog.tsx",
+      "old": "if (attempt.current.content !== content) {",
+      "new": "if (content !== \"\") {",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts repeats the request id after an unknown result",
+      "why": "結果不明後重送換了新的 request_id，可能出貨兩次"
+    },
+    {
+      "id": "reveal-survives-order-change",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "const current = stored.key === key ? stored : idleRecipientReveal(key);\n\tif (stored.key !== key) setStored(current);",
+      "new": "const current = stored;",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts forgets the revealed data when the order changes",
+      "why": "換訂單後仍顯示上一張的完整收件資料"
+    },
+    {
+      "id": "delegate-can-message-buyer",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+      "old": "const chatId = canMessage && buyer",
+      "new": "const chatId = buyer",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts keeps the recipient masked and reads no owner-only data",
+      "why": "代行者能以店主名義傳訊息給買家"
+    }
+  ]
+}

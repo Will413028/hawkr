@@ -157,8 +157,8 @@
       "id": "website-cancel-button-follows-fulfil-capability",
       "stack": "website",
       "file": "website/lib/hooks/useSellerOrders.ts",
-      "old": "hasCapability(self, SellerCapability.ORDER_CONTRACT),",
-      "new": "hasCapability(self, SellerCapability.ORDER_FULFILL),",
+      "old": "storeAllows(SellerCapability.ORDER_CONTRACT),",
+      "new": "storeAllows(SellerCapability.ORDER_FULFILL),",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts capability the cancel button is shown",
       "why": "取消按鈕改看履約能力"
     },

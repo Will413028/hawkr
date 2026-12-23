@@ -47,6 +47,7 @@ import { imageUri } from "@/lib/media/image";
 import { minorNumber } from "@/lib/money/minor-units";
 import { LOCATION_CHANGE_EVENT } from "@/lib/navigation/location-change";
 import { formatNullableCount } from "@/lib/seller/order-dashboard-counts";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
 import { SellerEmptyState } from "../components/SellerEmptyState";
 import { SellerOrdersSkeletonRows } from "../components/SellerPageSkeletons";
@@ -145,6 +146,9 @@ export default function SellerOrdersPage() {
 	const counts = useSellerOrderCounts();
 	const fetchAll = useFetchAllSellerOrders();
 	const realtimeStatus = useSellerWorkspaceRealtimeStatus();
+	const scope = useSellerDataScope();
+	const canExport = scope.hasCapability("orders.export");
+	const canViewRecipient = scope.hasCapability("orders.view_recipient");
 
 	const total = counts.counts
 		? counts.counts.pending + counts.counts.in_transit + counts.counts.completed
@@ -264,7 +268,11 @@ export default function SellerOrdersPage() {
 							value={search}
 							maxLength={100}
 							onChange={(e) => void setSearchParam(e.target.value)}
-							placeholder={t("searchPlaceholder")}
+							placeholder={t(
+								canViewRecipient
+									? "searchPlaceholder"
+									: "searchPlaceholderMasked",
+							)}
 							aria-label={t("searchLabel")}
 						/>
 					</div>
@@ -282,15 +290,17 @@ export default function SellerOrdersPage() {
 						<AppIcon name="refresh" size={14} />
 						{t("refresh")}
 					</Button>
-					<button
-						type="button"
-						className="seller-orders__btn seller-orders__btn--primary"
-						onClick={() => void exportCsv()}
-						disabled={exporting || list.orders.length === 0}
-					>
-						<AppIcon name="download" />
-						{exporting ? t("exporting") : t("export")}
-					</button>
+					{canExport ? (
+						<button
+							type="button"
+							className="seller-orders__btn seller-orders__btn--primary"
+							onClick={() => void exportCsv()}
+							disabled={exporting || list.orders.length === 0}
+						>
+							<AppIcon name="download" />
+							{exporting ? t("exporting") : t("export")}
+						</button>
+					) : null}
 				</>
 			}
 		>
@@ -725,6 +735,7 @@ function OrderRow({ order, onOpenDetail, onShip }: OrderRowProps) {
 	const ut = useUiText();
 	const name = buyerName(order, t("deletedBuyer"));
 	const buyerId = order.buyer?.buyerId;
+	const { workspaceBase } = useSellerDataScope();
 
 	return (
 		<tr
@@ -754,7 +765,7 @@ function OrderRow({ order, onOpenDetail, onShip }: OrderRowProps) {
 						</span>
 					</span>
 					<span className="seller-orders__buyer-text">
-						{buyerId ? (
+						{buyerId && workspaceBase === null ? (
 							<Link
 								href={`/seller-center/customers/${encodeURIComponent(buyerId)}`}
 								className="seller-orders__buyer-link"
@@ -823,6 +834,7 @@ function OrderActionsMenu({
 	const [open, setOpen] = React.useState(false);
 	const rootRef = React.useRef<HTMLDivElement>(null);
 	const openChat = useChatDrawerStore((state) => state.openChat);
+	const canMessage = useSellerDataScope().hasCapability("orders.message_buyer");
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -875,7 +887,7 @@ function OrderActionsMenu({
 					>
 						{t("view")}
 					</button>
-					{buyerId && (
+					{canMessage && buyerId && (
 						<button
 							type="button"
 							role="menuitem"

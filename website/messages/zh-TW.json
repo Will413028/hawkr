@@ -1132,6 +1132,11 @@
 		"colorTransparent": "保留透明"
 	},
 	"sellerOrders": {
+		"reveal": {
+			"action": "顯示收件資料",
+			"pending": "讀取中…"
+		},
+		"delegatedGateReason": "本次工作階段沒有核發訂單讀取權限，因此這裡看不到這家店的訂單——這不代表這家店沒有訂單。需要查看請返回 ADM 重新建立工作階段。",
 		"dashboard": {
 			"title": "待處理訂單",
 			"listLabel": "手機版待處理訂單",
@@ -1142,6 +1147,7 @@
 		"totalLoading": "訂單彙總載入中",
 		"searchLabel": "搜尋訂單",
 		"searchPlaceholder": "搜尋訂單編號、收件人或商品",
+		"searchPlaceholderMasked": "搜尋訂單編號或商品",
 		"refresh": "重新整理",
 		"refreshing": "重新整理訂單中…",
 		"export": "匯出",

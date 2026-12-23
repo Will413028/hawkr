@@ -49,6 +49,17 @@ const COVERAGE: Record<string, Coverage> = {
 		],
 	},
 
+	orders: {
+		kind: "page",
+		capability: "orders.read",
+		client: "SellerOrdersPage",
+	},
+	"orders/[orderNo]": {
+		kind: "page",
+		capability: "orders.read",
+		client: "OrderDetailClient",
+	},
+
 	posts: {
 		kind: "page",
 		capability: "posts.read",

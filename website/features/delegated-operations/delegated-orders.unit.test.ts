@@ -1,0 +1,419 @@
+// @vitest-environment jsdom
+
+import { Code } from "@connectrpc/connect";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { http } from "msw";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
+import * as React from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/components/shared/Link", () => ({
+	default: ({
+		href,
+		children,
+		prefetch: _prefetch,
+		...rest
+	}: {
+		href: string;
+		children: React.ReactNode;
+		prefetch?: boolean;
+	}) => React.createElement("a", { href, ...rest }, children),
+}));
+vi.mock("@/lib/auth/context", async (original) => ({
+	...(await original<typeof import("@/lib/auth/context")>()),
+	useAuth: () => ({ status: "guest", hasSeller: false }),
+}));
+vi.mock("@/lib/hooks/useQueryIdentity", () => ({
+	useQueryIdentity: () => ({ accountId: null, activeRole: null }),
+}));
+
+import OrderDetailClient from "@/features/seller-center/orders/OrderDetailClient";
+import SellerOrdersPage from "@/features/seller-center/orders/SellerOrdersPage";
+import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
+import { SellerDataScopeProvider } from "@/lib/seller-data/scope";
+import { withAppRouter } from "@/tests/mocks/app-router";
+import { connectError, connectOk } from "@/tests/mocks/connect-response";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
+import { server } from "@/tests/mocks/server";
+import { createDelegatedScope } from "./state/delegated-scope";
+
+afterEach(cleanup);
+
+const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
+const READ_AND_FULFILL = ["orders.read", "orders.fulfill"];
+const AT = "2026-12-22T04:00:00Z";
+const money = (units: number) => ({
+	currencyCode: "TWD",
+	units: String(units),
+});
+const line = {
+	id: "line-1",
+	productId: "p1",
+	skuId: "s1",
+	productTitle: "芭樂",
+	skuName: "大",
+	unit: "UNIT_BOX",
+	quantity: 2,
+	unitPrice: money(300),
+	lineTotal: money(600),
+};
+const recipientOf = (name: string, phone: string, street: string) => ({
+	name,
+	phone,
+	address: {
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000030",
+		addressLines: [street],
+	},
+});
+const hidden = recipientOf("王遮罩", "遮罩電話", "遮罩地址");
+const full = recipientOf("王小明", "0912000000", "路 1 號");
+
+function order(orderNo: string, over: Record<string, unknown> = {}) {
+	return {
+		orderNo,
+		status: "ORDER_STATUS_PAID",
+		source: "ORDER_SOURCE_CATALOG",
+		buyer: { buyerId: "88", displayName: "買家甲" },
+		lines: [line],
+		amounts: {
+			itemsSubtotal: money(600),
+			shippingFee: money(60),
+			discountAmount: money(0),
+			payableAmount: money(660),
+		},
+		recipient: hidden,
+		timeline: { placedAt: AT, paidAt: AT },
+		...over,
+	};
+}
+
+type Body = Record<string, unknown>;
+type Handler = (body: Body) => Response | Promise<Response>;
+
+function serve(handlers: Record<string, Handler> = {}) {
+	const calls: Array<{ method: string; path: string; body: Body }> = [];
+	const all: Record<string, Handler> = {
+		GetSellerOrder: (body) => connectOk({ order: order(String(body.orderNo)) }),
+		ListSellerOrders: () =>
+			connectOk({
+				orders: [
+					{
+						orderNo: "O7K1",
+						status: "ORDER_STATUS_PAID",
+						buyer: { buyerId: "88", displayName: "買家甲" },
+						recipient: hidden,
+						lines: [line],
+						payableAmount: money(660),
+						placedAt: AT,
+					},
+				],
+			}),
+		GetSellerOrderStatusCounts: () => connectOk({ pendingShipment: "1" }),
+		RevealRecipientContact: () =>
+			connectOk({ recipient: full, buyerNote: "請放管理室" }),
+		...handlers,
+	};
+	server.use(
+		http.all(/\/hawkr\.\w+\.v1alpha1\.\w+Service\//, async ({ request }) => {
+			const url = new URL(request.url);
+			const method = url.pathname.split("/").at(-1) ?? "";
+			const body = JSON.parse(
+				request.method === "GET"
+					? (url.searchParams.get("message") ?? "{}")
+					: await request.text(),
+			);
+			calls.push({ method, path: url.pathname, body });
+			return all[method]?.(body) ?? connectError(Code.Unimplemented);
+		}),
+	);
+	return calls;
+}
+
+function scopeOf(capabilities: readonly string[], sessionId = SESSION_ID) {
+	return createDelegatedScope({
+		storeId: "9001",
+		sessionId,
+		repos: createDelegatedRepos(),
+		identity: {
+			adminId: "1",
+			storeId: "9001",
+			issuedAt: AT,
+			revision: 0,
+		},
+		summary: {
+			sessionId,
+			displayCode: "OPS-1",
+			target: { storeId: "9001", sellerAccountId: "1", storeName: "代行店" },
+			actor: { adminId: "1", displayName: "admin" },
+			reason: { code: "SUPPORT" },
+			caseReference: null,
+			capabilities: [...capabilities],
+			issuedAt: AT,
+			expiresAt: AT,
+			status: "active",
+			revision: 0,
+		},
+		capabilities,
+	});
+}
+
+function mount(
+	element: React.ReactElement,
+	capabilities: readonly string[] = READ_AND_FULFILL,
+) {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	const tree = (child: React.ReactElement, sessionId?: string) =>
+		React.createElement(
+			IntlTestWrapper,
+			null,
+			React.createElement(
+				QueryClientProvider,
+				{ client },
+				React.createElement(NuqsTestingAdapter, {
+					searchParams: "",
+					hasMemory: true,
+					children: withAppRouter(
+						React.createElement(SellerDataScopeProvider, {
+							scope: scopeOf(capabilities, sessionId),
+							children: child,
+						}),
+					),
+				}),
+			),
+		);
+	const view = render(tree(element));
+	return {
+		client,
+		show: (child: React.ReactElement, sessionId?: string) =>
+			view.rerender(tree(child, sessionId)),
+	};
+}
+
+const detail = (orderNo = "O7K1") =>
+	React.createElement(OrderDetailClient, { orderNo, bare: false });
+
+const revealButton = () =>
+	screen.queryByRole("button", { name: "顯示收件資料" });
+const telLink = () => screen.queryByRole("link", { name: /電話聯絡/ });
+const methods = (calls: Array<{ method: string }>) =>
+	calls.map((call) => call.method);
+
+describe("delegated order list", () => {
+	it("offers no export, no buyer message and no customer link", async () => {
+		serve();
+		mount(React.createElement(SellerOrdersPage));
+		const table = within(await screen.findByRole("table"));
+		await table.findByText("O7K1");
+		expect(screen.queryByRole("button", { name: /匯出/ })).toBeNull();
+		expect(screen.getByPlaceholderText("搜尋訂單編號或商品")).toBeTruthy();
+		expect(table.queryByRole("link", { name: "買家甲" })).toBeNull();
+		expect(table.getByText("買家甲")).toBeTruthy();
+		fireEvent.click(table.getByRole("button", { name: "更多操作" }));
+		expect(screen.getByRole("menuitem", { name: /查看/ })).toBeTruthy();
+		expect(screen.queryByRole("menuitem", { name: "聯絡買家" })).toBeNull();
+	});
+
+	it.each([
+		{ capabilities: READ_AND_FULFILL, shown: true },
+		{ capabilities: ["orders.read"], shown: false },
+	])("ship button follows orders.fulfill: $shown", async (c) => {
+		const calls = serve();
+		mount(React.createElement(SellerOrdersPage), c.capabilities);
+		const table = within(await screen.findByRole("table"));
+		await table.findByText("O7K1");
+		expect(table.queryByRole("button", { name: "出貨" }) !== null).toBe(
+			c.shown,
+		);
+		expect(methods(calls)).not.toContain("GetMyStore");
+		expect(calls.every((call) => call.path.startsWith("/adm/api/"))).toBe(true);
+	});
+});
+
+describe("delegated order detail", () => {
+	it("keeps the recipient masked and reads no owner-only data", async () => {
+		const calls = serve();
+		mount(detail());
+		await screen.findByText("王遮罩");
+		expect(revealButton()).toBeTruthy();
+		expect(telLink()).toBeNull();
+		expect(screen.queryByRole("button", { name: "複製" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "傳送訊息" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "芭樂" })).toBeNull();
+		expect(
+			screen.getByRole("link", { name: /返回/ }).getAttribute("href"),
+		).toBe(`/adm/${SESSION_ID}/orders`);
+		expect(screen.queryByText("預計撥款")).toBeNull();
+		expect(methods(calls)).toEqual(["GetSellerOrder"]);
+	});
+
+	it("shows no cancel, earnings or unmasked data for owner-only names in a session", async () => {
+		const calls = serve();
+		mount(detail(), [
+			...READ_AND_FULFILL,
+			"orders.cancel",
+			"orders.earnings",
+			"orders.export",
+			"orders.message_buyer",
+			"orders.view_recipient",
+		]);
+		await screen.findByText("王遮罩");
+		expect(screen.queryByRole("button", { name: "取消訂單" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "傳送訊息" })).toBeNull();
+		expect(revealButton()).toBeTruthy();
+		expect(methods(calls)).not.toContain("GetMyOrderEarnings");
+		expect(methods(calls)).not.toContain("GetMyStore");
+	});
+
+	it.each([
+		{ capabilities: READ_AND_FULFILL, shown: true },
+		{ capabilities: ["orders.read"], shown: false },
+	])("ship entry follows orders.fulfill: $shown", async (c) => {
+		serve();
+		mount(detail(), c.capabilities);
+		await screen.findByText("王遮罩");
+		expect(
+			screen.queryByRole("button", { name: "填寫出貨資訊" }) !== null,
+		).toBe(c.shown);
+	});
+
+	it("reveals into the page only, with copy and call on the full values", async () => {
+		const calls = serve();
+		const { client } = mount(detail());
+		await screen.findByText("王遮罩");
+		fireEvent.click(revealButton() as HTMLElement);
+		expect(await screen.findByText("王小明")).toBeTruthy();
+		expect(screen.getByText("請放管理室")).toBeTruthy();
+		expect(screen.queryByText("王遮罩")).toBeNull();
+		expect(telLink()?.getAttribute("href")).toBe("tel:0912000000");
+		expect(screen.getAllByRole("button", { name: "複製" })).toHaveLength(2);
+		expect(revealButton()).toBeNull();
+		expect(
+			calls.filter((c) => c.method === "RevealRecipientContact"),
+		).toHaveLength(1);
+		const cached = JSON.stringify(
+			[
+				...client
+					.getQueryCache()
+					.getAll()
+					.map((q) => q.state.data),
+				...client
+					.getMutationCache()
+					.getAll()
+					.map((m) => m.state.data),
+			],
+			(_, value) => (typeof value === "bigint" ? String(value) : value),
+		);
+		expect(cached).not.toContain("0912000000");
+		expect(cached).not.toContain("請放管理室");
+		expect(window.location.href).not.toContain("0912000000");
+		expect(
+			JSON.stringify([window.localStorage, window.sessionStorage]),
+		).not.toContain("0912000000");
+	});
+
+	it("shows the server error and stays masked when the reveal fails", async () => {
+		serve({
+			RevealRecipientContact: () => connectError(Code.PermissionDenied),
+		});
+		mount(detail());
+		await screen.findByText("王遮罩");
+		fireEvent.click(revealButton() as HTMLElement);
+		expect(await screen.findByRole("alert")).toBeTruthy();
+		expect(screen.getByText("王遮罩")).toBeTruthy();
+		expect(revealButton()).toBeTruthy();
+		expect(telLink()).toBeNull();
+		expect(screen.queryByRole("button", { name: "複製" })).toBeNull();
+	});
+
+	it.each([
+		{ name: "order", orderNo: "O9Z9", sessionId: SESSION_ID },
+		{
+			name: "session",
+			orderNo: "O7K1",
+			sessionId: "0196a2b0-0000-7000-8000-000000000002",
+		},
+	])("forgets the revealed data when the $name changes", async (c) => {
+		serve();
+		const view = mount(detail());
+		await screen.findByText("王遮罩");
+		fireEvent.click(revealButton() as HTMLElement);
+		await screen.findByText("王小明");
+		view.show(detail(c.orderNo), c.sessionId);
+		expect(screen.queryByText("王小明")).toBeNull();
+		view.show(detail());
+		await screen.findByText("王遮罩");
+		expect(screen.queryByText("王小明")).toBeNull();
+		expect(screen.queryByText("請放管理室")).toBeNull();
+		expect(revealButton()).toBeTruthy();
+	});
+
+	it("drops a reveal that answers after the order changed", async () => {
+		let answer: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			answer = resolve;
+		});
+		let answered = false;
+		serve({
+			RevealRecipientContact: async () => {
+				await gate;
+				answered = true;
+				return connectOk({ recipient: full, buyerNote: "請放管理室" });
+			},
+		});
+		const view = mount(detail());
+		await screen.findByText("王遮罩");
+		fireEvent.click(revealButton() as HTMLElement);
+		view.show(detail("O9Z9"));
+		await screen.findByText(/O9Z9/);
+		answer();
+		await waitFor(() => expect(answered).toBe(true));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(screen.queryByText("王小明")).toBeNull();
+	});
+
+	it("ships through the delegated path and repeats the request id after an unknown result", async () => {
+		const calls = serve({ ShipOrder: () => connectError(Code.Unavailable) });
+		mount(detail());
+		fireEvent.click(
+			await screen.findByRole("button", { name: "填寫出貨資訊" }),
+		);
+		const dialog = within(await screen.findByRole("dialog"));
+		fireEvent.change(dialog.getByLabelText("追蹤號碼"), {
+			target: { value: "TN123" },
+		});
+		const sent = () => calls.filter((c) => c.method === "ShipOrder");
+		const submit = async () => {
+			const before = sent().length;
+			const button = () =>
+				dialog.getByRole("button", { name: "確認出貨" }) as HTMLButtonElement;
+			await waitFor(() => expect(button().disabled).toBe(false));
+			fireEvent.click(button());
+			await waitFor(() => expect(sent().length).toBeGreaterThan(before));
+			await waitFor(() => expect(button().disabled).toBe(false), {
+				timeout: 5000,
+			});
+		};
+		await submit();
+		await submit();
+		const ids = new Set(sent().map((c) => c.body.requestId));
+		expect(ids.size).toBe(1);
+		expect(sent()[0].path).toContain("/adm/api/connect/");
+		fireEvent.change(dialog.getByLabelText("追蹤號碼"), {
+			target: { value: "TN456" },
+		});
+		await submit();
+		expect(sent().at(-1)?.body.requestId).not.toBe([...ids][0]);
+	});
+});

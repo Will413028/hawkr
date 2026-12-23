@@ -13,6 +13,7 @@ import {
 	StoreSchema,
 	UpdateMyStoreResponseSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { createOrderBook } from "./fake-order-book";
 import { createPostShelf } from "./fake-post-shelf";
 
 export const E2E_ADMIN_TOKEN = "e2e.admin.identity";
@@ -24,10 +25,11 @@ const UPDATE_MY_STORE_PATH =
 	"/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore";
 
 const SOCIAL_PATH = "/hawkr.social.v1alpha1.SocialAppService/";
+const ORDERING_PATH = "/hawkr.ordering.v1alpha1.OrderingAppService/";
 const LIST_PRODUCTS_PATH =
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/ListMyProducts";
 
-const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([12])000([0-9]{8})$/;
+const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([1-4])000([0-9]{8})$/;
 
 const POST_CAPABILITIES = [
 	Capability.POSTS_READ,
@@ -55,9 +57,28 @@ function shelfOf(sessionId: string) {
 	return shelf;
 }
 
-export function delegatedStoreFixture({ postsLimited = false } = {}) {
+const books = new Map<string, ReturnType<typeof createOrderBook>>();
+
+function bookOf(sessionId: string) {
+	let book = books.get(sessionId);
+	if (!book) {
+		book = createOrderBook();
+		books.set(sessionId, book);
+	}
+	return book;
+}
+
+export function delegatedStoreFixture({
+	postsLimited = false,
+	orders,
+}: {
+	postsLimited?: boolean;
+	orders?: "fulfill" | "read";
+} = {}) {
 	const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
-	const sessionId = `0196a2b0-0000-7000-8000-${postsLimited ? 2 : 1}000${digits}`;
+	let variant = postsLimited ? 2 : 1;
+	if (orders) variant = orders === "fulfill" ? 3 : 4;
+	const sessionId = `0196a2b0-0000-7000-8000-${variant}000${digits}`;
 	return {
 		sessionId,
 		storeId: `9${digits}`,
@@ -79,6 +100,8 @@ function fixtureOfSession(sessionId: string) {
 		storeCode: `8${digits}`,
 		storeName: storeNames.get(storeId) ?? `代行店 ${digits}`,
 		postsLimited: variant === "2",
+		orders: variant === "3" || variant === "4",
+		fulfillsOrders: variant === "3",
 	};
 }
 
@@ -136,7 +159,17 @@ export function handleDelegation(
 		? pathname.slice(pathname.lastIndexOf("/") + 1)
 		: null;
 	const listsProducts = pathname.endsWith(LIST_PRODUCTS_PATH);
-	if (!getsSession && !getsStore && !updatesStore && !social && !listsProducts)
+	const ordering = pathname.includes(ORDERING_PATH)
+		? pathname.slice(pathname.lastIndexOf("/") + 1)
+		: null;
+	if (
+		!getsSession &&
+		!getsStore &&
+		!updatesStore &&
+		!social &&
+		!listsProducts &&
+		!ordering
+	)
 		return false;
 	if (req.headers.authorization !== `Bearer ${E2E_ADMIN_TOKEN}`) {
 		refuse(res, 401, "unauthenticated");
@@ -150,6 +183,12 @@ export function handleDelegation(
 		);
 		if (!fixture) {
 			refuse(res, 404, "not_found");
+			return;
+		}
+		if (ordering) {
+			const answer = bookOf(fixture.sessionId).answer(ordering);
+			if (answer === null) refuse(res, 403, "permission_denied");
+			else send(res, 200, answer);
 			return;
 		}
 		if (social) {
@@ -180,13 +219,20 @@ export function handleDelegation(
 								storeName: fixture.storeName,
 							},
 							actor: { adminId: "1", displayName: "e2e admin" },
-							capabilities: [
-								Capability.STOREFRONT_READ,
-								Capability.STOREFRONT_WRITE,
-								...(fixture.postsLimited
-									? [Capability.POSTS_READ, Capability.POSTS_WRITE]
-									: POST_CAPABILITIES),
-							],
+							capabilities: fixture.orders
+								? [
+										Capability.ORDERS_READ,
+										...(fixture.fulfillsOrders
+											? [Capability.ORDERS_FULFILL]
+											: []),
+									]
+								: [
+										Capability.STOREFRONT_READ,
+										Capability.STOREFRONT_WRITE,
+										...(fixture.postsLimited
+											? [Capability.POSTS_READ, Capability.POSTS_WRITE]
+											: POST_CAPABILITIES),
+									],
 							issueTime: timestampFromDate(new Date()),
 							expireTime: timestampFromDate(new Date(Date.now() + 20 * 60_000)),
 							status: DelegationStatus.ACTIVE,

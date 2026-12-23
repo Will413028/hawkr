@@ -30,10 +30,12 @@ import {
 } from "@/features/orders/components/orderPresentation";
 import {
 	useCancelCapability,
+	useRecipientReveal,
 	useSellerOrder,
 	useShipCapability,
 } from "@/lib/hooks/useSellerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
 import CancelSellerOrderDialog from "./CancelSellerOrderDialog";
 import OrderEarningsCard from "./OrderEarningsCard";
@@ -53,12 +55,15 @@ export default function OrderDetailClient({
 	const defaults = useDefaultErrorText();
 	const { order, loading, notFound, error, retry } = useSellerOrder(orderNo);
 	const { notify } = useDrawerMutated();
+	const scope = useSellerDataScope();
+	const canViewRecipient = scope.hasCapability("orders.view_recipient");
+	const reveal = useRecipientReveal(orderNo);
 	const [shipping, setShipping] = React.useState(false);
 	const [cancelling, setCancelling] = React.useState(false);
 
 	const back = bare ? null : (
 		<BackLink
-			fallbackHref="/seller-center/orders"
+			fallbackHref={`${scope.workspaceBase ?? "/seller-center"}/orders`}
 			className="seller-order-detail__back"
 		>
 			<AppIcon name="arrow-left" size={16} />
@@ -96,6 +101,10 @@ export default function OrderDetailClient({
 			</div>
 		);
 	}
+
+	const recipient = reveal.contact?.recipient ?? order.recipient;
+	const buyerNote = reveal.contact?.buyerNote ?? order.buyerNote;
+	const contactable = canViewRecipient || Boolean(reveal.contact?.recipient);
 
 	return (
 		<div
@@ -149,7 +158,11 @@ export default function OrderDetailClient({
 						<header className="seller-card__head">
 							<h2>{t("detail.items", { count: order.lines.length })}</h2>
 						</header>
-						<OrderLineList lines={order.lines} source={order.source} />
+						<OrderLineList
+							lines={order.lines}
+							source={order.source}
+							linkProducts={scope.workspaceBase === null}
+						/>
 					</section>
 
 					<aside className="seller-order-detail__side">
@@ -159,19 +172,43 @@ export default function OrderDetailClient({
 							onCancel={() => setCancelling(true)}
 						/>
 						<OrderShippingInfo
-							recipient={order.recipient}
+							recipient={recipient}
 							shippingOptionName={order.shippingOptionName}
 							shipments={order.shipments}
-							copyableContact
+							copyableContact={contactable}
+							contactAction={
+								canViewRecipient || reveal.contact ? null : (
+									<div className="mt-3 flex flex-col items-start gap-2">
+										<Button
+											size="sm"
+											variant="bordered"
+											color="default"
+											onClick={() => void reveal.reveal()}
+											isLoading={reveal.pending}
+											loadingLabel={t("reveal.pending")}
+										>
+											{t("reveal.action")}
+										</Button>
+										{reveal.error ? (
+											<p className="m-0 text-sm text-danger-700" role="alert">
+												{errorText(reveal.error, defaults)}
+											</p>
+										) : null}
+									</div>
+								)
+							}
 						/>
-						<BuyerSection order={order} />
-						{order.buyerNote ? (
+						<BuyerSection
+							order={order}
+							phone={contactable ? recipient?.phone : undefined}
+						/>
+						{buyerNote ? (
 							<section className="seller-card">
 								<header className="seller-card__head">
 									<h2>{t("detail.note")}</h2>
 								</header>
 								<p className="m-0 whitespace-pre-wrap break-words text-sm">
-									{order.buyerNote}
+									{buyerNote}
 								</p>
 							</section>
 						) : null}
@@ -272,15 +309,21 @@ function ShipSection({
 	return null;
 }
 
-function BuyerSection({ order }: { order: SellerOrder }) {
+function BuyerSection({
+	order,
+	phone,
+}: {
+	order: SellerOrder;
+	phone?: string;
+}) {
 	const t = useTranslations("sellerOrders");
 	const openChat = useChatDrawerStore((state) => state.openChat);
 	const buyer = order.buyer;
 	const name = buyer?.deleted
 		? t("deletedBuyer")
 		: buyer?.displayName.trim() || "—";
-	const phone = order.recipient?.phone;
-	const chatId = buyer && !buyer.deleted ? buyer.buyerId : "";
+	const canMessage = useSellerDataScope().hasCapability("orders.message_buyer");
+	const chatId = canMessage && buyer && !buyer.deleted ? buyer.buyerId : "";
 	return (
 		<section className="seller-card">
 			<header className="seller-card__head">

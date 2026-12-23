@@ -111,7 +111,7 @@
   - 消費端：`rg -ln 'createPost|CreatePost|POSTS_PUBLISH|PRODUCTS_DELETE|PRODUCT_DELETE|OWNER_CANCELED' api backend/internal website admin packages ios --glob '!**/gen/**' --glob '!**/node_modules/**'`。
   - 不能動：到點重驗授權、排程的時間界限、公開要件；店主現有畫面。
   - 驗收：共同驗收；integration：排程條件不符時沒有留下貼文、同一個 `request_id` 重送只有一篇貼文與一個排程、代行取消與刪除各有一列稽核、沒有 `POSTS_DELETE` 被拒。mutation：排程移到 transaction 外、刪除改用 `POSTS_PUBLISH`、代行取消記成店主取消，各要變紅。
-- [ ] **7b. 貼文與媒體畫面共用一套**（被擋於：步驟 7a；`_forward.ts` 接著步驟 6 改；畫面依 D11）
+- [x] **7b. 貼文與媒體畫面共用一套**（被擋於：步驟 7a；`_forward.ts` 接著步驟 6 改；畫面依 D11）
   - 修改：發文頁兩邊都有立即發布、排程、存草稿與預覽；列表可依全部、已發布、已排程、草稿、已下架篩選，並能編輯、上架、下架、改期、取消排程；刪除依 `posts.delete`。
   - 刪除：`adm/api/posts/**`、`adm/api/media/upload_sessions/**`、`forwardDelegatedConnect`、`callDelegatedConnect`、`createDelegatedPostRepo`、`mapDelegatedPost`、`delegatedCommands`。
   - 不能動：分段上傳與預覽（原始位元組不經 Connect）。
@@ -160,8 +160,8 @@
 | 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
 | 6 店面頁共用 | 完成 | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修；CI（`3188693ff`）10 個 workflow 有 9 個通過，含整合測試、website e2e；mutation 只有一個舊清單的 mutant 編譯不過（步驟 5 移動了它比對的位置），其餘都變紅，清單已修 | 代行上傳圖片到物件儲存：沒有實測 | `3188693ff` |
 | 7a 貼文後端 | 完成 | 本機檢查；`/code-review` 發現 1（測試用了過期的貼文版本），已修；CI：`3a56a31a5` 的 mutation、website e2e 等通過，整合測試一個失敗（測試環境漏接排程的稽核訂閱），`ca44fc60a` 修正後 backend monolith 通過 | iOS 的 build 與測試：該次 CI 被後續 commit 取消 | `3a56a31a5`、`ca44fc60a` |
-| 7b 貼文與媒體畫面共用 | 程式完成，待 CI | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修；CI（`8e9778fe1`）16 個 workflow 有 14 個通過，含整合測試與 iOS | website e2e 2 個失敗（測試的假伺服器把排程時間放錯欄位）、mutation 1 個存活（清單指到 mock 掉該檔的測試），都已修，等重跑 | `5bd3d0143` |
+| 7b 貼文與媒體畫面共用 | 完成 | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修；CI：`8e9778fe1` 的整合測試與 iOS 通過，website e2e 2 個與 mutation 1 個失敗都在測試，`8ea9e780e` 修正後通過 | 代行上傳圖片到物件儲存：沒有實測 | `5bd3d0143`、`8ea9e780e` |
 | 8a 代行出貨後端 | 完成 | 本機檢查；`/code-review` 沒有重要發現；CI（`8e9778fe1`）：整合測試、`a10-8a` 的 mutation、iOS 通過 | 工作階段開始時的角色過濾沒有專屬測試 | `8e9778fe1` |
-| 8b 代行訂單頁 | 未開始 | | | |
+| 8b 代行訂單頁 | 程式完成，待 CI | 本機檢查；`/code-review` 發現 2（e2e 的按鈕名稱比對太寬；代行的搜尋提示寫了查不到的收件人），都已修 | website e2e、mutation：等 CI | |
 | 9 代行取消與退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |

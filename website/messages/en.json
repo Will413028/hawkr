@@ -1132,6 +1132,11 @@
 		"colorTransparent": "Keep transparent"
 	},
 	"sellerOrders": {
+		"reveal": {
+			"action": "Show recipient details",
+			"pending": "Loading…"
+		},
+		"delegatedGateReason": "This session was not granted access to read orders, so this store's orders are not shown here. That does not mean the store has no orders. To view them, return to ADM and start a new session.",
 		"dashboard": {
 			"title": "Orders to handle",
 			"listLabel": "Orders to handle, mobile list",
@@ -1142,6 +1147,7 @@
 		"totalLoading": "Loading order summary",
 		"searchLabel": "Search orders",
 		"searchPlaceholder": "Search by order number, recipient or product",
+		"searchPlaceholderMasked": "Search by order number or product",
 		"refresh": "Refresh",
 		"refreshing": "Refreshing orders…",
 		"export": "Export",

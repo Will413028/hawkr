@@ -18,6 +18,7 @@ export const DELEGATED_AREA_CAPABILITY: Record<
 	"/seller-center/dashboard": null,
 	"/seller-center/products": "products.read",
 	"/seller-center/posts": "posts.read",
+	"/seller-center/orders": "orders.read",
 	"/seller-center/me": "storefront.read",
 };
 

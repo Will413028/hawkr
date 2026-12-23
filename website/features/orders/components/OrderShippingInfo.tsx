@@ -18,11 +18,13 @@ export default function OrderShippingInfo({
 	shippingOptionName,
 	shipments,
 	copyableContact = false,
+	contactAction,
 }: {
 	recipient?: OrderRecipient;
 	shippingOptionName: string;
 	shipments: readonly OrderShipment[];
 	copyableContact?: boolean;
+	contactAction?: React.ReactNode;
 }) {
 	const t = useTranslations("orders.shipping");
 	const ut = useUiText();
@@ -82,6 +84,7 @@ export default function OrderShippingInfo({
 					</>
 				) : null}
 			</dl>
+			{contactAction}
 			{shipments.map((shipment) => (
 				<div
 					key={`${shipment.carrier}-${shipment.trackingNo}`}

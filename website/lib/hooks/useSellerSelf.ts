@@ -29,13 +29,16 @@ interface UseSellerSelfResult {
 	refresh: () => Promise<void>;
 }
 
-export function useSellerSelf(): UseSellerSelfResult {
+export function useSellerSelf(
+	options: { enabled?: boolean } = {},
+): UseSellerSelfResult {
 	const { hasSeller, status } = useAuth();
 	const scope = useSellerDataScope();
 	const query = useQuery({
 		queryKey: scope.keys.storefront(),
 		queryFn: () => scope.repos.storefront.fetchMyStore(),
-		enabled: scope.canRead("storefront", hasSeller),
+		enabled:
+			scope.canRead("storefront", hasSeller) && (options.enabled ?? true),
 		staleTime: 30_000,
 		meta: { isExpectedError: isStoreMissing },
 	});

@@ -32,6 +32,7 @@ export type DelegationCapability =
 	| "posts.publish"
 	| "posts.delete"
 	| "orders.read"
+	| "orders.fulfill"
 	| "media.upload";
 
 export const OWNER_ONLY_CAPABILITIES = [
@@ -42,8 +43,10 @@ export const OWNER_ONLY_CAPABILITIES = [
 	"account.profile",
 	"comments.block",
 	"orders.cancel",
-	"orders.fulfill",
 	"orders.earnings",
+	"orders.export",
+	"orders.message_buyer",
+	"orders.view_recipient",
 ] as const;
 
 export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];

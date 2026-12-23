@@ -22,8 +22,8 @@
       "id": "ship-capability-ignored",
       "stack": "website",
       "file": "website/lib/hooks/useSellerOrders.ts",
-      "old": "hasCapability(self, SellerCapability.ORDER_FULFILL),",
-      "new": "Boolean(SellerCapability.ORDER_FULFILL && hasCapability),",
+      "old": "storeAllows(SellerCapability.ORDER_FULFILL),",
+      "new": "Boolean(SellerCapability.ORDER_FULFILL && storeAllows),",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts without the fulfil capability there is no ship button",
       "why": "不看出貨能力；預期出貨鈕不存在的斷言變紅"
     },
@@ -166,8 +166,8 @@
       "id": "detail-contact-copy-dropped",
       "stack": "website",
       "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
-      "old": "copyableContact\n",
-      "new": "copyableContact={false}\n",
+      "old": "copyableContact={contactable}",
+      "new": "copyableContact={false}",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts offers copy for the recipient phone and address",
       "why": "賣家詳情沒有電話與地址複製鈕"
     },

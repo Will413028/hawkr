@@ -4,6 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	type Carrier,
 	OrderStatus,
+	type RevealRecipientContactResponse,
 	type SellerOrder,
 	type SellerOrderListItem,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
@@ -15,7 +16,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth/context";
 import { orderingAppClient } from "@/lib/connect/ordering";
 import { isResultUnknown } from "@/lib/connect/result-unknown";
@@ -249,28 +250,76 @@ export function useSellerOrderEarnings(
 	};
 }
 
+function idleRecipientReveal(key: string) {
+	return {
+		key,
+		token: Symbol(),
+		pending: false,
+		error: null as unknown,
+		contact: null as RevealRecipientContactResponse | null,
+	};
+}
+
+export function useRecipientReveal(orderNo: string) {
+	const scope = useSellerDataScope();
+	const key = JSON.stringify([
+		scope.delegationSessionId,
+		scope.keys.order(orderNo),
+	]);
+	const [stored, setStored] = useState(() => idleRecipientReveal(key));
+	const current = stored.key === key ? stored : idleRecipientReveal(key);
+	if (stored.key !== key) setStored(current);
+	const settle = (token: symbol, next: Partial<typeof stored>) =>
+		setStored((state) =>
+			state.token === token ? { ...state, ...next } : state,
+		);
+	return {
+		contact: current.contact,
+		pending: current.pending,
+		error: current.error,
+		reveal: async () => {
+			const { token } = current;
+			settle(token, { pending: true, error: null });
+			try {
+				const contact = await orderingAppClient(
+					scope.transport,
+				).revealRecipientContact({ orderNo });
+				settle(token, { pending: false, contact });
+			} catch (error) {
+				settle(token, { pending: false, error });
+			}
+		},
+	};
+}
+
+function useOwnStoreStatus() {
+	const scope = useSellerDataScope();
+	const ownStore = scope.delegationSessionId === null;
+	const { data: self } = useSellerSelf({ enabled: ownStore });
+	return (capability: SellerCapability) =>
+		!ownStore || (self !== null && hasCapability(self, capability));
+}
+
 export function useShipCapability() {
 	const scope = useSellerDataScope();
-	const { data: self } = useSellerSelf();
+	const storeAllows = useOwnStoreStatus();
 	const auth = useAuth();
 	return {
 		canShip:
 			scope.hasCapability("orders.fulfill") &&
-			self !== null &&
-			hasCapability(self, SellerCapability.ORDER_FULFILL),
+			storeAllows(SellerCapability.ORDER_FULFILL),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
 	};
 }
 
 export function useCancelCapability() {
 	const scope = useSellerDataScope();
-	const { data: self } = useSellerSelf();
+	const storeAllows = useOwnStoreStatus();
 	const auth = useAuth();
 	return {
 		canCancel:
 			scope.hasCapability("orders.cancel") &&
-			self !== null &&
-			hasCapability(self, SellerCapability.ORDER_CONTRACT),
+			storeAllows(SellerCapability.ORDER_CONTRACT),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
 	};
 }

@@ -557,6 +557,42 @@ describe("seller order detail", () => {
 	});
 });
 
+describe("owner order pages keep the full recipient", () => {
+	it("offers export, the buyer message and the customer link in the list", async () => {
+		serve({
+			ListSellerOrders: () => connectOk({ orders: [row("O1")] }),
+			GetSellerOrderStatusCounts: counts,
+		});
+		mountList();
+		await waitFor(() => expect(table().getByText("O1")).toBeTruthy());
+		expect(screen.getByRole("button", { name: /匯出/ })).toBeTruthy();
+		expect(
+			table().getByRole("link", { name: "買家甲" }).getAttribute("href"),
+		).toBe("/seller-center/customers/88");
+		fireEvent.click(table().getByRole("button", { name: "更多操作" }));
+		expect(screen.getByRole("menuitem", { name: "聯絡買家" })).toBeTruthy();
+	});
+
+	it("shows call, message, product link and payout without a reveal", async () => {
+		const calls = serve({
+			GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		expect(await screen.findByText("王小明")).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: /電話聯絡/ }).getAttribute("href"),
+		).toBe("tel:0912000000");
+		expect(screen.getByRole("button", { name: "傳送訊息" })).toBeTruthy();
+		expect(screen.getByRole("link", { name: "芭樂" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "顯示收件資料" })).toBeNull();
+		await waitFor(() =>
+			expect(calls.map((c) => c.method)).toContain("GetMyOrderEarnings"),
+		);
+		expect(calls.map((c) => c.method)).not.toContain("RevealRecipientContact");
+	});
+});
+
 describe("ship dialog", () => {
 	async function openDialog() {
 		fireEvent.click(

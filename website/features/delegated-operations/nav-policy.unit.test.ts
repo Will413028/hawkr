@@ -45,11 +45,12 @@ describe("delegated nav policy", () => {
 		).toBe(false);
 	});
 
-	it("keeps the orders entry visible but not operable", () => {
+	it("opens the orders entry only with the read capability", () => {
 		expect(isDelegatedHiddenHref("/seller-center/orders")).toBe(false);
 		expect(
 			delegatedAreaOperable("/seller-center/orders", ["orders.read"]),
-		).toBe(false);
+		).toBe(true);
+		expect(delegatedAreaOperable("/seller-center/orders", [])).toBe(false);
 	});
 
 	it("keeps the pre-existing hidden entries", () => {

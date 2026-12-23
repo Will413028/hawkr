@@ -15,9 +15,11 @@ import { formatOrderMoney } from "./orderPresentation";
 export default function OrderLineList({
 	lines,
 	source,
+	linkProducts = true,
 }: {
 	lines: readonly OrderLine[];
 	source: OrderSource;
+	linkProducts?: boolean;
 }) {
 	const t = useTranslations("orders.lines");
 	const ut = useUiText();
@@ -28,7 +30,7 @@ export default function OrderLineList({
 			{lines.map((line) => {
 				const image = quote ? "" : (imageUri(line.image, "thumb") ?? "");
 				const href =
-					!quote && line.productId
+					linkProducts && !quote && line.productId
 						? `/products/${encodeURIComponent(line.productId)}`
 						: "";
 				const quantity =

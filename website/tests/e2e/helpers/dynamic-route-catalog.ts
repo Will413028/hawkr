@@ -39,6 +39,16 @@ export const DYNAMIC_ROUTE_CATALOG: readonly DynamicRouteCatalogEntry[] = [
 		fixture: "delegated-workspace",
 	},
 	{
+		pattern: "/adm/[sessionId]/orders",
+		access: "delegated",
+		fixture: "delegated-workspace",
+	},
+	{
+		pattern: "/adm/[sessionId]/orders/[orderNo]",
+		access: "delegated",
+		fixture: "delegated-workspace",
+	},
+	{
 		pattern: "/adm/[sessionId]/posts",
 		access: "delegated",
 		fixture: "delegated-workspace",
