@@ -130,10 +130,10 @@
    "id": "seller-not-delegable-method-made-delegable",
    "stack": "go",
    "file": "backend/internal/httpapi/seller/declaration.go",
-   "old": "\n}\n\nvar DelegatedDeclaration = delegatedDeclaration(declarations, delegatedMethods)",
-   "new": "\n\tsellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure: {Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront},\n}\n\nvar DelegatedDeclaration = delegatedDeclaration(declarations, delegatedMethods)",
+   "old": "var delegatedMethods = map[string]moddelegation.DelegatedMethod{\n",
+   "new": "var delegatedMethods = map[string]moddelegation.DelegatedMethod{\n\tsellerv1alpha1connect.SellerAppServiceCloseMyStoreProcedure: {Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront},\n",
    "test": "internal/httpapi/seller ^TestNotDelegableSellerMethodsRejectADelegatedSession$",
-   "why": "店主的 UpdateMyStore 變成代行可用"
+   "why": "店主的 CloseMyStore 變成代行可用"
   },
   {
    "id": "delegated-fetch-my-store-throws-again",

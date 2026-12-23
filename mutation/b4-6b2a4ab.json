@@ -41,7 +41,7 @@
    "stack": "go-integration",
    "file": "backend/internal/httpapi/delegation/admin.go",
    "old": "return procedure + \"#admin=\" + strconv.FormatInt(adminID, 10)",
-   "new": "return procedure",
+   "new": "return procedure + \"#admin=\" + strconv.FormatInt(0, 10)",
    "test": "internal/httpapi/delegation ^TestIdempotencyIsScopedToTheCallingAdmin$",
    "why": "the idempotency key no longer includes the calling admin, so another admin gets the first admin's cached response"
   },

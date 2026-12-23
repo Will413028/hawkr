@@ -527,7 +527,7 @@
       "stack": "go-integration",
       "file": "backend/internal/httpapi/delegation/operation.go",
       "old": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure, RequestID: w.Audit.RequestID}",
-      "new": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure + string(rune(0x100+c.Session.ID)), RequestID: w.Audit.RequestID}",
+      "new": "key := idempotency.Key{StoreID: c.Session.Target.StoreID, Method: w.Procedure + c.Session.ID.String(), RequestID: w.Audit.RequestID}",
       "test": "internal/httpapi/catalog/characterization ^TestTheSameRequestIDFromAnotherSessionDoesNotRerun$",
       "why": "冪等鍵帶進代行 session：換一個工作階段送同一個 request_id 會重新執行，建立第二個商品。"
     },
