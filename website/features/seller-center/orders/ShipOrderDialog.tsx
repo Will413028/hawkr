@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Dialog, Dropdown, Input } from "@/components/ui";
 import Button from "@/components/ui/Button";
+import { CARRIERS } from "@/features/orders/components/orderPresentation";
 import { useShipOrder } from "@/lib/hooks/useSellerOrders";
 import {
 	optionalText,
@@ -17,19 +18,6 @@ import {
 	useUiText,
 } from "@/lib/i18n/ui-text";
 import { useNotificationToast } from "@/lib/notifications/toast-context";
-
-const CARRIERS: readonly Carrier[] = [
-	Carrier.BLACK_CAT,
-	Carrier.HSINCHU_LOGISTICS,
-	Carrier.CHUNGHWA_POST,
-	Carrier.KERRY_TJ_LOGISTICS,
-	Carrier.ECAN,
-	Carrier.SEVEN_ELEVEN,
-	Carrier.FAMILY_MART,
-	Carrier.HILIFE,
-	Carrier.OK_MART,
-	Carrier.OTHER,
-];
 
 interface Props {
 	orderNo: string;

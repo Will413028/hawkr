@@ -41,7 +41,7 @@ const POST_ID = "400";
 const PUBLICATION_ID = "0190a000-0000-7000-8000-000000000004";
 const PRODUCT_ID = "500";
 const ORDER_NO = "HK-ROUTE-SMOKE";
-const CASE_NO = "AS-ROUTE-SMOKE";
+const AFTER_SALE_ID = "8001";
 const COUPON_ID = "900";
 const SHIPPING_PROFILE_ID = "700";
 
@@ -88,37 +88,6 @@ function crmMethod(method: string): RegExp {
 const SELLER_STORE: MockStore = {
 	id: SELLER_ID,
 	storeName: "路由測試商店",
-};
-
-const ORDER_FIXTURE = {
-	orderNo: ORDER_NO,
-	storeId: SELLER_ID,
-	sellerName: "路由測試商店",
-	buyerId: BUYER_ID,
-	buyerName: "路由測試買家",
-	status: "delivered",
-	totalActualAmount: "120",
-	totalOriginalAmount: "120",
-	createdAt: 1767225600000,
-	canReview: true,
-	canRefund: true,
-	items: [
-		{
-			orderItemId: "701",
-			productId: PRODUCT_ID,
-			skuId: "sku-1",
-			productName: "路由測試青菜",
-			unitPrice: "120",
-			quantity: "1",
-			reviewed: false,
-		},
-	],
-	shipping: {
-		receiverName: "路由測試收件人",
-		receiverPhone: "0912345678",
-		address: "臺北市中正區測試路1號",
-		method: "3001",
-	},
 };
 
 function buyerOrderSetup(status: string, reviewState: string) {
@@ -226,31 +195,24 @@ async function sellerOrderSetup(page: Page): Promise<void> {
 	);
 }
 
-const AFTER_SALE_FIXTURE = {
-	caseNo: CASE_NO,
-	orderNo: ORDER_NO,
-	buyerId: String(BUYER_ACCOUNT_ID),
-	buyerName: "路由測試買家",
-	sellerName: "路由測試商店",
-	status: "0",
-	reason: "5001",
-	description: "路由測試售後說明",
-	refundableAmount: "120",
-	returnShipmentNo: "",
-	returnShippingMethod: "",
-	createdAt: "2026-01-01T00:00:00Z",
-	items: [
-		{
-			orderItemId: "701",
-			productName: "路由測試青菜",
-			skuName: "一份",
-			quantity: 1,
-			unitPrice: "120",
-		},
-	],
-	evidence: [],
-	resolutions: [],
-};
+async function buyerAfterSaleSetup(page: Page): Promise<void> {
+	await page.route(orderingMethod("GetAfterSale"), (route) =>
+		fulfillConnect(route, {
+			afterSale: {
+				id: AFTER_SALE_ID,
+				orderNo: ORDER_NO,
+				type: "AFTER_SALE_TYPE_RETURN",
+				createdAt: "2026-01-01T00:00:00Z",
+				returnRequest: {
+					status: "RETURN_REQUEST_STATUS_REQUESTED",
+					reason: "RETURN_REASON_DEFECTIVE",
+					description: "路由測試售後說明",
+					respondDueAt: "2026-01-04T00:00:00Z",
+				},
+			},
+		}),
+	);
+}
 
 function chatSetup(
 	side: "buyer" | "store",
@@ -305,22 +267,18 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 	},
 	{
 		id: "buyer-after-sale-detail",
-		pattern: "/account/after-sales/[caseNo]",
+		pattern: "/account/after-sales/[afterSaleId]",
 		role: "buyer",
-		url: `/account/after-sales/${CASE_NO}`,
-		pathname: `/account/after-sales/${CASE_NO}`,
-		mocks: [
-			{
-				path: `/app/after_sales/${CASE_NO}`,
-				data: AFTER_SALE_FIXTURE,
-			},
-		],
-		requiredRequests: [{ method: "GET", path: `/app/after_sales/${CASE_NO}` }],
+		url: `/account/after-sales/${AFTER_SALE_ID}`,
+		pathname: `/account/after-sales/${AFTER_SALE_ID}`,
+		mocks: [],
+		setup: buyerAfterSaleSetup,
+		requiredRequests: [],
 		async assertVisible(page) {
-			await assertHeading(page, "售後案件");
-			await assertText(page, new RegExp(`#${CASE_NO}`));
-			await assertHeading(page, "申請內容");
-			await assertText(page, "路由測試青菜");
+			await assertHeading(page, "退貨申請");
+			await assertText(page, new RegExp(ORDER_NO));
+			await assertHeading(page, "你的申請");
+			await assertText(page, "路由測試售後說明");
 		},
 	},
 	{
@@ -403,12 +361,16 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/orders/${ORDER_NO}/return`,
 		pathname: `/account/orders/${ORDER_NO}/return`,
-		mocks: [{ path: `/app/orders/${ORDER_NO}`, data: ORDER_FIXTURE }],
-		requiredRequests: [{ method: "GET", path: `/app/orders/${ORDER_NO}` }],
+		mocks: [],
+		setup: buyerOrderSetup(
+			"ORDER_STATUS_SHIPPED",
+			"ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE",
+		),
+		requiredRequests: [],
 		async assertVisible(page) {
-			await assertHeading(page, "申請退換貨");
-			await assertHeading(page, "訂單摘要");
-			await assertText(page, "路由測試青菜");
+			await assertHeading(page, "申請售後");
+			await assertText(page, "我沒收到商品");
+			await assertText(page, "我收到了，想退貨退款");
 		},
 	},
 	{

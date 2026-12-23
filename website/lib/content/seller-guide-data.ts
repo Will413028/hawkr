@@ -261,6 +261,23 @@ export const sellerGuideChapters: SellerGuideChapter[] = [
 					"按「匯出」下載目前清單的 CSV，「重新整理」更新清單。",
 				],
 			},
+			{
+				id: "s5-2",
+				no: "5.2",
+				title: zhTW.content.sellerGuideAfterSaleTitle,
+				summary: zhTW.content.sellerGuideAfterSaleSummary,
+				path: "/seller-center/orders?tab=after_sales",
+				steps: [
+					zhTW.content.sellerGuideAfterSaleStepOpen,
+					zhTW.content.sellerGuideAfterSaleStepReply,
+					zhTW.content.sellerGuideAfterSaleStepReceive,
+				],
+				notes: [
+					zhTW.content.sellerGuideAfterSaleNoteLimit,
+					zhTW.content.sellerGuideAfterSaleNoteReject,
+					zhTW.content.sellerGuideAfterSaleNoteDeadline,
+				],
+			},
 		],
 	},
 	{

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 	}>,
 	fetchUnreadCount: vi.fn(async () => 0),
 	invalidateNotificationLists: vi.fn(async (..._args: unknown[]) => {}),
+	invalidateQueries: vi.fn(async (..._args: unknown[]) => {}),
 }));
 
 vi.mock("@/lib/notifications/watch", () => ({
@@ -32,7 +33,10 @@ vi.mock("@/lib/notifications/watch", () => ({
 		return { stop: handle.stop, resume: vi.fn() };
 	},
 }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@tanstack/react-query", () => {
+	const client = { invalidateQueries: mocks.invalidateQueries };
+	return { useQueryClient: () => client };
+});
 vi.mock("@/lib/auth/context", () => ({
 	useAuth: () => ({ activeRole: "seller", status: "signedIn" }),
 }));
@@ -108,6 +112,7 @@ describe("NotificationUnreadProvider 持有通知串流並分派訊號", () => {
 		mocks.watches.length = 0;
 		mocks.fetchUnreadCount.mockClear();
 		mocks.invalidateNotificationLists.mockClear();
+		mocks.invalidateQueries.mockClear();
 	});
 	afterEach(() => {
 		cleanup();
@@ -128,6 +133,25 @@ describe("NotificationUnreadProvider 持有通知串流並分派訊號", () => {
 		expect(mocks.invalidateNotificationLists).toHaveBeenCalledTimes(1);
 		expect(mocks.invalidateNotificationLists.mock.calls[0]?.[2]).toBe("active");
 		expect(unreadCount).toBe(3);
+	});
+
+	it("售後提示讓買家的訂單與售後查詢失效", async () => {
+		const watch = mount();
+		await act(async () => watch.onSignal(inbox(1)));
+		expect(mocks.invalidateQueries).not.toHaveBeenCalled();
+
+		await act(async () =>
+			watch.onSignal({
+				...inbox(2),
+				hints: [StateRefreshHint.AFTER_SALE],
+			} as NotificationSignal),
+		);
+		const keys = mocks.invalidateQueries.mock.calls.map(
+			(call) => (call[0] as { queryKey: unknown[] }).queryKey,
+		);
+		expect(keys).toHaveLength(2);
+		expect(keys[0]).toContain("buyer");
+		expect(keys[1]).toContain("after-sales");
 	});
 
 	it("收件匣訊號的新通知 ID 與截斷旗標原樣轉發給訂閱者", async () => {

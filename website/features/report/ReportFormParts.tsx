@@ -8,6 +8,7 @@ import * as React from "react";
 import { Textarea } from "@/components/ui";
 import AfterSalePhotoUploader, {
 	type StagedPhoto,
+	uploadPublicPhoto,
 } from "@/features/after-sales/components/AfterSalePhotoUploader";
 import { DESCRIPTION_MAX, EVIDENCE_MAX } from "./report-logic";
 
@@ -55,6 +56,7 @@ export function EvidenceField({
 	return (
 		<>
 			<AfterSalePhotoUploader
+				upload={uploadPublicPhoto}
 				value={evidence.photos}
 				onChange={(next) => {
 					if (evidence.onChange(next)) onChanged?.();

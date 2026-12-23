@@ -10,7 +10,6 @@ const LEGACY_PAGES = [
 	"holiday-calendar",
 	"posts",
 	"reports",
-	"disputes",
 ];
 
 async function dialogSources() {

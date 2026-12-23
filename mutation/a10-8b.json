@@ -22,8 +22,8 @@
       "id": "export-shown-to-delegate",
       "stack": "website",
       "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
-      "old": "{canExport ? (",
-      "new": "{canExport || true ? (",
+      "old": "{canExport && !afterSalesTab ? (",
+      "new": "{(canExport || true) && !afterSalesTab ? (",
       "test": "features/delegated-operations/delegated-orders.unit.test.ts offers no export, no buyer message and no customer link",
       "why": "代行者可匯出整批收件資料"
     },

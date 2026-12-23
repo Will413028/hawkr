@@ -268,6 +268,23 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "ordering.AfterSale.already_open"
+	| "ordering.AfterSale.help_action"
+	| "ordering.AfterSale.not_allowed"
+	| "ordering.AfterSale.open_badge"
+	| "ordering.AfterSale.open_banner"
+	| "ordering.AfterSale.rejected_notice"
+	| "ordering.AfterSale.reply_deadline_notice"
+	| "ordering.AfterSale.seller_deadline_passed"
+	| "ordering.AfterSale.seller_empty"
+	| "ordering.AfterSale.seller_handle_action"
+	| "ordering.AfterSale.seller_reply_badge"
+	| "ordering.AfterSale.seller_suspended"
+	| "ordering.AfterSale.seller_tab"
+	| "ordering.AfterSale.window_closed"
+	| "ordering.AfterSale.withdraw_action"
+	| "ordering.AfterSale.withdraw_confirm"
+	| "ordering.AfterSale.withdrawn_notice"
 	| "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED"
 	| "ordering.AfterSaleType.AFTER_SALE_TYPE_RETURN"
 	| "ordering.BuyerOrder.cancel_action"
@@ -292,10 +309,18 @@ export type UiTextKey =
 	| "ordering.Carrier.CARRIER_OK_MART"
 	| "ordering.Carrier.CARRIER_OTHER"
 	| "ordering.Carrier.CARRIER_SEVEN_ELEVEN"
+	| "ordering.NotReceivedReport.approve_action"
+	| "ordering.NotReceivedReport.reject_hint"
+	| "ordering.NotReceivedReport.seller_title"
+	| "ordering.NotReceivedReport.too_early"
 	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED"
 	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED"
 	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED"
 	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN"
+	| "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_APPROVED"
+	| "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REJECTED"
+	| "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REPORTED"
+	| "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN"
 	| "ordering.OrderCancellation.status_changed_notice"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED"
@@ -307,6 +332,7 @@ export type UiTextKey =
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM"
 	| "ordering.OrderRefund.not_completed_notice"
+	| "ordering.OrderRefund.partially_refunded"
 	| "ordering.OrderRefund.refunded_amount"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED"
@@ -323,6 +349,23 @@ export type UiTextKey =
 	| "ordering.ReturnReason.RETURN_REASON_NOT_AS_DESCRIBED"
 	| "ordering.ReturnReason.RETURN_REASON_OTHER"
 	| "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM"
+	| "ordering.ReturnRequest.approve_action"
+	| "ordering.ReturnRequest.confirm_deadline_notice"
+	| "ordering.ReturnRequest.confirm_deadline_passed"
+	| "ordering.ReturnRequest.confirm_receipt_action"
+	| "ordering.ReturnRequest.confirm_submit_action"
+	| "ordering.ReturnRequest.confirm_warning"
+	| "ordering.ReturnRequest.extend_action"
+	| "ordering.ReturnRequest.lapsed_notice"
+	| "ordering.ReturnRequest.partial_refund_notice"
+	| "ordering.ReturnRequest.refund_without_return_action"
+	| "ordering.ReturnRequest.reject_action"
+	| "ordering.ReturnRequest.request_note"
+	| "ordering.ReturnRequest.seller_confirm_deadline"
+	| "ordering.ReturnRequest.seller_title"
+	| "ordering.ReturnRequest.ship_back_action"
+	| "ordering.ReturnRequest.ship_by_banner"
+	| "ordering.ReturnRequest.shipped_back_title"
 	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED"
 	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED"
 	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED"
@@ -330,8 +373,17 @@ export type UiTextKey =
 	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED"
 	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK"
 	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_APPROVED"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_LAPSED"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_RECEIVED"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REJECTED"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REQUESTED"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_SHIPPED_BACK"
+	| "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_WITHDRAWN"
 	| "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER"
 	| "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER"
+	| "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_BUYER"
+	| "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_SELLER"
 	| "ordering.SellerOrder.cancel_action"
 	| "ordering.SellerOrder.cancel_refund_note"
 	| "ordering.SellerOrder.carrier_name_label"
@@ -339,6 +391,9 @@ export type UiTextKey =
 	| "ordering.SellerOrder.ship_action"
 	| "ordering.SellerOrder.ship_by_banner"
 	| "ordering.SellerOrder.shipping_title"
+	| "ordering.SellerRefund.action"
+	| "ordering.SellerRefund.confirm_action"
+	| "ordering.SellerRefund.note"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE"
 	| "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING"
@@ -1299,6 +1354,74 @@ export function notificationNotificationChannel(v: NotificationChannel): UiMessa
 	return { key };
 }
 
+export function orderingAfterSaleAlreadyOpen(): UiMessage {
+	return { key: "ordering.AfterSale.already_open" };
+}
+
+export function orderingAfterSaleHelpAction(): UiMessage {
+	return { key: "ordering.AfterSale.help_action" };
+}
+
+export function orderingAfterSaleNotAllowed(): UiMessage {
+	return { key: "ordering.AfterSale.not_allowed" };
+}
+
+export function orderingAfterSaleOpenBadge(): UiMessage {
+	return { key: "ordering.AfterSale.open_badge" };
+}
+
+export function orderingAfterSaleOpenBanner(): UiMessage {
+	return { key: "ordering.AfterSale.open_banner" };
+}
+
+export function orderingAfterSaleRejectedNotice(a: { reason: string }): UiMessage {
+	return { key: "ordering.AfterSale.rejected_notice", values: { reason: a.reason } };
+}
+
+export function orderingAfterSaleReplyDeadlineNotice(a: { time: string }): UiMessage {
+	return { key: "ordering.AfterSale.reply_deadline_notice", values: { time: a.time } };
+}
+
+export function orderingAfterSaleSellerDeadlinePassed(): UiMessage {
+	return { key: "ordering.AfterSale.seller_deadline_passed" };
+}
+
+export function orderingAfterSaleSellerEmpty(): UiMessage {
+	return { key: "ordering.AfterSale.seller_empty" };
+}
+
+export function orderingAfterSaleSellerHandleAction(): UiMessage {
+	return { key: "ordering.AfterSale.seller_handle_action" };
+}
+
+export function orderingAfterSaleSellerReplyBadge(a: { days: number }): UiMessage {
+	return { key: "ordering.AfterSale.seller_reply_badge", values: { days: a.days } };
+}
+
+export function orderingAfterSaleSellerSuspended(): UiMessage {
+	return { key: "ordering.AfterSale.seller_suspended" };
+}
+
+export function orderingAfterSaleSellerTab(): UiMessage {
+	return { key: "ordering.AfterSale.seller_tab" };
+}
+
+export function orderingAfterSaleWindowClosed(): UiMessage {
+	return { key: "ordering.AfterSale.window_closed" };
+}
+
+export function orderingAfterSaleWithdrawAction(): UiMessage {
+	return { key: "ordering.AfterSale.withdraw_action" };
+}
+
+export function orderingAfterSaleWithdrawConfirm(): UiMessage {
+	return { key: "ordering.AfterSale.withdraw_confirm" };
+}
+
+export function orderingAfterSaleWithdrawnNotice(): UiMessage {
+	return { key: "ordering.AfterSale.withdrawn_notice" };
+}
+
 const ORDERING_AFTER_SALE_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "ordering.AfterSaleType.AFTER_SALE_TYPE_RETURN",
 	2: "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED",
@@ -1377,6 +1500,22 @@ export function orderingCarrier(v: Carrier): UiMessage | undefined {
 	return { key };
 }
 
+export function orderingNotReceivedReportApproveAction(): UiMessage {
+	return { key: "ordering.NotReceivedReport.approve_action" };
+}
+
+export function orderingNotReceivedReportRejectHint(): UiMessage {
+	return { key: "ordering.NotReceivedReport.reject_hint" };
+}
+
+export function orderingNotReceivedReportSellerTitle(a: { time: string }): UiMessage {
+	return { key: "ordering.NotReceivedReport.seller_title", values: { time: a.time } };
+}
+
+export function orderingNotReceivedReportTooEarly(a: { date: string }): UiMessage {
+	return { key: "ordering.NotReceivedReport.too_early", values: { date: a.date } };
+}
+
 const ORDERING_NOT_RECEIVED_REPORT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED",
 	2: "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED",
@@ -1386,6 +1525,19 @@ const ORDERING_NOT_RECEIVED_REPORT_STATUS: Readonly<Partial<Record<number, UiTex
 
 export function orderingNotReceivedReportStatus(v: NotReceivedReportStatus): UiMessage | undefined {
 	const key = ORDERING_NOT_RECEIVED_REPORT_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_NOT_RECEIVED_REPORT_STATUS_SELLER_LABEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REPORTED",
+	2: "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_APPROVED",
+	3: "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REJECTED",
+	4: "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN",
+};
+
+export function orderingNotReceivedReportStatusSellerLabel(v: NotReceivedReportStatus): UiMessage | undefined {
+	const key = ORDERING_NOT_RECEIVED_REPORT_STATUS_SELLER_LABEL[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -1423,6 +1575,10 @@ export function orderingOrderCancellationRole(v: OrderCancellationRole): UiMessa
 
 export function orderingOrderRefundNotCompletedNotice(): UiMessage {
 	return { key: "ordering.OrderRefund.not_completed_notice" };
+}
+
+export function orderingOrderRefundPartiallyRefunded(): UiMessage {
+	return { key: "ordering.OrderRefund.partially_refunded" };
 }
 
 export function orderingOrderRefundRefundedAmount(a: { amount: string }): UiMessage {
@@ -1480,6 +1636,74 @@ export function orderingReturnReason(v: ReturnReason): UiMessage | undefined {
 	return { key };
 }
 
+export function orderingReturnRequestApproveAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.approve_action" };
+}
+
+export function orderingReturnRequestConfirmDeadlineNotice(a: { time: string }): UiMessage {
+	return { key: "ordering.ReturnRequest.confirm_deadline_notice", values: { time: a.time } };
+}
+
+export function orderingReturnRequestConfirmDeadlinePassed(): UiMessage {
+	return { key: "ordering.ReturnRequest.confirm_deadline_passed" };
+}
+
+export function orderingReturnRequestConfirmReceiptAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.confirm_receipt_action" };
+}
+
+export function orderingReturnRequestConfirmSubmitAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.confirm_submit_action" };
+}
+
+export function orderingReturnRequestConfirmWarning(a: { amount: string }): UiMessage {
+	return { key: "ordering.ReturnRequest.confirm_warning", values: { amount: a.amount } };
+}
+
+export function orderingReturnRequestExtendAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.extend_action" };
+}
+
+export function orderingReturnRequestLapsedNotice(): UiMessage {
+	return { key: "ordering.ReturnRequest.lapsed_notice" };
+}
+
+export function orderingReturnRequestPartialRefundNotice(a: { amount: string; reason: string }): UiMessage {
+	return { key: "ordering.ReturnRequest.partial_refund_notice", values: { amount: a.amount, reason: a.reason } };
+}
+
+export function orderingReturnRequestRefundWithoutReturnAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.refund_without_return_action" };
+}
+
+export function orderingReturnRequestRejectAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.reject_action" };
+}
+
+export function orderingReturnRequestRequestNote(): UiMessage {
+	return { key: "ordering.ReturnRequest.request_note" };
+}
+
+export function orderingReturnRequestSellerConfirmDeadline(a: { time: string }): UiMessage {
+	return { key: "ordering.ReturnRequest.seller_confirm_deadline", values: { time: a.time } };
+}
+
+export function orderingReturnRequestSellerTitle(a: { time: string }): UiMessage {
+	return { key: "ordering.ReturnRequest.seller_title", values: { time: a.time } };
+}
+
+export function orderingReturnRequestShipBackAction(): UiMessage {
+	return { key: "ordering.ReturnRequest.ship_back_action" };
+}
+
+export function orderingReturnRequestShipByBanner(a: { time: string; days: number }): UiMessage {
+	return { key: "ordering.ReturnRequest.ship_by_banner", values: { time: a.time, days: a.days } };
+}
+
+export function orderingReturnRequestShippedBackTitle(a: { carrier: string; trackingNo: string; time: string }): UiMessage {
+	return { key: "ordering.ReturnRequest.shipped_back_title", values: { carrier: a.carrier, trackingNo: a.trackingNo, time: a.time } };
+}
+
 const ORDERING_RETURN_REQUEST_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED",
 	2: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED",
@@ -1496,6 +1720,22 @@ export function orderingReturnRequestStatus(v: ReturnRequestStatus): UiMessage |
 	return { key };
 }
 
+const ORDERING_RETURN_REQUEST_STATUS_SELLER_LABEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REQUESTED",
+	2: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_APPROVED",
+	3: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_SHIPPED_BACK",
+	4: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_RECEIVED",
+	5: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REJECTED",
+	6: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_WITHDRAWN",
+	7: "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_LAPSED",
+};
+
+export function orderingReturnRequestStatusSellerLabel(v: ReturnRequestStatus): UiMessage | undefined {
+	const key = ORDERING_RETURN_REQUEST_STATUS_SELLER_LABEL[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 const ORDERING_RETURN_SHIPPING_PAYER: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER",
 	2: "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER",
@@ -1503,6 +1743,17 @@ const ORDERING_RETURN_SHIPPING_PAYER: Readonly<Partial<Record<number, UiTextKey>
 
 export function orderingReturnShippingPayer(v: ReturnShippingPayer): UiMessage | undefined {
 	const key = ORDERING_RETURN_SHIPPING_PAYER[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_RETURN_SHIPPING_PAYER_SELLER_LABEL: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_BUYER",
+	2: "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_SELLER",
+};
+
+export function orderingReturnShippingPayerSellerLabel(v: ReturnShippingPayer): UiMessage | undefined {
+	const key = ORDERING_RETURN_SHIPPING_PAYER_SELLER_LABEL[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -1533,6 +1784,18 @@ export function orderingSellerOrderShipByBanner(a: { time: string }): UiMessage 
 
 export function orderingSellerOrderShippingTitle(): UiMessage {
 	return { key: "ordering.SellerOrder.shipping_title" };
+}
+
+export function orderingSellerRefundAction(): UiMessage {
+	return { key: "ordering.SellerRefund.action" };
+}
+
+export function orderingSellerRefundConfirmAction(): UiMessage {
+	return { key: "ordering.SellerRefund.confirm_action" };
+}
+
+export function orderingSellerRefundNote(): UiMessage {
+	return { key: "ordering.SellerRefund.note" };
 }
 
 const PAYMENT_EARNINGS_HOLD_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {

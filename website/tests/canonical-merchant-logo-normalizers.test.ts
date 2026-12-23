@@ -15,7 +15,6 @@ import { PostSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { conversationFromProto } from "../lib/chat/map";
 import { mapProduct } from "../lib/market/listFilters";
 import { normalizeMemberCard } from "../lib/member-cards/repo";
-import { normalizeOrder } from "../lib/orders/repo";
 import { postToListItem } from "../lib/posts/repo";
 import { storeCardView } from "../lib/seller/storeCardView";
 
@@ -105,25 +104,6 @@ test("merchant logo normalizers use only each endpoint's canonical logo field", 
 			seller_logo: LEGACY,
 		}).sellerLogo,
 		"",
-	);
-
-	const order = normalizeOrder({
-		order_no: "order-1",
-		logoUrl: ` ${CANONICAL} `,
-		sellerAvatarUrl: LEGACY,
-		seller_logo_url: LEGACY,
-		seller: { logo_url: LEGACY, logoUrl: LEGACY },
-	});
-	assert.equal(order.sellerLogo, CANONICAL);
-	assert.equal(
-		normalizeOrder({
-			order_no: "order-2",
-			logoUrl: " ",
-			sellerAvatarUrl: LEGACY,
-			seller_logo_url: LEGACY,
-			seller: { logo_url: LEGACY },
-		}).sellerLogo,
-		undefined,
 	);
 
 	const post = postToListItem(

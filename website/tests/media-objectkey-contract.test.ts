@@ -10,97 +10,13 @@ import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catal
 import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
 import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { buildHomeSnapshot } from "../features/home/homeSnapshot";
-import { normalizeDetail } from "../lib/after-sales/normalize";
 import { conversationFromProto } from "../lib/chat/map";
 import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { mapProduct } from "../lib/market/listFilters";
 import { buildImageUrl } from "../lib/media/cdn";
 import { imageUri } from "../lib/media/image";
 import { normalizeMemberCard } from "../lib/member-cards/repo";
-import { normalizeOrder } from "../lib/orders/repo";
 import { restockFromConnect } from "../lib/restock-subscriptions/repo";
-
-const LIVE_SELLER_ORDER = {
-	orderNo: "O578806254",
-	status: "50",
-	buyerId: "7489760880179860732",
-	buyerNickname: "林小明",
-	avatarKey:
-		"public/buyer_avatar/2623900520/20260719/008b97af-544d-4efb-8bc4-8f11e2b4e027.png",
-	avatarUrl:
-		"https://test-media.example.com/i/original/public/buyer_avatar/2623900520/20260719/008b97af-544d-4efb-8bc4-8f11e2b4e027.png",
-	logoKey: "public/defaults/seller_logo.png",
-	logoUrl:
-		"https://test-media.example.com/i/original/public/defaults/seller_logo.png",
-	shippingAddress: "台北市中正區測試路1號",
-	items: [
-		{
-			id: "870450039209774211",
-			productId: "866353737479521547",
-			productName: "R8-01 媒體回歸測試商品（陳記）",
-			skuId: "308",
-			skuName: "預設規格",
-			quantity: "2",
-			unitPrice: "120",
-			imageKey:
-				"public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
-			imageUrl:
-				"https://test-media.example.com/i/original/public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
-		},
-	],
-};
-
-test("order item + buyer avatar read the objectKey, not the composed URL", () => {
-	const order = normalizeOrder(LIVE_SELLER_ORDER);
-
-	assert.equal(
-		order.items[0].image,
-		"public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
-	);
-	assert.equal(
-		order.buyerAvatar,
-		"public/buyer_avatar/2623900520/20260719/008b97af-544d-4efb-8bc4-8f11e2b4e027.png",
-	);
-});
-
-test("orders ignore the item/root/nested image names the wire has never carried", () => {
-	const order = normalizeOrder({
-		orderNo: "O-guessing",
-		status: "10",
-		image: "https://cdn/root-image.jpg",
-		img: "https://cdn/root-img.jpg",
-		imageUrl: "https://cdn/root-imageurl.jpg",
-		pic: "https://cdn/root-pic.jpg",
-		picUrl: "https://cdn/root-picurl.jpg",
-		cover: "https://cdn/root-cover.jpg",
-		buyer: {
-			name: "巢狀買家",
-			avatar: "https://cdn/nested-avatar.jpg",
-			headImg: "https://cdn/nested-headimg.jpg",
-			profileImage: "https://cdn/nested-profile.jpg",
-			logo: "https://cdn/nested-logo.jpg",
-		},
-		buyerAvatarKey: "public/buyer_avatar/2623900520/retired-key.png",
-		buyerAvatarUrl: "https://cdn/retired-url.png",
-		items: [
-			{
-				id: "1",
-				skuImage: "https://cdn/skuimage.jpg",
-				img: "https://cdn/img.jpg",
-				imageUrl: "https://cdn/imageurl.jpg",
-				pic: "https://cdn/pic.jpg",
-				spuImage: "https://cdn/spuimage.jpg",
-				goodsImg: "https://cdn/goodsimg.jpg",
-				thumbnail: "https://cdn/thumbnail.jpg",
-				cover: "https://cdn/cover.jpg",
-			},
-		],
-	});
-
-	assert.equal(order.items[0].image, undefined);
-	assert.equal(order.buyerAvatar, undefined);
-	assert.equal(order.buyerName, undefined);
-});
 
 test("cart line image comes from the generated Image URI template", () => {
 	const item = create(CartLineSchema, {
@@ -122,62 +38,6 @@ test("cart line image comes from the generated Image URI template", () => {
 		imageUri(item.image, "original"),
 		"https://test-media.example.com/i/original/public/product/2685914682/20260718/f8d18047-9b3a-4c1b-8a21-7b8f2fdabecc.png",
 	);
-});
-
-test("after-sale evidence and items read imageKey", () => {
-	const detail = normalizeDetail({
-		caseNo: "A724174691",
-		status: "40",
-		evidence: [
-			{
-				assetId: "872389366881812552",
-				imageKey: "public/aftersale/745405000/20260804/762fd921.png",
-				imageUrl:
-					"https://test-media.example.com/i/original/public/aftersale/745405000/20260804/762fd921.png",
-				evidenceType: "8601",
-				createdAt: "2026-08-04T08:03:07.363959Z",
-			},
-		],
-		items: [
-			{
-				orderItemId: "871950810292079207",
-				skuId: "336",
-				skuName: "測試規格",
-				quantity: "1",
-				imageKey: "public/product/aftersale-item.png",
-				imageUrl:
-					"https://test-media.example.com/i/original/public/product/aftersale-item.png",
-			},
-		],
-	});
-
-	assert.deepEqual(
-		detail.photos.map((p) => p.url),
-		["public/aftersale/745405000/20260804/762fd921.png"],
-	);
-	assert.equal(detail.items[0].image, "public/product/aftersale-item.png");
-});
-
-test("after-sale ignores evidences/photos/photoUrls and url/previewUrl", () => {
-	const viaDeadContainer = normalizeDetail({
-		caseNo: "A-guess",
-		evidences: [{ imageKey: "public/a.png" }],
-		photos: [{ imageKey: "public/b.png" }],
-		photoUrls: [{ imageKey: "public/c.png" }],
-	});
-	assert.deepEqual(viaDeadContainer.photos, []);
-	assert.deepEqual(viaDeadContainer.sellerPhotos, []);
-
-	const viaDeadField = normalizeDetail({
-		caseNo: "A-guess-2",
-		evidence: [
-			{ url: "https://cdn/url.png" },
-			{ previewUrl: "https://cdn/preview.png" },
-		],
-		items: [{ orderItemId: "1", image: "https://cdn/x.png", cover: "y.png" }],
-	});
-	assert.deepEqual(viaDeadField.photos, []);
-	assert.equal(viaDeadField.items[0].image, undefined);
 });
 
 test("member card cover/logo read the *Key members; `cover`/`banner` are gone", () => {

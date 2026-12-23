@@ -11,11 +11,10 @@ import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
 import OrderPaymentCountdown from "@/features/account/screens/orders/OrderPaymentCountdown";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
+import { orderAfterSaleBadge } from "@/features/after-sales/presentation";
 import {
 	formatOrderMoney,
 	orderStatusText,
-	refundBadgeStatus,
-	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
@@ -35,6 +34,13 @@ export default function BuyerOrderRow({
 	const storeText = useStoreCardText();
 	const store = storeCardView(order.store, storeText);
 	const first = order.lines[0];
+	const badge = orderAfterSaleBadge(ut, {
+		role: "buyer",
+		entry: order.afterSale,
+		refunds: order.refunds,
+		payable: order.payableAmount,
+		now: Date.now(),
+	});
 	const coverSrc = imageUri(first?.image, "thumb") ?? "";
 
 	return (
@@ -67,11 +73,11 @@ export default function BuyerOrderRow({
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
-						{order.refunds[0] ? (
+						{badge ? (
 							<span
-								className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refunds[0]))}`}
+								className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(badge.tone)}`}
 							>
-								{refundStateText(ut, order.refunds[0])}
+								{badge.text}
 							</span>
 						) : null}
 					</span>

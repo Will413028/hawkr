@@ -1067,6 +1067,89 @@
       "message": "推播",
       "description": "App 推播。"
     },
+    "ordering.AfterSale.already_open": {
+      "message": "這筆訂單已有處理中的申請。",
+      "description": "訂單已有未結案售後時的說明。"
+    },
+    "ordering.AfterSale.help_action": {
+      "message": "有問題？",
+      "description": "買家訂單詳情開啟售後申請頁的按鈕。"
+    },
+    "ordering.AfterSale.not_allowed": {
+      "message": "這筆訂單目前不能申請售後。",
+      "description": "訂單不能申請售後時的空狀態。"
+    },
+    "ordering.AfterSale.open_badge": {
+      "message": "售後處理中",
+      "description": "買家訂單有未結案售後時的標籤。"
+    },
+    "ordering.AfterSale.open_banner": {
+      "message": "售後處理中，訂單暫不自動完成。",
+      "description": "訂單詳情有未結案售後時的橫幅。"
+    },
+    "ordering.AfterSale.rejected_notice": {
+      "message": "賣家拒絕了申請：{reason}。訂單完成前可以再申請。",
+      "params": {
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "買家看被拒絕的售後。reason 是賣家填的理由。"
+    },
+    "ordering.AfterSale.reply_deadline_notice": {
+      "message": "賣家要在 {time} 前回覆，逾時視為同意。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看等待賣家回覆的售後。time 是已格式化的回覆期限。"
+    },
+    "ordering.AfterSale.seller_deadline_passed": {
+      "message": "超過回覆期限，系統已視為同意。",
+      "description": "賣家回覆期限已過時的說明。"
+    },
+    "ordering.AfterSale.seller_empty": {
+      "message": "目前沒有待處理的售後",
+      "description": "賣家售後分頁沒有未結案售後時的空狀態。"
+    },
+    "ordering.AfterSale.seller_handle_action": {
+      "message": "處理",
+      "description": "賣家售後列表開啟訂單處理區塊的按鈕。"
+    },
+    "ordering.AfterSale.seller_reply_badge": {
+      "message": "待回覆（剩 {days} 天）",
+      "params": {
+        "days": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家訂單有待賣家回覆的售後時的標籤。days 是剩餘天數。"
+    },
+    "ordering.AfterSale.seller_suspended": {
+      "message": "帳號停權中，無法處理；期限仍會照常計算。",
+      "description": "停權的賣家看待處理售後時的說明。"
+    },
+    "ordering.AfterSale.seller_tab": {
+      "message": "售後",
+      "description": "賣家訂單列表的售後分頁標籤。"
+    },
+    "ordering.AfterSale.window_closed": {
+      "message": "申請期限已過。仍有問題請聯絡賣家。",
+      "description": "訂單已完成、超過申請期限時的說明。"
+    },
+    "ordering.AfterSale.withdraw_action": {
+      "message": "撤回申請",
+      "description": "買家在賣家回覆前撤回售後的按鈕。"
+    },
+    "ordering.AfterSale.withdraw_confirm": {
+      "message": "撤回這次申請？訂單完成前仍可再申請。",
+      "description": "撤回售後的確認內文。"
+    },
+    "ordering.AfterSale.withdrawn_notice": {
+      "message": "你已撤回申請。",
+      "description": "買家看已撤回的售後。"
+    },
     "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED": {
       "message": "未收到",
       "description": "售後類型：回報未收到",
@@ -1203,6 +1286,32 @@
       "description": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。",
       "descriptionOverride": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。"
     },
+    "ordering.NotReceivedReport.approve_action": {
+      "message": "同意全額退款",
+      "description": "賣家同意「未收到」退款的按鈕。"
+    },
+    "ordering.NotReceivedReport.reject_hint": {
+      "message": "請說明寄送狀況",
+      "description": "賣家拒絕「未收到」時的欄位提示。"
+    },
+    "ordering.NotReceivedReport.seller_title": {
+      "message": "未收到回報（請在 {time} 前回覆）",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家訂單詳情待回覆「未收到」區塊的標題。"
+    },
+    "ordering.NotReceivedReport.too_early": {
+      "message": "預計 {date} 前送達，之後仍未收到才能回報。",
+      "params": {
+        "date": {
+          "type": "string"
+        }
+      },
+      "description": "配送期限未到時不能回報未收到。date 是可回報時間。"
+    },
     "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
       "message": "已退款",
       "description": "未收到回報狀態：已退款",
@@ -1222,6 +1331,22 @@
       "message": "已撤回",
       "description": "未收到回報狀態：已撤回",
       "descriptionOverride": "未收到回報狀態：已撤回"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
+      "message": "已退款",
+      "description": "賣家端的售後狀態字。（值 NOT_RECEIVED_REPORT_STATUS_APPROVED）"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REJECTED": {
+      "message": "已拒絕",
+      "description": "賣家端的售後狀態字。（值 NOT_RECEIVED_REPORT_STATUS_REJECTED）"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REPORTED": {
+      "message": "等待你回覆",
+      "description": "賣家端的售後狀態字。（值 NOT_RECEIVED_REPORT_STATUS_REPORTED）"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": {
+      "message": "買家已撤回",
+      "description": "賣家端的售後狀態字。（值 NOT_RECEIVED_REPORT_STATUS_WITHDRAWN）"
     },
     "ordering.OrderCancellation.status_changed_notice": {
       "message": "這筆訂單的狀態已經改變，已為你重新整理。",
@@ -1275,6 +1400,10 @@
     "ordering.OrderRefund.not_completed_notice": {
       "message": "退款未完成，請聯絡客服",
       "description": "訂單詳情的退款結果：退款失敗或異常時的說明。"
+    },
+    "ordering.OrderRefund.partially_refunded": {
+      "message": "部分退款",
+      "description": "訂單只退了部分金額時的退款標籤。"
     },
     "ordering.OrderRefund.refunded_amount": {
       "message": "已退款 {amount}",
@@ -1360,6 +1489,121 @@
       "description": "退貨原因：寄錯",
       "descriptionOverride": "退貨原因：寄錯"
     },
+    "ordering.ReturnRequest.approve_action": {
+      "message": "同意退貨",
+      "description": "賣家同意退貨的按鈕。"
+    },
+    "ordering.ReturnRequest.confirm_deadline_notice": {
+      "message": "賣家要在 {time} 前確認收貨，逾時將全額退款。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看寄回中的退貨。time 是賣家確認期限。"
+    },
+    "ordering.ReturnRequest.confirm_deadline_passed": {
+      "message": "超過確認期限，系統已全額退款。",
+      "description": "賣家確認期限已過時的說明。"
+    },
+    "ordering.ReturnRequest.confirm_receipt_action": {
+      "message": "確認收到",
+      "description": "賣家開啟確認收貨對話框的按鈕。"
+    },
+    "ordering.ReturnRequest.confirm_submit_action": {
+      "message": "確認並退款",
+      "description": "賣家確認收貨對話框的送出按鈕。"
+    },
+    "ordering.ReturnRequest.confirm_warning": {
+      "message": "將退款 {amount} 給買家，無法復原。",
+      "params": {
+        "amount": {
+          "type": "string"
+        }
+      },
+      "description": "退款送出前的二次確認。"
+    },
+    "ordering.ReturnRequest.extend_action": {
+      "message": "還沒收到",
+      "description": "賣家延長確認期限的按鈕，只能按一次。"
+    },
+    "ordering.ReturnRequest.lapsed_notice": {
+      "message": "超過寄回期限，申請已取消。",
+      "description": "買家看逾期未寄回的退貨。"
+    },
+    "ordering.ReturnRequest.partial_refund_notice": {
+      "message": "已退款 {amount}。賣家說明：{reason}",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "賣家部分退款時買家看到的說明。"
+    },
+    "ordering.ReturnRequest.refund_without_return_action": {
+      "message": "免寄回直接退款",
+      "description": "賣家不要求寄回、直接退款的按鈕。"
+    },
+    "ordering.ReturnRequest.reject_action": {
+      "message": "拒絕",
+      "description": "賣家拒絕售後的按鈕。"
+    },
+    "ordering.ReturnRequest.request_note": {
+      "message": "整筆訂單退貨。賣家 3 天內沒回覆視為同意。",
+      "description": "買家申請退貨頁送出前的說明。"
+    },
+    "ordering.ReturnRequest.seller_confirm_deadline": {
+      "message": "請在 {time} 前確認，逾時全額退款",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家確認收貨期限的說明。"
+    },
+    "ordering.ReturnRequest.seller_title": {
+      "message": "退貨申請（請在 {time} 前回覆）",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家訂單詳情待回覆退貨區塊的標題。"
+    },
+    "ordering.ReturnRequest.ship_back_action": {
+      "message": "我已寄出",
+      "description": "買家填完寄回物流送出的按鈕。"
+    },
+    "ordering.ReturnRequest.ship_by_banner": {
+      "message": "請在 {time} 前寄出（剩 {days} 天）",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家待寄回時的期限橫幅。"
+    },
+    "ordering.ReturnRequest.shipped_back_title": {
+      "message": "買家已寄出：{carrier} {trackingNo}（{time}）",
+      "params": {
+        "carrier": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        },
+        "trackingNo": {
+          "type": "string"
+        }
+      },
+      "description": "賣家看買家寄回資訊的標題。"
+    },
     "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED": {
       "message": "請寄回商品",
       "description": "退貨狀態：已同意，等待寄回",
@@ -1395,6 +1639,34 @@
       "description": "退貨狀態：已撤回",
       "descriptionOverride": "退貨狀態：已撤回"
     },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_APPROVED": {
+      "message": "等待買家寄回",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_APPROVED）"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_LAPSED": {
+      "message": "買家逾期未寄回",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_LAPSED）"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_RECEIVED": {
+      "message": "已退款",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_RECEIVED）"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REJECTED": {
+      "message": "已拒絕",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_REJECTED）"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REQUESTED": {
+      "message": "等待你回覆",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_REQUESTED）"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_SHIPPED_BACK": {
+      "message": "寄回中，待你確認",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_SHIPPED_BACK）"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_WITHDRAWN": {
+      "message": "買家已撤回",
+      "description": "賣家端的售後狀態字。（值 RETURN_REQUEST_STATUS_WITHDRAWN）"
+    },
     "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER": {
       "message": "買家負擔",
       "description": "寄回運費由誰負擔：買家",
@@ -1404,6 +1676,14 @@
       "message": "賣家負擔",
       "description": "寄回運費由誰負擔：賣家",
       "descriptionOverride": "寄回運費由誰負擔：賣家"
+    },
+    "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_BUYER": {
+      "message": "買家負擔",
+      "description": "賣家同意退貨時選擇寄回運費由誰付的選項，只由付款方（ReturnShippingPayer）決定。（值 RETURN_SHIPPING_PAYER_BUYER）"
+    },
+    "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_SELLER": {
+      "message": "我負擔",
+      "description": "賣家同意退貨時選擇寄回運費由誰付的選項，只由付款方（ReturnShippingPayer）決定。（值 RETURN_SHIPPING_PAYER_SELLER）"
     },
     "ordering.SellerOrder.cancel_action": {
       "message": "取消訂單",
@@ -1437,6 +1717,18 @@
     "ordering.SellerOrder.shipping_title": {
       "message": "出貨",
       "description": "待出貨訂單詳情出貨區塊的標題。"
+    },
+    "ordering.SellerRefund.action": {
+      "message": "退款給買家",
+      "description": "賣家訂單詳情主動退款的按鈕與視窗標題。"
+    },
+    "ordering.SellerRefund.confirm_action": {
+      "message": "確認退款",
+      "description": "賣家主動退款視窗的送出按鈕。"
+    },
+    "ordering.SellerRefund.note": {
+      "message": "買家不需要寄回商品。退款後無法復原。",
+      "description": "賣家主動退款視窗的說明。"
     },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": {
       "message": "訂單完成後撥款",
@@ -2738,6 +3030,15 @@
         ]
       },
       "description": "代行稽核紀錄上的風險標記；只有高風險有標記。"
+    },
+    "ordering.NotReceivedReportStatus.seller_label": {
+      "description": "賣家端的售後狀態字。"
+    },
+    "ordering.ReturnRequestStatus.seller_label": {
+      "description": "賣家端的售後狀態字。"
+    },
+    "ordering.ReturnShippingPayer.seller_label": {
+      "description": "賣家同意退貨時選擇寄回運費由誰付的選項，只由付款方（ReturnShippingPayer）決定。"
     },
     "procurement.SellerResponseStatus.seller_banner": {
       "omit": {

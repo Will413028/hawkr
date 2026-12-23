@@ -22,8 +22,8 @@
       "id": "shipped-confirm-action",
       "stack": "website",
       "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
-      "old": "<Button onClick={onConfirm}>\n\t\t\t\t\t\t{ut(orderingBuyerOrderConfirmReceiptAction())}\n\t\t\t\t\t</Button>",
-      "new": "null",
+      "old": "<Button onClick={onConfirm}>\n\t\t\t\t\t\t\t\t{ut(orderingBuyerOrderConfirmReceiptAction())}\n\t\t\t\t\t\t\t</Button>",
+      "new": "{null}",
       "test": "features/account/screens/orders/buyerOrders.unit.test.ts shipped shows its banner",
       "why": "已出貨沒有確認收貨"
     },

@@ -6,7 +6,10 @@ import {
 	OrderStatus,
 	type SellerOrderListItem,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { orderingSellerOrderShipAction } from "@hawkr/ui-text/keys";
+import {
+	orderingAfterSaleSellerTab,
+	orderingSellerOrderShipAction,
+} from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import {
 	debounce,
@@ -22,15 +25,15 @@ import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { TruckSpinner } from "@/components/shared/TruckSpinner";
 import Button from "@/components/ui/Button";
+import { orderAfterSaleBadge } from "@/features/after-sales/presentation";
 import {
 	formatOrderMoney,
 	formatOrderTime,
 	orderStatusText,
-	refundBadgeStatus,
-	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import { downloadCsv } from "@/lib/csv/export";
 import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
+import { useSellerAfterSaleList } from "@/lib/hooks/useAfterSales";
 import {
 	useFetchAllSellerOrders,
 	useSellerOrderCounts,
@@ -52,6 +55,7 @@ import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
 import { SellerEmptyState } from "../components/SellerEmptyState";
 import { SellerOrdersSkeletonRows } from "../components/SellerPageSkeletons";
 import { SummaryStatCard } from "../components/SummaryStatCard";
+import { AfterSalesTabBody } from "./AfterSalesTabBody";
 import {
 	closedOrderDrawerState,
 	effectiveDetailOrderNo,
@@ -138,15 +142,19 @@ export default function SellerOrdersPage() {
 	}, []);
 
 	const keyword = useDebouncedKeyword(search);
+	const scope = useSellerDataScope();
+	const delegated = scope.delegationSessionId !== null;
+	const afterSalesTab = activeTab === "after_sales" && !delegated;
+	const listTab = activeTab === "after_sales" ? "pending" : activeTab;
 	const filter = {
-		statuses: SELLER_ORDER_TAB_STATUSES[activeTab],
+		statuses: SELLER_ORDER_TAB_STATUSES[listTab],
 		keyword,
 	};
-	const list = useSellerOrderList(filter);
+	const list = useSellerOrderList(filter, { enabled: !afterSalesTab });
+	const afterSales = useSellerAfterSaleList(afterSalesTab);
 	const counts = useSellerOrderCounts();
 	const fetchAll = useFetchAllSellerOrders();
 	const realtimeStatus = useSellerWorkspaceRealtimeStatus();
-	const scope = useSellerDataScope();
 	const canExport = scope.hasCapability("orders.export");
 	const canViewRecipient = scope.hasCapability("orders.view_recipient");
 
@@ -216,7 +224,10 @@ export default function SellerOrdersPage() {
 	const refresh = async () => {
 		setRefreshingAll(true);
 		try {
-			await Promise.allSettled([list.refresh(), counts.refresh()]);
+			await Promise.allSettled([
+				afterSalesTab ? afterSales.refresh() : list.refresh(),
+				counts.refresh(),
+			]);
 		} finally {
 			setRefreshingAll(false);
 		}
@@ -227,7 +238,7 @@ export default function SellerOrdersPage() {
 		key: SellerOrderTabKey;
 		label: string;
 		tint: "accent" | "info" | "primary";
-		icon: "box" | "truck" | "check";
+		icon: "box" | "truck" | "check" | "paper";
 	}> = [
 		{
 			key: "pending",
@@ -247,6 +258,16 @@ export default function SellerOrdersPage() {
 			tint: "primary",
 			icon: "check",
 		},
+		...(delegated
+			? []
+			: [
+					{
+						key: "after_sales" as const,
+						label: ut(orderingAfterSaleSellerTab()),
+						tint: "accent" as const,
+						icon: "paper" as const,
+					},
+				]),
 	];
 
 	return (
@@ -261,7 +282,7 @@ export default function SellerOrdersPage() {
 			}
 			actions={
 				<>
-					<div className="seller-orders__search">
+					<div className="seller-orders__search" hidden={afterSalesTab}>
 						<AppIcon name="search" />
 						<input
 							type="search"
@@ -290,7 +311,7 @@ export default function SellerOrdersPage() {
 						<AppIcon name="refresh" size={14} />
 						{t("refresh")}
 					</Button>
-					{canExport ? (
+					{canExport && !afterSalesTab ? (
 						<button
 							type="button"
 							className="seller-orders__btn seller-orders__btn--primary"
@@ -330,7 +351,7 @@ export default function SellerOrdersPage() {
 				</p>
 			) : null}
 
-			{list.error ? (
+			{list.error && !afterSalesTab ? (
 				<div role="alert" className="flex flex-wrap items-center gap-3">
 					<span className="text-sm text-danger-700">
 						{errorText(list.error, defaults)}
@@ -346,7 +367,9 @@ export default function SellerOrdersPage() {
 				</div>
 			) : null}
 
-			{list.error && list.orders.length === 0 ? null : (
+			{afterSalesTab ? (
+				<AfterSalesTabBody list={afterSales} openDetail={openDetail} />
+			) : list.error && list.orders.length === 0 ? null : (
 				<OrdersTabBody
 					loading={list.loading}
 					loadingMore={list.loadingMore}
@@ -557,6 +580,13 @@ function OrderStatusSummary({
 }) {
 	const t = useTranslations("sellerOrders");
 	const ut = useUiText();
+	const badge = orderAfterSaleBadge(ut, {
+		role: "seller",
+		entry: order.afterSale,
+		refunds: order.refunds,
+		payable: order.payableAmount,
+		now: Date.now(),
+	});
 	return (
 		<span
 			className={["seller-orders__status-stack", className]
@@ -568,11 +598,11 @@ function OrderStatusSummary({
 			>
 				{statusLabel(ut, order, (time) => t("deadlineSuffix", { time }))}
 			</span>
-			{order.refunds[0] ? (
+			{badge ? (
 				<span
-					className={`seller-orders__status ${sellerOrderStatusClass(refundBadgeStatus(order.refunds[0]))}`}
+					className={`seller-orders__status ${sellerOrderStatusClass(badge.tone)}`}
 				>
-					{refundStateText(ut, order.refunds[0])}
+					{badge.text}
 				</span>
 			) : null}
 		</span>

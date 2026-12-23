@@ -1,5 +1,83 @@
-import type { AfterSaleStepState } from "@/lib/after-sales/status";
-import { afterSaleSteps } from "@/lib/after-sales/status";
+"use client";
+
+import {
+	type AfterSale,
+	NotReceivedReportStatus,
+	ReturnRequestStatus,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { useTranslations } from "next-intl";
+
+export type AfterSaleStepState = "done" | "current" | "upcoming" | "failed";
+
+export type AfterSaleStepKey =
+	| "progressRequested"
+	| "progressApproved"
+	| "progressShippedBack"
+	| "progressRefunded";
+
+export interface AfterSaleStep {
+	key: AfterSaleStepKey;
+	state: AfterSaleStepState;
+}
+
+function stepsUpTo(
+	keys: readonly AfterSaleStepKey[],
+	reached: number,
+	failed: boolean,
+): AfterSaleStep[] {
+	return keys.map((key, index) => {
+		if (index < reached) return { key, state: "done" };
+		if (index === reached) {
+			return { key, state: failed ? "failed" : "current" };
+		}
+		return { key, state: "upcoming" };
+	});
+}
+
+const RETURN_STEPS: readonly AfterSaleStepKey[] = [
+	"progressRequested",
+	"progressApproved",
+	"progressShippedBack",
+	"progressRefunded",
+];
+
+const NOT_RECEIVED_STEPS: readonly AfterSaleStepKey[] = [
+	"progressRequested",
+	"progressApproved",
+	"progressRefunded",
+];
+
+export function afterSaleSteps(entry: AfterSale): AfterSaleStep[] {
+	const detail = entry.detail;
+	if (detail.case === "notReceivedReport") {
+		const status = detail.value.status;
+		if (status === NotReceivedReportStatus.APPROVED) {
+			return stepsUpTo(NOT_RECEIVED_STEPS, NOT_RECEIVED_STEPS.length, false);
+		}
+		return stepsUpTo(
+			NOT_RECEIVED_STEPS,
+			1,
+			status !== NotReceivedReportStatus.REPORTED,
+		);
+	}
+	if (detail.case !== "returnRequest") return [];
+	const { status, approved } = {
+		status: detail.value.status,
+		approved: detail.value.returnAddress !== undefined,
+	};
+	switch (status) {
+		case ReturnRequestStatus.REQUESTED:
+			return stepsUpTo(RETURN_STEPS, 1, false);
+		case ReturnRequestStatus.APPROVED:
+			return stepsUpTo(RETURN_STEPS, 2, false);
+		case ReturnRequestStatus.SHIPPED_BACK:
+			return stepsUpTo(RETURN_STEPS, 3, false);
+		case ReturnRequestStatus.RECEIVED:
+			return stepsUpTo(RETURN_STEPS, RETURN_STEPS.length, false);
+		default:
+			return stepsUpTo(RETURN_STEPS, approved ? 2 : 1, true);
+	}
+}
 
 const NODE_CLASS: Record<AfterSaleStepState, string> = {
 	done: "bg-hkui-primary text-white border-hkui-primary",
@@ -15,60 +93,34 @@ const LABEL_CLASS: Record<AfterSaleStepState, string> = {
 	failed: "text-danger-700 font-semibold",
 };
 
-interface Props {
-	status: string;
-
-	size?: "compact" | "expanded";
-	className?: string;
-}
-
-export function AfterSaleProgress({
-	status,
-	size = "expanded",
-	className = "",
-}: Props) {
-	const steps = afterSaleSteps(status);
-	const nodeSize =
-		size === "compact" ? "w-6 h-6 text-[0.6875rem]" : "w-8 h-8 text-xs";
-	const nodeDiameter = size === "compact" ? "1.5rem" : "2rem";
-	const labelSize = size === "compact" ? "text-[0.6875rem]" : "text-xs";
+export function AfterSaleProgress({ entry }: { entry: AfterSale }) {
+	const t = useTranslations("afterSales");
+	const steps = afterSaleSteps(entry);
 	return (
-		<ol className={`grid grid-cols-4 items-start ${className}`}>
-			{steps.map((step, i) => {
-				const isLast = i === steps.length - 1;
-				const connectorDone = step.state === "done";
-				return (
-					<li
-						key={step.key}
-						className="relative flex min-w-0 flex-col items-center"
+		<ol className="m-0 flex list-none items-start p-0">
+			{steps.map((step, i) => (
+				<li
+					key={step.key}
+					className="relative flex min-w-0 flex-1 flex-col items-center"
+				>
+					{i < steps.length - 1 ? (
+						<span
+							className={`absolute top-4 left-[calc(50%+1rem)] right-[calc(-50%+1rem)] h-0.5 ${step.state === "done" ? "bg-hkui-primary" : "bg-divider"}`}
+							aria-hidden="true"
+						/>
+					) : null}
+					<span
+						className={`relative z-10 inline-flex w-8 h-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${NODE_CLASS[step.state]}`}
 					>
-						{!isLast ? (
-							<span
-								className={`absolute h-0.5 ${connectorDone ? "bg-hkui-primary" : "bg-divider"}`}
-								style={{
-									top: `calc(${nodeDiameter} / 2)`,
-									left: `calc(50% + (${nodeDiameter} / 2))`,
-									right: `calc(-50% + (${nodeDiameter} / 2))`,
-									transform: "translateY(-50%)",
-								}}
-								aria-hidden="true"
-							/>
-						) : null}
-						<span
-							className={`relative z-10 inline-flex items-center justify-center rounded-full border font-bold shrink-0 ${nodeSize} ${NODE_CLASS[step.state]}`}
-						>
-							{step.state === "failed" ? "!" : i + 1}
-						</span>
-						<span
-							className={`mt-1.5 text-center px-1 truncate max-w-full ${labelSize} ${LABEL_CLASS[step.state]}`}
-						>
-							{step.label}
-						</span>
-					</li>
-				);
-			})}
+						{step.state === "failed" ? "!" : i + 1}
+					</span>
+					<span
+						className={`mt-1.5 max-w-full truncate px-1 text-center text-xs ${LABEL_CLASS[step.state]}`}
+					>
+						{t(step.key)}
+					</span>
+				</li>
+			))}
 		</ol>
 	);
 }
-
-export default AfterSaleProgress;

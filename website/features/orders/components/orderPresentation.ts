@@ -7,7 +7,11 @@ import {
 	type OrderShipment,
 	OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import type { MoneyValue } from "@hawkr/api/proto/money";
+import {
+	formatMoney,
+	MoneyError,
+	type MoneyValue,
+} from "@hawkr/api/proto/money";
 import { formatAddress } from "@hawkr/twaddr/lookup";
 import {
 	commonUnknown,
@@ -19,11 +23,24 @@ import {
 } from "@hawkr/ui-text/keys";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
-import { minorNumber } from "@/lib/money/minor-units";
 
 export function formatOrderMoney(money: MoneyValue | undefined): string {
-	return `NT$ ${minorNumber(money).toLocaleString("zh-TW")}`;
+	if (!money) throw new MoneyError("amount is missing");
+	return formatMoney(money);
 }
+
+export const CARRIERS: readonly Carrier[] = [
+	Carrier.BLACK_CAT,
+	Carrier.HSINCHU_LOGISTICS,
+	Carrier.CHUNGHWA_POST,
+	Carrier.KERRY_TJ_LOGISTICS,
+	Carrier.ECAN,
+	Carrier.SEVEN_ELEVEN,
+	Carrier.FAMILY_MART,
+	Carrier.HILIFE,
+	Carrier.OK_MART,
+	Carrier.OTHER,
+];
 
 export function formatOrderTime(time: Timestamp | undefined): string {
 	return time ? formatTaipeiDateTime(timestampDate(time)) : "";
@@ -33,7 +50,10 @@ export function orderStatusText(ut: UiText, status: OrderStatus): string {
 	return optionalText(ut, orderingOrderStatus(status)) ?? ut(commonUnknown());
 }
 
-export function carrierText(ut: UiText, shipment: OrderShipment): string {
+export function carrierText(
+	ut: UiText,
+	shipment: Pick<OrderShipment, "carrier" | "carrierName">,
+): string {
 	if (shipment.carrier === Carrier.OTHER && shipment.carrierName) {
 		return shipment.carrierName;
 	}

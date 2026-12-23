@@ -617,6 +617,40 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Notification_V1alpha1_NotificationCategory(rawValue: try number("hawkr.notification.v1alpha1.NotificationCategory", golden.value ?? ""))!.uiText(locale)
   case "notification.NotificationChannel":
     return Hawkr_Notification_V1alpha1_NotificationChannel(rawValue: try number("hawkr.notification.v1alpha1.NotificationChannel", golden.value ?? ""))!.uiText(locale)
+  case "ordering.AfterSale.already_open":
+    return orderingAfterSaleAlreadyOpen(locale)
+  case "ordering.AfterSale.help_action":
+    return orderingAfterSaleHelpAction(locale)
+  case "ordering.AfterSale.not_allowed":
+    return orderingAfterSaleNotAllowed(locale)
+  case "ordering.AfterSale.open_badge":
+    return orderingAfterSaleOpenBadge(locale)
+  case "ordering.AfterSale.open_banner":
+    return orderingAfterSaleOpenBanner(locale)
+  case "ordering.AfterSale.rejected_notice":
+    return orderingAfterSaleRejectedNotice(locale, reason: try golden.string("reason"))
+  case "ordering.AfterSale.reply_deadline_notice":
+    return orderingAfterSaleReplyDeadlineNotice(locale, time: try golden.string("time"))
+  case "ordering.AfterSale.seller_deadline_passed":
+    return orderingAfterSaleSellerDeadlinePassed(locale)
+  case "ordering.AfterSale.seller_empty":
+    return orderingAfterSaleSellerEmpty(locale)
+  case "ordering.AfterSale.seller_handle_action":
+    return orderingAfterSaleSellerHandleAction(locale)
+  case "ordering.AfterSale.seller_reply_badge":
+    return orderingAfterSaleSellerReplyBadge(locale, days: try golden.integer("days"))
+  case "ordering.AfterSale.seller_suspended":
+    return orderingAfterSaleSellerSuspended(locale)
+  case "ordering.AfterSale.seller_tab":
+    return orderingAfterSaleSellerTab(locale)
+  case "ordering.AfterSale.window_closed":
+    return orderingAfterSaleWindowClosed(locale)
+  case "ordering.AfterSale.withdraw_action":
+    return orderingAfterSaleWithdrawAction(locale)
+  case "ordering.AfterSale.withdraw_confirm":
+    return orderingAfterSaleWithdrawConfirm(locale)
+  case "ordering.AfterSale.withdrawn_notice":
+    return orderingAfterSaleWithdrawnNotice(locale)
   case "ordering.AfterSaleType":
     return Hawkr_Ordering_V1alpha1_AfterSaleType(rawValue: try number("hawkr.ordering.v1alpha1.AfterSaleType", golden.value ?? ""))!.uiText(locale)
   case "ordering.BuyerOrder.cancel_action":
@@ -645,8 +679,18 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingBuyerOrderShippedBanner(locale, time: try golden.string("time"))
   case "ordering.Carrier":
     return Hawkr_Ordering_V1alpha1_Carrier(rawValue: try number("hawkr.ordering.v1alpha1.Carrier", golden.value ?? ""))!.uiText(locale)
+  case "ordering.NotReceivedReport.approve_action":
+    return orderingNotReceivedReportApproveAction(locale)
+  case "ordering.NotReceivedReport.reject_hint":
+    return orderingNotReceivedReportRejectHint(locale)
+  case "ordering.NotReceivedReport.seller_title":
+    return orderingNotReceivedReportSellerTitle(locale, time: try golden.string("time"))
+  case "ordering.NotReceivedReport.too_early":
+    return orderingNotReceivedReportTooEarly(locale, date: try golden.string("date"))
   case "ordering.NotReceivedReportStatus":
     return Hawkr_Ordering_V1alpha1_NotReceivedReportStatus(rawValue: try number("hawkr.ordering.v1alpha1.NotReceivedReportStatus", golden.value ?? ""))!.uiText(locale)
+  case "ordering.NotReceivedReportStatus.seller_label":
+    return Hawkr_Ordering_V1alpha1_NotReceivedReportStatus(rawValue: try number("hawkr.ordering.v1alpha1.NotReceivedReportStatus", golden.value ?? ""))!.sellerLabel(locale)
   case "ordering.OrderCancellation.status_changed_notice":
     return orderingOrderCancellationStatusChangedNotice(locale)
   case "ordering.OrderCancellationReason":
@@ -655,6 +699,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderCancellationRole(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationRole", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderRefund.not_completed_notice":
     return orderingOrderRefundNotCompletedNotice(locale)
+  case "ordering.OrderRefund.partially_refunded":
+    return orderingOrderRefundPartiallyRefunded(locale)
   case "ordering.OrderRefund.refunded_amount":
     return orderingOrderRefundRefundedAmount(locale, amount: try golden.string("amount"))
   case "ordering.OrderRefundState":
@@ -665,10 +711,48 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderStatus(rawValue: try number("hawkr.ordering.v1alpha1.OrderStatus", golden.value ?? ""))!.uiText(locale)
   case "ordering.ReturnReason":
     return Hawkr_Ordering_V1alpha1_ReturnReason(rawValue: try number("hawkr.ordering.v1alpha1.ReturnReason", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnRequest.approve_action":
+    return orderingReturnRequestApproveAction(locale)
+  case "ordering.ReturnRequest.confirm_deadline_notice":
+    return orderingReturnRequestConfirmDeadlineNotice(locale, time: try golden.string("time"))
+  case "ordering.ReturnRequest.confirm_deadline_passed":
+    return orderingReturnRequestConfirmDeadlinePassed(locale)
+  case "ordering.ReturnRequest.confirm_receipt_action":
+    return orderingReturnRequestConfirmReceiptAction(locale)
+  case "ordering.ReturnRequest.confirm_submit_action":
+    return orderingReturnRequestConfirmSubmitAction(locale)
+  case "ordering.ReturnRequest.confirm_warning":
+    return orderingReturnRequestConfirmWarning(locale, amount: try golden.string("amount"))
+  case "ordering.ReturnRequest.extend_action":
+    return orderingReturnRequestExtendAction(locale)
+  case "ordering.ReturnRequest.lapsed_notice":
+    return orderingReturnRequestLapsedNotice(locale)
+  case "ordering.ReturnRequest.partial_refund_notice":
+    return orderingReturnRequestPartialRefundNotice(locale, amount: try golden.string("amount"), reason: try golden.string("reason"))
+  case "ordering.ReturnRequest.refund_without_return_action":
+    return orderingReturnRequestRefundWithoutReturnAction(locale)
+  case "ordering.ReturnRequest.reject_action":
+    return orderingReturnRequestRejectAction(locale)
+  case "ordering.ReturnRequest.request_note":
+    return orderingReturnRequestRequestNote(locale)
+  case "ordering.ReturnRequest.seller_confirm_deadline":
+    return orderingReturnRequestSellerConfirmDeadline(locale, time: try golden.string("time"))
+  case "ordering.ReturnRequest.seller_title":
+    return orderingReturnRequestSellerTitle(locale, time: try golden.string("time"))
+  case "ordering.ReturnRequest.ship_back_action":
+    return orderingReturnRequestShipBackAction(locale)
+  case "ordering.ReturnRequest.ship_by_banner":
+    return orderingReturnRequestShipByBanner(locale, time: try golden.string("time"), days: try golden.integer("days"))
+  case "ordering.ReturnRequest.shipped_back_title":
+    return orderingReturnRequestShippedBackTitle(locale, carrier: try golden.string("carrier"), trackingNo: try golden.string("trackingNo"), time: try golden.string("time"))
   case "ordering.ReturnRequestStatus":
     return Hawkr_Ordering_V1alpha1_ReturnRequestStatus(rawValue: try number("hawkr.ordering.v1alpha1.ReturnRequestStatus", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnRequestStatus.seller_label":
+    return Hawkr_Ordering_V1alpha1_ReturnRequestStatus(rawValue: try number("hawkr.ordering.v1alpha1.ReturnRequestStatus", golden.value ?? ""))!.sellerLabel(locale)
   case "ordering.ReturnShippingPayer":
     return Hawkr_Ordering_V1alpha1_ReturnShippingPayer(rawValue: try number("hawkr.ordering.v1alpha1.ReturnShippingPayer", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnShippingPayer.seller_label":
+    return Hawkr_Ordering_V1alpha1_ReturnShippingPayer(rawValue: try number("hawkr.ordering.v1alpha1.ReturnShippingPayer", golden.value ?? ""))!.sellerLabel(locale)
   case "ordering.SellerOrder.cancel_action":
     return orderingSellerOrderCancelAction(locale)
   case "ordering.SellerOrder.cancel_refund_note":
@@ -683,6 +767,12 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingSellerOrderShipByBanner(locale, time: try golden.string("time"))
   case "ordering.SellerOrder.shipping_title":
     return orderingSellerOrderShippingTitle(locale)
+  case "ordering.SellerRefund.action":
+    return orderingSellerRefundAction(locale)
+  case "ordering.SellerRefund.confirm_action":
+    return orderingSellerRefundConfirmAction(locale)
+  case "ordering.SellerRefund.note":
+    return orderingSellerRefundNote(locale)
   case "payment.EarningsHoldReason":
     return Hawkr_Payment_V1alpha1_EarningsHoldReason(rawValue: try number("hawkr.payment.v1alpha1.EarningsHoldReason", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentAccountStatus":

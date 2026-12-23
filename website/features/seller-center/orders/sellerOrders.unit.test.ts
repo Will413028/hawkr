@@ -860,3 +860,72 @@ describe("seller cancellation", () => {
 		expect(table().getByText("退款處理中")).toBeTruthy();
 	});
 });
+
+describe("seller-initiated refund", () => {
+	const shipped = () =>
+		order("ORDER_STATUS_SHIPPED", {
+			refunds: [{ state: "ORDER_REFUND_STATE_REFUNDED", amount: money(100) }],
+		});
+
+	it("caps at what is left and keeps the request id until the content changes", async () => {
+		const calls = serve({
+			GetSellerOrder: () => connectOk({ order: shipped() }),
+			RefundSellerOrder: () => connectError(Code.Unavailable),
+		});
+		mountDetail();
+		fireEvent.click(await screen.findByRole("button", { name: "退款給買家" }));
+		const dialog = within(await screen.findByRole("dialog"));
+		const sent = () =>
+			calls.filter((c) => c.method === "RefundSellerOrder").map((c) => c.body);
+		const send = () =>
+			fireEvent.click(dialog.getByRole("button", { name: "確認退款" }));
+		const reason = () => dialog.getByLabelText("退款原因（買家看得到）");
+
+		expect(dialog.getAllByText(/560/).length).toBeGreaterThan(0);
+		send();
+		expect(await dialog.findByText("請填寫退款原因")).toBeTruthy();
+		expect(sent()).toEqual([]);
+
+		const settled = async (before: number) => {
+			await waitFor(() => expect(sent().length).toBeGreaterThan(before), {
+				timeout: 10000,
+			});
+			await dialog.findByRole(
+				"button",
+				{ name: "重新整理" },
+				{ timeout: 10000 },
+			);
+		};
+		const keys = () => new Set(sent().map((body) => body.requestId));
+
+		fireEvent.change(reason(), { target: { value: "補償" } });
+		send();
+		await settled(0);
+		const first = sent().length;
+		send();
+		await settled(first);
+		expect(keys().size).toBe(1);
+
+		const second = sent().length;
+		fireEvent.change(reason(), { target: { value: "少了一件" } });
+		send();
+		await settled(second);
+		expect(keys().size).toBe(2);
+	}, 60000);
+
+	it("is not offered once the order is fully refunded", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: order("ORDER_STATUS_SHIPPED", {
+						refunds: [
+							{ state: "ORDER_REFUND_STATE_REFUNDED", amount: money(660) },
+						],
+					}),
+				}),
+		});
+		mountDetail();
+		await screen.findByText(/0912000000/);
+		expect(screen.queryByRole("button", { name: "退款給買家" })).toBeNull();
+	});
+});

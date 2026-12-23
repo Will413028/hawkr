@@ -161,6 +161,7 @@ export interface SellerOrderCounts {
 	pending: number;
 	in_transit: number;
 	completed: number;
+	after_sales: number;
 }
 
 export function useSellerOrderCounts() {
@@ -176,6 +177,7 @@ export function useSellerOrderCounts() {
 				pending: Number(res.pendingShipment),
 				in_transit: Number(res.inProgress),
 				completed: Number(res.closed),
+				after_sales: Number(res.aftersales),
 			};
 		},
 		enabled,

@@ -387,6 +387,25 @@
     }
   },
   "ordering": {
+    "AfterSale": {
+      "already_open": "這筆訂單已有處理中的申請。",
+      "help_action": "有問題？",
+      "not_allowed": "這筆訂單目前不能申請售後。",
+      "open_badge": "售後處理中",
+      "open_banner": "售後處理中，訂單暫不自動完成。",
+      "rejected_notice": "賣家拒絕了申請：{reason}。訂單完成前可以再申請。",
+      "reply_deadline_notice": "賣家要在 {time} 前回覆，逾時視為同意。",
+      "seller_deadline_passed": "超過回覆期限，系統已視為同意。",
+      "seller_empty": "目前沒有待處理的售後",
+      "seller_handle_action": "處理",
+      "seller_reply_badge": "待回覆（剩 {days} 天）",
+      "seller_suspended": "帳號停權中，無法處理；期限仍會照常計算。",
+      "seller_tab": "售後",
+      "window_closed": "申請期限已過。仍有問題請聯絡賣家。",
+      "withdraw_action": "撤回申請",
+      "withdraw_confirm": "撤回這次申請？訂單完成前仍可再申請。",
+      "withdrawn_notice": "你已撤回申請。"
+    },
     "AfterSaleType": {
       "AFTER_SALE_TYPE_NOT_RECEIVED": "未收到",
       "AFTER_SALE_TYPE_RETURN": "退貨"
@@ -417,11 +436,23 @@
       "CARRIER_OTHER": "其他",
       "CARRIER_SEVEN_ELEVEN": "7-11 交貨便"
     },
+    "NotReceivedReport": {
+      "approve_action": "同意全額退款",
+      "reject_hint": "請說明寄送狀況",
+      "seller_title": "未收到回報（請在 {time} 前回覆）",
+      "too_early": "預計 {date} 前送達，之後仍未收到才能回報。"
+    },
     "NotReceivedReportStatus": {
       "NOT_RECEIVED_REPORT_STATUS_APPROVED": "已退款",
       "NOT_RECEIVED_REPORT_STATUS_REJECTED": "賣家已拒絕",
       "NOT_RECEIVED_REPORT_STATUS_REPORTED": "等待賣家回覆",
-      "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "已撤回"
+      "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "已撤回",
+      "seller_label": {
+        "NOT_RECEIVED_REPORT_STATUS_APPROVED": "已退款",
+        "NOT_RECEIVED_REPORT_STATUS_REJECTED": "已拒絕",
+        "NOT_RECEIVED_REPORT_STATUS_REPORTED": "等待你回覆",
+        "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "買家已撤回"
+      }
     },
     "OrderCancellation": {
       "status_changed_notice": "這筆訂單的狀態已經改變，已為你重新整理。"
@@ -441,6 +472,7 @@
     },
     "OrderRefund": {
       "not_completed_notice": "退款未完成，請聯絡客服",
+      "partially_refunded": "部分退款",
       "refunded_amount": "已退款 {amount}"
     },
     "OrderRefundState": {
@@ -466,6 +498,25 @@
       "RETURN_REASON_OTHER": "其他",
       "RETURN_REASON_WRONG_ITEM": "寄錯商品"
     },
+    "ReturnRequest": {
+      "approve_action": "同意退貨",
+      "confirm_deadline_notice": "賣家要在 {time} 前確認收貨，逾時將全額退款。",
+      "confirm_deadline_passed": "超過確認期限，系統已全額退款。",
+      "confirm_receipt_action": "確認收到",
+      "confirm_submit_action": "確認並退款",
+      "confirm_warning": "將退款 {amount} 給買家，無法復原。",
+      "extend_action": "還沒收到",
+      "lapsed_notice": "超過寄回期限，申請已取消。",
+      "partial_refund_notice": "已退款 {amount}。賣家說明：{reason}",
+      "refund_without_return_action": "免寄回直接退款",
+      "reject_action": "拒絕",
+      "request_note": "整筆訂單退貨。賣家 3 天內沒回覆視為同意。",
+      "seller_confirm_deadline": "請在 {time} 前確認，逾時全額退款",
+      "seller_title": "退貨申請（請在 {time} 前回覆）",
+      "ship_back_action": "我已寄出",
+      "ship_by_banner": "請在 {time} 前寄出（剩 {days} 天）",
+      "shipped_back_title": "買家已寄出：{carrier} {trackingNo}（{time}）"
+    },
     "ReturnRequestStatus": {
       "RETURN_REQUEST_STATUS_APPROVED": "請寄回商品",
       "RETURN_REQUEST_STATUS_LAPSED": "逾期未寄回",
@@ -473,11 +524,24 @@
       "RETURN_REQUEST_STATUS_REJECTED": "賣家已拒絕",
       "RETURN_REQUEST_STATUS_REQUESTED": "等待賣家回覆",
       "RETURN_REQUEST_STATUS_SHIPPED_BACK": "寄回中",
-      "RETURN_REQUEST_STATUS_WITHDRAWN": "已撤回"
+      "RETURN_REQUEST_STATUS_WITHDRAWN": "已撤回",
+      "seller_label": {
+        "RETURN_REQUEST_STATUS_APPROVED": "等待買家寄回",
+        "RETURN_REQUEST_STATUS_LAPSED": "買家逾期未寄回",
+        "RETURN_REQUEST_STATUS_RECEIVED": "已退款",
+        "RETURN_REQUEST_STATUS_REJECTED": "已拒絕",
+        "RETURN_REQUEST_STATUS_REQUESTED": "等待你回覆",
+        "RETURN_REQUEST_STATUS_SHIPPED_BACK": "寄回中，待你確認",
+        "RETURN_REQUEST_STATUS_WITHDRAWN": "買家已撤回"
+      }
     },
     "ReturnShippingPayer": {
       "RETURN_SHIPPING_PAYER_BUYER": "買家負擔",
-      "RETURN_SHIPPING_PAYER_SELLER": "賣家負擔"
+      "RETURN_SHIPPING_PAYER_SELLER": "賣家負擔",
+      "seller_label": {
+        "RETURN_SHIPPING_PAYER_BUYER": "買家負擔",
+        "RETURN_SHIPPING_PAYER_SELLER": "我負擔"
+      }
     },
     "SellerOrder": {
       "cancel_action": "取消訂單",
@@ -487,6 +551,11 @@
       "ship_action": "出貨",
       "ship_by_banner": "請在 {time} 前出貨",
       "shipping_title": "出貨"
+    },
+    "SellerRefund": {
+      "action": "退款給買家",
+      "confirm_action": "確認退款",
+      "note": "買家不需要寄回商品。退款後無法復原。"
     }
   },
   "payment": {

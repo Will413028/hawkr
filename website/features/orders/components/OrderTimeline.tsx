@@ -60,14 +60,14 @@ interface OrderTimelineProps {
 	status: OrderStatus;
 	timeline?: OrderTimelineTimes;
 	cancellation?: OrderCancellation;
-	refund?: OrderRefund;
+	refunds?: readonly OrderRefund[];
 }
 
 export default function OrderTimeline({
 	status,
 	timeline,
 	cancellation,
-	refund,
+	refunds = [],
 }: OrderTimelineProps) {
 	const t = useTranslations("orders.timeline");
 	const ut = useUiText();
@@ -96,11 +96,12 @@ export default function OrderTimeline({
 					{cancellation?.remark ? (
 						<span className="text-sm">{cancellation.remark}</span>
 					) : null}
-					{refund ? (
-						<span className="text-sm font-semibold">
+					{refunds.map((refund, index) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: refunds carry no id and are never reordered
+						<span key={index} className="text-sm font-semibold">
 							{refundDetailText(ut, refund)}
 						</span>
-					) : null}
+					))}
 					{cancelledAt ? (
 						<time className="text-xs opacity-85">{cancelledAt}</time>
 					) : null}

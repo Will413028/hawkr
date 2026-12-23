@@ -47,11 +47,6 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				icon: "crisis_alert",
 			},
 			{ href: "/admin/posts", label: "貼文管理", icon: "article" },
-			{
-				href: "/admin/disputes",
-				label: "售後爭議",
-				icon: "support_agent",
-			},
 		],
 	},
 	{

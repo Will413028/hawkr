@@ -1132,6 +1132,132 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingAfterSaleAlreadyOpen() string {
+	if t.Locale() == EN {
+		return "A request is already open."
+	}
+	return "這筆訂單已有處理中的申請。"
+}
+
+func (t Text) OrderingAfterSaleHelpAction() string {
+	if t.Locale() == EN {
+		return "Problem with this order?"
+	}
+	return "有問題？"
+}
+
+func (t Text) OrderingAfterSaleNotAllowed() string {
+	if t.Locale() == EN {
+		return "This order isn't eligible for a return or claim."
+	}
+	return "這筆訂單目前不能申請售後。"
+}
+
+func (t Text) OrderingAfterSaleOpenBadge() string {
+	if t.Locale() == EN {
+		return "Return or claim open"
+	}
+	return "售後處理中"
+}
+
+func (t Text) OrderingAfterSaleOpenBanner() string {
+	if t.Locale() == EN {
+		return "A request is open, so the order won't complete yet."
+	}
+	return "售後處理中，訂單暫不自動完成。"
+}
+
+func (t Text) OrderingAfterSaleRejectedNotice(reason string) string {
+	if t.Locale() == EN {
+		return "The seller declined: " + reason + ". You can request again before the order completes."
+	}
+	return "賣家拒絕了申請：" + reason + "。訂單完成前可以再申請。"
+}
+
+func (t Text) OrderingAfterSaleReplyDeadlineNotice(time string) string {
+	if t.Locale() == EN {
+		return "The seller has until " + time + " to reply, or the request is approved."
+	}
+	return "賣家要在 " + time + " 前回覆，逾時視為同意。"
+}
+
+func (t Text) OrderingAfterSaleSellerDeadlinePassed() string {
+	if t.Locale() == EN {
+		return "The deadline passed, so the request was approved."
+	}
+	return "超過回覆期限，系統已視為同意。"
+}
+
+func (t Text) OrderingAfterSaleSellerEmpty() string {
+	if t.Locale() == EN {
+		return "No open requests."
+	}
+	return "目前沒有待處理的售後"
+}
+
+func (t Text) OrderingAfterSaleSellerHandleAction() string {
+	if t.Locale() == EN {
+		return "Handle"
+	}
+	return "處理"
+}
+
+func (t Text) OrderingAfterSaleSellerReplyBadge(days int) string {
+	if t.Locale() == EN {
+		return "Reply needed (" + func() string {
+			switch PluralCategory(EN, days) {
+			case "one":
+				return strconv.Itoa(days) + " day"
+			default:
+				return strconv.Itoa(days) + " days"
+			}
+		}() + " left)"
+	}
+	return "待回覆（剩 " + strconv.Itoa(days) + " 天）"
+}
+
+func (t Text) OrderingAfterSaleSellerSuspended() string {
+	if t.Locale() == EN {
+		return "Your account is suspended. Deadlines still apply."
+	}
+	return "帳號停權中，無法處理；期限仍會照常計算。"
+}
+
+func (t Text) OrderingAfterSaleSellerTab() string {
+	if t.Locale() == EN {
+		return "Returns & claims"
+	}
+	return "售後"
+}
+
+func (t Text) OrderingAfterSaleWindowClosed() string {
+	if t.Locale() == EN {
+		return "The request window has closed. Contact the seller."
+	}
+	return "申請期限已過。仍有問題請聯絡賣家。"
+}
+
+func (t Text) OrderingAfterSaleWithdrawAction() string {
+	if t.Locale() == EN {
+		return "Withdraw request"
+	}
+	return "撤回申請"
+}
+
+func (t Text) OrderingAfterSaleWithdrawConfirm() string {
+	if t.Locale() == EN {
+		return "Withdraw this request?"
+	}
+	return "撤回這次申請？訂單完成前仍可再申請。"
+}
+
+func (t Text) OrderingAfterSaleWithdrawnNotice() string {
+	if t.Locale() == EN {
+		return "You withdrew this request."
+	}
+	return "你已撤回申請。"
+}
+
 func (t Text) OrderingAfterSaleType(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1284,6 +1410,34 @@ func (t Text) OrderingCarrier(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingNotReceivedReportApproveAction() string {
+	if t.Locale() == EN {
+		return "Approve full refund"
+	}
+	return "同意全額退款"
+}
+
+func (t Text) OrderingNotReceivedReportRejectHint() string {
+	if t.Locale() == EN {
+		return "Describe the delivery status."
+	}
+	return "請說明寄送狀況"
+}
+
+func (t Text) OrderingNotReceivedReportSellerTitle(time string) string {
+	if t.Locale() == EN {
+		return "Not-received claim (reply by " + time + ")"
+	}
+	return "未收到回報（請在 " + time + " 前回覆）"
+}
+
+func (t Text) OrderingNotReceivedReportTooEarly(date string) string {
+	if t.Locale() == EN {
+		return "You can report it after " + date + "."
+	}
+	return "預計 " + date + " 前送達，之後仍未收到才能回報。"
+}
+
 func (t Text) OrderingNotReceivedReportStatus(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -1319,6 +1473,32 @@ func (t Text) OrderingNotReceivedReportStatus(v string) (string, bool) {
 		return "賣家已拒絕", true
 	case "WITHDRAWN":
 		return "已撤回", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingNotReceivedReportStatusSellerLabel(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "REPORTED":
+			return "Needs your reply", true
+		case "APPROVED":
+			return "Refunded", true
+		case "REJECTED":
+			return "Declined", true
+		case "WITHDRAWN":
+			return "Withdrawn", true
+		}
+	}
+	switch v {
+	case "REPORTED":
+		return "等待你回覆", true
+	case "APPROVED":
+		return "已退款", true
+	case "REJECTED":
+		return "已拒絕", true
+	case "WITHDRAWN":
+		return "買家已撤回", true
 	}
 	return "", false
 }
@@ -1391,6 +1571,13 @@ func (t Text) OrderingOrderRefundNotCompletedNotice() string {
 		return "Refund not completed. Please contact support."
 	}
 	return "退款未完成，請聯絡客服"
+}
+
+func (t Text) OrderingOrderRefundPartiallyRefunded() string {
+	if t.Locale() == EN {
+		return "Partially refunded"
+	}
+	return "部分退款"
 }
 
 func (t Text) OrderingOrderRefundRefundedAmount(amount string) string {
@@ -1500,6 +1687,132 @@ func (t Text) OrderingReturnReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingReturnRequestApproveAction() string {
+	if t.Locale() == EN {
+		return "Approve return"
+	}
+	return "同意退貨"
+}
+
+func (t Text) OrderingReturnRequestConfirmDeadlineNotice(time string) string {
+	if t.Locale() == EN {
+		return "If the seller doesn't confirm by " + time + ", you'll be refunded in full."
+	}
+	return "賣家要在 " + time + " 前確認收貨，逾時將全額退款。"
+}
+
+func (t Text) OrderingReturnRequestConfirmDeadlinePassed() string {
+	if t.Locale() == EN {
+		return "The deadline passed. The buyer was refunded in full."
+	}
+	return "超過確認期限，系統已全額退款。"
+}
+
+func (t Text) OrderingReturnRequestConfirmReceiptAction() string {
+	if t.Locale() == EN {
+		return "Confirm receipt"
+	}
+	return "確認收到"
+}
+
+func (t Text) OrderingReturnRequestConfirmSubmitAction() string {
+	if t.Locale() == EN {
+		return "Confirm and refund"
+	}
+	return "確認並退款"
+}
+
+func (t Text) OrderingReturnRequestConfirmWarning(amount string) string {
+	if t.Locale() == EN {
+		return amount + " will be refunded. This can't be undone."
+	}
+	return "將退款 " + amount + " 給買家，無法復原。"
+}
+
+func (t Text) OrderingReturnRequestExtendAction() string {
+	if t.Locale() == EN {
+		return "Not received yet"
+	}
+	return "還沒收到"
+}
+
+func (t Text) OrderingReturnRequestLapsedNotice() string {
+	if t.Locale() == EN {
+		return "The return deadline passed and the request was closed."
+	}
+	return "超過寄回期限，申請已取消。"
+}
+
+func (t Text) OrderingReturnRequestPartialRefundNotice(amount string, reason string) string {
+	if t.Locale() == EN {
+		return "Refunded " + amount + ". Seller's note: " + reason
+	}
+	return "已退款 " + amount + "。賣家說明：" + reason
+}
+
+func (t Text) OrderingReturnRequestRefundWithoutReturnAction() string {
+	if t.Locale() == EN {
+		return "Refund without return"
+	}
+	return "免寄回直接退款"
+}
+
+func (t Text) OrderingReturnRequestRejectAction() string {
+	if t.Locale() == EN {
+		return "Decline"
+	}
+	return "拒絕"
+}
+
+func (t Text) OrderingReturnRequestRequestNote() string {
+	if t.Locale() == EN {
+		return "The whole order is returned. If the seller does not reply within 3 days, the request is approved."
+	}
+	return "整筆訂單退貨。賣家 3 天內沒回覆視為同意。"
+}
+
+func (t Text) OrderingReturnRequestSellerConfirmDeadline(time string) string {
+	if t.Locale() == EN {
+		return "Confirm by " + time + ", or the buyer is refunded in full"
+	}
+	return "請在 " + time + " 前確認，逾時全額退款"
+}
+
+func (t Text) OrderingReturnRequestSellerTitle(time string) string {
+	if t.Locale() == EN {
+		return "Return request (reply by " + time + ")"
+	}
+	return "退貨申請（請在 " + time + " 前回覆）"
+}
+
+func (t Text) OrderingReturnRequestShipBackAction() string {
+	if t.Locale() == EN {
+		return "I have shipped it"
+	}
+	return "我已寄出"
+}
+
+func (t Text) OrderingReturnRequestShipByBanner(time string, days int) string {
+	if t.Locale() == EN {
+		return "Ship it back by " + time + " (" + func() string {
+			switch PluralCategory(EN, days) {
+			case "one":
+				return strconv.Itoa(days) + " day"
+			default:
+				return strconv.Itoa(days) + " days"
+			}
+		}() + " left)"
+	}
+	return "請在 " + time + " 前寄出（剩 " + strconv.Itoa(days) + " 天）"
+}
+
+func (t Text) OrderingReturnRequestShippedBackTitle(carrier string, trackingNo string, time string) string {
+	if t.Locale() == EN {
+		return "The buyer shipped it: " + carrier + " " + trackingNo + " (" + time + ")"
+	}
+	return "買家已寄出：" + carrier + " " + trackingNo + "（" + time + "）"
+}
+
 func (t Text) OrderingReturnRequestStatus(v string) (string, bool) {
 	if t.staff {
 		switch v {
@@ -1557,6 +1870,44 @@ func (t Text) OrderingReturnRequestStatus(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingReturnRequestStatusSellerLabel(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "REQUESTED":
+			return "Needs your reply", true
+		case "APPROVED":
+			return "Waiting for return", true
+		case "SHIPPED_BACK":
+			return "In transit, confirm receipt", true
+		case "RECEIVED":
+			return "Refunded", true
+		case "REJECTED":
+			return "Declined", true
+		case "WITHDRAWN":
+			return "Withdrawn", true
+		case "LAPSED":
+			return "Not returned in time", true
+		}
+	}
+	switch v {
+	case "REQUESTED":
+		return "等待你回覆", true
+	case "APPROVED":
+		return "等待買家寄回", true
+	case "SHIPPED_BACK":
+		return "寄回中，待你確認", true
+	case "RECEIVED":
+		return "已退款", true
+	case "REJECTED":
+		return "已拒絕", true
+	case "WITHDRAWN":
+		return "買家已撤回", true
+	case "LAPSED":
+		return "買家逾期未寄回", true
+	}
+	return "", false
+}
+
 func (t Text) OrderingReturnShippingPayer(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1571,6 +1922,24 @@ func (t Text) OrderingReturnShippingPayer(v string) (string, bool) {
 		return "買家負擔", true
 	case "SELLER":
 		return "賣家負擔", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingReturnShippingPayerSellerLabel(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "BUYER":
+			return "Buyer pays", true
+		case "SELLER":
+			return "I pay", true
+		}
+	}
+	switch v {
+	case "BUYER":
+		return "買家負擔", true
+	case "SELLER":
+		return "我負擔", true
 	}
 	return "", false
 }
@@ -1622,6 +1991,27 @@ func (t Text) OrderingSellerOrderShippingTitle() string {
 		return "Shipment"
 	}
 	return "出貨"
+}
+
+func (t Text) OrderingSellerRefundAction() string {
+	if t.Locale() == EN {
+		return "Refund buyer"
+	}
+	return "退款給買家"
+}
+
+func (t Text) OrderingSellerRefundConfirmAction() string {
+	if t.Locale() == EN {
+		return "Refund"
+	}
+	return "確認退款"
+}
+
+func (t Text) OrderingSellerRefundNote() string {
+	if t.Locale() == EN {
+		return "The buyer keeps the item. This can't be undone."
+	}
+	return "買家不需要寄回商品。退款後無法復原。"
 }
 
 func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {

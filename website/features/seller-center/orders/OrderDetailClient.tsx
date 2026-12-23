@@ -18,6 +18,8 @@ import { BackLink } from "@/components/shared/BackLink";
 import { useDrawerMutated } from "@/components/shared/Drawer";
 import Button, { buttonClasses } from "@/components/ui/Button";
 import { DrawerSkeleton } from "@/components/ui/DrawerSkeleton";
+import RefundList from "@/features/after-sales/components/RefundList";
+import { orderAfterSaleBadge } from "@/features/after-sales/presentation";
 import OrderAmountSummary from "@/features/orders/components/OrderAmountSummary";
 import OrderLineList from "@/features/orders/components/OrderLineList";
 import OrderShippingInfo from "@/features/orders/components/OrderShippingInfo";
@@ -25,8 +27,6 @@ import OrderTimeline from "@/features/orders/components/OrderTimeline";
 import {
 	formatOrderTime,
 	orderStatusText,
-	refundBadgeStatus,
-	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import {
 	useCancelCapability,
@@ -35,10 +35,13 @@ import {
 	useShipCapability,
 } from "@/lib/hooks/useSellerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import { openAfterSale } from "@/lib/orders/after-sale";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
+import AfterSaleSellerSection from "./AfterSaleSellerSection";
 import CancelSellerOrderDialog from "./CancelSellerOrderDialog";
 import OrderEarningsCard from "./OrderEarningsCard";
+import SellerRefundAction from "./SellerRefundAction";
 import ShipOrderDialog from "./ShipOrderDialog";
 import { sellerOrderStatusClass } from "./sellerOrderPresentation";
 
@@ -105,6 +108,13 @@ export default function OrderDetailClient({
 	const recipient = reveal.contact?.recipient ?? order.recipient;
 	const buyerNote = reveal.contact?.buyerNote ?? order.buyerNote;
 	const contactable = canViewRecipient || Boolean(reveal.contact?.recipient);
+	const badge = orderAfterSaleBadge(ut, {
+		role: "seller",
+		entry: openAfterSale(order.afterSales),
+		refunds: order.refunds,
+		payable: order.amounts?.payableAmount,
+		now: Date.now(),
+	});
 
 	return (
 		<div
@@ -126,11 +136,11 @@ export default function OrderDetailClient({
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
-						{order.refunds[0] ? (
+						{badge ? (
 							<span
-								className={`seller-orders__status ${sellerOrderStatusClass(refundBadgeStatus(order.refunds[0]))}`}
+								className={`seller-orders__status ${sellerOrderStatusClass(badge.tone)}`}
 							>
-								{refundStateText(ut, order.refunds[0])}
+								{badge.text}
 							</span>
 						) : null}
 						<CopyButton
@@ -150,7 +160,7 @@ export default function OrderDetailClient({
 					status={order.status}
 					timeline={order.timeline}
 					cancellation={order.cancellation}
-					refund={order.refunds[0]}
+					refunds={order.refunds}
 				/>
 
 				<div className="seller-order-detail__grid">
@@ -166,6 +176,14 @@ export default function OrderDetailClient({
 					</section>
 
 					<aside className="seller-order-detail__side">
+						<AfterSaleSellerSection order={order} onMutated={notify} />
+						<SellerRefundAction order={order} onMutated={notify} />
+						{order.status === OrderStatus.CANCELLED ? null : (
+							<RefundList
+								refunds={order.refunds}
+								sellerRefunds={order.sellerRefunds}
+							/>
+						)}
 						<ShipSection
 							order={order}
 							onShip={() => setShipping(true)}

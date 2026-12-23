@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminCatalogCollectionKind, adminCommonContactRevealReason, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, adminOrderingRecipientRevealReason, adminOrderingReturnRequestRefundNeedsHandling, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnit, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, orderingAfterSaleType, orderingBuyerOrderCancelAction, orderingBuyerOrderCancelAfterShipment, orderingBuyerOrderCancelAlreadyCancelled, orderingBuyerOrderCancelPaidBody, orderingBuyerOrderCancelPendingNote, orderingBuyerOrderCancelQuoteNotice, orderingBuyerOrderConfirmReceiptAction, orderingBuyerOrderPaidBanner, orderingBuyerOrderPayAction, orderingBuyerOrderPendingPaymentBanner, orderingBuyerOrderReceiptConfirmedBanner, orderingBuyerOrderShippedBanner, orderingCarrier, orderingNotReceivedReportStatus, orderingOrderCancellationReason, orderingOrderCancellationRole, orderingOrderCancellationStatusChangedNotice, orderingOrderRefundNotCompletedNotice, orderingOrderRefundRefundedAmount, orderingOrderRefundState, orderingOrderSource, orderingOrderStatus, orderingReturnReason, orderingReturnRequestStatus, orderingReturnShippingPayer, orderingSellerOrderCancelAction, orderingSellerOrderCancelRefundNote, orderingSellerOrderCarrierNameLabel, orderingSellerOrderOpenShipFormAction, orderingSellerOrderShipAction, orderingSellerOrderShipByBanner, orderingSellerOrderShippingTitle, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, procurementSellerResponseStatus, procurementSellerResponseStatusSellerBanner, procurementWriteClosedReasonSellerBanner, procurementWriteClosedReasonSellerBannerOpenQuote, procurementWriteClosedReasonSellerLabel, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerShippingRateKind, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { adminCatalogCollectionKind, adminCommonContactRevealReason, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, adminOrderingRecipientRevealReason, adminOrderingReturnRequestRefundNeedsHandling, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnit, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, orderingAfterSaleAlreadyOpen, orderingAfterSaleHelpAction, orderingAfterSaleNotAllowed, orderingAfterSaleOpenBadge, orderingAfterSaleOpenBanner, orderingAfterSaleRejectedNotice, orderingAfterSaleReplyDeadlineNotice, orderingAfterSaleSellerDeadlinePassed, orderingAfterSaleSellerEmpty, orderingAfterSaleSellerHandleAction, orderingAfterSaleSellerReplyBadge, orderingAfterSaleSellerSuspended, orderingAfterSaleSellerTab, orderingAfterSaleType, orderingAfterSaleWindowClosed, orderingAfterSaleWithdrawAction, orderingAfterSaleWithdrawConfirm, orderingAfterSaleWithdrawnNotice, orderingBuyerOrderCancelAction, orderingBuyerOrderCancelAfterShipment, orderingBuyerOrderCancelAlreadyCancelled, orderingBuyerOrderCancelPaidBody, orderingBuyerOrderCancelPendingNote, orderingBuyerOrderCancelQuoteNotice, orderingBuyerOrderConfirmReceiptAction, orderingBuyerOrderPaidBanner, orderingBuyerOrderPayAction, orderingBuyerOrderPendingPaymentBanner, orderingBuyerOrderReceiptConfirmedBanner, orderingBuyerOrderShippedBanner, orderingCarrier, orderingNotReceivedReportApproveAction, orderingNotReceivedReportRejectHint, orderingNotReceivedReportSellerTitle, orderingNotReceivedReportStatus, orderingNotReceivedReportStatusSellerLabel, orderingNotReceivedReportTooEarly, orderingOrderCancellationReason, orderingOrderCancellationRole, orderingOrderCancellationStatusChangedNotice, orderingOrderRefundNotCompletedNotice, orderingOrderRefundPartiallyRefunded, orderingOrderRefundRefundedAmount, orderingOrderRefundState, orderingOrderSource, orderingOrderStatus, orderingReturnReason, orderingReturnRequestApproveAction, orderingReturnRequestConfirmDeadlineNotice, orderingReturnRequestConfirmDeadlinePassed, orderingReturnRequestConfirmReceiptAction, orderingReturnRequestConfirmSubmitAction, orderingReturnRequestConfirmWarning, orderingReturnRequestExtendAction, orderingReturnRequestLapsedNotice, orderingReturnRequestPartialRefundNotice, orderingReturnRequestRefundWithoutReturnAction, orderingReturnRequestRejectAction, orderingReturnRequestRequestNote, orderingReturnRequestSellerConfirmDeadline, orderingReturnRequestSellerTitle, orderingReturnRequestShipBackAction, orderingReturnRequestShipByBanner, orderingReturnRequestShippedBackTitle, orderingReturnRequestStatus, orderingReturnRequestStatusSellerLabel, orderingReturnShippingPayer, orderingReturnShippingPayerSellerLabel, orderingSellerOrderCancelAction, orderingSellerOrderCancelRefundNote, orderingSellerOrderCarrierNameLabel, orderingSellerOrderOpenShipFormAction, orderingSellerOrderShipAction, orderingSellerOrderShipByBanner, orderingSellerOrderShippingTitle, orderingSellerRefundAction, orderingSellerRefundConfirmAction, orderingSellerRefundNote, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, procurementSellerResponseStatus, procurementSellerResponseStatusSellerBanner, procurementWriteClosedReasonSellerBanner, procurementWriteClosedReasonSellerBannerOpenQuote, procurementWriteClosedReasonSellerLabel, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerShippingRateKind, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
 import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
@@ -748,6 +748,57 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "notification.NotificationChannel": {
 		return notificationNotificationChannel(num("hawkr.notification.v1alpha1.NotificationChannel", c.value));
 	}
+	case "ordering.AfterSale.already_open": {
+		return orderingAfterSaleAlreadyOpen();
+	}
+	case "ordering.AfterSale.help_action": {
+		return orderingAfterSaleHelpAction();
+	}
+	case "ordering.AfterSale.not_allowed": {
+		return orderingAfterSaleNotAllowed();
+	}
+	case "ordering.AfterSale.open_badge": {
+		return orderingAfterSaleOpenBadge();
+	}
+	case "ordering.AfterSale.open_banner": {
+		return orderingAfterSaleOpenBanner();
+	}
+	case "ordering.AfterSale.rejected_notice": {
+		return orderingAfterSaleRejectedNotice({ reason: p.reason as string });
+	}
+	case "ordering.AfterSale.reply_deadline_notice": {
+		return orderingAfterSaleReplyDeadlineNotice({ time: p.time as string });
+	}
+	case "ordering.AfterSale.seller_deadline_passed": {
+		return orderingAfterSaleSellerDeadlinePassed();
+	}
+	case "ordering.AfterSale.seller_empty": {
+		return orderingAfterSaleSellerEmpty();
+	}
+	case "ordering.AfterSale.seller_handle_action": {
+		return orderingAfterSaleSellerHandleAction();
+	}
+	case "ordering.AfterSale.seller_reply_badge": {
+		return orderingAfterSaleSellerReplyBadge({ days: p.days as number });
+	}
+	case "ordering.AfterSale.seller_suspended": {
+		return orderingAfterSaleSellerSuspended();
+	}
+	case "ordering.AfterSale.seller_tab": {
+		return orderingAfterSaleSellerTab();
+	}
+	case "ordering.AfterSale.window_closed": {
+		return orderingAfterSaleWindowClosed();
+	}
+	case "ordering.AfterSale.withdraw_action": {
+		return orderingAfterSaleWithdrawAction();
+	}
+	case "ordering.AfterSale.withdraw_confirm": {
+		return orderingAfterSaleWithdrawConfirm();
+	}
+	case "ordering.AfterSale.withdrawn_notice": {
+		return orderingAfterSaleWithdrawnNotice();
+	}
 	case "ordering.AfterSaleType": {
 		return orderingAfterSaleType(num("hawkr.ordering.v1alpha1.AfterSaleType", c.value));
 	}
@@ -790,8 +841,23 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "ordering.Carrier": {
 		return orderingCarrier(num("hawkr.ordering.v1alpha1.Carrier", c.value));
 	}
+	case "ordering.NotReceivedReport.approve_action": {
+		return orderingNotReceivedReportApproveAction();
+	}
+	case "ordering.NotReceivedReport.reject_hint": {
+		return orderingNotReceivedReportRejectHint();
+	}
+	case "ordering.NotReceivedReport.seller_title": {
+		return orderingNotReceivedReportSellerTitle({ time: p.time as string });
+	}
+	case "ordering.NotReceivedReport.too_early": {
+		return orderingNotReceivedReportTooEarly({ date: p.date as string });
+	}
 	case "ordering.NotReceivedReportStatus": {
 		return orderingNotReceivedReportStatus(num("hawkr.ordering.v1alpha1.NotReceivedReportStatus", c.value));
+	}
+	case "ordering.NotReceivedReportStatus.seller_label": {
+		return orderingNotReceivedReportStatusSellerLabel(num("hawkr.ordering.v1alpha1.NotReceivedReportStatus", c.value));
 	}
 	case "ordering.OrderCancellation.status_changed_notice": {
 		return orderingOrderCancellationStatusChangedNotice();
@@ -804,6 +870,9 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "ordering.OrderRefund.not_completed_notice": {
 		return orderingOrderRefundNotCompletedNotice();
+	}
+	case "ordering.OrderRefund.partially_refunded": {
+		return orderingOrderRefundPartiallyRefunded();
 	}
 	case "ordering.OrderRefund.refunded_amount": {
 		return orderingOrderRefundRefundedAmount({ amount: p.amount as string });
@@ -820,11 +889,68 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "ordering.ReturnReason": {
 		return orderingReturnReason(num("hawkr.ordering.v1alpha1.ReturnReason", c.value));
 	}
+	case "ordering.ReturnRequest.approve_action": {
+		return orderingReturnRequestApproveAction();
+	}
+	case "ordering.ReturnRequest.confirm_deadline_notice": {
+		return orderingReturnRequestConfirmDeadlineNotice({ time: p.time as string });
+	}
+	case "ordering.ReturnRequest.confirm_deadline_passed": {
+		return orderingReturnRequestConfirmDeadlinePassed();
+	}
+	case "ordering.ReturnRequest.confirm_receipt_action": {
+		return orderingReturnRequestConfirmReceiptAction();
+	}
+	case "ordering.ReturnRequest.confirm_submit_action": {
+		return orderingReturnRequestConfirmSubmitAction();
+	}
+	case "ordering.ReturnRequest.confirm_warning": {
+		return orderingReturnRequestConfirmWarning({ amount: p.amount as string });
+	}
+	case "ordering.ReturnRequest.extend_action": {
+		return orderingReturnRequestExtendAction();
+	}
+	case "ordering.ReturnRequest.lapsed_notice": {
+		return orderingReturnRequestLapsedNotice();
+	}
+	case "ordering.ReturnRequest.partial_refund_notice": {
+		return orderingReturnRequestPartialRefundNotice({ amount: p.amount as string, reason: p.reason as string });
+	}
+	case "ordering.ReturnRequest.refund_without_return_action": {
+		return orderingReturnRequestRefundWithoutReturnAction();
+	}
+	case "ordering.ReturnRequest.reject_action": {
+		return orderingReturnRequestRejectAction();
+	}
+	case "ordering.ReturnRequest.request_note": {
+		return orderingReturnRequestRequestNote();
+	}
+	case "ordering.ReturnRequest.seller_confirm_deadline": {
+		return orderingReturnRequestSellerConfirmDeadline({ time: p.time as string });
+	}
+	case "ordering.ReturnRequest.seller_title": {
+		return orderingReturnRequestSellerTitle({ time: p.time as string });
+	}
+	case "ordering.ReturnRequest.ship_back_action": {
+		return orderingReturnRequestShipBackAction();
+	}
+	case "ordering.ReturnRequest.ship_by_banner": {
+		return orderingReturnRequestShipByBanner({ time: p.time as string, days: p.days as number });
+	}
+	case "ordering.ReturnRequest.shipped_back_title": {
+		return orderingReturnRequestShippedBackTitle({ carrier: p.carrier as string, trackingNo: p.trackingNo as string, time: p.time as string });
+	}
 	case "ordering.ReturnRequestStatus": {
 		return orderingReturnRequestStatus(num("hawkr.ordering.v1alpha1.ReturnRequestStatus", c.value));
 	}
+	case "ordering.ReturnRequestStatus.seller_label": {
+		return orderingReturnRequestStatusSellerLabel(num("hawkr.ordering.v1alpha1.ReturnRequestStatus", c.value));
+	}
 	case "ordering.ReturnShippingPayer": {
 		return orderingReturnShippingPayer(num("hawkr.ordering.v1alpha1.ReturnShippingPayer", c.value));
+	}
+	case "ordering.ReturnShippingPayer.seller_label": {
+		return orderingReturnShippingPayerSellerLabel(num("hawkr.ordering.v1alpha1.ReturnShippingPayer", c.value));
 	}
 	case "ordering.SellerOrder.cancel_action": {
 		return orderingSellerOrderCancelAction();
@@ -846,6 +972,15 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	}
 	case "ordering.SellerOrder.shipping_title": {
 		return orderingSellerOrderShippingTitle();
+	}
+	case "ordering.SellerRefund.action": {
+		return orderingSellerRefundAction();
+	}
+	case "ordering.SellerRefund.confirm_action": {
+		return orderingSellerRefundConfirmAction();
+	}
+	case "ordering.SellerRefund.note": {
+		return orderingSellerRefundNote();
 	}
 	case "payment.EarningsHoldReason": {
 		return paymentEarningsHoldReason(num("hawkr.payment.v1alpha1.EarningsHoldReason", c.value));

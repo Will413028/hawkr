@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { uploadImageFile } from "@/lib/media/upload";
@@ -14,7 +15,7 @@ export type PhotoUpload = (
 	onProgress: (ratio: number) => void,
 ) => Promise<StagedPhoto>;
 
-const uploadPublicPhoto: PhotoUpload = async (file, onProgress) => {
+export const uploadPublicPhoto: PhotoUpload = async (file, onProgress) => {
 	const asset = await uploadImageFile(file, onProgress);
 	return { token: asset.stagedToken, previewUrl: asset.previewUrl };
 };
@@ -26,7 +27,7 @@ interface Props {
 	disabled?: boolean;
 	label?: React.ReactNode;
 	hint?: React.ReactNode;
-	upload?: PhotoUpload;
+	upload: PhotoUpload;
 
 	itemErrors?: Record<string, string>;
 
@@ -42,11 +43,12 @@ export function AfterSalePhotoUploader({
 	disabled = false,
 	label,
 	hint,
-	upload = uploadPublicPhoto,
+	upload,
 	itemErrors,
 	error,
 	onUploadingChange,
 }: Props) {
+	const t = useTranslations("photoUploader");
 	const [uploading, setUploading] = React.useState(false);
 	const [progress, setProgress] = React.useState(0);
 	const [uploadError, setUploadError] = React.useState<string | null>(null);
@@ -60,7 +62,7 @@ export function AfterSalePhotoUploader({
 		try {
 			onChange([...value, await upload(file, setProgress)]);
 		} catch (e) {
-			setUploadError(e instanceof Error ? e.message : "上傳失敗，請再試一次");
+			setUploadError(e instanceof Error ? e.message : t("failed"));
 		} finally {
 			setUploading(false);
 			onUploadingChange?.(false);
@@ -90,7 +92,7 @@ export function AfterSalePhotoUploader({
 						onClear={() => removeAt(idx)}
 						disabled={disabled}
 						error={itemErrors?.[photo.token]}
-						aria-label={`已上傳照片 ${idx + 1}`}
+						aria-label={t("alt", { index: idx + 1 })}
 					/>
 				))}
 				{canAddMore && (
@@ -103,13 +105,13 @@ export function AfterSalePhotoUploader({
 						progress={progress}
 						accept="image/*"
 						crop="photo"
-						aria-label="新增照片"
+						aria-label={t("add")}
 					/>
 				)}
 			</div>
 			<div className="flex items-center justify-between">
 				<span className="text-xs text-foreground-soft">
-					{hint ?? `最多 ${max} 張照片`}
+					{hint ?? t("limit", { max })}
 				</span>
 				<span className="text-xs text-foreground-soft">
 					{value.length} / {max}

@@ -318,6 +318,57 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
+    "ordering.AfterSale.already_open": {
+      "message": "A request is already open."
+    },
+    "ordering.AfterSale.help_action": {
+      "message": "Problem with this order?"
+    },
+    "ordering.AfterSale.not_allowed": {
+      "message": "This order isn't eligible for a return or claim."
+    },
+    "ordering.AfterSale.open_badge": {
+      "message": "Return or claim open"
+    },
+    "ordering.AfterSale.open_banner": {
+      "message": "A request is open, so the order won't complete yet."
+    },
+    "ordering.AfterSale.rejected_notice": {
+      "message": "The seller declined: {reason}. You can request again before the order completes."
+    },
+    "ordering.AfterSale.reply_deadline_notice": {
+      "message": "The seller has until {time} to reply, or the request is approved."
+    },
+    "ordering.AfterSale.seller_deadline_passed": {
+      "message": "The deadline passed, so the request was approved."
+    },
+    "ordering.AfterSale.seller_empty": {
+      "message": "No open requests."
+    },
+    "ordering.AfterSale.seller_handle_action": {
+      "message": "Handle"
+    },
+    "ordering.AfterSale.seller_reply_badge": {
+      "message": "Reply needed ({days, plural, one {{days} day} other {{days} days}} left)"
+    },
+    "ordering.AfterSale.seller_suspended": {
+      "message": "Your account is suspended. Deadlines still apply."
+    },
+    "ordering.AfterSale.seller_tab": {
+      "message": "Returns & claims"
+    },
+    "ordering.AfterSale.window_closed": {
+      "message": "The request window has closed. Contact the seller."
+    },
+    "ordering.AfterSale.withdraw_action": {
+      "message": "Withdraw request"
+    },
+    "ordering.AfterSale.withdraw_confirm": {
+      "message": "Withdraw this request?"
+    },
+    "ordering.AfterSale.withdrawn_notice": {
+      "message": "You withdrew this request."
+    },
     "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED": {
       "message": "Not received"
     },
@@ -390,6 +441,18 @@
     "ordering.Carrier.CARRIER_SEVEN_ELEVEN": {
       "message": "7-ELEVEN pickup"
     },
+    "ordering.NotReceivedReport.approve_action": {
+      "message": "Approve full refund"
+    },
+    "ordering.NotReceivedReport.reject_hint": {
+      "message": "Describe the delivery status."
+    },
+    "ordering.NotReceivedReport.seller_title": {
+      "message": "Not-received claim (reply by {time})"
+    },
+    "ordering.NotReceivedReport.too_early": {
+      "message": "You can report it after {date}."
+    },
     "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
       "message": "Refunded"
     },
@@ -400,6 +463,18 @@
       "message": "Waiting for the seller"
     },
     "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": {
+      "message": "Withdrawn"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
+      "message": "Refunded"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REJECTED": {
+      "message": "Declined"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_REPORTED": {
+      "message": "Needs your reply"
+    },
+    "ordering.NotReceivedReportStatus.seller_label.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": {
       "message": "Withdrawn"
     },
     "ordering.OrderCancellation.status_changed_notice": {
@@ -434,6 +509,9 @@
     },
     "ordering.OrderRefund.not_completed_notice": {
       "message": "Refund not completed. Please contact support."
+    },
+    "ordering.OrderRefund.partially_refunded": {
+      "message": "Partially refunded"
     },
     "ordering.OrderRefund.refunded_amount": {
       "message": "Refunded {amount}"
@@ -483,6 +561,57 @@
     "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM": {
       "message": "Wrong item sent"
     },
+    "ordering.ReturnRequest.approve_action": {
+      "message": "Approve return"
+    },
+    "ordering.ReturnRequest.confirm_deadline_notice": {
+      "message": "If the seller doesn't confirm by {time}, you'll be refunded in full."
+    },
+    "ordering.ReturnRequest.confirm_deadline_passed": {
+      "message": "The deadline passed. The buyer was refunded in full."
+    },
+    "ordering.ReturnRequest.confirm_receipt_action": {
+      "message": "Confirm receipt"
+    },
+    "ordering.ReturnRequest.confirm_submit_action": {
+      "message": "Confirm and refund"
+    },
+    "ordering.ReturnRequest.confirm_warning": {
+      "message": "{amount} will be refunded. This can't be undone."
+    },
+    "ordering.ReturnRequest.extend_action": {
+      "message": "Not received yet"
+    },
+    "ordering.ReturnRequest.lapsed_notice": {
+      "message": "The return deadline passed and the request was closed."
+    },
+    "ordering.ReturnRequest.partial_refund_notice": {
+      "message": "Refunded {amount}. Seller's note: {reason}"
+    },
+    "ordering.ReturnRequest.refund_without_return_action": {
+      "message": "Refund without return"
+    },
+    "ordering.ReturnRequest.reject_action": {
+      "message": "Decline"
+    },
+    "ordering.ReturnRequest.request_note": {
+      "message": "The whole order is returned. If the seller does not reply within 3 days, the request is approved."
+    },
+    "ordering.ReturnRequest.seller_confirm_deadline": {
+      "message": "Confirm by {time}, or the buyer is refunded in full"
+    },
+    "ordering.ReturnRequest.seller_title": {
+      "message": "Return request (reply by {time})"
+    },
+    "ordering.ReturnRequest.ship_back_action": {
+      "message": "I have shipped it"
+    },
+    "ordering.ReturnRequest.ship_by_banner": {
+      "message": "Ship it back by {time} ({days, plural, one {{days} day} other {{days} days}} left)"
+    },
+    "ordering.ReturnRequest.shipped_back_title": {
+      "message": "The buyer shipped it: {carrier} {trackingNo} ({time})"
+    },
     "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED": {
       "message": "Send the item back"
     },
@@ -504,11 +633,38 @@
     "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN": {
       "message": "Withdrawn"
     },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_APPROVED": {
+      "message": "Waiting for return"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_LAPSED": {
+      "message": "Not returned in time"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_RECEIVED": {
+      "message": "Refunded"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REJECTED": {
+      "message": "Declined"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_REQUESTED": {
+      "message": "Needs your reply"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_SHIPPED_BACK": {
+      "message": "In transit, confirm receipt"
+    },
+    "ordering.ReturnRequestStatus.seller_label.RETURN_REQUEST_STATUS_WITHDRAWN": {
+      "message": "Withdrawn"
+    },
     "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER": {
       "message": "Paid by the buyer"
     },
     "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER": {
       "message": "Paid by the seller"
+    },
+    "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_BUYER": {
+      "message": "Buyer pays"
+    },
+    "ordering.ReturnShippingPayer.seller_label.RETURN_SHIPPING_PAYER_SELLER": {
+      "message": "I pay"
     },
     "ordering.SellerOrder.cancel_action": {
       "message": "Cancel order"
@@ -530,6 +686,15 @@
     },
     "ordering.SellerOrder.shipping_title": {
       "message": "Shipment"
+    },
+    "ordering.SellerRefund.action": {
+      "message": "Refund buyer"
+    },
+    "ordering.SellerRefund.confirm_action": {
+      "message": "Refund"
+    },
+    "ordering.SellerRefund.note": {
+      "message": "The buyer keeps the item. This can't be undone."
     },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": {
       "message": "Paid out after the order completes"

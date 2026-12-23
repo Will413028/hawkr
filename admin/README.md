@@ -32,7 +32,7 @@ Hawkr 的後台管理平台，用於管理商戶、會員、商品、訂單、Ba
 - **文案管理**：站內文案編輯
 
 ### 待 API
-- Dashboard、會員、商品、交易、售後爭議、數據分析、SEO
+- Dashboard、會員、商品、交易、數據分析、SEO
 
 ## 架構重點
 
@@ -72,7 +72,7 @@ src/
 │       ├── announcements/
 │       ├── ai-styles/
 │       ├── dev-tools/
-│       └── (disputes | transactions | members | products | analytics | seo)/
+│       └── (transactions | members | products | analytics | seo)/
 ├── components/
 │   ├── Layout/                     # Sidebar、Topbar
 │   │   └── AdminBrand.tsx          # 官方 SVG Logo 的唯一 UI 入口

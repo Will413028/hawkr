@@ -57,8 +57,8 @@ export const queryKeys = {
 			["buyer", ...idPrefix(id), "available-coupons", params ?? {}] as const,
 		afterSales: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["buyer", ...idPrefix(id), "after-sales", params ?? {}] as const,
-		afterSale: (id: QueryIdentity, caseNo: string) =>
-			["buyer", ...idPrefix(id), "after-sales", String(caseNo)] as const,
+		afterSale: (id: QueryIdentity, afterSaleId: string) =>
+			["buyer", ...idPrefix(id), "after-sales", String(afterSaleId)] as const,
 		favorites: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["buyer", ...idPrefix(id), "favorites", params ?? {}] as const,
 		following: (id: QueryIdentity, params?: Record<string, unknown>) =>

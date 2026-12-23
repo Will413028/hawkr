@@ -202,8 +202,8 @@
       "id": "earnings-shown-for-cancelled",
       "stack": "website",
       "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
-      "old": "{order.status === OrderStatus.CANCELLED ? null : (",
-      "new": "{false ? null : (",
+      "old": "{order.status === OrderStatus.CANCELLED ? null : (\n\t\t\t\t\t\t\t<OrderEarningsCard\n",
+      "new": "{false ? null : (\n\t\t\t\t\t\t\t<OrderEarningsCard\n",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts does not promise a payout for a cancelled order",
       "why": "已取消的訂單顯示會撥款；queryByText 或 not.toHaveBeenCalled 要紅"
     },

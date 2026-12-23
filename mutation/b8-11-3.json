@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "min-refund-rounds-down",
+      "stack": "website",
+      "file": "website/lib/orders/after-sale.ts",
+      "old": "return refundable - refundable / BigInt(2);",
+      "new": "return refundable / BigInt(2);",
+      "test": "lib/orders/after-sale.unit.test.ts rounds the smallest partial refund up on an odd amount",
+      "why": "奇數金額的下限少一"
+    },
+    {
+      "id": "refund-badge-takes-first",
+      "stack": "website",
+      "file": "website/lib/orders/after-sale.ts",
+      "old": "\t\tif (found) return found;\n",
+      "new": "",
+      "test": "lib/orders/after-sale.unit.test.ts prefers not completed, then in progress, then refunded",
+      "why": "列表標籤只看第一筆退款"
+    },
+    {
+      "id": "seller-refund-without-capability",
+      "stack": "website",
+      "file": "website/lib/orders/after-sale.ts",
+      "old": "\t\tcanHandle &&\n\t\torder.status === OrderStatus.SHIPPED &&",
+      "new": "\t\torder.status === OrderStatus.SHIPPED &&",
+      "test": "lib/orders/after-sale.unit.test.ts shows only on a shipped order with money left and no open case",
+      "why": "代行或無能力時出現主動退款"
+    },
+    {
+      "id": "seller-refund-ignores-open-case",
+      "stack": "website",
+      "file": "website/lib/orders/after-sale.ts",
+      "old": "\t\topenAfterSale(order.afterSales) === undefined &&\n",
+      "new": "",
+      "test": "lib/orders/after-sale.unit.test.ts shows only on a shipped order with money left and no open case",
+      "why": "已有未結案售後仍出現主動退款"
+    },
+    {
+      "id": "seller-refund-reason-optional",
+      "stack": "website",
+      "file": "website/lib/orders/refund-input.ts",
+      "old": "\telse if (amount > refundable) problems.amount = \"exceeds\";\n\tif (reason.trim() === \"\") problems.reason = \"required\";",
+      "new": "\telse if (amount > refundable) problems.amount = \"exceeds\";",
+      "test": "lib/orders/refund-input.unit.test.ts requires a reason",
+      "why": "空白原因可送出"
+    },
+    {
+      "id": "request-id-kept-after-change",
+      "stack": "website",
+      "file": "website/lib/orders/request-id.ts",
+      "old": "if (attempt.content !== content) {",
+      "new": "if (attempt.requestId === \"\") {",
+      "test": "lib/orders/request-id.unit.test.ts keeps the key while the content is unchanged and renews it when it changes",
+      "why": "改了金額仍沿用舊鍵"
+    },
+    {
+      "id": "evidence-public-upload",
+      "stack": "website",
+      "file": "website/features/after-sales/evidenceUpload.ts",
+      "old": "return { token: result.stagedToken, previewUrl",
+      "new": "return { token: result.referenceId.slice(1), previewUrl",
+      "test": "features/after-sales/evidenceUpload.unit.test.ts stages the photo as a private asset and previews the local file",
+      "why": "送出的不是機敏 staged token"
+    }
+  ]
+}

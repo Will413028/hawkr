@@ -176,7 +176,10 @@ const DYNAMIC_ROUTE_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 		"/seller-center/products/:productId",
 	],
 	[/^\/account\/addresses\/[^/]+(?:\/.*)?$/, "/account/addresses/:addressId"],
-	[/^\/account\/after-sales\/[^/]+(?:\/.*)?$/, "/account/after-sales/:caseNo"],
+	[
+		/^\/account\/after-sales\/[^/]+(?:\/.*)?$/,
+		"/account/after-sales/:afterSaleId",
+	],
 	[/^\/account\/messages\/[^/]+(?:\/.*)?$/, "/account/messages/:targetId"],
 	[/^\/account\/orders\/[^/]+(?:\/.*)?$/, "/account/orders/:orderNo"],
 	[/^\/account\/reports\/[^/]+(?:\/.*)?$/, "/account/reports/:id"],

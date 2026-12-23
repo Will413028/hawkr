@@ -1189,6 +1189,8 @@ async function mockOrderingDefaults(page: Page): Promise<void> {
 	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
 		["ListOrders", { orders: [], nextPageToken: "" }],
 		["GetOrderStatusCounts", {}],
+		["ListAfterSales", { afterSales: [], nextPageToken: "" }],
+		["ListSellerAfterSales", { afterSales: [], nextPageToken: "" }],
 		["ListSellerOrders", { orders: [], nextPageToken: "" }],
 		["GetSellerOrderStatusCounts", {}],
 	];

@@ -23,6 +23,7 @@ function Controlled(
 		<AfterSalePhotoUploader
 			max={5}
 			label="佐證圖片（選填）"
+			upload={async () => ({ token: "token-c", previewUrl: PREVIEW })}
 			{...props}
 			value={value}
 			onChange={setValue}

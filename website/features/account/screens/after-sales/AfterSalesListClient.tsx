@@ -1,126 +1,112 @@
 "use client";
 
-import * as React from "react";
-import {
-	ScEmpty,
-	ScEmptyDesc,
-	ScEmptyTitle,
-	ScFilters,
-	ScPillCount,
-} from "@/components/shared/ScPrimitives";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useTranslations } from "next-intl";
+import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
+import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
-import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
-import { AfterSaleCaseCard } from "@/features/after-sales/components/AfterSaleCaseCard";
-import { afterSaleGroupOf } from "@/lib/after-sales/status";
-import type { AfterSaleGroup } from "@/lib/after-sales/types";
-import { useMyAfterSales } from "@/lib/hooks/useMyAfterSales";
-
-const PILL_BASE =
-	"inline-flex items-center gap-1.5 h-8 px-[14px] border rounded-[var(--radius-pill)] text-[0.8125rem] font-bold no-underline cursor-pointer transition-[background,color,border-color] duration-[160ms] ease-out";
-const PILL_INACTIVE =
-	"border-divider bg-content1 text-foreground-soft hover:bg-content2 hover:text-foreground";
-const PILL_ACTIVE =
-	"border-transparent bg-hkui-primary text-hk-cream hover:bg-hkui-primary hover:text-hk-cream";
-
-const GROUP_TABS: Array<{ value: AfterSaleGroup; label: string }> = [
-	{ value: "all", label: "全部" },
-	{ value: "pending", label: "待處理" },
-	{ value: "returning", label: "退貨中" },
-	{ value: "refunding", label: "退款中" },
-	{ value: "closed", label: "已結案" },
-];
+import {
+	afterSaleStatusText,
+	afterSaleTypeKey,
+} from "@/features/after-sales/presentation";
+import { formatOrderTime } from "@/features/orders/components/orderPresentation";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { formatTaipeiDate } from "@/lib/date/taipei";
+import { useBuyerAfterSaleList } from "@/lib/hooks/useAfterSales";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import { storeCardView } from "@/lib/seller/storeCardView";
+import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
 
 export default function AfterSalesListClient() {
-	const { records, loading, error } = useMyAfterSales();
-	const [group, setGroup] = React.useState<AfterSaleGroup>("all");
-
-	const counts = React.useMemo(() => {
-		const c: Record<string, number> = {};
-		for (const r of records) {
-			const g = afterSaleGroupOf(r);
-			c[g] = (c[g] ?? 0) + 1;
-		}
-		return c;
-	}, [records]);
-
-	const filtered = React.useMemo(
-		() =>
-			group === "all"
-				? records
-				: records.filter((r) => afterSaleGroupOf(r) === group),
-		[records, group],
-	);
+	const t = useTranslations("afterSales");
+	const ut = useUiText();
+	const defaults = useDefaultErrorText();
+	const storeText = useStoreCardText();
+	const list = useBuyerAfterSaleList();
 
 	return (
 		<div className="orders-page">
-			<SellerPageShell
-				title="售後案件"
-				subtitle={`共 ${records.length} 筆售後申請。點案件可查看退貨、退款進度。`}
-				toolbar={
-					<ScFilters aria-label="售後狀態篩選">
-						{GROUP_TABS.map((t) => {
-							const active = group === t.value;
-							const count =
-								t.value === "all" ? records.length : counts[t.value];
+			<SellerPageShell title={t("title")}>
+				{list.error ? (
+					<div role="alert" className="flex flex-wrap items-center gap-3">
+						<span className="text-sm text-danger-700">
+							{actionErrorText(list.error, defaults)}
+						</span>
+						<Button
+							size="sm"
+							variant="bordered"
+							color="default"
+							onClick={() => void list.retry()}
+						>
+							{t("retry")}
+						</Button>
+					</div>
+				) : null}
+				{list.loading ? (
+					<p className="text-sm text-foreground-soft">{t("loading")}</p>
+				) : list.entries.length === 0 && !list.error ? (
+					<EmptyStatePanel
+						icon="paper"
+						title={t("listEmpty")}
+						description={t("listEmptyHint")}
+					/>
+				) : (
+					<ul className="m-0 flex list-none flex-col gap-3 p-0">
+						{list.entries.map(({ summary, store }) => {
+							if (!summary) return null;
+							const card = storeCardView(store, storeText);
 							return (
-								<button
-									type="button"
-									key={t.value}
-									aria-pressed={active}
-									className={[PILL_BASE, active ? PILL_ACTIVE : PILL_INACTIVE]
-										.filter(Boolean)
-										.join(" ")}
-									onClick={() => setGroup(t.value)}
-								>
-									{t.label}
-									{typeof count === "number" && count > 0 ? (
-										<ScPillCount active={active}>{count}</ScPillCount>
-									) : null}
-								</button>
+								<li key={summary.id}>
+									<Link
+										href={`/account/after-sales/${summary.id}`}
+										className="flex flex-col gap-2 rounded-hkui-lg border border-divider bg-content1 p-4 text-inherit no-underline hover:border-hkui-primary-200"
+									>
+										<span className="flex items-center justify-between gap-3">
+											<strong className="truncate text-base">
+												{card?.name}
+											</strong>
+											<span className="shrink-0 rounded-full bg-default-100 px-2.5 py-1 text-xs font-semibold">
+												{afterSaleStatusText(ut, summary, "buyer")}
+											</span>
+										</span>
+										<span className="text-sm">
+											{t(afterSaleTypeKey(summary.type))}
+										</span>
+										<span className="text-xs text-foreground-soft">
+											{summary.createdAt
+												? formatTaipeiDate(timestampDate(summary.createdAt))
+												: ""}{" "}
+											· {summary.orderNo}
+										</span>
+										{summary.nextDueAt ? (
+											<span className="text-xs text-foreground-soft">
+												{t("nextDeadline", {
+													time: formatOrderTime(summary.nextDueAt),
+												})}
+											</span>
+										) : null}
+									</Link>
+								</li>
 							);
 						})}
-					</ScFilters>
-				}
-			>
-				{error && (
-					<p className="text-danger-700 text-sm font-semibold" role="alert">
-						{error}
-					</p>
-				)}
-
-				{loading && records.length === 0 ? (
-					<p className="text-foreground-soft text-sm">載入中…</p>
-				) : filtered.length === 0 ? (
-					<EmptyAfterSales hasAny={records.length > 0} />
-				) : (
-					<ul className="list-none m-0 p-0 flex flex-col gap-3">
-						{filtered.map((c) => (
-							<li key={c.caseNo}>
-								<AfterSaleCaseCard
-									aftersale={c}
-									href={`/account/after-sales/${c.caseNo}`}
-								/>
-							</li>
-						))}
 					</ul>
 				)}
+				{list.hasMore ? (
+					<div className="flex justify-center">
+						<Button
+							variant="bordered"
+							color="default"
+							size="sm"
+							onClick={() => void list.loadMore()}
+							isLoading={list.loadingMore}
+							loadingLabel={t("loadingMore")}
+						>
+							{t("loadMore")}
+						</Button>
+					</div>
+				) : null}
 			</SellerPageShell>
 		</div>
-	);
-}
-
-function EmptyAfterSales({ hasAny }: { hasAny: boolean }) {
-	return (
-		<ScEmpty>
-			<AccountEmptyStateIcon variant="orders" />
-			<ScEmptyTitle>
-				{hasAny ? "此分類沒有案件" : "目前沒有售後案件"}
-			</ScEmptyTitle>
-			<ScEmptyDesc>若收到的商品有問題，可到訂單詳情頁申請退換貨。</ScEmptyDesc>
-			<Button href="/account/orders" size="lg" radius="full">
-				查看我的訂單
-			</Button>
-		</ScEmpty>
 	);
 }

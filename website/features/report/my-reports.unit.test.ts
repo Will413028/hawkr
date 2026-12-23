@@ -83,6 +83,7 @@ vi.mock("@/components/shared/Link", async () => {
 	};
 });
 vi.mock("@/features/after-sales/components/AfterSalePhotoUploader", () => ({
+	uploadPublicPhoto: vi.fn(),
 	default: () => null,
 }));
 

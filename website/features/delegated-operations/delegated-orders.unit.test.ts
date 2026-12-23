@@ -276,6 +276,41 @@ describe("delegated order detail", () => {
 		expect(methods(calls)).not.toContain("GetMyStore");
 	});
 
+	it("shows after-sales read-only, with no handling buttons, in a session", async () => {
+		const calls = serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: order("O7K1", {
+						status: "ORDER_STATUS_SHIPPED",
+						afterSales: [
+							{
+								id: "1",
+								orderNo: "O7K1",
+								type: "AFTER_SALE_TYPE_RETURN",
+								returnRequest: {
+									status: "RETURN_REQUEST_STATUS_REQUESTED",
+									reason: "RETURN_REASON_CHANGE_OF_MIND",
+									respondDueAt: "2099-01-01T00:00:00Z",
+								},
+							},
+						],
+					}),
+				}),
+		});
+		mount(detail(), [...READ_AND_FULFILL, "orders.refund"]);
+		await screen.findByText(/申請原因|退貨原因|不想要了/);
+		for (const name of [
+			"同意退貨",
+			"拒絕",
+			"免寄回直接退款",
+			"確認收到",
+			"退款給買家",
+		]) {
+			expect(screen.queryByRole("button", { name })).toBeNull();
+		}
+		expect(methods(calls)).not.toContain("GetMyStore");
+	});
+
 	it.each([
 		{ capabilities: ["orders.read", "orders.refund"], shown: true },
 		{ capabilities: READ_AND_FULFILL, shown: false },

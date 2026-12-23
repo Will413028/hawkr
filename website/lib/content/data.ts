@@ -141,27 +141,31 @@ export const faqCategories: FaqCategory[] = [
 		audience: "buyer",
 		items: [
 			{
-				q: "如何申請退換貨？",
-				a: "在「我的訂單」找到該筆訂單，點「申請退換貨」並填寫原因與上傳照片後送出。",
-				note: "僅能在「確認收貨前」提出售後（退換貨）申請；一旦確認收貨或訂單完成，將無法再申請。",
+				q: zhTW.content.faqReturnApplyQ,
+				a: zhTW.content.faqReturnApplyA,
+				note: zhTW.content.faqReturnApplyNote,
 				steps: [
-					"進入「我的訂單」並開啟訂單。",
-					"點「申請退換貨」。",
-					"選擇退貨原因並上傳商品照片。",
-					"送出申請，等待賣家審核。",
+					zhTW.content.faqReturnApplyStepOpen,
+					zhTW.content.faqReturnApplyStepChoose,
+					zhTW.content.faqReturnApplyStepDetail,
+					zhTW.content.faqReturnApplyStepSubmit,
 				],
 			},
 			{
-				q: "退款多久會收到？",
-				a: "賣家確認收到退貨後會進行退款，款項依原付款方式退回，作業時間約數個工作天。",
+				q: zhTW.content.faqNotReceivedQ,
+				a: zhTW.content.faqNotReceivedA,
 			},
 			{
-				q: "生鮮商品可以退貨嗎？",
-				a: "生鮮商品若有品質問題（如損壞、不新鮮），請於收貨後盡快拍照並申請，由賣家協助處理。",
+				q: zhTW.content.faqShipBackQ,
+				a: zhTW.content.faqShipBackA,
 			},
 			{
-				q: "申請被拒絕怎麼辦？",
-				a: "若對賣家的處理結果有疑義，可於案件中提出申訴，由平台介入協助釐清。",
+				q: zhTW.content.faqPartialRefundQ,
+				a: zhTW.content.faqPartialRefundA,
+			},
+			{
+				q: zhTW.content.faqRejectedQ,
+				a: zhTW.content.faqRejectedA,
 			},
 		],
 	},
@@ -335,8 +339,8 @@ export const faqCategories: FaqCategory[] = [
 				a: "進入「訂單管理」可查看所有訂單狀態，包含待處理、已出貨、已完成等。",
 			},
 			{
-				q: "如何處理退貨申請？",
-				a: "在「訂單管理」>「退貨申請」中查看顧客的退貨請求，審核後可選擇同意或拒絕。",
+				q: zhTW.content.faqSellerReturnQ,
+				a: zhTW.content.faqSellerReturnA,
 			},
 
 			{

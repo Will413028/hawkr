@@ -387,6 +387,25 @@
     }
   },
   "ordering": {
+    "AfterSale": {
+      "already_open": "A request is already open.",
+      "help_action": "Problem with this order?",
+      "not_allowed": "This order isn't eligible for a return or claim.",
+      "open_badge": "Return or claim open",
+      "open_banner": "A request is open, so the order won't complete yet.",
+      "rejected_notice": "The seller declined: {reason}. You can request again before the order completes.",
+      "reply_deadline_notice": "The seller has until {time} to reply, or the request is approved.",
+      "seller_deadline_passed": "The deadline passed, so the request was approved.",
+      "seller_empty": "No open requests.",
+      "seller_handle_action": "Handle",
+      "seller_reply_badge": "Reply needed ({days, plural, one {{days} day} other {{days} days}} left)",
+      "seller_suspended": "Your account is suspended. Deadlines still apply.",
+      "seller_tab": "Returns & claims",
+      "window_closed": "The request window has closed. Contact the seller.",
+      "withdraw_action": "Withdraw request",
+      "withdraw_confirm": "Withdraw this request?",
+      "withdrawn_notice": "You withdrew this request."
+    },
     "AfterSaleType": {
       "AFTER_SALE_TYPE_NOT_RECEIVED": "Not received",
       "AFTER_SALE_TYPE_RETURN": "Return"
@@ -417,11 +436,23 @@
       "CARRIER_OTHER": "Other",
       "CARRIER_SEVEN_ELEVEN": "7-ELEVEN pickup"
     },
+    "NotReceivedReport": {
+      "approve_action": "Approve full refund",
+      "reject_hint": "Describe the delivery status.",
+      "seller_title": "Not-received claim (reply by {time})",
+      "too_early": "You can report it after {date}."
+    },
     "NotReceivedReportStatus": {
       "NOT_RECEIVED_REPORT_STATUS_APPROVED": "Refunded",
       "NOT_RECEIVED_REPORT_STATUS_REJECTED": "Declined by the seller",
       "NOT_RECEIVED_REPORT_STATUS_REPORTED": "Waiting for the seller",
-      "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "Withdrawn"
+      "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "Withdrawn",
+      "seller_label": {
+        "NOT_RECEIVED_REPORT_STATUS_APPROVED": "Refunded",
+        "NOT_RECEIVED_REPORT_STATUS_REJECTED": "Declined",
+        "NOT_RECEIVED_REPORT_STATUS_REPORTED": "Needs your reply",
+        "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "Withdrawn"
+      }
     },
     "OrderCancellation": {
       "status_changed_notice": "This order has changed. We've refreshed it."
@@ -441,6 +472,7 @@
     },
     "OrderRefund": {
       "not_completed_notice": "Refund not completed. Please contact support.",
+      "partially_refunded": "Partially refunded",
       "refunded_amount": "Refunded {amount}"
     },
     "OrderRefundState": {
@@ -466,6 +498,25 @@
       "RETURN_REASON_OTHER": "Other",
       "RETURN_REASON_WRONG_ITEM": "Wrong item sent"
     },
+    "ReturnRequest": {
+      "approve_action": "Approve return",
+      "confirm_deadline_notice": "If the seller doesn't confirm by {time}, you'll be refunded in full.",
+      "confirm_deadline_passed": "The deadline passed. The buyer was refunded in full.",
+      "confirm_receipt_action": "Confirm receipt",
+      "confirm_submit_action": "Confirm and refund",
+      "confirm_warning": "{amount} will be refunded. This can't be undone.",
+      "extend_action": "Not received yet",
+      "lapsed_notice": "The return deadline passed and the request was closed.",
+      "partial_refund_notice": "Refunded {amount}. Seller's note: {reason}",
+      "refund_without_return_action": "Refund without return",
+      "reject_action": "Decline",
+      "request_note": "The whole order is returned. If the seller does not reply within 3 days, the request is approved.",
+      "seller_confirm_deadline": "Confirm by {time}, or the buyer is refunded in full",
+      "seller_title": "Return request (reply by {time})",
+      "ship_back_action": "I have shipped it",
+      "ship_by_banner": "Ship it back by {time} ({days, plural, one {{days} day} other {{days} days}} left)",
+      "shipped_back_title": "The buyer shipped it: {carrier} {trackingNo} ({time})"
+    },
     "ReturnRequestStatus": {
       "RETURN_REQUEST_STATUS_APPROVED": "Send the item back",
       "RETURN_REQUEST_STATUS_LAPSED": "Not returned in time",
@@ -473,11 +524,24 @@
       "RETURN_REQUEST_STATUS_REJECTED": "Declined by the seller",
       "RETURN_REQUEST_STATUS_REQUESTED": "Waiting for the seller",
       "RETURN_REQUEST_STATUS_SHIPPED_BACK": "Return in transit",
-      "RETURN_REQUEST_STATUS_WITHDRAWN": "Withdrawn"
+      "RETURN_REQUEST_STATUS_WITHDRAWN": "Withdrawn",
+      "seller_label": {
+        "RETURN_REQUEST_STATUS_APPROVED": "Waiting for return",
+        "RETURN_REQUEST_STATUS_LAPSED": "Not returned in time",
+        "RETURN_REQUEST_STATUS_RECEIVED": "Refunded",
+        "RETURN_REQUEST_STATUS_REJECTED": "Declined",
+        "RETURN_REQUEST_STATUS_REQUESTED": "Needs your reply",
+        "RETURN_REQUEST_STATUS_SHIPPED_BACK": "In transit, confirm receipt",
+        "RETURN_REQUEST_STATUS_WITHDRAWN": "Withdrawn"
+      }
     },
     "ReturnShippingPayer": {
       "RETURN_SHIPPING_PAYER_BUYER": "Paid by the buyer",
-      "RETURN_SHIPPING_PAYER_SELLER": "Paid by the seller"
+      "RETURN_SHIPPING_PAYER_SELLER": "Paid by the seller",
+      "seller_label": {
+        "RETURN_SHIPPING_PAYER_BUYER": "Buyer pays",
+        "RETURN_SHIPPING_PAYER_SELLER": "I pay"
+      }
     },
     "SellerOrder": {
       "cancel_action": "Cancel order",
@@ -487,6 +551,11 @@
       "ship_action": "Ship",
       "ship_by_banner": "Ship by {time}",
       "shipping_title": "Shipment"
+    },
+    "SellerRefund": {
+      "action": "Refund buyer",
+      "confirm_action": "Refund",
+      "note": "The buyer keeps the item. This can't be undone."
     }
   },
   "payment": {

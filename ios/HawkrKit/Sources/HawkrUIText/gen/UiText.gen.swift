@@ -946,6 +946,29 @@ extension Hawkr_Ordering_V1alpha1_NotReceivedReportStatus {
       return nil
     }
   }
+
+  public func sellerLabel(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "等待你回覆"
+    case (.en, 1):
+      return "Needs your reply"
+    case (.zhTw, 2):
+      return "已退款"
+    case (.en, 2):
+      return "Refunded"
+    case (.zhTw, 3):
+      return "已拒絕"
+    case (.en, 3):
+      return "Declined"
+    case (.zhTw, 4):
+      return "買家已撤回"
+    case (.en, 4):
+      return "Withdrawn"
+    default:
+      return nil
+    }
+  }
 }
 
 extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
@@ -1133,6 +1156,41 @@ extension Hawkr_Ordering_V1alpha1_ReturnRequestStatus {
       return nil
     }
   }
+
+  public func sellerLabel(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "等待你回覆"
+    case (.en, 1):
+      return "Needs your reply"
+    case (.zhTw, 2):
+      return "等待買家寄回"
+    case (.en, 2):
+      return "Waiting for return"
+    case (.zhTw, 3):
+      return "寄回中，待你確認"
+    case (.en, 3):
+      return "In transit, confirm receipt"
+    case (.zhTw, 4):
+      return "已退款"
+    case (.en, 4):
+      return "Refunded"
+    case (.zhTw, 5):
+      return "已拒絕"
+    case (.en, 5):
+      return "Declined"
+    case (.zhTw, 6):
+      return "買家已撤回"
+    case (.en, 6):
+      return "Withdrawn"
+    case (.zhTw, 7):
+      return "買家逾期未寄回"
+    case (.en, 7):
+      return "Not returned in time"
+    default:
+      return nil
+    }
+  }
 }
 
 extension Hawkr_Ordering_V1alpha1_ReturnShippingPayer {
@@ -1146,6 +1204,21 @@ extension Hawkr_Ordering_V1alpha1_ReturnShippingPayer {
       return "賣家負擔"
     case (.en, 2):
       return "Paid by the seller"
+    default:
+      return nil
+    }
+  }
+
+  public func sellerLabel(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "買家負擔"
+    case (.en, 1):
+      return "Buyer pays"
+    case (.zhTw, 2):
+      return "我負擔"
+    case (.en, 2):
+      return "I pay"
     default:
       return nil
     }
@@ -2395,6 +2468,160 @@ public func moderationCommunityReportOutcomeUnset(_ locale: UiLocale) -> String 
   }
 }
 
+public func orderingAfterSaleAlreadyOpen(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "這筆訂單已有處理中的申請。"
+  case .en:
+    return "A request is already open."
+  }
+}
+
+public func orderingAfterSaleHelpAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "有問題？"
+  case .en:
+    return "Problem with this order?"
+  }
+}
+
+public func orderingAfterSaleNotAllowed(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "這筆訂單目前不能申請售後。"
+  case .en:
+    return "This order isn't eligible for a return or claim."
+  }
+}
+
+public func orderingAfterSaleOpenBadge(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "售後處理中"
+  case .en:
+    return "Return or claim open"
+  }
+}
+
+public func orderingAfterSaleOpenBanner(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "售後處理中，訂單暫不自動完成。"
+  case .en:
+    return "A request is open, so the order won't complete yet."
+  }
+}
+
+public func orderingAfterSaleRejectedNotice(_ locale: UiLocale, reason: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "賣家拒絕了申請：\(reason)。訂單完成前可以再申請。"
+  case .en:
+    return "The seller declined: \(reason). You can request again before the order completes."
+  }
+}
+
+public func orderingAfterSaleReplyDeadlineNotice(_ locale: UiLocale, time: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "賣家要在 \(time) 前回覆，逾時視為同意。"
+  case .en:
+    return "The seller has until \(time) to reply, or the request is approved."
+  }
+}
+
+public func orderingAfterSaleSellerDeadlinePassed(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "超過回覆期限，系統已視為同意。"
+  case .en:
+    return "The deadline passed, so the request was approved."
+  }
+}
+
+public func orderingAfterSaleSellerEmpty(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "目前沒有待處理的售後"
+  case .en:
+    return "No open requests."
+  }
+}
+
+public func orderingAfterSaleSellerHandleAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "處理"
+  case .en:
+    return "Handle"
+  }
+}
+
+public func orderingAfterSaleSellerReplyBadge(_ locale: UiLocale, days: Int) -> String {
+  switch locale {
+  case .zhTw:
+    return "待回覆（剩 \(days) 天）"
+  case .en:
+    let _part0: String = days == 1 ? "\(days) day" : "\(days) days"
+    return "Reply needed (\(_part0) left)"
+  }
+}
+
+public func orderingAfterSaleSellerSuspended(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "帳號停權中，無法處理；期限仍會照常計算。"
+  case .en:
+    return "Your account is suspended. Deadlines still apply."
+  }
+}
+
+public func orderingAfterSaleSellerTab(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "售後"
+  case .en:
+    return "Returns & claims"
+  }
+}
+
+public func orderingAfterSaleWindowClosed(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "申請期限已過。仍有問題請聯絡賣家。"
+  case .en:
+    return "The request window has closed. Contact the seller."
+  }
+}
+
+public func orderingAfterSaleWithdrawAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "撤回申請"
+  case .en:
+    return "Withdraw request"
+  }
+}
+
+public func orderingAfterSaleWithdrawConfirm(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "撤回這次申請？訂單完成前仍可再申請。"
+  case .en:
+    return "Withdraw this request?"
+  }
+}
+
+public func orderingAfterSaleWithdrawnNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "你已撤回申請。"
+  case .en:
+    return "You withdrew this request."
+  }
+}
+
 public func orderingBuyerOrderCancelAction(_ locale: UiLocale) -> String {
   switch locale {
   case .zhTw:
@@ -2503,6 +2730,42 @@ public func orderingBuyerOrderShippedBanner(_ locale: UiLocale, time: String) ->
   }
 }
 
+public func orderingNotReceivedReportApproveAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "同意全額退款"
+  case .en:
+    return "Approve full refund"
+  }
+}
+
+public func orderingNotReceivedReportRejectHint(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "請說明寄送狀況"
+  case .en:
+    return "Describe the delivery status."
+  }
+}
+
+public func orderingNotReceivedReportSellerTitle(_ locale: UiLocale, time: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "未收到回報（請在 \(time) 前回覆）"
+  case .en:
+    return "Not-received claim (reply by \(time))"
+  }
+}
+
+public func orderingNotReceivedReportTooEarly(_ locale: UiLocale, date: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "預計 \(date) 前送達，之後仍未收到才能回報。"
+  case .en:
+    return "You can report it after \(date)."
+  }
+}
+
 public func orderingOrderCancellationStatusChangedNotice(_ locale: UiLocale) -> String {
   switch locale {
   case .zhTw:
@@ -2521,12 +2784,175 @@ public func orderingOrderRefundNotCompletedNotice(_ locale: UiLocale) -> String 
   }
 }
 
+public func orderingOrderRefundPartiallyRefunded(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "部分退款"
+  case .en:
+    return "Partially refunded"
+  }
+}
+
 public func orderingOrderRefundRefundedAmount(_ locale: UiLocale, amount: String) -> String {
   switch locale {
   case .zhTw:
     return "已退款 \(amount)"
   case .en:
     return "Refunded \(amount)"
+  }
+}
+
+public func orderingReturnRequestApproveAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "同意退貨"
+  case .en:
+    return "Approve return"
+  }
+}
+
+public func orderingReturnRequestConfirmDeadlineNotice(_ locale: UiLocale, time: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "賣家要在 \(time) 前確認收貨，逾時將全額退款。"
+  case .en:
+    return "If the seller doesn't confirm by \(time), you'll be refunded in full."
+  }
+}
+
+public func orderingReturnRequestConfirmDeadlinePassed(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "超過確認期限，系統已全額退款。"
+  case .en:
+    return "The deadline passed. The buyer was refunded in full."
+  }
+}
+
+public func orderingReturnRequestConfirmReceiptAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "確認收到"
+  case .en:
+    return "Confirm receipt"
+  }
+}
+
+public func orderingReturnRequestConfirmSubmitAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "確認並退款"
+  case .en:
+    return "Confirm and refund"
+  }
+}
+
+public func orderingReturnRequestConfirmWarning(_ locale: UiLocale, amount: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "將退款 \(amount) 給買家，無法復原。"
+  case .en:
+    return "\(amount) will be refunded. This can't be undone."
+  }
+}
+
+public func orderingReturnRequestExtendAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "還沒收到"
+  case .en:
+    return "Not received yet"
+  }
+}
+
+public func orderingReturnRequestLapsedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "超過寄回期限，申請已取消。"
+  case .en:
+    return "The return deadline passed and the request was closed."
+  }
+}
+
+public func orderingReturnRequestPartialRefundNotice(_ locale: UiLocale, amount: String, reason: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "已退款 \(amount)。賣家說明：\(reason)"
+  case .en:
+    return "Refunded \(amount). Seller's note: \(reason)"
+  }
+}
+
+public func orderingReturnRequestRefundWithoutReturnAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "免寄回直接退款"
+  case .en:
+    return "Refund without return"
+  }
+}
+
+public func orderingReturnRequestRejectAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "拒絕"
+  case .en:
+    return "Decline"
+  }
+}
+
+public func orderingReturnRequestRequestNote(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "整筆訂單退貨。賣家 3 天內沒回覆視為同意。"
+  case .en:
+    return "The whole order is returned. If the seller does not reply within 3 days, the request is approved."
+  }
+}
+
+public func orderingReturnRequestSellerConfirmDeadline(_ locale: UiLocale, time: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "請在 \(time) 前確認，逾時全額退款"
+  case .en:
+    return "Confirm by \(time), or the buyer is refunded in full"
+  }
+}
+
+public func orderingReturnRequestSellerTitle(_ locale: UiLocale, time: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "退貨申請（請在 \(time) 前回覆）"
+  case .en:
+    return "Return request (reply by \(time))"
+  }
+}
+
+public func orderingReturnRequestShipBackAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "我已寄出"
+  case .en:
+    return "I have shipped it"
+  }
+}
+
+public func orderingReturnRequestShipByBanner(_ locale: UiLocale, time: String, days: Int) -> String {
+  switch locale {
+  case .zhTw:
+    return "請在 \(time) 前寄出（剩 \(days) 天）"
+  case .en:
+    let _part0: String = days == 1 ? "\(days) day" : "\(days) days"
+    return "Ship it back by \(time) (\(_part0) left)"
+  }
+}
+
+public func orderingReturnRequestShippedBackTitle(_ locale: UiLocale, carrier: String, trackingNo: String, time: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "買家已寄出：\(carrier) \(trackingNo)（\(time)）"
+  case .en:
+    return "The buyer shipped it: \(carrier) \(trackingNo) (\(time))"
   }
 }
 
@@ -2590,6 +3016,33 @@ public func orderingSellerOrderShippingTitle(_ locale: UiLocale) -> String {
     return "出貨"
   case .en:
     return "Shipment"
+  }
+}
+
+public func orderingSellerRefundAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "退款給買家"
+  case .en:
+    return "Refund buyer"
+  }
+}
+
+public func orderingSellerRefundConfirmAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "確認退款"
+  case .en:
+    return "Refund"
+  }
+}
+
+public func orderingSellerRefundNote(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "買家不需要寄回商品。退款後無法復原。"
+  case .en:
+    return "The buyer keeps the item. This can't be undone."
   }
 }
 

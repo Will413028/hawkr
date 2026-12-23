@@ -20,17 +20,17 @@ import CancelOrderDialog from "@/features/account/screens/orders/CancelOrderDial
 import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
 import QuoteCancelNotice from "@/features/account/screens/orders/QuoteCancelNotice";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
+import { orderAfterSaleBadge } from "@/features/after-sales/presentation";
 import OrderLineList from "@/features/orders/components/OrderLineList";
 import {
 	formatOrderMoney,
 	formatOrderTime,
 	orderStatusText,
-	refundBadgeStatus,
-	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useBuyerOrder } from "@/lib/hooks/useBuyerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import { isFullyRefunded, openAfterSale } from "@/lib/orders/after-sale";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
 
@@ -132,6 +132,13 @@ function DrawerOrder({
 	const ut = useUiText();
 	const storeText = useStoreCardText();
 	const store = storeCardView(order.store, storeText);
+	const badge = orderAfterSaleBadge(ut, {
+		role: "buyer",
+		entry: openAfterSale(order.afterSales),
+		refunds: order.refunds,
+		payable: order.amounts?.payableAmount,
+		now: Date.now(),
+	});
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -160,11 +167,11 @@ function DrawerOrder({
 					>
 						{orderStatusText(ut, order.status)}
 					</span>
-					{order.refunds[0] ? (
+					{badge ? (
 						<span
-							className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refunds[0]))}`}
+							className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(badge.tone)}`}
 						>
-							{refundStateText(ut, order.refunds[0])}
+							{badge.text}
 						</span>
 					) : null}
 				</span>
@@ -232,7 +239,8 @@ function NextStepAction({
 
 	if (
 		order.status === OrderStatus.SHIPPED &&
-		!order.timeline?.receiptConfirmedAt
+		!order.timeline?.receiptConfirmedAt &&
+		!isFullyRefunded(order.amounts?.payableAmount, order.refunds)
 	) {
 		return (
 			<Button onClick={onConfirm}>

@@ -303,23 +303,6 @@ test("member cards carry the seller store_code the wire now sends", async () => 
 	assert.equal(degraded.sellerId, STORE_ID);
 });
 
-test("order rows carry the seller store_code and link only the canonical segment", async () => {
-	const { normalizeOrder } = await import("../lib/orders/repo");
-	const row = normalizeOrder({
-		orderNo: "O1",
-		storeId: STORE_ID,
-		storeCode: STORE_CODE,
-		sellerName: "Store",
-	});
-	assert.equal(row.storeId, STORE_ID);
-	assert.equal(row.storeCode, STORE_CODE);
-	assert.equal(canonicalOnly(row.storeCode), `/sellers/${STORE_CODE}`);
-
-	const degraded = normalizeOrder({ orderNo: "O2", storeId: STORE_ID });
-	assert.equal(degraded.storeCode, undefined);
-	assert.equal(canonicalOnly(degraded.storeCode), "");
-});
-
 test("conversation rows carry the seller store_code the wire sends", async () => {
 	const { conversationFromProto } = await import("../lib/chat/map");
 	const { create } = await import("@bufbuild/protobuf");

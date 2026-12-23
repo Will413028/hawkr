@@ -21,6 +21,7 @@ import {
 	type NotificationSignal,
 	watchNotifications,
 } from "@/lib/notifications/watch";
+import { queryKeys } from "@/lib/query/keys";
 import type { SseConnectionStatus } from "@/lib/sse/client";
 
 const ALL_STATE_REFRESH_HINTS: number[] = [
@@ -79,6 +80,16 @@ export function NotificationUnreadProvider({
 	const invalidateRef = React.useRef(invalidateActiveLists);
 	invalidateRef.current = invalidateActiveLists;
 
+	const buyerAfterSalesRef = React.useRef(() => {});
+	buyerAfterSalesRef.current = () => {
+		void queryClient.invalidateQueries({
+			queryKey: queryKeys.buyer.orderingAll(identity),
+		});
+		void queryClient.invalidateQueries({
+			queryKey: queryKeys.buyer.afterSales(identity).slice(0, -1),
+		});
+	};
+
 	const [streamStatus, setStreamStatus] =
 		React.useState<SseConnectionStatus>("idle");
 	React.useEffect(() => {
@@ -93,6 +104,9 @@ export function NotificationUnreadProvider({
 				if (signal.type === "inbox") {
 					unreadRef.current.setCount(signal.unreadCount);
 					invalidateRef.current();
+					if (signal.hints.includes(StateRefreshHint.AFTER_SALE)) {
+						buyerAfterSalesRef.current();
+					}
 					const detail: NotificationSignalEventDetail = {
 						unreadCount: signal.unreadCount,
 						latestInboxItemId: signal.latestInboxItemId,
@@ -108,6 +122,7 @@ export function NotificationUnreadProvider({
 				} else if (signal.type === "reconnected" && signal.afterAbnormalEnd) {
 					void unreadRef.current.refresh();
 					invalidateRef.current();
+					buyerAfterSalesRef.current();
 					const detail: NotificationSignalEventDetail = {
 						hints: ALL_STATE_REFRESH_HINTS,
 					};

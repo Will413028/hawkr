@@ -8,6 +8,8 @@ import {
 	OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
+	orderingAfterSaleHelpAction,
+	orderingAfterSaleOpenBanner,
 	orderingBuyerOrderCancelAction,
 	orderingBuyerOrderConfirmReceiptAction,
 	orderingBuyerOrderPaidBanner,
@@ -26,6 +28,9 @@ import CancelOrderDialog from "@/features/account/screens/orders/CancelOrderDial
 import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
 import QuoteCancelNotice from "@/features/account/screens/orders/QuoteCancelNotice";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
+import AfterSaleSummaryCard from "@/features/after-sales/components/AfterSaleSummaryCard";
+import RefundList from "@/features/after-sales/components/RefundList";
+import { orderAfterSaleBadge } from "@/features/after-sales/presentation";
 import OrderAmountSummary from "@/features/orders/components/OrderAmountSummary";
 import OrderLineList from "@/features/orders/components/OrderLineList";
 import OrderShippingInfo from "@/features/orders/components/OrderShippingInfo";
@@ -33,13 +38,16 @@ import OrderTimeline from "@/features/orders/components/OrderTimeline";
 import {
 	formatOrderTime,
 	orderStatusText,
-	refundBadgeStatus,
-	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import SellerChatButton from "@/features/seller/components/SellerChatButton";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useBuyerOrder } from "@/lib/hooks/useBuyerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import {
+	isFullyRefunded,
+	latestAfterSale,
+	openAfterSale,
+} from "@/lib/orders/after-sale";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
 
@@ -149,6 +157,14 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 		);
 	}
 
+	const latest = latestAfterSale(order.afterSales);
+	const badge = orderAfterSaleBadge(ut, {
+		role: "buyer",
+		entry: openAfterSale(order.afterSales),
+		refunds: order.refunds,
+		payable: order.amounts?.payableAmount,
+		now: Date.now(),
+	});
 	const reviewable = order.lines.some(
 		(line) => line.reviewState === OrderLineReviewState.REVIEWABLE,
 	);
@@ -165,11 +181,11 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
-						{order.refunds[0] ? (
+						{badge ? (
 							<span
-								className={`ml-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refunds[0]))}`}
+								className={`ml-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(badge.tone)}`}
 							>
-								{refundStateText(ut, order.refunds[0])}
+								{badge.text}
 							</span>
 						) : null}
 						{order.timeline?.placedAt
@@ -184,14 +200,23 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						status={order.status}
 						timeline={order.timeline}
 						cancellation={order.cancellation}
-						refund={order.refunds[0]}
+						refunds={order.refunds}
 					/>
+
+					{latest ? <AfterSaleSummaryCard entry={latest} /> : null}
 
 					<StatusBanner
 						order={order}
 						onConfirm={() => setConfirming(true)}
 						onCancel={() => setCancelling(true)}
 					/>
+
+					{order.status === OrderStatus.CANCELLED ? null : (
+						<RefundList
+							refunds={order.refunds}
+							sellerRefunds={order.sellerRefunds}
+						/>
+					)}
 
 					<div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
 						<div className="lg:col-start-2 lg:row-start-1">
@@ -293,7 +318,23 @@ function StatusBanner({
 				action = cancelButton;
 			}
 			break;
-		case OrderStatus.SHIPPED:
+		case OrderStatus.SHIPPED: {
+			const open = openAfterSale(order.afterSales) !== undefined;
+			const refunded = isFullyRefunded(
+				order.amounts?.payableAmount,
+				order.refunds,
+			);
+			if (!open && !refunded) {
+				action = (
+					<Button
+						variant="bordered"
+						color="default"
+						href={`/account/orders/${encodeURIComponent(order.orderNo)}/return`}
+					>
+						{ut(orderingAfterSaleHelpAction())}
+					</Button>
+				);
+			}
 			if (confirmedAt) {
 				text = ut(
 					orderingBuyerOrderReceiptConfirmedBanner({
@@ -307,13 +348,20 @@ function StatusBanner({
 						time: formatOrderTime(times?.completionDueAt),
 					}),
 				);
-				action = (
-					<Button onClick={onConfirm}>
-						{ut(orderingBuyerOrderConfirmReceiptAction())}
-					</Button>
-				);
+				if (!refunded) {
+					action = (
+						<>
+							{action}
+							<Button onClick={onConfirm}>
+								{ut(orderingBuyerOrderConfirmReceiptAction())}
+							</Button>
+						</>
+					);
+				}
 			}
+			if (open) text = ut(orderingAfterSaleOpenBanner());
 			break;
+		}
 		default:
 			return null;
 	}

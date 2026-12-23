@@ -53,6 +53,7 @@ let uploaderProps: {
 	onUploadingChange: (v: boolean) => void;
 };
 vi.mock("@/features/after-sales/components/AfterSalePhotoUploader", () => ({
+	uploadPublicPhoto: vi.fn(),
 	default: (props: typeof uploaderProps) => {
 		uploaderProps = props;
 		return null;

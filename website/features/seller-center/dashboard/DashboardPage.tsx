@@ -48,9 +48,11 @@ import OnboardingProgressCard from "./OnboardingProgressCard";
 
 const SELLER_ORDERS_PENDING_HREF = "/seller-center/orders?tab=pending";
 const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
+const SELLER_ORDERS_AFTER_SALES_HREF = "/seller-center/orders?tab=after_sales";
 
 export default function DashboardPage() {
 	const tOrders = useTranslations("sellerOrders");
+	const tAfterSales = useTranslations("afterSales");
 	const identity = useZoneIdentity();
 	const pendingShip = useSellerOrderList({ statuses: [OrderStatus.PAID] });
 	const certGate = useCertGate();
@@ -77,7 +79,20 @@ export default function DashboardPage() {
 	const todayLabel = formatToday();
 
 	const stats = buildStats(dash);
-	const todos = React.useMemo(() => buildTodos(dash), [dash]);
+	const todos = React.useMemo(() => {
+		const count = dash?.orderStatusCounts?.aftersalesCount ?? 0;
+		const list = buildTodos(dash);
+		if (count > 0) {
+			list.push({
+				id: "after-sales",
+				title: tAfterSales("dashboardTodo", { count }),
+				action: tAfterSales("dashboardAction"),
+				href: SELLER_ORDERS_AFTER_SALES_HREF,
+				urgent: true,
+			});
+		}
+		return list;
+	}, [dash, tAfterSales]);
 
 	return (
 		<div className="seller-dashboard">

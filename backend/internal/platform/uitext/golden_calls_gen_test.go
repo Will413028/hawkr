@@ -155,6 +155,40 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
 	case "notification.NotificationChannel":
 		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+	case "ordering.AfterSale.already_open":
+		return t.OrderingAfterSaleAlreadyOpen(), true
+	case "ordering.AfterSale.help_action":
+		return t.OrderingAfterSaleHelpAction(), true
+	case "ordering.AfterSale.not_allowed":
+		return t.OrderingAfterSaleNotAllowed(), true
+	case "ordering.AfterSale.open_badge":
+		return t.OrderingAfterSaleOpenBadge(), true
+	case "ordering.AfterSale.open_banner":
+		return t.OrderingAfterSaleOpenBanner(), true
+	case "ordering.AfterSale.rejected_notice":
+		return t.OrderingAfterSaleRejectedNotice(goldenString(c, "reason")), true
+	case "ordering.AfterSale.reply_deadline_notice":
+		return t.OrderingAfterSaleReplyDeadlineNotice(goldenString(c, "time")), true
+	case "ordering.AfterSale.seller_deadline_passed":
+		return t.OrderingAfterSaleSellerDeadlinePassed(), true
+	case "ordering.AfterSale.seller_empty":
+		return t.OrderingAfterSaleSellerEmpty(), true
+	case "ordering.AfterSale.seller_handle_action":
+		return t.OrderingAfterSaleSellerHandleAction(), true
+	case "ordering.AfterSale.seller_reply_badge":
+		return t.OrderingAfterSaleSellerReplyBadge(goldenInt(c, "days")), true
+	case "ordering.AfterSale.seller_suspended":
+		return t.OrderingAfterSaleSellerSuspended(), true
+	case "ordering.AfterSale.seller_tab":
+		return t.OrderingAfterSaleSellerTab(), true
+	case "ordering.AfterSale.window_closed":
+		return t.OrderingAfterSaleWindowClosed(), true
+	case "ordering.AfterSale.withdraw_action":
+		return t.OrderingAfterSaleWithdrawAction(), true
+	case "ordering.AfterSale.withdraw_confirm":
+		return t.OrderingAfterSaleWithdrawConfirm(), true
+	case "ordering.AfterSale.withdrawn_notice":
+		return t.OrderingAfterSaleWithdrawnNotice(), true
 	case "ordering.AfterSaleType":
 		return t.OrderingAfterSaleType(goldenEnum(c.Value, "AFTER_SALE_TYPE_"))
 	case "ordering.BuyerOrder.cancel_action":
@@ -183,8 +217,18 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingBuyerOrderShippedBanner(goldenString(c, "time")), true
 	case "ordering.Carrier":
 		return t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
+	case "ordering.NotReceivedReport.approve_action":
+		return t.OrderingNotReceivedReportApproveAction(), true
+	case "ordering.NotReceivedReport.reject_hint":
+		return t.OrderingNotReceivedReportRejectHint(), true
+	case "ordering.NotReceivedReport.seller_title":
+		return t.OrderingNotReceivedReportSellerTitle(goldenString(c, "time")), true
+	case "ordering.NotReceivedReport.too_early":
+		return t.OrderingNotReceivedReportTooEarly(goldenString(c, "date")), true
 	case "ordering.NotReceivedReportStatus":
 		return t.OrderingNotReceivedReportStatus(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
+	case "ordering.NotReceivedReportStatus.seller_label":
+		return t.OrderingNotReceivedReportStatusSellerLabel(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
 	case "ordering.OrderCancellation.status_changed_notice":
 		return t.OrderingOrderCancellationStatusChangedNotice(), true
 	case "ordering.OrderCancellationReason":
@@ -193,6 +237,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderCancellationRole(goldenEnum(c.Value, "ORDER_CANCELLATION_ROLE_"))
 	case "ordering.OrderRefund.not_completed_notice":
 		return t.OrderingOrderRefundNotCompletedNotice(), true
+	case "ordering.OrderRefund.partially_refunded":
+		return t.OrderingOrderRefundPartiallyRefunded(), true
 	case "ordering.OrderRefund.refunded_amount":
 		return t.OrderingOrderRefundRefundedAmount(goldenString(c, "amount")), true
 	case "ordering.OrderRefundState":
@@ -203,10 +249,48 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
 	case "ordering.ReturnReason":
 		return t.OrderingReturnReason(goldenEnum(c.Value, "RETURN_REASON_"))
+	case "ordering.ReturnRequest.approve_action":
+		return t.OrderingReturnRequestApproveAction(), true
+	case "ordering.ReturnRequest.confirm_deadline_notice":
+		return t.OrderingReturnRequestConfirmDeadlineNotice(goldenString(c, "time")), true
+	case "ordering.ReturnRequest.confirm_deadline_passed":
+		return t.OrderingReturnRequestConfirmDeadlinePassed(), true
+	case "ordering.ReturnRequest.confirm_receipt_action":
+		return t.OrderingReturnRequestConfirmReceiptAction(), true
+	case "ordering.ReturnRequest.confirm_submit_action":
+		return t.OrderingReturnRequestConfirmSubmitAction(), true
+	case "ordering.ReturnRequest.confirm_warning":
+		return t.OrderingReturnRequestConfirmWarning(goldenString(c, "amount")), true
+	case "ordering.ReturnRequest.extend_action":
+		return t.OrderingReturnRequestExtendAction(), true
+	case "ordering.ReturnRequest.lapsed_notice":
+		return t.OrderingReturnRequestLapsedNotice(), true
+	case "ordering.ReturnRequest.partial_refund_notice":
+		return t.OrderingReturnRequestPartialRefundNotice(goldenString(c, "amount"), goldenString(c, "reason")), true
+	case "ordering.ReturnRequest.refund_without_return_action":
+		return t.OrderingReturnRequestRefundWithoutReturnAction(), true
+	case "ordering.ReturnRequest.reject_action":
+		return t.OrderingReturnRequestRejectAction(), true
+	case "ordering.ReturnRequest.request_note":
+		return t.OrderingReturnRequestRequestNote(), true
+	case "ordering.ReturnRequest.seller_confirm_deadline":
+		return t.OrderingReturnRequestSellerConfirmDeadline(goldenString(c, "time")), true
+	case "ordering.ReturnRequest.seller_title":
+		return t.OrderingReturnRequestSellerTitle(goldenString(c, "time")), true
+	case "ordering.ReturnRequest.ship_back_action":
+		return t.OrderingReturnRequestShipBackAction(), true
+	case "ordering.ReturnRequest.ship_by_banner":
+		return t.OrderingReturnRequestShipByBanner(goldenString(c, "time"), goldenInt(c, "days")), true
+	case "ordering.ReturnRequest.shipped_back_title":
+		return t.OrderingReturnRequestShippedBackTitle(goldenString(c, "carrier"), goldenString(c, "trackingNo"), goldenString(c, "time")), true
 	case "ordering.ReturnRequestStatus":
 		return t.OrderingReturnRequestStatus(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
+	case "ordering.ReturnRequestStatus.seller_label":
+		return t.OrderingReturnRequestStatusSellerLabel(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
 	case "ordering.ReturnShippingPayer":
 		return t.OrderingReturnShippingPayer(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
+	case "ordering.ReturnShippingPayer.seller_label":
+		return t.OrderingReturnShippingPayerSellerLabel(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
 	case "ordering.SellerOrder.cancel_action":
 		return t.OrderingSellerOrderCancelAction(), true
 	case "ordering.SellerOrder.cancel_refund_note":
@@ -221,6 +305,12 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingSellerOrderShipByBanner(goldenString(c, "time")), true
 	case "ordering.SellerOrder.shipping_title":
 		return t.OrderingSellerOrderShippingTitle(), true
+	case "ordering.SellerRefund.action":
+		return t.OrderingSellerRefundAction(), true
+	case "ordering.SellerRefund.confirm_action":
+		return t.OrderingSellerRefundConfirmAction(), true
+	case "ordering.SellerRefund.note":
+		return t.OrderingSellerRefundNote(), true
 	case "payment.EarningsHoldReason":
 		return t.PaymentEarningsHoldReason(goldenEnum(c.Value, "EARNINGS_HOLD_REASON_"))
 	case "payment.PaymentAccountStatus":
