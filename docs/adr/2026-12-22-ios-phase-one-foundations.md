@@ -49,3 +49,7 @@
 ## 後續
 
 - 執行步驟、驗收與版本清單在 `docs/plans/2026-12-22-ios-app.md`；D5（各畫面的版面與流程）等該計畫步驟 4 的提案。
+
+## 修訂：首頁補推薦店家（2026-12-23，Will）
+
+原決策段保留歷史。D7 略過推薦店家的部分，由 `docs/adr/2026-12-23-ios-phase-one-screens-against-industry-baseline.md` 的 P3 取代；貼文仍略過。

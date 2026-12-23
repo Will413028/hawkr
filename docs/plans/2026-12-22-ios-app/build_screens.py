@@ -23,6 +23,8 @@ OVERRIDE = {
     "merchant_item_detail_screen": "本階段步驟 8",
     "search_results_screen": "本階段步驟 7",
     "search_screen": "本階段步驟 7",
+    "buyer/product_reviews_screen": "本階段步驟 8b",
+    "buyer/merchant_screen": "本階段步驟 8b",
     "store_map_webview_screen": "不做：超商取貨地圖，寄送改為賣家自寄（ADR 2026-11-15-fulfillment-seller-managed-shipping）",
     "store_pickup_form_screen": "不做：超商取貨表單，寄送改為賣家自寄（ADR 2026-11-15-fulfillment-seller-managed-shipping）",
 }
@@ -37,4 +39,4 @@ for app in ("buyer", "seller"):
         area = parts[3] if parts[2] == "features" else parts[2]
         name = parts[-1][:-5]
         default = "延後：賣家中心階段" if app == "seller" else ""
-        out.writerow([app, path, OVERRIDE.get(name) or PHASE[app].get(area, default)])
+        out.writerow([app, path, OVERRIDE.get(f"{app}/{name}") or OVERRIDE.get(name) or PHASE[app].get(area, default)])

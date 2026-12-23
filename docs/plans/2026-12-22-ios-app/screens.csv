@@ -34,9 +34,9 @@ buyer,buyer-app/lib/features/product/presentation/merchant_item_detail_screen.da
 buyer,buyer-app/lib/features/product/presentation/search_results_screen.dart,本階段步驟 7
 buyer,buyer-app/lib/features/product/presentation/search_screen.dart,本階段步驟 7
 buyer,buyer-app/lib/features/review/presentation/order_review_screen.dart,延後：訂單階段
-buyer,buyer-app/lib/features/review/presentation/product_reviews_screen.dart,延後：訂單階段
+buyer,buyer-app/lib/features/review/presentation/product_reviews_screen.dart,本階段步驟 8b
 buyer,buyer-app/lib/features/review/presentation/rate_screen.dart,延後：訂單階段
-buyer,buyer-app/lib/features/seller/presentation/merchant_screen.dart,延後：社群與店家階段
+buyer,buyer-app/lib/features/seller/presentation/merchant_screen.dart,本階段步驟 8b
 buyer,buyer-app/lib/features/settings/presentation/my_subscription_screen.dart,延後：帳號階段
 buyer,buyer-app/lib/features/settings/presentation/profile_edit_screen.dart,延後：帳號階段
 buyer,buyer-app/lib/features/settings/presentation/settings_screen.dart,延後：帳號階段

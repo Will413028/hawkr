@@ -24,6 +24,8 @@ enum Phase: Hashable {
 }
 
 struct BrandButtonStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.headline)
@@ -31,7 +33,7 @@ struct BrandButtonStyle: ButtonStyle {
       .padding(.horizontal, 24)
       .frame(minHeight: 50)
       .background(Color.brand, in: .capsule)
-      .opacity(configuration.isPressed ? 0.7 : 1)
+      .opacity(!enabled ? 0.4 : configuration.isPressed ? 0.7 : 1)
   }
 }
 

@@ -38,6 +38,7 @@ struct HomeMock: View {
         ForEach(MockData.blocks) { block in
           BlockRow(block: block)
         }
+        RecommendedStores()
         if partial {
           VStack(spacing: 10) {
             Text("部分內容暫時無法載入")
@@ -91,6 +92,29 @@ private struct BannerCarousel: View {
     }
     .buttonStyle(.plain)
     .containerRelativeFrame(.horizontal)
+  }
+}
+
+private struct RecommendedStores: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("推薦店家").font(.title2.bold())
+        .padding(.horizontal, 16)
+      ScrollView(.horizontal) {
+        HStack(alignment: .top, spacing: 12) {
+          ForEach(["日常織物", "慢慢廚房", "山行裝備", "好好住"], id: \.self) { name in
+            NavigationLink(value: Route.store(.loaded)) {
+              StoreLabel(name: name)
+                .padding(14)
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
+      .contentMargins(.horizontal, 16, for: .scrollContent)
+      .scrollIndicators(.hidden)
+    }
   }
 }
 

@@ -38,7 +38,10 @@ struct ProductMock: View {
   private var detail: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 28) {
-        gallery
+        VStack(spacing: 10) {
+          gallery
+          thumbnails
+        }
         VStack(alignment: .leading, spacing: 28) {
           summary
           if state != .singleSKU && state != .discontinued {
@@ -86,6 +89,32 @@ struct ProductMock: View {
         .padding(12)
         .accessibilityHidden(true)
     }
+  }
+
+  private var thumbnails: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 8) {
+        ForEach(0..<4, id: \.self) { index in
+          Button {
+            withAnimation { page = index }
+          } label: {
+            MockImage(symbol: product.symbol, hue: product.hue + Double(index) * 0.06, ratio: 1)
+              .frame(width: 56)
+              .clipShape(.rect(cornerRadius: 10))
+              .overlay {
+                if (page ?? 0) == index {
+                  RoundedRectangle(cornerRadius: 10).stroke(Color.brand, lineWidth: 2)
+                }
+              }
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel("看第 \(index + 1) 張圖片")
+        }
+      }
+      .padding(.vertical, 1)
+    }
+    .contentMargins(.horizontal, 16, for: .scrollContent)
+    .scrollIndicators(.hidden)
   }
 
   private var summary: some View {
@@ -208,58 +237,39 @@ struct ProductMock: View {
   }
 
   private var store: some View {
-    HStack(spacing: 12) {
-      MockImage(symbol: "storefront", hue: 0.08, ratio: 1)
-        .frame(width: 52)
-        .clipShape(.circle)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(product.store).font(.headline)
-        Text("店家評分 4.7（892 則）")
-          .font(.subheadline)
+    NavigationLink(value: Route.store(.loaded)) {
+      HStack {
+        StoreLabel(name: product.store)
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.right")
+          .font(.subheadline.bold())
           .foregroundStyle(Color.secondaryText)
+          .accessibilityHidden(true)
       }
-      Spacer(minLength: 0)
+      .padding(16)
+      .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
     }
-    .padding(16)
-    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
-    .accessibilityElement(children: .combine)
+    .buttonStyle(.plain)
   }
 
   private var reviews: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: 18) {
       Text("商品評價").font(.title2.bold())
       if state == .noReviews {
         Text("還沒有評價").foregroundStyle(Color.secondaryText)
       } else {
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 24) { stats }
-          VStack(alignment: .leading, spacing: 14) { stats }
+        RatingSummary()
+        ForEach(MockReview.all.prefix(3)) { review in
+          ReviewRow(review: review)
+          Divider()
         }
-      }
-    }
-  }
-
-  @ViewBuilder
-  private var stats: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text("4.8").font(.largeTitle.bold())
-      Text("126 則評價")
-        .font(.subheadline)
-        .foregroundStyle(Color.secondaryText)
-        .fixedSize()
-    }
-    VStack(spacing: 6) {
-      ForEach([(5, 104), (4, 16), (3, 4), (2, 1), (1, 1)], id: \.0) { star, count in
-        HStack(spacing: 8) {
-          Text("\(star) 星").fixedSize()
-          ProgressView(value: Double(count), total: 126).tint(Color.brand)
-            .frame(minWidth: 60)
-          Text("\(count)").monospacedDigit().frame(minWidth: 28, alignment: .trailing)
+        NavigationLink(value: Route.reviews(.loaded)) {
+          Text("查看全部 126 則評價")
+            .font(.headline)
+            .foregroundStyle(Color.brand)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .overlay { Capsule().stroke(Color.brand) }
         }
-        .font(.caption)
-        .foregroundStyle(Color.secondaryText)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(star) 星，\(count) 則")
       }
     }
   }

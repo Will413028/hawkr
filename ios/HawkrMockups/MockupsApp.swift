@@ -3,6 +3,9 @@ import SwiftUI
 enum Route: Hashable {
   case list(ListSource, Phase)
   case filter(ListSource)
+  case applied(ListSource)
+  case store(StoreState)
+  case reviews(ReviewsState)
   case product(ProductState)
 }
 
@@ -47,6 +50,14 @@ struct Scenario: Identifiable {
     Scenario(id: id, group: "商品頁", title: title, path: [.product(state)])
   }
 
+  private static func store(_ id: String, _ title: String, _ state: StoreState) -> Scenario {
+    Scenario(id: id, group: "店家頁", title: title, path: [.store(state)])
+  }
+
+  private static func reviews(_ id: String, _ title: String, _ state: ReviewsState) -> Scenario {
+    Scenario(id: id, group: "評價列表", title: title, path: [.reviews(state)])
+  }
+
   private static func login(_ id: String, _ title: String, _ state: LoginState) -> Scenario {
     Scenario(id: id, group: "登入", title: title, tab: .account, login: state)
   }
@@ -68,6 +79,7 @@ struct Scenario: Identifiable {
     list("list", "內容", .list(clothing, .loaded)),
     list("list-collection", "首頁區塊的查看全部", .list(.collection("編輯推薦"), .loaded)),
     list("list-filter", "篩選", .filter(clothing)),
+    list("list-applied", "已套用條件", .applied(clothing)),
     list("list-loading", "載入中", .list(clothing, .loading)),
     list("list-empty", "沒有符合條件的商品", .list(clothing, .empty)),
     list("list-failed", "錯誤", .list(clothing, .failed)),
@@ -86,6 +98,16 @@ struct Scenario: Identifiable {
     product("product-loading", "載入中", .loading),
     product("product-not-found", "找不到商品", .notFound),
     product("product-failed", "錯誤", .failed),
+    store("store", "內容", .loaded),
+    store("store-loading", "載入中", .loading),
+    store("store-empty", "沒有商品", .empty),
+    store("store-not-found", "找不到店家", .notFound),
+    store("store-failed", "錯誤", .failed),
+    reviews("reviews", "內容", .loaded),
+    reviews("reviews-loading", "載入中", .loading),
+    reviews("reviews-empty", "沒有符合條件的評價", .empty),
+    reviews("reviews-failed", "錯誤", .failed),
+    reviews("reviews-report", "檢舉", .reporting),
     login("login", "選擇方式", .idle),
     login("login-progress", "登入中", .inProgress),
     login("login-failed", "失敗", .failed),
@@ -145,6 +167,12 @@ extension View {
       switch route {
       case .list(let source, let phase): ProductListMock(source: source, phase: phase)
       case .filter(let source): ProductListMock(source: source, phase: .loaded, filtering: true)
+      case .applied(let source):
+        ProductListMock(
+          source: source, phase: .loaded,
+          filters: Filters(categories: ["上衣", "外套"], maximum: "1000", onSale: true))
+      case .store(let state): StoreMock(state: state)
+      case .reviews(let state): ReviewsMock(state: state)
       case .product(let state): ProductMock(state: state)
       }
     }

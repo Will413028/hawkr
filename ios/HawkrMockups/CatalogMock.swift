@@ -58,19 +58,75 @@ struct CategoriesMock: View {
   }
 }
 
+struct Filters: Equatable {
+  var categories: Set<String> = []
+  var minimum = ""
+  var maximum = ""
+  var onSale = false
+
+  var isActive: Bool { self != Filters() }
+}
+
+struct AppliedFilters: View {
+  @Binding var filters: Filters
+
+  var body: some View {
+    if filters.isActive {
+      ScrollView(.horizontal) {
+        HStack(spacing: 8) {
+          ForEach(filters.categories.sorted(), id: \.self) { name in
+            tag(name) { filters.categories.remove(name) }
+          }
+          if !filters.minimum.isEmpty {
+            tag("NT$\(filters.minimum) 以上") { filters.minimum = "" }
+          }
+          if !filters.maximum.isEmpty {
+            tag("NT$\(filters.maximum) 以下") { filters.maximum = "" }
+          }
+          if filters.onSale {
+            tag("特價") { filters.onSale = false }
+          }
+          Button("清除全部") { filters = Filters() }
+            .font(.subheadline)
+            .frame(minHeight: 44)
+        }
+      }
+      .contentMargins(.horizontal, 16, for: .scrollContent)
+      .scrollIndicators(.hidden)
+    }
+  }
+
+  private func tag(_ title: String, remove: @escaping () -> Void) -> some View {
+    Button(action: remove) {
+      HStack(spacing: 6) {
+        Text(title)
+        Image(systemName: "xmark").font(.caption2.bold())
+      }
+      .font(.subheadline)
+      .foregroundStyle(Color.primary)
+      .padding(.horizontal, 12)
+      .frame(minHeight: 36)
+      .background(Color.brandSoft, in: .capsule)
+      .frame(minHeight: 44)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("移除條件：\(title)")
+  }
+}
+
 struct ProductListMock: View {
   let source: ListSource
   let phase: Phase
-  @State private var child: String?
   @State private var sort = "最新上架"
   @State private var filtering: Bool
-  @State private var filtered: Bool
+  @State private var filters: Filters
 
-  init(source: ListSource, phase: Phase, filtering: Bool = false) {
+  init(source: ListSource, phase: Phase, filtering: Bool = false, filters: Filters = Filters()) {
     self.source = source
     self.phase = phase
     _filtering = State(initialValue: filtering)
-    _filtered = State(initialValue: phase == .empty)
+    _filters = State(
+      initialValue: phase == .empty ? Filters(maximum: "50", onSale: true) : filters)
   }
 
   var body: some View {
@@ -81,31 +137,17 @@ struct ProductListMock: View {
         if source.canRefine {
           RefineToolbar(
             sorts: ["最新上架", "銷量最高", "價格低到高", "價格高到低", "評分最高"], sort: $sort,
-            filtering: $filtering, filtered: filtered)
+            filtering: $filtering, filtered: filters.isActive)
         }
       }
       .sheet(isPresented: $filtering) {
-        FilterSheet(filtered: $filtered)
+        FilterSheet(filters: $filters, options: source.children)
       }
       .safeAreaInset(edge: .top, spacing: 0) {
-        if !source.children.isEmpty {
-          childChips
+        if source.canRefine {
+          AppliedFilters(filters: $filters)
         }
       }
-  }
-
-  private var childChips: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: 8) {
-        Chip(title: "全部", selected: child == nil) { child = nil }
-        ForEach(source.children, id: \.self) { name in
-          Chip(title: name, selected: child == name) { child = name }
-        }
-      }
-    }
-    .contentMargins(.horizontal, 16, for: .scrollContent)
-    .scrollIndicators(.hidden)
-    .padding(.vertical, 8)
   }
 
   @ViewBuilder
@@ -114,8 +156,8 @@ struct ProductListMock: View {
     case .loaded: grid
     case .loading: grid.redacted(reason: .placeholder).disabled(true)
     case .empty:
-      if filtered {
-        NoMatchView { filtered = false }
+      if filters.isActive {
+        NoMatchView { filters = Filters() }
       } else {
         ContentUnavailableView("這裡還沒有商品", systemImage: "bag")
       }
@@ -125,12 +167,17 @@ struct ProductListMock: View {
 
   private var grid: some View {
     ScrollView {
-      ProductGrid(products: MockData.products)
-        .padding(16)
-      Text("已顯示全部商品")
-        .font(.footnote)
-        .foregroundStyle(Color.secondaryText)
-        .padding(.bottom, 24)
+      VStack(alignment: .leading, spacing: 14) {
+        Text(filters.isActive ? "42 件商品" : "386 件商品")
+          .font(.subheadline)
+          .foregroundStyle(Color.secondaryText)
+        ProductGrid(products: MockData.products)
+        Text("已顯示全部商品")
+          .font(.footnote)
+          .foregroundStyle(Color.secondaryText)
+          .frame(maxWidth: .infinity)
+      }
+      .padding(16)
     }
   }
 }
@@ -142,9 +189,9 @@ struct NoMatchView: View {
     ContentUnavailableView {
       Label("沒有符合條件的商品", systemImage: "line.3.horizontal.decrease")
     } description: {
-      Text("放寬價格或換個分類再試一次。")
+      Text("移除上方的條件再試一次。")
     } actions: {
-      Button("清除篩選", action: clear)
+      Button("清除全部條件", action: clear)
         .buttonStyle(BrandButtonStyle())
     }
   }
@@ -179,57 +226,50 @@ struct RefineToolbar: ToolbarContent {
 
 struct FilterSheet: View {
   @Environment(\.dismiss) private var dismiss
-  @Binding var filtered: Bool
-  var showsCategories = false
-  @State private var minimum = ""
-  @State private var maximum = ""
-  @State private var onSale = false
-  @State private var category = "全部"
+  @Binding var filters: Filters
+  let options: [String]
+  @State private var draft: Filters
+
+  init(filters: Binding<Filters>, options: [String]) {
+    _filters = filters
+    self.options = options
+    _draft = State(initialValue: filters.wrappedValue)
+  }
 
   private var invalid: Bool {
-    guard let low = Int(minimum), let high = Int(maximum) else { return false }
+    guard let low = Int(draft.minimum), let high = Int(draft.maximum) else { return false }
     return high < low
   }
 
   var body: some View {
     NavigationStack {
       Form {
-        if showsCategories {
-          Section {
-            Picker("分類", selection: $category) {
-              Text("全部").tag("全部")
-              ForEach(MockData.categories) { Text($0.name).tag($0.name) }
+        Section {
+          Toggle(isOn: $draft.onSale) {
+            HStack {
+              Text("只看特價")
+              Text("23").foregroundStyle(Color.secondaryText)
             }
           }
+          .tint(Color.brand)
         }
         Section {
-          LabeledContent("最低價") {
-            TextField("不限", text: $minimum)
-              .keyboardType(.numberPad)
-              .multilineTextAlignment(.trailing)
-          }
-          LabeledContent("最高價") {
-            TextField("不限", text: $maximum)
-              .keyboardType(.numberPad)
-              .multilineTextAlignment(.trailing)
-          }
+          price("最低價", text: $draft.minimum)
+          price("最高價", text: $draft.maximum)
         } header: {
           Text("價格（NT$）")
         } footer: {
           if invalid {
             Text("最高價不可低於最低價").foregroundStyle(.red)
+          } else {
+            Text("這些商品的價格從 190 到 3,980")
           }
         }
-        Section {
-          Toggle("只看特價", isOn: $onSale)
-            .tint(Color.brand)
-        }
-        Section {
-          Button("清除篩選") {
-            minimum = ""
-            maximum = ""
-            onSale = false
-            category = "全部"
+        if !options.isEmpty {
+          Section("分類") {
+            ForEach(Array(options.enumerated()), id: \.element) { index, name in
+              option(name, count: 96 - index * 9)
+            }
           }
         }
       }
@@ -239,17 +279,55 @@ struct FilterSheet: View {
         ToolbarItem(placement: .cancellationAction) {
           Button("取消", systemImage: "xmark") { dismiss() }
         }
-        ToolbarItem(placement: .confirmationAction) {
-          Button {
-            filtered = onSale || !minimum.isEmpty || !maximum.isEmpty || category != "全部"
-            dismiss()
-          } label: {
-            Label("套用", systemImage: "checkmark").foregroundStyle(Color.onBrand)
-          }
-          .disabled(invalid)
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("清除") { draft = Filters() }
+            .disabled(!draft.isActive)
+        }
+      }
+      .safeAreaInset(edge: .bottom) {
+        Button {
+          filters = draft
+          dismiss()
+        } label: {
+          Text("套用").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(BrandButtonStyle())
+        .disabled(invalid)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+      }
+    }
+    .presentationDetents([.large])
+  }
+
+  private func price(_ title: String, text: Binding<String>) -> some View {
+    LabeledContent(title) {
+      TextField("不限", text: text)
+        .keyboardType(.numberPad)
+        .multilineTextAlignment(.trailing)
+    }
+  }
+
+  private func option(_ name: String, count: Int) -> some View {
+    let selected = draft.categories.contains(name)
+    return Button {
+      if selected {
+        draft.categories.remove(name)
+      } else {
+        draft.categories.insert(name)
+      }
+    } label: {
+      HStack {
+        Text(name).foregroundStyle(Color.primary)
+        Text("\(count)").foregroundStyle(Color.secondaryText)
+        Spacer()
+        if selected {
+          Image(systemName: "checkmark").foregroundStyle(Color.brand)
         }
       }
     }
-    .presentationDetents([.medium, .large])
+    .accessibilityLabel("\(name)，\(count) 件")
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

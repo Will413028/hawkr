@@ -6,16 +6,19 @@
 
 | 畫面 | RPC | 登入 |
 |---|---|---|
-| 首頁 | `DiscoveryPublicService.ListHomeBlocks`、`ContentPublicService.ListLiveBanners` | 否 |
+| 首頁 | `DiscoveryPublicService.ListHomeBlocks`、`SuggestRecommendedSellers`、`ContentPublicService.ListLiveBanners` | 否 |
 | 分類與列表 | `CatalogPublicService.ListCategories`、`ListProducts` | 否 |
-| 搜尋 | `CatalogPublicService.SuggestProductNames`、`SearchProducts` | 否 |
-| 商品頁 | `CatalogPublicService.GetProduct`、`ReviewPublicService.GetProductReviewStats`、`SellerPublicService.RecordProductView` | 否 |
+| 搜尋 | `CatalogPublicService.SuggestProductNames`、`SuggestTrendingHashtags`、`SearchProducts` | 否 |
+| 店家頁 | `SellerPublicService.GetStore`、`CatalogPublicService.ListProducts`、`SearchProducts`（`store_ids`） | 否 |
+| 評價列表 | `ReviewPublicService.ListProductReviews`、`GetProductReviewStats` | 否 |
+| 檢舉評價 | `SubmitReport`（`api/hawkr/moderation/v1alpha1/`） | Bearer |
+| 商品頁 | `CatalogPublicService.GetProduct`、`ReviewPublicService.GetProductReviewStats`、`ListProductReviews`、`SellerPublicService.RecordProductView` | 否 |
 | 商品頁（已登入） | `BuyerAppService.RecordVisit` | Bearer |
 | 登入 | `IdentityPublicService.IssueAppLoginNonce`、`ExchangeIdToken` | 否 |
 | 我的 | `IdentityAppService.GetSession`、`SignOut`、`BuyerAppService.GetProfile` | Bearer |
 | 只供步驟 6 驗收 | `IdentityAppService.ListSessions` | Bearer |
 
-`ListHomeBlocks` 只有商品合輯區塊帶資料；推薦店家與貼文只回種類、標題與介紹（`backend/docs/modules/discovery.md`）。若 D7 選 B，另需 `DiscoveryPublicService.SuggestRecommendedSellers` 與社群的 `ListPosts` 或 `SuggestTrendingPosts`。
+`ListHomeBlocks` 只有商品合輯區塊帶資料；推薦店家與貼文只回種類、標題與介紹（`backend/docs/modules/discovery.md`）。推薦店家的內容另以 `SuggestRecommendedSellers` 取得（D11）；貼文略過（D7）。
 
 ## 登入設定
 
