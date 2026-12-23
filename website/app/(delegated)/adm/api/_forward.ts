@@ -2,6 +2,7 @@ import type { DescService } from "@bufbuild/protobuf";
 import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { OrderingAppService } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
@@ -55,6 +56,7 @@ const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map<
 	[SellerAppService.typeName, SellerAppService],
 	[SocialAppService.typeName, SocialAppService],
 	[MediaAppService.typeName, MediaAppService],
+	[OrderingAppService.typeName, OrderingAppService],
 	[DelegationAdminService.typeName, DelegationAdminService],
 ]);
 
@@ -81,6 +83,16 @@ const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
 	[
 		MediaAppService.typeName,
 		new Set(["BeginUpload", "CompleteUpload", "GetUpload"]),
+	],
+	[
+		OrderingAppService.typeName,
+		new Set([
+			"GetSellerOrder",
+			"GetSellerOrderStatusCounts",
+			"ListSellerOrders",
+			"RevealRecipientContact",
+			"ShipOrder",
+		]),
 	],
 	[
 		DelegationAdminService.typeName,

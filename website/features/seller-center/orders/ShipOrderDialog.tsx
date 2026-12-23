@@ -53,18 +53,27 @@ export default function ShipOrderDialog({
 	const [fields, setFields] = React.useState<Record<string, string>>({});
 	const [message, setMessage] = React.useState("");
 	const other = carrier === Carrier.OTHER;
+	const attempt = React.useRef({ content: "", requestId: "" });
 
 	const submit = async (event: React.FormEvent) => {
 		event.preventDefault();
 		if (ship.isPending) return;
 		setFields({});
 		setMessage("");
+		const input = {
+			orderNo,
+			carrier,
+			carrierName: other ? carrierName : "",
+			trackingNo,
+		};
+		const content = JSON.stringify(input);
+		if (attempt.current.content !== content) {
+			attempt.current = { content, requestId: crypto.randomUUID() };
+		}
 		try {
 			await ship.mutateAsync({
-				orderNo,
-				carrier,
-				carrierName: other ? carrierName : "",
-				trackingNo,
+				...input,
+				requestId: attempt.current.requestId,
 			});
 		} catch (err) {
 			const failure = submitError(err, defaults);

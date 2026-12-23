@@ -583,6 +583,9 @@ describe("ship dialog", () => {
 		expect(calls.find((c) => c.method === "ShipOrder")?.body).toEqual({
 			orderNo: "O7K1",
 			trackingNo: "TN123",
+			requestId: expect.stringMatching(
+				/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+			),
 		});
 	});
 
@@ -629,5 +632,12 @@ describe("ship dialog", () => {
 		const sent = calls.filter((c) => c.method === "ShipOrder");
 		expect(sent[0].body).toEqual(sent[1].body);
 		expect(dialog.getByText("追蹤號碼格式不正確")).toBeTruthy();
+		fireEvent.change(input, { target: { value: "TN456" } });
+		fireEvent.click(dialog.getByRole("button", { name: "確認出貨" }));
+		await waitFor(() => expect(attempts).toBe(3));
+		const ids = calls
+			.filter((c) => c.method === "ShipOrder")
+			.map((c) => (c.body as { requestId: string }).requestId);
+		expect(ids[2]).not.toBe(ids[1]);
 	});
 });

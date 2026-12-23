@@ -228,6 +228,7 @@
       "AUDIT_ACTION_MEDIA_UPLOAD": "上傳檔案（被拒絕）",
       "AUDIT_ACTION_ORDER_PII_REVEAL": "查看訂單完整收件資訊",
       "AUDIT_ACTION_ORDER_READ": "查看訂單",
+      "AUDIT_ACTION_ORDER_SHIP": "出貨訂單",
       "AUDIT_ACTION_POST_CREATE": "建立貼文",
       "AUDIT_ACTION_POST_DELETE": "刪除貼文",
       "AUDIT_ACTION_POST_PUBLISH": "發布貼文",
@@ -273,6 +274,7 @@
     },
     "Capability": {
       "CAPABILITY_MEDIA_UPLOAD": "上傳檔案",
+      "CAPABILITY_ORDERS_FULFILL": "出貨",
       "CAPABILITY_ORDERS_READ": "查看訂單（唯讀）",
       "CAPABILITY_POSTS_DELETE": "刪除貼文",
       "CAPABILITY_POSTS_PUBLISH": "發布與下架貼文",

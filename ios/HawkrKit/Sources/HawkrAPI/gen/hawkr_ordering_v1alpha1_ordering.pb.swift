@@ -763,6 +763,8 @@ public nonisolated struct Hawkr_Ordering_V1alpha1_ShipOrderRequest: Sendable {
 
   public var trackingNo: String = String()
 
+  public var requestID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2481,7 +2483,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_CheckoutCreatedOrder: SwiftProtobu
 
 nonisolated extension Hawkr_Ordering_V1alpha1_ShipOrderRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ShipOrderRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}carrier\0\u{3}carrier_name\0\u{3}tracking_no\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0\u{1}carrier\0\u{3}carrier_name\0\u{3}tracking_no\0\u{3}request_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2493,6 +2495,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ShipOrderRequest: SwiftProtobuf.Me
       case 2: try { try decoder.decodeSingularEnumField(value: &self.carrier) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.carrierName) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.trackingNo) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
       default: break
       }
     }
@@ -2511,6 +2514,9 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ShipOrderRequest: SwiftProtobuf.Me
     if !self.trackingNo.isEmpty {
       try visitor.visitSingularStringField(value: self.trackingNo, fieldNumber: 4)
     }
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2519,6 +2525,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_ShipOrderRequest: SwiftProtobuf.Me
     if lhs.carrier != rhs.carrier {return false}
     if lhs.carrierName != rhs.carrierName {return false}
     if lhs.trackingNo != rhs.trackingNo {return false}
+    if lhs.requestID != rhs.requestID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

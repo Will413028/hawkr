@@ -57,6 +57,7 @@ const (
 	DelegationAuthorizationsUpdate         Permission = "delegation.authorizations.update"
 	DelegationAuthorizationsRevoke         Permission = "delegation.authorizations.revoke"
 	DelegationAuthorizationHistoryList     Permission = "delegation.authorization_history.list"
+	DelegationOrdersFulfill                Permission = "delegation.orders.fulfill"
 	IdentityAccountsList                   Permission = "identity.accounts.list"
 	IdentityAccountsGet                    Permission = "identity.accounts.get"
 	IdentityAccountsDelete                 Permission = "identity.accounts.delete"
@@ -174,7 +175,7 @@ func Catalog() []Permission {
 		ContentAppVersionGatesList, ContentAppVersionGatesCreate, ContentAppVersionGatesUpdate,
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
 		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
-		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList,
+		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList, DelegationOrdersFulfill,
 		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete, IdentityAccountEmailsReveal,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,

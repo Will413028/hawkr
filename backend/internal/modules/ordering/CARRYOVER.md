@@ -33,6 +33,7 @@
 | 訂單列表的 offset 分頁與依狀態回傳的顯示字串 | 畫面要跳頁與總筆數 | 不成立：client 尚未改接，API 規範以 keyset 分頁、顯示文字在 client | AIP-158 keyset；狀態回 enum | 改：`placed_at, id` keyset，不回狀態文字 |
 | 代行專用的訂單列表、詳情、收件人聯絡三支 REST 與專用 DTO（遮罩手機、城市與區） | 代行者看到的資料形狀與店主不同 | 成立：代行者仍不得直接看到電話與詳細地址 | 同一支 API 換主體、以欄位遮蔽表達（ADR `2026-12-10-delegated-access-same-resource-service`） | 改：與店主共用 `OrderingAppService`，遮罩在欄位上，揭露是另一支留稽核的方法 |
 | 代行訂單 keyword 不比對電話與地址 | 搜尋命中與否會揭露沒有顯示的個資 | 成立 | 搜尋範圍不超過呼叫者看得到的欄位 | 沿用，店主也套同一範圍 |
+| 出貨不可代行、`ShipOrder` 沒有 `request_id` | 管理員不能代替店主出貨；重送靠訂單狀態擋 | 不成立（ADR `2026-12-22-delegation-own-admin-identity-and-order-actions` D4） | 店主與代行同一支方法、寫入經共用冪等層（ADR `2026-12-10-delegated-access-same-resource-service`、`2026-12-11-single-store-scoped-idempotency-layer`） | 改：代行要 `ORDERS_FULFILL`，兩種呼叫者都帶 `request_id`；`OrderShipped` 帶代行者供 delegation 同 transaction 寫稽核 |
 
 ## 與舊服務的差異
 

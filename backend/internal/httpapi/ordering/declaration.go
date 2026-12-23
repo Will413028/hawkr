@@ -12,8 +12,7 @@ func orderMethod(action moddelegation.AuditAction) moddelegation.DelegatedMethod
 }
 
 const (
-	reasonBuyer       = "buyer method: a delegated operator acts for a store, never for a buyer"
-	reasonFulfillment = "delegation capabilities refuse fulfillment"
+	reasonBuyer = "buyer method: a delegated operator acts for a store, never for a buyer"
 )
 
 var DelegatedDeclaration = httpdelegation.Declaration{
@@ -23,6 +22,7 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceGetSellerOrderProcedure:             orderMethod(moddelegation.AuditOrderRead),
 		orderingv1alpha1connect.OrderingAppServiceGetSellerOrderStatusCountsProcedure: orderMethod(moddelegation.AuditOrderRead),
 		orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure:     orderMethod(moddelegation.AuditOrderPIIReveal),
+		orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:                  {Capability: moddelegation.CapabilityOrdersFulfill, Action: moddelegation.AuditOrderShip, Resource: moddelegation.ResourceOrder},
 	},
 	NotDelegable: map[string]string{
 		orderingv1alpha1connect.OrderingAppServicePreviewCheckoutProcedure:      reasonBuyer,
@@ -31,6 +31,5 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure:           reasonBuyer,
 		orderingv1alpha1connect.OrderingAppServiceGetOrderProcedure:             reasonBuyer,
 		orderingv1alpha1connect.OrderingAppServiceGetOrderStatusCountsProcedure: reasonBuyer,
-		orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:            reasonFulfillment,
 	},
 }

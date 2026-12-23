@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
@@ -18,6 +19,8 @@ type Deps struct {
 	Events   *events.Bus
 	Identity *identity.Module
 	NewID    func() uuid.UUID
+
+	RoleAllows func(ctx context.Context, adminID int64, perm adminperm.Permission) (bool, error)
 
 	StoreState func(ctx context.Context, storeID int64) (model.StoreState, error)
 

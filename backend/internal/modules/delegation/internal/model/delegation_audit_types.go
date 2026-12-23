@@ -28,6 +28,7 @@ const (
 	AuditPostScheduleCancel    AuditAction = "POST_SCHEDULE_CANCEL"
 	AuditPostDelete            AuditAction = "POST_DELETE"
 	AuditOrderPIIReveal        AuditAction = "ORDER_PII_REVEAL"
+	AuditOrderShip             AuditAction = "ORDER_SHIP"
 	AuditStorefrontRead        AuditAction = "STOREFRONT_READ"
 	AuditProductRead           AuditAction = "PRODUCT_READ"
 	AuditPostRead              AuditAction = "POST_READ"
@@ -68,6 +69,7 @@ var auditActions = map[AuditAction]auditActionRule{
 	AuditPostScheduleCancel:    {"取消貼文排程", RiskMedium},
 	AuditPostDelete:            {"刪除貼文", RiskHigh},
 	AuditOrderPIIReveal:        {"查看訂單完整收件資訊", RiskHigh},
+	AuditOrderShip:             {"出貨訂單", RiskHigh},
 	AuditStorefrontRead:        {"查看店面內容", RiskLow},
 	AuditProductRead:           {"查看商品", RiskLow},
 	AuditPostRead:              {"查看貼文", RiskLow},

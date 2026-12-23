@@ -16,7 +16,6 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -33,9 +32,7 @@ type Reads interface {
 	SellerOrderStatusCounts(ctx context.Context, storeID int64) (modordering.SellerOrderStatusCounts, error)
 }
 
-type Delegated interface {
-	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error
-}
+type Delegated = httpdelegation.Runner
 
 type cursor struct {
 	PlacedAt int64     `json:"t"`

@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
 type fakeReads struct {
@@ -124,6 +125,11 @@ type fakeDelegated struct {
 	auditErr error
 	calls    []moddelegation.DelegatedCaller
 	ids      []string
+
+	deny     error
+	writes   []moddelegation.DelegatedWrite
+	failures []error
+	replays  []moddelegation.DelegatedWrite
 }
 
 func (f *fakeDelegated) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, seller.Store) error) error {
@@ -132,6 +138,25 @@ func (f *fakeDelegated) DelegatedRead(ctx context.Context, c moddelegation.Deleg
 		return err
 	}
 	return f.auditErr
+}
+
+func (f *fakeDelegated) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error {
+	return f.deny
+}
+
+func (f *fakeDelegated) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, seller.Store, *delegatedactor.Actor) error) (moddelegation.DelegatedWriteResult, error) {
+	f.calls, f.writes = append(f.calls, c), append(f.writes, w)
+	st := seller.Store{StoreID: 900}
+	return moddelegation.DelegatedWriteResult{Store: st}, do(ctx, st, &delegatedactor.Actor{StoreID: st.StoreID, RequestID: w.RequestID.String()})
+}
+
+func (f *fakeDelegated) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {
+	f.failures = append(f.failures, cause)
+}
+
+func (f *fakeDelegated) RecordDelegatedReplay(_ context.Context, _ moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) error {
+	f.replays = append(f.replays, w)
+	return nil
 }
 
 type fakeSessions struct{}
@@ -181,7 +206,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: 700, Name: &shop}}}
-	f.app, err = NewApp(f.m, fakeBuyers{5: 50}, cards, f.acting, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now)
+	f.app, err = NewApp(f.m, fakeBuyers{5: 50}, cards, f.acting, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

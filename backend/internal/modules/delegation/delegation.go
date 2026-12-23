@@ -117,7 +117,7 @@ func New(d Deps) *Module {
 	}
 	storeState := storeStateOf(d.Seller)
 	s := session.New(session.Deps{
-		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, StoreState: storeState,
+		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, RoleAllows: d.Identity.AdminAllowsNow, StoreState: storeState,
 		CancelSchedules: func(ctx context.Context, sessionIDs []uuid.UUID) error {
 			refs := make([]string, len(sessionIDs))
 			for i, id := range sessionIDs {
@@ -226,6 +226,7 @@ const (
 	CapabilityPostsPublish    = model.CapabilityPostsPublish
 	CapabilityPostsDelete     = model.CapabilityPostsDelete
 	CapabilityOrdersRead      = model.CapabilityOrdersRead
+	CapabilityOrdersFulfill   = model.CapabilityOrdersFulfill
 )
 
 const (
@@ -283,6 +284,7 @@ const (
 	AuditPostScheduleCancel    = model.AuditPostScheduleCancel
 	AuditPostDelete            = model.AuditPostDelete
 	AuditOrderPIIReveal        = model.AuditOrderPIIReveal
+	AuditOrderShip             = model.AuditOrderShip
 	AuditStorefrontRead        = model.AuditStorefrontRead
 	AuditProductRead           = model.AuditProductRead
 	AuditPostRead              = model.AuditPostRead
@@ -511,7 +513,7 @@ func NewScheduleAuthorizer(d Deps) social.ScheduleAuthorizer {
 		panic("delegation: missing dependency Seller")
 	}
 	return scheduleAuthorizer{session: session.New(session.Deps{
-		DB: d.DB, Identity: d.Identity, StoreState: storeStateOf(d.Seller), Now: d.Now, Logger: d.Logger,
+		DB: d.DB, Identity: d.Identity, RoleAllows: d.Identity.AdminAllowsNow, StoreState: storeStateOf(d.Seller), Now: d.Now, Logger: d.Logger,
 	})}
 }
 

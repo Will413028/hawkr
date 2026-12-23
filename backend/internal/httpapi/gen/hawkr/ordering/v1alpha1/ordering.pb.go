@@ -1254,6 +1254,7 @@ type ShipOrderRequest struct {
 	Carrier       Carrier                `protobuf:"varint,2,opt,name=carrier,proto3,enum=hawkr.ordering.v1alpha1.Carrier" json:"carrier,omitempty"`
 	CarrierName   string                 `protobuf:"bytes,3,opt,name=carrier_name,json=carrierName,proto3" json:"carrier_name,omitempty"`
 	TrackingNo    string                 `protobuf:"bytes,4,opt,name=tracking_no,json=trackingNo,proto3" json:"tracking_no,omitempty"`
+	RequestId     string                 `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1312,6 +1313,13 @@ func (x *ShipOrderRequest) GetCarrierName() string {
 func (x *ShipOrderRequest) GetTrackingNo() string {
 	if x != nil {
 		return x.TrackingNo
+	}
+	return ""
+}
+
+func (x *ShipOrderRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -3272,7 +3280,7 @@ var File_hawkr_ordering_v1alpha1_ordering_proto protoreflect.FileDescriptor
 
 const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\n" +
-	"&hawkr/ordering/v1alpha1/ordering.proto\x12\x17hawkr.ordering.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a hawkr/common/v1alpha1/unit.proto\"\x99\x01\n" +
+	"&hawkr/ordering/v1alpha1/ordering.proto\x12\x17hawkr.ordering.v1alpha1\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17google/type/money.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a&hawkr/common/v1alpha1/store_card.proto\x1a hawkr/common/v1alpha1/unit.proto\"\x99\x01\n" +
 	"\x11CheckoutItemInput\x12\x1a\n" +
 	"\x06sku_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x05skuId\x12\x1f\n" +
 	"\bquantity\x18\x02 \x01(\x05B\x03\xe0A\x02R\bquantity\x12G\n" +
@@ -3352,14 +3360,16 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\fshipping_fee\x18\x06 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\vshippingFee\x12@\n" +
 	"\x0fdiscount_amount\x18\a \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\x0ediscountAmount\x12>\n" +
 	"\x0epayable_amount\x18\b \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\x12E\n" +
-	"\x0epayment_due_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\fpaymentDueAt\"\xd1\x01\n" +
+	"\x0epayment_due_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\fpaymentDueAt\"\xfd\x01\n" +
 	"\x10ShipOrderRequest\x12$\n" +
 	"\border_no\x18\x01 \x01(\tB\t\xe0A\x02\x92\xb5\x18\x02\x10@R\aorderNo\x12?\n" +
 	"\acarrier\x18\x02 \x01(\x0e2 .hawkr.ordering.v1alpha1.CarrierB\x03\xe0A\x02R\acarrier\x12)\n" +
 	"\fcarrier_name\x18\x03 \x01(\tB\x06\x92\xb5\x18\x02\x102R\vcarrierName\x12+\n" +
 	"\vtracking_no\x18\x04 \x01(\tB\n" +
 	"\xe0A\x02\x92\xb5\x18\x03\x10\x80\x01R\n" +
-	"trackingNo\"\x83\x02\n" +
+	"trackingNo\x12*\n" +
+	"\n" +
+	"request_id\x18\x05 \x01(\tB\v\xe0A\x02\xe2\x8c\xcf\xd7\b\x02\b\x01R\trequestId\"\x83\x02\n" +
 	"\x11ShipOrderResponse\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
 	"\x06status\x18\x02 \x01(\x0e2$.hawkr.ordering.v1alpha1.OrderStatusB\x03\xe0A\x03R\x06status\x12>\n" +

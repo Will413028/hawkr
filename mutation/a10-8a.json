@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "role-check-removed",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "\t\t\tif !allowed {\n\t\t\t\tcontinue\n\t\t\t}\n",
+      "new": "\t\t\t_ = allowed\n",
+      "test": "internal/modules/delegation/internal/session ^TestFulfilmentNeedsBothTheStoreGrantAndTheAdminRole$",
+      "why": "管理員角色沒有出貨權限仍可出貨"
+    },
+    {
+      "id": "store-grant-check-removed",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/internal/session/session.go",
+      "old": "return model.IntersectCapabilities(held, granted), nil",
+      "new": "return model.IntersectCapabilities(held, append(granted, held...)), nil",
+      "test": "internal/modules/delegation/internal/session ^TestFulfilmentNeedsBothTheStoreGrantAndTheAdminRole$",
+      "why": "店家沒有授權出貨仍可出貨"
+    },
+    {
+      "id": "replay-ships-again",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,",
+      "new": "\trequestID = uuid.New()\n\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,",
+      "test": "internal/httpapi/ordering ^TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse$",
+      "why": "代行重送換了冪等鍵，再出貨一次"
+    },
+    {
+      "id": "delegated-shipping-without-actor",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "in.StoreID, in.Actor = st.StoreID, actor",
+      "new": "in.StoreID, in.Actor = st.StoreID, nil",
+      "test": "internal/httpapi/ordering ^TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse$",
+      "why": "代行出貨沒帶代行者，不會寫稽核"
+    },
+    {
+      "id": "shipped-event-not-audited",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/delegated.go",
+      "old": "return m.audit.RecordOperation(ctx, m.writeAuditInput(orderShipWrite, ResourceOrder, a, e.OrderNo, e.OrderNo),\n\t\tmodel.OperationOutcome{ResourceID: e.OrderNo, ResourceName: e.OrderNo})",
+      "new": "_ = orderShipWrite\n\treturn nil",
+      "test": "internal/modules/delegation ^TestOrderShippedLeavesOneAuditRowForADelegateAndNoneForTheOwner$",
+      "why": "代行出貨沒有稽核列"
+    },
+    {
+      "id": "shipped-event-drops-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "old": "\t\t\tActor:           in.Actor,\n",
+      "new": "",
+      "test": "internal/app ^TestDelegatedShipOrderShipsOnceAndLeavesOneAuditRow$",
+      "why": "出貨事件沒帶代行者，代行出貨沒有稽核"
+    }
+  ]
+}

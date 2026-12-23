@@ -30,6 +30,7 @@ type authorityState struct {
 	Store      model.StoreState
 	StoreFound bool
 	Auth       store.DelegationSellerDelegationAuthorization
+	Granted    []model.Capability
 	HasAuth    bool
 	Denial     model.DelegationDenial
 	Label      string
@@ -79,6 +80,11 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 		return s, fmt.Errorf("delegation：讀取代行授權：%w", err)
 	}
 	s.Auth = auth
+	if s.HasAuth {
+		if s.Granted, err = m.roleAllowed(ctx, in.AdminID, model.ToCapabilities(auth.GrantedCapabilities)); err != nil {
+			return s, err
+		}
+	}
 	if !st.Operable {
 		if st.UnavailableText == "" {
 			return s, fmt.Errorf("delegation：店家 %d 不可營運但 seller 沒有給原因", in.StoreID)
@@ -95,7 +101,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 		s.deny(model.DenialAuthorizationNotFound)
 	case !model.IsAuthorizationEffective(auth.RevokedAt, auth.EffectiveFrom, auth.EffectiveUntil, in.Now):
 		s.deny(model.DenialAuthorizationRevoked)
-	case in.Capability != "" && !slices.Contains(auth.GrantedCapabilities, string(in.Capability)):
+	case in.Capability != "" && !slices.Contains(s.Granted, in.Capability):
 		s.deny(model.DenialCapabilityDenied)
 	}
 	return s, nil

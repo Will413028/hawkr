@@ -72,7 +72,7 @@ func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.Deleg
 		res.TargetKnown = true
 	}
 	if st.HasAuth && len(st.Auth.GrantedCapabilities) > 0 {
-		res.Capabilities = model.ToCapabilities(st.Auth.GrantedCapabilities)
+		res.Capabilities = st.Granted
 	}
 	if !st.holds() {
 		res.Denial, res.DeniedLabel = st.Denial, st.Label
@@ -206,7 +206,28 @@ func validateStart(in model.StartDelegationInput) error {
 	return nil
 }
 
-func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
+var capabilityPermissions = map[model.Capability]adminperm.Permission{
+	model.CapabilityOrdersFulfill: adminperm.DelegationOrdersFulfill,
+}
+
+func (m *Module) roleAllowed(ctx context.Context, adminID int64, granted []model.Capability) ([]model.Capability, error) {
+	out := make([]model.Capability, 0, len(granted))
+	for _, c := range granted {
+		if perm, gated := capabilityPermissions[c]; gated {
+			allowed, err := m.d.RoleAllows(ctx, adminID, perm)
+			if err != nil {
+				return nil, fmt.Errorf("delegation：檢查管理員的權限：%w", err)
+			}
+			if !allowed {
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
 	auth, err := q.GetDelegationAuthorizationForStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []model.Capability{}, nil
@@ -217,7 +238,11 @@ func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, st
 	if !model.IsAuthorizationEffective(auth.RevokedAt, auth.EffectiveFrom, auth.EffectiveUntil, now) {
 		return []model.Capability{}, nil
 	}
-	return model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil
+	granted, err := m.roleAllowed(ctx, adminID, model.ToCapabilities(auth.GrantedCapabilities))
+	if err != nil {
+		return nil, err
+	}
+	return model.IntersectCapabilities(held, granted), nil
 }
 
 func (m *Module) TouchDelegation(ctx context.Context, sessionID uuid.UUID) error {

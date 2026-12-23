@@ -116,12 +116,15 @@
   - 刪除：`adm/api/posts/**`、`adm/api/media/upload_sessions/**`、`forwardDelegatedConnect`、`callDelegatedConnect`、`createDelegatedPostRepo`、`mapDelegatedPost`、`delegatedCommands`。
   - 不能動：分段上傳與預覽（原始位元組不經 Connect）。
   - 驗收：共同驗收；`rg -n 'forwardDelegatedConnect|callDelegatedConnect|createDelegatedPostRepo|mapDelegatedPost|delegatedCommands' website --glob '!**/shared-pages-boundary.unit.test.ts'` 為 0；`KNOWN_MODE_READERS`、`KNOWN_IMPORTERS` 清空。
-- [ ] **8. 代行出貨**（後端被擋於步驟 4；畫面被擋於 B8 步驟 8 的店主訂單與出貨畫面）
-  - 後端：能力 `ORDERS_FULFILL`（依賴 `ORDERS_READ`、高風險、不在預設）、稽核動作、CHECK migration、角色權限 `delegation.orders.fulfill`；`ShipOrder` 移到可代行，ordering 的出貨事件帶 `delegatedactor.Actor`。
-  - 角色檢查：`effectiveCapabilities`（開始、每次請求、排程重驗共用）加一張「能力到角色權限」的對照表並取交集；現在只算店家授權與開始時的能力。目前只有全放行的 OWNER 角色，所以「角色缺一」以注入的權限來源做單元測試，等第二個角色出現再補 integration。
-  - 畫面：代行的訂單頁就是店主的訂單頁，只以能力控制；授權頁可授予新能力。
-  - 不能動：訂單狀態規則、出貨期限。
-  - 驗收：共同驗收；單元測試：角色缺權限被拒；integration：店家授權缺能力被拒、成功只有一列稽核、重送不重複出貨；店主出貨不產生代行稽核。mutation：拿掉角色檢查、拿掉店家授權檢查，各要變紅。
+- [ ] **8a. 代行出貨後端**（被擋於：步驟 4）
+  - 修改：能力 `ORDERS_FULFILL`（依賴 `ORDERS_READ`、高風險、不在預設）、稽核動作 `ORDER_SHIP`、CHECK migration、角色權限 `delegation.orders.fulfill`；`ShipOrder` 可代行，店主與代行都必填 `request_id`；ordering 的出貨事件帶 `delegatedactor.Actor`。
+  - 角色檢查：能力到角色權限的對照表，由 `effectiveCapabilities`（每次請求）與 `checkAuthority`（開始、排程重驗）共用。目前只有全放行的 OWNER 角色，所以「角色缺一」以注入的權限來源做單元測試；工作階段開始時的角色過濾沒有專屬測試，第二個角色出現時補 integration。
+  - 不能動：訂單狀態規則、出貨期限、店主畫面。
+  - 驗收：共同驗收；單元測試：角色缺權限被拒；integration：店家授權缺能力被拒、成功只有一列稽核、重送不重複出貨；店主出貨不產生代行稽核。mutation：`mutation/a10-8a.json`，拿掉角色檢查、拿掉店家授權檢查，各要變紅。
+- [ ] **8b. 代行訂單頁**（被擋於：步驟 8a；畫面依 D12）
+  - 修改：`adm/[sessionId]/orders` 與 `orders/[orderNo]` 直接用店主的訂單頁，讀寫都走 `scope.transport`；`orders.fulfill` 從 `OWNER_ONLY_CAPABILITIES` 移到可代行的能力；授權頁可授予 `ORDERS_FULFILL`。揭露的收件資料只放在畫面狀態，不進 query cache、網址與 log。
+  - 不能動：店主的行為與版面。
+  - 驗收：共同驗收；單元測試涵蓋 D12 每一列；e2e：代行從列表、詳情、顯示收件資料到出貨，以及沒有 `orders.fulfill` 的代行。mutation：代行看到未遮罩資料、代行呼叫 `GetMyOrderEarnings`、代行看到匯出、出貨按鈕不看能力、重送換了 `request_id`，各要變紅。
 - [ ] **9. 代行取消與退款**（被擋於：B8 步驟 10、11）
   - 範圍：能力 `ORDERS_REFUND` 同步驟 8 的做法；對象是 B8 新增的賣家取消、同意退貨與退款方法；必填原因；送出前的確認顯示金額。
   - 驗收：同步驟 8；另加 integration：重送不重複退款、超過可退金額被拒（店主方法的規則）。
@@ -144,6 +147,7 @@
 | D9 代行店面頁 | 版面與店主的商店設定頁相同。差異：聯絡人三欄的位置放一行「聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。」；不顯示登入資訊與關閉商店。儲存按鈕、版本衝突的處理、預覽預設手機版都與店主相同；店家能力與代行授權都成立才能編輯，否則整頁唯讀並說明是哪個原因；停權的店家不會走到這頁，代行工作階段在停權時就結束（ADR `docs/adr/2026-12-08-delegation-module-consolidated.md`） | 已決（Will 2026-12-23） |
 | D10 貼文流程 | 店主與代行同一套：立即發布、排程、草稿、改期、取消排程；建立時可直接排程；刪除貼文另行授權、預設不給 | 已決（Will 2026-12-23），ADR `docs/adr/2026-12-23-post-composer-shared-schedule-on-create.md` |
 | D11 發文頁與列表畫面 | 發文頁：「發布方式」單選（立即發布、排程發布、存成草稿），預設立即發布，只有一顆送出按鈕，文字跟著選項變；旁邊是動態預覽；發布與排程要有圖片，草稿不用；代行專用的標籤區塊移除，標籤在內文輸入 `#`。列表：上方篩選全部、已發布、已排程、草稿、已下架並顯示數量；已排程的列有改期（小視窗改時間）、取消排程（變回草稿）；沒有授權的按鈕不顯示 | 已決（Will 2026-12-23） |
+| D12 代行訂單頁 | 與店主同一頁，差異：收件人姓名、電話、地址與買家備註先遮罩，按「顯示收件資料」才看得到，每次留稽核；有 `ORDERS_FULFILL` 才有出貨按鈕，表單相同、不另加確認；不顯示匯出、聯絡買家與預計撥入金額；揭露後才能撥打電話。預計撥入金額日後有需要再加唯讀能力 | 已決（Will 2026-12-23） |
 
 ## 進度
 
@@ -157,6 +161,7 @@
 | 6 店面頁共用 | 完成 | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修；CI（`3188693ff`）10 個 workflow 有 9 個通過，含整合測試、website e2e；mutation 只有一個舊清單的 mutant 編譯不過（步驟 5 移動了它比對的位置），其餘都變紅，清單已修 | 代行上傳圖片到物件儲存：沒有實測 | `3188693ff` |
 | 7a 貼文後端 | 完成 | 本機檢查；`/code-review` 發現 1（測試用了過期的貼文版本），已修；CI：`3a56a31a5` 的 mutation、website e2e 等通過，整合測試一個失敗（測試環境漏接排程的稽核訂閱），`ca44fc60a` 修正後 backend monolith 通過 | iOS 的 build 與測試：該次 CI 被後續 commit 取消 | `3a56a31a5`、`ca44fc60a` |
 | 7b 貼文與媒體畫面共用 | 程式完成，待 CI | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修 | 整合測試、website e2e、mutation、iOS：等 CI | |
-| 8 代行出貨 | 未開始 | | | |
+| 8a 代行出貨後端 | 程式完成，待 CI | 本機檢查；`/code-review` 沒有重要發現 | 整合測試、mutation、website e2e、iOS：等 CI | |
+| 8b 代行訂單頁 | 未開始 | | | |
 | 9 代行取消與退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |

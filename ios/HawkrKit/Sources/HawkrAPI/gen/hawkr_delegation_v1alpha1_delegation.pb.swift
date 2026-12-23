@@ -47,6 +47,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
   case mediaUpload // = 24
   case postDelete // = 25
   case postScheduleCancel // = 26
+  case orderShip // = 27
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -80,6 +81,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     case 24: self = .mediaUpload
     case 25: self = .postDelete
     case 26: self = .postScheduleCancel
+    case 27: self = .orderShip
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -111,6 +113,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     case .mediaUpload: return 24
     case .postDelete: return 25
     case .postScheduleCancel: return 26
+    case .orderShip: return 27
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -142,6 +145,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf.Enu
     .mediaUpload,
     .postDelete,
     .postScheduleCancel,
+    .orderShip,
   ]
 
 }
@@ -161,6 +165,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf.Enum
   case ordersRead // = 10
   case mediaUpload // = 11
   case postsDelete // = 12
+  case ordersFulfill // = 13
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -182,6 +187,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf.Enum
     case 10: self = .ordersRead
     case 11: self = .mediaUpload
     case 12: self = .postsDelete
+    case 13: self = .ordersFulfill
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -201,6 +207,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf.Enum
     case .ordersRead: return 10
     case .mediaUpload: return 11
     case .postsDelete: return 12
+    case .ordersFulfill: return 13
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -220,6 +227,7 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf.Enum
     .ordersRead,
     .mediaUpload,
     .postsDelete,
+    .ordersFulfill,
   ]
 
 }
@@ -445,11 +453,11 @@ public nonisolated enum Hawkr_Delegation_V1alpha1_DelegationStatus: SwiftProtobu
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 nonisolated extension Hawkr_Delegation_V1alpha1_AuditAction: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_ACTION_UNSPECIFIED\0\u{1}AUDIT_ACTION_STOREFRONT_UPDATE\0\u{2}\u{3}AUDIT_ACTION_PRODUCT_CREATE\0\u{1}AUDIT_ACTION_PRODUCT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_PUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_DELETE\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_ADJUST\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_SET\0\u{1}AUDIT_ACTION_PRODUCT_DRAFT\0\u{1}AUDIT_ACTION_POST_CREATE\0\u{1}AUDIT_ACTION_POST_UPDATE\0\u{1}AUDIT_ACTION_POST_PUBLISH\0\u{1}AUDIT_ACTION_POST_UNPUBLISH\0\u{1}AUDIT_ACTION_POST_SCHEDULE\0\u{1}AUDIT_ACTION_ORDER_PII_REVEAL\0\u{1}AUDIT_ACTION_STOREFRONT_READ\0\u{1}AUDIT_ACTION_PRODUCT_READ\0\u{1}AUDIT_ACTION_POST_READ\0\u{1}AUDIT_ACTION_ORDER_READ\0\u{1}AUDIT_ACTION_AUDIT_CORRECTION\0\u{1}AUDIT_ACTION_MEDIA_UPLOAD\0\u{1}AUDIT_ACTION_POST_DELETE\0\u{1}AUDIT_ACTION_POST_SCHEDULE_CANCEL\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0AUDIT_ACTION_UNSPECIFIED\0\u{1}AUDIT_ACTION_STOREFRONT_UPDATE\0\u{2}\u{3}AUDIT_ACTION_PRODUCT_CREATE\0\u{1}AUDIT_ACTION_PRODUCT_UPDATE\0\u{1}AUDIT_ACTION_PRODUCT_PUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH\0\u{1}AUDIT_ACTION_PRODUCT_DELETE\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_ADJUST\0\u{1}AUDIT_ACTION_PRODUCT_STOCK_SET\0\u{1}AUDIT_ACTION_PRODUCT_DRAFT\0\u{1}AUDIT_ACTION_POST_CREATE\0\u{1}AUDIT_ACTION_POST_UPDATE\0\u{1}AUDIT_ACTION_POST_PUBLISH\0\u{1}AUDIT_ACTION_POST_UNPUBLISH\0\u{1}AUDIT_ACTION_POST_SCHEDULE\0\u{1}AUDIT_ACTION_ORDER_PII_REVEAL\0\u{1}AUDIT_ACTION_STOREFRONT_READ\0\u{1}AUDIT_ACTION_PRODUCT_READ\0\u{1}AUDIT_ACTION_POST_READ\0\u{1}AUDIT_ACTION_ORDER_READ\0\u{1}AUDIT_ACTION_AUDIT_CORRECTION\0\u{1}AUDIT_ACTION_MEDIA_UPLOAD\0\u{1}AUDIT_ACTION_POST_DELETE\0\u{1}AUDIT_ACTION_POST_SCHEDULE_CANCEL\0\u{1}AUDIT_ACTION_ORDER_SHIP\0")
 }
 
 nonisolated extension Hawkr_Delegation_V1alpha1_Capability: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CAPABILITY_UNSPECIFIED\0\u{1}CAPABILITY_STOREFRONT_READ\0\u{1}CAPABILITY_STOREFRONT_WRITE\0\u{1}CAPABILITY_PRODUCTS_READ\0\u{1}CAPABILITY_PRODUCTS_WRITE\0\u{1}CAPABILITY_PRODUCTS_PUBLISH\0\u{1}CAPABILITY_PRODUCTS_DELETE\0\u{1}CAPABILITY_POSTS_READ\0\u{1}CAPABILITY_POSTS_WRITE\0\u{1}CAPABILITY_POSTS_PUBLISH\0\u{1}CAPABILITY_ORDERS_READ\0\u{1}CAPABILITY_MEDIA_UPLOAD\0\u{1}CAPABILITY_POSTS_DELETE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CAPABILITY_UNSPECIFIED\0\u{1}CAPABILITY_STOREFRONT_READ\0\u{1}CAPABILITY_STOREFRONT_WRITE\0\u{1}CAPABILITY_PRODUCTS_READ\0\u{1}CAPABILITY_PRODUCTS_WRITE\0\u{1}CAPABILITY_PRODUCTS_PUBLISH\0\u{1}CAPABILITY_PRODUCTS_DELETE\0\u{1}CAPABILITY_POSTS_READ\0\u{1}CAPABILITY_POSTS_WRITE\0\u{1}CAPABILITY_POSTS_PUBLISH\0\u{1}CAPABILITY_ORDERS_READ\0\u{1}CAPABILITY_MEDIA_UPLOAD\0\u{1}CAPABILITY_POSTS_DELETE\0\u{1}CAPABILITY_ORDERS_FULFILL\0")
 }
 
 nonisolated extension Hawkr_Delegation_V1alpha1_AuditResourceType: SwiftProtobuf._ProtoNameProviding {

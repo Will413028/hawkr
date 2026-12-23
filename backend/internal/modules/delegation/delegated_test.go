@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -572,5 +573,36 @@ func TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession(t *testi
 		if !errors.Is(err, social.ErrScheduleDenied) {
 			t.Errorf("%q：%v，預期排程授權失效", ref, err)
 		}
+	}
+}
+
+func TestOrderShippedLeavesOneAuditRowForADelegateAndNoneForTheOwner(t *testing.T) {
+	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: 1, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h"}
+	shipped := ordering.OrderShipped{OrderNo: "O1", StoreID: 5, TrackingNo: "TRK1", Actor: actor}
+	rec := &recorder{}
+	m := newTestModule(rec, fixedSeller{store: openStore()})
+	if err := m.OnOrderShipped(t.Context(), shipped); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditOrderShip || rec.recorded[0].Capability != CapabilityOrdersFulfill ||
+		rec.recorded[0].ResourceType != ResourceOrder || rec.recorded[0].ResourceID != "O1" || rec.recorded[0].ResourceName != "O1" || rec.recorded[0].RequestID != actor.RequestID {
+		t.Fatalf("audit = %+v", rec.recorded)
+	}
+	if len(rec.outcomes[0].ChangedFields) != 0 {
+		t.Fatalf("changed fields = %+v", rec.outcomes[0].ChangedFields)
+	}
+
+	owner := shipped
+	owner.Actor = nil
+	rec = &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderShipped(t.Context(), owner); err != nil || len(rec.recorded) != 0 {
+		t.Fatalf("owner: %v, %d rows", err, len(rec.recorded))
+	}
+
+	other := shipped
+	other.StoreID = 6
+	rec = &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderShipped(t.Context(), other); err == nil || len(rec.recorded) != 0 {
+		t.Fatalf("another store: %v, %d rows", err, len(rec.recorded))
 	}
 }

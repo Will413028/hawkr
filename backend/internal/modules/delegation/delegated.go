@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -451,6 +452,20 @@ func (m *Module) OnProductsUnpublished(ctx context.Context, e catalog.ProductsUn
 	name := BatchResourceName(len(e.Items))
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(productBatchUnpublishWrite, ResourceProduct, a, "", name),
 		model.OperationOutcome{ResourceName: name, Items: items})
+}
+
+var orderShipWrite = postWrite{CapabilityOrdersFulfill, AuditOrderShip}
+
+func (m *Module) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) error {
+	a := e.Actor
+	if a == nil {
+		return nil
+	}
+	if err := m.checkWriteStore(ctx, "訂單", e.StoreID, a); err != nil {
+		return err
+	}
+	return m.audit.RecordOperation(ctx, m.writeAuditInput(orderShipWrite, ResourceOrder, a, e.OrderNo, e.OrderNo),
+		model.OperationOutcome{ResourceID: e.OrderNo, ResourceName: e.OrderNo})
 }
 
 func BatchResourceName(n int) string { return fmt.Sprintf("%d 項商品", n) }

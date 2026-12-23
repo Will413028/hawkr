@@ -4,8 +4,8 @@
       "id": "d92-effective-capabilities-ignore-the-current-authorization",
       "stack": "go-integration",
       "file": "backend/internal/modules/delegation/internal/session/session.go",
-      "old": "\treturn model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil\n",
-      "new": "\t_ = auth\n\treturn held, nil\n",
+      "old": "\treturn model.IntersectCapabilities(held, granted), nil\n",
+      "new": "\t_ = granted\n\treturn held, nil\n",
       "test": "internal/modules/delegation ^TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession$",
       "why": "the request uses the capabilities fixed at session start, so a downgraded authorization no longer removes them"
     },
@@ -13,8 +13,8 @@
       "id": "d92-effective-capabilities-become-a-union",
       "stack": "go-integration",
       "file": "backend/internal/modules/delegation/internal/session/session.go",
-      "old": "\treturn model.IntersectCapabilities(held, model.ToCapabilities(auth.GrantedCapabilities)), nil\n",
-      "new": "\treturn model.ToCapabilities(auth.GrantedCapabilities), nil\n",
+      "old": "\treturn model.IntersectCapabilities(held, granted), nil\n",
+      "new": "\treturn granted, nil\n",
       "test": "internal/modules/delegation ^TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession$",
       "why": "the current authorization alone decides, so raising it gives a running session capabilities it never started with"
     },

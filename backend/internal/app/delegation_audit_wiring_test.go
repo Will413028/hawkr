@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -19,7 +20,7 @@ func (noSeller) Store(context.Context, int64) (seller.Store, error) { return sel
 
 type noSocial struct{ delegation.Social }
 
-func TestNewDelegationSubscribesEveryPostAndProductWriteEvent(t *testing.T) {
+func TestNewDelegationSubscribesEveryDelegatedWriteEvent(t *testing.T) {
 	bus := events.NewBus()
 	m := newDelegation(bus, delegation.Deps{Events: events.NewBus(), Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})
 	subscribeDelegation(bus, m)
@@ -48,6 +49,7 @@ func assertAuditHandlers(t *testing.T, bus *events.Bus) {
 		"ProductDeleted":             events.HasNamed[catalog.ProductDeleted](bus, delegatedactor.AuditHandler),
 		"ProductStockAdjusted":       events.HasNamed[catalog.ProductStockAdjusted](bus, delegatedactor.AuditHandler),
 		"ProductStockSet":            events.HasNamed[catalog.ProductStockSet](bus, delegatedactor.AuditHandler),
+		"OrderShipped":               events.HasNamed[ordering.OrderShipped](bus, delegatedactor.AuditHandler),
 		"StoreProfileUpdated":        events.HasNamed[seller.StoreProfileUpdated](bus, delegatedactor.AuditHandler),
 		"StoreProfileUpdateRepeated": events.HasNamed[seller.StoreProfileUpdateRepeated](bus, delegatedactor.AuditHandler),
 	} {

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -134,6 +135,7 @@ type ShipInput struct {
 	Carrier     model.Carrier
 	CarrierName string
 	TrackingNo  string
+	Actor       *delegatedactor.Actor
 }
 
 type ShipResult struct {
@@ -221,7 +223,7 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 			return statusInvalid()
 		}
 		out = ShipResult{OrderNo: o.OrderNo, Status: model.StatusShipped, ShippedAt: now, CompletionDueAt: due}
-		if err := publish(ctx, s.d.Events, model.OrderShipped{
+		if err := delegatedactor.Publish(ctx, s.d.Events, model.OrderShipped{
 			OrderID:         o.ID,
 			OrderNo:         o.OrderNo,
 			CheckoutID:      o.CheckoutID,
@@ -232,7 +234,8 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 			TrackingNo:      tracking,
 			ShippedAt:       now,
 			CompletionDueAt: due,
-		}); err != nil {
+			Actor:           in.Actor,
+		}, in.Actor); err != nil {
 			return err
 		}
 		return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)

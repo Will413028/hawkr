@@ -52,6 +52,7 @@ type quoteWorld struct {
 	publication procurement.Publication
 	unit        string
 	media       *gatedMedia
+	modules     quoteModules
 }
 
 type gatedMedia struct {
@@ -97,7 +98,7 @@ func buildQuoteWorld(t *testing.T, unit string, images ...string) *quoteWorld {
 	})
 	m := assembleQuoteModules(t, ctx, d)
 	now := time.Now().UTC()
-	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: unit, media: m.media}
+	w := &quoteWorld{t: t, ctx: ctx, d: d, ordering: m.ordering, procurement: m.procurement, sellers: m.sellers, now: now, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: unit, media: m.media, modules: m}
 
 	buyerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-buyer")
 	profile, err := m.buyers.Profile(ctx, buyerAccount)
@@ -545,6 +546,7 @@ type quoteModules struct {
 	ordering    *ordering.Module
 	procurement *procurement.Module
 	media       *gatedMedia
+	bus         *events.Bus
 }
 
 func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModules {
@@ -598,7 +600,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger))
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
 	subscribeProcurement(bus, d, media.NewFake(), logger)
-	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments}
+	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
 }
 
 func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {

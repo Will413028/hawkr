@@ -284,6 +284,7 @@ export interface ShipOrderInput {
 	carrier: Carrier;
 	carrierName: string;
 	trackingNo: string;
+	requestId: string;
 }
 
 export function useShipOrder() {

@@ -8,13 +8,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func TestCapabilitiesAreTheClosedTwelve(t *testing.T) {
+func TestCapabilitiesAreTheClosedThirteen(t *testing.T) {
 	defaults := []Capability{
 		"STOREFRONT_READ", "STOREFRONT_WRITE", "PRODUCTS_READ", "PRODUCTS_WRITE", "PRODUCTS_PUBLISH",
 		"POSTS_READ", "POSTS_WRITE", "POSTS_PUBLISH", "ORDERS_READ", "MEDIA_UPLOAD",
 	}
 	all := slices.Insert(slices.Clone(defaults), 5, "PRODUCTS_DELETE")
 	all = slices.Insert(all, 9, "POSTS_DELETE")
+	all = slices.Insert(all, 11, "ORDERS_FULFILL")
 	if got := Capabilities(); !slices.Equal(got, all) {
 		t.Fatalf("Capabilities() = %v", got)
 	}
@@ -27,16 +28,19 @@ func TestCapabilitiesAreTheClosedTwelve(t *testing.T) {
 	if !CapabilityPostsDelete.Valid() {
 		t.Error("posts.delete 應是可授權的能力")
 	}
+	if !CapabilityOrdersFulfill.Valid() || CapabilityOrdersFulfill.RiskLevel() != RiskHigh || !slices.Equal(CapabilityOrdersFulfill.DependsOn(), []Capability{CapabilityOrdersRead}) {
+		t.Error("ORDERS_FULFILL is a high-risk capability that depends on ORDERS_READ")
+	}
 	for _, c := range []Capability{"STOREFRONT.READ", "ORDERS_WRITE", "payments.read", ""} {
 		if c.Valid() {
-			t.Errorf("%q 不在封閉的十二個值內", c)
+			t.Errorf("%q 不在封閉的十三個值內", c)
 		}
 	}
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 24 {
-		t.Fatalf("登錄的動作 %d 個，預期 24", n)
+	if n := len(AuditActions()); n != 25 {
+		t.Fatalf("登錄的動作 %d 個，預期 25", n)
 	}
 	cases := []struct {
 		action AuditAction
@@ -53,6 +57,7 @@ func TestAuditActionRules(t *testing.T) {
 		{AuditProductDraft, RiskMedium, "商品轉為草稿"},
 		{AuditOrderPIIReveal, RiskHigh, "查看訂單完整收件資訊"},
 		{AuditOrderRead, RiskLow, "查看訂單"},
+		{AuditOrderShip, RiskHigh, "出貨訂單"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},
 	}
 	for _, c := range cases {

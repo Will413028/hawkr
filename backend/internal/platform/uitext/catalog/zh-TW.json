@@ -582,6 +582,11 @@
       "description": "代行稽核紀錄的動作：查看訂單",
       "descriptionOverride": "代行稽核紀錄的動作：查看訂單"
     },
+    "delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP": {
+      "message": "出貨訂單",
+      "description": "代行稽核紀錄的動作：出貨訂單",
+      "descriptionOverride": "代行稽核紀錄的動作：出貨訂單"
+    },
     "delegation.AuditAction.AUDIT_ACTION_POST_CREATE": {
       "message": "建立貼文",
       "description": "代行稽核紀錄的動作：建立貼文",
@@ -750,6 +755,11 @@
       "message": "上傳檔案",
       "description": "代行可授權的能力：上傳檔案",
       "descriptionOverride": "代行可授權的能力：上傳檔案"
+    },
+    "delegation.Capability.CAPABILITY_ORDERS_FULFILL": {
+      "message": "出貨",
+      "description": "代行可授權的能力：出貨",
+      "descriptionOverride": "代行可授權的能力：出貨"
     },
     "delegation.Capability.CAPABILITY_ORDERS_READ": {
       "message": "查看訂單（唯讀）",

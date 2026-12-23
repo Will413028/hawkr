@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -318,6 +319,7 @@ type OrderShipped struct {
 	TrackingNo      string
 	ShippedAt       time.Time
 	CompletionDueAt time.Time
+	Actor           *delegatedactor.Actor
 }
 
 type OrderReceiptConfirmed struct {

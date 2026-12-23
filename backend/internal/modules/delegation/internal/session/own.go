@@ -36,7 +36,7 @@ func (m *Module) ownSessionView(ctx context.Context, q *store.Queries, row store
 		out.Capabilities = []model.Capability{}
 	} else {
 		var err error
-		if out.Capabilities, err = m.effectiveCapabilities(ctx, q, out.Target.StoreID, out.Capabilities, now); err != nil {
+		if out.Capabilities, err = m.effectiveCapabilities(ctx, q, out.Actor.AdminID, out.Target.StoreID, out.Capabilities, now); err != nil {
 			return model.DelegationSession{}, err
 		}
 	}

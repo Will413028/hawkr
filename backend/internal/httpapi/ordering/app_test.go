@@ -3,6 +3,7 @@ package ordering
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -36,6 +37,7 @@ type fakeModule struct {
 	shipIn       *modordering.ShipOrderInput
 	shipRes      modordering.ShipOrderResult
 	shipErr      error
+	shipCount    int
 	receiptBuyer int64
 	receiptNo    string
 	receiptRes   modordering.ConfirmReceiptResult
@@ -44,6 +46,7 @@ type fakeModule struct {
 
 func (m *fakeModule) ShipOrder(_ context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error) {
 	m.shipIn = &in
+	m.shipCount++
 	return m.shipRes, m.shipErr
 }
 
@@ -129,7 +132,7 @@ func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting 
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, &fakeReviews{}, "pk_test_preview", time.Now)
+	h, err := NewApp(m, fakeBuyers{5: 50}, cards, acting, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, &fakeReviews{}, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +383,7 @@ func TestShipOrderResolvesActingStoreWithFulfillCapabilityAndMapsResult(t *testi
 	m := &fakeModule{shipRes: modordering.ShipOrderResult{OrderNo: "O1", Status: modordering.StatusShipped, ShippedAt: shipped, CompletionDueAt: shipped.Add(14 * 24 * time.Hour)}}
 	acting := &fakeActing{storeID: 700}
 	h := newTestAppWithActing(t, m, &fakeCards{}, acting)
-	resp, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1"}))
+	resp, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +399,7 @@ func TestShipOrderRejectsWhenActingStoreFailsAndSkipsModule(t *testing.T) {
 	t.Parallel()
 	m := &fakeModule{}
 	h := newTestAppWithActing(t, m, &fakeCards{}, &fakeActing{err: apperr.PermissionDenied("no")})
-	if _, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1"})); err == nil {
+	if _, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID})); err == nil {
 		t.Fatal("expected error")
 	}
 	if m.shipIn != nil {

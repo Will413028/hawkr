@@ -268,8 +268,19 @@ test.each([
 		["BeginUpload", "CompleteUpload", "GetUpload"],
 		["BeginSecureUpload", "NoSuchMethod"],
 	],
+	[
+		"hawkr.ordering.v1alpha1.OrderingAppService",
+		[
+			"GetSellerOrder",
+			"GetSellerOrderStatusCounts",
+			"ListSellerOrders",
+			"RevealRecipientContact",
+			"ShipOrder",
+		],
+		["ConfirmCheckout", "ConfirmReceipt", "GetOrder", "ListOrders"],
+	],
 ])(
-	"Connect 轉送：%s 只放行店主貼文與圖片上傳用的方法",
+	"Connect 轉送：%s 只放行代行可用的方法",
 	async (service, allowed, denied) => {
 		const handler = await post();
 		const stub = stubFetch();

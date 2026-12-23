@@ -3,6 +3,7 @@ package ordering
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 	"uuid"
@@ -11,15 +12,19 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Module interface {
@@ -51,6 +56,8 @@ type App struct {
 	delegated Delegated
 	views     views
 	reviews   ReviewStates
+	idem      rpc.IdempotencyStore
+	log       *slog.Logger
 
 	publishableKey string
 }
@@ -59,7 +66,7 @@ var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingStores, images rpc.Images,
 	displays blocks.BuyerDisplays, products ProductCards, delegated Delegated, reviews ReviewStates, publishableKey string,
-	now func() time.Time) (*App, error) {
+	now func() time.Time, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	switch {
 	case m == nil:
 		return nil, fmt.Errorf("httpapi/ordering：需要 ordering 模組")
@@ -71,11 +78,13 @@ func NewApp(m Module, buyers rpc.BuyerLookup, cards StoreCards, stores ActingSto
 		return nil, fmt.Errorf("httpapi/ordering：需要賣家的店家來源")
 	case displays == nil || products == nil || delegated == nil || reviews == nil || now == nil:
 		return nil, fmt.Errorf("httpapi/ordering: needs buyer displays, product cards, delegation, reviews and a clock")
+	case idem == nil || log == nil:
+		return nil, fmt.Errorf("httpapi/ordering: ShipOrder needs idempotency and a logger")
 	}
 	return &App{
 		m: m, buyers: buyers, cards: cards, stores: stores, images: images, delegated: delegated,
 		views:   views{images: images, products: products, buyers: displays, cards: cards, now: now},
-		reviews: reviews, publishableKey: publishableKey,
+		reviews: reviews, idem: idem, log: log, publishableKey: publishableKey,
 	}, nil
 }
 
@@ -172,7 +181,25 @@ var (
 )
 
 func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRequest]) (*connect.Response[pb.ShipOrderResponse], error) {
+	msg := req.Msg
+	in := modordering.ShipOrderInput{
+		OrderNo:     msg.GetOrderNo(),
+		Carrier:     fromCarrier(msg.GetCarrier()),
+		CarrierName: msg.GetCarrierName(),
+		TrackingNo:  msg.GetTrackingNo(),
+	}
+	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
+		return h.shipDelegated(ctx, c, msg, in)
+	}
 	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	hash, err := rpc.RequestHash(msg)
 	if err != nil {
 		return nil, err
 	}
@@ -180,22 +207,60 @@ func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRe
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.m.ShipOrder(ctx, modordering.ShipOrderInput{
-		StoreID:     st.StoreID,
-		OrderNo:     req.Msg.GetOrderNo(),
-		Carrier:     fromCarrier(req.Msg.GetCarrier()),
-		CarrierName: req.Msg.GetCarrierName(),
-		TrackingNo:  req.Msg.GetTrackingNo(),
+	in.StoreID = st.StoreID
+	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure, RequestID: requestID}
+	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newShipOrderResponse, func(ctx context.Context) (*pb.ShipOrderResponse, error) {
+		return h.ship(ctx, in)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) shipDelegated(ctx context.Context, c moddelegation.DelegatedCaller, msg *pb.ShipOrderRequest, in modordering.ShipOrderInput) (*connect.Response[pb.ShipOrderResponse], error) {
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	out, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,
+		httpdelegation.Write[*pb.ShipOrderResponse]{
+			Procedure: orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure, Request: msg, New: newShipOrderResponse,
+			Audit: moddelegation.DelegatedWrite{
+				RequestID: requestID, ResourceID: orderNo, ResourceName: orderNo,
+				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditOrderShip, in.OrderNo, in.Carrier, in.CarrierName, in.TrackingNo),
+			},
+		},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (*pb.ShipOrderResponse, error) {
+			in.StoreID, in.Actor = st.StoreID, actor
+			return h.ship(ctx, in)
+		},
+		func(_ context.Context, res *pb.ShipOrderResponse, _ moddelegation.DelegatedWriteResult) (*pb.ShipOrderResponse, error) {
+			return res, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func newShipOrderResponse() *pb.ShipOrderResponse { return &pb.ShipOrderResponse{} }
+
+func (h *App) ship(ctx context.Context, in modordering.ShipOrderInput) (*pb.ShipOrderResponse, error) {
+	res, err := h.m.ShipOrder(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, shipPaths)
 	}
-	return connect.NewResponse(&pb.ShipOrderResponse{
+	return &pb.ShipOrderResponse{
 		OrderNo:         res.OrderNo,
 		Status:          toOrderStatus(res.Status),
 		ShippedAt:       timestamppb.New(res.ShippedAt),
 		CompletionDueAt: timestamppb.New(res.CompletionDueAt),
-	}), nil
+	}, nil
 }
 
 func (h *App) ConfirmReceipt(ctx context.Context, req *connect.Request[pb.ConfirmReceiptRequest]) (*connect.Response[pb.ConfirmReceiptResponse], error) {
