@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 155 份 ADR：現行有效 128 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 157 份 ADR：現行有效 130 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -47,6 +47,8 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [共用頁可讀 scope 提供的代行說明，仍不得判斷代行模式](2026-12-23-shared-pages-acting-notice.md) |  |
+| 2026-12-23 | [代行稽核保留 730 天，由每日工作清理](2026-12-23-delegation-audit-retention-job.md) |  |
 | 2026-12-23 | [代行只執行店家要求的取消與退款，售後案件不可代行](2026-12-23-delegated-refunds-execute-the-sellers-request.md) |  |
 | 2026-12-23 | [後台的店家聯絡資料與帳號 email 預設遮罩，揭露必選理由](2026-12-23-admin-store-contact-and-account-email-masking.md) |  |
 | 2026-12-22 | [代行全程用管理員自己的身分，並開放出貨與退款](2026-12-22-delegation-own-admin-identity-and-order-actions.md) | accepted（Will，2026-12-22）；取代 `2026-12-08-delegation-module-consolidated.md` 中代行憑… |
