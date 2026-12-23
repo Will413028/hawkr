@@ -38,8 +38,19 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 			"content",
 			"en_US",
 		);
-		await expect(page.locator("main")).toContainText("常見問題");
 	});
+
+	for (const [path, heading] of [
+		["/en/faq", "Frequently asked questions"],
+		["/en/seller-guide", "Seller guide"],
+	]) {
+		test(`${path} is written in English`, async ({ page }) => {
+			await page.goto(path);
+			const content = page.locator("main section").first();
+			await expect(content.locator("h1")).toHaveText(heading);
+			await expect(content).not.toContainText(/\p{Script=Han}/u);
+		});
+	}
 
 	test("the home page is the bare locale: / is zh-TW and /en is en", async ({
 		page,

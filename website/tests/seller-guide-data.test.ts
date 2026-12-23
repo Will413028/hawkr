@@ -3,7 +3,9 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { sellerGuideChapters } from "../lib/content/seller-guide-data";
+import { guideChaptersFor } from "../lib/content/help";
+
+const chapters = guideChaptersFor("zh-TW");
 
 const localeRoot = join(
 	fileURLToPath(new URL("..", import.meta.url)),
@@ -48,7 +50,7 @@ function routeHasPage(path: string): boolean {
 }
 
 test("every seller guide section path resolves to a directory with a page file", () => {
-	const items = sellerGuideChapters.flatMap((chapter) => chapter.items);
+	const items = chapters.flatMap((chapter) => chapter.items);
 	const withPath = items.filter((item) => item.path !== undefined);
 	assert.ok(withPath.length > 0, "the guide must link to at least one route");
 	for (const item of withPath) {
@@ -60,7 +62,7 @@ test("every seller guide section path resolves to a directory with a page file",
 });
 
 test("seller guide section ids and numbers are unique", () => {
-	const items = sellerGuideChapters.flatMap((chapter) => chapter.items);
+	const items = chapters.flatMap((chapter) => chapter.items);
 	assert.equal(new Set(items.map((item) => item.id)).size, items.length);
 	assert.equal(new Set(items.map((item) => item.no)).size, items.length);
 });

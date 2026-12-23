@@ -1,21 +1,20 @@
 import Link from "@/components/shared/Link";
+import type { CardLabels } from "@/lib/content/help";
 
 export default function CardDetails({
 	id,
 	body,
 	notes,
 	steps,
-	stepsLabel = "操作步驟",
 	href,
-	hrefLabel = "前往這個頁面",
+	labels,
 }: {
 	id: string;
 	body?: string;
 	notes?: string[];
 	steps?: string[];
-	stepsLabel?: string;
 	href?: string;
-	hrefLabel?: string;
+	labels: CardLabels;
 }) {
 	const allNotes = notes ?? [];
 	return (
@@ -46,7 +45,7 @@ export default function CardDetails({
 						<line x1="12" y1="11" x2="12" y2="16" />
 					</svg>
 					<p className="font-[var(--font-chinese)] text-[length:var(--text-sm)] font-normal leading-[24px] text-hk-body m-0">
-						<strong className="font-bold text-hk-primary">請注意：</strong>
+						<strong className="font-bold text-hk-primary">{labels.note}</strong>
 						{n}
 					</p>
 				</div>
@@ -54,7 +53,7 @@ export default function CardDetails({
 			{steps && steps.length > 0 && (
 				<div className="mt-4">
 					<p className="font-[var(--font-chinese)] text-[length:var(--text-sm)] font-bold text-hk-primary m-0 mb-3">
-						{stepsLabel}
+						{labels.steps}
 					</p>
 					<ol className="flex flex-col gap-3 m-0 p-0 list-none">
 						{steps.map((step, stepIdx) => (
@@ -75,7 +74,7 @@ export default function CardDetails({
 					href={href}
 					className="mt-5 inline-flex items-center gap-2 rounded-[10px] border border-hk-border-soft bg-hk-surface-glass-hover p-[8px_14px] font-[var(--font-chinese)] text-[length:var(--text-sm)] font-bold !text-hk-primary no-underline transition-colors duration-200 hover:bg-hk-surface-glass-active"
 				>
-					{hrefLabel}
+					{labels.openPage}
 					<svg
 						aria-hidden="true"
 						width="16"

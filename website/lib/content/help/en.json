@@ -1,0 +1,868 @@
+{
+	"common": {
+		"steps": "Steps",
+		"note": "Note: ",
+		"openPage": "Open this page"
+	},
+	"rules": {
+		"completion": "An order completes 7 days after the buyer confirms receipt. Without a confirmation, it completes 14 days after the longest delivery time has passed since shipping, and no earlier than 21 days after shipping. An order doesn't complete while a return or claim is open.",
+		"sellerReply": "The seller has 3 days to reply to a return request. With no reply, a defective, wrong or not-as-described item is refunded in full and the buyer keeps it. Requests for other reasons count as approved and the buyer pays return shipping.",
+		"notReceived": "If the seller doesn't reply to a not-received report within 3 days, the buyer is refunded in full. Each order allows up to 2 reports.",
+		"receiptTimeout": "If the seller doesn't confirm that the return arrived in time, it counts as received and the buyer is refunded in full.",
+		"deduction": "After receiving a return, the seller can deduct at most 50% of the refundable amount and must give a reason with at least one photo.",
+		"rejection": "Sellers can't reject returns for defective, wrong or not-as-described items. Change-of-mind and other returns can be rejected. A not-received report can be rejected with a reason."
+	},
+	"faq": {
+		"meta": {
+			"title": "FAQ",
+			"description": "Answers to common Hawkr questions in one place: signing in, ordering and paying, delivery, returns and claims, and for sellers opening a store, products, orders, payouts and notifications."
+		},
+		"page": {
+			"eyebrow": "Help center",
+			"heading": "Frequently asked questions",
+			"title": "FAQ",
+			"subtitle": "Common questions and answers about Hawkr",
+			"audienceLabel": "FAQ audience",
+			"buyer": "Buyers",
+			"seller": "Sellers",
+			"categoriesTitle": "Topics",
+			"categoriesLabel": "FAQ categories",
+			"supportTitle": "Still need help?",
+			"supportBody": "Our support team is ready to help.",
+			"supportAction": "Contact support"
+		},
+		"categories": {
+			"buyer-account": {
+				"name": "Account and sign-in",
+				"items": {
+					"register": {
+						"q": "How do I create an account?",
+						"a": "There is no separate sign-up. Sign in with Google or LINE, and your account is created the first time.",
+						"steps": {
+							"open": "Choose Log in at the top right.",
+							"provider": "Choose Continue with Google or Continue with LINE.",
+							"done": "Approve the request at Google or LINE, and your account is ready."
+						}
+					},
+					"login": {
+						"q": "How do I sign in? What if I forget my password?",
+						"a": "Choose Log in and continue with Google or LINE. Hawkr has no passwords, so there is nothing to remember or reset.",
+						"note": "Google sign-in doesn't work in some in-app browsers. Use LINE, or open the page in Safari or Chrome."
+					},
+					"session": {
+						"q": "Why was I signed out?",
+						"a": "You need to sign in again with Google or LINE after 7 days without activity, or 90 days after you signed in."
+					},
+					"logout": {
+						"q": "How do I sign out?",
+						"a": "Choose Log out in the account menu at the top right, or in the sidebar of My account."
+					},
+					"dual-role": {
+						"q": "Can I be both a buyer and a seller?",
+						"a": "Yes. One account covers both. After you open a store, going to Seller Center switches you to the seller side, and opening My account switches you back. Notification settings are kept separately for each."
+					}
+				}
+			},
+			"buyer-purchase": {
+				"name": "Buying and paying",
+				"items": {
+					"buy": {
+						"q": "How do I buy something?",
+						"a": "Choose an option and quantity on the product page, add it to your cart, then select the items in your cart and check out.",
+						"steps": {
+							"browse": "Browse or search for a product.",
+							"choose": "Choose an option and quantity, then add it to your cart.",
+							"cart": "In your cart, select the items you want and choose Checkout.",
+							"address": "Check your recipient details and the shipping option for each store.",
+							"pay": "Check the total, place the order and pay."
+						}
+					},
+					"payment": {
+						"q": "How can I pay?",
+						"a": "You pay online at checkout. The payment methods available, such as credit cards, are the ones shown there.",
+						"note": "An order that isn't paid within 30 minutes is cancelled automatically."
+					},
+					"coupon": {
+						"q": "How do I use a coupon?",
+						"a": "In your cart, pick a coupon you hold that meets the conditions. The discount is taken off the total at checkout.",
+						"steps": {
+							"select": "In your cart, select the items you want.",
+							"pick": "Open the coupon list and pick a usable one. A store coupon only discounts that store's items.",
+							"confirm": "Check the discount, then check out."
+						}
+					},
+					"cancel": {
+						"q": "Can I change or cancel an order?",
+						"a": "Orders can't be changed. You can cancel an order in My orders before the seller ships it. For a paid order made from a quote, ask the seller to cancel it. Once an order has shipped, use the return process instead."
+					},
+					"view-orders": {
+						"q": "Where can I see my orders?",
+						"a": "Open My orders in the account menu to see each order's status and details.",
+						"steps": {
+							"menu": "Open the account menu at the top right.",
+							"orders": "Choose My orders.",
+							"detail": "Choose an order to see its status and details."
+						}
+					}
+				}
+			},
+			"buyer-delivery": {
+				"name": "Shipping and delivery",
+				"items": {
+					"options": {
+						"q": "What shipping options are there?",
+						"a": "Each seller sets their own shipping options and fees. Pick one of the options offered at checkout, and the order is sent to the address you enter."
+					},
+					"ship-time": {
+						"q": "When will my order ship?",
+						"a": "Sellers set a handling time in business days and must ship within it after payment. An order not shipped in time is cancelled and refunded in full. The order page shows the ship-by time and tracking details."
+					}
+				}
+			},
+			"buyer-return": {
+				"name": "Returns and refunds",
+				"items": {
+					"apply": {
+						"q": "How do I request a return or report that my order didn't arrive?",
+						"a": "In My orders, open a shipped order that isn't completed yet, choose \"Problem with this order?\", then pick whether it didn't arrive or you want to return it for a refund.",
+						"note": "You can't apply once an order is completed.",
+						"steps": {
+							"open": "Go to My orders and open the order.",
+							"choose": "Choose \"Problem with this order?\" and pick what happened.",
+							"detail": "For a return, choose a reason. You can add a description and up to 3 photos.",
+							"submit": "Submit the request."
+						}
+					},
+					"not-received": {
+						"q": "When can I report that my order didn't arrive?",
+						"a": "Once the longest delivery time has passed since shipping and you haven't confirmed receipt."
+					},
+					"ship-back": {
+						"q": "What happens after my return is approved?",
+						"a": "Send the items to the return address within 7 days. Open the request from the order page to see its progress page. If the seller pays shipping, download the return label there, use it, then choose \"I have shipped it\". If you pay shipping, enter the carrier and tracking number there, then choose \"I have shipped it\". If you miss the deadline, the request closes without a refund. The seller confirms receipt and refunds you."
+					},
+					"partial-refund": {
+						"q": "Can the seller deduct from my refund?",
+						"a": "Possibly. Refunds go back to your original payment method."
+					},
+					"rejected": {
+						"q": "What if my request is rejected?",
+						"a": "Contact the seller. You can apply again while the order isn't completed, up to 2 return requests per order."
+					}
+				}
+			},
+			"buyer-coupon": {
+				"name": "Coupons and favorites",
+				"items": {
+					"my-coupons": {
+						"q": "Where are my coupons?",
+						"a": "My coupons in the account menu lists the coupons you can use, have used and have let expire."
+					},
+					"member-card": {
+						"q": "What is a member card?",
+						"a": "After your first completed order with a seller, a member card for that seller is created automatically. It records your total spending there. See it on the Member cards page."
+					},
+					"favorite": {
+						"q": "How do I save a product?",
+						"a": "Choose the heart icon on a product. Saved products appear under Favorites in the account menu."
+					},
+					"follow": {
+						"q": "How do I follow a seller?",
+						"a": "Choose Subscribe on the seller's page to follow them. Find them again under Followed sellers in Favorites. You're notified when a followed store publishes a new post."
+					},
+					"restock": {
+						"q": "Will I be told when a product is back in stock?",
+						"a": "Choose Notify me when restocked on a sold-out product, and you'll get a notification when it returns."
+					}
+				}
+			},
+			"buyer-interaction": {
+				"name": "Reviews and contact",
+				"items": {
+					"contact-seller": {
+						"q": "How do I contact a seller?",
+						"a": "Choose Chat on the seller's page, the product page or the order page.",
+						"steps": {
+							"open": "Open the seller's page, the product page or the order.",
+							"chat": "Choose Chat to open the conversation.",
+							"send": "Type your question and send it."
+						}
+					},
+					"review": {
+						"q": "How do I review a product?",
+						"a": "After an order completes, you can rate and comment on what you bought from My orders.",
+						"steps": {
+							"find": "Go to My orders and find the completed order.",
+							"open": "Choose Review items.",
+							"rate": "Give a star rating. You can add a comment and photos.",
+							"submit": "Submit your review."
+						}
+					},
+					"post-comment": {
+						"q": "Can I comment on posts?",
+						"a": "Yes. Comment below a seller's post, and the seller can reply."
+					}
+				}
+			},
+			"store": {
+				"name": "Store management",
+				"items": {
+					"avatar": {
+						"q": "How do I change my store picture?",
+						"a": "Change it in the store appearance preview under Store settings in Seller Center.",
+						"note": "It applies as soon as you confirm the upload. You don't need to save.",
+						"steps": {
+							"open": "Open Store settings in Seller Center.",
+							"pick": "Choose the picture area and select an image.",
+							"confirm": "Adjust it in the crop window and confirm the upload."
+						}
+					},
+					"cover": {
+						"q": "How do I change my store cover image?",
+						"a": "Choose the background in the store appearance preview under Store settings. It is exported at 4:1 (1600x400).",
+						"note": "It applies as soon as you confirm the upload. You don't need to save.",
+						"steps": {
+							"open": "Open Store settings in Seller Center.",
+							"pick": "Choose the background area and select an image.",
+							"adjust": "Choose to fill the width or show the whole image, then confirm the upload."
+						}
+					},
+					"tabs": {
+						"q": "What tabs does a store page have?",
+						"a": "A store page has four tabs: Products, Posts, Messages and Reviews."
+					},
+					"reply": {
+						"q": "How do I reply to customer comments?",
+						"a": "Reply to messages left on your store from the Messages tab in Store preview. Reply to post comments by opening the post in Posts.",
+						"steps": {
+							"store": "In Store preview, open the Messages tab to reply to messages on your store.",
+							"post": "In Posts, open a post in full to reply to its comments."
+						}
+					},
+					"image-editor": {
+						"q": "Can I edit images when I upload them?",
+						"a": "Yes. When you upload product, post or store images you can crop, reposition and zoom. Product and post images can also use AI enhancement."
+					}
+				}
+			},
+			"product": {
+				"name": "Listing products",
+				"items": {
+					"create": {
+						"q": "How do I list a new product?",
+						"a": "Add a product under Products in Seller Center, fill in the details, upload images, set prices, stock and a shipping profile, then publish it.",
+						"note": "You need to set up shipping fees before you can publish products.",
+						"steps": {
+							"open": "Open Products and choose Add product.",
+							"basic": "Enter the product name and choose a category and subcategory.",
+							"images": "Upload images. The first one is the main image.",
+							"sku": "Set options, prices and stock, and choose a shipping profile.",
+							"publish": "Choose Publish to sell it, or Save to keep it as a draft."
+						}
+					},
+					"price": {
+						"q": "How do I change a price?",
+						"a": "In the Products list, choose Prices to change prices directly, or Edit to change the product. Adjust stock under Inventory."
+					},
+					"unpublish": {
+						"q": "How do I unpublish a product?",
+						"a": "In Products, choose the product's status to unpublish it. The product is kept and you can publish it again."
+					},
+					"delete": {
+						"q": "How do I delete a product?",
+						"a": "Choose Delete in Products and confirm. A published product must be unpublished first. Deletion can't be undone."
+					},
+					"images": {
+						"q": "What images can I upload?",
+						"a": "JPEG, PNG and WebP up to 10 MB each, at most 9 images. The first one is the main image."
+					}
+				}
+			},
+			"order": {
+				"name": "Orders",
+				"items": {
+					"view": {
+						"q": "Where are my store's orders?",
+						"a": "Order management in Seller Center has tabs for To ship, Shipped, Closed and Returns & claims."
+					},
+					"after-sales": {
+						"q": "How do I handle returns and claims?",
+						"a": "Review and handle them in the Returns & claims tab under Order management."
+					},
+					"cancel": {
+						"q": "Can I cancel an order?",
+						"a": "You can cancel only orders that haven't shipped. The buyer is refunded in full automatically.",
+						"steps": {
+							"open": "Open an order that is waiting to ship.",
+							"choose": "Choose Cancel order.",
+							"reason": "Enter the reason (visible to the buyer).",
+							"confirm": "Confirm, and the buyer is refunded automatically."
+						}
+					}
+				}
+			},
+			"wallet": {
+				"name": "Payouts and payments",
+				"items": {
+					"payout": {
+						"q": "When do I get paid?",
+						"a": "When an order completes, the platform transfers the money to your account at the payment provider. When it reaches your bank depends on the provider. You don't need to request a withdrawal."
+					},
+					"not-ready": {
+						"q": "Why can't I receive payments yet?",
+						"a": "Complete seller verification first. After the platform approves it, your payment account is created; finish its setup with the payment provider to start receiving payments."
+					},
+					"transactions": {
+						"q": "Where can I see my transactions?",
+						"a": "Open Wallet and verification. Transactions lists completed orders with their number, date and amount."
+					},
+					"partnership": {
+						"q": "How are partnership terms and settlement details confirmed?",
+						"a": "After your application is approved, the platform provides the partnership documents and settlement terms. Once both sides have confirmed and signed, the contract in force and each period's statement apply. Contact your partnership contact with any questions."
+					}
+				}
+			},
+			"customer": {
+				"name": "Customers",
+				"items": {
+					"vip": {
+						"q": "How do I mark a customer as VIP?",
+						"a": "Open a customer's details under Customers, then choose Regular customer or VIP under Customer category.",
+						"steps": {
+							"open": "Open Customers.",
+							"detail": "Choose Customer details.",
+							"pick": "Choose Regular customer or VIP under Customer category."
+						}
+					},
+					"tags": {
+						"q": "Can I tag customers?",
+						"a": "Yes. In the customer's details, type a tag under Customer tags and press Enter or Add. You can then filter by tag."
+					},
+					"coupon": {
+						"q": "How do I send a coupon to one customer?",
+						"a": "Choose Issue coupon in the customer's details. The new coupon form opens with that customer selected."
+					},
+					"history": {
+						"q": "Where is a customer's purchase history?",
+						"a": "The customer's details show total orders, total spending and purchase history. Choose an order number to open it."
+					}
+				}
+			},
+			"chat": {
+				"name": "Chat",
+				"items": {
+					"start": {
+						"q": "How do I chat with customers?",
+						"a": "When a buyer messages you, open the chat from Messages in Seller Center. You can also choose Send message in a customer's details."
+					},
+					"offline": {
+						"q": "Are messages delivered when the buyer is offline?",
+						"a": "Yes. The message is sent and the buyer receives it when they come back online."
+					},
+					"image": {
+						"q": "Can I send images in chat?",
+						"a": "Yes. Choose the image button next to the message box."
+					},
+					"connection": {
+						"q": "What if chat shows a connection problem?",
+						"a": "Chat reconnects automatically, and messages you send in the meantime are still delivered. If the problem continues, check your connection or reload the page."
+					}
+				}
+			},
+			"coupon": {
+				"name": "Coupons",
+				"items": {
+					"create": {
+						"q": "How do I create a coupon?",
+						"a": "Create it under Coupons in Seller Center, setting the discount, amount, audience and dates.",
+						"steps": {
+							"open": "Open Coupons.",
+							"add": "Choose Create coupon.",
+							"discount": "Choose the discount type, amount and minimum spend.",
+							"audience": "Set who can get it and when it is valid.",
+							"publish": "Choose Create and issue."
+						}
+					},
+					"types": {
+						"q": "What kinds of coupons can I create?",
+						"a": "Fixed amount and percentage. A percentage coupon also needs a maximum discount per use."
+					},
+					"edit": {
+						"q": "Can I change a coupon after issuing it?",
+						"a": "No. Its terms are fixed once issued. Withdraw it and create a new one."
+					},
+					"revoke": {
+						"q": "How do I withdraw a coupon?",
+						"a": "Choose Withdraw on the coupon and confirm. The campaign ends: unused coupons become void and no more can be claimed or used. Coupons already applied to open orders are not affected."
+					}
+				}
+			},
+			"notify": {
+				"name": "Notification settings",
+				"items": {
+					"manage": {
+						"q": "How do I manage notifications?",
+						"a": "Choose Notification settings in the Notification center and switch each kind on or off.",
+						"note": "Essential notices about orders, returns, payouts and your account can't be turned off completely."
+					},
+					"roles": {
+						"q": "Do buyers and sellers share notification settings?",
+						"a": "No. Settings apply separately to your buyer and seller sides."
+					},
+					"read": {
+						"q": "How do I mark notifications as read?",
+						"a": "Choose a notification to mark it read, or choose Mark all as read to clear them all."
+					}
+				}
+			},
+			"troubleshoot": {
+				"name": "Troubleshooting",
+				"items": {
+					"load": {
+						"q": "What if a page won't load?",
+						"a": "Reload the page, clear your browser cache or try another browser. If it continues, contact support."
+					},
+					"upload": {
+						"q": "What if an image upload fails?",
+						"a": "Check that it is a JPEG, PNG or WebP under 10 MB and try again on a stable connection. If it keeps failing, contact support."
+					},
+					"publish": {
+						"q": "Why can't I publish a product?",
+						"a": "Usually a required field such as the name, category, main image or price is missing, or shipping fees aren't set up. Follow the messages on screen, then publish."
+					},
+					"seller-center": {
+						"q": "I signed in but can't find Seller Center",
+						"a": "Make sure you've created a store. After creating it, sign in again to enter Seller Center."
+					}
+				}
+			}
+		}
+	},
+	"guide": {
+		"meta": {
+			"title": "Seller guide",
+			"description": "The Hawkr seller guide: opening a store, verification, payments and shipping settings, products and inventory, orders, returns, marketing, customers and notifications."
+		},
+		"page": {
+			"title": "Seller guide",
+			"intro": "{chapters} chapters · {steps} steps. Use your browser's page search to find a feature quickly.",
+			"topicCount": "Topics: {count}"
+		},
+		"chapters": {
+			"ch1": {
+				"name": "Before you open a store",
+				"items": {
+					"s1-1": {
+						"title": "Seller landing page",
+						"summary": "Explains how to open a store and answers common questions, with links to create a store, compare plans and contact a partnership advisor.",
+						"steps": {
+							"open": "Open the page. The top section has buttons to start creating a store, compare plans and see how it works.",
+							"read": "Read on for the path from creating a store to taking orders, and the questions about opening a store.",
+							"start": "When ready, start creating your store. To check fees first, view the plans.",
+							"help": "If you need help from a person, contact a partnership advisor."
+						}
+					},
+					"s1-2": {
+						"title": "Create your store",
+						"summary": "After signing in, enter your business name, location and introduction, accept the seller contract and create your store.",
+						"steps": {
+							"name": "Enter your business name (up to 40 characters). Buyers see it, and you can change it later.",
+							"address": "Choose your county or city and district, then enter the street address.",
+							"about": "Describe your store, main products and their sources (up to 500 characters). It appears on your store page.",
+							"contract": "Tick to accept the Hawkr seller contract. Follow the link to read it.",
+							"create": "Choose Create store. The button works once the required fields are filled in and the contract is accepted.",
+							"relogin": "After it is created, sign in again to enter Seller Center."
+						},
+						"notes": {
+							"guest": "If you aren't signed in, you're asked to sign in first and then returned here.",
+							"measures": "If your account has an enforcement record, a link to view and appeal it appears at the top."
+						}
+					}
+				}
+			},
+			"ch2": {
+				"name": "Seller Center overview",
+				"items": {
+					"s2-1": {
+						"title": "Seller Center menu",
+						"summary": "Seller Center features are in the side menu, grouped into Operations, Marketing and Finance and settings.",
+						"notes": {
+							"operations": "Operations: Overview, Notification center, Store preview, Orders, Buyer requests, Products and Inventory.",
+							"marketing": "Marketing: Posts, Coupons, Customers and Messages.",
+							"finance": "Finance and settings: Wallet and verification, Enforcement and appeals, Platform inquiries, Blocked buyers and the delegation log. Store settings sits below.",
+							"locked": "Until your store is created and set up, Seller Center asks you to create a store first.",
+							"suspended": "If your store is suspended, some pages lead to a notice explaining its status and what you can do."
+						}
+					},
+					"s2-2": {
+						"title": "Overview",
+						"summary": "Start here each day: setup progress, today's tasks, shortcuts, the last 7 days and orders and returns to handle.",
+						"steps": {
+							"open": "Open the overview. New post at the top right starts a post (see 6.5).",
+							"banner": "If a banner about your payment status appears, choose Go to it.",
+							"tasks": "The setup progress card lists your opening tasks (see 2.3).",
+							"shortcuts": "Four shortcuts: add a product, create a coupon, export orders and publish a post.",
+							"stats": "Summary cards show 7-day revenue, orders to ship, product views and new followers."
+						}
+					},
+					"s2-3": {
+						"title": "Opening tasks",
+						"summary": "Setup progress splits tasks into Required before going public and Recommended, each with a status and a shortcut.",
+						"steps": {
+							"expand": "Expand the tasks on the setup card. It shows completed once all required tasks are done.",
+							"profile": "Complete store details: name, logo and location (see 3.1).",
+							"review": "Complete platform review: once approved, your store can go public and the payment account opens (see 3.2).",
+							"payment": "Set up your payment account with the payment provider. You can receive payments once it is active.",
+							"shipping": "Set up shipping fees with a shipping profile. You can't publish products without them.",
+							"recommended": "Recommended: publish your first product (see 4.2) and write your store introduction (see 3.1)."
+						}
+					}
+				}
+			},
+			"ch3": {
+				"items": {
+					"s3-1": {
+						"title": "Store settings",
+						"summary": "Edit what buyers see: store details, introduction, picture and background. You can also close your store here.",
+						"steps": {
+							"account": "Open Store settings. Your sign-in email and phone are read-only; contact support to change them.",
+							"display": "Fill in store name, store phone, contact name (up to 50 characters), contact mobile (10 digits starting with 09) and support email.",
+							"address": "Choose county or city and district and enter the store address. The website field is optional.",
+							"about": "Optionally add awards or highlights, and say who you are and what you sell in the introduction.",
+							"images": "Change your picture and background in the store appearance preview; a crop window opens.",
+							"preview": "Switch the preview between mobile and web, and open your business card next to it.",
+							"save": "After changing text fields, save your store details."
+						},
+						"notes": {
+							"apply": "Text fields take effect only after saving. The picture and background apply once you confirm the upload.",
+							"close": "Closing your store hides it and its products and removes your seller role; your account and buyer side remain. You can't close with unfinished orders, and it can't be undone."
+						}
+					},
+					"s3-2": {
+						"title": "Seller verification",
+						"summary": "Platform approval and a payment setup are needed before your store goes public and takes payments. Individuals and businesses fill in different details.",
+						"steps": {
+							"type": "Open seller verification, choose individual or business and start a draft.",
+							"company": "Businesses enter company details: the 8-digit business number looks them up and fills them in.",
+							"business": "Enter operating details: contact, support email, location and address. Businesses can add optional documents.",
+							"draft": "The form saves drafts automatically and lists the required fields still missing.",
+							"submit": "Confirm you've read the personal data notice and submit.",
+							"payment": "After approval, your payment account is created. Finish its setup with the payment provider, which collects identity and bank details; the platform doesn't handle them."
+						},
+						"notes": {
+							"result": "You're notified of the result when the review is finished.",
+							"rejected": "If it's returned, the page shows why; fix it and submit again.",
+							"restart": "To change seller type, start over or discard the draft. Uploaded data is removed."
+						}
+					},
+					"s3-3": {
+						"title": "Wallet and verification",
+						"summary": "Check verification and payment status, and your completed transactions.",
+						"steps": {
+							"open": "Open Wallet and verification to check your status.",
+							"verify": "If you aren't verified yet, the page takes you to seller verification (see 3.2).",
+							"list": "Once verified, Transactions lists completed orders with number, date and amount.",
+							"detail": "Open an order from the list, or view all orders."
+						}
+					}
+				}
+			},
+			"ch4": {
+				"name": "Products",
+				"items": {
+					"s4-1": {
+						"title": "Product list",
+						"summary": "View, search and manage your products: publish, edit, reprice, delete or read reviews.",
+						"steps": {
+							"open": "Open Products. Refresh and Add product are at the top.",
+							"filter": "Filter with the cards: all, published, unpublished, low stock and drafts.",
+							"search": "Search by name, tag or category.",
+							"columns": "Each row shows the product, rating, category, price, stock, favorites, sales, listing date and status. Choose the status to publish or unpublish.",
+							"actions": "Use Edit, Preview, Prices or Delete in the actions column.",
+							"more": "Load more at the bottom of the list."
+						},
+						"notes": {
+							"delete": "Unpublish a product before deleting it."
+						}
+					},
+					"s4-2": {
+						"title": "Add a product",
+						"steps": {
+							"open": "Open Add product.",
+							"basic": "Basic information: name, category and subcategory, and optional tags.",
+							"images": "Images: up to 9, the first is the main image.",
+							"description": "Description: add paragraphs, images, lists and tables.",
+							"sku": "Options and prices: up to two option groups, each option with a price, optional original price and initial stock.",
+							"shipping": "Choose a shipping profile for fees and handling time. Optionally set a low-stock threshold in the advanced settings.",
+							"publish": "Publish to sell it, or save it as a draft."
+						}
+					},
+					"s4-3": {
+						"title": "Edit a product",
+						"summary": "Change an existing product. The form matches Add product and is filled in for you.",
+						"steps": {
+							"open": "Choose Edit in the product list.",
+							"change": "Edit the fields as when adding (see 4.2). A published product can be saved directly.",
+							"stock": "Adjust the stock of existing options under Inventory."
+						}
+					},
+					"s4-4": {
+						"title": "Inventory",
+						"summary": "See stock and low-stock status for every product and adjust it per option.",
+						"steps": {
+							"open": "Open Inventory. The top shows product count, low stock and sold-out options.",
+							"table": "The table lists product, total stock, low-stock threshold and status.",
+							"filter": "Filter by all, low stock only or sold-out options only, or search by name.",
+							"adjust": "Choose Adjust stock to change or set each option's quantity.",
+							"export": "Export the current list, or refresh it."
+						}
+					}
+				}
+			},
+			"ch5": {
+				"name": "Orders and shipping",
+				"items": {
+					"s5-1": {
+						"title": "Order list",
+						"steps": {
+							"tabs": "Open Order management and switch between To ship, Shipped, Closed and Returns & claims. Closed means you have nothing left to do; it includes completed, refunded and cancelled orders, so it is not a sales count.",
+							"search": "Search by order number, recipient or product.",
+							"ship": "For an order to ship, choose Ship, enter the carrier and tracking number and confirm. It can't be changed afterwards.",
+							"export": "Export the current list, or refresh it."
+						},
+						"notes": {
+							"deadline": "An order not shipped in time is cancelled and the buyer is refunded in full."
+						}
+					},
+					"s5-2": {
+						"title": "Returns and claims",
+						"summary": "Handle buyers' return requests and not-received reports.",
+						"steps": {
+							"open": "Open the Returns & claims tab under Order management and choose Handle to open the order.",
+							"reply": "Within 3 days, approve, decline, or refund without a return. When approving, enter a return address; if you pay shipping, also attach a prepaid return label with its carrier and tracking number.",
+							"receive": "When the items arrive, confirm receipt with a full refund or a partial refund after a deduction. If they haven't arrived, you can extend once by 14 days."
+						}
+					}
+				}
+			},
+			"ch6": {
+				"name": "Marketing",
+				"items": {
+					"s6-1": {
+						"title": "Coupon list",
+						"summary": "See your coupons and how many were claimed; create, view or withdraw them.",
+						"steps": {
+							"open": "Open Coupons. Each shows its discount, dates, claims and status: active, not started, fully claimed or ended.",
+							"create": "Choose Create coupon.",
+							"view": "Choose View to see a coupon.",
+							"revoke": "Choose Withdraw and confirm to end it."
+						},
+						"notes": {
+							"limit": "A store can have up to 5 active coupons at a time.",
+							"void": "Withdrawing voids unused coupons. Coupons already applied to open orders are not affected."
+						}
+					},
+					"s6-2": {
+						"title": "Create a coupon",
+						"summary": "Set the discount, minimum spend, audience and dates.",
+						"steps": {
+							"basic": "Basic information: a name (up to 40 characters) and a fixed amount or percentage.",
+							"discount": "Discount: an amount or a whole percentage from 1 to 99, and a minimum spend (0 for none). A percentage coupon needs a maximum discount.",
+							"audience": "Audience: all buyers, store members or selected buyers and segments (at least 1).",
+							"issue": "Issue settings: an optional total limit, and start and end dates. It works until 23:59 on the end date.",
+							"confirm": "Choose Create and issue."
+						}
+					},
+					"s6-3": {
+						"title": "View a coupon",
+						"summary": "View shows a coupon read-only.",
+						"notes": {
+							"fixed": "Terms are fixed once issued. Withdraw it and create a new one to change them."
+						}
+					},
+					"s6-4": {
+						"title": "Posts",
+						"summary": "See your posts and their engagement; edit, delete, reschedule, publish or unpublish them.",
+						"steps": {
+							"open": "Open Posts and filter by all, published, scheduled, drafts or unpublished.",
+							"create": "Choose New post (or Publish your first post).",
+							"view": "Open a post in full to read it and manage its comments.",
+							"toggle": "Publish, unpublish or republish to control what buyers see. Unpublished content is kept.",
+							"schedule": "Scheduled posts can be rescheduled or cancelled.",
+							"edit": "Edit to change a post, or delete it after confirming."
+						},
+						"notes": {
+							"photo": "A post needs at least one photo before it can be published.",
+							"takedown": "Buyers can't see a post the platform has taken down, even if you publish it."
+						}
+					},
+					"s6-5": {
+						"title": "Write and edit posts",
+						"summary": "Write text, add an image and tags, and optionally link a published product.",
+						"steps": {
+							"open": "Choose New post in Posts, or edit an existing one.",
+							"image": "Choose an image. You can enhance it with AI, replace it or remove it.",
+							"text": "Write the post text (up to 2,000 characters). Type # to add tags.",
+							"product": "Optionally link a product.",
+							"release": "Publish now, schedule it or save it as a draft."
+						},
+						"notes": {
+							"schedule": "Schedule times are Taipei time, from 5 minutes to 90 days ahead."
+						}
+					}
+				}
+			},
+			"ch7": {
+				"name": "Customers",
+				"items": {
+					"s7-1": {
+						"title": "Customer list",
+						"summary": "See your customers by category, tag and order, and message them.",
+						"steps": {
+							"open": "Open Customers. The top shows your customer count.",
+							"filter": "Switch between All and VIP, and filter by tag.",
+							"sort": "Sort by first purchase, amount spent or order count.",
+							"row": "The list shows customer, tags, orders, total spent and last purchase. Open details or send a message."
+						}
+					},
+					"s7-2": {
+						"title": "Customer details",
+						"summary": "One customer's category, tags, totals and purchase history.",
+						"steps": {
+							"open": "Choose Customer details in the list.",
+							"category": "Set Regular customer or VIP under Customer category.",
+							"tags": "Add tags with Enter or Add, and remove them as needed.",
+							"history": "Review total orders, total spent and purchase history.",
+							"act": "Issue a coupon to this customer (see 6.2) or send a message."
+						}
+					}
+				}
+			},
+			"ch8": {
+				"name": "Customer messages",
+				"items": {
+					"s8-1": {
+						"title": "Messages",
+						"summary": "All your conversations with buyers, with unread counts and filters.",
+						"steps": {
+							"open": "Open Messages. The heading shows conversation and unread counts.",
+							"search": "Search by customer, phone or message text.",
+							"filter": "Filter by message status, customer category, tag and time. Clear filters to reset.",
+							"enter": "Open the chat, or open the customer's details."
+						}
+					},
+					"s8-2": {
+						"title": "Chat",
+						"summary": "A one-to-one conversation with a buyer.",
+						"steps": {
+							"send": "Type a message and send it. Shift + Enter adds a line.",
+							"image": "Use the image button to send pictures.",
+							"quick": "In a new conversation you can use a quick reply.",
+							"status": "You see whether the other person is online, and which messages were read."
+						},
+						"notes": {
+							"offline": "Offline recipients get the message when they return.",
+							"network": "Chat reconnects after a network drop, and sent messages are still delivered."
+						}
+					}
+				}
+			},
+			"ch10": {
+				"name": "Notifications and AI tools",
+				"items": {
+					"s10-1": {
+						"title": "Notification center",
+						"summary": "View and manage notices about orders, returns, chat, announcements and more.",
+						"steps": {
+							"open": "Open the Notification center; the top shows the unread count.",
+							"filter": "Switch categories with the tabs.",
+							"read": "Mark all as read, or delete single notices.",
+							"group": "Similar notices are grouped and can be expanded or collapsed.",
+							"more": "Load more, or open notification settings."
+						}
+					},
+					"s10-2": {
+						"title": "Notification settings",
+						"summary": "Choose which notices you get. Seller and buyer settings are separate.",
+						"steps": {
+							"open": "Open notification settings; they apply to your seller side.",
+							"toggle": "Switch each kind, such as chat, reviews, comments, new followers and announcements.",
+							"saved": "Changes save automatically."
+						},
+						"notes": {
+							"locked": "Essential notices about orders, returns, payouts and your account can't be turned off completely."
+						}
+					}
+				}
+			},
+			"appendix": {
+				"name": "Appendix",
+				"items": {
+					"sapB": {
+						"title": "Suggested order for getting started",
+						"summary": "New sellers can follow this order, from creating a store to the first order.",
+						"steps": {
+							"store": "1.2: Create your store.",
+							"setup": "2.3: Finish the opening tasks, including verification, payment account and shipping fees.",
+							"product": "4.2: Add and publish your first product.",
+							"promote": "6.1 onwards: Create a coupon and publish a post."
+						}
+					}
+				}
+			}
+		}
+	},
+	"contact": {
+		"meta": {
+			"title": "Contact us",
+			"description": "Need help? Contact Hawkr about orders, payments and your account, about selling or distribution partnerships, or about business, media and brand collaboration."
+		},
+		"page": {
+			"eyebrow": "Contact Us",
+			"title": "Contact us",
+			"intro": "Whether it's about an order or a return, selling with us, or a distribution or brand partnership, leave us a message and we'll reply as soon as we can.",
+			"emailLabel": "Email",
+			"lineLabel": "LINE",
+			"lineValue": "Add our official account",
+			"hoursLabel": "Service hours",
+			"hoursValue": "Monday to Friday, 09:00–18:00 (Taipei time)",
+			"name": "Name",
+			"email": "Email",
+			"phone": "Phone",
+			"subject": "Subject",
+			"subjectPlaceholder": "Choose a subject",
+			"message": "Message",
+			"messagePlaceholder": "Tell us what you need",
+			"submit": "Send",
+			"submitting": "Sending your message…",
+			"close": "Close",
+			"thanksTitle": "Thank you for your message",
+			"thanksBody": "We've received your message and will reply soon.",
+			"confirm": "OK"
+		},
+		"subjects": {
+			"supplier": "Supplier question",
+			"procurement": "Business purchasing",
+			"market": "Marketplace",
+			"aftersales": "Orders and returns",
+			"payment": "Payments to sellers",
+			"investor": "Investors",
+			"partnership": "Cross-industry partnership",
+			"careers": "Careers",
+			"other": "Other"
+		}
+	},
+	"help": {
+		"title": "Help center",
+		"subtitle": "We want you to browse with confidence, enjoy shopping and eat well.",
+		"faqHeading": "Frequently asked questions",
+		"contactHeading": "Contact us",
+		"supportTitle": "Support, business and media",
+		"supportDetail": "supports@example.com",
+		"policyHeading": "Policies and terms",
+		"returnPolicyTitle": "Return policy",
+		"returnPolicyDetail": "Scope, process and time limits",
+		"termsTitle": "Terms of Service",
+		"privacyTitle": "Privacy Policy"
+	}
+}

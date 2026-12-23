@@ -3,6 +3,7 @@
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import CardDetails from "@/features/content/shared/CardDetails";
+import type { CardLabels } from "@/lib/content/help";
 
 type Gsap = typeof import("gsap")["gsap"];
 
@@ -14,9 +15,8 @@ export default function ExpandableCard({
 	note,
 	notes,
 	steps,
-	stepsLabel = "操作步驟",
 	href,
-	hrefLabel = "前往這個頁面",
+	labels,
 	gsapRef,
 	reducedMotion,
 }: {
@@ -28,10 +28,9 @@ export default function ExpandableCard({
 	note?: string;
 	notes?: string[];
 	steps?: string[];
-	stepsLabel?: string;
 
 	href?: string;
-	hrefLabel?: string;
+	labels: CardLabels;
 	gsapRef: MutableRefObject<Gsap | null>;
 	reducedMotion: boolean;
 }) {
@@ -169,9 +168,8 @@ export default function ExpandableCard({
 						body={body}
 						notes={allNotes}
 						steps={steps}
-						stepsLabel={stepsLabel}
 						href={href}
-						hrefLabel={hrefLabel}
+						labels={labels}
 					/>
 				</div>
 			</div>

@@ -17,9 +17,8 @@ import { useCarouselAutoplay } from "@/components/shared/useCarouselAutoplay";
 import { usePrefersReducedMotion } from "@/lib/a11y/reduced-motion";
 import type { PostListItem } from "@/lib/api/openapi-types";
 import { listCategories, trendingHashtags } from "@/lib/catalog/public";
-
-import type { NavItem, NavMegaLink } from "@/lib/content/data";
 import { postCardPresetForMedia, resolveCdnUrl } from "@/lib/media/cdn";
+import type { NavItem, NavMegaLink } from "@/lib/navigation/nav-items";
 import { fetchTrendingPosts, fetchTrendingPostTags } from "@/lib/posts/repo";
 import { queryKeys } from "@/lib/query/keys";
 import type { MegaMenuDynamicLinks } from "./MegaMenu";
@@ -52,7 +51,7 @@ function withTrendingHashtags(
 	hashtags: TrendingHashtagLink[],
 ): NavItem[] {
 	return items.map((item) => {
-		if (item.label !== "Hawkr 動態" || !item.panel) return item;
+		if (item.href !== "/feed" || !item.panel) return item;
 		return {
 			...item,
 			panel: {
@@ -103,7 +102,7 @@ export default function MegaMenuPanel({
 	const trendingQuery = useQuery({
 		queryKey: queryKeys.postTags.trending({ limit: 5 }),
 		queryFn: ({ signal }) => fetchTrendingPostTags({ limit: 5, signal }),
-		enabled: item.label === "Hawkr 動態",
+		enabled: item.href === "/feed",
 	});
 	const trendingHashtags = React.useMemo<TrendingHashtagLink[]>(
 		() =>

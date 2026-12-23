@@ -93,7 +93,13 @@
 			"alreadyLinked": "This sign-in account is already linked to another account."
 		}
 	},
-	"navigation": {},
+	"navigation": {
+		"feed": "Hawkr 動態",
+		"market": "Hawkr 市集",
+		"search": "Search",
+		"categories": "Categories",
+		"trendingHashtags": "Trending hashtags"
+	},
 	"product": {
 		"reviewsUnavailable": {
 			"title": "Product reviews",
@@ -660,44 +666,10 @@
 		}
 	},
 	"content": {
-		"faqMetaDescription": "Answers to common Hawkr questions in one place: signing up and logging in, ordering and payment, delivery times, returns and after-sales, seller onboarding and account settings. Whether you are buying for the first time or want to list your products, you can get started on the platform faster.",
-		"faqVipQuestion": "How do I mark a customer as VIP?",
-		"faqVipAnswer": "Open Customer Management, select a customer to open the details, and use the category buttons at the top to set Regular or VIP.",
-		"faqBuyerCancelAnswer": "Orders can't be changed. You can cancel an order in My orders before the seller ships it. For a made-to-quote order you've paid for, ask the seller to cancel it. Once an order has shipped, use the return process instead.",
-		"faqSellerCancelStepReason": "Enter the reason (visible to the buyer).",
-		"faqVipStepPick": "Use the category buttons at the top to choose Regular / VIP.",
-		"guideCustomerFilter": "Switch between All and VIP, and filter or sort by tag.",
-		"guideCustomerClass": "Use Customer Category to set Regular or VIP.",
-		"guideOrderTabs": "Open Orders and switch between the To ship, Shipped and Closed tabs. Closed means you have nothing left to do for the order. It includes completed, refunded and cancelled orders, so it is not a sales count.",
 		"overviewOrderTabs": "View orders to ship, shipped and closed separately",
 		"overviewOrderAmounts": "Check what the buyer paid and your expected payout",
 		"showcaseOrders": "Orders to ship, shipped and closed are kept apart, and you can ship them right from the list.",
-		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags",
-		"faqReturnApplyQ": "How do I request a return or report that my order didn't arrive?",
-		"faqReturnApplyA": "Open a shipped order that isn't completed yet in My orders, choose \"Have a problem?\", then pick whether it didn't arrive or you want to return it for a refund.",
-		"faqReturnApplyNote": "You can't apply once an order is completed. Without a receipt confirmation, an order completes 14 days after the longest delivery time has passed since shipping, and no earlier than 21 days after shipping. After you confirm receipt, it completes 7 days later. An order doesn't complete while a case is open.",
-		"faqReturnApplyStepOpen": "Go to My orders and open the order.",
-		"faqReturnApplyStepChoose": "Choose \"Have a problem?\" and pick what happened.",
-		"faqReturnApplyStepDetail": "For a return, choose a reason. You can add a description and up to 3 photos.",
-		"faqReturnApplyStepSubmit": "Submit. The seller has 3 days to reply. For defective, wrong or not-as-described items with no reply, you're refunded in full and keep the item; for other reasons the request counts as approved and you pay return shipping.",
-		"faqNotReceivedQ": "When can I report that my order didn't arrive?",
-		"faqNotReceivedA": "Once the longest delivery time has passed since shipping and you haven't confirmed receipt. If the seller doesn't reply within 3 days, you get a full refund. Each order allows up to 2 reports.",
-		"faqShipBackQ": "What happens after my return is approved?",
-		"faqShipBackA": "Send the items to the return address within 7 days. If the seller pays shipping, download the return label from the case page, use it, then choose \"I have shipped it\". If you pay shipping, enter the carrier and tracking number on the case page. If you miss the deadline, the case closes without a refund. The seller confirms receipt and refunds you; if the seller doesn't confirm in time, the items count as received and you get a full refund.",
-		"faqPartialRefundQ": "Can the seller deduct from my refund?",
-		"faqPartialRefundA": "After receiving the return, the seller can deduct at most 50% of the refundable amount and must give a reason with photos. Refunds go back to your original payment method.",
-		"faqRejectedQ": "What if my request is rejected?",
-		"faqRejectedA": "Sellers can't reject returns for defective, wrong or not-as-described items. If another request is rejected, contact the seller. You can apply again while the order isn't completed, up to 2 return requests per order.",
-		"faqSellerReturnQ": "How do I handle after-sale requests?",
-		"faqSellerReturnA": "Review them in the After-sales tab under Order management. Reply within 3 days. For defective, wrong or not-as-described items you can only approve the return or refund without a return, and with no reply the buyer is refunded in full and keeps the item. Other returns with no reply count as approved and the buyer pays return shipping. An unanswered not-received report is refunded in full.",
-		"sellerGuideAfterSaleTitle": "After-sales",
-		"sellerGuideAfterSaleSummary": "Handle buyers' return requests and not-received reports.",
-		"sellerGuideAfterSaleStepOpen": "Open the After-sales tab under Order management and choose Handle to open the order.",
-		"sellerGuideAfterSaleStepReply": "Within 3 days, approve, reject, or refund without a return. Enter a return address when you approve; if you pay shipping, also attach a prepaid return label with its carrier and tracking number.",
-		"sellerGuideAfterSaleStepReceive": "When the items arrive, confirm receipt with a full refund or a partial refund after a deduction. If they haven't arrived, you can extend once by 14 days.",
-		"sellerGuideAfterSaleNoteLimit": "A deduction can be at most 50% of the refundable amount and needs a reason and at least one photo.",
-		"sellerGuideAfterSaleNoteReject": "Only change-of-mind and other returns can be rejected. A not-received report can be rejected with a reason.",
-		"sellerGuideAfterSaleNoteDeadline": "If a deadline passes, the system approves the request, refunds it in full, or treats the return as received and refunds it."
+		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags"
 	},
 	"payment": {
 		"submit": "Pay now",

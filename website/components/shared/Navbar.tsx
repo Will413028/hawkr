@@ -40,12 +40,12 @@ import { resolveAuthRailMode } from "@/lib/auth/auth-rail";
 import { useAuth } from "@/lib/auth/context";
 import { loginPath } from "@/lib/auth/redirect";
 import { getActiveRole, type RoleSlot } from "@/lib/auth/storage";
-import { navItems } from "@/lib/content/data";
 import { usePathname } from "@/lib/intl/navigation";
 import {
 	cancelMainNavPointerIntent,
 	prefetchMainNavOnIntent,
 } from "@/lib/navigation/main-nav-prefetch";
+import { buildNavItems } from "@/lib/navigation/nav-items";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { cn } from "@/lib/utils/cn";
 
@@ -281,12 +281,14 @@ export default function Navbar({ megaMenuDynamicLinks }: NavbarProps = {}) {
 	const showHomeSearch =
 		isHome && (railMode === "guest" || railMode === "buyer");
 	const moveHomeSearchBelowNavbar = isHome && railMode === "buyer";
+	const tNav = useTranslations("navigation");
+	const navItems = React.useMemo(() => buildNavItems(tNav), [tNav]);
 	const visibleMenuItems = React.useMemo(
 		() =>
 			showHomeSearch
 				? navItems.filter((item) => item.href !== "/search")
 				: navItems,
-		[showHomeSearch],
+		[showHomeSearch, navItems],
 	);
 
 	const prefetchHome = React.useCallback(

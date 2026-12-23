@@ -5,23 +5,35 @@ import Link from "@/components/shared/Link";
 import ContentIcon from "@/features/content/shared/ContentIcon";
 import ExpandableCard from "@/features/content/shared/ExpandableCard";
 import useReducedMotion from "@/features/content/shared/useReducedMotion";
-import { faqCategories } from "@/lib/content/data";
+import type {
+	CardLabels,
+	FaqCategoryView,
+	FaqPageText,
+} from "@/lib/content/help";
 
 type Gsap = typeof import("gsap")["gsap"];
 
-export default function FaqPage() {
+export default function FaqPage({
+	categories,
+	text,
+	labels,
+}: {
+	categories: FaqCategoryView[];
+	text: FaqPageText;
+	labels: CardLabels;
+}) {
 	const [audience, setAudience] = useState<"buyer" | "seller">("buyer");
 	const [activeFaqCategory, setActiveFaqCategory] = useState("buyer-account");
 	const reducedMotion = useReducedMotion();
 
-	const visibleCategories = faqCategories.filter(
+	const visibleCategories = categories.filter(
 		(cat) => cat.audience === audience,
 	);
 
 	const handleAudience = (next: "buyer" | "seller") => {
 		if (next === audience) return;
 		setAudience(next);
-		const first = faqCategories.find((cat) => cat.audience === next);
+		const first = categories.find((cat) => cat.audience === next);
 		if (first) setActiveFaqCategory(first.id);
 	};
 
@@ -71,18 +83,18 @@ export default function FaqPage() {
 	return (
 		<section className="section relative overflow-hidden">
 			<div className="content-container">
-				<h1 className="sr-only">常見問題</h1>
+				<h1 className="sr-only">{text.heading}</h1>
 
 				<div className="flex flex-col items-center gap-3 mb-9 text-center">
 					<span className="font-[var(--font-primary)] text-[length:var(--text-xl)] font-bold leading-7 text-[var(--color-primary)] uppercase">
-						Return and Exchange Policy
+						{text.eyebrow}
 					</span>
 					<h2 className="font-[var(--font-chinese)] text-[length:var(--text-4xl)] font-bold leading-10 text-[var(--ink-body)] m-0">
-						FAQ
+						{text.title}
 					</h2>
 					<div className="w-20 h-1 bg-[var(--color-primary)] rounded-full" />
 					<p className="font-[var(--font-chinese)] text-[length:var(--text-lg)] font-normal leading-7 text-[var(--ink-body)] max-w-[786px] m-0">
-						Hawkr 的常見問題與解答
+						{text.subtitle}
 					</p>
 				</div>
 
@@ -92,7 +104,7 @@ export default function FaqPage() {
 							<div
 								className="flex gap-1 p-1 rounded-[14px] border border-hk-border-soft max-[1024px]:w-full"
 								role="tablist"
-								aria-label="FAQ 對象"
+								aria-label={text.audienceLabel}
 							>
 								{(["buyer", "seller"] as const).map((aud) => (
 									<button
@@ -103,13 +115,13 @@ export default function FaqPage() {
 										onClick={() => handleAudience(aud)}
 										className={`flex-1 h-10 rounded-[10px] border-none cursor-pointer font-[var(--font-chinese)] text-[length:var(--text-base)] font-bold transition-colors duration-200 ${audience === aud ? "bg-hk-primary text-hk-inverse" : "bg-transparent text-hk-body hover:bg-hk-surface-glass-hover"}`}
 									>
-										{aud === "buyer" ? "買家" : "賣家"}
+										{text[aud]}
 									</button>
 								))}
 							</div>
-							<nav aria-label="FAQ categories">
+							<nav aria-label={text.categoriesLabel}>
 								<div className="font-[var(--font-chinese)] text-[length:var(--text-lg)] font-bold text-hk-heading px-4 max-[1024px]:w-full">
-									問題分類
+									{text.categoriesTitle}
 								</div>
 								<div className="w-full h-[1px] bg-[rgba(86,86,86,0.15)] max-[1024px]:w-full"></div>
 								<div className="flex flex-col gap-2 max-[1024px]:flex-row max-[1024px]:flex-wrap max-[1024px]:gap-1">
@@ -132,16 +144,16 @@ export default function FaqPage() {
 							</nav>
 							<div className="bg-hk-surface-card border border-hk-border-soft rounded-[var(--radius-lg)] p-6 shadow-hk-card flex flex-col gap-2 max-[1024px]:w-full max-[1024px]:flex-row max-[1024px]:items-center max-[1024px]:gap-3 max-[480px]:flex-col">
 								<p className="font-[var(--font-chinese)] text-[length:var(--text-base)] font-bold text-hk-heading m-0">
-									找不到答案？
+									{text.supportTitle}
 								</p>
 								<p className="font-[var(--font-chinese)] text-[length:var(--text-sm)] font-normal text-hk-body m-0">
-									我們的客服團隊隨時準備為你服務。
+									{text.supportBody}
 								</p>
 								<Link
 									href="/contact"
 									className="hk-cta-primary w-full p-[7px_0] bg-hk-primary text-hk-inverse font-[var(--font-chinese)] text-[length:var(--text-sm)] font-bold border-none rounded-[10px] cursor-pointer text-center transition-[filter,background-color] duration-200 hover:brightness-110 max-[1024px]:w-auto max-[1024px]:p-[7px_24px] max-[1024px]:whitespace-nowrap max-[480px]:w-full"
 								>
-									聯繫客服
+									{text.supportAction}
 								</Link>
 							</div>
 						</aside>
@@ -167,12 +179,13 @@ export default function FaqPage() {
 									<div className="flex flex-col gap-4 [perspective:1400px]">
 										{cat.items.map((item, itemIdx) => (
 											<ExpandableCard
-												key={`fqi-${cat.id}-${item.q}`}
+												key={`fqi-${cat.id}-${item.id}`}
 												id={`faq-${cat.id}-${itemIdx}`}
 												title={item.q}
 												body={item.a}
 												note={item.note}
 												steps={item.steps}
+												labels={labels}
 												gsapRef={gsapRef}
 												reducedMotion={reducedMotion}
 											/>

@@ -72,8 +72,8 @@ test("seller landing adds Scroll World before the untouched original story", () 
 
 test("public seller acquisition copy keeps commercial fee terms private", () => {
 	const landing = source("features/seller/landing/SellerLandingPage.tsx");
-	const faqData = source("lib/content/data.ts");
-	const guideData = source("lib/content/seller-guide-data.ts");
+	const faqData = source("lib/content/help/zh-TW.json");
+	const guideData = source("lib/content/help/en.json");
 	const terms = source("features/legal/pages/TermsPage.tsx");
 	const returnPolicy = source("features/legal/pages/ReturnPolicyPage.tsx");
 	const userPolicy = source("features/legal/pages/UserPolicyPage.tsx");

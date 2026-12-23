@@ -93,7 +93,13 @@
 			"alreadyLinked": "這個登入帳號已連結到別的帳號"
 		}
 	},
-	"navigation": {},
+	"navigation": {
+		"feed": "Hawkr 動態",
+		"market": "Hawkr 市集",
+		"search": "搜尋",
+		"categories": "商品分類",
+		"trendingHashtags": "熱門 hashtag"
+	},
 	"product": {
 		"reviewsUnavailable": {
 			"title": "商品評價",
@@ -660,44 +666,10 @@
 		}
 	},
 	"content": {
-		"faqMetaDescription": "Hawkr 常見問題一次解答：從註冊登入、下單流程與付款方式，到配送到貨時間、退換貨與售後處理，以及賣家入駐流程、帳號設定等常見疑問，全部整理在這裡。無論你是第一次採買的買家或想上架的賣家，都能更快上手平台操作，安心採買與販售每一天的新鮮食材。",
-		"faqVipQuestion": "如何將客戶設為VIP？",
-		"faqVipAnswer": "進入「客戶管理」點選客戶開啟詳情，使用上方分類按鈕即可設定為一般或VIP。",
-		"faqBuyerCancelAnswer": "訂單目前無法修改。賣家出貨前，你可以在「我的訂單」取消訂單；依你的需求報價的詢價訂單，付款後請聯絡賣家取消。已出貨的訂單請改走退換貨流程。",
-		"faqSellerCancelStepReason": "填寫取消原因（買家看得到）。",
-		"faqVipStepPick": "使用上方分類按鈕選擇一般／VIP。",
-		"guideCustomerFilter": "用「全部」「VIP」切換類型，並可以依標籤篩選與排序。",
-		"guideCustomerClass": "用「客戶分類」設定「一般」或「VIP」。",
-		"guideOrderTabs": "打開「訂單管理」，用分頁切換：待出貨／已出貨／已結束（「已結束」是這筆你不用再處理了，包含已完成、退款與已取消，不是成交筆數）。",
 		"overviewOrderTabs": "分開查看待出貨、已出貨與已結束訂單",
 		"overviewOrderAmounts": "核對買家實付與預計撥入的金額",
 		"showcaseOrders": "待出貨、已出貨、已結束清楚分流，出貨與取件動作在列表上就能完成。",
-		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選",
-		"faqReturnApplyQ": "如何申請退貨或回報沒收到？",
-		"faqReturnApplyA": "在「我的訂單」打開已出貨、尚未完成的訂單，按「有問題？」，選擇沒收到，或收到了想退貨退款。",
-		"faqReturnApplyNote": "訂單完成後無法再申請。未確認收貨時，訂單在出貨日加最長配送天數再加 14 天完成，且不早於出貨後 21 天；確認收貨後 7 天完成。有未結案的售後時，訂單不會完成。",
-		"faqReturnApplyStepOpen": "進入「我的訂單」並開啟訂單。",
-		"faqReturnApplyStepChoose": "按「有問題？」並選擇狀況。",
-		"faqReturnApplyStepDetail": "退貨需選擇原因，可補充說明並上傳最多 3 張照片。",
-		"faqReturnApplyStepSubmit": "送出後賣家需在 3 天內回覆。瑕疵、寄錯、與描述不符逾期未回覆會直接全額退款，不用寄回；其他原因逾期視為同意，寄回運費由你負擔。",
-		"faqNotReceivedQ": "什麼時候可以回報沒收到？",
-		"faqNotReceivedA": "出貨日起超過最長配送天數、且你還沒確認收貨時可以回報。賣家 3 天內沒有回覆就全額退款。每筆訂單最多回報 2 次。",
-		"faqShipBackQ": "同意退貨之後要做什麼？",
-		"faqShipBackA": "在 7 天內把商品寄到指定的退貨地址。運費由賣家負擔時，在案件頁下載退貨單寄回，再按「我已寄出」；運費由你負擔時，在案件頁填寫物流商與追蹤號。逾期未完成，案件會結束且不退款。賣家收到後確認收貨並退款；賣家在期限內沒有確認，就視為收到並全額退款。",
-		"faqPartialRefundQ": "退款金額會被扣嗎？",
-		"faqPartialRefundA": "賣家收到退貨後最多可扣可退金額的 50%，扣款時必須填寫原因並附照片。退款依原付款方式退回。",
-		"faqRejectedQ": "申請被拒絕怎麼辦？",
-		"faqRejectedA": "瑕疵、寄錯、與描述不符的退貨，賣家不能拒絕。其他情況被拒絕時，可以聯絡賣家；訂單尚未完成且次數未滿時可以再申請，每筆訂單退貨最多 2 次。",
-		"faqSellerReturnQ": "如何處理售後申請？",
-		"faqSellerReturnA": "在「訂單管理」的「售後」分頁查看並處理。請在 3 天內回覆：瑕疵、寄錯、與描述不符的退貨只能同意退貨或免寄回直接退款，逾期會全額退款且買家不用寄回；其他原因的退貨逾期視為同意，寄回運費由買家負擔。沒收到逾期會全額退款。",
-		"sellerGuideAfterSaleTitle": "售後處理",
-		"sellerGuideAfterSaleSummary": "處理買家的退貨申請與沒收到回報。",
-		"sellerGuideAfterSaleStepOpen": "打開「訂單管理」的「售後」分頁，按「處理」開啟訂單。",
-		"sellerGuideAfterSaleStepReply": "在 3 天內同意、拒絕或免寄回直接退款；同意退貨時填寫退貨地址，運費由你負擔時另附已付款的退貨單、物流公司與追蹤號碼。",
-		"sellerGuideAfterSaleStepReceive": "收到寄回的商品後確認收貨：全額退款，或扣款後部分退款。還沒收到可延長一次 14 天。",
-		"sellerGuideAfterSaleNoteLimit": "扣款最多為可退金額的 50%，必填原因並附至少一張照片。",
-		"sellerGuideAfterSaleNoteReject": "只有「改變心意」與「其他」可以拒絕；沒收到回報可以拒絕並附理由。",
-		"sellerGuideAfterSaleNoteDeadline": "期限到了沒有處理，系統會代為同意、直接全額退款，或視為收到並退款。"
+		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選"
 	},
 	"payment": {
 		"submit": "確認付款",

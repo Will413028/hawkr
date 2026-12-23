@@ -4,20 +4,18 @@ import { useCallback, useMemo, useState } from "react";
 import { Input, Select, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { getEnv } from "@/lib/config/env";
+import type { ContactPageText, ContactSubject } from "@/lib/content/help";
 
 const GOOGLE_FORM_URL =
 	"https://docs.google.com/forms/d/e/1FAIpQLSefqVw5BrXD70RksYvw25ks0x4jD-JEb0zUenKk5JYQxlu3ow/formResponse";
 
 const CONTACT_DETAILS: {
-	kind?: "line";
-	label: string;
-	value: string;
+	kind: "email" | "line" | "hours";
 	href?: string;
 	icon: React.ReactNode;
 }[] = [
 	{
-		label: "Email",
-		value: "supports@example.com",
+		kind: "email",
 		href: "mailto:supports@example.com",
 		icon: (
 			<svg
@@ -38,8 +36,6 @@ const CONTACT_DETAILS: {
 	},
 	{
 		kind: "line",
-		label: "LINE",
-		value: "加入官方帳號",
 		icon: (
 			<svg
 				aria-hidden="true"
@@ -57,8 +53,7 @@ const CONTACT_DETAILS: {
 		),
 	},
 	{
-		label: "服務時間",
-		value: "週一至週五 09:00–18:00",
+		kind: "hours",
 		icon: (
 			<svg
 				aria-hidden="true"
@@ -78,23 +73,23 @@ const CONTACT_DETAILS: {
 	},
 ];
 
-const SUBJECT_OPTIONS = [
-	"供應商問題",
-	"企業採購問題",
-	"商城問題",
-	"交易與售後問題",
-	"收帳問題",
-	"投資人問題",
-	"異業合作",
-	"徵才",
-	"其他",
-];
-
-export default function ContactPage() {
+export default function ContactPage({
+	text,
+	subjects,
+}: {
+	text: ContactPageText;
+	subjects: ContactSubject[];
+}) {
 	const { lineUrl } = getEnv();
+	const detailText = {
+		email: { label: text.emailLabel, value: "supports@example.com" },
+		line: { label: text.lineLabel, value: text.lineValue },
+		hours: { label: text.hoursLabel, value: text.hoursValue },
+	};
 	const contactDetails = CONTACT_DETAILS.flatMap((item) => {
-		if (item.kind !== "line") return [item];
-		return lineUrl ? [{ ...item, href: lineUrl }] : [];
+		const detail = { ...item, ...detailText[item.kind] };
+		if (item.kind !== "line") return [detail];
+		return lineUrl ? [{ ...detail, href: lineUrl }] : [];
 	});
 	const [contact, setContact] = useState({
 		name: "",
@@ -166,19 +161,19 @@ export default function ContactPage() {
 		<>
 			<section className="section relative overflow-hidden">
 				<div className="content-container relative z-10">
-					<h1 className="sr-only">聯絡我們</h1>
+					<h1 className="sr-only">{text.title}</h1>
 
 					<div className="mx-auto grid w-full max-w-[1040px] grid-cols-1 items-start gap-[var(--hkui-space-10)] px-[var(--hkui-space-5)] py-[var(--hkui-space-4)] sm:px-[var(--hkui-space-6)] sm:py-[var(--hkui-space-6)] lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-[var(--hkui-space-8)] lg:px-[var(--hkui-space-8)] lg:py-0">
 						<div className="flex flex-col gap-[var(--hkui-space-6)] lg:pt-[var(--hkui-space-4)]">
 							<div className="flex flex-col gap-[var(--hkui-space-3)]">
 								<span className="text-[length:var(--text-sm)] font-bold uppercase tracking-[4px] text-[var(--color-primary)]">
-									Contact Us
+									{text.eyebrow}
 								</span>
 								<h2 className="m-0 text-[length:var(--text-4xl)] font-bold leading-tight text-[color:var(--text-heading)]">
-									聯絡我們
+									{text.title}
 								</h2>
 								<p className="m-0 max-w-[40ch] text-[length:var(--text-base)] leading-[1.8] text-[color:var(--text-body)]">
-									無論是訂單與售後、賣家入駐，或是通路與品牌合作，留下你的訊息，我們會盡快回覆，陪你把從產地到餐桌的事做得更好。
+									{text.intro}
 								</p>
 							</div>
 
@@ -230,7 +225,7 @@ export default function ContactPage() {
 								floatingLabel
 								variant="bordered"
 								size="lg"
-								label="姓名"
+								label={text.name}
 								name="name"
 								value={contact.name}
 								onChange={handleChange}
@@ -241,7 +236,7 @@ export default function ContactPage() {
 								floatingLabel
 								variant="bordered"
 								size="lg"
-								label="E-mail"
+								label={text.email}
 								name="email"
 								value={contact.email}
 								onChange={handleChange}
@@ -252,7 +247,7 @@ export default function ContactPage() {
 								floatingLabel
 								variant="bordered"
 								size="lg"
-								label="電話"
+								label={text.phone}
 								name="phone"
 								value={contact.phone}
 								onChange={handleChange}
@@ -263,29 +258,29 @@ export default function ContactPage() {
 							<Select
 								variant="bordered"
 								size="lg"
-								label="主旨"
+								label={text.subject}
 								name="subject"
 								value={contact.subject}
 								onChange={handleChange}
 								isRequired
-								placeholder="請選擇主旨"
+								placeholder={text.subjectPlaceholder}
 							>
-								{SUBJECT_OPTIONS.map((opt) => (
-									<option key={opt} value={opt}>
-										{opt}
+								{subjects.map((subject) => (
+									<option key={subject.value} value={subject.value}>
+										{subject.label}
 									</option>
 								))}
 							</Select>
 							<Textarea
 								variant="bordered"
 								size="lg"
-								label="訊息內容"
+								label={text.message}
 								name="message"
 								value={contact.message}
 								onChange={handleChange}
 								minRows={5}
 								isRequired
-								placeholder="請輸入想詢問的內容"
+								placeholder={text.messagePlaceholder}
 							/>
 							<div className="flex justify-end mt-[var(--hkui-space-2)]">
 								<Button
@@ -293,9 +288,9 @@ export default function ContactPage() {
 									size="lg"
 									disabled={!canSubmit}
 									isLoading={submitting}
-									loadingLabel="送出聯絡資料中…"
+									loadingLabel={text.submitting}
 								>
-									送出
+									{text.submit}
 								</Button>
 							</div>
 						</form>
@@ -314,7 +309,7 @@ export default function ContactPage() {
 						type="button"
 						className="absolute inset-0 cursor-pointer border-0 bg-[rgb(var(--color-ink-950-rgb)/0.42)] backdrop-blur-[8px]"
 						onClick={closeDialog}
-						aria-label="關閉"
+						aria-label={text.close}
 					/>
 					<div className="relative z-[1] w-[min(92vw,420px)] rounded-[var(--radius-lg)] border border-[rgba(86,86,86,0.12)] bg-[var(--color-neutral-cream)] px-7 py-8 text-center shadow-[0_24px_72px_rgb(var(--color-ink-950-rgb)/0.24)]">
 						<div className="mb-[18px] inline-flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[rgb(var(--color-brand-primary-strong-rgb)/0.12)]">
@@ -337,17 +332,17 @@ export default function ContactPage() {
 							className="m-0 text-[length:var(--text-xl)] font-bold text-[var(--ink-heading)]"
 							id="contact-success-title"
 						>
-							感謝你的來信
+							{text.thanksTitle}
 						</h3>
 						<p className="my-[10px] mb-6 leading-[1.7] text-[var(--ink-body)]">
-							我們已收到你的訊息，將盡快回覆你。
+							{text.thanksBody}
 						</p>
 						<button
 							type="button"
 							className="hk-cta-primary inline-flex h-11 min-w-[120px] cursor-pointer items-center justify-center rounded-full border-0 bg-hk-primary font-bold text-hk-inverse hover:bg-hk-primary"
 							onClick={closeDialog}
 						>
-							確定
+							{text.confirm}
 						</button>
 					</div>
 				</div>

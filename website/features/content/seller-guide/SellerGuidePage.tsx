@@ -3,16 +3,28 @@
 import CardDetails from "@/features/content/shared/CardDetails";
 import ContentIcon from "@/features/content/shared/ContentIcon";
 import { useAuth } from "@/lib/auth/context";
-import { sellerGuideChapters } from "@/lib/content/seller-guide-data";
+import type {
+	CardLabels,
+	GuideChapterView,
+	GuidePageText,
+} from "@/lib/content/help";
 
-export default function SellerGuidePage() {
+export default function SellerGuidePage({
+	chapters,
+	text,
+	labels,
+}: {
+	chapters: GuideChapterView[];
+	text: GuidePageText;
+	labels: CardLabels;
+}) {
 	const { activeRole, status } = useAuth();
 	const frameWidthClass =
 		status !== "unknown" && activeRole === "seller"
 			? "w-[calc(100%_-_88px)]"
 			: "w-[calc(100%_-_48px)]";
 
-	const totalSteps = sellerGuideChapters.reduce(
+	const totalSteps = chapters.reduce(
 		(sum, chapter) =>
 			sum +
 			chapter.items.reduce(
@@ -32,16 +44,17 @@ export default function SellerGuidePage() {
 			>
 				<div className="flex flex-col gap-2">
 					<h1 className="m-0 font-[var(--font-brand)] text-[length:var(--text-2xl)] font-bold leading-8 text-[var(--ink-heading)]">
-						賣家操作指南
+						{text.title}
 					</h1>
 					<p className="m-0 font-[var(--font-chinese)] text-[length:var(--text-base)] leading-7 text-[var(--ink-body)]">
-						{sellerGuideChapters.length} 章 · {totalSteps}{" "}
-						個步驟。可使用瀏覽器頁面搜尋快速找到功能名稱與操作說明。
+						{text.intro
+							.replace("{chapters}", String(chapters.length))
+							.replace("{steps}", String(totalSteps))}
 					</p>
 				</div>
 
 				<div className="mt-8 flex flex-col gap-12">
-					{sellerGuideChapters.map((chapter) => {
+					{chapters.map((chapter) => {
 						const chapterHeadingId = `guide-text-${chapter.id}`;
 						return (
 							<section
@@ -61,7 +74,10 @@ export default function SellerGuidePage() {
 												{chapter.name}
 											</h2>
 											<p className="m-0 font-[var(--font-chinese)] text-[length:var(--text-sm)] leading-6 text-hk-body">
-												{chapter.items.length} 個主題
+												{text.topicCount.replace(
+													"{count}",
+													String(chapter.items.length),
+												)}
 											</p>
 										</div>
 									</div>
@@ -86,6 +102,7 @@ export default function SellerGuidePage() {
 												notes={item.notes}
 												steps={item.steps}
 												href={item.path}
+												labels={labels}
 											/>
 										</article>
 									))}

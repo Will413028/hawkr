@@ -1,38 +1,33 @@
 import JsonLd from "@/components/seo/JsonLd";
 import FaqPage from "@/features/content/faq/FaqPage";
-import { faqCategories } from "@/lib/content/data";
+import { faqCategoriesFor, helpText } from "@/lib/content/help";
 import { faqSchema } from "@/lib/seo/jsonld";
 import { localeFromParam, pageMetadata } from "@/lib/seo/metadata";
-import en from "@/messages/en.json";
-import zhTW from "@/messages/zh-TW.json";
 
-export async function generateMetadata(props: {
-	params: Promise<{ locale: string }>;
-}) {
+type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata(props: Props) {
 	const locale = localeFromParam((await props.params).locale);
 	return pageMetadata({
-		title: "常見問題",
-		description: MESSAGES[locale].content.faqMetaDescription,
+		...helpText[locale].faq.meta,
 		path: "/faq",
 	})(props);
 }
 
-const MESSAGES = { "zh-TW": zhTW, en } as const;
-
-const faqItems = faqCategories.flatMap((cat) =>
-	cat.items.map((it) => ({ q: it.q, a: it.a })),
-);
-
-export default async function Page({
-	params,
-}: {
-	params: Promise<{ locale: string }>;
-}) {
+export default async function Page({ params }: Props) {
 	const locale = localeFromParam((await params).locale);
+	const categories = faqCategoriesFor(locale);
+	const faqItems = categories.flatMap((category) =>
+		category.items.map(({ q, a }) => ({ q, a })),
+	);
 	return (
 		<>
 			<JsonLd data={faqSchema(faqItems, locale)} />
-			<FaqPage />
+			<FaqPage
+				categories={categories}
+				text={helpText[locale].faq.page}
+				labels={helpText[locale].common}
+			/>
 		</>
 	);
 }

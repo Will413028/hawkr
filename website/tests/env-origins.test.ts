@@ -165,7 +165,10 @@ test("ContactPage renders its LINE entry only from the configured URL", () => {
 	);
 	assert.doesNotMatch(source, /lin\.ee|line\.me/);
 	assert.match(source, /getEnv\(\)/);
-	assert.match(source, /lineUrl \? \[\{ \.\.\.item, href: lineUrl \}\] : \[\]/);
+	assert.match(
+		source,
+		/lineUrl \? \[\{ \.\.\.detail, href: lineUrl \}\] : \[\]/,
+	);
 });
 
 test("pnpm dev is plain `next dev` on localhost, with no custom host or self-signed HTTPS", () => {

@@ -6,12 +6,12 @@ import { useNavPin } from "@/components/shared/AutoHideNavShell";
 import Link from "@/components/shared/Link";
 import { getFocusableElements } from "@/lib/a11y/focusable";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import type { NavItem, NavMegaLink } from "@/lib/content/data";
 import { usePathname } from "@/lib/intl/navigation";
 import {
 	cancelMainNavPointerIntent,
 	prefetchMainNavOnIntent,
 } from "@/lib/navigation/main-nav-prefetch";
+import type { NavItem, NavMegaLink } from "@/lib/navigation/nav-items";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import type { MegaMenuPanelProps } from "./MegaMenuPanel";
 import MegaMenuSurface from "./MegaMenuSurface";

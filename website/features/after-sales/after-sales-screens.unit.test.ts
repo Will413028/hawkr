@@ -56,6 +56,7 @@ import AfterSaleDetailClient from "@/features/account/screens/after-sales/AfterS
 import HelpPage from "@/features/account/screens/help/HelpPage";
 import AfterSaleSellerSection from "@/features/seller-center/orders/AfterSaleSellerSection";
 import { AfterSalesTabBody } from "@/features/seller-center/orders/AfterSalesTabBody";
+import { faqCategoriesFor } from "@/lib/content/help";
 import zhTW from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { afterSaleSteps } from "./components/AfterSaleProgress";
@@ -201,8 +202,11 @@ describe("what the seller is shown", () => {
 
 describe("help page", () => {
 	it("explains returns with the same text as the FAQ", () => {
-		mount(React.createElement(HelpPage));
-		expect(screen.getByText(zhTW.content.faqReturnApplyA)).toBeTruthy();
+		mount(React.createElement(HelpPage, { locale: "zh-TW" }));
+		const apply = faqCategoriesFor("zh-TW")
+			.flatMap((category) => category.items)
+			.find((item) => item.id === "apply");
+		expect(screen.getByText(apply?.a ?? "")).toBeTruthy();
 		expect(screen.queryByText(/申請退換貨/)).toBeNull();
 	});
 });

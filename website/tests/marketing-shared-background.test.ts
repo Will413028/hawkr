@@ -54,7 +54,7 @@ test("authored story media and the seller guide manual remain content surfaces",
 	assert.match(seller, /className="trail-illus trail-illus--field"/);
 	assert.match(
 		source("features/content/seller-guide/SellerGuidePage.tsx"),
-		/sellerGuideChapters\.map/,
+		/chapters\.map/,
 	);
 	assert.match(
 		source("styles/features/seller-card-page.css"),
