@@ -65,7 +65,14 @@
 		"demoFlag": "買家那半全部是真的：需求、收件名單，出價區間也真的送去伺服器試算。賣家那半是本機狀態，不會送出、不會通知任何人。",
 		"demoFinalizeFailed": "定稿失敗。多半是這份需求版本已經變了。重新整理再試。",
 		"demoPriceHelp": "理想價是你希望成交的單價；可接受區間是你願意讓步的範圍。定稿時區間會送進伺服器做價格試算，試算不會寫入任何資料。",
-		"demoBoundary": "按下去只會呼叫價格試算，不寫入任何資料，也不會通知任何賣家——發布詢價是發布核准的事，本 demo 不呼叫。"
+		"demoBoundary": "按下去只會呼叫價格試算，不寫入任何資料，也不會通知任何賣家——發布詢價是發布核准的事，本 demo 不呼叫。",
+		"quoteAcceptAndCheckout": "接受並結帳",
+		"quoteCompareWorkbench": "回價比較工作台",
+		"quoteCompareTitle": "回價比較",
+		"quoteCompareState": "比較中",
+		"quoteCompareBack": "返回詢價狀態",
+		"quoteCompareLoading": "正在讀取回價…",
+		"quoteCompareFailed": "回價沒有讀到"
 	},
 	"validation": {
 		"required": "此欄位必填",
@@ -204,11 +211,6 @@
 			"periodActive": "{start} 開始",
 			"periodRange": "{start} 至 {end}",
 			"counts": "讀 {reads} / 改 {changes} / 看完整個資 {reveals}"
-		}
-	},
-	"order": {
-		"checkout": {
-			"incompleteDeliveryDetails": "配送資料不完整，請回購物車重新選擇收件地址。"
 		}
 	},
 	"home": {
@@ -556,7 +558,10 @@
 		"viewOrders": "查看我的訂單",
 		"orderNo": "訂單編號",
 		"succeeded": "付款成功，正在導向訂單頁。",
-		"title": "付款"
+		"title": "付款",
+		"total": "合計金額",
+		"deadlinePassed": "付款期限已過，這筆訂單無法再付款。",
+		"viewOrder": "查看訂單"
 	},
 	"market": {
 		"follow": {
@@ -1062,5 +1067,80 @@
 			"failed": "無法讀取撥款資料",
 			"retry": "重試"
 		}
+	},
+	"checkout": {
+		"title": "結帳",
+		"back": "← 返回",
+		"loading": "正在讀取結帳資料…",
+		"calculating": "計算中",
+		"expired": "結帳資料已過期，請從購物車重新確認商品、配送與優惠券。",
+		"cartSyncing": "商品資料同步中，請回購物車重新確認後再結帳。",
+		"maybePlaced": "上次送出的結帳可能已經成立訂單，請先到「我的訂單」確認。",
+		"viewOrders": "查看我的訂單",
+		"backToCart": "回購物車",
+		"incompleteDeliveryDetails": "配送資料不完整，請回購物車重新選擇收件地址。",
+		"itemsSection": "商品確認",
+		"recipientSection": "收件資料與優惠",
+		"quoteRecipientSection": "收件資料",
+		"paymentSection": "付款方式",
+		"summaryTitle": "訂單摘要",
+		"storeItems": "{count} 件",
+		"quantity": "x {count}",
+		"defaultSku": "預設規格",
+		"handlingDays": "約 {days} 個工作日出貨",
+		"transit": "運送 {min}–{max} 天",
+		"noteLabel": "給賣家的備註",
+		"noteCount": "{count}/500",
+		"recipient": "收件資料",
+		"voucher": "優惠券",
+		"noVoucher": "未使用優惠券",
+		"voucherApplied": "優惠券已套用",
+		"voucherChange": "可回購物車更換優惠券",
+		"removeVoucher": "移除優惠券",
+		"subtotal": "商品小計",
+		"shippingFee": "運費",
+		"freeShipping": "免運",
+		"discount": "優惠折抵",
+		"payable": "應付金額",
+		"orderCount": "將建立 {count} 張訂單",
+		"placeAndPay": "確認下單並付款",
+		"place": "確認下單",
+		"placing": "建立訂單中…",
+		"confirmingAmount": "確認金額中…",
+		"noPaymentTitle": "無需付款",
+		"noPaymentBody": "本訂單金額為 0 元，確認後直接成立。",
+		"paymentUnavailable": "目前無法載入付款方式，請稍後再試。",
+		"retryPreview": "重新試算",
+		"agreement": "送出代表你同意 <terms>服務條款</terms> 與<returns>退換貨政策</returns>。",
+		"unfinished": "訂單已成立，付款未完成",
+		"payAgain": "重新付款",
+		"quoteStore": "{store} · 報價",
+		"quoteUnitPrice": "約 {price}／{unit}",
+		"quoteHandlingDays": "付款後 {days} 個工作日內出貨",
+		"quoteValidUntil": "報價有效至 {time}",
+		"goodsAmount": "貨款",
+		"tax": "稅",
+		"areaOnly": "報價只適用{area}",
+		"changeAddress": "更換",
+		"addAreaAddress": "新增{area}的地址",
+		"otherArea": "要送到其他地區，請重新詢價",
+		"backToQuotes": "回報價比較",
+		"goPay": "前往付款"
+	},
+	"cartSelection": {
+		"selected": "已選 {count} 件（{stores} 家店）",
+		"selectFirst": "請先勾選商品。",
+		"checkout": "結帳（{count} 件）"
+	},
+	"checkoutSuccess": {
+		"ordersSummary": "共 {count} 張訂單，合計 {amount}",
+		"placedTitle": "訂單已成立",
+		"viewOrder": "查看",
+		"copy": "複製",
+		"copied": "已複製",
+		"copyOrderNo": "複製訂單編號",
+		"viewMyOrders": "查看我的訂單",
+		"keepShopping": "繼續購物",
+		"thanks": "感謝你的購買！後續資訊會在訂單頁面更新通知你。"
 	}
 }

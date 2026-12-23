@@ -1,10 +1,29 @@
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+	ErrorInfoSchema,
+	LocalizedMessageSchema,
+} from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	CartLineSchema,
 	CartStoreGroupSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import {
+	ConfirmCheckoutResponseSchema,
+	PreviewCheckoutResponseSchema,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import {
+	PaymentSchema,
+	PaymentStatus,
+} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import {
+	AcceptSellerQuoteResponseSchema,
+	PreviewQuoteCheckoutResponseSchema,
+	QuoteAcceptability,
+} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -16,335 +35,643 @@ import {
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	type CheckoutDraft,
+	readCheckoutDraft,
+	writeCheckoutDraft,
+} from "@/lib/checkout/draft";
+import { messagesFor } from "@/lib/intl/config";
+import { twd } from "@/tests/helpers/money";
 
-const checkoutMocks = vi.hoisted(() => ({
-	emptySkuIds: [] as readonly string[],
-	cartValue: undefined as Record<string, unknown> | undefined,
-	readCheckoutDraft: vi.fn(),
-	previewCheckout: vi.fn(),
-	selections: [] as readonly (readonly string[])[],
+const mocks = vi.hoisted(() => ({
+	search: new URLSearchParams(),
+	push: vi.fn(),
+	replace: vi.fn(),
+	cart: undefined as unknown,
+	addresses: [] as unknown[],
+	preview: vi.fn(),
+	confirm: vi.fn(),
+	createPayment: vi.fn(),
+	getPayment: vi.fn(),
+	previewQuote: vi.fn(),
+	accept: vi.fn(),
+	submit: vi.fn(),
+	confirmPayment: vi.fn(),
 }));
 
+vi.mock("next/navigation", async (importOriginal) => ({
+	...(await importOriginal<typeof import("next/navigation")>()),
+	useSearchParams: () => mocks.search,
+}));
+vi.mock("@/lib/connect/ordering", () => ({
+	orderingAppClient: () => ({
+		previewCheckout: mocks.preview,
+		confirmCheckout: mocks.confirm,
+	}),
+}));
+vi.mock("@/lib/connect/payment", () => ({
+	paymentAppClient: () => ({
+		createPayment: mocks.createPayment,
+		getPayment: mocks.getPayment,
+	}),
+}));
+vi.mock("@/lib/connect/procurement", () => ({
+	buyerProcurementClient: () => ({
+		previewQuoteCheckout: mocks.previewQuote,
+		acceptSellerQuote: mocks.accept,
+	}),
+}));
 vi.mock("@/lib/hooks/useCart", () => ({
-	EMPTY_SKU_IDS: checkoutMocks.emptySkuIds,
-	useCart: (selectedSkuIds: readonly string[]) => {
-		checkoutMocks.selections = [...checkoutMocks.selections, selectedSkuIds];
-		return checkoutMocks.cartValue;
-	},
+	EMPTY_SKU_IDS: [],
+	useCart: () => mocks.cart,
 }));
-vi.mock("@/lib/checkout/draft", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/checkout/draft")>()),
-	readCheckoutDraft: checkoutMocks.readCheckoutDraft,
+vi.mock("@/lib/hooks/useAddresses", () => ({
+	useAddresses: () => ({ addresses: mocks.addresses, loading: false }),
 }));
-vi.mock("@/lib/checkout/repo", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/checkout/repo")>()),
-	previewCheckout: checkoutMocks.previewCheckout,
+vi.mock("@/lib/hooks/useBuyerOrders", () => ({
+	useRefreshBuyerOrders: () => vi.fn(),
 }));
-
-const auth = vi.hoisted(() => ({
-	value: {
-		identity: null as { accountId: string; isSeller: boolean } | null,
-		status: "unknown",
-		activeRole: null as string | null,
-	},
+vi.mock("@/lib/hooks/useQueryIdentity", () => ({
+	useQueryIdentity: () => ({ accountId: "7" }),
 }));
-vi.mock("@/lib/auth/context", () => ({ useAuth: () => auth.value }));
 vi.mock("@/lib/auth/zone-identity", () => ({
-	useZoneIdentity: () => ({ accountId: "7", isSeller: false }),
+	useZoneIdentity: () => ({ accountId: "7" }),
 }));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
-	useObservedRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+	useObservedRouter: () => ({ push: mocks.push, replace: mocks.replace }),
 }));
-vi.mock("@/components/shared/Link", () => ({
-	default: (props: { children?: React.ReactNode }) =>
-		React.createElement("a", null, props.children),
+vi.mock("@/lib/analytics/events", () => ({
+	trackBeginCheckout: vi.fn(),
+	trackAddPaymentInfo: vi.fn(),
 }));
-
-import messages from "@/messages/zh-TW.json";
-import { twd } from "@/tests/helpers/money";
-import CheckoutClient, { transientReducer } from "./CheckoutClient";
-
-function checkoutDraft() {
+vi.mock("@/features/checkout/components/PaymentSection", async () => {
+	const React = await import("react");
 	return {
-		version: 2,
-		createdAt: 1,
-		validateAt: 1,
-		seller: { key: "store-1", name: "店家" },
-		selectedSkuIds: ["sku-1"],
-		deliveryTemp: "frozen",
-		recipient: { name: "買家", phone: "0900000000", line: "地址" },
-		note: "",
+		default: ({ onHandle }: { onHandle: (handle: unknown) => void }) => {
+			React.useEffect(() => {
+				onHandle({
+					stripe: { confirmPayment: mocks.confirmPayment },
+					elements: { submit: mocks.submit },
+				});
+			}, [onHandle]);
+			return null;
+		},
+	};
+});
+vi.mock("@/components/shared/Link", () => ({
+	default: ({ children, href }: { children?: React.ReactNode; href: string }) =>
+		React.createElement("a", { href }, children),
+}));
+vi.mock("@/components/shared/BackLink", () => ({ BackLink: () => null }));
+vi.mock("@/components/shared/AppImage", () => ({ default: () => null }));
+vi.mock("@/components/shared/Avatar", () => ({ default: () => null }));
+vi.mock("@/components/shared/AddressPickerSheet", () => ({
+	AddressPickerSheet: () => null,
+}));
+vi.mock("@/components/ui/Button", () => ({
+	default: ({
+		children,
+		href,
+		disabled,
+		onClick,
+	}: {
+		children?: React.ReactNode;
+		href?: string;
+		disabled?: boolean;
+		onClick?: () => void;
+	}) =>
+		href
+			? React.createElement("a", { href }, children)
+			: React.createElement(
+					"button",
+					{ type: "button", disabled, onClick },
+					children,
+				),
+}));
+
+import CheckoutClient from "./CheckoutClient";
+
+const RECIPIENT = {
+	addressId: "a1",
+	name: "王小明",
+	phone: "0912345678",
+	administrativeArea: "63000",
+	locality: "63000030",
+	addressLines: ["信義路 1 號"],
+};
+
+function cartLine(skuId: string, price: number) {
+	return create(CartLineSchema, {
+		skuId,
+		productId: `p-${skuId}`,
+		title: `商品 ${skuId}`,
+		quantity: 2,
+		price: twd(price),
+	});
+}
+
+function installCart(lines = [cartLine("101", 300), cartLine("201", 100)]) {
+	mocks.cart = {
+		items: lines,
+		groups: [create(CartStoreGroupSchema, { lines })],
+		loading: false,
+		selectionPreviewReady: true,
+		error: null,
+		refresh: vi.fn(async () => {}),
 	};
 }
 
-function checkoutLine() {
-	return create(CartLineSchema, {
-		skuId: "sku-1",
-		productId: "product-1",
-		title: "商品",
-		quantity: 1,
-		availableQuantity: 2,
-		maxQuantity: 2,
-		maxQuantityMessage: {
-			locale: "zh-TW",
-			message: "這個商品規格目前只剩 2 件",
+const DRAFT: CheckoutDraft = {
+	version: 3,
+	createdAt: 1000,
+	stores: [
+		{
+			storeId: "1",
+			name: "甲店",
+			skuIds: ["101"],
+			shippingOptionHandle: "std",
 		},
-		price: twd(100),
+		{ storeId: "2", name: "乙店", skuIds: ["201"], shippingOptionHandle: "" },
+	],
+	recipient: RECIPIENT,
+	voucher: { id: "v-9", title: "平台券" },
+	notes: {},
+};
+
+function previewResponse(payable = [660, 310]) {
+	const store = (
+		id: string,
+		name: string,
+		skuId: string,
+		price: number,
+		amount: number,
+	) => ({
+		store: { id, name },
+		items: [
+			{
+				skuId,
+				productId: `p-${skuId}`,
+				productTitle: `商品 ${skuId}`,
+				quantity: 2,
+				unitPrice: twd(price),
+				lineTotal: twd(price * 2),
+			},
+		],
+		selectedShippingOptionHandle: `handle-${id}`,
+		shippingFee: twd(60),
+		payableAmount: twd(amount),
+		handlingDays: 2,
+	});
+	const total = payable[0] + payable[1];
+	return create(PreviewCheckoutResponseSchema, {
+		stores: [
+			store("1", "甲店", "101", 300, payable[0]),
+			store("2", "乙店", "201", 100, payable[1]),
+		],
+		itemsSubtotal: twd(800),
+		shippingFeeTotal: twd(120),
+		discountTotal: twd(0),
+		payableTotal: twd(total),
+		paymentPublishableKey: "pk_test",
 	});
 }
 
-function checkoutTree(client: QueryClient) {
-	return React.createElement(NextIntlClientProvider, {
-		locale: "zh-TW",
-		messages,
-		children: React.createElement(
-			QueryClientProvider,
-			{ client },
-			React.createElement(CheckoutClient),
-		),
+function confirmResponse(payable = [660, 310]) {
+	return create(ConfirmCheckoutResponseSchema, {
+		orders: payable.map((amount, index) => ({
+			orderNo: `O${index + 1}`,
+			payableAmount: twd(amount),
+		})),
+		payableTotal: twd(payable[0] + payable[1]),
 	});
 }
+
+function reasoned(
+	reason: string,
+	message: string,
+	code: Code,
+	metadata: Record<string, string> = {},
+) {
+	return new ConnectError(message, code, undefined, [
+		{
+			desc: ErrorInfoSchema,
+			value: { reason, domain: "hawkr", metadata },
+		},
+		{ desc: LocalizedMessageSchema, value: { locale: "zh-TW", message } },
+	]);
+}
+
+function mount() {
+	const client = new QueryClient();
+	render(
+		React.createElement(NextIntlClientProvider, {
+			locale: "zh-TW",
+			messages: messagesFor("zh-TW"),
+			children: React.createElement(
+				QueryClientProvider,
+				{ client },
+				React.createElement(CheckoutClient),
+			),
+		}),
+	);
+}
+
+async function pressWhenReady(name: string) {
+	const button = await screen.findByRole("button", { name });
+	await waitFor(() => expect(button).toHaveProperty("disabled", false));
+	fireEvent.click(button);
+}
+
+const SUBMIT = "確認下單並付款";
+
+beforeEach(() => {
+	vi.resetAllMocks();
+	mocks.search = new URLSearchParams();
+	sessionStorage.clear();
+	localStorage.clear();
+	installCart();
+	writeCheckoutDraft(DRAFT);
+	mocks.preview.mockResolvedValue(previewResponse());
+	mocks.confirm.mockResolvedValue(confirmResponse());
+	mocks.submit.mockResolvedValue({});
+	mocks.confirmPayment.mockResolvedValue({});
+	mocks.createPayment.mockResolvedValue({
+		payment: create(PaymentSchema, {
+			orderNos: ["O1", "O2"],
+			status: PaymentStatus.AWAITING_PAYMENT,
+			session: {
+				provider: {
+					case: "stripe",
+					value: { clientSecret: "secret", publishableKey: "pk_test" },
+				},
+			},
+		}),
+	});
+	mocks.getPayment.mockResolvedValue({
+		payment: create(PaymentSchema, { status: PaymentStatus.SUCCEEDED }),
+	});
+});
 
 afterEach(cleanup);
 
-beforeEach(() => {
-	checkoutMocks.selections = [];
-	checkoutMocks.readCheckoutDraft.mockReturnValue(null);
-	checkoutMocks.previewCheckout.mockReturnValue(new Promise(() => {}));
-	checkoutMocks.cartValue = {
-		groups: [],
-		items: [],
-		loading: true,
-		refreshing: false,
-		selectionPreviewReady: false,
-		error: null,
-		refresh: vi.fn(),
-	};
-	auth.value = { identity: null, status: "unknown", activeRole: null };
-});
-
-describe("CheckoutClient before the root auth state has an answer", () => {
-	it("settles instead of re-rendering itself forever", async () => {
-		let commits = 0;
-		const client = new QueryClient();
-		render(
-			React.createElement(NextIntlClientProvider, {
-				locale: "zh-TW",
-				messages,
-				children: React.createElement(
-					QueryClientProvider,
-					{ client },
-					React.createElement(
-						React.Profiler,
-						{
-							id: "checkout",
-							onRender: () => {
-								commits++;
-								if (commits > 100) throw new Error("render loop");
-							},
-						},
-						React.createElement(CheckoutClient),
-					),
-				),
-			}),
-		);
-		await screen.findByText("正在讀取結帳資料…");
-		await new Promise((done) => setTimeout(done, 100));
-		const settled = commits;
-		await new Promise((done) => setTimeout(done, 100));
-		expect(commits).toBe(settled);
-		expect(settled).toBeLessThan(10);
-		expect(checkoutMocks.selections.length).toBeGreaterThan(1);
-		expect(
-			checkoutMocks.selections.every(
-				(selection) => selection === checkoutMocks.selections[0],
-			),
-		).toBe(true);
-	});
-});
-
-describe("CheckoutClient cart read errors", () => {
-	it("keeps the form mounted during a failed background read and retries the cart", async () => {
-		const refresh = vi.fn();
-		const line = create(CartLineSchema, {
-			skuId: "sku-1",
-			productId: "product-1",
-			title: "商品",
-			quantity: 1,
-			availableQuantity: 2,
-			maxQuantity: 2,
-			maxQuantityMessage: {
-				locale: "zh-TW",
-				message: "這個商品規格目前只剩 2 件",
+describe("cart checkout", () => {
+	it("previews with the cart prices, the area codes, each store choice and the voucher", async () => {
+		mount();
+		await screen.findByText("將建立 2 張訂單");
+		expect(mocks.preview.mock.calls[0][0]).toEqual({
+			items: [
+				{ skuId: "101", quantity: 2, expectedUnitPrice: expectMoney(300) },
+				{ skuId: "201", quantity: 2, expectedUnitPrice: expectMoney(100) },
+			],
+			destination: {
+				regionCode: "TW",
+				administrativeArea: "63000",
+				locality: "63000030",
+				addressLines: ["信義路 1 號"],
 			},
-			price: twd(100),
-		});
-		checkoutMocks.cartValue = {
-			groups: [
-				create(CartStoreGroupSchema, {
-					lines: [line],
-					selectedSubtotal: twd(100),
-				}),
+			storeSelections: [
+				{ storeId: "1", shippingOptionHandle: "std" },
+				{ storeId: "2", shippingOptionHandle: "" },
 			],
-			items: [line],
-			loading: false,
-			refreshing: true,
-			selectionPreviewReady: false,
-			error: "cart read failed",
-			refresh,
-		};
-		checkoutMocks.readCheckoutDraft.mockReturnValue({
-			version: 2,
-			createdAt: 1,
-			validateAt: 1,
-			seller: { key: "store-1", name: "店家" },
-			selectedSkuIds: ["sku-1"],
-			deliveryTemp: "frozen",
-			recipient: { name: "買家", phone: "0900000000", line: "地址" },
-			note: "",
+			voucherId: "v-9",
 		});
-		auth.value = {
-			identity: { accountId: "buyer-1", isSeller: false },
-			status: "signedIn",
-			activeRole: "buyer",
-		};
-
-		const client = new QueryClient();
-		render(
-			React.createElement(NextIntlClientProvider, {
-				locale: "zh-TW",
-				messages,
-				children: React.createElement(
-					QueryClientProvider,
-					{ client },
-					React.createElement(CheckoutClient),
-				),
-			}),
-		);
-
-		const alert = await screen.findByRole("alert");
-		expect(alert.textContent).toContain("cart read failed");
-		expect(screen.getAllByText("收件資料").length).toBeGreaterThan(0);
-		fireEvent.click(
-			screen.getByRole("button", { name: messages.common.retry }),
-		);
-		expect(refresh).toHaveBeenCalledTimes(1);
 	});
-});
 
-describe("CheckoutClient preview selection reads", () => {
-	it("does not request again or clear the preview during a background cart refetch", async () => {
-		const line = checkoutLine();
-		const group = create(CartStoreGroupSchema, {
-			lines: [line],
-			selectedSubtotal: twd(100),
-		});
-		const cartValue = {
-			groups: [group],
-			items: [line],
-			loading: false,
-			refreshing: false,
-			selectionPreviewReady: true,
-			error: null,
-			refresh: vi.fn(),
-		};
-		checkoutMocks.cartValue = cartValue;
-		checkoutMocks.readCheckoutDraft.mockReturnValue(checkoutDraft());
-		auth.value = {
-			identity: { accountId: "buyer-1", isSeller: false },
-			status: "signedIn",
-			activeRole: "buyer",
-		};
-		checkoutMocks.previewCheckout.mockResolvedValue({
-			checkoutId: "checkout-1",
-			subtotal: BigInt(111),
-			shippingFee: BigInt(12),
-			discountAmount: BigInt(0),
-			totalPayAmount: BigInt(123),
-			raw: {},
-		});
-		const client = new QueryClient();
-		const view = render(checkoutTree(client));
-
-		await screen.findByText("NT$ 111");
-		expect(checkoutMocks.previewCheckout).toHaveBeenCalledTimes(1);
-
-		checkoutMocks.cartValue = {
-			...cartValue,
-			refreshing: true,
-			selectionPreviewReady: false,
-		};
-		view.rerender(checkoutTree(client));
-		checkoutMocks.cartValue = {
-			...cartValue,
-			refreshing: false,
-			selectionPreviewReady: true,
-		};
-		view.rerender(checkoutTree(client));
-
+	it("confirms with each store note and the previewed fee, then pays both orders together", async () => {
+		mount();
+		const notes = await screen.findAllByLabelText("給賣家的備註");
+		fireEvent.change(notes[0], { target: { value: " 甲店備註 " } });
+		fireEvent.change(notes[1], { target: { value: "乙店備註" } });
+		await pressWhenReady(SUBMIT);
 		await waitFor(() =>
-			expect(checkoutMocks.previewCheckout).toHaveBeenCalledTimes(1),
+			expect(mocks.push).toHaveBeenCalledWith("/checkout/success?order=O1"),
 		);
-		expect(screen.getByText("NT$ 111")).toBeTruthy();
+		const request = mocks.confirm.mock.calls[0][0];
+		expect(request.receiverName).toBe("王小明");
+		expect(request.receiverPhone).toBe("0912345678");
+		expect(request.voucherId).toBe("v-9");
+		expect(request.storeSelections).toEqual([
+			{
+				storeId: "1",
+				shippingOptionHandle: "handle-1",
+				expectedShippingFee: expectMoney(60),
+				buyerNote: "甲店備註",
+			},
+			{
+				storeId: "2",
+				shippingOptionHandle: "handle-2",
+				expectedShippingFee: expectMoney(60),
+				buyerNote: "乙店備註",
+			},
+		]);
+		expect(mocks.createPayment).toHaveBeenCalledWith({
+			orderNos: ["O1", "O2"],
+		});
+		expect(mocks.confirmPayment.mock.calls[0][0]).toMatchObject({
+			clientSecret: "secret",
+		});
+		expect(readCheckoutDraft()).toBeNull();
 	});
 
-	it("shows the existing calculating text until the selected cart preview is ready", async () => {
-		const line = checkoutLine();
-		checkoutMocks.cartValue = {
-			groups: [
-				create(CartStoreGroupSchema, {
-					lines: [line],
-					selectedSubtotal: twd(0),
-				}),
-			],
-			items: [line],
-			loading: false,
-			refreshing: true,
-			selectionPreviewReady: false,
-			error: null,
-			refresh: vi.fn(),
-		};
-		checkoutMocks.readCheckoutDraft.mockReturnValue(checkoutDraft());
-		auth.value = {
-			identity: { accountId: "buyer-1", isSeller: false },
-			status: "signedIn",
-			activeRole: "buyer",
-		};
-		const client = new QueryClient();
-		render(checkoutTree(client));
+	it("leaves zero orders out of the payment", async () => {
+		mocks.preview.mockResolvedValue(previewResponse([0, 310]));
+		mocks.confirm.mockResolvedValue(confirmResponse([0, 310]));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() =>
+			expect(mocks.createPayment).toHaveBeenCalledWith({ orderNos: ["O2"] }),
+		);
+	});
 
-		await screen.findByText("商品小計");
-		expect(screen.getByText("商品小計").parentElement?.textContent).toContain(
-			"計算中",
+	it("places a free checkout without touching payment", async () => {
+		mocks.preview.mockResolvedValue(previewResponse([0, 0]));
+		mocks.confirm.mockResolvedValue(confirmResponse([0, 0]));
+		mount();
+		await pressWhenReady("確認下單");
+		await waitFor(() =>
+			expect(mocks.push).toHaveBeenCalledWith("/checkout/success?order=O1"),
 		);
-		expect(screen.getByText("運費").parentElement?.textContent).toContain(
-			"計算中",
+		expect(mocks.submit).not.toHaveBeenCalled();
+		expect(mocks.createPayment).not.toHaveBeenCalled();
+	});
+
+	it("shows the price change, previews again and waits for a new confirmation with a new key", async () => {
+		mocks.confirm.mockRejectedValueOnce(
+			reasoned("CHECKOUT_PRICE_CHANGED", "價格已變動", Code.FailedPrecondition),
 		);
-		expect(checkoutMocks.previewCheckout).not.toHaveBeenCalled();
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByText("價格已變動");
+		await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+		expect(mocks.preview.mock.calls[1][0].storeSelections[0]).toEqual({
+			storeId: "1",
+			shippingOptionHandle: "",
+		});
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+		expect(mocks.confirm.mock.calls[1][0].idempotencyKey).not.toBe(
+			mocks.confirm.mock.calls[0][0].idempotencyKey,
+		);
+	});
+
+	it("reuses the key while the content is the same and replaces it when it changes", async () => {
+		mocks.confirm.mockRejectedValue(new ConnectError("x", Code.Unavailable));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+		fireEvent.change(screen.getAllByLabelText("給賣家的備註")[0], {
+			target: { value: "改了" },
+		});
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(3));
+		const keys = mocks.confirm.mock.calls.map((call) => call[0].idempotencyKey);
+		expect(keys[1]).toBe(keys[0]);
+		expect(keys[2]).not.toBe(keys[0]);
+	});
+
+	it("locks the checkout and offers the payment page when the card is declined", async () => {
+		mocks.confirmPayment.mockResolvedValue({ error: { message: "卡片被拒" } });
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByText("訂單已成立，付款未完成");
+		expect(screen.getByText("卡片被拒")).toBeTruthy();
+		expect(
+			screen.getByText("重新付款").closest("a")?.getAttribute("href"),
+		).toBe("/orders/O1");
+		expect(screen.queryByRole("button", { name: SUBMIT })).toBeNull();
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+	});
+
+	it("comes back to the payment page when reloaded while the payment is confirming", async () => {
+		mocks.confirmPayment.mockReturnValue(new Promise(() => {}));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirmPayment).toHaveBeenCalled());
+		expect(mocks.replace).not.toHaveBeenCalled();
+		cleanup();
+		mount();
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith("/orders/O1"),
+		);
+		expect(screen.queryByText(/結帳資料已過期/)).toBeNull();
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+	});
+
+	it("starts a new checkout instead of the earlier order when there is a new draft", async () => {
+		sessionStorage.setItem(
+			"hawkr:checkout:placed",
+			JSON.stringify({ scope: "cart", orderNo: "OLD" }),
+		);
+		mount();
+		await screen.findByText("將建立 2 張訂單");
+		expect(mocks.replace).not.toHaveBeenCalled();
+	});
+
+	it("shows a destination refusal inside the store it names", async () => {
+		mocks.preview.mockRejectedValue(
+			reasoned(
+				"DESTINATION_NOT_SERVED",
+				"乙店不寄送到這個地址",
+				Code.FailedPrecondition,
+				{ storeId: "2" },
+			),
+		);
+		mount();
+		const alert = await screen.findByRole("alert");
+		expect(screen.getAllByRole("alert")).toHaveLength(1);
+		expect(screen.getByRole("region", { name: "乙店" }).contains(alert)).toBe(
+			true,
+		);
+		expect(screen.getByRole("region", { name: "甲店" }).contains(alert)).toBe(
+			false,
+		);
+	});
+
+	it("moves a confirm-time shipping refusal into its store block", async () => {
+		mocks.confirm.mockRejectedValue(
+			reasoned(
+				"SHIPPING_FEE_NOT_CONFIGURED",
+				"甲店尚未設定運費",
+				Code.FailedPrecondition,
+				{ storeId: "1" },
+			),
+		);
+		mount();
+		await pressWhenReady(SUBMIT);
+		const alert = await screen.findByRole("alert");
+		expect(screen.getAllByRole("alert")).toHaveLength(1);
+		expect(screen.getByRole("region", { name: "甲店" }).contains(alert)).toBe(
+			true,
+		);
+	});
+
+	it("keeps a shipping refusal without a store id in the summary", async () => {
+		mocks.preview.mockRejectedValue(
+			reasoned(
+				"DESTINATION_NOT_SERVED",
+				"不寄送到這個地址",
+				Code.FailedPrecondition,
+			),
+		);
+		mount();
+		await screen.findByText("不寄送到這個地址");
+		expect(screen.queryByRole("region", { name: "甲店" })).toBeNull();
+	});
+
+	it("does not place an order when the payment fields are invalid", async () => {
+		mocks.submit.mockResolvedValue({ error: { message: "卡號不完整" } });
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByText("卡號不完整");
+		expect(mocks.confirm).not.toHaveBeenCalled();
 	});
 });
 
-describe("transientReducer SET", () => {
-	it("returns the same state when the patch changes no field", () => {
-		const state = transientReducer(undefined as never, { type: "NEW_ATTEMPT" });
-		expect(
-			transientReducer(state, { type: "SET", patch: { submitting: false } }),
-		).toBe(state);
-		expect(
-			transientReducer(state, {
-				type: "SET",
-				patch: { preview: null, previewNonce: 0 },
+function expectMoney(amount: number) {
+	return { currencyCode: "TWD", units: BigInt(amount), nanos: 0 };
+}
+
+const ADDRESS = (id: string, locality: string, isDefault = false) => ({
+	id,
+	receiverName: `收件人 ${id}`,
+	receiverPhone: "0912000000",
+	administrativeArea: "68000",
+	locality,
+	addressLines: ["中正路 1 號"],
+	isDefault,
+});
+
+function quoteResponse(acceptability = QuoteAcceptability.ACCEPTABLE) {
+	return create(PreviewQuoteCheckoutResponseSchema, {
+		store: { id: "1", name: "甲店" },
+		item: "帆布袋",
+		spec: "米白 40×35cm",
+		quantity: 50,
+		goodsAmount: twd(9000),
+		shippingAmount: twd(200),
+		taxAmount: twd(460),
+		totalAmount: twd(9660),
+		handlingDays: 5,
+		validUntilTime: timestampFromDate(new Date("2027-01-15T10:00:00Z")),
+		deliveryArea: {
+			regionCode: "TW",
+			administrativeArea: "68000",
+			locality: "68000020",
+		},
+		acceptability,
+		paymentPublishableKey: "pk_test",
+		sellerFacingPayloadHash: "hash-1",
+		sellerResponseVersion: "3",
+	});
+}
+
+describe("quote checkout", () => {
+	beforeEach(() => {
+		mocks.search = new URLSearchParams(
+			"request_id=r1&seller_response_id=s1&version=3&conversation_id=c-1",
+		);
+		mocks.addresses = [
+			ADDRESS("elsewhere", "68000010", true),
+			ADDRESS("here", "68000020"),
+		];
+		mocks.previewQuote.mockResolvedValue(quoteResponse());
+		mocks.accept.mockResolvedValue(
+			create(AcceptSellerQuoteResponseSchema, {
+				orderNo: "Q1",
+				paymentDeadline: timestampFromDate(new Date("2027-01-01T00:00:00Z")),
 			}),
-		).toBe(state);
+		);
+		mocks.createPayment.mockResolvedValue({
+			payment: create(PaymentSchema, { status: PaymentStatus.SUCCEEDED }),
+		});
 	});
 
-	it("returns a new state when any field changes", () => {
-		const state = transientReducer(undefined as never, { type: "NEW_ATTEMPT" });
-		const next = transientReducer(state, {
-			type: "SET",
-			patch: { submitting: true },
+	it("accepts the previewed version with an address inside the quoted district only", async () => {
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(1));
+		const request = mocks.accept.mock.calls[0][0];
+		expect(request).toMatchObject({
+			requestId: "r1",
+			sellerResponseId: "s1",
+			expectedSellerResponseVersion: "3",
+			expectedSellerFacingHash: "hash-1",
+			receiverName: "收件人 here",
+			destination: { locality: "68000020" },
 		});
-		expect(next).not.toBe(state);
-		expect(next.submitting).toBe(true);
+		expect(screen.queryByText("收件人 elsewhere")).toBeNull();
+		expect(screen.queryByRole("spinbutton")).toBeNull();
+		expect(screen.queryByText("優惠券")).toBeNull();
+		await waitFor(() =>
+			expect(mocks.createPayment).toHaveBeenCalledWith({ orderNos: ["Q1"] }),
+		);
+	});
+
+	it("asks for an address in the quoted district when there is none", async () => {
+		mocks.addresses = [ADDRESS("elsewhere", "68000010", true)];
+		mount();
+		const link = await screen.findByText("新增桃園市中壢區的地址");
+		expect(link.closest("a")?.getAttribute("href")).toContain("town=68000020");
+		expect(screen.getByRole("button", { name: SUBMIT })).toHaveProperty(
+			"disabled",
+			true,
+		);
+	});
+
+	it("cannot accept a quote that expired", async () => {
+		mocks.previewQuote.mockResolvedValue(
+			quoteResponse(QuoteAcceptability.EXPIRED),
+		);
+		mount();
+		const back = await screen.findByText("回報價比較");
+		expect(back.closest("a")?.getAttribute("href")).toBe(
+			"/account/messages/assistant/c-1?view=quotes",
+		);
+		await new Promise((done) => setTimeout(done, 50));
+		expect(screen.getByRole("button", { name: SUBMIT })).toHaveProperty(
+			"disabled",
+			true,
+		);
+	});
+
+	it("goes to the payment page of the accepted order after a reload", async () => {
+		mocks.createPayment.mockReturnValue(new Promise(() => {}));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.createPayment).toHaveBeenCalled());
+		cleanup();
+		mount();
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith("/orders/Q1"),
+		);
+		expect(mocks.accept).toHaveBeenCalledTimes(1);
+	});
+
+	it("retries an unanswered acceptance with the same request id", async () => {
+		mocks.accept.mockRejectedValueOnce(new ConnectError("x", Code.Unavailable));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(1));
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(2));
+		expect(mocks.accept.mock.calls[1][0].clientRequestId).toBe(
+			mocks.accept.mock.calls[0][0].clientRequestId,
+		);
+	});
+
+	it("stops with the server sentence when the quote is refused", async () => {
+		mocks.accept.mockRejectedValue(
+			reasoned("RFQ_RESPONSE_EXPIRED", "報價已過期", Code.FailedPrecondition),
+		);
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByText("報價已過期");
+		expect(screen.getByRole("button", { name: SUBMIT })).toHaveProperty(
+			"disabled",
+			true,
+		);
 	});
 });

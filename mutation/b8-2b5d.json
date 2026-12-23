@@ -102,18 +102,18 @@
     {
       "id": "selector-radio-limit-off-by-one",
       "stack": "website",
-      "file": "website/features/cart/components/SellerGroupCard.tsx",
-      "old": "shippingOptions.length <= 3 ?",
-      "new": "shippingOptions.length <= 4 ?",
+      "file": "website/features/cart/components/ShippingMethodSelector.tsx",
+      "old": "options.length > 3",
+      "new": "options.length > 4",
       "test": "features/cart/shippingPreview.unit.test.ts uses a dropdown for more than three options",
       "why": "四個選項仍用單選鈕（失敗行：expect(html).not.toContain('type=\"radio\"')）。"
     },
     {
       "id": "selector-checks-the-wrong-option",
       "stack": "website",
-      "file": "website/features/cart/components/SellerGroupCard.tsx",
+      "file": "website/features/cart/components/ShippingMethodSelector.tsx",
       "old": "checked={option.handle === selectedHandle}",
-      "new": "checked={option.handle === shippingOptions[0]?.handle}",
+      "new": "checked={option.handle === options[0]?.handle}",
       "test": "features/cart/shippingPreview.unit.test.ts shows radios with the fee of each option for up to three options",
       "why": "單選鈕永遠勾第一個而不是伺服器回的已選選項（失敗行：checked 出現在方式2 之前的 regex）。"
     },

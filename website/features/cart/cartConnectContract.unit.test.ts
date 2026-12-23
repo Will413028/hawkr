@@ -118,7 +118,6 @@ describe("cart Connect contract", () => {
 				React.createElement(SellerGroupCard, {
 					group,
 					groupKey: "store-1",
-					isLocked: false,
 					selected: { "sku-1": true },
 					editingQty: {},
 					onToggleGroup: () => {},

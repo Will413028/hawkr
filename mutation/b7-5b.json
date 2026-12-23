@@ -3,11 +3,11 @@
     {
       "id": "checkout-coupon-template-id",
       "stack": "website",
-      "file": "website/lib/checkout/repo.ts",
-      "old": "couponTemplateId: body.couponTemplateId",
-      "new": "couponTemplateId: \"\"",
-      "test": "lib/checkout/coupon-template-id.unit.test.ts preserves the selected coupon campaign id",
-      "why": "確保結帳把選中券的活動 ID 送在 couponTemplateId。"
+      "file": "website/lib/checkout/request.ts",
+      "old": "voucherId: draft.voucher?.id ?? \"\",\n\t};\n}\n\nexport function fingerprintable",
+      "new": "voucherId: \"\",\n\t};\n}\n\nexport function fingerprintable",
+      "test": "features/checkout/screens/CheckoutClient.unit.test.ts confirms with each store note and the previewed fee, then pays both orders together",
+      "why": "確認下單必須帶上買家選的券（失敗行：expect(request.voucherId).toBe(\"v-9\")）。"
     },
     {
       "id": "claim-campaign-id",

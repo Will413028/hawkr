@@ -126,8 +126,8 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 		],
 		["features/cart/components/CartProductTile.tsx", "src={imageSrc}"],
 		[
-			"features/checkout/screens/CheckoutClient.tsx",
-			'src={imageUri(src, "thumb") ?? ""}',
+			"features/checkout/components/CheckoutSections.tsx",
+			'src={imageUri(image, "thumb") ?? ""}',
 		],
 	] as const;
 
@@ -148,7 +148,7 @@ test("buyer list, cart, checkout, and order media never waits for scroll", () =>
 			"features/cart/components/SellerGroupCard.tsx",
 			"src={storeView?.logoUrl}",
 		],
-		["features/checkout/screens/CheckoutClient.tsx", "src={src}"],
+		["features/checkout/components/CheckoutSections.tsx", "src={src}"],
 		[
 			"features/account/screens/orders/OrderDetailClient.tsx",
 			"src={store.logoUrl}",

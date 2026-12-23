@@ -1,6 +1,8 @@
 "use client";
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@hawkr/api/connect/errors";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
 	Elements,
 	PaymentElement,
@@ -11,8 +13,10 @@ import { loadStripe } from "@stripe/stripe-js";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
+import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
 import PaymentStatusCard from "@/features/payments/components/PaymentStatusCard";
 import { useAuth } from "@/lib/auth/context";
+import { orderingAppClient } from "@/lib/connect/ordering";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { activeLocale } from "@/lib/intl/active-locale";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
@@ -41,6 +45,7 @@ type Step =
 	| { kind: "anomaly" }
 	| { kind: "timeout" }
 	| { kind: "succeeded" }
+	| { kind: "expired" }
 	| { kind: "error"; message: string };
 
 export default function PaymentLandingClient({
@@ -53,6 +58,10 @@ export default function PaymentLandingClient({
 	const defaultErrorsRef = React.useRef(defaultErrors);
 	defaultErrorsRef.current = defaultErrors;
 	const [step, setStep] = React.useState<Step>({ kind: "loading" });
+	const [group, setGroup] = React.useState<{
+		orderNos: string[];
+		total?: string;
+	}>({ orderNos: [orderNo] });
 	const [attempt, setAttempt] = React.useState(0);
 
 	const apply = React.useCallback(
@@ -88,20 +97,45 @@ export default function PaymentLandingClient({
 		if (status !== "signedIn") return;
 		const abort = new AbortController();
 		setStep({ kind: "loading" });
-		openPayment(orderNo, abort.signal)
-			.then((result) => {
-				if (!abort.signal.aborted) apply(result);
-			})
-			.catch((e) => {
-				if (!abort.signal.aborted) {
-					setStep({
-						kind: "error",
-						message: errorText(e, defaultErrorsRef.current),
-					});
-				}
+		const open = async () => {
+			const { order } = await orderingAppClient().getOrder(
+				{ orderNo },
+				{ signal: abort.signal },
+			);
+			if (abort.signal.aborted) return;
+			if (order?.status === OrderStatus.CANCELLED) {
+				router.replace(`/account/orders/${encodeURIComponent(orderNo)}`);
+				return;
+			}
+			if (order && order.status !== OrderStatus.PENDING_PAYMENT) {
+				setStep({ kind: "succeeded" });
+				return;
+			}
+			const due = order?.timeline?.paymentDueAt;
+			if (due && timestampDate(due).getTime() <= Date.now()) {
+				setStep({ kind: "expired" });
+				return;
+			}
+			const opened = await openPayment(orderNo, abort.signal);
+			if (abort.signal.aborted) return;
+			setGroup({
+				orderNos: opened.orderNos,
+				total: opened.payment?.amount
+					? formatOrderMoney(opened.payment.amount)
+					: undefined,
 			});
+			apply(opened.result);
+		};
+		open().catch((e) => {
+			if (!abort.signal.aborted) {
+				setStep({
+					kind: "error",
+					message: errorText(e, defaultErrorsRef.current),
+				});
+			}
+		});
 		return () => abort.abort();
-	}, [status, orderNo, attempt, apply]);
+	}, [status, orderNo, attempt, apply, router]);
 
 	React.useEffect(() => {
 		if (step.kind === "succeeded") {
@@ -125,6 +159,21 @@ export default function PaymentLandingClient({
 	}
 	if (step.kind === "anomaly" || step.kind === "timeout") {
 		return <PaymentStatusCard kind={step.kind} orderNo={orderNo} />;
+	}
+	if (step.kind === "expired") {
+		return (
+			<section className="max-w-[580px] mx-auto py-10 px-5 flex flex-col gap-4">
+				<h1 className="font-display text-xl md:text-2xl m-0 text-foreground">
+					{t("title")}
+				</h1>
+				<p role="alert" className="m-0 text-sm text-foreground-soft">
+					{t("deadlinePassed")}
+				</p>
+				<Button href={`/account/orders/${encodeURIComponent(orderNo)}`}>
+					{t("viewOrder")}
+				</Button>
+			</section>
+		);
 	}
 	if (step.kind === "error") {
 		return (
@@ -162,8 +211,13 @@ export default function PaymentLandingClient({
 				{t("title")}
 			</h1>
 			<p className="m-0 text-xs font-bold text-foreground-muted">
-				{t("orderNo")} {orderNo}
+				{t("orderNo")} {group.orderNos.join("、")}
 			</p>
+			{group.total ? (
+				<p className="m-0 text-sm font-extrabold text-foreground">
+					{t("total")} {group.total}
+				</p>
+			) : null}
 			<Elements
 				stripe={stripePromise}
 				options={{

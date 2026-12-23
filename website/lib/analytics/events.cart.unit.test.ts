@@ -4,6 +4,7 @@ import {
 	CartStoreGroupSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { BuyerOrderSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const gtag = vi.hoisted(() => ({
@@ -108,19 +109,12 @@ describe("cart analytics seller attribution", () => {
 	});
 
 	it("reports the purchase currency it is given and sends value only with it", () => {
-		const order = {
+		const order = create(BuyerOrderSchema, {
 			orderNo: "O1",
-			storeId: "9",
-			status: "paid",
-			totalActualAmount: "980",
-			createdAt: 0,
-			items: [],
-		};
+			amounts: { payableAmount: twd(980), shippingFee: twd(80) },
+		});
 		expect(buildPurchaseParams(order, "USD").currency).toBe("USD");
-		const withoutCurrency = buildPurchaseParams(
-			{ ...order, shippingFee: "80" },
-			undefined,
-		);
+		const withoutCurrency = buildPurchaseParams(order, undefined);
 		expect(withoutCurrency).not.toHaveProperty("currency");
 		expect(withoutCurrency).not.toHaveProperty("value");
 		expect(withoutCurrency).not.toHaveProperty("shipping");

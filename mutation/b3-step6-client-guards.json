@@ -19,15 +19,6 @@
       "why": "偏好畫面要顯示伺服器回傳的有效分類。"
     },
     {
-      "id": "checkout-valid-temperature-does-not-block",
-      "stack": "website",
-      "file": "website/lib/checkout/validation-block.ts",
-      "old": "if (input.valid && input.deliveryTemp != null) return null;",
-      "new": "if (input.valid && input.deliveryTemp == null) return null;",
-      "test": "lib/checkout/validation-block.unit.test.ts does not block a valid result with a usable delivery temperature",
-      "why": "有效驗證且有可用溫層時不得阻擋結帳。"
-    },
-    {
       "id": "order-drawer-stays-closed-for-dismissed-focus",
       "stack": "website",
       "file": "website/features/seller-center/orders/orderDrawerState.ts",

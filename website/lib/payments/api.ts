@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import { paymentAppClient } from "@/lib/connect/payment";
 import { type PollResult, pollPayment } from "./poll";
@@ -18,12 +19,42 @@ export async function getPayment(
 	return res.payment;
 }
 
+export async function findPayment(
+	orderNo: string,
+): Promise<Payment | undefined> {
+	try {
+		return await getPayment(orderNo);
+	} catch (error) {
+		if (ConnectError.from(error).code === Code.NotFound) return undefined;
+		throw error;
+	}
+}
+
+export interface OpenedPayment {
+	result: PollResult;
+	orderNos: string[];
+	payment: Payment | undefined;
+}
+
+export async function startPayment(
+	orderNos: string[],
+	signal?: AbortSignal,
+): Promise<OpenedPayment> {
+	const payment = await createPayment(orderNos);
+	const view = paymentView(payment);
+	const result: PollResult = isSettled(view)
+		? { kind: "settled", view }
+		: await pollPayment({ read: () => getPayment(orderNos[0]), signal });
+	return { result, orderNos, payment };
+}
+
 export async function openPayment(
 	orderNo: string,
 	signal?: AbortSignal,
-): Promise<PollResult> {
-	const payment = await createPayment(orderNo);
-	const view = paymentView(payment);
-	if (isSettled(view)) return { kind: "settled", view };
-	return pollPayment({ read: () => getPayment(orderNo), signal });
+): Promise<OpenedPayment> {
+	const existing = await findPayment(orderNo);
+	const orderNos = existing?.orderNos.length
+		? [...existing.orderNos]
+		: [orderNo];
+	return startPayment(orderNos, signal);
 }

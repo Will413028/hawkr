@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
 	fulfillConnect,
 	paymentMethod,
@@ -23,6 +23,21 @@ const awaitingPayment = {
 	},
 };
 
+async function mockOrder(page: Page) {
+	await page.route(
+		/\/api\/connect\/hawkr\.ordering\.v1alpha1\.OrderingAppService\/GetOrder(?:\?|$)/,
+		(route) =>
+			fulfillConnect(route, {
+				order: {
+					orderNo: ORDER_NO,
+					status: "ORDER_STATUS_PENDING_PAYMENT",
+					amounts: { payableAmount: { currencyCode: "TWD", units: "1280" } },
+					timeline: { paymentDueAt: "2099-01-01T00:00:00Z" },
+				},
+			}),
+	);
+}
+
 const withStatus = (status: string) => ({
 	payment: {
 		orderNos: [ORDER_NO],
@@ -41,6 +56,7 @@ test("pay step goes to the success page only after GetPayment reports SUCCEEDED"
 	await seedStoredActiveRole(page, "buyer");
 	await installStripeStub(page);
 
+	await mockOrder(page);
 	let reads = 0;
 	await page.route(paymentMethod("CreatePayment"), (route) =>
 		fulfillConnect(route, awaitingPayment),
@@ -75,6 +91,10 @@ test("an ANOMALY payment shows the support message and no payment form", {
 	});
 	await seedStoredActiveRole(page, "buyer");
 	await installStripeStub(page);
+	await mockOrder(page);
+	await page.route(paymentMethod("GetPayment"), (route) =>
+		fulfillConnect(route, withStatus("PAYMENT_STATUS_ANOMALY")),
+	);
 	await page.route(paymentMethod("CreatePayment"), (route) =>
 		fulfillConnect(route, withStatus("PAYMENT_STATUS_ANOMALY")),
 	);

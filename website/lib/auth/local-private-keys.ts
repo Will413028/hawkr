@@ -14,6 +14,8 @@ export const LOCAL_PRIVATE_KEYS = {
 	savedItems: { key: "hawkr:cart:saved", in: ["local"] },
 	checkoutDraft: { key: "hawkr:checkout:draft", in: ["local"] },
 	checkoutDraftPii: { key: "hawkr:checkout:draft-pii", in: ["session"] },
+	checkoutPlaced: { key: "hawkr:checkout:placed", in: ["session"] },
+	checkoutAttempt: { key: "hawkr:checkout:attempt", in: ["session"] },
 	cartUi: { key: "hawkr:cart:ui", in: ["local"] },
 	sellerCustomersUi: { key: "hawkr:seller-customers:ui", in: ["local"] },
 	sellerProductsUi: { key: "hawkr:seller-products:ui", in: ["local"] },

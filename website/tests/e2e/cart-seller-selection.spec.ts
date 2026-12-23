@@ -1,7 +1,6 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { LOCAL_PRIVATE_KEYS } from "../../lib/auth/local-private-keys";
 import { CART_UPDATED_EVENT } from "../../lib/cart";
-import { ShippingTemperature } from "../../lib/codemeta/enums";
 import { expectNoAxeViolations } from "./helpers/axe";
 import {
 	fulfillConnect,
@@ -131,12 +130,10 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 		skuIds: string[];
 		quantity?: number;
 	}[] = [];
-	const validations: string[][] = [];
 	const forbiddenTransactions: string[] = [];
 	let quantityGate: ReturnType<typeof deferred> | undefined;
 	let removeGate: ReturnType<typeof deferred> | undefined;
 	let refreshGate: ReturnType<typeof deferred> | undefined;
-	let fisheryGate: ReturnType<typeof deferred> | undefined;
 	let cartReads = 0;
 	let chosenShipping = "1";
 	const shippingChoices: {
@@ -144,15 +141,13 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 		handle: string;
 		skuIds: string[];
 	}[] = [];
-	const READ_ONLY_CHECKOUT = ["/validate"];
-	await page.route("**/api/v1/app/checkout/**", (route) => {
-		const path = new URL(route.request().url()).pathname;
-		if (!READ_ONLY_CHECKOUT.some((suffix) => path.endsWith(suffix))) {
-			forbiddenTransactions.push(path);
-			return route.fulfill({ status: 503, json: { code: 503, data: {} } });
-		}
-		return route.fallback();
-	});
+	await page.route(
+		"**/api/connect/hawkr.ordering.v1alpha1.OrderingAppService/**",
+		(route) => {
+			forbiddenTransactions.push(new URL(route.request().url()).pathname);
+			return route.fulfill({ status: 503, json: { code: "unavailable" } });
+		},
+	);
 	await page.route(
 		"**/api/connect/hawkr.cart.v1alpha1.CartAppService/**",
 		async (route) => {
@@ -277,28 +272,8 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 			defaultAddress: true,
 		},
 	]);
-	await page.route("**/api/v1/app/checkout/validate", async (route) => {
-		const { items } = route.request().postDataJSON() as {
-			items: { skuId: string }[];
-		};
-		const ids = items.map((row) => row.skuId).sort();
-		validations.push(ids);
-		const fishery = ids.some((id) => id.startsWith("selection-fishery-"));
-		if (fishery) await fisheryGate?.promise;
-		return route.fulfill({
-			json: {
-				code: 0,
-				data: {
-					valid: true,
-					errors: [],
-					deliveryTempIntersection: [ShippingTemperature.CHILLED],
-				},
-			},
-		});
-	});
 	return {
 		mutations,
-		validations,
 		shippingChoices,
 		forbiddenTransactions,
 		get cartReads() {
@@ -307,7 +282,6 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 		holdQuantity: () => (quantityGate = deferred()),
 		holdRemoval: () => (removeGate = deferred()),
 		holdRefresh: () => (refreshGate = deferred()),
-		holdFishery: () => (fisheryGate = deferred()),
 	};
 }
 
@@ -393,7 +367,7 @@ async function expectSummaryTotals(
 	await expect(summary.locator(".cart-type-total")).toHaveText(total);
 }
 
-test("依店家選取商品，切店等待物流更新且結帳只帶可購買商品 @ui", async ({
+test("可同時選多家店，結帳只帶勾選的可購買商品 @ui", async ({
 	page,
 	baseURL,
 	isMobile,
@@ -420,7 +394,9 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 	await expect(page.getByRole("button", { name: /^移除.*已選/ })).toHaveCount(
 		0,
 	);
-	await expect(page.locator(".cart-page__checkout-seller")).toContainText(FARM);
+	await expect(page.locator(".cart-page__checkout-seller")).toContainText(
+		"已選 3 件（1 家店）",
+	);
 	await expect(page.locator("[data-shipping-basis]")).toContainText(
 		"運費依預設地址（臺北市中正區）試算",
 	);
@@ -457,30 +433,20 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 	await expectNoAxeViolations(page, "/cart");
 	await capture(page, testInfo, "store-selection-farm");
 
-	const shipping = fixture.holdFishery();
-	try {
-		await seller(page, FISHERY)
-			.getByRole("button", { name: "改選本店商品", exact: true })
-			.click();
-		await assertCheckedRows(page, ["海鮮職人精選午仔魚家庭分享組", "白蝦"]);
-		await expect(page.locator(".cart-page__checkout-seller")).toContainText(
-			FISHERY,
-		);
-		await expect
-			.poll(() => fixture.validations.some((ids) => ids.includes(SKU.fish)))
-			.toBe(true);
-		await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
-		await expectSummaryTotals(page, "NT$ 530", "計算中…");
-	} finally {
-		shipping.release();
-	}
+	await selectStore(page, FISHERY).check();
+	await assertCheckedRows(page, [
+		"珍珠芭樂",
+		"金鑽鳳梨",
+		"暫時缺貨的季節水果",
+		"海鮮職人精選午仔魚家庭分享組",
+		"白蝦",
+	]);
+	await expect(page.locator(".cart-page__checkout-seller")).toContainText(
+		"已選 6 件（2 家店）",
+	);
+	await expectSummaryTotals(page, "NT$ 850");
 	await expect(checkout(page)).toHaveAttribute("aria-disabled", "false");
-	await capture(page, testInfo, "store-selection-fishery");
-	await seller(page, FARM)
-		.getByRole("button", { name: "改選本店商品", exact: true })
-		.click();
-	await assertCheckedRows(page, ["珍珠芭樂", "金鑽鳳梨", "暫時缺貨的季節水果"]);
-	await expect(checkout(page)).toHaveAttribute("aria-disabled", "false");
+	await capture(page, testInfo, "store-selection-both");
 	await page.route(
 		(url) => url.pathname === "/checkout",
 		(route) =>
@@ -501,25 +467,25 @@ test("依店家選取商品，切店等待物流更新且結帳只帶可購買�
 			}, LOCAL_PRIVATE_KEYS.checkoutDraft.key),
 		)
 		.toMatchObject({
-			seller: { key: "901", name: FARM },
-			selectedSkuIds: [SKU.pear, SKU.pineapple],
-			deliveryTemp: ShippingTemperature.CHILLED,
+			stores: [
+				{
+					storeId: "901",
+					name: FARM,
+					skuIds: [SKU.pear, SKU.pineapple],
+					shippingOptionHandle: "1",
+				},
+				{
+					storeId: "902",
+					name: FISHERY,
+					skuIds: [SKU.fish, SKU.shrimp],
+				},
+			],
 		});
-	expect(
-		fixture.validations.every((ids) => !ids.includes(SKU.unavailable)),
-	).toBe(true);
-	expect(
-		fixture.validations.every(
-			(ids) =>
-				!ids.some((id) => id.startsWith("selection-farm-")) ||
-				!ids.some((id) => id.startsWith("selection-fishery-")),
-		),
-	).toBe(true);
 	expect(fixture.mutations).toEqual([]);
 	expect(fixture.forbiddenTransactions).toEqual([]);
 });
 
-test("保留取消選取，更新中鎖住選店，移除最後已選商品不改選另一店 @ui", async ({
+test("保留取消選取，更新中鎖住勾選，移除最後已選商品不改選另一店 @ui", async ({
 	page,
 	baseURL,
 	isMobile,
@@ -556,12 +522,7 @@ test("保留取消選取，更新中鎖住選店，移除最後已選商品不�
 			)
 			.toBe(1);
 		await expect(selectStore(page, FARM)).toBeDisabled();
-		await expect(
-			seller(page, FISHERY).getByRole("button", {
-				name: "改選本店商品",
-				exact: true,
-			}),
-		).toBeDisabled();
+		await expect(selectStore(page, FISHERY)).toBeDisabled();
 		await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
 	} finally {
 		quantity.release();
@@ -613,12 +574,7 @@ test("保留取消選取，更新中鎖住選店，移除最後已選商品不�
 			)
 			.toBe(1);
 		await expect(selectStore(page, FARM)).toBeDisabled();
-		await expect(
-			seller(page, FISHERY).getByRole("button", {
-				name: "改選本店商品",
-				exact: true,
-			}),
-		).toBeDisabled();
+		await expect(selectStore(page, FISHERY)).toBeDisabled();
 		await expect(checkout(page)).toHaveAttribute("aria-disabled", "true");
 	} finally {
 		removal.release();

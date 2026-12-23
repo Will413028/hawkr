@@ -23,6 +23,8 @@ import {
 import { unitLabel } from "./unit-label";
 
 export interface BuyerQuoteComparisonProps {
+	requestId: string;
+	conversationId: string | null;
 	responses: readonly BuyerFacingSellerResponse[];
 	onToggleShortlist: (
 		target: QuoteShortlistTarget,
@@ -164,6 +166,8 @@ function QuoteDetail({ response }: { response: BuyerFacingSellerResponse }) {
 }
 
 export default function BuyerQuoteComparison({
+	requestId,
+	conversationId,
 	responses,
 	onToggleShortlist,
 }: BuyerQuoteComparisonProps) {
@@ -303,6 +307,21 @@ export default function BuyerQuoteComparison({
 													>
 														{isExpanded ? "收合明細" : "查看明細"}
 													</Button>
+													{acceptable ? (
+														<Button
+															size="sm"
+															href={`/checkout?${new URLSearchParams({
+																request_id: requestId,
+																seller_response_id: response.sellerResponseId,
+																version: response.sellerResponseVersion,
+																...(conversationId
+																	? { conversation_id: conversationId }
+																	: {}),
+															})}`}
+														>
+															{t("quoteAcceptAndCheckout")}
+														</Button>
+													) : null}
 													<Button
 														size="sm"
 														variant={

@@ -1,7 +1,7 @@
+import type { OrderLine } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
 import { minorNumber } from "@/lib/money/minor-units";
-import type { OrderItem } from "@/lib/orders/types";
 import type { GA4Item } from "./types";
 
 function compact(item: GA4Item): GA4Item {
@@ -43,14 +43,6 @@ export function moneyParams(
 	return currency === undefined ? {} : { currency, value };
 }
 
-export function numericAmount(
-	value: string | number | undefined,
-): number | undefined {
-	if (value === undefined) return undefined;
-	const amount = typeof value === "number" ? value : Number(value);
-	return Number.isFinite(amount) ? amount : undefined;
-}
-
 export function cartItemToGA4(it: CartLine, sellerName?: string): GA4Item {
 	return compact({
 		item_id: String(it.productId || it.skuId),
@@ -63,14 +55,15 @@ export function cartItemToGA4(it: CartLine, sellerName?: string): GA4Item {
 	});
 }
 
-export function orderItemToGA4(it: OrderItem): GA4Item {
-	const price = numericAmount(it.price);
+export function orderLineToGA4(line: OrderLine): GA4Item {
 	return compact({
-		item_id: String(it.productId),
-		item_name: it.name,
-		price: price || undefined,
-		quantity: Number(it.quantity) || undefined,
-		item_variant: it.skuId || undefined,
+		item_id: line.productId || line.id,
+		item_name: line.productTitle,
+		price: line.unitPrice
+			? minorNumber(line.unitPrice) || undefined
+			: undefined,
+		quantity: line.quantity || undefined,
+		item_variant: line.skuId || undefined,
 	});
 }
 

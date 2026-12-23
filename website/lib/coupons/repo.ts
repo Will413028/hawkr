@@ -179,30 +179,34 @@ async function listVouchers({
 	return vouchers;
 }
 
+export interface CheckoutStoreAmount {
+	storeId: string;
+	orderAmount: bigint;
+}
+
 export async function fetchAvailableCoupons({
 	pageSize = 20,
-	storeId,
-	orderAmount,
+	stores = [],
 	currency,
 }: {
 	pageSize?: number;
-	storeId?: string;
-	orderAmount?: bigint;
+	stores?: readonly CheckoutStoreAmount[];
 	currency?: string;
 } = {}): Promise<{ records: CartAvailableCoupon[]; total: number }> {
-	if (
-		!storeId ||
-		!currency ||
-		orderAmount == null ||
-		orderAmount <= BigInt(0)
-	) {
+	const priced = stores.filter(
+		(store) => store.storeId && store.orderAmount > BigInt(0),
+	);
+	if (priced.length === 0 || !currency) {
 		return { records: [], total: 0 };
 	}
 	const vouchers = await listVouchers({
 		pageSize: pageSizeOf(pageSize, 20),
 		statuses: [VoucherStatus.AVAILABLE],
 		checkout: {
-			stores: [{ storeId, orderAmount: minorToMoney(currency, orderAmount) }],
+			stores: priced.map((store) => ({
+				storeId: store.storeId,
+				orderAmount: minorToMoney(currency, store.orderAmount),
+			})),
 		},
 	});
 	const records = vouchers.flatMap((voucher) => {

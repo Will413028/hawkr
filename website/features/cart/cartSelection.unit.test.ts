@@ -8,7 +8,6 @@ import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card
 import { describe, expect, it } from "vitest";
 import {
 	cartSellerKeyOf,
-	cartStoreIdForGroup,
 	reconcileCartSelection,
 	selectCartItem,
 	selectCartSeller,
@@ -81,13 +80,13 @@ describe("cart store selection", () => {
 		});
 	});
 
-	it("normalizes cross-store selection while retaining unavailable rows", () => {
+	it("keeps a selection that spans several stores", () => {
 		expect(
 			reconcileCartSelection(groups, { a1: true, a2: true, b1: true }, true),
 		).toEqual({
 			a1: true,
 			a2: true,
-			b1: false,
+			b1: true,
 		});
 	});
 
@@ -139,29 +138,23 @@ describe("cart store selection", () => {
 		).toBe(1);
 	});
 
-	it("switches stores atomically and retains unavailable rows for explicit bulk removal", () => {
+	it("toggles one store without dropping the other store's selection", () => {
 		expect(selectCartSeller(groups, { b1: true }, "a", true)).toEqual({
 			a1: true,
 			a2: true,
-			b1: false,
+			b1: true,
 		});
 		expect(
-			selectCartSeller(groups, { a1: true, a2: true }, "a", false),
-		).toEqual({
-			a1: false,
-			a2: false,
-			b1: false,
-		});
-		expect(
-			selectCartItem(groups, { a1: true, a2: true }, line("b1"), true),
-		).toEqual({
-			a1: false,
+			selectCartSeller(groups, { a1: true, b1: true }, "a", false),
+		).toEqual({ a1: false, a2: false, b1: true });
+		expect(selectCartItem(groups, { a1: true }, line("b1"), true)).toEqual({
+			a1: true,
 			a2: false,
 			b1: true,
 		});
 	});
 
-	it("keeps two groups without store cards independent and gives neither a voucher store id", () => {
+	it("keeps two groups without store cards independent", () => {
 		const cardlessGroups = [cardlessA, cardlessB];
 		const firstKey = cartSellerKeyOf(cardlessA, 0);
 		const secondKey = cartSellerKeyOf(cardlessB, 1);
@@ -179,10 +172,8 @@ describe("cart store selection", () => {
 				true,
 			),
 		).toEqual({
-			"cardless-a": false,
+			"cardless-a": true,
 			"cardless-b": true,
 		});
-		expect(cartStoreIdForGroup(cardlessA)).toBeNull();
-		expect(cartStoreIdForGroup(cardlessB)).toBeNull();
 	});
 });

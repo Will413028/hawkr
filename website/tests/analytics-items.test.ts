@@ -6,10 +6,11 @@ import {
 	type CartLine,
 	CartLineSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import { OrderLineSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
 	cartItemToGA4,
 	marketItemToGA4,
-	orderItemToGA4,
+	orderLineToGA4,
 	sumValue,
 } from "../lib/analytics/items";
 import { twd } from "./helpers/money";
@@ -67,19 +68,35 @@ test("cartItemToGA4 carries skuId variant and int64 id as string", () => {
 	assert.equal(item.quantity, 2);
 });
 
-test("orderItemToGA4 parses string price and quantity", () => {
-	const item = orderItemToGA4({
-		orderItemId: 1,
-		productId: "555",
-		skuId: "777",
-		name: "蜜蘋果",
-		price: "350",
-		quantity: "3",
-	});
+test("orderLineToGA4 keeps a catalogue line's ids, price and quantity", () => {
+	const item = orderLineToGA4(
+		create(OrderLineSchema, {
+			id: "line-1",
+			productId: "555",
+			skuId: "777",
+			productTitle: "蜜蘋果",
+			unitPrice: twd(350),
+			quantity: 3,
+		}),
+	);
 	assert.equal(item.item_id, "555");
 	assert.equal(item.item_variant, "777");
 	assert.equal(item.price, 350);
 	assert.equal(item.quantity, 3);
+});
+
+test("orderLineToGA4 reports a quoted line without a unit price or sku", () => {
+	const item = orderLineToGA4(
+		create(OrderLineSchema, {
+			id: "line-2",
+			productTitle: "帆布袋",
+			quantity: 50,
+			lineTotal: twd(9000),
+		}),
+	);
+	assert.equal(item.item_id, "line-2");
+	assert.equal("price" in item, false);
+	assert.equal("item_variant" in item, false);
 });
 
 test("sumValue totals price*quantity", () => {

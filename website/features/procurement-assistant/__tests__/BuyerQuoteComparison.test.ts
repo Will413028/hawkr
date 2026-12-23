@@ -109,6 +109,8 @@ function renderPanel(
 		}));
 	render(
 		React.createElement(BuyerQuoteComparison, {
+			requestId: "request-1",
+			conversationId: null,
 			responses: options.responses ?? [response()],
 			onToggleShortlist,
 		}),
@@ -117,6 +119,29 @@ function renderPanel(
 }
 
 describe("比較清單", () => {
+	it("只讓可接受的版本帶著詢價、回價與版本進結帳頁", () => {
+		renderPanel({
+			responses: [
+				response(),
+				response({
+					sellerResponseId: "1234567890123456789",
+					sellerResponseVersion: "1234567890123456792",
+					acceptability: "SUPERSEDED",
+				}),
+			],
+		});
+
+		const links = screen.getAllByRole("link", { name: "接受並結帳" });
+		expect(links).toHaveLength(1);
+		const url = new URL(links[0].getAttribute("href") ?? "", "https://x");
+		expect(url.pathname).toBe("/checkout");
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			request_id: "request-1",
+			seller_response_id: response().sellerResponseId,
+			version: response().sellerResponseVersion,
+		});
+	});
+
 	it("每個 immutable 版本各一列，不可接受的版本仍留在清單裡", async () => {
 		renderPanel({
 			responses: [

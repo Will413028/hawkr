@@ -112,8 +112,8 @@
       "id": "web-ga4-purchase-currency-hardcoded",
       "stack": "website",
       "file": "website/lib/analytics/events.ts",
-      "old": "...moneyParams(currency, numericAmount(order.totalActualAmount) ?? 0),",
-      "new": "...moneyParams(\"TWD\", numericAmount(order.totalActualAmount) ?? 0),",
+      "old": "...moneyParams(currency, minorNumber(order.amounts?.payableAmount)),",
+      "new": "...moneyParams(\"TWD\", minorNumber(order.amounts?.payableAmount)),",
       "test": "lib/analytics/events.cart.unit.test.ts reports the purchase currency it is given",
       "why": "GA4 purchase 的幣別寫死 TWD"
     },
@@ -157,8 +157,8 @@
       "id": "web-ga4-purchase-value-without-currency",
       "stack": "website",
       "file": "website/lib/analytics/events.ts",
-      "old": "...moneyParams(currency, numericAmount(order.totalActualAmount) ?? 0),",
-      "new": "value: numericAmount(order.totalActualAmount) ?? 0,\n\t\t...(currency === undefined ? {} : { currency }),",
+      "old": "...moneyParams(currency, minorNumber(order.amounts?.payableAmount)),",
+      "new": "value: minorNumber(order.amounts?.payableAmount),\n\t\t...(currency === undefined ? {} : { currency }),",
       "test": "lib/analytics/events.cart.unit.test.ts reports the purchase currency it is given and sends value only with it",
       "why": "GA4 purchase 沒有幣別時仍單獨送 value"
     }

@@ -238,8 +238,8 @@
    "id": "web-checkout-order-amount-currency-lost",
    "stack": "website",
    "file": "website/lib/coupons/repo.ts",
-   "old": "orderAmount: minorToMoney(currency, orderAmount) }],",
-   "new": "orderAmount: { currencyCode: \"\", units: orderAmount, nanos: 0 } }],",
+   "old": "orderAmount: minorToMoney(currency, store.orderAmount),",
+   "new": "orderAmount: { currencyCode: \"\", units: store.orderAmount, nanos: 0 },",
    "test": "lib/coupons/repo.unit.test.ts sends the checkout order amount as Money in the cart currency",
    "why": "選券試算的訂單金額沒帶購物車幣別"
   },
@@ -247,8 +247,8 @@
    "id": "web-checkout-skip-without-currency-removed",
    "stack": "website",
    "file": "website/lib/coupons/repo.ts",
-   "old": "\t\t!currency ||\n",
-   "new": "",
+   "old": "priced.length === 0 || !currency",
+   "new": "priced.length === 0",
    "test": "lib/coupons/repo.unit.test.ts skips the checkout query when the cart currency is unknown",
    "why": "拿不到購物車幣別時仍送出試算"
   },
@@ -265,8 +265,8 @@
    "id": "web-cart-coupons-hook-enabled-without-currency",
    "stack": "website",
    "file": "website/lib/hooks/useCartCoupons.ts",
-   "old": "Boolean(storeId) && Boolean(currency) && orderAmount > BigInt(0)",
-   "new": "Boolean(storeId) && orderAmount > BigInt(0)",
+   "old": "Boolean(currency) && orderAmount > BigInt(0)",
+   "new": "orderAmount > BigInt(0)",
    "test": "lib/hooks/useCartCoupons.unit.test.ts does not list vouchers when the cart currency is unknown",
    "why": "沒有購物車幣別時選券 hook 仍啟用"
   },
@@ -274,8 +274,8 @@
    "id": "web-cart-client-drops-group-currency",
    "stack": "website",
    "file": "website/features/cart/CartClient.tsx",
-   "old": "currency: activeGroup?.selectedSubtotal?.currencyCode || null,",
-   "new": "currency: null,",
+   "old": "selectedGroups[0]?.group.selectedSubtotal?.currencyCode || null;",
+   "new": "null;",
    "test": "features/cart/CartClient.quantity.unit.test.ts asks for coupons in the currency of the active cart group",
    "why": "購物車沒把該店家的幣別交給選券"
   },

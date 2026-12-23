@@ -1,6 +1,7 @@
+import type { BuyerOrder } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
-import type { Order } from "@/lib/orders/types";
+import { minorNumber } from "@/lib/money/minor-units";
 import { setUserProperties, track } from "./gtag";
 import {
 	cartGroupsToGA4,
@@ -8,8 +9,7 @@ import {
 	cartLinesCurrency,
 	marketItemToGA4,
 	moneyParams,
-	numericAmount,
-	orderItemToGA4,
+	orderLineToGA4,
 	sumValue,
 } from "./items";
 import type { AnalyticsRole, GA4Item } from "./types";
@@ -167,20 +167,20 @@ export interface PurchaseParams {
 }
 
 export function buildPurchaseParams(
-	order: Order,
+	order: BuyerOrder,
 	currency: string | undefined,
 ): PurchaseParams {
-	const shipping = numericAmount(order.shippingFee) ?? 0;
+	const shipping = minorNumber(order.amounts?.shippingFee);
 	return {
 		transaction_id: order.orderNo,
-		...moneyParams(currency, numericAmount(order.totalActualAmount) ?? 0),
+		...moneyParams(currency, minorNumber(order.amounts?.payableAmount)),
 		...(currency !== undefined && shipping > 0 ? { shipping } : {}),
-		items: order.items.map(orderItemToGA4),
+		items: order.lines.map(orderLineToGA4),
 	};
 }
 
 export function trackPurchase(
-	order: Order,
+	order: BuyerOrder,
 	currency: string | undefined,
 ): void {
 	track("purchase", { ...buildPurchaseParams(order, currency) });

@@ -22,7 +22,6 @@ const ALLOWED = new Map<string, string[]>([
 			"freshPages[index]?.products ?? [],",
 		],
 	],
-	["lib/hooks/useCheckoutValidation.ts", ["validationErrors: [],"]],
 	[
 		"lib/hooks/useAccount.ts",
 		[

@@ -54,8 +54,7 @@ describe("useCartCoupons checkout refresh", () => {
 		const { result } = renderHook(
 			() =>
 				useCartCoupons({
-					storeId: null,
-					orderAmount: BigInt(500),
+					stores: [],
 					currency: "TWD",
 				}),
 			{ wrapper: queryWrapper() },
@@ -71,8 +70,7 @@ describe("useCartCoupons checkout refresh", () => {
 		renderHook(
 			() =>
 				useCartCoupons({
-					storeId: "store-1",
-					orderAmount: BigInt(500),
+					stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 					currency: null,
 				}),
 			{ wrapper: queryWrapper() },
@@ -104,8 +102,7 @@ describe("useCartCoupons checkout refresh", () => {
 		const { result, rerender } = renderHook(
 			({ orderAmount }: { orderAmount: bigint }) =>
 				useCartCoupons({
-					storeId: "store-1",
-					orderAmount,
+					stores: [{ storeId: "store-1", orderAmount }],
 					currency: "TWD",
 					selectedCoupon: {
 						templateId: "campaign-1",
@@ -120,8 +117,7 @@ describe("useCartCoupons checkout refresh", () => {
 			await vi.advanceTimersByTimeAsync(300);
 		});
 		expect(mocks.fetchAvailableCoupons).toHaveBeenLastCalledWith({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 			currency: "TWD",
 			pageSize: 50,
 		});
@@ -142,8 +138,7 @@ describe("useCartCoupons checkout refresh", () => {
 			await vi.advanceTimersByTimeAsync(1);
 		});
 		expect(mocks.fetchAvailableCoupons).toHaveBeenLastCalledWith({
-			storeId: "store-1",
-			orderAmount: BigInt(200),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(200) }],
 			currency: "TWD",
 			pageSize: 50,
 		});

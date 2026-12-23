@@ -7,7 +7,7 @@ import {
 	markPurchaseTracked,
 	readPendingPurchase,
 } from "@/lib/analytics/purchase-store";
-import { fetchOrder } from "@/lib/orders/repo";
+import { orderingAppClient } from "@/lib/connect/ordering";
 
 export default function PurchaseTracker({
 	fallbackOrderNo,
@@ -30,8 +30,8 @@ export default function PurchaseTracker({
 			for (const orderNo of orderNos) {
 				if (!markPurchaseTracked(orderNo)) continue;
 				try {
-					const order = await fetchOrder(orderNo);
-					trackPurchase(order, pending.currency);
+					const { order } = await orderingAppClient().getOrder({ orderNo });
+					if (order) trackPurchase(order, pending.currency);
 				} catch {}
 			}
 			clearPendingPurchase();

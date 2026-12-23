@@ -14,6 +14,7 @@ interface Props {
 	selectedId: string | null;
 	loading?: boolean;
 	returnPath: string;
+	newAddressArea?: { administrativeArea: string; locality: string };
 	onSelect: (id: string) => void;
 	onClose: () => void;
 }
@@ -24,10 +25,17 @@ export function AddressPickerSheet({
 	selectedId,
 	loading,
 	returnPath,
+	newAddressArea,
 	onSelect,
 	onClose,
 }: Props) {
-	const newAddressHref = `/account/addresses/new?redirect=${encodeURIComponent(returnPath).replaceAll("%2F", "/")}`;
+	const lockedArea = newAddressArea
+		? `&${new URLSearchParams({
+				county: newAddressArea.administrativeArea,
+				town: newAddressArea.locality,
+			})}`
+		: "";
+	const newAddressHref = `/account/addresses/new?redirect=${encodeURIComponent(returnPath).replaceAll("%2F", "/")}${lockedArea}`;
 	React.useEffect(() => {
 		if (!open) return;
 		const onKey = (e: KeyboardEvent) => {

@@ -12,7 +12,6 @@ import { minorUnits } from "@/lib/money/minor-units";
 interface Props {
 	item: CartLine;
 	isChecked: boolean;
-	isLocked?: boolean;
 	editingValue?: string;
 	onCheck: (checked: boolean) => void;
 	onChangeQty: (raw: string) => void;
@@ -51,7 +50,6 @@ function ntFormat(n: bigint) {
 export function CartProductTile({
 	item,
 	isChecked,
-	isLocked,
 	editingValue,
 	onCheck,
 	onChangeQty,
@@ -112,7 +110,6 @@ export function CartProductTile({
 	const inputDisabled =
 		quantityUnavailable || operationBlocked || pendingAction != null;
 	const checkboxDisabled =
-		isLocked ||
 		operationBlocked ||
 		operationCoordinator?.selectionBlocked ||
 		pendingAction != null;
@@ -120,15 +117,11 @@ export function CartProductTile({
 	const href = item.productId ? `/products/${item.productId}` : undefined;
 
 	return (
-		<li
-			className={`cart-tile${isUnavailable ? " cart-tile--off" : ""}${
-				isLocked ? " cart-tile--locked" : ""
-			}`}
-		>
+		<li className={`cart-tile${isUnavailable ? " cart-tile--off" : ""}`}>
 			<label className="cart-tile__check">
 				<input
 					type="checkbox"
-					checked={!isLocked && isChecked}
+					checked={isChecked}
 					disabled={checkboxDisabled}
 					onChange={(e) => onCheck(e.target.checked)}
 					aria-label={`選擇 ${item.title}`}

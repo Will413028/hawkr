@@ -8,6 +8,7 @@ import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import {
 	type CartAvailableCoupon,
+	type CheckoutStoreAmount,
 	fetchAvailableCoupons,
 } from "@/lib/coupons/repo";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
@@ -45,14 +46,12 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export function useCartCoupons({
-	storeId,
-	orderAmount,
+	stores,
 	currency,
 	selectedCoupon,
 	onUnusable,
 }: {
-	storeId: string | null;
-	orderAmount: bigint;
+	stores: readonly CheckoutStoreAmount[];
 	currency: string | null;
 	selectedCoupon?: SelectedCoupon | null;
 	onUnusable?: () => void;
@@ -61,13 +60,32 @@ export function useCartCoupons({
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
 
-	const enabled =
-		Boolean(storeId) && Boolean(currency) && orderAmount > BigInt(0);
+	const signature = stores
+		.map((store) => `${store.storeId}:${store.orderAmount}`)
+		.sort()
+		.join(",");
+	const orderAmount = stores.reduce(
+		(sum, store) => sum + store.orderAmount,
+		BigInt(0),
+	);
+	const storeAmounts = useMemo(
+		() =>
+			Object.fromEntries(
+				signature
+					.split(",")
+					.filter(Boolean)
+					.map((entry) => {
+						const at = entry.lastIndexOf(":");
+						return [entry.slice(0, at), BigInt(entry.slice(at + 1))];
+					}),
+			),
+		[signature],
+	);
+	const enabled = Boolean(currency) && orderAmount > BigInt(0);
 
 	const query = useQuery({
 		queryKey: queryKeys.buyer.availableCoupons(identity, {
-			storeId: storeId ?? "",
-			orderAmount: orderAmount.toString(),
+			stores: signature,
 			currency: currency ?? "",
 		}),
 		queryFn: accountQueryFn(
@@ -75,8 +93,7 @@ export function useCartCoupons({
 			async ({ signal }: { signal?: AbortSignal }) => {
 				await delay(300, signal);
 				const { records } = await fetchAvailableCoupons({
-					storeId: storeId ?? undefined,
-					orderAmount,
+					stores,
 					currency: currency ?? undefined,
 					pageSize: 50,
 				});
@@ -111,6 +128,7 @@ export function useCartCoupons({
 			!selected ||
 			!getCartCouponAvailability(selected, {
 				orderAmount,
+				storeAmounts,
 			}).usable
 		) {
 			onUnusable();
@@ -122,6 +140,7 @@ export function useCartCoupons({
 		onUnusable,
 		coupons,
 		orderAmount,
+		storeAmounts,
 	]);
 
 	return {

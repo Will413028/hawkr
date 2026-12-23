@@ -69,8 +69,7 @@ describe("fetchAvailableCoupons", () => {
 		});
 
 		const { records } = await fetchAvailableCoupons({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 			currency: "TWD",
 		});
 		const coupon = records[0];
@@ -106,8 +105,7 @@ describe("fetchAvailableCoupons", () => {
 		});
 
 		const result = await fetchAvailableCoupons({
-			storeId: "store-2",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-2", orderAmount: BigInt(500) }],
 			currency: "TWD",
 		});
 
@@ -137,8 +135,7 @@ describe("fetchAvailableCoupons", () => {
 			});
 
 		const result = await fetchAvailableCoupons({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 			currency: "TWD",
 			pageSize: 1,
 		});
@@ -161,8 +158,7 @@ describe("fetchAvailableCoupons", () => {
 		});
 
 		await fetchAvailableCoupons({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 			currency: "TWD",
 		});
 
@@ -175,8 +171,7 @@ describe("fetchAvailableCoupons", () => {
 			.mockResolvedValue({ vouchers: [], nextPageToken: "" });
 
 		await fetchAvailableCoupons({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 			currency: "TWD",
 		});
 
@@ -189,8 +184,7 @@ describe("fetchAvailableCoupons", () => {
 		mocks.listMyVouchers.mockReset();
 
 		const result = await fetchAvailableCoupons({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 		});
 
 		expect(result).toEqual({ records: [], total: 0 });
@@ -227,8 +221,7 @@ describe("fetchAvailableCoupons", () => {
 		});
 
 		const { records } = await fetchAvailableCoupons({
-			storeId: "store-1",
-			orderAmount: BigInt(500),
+			stores: [{ storeId: "store-1", orderAmount: BigInt(500) }],
 			currency: "TWD",
 		});
 

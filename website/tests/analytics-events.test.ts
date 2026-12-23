@@ -1,27 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { create } from "@bufbuild/protobuf";
+import { BuyerOrderSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { buildPurchaseParams, roleProperty } from "../lib/analytics/events";
-import type { Order } from "../lib/orders/types";
+import { twd } from "./helpers/money";
 
-const ORDER: Order = {
+const ORDER = create(BuyerOrderSchema, {
 	orderNo: "O123",
-	storeId: "9",
-	status: "paid",
-	totalActualAmount: "980",
-	shippingFee: "80",
-	discount: "0",
-	createdAt: 0,
-	items: [
+	amounts: { payableAmount: twd(980), shippingFee: twd(80) },
+	lines: [
 		{
-			orderItemId: 1,
+			id: "line-1",
 			productId: "555",
 			skuId: "777",
-			name: "蘋果",
-			price: "450",
+			productTitle: "蘋果",
+			unitPrice: twd(450),
 			quantity: 2,
 		},
 	],
-};
+});
 
 test("buildPurchaseParams maps transaction_id, value, items, currency", () => {
 	const params = buildPurchaseParams(ORDER, "TWD");

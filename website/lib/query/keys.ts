@@ -128,8 +128,12 @@ export const queryKeys = {
 	checkout: {
 		cart: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["checkout", ...idPrefix(id), "cart", params ?? {}] as const,
-		validation: (id: QueryIdentity, params?: Record<string, unknown>) =>
-			["checkout", ...idPrefix(id), "validation", params ?? {}] as const,
+		preview: (id: QueryIdentity, params: Record<string, unknown>) =>
+			["checkout", ...idPrefix(id), "preview", params] as const,
+		payment: (id: QueryIdentity, orderNo: string) =>
+			["checkout", ...idPrefix(id), "payment", orderNo] as const,
+		quotePreview: (id: QueryIdentity, params: Record<string, unknown>) =>
+			["checkout", ...idPrefix(id), "quote-preview", params] as const,
 	},
 	notifications: {
 		lists: (id: QueryIdentity) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import { townByCode } from "@hawkr/twaddr/lookup";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -58,6 +59,9 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 	const editing =
 		mode === "edit" ? addresses.find((a) => a.id === initialId) : undefined;
 	const editRecordMissing = mode === "edit" && !addressesLoading && !editing;
+	const lockedCounty = mode === "create" ? (search?.get("county") ?? "") : "";
+	const lockedTown = mode === "create" ? (search?.get("town") ?? "") : "";
+	const areaLocked = Boolean(townByCode(lockedTown)) && Boolean(lockedCounty);
 	const form = useForm<AddressFormValues>({
 		resolver: zodResolver(
 			addressFormSchemaFor(editing?.addressLines.join(" ")),
@@ -66,8 +70,12 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		defaultValues: {
 			receiverName: editing?.receiverName ?? "",
 			receiverPhone: editing?.receiverPhone ?? "",
-			countyCode: editing ? editing.administrativeArea : "",
-			locality: editing?.locality ?? "",
+			countyCode: editing
+				? editing.administrativeArea
+				: areaLocked
+					? lockedCounty
+					: "",
+			locality: editing?.locality ?? (areaLocked ? lockedTown : ""),
 			detail: editing?.addressLines.join(" ") ?? "",
 			isDefault: editing?.isDefault ?? false,
 		},
@@ -203,6 +211,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 								name="countyCode"
 								render={() => (
 									<TownFields
+										disabled={areaLocked}
 										countyCode={countyCode}
 										locality={locality}
 										onChange={(nextCounty, nextTown) => {

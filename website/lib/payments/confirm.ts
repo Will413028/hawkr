@@ -19,18 +19,27 @@ export type ConfirmOutcome =
 export async function confirmAndSettle(options: {
 	stripe: Pick<Stripe, "confirmPayment">;
 	elements: StripeElements;
+	clientSecret?: string;
 	returnUrl: string;
 	read: () => Promise<Payment | undefined>;
 	intervalMs?: number;
 	maxAttempts?: number;
 	signal?: AbortSignal;
 }): Promise<ConfirmOutcome> {
-	const { stripe, elements, returnUrl, read, ...poll } = options;
-	const result = await stripe.confirmPayment({
-		elements,
-		confirmParams: { return_url: returnUrl },
-		redirect: "if_required",
-	});
+	const { stripe, elements, clientSecret, returnUrl, read, ...poll } = options;
+	const params = { return_url: returnUrl };
+	const result = await (clientSecret
+		? stripe.confirmPayment({
+				elements,
+				clientSecret,
+				confirmParams: params,
+				redirect: "if_required",
+			})
+		: stripe.confirmPayment({
+				elements,
+				confirmParams: params,
+				redirect: "if_required",
+			}));
 	if (result.error) return { kind: "declined", message: result.error.message };
 	return pollPayment({ read, ...poll });
 }

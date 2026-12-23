@@ -91,6 +91,8 @@ type Props = React.ComponentProps<typeof BuyerQuoteComparison>;
 
 function setup(overrides: Partial<Props> = {}) {
 	const props: Props = {
+		requestId: "request-1",
+		conversationId: null,
 		responses: [response(), externalVendorCatty, supersededVersion],
 		onToggleShortlist: vi.fn(async (_target, shortlisted: boolean) => ({
 			ok: true as const,

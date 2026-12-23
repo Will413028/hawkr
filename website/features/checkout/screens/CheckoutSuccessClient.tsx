@@ -1,11 +1,25 @@
 "use client";
 
+import {
+	type BuyerOrder,
+	OrderStatus,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { PaymentStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import PurchaseTracker from "@/components/analytics/PurchaseTracker";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
-import { useOrder } from "@/lib/hooks/useOrders";
+import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
+import { readPendingPurchase } from "@/lib/analytics/purchase-store";
+import { orderingAppClient } from "@/lib/connect/ordering";
+import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { minorUnitsOrZero } from "@/lib/money/minor-units";
+import { useObservedRouter } from "@/lib/navigation/use-observed-router";
+import { findPayment } from "@/lib/payments/api";
+import { queryKeys } from "@/lib/query/keys";
 
 export default function CheckoutSuccessClient() {
 	return (
@@ -16,22 +30,68 @@ export default function CheckoutSuccessClient() {
 }
 
 function Inner() {
-	const params = useSearchParams();
-	const orderNo = params?.get("order") || "";
-	const { order } = useOrder(orderNo || undefined);
-	const [copied, setCopied] = React.useState(false);
-	const copyOrderNo = async () => {
-		if (!orderNo) return;
-		try {
-			await navigator.clipboard.writeText(orderNo);
-			setCopied(true);
-			window.setTimeout(() => setCopied(false), 1600);
-		} catch {}
-	};
+	const t = useTranslations("checkoutSuccess");
+	const router = useObservedRouter("checkout_success");
+	const identity = useQueryIdentity();
+	const orderNo = useSearchParams()?.get("order") || "";
+	const [pending] = React.useState(() => {
+		const stored = readPendingPurchase().orderNos;
+		return stored.includes(orderNo) ? stored : [];
+	});
+	const payment = useQuery({
+		queryKey: queryKeys.checkout.payment(identity, orderNo),
+		queryFn: async () => (await findPayment(orderNo)) ?? null,
+		enabled: orderNo !== "",
+		gcTime: 0,
+	});
+	const orderNos = payment.isSuccess
+		? [...new Set([orderNo, ...(payment.data?.orderNos ?? []), ...pending])]
+		: [];
+	const results = useQueries({
+		queries: orderNos.filter(Boolean).map((no) => ({
+			queryKey: queryKeys.buyer.orderingOrder(identity, no),
+			queryFn: async (): Promise<BuyerOrder> => {
+				const res = await orderingAppClient().getOrder({ orderNo: no });
+				if (!res.order) throw new Error("GetOrder returned no order");
+				return res.order;
+			},
+		})),
+	});
+	const orders = results.flatMap((result) =>
+		result.data ? [result.data] : [],
+	);
+	const settled =
+		payment.isSuccess && orders.length > 0 && orders.length === results.length;
+
+	const awaiting = settled
+		? orders.find(
+				(order) =>
+					order.status === OrderStatus.CANCELLED ||
+					(order.status === OrderStatus.PENDING_PAYMENT &&
+						payment.data?.status !== PaymentStatus.SUCCEEDED),
+			)
+		: undefined;
+	const redirect = awaiting
+		? awaiting.status === OrderStatus.CANCELLED
+			? `/account/orders/${encodeURIComponent(awaiting.orderNo)}`
+			: `/orders/${encodeURIComponent(awaiting.orderNo)}`
+		: "";
+	React.useEffect(() => {
+		if (redirect) router.replace(redirect);
+	}, [redirect, router]);
+
+	const failed =
+		!orderNo || payment.isError || results.some((result) => result.isError);
+	const total = orders.reduce(
+		(sum, order) => sum + minorUnitsOrZero(order.amounts?.payableAmount),
+		BigInt(0),
+	);
 
 	return (
 		<div className="min-h-[calc(100vh-200px)] max-w-[580px] mx-auto py-10 px-5 pb-12 flex items-center justify-center">
-			<PurchaseTracker fallbackOrderNo={orderNo || undefined} />
+			{settled && !redirect ? (
+				<PurchaseTracker fallbackOrderNo={orderNo} />
+			) : null}
 			<div className="relative w-full bg-content1/90 border border-divider rounded-3xl p-10 px-7 pb-8 text-center flex flex-col items-center gap-3 shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_18px_40px_-22px_rgb(var(--color-ink-700-rgb)/0.28),0_6px_18px_-12px_rgb(var(--color-ink-950-rgb)/0.18)] backdrop-blur-md overflow-hidden dark:bg-content1/86 animate-checkout-pop">
 				<div
 					className="w-[148px] h-[148px] -mt-1.5 mb-[-4px] flex items-center justify-center relative z-1"
@@ -44,55 +104,85 @@ function Inner() {
 					/>
 				</div>
 				<h1 className="relative z-1 font-display text-xl md:text-2xl m-0 text-foreground">
-					訂單已成立
+					{t("placedTitle")}
 				</h1>
 				<p className="relative z-1 m-0 text-foreground-soft text-sm max-w-[38ch]">
-					感謝你的購買！我們已通知商家準備出貨，後續資訊於訂單頁面更新通知你。
+					{t("thanks")}
 				</p>
-				{(orderNo || order) && (
-					<div className="relative z-1 w-full max-w-[360px] mt-3 p-4 rounded-2xl bg-content2 border border-divider text-left flex flex-col gap-3">
-						{orderNo && (
-							<div className="flex justify-between items-center gap-3">
-								<span className="text-sm font-medium text-foreground-muted">
-									訂單編號
-								</span>
-								<span className="text-sm font-bold text-foreground flex items-center gap-2">
-									{orderNo}
-									<button
-										type="button"
-										className="text-xs font-bold px-2 py-0.5 rounded-full border border-divider bg-content1 text-hk-primary-strong cursor-pointer transition-colors duration-150 hover:border-hk-primary-strong hover:bg-hk-primary-strong hover:text-hk-cream"
-										onClick={copyOrderNo}
-										data-copied={copied ? "true" : undefined}
-										aria-label="複製訂單編號"
-									>
-										{copied ? "已複製" : "複製"}
-									</button>
-								</span>
-							</div>
-						)}
-						{order && (
-							<div
-								className={`flex justify-between items-baseline gap-3${orderNo ? " border-t border-divider pt-3" : ""}`}
-							>
-								<span className="text-sm font-bold text-foreground">
-									應付金額
-								</span>
-								<span className="text-xl font-black text-hk-accent">
-									NT$ {Number(order.totalActualAmount || 0).toLocaleString()}
-								</span>
-							</div>
-						)}
+				{settled && !redirect ? (
+					<div className="relative z-1 w-full max-w-[360px] mt-3 flex flex-col gap-3">
+						<p className="m-0 text-sm font-bold text-foreground">
+							{t("ordersSummary", {
+								count: orders.length,
+								amount: formatOrderMoney({
+									currencyCode:
+										orders[0].amounts?.payableAmount?.currencyCode ?? "TWD",
+									units: total,
+									nanos: 0,
+								}),
+							})}
+						</p>
+						<ul className="list-none m-0 p-0 flex flex-col gap-2">
+							{orders.map((order) => (
+								<OrderRow key={order.orderNo} order={order} />
+							))}
+						</ul>
 					</div>
-				)}
+				) : null}
+				{failed && orderNo ? (
+					<p className="relative z-1 m-0 text-sm font-bold text-foreground">
+						{orderNo}
+					</p>
+				) : null}
 				<div className="relative z-1 flex gap-2 flex-wrap justify-center mt-4 w-full">
-					{orderNo && (
-						<Button href={`/account/orders/${orderNo}`}>查看訂單</Button>
-					)}
+					<Button href="/account/orders">{t("viewMyOrders")}</Button>
 					<Button href="/market/products" variant="bordered" color="default">
-						繼續購物
+						{t("keepShopping")}
 					</Button>
 				</div>
 			</div>
 		</div>
+	);
+}
+
+function OrderRow({ order }: { order: BuyerOrder }) {
+	const t = useTranslations("checkoutSuccess");
+	const [copied, setCopied] = React.useState(false);
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(order.orderNo);
+			setCopied(true);
+			window.setTimeout(() => setCopied(false), 1600);
+		} catch {}
+	};
+	return (
+		<li className="p-3 rounded-2xl bg-content2 border border-divider text-left flex flex-col gap-1">
+			<div className="flex justify-between items-center gap-3">
+				<strong className="text-sm text-foreground">{order.store?.name}</strong>
+				<span className="text-sm font-black text-hk-accent">
+					{formatOrderMoney(order.amounts?.payableAmount)}
+				</span>
+			</div>
+			<div className="flex justify-between items-center gap-3">
+				<span className="text-xs font-bold text-foreground-soft flex items-center gap-2">
+					{order.orderNo}
+					<button
+						type="button"
+						className="text-xs font-bold px-2 py-0.5 rounded-full border border-divider bg-content1 text-hk-primary-strong cursor-pointer"
+						onClick={copy}
+						aria-label={t("copyOrderNo")}
+					>
+						{copied ? t("copied") : t("copy")}
+					</button>
+				</span>
+				<Button
+					href={`/account/orders/${encodeURIComponent(order.orderNo)}`}
+					variant="bordered"
+					size="sm"
+				>
+					{t("viewOrder")}
+				</Button>
+			</div>
+		</li>
 	);
 }

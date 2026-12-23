@@ -332,15 +332,15 @@ test("重整後沒有候選也回得去：畫布不再要求 candidateSet", () =
 test("接上入口沒有動到 runtime-snapshot 的惰性", () => {
 	assert.match(
 		canvas,
-		/const showingQuoteInvites = workspaceView === "quote-invites";/,
+		/const showingQuotes = workspaceView === "quote-invites" \|\| comparing;/,
 	);
 	assert.match(
 		canvas,
-		/useRfqRuntimeSnapshot\(\n\s*showingQuoteInvites \? conversationId : null,\n\s*showingQuoteInvites \? requestId : null,\n\s*\)/,
+		/useRfqRuntimeSnapshot\(\n\s*showingQuotes \? conversationId : null,\n\s*showingQuotes \? requestId : null,\n\s*\)/,
 	);
 
 	assert.doesNotMatch(canvas, /這一格目前沒有入口/);
 
 	assert.match(canvas, /"quote-invites": "詢價狀態工作台"/);
-	assert.match(canvas, /aria-label=\{CANVAS_LABEL\[workspaceView\]\}/);
+	assert.match(canvas, /: CANVAS_LABEL\[workspaceView\]/);
 });

@@ -36,21 +36,35 @@ const SS_KEY = "hawkr:checkout:draft-pii";
 
 function baseDraft() {
 	return {
-		version: 2 as const,
+		version: 3 as const,
 		createdAt: 1,
-		validateAt: 1,
-		seller: { key: "s1", name: "Seller" },
-		selectedSkuIds: ["sku1"],
-		deliveryTemp: "normal",
-		note: "",
+		stores: [
+			{
+				storeId: "s1",
+				name: "Seller",
+				skuIds: ["sku1"],
+				shippingOptionHandle: "",
+			},
+		],
+		notes: {},
 	};
 }
+
+const RECIPIENT = {
+	addressId: "a1",
+	name: "A",
+	phone: "0912000000",
+	administrativeArea: "63000",
+	locality: "63000030",
+	addressLines: ["信義路 1 號"],
+};
 
 test("writeCheckoutDraft keeps recipient PII out of localStorage", async () => {
 	const { writeCheckoutDraft } = await import("../lib/checkout/draft");
 	writeCheckoutDraft({
 		...baseDraft(),
-		recipient: { name: "A", phone: "0912000000", line: "台北市…" },
+		recipient: RECIPIENT,
+		notes: { s1: "請放管理室" },
 	});
 	const lsRaw = ls.store[LS_KEY];
 	assert.ok(lsRaw, "base draft written to localStorage");
@@ -59,6 +73,7 @@ test("writeCheckoutDraft keeps recipient PII out of localStorage", async () => {
 		false,
 		"phone must NOT be persisted in localStorage",
 	);
+	assert.equal(lsRaw.includes("請放管理室"), false);
 	assert.ok(
 		ss.store[SS_KEY]?.includes("0912000000"),
 		"phone in sessionStorage",
@@ -71,11 +86,13 @@ test("readCheckoutDraft merges localStorage base with sessionStorage PII", async
 	);
 	writeCheckoutDraft({
 		...baseDraft(),
-		recipient: { name: "A", phone: "0912000000", line: "台北市…" },
+		recipient: RECIPIENT,
+		notes: { s1: "請放管理室" },
 	});
 	const got = readCheckoutDraft();
 	assert.equal(got?.recipient?.phone, "0912000000");
-	assert.deepEqual(got?.selectedSkuIds, ["sku1"]);
+	assert.deepEqual(got?.stores[0]?.skuIds, ["sku1"]);
+	assert.equal(got?.notes.s1, "請放管理室");
 });
 
 test("clearCheckoutDraft removes both the base and the PII", async () => {
@@ -84,19 +101,10 @@ test("clearCheckoutDraft removes both the base and the PII", async () => {
 	);
 	writeCheckoutDraft({
 		...baseDraft(),
-		recipient: { name: "A", phone: "0912000000", line: "台北市…" },
+		recipient: RECIPIENT,
+		notes: { s1: "請放管理室" },
 	});
 	clearCheckoutDraft();
 	assert.equal(LS_KEY in ls.store, false);
 	assert.equal(SS_KEY in ss.store, false);
-});
-
-test("readCheckoutDraft falls back to inline PII from a pre-split draft", async () => {
-	const { readCheckoutDraft } = await import("../lib/checkout/draft");
-	ls.store[LS_KEY] = JSON.stringify({
-		...baseDraft(),
-		recipient: { name: "Old", phone: "0900111222", line: "高雄市…" },
-	});
-	const got = readCheckoutDraft();
-	assert.equal(got?.recipient?.phone, "0900111222");
 });

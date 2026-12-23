@@ -65,7 +65,14 @@
 		"demoFlag": "The buyer half is real: the requirement, the recipient list, and the offer range are all sent to the server for a price preview. The seller half is local state; nothing is sent and nobody is notified.",
 		"demoFinalizeFailed": "Could not finalize. The requirement version has most likely changed. Refresh and try again.",
 		"demoPriceHelp": "The ideal price is the unit price you want to close at; the acceptable range is how far you are willing to give. When you finalize, the range is sent to the server for a price preview, which writes no data.",
-		"demoBoundary": "Pressing this only runs the price preview. It writes no data and notifies no seller. Publishing an inquiry is a publication-approval matter and this demo does not call it."
+		"demoBoundary": "Pressing this only runs the price preview. It writes no data and notifies no seller. Publishing an inquiry is a publication-approval matter and this demo does not call it.",
+		"quoteAcceptAndCheckout": "Accept and check out",
+		"quoteCompareWorkbench": "Quote comparison workspace",
+		"quoteCompareTitle": "Compare quotes",
+		"quoteCompareState": "Comparing",
+		"quoteCompareBack": "Back to request status",
+		"quoteCompareLoading": "Loading quotes…",
+		"quoteCompareFailed": "Quotes could not be loaded"
 	},
 	"validation": {
 		"required": "This field is required",
@@ -204,11 +211,6 @@
 			"periodActive": "Started {start}",
 			"periodRange": "{start} to {end}",
 			"counts": "Read {reads} / Changed {changes} / Viewed full personal details {reveals}"
-		}
-	},
-	"order": {
-		"checkout": {
-			"incompleteDeliveryDetails": "Delivery details are incomplete. Return to your cart and select a shipping address again."
 		}
 	},
 	"home": {
@@ -556,7 +558,10 @@
 		"viewOrders": "View my orders",
 		"orderNo": "Order number",
 		"succeeded": "Payment received. Taking you to your order.",
-		"title": "Payment"
+		"title": "Payment",
+		"total": "Total",
+		"deadlinePassed": "The payment deadline has passed. This order can no longer be paid.",
+		"viewOrder": "View order"
 	},
 	"market": {
 		"follow": {
@@ -1062,5 +1067,80 @@
 			"failed": "Could not load payout details",
 			"retry": "Retry"
 		}
+	},
+	"checkout": {
+		"title": "Checkout",
+		"back": "← Back",
+		"loading": "Loading your checkout…",
+		"calculating": "Calculating",
+		"expired": "This checkout has expired. Please check your items, delivery and coupon in the cart again.",
+		"cartSyncing": "Your items are syncing. Please go back to the cart and check them before checking out.",
+		"maybePlaced": "Your last submission may already have created orders. Please check “My orders” first.",
+		"viewOrders": "View my orders",
+		"backToCart": "Back to cart",
+		"incompleteDeliveryDetails": "Delivery details are incomplete. Please go back to the cart and choose a delivery address.",
+		"itemsSection": "Items",
+		"recipientSection": "Delivery and coupon",
+		"quoteRecipientSection": "Delivery",
+		"paymentSection": "Payment",
+		"summaryTitle": "Order summary",
+		"storeItems": "{count} items",
+		"quantity": "x {count}",
+		"defaultSku": "Default option",
+		"handlingDays": "Ships in about {days} business days",
+		"transit": "{min}–{max} days in transit",
+		"noteLabel": "Note to the seller",
+		"noteCount": "{count}/500",
+		"recipient": "Recipient",
+		"voucher": "Coupon",
+		"noVoucher": "No coupon",
+		"voucherApplied": "Coupon applied",
+		"voucherChange": "You can change the coupon in the cart",
+		"removeVoucher": "Remove coupon",
+		"subtotal": "Items",
+		"shippingFee": "Shipping",
+		"freeShipping": "Free",
+		"discount": "Discount",
+		"payable": "Total",
+		"orderCount": "{count} orders will be created",
+		"placeAndPay": "Place order and pay",
+		"place": "Place order",
+		"placing": "Placing your order…",
+		"confirmingAmount": "Confirming the amount…",
+		"noPaymentTitle": "No payment needed",
+		"noPaymentBody": "The total is 0. Your order is placed once you confirm.",
+		"paymentUnavailable": "Payment options can’t be loaded right now. Please try again later.",
+		"retryPreview": "Recalculate",
+		"agreement": "By submitting you agree to the <terms>Terms of Service</terms> and <returns>Return Policy</returns>.",
+		"unfinished": "Order placed, payment not completed",
+		"payAgain": "Pay again",
+		"quoteStore": "{store} · Quote",
+		"quoteUnitPrice": "About {price} per {unit}",
+		"quoteHandlingDays": "Ships within {days} business days after payment",
+		"quoteValidUntil": "Quote valid until {time}",
+		"goodsAmount": "Goods",
+		"tax": "Tax",
+		"areaOnly": "This quote only applies to {area}",
+		"changeAddress": "Change",
+		"addAreaAddress": "Add an address in {area}",
+		"otherArea": "To ship elsewhere, request a new quote",
+		"backToQuotes": "Back to quotes",
+		"goPay": "Go to payment"
+	},
+	"cartSelection": {
+		"selected": "{count} items selected ({stores} stores)",
+		"selectFirst": "Select items to check out.",
+		"checkout": "Check out ({count})"
+	},
+	"checkoutSuccess": {
+		"ordersSummary": "{count} orders, {amount} in total",
+		"placedTitle": "Order placed",
+		"viewOrder": "View",
+		"copy": "Copy",
+		"copied": "Copied",
+		"copyOrderNo": "Copy order number",
+		"viewMyOrders": "View my orders",
+		"keepShopping": "Keep shopping",
+		"thanks": "Thank you for your purchase! Updates will appear on your order pages."
 	}
 }

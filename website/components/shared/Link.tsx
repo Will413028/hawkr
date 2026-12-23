@@ -95,15 +95,6 @@ function protectedRoleForTarget(
 	}
 }
 
-const SELLER_WALLET_ORDER_PARAMS = {
-	view: "seller",
-	status: "completed",
-	pageSize: 20,
-} as const;
-
-let walletTransactionRule:
-	| typeof import("@/lib/seller/wallet-transactions").walletShowsTransactions
-	| undefined;
 let platformApprovedRule:
 	| typeof import("@/lib/seller/onboarding-summary").platformReviewCompleted
 	| undefined;
@@ -181,17 +172,13 @@ export default function Link(props: LinkProps) {
 
 	const ensureSellerWallet = React.useCallback(async () => {
 		if (!queryClient) return;
-		const [sellerRepo, summaryRepo, paymentRepo, ordersRepo, walletRule] =
-			await Promise.all([
-				import("@/lib/seller/repo"),
-				import("@/lib/seller/onboarding-summary"),
-				import("@/lib/seller/payment-account"),
-				import("@/lib/orders/repo"),
-				import("@/lib/seller/wallet-transactions"),
-			]);
-		walletTransactionRule = walletRule.walletShowsTransactions;
+		const [sellerRepo, summaryRepo, paymentRepo] = await Promise.all([
+			import("@/lib/seller/repo"),
+			import("@/lib/seller/onboarding-summary"),
+			import("@/lib/seller/payment-account"),
+		]);
 		platformApprovedRule = summaryRepo.platformReviewCompleted;
-		const [seller, onboarding] = await Promise.all([
+		const [, onboarding] = await Promise.all([
 			queryClient.ensureQueryData({
 				queryKey: queryKeys.seller.self(identity),
 				queryFn: sellerRepo.fetchMyStore,
@@ -203,21 +190,13 @@ export default function Link(props: LinkProps) {
 				staleTime: 30_000,
 			}),
 		]);
-		const account = summaryRepo.platformReviewCompleted(onboarding)
-			? await queryClient.ensureQueryData({
-					queryKey: queryKeys.seller.paymentAccount(identity),
-					queryFn: () => paymentRepo.fetchMyPaymentAccount(),
-					staleTime: 30_000,
-				})
-			: null;
-		if (!walletRule.walletShowsTransactions(seller, onboarding)) return;
-		await Promise.all([
-			queryClient.ensureQueryData({
-				queryKey: queryKeys.seller.orders(identity, SELLER_WALLET_ORDER_PARAMS),
-				queryFn: () => ordersRepo.fetchOrders(SELLER_WALLET_ORDER_PARAMS),
+		if (summaryRepo.platformReviewCompleted(onboarding)) {
+			await queryClient.ensureQueryData({
+				queryKey: queryKeys.seller.paymentAccount(identity),
+				queryFn: () => paymentRepo.fetchMyPaymentAccount(),
 				staleTime: 30_000,
-			}),
-		]);
+			});
+		}
 	}, [identity, queryClient]);
 
 	const ensureSellerWorkspace = React.useCallback(async () => {
@@ -271,21 +250,12 @@ export default function Link(props: LinkProps) {
 			if (
 				seller === undefined ||
 				onboarding === undefined ||
-				walletTransactionRule === undefined ||
 				platformApprovedRule === undefined
 			) {
 				return true;
 			}
 			if (!platformApprovedRule(onboarding)) return false;
-			if (account === undefined) return true;
-			if (!walletTransactionRule(seller, onboarding)) {
-				return false;
-			}
-			return (
-				queryClient.getQueryData(
-					queryKeys.seller.orders(identity, SELLER_WALLET_ORDER_PARAMS),
-				) === undefined
-			);
+			return account === undefined;
 		}
 		const notificationRole = notificationRoleForTarget(target);
 		if (notificationRole) {

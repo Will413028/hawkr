@@ -59,16 +59,6 @@ vi.mock("@/lib/hooks/useCartCoupons", () => ({
 		return { coupons: [], loading: false, error: null, refresh: vi.fn() };
 	},
 }));
-vi.mock("@/lib/hooks/useCheckoutValidation", () => ({
-	useCheckoutValidation: () => ({
-		loading: false,
-		error: null,
-		errorCode: 0,
-		valid: true,
-		validationErrors: [],
-		deliveryTempIntersection: null,
-	}),
-}));
 vi.mock("@/lib/seller/useStoreCardViews", () => ({
 	useStoreCardText: () => ({
 		paused: "paused",
@@ -204,14 +194,11 @@ beforeEach(() => {
 	state.couponArgs.length = 0;
 	useCartUiStore.setState({
 		coupon: null,
-		note: "",
 		selected: {},
 		selectedAddressId: null,
 		addressPickerOpen: false,
 		clearing: false,
 		couponSheetOpen: false,
-		lastValidateAt: 0,
-		validationRefreshNonce: 0,
 	});
 });
 
@@ -234,8 +221,7 @@ describe("CartClient quantity limits", () => {
 		await screen.findByRole("spinbutton", { name: "上限測試商品 數量" });
 		await waitFor(() =>
 			expect(state.couponArgs.at(-1)).toMatchObject({
-				storeId: "store-quantity",
-				orderAmount: BigInt(100),
+				stores: [{ storeId: "store-quantity", orderAmount: BigInt(100) }],
 				currency: "TWD",
 			}),
 		);

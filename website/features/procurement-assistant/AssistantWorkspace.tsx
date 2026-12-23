@@ -24,7 +24,11 @@ import { consumeHawkrAgentHandoff } from "./handoff";
 import ProcurementClarifyChat, {
 	ProcurementClarifyComposer,
 } from "./ProcurementClarifyChat";
-import { ASSISTANT_PROCUREMENT_PATH, assistantReturnPath } from "./routes";
+import {
+	ASSISTANT_PROCUREMENT_PATH,
+	assistantReturnPath,
+	quotesViewRequested,
+} from "./routes";
 import {
 	hasProcurementResults,
 	prepareTurnSubmission,
@@ -244,6 +248,7 @@ export default function AssistantWorkspace({
 			setPanelOpen(false);
 			return;
 		}
+		if (quotesViewRequested(window.location.search)) setPanelOpen(true);
 		const desktopCanvas = window.matchMedia?.("(min-width: 1200px)");
 		if (!desktopCanvas) return;
 		let responsiveFocusFrame: number | null = null;

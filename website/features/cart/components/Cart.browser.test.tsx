@@ -195,14 +195,6 @@ function SellerSelectionPreview() {
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
 	const [notice, setNotice] = useState("");
 	const items = groups.flatMap((group) => group.lines);
-	const activeItem = items.find((item) => selected[item.skuId]);
-	const activeGroupIndex = groups.findIndex((group) =>
-		group.lines.some((item) => item.skuId === activeItem?.skuId),
-	);
-	const activeSeller =
-		activeGroupIndex < 0
-			? null
-			: cartSellerKeyOf(groups[activeGroupIndex], activeGroupIndex);
 	function removeItems(ids: string[], message: string) {
 		const removed = new Set(ids);
 		setGroups((current) =>
@@ -257,7 +249,6 @@ function SellerSelectionPreview() {
 							key={groupKey}
 							group={group}
 							groupKey={groupKey}
-							isLocked={activeSeller !== null && activeSeller !== groupKey}
 							selected={selected}
 							editingQty={drafts}
 							onToggleGroup={(key, next) =>
@@ -664,10 +655,6 @@ async function playSellerSelection(container: HTMLElement) {
 	const saveLater = inactiveRow.getByRole("button", { name: "稍後買" });
 	await expect.element(saveLater).toBeEnabled();
 	await userEvent.hover(saveLater);
-	const switchStore = second.getByRole("button", { name: "改選本店商品" });
-	switchStore.focus();
-	await expect.element(switchStore).toHaveFocus();
-	await userEvent.keyboard("{Enter}");
 	const secondGroup = () =>
 		page
 			.getByRole("region", {
@@ -678,14 +665,15 @@ async function playSellerSelection(container: HTMLElement) {
 				name: `選取${secondSeller.sellerName}的全部商品`,
 				exact: true,
 			});
+	await userEvent.click(secondGroup());
 	await expect.element(secondGroup()).toBeChecked();
-	await expect.element(secondGroup()).toHaveFocus();
+	await expect.element(firstGroup).toBeChecked();
 	for (const item of sellerProducts.slice(0, 2)) {
 		const checkbox = first.getByRole("checkbox", {
 			name: `選擇 ${item.title}`,
 		});
-		await expect.element(checkbox).not.toBeChecked();
-		await expect.element(checkbox).toBeDisabled();
+		await expect.element(checkbox).toBeChecked();
+		await expect.element(checkbox).toBeEnabled();
 	}
 	await userEvent.click(
 		second.getByRole("checkbox", { name: `選擇 ${sellerProducts[2].title}` }),
@@ -721,21 +709,6 @@ async function playSellerSelection(container: HTMLElement) {
 		() => canvas.getByRole("status", { name: "購物車通知" }),
 		`已移除 ${sellerProducts[3].title}`,
 	);
-	await userEvent.click(
-		first.getByRole("checkbox", {
-			name: `選取${firstSeller.sellerName}的全部商品`,
-		}),
-	);
-	await expect
-		.element(
-			first.getByRole("checkbox", {
-				name: `選取${firstSeller.sellerName}的全部商品`,
-			}),
-		)
-		.toBeChecked();
-	await expect
-		.element(second.getByRole("button", { name: "改選本店商品" }))
-		.toBeEnabled();
 }
 
 async function playAddress(container: HTMLElement) {

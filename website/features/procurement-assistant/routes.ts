@@ -27,3 +27,25 @@ export function assistantReturnPath(
 	if (!requestId) return ASSISTANT_PROCUREMENT_PATH;
 	return `${ASSISTANT_PROCUREMENT_PATH}?requestId=${encodeURIComponent(requestId)}`;
 }
+
+const VIEW_PARAM = "view";
+const QUOTES_VIEW = "quotes";
+
+export function assistantQuotesPath(
+	conversationId: string | null,
+	requestId: string,
+): string {
+	const path = assistantReturnPath(conversationId, requestId);
+	return conversationId ? `${path}?${VIEW_PARAM}=${QUOTES_VIEW}` : path;
+}
+
+export function quotesViewRequested(search: string): boolean {
+	return new URLSearchParams(search).get(VIEW_PARAM) === QUOTES_VIEW;
+}
+
+export function writeQuotesView(open: boolean): void {
+	const url = new URL(window.location.href);
+	if (open) url.searchParams.set(VIEW_PARAM, QUOTES_VIEW);
+	else url.searchParams.delete(VIEW_PARAM);
+	window.history.replaceState(window.history.state, "", url);
+}

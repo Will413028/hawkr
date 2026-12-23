@@ -9,7 +9,6 @@ test("Link 的錢包預取不重寫已認證判斷", () => {
 	);
 	assert.doesNotMatch(source, /satisfies SellerRequirement/);
 	assert.doesNotMatch(source, /missingRequirements/);
-	assert.match(source, /import\("@\/lib\/seller\/wallet-transactions"\)/);
 	assert.doesNotMatch(
 		source,
 		/import \{[^}]*\} from "@hawkr\/api\/gen\/hawkr\/seller\/v1alpha1\/seller_pb"/,

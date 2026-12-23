@@ -90,14 +90,25 @@ async function seedBuyerData(ownerId: string) {
 		quantity: 1,
 	});
 	writeCheckoutDraft({
-		version: 2,
+		version: 3,
 		createdAt: 1,
-		validateAt: 1,
-		seller: { key: "s1", name: "陳記" },
-		selectedSkuIds: ["sku-1"],
-		deliveryTemp: "normal",
-		recipient: { name: "王小明", phone: "0912000000", line: "台北市…" },
-		note: "",
+		stores: [
+			{
+				storeId: "s1",
+				name: "陳記",
+				skuIds: ["sku-1"],
+				shippingOptionHandle: "",
+			},
+		],
+		recipient: {
+			addressId: "a1",
+			name: "王小明",
+			phone: "0912000000",
+			administrativeArea: "63000",
+			locality: "63000030",
+			addressLines: ["信義路 1 號"],
+		},
+		notes: {},
 	});
 	assert.equal(getSavedItems().length, 1, "seed: 稍後購買應有 1 筆");
 	assert.equal(
@@ -302,13 +313,12 @@ test("其中一把 key 的 reset 失敗時，registry 順序在它後面的 key 
 	);
 });
 
-test("換帳號會清掉購物車 UI state 的備註 / 優惠券 / 收件地址（含記憶體副本）", async () => {
+test("換帳號會清掉購物車 UI state 的優惠券 / 收件地址（含記憶體副本）", async () => {
 	const { syncLocalPrivateState } = await import(
 		"../lib/auth/local-private-state"
 	);
 	const { useCartUiStore } = await import("../features/cart/cartUiStore");
 	syncLocalPrivateState("1001");
-	useCartUiStore.getState().setNote("放管理室，按 3 樓電鈴找王小明");
 	useCartUiStore.getState().setSelectedAddressId("addr-9527");
 	useCartUiStore.getState().setCoupon({
 		templateId: "t1",
@@ -318,7 +328,6 @@ test("換帳號會清掉購物車 UI state 的備註 / 優惠券 / 收件地址�
 		estimatedDiscount: 50,
 		storeId: "s1",
 	});
-	assert.equal(useCartUiStore.getState().note, "放管理室，按 3 樓電鈴找王小明");
 	assert.ok(ls.getItem("hawkr:cart:ui"), "seed: 購物車 UI state 應已持久化");
 
 	syncLocalPrivateState("2002");
@@ -331,12 +340,7 @@ test("換帳號會清掉購物車 UI state 的備註 / 優惠券 / 收件地址�
 	assert.equal(
 		JSON.stringify(ls.store).includes("王小明"),
 		false,
-		"localStorage 不該殘留備註裡的姓名",
-	);
-	assert.equal(
-		useCartUiStore.getState().note,
-		"",
-		"換帳號後備註的記憶體副本必須回到預設值",
+		"localStorage 不該殘留上一位買家的姓名",
 	);
 	assert.equal(
 		useCartUiStore.getState().coupon,

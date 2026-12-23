@@ -121,8 +121,7 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 
 	const { fetchAvailableCoupons } = await import("../lib/coupons/repo");
 	const result = await fetchAvailableCoupons({
-		storeId: "seller-1",
-		orderAmount: BigInt("9007199254740993"),
+		stores: [{ storeId: "seller-1", orderAmount: BigInt("9007199254740993") }],
 		currency: "TWD",
 		pageSize: 1,
 	});

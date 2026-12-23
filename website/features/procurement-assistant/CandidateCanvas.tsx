@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
 import CandidateBrowser from "./CandidateBrowser";
 import QuoteBatchSummary from "./QuoteBatchSummary";
+import QuoteComparePanel from "./QuoteComparePanel";
 import RfqDraftFlow from "./RfqDraftFlow";
 import type {
 	RfqCommandResult,
@@ -17,6 +19,7 @@ import type {
 	RfqPublicationPreviewCommand,
 	RfqPublicationResult,
 } from "./rfq-publication-contract";
+import { quotesViewRequested, writeQuotesView } from "./routes";
 import type {
 	ProcurementCandidate,
 	ProcurementSlots,
@@ -24,9 +27,13 @@ import type {
 } from "./types";
 import { useRfqRuntimeSnapshot } from "./useRfqRuntimeSnapshot";
 
-type WorkspaceView = "candidates" | "rfq-draft" | "quote-invites";
+type WorkspaceView =
+	| "candidates"
+	| "rfq-draft"
+	| "quote-invites"
+	| "quote-compare";
 
-const CANVAS_LABEL: Record<WorkspaceView, string> = {
+const CANVAS_LABEL: Record<Exclude<WorkspaceView, "quote-compare">, string> = {
 	candidates: "候選資料工作台",
 	"rfq-draft": "價格確認工作台",
 	"quote-invites": "詢價狀態工作台",
@@ -97,6 +104,7 @@ export default function CandidateCanvas({
 	addressChange,
 	referenceImagesChange,
 }: CandidateCanvasProps) {
+	const t = useTranslations("procurementAssistant");
 	const [workspaceView, setWorkspaceView] = React.useState<WorkspaceView>(
 		candidateSet ? "candidates" : "quote-invites",
 	);
@@ -126,6 +134,7 @@ export default function CandidateCanvas({
 	React.useEffect(() => {
 		if (!candidateSet) return;
 		if (rfqPriceRangeEnabled || workspaceView === "candidates") return;
+		if (workspaceView === "quote-compare") return;
 		setWorkspaceView("candidates");
 	}, [candidateSet, rfqPriceRangeEnabled, workspaceView]);
 
@@ -154,20 +163,56 @@ export default function CandidateCanvas({
 		setWorkspaceView("quote-invites");
 	}, [publicationExecuted]);
 
-	const showingQuoteInvites = workspaceView === "quote-invites";
+	React.useEffect(() => {
+		if (quotesViewRequested(window.location.search)) {
+			setWorkspaceView("quote-compare");
+		}
+	}, []);
+
+	const comparing = workspaceView === "quote-compare";
+	const showingQuotes = workspaceView === "quote-invites" || comparing;
 	const runtime = useRfqRuntimeSnapshot(
-		showingQuoteInvites ? conversationId : null,
-		showingQuoteInvites ? requestId : null,
+		showingQuotes ? conversationId : null,
+		showingQuotes ? requestId : null,
 	);
+	const openCompare = () => {
+		writeQuotesView(true);
+		setWorkspaceView("quote-compare");
+	};
+	const closeCompare = () => {
+		writeQuotesView(false);
+		setWorkspaceView("quote-invites");
+	};
 
 	return (
 		<aside
 			id="hawkr-agent-candidate-canvas"
 			className="hawkr-agent-canvas"
 			hidden={hidden}
-			aria-label={CANVAS_LABEL[workspaceView]}
+			aria-label={
+				workspaceView === "quote-compare"
+					? t("quoteCompareWorkbench")
+					: CANVAS_LABEL[workspaceView]
+			}
 		>
-			{workspaceView !== "candidates" && candidateSet ? (
+			{comparing ? (
+				<header className="hawkr-agent-canvas__head">
+					<button
+						type="button"
+						className="hawkr-agent-canvas__back"
+						onClick={closeCompare}
+						aria-label={t("quoteCompareBack")}
+					>
+						<AppIcon name="arrow-left" size={17} aria-hidden="true" />
+					</button>
+					<h2 className="hawkr-agent-canvas__title">
+						{t("quoteCompareTitle")}
+					</h2>
+					<span className="hawkr-agent-canvas__draft-state">
+						{t("quoteCompareState")}
+					</span>
+				</header>
+			) : workspaceView !== "candidates" && candidateSet ? (
 				<header className="hawkr-agent-canvas__head">
 					<button
 						type="button"
@@ -252,6 +297,7 @@ export default function CandidateCanvas({
 						slots={slots}
 						publication={runtime.publication}
 						counts={runtime.counts}
+						onCompareQuotes={openCompare}
 						onViewSnapshot={
 							rfqPriceRangeEnabled && candidateSet
 								? () => setWorkspaceView("rfq-draft")
@@ -259,6 +305,13 @@ export default function CandidateCanvas({
 						}
 					/>
 				</div>
+				{comparing && requestId ? (
+					<QuoteComparePanel
+						conversationId={conversationId}
+						requestId={requestId}
+						runtime={runtime}
+					/>
+				) : null}
 			</div>
 		</aside>
 	);

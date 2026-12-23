@@ -9,12 +9,6 @@ export function cartSellerKeyOf(
 	return group.store?.id || `missing-store:${groupIndex}`;
 }
 
-export function cartStoreIdForGroup(
-	group: Pick<CartStoreGroup, "store"> | null,
-): string | null {
-	return group?.store?.id || null;
-}
-
 function rowsOf(groups: CartStoreGroup[]) {
 	return groups.flatMap((group, groupIndex) =>
 		group.lines.map((line) => ({
@@ -42,7 +36,7 @@ export function selectCartSeller(
 	return Object.fromEntries(
 		rowsOf(groups).map(({ groupKey, line }) => [
 			line.skuId,
-			groupKey === sellerKey ? next : !next && !!previous[line.skuId],
+			groupKey === sellerKey ? next : !!previous[line.skuId],
 		]),
 	);
 }
@@ -53,15 +47,12 @@ export function selectCartItem(
 	item: CartLine,
 	next: boolean,
 ): CartSelection {
-	const target = rowsOf(groups).find(({ line }) => line.skuId === item.skuId);
-	if (!target) return previous;
-	const sellerKey = target.groupKey;
+	const rows = rowsOf(groups);
+	if (!rows.some(({ line }) => line.skuId === item.skuId)) return previous;
 	return Object.fromEntries(
-		rowsOf(groups).map(({ groupKey, line }) => [
+		rows.map(({ line }) => [
 			line.skuId,
-			line.skuId === item.skuId
-				? next
-				: !!previous[line.skuId] && (!next || groupKey === sellerKey),
+			line.skuId === item.skuId ? next : !!previous[line.skuId],
 		]),
 	);
 }
@@ -73,26 +64,25 @@ export function reconcileCartSelection(
 ): CartSelection {
 	const rows = rowsOf(groups);
 	const purchasable = ({ line }: { line: CartLine }) => !line.unavailability;
-	const retained = rows.find(
-		({ line }) => previous[line.skuId] && purchasable({ line }),
+	const retainedStores = new Set(
+		rows
+			.filter((row) => previous[row.line.skuId] && purchasable(row))
+			.map((row) => row.groupKey),
 	);
+	const retained = retainedStores.size > 0;
 	const hasSelectedRows = Object.values(previous).some(Boolean);
 	const defaultItem =
 		selectDefault &&
 		(Object.keys(previous).length === 0 || (hasSelectedRows && !retained))
 			? rows.find(purchasable)
 			: undefined;
-	const sellerKey = retained
-		? retained.groupKey
-		: defaultItem
-			? defaultItem.groupKey
-			: null;
 
 	return Object.fromEntries(
-		rows.map(({ groupKey, line }) => [
-			line.skuId,
-			groupKey === sellerKey &&
-				(defaultItem ? purchasable({ line }) : !!previous[line.skuId]),
+		rows.map((row) => [
+			row.line.skuId,
+			defaultItem
+				? row.groupKey === defaultItem.groupKey && purchasable(row)
+				: !!previous[row.line.skuId] && retainedStores.has(row.groupKey),
 		]),
 	);
 }
