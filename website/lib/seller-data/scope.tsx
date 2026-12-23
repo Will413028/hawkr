@@ -41,6 +41,7 @@ export const OWNER_ONLY_CAPABILITIES = [
 	"store.close",
 	"account.profile",
 	"comments.block",
+	"orders.cancel",
 	"orders.fulfill",
 	"orders.earnings",
 ] as const;

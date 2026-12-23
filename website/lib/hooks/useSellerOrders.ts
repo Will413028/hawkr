@@ -268,7 +268,7 @@ export function useCancelCapability() {
 	const auth = useAuth();
 	return {
 		canCancel:
-			scope.hasCapability("orders.fulfill") &&
+			scope.hasCapability("orders.cancel") &&
 			self !== null &&
 			hasCapability(self, SellerCapability.ORDER_CONTRACT),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
