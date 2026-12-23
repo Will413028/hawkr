@@ -4,7 +4,7 @@ internal import Nuke
 public struct ImageLoader: Sendable {
   public static let shared = ImageLoader(sessionConfiguration: ImageLoader.sessionConfiguration())
 
-  private static let longestSideInPixels: Float = 2048
+  private static let widthLimitInPixels: CGFloat = 2048
 
   let pipeline: ImagePipeline
 
@@ -32,7 +32,9 @@ public struct ImageLoader: Sendable {
 
   func request(for url: URL) -> ImageRequest {
     var request = ImageRequest(url: url)
-    request.thumbnail = ImageRequest.ThumbnailOptions(maxPixelSize: Self.longestSideInPixels)
+    request.thumbnail = ImageRequest.ThumbnailOptions(
+      size: CGSize(width: Self.widthLimitInPixels, height: 1), unit: .pixels,
+      contentMode: .aspectFill)
     return request
   }
 }

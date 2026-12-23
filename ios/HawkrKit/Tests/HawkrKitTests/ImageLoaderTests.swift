@@ -58,19 +58,21 @@ private let acceptedTypes = "image/avif,image/webp,image/*;q=0.8"
 
   @Test(arguments: [
     (CGSize(width: 4096, height: 1024), CGSize(width: 2048, height: 512)),
-    (CGSize(width: 1000, height: 3000), CGSize(width: 683, height: 2048)),
+    (CGSize(width: 4096, height: 6000), CGSize(width: 2048, height: 3000)),
   ])
-  func shrinksAnImageWhoseLongestSideIsOverTheLimit(source: CGSize, expected: CGSize) async throws {
+  func shrinksAnImageWiderThanTheLimit(source: CGSize, expected: CGSize) async throws {
     let url = StubImageProtocol.stub(
       body: try pngData(width: Int(source.width), height: Int(source.height)))
 
     #expect(try await pixelSize(stubbedLoader(), url) == expected)
   }
 
-  @Test func doesNotEnlargeASmallImage() async throws {
-    let url = StubImageProtocol.stub(body: try pngData(width: 40, height: 20))
+  @Test(arguments: [CGSize(width: 40, height: 20), CGSize(width: 1280, height: 6000)])
+  func keepsTheSizeOfAnImageWithinTheWidthLimit(source: CGSize) async throws {
+    let url = StubImageProtocol.stub(
+      body: try pngData(width: Int(source.width), height: Int(source.height)))
 
-    #expect(try await pixelSize(stubbedLoader(), url) == CGSize(width: 40, height: 20))
+    #expect(try await pixelSize(stubbedLoader(), url) == source)
   }
 
   @Test(arguments: [404, 500])
