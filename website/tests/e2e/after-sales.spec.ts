@@ -203,7 +203,7 @@ test("a seller refunds part of a returned order with a reason and a private phot
 
 	await gotoStreamed(page, `/seller-center/orders/${ORDER_NO}`);
 	await page.getByRole("button", { name: "確認收到" }).click();
-	const dialog = page.getByRole("dialog", { name: "確認收到並退款" });
+	const dialog = page.getByRole("dialog", { name: "確認收到" });
 	await dialog.getByRole("radio", { name: "部分" }).check();
 	await dialog
 		.getByLabel(/^退款金額/)

@@ -338,7 +338,7 @@ test("order status controls are a compact equal-column phone rail", () => {
 		".seller-inventory__card {",
 	);
 	assert.match(statusRail, /@media \(max-width: 960px\)/);
-	assert.match(statusRail, /grid-auto-columns:\s*minmax\(64px, 1fr\)/);
+	assert.match(statusRail, /grid-auto-columns:\s*minmax\(60px, 1fr\)/);
 	assert.match(statusRail, /grid-auto-flow:\s*column/);
 	assert.match(statusRail, /overflow-x:\s*auto/);
 	assert.match(statusRail, /min-height:\s*68px/);
