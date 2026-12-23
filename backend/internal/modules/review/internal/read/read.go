@@ -197,25 +197,6 @@ func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyer
 	return out, nil
 }
 
-func (s *Service) ReviewForRelay(ctx context.Context, id uuid.UUID) (model.RelayReview, error) {
-	r, err := s.q(ctx).GetReviewByID(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.RelayReview{}, apperr.NotFound("%s", text.ReviewNotFound(uitext.LocaleFrom(ctx)))
-	}
-	if err != nil {
-		return model.RelayReview{}, err
-	}
-	imgs, err := s.q(ctx).ListReviewImages(ctx, []uuid.UUID{id})
-	if err != nil {
-		return model.RelayReview{}, err
-	}
-	public, err := s.q(ctx).IsReviewPublic(ctx, id)
-	if err != nil {
-		return model.RelayReview{}, err
-	}
-	return model.RelayReview{Review: rows.Review(r, rows.Images(imgs)[id]), Public: public}, nil
-}
-
 func (s *Service) ReviewStore(ctx context.Context, id uuid.UUID) (model.ReviewStore, error) {
 	row, err := s.q(ctx).GetReviewStore(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -7,7 +7,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/reviewrelay"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -26,16 +25,11 @@ func newReview(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 	return m
 }
 
-func subscribeReview(bus *events.Bus, m *review.Module, jc jobs.Enqueuer) {
+func subscribeReview(bus *events.Bus, m *review.Module) {
 	events.SubscribeNamed(bus, "review.buyer_deletion_requested", m.OnBuyerDeletionRequested)
 	events.SubscribeNamed(bus, "review.buyer_deleted", m.OnBuyerDeleted)
 	events.SubscribeNamed(bus, "review.measure_created", m.OnMeasureCreated)
 	events.SubscribeNamed(bus, "review.measure_revoked", m.OnMeasureRevoked)
-	subscribeReviewRelay(bus, jc)
-}
-
-func subscribeReviewRelay(bus *events.Bus, queue jobs.Enqueuer) {
-	events.SubscribeNamed(bus, "review.relay_created", reviewrelay.OnReviewCreated(queue))
 }
 
 type reviewOrders struct{ client reviewOrderClient }

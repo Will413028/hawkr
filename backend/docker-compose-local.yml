@@ -28,8 +28,6 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: HawkrRedis2026
 
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
-
       SSE_HEARTBEAT_INTERVAL: 30s
       SSE_RING_BUFFER_SIZE: 200
       SSE_RING_BUFFER_TTL: 5m

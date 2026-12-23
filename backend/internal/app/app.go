@@ -20,15 +20,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/legacy/accountservice"
-	"github.com/Will413028/hawkr/backend/internal/legacy/buyerconsumer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/rabbitmq"
-	"github.com/Will413028/hawkr/backend/internal/legacy/reviewrelay"
-	"github.com/Will413028/hawkr/backend/internal/legacy/sellerrelay"
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
@@ -546,10 +542,6 @@ func (r *workerRegistry) addPeriodic(jobs []*river.PeriodicJob) {
 	r.periodic = append(r.periodic, jobs...)
 }
 
-type consumerRunner interface {
-	Run(context.Context, string, *slog.Logger)
-}
-
 func registerCouponWorkers(registry *workerRegistry, module *coupon.Module) {
 	registry.addWorkers(module.AddWorkers)
 	registry.addPeriodic(module.PeriodicJobs())
@@ -560,56 +552,41 @@ func registerProcurementWorkers(registry *workerRegistry, module *procurement.Mo
 	registry.addPeriodic(module.PeriodicJobs())
 }
 
-func registerReviewRelayWorkers(registry *workerRegistry, module *review.Module, queue jobs.Enqueuer, log *slog.Logger) {
-	registry.addWorkers(reviewrelay.NewWorker(module, queue, log).AddWorkers)
-}
-
-type workerConsumer struct {
-	name string
-	run  func(context.Context)
-}
-
 type workerGraph struct {
-	workers   *river.Workers
-	periodic  []*river.PeriodicJob
-	consumers []workerConsumer
+	workers  *river.Workers
+	periodic []*river.PeriodicJob
 }
 
 type workerAssemblyDeps struct {
-	Events            appEventWiring
-	DB                *db.DB
-	Queue             procurement.JobQueue
-	Buyer             *buyer.Module
-	Model             llm.Model
-	Catalog           *catalog.Module
-	Sellers           procurement.SellerStores
-	SellerRelayStores sellerrelay.Stores
-	Coupon            *coupon.Module
-	CRM               *crm.Module
-	Cart              *cart.Module
-	Review            *review.Module
-	Jobs              jobs.Enqueuer
-	RabbitURL         string
-	Logger            *slog.Logger
-	BuyerConsumer     *buyerconsumer.Consumer
-	BuyerRunner       consumerRunner
-	Revalidate        *revalidate.Worker
-	Media             *media.Module
-	Seller            *seller.Module
-	Payments          *payment.Module
-	Inbox             *inbox.Inbox
-	Idempotency       *idempotency.Store
-	Social            *social.Module
-	IM                *im.Module
-	Moderation        *moderation.Retention
-	Notification      *notification.Module
-	Discovery         *discovery.Module
-	Deletion          *accountdeletion.Module
-	Publisher         *rabbitmq.Worker
-	Identity          *identity.Module
-	ContentMatch      *contentmatch.Module
-	Delegation        *delegation.Module
-	Ordering          *ordering.Module
+	Events       appEventWiring
+	DB           *db.DB
+	Queue        procurement.JobQueue
+	Buyer        *buyer.Module
+	Model        llm.Model
+	Catalog      *catalog.Module
+	Sellers      procurement.SellerStores
+	Coupon       *coupon.Module
+	CRM          *crm.Module
+	Cart         *cart.Module
+	Review       *review.Module
+	Jobs         jobs.Enqueuer
+	Logger       *slog.Logger
+	Revalidate   *revalidate.Worker
+	Media        *media.Module
+	Seller       *seller.Module
+	Payments     *payment.Module
+	Inbox        *inbox.Inbox
+	Idempotency  *idempotency.Store
+	Social       *social.Module
+	IM           *im.Module
+	Moderation   *moderation.Retention
+	Notification *notification.Module
+	Discovery    *discovery.Module
+	Deletion     *accountdeletion.Module
+	Identity     *identity.Module
+	ContentMatch *contentmatch.Module
+	Delegation   *delegation.Module
+	Ordering     *ordering.Module
 }
 
 func (deps workerAssemblyDeps) validate() error {
@@ -634,9 +611,6 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.Sellers == nil {
 		return errors.New("app: missing required worker dependency Sellers")
 	}
-	if deps.SellerRelayStores == nil {
-		return errors.New("app: missing required worker dependency SellerRelayStores")
-	}
 	if deps.Model.LLM() == nil {
 		return errors.New("app: missing required worker dependency Model")
 	}
@@ -655,17 +629,8 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.Jobs == nil {
 		return errors.New("app: missing required worker dependency Jobs")
 	}
-	if deps.RabbitURL == "" {
-		return errors.New("app: missing required worker dependency RabbitURL")
-	}
 	if deps.Logger == nil {
 		return errors.New("app: missing required worker dependency Logger")
-	}
-	if deps.BuyerConsumer == nil {
-		return errors.New("app: missing required worker dependency BuyerConsumer")
-	}
-	if deps.BuyerRunner == nil {
-		return errors.New("app: missing required worker dependency BuyerRunner")
 	}
 	if deps.Revalidate == nil {
 		return errors.New("app: missing required worker dependency Revalidate")
@@ -702,9 +667,6 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.Deletion == nil {
 		return errors.New("app: missing required worker dependency Deletion")
-	}
-	if deps.Publisher == nil {
-		return errors.New("app: missing required worker dependency Publisher")
 	}
 	if deps.Identity == nil {
 		return errors.New("app: missing required worker dependency Identity")
@@ -763,8 +725,6 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Delegation.PeriodicJobs())
 	registry.addWorkers(deps.Discovery.AddWorkers)
 	registry.addWorkers(deps.Deletion.AddWorkers)
-	river.AddWorker(registry.workers, deps.Publisher)
-	registry.addWorkers(sellerrelay.NewWorker(deps.SellerRelayStores, deps.Jobs, deps.Logger).AddWorkers)
 	registerProcurementWorkers(registry, procurementModule)
 	registry.addWorkers(deps.CRM.AddWorkers)
 	registry.addPeriodic(deps.CRM.PeriodicJobs())
@@ -773,8 +733,6 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Ordering.AddWorkers)
 	registry.addPeriodic(deps.Ordering.PeriodicJobs())
 	registerCouponWorkers(registry, deps.Coupon)
-	registry.addWorkers(deps.BuyerConsumer.AddWorkers)
-	registerReviewRelayWorkers(registry, deps.Review, deps.Jobs, deps.Logger)
 	registry.addPeriodic(deps.Identity.PeriodicJobs())
 	registry.addPeriodic(deps.Buyer.PeriodicJobs())
 	registry.addPeriodic(deps.Deletion.PeriodicJobs())
@@ -794,13 +752,6 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.ContentMatch.PeriodicJobs())
 	return workerGraph{
 		workers: registry.workers, periodic: registry.periodic,
-		consumers: newWorkerConsumers(deps.BuyerRunner, deps.RabbitURL, deps.Logger),
-	}
-}
-
-func newWorkerConsumers(buyer consumerRunner, rabbitURL string, logger *slog.Logger) []workerConsumer {
-	return []workerConsumer{
-		{name: "buyer", run: func(ctx context.Context) { buyer.Run(ctx, rabbitURL, logger) }},
 	}
 }
 
@@ -812,22 +763,7 @@ type WorkerApp struct {
 
 func (a *WorkerApp) Run(ctx context.Context) error {
 	defer a.cleanup()
-	consumerCtx, stopConsumer := context.WithCancel(ctx)
-	defer stopConsumer()
-	done := make([]chan struct{}, len(a.graph.consumers))
-	for i, consumer := range a.graph.consumers {
-		done[i] = make(chan struct{})
-		go func(finished chan struct{}, run func(context.Context)) {
-			defer close(finished)
-			run(consumerCtx)
-		}(done[i], consumer.run)
-	}
-	err := a.client.Run(ctx)
-	stopConsumer()
-	for _, finished := range done {
-		<-finished
-	}
-	return err
+	return a.client.Run(ctx)
 }
 
 func runWorker(ctx context.Context) error {
@@ -852,20 +788,13 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		BaseURL: e.StringOr("WEB_REVALIDATE_BASE_URL", ""),
 		Secret:  e.StringOr("WEB_REVALIDATE_SECRET", ""),
 	}
-	rabbitURL := e.String("RABBITMQ_URL")
 	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
 	var d *db.DB
-	var closePublisher func() error
 	transferred := false
 	defer func() {
 		if transferred {
 			return
-		}
-		if closePublisher != nil {
-			if err := closePublisher(); err != nil {
-				log.ErrorContext(ctx, "rabbitmq：關閉 publisher 失敗", "error", err)
-			}
 		}
 		if d != nil {
 			d.Close()
@@ -892,17 +821,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	d, err = options.openDB(ctx, dbc)
 	if err != nil {
 		return nil, err
-	}
-	pub, closePub, err := options.newPublisher(rabbitURL)
-	if err != nil {
-		return nil, err
-	}
-	closePublisher = closePub
-	if pub == nil {
-		return nil, errors.New("app: NewPublisher returned a nil sender")
-	}
-	if closePub == nil {
-		return nil, errors.New("app: NewPublisher returned a nil close function")
 	}
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
@@ -962,19 +880,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	idem := newIdempotency(d)
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	consumer := buyerconsumer.Consumer{
-		Buyer: buyerModule,
-		Complete: func(ctx context.Context, accountID int64) error {
-			_, err := deletion.CompletePending(ctx, accountID)
-			return err
-		},
-		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
-			s, err := sellerModule.Store(ctx, storeID)
-			return s.AccountID, err
-		},
-		AdvanceStore: sellerModule.AdvanceTerminations,
-		Jobs:         jc,
-	}
 	moderationModule := newModerationRetention(d, buyerModule, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
@@ -987,19 +892,16 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
 	}
-	publisher := rabbitmq.NewWorker(pub)
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
 		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
-		Catalog: catalogModule, Sellers: sellerModule, SellerRelayStores: sellerModule,
+		Catalog: catalogModule, Sellers: sellerModule,
 		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
-		Jobs: jc, RabbitURL: rabbitURL, Logger: log,
-		BuyerConsumer: &consumer,
-		BuyerRunner:   consumer,
-		Revalidate:    revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
+		Jobs: jc, Logger: log,
+		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
-		Deletion: deletion, Publisher: publisher, Identity: id, ContentMatch: contentMatch, Delegation: del, Ordering: orderingModule,
+		Deletion: deletion, Identity: id, ContentMatch: contentMatch, Delegation: del, Ordering: orderingModule,
 	})
 	if err != nil {
 		return nil, err
@@ -1017,9 +919,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		graph:  workerGraph,
 		client: c,
 		cleanup: func() {
-			if err := closePublisher(); err != nil {
-				log.ErrorContext(ctx, "rabbitmq：關閉 publisher 失敗", "error", err)
-			}
 			d.Close()
 			stopVerifiers()
 		},

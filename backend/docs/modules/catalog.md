@@ -19,7 +19,7 @@
 | `stock_operations`、`stock_movements` | 庫存帳本：一次操作一列（冪等鍵只有結帳的 `DEDUCT`／`RESTORE` 有，全域唯一，一個部分唯一索引；賣家的 `ADJUST`／`SET` 沒有鍵），明細是有號 delta |
 | `product_images` | 圖庫與描述圖片的資產引用 |
 | `product_hashtags` | 商品的 hashtag 值集合 |
-| `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次（B8 之前 Java order 的 MQ 會重送，之後退場） |
+| `sales_orders` | 銷量累計的去重：`order_no` 主鍵，同一筆訂單只累計一次 |
 | `restock_queue` | 補貨通知的佇列（D26）：`sku_id` 主鍵，`seq`、`due_at`、`claimed_until`（租約）、`claim_token`、`attempts`、`last_error`、`failed_at` |
 | `product_collections`、`product_collection_items` | 商品集合（D66）：`kind` 是 `RULE`（篩選欄位 `category_ids`、`price_min`／`price_max` 與 `currency`（可空，CHECK 保證只在 `price_min` 或 `price_max` 有值時才有幣別）、`hashtags`＋`hashtag_all`、`store_ids`、`on_sale` 與 `sort`）或 `MANUAL`（篩選欄位全空、`sort` 為 NULL，CHECK 強制），`version` 是 etag；人工集合的商品以 `position`（0 起、集合內唯一）排序，刪集合連帶刪項目。初版 7 個集合由 migration seed（固定 UUID `01a21100-0000-7000-8000-00000000000N`） |
 | `evidence_snapshots` | `capture_id`、商品、店家、捕捉時間、商品內容版本與凍結內容；唯一鍵 `(capture_id, content_kind, content_id, content_sha256)`，建立後不可改內容 |

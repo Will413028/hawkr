@@ -69,7 +69,6 @@ type Deps struct {
 
 type (
 	Review         = model.Review
-	RelayReview    = model.RelayReview
 	ReviewStore    = model.ReviewStore
 	ReportedReview = model.ReportedReview
 	Image          = model.Image
@@ -225,10 +224,6 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 
 func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
 	return m.purge.Purge(ctx, buyerID)
-}
-
-func (m *Module) ReviewForRelay(ctx context.Context, id uuid.UUID) (RelayReview, error) {
-	return m.read.ReviewForRelay(ctx, id)
 }
 
 func (m *Module) ReviewStore(ctx context.Context, id uuid.UUID) (ReviewStore, error) {

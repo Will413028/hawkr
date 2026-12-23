@@ -183,7 +183,6 @@ func TestWorkerRunsQueuedJobs(t *testing.T) {
 	t.Setenv("WEB_REVALIDATE_SECRET", "test")
 	t.Setenv("KYC_HASH_KEYS", "test1:dGVzdC1reWMtaGFzaC1obWFjLWtleS0wMDAwMDAwMDE=")
 	t.Setenv("SMS_SENDER", "log")
-	t.Setenv("RABBITMQ_URL", "amqp://guest:guest@127.0.0.1:1/")
 	setMediaEnv(t, "dev1:ZGV2LW9ubHktbWVkaWEta2VrLTAwMDAwMDAwMDAwMDA=")
 	t.Setenv("DEV_AUTH_KEY_FILE", writeDevKey(t))
 	t.Setenv("MEDIA_ORIGIN", "http://localhost:8787")

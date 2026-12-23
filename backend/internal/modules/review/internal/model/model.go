@@ -140,11 +140,6 @@ type ReportedReview struct {
 	Reply     *Reply
 }
 
-type RelayReview struct {
-	Review
-	Public bool
-}
-
 type ReviewStore struct {
 	StoreID int64
 	Public  bool

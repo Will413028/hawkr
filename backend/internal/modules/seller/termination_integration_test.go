@@ -401,14 +401,16 @@ func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	_, s2 := f.open(t)
 	m2 := f.terminate(t, s2.StoreID, GroundBankruptcy)
 	f.orders.open = true
-	must(t, f.module.AdvanceTerminations(ctx, s2.StoreID))
+	_, err = f.module.ReconcileTerminations(ctx)
+	must(t, err)
 	if f.storeRow(t, s2.StoreID).Status != Active {
 		t.Fatal("還有未結訂單")
 	}
 	f.orders.open = false
-	must(t, f.module.AdvanceTerminations(ctx, s2.StoreID))
+	_, err = f.module.ReconcileTerminations(ctx)
+	must(t, err)
 	if got := f.storeRow(t, s2.StoreID); got.Status != Closed || *got.Closure.MeasureID != m2.ID {
-		t.Fatalf("加速之後關店：%+v", got)
+		t.Fatalf("訂單結束後的下一次掃描要關店：%+v", got)
 	}
 }
 
