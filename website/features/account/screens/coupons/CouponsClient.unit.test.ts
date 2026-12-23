@@ -25,8 +25,13 @@ vi.mock("@/components/shared/ScPrimitives", () => ({
 	}) => React.createElement("button", { type: "button", onClick }, children),
 }));
 vi.mock("@/components/shared/SellerPageShell", () => ({
-	SellerPageShell: ({ children }: { children: React.ReactNode }) =>
-		React.createElement("main", null, children),
+	SellerPageShell: ({
+		children,
+		toolbar,
+	}: {
+		children: React.ReactNode;
+		toolbar?: React.ReactNode;
+	}) => React.createElement("main", null, toolbar, children),
 }));
 vi.mock("@/features/account/components/AccountEmptyIcon", () => ({
 	AccountEmptyStateIcon: () => null,

@@ -27,6 +27,9 @@ const trackAddToCart = vi.hoisted(() => vi.fn());
 const emitCartToast = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/cart", () => ({ addToCart, findCartLineInCart }));
+vi.mock("@/lib/auth/context", () => ({
+	useAuth: () => ({ switchRole: () => true }),
+}));
 vi.mock("@/lib/auth/useAuthGate", () => ({
 	useAuthGate: () => ({
 		authGate: (callback: (snapshot: { activeRole: "buyer" }) => void) =>

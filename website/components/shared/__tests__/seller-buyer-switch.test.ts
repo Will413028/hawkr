@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -100,8 +106,8 @@ describe("seller switching to buyer", () => {
 		harness.pathname = "/sellers/2601234567";
 		harness.outsideAuth = true;
 		const onConfirm = vi.fn();
-		useAppUiStore.getState().openSwitchToBuyer(onConfirm);
 		show(React.createElement(AppOverlayHost));
+		act(() => useAppUiStore.getState().openSwitchToBuyer(onConfirm));
 		fireEvent.click(screen.getByRole("button", { name: "切換並繼續" }));
 		expect(onConfirm).toHaveBeenCalledTimes(1);
 	});

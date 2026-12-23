@@ -253,7 +253,7 @@ describe("ClaimableCoupons", () => {
 			await within(dialog).findByText("第二張券");
 			expect(
 				within(
-					screen.getByRole("region", { name: "店家優惠券", hidden: true }),
+					screen.getByRole("region", { name: "可領取的優惠券", hidden: true }),
 				).getAllByText("開幕券").length,
 			).toBeGreaterThan(0);
 		},
