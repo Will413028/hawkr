@@ -121,7 +121,7 @@
   - 角色檢查：能力到角色權限的對照表，由 `effectiveCapabilities`（每次請求）與 `checkAuthority`（開始、排程重驗）共用。目前只有全放行的 OWNER 角色，所以「角色缺一」以注入的權限來源做單元測試；工作階段開始時的角色過濾沒有專屬測試，第二個角色出現時補 integration。
   - 不能動：訂單狀態規則、出貨期限、店主畫面。
   - 驗收：共同驗收；單元測試：角色缺權限被拒；integration：店家授權缺能力被拒、成功只有一列稽核、重送不重複出貨；店主出貨不產生代行稽核。mutation：`mutation/a10-8a.json`，拿掉角色檢查、拿掉店家授權檢查，各要變紅。
-- [ ] **8b. 代行訂單頁**（被擋於：步驟 8a；畫面依 D12）
+- [x] **8b. 代行訂單頁**（被擋於：步驟 8a；畫面依 D12）
   - 修改：`adm/[sessionId]/orders` 與 `orders/[orderNo]` 直接用店主的訂單頁，讀寫都走 `scope.transport`；`orders.fulfill` 從 `OWNER_ONLY_CAPABILITIES` 移到可代行的能力；授權頁可授予 `ORDERS_FULFILL`。揭露的收件資料只放在畫面狀態，不進 query cache、網址與 log。
   - 不能動：店主的行為與版面。
   - 驗收：共同驗收；單元測試涵蓋 D12 每一列；e2e：代行從列表、詳情、顯示收件資料到出貨，以及沒有 `orders.fulfill` 的代行。mutation：代行看到未遮罩資料、代行呼叫 `GetMyOrderEarnings`、代行看到匯出、出貨按鈕不看能力、重送換了 `request_id`，各要變紅。
@@ -162,6 +162,6 @@
 | 7a 貼文後端 | 完成 | 本機檢查；`/code-review` 發現 1（測試用了過期的貼文版本），已修；CI：`3a56a31a5` 的 mutation、website e2e 等通過，整合測試一個失敗（測試環境漏接排程的稽核訂閱），`ca44fc60a` 修正後 backend monolith 通過 | iOS 的 build 與測試：該次 CI 被後續 commit 取消 | `3a56a31a5`、`ca44fc60a` |
 | 7b 貼文與媒體畫面共用 | 完成 | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修；CI：`8e9778fe1` 的整合測試與 iOS 通過，website e2e 2 個與 mutation 1 個失敗都在測試，`8ea9e780e` 修正後通過 | 代行上傳圖片到物件儲存：沒有實測 | `5bd3d0143`、`8ea9e780e` |
 | 8a 代行出貨後端 | 完成 | 本機檢查；`/code-review` 沒有重要發現；CI（`8e9778fe1`）：整合測試、`a10-8a` 的 mutation、iOS 通過 | 工作階段開始時的角色過濾沒有專屬測試 | `8e9778fe1` |
-| 8b 代行訂單頁 | 程式完成，待 CI | 本機檢查；`/code-review` 發現 2（e2e 的按鈕名稱比對太寬；代行的搜尋提示寫了查不到的收件人），都已修 | website e2e、mutation：等 CI | |
+| 8b 代行訂單頁 | 完成 | 本機檢查；`/code-review` 發現 2（e2e 的按鈕名稱比對太寬；代行的搜尋提示寫了查不到的收件人），都已修；CI（`215ab27a2`）9 個 workflow 全部通過，含 website e2e 與 mutation | | `215ab27a2` |
 | 9 代行取消與退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |
