@@ -215,8 +215,8 @@ test("a seller refunds part of a returned order with a reason and a private phot
 		mimeType: "image/png",
 		buffer: PNG,
 	});
-	await page.getByRole("button", { name: /^(確認上傳|完成)$/ }).click();
-	await expect(dialog.getByRole("img", { name: /已上傳照片 1/ })).toBeVisible();
+	await page.getByRole("button", { name: "確認裁切" }).click();
+	await expect(dialog.getByText("1 / 3")).toBeVisible();
 	await dialog.getByRole("button", { name: "確認並退款" }).click();
 	expect(confirmed).toBeUndefined();
 	await expect(dialog.getByRole("status")).toContainText("無法復原");
