@@ -29,8 +29,8 @@ import {
 	orderStatusText,
 } from "@/features/orders/components/orderPresentation";
 import {
-	useCancelCapability,
 	useRecipientReveal,
+	useRefundCapability,
 	useSellerOrder,
 	useShipCapability,
 } from "@/lib/hooks/useSellerOrders";
@@ -274,7 +274,7 @@ function ShipSection({
 	const t = useTranslations("sellerOrders.shipping");
 	const ut = useUiText();
 	const { canShip, suspended } = useShipCapability();
-	const { canCancel } = useCancelCapability();
+	const { canRefund } = useRefundCapability();
 	const dueAt = order.timeline?.handlingDueAt;
 	const completionDueAt = order.timeline?.completionDueAt;
 
@@ -293,14 +293,14 @@ function ShipSection({
 						)}
 					</p>
 				) : null}
-				{canShip || canCancel ? (
+				{canShip || canRefund ? (
 					<div className="mt-3 flex flex-wrap gap-2">
 						{canShip ? (
 							<Button size="sm" disabled={suspended} onClick={onShip}>
 								{ut(orderingSellerOrderOpenShipFormAction())}
 							</Button>
 						) : null}
-						{canCancel ? (
+						{canRefund ? (
 							<Button
 								size="sm"
 								variant="bordered"

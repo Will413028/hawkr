@@ -29,7 +29,17 @@ const ORDERING_PATH = "/hawkr.ordering.v1alpha1.OrderingAppService/";
 const LIST_PRODUCTS_PATH =
 	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/ListMyProducts";
 
-const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([1-5])000([0-9]{8})$/;
+const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([1-9])000([0-9]{8})$/;
+
+const ORDER_VARIANTS = {
+	fulfill: 3,
+	read: 4,
+	refund: 5,
+	"shipped-refund": 6,
+	"shipped-fulfill": 7,
+	"return-refund": 8,
+	"return-fulfill": 9,
+} as const;
 
 const POST_CAPABILITIES = [
 	Capability.POSTS_READ,
@@ -59,10 +69,13 @@ function shelfOf(sessionId: string) {
 
 const books = new Map<string, ReturnType<typeof createOrderBook>>();
 
-function bookOf(sessionId: string) {
+function bookOf(
+	sessionId: string,
+	options: Parameters<typeof createOrderBook>[0],
+) {
 	let book = books.get(sessionId);
 	if (!book) {
-		book = createOrderBook();
+		book = createOrderBook(options);
 		books.set(sessionId, book);
 	}
 	return book;
@@ -73,11 +86,11 @@ export function delegatedStoreFixture({
 	orders,
 }: {
 	postsLimited?: boolean;
-	orders?: "fulfill" | "refund" | "read";
+	orders?: keyof typeof ORDER_VARIANTS;
 } = {}) {
 	const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
 	let variant = postsLimited ? 2 : 1;
-	if (orders) variant = { fulfill: 3, read: 4, refund: 5 }[orders];
+	if (orders) variant = ORDER_VARIANTS[orders];
 	const sessionId = `0196a2b0-0000-7000-8000-${variant}000${digits}`;
 	return {
 		sessionId,
@@ -100,9 +113,11 @@ function fixtureOfSession(sessionId: string) {
 		storeCode: `8${digits}`,
 		storeName: storeNames.get(storeId) ?? `代行店 ${digits}`,
 		postsLimited: variant === "2",
-		orders: variant === "3" || variant === "4" || variant === "5",
-		fulfillsOrders: variant === "3",
-		refundsOrders: variant === "5",
+		orders: Number(variant) >= ORDER_VARIANTS.fulfill,
+		fulfillsOrders: ["3", "7", "9"].includes(variant),
+		refundsOrders: ["5", "6", "8"].includes(variant),
+		startsShipped: Number(variant) >= ORDER_VARIANTS["shipped-refund"],
+		returnOpen: Number(variant) >= ORDER_VARIANTS["return-refund"],
 	};
 }
 
@@ -187,7 +202,7 @@ export function handleDelegation(
 			return;
 		}
 		if (ordering) {
-			const answer = bookOf(fixture.sessionId).answer(ordering);
+			const answer = bookOf(fixture.sessionId, fixture).answer(ordering, body);
 			if (answer === null) refuse(res, 403, "permission_denied");
 			else send(res, 200, answer);
 			return;

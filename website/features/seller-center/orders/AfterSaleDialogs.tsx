@@ -59,6 +59,7 @@ import {
 	sellerRefundProblems,
 	shortRefundProblems,
 } from "@/lib/orders/refund-input";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 import type { RefundLedger } from "./useRefundLedger";
 
 function fieldsOf(error: unknown) {
@@ -566,6 +567,7 @@ export function SellerRefundDialog({
 	const ut = useUiText();
 	const tCancel = useTranslations("orderCancel");
 	const refund = useRefundSellerOrder();
+	const delegated = useSellerDataScope().delegationSessionId !== null;
 	const [partial, setPartial] = React.useState(false);
 	const [text, setText] = React.useState("");
 	const [reason, setReason] = React.useState("");
@@ -658,6 +660,9 @@ export function SellerRefundDialog({
 				isInvalid={Boolean(reasonError)}
 			/>
 			<p className="m-0 text-sm">{ut(orderingSellerRefundNote())}</p>
+			{delegated ? (
+				<p className="m-0 text-sm">{tCancel("delegatedActor")}</p>
+			) : null}
 			{ledger.unread && !refund.error ? (
 				<div className="flex flex-wrap items-center gap-3" role="alert">
 					<span className="text-sm text-danger-700">

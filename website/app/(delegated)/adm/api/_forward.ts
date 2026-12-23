@@ -93,6 +93,7 @@ const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
 			"RevealRecipientContact",
 			"ShipOrder",
 			"CancelSellerOrder",
+			"RefundSellerOrder",
 		]),
 	],
 	[

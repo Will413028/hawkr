@@ -882,6 +882,7 @@ describe("seller-initiated refund", () => {
 		const reason = () => dialog.getByLabelText("退款原因（買家看得到）");
 
 		expect(dialog.getAllByText(/560/).length).toBeGreaterThan(0);
+		expect(dialog.queryByText("以店家名義執行，並記錄你的身分。")).toBeNull();
 		send();
 		expect(await dialog.findByText("請填寫退款原因")).toBeTruthy();
 		expect(sent()).toEqual([]);

@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 
 import { Code } from "@connectrpc/connect";
+import {
+	BadRequestSchema,
+	ErrorInfoSchema,
+} from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -354,6 +359,116 @@ describe("delegated order detail", () => {
 		fireEvent.change(reason, { target: { value: "店家要求" } });
 		await submit();
 		expect(sent().at(-1)?.body.requestId).not.toBe([...ids][0]);
+	});
+
+	const shipped = () => order("O7K1", { status: "ORDER_STATUS_SHIPPED" });
+	const DELEGATED_LINE = "以店家名義執行，並記錄你的身分。";
+	const openRefundDialog = async () => {
+		fireEvent.click(await screen.findByRole("button", { name: "退款給買家" }));
+		const dialog = within(await screen.findByRole("dialog"));
+		fireEvent.change(dialog.getByLabelText("退款原因（買家看得到）"), {
+			target: { value: "店家來電要求退款" },
+		});
+		return dialog;
+	};
+	const confirm = (dialog: ReturnType<typeof within>) =>
+		dialog.getByRole("button", { name: "確認退款" }) as HTMLButtonElement;
+
+	it.each([
+		{ capabilities: ["orders.read", "orders.refund"], shown: true },
+		{ capabilities: READ_AND_FULFILL, shown: false },
+	])("refund entry follows orders.refund: $shown", async (c) => {
+		const calls = serve({
+			GetSellerOrder: () => connectOk({ order: shipped() }),
+		});
+		mount(detail(), c.capabilities);
+		await screen.findByText("王遮罩");
+		expect(screen.queryByRole("button", { name: "退款給買家" }) !== null).toBe(
+			c.shown,
+		);
+		expect(methods(calls)).not.toContain("GetMyStore");
+	});
+
+	it("shows a delegate the refund amount and the actor line, and repeats the request id after an unknown result", async () => {
+		const calls = serve({
+			GetSellerOrder: () => connectOk({ order: shipped() }),
+			RefundSellerOrder: () => connectError(Code.Unavailable),
+		});
+		mount(detail(), ["orders.read", "orders.refund"]);
+		const dialog = await openRefundDialog();
+		expect(dialog.getByText(DELEGATED_LINE)).toBeTruthy();
+		expect(dialog.getByDisplayValue("660")).toBeTruthy();
+		const sent = () => calls.filter((c) => c.method === "RefundSellerOrder");
+		const submit = async () => {
+			const before = sent().length;
+			await waitFor(() => expect(confirm(dialog).disabled).toBe(false), {
+				timeout: 10000,
+			});
+			fireEvent.click(confirm(dialog));
+			await waitFor(() => expect(sent().length).toBeGreaterThan(before), {
+				timeout: 10000,
+			});
+			await waitFor(() => expect(confirm(dialog).disabled).toBe(false), {
+				timeout: 10000,
+			});
+		};
+		await submit();
+		await submit();
+		expect(new Set(sent().map((c) => c.body.requestId)).size).toBe(1);
+		expect(sent()[0].path).toContain("/adm/api/connect/");
+		expect(sent()[0].body).toMatchObject({
+			orderNo: "O7K1",
+			amount: money(660),
+			reason: "店家來電要求退款",
+		});
+	}, 60000);
+
+	it.each([
+		{
+			refusal: "an open after-sale case",
+			shown: "這筆訂單已有處理中的申請。",
+			details: [
+				{
+					desc: ErrorInfoSchema,
+					value: {
+						reason: ErrorReason[ErrorReason.AFTER_SALE_ALREADY_OPEN],
+						domain: "hawkr",
+					},
+				},
+			],
+			code: Code.FailedPrecondition,
+		},
+		{
+			refusal: "an amount over the limit",
+			shown: "超過可退款金額",
+			details: [
+				{
+					desc: BadRequestSchema,
+					value: {
+						fieldViolations: [
+							{
+								field: "amount",
+								description: "exceeded",
+								localizedMessage: {
+									locale: "zh-TW",
+									message: "超過可退款金額",
+								},
+							},
+						],
+					},
+				},
+			],
+			code: Code.InvalidArgument,
+		},
+	])("tells a delegate why a refund is refused: $refusal", async (c) => {
+		serve({
+			GetSellerOrder: () => connectOk({ order: shipped() }),
+			RefundSellerOrder: () => connectError(c.code, "refused", c.details),
+		});
+		mount(detail(), ["orders.read", "orders.refund"]);
+		const dialog = await openRefundDialog();
+		fireEvent.click(confirm(dialog));
+		expect(await dialog.findByText(c.shown)).toBeTruthy();
 	});
 
 	it.each([

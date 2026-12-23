@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "a10-9b-delegate-refund-ignores-capability",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "scope.hasCapability(\"orders.refund\") &&\n\t\t\tstoreAllows",
+      "new": "storeAllows",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts refund entry follows orders.refund",
+      "why": "沒有代行退款能力仍看得到退款按鈕"
+    },
+    {
+      "id": "a10-9b-delegate-actor-line-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/AfterSaleDialogs.tsx",
+      "old": "{delegated ? (",
+      "new": "{false ? (",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts shows a delegate the refund amount and the actor line",
+      "why": "代行退款視窗沒有以店家名義執行、記錄身分的說明"
+    },
+    {
+      "id": "a10-9b-refund-not-forwarded",
+      "stack": "website",
+      "file": "website/app/(delegated)/adm/api/_forward.ts",
+      "old": "\t\t\t\"RefundSellerOrder\",\n",
+      "new": "",
+      "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 只放行代行可用的方法",
+      "why": "代行的退款請求在工作區網域被擋下"
+    }
+  ]
+}

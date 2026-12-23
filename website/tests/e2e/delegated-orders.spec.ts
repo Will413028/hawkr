@@ -21,7 +21,7 @@ async function open(
 	page: Page,
 	baseURL: string | undefined,
 	path: string,
-	orders: "fulfill" | "refund" | "read",
+	orders: NonNullable<Parameters<typeof delegatedStoreFixture>[0]>["orders"],
 ) {
 	const store = delegatedStoreFixture({ orders });
 	await gotoStreamed(
@@ -124,3 +124,61 @@ test("a delegate with the refund capability cancels and sees what is refunded", 
 	});
 	await expect(page.getByRole("button", { name: "取消訂單" })).toHaveCount(0);
 });
+
+const AFTER_SALE_DECISIONS = [
+	"同意退貨",
+	"拒絕",
+	"免寄回直接退款",
+	"確認收到",
+	"同意全額退款",
+];
+
+test("a delegate with the refund capability refunds part of a shipped order", {
+	tag: ["@ui"],
+}, async ({ page, baseURL }) => {
+	await open(page, baseURL, `orders/${FAKE_ORDER_NO}`, "shipped-refund");
+	await page.getByRole("button", { name: "退款給買家", exact: true }).click();
+	const dialog = page.getByRole("dialog", { name: "退款給買家" });
+	await expect(
+		dialog.getByText("以店家名義執行，並記錄你的身分。"),
+	).toBeVisible();
+	await dialog.getByRole("radio", { name: "部分", exact: true }).check();
+	const amount = dialog.getByRole("textbox", { name: /NT\$ 660/ });
+	await amount.fill("100");
+	await dialog.getByLabel("退款原因（買家看得到）").fill("店家來電要求退款");
+	const sent = page.waitForRequest((request) =>
+		request.url().endsWith("/RefundSellerOrder"),
+	);
+	await dialog.getByRole("button", { name: "確認退款" }).click();
+	expect((await sent).postDataJSON()).toMatchObject({
+		orderNo: FAKE_ORDER_NO,
+		amount: { currencyCode: "TWD", units: "100" },
+		reason: "店家來電要求退款",
+		requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+	});
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByText("店家來電要求退款")).toBeVisible();
+});
+
+test("a delegate without the refund capability has no refund button", {
+	tag: ["@ui"],
+}, async ({ page, baseURL }) => {
+	await open(page, baseURL, `orders/${FAKE_ORDER_NO}`, "shipped-fulfill");
+	await expect(page.getByText(MASKED_NAME)).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "退款給買家", exact: true }),
+	).toHaveCount(0);
+});
+
+for (const orders of ["return-refund", "return-fulfill"] as const) {
+	test(`after-sale decisions stay hidden from a delegate: ${orders}`, {
+		tag: ["@ui"],
+	}, async ({ page, baseURL }) => {
+		await open(page, baseURL, `orders/${FAKE_ORDER_NO}`, orders);
+		await expect(page.getByText(/退貨申請（請在/).first()).toBeVisible();
+		for (const name of [...AFTER_SALE_DECISIONS, "退款給買家"])
+			await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+				0,
+			);
+	});
+}

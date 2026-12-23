@@ -7,7 +7,7 @@ import {
 } from "@hawkr/ui-text/keys";
 import * as React from "react";
 import Button from "@/components/ui/Button";
-import { useAfterSaleCapability } from "@/lib/hooks/useAfterSales";
+import { useRefundCapability } from "@/lib/hooks/useSellerOrders";
 import { useUiText } from "@/lib/i18n/ui-text";
 import { refundableMinor, sellerMayRefund } from "@/lib/orders/after-sale";
 import { SellerRefundDialog } from "./AfterSaleDialogs";
@@ -21,11 +21,11 @@ export default function SellerRefundAction({
 	onMutated?: () => void;
 }) {
 	const ut = useUiText();
-	const { canHandle, suspended } = useAfterSaleCapability();
+	const { canRefund, suspended } = useRefundCapability();
 	const [open, setOpen] = React.useState(false);
 	const ledger = useRefundLedger(order.orderNo);
 	const payable = order.amounts?.payableAmount;
-	const eligible = sellerMayRefund(order, { canHandle });
+	const eligible = sellerMayRefund(order, { canHandle: canRefund });
 	return (
 		<>
 			{eligible ? (

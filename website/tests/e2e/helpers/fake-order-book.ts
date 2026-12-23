@@ -1,12 +1,17 @@
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
+	AfterSaleType,
 	CancelSellerOrderResponseSchema,
 	GetSellerOrderResponseSchema,
 	GetSellerOrderStatusCountsResponseSchema,
 	ListSellerOrdersResponseSchema,
+	OrderRefundState,
 	OrderSource,
 	OrderStatus,
+	RefundSellerOrderResponseSchema,
+	ReturnReason,
+	ReturnRequestStatus,
 	RevealRecipientContactResponseSchema,
 	ShipOrderResponseSchema,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
@@ -46,16 +51,37 @@ const recipient = (name: string, phone: string) => ({
 const masked = recipient(MASKED_NAME, "09＊＊＊＊＊＊78");
 const buyer = { buyerId: "88", displayName: "買家甲" };
 
-export function createOrderBook() {
-	let shipped = false;
+export function createOrderBook({
+	startsShipped = false,
+	returnOpen = false,
+}: {
+	startsShipped?: boolean;
+	returnOpen?: boolean;
+} = {}) {
+	let shipped = startsShipped;
 	let cancelled = false;
+	const refunded: { units: number; reason: string }[] = [];
+	const refundOf = (units: number) => ({
+		state: OrderRefundState.IN_PROGRESS,
+		amount: money(units),
+	});
+	const sellerRefund = (
+		entry: { units: number; reason: string },
+		index: number,
+	) => ({
+		id: `seller-refund-${index + 1}`,
+		amount: money(entry.units),
+		reason: entry.reason,
+		createdAt: placedAt(),
+		refund: refundOf(entry.units),
+	});
 	const status = () => {
 		if (cancelled) return OrderStatus.CANCELLED;
 		return shipped ? OrderStatus.SHIPPED : OrderStatus.PAID;
 	};
 	const placedAt = () => timestampFromDate(new Date("2026-12-22T04:00:00Z"));
 	return {
-		answer(method: string): string | null {
+		answer(method: string, body: Record<string, unknown>): string | null {
 			switch (method) {
 				case "GetSellerOrderStatusCounts":
 					return toJsonString(
@@ -100,6 +126,28 @@ export function createOrderBook() {
 								},
 								recipient: masked,
 								timeline: { placedAt: placedAt(), paidAt: placedAt() },
+								refunds: refunded.map((entry) => refundOf(entry.units)),
+								sellerRefunds: refunded.map(sellerRefund),
+								afterSales: returnOpen
+									? [
+											{
+												id: "after-sale-1",
+												orderNo: FAKE_ORDER_NO,
+												type: AfterSaleType.RETURN,
+												createdAt: placedAt(),
+												detail: {
+													case: "returnRequest" as const,
+													value: {
+														status: ReturnRequestStatus.REQUESTED,
+														reason: ReturnReason.CHANGE_OF_MIND,
+														respondDueAt: timestampFromDate(
+															new Date("2099-01-01T00:00:00Z"),
+														),
+													},
+												},
+											},
+										]
+									: [],
 							},
 						}),
 					);
@@ -111,6 +159,20 @@ export function createOrderBook() {
 							buyerNote: REVEALED_NOTE,
 						}),
 					);
+				case "RefundSellerOrder": {
+					const amount = body.amount as { units?: string } | undefined;
+					const entry = {
+						units: Number(amount?.units ?? 0),
+						reason: String(body.reason ?? ""),
+					};
+					refunded.push(entry);
+					return toJsonString(
+						RefundSellerOrderResponseSchema,
+						create(RefundSellerOrderResponseSchema, {
+							sellerRefund: sellerRefund(entry, refunded.length - 1),
+						}),
+					);
+				}
 				case "CancelSellerOrder":
 					cancelled = true;
 					return toJsonString(

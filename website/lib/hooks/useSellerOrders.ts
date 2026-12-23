@@ -314,12 +314,12 @@ export function useShipCapability() {
 	};
 }
 
-export function useCancelCapability() {
+export function useRefundCapability() {
 	const scope = useSellerDataScope();
 	const storeAllows = useOwnStoreStatus();
 	const auth = useAuth();
 	return {
-		canCancel:
+		canRefund:
 			scope.hasCapability("orders.refund") &&
 			storeAllows(SellerCapability.ORDER_CONTRACT),
 		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
