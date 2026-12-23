@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 153 份 ADR：現行有效 126 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 154 份 ADR：現行有效 127 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
