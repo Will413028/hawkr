@@ -1364,7 +1364,7 @@ async function mockSocialDefaults(page: Page): Promise<void> {
 		[socialMethod("SocialAppService", "ListMyPosts"), { posts: [] }],
 		[
 			socialMethod("SocialAppService", "GetStoreSocialSummary"),
-			{ postCounts: [], scheduledPostCount: "0" },
+			{ postCounts: [] },
 		],
 	];
 	for (const [url, body] of empty) {

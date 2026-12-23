@@ -535,7 +535,7 @@ type SocialAppServiceClient interface {
 	// 刪除或隱藏而底下有可見回覆的頂層留言是佔位項目。unreplied 為真時只列「未回覆」的留言：本店貼文上、作者不是本店的頂層留言，沒有刪除、沒有被隱藏，
 	// 而且底下沒有任何一則仍可見、作者是本店的回覆（已刪除或被隱藏的店家回覆不算回覆）；此時沒有佔位項目。賣家能力 CAP_CONTENT_CONTRACT。
 	ListStoreComments(context.Context, *connect.Request[v1alpha1.ListStoreCommentsRequest]) (*connect.Response[v1alpha1.ListStoreCommentsResponse], error)
-	// GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算），以及待發布排程的篇數。數字由伺服器以資料庫計數，
+	// GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算）。數字由伺服器以資料庫計數，
 	// 不是 client 以列表長度推算。賣家能力 CAP_CONTENT_CONTRACT。
 	GetStoreSocialSummary(context.Context, *connect.Request[v1alpha1.GetStoreSocialSummaryRequest]) (*connect.Response[v1alpha1.GetStoreSocialSummaryResponse], error)
 	// ListMySanctions 列出呼叫者（買家）收到的社群處分，新到舊：種類、政策分類與理由，作者有權讀自己的處分。停權的帳號也可以呼叫。
@@ -924,7 +924,7 @@ type SocialAppServiceHandler interface {
 	// 刪除或隱藏而底下有可見回覆的頂層留言是佔位項目。unreplied 為真時只列「未回覆」的留言：本店貼文上、作者不是本店的頂層留言，沒有刪除、沒有被隱藏，
 	// 而且底下沒有任何一則仍可見、作者是本店的回覆（已刪除或被隱藏的店家回覆不算回覆）；此時沒有佔位項目。賣家能力 CAP_CONTENT_CONTRACT。
 	ListStoreComments(context.Context, *connect.Request[v1alpha1.ListStoreCommentsRequest]) (*connect.Response[v1alpha1.ListStoreCommentsResponse], error)
-	// GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算），以及待發布排程的篇數。數字由伺服器以資料庫計數，
+	// GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算）。數字由伺服器以資料庫計數，
 	// 不是 client 以列表長度推算。賣家能力 CAP_CONTENT_CONTRACT。
 	GetStoreSocialSummary(context.Context, *connect.Request[v1alpha1.GetStoreSocialSummaryRequest]) (*connect.Response[v1alpha1.GetStoreSocialSummaryResponse], error)
 	// ListMySanctions 列出呼叫者（買家）收到的社群處分，新到舊：種類、政策分類與理由，作者有權讀自己的處分。停權的帳號也可以呼叫。

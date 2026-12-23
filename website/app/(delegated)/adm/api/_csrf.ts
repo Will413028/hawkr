@@ -16,18 +16,12 @@ const RESERVED_EXACT = new Set([
 
 const RESERVED_PREFIXES = ["x-hk-operation-", "x-delegated-operation-"];
 
-export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
-
-const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
-
 export type DelegatedRejectionCode =
 	| "CSRF_REJECTED"
 	| "RESERVED_HEADER"
 	| "IDENTITY_MISSING"
 	| "INVALID_PATH_PARAM"
-	| "INVALID_QUERY"
 	| "INVALID_BODY"
-	| "INVALID_IDEMPOTENCY_KEY"
 	| "HOST_REJECTED";
 
 export class DelegatedRequestRejectedError extends Error {
@@ -85,15 +79,6 @@ export function assertNoReservedHeaders(request: Request): void {
 			throw new DelegatedRequestRejectedError("RESERVED_HEADER", 400);
 		}
 	}
-}
-
-export function readIdempotencyKey(request: Request): string | null {
-	const key = request.headers.get(IDEMPOTENCY_KEY_HEADER);
-	if (key === null) return null;
-	if (!IDEMPOTENCY_KEY_PATTERN.test(key)) {
-		throw new DelegatedRequestRejectedError("INVALID_IDEMPOTENCY_KEY", 400);
-	}
-	return key;
 }
 
 export function assertDelegatedBrowserRequest(request: Request): void {

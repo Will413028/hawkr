@@ -5,85 +5,6 @@ import {
 	DELEGATED_AREA_CAPABILITY,
 	delegatedHref,
 } from "../features/delegated-operations/nav-policy";
-import type { ApiEnvelope } from "../lib/api/client";
-import type { RepoFetcher } from "../lib/api/delegated";
-import { createDelegatedPostRepo } from "../lib/seller-data/delegated-repos";
-
-const STORE_ID = "2685914682";
-const META = {};
-
-interface Sent {
-	path: string;
-	method: string;
-	json?: Record<string, unknown>;
-	idempotencyKey?: string;
-}
-
-function recorder(data: unknown = {}) {
-	const sent: Sent[] = [];
-	const fetcher = (async <T>(
-		path: string,
-		opts: {
-			method?: string;
-			json?: unknown;
-			idempotencyKey?: string;
-		} = {},
-	) => {
-		sent.push({
-			path,
-			method: opts.method ?? "GET",
-			json: opts.json as Record<string, unknown> | undefined,
-			idempotencyKey: opts.idempotencyKey,
-		});
-		return { code: 0, data: data as T } satisfies ApiEnvelope<T>;
-	}) as RepoFetcher;
-	return { sent, fetcher };
-}
-
-test("貼文：建立一律是未發布，發布是第二支端點", async () => {
-	const { sent, fetcher } = recorder({
-		auditLogId: "8001",
-		version: "0",
-		resource: { postId: "7001", version: "0" },
-	});
-	const repo = createDelegatedPostRepo(fetcher, STORE_ID);
-
-	const created = await repo.createSellerPost(
-		{
-			content: "秋意漸濃",
-			stagedToken: "stg_1",
-			productId: "9001",
-			tags: ["梨山"],
-		},
-		META,
-	);
-	assert.equal(created.version, "0");
-	await repo.publish(
-		String(created.id),
-		{ ...META, expectedVersion: created.version },
-		{ publishMode: "immediate" },
-	);
-
-	assert.equal(sent[0].path, `/posts/${STORE_ID}`);
-	assert.deepEqual(sent[0].json, {
-		content: "秋意漸濃",
-		stagedTokens: ["stg_1"],
-		tags: ["梨山"],
-		productIds: ["9001"],
-	});
-	assert.ok(!("publishMode" in (sent[0].json ?? {})));
-	assert.equal(sent[1].path, `/posts/${STORE_ID}/7001/publish`);
-	assert.equal(sent[1].json?.publishMode, "immediate");
-	assert.equal(sent[1].json?.expectedVersion, "0");
-	assert.notEqual(sent[0].idempotencyKey, sent[1].idempotencyKey);
-});
-
-test("貼文：刪除在代行沒有端點（能做的是下架）", async () => {
-	const { sent, fetcher } = recorder();
-	const repo = createDelegatedPostRepo(fetcher, STORE_ID);
-	await assert.rejects(() => repo.deleteSellerPost("7001"));
-	assert.equal(sent.length, 0);
-});
 
 test("逐面路由是薄殼，內容 import 既有賣家中心元件", () => {
 	const faces: [string, string][] = [
@@ -91,6 +12,7 @@ test("逐面路由是薄殼，內容 import 既有賣家中心元件", () => {
 		["products", "features/seller-center/products"],
 		["posts", "features/seller-center/posts/SellerPostsClient"],
 		["posts/new", "features/seller-center/posts/PostComposeClient"],
+		["posts/[postId]/edit", "features/seller-center/posts/PostEditClient"],
 	];
 	for (const [face, source] of faces) {
 		const file = readFileSync(
@@ -114,6 +36,7 @@ test("代行工作區的 source 不出現 useQueryIdentity／queryKeys.seller／
 		"app/(delegated)/adm/[sessionId]/products/page.tsx",
 		"app/(delegated)/adm/[sessionId]/posts/page.tsx",
 		"app/(delegated)/adm/[sessionId]/posts/new/page.tsx",
+		"app/(delegated)/adm/[sessionId]/posts/[postId]/edit/page.tsx",
 	];
 	for (const file of files) {
 		const source = readFileSync(file, "utf8");

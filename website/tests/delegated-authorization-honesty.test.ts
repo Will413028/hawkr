@@ -44,6 +44,7 @@ test("三面具名路由都在渲染賣家中心元件之前過 capability 閘�
 	const faces: [string, string, string][] = [
 		["posts", "posts.read", "SellerPostsClient"],
 		["posts/new", "posts.write", "PostComposeClient"],
+		["posts/[postId]/edit", "posts.write", "PostEditClient"],
 		["storefront", "storefront.read", "SellerProfileClient"],
 	];
 	for (const [face, capability, client] of faces) {
@@ -176,7 +177,7 @@ test("貼文預覽的作者名退到工作階段的店名，不退到 storeId", 
 	const compose = source("features/seller-center/posts/PostComposeClient.tsx");
 	assert.match(
 		compose,
-		/delegatedSession\?\.summary\?\.target\.storeName/u,
+		/seller\?\.store\?\.storeName \|\| scope\.ownerStoreName/u,
 		"缺 storefront.read 時要退到工作階段 target 的店名",
 	);
 	assert.doesNotMatch(

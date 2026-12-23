@@ -68,6 +68,8 @@ export interface PostListItem {
 	publishStatus?: string;
 
 	scheduledPublishAt?: string;
+
+	updatedAt?: number;
 }
 
 export interface PostDetail {
@@ -94,6 +96,7 @@ export interface PostDetail {
 export interface MyPostDetail extends PostDetail {
 	etag?: string;
 	publishStatus?: string;
+	scheduledPublishAt?: string;
 	hiddenAt?: number;
 	hiddenReason?: string;
 	takedownMeasureId?: string;

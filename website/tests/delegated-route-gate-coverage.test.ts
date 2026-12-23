@@ -59,6 +59,11 @@ const COVERAGE: Record<string, Coverage> = {
 		capability: "posts.write",
 		client: "PostComposeClient",
 	},
+	"posts/[postId]/edit": {
+		kind: "page",
+		capability: "posts.write",
+		client: "PostEditClient",
+	},
 
 	products: {
 		kind: "page",

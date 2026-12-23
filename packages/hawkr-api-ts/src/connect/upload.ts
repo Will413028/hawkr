@@ -139,24 +139,6 @@ export function uploadPublicFile(
 	);
 }
 
-export function uploadDelegatedPublicFile(
-	client: PublicUploadClient,
-	file: Blob,
-	opts: UploadOptions = {},
-): Promise<UploadOutcome> {
-	return runPublicUpload(
-		{
-			begin: (req, signal) => client.beginUpload(req, { signal }),
-			complete: (stagedToken, signal) =>
-				client.completeUpload({ stagedToken }, { signal }),
-			get: (stagedToken, signal) =>
-				client.getUpload({ stagedToken }, { signal }),
-		},
-		file,
-		opts,
-	);
-}
-
 async function runPublicUpload(
 	ops: PublicUploadOps,
 	file: Blob,

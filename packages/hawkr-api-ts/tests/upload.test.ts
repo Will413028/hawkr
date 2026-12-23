@@ -15,7 +15,6 @@ import {
 	type PutResponse,
 	RejectReason,
 	UploadError,
-	uploadDelegatedPublicFile,
 	uploadPublicFile,
 	uploadSecureFile,
 } from "../src/connect/upload";
@@ -248,94 +247,6 @@ function secureClient(chunkSize: number, chunkCount: number) {
 		sizes,
 	};
 }
-
-describe("uploadDelegatedPublicFile", () => {
-	const file = new Blob([new Uint8Array([1, 2, 3, 4])], { type: "image/png" });
-
-	function delegatedClient(
-		states: Array<{ state: UploadState; reason?: RejectReason }>,
-	) {
-		const calls: string[] = [];
-		const tokens: string[] = [];
-		let polls = 0;
-		const transport = createRouterTransport((router) =>
-			router.service(MediaAppService, {
-				beginUpload(req) {
-					calls.push("begin");
-					return create(BeginUploadResponseSchema, {
-						stagedToken: "dtok",
-						uploadUrl: "https://oss.example/dput",
-						uploadHeaders: { "Content-MD5": req.md5 },
-					});
-				},
-				completeUpload(req) {
-					calls.push("complete");
-					tokens.push(req.stagedToken);
-					return create(CompleteUploadResponseSchema, {});
-				},
-				getUpload(req) {
-					calls.push("get");
-					tokens.push(req.stagedToken);
-					const s = states[
-						Math.min(polls++, states.length - 1)
-					] as (typeof states)[number];
-					return create(GetUploadResponseSchema, {
-						state: s.state,
-						rejectReason: s.reason,
-					});
-				},
-			}),
-		);
-		return {
-			client: createClient(MediaAppService, transport),
-			calls,
-			tokens,
-		};
-	}
-
-	it("runs begin, PUT, complete and polls through the delegated service", async () => {
-		const { client, calls, tokens } = delegatedClient([
-			{ state: UploadState.UPLOADED },
-			{ state: UploadState.READY },
-		]);
-		const puts: PutRequest[] = [];
-		const out = await uploadDelegatedPublicFile(client, file, {
-			put: async (r) => {
-				puts.push(r);
-				return ok();
-			},
-			sleep: noSleep,
-		});
-		expect(out).toEqual({ state: "ready", stagedToken: "dtok" });
-		expect(calls).toEqual(["begin", "complete", "get", "get"]);
-		expect(tokens).toEqual(["dtok", "dtok", "dtok"]);
-		expect(puts[0]?.url).toBe("https://oss.example/dput");
-	});
-
-	it("returns the typed reject reason and skips complete when the PUT fails", async () => {
-		const rejected = delegatedClient([
-			{ state: UploadState.REJECTED, reason: RejectReason.SIZE_MISMATCH },
-		]);
-		expect(
-			await uploadDelegatedPublicFile(rejected.client, file, {
-				put: async () => ok(),
-				sleep: noSleep,
-			}),
-		).toEqual({
-			state: "rejected",
-			stagedToken: "dtok",
-			reason: RejectReason.SIZE_MISMATCH,
-		});
-		const failed = delegatedClient([{ state: UploadState.READY }]);
-		await expect(
-			uploadDelegatedPublicFile(failed.client, file, {
-				put: async () => ok(403),
-				sleep: noSleep,
-			}),
-		).rejects.toMatchObject({ kind: "put_failed", status: 403 });
-		expect(failed.calls).toEqual(["begin"]);
-	});
-});
 
 describe("uploadSecureFile", () => {
 	const file = new Blob([new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])]);

@@ -20,7 +20,7 @@ export function useSellerPosts(options?: {
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
 	const query = useQuery({
 		queryKey: scope.keys.posts(sellerId ?? "none", { kind: "count" }),
-		queryFn: () => scope.repos.posts.fetchPostCount(),
+		queryFn: async () => (await scope.repos.posts.fetchPostCounts()).all,
 		enabled:
 			scope.canRead("posts", identity.activeRole === "seller") &&
 			Boolean(sellerId) &&
@@ -34,14 +34,17 @@ export function useSellerPosts(options?: {
 	};
 }
 
-export function useInvalidateSellerPosts(): () => Promise<void> {
+export function useRefreshSellerPosts(): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();
 	const { data: seller } = useSellerSelf();
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
-	return () =>
-		queryClient.invalidateQueries({
-			queryKey: scope.keys.posts(sellerId ?? "none"),
-			refetchType: "all",
-		});
+	return async () => {
+		try {
+			await queryClient.invalidateQueries({
+				queryKey: scope.keys.posts(sellerId ?? "none"),
+				refetchType: "all",
+			});
+		} catch {}
+	};
 }

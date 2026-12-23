@@ -4532,11 +4532,9 @@ func (*GetStoreSocialSummaryRequest) Descriptor() ([]byte, []int) {
 type GetStoreSocialSummaryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 每個貼文狀態一項（DRAFT、PUBLISHED、UNPUBLISHED 都會有，沒有貼文時是 0），不含已刪除的貼文。
-	PostCounts []*PostStatusCount `protobuf:"bytes,1,rep,name=post_counts,json=postCounts,proto3" json:"post_counts,omitempty"`
-	// 有待發布排程的貼文篇數；它們的狀態是 DRAFT 或 UNPUBLISHED，所以也算在 post_counts 裡。
-	ScheduledPostCount int64 `protobuf:"varint,2,opt,name=scheduled_post_count,json=scheduledPostCount,proto3" json:"scheduled_post_count,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	PostCounts    []*PostStatusCount `protobuf:"bytes,1,rep,name=post_counts,json=postCounts,proto3" json:"post_counts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetStoreSocialSummaryResponse) Reset() {
@@ -4576,20 +4574,14 @@ func (x *GetStoreSocialSummaryResponse) GetPostCounts() []*PostStatusCount {
 	return nil
 }
 
-func (x *GetStoreSocialSummaryResponse) GetScheduledPostCount() int64 {
-	if x != nil {
-		return x.ScheduledPostCount
-	}
-	return 0
-}
-
 // PostStatusCount 是一個貼文狀態與店家在這個狀態的貼文篇數。
 type PostStatusCount struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        PostStatus             `protobuf:"varint,1,opt,name=status,proto3,enum=hawkr.social.v1alpha1.PostStatus" json:"status,omitempty"`
-	Count         int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Status         PostStatus             `protobuf:"varint,1,opt,name=status,proto3,enum=hawkr.social.v1alpha1.PostStatus" json:"status,omitempty"`
+	Count          int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	ScheduledCount int64                  `protobuf:"varint,3,opt,name=scheduled_count,json=scheduledCount,proto3" json:"scheduled_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PostStatusCount) Reset() {
@@ -4632,6 +4624,13 @@ func (x *PostStatusCount) GetStatus() PostStatus {
 func (x *PostStatusCount) GetCount() int64 {
 	if x != nil {
 		return x.Count
+	}
+	return 0
+}
+
+func (x *PostStatusCount) GetScheduledCount() int64 {
+	if x != nil {
+		return x.ScheduledCount
 	}
 	return 0
 }
@@ -5381,14 +5380,14 @@ const file_hawkr_social_v1alpha1_social_proto_rawDesc = "" +
 	"\x19ListStoreCommentsResponse\x12:\n" +
 	"\bcomments\x18\x01 \x03(\v2\x1e.hawkr.social.v1alpha1.CommentR\bcomments\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x1e\n" +
-	"\x1cGetStoreSocialSummaryRequest\"\x9a\x01\n" +
+	"\x1cGetStoreSocialSummaryRequest\"\x84\x01\n" +
 	"\x1dGetStoreSocialSummaryResponse\x12G\n" +
 	"\vpost_counts\x18\x01 \x03(\v2&.hawkr.social.v1alpha1.PostStatusCountR\n" +
-	"postCounts\x120\n" +
-	"\x14scheduled_post_count\x18\x02 \x01(\x03R\x12scheduledPostCount\"b\n" +
+	"postCountsJ\x04\b\x02\x10\x03R\x14scheduled_post_count\"\x8b\x01\n" +
 	"\x0fPostStatusCount\x129\n" +
 	"\x06status\x18\x01 \x01(\x0e2!.hawkr.social.v1alpha1.PostStatusR\x06status\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x03R\x05count\"T\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\x12'\n" +
+	"\x0fscheduled_count\x18\x03 \x01(\x03R\x0escheduledCount\"T\n" +
 	"\x16ListMySanctionsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +

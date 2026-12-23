@@ -20,7 +20,6 @@ import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
 import { type TwAddressParts, twPostalAddress } from "../addresses/postal";
 import { type ApiEnvelope, authedFetch } from "../api/client";
-import type { DelegatedMutationMeta } from "../api/delegated";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
 import {
 	PostPublishStatus,
@@ -35,7 +34,15 @@ import {
 	taipeiDayStartUtc,
 } from "../date/taipei";
 import { minorNumber } from "../money/minor-units";
-import { createOwnerPostApi, type OwnerPostClient } from "../posts/owner";
+import {
+	createOwnerPostApi,
+	type OwnerCreateInput,
+	type OwnerPostClient,
+	type OwnerUpdateInput,
+	type PostCounts,
+	type PostListFilter,
+	type PostListPage,
+} from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
 
 export type StoreAddress = TwAddressParts;
@@ -60,6 +67,10 @@ export type StoreUpdate = Pick<
 export interface StorefrontWriteResult {
 	etag?: string;
 	store?: Store;
+}
+
+export interface DelegatedMutationMeta {
+	expectedVersion?: string;
 }
 
 export interface SellerStorefrontRepo {
@@ -379,24 +390,6 @@ export async function deleteSellerCoupon(id: string): Promise<void> {
 	await couponAppClient().endCampaign({ campaignId: id });
 }
 
-export interface CreateSellerPostInput {
-	content: string;
-	stagedToken?: string;
-	productId?: string;
-	tags?: string[];
-}
-
-export interface UpdateSellerPostInput {
-	content: string;
-	keepAssetId?: string;
-	newStagedToken?: string;
-
-	productId?: string | null;
-	tags?: string[];
-
-	etag?: string;
-}
-
 export type PostPublishTarget = Exclude<
 	PostPublishStatusValue,
 	typeof PostPublishStatus.DRAFT
@@ -404,31 +397,41 @@ export type PostPublishTarget = Exclude<
 
 export interface SellerPostRepo {
 	createSellerPost(
-		body: CreateSellerPostInput,
-		meta?: DelegatedMutationMeta,
-	): Promise<{ id?: string; version?: string }>;
+		body: OwnerCreateInput,
+		requestId: string,
+	): Promise<{ id: string }>;
 
 	updateSellerPost(
 		id: number | string,
-		body: UpdateSellerPostInput,
-		meta?: DelegatedMutationMeta,
+		body: OwnerUpdateInput,
+		etag: string | undefined,
+		requestId: string,
 	): Promise<void>;
 
 	setSellerPostPublishStatus(
 		id: number | string,
 		target: PostPublishTarget,
-		meta?: DelegatedMutationMeta,
 		etag?: string,
 	): Promise<void>;
-	deleteSellerPost(id: number | string): Promise<void>;
+	scheduleSellerPost(
+		id: number | string,
+		publishTime: Date,
+		etag?: string,
+	): Promise<void>;
+	cancelSellerPostSchedule(id: number | string, etag?: string): Promise<void>;
+	deleteSellerPost(id: number | string, etag?: string): Promise<void>;
 
 	fetchSellerPostDetail(id: number | string): Promise<MyPostDetail>;
 	fetchSellerPosts(
 		sellerId?: number | string,
-		params?: { pageSize?: number },
-	): Promise<PostListItem[]>;
+		params?: {
+			pageSize?: number;
+			filter?: PostListFilter;
+			pageToken?: string;
+		},
+	): Promise<PostListPage>;
 
-	fetchPostCount(): Promise<number>;
+	fetchPostCounts(): Promise<PostCounts>;
 }
 
 export function createSellerPostRepo(
@@ -436,21 +439,15 @@ export function createSellerPostRepo(
 ): SellerPostRepo {
 	const api = () => createOwnerPostApi(clientFor());
 	return {
-		async createSellerPost(body: CreateSellerPostInput) {
-			return api().create(body);
+		async createSellerPost(body, requestId) {
+			return api().create(body, requestId);
 		},
 
-		async updateSellerPost(id: number | string, body: UpdateSellerPostInput) {
-			const { etag, ...fields } = body;
-			await api().update(String(id), fields, etag);
+		async updateSellerPost(id, body, etag, requestId) {
+			await api().update(String(id), body, etag, requestId);
 		},
 
-		async setSellerPostPublishStatus(
-			id: number | string,
-			target: PostPublishTarget,
-			_meta?: DelegatedMutationMeta,
-			etag?: string,
-		) {
+		async setSellerPostPublishStatus(id, target, etag) {
 			await api().setPublished(
 				String(id),
 				target === PostPublishStatus.PUBLISHED,
@@ -458,46 +455,37 @@ export function createSellerPostRepo(
 			);
 		},
 
-		async deleteSellerPost(id: number | string) {
-			await api().remove(String(id));
+		async scheduleSellerPost(id, publishTime, etag) {
+			await api().schedule(String(id), publishTime, etag);
 		},
 
-		async fetchSellerPostDetail(id: number | string): Promise<MyPostDetail> {
+		async cancelSellerPostSchedule(id, etag) {
+			await api().cancelSchedule(String(id), etag);
+		},
+
+		async deleteSellerPost(id, etag) {
+			await api().remove(String(id), etag);
+		},
+
+		async fetchSellerPostDetail(id) {
 			return api().detail(String(id));
 		},
 
-		async fetchSellerPosts(
-			_sellerId?: number | string,
-			params?: { pageSize?: number },
-		): Promise<PostListItem[]> {
-			return api().list(params?.pageSize ?? 50);
+		async fetchSellerPosts(_sellerId, params) {
+			return api().list(
+				params?.pageSize ?? 50,
+				params?.filter,
+				params?.pageToken,
+			);
 		},
 
-		async fetchPostCount(): Promise<number> {
-			return api().count();
+		async fetchPostCounts() {
+			return api().counts();
 		},
 	};
 }
 
 export const sellerPostRepo = createSellerPostRepo();
-
-export const createSellerPost: SellerPostRepo["createSellerPost"] = (
-	body,
-	meta,
-) => sellerPostRepo.createSellerPost(body, meta);
-
-export const updateSellerPost: SellerPostRepo["updateSellerPost"] = (
-	id,
-	body,
-	meta,
-) => sellerPostRepo.updateSellerPost(id, body, meta);
-
-export const setSellerPostPublishStatus: SellerPostRepo["setSellerPostPublishStatus"] =
-	(id, target, meta, etag) =>
-		sellerPostRepo.setSellerPostPublishStatus(id, target, meta, etag);
-
-export const deleteSellerPost: SellerPostRepo["deleteSellerPost"] = (id) =>
-	sellerPostRepo.deleteSellerPost(id);
 
 export const fetchSellerPosts: SellerPostRepo["fetchSellerPosts"] = (
 	sellerId,

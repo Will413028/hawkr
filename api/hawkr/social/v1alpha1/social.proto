@@ -188,7 +188,7 @@ service SocialAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算），以及待發布排程的篇數。數字由伺服器以資料庫計數，
+  // GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算）。數字由伺服器以資料庫計數，
   // 不是 client 以列表長度推算。賣家能力 CAP_CONTENT_CONTRACT。
   rpc GetStoreSocialSummary(GetStoreSocialSummaryRequest) returns (GetStoreSocialSummaryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -774,14 +774,15 @@ message GetStoreSocialSummaryRequest {}
 message GetStoreSocialSummaryResponse {
   // 每個貼文狀態一項（DRAFT、PUBLISHED、UNPUBLISHED 都會有，沒有貼文時是 0），不含已刪除的貼文。
   repeated PostStatusCount post_counts = 1;
-  // 有待發布排程的貼文篇數；它們的狀態是 DRAFT 或 UNPUBLISHED，所以也算在 post_counts 裡。
-  int64 scheduled_post_count = 2;
+  reserved 2;
+  reserved "scheduled_post_count";
 }
 
 // PostStatusCount 是一個貼文狀態與店家在這個狀態的貼文篇數。
 message PostStatusCount {
   PostStatus status = 1;
   int64 count = 2;
+  int64 scheduled_count = 3;
 }
 
 // SanctionKind 是社群處分的種類。

@@ -1,7 +1,7 @@
 "use client";
 
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
@@ -21,30 +21,39 @@ import {
 import { SellerMobileDisclosureSkeleton } from "@/features/seller-center/components/SellerPageSkeletons";
 import SellerPostDetailModal from "@/features/seller-center/posts/SellerPostDetailModal";
 import type { MyPostDetail, PostListItem } from "@/lib/api/openapi-types";
-import {
-	POST_PUBLISH_STATUS_LABEL,
-	PostPublishStatus,
-} from "@/lib/codemeta/enums";
+import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { formatTaipeiDate } from "@/lib/date/taipei";
+import { useRefreshSellerPosts } from "@/lib/hooks/useSellerPosts";
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { postCardPresetForMedia } from "@/lib/media/cdn";
+import type { PostListFilter } from "@/lib/posts/owner";
 import { capabilityStatus, storeIdOf } from "@/lib/seller/store";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
-import {
-	PostDraftBadge,
-	PostPublishStatusBadge,
-	PostUnpublishedBadge,
-} from "./PostDraftBadge";
+import { PostPublishStatusBadge, postScheduleOf } from "./PostDraftBadge";
 import { PostHiddenBadge } from "./PostHiddenBadge";
 import PostPublishControl from "./PostPublishControl";
 import { isPostHidden } from "./postHidden";
-import {
-	type PostPublishTarget,
-	postPublishConfirmText,
-} from "./postPublishActions";
+import type { PostPublishTarget } from "./postPublishActions";
+import RescheduleDialog from "./RescheduleDialog";
 import { useSellerPostsViewport } from "./useSellerPostsViewport";
+
+const PAGE_SIZE = 50;
+
+const FILTERS = [
+	{ key: "all", label: "filterAll" },
+	{ key: "published", label: "filterPublished" },
+	{ key: "scheduled", label: "filterScheduled" },
+	{ key: "draft", label: "filterDraft" },
+	{ key: "unpublished", label: "filterUnpublished" },
+] as const;
+
+type PostCommand =
+	| { kind: "publish"; post: PostListItem; target: PostPublishTarget }
+	| { kind: "reschedule"; post: PostListItem; publishTime: Date }
+	| { kind: "cancelSchedule"; post: PostListItem }
+	| { kind: "delete"; post: PostListItem };
 
 const PlusIcon = () => <AppIcon name="plus" size={17} />;
 
@@ -76,6 +85,7 @@ function detailToListItem(d: MyPostDetail): PostListItem {
 		hiddenReason: d.hiddenReason,
 		takedownMeasureId: d.takedownMeasureId,
 		publishStatus: d.publishStatus,
+		scheduledPublishAt: d.scheduledPublishAt,
 		etag: d.etag,
 		viewer: d.viewer,
 	};
@@ -107,16 +117,7 @@ function postKey(post: PostListItem): string {
 }
 
 function postFirstLine(post: PostListItem): string {
-	return post.content?.trim().split(/\r?\n/, 1)[0]?.trim() || "(無文字)";
-}
-
-function postInteractionMeta(post: PostListItem, delegated: boolean): string {
-	if (delegated) return formatTaipeiDate(post.createdAt) || "";
-	const engagement =
-		Number(post.likeCount || 0) +
-		Number(post.commentCount || 0) +
-		Number(post.shareCount || 0);
-	return `${formatCount(engagement)} 互動`;
+	return post.content?.trim().split(/\r?\n/, 1)[0]?.trim() ?? "";
 }
 
 function MobilePostThumbnail({
@@ -126,6 +127,7 @@ function MobilePostThumbnail({
 	post: PostListItem;
 	enabled: boolean;
 }) {
+	const t = useTranslations("seller.posts");
 	const imageKey = post.imageKeys[0];
 	if (!imageKey || !enabled) {
 		return <SellerMobileDisclosureIcon name="image" />;
@@ -141,64 +143,72 @@ function MobilePostThumbnail({
 			sizes="32px"
 			loading="eager"
 			className="size-full object-cover"
-			fallbackLabel="動態圖片無法顯示"
+			fallbackLabel={t("imageFallback")}
 		/>
 	);
 }
 
-function MobilePostStatus({ post }: { post: PostListItem }) {
-	if (isPostHidden(post)) return <PostHiddenBadge />;
-	if (!post.publishStatus) return null;
-	if (post.publishStatus === PostPublishStatus.DRAFT) return <PostDraftBadge />;
-	if (post.publishStatus === PostPublishStatus.UNPUBLISHED)
-		return <PostUnpublishedBadge />;
-	if (post.publishStatus !== PostPublishStatus.PUBLISHED) return null;
-
-	return (
-		<span className="inline-flex items-center whitespace-nowrap rounded-full bg-hkui-primary/12 px-2 py-0.5 text-[0.6875rem] font-bold text-hkui-primary">
-			{POST_PUBLISH_STATUS_LABEL[post.publishStatus]}
-		</span>
-	);
-}
-
 export default function SellerPostsClient() {
-	const queryClient = useQueryClient();
 	const scope = useSellerDataScope();
 	const errorDefaults = useDefaultErrorText();
-	const delegated = scope.mode === "delegated";
 	const { data: seller, loading: sellerLoading } = useSellerSelf();
 	const { isSuspended } = useSellerIdentity();
 	const t = useTranslations("seller.posts");
+	const refreshPosts = useRefreshSellerPosts();
 	const marketing = capabilityStatus(seller, SellerCapability.MARKETING);
 	const writeLocked =
-		!delegated &&
-		(isSuspended || (marketing !== undefined && !marketing.active));
+		isSuspended || (marketing !== undefined && !marketing.active);
+	const canWrite = scope.hasCapability("posts.write");
+	const canPublish = scope.hasCapability("posts.publish");
+	const canDelete = scope.hasCapability("posts.delete");
 	const sellerId = scope.ownerStoreId ?? storeIdOf(seller);
-	const composeHref = delegated
-		? `${scope.workspaceBase}/posts/new`
-		: "/seller-center/posts/new";
-	const [deleteError, setDeleteError] = React.useState<string | null>(null);
-	const [publishError, setPublishError] = React.useState<string | null>(null);
+	const postsHref = scope.workspaceBase
+		? `${scope.workspaceBase}/posts`
+		: "/seller-center/posts";
+	const composeHref = `${postsHref}/new`;
+	const [filter, setFilter] = React.useState<PostListFilter>("all");
+	const [actionError, setActionError] = React.useState<string | null>(null);
+	const [rescheduling, setRescheduling] = React.useState<PostListItem | null>(
+		null,
+	);
 	const [activePostId, setActivePostId] = React.useState<
 		number | string | null
 	>(null);
 	const imageViewport = useSellerPostsViewport();
 	const showDesktopMedia = imageViewport === "desktop";
 	const showMobileMedia = imageViewport === "mobile";
+	const readable = scope.canRead("posts", Boolean(sellerId));
 
-	const postsKey = scope.keys.posts(sellerId ?? "none", { pageSize: 50 });
-	const query = useQuery({
-		queryKey: postsKey,
-		queryFn: () =>
-			scope.repos.posts.fetchSellerPosts(sellerId, { pageSize: 50 }),
-		enabled: scope.canRead("posts", Boolean(sellerId)),
+	const query = useInfiniteQuery({
+		queryKey: scope.keys.posts(sellerId ?? "none", {
+			pageSize: PAGE_SIZE,
+			filter,
+		}),
+		queryFn: ({ pageParam }) =>
+			scope.repos.posts.fetchSellerPosts(sellerId, {
+				pageSize: PAGE_SIZE,
+				filter,
+				pageToken: pageParam,
+			}),
+		initialPageParam: "",
+		getNextPageParam: (last) => last.nextPageToken || undefined,
+		enabled: readable,
 	});
-	const items = query.data ?? [];
-	const loading = (delegated ? false : sellerLoading) || query.isLoading;
+	const countsQuery = useQuery({
+		queryKey: scope.keys.posts(sellerId ?? "none", { kind: "counts" }),
+		queryFn: () => scope.repos.posts.fetchPostCounts(),
+		enabled: readable,
+	});
+	const counts = countsQuery.data;
+	const pages = query.data?.pages;
+	const items = React.useMemo(
+		() => pages?.flatMap((page) => page.items) ?? [],
+		[pages],
+	);
+	const loading = sellerLoading || query.isLoading;
 	const error =
-		deleteError ??
-		publishError ??
-		(query.error instanceof Error ? query.error.message : null);
+		actionError ??
+		(query.error ? actionErrorText(query.error, errorDefaults) : null);
 
 	const [deepLinkPost, setDeepLinkPost] = React.useState<PostListItem | null>(
 		null,
@@ -213,7 +223,7 @@ export default function SellerPostsClient() {
 			return;
 		}
 		deepLinkDoneRef.current = true;
-		const match = (query.data ?? []).find((p) => String(p.id) === targetPost);
+		const match = items.find((p) => String(p.id) === targetPost);
 		if (match) {
 			setActivePostId(match.id);
 			return;
@@ -228,56 +238,181 @@ export default function SellerPostsClient() {
 		return () => {
 			cancelled = true;
 		};
-	}, [query.isLoading, query.data, scope.repos.posts]);
+	}, [query.isLoading, items, scope.repos.posts]);
 
-	const deleteMutation = useMutation({
-		mutationFn: (id: number | string) => scope.repos.posts.deleteSellerPost(id),
-		onMutate: async (id: number | string) => {
-			setDeleteError(null);
-			await queryClient.cancelQueries({ queryKey: postsKey });
-			const before = queryClient.getQueryData<PostListItem[]>(postsKey);
-			queryClient.setQueryData<PostListItem[]>(postsKey, (old) =>
-				(old ?? []).filter((p) => p.id !== id),
-			);
-			return { before };
+	const commandMutation = useMutation({
+		mutationFn: (command: PostCommand) => {
+			const { id, etag } = command.post;
+			switch (command.kind) {
+				case "publish":
+					return scope.repos.posts.setSellerPostPublishStatus(
+						id,
+						command.target,
+						etag,
+					);
+				case "reschedule":
+					return scope.repos.posts.scheduleSellerPost(
+						id,
+						command.publishTime,
+						etag,
+					);
+				case "cancelSchedule":
+					return scope.repos.posts.cancelSellerPostSchedule(id, etag);
+				case "delete":
+					return scope.repos.posts.deleteSellerPost(id, etag);
+			}
 		},
-		onError: (_e, _id, ctx) => {
-			if (ctx?.before) queryClient.setQueryData(postsKey, ctx.before);
-			setDeleteError("刪除失敗");
+		onMutate: () => setActionError(null),
+		onSuccess: () => {
+			setRescheduling(null);
+			return refreshPosts();
+		},
+		onError: (e) => {
+			setRescheduling(null);
+			setActionError(actionErrorText(e, errorDefaults));
+			return refreshPosts();
 		},
 	});
-
-	const handleDelete = (id: number | string) => {
-		if (!window.confirm("刪除這則動態？")) return;
-		deleteMutation.mutate(id);
-	};
-
-	const publishMutation = useMutation({
-		mutationFn: ({
-			id,
-			target,
-			etag,
-		}: {
-			id: number | string;
-			target: PostPublishTarget;
-			etag?: string;
-		}) =>
-			scope.repos.posts.setSellerPostPublishStatus(id, target, undefined, etag),
-		onMutate: () => setPublishError(null),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: postsKey }),
-		onError: (e) => setPublishError(actionErrorText(e, errorDefaults)),
-	});
+	const busyOn = (post: PostListItem, kind: PostCommand["kind"]) =>
+		commandMutation.isPending &&
+		commandMutation.variables?.post.id === post.id &&
+		commandMutation.variables.kind === kind;
 
 	const handleTogglePublish = (
-		id: number | string,
+		post: PostListItem,
 		target: PostPublishTarget,
-		scheduledPublishAt?: string,
-		etag?: string,
 	) => {
-		if (!window.confirm(postPublishConfirmText(target, !!scheduledPublishAt)))
-			return;
-		publishMutation.mutate({ id, target, etag });
+		const text =
+			target === PostPublishStatus.PUBLISHED
+				? t("confirmPublish")
+				: t("confirmUnpublish");
+		if (!window.confirm(text)) return;
+		commandMutation.mutate({ kind: "publish", post, target });
 	};
+
+	const handleDelete = (post: PostListItem) => {
+		if (!window.confirm(t("confirmDelete"))) return;
+		commandMutation.mutate({ kind: "delete", post });
+	};
+
+	const rowActions = (post: PostListItem) => {
+		const scheduled = Boolean(postScheduleOf(post));
+		return (
+			<>
+				{canPublish && scheduled ? (
+					<>
+						<Button
+							type="button"
+							variant="bordered"
+							size="sm"
+							disabled={writeLocked || commandMutation.isPending}
+							onClick={() => setRescheduling(post)}
+						>
+							{t("reschedule")}
+						</Button>
+						<Button
+							type="button"
+							variant="bordered"
+							size="sm"
+							disabled={commandMutation.isPending}
+							isLoading={busyOn(post, "cancelSchedule")}
+							loadingLabel={t("cancellingSchedule")}
+							onClick={() =>
+								commandMutation.mutate({ kind: "cancelSchedule", post })
+							}
+						>
+							{t("cancelSchedule")}
+						</Button>
+					</>
+				) : null}
+				{canPublish && !scheduled ? (
+					<PostPublishControl
+						publishStatus={post.publishStatus}
+						hidden={isPostHidden(post)}
+						suspended={writeLocked}
+						hasImage={Boolean(post.imageKeys[0])}
+						busy={busyOn(post, "publish")}
+						onToggle={(target) => handleTogglePublish(post, target)}
+					/>
+				) : null}
+				{canWrite ? (
+					<Button
+						variant="bordered"
+						size="sm"
+						href={`${postsHref}/${post.id}/edit`}
+						disabled={writeLocked}
+					>
+						{t("edit")}
+					</Button>
+				) : null}
+				{canDelete ? (
+					<Button
+						type="button"
+						variant="bordered"
+						color="danger"
+						size="sm"
+						disabled={commandMutation.isPending}
+						onClick={() => handleDelete(post)}
+					>
+						{t("delete")}
+					</Button>
+				) : null}
+			</>
+		);
+	};
+
+	const statusBadge = (post: PostListItem, className: string) => {
+		if (isPostHidden(post)) {
+			return (
+				<div className={className}>
+					<PostHiddenBadge />
+					{post.hiddenReason ? (
+						<span className="truncate text-xs text-danger-700/80 dark:text-[#e6b8a6]/80">
+							{post.hiddenReason}
+						</span>
+					) : null}
+				</div>
+			);
+		}
+		const edited = formatTaipeiDate(post.updatedAt);
+		return (
+			<div className={className}>
+				<PostPublishStatusBadge
+					publishStatus={post.publishStatus}
+					scheduledPublishAt={post.scheduledPublishAt}
+					showPublished
+					className="flex items-center gap-2"
+				/>
+				{postScheduleOf(post) ? null : (
+					<span className="text-xs text-foreground/60">
+						{post.publishStatus === PostPublishStatus.PUBLISHED
+							? formatTaipeiDate(post.createdAt)
+							: edited
+								? post.publishStatus === PostPublishStatus.DRAFT
+									? t("whenEdited", { date: edited })
+									: t("whenUpdated", { date: edited })
+								: null}
+					</span>
+				)}
+			</div>
+		);
+	};
+
+	const stats = (post: PostListItem) =>
+		[
+			{ icon: "heart", label: t("likes"), value: post.likeCount },
+			{ icon: "chat", label: t("commentsStat"), value: post.commentCount },
+			{ icon: "share", label: t("shares"), value: post.shareCount },
+			{ icon: "show", label: t("views"), value: post.viewCount },
+		] as const;
+
+	const engagement = (post: PostListItem) =>
+		formatCount(
+			Number(post.likeCount || 0) +
+				Number(post.commentCount || 0) +
+				Number(post.shareCount || 0),
+		);
+
 	const activePost =
 		activePostId === null
 			? (deepLinkPost ?? null)
@@ -285,20 +420,32 @@ export default function SellerPostsClient() {
 				deepLinkPost ??
 				null);
 
+	const composeButton = canWrite ? (
+		<Button href={composeHref} disabled={writeLocked}>
+			{t("first")}
+		</Button>
+	) : null;
+	const emptyState =
+		filter === "all" ? (
+			<>
+				<SellerEmptyState variant="posts" seamless />
+				{composeButton}
+			</>
+		) : (
+			<p>{t("emptyFiltered")}</p>
+		);
+
 	return (
 		<SellerPageShell
 			className="seller-posts"
-			title="動態管理"
-			subtitle={
-				delegated
-					? `共 ${items.length} 則動態`
-					: `已發布 ${items.length} 則動態`
-			}
+			title={t("title")}
 			actions={
-				<Button href={composeHref} disabled={writeLocked}>
-					<PlusIcon />
-					<span>發布動態</span>
-				</Button>
+				canWrite ? (
+					<Button href={composeHref} disabled={writeLocked}>
+						<PlusIcon />
+						<span>{t("compose")}</span>
+					</Button>
+				) : null
 			}
 		>
 			{writeLocked && (
@@ -312,16 +459,29 @@ export default function SellerPostsClient() {
 				</p>
 			)}
 
+			<fieldset
+				className="seller-posts__filters"
+				aria-label={t("filtersLabel")}
+			>
+				{FILTERS.map((tab) => (
+					<Button
+						key={tab.key}
+						type="button"
+						size="sm"
+						variant={filter === tab.key ? "solid" : "bordered"}
+						aria-pressed={filter === tab.key}
+						onClick={() => setFilter(tab.key)}
+					>
+						{counts ? `${t(tab.label)} ${counts[tab.key]}` : t(tab.label)}
+					</Button>
+				))}
+			</fieldset>
+
 			<div className="seller-card seller-posts__card seller-mobile-disclosure-desktop">
 				{loading && items.length === 0 ? (
-					<SellerPostsSkeleton count={4} delegated={delegated} />
+					<SellerPostsSkeleton count={4} />
 				) : items.length === 0 ? (
-					<div className="seller-posts__empty">
-						<SellerEmptyState variant="posts" seamless />
-						<Button href={composeHref} disabled={writeLocked}>
-							發布第一篇
-						</Button>
-					</div>
+					<div className="seller-posts__empty">{emptyState}</div>
 				) : (
 					<ul className="seller-posts__list">
 						{items.map((p) => (
@@ -330,7 +490,9 @@ export default function SellerPostsClient() {
 									type="button"
 									className="contents cursor-pointer border-0 bg-transparent p-0 text-left font-inherit text-inherit"
 									onClick={() => setActivePostId(p.id)}
-									aria-label={`查看動態：${p.content?.slice(0, 30) || "未命名動態"}`}
+									aria-label={t("viewLabel", {
+										excerpt: p.content?.slice(0, 30) || t("unnamed"),
+									})}
 								>
 									<div className="seller-posts__cover">
 										{showDesktopMedia && p.imageKeys[0] ? (
@@ -343,7 +505,7 @@ export default function SellerPostsClient() {
 												sizes="132px"
 												loading="eager"
 												className="size-full object-contain"
-												fallbackLabel="動態圖片無法顯示"
+												fallbackLabel={t("imageFallback")}
 											/>
 										) : (
 											<span className="seller-posts__cover-placeholder">
@@ -352,93 +514,23 @@ export default function SellerPostsClient() {
 										)}
 									</div>
 									<div className="seller-posts__main">
-										{isPostHidden(p) && (
-											<div className="mb-1.5 flex items-center gap-2">
-												<PostHiddenBadge />
-												{p.hiddenReason ? (
-													<span className="truncate text-xs text-danger-700/80 dark:text-[#e6b8a6]/80">
-														{p.hiddenReason}
-													</span>
-												) : null}
-											</div>
-										)}
-
-										{!isPostHidden(p) && (
-											<PostPublishStatusBadge
-												publishStatus={p.publishStatus}
-												scheduledPublishAt={p.scheduledPublishAt}
-												className="mb-1.5 flex items-center gap-2"
-											/>
-										)}
+										{statusBadge(p, "mb-1.5 flex items-center gap-2")}
 										<p className="seller-posts__excerpt whitespace-pre-wrap">
-											{p.content?.slice(0, 120) || "(無文字)"}
+											{p.content?.slice(0, 120) || t("noText")}
 										</p>
-
-										{!delegated && (
-											<div className="seller-posts__stats">
+										<div className="seller-posts__stats">
+											{stats(p).map((stat) => (
 												<PostStat
-													icon={<AppIcon name="heart" size={18} />}
-													label="按讚"
-													value={p.likeCount}
+													key={stat.icon}
+													icon={<AppIcon name={stat.icon} size={18} />}
+													label={stat.label}
+													value={stat.value}
 												/>
-												<PostStat
-													icon={<AppIcon name="chat" size={18} />}
-													label="留言"
-													value={p.commentCount}
-												/>
-												<PostStat
-													icon={<AppIcon name="share" size={18} />}
-													label="分享"
-													value={p.shareCount}
-												/>
-												<PostStat
-													icon={<AppIcon name="show" size={18} />}
-													label="瀏覽"
-													value={p.viewCount}
-												/>
-											</div>
-										)}
+											))}
+										</div>
 									</div>
 								</button>
-
-								{!delegated && (
-									<div className="seller-posts__actions">
-										<PostPublishControl
-											publishStatus={p.publishStatus}
-											hidden={isPostHidden(p)}
-											suspended={writeLocked}
-											hasImage={Boolean(p.imageKeys[0])}
-											busy={
-												publishMutation.isPending &&
-												publishMutation.variables?.id === p.id
-											}
-											onToggle={(target) =>
-												handleTogglePublish(
-													p.id,
-													target,
-													p.scheduledPublishAt,
-													p.etag,
-												)
-											}
-										/>
-										<Button
-											variant="bordered"
-											size="sm"
-											href={`/seller-center/posts/${p.id}/edit`}
-											disabled={writeLocked}
-										>
-											編輯
-										</Button>
-										<Button
-											variant="bordered"
-											color="danger"
-											size="sm"
-											onClick={() => void handleDelete(p.id)}
-										>
-											刪除
-										</Button>
-									</div>
-								)}
+								<div className="seller-posts__actions">{rowActions(p)}</div>
 							</li>
 						))}
 					</ul>
@@ -449,27 +541,32 @@ export default function SellerPostsClient() {
 				<SellerMobileDisclosureSkeleton count={4} />
 			) : items.length === 0 ? (
 				<div className="seller-mobile-disclosure-list">
-					<div className="seller-card seller-posts__empty">
-						<SellerEmptyState variant="posts" seamless />
-						<Button href={composeHref} disabled={writeLocked}>
-							發布第一篇
-						</Button>
-					</div>
+					<div className="seller-card seller-posts__empty">{emptyState}</div>
 				</div>
 			) : (
 				<SellerMobileDisclosureList
 					items={items}
 					getKey={postKey}
-					ariaLabel="動態清單"
-					resetKey={String(sellerId ?? "")}
+					ariaLabel={t("listLabel")}
+					resetKey={`${sellerId ?? ""}:${filter}`}
 					getSummary={(post) => ({
-						label: `動態：${postFirstLine(post).slice(0, 30)}`,
+						label: t("summaryLabel", {
+							excerpt: (postFirstLine(post) || t("noText")).slice(0, 30),
+						}),
 						leading: (
 							<MobilePostThumbnail post={post} enabled={showMobileMedia} />
 						),
-						title: postFirstLine(post),
-						meta: postInteractionMeta(post, delegated),
-						status: <MobilePostStatus post={post} />,
+						title: postFirstLine(post) || t("noText"),
+						meta: t("interactions", { count: engagement(post) }),
+						status: isPostHidden(post) ? (
+							<PostHiddenBadge />
+						) : (
+							<PostPublishStatusBadge
+								publishStatus={post.publishStatus}
+								scheduledPublishAt={post.scheduledPublishAt}
+								showPublished
+							/>
+						),
 					})}
 					deferDetailsUntilExpanded
 					renderDetails={(post) => (
@@ -485,57 +582,33 @@ export default function SellerPostsClient() {
 											sizes="(max-width: 767px) 100vw, 0px"
 											loading="eager"
 											className="size-full object-contain"
-											fallbackLabel="動態圖片無法顯示"
+											fallbackLabel={t("imageFallback")}
 										/>
 									</div>
 								) : null}
 
-								{isPostHidden(post) ? (
-									<div className="flex min-w-0 items-center gap-2">
-										<PostHiddenBadge />
-										{post.hiddenReason ? (
-											<span className="truncate text-xs text-danger-700/80 dark:text-[#e6b8a6]/80">
-												{post.hiddenReason}
-											</span>
-										) : null}
-									</div>
-								) : (
-									<PostPublishStatusBadge
-										publishStatus={post.publishStatus}
-										scheduledPublishAt={post.scheduledPublishAt}
-										className="flex items-center gap-2"
-									/>
-								)}
+								{statusBadge(post, "flex min-w-0 items-center gap-2")}
 
 								<p className="m-0 whitespace-pre-wrap text-sm font-semibold leading-6 text-foreground">
-									{post.content?.slice(0, 240) || "(無文字)"}
+									{post.content?.slice(0, 240) || t("noText")}
 								</p>
 
 								<div className="seller-mobile-disclosure__detail-row">
-									<span>建立日期</span>
+									<span>{t("createdDate")}</span>
 									<time>{formatTaipeiDate(post.createdAt) || "—"}</time>
 								</div>
 
-								{!delegated ? (
-									<div className="seller-mobile-disclosure__facts">
-										<span className="seller-mobile-disclosure__fact inline-flex items-center gap-1.5">
-											<AppIcon name="heart" size={16} />
-											按讚 {formatCount(post.likeCount)}
+								<div className="seller-mobile-disclosure__facts">
+									{stats(post).map((stat) => (
+										<span
+											key={stat.icon}
+											className="seller-mobile-disclosure__fact inline-flex items-center gap-1.5"
+										>
+											<AppIcon name={stat.icon} size={16} />
+											{stat.label} {formatCount(stat.value)}
 										</span>
-										<span className="seller-mobile-disclosure__fact inline-flex items-center gap-1.5">
-											<AppIcon name="chat" size={16} />
-											留言 {formatCount(post.commentCount)}
-										</span>
-										<span className="seller-mobile-disclosure__fact inline-flex items-center gap-1.5">
-											<AppIcon name="share" size={16} />
-											分享 {formatCount(post.shareCount)}
-										</span>
-										<span className="seller-mobile-disclosure__fact inline-flex items-center gap-1.5">
-											<AppIcon name="show" size={16} />
-											瀏覽 {formatCount(post.viewCount)}
-										</span>
-									</div>
-								) : null}
+									))}
+								</div>
 							</div>
 
 							<div className="seller-mobile-disclosure__actions">
@@ -545,55 +618,47 @@ export default function SellerPostsClient() {
 									size="sm"
 									onClick={() => setActivePostId(post.id)}
 								>
-									查看完整動態
+									{t("view")}
 								</Button>
-								{!delegated ? (
-									<>
-										<PostPublishControl
-											publishStatus={post.publishStatus}
-											hidden={isPostHidden(post)}
-											suspended={writeLocked}
-											hasImage={Boolean(post.imageKeys[0])}
-											busy={
-												publishMutation.isPending &&
-												publishMutation.variables?.id === post.id
-											}
-											onToggle={(target) =>
-												handleTogglePublish(
-													post.id,
-													target,
-													post.scheduledPublishAt,
-													post.etag,
-												)
-											}
-										/>
-										<Button
-											variant="bordered"
-											size="sm"
-											href={`/seller-center/posts/${post.id}/edit`}
-											disabled={writeLocked}
-										>
-											編輯
-										</Button>
-										<Button
-											variant="bordered"
-											color="danger"
-											size="sm"
-											onClick={() => void handleDelete(post.id)}
-										>
-											刪除
-										</Button>
-									</>
-								) : null}
+								{rowActions(post)}
 							</div>
 						</>
 					)}
 				/>
 			)}
+			{query.hasNextPage ? (
+				<div className="seller-orders__more">
+					<Button
+						variant="bordered"
+						color="default"
+						size="sm"
+						onClick={() => void query.fetchNextPage()}
+						disabled={query.isFetchingNextPage}
+						isLoading={query.isFetchingNextPage}
+						loadingLabel={t("loadingMore")}
+					>
+						{t("loadMore")}
+					</Button>
+				</div>
+			) : null}
+			{rescheduling?.scheduledPublishAt ? (
+				<RescheduleDialog
+					current={rescheduling.scheduledPublishAt}
+					busy={commandMutation.isPending}
+					onClose={() => setRescheduling(null)}
+					onSubmit={(publishTime) =>
+						commandMutation.mutate({
+							kind: "reschedule",
+							post: rescheduling,
+							publishTime,
+						})
+					}
+				/>
+			) : null}
 			<SellerPostDetailModal
 				open={activePost !== null}
 				post={activePost}
-				delegated={delegated}
+				allowBlockAuthor={scope.hasCapability("comments.block")}
 				storePublic={
 					capabilityStatus(seller, SellerCapability.PUBLIC_LISTING)?.active
 				}

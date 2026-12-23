@@ -73,7 +73,6 @@ async function prepareSellerPosts(
 		(route) =>
 			fulfillConnect(route, {
 				postCounts: [{ status: "POST_STATUS_PUBLISHED", count: "1" }],
-				scheduledPostCount: "0",
 			}),
 	);
 
@@ -110,7 +109,7 @@ async function prepareSellerPosts(
 		page.locator('[data-auth-status]:not([data-auth-status="unknown"])'),
 	).toBeAttached();
 	await expect(
-		page.getByRole("heading", { name: "動態管理", exact: true }),
+		page.getByRole("heading", { name: "貼文", exact: true }),
 	).toBeVisible();
 }
 

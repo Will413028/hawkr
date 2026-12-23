@@ -15,10 +15,6 @@ export const SCAN_ROOTS = [
 ] as const;
 
 export const DELEGATED_SHARED_FILES: ReadonlySet<string> = new Set([
-	"features/delegated-operations/confirm-content.ts",
-	"features/delegated-operations/state/DelegatedSessionContext.tsx",
-	"features/delegated-operations/state/end-pending-latch.ts",
-	"features/delegated-operations/state/session-client.ts",
 	"features/delegated-operations/state/session.ts",
 ]);
 

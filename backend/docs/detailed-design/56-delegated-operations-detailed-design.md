@@ -1,6 +1,6 @@
 # ADM 代行營運（Delegated Operations）詳細設計書
 
-> 單體 `delegation` 模組的行為（工作階段、授權、操作稽核、代行請求的身分驗證）以 [`docs/modules/delegation.md`](../modules/delegation.md) 為準。gateway 的代行路由、`account.DelegationService`、handoff 與代行 credential 已刪除：代行請求是管理員的 `Authorization: Bearer` 加 `X-Delegation-Session`，website 直接打單體的 Connect。本文描述上述已刪除部分的段落不是現行行為；本文在各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
+> 單體 `delegation` 模組的行為（工作階段、授權、操作稽核、代行請求的身分驗證）以 [`docs/modules/delegation.md`](../modules/delegation.md) 為準。gateway 的代行路由、`account.DelegationService`、handoff 與代行 credential 已刪除：代行請求是管理員的 `Authorization: Bearer` 加 `X-Delegation-Session`，website 直接打單體的 Connect（經 `/adm/api/connect/*`；貼文與圖片上傳的專用 BFF 路由 `adm/api/posts/**`、`adm/api/media/**` 也已刪除，用店主的方法）。本文描述上述已刪除部分的段落不是現行行為；本文在各領域服務的代行讀寫併入單體或各自的模組規格時刪除。
 
 ## 0. 文件元資訊 (Metadata)
 

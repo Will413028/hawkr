@@ -5,14 +5,22 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api/client";
 import type { MyPostDetail } from "@/lib/api/openapi-types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 const fetchSellerPostDetail = vi.fn();
 const composeProps = vi.fn((_props: unknown) => null);
 
-vi.mock("@/lib/seller/repo", () => ({
-	sellerPostRepo: {
-		fetchSellerPostDetail: (id: string) => fetchSellerPostDetail(id),
+const scope = {
+	workspaceBase: null,
+	repos: {
+		posts: {
+			fetchSellerPostDetail: (id: string) => fetchSellerPostDetail(id),
+		},
 	},
+};
+
+vi.mock("@/lib/seller-data/scope", () => ({
+	useSellerDataScope: () => scope,
 }));
 vi.mock("./PostComposeClient", () => ({
 	default: (props: unknown) => {
@@ -31,6 +39,16 @@ vi.mock("@/components/shared/SellerPageShell", () => ({
 }));
 
 import PostEditClient from "./PostEditClient";
+
+function mount(id: string) {
+	return render(
+		React.createElement(
+			IntlTestWrapper,
+			null,
+			React.createElement(PostEditClient, { id }),
+		),
+	);
+}
 
 function detail(overrides: Partial<MyPostDetail> = {}): MyPostDetail {
 	return {
@@ -64,7 +82,7 @@ afterEach(() => {
 describe("PostEditClient", () => {
 	it("hydrates the editor from the owner read, also for a platform-hidden post", async () => {
 		fetchSellerPostDetail.mockResolvedValue(detail());
-		render(React.createElement(PostEditClient, { id: "77" }));
+		mount("77");
 
 		expect(await screen.findByTestId("compose")).toBeTruthy();
 		expect(fetchSellerPostDetail).toHaveBeenCalledWith("77");
@@ -73,6 +91,8 @@ describe("PostEditClient", () => {
 				id: "77",
 				content: "被平台下架的內容",
 				imageKey: "img-key",
+				publishStatus: "4402",
+				scheduledPublishAt: undefined,
 				productId: undefined,
 			},
 		});
@@ -80,11 +100,11 @@ describe("PostEditClient", () => {
 
 	it("is refresh-safe: a fresh mount reads the post by the URL id alone", async () => {
 		fetchSellerPostDetail.mockResolvedValue(detail({ publishStatus: "4401" }));
-		const first = render(React.createElement(PostEditClient, { id: "77" }));
+		const first = mount("77");
 		await screen.findByTestId("compose");
 		first.unmount();
 
-		render(React.createElement(PostEditClient, { id: "77" }));
+		mount("77");
 		await screen.findByTestId("compose");
 		expect(fetchSellerPostDetail).toHaveBeenCalledTimes(2);
 	});
@@ -93,7 +113,7 @@ describe("PostEditClient", () => {
 		fetchSellerPostDetail.mockRejectedValue(
 			new ApiClientError("not found", 200, 404),
 		);
-		render(React.createElement(PostEditClient, { id: "99" }));
+		mount("99");
 
 		await waitFor(() =>
 			expect(screen.getAllByText("找不到這則動態").length).toBeGreaterThan(0),
@@ -101,11 +121,28 @@ describe("PostEditClient", () => {
 		expect(screen.queryByTestId("compose")).toBeNull();
 	});
 
+	it("hands the schedule to the editor so saving keeps the image rule", async () => {
+		fetchSellerPostDetail.mockResolvedValue(
+			detail({
+				publishStatus: "4401",
+				scheduledPublishAt: "2026-12-30T12:00:00.000Z",
+			}),
+		);
+		mount("77");
+		await screen.findByTestId("compose");
+		expect(composeProps).toHaveBeenCalledWith({
+			edit: expect.objectContaining({
+				publishStatus: "4401",
+				scheduledPublishAt: "2026-12-30T12:00:00.000Z",
+			}),
+		});
+	});
+
 	it("shows a load failure for anything else", async () => {
 		fetchSellerPostDetail.mockRejectedValue(
 			new ApiClientError("HTTP 503", 503, 503),
 		);
-		render(React.createElement(PostEditClient, { id: "77" }));
+		mount("77");
 
 		expect(await screen.findByText("載入動態失敗")).toBeTruthy();
 	});

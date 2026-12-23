@@ -119,7 +119,6 @@ function sellerScope(
 		ownerStoreId: null,
 		workspaceBase: null,
 		ownerStoreName: null,
-		delegatedCommands: null,
 		hasCapability: (c: string) => capabilities.includes(c),
 	} as unknown as SellerDataScope;
 }
@@ -605,14 +604,12 @@ describe("product editor AI image enhance", () => {
 		const scope = createDelegatedScope({
 			storeId: "4",
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
-			bundle: {
-				repos: {
-					media: { uploadImageFile: mocks.upload },
-					storefront: {
-						fetchMyStore: async () => ({ store: { currencyCode: "TWD" } }),
-					},
+			repos: {
+				media: { uploadImageFile: mocks.upload },
+				storefront: {
+					fetchMyStore: async () => ({ store: { currencyCode: "TWD" } }),
 				},
-			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
+			} as unknown as Parameters<typeof createDelegatedScope>[0]["repos"],
 			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 			summary: null,
 			capabilities: ["products.write", "products.publish", "media.upload"],
@@ -655,9 +652,9 @@ describe("product editor in the delegated scope", () => {
 		const scope = createDelegatedScope({
 			storeId: "4",
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
-			bundle: {
-				repos: { media: { uploadImageFile: mocks.upload } },
-			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
+			repos: {
+				media: { uploadImageFile: mocks.upload },
+			} as unknown as Parameters<typeof createDelegatedScope>[0]["repos"],
 			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 			summary: null,
 			capabilities: ["products.write"],
@@ -691,14 +688,11 @@ describe("product editor in the delegated scope", () => {
 				);
 			}),
 		);
-		const bundle = createDelegatedRepos("4");
+		const repos = createDelegatedRepos();
 		const scope = createDelegatedScope({
 			storeId: "4",
 			sessionId: "0196a2b0-0000-7000-8000-000000000001",
-			bundle: {
-				...bundle,
-				repos: { ...bundle.repos, media: { uploadImageFile: mocks.upload } },
-			} as unknown as Parameters<typeof createDelegatedScope>[0]["bundle"],
+			repos: { ...repos, media: { uploadImageFile: mocks.upload } },
 			identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 			summary: null,
 			capabilities: ["products.write", "storefront.read"],

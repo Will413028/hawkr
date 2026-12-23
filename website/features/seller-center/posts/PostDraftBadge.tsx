@@ -1,30 +1,73 @@
-import {
-	POST_PUBLISH_STATUS_LABEL,
-	PostPublishStatus,
-} from "@/lib/codemeta/enums";
-import { formatTaipeiDateTime } from "@/lib/date/taipei";
+"use client";
 
-export function PostDraftBadge() {
+import { useTranslations } from "next-intl";
+import { PostPublishStatus } from "@/lib/codemeta/enums";
+import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
+
+const PILL =
+	"inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6875rem] font-bold";
+
+function Pill({
+	tone,
+	dot,
+	label,
+}: {
+	tone: string;
+	dot: string;
+	label: string;
+}) {
 	return (
-		<span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-content2 px-2 py-0.5 text-[0.6875rem] font-bold text-foreground/70">
+		<span className={`${PILL} ${tone}`}>
 			<span
-				className="inline-block h-1.5 w-1.5 rounded-full bg-foreground/45"
+				className={`inline-block h-1.5 w-1.5 rounded-full ${dot}`}
 				aria-hidden="true"
 			/>
-			{POST_PUBLISH_STATUS_LABEL[PostPublishStatus.DRAFT]}
+			{label}
 		</span>
 	);
 }
 
-export function PostUnpublishedBadge() {
+export function PostDraftBadge() {
+	const t = useTranslations("seller.posts");
 	return (
-		<span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warning-50 px-2 py-0.5 text-[0.6875rem] font-bold text-warning-700 dark:bg-[#a9842c]/26 dark:text-[#d6c27e]">
-			<span
-				className="inline-block h-1.5 w-1.5 rounded-full bg-warning-700 dark:bg-[#c7ae62]"
-				aria-hidden="true"
-			/>
-			{POST_PUBLISH_STATUS_LABEL[PostPublishStatus.UNPUBLISHED]}
-		</span>
+		<Pill
+			tone="bg-content2 text-foreground/70"
+			dot="bg-foreground/45"
+			label={t("badgeDraft")}
+		/>
+	);
+}
+
+export function PostUnpublishedBadge() {
+	const t = useTranslations("seller.posts");
+	return (
+		<Pill
+			tone="bg-warning-50 text-warning-700 dark:bg-[#a9842c]/26 dark:text-[#d6c27e]"
+			dot="bg-warning-700 dark:bg-[#c7ae62]"
+			label={t("badgeUnpublished")}
+		/>
+	);
+}
+
+export function PostScheduledBadge() {
+	const t = useTranslations("seller.posts");
+	return (
+		<Pill
+			tone="bg-hkui-primary/12 text-hkui-primary"
+			dot="bg-hkui-primary"
+			label={t("badgeScheduled")}
+		/>
+	);
+}
+
+export function PostPublishedBadge() {
+	const t = useTranslations("seller.posts");
+	return (
+		<Pill
+			tone="bg-hkui-primary/12 text-hkui-primary"
+			dot="bg-hkui-primary"
+			label={t("badgePublished")}
+		/>
 	);
 }
 
@@ -36,30 +79,42 @@ export function isPostUnpublished(p: { publishStatus?: string }): boolean {
 	return p.publishStatus === PostPublishStatus.UNPUBLISHED;
 }
 
+export function postScheduleOf(p: {
+	publishStatus?: string;
+	scheduledPublishAt?: string;
+}): string | undefined {
+	return p.publishStatus === PostPublishStatus.PUBLISHED
+		? undefined
+		: p.scheduledPublishAt;
+}
+
 export function PostPublishStatusBadge({
 	publishStatus,
 	scheduledPublishAt,
+	showPublished = false,
 	className,
 }: {
 	publishStatus?: string;
 
 	scheduledPublishAt?: string;
+	showPublished?: boolean;
 	className?: string;
 }) {
-	const scheduledText = scheduledPublishAt
-		? formatTaipeiDateTime(scheduledPublishAt)
-		: "";
-	const pill = isPostDraft({ publishStatus }) ? (
+	const t = useTranslations("seller.posts");
+	const scheduled = postScheduleOf({ publishStatus, scheduledPublishAt });
+	const pill = scheduled ? (
 		<>
-			<PostDraftBadge />
-			{scheduledText ? (
-				<span className="text-xs text-foreground/60">
-					排程於 {scheduledText} 發布
-				</span>
-			) : null}
+			<PostScheduledBadge />
+			<span className="text-xs text-foreground/60">
+				{t("whenScheduled", { time: formatTaipeiMonthDayTime(scheduled) })}
+			</span>
 		</>
+	) : isPostDraft({ publishStatus }) ? (
+		<PostDraftBadge />
 	) : isPostUnpublished({ publishStatus }) ? (
 		<PostUnpublishedBadge />
+	) : showPublished && publishStatus === PostPublishStatus.PUBLISHED ? (
+		<PostPublishedBadge />
 	) : null;
 	if (!pill) return null;
 	return <div className={className}>{pill}</div>;

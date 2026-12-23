@@ -281,7 +281,7 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 			},
 			Next: &social.CommentCursor{CreatedAt: at, ID: parent},
 		},
-		summary: social.StoreSummary{Posts: map[social.PostStatus]int64{social.StatusDraft: 3, social.StatusPublished: 12}, Scheduled: 2},
+		summary: social.StoreSummary{Posts: map[social.PostStatus]int64{social.StatusDraft: 3, social.StatusPublished: 12}, Scheduled: map[social.PostStatus]int64{social.StatusDraft: 2}},
 	}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	ctx := t.Context()
@@ -318,9 +318,9 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[pb.PostStatus]int64{pb.PostStatus_POST_STATUS_DRAFT: 3, pb.PostStatus_POST_STATUS_PUBLISHED: 12, pb.PostStatus_POST_STATUS_UNPUBLISHED: 0}
-	got := map[pb.PostStatus]int64{}
+	got, scheduled := map[pb.PostStatus]int64{}, map[pb.PostStatus]int64{}
 	for _, c := range sum.Msg.GetPostCounts() {
-		got[c.GetStatus()] = c.GetCount()
+		got[c.GetStatus()], scheduled[c.GetStatus()] = c.GetCount(), c.GetScheduledCount()
 	}
 	if len(got) != len(want) || len(sum.Msg.GetPostCounts()) != len(want) {
 		t.Fatalf("post_counts = %v", sum.Msg.GetPostCounts())
@@ -330,8 +330,8 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 			t.Errorf("%v = %d，預期 %d", k, got[k], v)
 		}
 	}
-	if sum.Msg.GetScheduledPostCount() != 2 {
-		t.Errorf("scheduled_post_count = %d", sum.Msg.GetScheduledPostCount())
+	if scheduled[pb.PostStatus_POST_STATUS_DRAFT] != 2 || scheduled[pb.PostStatus_POST_STATUS_PUBLISHED] != 0 || scheduled[pb.PostStatus_POST_STATUS_UNPUBLISHED] != 0 {
+		t.Errorf("scheduled_count = %v", scheduled)
 	}
 	if len(social.PostStatusValues()) != len(want) {
 		t.Errorf("PostStatus 值域多了成員，post_counts 要跟著加：%v", social.PostStatusValues())

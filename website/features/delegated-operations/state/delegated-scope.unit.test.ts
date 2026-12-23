@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProductRepo } from "@/lib/products/repo";
+import { createDelegatedRepos } from "@/lib/seller-data/delegated-repos";
 import {
-	createDelegatedRepos,
-	type DelegatedRepoBundle,
-} from "@/lib/seller-data/delegated-repos";
-import { OWNER_ONLY_CAPABILITIES } from "@/lib/seller-data/scope";
+	OWNER_ONLY_CAPABILITIES,
+	type SellerDataRepos,
+} from "@/lib/seller-data/scope";
 import { createDelegatedScope } from "./delegated-scope";
 
 afterEach(() => {
@@ -15,7 +15,7 @@ function scope() {
 	return createDelegatedScope({
 		storeId: "4",
 		sessionId: "0196a2b0-0000-7000-8000-000000000001",
-		bundle: {} as DelegatedRepoBundle,
+		repos: {} as SellerDataRepos,
 		identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 		summary: null,
 		capabilities: ["products.read"],
@@ -77,14 +77,53 @@ describe("delegated scope transport", () => {
 				});
 			}),
 		);
-		const written = await createDelegatedRepos(
-			"4",
-		).repos.storefront.updateMyStore({ etag: "e1", storeName: "新店名" });
+		const written = await createDelegatedRepos().storefront.updateMyStore({
+			etag: "e1",
+			storeName: "新店名",
+		});
 		expect(written.etag).toBe("e2");
 		expect(calls.map((call) => call.url)).toEqual([
 			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore",
 		]);
 		expect(JSON.parse(calls[0]?.body ?? "{}").updateMask).toBe("storeName");
+	});
+
+	it("creates, lists and uploads posts through the same forwarder with the owner's methods", async () => {
+		const calls: { url: string; marker: string | null }[] = [];
+		vi.stubGlobal("window", {
+			location: {
+				pathname: "/adm/0196a2b0-0000-7000-8000-000000000002/posts",
+			},
+		});
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+				const url = String(input instanceof Request ? input.url : input);
+				calls.push({
+					url,
+					marker: new Headers(init?.headers).get("x-requested-with"),
+				});
+				return new Response(
+					url.endsWith("CreatePost") ? '{"post":{"id":"p"}}' : "{}",
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}),
+		);
+		const repos = createDelegatedRepos();
+		await repos.posts.createSellerPost(
+			{ content: "x", release: { kind: "publish" } },
+			"0196a2b0-0000-4000-8000-000000000009",
+		);
+		await repos.posts.fetchSellerPosts("4", { filter: "draft" });
+		await repos.posts.deleteSellerPost("p", "e1");
+		expect(calls.map((call) => call.url)).toEqual([
+			"/adm/api/connect/hawkr.social.v1alpha1.SocialAppService/CreatePost",
+			expect.stringMatching(
+				/^\/adm\/api\/connect\/hawkr\.social\.v1alpha1\.SocialAppService\/ListMyPosts/,
+			),
+			"/adm/api/connect/hawkr.social.v1alpha1.SocialAppService/DeletePost",
+		]);
+		expect(calls[0]?.marker).toBe("XMLHttpRequest");
 	});
 
 	it("names its own session for the public page refresh", () => {
@@ -105,7 +144,7 @@ describe("delegated scope transport", () => {
 			const s = createDelegatedScope({
 				storeId: "4",
 				sessionId: "0196a2b0-0000-7000-8000-000000000001",
-				bundle: {} as DelegatedRepoBundle,
+				repos: {} as SellerDataRepos,
 				identity: { adminId: "a", storeId: "4", issuedAt: "", revision: 1 },
 				summary: null,
 				capabilities: ["products.read", capability],

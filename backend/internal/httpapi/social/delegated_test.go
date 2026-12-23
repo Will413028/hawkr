@@ -190,7 +190,7 @@ func (f *fakePosts) seen(method string, a *delegatedactor.Actor) {
 
 func (f *fakePosts) StoreSocialSummary(_ context.Context, st seller.Store) (social.StoreSummary, error) {
 	f.store = st
-	return social.StoreSummary{Posts: map[social.PostStatus]int64{social.StatusDraft: 2, social.StatusPublished: 5}, Scheduled: 1}, f.err
+	return social.StoreSummary{Posts: map[social.PostStatus]int64{social.StatusDraft: 2, social.StatusPublished: 5}, Scheduled: map[social.PostStatus]int64{social.StatusDraft: 1}}, f.err
 }
 
 func (f *fakePosts) CreatePost(_ context.Context, st seller.Store, in social.CreatePostInput, actor *delegatedactor.Actor) (social.Post, error) {
@@ -916,12 +916,12 @@ func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T)
 	if e.posts.store.StoreID != delegatedStore {
 		t.Fatalf("查的店 %d，預期 session 的 %d", e.posts.store.StoreID, delegatedStore)
 	}
-	got := map[pb.PostStatus]int64{}
+	got, scheduled := map[pb.PostStatus]int64{}, map[pb.PostStatus]int64{}
 	for _, c := range resp.Msg.GetPostCounts() {
-		got[c.GetStatus()] = c.GetCount()
+		got[c.GetStatus()], scheduled[c.GetStatus()] = c.GetCount(), c.GetScheduledCount()
 	}
-	if got[pb.PostStatus_POST_STATUS_DRAFT] != 2 || got[pb.PostStatus_POST_STATUS_PUBLISHED] != 5 || resp.Msg.GetScheduledPostCount() != 1 {
-		t.Fatalf("回應 %v scheduled=%d", got, resp.Msg.GetScheduledPostCount())
+	if got[pb.PostStatus_POST_STATUS_DRAFT] != 2 || got[pb.PostStatus_POST_STATUS_PUBLISHED] != 5 || scheduled[pb.PostStatus_POST_STATUS_DRAFT] != 1 {
+		t.Fatalf("回應 %v scheduled=%v", got, scheduled)
 	}
 	if len(resp.Msg.GetPostCounts()) != len(social.PostStatusValues()) {
 		t.Fatalf("每個狀態一項，得到 %d 項", len(resp.Msg.GetPostCounts()))

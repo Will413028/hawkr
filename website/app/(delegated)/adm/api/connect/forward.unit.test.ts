@@ -51,6 +51,7 @@ function request(
 		sessionId?: string | null;
 		method?: string;
 		host?: string;
+		origin?: string;
 	} = {},
 ): Request {
 	const headers = new Headers(over.headers ?? {});
@@ -58,7 +59,7 @@ function request(
 		headers.set("cf-access-jwt-assertion", IDENTITY);
 	}
 	if (over.xhr !== false) headers.set("x-requested-with", "XMLHttpRequest");
-	headers.set("origin", ORIGIN);
+	headers.set("origin", over.origin ?? ORIGIN);
 	headers.set("content-type", over.contentType ?? "application/json");
 	if (over.sessionId !== null) {
 		headers.set("x-page-session-id", over.sessionId ?? SESSION_ID);
@@ -212,12 +213,27 @@ test("Connect 轉送：缺 CSRF 標記回 403 且不打上游", async () => {
 	}
 });
 
+test.each(["https://evil.example", "http://localhost:3000.evil.example"])(
+	"Connect 轉送：Origin %s 回 403 且不打上游",
+	async (origin) => {
+		const handler = await post();
+		const stub = stubFetch();
+		try {
+			const res = await handler(request({ origin }), ctx());
+			expect(res.status).toBe(403);
+			expect(stub.calls.length).toBe(0);
+		} finally {
+			stub.restore();
+		}
+	},
+);
+
 test("Connect 轉送：只放行白名單 service 與它的方法", async () => {
 	const handler = await post();
 	const stub = stubFetch();
 	try {
 		for (const [service, method] of [
-			["hawkr.social.v1alpha1.SocialAppService", "ListMyPosts"],
+			["hawkr.social.v1alpha1.SocialAppService", "ListStoreComments"],
 			[SERVICE, "NoSuchMethod"],
 			["hawkr.admin.seller.v1alpha1.AdminSellerGovernanceService", "X"],
 		]) {
@@ -229,6 +245,50 @@ test("Connect 轉送：只放行白名單 service 與它的方法", async () => 
 		stub.restore();
 	}
 });
+
+test.each([
+	[
+		"hawkr.social.v1alpha1.SocialAppService",
+		[
+			"CancelPostSchedule",
+			"CreatePost",
+			"DeletePost",
+			"GetMyPost",
+			"GetStoreSocialSummary",
+			"ListMyPosts",
+			"PublishPost",
+			"SchedulePost",
+			"UnpublishPost",
+			"UpdatePost",
+		],
+		["ListStoreComments", "CreateComment", "ListMySanctions"],
+	],
+	[
+		"hawkr.media.v1alpha1.MediaAppService",
+		["BeginUpload", "CompleteUpload", "GetUpload"],
+		["BeginSecureUpload", "NoSuchMethod"],
+	],
+])(
+	"Connect 轉送：%s 只放行店主貼文與圖片上傳用的方法",
+	async (service, allowed, denied) => {
+		const handler = await post();
+		const stub = stubFetch();
+		try {
+			for (const method of denied) {
+				const res = await handler(request(), ctx(service, method));
+				expect(res.status).toBe(404);
+			}
+			expect(stub.calls.length).toBe(0);
+			for (const method of allowed) {
+				const res = await handler(request(), ctx(service, method));
+				expect(res.status).toBe(200);
+			}
+			expect(stub.calls.length).toBe(allowed.length);
+		} finally {
+			stub.restore();
+		}
+	},
+);
 
 test("Connect 轉送：SellerAppService 只放行 GetMyStore 與 UpdateMyStore", async () => {
 	const handler = await post();
@@ -264,12 +324,16 @@ test("Connect 轉送：拒絕非 JSON／proto 的內容型別", async () => {
 	}
 });
 
-test("Connect 轉送：瀏覽器自帶的保留標頭被拒", async () => {
+test.each([
+	"X-Delegation-Session",
+	"X-HK-Operation-Session",
+	"X-HK-Origin-Auth",
+])("Connect 轉送：瀏覽器自帶的保留標頭 %s 被拒", async (header) => {
 	const handler = await post();
 	const stub = stubFetch();
 	try {
 		const res = await handler(
-			request({ headers: { "X-Delegation-Session": "1" } }),
+			request({ headers: { [header]: "spoofed" } }),
 			ctx(),
 		);
 		expect(res.status).toBeGreaterThanOrEqual(400);

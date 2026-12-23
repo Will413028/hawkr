@@ -8,7 +8,11 @@ VALUES (
 RETURNING *;
 
 -- name: CountStorePostsByStatus :many
-SELECT status, count(*)::bigint AS posts FROM social.posts WHERE store_id = sqlc.arg(store_id) AND deleted_at IS NULL GROUP BY status;
+SELECT p.status, count(*)::bigint AS posts, count(ps.post_id)::bigint AS scheduled
+FROM social.posts p
+LEFT JOIN social.post_schedules ps ON ps.post_id = p.id AND ps.state = 'PENDING'
+WHERE p.store_id = sqlc.arg(store_id) AND p.deleted_at IS NULL
+GROUP BY p.status;
 
 -- name: LockPost :one
 SELECT * FROM social.posts WHERE id = sqlc.arg(id) AND deleted_at IS NULL FOR NO KEY UPDATE;

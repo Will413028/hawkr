@@ -1,3 +1,7 @@
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { delegationCapability } from "@hawkr/ui-text/keys";
+import { optionalText, uiTextFor } from "@/lib/i18n/ui-text";
+import { defaultLocale } from "@/lib/intl/locales";
 import type {
 	DelegatedCapability,
 	DelegatedSessionState,
@@ -14,18 +18,12 @@ const CAPABILITY_GROUPS: { label: string; members: DelegatedCapability[] }[] = [
 	{ label: "訂單唯讀", members: ["orders.read"] },
 ];
 
-const CAPABILITY_LABELS: Record<string, string> = {
-	"storefront.read": "查看店面內容",
-	"storefront.write": "編輯店面內容",
-	"products.read": "查看商品",
-	"products.write": "編輯商品",
-	"products.publish": "上架與下架商品",
-	"posts.read": "查看貼文",
-	"posts.write": "編輯貼文",
-	"posts.publish": "發布與下架貼文",
-	"orders.read": "查看訂單（唯讀）",
-	"media.upload": "上傳檔案",
-};
+const text = uiTextFor(defaultLocale);
+
+function capabilityLabel(code: DelegatedCapability): string | undefined {
+	const name = code.replace(".", "_").toUpperCase() as keyof typeof Capability;
+	return optionalText(text, delegationCapability(Capability[name]));
+}
 
 export function delegatedCapabilityChipLabels(
 	capabilities: readonly DelegatedCapability[],
@@ -40,7 +38,7 @@ export function delegatedCapabilityChipLabels(
 	}
 	for (const capability of capabilities) {
 		if (covered.has(capability)) continue;
-		const label = CAPABILITY_LABELS[capability];
+		const label = capabilityLabel(capability);
 		if (label) chips.push(label);
 	}
 	return chips;

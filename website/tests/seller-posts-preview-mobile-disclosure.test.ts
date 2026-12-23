@@ -17,22 +17,27 @@ test("seller posts keep the desktop feed and expose one shared phone disclosure 
 		/<MobilePostThumbnail post=\{post\} enabled=\{showMobileMedia\} \/>/,
 	);
 	assert.match(posts, /title: postFirstLine\(post\)/);
-	assert.match(posts, /meta: postInteractionMeta\(post, delegated\)/);
-	assert.match(posts, /status: <MobilePostStatus post=\{post\} \/>/);
+	assert.match(
+		posts,
+		/meta: t\("interactions", \{ count: engagement\(post\) \}\)/,
+	);
+	assert.match(
+		posts,
+		/status: isPostHidden\(post\)[\s\S]*?<PostPublishStatusBadge/,
+	);
+	assert.match(posts, /<AppIcon name=\{stat\.icon\} size=\{16\}/);
 	for (const name of ["heart", "chat", "share", "show"]) {
 		assert.match(
 			posts,
-			new RegExp(`<AppIcon name="${name}" size=\\{16\\}`),
+			new RegExp(`icon: "${name}"`),
 			`mobile details must preserve the existing ${name} icon`,
 		);
 	}
-	assert.match(posts, />\s*查看完整動態\s*</);
+	assert.match(posts, />\s*\{t\("view"\)\}\s*</);
 	assert.match(posts, /<PostPublishControl[\s\S]*?onToggle=/);
-	assert.match(
-		posts,
-		/href=\{`\/seller-center\/posts\/\$\{post\.id\}\/edit`\}/,
-	);
-	assert.match(posts, /onClick=\{\(\) => void handleDelete\(post\.id\)\}/);
+	assert.match(posts, /href=\{`\$\{postsHref\}\/\$\{post\.id\}\/edit`\}/);
+	assert.match(posts, /onClick=\{\(\) => handleDelete\(post\)\}/);
+	assert.match(posts, /\{rowActions\(post\)\}/);
 });
 
 test("seller posts mount only the active responsive image tree and fall back cleanly", () => {

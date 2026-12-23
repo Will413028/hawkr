@@ -60,6 +60,3 @@ ORDER BY scheduled_by_ref;
 
 -- name: PostIsTakenDown :one
 SELECT EXISTS (SELECT 1 FROM social.content_takedowns WHERE post_id = sqlc.arg(post_id));
-
--- name: CountPendingSchedulesOfStore :one
-SELECT count(*)::bigint FROM social.post_schedules WHERE store_id = sqlc.arg(store_id) AND state = 'PENDING';

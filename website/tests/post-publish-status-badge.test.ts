@@ -4,65 +4,33 @@ import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PostPublishStatusBadge } from "../features/seller-center/posts/PostDraftBadge";
-import {
-	POST_PUBLISH_STATUS_LABEL,
-	PostPublishStatus,
-} from "../lib/codemeta/enums";
+import { PostPublishStatus } from "../lib/codemeta/enums";
+import { IntlTestWrapper } from "./mocks/intl-test-wrapper";
 
-const render = (publishStatus?: string) =>
+const renderBadge = (
+	props: React.ComponentProps<typeof PostPublishStatusBadge>,
+) =>
 	renderToStaticMarkup(
-		React.createElement(PostPublishStatusBadge, { publishStatus }),
-	);
-
-const DRAFT_LABEL = POST_PUBLISH_STATUS_LABEL[PostPublishStatus.DRAFT];
-const UNPUBLISHED_LABEL =
-	POST_PUBLISH_STATUS_LABEL[PostPublishStatus.UNPUBLISHED];
-
-test("兩個 Label 取得到、且彼此不同（否則下面兩條會互相空過）", () => {
-	assert.ok(DRAFT_LABEL, "4401 的 CodeMeta Label 取不到");
-	assert.ok(UNPUBLISHED_LABEL, "4403 的 CodeMeta Label 取不到");
-	assert.notEqual(
-		DRAFT_LABEL,
-		UNPUBLISHED_LABEL,
-		"兩態的 Label 相同 ⇒ 底下的互斥斷言恆真恆假，等於沒驗",
-	);
-});
-
-test("4403 畫出 CodeMeta 的「已下架」pill", () => {
-	const html = render(PostPublishStatus.UNPUBLISHED);
-	assert.ok(
-		html.includes(UNPUBLISHED_LABEL),
-		`4403 應畫出 ${UNPUBLISHED_LABEL} pill，實得：${html}`,
-	);
-	assert.ok(!html.includes("平台下架"), "4403 不是平台強制下架");
-	assert.ok(!html.includes(DRAFT_LABEL), `4403 不是${DRAFT_LABEL}`);
-});
-
-test("4401 畫出 CodeMeta 的 Label，不是寫死的中文", () => {
-	const html = render(PostPublishStatus.DRAFT);
-	assert.ok(
-		html.includes(DRAFT_LABEL),
-		`4401 應畫出 ${DRAFT_LABEL} pill，實得：${html}`,
-	);
-	assert.ok(!html.includes(UNPUBLISHED_LABEL), "4401 不是已下架");
-	const source = readFileSync(
-		new URL(
-			"../features/seller-center/posts/PostDraftBadge.tsx",
-			import.meta.url,
+		React.createElement(
+			IntlTestWrapper,
+			null,
+			React.createElement(PostPublishStatusBadge, props),
 		),
-		"utf8",
 	);
-	const rendered = source
-		.split("\n")
-		.filter((line) => {
-			const t = line.trim();
-			return !t.startsWith("*") && !t.startsWith("/*") && !t.startsWith("//");
-		})
-		.join("\n");
-	assert.ok(
-		!rendered.includes("草稿"),
-		"PostDraftBadge 的 JSX 仍有寫死的「草稿」⇒ CodeMeta 改 Label 時它不會跟上",
-	);
+
+const render = (publishStatus?: string) => renderBadge({ publishStatus });
+
+test("4403 畫出「已下架」pill", () => {
+	const html = render(PostPublishStatus.UNPUBLISHED);
+	assert.ok(html.includes("已下架"), html);
+	assert.ok(!html.includes("平台下架"), "4403 不是平台強制下架");
+	assert.ok(!html.includes("草稿"), "4403 不是草稿");
+});
+
+test("4401 畫出「草稿」pill", () => {
+	const html = render(PostPublishStatus.DRAFT);
+	assert.ok(html.includes("草稿"), html);
+	assert.ok(!html.includes("已下架"), "4401 不是已下架");
 });
 
 test("列表與詳情彈窗都走單一分派點", () => {
@@ -82,45 +50,42 @@ test("列表與詳情彈窗都走單一分派點", () => {
 	}
 });
 
-test("已發布與缺值一律不畫（含不留空外框）", () => {
+test("已發布只有列表要求時才畫，缺值一律不畫（含不留空外框）", () => {
 	assert.equal(render(PostPublishStatus.PUBLISHED), "");
 	assert.equal(render(undefined), "");
 	assert.equal(render(""), "");
+	assert.ok(
+		renderBadge({
+			publishStatus: PostPublishStatus.PUBLISHED,
+			showPublished: true,
+		}).includes("已發布"),
+	);
 });
 
 const renderScheduled = (publishStatus: string, scheduledPublishAt?: string) =>
-	renderToStaticMarkup(
-		React.createElement(PostPublishStatusBadge, {
-			publishStatus,
-			scheduledPublishAt,
-		}),
-	);
+	renderBadge({ publishStatus, scheduledPublishAt });
 
-test("未發布且有排程：pill 旁顯示「排程於 … 發布」（台北時間）", () => {
-	const html = renderScheduled(PostPublishStatus.DRAFT, "2026-10-20T01:05:00Z");
-	assert.ok(html.includes(DRAFT_LABEL), html);
-	assert.ok(
-		html.includes("排程於 2026/10/20 09:05 發布") ||
-			html.includes("排程於 <!-- -->2026/10/20 09:05<!-- --> 發布"),
-		`應顯示台北時間 09:05，實得：${html}`,
-	);
-});
-
-test("未發布但沒有排程：不畫排程時間", () => {
-	assert.ok(
-		!renderScheduled(PostPublishStatus.DRAFT).includes("排程於"),
-		"沒有 scheduledPublishAt 時不得畫排程",
-	);
-});
-
-test("非未發布的狀態即使帶了排程欄位也不畫排程時間", () => {
+test("草稿與已下架有排程：畫「已排程」與台北時間，不畫原狀態", () => {
 	for (const status of [
-		PostPublishStatus.PUBLISHED,
+		PostPublishStatus.DRAFT,
 		PostPublishStatus.UNPUBLISHED,
 	]) {
-		assert.ok(
-			!renderScheduled(status, "2026-10-20T01:05:00Z").includes("排程於"),
-			`${status} 不是未發布，不該顯示排程`,
-		);
+		const html = renderScheduled(status, "2026-10-20T01:05:00Z");
+		assert.ok(html.includes("已排程"), html);
+		assert.ok(html.includes("10/20 09:05 發布"), html);
+		assert.ok(!html.includes("草稿") && !html.includes("已下架"), html);
 	}
+});
+
+test("沒有排程就不畫排程", () => {
+	assert.ok(!renderScheduled(PostPublishStatus.DRAFT).includes("已排程"));
+});
+
+test("已發布即使帶了排程欄位也不畫排程", () => {
+	assert.ok(
+		!renderScheduled(
+			PostPublishStatus.PUBLISHED,
+			"2026-10-20T01:05:00Z",
+		).includes("已排程"),
+	);
 });

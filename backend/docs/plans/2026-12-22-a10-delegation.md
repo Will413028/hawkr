@@ -106,7 +106,7 @@
   - 消費端與驗收搜尋（為 0）：`rg -n 'STOREFRONT_ROOT|createDelegatedStorefrontRepo|DelegatedStorefrontUnavailable|adm/api/storefront' website backend`。
   - 不能動：店主頁的版面與流程。
   - 驗收：共同驗收；`KNOWN_MODE_READERS` 刪掉店面兩列；e2e：沒有店主登入的代行者存檔後顯示成功、公開頁快取有更新。
-- [ ] **7a. 貼文後端：建立即排程、代行取消排程與刪除**（被擋於：步驟 6；依 D10）
+- [x] **7a. 貼文後端：建立即排程、代行取消排程與刪除**（被擋於：步驟 6；依 D10）
   - 修改：`CreatePost` 的發布方式三選一（草稿、立即、指定時間）並在同一個 transaction 排程；`CancelPostSchedule`、`DeletePost` 接受代行；能力 `POSTS_DELETE`，稽核動作 `POST_DELETE`、`POST_SCHEDULE_CANCEL`；`ListMyPosts` 依有沒有待發布的排程篩選。
   - 消費端：`rg -ln 'createPost|CreatePost|POSTS_PUBLISH|PRODUCTS_DELETE|PRODUCT_DELETE|OWNER_CANCELED' api backend/internal website admin packages ios --glob '!**/gen/**' --glob '!**/node_modules/**'`。
   - 不能動：到點重驗授權、排程的時間界限、公開要件；店主現有畫面。
@@ -155,8 +155,8 @@
 | 4 session ID 改 UUIDv7 | 完成 | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修；CI（`4fad16efc`）12 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `88b3127dd` |
 | 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
 | 6 店面頁共用 | 完成 | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修；CI（`3188693ff`）10 個 workflow 有 9 個通過，含整合測試、website e2e；mutation 只有一個舊清單的 mutant 編譯不過（步驟 5 移動了它比對的位置），其餘都變紅，清單已修 | 代行上傳圖片到物件儲存：沒有實測 | `3188693ff` |
-| 7a 貼文後端 | 進行中 | | | |
-| 7b 貼文與媒體畫面共用 | 未開始 | | | |
+| 7a 貼文後端 | 完成 | 本機檢查；`/code-review` 發現 1（測試用了過期的貼文版本），已修；CI：`3a56a31a5` 的 mutation、website e2e 等通過，整合測試一個失敗（測試環境漏接排程的稽核訂閱），`ca44fc60a` 修正後 backend monolith 通過 | iOS 的 build 與測試：該次 CI 被後續 commit 取消 | `3a56a31a5`、`ca44fc60a` |
+| 7b 貼文與媒體畫面共用 | 程式完成，待 CI | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修 | 整合測試、website e2e、mutation、iOS：等 CI | |
 | 8 代行出貨 | 未開始 | | | |
 | 9 代行取消與退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |

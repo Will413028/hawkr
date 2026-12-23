@@ -8,11 +8,10 @@ import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { SummaryStatCard } from "@/features/seller-center/components/SummaryStatCard";
-import { delegatedFetch } from "@/lib/api/delegated";
 import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
-import { createDelegatedPostRepo } from "@/lib/seller-data/delegated-repos";
+import { delegatedPostRepo } from "@/lib/seller-data/delegated-repos";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 import {
 	canRenderDelegatedWorkspace,
@@ -160,14 +159,14 @@ function useDelegatedPostTotal(enabled: boolean): number | null {
 		? delegatedIdentityOf(summary)
 		: DELEGATED_PENDING_IDENTITY;
 	const repo = React.useMemo(
-		() => (storeId ? createDelegatedPostRepo(delegatedFetch, storeId) : null),
+		() => (storeId ? delegatedPostRepo() : null),
 		[storeId],
 	);
 	const query = useQuery({
 		queryKey: queryKeys.delegated.posts(identity, { kind: "total" }),
 		queryFn: () => {
 			if (!repo) throw new Error("代行貼文資料層尚未就緒（缺少目標店家）");
-			return repo.fetchPostCount();
+			return repo.fetchPostCounts().then((counts) => counts.all);
 		},
 		enabled: enabled && repo !== null,
 	});

@@ -1,15 +1,7 @@
-import type { DescService } from "@bufbuild/protobuf";
-import {
-	type Client,
-	Code,
-	ConnectError,
-	createClient,
-} from "@connectrpc/connect";
-import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	connectBaseUrl,
 	DELEGATED_BATCH_TIMEOUT_MS,
-	publicTransport,
 } from "@/lib/connect/transport";
 
 const TIMEOUT_MS: Record<DelegatedUpstreamTimeout, number> = {
@@ -33,15 +25,6 @@ export function delegatedUpstreamHeaders(
 	});
 }
 
-export interface DelegatedUpstreamResult {
-	ok: boolean;
-	status: number;
-
-	code: number | null;
-	data: unknown;
-	traceId: string | null;
-}
-
 export const UPSTREAM_FAILURE = "UPSTREAM_FAILURE" as const;
 
 export class DelegatedUpstreamUnavailableError extends Error {
@@ -56,10 +39,6 @@ export class DelegatedUpstreamUnavailableError extends Error {
 			(cause instanceof Error &&
 				(cause.name === "TimeoutError" || cause.name === "AbortError"));
 	}
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export interface DelegatedRpcRequest {
@@ -141,67 +120,4 @@ export function delegatedJson(
 		},
 		{ status, headers: { "Cache-Control": "private, no-store" } },
 	);
-}
-
-export async function callDelegatedConnect<
-	S extends DescService = typeof SocialAppService,
->(request: {
-	service?: S;
-
-	call: (
-		client: Client<S>,
-		options: { headers: Headers; timeoutMs: number },
-	) => Promise<unknown>;
-	timeout: DelegatedUpstreamTimeout;
-	credentials: DelegatedCredentials;
-	visitorIp?: string | null;
-}): Promise<DelegatedUpstreamResult> {
-	const client = createClient(
-		(request.service ?? SocialAppService) as S,
-		publicTransport({
-			locale: "zh-TW",
-			visitorIp: request.visitorIp ?? undefined,
-			noStore: true,
-		}),
-	);
-	const headers = delegatedUpstreamHeaders(request.credentials);
-	try {
-		const data = await request.call(client, {
-			headers,
-			timeoutMs: TIMEOUT_MS[request.timeout],
-		});
-		return { ok: true, status: 200, code: 0, data, traceId: null };
-	} catch (raw) {
-		const error = ConnectError.from(raw);
-		const failure = connectFailure(error);
-		if (failure === null) throw new DelegatedUpstreamUnavailableError(raw);
-		return { ok: false, data: null, traceId: null, ...failure };
-	}
-}
-
-function connectFailure(
-	error: ConnectError,
-): { status: number; code: number } | null {
-	switch (error.code) {
-		case Code.Unauthenticated:
-			return { status: 401, code: 401 };
-		case Code.PermissionDenied:
-			return { status: 403, code: 9262 };
-		case Code.NotFound:
-			return { status: 404, code: 9275 };
-		case Code.InvalidArgument:
-			return { status: 400, code: 9260 };
-		case Code.Aborted:
-			return { status: 409, code: 9266 };
-		case Code.ResourceExhausted:
-			return { status: 429, code: 9273 };
-		case Code.FailedPrecondition:
-			return { status: 409, code: 9280 };
-		case Code.Unavailable:
-		case Code.DeadlineExceeded:
-		case Code.Canceled:
-			return null;
-		default:
-			return { status: 502, code: 9280 };
-	}
 }

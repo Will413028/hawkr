@@ -1,0 +1,94 @@
+{
+  "mutants": [
+    {
+      "id": "composer-default-release-is-draft",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/PostComposeClient.tsx",
+      "old": "React.useState<ReleaseChoice>(\"publish\")",
+      "new": "React.useState<ReleaseChoice>(\"draft\")",
+      "test": "features/seller-center/posts/PostComposeClient.unit.test.ts defaults to publishing now",
+      "why": "預設的發布方式變成存成草稿"
+    },
+    {
+      "id": "composer-ignores-publish-capability",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/PostComposeClient.tsx",
+      "old": "const release: ReleaseChoice = canPublish ? releaseChoice : \"draft\";",
+      "new": "const release: ReleaseChoice = releaseChoice;",
+      "test": "features/seller-center/posts/PostComposeClient.unit.test.ts offers only the draft",
+      "why": "沒有 posts.publish 仍可送出發布"
+    },
+    {
+      "id": "composer-draft-requires-image",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/PostComposeClient.tsx",
+      "old": ": release !== \"draft\";",
+      "new": ": true;",
+      "test": "features/seller-center/posts/PostComposeClient.unit.test.ts saves a draft without an image",
+      "why": "存草稿也要求圖片"
+    },
+    {
+      "id": "create-drops-schedule-time",
+      "stack": "website",
+      "file": "website/lib/posts/owner.ts",
+      "old": "value: timestampFromDate(release.publishTime),",
+      "new": "value: timestampFromDate(new Date(0)),",
+      "test": "features/seller-center/posts/PostComposeClient.unit.test.ts schedules in the same create call",
+      "why": "排程時間沒有隨 CreatePost 送出"
+    },
+    {
+      "id": "create-turns-schedule-into-draft",
+      "stack": "website",
+      "file": "website/lib/posts/owner.ts",
+      "old": "return {\n\t\t\t\tcase: \"publishTime\" as const,\n\t\t\t\tvalue: timestampFromDate(release.publishTime),\n\t\t\t};",
+      "new": "return { case: undefined };",
+      "test": "lib/posts/owner.unit.test.ts create sends the release",
+      "why": "建立時不帶排程，需要第二次呼叫"
+    },
+    {
+      "id": "list-scheduled-filter-not-sent",
+      "stack": "website",
+      "file": "website/lib/posts/owner.ts",
+      "old": "scheduled: { hasPendingSchedule: true },",
+      "new": "scheduled: {},",
+      "test": "lib/posts/owner.unit.test.ts the scheduled tab asks",
+      "why": "已排程分頁沒有送出篩選條件"
+    },
+    {
+      "id": "list-delete-without-capability",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/SellerPostsClient.tsx",
+      "old": "const canDelete = scope.hasCapability(\"posts.delete\");",
+      "new": "const canDelete = scope.hasCapability(\"posts.write\");",
+      "test": "features/seller-center/posts/SellerPostsClient.actions.unit.test.ts hides the buttons posts.delete guards",
+      "why": "沒有 posts.delete 仍看得到刪除"
+    },
+    {
+      "id": "list-delete-without-version",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/SellerPostsClient.tsx",
+      "old": "deleteSellerPost(id, etag);",
+      "new": "deleteSellerPost(id);",
+      "test": "features/seller-center/posts/SellerPostsClient.actions.unit.test.ts deletes the version the row shows",
+      "why": "刪除不帶版本，後端拒絕代行者的刪除"
+    },
+    {
+      "id": "list-next-page-token-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/SellerPostsClient.tsx",
+      "old": "pageToken: pageParam,",
+      "new": "pageToken: \"\",",
+      "test": "features/seller-center/posts/SellerPostsClient.actions.unit.test.ts loads the next page",
+      "why": "載入更多一直拿到第一頁"
+    },
+    {
+      "id": "composer-reuses-refused-upload",
+      "stack": "website",
+      "file": "website/features/seller-center/posts/PostComposeClient.tsx",
+      "old": "uploaded.current = null;",
+      "new": "void uploaded.current;",
+      "test": "features/seller-center/posts/PostComposeClient.unit.test.ts uploads the image again",
+      "why": "過期或已使用的上傳被重複送出，重試永遠失敗"
+    }
+  ]
+}

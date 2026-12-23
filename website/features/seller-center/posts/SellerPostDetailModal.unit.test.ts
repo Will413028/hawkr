@@ -54,7 +54,7 @@ function post(overrides: Partial<PostListItem> = {}): PostListItem {
 function renderModal(
 	p: PostListItem,
 	storePublic: boolean | undefined,
-	delegated = false,
+	allowBlockAuthor = true,
 ): ReturnType<typeof render> {
 	return render(
 		React.createElement(
@@ -64,7 +64,7 @@ function renderModal(
 				open: true,
 				post: p,
 				storePublic,
-				delegated,
+				allowBlockAuthor,
 				onClose: () => {},
 			}),
 		),
@@ -131,8 +131,8 @@ describe("SellerPostDetailModal comments", () => {
 		);
 	});
 
-	it("does not offer blocking in a delegated workspace", async () => {
-		renderModal(post(), true, true);
+	it("does not offer blocking without the owner-only capability", async () => {
+		renderModal(post(), true, false);
 		await screen.findByTestId("post-comments");
 		expect(postComments).toHaveBeenCalledWith(
 			expect.objectContaining({ allowBlockAuthor: false }),

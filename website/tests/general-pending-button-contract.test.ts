@@ -95,7 +95,8 @@ test("general loading copy names the concrete Traditional Chinese action", () =>
 	const postCompose = source(
 		"features/seller-center/posts/PostComposeClient.tsx",
 	);
-	assert.match(postCompose, /loadingLabel="儲存貼文中…"/);
+	assert.match(postCompose, /loadingLabel=\{t\("saving"\)\}/);
+	assert.match(source("messages/zh-TW.json"), /"saving": "儲存貼文中…"/);
 
 	const marketProducts = source(
 		"features/market/products/MarketProductsListLayout.tsx",

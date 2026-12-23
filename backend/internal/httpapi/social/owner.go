@@ -584,7 +584,6 @@ func (h *App) GetStoreSocialSummary(ctx context.Context, _ *connect.Request[pb.G
 		if err != nil {
 			return err
 		}
-		out.ScheduledPostCount = s.Scheduled
 		out.PostCounts = postStatusCounts(s)
 		return nil
 	})
@@ -597,7 +596,7 @@ func (h *App) GetStoreSocialSummary(ctx context.Context, _ *connect.Request[pb.G
 func postStatusCounts(s social.StoreSummary) []*pb.PostStatusCount {
 	var out []*pb.PostStatusCount
 	for _, status := range social.PostStatusValues() {
-		out = append(out, &pb.PostStatusCount{Status: rpc.EnumToProto[pb.PostStatus](status), Count: s.Posts[status]})
+		out = append(out, &pb.PostStatusCount{Status: rpc.EnumToProto[pb.PostStatus](status), Count: s.Posts[status], ScheduledCount: s.Scheduled[status]})
 	}
 	return out
 }

@@ -1,16 +1,13 @@
 import { RejectReason } from "@hawkr/api/connect/upload";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RepoFetcher } from "@/lib/api/delegated";
 
 const mocks = vi.hoisted(() => ({
 	uploadPublicFile: vi.fn(),
-	uploadDelegatedPublicFile: vi.fn(),
 }));
 
 vi.mock("@hawkr/api/connect/upload", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@hawkr/api/connect/upload")>()),
 	uploadPublicFile: mocks.uploadPublicFile,
-	uploadDelegatedPublicFile: mocks.uploadDelegatedPublicFile,
 }));
 
 vi.mock("@/lib/intl/active-locale", () => ({
@@ -21,7 +18,6 @@ import { createMediaUploadRepo, uploadImageFile } from "../upload";
 
 beforeEach(() => {
 	mocks.uploadPublicFile.mockReset();
-	mocks.uploadDelegatedPublicFile.mockReset();
 	vi.stubGlobal("URL", {
 		...URL,
 		createObjectURL: () => "blob:local-preview",
@@ -50,7 +46,6 @@ describe("uploadImageFile", () => {
 		});
 		expect(mocks.uploadPublicFile).toHaveBeenCalledTimes(1);
 		expect(mocks.uploadPublicFile.mock.calls[0]?.[1]).toBe(file);
-		expect(mocks.uploadDelegatedPublicFile).not.toHaveBeenCalled();
 	});
 
 	it("sends a processed GIF as is, without flattening or WebP recompression", async () => {
@@ -90,58 +85,23 @@ describe("uploadImageFile", () => {
 });
 
 describe("delegated media upload repo", () => {
-	it("runs begin, complete and get through the injected fetcher under the BFF root", async () => {
-		const calls: { path: string; method: string; json?: unknown }[] = [];
-		const fetcher = (async (
-			path: string,
-			opts: { method?: string; json?: unknown } = {},
-		) => {
-			calls.push({ path, method: opts.method ?? "GET", json: opts.json });
-			if (path === "/media/upload_sessions") {
-				return {
-					code: 0,
-					data: {
-						stagedToken: "tok.1",
-						uploadUrl: "https://r2/put",
-						uploadHeaders: {},
-					},
-				};
-			}
-			if (opts.method === "POST") return { code: 0, data: {} };
-			return { code: 0, data: { state: 3, rejectReason: null } };
-		}) as RepoFetcher;
-		mocks.uploadDelegatedPublicFile.mockImplementation(async (client) => {
-			const begin = await client.beginUpload({
-				size: BigInt(3),
-				contentType: "image/png",
-				md5: "m",
-			});
-			await client.completeUpload({ stagedToken: begin.stagedToken });
-			await client.getUpload({ stagedToken: begin.stagedToken });
-			return { state: "ready", stagedToken: begin.stagedToken };
+	it("uploads through the injected media client, as the delegated workspace does", async () => {
+		mocks.uploadPublicFile.mockResolvedValue({
+			state: "ready",
+			stagedToken: "tok.1",
 		});
+		const client = {} as never;
 		const file = new File([new Uint8Array([1, 2, 3])], "a.png", {
 			type: "image/png",
 		});
 
-		const result = await createMediaUploadRepo(fetcher, {
-			root: "/media/upload_sessions",
-		}).uploadImageFile(file, undefined, { compress: false });
+		const result = await createMediaUploadRepo(() => client).uploadImageFile(
+			file,
+			undefined,
+			{ compress: false },
+		);
 
 		expect(result.stagedToken).toBe("tok.1");
-		expect(calls).toEqual([
-			{
-				path: "/media/upload_sessions",
-				method: "POST",
-				json: { size: "3", contentType: "image/png", md5: "m" },
-			},
-			{
-				path: "/media/upload_sessions/tok.1/complete",
-				method: "POST",
-				json: undefined,
-			},
-			{ path: "/media/upload_sessions/tok.1", method: "GET", json: undefined },
-		]);
-		expect(mocks.uploadPublicFile).not.toHaveBeenCalled();
+		expect(mocks.uploadPublicFile.mock.calls[0]?.[0]).toBe(client);
 	});
 });

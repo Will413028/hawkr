@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { PostPublishStatus } from "@/lib/codemeta/enums";
 import {
 	isExpandingPublishTarget,
-	POST_PUBLISH_CONFIRM_TEXT,
-	POST_PUBLISH_SCHEDULED_CONFIRM_TEXT,
-	postPublishConfirmText,
 	postPublishToggleTarget,
 } from "../postPublishActions";
 
@@ -54,28 +51,5 @@ describe("isExpandingPublishTarget", () => {
 	});
 	it("下架是收縮型", () => {
 		expect(isExpandingPublishTarget(PostPublishStatus.UNPUBLISHED)).toBe(false);
-	});
-});
-
-describe("postPublishConfirmText", () => {
-	it("發布且有排程：確認文案後多一句取消排程", () => {
-		expect(postPublishConfirmText(PostPublishStatus.PUBLISHED, true)).toBe(
-			`${POST_PUBLISH_CONFIRM_TEXT[PostPublishStatus.PUBLISHED]}\n這則動態已排程，現在發布會取消排程。`,
-		);
-		expect(POST_PUBLISH_SCHEDULED_CONFIRM_TEXT).toBe(
-			"這則動態已排程，現在發布會取消排程。",
-		);
-	});
-
-	it("發布但沒有排程：只有原本的確認文案", () => {
-		expect(postPublishConfirmText(PostPublishStatus.PUBLISHED, false)).toBe(
-			POST_PUBLISH_CONFIRM_TEXT[PostPublishStatus.PUBLISHED],
-		);
-	});
-
-	it("下架不加排程那句", () => {
-		expect(postPublishConfirmText(PostPublishStatus.UNPUBLISHED, true)).toBe(
-			POST_PUBLISH_CONFIRM_TEXT[PostPublishStatus.UNPUBLISHED],
-		);
 	});
 });

@@ -14,15 +14,6 @@ const DELEGATED_MODE_READ = /\.mode\s*[!=]==\s*["']delegated["']/;
 
 const DELEGATED_COMMANDS = /\bdelegatedCommands\b/;
 
-const KNOWN_IMPORTERS: Readonly<Record<string, string>> = {
-	"features/seller-center/posts/PostComposeClient.tsx": "B4-6b2f",
-};
-
-const KNOWN_MODE_READERS: Readonly<Record<string, string>> = {
-	"features/seller-center/posts/PostComposeClient.tsx": "B4-6b2f",
-	"features/seller-center/posts/SellerPostsClient.tsx": "B4-6b2f",
-};
-
 function walk(dir: string): string[] {
 	const out: string[] = [];
 	let entries: string[];
@@ -51,35 +42,16 @@ function filesMatching(pattern: RegExp): string[] {
 	);
 }
 
-test("共用賣家頁不 import 代行專用程式（已知例外只減不增）", () => {
-	const offenders = filesMatching(DELEGATED_IMPORT).filter(
-		(f) => !(f in KNOWN_IMPORTERS),
-	);
-	expect(offenders).toEqual([]);
-	for (const known of Object.keys(KNOWN_IMPORTERS)) {
-		expect(DELEGATED_IMPORT.test(readFileSync(join(ROOT, known), "utf8"))).toBe(
-			true,
-		);
-	}
+test("共用賣家頁不 import 代行專用程式", () => {
+	expect(filesMatching(DELEGATED_IMPORT)).toEqual([]);
 });
 
-test("共用賣家頁不讀代行模式（已知例外只減不增）", () => {
-	const offenders = filesMatching(DELEGATED_MODE_READ).filter(
-		(f) => !(f in KNOWN_MODE_READERS),
-	);
-	expect(offenders).toEqual([]);
-	for (const known of Object.keys(KNOWN_MODE_READERS)) {
-		expect(
-			DELEGATED_MODE_READ.test(readFileSync(join(ROOT, known), "utf8")),
-		).toBe(true);
-	}
+test("共用賣家頁不讀代行模式", () => {
+	expect(filesMatching(DELEGATED_MODE_READ)).toEqual([]);
 });
 
-test("共用賣家頁不用 delegatedCommands（已知例外只減不增）", () => {
-	const offenders = filesMatching(DELEGATED_COMMANDS).filter(
-		(f) => !(f in KNOWN_IMPORTERS),
-	);
-	expect(offenders).toEqual([]);
+test("共用賣家頁不用 delegatedCommands", () => {
+	expect(filesMatching(DELEGATED_COMMANDS)).toEqual([]);
 });
 
 test("守門 regex 自我檢查", () => {

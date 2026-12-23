@@ -2,7 +2,6 @@
 
 import type { Transport } from "@connectrpc/connect";
 import * as React from "react";
-import type { DelegatedMutationMeta } from "@/lib/api/delegated";
 import { authedTransport } from "@/lib/connect/transport";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { type MediaUploadRepo, mediaUploadRepo } from "@/lib/media/upload";
@@ -20,14 +19,6 @@ import {
 } from "@/lib/seller/shipping-profile";
 
 export type SellerDataArea = "storefront" | "products" | "posts" | "orders";
-
-export interface SellerDelegatedCommands {
-	publishPost(
-		postId: string | number,
-		meta: DelegatedMutationMeta,
-		schedule?: { publishMode: string; scheduledPublishAt?: string },
-	): Promise<void>;
-}
 
 export type DelegationCapability =
 	| "storefront.read"
@@ -49,6 +40,7 @@ export const OWNER_ONLY_CAPABILITIES = [
 	"store.contact",
 	"store.close",
 	"account.profile",
+	"comments.block",
 	"orders.fulfill",
 	"orders.earnings",
 ] as const;
@@ -99,8 +91,6 @@ export interface SellerDataScope {
 	ownerStoreName: string | null;
 
 	delegationSessionId: string | null;
-
-	delegatedCommands: SellerDelegatedCommands | null;
 
 	hasCapability(capability: ScopeCapability): boolean;
 }
@@ -153,7 +143,6 @@ export function useSellerDataScope(): SellerDataScope {
 			workspaceBase: null,
 			ownerStoreName: null,
 			delegationSessionId: null,
-			delegatedCommands: null,
 			hasCapability: () => true,
 		}),
 		[identity],

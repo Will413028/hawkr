@@ -230,13 +230,9 @@ export function SellerCustomersSkeletonRows({ rows = 5 }: RowsProps) {
 
 interface PostsSkeletonProps {
 	count?: number;
-	delegated?: boolean;
 }
 
-export function SellerPostsSkeleton({
-	count = 4,
-	delegated = false,
-}: PostsSkeletonProps) {
+export function SellerPostsSkeleton({ count = 4 }: PostsSkeletonProps) {
 	return (
 		<ul
 			className="seller-posts__list"
@@ -254,23 +250,19 @@ export function SellerPostsSkeleton({
 							<span className={`${bone} seller-skeleton__line w-[90%]`} />
 							<span className={`${bone} seller-skeleton__line w-[60%]`} />
 						</div>
-						{!delegated && (
-							<div className="seller-posts__stats">
-								{[0, 1, 2, 3].map((i) => (
-									<span key={i} className="seller-posts__stat">
-										<span className={`${bone} seller-skeleton__line w-9`} />
-									</span>
-								))}
-							</div>
-						)}
-					</div>
-					{!delegated && (
-						<div className="seller-posts__actions">
-							{[0, 1].map((i) => (
-								<span key={i} className={`${bone} seller-skeleton__button`} />
+						<div className="seller-posts__stats">
+							{[0, 1, 2, 3].map((i) => (
+								<span key={i} className="seller-posts__stat">
+									<span className={`${bone} seller-skeleton__line w-9`} />
+								</span>
 							))}
 						</div>
-					)}
+					</div>
+					<div className="seller-posts__actions">
+						{[0, 1].map((i) => (
+							<span key={i} className={`${bone} seller-skeleton__button`} />
+						))}
+					</div>
 				</li>
 			))}
 		</ul>

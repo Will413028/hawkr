@@ -122,7 +122,7 @@ const StoreReadCapability = seller.CapContentContract
 
 type StoreSummary struct {
 	Posts     map[PostStatus]int64
-	Scheduled int64
+	Scheduled map[PostStatus]int64
 }
 
 type Hashtag struct {

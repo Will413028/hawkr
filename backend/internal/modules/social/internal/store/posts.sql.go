@@ -62,12 +62,17 @@ func (q *Queries) BumpPostVersions(ctx context.Context, arg BumpPostVersionsPara
 }
 
 const countStorePostsByStatus = `-- name: CountStorePostsByStatus :many
-SELECT status, count(*)::bigint AS posts FROM social.posts WHERE store_id = $1 AND deleted_at IS NULL GROUP BY status
+SELECT p.status, count(*)::bigint AS posts, count(ps.post_id)::bigint AS scheduled
+FROM social.posts p
+LEFT JOIN social.post_schedules ps ON ps.post_id = p.id AND ps.state = 'PENDING'
+WHERE p.store_id = $1 AND p.deleted_at IS NULL
+GROUP BY p.status
 `
 
 type CountStorePostsByStatusRow struct {
-	Status string
-	Posts  int64
+	Status    string
+	Posts     int64
+	Scheduled int64
 }
 
 func (q *Queries) CountStorePostsByStatus(ctx context.Context, storeID int64) ([]CountStorePostsByStatusRow, error) {
@@ -79,7 +84,7 @@ func (q *Queries) CountStorePostsByStatus(ctx context.Context, storeID int64) ([
 	items := []CountStorePostsByStatusRow{}
 	for rows.Next() {
 		var i CountStorePostsByStatusRow
-		if err := rows.Scan(&i.Status, &i.Posts); err != nil {
+		if err := rows.Scan(&i.Status, &i.Posts, &i.Scheduled); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

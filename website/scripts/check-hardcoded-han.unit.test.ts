@@ -57,7 +57,7 @@ describe("isExcluded", () => {
 		expect(isExcluded("features/delegated-operations/nav-policy.ts")).toBe(
 			true,
 		);
-		expect(isExcluded("features/delegated-operations/confirm-content.ts")).toBe(
+		expect(isExcluded("features/delegated-operations/state/session.ts")).toBe(
 			false,
 		);
 		expect(isExcluded("features/delegated-operations/load-failure.ts")).toBe(

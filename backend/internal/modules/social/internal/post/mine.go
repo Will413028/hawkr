@@ -27,27 +27,20 @@ func (s *Service) Summary(ctx context.Context, st seller.Store) (model.StoreSumm
 	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
 		return model.StoreSummary{}, err
 	}
-	out := model.StoreSummary{Posts: map[model.PostStatus]int64{}}
+	out := model.StoreSummary{Posts: map[model.PostStatus]int64{}, Scheduled: map[model.PostStatus]int64{}}
 	for _, status := range model.PostStatusValues() {
-		out.Posts[status] = 0
+		out.Posts[status], out.Scheduled[status] = 0, 0
 	}
-	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		rows, err := q.CountStorePostsByStatus(ctx, st.StoreID)
-		if err != nil {
-			return fmt.Errorf("social：計算貼文篇數：%w", err)
+	rows, err := s.q(ctx).CountStorePostsByStatus(ctx, st.StoreID)
+	if err != nil {
+		return out, fmt.Errorf("social：計算貼文篇數：%w", err)
+	}
+	for _, r := range rows {
+		status := model.PostStatus(r.Status)
+		if !validStatus(status) {
+			return out, fmt.Errorf("social：貼文 status %q 不在值域內", r.Status)
 		}
-		for _, r := range rows {
-			status := model.PostStatus(r.Status)
-			if !validStatus(status) {
-				return fmt.Errorf("social：貼文 status %q 不在值域內", r.Status)
-			}
-			out.Posts[status] = r.Posts
-		}
-		if out.Scheduled, err = q.CountPendingSchedulesOfStore(ctx, st.StoreID); err != nil {
-			return fmt.Errorf("social：計算待發布排程：%w", err)
-		}
-		return nil
-	})
-	return out, err
+		out.Posts[status], out.Scheduled[status] = r.Posts, r.Scheduled
+	}
+	return out, nil
 }

@@ -1,31 +1,44 @@
 "use client";
 
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { ApiClientError } from "@/lib/api/client";
 import type { MyPostDetail } from "@/lib/api/openapi-types";
-import { sellerPostRepo } from "@/lib/seller/repo";
+import { useSellerDataScope } from "@/lib/seller-data/scope";
 import PostComposeClient from "./PostComposeClient";
 
+function isNotFound(error: unknown): boolean {
+	if (error instanceof ConnectError) return error.code === Code.NotFound;
+	return (
+		error instanceof ApiClientError &&
+		(error.status === 404 || error.code === 404)
+	);
+}
+
 export default function PostEditClient({ id }: { id: string }) {
+	const t = useTranslations("seller.postComposer");
+	const scope = useSellerDataScope();
+	const posts = scope.repos.posts;
 	const [detail, setDetail] = React.useState<MyPostDetail | null>(null);
 	const [loading, setLoading] = React.useState(true);
-	const [error, setError] = React.useState<string | null>(null);
+	const [failure, setFailure] = React.useState<
+		"notFound" | "loadFailed" | null
+	>(null);
 
 	React.useEffect(() => {
 		let cancelled = false;
 		(async () => {
 			try {
-				const d = await sellerPostRepo.fetchSellerPostDetail(id);
+				const d = await posts.fetchSellerPostDetail(id);
 				if (cancelled) return;
 				setDetail(d);
 			} catch (e) {
 				if (cancelled) return;
-				const notFound =
-					e instanceof ApiClientError && (e.status === 404 || e.code === 404);
-				setError(notFound ? "找不到這則動態" : "載入動態失敗");
+				setFailure(isNotFound(e) ? "notFound" : "loadFailed");
 			} finally {
 				if (!cancelled) setLoading(false);
 			}
@@ -33,31 +46,35 @@ export default function PostEditClient({ id }: { id: string }) {
 		return () => {
 			cancelled = true;
 		};
-	}, [id]);
+	}, [id, posts]);
 
 	if (loading) {
 		return (
 			<div className="post-compose">
-				<SellerPageShell title="編輯貼文">
-					<p className="post-compose__hint">載入中…</p>
+				<SellerPageShell title={t("editTitle")}>
+					<p className="post-compose__hint">{t("loading")}</p>
 				</SellerPageShell>
 			</div>
 		);
 	}
 
-	if (error || !detail) {
+	if (failure || !detail) {
 		return (
 			<div className="post-compose">
 				<BackLink
-					fallbackHref="/seller-center/posts"
+					fallbackHref={
+						scope.workspaceBase
+							? `${scope.workspaceBase}/posts`
+							: "/seller-center/posts"
+					}
 					className="post-compose__back"
 				>
 					<AppIcon name="arrow-left" size={16} />
-					返回
+					{t("back")}
 				</BackLink>
-				<SellerPageShell title="編輯貼文">
+				<SellerPageShell title={t("editTitle")}>
 					<p className="post-compose__error" role="alert">
-						{error ?? "找不到這則動態"}
+						{t(failure ?? "notFound")}
 					</p>
 				</SellerPageShell>
 			</div>
@@ -73,6 +90,8 @@ export default function PostEditClient({ id }: { id: string }) {
 				content: detail.content,
 				imageKey: detail.imageKeys[0],
 				etag: detail.etag,
+				publishStatus: detail.publishStatus,
+				scheduledPublishAt: detail.scheduledPublishAt,
 				productId:
 					linkedProductId != null ? String(linkedProductId) : undefined,
 			}}

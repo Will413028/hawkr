@@ -1,9 +1,9 @@
 import type { DescService } from "@bufbuild/protobuf";
-import type { Client } from "@connectrpc/connect";
 import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import type { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	DELEGATED_SESSION_HEADER,
 	isDelegatedSessionId,
@@ -14,14 +14,10 @@ import { getVisitorIp } from "@/lib/http/visitor-ip";
 import {
 	assertDelegatedBrowserRequest,
 	DelegatedRequestRejectedError,
-	readIdempotencyKey,
 } from "./_csrf";
 import {
-	callDelegatedConnect,
 	callDelegatedRpc,
 	type DelegatedCredentials,
-	type DelegatedUpstreamResult,
-	type DelegatedUpstreamTimeout,
 	DelegatedUpstreamUnavailableError,
 	delegatedJson,
 	UPSTREAM_FAILURE,
@@ -29,76 +25,8 @@ import {
 
 export { UPSTREAM_FAILURE } from "./_upstream";
 
-const NUMERIC_ID_PATTERN = /^\d{1,19}$/;
-
-const POST_ID_PATTERN =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-const STAGED_TOKEN_PATTERN = /^[A-Za-z0-9._~-]{1,1024}$/;
-
-function segment(value: string, pattern: RegExp): string {
-	if (!pattern.test(value)) {
-		throw new DelegatedRequestRejectedError("INVALID_PATH_PARAM", 400);
-	}
-	return value;
-}
-
-export function numericSegment(value: string): string {
-	return segment(value, NUMERIC_ID_PATTERN);
-}
-
-export function postIdSegment(value: string): string {
-	return segment(value, POST_ID_PATTERN);
-}
-
-export function stagedTokenSegment(value: string): string {
-	return segment(value, STAGED_TOKEN_PATTERN);
-}
-
-function respond(result: DelegatedUpstreamResult): Response {
-	if (result.ok) {
-		return delegatedJson(
-			{ code: 0, data: result.data ?? null, traceId: result.traceId },
-			200,
-		);
-	}
-	if (result.code !== null && result.status >= 400 && result.status <= 599) {
-		return delegatedJson(
-			{ code: result.code, traceId: result.traceId },
-			result.status,
-		);
-	}
-	return delegatedJson(
-		{ code: UPSTREAM_FAILURE, traceId: result.traceId },
-		502,
-	);
-}
-
 function rejection(error: DelegatedRequestRejectedError): Response {
 	return delegatedJson({ code: error.code }, error.status);
-}
-
-async function readJsonBody(request: Request): Promise<unknown> {
-	const raw = await request.text();
-	if (raw === "") return undefined;
-	try {
-		return JSON.parse(raw);
-	} catch {
-		throw new DelegatedRequestRejectedError("INVALID_BODY", 400);
-	}
-}
-
-function buildQuery(request: Request, allowed: readonly string[]): string {
-	const incoming = new URL(request.url).searchParams;
-	const out = new URLSearchParams();
-	for (const [key, value] of incoming) {
-		if (!allowed.includes(key)) {
-			throw new DelegatedRequestRejectedError("INVALID_QUERY", 400);
-		}
-		out.append(key, value);
-	}
-	const query = out.toString();
-	return query === "" ? "" : `?${query}`;
 }
 
 function assertWorkspaceHost(request: Request): void {
@@ -119,100 +47,14 @@ function readCredentials(request: Request): DelegatedCredentials {
 	return { identityToken, sessionId };
 }
 
-export interface DelegatedConnectInput {
-	json: unknown;
-	query: URLSearchParams;
-
-	requestId: string | null;
-}
-
-type DelegatedConnectCall<S extends DescService = typeof SocialAppService> = (
-	client: Client<S>,
-	options: { headers: Headers; timeoutMs: number },
-) => Promise<unknown>;
-
-export interface DelegatedConnectSpec<
-	S extends DescService = typeof SocialAppService,
-> {
-	service?: S;
-	method: "GET" | "POST" | "PATCH";
-	timeout: DelegatedUpstreamTimeout;
-
-	query?: readonly string[];
-
-	build: (input: DelegatedConnectInput) => DelegatedConnectCall<S>;
-}
-
-const IDEMPOTENCY_HEX = /^(?:adm-)?([0-9a-f]{32})$/;
-
-function requestIdFromIdempotencyKey(key: string | null): string | null {
-	if (key === null) return null;
-	const m = IDEMPOTENCY_HEX.exec(key);
-	if (!m)
-		throw new DelegatedRequestRejectedError("INVALID_IDEMPOTENCY_KEY", 400);
-	const h = m[1] as string;
-	const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-	if (id[14] !== "4" || !"89ab".includes(id[19] as string)) {
-		throw new DelegatedRequestRejectedError("INVALID_IDEMPOTENCY_KEY", 400);
-	}
-	return id;
-}
-
-export async function forwardDelegatedConnect<
-	S extends DescService = typeof SocialAppService,
->(
-	request: Request,
-	source: DelegatedConnectSpec<S> | (() => DelegatedConnectSpec<S>),
-): Promise<Response> {
-	let spec: DelegatedConnectSpec<S>;
-	let credentials: DelegatedCredentials;
-	let call: DelegatedConnectCall<S>;
-	try {
-		assertWorkspaceHost(request);
-		spec = typeof source === "function" ? source() : source;
-		assertDelegatedBrowserRequest(request);
-		credentials = readCredentials(request);
-		const search = buildQuery(request, spec.query ?? []);
-		const json =
-			spec.method === "GET" ? undefined : await readJsonBody(request);
-		call = spec.build({
-			json,
-			query: new URLSearchParams(
-				search.startsWith("?") ? search.slice(1) : search,
-			),
-			requestId: requestIdFromIdempotencyKey(readIdempotencyKey(request)),
-		});
-	} catch (error) {
-		if (error instanceof DelegatedRequestRejectedError) return rejection(error);
-		throw error;
-	}
-
-	try {
-		const result = await callDelegatedConnect<S>({
-			service: spec.service,
-			call,
-			timeout: spec.timeout,
-			credentials,
-			visitorIp: getVisitorIp(request),
-		});
-		return respond(result);
-	} catch (error) {
-		if (error instanceof DelegatedUpstreamUnavailableError) {
-			return delegatedJson(
-				{ code: UPSTREAM_FAILURE },
-				error.timedOut ? 504 : 502,
-			);
-		}
-		throw error;
-	}
-}
-
 const DELEGATED_RPC_SERVICES: ReadonlyMap<string, DescService> = new Map<
 	string,
 	DescService
 >([
 	[SellerCatalogAppService.typeName, SellerCatalogAppService],
 	[SellerAppService.typeName, SellerAppService],
+	[SocialAppService.typeName, SocialAppService],
+	[MediaAppService.typeName, MediaAppService],
 	[DelegationAdminService.typeName, DelegationAdminService],
 ]);
 
@@ -221,6 +63,25 @@ const DELEGATED_RPC_METHOD_ALLOWLIST: ReadonlyMap<
 	ReadonlySet<string>
 > = new Map([
 	[SellerAppService.typeName, new Set(["GetMyStore", "UpdateMyStore"])],
+	[
+		SocialAppService.typeName,
+		new Set([
+			"CancelPostSchedule",
+			"CreatePost",
+			"DeletePost",
+			"GetMyPost",
+			"GetStoreSocialSummary",
+			"ListMyPosts",
+			"PublishPost",
+			"SchedulePost",
+			"UnpublishPost",
+			"UpdatePost",
+		]),
+	],
+	[
+		MediaAppService.typeName,
+		new Set(["BeginUpload", "CompleteUpload", "GetUpload"]),
+	],
 	[
 		DelegationAdminService.typeName,
 		new Set(["GetSession", "EndSession", "GetSessionSummary"]),

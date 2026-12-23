@@ -19,12 +19,23 @@ vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => ({
 		mode: state.mode,
 		ownerStoreId: "7",
-		keys: { posts: (id: string) => ["posts", id] },
+		workspaceBase: null,
+		hasCapability: () => true,
+		keys: {
+			posts: (id: string, params: unknown) => ["posts", id, params],
+		},
 		canRead: () => true,
 		repos: {
 			posts: {
 				fetchSellerPosts: (...args: unknown[]) => fetchSellerPosts(...args),
 				fetchSellerPostDetail: vi.fn(),
+				fetchPostCounts: async () => ({
+					all: 1,
+					published: 1,
+					scheduled: 0,
+					draft: 0,
+					unpublished: 0,
+				}),
 			},
 		},
 	}),
@@ -150,7 +161,10 @@ afterEach(() => {
 describe("seller posts list while the store is restricted", () => {
 	it("shows the notice, disables publish and edit, and keeps delete", async () => {
 		state.suspended = true;
-		fetchSellerPosts.mockResolvedValue([post("1")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [post("1")],
+			nextPageToken: "",
+		});
 		mount();
 		await waitFor(() => screen.getByText("刪除"));
 
@@ -167,7 +181,10 @@ describe("seller posts list while the store is restricted", () => {
 				{ capability: SellerCapability.MARKETING, active: false, missing: [] },
 			],
 		};
-		fetchSellerPosts.mockResolvedValue([post("1")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [post("1")],
+			nextPageToken: "",
+		});
 		mount();
 		await waitFor(() => screen.getByText("刪除"));
 
@@ -179,7 +196,10 @@ describe("seller posts list while the store is restricted", () => {
 	});
 
 	it("an active store gets no notice and enabled entries", async () => {
-		fetchSellerPosts.mockResolvedValue([post("1")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [post("1")],
+			nextPageToken: "",
+		});
 		mount();
 		await waitFor(() => screen.getByText("刪除"));
 
@@ -188,14 +208,17 @@ describe("seller posts list while the store is restricted", () => {
 		expect(disabledOf("編輯")).toEqual([false]);
 	});
 
-	it("the delegated workspace is not the store itself: no notice, no lock", async () => {
+	it("a delegated admin follows the same store state as the owner", async () => {
 		state.suspended = true;
 		state.mode = "delegated";
-		fetchSellerPosts.mockResolvedValue([post("1")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [post("1")],
+			nextPageToken: "",
+		});
 		mount();
-		await waitFor(() => screen.getByText("發布動態"));
+		await waitFor(() => screen.getByText("刪除"));
 
-		expect(screen.queryByText(NOTICE)).toBeNull();
-		expect(disabledOf("發布動態")).toEqual([false]);
+		expect(screen.getByText(NOTICE)).toBeTruthy();
+		expect(disabledOf("發布動態")).toEqual([true]);
 	});
 });

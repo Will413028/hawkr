@@ -2,14 +2,12 @@ import { createClient } from "@connectrpc/connect";
 import {
 	type PublicUploadClient,
 	type PutTransport,
-	uploadDelegatedPublicFile,
 	uploadPublicFile,
 } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { createUiText, type Translate } from "@hawkr/ui-text/format";
 import { commonUnknown, mediaRejectReason } from "@hawkr/ui-text/keys";
 import { createTranslator } from "next-intl";
-import type { RepoFetcher } from "@/lib/api/delegated";
 import { authedTransport } from "@/lib/connect/transport";
 import { activeLocale } from "@/lib/intl/active-locale";
 import { messagesFor } from "@/lib/intl/config";
@@ -38,39 +36,21 @@ export interface MediaUploadRepo {
 	): Promise<UploadedAsset>;
 }
 
-export interface MediaUploadRepoOptions {
-	root?: string;
+export function createMediaUploadRepo(
+	clientFor: () => PublicUploadClient = appUploadClient,
+): MediaUploadRepo {
+	const upload: PublicUploader = (file, onProgress) =>
+		uploadPublicFile(clientFor(), file, { onProgress, put: xhrPut });
+	return {
+		uploadImageFile: (file, onProgress, uploadOptions) =>
+			uploadImageFileWith(upload, file, onProgress, uploadOptions),
+	};
 }
 
 type PublicUploader = (
 	file: File,
 	onProgress?: (ratio: number) => void,
 ) => ReturnType<typeof uploadPublicFile>;
-
-export function createMediaUploadRepo(
-	fetcher?: RepoFetcher,
-	options: MediaUploadRepoOptions = {},
-): MediaUploadRepo {
-	const upload: PublicUploader = fetcher
-		? (file, onProgress) =>
-				uploadDelegatedPublicFile(
-					delegatedUploadClient(
-						fetcher,
-						options.root ?? "/media/upload_sessions",
-					),
-					file,
-					{ onProgress, put: xhrPut },
-				)
-		: (file, onProgress) =>
-				uploadPublicFile(appUploadClient(), file, {
-					onProgress,
-					put: xhrPut,
-				});
-	return {
-		uploadImageFile: (file, onProgress, uploadOptions) =>
-			uploadImageFileWith(upload, file, onProgress, uploadOptions),
-	};
-}
 
 export const mediaUploadRepo = createMediaUploadRepo();
 
@@ -82,59 +62,6 @@ export const uploadImageFile: MediaUploadRepo["uploadImageFile"] = (
 
 function appUploadClient(): PublicUploadClient {
 	return createClient(MediaAppService, authedTransport());
-}
-
-interface BeginWire {
-	stagedToken: string;
-	uploadUrl: string;
-	uploadHeaders: Record<string, string>;
-}
-
-interface GetWire {
-	state: number;
-	rejectReason: number | null;
-}
-
-function delegatedUploadClient(
-	fetcher: RepoFetcher,
-	root: string,
-): PublicUploadClient {
-	const token = (stagedToken: string) => encodeURIComponent(stagedToken);
-	const client = {
-		beginUpload: async (req: {
-			size: bigint;
-			contentType: string;
-			md5: string;
-		}) => {
-			const env = await fetcher<BeginWire>(root, {
-				method: "POST",
-				json: {
-					size: String(req.size),
-					contentType: req.contentType,
-					md5: req.md5,
-				},
-			});
-			if (!env.data?.stagedToken || !env.data.uploadUrl) {
-				throw new Error("建立上傳工作階段失敗");
-			}
-			return env.data;
-		},
-		completeUpload: async (req: { stagedToken: string }) => {
-			await fetcher(`${root}/${token(req.stagedToken)}/complete`, {
-				method: "POST",
-			});
-			return {};
-		},
-		getUpload: async (req: { stagedToken: string }) => {
-			const env = await fetcher<GetWire>(`${root}/${token(req.stagedToken)}`);
-			if (!env.data) throw new Error("getUpload response has no data");
-			return {
-				state: env.data.state,
-				rejectReason: env.data.rejectReason ?? undefined,
-			};
-		},
-	};
-	return client as unknown as PublicUploadClient;
 }
 
 const xhrPut: PutTransport = (req) =>

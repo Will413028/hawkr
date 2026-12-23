@@ -2125,9 +2125,6 @@ public nonisolated struct Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse: S
   /// 每個貼文狀態一項（DRAFT、PUBLISHED、UNPUBLISHED 都會有，沒有貼文時是 0），不含已刪除的貼文。
   public var postCounts: [Hawkr_Social_V1alpha1_PostStatusCount] = []
 
-  /// 有待發布排程的貼文篇數；它們的狀態是 DRAFT 或 UNPUBLISHED，所以也算在 post_counts 裡。
-  public var scheduledPostCount: Int64 = 0
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2142,6 +2139,8 @@ public nonisolated struct Hawkr_Social_V1alpha1_PostStatusCount: Sendable {
   public var status: Hawkr_Social_V1alpha1_PostStatus = .unspecified
 
   public var count: Int64 = 0
+
+  public var scheduledCount: Int64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5327,7 +5326,7 @@ nonisolated extension Hawkr_Social_V1alpha1_GetStoreSocialSummaryRequest: SwiftP
 
 nonisolated extension Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetStoreSocialSummaryResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}post_counts\0\u{3}scheduled_post_count\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}post_counts\0\u{b}scheduled_post_count\0\u{c}\u{2}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5336,7 +5335,6 @@ nonisolated extension Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse: Swift
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.postCounts) }()
-      case 2: try { try decoder.decodeSingularInt64Field(value: &self.scheduledPostCount) }()
       default: break
       }
     }
@@ -5346,15 +5344,11 @@ nonisolated extension Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse: Swift
     if !self.postCounts.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.postCounts, fieldNumber: 1)
     }
-    if self.scheduledPostCount != 0 {
-      try visitor.visitSingularInt64Field(value: self.scheduledPostCount, fieldNumber: 2)
-    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse, rhs: Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse) -> Bool {
     if lhs.postCounts != rhs.postCounts {return false}
-    if lhs.scheduledPostCount != rhs.scheduledPostCount {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5362,7 +5356,7 @@ nonisolated extension Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse: Swift
 
 nonisolated extension Hawkr_Social_V1alpha1_PostStatusCount: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PostStatusCount"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}count\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}count\0\u{3}scheduled_count\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5372,6 +5366,7 @@ nonisolated extension Hawkr_Social_V1alpha1_PostStatusCount: SwiftProtobuf.Messa
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularEnumField(value: &self.status) }()
       case 2: try { try decoder.decodeSingularInt64Field(value: &self.count) }()
+      case 3: try { try decoder.decodeSingularInt64Field(value: &self.scheduledCount) }()
       default: break
       }
     }
@@ -5384,12 +5379,16 @@ nonisolated extension Hawkr_Social_V1alpha1_PostStatusCount: SwiftProtobuf.Messa
     if self.count != 0 {
       try visitor.visitSingularInt64Field(value: self.count, fieldNumber: 2)
     }
+    if self.scheduledCount != 0 {
+      try visitor.visitSingularInt64Field(value: self.scheduledCount, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Social_V1alpha1_PostStatusCount, rhs: Hawkr_Social_V1alpha1_PostStatusCount) -> Bool {
     if lhs.status != rhs.status {return false}
     if lhs.count != rhs.count {return false}
+    if lhs.scheduledCount != rhs.scheduledCount {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

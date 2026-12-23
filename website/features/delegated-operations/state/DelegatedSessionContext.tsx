@@ -63,10 +63,6 @@ export function useDelegatedSession(): DelegatedSessionContextValue {
 	return value;
 }
 
-export function useOptionalDelegatedSession(): DelegatedSessionContextValue | null {
-	return React.useContext(DelegatedSessionContext);
-}
-
 export function DelegatedSessionProvider({
 	sessionId: pageId,
 	admOrigin,

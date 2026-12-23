@@ -24,7 +24,7 @@ interface Props {
 
 	storePublic: boolean | undefined;
 
-	delegated?: boolean;
+	allowBlockAuthor?: boolean;
 	onClose: () => void;
 }
 
@@ -41,7 +41,7 @@ export default function SellerPostDetailModal({
 	open,
 	post,
 	storePublic,
-	delegated = false,
+	allowBlockAuthor = true,
 	onClose,
 }: Props) {
 	const [mounted, setMounted] = React.useState(false);
@@ -187,7 +187,7 @@ export default function SellerPostDetailModal({
 					<PostComments
 						postId={post.id}
 						viewer={post.viewer}
-						allowBlockAuthor={!delegated}
+						allowBlockAuthor={allowBlockAuthor}
 					/>
 				</aside>
 			</section>

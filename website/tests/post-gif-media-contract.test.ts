@@ -177,7 +177,11 @@ test("post composer sends normalized GIF files through the same crop queue", () 
 	assert.match(gifBranch, /setPendingImage\(normalizeGifUploadFile\(file\)\)/);
 	assert.match(gifBranch, /return;/);
 	assert.doesNotMatch(gifBranch, /handleCroppedImage/);
-	assert.match(handler, /setError\("[^"]*GIF[^"]*"\)/);
+	assert.match(handler, /setError\(t\("imageTypeError"\)\)/);
+	assert.match(
+		source("messages/zh-TW.json"),
+		/"imageTypeError": "[^"]*GIF[^"]*"/,
+	);
 	assert.ok(
 		handler.indexOf("setPendingImage(normalizeGifUploadFile(file))") <
 			handler.indexOf("setPendingImage(file)"),
@@ -352,9 +356,9 @@ test("published post thumbnails keep the authored 4:3 frame without a second cro
 	assert.match(megaMenu, /aspect-\[4\/3\]/);
 
 	const delegatedImageRule = between(
-		delegatedCss,
-		".adm-post-preview__image {",
-		".adm-post-preview__tags",
+		sellerCss,
+		".post-compose__preview-image {",
+		".post-compose__preview-product",
 	);
 	assert.match(delegatedImageRule, /aspect-ratio:\s*4\s*\/\s*3/);
 	assert.match(delegatedImageRule, /object-fit:\s*contain/);

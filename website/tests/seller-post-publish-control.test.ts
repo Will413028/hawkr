@@ -4,25 +4,27 @@ import { test } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import PostPublishControl from "../features/seller-center/posts/PostPublishControl";
-import {
-	POST_PUBLISH_ACTION_LABEL,
-	postPublishToggleTarget,
-} from "../features/seller-center/posts/postPublishActions";
+import { postPublishToggleTarget } from "../features/seller-center/posts/postPublishActions";
 import { PostPublishStatus } from "../lib/codemeta/enums";
+import { IntlTestWrapper } from "./mocks/intl-test-wrapper";
 
-const PUBLISH_LABEL = POST_PUBLISH_ACTION_LABEL[PostPublishStatus.PUBLISHED];
-const UNPUBLISH_LABEL =
-	POST_PUBLISH_ACTION_LABEL[PostPublishStatus.UNPUBLISHED];
+const PUBLISH_LABEL = "發布";
+const REPUBLISH_LABEL = "重新上架";
+const UNPUBLISH_LABEL = "下架";
 
 function render(
 	props: Partial<React.ComponentProps<typeof PostPublishControl>> = {},
 ): string {
 	return renderToStaticMarkup(
-		React.createElement(PostPublishControl, {
-			hasImage: true,
-			onToggle: () => {},
-			...props,
-		}),
+		React.createElement(
+			IntlTestWrapper,
+			null,
+			React.createElement(PostPublishControl, {
+				hasImage: true,
+				onToggle: () => {},
+				...props,
+			}),
+		),
 	);
 }
 
@@ -49,7 +51,17 @@ function firstClickHandler(
 function activate(
 	props: React.ComponentProps<typeof PostPublishControl>,
 ): void {
-	const control = PostPublishControl(props);
+	let control: React.ReactNode = null;
+	renderToStaticMarkup(
+		React.createElement(
+			IntlTestWrapper,
+			null,
+			React.createElement(() => {
+				control = PostPublishControl(props);
+				return null;
+			}),
+		),
+	);
 	const onClick = firstClickHandler(control);
 	assert.ok(onClick, "發布控制項必須保留可觸發提示的 click handler");
 	onClick({
@@ -113,8 +125,8 @@ test("② 已發布的貼文有「下架」入口", () => {
 test("已下架的貼文可以再次發布", () => {
 	const html = render({ publishStatus: PostPublishStatus.UNPUBLISHED });
 	assert.ok(
-		hasVisibleLabel(html, PUBLISH_LABEL),
-		`4403 應給「${PUBLISH_LABEL}」`,
+		hasVisibleLabel(html, REPUBLISH_LABEL),
+		`4403 應給「${REPUBLISH_LABEL}」`,
 	);
 	assert.equal(actionButton(html)?.disabled, false);
 });
@@ -134,7 +146,14 @@ test("無圖的未發布／已下架貼文：發布呈現照片閘門，觸發�
 		};
 		const html = render(props);
 
-		assert.ok(hasVisibleLabel(html, PUBLISH_LABEL));
+		assert.ok(
+			hasVisibleLabel(
+				html,
+				publishStatus === PostPublishStatus.UNPUBLISHED
+					? REPUBLISH_LABEL
+					: PUBLISH_LABEL,
+			),
+		);
 		assert.match(
 			html,
 			/data-image-required="true"/,
@@ -217,7 +236,7 @@ test("③ 停權賣家仍看得到下架入口（收縮型自清不可被拿走�
 });
 
 test("④ 任何狀態組合都不提供「改回未發布」的選項", () => {
-	const draftLabel = "未發布";
+	const draftLabel = "草稿";
 	for (const publishStatus of [
 		PostPublishStatus.DRAFT,
 		PostPublishStatus.PUBLISHED,
@@ -288,13 +307,16 @@ test("賣家貼文列表的桌機／手機入口都傳入停權、平台下架�
 		"沒把停權旗標傳進去 ⇒ 停權賣家會看到一顆按下去必定 9240 的發布鍵",
 	);
 	assert.ok(
-		/hidden=\{isPostHidden\(p\)\}/.test(source),
+		/hidden=\{isPostHidden\(post\)\}/.test(source),
 		"沒把平台下架旗標傳進去 ⇒ 會宣稱一則被平台下架的貼文發布後買家看得到",
 	);
-	assert.equal(
-		source.match(/hasImage=\{Boolean\((?:p|post)\.imageKeys\[0\]\)\}/g)?.length,
-		2,
-		"桌機 p 與手機 post 都必須用各自的 imageKeys[0] 判斷；漏一邊就能從該版型無圖發布",
+	assert.ok(
+		/hasImage=\{Boolean\(post\.imageKeys\[0\]\)\}/.test(source),
+		"沒用該列的 imageKeys[0] 判斷就能無圖發布",
+	);
+	assert.ok(
+		/\{rowActions\(p\)\}/.test(source) && /\{rowActions\(post\)\}/.test(source),
+		"桌機與手機要共用同一組列上按鈕",
 	);
 });
 

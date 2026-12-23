@@ -164,7 +164,7 @@ func TestStoreSocialSummaryCountsPostsByStatus(t *testing.T) {
 	st := f.store(t, storeID)
 
 	empty := mustV[social.StoreSummary](t)(f.module.StoreSocialSummary(ctx, st))
-	if len(empty.Posts) != len(social.PostStatusValues()) || empty.Scheduled != 0 {
+	if len(empty.Posts) != len(social.PostStatusValues()) || empty.Scheduled[social.StatusDraft] != 0 {
 		t.Fatalf("沒有貼文時每個狀態都要有一項：%+v", empty)
 	}
 	for status, n := range empty.Posts {
@@ -188,12 +188,34 @@ func TestStoreSocialSummaryCountsPostsByStatus(t *testing.T) {
 	f.schedule(t, storeID, scheduledDraft, time.Hour, f.owner())
 
 	got := mustV[social.StoreSummary](t)(f.module.StoreSocialSummary(ctx, st))
-	if got.Posts[social.StatusDraft] != 2 || got.Posts[social.StatusPublished] != 3 || got.Posts[social.StatusUnpublished] != 1 || got.Scheduled != 1 {
+	if got.Posts[social.StatusDraft] != 2 || got.Posts[social.StatusPublished] != 3 || got.Posts[social.StatusUnpublished] != 1 || got.Scheduled[social.StatusDraft] != 1 || got.Scheduled[social.StatusPublished] != 0 || got.Scheduled[social.StatusUnpublished] != 0 {
 		t.Fatalf("summary = %+v，預期 草稿 2、已發布 3、已下架 1、待發布排程 1", got)
 	}
 	must(t, f.cancelSchedule(t, storeID, scheduledDraft))
-	if got = mustV[social.StoreSummary](t)(f.module.StoreSocialSummary(ctx, st)); got.Scheduled != 0 || got.Posts[social.StatusDraft] != 2 {
+	if got = mustV[social.StoreSummary](t)(f.module.StoreSocialSummary(ctx, st)); got.Scheduled[social.StatusDraft] != 0 || got.Posts[social.StatusDraft] != 2 {
 		t.Fatalf("取消排程後：%+v", got)
+	}
+}
+
+func TestStoreSocialSummaryCountsScheduledPostsPerStatus(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	st := f.store(t, storeID)
+
+	draft := f.draft(t, storeID)
+	f.draft(t, storeID)
+	unpublished := f.publishedPost(t, storeID, "下架後排程")
+	_, err := f.module.UnpublishPost(ctx, st, unpublished.ID, f.current(t, storeID, unpublished).Version, nil)
+	must(t, err)
+	f.schedule(t, storeID, draft, time.Hour, f.owner())
+	f.schedule(t, storeID, unpublished, time.Hour, f.owner())
+
+	got := mustV[social.StoreSummary](t)(f.module.StoreSocialSummary(ctx, st))
+	if got.Posts[social.StatusDraft] != 2 || got.Scheduled[social.StatusDraft] != 1 ||
+		got.Posts[social.StatusUnpublished] != 1 || got.Scheduled[social.StatusUnpublished] != 1 {
+		t.Fatalf("summary = %+v，預期 草稿 2（排程 1）、已下架 1（排程 1）", got)
 	}
 }
 

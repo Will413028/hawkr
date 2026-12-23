@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ApiEnvelope } from "@/lib/api/client";
-import type { RepoFetcher } from "@/lib/api/delegated";
 import {
 	DelegatedRuntimeTransportError,
 	enterDelegatedRuntime,
 } from "@/lib/api/delegated-runtime";
-import { createMediaUploadRepo, uploadImageFile } from "@/lib/media/upload";
+import { uploadImageFile } from "@/lib/media/upload";
 import { fetchOrder } from "@/lib/orders/repo";
 import { fetchMyStore, fetchSellerPosts } from "@/lib/seller/repo";
 
@@ -82,48 +80,5 @@ describe("② 賣家路徑：同一批函式一個都不能 throw", () => {
 		).catch((e) => e);
 		expect(error).not.toBeInstanceOf(DelegatedRuntimeTransportError);
 		expect(urls[0]).toContain("MediaAppService/BeginUpload");
-	});
-});
-
-describe("③ 注入的 fetcher：代行執行期照常運作", () => {
-	function recordingFetcher() {
-		const seen: Array<{ path: string; method: string }> = [];
-		const fetcher = (async <T>(
-			path: string,
-			opts: { method?: string } = {},
-		) => {
-			seen.push({ path, method: opts.method ?? "GET" });
-			return { code: 0, data: {} as T } satisfies ApiEnvelope<T>;
-		}) as RepoFetcher;
-		return { seen, fetcher };
-	}
-
-	it("資源工廠都吃得到注入的 root，且不經過賣家傳輸層", async () => {
-		const { fetchSpy } = stubBrowserFetch();
-		enterDelegated();
-		const { seen, fetcher } = recordingFetcher();
-
-		await createMediaUploadRepo(fetcher, { root: "/media/upload_sessions" })
-			.uploadImageFile(
-				new File([new Uint8Array([1])], "a.png", { type: "image/png" }),
-				undefined,
-				{ compress: false },
-			)
-			.catch(() => undefined);
-
-		expect(seen.map((call) => call.path)).toEqual(["/media/upload_sessions"]);
-		expect(fetchSpy).not.toHaveBeenCalled();
-	});
-
-	it("工廠不帶 root 時等於賣家路徑（預設值就是既有端點）", async () => {
-		const { seen, fetcher } = recordingFetcher();
-		await createMediaUploadRepo(fetcher)
-			.uploadImageFile(
-				new File([new Uint8Array([1])], "a.png", { type: "image/png" }),
-				undefined,
-				{ compress: false },
-			)
-			.catch(() => undefined);
-		expect(seen.map((call) => call.path)).toEqual(["/media/upload_sessions"]);
 	});
 });

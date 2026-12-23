@@ -13,6 +13,7 @@ import {
 	StoreSchema,
 	UpdateMyStoreResponseSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { createPostShelf } from "./fake-post-shelf";
 
 export const E2E_ADMIN_TOKEN = "e2e.admin.identity";
 
@@ -22,11 +23,41 @@ const GET_MY_STORE_PATH = "/hawkr.seller.v1alpha1.SellerAppService/GetMyStore";
 const UPDATE_MY_STORE_PATH =
 	"/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore";
 
-const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-1000([0-9]{8})$/;
+const SOCIAL_PATH = "/hawkr.social.v1alpha1.SocialAppService/";
+const LIST_PRODUCTS_PATH =
+	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/ListMyProducts";
 
-export function delegatedStoreFixture() {
+const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([12])000([0-9]{8})$/;
+
+const POST_CAPABILITIES = [
+	Capability.POSTS_READ,
+	Capability.POSTS_WRITE,
+	Capability.POSTS_PUBLISH,
+	Capability.POSTS_DELETE,
+];
+
+const shelves = new Map<string, ReturnType<typeof createPostShelf>>();
+
+function shelfOf(sessionId: string) {
+	let shelf = shelves.get(sessionId);
+	if (!shelf) {
+		shelf = createPostShelf([
+			{
+				id: "22222222-2222-4222-8222-222222222222",
+				body: "代行排程貼文",
+				status: "POST_STATUS_DRAFT",
+				publishTime: "2030-01-01T04:00:00Z",
+				etag: "3",
+			},
+		]);
+		shelves.set(sessionId, shelf);
+	}
+	return shelf;
+}
+
+export function delegatedStoreFixture({ postsLimited = false } = {}) {
 	const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
-	const sessionId = `0196a2b0-0000-7000-8000-1000${digits}`;
+	const sessionId = `0196a2b0-0000-7000-8000-${postsLimited ? 2 : 1}000${digits}`;
 	return {
 		sessionId,
 		storeId: `9${digits}`,
@@ -40,13 +71,14 @@ const storeNames = new Map<string, string>();
 function fixtureOfSession(sessionId: string) {
 	const match = SESSION_ID_PATTERN.exec(sessionId);
 	if (!match) return null;
-	const [, digits] = match;
+	const [, variant, digits] = match;
 	const storeId = `9${digits}`;
 	return {
 		sessionId,
 		storeId,
 		storeCode: `8${digits}`,
 		storeName: storeNames.get(storeId) ?? `代行店 ${digits}`,
+		postsLimited: variant === "2",
 	};
 }
 
@@ -100,7 +132,12 @@ export function handleDelegation(
 	const getsSession = pathname.endsWith(GET_DELEGATION_SESSION_PATH);
 	const getsStore = pathname.endsWith(GET_MY_STORE_PATH);
 	const updatesStore = pathname.endsWith(UPDATE_MY_STORE_PATH);
-	if (!getsSession && !getsStore && !updatesStore) return false;
+	const social = pathname.includes(SOCIAL_PATH)
+		? pathname.slice(pathname.lastIndexOf("/") + 1)
+		: null;
+	const listsProducts = pathname.endsWith(LIST_PRODUCTS_PATH);
+	if (!getsSession && !getsStore && !updatesStore && !social && !listsProducts)
+		return false;
 	if (req.headers.authorization !== `Bearer ${E2E_ADMIN_TOKEN}`) {
 		refuse(res, 401, "unauthenticated");
 		return true;
@@ -113,6 +150,18 @@ export function handleDelegation(
 		);
 		if (!fixture) {
 			refuse(res, 404, "not_found");
+			return;
+		}
+		if (social) {
+			send(
+				res,
+				200,
+				JSON.stringify(shelfOf(fixture.sessionId).answer(social, body)),
+			);
+			return;
+		}
+		if (listsProducts) {
+			send(res, 200, JSON.stringify({ products: [], nextPageToken: "" }));
 			return;
 		}
 		if (getsSession) {
@@ -134,6 +183,9 @@ export function handleDelegation(
 							capabilities: [
 								Capability.STOREFRONT_READ,
 								Capability.STOREFRONT_WRITE,
+								...(fixture.postsLimited
+									? [Capability.POSTS_READ, Capability.POSTS_WRITE]
+									: POST_CAPABILITIES),
 							],
 							issueTime: timestampFromDate(new Date()),
 							expireTime: timestampFromDate(new Date(Date.now() + 20 * 60_000)),

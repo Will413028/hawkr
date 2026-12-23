@@ -83,7 +83,6 @@ function delegatedScope(capabilities: string[]) {
 		canRead: () => true,
 		ownerStoreId: "2685914682",
 		confirmMutation: async () => ({ ok: true as const }),
-		delegatedCommands: null,
 		hasCapability: (capability: string) => capabilities.includes(capability),
 	};
 }

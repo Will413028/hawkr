@@ -57,12 +57,23 @@ vi.mock("./useSellerPostsViewport", () => ({
 const scope = {
 	mode: "seller",
 	ownerStoreId: "7",
-	keys: { posts: (id: string) => ["posts", id] },
+	workspaceBase: null,
+	hasCapability: () => true,
+	keys: {
+		posts: (id: string, params: unknown) => ["posts", id, params],
+	},
 	canRead: () => true,
 	repos: {
 		posts: {
 			fetchSellerPosts: (...args: unknown[]) => fetchSellerPosts(...args),
 			fetchSellerPostDetail: (id: string) => fetchSellerPostDetail(id),
+			fetchPostCounts: async () => ({
+				all: 0,
+				published: 0,
+				scheduled: 0,
+				draft: 0,
+				unpublished: 0,
+			}),
 		},
 	},
 };
@@ -119,7 +130,10 @@ afterEach(() => {
 
 describe("SellerPostsClient deep link", () => {
 	it("opens a post that is not on the loaded page through the owner read, with its owner-only state", async () => {
-		fetchSellerPosts.mockResolvedValue([listItem("1"), listItem("2")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [listItem("1"), listItem("2")],
+			nextPageToken: "",
+		});
 		const hidden: MyPostDetail = {
 			...listItem("900"),
 			products: [],
@@ -148,7 +162,10 @@ describe("SellerPostsClient deep link", () => {
 	});
 
 	it("does not read the detail when the post is on the loaded page", async () => {
-		fetchSellerPosts.mockResolvedValue([listItem("900")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [listItem("900")],
+			nextPageToken: "",
+		});
 
 		mount();
 
@@ -162,7 +179,10 @@ describe("SellerPostsClient deep link", () => {
 	});
 
 	it("opens nothing when the owner read fails", async () => {
-		fetchSellerPosts.mockResolvedValue([listItem("1")]);
+		fetchSellerPosts.mockResolvedValue({
+			items: [listItem("1")],
+			nextPageToken: "",
+		});
 		fetchSellerPostDetail.mockRejectedValue(new Error("404"));
 
 		mount();

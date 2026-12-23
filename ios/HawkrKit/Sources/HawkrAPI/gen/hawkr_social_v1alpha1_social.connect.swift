@@ -227,7 +227,7 @@ public protocol Hawkr_Social_V1alpha1_SocialAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `listStoreComments`(request: Hawkr_Social_V1alpha1_ListStoreCommentsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_ListStoreCommentsResponse>
 
-    /// GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算），以及待發布排程的篇數。數字由伺服器以資料庫計數，
+    /// GetStoreSocialSummary 是賣家中心的動態數：呼叫者此刻的店的貼文依狀態的篇數（已刪除的不算）。數字由伺服器以資料庫計數，
     /// 不是 client 以列表長度推算。賣家能力 CAP_CONTENT_CONTRACT。
     @available(iOS 13, *)
     func `getStoreSocialSummary`(request: Hawkr_Social_V1alpha1_GetStoreSocialSummaryRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_GetStoreSocialSummaryResponse>

@@ -1,15 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import { PostPublishStatus } from "@/lib/codemeta/enums";
-import {
-	POST_IMAGE_REQUIRED_MESSAGE,
-	showPostImageRequiredToast,
-} from "./postImageRequirement";
+import { showPostImageRequiredToast } from "./postImageRequirement";
 import {
 	isExpandingPublishTarget,
-	POST_PUBLISH_ACTION_LABEL,
-	POST_PUBLISH_PENDING_LABEL,
 	type PostPublishTarget,
 	postPublishToggleTarget,
 } from "./postPublishActions";
@@ -34,6 +30,7 @@ export default function PostPublishControl({
 	busy = false,
 	onToggle,
 }: PostPublishControlProps) {
+	const t = useTranslations("seller.posts");
 	const target = postPublishToggleTarget(publishStatus);
 	if (target === null) return null;
 
@@ -41,13 +38,16 @@ export default function PostPublishControl({
 	if (expanding && suspended) return null;
 
 	const imageRequired = expanding && !hasImage;
-	const blockedReason =
-		expanding && hidden ? "已被平台下架，發布後買家仍看不到" : undefined;
+	const blockedReason = expanding && hidden ? t("takenDownBlocked") : undefined;
 	const unavailableReason =
 		blockedReason ??
-		(imageRequired ? `${POST_IMAGE_REQUIRED_MESSAGE}後再發布` : undefined);
-	const label = POST_PUBLISH_ACTION_LABEL[target];
-	const pendingLabel = POST_PUBLISH_PENDING_LABEL[target];
+		(imageRequired ? t("imageRequiredBeforePublish") : undefined);
+	const label = !expanding
+		? t("unpublish")
+		: publishStatus === PostPublishStatus.UNPUBLISHED
+			? t("republish")
+			: t("publish");
+	const pendingLabel = expanding ? t("publishing") : t("unpublishing");
 
 	return (
 		<Button
@@ -61,17 +61,21 @@ export default function PostPublishControl({
 			data-image-required={imageRequired || undefined}
 			isLoading={busy}
 			loadingLabel={pendingLabel}
-			loadingReservationLabel={
-				POST_PUBLISH_PENDING_LABEL[PostPublishStatus.UNPUBLISHED]
-			}
+			loadingReservationLabel={t("unpublishing")}
 			title={unavailableReason}
 			aria-label={
-				unavailableReason ? `${label}（${unavailableReason}）` : label
+				unavailableReason
+					? t("actionUnavailableLabel", {
+							action: label,
+							reason: unavailableReason,
+						})
+					: label
 			}
 			onClick={() => {
 				if (imageRequired) {
 					showPostImageRequiredToast(
-						"請先編輯貼文並加入至少 1 張照片，再回來發布。",
+						t("imageRequired"),
+						t("imageRequiredEditFirst"),
 					);
 					return;
 				}
