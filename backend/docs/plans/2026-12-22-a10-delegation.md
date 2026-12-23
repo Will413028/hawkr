@@ -116,7 +116,7 @@
   - 刪除：`adm/api/posts/**`、`adm/api/media/upload_sessions/**`、`forwardDelegatedConnect`、`callDelegatedConnect`、`createDelegatedPostRepo`、`mapDelegatedPost`、`delegatedCommands`。
   - 不能動：分段上傳與預覽（原始位元組不經 Connect）。
   - 驗收：共同驗收；`rg -n 'forwardDelegatedConnect|callDelegatedConnect|createDelegatedPostRepo|mapDelegatedPost|delegatedCommands' website --glob '!**/shared-pages-boundary.unit.test.ts'` 為 0；`KNOWN_MODE_READERS`、`KNOWN_IMPORTERS` 清空。
-- [ ] **8a. 代行出貨後端**（被擋於：步驟 4）
+- [x] **8a. 代行出貨後端**（被擋於：步驟 4）
   - 修改：能力 `ORDERS_FULFILL`（依賴 `ORDERS_READ`、高風險、不在預設）、稽核動作 `ORDER_SHIP`、CHECK migration、角色權限 `delegation.orders.fulfill`；`ShipOrder` 可代行，店主與代行都必填 `request_id`；ordering 的出貨事件帶 `delegatedactor.Actor`。
   - 角色檢查：能力到角色權限的對照表，由 `effectiveCapabilities`（每次請求）與 `checkAuthority`（開始、排程重驗）共用。目前只有全放行的 OWNER 角色，所以「角色缺一」以注入的權限來源做單元測試；工作階段開始時的角色過濾沒有專屬測試，第二個角色出現時補 integration。
   - 不能動：訂單狀態規則、出貨期限、店主畫面。
@@ -160,8 +160,8 @@
 | 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
 | 6 店面頁共用 | 完成 | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修；CI（`3188693ff`）10 個 workflow 有 9 個通過，含整合測試、website e2e；mutation 只有一個舊清單的 mutant 編譯不過（步驟 5 移動了它比對的位置），其餘都變紅，清單已修 | 代行上傳圖片到物件儲存：沒有實測 | `3188693ff` |
 | 7a 貼文後端 | 完成 | 本機檢查；`/code-review` 發現 1（測試用了過期的貼文版本），已修；CI：`3a56a31a5` 的 mutation、website e2e 等通過，整合測試一個失敗（測試環境漏接排程的稽核訂閱），`ca44fc60a` 修正後 backend monolith 通過 | iOS 的 build 與測試：該次 CI 被後續 commit 取消 | `3a56a31a5`、`ca44fc60a` |
-| 7b 貼文與媒體畫面共用 | 程式完成，待 CI | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修 | 整合測試、website e2e、mutation、iOS：等 CI | |
-| 8a 代行出貨後端 | 程式完成，待 CI | 本機檢查；`/code-review` 沒有重要發現 | 整合測試、mutation、website e2e、iOS：等 CI | |
+| 7b 貼文與媒體畫面共用 | 程式完成，待 CI | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修；CI（`8e9778fe1`）16 個 workflow 有 14 個通過，含整合測試與 iOS | website e2e 2 個失敗（測試的假伺服器把排程時間放錯欄位）、mutation 1 個存活（清單指到 mock 掉該檔的測試），都已修，等重跑 | `5bd3d0143` |
+| 8a 代行出貨後端 | 完成 | 本機檢查；`/code-review` 沒有重要發現；CI（`8e9778fe1`）：整合測試、`a10-8a` 的 mutation、iOS 通過 | 工作階段開始時的角色過濾沒有專屬測試 | `8e9778fe1` |
 | 8b 代行訂單頁 | 未開始 | | | |
 | 9 代行取消與退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |

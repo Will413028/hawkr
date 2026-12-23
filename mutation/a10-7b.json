@@ -33,7 +33,7 @@
       "file": "website/lib/posts/owner.ts",
       "old": "value: timestampFromDate(release.publishTime),",
       "new": "value: timestampFromDate(new Date(0)),",
-      "test": "features/seller-center/posts/PostComposeClient.unit.test.ts schedules in the same create call",
+      "test": "lib/posts/owner.unit.test.ts create sends the release",
       "why": "排程時間沒有隨 CreatePost 送出"
     },
     {
