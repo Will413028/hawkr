@@ -12,12 +12,9 @@ SELECT * FROM social.post_schedules WHERE id = sqlc.arg(id) FOR UPDATE;
 -- name: GetPendingScheduleOfPost :one
 SELECT * FROM social.post_schedules WHERE post_id = sqlc.arg(post_id) AND state = 'PENDING';
 
--- name: ListPendingSchedulesOfStore :many
-SELECT * FROM social.post_schedules
-WHERE store_id = sqlc.arg(store_id) AND state = 'PENDING'
-  AND (publish_at, id) > (sqlc.arg(after_publish_at)::timestamptz, sqlc.arg(after_id)::uuid)
-ORDER BY publish_at, id
-LIMIT sqlc.arg(max_rows);
+-- name: PendingSchedulesOfPosts :many
+SELECT post_id, publish_at, scheduled_by_kind FROM social.post_schedules
+WHERE post_id = ANY(sqlc.arg(post_ids)::uuid[]) AND state = 'PENDING';
 
 -- name: ResolveSchedule :one
 UPDATE social.post_schedules

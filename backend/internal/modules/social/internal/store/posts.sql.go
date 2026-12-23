@@ -320,14 +320,17 @@ FROM social.posts p
 JOIN social.post_stats s ON s.post_id = p.id
 WHERE p.store_id = $1 AND p.deleted_at IS NULL
   AND ($2::text = '' OR p.status = $2::text)
-  AND (p.created_at, p.id) < ($3::timestamptz, $4::uuid)
+  AND ($3::boolean IS NULL
+       OR EXISTS (SELECT 1 FROM social.post_schedules ps WHERE ps.post_id = p.id AND ps.state = 'PENDING') = $3::boolean)
+  AND (p.created_at, p.id) < ($4::timestamptz, $5::uuid)
 ORDER BY p.created_at DESC, p.id DESC
-LIMIT $5
+LIMIT $6
 `
 
 type ListOwnPostsParams struct {
 	StoreID      int64
 	Status       string
+	Scheduled    *bool
 	AfterCreated time.Time
 	AfterID      uuid.UUID
 	MaxRows      int32
@@ -342,6 +345,7 @@ func (q *Queries) ListOwnPosts(ctx context.Context, arg ListOwnPostsParams) ([]L
 	rows, err := q.db.Query(ctx, listOwnPosts,
 		arg.StoreID,
 		arg.Status,
+		arg.Scheduled,
 		arg.AfterCreated,
 		arg.AfterID,
 		arg.MaxRows,

@@ -70,6 +70,7 @@ func (f *fixture) scheduledPost(t *testing.T, storeID int64, sessionID uuid.UUID
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.Version = s.PostVersion
 	return p, s.Schedule
 }
 

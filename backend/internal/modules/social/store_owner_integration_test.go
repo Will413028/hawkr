@@ -135,7 +135,7 @@ func TestStoreReadsFollowTheContractCapability(t *testing.T) {
 	if _, err := f.module.MyPost(ctx, suspended, p.ID); err != nil {
 		t.Errorf("停權讀貼文：%v", err)
 	}
-	if _, err := f.module.ListMyPosts(ctx, suspended, "", nil, 10); err != nil {
+	if _, err := f.module.ListMyPosts(ctx, suspended, "", nil, nil, 10); err != nil {
 		t.Errorf("停權列貼文：%v", err)
 	}
 	if _, err := f.module.StoreSocialSummary(ctx, suspended); err != nil {
@@ -182,7 +182,7 @@ func TestStoreSocialSummaryCountsPostsByStatus(t *testing.T) {
 	unpublished := f.publishedPost(t, storeID, "下架")
 	_, err := f.module.UnpublishPost(ctx, st, unpublished.ID, f.current(t, storeID, unpublished).Version, nil)
 	must(t, err)
-	must(t, f.module.DeleteOwnPost(ctx, st, deletedDraft.ID, 0))
+	must(t, f.module.DeleteOwnPost(ctx, st, deletedDraft.ID, 0, nil))
 	f.publishedPost(t, otherStore, "別家")
 	f.draft(t, otherStore)
 	f.schedule(t, storeID, scheduledDraft, time.Hour, f.owner())

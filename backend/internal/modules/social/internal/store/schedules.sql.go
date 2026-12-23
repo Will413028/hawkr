@@ -257,57 +257,6 @@ func (q *Queries) InsertSchedule(ctx context.Context, arg InsertScheduleParams) 
 	return i, err
 }
 
-const listPendingSchedulesOfStore = `-- name: ListPendingSchedulesOfStore :many
-SELECT id, post_id, store_id, publish_at, scheduled_by_kind, scheduled_by_ref, state, cancel_reason, created_at, resolved_at FROM social.post_schedules
-WHERE store_id = $1 AND state = 'PENDING'
-  AND (publish_at, id) > ($2::timestamptz, $3::uuid)
-ORDER BY publish_at, id
-LIMIT $4
-`
-
-type ListPendingSchedulesOfStoreParams struct {
-	StoreID        int64
-	AfterPublishAt time.Time
-	AfterID        uuid.UUID
-	MaxRows        int32
-}
-
-func (q *Queries) ListPendingSchedulesOfStore(ctx context.Context, arg ListPendingSchedulesOfStoreParams) ([]SocialPostSchedule, error) {
-	rows, err := q.db.Query(ctx, listPendingSchedulesOfStore,
-		arg.StoreID,
-		arg.AfterPublishAt,
-		arg.AfterID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SocialPostSchedule{}
-	for rows.Next() {
-		var i SocialPostSchedule
-		if err := rows.Scan(
-			&i.ID,
-			&i.PostID,
-			&i.StoreID,
-			&i.PublishAt,
-			&i.ScheduledByKind,
-			&i.ScheduledByRef,
-			&i.State,
-			&i.CancelReason,
-			&i.CreatedAt,
-			&i.ResolvedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockPostsByID = `-- name: LockPostsByID :many
 SELECT id, store_id FROM social.posts WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
 `
@@ -440,6 +389,37 @@ func (q *Queries) PendingSchedulerRefs(ctx context.Context, kind string) ([]stri
 			return nil, err
 		}
 		items = append(items, scheduled_by_ref)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pendingSchedulesOfPosts = `-- name: PendingSchedulesOfPosts :many
+SELECT post_id, publish_at, scheduled_by_kind FROM social.post_schedules
+WHERE post_id = ANY($1::uuid[]) AND state = 'PENDING'
+`
+
+type PendingSchedulesOfPostsRow struct {
+	PostID          uuid.UUID
+	PublishAt       time.Time
+	ScheduledByKind string
+}
+
+func (q *Queries) PendingSchedulesOfPosts(ctx context.Context, postIds []uuid.UUID) ([]PendingSchedulesOfPostsRow, error) {
+	rows, err := q.db.Query(ctx, pendingSchedulesOfPosts, postIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PendingSchedulesOfPostsRow{}
+	for rows.Next() {
+		var i PendingSchedulesOfPostsRow
+		if err := rows.Scan(&i.PostID, &i.PublishAt, &i.ScheduledByKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

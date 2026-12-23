@@ -293,6 +293,21 @@ func post(storeID int64) social.Post {
 	return social.Post{ID: uuid.New(), StoreID: storeID, Body: "hi", PublishedAt: &at, UpdatedAt: at, Stats: social.PostStats{Views: 3}}
 }
 
+func TestPublicPostResponsesNeverCarryThePendingSchedule(t *testing.T) {
+	p := post(9)
+	p.PendingSchedule = &social.PendingSchedule{PublishAt: trendNow, By: social.ScheduleByDelegation}
+	h := newPublic(t, &fakeReads{post: p}, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: 9}})
+	for name, ctx := range map[string]context.Context{"訪客": t.Context(), "店主": asBuyer(t.Context())} {
+		resp, err := h.GetPost(ctx, connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Msg.GetPost().PendingSchedule != nil {
+			t.Fatalf("%s：公開回應帶了 pending_schedule：%v", name, resp.Msg.GetPost().PendingSchedule)
+		}
+	}
+}
+
 func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
 	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialPublicService").Methods()
 	if methods.Len() == 0 {
@@ -321,10 +336,10 @@ func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
 
 func TestOnlyOwnerReadsInSocialAppServiceAreNoSideEffects(t *testing.T) {
 	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
-	if methods.Len() != 25 {
-		t.Fatalf("SocialAppService 有 %d 支方法，預期 25", methods.Len())
+	if methods.Len() != 24 {
+		t.Fatalf("SocialAppService 有 %d 支方法，預期 24", methods.Len())
 	}
-	reads := map[string]bool{"GetMyPost": true, "ListMyPosts": true, "ListStoreComments": true, "GetStoreSocialSummary": true, "ListPendingSchedules": true, "ListMySanctions": true, "ListMyHiddenContent": true}
+	reads := map[string]bool{"GetMyPost": true, "ListMyPosts": true, "ListStoreComments": true, "GetStoreSocialSummary": true, "ListMySanctions": true, "ListMyHiddenContent": true}
 	seen := 0
 	for i := range methods.Len() {
 		m := methods.Get(i)

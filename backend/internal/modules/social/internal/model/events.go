@@ -89,6 +89,12 @@ type PostUnpublished struct{ PostWritten }
 
 type PostScheduled struct{ PostWritten }
 
+type PostUnscheduled struct{ PostWritten }
+
+type PostUnscheduleRepeated struct{ PostWritten }
+
+type PostDeleted struct{ PostWritten }
+
 type PostPublishRepeated struct{ PostWritten }
 
 type PostUnpublishRepeated struct{ PostWritten }

@@ -280,12 +280,6 @@ public nonisolated struct Hawkr_Social_V1alpha1_PostSchedule: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 排程的 ID。
-  public var id: String = String()
-
-  /// 要發布的貼文。
-  public var postID: String = String()
-
   /// 發布的時間點。
   public var publishTime: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {_publishTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
@@ -298,21 +292,11 @@ public nonisolated struct Hawkr_Social_V1alpha1_PostSchedule: Sendable {
 
   public var scheduledBy: Hawkr_Social_V1alpha1_ScheduleKind = .unspecified
 
-  public var createTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_createTime = newValue}
-  }
-  /// Returns true if `createTime` has been explicitly set.
-  public var hasCreateTime: Bool {self._createTime != nil}
-  /// Clears the value of `createTime`. Subsequent reads from it will return its default value.
-  public mutating func clearCreateTime() {self._createTime = nil}
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _publishTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-  fileprivate var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 /// Hashtag 是貼文的一個標籤。
@@ -509,6 +493,15 @@ public nonisolated struct Hawkr_Social_V1alpha1_Post: @unchecked Sendable {
   public var hasProduct: Bool {_storage._product != nil}
   /// Clears the value of `product`. Subsequent reads from it will return its default value.
   public mutating func clearProduct() {_uniqueStorage()._product = nil}
+
+  public var pendingSchedule: Hawkr_Social_V1alpha1_PostSchedule {
+    get {_storage._pendingSchedule ?? Hawkr_Social_V1alpha1_PostSchedule()}
+    set {_uniqueStorage()._pendingSchedule = newValue}
+  }
+  /// Returns true if `pendingSchedule` has been explicitly set.
+  public var hasPendingSchedule: Bool {_storage._pendingSchedule != nil}
+  /// Clears the value of `pendingSchedule`. Subsequent reads from it will return its default value.
+  public mutating func clearPendingSchedule() {_uniqueStorage()._pendingSchedule = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1672,16 +1665,47 @@ public nonisolated struct Hawkr_Social_V1alpha1_CreatePostRequest: Sendable {
   /// 標籤（使用者輸入的樣子，可帶開頭的 #）。
   public var hashtagInputs: [String] = []
 
-  /// 為真時建立後立刻發布。
-  public var publish: Bool = false
-
   public var requestID: String = String()
 
+  public var release: Hawkr_Social_V1alpha1_CreatePostRequest.OneOf_Release? = nil
+
+  public var publishNow: Hawkr_Social_V1alpha1_PublishNow {
+    get {
+      if case .publishNow(let v)? = release {return v}
+      return Hawkr_Social_V1alpha1_PublishNow()
+    }
+    set {release = .publishNow(newValue)}
+  }
+
+  public var publishTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {
+      if case .publishTime(let v)? = release {return v}
+      return SwiftProtobuf.Google_Protobuf_Timestamp()
+    }
+    set {release = .publishTime(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Release: Equatable, Sendable {
+    case publishNow(Hawkr_Social_V1alpha1_PublishNow)
+    case publishTime(SwiftProtobuf.Google_Protobuf_Timestamp)
+
+  }
 
   public init() {}
 
   fileprivate var _productID: String? = nil
+}
+
+public nonisolated struct Hawkr_Social_V1alpha1_PublishNow: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Hawkr_Social_V1alpha1_CreatePostResponse: Sendable {
@@ -1752,9 +1776,20 @@ public nonisolated struct Hawkr_Social_V1alpha1_ListMyPostsRequest: Sendable {
   /// 只列這個狀態的貼文；不設（UNSPECIFIED）是全部。page_token 只能用在同一個 status。
   public var status: Hawkr_Social_V1alpha1_PostStatus = .unspecified
 
+  public var hasPendingSchedule_p: Bool {
+    get {_hasPendingSchedule_p ?? false}
+    set {_hasPendingSchedule_p = newValue}
+  }
+  /// Returns true if `hasPendingSchedule_p` has been explicitly set.
+  public var hasHasPendingSchedule_p: Bool {self._hasPendingSchedule_p != nil}
+  /// Clears the value of `hasPendingSchedule_p`. Subsequent reads from it will return its default value.
+  public mutating func clearHasPendingSchedule_p() {self._hasPendingSchedule_p = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _hasPendingSchedule_p: Bool? = nil
 }
 
 public nonisolated struct Hawkr_Social_V1alpha1_ListMyPostsResponse: Sendable {
@@ -1917,6 +1952,8 @@ public nonisolated struct Hawkr_Social_V1alpha1_DeletePostRequest: Sendable {
   /// 帶了就檢查版本；已經刪除的貼文不檢查。
   public var etag: String = String()
 
+  public var requestID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1995,35 +2032,6 @@ public nonisolated struct Hawkr_Social_V1alpha1_SchedulePostResponse: Sendable {
   fileprivate var _publishTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
-public nonisolated struct Hawkr_Social_V1alpha1_ListPendingSchedulesRequest: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  /// 預設 20，上限 50。
-  public var pageSize: Int32 = 0
-
-  public var pageToken: String = String()
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-}
-
-public nonisolated struct Hawkr_Social_V1alpha1_ListPendingSchedulesResponse: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var schedules: [Hawkr_Social_V1alpha1_PostSchedule] = []
-
-  public var nextPageToken: String = String()
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-}
-
 public nonisolated struct Hawkr_Social_V1alpha1_CancelPostScheduleRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -2034,6 +2042,8 @@ public nonisolated struct Hawkr_Social_V1alpha1_CancelPostScheduleRequest: Senda
 
   /// 讀取時拿到的 etag，必填。
   public var etag: String = String()
+
+  public var requestID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2328,7 +2338,7 @@ nonisolated extension Hawkr_Social_V1alpha1_HiddenContentKind: SwiftProtobuf._Pr
 
 nonisolated extension Hawkr_Social_V1alpha1_PostSchedule: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PostSchedule"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}post_id\0\u{3}publish_time\0\u{3}scheduled_by\0\u{3}create_time\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}publish_time\0\u{3}scheduled_by\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2336,11 +2346,8 @@ nonisolated extension Hawkr_Social_V1alpha1_PostSchedule: SwiftProtobuf.Message,
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.postID) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._publishTime) }()
-      case 4: try { try decoder.decodeSingularEnumField(value: &self.scheduledBy) }()
-      case 5: try { try decoder.decodeSingularMessageField(value: &self._createTime) }()
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._publishTime) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.scheduledBy) }()
       default: break
       }
     }
@@ -2351,30 +2358,18 @@ nonisolated extension Hawkr_Social_V1alpha1_PostSchedule: SwiftProtobuf.Message,
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.id.isEmpty {
-      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
-    }
-    if !self.postID.isEmpty {
-      try visitor.visitSingularStringField(value: self.postID, fieldNumber: 2)
-    }
     try { if let v = self._publishTime {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
     } }()
     if self.scheduledBy != .unspecified {
-      try visitor.visitSingularEnumField(value: self.scheduledBy, fieldNumber: 4)
+      try visitor.visitSingularEnumField(value: self.scheduledBy, fieldNumber: 2)
     }
-    try { if let v = self._createTime {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Social_V1alpha1_PostSchedule, rhs: Hawkr_Social_V1alpha1_PostSchedule) -> Bool {
-    if lhs.id != rhs.id {return false}
-    if lhs.postID != rhs.postID {return false}
     if lhs._publishTime != rhs._publishTime {return false}
     if lhs.scheduledBy != rhs.scheduledBy {return false}
-    if lhs._createTime != rhs._createTime {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -2417,7 +2412,7 @@ nonisolated extension Hawkr_Social_V1alpha1_Hashtag: SwiftProtobuf.Message, Swif
 
 nonisolated extension Hawkr_Social_V1alpha1_Post: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Post"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}store\0\u{1}body\0\u{1}image\0\u{3}product_id\0\u{1}hashtags\0\u{3}publish_time\0\u{3}update_time\0\u{3}like_count\0\u{3}comment_count\0\u{3}view_count\0\u{3}share_count\0\u{1}url\0\u{3}viewer_can_comment\0\u{1}status\0\u{1}etag\0\u{3}create_time\0\u{3}image_staged_token\0\u{3}hashtag_inputs\0\u{3}viewer_liked\0\u{3}takedown_measure_id\0\u{3}viewer_actor\0\u{1}product\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}store\0\u{1}body\0\u{1}image\0\u{3}product_id\0\u{1}hashtags\0\u{3}publish_time\0\u{3}update_time\0\u{3}like_count\0\u{3}comment_count\0\u{3}view_count\0\u{3}share_count\0\u{1}url\0\u{3}viewer_can_comment\0\u{1}status\0\u{1}etag\0\u{3}create_time\0\u{3}image_staged_token\0\u{3}hashtag_inputs\0\u{3}viewer_liked\0\u{3}takedown_measure_id\0\u{3}viewer_actor\0\u{1}product\0\u{3}pending_schedule\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -2443,6 +2438,7 @@ nonisolated extension Hawkr_Social_V1alpha1_Post: SwiftProtobuf.Message, SwiftPr
     var _takedownMeasureID: String? = nil
     var _viewerActor: Hawkr_Social_V1alpha1_Actor? = nil
     var _product: Hawkr_Social_V1alpha1_PostProduct? = nil
+    var _pendingSchedule: Hawkr_Social_V1alpha1_PostSchedule? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -2476,6 +2472,7 @@ nonisolated extension Hawkr_Social_V1alpha1_Post: SwiftProtobuf.Message, SwiftPr
       _takedownMeasureID = source._takedownMeasureID
       _viewerActor = source._viewerActor
       _product = source._product
+      _pendingSchedule = source._pendingSchedule
     }
   }
 
@@ -2517,6 +2514,7 @@ nonisolated extension Hawkr_Social_V1alpha1_Post: SwiftProtobuf.Message, SwiftPr
         case 21: try { try decoder.decodeSingularStringField(value: &_storage._takedownMeasureID) }()
         case 22: try { try decoder.decodeSingularMessageField(value: &_storage._viewerActor) }()
         case 23: try { try decoder.decodeSingularMessageField(value: &_storage._product) }()
+        case 24: try { try decoder.decodeSingularMessageField(value: &_storage._pendingSchedule) }()
         default: break
         }
       }
@@ -2598,6 +2596,9 @@ nonisolated extension Hawkr_Social_V1alpha1_Post: SwiftProtobuf.Message, SwiftPr
       try { if let v = _storage._product {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 23)
       } }()
+      try { if let v = _storage._pendingSchedule {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 24)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -2630,6 +2631,7 @@ nonisolated extension Hawkr_Social_V1alpha1_Post: SwiftProtobuf.Message, SwiftPr
         if _storage._takedownMeasureID != rhs_storage._takedownMeasureID {return false}
         if _storage._viewerActor != rhs_storage._viewerActor {return false}
         if _storage._product != rhs_storage._product {return false}
+        if _storage._pendingSchedule != rhs_storage._pendingSchedule {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -4486,7 +4488,7 @@ nonisolated extension Hawkr_Social_V1alpha1_DeleteForumEntryResponse: SwiftProto
 
 nonisolated extension Hawkr_Social_V1alpha1_CreatePostRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreatePostRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}body\0\u{3}image_staged_token\0\u{3}product_id\0\u{3}hashtag_inputs\0\u{1}publish\0\u{3}request_id\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}body\0\u{3}image_staged_token\0\u{3}product_id\0\u{3}hashtag_inputs\0\u{4}\u{2}request_id\0\u{3}publish_now\0\u{3}publish_time\0\u{b}publish\0\u{c}\u{5}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4498,8 +4500,33 @@ nonisolated extension Hawkr_Social_V1alpha1_CreatePostRequest: SwiftProtobuf.Mes
       case 2: try { try decoder.decodeSingularStringField(value: &self.imageStagedToken) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self._productID) }()
       case 4: try { try decoder.decodeRepeatedStringField(value: &self.hashtagInputs) }()
-      case 5: try { try decoder.decodeSingularBoolField(value: &self.publish) }()
       case 6: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      case 7: try {
+        var v: Hawkr_Social_V1alpha1_PublishNow?
+        var hadOneofValue = false
+        if let current = self.release {
+          hadOneofValue = true
+          if case .publishNow(let m) = current {v = m; self.release = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.release = .publishNow(v)
+        }
+      }()
+      case 8: try {
+        var v: SwiftProtobuf.Google_Protobuf_Timestamp?
+        var hadOneofValue = false
+        if let current = self.release {
+          hadOneofValue = true
+          if case .publishTime(let m) = current {v = m; self.release = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.release = .publishTime(v)
+        }
+      }()
       default: break
       }
     }
@@ -4522,11 +4549,19 @@ nonisolated extension Hawkr_Social_V1alpha1_CreatePostRequest: SwiftProtobuf.Mes
     if !self.hashtagInputs.isEmpty {
       try visitor.visitRepeatedStringField(value: self.hashtagInputs, fieldNumber: 4)
     }
-    if self.publish != false {
-      try visitor.visitSingularBoolField(value: self.publish, fieldNumber: 5)
-    }
     if !self.requestID.isEmpty {
       try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 6)
+    }
+    switch self.release {
+    case .publishNow?: try {
+      guard case .publishNow(let v)? = self.release else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    }()
+    case .publishTime?: try {
+      guard case .publishTime(let v)? = self.release else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    }()
+    case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4536,8 +4571,27 @@ nonisolated extension Hawkr_Social_V1alpha1_CreatePostRequest: SwiftProtobuf.Mes
     if lhs.imageStagedToken != rhs.imageStagedToken {return false}
     if lhs._productID != rhs._productID {return false}
     if lhs.hashtagInputs != rhs.hashtagInputs {return false}
-    if lhs.publish != rhs.publish {return false}
     if lhs.requestID != rhs.requestID {return false}
+    if lhs.release != rhs.release {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Social_V1alpha1_PublishNow: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PublishNow"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Social_V1alpha1_PublishNow, rhs: Hawkr_Social_V1alpha1_PublishNow) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4643,7 +4697,7 @@ nonisolated extension Hawkr_Social_V1alpha1_GetMyPostResponse: SwiftProtobuf.Mes
 
 nonisolated extension Hawkr_Social_V1alpha1_ListMyPostsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListMyPostsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_size\0\u{3}page_token\0\u{1}status\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_size\0\u{3}page_token\0\u{1}status\0\u{3}has_pending_schedule\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4654,12 +4708,17 @@ nonisolated extension Hawkr_Social_V1alpha1_ListMyPostsRequest: SwiftProtobuf.Me
       case 1: try { try decoder.decodeSingularInt32Field(value: &self.pageSize) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.pageToken) }()
       case 3: try { try decoder.decodeSingularEnumField(value: &self.status) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self._hasPendingSchedule_p) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.pageSize != 0 {
       try visitor.visitSingularInt32Field(value: self.pageSize, fieldNumber: 1)
     }
@@ -4669,6 +4728,9 @@ nonisolated extension Hawkr_Social_V1alpha1_ListMyPostsRequest: SwiftProtobuf.Me
     if self.status != .unspecified {
       try visitor.visitSingularEnumField(value: self.status, fieldNumber: 3)
     }
+    try { if let v = self._hasPendingSchedule_p {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 4)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4676,6 +4738,7 @@ nonisolated extension Hawkr_Social_V1alpha1_ListMyPostsRequest: SwiftProtobuf.Me
     if lhs.pageSize != rhs.pageSize {return false}
     if lhs.pageToken != rhs.pageToken {return false}
     if lhs.status != rhs.status {return false}
+    if lhs._hasPendingSchedule_p != rhs._hasPendingSchedule_p {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -4944,7 +5007,7 @@ nonisolated extension Hawkr_Social_V1alpha1_UnpublishPostResponse: SwiftProtobuf
 
 nonisolated extension Hawkr_Social_V1alpha1_DeletePostRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DeletePostRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}post_id\0\u{1}etag\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}post_id\0\u{1}etag\0\u{3}request_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4954,6 +5017,7 @@ nonisolated extension Hawkr_Social_V1alpha1_DeletePostRequest: SwiftProtobuf.Mes
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.postID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.etag) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
       default: break
       }
     }
@@ -4966,12 +5030,16 @@ nonisolated extension Hawkr_Social_V1alpha1_DeletePostRequest: SwiftProtobuf.Mes
     if !self.etag.isEmpty {
       try visitor.visitSingularStringField(value: self.etag, fieldNumber: 2)
     }
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Social_V1alpha1_DeletePostRequest, rhs: Hawkr_Social_V1alpha1_DeletePostRequest) -> Bool {
     if lhs.postID != rhs.postID {return false}
     if lhs.etag != rhs.etag {return false}
+    if lhs.requestID != rhs.requestID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5084,79 +5152,9 @@ nonisolated extension Hawkr_Social_V1alpha1_SchedulePostResponse: SwiftProtobuf.
   }
 }
 
-nonisolated extension Hawkr_Social_V1alpha1_ListPendingSchedulesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".ListPendingSchedulesRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_size\0\u{3}page_token\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularInt32Field(value: &self.pageSize) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.pageToken) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if self.pageSize != 0 {
-      try visitor.visitSingularInt32Field(value: self.pageSize, fieldNumber: 1)
-    }
-    if !self.pageToken.isEmpty {
-      try visitor.visitSingularStringField(value: self.pageToken, fieldNumber: 2)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Social_V1alpha1_ListPendingSchedulesRequest, rhs: Hawkr_Social_V1alpha1_ListPendingSchedulesRequest) -> Bool {
-    if lhs.pageSize != rhs.pageSize {return false}
-    if lhs.pageToken != rhs.pageToken {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
-nonisolated extension Hawkr_Social_V1alpha1_ListPendingSchedulesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".ListPendingSchedulesResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}schedules\0\u{3}next_page_token\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.schedules) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    if !self.schedules.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.schedules, fieldNumber: 1)
-    }
-    if !self.nextPageToken.isEmpty {
-      try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Hawkr_Social_V1alpha1_ListPendingSchedulesResponse, rhs: Hawkr_Social_V1alpha1_ListPendingSchedulesResponse) -> Bool {
-    if lhs.schedules != rhs.schedules {return false}
-    if lhs.nextPageToken != rhs.nextPageToken {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
-}
-
 nonisolated extension Hawkr_Social_V1alpha1_CancelPostScheduleRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CancelPostScheduleRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}post_id\0\u{1}etag\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}post_id\0\u{1}etag\0\u{3}request_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5166,6 +5164,7 @@ nonisolated extension Hawkr_Social_V1alpha1_CancelPostScheduleRequest: SwiftProt
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.postID) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.etag) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
       default: break
       }
     }
@@ -5178,12 +5177,16 @@ nonisolated extension Hawkr_Social_V1alpha1_CancelPostScheduleRequest: SwiftProt
     if !self.etag.isEmpty {
       try visitor.visitSingularStringField(value: self.etag, fieldNumber: 2)
     }
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Social_V1alpha1_CancelPostScheduleRequest, rhs: Hawkr_Social_V1alpha1_CancelPostScheduleRequest) -> Bool {
     if lhs.postID != rhs.postID {return false}
     if lhs.etag != rhs.etag {return false}
+    if lhs.requestID != rhs.requestID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

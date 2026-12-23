@@ -37,6 +37,7 @@ const (
 	CapabilityPostsRead       Capability = "POSTS_READ"
 	CapabilityPostsWrite      Capability = "POSTS_WRITE"
 	CapabilityPostsPublish    Capability = "POSTS_PUBLISH"
+	CapabilityPostsDelete     Capability = "POSTS_DELETE"
 	CapabilityOrdersRead      Capability = "ORDERS_READ"
 
 	CapabilityMediaUpload Capability = "MEDIA_UPLOAD"
@@ -46,13 +47,13 @@ func Capabilities() []Capability {
 	return []Capability{
 		CapabilityStorefrontRead, CapabilityStorefrontWrite,
 		CapabilityProductsRead, CapabilityProductsWrite, CapabilityProductsPublish, CapabilityProductsDelete,
-		CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish,
+		CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish, CapabilityPostsDelete,
 		CapabilityOrdersRead, CapabilityMediaUpload,
 	}
 }
 
 func DefaultCapabilities() []Capability {
-	return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete })
+	return slices.DeleteFunc(Capabilities(), func(c Capability) bool { return c == CapabilityProductsDelete || c == CapabilityPostsDelete })
 }
 
 func IntersectCapabilities(held, granted []Capability) []Capability {
@@ -77,6 +78,7 @@ var capabilityRisks = map[Capability]RiskLevel{
 	CapabilityPostsRead:       RiskLow,
 	CapabilityPostsWrite:      RiskMedium,
 	CapabilityPostsPublish:    RiskMedium,
+	CapabilityPostsDelete:     RiskHigh,
 	CapabilityOrdersRead:      RiskMedium,
 	CapabilityMediaUpload:     RiskLow,
 }
@@ -87,6 +89,7 @@ var capabilityDependencies = map[Capability][]Capability{
 	CapabilityProductsPublish: {CapabilityProductsRead, CapabilityProductsWrite},
 	CapabilityPostsWrite:      {CapabilityPostsRead},
 	CapabilityPostsPublish:    {CapabilityPostsRead, CapabilityPostsWrite},
+	CapabilityPostsDelete:     {CapabilityPostsRead},
 }
 
 func (c Capability) RiskLevel() RiskLevel {

@@ -691,6 +691,10 @@ func (t Text) DelegationAuditAction(v string) (string, bool) {
 		return "稽核補正（維運）", true
 	case "MEDIA_UPLOAD":
 		return "上傳檔案（被拒絕）", true
+	case "POST_DELETE":
+		return "刪除貼文", true
+	case "POST_SCHEDULE_CANCEL":
+		return "取消貼文排程", true
 	}
 	return "", false
 }
@@ -771,6 +775,8 @@ func (t Text) DelegationCapability(v string) (string, bool) {
 		return "查看訂單（唯讀）", true
 	case "MEDIA_UPLOAD":
 		return "上傳檔案", true
+	case "POSTS_DELETE":
+		return "刪除貼文", true
 	}
 	return "", false
 }

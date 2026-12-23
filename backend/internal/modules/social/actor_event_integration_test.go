@@ -60,6 +60,15 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 	on("unpublish-repeated", func(b *events.Bus, h func(social.PostWritten)) {
 		events.SubscribeNamed(b, delegatedactor.AuditHandler, func(_ context.Context, e social.PostUnpublishRepeated) error { h(e.PostWritten); return nil })
 	})
+	on("unscheduled", func(b *events.Bus, h func(social.PostWritten)) {
+		events.SubscribeNamed(b, delegatedactor.AuditHandler, func(_ context.Context, e social.PostUnscheduled) error { h(e.PostWritten); return nil })
+	})
+	on("unschedule-repeated", func(b *events.Bus, h func(social.PostWritten)) {
+		events.SubscribeNamed(b, delegatedactor.AuditHandler, func(_ context.Context, e social.PostUnscheduleRepeated) error { h(e.PostWritten); return nil })
+	})
+	on("deleted", func(b *events.Bus, h func(social.PostWritten)) {
+		events.SubscribeNamed(b, delegatedactor.AuditHandler, func(_ context.Context, e social.PostDeleted) error { h(e.PostWritten); return nil })
+	})
 	var published []social.PostPublished
 	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e social.PostPublished) error { published = append(published, e); return nil })
 
@@ -88,8 +97,14 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 		PostID: p.ID, Version: p.Version, PublishAt: f.clock().Add(2 * time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: actor.SessionID.String()},
 	}, actor)
 	must(t, err)
+	version, err := f.module.CancelPostSchedule(ctx, st, p.ID, s.Post.Version, actor)
+	must(t, err)
+	if _, err = f.module.CancelPostSchedule(ctx, st, p.ID, version, actor); err != nil {
+		t.Fatal(err)
+	}
+	must(t, f.module.DeleteOwnPost(ctx, st, p.ID, version, actor))
 
-	want := []string{"created", "updated", "publish-repeated", "unpublished", "unpublish-repeated", "scheduled"}
+	want := []string{"created", "updated", "publish-repeated", "unpublished", "unpublish-repeated", "scheduled", "unscheduled", "unschedule-repeated", "deleted"}
 	if len(got) != len(want) {
 		t.Fatalf("事件 %d 個，預期 %d：%+v", len(got), len(want), got)
 	}
@@ -135,5 +150,37 @@ func TestDelegatedCreateWithPublishWritesAnAuditedCreateAndAnAuditedPublishWithD
 	}
 	if created[0].Actor.AuditID == published[0].Actor.AuditID || published[0].Actor.AuditID != actor.ForEvent("publish").AuditID {
 		t.Fatalf("稽核 ID：created %s、published %s，預期不同且由 ForEvent 確定性推導", created[0].Actor.AuditID, published[0].Actor.AuditID)
+	}
+}
+
+func TestDelegatedCreateWithAScheduleWritesAnAuditedCreateAndAnAuditedScheduleWithDistinctAuditIDs(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	st := f.store(t, storeID)
+	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "r-3", AuditID: uuid.New()}
+	ctx := context.Background()
+
+	var created, scheduled []social.PostWritten
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e social.PostCreated) error {
+		created = append(created, e.PostWritten)
+		return nil
+	})
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(_ context.Context, e social.PostScheduled) error {
+		scheduled = append(scheduled, e.PostWritten)
+		return nil
+	})
+
+	p, err := f.module.CreatePost(ctx, st, social.CreatePostInput{Body: "代行建立並排程", ImageToken: fmt.Sprintf("tok-%d", f.next()),
+		Schedule: &social.ScheduleRequest{PublishAt: f.clock().Add(2 * time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: actor.SessionID.String()}}}, actor)
+	must(t, err)
+	if p.Status != social.StatusDraft || p.PendingSchedule == nil {
+		t.Fatalf("post = %+v", p)
+	}
+	if len(created) != 1 || len(scheduled) != 1 || created[0].Actor == nil || scheduled[0].Actor == nil {
+		t.Fatalf("created %+v、scheduled %+v", created, scheduled)
+	}
+	if created[0].Actor.AuditID != actor.AuditID || scheduled[0].Actor.AuditID != actor.ForEvent("schedule").AuditID || created[0].Actor.AuditID == scheduled[0].Actor.AuditID {
+		t.Fatalf("稽核 ID：created %s、scheduled %s", created[0].Actor.AuditID, scheduled[0].Actor.AuditID)
 	}
 }

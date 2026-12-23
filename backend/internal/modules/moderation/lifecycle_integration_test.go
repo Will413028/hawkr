@@ -335,7 +335,7 @@ func TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesT
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(t, f.social.DeleteOwnPost(ctx, st, w.post.ID, 0))
+	must(t, f.social.DeleteOwnPost(ctx, st, w.post.ID, 0, nil))
 
 	in := DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,

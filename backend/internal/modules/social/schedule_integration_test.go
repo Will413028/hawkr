@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -49,7 +50,7 @@ func (f *fixture) schedule(t *testing.T, storeID int64, p social.Post, lead time
 
 func (f *fixture) cancelSchedule(t *testing.T, storeID int64, p social.Post) error {
 	t.Helper()
-	_, err := f.module.CancelPostSchedule(context.Background(), f.store(t, storeID), p.ID, f.current(t, storeID, p).Version)
+	_, err := f.module.CancelPostSchedule(context.Background(), f.store(t, storeID), p.ID, f.current(t, storeID, p).Version, nil)
 	return err
 }
 
@@ -226,6 +227,11 @@ func TestScheduleStateAndVersionRules(t *testing.T) {
 	}
 }
 
+func (f *fixture) pendingPosts(t *testing.T, storeID int64) []social.Post {
+	t.Helper()
+	return mustV[social.CreatedPostPage](t)(f.module.ListMyPosts(context.Background(), f.store(t, storeID), "", ptr(true), nil, 50)).Posts
+}
+
 func mustErr[T any](_ T, err error) error { return err }
 
 func TestRescheduleReplacesThePendingSchedule(t *testing.T) {
@@ -250,9 +256,9 @@ func TestRescheduleReplacesThePendingSchedule(t *testing.T) {
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("被取代的排程的 job 到點什麼都不做：%s", got)
 	}
-	page := mustV[social.SchedulePage](t)(f.module.ListPendingSchedules(ctx, storeID, nil, 10))
-	if len(page.Schedules) != 1 || page.Schedules[0].ID != second.ID {
-		t.Fatalf("%+v", page.Schedules)
+	pending := f.pendingPosts(t, storeID)
+	if len(pending) != 1 || pending[0].PendingSchedule == nil || !pending[0].PendingSchedule.PublishAt.Equal(second.PublishAt) || pending[0].PendingSchedule.By != social.ScheduleByDelegation {
+		t.Fatalf("%+v", pending)
 	}
 }
 
@@ -283,7 +289,7 @@ func TestDeleteCancelsTheSchedule(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	p := f.draft(t, storeID)
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
-	must(t, f.module.DeleteOwnPost(ctx, f.store(t, storeID), p.ID, 0))
+	must(t, f.module.DeleteOwnPost(ctx, f.store(t, storeID), p.ID, 0, nil))
 	f.wantSchedule(t, s.ID, "CANCELED", "DELETED")
 	if evs := f.events.canceledEvents(); len(evs) != 1 || evs[0].Reason != social.CancelDeleted {
 		t.Fatalf("%+v", evs)
@@ -398,18 +404,18 @@ func TestOwnerCancelsTheSchedule(t *testing.T) {
 	s := f.schedule(t, storeID, p, time.Hour, f.delegated("sess"))
 	other, _ := f.exposableStore(t)
 	ver := f.current(t, storeID, p).Version
-	if _, err := f.module.CancelPostSchedule(ctx, f.store(t, other), p.ID, ver); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CancelPostSchedule(ctx, f.store(t, other), p.ID, ver, nil); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("別家的貼文：%v", err)
 	}
-	if _, err := f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, 0); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, 0, nil); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("要帶版本：%v", err)
 	}
-	if _, err := f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, ver-1); kindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, ver-1, nil); kindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("版本不符：%v", err)
 	}
 	f.wantSchedule(t, s.ID, "PENDING", "")
 	f.jobs.reset()
-	if got := mustV[int64](t)(f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, ver)); got != ver+1 {
+	if got := mustV[int64](t)(f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, ver, nil)); got != ver+1 {
 		t.Fatalf("取消回傳新的版本：%d，要 %d", got, ver+1)
 	}
 	f.wantSchedule(t, s.ID, "CANCELED", "OWNER_CANCELED")
@@ -419,14 +425,14 @@ func TestOwnerCancelsTheSchedule(t *testing.T) {
 	if len(f.jobs.revalidations()) != 0 {
 		t.Fatalf("有排程的貼文不是公開的，取消不排快取失效：%v", f.jobs.revalidations())
 	}
-	if got := mustV[int64](t)(f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, 1)); got != ver+1 {
+	if got := mustV[int64](t)(f.module.CancelPostSchedule(ctx, f.store(t, storeID), p.ID, 1, nil)); got != ver+1 {
 		t.Fatalf("沒有待發布的排程：冪等、不檢查版本、回傳目前的版本：%d", got)
 	}
 	if evs := f.events.canceledEvents(); len(evs) != 1 || evs[0].Reason != social.CancelOwnerCanceled {
 		t.Fatalf("再取消一次是 no-op：%+v", evs)
 	}
-	if page := mustV[social.SchedulePage](t)(f.module.ListPendingSchedules(ctx, storeID, nil, 10)); len(page.Schedules) != 0 {
-		t.Fatalf("取消後仍有待發布的排程：%+v", page.Schedules)
+	if pending := f.pendingPosts(t, storeID); len(pending) != 0 || f.current(t, storeID, p).PendingSchedule != nil {
+		t.Fatalf("取消後仍有待發布的排程：%+v", pending)
 	}
 	f.advance(time.Hour)
 	must(t, f.module.PublishScheduled(ctx, s.ID))
@@ -580,7 +586,7 @@ func TestScheduledPublishAndOwnerCancelSerialize(t *testing.T) {
 		var runErr, cancelErr error
 		wg.Add(2)
 		go func() { defer wg.Done(); <-start; runErr = f.module.PublishScheduled(ctx, s.ID) }()
-		go func() { defer wg.Done(); <-start; _, cancelErr = f.module.CancelPostSchedule(ctx, st, p.ID, ver) }()
+		go func() { defer wg.Done(); <-start; _, cancelErr = f.module.CancelPostSchedule(ctx, st, p.ID, ver, nil) }()
 		close(start)
 		wg.Wait()
 		must(t, runErr)
@@ -631,27 +637,107 @@ func TestEditingAScheduledPostStillMeetsPublishRequirements(t *testing.T) {
 	must(t, err)
 }
 
-func TestListPendingSchedulesIsKeysetByPublishTime(t *testing.T) {
+func TestListMyPostsFiltersByPendingScheduleAndPages(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	other, _ := f.exposableStore(t)
-	var want []uuid.UUID
+	var scheduled, unscheduled []uuid.UUID
 	for i := range 3 {
-		want = append(want, f.schedule(t, storeID, f.draft(t, storeID), time.Duration(i+1)*time.Hour, f.owner()).ID)
+		p := f.draft(t, storeID)
+		f.advance(time.Minute)
+		f.schedule(t, storeID, p, time.Duration(i+1)*time.Hour, f.owner())
+		scheduled = append([]uuid.UUID{p.ID}, scheduled...)
+		q := f.draft(t, storeID)
+		f.advance(time.Minute)
+		unscheduled = append([]uuid.UUID{q.ID}, unscheduled...)
 	}
 	f.schedule(t, other, f.draft(t, other), time.Hour, f.owner())
-	gone := f.schedule(t, storeID, f.draft(t, storeID), 4*time.Hour, f.owner())
-	must(t, f.cancelSchedule(t, storeID, social.Post{ID: gone.PostID}))
+	gone := f.draft(t, storeID)
+	f.schedule(t, storeID, gone, 4*time.Hour, f.owner())
+	must(t, f.cancelSchedule(t, storeID, gone))
+	unscheduled = append([]uuid.UUID{gone.ID}, unscheduled...)
 
-	first := mustV[social.SchedulePage](t)(f.module.ListPendingSchedules(ctx, storeID, nil, 2))
-	if len(first.Schedules) != 2 || first.Next == nil || first.Schedules[0].ID != want[0] || first.Schedules[1].ID != want[1] {
-		t.Fatalf("%+v", first)
+	collect := func(status social.PostStatus, has *bool) []uuid.UUID {
+		t.Helper()
+		var ids []uuid.UUID
+		var after *social.CreatedPostCursor
+		for range 10 {
+			page := mustV[social.CreatedPostPage](t)(f.module.ListMyPosts(ctx, f.store(t, storeID), status, has, after, 2))
+			for _, p := range page.Posts {
+				if has != nil && (p.PendingSchedule != nil) != *has {
+					t.Fatalf("篩選 %v 列出 %+v", *has, p.PendingSchedule)
+				}
+				ids = append(ids, p.ID)
+			}
+			if page.Next == nil {
+				return ids
+			}
+			after = page.Next
+		}
+		t.Fatal("分頁沒有結束")
+		return nil
 	}
-	second := mustV[social.SchedulePage](t)(f.module.ListPendingSchedules(ctx, storeID, first.Next, 2))
-	if len(second.Schedules) != 1 || second.Next != nil || second.Schedules[0].ID != want[2] {
-		t.Fatalf("只列自己店的、待發布的：%+v", second)
+	if got := collect("", ptr(true)); !slices.Equal(got, scheduled) {
+		t.Fatalf("只列有排程的：%v，要 %v", got, scheduled)
+	}
+	if got := collect("", ptr(false)); !slices.Equal(got, unscheduled) {
+		t.Fatalf("只列沒有排程的：%v，要 %v", got, unscheduled)
+	}
+	if got := collect("", nil); len(got) != len(scheduled)+len(unscheduled) {
+		t.Fatalf("不篩選：%v", got)
+	}
+	if got := collect(social.StatusDraft, ptr(true)); !slices.Equal(got, scheduled) {
+		t.Fatalf("草稿且有排程：%v", got)
+	}
+	if got := collect(social.StatusPublished, ptr(true)); len(got) != 0 {
+		t.Fatalf("已發布且有排程：%v", got)
+	}
+}
+
+func TestCreatePostWithAScheduleCommitsThePostAndTheScheduleTogether(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, _ := f.exposableStore(t)
+	posts := func() int64 {
+		return f.scalar(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, storeID)
+	}
+	create := func(body, token string, lead time.Duration) (social.Post, error) {
+		return f.module.CreatePost(ctx, f.store(t, storeID), social.CreatePostInput{
+			Body: body, ImageToken: token, Schedule: &social.ScheduleRequest{PublishAt: f.clock().Add(lead), By: f.owner()},
+		}, nil)
+	}
+	for name, c := range map[string]struct {
+		body, token string
+		lead        time.Duration
+	}{
+		"太近":   {"內文", "tok-near", social.MinScheduleLead - time.Second},
+		"太遠":   {"內文", "tok-far", social.MaxScheduleLead + time.Second},
+		"沒有圖":  {"內文", "", time.Hour},
+		"沒有內文": {"", "tok-nobody", time.Hour},
+	} {
+		if _, err := create(c.body, c.token, c.lead); kindOf(err) != apperr.KindInvalidInput {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if posts() != 0 {
+			t.Fatalf("%s 之後不能留下貼文", name)
+		}
+	}
+	f.jobs.reset()
+	p, err := create("排程建立", "tok-ok", time.Hour)
+	must(t, err)
+	if p.Status != social.StatusDraft || p.PendingSchedule == nil || !p.PendingSchedule.PublishAt.Equal(f.clock().Add(time.Hour)) || p.PendingSchedule.By != social.ScheduleByOwner {
+		t.Fatalf("建立即排程：%+v", p)
+	}
+	if f.pendingCount(t, p.ID) != 1 || len(f.jobs.scheduledJobs()) != 1 || len(f.jobs.revalidations()) != 0 {
+		t.Fatalf("排程 %d、job %d", f.pendingCount(t, p.ID), len(f.jobs.scheduledJobs()))
+	}
+	if _, err := f.module.CreatePost(ctx, f.store(t, storeID), social.CreatePostInput{
+		Body: "兩者", ImageToken: "tok-both", Publish: true, Schedule: &social.ScheduleRequest{PublishAt: f.clock().Add(time.Hour), By: f.owner()},
+	}, nil); err == nil || posts() != 1 {
+		t.Fatalf("立即發布與排程不能並存：%v", err)
 	}
 }
 

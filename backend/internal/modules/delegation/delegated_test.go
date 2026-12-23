@@ -451,6 +451,15 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 		{"PostScheduled", func(m *Module, c context.Context, w social.PostWritten) error {
 			return m.OnPostScheduled(c, social.PostScheduled{PostWritten: w})
 		}, AuditPostSchedule, CapabilityPostsPublish},
+		{"PostUnscheduled", func(m *Module, c context.Context, w social.PostWritten) error {
+			return m.OnPostUnscheduled(c, social.PostUnscheduled{PostWritten: w})
+		}, AuditPostScheduleCancel, CapabilityPostsPublish},
+		{"PostUnscheduleRepeated", func(m *Module, c context.Context, w social.PostWritten) error {
+			return m.OnPostUnscheduleRepeated(c, social.PostUnscheduleRepeated{PostWritten: w})
+		}, AuditPostScheduleCancel, CapabilityPostsPublish},
+		{"PostDeleted", func(m *Module, c context.Context, w social.PostWritten) error {
+			return m.OnPostDeleted(c, social.PostDeleted{PostWritten: w})
+		}, AuditPostDelete, CapabilityPostsDelete},
 		{"PostPublishRepeated", func(m *Module, c context.Context, w social.PostWritten) error {
 			return m.OnPostPublishRepeated(c, social.PostPublishRepeated{PostWritten: w})
 		}, AuditPostPublish, CapabilityPostsPublish},

@@ -140,8 +140,8 @@ type (
 	CancelReason       = model.CancelReason
 	ScheduledBy        = model.ScheduledBy
 	SchedulePostInput  = model.SchedulePostInput
-	ScheduleCursor     = model.ScheduleCursor
-	SchedulePage       = model.SchedulePage
+	PendingSchedule    = model.PendingSchedule
+	ScheduleRequest    = model.ScheduleRequest
 	ScheduledPublish   = model.ScheduledPublish
 	ScheduleAuthorizer = model.ScheduleAuthorizer
 	PostOrigin         = model.PostOrigin
@@ -197,21 +197,22 @@ const (
 
 	DefaultTrendingWindow = model.DefaultTrendingWindow
 
-	ScheduleByOwner      = model.ScheduleByOwner
-	ScheduleByDelegation = model.ScheduleByDelegation
-	SchedulePending      = model.SchedulePending
-	SchedulePublished    = model.SchedulePublished
-	ScheduleCanceled     = model.ScheduleCanceled
-	CancelAuthorityLost  = model.CancelAuthorityLost
-	CancelDeleted        = model.CancelDeleted
-	CancelTakenDown      = model.CancelTakenDown
-	CancelNotPublishable = model.CancelNotPublishable
-	CancelRetryExhausted = model.CancelRetryExhausted
-	CancelExpired        = model.CancelExpired
-	CancelReplaced       = model.CancelReplaced
-	CancelOwnerCanceled  = model.CancelOwnerCanceled
-	OriginDirect         = model.OriginDirect
-	OriginScheduled      = model.OriginScheduled
+	ScheduleByOwner          = model.ScheduleByOwner
+	ScheduleByDelegation     = model.ScheduleByDelegation
+	SchedulePending          = model.SchedulePending
+	SchedulePublished        = model.SchedulePublished
+	ScheduleCanceled         = model.ScheduleCanceled
+	CancelAuthorityLost      = model.CancelAuthorityLost
+	CancelDeleted            = model.CancelDeleted
+	CancelTakenDown          = model.CancelTakenDown
+	CancelNotPublishable     = model.CancelNotPublishable
+	CancelRetryExhausted     = model.CancelRetryExhausted
+	CancelExpired            = model.CancelExpired
+	CancelReplaced           = model.CancelReplaced
+	CancelOwnerCanceled      = model.CancelOwnerCanceled
+	CancelDelegationCanceled = model.CancelDelegationCanceled
+	OriginDirect             = model.OriginDirect
+	OriginScheduled          = model.OriginScheduled
 
 	MinScheduleLead = model.MinScheduleLead
 	MaxScheduleLead = model.MaxScheduleLead
@@ -313,16 +314,16 @@ func (m *Module) UnpublishPost(ctx context.Context, store seller.Store, postID u
 	return m.post.Unpublish(ctx, store, postID, version, actor)
 }
 
-func (m *Module) DeleteOwnPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) error {
-	return m.post.DeleteOwn(ctx, store, postID, version)
+func (m *Module) DeleteOwnPost(ctx context.Context, store seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+	return m.post.DeleteOwn(ctx, store, postID, version, actor)
 }
 
 func (m *Module) SchedulePost(ctx context.Context, store seller.Store, in SchedulePostInput, actor *delegatedactor.Actor) (ScheduledPost, error) {
 	return m.post.Schedule(ctx, store, in, actor)
 }
 
-func (m *Module) CancelPostSchedule(ctx context.Context, store seller.Store, postID uuid.UUID, version int64) (int64, error) {
-	return m.post.CancelSchedule(ctx, store, postID, version)
+func (m *Module) CancelPostSchedule(ctx context.Context, store seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (int64, error) {
+	return m.post.CancelSchedule(ctx, store, postID, version, actor)
 }
 
 func (m *Module) CancelScheduledBy(ctx context.Context, kind ScheduleKind, refs []string, reason CancelReason) ([]uuid.UUID, error) {
@@ -353,10 +354,6 @@ func checkCancelArgs(kind ScheduleKind, reason CancelReason) error {
 	return nil
 }
 
-func (m *Module) ListPendingSchedules(ctx context.Context, storeID int64, after *ScheduleCursor, size int32) (SchedulePage, error) {
-	return m.post.ListPendingSchedules(ctx, storeID, after, size)
-}
-
 func (m *Module) PublishScheduledAttempt(ctx context.Context, scheduleID uuid.UUID, final bool) error {
 	return m.post.RunScheduledAttempt(ctx, scheduleID, final)
 }
@@ -369,8 +366,8 @@ func (m *Module) MyPost(ctx context.Context, store seller.Store, id uuid.UUID) (
 	return m.post.Mine(ctx, store, id)
 }
 
-func (m *Module) ListMyPosts(ctx context.Context, store seller.Store, status PostStatus, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
-	return m.post.ListMine(ctx, store, status, after, size)
+func (m *Module) ListMyPosts(ctx context.Context, store seller.Store, status PostStatus, scheduled *bool, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
+	return m.post.ListMine(ctx, store, status, scheduled, after, size)
 }
 
 func (m *Module) StoreSocialSummary(ctx context.Context, store seller.Store) (StoreSummary, error) {
@@ -406,7 +403,7 @@ func (m *Module) ListHashtagPosts(ctx context.Context, c Caller, tag string, aft
 }
 
 func (m *Module) ListOwnPosts(ctx context.Context, storeID int64, status PostStatus, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {
-	return m.post.ListOwn(ctx, storeID, status, after, size)
+	return m.post.ListOwn(ctx, storeID, status, nil, after, size)
 }
 
 func (m *Module) ListAdminPosts(ctx context.Context, f AdminPostFilter, after *CreatedPostCursor, size int32) (CreatedPostPage, error) {

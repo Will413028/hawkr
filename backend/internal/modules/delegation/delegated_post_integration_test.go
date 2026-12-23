@@ -27,6 +27,10 @@ var (
 	methodPublish   = DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostPublish, Resource: ResourcePost}
 	methodUnpublish = DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostUnpublish, Resource: ResourcePost}
 	methodSchedule  = DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostSchedule, Resource: ResourcePost}
+
+	methodCreateRelease  = DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostCreate, Resource: ResourcePost}
+	methodCancelSchedule = DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostScheduleCancel, Resource: ResourcePost}
+	methodDelete         = DelegatedMethod{Capability: CapabilityPostsDelete, Action: AuditPostDelete, Resource: ResourcePost}
 )
 
 type operator struct {
@@ -480,13 +484,13 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 	if n := f.auditRows(t, o.session.Session.ID, string(model.AuditPostSchedule)); n != 1 {
 		t.Fatalf("POST_SCHEDULE 稽核 %d 列", n)
 	}
-	page, err := f.realSocial.ListPendingSchedules(ctx, o.storeID, nil, 10)
-	if err != nil || len(page.Schedules) != 1 {
-		t.Fatalf("待發布的排程 %v %v", page.Schedules, err)
+	sched := social.Schedule{PublishAt: at}
+	var kind, ref string
+	if err := f.db.Pool().QueryRow(ctx, `SELECT id, scheduled_by_kind, scheduled_by_ref FROM social.post_schedules WHERE post_id = $1 AND state = 'PENDING'`, p.ID).Scan(&sched.ID, &kind, &ref); err != nil {
+		t.Fatal(err)
 	}
-	sched := page.Schedules[0]
-	if sched.By.Kind != social.ScheduleByDelegation || sched.By.Ref != fmt.Sprint(o.session.Session.ID) || sched.PostID != s.Post.ID {
-		t.Fatalf("排程 = %+v", sched)
+	if kind != string(social.ScheduleByDelegation) || ref != fmt.Sprint(o.session.Session.ID) || s.Post.PendingSchedule == nil {
+		t.Fatalf("排程 = %s %s %+v", kind, ref, s.Post.PendingSchedule)
 	}
 	f.publishDue(t, sched)
 	var auditID uuid.UUID
@@ -744,5 +748,169 @@ func TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate(
 	var id string
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id::text FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND action = $3`, sid, op.String(), string(AuditPostCreate)).Scan(&id); err != nil || id != r.Res.AuditLogID.String() {
 		t.Fatalf("回給呼叫者的稽核 ID = %s，建立列 = %s（%v）", r.Res.AuditLogID, id, err)
+	}
+}
+
+func (f *fixture) createScheduledPost(c DelegatedCaller, op uuid.UUID, body, token string, at time.Time) (written, error) {
+	by := social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: fmt.Sprint(c.Session.ID)}
+	return f.writePost(c, DelegatedWrite{RequestID: op, PayloadHash: DelegatedPayloadHash(AuditPostCreate, body, token, at.UTC())},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
+			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: token, Schedule: &social.ScheduleRequest{PublishAt: at, By: by}}, actor)
+			return p, nil, err
+		})
+}
+
+func (f *fixture) cancelPostSchedule(c DelegatedCaller, op, id uuid.UUID, version int64) (written, error) {
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostScheduleCancel, id, version)},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
+			next, err := f.realSocial.CancelPostSchedule(ctx, st, id, version, actor)
+			return social.Post{ID: id, Version: next}, nil, err
+		})
+}
+
+func (f *fixture) deletePost(c DelegatedCaller, op, id uuid.UUID, version int64) (written, error) {
+	return f.writePost(c, DelegatedWrite{RequestID: op, ResourceID: id.String(), Version: &version, PayloadHash: DelegatedPayloadHash(AuditPostDelete, id, version)},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
+			return social.Post{ID: id}, nil, f.realSocial.DeleteOwnPost(ctx, st, id, version, actor)
+		})
+}
+
+func (f *fixture) pendingSchedules(t *testing.T, postID uuid.UUID) int {
+	t.Helper()
+	return f.count(t, `SELECT count(*) FROM social.post_schedules WHERE post_id = $1 AND state = 'PENDING'`, postID)
+}
+
+func (f *fixture) cancelReason(t *testing.T, scheduleID uuid.UUID) string {
+	t.Helper()
+	var reason string
+	if err := f.db.Pool().QueryRow(context.Background(), `SELECT cancel_reason FROM social.post_schedules WHERE id = $1 AND state = 'CANCELED'`, scheduleID).Scan(&reason); err != nil {
+		t.Fatal(err)
+	}
+	return reason
+}
+
+func TestDelegatedCreateWithAScheduleLeavesBothAuditRowsOrNothing(t *testing.T) {
+	f := build(t, true)
+	o := f.newOperator(t, "create-scheduled")
+	sid := o.session.Session.ID
+
+	bad := f.op("太近")
+	if _, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), bad, "排太近", fmt.Sprintf("tok-%d", f.next()), f.now.Add(time.Minute)); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("時間超出界限：%v", err)
+	}
+	if n := f.postCount(t, o.storeID); n != 0 || f.resultRows(t, sid, "SUCCEEDED") != 0 {
+		t.Fatalf("排程被拒後不能留下貼文或成功稽核：貼文 %d", n)
+	}
+	if row := f.failedRow(t, sid, "POST_CREATE"); row.n != 1 {
+		t.Fatalf("POST_CREATE 的 FAILED %d 列", row.n)
+	}
+
+	op := f.op("排好")
+	r, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), op, "排程建立", fmt.Sprintf("tok-%d", f.next()), f.now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Post.Status != social.StatusDraft || r.Post.PendingSchedule == nil || r.Post.PendingSchedule.By != social.ScheduleByDelegation || f.pendingSchedules(t, r.Post.ID) != 1 {
+		t.Fatalf("post = %+v", r.Post)
+	}
+	if n := f.succeededRowsOfRequest(t, sid, op.String()); n != 2 {
+		t.Fatalf("SUCCEEDED 稽核列 %d 列，預期 POST_CREATE 與 POST_SCHEDULE", n)
+	}
+	for _, a := range []AuditAction{AuditPostCreate, AuditPostSchedule} {
+		if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND action = $3 AND resource_id = $4 AND result = 'SUCCEEDED'`,
+			sid, op.String(), string(a), r.Post.ID.String()); n != 1 {
+			t.Fatalf("%s %d 列", a, n)
+		}
+	}
+
+	noPublish := f.newOperator(t, "create-scheduled-nopublish", CapabilityPostsRead, CapabilityPostsWrite)
+	_, err = f.createScheduledPost(f.caller(t, noPublish, methodCreateRelease), f.op("r"), "x", "tok-x", f.now.Add(time.Hour))
+	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialCapabilityDenied || f.postCount(t, noPublish.storeID) != 0 {
+		t.Fatalf("沒有 posts.publish 不能建立即排程：%v", err)
+	}
+}
+
+func TestDelegateCancelsAnOwnersScheduleWithOneAuditRow(t *testing.T) {
+	f := build(t, true)
+	ctx := context.Background()
+	o := f.newOperator(t, "cancel-schedule")
+	sid := o.session.Session.ID
+	p := f.draftPost(t, o.storeID)
+	st, err := f.sellers.Store(ctx, o.storeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := f.realSocial.SchedulePost(ctx, st, social.SchedulePostInput{PostID: p.ID, Version: p.Version, PublishAt: f.now.Add(time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByOwner}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	noPublish := f.newOperator(t, "cancel-nopublish", CapabilityPostsRead, CapabilityPostsWrite)
+	_, err = f.cancelPostSchedule(f.caller(t, noPublish, methodCancelSchedule), f.op("r"), p.ID, s.PostVersion)
+	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialCapabilityDenied {
+		t.Fatalf("沒有 posts.publish 不能取消：%v", err)
+	}
+	foreign := f.newOperator(t, "cancel-foreign")
+	if _, err := f.cancelPostSchedule(f.caller(t, foreign, methodCancelSchedule), f.op("r"), p.ID, s.PostVersion); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("別家店的貼文：%v", err)
+	}
+	if f.pendingSchedules(t, p.ID) != 1 {
+		t.Fatal("被拒絕的取消不能動到排程")
+	}
+
+	r, err := f.cancelPostSchedule(f.caller(t, o, methodCancelSchedule), f.op("店家要改期"), p.ID, s.PostVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.cancelReason(t, s.Schedule.ID); got != string(social.CancelDelegationCanceled) {
+		t.Fatalf("取消原因 %s", got)
+	}
+	if n := f.auditRows(t, sid, string(AuditPostScheduleCancel)); n != 1 || r.Post.Version != s.PostVersion+1 {
+		t.Fatalf("POST_SCHEDULE_CANCEL %d 列、版本 %d", n, r.Post.Version)
+	}
+
+	again, err := f.cancelPostSchedule(f.caller(t, o, methodCancelSchedule), f.op("再按一次"), p.ID, 1)
+	if err != nil || again.Post.Version != r.Post.Version {
+		t.Fatalf("沒有待發布的排程時不改任何東西：%+v %v", again.Post, err)
+	}
+	if n := f.auditRows(t, sid, string(AuditPostScheduleCancel)); n != 2 {
+		t.Fatalf("沒有變更的取消仍要有稽核列：%d", n)
+	}
+}
+
+func TestDelegatedDeleteNeedsPostsDeleteAndLeavesOneHighRiskRow(t *testing.T) {
+	f := build(t, true)
+	o := f.newOperator(t, "delete", CapabilityPostsRead, CapabilityPostsDelete)
+	sid := o.session.Session.ID
+	p, sched := f.scheduledPost(t, o.storeID, sid, time.Hour)
+
+	publisher := f.newOperator(t, "delete-publisher")
+	own := f.draftPost(t, publisher.storeID)
+	_, err := f.deletePost(f.caller(t, publisher, methodDelete), f.op("r"), own.ID, own.Version)
+	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialCapabilityDenied {
+		t.Fatalf("posts.publish 不能刪除：%v", err)
+	}
+	if row := f.failedRow(t, publisher.session.Session.ID, "POST_DELETE"); row.n != 1 {
+		t.Fatalf("POST_DELETE 的 FAILED %d 列", row.n)
+	}
+	if _, err := f.deletePost(f.caller(t, o, methodDelete), f.op("r"), own.ID, own.Version); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("別家店的貼文：%v", err)
+	}
+	if n := f.count(t, `SELECT count(*) FROM social.posts WHERE id = $1 AND deleted_at IS NULL`, own.ID); n != 1 {
+		t.Fatal("別家店的貼文被刪了")
+	}
+
+	if _, err := f.deletePost(f.caller(t, o, methodDelete), f.op("店家要求刪除"), p.ID, p.Version); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, `SELECT count(*) FROM social.posts WHERE id = $1 AND deleted_at IS NOT NULL`, p.ID); n != 1 {
+		t.Fatal("貼文沒有刪除")
+	}
+	if got := f.cancelReason(t, sched.ID); got != string(social.CancelDeleted) {
+		t.Fatalf("取消原因 %s", got)
+	}
+	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = 'POST_DELETE' AND capability = 'POSTS_DELETE' AND risk_level = 'HIGH' AND result = 'SUCCEEDED' AND resource_id = $2`,
+		sid, p.ID.String()); n != 1 {
+		t.Fatalf("POST_DELETE %d 列", n)
 	}
 }

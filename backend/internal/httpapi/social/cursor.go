@@ -25,10 +25,3 @@ type createdPostCursor struct {
 }
 
 func (c createdPostCursor) Valid() bool { return !c.CreatedAt.IsZero() && c.ID != uuid.UUID{} }
-
-type scheduleCursor struct {
-	PublishAt time.Time
-	ID        uuid.UUID
-}
-
-func (c scheduleCursor) Valid() bool { return !c.PublishAt.IsZero() && c.ID != uuid.UUID{} }

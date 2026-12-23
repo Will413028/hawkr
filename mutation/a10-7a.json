@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "create-schedule-error-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/post.go",
+      "old": "\t\tif publishAt, err = scheduleTime(ctx, in.Schedule.PublishAt, now); err != nil {\n\t\t\treturn model.Post{}, err\n\t\t}\n",
+      "new": "\t\tpublishAt, _ = scheduleTime(ctx, in.Schedule.PublishAt, now)\n",
+      "test": "internal/modules/social ^TestCreatePostWithAScheduleCommitsThePostAndTheScheduleTogether$",
+      "why": "建立即排程時忽略時間界限的錯誤"
+    },
+    {
+      "id": "delete-allowed-with-posts-publish",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/delegated.go",
+      "old": "postDeleteWrite     = postWrite{CapabilityPostsDelete, AuditPostDelete}",
+      "new": "postDeleteWrite     = postWrite{CapabilityPostsPublish, AuditPostDelete}",
+      "test": "internal/httpapi/social ^TestDelegatedDeleteNeedsItsOwnCapabilityAndAnEtag$",
+      "why": "代行刪除只需要 posts.publish"
+    },
+    {
+      "id": "delegated-cancel-recorded-as-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/post/schedule.go",
+      "old": "reason = model.CancelDelegationCanceled",
+      "new": "reason = model.CancelOwnerCanceled",
+      "test": "internal/modules/delegation ^TestDelegateCancelsAnOwnersScheduleWithOneAuditRow$",
+      "why": "代行取消記成店主取消"
+    },
+    {
+      "id": "pending-schedule-filter-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/posts.sql.go",
+      "old": "OR EXISTS (SELECT 1 FROM social.post_schedules ps WHERE ps.post_id = p.id AND ps.state = 'PENDING') = $3::boolean)",
+      "new": "OR $3::boolean IS NOT NULL)",
+      "test": "internal/modules/social ^TestListMyPostsFiltersByPendingScheduleAndPages$",
+      "why": "忽略待發布排程的篩選"
+    },
+    {
+      "id": "pending-schedule-leaked-publicly",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/public.go",
+      "old": "Url: postURL, ViewerCanComment: postIsCommentable(c, p, stores), ViewerLiked: stores.liked[p.ID],",
+      "new": "Url: postURL, ViewerCanComment: postIsCommentable(c, p, stores), ViewerLiked: stores.liked[p.ID],\n\t\tPendingSchedule: pendingSchedulePB(p.PendingSchedule),",
+      "test": "internal/httpapi/social ^TestPublicPostResponsesNeverCarryThePendingSchedule$",
+      "why": "公開回應帶出待發布排程"
+    }
+  ]
+}

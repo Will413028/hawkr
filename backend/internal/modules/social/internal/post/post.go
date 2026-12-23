@@ -199,8 +199,22 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 	if err != nil {
 		return model.Post{}, err
 	}
-	if in.Publish {
+	if in.Publish && in.Schedule != nil {
+		return model.Post{}, errors.New("social：建立貼文不能同時立即發布與排程")
+	}
+	if in.Publish || in.Schedule != nil {
 		if err := checkPublishable(ctx, body, in.ImageToken != ""); err != nil {
+			return model.Post{}, err
+		}
+	}
+	now := s.d.Now().UTC()
+	var publishAt time.Time
+	var by model.ScheduledBy
+	if in.Schedule != nil {
+		if by, err = s.scheduledBy(st, in.Schedule.By); err != nil {
+			return model.Post{}, err
+		}
+		if publishAt, err = scheduleTime(ctx, in.Schedule.PublishAt, now); err != nil {
 			return model.Post{}, err
 		}
 	}
@@ -208,7 +222,6 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 		return model.Post{}, err
 	}
 	id := s.d.NewID()
-	now := s.d.Now().UTC()
 	params := store.InsertPostParams{ID: id, StoreID: st.StoreID, Body: body, ProductID: in.ProductID, Status: string(model.StatusDraft), Now: now}
 	if in.Publish {
 		params.Status, params.PublishedAt = string(model.StatusPublished), &now
@@ -238,6 +251,15 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 				return err
 			}
 			if err := s.d.Cache.BustPost(ctx, id, st.StoreID); err != nil {
+				return err
+			}
+		}
+		if in.Schedule != nil {
+			if _, err := s.insertSchedule(ctx, q, row, publishAt, by, now); err != nil {
+				return err
+			}
+			scheduled := actor.ForEvent("schedule")
+			if err := delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.rowWritten(row, scheduled)}, scheduled); err != nil {
 				return err
 			}
 		}
@@ -487,14 +509,15 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 	return s.Own(ctx, st.StoreID, postID)
 }
 
-func (s *Service) DeleteOwn(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) error {
+func (s *Service) DeleteOwn(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
 	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
 		return err
 	}
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		if _, err := s.lockOwned(ctx, q, st.StoreID, postID); err != nil {
+		row, err := s.lockOwned(ctx, q, st.StoreID, postID)
+		if err != nil {
 			return err
 		}
 		if _, err := s.d.Cancel.FromLockedPosts(ctx, []uuid.UUID{postID}, model.CancelDeleted, now, schedule.CallerBumps); err != nil {
@@ -507,7 +530,10 @@ func (s *Service) DeleteOwn(ctx context.Context, st seller.Store, postID uuid.UU
 		if n == 0 {
 			return versionConflict(ctx)
 		}
-		return s.d.Cache.BustPost(ctx, postID, st.StoreID)
+		if err := s.d.Cache.BustPost(ctx, postID, st.StoreID); err != nil {
+			return err
+		}
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostDeleted{PostWritten: s.rowWritten(row, actor)}, actor)
 	})
 }
 

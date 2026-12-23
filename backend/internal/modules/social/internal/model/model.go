@@ -104,6 +104,18 @@ type Post struct {
 	TakedownMeasureID *uuid.UUID
 
 	Readable bool
+
+	PendingSchedule *PendingSchedule
+}
+
+type PendingSchedule struct {
+	PublishAt time.Time
+	By        ScheduleKind
+}
+
+type ScheduleRequest struct {
+	PublishAt time.Time
+	By        ScheduledBy
 }
 
 const StoreReadCapability = seller.CapContentContract
@@ -151,6 +163,7 @@ type CreatePostInput struct {
 	ProductID  *uuid.UUID
 	Hashtags   []string
 	Publish    bool
+	Schedule   *ScheduleRequest
 }
 
 type UpdatePostInput struct {

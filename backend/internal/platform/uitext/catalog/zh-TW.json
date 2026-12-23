@@ -570,6 +570,11 @@
       "description": "代行稽核紀錄的動作：建立貼文",
       "descriptionOverride": "代行稽核紀錄的動作：建立貼文"
     },
+    "delegation.AuditAction.AUDIT_ACTION_POST_DELETE": {
+      "message": "刪除貼文",
+      "description": "代行稽核紀錄的動作：刪除貼文",
+      "descriptionOverride": "代行稽核紀錄的動作：刪除貼文"
+    },
     "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH": {
       "message": "發布貼文",
       "description": "代行稽核紀錄的動作：發布貼文",
@@ -584,6 +589,11 @@
       "message": "排程發布貼文",
       "description": "代行稽核紀錄的動作：排程發布貼文",
       "descriptionOverride": "代行稽核紀錄的動作：排程發布貼文"
+    },
+    "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL": {
+      "message": "取消貼文排程",
+      "description": "代行稽核紀錄的動作：取消貼文排程",
+      "descriptionOverride": "代行稽核紀錄的動作：取消貼文排程"
     },
     "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH": {
       "message": "下架貼文",
@@ -728,6 +738,11 @@
       "message": "查看訂單（唯讀）",
       "description": "代行可授權的能力：查看訂單（唯讀）",
       "descriptionOverride": "代行可授權的能力：查看訂單（唯讀）"
+    },
+    "delegation.Capability.CAPABILITY_POSTS_DELETE": {
+      "message": "刪除貼文",
+      "description": "代行可授權的能力：刪除貼文",
+      "descriptionOverride": "代行可授權的能力：刪除貼文"
     },
     "delegation.Capability.CAPABILITY_POSTS_PUBLISH": {
       "message": "發布與下架貼文",

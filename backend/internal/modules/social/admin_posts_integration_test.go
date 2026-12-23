@@ -35,7 +35,7 @@ func TestListAdminPostsFiltersTakenDownAndExcludesDraftsAndDeleted(t *testing.T)
 	f.draft(t, storeID)
 	f.advance(time.Minute)
 	gone := f.publishedPost(t, storeID, "已刪除")
-	must(t, f.module.DeleteOwnPost(ctx, st, gone.ID, gone.Version))
+	must(t, f.module.DeleteOwnPost(ctx, st, gone.ID, gone.Version, nil))
 	measure := td.create(t, storeID, ref(seller.ContentPost, taken.ID))
 
 	all := mustV[social.CreatedPostPage](t)(f.module.ListAdminPosts(ctx, social.AdminPostFilter{}, nil, 0))

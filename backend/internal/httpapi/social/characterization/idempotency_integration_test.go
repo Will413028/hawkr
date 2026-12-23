@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
@@ -161,7 +162,7 @@ func TestDelegatedCreateWithPublishAuditsBothActionsOnceAndAReplayAddsNone(t *te
 	s := m.delegatePostsWith(t, "post-create-publish", store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite, delegation.CapabilityPostsPublish)
 
 	rid := uuid.NewV4().String()
-	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並發布 " + rid, ImageStagedToken: image(), Publish: true}
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並發布 " + rid, ImageStagedToken: image(), Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}
 	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
@@ -203,5 +204,37 @@ func TestDelegatedCreateWithPublishAuditsBothActionsOnceAndAReplayAddsNone(t *te
 	}
 	if n := m.count(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, store); n != 1 {
 		t.Fatalf("貼文數 = %d，預期 1", n)
+	}
+}
+
+func TestDelegatedCreateWithAPublishTimeReplaysToOnePostAndOneSchedule(t *testing.T) {
+	m := startMonolith(t)
+	ctx := t.Context()
+	store := m.delegatedStore(t)
+	s := m.delegatePostsWith(t, "post-create-scheduled", store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite, delegation.CapabilityPostsPublish)
+
+	rid := uuid.NewV4().String()
+	at := timestamppb.New(time.Now().Add(24 * time.Hour).Truncate(time.Second))
+	req := &pb.CreatePostRequest{RequestId: rid, Body: "代行建立並排程 " + rid, ImageStagedToken: image(), Release: &pb.CreatePostRequest_PublishTime{PublishTime: at}}
+	first, err := s.client.CreatePost(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := first.Msg.GetPost()
+	if post.GetStatus() != pb.PostStatus_POST_STATUS_DRAFT || post.GetPendingSchedule().GetScheduledBy() != pb.ScheduleKind_SCHEDULE_KIND_DELEGATION || !post.GetPendingSchedule().GetPublishTime().AsTime().Equal(at.AsTime()) {
+		t.Fatalf("post = %v", post)
+	}
+	again, err := s.client.CreatePost(ctx, connect.NewRequest(req))
+	if err != nil || !proto.Equal(again.Msg, first.Msg) {
+		t.Fatalf("同鍵重送 = %v，預期第一次的回應", err)
+	}
+	if n := m.count(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, store); n != 1 {
+		t.Fatalf("貼文數 = %d", n)
+	}
+	if n := m.count(t, `SELECT count(*) FROM social.post_schedules ps JOIN social.posts p ON p.id = ps.post_id WHERE p.store_id = $1`, store); n != 1 {
+		t.Fatalf("排程數 = %d", n)
+	}
+	if n := m.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED' AND action IN ('POST_CREATE', 'POST_SCHEDULE')`, s.id, rid); n != 2 {
+		t.Fatalf("SUCCEEDED 稽核列 %d", n)
 	}
 }

@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -98,11 +97,9 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		return model.ScheduledPost{}, err
 	}
 	now := s.d.Now().UTC()
-	publishAt := in.PublishAt.UTC().Truncate(time.Microsecond)
-	if publishAt.Before(now.Add(model.MinScheduleLead)) || publishAt.After(now.Add(model.MaxScheduleLead)) {
-		return model.ScheduledPost{}, apperr.InvalidInputOn([]string{"PublishAt"}, "%s", text.PostScheduleTimeOutOfRange(uitext.LocaleFrom(ctx), text.PostScheduleTimeOutOfRangeArgs{
-			Minutes: int(model.MinScheduleLead / time.Minute), Days: int(model.MaxScheduleLead / (24 * time.Hour)),
-		}))
+	publishAt, err := scheduleTime(ctx, in.PublishAt, now)
+	if err != nil {
+		return model.ScheduledPost{}, err
 	}
 	var out store.SocialPostSchedule
 	var version int64
@@ -134,16 +131,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		if version, err = s.bumpVersion(ctx, q, row, now); err != nil {
 			return err
 		}
-		out, err = q.InsertSchedule(ctx, store.InsertScheduleParams{
-			ID: s.d.NewID(), PostID: row.ID, StoreID: row.StoreID, PublishAt: publishAt,
-			ScheduledByKind: string(by.Kind), ScheduledByRef: by.Ref, Now: now,
-		})
-		if err != nil {
-			return fmt.Errorf("social：新增排程：%w", err)
-		}
-		opts := PublishScheduledArgs{}.InsertOpts()
-		opts.ScheduledAt = publishAt
-		if err := s.d.Jobs.Enqueue(ctx, PublishScheduledArgs{ScheduleID: out.ID}, &opts); err != nil {
+		if out, err = s.insertSchedule(ctx, q, row, publishAt, by, now); err != nil {
 			return err
 		}
 		if posted, err = s.Own(ctx, st.StoreID, row.ID); err != nil {
@@ -157,6 +145,32 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 	return model.ScheduledPost{Schedule: schedule.Of(out), PostVersion: version, Post: posted}, nil
 }
 
+func scheduleTime(ctx context.Context, at, now time.Time) (time.Time, error) {
+	publishAt := at.UTC().Truncate(time.Microsecond)
+	if publishAt.Before(now.Add(model.MinScheduleLead)) || publishAt.After(now.Add(model.MaxScheduleLead)) {
+		return time.Time{}, apperr.InvalidInputOn([]string{"PublishAt"}, "%s", text.PostScheduleTimeOutOfRange(uitext.LocaleFrom(ctx), text.PostScheduleTimeOutOfRangeArgs{
+			Minutes: int(model.MinScheduleLead / time.Minute), Days: int(model.MaxScheduleLead / (24 * time.Hour)),
+		}))
+	}
+	return publishAt, nil
+}
+
+func (s *Service) insertSchedule(ctx context.Context, q *store.Queries, row store.SocialPost, publishAt time.Time, by model.ScheduledBy, now time.Time) (store.SocialPostSchedule, error) {
+	out, err := q.InsertSchedule(ctx, store.InsertScheduleParams{
+		ID: s.d.NewID(), PostID: row.ID, StoreID: row.StoreID, PublishAt: publishAt,
+		ScheduledByKind: string(by.Kind), ScheduledByRef: by.Ref, Now: now,
+	})
+	if err != nil {
+		return store.SocialPostSchedule{}, fmt.Errorf("social：新增排程：%w", err)
+	}
+	opts := PublishScheduledArgs{}.InsertOpts()
+	opts.ScheduledAt = publishAt
+	if err := s.d.Jobs.Enqueue(ctx, PublishScheduledArgs{ScheduleID: out.ID}, &opts); err != nil {
+		return store.SocialPostSchedule{}, err
+	}
+	return out, nil
+}
+
 func (s *Service) bumpVersion(ctx context.Context, q *store.Queries, row store.SocialPost, now time.Time) (int64, error) {
 	upd, err := q.BumpPostVersion(ctx, store.BumpPostVersionParams{ID: row.ID, Now: now, ExpectedVersion: row.Version})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -168,7 +182,7 @@ func (s *Service) bumpVersion(ctx context.Context, q *store.Queries, row store.S
 	return upd.Version, nil
 }
 
-func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uuid.UUID, version int64) (int64, error) {
+func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (int64, error) {
 	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
 		return 0, err
 	}
@@ -176,6 +190,10 @@ func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uu
 		return 0, apperr.InvalidInput("%s", text.PostScheduleCancelEtagRequired(uitext.LocaleFrom(ctx)))
 	}
 	now := s.d.Now().UTC()
+	reason := model.CancelOwnerCanceled
+	if actor != nil {
+		reason = model.CancelDelegationCanceled
+	}
 	var out int64
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
@@ -185,41 +203,26 @@ func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uu
 		}
 		out = row.Version
 		pending, err := s.hasPendingSchedule(ctx, q, row.ID)
-		if err != nil || !pending {
+		if err != nil {
 			return err
+		}
+		if !pending {
+			return delegatedactor.Publish(ctx, s.d.Events, model.PostUnscheduleRepeated{PostWritten: s.rowWritten(row, actor)}, actor)
 		}
 		if row.Version != version {
 			return versionConflict(ctx)
 		}
-		if _, err := s.d.Cancel.FromLockedPosts(ctx, []uuid.UUID{row.ID}, model.CancelOwnerCanceled, now, schedule.CallerBumps); err != nil {
+		if _, err := s.d.Cancel.FromLockedPosts(ctx, []uuid.UUID{row.ID}, reason, now, schedule.CallerBumps); err != nil {
 			return err
 		}
-		out, err = s.bumpVersion(ctx, q, row, now)
-		return err
+		if out, err = s.bumpVersion(ctx, q, row, now); err != nil {
+			return err
+		}
+		w := s.rowWritten(row, actor)
+		w.Version = out
+		return delegatedactor.Publish(ctx, s.d.Events, model.PostUnscheduled{PostWritten: w}, actor)
 	})
 	return out, err
-}
-
-func (s *Service) ListPendingSchedules(ctx context.Context, storeID int64, after *model.ScheduleCursor, size int32) (model.SchedulePage, error) {
-	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
-	if err != nil {
-		return model.SchedulePage{}, err
-	}
-	at, id := after.Key()
-	rows, err := s.q(ctx).ListPendingSchedulesOfStore(ctx, store.ListPendingSchedulesOfStoreParams{StoreID: storeID, AfterPublishAt: at, AfterID: id, MaxRows: size + 1})
-	if err != nil {
-		return model.SchedulePage{}, fmt.Errorf("social：列出店家的排程：%w", err)
-	}
-	rows, more := page(rows, size)
-	out := model.SchedulePage{Schedules: make([]model.Schedule, len(rows))}
-	for i, r := range rows {
-		out.Schedules[i] = schedule.Of(r)
-	}
-	if more {
-		last := rows[len(rows)-1]
-		out.Next = &model.ScheduleCursor{PublishAt: last.PublishAt, ID: last.ID}
-	}
-	return out, nil
 }
 
 func (s *Service) PendingSchedulerRefs(ctx context.Context, kind model.ScheduleKind) ([]string, error) {

@@ -49,6 +49,8 @@ const (
 	CancelReplaced      CancelReason = "REPLACED"
 	CancelOwnerCanceled CancelReason = "OWNER_CANCELED"
 
+	CancelDelegationCanceled CancelReason = "DELEGATION_CANCELED"
+
 	CancelNotPublishable CancelReason = "NOT_PUBLISHABLE"
 
 	CancelRetryExhausted CancelReason = "RETRY_EXHAUSTED"
@@ -57,7 +59,7 @@ const (
 )
 
 func CancelReasonValues() []CancelReason {
-	return []CancelReason{CancelAuthorityLost, CancelDeleted, CancelTakenDown, CancelReplaced, CancelOwnerCanceled, CancelNotPublishable, CancelRetryExhausted, CancelExpired}
+	return []CancelReason{CancelAuthorityLost, CancelDeleted, CancelTakenDown, CancelReplaced, CancelOwnerCanceled, CancelDelegationCanceled, CancelNotPublishable, CancelRetryExhausted, CancelExpired}
 }
 
 type ScheduledBy struct {
@@ -88,23 +90,6 @@ type SchedulePostInput struct {
 	Version   int64
 	PublishAt time.Time
 	By        ScheduledBy
-}
-
-type ScheduleCursor struct {
-	PublishAt time.Time
-	ID        uuid.UUID
-}
-
-func (c *ScheduleCursor) Key() (time.Time, uuid.UUID) {
-	if c == nil {
-		return AscStart()
-	}
-	return c.PublishAt, c.ID
-}
-
-type SchedulePage struct {
-	Schedules []Schedule
-	Next      *ScheduleCursor
 }
 
 type ScheduledPublish struct {

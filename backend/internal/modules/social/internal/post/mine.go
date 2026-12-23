@@ -16,11 +16,11 @@ func (s *Service) Mine(ctx context.Context, st seller.Store, id uuid.UUID) (mode
 	return s.Own(ctx, st.StoreID, id)
 }
 
-func (s *Service) ListMine(ctx context.Context, st seller.Store, status model.PostStatus, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
+func (s *Service) ListMine(ctx context.Context, st seller.Store, status model.PostStatus, scheduled *bool, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
 	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
 		return model.CreatedPostPage{}, err
 	}
-	return s.ListOwn(ctx, st.StoreID, status, after, size)
+	return s.ListOwn(ctx, st.StoreID, status, scheduled, after, size)
 }
 
 func (s *Service) Summary(ctx context.Context, st seller.Store) (model.StoreSummary, error) {

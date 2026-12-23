@@ -76,6 +76,9 @@ func (s *Service) Own(ctx context.Context, storeID int64, id uuid.UUID) (model.P
 	if err := s.markReadable(ctx, posts); err != nil {
 		return model.Post{}, err
 	}
+	if err := s.markPendingSchedules(ctx, posts); err != nil {
+		return model.Post{}, err
+	}
 	return posts[0], nil
 }
 
@@ -241,7 +244,29 @@ func (s *Service) ListByHashtag(ctx context.Context, c model.Caller, tag string,
 	return s.feedPage(ctx, pr, size, more)
 }
 
-func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostStatus, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
+func (s *Service) markPendingSchedules(ctx context.Context, posts []model.Post) error {
+	if len(posts) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(posts))
+	for i, p := range posts {
+		ids[i] = p.ID
+	}
+	rows, err := s.q(ctx).PendingSchedulesOfPosts(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("social：讀取貼文的待發布排程：%w", err)
+	}
+	byPost := make(map[uuid.UUID]*model.PendingSchedule, len(rows))
+	for _, r := range rows {
+		byPost[r.PostID] = &model.PendingSchedule{PublishAt: r.PublishAt, By: model.ScheduleKind(r.ScheduledByKind)}
+	}
+	for i := range posts {
+		posts[i].PendingSchedule = byPost[posts[i].ID]
+	}
+	return nil
+}
+
+func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostStatus, scheduled *bool, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.CreatedPostPage{}, err
@@ -250,7 +275,7 @@ func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostS
 		return model.CreatedPostPage{}, errInvalidStatus(ctx)
 	}
 	at, id := after.Key()
-	p := store.ListOwnPostsParams{StoreID: storeID, Status: string(status), AfterCreated: at, AfterID: id, MaxRows: size + 1}
+	p := store.ListOwnPostsParams{StoreID: storeID, Status: string(status), Scheduled: scheduled, AfterCreated: at, AfterID: id, MaxRows: size + 1}
 	rows, err := s.q(ctx).ListOwnPosts(ctx, p)
 	if err != nil {
 		return model.CreatedPostPage{}, fmt.Errorf("social：列出自己的貼文：%w", err)
@@ -260,7 +285,14 @@ func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostS
 	for i, r := range rows {
 		pr[i] = postRow{r.SocialPost, r.SocialPostStat}
 	}
-	return s.createdPage(ctx, pr, more)
+	out, err := s.createdPage(ctx, pr, more)
+	if err != nil {
+		return model.CreatedPostPage{}, err
+	}
+	if err := s.markPendingSchedules(ctx, out.Posts); err != nil {
+		return model.CreatedPostPage{}, err
+	}
+	return out, nil
 }
 
 func (s *Service) createdPage(ctx context.Context, rows []postRow, more bool) (model.CreatedPostPage, error) {

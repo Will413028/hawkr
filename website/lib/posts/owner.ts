@@ -89,7 +89,7 @@ export function createOwnerPostApi(client: OwnerPostClient) {
 				imageStagedToken: body.stagedToken ?? "",
 				...(body.productId ? { productId: body.productId } : {}),
 				hashtagInputs: body.tags ?? [],
-				publish: true,
+				release: { case: "publishNow", value: {} },
 				requestId: crypto.randomUUID(),
 			});
 			if (!res.post) throw new Error("post missing");
@@ -132,7 +132,11 @@ export function createOwnerPostApi(client: OwnerPostClient) {
 		},
 
 		async remove(id: string, etag?: string): Promise<void> {
-			await client.deletePost({ postId: id, etag: etag ?? "" });
+			await client.deletePost({
+				postId: id,
+				etag: etag ?? "",
+				requestId: crypto.randomUUID(),
+			});
 		},
 
 		async detail(id: string): Promise<MyPostDetail> {

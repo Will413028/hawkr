@@ -29,12 +29,12 @@ func TestSD27DeleteOwnPostReportsNotFound(t *testing.T) {
 	}
 	v0 := versionOf()
 	f.jobs.reset()
-	must(t, f.module.DeleteOwnPost(ctx, st, p.ID, 0))
+	must(t, f.module.DeleteOwnPost(ctx, st, p.ID, 0, nil))
 	if live() != 0 || versionOf() != v0+1 || len(f.jobs.revalidations()) != 1 {
 		t.Fatalf("第一次刪除：店內貼文數 %d、版本 %d→%d、revalidation %d", live(), v0, versionOf(), len(f.jobs.revalidations()))
 	}
 	f.jobs.reset()
-	if err := f.module.DeleteOwnPost(ctx, st, p.ID, 0); kindOf(err) != apperr.KindNotFound {
+	if err := f.module.DeleteOwnPost(ctx, st, p.ID, 0, nil); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("第二次刪除：%v", err)
 	}
 	if live() != 0 || versionOf() != v0+1 {
@@ -46,10 +46,10 @@ func TestSD27DeleteOwnPostReportsNotFound(t *testing.T) {
 	if n := f.scalar(t, `SELECT count(*) FROM social.comments WHERE id = $1 AND deleted_at IS NULL`, cm.ID); n != 1 {
 		t.Fatalf("軟刪貼文不動留言：%d", n)
 	}
-	if err := f.module.DeleteOwnPost(ctx, st, f.draft(t, storeID).ID, 0); err != nil {
+	if err := f.module.DeleteOwnPost(ctx, st, f.draft(t, storeID).ID, 0, nil); err != nil {
 		t.Fatalf("草稿可刪：%v", err)
 	}
-	if err := f.module.DeleteOwnPost(ctx, st, p.ID, 0); kindOf(err) != apperr.KindNotFound {
+	if err := f.module.DeleteOwnPost(ctx, st, p.ID, 0, nil); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已刪除：%v", err)
 	}
 }
@@ -68,7 +68,7 @@ func TestSD26ForeignWriteOnPublishedIsDenied(t *testing.T) {
 	unpub := f.publishedPost(t, owner, "下架")
 	unpub = mustV[social.Post](t)(f.module.UnpublishPost(ctx, f.store(t, owner), unpub.ID, unpub.Version, nil))
 	gone := f.publishedPost(t, owner, "已刪除")
-	must(t, f.module.DeleteOwnPost(ctx, f.store(t, owner), gone.ID, 0))
+	must(t, f.module.DeleteOwnPost(ctx, f.store(t, owner), gone.ID, 0, nil))
 
 	calls := map[string]func(p social.Post) error{
 		"Update": func(p social.Post) error {
@@ -83,13 +83,13 @@ func TestSD26ForeignWriteOnPublishedIsDenied(t *testing.T) {
 			_, err := f.module.UnpublishPost(ctx, o, p.ID, p.Version, nil)
 			return err
 		},
-		"Delete": func(p social.Post) error { return f.module.DeleteOwnPost(ctx, o, p.ID, 0) },
+		"Delete": func(p social.Post) error { return f.module.DeleteOwnPost(ctx, o, p.ID, 0, nil) },
 		"Schedule": func(p social.Post) error {
 			_, err := f.module.SchedulePost(ctx, o, social.SchedulePostInput{PostID: p.ID, Version: p.Version, PublishAt: f.clock().Add(time.Hour), By: f.owner()}, nil)
 			return err
 		},
 		"CancelSchedule": func(p social.Post) error {
-			_, err := f.module.CancelPostSchedule(ctx, o, p.ID, p.Version)
+			_, err := f.module.CancelPostSchedule(ctx, o, p.ID, p.Version, nil)
 			return err
 		},
 	}

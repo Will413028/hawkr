@@ -30,6 +30,8 @@ var AuditActionDeclarations = map[dpb.AuditAction]moddelegation.AuditAction{
 	dpb.AuditAction_AUDIT_ACTION_POST_PUBLISH:            moddelegation.AuditPostPublish,
 	dpb.AuditAction_AUDIT_ACTION_POST_UNPUBLISH:          moddelegation.AuditPostUnpublish,
 	dpb.AuditAction_AUDIT_ACTION_POST_SCHEDULE:           moddelegation.AuditPostSchedule,
+	dpb.AuditAction_AUDIT_ACTION_POST_SCHEDULE_CANCEL:    moddelegation.AuditPostScheduleCancel,
+	dpb.AuditAction_AUDIT_ACTION_POST_DELETE:             moddelegation.AuditPostDelete,
 	dpb.AuditAction_AUDIT_ACTION_ORDER_PII_REVEAL:        moddelegation.AuditOrderPIIReveal,
 	dpb.AuditAction_AUDIT_ACTION_STOREFRONT_READ:         moddelegation.AuditStorefrontRead,
 	dpb.AuditAction_AUDIT_ACTION_PRODUCT_READ:            moddelegation.AuditProductRead,

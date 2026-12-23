@@ -55,13 +55,13 @@
    "why": "不可關閉的 (分類, 渠道) 可以被關掉"
   },
   {
-   "id": "delegated-class-reaches-app-service",
+   "id": "app-service-treated-as-public",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/rpc/rpc.go",
    "old": "\tcase strings.HasSuffix(svc, \"AppService\"):\n\t\treturn AudienceApp, true",
-   "new": "\tcase strings.HasSuffix(svc, \"AppService\"):\n\t\treturn AudienceDelegated, true",
+   "new": "\tcase strings.HasSuffix(svc, \"AppService\"):\n\t\treturn AudiencePublic, true",
    "test": "internal/httpapi/notification ^TestOnlyCustomerAccountsReachTheService$",
-   "why": "AppService 被當成代行類別：interceptor 不再要求顧客登入，只帶代行憑證的請求進得了 handler"
+   "why": "AppService 被當成公開類別：interceptor 不再要求顧客登入，沒有登入的請求進得了 handler"
   },
   {
    "id": "store-audience-without-store",

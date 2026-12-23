@@ -159,9 +159,11 @@ export type UiTextKey =
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL"
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_READ"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_CREATE"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_DELETE"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_PUBLISH"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_READ"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE"
+	| "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_UNPUBLISH"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_UPDATE"
 	| "delegation.AuditAction.AUDIT_ACTION_PRODUCT_BATCH_UNPUBLISH"
@@ -192,6 +194,7 @@ export type UiTextKey =
 	| "delegation.AuditResult.no_diff_notice.AUDIT_RESULT_SUCCEEDED"
 	| "delegation.Capability.CAPABILITY_MEDIA_UPLOAD"
 	| "delegation.Capability.CAPABILITY_ORDERS_READ"
+	| "delegation.Capability.CAPABILITY_POSTS_DELETE"
 	| "delegation.Capability.CAPABILITY_POSTS_PUBLISH"
 	| "delegation.Capability.CAPABILITY_POSTS_READ"
 	| "delegation.Capability.CAPABILITY_POSTS_WRITE"
@@ -945,6 +948,8 @@ const DELEGATION_AUDIT_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
 	22: "delegation.AuditAction.AUDIT_ACTION_ORDER_READ",
 	23: "delegation.AuditAction.AUDIT_ACTION_AUDIT_CORRECTION",
 	24: "delegation.AuditAction.AUDIT_ACTION_MEDIA_UPLOAD",
+	25: "delegation.AuditAction.AUDIT_ACTION_POST_DELETE",
+	26: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL",
 };
 
 export function delegationAuditAction(v: AuditAction): UiMessage | undefined {
@@ -1015,6 +1020,7 @@ const DELEGATION_CAPABILITY: Readonly<Partial<Record<number, UiTextKey>>> = {
 	9: "delegation.Capability.CAPABILITY_POSTS_PUBLISH",
 	10: "delegation.Capability.CAPABILITY_ORDERS_READ",
 	11: "delegation.Capability.CAPABILITY_MEDIA_UPLOAD",
+	12: "delegation.Capability.CAPABILITY_POSTS_DELETE",
 };
 
 export function delegationCapability(v: Capability): UiMessage | undefined {

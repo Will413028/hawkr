@@ -2,47 +2,17 @@ package social
 
 import (
 	"context"
-	"strconv"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
-
-func (h *App) ListPendingSchedules(ctx context.Context, req *connect.Request[pb.ListPendingSchedulesRequest]) (*connect.Response[pb.ListPendingSchedulesResponse], error) {
-	st, err := h.store(ctx)
-	if err != nil {
-		return nil, err
-	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListPendingSchedulesProcedure, strconv.FormatInt(st.StoreID, 10))
-	after, err := rpc.ValidCursor[scheduleCursor](scope, req.Msg.GetPageToken())
-	if err != nil {
-		return nil, err
-	}
-	var cur *social.ScheduleCursor
-	if after != nil {
-		cur = &social.ScheduleCursor{PublishAt: after.PublishAt, ID: after.ID}
-	}
-	page, err := h.owner.ListPendingSchedules(ctx, st.StoreID, cur, req.Msg.GetPageSize())
-	if err != nil {
-		return nil, err
-	}
-	out := &pb.ListPendingSchedulesResponse{Schedules: make([]*pb.PostSchedule, len(page.Schedules))}
-	for i, s := range page.Schedules {
-		out.Schedules[i] = &pb.PostSchedule{
-			Id: s.ID.String(), PostId: s.PostID.String(), PublishTime: timestamppb.New(s.PublishAt),
-			ScheduledBy: rpc.EnumToProto[pb.ScheduleKind](s.By.Kind), CreateTime: timestamppb.New(s.CreatedAt),
-		}
-	}
-	if page.Next != nil {
-		out.NextPageToken = rpc.TokenFor(scope, scheduleCursor{PublishAt: page.Next.PublishAt, ID: page.Next.ID})
-	}
-	return connect.NewResponse(out), nil
-}
 
 func (h *App) CancelPostSchedule(ctx context.Context, req *connect.Request[pb.CancelPostScheduleRequest]) (*connect.Response[pb.CancelPostScheduleResponse], error) {
 	id, err := rpc.ParseUUID("post_id", req.Msg.GetPostId())
@@ -53,13 +23,26 @@ func (h *App) CancelPostSchedule(ctx context.Context, req *connect.Request[pb.Ca
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.store(ctx)
+	requestID, err := httpdelegation.ParseRequestID(req.Msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	next, err := h.owner.CancelPostSchedule(ctx, st, id, version)
+	out, err := idempotentPostWrite(ctx, h, writeCall{
+		procedure: socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure, request: req.Msg,
+		audit: moddelegation.DelegatedWrite{
+			RequestID: requestID, ResourceID: id.String(), Version: &version,
+			PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditPostScheduleCancel, id, version),
+		},
+	}, func() *pb.CancelPostScheduleResponse { return &pb.CancelPostScheduleResponse{} },
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
+			next, err := h.owner.CancelPostSchedule(ctx, st, id, version, actor)
+			return writtenPost{store: st, version: next}, err
+		},
+		func(_ context.Context, v writtenPost) (*pb.CancelPostScheduleResponse, error) {
+			return &pb.CancelPostScheduleResponse{Etag: rpc.Etag(v.version)}, nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.CancelPostScheduleResponse{Etag: rpc.Etag(next)}), nil
+	return connect.NewResponse(out), nil
 }

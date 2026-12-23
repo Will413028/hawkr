@@ -61,6 +61,8 @@ FROM social.posts p
 JOIN social.post_stats s ON s.post_id = p.id
 WHERE p.store_id = sqlc.arg(store_id) AND p.deleted_at IS NULL
   AND (sqlc.arg(status)::text = '' OR p.status = sqlc.arg(status)::text)
+  AND (sqlc.narg(scheduled)::boolean IS NULL
+       OR EXISTS (SELECT 1 FROM social.post_schedules ps WHERE ps.post_id = p.id AND ps.state = 'PENDING') = sqlc.narg(scheduled)::boolean)
   AND (p.created_at, p.id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY p.created_at DESC, p.id DESC
 LIMIT sqlc.arg(max_rows);

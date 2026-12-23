@@ -22,6 +22,12 @@ type PostUnpublished = model.PostUnpublished
 
 type PostScheduled = model.PostScheduled
 
+type PostUnscheduled = model.PostUnscheduled
+
+type PostUnscheduleRepeated = model.PostUnscheduleRepeated
+
+type PostDeleted = model.PostDeleted
+
 type PostPublishRepeated = model.PostPublishRepeated
 
 type PostUnpublishRepeated = model.PostUnpublishRepeated

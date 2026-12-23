@@ -287,7 +287,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			must(w.t(), err)
 		},
 		"刪除": func(w *repostWorld, p social.Post) {
-			must(w.t(), w.module.DeleteOwnPost(context.Background(), w.store(w.t(), w.storeID), p.ID, w.mine(p.ID).Version))
+			must(w.t(), w.module.DeleteOwnPost(context.Background(), w.store(w.t(), w.storeID), p.ID, w.mine(p.ID).Version, nil))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -327,7 +327,7 @@ func TestScreenSkipsUnpublishedAndDeletedPosts(t *testing.T) {
 	w.unpublished(down.ID)
 	w.screen(down.ID)
 	gone := w.repost(w.near(4))
-	must(t, w.module.DeleteOwnPost(context.Background(), w.store(t, w.storeID), gone.ID, w.mine(gone.ID).Version))
+	must(t, w.module.DeleteOwnPost(context.Background(), w.store(t, w.storeID), gone.ID, w.mine(gone.ID).Version, nil))
 	w.screen(gone.ID)
 	if got := w.scalar(t, `SELECT count(*) FROM seller.match_reviews WHERE content_id = ANY($1)`, []uuid.UUID{down.ID, gone.ID}); got != 0 {
 		t.Fatalf("未發布或已刪貼文被篩選出 %d 筆待審", got)

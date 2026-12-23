@@ -43,7 +43,7 @@ describe("owner post calls", () => {
 			imageStagedToken: "stg",
 			productId: "88",
 			hashtagInputs: ["#a"],
-			publish: true,
+			release: { case: "publishNow" },
 		});
 		expect(req.requestId).toMatch(V4);
 	});

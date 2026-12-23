@@ -83,7 +83,7 @@ func delegatedSession(status moddelegation.DelegationStatus, caps ...moddelegati
 	return moddelegation.DelegationSession{ID: delegatedSessID, Status: status, Capabilities: caps, Target: moddelegation.DelegationTarget{StoreID: delegatedStore}}
 }
 
-var allDelegatedCaps = []moddelegation.Capability{moddelegation.CapabilityPostsRead, moddelegation.CapabilityPostsWrite, moddelegation.CapabilityPostsPublish}
+var allDelegatedCaps = []moddelegation.Capability{moddelegation.CapabilityPostsRead, moddelegation.CapabilityPostsWrite, moddelegation.CapabilityPostsPublish, moddelegation.CapabilityPostsDelete}
 
 type fakeRunner struct {
 	readID   string
@@ -161,15 +161,24 @@ type fakePosts struct {
 		post    uuid.UUID
 		version int64
 	}
-	sched   social.SchedulePostInput
-	actors  map[string]*delegatedactor.Actor
-	status  social.PostStatus
-	after   *social.CreatedPostCursor
-	store   seller.Store
-	post    social.Post
-	page    social.CreatedPostPage
-	publish time.Time
-	err     error
+	sched    social.SchedulePostInput
+	canceled struct {
+		post    uuid.UUID
+		version int64
+	}
+	deleted struct {
+		post    uuid.UUID
+		version int64
+	}
+	scheduledOnly *bool
+	actors        map[string]*delegatedactor.Actor
+	status        social.PostStatus
+	after         *social.CreatedPostCursor
+	store         seller.Store
+	post          social.Post
+	page          social.CreatedPostPage
+	publish       time.Time
+	err           error
 }
 
 func (f *fakePosts) seen(method string, a *delegatedactor.Actor) {
@@ -214,13 +223,25 @@ func (f *fakePosts) SchedulePost(_ context.Context, st seller.Store, in social.S
 	return social.ScheduledPost{Post: f.post, Schedule: social.Schedule{PublishAt: f.publish}}, f.err
 }
 
+func (f *fakePosts) CancelPostSchedule(_ context.Context, st seller.Store, id uuid.UUID, v int64, actor *delegatedactor.Actor) (int64, error) {
+	f.seen("CancelPostSchedule", actor)
+	f.store, f.canceled.post, f.canceled.version = st, id, v
+	return v + 1, f.err
+}
+
+func (f *fakePosts) DeleteOwnPost(_ context.Context, st seller.Store, id uuid.UUID, v int64, actor *delegatedactor.Actor) error {
+	f.seen("DeletePost", actor)
+	f.store, f.deleted.post, f.deleted.version = st, id, v
+	return f.err
+}
+
 func (f *fakePosts) MyPost(_ context.Context, st seller.Store, _ uuid.UUID) (social.Post, error) {
 	f.store = st
 	return f.post, f.err
 }
 
-func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status social.PostStatus, after *social.CreatedPostCursor, _ int32) (social.CreatedPostPage, error) {
-	f.store, f.status, f.after = st, status, after
+func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status social.PostStatus, scheduled *bool, after *social.CreatedPostCursor, _ int32) (social.CreatedPostPage, error) {
+	f.store, f.status, f.scheduledOnly, f.after = st, status, scheduled, after
 	return f.page, f.err
 }
 
@@ -337,6 +358,14 @@ func delegatedCalls(t *testing.T, e *delegatedEnv, cred string) map[string]func(
 		},
 		socialv1alpha1connect.SocialAppServiceListMyPostsProcedure: func() error {
 			_, err := e.client.ListMyPosts(ctx, withCredential(&pb.ListMyPostsRequest{}, cred))
+			return err
+		},
+		socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure: func() error {
+			_, err := e.client.CancelPostSchedule(ctx, withCredential(&pb.CancelPostScheduleRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
+			return err
+		},
+		socialv1alpha1connect.SocialAppServiceDeletePostProcedure: func() error {
+			_, err := e.client.DeletePost(ctx, withCredential(&pb.DeletePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
 		socialv1alpha1connect.SocialAppServiceGetMyPostProcedure: func() error {
@@ -492,6 +521,8 @@ func TestCapabilitiesAndActionsAreDeclaredPerMethod(t *testing.T) {
 		"PublishPost":           postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostPublish),
 		"UnpublishPost":         postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostUnpublish),
 		"SchedulePost":          postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostSchedule),
+		"CancelPostSchedule":    postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostScheduleCancel),
+		"DeletePost":            postMethod(moddelegation.CapabilityPostsDelete, moddelegation.AuditPostDelete),
 	}
 	methods := DelegatedDeclaration.Service.Methods()
 	for i := range methods.Len() {
@@ -775,7 +806,7 @@ func TestDelegatedCreateWithPublishNeedsThePublishCapability(t *testing.T) {
 	}
 	e.runner.calls = nil
 	e.posts.create = social.CreatePostInput{}
-	_, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Publish: true}, goodSession))
+	_, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Release: publishNow()}, goodSession))
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("缺 posts.publish 的建立並發布：%v，預期 permission_denied", err)
 	}
@@ -784,7 +815,7 @@ func TestDelegatedCreateWithPublishNeedsThePublishCapability(t *testing.T) {
 	}
 
 	ok := newDelegatedEnv(t, goodSessions())
-	if _, err := ok.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Publish: true}, goodSession)); err != nil {
+	if _, err := ok.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Release: publishNow()}, goodSession)); err != nil {
 		t.Fatal(err)
 	}
 	if !ok.posts.create.Publish || ok.runner.caller.Method.Capability != moddelegation.CapabilityPostsPublish || ok.runner.caller.Method.Action != moddelegation.AuditPostCreate {
@@ -792,11 +823,74 @@ func TestDelegatedCreateWithPublishNeedsThePublishCapability(t *testing.T) {
 	}
 }
 
+func TestDelegatedCreateWithAPublishTimeNeedsThePublishCapability(t *testing.T) {
+	at := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
+	writeOnly := map[string]moddelegation.DelegationSession{goodSession: delegatedSession(moddelegation.DelegationActive, moddelegation.CapabilityPostsRead, moddelegation.CapabilityPostsWrite)}
+	denied := newDelegatedEnv(t, writeOnly)
+	_, err := denied.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Release: publishAt(at)}, goodSession))
+	if connect.CodeOf(err) != connect.CodePermissionDenied || len(denied.runner.calls) != 0 || denied.posts.create.Body != "" || len(denied.runner.failures) != 1 {
+		t.Fatalf("缺 posts.publish 的建立並排程：%v calls=%v", err, denied.runner.calls)
+	}
+
+	e := newDelegatedEnv(t, goodSessions())
+	if _, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Release: publishAt(at)}, goodSession)); err != nil {
+		t.Fatal(err)
+	}
+	in := e.posts.create
+	if in.Publish || in.Schedule == nil || !in.Schedule.PublishAt.Equal(at) || in.Schedule.By != (social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: delegatedSessID.String()}) {
+		t.Fatalf("create = %+v", in)
+	}
+	if e.runner.caller.Method.Capability != moddelegation.CapabilityPostsPublish || e.runner.caller.Method.Action != moddelegation.AuditPostCreate || e.posts.actors["CreatePost"] == nil {
+		t.Fatalf("交給元件的宣告 %+v", e.runner.caller.Method)
+	}
+	first := e.runner.write.PayloadHash
+	if _, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x", Release: publishAt(at.Add(time.Hour))}, goodSession)); err != nil {
+		t.Fatal(err)
+	}
+	if e.runner.write.PayloadHash == first {
+		t.Fatal("不同發布時間的雜湊相同")
+	}
+}
+
+func TestDelegatedDeleteNeedsItsOwnCapabilityAndAnEtag(t *testing.T) {
+	id := uuid.New()
+	noDelete := map[string]moddelegation.DelegationSession{goodSession: delegatedSession(moddelegation.DelegationActive, moddelegation.CapabilityPostsRead, moddelegation.CapabilityPostsWrite, moddelegation.CapabilityPostsPublish)}
+	denied := newDelegatedEnv(t, noDelete)
+	_, err := denied.client.DeletePost(t.Context(), withCredential(&pb.DeletePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "3"}, goodSession))
+	if connect.CodeOf(err) != connect.CodePermissionDenied || len(denied.runner.calls) != 0 || denied.posts.deleted.post != (uuid.UUID{}) {
+		t.Fatalf("只有發布能力不能刪除：%v calls=%v", err, denied.runner.calls)
+	}
+
+	e := newDelegatedEnv(t, goodSessions())
+	_, err = e.client.DeletePost(t.Context(), withCredential(&pb.DeletePostRequest{RequestId: delegatedOp(), PostId: id.String()}, goodSession))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(e.runner.calls) != 0 {
+		t.Fatalf("代行刪除要帶 etag：%v", err)
+	}
+	if _, err := e.client.DeletePost(t.Context(), withCredential(&pb.DeletePostRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "3"}, goodSession)); err != nil {
+		t.Fatal(err)
+	}
+	if e.posts.deleted.post != id || e.posts.deleted.version != 3 || e.posts.actors["DeletePost"] == nil || e.posts.store.StoreID != delegatedStore {
+		t.Fatalf("delete = %+v", e.posts.deleted)
+	}
+}
+
+func TestDelegatedCancelScheduleCarriesTheActor(t *testing.T) {
+	e := newDelegatedEnv(t, goodSessions())
+	id := uuid.New()
+	resp, err := e.client.CancelPostSchedule(t.Context(), withCredential(&pb.CancelPostScheduleRequest{RequestId: delegatedOp(), PostId: id.String(), Etag: "3"}, goodSession))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Msg.GetEtag() != "4" || e.posts.canceled.post != id || e.posts.canceled.version != 3 || e.posts.actors["CancelPostSchedule"] == nil {
+		t.Fatalf("etag %q、cancel = %+v", resp.Msg.GetEtag(), e.posts.canceled)
+	}
+}
+
 func TestDelegatedMethodsOfTheSameServiceAreNotDelegableWhenUndeclared(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
 	for _, call := range []func() error{
 		func() error {
-			_, err := e.client.DeletePost(t.Context(), withCredential(&pb.DeletePostRequest{PostId: uuid.New().String()}, goodSession))
+			_, err := e.client.ListStoreComments(t.Context(), withCredential(&pb.ListStoreCommentsRequest{}, goodSession))
 			return err
 		},
 		func() error {

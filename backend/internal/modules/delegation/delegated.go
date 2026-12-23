@@ -198,6 +198,9 @@ var (
 	postPublishWrite   = postWrite{CapabilityPostsPublish, AuditPostPublish}
 	postUnpublishWrite = postWrite{CapabilityPostsPublish, AuditPostUnpublish}
 	postScheduleWrite  = postWrite{CapabilityPostsPublish, AuditPostSchedule}
+
+	postUnscheduleWrite = postWrite{CapabilityPostsPublish, AuditPostScheduleCancel}
+	postDeleteWrite     = postWrite{CapabilityPostsDelete, AuditPostDelete}
 )
 
 type WriteAudit struct {
@@ -220,6 +223,10 @@ func PostWriteFor(e any) (PostWriteAudit, bool) {
 		w = postUnpublishWrite
 	case social.PostScheduled:
 		w = postScheduleWrite
+	case social.PostUnscheduled, social.PostUnscheduleRepeated:
+		w = postUnscheduleWrite
+	case social.PostDeleted:
+		w = postDeleteWrite
 	default:
 		return PostWriteAudit{}, false
 	}
@@ -287,6 +294,18 @@ func (m *Module) OnPostUnpublished(ctx context.Context, e social.PostUnpublished
 
 func (m *Module) OnPostScheduled(ctx context.Context, e social.PostScheduled) error {
 	return m.recordPostWrite(ctx, postScheduleWrite, e.PostWritten)
+}
+
+func (m *Module) OnPostUnscheduled(ctx context.Context, e social.PostUnscheduled) error {
+	return m.recordPostWrite(ctx, postUnscheduleWrite, e.PostWritten)
+}
+
+func (m *Module) OnPostUnscheduleRepeated(ctx context.Context, e social.PostUnscheduleRepeated) error {
+	return m.recordPostWrite(ctx, postUnscheduleWrite, e.PostWritten)
+}
+
+func (m *Module) OnPostDeleted(ctx context.Context, e social.PostDeleted) error {
+	return m.recordPostWrite(ctx, postDeleteWrite, e.PostWritten)
 }
 
 func (m *Module) OnPostPublishRepeated(ctx context.Context, e social.PostPublishRepeated) error {

@@ -238,7 +238,7 @@ func (d *connectDriver) etagOf(id string) (string, error) {
 
 func (d *connectDriver) CreatePost(ctx context.Context, c ch.Caller, in PostInput) (Post, error) {
 	res, err := d.of(c).app.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(),
-		Body: in.Content, ImageStagedToken: in.Image, HashtagInputs: in.Tags, Publish: true,
+		Body: in.Content, ImageStagedToken: in.Image, HashtagInputs: in.Tags, Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}},
 	}))
 	if err != nil {
 		return Post{}, ch.ConnectKind(err)
@@ -296,7 +296,7 @@ func (d *connectDriver) UnpublishPost(ctx context.Context, c ch.Caller, id strin
 }
 
 func (d *connectDriver) DeletePost(ctx context.Context, c ch.Caller, id string) error {
-	_, err := d.of(c).app.DeletePost(ctx, connect.NewRequest(&pb.DeletePostRequest{PostId: id}))
+	_, err := d.of(c).app.DeletePost(ctx, connect.NewRequest(&pb.DeletePostRequest{RequestId: uuid.NewV4().String(), PostId: id}))
 	return ch.ConnectKind(err)
 }
 

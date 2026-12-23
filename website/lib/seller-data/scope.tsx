@@ -39,6 +39,7 @@ export type DelegationCapability =
 	| "posts.read"
 	| "posts.write"
 	| "posts.publish"
+	| "posts.delete"
 	| "orders.read"
 	| "media.upload";
 

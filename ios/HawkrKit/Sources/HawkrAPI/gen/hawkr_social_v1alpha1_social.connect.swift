@@ -180,8 +180,8 @@ public protocol Hawkr_Social_V1alpha1_SocialAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `deleteForumEntry`(request: Hawkr_Social_V1alpha1_DeleteForumEntryRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_DeleteForumEntryResponse>
 
-    /// CreatePost 以呼叫者此刻的店建立貼文（店家由伺服器推導，請求不帶 store_id）。publish 為真時同一個動作發布，公開要件（恰好一張圖、內文必填）在轉為公開時驗證；
-    /// 草稿可以不完整。request_id 必填，同一家店以同一個 request_id 重送回第一次的回應，不重複建立；內容不同回 invalid_argument（IDEMPOTENCY_KEY_REUSED）。需要賣家能力 CAP_MARKETING；publish 為真時另需能發布（代行為 posts.publish）。
+    /// CreatePost 以呼叫者此刻的店建立貼文（店家由伺服器推導，請求不帶 store_id）。release 是 publish_now 時同一個動作發布，是 publish_time 時同一個動作排程；公開要件（恰好一張圖、內文必填）在發布或排程時驗證；
+    /// 草稿可以不完整。request_id 必填，同一家店以同一個 request_id 重送回第一次的回應，不重複建立；內容不同回 invalid_argument（IDEMPOTENCY_KEY_REUSED）。需要賣家能力 CAP_MARKETING；設了 release 時另需能發布（代行為 posts.publish）。
     @available(iOS 13, *)
     func `createPost`(request: Hawkr_Social_V1alpha1_CreatePostRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_CreatePostResponse>
 
@@ -207,21 +207,16 @@ public protocol Hawkr_Social_V1alpha1_SocialAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `unpublishPost`(request: Hawkr_Social_V1alpha1_UnpublishPostRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_UnpublishPostResponse>
 
-    /// DeletePost 刪除自己的貼文；已經刪除的也回成功；帶 etag 時與目前版本不符回 aborted 與 VERSION_CONFLICT。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
+    /// DeletePost 刪除自己的貼文；帶 etag 時與目前版本不符回 aborted 與 VERSION_CONFLICT。收縮類動作，店家停權時仍可執行（CAP_CONTENT_CONTRACT）；帳號停權照動作性質擋寫入（ACCOUNT_SUSPENDED）。
     @available(iOS 13, *)
     func `deletePost`(request: Hawkr_Social_V1alpha1_DeletePostRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_DeletePostResponse>
 
     /// SchedulePost 排程發布：貼文要是草稿或已下架，publish_time 距現在 5 分鐘到 90 天，而且貼文要滿足公開要件（沒有圖片或內文回 failed_precondition）；貼文已有待發布的排程時，舊的被取代。etag 必填。
-    /// 需要賣家能力 CAP_MARKETING。排程的讀取與取消見 ListPendingSchedules、CancelPostSchedule。
+    /// 需要賣家能力 CAP_MARKETING。排程的讀取見 Post.pending_schedule，取消見 CancelPostSchedule。
     @available(iOS 13, *)
     func `schedulePost`(request: Hawkr_Social_V1alpha1_SchedulePostRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_SchedulePostResponse>
 
-    /// ListPendingSchedules 列出呼叫者此刻的店待發布的排程（含店主自己排的與代行營運排的），發布時間早的在前（同一時間以 ID 排序）。店主看得到代行排的貼文並能取消（CancelPostSchedule）。
-    /// 只讀自己店的排程，店家由伺服器推導。
-    @available(iOS 13, *)
-    func `listPendingSchedules`(request: Hawkr_Social_V1alpha1_ListPendingSchedulesRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_ListPendingSchedulesResponse>
-
-    /// CancelPostSchedule 店主取消貼文待發布的排程（不分發起者；取消原因記為店主取消）；etag 必填，與目前版本不符回 aborted 與 VERSION_CONFLICT。貼文沒有待發布的排程時什麼都不做（不檢查 etag），回目前的 etag。
+    /// CancelPostSchedule 取消貼文待發布的排程（不分發起者；取消原因依呼叫者記為店主或代行取消）；etag 必填，與目前版本不符回 aborted 與 VERSION_CONFLICT。貼文沒有待發布的排程時什麼都不做（不檢查 etag），回目前的 etag。
     /// 貼文不是這家店的回 not_found。需要賣家能力 CAP_MARKETING。
     @available(iOS 13, *)
     func `cancelPostSchedule`(request: Hawkr_Social_V1alpha1_CancelPostScheduleRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Social_V1alpha1_CancelPostScheduleResponse>
@@ -351,11 +346,6 @@ public final class Hawkr_Social_V1alpha1_SocialAppServiceClient: Hawkr_Social_V1
     }
 
     @available(iOS 13, *)
-    public func `listPendingSchedules`(request: Hawkr_Social_V1alpha1_ListPendingSchedulesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Social_V1alpha1_ListPendingSchedulesResponse> {
-        return await self.client.unary(path: "/hawkr.social.v1alpha1.SocialAppService/ListPendingSchedules", idempotencyLevel: .noSideEffects, request: request, headers: headers)
-    }
-
-    @available(iOS 13, *)
     public func `cancelPostSchedule`(request: Hawkr_Social_V1alpha1_CancelPostScheduleRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Social_V1alpha1_CancelPostScheduleResponse> {
         return await self.client.unary(path: "/hawkr.social.v1alpha1.SocialAppService/CancelPostSchedule", idempotencyLevel: .idempotent, request: request, headers: headers)
     }
@@ -401,7 +391,6 @@ public final class Hawkr_Social_V1alpha1_SocialAppServiceClient: Hawkr_Social_V1
             public static let unpublishPost = Connect.MethodSpec(name: "UnpublishPost", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let deletePost = Connect.MethodSpec(name: "DeletePost", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let schedulePost = Connect.MethodSpec(name: "SchedulePost", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
-            public static let listPendingSchedules = Connect.MethodSpec(name: "ListPendingSchedules", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let cancelPostSchedule = Connect.MethodSpec(name: "CancelPostSchedule", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let listStoreComments = Connect.MethodSpec(name: "ListStoreComments", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)
             public static let getStoreSocialSummary = Connect.MethodSpec(name: "GetStoreSocialSummary", service: "hawkr.social.v1alpha1.SocialAppService", type: .unary)

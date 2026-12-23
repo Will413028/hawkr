@@ -47,6 +47,8 @@ const (
 	AuditAction_AUDIT_ACTION_ORDER_READ              AuditAction = 22
 	AuditAction_AUDIT_ACTION_AUDIT_CORRECTION        AuditAction = 23
 	AuditAction_AUDIT_ACTION_MEDIA_UPLOAD            AuditAction = 24
+	AuditAction_AUDIT_ACTION_POST_DELETE             AuditAction = 25
+	AuditAction_AUDIT_ACTION_POST_SCHEDULE_CANCEL    AuditAction = 26
 )
 
 // Enum value maps for AuditAction.
@@ -75,6 +77,8 @@ var (
 		22: "AUDIT_ACTION_ORDER_READ",
 		23: "AUDIT_ACTION_AUDIT_CORRECTION",
 		24: "AUDIT_ACTION_MEDIA_UPLOAD",
+		25: "AUDIT_ACTION_POST_DELETE",
+		26: "AUDIT_ACTION_POST_SCHEDULE_CANCEL",
 	}
 	AuditAction_value = map[string]int32{
 		"AUDIT_ACTION_UNSPECIFIED":             0,
@@ -100,6 +104,8 @@ var (
 		"AUDIT_ACTION_ORDER_READ":              22,
 		"AUDIT_ACTION_AUDIT_CORRECTION":        23,
 		"AUDIT_ACTION_MEDIA_UPLOAD":            24,
+		"AUDIT_ACTION_POST_DELETE":             25,
+		"AUDIT_ACTION_POST_SCHEDULE_CANCEL":    26,
 	}
 )
 
@@ -145,6 +151,7 @@ const (
 	Capability_CAPABILITY_POSTS_PUBLISH    Capability = 9
 	Capability_CAPABILITY_ORDERS_READ      Capability = 10
 	Capability_CAPABILITY_MEDIA_UPLOAD     Capability = 11
+	Capability_CAPABILITY_POSTS_DELETE     Capability = 12
 )
 
 // Enum value maps for Capability.
@@ -162,6 +169,7 @@ var (
 		9:  "CAPABILITY_POSTS_PUBLISH",
 		10: "CAPABILITY_ORDERS_READ",
 		11: "CAPABILITY_MEDIA_UPLOAD",
+		12: "CAPABILITY_POSTS_DELETE",
 	}
 	Capability_value = map[string]int32{
 		"CAPABILITY_UNSPECIFIED":      0,
@@ -176,6 +184,7 @@ var (
 		"CAPABILITY_POSTS_PUBLISH":    9,
 		"CAPABILITY_ORDERS_READ":      10,
 		"CAPABILITY_MEDIA_UPLOAD":     11,
+		"CAPABILITY_POSTS_DELETE":     12,
 	}
 )
 
@@ -476,7 +485,7 @@ var File_hawkr_delegation_v1alpha1_delegation_proto protoreflect.FileDescriptor
 
 const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\n" +
-	"*hawkr/delegation/v1alpha1/delegation.proto\x12\x19hawkr.delegation.v1alpha1*\xdf\x06\n" +
+	"*hawkr/delegation/v1alpha1/delegation.proto\x12\x19hawkr.delegation.v1alpha1*\xa4\a\n" +
 	"\vAuditAction\x12\x1c\n" +
 	"\x18AUDIT_ACTION_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eAUDIT_ACTION_STOREFRONT_UPDATE\x10\x01\x12\x1f\n" +
@@ -501,7 +510,9 @@ const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x16AUDIT_ACTION_POST_READ\x10\x15\x12\x1b\n" +
 	"\x17AUDIT_ACTION_ORDER_READ\x10\x16\x12!\n" +
 	"\x1dAUDIT_ACTION_AUDIT_CORRECTION\x10\x17\x12\x1d\n" +
-	"\x19AUDIT_ACTION_MEDIA_UPLOAD\x10\x18\"\x04\b\x02\x10\x02\"\x04\b\x03\x10\x03*#AUDIT_ACTION_STOREFRONT_LOGO_UPDATE*$AUDIT_ACTION_STOREFRONT_COVER_UPDATE*\xf5\x02\n" +
+	"\x19AUDIT_ACTION_MEDIA_UPLOAD\x10\x18\x12\x1c\n" +
+	"\x18AUDIT_ACTION_POST_DELETE\x10\x19\x12%\n" +
+	"!AUDIT_ACTION_POST_SCHEDULE_CANCEL\x10\x1a\"\x04\b\x02\x10\x02\"\x04\b\x03\x10\x03*#AUDIT_ACTION_STOREFRONT_LOGO_UPDATE*$AUDIT_ACTION_STOREFRONT_COVER_UPDATE*\x92\x03\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x1e\n" +
@@ -516,7 +527,8 @@ const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x18CAPABILITY_POSTS_PUBLISH\x10\t\x12\x1a\n" +
 	"\x16CAPABILITY_ORDERS_READ\x10\n" +
 	"\x12\x1b\n" +
-	"\x17CAPABILITY_MEDIA_UPLOAD\x10\v*\xd9\x01\n" +
+	"\x17CAPABILITY_MEDIA_UPLOAD\x10\v\x12\x1b\n" +
+	"\x17CAPABILITY_POSTS_DELETE\x10\f*\xd9\x01\n" +
 	"\x11AuditResourceType\x12#\n" +
 	"\x1fAUDIT_RESOURCE_TYPE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eAUDIT_RESOURCE_TYPE_STOREFRONT\x10\x01\x12\x1f\n" +

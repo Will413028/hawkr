@@ -39,7 +39,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - `StartDelegation` 只回工作階段；沒有交接碼，後台直接開 `<工作區網域>/adm/{工作階段 ID}/products`。
 - 模組不存開始代行的冪等鍵：重送由 API 層 `platform/idempotency` 回放第一次的回應。
 - 建立時，同一個 transaction 先結束同一管理員與同一店家已到期（hard 或閒置）卻仍佔著 partial unique index 的列，再檢查衝突。
-- 能力是封閉的十一項；Go 規則與 DB CHECK 都拒絕履約、退款與金流能力。儲存碼與 proto enum 名去掉型別前綴後一致，一律 UPPER_SNAKE（`PRODUCTS_DELETE`、`MEDIA_UPLOAD`）。高風險只有刪除商品（`PRODUCT_DELETE`、能力 `PRODUCTS_DELETE`）與揭露個資（`ORDER_PII_REVEAL`）；發布、下架、排程與轉草稿是中風險。
+- 能力是封閉的十二項；Go 規則與 DB CHECK 都拒絕履約、退款與金流能力。儲存碼與 proto enum 名去掉型別前綴後一致，一律 UPPER_SNAKE（`PRODUCTS_DELETE`、`MEDIA_UPLOAD`）。高風險只有刪除商品（`PRODUCT_DELETE`、能力 `PRODUCTS_DELETE`）、刪除貼文（`POST_DELETE`、能力 `POSTS_DELETE`，依賴 `POSTS_READ`）與揭露個資（`ORDER_PII_REVEAL`）；發布、下架、排程、取消排程（`POST_SCHEDULE_CANCEL`，能力 `POSTS_PUBLISH`，不論排程由誰建立）與轉草稿是中風險。
 - 進行中的代行請求的有效能力是工作階段開始時的能力與「當下」授權能力的交集（D92，比照 AWS 在請求時評估權限）：模組對每個代行請求重讀店家的授權（店家列優先於全域列），授權不存在、已撤回或已過期時有效能力為空。調降授權因此立刻讓進行中的工作階段失去被移除的能力，該能力的請求回 `PERMISSION_DENIED`（`CAPABILITY_DENIED`，稽核記 `FAILED`）；調高授權不會讓進行中的工作階段多出能力（只取交集，不取聯集）。工作階段的儲存值仍是開始時的能力，治理畫面顯示的是儲存值。
 - `display_code` 格式為 `OPS-` 加 13 碼 0-9A-Z，以 CSPRNG 產生，撞號重試。
 - 建立工作階段必須提供 `case_reference`；沿用既有格式，長度 4–200、不得有首尾空白或控制字元，且至少含一個 ASCII 數字。
@@ -83,7 +83,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 逐筆代行寫入不產生賣家通知；結束與撤銷也不發逐筆通知。session 結束摘要屬 B4-6b2f，不在本步實作。
 - 記成功需要可用的工作階段、工作階段擁有的能力與有效輸入；讀取以外的動作必須帶請求內容雜湊。
 - 商品批次的項目上限 50。
-- 動作（22 個）、原因碼與能力（11 個）都有 DB CHECK。`products.delete` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete`），要代行刪除必須在授權裡明確授予（D75）。
+- 動作（24 個）、原因碼與能力（12 個）都有 DB CHECK。`products.delete`、`posts.delete` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete` 與 `posts.delete`），要代行刪除必須在授權裡明確授予（D75）。
 - 保留 730 天，只下發給畫面；清理是維運 SQL，不含 session。
 - 代行 Connect 只有 API 層的單一冪等層（`platform/idempotency`，catalog 規格第 10 節「request_id」）：重送由冪等紀錄回應，delegation 不存重送回應，也沒有寫入後的資源快照。重播（成功與存下的錯誤都算）在冪等紀錄的 transaction 之外記一列 `REPLAYED` 稽核（`RecordDelegatedReplay`，D86；資源 ID、名稱、版本與批次品項複製自同店同 `request_id` 最早的 `SUCCEEDED` 列，所以庫存與批次的重播列也帶資源；第一次是失敗、沒有 `SUCCEEDED` 列時不複製，列仍寫出），被拒的嘗試與第一次執行的錯誤記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾；`failure_reason` 是拒絕的代碼或錯誤的原因）。代行貼文重播的回應是第一次存下的回應，所以回應裡的 `audit_log_id` 指第一次的稽核列，重播自己的稽核列 ID 不回給 client。session 檢查在冪等層之前與寫入內各做一次。
 

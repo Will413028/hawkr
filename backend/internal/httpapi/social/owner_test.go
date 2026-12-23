@@ -26,26 +26,24 @@ import (
 
 type fakeOwner struct {
 	readability
-	calls      []string
-	actors     []*delegatedactor.Actor
-	store      seller.Store
-	create     social.CreatePostInput
-	update     social.UpdatePostInput
-	version    int64
-	scheduled  social.SchedulePostInput
-	postID     *uuid.UUID
-	unreplied  bool
-	status     social.PostStatus
-	after      *social.CreatedPostCursor
-	cafter     *social.CommentCursor
-	post       social.Post
-	page       social.CreatedPostPage
-	comments   social.CommentPage
-	summary    social.StoreSummary
-	schedules  social.SchedulePage
-	schedAfter *social.ScheduleCursor
-	schedStore int64
-	err        error
+	calls         []string
+	actors        []*delegatedactor.Actor
+	store         seller.Store
+	create        social.CreatePostInput
+	update        social.UpdatePostInput
+	version       int64
+	scheduled     social.SchedulePostInput
+	postID        *uuid.UUID
+	unreplied     bool
+	status        social.PostStatus
+	after         *social.CreatedPostCursor
+	cafter        *social.CommentCursor
+	post          social.Post
+	page          social.CreatedPostPage
+	comments      social.CommentPage
+	summary       social.StoreSummary
+	scheduledOnly *bool
+	err           error
 }
 
 func (f *fakeOwner) rec(op string, st seller.Store) error {
@@ -84,7 +82,8 @@ func (f *fakeOwner) UnpublishPost(_ context.Context, st seller.Store, id uuid.UU
 	return f.current(id, v+1), f.rec("unpublish", st)
 }
 
-func (f *fakeOwner) DeleteOwnPost(_ context.Context, st seller.Store, _ uuid.UUID, v int64) error {
+func (f *fakeOwner) DeleteOwnPost(_ context.Context, st seller.Store, _ uuid.UUID, v int64, actor *delegatedactor.Actor) error {
+	f.actors = append(f.actors, actor)
 	f.version = v
 	return f.rec("delete", st)
 }
@@ -95,22 +94,18 @@ func (f *fakeOwner) SchedulePost(_ context.Context, st seller.Store, in social.S
 	return social.ScheduledPost{Schedule: social.Schedule{PublishAt: in.PublishAt}, PostVersion: in.Version + 1, Post: f.current(in.PostID, in.Version+1)}, f.rec("schedule", st)
 }
 
-func (f *fakeOwner) CancelPostSchedule(_ context.Context, st seller.Store, id uuid.UUID, v int64) (int64, error) {
+func (f *fakeOwner) CancelPostSchedule(_ context.Context, st seller.Store, id uuid.UUID, v int64, actor *delegatedactor.Actor) (int64, error) {
+	f.actors = append(f.actors, actor)
 	f.postID, f.version = &id, v
 	return v + 1, f.rec("cancelSchedule", st)
-}
-
-func (f *fakeOwner) ListPendingSchedules(_ context.Context, storeID int64, after *social.ScheduleCursor, _ int32) (social.SchedulePage, error) {
-	f.schedAfter, f.schedStore = after, storeID
-	return f.schedules, f.rec("listSchedules", seller.Store{StoreID: storeID})
 }
 
 func (f *fakeOwner) MyPost(_ context.Context, st seller.Store, id uuid.UUID) (social.Post, error) {
 	return f.readability.post(f.current(id, f.post.Version)), f.rec("my", st)
 }
 
-func (f *fakeOwner) ListMyPosts(_ context.Context, st seller.Store, status social.PostStatus, after *social.CreatedPostCursor, _ int32) (social.CreatedPostPage, error) {
-	f.status, f.after = status, after
+func (f *fakeOwner) ListMyPosts(_ context.Context, st seller.Store, status social.PostStatus, scheduled *bool, after *social.CreatedPostCursor, _ int32) (social.CreatedPostPage, error) {
+	f.status, f.after, f.scheduledOnly = status, after, scheduled
 	return f.createdPage(f.page), f.rec("list", st)
 }
 
@@ -146,7 +141,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	rid := uuidV4()
 	pid := (uuid.UUID{15: 88}).String()
 
-	cp, err := e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{Body: "新品", ImageStagedToken: "tok", ProductId: &pid, HashtagInputs: []string{"#Tea", "烘焙"}, Publish: true, RequestId: rid}))
+	cp, err := e.client.CreatePost(ctx, signedIn(&pb.CreatePostRequest{Body: "新品", ImageStagedToken: "tok", ProductId: &pid, HashtagInputs: []string{"#Tea", "烘焙"}, Release: publishNow(), RequestId: rid}))
 	if err != nil {
 		t.Fatal("CreatePost", err)
 	}
@@ -195,10 +190,10 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if _, err := e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id.String(), Etag: "5"})); err != nil || f.version != 5 {
 		t.Fatal("UnpublishPost", err, f.version)
 	}
-	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{PostId: id.String()})); err != nil || f.version != 0 {
+	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{RequestId: v4(), PostId: id.String()})); err != nil || f.version != 0 {
 		t.Fatal("DeletePost 沒帶 etag", err, f.version)
 	}
-	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{PostId: id.String(), Etag: "7"})); err != nil || f.version != 7 {
+	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{RequestId: v4(), PostId: id.String(), Etag: "7"})); err != nil || f.version != 7 {
 		t.Fatal("DeletePost", err, f.version)
 	}
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
@@ -355,7 +350,7 @@ func TestOwnerMethodsRequireAStore(t *testing.T) {
 	_, cases["UpdatePost"] = e.client.UpdatePost(ctx, signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
 	_, cases["PublishPost"] = e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 	_, cases["UnpublishPost"] = e.client.UnpublishPost(ctx, signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
-	_, cases["DeletePost"] = e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{PostId: id}))
+	_, cases["DeletePost"] = e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{RequestId: v4(), PostId: id}))
 	_, cases["SchedulePost"] = e.client.SchedulePost(ctx, signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, Etag: "1", PublishTime: timestamppb.Now()}))
 	_, cases["ListStoreComments"] = e.client.ListStoreComments(ctx, signedIn(&pb.ListStoreCommentsRequest{}))
 	_, cases["GetStoreSocialSummary"] = e.client.GetStoreSocialSummary(ctx, signedIn(&pb.GetStoreSocialSummaryRequest{}))
@@ -390,7 +385,7 @@ func TestOwnerRejectsMalformedInput(t *testing.T) {
 			t.Errorf("%s：%v，預期 invalid_argument", name, err)
 		}
 	}
-	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{PostId: id, Etag: "x"})); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := e.client.DeletePost(ctx, signedIn(&pb.DeletePostRequest{RequestId: v4(), PostId: id, Etag: "x"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("delete etag 格式錯：%v，預期 aborted", err)
 	}
 	if len(f.calls) != 0 {
@@ -498,8 +493,8 @@ func (r *reaching) UnpublishPost(ctx context.Context, st seller.Store, id uuid.U
 	return
 }
 
-func (r *reaching) DeleteOwnPost(ctx context.Context, st seller.Store, id uuid.UUID, v int64) error {
-	return r.run("DeletePost", func() error { return r.m.DeleteOwnPost(ctx, st, id, v) })
+func (r *reaching) DeleteOwnPost(ctx context.Context, st seller.Store, id uuid.UUID, v int64, actor *delegatedactor.Actor) error {
+	return r.run("DeletePost", func() error { return r.m.DeleteOwnPost(ctx, st, id, v, actor) })
 }
 
 func (r *reaching) SchedulePost(ctx context.Context, st seller.Store, in social.SchedulePostInput, actor *delegatedactor.Actor) (s social.ScheduledPost, err error) {
@@ -515,18 +510,13 @@ func (r *reaching) MyPost(ctx context.Context, st seller.Store, id uuid.UUID) (p
 	return
 }
 
-func (r *reaching) ListMyPosts(ctx context.Context, st seller.Store, s social.PostStatus, a *social.CreatedPostCursor, n int32) (p social.CreatedPostPage, err error) {
-	err = r.run("ListMyPosts", func() (e error) { p, e = r.m.ListMyPosts(ctx, st, s, a, n); return })
+func (r *reaching) ListMyPosts(ctx context.Context, st seller.Store, s social.PostStatus, scheduled *bool, a *social.CreatedPostCursor, n int32) (p social.CreatedPostPage, err error) {
+	err = r.run("ListMyPosts", func() (e error) { p, e = r.m.ListMyPosts(ctx, st, s, scheduled, a, n); return })
 	return
 }
 
-func (r *reaching) CancelPostSchedule(ctx context.Context, st seller.Store, id uuid.UUID, v int64) (n int64, err error) {
-	err = r.run("CancelPostSchedule", func() (e error) { n, e = r.m.CancelPostSchedule(ctx, st, id, v); return })
-	return
-}
-
-func (r *reaching) ListPendingSchedules(ctx context.Context, storeID int64, a *social.ScheduleCursor, n int32) (p social.SchedulePage, err error) {
-	err = r.run("ListPendingSchedules", func() (e error) { p, e = r.m.ListPendingSchedules(ctx, storeID, a, n); return })
+func (r *reaching) CancelPostSchedule(ctx context.Context, st seller.Store, id uuid.UUID, v int64, actor *delegatedactor.Actor) (n int64, err error) {
+	err = r.run("CancelPostSchedule", func() (e error) { n, e = r.m.CancelPostSchedule(ctx, st, id, v, actor); return })
 	return
 }
 
@@ -587,7 +577,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceDeletePostProcedure: {"DeletePost", func(e *appEnv) error {
-			_, err := e.client.DeletePost(t.Context(), signedIn(&pb.DeletePostRequest{PostId: id}))
+			_, err := e.client.DeletePost(t.Context(), signedIn(&pb.DeletePostRequest{RequestId: v4(), PostId: id}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceSchedulePostProcedure: {"SchedulePost", func(e *appEnv) error {
@@ -595,7 +585,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure: {"CancelPostSchedule", func(e *appEnv) error {
-			_, err := e.client.CancelPostSchedule(t.Context(), signedIn(&pb.CancelPostScheduleRequest{PostId: id, Etag: "1"}))
+			_, err := e.client.CancelPostSchedule(t.Context(), signedIn(&pb.CancelPostScheduleRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 			return err
 		}},
 		socialv1alpha1connect.SocialAppServiceGetMyPostProcedure: {"MyPost", func(e *appEnv) error {
@@ -815,49 +805,97 @@ func TestNewAppRejectsADeclarationTableMissingARow(t *testing.T) {
 	}
 }
 
-func TestOwnerListPendingSchedulesReadsTheOwnStoreAndPages(t *testing.T) {
+func TestOwnerResponsesCarryThePendingSchedule(t *testing.T) {
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
-	first, second := uuid.New(), uuid.New()
-	f := &fakeOwner{schedules: social.SchedulePage{
-		Schedules: []social.Schedule{
-			{ID: first, PostID: uuid.New(), StoreID: 5, PublishAt: at, By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: "0196a2b0-0000-7000-8000-000000000009"}, CreatedAt: at.Add(-time.Hour)},
-			{ID: second, PostID: uuid.New(), StoreID: 5, PublishAt: at.Add(time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByOwner}, CreatedAt: at.Add(-time.Hour)},
-		},
-		Next: &social.ScheduleCursor{PublishAt: at.Add(time.Hour), ID: second},
-	}}
+	for kind, want := range map[social.ScheduleKind]pb.ScheduleKind{
+		social.ScheduleByOwner:      pb.ScheduleKind_SCHEDULE_KIND_OWNER,
+		social.ScheduleByDelegation: pb.ScheduleKind_SCHEDULE_KIND_DELEGATION,
+	} {
+		p := ownPost(5, social.StatusDraft)
+		p.PendingSchedule = &social.PendingSchedule{PublishAt: at, By: kind}
+		f := &fakeOwner{post: p, page: social.CreatedPostPage{Posts: []social.Post{p, ownPost(5, social.StatusDraft)}}}
+		e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+		got, err := e.client.GetMyPost(t.Context(), signedIn(&pb.GetMyPostRequest{PostId: uuid.New().String()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := got.Msg.GetPost().GetPendingSchedule(); s.GetScheduledBy() != want || !s.GetPublishTime().AsTime().Equal(at) {
+			t.Fatalf("pending_schedule = %v", s)
+		}
+		list, err := e.client.ListMyPosts(t.Context(), signedIn(&pb.ListMyPostsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if posts := list.Msg.GetPosts(); posts[0].GetPendingSchedule().GetScheduledBy() != want || posts[1].PendingSchedule != nil {
+			t.Fatalf("列表的 pending_schedule = %v", posts)
+		}
+	}
+}
+
+func TestOwnerListFiltersByPendingScheduleAndScopesTheCursor(t *testing.T) {
+	f := &fakeOwner{page: social.CreatedPostPage{Next: &social.CreatedPostCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.New()}}}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
-	resp, err := e.client.ListPendingSchedules(t.Context(), signedIn(&pb.ListPendingSchedulesRequest{PageSize: 2}))
-	if err != nil {
+	yes, no := true, false
+	tokens := map[string]string{}
+	for name, filter := range map[string]*bool{"all": nil, "scheduled": &yes, "unscheduled": &no} {
+		resp, err := e.client.ListMyPosts(t.Context(), signedIn(&pb.ListMyPostsRequest{HasPendingSchedule: filter}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (f.scheduledOnly == nil) != (filter == nil) || filter != nil && *f.scheduledOnly != *filter {
+			t.Fatalf("%s：篩選沒有帶到模組：%v", name, f.scheduledOnly)
+		}
+		tokens[name] = resp.Msg.GetNextPageToken()
+	}
+	for name, token := range tokens {
+		for other, filter := range map[string]*bool{"all": nil, "scheduled": &yes, "unscheduled": &no} {
+			_, err := e.client.ListMyPosts(t.Context(), signedIn(&pb.ListMyPostsRequest{HasPendingSchedule: filter, PageToken: token}))
+			if name == other && err != nil {
+				t.Fatalf("%s 的下一頁：%v", name, err)
+			}
+			if name != other && connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("%s 的游標用在 %s：%v", name, other, err)
+			}
+		}
+	}
+}
+
+func TestOwnerCreatePostWithAPublishTime(t *testing.T) {
+	at := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
+	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x", Release: publishAt(at)})); err != nil {
 		t.Fatal(err)
 	}
-	if f.schedStore != 5 || f.schedAfter != nil {
-		t.Fatalf("店家 %d、游標 %v：預期店家來自 CurrentStore、第一頁沒有游標", f.schedStore, f.schedAfter)
+	if in := f.create; in.Publish || in.Schedule == nil || !in.Schedule.PublishAt.Equal(at) || in.Schedule.By.Kind != social.ScheduleByOwner {
+		t.Fatalf("CreatePost 的輸入 = %+v", in)
 	}
-	got := resp.Msg.GetSchedules()
-	if len(got) != 2 || got[0].GetScheduledBy() != pb.ScheduleKind_SCHEDULE_KIND_DELEGATION || got[1].GetScheduledBy() != pb.ScheduleKind_SCHEDULE_KIND_OWNER ||
-		got[0].GetId() != first.String() || !got[0].GetPublishTime().AsTime().Equal(at) {
-		t.Fatalf("schedules = %v", got)
-	}
-	if resp.Msg.GetNextPageToken() == "" {
-		t.Fatal("有下一頁卻沒有 next_page_token")
-	}
-	f.schedules.Next = nil
-	if _, err := e.client.ListPendingSchedules(t.Context(), signedIn(&pb.ListPendingSchedulesRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil {
+	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"})); err != nil {
 		t.Fatal(err)
 	}
-	if f.schedAfter == nil || f.schedAfter.ID != second || !f.schedAfter.PublishAt.Equal(at.Add(time.Hour)) {
-		t.Fatalf("第二頁的游標 = %v", f.schedAfter)
+	if in := f.create; in.Publish || in.Schedule != nil {
+		t.Fatalf("草稿的輸入 = %+v", in)
 	}
-	if _, err := e.client.ListPendingSchedules(t.Context(), signedIn(&pb.ListPendingSchedulesRequest{PageToken: "garbage"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("壞的 page_token：%v", err)
+	f.calls = nil
+	_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x", Release: &pb.CreatePostRequest_PublishTime{PublishTime: &timestamppb.Timestamp{Seconds: 1, Nanos: -1}}}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(f.calls) != 0 {
+		t.Fatalf("無效的時間：%v %v", err, f.calls)
 	}
+}
+
+func publishNow() *pb.CreatePostRequest_PublishNow {
+	return &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}
+}
+
+func publishAt(at time.Time) *pb.CreatePostRequest_PublishTime {
+	return &pb.CreatePostRequest_PublishTime{PublishTime: timestamppb.New(at)}
 }
 
 func TestOwnerCancelPostScheduleReturnsTheNextEtagAndRequiresOne(t *testing.T) {
 	f := &fakeOwner{}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	id := uuid.New()
-	resp, err := e.client.CancelPostSchedule(t.Context(), signedIn(&pb.CancelPostScheduleRequest{PostId: id.String(), Etag: "4"}))
+	resp, err := e.client.CancelPostSchedule(t.Context(), signedIn(&pb.CancelPostScheduleRequest{RequestId: v4(), PostId: id.String(), Etag: "4"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -866,8 +904,9 @@ func TestOwnerCancelPostScheduleReturnsTheNextEtagAndRequiresOne(t *testing.T) {
 	}
 	f.calls = nil
 	for name, req := range map[string]*pb.CancelPostScheduleRequest{
-		"沒有 etag":   {PostId: id.String()},
-		"貼文 ID 不正確": {PostId: "x", Etag: "1"},
+		"沒有 etag":       {RequestId: v4(), PostId: id.String()},
+		"貼文 ID 不正確":     {RequestId: v4(), PostId: "x", Etag: "1"},
+		"沒有 request_id": {PostId: id.String(), Etag: "1"},
 	} {
 		if _, err := e.client.CancelPostSchedule(t.Context(), signedIn(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：%v，預期 invalid_argument", name, err)

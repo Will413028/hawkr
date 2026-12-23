@@ -224,6 +224,7 @@ const (
 	CapabilityMediaUpload     = model.CapabilityMediaUpload
 	CapabilityPostsWrite      = model.CapabilityPostsWrite
 	CapabilityPostsPublish    = model.CapabilityPostsPublish
+	CapabilityPostsDelete     = model.CapabilityPostsDelete
 	CapabilityOrdersRead      = model.CapabilityOrdersRead
 )
 
@@ -279,6 +280,8 @@ const (
 	AuditPostPublish           = model.AuditPostPublish
 	AuditPostUnpublish         = model.AuditPostUnpublish
 	AuditPostSchedule          = model.AuditPostSchedule
+	AuditPostScheduleCancel    = model.AuditPostScheduleCancel
+	AuditPostDelete            = model.AuditPostDelete
 	AuditOrderPIIReveal        = model.AuditOrderPIIReveal
 	AuditStorefrontRead        = model.AuditStorefrontRead
 	AuditProductRead           = model.AuditProductRead

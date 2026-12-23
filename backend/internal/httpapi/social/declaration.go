@@ -42,15 +42,14 @@ func postMethod(c moddelegation.Capability, a moddelegation.AuditAction) moddele
 var (
 	postRead           = postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead)
 	createAndPublish   = postMethod(moddelegation.CapabilityPostsPublish, moddelegation.AuditPostCreate)
-	notDelegableReason = "代行營運不提供這個動作：代行的貼文能力只有讀取、建立、修改、發布、下架與排程"
+	notDelegableReason = "代行營運不提供這個動作：代行的貼文能力只有讀取、建立、修改、發布、下架、排程、取消排程與刪除"
 )
 
 func exempt(reason string) declaration { return declaration{exemptReason: reason} }
 
 const (
-	buyerOnlyReason    = "只有買家身分能做的動作（店家沒有對應的動作），沒有賣家能力可宣告"
-	scheduleListReason = "social.ListPendingSchedules 只以 handler 推導的店家 ID 讀這家店待發布的排程（含代行排的，店主要能看見並取消），模組不檢查賣家能力；取消（CancelPostSchedule）才要 CapMarketing"
-	byResourceReason   = "互動者由伺服器依資源歸屬推導（呼叫者此刻的店擁有該貼文或討論區時是店家，否則是買家）；是店家身分時模組才檢查賣家能力（seller.Authorize），不是則不查，所以無法靜態宣告"
+	buyerOnlyReason  = "只有買家身分能做的動作（店家沒有對應的動作），沒有賣家能力可宣告"
+	byResourceReason = "互動者由伺服器依資源歸屬推導（呼叫者此刻的店擁有該貼文或討論區時是店家，否則是買家）；是店家身分時模組才檢查賣家能力（seller.Authorize），不是則不查，所以無法靜態宣告"
 )
 
 var declarations = map[string]declaration{
@@ -59,9 +58,8 @@ var declarations = map[string]declaration{
 	socialv1alpha1connect.SocialAppServicePublishPostProcedure:           delegable(seller.CapMarketing, writeMethod(social.PostPublished{})),
 	socialv1alpha1connect.SocialAppServiceSchedulePostProcedure:          delegable(seller.CapMarketing, writeMethod(social.PostScheduled{})),
 	socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure:         delegable(seller.CapContentContract, writeMethod(social.PostUnpublished{})),
-	socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure:    requires(seller.CapMarketing),
-	socialv1alpha1connect.SocialAppServiceListPendingSchedulesProcedure:  exempt(scheduleListReason),
-	socialv1alpha1connect.SocialAppServiceDeletePostProcedure:            requires(seller.CapContentContract),
+	socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure:    delegable(seller.CapMarketing, writeMethod(social.PostUnscheduled{})),
+	socialv1alpha1connect.SocialAppServiceDeletePostProcedure:            delegable(seller.CapContentContract, writeMethod(social.PostDeleted{})),
 	socialv1alpha1connect.SocialAppServiceGetMyPostProcedure:             delegable(seller.CapContentContract, postRead),
 	socialv1alpha1connect.SocialAppServiceListMyPostsProcedure:           delegable(seller.CapContentContract, postRead),
 	socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure:     requires(seller.CapContentContract),
