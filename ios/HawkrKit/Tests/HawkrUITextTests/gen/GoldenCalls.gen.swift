@@ -312,6 +312,18 @@ private let enumNumbers: [String: Int] = [
   "hawkr.procurement.v1alpha1.RunFailureReason.RUN_FAILURE_REASON_TURN_PIPELINE_ERROR": 3,
   "hawkr.procurement.v1alpha1.RunFailureReason.RUN_FAILURE_REASON_UNSPECIFIED": 0,
   "hawkr.procurement.v1alpha1.RunFailureReason.RUN_FAILURE_REASON_WORKER_LOST": 1,
+  "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_ACTIVE": 1,
+  "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_EXPIRED": 4,
+  "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_SUPERSEDED": 2,
+  "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_UNSPECIFIED": 0,
+  "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_WITHDRAWN": 3,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": 3,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_DEADLINE_PASSED": 4,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_DECLINED": 1,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUESTER_DELETED": 2,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUEST_CHANGED": 5,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_REQUEST_CLOSED": 6,
+  "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_CHAT_MESSAGE": 4,
   "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_COMMENT": 2,
   "hawkr.seller.v1alpha1.ContentKind.CONTENT_KIND_FORUM_ENTRY": 3,
@@ -633,6 +645,16 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Procurement_V1alpha1_RejectionReason(rawValue: try number("hawkr.procurement.v1alpha1.RejectionReason", golden.value ?? ""))!.uiText(locale)
   case "procurement.RunFailureReason":
     return Hawkr_Procurement_V1alpha1_RunFailureReason(rawValue: try number("hawkr.procurement.v1alpha1.RunFailureReason", golden.value ?? ""))!.uiText(locale)
+  case "procurement.SellerResponseStatus":
+    return Hawkr_Procurement_V1alpha1_SellerResponseStatus(rawValue: try number("hawkr.procurement.v1alpha1.SellerResponseStatus", golden.value ?? ""))!.uiText(locale)
+  case "procurement.SellerResponseStatus.seller_banner":
+    return Hawkr_Procurement_V1alpha1_SellerResponseStatus(rawValue: try number("hawkr.procurement.v1alpha1.SellerResponseStatus", golden.value ?? ""))!.sellerBanner(locale, time: try golden.string("time"))
+  case "procurement.WriteClosedReason.seller_banner":
+    return Hawkr_Procurement_V1alpha1_WriteClosedReason(rawValue: try number("hawkr.procurement.v1alpha1.WriteClosedReason", golden.value ?? ""))!.sellerBanner(locale)
+  case "procurement.WriteClosedReason.seller_banner_open_quote":
+    return Hawkr_Procurement_V1alpha1_WriteClosedReason(rawValue: try number("hawkr.procurement.v1alpha1.WriteClosedReason", golden.value ?? ""))!.sellerBannerOpenQuote(locale, time: try golden.string("time"))
+  case "procurement.WriteClosedReason.seller_label":
+    return Hawkr_Procurement_V1alpha1_WriteClosedReason(rawValue: try number("hawkr.procurement.v1alpha1.WriteClosedReason", golden.value ?? ""))!.sellerLabel(locale)
   case "review.Review.rating_label_1":
     return reviewReviewRatingLabel1(locale)
   case "review.Review.rating_label_2":

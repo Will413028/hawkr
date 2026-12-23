@@ -1419,6 +1419,125 @@ extension Hawkr_Procurement_V1alpha1_RunFailureReason {
   }
 }
 
+extension Hawkr_Procurement_V1alpha1_SellerResponseStatus {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "已報價"
+    case (.en, 1):
+      return "Quoted"
+    case (.zhTw, 2):
+      return "已被新版本取代"
+    case (.en, 2):
+      return "Superseded"
+    case (.zhTw, 3):
+      return "已撤回"
+    case (.en, 3):
+      return "Withdrawn"
+    case (.zhTw, 4):
+      return "報價已過期"
+    case (.en, 4):
+      return "Quote expired"
+    default:
+      return nil
+    }
+  }
+
+  public func sellerBanner(_ locale: UiLocale, time: String) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "已送出報價，買家可在 \(time) 前接受。"
+    case (.en, 1):
+      return "Quote sent. The buyer can accept it until \(time)."
+    case (.zhTw, 3):
+      return "你已撤回這份報價。"
+    case (.en, 3):
+      return "You withdrew this quote."
+    case (.zhTw, 4):
+      return "報價已過有效期限。"
+    case (.en, 4):
+      return "This quote has expired."
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Procurement_V1alpha1_WriteClosedReason {
+  public func sellerBanner(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "你已婉拒這筆詢價。"
+    case (.en, 1):
+      return "You declined this request."
+    case (.zhTw, 2):
+      return "買家已刪除帳號，這筆詢價不再收報價。"
+    case (.en, 2):
+      return "The buyer deleted their account. This request no longer accepts quotes."
+    case (.zhTw, 3):
+      return "買家已接受其他報價。若該訂單取消，這裡會重新開放。"
+    case (.en, 3):
+      return "The buyer accepted another quote. This reopens if that order is cancelled."
+    case (.zhTw, 4):
+      return "回覆期限已過，不能送出或修訂報價。"
+    case (.en, 4):
+      return "The response deadline has passed. You can't send or revise a quote."
+    case (.zhTw, 5):
+      return "買家修改了需求，目前不能報價。以下是發布當時的內容。"
+    case (.en, 5):
+      return "The buyer changed the request, so you can't quote now. Shown below is the published version."
+    case (.zhTw, 6):
+      return "買家已結束這筆詢價。"
+    case (.en, 6):
+      return "The buyer closed this request."
+    default:
+      return nil
+    }
+  }
+
+  public func sellerBannerOpenQuote(_ locale: UiLocale, time: String) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 4):
+      return "回覆期限已過，不能修訂；買家仍可在 \(time) 前接受，你也可以撤回。"
+    case (.en, 4):
+      return "The response deadline has passed, so you can't revise. The buyer can still accept until \(time), and you can withdraw."
+    default:
+      return nil
+    }
+  }
+
+  public func sellerLabel(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "已婉拒"
+    case (.en, 1):
+      return "Declined"
+    case (.zhTw, 2):
+      return "買家已結束"
+    case (.en, 2):
+      return "Closed by buyer"
+    case (.zhTw, 3):
+      return "已由其他報價成交"
+    case (.en, 3):
+      return "Another quote accepted"
+    case (.zhTw, 4):
+      return "期限已過"
+    case (.en, 4):
+      return "Deadline passed"
+    case (.zhTw, 5):
+      return "需求已變更"
+    case (.en, 5):
+      return "Request changed"
+    case (.zhTw, 6):
+      return "買家已結束"
+    case (.en, 6):
+      return "Closed by buyer"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Seller_V1alpha1_ContentKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
