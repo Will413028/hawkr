@@ -100,7 +100,7 @@
   - 消費端：`rg -ln 'updateMyStore|UpdateMyStore|UpdateProfile\(' website backend/internal`；`rg -ln 'STOREFRONT_(LOGO|COVER)' api backend/internal admin packages website`。
   - 不能動：etag 規則、KYC 審核中不能清信箱與地址。
   - 驗收：共同驗收；integration：代行改文字、換 logo、沒有變更、重送、版本衝突、缺能力、停權，各核對稽核列；店主寫入不產生代行稽核；店主重送只寫一次。mutation 各要變紅：不帶代行者、圖片以店主身分確認、回應沒有投影、沒有變更時不發事件。
-- [ ] **6. 店面頁共用一套**（被擋於：步驟 5；畫面先給 Will 看）
+- [ ] **6. 店面頁共用一套**（被擋於：步驟 5；畫面依 D9）
   - 修改：店面 repo 用 `createSellerStorefrontRepo` 加代行 transport；`SellerProfileClient.tsx`、`SellerProfileBranding.tsx` 的代行分支改成能力判斷（店家能力與 `storefront.write` 都要成立；`store.contact`、`store.close`、`account.profile` 是店主專屬）；錯誤處理、按鈕文案、預覽預設都用店主那套；`features/seller-center/profile/actions.ts` 的快取更新接受管理員身分，以 `GetSession` 核對店家後才更新。
   - 刪除：`adm/api/storefront/**`、gateway 四條店面路由、`storefront_unavailable.go`。
   - 消費端與驗收搜尋（為 0）：`rg -n 'STOREFRONT_ROOT|createDelegatedStorefrontRepo|DelegatedStorefrontUnavailable|adm/api/storefront' website backend`。
@@ -130,12 +130,13 @@
 |---|---|---|
 | D1 身分 | 管理員全程用自己的身分，刪憑證與交接碼 | 已決（Will 2026-12-22，ADR） |
 | D2 可代行的動作 | 日常營運都可；出貨、退款各自獨立授權；收款帳戶、身分驗證、帳號安全、關店不可 | 已決（Will 2026-12-22，ADR） |
-| D3 店面聯絡人三欄（姓名、手機、客服信箱） | 不回傳也不能改，畫面標示由店主維護。重新評估：客服常需要代改 | 已決（Will 2026-12-22） |
+| D3 店面聯絡人三欄（姓名、手機、客服信箱） | 不回傳也不能改，畫面標示由店主維護。商店電話是店家的營業電話，可以看也可以改。重新評估：客服常需要代改 | 已決（Will 2026-12-22；商店電話 2026-12-23） |
 | D4 代行資格 | 併入角色，刪資格表。目前只有 OWNER 角色，所有 OWNER 都能代行 | 已決（Will 2026-12-22），ADR D6 |
 | D5 改店面的稽核 | 一次更新一筆 `STOREFRONT_UPDATE`，列出變更欄位。重新評估：要單獨篩選「換 logo」 | 已決（Will 2026-12-22） |
 | D7 代行訂單頁的過渡 | 先移除，等 B8 步驟 8 的店主訂單頁完成後直接共用；期間 dev 不能代行看訂單。不現在改接：新契約沒有總筆數、依篩選的狀態筆數、物流狀態與付款方式，改完仍會被店主頁取代 | 已決（Will 2026-12-22） |
 | D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
 | D8 後台稽核頁 | 稽核頁只如實列出做了什麼：摘要依動作統計，不顯示違規警示與「稽核狀態」；高風險只標動到錢或貨、查看個資、無法復原的動作；單一工作階段的表格不重複理由；異常改由監控通知 | 已決（Will 2026-12-22），ADR D7 |
+| D9 代行店面頁 | 版面與店主的商店設定頁相同。差異：聯絡人三欄的位置放一行「聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。」；不顯示登入資訊與關閉商店。儲存按鈕、版本衝突的處理、預覽預設手機版都與店主相同；店家能力與代行授權都成立才能編輯，否則整頁唯讀並說明是哪個原因 | 已決（Will 2026-12-23） |
 
 ## 進度
 
