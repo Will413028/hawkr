@@ -162,6 +162,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [賣家報價不填稅，稅由平台在結帳時計算；未被接受的報價隨時可以撤回](2026-12-23-seller-quote-price-and-withdrawal.md) |  |
 | 2026-12-23 | [詢價適用一般商品，接受報價走一般結帳，需求不存收件個資](2026-12-23-rfq-general-goods-and-accept-through-checkout.md) | accepted（方向 Will 2026-12-22；欄位、畫面與賣家報價畫面 Will 2026-12-23）；取代… |
 | 2026-11-23 | [買家接受報價比對「賣家實際收到內容的 hash」，不再比對確認快照的 hash](2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md) | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
 | 2026-11-20 | [ai-service 遷移 A9 的執行決定：記憶體輪次、每 run 一個 job、草稿加單次核准、邀請制詢價、修圖計數器配額](2026-11-20-ai-service-a9-execution-decisions.md) |  |
