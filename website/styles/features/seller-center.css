@@ -4008,7 +4008,7 @@ button.seller-inventory__stat:focus-visible {
 
 @media (max-width: 960px) {
 	.seller-orders > .seller-orders__status-tabs {
-		grid-template-columns: repeat(4, minmax(64px, 1fr));
+		grid-template-columns: repeat(3, minmax(64px, 1fr));
 		gap: var(--hkui-space-2);
 		max-width: 100%;
 		padding: 3px 2px 5px;

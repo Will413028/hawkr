@@ -133,11 +133,7 @@ test("storefront preview keeps the buyer product-card control baseline", () => {
 });
 
 test("ordinary order actions shrink to the phone width without hiding Export", () => {
-	assert.match(
-		orders,
-		/actionsClassName=\{\s*isAfterSaleTab\s*\?\s*undefined\s*:\s*"seller-orders__header-actions"\s*\}/s,
-		"only the ordinary three-control toolbar should receive the compact phone scope",
-	);
+	assert.match(orders, /actionsClassName="seller-orders__header-actions"/);
 
 	const orderPhoneActions = regionBetween(
 		css,
@@ -330,7 +326,7 @@ test("product and inventory summaries reuse the order tile geometry on phones on
 	);
 });
 
-test("order status controls are a compact four-column phone rail", () => {
+test("order status controls are a compact three-column phone rail", () => {
 	assert.match(
 		orders,
 		/className="seller-inventory__stats seller-orders__status-tabs"/,
@@ -344,7 +340,7 @@ test("order status controls are a compact four-column phone rail", () => {
 	assert.match(statusRail, /@media \(max-width: 960px\)/);
 	assert.match(
 		statusRail,
-		/grid-template-columns:\s*repeat\(4, minmax\(64px, 1fr\)\)/,
+		/grid-template-columns:\s*repeat\(3, minmax\(64px, 1fr\)\)/,
 	);
 	assert.match(statusRail, /overflow-x:\s*auto/);
 	assert.match(statusRail, /min-height:\s*68px/);

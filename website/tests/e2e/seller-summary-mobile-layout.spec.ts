@@ -111,16 +111,6 @@ async function prepareSellerFixtures(
 	await page.route(crmMethod("ListTags"), (route) =>
 		fulfillConnect(route, { tags: [] }),
 	);
-	await page.route("**/api/v1/app/orders?**", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				code: 0,
-				data: { records: [], total: 0, page: 1, page_size: 100 },
-			}),
-		}),
-	);
 
 	await page
 		.context()
@@ -419,54 +409,6 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 			await expect(actions.getByRole("button", { name: "匯出" })).toBeVisible();
 		}
 
-		await page.setViewportSize({ width: 320, height: 800 });
-		await page.goto("/seller-center/orders?tab=aftersale");
-		await expect(page.locator(".seller-orders__header-actions")).toHaveCount(0);
-
-		const afterSaleActions = page.locator(
-			".seller-orders .seller-page-shell__actions",
-		);
-		await expect(afterSaleActions).toBeVisible();
-		await expect(afterSaleActions.locator(":scope > *")).toHaveCount(4);
-		const afterSaleGeometry = await afterSaleActions.evaluate((node) => {
-			const host = node as HTMLElement;
-			const search = host.children[1] as HTMLElement | undefined;
-			return {
-				clientWidth: host.clientWidth,
-				scrollWidth: host.scrollWidth,
-				searchWidth: search?.getBoundingClientRect().width ?? 0,
-				documentOverflow: Math.max(
-					0,
-					document.documentElement.scrollWidth -
-						document.documentElement.clientWidth,
-				),
-			};
-		});
-		expect(afterSaleGeometry.scrollWidth).toBeGreaterThan(
-			afterSaleGeometry.clientWidth,
-		);
-		expect(afterSaleGeometry.searchWidth).toBeGreaterThanOrEqual(147);
-		expect(afterSaleGeometry.documentOverflow).toBe(0);
-
-		await afterSaleActions.evaluate((node) => {
-			const host = node as HTMLElement;
-			host.scrollLeft = host.scrollWidth;
-		});
-		await expect
-			.poll(async () => {
-				return afterSaleActions.evaluate((node) => {
-					const host = node as HTMLElement;
-					const hostRect = host.getBoundingClientRect();
-					const exportButton = host.lastElementChild as HTMLElement | null;
-					const exportRect = exportButton?.getBoundingClientRect();
-					return {
-						leftInside: (exportRect?.left ?? 0) >= hostRect.left - 1,
-						rightInside: (exportRect?.right ?? 0) <= hostRect.right + 1,
-					};
-				});
-			})
-			.toEqual({ leftInside: true, rightInside: true });
-
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto("/seller-center/orders");
 		const desktopButtons = page.locator(
@@ -643,7 +585,7 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 		await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
 	});
 
-	test("320px 客戶抽屜也套用滑軌；訂單狀態則維持四顆緊湊按鈕", async ({
+	test("320px 客戶抽屜也套用滑軌；訂單狀態則維持三顆緊湊按鈕", async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 320, height: 800 });
@@ -695,11 +637,11 @@ test.describe("賣家中心手機摘要卡滑軌", { tag: ["@ui"] }, () => {
 				),
 			};
 		});
-		expect(statusGeometry.widths).toHaveLength(4);
+		expect(statusGeometry.widths).toHaveLength(3);
 		expect(
 			Math.max(...statusGeometry.widths) - Math.min(...statusGeometry.widths),
 		).toBeLessThanOrEqual(1);
-		expect(Math.max(...statusGeometry.widths)).toBeLessThanOrEqual(70);
+		expect(Math.max(...statusGeometry.widths)).toBeLessThanOrEqual(104);
 		expect(Math.max(...statusGeometry.heights)).toBeLessThanOrEqual(70);
 		expect(statusGeometry.documentOverflow).toBe(0);
 	});

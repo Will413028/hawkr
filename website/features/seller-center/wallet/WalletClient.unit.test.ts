@@ -30,8 +30,13 @@ vi.mock("@/lib/seller/cert-gate", () => ({
 vi.mock("@/lib/hooks/useQueryIdentity", () => ({
 	useQueryIdentity: () => ({ accountId: "1", activeRole: "seller" }),
 }));
-vi.mock("@/lib/orders/repo", () => ({
-	fetchOrders: async () => ({ records: [] }),
+vi.mock("@/lib/hooks/useSellerOrders", () => ({
+	useSellerOrderList: () => ({
+		orders: [],
+		loading: false,
+		error: null,
+		retry: async () => {},
+	}),
 }));
 vi.mock("@/features/seller-center", () => ({
 	SellerCertGate: () =>

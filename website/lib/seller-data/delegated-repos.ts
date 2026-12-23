@@ -9,7 +9,6 @@ import type { MyPostDetail, PostListItem } from "@/lib/api/openapi-types";
 import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { delegatedTransport } from "@/lib/connect/transport";
 import { createMediaUploadRepo } from "@/lib/media/upload";
-import { createOrderRepo } from "@/lib/orders/repo";
 import {
 	createSellerStorefrontRepo,
 	type SellerPostRepo,
@@ -27,9 +26,6 @@ export class DelegatedEndpointMissingError extends Error {
 		this.name = "DelegatedEndpointMissingError";
 	}
 }
-
-const ordersUnavailable: RepoFetcher = () =>
-	Promise.reject(new DelegatedEndpointMissingError("orders.read"));
 
 function newIdempotencyKey(): string {
 	const random =
@@ -282,7 +278,6 @@ export function createDelegatedRepos(
 				createClient(SellerAppService, delegatedTransport()),
 			),
 			posts,
-			orders: createOrderRepo(ordersUnavailable),
 			media: createMediaUploadRepo(fetcher, { root: MEDIA_ROOT }),
 		},
 		posts,

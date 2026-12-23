@@ -982,5 +982,85 @@
 		"colorWarmWhite": "Brand warm white",
 		"colorWhite": "White",
 		"colorTransparent": "Keep transparent"
+	},
+	"sellerOrders": {
+		"dashboard": {
+			"title": "Orders to handle",
+			"listLabel": "Orders to handle, mobile list",
+			"emptyDescription": "New orders will show up here for you to handle."
+		},
+		"title": "Orders",
+		"total": "{count} orders",
+		"totalLoading": "Loading order summary",
+		"searchLabel": "Search orders",
+		"searchPlaceholder": "Search by order number, recipient or product",
+		"refresh": "Refresh",
+		"refreshing": "Refreshing orders…",
+		"export": "Export",
+		"exporting": "Exporting…",
+		"tabsLabel": "Order filter",
+		"closedTab": "Closed",
+		"tableLabel": "Orders table",
+		"listLabel": "Order list",
+		"columns": {
+			"orderNo": "Order number",
+			"customer": "Customer",
+			"product": "Product",
+			"quantity": "Quantity",
+			"amount": "Amount",
+			"status": "Status",
+			"actions": "Actions",
+			"phone": "Phone",
+			"placedAt": "Ordered at"
+		},
+		"deadlineSuffix": "by {time}",
+		"moreLines": "and more ({count} items)",
+		"totalQuantity": "{count} total",
+		"view": "View details",
+		"more": "More actions",
+		"contact": "Message buyer",
+		"expand": "Show order summary",
+		"collapse": "Hide order summary",
+		"loading": "Loading orders…",
+		"loadMore": "Load more",
+		"loadingMore": "Loading…",
+		"retry": "Retry",
+		"noMatch": "No matching orders",
+		"deletedBuyer": "Deleted account",
+		"detail": {
+			"title": "Order #{orderNo}",
+			"back": "Back",
+			"notFound": "Order not found",
+			"copyOrderNo": "Copy order number",
+			"copied": "Copied",
+			"placedAt": "Ordered at {time}",
+			"items": "Items ({count})",
+			"note": "Buyer note",
+			"buyer": "Customer",
+			"call": "Call",
+			"message": "Send message"
+		},
+		"shipping": {
+			"expectedCompletion": "Expected to complete on {time}"
+		},
+		"dialog": {
+			"title": "Add shipping details",
+			"carrier": "Carrier",
+			"carrierPlaceholder": "Select",
+			"trackingNo": "Tracking number",
+			"irreversible": "You cannot change this after submitting. Check the number.",
+			"cancel": "Cancel",
+			"submit": "Confirm shipment",
+			"pending": "Submitting…",
+			"shipped": "Marked as shipped"
+		},
+		"earnings": {
+			"title": "Payout",
+			"expected": "Expected payout {amount}",
+			"outstanding": "Not yet transferred {amount}",
+			"loading": "Loading…",
+			"failed": "Could not load payout details",
+			"retry": "Retry"
+		}
 	}
 }

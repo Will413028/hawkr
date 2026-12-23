@@ -1,26 +1,32 @@
 "use client";
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import {
+	OrderStatus,
+	type SellerOrderListItem,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type {
 	GetMyOnboardingResponse,
 	PaymentAccount,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
+import {
+	formatOrderMoney,
+	orderStatusText,
+} from "@/features/orders/components/orderPresentation";
 import { SellerCertGate } from "@/features/seller-center";
 import {
 	SellerMobileDisclosureIcon,
 	SellerMobileDisclosureList,
 } from "@/features/seller-center/components/SellerMobileDisclosureList";
 import { formatTaipeiDate as formatTxnDate } from "@/lib/date/taipei";
-import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useSellerOrderList } from "@/lib/hooks/useSellerOrders";
 import { useUiText } from "@/lib/i18n/ui-text";
-import { fetchOrders } from "@/lib/orders/repo";
-import type { Order } from "@/lib/orders/types";
-import { queryKeys } from "@/lib/query/keys";
 import { CERT_PAGE_HREF, useCertGate } from "@/lib/seller/cert-gate";
 import { paymentAccountTask } from "@/lib/seller/onboarding-summary";
 import {
@@ -29,24 +35,18 @@ import {
 } from "@/lib/seller/payment-account";
 import { walletShowsTransactions } from "@/lib/seller/wallet-transactions";
 
+const COMPLETED_STATUSES = [OrderStatus.COMPLETED];
+
 export default function WalletClient() {
 	const cert = useCertGate();
-	const identity = useQueryIdentity();
-
 	const paymentAccount = cert.paymentAccount;
 	const fullyApproved = walletShowsTransactions(cert.seller, cert.onboarding);
-	const transactionParams = React.useMemo(
-		() => ({ view: "seller", status: "completed", pageSize: 20 }) as const,
-		[],
+	const transactions = useSellerOrderList(
+		{ statuses: COMPLETED_STATUSES },
+		{ enabled: fullyApproved },
 	);
-	const transactionsQuery = useQuery({
-		queryKey: queryKeys.seller.orders(identity, transactionParams),
-		queryFn: () => fetchOrders(transactionParams),
-		enabled: fullyApproved,
-		staleTime: 30_000,
-	});
 	const walletReady =
-		!cert.loading && (!fullyApproved || !transactionsQuery.isLoading);
+		!cert.loading && (!fullyApproved || !transactions.loading);
 
 	return (
 		<SellerPageShell
@@ -78,23 +78,15 @@ export default function WalletClient() {
 					{cert.approved && <AccountCertSection />}
 					{fullyApproved && (
 						<TransactionList
-							orders={transactionsQuery.data?.records ?? null}
-							error={transactionsQuery.error !== null}
+							orders={transactions.loading ? null : transactions.orders}
+							error={transactions.error !== null}
+							onRetry={() => void transactions.retry()}
 						/>
 					)}
 				</>
 			)}
 		</SellerPageShell>
 	);
-}
-
-function formatTwd(amount: number | undefined): string {
-	if (amount == null || !Number.isFinite(amount)) return "NT$ --";
-	const hasFraction = Math.floor(amount) !== amount;
-	return `NT$ ${amount.toLocaleString("zh-TW", {
-		minimumFractionDigits: hasFraction ? 2 : 0,
-		maximumFractionDigits: 2,
-	})}`;
 }
 
 function StatusPanel({
@@ -132,10 +124,14 @@ function StatusPanel({
 function TransactionList({
 	orders,
 	error,
+	onRetry,
 }: {
-	orders: Order[] | null;
+	orders: SellerOrderListItem[] | null;
 	error: boolean;
+	onRetry: () => void;
 }) {
+	const t = useTranslations("sellerOrders");
+	const ut = useUiText();
 	return (
 		<section className="seller-wallet__txns" aria-label="交易明細">
 			<header className="seller-wallet__txns-head">
@@ -147,9 +143,17 @@ function TransactionList({
 			{orders === null && !error ? (
 				<div className="min-h-[320px]" aria-hidden="true" />
 			) : error ? (
-				<p className="seller-wallet__txns-empty">
-					交易明細載入失敗，請稍後再試。
-				</p>
+				<div className="seller-wallet__txns-empty">
+					<p>交易明細載入失敗，請稍後再試。</p>
+					<Button
+						size="sm"
+						variant="bordered"
+						color="default"
+						onClick={onRetry}
+					>
+						{t("retry")}
+					</Button>
+				</div>
 			) : orders && orders.length > 0 ? (
 				<>
 					<ul className="seller-wallet__txn-list seller-mobile-disclosure-desktop">
@@ -165,11 +169,11 @@ function TransactionList({
 							label: `交易 ${order.orderNo}`,
 							leading: <SellerMobileDisclosureIcon name="wallet" />,
 							title: transactionTitle(order),
-							meta: formatTwd(Number(order.totalActualAmount)),
-							status: "已完成",
+							meta: formatOrderMoney(order.payableAmount),
+							status: orderStatusText(ut, order.status),
 						})}
 						renderDetails={(order) => {
-							const dateLabel = formatTxnDate(order.paidAt ?? order.createdAt);
+							const dateLabel = formatOrderDate(order);
 							return (
 								<>
 									<div className="seller-mobile-disclosure__body">
@@ -179,15 +183,13 @@ function TransactionList({
 										</div>
 										{dateLabel ? (
 											<div className="seller-mobile-disclosure__detail-row">
-												<span>交易日期</span>
+												<span>{t("columns.placedAt")}</span>
 												<span>{dateLabel}</span>
 											</div>
 										) : null}
 										<div className="seller-mobile-disclosure__detail-row">
 											<span>交易金額</span>
-											<strong>
-												{formatTwd(Number(order.totalActualAmount))}
-											</strong>
+											<strong>{formatOrderMoney(order.payableAmount)}</strong>
 										</div>
 									</div>
 									<div className="seller-mobile-disclosure__actions">
@@ -210,22 +212,29 @@ function TransactionList({
 	);
 }
 
-function transactionKey(order: Order) {
+function transactionKey(order: SellerOrderListItem) {
 	return order.orderNo;
 }
 
-function transactionTitle(order: Order) {
-	const firstItem = order.items[0];
-	return firstItem
-		? order.items.length > 1
-			? `${firstItem.name} 等 ${order.items.length} 項商品`
-			: firstItem.name
+function transactionTitle(order: SellerOrderListItem) {
+	const firstLine = order.lines[0];
+	return firstLine
+		? order.lines.length > 1
+			? `${firstLine.productTitle} 等 ${order.lines.length} 項商品`
+			: firstLine.productTitle
 		: `訂單 ${order.orderNo}`;
 }
 
-function TransactionRow({ order }: { order: Order }) {
+function formatOrderDate(order: SellerOrderListItem) {
+	return order.placedAt
+		? formatTxnDate(timestampDate(order.placedAt).getTime())
+		: "";
+}
+
+function TransactionRow({ order }: { order: SellerOrderListItem }) {
+	const ut = useUiText();
 	const title = transactionTitle(order);
-	const dateLabel = formatTxnDate(order.paidAt ?? order.createdAt);
+	const dateLabel = formatOrderDate(order);
 
 	return (
 		<li>
@@ -241,8 +250,8 @@ function TransactionRow({ order }: { order: Order }) {
 					</span>
 				</div>
 				<div className="seller-wallet__txn-amount">
-					<strong>{formatTwd(Number(order.totalActualAmount))}</strong>
-					<span>已完成</span>
+					<strong>{formatOrderMoney(order.payableAmount)}</strong>
+					<span>{orderStatusText(ut, order.status)}</span>
 				</div>
 			</Link>
 		</li>

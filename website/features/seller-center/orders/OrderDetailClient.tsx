@@ -1,60 +1,36 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
+import {
+	OrderStatus,
+	type SellerOrder,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import {
+	orderingSellerOrderOpenShipFormAction,
+	orderingSellerOrderShipByBanner,
+	orderingSellerOrderShippingTitle,
+} from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
-import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
-import AppImage from "@/components/shared/AppImage";
+import AppIcon from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
 import { useDrawerMutated } from "@/components/shared/Drawer";
-import PaymentGlyph from "@/components/shared/PaymentGlyph";
 import Button, { buttonClasses } from "@/components/ui/Button";
 import { DrawerSkeleton } from "@/components/ui/DrawerSkeleton";
-import OrderStatusTimeline from "@/features/orders/components/OrderStatusTimeline";
-import CancelOrderDialog, {
-	canCancelOrder,
-} from "@/features/seller-center/orders/CancelOrderDialog";
-import { SellerOrderAfterSaleCard } from "@/features/seller-center/orders/SellerOrderAfterSaleCard";
-import { afterSaleNeedsSeller } from "@/lib/after-sales/status";
-import { PAYMENT_METHOD_LABEL } from "@/lib/codemeta/enums";
-import { formatTaipeiDateTime } from "@/lib/date/taipei";
-import { useOrder } from "@/lib/hooks/useOrders";
-import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
-import { resolveCdnUrl } from "@/lib/media/cdn";
-import { type OrderReview, STATUS_LABEL } from "@/lib/orders/types";
+import OrderAmountSummary from "@/features/orders/components/OrderAmountSummary";
+import OrderLineList from "@/features/orders/components/OrderLineList";
+import OrderShippingInfo from "@/features/orders/components/OrderShippingInfo";
+import OrderTimeline from "@/features/orders/components/OrderTimeline";
+import {
+	formatOrderTime,
+	orderStatusText,
+} from "@/features/orders/components/orderPresentation";
+import { useSellerOrder, useShipCapability } from "@/lib/hooks/useSellerOrders";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
-import { formatDeadline } from "./orderDisplay";
-
-const orderActionIcons = {
-	phoneContact: "call",
-	sendMessage: "send",
-	cancelOrder: "close",
-} as const;
-
-type OrderActionIconName = keyof typeof orderActionIcons;
-
-function OrderActionIcon({ name }: { name: OrderActionIconName }) {
-	return (
-		<AppIcon
-			name={orderActionIcons[name] as AppIconName}
-			size={18}
-			className="shrink-0"
-		/>
-	);
-}
-
-function OrderActionLabel({
-	icon,
-	children,
-}: {
-	icon: OrderActionIconName;
-	children: React.ReactNode;
-}) {
-	return (
-		<span className="inline-flex items-center justify-center gap-2">
-			<OrderActionIcon name={icon} />
-			<span>{children}</span>
-		</span>
-	);
-}
+import OrderEarningsCard from "./OrderEarningsCard";
+import ShipOrderDialog from "./ShipOrderDialog";
+import { sellerOrderStatusClass } from "./sellerOrderPresentation";
 
 export default function OrderDetailClient({
 	orderNo,
@@ -64,19 +40,22 @@ export default function OrderDetailClient({
 
 	bare?: boolean;
 }) {
-	const { order, loading, error, refresh } = useOrder(orderNo, {
-		view: "seller",
-	});
-	const { notify: notifyDrawer } = useDrawerMutated();
-	const openChat = useChatDrawerStore((state) => state.openChat);
-	const { lookup: afterSaleLookup } = useSellerAfterSales();
-	const aftersaleCase = afterSaleLookup.get(orderNo);
-	const aftersaleNeedsAction = afterSaleNeedsSeller(aftersaleCase);
-	const [cancelOpen, setCancelOpen] = React.useState(false);
-	const refreshAfterMutation = React.useCallback(async () => {
-		await refresh();
-		notifyDrawer();
-	}, [notifyDrawer, refresh]);
+	const t = useTranslations("sellerOrders");
+	const ut = useUiText();
+	const defaults = useDefaultErrorText();
+	const { order, loading, notFound, error, retry } = useSellerOrder(orderNo);
+	const { notify } = useDrawerMutated();
+	const [shipping, setShipping] = React.useState(false);
+
+	const back = bare ? null : (
+		<BackLink
+			fallbackHref="/seller-center/orders"
+			className="seller-order-detail__back"
+		>
+			<AppIcon name="arrow-left" size={16} />
+			{t("detail.back")}
+		</BackLink>
+	);
 
 	if (loading && !order) {
 		return (
@@ -86,46 +65,27 @@ export default function OrderDetailClient({
 		);
 	}
 
-	if (error || !order) {
+	if (!order) {
 		return (
 			<div className="seller-order-detail">
 				<p className="seller-order-detail__error" role="alert">
-					{error || "找不到訂單"}
+					{notFound || !error
+						? t("detail.notFound")
+						: errorText(error, defaults)}
 				</p>
-				{!bare && (
-					<BackLink
-						fallbackHref="/seller-center/orders"
-						className="seller-order-detail__back"
+				{notFound ? null : (
+					<Button
+						size="sm"
+						variant="bordered"
+						color="default"
+						onClick={() => void retry()}
 					>
-						<AppIcon name="arrow-left" size={16} />
-						返回
-					</BackLink>
+						{t("retry")}
+					</Button>
 				)}
+				{back}
 			</div>
 		);
-	}
-
-	const created = order.createdAt
-		? new Date(
-				order.createdAt < 1e12 ? order.createdAt * 1000 : order.createdAt,
-			)
-		: null;
-
-	const itemCount = (order.items ?? []).reduce(
-		(sum, it) => sum + Number(it.quantity || 0),
-		0,
-	);
-
-	const isShipDeadline =
-		order.status === "paid" || order.status === "preparing";
-	const deadlineLabel = formatDeadline(order.autoCancelAt);
-
-	const paidStamp = order.paidAt ?? order.payment?.paidAt ?? null;
-	const timelineEvents: Partial<Record<string, number>> = {};
-	if (order.createdAt) timelineEvents.pending_payment = order.createdAt;
-	if (paidStamp) timelineEvents.paid = paidStamp;
-	if (order.shipping?.deliveredAt) {
-		timelineEvents.completed = order.shipping.deliveredAt;
 	}
 
 	return (
@@ -140,298 +100,195 @@ export default function OrderDetailClient({
 				style={bare ? { position: "relative", zIndex: 1 } : undefined}
 			>
 				<header className="seller-order-detail__head">
-					{!bare && (
-						<BackLink
-							fallbackHref="/seller-center/orders"
-							className="seller-order-detail__back"
-						>
-							<AppIcon name="arrow-left" size={16} />
-							返回
-						</BackLink>
-					)}
+					{back}
 					<div className="seller-order-detail__title">
-						<h1>訂單 #{order.orderNo}</h1>
-						<span className={`seller-order-detail__status is-${order.status}`}>
-							{STATUS_LABEL[order.status] || order.status}
-						</span>
-						<CopyButton value={order.orderNo} label="複製單號" />
-					</div>
-					{created && <small>下單時間：{formatTaipeiDateTime(created)}</small>}
-					{deadlineLabel && (
-						<small
-							className={[
-								"seller-orders__deadline",
-								isShipDeadline
-									? "seller-orders__deadline--ship"
-									: "seller-orders__deadline--cancel",
-							].join(" ")}
+						<h1>{t("detail.title", { orderNo: order.orderNo })}</h1>
+						<span
+							className={`seller-orders__status ${sellerOrderStatusClass(order.status)}`}
 						>
-							{isShipDeadline ? "出貨期限" : "取消期限"}：{deadlineLabel}
-						</small>
-					)}
+							{orderStatusText(ut, order.status)}
+						</span>
+						<CopyButton
+							value={order.orderNo}
+							label={t("detail.copyOrderNo")}
+							copiedLabel={t("detail.copied")}
+						/>
+					</div>
+					<small>
+						{t("detail.placedAt", {
+							time: formatOrderTime(order.timeline?.placedAt),
+						})}
+					</small>
 				</header>
 
-				<OrderStatusTimeline
+				<OrderTimeline
 					status={order.status}
-					events={timelineEvents}
-					cancelReason={order.cancelReason}
-					cancelByRole={order.cancelByRole}
-					cancelRemark={order.cancelRemark}
-					aftersale={aftersaleCase}
+					timeline={order.timeline}
+					cancellation={order.cancellation}
 				/>
 
 				<div className="seller-order-detail__grid">
 					<section className="seller-card seller-order-detail__main">
 						<header className="seller-card__head">
-							<h2>商品（{itemCount} 件）</h2>
+							<h2>{t("detail.items", { count: order.lines.length })}</h2>
 						</header>
-						<ul className="seller-order-detail__items">
-							{(order.items ?? []).map((it) => {
-								const imageSrc = it.image ? resolveCdnUrl(it.image) : "";
-								return (
-									<li key={String(it.orderItemId)}>
-										{imageSrc ? (
-											<AppImage
-												src={imageSrc}
-												alt={it.name}
-												width={64}
-												height={64}
-												sizes="64px"
-												preset="thumb"
-											/>
-										) : (
-											<span
-												className="seller-order-detail__item-fallback"
-												aria-hidden
-											/>
-										)}
-										<div>
-											<strong>{it.name}</strong>
-											{it.specName && <small>{it.specName}</small>}
-										</div>
-										<div className="seller-order-detail__item-amt">
-											<span>NT$ {Number(it.price || 0).toLocaleString()}</span>
-											<small>× {it.quantity}</small>
-										</div>
-									</li>
-								);
-							})}
-						</ul>
-
-						<dl className="seller-order-detail__totals">
-							<div>
-								<dt>商品小計</dt>
-								<dd>
-									NT${" "}
-									{Number(
-										order.totalOriginalAmount ?? order.totalActualAmount,
-									).toLocaleString()}
-								</dd>
-							</div>
-							{order.shippingFee && (
-								<div>
-									<dt>運費</dt>
-									<dd>NT$ {Number(order.shippingFee).toLocaleString()}</dd>
-								</div>
-							)}
-							{order.discount && Number(order.discount) > 0 && (
-								<div>
-									<dt>折扣</dt>
-									<dd>- NT$ {Number(order.discount).toLocaleString()}</dd>
-								</div>
-							)}
-							<div className="seller-order-detail__totals-final">
-								<dt>買家實付</dt>
-								<dd>NT$ {Number(order.totalActualAmount).toLocaleString()}</dd>
-							</div>
-							{(order.platformFee || order.sellerNetAmount) && (
-								<>
-									{order.platformFee && Number(order.platformFee) > 0 && (
-										<div className="seller-order-detail__totals-deduction">
-											<dt>平台手續費</dt>
-											<dd>
-												- NT$ {Number(order.platformFee).toLocaleString()}
-											</dd>
-										</div>
-									)}
-									{order.sellerNetAmount && (
-										<div className="seller-order-detail__totals-net">
-											<dt>你的入帳金額</dt>
-											<dd>
-												NT$ {Number(order.sellerNetAmount).toLocaleString()}
-											</dd>
-										</div>
-									)}
-								</>
-							)}
-						</dl>
+						<OrderLineList lines={order.lines} source={order.source} />
 					</section>
 
 					<aside className="seller-order-detail__side">
-						{aftersaleCase && aftersaleNeedsAction ? (
-							<SellerOrderAfterSaleCard aftersale={aftersaleCase} />
+						<ShipSection order={order} onShip={() => setShipping(true)} />
+						<OrderShippingInfo
+							recipient={order.recipient}
+							shippingOptionName={order.shippingOptionName}
+							shipments={order.shipments}
+							copyableContact
+						/>
+						<BuyerSection order={order} />
+						{order.buyerNote ? (
+							<section className="seller-card">
+								<header className="seller-card__head">
+									<h2>{t("detail.note")}</h2>
+								</header>
+								<p className="m-0 whitespace-pre-wrap break-words text-sm">
+									{order.buyerNote}
+								</p>
+							</section>
 						) : null}
-						<section className="seller-card">
-							<header className="seller-card__head">
-								<h2>顧客資訊</h2>
-							</header>
-							<dl className="seller-order-detail__info">
-								<div>
-									<dt>收件人</dt>
-									<dd>{order.shipping?.receiverName || "—"}</dd>
-								</div>
-								<div>
-									<dt>電話</dt>
-									<dd>
-										{order.shipping?.receiverPhone || "—"}
-										{order.shipping?.receiverPhone && (
-											<span className="seller-order-detail__inline-actions">
-												<CopyButton value={order.shipping.receiverPhone} />
-											</span>
-										)}
-									</dd>
-								</div>
-								{order.shipping?.address && (
-									<div>
-										<dt>地址</dt>
-										<dd>
-											{(() => {
-												const fullAddress = [
-													order.shipping.city,
-													order.shipping.district,
-													order.shipping.address,
-												]
-													.filter(Boolean)
-													.join("");
-												return (
-													<>
-														{fullAddress}
-														<span className="seller-order-detail__inline-actions">
-															<CopyButton value={fullAddress} />
-														</span>
-													</>
-												);
-											})()}
-										</dd>
-									</div>
-								)}
-							</dl>
-							{(order.shipping?.receiverPhone ||
-								order.buyerId ||
-								canCancelOrder(order)) && (
-								<div className="seller-order-detail__quick-actions">
-									{order.shipping?.receiverPhone && (
-										<a
-											className={buttonClasses({
-												variant: "bordered",
-												color: "default",
-												size: "sm",
-											})}
-											href={`tel:${order.shipping.receiverPhone}`}
-										>
-											<OrderActionLabel icon="phoneContact">
-												電話聯絡
-											</OrderActionLabel>
-										</a>
-									)}
-									{order.buyerId && (
-										<button
-											type="button"
-											className={buttonClasses({
-												variant: "bordered",
-												color: "default",
-												size: "sm",
-											})}
-											onClick={() => openChat(order.buyerId as string)}
-										>
-											<OrderActionLabel icon="sendMessage">
-												傳送訊息
-											</OrderActionLabel>
-										</button>
-									)}
-									{canCancelOrder(order) && (
-										<Button
-											variant="bordered"
-											color="danger"
-											size="sm"
-											className="hover:!bg-[#ff5a1f]/10 dark:hover:!bg-[#ff8a5b]/10"
-											onClick={() => setCancelOpen(true)}
-										>
-											<OrderActionLabel icon="cancelOrder">
-												取消訂單
-											</OrderActionLabel>
-										</Button>
-									)}
-								</div>
-							)}
-						</section>
-
-						{order.review ? <SellerReviewCard review={order.review} /> : null}
-
-						<section className="seller-card">
-							<header className="seller-card__head">
-								<h2>付款</h2>
-							</header>
-							<dl className="seller-order-detail__info">
-								<div>
-									<dt>狀態</dt>
-									<dd>{order.payment?.paidAt ? "已付款" : "未付款"}</dd>
-								</div>
-								{order.payment?.method && (
-									<div>
-										<dt>方式</dt>
-										<dd className="flex min-h-6 items-center gap-2">
-											{PAYMENT_METHOD_LABEL[order.payment.method] ? (
-												<>
-													<PaymentGlyph value={order.payment.method} label="" />
-													<span>
-														{PAYMENT_METHOD_LABEL[order.payment.method]}
-													</span>
-												</>
-											) : (
-												<PaymentGlyph value={order.payment.method} />
-											)}
-										</dd>
-									</div>
-								)}
-								{order.payment?.tradeNo && (
-									<div>
-										<dt>交易序號</dt>
-										<dd>
-											<code>{order.payment.tradeNo}</code>
-										</dd>
-									</div>
-								)}
-							</dl>
-						</section>
-
-						{aftersaleCase && !aftersaleNeedsAction ? (
-							<SellerOrderAfterSaleCard aftersale={aftersaleCase} />
-						) : null}
+						<OrderAmountSummary
+							amounts={order.amounts}
+							paidAt={order.timeline?.paidAt}
+						/>
+						{order.status === OrderStatus.CANCELLED ? null : (
+							<OrderEarningsCard
+								orderNo={order.orderNo}
+								status={order.status}
+							/>
+						)}
 					</aside>
 				</div>
 
-				{cancelOpen && (
-					<CancelOrderDialog
-						order={order}
-						onClose={() => setCancelOpen(false)}
-						onDone={async () => {
-							setCancelOpen(false);
-							await refreshAfterMutation();
-						}}
+				{shipping ? (
+					<ShipOrderDialog
+						orderNo={order.orderNo}
+						onClose={() => setShipping(false)}
+						onShipped={notify}
 					/>
-				)}
+				) : null}
 			</div>
 		</div>
 	);
 }
 
+function ShipSection({
+	order,
+	onShip,
+}: {
+	order: SellerOrder;
+	onShip: () => void;
+}) {
+	const t = useTranslations("sellerOrders.shipping");
+	const ut = useUiText();
+	const { canShip, suspended } = useShipCapability();
+	const dueAt = order.timeline?.handlingDueAt;
+	const completionDueAt = order.timeline?.completionDueAt;
+
+	if (order.status === OrderStatus.PAID) {
+		return (
+			<section className="seller-card">
+				<header className="seller-card__head">
+					<h2>{ut(orderingSellerOrderShippingTitle())}</h2>
+				</header>
+				{dueAt ? (
+					<p className="m-0 text-sm">
+						{ut(
+							orderingSellerOrderShipByBanner({
+								time: formatOrderTime(dueAt),
+							}),
+						)}
+					</p>
+				) : null}
+				{canShip ? (
+					<Button
+						className="mt-3"
+						size="sm"
+						disabled={suspended}
+						onClick={onShip}
+					>
+						{ut(orderingSellerOrderOpenShipFormAction())}
+					</Button>
+				) : null}
+			</section>
+		);
+	}
+	if (order.shipments.length > 0 && completionDueAt) {
+		if (order.timeline?.completedAt) return null;
+		return (
+			<p className="m-0 text-sm text-hk-muted">
+				{t("expectedCompletion", { time: formatOrderTime(completionDueAt) })}
+			</p>
+		);
+	}
+	return null;
+}
+
+function BuyerSection({ order }: { order: SellerOrder }) {
+	const t = useTranslations("sellerOrders");
+	const openChat = useChatDrawerStore((state) => state.openChat);
+	const buyer = order.buyer;
+	const name = buyer?.deleted
+		? t("deletedBuyer")
+		: buyer?.displayName.trim() || "—";
+	const phone = order.recipient?.phone;
+	const chatId = buyer && !buyer.deleted ? buyer.buyerId : "";
+	return (
+		<section className="seller-card">
+			<header className="seller-card__head">
+				<h2>{t("detail.buyer")}</h2>
+			</header>
+			<p className="m-0 text-sm">{name}</p>
+			{phone || chatId ? (
+				<div className="seller-order-detail__quick-actions">
+					{phone ? (
+						<a
+							className={buttonClasses({
+								variant: "bordered",
+								color: "default",
+								size: "sm",
+							})}
+							href={`tel:${phone}`}
+						>
+							<AppIcon name="call" size={18} />
+							{t("detail.call")}
+						</a>
+					) : null}
+					{chatId ? (
+						<button
+							type="button"
+							className={buttonClasses({
+								variant: "bordered",
+								color: "default",
+								size: "sm",
+							})}
+							onClick={() => openChat(chatId, { name })}
+						>
+							<AppIcon name="send" size={18} />
+							{t("detail.message")}
+						</button>
+					) : null}
+				</div>
+			) : null}
+		</section>
+	);
+}
+
 function CopyButton({
 	value,
-	label = "複製",
+	label,
+	copiedLabel,
 }: {
 	value: string;
-	label?: string;
+	label: string;
+	copiedLabel: string;
 }) {
 	const [copied, setCopied] = React.useState(false);
 	const copy = async () => {
@@ -439,7 +296,9 @@ function CopyButton({
 			await navigator.clipboard.writeText(value);
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), 1500);
-		} catch {}
+		} catch {
+			setCopied(false);
+		}
 	};
 	return (
 		<button
@@ -447,55 +306,7 @@ function CopyButton({
 			className="seller-order-detail__inline-action"
 			onClick={() => void copy()}
 		>
-			{copied ? "已複製" : label}
+			{copied ? copiedLabel : label}
 		</button>
-	);
-}
-
-function SellerReviewCard({ review }: { review: OrderReview }) {
-	const rating = Math.max(0, Math.min(5, Math.round(review.rating)));
-	return (
-		<section className="seller-card">
-			<header className="seller-card__head">
-				<h2>商品評價</h2>
-			</header>
-			<div className="seller-order-detail__info">
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						fontSize: "1.25rem",
-						lineHeight: 1,
-					}}
-				>
-					{[1, 2, 3, 4, 5].map((n) => (
-						<span
-							key={n}
-							style={{
-								color:
-									rating >= n
-										? "var(--hkui-warning)"
-										: "var(--hkui-default-200)",
-							}}
-						>
-							<AppIcon name="star" size={20} fill={rating >= n} />
-						</span>
-					))}
-					<span style={{ marginLeft: 8, fontSize: "0.875rem" }}>
-						{rating} / 5
-					</span>
-				</div>
-				{review.content ? (
-					<p style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>
-						{review.content}
-					</p>
-				) : null}
-				{review.createdAt ? (
-					<p style={{ marginTop: 8, fontSize: "0.75rem", opacity: 0.7 }}>
-						{formatTaipeiDateTime(review.createdAt)}
-					</p>
-				) : null}
-			</div>
-		</section>
 	);
 }

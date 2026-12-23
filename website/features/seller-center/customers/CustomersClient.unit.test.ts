@@ -15,8 +15,8 @@ vi.mock("@/lib/hooks/useSellerCustomers", () => ({
 vi.mock("@/lib/hooks/useSellerTags", () => ({
 	useSellerTags: () => ({ tags: [], error: null }),
 }));
-vi.mock("@/lib/orders/repo", () => ({
-	fetchOrders: async () => ({ records: [], total: 0 }),
+vi.mock("@/lib/hooks/useSellerOrders", () => ({
+	useLatestSellerOrders: () => ({ latest: new Map(), loading: false }),
 }));
 vi.mock("@/lib/state/chat-drawer-store", () => ({
 	useChatDrawerStore: () => () => {},

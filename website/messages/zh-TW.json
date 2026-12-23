@@ -982,5 +982,85 @@
 		"colorWarmWhite": "品牌暖白",
 		"colorWhite": "白色",
 		"colorTransparent": "保留透明"
+	},
+	"sellerOrders": {
+		"dashboard": {
+			"title": "待處理訂單",
+			"listLabel": "手機版待處理訂單",
+			"emptyDescription": "新的訂單進來後，會在這裡提醒你處理。"
+		},
+		"title": "訂單管理",
+		"total": "共 {count} 筆訂單",
+		"totalLoading": "訂單彙總載入中",
+		"searchLabel": "搜尋訂單",
+		"searchPlaceholder": "搜尋訂單編號、收件人或商品",
+		"refresh": "重新整理",
+		"refreshing": "重新整理訂單中…",
+		"export": "匯出",
+		"exporting": "匯出中…",
+		"tabsLabel": "訂單篩選",
+		"closedTab": "已結束",
+		"tableLabel": "訂單表格",
+		"listLabel": "訂單清單",
+		"columns": {
+			"orderNo": "訂單編號",
+			"customer": "顧客",
+			"product": "商品",
+			"quantity": "數量",
+			"amount": "金額",
+			"status": "訂單狀態",
+			"actions": "操作",
+			"phone": "電話",
+			"placedAt": "下單時間"
+		},
+		"deadlineSuffix": "{time}前",
+		"moreLines": "等 {count} 項",
+		"totalQuantity": "共 {count} 件",
+		"view": "查看詳情",
+		"more": "更多操作",
+		"contact": "聯絡買家",
+		"expand": "展開訂單摘要",
+		"collapse": "收合訂單摘要",
+		"loading": "載入訂單中…",
+		"loadMore": "載入更多",
+		"loadingMore": "載入中…",
+		"retry": "重試",
+		"noMatch": "找不到符合的訂單",
+		"deletedBuyer": "已刪除帳號",
+		"detail": {
+			"title": "訂單 #{orderNo}",
+			"back": "返回",
+			"notFound": "找不到訂單",
+			"copyOrderNo": "複製單號",
+			"copied": "已複製",
+			"placedAt": "下單時間：{time}",
+			"items": "商品（{count}）",
+			"note": "買家備註",
+			"buyer": "顧客資訊",
+			"call": "電話聯絡",
+			"message": "傳送訊息"
+		},
+		"shipping": {
+			"expectedCompletion": "預計 {time} 完成"
+		},
+		"dialog": {
+			"title": "填寫出貨資訊",
+			"carrier": "承運商",
+			"carrierPlaceholder": "請選擇",
+			"trackingNo": "追蹤號碼",
+			"irreversible": "送出後無法修改，請確認號碼正確。",
+			"cancel": "取消",
+			"submit": "確認出貨",
+			"pending": "送出中…",
+			"shipped": "已標記出貨"
+		},
+		"earnings": {
+			"title": "撥款",
+			"expected": "預計撥入 {amount}",
+			"outstanding": "尚未轉出 {amount}",
+			"loading": "載入中…",
+			"failed": "無法讀取撥款資料",
+			"retry": "重試"
+		}
 	}
 }

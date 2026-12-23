@@ -1,9 +1,11 @@
 "use client";
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	CustomerSort,
 	CustomerType,
 } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import type { SellerOrderListItem } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
@@ -21,9 +23,9 @@ import {
 	useInvalidateSellerCustomers,
 	useSellerCustomers,
 } from "@/lib/hooks/useSellerCustomers";
+import { useLatestSellerOrders } from "@/lib/hooks/useSellerOrders";
 import { useSellerTags } from "@/lib/hooks/useSellerTags";
 import { useUiText } from "@/lib/i18n/ui-text";
-import { fetchOrders } from "@/lib/orders/repo";
 import {
 	customerSortText,
 	customerTypeClass,
@@ -35,8 +37,10 @@ import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
 import CustomerDetailDrawer from "./CustomerDetailDrawer";
 import { useSellerCustomersUiStore } from "./customersUiStore";
 
-function formatTime(ts?: number): string {
-	return formatTaipeiDate(ts) || "—";
+function formatTime(order: SellerOrderListItem | undefined): string {
+	return (
+		(order?.placedAt && formatTaipeiDate(timestampDate(order.placedAt))) || "—"
+	);
 }
 
 const TYPE_TABS: Array<{ value: CustomerType; label: string }> = [
@@ -67,9 +71,6 @@ export default function CustomersClient() {
 	const sort = useSellerCustomersUiStore((state) => state.sort);
 	const setSort = useSellerCustomersUiStore((state) => state.setSort);
 	const { tags: tagPool, error: tagPoolError } = useSellerTags();
-	const [lastPurchaseByCustomerId, setLastPurchaseByCustomerId] =
-		React.useState<Record<string, number>>({});
-	const requestedPurchaseIds = React.useRef(new Set<string>());
 	const activeCustomerId = useSellerCustomersUiStore(
 		(state) => state.activeCustomerId,
 	);
@@ -98,36 +99,8 @@ export default function CustomersClient() {
 	const invalidateCustomers = useInvalidateSellerCustomers();
 	const rows = React.useMemo(() => items ?? [], [items]);
 
-	React.useEffect(() => {
-		const fresh = rows.filter((c) => !requestedPurchaseIds.current.has(c.id));
-		if (fresh.length === 0) return;
-		for (const c of fresh) requestedPurchaseIds.current.add(c.id);
-		Promise.allSettled(
-			fresh.map(async (c) => {
-				const res = await fetchOrders({
-					view: "seller",
-					buyerId: String(c.id),
-					pageSize: 50,
-				});
-				const latest = res.records.reduce(
-					(max, order) => Math.max(max, order.createdAt || 0),
-					0,
-				);
-				return [c.id, latest] as const;
-			}),
-		).then((results) => {
-			const next: Record<string, number> = {};
-			for (const [i, result] of results.entries()) {
-				if (result.status !== "fulfilled") {
-					requestedPurchaseIds.current.delete(fresh[i].id);
-					continue;
-				}
-				const [id, latest] = result.value;
-				if (latest > 0) next[id] = latest;
-			}
-			setLastPurchaseByCustomerId((prev) => ({ ...prev, ...next }));
-		});
-	}, [rows]);
+	const buyerIds = React.useMemo(() => rows.map((c) => String(c.id)), [rows]);
+	const { latest: latestOrders } = useLatestSellerOrders(buyerIds);
 
 	const closeDrawer = React.useCallback(() => {
 		setActiveCustomerId(null);
@@ -343,7 +316,7 @@ export default function CustomersClient() {
 											className="is-center seller-orders__shipping"
 											data-label="最近購買"
 										>
-											{formatTime(lastPurchaseByCustomerId[c.id])}
+											{formatTime(latestOrders.get(String(c.id)))}
 										</td>
 										<td className="is-center" data-label="操作">
 											<button
@@ -414,7 +387,7 @@ export default function CustomersClient() {
 								<div className="seller-mobile-disclosure__detail-row">
 									<span>最近購買</span>
 									<strong>
-										{formatTime(lastPurchaseByCustomerId[customer.id])}
+										{formatTime(latestOrders.get(String(customer.id)))}
 									</strong>
 								</div>
 							</div>

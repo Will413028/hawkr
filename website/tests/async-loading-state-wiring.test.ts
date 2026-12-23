@@ -99,7 +99,7 @@ test("query-backed load-more buttons use fetchNextPage state", () => {
 });
 
 test("manual seller refreshes remain locked until their aggregate work settles", () => {
-	const ordersHook = source("lib/hooks/useOrders.ts");
+	const ordersHook = source("lib/hooks/useSellerOrders.ts");
 	const ordersPage = source(
 		"features/seller-center/orders/SellerOrdersPage.tsx",
 	);
@@ -107,10 +107,9 @@ test("manual seller refreshes remain locked until their aggregate work settles",
 	const forumTab = source("features/sellers/components/SellerMessageTab.tsx");
 
 	assert.match(ordersHook, /refreshing:\s*query\.isFetching/);
-	assert.match(ordersPage, /refreshOrderWorkspacePromiseRef/);
 	assert.match(ordersPage, /Promise\.allSettled\(\[/);
 	assert.match(ordersPage, /isLoading=\{headerBusy\}/);
-	assert.match(ordersPage, /loadingLabel=\{\s*isAfterSaleTab/);
+	assert.match(ordersPage, /loadingLabel=\{t\("refreshing"\)\}/);
 
 	assert.match(forumHook, /refreshing:\s*query\.isFetching/);
 	assert.match(forumHook, /refreshPromiseRef/);
@@ -134,10 +133,9 @@ test("seller message workspace includes enrichment in aggregate loading", () => 
 
 	assert.match(workspace, /refreshAllPromiseRef/);
 	assert.match(workspace, /Promise\.allSettled\(\[/);
-	assert.match(workspace, /purchaseLoadGenerationRef/);
 	assert.match(
 		workspace,
-		/const workspaceBusy =\s*conversations\.loading \|\|\s*customersLoading \|\|\s*refreshingAll \|\|\s*purchaseSummariesLoading;/,
+		/const workspaceBusy =\s*conversations\.loading \|\|\s*customersLoading \|\|\s*refreshingAll \|\|\s*latestOrdersLoading;/,
 	);
 	assert.match(workspace, /isLoading=\{workspaceBusy\}/);
 	assert.match(

@@ -1,0 +1,211 @@
+{
+  "mutants": [
+    {
+      "id": "list-deadline-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
+      "old": "return `${status}·${deadline(due)}`;",
+      "new": "return status;",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts a paid order shows its handling deadline and a ship button",
+      "why": "拿掉待出貨列的最晚出貨時間；預期找不到「待出貨·12/25 23:59前」"
+    },
+    {
+      "id": "ship-button-any-status",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
+      "old": "if (order.status !== OrderStatus.PAID || !canShip) return null;",
+      "new": "if (!canShip) return null;",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows its status without deadline or ship",
+      "why": "非待出貨訂單也出現出貨鈕；預期 queryByRole 出貨為 null 的斷言變紅"
+    },
+    {
+      "id": "ship-capability-ignored",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "hasCapability(self, SellerCapability.ORDER_FULFILL),",
+      "new": "Boolean(SellerCapability.ORDER_FULFILL && hasCapability),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts without the fulfil capability there is no ship button",
+      "why": "不看出貨能力；預期出貨鈕不存在的斷言變紅"
+    },
+    {
+      "id": "suspended-still-ships",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
+      "old": "disabled={suspended}\n",
+      "new": "disabled={suspended && false}\n",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts a suspended account sees the ship button disabled",
+      "why": "停權帳號仍可按出貨；預期 disabled 為 true 的斷言變紅"
+    },
+    {
+      "id": "closed-count-wrong-field",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "completed: Number(res.closed),",
+      "new": "completed: Number(res.inProgress),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts takes tab counts and total from the counts read",
+      "why": "已結束分頁拿錯計數欄位；預期「共 12 筆訂單」找不到"
+    },
+    {
+      "id": "next-page-token-dropped",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "getNextPageParam: (last) => last.nextPageToken || undefined,",
+      "new": "getNextPageParam: (last) => (last.nextPageToken ? \"\" : undefined),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts loads the next page by token without repeating or dropping rows",
+      "why": "下一頁沒帶 token；預期找不到第二頁的 O3"
+    },
+    {
+      "id": "filter-keeps-old-pages",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "gcTime: 0,",
+      "new": "gcTime: 300000,",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts switching the filter and back starts again from page one",
+      "why": "切回篩選沿用舊頁；預期請求次數或 O2 不存在的斷言變紅"
+    },
+    {
+      "id": "earnings-ignores-outstanding",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
+      "old": "(outstandingAmount ? minorUnits(outstandingAmount) : BigInt(0))",
+      "new": "BigInt(0)",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows expected and outstanding amounts after release",
+      "why": "預計撥入漏掉待撥金額；預期找不到 NT$ 620"
+    },
+    {
+      "id": "earnings-error-hidden",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
+      "old": "if (error) {",
+      "new": "if (error && loading) {",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts a failed net amount read keeps the order and offers retry",
+      "why": "淨額讀取失敗被藏掉；預期找不到重試鈕"
+    },
+    {
+      "id": "ship-success-no-refresh",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "onSettled: () => refresh(),",
+      "new": "onSettled: () => Boolean(refresh),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts sends the input and then shows the shipped order",
+      "why": "出貨後不更新詳情；預期找不到「已出貨」"
+    },
+    {
+      "id": "ship-field-errors-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/ShipOrderDialog.tsx",
+      "old": "setFields(failure.fields);",
+      "new": "setFields({});",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows the server's field error and sends the same input on retry",
+      "why": "伺服器欄位錯誤不顯示；預期找不到「追蹤號碼格式不正確」"
+    },
+    {
+      "id": "detail-ship-capability-ignored",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+      "old": "{canShip ? (",
+      "new": "{canShip || true ? (",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts without the fulfil capability there is no ship entry",
+      "why": "詳情頁不看出貨能力；預期「填寫出貨資訊」不存在的斷言變紅"
+    },
+    {
+      "id": "dashboard-wrong-status",
+      "stack": "website",
+      "file": "website/features/seller-center/dashboard/DashboardPage.tsx",
+      "old": "useSellerOrderList({ statuses: [OrderStatus.PAID] })",
+      "new": "useSellerOrderList({ statuses: [OrderStatus.SHIPPED] })",
+      "test": "features/seller-center/sellerOrderData.unit.test.ts lists paid orders from the ordering read",
+      "why": "總覽讀錯狀態；預期 statuses 斷言變紅"
+    },
+    {
+      "id": "dashboard-error-hidden",
+      "stack": "website",
+      "file": "website/features/seller-center/dashboard/DashboardPage.tsx",
+      "old": "if (error && orders.length === 0) {",
+      "new": "if (error && loading) {",
+      "test": "features/seller-center/sellerOrderData.unit.test.ts offers retry when the pending orders read fails",
+      "why": "總覽讀取失敗顯示成沒有待辦；預期找不到重試鈕"
+    },
+    {
+      "id": "wallet-error-hidden",
+      "stack": "website",
+      "file": "website/features/seller-center/wallet/WalletClient.tsx",
+      "old": "error={transactions.error !== null}",
+      "new": "error={false}",
+      "test": "features/seller-center/sellerOrderData.unit.test.ts offers retry when the transactions read fails",
+      "why": "錢包讀取失敗不顯示重試"
+    },
+    {
+      "id": "latest-order-not-first",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "{ buyerId, pageSize: 1 },",
+      "new": "{ buyerId, pageSize: 50 },",
+      "test": "features/seller-center/sellerOrderData.unit.test.ts the customer list reads one latest order per customer",
+      "why": "客戶清單多抓訂單；預期請求內容斷言變紅"
+    },
+    {
+      "id": "customer-detail-all-buyers",
+      "stack": "website",
+      "file": "website/features/seller-center/customers/CustomerDetailPanel.tsx",
+      "old": "useSellerOrderList({ buyerId: String(buyerId) })",
+      "new": "useSellerOrderList({ keyword: String(buyerId) })",
+      "test": "features/seller-center/sellerOrderData.unit.test.ts the customer detail pages through that buyer's orders",
+      "why": "客戶詳情沒有用 buyerId 篩選"
+    },
+    {
+      "id": "message-last-order-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/messages/SellerMessagesWorkspaceClient.tsx",
+      "old": "lastOrderNo: latest?.orderNo ?? \"\",",
+      "new": "lastOrderNo: \"\",",
+      "test": "features/seller-center/sellerOrderData.unit.test.ts the message workspace shows each conversation's latest order",
+      "why": "訊息工作區不帶最近訂單；預期找不到 O9"
+    },
+    {
+      "id": "detail-contact-copy-dropped",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+      "old": "copyableContact\n",
+      "new": "copyableContact={false}\n",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts offers copy for the recipient phone and address",
+      "why": "賣家詳情沒有電話與地址複製鈕"
+    },
+    {
+      "id": "buyer-gets-contact-copy",
+      "stack": "website",
+      "file": "website/features/orders/components/OrderShippingInfo.tsx",
+      "old": "copyableContact = false,",
+      "new": "copyableContact = true,",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts shipping info has no contact copy unless asked",
+      "why": "預設就出現聯絡資料複製鈕，買家端行為改變"
+    },
+    {
+      "id": "earnings-unreleased-returns-early",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/earnings.go",
+      "old": "missing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)",
+      "new": "if row.ReleasedAt == nil {\n\t\treturn out, nil\n\t}\n\tmissing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)",
+      "test": "internal/modules/payment ^TestAPaidOrderThatIsNotCompletedCarriesTheExpectedAmountAndSaysItWaitsForCompletion$",
+      "why": "恢復提早返回：未完成的訂單沒有預計金額與原因"
+    },
+    {
+      "id": "earnings-repeats-the-same-amount",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
+      "old": "minorUnits(outstandingAmount) !== expected",
+      "new": "true",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts shows the expected amount and why before the order completes",
+      "why": "同一金額列兩次；queryByText 尚未轉出 toBeNull 要紅"
+    },
+    {
+      "id": "earnings-shown-for-cancelled",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+      "old": "{order.status === OrderStatus.CANCELLED ? null : (",
+      "new": "{false ? null : (",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts does not promise a payout for a cancelled order",
+      "why": "已取消的訂單顯示會撥款；queryByText 或 not.toHaveBeenCalled 要紅"
+    }
+  ]
+}

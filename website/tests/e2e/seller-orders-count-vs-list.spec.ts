@@ -1,9 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+	connectRequestMessage,
+	fulfillConnect,
 	type MockStore,
 	mockMyDashboard,
 	mockMyKyc,
 	mockMyStore,
+	orderingMethod,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 
@@ -24,40 +27,24 @@ const COMPLETED_ORDERS = Array.from({ length: COMPLETED_COUNT }, (_, i) => {
 	const orderNo = `HK-DONE-${String(i + 1).padStart(2, "0")}`;
 	return {
 		orderNo,
-		storeId: SELLER_ID,
-		sellerName: SELLER_STORE.storeName,
-		buyerId: "300",
-		buyerName: `對帳買家${i + 1}`,
-		status: "completed",
-		totalActualAmount: "120",
-		totalOriginalAmount: "120",
-		createdAt: 1767225600000 + i * 1000,
-		items: [
+		status: "ORDER_STATUS_COMPLETED",
+		buyer: { buyerId: "300", displayName: `對帳買家${i + 1}` },
+		recipient: { name: `對帳收件人${i + 1}`, phone: "0912345678" },
+		lines: [
 			{
-				orderItemId: `70${i}`,
+				id: `70${i}`,
 				productId: "500",
-				skuId: "sku-1",
-				productName: "對帳測試青菜",
-				unitPrice: "120",
-				quantity: "1",
-				reviewed: false,
+				skuId: "1",
+				productTitle: "對帳測試青菜",
+				quantity: 1,
+				unitPrice: { currencyCode: "TWD", units: "120" },
+				lineTotal: { currencyCode: "TWD", units: "120" },
 			},
 		],
-		shipping: {
-			receiverName: `對帳收件人${i + 1}`,
-			receiverPhone: "0912345678",
-			address: "臺北市中正區測試路1號",
-			method: "3001",
-		},
+		payableAmount: { currencyCode: "TWD", units: "120" },
+		placedAt: new Date(1767225600000 + i * 1000).toISOString(),
 	};
 });
-
-const ORDER_STATUS_COUNTS = {
-	pendingShipmentCount: 0,
-	inProgressCount: 0,
-	closedCount: COMPLETED_COUNT,
-	aftersalesCount: 0,
-};
 
 async function prepareSellerOrdersPage(page: Page, baseURL: string) {
 	await page.route("**/api/v1/**", (route) =>
@@ -76,24 +63,32 @@ async function prepareSellerOrdersPage(page: Page, baseURL: string) {
 	});
 	await mockMyStore(page, SELLER_STORE);
 	await mockMyKyc(page, { status: "APPROVED" });
-	await mockMyDashboard(page, { orderStatusCounts: ORDER_STATUS_COUNTS });
-	await page.route("**/api/v1/app/orders?**", (route) => {
-		const url = new URL(route.request().url());
-		const isSellerView = url.searchParams.get("view") === "seller";
-		const records = isSellerView ? COMPLETED_ORDERS : [];
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({
-				code: 0,
-				data: {
-					records,
-					page: Number(url.searchParams.get("page") ?? "1"),
-					page_size: Number(url.searchParams.get("page_size") ?? "100"),
-					total: records.length,
-				},
-			}),
-		});
+	await mockMyDashboard(page, {
+		orderStatusCounts: {
+			pendingShipmentCount: 0,
+			inProgressCount: 0,
+			closedCount: COMPLETED_COUNT,
+			aftersalesCount: 0,
+		},
+	});
+	await page.route(orderingMethod("GetSellerOrderStatusCounts"), (route) =>
+		fulfillConnect(route, { closed: String(COMPLETED_COUNT) }),
+	);
+	await page.route(orderingMethod("ListSellerOrders"), (route) => {
+		const request = connectRequestMessage(route);
+		const statuses = (request.statuses ?? []) as string[];
+		if (!statuses.includes("ORDER_STATUS_COMPLETED")) {
+			return fulfillConnect(route, { orders: [] });
+		}
+		return fulfillConnect(
+			route,
+			request.pageToken
+				? { orders: COMPLETED_ORDERS.slice(ORDER_PAGE_SIZE) }
+				: {
+						orders: COMPLETED_ORDERS.slice(0, ORDER_PAGE_SIZE),
+						nextPageToken: "page-2",
+					},
+		);
 	});
 
 	await page

@@ -1,35 +1,40 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import {
+	OrderStatus,
+	type SellerOrderListItem,
+} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
 import {
+	formatOrderMoney,
+	orderStatusText,
+} from "@/features/orders/components/orderPresentation";
+import {
 	SellerMobileDisclosureIcon,
 	SellerMobileDisclosureList,
 } from "@/features/seller-center/components/SellerMobileDisclosureList";
-import { formatDeadline } from "@/features/seller-center/orders/orderDisplay";
-import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import {
-	OrderStatus,
-	SHIPPING_METHOD_LABEL,
-	type ShippingMethodValue,
-} from "@/lib/codemeta/enums";
+	orderProductText,
+	orderQuantityText,
+} from "@/features/seller-center/orders/sellerOrderPresentation";
+import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import { taipeiParts } from "@/lib/date/taipei";
-import { useOrderList } from "@/lib/hooks/useOrders";
-import { useSellerAfterSales } from "@/lib/hooks/useSellerAfterSales";
 import { useSellerDashboard } from "@/lib/hooks/useSellerDashboard";
+import { useSellerOrderList } from "@/lib/hooks/useSellerOrders";
 import { useMyProductCount } from "@/lib/hooks/useSellerProducts";
 import { useMyOnboarding, useSellerSelf } from "@/lib/hooks/useSellerSelf";
-import { useUiText } from "@/lib/i18n/ui-text";
-import type { Order } from "@/lib/orders/types";
-import { STATUS_LABEL } from "@/lib/orders/types";
 import {
-	type AfterSaleCase,
-	afterSaleNeedsSeller,
-} from "@/lib/seller/after-sales";
+	type UiText,
+	useDefaultErrorText,
+	useUiText,
+} from "@/lib/i18n/ui-text";
 import { CERT_PAGE_HREF, useCertGate } from "@/lib/seller/cert-gate";
 import {
 	periodGrowthPercent,
@@ -41,21 +46,13 @@ import { SellerTableSkeletonRows } from "../components/SellerSkeletons";
 import { StatCard } from "../components/StatCard";
 import OnboardingProgressCard from "./OnboardingProgressCard";
 
-const PENDING_SHIP_STATUS_CSV = [
-	OrderStatus.PAID,
-	OrderStatus.PENDING_SHIPMENT,
-].join(",");
-
 const SELLER_ORDERS_PENDING_HREF = "/seller-center/orders?tab=pending";
 const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
-const SELLER_ORDERS_AFTERSALE_HREF = "/seller-center/orders?tab=aftersale";
-const SELLER_ORDERS_COMPLETED_HREF = "/seller-center/orders?tab=completed";
 
 export default function DashboardPage() {
+	const tOrders = useTranslations("sellerOrders");
 	const identity = useZoneIdentity();
-	const pendingShip = useOrderList(PENDING_SHIP_STATUS_CSV, {
-		view: "seller",
-	});
+	const pendingShip = useSellerOrderList({ statuses: [OrderStatus.PAID] });
 	const certGate = useCertGate();
 
 	const { data: self } = useSellerSelf();
@@ -80,35 +77,7 @@ export default function DashboardPage() {
 	const todayLabel = formatToday();
 
 	const stats = buildStats(dash);
-	const nearestPendingShipDeadline = React.useMemo(
-		() => findNearestShipmentDeadline(pendingShip.orders),
-		[pendingShip.orders],
-	);
-	const pendingShipmentTodoDescription = React.useMemo(() => {
-		const deadline = formatDeadline(nearestPendingShipDeadline);
-		return deadline ? `最近出貨期限：${deadline}` : undefined;
-	}, [nearestPendingShipDeadline]);
-
-	const afterSales = useSellerAfterSales();
-	const pendingAfterSales = React.useMemo(
-		() =>
-			Array.from(afterSales.lookup.values())
-				.filter(afterSaleNeedsSeller)
-				.sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)),
-		[afterSales.lookup],
-	);
-	const afterSalesTodoDescription = React.useMemo(
-		() => formatAfterSalesTodoDescription(pendingAfterSales),
-		[pendingAfterSales],
-	);
-
-	const todos = React.useMemo(() => {
-		const list = buildTodos(dash, {
-			afterSalesDescription: afterSalesTodoDescription,
-			pendingShipmentDescription: pendingShipmentTodoDescription,
-		});
-		return list;
-	}, [dash, afterSalesTodoDescription, pendingShipmentTodoDescription]);
+	const todos = React.useMemo(() => buildTodos(dash), [dash]);
 
 	return (
 		<div className="seller-dashboard">
@@ -201,14 +170,6 @@ export default function DashboardPage() {
 									<span className="seller-todo__dot" />
 									<span className="seller-todo__content">
 										<span className="seller-todo__title">{t.title}</span>
-										{t.description && (
-											<span
-												className="seller-todo__description"
-												title={t.description}
-											>
-												{t.description}
-											</span>
-										)}
 									</span>
 									<span className="seller-todo__action">{t.action}</span>
 								</Link>
@@ -286,7 +247,7 @@ export default function DashboardPage() {
 
 			<section className="seller-card">
 				<div className="seller-card__head">
-					<h2>待處理訂單與售後</h2>
+					<h2>{tOrders("dashboard.title")}</h2>
 					<Link href={SELLER_ORDERS_PENDING_HREF} className="seller-card__link">
 						查看待出貨
 						<AppIcon name="arrow-right" size={16} />
@@ -294,32 +255,42 @@ export default function DashboardPage() {
 				</div>
 				<PendingOrderTable
 					orders={pendingShip.orders}
-					afterSales={pendingAfterSales}
-					loading={pendingShip.loading || afterSales.loading}
+					loading={pendingShip.loading}
+					error={pendingShip.error}
+					onRetry={() => void pendingShip.retry()}
 				/>
 			</section>
 		</div>
 	);
 }
 
-type ActionRow =
-	| { kind: "order"; order: Order }
-	| { kind: "aftersale"; case: AfterSaleCase };
-
 function PendingOrderTable({
 	orders,
-	afterSales,
 	loading,
+	error,
+	onRetry,
 }: {
-	orders: Order[];
-	afterSales: AfterSaleCase[];
+	orders: SellerOrderListItem[];
 	loading: boolean;
+	error: Error | null;
+	onRetry: () => void;
 }) {
-	const rows: ActionRow[] = [
-		...afterSales.map((c) => ({ kind: "aftersale", case: c }) as const),
-		...orders.map((o) => ({ kind: "order", order: o }) as const),
-	];
-	if (loading && rows.length === 0) {
+	const ut = useUiText();
+	const t = useTranslations("sellerOrders");
+	const defaults = useDefaultErrorText();
+	if (error && orders.length === 0) {
+		return (
+			<div role="alert" className="flex flex-wrap items-center gap-3">
+				<span className="text-sm text-danger-700">
+					{errorText(error, defaults)}
+				</span>
+				<Button size="sm" variant="bordered" color="default" onClick={onRetry}>
+					{t("retry")}
+				</Button>
+			</div>
+		);
+	}
+	if (loading && orders.length === 0) {
 		return (
 			<div className="seller-table-wrap seller-mobile-disclosure-desktop">
 				<table className="seller-table">
@@ -330,31 +301,30 @@ function PendingOrderTable({
 							<th>商品 / 事由</th>
 							<th>數量</th>
 							<th>金額</th>
-							<th>配送 / 類型</th>
 							<th>狀態</th>
 							<th>操作</th>
 						</tr>
 					</thead>
 					<tbody>
-						<SellerTableSkeletonRows columns={8} rows={3} />
+						<SellerTableSkeletonRows columns={7} rows={3} />
 					</tbody>
 				</table>
 			</div>
 		);
 	}
-	if (rows.length === 0) {
+	if (orders.length === 0) {
 		return (
 			<EmptyStatePanel
 				icon="paper"
 				title="目前沒有待處理項目"
-				description="新的訂單或售後申請進來後，會在這裡提醒你處理。"
+				description={t("dashboard.emptyDescription")}
 				className="seller-empty seller-empty--orders"
 				iconSize={118}
 			/>
 		);
 	}
 
-	const visible = rows.slice(0, 5).map(toDisplayRow);
+	const visible = orders.slice(0, 5).map((order) => toDisplayRow(ut, order));
 
 	return (
 		<>
@@ -367,7 +337,6 @@ function PendingOrderTable({
 							<th>商品 / 事由</th>
 							<th>數量</th>
 							<th>金額</th>
-							<th>配送 / 類型</th>
 							<th>狀態</th>
 							<th>操作</th>
 						</tr>
@@ -383,7 +352,6 @@ function PendingOrderTable({
 								<td>{r.product}</td>
 								<td>{r.qty || "—"}</td>
 								<td className="seller-table__amount">{r.amount}</td>
-								<td>{r.delivery}</td>
 								<td>
 									<span className={`seller-status ${r.statusClass}`}>
 										{r.statusLabel}
@@ -403,14 +371,10 @@ function PendingOrderTable({
 			<SellerMobileDisclosureList
 				items={visible}
 				getKey={displayRowKey}
-				ariaLabel="手機版待處理訂單與售後"
+				ariaLabel={t("dashboard.listLabel")}
 				getSummary={(row) => ({
 					label: `${row.statusLabel} ${row.id}`,
-					leading: (
-						<SellerMobileDisclosureIcon
-							name={row.delivery === "售後" ? "reorder" : "bag"}
-						/>
-					),
+					leading: <SellerMobileDisclosureIcon name="bag" />,
 					title: row.id,
 					meta: row.amount,
 					status: (
@@ -436,10 +400,6 @@ function PendingOrderTable({
 									{row.qty ? ` ×${row.qty}` : ""}
 								</strong>
 							</div>
-							<div className="seller-mobile-disclosure__detail-row">
-								<span>配送 / 類型</span>
-								<strong>{row.delivery}</strong>
-							</div>
 						</div>
 						<div className="seller-mobile-disclosure__actions">
 							<Link href={row.href} className="seller-table__action">
@@ -462,7 +422,6 @@ interface DisplayRow {
 
 	qty: string;
 	amount: string;
-	delivery: string;
 	statusLabel: string;
 	statusClass: string;
 	href: string;
@@ -473,49 +432,18 @@ function displayRowKey(row: DisplayRow): string {
 	return row.key;
 }
 
-function toDisplayRow(row: ActionRow): DisplayRow {
-	if (row.kind === "aftersale") {
-		const c = row.case;
-		const href = c.caseNo
-			? `${SELLER_ORDERS_AFTERSALE_HREF}&caseNo=${encodeURIComponent(c.caseNo)}`
-			: `${SELLER_ORDERS_AFTERSALE_HREF}&focus=${encodeURIComponent(c.orderNo)}`;
-		return {
-			key: `as-${c.caseNo || c.orderNo}`,
-			id: c.orderNo,
-			buyer: c.buyerName || "—",
-			product: c.reason || "退換貨申請",
-			qty: "",
-			amount: c.refundableAmount
-				? `NT$ ${Number(c.refundableAmount).toLocaleString()}`
-				: "—",
-			delivery: "售後",
-			statusLabel: afterSaleStatusLabel(c.status),
-			statusClass: "seller-status--cancelled",
-			href,
-			actionLabel: "處理售後",
-		};
-	}
-	const o = row.order;
-	const firstItem = o.items?.[0];
-	const itemCount = (o.items ?? []).reduce(
-		(sum, it) => sum + Number(it.quantity || 0),
-		0,
-	);
+function toDisplayRow(ut: UiText, order: SellerOrderListItem): DisplayRow {
 	return {
-		key: o.orderNo,
-		id: o.orderNo,
-		buyer: o.shipping?.receiverName || "—",
-		buyerPhone: o.shipping?.receiverPhone || undefined,
-		product: firstItem?.name || "—",
-		qty: String(itemCount),
-		amount: `NT$ ${Number(o.totalActualAmount || 0).toLocaleString()}`,
-		delivery: o.shipping?.method
-			? (SHIPPING_METHOD_LABEL[o.shipping.method as ShippingMethodValue] ??
-				o.shipping.method)
-			: "宅配",
-		statusLabel: STATUS_LABEL[o.status] || o.status,
-		statusClass: statusClass(o.status),
-		href: `${ordersHrefForOrder(o)}&focus=${encodeURIComponent(o.orderNo)}`,
+		key: order.orderNo,
+		id: order.orderNo,
+		buyer: order.recipient?.name || "—",
+		buyerPhone: order.recipient?.phone || undefined,
+		product: orderProductText(order),
+		qty: orderQuantityText(ut, order.lines),
+		amount: formatOrderMoney(order.payableAmount),
+		statusLabel: orderStatusText(ut, order.status),
+		statusClass: "seller-status--pending",
+		href: `${SELLER_ORDERS_PENDING_HREF}&focus=${encodeURIComponent(order.orderNo)}`,
 		actionLabel: "處理出貨",
 	};
 }
@@ -526,109 +454,6 @@ function formatToday(): string {
 	const pad = (n: number) => String(n).padStart(2, "0");
 	const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
 	return `${parts.year}-${pad(parts.month)}-${pad(parts.day)} 週${weekdays[parts.weekday]}`;
-}
-
-function afterSaleStatusLabel(status: string): string {
-	switch (status) {
-		case "0":
-			return "售後待處理";
-		case "30":
-			return "待確認退貨";
-		default:
-			return "售後處理中";
-	}
-}
-
-function statusClass(status: string): string {
-	switch (status) {
-		case "preparing":
-		case "paid":
-		case "pending_payment":
-			return "seller-status--pending";
-		case "shipping":
-		case "delivered":
-			return "seller-status--shipping";
-		case "completed":
-			return "seller-status--complete";
-		case "cancelled":
-		case "refunded":
-			return "seller-status--cancelled";
-		default:
-			return "seller-status--pending";
-	}
-}
-
-function ordersHrefForOrder(order: Order): string {
-	switch (order.status) {
-		case "shipping":
-		case "waiting_pickup":
-		case "shipping_abnormal":
-		case "delivered":
-			return SELLER_ORDERS_IN_TRANSIT_HREF;
-		case "completed":
-		case "cancelled":
-		case "refunded":
-		case "partially_refunded":
-		case "after_sale":
-			return SELLER_ORDERS_COMPLETED_HREF;
-		default:
-			return SELLER_ORDERS_PENDING_HREF;
-	}
-}
-
-function normalizeDeadlineMs(ts: number | null | undefined): number | null {
-	if (ts == null) return null;
-	const ms = ts < 1e12 ? ts * 1000 : ts;
-	return Number.isFinite(ms) ? ms : null;
-}
-
-function findNearestShipmentDeadline(
-	orders: ReadonlyArray<Order>,
-): number | null {
-	let nearest: number | null = null;
-	for (const order of orders) {
-		const deadline = normalizeDeadlineMs(order.autoCancelAt);
-		if (deadline == null) continue;
-		if (nearest == null || deadline < nearest) nearest = deadline;
-	}
-	return nearest;
-}
-
-function normalizeAfterSaleTimeMs(
-	raw: string | null | undefined,
-): number | null {
-	if (!raw) return null;
-	const numeric = Number(raw);
-	const ms = Number.isFinite(numeric)
-		? numeric < 1e12
-			? numeric * 1000
-			: numeric
-		: Date.parse(raw);
-	return Number.isFinite(ms) ? ms : null;
-}
-
-function findNearestAfterSaleProcessDeadline(
-	cases: ReadonlyArray<AfterSaleCase>,
-): number | null {
-	let nearest: number | null = null;
-	for (const item of cases) {
-		const deadline = normalizeAfterSaleTimeMs(item.processDeadline);
-		if (deadline == null) continue;
-		if (nearest == null || deadline < nearest) nearest = deadline;
-	}
-	return nearest;
-}
-
-function formatAfterSalesTodoDescription(
-	cases: ReadonlyArray<AfterSaleCase>,
-): string | undefined {
-	const nearestDeadline = findNearestAfterSaleProcessDeadline(cases);
-	const deadlineLabel = formatDeadline(nearestDeadline);
-	if (deadlineLabel) return `最近處理期限：${deadlineLabel}`;
-
-	const latestCreated = normalizeAfterSaleTimeMs(cases[0]?.createdAt);
-	const latestCreatedLabel = formatDeadline(latestCreated);
-	return latestCreatedLabel ? `最新售後申請：${latestCreatedLabel}` : undefined;
 }
 
 export function todosPhaseOf(
@@ -642,21 +467,12 @@ export function todosPhaseOf(
 interface TodoItem {
 	id: string;
 	title: string;
-	description?: string;
 	action: string;
 	href: string;
 	urgent: boolean;
 }
 
-interface BuildTodosOptions {
-	afterSalesDescription?: string;
-	pendingShipmentDescription?: string;
-}
-
-function buildTodos(
-	dash: SellerDashboard | null,
-	options: BuildTodosOptions = {},
-): TodoItem[] {
+function buildTodos(dash: SellerDashboard | null): TodoItem[] {
 	const counts = dash?.orderStatusCounts;
 	if (!counts) return [];
 	const out: TodoItem[] = [];
@@ -664,24 +480,9 @@ function buildTodos(
 		out.push({
 			id: "ship",
 			title: `${counts.pendingShipmentCount} 筆訂單待出貨`,
-			...(options.pendingShipmentDescription
-				? { description: options.pendingShipmentDescription }
-				: {}),
 			action: "處理",
 			href: SELLER_ORDERS_PENDING_HREF,
 			urgent: true,
-		});
-	}
-	if (counts.aftersalesCount > 0) {
-		out.push({
-			id: "after",
-			title: `${counts.aftersalesCount} 筆售後待處理`,
-			...(options.afterSalesDescription
-				? { description: options.afterSalesDescription }
-				: {}),
-			action: "處理",
-			href: SELLER_ORDERS_AFTERSALE_HREF,
-			urgent: false,
 		});
 	}
 	if (counts.inProgressCount > 0) {

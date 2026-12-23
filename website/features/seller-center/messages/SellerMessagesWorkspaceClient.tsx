@@ -1,5 +1,6 @@
 "use client";
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@hawkr/api/connect/errors";
 import {
 	CustomerSort,
@@ -21,8 +22,12 @@ import { peerName, previewText } from "@/lib/chat/map";
 import { formatTaipeiDate, formatTaipeiMonthDayTime } from "@/lib/date/taipei";
 import { useConversations } from "@/lib/hooks/useChat";
 import { useCrmStoreId } from "@/lib/hooks/useCrmStoreId";
+import {
+	useLatestSellerOrders,
+	useRefreshSellerOrders,
+} from "@/lib/hooks/useSellerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
-import { fetchOrders } from "@/lib/orders/repo";
+import { minorNumber } from "@/lib/money/minor-units";
 import {
 	type CustomerTag,
 	customerTypeClass,
@@ -36,13 +41,6 @@ import CustomerDetailDrawer from "../customers/CustomerDetailDrawer";
 
 type MessageStateFilter = "all" | "unread";
 type QuickRange = "all" | "today" | "yesterday" | "7d" | "30d" | "custom";
-
-interface PurchaseSummary {
-	total: number;
-	lastOrderAt: number;
-	lastOrderNo: string;
-	lastAmount: number;
-}
 
 interface MessageWorkbenchRow {
 	targetId: string;
@@ -172,17 +170,11 @@ export default function SellerMessagesWorkspaceClient() {
 	const ut = useUiText();
 	const [customers, setCustomers] = React.useState<SellerCustomer[]>([]);
 	const [tags, setTags] = React.useState<CustomerTag[]>([]);
-	const [purchaseByBuyer, setPurchaseByBuyer] = React.useState<
-		Record<string, PurchaseSummary>
-	>({});
 	const [customersLoading, setCustomersLoading] = React.useState(true);
 	const customersRequestRef = React.useRef<Promise<void> | null>(null);
 	const [customersError, setCustomersError] = React.useState<string | null>(
 		null,
 	);
-	const [purchaseSummariesLoading, setPurchaseSummariesLoading] =
-		React.useState(false);
-	const purchaseLoadGenerationRef = React.useRef(0);
 	const [refreshingAll, setRefreshingAll] = React.useState(false);
 	const refreshAllPromiseRef = React.useRef<Promise<void> | null>(null);
 	const [query, setQuery] = React.useState("");
@@ -258,64 +250,9 @@ export default function SellerMessagesWorkspaceClient() {
 		[conversations.items],
 	);
 
-	React.useEffect(() => {
-		let alive = true;
-		const ids = conversationIds.filter((id) => !purchaseByBuyer[id]);
-		if (ids.length === 0) {
-			setPurchaseSummariesLoading(false);
-			return;
-		}
-		const generation = purchaseLoadGenerationRef.current + 1;
-		purchaseLoadGenerationRef.current = generation;
-		setPurchaseSummariesLoading(true);
-		void Promise.all(
-			ids.map(async (id) => {
-				try {
-					const result = await fetchOrders({
-						view: "seller",
-						buyerId: id,
-						pageSize: 20,
-					});
-					const sorted = [...result.records].sort(
-						(a, b) => (b.createdAt || 0) - (a.createdAt || 0),
-					);
-					const latest = sorted[0];
-					return [
-						id,
-						{
-							total: result.total || sorted.length,
-							lastOrderAt: latest?.createdAt || 0,
-							lastOrderNo: latest?.orderNo || "",
-							lastAmount: Number(latest?.totalActualAmount ?? 0) || 0,
-						},
-					] as const;
-				} catch {
-					return [
-						id,
-						{ total: 0, lastOrderAt: 0, lastOrderNo: "", lastAmount: 0 },
-					] as const;
-				}
-			}),
-		)
-			.then((results) => {
-				if (!alive) return;
-				setPurchaseByBuyer((prev) => {
-					const next = { ...prev };
-					for (const [id, summary] of results) {
-						next[id] = summary;
-					}
-					return next;
-				});
-			})
-			.finally(() => {
-				if (alive && purchaseLoadGenerationRef.current === generation) {
-					setPurchaseSummariesLoading(false);
-				}
-			});
-		return () => {
-			alive = false;
-		};
-	}, [conversationIds, purchaseByBuyer]);
+	const { latest: latestOrders, loading: latestOrdersLoading } =
+		useLatestSellerOrders(conversationIds);
+	const refreshOrders = useRefreshSellerOrders();
 
 	const selectedTag = tagId ? tags.find((tag) => tag.id === tagId) : null;
 
@@ -323,9 +260,7 @@ export default function SellerMessagesWorkspaceClient() {
 		return conversations.items.map((conversation) => {
 			const targetId = String(conversation.targetUserId);
 			const customer = customerById.get(targetId);
-			const purchase = purchaseByBuyer[targetId];
-			const customerOrderCount = customer?.orderCount ?? 0;
-			const purchaseOrderCount = purchase?.total ?? 0;
+			const latest = latestOrders.get(targetId);
 			return {
 				targetId,
 				customer,
@@ -336,17 +271,19 @@ export default function SellerMessagesWorkspaceClient() {
 				avatar: customer?.avatar || conversation.targetAvatar,
 				customerType: customer?.customerType ?? CustomerType.NORMAL,
 				tags: customer?.tags.map((tag) => tag.name) ?? [],
-				orderCount: Math.max(customerOrderCount, purchaseOrderCount),
+				orderCount: customer?.orderCount ?? 0,
 				totalSpent: Number(customer?.totalSpent ?? 0),
-				lastOrderAt: purchase?.lastOrderAt ?? 0,
-				lastOrderNo: purchase?.lastOrderNo ?? "",
-				lastAmount: purchase?.lastAmount ?? 0,
+				lastOrderAt: latest?.placedAt
+					? timestampDate(latest.placedAt).getTime()
+					: 0,
+				lastOrderNo: latest?.orderNo ?? "",
+				lastAmount: latest ? minorNumber(latest.payableAmount) : 0,
 				lastMessage: previewText(ut, conversation.preview),
 				lastMessageAt: coerceTimeMs(conversation.lastMessageTimeMs),
 				unreadCount: conversation.unreadCount,
 			};
 		});
-	}, [conversations.items, customerById, purchaseByBuyer, ut]);
+	}, [conversations.items, customerById, latestOrders, ut]);
 
 	const dateRange = React.useMemo(
 		() => resolveRange(range, customStart, customEnd),
@@ -416,11 +353,10 @@ export default function SellerMessagesWorkspaceClient() {
 	const refreshAll = React.useCallback(() => {
 		if (refreshAllPromiseRef.current) return refreshAllPromiseRef.current;
 		setRefreshingAll(true);
-		if (conversationIds.length > 0) setPurchaseSummariesLoading(true);
-		setPurchaseByBuyer({});
 		const pending = Promise.allSettled([
 			conversations.refresh(),
 			loadCustomers(),
+			refreshOrders(),
 		])
 			.then(() => undefined)
 			.finally(() => {
@@ -431,13 +367,13 @@ export default function SellerMessagesWorkspaceClient() {
 			});
 		refreshAllPromiseRef.current = pending;
 		return pending;
-	}, [conversationIds.length, conversations.refresh, loadCustomers]);
+	}, [conversations.refresh, loadCustomers, refreshOrders]);
 
 	const workspaceBusy =
 		conversations.loading ||
 		customersLoading ||
 		refreshingAll ||
-		purchaseSummariesLoading;
+		latestOrdersLoading;
 
 	const closeCustomerDrawer = () => {
 		setActiveCustomer(null);

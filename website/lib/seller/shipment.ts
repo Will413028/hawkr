@@ -1,24 +1,3 @@
-import { normalizeShippingMethod, ShippingMethod } from "@/lib/codemeta/enums";
-
-const TCAT_CALLED_STATUS = "210";
-
-interface ShipmentLike {
-	method?: string;
-	shipmentStatus?: string;
-}
-
-function isTaqbinMethod(method: string | undefined): boolean {
-	return normalizeShippingMethod(method) === ShippingMethod.TAQBIN;
-}
-
-export function isTcatCalled(shipping: ShipmentLike | undefined): boolean {
-	if (!shipping) return false;
-	return (
-		isTaqbinMethod(shipping.method) &&
-		shipping.shipmentStatus === TCAT_CALLED_STATUS
-	);
-}
-
 export const TCAT_BRANCH_LOOKUP_URL =
 	"https://www.t-cat.com.tw/consign/info.aspx";
 

@@ -9,8 +9,8 @@ const afterSaleSource = readFileSync(
 	new URL("./AfterSalePanel.tsx", import.meta.url),
 	"utf8",
 );
-const orderDetailSource = readFileSync(
-	new URL("./OrderDetailClient.tsx", import.meta.url),
+const orderLinesSource = readFileSync(
+	new URL("../../orders/components/OrderLineList.tsx", import.meta.url),
 	"utf8",
 );
 const sellerCss = readFileSync(
@@ -30,20 +30,16 @@ describe("seller order mobile work list", () => {
 	it("commits a status-card switch as one URL/view-state update", () => {
 		const tabHandler = sourceRegion(
 			ordersSource,
-			"const setActiveTab = React.useCallback",
-			"React.useEffect(() => {",
+			"const setActiveTab = ",
+			"const [exporting",
 		);
 
-		expect(ordersSource).toContain("useQueryStates({");
-		expect(ordersSource).not.toContain("previousActiveTabRef");
 		expect(ordersSource).toContain(
 			"window.addEventListener(LOCATION_CHANGE_EVENT, syncFromLocation)",
 		);
-		expect(tabHandler).toContain("setOrderViewParams({");
-		expect(tabHandler).toContain("tab,");
-		expect(tabHandler).toContain("caseNo: null");
-		expect(tabHandler).toContain("setOrderView((current)");
-		expect(tabHandler).toContain("setVisibleLimit(ORDER_PAGE_SIZE)");
+		expect(tabHandler).toContain("setActiveTabState(tab)");
+		expect(tabHandler).toContain("setTabParam(tab)");
+		expect(tabHandler).toContain("closedOrderDrawerState(");
 	});
 
 	it("keeps the desktop table and exposes a dedicated mobile list seam", () => {
@@ -58,7 +54,7 @@ describe("seller order mobile work list", () => {
 		const mobileCard = sourceRegion(
 			ordersSource,
 			"function MobileOrderCard",
-			"function MobileBuyerName",
+			"function OrderRow(",
 		);
 		expect(mobileCard).toContain("seller-orders__mobile-card-main");
 		expect(mobileCard).toContain("seller-orders__mobile-card-detail");
@@ -78,7 +74,7 @@ describe("seller order mobile work list", () => {
 		const mobileCard = sourceRegion(
 			ordersSource,
 			"function MobileOrderCard",
-			"function MobileBuyerName",
+			"function OrderRow(",
 		);
 		expect(mobileCard).toContain('className="visually-hidden"');
 		expect(mobileCard).not.toMatch(
@@ -91,7 +87,7 @@ describe("seller order mobile work list", () => {
 		const mobileCard = sourceRegion(
 			ordersSource,
 			"function MobileOrderCard",
-			"function MobileBuyerName",
+			"function OrderRow(",
 		);
 		expect(ordersSource).toContain("expandedMobileOrderNo");
 		expect(ordersSource).toContain(
@@ -110,37 +106,22 @@ describe("seller order mobile work list", () => {
 	});
 
 	it("uses named media presets without invoking the width-based Next image loader", () => {
-		const mobileCard = sourceRegion(
+		const thumb = sourceRegion(
 			ordersSource,
+			"function Thumb(",
 			"function MobileOrderCard",
-			"function MobileBuyerName",
-		);
-		const desktopRow = sourceRegion(
-			ordersSource,
-			"function OrderRow",
-			"function BuyerCell",
-		);
-		const buyerCell = sourceRegion(
-			ordersSource,
-			"function BuyerCell",
-			"function IconSearch",
 		);
 
 		expect(ordersSource).toContain(
 			'import AppImage from "@/components/shared/AppImage"',
 		);
 		expect(ordersSource).not.toContain('import Image from "next/image"');
-		expect(mobileCard).toContain("<AppImage");
-		expect(mobileCard).toContain('preset="thumb"');
-		expect(desktopRow).toContain('preset="thumb"');
-		expect(buyerCell).toContain('preset="avatar"');
-		expect(orderDetailSource).toContain(
+		expect(thumb).toContain("<AppImage");
+		expect(thumb).toContain('preset="thumb"');
+		expect(orderLinesSource).toContain(
 			'import AppImage from "@/components/shared/AppImage"',
 		);
-		expect(orderDetailSource).not.toContain('import Image from "next/image"');
-		expect(
-			[...orderDetailSource.matchAll(/preset="thumb"/g)].length,
-		).toBeGreaterThanOrEqual(1);
+		expect(orderLinesSource).not.toContain('import Image from "next/image"');
 	});
 
 	it("gives after-sale cases the same phone list-to-drawer path", () => {

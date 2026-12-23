@@ -10,14 +10,18 @@ import { useDrawerMutated } from "@/components/shared/Drawer";
 import Link from "@/components/shared/Link";
 import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion";
 import Button from "@/components/ui/Button";
-import { formatTaipeiDateTime } from "@/lib/date/taipei";
+import {
+	formatOrderMoney,
+	formatOrderTime,
+	orderStatusText,
+} from "@/features/orders/components/orderPresentation";
 import { useCrmStoreId } from "@/lib/hooks/useCrmStoreId";
 import {
 	useCustomerDetail,
 	useInvalidateCustomerDetail,
 } from "@/lib/hooks/useCustomerDetail";
+import { useSellerOrderList } from "@/lib/hooks/useSellerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
-import { STATUS_LABEL } from "@/lib/orders/types";
 import {
 	customerTypeClass,
 	customerTypeText,
@@ -100,10 +104,6 @@ function CustomerClassControl({
 	);
 }
 
-function formatOrderTime(ts?: number): string {
-	return formatTaipeiDateTime(ts) || "—";
-}
-
 interface Props {
 	buyerId: string | number;
 
@@ -111,13 +111,16 @@ interface Props {
 }
 
 export default function CustomerDetailPanel({ buyerId, summary }: Props) {
-	const { data, loading, error } = useCustomerDetail(buyerId);
+	const { data, error } = useCustomerDetail(buyerId);
 	const invalidateDetail = useInvalidateCustomerDetail();
 	const openChat = useChatDrawerStore((state) => state.openChat);
 	const { notify } = useDrawerMutated();
 	const detail = data?.detail ?? null;
-	const orders = data?.orders ?? [];
-	const orderTotal = data?.orderTotal ?? 0;
+	const purchases = useSellerOrderList({ buyerId: String(buyerId) });
+	const orders = purchases.orders;
+	const t = useTranslations("sellerOrders");
+	const ut = useUiText();
+	const defaults = useDefaultErrorText();
 
 	const handleMutate = React.useCallback(() => {
 		void invalidateDetail(buyerId);
@@ -127,7 +130,7 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 	const name = detail?.name || summary?.name || "客戶";
 	const avatar = detail?.avatar ?? summary?.avatar;
 	const totalSpent = Number(detail?.totalSpent ?? summary?.totalSpent ?? 0);
-	const orderCount = detail?.orderCount ?? summary?.orderCount ?? orderTotal;
+	const orderCount = detail?.orderCount ?? summary?.orderCount;
 	const classType =
 		detail?.customerType ?? summary?.customerType ?? CustomerType.NORMAL;
 
@@ -193,7 +196,7 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 					<span className="seller-inventory__stat-icon is-primary">
 						<AppIcon name="box" />
 					</span>
-					<strong>{orderCount.toLocaleString()}</strong>
+					<strong>{orderCount?.toLocaleString() ?? "—"}</strong>
 					<small>累計訂單</small>
 				</div>
 				<div className="seller-inventory__stat">
@@ -208,7 +211,6 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 			<div className="seller-card seller-customers__card">
 				<div className="seller-customer-detail__section-head">
 					<h2>購買紀錄</h2>
-					<span>{orderTotal.toLocaleString()} 筆</span>
 				</div>
 				<ScrollableTableRegion label="購買紀錄表格">
 					<table className="seller-customers__table seller-customers__table--mini">
@@ -221,16 +223,16 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 							</tr>
 						</thead>
 						<tbody>
-							{loading ? (
+							{purchases.loading ? (
 								<tr>
 									<td colSpan={4} className="seller-orders__empty">
 										載入中…
 									</td>
 								</tr>
-							) : error && data === null ? (
+							) : purchases.error && orders.length === 0 ? (
 								<tr>
 									<td colSpan={4} className="seller-orders__empty">
-										{error}
+										{errorText(purchases.error, defaults)}
 									</td>
 								</tr>
 							) : orders.length === 0 ? (
@@ -251,13 +253,13 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 											</Link>
 										</td>
 										<td className="is-center seller-orders__shipping">
-											{formatOrderTime(o.createdAt)}
+											{formatOrderTime(o.placedAt) || "—"}
 										</td>
 										<td className="is-center">
-											{STATUS_LABEL[o.status] || o.status}
+											{orderStatusText(ut, o.status)}
 										</td>
 										<td className="is-right seller-orders__amount">
-											NT$ {Number(o.totalActualAmount || 0).toLocaleString()}
+											{formatOrderMoney(o.payableAmount)}
 										</td>
 									</tr>
 								))
@@ -265,6 +267,30 @@ export default function CustomerDetailPanel({ buyerId, summary }: Props) {
 						</tbody>
 					</table>
 				</ScrollableTableRegion>
+				{purchases.error ? (
+					<Button
+						size="sm"
+						variant="bordered"
+						color="default"
+						onClick={() => void purchases.retry()}
+					>
+						{t("retry")}
+					</Button>
+				) : null}
+				{purchases.hasMore ? (
+					<div className="seller-orders__more">
+						<Button
+							size="sm"
+							variant="bordered"
+							color="default"
+							isLoading={purchases.loadingMore}
+							loadingLabel={t("loadingMore")}
+							onClick={() => void purchases.loadMore()}
+						>
+							{t("loadMore")}
+						</Button>
+					</div>
+				) : null}
 			</div>
 		</div>
 	);

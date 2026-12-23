@@ -6,7 +6,6 @@ import type { DelegatedMutationMeta } from "@/lib/api/delegated";
 import { authedTransport } from "@/lib/connect/transport";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { type MediaUploadRepo, mediaUploadRepo } from "@/lib/media/upload";
-import { type OrderRepo, orderRepo } from "@/lib/orders/repo";
 import { createProductRepo, type ProductRepo } from "@/lib/products/repo";
 import { queryKeys } from "@/lib/query/keys";
 import {
@@ -49,6 +48,8 @@ export const OWNER_ONLY_CAPABILITIES = [
 	"store.contact",
 	"store.close",
 	"account.profile",
+	"orders.fulfill",
+	"orders.earnings",
 ] as const;
 
 export type OwnerOnlyCapability = (typeof OWNER_ONLY_CAPABILITIES)[number];
@@ -64,7 +65,6 @@ export function isOwnerOnlyCapability(
 export interface SellerDataRepos {
 	storefront: SellerStorefrontRepo;
 	posts: SellerPostRepo;
-	orders: OrderRepo;
 	media: MediaUploadRepo;
 }
 
@@ -107,7 +107,6 @@ export interface SellerDataScope {
 export const sellerDataRepos: SellerDataRepos = {
 	storefront: sellerStorefrontRepo,
 	posts: sellerPostRepo,
-	orders: orderRepo,
 	media: mediaUploadRepo,
 };
 

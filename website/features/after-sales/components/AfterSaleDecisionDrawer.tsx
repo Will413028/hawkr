@@ -11,7 +11,6 @@ import { AfterSaleArbitrationCard } from "@/features/after-sales/components/Afte
 import { AfterSaleConfirmReceiptDialog } from "@/features/after-sales/components/AfterSaleConfirmReceiptDialog";
 import { AfterSaleEvidenceGrid } from "@/features/after-sales/components/AfterSaleEvidenceGrid";
 import { AfterSaleStatusBadge } from "@/features/after-sales/components/AfterSaleStatusBadge";
-import OrderStatusTimeline from "@/features/orders/components/OrderStatusTimeline";
 import { returnFailureGuidance } from "@/lib/after-sales/return-failure-guidance";
 import { resolveAfterSale } from "@/lib/after-sales/seller-repo";
 import {
@@ -44,7 +43,6 @@ import {
 } from "@/lib/hooks/useSellerAfterSaleDetail";
 import { resolveCdnUrl } from "@/lib/media/cdn";
 import { fetchOrder } from "@/lib/orders/repo";
-import type { Order } from "@/lib/orders/types";
 
 type DecisionType = "1" | "2" | "3" | "4" | "5";
 
@@ -201,7 +199,6 @@ export function AfterSaleDecisionDrawer({
 		AfterSaleRejectReason.INSUFFICIENT_EVIDENCE,
 	);
 	const [rejectMessage, setRejectMessage] = React.useState("");
-	const [timelineOrder, setTimelineOrder] = React.useState<Order | null>(null);
 
 	const refundable = Number(
 		detail?.refundableAmount || summary?.refundableAmount || 0,
@@ -221,20 +218,14 @@ export function AfterSaleDecisionDrawer({
 		setCouponMessage("");
 		setRejectMessage("");
 		setOriginalReturnMethod(null);
-		setTimelineOrder(null);
 		if (orderNo) {
 			void fetchOrder(orderNo, { view: "seller" })
 				.then((order) => {
 					if (cancelled) return;
 					const m = order.shipping?.method;
 					setOriginalReturnMethod(m || null);
-					setTimelineOrder(order);
 				})
-				.catch(() => {
-					if (!cancelled) {
-						setTimelineOrder(null);
-					}
-				});
+				.catch(() => {});
 		}
 		return () => {
 			cancelled = true;
@@ -259,25 +250,6 @@ export function AfterSaleDecisionDrawer({
 	const drawerTitle = canResolve || canConfirmReceipt ? "售後處理" : "售後詳情";
 	const returnRefundBlocked =
 		selected === AfterSaleResolutionType.RETURN_REFUND && !originalReturnMethod;
-	const timelineEvents = React.useMemo(() => {
-		const events: Partial<Record<string, number>> = {};
-		if (!timelineOrder) return events;
-		const paidStamp =
-			timelineOrder.paidAt ?? timelineOrder.payment?.paidAt ?? null;
-		if (timelineOrder.createdAt)
-			events.pending_payment = timelineOrder.createdAt;
-		if (paidStamp) events.paid = paidStamp;
-		if (timelineOrder.shipping?.deliveredAt) {
-			events.completed = timelineOrder.shipping.deliveredAt;
-		}
-		return events;
-	}, [timelineOrder]);
-	const timelineStatus =
-		timelineOrder?.status ??
-		(status === AFTER_SALE_STATUS.CLOSED ? "completed" : "delivered");
-	const timelineShippingMethod =
-		timelineOrder?.shipping?.method ?? originalReturnMethod;
-
 	const submit = async () => {
 		if (!selected) return;
 		setError(null);
@@ -380,14 +352,6 @@ export function AfterSaleDecisionDrawer({
 								{detail?.storePickupDeadlineAt ?? summary.storePickupDeadlineAt}
 							</p>
 						) : null}
-						<OrderStatusTimeline
-							status={timelineStatus}
-							events={timelineEvents}
-							aftersale={detail ?? summary}
-							shippingMethod={timelineShippingMethod}
-							variant="compact"
-						/>
-
 						{arbitration ? (
 							<section>
 								<h3 className="text-sm font-semibold text-foreground mb-2">

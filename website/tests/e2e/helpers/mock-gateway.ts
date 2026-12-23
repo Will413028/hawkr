@@ -1180,6 +1180,8 @@ async function mockOrderingDefaults(page: Page): Promise<void> {
 	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
 		["ListOrders", { orders: [], nextPageToken: "" }],
 		["GetOrderStatusCounts", {}],
+		["ListSellerOrders", { orders: [], nextPageToken: "" }],
+		["GetSellerOrderStatusCounts", {}],
 	];
 	for (const [method, body] of empty) {
 		await page.route(orderingMethod(method), (route) => {

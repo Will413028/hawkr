@@ -17,24 +17,45 @@ export default function OrderShippingInfo({
 	recipient,
 	shippingOptionName,
 	shipments,
+	copyableContact = false,
 }: {
 	recipient?: OrderRecipient;
 	shippingOptionName: string;
 	shipments: readonly OrderShipment[];
+	copyableContact?: boolean;
 }) {
 	const t = useTranslations("orders.shipping");
 	const ut = useUiText();
 	const [copied, setCopied] = React.useState<string | null>(null);
 	const address = addressText(recipient?.address);
 
-	const copy = async (trackingNo: string) => {
+	const copy = async (value: string) => {
 		try {
-			await navigator.clipboard.writeText(trackingNo);
-			setCopied(trackingNo);
+			await navigator.clipboard.writeText(value);
+			setCopied(value);
 		} catch {
 			setCopied(null);
 		}
 	};
+	const copyButton = (value: string) => (
+		<Button
+			size="sm"
+			variant="bordered"
+			color="default"
+			onClick={() => void copy(value)}
+		>
+			{copied === value ? t("copied") : t("copy")}
+		</Button>
+	);
+	const contactValue = (value: string) =>
+		copyableContact && value ? (
+			<dd className={`${VALUE} flex flex-wrap items-center gap-2`}>
+				<span>{value}</span>
+				{copyButton(value)}
+			</dd>
+		) : (
+			<dd className={VALUE}>{value}</dd>
+		);
 
 	return (
 		<section className="bg-content1 border border-divider rounded-hkui-lg p-5">
@@ -45,11 +66,11 @@ export default function OrderShippingInfo({
 						<dt className={TERM}>{t("recipient")}</dt>
 						<dd className={VALUE}>{recipient.name}</dd>
 						<dt className={TERM}>{t("phone")}</dt>
-						<dd className={VALUE}>{recipient.phone}</dd>
+						{contactValue(recipient.phone)}
 						{address ? (
 							<>
 								<dt className={TERM}>{t("address")}</dt>
-								<dd className={VALUE}>{address}</dd>
+								{contactValue(address)}
 							</>
 						) : null}
 					</>
@@ -68,14 +89,7 @@ export default function OrderShippingInfo({
 				>
 					<span>{carrierText(ut, shipment)}</span>
 					<span className="break-all font-semibold">{shipment.trackingNo}</span>
-					<Button
-						size="sm"
-						variant="bordered"
-						color="default"
-						onClick={() => void copy(shipment.trackingNo)}
-					>
-						{copied === shipment.trackingNo ? t("copied") : t("copy")}
-					</Button>
+					{copyButton(shipment.trackingNo)}
 					{shipment.shippedAt ? (
 						<time className="basis-full text-xs text-hk-muted">
 							{formatOrderTime(shipment.shippedAt)}

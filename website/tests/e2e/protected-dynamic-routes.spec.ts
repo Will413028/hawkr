@@ -172,6 +172,59 @@ function buyerOrderSetup(status: string, reviewState: string) {
 	};
 }
 
+async function sellerOrderSetup(page: Page): Promise<void> {
+	const money = (units: string) => ({ currencyCode: "TWD", units });
+	await page.route(orderingMethod("GetSellerOrder"), (route) =>
+		fulfillConnect(route, {
+			order: {
+				orderNo: ORDER_NO,
+				status: "ORDER_STATUS_PAID",
+				source: "ORDER_SOURCE_CATALOG",
+				buyer: { buyerId: BUYER_ID, displayName: "路由測試買家" },
+				lines: [
+					{
+						id: "701",
+						productId: PRODUCT_ID,
+						skuId: "1",
+						productTitle: "路由測試青菜",
+						quantity: 1,
+						unitPrice: money("120"),
+						lineTotal: money("120"),
+					},
+				],
+				amounts: {
+					itemsSubtotal: money("120"),
+					shippingFee: money("0"),
+					discountAmount: money("0"),
+					payableAmount: money("120"),
+				},
+				recipient: {
+					name: "路由測試收件人",
+					phone: "0912345678",
+					address: {
+						regionCode: "TW",
+						administrativeArea: "63000",
+						locality: "63000050",
+						addressLines: ["測試路1號"],
+					},
+				},
+				timeline: {
+					placedAt: "2026-01-01T00:00:00Z",
+					paidAt: "2026-01-01T00:00:00Z",
+					handlingDueAt: "2026-01-04T00:00:00Z",
+				},
+			},
+		}),
+	);
+	await page.route(
+		/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerAppService\/GetMyOrderEarnings(?:\?|$)/,
+		(route) =>
+			fulfillConnect(route, {
+				netAmount: money("0"),
+			}),
+	);
+}
+
 const AFTER_SALE_FIXTURE = {
 	caseNo: CASE_NO,
 	orderNo: ORDER_NO,
@@ -473,12 +526,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/customers/${BUYER_ID}`,
 		pathname: `/seller-center/customers/${BUYER_ID}`,
-		mocks: [
-			{
-				path: "/app/orders",
-				data: { records: [], total: 0, page: 1, pageSize: 100 },
-			},
-		],
+		mocks: [],
 		async setup(page) {
 			await page.route(crmMethod("GetCustomer"), (route) =>
 				fulfillConnect(route, {
@@ -496,13 +544,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				fulfillConnect(route, { tags: [] }),
 			);
 		},
-		requiredRequests: [
-			{
-				method: "GET",
-				path: "/app/orders",
-				query: { view: "seller", buyer_id: BUYER_ID },
-			},
-		],
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "客戶詳情");
 			await assertText(page, "路由測試買家");
@@ -596,24 +638,12 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/orders/${ORDER_NO}`,
 		pathname: `/seller-center/orders/${ORDER_NO}`,
-		mocks: [
-			{ path: `/app/orders/${ORDER_NO}`, data: ORDER_FIXTURE },
-			{
-				path: "/app/seller/after_sales",
-				data: { records: [], total: 0 },
-			},
-		],
-		requiredRequests: [
-			{
-				method: "GET",
-				path: `/app/orders/${ORDER_NO}`,
-				query: { view: "seller" },
-			},
-			{ method: "GET", path: "/app/seller/after_sales" },
-		],
+		mocks: [],
+		setup: sellerOrderSetup,
+		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, `訂單 #${ORDER_NO}`);
-			await assertHeading(page, "商品（1 件）");
+			await assertHeading(page, "商品（1）");
 			await assertText(page, "路由測試青菜");
 			await assertText(page, "路由測試收件人");
 		},
