@@ -200,6 +200,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		Cart:      crt,
 		Coupon:    coup,
 		Payments:  stubPayments{},
+		Media:     med,
 		Workspace: workspace,
 		NewID:     uuid.NewV7,
 		Now:       clock,
