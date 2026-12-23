@@ -402,7 +402,7 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 	b := get(9, buyer)
 	check("買家", b, join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {chatC, push}}, both(cmtC), both(likeC), both(fspC), both(rstC), both(coupC), both(ann)),
 		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {ann, inbox}: true})
-	check("店家", get(9, store), join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {payC, inbox}, {payC, push}, {payC, email}, {chatC, push}},
+	check("店家", get(9, store), join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {payC, inbox}, {payC, push}, {payC, email}, {chatC, push}, {procC, email}},
 		both(revC), both(cmtC), both(likeC), both(folC), both(procC), both(ann)),
 		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {payC, inbox}: true, {payC, email}: true, {ann, inbox}: true})
 

@@ -77,8 +77,6 @@ func normalizeQuote(in model.QuoteInput) (model.QuoteInput, error) {
 	switch {
 	case !validResponseType(out.ResponseType):
 		return model.QuoteInput{}, invalid("ResponseType", "ResponseType 必須是有效的回價方式")
-	case out.Currency == "":
-		return model.QuoteInput{}, invalid("Currency", "Currency 不能是空的")
 	case !money.Accepted(out.Currency):
 		return model.QuoteInput{}, invalid("Currency", "Currency 的幣別不在平台支援的範圍內")
 	case out.OfferedQuantity < 1 || out.OfferedQuantity > model.MaxQuantity:

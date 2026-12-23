@@ -146,7 +146,7 @@ function errorInfo(reason: string) {
 }
 
 test.describe("seller quotes", { tag: ["@ui"] }, () => {
-	test("list to detail to a sent quote", async ({ page }) => {
+	test("list to detail to a sent quote", async ({ page, isMobile }) => {
 		const scene: Scene = {};
 		await setup(page, scene);
 		const sent = await capture(page, "SubmitSellerResponse", (route) => {
@@ -155,6 +155,9 @@ test.describe("seller quotes", { tag: ["@ui"] }, () => {
 		});
 
 		await page.goto("/seller-center/rfqs");
+		if (isMobile) {
+			await page.getByRole("button", { name: payload.item }).click();
+		}
 		await page.getByRole("link", { name: "查看" }).first().click();
 		await fill(page);
 		await expect(page.getByTestId("quote-total")).toHaveText("NT$ 9,200");

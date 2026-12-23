@@ -40,10 +40,10 @@
       "id": "proc-quote-currency-optional-on-submit",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/sellerside/input.go",
-      "old": "\tcase out.Currency == \"\":\n\t\treturn model.QuoteInput{}, invalid(\"Currency\", \"Currency 不能是空的\")\n",
+      "old": "\tcase !money.Accepted(out.Currency):\n\t\treturn model.QuoteInput{}, invalid(\"Currency\", \"Currency 的幣別不在平台支援的範圍內\")\n",
       "new": "",
       "test": "internal/modules/procurement/internal/sellerside ^TestNormalizeCurrency$",
-      "why": "送出報價時空幣別被當成有效值"
+      "why": "送出報價時空幣別或平台不支援的幣別被當成有效值"
     },
     {
       "id": "proc-quote-range-currency-mismatch-accepted",
