@@ -192,7 +192,7 @@ test("root metadata for en: og:locale en_US, og:url is the /en home, the glossar
 	assert.equal(md.applicationName, "Hawkr");
 	assert.deepEqual(md.title, {
 		template: "%s | Hawkr",
-		default: "Hawkr — A marketplace for local artisans",
+		default: "Hawkr — The online marketplace for independent shops",
 	});
 	reset();
 });
@@ -203,12 +203,12 @@ test("root metadata for zh-TW keeps Hawkr and its own template and default title
 	const md = buildRootMetadata("zh-TW");
 	assert.deepEqual(md.title, {
 		template: "%s | Hawkr",
-		default: "Hawkr — 在地職人的市集",
+		default: "Hawkr — 獨立店家的線上市集",
 	});
 	assert.equal(siteNameFor("zh-TW"), "Hawkr");
 	assert.equal(
 		defaultTitleFor("en"),
-		"Hawkr — A marketplace for local artisans",
+		"Hawkr — The online marketplace for independent shops",
 	);
 	reset();
 });

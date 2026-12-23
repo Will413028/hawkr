@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getEnv } from "@/lib/config/env";
+import { messagesFor } from "@/lib/intl/config";
 import { type AppLocale, defaultLocale, isAppLocale } from "@/lib/intl/locales";
 import { buildImageUrl } from "@/lib/media/cdn";
 import { joinTitleSegments } from "./summary-rules";
@@ -11,22 +12,18 @@ interface SiteIdentity {
 	description: string;
 }
 
-const ZH_TW_IDENTITY: SiteIdentity = {
-	name: "Hawkr",
-	defaultTitle: "Hawkr — 在地職人的市集",
-	description:
-		"在地小農與職人的生鮮市集，當季蔬果、海鮮、肉品產地直送。帶你看見產地的日常，遇見每一天的新鮮。",
-};
-
-const EN_IDENTITY: SiteIdentity = {
-	name: "Hawkr",
-	defaultTitle: "Hawkr — A marketplace for local artisans",
-	description: ZH_TW_IDENTITY.description,
-};
+function identityFor(locale: AppLocale): SiteIdentity {
+	const brand = messagesFor(locale).content.brand;
+	return {
+		name: "Hawkr",
+		defaultTitle: brand.title,
+		description: brand.description,
+	};
+}
 
 const SITE_IDENTITY: Record<AppLocale, SiteIdentity> = {
-	"zh-TW": ZH_TW_IDENTITY,
-	en: EN_IDENTITY,
+	"zh-TW": identityFor("zh-TW"),
+	en: identityFor("en"),
 };
 
 function siteIdentity(locale: AppLocale): SiteIdentity {
@@ -41,7 +38,7 @@ export function defaultTitleFor(locale: AppLocale): string {
 	return siteIdentity(locale).defaultTitle;
 }
 
-export const SITE_NAME = ZH_TW_IDENTITY.name;
+export const SITE_NAME = SITE_IDENTITY[defaultLocale].name;
 
 const OG_LOCALE: Record<AppLocale, string> = { "zh-TW": "zh_TW", en: "en_US" };
 

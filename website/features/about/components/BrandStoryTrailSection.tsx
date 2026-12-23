@@ -18,10 +18,10 @@ export default function BrandStoryTrailSection({
 			<header className="trail-head">
 				<div className="eyebrow">
 					<span className="eb-dot" />
-					安心購買 · WHY HAWKR
+					{t("eyebrow")}
 				</div>
 				<h2>
-					為什麼在<em>Hawkr</em>買？
+					{t("headingLead")} <em>Hawkr</em> {t("headingTail")}
 				</h2>
 			</header>
 			<div className="story-trail-inner">
@@ -46,12 +46,9 @@ export default function BrandStoryTrailSection({
 					</div>
 					<div className="trail-copy">
 						<h3>
-							商家<em>認證</em>
+							{t("verifiedLead")} <em>{t("verifiedAccent")}</em>
 						</h3>
-						<p>
-							合作商家需完成基本資料與身份確認，讓你知道正在向誰購買 ——
-							每一筆訂單都能追溯到田裡的那個人。
-						</p>
+						<p>{t("verifiedBody")}</p>
 					</div>
 				</article>
 
@@ -67,7 +64,7 @@ export default function BrandStoryTrailSection({
 					</div>
 					<div className="trail-copy">
 						<h3>
-							交易有<em>保障</em>
+							{t("protectedLead")} <em>{t("protectedAccent")}</em>
 						</h3>
 						<p>{t("protection")}</p>
 					</div>
@@ -85,12 +82,9 @@ export default function BrandStoryTrailSection({
 					</div>
 					<div className="trail-copy">
 						<h3>
-							找到<em>在地特色</em>
+							{t("findLead")} <em>{t("findAccent")}</em>
 						</h3>
-						<p>
-							從產地、節氣到職人 ——
-							商品頁清楚標示產地、商家、配送方式與保存資訊，讓你買的不只是食材，還是一段故事。
-						</p>
+						<p>{t("findBody")}</p>
 					</div>
 				</article>
 			</div>

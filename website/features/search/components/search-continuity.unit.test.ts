@@ -12,6 +12,7 @@ import {
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductSort } from "@/lib/catalog/public";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import SearchForm from "./SearchForm";
 import SearchResultsClient from "./SearchResultsClient";
 
@@ -338,6 +339,7 @@ describe("search draft continuity", () => {
 	it("preserves text typed after submission when that URL finally commits", () => {
 		const view = render(
 			React.createElement(SearchForm, { query: "", sort: "推薦" }),
+			{ wrapper: IntlTestWrapper },
 		);
 		const input = screen.getByRole("textbox", {
 			name: "搜尋商品",
@@ -361,6 +363,7 @@ describe("search draft continuity", () => {
 	it("normalizes the input after an unchanged submitted draft commits", () => {
 		const view = render(
 			React.createElement(SearchForm, { query: "", sort: "推薦" }),
+			{ wrapper: IntlTestWrapper },
 		);
 		const input = screen.getByRole("textbox", {
 			name: "搜尋商品",
@@ -376,6 +379,7 @@ describe("search draft continuity", () => {
 	it("preserves the latest draft through more than one delayed submitted query", () => {
 		const view = render(
 			React.createElement(SearchForm, { query: "", sort: "推薦" }),
+			{ wrapper: IntlTestWrapper },
 		);
 		const input = screen.getByRole("textbox", {
 			name: "搜尋商品",

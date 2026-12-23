@@ -11,6 +11,8 @@ import {
 	ImageAiAppService,
 	AiStyleCategory as ProtoAiStyleCategory,
 } from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
+import { messagesFor } from "@/lib/intl/config";
+import type { AppLocale } from "@/lib/intl/locales";
 import { imageAiAppClient } from "../connect/imageai";
 import { imageUri } from "../media/image";
 import { fitImageToLimit } from "./ai-image-downsize";
@@ -83,50 +85,20 @@ export function toEnhanceError(
 	return new AiEnhanceError(message, reason, retryable, { cause: err });
 }
 
-const AI_IMAGE_STYLES_PRODUCT: AiImageStyle[] = [
-	{
-		id: "natural",
-		label: "新鮮自然",
-		prompt:
-			"為上傳的農產品照片進行自然清新修圖。提升蔬果的飽和度、明亮度及鮮度呈現，使綠色更翠綠、紅色更亮而不失真。光線自然柔和、整體呈現清爽健康的農作物形象。背景保持乾淨並略微柔化。Enhance the uploaded produce photo with a fresh and natural look. Boost color saturation and brightness while keeping the image realistic. Make greens more vibrant and reds naturally bright. Apply soft natural lighting and keep the background clean and slightly blurred.",
-	},
-	{
-		id: "warm",
-		label: "陽光暖色",
-		prompt:
-			"將上傳的農產品照片修成陽光暖色調。增加金黃色與橙色色溫，使畫面呈現午後陽光般的溫暖氛圍。降低對比、柔化陰影，讓農產品看起來更柔和、溫潤且具農場自然感。Edit the uploaded produce photo with a warm sunlight tone. Add golden and orange hues to create a late-afternoon farm atmosphere. Use soft shadows, lower contrast, and warm lighting for a gentle, sunlit look.",
-	},
-	{
-		id: "crisp",
-		label: "清脆鮮豔",
-		prompt:
-			"將上傳的農產品照片修成清晰鮮豔的高對比風格。強化蔬果表面細節、增加亮度與鮮明色彩，使紅色、綠色與黃色更突出。整體呈現乾淨、清晰、電商感強烈的風格。Apply a crisp and vibrant style to the uploaded produce photo. Increase contrast, enhance surface details, and boost vivid colors. Make reds, greens, and yellows pop while keeping the image clean and sharp—ideal for e-commerce.",
-	},
-	{
-		id: "giftbox",
-		label: "高級禮盒",
-		prompt:
-			"將上傳的農產品照片修成高級禮盒風格。使用柔和光線、細緻反光、略帶暖調，提升高級感。增加立體度與質感，使農產品呈現精品禮盒般的精緻視覺效果。Transform the uploaded produce photo into a premium giftbox style. Use soft lighting, refined highlights, and mild warm tones. Enhance depth, smoothness, and elegance to make the produce look like a luxury gift set.",
-	},
-	{
-		id: "documentary",
-		label: "自然寫真",
-		prompt:
-			"將上傳的農產品照片修成寫實農場感。微降低飽和度、增加顆粒與細節，保留些許自然瑕疵，使畫面呈現樸實、真實、有鄉村農場氛圍。Edit the uploaded produce photo with a documentary farm look. Slightly lower saturation, add texture and realism, and keep some natural imperfections. The result should feel authentic, rural, and grounded.",
-	},
-	{
-		id: "kitchen",
-		label: "料理素材",
-		prompt:
-			"將上傳的農產品照片修成料理備料風格。加強切面細節、提升質地呈現，色溫略暖。光線柔和不刺眼，使農作物看起來像在料理檯上剛被處理，適合食譜與料理內容。Apply a kitchen prep style to the uploaded produce photo. Highlight cut-surface details and textures with a slightly warm tone. Use soft, natural lighting to create a fresh cooking-table look suitable for recipes and food content.",
-	},
-	{
-		id: "clean",
-		label: "白底極淨",
-		prompt:
-			"將上傳的農產品照片修成純白極淨電商風。背景轉換為 #FFFFFF 純白，提升產品亮度與對比，使蔬果輪廓清晰、色彩乾淨飽滿，呈現專業商品主圖效果。Edit the uploaded produce photo in a pure white e-commerce style. Convert the background to #FFFFFF white, enhance brightness and contrast, and make the produce edges clean and colors vivid. The result should look like a professional product main image.",
-	},
-];
+const PRODUCT_STYLE_IDS = [
+	"natural",
+	"warm",
+	"crisp",
+	"giftbox",
+	"documentary",
+	"kitchen",
+	"clean",
+] as const;
+
+function productStyles(locale: AppLocale): AiImageStyle[] {
+	const copy = messagesFor(locale).content.aiImageStyles;
+	return PRODUCT_STYLE_IDS.map((id) => ({ id, ...copy[id] }));
+}
 
 const AI_IMAGE_STYLES_POST: AiImageStyle[] = [
 	{
@@ -170,13 +142,14 @@ function withThumbnails(styles: AiImageStyle[]): AiImageStyle[] {
 	}));
 }
 
-export const AI_IMAGE_STYLES_BY_CATEGORY: Record<
-	AiStyleCategory,
-	AiImageStyle[]
-> = {
-	product: withThumbnails(AI_IMAGE_STYLES_PRODUCT),
-	post: withThumbnails(AI_IMAGE_STYLES_POST),
-};
+export function fallbackAiStyles(
+	category: AiStyleCategory,
+	locale: AppLocale,
+): AiImageStyle[] {
+	return withThumbnails(
+		category === "product" ? productStyles(locale) : AI_IMAGE_STYLES_POST,
+	);
+}
 
 const CATEGORY_TO_PROTO: Record<AiStyleCategory, ProtoAiStyleCategory> = {
 	product: ProtoAiStyleCategory.PRODUCT,

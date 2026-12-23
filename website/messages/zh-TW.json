@@ -288,7 +288,7 @@
 			"pickImage": "選擇圖片",
 			"aiEnhance": "AI 圖片美化",
 			"bodyLabel": "貼文內容",
-			"bodyPlaceholder": "分享產地故事、出貨狀況或當季推薦…",
+			"bodyPlaceholder": "分享商品故事、出貨狀況或當季推薦…",
 			"bodyHint": "輸入 # 可加標籤；買家會在動態牆看到這則內容",
 			"counter": "{length} / 2000 字 · # {tags} / {max}",
 			"bodyRequired": "請輸入貼文內容",
@@ -699,7 +699,18 @@
 		"showcaseOrders": "待出貨、已出貨、已結束清楚分流，出貨與取件動作在列表上就能完成。",
 		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選",
 		"brandStory": {
-			"protection": "結帳、付款、訂單通知與售後申請都在平台內完成，不用再翻私訊確認金額。每筆售後都有回覆期限，賣家逾期沒回覆，系統會自動處理。"
+			"protection": "結帳、付款、訂單通知與售後申請都在平台內完成，不用再翻私訊確認金額。每筆售後都有回覆期限，賣家逾期沒回覆，系統會自動處理。",
+			"eyebrow": "安心購買 · WHY HAWKR",
+			"headingLead": "為什麼在",
+			"headingTail": "買？",
+			"verifiedLead": "商家",
+			"verifiedAccent": "認證",
+			"verifiedBody": "商家通過平台審核後，店面才會公開，讓你知道正在向誰購買 —— 每一筆訂單都清楚記錄是哪一間店。",
+			"protectedLead": "交易有",
+			"protectedAccent": "保障",
+			"findLead": "找到",
+			"findAccent": "獨立好物",
+			"findBody": "從服飾、居家、文具到手作 —— 在商品頁看商家、規格與說明，讓你買的不只是商品，還認識做它的店。"
 		},
 		"sellerLanding": {
 			"disputeAnswer": "買家會在訂單上提出退貨或未收到商品，你在賣家中心回覆並決定退款。每一步都有期限，逾期未回覆會自動退款或視為同意；處理紀錄雙方都看得到。"
@@ -707,6 +718,197 @@
 		"returnPolicy": {
 			"title": "退貨與退款政策",
 			"footerLink": "退貨與退款"
+		},
+		"brand": {
+			"title": "Hawkr — 獨立店家的線上市集",
+			"description": "Hawkr 是獨立店家的線上市集，從服飾、居家、文具到手作好物，直接向店家購買。",
+			"footerTagline": "獨立店家的線上市集。"
+		},
+		"meta": {
+			"marketTitle": "Hawkr 市集 — 探索獨立店家的商品",
+			"marketDescription": "在 Hawkr 市集瀏覽獨立店家的服飾、居家、文具與手作好物，依分類與關鍵字挑選，看清楚商家與商品資訊後再下單。",
+			"marketHeading": "Hawkr 市集 — 商品總覽",
+			"feedTitle": "Hawkr 動態 — 店家貼文與新品消息",
+			"feedDescription": "在 Hawkr 動態追蹤喜愛店家的最新貼文，掌握新品與優惠活動，認識商品背後的店家與故事。",
+			"aboutTitle": "關於我們",
+			"aboutDescription": "Hawkr 是獨立店家的線上市集。我們把找商品、看商家、下單付款與售後流程整理在一起，讓每一間店的用心被看見，也讓你買得安心。",
+			"sellerTitle": "自助開店｜在 Hawkr 建立你的線上賣場",
+			"sellerDescription": "Hawkr 提供店家自助開店工具。先建立市集內品牌賣場，再依步驟補齊商品照片、規格、價格、庫存，以及適用的金流與物流設定；完成商家與商品必要審核後開始販售，透過賣家中心管理商品、訂單、出貨、顧客、優惠、品牌動態、站內訊息與營運資料，並查看開店流程及公開合作方案。",
+			"pricingTitle": "Hawkr 自助開店｜獨立店家賣場方案",
+			"pricingDescription": "獨立店家可在 Hawkr 先建立賣場，完成必要審核後開始販售；查看 Free、Pro 方案、費用與平台／賣家分工，並比較月繳、年繳、成交服務費及加值代行內容，了解商品資料、接單、出貨、客服、售後、交易、結算與對帳責任，再依經營需求自助開店或留下資料洽詢；實際費用與生效規則以正式合約為準。"
+		},
+		"homeProcess": {
+			"select": {
+				"title": "挑選商品",
+				"description": "瀏覽各店家的商品，把喜歡的放進購物車。",
+				"iconLabel": "挑選商品",
+				"stamp": "精選商品"
+			},
+			"order": {
+				"title": "完成下單",
+				"description": "確認收件地址與配送方式，在結帳頁線上付款。",
+				"iconLabel": "完成下單",
+				"stamp": "線上付款"
+			},
+			"ship": {
+				"title": "店家出貨",
+				"description": "店家收到訂單後備貨，在處理期限內出貨。",
+				"iconLabel": "店家出貨",
+				"stamp": "期限內出貨"
+			},
+			"receive": {
+				"title": "收到商品",
+				"description": "在訂單詳情查看物流資訊，收到後確認收貨。",
+				"iconLabel": "收到商品",
+				"stamp": "訂單可查"
+			},
+			"eyebrow": "品牌故事 · OUR STORY",
+			"headingLead": "從店家出發，",
+			"headingTail": "走進你的日常生活",
+			"summary": "↓ 一件商品從挑選、下單、備貨、配送到開箱 —— 每一步都不只是物流",
+			"cta": "開始選購"
+		},
+		"about": {
+			"eyebrow": "認識 Hawkr · ABOUT",
+			"headingLead": "喜歡的好東西,",
+			"headingAccent": "直接向店家買",
+			"lede": "「Hawkr」把獨立店家和喜歡好東西的人接在一起。從服飾、居家、文具到手作好物 ——我們不生產商品，只是讓你直接找到做出它、挑選它的店家。",
+			"shop": "開始逛市集 →",
+			"how": "看看怎麼運作",
+			"trustDirect": "直接向店家購買",
+			"trustPayment": "安心付款",
+			"trustStory": "看得到店家故事"
+		},
+		"howItWorks": {
+			"eyebrow": "使用流程 · HOW IT WORKS",
+			"headingLead": "從想找什麼，",
+			"headingMiddle": "到送到家，",
+			"headingAccent": "只要幾步",
+			"intro": "不用在不同社群、私訊和轉帳紀錄裡來回確認 ——「Hawkr」把找商品、看商家、下單付款與售後流程整理在一起。",
+			"searchAlt": "搜尋首頁畫面",
+			"searchTagBrowse": "分類瀏覽",
+			"searchTagFast": "快速找到",
+			"searchTitle": "搜尋想找的",
+			"searchBody": "輸入商品名稱或關鍵字，或從市集分類開始逛。",
+			"productAlt": "商品頁畫面",
+			"productTagInfo": "看得到商品資訊",
+			"productTagShop": "看得到商家",
+			"productTitle": "看清楚細節",
+			"productBody": "商品頁清楚顯示價格、規格與商家。喜歡這間店，也可以直接追蹤，掌握店家的新品與優惠動態。",
+			"orderAlt": "訂單列表畫面",
+			"orderTagClear": "訂單清楚",
+			"orderTagSupport": "售後保障",
+			"orderTitle": "安心下單",
+			"orderBody": "結帳、付款、訂單通知與售後申請都在平台內完成。不用再翻私訊確認金額，也不用擔心找不到訂單紀錄。"
+		},
+		"partners": {
+			"tagFit": "#適合誰加入",
+			"tagList": "#好商品上架",
+			"headingLead": "有好商品，",
+			"headingAccent": "上架門檻高嗎？",
+			"intro": "不用先準備一套完整網站。把商品照片、規格與供貨方式整理好，從商店資料開始，一步一步上架。",
+			"brandLabel": "個人品牌",
+			"brandTitle": "把商品說清楚",
+			"brandBody": "有自己設計、製作或挑選的商品，希望多一個線上接單管道。",
+			"storeLabel": "實體門市",
+			"storeTitle": "把熟悉的品項搬到線上",
+			"storeBody": "商品已經賣得熟，想把規格、庫存與訂單整理在同一個地方。",
+			"makerLabel": "手作與設計工作室",
+			"makerTitle": "讓買家看懂你的講究",
+			"makerBody": "有清楚的材質、尺寸與使用方式，也有一段值得被認識的品牌故事。"
+		},
+		"productCategories": {
+			"apparel": "服飾配件",
+			"home": "居家生活",
+			"stationery": "文具手作",
+			"beauty": "美妝保養",
+			"electronics": "3C 周邊",
+			"food": "食品飲料",
+			"other": "其他"
+		},
+		"storefront": {
+			"searchPlaceholder": "搜尋商品…",
+			"stageTitle": "店家大小事",
+			"stageEmptyTitle": "目前沒有店家動態",
+			"stageEmptyDescription": "這個畫面目前是空的。等商家發布新貼文後，最新的新品與到貨消息會自動顯示在這裡。",
+			"megaMenuEmpty": "店家正在準備新內容，先逛逛 Hawkr 動態吧。",
+			"likeGateTitle": "登入後即可幫店家加油",
+			"likeGateDescription": "幫你喜歡的店家按個讚，讓更多人看見好商品。",
+			"commentGateDescription": "和店家、其他買家一起分享心得。",
+			"settingsFavorites": "商品收藏、追蹤的店家",
+			"settingsRecent": "最近看過的商品 / 店家 / 貼文",
+			"reviewSubtitle": "訂單 #{orderNo}　·　逐項給分跟留言，協助其他人挑商品。",
+			"cartLoginDescription": "購物車與優惠券需要登入後才會同步。登入後即可看到上次挑選的商品，並接續結帳。",
+			"cartEmptyDescription": "還沒有挑到喜歡的商品？到市集逛逛，找找喜歡的好東西。",
+			"cartLaterDescription": "暫時收起來的商品，需要時可以一鍵加回購物車",
+			"assistantIconLabel": "AI 商品助手",
+			"sellerPostsEmpty": "跟訂閱者分享一下今天的新消息。",
+			"sellerAllDone": "繼續加油，今天也把商品照顧好了。",
+			"onboardingDescription": "說明你賣什麼與品牌故事。",
+			"storeIntroHint": "一段話告訴買家你是誰、賣什麼、為什麼買你的",
+			"storeIntroTaskHint": "一段話告訴買家你是誰、賣什麼、為什麼買你的。",
+			"storePostsEmpty": "等賣家分享新的商品、出貨或品牌故事後，這裡會自動更新。",
+			"certIndividual": "以個人名義販售自家商品",
+			"certProductHint": "例如：服飾配件 / 居家生活 / 文具手作",
+			"certDocuments": "商品檢驗、品牌授權或原產地證明等可上傳作為加分；未上傳也可送審。",
+			"applyIntroPlaceholder": "請介紹商店特色與主要商品，內容將顯示於您的商店頁面，協助買家認識您的品牌。",
+			"scrollStoryLabel": "故事",
+			"scrollStoryTitle": "停留，才會認識故事。",
+			"scrollEndBody": "Hawkr・獨立店家自助開店",
+			"landingHeadingLead": "好商品",
+			"landingHeadingMiddle": "也能被",
+			"landingHeadingAccent": "萬眾矚目",
+			"landingHeadingTail": "嗎?",
+			"landingLede": "「Hawkr」是獨立店家的自助開店市集。先建立市集內品牌賣場，再依步驟補齊商品、金流與物流設定；完成必要審核後開始販售。",
+			"landingCtaBody": "不論你是剛起步的個人品牌、手作工作室，還是想轉型的實體店家，我們都想認識你。",
+			"featureProducts": "從商品資訊、圖片到規格價格集中建檔；商品上架仍須完成對應的商家資格及資料審核。",
+			"featureProductEdit": "編輯名稱、描述、分類與最多 9 張商品圖片",
+			"featureContent": "用品牌動態補充商品之外的故事與出貨資訊，再依實際活動條件發行本店優惠券；優惠券發行後不可直接編輯，需調整時須收回再重建。",
+			"featureOperations": "彙整開店進度、日常待辦與資格資訊；統計只供營運參考。",
+			"pricingHeading": "獨立店家的自助開店市集",
+			"pricingBrandLabel": "品牌／商店名稱",
+			"pricingResponsibility": "平台提供市集、交易、結算與對帳基礎。賣家負責商品資訊與合法性、售價、庫存、接單、出貨、客服及售後；需要人工上架、內容或拍攝時另行洽談。",
+			"planDataTitle": "商品資料與商品資訊",
+			"planSampleReturn": "寄送與退回費由你負擔。拍攝時因拆封、試用或擺拍而耗損的樣品視為耗材，原則上不退回。",
+			"planFactsDuty": "商品資訊、合法性與公開宣稱",
+			"planNoGuarantee": "不會。平台提供市集與交易基礎，不保證曝光、排名、轉換率或業績。",
+			"planLabelQuestion": "商品標示由誰負責？",
+			"planLabelAnswer": "由賣家提供並確認商品資訊與合法性。Hawkr 可以整理、改寫並指出缺漏與高風險用語，但不替賣家證明內容真實、完成法規審查或承擔商品責任。",
+			"planSampleAnswer": "開拍前會確認到貨日期與樣品處理方式。寄送及退回費由賣家負擔；樣品可能因拆封、試用或擺拍而耗損，原則上不退回。",
+			"planExclusions": "模特兒、外景、棚租、專業造型、複雜合成、影片、RAW 原始檔、實際廣告投放與媒體費。",
+			"planSupportDuty": "商品客服、退款、召回、商品安全事件與消費爭議",
+			"reviewPlaceholder": "分享你的使用體驗：品質 / 包裝 / 物流 / 推不推薦等",
+			"couponNameHint": " / 40 字 · 例：5月滿額折抵"
+		},
+		"aiImageStyles": {
+			"natural": {
+				"label": "自然清新",
+				"prompt": "對上傳的商品照片做自然清新的修圖。適度提升飽和度與亮度，保持商品原本的顏色與材質真實。光線自然柔和，背景保持乾淨並略微柔化。Enhance the uploaded product photo with a fresh and natural look. Gently boost saturation and brightness while keeping the product's true colors and materials. Apply soft natural lighting and keep the background clean and slightly blurred."
+			},
+			"warm": {
+				"label": "暖色陽光",
+				"prompt": "將上傳的商品照片修成陽光暖色調。增加金黃色與橙色色溫，呈現午後陽光般的溫暖氛圍。降低對比、柔化陰影，讓商品看起來柔和溫潤。Edit the uploaded product photo with a warm sunlight tone. Add golden and orange hues for a late-afternoon atmosphere. Use soft shadows, lower contrast and warm lighting for a gentle, sunlit look."
+			},
+			"crisp": {
+				"label": "清晰鮮明",
+				"prompt": "將上傳的商品照片修成清晰鮮明的高對比風格。強化商品表面細節、增加亮度與鮮明色彩，整體呈現乾淨、清晰的電商風格。Apply a crisp and vivid style to the uploaded product photo. Increase contrast, enhance surface details and boost colors while keeping the image clean and sharp, ideal for e-commerce."
+			},
+			"giftbox": {
+				"label": "精緻禮盒",
+				"prompt": "將上傳的商品照片修成精緻禮品風格。使用柔和光線、細緻反光、略帶暖調，增加立體度與質感，使商品呈現精品般的視覺效果。Transform the uploaded product photo into a premium gift style. Use soft lighting, refined highlights and mild warm tones. Enhance depth and elegance so the product looks like a luxury gift."
+			},
+			"documentary": {
+				"label": "生活紀實",
+				"prompt": "將上傳的商品照片修成寫實紀實風格。微降低飽和度、增加顆粒與細節，保留些許自然痕跡，使畫面樸實、真實。Edit the uploaded product photo with a documentary look. Slightly lower saturation, add texture and realism, and keep natural imperfections. The result should feel authentic and grounded."
+			},
+			"kitchen": {
+				"label": "使用情境",
+				"prompt": "將上傳的商品照片修成生活使用情境風格。加強材質與細節，色溫略暖，光線柔和不刺眼，使商品看起來像在日常生活中被使用。Apply a lifestyle in-use style to the uploaded product photo. Highlight materials and details with a slightly warm tone and soft natural lighting, as if the product is being used in everyday life."
+			},
+			"clean": {
+				"label": "白底極淨",
+				"prompt": "將上傳的商品照片修成純白極淨電商風。背景轉換為 #FFFFFF 純白，提升商品亮度與對比，使輪廓清晰、色彩乾淨飽滿，呈現專業商品主圖效果。Edit the uploaded product photo in a pure white e-commerce style. Convert the background to #FFFFFF, enhance brightness and contrast, and make the edges clean and colors accurate, like a professional main product image."
+			}
 		}
 	},
 	"payment": {
@@ -965,7 +1167,7 @@
 			"payable": "應付 {amount}",
 			"empty": "還沒有任何訂單",
 			"emptyFiltered": "{status}沒有訂單",
-			"emptyHint": "到 Hawkr 市集看看新鮮上架的小農好物吧。",
+			"emptyHint": "到 Hawkr 市集看看新上架的好物吧。",
 			"shop": "去逛市集"
 		},
 		"countdown": {

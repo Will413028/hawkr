@@ -86,6 +86,7 @@ export default function CartClient() {
 	const signedIn = authStatus === "signedIn";
 	const selectionText = useTranslations("cartSelection");
 	const policyText = useTranslations("content.returnPolicy");
+	const storefrontText = useTranslations("content.storefront");
 	const [mounted, setMounted] = React.useState(false);
 	const [saved, setSaved] = React.useState<SavedCartItem[]>([]);
 
@@ -565,7 +566,7 @@ export default function CartClient() {
 						登入後才能查看購物車
 					</h1>
 					<p className="max-w-[60ch] cart-type-body text-hk-body">
-						購物車與優惠券需要登入後才會同步。登入後即可看到上次挑選的食材，並接續結帳。
+						{storefrontText("cartLoginDescription")}
 					</p>
 					<div className="mt-1 flex flex-wrap gap-2.5">
 						<Link
@@ -613,7 +614,7 @@ export default function CartClient() {
 						購物車是空的
 					</h1>
 					<p className="max-w-[60ch] cart-type-body text-hk-body">
-						還沒有挑到喜歡的食材？從市集、食譜或當季專區開始，找到屬於這週的鮮味。
+						{storefrontText("cartEmptyDescription")}
 					</p>
 					<div className="mt-1 flex flex-wrap gap-2.5">
 						<Link
@@ -938,6 +939,7 @@ function SavedForLater({
 	restorePendingById: Readonly<Record<string, boolean | undefined>>;
 	disabled?: boolean;
 }) {
+	const storefrontText = useTranslations("content.storefront");
 	if (items.length === 0) return null;
 	return (
 		<section className="flex flex-col gap-3 rounded-[22px] border border-hk-border-soft bg-hk-surface-card p-[18px]">
@@ -946,7 +948,7 @@ function SavedForLater({
 					稍後購買 ({items.length})
 				</h2>
 				<small className="cart-type-support text-hk-muted">
-					暫時收起來的食材，需要時可以一鍵加回購物車
+					{storefrontText("cartLaterDescription")}
 				</small>
 			</header>
 			<ul className="m-0 flex list-none flex-col gap-2.5 p-0">

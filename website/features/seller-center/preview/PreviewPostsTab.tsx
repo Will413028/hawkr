@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import PostCardV2 from "@/features/feed/components/PostCardV2";
@@ -13,10 +14,11 @@ import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { usePreviewStore } from "./PreviewStoreContext";
 
 function PostsEmpty() {
+	const storefrontText = useTranslations("content.storefront");
 	return (
 		<div className="seller-posts-empty">
 			<h2>還沒有貼文</h2>
-			<p>等賣家分享新的採收、出貨或食材故事後，這裡會自動更新。</p>
+			<p>{storefrontText("storePostsEmpty")}</p>
 		</div>
 	);
 }

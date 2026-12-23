@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import SellerFeatureOverview from "../features/seller/landing/components/SellerFeatureOverview";
-import { SELLER_FEATURE_OVERVIEW } from "../features/seller/landing/sellerFeatureOverviewData";
+import { sellerFeatureOverview } from "../features/seller/landing/sellerFeatureOverviewData";
+import { messagesFor } from "../lib/intl/config";
+import { defaultLocale } from "../lib/intl/locales";
+
+const storefrontText = createTranslator({
+	locale: defaultLocale,
+	messages: messagesFor(defaultLocale),
+	namespace: "content.storefront",
+});
+const SELLER_FEATURE_OVERVIEW = sellerFeatureOverview(storefrontText);
 
 const ICON_COMPONENT_PATH = new URL(
 	"../features/seller/landing/components/SellerFeatureOverviewIcon.tsx",
@@ -44,7 +54,13 @@ test("the heading icon is a static decorative AppIcon", () => {
 });
 
 test("server markup exposes eight decorative icons beside intact headings", () => {
-	const html = renderToStaticMarkup(React.createElement(SellerFeatureOverview));
+	const html = renderToStaticMarkup(
+		React.createElement(NextIntlClientProvider, {
+			locale: defaultLocale,
+			messages: messagesFor(defaultLocale),
+			children: React.createElement(SellerFeatureOverview),
+		}),
+	);
 
 	assert.equal((html.match(/data-seller-feature-icon=/g) ?? []).length, 8);
 	assert.equal((html.match(/class="hk-app-icon/g) ?? []).length, 8);

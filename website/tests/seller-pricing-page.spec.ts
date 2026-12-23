@@ -287,7 +287,7 @@ test.describe("seller pricing Free and Pro", { tag: ["@ui"] }, () => {
 		await openPricing(page);
 
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-			"小農、鮮食與食品品牌的自助開店市集",
+			"獨立店家的自助開店市集",
 		);
 		await expect(
 			page.getByRole("link", { name: "開始建立賣場", exact: true }),
@@ -1162,9 +1162,9 @@ test.describe("seller pricing Free and Pro", { tag: ["@ui"] }, () => {
 
 		const submit = page.getByRole("button", { name: "送出聯絡需求" });
 		await expect(submit).toBeDisabled();
-		await page.getByLabel("品牌／農場名稱").fill("範例鮮果");
+		await page.getByLabel("品牌／商店名稱").fill("範例鮮果");
 		await page.getByLabel("聯絡人").fill("測試聯絡人");
-		await page.getByLabel("商品品類").selectOption("蔬果與農產");
+		await page.getByLabel("商品品類").selectOption("服飾配件");
 		await expect(submit).toBeDisabled();
 		await page.getByLabel("Email").fill("seller@example.com");
 		await expect(submit).toBeEnabled();
@@ -1184,7 +1184,7 @@ test.describe("seller pricing Free and Pro", { tag: ["@ui"] }, () => {
 			contactName: "測試聯絡人",
 			phone: "",
 			email: "seller@example.com",
-			productType: "蔬果與農產",
+			productType: "服飾配件",
 			plan: "pro",
 			billingCycle: "annual",
 			serviceInterest: "managed",
@@ -1637,7 +1637,7 @@ test.describe("seller pricing without JavaScript", { tag: ["@ui"] }, () => {
 		await expect(root).not.toHaveAttribute("data-sp-effects", /.+/u);
 		await expect(page.locator("#plans .sp-plan-card")).toHaveCount(2);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-			"小農、鮮食與食品品牌的自助開店市集",
+			"獨立店家的自助開店市集",
 		);
 
 		const fallbackState = await root.evaluate((element) => {

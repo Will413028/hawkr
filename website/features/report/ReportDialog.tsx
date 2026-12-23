@@ -92,12 +92,14 @@ export default function ReportDialog({
 		e === undefined
 			? undefined
 			: t(
-					{
-						categoryRequired: "errorCategoryRequired",
-						descriptionRequired: "errorDescriptionRequired",
-						descriptionTooLong: "errorDescriptionTooLong",
-						orderNoTooLong: "errorOrderNoTooLong",
-					}[e],
+					(
+						{
+							categoryRequired: "errorCategoryRequired",
+							descriptionRequired: "errorDescriptionRequired",
+							descriptionTooLong: "errorDescriptionTooLong",
+							orderNoTooLong: "errorOrderNoTooLong",
+						} as const
+					)[e],
 					{ max: e === "orderNoTooLong" ? ORDER_NO_MAX : DESCRIPTION_MAX },
 				);
 

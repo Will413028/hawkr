@@ -113,11 +113,13 @@ export default function CommunityReportDialog({
 		e === undefined
 			? undefined
 			: t(
-					{
-						categoryRequired: "errorCategoryRequired",
-						descriptionRequired: "errorDescriptionRequired",
-						descriptionTooLong: "errorDescriptionTooLong",
-					}[e],
+					(
+						{
+							categoryRequired: "errorCategoryRequired",
+							descriptionRequired: "errorDescriptionRequired",
+							descriptionTooLong: "errorDescriptionTooLong",
+						} as const
+					)[e],
 					{ max: COMMUNITY_DESCRIPTION_MAX },
 				);
 	const done = outcome.kind === "done";

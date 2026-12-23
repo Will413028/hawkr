@@ -66,9 +66,12 @@ import {
 	shouldContainSellerCover,
 } from "@/lib/media/seller-cover";
 import { cn } from "@/lib/utils/cn";
+import type messages from "@/messages/zh-TW.json";
+
+type UploadKey = keyof (typeof messages)["upload"];
 
 export interface CropSurfacePreview {
-	label: string;
+	label: UploadKey;
 
 	aspect: number;
 
@@ -79,7 +82,7 @@ export interface CropSurfacePreview {
 }
 
 export interface CropAspectOption {
-	label: string;
+	label: UploadKey;
 
 	aspect: number;
 }
@@ -154,9 +157,9 @@ export interface CropConfig {
 	postEditor?: boolean;
 
 	maxOutput?: number;
-	title?: string;
-	description?: string;
-	confirmLabel?: string;
+	title?: UploadKey;
+	description?: UploadKey;
+	confirmLabel?: UploadKey;
 }
 
 export type CropPreset =

@@ -95,6 +95,7 @@ export default function CouponFormClient({
 	couponId,
 	presetBuyer,
 }: Props) {
+	const storefrontText = useTranslations("content.storefront");
 	const t = useTranslations("sellerCenter.coupons");
 	const router = useObservedRouter("seller_coupon_form");
 	const defaults = useDefaultErrorText();
@@ -296,7 +297,7 @@ export default function CouponFormClient({
 						disabled={readOnly}
 						value={draft.name ?? ""}
 						onChange={(e) => update({ name: e.target.value })}
-						description={`${(draft.name ?? "").length} / 40 字 · 例：5月買蕃茄`}
+						description={`${(draft.name ?? "").length}${storefrontText("couponNameHint")}`}
 					/>
 
 					<fieldset className="flex flex-col gap-1.5 w-full border-0 p-0 m-0 min-w-0">

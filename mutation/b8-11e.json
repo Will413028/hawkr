@@ -1,0 +1,13 @@
+{
+  "mutants": [
+    {
+      "id": "brand-description-back-to-grocery",
+      "stack": "website",
+      "file": "website/messages/zh-TW.json",
+      "old": "\"description\": \"Hawkr 是獨立店家的線上市集，從服飾、居家、文具到手作好物，直接向店家購買。\"",
+      "new": "\"description\": \"在地小農與職人的生鮮市集，當季蔬果、海鮮、肉品產地直送。\"",
+      "test": "lib/seo/grocery-copy.unit.test.ts site copy, SEO metadata and the manifest describe general e-commerce",
+      "why": "品牌描述改回生鮮文案時，掃描文案的測試要變紅"
+    }
+  ]
+}

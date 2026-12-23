@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import AppIcon from "@/components/shared/AppIcon";
@@ -113,6 +114,7 @@ function PostPage({
 	canNext?: boolean;
 	readOnly?: boolean;
 }) {
+	const storefrontText = useTranslations("content.storefront");
 	const [detail] = React.useState<PostDetail | null>(null);
 	const {
 		liked,
@@ -132,12 +134,12 @@ function PostPage({
 		const copy =
 			intentRef.current === "like"
 				? {
-						title: "登入後即可幫小農加油",
-						description: "幫你的最愛產地按個讚，讓更多人看見好食材。",
+						title: storefrontText("likeGateTitle"),
+						description: storefrontText("likeGateDescription"),
 					}
 				: {
 						title: "登入後即可留言互動",
-						description: "和小農、其他買家一起分享心得與煮食小撇步。",
+						description: storefrontText("commentGateDescription"),
 					};
 		openLoginRequired({
 			redirect:

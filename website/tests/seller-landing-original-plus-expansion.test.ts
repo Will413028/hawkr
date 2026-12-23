@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { SELLER_FEATURE_OVERVIEW } from "../features/seller/landing/sellerFeatureOverviewData";
+import { createTranslator } from "next-intl";
+import { sellerFeatureOverview } from "../features/seller/landing/sellerFeatureOverviewData";
+import { messagesFor } from "../lib/intl/config";
+import { defaultLocale } from "../lib/intl/locales";
+
+const zhContent = messagesFor(defaultLocale).content;
+const storefrontText = createTranslator({
+	locale: defaultLocale,
+	messages: messagesFor(defaultLocale),
+	namespace: "content.storefront",
+});
+const SELLER_FEATURE_OVERVIEW = sellerFeatureOverview(storefrontText);
 
 function source(relativePath: string) {
 	return readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
@@ -34,7 +45,7 @@ test("seller landing adds Scroll World before the untouched original story", () 
 	const orderedMarkers = [
 		'className="seller-hero seller-snap-section"',
 		"<SellerFeatureOverview />",
-		"<SellerPartnerExpansion />",
+		"<SellerPartnerExpansion locale={locale} />",
 		'className="seller-process seller-snap-section"',
 		"<SellerShowcaseCarousel />",
 		'className="story-trail seller-story-trail"',
@@ -52,8 +63,10 @@ test("seller landing adds Scroll World before the untouched original story", () 
 		previousIndex = markerIndex;
 	}
 
-	assert.match(landing, /生鮮商品/);
-	assert.match(landing, /小農、鮮食與食品品牌的自助開店市集/);
+	assert.match(landing, /storefrontText\("landingHeadingLead"\)/);
+	assert.match(landing, /storefrontText\("landingLede"\)/);
+	assert.equal(zhContent.storefront.landingHeadingLead, "好商品");
+	assert.match(zhContent.storefront.landingLede, /獨立店家的自助開店市集/);
 	assert.match(landing, /開始建立賣場/);
 	assert.doesNotMatch(landing, /申請成為商家|立即申請/);
 	assert.match(landing, /<SellerFeatureOverview \/>/);
@@ -104,9 +117,17 @@ test("seller expansion keeps the three Hawkr partner stories without the removed
 		"features/seller/landing/components/SellerPartnerExpansion.tsx",
 	);
 
-	for (const phrase of ["產地小農", "市場與生鮮門市", "食品品牌與加工職人"]) {
-		assert.match(expansion, new RegExp(phrase));
+	for (const key of ["brand", "store", "maker"]) {
+		assert.match(expansion, new RegExp(`key: "${key}"`));
 	}
+	assert.deepEqual(
+		[
+			zhContent.partners.brandLabel,
+			zhContent.partners.storeLabel,
+			zhContent.partners.makerLabel,
+		],
+		["個人品牌", "實體門市", "手作與設計工作室"],
+	);
 
 	assert.doesNotMatch(expansion, /seller-prep/);
 	assert.doesNotMatch(expansion, /申請前，先準備這些/);
@@ -131,7 +152,8 @@ test("seller recruitment scroll world ends at the self-service storefront entry"
 		"features/seller/landing/components/SellerRecruitmentScrollWorld.tsx",
 	);
 
-	assert.match(scrollWorld, /食品品牌自助開店/);
+	assert.match(scrollWorld, /key: "scrollEndBody"/);
+	assert.match(zhContent.storefront.scrollEndBody, /獨立店家自助開店/);
 	assert.match(scrollWorld, /href="\/seller\/onboarding"/);
 	assert.match(scrollWorld, /開始建立賣場/);
 });
@@ -287,7 +309,7 @@ test("seller feature overview is a transparent eight-category icon directory", (
 	assert.match(overview, /<SellerFeatureOverviewIcon/);
 	assert.match(overview, /icon=\{group\.icon\}/);
 	assert.equal(
-		(overview.match(/SELLER_FEATURE_OVERVIEW\.map/g) ?? []).length,
+		(overview.match(/groups\s*\.map/g) ?? []).length,
 		4,
 		"one data source should drive ids, observation, navigation and chapters",
 	);

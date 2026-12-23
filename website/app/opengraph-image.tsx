@@ -1,7 +1,9 @@
 import { ImageResponse } from "next/og";
 import { HAWKR_LOCKUP_DARK_SVG, svgDataUri } from "@/lib/brand/hawkr-svg";
+import { messagesFor } from "@/lib/intl/config";
+import { defaultLocale } from "@/lib/intl/locales";
 
-export const alt = "Hawkr — 在地職人的市集";
+export const alt = messagesFor(defaultLocale).content.brand.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -29,7 +31,7 @@ export default function OpengraphImage() {
 				alt=""
 			/>
 			<div style={{ fontSize: "2.5rem", marginTop: 24, opacity: 0.9 }}>
-				Fresh from local farms, every day.
+				The online marketplace for independent shops.
 			</div>
 		</div>,
 		{ ...size },

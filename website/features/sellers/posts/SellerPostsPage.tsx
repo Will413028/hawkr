@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { createTranslator } from "next-intl";
 import InfiniteFeed from "@/features/feed/components/InfiniteFeed";
 import { getCachedStore, getCachedStorePosts } from "@/lib/api/cached";
 import { prerenderSafe } from "@/lib/api/prerender";
+import { messagesFor } from "@/lib/intl/config";
 import { sellerNotFoundTitle } from "@/lib/seller/not-found-title";
 import { resolveStorefront } from "@/lib/seller/storefront-seller";
 import {
@@ -39,7 +41,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PostsPage({ params }: Props) {
-	const { id } = await params;
+	const { id, locale } = await params;
+	const pageLocale = localeFromParam(locale);
+	const storefrontText = createTranslator({
+		locale: pageLocale,
+		messages: messagesFor(pageLocale),
+		namespace: "content.storefront",
+	});
 
 	const emptyPosts = {
 		records: [],
@@ -71,7 +79,7 @@ export default async function PostsPage({ params }: Props) {
 			) : (
 				<div className="seller-posts-empty">
 					<h3>還沒有貼文</h3>
-					<p>等賣家分享新的採收、出貨或食材故事後，這裡會自動更新。</p>
+					<p>{storefrontText("storePostsEmpty")}</p>
 				</div>
 			)}
 		</section>

@@ -1,20 +1,22 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
+import { useLocale } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { defaultLocale, isAppLocale } from "@/lib/intl/locales";
 import { buildImageUrl } from "@/lib/media/cdn";
 import {
-	AI_IMAGE_STYLES_BY_CATEGORY,
 	AiEnhanceError,
 	type AiImageStyle,
 	AiQuotaExceededError,
 	type AiStyleCategory,
 	enhanceImage,
+	fallbackAiStyles,
 	fetchAiStyles,
 } from "@/lib/seller/ai-image";
 
@@ -37,7 +39,12 @@ export default function AiImageEnhanceDialog({
 	onClose,
 }: Props) {
 	const defaultErrors = useDefaultErrorText();
-	const fallbackStyles = AI_IMAGE_STYLES_BY_CATEGORY[category];
+	const rawLocale = useLocale();
+	const locale = isAppLocale(rawLocale) ? rawLocale : defaultLocale;
+	const fallbackStyles = React.useMemo(
+		() => fallbackAiStyles(category, locale),
+		[category, locale],
+	);
 	const [styles, setStyles] = React.useState<AiImageStyle[]>(fallbackStyles);
 	const [styleId, setStyleId] = React.useState<string>(fallbackStyles[0].id);
 	const [customPrompt, setCustomPrompt] = React.useState("");
@@ -73,7 +80,7 @@ export default function AiImageEnhanceDialog({
 
 	React.useEffect(() => {
 		if (!open) return;
-		setStyles(AI_IMAGE_STYLES_BY_CATEGORY[category]);
+		setStyles(fallbackStyles);
 		const ctrl = new AbortController();
 		fetchAiStyles(category, ctrl.signal)
 			.then((list) => {
@@ -85,7 +92,7 @@ export default function AiImageEnhanceDialog({
 			})
 			.catch(() => {});
 		return () => ctrl.abort();
-	}, [open, category]);
+	}, [open, category, fallbackStyles]);
 
 	React.useEffect(() => {
 		if (!styles.some((s) => s.id === styleId)) {

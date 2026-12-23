@@ -58,6 +58,7 @@ function formatSaveHint(savedAt: number | null, hasUnsavedChanges: boolean) {
 }
 
 export default function SellerProfileClient() {
+	const storefrontText = useTranslations("content.storefront");
 	const defaults = useDefaultErrorText();
 	const {
 		data: serverSelf,
@@ -431,7 +432,7 @@ export default function SellerProfileClient() {
 									minRows={5}
 									readOnly={!canWrite}
 									maxLength={500}
-									placeholder="一段話告訴買家你是誰、種了什麼、為什麼買你的"
+									placeholder={storefrontText("storeIntroHint")}
 								/>
 							</div>
 						</div>

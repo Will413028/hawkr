@@ -4,6 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PostListItem } from "@/lib/api/openapi-types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 const postComments = vi.hoisted(() =>
 	vi.fn((_props: Record<string, unknown>) => null),
@@ -106,6 +107,7 @@ describe("PostDetailViewer", () => {
 				initialIndex: 0,
 				onClose: () => {},
 			}),
+			{ wrapper: IntlTestWrapper },
 		);
 		expect(postComments).toHaveBeenCalledWith(
 			expect.objectContaining({ postId: "42", viewer }),

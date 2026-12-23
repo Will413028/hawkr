@@ -1,10 +1,13 @@
 import type { MetadataRoute } from "next";
+import { messagesFor } from "@/lib/intl/config";
+import { defaultLocale } from "@/lib/intl/locales";
 
 export default function manifest(): MetadataRoute.Manifest {
+	const brand = messagesFor(defaultLocale).content.brand;
 	return {
-		name: "Hawkr — 在地職人的市集",
+		name: brand.title,
 		short_name: "Hawkr",
-		description: "在地小農與職人的生鮮市集，當季蔬果、海鮮、肉品產地直送。",
+		description: brand.description,
 		start_url: "/",
 		display: "standalone",
 		background_color: "#fffdf7",

@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { SELLER_FEATURE_OVERVIEW } from "../sellerFeatureOverviewData";
+import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { sellerFeatureOverview } from "../sellerFeatureOverviewData";
 import SellerFeatureOverviewIcon from "./SellerFeatureOverviewIcon";
 
-const FIRST_FEATURE_ID = SELLER_FEATURE_OVERVIEW[0]?.id ?? "";
-
 export default function SellerFeatureOverview() {
-	const [activeId, setActiveId] = useState(FIRST_FEATURE_ID);
+	const storefrontText = useTranslations("content.storefront");
+	const groups = useMemo(
+		() => sellerFeatureOverview(storefrontText),
+		[storefrontText],
+	);
+	const [activeId, setActiveId] = useState(groups[0]?.id ?? "");
 
 	useEffect(() => {
-		const ids = new Set(SELLER_FEATURE_OVERVIEW.map((group) => group.id));
-		const sections = SELLER_FEATURE_OVERVIEW.map((group) =>
-			document.getElementById(group.id),
-		).filter((section): section is HTMLElement => section !== null);
+		const ids = new Set(groups.map((group) => group.id));
+		const sections = groups
+			.map((group) => document.getElementById(group.id))
+			.filter((section): section is HTMLElement => section !== null);
 
 		const syncFromHash = () => {
 			const hashId = window.location.hash.slice(1);
@@ -50,7 +54,7 @@ export default function SellerFeatureOverview() {
 			window.removeEventListener("hashchange", syncFromHash);
 			observer?.disconnect();
 		};
-	}, []);
+	}, [groups]);
 
 	return (
 		<section
@@ -73,7 +77,7 @@ export default function SellerFeatureOverview() {
 					aria-label="賣家中心功能分類"
 				>
 					<ul>
-						{SELLER_FEATURE_OVERVIEW.map((group) => (
+						{groups.map((group) => (
 							<li key={group.id}>
 								<a
 									href={`#${group.id}`}
@@ -88,7 +92,7 @@ export default function SellerFeatureOverview() {
 				</nav>
 
 				<div className="seller-feature-overview__chapters">
-					{SELLER_FEATURE_OVERVIEW.map((group) => (
+					{groups.map((group) => (
 						<section
 							className="seller-feature-overview__chapter"
 							id={group.id}

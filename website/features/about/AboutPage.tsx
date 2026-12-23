@@ -1,5 +1,7 @@
+import { createTranslator } from "next-intl";
 import AnchorLink from "@/components/shared/AnchorLink";
 import Link from "@/components/shared/Link";
+import { messagesFor } from "@/lib/intl/config";
 import "@/styles/features/home.css";
 import "@/styles/features/about.css";
 import HomeProcessCards from "@/features/home/components/HomeProcessCards";
@@ -11,6 +13,11 @@ import BrandStoryTrailSection from "./components/BrandStoryTrailSection";
 import HowItWorksDemoSection from "./components/HowItWorksDemoSection";
 
 export default function AboutPage({ locale }: { locale: AppLocale }) {
+	const t = createTranslator({
+		locale,
+		messages: messagesFor(locale),
+		namespace: "content.about",
+	});
 	return (
 		<div
 			className={`hkh-page ${zenMaruGothic.variable} ${openhuninn.variable}`}
@@ -21,43 +28,39 @@ export default function AboutPage({ locale }: { locale: AppLocale }) {
 						<div className="hero-copy about-hero-heading">
 							<div className="eyebrow">
 								<span className="eb-dot" />
-								認識 Hawkr · ABOUT
+								{t("eyebrow")}
 							</div>
 							<h1 className="max-w-[14ch]">
-								每日好食材,
+								{t("headingLead")}
 								<br />
-								<em>宅配送到家</em>
+								<em>{t("headingAccent")}</em>
 							</h1>
 						</div>
 
 						<div className="hero-copy about-hero-body">
-							<p className="lede">
-								{
-									"「Hawkr」把在地小農、職人商家與配送接在一起。從蔬菜水果、蛋奶肉品，到地方工夫食品 ——我們不種田、不下田，只是把好東西從產地誠實地搬到你家。"
-								}
-							</p>
+							<p className="lede">{t("lede")}</p>
 
 							<div className="hero-ctas">
 								<Link className="btn btn-primary" href="/market/products">
-									開始逛市集 →
+									{t("shop")}
 								</Link>
 								<AnchorLink className="btn btn-ghost" href="#how-it-works-demo">
-									看看怎麼運作
+									{t("how")}
 								</AnchorLink>
 							</div>
 
 							<ul className="hero-trust">
 								<li>
 									<i aria-hidden="true" />
-									在地商家直送
+									{t("trustDirect")}
 								</li>
 								<li>
 									<i aria-hidden="true" />
-									安心付款
+									{t("trustPayment")}
 								</li>
 								<li>
 									<i aria-hidden="true" />
-									看得到產地故事
+									{t("trustStory")}
 								</li>
 							</ul>
 						</div>
@@ -68,7 +71,7 @@ export default function AboutPage({ locale }: { locale: AppLocale }) {
 			</section>
 
 			<HomeProcessCards />
-			<HowItWorksDemoSection />
+			<HowItWorksDemoSection locale={locale} />
 			<BrandStoryTrailSection locale={locale} />
 		</div>
 	);

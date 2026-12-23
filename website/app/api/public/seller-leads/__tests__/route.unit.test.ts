@@ -10,7 +10,7 @@ const VALID_LEAD = {
 	contactName: "王小明",
 	phone: "0912-345-678",
 	email: "seller@example.com",
-	productType: "蔬果與農產",
+	productType: "服飾配件",
 };
 
 let requestSequence = 0;
@@ -91,8 +91,8 @@ describe("POST /api/public/seller-leads", () => {
 		expect(fields.get("entry.939655911")).toBe("賣家方案聯絡需求");
 		expect(fields.get("entry.409767")).toBe(
 			[
-				"品牌／農場名稱：山腳農園",
-				"商品品類：蔬果與農產",
+				"品牌／商店名稱：山腳農園",
+				"商品品類：服飾配件",
 				"想了解的方案：尚未決定",
 				"付款週期：月繳偏好（方案與金額待確認）",
 				"想了解的人工服務：暫不需要",

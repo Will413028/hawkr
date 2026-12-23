@@ -51,6 +51,7 @@ const SELLER_ORDERS_IN_TRANSIT_HREF = "/seller-center/orders?tab=in_transit";
 const SELLER_ORDERS_AFTER_SALES_HREF = "/seller-center/orders?tab=after_sales";
 
 export default function DashboardPage() {
+	const storefrontText = useTranslations("content.storefront");
 	const tOrders = useTranslations("sellerOrders");
 	const tAfterSales = useTranslations("afterSales");
 	const identity = useZoneIdentity();
@@ -165,7 +166,7 @@ export default function DashboardPage() {
 						<EmptyStatePanel
 							icon="trophy"
 							title="目前沒有待辦事項"
-							description="繼續加油，今天也把好食材照顧好了。"
+							description={storefrontText("sellerAllDone")}
 							className="seller-empty seller-empty--todos"
 							iconSize={128}
 						/>

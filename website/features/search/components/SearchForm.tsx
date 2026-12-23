@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import AssistantEntryLink from "@/features/procurement-assistant/AssistantEntryLink";
@@ -13,6 +14,7 @@ interface SearchFormProps {
 }
 
 export default function SearchForm({ query, sort }: SearchFormProps) {
+	const storefrontText = useTranslations("content.storefront");
 	const router = useObservedRouter("search_form");
 	const action = useLocalizedHref("/search");
 	const [value, setValue] = React.useState(query);
@@ -80,7 +82,7 @@ export default function SearchForm({ query, sort }: SearchFormProps) {
 					}}
 					inputMode="search"
 					enterKeyHint="search"
-					placeholder="搜尋芒果、蔬菜箱、火鍋..."
+					placeholder={storefrontText("searchPlaceholder")}
 					aria-label="搜尋商品"
 				/>
 				<Button

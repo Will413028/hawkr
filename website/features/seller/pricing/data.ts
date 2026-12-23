@@ -4,6 +4,19 @@ export type SellerPlanId = "starter" | "growth" | "pro";
 
 export type CollaborationMode = "guided" | "self_serve" | "project";
 
+export type SellerPricingText = (
+	key:
+		| "planDataTitle"
+		| "planExclusions"
+		| "planFactsDuty"
+		| "planLabelAnswer"
+		| "planLabelQuestion"
+		| "planNoGuarantee"
+		| "planSampleAnswer"
+		| "planSampleReturn"
+		| "planSupportDuty",
+) => string;
+
 export interface SellerPlan {
 	id: SellerPlanId;
 
@@ -174,56 +187,60 @@ export const HERO_TRUST_POINTS = [
 	"可先試算，不自動升級",
 ];
 
-export const COLLABORATION_ROWS: ResponsibilityRow[] = [
-	{
-		name: "商品資料與食品事實",
-		plans: {
-			starter: shared("平台提示缺漏，賣家確認"),
-			growth: seller("賣家維護，系統提示異常"),
-			pro: seller("團隊完整維護"),
+export function collaborationRows(
+	text: SellerPricingText,
+): ResponsibilityRow[] {
+	return [
+		{
+			name: text("planDataTitle"),
+			plans: {
+				starter: shared("平台提示缺漏，賣家確認"),
+				growth: seller("賣家維護，系統提示異常"),
+				pro: seller("團隊完整維護"),
+			},
 		},
-	},
-	{
-		name: "商品上架與頁面內容",
-		plans: {
-			starter: shared("標準入駐指引與一次上線前缺漏檢查"),
-			growth: seller("賣家依標準指引自主完成"),
-			pro: seller("團隊自行上架與維護"),
+		{
+			name: "商品上架與頁面內容",
+			plans: {
+				starter: shared("標準入駐指引與一次上線前缺漏檢查"),
+				growth: seller("賣家依標準指引自主完成"),
+				pro: seller("團隊自行上架與維護"),
+			},
 		},
-	},
-	{
-		name: "價格、庫存與促銷",
-		plans: {
-			starter: seller("賣家決定並維護"),
-			growth: seller("賣家決定並維護"),
-			pro: seller("團隊決定並維護"),
+		{
+			name: "價格、庫存與促銷",
+			plans: {
+				starter: seller("賣家決定並維護"),
+				growth: seller("賣家決定並維護"),
+				pro: seller("團隊決定並維護"),
+			},
 		},
-	},
-	{
-		name: "訂單、客服、售後與出貨",
-		plans: {
-			starter: seller("賣家負責"),
-			growth: seller("賣家負責"),
-			pro: seller("團隊負責"),
+		{
+			name: "訂單、客服、售後與出貨",
+			plans: {
+				starter: seller("賣家負責"),
+				growth: seller("賣家負責"),
+				pro: seller("團隊負責"),
+			},
 		},
-	},
-	{
-		name: "平台交易、結算與對帳",
-		plans: {
-			starter: platform("平台負責"),
-			growth: platform("平台負責"),
-			pro: platform("平台負責"),
+		{
+			name: "平台交易、結算與對帳",
+			plans: {
+				starter: platform("平台負責"),
+				growth: platform("平台負責"),
+				pro: platform("平台負責"),
+			},
 		},
-	},
-	{
-		name: "行銷與廣告",
-		plans: {
-			starter: seller("賣家自行執行或加購"),
-			growth: seller("賣家自行執行或加購"),
-			pro: seller("團隊執行或加購"),
+		{
+			name: "行銷與廣告",
+			plans: {
+				starter: seller("賣家自行執行或加購"),
+				growth: seller("賣家自行執行或加購"),
+				pro: seller("團隊執行或加購"),
+			},
 		},
-	},
-];
+	];
+}
 
 export const COLLABORATION_NOTE =
 	"方案中的「平台協助」指標準入駐、系統提示與平台問題受理，不含客製化人工製作。需要團隊實際代做時，再選購人工服務 Bundle。";
@@ -254,82 +271,83 @@ export interface ServiceBundle {
 	cta: string;
 }
 
-export const SERVICE_BUNDLES: ServiceBundle[] = [
-	{
-		id: "launch",
-		name: "開店上線包",
-		price: 2_990,
-		icon: "work",
-		tagline: "帳號你註冊，開店後台我們陪你完成。",
-		situation: "還沒完成店舖上線，可以自行註冊但不熟悉後台與上架。",
-		sellerProvides:
-			"自行完成帳號註冊、身分與商家驗證、契約及收款資料，並提供品牌資料、商品資訊、價格、庫存與可使用的圖片。",
-		includes: [
-			"後台基本設定與開店資料整理",
-			"與你一起調整店舖門面、分類與品牌介紹",
-			"整理既有圖文及首波上線內容",
-			"補齊基礎行銷標題與商品賣點",
-			"後台代行上架、發布前檢查與一次彙整修改",
-		],
-		excluded: "商品攝影、重新製作素材、實際廣告投放與媒體費。",
-		notes: [
-			"Hawkr 透過平台正式的後台代行授權操作，不要求也不共用你的密碼；系統保存操作者、時間與變更前後內容。",
-		],
-		cta: "預約開店上線",
-	},
-	{
-		id: "content",
-		name: "成交內容包",
-		price: 5_990,
-		icon: "document",
-		tagline: "你提供素材，我們把商家頁面與產品文案整理好。",
-		situation:
-			"已有可用照片與完整商品資料，需要把頁面與文案整理成可成交的樣子。",
-		sellerProvides:
-			"完整品牌資料、商品事實，以及具有使用權的現有素材；聚焦一個店舖、一套商品線與一個主力銷售情境。",
-		includes: [
-			"整理商家頁面架構與品牌介紹",
-			"統整既有圖片的使用順序與頁面配置",
-			"商品標題、核心賣點、購買理由、商品說明與行動引導",
-			"統一商家頁面與商品頁的語氣及資訊層級",
-			"一套可延伸至社群或廣告的核心文案",
-			"一次彙整修改與正式交付",
-		],
-		excluded: "重新拍攝、進階修圖、實際廣告投放與媒體費。",
-		notes: [
-			"需要你已有可使用的店舖帳號；尚未完成開店設定者可另搭配開店上線包。",
-		],
-		cta: "提交素材，開始整理",
-	},
-	{
-		id: "full",
-		name: "完整行銷包",
-		price: 7_990,
-		icon: "camera",
-		tagline: "寄來樣品，基礎商拍、修圖與產品文案一次完成。",
-		situation: "缺少可用照片，需要從商拍開始製作一整套可上線的內容。",
-		sellerProvides:
-			"品牌方向、完整商品資料，以及在排程前寄達、符合拍攝狀態的實體樣品。",
-		includes: [
-			"拍攝前確認產品特色、目標客群與單一主打方向",
-			"使用既有桌拍設備與固定棚景完成標準化輕商拍",
-			"照片挑選、基礎調色、去背、裁切與頁面用精修",
-			"商品名稱、核心賣點、產品介紹、使用情境與行動文案",
-			"商家頁面與商品頁的圖片順序、資訊層級與基本視覺編排",
-			"於 Hawkr 後台完成約定內容上架",
-			"一次彙整修改與正式交付",
-		],
-		excluded:
-			"模特兒、外景、棚租、專業食物造型、複雜合成、影片、RAW 原始檔、實際廣告投放與媒體費。",
-		notes: [
-			"限標準化桌面商拍與一個主打銷售主題；公開頁不以照片張數分級，服務確認單的標準基準是一組 4～6 張精選成品。",
-			"商品資料、樣品與拍攝方向全部確認後，約十個工作日交付第一版；含一次彙整修改。",
-			"寄送與退回費由你負擔。拍攝時拆封、切割、加熱或擺盤的食品視為耗材，原則上不退回。",
-			"會把約定成品上架到既有店舖，但不含帳號註冊與完整開店設定；尚未開店者可另搭配開店上線包。",
-		],
-		cta: "預約完整行銷製作",
-	},
-];
+export function serviceBundles(text: SellerPricingText): ServiceBundle[] {
+	return [
+		{
+			id: "launch",
+			name: "開店上線包",
+			price: 2_990,
+			icon: "work",
+			tagline: "帳號你註冊，開店後台我們陪你完成。",
+			situation: "還沒完成店舖上線，可以自行註冊但不熟悉後台與上架。",
+			sellerProvides:
+				"自行完成帳號註冊、身分與商家驗證、契約及收款資料，並提供品牌資料、商品資訊、價格、庫存與可使用的圖片。",
+			includes: [
+				"後台基本設定與開店資料整理",
+				"與你一起調整店舖門面、分類與品牌介紹",
+				"整理既有圖文及首波上線內容",
+				"補齊基礎行銷標題與商品賣點",
+				"後台代行上架、發布前檢查與一次彙整修改",
+			],
+			excluded: "商品攝影、重新製作素材、實際廣告投放與媒體費。",
+			notes: [
+				"Hawkr 透過平台正式的後台代行授權操作，不要求也不共用你的密碼；系統保存操作者、時間與變更前後內容。",
+			],
+			cta: "預約開店上線",
+		},
+		{
+			id: "content",
+			name: "成交內容包",
+			price: 5_990,
+			icon: "document",
+			tagline: "你提供素材，我們把商家頁面與產品文案整理好。",
+			situation:
+				"已有可用照片與完整商品資料，需要把頁面與文案整理成可成交的樣子。",
+			sellerProvides:
+				"完整品牌資料、商品事實，以及具有使用權的現有素材；聚焦一個店舖、一套商品線與一個主力銷售情境。",
+			includes: [
+				"整理商家頁面架構與品牌介紹",
+				"統整既有圖片的使用順序與頁面配置",
+				"商品標題、核心賣點、購買理由、商品說明與行動引導",
+				"統一商家頁面與商品頁的語氣及資訊層級",
+				"一套可延伸至社群或廣告的核心文案",
+				"一次彙整修改與正式交付",
+			],
+			excluded: "重新拍攝、進階修圖、實際廣告投放與媒體費。",
+			notes: [
+				"需要你已有可使用的店舖帳號；尚未完成開店設定者可另搭配開店上線包。",
+			],
+			cta: "提交素材，開始整理",
+		},
+		{
+			id: "full",
+			name: "完整行銷包",
+			price: 7_990,
+			icon: "camera",
+			tagline: "寄來樣品，基礎商拍、修圖與產品文案一次完成。",
+			situation: "缺少可用照片，需要從商拍開始製作一整套可上線的內容。",
+			sellerProvides:
+				"品牌方向、完整商品資料，以及在排程前寄達、符合拍攝狀態的實體樣品。",
+			includes: [
+				"拍攝前確認產品特色、目標客群與單一主打方向",
+				"使用既有桌拍設備與固定棚景完成標準化輕商拍",
+				"照片挑選、基礎調色、去背、裁切與頁面用精修",
+				"商品名稱、核心賣點、產品介紹、使用情境與行動文案",
+				"商家頁面與商品頁的圖片順序、資訊層級與基本視覺編排",
+				"於 Hawkr 後台完成約定內容上架",
+				"一次彙整修改與正式交付",
+			],
+			excluded: text("planExclusions"),
+			notes: [
+				"限標準化桌面商拍與一個主打銷售主題；公開頁不以照片張數分級，服務確認單的標準基準是一組 4～6 張精選成品。",
+				"商品資料、樣品與拍攝方向全部確認後，約十個工作日交付第一版；含一次彙整修改。",
+				text("planSampleReturn"),
+				"會把約定成品上架到既有店舖，但不含帳號註冊與完整開店設定；尚未開店者可另搭配開店上線包。",
+			],
+			cta: "預約完整行銷製作",
+		},
+	];
+}
 
 export const SERVICE_BUNDLE_INTRO =
 	"你提供真實的品牌與商品資料，我們協助完成後台、頁面與行銷內容。人工服務採單次專案計價，與方案月費及市集成交服務費分開計算。";
@@ -365,86 +383,87 @@ export const SERVICE_PLATFORM_SCOPE = [
 	"提供交付成果與發布前檢查",
 ];
 
-export const SERVICE_SELLER_SCOPE = [
-	"食品事實、合法性與公開宣稱",
-	"售價、庫存、促銷、廣告預算與發布核准",
-	"接單、備貨、包裝、出貨與供應",
-	"商品客服、退款、召回、食安事件與消費爭議",
-	"商標、圖片、帳戶及素材的合法權利",
-];
+export function serviceSellerScope(text: SellerPricingText) {
+	return [
+		text("planFactsDuty"),
+		"售價、庫存、促銷、廣告預算與發布核准",
+		"接單、備貨、包裝、出貨與供應",
+		text("planSupportDuty"),
+		"商標、圖片、帳戶及素材的合法權利",
+	];
+}
 
 export interface PricingFaq {
 	question: string;
 	answer: string;
 }
 
-export const SELLER_PRICING_FAQS: PricingFaq[] = [
-	{
-		question: "你們會分辨客人是我帶來的還是平台帶來的嗎？",
-		answer:
-			"不會。只要在 Hawkr 市集完成有效交易，就依訂單適用方案計費。買家從哪裡進入、由誰分享連結、是否看過廣告，都不影響費率。",
-	},
-	{
-		question: "Growth 為什麼既收月費又收 3%？",
-		answer:
-			"NT$990 是降低成交服務費的方案月費，把 6% 換成 3%。頁面的試算器會直接顯示兩者合計，你可以先確認自己的成交規模適不適合。",
-	},
-	{
-		question: "Pro 的 0% 是不是所有費用都免了？",
-		answer:
-			"不是。0% 只指成交服務費；方案月費 NT$2,990、金流手續費、物流費、廣告費與人工服務費仍然另計。",
-	},
-	{
-		question: "當月沒有成交還要付費嗎？",
-		answer:
-			"Starter 不需要，沒有有效交易就沒有任何平台費用。Growth 與 Pro 仍收該期的方案月費。",
-	},
-	{
-		question: "退款後成交服務費怎麼處理？",
-		answer:
-			"依原訂單費率與退款後保留的商品實際成交金額重新計算，多收的部分回沖。全額退款時該筆成交服務費歸零。",
-	},
-	{
-		question: "可以隨時換方案嗎？",
-		answer:
-			"可以預約下一個計費週期生效；升級另可選擇立即生效並補收當期月費差額。方案變更只影響生效後鎖定的新訂單，不回溯已成立的舊訂單。",
-	},
-	{
-		question: "人工上架包含在方案內嗎？",
-		answer:
-			"平台方案不包含客製化人工上架。你自行完成帳號註冊與驗證後，可加購開店上線包，由團隊透過正式後台權限協作設定、美化與上架。",
-	},
-	{
-		question: "平台會保證流量或成交嗎？",
-		answer:
-			"不會。平台提供食品市集與交易基礎，不保證曝光、排名、轉換率或業績。",
-	},
-	{
-		question: "食品標示由誰負責？",
-		answer:
-			"由賣家提供並確認商品事實與合法性。Hawkr 可以整理、改寫並指出缺漏與高風險用語，但不替賣家證明內容真實、完成法規審查或承擔食品責任。",
-	},
-	{
-		question: "付了平台月費或成交服務費，為什麼人工服務還要加購？",
-		answer:
-			"兩筆費用購買不同服務。平台費支付市集、交易、結算與系統；人工服務是請團隊實際設定後台、整理頁面、撰寫或拍攝。你自行處理，就不會產生人工服務費。",
-	},
-	{
-		question: "完整行銷包的「完整」包含所有行銷工作嗎？",
-		answer:
-			"不是。「完整」是指完成一套可上線的基礎商拍、照片精修、商品頁與產品文案；不包含長期代營運、實際廣告投放、媒體費、影片或大型商業製作。",
-	},
-	{
-		question: "完整行銷包怎麼寄樣？樣品會退回嗎？",
-		answer:
-			"開拍前會確認到貨日期與樣品處理方式。寄送及退回費由賣家負擔；食品可能因拆封、切割、加熱或擺盤而耗用，原則上不退回。",
-	},
-	{
-		question: "完整行銷包也會處理開店後台嗎？",
-		answer:
-			"完整行銷包會把約定成品上架到既有店舖，但不包含帳號註冊與完整開店設定；尚未完成開店者可另搭配開店上線包。",
-	},
-];
+export function sellerPricingFaqs(text: SellerPricingText): PricingFaq[] {
+	return [
+		{
+			question: "你們會分辨客人是我帶來的還是平台帶來的嗎？",
+			answer:
+				"不會。只要在 Hawkr 市集完成有效交易，就依訂單適用方案計費。買家從哪裡進入、由誰分享連結、是否看過廣告，都不影響費率。",
+		},
+		{
+			question: "Growth 為什麼既收月費又收 3%？",
+			answer:
+				"NT$990 是降低成交服務費的方案月費，把 6% 換成 3%。頁面的試算器會直接顯示兩者合計，你可以先確認自己的成交規模適不適合。",
+		},
+		{
+			question: "Pro 的 0% 是不是所有費用都免了？",
+			answer:
+				"不是。0% 只指成交服務費；方案月費 NT$2,990、金流手續費、物流費、廣告費與人工服務費仍然另計。",
+		},
+		{
+			question: "當月沒有成交還要付費嗎？",
+			answer:
+				"Starter 不需要，沒有有效交易就沒有任何平台費用。Growth 與 Pro 仍收該期的方案月費。",
+		},
+		{
+			question: "退款後成交服務費怎麼處理？",
+			answer:
+				"依原訂單費率與退款後保留的商品實際成交金額重新計算，多收的部分回沖。全額退款時該筆成交服務費歸零。",
+		},
+		{
+			question: "可以隨時換方案嗎？",
+			answer:
+				"可以預約下一個計費週期生效；升級另可選擇立即生效並補收當期月費差額。方案變更只影響生效後鎖定的新訂單，不回溯已成立的舊訂單。",
+		},
+		{
+			question: "人工上架包含在方案內嗎？",
+			answer:
+				"平台方案不包含客製化人工上架。你自行完成帳號註冊與驗證後，可加購開店上線包，由團隊透過正式後台權限協作設定、美化與上架。",
+		},
+		{
+			question: "平台會保證流量或成交嗎？",
+			answer: text("planNoGuarantee"),
+		},
+		{
+			question: text("planLabelQuestion"),
+			answer: text("planLabelAnswer"),
+		},
+		{
+			question: "付了平台月費或成交服務費，為什麼人工服務還要加購？",
+			answer:
+				"兩筆費用購買不同服務。平台費支付市集、交易、結算與系統；人工服務是請團隊實際設定後台、整理頁面、撰寫或拍攝。你自行處理，就不會產生人工服務費。",
+		},
+		{
+			question: "完整行銷包的「完整」包含所有行銷工作嗎？",
+			answer:
+				"不是。「完整」是指完成一套可上線的基礎商拍、照片精修、商品頁與產品文案；不包含長期代營運、實際廣告投放、媒體費、影片或大型商業製作。",
+		},
+		{
+			question: "完整行銷包怎麼寄樣？樣品會退回嗎？",
+			answer: text("planSampleAnswer"),
+		},
+		{
+			question: "完整行銷包也會處理開店後台嗎？",
+			answer:
+				"完整行銷包會把約定成品上架到既有店舖，但不包含帳號註冊與完整開店設定；尚未完成開店者可另搭配開店上線包。",
+		},
+	];
+}
 
 export const SOURCE_NEUTRALITY_NOTE =
 	"買家只要在 Hawkr 市集內完成一筆符合有效交易定義的訂單，就依該筆訂單鎖定的賣家方案計算成交服務費。";

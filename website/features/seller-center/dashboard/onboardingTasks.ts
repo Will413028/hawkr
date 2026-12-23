@@ -18,6 +18,10 @@ import { CONTACT_HREF } from "@/lib/seller/payment-account";
 import type { MyStore } from "@/lib/seller/store";
 import type { SellerOnboardingTaskId } from "./dashboardUiStore";
 
+export type OnboardingText = (
+	key: "onboardingDescription" | "storeIntroTaskHint",
+) => string;
+
 export type OnboardingTaskGroup = "required" | "recommended";
 
 export type OnboardingNext = { kind: "link"; href: string; label: string };
@@ -107,9 +111,11 @@ function requiredTaskOf(
 }
 
 function buildRecommendedTasks({
+	text,
 	my,
 	productCount,
 }: {
+	text: OnboardingText;
 	my: MyStore | null;
 	productCount: number | null;
 }): OnboardingTask[] {
@@ -136,9 +142,9 @@ function buildRecommendedTasks({
 			id: "description",
 			group: "recommended",
 			title: "商店介紹",
-			description: "說明你賣什麼、產地與品牌故事。",
+			description: text("onboardingDescription"),
 			panelTitle: "完成商店介紹",
-			panelDescription: "一段話告訴買家你是誰、種了什麼、為什麼買你的。",
+			panelDescription: text("storeIntroTaskHint"),
 			next: { kind: "link", href: "/seller-center/me", label: "去設定" },
 			icon: "edit",
 			completed: hasDescription,
@@ -149,11 +155,13 @@ function buildRecommendedTasks({
 
 export function buildOnboardingTasks({
 	ut,
+	text,
 	my,
 	onboarding,
 	productCount,
 }: {
 	ut: UiText;
+	text: OnboardingText;
 	my: MyStore | null;
 	onboarding: GetMyOnboardingResponse | null;
 	productCount: number | null;
@@ -162,5 +170,5 @@ export function buildOnboardingTasks({
 		const built = requiredTaskOf(ut, task);
 		return built ? [built] : [];
 	});
-	return [...required, ...buildRecommendedTasks({ my, productCount })];
+	return [...required, ...buildRecommendedTasks({ text, my, productCount })];
 }

@@ -224,7 +224,10 @@ test("the root's picture is described in the page's language", () => {
 			}
 		).images[0].alt;
 	assert.equal(alt("zh-TW"), opengraphImageRoute().alt);
-	assert.equal(alt("en"), "Hawkr — A marketplace for local artisans");
+	assert.equal(
+		alt("en"),
+		"Hawkr — The online marketplace for independent shops",
+	);
 	__setEnvForTest(null);
 	__setFlavorForTest(null);
 });

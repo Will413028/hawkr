@@ -31,9 +31,10 @@ export function buildPopularSearchItems(
 	return liveItems.slice(0, POPULAR_HASHTAG_LIMIT);
 }
 
-export function buildPopularSearchPlaceholder(items: PopularSearchItem[]) {
+export function buildPopularSearchPlaceholder(
+	items: PopularSearchItem[],
+	fallback: string,
+) {
 	const examples = items.slice(0, 3).map((item) => item.name);
-	return examples.length > 0
-		? `搜尋${examples.join("、")}...`
-		: "搜尋新鮮食材...";
+	return examples.length > 0 ? `搜尋${examples.join("、")}...` : fallback;
 }

@@ -4,8 +4,10 @@ import {
 	OnboardingTaskId,
 	OnboardingTaskState,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
+import { messagesFor } from "@/lib/intl/config";
 import {
 	onboardingFixture,
 	requiredFixture,
@@ -13,6 +15,11 @@ import {
 import { buildOnboardingTasks, type OnboardingTask } from "./onboardingTasks";
 
 const ut = uiTextFor("zh-TW");
+const text = createTranslator({
+	locale: "zh-TW",
+	messages: messagesFor("zh-TW"),
+	namespace: "content.storefront",
+});
 const A = OnboardingAction;
 const ID = OnboardingTaskId;
 const S = OnboardingTaskState;
@@ -27,6 +34,7 @@ function build(
 ): OnboardingTask[] {
 	return buildOnboardingTasks({
 		ut,
+		text,
 		my: null,
 		onboarding,
 		productCount: options.productCount ?? 0,

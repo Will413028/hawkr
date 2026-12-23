@@ -1,23 +1,37 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createTranslator } from "next-intl";
 import {
-	COLLABORATION_ROWS,
 	CROSSOVER_GROWTH_PRO,
 	CROSSOVER_STARTER_GROWTH,
 	calculatePlanFees,
+	collaborationRows,
 	lowestCostPlans,
 	SELLER_PLANS,
-	SELLER_PRICING_FAQS,
-	SERVICE_BUNDLES,
+	sellerPricingFaqs,
+	serviceBundles,
 } from "@/features/seller/pricing/data";
 import {
 	PUBLIC_MANAGED_SERVICE_ADD_ON,
 	PUBLIC_SELLER_PLANS,
 	PUBLIC_SELLER_PRICING_FAQ_CATEGORIES,
-	PUBLIC_SELLER_PRICING_FAQS,
 	PUBLIC_TAX_NOTE,
+	publicSellerPricingFaqs,
 } from "@/features/seller/pricing/public-data";
+import { messagesFor } from "../lib/intl/config";
+import { defaultLocale } from "../lib/intl/locales";
+
+const zhContent = messagesFor(defaultLocale).content;
+const storefrontText = createTranslator({
+	locale: defaultLocale,
+	messages: messagesFor(defaultLocale),
+	namespace: "content.storefront",
+});
+const COLLABORATION_ROWS = collaborationRows(storefrontText);
+const SELLER_PRICING_FAQS = sellerPricingFaqs(storefrontText);
+const SERVICE_BUNDLES = serviceBundles(storefrontText);
+const PUBLIC_SELLER_PRICING_FAQS = publicSellerPricingFaqs(storefrontText);
 
 function source(relativePath: string) {
 	return readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
@@ -110,7 +124,7 @@ test("legacy responsibility, service, and FAQ records stay available", () => {
 	assert.deepEqual(
 		COLLABORATION_ROWS.map((row) => row.name),
 		[
-			"商品資料與食品事實",
+			"商品資料與商品資訊",
 			"商品上架與頁面內容",
 			"價格、庫存與促銷",
 			"訂單、客服、售後與出貨",
@@ -291,11 +305,11 @@ test("the categorized FAQ keeps anchor navigation and native disclosure semantic
 	assert.match(faqSource, /PUBLIC_SELLER_PRICING_FAQ_CATEGORIES\.map/);
 	assert.match(
 		faqSource,
-		/PUBLIC_SELLER_PRICING_FAQS\.filter\([\s\S]*?faq\.category === category\.id/,
+		/faqs\.filter\([\s\S]*?faq\.category === category\.id/,
 	);
 	assert.match(faqSource, /<nav[\s\S]*?aria-label="常見問題分類"/);
 	assert.match(faqSource, /className="sp-faq__nav-meta"/);
-	assert.match(faqSource, /共 \{PUBLIC_SELLER_PRICING_FAQS\.length\} 題/);
+	assert.match(faqSource, /共 \{faqs\.length\} 題/);
 	assert.match(faqSource, /href=\{`#sp-faq-category-\$\{category\.id\}`\}/);
 	assert.match(
 		faqSource,
@@ -442,7 +456,8 @@ test("the public page renders four concise sections with the add-on inside plans
 		[...positions].sort((a, b) => a - b),
 	);
 
-	assert.match(page, /小農、鮮食與食品品牌的自助開店市集/);
+	assert.match(page, /storefrontText\("pricingHeading"\)/);
+	assert.equal(zhContent.storefront.pricingHeading, "獨立店家的自助開店市集");
 	assert.match(page, /先建立賣場，再依步驟完成必要審核/);
 	assert.match(page, /href="\/seller\/onboarding"/);
 	assert.match(page, /開始建立賣場/);
@@ -471,7 +486,7 @@ test("the public page renders four concise sections with the add-on inside plans
 		/ResponsibilitySection|RESPONSIBILITY_ITEMS|方案不同，責任不變。/,
 	);
 	assert.match(page, /PUBLIC_SELLER_PRICING_FAQ_CATEGORIES\.map/);
-	assert.match(page, /PUBLIC_SELLER_PRICING_FAQS\.filter/);
+	assert.match(page, /faqs\.filter/);
 	assert.match(page, /questions\.map/);
 	assert.match(page, /placeholders\/vision\.svg/);
 	assert.match(page, /data-sp-reveal/);
@@ -763,13 +778,21 @@ test("selection handoff, managed add-on, and recap use stable native interaction
 test("metadata leads with self-service onboarding while FAQ schema stays complete", () => {
 	const route = source("app/[locale]/(seller)/seller/pricing/page.tsx");
 
-	assert.match(route, /Hawkr 自助開店/);
-	assert.match(route, /先建立賣場，完成必要審核後開始販售/);
-	assert.match(route, /Free、Pro 方案、費用與平台／賣家分工/);
+	assert.match(route, /meta\.pricingTitle/);
+	assert.match(route, /meta\.pricingDescription/);
+	assert.match(zhContent.meta.pricingTitle, /Hawkr 自助開店/);
+	assert.match(
+		zhContent.meta.pricingDescription,
+		/先建立賣場，完成必要審核後開始販售/,
+	);
+	assert.match(
+		zhContent.meta.pricingDescription,
+		/Free、Pro 方案、費用與平台／賣家分工/,
+	);
 	assert.match(route, /path: "\/seller\/pricing"/);
 	assert.match(route, /breadcrumbSchema\(\[/);
 	assert.match(route, /faqSchema\(/);
-	assert.match(route, /PUBLIC_SELLER_PRICING_FAQS\.map/);
+	assert.match(route, /publicSellerPricingFaqs\(storefrontText\)\.map/);
 });
 
 test("the concise lead form sends plan, billing cycle, and managed-service interest", () => {

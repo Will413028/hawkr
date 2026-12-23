@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
@@ -47,10 +48,12 @@ const FEED_SWIPE_THRESHOLD = 48;
 export default function HomeCompactMarketStage({
 	posts,
 	products,
-	title = "產地大小事",
+	title,
 	intro,
 	showProducts = true,
 }: HomeCompactMarketStageProps) {
+	const storefrontText = useTranslations("content.storefront");
+	const heading = title ?? storefrontText("stageTitle");
 	const feedItems = posts.slice(0, 5);
 	const productItems = products.slice(0, 9);
 	const [feedIndex, setFeedIndex] = React.useState(0);
@@ -241,12 +244,12 @@ export default function HomeCompactMarketStage({
 		>
 			<section
 				className="home-section-surface flex min-h-0 flex-col overflow-hidden rounded-[24px] bg-hk-home-paper/88 p-4 shadow-hk-card"
-				aria-label={title}
+				aria-label={heading}
 			>
 				<header className="mb-3 flex items-center justify-between gap-4">
 					<div>
 						<h2 className="m-0 text-2xl font-black leading-tight text-hk-heading">
-							{title}
+							{heading}
 						</h2>
 						{intro ? (
 							<p className="mt-1 text-sm text-hk-muted">{intro}</p>
@@ -326,8 +329,8 @@ export default function HomeCompactMarketStage({
 					<EmptyStatePanel
 						className="home-compact-empty-state flex-1 min-h-[260px]"
 						icon="document"
-						title="目前沒有真實產地動態"
-						description="這個畫面目前是空的。等商家發布新貼文後，最新採收與到貨消息會自動顯示在這裡。"
+						title={storefrontText("stageEmptyTitle")}
+						description={storefrontText("stageEmptyDescription")}
 						iconSize={116}
 					/>
 				)}

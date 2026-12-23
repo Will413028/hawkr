@@ -21,7 +21,7 @@ export type SellerEmptyVariant =
 interface VariantConfig {
 	icon: AppIconName;
 	title: string;
-	description: string;
+	description: string | { key: "sellerPostsEmpty" | "sellerAllDone" };
 }
 
 const VARIANT_CONFIG: Record<
@@ -51,7 +51,7 @@ const VARIANT_CONFIG: Record<
 	posts: {
 		icon: "message",
 		title: "還沒有發布動態",
-		description: "跟訂閱者分享一下今天的好食材。",
+		description: { key: "sellerPostsEmpty" },
 	},
 	coupons: {
 		icon: "ticket",
@@ -76,7 +76,7 @@ const VARIANT_CONFIG: Record<
 	todos: {
 		icon: "trophy",
 		title: "目前沒有待辦事項",
-		description: "繼續加油，今天也把好食材照顧好了。",
+		description: { key: "sellerAllDone" },
 	},
 	violations: {
 		icon: "document",
@@ -110,6 +110,7 @@ export function SellerEmptyState({
 	className,
 }: SellerEmptyStateProps) {
 	const t = useTranslations("sellerRfqs");
+	const storefrontText = useTranslations("content.storefront");
 	const config: VariantConfig =
 		variant === "rfqs"
 			? {
@@ -121,7 +122,7 @@ export function SellerEmptyState({
 	const trimmed = searchQuery?.trim();
 	const isSearch = Boolean(trimmed);
 
-	const resolved: VariantConfig = isSearch
+	const resolved: VariantConfig & { description: string } = isSearch
 		? {
 				icon: "search",
 				title: title ?? `找不到「${trimmed}」`,
@@ -130,7 +131,11 @@ export function SellerEmptyState({
 		: {
 				icon: config.icon,
 				title: title ?? config.title,
-				description: description ?? config.description,
+				description:
+					description ??
+					(typeof config.description === "string"
+						? config.description
+						: storefrontText(config.description.key)),
 			};
 	const composedClassName = [
 		"min-h-[240px]",

@@ -1,8 +1,11 @@
+import { createTranslator } from "next-intl";
 import * as React from "react";
 import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import TextScaleControl from "@/components/shared/TextScaleControl";
 import ThemeToggle from "@/components/shared/ThemeToggle";
+import { messagesFor } from "@/lib/intl/config";
+import type { AppLocale } from "@/lib/intl/locales";
 import AccountRestrictedSection from "./AccountRestrictedSection";
 import DeleteAccountSection from "./DeleteAccountSection";
 import SignInMethodsSection from "./SignInMethodsSection";
@@ -12,7 +15,11 @@ export const metadata = { title: "設定" };
 
 export const SECTIONS: readonly {
 	group: string;
-	items: readonly { label: string; href: string; desc: string }[];
+	items: readonly {
+		label: string;
+		href: string;
+		desc: string | { key: "settingsFavorites" | "settingsRecent" };
+	}[];
 	extra?: React.ComponentType;
 }[] = [
 	{
@@ -60,12 +67,12 @@ export const SECTIONS: readonly {
 			{
 				label: "收藏 / 追蹤",
 				href: "/account/favorites",
-				desc: "商品收藏、追蹤的小農",
+				desc: { key: "settingsFavorites" },
 			},
 			{
 				label: "瀏覽紀錄",
 				href: "/account/recent",
-				desc: "最近看過的商品 / 小農 / 貼文",
+				desc: { key: "settingsRecent" },
 			},
 		],
 	},
@@ -78,7 +85,12 @@ export const SECTIONS: readonly {
 	},
 ];
 
-export default function Page() {
+export default function Page({ locale }: { locale: AppLocale }) {
+	const storefrontText = createTranslator({
+		locale,
+		messages: messagesFor(locale),
+		namespace: "content.storefront",
+	});
 	return (
 		<div className="settings-page">
 			<SellerPageShell
@@ -132,7 +144,9 @@ export default function Page() {
 												{item.label}
 											</strong>
 											<small className="text-xs text-foreground-soft">
-												{item.desc}
+												{typeof item.desc === "string"
+													? item.desc
+													: storefrontText(item.desc.key)}
 											</small>
 										</Link>
 									</li>

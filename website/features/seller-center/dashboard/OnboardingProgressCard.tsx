@@ -2,6 +2,7 @@
 
 import { Code } from "@connectrpc/connect";
 import type { GetMyOnboardingResponse } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
@@ -72,15 +73,17 @@ export default function OnboardingProgressCard({
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();
 	const requiredFailed = onboarding === null && !onboardingLoading;
+	const storefrontText = useTranslations("content.storefront");
 	const tasks = React.useMemo(
 		() =>
 			buildOnboardingTasks({
 				ut,
+				text: storefrontText,
 				my: self,
 				onboarding,
 				productCount,
 			}),
-		[ut, self, onboarding, productCount],
+		[ut, storefrontText, self, onboarding, productCount],
 	);
 	const requiredTasks = tasks.filter((task) => task.group === "required");
 	const completedRequired = requiredTasks.filter(

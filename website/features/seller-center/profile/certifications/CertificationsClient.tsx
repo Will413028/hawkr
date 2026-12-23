@@ -1367,6 +1367,7 @@ function TypePicker({
 	onStart: () => void;
 	busy: boolean;
 }) {
+	const storefrontText = useTranslations("content.storefront");
 	return (
 		<section className="seller-card seller-cert__step-card">
 			<h2>選擇商家類型</h2>
@@ -1379,7 +1380,7 @@ function TypePicker({
 				>
 					<TypePickerIndividualIcon />
 					<strong>個人賣家</strong>
-					<small>以個人名義販售農產品 / 自家產品</small>
+					<small>{storefrontText("certIndividual")}</small>
 				</button>
 				<button
 					type="button"
@@ -1462,6 +1463,7 @@ function SectionCompany({
 	banLooking: boolean;
 	errorOf: ErrorOf;
 }) {
+	const storefrontText = useTranslations("content.storefront");
 	const fieldLabel = useKycFieldLabel();
 	return (
 		<section
@@ -1549,7 +1551,7 @@ function SectionCompany({
 					label={fieldLabel(KYCField.KYC_FIELD_PRODUCT_TYPE)}
 					value={form.productType}
 					onChange={(v) => setForm((p) => ({ ...p, productType: v }))}
-					hint="例如：水果 / 蔬菜 / 海鮮 / 加工食品"
+					hint={storefrontText("certProductHint")}
 					error={errorOf("productType")}
 				/>
 			</div>
@@ -1661,6 +1663,7 @@ function SectionDocuments({
 	onAddDocument: (file: File) => void;
 	onRemoveDocument: (idx: number) => void;
 }) {
+	const storefrontText = useTranslations("content.storefront");
 	return (
 		<section
 			className="seller-card seller-cert__form-section"
@@ -1668,7 +1671,7 @@ function SectionDocuments({
 		>
 			<header>
 				<h2>補充文件（選填）</h2>
-				<p>農產驗證 / 產地證明 / 食品檢驗等可上傳作為加分；未上傳也可送審。</p>
+				<p>{storefrontText("certDocuments")}</p>
 			</header>
 			{issues.companyDocuments && (
 				<p className="seller-cert__error" role="alert">

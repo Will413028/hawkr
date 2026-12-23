@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PostListItem } from "@/lib/api/openapi-types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import HomeCompactMarketStage from "./HomeCompactMarketStage";
 
 vi.mock("@/components/shared/Link", () => ({
@@ -80,6 +81,7 @@ it("renders hidden home stories lazily and promotes the selected story without m
 			posts: posts.slice(0, 5),
 			products: [],
 		}),
+		{ wrapper: IntlTestWrapper },
 	);
 	const cards = () =>
 		Array.from(view.container.querySelectorAll("[data-post]"));

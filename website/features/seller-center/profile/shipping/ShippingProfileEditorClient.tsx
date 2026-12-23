@@ -15,11 +15,14 @@ import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { messagesFor } from "@/lib/intl/config";
+import { defaultLocale } from "@/lib/intl/locales";
 import { isWholeUnitCurrency } from "@/lib/money/minor-units";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 import { useShippingProfileRepo } from "@/lib/seller-data/scope";
 import { useStoreCurrency } from "@/lib/seller-data/useStoreCurrency";
+import type messages from "@/messages/zh-TW.json";
 import {
 	blankProfile,
 	blankRate,
@@ -44,6 +47,15 @@ import {
 import ZoneDialog, { useRegionName } from "./ZoneDialog";
 
 const LIST_HREF = "/seller-center/me/shipping";
+
+const zhMessages = messagesFor(defaultLocale);
+
+type TemplateKey =
+	keyof (typeof messages)["sellerShippingProfiles"]["template"];
+
+function isTemplateKey(key: string): key is TemplateKey {
+	return Object.hasOwn(zhMessages.sellerShippingProfiles.template, key);
+}
 
 export default function ShippingProfileEditorClient({
 	profileId,
@@ -389,26 +401,25 @@ export default function ShippingProfileEditorClient({
 					>
 						{t("editor.addZone")}
 					</Button>
-					{(templateQuery.data ?? []).map((template) => (
-						<Button
-							key={template.key}
-							variant="bordered"
-							color="default"
-							onClick={() =>
-								setDialog(
-									zoneFromTemplate(
-										template,
-										t(`template.${template.key}`),
-										firstOptionId,
-									),
-								)
-							}
-						>
-							{t("editor.fromTemplate", {
-								name: t(`template.${template.key}`),
-							})}
-						</Button>
-					))}
+					{(templateQuery.data ?? []).map((template) => {
+						const name = isTemplateKey(template.key)
+							? t(`template.${template.key}`)
+							: template.key;
+						return (
+							<Button
+								key={template.key}
+								variant="bordered"
+								color="default"
+								onClick={() =>
+									setDialog(zoneFromTemplate(template, name, firstOptionId))
+								}
+							>
+								{t("editor.fromTemplate", {
+									name,
+								})}
+							</Button>
+						);
+					})}
 				</div>
 				<div className="flex items-center gap-3">
 					<Switch

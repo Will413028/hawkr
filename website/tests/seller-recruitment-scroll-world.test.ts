@@ -36,7 +36,6 @@ test("seller Scroll World keeps all approved scenes and their posters", () => {
 		"人潮很多。",
 		"但很少人駐足停留。",
 		"你的品牌，也被略過了嗎？",
-		"停留，才會認識產地。",
 		"看見，才會認識價值。",
 		"高曝光，不一定會有好效果。",
 		"了解產品的故事，商品就不會只是一張照片。",
@@ -47,6 +46,7 @@ test("seller Scroll World keeps all approved scenes and their posters", () => {
 		assert.match(component, new RegExp(copy.replace(/[。？]/g, "\\$&")));
 	}
 
+	assert.match(component, /key: "scrollStoryTitle"/);
 	assert.match(component, /href="\/seller\/onboarding"/);
 	assert.match(component, /<BrandLogo/);
 	assert.doesNotMatch(component, /data-seller-snap/);

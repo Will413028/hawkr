@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AnchorLink from "@/components/shared/AnchorLink";
 import AppIcon from "@/components/shared/AppIcon";
@@ -8,6 +9,7 @@ import Link from "@/components/shared/Link";
 import { Button, Card, Input, Select } from "@/components/ui";
 import { trackSellerLead } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/gtag";
+import { PRODUCT_CATEGORY_VALUES } from "@/lib/seller/product-categories";
 import "@/styles/features/seller-pricing.css";
 import {
 	type SellerLeadPlanId,
@@ -18,12 +20,12 @@ import {
 	PUBLIC_MANAGED_SERVICE_ADD_ON,
 	PUBLIC_SELLER_PLANS,
 	PUBLIC_SELLER_PRICING_FAQ_CATEGORIES,
-	PUBLIC_SELLER_PRICING_FAQS,
 	PUBLIC_TAX_NOTE,
 	type PublicBillingCycle,
 	type PublicPricingFaqCategoryId,
 	type PublicSellerPlan,
 	type PublicSellerPlanId,
+	publicSellerPricingFaqs,
 } from "./public-data";
 import { useSellerPricingEffects } from "./SellerPricingEffects";
 
@@ -510,6 +512,8 @@ function PlanSection({
 }
 
 function PricingFaqSection() {
+	const storefrontText = useTranslations("content.storefront");
+	const faqs = publicSellerPricingFaqs(storefrontText);
 	const [activeCategory, setActiveCategory] =
 		React.useState<PublicPricingFaqCategoryId | null>(null);
 	const groupsRef = React.useRef<HTMLDivElement>(null);
@@ -583,13 +587,11 @@ function PricingFaqSection() {
 					<nav className="sp-faq__nav" aria-label="常見問題分類">
 						<p className="sp-faq__nav-label">
 							<span>快速前往</span>
-							<span className="sp-faq__nav-meta">
-								共 {PUBLIC_SELLER_PRICING_FAQS.length} 題
-							</span>
+							<span className="sp-faq__nav-meta">共 {faqs.length} 題</span>
 						</p>
 						<div className="sp-faq__nav-items">
 							{PUBLIC_SELLER_PRICING_FAQ_CATEGORIES.map((category) => {
-								const questionCount = PUBLIC_SELLER_PRICING_FAQS.filter(
+								const questionCount = faqs.filter(
 									(faq) => faq.category === category.id,
 								).length;
 								const isActive = activeCategory === category.id;
@@ -634,7 +636,7 @@ function PricingFaqSection() {
 					ref={groupsRef}
 				>
 					{PUBLIC_SELLER_PRICING_FAQ_CATEGORIES.map((category) => {
-						const questions = PUBLIC_SELLER_PRICING_FAQS.filter(
+						const questions = faqs.filter(
 							(faq) => faq.category === category.id,
 						);
 
@@ -716,6 +718,7 @@ function SellerLeadForm({
 	serviceInterest: SellerLeadServiceInterest;
 	onServiceInterest: (service: SellerLeadServiceInterest) => void;
 }) {
+	const storefrontText = useTranslations("content.storefront");
 	const [lead, setLead] = React.useState<LeadState>(EMPTY_LEAD);
 	const [status, setStatus] = React.useState<
 		"idle" | "submitting" | "success" | "error"
@@ -827,7 +830,7 @@ function SellerLeadForm({
 		>
 			<div className="sp-lead-form__grid">
 				<Input
-					label="品牌／農場名稱"
+					label={storefrontText("pricingBrandLabel")}
 					name="brandName"
 					value={lead.brandName}
 					onChange={(event) => updateLead("brandName", event.target.value)}
@@ -861,11 +864,11 @@ function SellerLeadForm({
 					placeholder="請選擇"
 					startContent={<AppIcon name="category" size={19} />}
 				>
-					<option value="蔬果與農產">蔬果與農產</option>
-					<option value="肉品與水產">肉品與水產</option>
-					<option value="加工食品">加工食品</option>
-					<option value="飲品與甜點">飲品與甜點</option>
-					<option value="禮盒與其他">禮盒與其他</option>
+					{PRODUCT_CATEGORY_VALUES.map((value) => (
+						<option key={value} value={value}>
+							{value}
+						</option>
+					))}
 				</Select>
 				<Select
 					label="想了解的方案（選填）"
@@ -1093,6 +1096,7 @@ function ApplicationSection({
 }
 
 export default function SellerPricingPage() {
+	const storefrontText = useTranslations("content.storefront");
 	const rootRef = React.useRef<HTMLDivElement>(null);
 	useSellerPricingEffects(rootRef);
 	const [hydrated, setHydrated] = React.useState(false);
@@ -1145,7 +1149,7 @@ export default function SellerPricingPage() {
 			<section className="sp-hero" aria-labelledby="sp-hero-title">
 				<div className="sp-shell sp-hero__grid">
 					<div className="sp-hero__copy" data-sp-reveal="left">
-						<h1 id="sp-hero-title">小農、鮮食與食品品牌的自助開店市集</h1>
+						<h1 id="sp-hero-title">{storefrontText("pricingHeading")}</h1>
 						<p className="sp-hero__lede">
 							先建立賣場，再依步驟完成必要審核；審核通過後，才開始販售。方案、費用與平台分工都先公開，遇到問題再找團隊協助。
 						</p>

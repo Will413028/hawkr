@@ -1,16 +1,21 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
 
+type SceneText =
+	| string
+	| { key: "scrollStoryLabel" | "scrollStoryTitle" | "scrollEndBody" };
+
 type SellerWorldScene = {
 	id: string;
-	label: string;
-	title: string;
-	body?: string;
+	label: SceneText;
+	title: SceneText;
+	body?: SceneText;
 	poster?: string;
 	objectPosition?: string;
 	copyPlacement?: "top" | "center" | "bottom";
@@ -46,8 +51,8 @@ const SCENES: readonly SellerWorldScene[] = [
 	},
 	{
 		id: "processing",
-		label: "產地",
-		title: "停留，才會認識產地。",
+		label: { key: "scrollStoryLabel" },
+		title: { key: "scrollStoryTitle" },
 		poster: "/placeholders/journey-processing.svg",
 		objectPosition: "center 52%",
 		copyPlacement: "bottom",
@@ -84,7 +89,7 @@ const SCENES: readonly SellerWorldScene[] = [
 		id: "apply",
 		label: "建立賣場",
 		title: "讓產品有更好的舞台",
-		body: "Hawkr・食品品牌自助開店",
+		body: { key: "scrollEndBody" },
 		kind: "end",
 	},
 ] as const;
@@ -129,6 +134,9 @@ function SellerScrollHint() {
 export default function SellerRecruitmentScrollWorld({
 	className = "",
 }: SellerRecruitmentScrollWorldProps) {
+	const storefrontText = useTranslations("content.storefront");
+	const sceneText = (value: SceneText) =>
+		typeof value === "string" ? value : storefrontText(value.key);
 	const worldRef = useRef<HTMLElement>(null);
 	const stickyRef = useRef<HTMLDivElement>(null);
 	const sceneRefs = useRef<Array<HTMLElement | null>>([]);
@@ -311,8 +319,8 @@ export default function SellerRecruitmentScrollWorld({
 											size="xl"
 											variant="horizontal"
 										/>
-										<h2 id={titleId}>{scene.title}</h2>
-										<p>{scene.body}</p>
+										<h2 id={titleId}>{sceneText(scene.title)}</h2>
+										<p>{scene.body && sceneText(scene.body)}</p>
 										<Link
 											className="srw-cta"
 											href="/seller/onboarding"
@@ -354,14 +362,16 @@ export default function SellerRecruitmentScrollWorld({
 											}}
 											style={{ opacity: index === 0 ? 1 : 0 }}
 										>
-											<p className="srw-label">{scene.label}</p>
+											<p className="srw-label">{sceneText(scene.label)}</p>
 											{scene.disclaimer && (
 												<p className="srw-disclaimer">{scene.disclaimer}</p>
 											)}
 											<h2 className="srw-title" id={titleId}>
-												{scene.title}
+												{sceneText(scene.title)}
 											</h2>
-											{scene.body && <p className="srw-body">{scene.body}</p>}
+											{scene.body && (
+												<p className="srw-body">{sceneText(scene.body)}</p>
+											)}
 											{scene.steps && (
 												<ol className="srw-steps">
 													{scene.steps.map((step) => (
@@ -384,10 +394,10 @@ export default function SellerRecruitmentScrollWorld({
 							key={scene.id}
 							type="button"
 							onClick={() => goToScene(index)}
-							aria-label={`前往「${scene.label}」章節`}
+							aria-label={`前往「${sceneText(scene.label)}」章節`}
 							aria-current={index === activeIndex ? "step" : undefined}
 						>
-							<span>{scene.label}</span>
+							<span>{sceneText(scene.label)}</span>
 							<i aria-hidden="true" />
 						</button>
 					))}

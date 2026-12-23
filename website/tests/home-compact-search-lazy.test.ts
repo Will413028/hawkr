@@ -28,7 +28,7 @@ test("home search keeps the SSR form stable and loads its heavy experience on in
 	assert.match(shell, /action=\{searchAction\}/);
 	assert.match(shell, /name="q"/);
 	assert.match(shell, /value=\{query\}/);
-	assert.match(shell, /搜尋新鮮食材\.\.\./);
+	assert.match(shell, /storefrontText\("searchPlaceholder"\)/);
 	assert.match(shell, /import\("\.\/HomeCompactSearchExperience"\)/);
 	assert.match(shell, /onFocusCapture=\{ensureExperience\}/);
 	assert.match(shell, /onPointerEnter=\{scheduleExperience\}/);

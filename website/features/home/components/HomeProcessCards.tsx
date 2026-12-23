@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
@@ -7,55 +8,40 @@ import HomeEyebrow from "@/features/home/components/HomeEyebrow";
 
 interface ProcessCardSpec {
 	i: number;
-	title: string;
+	key: "select" | "order" | "ship" | "receive";
 	en: string;
-	desc: string;
 	num: string;
 	icon: AppIconName;
-	iconLabel: string;
-	stamp: string;
 }
 
 const PROCESS_CARDS: ProcessCardSpec[] = [
 	{
 		i: 1,
-		title: "挑選新鮮",
-		en: "SELECT FRESH",
-		desc: "瀏覽當季蔬果、海鮮與肉品，輕鬆放入購物車。",
+		key: "select",
+		en: "SELECT",
 		num: "01.",
 		icon: "leaf",
-		iconLabel: "挑選新鮮食材",
-		stamp: "精選商品",
 	},
 	{
 		i: 2,
-		title: "完成下單",
+		key: "order",
 		en: "PLACE ORDER",
-		desc: "選擇配送日期與時段，確認地址，安心結帳，全程加密保護。",
 		num: "02.",
 		icon: "buy",
-		iconLabel: "完成下單",
-		stamp: "統一金流",
 	},
 	{
 		i: 3,
-		title: "產地直採",
-		en: "FARM PICKED",
-		desc: "訂單抵達農場，小農當日清晨採收，分裝出貨。",
+		key: "ship",
+		en: "SELLER SHIPS",
 		num: "03.",
 		icon: "discovery",
-		iconLabel: "看清楚產地來源",
-		stamp: "當日採收",
 	},
 	{
 		i: 4,
-		title: "鮮配到府",
-		en: "HOME DELIVERED",
-		desc: "最快隔日抵達，直接送到你家。",
+		key: "receive",
+		en: "RECEIVE",
 		num: "04.",
 		icon: "truck",
-		iconLabel: "鮮配到府",
-		stamp: "快速到貨",
 	},
 ];
 
@@ -92,6 +78,7 @@ interface FinalPos {
 }
 
 export default function HomeProcessCards() {
+	const t = useTranslations("content.homeProcess");
 	const sectionRef = useRef<HTMLElement | null>(null);
 	const cardsRef = useRef<Array<HTMLElement | null>>([]);
 	const stageHeadRef = useRef<HTMLDivElement | null>(null);
@@ -248,17 +235,17 @@ export default function HomeProcessCards() {
 						ref={stageHeadRef}
 						className="stage-head text-center bg-hk-home-paper/[78%] backdrop-blur-[22px] backdrop-saturate-[115%] border border-white/60 rounded-[28px] p-[22px_36px_26px] shadow-[0_20px_40px_-20px_rgba(76,50,20,0.18),0_0_0_1px_rgba(255,255,255,0.4)_inset] [transform-origin:top_center] max-[640px]:w-full max-[640px]:[transform:none] max-[640px]:mb-[18px] max-[640px]:p-[18px_16px_20px] max-[640px]:rounded-[24px] max-[640px]:bg-hk-home-paper max-[640px]:opacity-100"
 					>
-						<HomeEyebrow>品牌故事 · OUR STORY</HomeEyebrow>
+						<HomeEyebrow>{t("eyebrow")}</HomeEyebrow>
 
 						<h2 className="mt-[14px] font-[var(--font-body)] font-black text-[clamp(2.25rem,5.4vw,4.75rem)] leading-[1.05] tracking-[-0.01em] text-hk-home-ink max-[640px]:text-[clamp(2rem,9.6vw,2.625rem)] max-[640px]:leading-[1.04]">
-							從產地出發，
+							{t("headingLead")}
 							<br />
 							<em className="not-italic text-hk-home-accent-700">
-								走進你的日常餐桌
+								{t("headingTail")}
 							</em>
 						</h2>
 						<div className="mt-[14px] font-[var(--font-body)] text-[0.8125rem] font-medium text-hk-home-ink/[70%] tracking-[0.04em] max-[640px]:text-[0.75rem] max-[640px]:leading-[1.5] max-[640px]:tracking-[0.02em]">
-							↓ 一份食材從採收、整理、包裝、配送到開箱 —— 每一步都不只是物流
+							{t("summary")}
 						</div>
 					</div>
 				</div>
@@ -274,13 +261,13 @@ export default function HomeProcessCards() {
 							data-i={card.i}
 						>
 							<h2 className="headline font-[var(--font-body)] font-black text-[2.75rem] leading-[0.95] tracking-[-0.02em] text-hk-home-ink m-0 break-words max-[640px]:text-[clamp(1.875rem,8.8vw,2.375rem)] max-[640px]:leading-[1]">
-								{card.title}
+								{t(`${card.key}.title`)}
 								<span className="block font-['Roboto',var(--font-body)] text-[0.875rem] font-black tracking-[0.18em] text-hk-home-ink/[45%] mt-[10px] leading-[1.2] max-[640px]:text-[0.75rem] max-[640px]:tracking-[0.16em]">
 									{card.en}
 								</span>
 							</h2>
 							<p className="font-[var(--font-body)] text-[0.8125rem] leading-[1.55] text-hk-home-ink/70 mt-[14px] max-w-[22ch] max-[640px]:max-w-none max-[640px]:text-[0.875rem] max-[640px]:leading-[1.65]">
-								{card.desc}
+								{t(`${card.key}.description`)}
 							</p>
 							<div className="num font-['Roboto',var(--font-body)] font-black text-[4.875rem] leading-[1] text-hk-home-ink mt-auto tracking-[-0.04em] max-[640px]:mt-[20px] max-[640px]:text-[3.25rem]">
 								{card.num}
@@ -292,10 +279,10 @@ export default function HomeProcessCards() {
 									className="process-glyph pointer-events-none relative z-[1] block text-[var(--icon-accent)] drop-shadow-[0_10px_16px_rgb(var(--color-ink-700-rgb)/0.16)] max-[640px]:[transform:scale(0.86)]"
 									name={card.icon}
 									size={92}
-									title={card.iconLabel}
+									title={t(`${card.key}.iconLabel`)}
 								/>
 								<span className="stamp absolute font-['Roboto',var(--font-body)] font-black text-[0.6875rem] tracking-[0.18em] text-hk-home-ink/[40%] bottom-[12px] right-[14px]">
-									{card.stamp}
+									{t(`${card.key}.stamp`)}
 								</span>
 							</div>
 						</article>
@@ -318,7 +305,7 @@ export default function HomeProcessCards() {
 					className="stage-cta absolute right-[7vw] bottom-[8vh] z-[6] flex items-center gap-[12px] no-underline font-['Roboto',var(--font-body)] font-black text-[0.9375rem] tracking-[0.18em] px-[28px] py-[18px] rounded-[100px] shadow-[0_14px_30px_-10px_rgb(var(--color-brand-secondary-rgb)/0.56)] transition-[transform_0.3s_cubic-bezier(0.2,0.7,0.2,1),background_0.2s] hover:-translate-y-[2px] max-[640px]:relative max-[640px]:right-auto max-[640px]:bottom-auto max-[640px]:w-fit max-[640px]:mx-auto max-[640px]:mt-[24px] max-[640px]:[transform:none] max-[640px]:px-[22px] max-[640px]:py-[14px] max-[640px]:text-[0.8125rem] max-[640px]:hover:-translate-y-[2px]"
 					href="/market/products"
 				>
-					開始選購 <span className="pip w-[8px] h-[8px] rounded-[100px]" />
+					{t("cta")} <span className="pip w-[8px] h-[8px] rounded-[100px]" />
 				</Link>
 			</div>
 		</section>

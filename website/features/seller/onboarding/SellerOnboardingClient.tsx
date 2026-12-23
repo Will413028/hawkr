@@ -3,6 +3,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
@@ -70,6 +71,7 @@ function OnboardingMark() {
 }
 
 export default function SellerOnboardingClient() {
+	const storefrontText = useTranslations("content.storefront");
 	const router = useObservedRouter("seller_onboarding");
 	const searchParams = useSearchParams();
 	const { status, hasSeller, switchRole, signOut } = useAuth();
@@ -364,7 +366,7 @@ export default function SellerOnboardingClient() {
 							onChange={(e) => setDescription(e.target.value)}
 							minRows={4}
 							maxLength={500}
-							placeholder="請介紹商店特色、主要商品與產地來源，內容將顯示於您的商店頁面，協助買家認識您的品牌。"
+							placeholder={storefrontText("applyIntroPlaceholder")}
 						/>
 						{willApplyStore && (
 							<AgreementCheckbox

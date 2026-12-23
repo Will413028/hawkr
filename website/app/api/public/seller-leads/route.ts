@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
+import { messagesFor } from "@/lib/intl/config";
+import { defaultLocale } from "@/lib/intl/locales";
+import { PRODUCT_CATEGORY_VALUES } from "@/lib/seller/product-categories";
 
 const GOOGLE_FORM_URL =
 	"https://docs.google.com/forms/d/e/1FAIpQLSefqVw5BrXD70RksYvw25ks0x4jD-JEb0zUenKk5JYQxlu3ow/formResponse";
@@ -11,13 +14,7 @@ const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1_000;
 const RATE_LIMIT_REQUESTS = 5;
 const MAX_RATE_LIMIT_BUCKETS = 4_096;
 
-const PRODUCT_TYPES = [
-	"蔬果與農產",
-	"肉品與水產",
-	"加工食品",
-	"飲品與甜點",
-	"禮盒與其他",
-] as const;
+const operatorText = messagesFor(defaultLocale).content.storefront;
 
 const PLAN_LABELS = {
 	starter: "Free 免費（STARTER；月費 0 元＋成交服務費 6%）",
@@ -95,7 +92,7 @@ const sellerLeadSchema = z
 		contactName: plainText(80),
 		phone: optionalPhone,
 		email: optionalEmail,
-		productType: z.enum(PRODUCT_TYPES),
+		productType: z.enum(PRODUCT_CATEGORY_VALUES),
 		plan: z
 			.enum(["starter", "growth", "pro", "undecided"])
 			.optional()
@@ -192,7 +189,7 @@ function googleFormBody(lead: z.infer<typeof sellerLeadSchema>) {
 		"entry.80969214": lead.phone,
 		"entry.939655911": "賣家方案聯絡需求",
 		"entry.409767": [
-			`品牌／農場名稱：${lead.brandName}`,
+			`${operatorText.pricingBrandLabel}：${lead.brandName}`,
 			`商品品類：${lead.productType}`,
 			`想了解的方案：${PLAN_LABELS[lead.plan]}`,
 			`付款週期：${billingCycleLabel(lead.plan, lead.billingCycle)}`,

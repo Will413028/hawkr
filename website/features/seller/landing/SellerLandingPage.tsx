@@ -159,6 +159,11 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 		messages: messagesFor(locale),
 		namespace: "content.sellerLanding",
 	});
+	const storefrontText = createTranslator({
+		locale,
+		messages: messagesFor(locale),
+		namespace: "content.storefront",
+	});
 	const faqs = landingFaqs(t("disputeAnswer"));
 	return [
 		<SellerRecruitmentScrollWorld
@@ -178,15 +183,13 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 						<span>#Hawkr 賣家</span>
 					</div>
 					<h1>
-						生鮮商品
+						{storefrontText("landingHeadingLead")}
 						<br />
-						也能被<em>萬眾矚目</em>嗎?
+						{storefrontText("landingHeadingMiddle")}
+						<em>{storefrontText("landingHeadingAccent")}</em>
+						{storefrontText("landingHeadingTail")}
 					</h1>
-					<p className="lede">
-						{
-							"「Hawkr」是小農、鮮食與食品品牌的自助開店市集。先建立市集內品牌賣場，再依步驟補齊商品、金流與物流設定；完成必要審核後開始販售。"
-						}
-					</p>
+					<p className="lede">{storefrontText("landingLede")}</p>
 					<div className="hero-ctas">
 						<Link className="btn btn-primary" href="/seller/onboarding">
 							開始建立賣場 →
@@ -204,7 +207,7 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 
 			<SellerFeatureOverview />
 
-			<SellerPartnerExpansion />
+			<SellerPartnerExpansion locale={locale} />
 
 			<section
 				className="seller-process seller-snap-section"
@@ -403,11 +406,7 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 						</em>
 					</h2>
 
-					<p className="seller-p">
-						{
-							"不論你是田裡的小農、職人加工坊，還是想轉型的傳統市場攤商，我們都想認識你。"
-						}
-					</p>
+					<p className="seller-p">{storefrontText("landingCtaBody")}</p>
 					<div className="seller-row">
 						<Link className="btn btn-primary btn-lg" href="/seller/onboarding">
 							開始建立賣場 →

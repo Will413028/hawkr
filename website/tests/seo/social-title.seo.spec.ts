@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { SITE_NAME } from "@/lib/seo/metadata";
 import { metaFromHtml, titleFromHtml } from "./_helpers";
 
-const ROOT_DEFAULT_TITLE = "Hawkr — 在地職人的市集";
+const ROOT_DEFAULT_TITLE = "Hawkr — 獨立店家的線上市集";
 const BRAND_SUFFIX = ` | ${SITE_NAME}`;
 
 const ROOT_TITLE_IS_CORRECT = new Set<string>(["/"]);

@@ -42,6 +42,7 @@ const STAR_OPTIONS = [1, 2, 3, 4, 5];
 export default function ReviewClient({ orderNo }: { orderNo: string }) {
 	const router = useObservedRouter("order_review");
 	const t = useTranslations("buyerOrders.reviews");
+	const storefrontText = useTranslations("content.storefront");
 	const { order, loading } = useBuyerOrder(orderNo);
 	const refreshOrders = useRefreshBuyerOrders();
 	const [drafts, setDrafts] = React.useState<Record<string, PerItemDraft>>({});
@@ -195,7 +196,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		<div>
 			<SellerPageShell
 				title="評價商品"
-				subtitle={`訂單 #${orderNo}　·　逐項給分跟留言，協助其他人挑食材。`}
+				subtitle={storefrontText("reviewSubtitle", { orderNo })}
 				actions={
 					<Button
 						href={`/account/orders/${orderNo}`}
@@ -291,7 +292,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 												[key]: { ...d, content: e.target.value },
 											}))
 										}
-										placeholder="分享你的使用體驗：新鮮度 / 包裝 / 物流 / 推不推薦等"
+										placeholder={storefrontText("reviewPlaceholder")}
 										minRows={4}
 										maxLength={500}
 									/>

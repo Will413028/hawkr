@@ -30,6 +30,7 @@ export default function Footer({
 	categoryColumns: React.ReactNode;
 }) {
 	const t = useTranslations("content.returnPolicy");
+	const brandText = useTranslations("content.brand");
 	return (
 		<footer className={FOOTER_ROOT} role="contentinfo" aria-label="頁尾">
 			<div
@@ -37,7 +38,7 @@ export default function Footer({
 			>
 				<div className="min-w-0 max-w-[300px] max-[1200px]:max-w-none max-[1200px]:col-span-full max-[560px]:pb-4">
 					<BrandLogo tone="light" className={FOOTER_BRAND_LOGO} />
-					<p className={FOOTER_BRAND_TAGLINE}>台灣小農與在地職人的線上市集。</p>
+					<p className={FOOTER_BRAND_TAGLINE}>{brandText("footerTagline")}</p>
 					<div className="flex items-center gap-2">
 						<a
 							href="https://www.facebook.com/profile.php?id=61582379055464"

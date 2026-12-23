@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PostListItem } from "@/lib/api/openapi-types";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 vi.mock("@/components/shared/AppImage", () => ({
 	default: () => React.createElement("span"),
@@ -79,6 +80,7 @@ function mount(posts: PostListItem[]) {
 				onLoadMore: () => undefined,
 			}),
 		),
+		{ wrapper: IntlTestWrapper },
 	);
 }
 
@@ -132,6 +134,7 @@ describe("preview posts are structurally read-only", () => {
 					}),
 				),
 			),
+			{ wrapper: IntlTestWrapper },
 		);
 		const levels = Array.from(
 			container.querySelectorAll("h1,h2,h3,h4,h5,h6"),

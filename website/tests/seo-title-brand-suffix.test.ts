@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript-compiler-api";
 import { __setEnvForTest } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
+import { messagesFor } from "../lib/intl/config";
 import { buildRootMetadata, SITE_NAME } from "../lib/seo/metadata";
 
 process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
@@ -305,8 +306,6 @@ test("the JSX scan reaches the <title> elements it is meant to guard", () => {
 
 test("Hawkr-derived feature names keep their brand prefix in the page title, opting out of the template", () => {
 	const expected: Record<string, string> = {
-		"app/[locale]/(public)/feed/page.tsx": "Hawkr 動態",
-		"app/[locale]/(public)/market/products/page.tsx": "Hawkr 市集",
 		"app/[locale]/(account)/account/messages/assistant/[conversationId]/page.tsx":
 			"Hawkr Agent",
 		"app/[locale]/(account)/account/messages/assistant/procurement/page.tsx":
@@ -321,5 +320,13 @@ test("Hawkr-derived feature names keep their brand prefix in the page title, opt
 			own[0].value.startsWith(prefix),
 			`${file}: title "${own[0].value}" must start with "${prefix}"`,
 		);
+	}
+});
+
+test("the feed and market titles from messages keep their Hawkr prefix in both locales", () => {
+	for (const locale of ["zh-TW", "en"] as const) {
+		const meta = messagesFor(locale).content.meta;
+		assert.ok(meta.feedTitle.startsWith("Hawkr "));
+		assert.ok(meta.marketTitle.startsWith("Hawkr "));
 	}
 });

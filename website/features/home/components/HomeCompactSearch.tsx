@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { AssistantEntrySkeleton } from "@/features/procurement-assistant/AssistantEntryLayout";
@@ -41,6 +42,7 @@ export default function HomeCompactSearch({
 	className,
 	recoveryScope = "navbar",
 }: HomeCompactSearchProps) {
+	const storefrontText = useTranslations("content.storefront");
 	const router = useObservedRouter("home_search");
 	const searchAction = useLocalizedHref("/search");
 	const pathname = usePathname() ?? "";
@@ -432,7 +434,7 @@ export default function HomeCompactSearch({
 							className="pointer-events-none absolute inset-0 flex min-w-0 items-center text-sm text-hk-faint [@media(max-width:840px)]:text-base"
 						>
 							<span className="min-w-0 truncate [@media(max-width:840px)]:hidden">
-								搜尋新鮮食材...
+								{storefrontText("searchPlaceholder")}
 							</span>
 							<span className="hidden whitespace-nowrap [@media(max-width:840px)]:inline">
 								搜尋商品

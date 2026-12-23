@@ -288,7 +288,7 @@
 			"pickImage": "Choose image",
 			"aiEnhance": "AI image enhancement",
 			"bodyLabel": "Post text",
-			"bodyPlaceholder": "Share a story from the source, shipping news or seasonal picks…",
+			"bodyPlaceholder": "Share a product story, shipping news or seasonal picks…",
 			"bodyHint": "Type # to add a tag; buyers see this in the feed",
 			"counter": "{length} / 2000 characters · # {tags} / {max}",
 			"bodyRequired": "Enter the post text",
@@ -699,7 +699,18 @@
 		"showcaseOrders": "Orders to ship, shipped and closed are kept apart, and you can ship them right from the list.",
 		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags",
 		"brandStory": {
-			"protection": "Checkout, payment, order updates and after-sales requests all happen on the platform, so you don't have to search private messages to confirm amounts. Every after-sales request has a reply deadline, and the system handles it if the seller misses it."
+			"protection": "Checkout, payment, order updates and after-sales requests all happen on the platform, so you don't have to search private messages to confirm amounts. Every after-sales request has a reply deadline, and the system handles it if the seller misses it.",
+			"eyebrow": "Shop with confidence · WHY HAWKR",
+			"headingLead": "Why buy on",
+			"headingTail": "?",
+			"verifiedLead": "Verified",
+			"verifiedAccent": "shops",
+			"verifiedBody": "A storefront goes public only after the shop passes platform review, so you know who you are buying from. Every order records which shop it came from.",
+			"protectedLead": "Protected",
+			"protectedAccent": "orders",
+			"findLead": "Find",
+			"findAccent": "independent finds",
+			"findBody": "Clothing, homeware, stationery and handmade goods. Product pages show the shop, variants and description, so you get to know who is behind what you buy."
 		},
 		"sellerLanding": {
 			"disputeAnswer": "Buyers request a return or report a missing order from the order page, and you reply and decide on the refund in the Seller Centre. Every step has a deadline: with no reply, the buyer is refunded or the request counts as approved. Both sides can see the history."
@@ -707,6 +718,197 @@
 		"returnPolicy": {
 			"title": "Return and Refund Policy",
 			"footerLink": "Returns and refunds"
+		},
+		"brand": {
+			"title": "Hawkr — The online marketplace for independent shops",
+			"description": "Hawkr is an online marketplace for independent shops. Buy clothing, homeware, stationery, handmade goods and more straight from the people who sell them.",
+			"footerTagline": "The online marketplace for independent shops."
+		},
+		"meta": {
+			"marketTitle": "Hawkr Market — Discover products from independent shops",
+			"marketDescription": "Browse clothing, homeware, stationery and handmade goods from independent shops on Hawkr. Filter by category or keyword and check the shop and product details before you order.",
+			"marketHeading": "Hawkr Market — All products",
+			"feedTitle": "Hawkr Feed — Shop posts and new arrivals",
+			"feedDescription": "Follow your favourite shops on the Hawkr feed for their latest posts, new arrivals and offers, and get to know the people behind the products.",
+			"aboutTitle": "About us",
+			"aboutDescription": "Hawkr is an online marketplace for independent shops. Finding products, checking shops, ordering, paying and after-sales support all happen in one place.",
+			"sellerTitle": "Open your own shop | Start selling on Hawkr",
+			"sellerDescription": "Hawkr gives shops self-service tools to start selling. Create your storefront in the marketplace, add product photos, variants, prices and stock, and set up payments and shipping. After the required shop and product reviews, manage products, orders, shipments, customers, coupons, posts and messages from the seller center.",
+			"pricingTitle": "Hawkr for sellers | Plans for independent shops",
+			"pricingDescription": "Independent shops can create a storefront on Hawkr and start selling after the required reviews. Compare the Free and Pro plans, fees and responsibilities. Actual fees and effective rules are set by the signed contract."
+		},
+		"homeProcess": {
+			"select": {
+				"title": "Choose products",
+				"description": "Browse products from different shops and add your picks to the cart.",
+				"iconLabel": "Choose products",
+				"stamp": "Picked for you"
+			},
+			"order": {
+				"title": "Place your order",
+				"description": "Confirm your address and shipping option, then pay online at checkout.",
+				"iconLabel": "Place your order",
+				"stamp": "Pay online"
+			},
+			"ship": {
+				"title": "The shop ships",
+				"description": "The shop prepares your order and ships it within its handling time.",
+				"iconLabel": "The shop ships",
+				"stamp": "Ships on time"
+			},
+			"receive": {
+				"title": "Receive it",
+				"description": "Check shipping details on the order page and confirm once it arrives.",
+				"iconLabel": "Receive it",
+				"stamp": "Track your order"
+			},
+			"eyebrow": "Our story · OUR STORY",
+			"headingLead": "From the shop",
+			"headingTail": "into your everyday life",
+			"summary": "↓ From choosing, ordering and packing to delivery and unboxing, every step is more than logistics",
+			"cta": "Start shopping"
+		},
+		"about": {
+			"eyebrow": "Meet Hawkr · ABOUT",
+			"headingLead": "Things you love,",
+			"headingAccent": "straight from the shop",
+			"lede": "Hawkr connects independent shops with people who love good things. Clothing, homeware, stationery, handmade goods and more. We don't make the products; we help you reach the shops that make and choose them.",
+			"shop": "Browse the market →",
+			"how": "See how it works",
+			"trustDirect": "Buy straight from shops",
+			"trustPayment": "Secure payment",
+			"trustStory": "Read each shop's story"
+		},
+		"howItWorks": {
+			"eyebrow": "How it works · HOW IT WORKS",
+			"headingLead": "From what you're looking for",
+			"headingMiddle": "to your door,",
+			"headingAccent": "in a few steps",
+			"intro": "No more jumping between social posts, private messages and transfer records. Hawkr keeps finding products, checking shops, ordering, paying and after-sales support together.",
+			"searchAlt": "Search home screen",
+			"searchTagBrowse": "Browse by category",
+			"searchTagFast": "Find it fast",
+			"searchTitle": "Search",
+			"searchBody": "Type a product name or keyword, or start from a market category.",
+			"productAlt": "Product page screen",
+			"productTagInfo": "Product details",
+			"productTagShop": "Shop details",
+			"productTitle": "Check the details",
+			"productBody": "Product pages show the price, variants and shop. Follow a shop you like to keep up with its new products and offers.",
+			"orderAlt": "Order list screen",
+			"orderTagClear": "Clear orders",
+			"orderTagSupport": "After-sales support",
+			"orderTitle": "Order with confidence",
+			"orderBody": "Checkout, payment, order updates and after-sales requests all happen on the platform. No more digging through messages for the amount or losing track of an order."
+		},
+		"partners": {
+			"tagFit": "#WhoCanJoin",
+			"tagList": "#ListGoodProducts",
+			"headingLead": "Have good products?",
+			"headingAccent": "Is listing them hard?",
+			"intro": "You don't need a full website first. Gather product photos, variants and how you supply them, start with your shop profile and list step by step.",
+			"brandLabel": "Personal brands",
+			"brandTitle": "Explain your products",
+			"brandBody": "You design, make or curate products and want another online channel for orders.",
+			"storeLabel": "Physical stores",
+			"storeTitle": "Take familiar items online",
+			"storeBody": "Your products already sell well and you want variants, stock and orders in one place.",
+			"makerLabel": "Craft and design studios",
+			"makerTitle": "Show buyers the care you take",
+			"makerBody": "You have clear materials, sizes and usage notes, and a brand story worth knowing."
+		},
+		"productCategories": {
+			"apparel": "Clothing and accessories",
+			"home": "Home and living",
+			"stationery": "Stationery and crafts",
+			"beauty": "Beauty and care",
+			"electronics": "Electronics accessories",
+			"food": "Food and drink",
+			"other": "Other"
+		},
+		"storefront": {
+			"searchPlaceholder": "Search products…",
+			"stageTitle": "Shop updates",
+			"stageEmptyTitle": "No shop updates yet",
+			"stageEmptyDescription": "Nothing here yet. New arrivals and delivery news appear here once shops post.",
+			"megaMenuEmpty": "Shops are preparing new content. Browse the Hawkr feed in the meantime.",
+			"likeGateTitle": "Sign in to cheer on this shop",
+			"likeGateDescription": "Like the shops you enjoy so more people discover their products.",
+			"commentGateDescription": "Share your thoughts with shops and other buyers.",
+			"settingsFavorites": "Saved products and followed shops",
+			"settingsRecent": "Recently viewed products, shops and posts",
+			"reviewSubtitle": "Order #{orderNo} · Rate and comment on each item to help others choose.",
+			"cartLoginDescription": "Sign in to sync your cart and coupons, see what you picked last time and continue to checkout.",
+			"cartEmptyDescription": "Nothing picked yet? Browse the market and find something you like.",
+			"cartLaterDescription": "Items you set aside. Add them back to the cart whenever you like.",
+			"assistantIconLabel": "AI shopping assistant",
+			"sellerPostsEmpty": "Share today's news with your subscribers.",
+			"sellerAllDone": "Keep it up. Your products are all taken care of today.",
+			"onboardingDescription": "Describe what you sell and your brand story.",
+			"storeIntroHint": "Tell buyers who you are, what you sell and why they should buy from you",
+			"storeIntroTaskHint": "Tell buyers who you are, what you sell and why they should buy from you.",
+			"storePostsEmpty": "New products, shipping news and brand stories from the seller appear here.",
+			"certIndividual": "Sell your own products as an individual",
+			"certProductHint": "For example: clothing / home and living / stationery and crafts",
+			"certDocuments": "Product test reports, brand authorisations or proof of origin help your application; you can submit without them.",
+			"applyIntroPlaceholder": "Describe your shop and main products. This appears on your shop page and helps buyers know your brand.",
+			"scrollStoryLabel": "Story",
+			"scrollStoryTitle": "Pause, and you discover the story.",
+			"scrollEndBody": "Hawkr · Self-service shops for independent sellers",
+			"landingHeadingLead": "Good products",
+			"landingHeadingMiddle": "can also",
+			"landingHeadingAccent": "get noticed",
+			"landingHeadingTail": "?",
+			"landingLede": "Hawkr is a self-service marketplace for independent shops. Create your storefront, complete product, payment and shipping setup, and start selling after the required reviews.",
+			"landingCtaBody": "Whether you are a new personal brand, a craft studio or a physical store going online, we would like to meet you.",
+			"featureProducts": "Keep product details, images, variants and prices in one place. Listing still requires the relevant shop qualification and data review.",
+			"featureProductEdit": "Edit the name, description, category and up to 9 product images",
+			"featureContent": "Use brand posts to share stories and shipping news beyond the listing, then issue shop coupons on your own terms. Issued coupons cannot be edited; withdraw and recreate them to change one.",
+			"featureOperations": "Onboarding progress, daily to-dos and qualification status in one place. Figures are for reference only.",
+			"pricingHeading": "Self-service marketplace for independent shops",
+			"pricingBrandLabel": "Brand or shop name",
+			"pricingResponsibility": "The platform provides the marketplace, transactions, settlement and reconciliation. Sellers are responsible for product information and legality, prices, stock, order acceptance, shipping, service and after-sales. Manual listing, content or photography is arranged separately.",
+			"planDataTitle": "Product data and product information",
+			"planSampleReturn": "You pay shipping both ways. Samples used up by unpacking, trial or styling are consumables and are normally not returned.",
+			"planFactsDuty": "Product information, legality and public claims",
+			"planNoGuarantee": "No. The platform provides the marketplace and transaction foundation and does not guarantee exposure, ranking, conversion or sales.",
+			"planLabelQuestion": "Who is responsible for product labelling?",
+			"planLabelAnswer": "The seller provides and confirms product information and legality. Hawkr can organise, rewrite and flag gaps or risky wording, but does not certify the content, complete legal review or take on product liability.",
+			"planSampleAnswer": "We confirm the arrival date and how samples are handled before the shoot. The seller pays shipping both ways; samples used up by unpacking, trial or styling are normally not returned.",
+			"planExclusions": "Models, location shoots, studio rental, professional styling, complex compositing, video, RAW files, ad placement and media fees.",
+			"planSupportDuty": "Product service, refunds, recalls, product safety incidents and consumer disputes",
+			"reviewPlaceholder": "Share your experience: quality, packaging, delivery, whether you recommend it",
+			"couponNameHint": " / 40 characters · e.g. May spend-and-save"
+		},
+		"aiImageStyles": {
+			"natural": {
+				"label": "Natural and fresh",
+				"prompt": "Enhance the uploaded product photo with a fresh and natural look. Gently boost saturation and brightness while keeping the product's true colors and materials. Apply soft natural lighting and keep the background clean and slightly blurred."
+			},
+			"warm": {
+				"label": "Warm sunlight",
+				"prompt": "Edit the uploaded product photo with a warm sunlight tone. Add golden and orange hues for a late-afternoon atmosphere. Use soft shadows, lower contrast and warm lighting for a gentle, sunlit look."
+			},
+			"crisp": {
+				"label": "Crisp and vivid",
+				"prompt": "Apply a crisp and vivid style to the uploaded product photo. Increase contrast, enhance surface details and boost colors while keeping the image clean and sharp, ideal for e-commerce."
+			},
+			"giftbox": {
+				"label": "Premium gift",
+				"prompt": "Transform the uploaded product photo into a premium gift style. Use soft lighting, refined highlights and mild warm tones. Enhance depth and elegance so the product looks like a luxury gift."
+			},
+			"documentary": {
+				"label": "Documentary",
+				"prompt": "Edit the uploaded product photo with a documentary look. Slightly lower saturation, add texture and realism, and keep natural imperfections. The result should feel authentic and grounded."
+			},
+			"kitchen": {
+				"label": "In use",
+				"prompt": "Apply a lifestyle in-use style to the uploaded product photo. Highlight materials and details with a slightly warm tone and soft natural lighting, as if the product is being used in everyday life."
+			},
+			"clean": {
+				"label": "Pure white",
+				"prompt": "Edit the uploaded product photo in a pure white e-commerce style. Convert the background to #FFFFFF, enhance brightness and contrast, and make the edges clean and colors accurate, like a professional main product image."
+			}
 		}
 	},
 	"payment": {
@@ -965,7 +1167,7 @@
 			"payable": "Due {amount}",
 			"empty": "No orders yet",
 			"emptyFiltered": "No orders: {status}",
-			"emptyHint": "Browse the Hawkr market for fresh produce from small farms.",
+			"emptyHint": "Browse the Hawkr market for new arrivals from independent shops.",
 			"shop": "Visit the market"
 		},
 		"countdown": {

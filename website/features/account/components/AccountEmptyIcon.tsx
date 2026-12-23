@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 
 export type AccountEmptyIconVariant =
@@ -30,7 +31,7 @@ const iconConfig: Record<
 	AccountEmptyIconVariant,
 	{
 		icon: AppIconName;
-		label: string;
+		label: string | { key: "assistantIconLabel" };
 	}
 > = {
 	orders: {
@@ -75,13 +76,26 @@ const iconConfig: Record<
 	},
 	ai: {
 		icon: "sparkle",
-		label: "AI 食材助手",
+		label: { key: "assistantIconLabel" },
 	},
 	notifications: {
 		icon: "notification",
 		label: "通知",
 	},
 };
+
+function TranslatedIcon({
+	name,
+	size,
+	labelKey,
+}: {
+	name: AppIconName;
+	size: number;
+	labelKey: "assistantIconLabel";
+}) {
+	const storefrontText = useTranslations("content.storefront");
+	return <AppIcon name={name} size={size} title={storefrontText(labelKey)} />;
+}
 
 export function AccountEmptyStateIcon({ variant }: AccountEmptyStateIconProps) {
 	return (
@@ -111,7 +125,15 @@ export default function AccountEmptyIcon({
 				.join(" ")}
 		>
 			<span className="grid place-items-center w-full h-full">
-				<AppIcon name={config.icon} size={size} title={config.label} />
+				{typeof config.label === "string" ? (
+					<AppIcon name={config.icon} size={size} title={config.label} />
+				) : (
+					<TranslatedIcon
+						name={config.icon}
+						size={size}
+						labelKey={config.label.key}
+					/>
+				)}
 			</span>
 		</span>
 	);

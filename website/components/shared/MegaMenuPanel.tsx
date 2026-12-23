@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import BannerLoadingSkeleton from "@/components/shared/banner/BannerLoadingSkeleton";
@@ -479,6 +480,7 @@ function WeeklyTopPostCarousel({
 }
 
 function WeeklyTopPostEmpty({ onNavigate }: { onNavigate: () => void }) {
+	const storefrontText = useTranslations("content.storefront");
 	return (
 		<aside
 			className={`flex-[0_0_var(--mega-feature-w,440px)] w-[var(--mega-feature-w,440px)] p-[var(--hkui-space-6)] flex flex-col items-center justify-center text-center gap-[var(--hkui-space-3)] min-h-[220px] overflow-hidden [@media(max-width:840px)]:flex-[1_1_auto] [@media(max-width:840px)]:w-full [@media(max-width:840px)]:min-h-[160px] ${FEATURE_CARD_CHROME}`}
@@ -513,7 +515,7 @@ function WeeklyTopPostEmpty({ onNavigate }: { onNavigate: () => void }) {
 					本週還沒有熱門貼文
 				</strong>
 				<p className="text-[length:var(--hkui-text-small)] text-[var(--hkui-foreground-muted)] m-0 leading-[var(--hkui-line-medium)]">
-					小農與賣家正在準備新鮮內容，先逛逛 Hawkr 動態吧。
+					{storefrontText("megaMenuEmpty")}
 				</p>
 			</div>
 			<Link

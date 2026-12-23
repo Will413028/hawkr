@@ -22,6 +22,7 @@ import {
 import { imageUri } from "@/lib/media/image";
 import { minorUnits, minorUnitsOrZero } from "@/lib/money/minor-units";
 import type { ProductInput } from "@/lib/products/repo";
+import type messages from "@/messages/zh-TW.json";
 
 export const LOW_STOCK_THRESHOLD_MAX = 9999;
 
@@ -97,8 +98,10 @@ export interface Combination {
 	option2: string;
 }
 
+type IssueCode = keyof (typeof messages)["productEditor"]["issues"];
+
 export interface EditorIssue {
-	code: string;
+	code: IssueCode;
 	path: string;
 	params?: Record<string, string | number>;
 }
@@ -363,7 +366,7 @@ export function toProductInput(
 const DIGITS = /^\d+$/;
 
 function issue(
-	code: string,
+	code: IssueCode,
 	path: string,
 	params?: Record<string, string | number>,
 ): EditorIssue {

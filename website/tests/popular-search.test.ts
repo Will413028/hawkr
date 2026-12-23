@@ -42,7 +42,7 @@ test("popular search caps the API list at the homepage density limit", () => {
 
 test("popular search does not invent popularity data when the API is empty", () => {
 	assert.deepEqual(buildPopularSearchItems([]), []);
-	assert.equal(buildPopularSearchPlaceholder([]), "搜尋新鮮食材...");
+	assert.equal(buildPopularSearchPlaceholder([], "fallback"), "fallback");
 });
 
 test("search placeholder follows the first three live popular items", () => {
@@ -54,7 +54,7 @@ test("search placeholder follows the first three live popular items", () => {
 	]);
 
 	assert.equal(
-		buildPopularSearchPlaceholder(items),
+		buildPopularSearchPlaceholder(items, "fallback"),
 		"搜尋冷凍水產、EC限定優惠、貝類...",
 	);
 });
