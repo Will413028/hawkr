@@ -6,7 +6,6 @@ export interface CheckoutFailure {
 	reason: ErrorReason | undefined;
 	metadata: Readonly<Record<string, string>>;
 	rejected: boolean;
-	turnedAway: boolean;
 	removeVoucher: boolean;
 	storeId: string | undefined;
 }
@@ -34,9 +33,6 @@ const UNKNOWN_OUTCOME: readonly Code[] = [
 	Code.DeadlineExceeded,
 	Code.Internal,
 	Code.Unavailable,
-];
-
-const TURNED_AWAY: readonly Code[] = [
 	Code.Unauthenticated,
 	Code.PermissionDenied,
 	Code.ResourceExhausted,
@@ -52,7 +48,6 @@ export function checkoutFailure(err: unknown): CheckoutFailure {
 			? decision.metadata?.storeId || undefined
 			: undefined,
 		rejected: !UNKNOWN_OUTCOME.includes(error.code),
-		turnedAway: TURNED_AWAY.includes(error.code),
 		removeVoucher: VOUCHER_REASONS.includes(decision.reason),
 	};
 }

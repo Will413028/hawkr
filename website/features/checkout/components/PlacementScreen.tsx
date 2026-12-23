@@ -40,18 +40,30 @@ export default function PlacementScreen({
 					{placement.uncertain.message}
 				</p>
 			) : null}
-			<Button
-				type="button"
-				size="sm"
-				disabled={placement.submitting}
-				isLoading={placement.submitting}
-				loadingLabel={t("placing")}
-				onClick={placement.resend}
-			>
-				{t("resend")}
-			</Button>
+			{placement.uncertain.unsendable ? null : (
+				<Button
+					type="button"
+					size="sm"
+					disabled={placement.submitting}
+					isLoading={placement.submitting}
+					loadingLabel={t("placing")}
+					onClick={placement.resend}
+				>
+					{t("resend")}
+				</Button>
+			)}
 			<Button href="/account/orders" variant="bordered" size="sm">
 				{t("viewOrders")}
+			</Button>
+			<Button
+				type="button"
+				variant="light"
+				color="default"
+				size="sm"
+				disabled={placement.submitting}
+				onClick={placement.discard}
+			>
+				{t("discardAttempt")}
 			</Button>
 		</CheckoutNotice>
 	);

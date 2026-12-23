@@ -166,6 +166,7 @@ vi.mock("@/components/ui/Button", () => ({
 				),
 }));
 
+import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
 import CheckoutClient from "./CheckoutClient";
 
 const RECIPIENT = {
@@ -578,6 +579,59 @@ describe("cart checkout", () => {
 		await pressWhenReady("重新送出");
 		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/orders/O1"));
 		expect(readCheckoutDraft()).toBeNull();
+	});
+
+	it("stays locked when the first answer only turns the buyer away", async () => {
+		mocks.confirm.mockRejectedValueOnce(
+			new ConnectError("too many requests", Code.ResourceExhausted),
+		);
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByRole("button", { name: "重新送出" });
+		expect(screen.queryByRole("button", { name: SUBMIT })).toBeNull();
+	});
+
+	it("starts over with the current cart once the buyer finds no new order", async () => {
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mount();
+		await pressWhenReady(SUBMIT);
+		await pressWhenReady("沒有新訂單，重新結帳");
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+		expect(mocks.confirm.mock.calls[1][0].idempotencyKey).not.toBe(
+			mocks.confirm.mock.calls[0][0].idempotencyKey,
+		);
+	});
+
+	it("does not offer to resend a stored request it can no longer read", async () => {
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByRole("button", { name: "重新送出" });
+		const key = LOCAL_PRIVATE_KEYS.checkoutAttempt.key;
+		const stored = JSON.parse(window.sessionStorage.getItem(key) ?? "{}");
+		for (const attempt of Object.values<{ fingerprint: string }>(stored)) {
+			attempt.fingerprint = JSON.stringify({ removedField: 1 });
+		}
+		window.sessionStorage.setItem(key, JSON.stringify(stored));
+		await pressWhenReady("重新送出");
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "重新送出" })).toBeNull(),
+		);
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+		await pressWhenReady("沒有新訂單，重新結帳");
+		await screen.findByRole("button", { name: SUBMIT });
+	});
+
+	it("opens one payment for every order a resend created", async () => {
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mount();
+		await pressWhenReady(SUBMIT);
+		await pressWhenReady("重新送出");
+		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/orders/O1"));
+		expect(mocks.createPayment).toHaveBeenCalledWith({
+			orderNos: ["O1", "O2"],
+		});
 	});
 
 	it("stays locked when a resend is turned away before the order is looked up", async () => {

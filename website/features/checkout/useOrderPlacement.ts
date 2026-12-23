@@ -32,6 +32,7 @@ import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
 import { useRefreshBuyerOrders } from "@/lib/hooks/useBuyerOrders";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
+import { createPayment } from "@/lib/payments/api";
 
 export interface CreatedOrders {
 	orderNos: string[];
@@ -71,6 +72,7 @@ export function useOrderPlacement<
 	const [checkError, setCheckError] = React.useState("");
 	const [uncertain, setUncertain] = React.useState<{
 		message?: string;
+		unsendable?: boolean;
 	} | null>(null);
 	const [placed, setPlaced] = React.useState<Placed | null>(null);
 	const [submitting, setSubmitting] = React.useState(false);
@@ -166,8 +168,7 @@ export function useOrderPlacement<
 		try {
 			created = await current.send(request, key);
 		} catch (error) {
-			const { rejected, turnedAway } = checkoutFailure(error);
-			if (rejected && !(resent && turnedAway)) {
+			if (checkoutFailure(error).rejected) {
 				clearAttempt(scope);
 				setUncertain(null);
 				latest.current.options.onRejected(error);
@@ -187,6 +188,9 @@ export function useOrderPlacement<
 		void refreshOrders();
 		if (created.payOrderNos.length === 0 || !handle) {
 			if (resent) setStatus("leaving");
+			if (created.payOrderNos.length > 0) {
+				await createPayment(created.payOrderNos).catch(() => undefined);
+			}
 			latest.current.router.push(
 				created.payOrderNos.length === 0
 					? `/checkout/success?order=${encodeURIComponent(orderNo)}`
@@ -254,20 +258,36 @@ export function useOrderPlacement<
 				restore();
 				return;
 			}
+			let request: MessageShape<S>;
+			try {
+				request = fromJsonString(
+					latest.current.options.schema,
+					attempt.fingerprint,
+				);
+			} catch {
+				setUncertain({ unsendable: true });
+				return;
+			}
 			exclusively(() =>
-				deliver(
-					attempt.scope,
-					fromJsonString(latest.current.options.schema, attempt.fingerprint),
-					attempt.key,
-					null,
-					true,
-				),
+				deliver(attempt.scope, request, attempt.key, null, true),
 			);
+		},
+		discard: () => {
+			if (submittingRef.current) return;
+			const attempt = storedAttempt(latest.current.options.ownsAttempt);
+			if (attempt) clearAttempt(attempt.scope);
+			restore();
 		},
 	};
 }
 
 export type OrderPlacement = Pick<
 	ReturnType<typeof useOrderPlacement>,
-	"status" | "checkError" | "uncertain" | "submitting" | "recheck" | "resend"
+	| "status"
+	| "checkError"
+	| "uncertain"
+	| "submitting"
+	| "recheck"
+	| "resend"
+	| "discard"
 >;
