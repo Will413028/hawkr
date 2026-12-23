@@ -407,7 +407,11 @@
       "CARRIER_OTHER": "Other",
       "CARRIER_SEVEN_ELEVEN": "7-ELEVEN pickup"
     },
+    "OrderCancellation": {
+      "status_changed_notice": "This order has changed. We've refreshed it."
+    },
     "OrderCancellationReason": {
+      "ORDER_CANCELLATION_REASON_BUYER_REQUESTED": "Cancelled by the buyer",
       "ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": "Cancelled with another order from the same checkout",
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "Seller did not ship in time",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "Payment not completed in time",

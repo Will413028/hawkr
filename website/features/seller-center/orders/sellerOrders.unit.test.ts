@@ -735,22 +735,25 @@ describe("seller cancellation", () => {
 	it.each([
 		{ name: "contract", fulfill: true, contract: false, shown: false },
 		{ name: "fulfil", fulfill: false, contract: true, shown: true },
-	])("without the $name capability the cancel button is shown: $shown", async (c) => {
-		env.fulfill = c.fulfill;
-		env.contract = c.contract;
-		serve({
-			GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
-			GetMyOrderEarnings: earnings,
-		});
-		mountDetail();
-		await screen.findByText(/0912000000/);
-		expect(screen.queryByRole("button", { name: "取消訂單" }) !== null).toBe(
-			c.shown,
-		);
-		expect(
-			screen.queryByRole("button", { name: "填寫出貨資訊" }) !== null,
-		).toBe(c.fulfill);
-	});
+	])(
+		"without the $name capability the cancel button is shown: $shown",
+		async (c) => {
+			env.fulfill = c.fulfill;
+			env.contract = c.contract;
+			serve({
+				GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
+				GetMyOrderEarnings: earnings,
+			});
+			mountDetail();
+			await screen.findByText(/0912000000/);
+			expect(screen.queryByRole("button", { name: "取消訂單" }) !== null).toBe(
+				c.shown,
+			);
+			expect(
+				screen.queryByRole("button", { name: "填寫出貨資訊" }) !== null,
+			).toBe(c.fulfill);
+		},
+	);
 
 	it("does not promise a refund for a zero amount order", async () => {
 		serve({

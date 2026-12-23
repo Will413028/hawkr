@@ -8,6 +8,7 @@ import {
 import { goTrimmedRuneCount } from "@hawkr/api/text/server-text";
 import {
 	orderingBuyerOrderCancelAlreadyCancelled,
+	orderingOrderCancellationStatusChangedNotice,
 	orderingSellerOrderCancelAction,
 	orderingSellerOrderCancelRefundNote,
 } from "@hawkr/ui-text/keys";
@@ -144,7 +145,7 @@ export default function CancelSellerOrderDialog({
 					<p className="m-0 text-sm" role="status">
 						{order.status === OrderStatus.CANCELLED
 							? ut(orderingBuyerOrderCancelAlreadyCancelled())
-							: t("changed")}
+							: ut(orderingOrderCancellationStatusChangedNotice())}
 					</p>
 					<div className="flex justify-end">
 						<Button variant="bordered" color="default" onClick={onClose}>

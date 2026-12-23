@@ -78,6 +78,7 @@ const (
 	CancelReasonStoreSuspended         = model.CancelReasonStoreSuspended
 	CancelReasonCheckoutGroupCancelled = model.CancelReasonCheckoutGroupCancelled
 	CancelReasonSellerCancelled        = model.CancelReasonSellerCancelled
+	CancelReasonBuyerRequested         = model.CancelReasonBuyerRequested
 	CancelReasonHandlingOverdue        = model.CancelReasonHandlingOverdue
 
 	ReturnRequested   = model.ReturnRequested

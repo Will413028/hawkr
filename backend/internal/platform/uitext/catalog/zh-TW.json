@@ -1174,6 +1174,15 @@
       "description": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。",
       "descriptionOverride": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。"
     },
+    "ordering.OrderCancellation.status_changed_notice": {
+      "message": "這筆訂單的狀態已經改變，已為你重新整理。",
+      "description": "送出取消時訂單狀態已經改變，畫面已重新讀取。"
+    },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED": {
+      "message": "買家取消",
+      "description": "買家在出貨前取消訂單。",
+      "descriptionOverride": "買家在出貨前取消訂單。"
+    },
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": {
       "message": "同次結帳的訂單一併取消",
       "description": "訂單取消原因：同一次結帳的另一張訂單未付款被取消",

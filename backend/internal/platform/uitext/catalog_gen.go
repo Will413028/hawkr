@@ -1256,6 +1256,13 @@ func (t Text) OrderingCarrier(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingOrderCancellationStatusChangedNotice() string {
+	if t.Locale() == EN {
+		return "This order has changed. We've refreshed it."
+	}
+	return "這筆訂單的狀態已經改變，已為你重新整理。"
+}
+
 func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1269,6 +1276,8 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 			return "Seller did not ship in time", true
 		case "SELLER_CANCELLED":
 			return "Cancelled by the seller", true
+		case "BUYER_REQUESTED":
+			return "Cancelled by the buyer", true
 		}
 	}
 	switch v {
@@ -1282,6 +1291,8 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 		return "賣家逾期未出貨", true
 	case "SELLER_CANCELLED":
 		return "賣家取消", true
+	case "BUYER_REQUESTED":
+		return "買家取消", true
 	}
 	return "", false
 }

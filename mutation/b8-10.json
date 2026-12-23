@@ -161,6 +161,51 @@
       "new": "hasCapability(self, SellerCapability.ORDER_FULFILL),",
       "test": "features/seller-center/orders/sellerOrders.unit.test.ts capability the cancel button is shown",
       "why": "取消按鈕改看履約能力"
+    },
+    {
+      "id": "buyer-pending-cancel-without-reason",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "baseReason: model.CancelReasonBuyerRequested, ",
+      "new": "",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup$",
+      "why": "買家取消待付款單沒有原因碼"
+    },
+    {
+      "id": "buyer-paid-cancel-without-reason",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "reason: model.CancelReasonBuyerRequested, ",
+      "new": "reason: \"\", ",
+      "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
+      "why": "買家取消已付款單沒有原因碼"
+    },
+    {
+      "id": "late-payment-refund-not-derived",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "late, err := s.latePaymentRefunds(ctx, unpaid)",
+      "new": "late, err := s.latePaymentRefunds(ctx, unpaid[:0])",
+      "test": "internal/modules/ordering ^TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund$",
+      "why": "取消後到帳的退款不顯示"
+    },
+    {
+      "id": "late-payment-unsuccessful-payment-shows-refund",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "onlyWhenRefunded: p.Status != payment.PaymentSucceeded,",
+      "new": "onlyWhenRefunded: p.Status == \"\",",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation$/^no_successful_payment$",
+      "why": "沒有成功付款的取消單也顯示退款處理中"
+    },
+    {
+      "id": "website-open-dialog-offers-cancel-on-paid-quote",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/CancelOrderDialog.tsx",
+      "old": "order.status === OrderStatus.PAID && order.source === OrderSource.QUOTE;",
+      "new": "order.status === OrderStatus.PAID && order.source === OrderSource.UNSPECIFIED;",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts stops offering cancel when a pending quote order turns out paid",
+      "why": "開著的視窗在詢價單付款後仍可按取消"
     }
   ]
 }

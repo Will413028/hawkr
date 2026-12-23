@@ -30,7 +30,7 @@ func TestRefundStatesFollowThePaymentStatusAndStayInProgressWhenPaymentHasNoReco
 			order := uuid.NewV7()
 			var refunds []payment.PaymentRefund
 			if tc.found {
-				refunds = append(refunds, payment.PaymentRefund{RequestKey: "cancel:a", Status: tc.status})
+				refunds = append(refunds, payment.PaymentRefund{RequestKey: "cancel:a", Status: tc.status, Amount: 660})
 			}
 			got := refundStates([]refundSubject{{orderID: order, requestKey: "cancel:a", amount: 660}}, refunds)[order]
 			if got.State != tc.want || got.Amount != 660 {
@@ -59,6 +59,74 @@ func TestCancelSellerOrderRequiresAReasonWithinTheLimit(t *testing.T) {
 			var e *apperr.Error
 			if apperr.KindOf(err) != apperr.KindInvalidInput || !errors.As(err, &e) || e.Reason != tc.reason {
 				t.Fatalf("err = %v", err)
+			}
+		})
+	}
+}
+
+type readPayments struct {
+	Payments
+	payments []payment.OrderPayment
+	refunds  []payment.PaymentRefund
+	reads    int
+}
+
+func (p *readPayments) PaymentsByOrderNos(context.Context, []string) ([]payment.OrderPayment, error) {
+	p.reads++
+	return p.payments, nil
+}
+
+func (p *readPayments) RefundsByRequestKeys(context.Context, []string) ([]payment.PaymentRefund, error) {
+	p.reads++
+	return p.refunds, nil
+}
+
+func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testing.T) {
+	t.Parallel()
+	paymentID := uuid.NewV7()
+	const key = "O-LATE"
+	lateKey := "late_pay:" + paymentID.String() + ":" + key
+	for name, tc := range map[string]struct {
+		status payment.PaymentStatus
+		refund []payment.PaymentRefund
+		want   *model.OrderRefund
+	}{
+		"no successful payment": {status: payment.PaymentCanceled},
+		"paid without a refund yet": {
+			status: payment.PaymentSucceeded,
+			want:   &model.OrderRefund{State: model.RefundStateInProgress, Amount: 640},
+		},
+		"refunded": {
+			status: payment.PaymentSucceeded,
+			refund: []payment.PaymentRefund{{RequestKey: lateKey, Status: payment.RefundSucceeded, Amount: 630}},
+			want:   &model.OrderRefund{State: model.RefundStateRefunded, Amount: 630},
+		},
+		"refund recorded on a payment no longer successful": {
+			status: payment.PaymentAnomaly,
+			refund: []payment.PaymentRefund{{RequestKey: lateKey, Status: payment.RefundFailed, Amount: 640}},
+			want:   &model.OrderRefund{State: model.RefundStateNotCompleted, Amount: 640},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cancelled := model.Order{ID: uuid.NewV7(), OrderNo: key, Status: model.StatusCancelled, PayableAmount: 660}
+			fake := &readPayments{
+				payments: []payment.OrderPayment{{
+					Payment: payment.Payment{ID: paymentID, Status: tc.status},
+					Order:   payment.PaymentOrderReceivable{OrderNo: key, Amount: 640},
+				}},
+				refunds: tc.refund,
+			}
+			got, err := (&Service{d: Deps{Payments: fake}}).OrderRefunds(context.Background(), []model.Order{cancelled})
+			if err != nil {
+				t.Fatal(err)
+			}
+			refund, ok := got[cancelled.ID]
+			if ok != (tc.want != nil) || tc.want != nil && refund != *tc.want {
+				t.Fatalf("refund = %+v (present %v), want %+v", refund, ok, tc.want)
+			}
+			if fake.reads > 2 {
+				t.Fatalf("payment reads = %d, want one batch each", fake.reads)
 			}
 		})
 	}

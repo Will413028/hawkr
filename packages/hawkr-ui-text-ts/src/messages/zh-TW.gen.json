@@ -407,7 +407,11 @@
       "CARRIER_OTHER": "其他",
       "CARRIER_SEVEN_ELEVEN": "7-11 交貨便"
     },
+    "OrderCancellation": {
+      "status_changed_notice": "這筆訂單的狀態已經改變，已為你重新整理。"
+    },
     "OrderCancellationReason": {
+      "ORDER_CANCELLATION_REASON_BUYER_REQUESTED": "買家取消",
       "ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": "同次結帳的訂單一併取消",
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "賣家逾期未出貨",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "逾時未付款",

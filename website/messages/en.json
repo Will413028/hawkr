@@ -901,7 +901,6 @@
 		"reasonRequired": "Enter a reason.",
 		"reasonTooLong": "Use {max} characters or fewer.",
 		"cancelled": "Order cancelled",
-		"changed": "This order has changed. We've refreshed it.",
 		"unknownResult": "We couldn't confirm the result. Refresh before trying again.",
 		"refresh": "Refresh"
 	},

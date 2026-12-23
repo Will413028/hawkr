@@ -9,7 +9,6 @@ import {
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
 	orderingBuyerOrderCancelAction,
-	orderingBuyerOrderCancelQuoteNotice,
 	orderingBuyerOrderConfirmReceiptAction,
 	orderingBuyerOrderPaidBanner,
 	orderingBuyerOrderPayAction,
@@ -25,6 +24,7 @@ import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import CancelOrderDialog from "@/features/account/screens/orders/CancelOrderDialog";
 import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
+import QuoteCancelNotice from "@/features/account/screens/orders/QuoteCancelNotice";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
 import OrderAmountSummary from "@/features/orders/components/OrderAmountSummary";
 import OrderLineList from "@/features/orders/components/OrderLineList";
@@ -331,17 +331,5 @@ function StatusBanner({
 				<div className="flex flex-wrap gap-2 max-sm:justify-end">{action}</div>
 			) : null}
 		</section>
-	);
-}
-
-function QuoteCancelNotice({ order }: { order: BuyerOrder }) {
-	const ut = useUiText();
-	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<p className="m-0 text-sm text-hk-body">
-				{ut(orderingBuyerOrderCancelQuoteNotice())}
-			</p>
-			{order.store ? <SellerChatButton sellerId={order.store.id} /> : null}
-		</div>
 	);
 }

@@ -296,7 +296,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 				args := SubmitRefundArgs{
 					OrderNo:    po.OrderNo,
 					Amount:     po.Amount,
-					RequestKey: fmt.Sprintf("late_pay:%s:%s", evt.PaymentID, po.OrderNo),
+					RequestKey: model.LatePaymentRefundKey(evt.PaymentID, po.OrderNo),
 					Auto:       true,
 				}
 				opts := args.InsertOpts()
@@ -533,7 +533,7 @@ func systemGroupCancel(reason model.CancellationReason, triggeredStoreID int64, 
 }
 
 func (s *Service) CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID uuid.UUID) error {
-	spec := groupCancel{role: model.RoleBuyer, mustInclude: orderID}
+	spec := groupCancel{role: model.RoleBuyer, baseReason: model.CancelReasonBuyerRequested, mustInclude: orderID}
 	err := s.cancelPendingGroup(ctx, cancelTarget{checkoutID: checkoutID, orderID: orderID}, spec, s.d.Now().UTC())
 	if errors.Is(err, errGroupStateChanged) {
 		return nil
@@ -587,16 +587,12 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 			}
 			for _, c := range candidates {
 				reason := reasonForCandidate(c, spec.baseReason, spec.triggeredStoreID, now)
-				var reasonCode *string
-				if reason != "" {
-					code := string(reason)
-					reasonCode = &code
-				}
+				reasonCode := string(reason)
 				if err := s.repo.InsertCancellation(ctx, store.InsertCancellationParams{
 					ID:         s.d.NewID(),
 					OrderID:    c.id,
 					Role:       string(spec.role),
-					ReasonCode: reasonCode,
+					ReasonCode: &reasonCode,
 					Remark:     nil,
 					CreatedAt:  now,
 				}); err != nil {

@@ -179,6 +179,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingBuyerOrderShippedBanner(goldenString(c, "time")), true
 	case "ordering.Carrier":
 		return t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
+	case "ordering.OrderCancellation.status_changed_notice":
+		return t.OrderingOrderCancellationStatusChangedNotice(), true
 	case "ordering.OrderCancellationReason":
 		return t.OrderingOrderCancellationReason(goldenEnum(c.Value, "ORDER_CANCELLATION_REASON_"))
 	case "ordering.OrderCancellationRole":

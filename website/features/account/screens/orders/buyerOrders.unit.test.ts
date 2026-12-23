@@ -36,7 +36,12 @@ vi.mock("@/components/shared/Link", () => ({
 	}) => React.createElement("a", { href, ...rest }, children),
 }));
 vi.mock("@/features/seller/components/SellerChatButton", () => ({
-	default: () => React.createElement("span", { "data-testid": "seller-chat" }),
+	default: ({ onOpen }: { onOpen?: () => void }) =>
+		React.createElement("button", {
+			type: "button",
+			"data-testid": "seller-chat",
+			onClick: onOpen,
+		}),
 }));
 vi.mock("@/lib/auth/use-account-status", () => ({
 	useAccountStatus: () => "signedIn",
@@ -662,6 +667,37 @@ describe("buyer cancellation", () => {
 		).toBeTruthy();
 		expect(screen.getAllByTestId("seller-chat").length).toBe(2);
 		expect(button("取消訂單")).toBeNull();
+	});
+
+	it("stops offering cancel when a pending quote order turns out paid", async () => {
+		const quote = { source: "ORDER_SOURCE_QUOTE" };
+		let paid = false;
+		serve({
+			GetOrder: () =>
+				connectOk({
+					order: detail(
+						paid ? "ORDER_STATUS_PAID" : "ORDER_STATUS_PENDING_PAYMENT",
+						quote,
+					),
+				}),
+			CancelOrder: () => {
+				paid = true;
+				return statusInvalid();
+			},
+		});
+		mountDetail();
+		const dialog = await openDialog();
+		submit(dialog);
+		expect(
+			await dialog.findByText(
+				"這是依你的需求報價的訂單，付款後請聯絡賣家取消。",
+			),
+		).toBeTruthy();
+		expect(dialog.getByTestId("seller-chat")).toBeTruthy();
+		expect(dialog.queryByRole("button", { name: "取消訂單" })).toBeNull();
+		expect(dialog.queryByText(/退回原付款方式/)).toBeNull();
+		fireEvent.click(dialog.getByTestId("seller-chat"));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 
 	it("labels the refund in the list", async () => {

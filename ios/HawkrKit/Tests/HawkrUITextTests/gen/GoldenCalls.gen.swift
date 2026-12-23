@@ -206,6 +206,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_OTHER": 10,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_SEVEN_ELEVEN": 6,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED": 6,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": 3,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": 4,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": 1,
@@ -614,6 +615,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingBuyerOrderShippedBanner(locale, time: try golden.string("time"))
   case "ordering.Carrier":
     return Hawkr_Ordering_V1alpha1_Carrier(rawValue: try number("hawkr.ordering.v1alpha1.Carrier", golden.value ?? ""))!.uiText(locale)
+  case "ordering.OrderCancellation.status_changed_notice":
+    return orderingOrderCancellationStatusChangedNotice(locale)
   case "ordering.OrderCancellationReason":
     return Hawkr_Ordering_V1alpha1_OrderCancellationReason(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationReason", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderCancellationRole":

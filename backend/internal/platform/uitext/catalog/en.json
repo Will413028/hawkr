@@ -384,6 +384,12 @@
     "ordering.Carrier.CARRIER_SEVEN_ELEVEN": {
       "message": "7-ELEVEN pickup"
     },
+    "ordering.OrderCancellation.status_changed_notice": {
+      "message": "This order has changed. We've refreshed it."
+    },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED": {
+      "message": "Cancelled by the buyer"
+    },
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": {
       "message": "Cancelled with another order from the same checkout"
     },

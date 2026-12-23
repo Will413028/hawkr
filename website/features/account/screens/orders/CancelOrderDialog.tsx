@@ -2,6 +2,7 @@
 
 import {
 	type BuyerOrder,
+	OrderSource,
 	OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
@@ -14,6 +15,7 @@ import {
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import QuoteCancelNotice from "@/features/account/screens/orders/QuoteCancelNotice";
 import CancelSubmitError from "@/features/orders/components/CancelSubmitError";
 import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
 import {
@@ -43,13 +45,17 @@ export default function CancelOrderDialog({
 		onClose();
 	};
 
+	const paidQuote =
+		order.status === OrderStatus.PAID && order.source === OrderSource.QUOTE;
 	const cancellable =
 		order.status === OrderStatus.PENDING_PAYMENT ||
-		order.status === OrderStatus.PAID;
+		(order.status === OrderStatus.PAID && !paidQuote);
 	const payable = order.amounts?.payableAmount;
 
 	let body: React.ReactNode;
-	if (!busy && order.status === OrderStatus.CANCELLED) {
+	if (paidQuote) {
+		body = <QuoteCancelNotice order={order} onChatOpen={close} />;
+	} else if (!busy && order.status === OrderStatus.CANCELLED) {
 		body = (
 			<p className="m-0">{ut(orderingBuyerOrderCancelAlreadyCancelled())}</p>
 		);
@@ -85,7 +91,7 @@ export default function CancelOrderDialog({
 			isDismissable={!cancel.isPending}
 			title={t("title")}
 			footer={
-				busy || cancellable ? (
+				!paidQuote && (busy || cancellable) ? (
 					<>
 						<Button
 							variant="bordered"

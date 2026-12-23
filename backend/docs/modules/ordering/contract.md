@@ -78,7 +78,7 @@
 - 明細評價狀態 `OrderLine.review_state`：只有買家的 `ListOrders`、`GetOrder` 填，賣家與後台是 `UNSPECIFIED`。`REVIEWED`：這個訂單項目已有評價（被下架的也算）；`REVIEWABLE`：`CreateReview` 此刻會接受（規則見 `backend/docs/modules/review.md` §2）；其餘是 `NOT_REVIEWABLE`。展示層一次向 review 讀整頁，讀不到時整個請求失敗。
 - 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名以 rune 計：3 個以上是首字＋`***`＋尾字，2 個是首字＋`***`，1 個是 `***`（不透露長度），空字串照回空字串；詳情的 `buyer_note` 回空值，列表本來就不帶備註。兩支 `RevealRecipientContact` 回完整值與備註。店主本人與買家看到的內容不遮。
 - 金額是 `google.type.Money`；`quantity` 是整數；`unit` 只有詢價訂單有值（`hawkr.common.v1alpha1.Unit`）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
-- 取消原因 `OrderCancellationReason` 是系統的四種加賣家取消（`SELLER_CANCELLED`）；買家取消帶 `BUYER_REQUESTED`，賣家取消另帶 `remark`。
+- 取消原因 `OrderCancellationReason` 是系統的四種、賣家取消（`SELLER_CANCELLED`，另帶 `remark`）與買家取消（`BUYER_REQUESTED`）。
 - 退款結果 `refund`：買家與賣家的列表與詳情都帶，推導見規格 §6.4；後台沿用自己的 `PaymentRefundStatus` 原始值。
 - 其餘尚未實作的方法的冪等性、停權帳號可否呼叫、請求上限於對應步驟定稿。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
 - 之後的售後回應沿用 `CapOrderFulfill`、取消用 `CapOrderContract`，隨各自步驟定稿。

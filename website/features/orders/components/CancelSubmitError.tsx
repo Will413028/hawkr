@@ -3,11 +3,12 @@
 import { ConnectError } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { orderingOrderCancellationStatusChangedNotice } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { isResultUnknown } from "@/lib/connect/result-unknown";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 
 export default function CancelSubmitError({
 	error,
@@ -18,6 +19,7 @@ export default function CancelSubmitError({
 }) {
 	const t = useTranslations("orderCancel");
 	const defaults = useDefaultErrorText();
+	const ut = useUiText();
 	if (!error) return null;
 
 	const unknown = isResultUnknown(error);
@@ -32,7 +34,7 @@ export default function CancelSubmitError({
 				{unknown
 					? t("unknownResult")
 					: changed
-						? t("changed")
+						? ut(orderingOrderCancellationStatusChangedNotice())
 						: actionErrorText(error, defaults)}
 			</p>
 			{unknown ? (

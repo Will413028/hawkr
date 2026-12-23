@@ -23,6 +23,8 @@ type refundPayments struct {
 	*payment.Module
 	mu       sync.Mutex
 	statuses map[string]payment.PaymentRefundStatus
+	amounts  map[string]int64
+	paid     []payment.OrderPayment
 	asked    [][]string
 	created  []payment.RefundRequest
 }
@@ -34,10 +36,16 @@ func (p *refundPayments) RefundsByRequestKeys(_ context.Context, keys []string) 
 	var out []payment.PaymentRefund
 	for _, k := range keys {
 		if st, ok := p.statuses[k]; ok {
-			out = append(out, payment.PaymentRefund{RequestKey: k, Status: st})
+			out = append(out, payment.PaymentRefund{RequestKey: k, Status: st, Amount: p.amounts[k]})
 		}
 	}
 	return out, nil
+}
+
+func (p *refundPayments) PaymentsByOrderNos(context.Context, []string) ([]payment.OrderPayment, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.paid), nil
 }
 
 func (p *refundPayments) CreatePaymentRefund(_ context.Context, in payment.RefundRequest) (payment.PaymentRefund, error) {
@@ -115,11 +123,11 @@ func TestStep10BuyerCancelsEveryPendingOrderOfTheCheckout(t *testing.T) {
 		t.Fatalf("replay = %+v err=%v, want the first result", again, err)
 	}
 	for _, o := range []CreatedOrder{ordA, ordB} {
-		if n, role, reason, _ := f.cancellationRows(t, o.OrderID); n != 1 || role != "BUYER" || reason != "" {
+		if n, role, reason, _ := f.cancellationRows(t, o.OrderID); n != 1 || role != "BUYER" || reason != "BUYER_REQUESTED" {
 			t.Fatalf("%s cancellation = %d %q %q", o.OrderNo, n, role, reason)
 		}
 		events := f.cancelEvents(o.OrderNo)
-		if len(events) != 1 || events[0].Paid {
+		if len(events) != 1 || events[0].Paid || events[0].ReasonCode != CancelReasonBuyerRequested {
 			t.Fatalf("%s events = %+v, want one unpaid cancellation", o.OrderNo, events)
 		}
 	}
@@ -148,6 +156,9 @@ func TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund(t *te
 	}
 	if st := f.voucherStatus(t, voucher); st != "AVAILABLE" {
 		t.Fatalf("voucher = %s, want AVAILABLE", st)
+	}
+	if _, role, reason, _ := f.cancellationRows(t, o.ID); role != "BUYER" || reason != "BUYER_REQUESTED" || f.cancelEvents(o.No)[0].ReasonCode != CancelReasonBuyerRequested {
+		t.Fatalf("paid cancellation = %q %q", role, reason)
 	}
 	again, err := f.ordering.CancelOrder(ctx, o.Owner.BuyerID, o.No)
 	if err != nil || !again.CancelledAt.Equal(first.CancelledAt) {
@@ -344,7 +355,7 @@ func TestStep10RefundStateIsReadFromPaymentInOneBatch(t *testing.T) {
 	ctx := context.Background()
 	orders := []fulfillmentOrder{f.paidOrder(t, "s10-ref-a", nil, 1), f.paidOrder(t, "s10-ref-b", nil, 1), f.paidOrder(t, "s10-ref-c", nil, 1)}
 	open := f.paidOrder(t, "s10-ref-open", nil, 1)
-	payments := &refundPayments{Module: f.payments, statuses: map[string]payment.PaymentRefundStatus{}}
+	payments := &refundPayments{Module: f.payments, statuses: map[string]payment.PaymentRefundStatus{}, amounts: map[string]int64{}}
 	svc := f.fulfillmentServiceWith(t, payments)
 	keys := make([]string, len(orders))
 	for i, o := range orders {
@@ -357,6 +368,7 @@ func TestStep10RefundStateIsReadFromPaymentInOneBatch(t *testing.T) {
 		}
 		keys[i] = "cancel:" + id.String()
 	}
+	payments.amounts[keys[1]], payments.amounts[keys[2]] = orders[1].Amount, orders[2].Amount
 	payments.statuses[keys[1]] = payment.RefundSucceeded
 	payments.statuses[keys[2]] = payment.RefundFailed
 	var views []Order
@@ -382,6 +394,63 @@ func TestStep10RefundStateIsReadFromPaymentInOneBatch(t *testing.T) {
 	}
 	if len(payments.asked) != 1 || len(payments.asked[0]) != 3 {
 		t.Errorf("payment reads = %v, want one batch of three", payments.asked)
+	}
+}
+
+func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	ctx := context.Background()
+	res, storeA, _ := f.twoStoreCheckout(t, "s10-late-pay")
+	ord := orderByStore(t, res.Orders, storeA)
+	owner := f.orderOwner(t, ord.OrderNo)
+	if _, err := f.ordering.CancelOrder(ctx, owner, ord.OrderNo); err != nil {
+		t.Fatal(err)
+	}
+	payments := &refundPayments{Module: f.payments, statuses: map[string]payment.PaymentRefundStatus{}, amounts: map[string]int64{}}
+	svc := f.fulfillmentServiceWith(t, payments)
+	refundOf := func() (OrderRefund, bool) {
+		t.Helper()
+		d, err := f.ordering.BuyerOrderView(ctx, owner, ord.OrderNo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.OrderRefunds(ctx, []Order{d.Order})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, ok := got[ord.OrderID]
+		return r, ok
+	}
+	if r, ok := refundOf(); ok {
+		t.Fatalf("refund without a payment = %+v", r)
+	}
+
+	paymentID := uuid.NewV7()
+	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
+		PaymentID: paymentID, Status: payment.PaymentSucceeded,
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: ord.OrderNo, Amount: ord.PayableAmount, Currency: "TWD"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	payments.paid = []payment.OrderPayment{{
+		Payment: payment.Payment{ID: paymentID, Status: payment.PaymentSucceeded},
+		Order:   payment.PaymentOrderReceivable{OrderNo: ord.OrderNo, Amount: ord.PayableAmount},
+	}}
+	jobsQueued := f.jobArgsByKind(t, "ordering.submit_refund")
+	if len(jobsQueued) != 1 {
+		t.Fatalf("refund jobs = %d, want 1", len(jobsQueued))
+	}
+	var args lifecycle.SubmitRefundArgs
+	if err := json.Unmarshal(jobsQueued[0], &args); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := refundOf(); !ok || r.State != RefundStateInProgress || r.Amount != ord.PayableAmount {
+		t.Fatalf("refund before it exists = %+v %v", r, ok)
+	}
+	payments.statuses[args.RequestKey], payments.amounts[args.RequestKey] = payment.RefundSucceeded, args.Amount
+	if r, ok := refundOf(); !ok || r.State != RefundStateRefunded || r.Amount != ord.PayableAmount {
+		t.Fatalf("refund after it succeeded = %+v %v", r, ok)
 	}
 }
 

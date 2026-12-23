@@ -358,3 +358,36 @@ func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t 
 		t.Fatalf("attempts = %d events = %+v", attempts, r.cancelEvts)
 	}
 }
+
+func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
+	checkoutID, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	r := newFakeRepo()
+	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{
+		{ID: first, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 11, PaymentDueAt: now.Add(time.Hour)},
+		{ID: second, OrderNo: "O2", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 12, PaymentDueAt: now.Add(-time.Hour)},
+	}
+	svc := newWithRepo(Deps{
+		Workspace: &fakeWorkspace{},
+		Jobs:      &recordingJobs{},
+		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:   &fakeCatalog{},
+		Coupon:    &fakeCoupon{},
+		Payments:  &fakePayments{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return now },
+	}, r)
+
+	if err := svc.CancelPendingByBuyer(context.Background(), &checkoutID, first); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.cancels) != 2 || len(r.cancelEvts) != 2 {
+		t.Fatalf("cancellations = %d events = %d, want 2", len(r.cancels), len(r.cancelEvts))
+	}
+	for i, c := range r.cancels {
+		if c.ReasonCode == nil || *c.ReasonCode != "BUYER_REQUESTED" || r.cancelEvts[i].ReasonCode != model.CancelReasonBuyerRequested {
+			t.Errorf("cancellation %d = %v, event %q", i, c.ReasonCode, r.cancelEvts[i].ReasonCode)
+		}
+	}
+}

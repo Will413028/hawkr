@@ -901,7 +901,6 @@
 		"reasonRequired": "請填寫取消原因",
 		"reasonTooLong": "取消原因最多 {max} 字。",
 		"cancelled": "已取消訂單",
-		"changed": "這筆訂單的狀態已經改變，已為你重新整理。",
 		"unknownResult": "無法確認是否送出成功。請重新整理查看，再決定要不要重送。",
 		"refresh": "重新整理"
 	},

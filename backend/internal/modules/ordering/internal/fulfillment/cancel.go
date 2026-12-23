@@ -58,7 +58,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 			return CancelResult{}, apperr.FailedPrecondition("a paid quote order can only be cancelled by the seller").
 				WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)
 		}
-		err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleBuyer, at: s.d.Now().UTC()})
+		err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleBuyer, reason: model.CancelReasonBuyerRequested, at: s.d.Now().UTC()})
 	}
 	if err != nil && !errors.Is(err, errStateChanged) {
 		return CancelResult{}, err
@@ -172,11 +172,12 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 			return errStateChanged
 		}
 		cancellationID := s.d.NewID()
+		reasonCode := string(c.reason)
 		if err := q.InsertCancellation(ctx, store.InsertCancellationParams{
 			ID:         cancellationID,
 			OrderID:    o.ID,
 			Role:       string(c.role),
-			ReasonCode: optional(string(c.reason)),
+			ReasonCode: &reasonCode,
 			Remark:     optional(c.remark),
 			CreatedAt:  c.at,
 		}); err != nil {

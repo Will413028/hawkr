@@ -8,7 +8,6 @@ import {
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
 	orderingBuyerOrderCancelAction,
-	orderingBuyerOrderCancelQuoteNotice,
 	orderingBuyerOrderConfirmReceiptAction,
 	orderingBuyerOrderPayAction,
 } from "@hawkr/ui-text/keys";
@@ -19,6 +18,7 @@ import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
 import CancelOrderDialog from "@/features/account/screens/orders/CancelOrderDialog";
 import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
+import QuoteCancelNotice from "@/features/account/screens/orders/QuoteCancelNotice";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
 import OrderLineList from "@/features/orders/components/OrderLineList";
 import {
@@ -28,7 +28,6 @@ import {
 	refundBadgeStatus,
 	refundStateText,
 } from "@/features/orders/components/orderPresentation";
-import SellerChatButton from "@/features/seller/components/SellerChatButton";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useBuyerOrder } from "@/lib/hooks/useBuyerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
@@ -228,14 +227,7 @@ function NextStepAction({
 				</Button>
 			);
 		}
-		return (
-			<div className="flex flex-col gap-2">
-				<p className="m-0 text-sm text-hk-body">
-					{ut(orderingBuyerOrderCancelQuoteNotice())}
-				</p>
-				{order.store ? <SellerChatButton sellerId={order.store.id} /> : null}
-			</div>
-		);
+		return <QuoteCancelNotice order={order} />;
 	}
 
 	if (

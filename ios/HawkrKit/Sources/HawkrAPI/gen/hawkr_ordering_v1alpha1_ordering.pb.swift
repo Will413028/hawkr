@@ -270,6 +270,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderCancellationReason: SwiftPr
   case checkoutGroupCancelled // = 3
   case handlingOverdue // = 4
   case sellerCancelled // = 5
+  case buyerRequested // = 6
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -284,6 +285,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderCancellationReason: SwiftPr
     case 3: self = .checkoutGroupCancelled
     case 4: self = .handlingOverdue
     case 5: self = .sellerCancelled
+    case 6: self = .buyerRequested
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -296,6 +298,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderCancellationReason: SwiftPr
     case .checkoutGroupCancelled: return 3
     case .handlingOverdue: return 4
     case .sellerCancelled: return 5
+    case .buyerRequested: return 6
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -308,6 +311,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderCancellationReason: SwiftPr
     .checkoutGroupCancelled,
     .handlingOverdue,
     .sellerCancelled,
+    .buyerRequested,
   ]
 
 }
@@ -1937,7 +1941,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderCancellationRole: SwiftProtob
 }
 
 nonisolated extension Hawkr_Ordering_V1alpha1_OrderCancellationReason: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_CANCELLATION_REASON_UNSPECIFIED\0\u{1}ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT\0\u{1}ORDER_CANCELLATION_REASON_STORE_SUSPENDED\0\u{1}ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED\0\u{1}ORDER_CANCELLATION_REASON_HANDLING_OVERDUE\0\u{1}ORDER_CANCELLATION_REASON_SELLER_CANCELLED\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_CANCELLATION_REASON_UNSPECIFIED\0\u{1}ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT\0\u{1}ORDER_CANCELLATION_REASON_STORE_SUSPENDED\0\u{1}ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED\0\u{1}ORDER_CANCELLATION_REASON_HANDLING_OVERDUE\0\u{1}ORDER_CANCELLATION_REASON_SELLER_CANCELLED\0\u{1}ORDER_CANCELLATION_REASON_BUYER_REQUESTED\0")
 }
 
 nonisolated extension Hawkr_Ordering_V1alpha1_OrderRefundState: SwiftProtobuf._ProtoNameProviding {

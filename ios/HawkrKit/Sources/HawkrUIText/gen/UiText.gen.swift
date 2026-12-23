@@ -923,6 +923,10 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
       return "賣家取消"
     case (.en, 5):
       return "Cancelled by the seller"
+    case (.zhTw, 6):
+      return "買家取消"
+    case (.en, 6):
+      return "Cancelled by the buyer"
     default:
       return nil
     }
@@ -2365,6 +2369,15 @@ public func orderingBuyerOrderShippedBanner(_ locale: UiLocale, time: String) ->
     return "收到商品了嗎？未確認的話，訂單會在 \(time) 自動完成。"
   case .en:
     return "Received your items? If you do not confirm, the order completes automatically at \(time)."
+  }
+}
+
+public func orderingOrderCancellationStatusChangedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "這筆訂單的狀態已經改變，已為你重新整理。"
+  case .en:
+    return "This order has changed. We've refreshed it."
   }
 }
 

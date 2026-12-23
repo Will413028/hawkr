@@ -192,6 +192,7 @@ const (
 	CancelReasonCheckoutGroupCancelled CancellationReason = "CHECKOUT_GROUP_CANCELLED"
 	CancelReasonHandlingOverdue        CancellationReason = "HANDLING_OVERDUE"
 	CancelReasonSellerCancelled        CancellationReason = "SELLER_CANCELLED"
+	CancelReasonBuyerRequested         CancellationReason = "BUYER_REQUESTED"
 )
 
 type OrderPaid struct {
@@ -453,3 +454,7 @@ func HandlingWarningAt(cal *bizcalendar.Calendar, paidAt, handlingDueAt time.Tim
 }
 
 const maxWarningLookback = 31
+
+func LatePaymentRefundKey(paymentID uuid.UUID, orderNo string) string {
+	return "late_pay:" + paymentID.String() + ":" + orderNo
+}

@@ -19,6 +19,8 @@ interface SellerChatButtonProps {
 	previewMode?: boolean;
 
 	navbarIcon?: boolean;
+
+	onOpen?: () => void;
 }
 
 const ChatIcon = ({ size = 22 }: { size?: number }) => (
@@ -32,6 +34,7 @@ export default function SellerChatButton({
 	className,
 	previewMode = false,
 	navbarIcon = false,
+	onOpen,
 }: SellerChatButtonProps) {
 	const noticeId = React.useId();
 	const [notice, setNotice] = React.useState<string | null>(null);
@@ -132,6 +135,7 @@ export default function SellerChatButton({
 				case "open":
 					prewarmChatDrawerThread();
 					openChat(sellerId);
+					onOpen?.();
 			}
 		});
 	};

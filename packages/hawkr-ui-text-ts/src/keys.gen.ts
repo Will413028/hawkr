@@ -286,6 +286,8 @@ export type UiTextKey =
 	| "ordering.Carrier.CARRIER_OK_MART"
 	| "ordering.Carrier.CARRIER_OTHER"
 	| "ordering.Carrier.CARRIER_SEVEN_ELEVEN"
+	| "ordering.OrderCancellation.status_changed_notice"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT"
@@ -1333,12 +1335,17 @@ export function orderingCarrier(v: Carrier): UiMessage | undefined {
 	return { key };
 }
 
+export function orderingOrderCancellationStatusChangedNotice(): UiMessage {
+	return { key: "ordering.OrderCancellation.status_changed_notice" };
+}
+
 const ORDERING_ORDER_CANCELLATION_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT",
 	2: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED",
 	3: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED",
 	4: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE",
 	5: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED",
+	6: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED",
 };
 
 export function orderingOrderCancellationReason(v: OrderCancellationReason): UiMessage | undefined {
