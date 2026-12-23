@@ -218,8 +218,14 @@ function ErrorRow({
 	);
 }
 
-function OrderNoFilter({ onApply }: { onApply: (orderNo: string) => void }) {
-	const [value, setValue] = useState("");
+function OrderNoFilter({
+	initial,
+	onApply,
+}: {
+	initial: string;
+	onApply: (orderNo: string) => void;
+}) {
+	const [value, setValue] = useState(initial);
 	return (
 		<input
 			className="filter-select"
@@ -249,8 +255,11 @@ function ReasonCell({ values }: { values: readonly string[] }) {
 	);
 }
 
-function PaymentAnomaliesTab() {
-	const [filters, setFilters] = useState(DEFAULT_PAYMENT_FILTERS);
+function PaymentAnomaliesTab({ orderNo }: { orderNo: string }) {
+	const [filters, setFilters] = useState({
+		...DEFAULT_PAYMENT_FILTERS,
+		orderNo,
+	});
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
 		PaymentAdminService.method.listPayments,
@@ -285,7 +294,10 @@ function PaymentAnomaliesTab() {
 						</option>
 					))}
 				</select>
-				<OrderNoFilter onApply={(orderNo) => change({ orderNo })} />
+				<OrderNoFilter
+					initial={filters.orderNo}
+					onApply={(orderNo) => change({ orderNo })}
+				/>
 			</div>
 
 			<div className="table-container">
@@ -364,8 +376,11 @@ function PaymentAnomaliesTab() {
 	);
 }
 
-function RefundAnomaliesTab() {
-	const [filters, setFilters] = useState(DEFAULT_REFUND_FILTERS);
+function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
+	const [filters, setFilters] = useState({
+		...DEFAULT_REFUND_FILTERS,
+		orderNo,
+	});
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
 		PaymentAdminService.method.listPaymentRefunds,
@@ -406,7 +421,10 @@ function RefundAnomaliesTab() {
 						</option>
 					))}
 				</select>
-				<OrderNoFilter onApply={(orderNo) => change({ orderNo })} />
+				<OrderNoFilter
+					initial={filters.orderNo}
+					onApply={(orderNo) => change({ orderNo })}
+				/>
 				<label style={{ display: "flex", alignItems: "center", gap: 6 }}>
 					<input
 						type="checkbox"
@@ -486,8 +504,11 @@ function RefundAnomaliesTab() {
 	);
 }
 
-function MovementAnomaliesTab() {
-	const [filters, setFilters] = useState(DEFAULT_MOVEMENT_FILTERS);
+function MovementAnomaliesTab({ orderNo }: { orderNo: string }) {
+	const [filters, setFilters] = useState({
+		...DEFAULT_MOVEMENT_FILTERS,
+		orderNo,
+	});
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
 		PaymentAdminService.method.listPaymentMovements,
@@ -539,7 +560,10 @@ function MovementAnomaliesTab() {
 						</option>
 					))}
 				</select>
-				<OrderNoFilter onApply={(orderNo) => change({ orderNo })} />
+				<OrderNoFilter
+					initial={filters.orderNo}
+					onApply={(orderNo) => change({ orderNo })}
+				/>
 			</div>
 
 			<div className="table-container">
@@ -615,8 +639,11 @@ function MovementAnomaliesTab() {
 	);
 }
 
-function BlockedSettlementsTab() {
-	const [filters, setFilters] = useState(DEFAULT_BLOCKED_FILTERS);
+function BlockedSettlementsTab({ orderNo }: { orderNo: string }) {
+	const [filters, setFilters] = useState({
+		...DEFAULT_BLOCKED_FILTERS,
+		orderNo,
+	});
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
 		PaymentAdminService.method.listBlockedSettlements,
@@ -656,7 +683,10 @@ function BlockedSettlementsTab() {
 						</option>
 					))}
 				</select>
-				<OrderNoFilter onApply={(orderNo) => change({ orderNo })} />
+				<OrderNoFilter
+					initial={filters.orderNo}
+					onApply={(orderNo) => change({ orderNo })}
+				/>
 			</div>
 
 			<div className="table-container">
@@ -724,6 +754,7 @@ export default function AnomaliesPage() {
 		[searchParams],
 	);
 	const [tab, setTab] = useState<TabKey>(handoff.tab ?? "payments");
+	const orderNo = handoff.orderNo ?? "";
 
 	return (
 		<div>
@@ -754,7 +785,7 @@ export default function AnomaliesPage() {
 				>
 					<MaterialSymbol name="swap_horiz" />
 					<span>
-						自代行工作區帶入：訂單 <strong>{handoff.orderNo}</strong>
+						已帶入訂單 <strong>{handoff.orderNo}</strong>
 						{handoff.storeId ? `（賣家 ${handoff.storeId}）` : ""}
 						。此處為治理入口，處置以目前的 ADM 身分執行。
 					</span>
@@ -796,10 +827,10 @@ export default function AnomaliesPage() {
 				))}
 			</div>
 
-			{tab === "payments" && <PaymentAnomaliesTab />}
-			{tab === "refunds" && <RefundAnomaliesTab />}
-			{tab === "grants" && <MovementAnomaliesTab />}
-			{tab === "blocked" && <BlockedSettlementsTab />}
+			{tab === "payments" && <PaymentAnomaliesTab orderNo={orderNo} />}
+			{tab === "refunds" && <RefundAnomaliesTab orderNo={orderNo} />}
+			{tab === "grants" && <MovementAnomaliesTab orderNo={orderNo} />}
+			{tab === "blocked" && <BlockedSettlementsTab orderNo={orderNo} />}
 		</div>
 	);
 }

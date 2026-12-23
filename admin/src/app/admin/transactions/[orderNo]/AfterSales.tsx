@@ -73,14 +73,22 @@ function DueCell({ due }: { due: Due }) {
 	);
 }
 
-function RefundCell({ refund }: { refund: OrderRefund | undefined }) {
+function RefundCell({
+	orderNo,
+	refund,
+}: {
+	orderNo: string;
+	refund: OrderRefund | undefined;
+}) {
 	if (!refund) return <td>—</td>;
 	return (
 		<td>
 			{staffTextOrUnknown(orderingOrderRefundState(refund.state))}
 			{refund.state === OrderRefundState.NOT_COMPLETED && (
 				<div>
-					<Link href="/admin/anomalies">
+					<Link
+						href={`/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(orderNo)}`}
+					>
 						{staffTextOrUnknown(
 							adminOrderingReturnRequestRefundNeedsHandling(),
 						)}
@@ -216,7 +224,13 @@ function Row({
 	);
 }
 
-function ReturnRow({ request }: { request: ReturnRequest }) {
+function ReturnRow({
+	orderNo,
+	request,
+}: {
+	orderNo: string;
+	request: ReturnRequest;
+}) {
 	return (
 		<Row
 			cells={
@@ -236,7 +250,7 @@ function ReturnRow({ request }: { request: ReturnRequest }) {
 					<td>
 						{request.refundAmount ? amountText(request.refundAmount) : "—"}
 					</td>
-					<RefundCell refund={request.refund} />
+					<RefundCell orderNo={orderNo} refund={request.refund} />
 				</>
 			}
 		>
@@ -245,7 +259,13 @@ function ReturnRow({ request }: { request: ReturnRequest }) {
 	);
 }
 
-function NotReceivedRow({ report }: { report: NotReceivedReport }) {
+function NotReceivedRow({
+	orderNo,
+	report,
+}: {
+	orderNo: string;
+	report: NotReceivedReport;
+}) {
 	return (
 		<Row
 			cells={
@@ -273,7 +293,7 @@ function NotReceivedRow({ report }: { report: NotReceivedReport }) {
 					/>
 					<td>—</td>
 					<td>{report.refundAmount ? amountText(report.refundAmount) : "—"}</td>
-					<RefundCell refund={report.refund} />
+					<RefundCell orderNo={orderNo} refund={report.refund} />
 				</>
 			}
 		>
@@ -291,7 +311,13 @@ function NotReceivedRow({ report }: { report: NotReceivedReport }) {
 	);
 }
 
-function SellerRefundRow({ refund }: { refund: SellerRefund }) {
+function SellerRefundRow({
+	orderNo,
+	refund,
+}: {
+	orderNo: string;
+	refund: SellerRefund;
+}) {
 	return (
 		<tr>
 			<td>賣家主動退款</td>
@@ -301,13 +327,14 @@ function SellerRefundRow({ refund }: { refund: SellerRefund }) {
 			<td>—</td>
 			<td>—</td>
 			<td>{refund.amount ? amountText(refund.amount) : "—"}</td>
-			<RefundCell refund={refund.refund} />
+			<RefundCell orderNo={orderNo} refund={refund.refund} />
 		</tr>
 	);
 }
 
 export default function AfterSales({ data }: { data: GetOrderResponse }) {
 	const { returnRequests, notReceivedReports, sellerRefunds } = data;
+	const orderNo = data.order?.orderNo ?? "";
 	const empty =
 		returnRequests.length === 0 &&
 		notReceivedReports.length === 0 &&
@@ -333,16 +360,25 @@ export default function AfterSales({ data }: { data: GetOrderResponse }) {
 						</thead>
 						<tbody>
 							{returnRequests.map((request) => (
-								<ReturnRow key={`return:${request.id}`} request={request} />
+								<ReturnRow
+									orderNo={orderNo}
+									key={`return:${request.id}`}
+									request={request}
+								/>
 							))}
 							{notReceivedReports.map((report) => (
 								<NotReceivedRow
+									orderNo={orderNo}
 									key={`not-received:${report.id}`}
 									report={report}
 								/>
 							))}
 							{sellerRefunds.map((refund) => (
-								<SellerRefundRow key={`seller:${refund.id}`} refund={refund} />
+								<SellerRefundRow
+									orderNo={orderNo}
+									key={`seller:${refund.id}`}
+									refund={refund}
+								/>
 							))}
 						</tbody>
 					</table>

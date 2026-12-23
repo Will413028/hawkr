@@ -507,7 +507,9 @@ test("詳情：售後顯示期限逾期、退款狀態、異常清單連結與�
 		assert.ok(text.includes(expected), expected);
 	}
 	assert.equal(text.split("已逾期（等待系統處理）").length, 2);
-	assert.ok(doc().querySelector('a[href="/admin/anomalies"]'));
+	assert.ok(
+		doc().querySelector('a[href="/admin/anomalies?tab=refunds&order_no=O1"]'),
+	);
 });
 
 test("揭露退貨資料：理由必選，成功後才顯示地址與照片", async () => {

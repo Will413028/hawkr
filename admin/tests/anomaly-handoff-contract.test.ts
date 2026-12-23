@@ -71,6 +71,12 @@ test("交接橫幅只在真的帶了訂單時出現", () => {
 	assert.match(
 		source(PAGE),
 		/\{handoff\.orderNo \? \(/u,
-		"沒帶訂單時也掛一條「自代行工作區帶入」＝對著空氣宣告一個沒發生的事",
+		"沒帶訂單時也掛一條「已帶入訂單」＝對著空氣宣告一個沒發生的事",
 	);
+});
+
+test("帶入的訂單號直接成為清單的查詢條件", () => {
+	const text = source(PAGE);
+	assert.match(text, /<RefundAnomaliesTab orderNo=\{orderNo\} \/>/u);
+	assert.match(text, /\.\.\.DEFAULT_REFUND_FILTERS,\s+orderNo,/u);
 });
