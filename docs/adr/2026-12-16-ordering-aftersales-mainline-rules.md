@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-16） |
+| 狀態 | accepted（Will，2026-12-16）；N1 不設次數、N8、N9 的期限 superseded by `2026-12-23-aftersales-limits-without-platform-ruling.md` |
 | 領域 | fulfillment |
 | 日期 | 2026-12-16 |
 | 影響範圍 | 未來的 `backend/internal/modules/ordering`；對 `backend/internal/modules/{payment,seller,coupon}` 的呼叫；`api/` 的 ordering 契約 |

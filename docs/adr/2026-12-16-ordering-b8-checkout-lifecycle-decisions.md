@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-16） |
+| 狀態 | accepted（Will，2026-12-16）；D6 的「未收到」拒絕後期限與 D13 出貨後不能退款 superseded by `2026-12-23-aftersales-limits-without-platform-ruling.md` |
 | 領域 | fulfillment |
 | 日期 | 2026-12-16 |
 | 影響範圍 | 未來的 `backend/internal/modules/ordering`；`backend/internal/modules/{payment,coupon,catalog}` 的呼叫；admin 訂單頁；`api/` 的 ordering 契約 |

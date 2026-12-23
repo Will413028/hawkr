@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-21） |
+| 狀態 | accepted（Will，2026-12-21）；Q5 的完成期限 superseded by `2026-12-23-aftersales-limits-without-platform-ruling.md` |
 | 領域 | fulfillment |
 | 日期 | 2026-12-21 |
 | 影響範圍 | `backend/internal/modules/ordering`（狀態轉移事件、完成期限）、`backend/internal/modules/notification`（訂單型別）、`backend/internal/modules/payment`（轉帳結果事件）；規格 `backend/docs/modules/ordering.md`、`backend/docs/modules/notification.md` |

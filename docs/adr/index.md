@@ -122,13 +122,14 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [售後規則改版：平台不裁決時，用上限、期限與禁止拒絕避免買賣雙方卡死](2026-12-23-aftersales-limits-without-platform-ruling.md) | accepted（Will，2026-12-23）；取代 `2026-12-16-ordering-aftersales-mainline-rules.md` … |
 | 2026-12-22 | [訂單收件個資：揭露必選理由、遮罩補齊姓名與備註、結束 180 天後清除](2026-12-22-order-recipient-pii-reveal-reason-masking-retention.md) |  |
 | 2026-12-21 | [多店一次結帳：優惠券群組鎖、未付款整組取消、多單付款契約與重複付款邊界](2026-12-21-ordering-multi-store-checkout-coupon-payment.md) |  |
-| 2026-12-21 | [訂單生命週期通知目錄與未確認收貨的完成期限（D38）](2026-12-21-ordering-lifecycle-notifications-and-completion-deadline.md) |  |
+| 2026-12-21 | [訂單生命週期通知目錄與未確認收貨的完成期限（D38）](2026-12-21-ordering-lifecycle-notifications-and-completion-deadline.md) | accepted（Will，2026-12-21）；Q5 的完成期限 superseded by… |
 | 2026-12-21 | [訂單明細不存商品圖，顯示時向 catalog 讀取目前封面圖（D35）](2026-12-21-ordering-item-images-read-live-catalog.md) |  |
 | 2026-12-16 | [RFQ 成交訂單：訂單以來源區分、明細存快照，收件地址在詢價時確定](2026-12-16-rfq-orders-quote-source-and-request-ship-to.md) | accepted（Will 2026-12-16）；收件地址快照、個資清除、「選地址的時機」與 QUOTE 小數數量由… |
-| 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) |  |
-| 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) |  |
+| 2026-12-16 | [ordering 模組 B8 的決定：先建單再付款、鑑賞期滿才完成與撥款、售後由子實體推導、刪除補償券](2026-12-16-ordering-b8-checkout-lifecycle-decisions.md) | accepted（Will，2026-12-16）；D6 的「未收到」拒絕後期限與 D13 出貨後不能退款 superseded by… |
+| 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) | accepted（Will，2026-12-16）；N1 不設次數、N8、N9 的期限 superseded by… |
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
 | 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) |  |
 | 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) |  |
