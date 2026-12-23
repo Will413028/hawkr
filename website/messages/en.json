@@ -1560,6 +1560,8 @@
 		"alt": "Uploaded photo {index}"
 	},
 	"coupons": {
+		"loadMore": "Load more",
+		"loadingMore": "Loading more coupons…",
 		"claimHint": "See the latest offers in the <link>coupon center</link>, claim one, then apply it in your cart.",
 		"storefrontHeading": "Coupons to claim",
 		"cashOff": "{amount} off",

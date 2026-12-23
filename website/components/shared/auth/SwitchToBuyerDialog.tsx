@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { useAuth } from "@/lib/auth/context";
 
 export default function SwitchToBuyerDialog({
 	onClose,
@@ -13,9 +12,7 @@ export default function SwitchToBuyerDialog({
 	onConfirm: () => void;
 }) {
 	const t = useTranslations("roleSwitch");
-	const { switchRole } = useAuth();
 	const confirm = () => {
-		if (!switchRole("buyer")) return;
 		onClose();
 		onConfirm();
 	};

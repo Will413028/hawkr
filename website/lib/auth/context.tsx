@@ -125,7 +125,7 @@ export function AuthProvider({
 	latestIdentity.current = identity;
 	const [storedActive, setActive] = React.useState<RoleSlot | null>(null);
 	const active = identity
-		? (storedActive ?? effectiveActiveRole(identity, null))
+		? (storedActive ?? effectiveActiveRole(identity))
 		: null;
 	const status: AuthStatus = serverSession?.status ?? "unknown";
 	const identityState = React.useMemo<AuthIdentityState>(

@@ -3,13 +3,9 @@
 import { formatMoney } from "@hawkr/api/proto/money";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { foldOf } from "@/lib/coupons/fold";
 import type { CouponItem } from "@/lib/coupons/repo";
 import { cn } from "@/lib/utils/cn";
-
-function foldOf(percent: number): number {
-	const rest = 100 - percent;
-	return rest % 10 === 0 ? rest / 10 : rest;
-}
 
 export default function CouponTicket({
 	coupon,

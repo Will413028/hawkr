@@ -341,11 +341,16 @@ test("fetchClaimableCampaigns requests one page with the optional store filter",
 	];
 
 	const { fetchClaimableCampaigns } = await import("../lib/coupons/repo");
-	const records = await fetchClaimableCampaigns({ storeId: "seller-1" });
+	const { items: records, nextPageToken } = await fetchClaimableCampaigns({
+		storeId: "seller-1",
+		pageToken: "this-page",
+	});
 
 	assert.match(fetchCalls[0].url, /\/ListClaimableCampaigns\?/);
 	assert.equal(fetchCalls.length, 1);
 	assert.equal(messageOf(fetchCalls[0]).storeId, "seller-1");
+	assert.equal(messageOf(fetchCalls[0]).pageToken, "this-page");
+	assert.equal(nextPageToken, "next-page");
 	assert.equal(records[0].id, "campaign-claimable");
 	assert.equal(records[0].templateId, "campaign-claimable");
 	assert.equal(records[0].hasStore, true);

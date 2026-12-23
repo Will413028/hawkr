@@ -8,9 +8,8 @@ import { useAuth } from "@/lib/auth/context";
 import { useBuyerGate } from "@/lib/auth/useBuyerGate";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { type CouponItem, claimCouponVoucher } from "@/lib/coupons/repo";
-import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
-import { queryKeys } from "@/lib/query/keys";
+import { updateUrlParams } from "@/lib/navigation/url-params";
 import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay";
 
 export const CLAIM_PARAM = "claimCoupon";
@@ -30,7 +29,6 @@ export interface ClaimFailure {
 export function useClaimCoupon() {
 	const t = useTranslations("coupons");
 	const { status } = useAuth();
-	const identity = useQueryIdentity();
 	const queryClient = useQueryClient();
 	const errorDefaults = useDefaultErrorText();
 	const [claimed, setClaimed] = React.useState<CouponItem[]>([]);
@@ -67,13 +65,7 @@ export function useClaimCoupon() {
 					{ ...shown, templateId: campaignId },
 				]);
 			}
-			void queryClient.invalidateQueries({
-				queryKey: queryKeys.buyer.coupons(identity),
-			});
-			void queryClient.invalidateQueries({
-				queryKey: queryKeys.buyer.claimableCoupons(identity),
-				refetchType: "none",
-			});
+			void queryClient.invalidateQueries({ queryKey: ["buyer"] });
 		} catch (error) {
 			if (
 				error instanceof ConnectError &&
@@ -85,9 +77,7 @@ export function useClaimCoupon() {
 					name: coupon?.name ?? t("allTitle"),
 					reason: actionErrorText(error, errorDefaults),
 				});
-				void queryClient.invalidateQueries({
-					queryKey: queryKeys.buyer.claimableCoupons(identity),
-				});
+				void queryClient.invalidateQueries({ queryKey: ["buyer"] });
 			}
 		} finally {
 			inFlight.current = false;
@@ -109,11 +99,11 @@ export function useClaimCoupon() {
 
 	React.useEffect(() => {
 		if (status !== "signedIn") return;
-		const url = new URL(window.location.href);
-		const campaignId = url.searchParams.get(CLAIM_PARAM);
+		const campaignId = new URLSearchParams(window.location.search).get(
+			CLAIM_PARAM,
+		);
 		if (campaignId === null) return;
-		url.searchParams.delete(CLAIM_PARAM);
-		window.history.replaceState(window.history.state, "", url);
+		updateUrlParams({ [CLAIM_PARAM]: null }, { replace: true });
 		if (UUID.test(campaignId)) resumeRef.current(campaignId);
 	}, [status]);
 

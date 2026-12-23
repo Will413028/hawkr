@@ -109,6 +109,7 @@ const MATERIAL_SYMBOL_BY_NAME = {
 	spinner: "progress_activity",
 	star: "star",
 	stock: "inventory",
+	storefront: "storefront",
 	tag: "sell",
 	ticket: "confirmation_number",
 	trophy: "trophy",

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,8 +16,13 @@ vi.mock("@/components/shared/Link", () => ({
 		React.createElement("a", { href }, children),
 }));
 vi.mock("@/components/shared/ScPrimitives", () => ({
-	ScPill: ({ children }: { children: React.ReactNode }) =>
-		React.createElement("span", null, children),
+	ScPill: ({
+		children,
+		onClick,
+	}: {
+		children: React.ReactNode;
+		onClick?: () => void;
+	}) => React.createElement("button", { type: "button", onClick }, children),
 }));
 vi.mock("@/components/shared/SellerPageShell", () => ({
 	SellerPageShell: ({ children }: { children: React.ReactNode }) =>
@@ -101,5 +106,16 @@ describe("CouponsClient store labels", () => {
 
 		expect(screen.getByText("Hawkr · 全平台券")).toBeTruthy();
 		expect(screen.queryByText(closedStore)).toBeNull();
+	});
+});
+
+describe("CouponsClient tabs", () => {
+	it("writes the tab to the address without keeping the router state", () => {
+		window.history.replaceState({ kept: true }, "", "/account/coupons");
+		const replace = vi.spyOn(window.history, "replaceState");
+		showCoupon({ id: "v", name: "券", type: "amount", status: "unused" });
+		fireEvent.click(screen.getByRole("button", { name: "已使用" }));
+		expect(replace).toHaveBeenCalledWith(null, "", "/account/coupons?tab=used");
+		replace.mockRestore();
 	});
 });

@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppDownloadCTA from "@/components/shared/AppDownloadCTA";
-import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import BrandLogo from "@/components/shared/BrandLogo";
 import CartBubble from "@/components/shared/CartBubble";
@@ -262,7 +261,10 @@ function BuyerMenu({ onSignOut }: { onSignOut: SignOutAction }) {
 										setOpen(false);
 									}}
 								>
-									<AppIcon name="leaf" size={18} />
+									<AccountMenuIcon
+										name="sellerCenter"
+										className="site-nav-user__menu-icon"
+									/>
 									{tRole("sellerCenter")}
 								</Link>
 							</li>

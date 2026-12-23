@@ -269,16 +269,22 @@ export async function fetchMyCoupons({
 
 export async function fetchClaimableCampaigns({
 	pageSize = 20,
+	pageToken,
 	storeId,
 }: {
 	pageSize?: number;
+	pageToken?: string;
 	storeId?: string;
-} = {}): Promise<CouponItem[]> {
+} = {}): Promise<{ items: CouponItem[]; nextPageToken: string }> {
 	const response = await couponPublicClient().listClaimableCampaigns({
 		pageSize: pageSizeOf(pageSize, 20),
+		pageToken,
 		storeId,
 	});
-	return response.campaigns.map(campaignToCoupon);
+	return {
+		items: response.campaigns.map(campaignToCoupon),
+		nextPageToken: response.nextPageToken,
+	};
 }
 
 export async function claimCouponVoucher(

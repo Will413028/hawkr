@@ -23,6 +23,7 @@ import {
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import { updateUrlParams } from "@/lib/navigation/url-params";
 import { queryKeys } from "@/lib/query/keys";
 import { useStoreCardViews } from "@/lib/seller/useStoreCardViews";
 
@@ -56,10 +57,10 @@ export default function CouponsClient() {
 	const claimable = tab === CLAIMABLE_TAB;
 	const selectTab = (value: string) => {
 		setTab(value);
-		const url = new URL(window.location.href);
-		if (value === "unused") url.searchParams.delete("tab");
-		else url.searchParams.set("tab", value);
-		window.history.replaceState(window.history.state, "", url);
+		updateUrlParams(
+			{ tab: value === "unused" ? null : value },
+			{ replace: true },
+		);
 	};
 
 	const query = useQuery({

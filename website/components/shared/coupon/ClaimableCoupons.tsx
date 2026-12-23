@@ -1,6 +1,6 @@
 "use client";
 
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
@@ -30,26 +30,48 @@ export default function ClaimableCoupons({
 	const { status } = useAuth();
 	const identity = useQueryIdentity();
 	const [showAll, setShowAll] = React.useState(false);
-	const query = useQuery({
+	const query = useInfiniteQuery({
 		queryKey: queryKeys.buyer.claimableCoupons(identity, {
 			storeId: storeId ?? "",
 		}),
 		queryFn:
 			status === "unknown"
 				? skipToken
-				: () => fetchClaimableCampaigns({ storeId, pageSize: 50 }),
+				: ({ pageParam }: { pageParam: string }) =>
+						fetchClaimableCampaigns({
+							storeId,
+							pageSize: 50,
+							pageToken: pageParam,
+						}),
+		initialPageParam: "",
+		getNextPageParam: (page) => page.nextPageToken || undefined,
 	});
 	const { claim, claimed, pendingId, failure, authWaiting } = useClaimCoupon();
 
-	const listed = query.data ?? [];
+	const pages = query.data?.pages ?? [];
+	const listed = pages.flatMap((page) => page.items);
 	const listedIds = new Set(listed.map((item) => item.templateId));
 	const claimedIds = new Set(claimed.map((item) => item.templateId));
-	const items = [
-		...claimed.filter((item) => !listedIds.has(item.templateId)),
-		...listed,
-	];
+	const unlisted = claimed.filter((item) => !listedIds.has(item.templateId));
+	const items = [...unlisted, ...listed];
+	const firstBatch = [...unlisted, ...(pages[0]?.items ?? [])];
 
-	const ticket = (coupon: CouponItem, compact: boolean) => {
+	const loadMore = query.hasNextPage ? (
+		<div className="flex justify-center">
+			<Button
+				type="button"
+				variant="bordered"
+				size="sm"
+				isLoading={query.isFetchingNextPage}
+				loadingLabel={t("loadingMore")}
+				onClick={() => void query.fetchNextPage()}
+			>
+				{t("loadMore")}
+			</Button>
+		</div>
+	) : null;
+
+	const ticket = (coupon: CouponItem, compact: boolean, rail = compact) => {
 		const campaignId = coupon.templateId ?? coupon.id;
 		const done = claimedIds.has(campaignId);
 		const date = formatTaipeiDate(coupon.expires_at);
@@ -59,7 +81,7 @@ export default function ClaimableCoupons({
 				coupon={coupon}
 				compact={compact}
 				className={
-					compact ? "w-[300px] max-w-[85vw] shrink-0 snap-start" : undefined
+					rail ? "w-[300px] max-w-[85vw] shrink-0 snap-start" : undefined
 				}
 				expiry={date ? t("until", { date }) : ""}
 				storeLine={
@@ -104,7 +126,7 @@ export default function ClaimableCoupons({
 		return (
 			<div className="flex flex-col gap-3">
 				{notices}
-				{query.isError ? (
+				{query.isError && items.length === 0 ? (
 					<div className="flex items-center gap-3" role="alert">
 						<span className="text-sm font-semibold text-danger-700">
 							{t("claimableFailed")}
@@ -122,7 +144,7 @@ export default function ClaimableCoupons({
 					<ul className="flex flex-col gap-3 m-0 p-0 list-none">
 						{items.map((coupon) => ticket(coupon, false))}
 					</ul>
-				) : query.isPending ? (
+				) : query.hasNextPage ? null : query.isPending ? (
 					<p className="text-foreground-soft text-sm">{t("loading")}</p>
 				) : (
 					<div className="flex flex-col items-center justify-center gap-3 py-8 px-5 text-center text-foreground-soft">
@@ -134,16 +156,25 @@ export default function ClaimableCoupons({
 						</p>
 					</div>
 				)}
+				{query.isFetchNextPageError ? (
+					<p className="m-0 text-sm font-semibold text-danger-700" role="alert">
+						{t("claimableFailed")}
+					</p>
+				) : null}
+				{loadMore}
 			</div>
 		);
 	}
 
-	if (items.length === 0 && !failure) {
+	if (items.length === 0 && !failure && !query.hasNextPage) {
 		return <AuthGateWaitModal open={authWaiting} />;
 	}
 
 	const product = layout === "product";
-	const visible = product ? items.slice(0, PRODUCT_PREVIEW_COUNT) : items;
+	const visible = product
+		? firstBatch.slice(0, PRODUCT_PREVIEW_COUNT)
+		: firstBatch;
+	const hasMore = query.hasNextPage || items.length > visible.length;
 
 	return (
 		<section
@@ -154,7 +185,7 @@ export default function ClaimableCoupons({
 				<h2 className="m-0 text-[0.9375rem] font-bold text-hk-ink-800 dark:text-[#f5e9c3]">
 					{t("storefrontHeading")}
 				</h2>
-				{product && items.length > PRODUCT_PREVIEW_COUNT ? (
+				{hasMore ? (
 					<Button
 						type="button"
 						variant="light"
@@ -168,14 +199,27 @@ export default function ClaimableCoupons({
 			<ul className="flex gap-3 overflow-x-auto snap-x m-0 p-0 pb-1 list-none">
 				{visible.map((coupon) => ticket(coupon, true))}
 			</ul>
-			{notices}
 			{showAll ? (
 				<Dialog open onClose={() => setShowAll(false)} title={t("allTitle")}>
-					<ul className="flex flex-col gap-3 m-0 p-0 list-none">
-						{items.map((coupon) => ticket(coupon, true))}
-					</ul>
+					<div className="flex flex-col gap-3">
+						{notices}
+						<ul className="flex flex-col gap-3 m-0 p-0 list-none">
+							{items.map((coupon) => ticket(coupon, true, false))}
+						</ul>
+						{query.isFetchNextPageError ? (
+							<p
+								className="m-0 text-sm font-semibold text-danger-700"
+								role="alert"
+							>
+								{t("claimableFailed")}
+							</p>
+						) : null}
+						{loadMore}
+					</div>
 				</Dialog>
-			) : null}
+			) : (
+				notices
+			)}
 		</section>
 	);
 }

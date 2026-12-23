@@ -8,6 +8,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,19 +53,37 @@ const coupon = {
 	value: 50,
 };
 
-function show() {
+const other = {
+	...coupon,
+	id: "0198c000-0000-7000-8000-000000000003",
+	templateId: "0198c000-0000-7000-8000-000000000003",
+	name: "第二張券",
+};
+const BUYER_CACHE_KEYS = [
+	["buyer", "1", "buyer", "available-coupons", {}],
+	["buyer", "1", "seller", "coupons", {}],
+];
+
+function seededClient(): QueryClient {
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	for (const key of BUYER_CACHE_KEYS) client.setQueryData(key, []);
+	return client;
+}
+
+function show(
+	layout: "storefront" | "product" | "account" = "storefront",
+	client = seededClient(),
+) {
 	return render(
 		React.createElement(
 			QueryClientProvider,
-			{
-				client: new QueryClient({
-					defaultOptions: { queries: { retry: false } },
-				}),
-			},
+			{ client },
 			React.createElement(
 				IntlTestWrapper,
 				null,
-				React.createElement(ClaimableCoupons, { layout: "storefront" }),
+				React.createElement(ClaimableCoupons, { layout }),
 			),
 		),
 	);
@@ -73,7 +92,7 @@ function show() {
 beforeEach(() => {
 	harness.status = "signedIn";
 	harness.activeRole = "buyer";
-	harness.list.mockResolvedValue([coupon]);
+	harness.list.mockResolvedValue({ items: [coupon], nextPageToken: "" });
 	harness.claim.mockResolvedValue(undefined);
 	window.history.replaceState(null, "", "/sellers/2601234567");
 });
@@ -161,5 +180,95 @@ describe("ClaimableCoupons", () => {
 		await waitFor(() =>
 			expect(harness.claim).toHaveBeenCalledWith(CAMPAIGN_ID),
 		);
+	});
+
+	it.each(["succeeds", "fails"])(
+		"invalidates every buyer query when the claim %s",
+		async (outcome) => {
+			if (outcome === "fails") {
+				harness.claim.mockRejectedValue(
+					new ConnectError("sold out", Code.ResourceExhausted),
+				);
+			}
+			const client = seededClient();
+			show("storefront", client);
+			fireEvent.click(await screen.findByRole("button", { name: "領取" }));
+			await waitFor(() => {
+				for (const key of BUYER_CACHE_KEYS) {
+					expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+				}
+			});
+		},
+	);
+
+	it("removes the resume parameter without keeping the router state", async () => {
+		window.history.replaceState(
+			null,
+			"",
+			`/sellers/2601234567?claimCoupon=${CAMPAIGN_ID}`,
+		);
+		window.history.replaceState({ kept: true }, "");
+		const replace = vi.spyOn(window.history, "replaceState");
+		show();
+		await waitFor(() => expect(harness.claim).toHaveBeenCalledTimes(1));
+		expect(replace).toHaveBeenCalledWith(null, "", "/sellers/2601234567");
+		replace.mockRestore();
+	});
+
+	it.each([
+		["已存到我的優惠券，結帳時可選用", false],
+		["開幕券：", true],
+	])("shows %s inside the view-all dialog", async (message, fails) => {
+		if (fails) {
+			harness.claim.mockRejectedValue(
+				new ConnectError("sold out", Code.ResourceExhausted),
+			);
+		}
+		harness.list.mockResolvedValue({
+			items: [coupon, other, { ...other, id: "c3", templateId: "c3" }],
+			nextPageToken: "",
+		});
+		show("product");
+		fireEvent.click(await screen.findByRole("button", { name: "查看全部" }));
+		const dialog = screen.getByRole("dialog");
+		fireEvent.click(
+			within(dialog).getAllByRole("button", { name: "領取" })[0] as HTMLElement,
+		);
+		await waitFor(() => expect(dialog.textContent).toContain(message));
+	});
+
+	it.each(["storefront", "product"] as const)(
+		"offers view-all on the %s block when only another page is left, and loads it",
+		async (layout) => {
+			harness.list.mockImplementation(
+				async ({ pageToken }: { pageToken: string }) =>
+					pageToken === "p2"
+						? { items: [other], nextPageToken: "" }
+						: { items: [coupon], nextPageToken: "p2" },
+			);
+			show(layout);
+			fireEvent.click(await screen.findByRole("button", { name: "查看全部" }));
+			const dialog = screen.getByRole("dialog");
+			fireEvent.click(within(dialog).getByRole("button", { name: "載入更多" }));
+			await within(dialog).findByText("第二張券");
+			expect(
+				within(
+					screen.getByRole("region", { name: "店家優惠券", hidden: true }),
+				).getAllByText("開幕券").length,
+			).toBeGreaterThan(0);
+		},
+	);
+
+	it("loads the next page on the claimable tab", async () => {
+		harness.list.mockImplementation(
+			async ({ pageToken }: { pageToken: string }) =>
+				pageToken === "p2"
+					? { items: [other], nextPageToken: "" }
+					: { items: [coupon], nextPageToken: "p2" },
+		);
+		show("account");
+		fireEvent.click(await screen.findByRole("button", { name: "載入更多" }));
+		await screen.findByText("第二張券");
+		expect(screen.queryByRole("button", { name: "載入更多" })).toBeNull();
 	});
 });

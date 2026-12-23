@@ -98,7 +98,7 @@ export function useCoupons() {
 			const [my, available] = await Promise.all([
 				fetchMyCoupons({ pageSize: 50 }),
 				fetchClaimableCampaigns({ pageSize: 50 })
-					.then((campaigns) => campaigns)
+					.then((page) => page.items)
 					.catch(() => []),
 			]);
 			return { my, available };

@@ -22,10 +22,55 @@
       "id": "claim-resumes-every-reload",
       "stack": "website",
       "file": "website/components/shared/coupon/useClaimCoupon.ts",
-      "old": "url.searchParams.delete(CLAIM_PARAM);",
-      "new": "url.searchParams.get(CLAIM_PARAM);",
+      "old": "updateUrlParams({ [CLAIM_PARAM]: null }, { replace: true });",
+      "new": "updateUrlParams({}, { replace: true });",
       "test": "components/shared/coupon/ClaimableCoupons.unit.test.ts resumes the claim once after login",
       "why": "續做的意圖沒從網址拿掉，重新整理會再領一次"
+    },
+    {
+      "id": "sub-ten-fold-not-divided",
+      "stack": "website",
+      "file": "website/lib/coupons/fold.ts",
+      "old": "rest < 10 || rest % 10 === 0",
+      "new": "rest % 10 === 0",
+      "test": "components/shared/coupon/CouponTicket.unit.test.ts percent off reads",
+      "why": "95% off 顯示成 5 折"
+    },
+    {
+      "id": "role-unknown-at-first-signed-in",
+      "stack": "website",
+      "file": "website/lib/auth/context.tsx",
+      "old": "(storedActive ?? effectiveActiveRole(identity))",
+      "new": "(storedActive ?? effectiveActiveRole(identity, null))",
+      "test": "lib/auth/__tests__/context-role.unit.test.ts still asks a stored seller to switch",
+      "why": "剛登入時回報買家身分，切換提示被略過"
+    },
+    {
+      "id": "claim-leaves-other-buyer-caches",
+      "stack": "website",
+      "file": "website/components/shared/coupon/useClaimCoupon.ts",
+      "old": "void queryClient.invalidateQueries({ queryKey: [\"buyer\"] });\n\t\t} catch",
+      "new": "void queryClient.invalidateQueries({ queryKey: [\"buyer\", \"none\"] });\n\t\t} catch",
+      "test": "components/shared/coupon/ClaimableCoupons.unit.test.ts invalidates every buyer query when the claim succeeds",
+      "why": "領取後購物車與其他身分的快取沒失效"
+    },
+    {
+      "id": "view-all-ignores-next-page",
+      "stack": "website",
+      "file": "website/components/shared/coupon/ClaimableCoupons.tsx",
+      "old": "query.hasNextPage || items.length > visible.length",
+      "new": "items.length > visible.length",
+      "test": "components/shared/coupon/ClaimableCoupons.unit.test.ts offers view-all",
+      "why": "只剩下一頁時沒有入口"
+    },
+    {
+      "id": "buyer-gate-skips-role-switch",
+      "stack": "website",
+      "file": "website/lib/auth/useBuyerGate.ts",
+      "old": "if (switchRole(\"buyer\")) action(true);",
+      "new": "action(true);",
+      "test": "lib/auth/__tests__/context-role.unit.test.ts still asks a stored seller to switch",
+      "why": "確認後沒有切換成買家就執行動作"
     }
   ]
 }

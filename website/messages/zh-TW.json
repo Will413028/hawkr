@@ -1560,6 +1560,8 @@
 		"alt": "已上傳照片 {index}"
 	},
 	"coupons": {
+		"loadMore": "載入更多",
+		"loadingMore": "載入更多優惠券中…",
 		"claimHint": "可到<link>領券中心</link>查看最新優惠，領取後再回購物車套用。",
 		"storefrontHeading": "可領取的優惠券",
 		"cashOff": "折 {amount}",
