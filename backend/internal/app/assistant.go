@@ -122,12 +122,20 @@ func unitName(text uitext.Text, code string) string {
 	return label
 }
 
+func returnIfUnanswered(reason ordering.ReturnReasonCode) string {
+	if reason.SellerPaysShipping() {
+		return assistant.UnansweredRefundsWithoutReturn
+	}
+	return assistant.UnansweredApprovesBuyerShips
+}
+
 func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
 	var latest *assistant.BuyerAfterSale
 	for _, r := range a.ReturnRequests {
 		if latest == nil || r.RequestedAt.After(latest.RequestedAt) {
 			latest = &assistant.BuyerAfterSale{
 				Kind: assistant.AfterSaleReturn, Status: string(r.Status), RequestedAt: r.RequestedAt, RespondDueAt: r.RespondDueAt, RejectReason: r.RejectReason,
+				IfUnanswered: returnIfUnanswered(r.Reason), ItemSentBack: r.ShippedBackAt != nil,
 				ShipBackDueAt: r.ShipBackDueAt, ConfirmDueAt: r.ConfirmDueAt, RefundAmount: r.RefundAmount, ClosedAt: r.ClosedAt,
 			}
 		}
@@ -136,7 +144,7 @@ func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
 		if latest == nil || r.ReportedAt.After(latest.RequestedAt) {
 			latest = &assistant.BuyerAfterSale{
 				Kind: assistant.AfterSaleNotReceived, Status: string(r.Status), RequestedAt: r.ReportedAt, RespondDueAt: r.RespondDueAt,
-				RejectReason: r.RejectReason, ClosedAt: r.ClosedAt,
+				IfUnanswered: assistant.UnansweredRefunds, RejectReason: r.RejectReason, ClosedAt: r.ClosedAt,
 			}
 		}
 	}

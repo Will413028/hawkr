@@ -1724,6 +1724,36 @@ func (t Text) OrderingReturnReasonBuyerReplyNotice(v string, time string) (strin
 	return "", false
 }
 
+func (t Text) OrderingReturnReasonBuyerRequestNotice(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DEFECTIVE":
+			return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", true
+		case "WRONG_ITEM":
+			return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", true
+		case "NOT_AS_DESCRIBED":
+			return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", true
+		case "CHANGE_OF_MIND":
+			return "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", true
+		case "OTHER":
+			return "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", true
+		}
+	}
+	switch v {
+	case "DEFECTIVE":
+		return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", true
+	case "WRONG_ITEM":
+		return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", true
+	case "NOT_AS_DESCRIBED":
+		return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", true
+	case "CHANGE_OF_MIND":
+		return "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", true
+	case "OTHER":
+		return "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", true
+	}
+	return "", false
+}
+
 func (t Text) OrderingReturnReasonSellerDeadlinePassed(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1856,9 +1886,9 @@ func (t Text) OrderingReturnRequestRejectAction() string {
 
 func (t Text) OrderingReturnRequestRequestNote() string {
 	if t.Locale() == EN {
-		return "The whole order is returned. If the seller does not reply within 3 days, the request is approved."
+		return "The whole order is returned."
 	}
-	return "整筆訂單退貨。賣家 3 天內沒回覆視為同意。"
+	return "整筆訂單退貨。"
 }
 
 func (t Text) OrderingReturnRequestSellerConfirmDeadline(time string) string {

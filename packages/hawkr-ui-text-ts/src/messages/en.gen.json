@@ -505,6 +505,13 @@
         "RETURN_REASON_OTHER": "The seller has until {time} to reply, or the request is approved and you pay return shipping.",
         "RETURN_REASON_WRONG_ITEM": "The seller has until {time} to reply, or you're refunded in full and keep the item."
       },
+      "buyer_request_notice": {
+        "RETURN_REASON_CHANGE_OF_MIND": "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.",
+        "RETURN_REASON_DEFECTIVE": "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.",
+        "RETURN_REASON_OTHER": "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.",
+        "RETURN_REASON_WRONG_ITEM": "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+      },
       "seller_deadline_passed": {
         "RETURN_REASON_CHANGE_OF_MIND": "The deadline passed, so the request was approved.",
         "RETURN_REASON_DEFECTIVE": "The deadline passed. The buyer was refunded in full and keeps the item.",
@@ -531,7 +538,7 @@
       "lapsed_notice": "The return deadline passed and the request was closed.",
       "refund_without_return_action": "Refund without return",
       "reject_action": "Decline",
-      "request_note": "The whole order is returned. If the seller does not reply within 3 days, the request is approved.",
+      "request_note": "The whole order is returned.",
       "seller_confirm_deadline": "Confirm by {time}, or the buyer is refunded in full",
       "seller_title": "Return request (reply by {time})",
       "ship_back_action": "I have shipped it",

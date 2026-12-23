@@ -65,6 +65,8 @@ type afterSale struct {
 	Status          string `json:"status"`
 	RequestedAt     string `json:"requested_at"`
 	SellerRespondBy string `json:"seller_respond_by,omitempty"`
+	IfUnanswered    string `json:"if_unanswered,omitempty"`
+	ItemSentBack    *bool  `json:"item_sent_back,omitempty"`
 	RejectReason    string `json:"reject_reason,omitempty"`
 	ShipBackBy      string `json:"ship_back_by,omitempty"`
 	SellerConfirmBy string `json:"seller_confirm_by,omitempty"`
@@ -292,11 +294,13 @@ func describeAfterSale(a *AfterSale) *afterSale {
 	}
 	switch a.Status {
 	case afterSaleRequested, afterSaleReported:
-		out.SellerRespondBy = taipeiTime(a.RespondDueAt)
+		out.SellerRespondBy, out.IfUnanswered = taipeiTime(a.RespondDueAt), a.IfUnanswered
 	case afterSaleApproved:
 		out.ShipBackBy = optionalTaipeiTime(a.ShipBackDueAt)
 	case afterSaleShippedBack:
 		out.SellerConfirmBy = optionalTaipeiTime(a.ConfirmDueAt)
+	case afterSaleReceived:
+		out.ItemSentBack = &a.ItemSentBack
 	}
 	return out
 }

@@ -80,6 +80,7 @@ function previewIntrinsicSize(
 
 export function ImageUploader({
 	value,
+	valueKind,
 	onPick,
 	onClear,
 	variant = "card",

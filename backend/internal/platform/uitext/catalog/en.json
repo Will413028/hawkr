@@ -579,6 +579,21 @@
     "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_WRONG_ITEM": {
       "message": "The seller has until {time} to reply, or you're refunded in full and keep the item."
     },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping."
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_DEFECTIVE": {
+      "message": "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_OTHER": {
+      "message": "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping."
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_WRONG_ITEM": {
+      "message": "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+    },
     "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_CHANGE_OF_MIND": {
       "message": "The deadline passed, so the request was approved."
     },
@@ -640,7 +655,7 @@
       "message": "Decline"
     },
     "ordering.ReturnRequest.request_note": {
-      "message": "The whole order is returned. If the seller does not reply within 3 days, the request is approved."
+      "message": "The whole order is returned."
     },
     "ordering.ReturnRequest.seller_confirm_deadline": {
       "message": "Confirm by {time}, or the buyer is refunded in full"

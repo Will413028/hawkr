@@ -143,6 +143,9 @@ test("a buyer requests a return and ships it with the seller's label", {
 	await page.getByRole("link", { name: "有問題？" }).click();
 	await page.getByRole("button", { name: /^退貨原因/ }).click();
 	await page.getByRole("option", { name: "商品有瑕疵或損壞" }).click();
+	await expect(
+		page.getByText("賣家 3 天內沒回覆，將直接全額退款，不用寄回。"),
+	).toBeVisible();
 	await page.getByRole("button", { name: "送出申請" }).click();
 
 	await expect(page).toHaveURL(

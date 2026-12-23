@@ -1147,6 +1147,33 @@ extension Hawkr_Ordering_V1alpha1_ReturnReason {
     }
   }
 
+  public func buyerRequestNotice(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"
+    case (.en, 1):
+      return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+    case (.zhTw, 2):
+      return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"
+    case (.en, 2):
+      return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+    case (.zhTw, 3):
+      return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"
+    case (.en, 3):
+      return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."
+    case (.zhTw, 4):
+      return "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。"
+    case (.en, 4):
+      return "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping."
+    case (.zhTw, 5):
+      return "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。"
+    case (.en, 5):
+      return "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping."
+    default:
+      return nil
+    }
+  }
+
   public func sellerDeadlinePassed(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2985,9 +3012,9 @@ public func orderingReturnRequestRejectAction(_ locale: UiLocale) -> String {
 public func orderingReturnRequestRequestNote(_ locale: UiLocale) -> String {
   switch locale {
   case .zhTw:
-    return "整筆訂單退貨。賣家 3 天內沒回覆視為同意。"
+    return "整筆訂單退貨。"
   case .en:
-    return "The whole order is returned. If the seller does not reply within 3 days, the request is approved."
+    return "The whole order is returned."
   }
 }
 

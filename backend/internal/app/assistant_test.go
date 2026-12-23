@@ -89,7 +89,7 @@ func fullAfterSales() ordering.AfterSales {
 	at := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
 	refund := int64(4)
 	return ordering.AfterSales{ReturnRequests: []ordering.ReturnRequest{{
-		Status: ordering.ReturnReceived, RequestedAt: at, RespondDueAt: at, RejectReason: "已拆封", ShipBackDueAt: &at, ConfirmDueAt: &at, RefundAmount: &refund, ClosedAt: &at,
+		Status: ordering.ReturnReceived, Reason: ordering.ReturnReasonDefective, ShippedBackAt: &at, RequestedAt: at, RespondDueAt: at, RejectReason: "已拆封", ShipBackDueAt: &at, ConfirmDueAt: &at, RefundAmount: &refund, ClosedAt: &at,
 	}}}
 }
 
@@ -109,6 +109,23 @@ func TestLatestAfterSaleIsTheMostRecentOfBothKinds(t *testing.T) {
 	}
 	if got := latestAfterSale(ordering.AfterSales{}); got != nil {
 		t.Errorf("沒有售後時要是 nil：%+v", got)
+	}
+}
+
+func TestLatestAfterSaleSaysWhatHappensWhenTheSellerStaysSilent(t *testing.T) {
+	for reason, want := range map[ordering.ReturnReasonCode]string{
+		ordering.ReturnReasonDefective: assistant.UnansweredRefundsWithoutReturn, ordering.ReturnReasonWrongItem: assistant.UnansweredRefundsWithoutReturn,
+		ordering.ReturnReasonNotAsDescribed: assistant.UnansweredRefundsWithoutReturn, ordering.ReturnReasonChangeOfMind: assistant.UnansweredApprovesBuyerShips,
+		ordering.ReturnReasonOther: assistant.UnansweredApprovesBuyerShips,
+	} {
+		got := latestAfterSale(ordering.AfterSales{ReturnRequests: []ordering.ReturnRequest{{Status: ordering.ReturnRequested, Reason: reason}}})
+		if got.IfUnanswered != want || got.ItemSentBack {
+			t.Errorf("%s = %+v，要 %s", reason, got, want)
+		}
+	}
+	report := latestAfterSale(ordering.AfterSales{NotReceivedReports: []ordering.NotReceivedReport{{Status: ordering.NotReceivedReported}}})
+	if report.IfUnanswered != assistant.UnansweredRefunds {
+		t.Errorf("未收到 = %+v", report)
 	}
 }
 

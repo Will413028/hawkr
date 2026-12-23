@@ -12,6 +12,7 @@ import {
 	orderingAfterSaleNotAllowed,
 	orderingAfterSaleWindowClosed,
 	orderingReturnReason,
+	orderingReturnReasonBuyerRequestNotice,
 	orderingReturnRequestRequestNote,
 } from "@hawkr/ui-text/keys";
 import {
@@ -38,7 +39,11 @@ import {
 	useReportNotReceived,
 } from "@/lib/hooks/useAfterSales";
 import { useBuyerOrder } from "@/lib/hooks/useBuyerOrders";
-import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import {
+	optionalText,
+	useDefaultErrorText,
+	useUiText,
+} from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
 	AFTER_SALE_PHOTO_LIMIT,
@@ -304,7 +309,8 @@ function Application({ order }: { order: BuyerOrder }) {
 			</section>
 			{mode === "return" ? (
 				<p className="m-0 text-sm text-hk-muted">
-					{ut(orderingReturnRequestRequestNote())}
+					{ut(orderingReturnRequestRequestNote())}{" "}
+					{optionalText(ut, orderingReturnReasonBuyerRequestNotice(reason))}
 				</p>
 			) : null}
 			<AfterSaleSubmitError

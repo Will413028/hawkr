@@ -355,6 +355,11 @@ export type UiTextKey =
 	| "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_NOT_AS_DESCRIBED"
 	| "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_OTHER"
 	| "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_WRONG_ITEM"
+	| "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_CHANGE_OF_MIND"
+	| "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_DEFECTIVE"
+	| "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_NOT_AS_DESCRIBED"
+	| "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_OTHER"
+	| "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_WRONG_ITEM"
 	| "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_CHANGE_OF_MIND"
 	| "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_DEFECTIVE"
 	| "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_NOT_AS_DESCRIBED"
@@ -1667,6 +1672,20 @@ export function orderingReturnReasonBuyerReplyNotice(v: ReturnReason, a: { time:
 	const key = ORDERING_RETURN_REASON_BUYER_REPLY_NOTICE[v];
 	if (key === undefined) return undefined;
 	return { key, values: { time: a.time } };
+}
+
+const ORDERING_RETURN_REASON_BUYER_REQUEST_NOTICE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_DEFECTIVE",
+	2: "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_WRONG_ITEM",
+	3: "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_NOT_AS_DESCRIBED",
+	4: "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_CHANGE_OF_MIND",
+	5: "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_OTHER",
+};
+
+export function orderingReturnReasonBuyerRequestNotice(v: ReturnReason): UiMessage | undefined {
+	const key = ORDERING_RETURN_REASON_BUYER_REQUEST_NOTICE[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const ORDERING_RETURN_REASON_SELLER_DEADLINE_PASSED: Readonly<Partial<Record<number, UiTextKey>>> = {

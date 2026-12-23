@@ -63,6 +63,8 @@ type AfterSale struct {
 	Status        string
 	RequestedAt   time.Time
 	RespondDueAt  time.Time
+	IfUnanswered  string
+	ItemSentBack  bool
 	RejectReason  string
 	ShipBackDueAt *time.Time
 	ConfirmDueAt  *time.Time

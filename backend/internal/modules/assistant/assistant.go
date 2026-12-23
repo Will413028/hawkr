@@ -80,6 +80,10 @@ var ErrOrderNotFound = buyeragent.ErrOrderNotFound
 const (
 	AfterSaleReturn      = buyeragent.AfterSaleReturn
 	AfterSaleNotReceived = buyeragent.AfterSaleNotReceived
+
+	UnansweredRefundsWithoutReturn = buyeragent.UnansweredRefundsWithoutReturn
+	UnansweredApprovesBuyerShips   = buyeragent.UnansweredApprovesBuyerShips
+	UnansweredRefunds              = buyeragent.UnansweredRefunds
 )
 
 type (

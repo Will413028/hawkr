@@ -59,12 +59,12 @@ func fullOrder(status string) Order {
 func fullAfterSale(status string) *AfterSale {
 	at := time.Date(2026, 11, 7, 16, 0, 0, 0, time.UTC)
 	refund := int64(300)
-	return &AfterSale{Kind: AfterSaleReturn, Status: status, RequestedAt: at, RespondDueAt: at, RejectReason: "已拆封", ShipBackDueAt: &at, ConfirmDueAt: &at, RefundAmount: &refund, ClosedAt: &at}
+	return &AfterSale{Kind: AfterSaleReturn, Status: status, RequestedAt: at, RespondDueAt: at, IfUnanswered: UnansweredRefundsWithoutReturn, ItemSentBack: true, RejectReason: "已拆封", ShipBackDueAt: &at, ConfirmDueAt: &at, RefundAmount: &refund, ClosedAt: &at}
 }
 
 func TestEveryOrderOutputFieldIsFilledFromAFullOrder(t *testing.T) {
 	outputs := map[string][]any{}
-	for _, c := range [][2]string{{statusPaid, afterSaleRequested}, {statusShipped, afterSaleApproved}, {statusShipped, afterSaleShippedBack}} {
+	for _, c := range [][2]string{{statusPaid, afterSaleRequested}, {statusShipped, afterSaleApproved}, {statusShipped, afterSaleShippedBack}, {statusShipped, afterSaleReceived}} {
 		o := fullOrder(c[0])
 		o.AfterSale = fullAfterSale(c[1])
 		list := OrderList{Orders: []Order{o}, More: true}
@@ -118,6 +118,19 @@ func TestAfterSaleShowsOnlyTheDeadlineOfTheCurrentStep(t *testing.T) {
 		if got := [3]bool{a.SellerRespondBy != "", a.ShipBackBy != "", a.SellerConfirmBy != ""}; got != want {
 			t.Errorf("%s：期限 = %v，要 %v", status, got, want)
 		}
+	}
+}
+
+func TestAfterSaleTellsTheUnansweredOutcomeAndWhetherTheItemWasSentBack(t *testing.T) {
+	waiting := describeAfterSale(fullAfterSale(afterSaleRequested))
+	if waiting.IfUnanswered != UnansweredRefundsWithoutReturn || waiting.ItemSentBack != nil {
+		t.Errorf("等待回應 = %+v", waiting)
+	}
+	closed := fullAfterSale(afterSaleReceived)
+	closed.ItemSentBack = false
+	got := describeAfterSale(closed)
+	if got.IfUnanswered != "" || got.ItemSentBack == nil || *got.ItemSentBack {
+		t.Errorf("免寄回結案 = %+v", got)
 	}
 }
 

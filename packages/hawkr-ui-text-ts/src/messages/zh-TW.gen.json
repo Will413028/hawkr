@@ -505,6 +505,13 @@
         "RETURN_REASON_OTHER": "賣家要在 {time} 前回覆，逾時視為同意，寄回運費由你負擔。",
         "RETURN_REASON_WRONG_ITEM": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。"
       },
+      "buyer_request_notice": {
+        "RETURN_REASON_CHANGE_OF_MIND": "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。",
+        "RETURN_REASON_DEFECTIVE": "賣家 3 天內沒回覆，將直接全額退款，不用寄回。",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "賣家 3 天內沒回覆，將直接全額退款，不用寄回。",
+        "RETURN_REASON_OTHER": "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。",
+        "RETURN_REASON_WRONG_ITEM": "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"
+      },
       "seller_deadline_passed": {
         "RETURN_REASON_CHANGE_OF_MIND": "超過回覆期限，系統已視為同意。",
         "RETURN_REASON_DEFECTIVE": "超過回覆期限，系統已全額退款，買家不用寄回。",
@@ -531,7 +538,7 @@
       "lapsed_notice": "超過寄回期限，申請已取消。",
       "refund_without_return_action": "免寄回直接退款",
       "reject_action": "拒絕",
-      "request_note": "整筆訂單退貨。賣家 3 天內沒回覆視為同意。",
+      "request_note": "整筆訂單退貨。",
       "seller_confirm_deadline": "請在 {time} 前確認，逾時全額退款",
       "seller_title": "退貨申請（請在 {time} 前回覆）",
       "ship_back_action": "我已寄出",

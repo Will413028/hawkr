@@ -1543,6 +1543,26 @@
       },
       "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_WRONG_ITEM）"
     },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。",
+      "description": "買家申請退貨頁送出前，依選的退貨原因說明賣家逾期未回覆的結果。（值 RETURN_REASON_CHANGE_OF_MIND）"
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_DEFECTIVE": {
+      "message": "賣家 3 天內沒回覆，將直接全額退款，不用寄回。",
+      "description": "買家申請退貨頁送出前，依選的退貨原因說明賣家逾期未回覆的結果。（值 RETURN_REASON_DEFECTIVE）"
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "賣家 3 天內沒回覆，將直接全額退款，不用寄回。",
+      "description": "買家申請退貨頁送出前，依選的退貨原因說明賣家逾期未回覆的結果。（值 RETURN_REASON_NOT_AS_DESCRIBED）"
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_OTHER": {
+      "message": "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。",
+      "description": "買家申請退貨頁送出前，依選的退貨原因說明賣家逾期未回覆的結果。（值 RETURN_REASON_OTHER）"
+    },
+    "ordering.ReturnReason.buyer_request_notice.RETURN_REASON_WRONG_ITEM": {
+      "message": "賣家 3 天內沒回覆，將直接全額退款，不用寄回。",
+      "description": "買家申請退貨頁送出前，依選的退貨原因說明賣家逾期未回覆的結果。（值 RETURN_REASON_WRONG_ITEM）"
+    },
     "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_CHANGE_OF_MIND": {
       "message": "超過回覆期限，系統已視為同意。",
       "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。（值 RETURN_REASON_CHANGE_OF_MIND）"
@@ -1659,7 +1679,7 @@
       "description": "賣家拒絕售後的按鈕。"
     },
     "ordering.ReturnRequest.request_note": {
-      "message": "整筆訂單退貨。賣家 3 天內沒回覆視為同意。",
+      "message": "整筆訂單退貨。",
       "description": "買家申請退貨頁送出前的說明。"
     },
     "ordering.ReturnRequest.seller_confirm_deadline": {
@@ -3143,6 +3163,9 @@
     },
     "ordering.ReturnReason.buyer_reply_notice": {
       "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。"
+    },
+    "ordering.ReturnReason.buyer_request_notice": {
+      "description": "買家申請退貨頁送出前，依選的退貨原因說明賣家逾期未回覆的結果。"
     },
     "ordering.ReturnReason.seller_deadline_passed": {
       "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。"
