@@ -211,6 +211,6 @@ describe("manifest", () => {
 			inCatalog: true,
 			serverOwned: false,
 		});
-		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(79);
+		expect(manifest.enums.filter((e) => e.inCatalog).length).toBe(80);
 	});
 });
