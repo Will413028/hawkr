@@ -20,7 +20,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	admincommonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
-	adminidentitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -1023,7 +1022,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := f.identityAdmin.GetAccount(ctx, connect.NewRequest(&adminidentitypb.GetAccountRequest{AccountId: sid(accountID)}))
+	account, err := f.identityAdmin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: sid(accountID)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1031,7 +1030,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	requireMasked(got.Msg)
 	requireMasked(account.Msg)
 
-	search := func(in *adminidentitypb.ListAccountsRequest) int32 {
+	search := func(in *adminpb.ListAccountsRequest) int32 {
 		t.Helper()
 		res, err := f.identityAdmin.ListAccounts(ctx, connect.NewRequest(in))
 		if err != nil {
@@ -1040,13 +1039,13 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 		requireMasked(res.Msg)
 		return res.Msg.GetTotalSize()
 	}
-	if n := search(&adminidentitypb.ListAccountsRequest{Query: "owner@login"}); n != 0 {
+	if n := search(&adminpb.ListAccountsRequest{Query: "owner@login"}); n != 0 {
 		t.Errorf("partial email in query matched %d", n)
 	}
-	if n := search(&adminidentitypb.ListAccountsRequest{Email: "owner@login.example"}); n != 0 {
+	if n := search(&adminpb.ListAccountsRequest{Email: "owner@login.example"}); n != 0 {
 		t.Errorf("partial email matched %d", n)
 	}
-	if n := search(&adminidentitypb.ListAccountsRequest{Email: "owner@login.example.com"}); n != 1 {
+	if n := search(&adminpb.ListAccountsRequest{Email: "owner@login.example.com"}); n != 1 {
 		t.Errorf("full email matched %d", n)
 	}
 
@@ -1054,7 +1053,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err != nil || contact.Msg.GetContactName() != "王小明" || contact.Msg.GetContactMobile() != "0912345678" {
 		t.Fatalf("reveal contact = %v, %v", contact, err)
 	}
-	email, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminidentitypb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_LEGAL_REQUEST}))
+	email, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_LEGAL_REQUEST}))
 	if err != nil || email.Msg.GetEmail() != "owner@login.example.com" {
 		t.Fatalf("reveal email = %v, %v", email, err)
 	}
@@ -1076,7 +1075,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err == nil || refusedContact != nil {
 		t.Errorf("unrecorded contact reveal = %v, %v", refusedContact, err)
 	}
-	refusedEmail, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminidentitypb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT}))
+	refusedEmail, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT}))
 	if err == nil || refusedEmail != nil {
 		t.Errorf("unrecorded email reveal = %v, %v", refusedEmail, err)
 	}
