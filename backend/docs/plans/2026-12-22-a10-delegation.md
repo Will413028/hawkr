@@ -106,8 +106,13 @@
   - 消費端與驗收搜尋（為 0）：`rg -n 'STOREFRONT_ROOT|createDelegatedStorefrontRepo|DelegatedStorefrontUnavailable|adm/api/storefront' website backend`。
   - 不能動：店主頁的版面與流程。
   - 驗收：共同驗收；`KNOWN_MODE_READERS` 刪掉店面兩列；e2e：沒有店主登入的代行者存檔後顯示成功、公開頁快取有更新。
-- [ ] **7. 貼文與媒體共用一套**（被擋於：步驟 6；兩步都改 `_forward.ts`；畫面與流程先給 Will 看）
-  - 差異要先定案：店主建立貼文是立刻發布；代行有草稿、排程與不同的圖片規則。開工時先交一張流程對照與畫面，依 ADR 2026-12-11 以店主流程為準；草稿與排程要留就兩邊都有。
+- [ ] **7a. 貼文後端：建立即排程、代行取消排程與刪除**（被擋於：步驟 6；依 D10）
+  - 修改：`CreatePost` 的發布方式三選一（草稿、立即、指定時間）並在同一個 transaction 排程；`CancelPostSchedule`、`DeletePost` 接受代行；能力 `POSTS_DELETE`，稽核動作 `POST_DELETE`、`POST_SCHEDULE_CANCEL`；`ListMyPosts` 依有沒有待發布的排程篩選。
+  - 消費端：`rg -ln 'createPost|CreatePost|POSTS_PUBLISH|PRODUCTS_DELETE|PRODUCT_DELETE|OWNER_CANCELED' api backend/internal website admin packages ios --glob '!**/gen/**' --glob '!**/node_modules/**'`。
+  - 不能動：到點重驗授權、排程的時間界限、公開要件；店主現有畫面。
+  - 驗收：共同驗收；integration：排程條件不符時沒有留下貼文、同一個 `request_id` 重送只有一篇貼文與一個排程、代行取消與刪除各有一列稽核、沒有 `POSTS_DELETE` 被拒。mutation：排程移到 transaction 外、刪除改用 `POSTS_PUBLISH`、代行取消記成店主取消，各要變紅。
+- [ ] **7b. 貼文與媒體畫面共用一套**（被擋於：步驟 7a；畫面先給 Will 看；`_forward.ts` 接著步驟 6 改）
+  - 修改：發文頁兩邊都有立即發布、排程、存草稿與預覽；列表可依全部、已發布、已排程、草稿、已下架篩選，並能編輯、上架、下架、改期、取消排程；刪除依 `posts.delete`。
   - 刪除：`adm/api/posts/**`、`adm/api/media/upload_sessions/**`、`forwardDelegatedConnect`、`callDelegatedConnect`、`createDelegatedPostRepo`、`mapDelegatedPost`、`delegatedCommands`。
   - 不能動：分段上傳與預覽（原始位元組不經 Connect）。
   - 驗收：共同驗收；`rg -n 'forwardDelegatedConnect|callDelegatedConnect|createDelegatedPostRepo|mapDelegatedPost|delegatedCommands' website --glob '!**/shared-pages-boundary.unit.test.ts'` 為 0；`KNOWN_MODE_READERS`、`KNOWN_IMPORTERS` 清空。
@@ -137,6 +142,7 @@
 | D6 結束對話框 | 工作時長加各類成功操作的筆數，刪「稽核狀態」與「未執行任何出貨或財務操作」 | 已決（Will 2026-12-22） |
 | D8 後台稽核頁 | 稽核頁只如實列出做了什麼：摘要依動作統計，不顯示違規警示與「稽核狀態」；高風險只標動到錢或貨、查看個資、無法復原的動作；單一工作階段的表格不重複理由；異常改由監控通知 | 已決（Will 2026-12-22），ADR D7 |
 | D9 代行店面頁 | 版面與店主的商店設定頁相同。差異：聯絡人三欄的位置放一行「聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。」；不顯示登入資訊與關閉商店。儲存按鈕、版本衝突的處理、預覽預設手機版都與店主相同；店家能力與代行授權都成立才能編輯，否則整頁唯讀並說明是哪個原因；停權的店家不會走到這頁，代行工作階段在停權時就結束（ADR `docs/adr/2026-12-08-delegation-module-consolidated.md`） | 已決（Will 2026-12-23） |
+| D10 貼文流程 | 店主與代行同一套：立即發布、排程、草稿、改期、取消排程；建立時可直接排程；刪除貼文另行授權、預設不給 | 已決（Will 2026-12-23），ADR `docs/adr/2026-12-23-post-composer-shared-schedule-on-create.md` |
 
 ## 進度
 
@@ -148,7 +154,8 @@
 | 4 session ID 改 UUIDv7 | 完成 | 本機檢查；`/code-review` 發現 1（已存的通知參數帶數字 ID），已修；CI（`4fad16efc`）12 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `88b3127dd` |
 | 5 UpdateMyStore 接受代行 | 完成 | 本機檢查；`/code-review` 發現 2（後台稽核把只記欄位名的變更顯示成空值、代行店面頁把不回傳的聯絡人欄位畫成空白），都已修；CI（`fa9f5642e`）16 個 workflow 全部通過，含整合測試、mutation、website e2e | 無 | `fa9f5642e` |
 | 6 店面頁共用 | 完成 | 本機檢查；`/code-review` 發現 4（3 個測試沒跟上改動；店主更新公開頁快取時相信瀏覽器給的店家 ID，既有問題），都已修；CI（`3188693ff`）10 個 workflow 有 9 個通過，含整合測試、website e2e；mutation 只有一個舊清單的 mutant 編譯不過（步驟 5 移動了它比對的位置），其餘都變紅，清單已修 | 代行上傳圖片到物件儲存：沒有實測 | `3188693ff` |
-| 7 貼文與媒體共用 | 未開始 | | | |
+| 7a 貼文後端 | 進行中 | | | |
+| 7b 貼文與媒體畫面共用 | 未開始 | | | |
 | 8 代行出貨 | 未開始 | | | |
 | 9 代行取消與退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |
