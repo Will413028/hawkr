@@ -141,6 +141,7 @@ beforeEach(() => {
 			({
 				products,
 				nextPageToken: "t2",
+				total: undefined,
 				originFailed: false,
 				failed: listState.failed,
 				retry: listState.retry,

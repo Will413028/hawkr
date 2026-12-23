@@ -88,4 +88,21 @@ describe("fetchMarketTokenPage", () => {
 		);
 		expect(page.nextPageToken).toBe("s2");
 	});
+
+	it("asks for on sale products and carries the response total", async () => {
+		vi.mocked(searchProducts).mockResolvedValueOnce({
+			items: [],
+			nextPageToken: "",
+			total: 1000,
+			totalIsLowerBound: true,
+		});
+		const page = await fetchMarketTokenPage({
+			fetchParams: { keyword: "", onSale: true },
+			pageSize: 24,
+		});
+		expect(vi.mocked(searchProducts).mock.calls.at(-1)?.[0].filter).toEqual({
+			onSale: true,
+		});
+		expect(page.total).toEqual({ size: 1000, isLowerBound: true });
+	});
 });

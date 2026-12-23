@@ -735,6 +735,16 @@
 			"errorTitle": "Couldn't load items from stores you follow",
 			"errorDescription": "Please try again in a moment.",
 			"retry": "Try again"
+		},
+		"filters": {
+			"onSaleOnly": "On sale only",
+			"removeOnSale": "Remove on sale only",
+			"productCount": "{count, plural, one {# product} other {# products}}",
+			"showResults": "{count, plural, one {Show # product} other {Show # products}}",
+			"showResultsOver": "Show over {count, number} products",
+			"totalCount": "{count, plural, one {# product} other {# products}}",
+			"totalCountOver": "Over {count, number} products",
+			"priceRange": "Current products {min}–{max}"
 		}
 	},
 	"productEditor": {

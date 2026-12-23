@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchMarketTokenPage } from "@/lib/market/fetchMarketPage";
 import { mapProduct, type ProductRecord } from "@/lib/market/listFilters";
 import type { MarketProductItem } from "@/lib/market/types";
+import { queryKeys } from "@/lib/query/keys";
 import { useMarketProducts } from "./useMarketProducts";
 
 vi.mock("@/lib/market/fetchMarketPage", () => ({
@@ -382,5 +383,97 @@ describe("useMarketProducts followed-stores gate", () => {
 		const { result } = mountWith({ fetchParams: follow });
 		await waitFor(() => expect(result.current.failed).toBe(true));
 		expect(result.current.followGate).toBe("ready");
+	});
+});
+
+describe("useMarketProducts list total", () => {
+	const total = { size: 40, isLowerBound: false };
+
+	it("keeps the first page total while more pages load", async () => {
+		vi.mocked(fetchMarketTokenPage)
+			.mockResolvedValueOnce({ ...tokenPage([record(1)], "t2"), total })
+			.mockResolvedValueOnce({ ...tokenPage([record(2)]), total });
+		const { result } = mountWith({});
+		await waitFor(() => expect(result.current.products).toHaveLength(1));
+		expect(result.current.total).toEqual(total);
+		await act(async () => {
+			await result.current.loadMore();
+		});
+		await waitFor(() => expect(result.current.products).toHaveLength(2));
+		expect(result.current.total).toEqual(total);
+	});
+
+	it("takes the total from the server seed and from a restored snapshot", () => {
+		const seeded = mountWith({
+			initialProducts: [record(1)].map(mapProduct),
+			initialNextPageToken: "n",
+			initialTotal: total,
+		});
+		expect(seeded.result.current.total).toEqual(total);
+		const restored = mountWith({
+			restoredSnapshot: {
+				version: 3,
+				key: "/market/products",
+				products: [record(1)].map(mapProduct),
+				nextPageToken: "",
+				originToken: "",
+				scrollY: 0,
+				savedAt: Date.now(),
+				total: { size: 12, isLowerBound: false },
+			},
+		});
+		expect(restored.result.current.total).toEqual({
+			size: 12,
+			isLowerBound: false,
+		});
+	});
+
+	it("reports no total rather than the loaded count when none was returned", () => {
+		const { result } = mountWith({
+			initialProducts: [record(1)].map(mapProduct),
+		});
+		expect(result.current.products).toHaveLength(1);
+		expect(result.current.total).toBeUndefined();
+	});
+
+	it("takes the refreshed total even while new cards wait to be applied", async () => {
+		Object.defineProperty(window, "scrollY", {
+			configurable: true,
+			value: 500,
+		});
+		vi.mocked(fetchMarketTokenPage).mockResolvedValueOnce({
+			...tokenPage([record(2), record(1)]),
+			total: { size: 41, isLowerBound: false },
+		});
+		const { result } = mountWith({
+			initialProducts: [record(1)].map(mapProduct),
+			initialDone: true,
+			initialTotal: total,
+		});
+		await act(async () => {
+			await result.current.refresh();
+		});
+		await waitFor(() => expect(result.current.total?.size).toBe(41));
+		expect(result.current.hasPendingFresh).toBe(true);
+	});
+
+	it("refetches the filter options when the list refreshes itself", async () => {
+		vi.mocked(fetchMarketTokenPage).mockResolvedValueOnce({
+			...tokenPage([record(1)]),
+			total: { size: 41, isLowerBound: false },
+		});
+		const { result } = mountWith({
+			initialProducts: [record(1)].map(mapProduct),
+			initialDone: true,
+			initialTotal: total,
+		});
+		const client = clients.at(-1);
+		const optionsKey = queryKeys.products.filterOptions({ query: "茶" });
+		client?.setQueryData(optionsKey, { onSaleCount: 1 });
+		expect(client?.getQueryState(optionsKey)?.isInvalidated).toBe(false);
+		await act(async () => {
+			await result.current.refresh();
+		});
+		expect(client?.getQueryState(optionsKey)?.isInvalidated).toBe(true);
 	});
 });

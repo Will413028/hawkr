@@ -1,4 +1,5 @@
 import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
+import type { ListTotal } from "@/lib/catalog/public";
 import type { MarketProductItem } from "./types";
 
 export const MARKET_LIST_SNAPSHOT_VERSION = 3;
@@ -10,6 +11,7 @@ export interface MarketListSnapshot {
 	nextPageToken: string;
 	originToken: string;
 	scrollY: number;
+	total?: ListTotal;
 
 	savedAt?: number;
 }

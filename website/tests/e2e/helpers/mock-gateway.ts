@@ -1363,6 +1363,17 @@ async function mockSellerCatalogDefaults(page: Page): Promise<void> {
 	});
 }
 
+async function mockCatalogPublicDefaults(page: Page): Promise<void> {
+	await page.route(catalogPublicMethod("GetProductFilterOptions"), (route) => {
+		void fulfillConnect(route, {
+			categories: [],
+			onSaleProductCount: 0,
+			totalSize: 0,
+			totalSizeIsLowerBound: false,
+		});
+	});
+}
+
 async function mockSocialDefaults(page: Page): Promise<void> {
 	const empty: Array<[RegExp, unknown]> = [
 		[socialMethod("SocialPublicService", "ListPosts"), { posts: [] }],
@@ -1427,6 +1438,7 @@ export async function setupGatewayMocks(
 	await mockStoreCards(page);
 	await mockMyDashboard(page, {});
 	await mockSocialDefaults(page);
+	await mockCatalogPublicDefaults(page);
 	await mockReviewDefaults(page);
 	await mockOrderingDefaults(page);
 	await mockSellerProcurementDefaults(page);

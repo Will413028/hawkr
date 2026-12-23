@@ -9,6 +9,7 @@ import {
 	type ProductSummary,
 } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { MoneyValue } from "@hawkr/api/proto/money";
 import { catalogPublicClient } from "@/lib/connect/catalog";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
@@ -59,6 +60,20 @@ export interface ProductListFilter {
 	hashtags?: string[];
 	matchAllHashtags?: boolean;
 	storeIds?: string[];
+	onSale?: boolean;
+}
+
+export interface ListTotal {
+	size: number;
+	isLowerBound: boolean;
+}
+
+export interface ProductFilterOptions {
+	categoryCounts: Record<string, number>;
+	onSaleCount: number;
+	minPrice?: MoneyValue;
+	maxPrice?: MoneyValue;
+	total: ListTotal;
 }
 
 export interface ProductCardPage {
@@ -93,6 +108,7 @@ function toFilter(
 		hashtags: f.hashtags ?? [],
 		hashtagMatch: f.matchAllHashtags ? HashtagMatch.ALL : HashtagMatch.ANY,
 		storeIds: f.storeIds ?? [],
+		...(f.onSale ? { onSale: true } : {}),
 	};
 }
 
@@ -201,6 +217,26 @@ export async function searchProducts(
 		priceFilterCurrencyCode: res.priceFilterCurrencyCode,
 		total: res.totalSize,
 		totalIsLowerBound: res.totalSizeIsLowerBound,
+	};
+}
+
+export async function getProductFilterOptions(
+	params: { query?: string; filter?: ProductListFilter },
+	opts: CatalogReadOptions = {},
+): Promise<ProductFilterOptions> {
+	const { client, call } = split(opts);
+	const res = await client.getProductFilterOptions(
+		{ query: params.query ?? "", filter: toFilter(params.filter) },
+		call,
+	);
+	return {
+		categoryCounts: Object.fromEntries(
+			res.categories.map((c) => [c.categoryId, c.productCount]),
+		),
+		onSaleCount: res.onSaleProductCount,
+		...(res.minPrice ? { minPrice: res.minPrice } : {}),
+		...(res.maxPrice ? { maxPrice: res.maxPrice } : {}),
+		total: { size: res.totalSize, isLowerBound: res.totalSizeIsLowerBound },
 	};
 }
 

@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "ios-3d-stale-options-overwrite",
+      "stack": "website",
+      "file": "website/lib/hooks/useProductFilterOptions.ts",
+      "old": "({ signal }) => getProductFilterOptions(conditions, { signal })",
+      "new": "({ signal, client }) => getProductFilterOptions(conditions, { signal }).then((data) => {\n\t\t\t\t\t\tclient.setQueriesData({ queryKey: [\"products\", \"filterOptions\"] }, data);\n\t\t\t\t\t\treturn data;\n\t\t\t\t\t})",
+      "test": "features/market/components/FilterOptions.unit.test.ts refetches for a changed condition, keeps the old counts meanwhile and ignores the stale answer",
+      "why": "過期回應寫進目前條件的快取，蓋掉新的件數。"
+    },
+    {
+      "id": "ios-3d-empty-category-stays-enabled",
+      "stack": "website",
+      "file": "website/features/market/components/CategoryFilterPopover.tsx",
+      "old": "const isDisabled = l2Count === 0 && !isChecked;",
+      "new": "const isDisabled = l2Count === -1 && !isChecked;",
+      "test": "features/market/components/FilterOptions.unit.test.ts shows subcategory counts, top level sums, and disables empty leaves",
+      "why": "0 件的子分類不停用。"
+    },
+    {
+      "id": "ios-3d-total-falls-back-to-loaded-count",
+      "stack": "website",
+      "file": "website/lib/hooks/useMarketProducts.ts",
+      "old": "total: pages[0]?.total,",
+      "new": "total: { size: products.length, isLowerBound: false },",
+      "test": "lib/hooks/useMarketProducts.append.unit.test.ts keeps the first page total while more pages load",
+      "why": "列表件數退回已載入件數。"
+    },
+    {
+      "id": "ios-3d-price-submit-drops-on-sale",
+      "stack": "website",
+      "file": "website/features/market/products/MarketProductsListLayout.tsx",
+      "old": "if (currentOnSale) next.set(\"onSale\", \"1\");",
+      "new": "",
+      "test": "features/market/components/FilterOptions.unit.test.ts shows a removable applied chip and keeps on sale when applying a price",
+      "why": "套用價格換條件時掉了 onSale。"
+    },
+    {
+      "id": "ios-3d-on-sale-list-as-subplan",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+      "old": "(d.product_id IS NOT NULL)::boolean AS discounted\n    FROM catalog.products AS p\n    LEFT JOIN (SELECT o.product_id FROM catalog.product_skus o WHERE o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL GROUP BY o.product_id) AS d ON d.product_id = p.id\n",
+      "new": "(p.id IN (SELECT o.product_id FROM catalog.product_skus o WHERE o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))::boolean AS discounted\n    FROM catalog.products AS p\n",
+      "test": "internal/app ^TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf$",
+      "why": "特價清單改回逐列比對的 IN 子查詢，計畫裡變成 SubPlan。"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import * as React from "react";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
+import type { ListTotal } from "@/lib/catalog/public";
 import { useListFreshnessScope } from "@/lib/hooks/useListFreshnessScope";
 import { writeLoadMoreUrlToken } from "@/lib/hooks/useLoadMoreList";
 import { useMainTabActivationRefresh } from "@/lib/hooks/useMainTabActivationRefresh";
@@ -31,7 +32,10 @@ import { queryKeys } from "@/lib/query/keys";
 import { readMainTabRuntime } from "@/lib/state/main-tab-freshness-store";
 import { useQueryIdentity } from "./useQueryIdentity";
 
-export type MarketProductsPage = MarketHeadPage & { nextPageToken: string };
+export type MarketProductsPage = MarketHeadPage & {
+	nextPageToken: string;
+	total?: ListTotal;
+};
 export type MarketPageParam = string;
 type MarketQueryData = InfiniteData<MarketProductsPage, MarketPageParam>;
 
@@ -46,6 +50,7 @@ interface UseMarketProductsOptions {
 	initialProducts: MarketProductItem[];
 	initialDone: boolean;
 	initialNextPageToken?: string;
+	initialTotal?: ListTotal;
 	pageSize: number;
 	fetchParams: MarketFetchParams;
 	restoredSnapshot?: MarketListSnapshot | null;
@@ -69,6 +74,14 @@ function dedupeProducts(pages: MarketProductsPage[]) {
 		}
 	}
 	return products;
+}
+
+function withFirstPageTotal(
+	pages: MarketProductsPage[],
+	total: ListTotal | undefined,
+): MarketProductsPage[] {
+	if (!total) return pages;
+	return pages.map((page, index) => (index === 0 ? { ...page, total } : page));
 }
 
 function supersededRefreshError() {
@@ -111,6 +124,7 @@ export async function fetchMarketProductsPage({
 		products: result.products,
 		hasMore: result.nextPageToken !== "",
 		nextPageToken: result.nextPageToken,
+		total: result.total,
 	};
 }
 
@@ -126,6 +140,7 @@ export function useMarketProducts({
 	initialProducts,
 	initialDone,
 	initialNextPageToken = "",
+	initialTotal,
 	pageSize,
 	fetchParams,
 	restoredSnapshot,
@@ -179,6 +194,7 @@ export function useMarketProducts({
 			seedInitialData &&
 			(initialProducts.length > 0 || initialDone));
 	const seedProducts = restored?.products ?? initialProducts;
+	const seedTotal = restored ? restored.total : initialTotal;
 	const queryGenerationRef = React.useRef(queryGeneration);
 	queryGenerationRef.current = queryGeneration;
 	const freshnessScope = useListFreshnessScope(queryKey);
@@ -226,6 +242,7 @@ export function useMarketProducts({
 							products: seedProducts,
 							hasMore: seedNextPageToken !== "",
 							nextPageToken: seedNextPageToken,
+							total: seedTotal,
 						},
 					],
 					pageParams: [originToken],
@@ -247,6 +264,7 @@ export function useMarketProducts({
 								products: restored.products,
 								hasMore: restored.nextPageToken !== "",
 								nextPageToken: restored.nextPageToken,
+								total: restored.total,
 							},
 						],
 						pageParams: [originToken],
@@ -327,6 +345,9 @@ export function useMarketProducts({
 				) {
 					throw supersededRefreshError();
 				}
+				void queryClient.invalidateQueries({
+					queryKey: queryKeys.products.filterOptions(),
+				});
 				const autoApply =
 					!restored && typeof window !== "undefined" && window.scrollY <= 120;
 				let requiresReplacement = false;
@@ -361,11 +382,11 @@ export function useMarketProducts({
 					if (autoApply) return candidate;
 					return {
 						...current,
-						pages: mergeMarketHeadPages(
-							current.pages,
-							freshPage.products,
-							false,
-						).pages,
+						pages: withFirstPageTotal(
+							mergeMarketHeadPages(current.pages, freshPage.products, false)
+								.pages,
+							freshPage.total,
+						),
 					};
 				});
 				commitPendingRefresh(
@@ -440,6 +461,9 @@ export function useMarketProducts({
 				) {
 					throw supersededRefreshError();
 				}
+				void queryClient.invalidateQueries({
+					queryKey: queryKeys.products.filterOptions(),
+				});
 				const freshPages = preserveMarketBuyerState(
 					rawFreshPages,
 					current.pages,
@@ -477,11 +501,14 @@ export function useMarketProducts({
 				}
 				queryClient.setQueryData<MarketQueryData>(queryKey, {
 					...current,
-					pages: mergeMarketHeadPages(
-						current.pages,
-						freshPages.flatMap((page) => page.products),
-						false,
-					).pages,
+					pages: withFirstPageTotal(
+						mergeMarketHeadPages(
+							current.pages,
+							freshPages.flatMap((page) => page.products),
+							false,
+						).pages,
+						freshPages[0]?.total,
+					),
 				});
 				commitPendingRefresh(
 					requiresReplacement
@@ -587,6 +614,7 @@ export function useMarketProducts({
 	return {
 		products,
 		nextPageToken,
+		total: pages[0]?.total,
 		originFailed: originToken !== "" && query.isError && pages.length === 0,
 		done: !query.hasNextPage,
 		loading: query.isFetchingNextPage,

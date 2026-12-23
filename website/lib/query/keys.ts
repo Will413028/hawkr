@@ -370,6 +370,8 @@ export const queryKeys = {
 	products: {
 		list: (params?: Record<string, unknown>) =>
 			["products", "list", params ?? {}] as const,
+		filterOptions: (params?: Record<string, unknown>) =>
+			["products", "filterOptions", params ?? {}] as const,
 		detail: (id: string | number) =>
 			["products", "detail", String(id)] as const,
 		reviews: (id: string | number, params?: Record<string, unknown>) =>

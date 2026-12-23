@@ -1,4 +1,5 @@
 import { getCachedMarketFirstPage } from "@/lib/api/cached";
+import type { ListTotal } from "@/lib/catalog/public";
 import type { AppLocale } from "@/lib/intl/locales";
 import { productCardToItem } from "@/lib/market/productItem";
 import type { MarketProductItem } from "@/lib/market/types";
@@ -15,6 +16,7 @@ export async function loadMarketLandingSection({
 	products: MarketProductItem[];
 	initialDone: boolean;
 	nextPageToken: string;
+	total?: ListTotal;
 }> {
 	const page = await getCachedMarketFirstPage(pageSize, locale).catch(
 		() => null,
@@ -24,5 +26,6 @@ export async function loadMarketLandingSection({
 		products: page.items.map(productCardToItem),
 		initialDone: page.nextPageToken === "",
 		nextPageToken: page.nextPageToken,
+		total: { size: page.total, isLowerBound: page.totalIsLowerBound },
 	};
 }

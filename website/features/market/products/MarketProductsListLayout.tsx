@@ -1,5 +1,7 @@
 "use client";
 
+import { formatMoney } from "@hawkr/api/proto/money";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
@@ -12,6 +14,9 @@ import MarketClientShell from "@/features/market/components/MarketClientShell";
 import MarketProductsList, {
 	type MarketProductItem,
 } from "@/features/market/components/MarketProductsList";
+import OnSaleFilter from "@/features/market/components/OnSaleFilter";
+import type { ListTotal, ProductFilterOptions } from "@/lib/catalog/public";
+import { useProductFilterOptions } from "@/lib/hooks/useProductFilterOptions";
 import { useLocalizedHref } from "@/lib/intl/use-router";
 import type { CategoryNode, MarketFetchParams } from "@/lib/market/listFilters";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
@@ -31,6 +36,7 @@ export interface MarketProductsListLayoutProps {
 	currentPriceMin: string;
 	currentPriceMax: string;
 	currentHashtags: string[];
+	currentOnSale: boolean;
 	currentSort: string;
 	currentQuery: string;
 	currentTab: "recommend" | "follow" | "nearby";
@@ -45,6 +51,7 @@ export interface MarketProductsListLayoutProps {
 	products?: MarketProductItem[];
 	initialDone?: boolean;
 	initialNextPageToken?: string;
+	initialTotal?: ListTotal;
 
 	seedInitialData?: boolean;
 	hasActiveFilters?: boolean;
@@ -60,6 +67,7 @@ export default function MarketProductsListLayout({
 	currentPriceMin,
 	currentPriceMax,
 	currentHashtags,
+	currentOnSale,
 	currentSort,
 	currentQuery,
 	currentTab,
@@ -72,16 +80,27 @@ export default function MarketProductsListLayout({
 	products,
 	initialDone,
 	initialNextPageToken,
+	initialTotal,
 	seedInitialData = true,
 	hasActiveFilters = false,
 	productGrid,
 	previewMode = false,
 }: MarketProductsListLayoutProps) {
+	const options = useProductFilterOptions(
+		previewMode ? undefined : fetchParams,
+	);
 	const sidebar = (
 		<>
 			<AppliedFilters chips={appliedChips} clearAllHref={clearAllHref} />
 
-			<CategoryFilterPopover tree={categories} selected={currentCategories} />
+			<CategoryFilterPopover
+				tree={categories}
+				selected={currentCategories}
+				counts={options?.categoryCounts}
+				total={options?.total}
+			/>
+
+			<OnSaleFilter checked={currentOnSale} count={options?.onSaleCount} />
 
 			<details open className="market-list-sidebar__section">
 				<summary>價格範圍</summary>
@@ -90,9 +109,12 @@ export default function MarketProductsListLayout({
 					currentPriceMin={currentPriceMin}
 					currentPriceMax={currentPriceMax}
 					currentHashtags={currentHashtags}
+					currentOnSale={currentOnSale}
 					currentSort={currentSort}
 					currentQuery={currentQuery}
 					currentTab={currentTab}
+					minPrice={options?.minPrice}
+					maxPrice={options?.maxPrice}
 				/>
 			</details>
 
@@ -131,6 +153,7 @@ export default function MarketProductsListLayout({
 				pageSize={pageSize}
 				initialDone={initialDone}
 				initialNextPageToken={initialNextPageToken}
+				initialTotal={initialTotal}
 				seedInitialData={seedInitialData}
 			/>
 		) : null);
@@ -156,20 +179,26 @@ type PriceRangeFormProps = Pick<
 	| "currentPriceMin"
 	| "currentPriceMax"
 	| "currentHashtags"
+	| "currentOnSale"
 	| "currentSort"
 	| "currentQuery"
 	| "currentTab"
->;
+> &
+	Pick<Partial<ProductFilterOptions>, "minPrice" | "maxPrice">;
 
 function PriceRangeForm({
 	currentCategories,
 	currentPriceMin,
 	currentPriceMax,
 	currentHashtags,
+	currentOnSale,
 	currentSort,
 	currentQuery,
 	currentTab,
+	minPrice,
+	maxPrice,
 }: PriceRangeFormProps) {
+	const t = useTranslations("market.filters");
 	const router = useObservedRouter("market_products_list");
 	const action = useLocalizedHref("/market/products");
 	const [minimum, setMinimum] = React.useState(currentPriceMin);
@@ -202,6 +231,7 @@ function PriceRangeForm({
 				next.set("categories", currentCategories.join(","));
 			if (currentHashtags.length)
 				next.set("hashtags", currentHashtags.join(","));
+			if (currentOnSale) next.set("onSale", "1");
 			if (currentSort !== "推薦") next.set("sort", currentSort);
 			if (currentQuery) next.set("q", currentQuery);
 			if (currentTab !== "recommend") next.set("tab", currentTab);
@@ -219,6 +249,7 @@ function PriceRangeForm({
 		[
 			currentCategories,
 			currentHashtags,
+			currentOnSale,
 			currentQuery,
 			currentSort,
 			currentTab,
@@ -249,6 +280,7 @@ function PriceRangeForm({
 					value={currentHashtags.join(",")}
 				/>
 			) : null}
+			{currentOnSale ? <input type="hidden" name="onSale" value="1" /> : null}
 			{currentSort !== "推薦" ? (
 				<input type="hidden" name="sort" value={currentSort} />
 			) : null}
@@ -307,6 +339,14 @@ function PriceRangeForm({
 					</div>
 				</div>
 			</div>
+			{minPrice && maxPrice ? (
+				<p className="m-0 text-xs text-hk-muted tabular-nums">
+					{t("priceRange", {
+						min: formatMoney(minPrice),
+						max: formatMoney(maxPrice),
+					})}
+				</p>
+			) : null}
 			<Button
 				type="submit"
 				disabled={isPending}

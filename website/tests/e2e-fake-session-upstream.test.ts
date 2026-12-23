@@ -6,6 +6,7 @@ import {
 	createFakeSessionUpstream,
 	decodeSessionValue,
 	encodeSessionValue,
+	FIXTURE_CATEGORY_TREE,
 	GET_SESSION_PATH,
 	LIST_CATEGORIES_PATH,
 	LIST_HOME_BLOCKS_PATH,
@@ -84,7 +85,7 @@ test("ListCategories returns the public wire shape used by home navigation", asy
 		`${origin}${LIST_CATEGORIES_PATH}?connect=v1&encoding=json&message=%7B%7D`,
 	);
 	assert.equal(res.status, 200);
-	assert.deepEqual(await res.json(), { categories: [] });
+	assert.deepEqual(await res.json(), { categories: FIXTURE_CATEGORY_TREE });
 });
 
 test("ListPosts answers one fixture store's anonymous posts and refuses every other request", async () => {

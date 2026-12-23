@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 import MarketProductCard from "@/features/market/components/MarketProductCard";
 import { MARKET_PRODUCT_GRID_BREAKPOINTS } from "@/features/market/components/marketProductGridBreakpoints";
 import { trackViewItemList } from "@/lib/analytics/events";
+import type { ListTotal } from "@/lib/catalog/public";
 import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
 import {
 	readLoadMoreUrlToken,
@@ -51,6 +52,7 @@ interface MarketProductsListProps {
 
 	initialDone: boolean;
 	initialNextPageToken?: string;
+	initialTotal?: ListTotal;
 
 	seedInitialData?: boolean;
 
@@ -67,6 +69,7 @@ export default function MarketProductsList({
 	pageSize,
 	initialDone,
 	initialNextPageToken,
+	initialTotal,
 	seedInitialData = true,
 	previewMode = false,
 }: MarketProductsListProps) {
@@ -118,6 +121,7 @@ export default function MarketProductsList({
 	const {
 		products,
 		nextPageToken,
+		total,
 		originFailed,
 		done,
 		loading,
@@ -134,6 +138,7 @@ export default function MarketProductsList({
 		initialProducts,
 		initialDone,
 		initialNextPageToken,
+		initialTotal,
 		pageSize,
 		fetchParams,
 		restoredSnapshot: restored,
@@ -182,8 +187,9 @@ export default function MarketProductsList({
 		products,
 		nextPageToken,
 		originToken,
+		total,
 	});
-	snapshotStateRef.current = { products, nextPageToken, originToken };
+	snapshotStateRef.current = { products, nextPageToken, originToken, total };
 	React.useEffect(() => {
 		const onClickCapture = (event: MouseEvent) => {
 			if (
@@ -203,7 +209,8 @@ export default function MarketProductsList({
 			const isDetailNav = /^\/(products|sellers)\//.test(href);
 			const isTabNav = href === "/" || href === "/feed" || href === "/search";
 			if (!isDetailNav && !isTabNav) return;
-			const { products, nextPageToken, originToken } = snapshotStateRef.current;
+			const { products, nextPageToken, originToken, total } =
+				snapshotStateRef.current;
 			if (products.length === 0) return;
 			saveMarketListSnapshot({
 				version: MARKET_LIST_SNAPSHOT_VERSION,
@@ -211,6 +218,7 @@ export default function MarketProductsList({
 				products,
 				nextPageToken,
 				originToken,
+				...(total ? { total } : {}),
 				scrollY: window.scrollY,
 			});
 		};
@@ -250,6 +258,7 @@ export default function MarketProductsList({
 	}, [products, listContext, previewMode]);
 
 	const t = useTranslations("market.follow");
+	const tFilters = useTranslations("market.filters");
 	const loginPayload = React.useMemo(
 		() => ({
 			title: t("guestTitle"),
@@ -314,11 +323,18 @@ export default function MarketProductsList({
 			) : null}
 			<header className="flex flex-wrap items-center justify-between gap-3 py-1.5">
 				<p className="m-0 text-sm text-hk-muted">
-					{followPending
+					{isFollowMode
 						? "追蹤商家的商品"
 						: initialPending
 							? "商品載入中…"
-							: `共 ${visibleProducts.length} 件商品`}
+							: total
+								? tFilters(
+										total.isLowerBound ? "totalCountOver" : "totalCount",
+										{
+											count: total.size,
+										},
+									)
+								: null}
 				</p>
 				{isFollowMode ? null : (
 					<nav className="market-list-main__sort" aria-label="排序">

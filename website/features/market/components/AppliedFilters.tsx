@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
 import {
 	formatPriceFilterRange,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/market/price-filter-currency";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
-export interface AppliedChip {
+interface ValueChip {
 	key: string;
 	kind: "keyword" | "category" | "price" | "hashtag";
 
@@ -25,6 +26,14 @@ export interface AppliedChip {
 	ariaLabel: string;
 }
 
+interface OnSaleChip {
+	key: string;
+	kind: "onSale";
+	href: string;
+}
+
+export type AppliedChip = ValueChip | OnSaleChip;
+
 interface AppliedFiltersProps {
 	chips: AppliedChip[];
 	clearAllHref: string;
@@ -34,6 +43,7 @@ export default function AppliedFilters({
 	chips,
 	clearAllHref,
 }: AppliedFiltersProps) {
+	const t = useTranslations("market.filters");
 	const reduceMotion = useReducedMotion();
 	const router = useObservedRouter("market_applied_filters");
 	const priceCurrency = usePriceFilterCurrency();
@@ -95,15 +105,21 @@ export default function AppliedFilters({
 											className="market-list-sidebar__chip"
 											href={chip.href}
 											scroll={false}
-											aria-label={chip.ariaLabel}
+											aria-label={
+												chip.kind === "onSale"
+													? t("removeOnSale")
+													: chip.ariaLabel
+											}
 										>
-											{chip.label ? (
+											{chip.kind !== "onSale" && chip.label ? (
 												<span className="market-list-sidebar__chip-label">
 													{chip.label}
 												</span>
 											) : null}
 											<span className="market-list-sidebar__chip-value">
-												{chip.kind === "category" && chip.crumb ? (
+												{chip.kind === "onSale" ? (
+													t("onSaleOnly")
+												) : chip.kind === "category" && chip.crumb ? (
 													<>
 														<span className="market-list-sidebar__chip-crumb">
 															{chip.crumb}

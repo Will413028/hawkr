@@ -39,6 +39,7 @@ export default async function MarketProductsListPage({
 		products: initialProducts,
 		initialDone,
 		nextPageToken,
+		total,
 	} = await loadMarketLandingSection({
 		pageSize: MARKET_INITIAL_PAGE_SIZE,
 		locale,
@@ -59,6 +60,7 @@ export default async function MarketProductsListPage({
 					defaultProducts={initialProducts}
 					defaultInitialDone={initialDone}
 					defaultNextPageToken={nextPageToken}
+					defaultTotal={total}
 				/>
 			</Suspense>
 		</div>

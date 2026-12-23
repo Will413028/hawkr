@@ -31,6 +31,7 @@ export interface MarketListParams {
 	priceMin?: string;
 	priceMax?: string;
 	hashtags?: string;
+	onSale?: string;
 	sort?: string;
 	tab?: string;
 }
@@ -45,6 +46,7 @@ export interface MarketListView {
 	currentPriceMin: string;
 	currentPriceMax: string;
 	currentHashtags: string[];
+	currentOnSale: boolean;
 	currentSort: string;
 	currentQuery: string;
 	currentTab: "recommend" | "follow" | "nearby";
@@ -105,6 +107,7 @@ export function deriveMarketListView(
 	const currentPriceMin = params.priceMin ?? "";
 	const currentPriceMax = params.priceMax ?? "";
 	const currentHashtags = readCsv(params.hashtags);
+	const currentOnSale = params.onSale === "1";
 	const currentSort = params.sort ?? "推薦";
 	const currentQuery = params.q ?? "";
 	const rawTab = (params.tab ?? "").toLowerCase();
@@ -142,6 +145,7 @@ export function deriveMarketListView(
 			currentPriceMin ||
 			currentPriceMax ||
 			currentHashtags.length ||
+			currentOnSale ||
 			currentQuery,
 	);
 	const categoryIds: string[] = [];
@@ -186,6 +190,7 @@ export function deriveMarketListView(
 				priceMin: priceMinNumOpt,
 				priceMax: priceMaxNumOpt,
 				hashtags: currentHashtags.length ? currentHashtags : undefined,
+				...(currentOnSale ? { onSale: true } : {}),
 			};
 
 	const hashtagLinks: SidebarHashtagLink[] = trendingHashtags.map((tag) => ({
@@ -236,6 +241,13 @@ export function deriveMarketListView(
 			ariaLabel: "移除價格範圍",
 		});
 	}
+	if (currentOnSale) {
+		appliedChips.push({
+			key: "onSale",
+			kind: "onSale",
+			href: buildHref({ onSale: undefined }),
+		});
+	}
 	for (const tag of currentHashtags) {
 		appliedChips.push({
 			key: `hashtag-${tag}`,
@@ -271,6 +283,7 @@ export function deriveMarketListView(
 		currentPriceMin,
 		currentPriceMax,
 		currentHashtags,
+		currentOnSale,
 		currentSort,
 		currentQuery,
 		currentTab,

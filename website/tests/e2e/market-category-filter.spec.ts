@@ -55,7 +55,9 @@ test("market category updates immediately and the chooser closes smoothly", {
 		page.getByRole("link", { name: /移除分類.*小白菜/ }),
 	).toBeVisible();
 
-	const done = dialog.getByRole("button", { name: "完成" });
+	const done = dialog.getByRole("button", {
+		name: /^(完成|顯示.*件商品)$/,
+	});
 	await expect(done).toBeVisible();
 	await done.click({ force: true });
 	await expect(dialog).toBeHidden();

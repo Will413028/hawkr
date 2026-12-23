@@ -15,6 +15,7 @@ import { twd } from "@/tests/helpers/money";
 const client = vi.hoisted(() => ({
 	listCollectionProducts: vi.fn(),
 	searchProducts: vi.fn(),
+	getProductFilterOptions: vi.fn(),
 	getProduct: vi.fn(),
 	suggestProductNames: vi.fn(),
 	suggestHashtags: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/connect/catalog", () => ({
 
 const {
 	getProduct,
+	getProductFilterOptions,
 	listCollectionProducts,
 	searchProducts,
 	suggestHashtags,
@@ -237,5 +239,45 @@ describe("catalog public reads", () => {
 			);
 			expect(card.store).toBeUndefined();
 		}
+	});
+});
+
+describe("catalog filter options", () => {
+	it("sends the same filter shape and maps counts, prices and total", async () => {
+		client.getProductFilterOptions.mockResolvedValue({
+			categories: [{ categoryId: "c1", productCount: 4 }],
+			onSaleProductCount: 2,
+			minPrice: twd(50),
+			maxPrice: twd(90),
+			totalSize: 1000,
+			totalSizeIsLowerBound: true,
+		});
+		const result = await getProductFilterOptions({
+			query: "茶",
+			filter: { onSale: true },
+		});
+		expect(client.getProductFilterOptions.mock.calls[0]?.[0]).toMatchObject({
+			query: "茶",
+			filter: { onSale: true, hashtagMatch: HashtagMatch.ANY },
+		});
+		expect(result).toEqual({
+			categoryCounts: { c1: 4 },
+			onSaleCount: 2,
+			minPrice: twd(50),
+			maxPrice: twd(90),
+			total: { size: 1000, isLowerBound: true },
+		});
+	});
+
+	it("leaves unset prices out", async () => {
+		client.getProductFilterOptions.mockResolvedValue({
+			categories: [],
+			onSaleProductCount: 0,
+			totalSize: 0,
+			totalSizeIsLowerBound: false,
+		});
+		const result = await getProductFilterOptions({});
+		expect(result).not.toHaveProperty("minPrice");
+		expect(result).not.toHaveProperty("maxPrice");
 	});
 });

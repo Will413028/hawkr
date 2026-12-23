@@ -1,4 +1,5 @@
 import {
+	type ListTotal,
 	type ProductCardPage,
 	type ProductListFilter,
 	searchProducts,
@@ -14,14 +15,16 @@ export interface MarketTokenPage {
 	products: MarketProductItem[];
 	nextPageToken: string;
 	priceFilterCurrencyCode?: string;
+	total?: ListTotal;
 }
 
-function toListFilter(params: MarketFetchParams): ProductListFilter {
+export function toListFilter(params: MarketFetchParams): ProductListFilter {
 	return {
 		...(params.categoryIds?.length ? { categoryIds: params.categoryIds } : {}),
 		...(params.priceMin !== undefined ? { priceMin: params.priceMin } : {}),
 		...(params.priceMax !== undefined ? { priceMax: params.priceMax } : {}),
 		...(params.hashtags?.length ? { hashtags: params.hashtags } : {}),
+		...(params.onSale ? { onSale: true } : {}),
 	};
 }
 
@@ -31,7 +34,7 @@ async function fetchCards(
 	pageToken: string,
 	signal: AbortSignal | undefined,
 	transport: PublicTransportOptions,
-): Promise<ProductCardPage> {
+): Promise<ProductCardPage & { total?: number; totalIsLowerBound?: boolean }> {
 	if (params.followedStores) {
 		const res = await buyerAppClient().listFollowedStoreProducts(
 			{ pageSize, pageToken },
@@ -78,5 +81,13 @@ export async function fetchMarketTokenPage({
 		products: page.items.map(productCardToItem),
 		nextPageToken: page.nextPageToken,
 		priceFilterCurrencyCode: page.priceFilterCurrencyCode,
+		...(page.total !== undefined
+			? {
+					total: {
+						size: page.total,
+						isLowerBound: page.totalIsLowerBound ?? false,
+					},
+				}
+			: {}),
 	};
 }

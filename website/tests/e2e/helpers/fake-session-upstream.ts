@@ -18,6 +18,17 @@ export const LIST_HOME_BLOCKS_PATH =
 export const LIST_CATEGORIES_PATH =
 	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories";
 
+export const FIXTURE_CATEGORY_TREE = [
+	{
+		id: "e2e-vegetables",
+		name: "蔬菜",
+		children: [
+			{ id: "e2e-leafy", name: "葉菜", children: [] },
+			{ id: "e2e-root", name: "根莖", children: [] },
+		],
+	},
+];
+
 export const GET_STORE_REVIEW_STATS_PATH =
 	"/hawkr.review.v1alpha1.ReviewPublicService/GetStoreReviewStats";
 export const LIST_STORE_REVIEWS_PATH =
@@ -97,7 +108,7 @@ export function createFakeSessionUpstream(): http.Server {
 		if (url.pathname.endsWith(LIST_CATEGORIES_PATH)) {
 			res
 				.writeHead(200, { "content-type": "application/json" })
-				.end(JSON.stringify({ categories: [] }));
+				.end(JSON.stringify({ categories: FIXTURE_CATEGORY_TREE }));
 			return;
 		}
 		if (url.pathname.endsWith(LIST_POSTS_PATH)) {

@@ -1,8 +1,10 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
+import type { ListTotal } from "@/lib/catalog/public";
 import { type CategoryNode, findCategoryNode } from "@/lib/market/listFilters";
 import { updateUrlParams } from "@/lib/navigation/url-params";
 
@@ -10,6 +12,8 @@ interface CategoryFilterPopoverProps {
 	tree: CategoryNode[];
 
 	selected: string[];
+	counts?: Record<string, number>;
+	total?: ListTotal;
 }
 
 const CARET_DOWN = (
@@ -44,7 +48,7 @@ const CARET_RIGHT = (
 	</svg>
 );
 
-const CHECK = (
+export const CHECK = (
 	<svg
 		width="11"
 		height="11"
@@ -69,10 +73,36 @@ function tokenOf(node: CategoryNode): string {
 	return node.id != null ? String(node.id) : String(node.name ?? "");
 }
 
+function productCountOf(
+	node: CategoryNode,
+	counts: Record<string, number>,
+): number {
+	return childrenOf(node).reduce(
+		(sum, child) => sum + productCountOf(child, counts),
+		counts[tokenOf(node)] ?? 0,
+	);
+}
+
+export function ProductCount({ count }: { count: number }) {
+	const t = useTranslations("market.filters");
+	const format = useFormatter();
+	return (
+		<>
+			<span className="ml-auto text-xs tabular-nums" aria-hidden="true">
+				{format.number(count)}
+			</span>
+			<span className="visually-hidden">{t("productCount", { count })}</span>
+		</>
+	);
+}
+
 export default function CategoryFilterPopover({
 	tree,
 	selected,
+	counts,
+	total,
 }: CategoryFilterPopoverProps) {
+	const t = useTranslations("market.filters");
 	const selectedKey = selected.join("\u001f");
 
 	const [open, setOpen] = React.useState(false);
@@ -417,6 +447,11 @@ export default function CategoryFilterPopover({
 																{count}
 															</span>
 														) : null}
+														{counts ? (
+															<ProductCount
+																count={productCountOf(l1, counts)}
+															/>
+														) : null}
 													</button>
 												);
 											})}
@@ -443,6 +478,10 @@ export default function CategoryFilterPopover({
 													const l2Token = tokenOf(l2);
 													const l3List = childrenOf(l2);
 													const isChecked = checked.has(l2Token);
+													const l2Count = counts
+														? productCountOf(l2, counts)
+														: undefined;
+													const isDisabled = l2Count === 0 && !isChecked;
 													const isExpanded = expandedL2.has(l2Name);
 													const l3SelectedCount = l3List.filter((l3) =>
 														checked.has(tokenOf(l3)),
@@ -453,10 +492,11 @@ export default function CategoryFilterPopover({
 															className="market-category-popover__l2-item"
 														>
 															<div className="market-category-popover__l2-row">
-																<label className="market-category-popover__checkbox">
+																<label className="market-category-popover__checkbox has-[input:disabled]:opacity-50 has-[input:disabled]:[&_input]:cursor-default!">
 																	<input
 																		type="checkbox"
 																		checked={isChecked}
+																		disabled={isDisabled}
 																		onChange={() => {
 																			const wasChecked = isChecked;
 																			toggle(l2Token);
@@ -479,6 +519,9 @@ export default function CategoryFilterPopover({
 																	<span className="market-category-popover__checkbox-label">
 																		{l2Name}
 																	</span>
+																	{l2Count === undefined ? null : (
+																		<ProductCount count={l2Count} />
+																	)}
 																</label>
 																{l3List.length > 0 ? (
 																	<button
@@ -510,12 +553,18 @@ export default function CategoryFilterPopover({
 																		const l3Name = String(l3.name);
 																		const l3Token = tokenOf(l3);
 																		const l3Checked = checked.has(l3Token);
+																		const l3Count = counts
+																			? productCountOf(l3, counts)
+																			: undefined;
 																		return (
 																			<li key={l3Name}>
-																				<label className="market-category-popover__checkbox market-category-popover__checkbox--sub">
+																				<label className="market-category-popover__checkbox market-category-popover__checkbox--sub has-[input:disabled]:opacity-50 has-[input:disabled]:[&_input]:cursor-default!">
 																					<input
 																						type="checkbox"
 																						checked={l3Checked}
+																						disabled={
+																							l3Count === 0 && !l3Checked
+																						}
 																						onChange={() => toggle(l3Token)}
 																					/>
 																					<span
@@ -527,6 +576,9 @@ export default function CategoryFilterPopover({
 																					<span className="market-category-popover__checkbox-label">
 																						{l3Name}
 																					</span>
+																					{l3Count === undefined ? null : (
+																						<ProductCount count={l3Count} />
+																					)}
 																				</label>
 																			</li>
 																		);
@@ -597,7 +649,14 @@ export default function CategoryFilterPopover({
 										className="market-category-popover__apply"
 										onClick={() => closePopover(true)}
 									>
-										完成
+										{total
+											? t(
+													total.isLowerBound
+														? "showResultsOver"
+														: "showResults",
+													{ count: total.size },
+												)
+											: "完成"}
 									</button>
 								</footer>
 							</div>

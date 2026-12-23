@@ -735,6 +735,16 @@
 			"errorTitle": "暫時無法載入追蹤店家的商品",
 			"errorDescription": "請稍後再試一次。",
 			"retry": "重試"
+		},
+		"filters": {
+			"onSaleOnly": "只看特價",
+			"removeOnSale": "移除只看特價",
+			"productCount": "{count, number} 件商品",
+			"showResults": "顯示 {count, number} 件商品",
+			"showResultsOver": "顯示超過 {count, number} 件商品",
+			"totalCount": "共 {count, number} 件商品",
+			"totalCountOver": "超過 {count, number} 件商品",
+			"priceRange": "目前商品 {min}–{max}"
 		}
 	},
 	"productEditor": {

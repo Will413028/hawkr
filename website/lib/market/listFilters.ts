@@ -246,6 +246,7 @@ export interface MarketFetchParams {
 	priceMin?: number;
 	priceMax?: number;
 	hashtags?: string[];
+	onSale?: boolean;
 	followedStores?: boolean;
 }
 
