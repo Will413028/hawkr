@@ -152,6 +152,7 @@ func startMonolith(t *testing.T) *monolith {
 	delegations := delegation.New(delegationDeps)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostCreated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostPublished)
+	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostScheduled)
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)
 	images, err := rpc.NewImages("https://media.example.test")
