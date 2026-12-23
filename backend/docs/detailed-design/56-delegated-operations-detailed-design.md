@@ -1410,7 +1410,7 @@ refund    invoice      bank     identity  certification
 | `posts.read` | 查看貼文 | low | — |
 | `posts.write` | 編輯貼文 | medium | `POST_CREATE`／`POST_UPDATE` |
 | `posts.publish` | 發布與下架貼文 | **high** | `POST_PUBLISH`／`POST_UNPUBLISH`／`POST_SCHEDULE` |
-| `orders.read` | 查看訂單（唯讀） | **high** | `ORDER_PII_REVEAL` |
+| `orders.read` | 查看訂單 | **high** | `ORDER_PII_REVEAL` |
 
 **本表的「風險等級」是衍生值，不是獨立事實**：唯一的權威來源是 §6.5.3 的 action 級 `DelegationActionRules.riskLevel(action)`，本欄＝該 capability 所涵蓋 action 的最高等級。UI 的「風險操作 N 項」KPI 一律以 action 級計算，**不得改用 capability 級**（capability 級會把 `ORDER_PII_REVEAL` 算成中，而那正是稽核舉證要用的數字）。
 

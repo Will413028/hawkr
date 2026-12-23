@@ -275,7 +275,7 @@
     "Capability": {
       "CAPABILITY_MEDIA_UPLOAD": "上傳檔案",
       "CAPABILITY_ORDERS_FULFILL": "出貨",
-      "CAPABILITY_ORDERS_READ": "查看訂單（唯讀）",
+      "CAPABILITY_ORDERS_READ": "查看訂單",
       "CAPABILITY_POSTS_DELETE": "刪除貼文",
       "CAPABILITY_POSTS_PUBLISH": "發布與下架貼文",
       "CAPABILITY_POSTS_READ": "查看貼文",

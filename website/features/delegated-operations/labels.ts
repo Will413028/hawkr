@@ -7,16 +7,18 @@ import type {
 	DelegatedSessionState,
 } from "./state/session";
 
-const CAPABILITY_GROUPS: { label: string; members: DelegatedCapability[] }[] = [
-	{ label: "店面管理", members: ["storefront.read", "storefront.write"] },
-	{ label: "商品編輯", members: ["products.read", "products.write"] },
-	{ label: "商品上架 / 下架", members: ["products.publish"] },
-	{
-		label: "動態內容",
-		members: ["posts.read", "posts.write", "posts.publish"],
-	},
-	{ label: "訂單唯讀", members: ["orders.read"] },
-];
+const CAPABILITY_AREAS = [
+	"storefront",
+	"products",
+	"posts",
+	"orders",
+	"media",
+] as const;
+
+export interface DelegatedCapabilityGroup {
+	area: (typeof CAPABILITY_AREAS)[number];
+	labels: string[];
+}
 
 const text = uiTextFor(defaultLocale);
 
@@ -25,23 +27,16 @@ function capabilityLabel(code: DelegatedCapability): string | undefined {
 	return optionalText(text, delegationCapability(Capability[name]));
 }
 
-export function delegatedCapabilityChipLabels(
+export function delegatedCapabilityGroups(
 	capabilities: readonly DelegatedCapability[],
-): string[] {
-	const granted = new Set(capabilities);
-	const chips: string[] = [];
-	const covered = new Set<DelegatedCapability>();
-	for (const group of CAPABILITY_GROUPS) {
-		if (!group.members.every((member) => granted.has(member))) continue;
-		chips.push(group.label);
-		for (const member of group.members) covered.add(member);
-	}
-	for (const capability of capabilities) {
-		if (covered.has(capability)) continue;
-		const label = capabilityLabel(capability);
-		if (label) chips.push(label);
-	}
-	return chips;
+): DelegatedCapabilityGroup[] {
+	return CAPABILITY_AREAS.map((area) => ({
+		area,
+		labels: capabilities
+			.filter((capability) => capability.startsWith(`${area}.`))
+			.map(capabilityLabel)
+			.filter((label) => label !== undefined),
+	})).filter((group) => group.labels.length > 0);
 }
 
 export function delegatedSessionStateCopy(state: DelegatedSessionState): {

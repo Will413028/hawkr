@@ -275,13 +275,6 @@
 	font-weight: 600;
 }
 
-.adm-context-bar__chips {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-
 .adm-chip {
 	display: inline-flex;
 	align-items: center;
@@ -293,6 +286,44 @@
 	color: var(--adm-bar-chip-fg);
 	font-size: 0.75rem;
 	font-weight: 500;
+}
+
+.adm-chip--button {
+	border: 0;
+	cursor: pointer;
+}
+
+.adm-capabilities {
+	min-width: 200px;
+	max-height: 60vh;
+	overflow-y: auto;
+	padding: 16px;
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-hk-md);
+	background: var(--theme-surface-card);
+	color: var(--ink-body);
+	font-size: 0.8125rem;
+}
+
+.adm-capabilities__dialog {
+	outline: none;
+}
+
+.adm-capabilities__list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+}
+
+.adm-capabilities__group dt {
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.adm-capabilities__group dd {
+	margin: 0;
+	line-height: 1.7;
 }
 
 .adm-context-bar__end {

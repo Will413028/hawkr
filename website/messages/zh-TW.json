@@ -1131,6 +1131,19 @@
 		"colorWhite": "白色",
 		"colorTransparent": "保留透明"
 	},
+	"delegatedSession": {
+		"capabilities": {
+			"trigger": "權限 {count} 項",
+			"title": "本次代行的權限",
+			"areas": {
+				"storefront": "店面",
+				"products": "商品",
+				"posts": "貼文",
+				"orders": "訂單",
+				"media": "檔案"
+			}
+		}
+	},
 	"sellerOrders": {
 		"reveal": {
 			"action": "顯示收件資料",

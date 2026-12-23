@@ -1131,6 +1131,19 @@
 		"colorWhite": "White",
 		"colorTransparent": "Keep transparent"
 	},
+	"delegatedSession": {
+		"capabilities": {
+			"trigger": "{count, plural, one {# permission} other {# permissions}}",
+			"title": "Permissions for this session",
+			"areas": {
+				"storefront": "Storefront",
+				"products": "Products",
+				"posts": "Posts",
+				"orders": "Orders",
+				"media": "Files"
+			}
+		}
+	},
 	"sellerOrders": {
 		"reveal": {
 			"action": "Show recipient details",

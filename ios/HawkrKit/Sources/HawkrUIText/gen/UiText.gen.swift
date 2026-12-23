@@ -540,7 +540,7 @@ extension Hawkr_Delegation_V1alpha1_Capability {
     case (.zhTw, 9), (.en, 9):
       return "發布與下架貼文"
     case (.zhTw, 10), (.en, 10):
-      return "查看訂單（唯讀）"
+      return "查看訂單"
     case (.zhTw, 11), (.en, 11):
       return "上傳檔案"
     case (.zhTw, 12), (.en, 12):

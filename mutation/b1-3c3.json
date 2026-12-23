@@ -103,9 +103,9 @@
       "id": "website-media-upload-chip-label",
       "stack": "website",
       "file": "website/features/delegated-operations/labels.ts",
-      "old": "\t\tif (label) chips.push(label);\n",
-      "new": "\t\tif (label && capability !== \"media.upload\") chips.push(label);\n",
-      "test": "features/delegated-operations/labels.unit.test.ts shows media.upload as its own chip",
+      "old": "\t\"orders\",\n\t\"media\",\n] as const;",
+      "new": "\t\"orders\",\n] as const;",
+      "test": "features/delegated-operations/labels.unit.test.ts lists every capability of the contract exactly once",
       "why": "情境列認不得 media.upload：持有該能力的代行工作區少一顆 chip（C3）"
     },
     {

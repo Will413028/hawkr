@@ -782,7 +782,7 @@ func (t Text) DelegationCapability(v string) (string, bool) {
 	case "POSTS_PUBLISH":
 		return "發布與下架貼文", true
 	case "ORDERS_READ":
-		return "查看訂單（唯讀）", true
+		return "查看訂單", true
 	case "MEDIA_UPLOAD":
 		return "上傳檔案", true
 	case "POSTS_DELETE":

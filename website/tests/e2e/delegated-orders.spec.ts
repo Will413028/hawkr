@@ -47,6 +47,14 @@ test("a delegate goes from the list to the detail, reveals and ships", {
 	test.skip(isMobile, "the phone layout keeps orders in a disclosure");
 	const calls = methodCalls(page);
 	await open(page, baseURL, "orders", "fulfill");
+	await page.getByRole("button", { name: /^權限 \d+ 項$/ }).click();
+	const permissions = page.getByRole("dialog", { name: "本次代行的權限" });
+	await expect(
+		permissions.getByText("查看訂單", { exact: true }),
+	).toBeVisible();
+	await expect(permissions.getByText("出貨", { exact: true })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(permissions).toHaveCount(0);
 	const table = page.getByRole("table");
 	await expect(table.getByText(FAKE_ORDER_NO)).toBeVisible();
 	await expect(page.getByRole("button", { name: "匯出" })).toHaveCount(0);

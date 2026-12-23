@@ -1,11 +1,9 @@
 "use client";
 
-import {
-	delegatedCapabilityChipLabels,
-	delegatedSessionStateCopy,
-} from "../labels";
+import { delegatedSessionStateCopy } from "../labels";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";
 import { formatRemainingDuration } from "../state/session";
+import SessionCapabilities from "./SessionCapabilities";
 
 export default function OperationContextBar({
 	onRequestEnd,
@@ -15,7 +13,6 @@ export default function OperationContextBar({
 	const { summary, state, now, ending } = useDelegatedSession();
 	if (!summary) return null;
 	const copy = delegatedSessionStateCopy(state);
-	const chips = delegatedCapabilityChipLabels(summary.capabilities);
 
 	return (
 		<section className="adm-context-bar" aria-label="代行工作階段">
@@ -35,13 +32,7 @@ export default function OperationContextBar({
 			<span className="adm-context-bar__timer">
 				剩餘 {formatRemainingDuration(summary.expiresAt, now)}
 			</span>
-			<span className="adm-context-bar__chips">
-				{chips.map((chip) => (
-					<span className="adm-chip" key={chip}>
-						{chip}
-					</span>
-				))}
-			</span>
+			<SessionCapabilities capabilities={summary.capabilities} />
 			<button
 				type="button"
 				className="adm-context-bar__end"

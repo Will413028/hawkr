@@ -762,9 +762,9 @@
       "descriptionOverride": "代行可授權的能力：出貨"
     },
     "delegation.Capability.CAPABILITY_ORDERS_READ": {
-      "message": "查看訂單（唯讀）",
-      "description": "代行可授權的能力：查看訂單（唯讀）",
-      "descriptionOverride": "代行可授權的能力：查看訂單（唯讀）"
+      "message": "查看訂單",
+      "description": "代行可授權的能力：查看訂單",
+      "descriptionOverride": "代行可授權的能力：查看訂單"
     },
     "delegation.Capability.CAPABILITY_POSTS_DELETE": {
       "message": "刪除貼文",
