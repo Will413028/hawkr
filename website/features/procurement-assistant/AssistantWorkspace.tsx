@@ -179,15 +179,16 @@ export default function AssistantWorkspace({
 		session.stage === "ready" ||
 		needsRequirementRefresh;
 	const isProcessing = session.pendingTurn || session.stage === "searching";
-	const [editingDraft, setEditingDraft] = React.useState(false);
+	const [draftEdits, setDraftEdits] = React.useState(0);
+	const editingDraft = draftEdits > 0;
 	const submitDraftEdit = async (
 		answer: Parameters<typeof session.submitAnswer>[0],
 	) => {
-		setEditingDraft(true);
+		setDraftEdits((count) => count + 1);
 		try {
 			return await session.submitAnswer({ ...answer, keepResults: true });
 		} finally {
-			setEditingDraft(false);
+			setDraftEdits((count) => count - 1);
 		}
 	};
 	const resultsVisible =

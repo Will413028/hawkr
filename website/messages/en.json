@@ -29,6 +29,7 @@
 		"referenceImagesAnswer": "{count, plural, one {{count} reference image} other {{count} reference images}}",
 		"referenceImagesChange": "Change reference images",
 		"referenceImagesEmpty": "No reference images",
+		"referenceImagesUnconfirmed": "We could not confirm whether your change was saved. Select Save again to confirm before making more changes.",
 		"referenceImagesSave": "Save",
 		"referenceImagesCancel": "Cancel",
 		"referenceImageRemoved": "Removed by the buyer",

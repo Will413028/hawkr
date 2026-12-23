@@ -178,6 +178,17 @@ describe("在詢價草稿變更配送地區", () => {
 		expect(result.current.turns).toEqual([]);
 	});
 
+	it("回應沒有結果時收回買家訊息，重試不會重複", async () => {
+		const result = await arriveAtCandidates({});
+		rpc.handlers.submitAnswer = () => ({}) as never;
+		let reply: unknown;
+		await act(async () => {
+			reply = await result.current.submitAnswer(imageSave);
+		});
+		expect(reply).toMatchObject({ code: "TURN_RESULT_INVALID" });
+		expect(result.current.turns).toEqual([]);
+	});
+
 	it("需求版本已變：重新讀取並提示，舊清單只送過那一次", async () => {
 		const result = await arriveAtCandidates({});
 		vi.mocked(toast.error).mockClear();

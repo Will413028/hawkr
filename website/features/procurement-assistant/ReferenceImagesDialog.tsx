@@ -23,6 +23,14 @@ interface Props {
 	onClose: () => void;
 }
 
+const OUTCOME_UNKNOWN: readonly string[] = [
+	"NETWORK_ERROR",
+	"SERVER_ERROR",
+	"INVALID_RESPONSE",
+	"TURN_RESULT_INVALID",
+	"UNKNOWN_ERROR",
+];
+
 const fingerprintOf = (images: AttachedImage[]) =>
 	JSON.stringify(referenceImagesToProto(images));
 
@@ -39,6 +47,7 @@ export default function ReferenceImagesDialog({
 	const [uploading, setUploading] = React.useState(false);
 	const [sending, setSending] = React.useState(false);
 	const [failure, setFailure] = React.useState<string | null>(null);
+	const [unconfirmed, setUnconfirmed] = React.useState(false);
 	const attemptRef = React.useRef<{
 		fingerprint: string;
 		clientRequestId: string;
@@ -65,7 +74,10 @@ export default function ReferenceImagesDialog({
 				clientRequestId: attemptRef.current.clientRequestId,
 			});
 			if (result === true) onClose();
-			else if (result) setFailure(result.detail);
+			else if (result) {
+				setFailure(result.detail);
+				setUnconfirmed(OUTCOME_UNKNOWN.includes(result.code));
+			}
 		} finally {
 			sendingRef.current = false;
 			setSending(false);
@@ -76,9 +88,9 @@ export default function ReferenceImagesDialog({
 		<Dialog
 			open
 			onClose={() => {
-				if (!busy) onClose();
+				if (!sending) onClose();
 			}}
-			isDismissable={!busy}
+			isDismissable={!sending}
 			showCloseButton={false}
 			title={t("referenceImagesChange")}
 			footer={
@@ -86,7 +98,7 @@ export default function ReferenceImagesDialog({
 					<Button
 						variant="light"
 						color="default"
-						disabled={busy}
+						disabled={sending}
 						onClick={onClose}
 					>
 						{t("referenceImagesCancel")}
@@ -106,12 +118,15 @@ export default function ReferenceImagesDialog({
 				value={images}
 				onChange={setImages}
 				onUploadingChange={setUploading}
-				disabled={sending}
+				disabled={sending || unconfirmed}
 			/>
 			{failure ? (
 				<p className="text-xs text-danger-700 font-semibold" role="alert">
 					{failure}
 				</p>
+			) : null}
+			{unconfirmed ? (
+				<p className="text-xs">{t("referenceImagesUnconfirmed")}</p>
 			) : null}
 		</Dialog>
 	);

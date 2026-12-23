@@ -321,16 +321,16 @@
       "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
       "old": "const busy = uploading || sending;",
       "new": "const busy = sending;",
-      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳中不能儲存，也關不掉",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳中不能儲存，但可以取消",
       "why": "上傳中可按：預期紅在 儲存.disabled toBe(true)"
     },
     {
       "id": "web-busy-not-dismissable",
       "stack": "website",
       "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
-      "old": "isDismissable={!busy}",
+      "old": "isDismissable={!sending}",
       "new": "isDismissable",
-      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳中不能儲存，也關不掉",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 送出中關不掉",
       "why": "忙碌時可點背景關：預期紅在 backdrop.disabled toBe(true)"
     },
     {
@@ -395,6 +395,42 @@
       "new": "if (answer.keepResults)",
       "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 改參考圖帶呼叫端的版本與冪等鍵，失敗交回呼叫端、不另跳提示",
       "why": "視窗外又跳提示：預期紅在 toast.error not.toHaveBeenCalled"
+    },
+    {
+      "id": "web-overlapping-edits-keep-panel",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/AssistantWorkspace.tsx",
+      "old": "setDraftEdits((count) => count - 1);",
+      "new": "setDraftEdits(0);",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 前一次修改先結束，後一次還在送時結果面板不消失",
+      "why": "先結束的那次就收掉面板；hidden toBe(false) 要紅"
+    },
+    {
+      "id": "web-unconfirmed-save-locks-list",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "disabled={sending || unconfirmed}",
+      "new": "disabled={sending}",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 存檔結果不明時鎖住清單，只能用同一個冪等鍵再存一次",
+      "why": "結果不明仍可改清單；removeDisabled toBe(true) 要紅"
+    },
+    {
+      "id": "web-upload-can-be-cancelled",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+      "old": "\t\t\t\t\t\tdisabled={sending}\n\t\t\t\t\t\tonClick={onClose}",
+      "new": "\t\t\t\t\t\tdisabled={busy}\n\t\t\t\t\t\tonClick={onClose}",
+      "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 上傳中不能儲存，但可以取消",
+      "why": "上傳卡住就關不掉；取消 disabled toBe(false) 要紅"
+    },
+    {
+      "id": "web-invalid-result-keeps-turn",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/useProcurementSession.ts",
+      "old": "turns: answer.keepResults\n\t\t\t\t\t\t\t\t\t\t? s.turns.filter((t) => t.id !== clientRequestId)\n\t\t\t\t\t\t\t\t\t\t: s.turns,\n\t\t\t\t\t\t\t\t\terror: TURN_RESULT_INVALID",
+      "new": "turns: s.turns,\n\t\t\t\t\t\t\t\t\terror: TURN_RESULT_INVALID",
+      "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 回應沒有結果時收回買家訊息，重試不會重複",
+      "why": "重試後同一句出現兩次；turns toEqual([]) 要紅"
     }
   ]
 }

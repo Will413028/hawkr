@@ -29,6 +29,7 @@
 		"referenceImagesAnswer": "{count, plural, other {參考圖 {count} 張}}",
 		"referenceImagesChange": "更改參考圖",
 		"referenceImagesEmpty": "沒有參考圖",
+		"referenceImagesUnconfirmed": "不確定剛才有沒有存到，請再按一次「儲存」。確認後才能繼續修改。",
 		"referenceImagesSave": "儲存",
 		"referenceImagesCancel": "取消",
 		"referenceImageRemoved": "買家已移除",

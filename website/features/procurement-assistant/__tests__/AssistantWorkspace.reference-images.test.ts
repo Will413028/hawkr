@@ -3,6 +3,7 @@
 import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import { RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render as renderWithoutIntl,
@@ -298,10 +299,37 @@ describe("詢價草稿的參考圖", () => {
 		expect(ids[2]).not.toBe(ids[0]);
 	});
 
-	it("上傳中不能儲存，也關不掉", async () => {
+	it("存檔結果不明時鎖住清單，只能用同一個冪等鍵再存一次", async () => {
+		const replies: unknown[] = [
+			{ code: "NETWORK_ERROR", detail: "連線中斷" },
+			failure,
+		];
+		const submitAnswer = vi.fn(
+			async (_answer: unknown) => replies.shift() as never,
+		);
+		const { dialog, button, removeFirst } = await openEditor(submitAnswer);
+		removeFirst();
+		fireEvent.click(button("儲存"));
+		await within(dialog).findByText(/請再按一次「儲存」/);
+		const removeDisabled = () =>
+			(
+				within(dialog).getByRole("button", {
+					name: "移除",
+				}) as HTMLButtonElement
+			).disabled;
+		expect(removeDisabled()).toBe(true);
+		fireEvent.click(button("儲存"));
+		await within(dialog).findByText(failure.detail);
+		const ids = sent(submitAnswer).map((answer) => answer.clientRequestId);
+		expect(ids[1]).toBe(ids[0]);
+		expect(removeDisabled()).toBe(false);
+	});
+
+	it("上傳中不能儲存，但可以取消", async () => {
 		const pending = deferred<typeof asset>();
 		upload.mockReturnValue(pending.promise);
-		const { dialog, button, removeFirst } = await openEditor(vi.fn());
+		const submitAnswer = vi.fn();
+		const { dialog, button, removeFirst } = await openEditor(submitAnswer);
 		removeFirst();
 		fireEvent.change(
 			dialog.querySelector('input[type="file"]') as HTMLInputElement,
@@ -309,17 +337,29 @@ describe("詢價草稿的參考圖", () => {
 		);
 		await waitFor(() => expect(upload).toHaveBeenCalled());
 		expect(button("儲存").disabled).toBe(true);
-		expect(button("取消").disabled).toBe(true);
-		fireEvent.keyDown(document, { key: "Escape" });
+		expect(button("取消").disabled).toBe(false);
+		fireEvent.click(button("取消"));
+		await waitFor(() => expect(editor() === null).toBe(true));
+		pending.resolve(asset);
+		expect(submitAnswer).not.toHaveBeenCalled();
+	});
+
+	it("送出中關不掉", async () => {
+		const reply = deferred<true>();
+		const { dialog, button, removeFirst } = await openEditor(
+			vi.fn((_answer: unknown) => reply.promise),
+		);
+		removeFirst();
+		fireEvent.click(button("儲存"));
+		await waitFor(() => expect(button("取消").disabled).toBe(true));
 		const backdrop = dialog
 			.closest("[data-hk-overlay-root]")
 			?.querySelector(":scope > button") as HTMLButtonElement;
-		fireEvent.click(backdrop);
-		expect(button("取消").disabled).toBe(true);
 		expect(backdrop.disabled).toBe(true);
-		pending.resolve(asset);
-		await waitFor(() => expect(button("儲存").disabled).toBe(false));
+		fireEvent.keyDown(document, { key: "Escape" });
 		expect(editor() === null).toBe(false);
+		reply.resolve(true);
+		await waitFor(() => expect(editor() === null).toBe(true));
 	});
 
 	it("取消不送出，重開是已存的清單", async () => {
@@ -381,6 +421,28 @@ describe("詢價草稿的參考圖", () => {
 			false,
 		);
 		reply.resolve(true);
+	});
+
+	it("前一次修改先結束，後一次還在送時結果面板不消失", async () => {
+		const replies = [deferred<true>(), deferred<true>()];
+		let next = 0;
+		const submitAnswer = vi.fn((_answer: unknown) => replies[next++].promise);
+		const { update, button, removeFirst } = await openEditor(submitAnswer);
+		removeFirst();
+		fireEvent.click(button("儲存"));
+		update({ revisionId: "1234567890123456799" });
+		await waitFor(() => expect(editor() === null).toBe(true));
+		fireEvent.click(changeButton());
+		const again = await screen.findByRole("dialog", { name: "更改參考圖" });
+		fireEvent.click(within(again).getAllByRole("button", { name: "移除" })[0]);
+		fireEvent.click(within(again).getByRole("button", { name: "儲存" }));
+		expect(submitAnswer).toHaveBeenCalledTimes(2);
+		update({ revisionId: "1234567890123456799", pendingTurn: true });
+		await act(async () => replies[0].resolve(true));
+		expect(document.getElementById("hawkr-agent-side-panel")?.hidden).toBe(
+			false,
+		);
+		await act(async () => replies[1].resolve(true));
 	});
 });
 

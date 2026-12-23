@@ -1266,6 +1266,9 @@ export function useProcurementSession(
 							? {
 									...s,
 									pendingTurn: false,
+									turns: answer.keepResults
+										? s.turns.filter((t) => t.id !== clientRequestId)
+										: s.turns,
 									error: TURN_RESULT_INVALID,
 									terminalTelemetry,
 								}
