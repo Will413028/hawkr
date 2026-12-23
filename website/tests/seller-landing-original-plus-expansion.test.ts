@@ -359,7 +359,8 @@ test("seller section labels use copyable social hashtags without white pill chro
 	]) {
 		assert.match(landing, new RegExp(tag));
 	}
-	assert.match(expansion, /#適合誰加入/);
+	assert.match(expansion, /t\("tagFit"\)/);
+	assert.equal(messagesFor("zh-TW").content.partners.tagFit, "#適合誰加入");
 	assert.match(
 		styles,
 		/\.eyebrow\.eyebrow--hashtags\s*\{[\s\S]*?padding:\s*0;[\s\S]*?border:\s*0;[\s\S]*?background:\s*none;[\s\S]*?box-shadow:\s*none;/,

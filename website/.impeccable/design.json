@@ -623,7 +623,7 @@
 			"kind": "input",
 			"refersTo": "input-default",
 			"description": "The shared bordered medium field: cream surface, 48px minimum height and a single App-aligned focus stroke.",
-			"html": "<label class=\"ds-field\"><span class=\"ds-field-label\">搜尋食品或品牌</span><span class=\"ds-input-frame\"><input class=\"ds-input\" type=\"search\" placeholder=\"例如：有機蔬菜\" aria-describedby=\"ds-input-hint\"></span><span class=\"ds-field-hint\" id=\"ds-input-hint\">輸入食品或品牌名稱。</span></label>",
+			"html": "<label class=\"ds-field\"><span class=\"ds-field-label\">搜尋商品或品牌</span><span class=\"ds-input-frame\"><input class=\"ds-input\" type=\"search\" placeholder=\"例如：有機蔬菜\" aria-describedby=\"ds-input-hint\"></span><span class=\"ds-field-hint\" id=\"ds-input-hint\">輸入商品或品牌名稱。</span></label>",
 			"css": ".ds-field { display: grid; gap: 6px; color: var(--theme-text-heading, #191c18); font-family: var(--font-primary, system-ui, sans-serif); } .ds-field-label { font-size: 16px; line-height: 24px; font-weight: 600; } .ds-input-frame { display: flex; align-items: center; min-height: 46px; padding: 0 16px; border: 1px solid var(--theme-border-input, #ded8cb); border-radius: 12px; background: var(--hkui-input-surface, #fffdf7); transition: border-color 200ms var(--hkui-ease, cubic-bezier(.22,1,.36,1)), box-shadow 200ms var(--hkui-ease, cubic-bezier(.22,1,.36,1)); } .ds-input { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--hkui-field-copy, #42493f); font: 400 16px/24px var(--font-primary, system-ui, sans-serif); outline: none; } .ds-input::placeholder { color: var(--hkui-field-copy, #42493f); opacity: 1; } .ds-input-frame:focus-within { border-color: var(--theme-text-accent, #b8441f); box-shadow: inset 0 0 0 .5px var(--theme-text-accent, #b8441f); } .ds-input-frame:has(.ds-input[aria-invalid=\"true\"]) { border-color: var(--hkui-danger, #ea6021); } .ds-input-frame:has(.ds-input[aria-invalid=\"true\"]):focus-within { box-shadow: inset 0 0 0 1px var(--hkui-danger, #ea6021); } .ds-input-frame:has(.ds-input:disabled) { border-color: var(--hkui-input-disabled-border, rgb(25 28 24 / .38)); box-shadow: none; cursor: not-allowed; } .ds-input:disabled { color: var(--hkui-field-copy, #42493f); opacity: 1; cursor: not-allowed; } .ds-field-hint, .ds-field-error { padding: 0 16px; font-size: 14px; line-height: 21px; } .ds-field-hint { color: var(--hkui-field-copy, #42493f); } .ds-field-error { color: var(--hkui-danger-text, #bd3500); } @media (prefers-reduced-motion: reduce) { .ds-input-frame { transition: none; } }"
 		},
 		{
@@ -631,7 +631,7 @@
 			"kind": "card",
 			"refersTo": "card-default",
 			"description": "A factual content surface with tonal separation, using explicit placeholder copy rather than invented product facts.",
-			"html": "<article class=\"ds-card\"><div class=\"ds-card-body\"><h3>商品資訊</h3><dl><div><dt>產地</dt><dd>尚未提供</dd></div><div><dt>保存</dt><dd>尚未提供</dd></div></dl></div></article>",
+			"html": "<article class=\"ds-card\"><div class=\"ds-card-body\"><h3>商品資訊</h3><dl><div><dt>材質</dt><dd>尚未提供</dd></div><div><dt>保存</dt><dd>尚未提供</dd></div></dl></div></article>",
 			"css": ".ds-card { width: min(100%, 320px); overflow: hidden; border: 1px solid rgb(31 41 51 / .14); border-radius: 14px; background: var(--theme-surface-card, #fffdf7); color: var(--theme-text-heading, #191c18); box-shadow: var(--hkui-shadow-md, 0 4px 20px rgb(31 41 51 / .06), 0 2px 8px rgb(0 0 0 / .04)); font-family: var(--font-primary, system-ui, sans-serif); } .ds-card-body { padding: 20px; } .ds-card h3 { margin: 0 0 16px; font-size: 18px; line-height: 1.3; } .ds-card dl { display: grid; gap: 10px; margin: 0; } .ds-card dl div { display: flex; justify-content: space-between; gap: 16px; } .ds-card dt { color: var(--theme-text-muted, #72796e); } .ds-card dd { margin: 0; color: var(--theme-text-body, #42493f); font-weight: 600; }"
 		},
 		{
@@ -660,7 +660,7 @@
 			"kind": "custom",
 			"refersTo": "dialog-default",
 			"description": "The shared dialog and responsive sheet surface; focus trap, inert background, dismissal and scroll lock stay in the production component.",
-			"html": "<section class=\"ds-dialog\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"ds-dialog-title\"><header><h2 id=\"ds-dialog-title\">確認配送資訊</h2></header><div class=\"ds-dialog-body\">送出前請再次確認收件地址與溫層。</div><footer><button class=\"ds-dialog-action\" type=\"button\">確認</button></footer></section>",
+			"html": "<section class=\"ds-dialog\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"ds-dialog-title\"><header><h2 id=\"ds-dialog-title\">確認配送資訊</h2></header><div class=\"ds-dialog-body\">送出前請再次確認收件地址與配送方式。</div><footer><button class=\"ds-dialog-action\" type=\"button\">確認</button></footer></section>",
 			"css": ".ds-dialog { width: min(100%, 512px); overflow: hidden; border: 1px solid rgb(31 41 51 / .14); border-radius: 28px; background: var(--hkui-surface, #fffdf7); color: var(--hkui-foreground, #191c18); box-shadow: var(--hkui-shadow-glass, 0 40px 80px rgb(31 41 51 / .18)); font-family: var(--font-primary, system-ui, sans-serif); } .ds-dialog header, .ds-dialog-body { padding: 20px 24px; } .ds-dialog header { border-bottom: 1px solid rgb(31 41 51 / .14); } .ds-dialog h2 { margin: 0; font-family: var(--font-brand, var(--font-primary, system-ui, sans-serif)); font-size: 24px; line-height: 28px; } .ds-dialog footer { display: flex; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid rgb(31 41 51 / .14); } .ds-dialog-action { height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--hkui-primary, #b8441f); color: #fff; font-weight: 600; } .ds-dialog-action:hover { background: var(--hkui-primary-600, #3f5a19); } .ds-dialog-action:focus-visible { outline: none; box-shadow: var(--hkui-focus-ring, 0 0 0 2px var(--hkui-background, #f8f6ef), 0 0 0 4px var(--hkui-focus, #719244)); }"
 		},
 		{
@@ -673,10 +673,10 @@
 	],
 	"narrative": {
 		"northStar": "深入職人故事的市集",
-		"overview": "「深入職人故事的市集」是品牌 owner 已確認的現行北極星，不等同對外 slogan。它要求品牌與商品內容讓人理解誰在製作、為何這樣做，以及產品有何具體差異；交易頁仍以規格、價格、溫層、配送與狀態清楚為優先，不為了敘事犧牲操作效率。\n\nHawkr 不是冷調科技平台，也不是只做氛圍的農村風形象站。現行視覺要讓人感到溫暖、可信、日常可親，同時把商品來源、賣家身分、規格、溫層、配送與交易狀態放在裝飾之前。食品與品牌內容是主角，介面負責把它們說清楚。\n\n同一套品牌有四種介面任務：品牌首頁、關於頁與招商頁負責說服（Persuade）；市集、搜尋、購物車、結帳、帳戶、聊天室與賣家中心負責操作（Operate）；FAQ、政策與指南負責閱讀（Read）；少數核准的單頁敘事負責體驗（Experience）。四種模式共用品牌骨架，但資訊密度、構圖與動態強度不同，不應被壓成同一種寬鬆落地頁版型。`/seller` 的 scroll world 屬 route-owned 體驗，不是全站模板。",
+		"overview": "「深入職人故事的市集」是品牌 owner 已確認的現行北極星，不等同對外 slogan。它要求品牌與商品內容讓人理解誰在製作、為何這樣做，以及產品有何具體差異；交易頁仍以規格、價格、配送與狀態清楚為優先，不為了敘事犧牲操作效率。\n\nHawkr 不是冷調科技平台，也不是只做氛圍的農村風形象站。現行視覺要讓人感到溫暖、可信、日常可親，同時把商品來源、賣家身分、規格、配送與交易狀態放在裝飾之前。商品與品牌內容是主角，介面負責把它們說清楚。\n\n同一套品牌有四種介面任務：品牌首頁、關於頁與招商頁負責說服（Persuade）；市集、搜尋、購物車、結帳、帳戶、聊天室與賣家中心負責操作（Operate）；FAQ、政策與指南負責閱讀（Read）；少數核准的單頁敘事負責體驗（Experience）。四種模式共用品牌骨架，但資訊密度、構圖與動態強度不同，不應被壓成同一種寬鬆落地頁版型。`/seller` 的 scroll world 屬 route-owned 體驗，不是全站模板。",
 		"keyCharacteristics": [
 			"暖白紙感實色表面，搭配 Hawkr 的橘紅與暖橘黃。",
-			"真實職人、商品、食品影像與商家資料優先；故事要連回可核對的來源與商品資訊。",
+			"真實職人、商品影像與商家資料優先；故事要連回可核對的來源與商品資訊。",
 			"品牌頁有呼吸感，交易與後台操作頁保持有效率的資訊密度。",
 			"圓潤但有角色分工；不是每個容器都做成大圓角卡片。",
 			"動態只服務狀態、導引或敘事，不做全站環境裝飾。"
@@ -739,8 +739,8 @@
 			}
 		],
 		"dos": [
-			"Do 先讓使用者看懂商品來源、商家、規格、溫層、配送與交易狀態，再加裝飾。",
-			"Do 使用真實商品、食品影像與商家資料；品牌插畫只服務關於、產地或單頁敘事。",
+			"Do 先讓使用者看懂商品來源、商家、規格、配送與交易狀態，再加裝飾。",
+			"Do 使用真實商品影像與商家資料；品牌插畫只服務關於、品牌故事或單頁敘事。",
 			"Do 透過 semantic token、共享元件、`BrandLogo` 與現行 spacing scale 建立一致性。",
 			"Do 讓品牌頁有呼吸、操作頁有效率、閱讀頁易掃描；以任務調整密度。",
 			"Do 讓動態對狀態、導引或敘事有明確用途，並提供 reduced-motion 結果。",

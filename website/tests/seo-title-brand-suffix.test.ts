@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
@@ -326,12 +327,12 @@ test("Hawkr-derived feature names keep their brand prefix in the page title, opt
 test("titles read from messages opt out of the template only when they already name Hawkr", () => {
 	const absolute = new Set<string>();
 	const templated = new Set<string>();
-	for (const file of readdirSync(join(ROOT, "app"), {
+	for (const file of readdirSync(path.join(ROOT, "app"), {
 		recursive: true,
 		encoding: "utf8",
 	})) {
 		if (!file.endsWith("page.tsx")) continue;
-		const source = readFileSync(join(ROOT, "app", file), "utf8");
+		const source = readFileSync(path.join(ROOT, "app", file), "utf8");
 		for (const [, key] of source.matchAll(/absolute: meta\.(\w+)/g))
 			absolute.add(key as string);
 		for (const [, key] of source.matchAll(/\btitle: meta\.(\w+)/g))

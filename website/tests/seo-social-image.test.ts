@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript-compiler-api";
 import { __setEnvForTest } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
+import { messagesFor } from "../lib/intl/config";
 import {
 	buildPageMetadata,
 	buildRootMetadata,
@@ -188,8 +189,12 @@ function opengraphImageRoute(): {
 		assert.ok(ts.isStringLiteralLike(init), name);
 		return init.text;
 	};
+	assert.equal(
+		literal("alt").getText(sf),
+		"messagesFor(defaultLocale).content.brand.title",
+	);
 	return {
-		alt: text("alt"),
+		alt: messagesFor("zh-TW").content.brand.title,
 		width: dimension("width"),
 		height: dimension("height"),
 		contentType: text("contentType"),
