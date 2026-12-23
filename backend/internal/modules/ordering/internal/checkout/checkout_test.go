@@ -943,7 +943,7 @@ func TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar(t *testing.
 	quote.Options[0].Profiles[0].TransitDaysMax = 10
 	repo := newFakeRepo()
 	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: quote}, cat, fakeCoupon{}, &fakeCart{}, repo, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: quote}, cat, fakeCoupon{}, &fakeCart{}, repo, time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC))
 	if _, err := svc.Confirm(context.Background(), in); reasonOf(err) != apperr.ReasonCheckoutCalendarNotCovered {
 		t.Fatalf("err = %v, reason = %s, want CHECKOUT_CALENDAR_NOT_COVERED", err, reasonOf(err))
 	}

@@ -36,6 +36,14 @@ func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID int64) {
 	}
 }
 
+func (f *lifecycleFixture) clearStoreAddress(t *testing.T, storeID int64) {
+	t.Helper()
+	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE seller.stores SET region_code = NULL, postal_code = NULL, administrative_area = NULL,
+		locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1`, storeID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f *lifecycleFixture) requestReturn(t *testing.T, o shippedOrder, reason ReturnReasonCode) uuid.UUID {
 	t.Helper()
 	id, err := f.ordering.CreateReturnRequest(context.Background(), CreateReturnRequestInput{Owner: o.Owner, OrderNo: o.No, Reason: reason, RequestID: uuid.NewV4()})
@@ -220,6 +228,7 @@ func TestB8AfterSaleRespondDeadlineApprovesWithStoreAddressOrRefundsWithoutOne(t
 	with := f.shippedOrder(t, "as-auto-address")
 	f.giveStoreAddress(t, with.StoreID)
 	without := f.shippedOrder(t, "as-auto-refund")
+	f.clearStoreAddress(t, without.StoreID)
 	start := f.now
 	a := f.requestReturn(t, with, ReturnReasonWrongItem)
 	b := f.requestReturn(t, without, ReturnReasonChangeOfMind)
