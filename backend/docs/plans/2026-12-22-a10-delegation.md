@@ -125,7 +125,7 @@
   - 修改：`adm/[sessionId]/orders` 與 `orders/[orderNo]` 直接用店主的訂單頁，讀寫都走 `scope.transport`；`orders.fulfill` 從 `OWNER_ONLY_CAPABILITIES` 移到可代行的能力；授權頁可授予 `ORDERS_FULFILL`。揭露的收件資料只放在畫面狀態，不進 query cache、網址與 log。
   - 不能動：店主的行為與版面。
   - 驗收：共同驗收；單元測試涵蓋 D12 每一列；e2e：代行從列表、詳情、顯示收件資料到出貨，以及沒有 `orders.fulfill` 的代行。mutation：代行看到未遮罩資料、代行呼叫 `GetMyOrderEarnings`、代行看到匯出、出貨按鈕不看能力、重送換了 `request_id`，各要變紅。
-- [ ] **9a. 代行取消訂單**（被擋於：B8 步驟 10）
+- [x] **9a. 代行取消訂單**（被擋於：B8 步驟 10）
   - 依據：D14。能力 `ORDERS_REFUND`（依賴 `ORDERS_READ`、高風險、不在預設）、角色權限 `delegation.orders.refund`、稽核動作 `ORDER_CANCEL`；`CancelSellerOrder` 可代行，店主與代行都必填 `request_id`；成功時通知店主；代行的確認視窗依 D14。
   - 不能動：取消的狀態規則與退款金額、店主的畫面、買家通知。
   - 驗收：同步驟 8a；另加 integration：重送只取消一次、只退款一次、只通知店主一次；店主自己取消時不通知店主。
@@ -169,6 +169,6 @@
 | 7b 貼文與媒體畫面共用 | 完成 | `/code-review` 發現 2（代行刪除沒帶版本；過期的上傳一直重送），另自查 1（列表只載入前 50 篇），都已修；CI：`8e9778fe1` 的整合測試與 iOS 通過，website e2e 2 個與 mutation 1 個失敗都在測試，`8ea9e780e` 修正後通過 | 代行上傳圖片到物件儲存：沒有實測 | `5bd3d0143`、`8ea9e780e` |
 | 8a 代行出貨後端 | 完成 | 本機檢查；`/code-review` 沒有重要發現；CI（`8e9778fe1`）：整合測試、`a10-8a` 的 mutation、iOS 通過 | 工作階段開始時的角色過濾沒有專屬測試 | `8e9778fe1` |
 | 8b 代行訂單頁 | 完成 | 本機檢查；`/code-review` 發現 2（e2e 的按鈕名稱比對太寬；代行的搜尋提示寫了查不到的收件人），都已修；CI（`215ab27a2`）9 個 workflow 全部通過，含 website e2e 與 mutation | | `215ab27a2` |
-| 9a 代行取消訂單 | 程式完成，待 CI | 本機檢查全過；審查 3 個發現都已修 | integration、mutation、e2e 由 CI 跑 | |
+| 9a 代行取消訂單 | 完成 | 本機檢查全過；審查 3 個發現都已修；`01fc24cfd` 的 CI 16 個 workflow 全過（含 integration、mutation、e2e、iOS） | | |
 | 9b 代行主動退款 | 未開始 | | | |
 | 10 收尾 | 未開始 | | | |
