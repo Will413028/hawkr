@@ -33,6 +33,7 @@
 			children = (
 				A10000000000000000000001,
 				A10000000000000000000002,
+				B10000000000000000000001,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -42,6 +43,7 @@
 			children = (
 				A10000000000000000000003,
 				A10000000000000000000004,
+				B10000000000000000000002,
 				A10000000000000000000005,
 			);
 			sourceTree = "<group>";
@@ -292,6 +294,104 @@
 			productReference = A10000000000000000000002;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		B10000000000000000000001 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = HawkrMockups.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B10000000000000000000002 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = HawkrMockups;
+			sourceTree = "<group>";
+		};
+		B10000000000000000000003 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.will413028.hawkr.mockups;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hawkr Mockups";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+			};
+			name = Debug;
+		};
+		B10000000000000000000004 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = 1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.will413028.hawkr.mockups;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hawkr Mockups";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+			};
+			name = Release;
+		};
+		B10000000000000000000005 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B10000000000000000000003,
+				B10000000000000000000004,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000006 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000007 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000008 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000009 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000005;
+			buildPhases = (
+				B10000000000000000000006,
+				B10000000000000000000007,
+				B10000000000000000000008,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B10000000000000000000002,
+			);
+			name = HawkrMockups;
+			packageProductDependencies = (
+			);
+			productName = HawkrMockups;
+			productReference = B10000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
 		A10000000000000000000021 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -367,6 +467,7 @@
 			targets = (
 				A10000000000000000000019,
 				A10000000000000000000020,
+				B10000000000000000000009,
 			);
 		};
 	};

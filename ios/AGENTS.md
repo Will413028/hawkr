@@ -18,6 +18,7 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 - `ios/HawkrKit/Sources/HawkrKit/`：邏輯與 App 自己的型別，可在 macOS 上 `swift test`。
 - `ios/HawkrKit/Sources/HawkrAPI/gen/`：生成碼，不得手改。
 - `ios/HawkrUITests/`：XCUITest，以固定回應執行、不連網。
+- `ios/HawkrMockups/`：畫面稿，獨立的 App target，只用假資料；計畫收尾時刪除，正式畫面不得引用。
 - `ios/Config/Info.plist`：App 的 Info.plist；其餘鍵由 build setting 生成。
 
 ## 規則
