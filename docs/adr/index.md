@@ -124,6 +124,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-23 | [賣家負擔退貨運費時必須附退貨單，沒回覆就免寄回退款](2026-12-23-seller-paid-return-label.md) | accepted（Will，2026-12-23）；取代… |
 | 2026-12-23 | [售後規則改版：平台不裁決時，用上限、期限與禁止拒絕避免買賣雙方卡死](2026-12-23-aftersales-limits-without-platform-ruling.md) | accepted（Will，2026-12-23）；取代 `2026-12-16-ordering-aftersales-mainline-rules.md` … |
 | 2026-12-22 | [訂單收件個資：揭露必選理由、遮罩補齊姓名與備註、結束 180 天後清除](2026-12-22-order-recipient-pii-reveal-reason-masking-retention.md) |  |
 | 2026-12-21 | [多店一次結帳：優惠券群組鎖、未付款整組取消、多單付款契約與重複付款邊界](2026-12-21-ordering-multi-store-checkout-coupon-payment.md) |  |
