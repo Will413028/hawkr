@@ -652,11 +652,8 @@ func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason,
 			return model.CancelReasonPaymentTimeout
 		}
 		return model.CancelReasonCheckoutGroupCancelled
-	case model.CancelReasonCheckoutGroupCancelled:
-		return model.CancelReasonCheckoutGroupCancelled
-	case model.CancelReasonHandlingOverdue:
-		return model.CancelReasonHandlingOverdue
-	default:
+	case model.CancelReasonCheckoutGroupCancelled, model.CancelReasonHandlingOverdue, model.CancelReasonSellerCancelled, model.CancelReasonBuyerRequested:
 		return baseReason
 	}
+	return baseReason
 }

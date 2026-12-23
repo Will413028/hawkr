@@ -59,6 +59,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 				WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)
 		}
 		err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleBuyer, reason: model.CancelReasonBuyerRequested, at: s.d.Now().UTC()})
+	case model.StatusShipped, model.StatusCompleted, model.StatusCancelled:
 	}
 	if err != nil && !errors.Is(err, errStateChanged) {
 		return CancelResult{}, err

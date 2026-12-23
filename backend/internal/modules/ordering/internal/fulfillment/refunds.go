@@ -124,6 +124,7 @@ func refundStates(subjects []refundSubject, refunds []payment.PaymentRefund) map
 		}
 		state := model.RefundStateInProgress
 		switch refund.Status {
+		case payment.RefundPending, payment.RefundRefunding:
 		case payment.RefundSucceeded:
 			state = model.RefundStateRefunded
 		case payment.RefundFailed, payment.RefundAnomaly:

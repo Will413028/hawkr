@@ -672,8 +672,13 @@ func TestStep5aCompletionDueListExcludesNotDueAndOpenAfterSale(t *testing.T) {
 	ctx := context.Background()
 	o := f.paidOrder(t, "s5a-list", nil, 1)
 	blocked := f.paidOrder(t, "s5a-list-blocked", nil, 1)
+	returning := f.paidOrder(t, "s5a-list-returning", nil, 1)
 	shipped := f.ship(t, o)
 	f.ship(t, blocked)
+	f.ship(t, returning)
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, 'REQUESTED', 'OTHER', $3, $3)`, uuid.NewV7(), returning.ID, f.now); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at) VALUES ($1, $2, 'REPORTED', $3, $3)`, uuid.NewV7(), blocked.ID, f.now); err != nil {
 		t.Fatal(err)
 	}

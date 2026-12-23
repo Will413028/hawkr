@@ -302,7 +302,7 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 	f := newQueryFixture(t)
 	ctx := accountCtx(5)
 	id := f.m.page.Orders[0].ID
-	f.m.detail.Order.ID = id
+	f.m.detail.ID = id
 	f.m.refunds = map[uuid.UUID]modordering.OrderRefund{id: {State: modordering.RefundStateNotCompleted, Amount: 120}}
 	list, err := f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
