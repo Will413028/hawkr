@@ -2,6 +2,7 @@
 
 import { fieldMessage } from "@hawkr/api/connect/submit";
 import {
+	Carrier,
 	type ReturnReason,
 	ReturnShippingPayer,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
@@ -38,7 +39,14 @@ import {
 	type StagedPhoto,
 } from "@/features/after-sales/components/AfterSalePhotoUploader";
 import AfterSaleSubmitError from "@/features/after-sales/components/AfterSaleSubmitError";
-import { uploadAfterSaleEvidence } from "@/features/after-sales/evidenceUpload";
+import {
+	EMPTY_CARRIER_VALUE,
+	missingCarrierFields,
+} from "@/features/after-sales/components/CarrierFields";
+import {
+	type StagedLabel,
+	uploadAfterSaleEvidence,
+} from "@/features/after-sales/evidenceUpload";
 import {
 	useApproveReturnRequest,
 	useConfirmReturnReceipt,
@@ -60,6 +68,7 @@ import {
 	shortRefundProblems,
 } from "@/lib/orders/refund-input";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
+import { ReturnLabelFields } from "./ReturnLabelFields";
 import type { RefundLedger } from "./useRefundLedger";
 
 function fieldsOf(error: unknown) {
@@ -211,17 +220,38 @@ export function ApproveReturnDialog({
 	const [payer, setPayer] = React.useState(ReturnShippingPayer.SELLER);
 	const [missing, setMissing] = React.useState(false);
 	const choosesPayer = sellerMayReject(reason);
+	const shippingPayer = choosesPayer ? payer : ReturnShippingPayer.SELLER;
+	const needsLabel = shippingPayer === ReturnShippingPayer.SELLER;
+	const [labelFile, setLabelFile] = React.useState<StagedLabel | null>(null);
+	const [shipment, setShipment] = React.useState(EMPTY_CARRIER_VALUE);
+	const [labelUploading, setLabelUploading] = React.useState(false);
+	const [labelChecked, setLabelChecked] = React.useState(false);
 	const fields = fieldsOf(approve.error);
 
 	const submit = () => {
-		if (
+		const addressMissing =
 			[name, phone, line].some((value) => value.trim() === "") ||
 			!county ||
-			!town
-		) {
-			setMissing(true);
-			return;
+			!town;
+		setMissing(addressMissing);
+		setLabelChecked(true);
+		let returnLabel:
+			| Parameters<typeof approve.mutate>[0]["returnLabel"]
+			| undefined;
+		if (needsLabel) {
+			const shipmentMissing = missingCarrierFields(shipment);
+			if (!labelFile || shipmentMissing.carrier || shipmentMissing.trackingNo) {
+				return;
+			}
+			returnLabel = {
+				stagedToken: labelFile.token,
+				carrier: shipment.carrier,
+				carrierName:
+					shipment.carrier === Carrier.OTHER ? shipment.carrierName : "",
+				trackingNo: shipment.trackingNo,
+			};
 		}
+		if (addressMissing) return;
 		approve.mutate(
 			{
 				returnRequestId,
@@ -235,7 +265,8 @@ export function ApproveReturnDialog({
 						addressLines: [line.trim()],
 					},
 				},
-				shippingPayer: choosesPayer ? payer : ReturnShippingPayer.SELLER,
+				shippingPayer,
+				returnLabel,
 			},
 			{ onSuccess: onClose },
 		);
@@ -248,9 +279,19 @@ export function ApproveReturnDialog({
 			mutation={approve}
 			onSubmit={submit}
 			onClose={onClose}
+			blocked={needsLabel && labelUploading}
 			shownFields={[
 				"return_address.receiver_name",
 				"return_address.receiver_phone",
+				...(needsLabel
+					? [
+							"return_label",
+							"return_label.staged_token",
+							"return_label.carrier",
+							"return_label.carrier_name",
+							"return_label.tracking_no",
+						]
+					: []),
 			]}
 		>
 			<h3 className="m-0 text-sm font-semibold">{t("returnAddressTitle")}</h3>
@@ -305,7 +346,10 @@ export function ApproveReturnDialog({
 									type="radio"
 									name="return-shipping-payer"
 									checked={payer === value}
-									onChange={() => setPayer(value)}
+									onChange={() => {
+										setPayer(value);
+										setLabelChecked(false);
+									}}
 									className="accent-hkui-primary"
 								/>
 								{optionalText(
@@ -316,6 +360,18 @@ export function ApproveReturnDialog({
 						),
 					)}
 				</fieldset>
+			) : null}
+			{needsLabel ? (
+				<ReturnLabelFields
+					file={labelFile}
+					onFileChange={setLabelFile}
+					shipment={shipment}
+					onShipmentChange={setShipment}
+					uploading={labelUploading}
+					onUploadingChange={setLabelUploading}
+					checked={labelChecked}
+					fields={fields}
+				/>
 			) : null}
 		</ActionDialog>
 	);

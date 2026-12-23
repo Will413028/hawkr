@@ -121,15 +121,18 @@ AfterSaleProgress: 申請 ─ 賣家同意 ─ 寄回 ─ 退款
 ┌ 請在 12/30 前寄出（剩 6 天） ────────┐  ← ShipBackDeadlineCountdown
 │ 寄到：王小明 0912… 100 台北市… [複製]│
 │ 運費：賣家負擔（附退貨單 [下載]）    │
-│ 物流公司 [▾]  追蹤號碼 [__________]  │  ← 欄位同 ShipOrderDialog
+│ 物流公司 [▾]  追蹤號碼 [__________]  │  ← 欄位同 ShipOrderDialog；有退貨單時不顯示
 │                        [我已寄出]    │
 └──────────────────────────────────────┘
+有退貨單（Will 2026-12-23 同意，ADR 2026-12-23-seller-paid-return-label）：「運費：賣家負擔」、[下載退貨單]、退貨單的物流公司與追蹤號，只留 [我已寄出]。沒有退貨單時顯示「運費：買家負擔」並照舊填物流。
 你的申請：原因、說明、照片（AfterSaleEvidenceGrid）
 [撤回申請]（只在賣家回覆前）
 ```
 | 狀態 | 中文 | English |
 |---|---|---|
-| 等待回覆 | 賣家要在 {時間} 前回覆，逾時視為同意。 | The seller has until {time} to reply, or the request is approved. |
+| 等待回覆（瑕疵、寄錯、與描述不符） | 賣家要在 {時間} 前回覆，逾時將直接全額退款，不用寄回。 | The seller has until {time} to reply, or you're refunded in full and keep the item. |
+| 等待回覆（改變心意、其他） | 賣家要在 {時間} 前回覆，逾時視為同意，寄回運費由你負擔。 | The seller has until {time} to reply, or the request is approved and you pay return shipping. |
+| 等待回覆（未收到） | 賣家要在 {時間} 前回覆，逾時視為同意。 | The seller has until {time} to reply, or the request is approved. |
 | 被拒 | 賣家拒絕了申請：{理由}。訂單完成前可以再申請。 | The seller declined: {reason}. You can request again before the order completes. |
 | 寄回中 | 賣家要在 {時間} 前確認收貨，逾時將全額退款。 | If the seller doesn't confirm by {time}, you'll be refunded in full. |
 | 逾期未寄回 | 超過寄回期限，申請已取消。 | The return deadline passed and the request was closed. |
@@ -154,6 +157,11 @@ AfterSaleProgress: 申請 ─ 賣家同意 ─ 寄回 ─ 退款
 └──────────────────────────────────────┘
 同意退貨 Dialog：
   退貨地址 [帶入店家地址，可改]   寄回運費 (•)我負擔 ( )買家負擔
+  退貨單（只在賣家負擔時；三類賣家責任原因固定賣家負擔）
+    由你付運費，請附上已付款的退貨單，買家會用它寄回。不想附的話，可以改選「免寄回直接退款」。
+    [上傳退貨單（圖片或 PDF）]  物流公司 [▾]  追蹤號碼 [______]   三者必填
+  （Will 2026-12-23 同意，ADR 2026-12-23-seller-paid-return-label）
+已同意後的區塊：[下載退貨單]、退貨單物流公司與追蹤號；代行者看不到檔案連結；退貨單不列入照片。
 拒絕 Dialog：
   拒絕原因（必填，買家看得到）[______ 0/500]
 寄回中：
@@ -175,7 +183,11 @@ AfterSaleProgress: 申請 ─ 賣家同意 ─ 寄回 ─ 退款
 | 低於下限 | 最少要退 {金額} | Refund at least {amount} |
 | 部分退款無原因 | 請填寫扣款原因 | Explain the deduction |
 | 送出前二次確認 | 將退款 {金額} 給買家，無法復原。 | {amount} will be refunded. This can't be undone. |
-| 回覆期限已過 | 超過回覆期限，系統已視為同意。 | The deadline passed, so the request was approved. |
+| 待回覆說明（瑕疵、寄錯、與描述不符） | 請在 {時間} 前回覆，逾時將直接全額退款，買家不用寄回。 | Reply by {time}, or the buyer is refunded in full and keeps the item. |
+| 待回覆說明（改變心意、其他） | 請在 {時間} 前回覆，逾時視為同意，寄回運費由買家負擔。 | Reply by {time}, or the request is approved and the buyer pays return shipping. |
+| 回覆期限已過（瑕疵、寄錯、與描述不符） | 超過回覆期限，系統已全額退款，買家不用寄回。 | The deadline passed. The buyer was refunded in full and keeps the item. |
+| 回覆期限已過（其他情況） | 超過回覆期限，系統已視為同意。 | The deadline passed, so the request was approved. |
+| 缺退貨單 | 請上傳退貨單 | Upload a return label |
 | 確認期限已過 | 超過確認期限，系統已全額退款。 | The deadline passed. The buyer was refunded in full. |
 | 停權帳號 | 帳號停權中，無法處理；期限仍會照常計算。 | Your account is suspended. Deadlines still apply. |
 

@@ -1119,6 +1119,87 @@ extension Hawkr_Ordering_V1alpha1_ReturnReason {
       return nil
     }
   }
+
+  public func buyerReplyNotice(_ locale: UiLocale, time: String) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "賣家要在 \(time) 前回覆，逾時將直接全額退款，不用寄回。"
+    case (.en, 1):
+      return "The seller has until \(time) to reply, or you're refunded in full and keep the item."
+    case (.zhTw, 2):
+      return "賣家要在 \(time) 前回覆，逾時將直接全額退款，不用寄回。"
+    case (.en, 2):
+      return "The seller has until \(time) to reply, or you're refunded in full and keep the item."
+    case (.zhTw, 3):
+      return "賣家要在 \(time) 前回覆，逾時將直接全額退款，不用寄回。"
+    case (.en, 3):
+      return "The seller has until \(time) to reply, or you're refunded in full and keep the item."
+    case (.zhTw, 4):
+      return "賣家要在 \(time) 前回覆，逾時視為同意，寄回運費由你負擔。"
+    case (.en, 4):
+      return "The seller has until \(time) to reply, or the request is approved and you pay return shipping."
+    case (.zhTw, 5):
+      return "賣家要在 \(time) 前回覆，逾時視為同意，寄回運費由你負擔。"
+    case (.en, 5):
+      return "The seller has until \(time) to reply, or the request is approved and you pay return shipping."
+    default:
+      return nil
+    }
+  }
+
+  public func sellerDeadlinePassed(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "超過回覆期限，系統已全額退款，買家不用寄回。"
+    case (.en, 1):
+      return "The deadline passed. The buyer was refunded in full and keeps the item."
+    case (.zhTw, 2):
+      return "超過回覆期限，系統已全額退款，買家不用寄回。"
+    case (.en, 2):
+      return "The deadline passed. The buyer was refunded in full and keeps the item."
+    case (.zhTw, 3):
+      return "超過回覆期限，系統已全額退款，買家不用寄回。"
+    case (.en, 3):
+      return "The deadline passed. The buyer was refunded in full and keeps the item."
+    case (.zhTw, 4):
+      return "超過回覆期限，系統已視為同意。"
+    case (.en, 4):
+      return "The deadline passed, so the request was approved."
+    case (.zhTw, 5):
+      return "超過回覆期限，系統已視為同意。"
+    case (.en, 5):
+      return "The deadline passed, so the request was approved."
+    default:
+      return nil
+    }
+  }
+
+  public func sellerReplyNotice(_ locale: UiLocale, time: String) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "請在 \(time) 前回覆，逾時將直接全額退款，買家不用寄回。"
+    case (.en, 1):
+      return "Reply by \(time), or the buyer is refunded in full and keeps the item."
+    case (.zhTw, 2):
+      return "請在 \(time) 前回覆，逾時將直接全額退款，買家不用寄回。"
+    case (.en, 2):
+      return "Reply by \(time), or the buyer is refunded in full and keeps the item."
+    case (.zhTw, 3):
+      return "請在 \(time) 前回覆，逾時將直接全額退款，買家不用寄回。"
+    case (.en, 3):
+      return "Reply by \(time), or the buyer is refunded in full and keeps the item."
+    case (.zhTw, 4):
+      return "請在 \(time) 前回覆，逾時視為同意，寄回運費由買家負擔。"
+    case (.en, 4):
+      return "Reply by \(time), or the request is approved and the buyer pays return shipping."
+    case (.zhTw, 5):
+      return "請在 \(time) 前回覆，逾時視為同意，寄回運費由買家負擔。"
+    case (.en, 5):
+      return "Reply by \(time), or the request is approved and the buyer pays return shipping."
+    default:
+      return nil
+    }
+  }
 }
 
 extension Hawkr_Ordering_V1alpha1_ReturnRequestStatus {

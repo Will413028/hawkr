@@ -497,7 +497,28 @@
       "RETURN_REASON_DEFECTIVE": "Damaged or defective",
       "RETURN_REASON_NOT_AS_DESCRIBED": "Not as described",
       "RETURN_REASON_OTHER": "Other",
-      "RETURN_REASON_WRONG_ITEM": "Wrong item sent"
+      "RETURN_REASON_WRONG_ITEM": "Wrong item sent",
+      "buyer_reply_notice": {
+        "RETURN_REASON_CHANGE_OF_MIND": "The seller has until {time} to reply, or the request is approved and you pay return shipping.",
+        "RETURN_REASON_DEFECTIVE": "The seller has until {time} to reply, or you're refunded in full and keep the item.",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "The seller has until {time} to reply, or you're refunded in full and keep the item.",
+        "RETURN_REASON_OTHER": "The seller has until {time} to reply, or the request is approved and you pay return shipping.",
+        "RETURN_REASON_WRONG_ITEM": "The seller has until {time} to reply, or you're refunded in full and keep the item."
+      },
+      "seller_deadline_passed": {
+        "RETURN_REASON_CHANGE_OF_MIND": "The deadline passed, so the request was approved.",
+        "RETURN_REASON_DEFECTIVE": "The deadline passed. The buyer was refunded in full and keeps the item.",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "The deadline passed. The buyer was refunded in full and keeps the item.",
+        "RETURN_REASON_OTHER": "The deadline passed, so the request was approved.",
+        "RETURN_REASON_WRONG_ITEM": "The deadline passed. The buyer was refunded in full and keeps the item."
+      },
+      "seller_reply_notice": {
+        "RETURN_REASON_CHANGE_OF_MIND": "Reply by {time}, or the request is approved and the buyer pays return shipping.",
+        "RETURN_REASON_DEFECTIVE": "Reply by {time}, or the buyer is refunded in full and keeps the item.",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "Reply by {time}, or the buyer is refunded in full and keeps the item.",
+        "RETURN_REASON_OTHER": "Reply by {time}, or the request is approved and the buyer pays return shipping.",
+        "RETURN_REASON_WRONG_ITEM": "Reply by {time}, or the buyer is refunded in full and keeps the item."
+      }
     },
     "ReturnRequest": {
       "approve_action": "Approve return",

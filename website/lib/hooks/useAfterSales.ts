@@ -163,9 +163,9 @@ export function useShipReturn() {
 		"ship-return",
 		(input: {
 			returnRequestId: string;
-			carrier: Carrier;
-			carrierName: string;
-			trackingNo: string;
+			carrier?: Carrier;
+			carrierName?: string;
+			trackingNo?: string;
 		}) => orderingAppClient().shipReturn(input),
 	);
 }
@@ -285,6 +285,12 @@ export function useApproveReturnRequest() {
 					>;
 				};
 				shippingPayer: ReturnShippingPayer;
+				returnLabel?: {
+					stagedToken: string;
+					carrier: Carrier;
+					carrierName: string;
+					trackingNo: string;
+				};
 			},
 		) => client.approveReturnRequest(input),
 	);

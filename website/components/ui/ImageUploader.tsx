@@ -20,6 +20,7 @@ type ActionsVariant = "link" | "button";
 
 export interface ImageUploaderProps {
 	value?: string | null;
+	valueKind?: "image" | "pdf";
 	onPick: (file: File) => void;
 	onClear?: () => void;
 
@@ -197,7 +198,9 @@ export function ImageUploader({
 		className,
 	);
 
-	const isPdf = hasValue && /\.pdf($|\?)/i.test(previewUrl);
+	const isPdf =
+		hasValue &&
+		(valueKind ? valueKind === "pdf" : /\.pdf($|\?)/i.test(previewUrl));
 	const resolvedPreviewFit = variant === "avatar" ? "cover" : previewFit;
 	const previewImageClasses = cn(
 		"absolute inset-0 w-full h-full",

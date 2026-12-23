@@ -1694,6 +1694,96 @@ func (t Text) OrderingReturnReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingReturnReasonBuyerReplyNotice(v string, time string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DEFECTIVE":
+			return "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", true
+		case "WRONG_ITEM":
+			return "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", true
+		case "NOT_AS_DESCRIBED":
+			return "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", true
+		case "CHANGE_OF_MIND":
+			return "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", true
+		case "OTHER":
+			return "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", true
+		}
+	}
+	switch v {
+	case "DEFECTIVE":
+		return "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", true
+	case "WRONG_ITEM":
+		return "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", true
+	case "NOT_AS_DESCRIBED":
+		return "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", true
+	case "CHANGE_OF_MIND":
+		return "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", true
+	case "OTHER":
+		return "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingReturnReasonSellerDeadlinePassed(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DEFECTIVE":
+			return "The deadline passed. The buyer was refunded in full and keeps the item.", true
+		case "WRONG_ITEM":
+			return "The deadline passed. The buyer was refunded in full and keeps the item.", true
+		case "NOT_AS_DESCRIBED":
+			return "The deadline passed. The buyer was refunded in full and keeps the item.", true
+		case "CHANGE_OF_MIND":
+			return "The deadline passed, so the request was approved.", true
+		case "OTHER":
+			return "The deadline passed, so the request was approved.", true
+		}
+	}
+	switch v {
+	case "DEFECTIVE":
+		return "超過回覆期限，系統已全額退款，買家不用寄回。", true
+	case "WRONG_ITEM":
+		return "超過回覆期限，系統已全額退款，買家不用寄回。", true
+	case "NOT_AS_DESCRIBED":
+		return "超過回覆期限，系統已全額退款，買家不用寄回。", true
+	case "CHANGE_OF_MIND":
+		return "超過回覆期限，系統已視為同意。", true
+	case "OTHER":
+		return "超過回覆期限，系統已視為同意。", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingReturnReasonSellerReplyNotice(v string, time string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DEFECTIVE":
+			return "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", true
+		case "WRONG_ITEM":
+			return "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", true
+		case "NOT_AS_DESCRIBED":
+			return "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", true
+		case "CHANGE_OF_MIND":
+			return "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", true
+		case "OTHER":
+			return "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", true
+		}
+	}
+	switch v {
+	case "DEFECTIVE":
+		return "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", true
+	case "WRONG_ITEM":
+		return "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", true
+	case "NOT_AS_DESCRIBED":
+		return "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", true
+	case "CHANGE_OF_MIND":
+		return "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", true
+	case "OTHER":
+		return "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", true
+	}
+	return "", false
+}
+
 func (t Text) OrderingReturnRequestApproveAction() string {
 	if t.Locale() == EN {
 		return "Approve return"

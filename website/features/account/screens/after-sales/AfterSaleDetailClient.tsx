@@ -16,6 +16,7 @@ import {
 	orderingAfterSaleWithdrawConfirm,
 	orderingAfterSaleWithdrawnNotice,
 	orderingReturnReason,
+	orderingReturnReasonBuyerReplyNotice,
 	orderingReturnRequestConfirmDeadlineNotice,
 	orderingReturnRequestLapsedNotice,
 	orderingReturnRequestShipByBanner,
@@ -29,6 +30,7 @@ import Button from "@/components/ui/Button";
 import { AfterSaleEvidenceGrid } from "@/features/after-sales/components/AfterSaleEvidenceGrid";
 import { AfterSaleProgress } from "@/features/after-sales/components/AfterSaleProgress";
 import AfterSaleSubmitError from "@/features/after-sales/components/AfterSaleSubmitError";
+import { ReturnLabelLink } from "@/features/after-sales/components/ReturnLabelLink";
 import ShipmentForm from "@/features/after-sales/components/ShipmentForm";
 import {
 	afterSaleStatusText,
@@ -217,15 +219,16 @@ function StateNotice({ entry, now }: { entry: AfterSale; now: number }) {
 	if (detail.case === "returnRequest") {
 		const request = detail.value;
 		switch (request.status) {
-			case ReturnRequestStatus.REQUESTED:
-				lines.push(
-					ut(
-						orderingAfterSaleReplyDeadlineNotice({
-							time: formatOrderTime(request.respondDueAt),
-						}),
-					),
+			case ReturnRequestStatus.REQUESTED: {
+				const notice = optionalText(
+					ut,
+					orderingReturnReasonBuyerReplyNotice(request.reason, {
+						time: formatOrderTime(request.respondDueAt),
+					}),
 				);
+				if (notice) lines.push(notice);
 				break;
+			}
 			case ReturnRequestStatus.APPROVED:
 				if (request.shipBackDueAt && timestampMs(request.shipBackDueAt) > now) {
 					lines.push(
@@ -351,7 +354,24 @@ function ReturnSections({
 					{payer ? (
 						<p className="m-0 text-sm">{t("shippingPayer", { payer })}</p>
 					) : null}
-					<ShipmentForm returnRequestId={returnRequestId} />
+					{request.returnLabelUrl ? (
+						<>
+							<ReturnLabelLink url={request.returnLabelUrl} />
+							<p className="m-0 text-sm">
+								{t("returnLabelTracking", {
+									carrier: carrierText(ut, {
+										carrier: request.returnCarrier,
+										carrierName: request.returnCarrierName,
+									}),
+									trackingNo: request.returnTrackingNo,
+								})}
+							</p>
+						</>
+					) : null}
+					<ShipmentForm
+						returnRequestId={returnRequestId}
+						fromLabel={request.returnLabelUrl !== ""}
+					/>
 				</section>
 			) : null}
 			{request.shippedBackAt ? (

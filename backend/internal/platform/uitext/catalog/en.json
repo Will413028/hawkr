@@ -564,6 +564,51 @@
     "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM": {
       "message": "Wrong item sent"
     },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "The seller has until {time} to reply, or the request is approved and you pay return shipping."
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_DEFECTIVE": {
+      "message": "The seller has until {time} to reply, or you're refunded in full and keep the item."
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "The seller has until {time} to reply, or you're refunded in full and keep the item."
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_OTHER": {
+      "message": "The seller has until {time} to reply, or the request is approved and you pay return shipping."
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_WRONG_ITEM": {
+      "message": "The seller has until {time} to reply, or you're refunded in full and keep the item."
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "The deadline passed, so the request was approved."
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_DEFECTIVE": {
+      "message": "The deadline passed. The buyer was refunded in full and keeps the item."
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "The deadline passed. The buyer was refunded in full and keeps the item."
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_OTHER": {
+      "message": "The deadline passed, so the request was approved."
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_WRONG_ITEM": {
+      "message": "The deadline passed. The buyer was refunded in full and keeps the item."
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "Reply by {time}, or the request is approved and the buyer pays return shipping."
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_DEFECTIVE": {
+      "message": "Reply by {time}, or the buyer is refunded in full and keeps the item."
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "Reply by {time}, or the buyer is refunded in full and keeps the item."
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_OTHER": {
+      "message": "Reply by {time}, or the request is approved and the buyer pays return shipping."
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_WRONG_ITEM": {
+      "message": "Reply by {time}, or the buyer is refunded in full and keeps the item."
+    },
     "ordering.ReturnRequest.approve_action": {
       "message": "Approve return"
     },

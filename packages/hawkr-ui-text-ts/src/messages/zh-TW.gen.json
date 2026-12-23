@@ -497,7 +497,28 @@
       "RETURN_REASON_DEFECTIVE": "商品有瑕疵或損壞",
       "RETURN_REASON_NOT_AS_DESCRIBED": "與描述不符",
       "RETURN_REASON_OTHER": "其他",
-      "RETURN_REASON_WRONG_ITEM": "寄錯商品"
+      "RETURN_REASON_WRONG_ITEM": "寄錯商品",
+      "buyer_reply_notice": {
+        "RETURN_REASON_CHANGE_OF_MIND": "賣家要在 {time} 前回覆，逾時視為同意，寄回運費由你負擔。",
+        "RETURN_REASON_DEFECTIVE": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。",
+        "RETURN_REASON_OTHER": "賣家要在 {time} 前回覆，逾時視為同意，寄回運費由你負擔。",
+        "RETURN_REASON_WRONG_ITEM": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。"
+      },
+      "seller_deadline_passed": {
+        "RETURN_REASON_CHANGE_OF_MIND": "超過回覆期限，系統已視為同意。",
+        "RETURN_REASON_DEFECTIVE": "超過回覆期限，系統已全額退款，買家不用寄回。",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "超過回覆期限，系統已全額退款，買家不用寄回。",
+        "RETURN_REASON_OTHER": "超過回覆期限，系統已視為同意。",
+        "RETURN_REASON_WRONG_ITEM": "超過回覆期限，系統已全額退款，買家不用寄回。"
+      },
+      "seller_reply_notice": {
+        "RETURN_REASON_CHANGE_OF_MIND": "請在 {time} 前回覆，逾時視為同意，寄回運費由買家負擔。",
+        "RETURN_REASON_DEFECTIVE": "請在 {time} 前回覆，逾時將直接全額退款，買家不用寄回。",
+        "RETURN_REASON_NOT_AS_DESCRIBED": "請在 {time} 前回覆，逾時將直接全額退款，買家不用寄回。",
+        "RETURN_REASON_OTHER": "請在 {time} 前回覆，逾時視為同意，寄回運費由買家負擔。",
+        "RETURN_REASON_WRONG_ITEM": "請在 {time} 前回覆，逾時將直接全額退款，買家不用寄回。"
+      }
     },
     "ReturnRequest": {
       "approve_action": "同意退貨",

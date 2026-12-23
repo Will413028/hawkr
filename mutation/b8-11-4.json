@@ -26,5 +26,23 @@
   {"id": "delegated-operator-gets-label-link", "stack": "go", "file": "backend/internal/httpapi/ordering/aftersales.go",
    "old": "if !delegated && r.Label != nil {", "new": "if r.Label != nil {",
    "test": "internal/httpapi/ordering ^TestReturnLabelLinkIsGivenToThePartiesButNotToADelegatedOperator$",
-   "why": "代行者拿到退貨單連結"}
+   "why": "代行者拿到退貨單連結"},
+  {
+   "id": "website-seller-label-not-required",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/AfterSaleDialogs.tsx",
+   "old": "if (needsLabel) {",
+   "new": "if (needsLabel && labelFile) {",
+   "test": "features/after-sales/return-label.unit.test.ts still requires the file when the carrier and tracking number are filled",
+   "why": "賣家付運費時不再要求退貨單"
+  },
+  {
+   "id": "website-labelled-return-asks-for-shipment",
+   "stack": "website",
+   "file": "website/features/account/screens/after-sales/AfterSaleDetailClient.tsx",
+   "old": "fromLabel={request.returnLabelUrl !== \"\"}",
+   "new": "fromLabel={false}",
+   "test": "features/after-sales/return-label.unit.test.ts downloads the label and only confirms the shipment",
+   "why": "有退貨單時仍要求買家填物流"
+  }
 ]}

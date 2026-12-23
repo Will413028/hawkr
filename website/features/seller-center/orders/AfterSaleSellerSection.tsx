@@ -4,6 +4,7 @@ import {
 	type AfterSale,
 	type AfterSaleEvidence,
 	AfterSaleEvidenceRole,
+	Carrier,
 	NotReceivedReportStatus,
 	ReturnRequestStatus,
 	type SellerOrder,
@@ -15,6 +16,8 @@ import {
 	orderingNotReceivedReportApproveAction,
 	orderingNotReceivedReportSellerTitle,
 	orderingReturnReason,
+	orderingReturnReasonSellerDeadlinePassed,
+	orderingReturnReasonSellerReplyNotice,
 	orderingReturnRequestApproveAction,
 	orderingReturnRequestConfirmDeadlinePassed,
 	orderingReturnRequestConfirmReceiptAction,
@@ -31,6 +34,7 @@ import * as React from "react";
 import Button from "@/components/ui/Button";
 import { AfterSaleEvidenceGrid } from "@/features/after-sales/components/AfterSaleEvidenceGrid";
 import AfterSaleSubmitError from "@/features/after-sales/components/AfterSaleSubmitError";
+import { ReturnLabelLink } from "@/features/after-sales/components/ReturnLabelLink";
 import {
 	afterSaleStatusText,
 	afterSaleTypeKey,
@@ -164,6 +168,17 @@ function AfterSaleCard({
 			<div className="flex flex-col gap-2 text-sm">
 				{detail.case === "returnRequest" ? (
 					<>
+						{detail.value.status === ReturnRequestStatus.REQUESTED &&
+						!respondExpired ? (
+							<p className="m-0">
+								{optionalText(
+									ut,
+									orderingReturnReasonSellerReplyNotice(detail.value.reason, {
+										time: formatOrderTime(detail.value.respondDueAt),
+									}),
+								)}
+							</p>
+						) : null}
 						<p className="m-0">
 							{t("requestReason")}{" "}
 							{optionalText(ut, orderingReturnReason(detail.value.reason))}
@@ -192,6 +207,21 @@ function AfterSaleCard({
 								]
 									.filter(Boolean)
 									.join(" ")}
+							</p>
+						) : null}
+						{detail.value.returnLabelUrl ? (
+							<ReturnLabelLink url={detail.value.returnLabelUrl} />
+						) : null}
+						{!detail.value.shippedBackAt &&
+						detail.value.returnCarrier !== Carrier.UNSPECIFIED ? (
+							<p className="m-0">
+								{t("returnLabelTracking", {
+									carrier: carrierText(ut, {
+										carrier: detail.value.returnCarrier,
+										carrierName: detail.value.returnCarrierName,
+									}),
+									trackingNo: detail.value.returnTrackingNo,
+								})}
 							</p>
 						) : null}
 						{detail.value.shippedBackAt ? (
@@ -249,7 +279,12 @@ function AfterSaleCard({
 				) : null}
 				{respondExpired ? (
 					<p className="m-0" role="status">
-						{ut(orderingAfterSaleSellerDeadlinePassed())}
+						{detail.case === "returnRequest"
+							? optionalText(
+									ut,
+									orderingReturnReasonSellerDeadlinePassed(detail.value.reason),
+								)
+							: ut(orderingAfterSaleSellerDeadlinePassed())}
 					</p>
 				) : null}
 				{confirmExpired ? (

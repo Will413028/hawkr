@@ -251,6 +251,12 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
 	case "ordering.ReturnReason":
 		return t.OrderingReturnReason(goldenEnum(c.Value, "RETURN_REASON_"))
+	case "ordering.ReturnReason.buyer_reply_notice":
+		return t.OrderingReturnReasonBuyerReplyNotice(goldenEnum(c.Value, "RETURN_REASON_"), goldenString(c, "time"))
+	case "ordering.ReturnReason.seller_deadline_passed":
+		return t.OrderingReturnReasonSellerDeadlinePassed(goldenEnum(c.Value, "RETURN_REASON_"))
+	case "ordering.ReturnReason.seller_reply_notice":
+		return t.OrderingReturnReasonSellerReplyNotice(goldenEnum(c.Value, "RETURN_REASON_"), goldenString(c, "time"))
 	case "ordering.ReturnRequest.approve_action":
 		return t.OrderingReturnRequestApproveAction(), true
 	case "ordering.ReturnRequest.confirm_deadline_notice":

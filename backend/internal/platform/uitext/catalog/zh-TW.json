@@ -1498,6 +1498,116 @@
       "description": "退貨原因：寄錯",
       "descriptionOverride": "退貨原因：寄錯"
     },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "賣家要在 {time} 前回覆，逾時視為同意，寄回運費由你負擔。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_CHANGE_OF_MIND）"
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_DEFECTIVE": {
+      "message": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_DEFECTIVE）"
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_NOT_AS_DESCRIBED）"
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_OTHER": {
+      "message": "賣家要在 {time} 前回覆，逾時視為同意，寄回運費由你負擔。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_OTHER）"
+    },
+    "ordering.ReturnReason.buyer_reply_notice.RETURN_REASON_WRONG_ITEM": {
+      "message": "賣家要在 {time} 前回覆，逾時將直接全額退款，不用寄回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_WRONG_ITEM）"
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "超過回覆期限，系統已視為同意。",
+      "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。（值 RETURN_REASON_CHANGE_OF_MIND）"
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_DEFECTIVE": {
+      "message": "超過回覆期限，系統已全額退款，買家不用寄回。",
+      "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。（值 RETURN_REASON_DEFECTIVE）"
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "超過回覆期限，系統已全額退款，買家不用寄回。",
+      "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。（值 RETURN_REASON_NOT_AS_DESCRIBED）"
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_OTHER": {
+      "message": "超過回覆期限，系統已視為同意。",
+      "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。（值 RETURN_REASON_OTHER）"
+    },
+    "ordering.ReturnReason.seller_deadline_passed.RETURN_REASON_WRONG_ITEM": {
+      "message": "超過回覆期限，系統已全額退款，買家不用寄回。",
+      "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。（值 RETURN_REASON_WRONG_ITEM）"
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "請在 {time} 前回覆，逾時視為同意，寄回運費由買家負擔。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家看待回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_CHANGE_OF_MIND）"
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_DEFECTIVE": {
+      "message": "請在 {time} 前回覆，逾時將直接全額退款，買家不用寄回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家看待回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_DEFECTIVE）"
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "請在 {time} 前回覆，逾時將直接全額退款，買家不用寄回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家看待回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_NOT_AS_DESCRIBED）"
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_OTHER": {
+      "message": "請在 {time} 前回覆，逾時視為同意，寄回運費由買家負擔。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家看待回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_OTHER）"
+    },
+    "ordering.ReturnReason.seller_reply_notice.RETURN_REASON_WRONG_ITEM": {
+      "message": "請在 {time} 前回覆，逾時將直接全額退款，買家不用寄回。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "賣家看待回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。（值 RETURN_REASON_WRONG_ITEM）"
+    },
     "ordering.ReturnRequest.approve_action": {
       "message": "同意退貨",
       "description": "賣家同意退貨的按鈕。"
@@ -3030,6 +3140,15 @@
     },
     "ordering.NotReceivedReportStatus.seller_label": {
       "description": "賣家端的售後狀態字。"
+    },
+    "ordering.ReturnReason.buyer_reply_notice": {
+      "description": "買家看等待賣家回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。"
+    },
+    "ordering.ReturnReason.seller_deadline_passed": {
+      "description": "賣家回覆退貨的期限已過時的說明，依退貨原因。"
+    },
+    "ordering.ReturnReason.seller_reply_notice": {
+      "description": "賣家看待回覆的退貨。依退貨原因說明逾時結果。time 是已格式化的回覆期限。"
     },
     "ordering.ReturnRequestStatus.seller_label": {
       "description": "賣家端的售後狀態字。"

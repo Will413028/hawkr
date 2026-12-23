@@ -713,6 +713,12 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderStatus(rawValue: try number("hawkr.ordering.v1alpha1.OrderStatus", golden.value ?? ""))!.uiText(locale)
   case "ordering.ReturnReason":
     return Hawkr_Ordering_V1alpha1_ReturnReason(rawValue: try number("hawkr.ordering.v1alpha1.ReturnReason", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnReason.buyer_reply_notice":
+    return Hawkr_Ordering_V1alpha1_ReturnReason(rawValue: try number("hawkr.ordering.v1alpha1.ReturnReason", golden.value ?? ""))!.buyerReplyNotice(locale, time: try golden.string("time"))
+  case "ordering.ReturnReason.seller_deadline_passed":
+    return Hawkr_Ordering_V1alpha1_ReturnReason(rawValue: try number("hawkr.ordering.v1alpha1.ReturnReason", golden.value ?? ""))!.sellerDeadlinePassed(locale)
+  case "ordering.ReturnReason.seller_reply_notice":
+    return Hawkr_Ordering_V1alpha1_ReturnReason(rawValue: try number("hawkr.ordering.v1alpha1.ReturnReason", golden.value ?? ""))!.sellerReplyNotice(locale, time: try golden.string("time"))
   case "ordering.ReturnRequest.approve_action":
     return orderingReturnRequestApproveAction(locale)
   case "ordering.ReturnRequest.confirm_deadline_notice":

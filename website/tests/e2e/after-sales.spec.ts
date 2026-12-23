@@ -70,7 +70,25 @@ async function signIn(
 	}, role);
 }
 
-test("a buyer requests a return and reports the shipment back", {
+const LABEL_URL = "/api/files/app/after_sale_evidence/e9";
+
+async function mockSecureUpload(page: Page) {
+	await page.route(
+		/\/api\/connect\/hawkr\.media\.v1alpha1\.MediaAppService\/BeginSecureUpload(?:\?|$)/,
+		(route) =>
+			fulfillConnect(route, {
+				stagedToken: "staged-1",
+				chunkSize: 10485760,
+				chunkCount: 1,
+			}),
+	);
+	await page.route(
+		/\/api\/files\/secure_uploads\/staged-1\/chunks\/0$/,
+		(route) => route.fulfill({ status: 200, body: "" }),
+	);
+}
+
+test("a buyer requests a return and ships it with the seller's label", {
 	tag: ["@ui"],
 }, async ({ page, baseURL }) => {
 	await signIn(page, baseURL, "buyer");
@@ -87,6 +105,9 @@ test("a buyer requests a return and reports the shipment back", {
 			shipBackDueAt: FUTURE,
 			returnAddress,
 			shippingPayer: "RETURN_SHIPPING_PAYER_SELLER",
+			returnLabelUrl: LABEL_URL,
+			returnCarrier: "CARRIER_BLACK_CAT",
+			returnTrackingNo: "TRACK-1",
 		},
 	};
 	await page.route(orderingMethod("GetOrder"), (route) =>
@@ -132,17 +153,137 @@ test("a buyer requests a return and reports the shipment back", {
 		reason: "RETURN_REASON_DEFECTIVE",
 	});
 
-	await page.getByRole("button", { name: /^物流公司/ }).click();
-	await page.getByRole("option", { name: "黑貓宅急便" }).click();
-	await page.getByLabel("追蹤號碼").fill("TRACK-1");
+	await expect(page.getByText("運費：賣家負擔")).toBeVisible();
+	await expect(page.getByRole("link", { name: "下載退貨單" })).toHaveAttribute(
+		"href",
+		LABEL_URL,
+	);
+	await expect(page.getByText("黑貓宅急便 TRACK-1")).toBeVisible();
+	await expect(page.getByLabel("追蹤號碼")).toHaveCount(0);
 	await page.getByRole("button", { name: "我已寄出" }).click();
 
 	await expect
 		.poll(() => requests.ship)
+		.toEqual({ returnRequestId: AFTER_SALE_ID });
+});
+
+test("a buyer who pays return shipping enters the shipment", {
+	tag: ["@ui"],
+}, async ({ page, baseURL }) => {
+	await signIn(page, baseURL, "buyer");
+	let shipped: Record<string, unknown> | undefined;
+	const afterSale = {
+		id: AFTER_SALE_ID,
+		orderNo: ORDER_NO,
+		type: "AFTER_SALE_TYPE_RETURN",
+		createdAt: "2026-01-01T00:00:00Z",
+		returnRequest: {
+			status: "RETURN_REQUEST_STATUS_APPROVED",
+			reason: "RETURN_REASON_CHANGE_OF_MIND",
+			respondDueAt: "2026-01-04T00:00:00Z",
+			shipBackDueAt: FUTURE,
+			returnAddress,
+			shippingPayer: "RETURN_SHIPPING_PAYER_BUYER",
+		},
+	};
+	await page.route(orderingMethod("GetAfterSale"), (route) =>
+		fulfillConnect(route, { afterSale }),
+	);
+	await page.route(orderingMethod("ShipReturn"), (route) => {
+		shipped = connectRequestMessage(route);
+		return fulfillConnect(route, { afterSale });
+	});
+
+	await gotoStreamed(page, `/account/after-sales/${AFTER_SALE_ID}`);
+	await expect(page.getByText("運費：買家負擔")).toBeVisible();
+	await page.getByRole("button", { name: /^物流公司/ }).click();
+	await page.getByRole("option", { name: "黑貓宅急便" }).click();
+	await page.getByLabel("追蹤號碼").fill("TRACK-2");
+	await page.getByRole("button", { name: "我已寄出" }).click();
+
+	await expect
+		.poll(() => shipped)
 		.toMatchObject({
 			returnRequestId: AFTER_SALE_ID,
 			carrier: "CARRIER_BLACK_CAT",
-			trackingNo: "TRACK-1",
+			trackingNo: "TRACK-2",
+		});
+});
+
+test("a seller approves a return with a prepaid label", {
+	tag: ["@ui"],
+}, async ({ page, baseURL }) => {
+	await signIn(page, baseURL, "seller");
+	await mockMyStore(page, {
+		id: "200",
+		storeName: "售後測試商店",
+		contactName: "退貨收件人",
+		contactMobile: "0912345678",
+		address: returnAddress.address,
+	});
+	await mockMyKyc(page, { status: "APPROVED" });
+	await mockSecureUpload(page);
+	let approved: Record<string, unknown> | undefined;
+	const afterSale = {
+		id: AFTER_SALE_ID,
+		orderNo: ORDER_NO,
+		type: "AFTER_SALE_TYPE_RETURN",
+		createdAt: "2026-01-01T00:00:00Z",
+		returnRequest: {
+			status: "RETURN_REQUEST_STATUS_REQUESTED",
+			reason: "RETURN_REASON_DEFECTIVE",
+			respondDueAt: FUTURE,
+		},
+	};
+	await page.route(orderingMethod("GetSellerOrder"), (route) =>
+		fulfillConnect(route, {
+			order: {
+				orderNo: ORDER_NO,
+				status: "ORDER_STATUS_SHIPPED",
+				source: "ORDER_SOURCE_CATALOG",
+				buyer: { buyerId: "300", displayName: "買家甲" },
+				lines,
+				amounts,
+				timeline: { placedAt: "2026-01-01T00:00:00Z" },
+				afterSales: [afterSale],
+			},
+		}),
+	);
+	await page.route(orderingMethod("ApproveReturnRequest"), (route) => {
+		approved = connectRequestMessage(route);
+		return fulfillConnect(route, { afterSale });
+	});
+
+	await gotoStreamed(page, `/seller-center/orders/${ORDER_NO}`);
+	await expect(page.getByText("逾時將直接全額退款")).toBeVisible();
+	await page.getByRole("button", { name: "同意退貨" }).click();
+	const dialog = page.getByRole("dialog", { name: "同意退貨" });
+	const submit = dialog.getByRole("button", { name: "同意退貨" });
+	await submit.click();
+	await expect(dialog.getByText("請上傳退貨單")).toBeVisible();
+	expect(approved).toBeUndefined();
+
+	await dialog.locator('input[type="file"]').setInputFiles({
+		name: "label.pdf",
+		mimeType: "application/pdf",
+		buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+	});
+	await expect(dialog.getByText("PDF 已上傳")).toBeVisible();
+	await dialog.getByRole("button", { name: /^物流公司/ }).click();
+	await page.getByRole("option", { name: "黑貓宅急便" }).click();
+	await dialog.getByLabel("追蹤號碼").fill("LABEL-1");
+	await submit.click();
+
+	await expect
+		.poll(() => approved)
+		.toMatchObject({
+			returnRequestId: AFTER_SALE_ID,
+			shippingPayer: "RETURN_SHIPPING_PAYER_SELLER",
+			returnLabel: {
+				stagedToken: "staged-1",
+				carrier: "CARRIER_BLACK_CAT",
+				trackingNo: "LABEL-1",
+			},
 		});
 });
 
@@ -183,19 +324,7 @@ test("a seller refunds part of a returned order with a reason and a private phot
 			},
 		}),
 	);
-	await page.route(
-		/\/api\/connect\/hawkr\.media\.v1alpha1\.MediaAppService\/BeginSecureUpload(?:\?|$)/,
-		(route) =>
-			fulfillConnect(route, {
-				stagedToken: "staged-1",
-				chunkSize: 10485760,
-				chunkCount: 1,
-			}),
-	);
-	await page.route(
-		/\/api\/files\/secure_uploads\/staged-1\/chunks\/0$/,
-		(route) => route.fulfill({ status: 200, body: "" }),
-	);
+	await mockSecureUpload(page);
 	await page.route(orderingMethod("ConfirmReturnReceipt"), (route) => {
 		confirmed = connectRequestMessage(route);
 		return fulfillConnect(route, { afterSale });
