@@ -5,11 +5,12 @@ import "@/styles/features/about.css";
 import HomeProcessCards from "@/features/home/components/HomeProcessCards";
 import { openhuninn } from "@/lib/fonts/openhuninn";
 import { zenMaruGothic } from "@/lib/fonts/zenMaruGothic";
+import type { AppLocale } from "@/lib/intl/locales";
 import AboutHeroMascot from "./components/AboutHeroMascot";
 import BrandStoryTrailSection from "./components/BrandStoryTrailSection";
 import HowItWorksDemoSection from "./components/HowItWorksDemoSection";
 
-export default function AboutPage() {
+export default function AboutPage({ locale }: { locale: AppLocale }) {
 	return (
 		<div
 			className={`hkh-page ${zenMaruGothic.variable} ${openhuninn.variable}`}
@@ -68,7 +69,7 @@ export default function AboutPage() {
 
 			<HomeProcessCards />
 			<HowItWorksDemoSection />
-			<BrandStoryTrailSection />
+			<BrandStoryTrailSection locale={locale} />
 		</div>
 	);
 }

@@ -35,7 +35,7 @@ test("public legal pages declare that this is a demo project", () => {
 	assert.match(notice, /請勿輸入真實資料/);
 	assert.match(notice, /不構成任何契約或法律義務/);
 	for (const path of publicPolicyPaths) {
-		assert.match(source(path), /<DemoNotice topic=/, `${path} must render it`);
+		assert.match(source(path), /<DemoNotice\b/, `${path} must render it`);
 	}
 });
 

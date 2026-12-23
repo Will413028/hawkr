@@ -1,8 +1,18 @@
-import { useTranslations } from "next-intl";
+import { createTranslator } from "next-intl";
 import BrandLogo from "@/components/shared/BrandLogo";
+import { messagesFor } from "@/lib/intl/config";
+import type { AppLocale } from "@/lib/intl/locales";
 
-export default function BrandStoryTrailSection() {
-	const t = useTranslations("content.brandStory");
+export default function BrandStoryTrailSection({
+	locale,
+}: {
+	locale: AppLocale;
+}) {
+	const t = createTranslator({
+		locale,
+		messages: messagesFor(locale),
+		namespace: "content.brandStory",
+	});
 	return (
 		<section className="story-trail">
 			<header className="trail-head">

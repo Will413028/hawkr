@@ -1,5 +1,5 @@
 import AboutPage from "@/features/about/AboutPage";
-import { pageMetadata } from "@/lib/seo/metadata";
+import { localeFromParam, pageMetadata } from "@/lib/seo/metadata";
 
 export const generateMetadata = pageMetadata({
 	title: "關於我們",
@@ -8,4 +8,11 @@ export const generateMetadata = pageMetadata({
 	path: "/about",
 });
 
-export default AboutPage;
+export default async function Page({
+	params,
+}: {
+	params: Promise<{ locale: string }>;
+}) {
+	const locale = localeFromParam((await params).locale);
+	return <AboutPage locale={locale} />;
+}

@@ -589,7 +589,7 @@
 			"revokeConfirm": "確定要收回這張優惠券？收回後，買家尚未使用的券會立即作廢。",
 			"formIntro": "選類型、設折抵與門檻、決定發行對象與有效期。買家領取後，在結帳時自行選用。",
 			"formWindowHint": "發行張數上限與有效期間。期間外的優惠券無法使用。",
-			"sellerVsPlatformAnswer": "賣家券建立後立即生效，買家領取後才能使用，且僅限在本店結帳時折抵。",
+			"sellerVsPlatformAnswer": "賣家券建立後立即發行，在有效期間內使用；買家領取後才能使用，且僅限在本店結帳時折抵。",
 			"audienceAll": "全體買家：所有買家都可領取。",
 			"audienceMembers": "賣家會員：在本店有已完成且未全額退款訂單的買家。",
 			"audienceSpecific": "指定買家：至少選擇 1 位。",

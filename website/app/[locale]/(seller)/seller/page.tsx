@@ -1,5 +1,5 @@
 import SellerLandingPage from "@/features/seller/landing/SellerLandingPage";
-import { pageMetadata } from "@/lib/seo/metadata";
+import { localeFromParam, pageMetadata } from "@/lib/seo/metadata";
 
 export const generateMetadata = pageMetadata({
 	title: "自助開店｜小農、鮮食與食品品牌",
@@ -8,4 +8,11 @@ export const generateMetadata = pageMetadata({
 	path: "/seller",
 });
 
-export default SellerLandingPage;
+export default async function Page({
+	params,
+}: {
+	params: Promise<{ locale: string }>;
+}) {
+	const locale = localeFromParam((await params).locale);
+	return <SellerLandingPage locale={locale} />;
+}

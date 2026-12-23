@@ -1,8 +1,10 @@
-import { useTranslations } from "next-intl";
+import { createTranslator } from "next-intl";
 import AnchorLink from "@/components/shared/AnchorLink";
 import AppImage from "@/components/shared/AppImage";
 import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
+import { messagesFor } from "@/lib/intl/config";
+import type { AppLocale } from "@/lib/intl/locales";
 import "@/styles/features/home.css";
 import "@/styles/features/seller-feature-overview.css";
 import "@/styles/features/seller-onboarding.css";
@@ -151,8 +153,12 @@ function SpinBadge() {
 	);
 }
 
-export default function SellerLandingPage() {
-	const t = useTranslations("content.sellerLanding");
+export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
+	const t = createTranslator({
+		locale,
+		messages: messagesFor(locale),
+		namespace: "content.sellerLanding",
+	});
 	const faqs = landingFaqs(t("disputeAnswer"));
 	return [
 		<SellerRecruitmentScrollWorld

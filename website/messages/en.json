@@ -589,7 +589,7 @@
 			"revokeConfirm": "Revoke this coupon? Vouchers that buyers haven't used will be voided immediately.",
 			"formIntro": "Choose a type, set the discount and minimum spend, then pick who gets it and when it is valid. Buyers claim it and choose it at checkout.",
 			"formWindowHint": "Issue limit and validity period. Coupons can't be used outside this period.",
-			"sellerVsPlatformAnswer": "A store coupon takes effect as soon as it is created. Buyers must claim it before using it, and it only applies to orders from your store.",
+			"sellerVsPlatformAnswer": "A store coupon is issued as soon as it is created and works during its validity period. Buyers must claim it before using it, and it only applies to orders from your store.",
 			"audienceAll": "All buyers: every buyer can claim it.",
 			"audienceMembers": "Store members: buyers with a completed order from your store that was not fully refunded.",
 			"audienceSpecific": "Selected buyers: choose at least one.",
