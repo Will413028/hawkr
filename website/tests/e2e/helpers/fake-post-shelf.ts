@@ -23,8 +23,11 @@ export function createPostShelf(seed: ShelfPost[] = []) {
 	const pending = (post: ShelfPost) =>
 		post.status !== "POST_STATUS_PUBLISHED" && Boolean(post.publishTime);
 
-	const wire = (post: ShelfPost) => ({
+	const wire = ({ publishTime, ...post }: ShelfPost) => ({
 		...post,
+		...(publishTime && post.status !== "POST_STATUS_PUBLISHED"
+			? { pendingSchedule: { publishTime } }
+			: { publishTime }),
 		updateTime: "2026-01-02T03:04:00Z",
 	});
 
