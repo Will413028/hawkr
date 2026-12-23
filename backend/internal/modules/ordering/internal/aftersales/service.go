@@ -245,10 +245,9 @@ func (s *Service) transitEnd(ctx context.Context, o order, from time.Time) (time
 	if err != nil {
 		return time.Time{}, err
 	}
-	end, ok := model.BusinessDayEnd(cal, from, int(days))
-	if !ok {
+	end, covered := model.TransitEnd(cal, from, int(days))
+	if !covered {
 		s.d.Logger.ErrorContext(ctx, "ordering.calendar_not_covering_after_sale", "order_no", o.OrderNo, "transit_days_max", days)
-		return time.Time{}, errors.New("ordering/aftersales: calendar does not cover the transit deadline")
 	}
 	return end, nil
 }

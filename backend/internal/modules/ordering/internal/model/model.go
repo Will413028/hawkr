@@ -449,6 +449,14 @@ func BusinessDayEnd(cal *bizcalendar.Calendar, from time.Time, days int) (time.T
 	return time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, twtime.Taipei), true
 }
 
+func TransitEnd(cal *bizcalendar.Calendar, from time.Time, days int) (end time.Time, covered bool) {
+	if end, ok := BusinessDayEnd(cal, from, days); ok {
+		return end, true
+	}
+	day := twtime.Day(from).AddDate(0, 0, 2*max(days, 0)+1)
+	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, twtime.Taipei), false
+}
+
 type CompletionTrigger int
 
 const (

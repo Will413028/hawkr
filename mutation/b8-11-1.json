@@ -188,6 +188,15 @@
    "new": "if reports < 0 {",
    "test": "internal/modules/ordering ^TestB8AfterSaleNotReceivedReportsAreCappedSoTheyCannotHoldThePayout$",
    "why": "買家可以反覆回報再撤回，無限延後完成與撥款"
+  },
+  {
+   "id": "calendar-gap-estimate-too-short",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "day := twtime.Day(from).AddDate(0, 0, 2*max(days, 0)+1)",
+   "new": "day := twtime.Day(from).AddDate(0, 0, 1)",
+   "test": "internal/modules/ordering/internal/model ^TestTransitEndEstimatesWhenTheCalendarDoesNotReachTheDeadline$",
+   "why": "日曆未涵蓋時估計期限不含配送天數"
   }
  ]
 }

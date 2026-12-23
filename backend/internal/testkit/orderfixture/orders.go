@@ -51,13 +51,14 @@ func rejectReason(status string) *string {
 }
 
 func Return(ctx context.Context, d *db.DB, orderID uuid.UUID, status string, refund *int64, at time.Time) error {
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount, reject_reason)
-		VALUES ($1, $2, $3, 'DEFECTIVE', $4, $4, $5, $6)`, uuid.NewV7(), orderID, status, at, refund, rejectReason(status))
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, refund_amount, reject_reason)
+		VALUES ($1, $2, $7, $3, 'DEFECTIVE', $4, $4, $5, $6)`, uuid.NewV7(), orderID, status, at, refund, rejectReason(status), uuid.NewV4())
 	return err
 }
 
 func NotReceived(ctx context.Context, d *db.DB, orderID uuid.UUID, status string, at time.Time) error {
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at, reject_reason)
-		VALUES ($1, $2, $3, $4, $4, $5)`, uuid.NewV7(), orderID, status, at, rejectReason(status))
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at, reject_reason, refund_amount)
+		SELECT $1, o.id, $6, $3::text, $4, $4, $5, CASE WHEN $3::text = 'APPROVED' THEN o.payable_amount END
+		FROM ordering.orders o WHERE o.id = $2`, uuid.NewV7(), orderID, status, at, rejectReason(status), uuid.NewV4())
 	return err
 }

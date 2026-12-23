@@ -40,9 +40,9 @@ func (s *Service) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) e
 		for i, r := range rows {
 			ids[i], assets[i] = r.ID, r.AssetID
 		}
-		if err := q.DeleteAfterSaleEvidence(ctx, ids); err != nil {
+		if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
 			return err
 		}
-		return s.d.Media.MarkDeleted(ctx, assets)
+		return q.DeleteAfterSaleEvidence(ctx, ids)
 	})
 }

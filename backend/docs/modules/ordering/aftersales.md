@@ -32,6 +32,7 @@
 | `SHIPPED_BACK → RECEIVED` | job：`confirm_due_at` 屆滿 | — | 視為收到，全額退款 |
 
 - 期限邊界：人工操作要求 `now < 期限`，job 處理 `期限 <= now`；兩者都先鎖訂單列再鎖售後列，並行時只有一方成功，另一方回 `AFTER_SALE_STATUS_INVALID`（job 端直接略過）。
+- 營運日曆還沒涵蓋到配送期限時，以每個工作日算 2 個日曆天估計並寫 error log，不擋買家回填寄回資料或回報未收到。
 - 重送：`CreateReturnRequest` 以 `request_id`（UUIDv4，每張訂單唯一）回第一次的結果；其他轉移以目前狀態判斷，同一操作者已做過的同一轉移回目前結果，不產生第二筆退款 job 或事件；job 代為完成的轉移，賣家之後再按回 `AFTER_SALE_STATUS_INVALID`。
 - 結案（拒絕、撤回、逾期未寄回、收貨退款）後完成期限＝`max(原期限, 結案＋3 天)`。
 

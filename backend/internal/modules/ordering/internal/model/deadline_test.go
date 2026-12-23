@@ -198,3 +198,17 @@ func TestHandlingWarningAtFollowsTheStoredDeadlineWhenAHolidayIsAddedAfterPaymen
 		t.Fatalf("warning = %v, want the end of the last business day before the deadline day", after)
 	}
 }
+
+func TestTransitEndEstimatesWhenTheCalendarDoesNotReachTheDeadline(t *testing.T) {
+	t.Parallel()
+	from := time.Date(2026, time.December, 30, 4, 0, 0, 0, time.UTC)
+	within := time.Date(2026, time.March, 2, 4, 0, 0, 0, time.UTC)
+	exact, _ := BusinessDayEnd(testCalendar(t, 2026), within, 5)
+	if end, ok := TransitEnd(testCalendar(t, 2026), within, 5); !ok || !end.Equal(exact) {
+		t.Fatalf("covered = %v, %v, want %v", end, ok, exact)
+	}
+	got, ok := TransitEnd(testCalendar(t, 2026), from, 5)
+	if want := time.Date(2027, time.January, 10, 0, 0, 0, 0, twtime.Taipei); ok || !got.Equal(want) {
+		t.Fatalf("estimate = %v, %v, want %v", got, ok, want)
+	}
+}
