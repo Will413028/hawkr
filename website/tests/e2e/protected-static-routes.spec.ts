@@ -4,8 +4,11 @@ import { discoverAppPageRoutes } from "./helpers/app-route-inventory";
 import { expectNoAxeViolations } from "./helpers/axe";
 import { captureHydrationDiagnostics } from "./helpers/hydration-diagnostics";
 import {
+	fulfillConnect,
 	mockMyKyc,
 	mockMyStore,
+	orderingMethod,
+	paymentMethod,
 	setupGatewayMocks,
 } from "./helpers/mock-gateway";
 import { assertNoResidualLoading } from "./helpers/page-stability";
@@ -60,6 +63,25 @@ function hasControlCharacter(value: string): boolean {
 	return false;
 }
 
+async function mockPaidCheckout(page: Page) {
+	const orderNo = "HK-ROUTE-SMOKE";
+	await page.route(paymentMethod("GetPayment"), (route) => {
+		void fulfillConnect(route, {
+			payment: { orderNos: [orderNo], status: "PAYMENT_STATUS_SUCCEEDED" },
+		});
+	});
+	await page.route(orderingMethod("GetOrder"), (route) => {
+		void fulfillConnect(route, {
+			order: {
+				orderNo,
+				status: "ORDER_STATUS_PAID",
+				store: { id: "1", name: "路由測試商店" },
+				amounts: { payableAmount: { currencyCode: "TWD", units: "1280" } },
+			},
+		});
+	});
+}
+
 async function prepareAuthenticatedPage(
 	page: Page,
 	baseURL: string,
@@ -85,6 +107,7 @@ async function prepareAuthenticatedPage(
 		missingRequirements: ["ONBOARDING_COMPLETE"],
 	});
 	await mockMyKyc(page, { status: "NOT_STARTED" });
+	await mockPaidCheckout(page);
 	await page
 		.context()
 		.addCookies([{ name: "hk_session", value: "opaque", url: baseURL }]);

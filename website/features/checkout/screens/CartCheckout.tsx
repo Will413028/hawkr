@@ -2,7 +2,7 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
-import type { PreviewCheckoutResponse } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { ConfirmCheckoutRequestSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -17,30 +17,15 @@ import { cartLinesCurrency } from "@/lib/analytics/items";
 import { setPendingPurchase } from "@/lib/analytics/purchase-store";
 import type { CartLine } from "@/lib/cart";
 import {
-	clearAttempt,
-	idempotencyKeyFor,
-	readAttempt,
-} from "@/lib/checkout/attempt";
-import {
 	CHECKOUT_DRAFT_STORAGE_KEY,
 	type CheckoutDraft,
-	type CheckoutRecipient,
 	clearCheckoutDraft,
 	draftSkuIds,
 	readCheckoutDraft,
 	writeCheckoutDraft,
 } from "@/lib/checkout/draft";
 import { checkoutFailure } from "@/lib/checkout/failure";
-import {
-	type PayOutcome,
-	payOrders,
-	type StripeHandle,
-} from "@/lib/checkout/pay";
-import {
-	clearPlacedCheckout,
-	readPlacedCheckout,
-	writePlacedCheckout,
-} from "@/lib/checkout/placed";
+import type { StripeHandle } from "@/lib/checkout/pay";
 import {
 	confirmContent,
 	draftLines,
@@ -48,13 +33,10 @@ import {
 	previewRequest,
 } from "@/lib/checkout/request";
 import { orderingAppClient } from "@/lib/connect/ordering";
-import { useBFCacheReset } from "@/lib/hooks/useBFCacheReset";
-import { useRefreshBuyerOrders } from "@/lib/hooks/useBuyerOrders";
 import { EMPTY_SKU_IDS, useCart } from "@/lib/hooks/useCart";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { minorNumber } from "@/lib/money/minor-units";
-import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	Agreement,
@@ -71,15 +53,22 @@ import CheckoutStoreBlock, {
 	CheckoutDraftStoreBlock,
 } from "../components/CheckoutStoreBlock";
 import PaymentSection from "../components/PaymentSection";
+import PlacementScreen, {
+	placementBlocks,
+} from "../components/PlacementScreen";
+import { useOrderPlacement } from "../useOrderPlacement";
 
-type Notice = { message: string; voucher?: boolean; storeId?: string };
+type Notice = {
+	message: string;
+	voucher?: boolean;
+	storeId?: string;
+	backToCart?: boolean;
+};
 
 export default function CartCheckout() {
 	const t = useTranslations("checkout");
 	const commonText = useTranslations("common");
-	const router = useObservedRouter("checkout");
 	const identity = useQueryIdentity();
-	const refreshOrders = useRefreshBuyerOrders();
 	const defaults = useDefaultErrorText();
 	const defaultsRef = React.useRef(defaults);
 	defaultsRef.current = defaults;
@@ -93,54 +82,89 @@ export default function CartCheckout() {
 	const cart = useCart(skuIds);
 	const [nonce, setNonce] = React.useState(0);
 	const [notice, setNotice] = React.useState<Notice | null>(null);
-	const [submitting, setSubmitting] = React.useState(false);
-	const [locked, setLocked] = React.useState<{
-		orderNo: string;
-		message?: string;
-		unfinished: boolean;
-	} | null>(null);
 	const [handle, setHandle] = React.useState<StripeHandle | null>(null);
-	const submittingRef = React.useRef(false);
 	const beganRef = React.useRef<number | null>(null);
 	const priceRetriedRef = React.useRef(false);
+	const purchasedRef = React.useRef<CartLine[]>([]);
+	const recalculateRef = React.useRef(() => {});
+	const dropShippingChoicesRef = React.useRef(() => {});
 
-	const [resumeOrderNo, setResumeOrderNo] = React.useState<string | null>(null);
-	const restore = React.useCallback(() => {
-		const stored = readCheckoutDraft();
-		const placed = stored ? null : readPlacedCheckout();
-		if (stored) clearPlacedCheckout();
-		setResumeOrderNo(placed?.scope === "cart" ? placed.orderNo : null);
-		setDraft(stored);
-		setLoaded(true);
-	}, []);
-
-	React.useEffect(() => {
-		restore();
-	}, [restore]);
-
-	React.useEffect(() => {
-		if (resumeOrderNo) {
-			router.replace(`/orders/${encodeURIComponent(resumeOrderNo)}`);
-		}
-	}, [resumeOrderNo, router]);
-
-	useBFCacheReset(() => {
-		submittingRef.current = false;
-		setSubmitting(false);
-		setLocked(null);
-		setNotice(null);
-		restore();
-		setNonce((value) => value + 1);
+	const placement = useOrderPlacement({
+		marker: "cart",
+		ownsAttempt: (scope) => scope.startsWith("cart:"),
+		schema: ConfirmCheckoutRequestSchema,
+		send: async (request, key) => {
+			const created = await orderingAppClient().confirmCheckout({
+				...request,
+				idempotencyKey: key,
+			});
+			return {
+				orderNos: created.orders.map((order) => order.orderNo),
+				payOrderNos: created.orders
+					.filter((order) => minorNumber(order.payableAmount) > 0)
+					.map((order) => order.orderNo),
+				payableTotal: created.payableTotal,
+			};
+		},
+		onRestore: () => {
+			setNotice(null);
+			setDraft(readCheckoutDraft());
+			setLoaded(true);
+			setNonce((value) => value + 1);
+		},
+		onInvalid: (message) => setNotice({ message }),
+		onRejected: (error) => {
+			const failure = checkoutFailure(error);
+			const outOfStock =
+				failure.reason === ErrorReason.INSUFFICIENT_STOCK ||
+				failure.reason === ErrorReason.OUT_OF_STOCK;
+			const stored = readCheckoutDraft();
+			if (stored) setDraft(stored);
+			if (failure.reason === ErrorReason.CHECKOUT_PRICE_CHANGED) {
+				dropShippingChoicesRef.current();
+				recalculateRef.current();
+			} else if (outOfStock) {
+				recalculateRef.current();
+			}
+			setNotice({
+				message: errorText(error, defaultsRef.current),
+				voucher: failure.removeVoucher,
+				storeId: failure.storeId,
+				backToCart: outOfStock,
+			});
+		},
+		onCreated: (created, scope) => {
+			const stored = readCheckoutDraft();
+			const sent =
+				stored && `cart:${stored.createdAt}` === scope ? stored : null;
+			const purchased = purchasedRef.current;
+			setPendingPurchase(created.orderNos, cartLinesCurrency(purchased));
+			if (purchased.length > 0) {
+				trackAddPaymentInfo(
+					purchased,
+					{
+						value: minorNumber(created.payableTotal),
+						paymentType: "stripe",
+						coupon: sent?.voucher?.title,
+					},
+					cart.groups,
+				);
+			}
+			if (sent) clearCheckoutDraft();
+			void cart.refresh();
+		},
 	});
+	const { submitting, placed, isHeld } = placement;
+	const held = submitting || placed !== null;
 
 	React.useEffect(() => {
 		const onStorage = (event: StorageEvent) => {
-			if (event.key !== CHECKOUT_DRAFT_STORAGE_KEY) return;
+			if (event.key !== CHECKOUT_DRAFT_STORAGE_KEY || isHeld()) return;
 			setDraft(event.newValue === null ? null : readCheckoutDraft());
 		};
 		window.addEventListener("storage", onStorage);
 		return () => window.removeEventListener("storage", onStorage);
-	}, []);
+	}, [isHeld]);
 
 	const saveDraft = React.useCallback((next: CheckoutDraft) => {
 		writeCheckoutDraft(next);
@@ -156,7 +180,7 @@ export default function CartCheckout() {
 	);
 	const recipient = draft?.recipient;
 	const request =
-		draft && recipient && lines && !locked
+		draft && recipient && lines && !held
 			? previewRequest({ ...draft, recipient }, lines)
 			: null;
 	const requestKey = request ? JSON.stringify(fingerprintable(request)) : null;
@@ -186,6 +210,7 @@ export default function CartCheckout() {
 	});
 	const preview = previewQuery.data;
 	const previewReady =
+		!cart.error &&
 		!previewQuery.isFetching &&
 		!previewQuery.isPlaceholderData &&
 		!previewQuery.error &&
@@ -210,6 +235,9 @@ export default function CartCheckout() {
 		void cart.refresh();
 		setNonce((value) => value + 1);
 	}, [cart.refresh]);
+
+	recalculateRef.current = recalculate;
+	dropShippingChoicesRef.current = dropShippingChoices;
 
 	React.useEffect(() => {
 		const failure = previewQuery.error;
@@ -240,11 +268,10 @@ export default function CartCheckout() {
 		);
 	}, [preview, draft, lines, cart.groups]);
 
-	if (
-		!loaded ||
-		resumeOrderNo ||
-		(cart.loading && cart.items.length === 0 && !preview)
-	) {
+	if (placementBlocks(placement)) {
+		return <PlacementScreen placement={placement} />;
+	}
+	if (!loaded || (cart.loading && cart.items.length === 0 && !preview)) {
 		return <CheckoutNotice message={t("loading")} link={false} busy />;
 	}
 	if (cart.error && cart.items.length === 0 && !preview) {
@@ -261,22 +288,19 @@ export default function CartCheckout() {
 			</CheckoutNotice>
 		);
 	}
-	if (!draft) return <CheckoutNotice message={t("expired")} />;
+	if (!draft) {
+		return <CheckoutNotice message={notice?.message ?? t("expired")} />;
+	}
 	if (!recipient) {
 		return <CheckoutNotice message={t("incompleteDeliveryDetails")} />;
 	}
-	const attempted = readAttempt(`cart:${draft.createdAt}`) !== null;
 	const linesGone =
 		cart.selectionPreviewReady && !draftLines(draft, cart.items);
-	if (linesGone && !locked && !(attempted && preview)) {
-		return attempted ? (
-			<CheckoutNotice message={t("maybePlaced")}>
-				<Button href="/account/orders" variant="bordered" size="sm">
-					{t("viewOrders")}
-				</Button>
-			</CheckoutNotice>
-		) : (
-			<CheckoutNotice message={t("cartSyncing")} />
+	if (linesGone && !held) {
+		return (
+			<CheckoutNotice
+				message={notice?.backToCart ? notice.message : t("cartSyncing")}
+			/>
 		);
 	}
 
@@ -284,120 +308,21 @@ export default function CartCheckout() {
 	const free = payable !== undefined && minorNumber(payable) === 0;
 	const canSubmit =
 		previewReady &&
-		!submitting &&
-		!locked &&
+		!held &&
 		(free || (preview.paymentPublishableKey !== "" && handle !== null));
 	const amount = (value: Parameters<typeof formatOrderMoney>[0]) =>
 		previewReady ? formatOrderMoney(value) : t("calculating");
 
-	const fail = (error: unknown) => {
-		const failure = checkoutFailure(error);
-		const message = errorText(error, defaultsRef.current);
-		if (failure.rejected) clearAttempt();
-		if (failure.reason === ErrorReason.CHECKOUT_PRICE_CHANGED) {
-			dropShippingChoices();
-			recalculate();
-		} else if (
-			failure.reason === ErrorReason.INSUFFICIENT_STOCK ||
-			failure.reason === ErrorReason.OUT_OF_STOCK
-		) {
-			recalculate();
-		}
-		setNotice({
-			message,
-			voucher: failure.removeVoucher,
-			storeId: failure.storeId,
-		});
-	};
-
-	const finish = (orderNo: string, outcome: PayOutcome) => {
-		if (outcome.kind === "succeeded") {
-			router.push(`/checkout/success?order=${encodeURIComponent(orderNo)}`);
-		} else if (outcome.kind === "payment-page") {
-			router.push(`/orders/${encodeURIComponent(orderNo)}`);
-		} else {
-			setLocked({ orderNo, message: outcome.message, unfinished: true });
-		}
-	};
-
-	const place = async (
-		activeDraft: CheckoutDraft & { recipient: CheckoutRecipient },
-		activePreview: PreviewCheckoutResponse,
-		purchased: CartLine[],
-	) => {
-		if (!free && handle) {
-			const submitted = await handle.elements.submit();
-			if (submitted.error) {
-				setNotice({ message: submitted.error.message ?? "" });
-				return;
-			}
-		}
-		const content = confirmContent(activeDraft, activePreview);
-		let created: Awaited<
-			ReturnType<ReturnType<typeof orderingAppClient>["confirmCheckout"]>
-		>;
-		try {
-			created = await orderingAppClient().confirmCheckout({
-				...content,
-				idempotencyKey: idempotencyKeyFor(
-					`cart:${activeDraft.createdAt}`,
-					fingerprintable(content),
-				),
-			});
-		} catch (error) {
-			fail(error);
-			return;
-		}
-		const orderNos = created.orders.map((order) => order.orderNo);
-		const unpaid = created.orders
-			.filter((order) => minorNumber(order.payableAmount) > 0)
-			.map((order) => order.orderNo);
-		const first = unpaid[0] ?? orderNos[0];
-		setLocked({ orderNo: first, unfinished: false });
-		setPendingPurchase(orderNos, cartLinesCurrency(purchased));
-		trackAddPaymentInfo(
-			purchased,
-			{
-				value: minorNumber(created.payableTotal),
-				paymentType: "stripe",
-				coupon: activeDraft.voucher?.title,
-			},
-			cart.groups,
-		);
-		writePlacedCheckout({ scope: "cart", orderNo: first });
-		clearCheckoutDraft();
-		clearAttempt();
-		void cart.refresh();
-		void refreshOrders();
-		if (unpaid.length === 0 || !handle) {
-			router.push(
-				unpaid.length === 0
-					? `/checkout/success?order=${encodeURIComponent(first)}`
-					: `/orders/${encodeURIComponent(first)}`,
-			);
-			return;
-		}
-		try {
-			finish(first, await payOrders(handle, unpaid));
-		} catch (error) {
-			setLocked({
-				orderNo: first,
-				message: errorText(error, defaultsRef.current),
-				unfinished: true,
-			});
-		}
-	};
-
 	const submit = () => {
-		if (submittingRef.current || !canSubmit || !preview) return;
-		submittingRef.current = true;
-		setSubmitting(true);
+		if (!canSubmit || !preview) return;
 		setNotice(null);
 		priceRetriedRef.current = false;
-		void place({ ...draft, recipient }, preview, lines ?? []).finally(() => {
-			submittingRef.current = false;
-			setSubmitting(false);
-		});
+		purchasedRef.current = lines ?? [];
+		placement.submit(
+			`cart:${draft.createdAt}`,
+			free ? null : handle,
+			confirmContent({ ...draft, recipient }, preview),
+		);
 	};
 
 	const previewError =
@@ -437,7 +362,7 @@ export default function CartCheckout() {
 									error={
 										blocked?.storeId === storeId ? blocked.message : undefined
 									}
-									locked={submitting || locked !== null}
+									locked={held}
 									onNote={(note) =>
 										saveDraft({
 											...draft,
@@ -552,6 +477,18 @@ export default function CartCheckout() {
 						</Button>
 					</ErrorNotice>
 				) : null}
+				{cart.error && !held ? (
+					<ErrorNotice message={cart.error}>
+						<Button
+							type="button"
+							variant="bordered"
+							size="sm"
+							onClick={recalculate}
+						>
+							{commonText("retry")}
+						</Button>
+					</ErrorNotice>
+				) : null}
 				{notice && !(notice.storeId && blocked) ? (
 					<ErrorNotice message={notice.message}>
 						{notice.voucher && draft.voucher ? (
@@ -567,12 +504,17 @@ export default function CartCheckout() {
 								{t("removeVoucher")}
 							</Button>
 						) : null}
+						{notice.backToCart ? (
+							<Button href="/cart" variant="bordered" size="sm">
+								{t("backToCart")}
+							</Button>
+						) : null}
 					</ErrorNotice>
 				) : null}
-				{locked?.unfinished ? (
+				{placed?.unfinished ? (
 					<UnfinishedPayment
-						orderNo={locked.orderNo}
-						message={locked.message}
+						orderNo={placed.orderNo}
+						message={placed.message}
 					/>
 				) : (
 					<Button

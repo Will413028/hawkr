@@ -4,6 +4,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@hawkr/api/connect/errors";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import {
+	AcceptSellerQuoteRequestSchema,
 	type PreviewQuoteCheckoutResponse,
 	QuoteAcceptability,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
@@ -22,23 +23,12 @@ import { assistantQuotesPath } from "@/features/procurement-assistant/routes";
 import { unitLabel } from "@/features/procurement-assistant/unit-label";
 import { addressText } from "@/lib/addresses/repo";
 import { setPendingPurchase } from "@/lib/analytics/purchase-store";
-import {
-	clearAttempt,
-	idempotencyKeyFor,
-	readAttempt,
-} from "@/lib/checkout/attempt";
 import { checkoutFailure } from "@/lib/checkout/failure";
-import {
-	type PayOutcome,
-	payOrders,
-	type StripeHandle,
-} from "@/lib/checkout/pay";
-import { readPlacedCheckout, writePlacedCheckout } from "@/lib/checkout/placed";
+import type { StripeHandle } from "@/lib/checkout/pay";
 import { destinationOf } from "@/lib/checkout/request";
 import { buyerProcurementClient } from "@/lib/connect/procurement";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { useAddresses } from "@/lib/hooks/useAddresses";
-import { useRefreshBuyerOrders } from "@/lib/hooks/useBuyerOrders";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import {
 	optionalText,
@@ -47,7 +37,6 @@ import {
 } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
 import { minorNumber, minorUnitsOrZero } from "@/lib/money/minor-units";
-import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	Agreement,
@@ -61,6 +50,10 @@ import {
 	UnfinishedPayment,
 } from "../components/CheckoutSections";
 import PaymentSection from "../components/PaymentSection";
+import PlacementScreen, {
+	placementBlocks,
+} from "../components/PlacementScreen";
+import { useOrderPlacement } from "../useOrderPlacement";
 
 interface Props {
 	requestId: string;
@@ -86,10 +79,9 @@ export default function QuoteCheckout({
 	conversationId,
 }: Props) {
 	const t = useTranslations("checkout");
+	const commonText = useTranslations("common");
 	const ut = useUiText();
-	const router = useObservedRouter("checkout");
 	const identity = useQueryIdentity();
-	const refreshOrders = useRefreshBuyerOrders();
 	const addresses = useAddresses();
 	const defaults = useDefaultErrorText();
 	const defaultsRef = React.useRef(defaults);
@@ -99,26 +91,40 @@ export default function QuoteCheckout({
 	const [selectedId, setSelectedId] = React.useState<string | null>(null);
 	const [pickerOpen, setPickerOpen] = React.useState(false);
 	const [failure, setFailure] = React.useState<Failure | null>(null);
-	const [submitting, setSubmitting] = React.useState(false);
-	const [locked, setLocked] = React.useState<{
-		orderNo: string;
-		message?: string;
-		unfinished: boolean;
-	} | null>(null);
 	const [handle, setHandle] = React.useState<StripeHandle | null>(null);
-	const submittingRef = React.useRef(false);
-	const [resumeOrderNo, setResumeOrderNo] = React.useState<string | null>();
+	const currencyRef = React.useRef<string | undefined>(undefined);
 
-	React.useEffect(() => {
-		const placed = readPlacedCheckout();
-		setResumeOrderNo(placed?.scope === scope ? placed.orderNo : null);
-	}, [scope]);
-
-	React.useEffect(() => {
-		if (resumeOrderNo) {
-			router.replace(`/orders/${encodeURIComponent(resumeOrderNo)}`);
-		}
-	}, [resumeOrderNo, router]);
+	const placement = useOrderPlacement({
+		marker: scope,
+		ownsAttempt: (stored) => stored === scope,
+		schema: AcceptSellerQuoteRequestSchema,
+		send: async (request, key) => {
+			const accepted = await buyerProcurementClient().acceptSellerQuote({
+				...request,
+				clientRequestId: key,
+			});
+			return {
+				orderNos: [accepted.orderNo],
+				payOrderNos: accepted.paymentDeadline ? [accepted.orderNo] : [],
+			};
+		},
+		onRestore: () => setFailure(null),
+		onInvalid: (message) => setFailure({ message, stopped: false }),
+		onRejected: (error) => {
+			const result = checkoutFailure(error);
+			setFailure({
+				message: errorText(error, defaultsRef.current),
+				stopped: !(result.reason && CORRECTABLE.includes(result.reason)),
+				payOrderNo:
+					result.reason === ErrorReason.RFQ_CHECKOUT_ALREADY_ACTIVE
+						? result.metadata.orderNo
+						: undefined,
+			});
+		},
+		onCreated: (created) =>
+			setPendingPurchase(created.orderNos, currencyRef.current),
+	});
+	const { submitting, placed } = placement;
 
 	const query = useQuery({
 		queryKey: queryKeys.checkout.quotePreview(identity, {
@@ -135,7 +141,7 @@ export default function QuoteCheckout({
 				},
 				{ signal },
 			),
-		enabled: !locked && resumeOrderNo === null,
+		enabled: placement.cleared && !placed,
 		retry: false,
 		refetchOnWindowFocus: false,
 		refetchOnReconnect: false,
@@ -150,9 +156,20 @@ export default function QuoteCheckout({
 		</Button>
 	);
 
+	if (placementBlocks(placement)) {
+		return <PlacementScreen placement={placement} />;
+	}
 	if (query.error && !quote) {
 		return (
 			<CheckoutNotice message={errorText(query.error, defaults)} link={false}>
+				<Button
+					type="button"
+					variant="bordered"
+					size="sm"
+					onClick={() => void query.refetch()}
+				>
+					{commonText("retry")}
+				</Button>
 				{backToQuotes}
 			</CheckoutNotice>
 		);
@@ -182,7 +199,7 @@ export default function QuoteCheckout({
 	const canSubmit =
 		!stopped &&
 		!submitting &&
-		!locked &&
+		!placed &&
 		address !== undefined &&
 		(free || (quote.paymentPublishableKey !== "" && handle !== null));
 	const unit = unitLabel(ut, quote.unit);
@@ -193,29 +210,18 @@ export default function QuoteCheckout({
 				(BigInt(quote.quantity) * BigInt(2))
 			: BigInt(0);
 
-	const finish = (orderNo: string, outcome: PayOutcome) => {
-		if (outcome.kind === "succeeded") {
-			router.push(`/checkout/success?order=${encodeURIComponent(orderNo)}`);
-		} else if (outcome.kind === "payment-page") {
-			router.push(`/orders/${encodeURIComponent(orderNo)}`);
-		} else {
-			setLocked({ orderNo, message: outcome.message, unfinished: true });
-		}
-	};
+	const returnPath = `/checkout?${new URLSearchParams({
+		request_id: requestId,
+		seller_response_id: sellerResponseId,
+		version,
+		...(conversationId ? { conversation_id: conversationId } : {}),
+	})}`;
 
-	const accept = async () => {
-		if (!address) return;
-		if (!free && handle) {
-			const submitted = await handle.elements.submit();
-			if (submitted.error) {
-				setFailure({
-					message: submitted.error.message ?? "",
-					stopped: false,
-				});
-				return;
-			}
-		}
-		const content = {
+	const submit = () => {
+		if (!canSubmit || !address) return;
+		setFailure(null);
+		currencyRef.current = quote.totalAmount?.currencyCode;
+		placement.submit(scope, free ? null : handle, {
 			requestId,
 			sellerResponseId,
 			expectedSellerResponseVersion: quote.sellerResponseVersion,
@@ -223,64 +229,6 @@ export default function QuoteCheckout({
 			receiverName: address.receiverName,
 			receiverPhone: address.receiverPhone,
 			destination: destinationOf(address),
-		};
-		let accepted: Awaited<
-			ReturnType<ReturnType<typeof buyerProcurementClient>["acceptSellerQuote"]>
-		>;
-		try {
-			accepted = await buyerProcurementClient().acceptSellerQuote({
-				...content,
-				clientRequestId: idempotencyKeyFor(scope, content),
-			});
-		} catch (error) {
-			const result = checkoutFailure(error);
-			if (result.rejected) clearAttempt();
-			setFailure({
-				message: errorText(error, defaultsRef.current),
-				stopped:
-					result.rejected &&
-					!(result.reason && CORRECTABLE.includes(result.reason)),
-				payOrderNo:
-					result.reason === ErrorReason.RFQ_CHECKOUT_ALREADY_ACTIVE
-						? result.metadata.orderNo
-						: undefined,
-			});
-			return;
-		}
-		const orderNo = accepted.orderNo;
-		const unpaid = accepted.paymentDeadline !== undefined;
-		setLocked({ orderNo, unfinished: false });
-		setPendingPurchase([orderNo], quote.totalAmount?.currencyCode);
-		writePlacedCheckout({ scope, orderNo });
-		clearAttempt();
-		void refreshOrders();
-		if (!unpaid || !handle) {
-			router.push(
-				unpaid
-					? `/orders/${encodeURIComponent(orderNo)}`
-					: `/checkout/success?order=${encodeURIComponent(orderNo)}`,
-			);
-			return;
-		}
-		try {
-			finish(orderNo, await payOrders(handle, [orderNo]));
-		} catch (error) {
-			setLocked({
-				orderNo,
-				message: errorText(error, defaultsRef.current),
-				unfinished: true,
-			});
-		}
-	};
-
-	const submit = () => {
-		if (submittingRef.current || !canSubmit) return;
-		submittingRef.current = true;
-		setSubmitting(true);
-		setFailure(null);
-		void accept().finally(() => {
-			submittingRef.current = false;
-			setSubmitting(false);
 		});
 	};
 
@@ -341,22 +289,29 @@ export default function QuoteCheckout({
 										type="button"
 										variant="bordered"
 										size="sm"
-										disabled={submitting || locked !== null}
+										disabled={submitting || placed !== null}
 										onClick={() => setPickerOpen(true)}
 									>
 										{t("changeAddress")}
 									</Button>
 								</div>
+							) : addresses.error ? (
+								<ErrorNotice message={addresses.error}>
+									<Button
+										type="button"
+										variant="bordered"
+										size="sm"
+										onClick={() => void addresses.refresh()}
+									>
+										{commonText("retry")}
+									</Button>
+								</ErrorNotice>
 							) : (
 								<Button
 									href={`/account/addresses/new?${new URLSearchParams({
 										county: area?.administrativeArea ?? "",
 										town: area?.locality ?? "",
-										redirect: `/checkout?${new URLSearchParams({
-											request_id: requestId,
-											seller_response_id: sellerResponseId,
-											version,
-										})}`,
+										redirect: returnPath,
 									})}`}
 									variant="bordered"
 								>
@@ -408,11 +363,6 @@ export default function QuoteCheckout({
 								) ?? ut(commonUnknown())
 							}
 						>
-							{readAttempt(scope) ? (
-								<Button href="/account/orders" variant="bordered" size="sm">
-									{t("viewOrders")}
-								</Button>
-							) : null}
 							{backToQuotes}
 						</ErrorNotice>
 					) : null}
@@ -429,10 +379,10 @@ export default function QuoteCheckout({
 							{failure.stopped ? backToQuotes : null}
 						</ErrorNotice>
 					) : null}
-					{locked?.unfinished ? (
+					{placed?.unfinished ? (
 						<UnfinishedPayment
-							orderNo={locked.orderNo}
-							message={locked.message}
+							orderNo={placed.orderNo}
+							message={placed.message}
 						/>
 					) : (
 						<Button
@@ -456,11 +406,7 @@ export default function QuoteCheckout({
 				addresses={eligible}
 				selectedId={address?.id ?? null}
 				loading={addresses.loading}
-				returnPath={`/checkout?${new URLSearchParams({
-					request_id: requestId,
-					seller_response_id: sellerResponseId,
-					version,
-				})}`}
+				returnPath={returnPath}
 				newAddressArea={area}
 				onSelect={setSelectedId}
 				onClose={() => setPickerOpen(false)}

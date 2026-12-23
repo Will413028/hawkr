@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@hawkr/api/connect/errors";
 import {
 	type BuyerOrder,
 	OrderStatus,
@@ -16,6 +17,7 @@ import { formatOrderMoney } from "@/features/orders/components/orderPresentation
 import { readPendingPurchase } from "@/lib/analytics/purchase-store";
 import { orderingAppClient } from "@/lib/connect/ordering";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { minorUnitsOrZero } from "@/lib/money/minor-units";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import { findPayment } from "@/lib/payments/api";
@@ -31,6 +33,8 @@ export default function CheckoutSuccessClient() {
 
 function Inner() {
 	const t = useTranslations("checkoutSuccess");
+	const commonText = useTranslations("common");
+	const defaults = useDefaultErrorText();
 	const router = useObservedRouter("checkout_success");
 	const identity = useQueryIdentity();
 	const orderNo = useSearchParams()?.get("order") || "";
@@ -68,7 +72,10 @@ function Inner() {
 				(order) =>
 					order.status === OrderStatus.CANCELLED ||
 					(order.status === OrderStatus.PENDING_PAYMENT &&
-						payment.data?.status !== PaymentStatus.SUCCEEDED),
+						!(
+							payment.data?.status === PaymentStatus.SUCCEEDED &&
+							payment.data.orderNos.includes(order.orderNo)
+						)),
 			)
 		: undefined;
 	const redirect = awaiting
@@ -80,8 +87,15 @@ function Inner() {
 		if (redirect) router.replace(redirect);
 	}, [redirect, router]);
 
-	const failed =
-		!orderNo || payment.isError || results.some((result) => result.isError);
+	const readError =
+		payment.error ?? results.find((result) => result.isError)?.error;
+	const failed = !orderNo || Boolean(readError);
+	const retry = () => {
+		if (payment.isError) void payment.refetch();
+		for (const result of results) {
+			if (result.isError) void result.refetch();
+		}
+	};
 	const total = orders.reduce(
 		(sum, order) => sum + minorUnitsOrZero(order.amounts?.payableAmount),
 		BigInt(0),
@@ -133,6 +147,16 @@ function Inner() {
 					<p className="relative z-1 m-0 text-sm font-bold text-foreground">
 						{orderNo}
 					</p>
+				) : null}
+				{readError ? (
+					<div className="relative z-1 flex flex-col items-center gap-2">
+						<p role="alert" className="m-0 text-sm text-danger-600">
+							{errorText(readError, defaults)}
+						</p>
+						<Button type="button" variant="bordered" size="sm" onClick={retry}>
+							{commonText("retry")}
+						</Button>
+					</div>
 				) : null}
 				<div className="relative z-1 flex gap-2 flex-wrap justify-center mt-4 w-full">
 					<Button href="/account/orders">{t("viewMyOrders")}</Button>

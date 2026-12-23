@@ -1076,6 +1076,7 @@
 		"expired": "結帳資料已過期，請從購物車重新確認商品、配送與優惠券。",
 		"cartSyncing": "商品資料同步中，請回購物車重新確認後再結帳。",
 		"maybePlaced": "上次送出的結帳可能已經成立訂單，請先到「我的訂單」確認。",
+		"resend": "重新送出",
 		"viewOrders": "查看我的訂單",
 		"backToCart": "回購物車",
 		"incompleteDeliveryDetails": "配送資料不完整，請回購物車重新選擇收件地址。",

@@ -10,7 +10,13 @@ import {
 	PaymentSchema,
 	PaymentStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,13 +61,15 @@ vi.mock("@/components/ui/Button", () => ({
 	default: ({
 		children,
 		href,
+		onClick,
 	}: {
 		children?: React.ReactNode;
 		href?: string;
+		onClick?: () => void;
 	}) =>
 		href
 			? React.createElement("a", { href }, children)
-			: React.createElement("button", { type: "button" }, children),
+			: React.createElement("button", { type: "button", onClick }, children),
 }));
 
 import PaymentLandingClient from "./PaymentLandingClient";
@@ -161,5 +169,33 @@ describe("payment page", () => {
 			expect(mocks.replace).toHaveBeenCalledWith("/checkout/success?order=O1"),
 		);
 		expect(mocks.createPayment).not.toHaveBeenCalled();
+	});
+
+	it("shows a payment that succeeded before the deadline as paid, not expired", async () => {
+		mocks.getOrder.mockResolvedValue(order(OrderStatus.PENDING_PAYMENT, -1));
+		mocks.getPayment.mockResolvedValue(payment(PaymentStatus.SUCCEEDED));
+		mount();
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith("/checkout/success?order=O1"),
+		);
+		expect(mocks.createPayment).not.toHaveBeenCalled();
+	});
+
+	it("shows an anomalous payment past the deadline as needing review", async () => {
+		mocks.getOrder.mockResolvedValue(order(OrderStatus.PENDING_PAYMENT, -1));
+		mocks.getPayment.mockResolvedValue(payment(PaymentStatus.ANOMALY));
+		mount();
+		await screen.findByText("status:anomaly");
+		expect(mocks.createPayment).not.toHaveBeenCalled();
+	});
+
+	it("reloads the payment form after its script failed to load", async () => {
+		const { loadStripe } = await import("@stripe/stripe-js");
+		vi.mocked(loadStripe).mockRejectedValueOnce(new Error("blocked"));
+		mount();
+		await screen.findByText("目前無法載入付款方式，請稍後再試。");
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		await waitFor(() => expect(loadStripe).toHaveBeenCalledTimes(2));
+		await screen.findByRole("button", { name: "確認付款" });
 	});
 });

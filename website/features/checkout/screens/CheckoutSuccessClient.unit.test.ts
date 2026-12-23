@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	BuyerOrderSchema,
 	OrderStatus,
@@ -10,7 +11,13 @@ import {
 	PaymentStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,10 +57,15 @@ vi.mock("@/components/ui/Button", () => ({
 	default: ({
 		children,
 		href,
+		onClick,
 	}: {
 		children?: React.ReactNode;
 		href?: string;
-	}) => React.createElement("a", { href }, children),
+		onClick?: () => void;
+	}) =>
+		href
+			? React.createElement("a", { href }, children)
+			: React.createElement("button", { type: "button", onClick }, children),
 }));
 
 import CheckoutSuccessClient from "./CheckoutSuccessClient";
@@ -81,7 +93,11 @@ function mount() {
 			messages: messagesFor("zh-TW"),
 			children: React.createElement(
 				QueryClientProvider,
-				{ client: new QueryClient() },
+				{
+					client: new QueryClient({
+						defaultOptions: { queries: { retry: false } },
+					}),
+				},
 				React.createElement(CheckoutSuccessClient),
 			),
 		}),
@@ -127,5 +143,33 @@ describe("checkout result page", () => {
 			expect(mocks.replace).toHaveBeenCalledWith("/orders/O1"),
 		);
 		expect(mocks.trackPurchase).not.toHaveBeenCalled();
+	});
+
+	it("does not count a waiting order that the successful payment does not cover", async () => {
+		installOrders({
+			O1: OrderStatus.PENDING_PAYMENT,
+			O2: OrderStatus.PENDING_PAYMENT,
+			O3: OrderStatus.PENDING_PAYMENT,
+		});
+		installPayment(PaymentStatus.SUCCEEDED);
+		setPendingPurchase(["O1", "O2", "O3"], "TWD");
+		mount();
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith("/orders/O3"),
+		);
+		await new Promise((done) => setTimeout(done, 50));
+		expect(mocks.trackPurchase).not.toHaveBeenCalled();
+	});
+
+	it("shows a failed read with a retry", async () => {
+		installOrders({ O1: OrderStatus.PAID, O2: OrderStatus.PAID });
+		installPayment(PaymentStatus.SUCCEEDED);
+		mocks.getPayment.mockRejectedValueOnce(
+			new ConnectError("付款讀取失敗", Code.Unavailable),
+		);
+		mount();
+		await screen.findByText("服務暫時不可用", undefined, { timeout: 5000 });
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		await screen.findByText("O2", undefined, { timeout: 5000 });
 	});
 });

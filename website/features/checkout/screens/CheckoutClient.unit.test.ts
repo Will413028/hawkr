@@ -12,7 +12,9 @@ import {
 	CartStoreGroupSchema,
 } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
 import {
+	BuyerOrderSchema,
 	ConfirmCheckoutResponseSchema,
+	OrderStatus,
 	PreviewCheckoutResponseSchema,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
@@ -36,10 +38,12 @@ import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	CHECKOUT_DRAFT_STORAGE_KEY,
 	type CheckoutDraft,
 	readCheckoutDraft,
 	writeCheckoutDraft,
 } from "@/lib/checkout/draft";
+import { startCheckoutDraft } from "@/lib/checkout/placed";
 import { messagesFor } from "@/lib/intl/config";
 import { twd } from "@/tests/helpers/money";
 
@@ -57,6 +61,10 @@ const mocks = vi.hoisted(() => ({
 	accept: vi.fn(),
 	submit: vi.fn(),
 	confirmPayment: vi.fn(),
+	getOrder: vi.fn(),
+	addressError: null as string | null,
+	refreshAddresses: vi.fn(),
+	picker: vi.fn(),
 }));
 
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -67,6 +75,7 @@ vi.mock("@/lib/connect/ordering", () => ({
 	orderingAppClient: () => ({
 		previewCheckout: mocks.preview,
 		confirmCheckout: mocks.confirm,
+		getOrder: mocks.getOrder,
 	}),
 }));
 vi.mock("@/lib/connect/payment", () => ({
@@ -86,7 +95,12 @@ vi.mock("@/lib/hooks/useCart", () => ({
 	useCart: () => mocks.cart,
 }));
 vi.mock("@/lib/hooks/useAddresses", () => ({
-	useAddresses: () => ({ addresses: mocks.addresses, loading: false }),
+	useAddresses: () => ({
+		addresses: mocks.addresses,
+		loading: false,
+		error: mocks.addressError,
+		refresh: mocks.refreshAddresses,
+	}),
 }));
 vi.mock("@/lib/hooks/useBuyerOrders", () => ({
 	useRefreshBuyerOrders: () => vi.fn(),
@@ -126,7 +140,10 @@ vi.mock("@/components/shared/BackLink", () => ({ BackLink: () => null }));
 vi.mock("@/components/shared/AppImage", () => ({ default: () => null }));
 vi.mock("@/components/shared/Avatar", () => ({ default: () => null }));
 vi.mock("@/components/shared/AddressPickerSheet", () => ({
-	AddressPickerSheet: () => null,
+	AddressPickerSheet: (props: unknown) => {
+		mocks.picker(props);
+		return null;
+	},
 }));
 vi.mock("@/components/ui/Button", () => ({
 	default: ({
@@ -261,6 +278,32 @@ function reasoned(
 	]);
 }
 
+function installOrder(status: OrderStatus) {
+	mocks.getOrder.mockImplementation(async ({ orderNo }) => ({
+		order: create(BuyerOrderSchema, { orderNo, status }),
+	}));
+}
+
+function unanswered() {
+	return new ConnectError("連線中斷", Code.Unavailable);
+}
+
+function changeDraftElsewhere(next: CheckoutDraft | null) {
+	if (next) writeCheckoutDraft(next);
+	window.dispatchEvent(
+		new StorageEvent("storage", {
+			key: CHECKOUT_DRAFT_STORAGE_KEY,
+			newValue: next ? JSON.stringify(next) : null,
+		}),
+	);
+}
+
+function restoreFromBrowserCache() {
+	const event = new Event("pageshow");
+	Object.defineProperty(event, "persisted", { value: true });
+	window.dispatchEvent(event);
+}
+
 function mount() {
 	const client = new QueryClient();
 	render(
@@ -291,6 +334,8 @@ beforeEach(() => {
 	localStorage.clear();
 	installCart();
 	writeCheckoutDraft(DRAFT);
+	mocks.addressError = null;
+	installOrder(OrderStatus.PENDING_PAYMENT);
 	mocks.preview.mockResolvedValue(previewResponse());
 	mocks.confirm.mockResolvedValue(confirmResponse());
 	mocks.submit.mockResolvedValue({});
@@ -350,7 +395,7 @@ describe("cart checkout", () => {
 		expect(request.receiverName).toBe("王小明");
 		expect(request.receiverPhone).toBe("0912345678");
 		expect(request.voucherId).toBe("v-9");
-		expect(request.storeSelections).toEqual([
+		expect(request.storeSelections).toMatchObject([
 			{
 				storeId: "1",
 				shippingOptionHandle: "handle-1",
@@ -415,23 +460,6 @@ describe("cart checkout", () => {
 		);
 	});
 
-	it("reuses the key while the content is the same and replaces it when it changes", async () => {
-		mocks.confirm.mockRejectedValue(new ConnectError("x", Code.Unavailable));
-		mount();
-		await pressWhenReady(SUBMIT);
-		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
-		await pressWhenReady(SUBMIT);
-		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
-		fireEvent.change(screen.getAllByLabelText("給賣家的備註")[0], {
-			target: { value: "改了" },
-		});
-		await pressWhenReady(SUBMIT);
-		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(3));
-		const keys = mocks.confirm.mock.calls.map((call) => call[0].idempotencyKey);
-		expect(keys[1]).toBe(keys[0]);
-		expect(keys[2]).not.toBe(keys[0]);
-	});
-
 	it("locks the checkout and offers the payment page when the card is declined", async () => {
 		mocks.confirmPayment.mockResolvedValue({ error: { message: "卡片被拒" } });
 		mount();
@@ -465,6 +493,7 @@ describe("cart checkout", () => {
 			"hawkr:checkout:placed",
 			JSON.stringify({ scope: "cart", orderNo: "OLD" }),
 		);
+		startCheckoutDraft(DRAFT);
 		mount();
 		await screen.findByText("將建立 2 張訂單");
 		expect(mocks.replace).not.toHaveBeenCalled();
@@ -527,6 +556,145 @@ describe("cart checkout", () => {
 		await pressWhenReady(SUBMIT);
 		await screen.findByText("卡號不完整");
 		expect(mocks.confirm).not.toHaveBeenCalled();
+	});
+
+	it("locks the content after an unanswered confirmation and resends the very same request", async () => {
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByRole("button", { name: "重新送出" });
+		expect(screen.queryByRole("button", { name: SUBMIT })).toBeNull();
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.getByText("查看我的訂單")).toBeTruthy();
+		cleanup();
+		writeCheckoutDraft({ ...DRAFT, notes: { "1": "改過的備註" } });
+		mount();
+		await pressWhenReady("重新送出");
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+		expect(mocks.confirm.mock.calls[1][0]).toEqual(
+			mocks.confirm.mock.calls[0][0],
+		);
+		await pressWhenReady("重新送出");
+		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/orders/O1"));
+		expect(readCheckoutDraft()).toBeNull();
+	});
+
+	it("stays locked when a resend is turned away before the order is looked up", async () => {
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mocks.confirm.mockRejectedValueOnce(
+			new ConnectError("too many requests", Code.ResourceExhausted),
+		);
+		mount();
+		await pressWhenReady(SUBMIT);
+		await pressWhenReady("重新送出");
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(2));
+		await pressWhenReady("重新送出");
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(3));
+		expect(mocks.confirm.mock.calls[2][0].idempotencyKey).toBe(
+			mocks.confirm.mock.calls[0][0].idempotencyKey,
+		);
+	});
+
+	it("unlocks only after the server refuses the resent request", async () => {
+		mocks.confirm.mockRejectedValueOnce(unanswered());
+		mocks.confirm.mockRejectedValueOnce(
+			reasoned("OUT_OF_STOCK", "商品 101 已售完", Code.FailedPrecondition),
+		);
+		mount();
+		await pressWhenReady(SUBMIT);
+		await pressWhenReady("重新送出");
+		await screen.findByText("商品 101 已售完");
+		expect(screen.queryByRole("button", { name: "重新送出" })).toBeNull();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(3));
+		expect(mocks.confirm.mock.calls[2][0].idempotencyKey).not.toBe(
+			mocks.confirm.mock.calls[0][0].idempotencyKey,
+		);
+	});
+
+	it.each([
+		"COUPON_CAMPAIGN_NOT_ACTIVE",
+		"COUPON_OUTSIDE_WINDOW",
+		"COUPON_NOT_ELIGIBLE",
+		"COUPON_STORE_SUSPENDED",
+		"COUPON_ISSUE_LIMIT_REACHED",
+		"COUPON_QUOTA_EXCEEDED",
+		"COUPON_STORE_NOT_FOUND",
+		"COUPON_STORE_NOT_PUBLIC",
+	])(
+		"offers to remove the coupon when confirming is refused with %s",
+		async (reason) => {
+			mocks.confirm.mockRejectedValue(
+				reasoned(reason, "這張券不能用", Code.FailedPrecondition),
+			);
+			mount();
+			await pressWhenReady(SUBMIT);
+			await screen.findByRole("button", { name: "移除優惠券" });
+		},
+	);
+
+	it("ignores a draft written by another tab while this one is paying", async () => {
+		mocks.confirmPayment.mockReturnValue(new Promise(() => {}));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirmPayment).toHaveBeenCalled());
+		React.act(() => changeDraftElsewhere(null));
+		expect(screen.queryByText(/結帳資料已過期/)).toBeNull();
+		expect(screen.getByText("甲店")).toBeTruthy();
+	});
+
+	it("keeps the stock sentence and a way back to the cart", async () => {
+		mocks.confirm.mockImplementation(async () => {
+			installCart([cartLine("201", 100)]);
+			throw reasoned(
+				"INSUFFICIENT_STOCK",
+				"商品 101 只剩 1 件",
+				Code.FailedPrecondition,
+			);
+		});
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByText("商品 101 只剩 1 件");
+		expect(screen.queryByText(/商品資料同步中/)).toBeNull();
+		expect(
+			screen.getByText("回購物車").closest("a")?.getAttribute("href"),
+		).toBe("/cart");
+	});
+
+	it("shows a failed cart read with a retry instead of a submittable total", async () => {
+		mount();
+		await screen.findByText("將建立 2 張訂單");
+		cleanup();
+		Object.assign(mocks.cart as object, { error: "購物車讀取失敗" });
+		mount();
+		await screen.findByText("購物車讀取失敗");
+		expect(screen.getByRole("button", { name: SUBMIT })).toHaveProperty(
+			"disabled",
+			true,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		expect((mocks.cart as { refresh: unknown }).refresh).toHaveBeenCalled();
+	});
+
+	it("asks the server before leaving for a remembered order and keeps it when the read fails", async () => {
+		mocks.confirmPayment.mockReturnValue(new Promise(() => {}));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.confirmPayment).toHaveBeenCalled());
+		cleanup();
+		mocks.replace.mockClear();
+		mocks.getOrder.mockRejectedValueOnce(
+			new ConnectError("讀不到訂單", Code.Unavailable),
+		);
+		mount();
+		await screen.findByRole("button", { name: "重試" });
+		expect(mocks.replace).not.toHaveBeenCalled();
+		installOrder(OrderStatus.PAID);
+		await pressWhenReady("重試");
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith("/checkout/success?order=O1"),
+		);
 	});
 });
 
@@ -655,7 +823,7 @@ describe("quote checkout", () => {
 		mount();
 		await pressWhenReady(SUBMIT);
 		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(1));
-		await pressWhenReady(SUBMIT);
+		await pressWhenReady("重新送出");
 		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(2));
 		expect(mocks.accept.mock.calls[1][0].clientRequestId).toBe(
 			mocks.accept.mock.calls[0][0].clientRequestId,
@@ -673,5 +841,79 @@ describe("quote checkout", () => {
 			"disabled",
 			true,
 		);
+	});
+
+	it("keeps the cart locked after a quote is accepted in the same tab", async () => {
+		const quoteSearch = mocks.search;
+		mocks.search = new URLSearchParams();
+		mocks.confirm.mockRejectedValue(unanswered());
+		mount();
+		await pressWhenReady(SUBMIT);
+		await screen.findByRole("button", { name: "重新送出" });
+		cleanup();
+		mocks.search = quoteSearch;
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(1));
+		cleanup();
+		mocks.search = new URLSearchParams();
+		mount();
+		await screen.findByRole("button", { name: "重新送出" });
+	});
+
+	it("accepts the quote again after its first order was cancelled", async () => {
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(1));
+		cleanup();
+		installOrder(OrderStatus.CANCELLED);
+		mocks.replace.mockClear();
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(2));
+		expect(mocks.replace).not.toHaveBeenCalled();
+	});
+
+	it("returns to the accepted order when the bank page is backed out of", async () => {
+		mocks.createPayment.mockReturnValue(new Promise(() => {}));
+		mount();
+		await pressWhenReady(SUBMIT);
+		await waitFor(() => expect(mocks.createPayment).toHaveBeenCalled());
+		React.act(() => restoreFromBrowserCache());
+		await waitFor(() =>
+			expect(mocks.replace).toHaveBeenCalledWith("/orders/Q1"),
+		);
+		expect(screen.queryByText("建立訂單中…")).toBeNull();
+	});
+
+	it("keeps the conversation in both ways to add an address", async () => {
+		mocks.addresses = [];
+		mount();
+		const link = await screen.findByText("新增桃園市中壢區的地址");
+		const back = new URL(
+			link.closest("a")?.getAttribute("href") ?? "",
+			"http://x",
+		).searchParams.get("redirect");
+		expect(back).toContain("conversation_id=c-1");
+		expect(mocks.picker.mock.calls.at(-1)?.[0].returnPath).toBe(back);
+	});
+
+	it("offers a retry instead of a new address when the address list cannot be read", async () => {
+		mocks.addresses = [];
+		mocks.addressError = "地址讀取失敗";
+		mount();
+		await screen.findByText("地址讀取失敗");
+		expect(screen.queryByText("新增桃園市中壢區的地址")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "重試" }));
+		expect(mocks.refreshAddresses).toHaveBeenCalled();
+	});
+
+	it("offers a retry when the quote cannot be read", async () => {
+		mocks.previewQuote.mockRejectedValueOnce(
+			new ConnectError("報價讀取失敗", Code.Unavailable),
+		);
+		mount();
+		await pressWhenReady("重試");
+		await screen.findByRole("button", { name: SUBMIT });
 	});
 });

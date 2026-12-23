@@ -3,13 +3,13 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@hawkr/api/connect/errors";
 import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { PaymentStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
 	Elements,
 	PaymentElement,
 	useElements,
 	useStripe,
 } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
@@ -20,7 +20,12 @@ import { orderingAppClient } from "@/lib/connect/ordering";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { activeLocale } from "@/lib/intl/active-locale";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
-import { getPayment, openPayment } from "@/lib/payments/api";
+import {
+	findPayment,
+	followPayment,
+	getPayment,
+	openPayment,
+} from "@/lib/payments/api";
 import { PAYMENT_ELEMENT_APPEARANCE } from "@/lib/payments/appearance";
 import {
 	type ConfirmOutcome,
@@ -28,10 +33,17 @@ import {
 	paymentReturnUrl,
 } from "@/lib/payments/confirm";
 import type { PollResult } from "@/lib/payments/poll";
+import { useStripeLoader } from "@/lib/payments/use-stripe";
 
 interface PaymentLandingClientProps {
 	orderNo: string;
 }
+
+const UNDER_WAY: readonly PaymentStatus[] = [
+	PaymentStatus.PROCESSING,
+	PaymentStatus.SUCCEEDED,
+	PaymentStatus.ANOMALY,
+];
 
 type Step =
 	| { kind: "loading" }
@@ -54,6 +66,8 @@ export default function PaymentLandingClient({
 	const router = useObservedRouter("payment_landing");
 	const { status } = useAuth();
 	const t = useTranslations("payment");
+	const checkoutText = useTranslations("checkout");
+	const commonText = useTranslations("common");
 	const defaultErrors = useDefaultErrorText();
 	const defaultErrorsRef = React.useRef(defaultErrors);
 	defaultErrorsRef.current = defaultErrors;
@@ -113,7 +127,27 @@ export default function PaymentLandingClient({
 			}
 			const due = order?.timeline?.paymentDueAt;
 			if (due && timestampDate(due).getTime() <= Date.now()) {
-				setStep({ kind: "expired" });
+				const existing = await findPayment(orderNo);
+				if (abort.signal.aborted) return;
+				if (!existing || !UNDER_WAY.includes(existing.status)) {
+					setStep({ kind: "expired" });
+					return;
+				}
+				const followed = await followPayment(
+					existing,
+					[...existing.orderNos],
+					abort.signal,
+				);
+				if (abort.signal.aborted) return;
+				const { result } = followed;
+				if (
+					result.kind === "settled" &&
+					(result.view.kind === "pay" || result.view.kind === "retry")
+				) {
+					setStep({ kind: "expired" });
+					return;
+				}
+				apply(result);
 				return;
 			}
 			const opened = await openPayment(orderNo, abort.signal);
@@ -144,10 +178,11 @@ export default function PaymentLandingClient({
 	}, [step.kind, orderNo, router]);
 
 	const publishableKey = step.kind === "pay" ? step.publishableKey : null;
-	const stripePromise = React.useMemo(
-		() => (publishableKey ? loadStripe(publishableKey) : null),
-		[publishableKey],
-	);
+	const {
+		stripe: stripePromise,
+		failed: stripeFailed,
+		retry: reloadStripe,
+	} = useStripeLoader(publishableKey);
 
 	if (step.kind === "loading") {
 		return (
@@ -218,26 +253,37 @@ export default function PaymentLandingClient({
 					{t("total")} {group.total}
 				</p>
 			) : null}
-			<Elements
-				stripe={stripePromise}
-				options={{
-					clientSecret: step.clientSecret,
-					appearance: PAYMENT_ELEMENT_APPEARANCE,
-					locale: activeLocale() === "en" ? "en" : "zh-TW",
-				}}
-			>
-				<PayForm
-					orderNo={orderNo}
-					notice={step.notice}
-					onOutcome={(outcome) => apply(outcome, t("notCompleted"))}
-					onError={(e) =>
-						setStep({
-							kind: "error",
-							message: errorText(e, defaultErrorsRef.current),
-						})
-					}
-				/>
-			</Elements>
+			{stripeFailed ? (
+				<>
+					<p role="alert" className="m-0 text-sm text-danger-600">
+						{checkoutText("paymentUnavailable")}
+					</p>
+					<Button type="button" onClick={reloadStripe}>
+						{commonText("retry")}
+					</Button>
+				</>
+			) : (
+				<Elements
+					stripe={stripePromise}
+					options={{
+						clientSecret: step.clientSecret,
+						appearance: PAYMENT_ELEMENT_APPEARANCE,
+						locale: activeLocale() === "en" ? "en" : "zh-TW",
+					}}
+				>
+					<PayForm
+						orderNo={orderNo}
+						notice={step.notice}
+						onOutcome={(outcome) => apply(outcome, t("notCompleted"))}
+						onError={(e) =>
+							setStep({
+								kind: "error",
+								message: errorText(e, defaultErrorsRef.current),
+							})
+						}
+					/>
+				</Elements>
+			)}
 		</section>
 	);
 }

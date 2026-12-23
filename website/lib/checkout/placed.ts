@@ -1,6 +1,7 @@
 "use client";
 
 import { LOCAL_PRIVATE_KEYS } from "@/lib/auth/local-private-keys";
+import { type CheckoutDraft, writeCheckoutDraft } from "./draft";
 
 const PLACED_KEY = LOCAL_PRIVATE_KEYS.checkoutPlaced.key;
 
@@ -31,4 +32,9 @@ export function clearPlacedCheckout() {
 	try {
 		window.sessionStorage.removeItem(PLACED_KEY);
 	} catch {}
+}
+
+export function startCheckoutDraft(draft: CheckoutDraft) {
+	writeCheckoutDraft(draft);
+	clearPlacedCheckout();
 }

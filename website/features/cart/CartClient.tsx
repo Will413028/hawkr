@@ -34,7 +34,7 @@ import {
 	type SavedCartItem,
 	saveItem,
 } from "@/lib/cart/saved";
-import { writeCheckoutDraft } from "@/lib/checkout/draft";
+import { startCheckoutDraft } from "@/lib/checkout/placed";
 import { getCartCouponAvailability } from "@/lib/coupons/availability";
 import type { CartAvailableCoupon } from "@/lib/coupons/repo";
 import { useAddresses } from "@/lib/hooks/useAddresses";
@@ -486,7 +486,7 @@ export default function CartClient() {
 
 	const writeFrozenCheckoutDraft = () => {
 		if (!selectedAddress || selectedGroups.length === 0) return;
-		writeCheckoutDraft({
+		startCheckoutDraft({
 			version: 3,
 			createdAt: Date.now(),
 			stores: selectedGroups.map(({ group, lines }) => ({

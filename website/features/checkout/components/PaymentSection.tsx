@@ -7,14 +7,15 @@ import {
 	useElements,
 	useStripe,
 } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import Button from "@/components/ui/Button";
 import type { StripeHandle } from "@/lib/checkout/pay";
 import { activeLocale } from "@/lib/intl/active-locale";
 import { minorNumber } from "@/lib/money/minor-units";
 import { PAYMENT_ELEMENT_APPEARANCE } from "@/lib/payments/appearance";
 import { stripeAmount } from "@/lib/payments/stripe-amount";
+import { useStripeLoader } from "@/lib/payments/use-stripe";
 
 export default function PaymentSection({
 	amount,
@@ -26,11 +27,9 @@ export default function PaymentSection({
 	onHandle: (handle: StripeHandle | null) => void;
 }) {
 	const t = useTranslations("checkout");
+	const commonText = useTranslations("common");
 	const free = amount !== undefined && minorNumber(amount) === 0;
-	const stripePromise = React.useMemo(
-		() => (publishableKey ? loadStripe(publishableKey) : null),
-		[publishableKey],
-	);
+	const { stripe, failed, retry } = useStripeLoader(publishableKey || null);
 	if (!amount) {
 		return (
 			<p className="m-0 text-xs text-foreground-soft">{t("calculating")}</p>
@@ -53,16 +52,23 @@ export default function PaymentSection({
 			</div>
 		);
 	}
-	if (!stripePromise) {
+	if (!stripe || failed) {
 		return (
-			<p role="alert" className="m-0 text-sm text-danger-600">
-				{t("paymentUnavailable")}
-			</p>
+			<div className="flex flex-col items-start gap-2">
+				<p role="alert" className="m-0 text-sm text-danger-600">
+					{t("paymentUnavailable")}
+				</p>
+				{failed ? (
+					<Button type="button" variant="bordered" size="sm" onClick={retry}>
+						{commonText("retry")}
+					</Button>
+				) : null}
+			</div>
 		);
 	}
 	return (
 		<Elements
-			stripe={stripePromise}
+			stripe={stripe}
 			options={{
 				mode: "payment",
 				amount: stripeAmount(amount),

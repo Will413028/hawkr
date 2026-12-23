@@ -36,16 +36,23 @@ export interface OpenedPayment {
 	payment: Payment | undefined;
 }
 
-export async function startPayment(
+export async function followPayment(
+	payment: Payment | undefined,
 	orderNos: string[],
 	signal?: AbortSignal,
 ): Promise<OpenedPayment> {
-	const payment = await createPayment(orderNos);
 	const view = paymentView(payment);
 	const result: PollResult = isSettled(view)
 		? { kind: "settled", view }
 		: await pollPayment({ read: () => getPayment(orderNos[0]), signal });
 	return { result, orderNos, payment };
+}
+
+export async function startPayment(
+	orderNos: string[],
+	signal?: AbortSignal,
+): Promise<OpenedPayment> {
+	return followPayment(await createPayment(orderNos), orderNos, signal);
 }
 
 export async function openPayment(
