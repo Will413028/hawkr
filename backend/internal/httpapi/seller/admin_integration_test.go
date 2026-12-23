@@ -16,6 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	admincommonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
+	adminidentitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -985,5 +991,93 @@ func TestAdminCreatesAContentTakedownOverConnect(t *testing.T) {
 	}
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"content_takedown.contents"}) {
 		t.Fatalf("沒有對象 err=%v fields=%v", err, fields)
+	}
+}
+
+func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing.T) {
+	t.Parallel()
+	f := setupAdmin(t)
+	ctx := context.Background()
+	accountID, s := f.newSeller(t, "遮罩店")
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET email = 'owner@login.example.com' WHERE id = $1", accountID); err != nil {
+		t.Fatal(err)
+	}
+	raw := []string{"王小明", "0912345678", "測試路一號", "owner@login"}
+	requireMasked := func(m proto.Message) {
+		t.Helper()
+		body, err := protojson.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, private := range raw {
+			if strings.Contains(string(body), private) {
+				t.Errorf("response carries %s: %s", private, body)
+			}
+		}
+	}
+	list, err := f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{AccountId: sid(accountID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := f.identityAdmin.GetAccount(ctx, connect.NewRequest(&adminidentitypb.GetAccountRequest{AccountId: sid(accountID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireMasked(list.Msg)
+	requireMasked(got.Msg)
+	requireMasked(account.Msg)
+
+	search := func(in *adminidentitypb.ListAccountsRequest) int32 {
+		t.Helper()
+		res, err := f.identityAdmin.ListAccounts(ctx, connect.NewRequest(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireMasked(res.Msg)
+		return res.Msg.GetTotalSize()
+	}
+	if n := search(&adminidentitypb.ListAccountsRequest{Query: "owner@login"}); n != 0 {
+		t.Errorf("partial email in query matched %d", n)
+	}
+	if n := search(&adminidentitypb.ListAccountsRequest{Email: "owner@login.example"}); n != 0 {
+		t.Errorf("partial email matched %d", n)
+	}
+	if n := search(&adminidentitypb.ListAccountsRequest{Email: "owner@login.example.com"}); n != 1 {
+		t.Errorf("full email matched %d", n)
+	}
+
+	contact, err := f.admin.RevealStoreContact(ctx, connect.NewRequest(&adminsellerpb.RevealStoreContactRequest{Id: sid(s.StoreID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_BUYER_COMPLAINT}))
+	if err != nil || contact.Msg.GetContactName() != "王小明" || contact.Msg.GetContactMobile() != "0912345678" {
+		t.Fatalf("reveal contact = %v, %v", contact, err)
+	}
+	email, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminidentitypb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_LEGAL_REQUEST}))
+	if err != nil || email.Msg.GetEmail() != "owner@login.example.com" {
+		t.Fatalf("reveal email = %v, %v", email, err)
+	}
+	var records int
+	f.scan(t, &records, "SELECT count(*) FROM adminaudit.records WHERE target_type IN ('store', 'account') AND action LIKE '%/Reveal%'")
+	if records != 2 {
+		t.Errorf("reveal records = %d", records)
+	}
+	var leaked int
+	f.scan(t, &leaked, "SELECT count(*) FROM adminaudit.records WHERE detail::text LIKE '%王小明%' OR detail::text LIKE '%0912345678%' OR detail::text LIKE '%owner@%'")
+	if leaked != 0 {
+		t.Errorf("%d records carry contact data", leaked)
+	}
+
+	if _, err := f.db.Conn(ctx).Exec(ctx, "ALTER TABLE adminaudit.records RENAME TO records_unavailable"); err != nil {
+		t.Fatal(err)
+	}
+	refusedContact, err := f.admin.RevealStoreContact(ctx, connect.NewRequest(&adminsellerpb.RevealStoreContactRequest{Id: sid(s.StoreID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT}))
+	if err == nil || refusedContact != nil {
+		t.Errorf("unrecorded contact reveal = %v, %v", refusedContact, err)
+	}
+	refusedEmail, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminidentitypb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT}))
+	if err == nil || refusedEmail != nil {
+		t.Errorf("unrecorded email reveal = %v, %v", refusedEmail, err)
 	}
 }

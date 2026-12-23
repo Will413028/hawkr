@@ -11,9 +11,11 @@ syntax = "proto3";
 // VERSION_CONFLICT。管理員只以 ID 記錄（審核），顯示名稱由 client 經 IdentityAdminService 查。
 package hawkr.admin.seller.v1alpha1;
 
+import "hawkr/admin/common/v1alpha1/contact_reveal.proto";
 import "hawkr/admin/seller/v1alpha1/measure.proto";
 import "hawkr/common/v1alpha1/deadline.proto";
 import "hawkr/common/v1alpha1/image.proto";
+import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/common/v1alpha1/postal_address.proto";
 import "hawkr/seller/v1alpha1/seller.proto";
 import "google/api/field_behavior.proto";
@@ -41,6 +43,8 @@ service SellerAdminService {
   rpc GetStore(GetStoreRequest) returns (GetStoreResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  rpc RevealStoreContact(RevealStoreContactRequest) returns (RevealStoreContactResponse);
 
   // GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
   // 平台審核、收款帳戶與運費設定各自讀取：單一來源讀不到只讓該項是 UNKNOWN。文字是賣家受眾的句子，語系依請求。賣家的草稿與沒送出就取消的申請對後台不可見（草稿是賣家私有的），所以後台的平台審核項把它們當成還沒送出，句子與賣家看到的不同。已關閉的店照樣回傳。
@@ -203,7 +207,6 @@ message ListStoresRequest {
   // 每頁筆數：0 用預設值 20，上限 100。
   int32 page_size = 1;
   string page_token = 2;
-  // 店名或聯絡電話包含這段文字（不分大小寫），或 store_code 完全相同；空字串不篩選。
   string query = 3;
   // 只列這個生命週期的店家；UNSPECIFIED 是目前的店家（營運中與等待刪除），CLOSED 要明列。
   hawkr.seller.v1alpha1.StoreStatus status = 4;
@@ -251,6 +254,19 @@ message BatchGetStoresResponse {
 
 message GetStoreRequest {
   string id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RevealStoreContactRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.admin.common.v1alpha1.ContactRevealReason reason = 2 [(google.api.field_behavior) = REQUIRED];
+  string case_reference = 3 [(hawkr.common.v1alpha1.limits).max_runes = 200];
+}
+
+message RevealStoreContactResponse {
+  string contact_name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string contact_mobile = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string contact_phone = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.PostalAddress address = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetStoreOnboardingRequest {

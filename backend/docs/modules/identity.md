@@ -19,7 +19,7 @@
 
 - 同一個 (provider, subject) 並發的第一次登入只建一個帳號：`account_identities` 的主鍵 `(provider, subject)` 加同一個 transaction。沒有 email（LINE 使用者可以拒給）也照樣建帳。登入遇到已刪除帳號留下的墓碑身分時被拒絕，不再建帳號。
 - 建帳不授予任何業務角色。建帳的 transaction 內發布 `AccountCreated`，buyer 模組訂閱並在同一個 transaction 內建立買家（ADR `docs/adr/2026-09-30-account-created-provisions-buyer.md`）。
-- `accounts.email` 是 provider 回報的已驗證 email，每次登入更新，作通知的寄件地址，也給後台顯示與搜尋；不是識別、不唯一，沒有已驗證 email 時保持原值。
+- `accounts.email` 是 provider 回報的已驗證 email，每次登入更新，作通知的寄件地址，也給後台顯示（遮罩）與以完整 email 搜尋；不是識別、不唯一，沒有已驗證 email 時保持原值。
 - `accounts.preferred_locale`（`TEXT NOT NULL DEFAULT 'zh-TW'`，CHECK 在支援清單 zh-TW、en 內；多語系 ADR D1）是帳號最後一次生效的 UI 語系，伺服器非同步產生的文字（推播、email）依它組字。模組 `PreferredLocale` 讀；`SetPreferredLocale` 只在與目前的值不同時寫（已刪除或不存在的帳號不動），由 notification 的 `RegisterDeviceToken` 在同一個 transaction 呼叫；App 登入（`LoginInput.Locale`，空字串不動）也更新。守門：`TestPreferredLocaleDefaultsAndUpdatesOnlyWhenItDiffers`、`TestPreferredLocaleRejectsUnsupportedAndMissingAccounts`、`TestPreferredLocaleIsNotUpdatedOnATombstone`、`TestLoginRecordsTheRequestLocale`、`TestCodeValueChecksMatchTheGoTypes`。
 - `accounts.self_entered_email` 是帳號自己填的聯絡信箱（D23 2026-11-03 修訂；賣家送審要有聯絡信箱）：未驗證，不是寄件地址（通知只寄已驗證的 `email`，通知 ADR 決策 8），不寫進 `account_identities`，不是自動連結的依據。`SetContactEmail`（模組 `SetSelfEnteredEmail`）只在帳號沒有可用的已驗證 email 時可設，有的話 `FAILED_PRECONDITION`；已驗證的 `email` 沒有格式 CHECK，不通過 `emailaddr.Normalize` 的視為沒有（讀取、設定、送審、核准都是這一條規則，回正規化後的值）；格式同 `emailaddr.Normalize`（去空白、小寫、至多 254 字）。`GetContactEmail`（模組 `ContactEmail`）回聯絡信箱與來源：可用的已驗證 `email` 優先，沒有才用自填的，都沒有時不帶；兩者停權的帳號都能讀，設定是寫入（停權時 `ACCOUNT_SUSPENDED`）。刪帳清為 NULL（`accounts_deleted_check`）。守門：`TestContactEmailPrefersTheVerifiedEmail`、`TestSetSelfEnteredEmail`、`TestDeletionClearsTheSelfEnteredEmail`、`TestSelfEnteredEmailIsNotAnAutoLinkAnchor`、`TestInvalidVerifiedEmailIsTreatedAsAbsent`、單元 `TestContactEmailRule`。
 
@@ -69,6 +69,19 @@
 - 舊契約的 `account_type` bitmask（買家 1、賣家 2、管理員 4）只在 `internal/legacy/accounttype` 合成：存活的帳號一定有買家位元，有 `SELLER` 時加賣家位元；`X-Account-Type`、`X-Login-Role` 與 legacy `AccountService` 回傳的 `account_type` 都來自它。單體內只有角色。
 - legacy `AccountService.RemoveRole` 與 `BindSeller`（`internal/legacy/accountservice`）回 Unimplemented，`BindBuyer` 亦同：只有 seller 模組隨店家開關授予與移除 `SELLER`，舊契約的呼叫不能繞過店家改角色。
 
+### 6.1 後台的帳號讀取、搜尋與揭露
+
+- `IdentityAdminService.ListAccounts` 與 `GetAccount` 的 `email` 在伺服器遮罩（`platform/redact.Email`）：保留本地端第一個字元與完整網域，其餘固定三個星號（`w***@example.com`）；本地端只有一個字元時全遮；沒有 email 是空字串。管理員自己的 email（`GetSession`）不遮。
+- `ListAccounts.query` 只比對帳號 ID（去掉前後空白後的正整數，完全相符）；其他文字回空清單。`email` 欄位是完整 email 相符（不分大小寫，比對前去掉前後空白），不做部分比對；email 不唯一，可能符合多個帳號。兩者空字串都不篩選。
+- `RevealAccountEmail(account_id, reason, case_reference)` 回原值（沒有 email 是空字串），權限 `identity.account_emails.reveal`。不存在與已刪除的帳號回 `not_found`。讀取與後台紀錄在同一個 transaction（對象 `account`、帳號 ID；`detail` 只有理由代碼與案件編號），寫不進紀錄就不回原值。
+- 理由（`ContactRevealReason`，與店家聯絡資料共用；`UNSPECIFIED` 與不認得的值回 `invalid_argument`）：
+  - `USER_SUPPORT`（客服聯繫）：使用者來詢問或回報問題，要聯絡他或確認是不是本人。
+  - `REVIEW_FOLLOW_UP`（審核與治理聯繫）：商家認證審核、檢舉處理、措施與申覆需要聯絡對方。
+  - `BUYER_COMPLAINT`（買家客訴）：處理買家對店家的客訴。
+  - `LEGAL_REQUEST`（法律要求）：主管機關、法院或其他依法的要求。
+  - `RISK_INVESTIGATION`（風險調查）：調查詐欺、濫用或安全事件。
+- 案件編號選填，規則與訂單收件資料的揭露相同（4 到 200 字、至少一個數字、沒有首尾空白與控制字元）。
+
 ## 7. 登入方式與 provider 設定
 
 - 只提供 Google 與 LINE；不提供 Sign in with Apple（Will 2026-10-30，ADR 自建登入）。Apple Pay 是付款，與登入無關。
@@ -104,7 +117,7 @@ schema `identity`（`db/schema.sql`）：
 ## 10. 已知限制
 
 - 帳號與管理員的主鍵是 IDENTITY，對外可列舉；舊 Java 服務仍存成 `BIGINT`。代行 session 的過渡 ID 記在 delegation。
-- 帳號的 email 只在登入時以 provider 回報的已驗證 email 更新（LINE 使用者可以拒給）；後台的清單以它顯示與搜尋。
+- 帳號的 email 只在登入時以 provider 回報的已驗證 email 更新（LINE 使用者可以拒給）；後台的清單與詳情以它的遮罩值顯示，只能以完整 email 搜尋（§6.1）。
 - Google 自動連結信任 `hd`：Workspace 管理員刪除使用者後，同一個地址的新 `sub` 會自動連到舊帳號（ADR 自建登入「已知限制」）。
 - 賣家 CRM 以手機找顧客（legacy 的 `GetAccountByPhone`）一律回「找不到」：帳號沒有手機。
 - 外部 Access 登出不會自動撤銷代行。

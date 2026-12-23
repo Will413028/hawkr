@@ -8,6 +8,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.common.v1alpha1.ContactRevealReason",
+      "tsName": "ContactRevealReason",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.delegation.v1alpha1.AuditOrigin",
       "tsName": "AuditOrigin",
       "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",

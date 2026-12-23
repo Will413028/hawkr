@@ -20,7 +20,11 @@ import {
 	SellerGovernanceAdminService,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/governance_pb";
 import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import {
+	type RevealStoreContactResponse,
+	SellerAdminService,
+	type Store,
+} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import {
 	KYCStatus,
@@ -54,6 +58,7 @@ import { formatProductPriceRange } from "@/lib/product-price";
 import { getStatusMeta, productStatusText } from "@/lib/product-status";
 import { unavailableLabels } from "@/lib/unavailability";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
+import { useRevealed } from "@/lib/use-revealed";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
 import { imageUri } from "@/utils/image";
 import { buildImageUrl } from "@/utils/media";
@@ -104,6 +109,10 @@ import {
 import { OnboardingSummaryCard } from "./OnboardingSummaryCard";
 import { PaymentAccountSection } from "./PaymentAccountCard";
 import RejectKycDialog from "./RejectKycDialog";
+import {
+	RevealAccountEmailDialog,
+	RevealStoreContactDialog,
+} from "./RevealContactDialogs";
 import SellerAccountDeleteDialog from "./SellerAccountDeleteDialog";
 import {
 	closerLabel,
@@ -140,6 +149,20 @@ interface TakedownProduct {
 export default function MerchantCertificationDetail() {
 	const params = useParams<{ id: string }>();
 	return <MerchantDetail key={params.id} storeId={params.id} />;
+}
+
+function shownStore(
+	store: Store,
+	revealed: RevealStoreContactResponse | null,
+): Store {
+	if (!revealed) return store;
+	return {
+		...store,
+		contactName: revealed.contactName,
+		contactMobile: revealed.contactMobile,
+		contactPhone: revealed.contactPhone,
+		address: revealed.address,
+	};
 }
 
 function MerchantDetail({ storeId }: { storeId: string }) {
@@ -182,6 +205,12 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 	}, [sellerQuota.data]);
 	useScrollToHash(!storeQuery.isLoading && !!store);
 	const accountEmail = useAccountEmail(store?.accountId);
+	const [revealedContact, setRevealedContact] =
+		useRevealed<RevealStoreContactResponse>();
+	const [revealedEmail, setRevealedEmail] = useRevealed<string>();
+	const [revealTarget, setRevealTarget] = useState<"contact" | "email" | null>(
+		null,
+	);
 
 	const kycSummary = detail?.kyc;
 	const isApproved = isKycApproved(kycSummary?.status);
@@ -552,6 +581,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 		endTarget !== undefined ||
 		showTerminationDialog ||
 		showDeleteAccountDialog ||
+		revealTarget !== null ||
 		takedownProduct !== null;
 
 	return (
@@ -656,7 +686,18 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 									accountEmail.value.email && (
 										<>
 											<span className="meta-separator">·</span>
-											<span>登入信箱：{accountEmail.value.email}</span>
+											<span>
+												登入信箱：{revealedEmail ?? accountEmail.value.email}{" "}
+												{revealedEmail === null && (
+													<button
+														type="button"
+														className="btn-reset"
+														onClick={() => setRevealTarget("email")}
+													>
+														查看完整信箱
+													</button>
+												)}
+											</span>
 										</>
 									)}
 								{closed && (
@@ -958,8 +999,11 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 					<div className="detail-left-column">
 						{application ? (
 							<KycBasicInfoCard
-								store={store}
+								store={shownStore(store, revealedContact)}
 								application={application}
+								onRevealContact={
+									revealedContact ? undefined : () => setRevealTarget("contact")
+								}
 								now={now}
 								canRequery={reviewable.canRequery}
 								requerying={requeryMutation.isPending}
@@ -1009,7 +1053,10 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 								application={application}
 								onPreview={openPreview}
 							/>
-							<KycOtherInfoCard store={store} application={application} />
+							<KycOtherInfoCard
+								store={shownStore(store, revealedContact)}
+								application={application}
+							/>
 							<KycReviewHistoryCard application={application} />
 						</div>
 					)}
@@ -1262,6 +1309,28 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 					onClose={() => setShowDeleteAccountDialog(false)}
 					onConfirm={handleDeleteAccount}
 					onDone={handleDeleteDone}
+				/>
+			)}
+
+			{revealTarget === "contact" && (
+				<RevealStoreContactDialog
+					storeId={store.id}
+					onClose={() => setRevealTarget(null)}
+					onRevealed={(result) => {
+						setRevealedContact(result);
+						setRevealTarget(null);
+					}}
+				/>
+			)}
+
+			{revealTarget === "email" && (
+				<RevealAccountEmailDialog
+					accountId={store.accountId}
+					onClose={() => setRevealTarget(null)}
+					onRevealed={(email) => {
+						setRevealedEmail(email);
+						setRevealTarget(null);
+					}}
 				/>
 			)}
 

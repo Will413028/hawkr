@@ -17,6 +17,7 @@
 package sellerv1alpha1
 
 import (
+	v1alpha12 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	v1alpha11 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -860,8 +861,7 @@ type ListStoresRequest struct {
 	// 每頁筆數：0 用預設值 20，上限 100。
 	PageSize  int32  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// 店名或聯絡電話包含這段文字（不分大小寫），或 store_code 完全相同；空字串不篩選。
-	Query string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
+	Query     string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
 	// 只列這個生命週期的店家；UNSPECIFIED 是目前的店家（營運中與等待刪除），CLOSED 要明列。
 	Status v1alpha11.StoreStatus `protobuf:"varint,4,opt,name=status,proto3,enum=hawkr.seller.v1alpha1.StoreStatus" json:"status,omitempty"`
 	// 只列目前那一筆還沒取消的身分認證申請是這個狀態的店家；UNSPECIFIED 不篩選，只接受 APPROVED、REJECTED，SUBMITTED、DRAFT
@@ -1266,6 +1266,134 @@ func (x *GetStoreRequest) GetId() string {
 	return ""
 }
 
+type RevealStoreContactRequest struct {
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	Id            string                        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Reason        v1alpha12.ContactRevealReason `protobuf:"varint,2,opt,name=reason,proto3,enum=hawkr.admin.common.v1alpha1.ContactRevealReason" json:"reason,omitempty"`
+	CaseReference string                        `protobuf:"bytes,3,opt,name=case_reference,json=caseReference,proto3" json:"case_reference,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealStoreContactRequest) Reset() {
+	*x = RevealStoreContactRequest{}
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealStoreContactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealStoreContactRequest) ProtoMessage() {}
+
+func (x *RevealStoreContactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealStoreContactRequest.ProtoReflect.Descriptor instead.
+func (*RevealStoreContactRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *RevealStoreContactRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RevealStoreContactRequest) GetReason() v1alpha12.ContactRevealReason {
+	if x != nil {
+		return x.Reason
+	}
+	return v1alpha12.ContactRevealReason(0)
+}
+
+func (x *RevealStoreContactRequest) GetCaseReference() string {
+	if x != nil {
+		return x.CaseReference
+	}
+	return ""
+}
+
+type RevealStoreContactResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	ContactName   string                  `protobuf:"bytes,1,opt,name=contact_name,json=contactName,proto3" json:"contact_name,omitempty"`
+	ContactMobile string                  `protobuf:"bytes,2,opt,name=contact_mobile,json=contactMobile,proto3" json:"contact_mobile,omitempty"`
+	ContactPhone  string                  `protobuf:"bytes,3,opt,name=contact_phone,json=contactPhone,proto3" json:"contact_phone,omitempty"`
+	Address       *v1alpha1.PostalAddress `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevealStoreContactResponse) Reset() {
+	*x = RevealStoreContactResponse{}
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevealStoreContactResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevealStoreContactResponse) ProtoMessage() {}
+
+func (x *RevealStoreContactResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevealStoreContactResponse.ProtoReflect.Descriptor instead.
+func (*RevealStoreContactResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RevealStoreContactResponse) GetContactName() string {
+	if x != nil {
+		return x.ContactName
+	}
+	return ""
+}
+
+func (x *RevealStoreContactResponse) GetContactMobile() string {
+	if x != nil {
+		return x.ContactMobile
+	}
+	return ""
+}
+
+func (x *RevealStoreContactResponse) GetContactPhone() string {
+	if x != nil {
+		return x.ContactPhone
+	}
+	return ""
+}
+
+func (x *RevealStoreContactResponse) GetAddress() *v1alpha1.PostalAddress {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
 type GetStoreOnboardingRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StoreId       string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
@@ -1275,7 +1403,7 @@ type GetStoreOnboardingRequest struct {
 
 func (x *GetStoreOnboardingRequest) Reset() {
 	*x = GetStoreOnboardingRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[12]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1287,7 +1415,7 @@ func (x *GetStoreOnboardingRequest) String() string {
 func (*GetStoreOnboardingRequest) ProtoMessage() {}
 
 func (x *GetStoreOnboardingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[12]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1300,7 +1428,7 @@ func (x *GetStoreOnboardingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoreOnboardingRequest.ProtoReflect.Descriptor instead.
 func (*GetStoreOnboardingRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{12}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetStoreOnboardingRequest) GetStoreId() string {
@@ -1322,7 +1450,7 @@ type GetStoreOnboardingResponse struct {
 
 func (x *GetStoreOnboardingResponse) Reset() {
 	*x = GetStoreOnboardingResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[13]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1334,7 +1462,7 @@ func (x *GetStoreOnboardingResponse) String() string {
 func (*GetStoreOnboardingResponse) ProtoMessage() {}
 
 func (x *GetStoreOnboardingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[13]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1347,7 +1475,7 @@ func (x *GetStoreOnboardingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoreOnboardingResponse.ProtoReflect.Descriptor instead.
 func (*GetStoreOnboardingResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{13}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetStoreOnboardingResponse) GetTasks() []*v1alpha11.OnboardingTask {
@@ -1392,7 +1520,7 @@ type GetStoreResponse struct {
 
 func (x *GetStoreResponse) Reset() {
 	*x = GetStoreResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[14]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1532,7 @@ func (x *GetStoreResponse) String() string {
 func (*GetStoreResponse) ProtoMessage() {}
 
 func (x *GetStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[14]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1545,7 @@ func (x *GetStoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoreResponse.ProtoReflect.Descriptor instead.
 func (*GetStoreResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{14}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetStoreResponse) GetStore() *Store {
@@ -1488,7 +1616,7 @@ type KYCDocument struct {
 
 func (x *KYCDocument) Reset() {
 	*x = KYCDocument{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[15]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1500,7 +1628,7 @@ func (x *KYCDocument) String() string {
 func (*KYCDocument) ProtoMessage() {}
 
 func (x *KYCDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[15]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1513,7 +1641,7 @@ func (x *KYCDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCDocument.ProtoReflect.Descriptor instead.
 func (*KYCDocument) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{15}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *KYCDocument) GetField() v1alpha11.KYCField {
@@ -1561,7 +1689,7 @@ type KYCDocumentAccess struct {
 
 func (x *KYCDocumentAccess) Reset() {
 	*x = KYCDocumentAccess{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[16]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1573,7 +1701,7 @@ func (x *KYCDocumentAccess) String() string {
 func (*KYCDocumentAccess) ProtoMessage() {}
 
 func (x *KYCDocumentAccess) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[16]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1586,7 +1714,7 @@ func (x *KYCDocumentAccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCDocumentAccess.ProtoReflect.Descriptor instead.
 func (*KYCDocumentAccess) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{16}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *KYCDocumentAccess) GetId() string {
@@ -1640,7 +1768,7 @@ type IndividualKYC struct {
 
 func (x *IndividualKYC) Reset() {
 	*x = IndividualKYC{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[17]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1652,7 +1780,7 @@ func (x *IndividualKYC) String() string {
 func (*IndividualKYC) ProtoMessage() {}
 
 func (x *IndividualKYC) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[17]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1665,7 +1793,7 @@ func (x *IndividualKYC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IndividualKYC.ProtoReflect.Descriptor instead.
 func (*IndividualKYC) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{17}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{19}
 }
 
 // BusinessKYC 是企業賣家專屬的欄位。
@@ -1682,7 +1810,7 @@ type BusinessKYC struct {
 
 func (x *BusinessKYC) Reset() {
 	*x = BusinessKYC{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[18]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1694,7 +1822,7 @@ func (x *BusinessKYC) String() string {
 func (*BusinessKYC) ProtoMessage() {}
 
 func (x *BusinessKYC) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[18]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1707,7 +1835,7 @@ func (x *BusinessKYC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BusinessKYC.ProtoReflect.Descriptor instead.
 func (*BusinessKYC) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{18}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BusinessKYC) GetCompanyName() string {
@@ -1770,7 +1898,7 @@ type KYCReview struct {
 
 func (x *KYCReview) Reset() {
 	*x = KYCReview{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[19]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1782,7 +1910,7 @@ func (x *KYCReview) String() string {
 func (*KYCReview) ProtoMessage() {}
 
 func (x *KYCReview) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[19]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1795,7 +1923,7 @@ func (x *KYCReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCReview.ProtoReflect.Descriptor instead.
 func (*KYCReview) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{19}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *KYCReview) GetId() string {
@@ -1887,7 +2015,7 @@ type KYCRegistration struct {
 
 func (x *KYCRegistration) Reset() {
 	*x = KYCRegistration{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[20]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +2027,7 @@ func (x *KYCRegistration) String() string {
 func (*KYCRegistration) ProtoMessage() {}
 
 func (x *KYCRegistration) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[20]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +2040,7 @@ func (x *KYCRegistration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCRegistration.ProtoReflect.Descriptor instead.
 func (*KYCRegistration) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *KYCRegistration) GetTaxId() string {
@@ -2020,7 +2148,7 @@ type KYCRegistrationCheck struct {
 
 func (x *KYCRegistrationCheck) Reset() {
 	*x = KYCRegistrationCheck{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[21]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2032,7 +2160,7 @@ func (x *KYCRegistrationCheck) String() string {
 func (*KYCRegistrationCheck) ProtoMessage() {}
 
 func (x *KYCRegistrationCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[21]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2045,7 +2173,7 @@ func (x *KYCRegistrationCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCRegistrationCheck.ProtoReflect.Descriptor instead.
 func (*KYCRegistrationCheck) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *KYCRegistrationCheck) GetSeq() int64 {
@@ -2158,7 +2286,7 @@ type KYCApplication struct {
 
 func (x *KYCApplication) Reset() {
 	*x = KYCApplication{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[22]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2298,7 @@ func (x *KYCApplication) String() string {
 func (*KYCApplication) ProtoMessage() {}
 
 func (x *KYCApplication) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[22]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2311,7 @@ func (x *KYCApplication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCApplication.ProtoReflect.Descriptor instead.
 func (*KYCApplication) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{22}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *KYCApplication) GetId() string {
@@ -2411,7 +2539,7 @@ type KYCApplicationSummary struct {
 
 func (x *KYCApplicationSummary) Reset() {
 	*x = KYCApplicationSummary{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[23]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2551,7 @@ func (x *KYCApplicationSummary) String() string {
 func (*KYCApplicationSummary) ProtoMessage() {}
 
 func (x *KYCApplicationSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[23]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2564,7 @@ func (x *KYCApplicationSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCApplicationSummary.ProtoReflect.Descriptor instead.
 func (*KYCApplicationSummary) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{23}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *KYCApplicationSummary) GetId() string {
@@ -2524,7 +2652,7 @@ type ListKYCApplicationsRequest struct {
 
 func (x *ListKYCApplicationsRequest) Reset() {
 	*x = ListKYCApplicationsRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[24]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2536,7 +2664,7 @@ func (x *ListKYCApplicationsRequest) String() string {
 func (*ListKYCApplicationsRequest) ProtoMessage() {}
 
 func (x *ListKYCApplicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[24]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2549,7 +2677,7 @@ func (x *ListKYCApplicationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKYCApplicationsRequest.ProtoReflect.Descriptor instead.
 func (*ListKYCApplicationsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{24}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListKYCApplicationsRequest) GetPageSize() int32 {
@@ -2590,7 +2718,7 @@ type ListKYCApplicationsResponse struct {
 
 func (x *ListKYCApplicationsResponse) Reset() {
 	*x = ListKYCApplicationsResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[25]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2602,7 +2730,7 @@ func (x *ListKYCApplicationsResponse) String() string {
 func (*ListKYCApplicationsResponse) ProtoMessage() {}
 
 func (x *ListKYCApplicationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[25]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2615,7 +2743,7 @@ func (x *ListKYCApplicationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKYCApplicationsResponse.ProtoReflect.Descriptor instead.
 func (*ListKYCApplicationsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{25}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListKYCApplicationsResponse) GetApplications() []*KYCApplicationSummary {
@@ -2641,7 +2769,7 @@ type GetKYCApplicationRequest struct {
 
 func (x *GetKYCApplicationRequest) Reset() {
 	*x = GetKYCApplicationRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[26]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2653,7 +2781,7 @@ func (x *GetKYCApplicationRequest) String() string {
 func (*GetKYCApplicationRequest) ProtoMessage() {}
 
 func (x *GetKYCApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[26]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2666,7 +2794,7 @@ func (x *GetKYCApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKYCApplicationRequest.ProtoReflect.Descriptor instead.
 func (*GetKYCApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{26}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetKYCApplicationRequest) GetId() string {
@@ -2685,7 +2813,7 @@ type GetKYCApplicationResponse struct {
 
 func (x *GetKYCApplicationResponse) Reset() {
 	*x = GetKYCApplicationResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[27]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2697,7 +2825,7 @@ func (x *GetKYCApplicationResponse) String() string {
 func (*GetKYCApplicationResponse) ProtoMessage() {}
 
 func (x *GetKYCApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[27]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2710,7 +2838,7 @@ func (x *GetKYCApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKYCApplicationResponse.ProtoReflect.Descriptor instead.
 func (*GetKYCApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{27}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetKYCApplicationResponse) GetApplication() *KYCApplication {
@@ -2732,7 +2860,7 @@ type ListKYCDocumentAccessesRequest struct {
 
 func (x *ListKYCDocumentAccessesRequest) Reset() {
 	*x = ListKYCDocumentAccessesRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[28]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2744,7 +2872,7 @@ func (x *ListKYCDocumentAccessesRequest) String() string {
 func (*ListKYCDocumentAccessesRequest) ProtoMessage() {}
 
 func (x *ListKYCDocumentAccessesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[28]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2757,7 +2885,7 @@ func (x *ListKYCDocumentAccessesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKYCDocumentAccessesRequest.ProtoReflect.Descriptor instead.
 func (*ListKYCDocumentAccessesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{28}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListKYCDocumentAccessesRequest) GetId() string {
@@ -2791,7 +2919,7 @@ type ListKYCDocumentAccessesResponse struct {
 
 func (x *ListKYCDocumentAccessesResponse) Reset() {
 	*x = ListKYCDocumentAccessesResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[29]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2803,7 +2931,7 @@ func (x *ListKYCDocumentAccessesResponse) String() string {
 func (*ListKYCDocumentAccessesResponse) ProtoMessage() {}
 
 func (x *ListKYCDocumentAccessesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[29]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2816,7 +2944,7 @@ func (x *ListKYCDocumentAccessesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKYCDocumentAccessesResponse.ProtoReflect.Descriptor instead.
 func (*ListKYCDocumentAccessesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{29}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListKYCDocumentAccessesResponse) GetDocumentAccesses() []*KYCDocumentAccess {
@@ -2846,7 +2974,7 @@ type ApproveKYCRequest struct {
 
 func (x *ApproveKYCRequest) Reset() {
 	*x = ApproveKYCRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[30]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2858,7 +2986,7 @@ func (x *ApproveKYCRequest) String() string {
 func (*ApproveKYCRequest) ProtoMessage() {}
 
 func (x *ApproveKYCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[30]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2871,7 +2999,7 @@ func (x *ApproveKYCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveKYCRequest.ProtoReflect.Descriptor instead.
 func (*ApproveKYCRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{30}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ApproveKYCRequest) GetId() string {
@@ -2904,7 +3032,7 @@ type ApproveKYCResponse struct {
 
 func (x *ApproveKYCResponse) Reset() {
 	*x = ApproveKYCResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[31]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2916,7 +3044,7 @@ func (x *ApproveKYCResponse) String() string {
 func (*ApproveKYCResponse) ProtoMessage() {}
 
 func (x *ApproveKYCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[31]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2929,7 +3057,7 @@ func (x *ApproveKYCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveKYCResponse.ProtoReflect.Descriptor instead.
 func (*ApproveKYCResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{31}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApproveKYCResponse) GetApplication() *KYCApplication {
@@ -2959,7 +3087,7 @@ type RejectKYCRequest struct {
 
 func (x *RejectKYCRequest) Reset() {
 	*x = RejectKYCRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[32]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2971,7 +3099,7 @@ func (x *RejectKYCRequest) String() string {
 func (*RejectKYCRequest) ProtoMessage() {}
 
 func (x *RejectKYCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[32]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2984,7 +3112,7 @@ func (x *RejectKYCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectKYCRequest.ProtoReflect.Descriptor instead.
 func (*RejectKYCRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{32}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RejectKYCRequest) GetId() string {
@@ -3031,7 +3159,7 @@ type RejectKYCResponse struct {
 
 func (x *RejectKYCResponse) Reset() {
 	*x = RejectKYCResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[33]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3043,7 +3171,7 @@ func (x *RejectKYCResponse) String() string {
 func (*RejectKYCResponse) ProtoMessage() {}
 
 func (x *RejectKYCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[33]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3056,7 +3184,7 @@ func (x *RejectKYCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectKYCResponse.ProtoReflect.Descriptor instead.
 func (*RejectKYCResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{33}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RejectKYCResponse) GetApplication() *KYCApplication {
@@ -3075,7 +3203,7 @@ type RequeryKYCRegistrationRequest struct {
 
 func (x *RequeryKYCRegistrationRequest) Reset() {
 	*x = RequeryKYCRegistrationRequest{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[34]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3087,7 +3215,7 @@ func (x *RequeryKYCRegistrationRequest) String() string {
 func (*RequeryKYCRegistrationRequest) ProtoMessage() {}
 
 func (x *RequeryKYCRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[34]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3100,7 +3228,7 @@ func (x *RequeryKYCRegistrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequeryKYCRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*RequeryKYCRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{34}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RequeryKYCRegistrationRequest) GetId() string {
@@ -3120,7 +3248,7 @@ type RequeryKYCRegistrationResponse struct {
 
 func (x *RequeryKYCRegistrationResponse) Reset() {
 	*x = RequeryKYCRegistrationResponse{}
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[35]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3132,7 +3260,7 @@ func (x *RequeryKYCRegistrationResponse) String() string {
 func (*RequeryKYCRegistrationResponse) ProtoMessage() {}
 
 func (x *RequeryKYCRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[35]
+	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3145,7 +3273,7 @@ func (x *RequeryKYCRegistrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequeryKYCRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*RequeryKYCRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{35}
+	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RequeryKYCRegistrationResponse) GetRegistrationCheck() *KYCRegistrationCheck {
@@ -3159,7 +3287,7 @@ var File_hawkr_admin_seller_v1alpha1_seller_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/admin/seller/v1alpha1/seller.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a)hawkr/admin/seller/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb0\x01\n" +
+	"(hawkr/admin/seller/v1alpha1/seller.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a0hawkr/admin/common/v1alpha1/contact_reveal.proto\x1a)hawkr/admin/seller/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb0\x01\n" +
 	"\x19StoreActionUnavailability\x12V\n" +
 	"\x06reason\x18\x01 \x01(\x0e29.hawkr.admin.seller.v1alpha1.StoreActionUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
 	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"j\n" +
@@ -3242,7 +3370,16 @@ const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x16BatchGetStoresResponse\x12:\n" +
 	"\x06stores\x18\x01 \x03(\v2\".hawkr.admin.seller.v1alpha1.StoreR\x06stores\"&\n" +
 	"\x0fGetStoreRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\";\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\xaf\x01\n" +
+	"\x19RevealStoreContactRequest\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\x12M\n" +
+	"\x06reason\x18\x02 \x01(\x0e20.hawkr.admin.common.v1alpha1.ContactRevealReasonB\x03\xe0A\x02R\x06reason\x12.\n" +
+	"\x0ecase_reference\x18\x03 \x01(\tB\a\x92\xb5\x18\x03\x10\xc8\x01R\rcaseReference\"\xdf\x01\n" +
+	"\x1aRevealStoreContactResponse\x12&\n" +
+	"\fcontact_name\x18\x01 \x01(\tB\x03\xe0A\x03R\vcontactName\x12*\n" +
+	"\x0econtact_mobile\x18\x02 \x01(\tB\x03\xe0A\x03R\rcontactMobile\x12(\n" +
+	"\rcontact_phone\x18\x03 \x01(\tB\x03\xe0A\x03R\fcontactPhone\x12C\n" +
+	"\aaddress\x18\x04 \x01(\v2$.hawkr.common.v1alpha1.PostalAddressB\x03\xe0A\x03R\aaddress\";\n" +
 	"\x19GetStoreOnboardingRequest\x12\x1e\n" +
 	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\"\x7f\n" +
 	"\x1aGetStoreOnboardingResponse\x12@\n" +
@@ -3438,13 +3575,14 @@ const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x1eKYC_REGISTRATION_STATUS_ACTIVE\x10\x01\x12/\n" +
 	"+KYC_REGISTRATION_STATUS_ORDERED_TO_DISSOLVE\x10\x02\x12&\n" +
 	"\"KYC_REGISTRATION_STATUS_TERMINATED\x10\x03\x12#\n" +
-	"\x1fKYC_REGISTRATION_STATUS_UNKNOWN\x10\x042\xa5\v\n" +
+	"\x1fKYC_REGISTRATION_STATUS_UNKNOWN\x10\x042\xad\f\n" +
 	"\x12SellerAdminService\x12r\n" +
 	"\n" +
 	"ListStores\x12..hawkr.admin.seller.v1alpha1.ListStoresRequest\x1a/.hawkr.admin.seller.v1alpha1.ListStoresResponse\"\x03\x90\x02\x01\x12{\n" +
 	"\rGetStoreStats\x121.hawkr.admin.seller.v1alpha1.GetStoreStatsRequest\x1a2.hawkr.admin.seller.v1alpha1.GetStoreStatsResponse\"\x03\x90\x02\x01\x12~\n" +
 	"\x0eBatchGetStores\x122.hawkr.admin.seller.v1alpha1.BatchGetStoresRequest\x1a3.hawkr.admin.seller.v1alpha1.BatchGetStoresResponse\"\x03\x90\x02\x01\x12l\n" +
-	"\bGetStore\x12,.hawkr.admin.seller.v1alpha1.GetStoreRequest\x1a-.hawkr.admin.seller.v1alpha1.GetStoreResponse\"\x03\x90\x02\x01\x12\x8a\x01\n" +
+	"\bGetStore\x12,.hawkr.admin.seller.v1alpha1.GetStoreRequest\x1a-.hawkr.admin.seller.v1alpha1.GetStoreResponse\"\x03\x90\x02\x01\x12\x85\x01\n" +
+	"\x12RevealStoreContact\x126.hawkr.admin.seller.v1alpha1.RevealStoreContactRequest\x1a7.hawkr.admin.seller.v1alpha1.RevealStoreContactResponse\x12\x8a\x01\n" +
 	"\x12GetStoreOnboarding\x126.hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest\x1a7.hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse\"\x03\x90\x02\x01\x12\x8d\x01\n" +
 	"\x13ListKYCApplications\x127.hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest\x1a8.hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
 	"\x11GetKYCApplication\x125.hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest\x1a6.hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse\"\x03\x90\x02\x01\x12\x99\x01\n" +
@@ -3468,7 +3606,7 @@ func file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_admin_seller_v1alpha1_seller_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_hawkr_admin_seller_v1alpha1_seller_proto_goTypes = []any{
 	(StoreActionUnavailableReason)(0),       // 0: hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason
 	(StoreCloser)(0),                        // 1: hawkr.admin.seller.v1alpha1.StoreCloser
@@ -3488,149 +3626,156 @@ var file_hawkr_admin_seller_v1alpha1_seller_proto_goTypes = []any{
 	(*BatchGetStoresRequest)(nil),           // 15: hawkr.admin.seller.v1alpha1.BatchGetStoresRequest
 	(*BatchGetStoresResponse)(nil),          // 16: hawkr.admin.seller.v1alpha1.BatchGetStoresResponse
 	(*GetStoreRequest)(nil),                 // 17: hawkr.admin.seller.v1alpha1.GetStoreRequest
-	(*GetStoreOnboardingRequest)(nil),       // 18: hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest
-	(*GetStoreOnboardingResponse)(nil),      // 19: hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse
-	(*GetStoreResponse)(nil),                // 20: hawkr.admin.seller.v1alpha1.GetStoreResponse
-	(*KYCDocument)(nil),                     // 21: hawkr.admin.seller.v1alpha1.KYCDocument
-	(*KYCDocumentAccess)(nil),               // 22: hawkr.admin.seller.v1alpha1.KYCDocumentAccess
-	(*IndividualKYC)(nil),                   // 23: hawkr.admin.seller.v1alpha1.IndividualKYC
-	(*BusinessKYC)(nil),                     // 24: hawkr.admin.seller.v1alpha1.BusinessKYC
-	(*KYCReview)(nil),                       // 25: hawkr.admin.seller.v1alpha1.KYCReview
-	(*KYCRegistration)(nil),                 // 26: hawkr.admin.seller.v1alpha1.KYCRegistration
-	(*KYCRegistrationCheck)(nil),            // 27: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
-	(*KYCApplication)(nil),                  // 28: hawkr.admin.seller.v1alpha1.KYCApplication
-	(*KYCApplicationSummary)(nil),           // 29: hawkr.admin.seller.v1alpha1.KYCApplicationSummary
-	(*ListKYCApplicationsRequest)(nil),      // 30: hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest
-	(*ListKYCApplicationsResponse)(nil),     // 31: hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse
-	(*GetKYCApplicationRequest)(nil),        // 32: hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest
-	(*GetKYCApplicationResponse)(nil),       // 33: hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse
-	(*ListKYCDocumentAccessesRequest)(nil),  // 34: hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest
-	(*ListKYCDocumentAccessesResponse)(nil), // 35: hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse
-	(*ApproveKYCRequest)(nil),               // 36: hawkr.admin.seller.v1alpha1.ApproveKYCRequest
-	(*ApproveKYCResponse)(nil),              // 37: hawkr.admin.seller.v1alpha1.ApproveKYCResponse
-	(*RejectKYCRequest)(nil),                // 38: hawkr.admin.seller.v1alpha1.RejectKYCRequest
-	(*RejectKYCResponse)(nil),               // 39: hawkr.admin.seller.v1alpha1.RejectKYCResponse
-	(*RequeryKYCRegistrationRequest)(nil),   // 40: hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest
-	(*RequeryKYCRegistrationResponse)(nil),  // 41: hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse
-	(*errdetails.LocalizedMessage)(nil),     // 42: google.rpc.LocalizedMessage
-	(*v1alpha1.Image)(nil),                  // 43: hawkr.common.v1alpha1.Image
-	(v1alpha11.StoreStatus)(0),              // 44: hawkr.seller.v1alpha1.StoreStatus
-	(*timestamppb.Timestamp)(nil),           // 45: google.protobuf.Timestamp
-	(*v1alpha1.PostalAddress)(nil),          // 46: hawkr.common.v1alpha1.PostalAddress
-	(v1alpha11.KYCStatus)(0),                // 47: hawkr.seller.v1alpha1.KYCStatus
-	(*v1alpha1.Deadline)(nil),               // 48: hawkr.common.v1alpha1.Deadline
-	(*v1alpha11.OnboardingTask)(nil),        // 49: hawkr.seller.v1alpha1.OnboardingTask
-	(*Measure)(nil),                         // 50: hawkr.admin.seller.v1alpha1.Measure
-	(*TerminationOption)(nil),               // 51: hawkr.admin.seller.v1alpha1.TerminationOption
-	(v1alpha11.KYCField)(0),                 // 52: hawkr.seller.v1alpha1.KYCField
-	(*date.Date)(nil),                       // 53: google.type.Date
-	(*v1alpha11.KYCIssue)(nil),              // 54: hawkr.seller.v1alpha1.KYCIssue
+	(*RevealStoreContactRequest)(nil),       // 18: hawkr.admin.seller.v1alpha1.RevealStoreContactRequest
+	(*RevealStoreContactResponse)(nil),      // 19: hawkr.admin.seller.v1alpha1.RevealStoreContactResponse
+	(*GetStoreOnboardingRequest)(nil),       // 20: hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest
+	(*GetStoreOnboardingResponse)(nil),      // 21: hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse
+	(*GetStoreResponse)(nil),                // 22: hawkr.admin.seller.v1alpha1.GetStoreResponse
+	(*KYCDocument)(nil),                     // 23: hawkr.admin.seller.v1alpha1.KYCDocument
+	(*KYCDocumentAccess)(nil),               // 24: hawkr.admin.seller.v1alpha1.KYCDocumentAccess
+	(*IndividualKYC)(nil),                   // 25: hawkr.admin.seller.v1alpha1.IndividualKYC
+	(*BusinessKYC)(nil),                     // 26: hawkr.admin.seller.v1alpha1.BusinessKYC
+	(*KYCReview)(nil),                       // 27: hawkr.admin.seller.v1alpha1.KYCReview
+	(*KYCRegistration)(nil),                 // 28: hawkr.admin.seller.v1alpha1.KYCRegistration
+	(*KYCRegistrationCheck)(nil),            // 29: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
+	(*KYCApplication)(nil),                  // 30: hawkr.admin.seller.v1alpha1.KYCApplication
+	(*KYCApplicationSummary)(nil),           // 31: hawkr.admin.seller.v1alpha1.KYCApplicationSummary
+	(*ListKYCApplicationsRequest)(nil),      // 32: hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest
+	(*ListKYCApplicationsResponse)(nil),     // 33: hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse
+	(*GetKYCApplicationRequest)(nil),        // 34: hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest
+	(*GetKYCApplicationResponse)(nil),       // 35: hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse
+	(*ListKYCDocumentAccessesRequest)(nil),  // 36: hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest
+	(*ListKYCDocumentAccessesResponse)(nil), // 37: hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse
+	(*ApproveKYCRequest)(nil),               // 38: hawkr.admin.seller.v1alpha1.ApproveKYCRequest
+	(*ApproveKYCResponse)(nil),              // 39: hawkr.admin.seller.v1alpha1.ApproveKYCResponse
+	(*RejectKYCRequest)(nil),                // 40: hawkr.admin.seller.v1alpha1.RejectKYCRequest
+	(*RejectKYCResponse)(nil),               // 41: hawkr.admin.seller.v1alpha1.RejectKYCResponse
+	(*RequeryKYCRegistrationRequest)(nil),   // 42: hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest
+	(*RequeryKYCRegistrationResponse)(nil),  // 43: hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse
+	(*errdetails.LocalizedMessage)(nil),     // 44: google.rpc.LocalizedMessage
+	(*v1alpha1.Image)(nil),                  // 45: hawkr.common.v1alpha1.Image
+	(v1alpha11.StoreStatus)(0),              // 46: hawkr.seller.v1alpha1.StoreStatus
+	(*timestamppb.Timestamp)(nil),           // 47: google.protobuf.Timestamp
+	(*v1alpha1.PostalAddress)(nil),          // 48: hawkr.common.v1alpha1.PostalAddress
+	(v1alpha11.KYCStatus)(0),                // 49: hawkr.seller.v1alpha1.KYCStatus
+	(*v1alpha1.Deadline)(nil),               // 50: hawkr.common.v1alpha1.Deadline
+	(v1alpha12.ContactRevealReason)(0),      // 51: hawkr.admin.common.v1alpha1.ContactRevealReason
+	(*v1alpha11.OnboardingTask)(nil),        // 52: hawkr.seller.v1alpha1.OnboardingTask
+	(*Measure)(nil),                         // 53: hawkr.admin.seller.v1alpha1.Measure
+	(*TerminationOption)(nil),               // 54: hawkr.admin.seller.v1alpha1.TerminationOption
+	(v1alpha11.KYCField)(0),                 // 55: hawkr.seller.v1alpha1.KYCField
+	(*date.Date)(nil),                       // 56: google.type.Date
+	(*v1alpha11.KYCIssue)(nil),              // 57: hawkr.seller.v1alpha1.KYCIssue
 }
 var file_hawkr_admin_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	0,  // 0: hawkr.admin.seller.v1alpha1.StoreActionUnavailability.reason:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason
-	42, // 1: hawkr.admin.seller.v1alpha1.StoreActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	44, // 1: hawkr.admin.seller.v1alpha1.StoreActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
 	1,  // 2: hawkr.admin.seller.v1alpha1.Closure.closer:type_name -> hawkr.admin.seller.v1alpha1.StoreCloser
-	43, // 3: hawkr.admin.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
-	43, // 4: hawkr.admin.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	44, // 5: hawkr.admin.seller.v1alpha1.Store.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
-	45, // 6: hawkr.admin.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
-	45, // 7: hawkr.admin.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
-	45, // 8: hawkr.admin.seller.v1alpha1.Store.close_time:type_name -> google.protobuf.Timestamp
+	45, // 3: hawkr.admin.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
+	45, // 4: hawkr.admin.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	46, // 5: hawkr.admin.seller.v1alpha1.Store.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
+	47, // 6: hawkr.admin.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
+	47, // 7: hawkr.admin.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
+	47, // 8: hawkr.admin.seller.v1alpha1.Store.close_time:type_name -> google.protobuf.Timestamp
 	7,  // 9: hawkr.admin.seller.v1alpha1.Store.closure:type_name -> hawkr.admin.seller.v1alpha1.Closure
-	46, // 10: hawkr.admin.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	48, // 10: hawkr.admin.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
 	8,  // 11: hawkr.admin.seller.v1alpha1.StoreListItem.store:type_name -> hawkr.admin.seller.v1alpha1.Store
-	47, // 12: hawkr.admin.seller.v1alpha1.StoreListItem.kyc_status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	49, // 12: hawkr.admin.seller.v1alpha1.StoreListItem.kyc_status:type_name -> hawkr.seller.v1alpha1.KYCStatus
 	6,  // 13: hawkr.admin.seller.v1alpha1.StoreListItem.delegation_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
-	47, // 14: hawkr.admin.seller.v1alpha1.KYCSummary.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
-	45, // 15: hawkr.admin.seller.v1alpha1.KYCSummary.submit_time:type_name -> google.protobuf.Timestamp
-	45, // 16: hawkr.admin.seller.v1alpha1.KYCSummary.decide_time:type_name -> google.protobuf.Timestamp
-	48, // 17: hawkr.admin.seller.v1alpha1.KYCSummary.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	44, // 18: hawkr.admin.seller.v1alpha1.ListStoresRequest.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
-	47, // 19: hawkr.admin.seller.v1alpha1.ListStoresRequest.kyc_status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	49, // 14: hawkr.admin.seller.v1alpha1.KYCSummary.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	47, // 15: hawkr.admin.seller.v1alpha1.KYCSummary.submit_time:type_name -> google.protobuf.Timestamp
+	47, // 16: hawkr.admin.seller.v1alpha1.KYCSummary.decide_time:type_name -> google.protobuf.Timestamp
+	50, // 17: hawkr.admin.seller.v1alpha1.KYCSummary.decide_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	46, // 18: hawkr.admin.seller.v1alpha1.ListStoresRequest.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
+	49, // 19: hawkr.admin.seller.v1alpha1.ListStoresRequest.kyc_status:type_name -> hawkr.seller.v1alpha1.KYCStatus
 	9,  // 20: hawkr.admin.seller.v1alpha1.ListStoresResponse.stores:type_name -> hawkr.admin.seller.v1alpha1.StoreListItem
 	8,  // 21: hawkr.admin.seller.v1alpha1.BatchGetStoresResponse.stores:type_name -> hawkr.admin.seller.v1alpha1.Store
-	49, // 22: hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse.tasks:type_name -> hawkr.seller.v1alpha1.OnboardingTask
-	8,  // 23: hawkr.admin.seller.v1alpha1.GetStoreResponse.store:type_name -> hawkr.admin.seller.v1alpha1.Store
-	10, // 24: hawkr.admin.seller.v1alpha1.GetStoreResponse.kyc:type_name -> hawkr.admin.seller.v1alpha1.KYCSummary
-	50, // 25: hawkr.admin.seller.v1alpha1.GetStoreResponse.active_measures:type_name -> hawkr.admin.seller.v1alpha1.Measure
-	51, // 26: hawkr.admin.seller.v1alpha1.GetStoreResponse.available_terminations:type_name -> hawkr.admin.seller.v1alpha1.TerminationOption
-	6,  // 27: hawkr.admin.seller.v1alpha1.GetStoreResponse.create_measure_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
-	52, // 28: hawkr.admin.seller.v1alpha1.KYCDocument.field:type_name -> hawkr.seller.v1alpha1.KYCField
-	52, // 29: hawkr.admin.seller.v1alpha1.KYCDocumentAccess.field:type_name -> hawkr.seller.v1alpha1.KYCField
-	45, // 30: hawkr.admin.seller.v1alpha1.KYCDocumentAccess.access_time:type_name -> google.protobuf.Timestamp
-	53, // 31: hawkr.admin.seller.v1alpha1.BusinessKYC.company_register_date:type_name -> google.type.Date
-	46, // 32: hawkr.admin.seller.v1alpha1.BusinessKYC.company_address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	3,  // 33: hawkr.admin.seller.v1alpha1.KYCReview.action:type_name -> hawkr.admin.seller.v1alpha1.KYCReviewAction
-	45, // 34: hawkr.admin.seller.v1alpha1.KYCReview.decide_time:type_name -> google.protobuf.Timestamp
-	45, // 35: hawkr.admin.seller.v1alpha1.KYCReview.registration_check_query_time:type_name -> google.protobuf.Timestamp
-	54, // 36: hawkr.admin.seller.v1alpha1.KYCReview.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	46, // 37: hawkr.admin.seller.v1alpha1.KYCRegistration.postal_address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	53, // 38: hawkr.admin.seller.v1alpha1.KYCRegistration.setup_date:type_name -> google.type.Date
-	5,  // 39: hawkr.admin.seller.v1alpha1.KYCRegistration.status:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationStatus
-	53, // 40: hawkr.admin.seller.v1alpha1.KYCRegistration.suspend_start_date:type_name -> google.type.Date
-	53, // 41: hawkr.admin.seller.v1alpha1.KYCRegistration.suspend_end_date:type_name -> google.type.Date
-	4,  // 42: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.outcome:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome
-	45, // 43: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.query_time:type_name -> google.protobuf.Timestamp
-	26, // 44: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.registration:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistration
-	52, // 45: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.mismatched_fields:type_name -> hawkr.seller.v1alpha1.KYCField
-	52, // 46: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.unverifiable_fields:type_name -> hawkr.seller.v1alpha1.KYCField
-	45, // 47: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.request_time:type_name -> google.protobuf.Timestamp
-	45, // 48: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.deadline_time:type_name -> google.protobuf.Timestamp
-	47, // 49: hawkr.admin.seller.v1alpha1.KYCApplication.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
-	23, // 50: hawkr.admin.seller.v1alpha1.KYCApplication.individual:type_name -> hawkr.admin.seller.v1alpha1.IndividualKYC
-	24, // 51: hawkr.admin.seller.v1alpha1.KYCApplication.business:type_name -> hawkr.admin.seller.v1alpha1.BusinessKYC
-	21, // 52: hawkr.admin.seller.v1alpha1.KYCApplication.documents:type_name -> hawkr.admin.seller.v1alpha1.KYCDocument
-	25, // 53: hawkr.admin.seller.v1alpha1.KYCApplication.reviews:type_name -> hawkr.admin.seller.v1alpha1.KYCReview
-	45, // 54: hawkr.admin.seller.v1alpha1.KYCApplication.submit_time:type_name -> google.protobuf.Timestamp
-	45, // 55: hawkr.admin.seller.v1alpha1.KYCApplication.decide_time:type_name -> google.protobuf.Timestamp
-	45, // 56: hawkr.admin.seller.v1alpha1.KYCApplication.create_time:type_name -> google.protobuf.Timestamp
-	45, // 57: hawkr.admin.seller.v1alpha1.KYCApplication.update_time:type_name -> google.protobuf.Timestamp
-	27, // 58: hawkr.admin.seller.v1alpha1.KYCApplication.registration_check:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
-	27, // 59: hawkr.admin.seller.v1alpha1.KYCApplication.pending_registration_check:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
-	54, // 60: hawkr.admin.seller.v1alpha1.KYCApplication.outstanding_issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	52, // 61: hawkr.admin.seller.v1alpha1.KYCApplication.issuable_fields:type_name -> hawkr.seller.v1alpha1.KYCField
-	6,  // 62: hawkr.admin.seller.v1alpha1.KYCApplication.approve_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
-	6,  // 63: hawkr.admin.seller.v1alpha1.KYCApplication.reject_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
-	6,  // 64: hawkr.admin.seller.v1alpha1.KYCApplication.requery_registration_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
-	47, // 65: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
-	2,  // 66: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.seller_type:type_name -> hawkr.admin.seller.v1alpha1.KYCSellerType
-	45, // 67: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.submit_time:type_name -> google.protobuf.Timestamp
-	45, // 68: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.decide_time:type_name -> google.protobuf.Timestamp
-	47, // 69: hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
-	29, // 70: hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse.applications:type_name -> hawkr.admin.seller.v1alpha1.KYCApplicationSummary
-	28, // 71: hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse.application:type_name -> hawkr.admin.seller.v1alpha1.KYCApplication
-	22, // 72: hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse.document_accesses:type_name -> hawkr.admin.seller.v1alpha1.KYCDocumentAccess
-	28, // 73: hawkr.admin.seller.v1alpha1.ApproveKYCResponse.application:type_name -> hawkr.admin.seller.v1alpha1.KYCApplication
-	54, // 74: hawkr.admin.seller.v1alpha1.RejectKYCRequest.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	28, // 75: hawkr.admin.seller.v1alpha1.RejectKYCResponse.application:type_name -> hawkr.admin.seller.v1alpha1.KYCApplication
-	27, // 76: hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse.registration_check:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
-	11, // 77: hawkr.admin.seller.v1alpha1.SellerAdminService.ListStores:input_type -> hawkr.admin.seller.v1alpha1.ListStoresRequest
-	13, // 78: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats:input_type -> hawkr.admin.seller.v1alpha1.GetStoreStatsRequest
-	15, // 79: hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores:input_type -> hawkr.admin.seller.v1alpha1.BatchGetStoresRequest
-	17, // 80: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore:input_type -> hawkr.admin.seller.v1alpha1.GetStoreRequest
-	18, // 81: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding:input_type -> hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest
-	30, // 82: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCApplications:input_type -> hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest
-	32, // 83: hawkr.admin.seller.v1alpha1.SellerAdminService.GetKYCApplication:input_type -> hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest
-	34, // 84: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCDocumentAccesses:input_type -> hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest
-	36, // 85: hawkr.admin.seller.v1alpha1.SellerAdminService.ApproveKYC:input_type -> hawkr.admin.seller.v1alpha1.ApproveKYCRequest
-	38, // 86: hawkr.admin.seller.v1alpha1.SellerAdminService.RejectKYC:input_type -> hawkr.admin.seller.v1alpha1.RejectKYCRequest
-	40, // 87: hawkr.admin.seller.v1alpha1.SellerAdminService.RequeryKYCRegistration:input_type -> hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest
-	12, // 88: hawkr.admin.seller.v1alpha1.SellerAdminService.ListStores:output_type -> hawkr.admin.seller.v1alpha1.ListStoresResponse
-	14, // 89: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats:output_type -> hawkr.admin.seller.v1alpha1.GetStoreStatsResponse
-	16, // 90: hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores:output_type -> hawkr.admin.seller.v1alpha1.BatchGetStoresResponse
-	20, // 91: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore:output_type -> hawkr.admin.seller.v1alpha1.GetStoreResponse
-	19, // 92: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding:output_type -> hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse
-	31, // 93: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCApplications:output_type -> hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse
-	33, // 94: hawkr.admin.seller.v1alpha1.SellerAdminService.GetKYCApplication:output_type -> hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse
-	35, // 95: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCDocumentAccesses:output_type -> hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse
-	37, // 96: hawkr.admin.seller.v1alpha1.SellerAdminService.ApproveKYC:output_type -> hawkr.admin.seller.v1alpha1.ApproveKYCResponse
-	39, // 97: hawkr.admin.seller.v1alpha1.SellerAdminService.RejectKYC:output_type -> hawkr.admin.seller.v1alpha1.RejectKYCResponse
-	41, // 98: hawkr.admin.seller.v1alpha1.SellerAdminService.RequeryKYCRegistration:output_type -> hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse
-	88, // [88:99] is the sub-list for method output_type
-	77, // [77:88] is the sub-list for method input_type
-	77, // [77:77] is the sub-list for extension type_name
-	77, // [77:77] is the sub-list for extension extendee
-	0,  // [0:77] is the sub-list for field type_name
+	51, // 22: hawkr.admin.seller.v1alpha1.RevealStoreContactRequest.reason:type_name -> hawkr.admin.common.v1alpha1.ContactRevealReason
+	48, // 23: hawkr.admin.seller.v1alpha1.RevealStoreContactResponse.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	52, // 24: hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse.tasks:type_name -> hawkr.seller.v1alpha1.OnboardingTask
+	8,  // 25: hawkr.admin.seller.v1alpha1.GetStoreResponse.store:type_name -> hawkr.admin.seller.v1alpha1.Store
+	10, // 26: hawkr.admin.seller.v1alpha1.GetStoreResponse.kyc:type_name -> hawkr.admin.seller.v1alpha1.KYCSummary
+	53, // 27: hawkr.admin.seller.v1alpha1.GetStoreResponse.active_measures:type_name -> hawkr.admin.seller.v1alpha1.Measure
+	54, // 28: hawkr.admin.seller.v1alpha1.GetStoreResponse.available_terminations:type_name -> hawkr.admin.seller.v1alpha1.TerminationOption
+	6,  // 29: hawkr.admin.seller.v1alpha1.GetStoreResponse.create_measure_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
+	55, // 30: hawkr.admin.seller.v1alpha1.KYCDocument.field:type_name -> hawkr.seller.v1alpha1.KYCField
+	55, // 31: hawkr.admin.seller.v1alpha1.KYCDocumentAccess.field:type_name -> hawkr.seller.v1alpha1.KYCField
+	47, // 32: hawkr.admin.seller.v1alpha1.KYCDocumentAccess.access_time:type_name -> google.protobuf.Timestamp
+	56, // 33: hawkr.admin.seller.v1alpha1.BusinessKYC.company_register_date:type_name -> google.type.Date
+	48, // 34: hawkr.admin.seller.v1alpha1.BusinessKYC.company_address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	3,  // 35: hawkr.admin.seller.v1alpha1.KYCReview.action:type_name -> hawkr.admin.seller.v1alpha1.KYCReviewAction
+	47, // 36: hawkr.admin.seller.v1alpha1.KYCReview.decide_time:type_name -> google.protobuf.Timestamp
+	47, // 37: hawkr.admin.seller.v1alpha1.KYCReview.registration_check_query_time:type_name -> google.protobuf.Timestamp
+	57, // 38: hawkr.admin.seller.v1alpha1.KYCReview.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
+	48, // 39: hawkr.admin.seller.v1alpha1.KYCRegistration.postal_address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	56, // 40: hawkr.admin.seller.v1alpha1.KYCRegistration.setup_date:type_name -> google.type.Date
+	5,  // 41: hawkr.admin.seller.v1alpha1.KYCRegistration.status:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationStatus
+	56, // 42: hawkr.admin.seller.v1alpha1.KYCRegistration.suspend_start_date:type_name -> google.type.Date
+	56, // 43: hawkr.admin.seller.v1alpha1.KYCRegistration.suspend_end_date:type_name -> google.type.Date
+	4,  // 44: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.outcome:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome
+	47, // 45: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.query_time:type_name -> google.protobuf.Timestamp
+	28, // 46: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.registration:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistration
+	55, // 47: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.mismatched_fields:type_name -> hawkr.seller.v1alpha1.KYCField
+	55, // 48: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.unverifiable_fields:type_name -> hawkr.seller.v1alpha1.KYCField
+	47, // 49: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.request_time:type_name -> google.protobuf.Timestamp
+	47, // 50: hawkr.admin.seller.v1alpha1.KYCRegistrationCheck.deadline_time:type_name -> google.protobuf.Timestamp
+	49, // 51: hawkr.admin.seller.v1alpha1.KYCApplication.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	25, // 52: hawkr.admin.seller.v1alpha1.KYCApplication.individual:type_name -> hawkr.admin.seller.v1alpha1.IndividualKYC
+	26, // 53: hawkr.admin.seller.v1alpha1.KYCApplication.business:type_name -> hawkr.admin.seller.v1alpha1.BusinessKYC
+	23, // 54: hawkr.admin.seller.v1alpha1.KYCApplication.documents:type_name -> hawkr.admin.seller.v1alpha1.KYCDocument
+	27, // 55: hawkr.admin.seller.v1alpha1.KYCApplication.reviews:type_name -> hawkr.admin.seller.v1alpha1.KYCReview
+	47, // 56: hawkr.admin.seller.v1alpha1.KYCApplication.submit_time:type_name -> google.protobuf.Timestamp
+	47, // 57: hawkr.admin.seller.v1alpha1.KYCApplication.decide_time:type_name -> google.protobuf.Timestamp
+	47, // 58: hawkr.admin.seller.v1alpha1.KYCApplication.create_time:type_name -> google.protobuf.Timestamp
+	47, // 59: hawkr.admin.seller.v1alpha1.KYCApplication.update_time:type_name -> google.protobuf.Timestamp
+	29, // 60: hawkr.admin.seller.v1alpha1.KYCApplication.registration_check:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
+	29, // 61: hawkr.admin.seller.v1alpha1.KYCApplication.pending_registration_check:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
+	57, // 62: hawkr.admin.seller.v1alpha1.KYCApplication.outstanding_issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
+	55, // 63: hawkr.admin.seller.v1alpha1.KYCApplication.issuable_fields:type_name -> hawkr.seller.v1alpha1.KYCField
+	6,  // 64: hawkr.admin.seller.v1alpha1.KYCApplication.approve_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
+	6,  // 65: hawkr.admin.seller.v1alpha1.KYCApplication.reject_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
+	6,  // 66: hawkr.admin.seller.v1alpha1.KYCApplication.requery_registration_unavailabilities:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailability
+	49, // 67: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	2,  // 68: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.seller_type:type_name -> hawkr.admin.seller.v1alpha1.KYCSellerType
+	47, // 69: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.submit_time:type_name -> google.protobuf.Timestamp
+	47, // 70: hawkr.admin.seller.v1alpha1.KYCApplicationSummary.decide_time:type_name -> google.protobuf.Timestamp
+	49, // 71: hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	31, // 72: hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse.applications:type_name -> hawkr.admin.seller.v1alpha1.KYCApplicationSummary
+	30, // 73: hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse.application:type_name -> hawkr.admin.seller.v1alpha1.KYCApplication
+	24, // 74: hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse.document_accesses:type_name -> hawkr.admin.seller.v1alpha1.KYCDocumentAccess
+	30, // 75: hawkr.admin.seller.v1alpha1.ApproveKYCResponse.application:type_name -> hawkr.admin.seller.v1alpha1.KYCApplication
+	57, // 76: hawkr.admin.seller.v1alpha1.RejectKYCRequest.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
+	30, // 77: hawkr.admin.seller.v1alpha1.RejectKYCResponse.application:type_name -> hawkr.admin.seller.v1alpha1.KYCApplication
+	29, // 78: hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse.registration_check:type_name -> hawkr.admin.seller.v1alpha1.KYCRegistrationCheck
+	11, // 79: hawkr.admin.seller.v1alpha1.SellerAdminService.ListStores:input_type -> hawkr.admin.seller.v1alpha1.ListStoresRequest
+	13, // 80: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats:input_type -> hawkr.admin.seller.v1alpha1.GetStoreStatsRequest
+	15, // 81: hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores:input_type -> hawkr.admin.seller.v1alpha1.BatchGetStoresRequest
+	17, // 82: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore:input_type -> hawkr.admin.seller.v1alpha1.GetStoreRequest
+	18, // 83: hawkr.admin.seller.v1alpha1.SellerAdminService.RevealStoreContact:input_type -> hawkr.admin.seller.v1alpha1.RevealStoreContactRequest
+	20, // 84: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding:input_type -> hawkr.admin.seller.v1alpha1.GetStoreOnboardingRequest
+	32, // 85: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCApplications:input_type -> hawkr.admin.seller.v1alpha1.ListKYCApplicationsRequest
+	34, // 86: hawkr.admin.seller.v1alpha1.SellerAdminService.GetKYCApplication:input_type -> hawkr.admin.seller.v1alpha1.GetKYCApplicationRequest
+	36, // 87: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCDocumentAccesses:input_type -> hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesRequest
+	38, // 88: hawkr.admin.seller.v1alpha1.SellerAdminService.ApproveKYC:input_type -> hawkr.admin.seller.v1alpha1.ApproveKYCRequest
+	40, // 89: hawkr.admin.seller.v1alpha1.SellerAdminService.RejectKYC:input_type -> hawkr.admin.seller.v1alpha1.RejectKYCRequest
+	42, // 90: hawkr.admin.seller.v1alpha1.SellerAdminService.RequeryKYCRegistration:input_type -> hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationRequest
+	12, // 91: hawkr.admin.seller.v1alpha1.SellerAdminService.ListStores:output_type -> hawkr.admin.seller.v1alpha1.ListStoresResponse
+	14, // 92: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreStats:output_type -> hawkr.admin.seller.v1alpha1.GetStoreStatsResponse
+	16, // 93: hawkr.admin.seller.v1alpha1.SellerAdminService.BatchGetStores:output_type -> hawkr.admin.seller.v1alpha1.BatchGetStoresResponse
+	22, // 94: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore:output_type -> hawkr.admin.seller.v1alpha1.GetStoreResponse
+	19, // 95: hawkr.admin.seller.v1alpha1.SellerAdminService.RevealStoreContact:output_type -> hawkr.admin.seller.v1alpha1.RevealStoreContactResponse
+	21, // 96: hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding:output_type -> hawkr.admin.seller.v1alpha1.GetStoreOnboardingResponse
+	33, // 97: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCApplications:output_type -> hawkr.admin.seller.v1alpha1.ListKYCApplicationsResponse
+	35, // 98: hawkr.admin.seller.v1alpha1.SellerAdminService.GetKYCApplication:output_type -> hawkr.admin.seller.v1alpha1.GetKYCApplicationResponse
+	37, // 99: hawkr.admin.seller.v1alpha1.SellerAdminService.ListKYCDocumentAccesses:output_type -> hawkr.admin.seller.v1alpha1.ListKYCDocumentAccessesResponse
+	39, // 100: hawkr.admin.seller.v1alpha1.SellerAdminService.ApproveKYC:output_type -> hawkr.admin.seller.v1alpha1.ApproveKYCResponse
+	41, // 101: hawkr.admin.seller.v1alpha1.SellerAdminService.RejectKYC:output_type -> hawkr.admin.seller.v1alpha1.RejectKYCResponse
+	43, // 102: hawkr.admin.seller.v1alpha1.SellerAdminService.RequeryKYCRegistration:output_type -> hawkr.admin.seller.v1alpha1.RequeryKYCRegistrationResponse
+	91, // [91:103] is the sub-list for method output_type
+	79, // [79:91] is the sub-list for method input_type
+	79, // [79:79] is the sub-list for extension type_name
+	79, // [79:79] is the sub-list for extension extendee
+	0,  // [0:79] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_seller_v1alpha1_seller_proto_init() }
@@ -3641,7 +3786,7 @@ func file_hawkr_admin_seller_v1alpha1_seller_proto_init() {
 	file_hawkr_admin_seller_v1alpha1_measure_proto_init()
 	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[3].OneofWrappers = []any{}
 	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[5].OneofWrappers = []any{}
-	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[22].OneofWrappers = []any{
+	file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[24].OneofWrappers = []any{
 		(*KYCApplication_Individual)(nil),
 		(*KYCApplication_Business)(nil),
 	}
@@ -3651,7 +3796,7 @@ func file_hawkr_admin_seller_v1alpha1_seller_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc), len(file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   36,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

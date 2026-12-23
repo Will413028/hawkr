@@ -1,0 +1,265 @@
+{
+ "mutants": [
+  {
+   "id": "store-contact-name-raw",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/admin.go",
+   "old": "ContactName: redact.Name(deref(s.ContactName))",
+   "new": "ContactName: deref(s.ContactName)",
+   "test": "internal/httpapi/seller ^TestAdminStoreReadsMaskTheContact$",
+   "why": "後台店家回應帶出聯絡人姓名"
+  },
+  {
+   "id": "store-contact-mobile-raw",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/admin.go",
+   "old": "ContactMobile: redact.Phone(deref(s.ContactMobile))",
+   "new": "ContactMobile: deref(s.ContactMobile)",
+   "test": "internal/httpapi/seller ^TestAdminStoreReadsMaskTheContact$",
+   "why": "後台店家回應帶出手機"
+  },
+  {
+   "id": "store-contact-phone-raw",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/admin.go",
+   "old": "ContactPhone: redact.Phone(deref(s.ContactPhone))",
+   "new": "ContactPhone: deref(s.ContactPhone)",
+   "test": "internal/httpapi/seller ^TestAdminStoreReadsMaskTheContact$",
+   "why": "後台店家回應帶出電話"
+  },
+  {
+   "id": "store-address-raw",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/admin.go",
+   "old": "postal.ToProto(redact.Address(*s.Address))",
+   "new": "postal.ToProto(*s.Address)",
+   "test": "internal/httpapi/seller ^TestAdminStoreReadsMaskTheContact$",
+   "why": "後台店家回應帶出地址行"
+  },
+  {
+   "id": "account-email-raw",
+   "stack": "go",
+   "file": "backend/internal/httpapi/identity/admin.go",
+   "old": "Email: redact.Email(a.Email)",
+   "new": "Email: a.Email",
+   "test": "internal/httpapi/identity ^TestAccountReadsMaskTheEmail$",
+   "why": "帳號回應帶出完整 email"
+  },
+  {
+   "id": "one-rune-local-part-shows",
+   "stack": "go",
+   "file": "backend/internal/platform/redact/redact.go",
+   "old": "if len(local) <= 1 {",
+   "new": "if len(local) < 1 {",
+   "test": "internal/platform/redact ^TestEmail$",
+   "why": "單一字元的本地端沒有全遮"
+  },
+  {
+   "id": "empty-phone-looks-filled",
+   "stack": "go",
+   "file": "backend/internal/platform/redact/redact.go",
+   "old": "case len(r) == 0:\n\t\treturn \"\"",
+   "new": "case len(r) == 0:\n\t\treturn hidden",
+   "test": "internal/platform/redact ^TestPhone$",
+   "why": "沒有電話卻顯示遮罩"
+  },
+  {
+   "id": "address-keeps-the-lines",
+   "stack": "go",
+   "file": "backend/internal/platform/redact/redact.go",
+   "old": "a.Lines = nil\n\t",
+   "new": "",
+   "test": "internal/platform/redact ^TestAddressKeepsOnlyTheArea$",
+   "why": "遮罩地址保留地址行"
+  },
+  {
+   "id": "contact-reveal-without-a-reason",
+   "stack": "go",
+   "file": "backend/internal/platform/reveal/reveal.go",
+   "old": "if !slices.Contains(ContactReasons(), g.Reason) {",
+   "new": "if !slices.Contains(ContactReasons(), g.Reason) && g.Reason == \"OTHER\" {",
+   "test": "internal/platform/reveal ^TestContactGroundsNeedAKnownReason$",
+   "why": "拿掉揭露理由檢查"
+  },
+  {
+   "id": "contact-reveal-any-case-reference",
+   "stack": "go",
+   "file": "backend/internal/platform/reveal/reveal.go",
+   "old": "return CheckCaseReference(g.CaseReference)",
+   "new": "return CheckCaseReference(\"\")",
+   "test": "internal/platform/reveal ^TestContactGroundsCheckTheCaseReference$",
+   "why": "案件編號不檢查"
+  },
+  {
+   "id": "contact-reveal-detail-without-case",
+   "stack": "go",
+   "file": "backend/internal/platform/reveal/reveal.go",
+   "old": "detail[\"case_reference\"] = caseReference",
+   "new": "_ = caseReference",
+   "test": "internal/platform/reveal ^TestContactGroundsAuditDetail$",
+   "why": "紀錄不寫案件編號"
+  },
+  {
+   "id": "store-reveal-skips-validation",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/profile/reveal.go",
+   "old": "if err := grounds.Validate(); err != nil {",
+   "new": "if err := grounds.Validate(); err != nil && actor.AdminID == 0 {",
+   "test": "internal/modules/seller ^TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing$",
+   "why": "沒有理由也能揭露"
+  },
+  {
+   "id": "store-reveal-without-a-record",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/profile/reveal.go",
+   "old": "return s.d.Audit.Record(ctx, revealEntry(actor, storeID, grounds))",
+   "new": "_ = revealEntry(actor, storeID, grounds)\n\t\treturn nil",
+   "test": "internal/modules/seller ^TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing$",
+   "why": "揭露不寫後台紀錄"
+  },
+  {
+   "id": "store-reveal-returns-unrecorded-values",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/profile/reveal.go",
+   "old": "return model.Store{}, err\n\t}\n\treturn out, nil",
+   "new": "return out, err\n\t}\n\treturn out, nil",
+   "test": "internal/modules/seller ^TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing$",
+   "why": "紀錄寫不進去仍回原值"
+  },
+  {
+   "id": "account-reveal-skips-validation",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/reveal.go",
+   "old": "if err := grounds.Validate(); err != nil {",
+   "new": "if err := grounds.Validate(); err != nil && actor.AdminID == 0 {",
+   "test": "internal/modules/identity ^TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing$",
+   "why": "沒有理由也能揭露"
+  },
+  {
+   "id": "account-reveal-without-a-record",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/reveal.go",
+   "old": "return m.d.Audit.Record(ctx, revealEntry(actor, accountID, grounds))",
+   "new": "_ = revealEntry(actor, accountID, grounds)\n\t\treturn nil",
+   "test": "internal/modules/identity ^TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing$",
+   "why": "揭露不寫後台紀錄"
+  },
+  {
+   "id": "account-reveal-returns-unrecorded-values",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/reveal.go",
+   "old": "return \"\", err\n\t}\n\treturn email, nil",
+   "new": "return email, err\n\t}\n\treturn email, nil",
+   "test": "internal/modules/identity ^TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing$",
+   "why": "紀錄寫不進去仍回原值"
+  },
+  {
+   "id": "account-reveal-reads-deleted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/reveal.go",
+   "old": "if a.Deleted {",
+   "new": "if a.Deleted && accountID == 0 {",
+   "test": "internal/modules/identity ^TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing$",
+   "why": "已刪除的帳號仍可揭露"
+  },
+  {
+   "id": "account-query-takes-any-number",
+   "stack": "go",
+   "file": "backend/internal/modules/identity/internal/account/list.go",
+   "old": "return id, err == nil && id > 0",
+   "new": "return id, err == nil || id == 0",
+   "test": "internal/modules/identity/internal/account ^TestAccountQueryTakesOnlyAnAccountID$",
+   "why": "非帳號 ID 的文字也當成條件通過"
+  },
+  {
+   "id": "account-query-ignored-when-not-an-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/list.go",
+   "old": "if !ok {",
+   "new": "if !ok && q == \"\" {",
+   "test": "internal/modules/identity ^TestListAccounts$",
+   "why": "query 不是帳號 ID 時列出全部"
+  },
+  {
+   "id": "email-filter-matches-a-part",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/store/accounts.sql.go",
+   "old": "lower(a.email) = $3::text)\n  AND (NOT",
+   "new": "strpos(lower(a.email), $3::text) > 0)\n  AND (NOT",
+   "test": "internal/modules/identity ^TestListAccountsByExactEmail$",
+   "why": "email 部分比對"
+  },
+  {
+   "id": "store-query-matches-the-phone",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+   "old": "st.store_name ILIKE $3::text ESCAPE '\\' OR\n",
+   "new": "st.store_name ILIKE $3::text ESCAPE '\\' OR\n    st.contact_phone ILIKE $3::text ESCAPE '\\' OR\n",
+   "test": "internal/modules/seller ^TestAdminStoresFiltersAndDerivedFields$",
+   "why": "店家搜尋比對聯絡電話"
+  },
+  {
+   "id": "store-reveal-shares-the-read-permission",
+   "stack": "go",
+   "file": "backend/internal/httpapi/adminauth/adminauth.go",
+   "old": "requires(adminperm.SellerStoreContactsReveal, auditAudited)",
+   "new": "requires(adminperm.SellerStoresGet, auditAudited)",
+   "test": "internal/httpapi/adminauth ^TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles$",
+   "why": "揭露沒有自己的權限"
+  },
+  {
+   "id": "account-reveal-shares-the-read-permission",
+   "stack": "go",
+   "file": "backend/internal/httpapi/adminauth/adminauth.go",
+   "old": "requires(adminperm.IdentityAccountEmailsReveal, auditAudited)",
+   "new": "requires(adminperm.IdentityAccountsGet, auditAudited)",
+   "test": "internal/httpapi/adminauth ^TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles$",
+   "why": "揭露沒有自己的權限"
+  },
+  {
+   "id": "admin-dialog-submits-without-a-reason",
+   "stack": "admin",
+   "file": "admin/src/components/UI/RevealDialog.tsx",
+   "old": "if (submitting || reason === 0) return;",
+   "new": "if (submitting) return;",
+   "test": "tests/contact-reveal.test.ts 揭露聯絡資料：理由必選",
+   "why": "沒選理由也送出"
+  },
+  {
+   "id": "admin-dialog-cannot-retry",
+   "stack": "admin",
+   "file": "admin/src/components/UI/RevealDialog.tsx",
+   "old": "setSubmitting(false);\n",
+   "new": "",
+   "test": "tests/contact-reveal.test.ts 揭露信箱：失敗顯示伺服器句子",
+   "why": "失敗後不能再送"
+  },
+  {
+   "id": "admin-reveal-survives-pagehide",
+   "stack": "admin",
+   "file": "admin/src/lib/use-revealed.ts",
+   "old": "window.addEventListener(\"pagehide\", mask);",
+   "new": "",
+   "test": "tests/contact-reveal.test.ts 揭露信箱：失敗顯示伺服器句子",
+   "why": "關頁不遮回"
+  },
+  {
+   "id": "admin-page-shows-the-masked-contact-after-reveal",
+   "stack": "admin",
+   "file": "admin/src/app/admin/merchants/[id]/page.tsx",
+   "old": "if (!revealed) return store;",
+   "new": "if (!revealed || revealed) return store;",
+   "test": "tests/contact-reveal.test.ts 揭露聯絡資料：不進快取",
+   "why": "揭露後仍顯示遮罩值"
+  },
+  {
+   "id": "admin-member-search-sends-email-as-query",
+   "stack": "admin",
+   "file": "admin/src/app/admin/members/account-list.ts",
+   "old": "text.includes(\"@\")",
+   "new": "text.includes(\"\\n\")",
+   "test": "tests/contact-reveal.test.ts 會員搜尋",
+   "why": "完整信箱當成帳號 ID 送出"
+  }
+ ]
+}

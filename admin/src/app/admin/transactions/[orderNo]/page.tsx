@@ -15,11 +15,12 @@ import {
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { addressText } from "@/app/admin/merchants/[id]/store-detail";
 import { Button, StatusBadge } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
+import { useRevealed } from "@/lib/use-revealed";
 import {
 	amountText,
 	movementKindText,
@@ -206,15 +207,8 @@ function Lines({ order }: { order: AdminOrder }) {
 }
 
 function Recipient({ order }: { order: AdminOrder }) {
-	const [revealed, setRevealed] =
-		useState<RevealRecipientContactResponse | null>(null);
+	const [revealed, setRevealed] = useRevealed<RevealRecipientContactResponse>();
 	const [dialogOpen, setDialogOpen] = useState(false);
-
-	useEffect(() => {
-		const mask = () => setRevealed(null);
-		window.addEventListener("pagehide", mask);
-		return () => window.removeEventListener("pagehide", mask);
-	}, []);
 
 	const recipient = revealed ? revealed.recipient : order.recipient;
 	const address = recipient?.address;

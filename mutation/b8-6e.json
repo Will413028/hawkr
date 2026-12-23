@@ -22,8 +22,8 @@
       "id": "reveal-accepts-any-case-reference",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/model/reveal.go",
-      "old": "if g.CaseReference != \"\" {",
-      "new": "if g.CaseReference == \"never\" {",
+      "old": "return reveal.CheckCaseReference(g.CaseReference)",
+      "new": "return reveal.CheckCaseReference(\"\")",
       "test": "internal/modules/ordering/internal/model ^TestRevealGroundsCheckAGivenCaseReference$",
       "why": "案件編號不檢查"
     },
@@ -49,7 +49,7 @@
       "id": "name-not-masked",
       "stack": "go",
       "file": "backend/internal/httpapi/ordering/mapping.go",
-      "old": "out.Name = maskName(r.Name)",
+      "old": "out.Name = redact.Name(r.Name)",
       "new": "out.Name = r.Name",
       "test": "internal/httpapi/ordering ^TestDelegatedReadsAreScopedToTheSessionStoreAndMasked$",
       "why": "姓名不遮"
@@ -57,10 +57,10 @@
     {
       "id": "two-rune-name-shows-the-last",
       "stack": "go",
-      "file": "backend/internal/httpapi/ordering/mapping.go",
-      "old": "return string(r[0]) + \"***\"\n\tdefault:",
-      "new": "return string(r[0]) + \"***\" + string(r[1])\n\tdefault:",
-      "test": "internal/httpapi/ordering ^TestMaskNameKeepsOnlyTheOuterRunes$",
+      "file": "backend/internal/platform/redact/redact.go",
+      "old": "return string(r[0]) + hidden\n\tdefault:",
+      "new": "return string(r[0]) + hidden + string(r[1])\n\tdefault:",
+      "test": "internal/platform/redact ^TestName$",
       "why": "兩個字的姓名整個露出"
     },
     {

@@ -25,13 +25,16 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	if in.Filter.Role != "" && in.Filter.Role != model.RoleSeller {
 		return model.AccountPage{}, fmt.Errorf("identity：未知的角色 %q", in.Filter.Role)
 	}
-	pattern, accountID := "", int64(0)
+	accountID := int64(0)
 	if q := strings.TrimSpace(in.Filter.Query); q != "" {
-		pattern = "%" + escapeLike(q) + "%"
-		accountID, _ = strconv.ParseInt(q, 10, 64)
+		id, ok := accountIDQuery(q)
+		if !ok {
+			return model.AccountPage{}, nil
+		}
+		accountID = id
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Filter.Email))
-	params := store.ListAccountsParams{Role: string(in.Filter.Role), Pattern: pattern, AccountID: accountID, Email: email, MaxRows: in.Size + 1}
+	params := store.ListAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, MaxRows: in.Size + 1}
 	if in.After != nil {
 		params.HasCursor, params.AfterCreated, params.AfterID = true, in.After.CreatedAt, in.After.ID
 	}
@@ -40,7 +43,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	if err != nil {
 		return model.AccountPage{}, fmt.Errorf("identity：列出帳號：%w", err)
 	}
-	total, err := q.CountAccounts(ctx, store.CountAccountsParams{Role: string(in.Filter.Role), Pattern: pattern, AccountID: accountID, Email: email})
+	total, err := q.CountAccounts(ctx, store.CountAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email})
 	if err != nil {
 		return model.AccountPage{}, fmt.Errorf("identity：計算帳號數：%w", err)
 	}
@@ -68,6 +71,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	return page, nil
 }
 
-func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+func accountIDQuery(q string) (int64, bool) {
+	id, err := strconv.ParseInt(q, 10, 64)
+	return id, err == nil && id > 0
 }

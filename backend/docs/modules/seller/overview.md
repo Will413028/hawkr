@@ -32,6 +32,9 @@
 ### 1.4 不在本模組
 
 - 後台的店家 Connect 方法（`SellerAdminService`：清單、統計、讀取、KYC 審核；停權與關店由措施產生，後台沒有直接關店的方法）：`internal/httpapi/seller` 的 `Admin`，授權由 service 名稱（管理員）。後台刪整個帳號是 `IdentityAdminService.DeleteAccount`，呼叫 `accountdeletion`（管理員為申請者、本模組為參與者，同一個 transaction）。
+- 後台的店家回應（`ListStores`、`BatchGetStores`、`GetStore`）一律遮罩聯絡資料（`platform/redact`，與訂單收件資料同一套）：`contact_name` 只露首尾字，`contact_mobile` 與 `contact_phone` 只露末三碼（不足 9 字全遮），`address` 保留國家、縣市與行政區，清掉郵遞區號與地址行；沒有值的欄位仍是空的。`store_name`、`support_email` 與商家認證的公司登記資料不遮。
+- `ListStores.query` 比對店名（部分、不分大小寫）或 `store_code`（完全相同），不比對任何聯絡資料。
+- `SellerAdminService.RevealStoreContact(id, reason, case_reference)` 回聯絡人姓名、手機、電話與地址的原值，權限 `seller.store_contacts.reveal`。已關閉的店照 `GetStore` 回傳，個資清理後的欄位是空的；不存在的店回 `not_found`。讀取與後台紀錄在同一個 transaction（對象 `store`、店家 ID；`detail` 只有理由代碼與案件編號），寫不進紀錄就不回原值。理由代碼與各自的使用時機、案件編號規則見 `identity.md` §6.1。
 - `SellerAdminService.BatchGetStores(ids)`（D93，AIP-231）：給後台列表以 `store_id` 批次取店家（商品、訂單等列表顯示店名）。`ids` 1 到 100 個、每個是正整數；回應是完整的後台 `Store`，依請求順序、重複的 id 只回一次，已關閉與停權的店照樣回傳；任何一個 id 找不到整批回 `NOT_FOUND`（後台看得到全部店家，沒有「從沒公開過」要藏，與公開 `BatchGetStores` 的部分結果不同）。權限 `seller.stores.batch_get`，唯讀不留稽核。模組方法 `StoresByIDs`。
 
 - 每個 Connect 方法的能力宣告與啟動檢查：`internal/httpapi/seller`（宣告表、只掛在 `SellerAppService` 的 interceptor 呼叫 `ActingStore`）。本模組只回 `apperr` 的分類；停權的 PermissionDenied 帶 `apperr.ReasonSellerSuspended`，前置條件的 FailedPrecondition 帶 `apperr.ReasonSellerRequirementMissing`（`model.Authorize`，`TestAuthorizeDenialsCarryTheirReason`）。

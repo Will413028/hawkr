@@ -9,6 +9,11 @@ type Formatter = (v: Values) => string;
 const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"admin.catalog.CollectionKind.COLLECTION_KIND_RULE": () => "規則集合",
 	"admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL": () => "人工集合",
+	"admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_USER_SUPPORT": () => "客服聯繫",
+	"admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_REVIEW_FOLLOW_UP": () => "審核與治理聯繫",
+	"admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_BUYER_COMPLAINT": () => "買家客訴",
+	"admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_LEGAL_REQUEST": () => "法律要求",
+	"admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_RISK_INVESTIGATION": () => "風險調查",
 	"admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE": () => "人工操作",
 	"admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED": () => "排程執行",
 	"admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT": () => "開通",

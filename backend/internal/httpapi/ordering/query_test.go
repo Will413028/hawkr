@@ -377,27 +377,6 @@ func TestDelegatedReadsOfAnotherStoresOrderAreNotFoundAndNamedToTheAudit(t *test
 	}
 }
 
-func TestMaskPhoneShowsOnlyTheLastThreeDigits(t *testing.T) {
-	for phone, want := range map[string]string{
-		"0912345678": "***-678", "022345678": "***-678", "12345678": "***", "678": "***", "": "***",
-	} {
-		if got := maskPhone(phone); got != want {
-			t.Errorf("maskPhone(%q) = %q, want %q", phone, got, want)
-		}
-	}
-}
-
-func TestMaskNameKeepsOnlyTheOuterRunes(t *testing.T) {
-	for name, want := range map[string]string{
-		"": "", "王": "***", "王明": "王***", "王小明": "王***明", "歐陽小明": "歐***明",
-		"A": "***", "Al": "A***", "Amy": "A***y", "John Smith": "J***h",
-	} {
-		if got := maskName(name); got != want {
-			t.Errorf("maskName(%q) = %q, want %q", name, got, want)
-		}
-	}
-}
-
 func TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote(t *testing.T) {
 	reads := &fakeReads{admin: modordering.AdminOrderDetail{OrderDetail: modordering.OrderDetail{Order: sampleOrder()}}}
 	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})

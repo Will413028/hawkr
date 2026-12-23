@@ -24,12 +24,14 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -84,7 +86,7 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: Migrations()}))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}))
 	f := &fixture{
 		db:     d,
 		now:    time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
@@ -468,13 +470,11 @@ func TestListAccounts(t *testing.T) {
 		!slices.Equal(page.Accounts[0].Roles, []Role{RoleSeller}) {
 		t.Fatalf("賣家 = %+v, %v", page, err)
 	}
-	page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Query: "A_1"}, After: nil, Size: 0})
-	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != ids[0] {
-		t.Fatalf("搜尋 email = %+v, %v", page, err)
-	}
-	page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Query: "_"}, After: nil, Size: 0})
-	if err != nil || len(page.Accounts) != 1 {
-		t.Fatalf("搜尋 _ = %+v, %v", page, err)
+	for _, partial := range []string{"a_1", "b@example.com", "example.com", "0"} {
+		page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Query: partial}, After: nil, Size: 0})
+		if err != nil || len(page.Accounts) != 0 || page.Total != 0 || page.Next != nil {
+			t.Fatalf("query 只比對帳號 ID，%q 卻得到 %+v, %v", partial, page, err)
+		}
 	}
 	_, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{}, After: nil, Size: -1})
 	wantKind(t, err, apperr.KindInvalidInput)
@@ -533,6 +533,57 @@ func TestListAccountsByID(t *testing.T) {
 	page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Query: q + "9"}, After: nil, Size: 0})
 	if err != nil || len(page.Accounts) != 0 || page.Total != 0 {
 		t.Fatalf("ID 只比對完全相符 = %+v, %v", page, err)
+	}
+}
+
+func TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.emails["user_1"] = "owner@example.com"
+	id := f.account(t, "user_1")
+	audit := adminaudit.New(f.db, time.Now)
+	actor := adminaudit.Actor{AdminID: 9, Action: "reveal"}
+	grounds := reveal.ContactGrounds{Reason: reveal.ContactReasonUserSupport, CaseReference: "HK-2026-1"}
+	records := func() []adminaudit.Record {
+		t.Helper()
+		got, err := audit.List(ctx, adminaudit.Filter{TargetType: "account"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	email, err := f.m.AdminRevealEmail(ctx, actor, id, reveal.ContactGrounds{})
+	wantKind(t, err, apperr.KindInvalidInput)
+	if email != "" || len(records()) != 0 {
+		t.Fatalf("沒有理由卻得到 %q，紀錄 %v", email, records())
+	}
+
+	email, err = f.m.AdminRevealEmail(ctx, actor, id, grounds)
+	if err != nil || email != "owner@example.com" {
+		t.Fatalf("reveal = %q, %v", email, err)
+	}
+	got := records()
+	if len(got) != 1 || got[0].TargetID != strconv.FormatInt(id, 10) || got[0].AdminID != 9 {
+		t.Fatalf("records = %+v", got)
+	}
+	if detail := string(got[0].Detail); !strings.Contains(detail, "USER_SUPPORT") || !strings.Contains(detail, "HK-2026-1") || strings.Contains(detail, "owner") {
+		t.Fatalf("detail = %s", detail)
+	}
+
+	email, err = f.m.AdminRevealEmail(ctx, adminaudit.Actor{Action: "reveal"}, id, grounds)
+	if err == nil || email != "" {
+		t.Fatalf("稽核寫不進去卻回了 %q, %v", email, err)
+	}
+
+	if err := f.m.DeleteAccount(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.m.AdminRevealEmail(ctx, actor, id, grounds)
+	wantKind(t, err, apperr.KindNotFound)
+	if len(records()) != 1 {
+		t.Fatalf("records = %+v", records())
 	}
 }
 

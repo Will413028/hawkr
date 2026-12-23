@@ -29,6 +29,10 @@ var limitsGoTargets = map[string]struct{ Dir, Package string }{
 	"admin.ordering": {"backend/internal/httpapi/ordering", "ordering"},
 
 	"payment": {"backend/internal/modules/payment/internal/model", "model"},
+
+	"admin.identity": {"backend/internal/httpapi/identity", "identity"},
+
+	"admin.seller": {"backend/internal/httpapi/seller", "seller"},
 }
 
 const (

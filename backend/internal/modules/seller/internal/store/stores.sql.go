@@ -59,7 +59,6 @@ WHERE st.status = ANY($1::text[])
   AND (
     $3::text IS NULL OR
     st.store_name ILIKE $3::text ESCAPE '\' OR
-    st.contact_phone ILIKE $3::text ESCAPE '\' OR
     st.store_code = $4::bigint
   )
   AND (

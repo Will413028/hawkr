@@ -16,6 +16,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/redact"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
 type AdminModule interface {
@@ -32,6 +35,7 @@ type AdminModule interface {
 	ApproveKYC(context.Context, model.ApproveKYCInput) (model.KYCAdminApplication, error)
 	RejectKYC(context.Context, model.RejectKYCInput) (model.KYCAdminApplication, error)
 	RequeryKYCRegistration(context.Context, model.RequeryKYCRegistrationInput) (model.RegistrationCheck, error)
+	AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID int64, grounds reveal.ContactGrounds) (model.Store, error)
 }
 
 type Admin struct {
@@ -60,15 +64,16 @@ func (h *Admin) toStore(s model.Store) (*adminpb.Store, error) { return toAdminS
 func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	out := &adminpb.Store{
 		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), AccountId: rpc.FormatID(s.AccountID),
-		StoreName: s.StoreName, Description: deref(s.Description), ContactPhone: deref(s.ContactPhone),
-		ContactName: deref(s.ContactName), ContactMobile: deref(s.ContactMobile), SupportEmail: deref(s.SupportEmail),
-		Prize: deref(s.Prize), WebsiteUrl: deref(s.WebsiteURL),
+		StoreName: s.StoreName, Description: deref(s.Description), ContactPhone: redact.Phone(deref(s.ContactPhone)),
+		ContactName: redact.Name(deref(s.ContactName)), ContactMobile: redact.Phone(deref(s.ContactMobile)),
+		SupportEmail: deref(s.SupportEmail),
+		Prize:        deref(s.Prize), WebsiteUrl: deref(s.WebsiteURL),
 		OnboardingCompleted: s.OnboardingCompleted,
 		Status:              rpc.EnumToProto[pb.StoreStatus](s.Status),
 		CreateTime:          timestamppb.New(s.CreatedAt), UpdateTime: timestamppb.New(s.UpdatedAt),
 	}
 	if s.Address != nil {
-		out.Address = postal.ToProto(*s.Address)
+		out.Address = postal.ToProto(redact.Address(*s.Address))
 	}
 	if s.Closure != nil {
 		out.CloseTime = timestamppb.New(s.Closure.ClosedAt)
@@ -234,6 +239,34 @@ func (h *Admin) GetStore(ctx context.Context, req *connect.Request[adminpb.GetSt
 			out.Kyc.DecideTime = timestamppb.New(*application.DecidedAt)
 		}
 		out.Kyc.DecideDeadline = toDeadline(application.DecideDeadline)
+	}
+	return connect.NewResponse(out), nil
+}
+
+var revealContactPaths = rpc.FieldPaths{"reason": "reason", "case_reference": "case_reference"}
+
+func (h *Admin) RevealStoreContact(ctx context.Context, req *connect.Request[adminpb.RevealStoreContactRequest]) (*connect.Response[adminpb.RevealStoreContactResponse], error) {
+	admin, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	grounds := reveal.ContactGrounds{
+		Reason:        rpc.EnumFromProto[reveal.ContactReason](req.Msg.GetReason()),
+		CaseReference: req.Msg.GetCaseReference(),
+	}
+	s, err := h.m.AdminRevealContact(ctx, adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, id, grounds)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, revealContactPaths)
+	}
+	out := &adminpb.RevealStoreContactResponse{
+		ContactName: deref(s.ContactName), ContactMobile: deref(s.ContactMobile), ContactPhone: deref(s.ContactPhone),
+	}
+	if s.Address != nil {
+		out.Address = postal.ToProto(*s.Address)
 	}
 	return connect.NewResponse(out), nil
 }

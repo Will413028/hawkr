@@ -16,9 +16,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/login"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/session"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -41,6 +43,8 @@ type Deps struct {
 
 	Now    func() time.Time
 	Logger *slog.Logger
+
+	Audit *adminaudit.Log
 }
 
 type Role = model.Role
@@ -177,9 +181,12 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
+	if d.Audit == nil && d.DB != nil && d.Now != nil {
+		d.Audit = adminaudit.New(d.DB, d.Now)
+	}
 	a := account.New(account.Deps{
 		DB: d.DB, Events: d.Events,
-		Now: d.Now, Logger: d.Logger,
+		Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	})
 	sess := session.New(session.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})
 	return &Module{
@@ -192,6 +199,10 @@ func New(d Deps) *Module {
 			Now: d.Now, Logger: d.Logger,
 		}),
 	}
+}
+
+func (m *Module) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) (string, error) {
+	return m.account.AdminRevealEmail(ctx, actor, accountID, grounds)
 }
 
 func (m *Module) Account(ctx context.Context, id int64) (Account, error) {

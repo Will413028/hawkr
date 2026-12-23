@@ -5,6 +5,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
 const revealAuditTarget = "order"
@@ -30,9 +31,6 @@ func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Act
 }
 
 func revealEntry(actor adminaudit.Actor, orderNo string, grounds model.RevealGrounds) adminaudit.Entry {
-	detail := map[string]any{"reason": string(grounds.Reason)}
-	if grounds.CaseReference != "" {
-		detail["case_reference"] = grounds.CaseReference
-	}
+	detail := reveal.AuditDetail(string(grounds.Reason), grounds.CaseReference)
 	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: orderNo, Detail: detail}
 }

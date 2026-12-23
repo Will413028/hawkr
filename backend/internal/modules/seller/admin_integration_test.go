@@ -6,10 +6,14 @@ import (
 	"context"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -263,8 +267,10 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	if got := idsOf(StoreListInput{Query: "小農"}); !slices.Equal(got, []int64{farm.StoreID}) {
 		t.Fatalf("name=%v", got)
 	}
-	if got := idsOf(StoreListInput{Query: "0222334"}); !slices.Equal(got, []int64{phoneStore.StoreID}) {
-		t.Fatalf("phone=%v", got)
+	for _, q := range []string{"0222334", "0222334455"} {
+		if got := idsOf(StoreListInput{Query: q}); len(got) != 0 {
+			t.Fatalf("contact phone %q matched %v", q, got)
+		}
 	}
 	if got := idsOf(StoreListInput{Query: "2600000222"}); !slices.Equal(got, []int64{other.StoreID}) {
 		t.Fatalf("store code=%v", got)
@@ -573,5 +579,51 @@ func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
 	}
 	if _, err := f.module.StoresByIDs(ctx, []int64{0}); err == nil {
 		t.Fatal("a non-positive id is rejected")
+	}
+}
+
+func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, opened := f.open(t)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET contact_name = '王小明', contact_mobile = '0912345678', contact_phone = '0222334455' WHERE store_id = $1", opened.StoreID); err != nil {
+		t.Fatal(err)
+	}
+	audit := adminaudit.New(f.db, time.Now)
+	actor := adminaudit.Actor{AdminID: 9, Action: "reveal"}
+	grounds := reveal.ContactGrounds{Reason: reveal.ContactReasonReviewFollowUp}
+	records := func() []adminaudit.Record {
+		t.Helper()
+		got, err := audit.List(ctx, adminaudit.Filter{TargetType: "store"})
+		must(t, err)
+		return got
+	}
+
+	refused, err := f.module.AdminRevealContact(ctx, actor, opened.StoreID, reveal.ContactGrounds{})
+	if apperr.KindOf(err) != apperr.KindInvalidInput || refused.ContactName != nil || len(records()) != 0 {
+		t.Fatalf("no reason = %+v, %v, %v", refused, err, records())
+	}
+	got, err := f.module.AdminRevealContact(ctx, actor, opened.StoreID, grounds)
+	must(t, err)
+	if got.ContactName == nil || *got.ContactName != "王小明" || *got.ContactMobile != "0912345678" || *got.ContactPhone != "0222334455" {
+		t.Fatalf("revealed = %+v", got)
+	}
+	logged := records()
+	if len(logged) != 1 || logged[0].TargetID != strconv.FormatInt(opened.StoreID, 10) || logged[0].AdminID != 9 {
+		t.Fatalf("records = %+v", logged)
+	}
+	for _, private := range []string{"王小明", "0912345678", "0222334455"} {
+		if strings.Contains(string(logged[0].Detail), private) {
+			t.Fatalf("detail carries %s: %s", private, logged[0].Detail)
+		}
+	}
+	failed, err := f.module.AdminRevealContact(ctx, adminaudit.Actor{Action: "reveal"}, opened.StoreID, grounds)
+	if err == nil || failed.ContactName != nil {
+		t.Fatalf("unrecorded reveal = %+v, %v", failed, err)
+	}
+	_, err = f.module.AdminRevealContact(ctx, actor, opened.StoreID+999, grounds)
+	if apperr.KindOf(err) != apperr.KindNotFound || len(records()) != 1 {
+		t.Fatalf("missing store = %v, records %v", err, records())
 	}
 }

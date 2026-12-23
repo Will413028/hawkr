@@ -133,6 +133,7 @@ var declarations = map[string]declaration{
 	identityv1alpha1connect.IdentityAdminServiceGetSessionProcedure:                exempt(sessionReason, auditReadOnly),
 	identityv1alpha1connect.IdentityAdminServiceListAccountsProcedure:              requires(adminperm.IdentityAccountsList, auditReadOnly),
 	identityv1alpha1connect.IdentityAdminServiceGetAccountProcedure:                requires(adminperm.IdentityAccountsGet, auditReadOnly),
+	identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure:        requires(adminperm.IdentityAccountEmailsReveal, auditAudited),
 	identityv1alpha1connect.IdentityAdminServiceDeleteAccountProcedure:             requires(adminperm.IdentityAccountsDelete, auditPending),
 	identityv1alpha1connect.IdentityAdminServiceSignOutProcedure:                   exempt(sessionReason, auditReadOnly),
 
@@ -140,6 +141,7 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAdminServiceGetStoreStatsProcedure:           requires(adminperm.SellerStoreStatsGet, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceBatchGetStoresProcedure:          requires(adminperm.SellerStoresBatchGet, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceGetStoreProcedure:                requires(adminperm.SellerStoresGet, auditReadOnly),
+	sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure:      requires(adminperm.SellerStoreContactsReveal, auditAudited),
 	sellerv1alpha1connect.SellerAdminServiceGetStoreOnboardingProcedure:      requires(adminperm.SellerStoreOnboardingGet, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceListKYCApplicationsProcedure:     requires(adminperm.SellerKYCApplicationsList, auditReadOnly),
 	sellerv1alpha1connect.SellerAdminServiceGetKYCApplicationProcedure:       requires(adminperm.SellerKYCApplicationsGet, auditReadOnly),

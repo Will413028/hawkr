@@ -15,24 +15,18 @@ SELECT count(*) FROM identity.accounts a
 WHERE a.deleted_at IS NULL
   AND ($1::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $1::text))
-  AND ($2::text = '' OR a.id = $3::bigint OR a.email ILIKE $2::text)
-  AND ($4::text = '' OR lower(a.email) = $4::text)
+  AND ($2::bigint = 0 OR a.id = $2::bigint)
+  AND ($3::text = '' OR lower(a.email) = $3::text)
 `
 
 type CountAccountsParams struct {
 	Role      string
-	Pattern   string
 	AccountID int64
 	Email     string
 }
 
 func (q *Queries) CountAccounts(ctx context.Context, arg CountAccountsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAccounts,
-		arg.Role,
-		arg.Pattern,
-		arg.AccountID,
-		arg.Email,
-	)
+	row := q.db.QueryRow(ctx, countAccounts, arg.Role, arg.AccountID, arg.Email)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -136,17 +130,16 @@ SELECT a.id, a.email, a.self_entered_email, a.suspended_at, a.deleted_at, a.dele
 WHERE a.deleted_at IS NULL
   AND ($1::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $1::text))
-  AND ($2::text = '' OR a.id = $3::bigint OR a.email ILIKE $2::text)
-  AND ($4::text = '' OR lower(a.email) = $4::text)
-  AND (NOT $5::bool
-       OR (a.created_at, a.id) < ($6::timestamptz, $7::bigint))
+  AND ($2::bigint = 0 OR a.id = $2::bigint)
+  AND ($3::text = '' OR lower(a.email) = $3::text)
+  AND (NOT $4::bool
+       OR (a.created_at, a.id) < ($5::timestamptz, $6::bigint))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $8
+LIMIT $7
 `
 
 type ListAccountsParams struct {
 	Role         string
-	Pattern      string
 	AccountID    int64
 	Email        string
 	HasCursor    bool
@@ -158,7 +151,6 @@ type ListAccountsParams struct {
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]IdentityAccount, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
 		arg.Role,
-		arg.Pattern,
 		arg.AccountID,
 		arg.Email,
 		arg.HasCursor,

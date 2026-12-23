@@ -21,6 +21,7 @@ import (
 	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
 	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
 	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
+	identityv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
 	notificationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
@@ -70,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 147 {
-		t.Fatalf("declarations=%d methods=%d，預期 147", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 149 {
+		t.Fatalf("declarations=%d methods=%d，預期 149", got, want)
 	}
 
 	for procedure := range declarations {
@@ -381,6 +382,8 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
 		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
+		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure,
+		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure,
 	}
 	slices.Sort(wantAudited)
 	if got := AuditedProcedures(); !slices.Equal(got, wantAudited) {
@@ -572,6 +575,23 @@ func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 	for procedure, permission := range want {
 		if d := declarations[procedure]; d.permission != permission || d.exemptReason != "" {
 			t.Errorf("%s declaration = %+v, want %s", procedure, d, permission)
+		}
+		if err := i.enter(zero, procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+			t.Errorf("zero-role admin calling %s = %v, want permission denied", procedure, err)
+		}
+	}
+}
+
+func TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
+	want := map[string]adminperm.Permission{
+		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure: adminperm.IdentityAccountEmailsReveal,
+		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure:     adminperm.SellerStoreContactsReveal,
+	}
+	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
+	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))
+	for procedure, permission := range want {
+		if d := declarations[procedure]; d.permission != permission || d.audit != auditAudited || d.exemptReason != "" {
+			t.Errorf("%s declaration = %+v, want %s audited", procedure, d, permission)
 		}
 		if err := i.enter(zero, procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
 			t.Errorf("zero-role admin calling %s = %v, want permission denied", procedure, err)

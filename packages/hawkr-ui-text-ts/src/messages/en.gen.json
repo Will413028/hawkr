@@ -6,6 +6,15 @@
         "COLLECTION_KIND_RULE": "規則集合"
       }
     },
+    "common": {
+      "ContactRevealReason": {
+        "CONTACT_REVEAL_REASON_BUYER_COMPLAINT": "買家客訴",
+        "CONTACT_REVEAL_REASON_LEGAL_REQUEST": "法律要求",
+        "CONTACT_REVEAL_REASON_REVIEW_FOLLOW_UP": "審核與治理聯繫",
+        "CONTACT_REVEAL_REASON_RISK_INVESTIGATION": "風險調查",
+        "CONTACT_REVEAL_REASON_USER_SUPPORT": "客服聯繫"
+      }
+    },
     "delegation": {
       "AuditOrigin": {
         "AUDIT_ORIGIN_INTERACTIVE": "人工操作",

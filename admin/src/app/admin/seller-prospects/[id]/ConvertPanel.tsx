@@ -133,7 +133,7 @@ export default function ConvertPanel({
 
 				<div className="form-group" style={{ maxWidth: 420 }}>
 					<label className="form-label" htmlFor="adm-convert-search">
-						搜尋賣家（店名、電話、商店代號或登入信箱）
+						搜尋賣家（店名、商店代號或完整登入信箱）
 					</label>
 					<input
 						id="adm-convert-search"
@@ -142,14 +142,14 @@ export default function ConvertPanel({
 						style={{ minHeight: 44 }}
 						value={queryInput}
 						onChange={(event) => setQueryInput(event.target.value)}
-						placeholder="輸入店名、電話、商店代號或登入信箱關鍵字"
+						placeholder="輸入店名、商店代號或完整登入信箱"
 						disabled={converting}
 					/>
 				</div>
 
 				{!searching && (
 					<p style={{ fontSize: 12, color: "var(--gray-500)" }}>
-						輸入至少一個字開始搜尋；店名可能重複，請以商店代號與電話核對。
+						輸入至少一個字開始搜尋；店名可能重複，請以商店代號核對。
 					</p>
 				)}
 

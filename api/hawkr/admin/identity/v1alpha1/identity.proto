@@ -6,6 +6,8 @@ syntax = "proto3";
 // Access 白名單開通管理員，第一次認證時以 JWT 的 sub 建立管理員列。
 package hawkr.admin.identity.v1alpha1;
 
+import "hawkr/admin/common/v1alpha1/contact_reveal.proto";
+import "hawkr/common/v1alpha1/limits.proto";
 import "hawkr/identity/v1alpha1/identity.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
@@ -26,6 +28,8 @@ service IdentityAdminService {
   rpc GetAccount(GetAccountRequest) returns (GetAccountResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  rpc RevealAccountEmail(RevealAccountEmailRequest) returns (RevealAccountEmailResponse);
 
   // DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
   // 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
@@ -58,7 +62,6 @@ message ListAccountsRequest {
   string page_token = 2;
   // 只列出有這個角色的帳號；ROLE_UNSPECIFIED 是全部（每個帳號都是買家，所以「買家」就是全部）。
   hawkr.identity.v1alpha1.Role role = 3;
-  // 帳號 ID 完全相符，或 email 包含這段文字的帳號（不分大小寫）；空字串不篩選。
   string query = 4;
   // email 完全相符的帳號（不分大小寫，比對前去掉前後空白）；空字串不篩選。email 不是唯一的（不同帳號可以有相同的 email），
   // 可能符合多個帳號；後台以信箱找店家時搭配 role 與分頁走完所有符合的帳號。
@@ -89,6 +92,16 @@ message Account {
   repeated hawkr.identity.v1alpha1.Role roles = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool suspended = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RevealAccountEmailRequest {
+  string account_id = 1 [(google.api.field_behavior) = REQUIRED];
+  hawkr.admin.common.v1alpha1.ContactRevealReason reason = 2 [(google.api.field_behavior) = REQUIRED];
+  string case_reference = 3 [(hawkr.common.v1alpha1.limits).max_runes = 200];
+}
+
+message RevealAccountEmailResponse {
+  string email = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SignOutRequest {}

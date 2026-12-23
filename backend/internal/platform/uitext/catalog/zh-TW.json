@@ -10,6 +10,31 @@
       "description": "商品集合依篩選條件與排序規則產生。",
       "descriptionOverride": "商品集合依篩選條件與排序規則產生。"
     },
+    "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_BUYER_COMPLAINT": {
+      "message": "買家客訴",
+      "description": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：買家客訴",
+      "descriptionOverride": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：買家客訴"
+    },
+    "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_LEGAL_REQUEST": {
+      "message": "法律要求",
+      "description": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：法律要求",
+      "descriptionOverride": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：法律要求"
+    },
+    "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_REVIEW_FOLLOW_UP": {
+      "message": "審核與治理聯繫",
+      "description": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：審核與治理聯繫",
+      "descriptionOverride": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：審核與治理聯繫"
+    },
+    "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_RISK_INVESTIGATION": {
+      "message": "風險調查",
+      "description": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：風險調查",
+      "descriptionOverride": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：風險調查"
+    },
+    "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_USER_SUPPORT": {
+      "message": "客服聯繫",
+      "description": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：客服聯繫",
+      "descriptionOverride": "後台揭露店家聯絡資料或帳號 email 時，管理員選的理由：客服聯繫"
+    },
     "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE": {
       "message": "人工操作",
       "description": "代行稽核紀錄的來源：人工操作",

@@ -36,7 +36,7 @@ SELECT a.* FROM identity.accounts a
 WHERE a.deleted_at IS NULL
   AND (sqlc.arg(role)::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)::text))
-  AND (sqlc.arg(pattern)::text = '' OR a.id = sqlc.arg(account_id)::bigint OR a.email ILIKE sqlc.arg(pattern)::text)
+  AND (sqlc.arg(account_id)::bigint = 0 OR a.id = sqlc.arg(account_id)::bigint)
   AND (sqlc.arg(email)::text = '' OR lower(a.email) = sqlc.arg(email)::text)
   AND (NOT sqlc.arg(has_cursor)::bool
        OR (a.created_at, a.id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::bigint))
@@ -48,7 +48,7 @@ SELECT count(*) FROM identity.accounts a
 WHERE a.deleted_at IS NULL
   AND (sqlc.arg(role)::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)::text))
-  AND (sqlc.arg(pattern)::text = '' OR a.id = sqlc.arg(account_id)::bigint OR a.email ILIKE sqlc.arg(pattern)::text)
+  AND (sqlc.arg(account_id)::bigint = 0 OR a.id = sqlc.arg(account_id)::bigint)
   AND (sqlc.arg(email)::text = '' OR lower(a.email) = sqlc.arg(email)::text);
 
 -- name: InsertFederatedAccount :one

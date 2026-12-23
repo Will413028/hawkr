@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -453,6 +454,8 @@ type Deps struct {
 	Events *events.Bus
 	Now    func() time.Time
 	Logger *slog.Logger
+
+	Audit *adminaudit.Log
 }
 
 type Service struct{ d Deps }

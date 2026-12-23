@@ -15,7 +15,7 @@ import {
 	pageCount,
 	previousPage,
 } from "@/lib/keyset-pages";
-import { formatCreateDate } from "./account-list";
+import { accountSearch, formatCreateDate } from "./account-list";
 import "@/styles/pages/MemberList.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
@@ -35,7 +35,7 @@ const MemberList: React.FC = () => {
 		{
 			pageSize,
 			pageToken: currentToken(pageTokens),
-			query: appliedKeyword,
+			...accountSearch(appliedKeyword),
 		},
 		{ placeholderData: keepPreviousData },
 	);
@@ -84,7 +84,7 @@ const MemberList: React.FC = () => {
 					<MaterialSymbol name="search" />
 					<input
 						type="text"
-						placeholder="搜尋帳號 ID / Email"
+						placeholder="搜尋帳號 ID / 完整 Email"
 						value={searchKeyword}
 						onChange={(e) => setSearchKeyword(e.target.value)}
 						onKeyDown={(e) => {

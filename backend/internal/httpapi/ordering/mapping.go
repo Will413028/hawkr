@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 )
 
 type ProductCards interface {
@@ -131,36 +132,11 @@ func toRecipient(r modordering.Recipient) *pb.OrderRecipient {
 	return &pb.OrderRecipient{Name: r.Name, Phone: r.Phone, Address: postal.ToProto(r.Address)}
 }
 
-const maskedPhoneMinRunes = 9
-
-func maskPhone(phone string) string {
-	r := []rune(phone)
-	if len(r) < maskedPhoneMinRunes {
-		return "***"
-	}
-	return "***-" + string(r[len(r)-3:])
-}
-
-func maskName(name string) string {
-	r := []rune(name)
-	switch len(r) {
-	case 0:
-		return ""
-	case 1:
-		return "***"
-	case 2:
-		return string(r[0]) + "***"
-	default:
-		return string(r[0]) + "***" + string(r[len(r)-1])
-	}
-}
-
 func toMaskedRecipient(r modordering.Recipient) *pb.OrderRecipient {
 	out := toRecipient(r)
-	out.Name = maskName(r.Name)
-	out.Phone = maskPhone(r.Phone)
-	out.Address.PostalCode = ""
-	out.Address.AddressLines = nil
+	out.Name = redact.Name(r.Name)
+	out.Phone = redact.Phone(r.Phone)
+	out.Address = postal.ToProto(redact.Address(r.Address))
 	return out
 }
 

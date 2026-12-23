@@ -46,6 +46,9 @@ const (
 	// IdentityAdminServiceGetAccountProcedure is the fully-qualified name of the IdentityAdminService's
 	// GetAccount RPC.
 	IdentityAdminServiceGetAccountProcedure = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/GetAccount"
+	// IdentityAdminServiceRevealAccountEmailProcedure is the fully-qualified name of the
+	// IdentityAdminService's RevealAccountEmail RPC.
+	IdentityAdminServiceRevealAccountEmailProcedure = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/RevealAccountEmail"
 	// IdentityAdminServiceDeleteAccountProcedure is the fully-qualified name of the
 	// IdentityAdminService's DeleteAccount RPC.
 	IdentityAdminServiceDeleteAccountProcedure = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/DeleteAccount"
@@ -63,6 +66,7 @@ type IdentityAdminServiceClient interface {
 	ListAccounts(context.Context, *connect.Request[v1alpha1.ListAccountsRequest]) (*connect.Response[v1alpha1.ListAccountsResponse], error)
 	// GetAccount 以 ID 讀一個存活的帳號。已刪除（墓碑）與不存在的帳號都回 not_found，與 ListAccounts 只列存活帳號一致。
 	GetAccount(context.Context, *connect.Request[v1alpha1.GetAccountRequest]) (*connect.Response[v1alpha1.GetAccountResponse], error)
+	RevealAccountEmail(context.Context, *connect.Request[v1alpha1.RevealAccountEmailRequest]) (*connect.Response[v1alpha1.RevealAccountEmailResponse], error)
 	// DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
 	// 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
 	// （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
@@ -106,6 +110,12 @@ func NewIdentityAdminServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		revealAccountEmail: connect.NewClient[v1alpha1.RevealAccountEmailRequest, v1alpha1.RevealAccountEmailResponse](
+			httpClient,
+			baseURL+IdentityAdminServiceRevealAccountEmailProcedure,
+			connect.WithSchema(identityAdminServiceMethods.ByName("RevealAccountEmail")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteAccount: connect.NewClient[v1alpha1.DeleteAccountRequest, v1alpha1.DeleteAccountResponse](
 			httpClient,
 			baseURL+IdentityAdminServiceDeleteAccountProcedure,
@@ -123,11 +133,12 @@ func NewIdentityAdminServiceClient(httpClient connect.HTTPClient, baseURL string
 
 // identityAdminServiceClient implements IdentityAdminServiceClient.
 type identityAdminServiceClient struct {
-	getSession    *connect.Client[v1alpha1.GetSessionRequest, v1alpha1.GetSessionResponse]
-	listAccounts  *connect.Client[v1alpha1.ListAccountsRequest, v1alpha1.ListAccountsResponse]
-	getAccount    *connect.Client[v1alpha1.GetAccountRequest, v1alpha1.GetAccountResponse]
-	deleteAccount *connect.Client[v1alpha1.DeleteAccountRequest, v1alpha1.DeleteAccountResponse]
-	signOut       *connect.Client[v1alpha1.SignOutRequest, v1alpha1.SignOutResponse]
+	getSession         *connect.Client[v1alpha1.GetSessionRequest, v1alpha1.GetSessionResponse]
+	listAccounts       *connect.Client[v1alpha1.ListAccountsRequest, v1alpha1.ListAccountsResponse]
+	getAccount         *connect.Client[v1alpha1.GetAccountRequest, v1alpha1.GetAccountResponse]
+	revealAccountEmail *connect.Client[v1alpha1.RevealAccountEmailRequest, v1alpha1.RevealAccountEmailResponse]
+	deleteAccount      *connect.Client[v1alpha1.DeleteAccountRequest, v1alpha1.DeleteAccountResponse]
+	signOut            *connect.Client[v1alpha1.SignOutRequest, v1alpha1.SignOutResponse]
 }
 
 // GetSession calls hawkr.admin.identity.v1alpha1.IdentityAdminService.GetSession.
@@ -143,6 +154,11 @@ func (c *identityAdminServiceClient) ListAccounts(ctx context.Context, req *conn
 // GetAccount calls hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount.
 func (c *identityAdminServiceClient) GetAccount(ctx context.Context, req *connect.Request[v1alpha1.GetAccountRequest]) (*connect.Response[v1alpha1.GetAccountResponse], error) {
 	return c.getAccount.CallUnary(ctx, req)
+}
+
+// RevealAccountEmail calls hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail.
+func (c *identityAdminServiceClient) RevealAccountEmail(ctx context.Context, req *connect.Request[v1alpha1.RevealAccountEmailRequest]) (*connect.Response[v1alpha1.RevealAccountEmailResponse], error) {
+	return c.revealAccountEmail.CallUnary(ctx, req)
 }
 
 // DeleteAccount calls hawkr.admin.identity.v1alpha1.IdentityAdminService.DeleteAccount.
@@ -164,6 +180,7 @@ type IdentityAdminServiceHandler interface {
 	ListAccounts(context.Context, *connect.Request[v1alpha1.ListAccountsRequest]) (*connect.Response[v1alpha1.ListAccountsResponse], error)
 	// GetAccount 以 ID 讀一個存活的帳號。已刪除（墓碑）與不存在的帳號都回 not_found，與 ListAccounts 只列存活帳號一致。
 	GetAccount(context.Context, *connect.Request[v1alpha1.GetAccountRequest]) (*connect.Response[v1alpha1.GetAccountResponse], error)
+	RevealAccountEmail(context.Context, *connect.Request[v1alpha1.RevealAccountEmailRequest]) (*connect.Response[v1alpha1.RevealAccountEmailResponse], error)
 	// DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
 	// 等待，最後一筆訂單完成後自動刪除（state 回報是哪一種）；流程中再呼叫回目前的狀態，每次受理都記管理員與理由。只讓店家退出
 	// （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
@@ -202,6 +219,12 @@ func NewIdentityAdminServiceHandler(svc IdentityAdminServiceHandler, opts ...con
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityAdminServiceRevealAccountEmailHandler := connect.NewUnaryHandler(
+		IdentityAdminServiceRevealAccountEmailProcedure,
+		svc.RevealAccountEmail,
+		connect.WithSchema(identityAdminServiceMethods.ByName("RevealAccountEmail")),
+		connect.WithHandlerOptions(opts...),
+	)
 	identityAdminServiceDeleteAccountHandler := connect.NewUnaryHandler(
 		IdentityAdminServiceDeleteAccountProcedure,
 		svc.DeleteAccount,
@@ -222,6 +245,8 @@ func NewIdentityAdminServiceHandler(svc IdentityAdminServiceHandler, opts ...con
 			identityAdminServiceListAccountsHandler.ServeHTTP(w, r)
 		case IdentityAdminServiceGetAccountProcedure:
 			identityAdminServiceGetAccountHandler.ServeHTTP(w, r)
+		case IdentityAdminServiceRevealAccountEmailProcedure:
+			identityAdminServiceRevealAccountEmailHandler.ServeHTTP(w, r)
 		case IdentityAdminServiceDeleteAccountProcedure:
 			identityAdminServiceDeleteAccountHandler.ServeHTTP(w, r)
 		case IdentityAdminServiceSignOutProcedure:
@@ -245,6 +270,10 @@ func (UnimplementedIdentityAdminServiceHandler) ListAccounts(context.Context, *c
 
 func (UnimplementedIdentityAdminServiceHandler) GetAccount(context.Context, *connect.Request[v1alpha1.GetAccountRequest]) (*connect.Response[v1alpha1.GetAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.identity.v1alpha1.IdentityAdminService.GetAccount is not implemented"))
+}
+
+func (UnimplementedIdentityAdminServiceHandler) RevealAccountEmail(context.Context, *connect.Request[v1alpha1.RevealAccountEmailRequest]) (*connect.Response[v1alpha1.RevealAccountEmailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail is not implemented"))
 }
 
 func (UnimplementedIdentityAdminServiceHandler) DeleteAccount(context.Context, *connect.Request[v1alpha1.DeleteAccountRequest]) (*connect.Response[v1alpha1.DeleteAccountResponse], error) {

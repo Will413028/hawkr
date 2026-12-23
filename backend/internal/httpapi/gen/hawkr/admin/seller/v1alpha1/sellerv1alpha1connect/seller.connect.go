@@ -54,6 +54,9 @@ const (
 	// SellerAdminServiceGetStoreProcedure is the fully-qualified name of the SellerAdminService's
 	// GetStore RPC.
 	SellerAdminServiceGetStoreProcedure = "/hawkr.admin.seller.v1alpha1.SellerAdminService/GetStore"
+	// SellerAdminServiceRevealStoreContactProcedure is the fully-qualified name of the
+	// SellerAdminService's RevealStoreContact RPC.
+	SellerAdminServiceRevealStoreContactProcedure = "/hawkr.admin.seller.v1alpha1.SellerAdminService/RevealStoreContact"
 	// SellerAdminServiceGetStoreOnboardingProcedure is the fully-qualified name of the
 	// SellerAdminService's GetStoreOnboarding RPC.
 	SellerAdminServiceGetStoreOnboardingProcedure = "/hawkr.admin.seller.v1alpha1.SellerAdminService/GetStoreOnboarding"
@@ -87,6 +90,7 @@ type SellerAdminServiceClient interface {
 	BatchGetStores(context.Context, *connect.Request[v1alpha1.BatchGetStoresRequest]) (*connect.Response[v1alpha1.BatchGetStoresResponse], error)
 	// GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
 	GetStore(context.Context, *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error)
+	RevealStoreContact(context.Context, *connect.Request[v1alpha1.RevealStoreContactRequest]) (*connect.Response[v1alpha1.RevealStoreContactResponse], error)
 	// GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
 	// 平台審核、收款帳戶與運費設定各自讀取：單一來源讀不到只讓該項是 UNKNOWN。文字是賣家受眾的句子，語系依請求。賣家的草稿與沒送出就取消的申請對後台不可見（草稿是賣家私有的），所以後台的平台審核項把它們當成還沒送出，句子與賣家看到的不同。已關閉的店照樣回傳。
 	GetStoreOnboarding(context.Context, *connect.Request[v1alpha1.GetStoreOnboardingRequest]) (*connect.Response[v1alpha1.GetStoreOnboardingResponse], error)
@@ -161,6 +165,12 @@ func NewSellerAdminServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		revealStoreContact: connect.NewClient[v1alpha1.RevealStoreContactRequest, v1alpha1.RevealStoreContactResponse](
+			httpClient,
+			baseURL+SellerAdminServiceRevealStoreContactProcedure,
+			connect.WithSchema(sellerAdminServiceMethods.ByName("RevealStoreContact")),
+			connect.WithClientOptions(opts...),
+		),
 		getStoreOnboarding: connect.NewClient[v1alpha1.GetStoreOnboardingRequest, v1alpha1.GetStoreOnboardingResponse](
 			httpClient,
 			baseURL+SellerAdminServiceGetStoreOnboardingProcedure,
@@ -216,6 +226,7 @@ type sellerAdminServiceClient struct {
 	getStoreStats           *connect.Client[v1alpha1.GetStoreStatsRequest, v1alpha1.GetStoreStatsResponse]
 	batchGetStores          *connect.Client[v1alpha1.BatchGetStoresRequest, v1alpha1.BatchGetStoresResponse]
 	getStore                *connect.Client[v1alpha1.GetStoreRequest, v1alpha1.GetStoreResponse]
+	revealStoreContact      *connect.Client[v1alpha1.RevealStoreContactRequest, v1alpha1.RevealStoreContactResponse]
 	getStoreOnboarding      *connect.Client[v1alpha1.GetStoreOnboardingRequest, v1alpha1.GetStoreOnboardingResponse]
 	listKYCApplications     *connect.Client[v1alpha1.ListKYCApplicationsRequest, v1alpha1.ListKYCApplicationsResponse]
 	getKYCApplication       *connect.Client[v1alpha1.GetKYCApplicationRequest, v1alpha1.GetKYCApplicationResponse]
@@ -243,6 +254,11 @@ func (c *sellerAdminServiceClient) BatchGetStores(ctx context.Context, req *conn
 // GetStore calls hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore.
 func (c *sellerAdminServiceClient) GetStore(ctx context.Context, req *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error) {
 	return c.getStore.CallUnary(ctx, req)
+}
+
+// RevealStoreContact calls hawkr.admin.seller.v1alpha1.SellerAdminService.RevealStoreContact.
+func (c *sellerAdminServiceClient) RevealStoreContact(ctx context.Context, req *connect.Request[v1alpha1.RevealStoreContactRequest]) (*connect.Response[v1alpha1.RevealStoreContactResponse], error) {
+	return c.revealStoreContact.CallUnary(ctx, req)
 }
 
 // GetStoreOnboarding calls hawkr.admin.seller.v1alpha1.SellerAdminService.GetStoreOnboarding.
@@ -292,6 +308,7 @@ type SellerAdminServiceHandler interface {
 	BatchGetStores(context.Context, *connect.Request[v1alpha1.BatchGetStoresRequest]) (*connect.Response[v1alpha1.BatchGetStoresResponse], error)
 	// GetStore 回傳一家店，連同帳號此刻生效中的措施（active_measures）與身分認證（KYC）的摘要。已關閉的店照樣回傳。
 	GetStore(context.Context, *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error)
+	RevealStoreContact(context.Context, *connect.Request[v1alpha1.RevealStoreContactRequest]) (*connect.Response[v1alpha1.RevealStoreContactResponse], error)
 	// GetStoreOnboarding 回傳一家店的開通任務（與賣家自己看到的 GetMyOnboarding 同一份推導：同一個函式、同一組來源欄位），後台只讀取，不重讀金流商。
 	// 平台審核、收款帳戶與運費設定各自讀取：單一來源讀不到只讓該項是 UNKNOWN。文字是賣家受眾的句子，語系依請求。賣家的草稿與沒送出就取消的申請對後台不可見（草稿是賣家私有的），所以後台的平台審核項把它們當成還沒送出，句子與賣家看到的不同。已關閉的店照樣回傳。
 	GetStoreOnboarding(context.Context, *connect.Request[v1alpha1.GetStoreOnboardingRequest]) (*connect.Response[v1alpha1.GetStoreOnboardingResponse], error)
@@ -361,6 +378,12 @@ func NewSellerAdminServiceHandler(svc SellerAdminServiceHandler, opts ...connect
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAdminServiceRevealStoreContactHandler := connect.NewUnaryHandler(
+		SellerAdminServiceRevealStoreContactProcedure,
+		svc.RevealStoreContact,
+		connect.WithSchema(sellerAdminServiceMethods.ByName("RevealStoreContact")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAdminServiceGetStoreOnboardingHandler := connect.NewUnaryHandler(
 		SellerAdminServiceGetStoreOnboardingProcedure,
 		svc.GetStoreOnboarding,
@@ -417,6 +440,8 @@ func NewSellerAdminServiceHandler(svc SellerAdminServiceHandler, opts ...connect
 			sellerAdminServiceBatchGetStoresHandler.ServeHTTP(w, r)
 		case SellerAdminServiceGetStoreProcedure:
 			sellerAdminServiceGetStoreHandler.ServeHTTP(w, r)
+		case SellerAdminServiceRevealStoreContactProcedure:
+			sellerAdminServiceRevealStoreContactHandler.ServeHTTP(w, r)
 		case SellerAdminServiceGetStoreOnboardingProcedure:
 			sellerAdminServiceGetStoreOnboardingHandler.ServeHTTP(w, r)
 		case SellerAdminServiceListKYCApplicationsProcedure:
@@ -454,6 +479,10 @@ func (UnimplementedSellerAdminServiceHandler) BatchGetStores(context.Context, *c
 
 func (UnimplementedSellerAdminServiceHandler) GetStore(context.Context, *connect.Request[v1alpha1.GetStoreRequest]) (*connect.Response[v1alpha1.GetStoreResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerAdminService.GetStore is not implemented"))
+}
+
+func (UnimplementedSellerAdminServiceHandler) RevealStoreContact(context.Context, *connect.Request[v1alpha1.RevealStoreContactRequest]) (*connect.Response[v1alpha1.RevealStoreContactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.seller.v1alpha1.SellerAdminService.RevealStoreContact is not implemented"))
 }
 
 func (UnimplementedSellerAdminServiceHandler) GetStoreOnboarding(context.Context, *connect.Request[v1alpha1.GetStoreOnboardingRequest]) (*connect.Response[v1alpha1.GetStoreOnboardingResponse], error) {

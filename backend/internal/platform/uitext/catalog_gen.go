@@ -15,6 +15,22 @@ func (t Text) AdminCatalogCollectionKind(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) AdminCommonContactRevealReason(v string) (string, bool) {
+	switch v {
+	case "USER_SUPPORT":
+		return "客服聯繫", true
+	case "REVIEW_FOLLOW_UP":
+		return "審核與治理聯繫", true
+	case "BUYER_COMPLAINT":
+		return "買家客訴", true
+	case "LEGAL_REQUEST":
+		return "法律要求", true
+	case "RISK_INVESTIGATION":
+		return "風險調查", true
+	}
+	return "", false
+}
+
 func (t Text) AdminDelegationAuditOrigin(v string) (string, bool) {
 	switch v {
 	case "INTERACTIVE":

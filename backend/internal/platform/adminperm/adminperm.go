@@ -60,6 +60,7 @@ const (
 	IdentityAccountsList                   Permission = "identity.accounts.list"
 	IdentityAccountsGet                    Permission = "identity.accounts.get"
 	IdentityAccountsDelete                 Permission = "identity.accounts.delete"
+	IdentityAccountEmailsReveal            Permission = "identity.account_emails.reveal"
 	ImageaiAiStylesList                    Permission = "imageai.ai_styles.list"
 	ImageaiAiStylesCreate                  Permission = "imageai.ai_styles.create"
 	ImageaiAiStylesUpdate                  Permission = "imageai.ai_styles.update"
@@ -95,6 +96,7 @@ const (
 	SellerStoresList                       Permission = "seller.stores.list"
 	SellerStoresGet                        Permission = "seller.stores.get"
 	SellerStoresBatchGet                   Permission = "seller.stores.batch_get"
+	SellerStoreContactsReveal              Permission = "seller.store_contacts.reveal"
 	SellerStoreStatsGet                    Permission = "seller.store_stats.get"
 	SellerStoreOnboardingGet               Permission = "seller.store_onboarding.get"
 	SellerKYCApplicationsList              Permission = "seller.kyc_applications.list"
@@ -173,7 +175,7 @@ func Catalog() []Permission {
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
 		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
 		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList,
-		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete,
+		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete, IdentityAccountEmailsReveal,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
 		LegacyGatewayForward,
@@ -183,7 +185,7 @@ func Catalog() []Permission {
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
 		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentRefundsList, PaymentAnomaliesResolve,
 		ReviewQueueItemsList,
-		SellerStoresList, SellerStoresGet, SellerStoresBatchGet,
+		SellerStoresList, SellerStoresGet, SellerStoresBatchGet, SellerStoreContactsReveal,
 		SellerStoreStatsGet, SellerStoreOnboardingGet,
 		SellerKYCApplicationsList, SellerKYCApplicationsGet, SellerKYCApplicationsApprove, SellerKYCApplicationsReject,
 		SellerKYCApplicationsRequery,

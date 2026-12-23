@@ -50,9 +50,11 @@ export function KycBasicInfoCard({
 	canRequery,
 	requerying,
 	onRequery,
+	onRevealContact,
 }: {
 	store: Store;
 	application: KYCApplication;
+	onRevealContact?: () => void;
 
 	now: Date;
 	canRequery: boolean;
@@ -89,6 +91,11 @@ export function KycBasicInfoCard({
 						fullWidth
 					/>
 				</div>
+				{onRevealContact && (
+					<Button variant="outline" onClick={onRevealContact}>
+						查看完整聯絡資料
+					</Button>
+				)}
 
 				{view && (
 					<div className="kyc-gcis">

@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -133,7 +134,7 @@ func New(d Deps) *Module {
 		}),
 		profile: profile.New(profile.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Exposure: exposures,
-			Now: d.Now, Logger: d.Logger,
+			Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 		}),
 		suspension: suspensions,
 		closing:    closings,
@@ -491,6 +492,10 @@ func (m *Module) ReconcileTerminations(ctx context.Context) (int, error) {
 
 func (m *Module) AdminStores(ctx context.Context, in StoreListInput) (StorePage, error) {
 	return m.profile.AdminList(ctx, in)
+}
+
+func (m *Module) AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID int64, grounds reveal.ContactGrounds) (Store, error) {
+	return m.profile.AdminRevealContact(ctx, actor, storeID, grounds)
 }
 
 func (m *Module) AdminStoreStats(ctx context.Context) (StoreStats, error) {

@@ -36,6 +36,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	switch c.Fn {
 	case "admin.catalog.CollectionKind":
 		return t.AdminCatalogCollectionKind(goldenEnum(c.Value, "COLLECTION_KIND_"))
+	case "admin.common.ContactRevealReason":
+		return t.AdminCommonContactRevealReason(goldenEnum(c.Value, "CONTACT_REVEAL_REASON_"))
 	case "admin.delegation.AuditOrigin":
 		return t.AdminDelegationAuditOrigin(goldenEnum(c.Value, "AUDIT_ORIGIN_"))
 	case "admin.delegation.AuthorizationAction":

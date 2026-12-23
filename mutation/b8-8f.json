@@ -111,8 +111,8 @@
   {
    "id": "reason-required",
    "stack": "admin",
-   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
-   "old": "if (submitting || reason === RecipientRevealReason.UNSPECIFIED) return;",
+   "file": "admin/src/components/UI/RevealDialog.tsx",
+   "old": "if (submitting || reason === 0) return;",
    "new": "if (submitting) return;",
    "test": "tests/admin-orders.test.ts 揭露：理由必選",
    "why": "沒選理由也送出"
@@ -120,9 +120,9 @@
   {
    "id": "case-trim",
    "stack": "admin",
-   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
-   "old": "caseReference: caseReference.trim(),",
-   "new": "caseReference,",
+   "file": "admin/src/components/UI/RevealDialog.tsx",
+   "old": "await onReveal(reason, caseReference.trim());",
+   "new": "await onReveal(reason, caseReference);",
    "test": "tests/admin-orders.test.ts 揭露：成功顯示完整資料",
    "why": "案件編號帶頭尾空白"
   },
@@ -138,7 +138,7 @@
   {
    "id": "pagehide-mask",
    "stack": "admin",
-   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "file": "admin/src/lib/use-revealed.ts",
    "old": "const mask = () => setRevealed(null);",
    "new": "const mask = () => {};",
    "test": "tests/admin-orders.test.ts 揭露：關頁",
@@ -147,7 +147,7 @@
   {
    "id": "failure-sentence",
    "stack": "admin",
-   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
+   "file": "admin/src/components/UI/RevealDialog.tsx",
    "old": "setError(errorMessage(caught));",
    "new": "setError(\"\");",
    "test": "tests/admin-orders.test.ts 揭露：案件編號不合",
@@ -156,7 +156,7 @@
   {
    "id": "failure-resubmit",
    "stack": "admin",
-   "file": "admin/src/app/admin/transactions/[orderNo]/RevealRecipientDialog.tsx",
+   "file": "admin/src/components/UI/RevealDialog.tsx",
    "old": "setError(errorMessage(caught));\n\t\t\tsetSubmitting(false);",
    "new": "setError(errorMessage(caught));",
    "test": "tests/admin-orders.test.ts 揭露：案件編號不合",

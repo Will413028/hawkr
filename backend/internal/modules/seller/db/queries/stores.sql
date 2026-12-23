@@ -175,7 +175,6 @@ WHERE st.status = ANY(sqlc.arg(statuses)::text[])
   AND (
     sqlc.narg(query_pattern)::text IS NULL OR
     st.store_name ILIKE sqlc.narg(query_pattern)::text ESCAPE '\' OR
-    st.contact_phone ILIKE sqlc.narg(query_pattern)::text ESCAPE '\' OR
     st.store_code = sqlc.narg(store_code)::bigint
   )
   AND (

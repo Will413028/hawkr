@@ -15,19 +15,29 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/platform/redact"
+	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
+type AdminAccounts interface {
+	Admin(ctx context.Context, adminID int64) (identity.Admin, error)
+	ListAccounts(ctx context.Context, in identity.ListAccountsInput) (identity.AccountPage, error)
+	Account(ctx context.Context, id int64) (identity.Account, error)
+	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) (string, error)
+}
+
 type Admin struct {
-	m        *identity.Module
+	m        AdminAccounts
 	d        *delegation.Module
 	deletion *accountdeletion.Module
 }
 
 var _ identityv1alpha1connect.IdentityAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m *identity.Module, d *delegation.Module, deletion *accountdeletion.Module) *Admin {
+func NewAdmin(m AdminAccounts, d *delegation.Module, deletion *accountdeletion.Module) *Admin {
 	return &Admin{m: m, d: d, deletion: deletion}
 }
 
@@ -88,7 +98,7 @@ func accountProto(a identity.Account) *adminpb.Account {
 		roles[j] = rpc.EnumToProto[pb.Role](r)
 	}
 	return &adminpb.Account{
-		Id: rpc.FormatID(a.ID), Email: a.Email, Roles: roles, Suspended: a.Suspended,
+		Id: rpc.FormatID(a.ID), Email: redact.Email(a.Email), Roles: roles, Suspended: a.Suspended,
 		CreateTime: timestamppb.New(a.CreatedAt),
 	}
 }
@@ -106,6 +116,28 @@ func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.Get
 		return nil, apperr.NotFound("帳號 %d 不存在", id)
 	}
 	return connect.NewResponse(&adminpb.GetAccountResponse{Account: accountProto(a)}), nil
+}
+
+var revealEmailPaths = rpc.FieldPaths{"reason": "reason", "case_reference": "case_reference"}
+
+func (h *Admin) RevealAccountEmail(ctx context.Context, req *connect.Request[adminpb.RevealAccountEmailRequest]) (*connect.Response[adminpb.RevealAccountEmailResponse], error) {
+	adminID, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
+	if err != nil {
+		return nil, err
+	}
+	grounds := reveal.ContactGrounds{
+		Reason:        rpc.EnumFromProto[reveal.ContactReason](req.Msg.GetReason()),
+		CaseReference: req.Msg.GetCaseReference(),
+	}
+	email, err := h.m.AdminRevealEmail(ctx, adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}, accountID, grounds)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, revealEmailPaths)
+	}
+	return connect.NewResponse(&adminpb.RevealAccountEmailResponse{Email: email}), nil
 }
 
 var deleteAccountPaths = rpc.FieldPaths{"Reason": "reason", "AccountID": "account_id"}

@@ -244,7 +244,7 @@ export default function MerchantManagement() {
 					<input
 						type="text"
 						aria-label="搜尋賣家"
-						placeholder="搜尋店名 / 聯絡電話 / 商店代號 / 登入信箱..."
+						placeholder="搜尋店名 / 商店代號 / 完整登入信箱..."
 						value={searchKeyword}
 						onChange={(e) => setSearchKeyword(e.target.value)}
 						onKeyDown={(e) => e.key === "Enter" && handleSearch()}

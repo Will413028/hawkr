@@ -1,6 +1,7 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
 import type { CollectionKind } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import type { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
 import type { AuditOrigin, AuthorizationAction, AuthorizationSource, AuthorizationStatusFilter, GrantOutcome, PreflightDenial } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import type { RecipientRevealReason } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import type { AssistantTool } from "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb";
@@ -30,6 +31,11 @@ export type { DefaultErrorText, UiMessage } from "./message";
 export type UiTextKey =
 	| "admin.catalog.CollectionKind.COLLECTION_KIND_MANUAL"
 	| "admin.catalog.CollectionKind.COLLECTION_KIND_RULE"
+	| "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_BUYER_COMPLAINT"
+	| "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_LEGAL_REQUEST"
+	| "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_REVIEW_FOLLOW_UP"
+	| "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_RISK_INVESTIGATION"
+	| "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_USER_SUPPORT"
 	| "admin.delegation.AuditOrigin.AUDIT_ORIGIN_INTERACTIVE"
 	| "admin.delegation.AuditOrigin.AUDIT_ORIGIN_SCHEDULED"
 	| "admin.delegation.AuthorizationAction.AUTHORIZATION_ACTION_GRANT"
@@ -534,6 +540,20 @@ const ADMIN_CATALOG_COLLECTION_KIND: Readonly<Partial<Record<number, UiTextKey>>
 
 export function adminCatalogCollectionKind(v: CollectionKind): UiMessage | undefined {
 	const key = ADMIN_CATALOG_COLLECTION_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ADMIN_COMMON_CONTACT_REVEAL_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_USER_SUPPORT",
+	2: "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_REVIEW_FOLLOW_UP",
+	3: "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_BUYER_COMPLAINT",
+	4: "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_LEGAL_REQUEST",
+	5: "admin.common.ContactRevealReason.CONTACT_REVEAL_REASON_RISK_INVESTIGATION",
+};
+
+export function adminCommonContactRevealReason(v: ContactRevealReason): UiMessage | undefined {
+	const key = ADMIN_COMMON_CONTACT_REVEAL_REASON[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
