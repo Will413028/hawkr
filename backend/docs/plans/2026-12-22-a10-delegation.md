@@ -111,7 +111,7 @@
   - 消費端：`rg -ln 'createPost|CreatePost|POSTS_PUBLISH|PRODUCTS_DELETE|PRODUCT_DELETE|OWNER_CANCELED' api backend/internal website admin packages ios --glob '!**/gen/**' --glob '!**/node_modules/**'`。
   - 不能動：到點重驗授權、排程的時間界限、公開要件；店主現有畫面。
   - 驗收：共同驗收；integration：排程條件不符時沒有留下貼文、同一個 `request_id` 重送只有一篇貼文與一個排程、代行取消與刪除各有一列稽核、沒有 `POSTS_DELETE` 被拒。mutation：排程移到 transaction 外、刪除改用 `POSTS_PUBLISH`、代行取消記成店主取消，各要變紅。
-- [ ] **7b. 貼文與媒體畫面共用一套**（被擋於：步驟 7a；畫面先給 Will 看；`_forward.ts` 接著步驟 6 改）
+- [ ] **7b. 貼文與媒體畫面共用一套**（被擋於：步驟 7a；`_forward.ts` 接著步驟 6 改；畫面依 D11）
   - 修改：發文頁兩邊都有立即發布、排程、存草稿與預覽；列表可依全部、已發布、已排程、草稿、已下架篩選，並能編輯、上架、下架、改期、取消排程；刪除依 `posts.delete`。
   - 刪除：`adm/api/posts/**`、`adm/api/media/upload_sessions/**`、`forwardDelegatedConnect`、`callDelegatedConnect`、`createDelegatedPostRepo`、`mapDelegatedPost`、`delegatedCommands`。
   - 不能動：分段上傳與預覽（原始位元組不經 Connect）。
@@ -143,6 +143,7 @@
 | D8 後台稽核頁 | 稽核頁只如實列出做了什麼：摘要依動作統計，不顯示違規警示與「稽核狀態」；高風險只標動到錢或貨、查看個資、無法復原的動作；單一工作階段的表格不重複理由；異常改由監控通知 | 已決（Will 2026-12-22），ADR D7 |
 | D9 代行店面頁 | 版面與店主的商店設定頁相同。差異：聯絡人三欄的位置放一行「聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。」；不顯示登入資訊與關閉商店。儲存按鈕、版本衝突的處理、預覽預設手機版都與店主相同；店家能力與代行授權都成立才能編輯，否則整頁唯讀並說明是哪個原因；停權的店家不會走到這頁，代行工作階段在停權時就結束（ADR `docs/adr/2026-12-08-delegation-module-consolidated.md`） | 已決（Will 2026-12-23） |
 | D10 貼文流程 | 店主與代行同一套：立即發布、排程、草稿、改期、取消排程；建立時可直接排程；刪除貼文另行授權、預設不給 | 已決（Will 2026-12-23），ADR `docs/adr/2026-12-23-post-composer-shared-schedule-on-create.md` |
+| D11 發文頁與列表畫面 | 發文頁：「發布方式」單選（立即發布、排程發布、存成草稿），預設立即發布，只有一顆送出按鈕，文字跟著選項變；旁邊是動態預覽；發布與排程要有圖片，草稿不用；代行專用的標籤區塊移除，標籤在內文輸入 `#`。列表：上方篩選全部、已發布、已排程、草稿、已下架並顯示數量；已排程的列有改期（小視窗改時間）、取消排程（變回草稿）；沒有授權的按鈕不顯示 | 已決（Will 2026-12-23） |
 
 ## 進度
 
