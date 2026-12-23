@@ -84,8 +84,8 @@ func (s *readSeed) shipment(orderID uuid.UUID, trackingNo string) {
 
 func (s *readSeed) returnRequest(orderID uuid.UUID, status string, refund *int64) {
 	s.t.Helper()
-	s.exec(`INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, refund_amount)
-		VALUES ($1, $2, gen_random_uuid(), $3, 'DEFECTIVE', $4, $4, $5)`, uuid.NewV7(), orderID, status, readsNow, refund)
+	s.exec(`INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, refund_amount, reject_reason)
+		VALUES ($1, $2, gen_random_uuid(), $3, 'DEFECTIVE', $4, $4, $5, CASE WHEN $3 = 'REJECTED' THEN '已超過可退貨的情況' END)`, uuid.NewV7(), orderID, status, readsNow, refund)
 }
 
 func (s *readSeed) notReceived(orderID uuid.UUID, status string) {

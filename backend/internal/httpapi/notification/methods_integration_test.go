@@ -353,6 +353,7 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 		ann   = pb.NotificationCategory_NOTIFICATION_CATEGORY_ANNOUNCEMENT
 		chatC = pb.NotificationCategory_NOTIFICATION_CATEGORY_CHAT
 		payC  = pb.NotificationCategory_NOTIFICATION_CATEGORY_PAYOUT
+		aftC  = pb.NotificationCategory_NOTIFICATION_CATEGORY_AFTERSALES
 		cmtC  = pb.NotificationCategory_NOTIFICATION_CATEGORY_COMMENT
 		likeC = pb.NotificationCategory_NOTIFICATION_CATEGORY_LIKE
 		folC  = pb.NotificationCategory_NOTIFICATION_CATEGORY_FOLLOW
@@ -400,11 +401,11 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 		}
 	}
 	b := get(9, buyer)
-	check("買家", b, join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {chatC, push}}, both(cmtC), both(likeC), both(fspC), both(rstC), both(coupC), both(ann)),
-		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {ann, inbox}: true})
-	check("店家", get(9, store), join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {payC, inbox}, {payC, push}, {payC, email}, {chatC, push}, {procC, email}},
+	check("買家", b, join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {aftC, inbox}, {aftC, push}, {aftC, email}, {chatC, push}}, both(cmtC), both(likeC), both(fspC), both(rstC), both(coupC), both(ann)),
+		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {aftC, inbox}: true, {aftC, email}: true, {ann, inbox}: true})
+	check("店家", get(9, store), join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {aftC, inbox}, {aftC, push}, {aftC, email}, {payC, inbox}, {payC, push}, {payC, email}, {chatC, push}, {procC, email}},
 		both(revC), both(cmtC), both(likeC), both(folC), both(procC), both(ann)),
-		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {payC, inbox}: true, {payC, email}: true, {ann, inbox}: true})
+		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {aftC, inbox}: true, {aftC, email}: true, {payC, inbox}: true, {payC, email}: true, {ann, inbox}: true})
 
 	update := func(aud pb.NotificationAudience, c pb.NotificationCategory, ch pb.NotificationChannel, enabled bool) (*pb.PreferenceEntry, error) {
 		resp, err := s.client.UpdateNotificationPreference(t.Context(), as(connect.NewRequest(&pb.UpdateNotificationPreferenceRequest{Audience: aud, Category: c, Channel: ch, Enabled: enabled}), 9))
