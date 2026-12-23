@@ -300,6 +300,13 @@ type fileRoute struct {
 
 func fileRoutes(deps Deps) []fileRoute {
 	routes := sellerFileRoutes(deps)
+	if deps.Ordering != nil {
+		routes = append(routes, fileRoute{
+			pattern:    httpordering.AdminEvidenceRoute,
+			handler:    httpordering.NewAdminEvidenceFiles(deps.Ordering, deps.Logger),
+			permission: adminperm.OrderingReturnDetailsReveal,
+		})
+	}
 	if deps.Ordering != nil && deps.Buyer != nil && deps.Seller != nil {
 		routes = append(routes, fileRoute{
 			pattern: httpordering.EvidenceRoute,

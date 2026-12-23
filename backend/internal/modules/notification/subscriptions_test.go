@@ -54,9 +54,21 @@ var adjudicatedEvents = map[string][]string{
 	"ordering.OrderCancelled": {
 		"order_cancelled_by_buyer_seller", "order_cancelled_by_delegate_seller", "order_cancelled_by_seller_buyer", "order_handling_overdue_buyer", "order_handling_overdue_seller", "order_payment_timeout_buyer", "order_store_suspended_buyer",
 	},
-	"ordering.OrderShipped":         {"order_shipped_buyer"},
-	"ordering.OrderHandlingDueSoon": {"order_handling_due_soon_seller"},
-	"payment.TransferSucceeded":     {"transfer_succeeded_seller"},
+	"ordering.OrderShipped":              {"order_shipped_buyer"},
+	"ordering.OrderHandlingDueSoon":      {"order_handling_due_soon_seller"},
+	"payment.TransferSucceeded":          {"transfer_succeeded_seller"},
+	"ordering.ReturnRequestOpened":       {"return_requested_seller"},
+	"ordering.NotReceivedOpened":         {"not_received_reported_seller"},
+	"ordering.AfterSaleWithdrawn":        {"after_sale_withdrawn_seller"},
+	"ordering.ReturnShipped":             {"return_shipped_seller"},
+	"ordering.ReturnRequestApproved":     {"return_approved_buyer", "return_auto_approved_seller"},
+	"ordering.ReturnRequestRejected":     {"return_rejected_buyer"},
+	"ordering.ReturnReceiptConfirmed":    {"return_auto_refunded_seller", "return_refunded_buyer"},
+	"ordering.ReturnRequestLapsed":       {"return_lapsed_buyer", "return_lapsed_seller"},
+	"ordering.ReturnConfirmationDelayed": {"return_confirmation_delayed_buyer"},
+	"ordering.NotReceivedReportApproved": {"not_received_approved_buyer", "not_received_auto_approved_seller"},
+	"ordering.NotReceivedReportRejected": {"not_received_rejected_buyer"},
+	"ordering.SellerRefundIssued":        {"seller_refund_buyer"},
 }
 
 var notNotifiedEvents = []string{

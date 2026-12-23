@@ -50,7 +50,7 @@ func (a reviewOrders) OrderForReview(ctx context.Context, orderNo string) (revie
 }
 
 func mapReviewOrder(o ordering.ReviewOrder) review.OrderForReview {
-	out := review.OrderForReview{OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Status: string(o.Status), CompletedAt: o.CompletedAt, Items: make([]review.OrderItem, len(o.Items))}
+	out := review.OrderForReview{OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Status: string(o.Status), CompletedAt: o.CompletedAt, FullyRefunded: o.FullyRefunded, Items: make([]review.OrderItem, len(o.Items))}
 	for i, it := range o.Items {
 		out.Items[i] = review.OrderItem{OrderItemID: it.OrderItemID, SkuName: it.SkuName, Price: it.Price}
 		if it.ProductID != nil {

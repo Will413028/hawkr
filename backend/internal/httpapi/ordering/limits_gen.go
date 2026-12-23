@@ -7,6 +7,8 @@ const (
 	MaxGetOrderRequestOrderNoRunes                     = 64
 	MaxRevealRecipientContactRequestOrderNoRunes       = 64
 	MaxRevealRecipientContactRequestCaseReferenceRunes = 200
+	MaxRevealReturnDetailsRequestReturnRequestIdRunes  = 36
+	MaxRevealReturnDetailsRequestCaseReferenceRunes    = 200
 	MaxSearchOrdersRequestOrderNoRunes                 = 64
 	MaxSearchOrdersRequestStatuses                     = 5
 )

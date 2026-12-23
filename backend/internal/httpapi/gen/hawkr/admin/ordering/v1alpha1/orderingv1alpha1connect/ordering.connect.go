@@ -42,6 +42,9 @@ const (
 	// OrderingAdminServiceRevealRecipientContactProcedure is the fully-qualified name of the
 	// OrderingAdminService's RevealRecipientContact RPC.
 	OrderingAdminServiceRevealRecipientContactProcedure = "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealRecipientContact"
+	// OrderingAdminServiceRevealReturnDetailsProcedure is the fully-qualified name of the
+	// OrderingAdminService's RevealReturnDetails RPC.
+	OrderingAdminServiceRevealReturnDetailsProcedure = "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"
 )
 
 // OrderingAdminServiceClient is a client for the hawkr.admin.ordering.v1alpha1.OrderingAdminService
@@ -50,6 +53,7 @@ type OrderingAdminServiceClient interface {
 	SearchOrders(context.Context, *connect.Request[v1alpha1.SearchOrdersRequest]) (*connect.Response[v1alpha1.SearchOrdersResponse], error)
 	GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error)
 	RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error)
+	RevealReturnDetails(context.Context, *connect.Request[v1alpha1.RevealReturnDetailsRequest]) (*connect.Response[v1alpha1.RevealReturnDetailsResponse], error)
 }
 
 // NewOrderingAdminServiceClient constructs a client for the
@@ -84,6 +88,12 @@ func NewOrderingAdminServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(orderingAdminServiceMethods.ByName("RevealRecipientContact")),
 			connect.WithClientOptions(opts...),
 		),
+		revealReturnDetails: connect.NewClient[v1alpha1.RevealReturnDetailsRequest, v1alpha1.RevealReturnDetailsResponse](
+			httpClient,
+			baseURL+OrderingAdminServiceRevealReturnDetailsProcedure,
+			connect.WithSchema(orderingAdminServiceMethods.ByName("RevealReturnDetails")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -92,6 +102,7 @@ type orderingAdminServiceClient struct {
 	searchOrders           *connect.Client[v1alpha1.SearchOrdersRequest, v1alpha1.SearchOrdersResponse]
 	getOrder               *connect.Client[v1alpha1.GetOrderRequest, v1alpha1.GetOrderResponse]
 	revealRecipientContact *connect.Client[v1alpha1.RevealRecipientContactRequest, v1alpha1.RevealRecipientContactResponse]
+	revealReturnDetails    *connect.Client[v1alpha1.RevealReturnDetailsRequest, v1alpha1.RevealReturnDetailsResponse]
 }
 
 // SearchOrders calls hawkr.admin.ordering.v1alpha1.OrderingAdminService.SearchOrders.
@@ -110,12 +121,18 @@ func (c *orderingAdminServiceClient) RevealRecipientContact(ctx context.Context,
 	return c.revealRecipientContact.CallUnary(ctx, req)
 }
 
+// RevealReturnDetails calls hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealReturnDetails.
+func (c *orderingAdminServiceClient) RevealReturnDetails(ctx context.Context, req *connect.Request[v1alpha1.RevealReturnDetailsRequest]) (*connect.Response[v1alpha1.RevealReturnDetailsResponse], error) {
+	return c.revealReturnDetails.CallUnary(ctx, req)
+}
+
 // OrderingAdminServiceHandler is an implementation of the
 // hawkr.admin.ordering.v1alpha1.OrderingAdminService service.
 type OrderingAdminServiceHandler interface {
 	SearchOrders(context.Context, *connect.Request[v1alpha1.SearchOrdersRequest]) (*connect.Response[v1alpha1.SearchOrdersResponse], error)
 	GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error)
 	RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error)
+	RevealReturnDetails(context.Context, *connect.Request[v1alpha1.RevealReturnDetailsRequest]) (*connect.Response[v1alpha1.RevealReturnDetailsResponse], error)
 }
 
 // NewOrderingAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -145,6 +162,12 @@ func NewOrderingAdminServiceHandler(svc OrderingAdminServiceHandler, opts ...con
 		connect.WithSchema(orderingAdminServiceMethods.ByName("RevealRecipientContact")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderingAdminServiceRevealReturnDetailsHandler := connect.NewUnaryHandler(
+		OrderingAdminServiceRevealReturnDetailsProcedure,
+		svc.RevealReturnDetails,
+		connect.WithSchema(orderingAdminServiceMethods.ByName("RevealReturnDetails")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderingAdminServiceSearchOrdersProcedure:
@@ -153,6 +176,8 @@ func NewOrderingAdminServiceHandler(svc OrderingAdminServiceHandler, opts ...con
 			orderingAdminServiceGetOrderHandler.ServeHTTP(w, r)
 		case OrderingAdminServiceRevealRecipientContactProcedure:
 			orderingAdminServiceRevealRecipientContactHandler.ServeHTTP(w, r)
+		case OrderingAdminServiceRevealReturnDetailsProcedure:
+			orderingAdminServiceRevealReturnDetailsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -172,4 +197,8 @@ func (UnimplementedOrderingAdminServiceHandler) GetOrder(context.Context, *conne
 
 func (UnimplementedOrderingAdminServiceHandler) RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealRecipientContact is not implemented"))
+}
+
+func (UnimplementedOrderingAdminServiceHandler) RevealReturnDetails(context.Context, *connect.Request[v1alpha1.RevealReturnDetailsRequest]) (*connect.Response[v1alpha1.RevealReturnDetailsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealReturnDetails is not implemented"))
 }

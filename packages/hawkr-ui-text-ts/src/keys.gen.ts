@@ -68,6 +68,7 @@ export type UiTextKey =
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_LEGAL_REQUEST"
 	| "admin.ordering.RecipientRevealReason.RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION"
+	| "admin.ordering.ReturnRequest.refund_needs_handling"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_GET_MY_ORDERS"
 	| "assistant.AssistantTool.ASSISTANT_TOOL_TRACK_MY_PACKAGE"
@@ -730,6 +731,10 @@ export function adminOrderingRecipientRevealReason(v: RecipientRevealReason): Ui
 	const key = ADMIN_ORDERING_RECIPIENT_REVEAL_REASON[v];
 	if (key === undefined) return undefined;
 	return { key };
+}
+
+export function adminOrderingReturnRequestRefundNeedsHandling(): UiMessage {
+	return { key: "admin.ordering.ReturnRequest.refund_needs_handling" };
 }
 
 const ASSISTANT_ASSISTANT_TOOL: Readonly<Partial<Record<number, UiTextKey>>> = {

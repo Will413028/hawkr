@@ -51,7 +51,10 @@
 
 - 照片是 `SECURE` 私有資產（media `Confirm`，上傳者是操作的帳號），登記在 `after_sale_evidence`（`BUYER_CLAIM` 或 `SELLER_INSPECTION`），下載走 `GET /api/files/app/after_sale_evidence/{id}`：該訂單的買家與該店成員看得到兩種角色的照片，其他帳號回 404，代行工作階段拿不到。
 - 釋放：`ReleaseOrderEvidence(orderID)` 在同一 tx 刪掉該訂單的證據列並 `MarkDeleted`；目前沒有呼叫端，訂單個資清除流程實作時呼叫它。
-- 退貨地址與電話只出現在該訂單買家與賣家的回應；代行者看到與收件資料相同的遮罩，且看不到售後說明與照片。
+- 退貨地址與電話的完整值只出現在該訂單買家與賣家的回應；代行者看到與收件資料相同的遮罩，且看不到售後說明與照片。
+- 後台訂單詳情的退貨地址與電話用同一種遮罩，照片只給買家與賣家各幾張。`RevealReturnDetails` 必填理由、同一個 transaction 寫 `adminaudit` 紀錄後才回完整地址與照片清單；照片下載走 `GET /api/files/admin/ordering/after_sale_evidence/{id}`，需要權限 `ordering.return_details.reveal`。
+- 已全額退款（view `ordering.order_refunds` 的 `fully_refunded`，含「未收到」同意）的訂單不可評價，`OrderForReview` 帶出這個事實。
+- 「未結案售後」的定義是 view `ordering.after_sale_cases` 的 `is_open`；賣家首頁的售後計數是有未結案售後的訂單數，與賣家售後列表的 `openOnly` 同一份定義。
 
 ### 6.4 退款、轉帳與 payment
 
@@ -78,7 +81,7 @@
 | `OrderHandlingDueSoon{OrderID, OrderNo, StoreID, HandlingDueAt, WarnAt}` | 發布（in-tx） | 出貨期限前一個營業日結束時（`model.HandlingWarningAt`：由儲存的 `handling_due_at` 反推，取期限當天之前最近一個營業日的結束，必晚於 `paid_at` 且早於 `handling_due_at`；付款後才新增的假日不會讓預警被跳過）仍未出貨的 `paid` 訂單，每分鐘的 `ordering.warn_handling_due` 掃描發布一次。冪等靠 `orders.handling_warned_at`：tx 內守衛式 UPDATE 影響一列才發布，與 job 觸發時間無關 |
 | `OrderCancelled` 新增欄位 | 發布 | `GroupOrderNos`（同一結帳群組的所有訂單編號，排序，無群組時只有自己）與 `SuspensionEventID`（停權取消時為 `seller.StoreSuspended.EventID`，`CancelStorePendingOrdersArgs.suspension_event_id` 帶入） |
 | 賣家工作區 | 埠 | 訂單進入或離開賣家訂單清單的轉移（0 元成立、付款成立、出貨、確認收貨、逾期取消、完成）在同 tx 呼叫 `model.SellerWorkspace.SellerOrdersChanged(storeID)`，由 `internal/app` 的 `sellerWorkspace` 轉為 `notification.PublishSellerWorkspace(SellerOrderChanged)`；ordering 不 import notification。待付款的建立與取消不在賣家清單內，不呼叫 |
-| `ReturnRequestOpened`、`ReturnRequestApproved`、`ReturnRequestRejected`、`ReturnShipped`、`ReturnConfirmationDelayed`、`ReturnReceiptConfirmed`、`ReturnRequestLapsed`、`NotReceivedOpened`、`NotReceivedReportApproved`、`NotReceivedReportRejected`、`AfterSaleWithdrawn`、`SellerRefundIssued` | 發布（in-tx） | 每個轉移一個事件，共同欄位 `AfterSaleID`、`OrderID`、`OrderNo`、`BuyerID`、`StoreID`、`Currency`、`Amount`（退款事件是退款額，其餘是當下可退金額）、`Reason`（退貨原因碼，或拒絕／扣款／退款理由）、`DueAt`、`At`、`Auto`（期限或系統造成）。通知在步驟 11-2 實作 |
+| `ReturnRequestOpened`、`ReturnRequestApproved`、`ReturnRequestRejected`、`ReturnShipped`、`ReturnConfirmationDelayed`、`ReturnReceiptConfirmed`、`ReturnRequestLapsed`、`NotReceivedOpened`、`NotReceivedReportApproved`、`NotReceivedReportRejected`、`AfterSaleWithdrawn`、`SellerRefundIssued` | 發布（in-tx） | 每個轉移一個事件，共同欄位 `AfterSaleID`、`OrderID`、`OrderNo`、`BuyerID`、`StoreID`、`Currency`、`Amount`（退款事件是退款額，其餘是當下可退金額）、`Reason`（退貨原因碼，或拒絕／扣款／退款理由）、`DueAt`、`At`、`Auto`（期限或系統造成）。`ReturnReceiptConfirmed` 另帶 `ShippedBack`（買家是否已回填寄回）。notification 訂閱並建立通知（`notification.md` §2.2） |
 | `RefundFinalized` | 發布（在 `RefundChanged` handler 的 tx 內，無持久化） | 退款終態後，由 `request_key` 前綴還原來源（§6.4） |
 | `payment.PaymentChanged`、`payment.RefundChanged`、`payment.AutoRefundCompleted` | 訂閱 | `PaymentChanged` 成功時轉 `paid`；`RefundChanged` 只用來發 `RefundFinalized`，不寫表 |
 | `seller.StoreSuspended` | 訂閱 | 入列 `ordering.cancel_store_pending_orders`，原子取消該店待付款的結帳群組 |

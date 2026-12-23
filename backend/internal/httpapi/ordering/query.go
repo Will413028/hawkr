@@ -121,7 +121,7 @@ func (h *App) itemStates(ctx context.Context, buyerID int64, orders []modorderin
 			completedAt = *o.CompletedAt
 		}
 		for _, line := range o.Items {
-			c := review.StateCandidate{OrderItemID: line.ID, OrderStatus: string(o.Status), CompletedAt: completedAt}
+			c := review.StateCandidate{OrderItemID: line.ID, OrderStatus: string(o.Status), CompletedAt: completedAt, FullyRefunded: o.FullyRefunded}
 			if line.ProductID != nil {
 				c.ProductID = *line.ProductID
 			}

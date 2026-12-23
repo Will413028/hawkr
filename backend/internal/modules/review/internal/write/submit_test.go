@@ -122,6 +122,15 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	}
 }
 
+func TestSubmitRefusesAFullyRefundedOrder(t *testing.T) {
+	order := model.OrderForReview{OrderNo: "N1", BuyerID: 11, StoreID: 22, Status: model.OrderStatusCompleted, CompletedAt: now.Add(-time.Hour), FullyRefunded: true,
+		Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
+	_, err := service(&orders{order: order}).Submit(context.Background(), valid())
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonOrderNotReviewable {
+		t.Fatalf("全額退款的訂單要被拒絕：%v", err)
+	}
+}
+
 func TestSubmitValidatesInputBeforeAnyCall(t *testing.T) {
 	dirty := ""
 	if len(textfilter.Words) > 0 {

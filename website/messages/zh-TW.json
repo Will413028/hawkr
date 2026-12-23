@@ -1227,6 +1227,7 @@
 			"title": "撥款",
 			"expected": "預計撥入 {amount}",
 			"outstanding": "尚未轉出 {amount}",
+			"toRecover": "待收回 {amount}",
 			"loading": "載入中…",
 			"failed": "無法讀取撥款資料",
 			"retry": "重試"

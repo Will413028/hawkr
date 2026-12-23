@@ -10,6 +10,13 @@ import (
 	"uuid"
 )
 
+type OrderingAfterSaleCase struct {
+	ID        uuid.UUID
+	OrderID   uuid.UUID
+	CreatedAt time.Time
+	IsOpen    bool
+}
+
 type OrderingAfterSaleEvidence struct {
 	ID                  uuid.UUID
 	ReturnRequestID     *uuid.UUID

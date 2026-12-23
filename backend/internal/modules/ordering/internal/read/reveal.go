@@ -2,13 +2,20 @@ package read
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
+	"github.com/jackc/pgx/v5"
 )
 
-const revealAuditTarget = "order"
+const (
+	revealAuditTarget       = "order"
+	returnRevealAuditTarget = "return_request"
+)
 
 func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds model.RevealGrounds) (model.RevealedContact, error) {
 	if err := grounds.Validate(); err != nil {
@@ -22,7 +29,7 @@ func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Act
 		}
 		order := toOrder(r.OrderingOrder)
 		out = model.RevealedContact{Recipient: order.Recipient, BuyerNote: order.BuyerNote}
-		return s.audit.Record(ctx, revealEntry(actor, orderNo, grounds))
+		return s.audit.Record(ctx, revealEntry(actor, revealAuditTarget, orderNo, grounds))
 	})
 	if err != nil {
 		return model.RevealedContact{}, err
@@ -30,7 +37,38 @@ func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Act
 	return out, nil
 }
 
-func revealEntry(actor adminaudit.Actor, orderNo string, grounds model.RevealGrounds) adminaudit.Entry {
+func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID uuid.UUID, grounds model.RevealGrounds) (model.RevealedReturn, error) {
+	if err := grounds.Validate(); err != nil {
+		return model.RevealedReturn{}, err
+	}
+	var out model.RevealedReturn
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		ref, err := s.q(ctx).GetAfterSaleOrder(ctx, returnID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.ErrAfterSaleNotFound
+		}
+		if err != nil {
+			return err
+		}
+		all, err := s.OrderAfterSales(ctx, []uuid.UUID{ref.OrderID})
+		if err != nil {
+			return err
+		}
+		requests := all[ref.OrderID].ReturnRequests
+		i := slices.IndexFunc(requests, func(r model.ReturnRequest) bool { return r.ID == returnID })
+		if i < 0 {
+			return model.ErrAfterSaleNotFound
+		}
+		out = model.RevealedReturn{ReturnAddress: requests[i].ReturnAddress, Evidence: requests[i].Evidence}
+		return s.audit.Record(ctx, revealEntry(actor, returnRevealAuditTarget, returnID.String(), grounds))
+	})
+	if err != nil {
+		return model.RevealedReturn{}, err
+	}
+	return out, nil
+}
+
+func revealEntry(actor adminaudit.Actor, targetType, targetID string, grounds model.RevealGrounds) adminaudit.Entry {
 	detail := reveal.AuditDetail(string(grounds.Reason), grounds.CaseReference)
-	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: orderNo, Detail: detail}
+	return adminaudit.Entry{Actor: actor, TargetType: targetType, TargetID: targetID, Detail: detail}
 }

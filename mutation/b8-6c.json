@@ -49,8 +49,8 @@
    "id": "admin-reveal-not-recorded",
    "stack": "go-integration",
    "file": "backend/internal/modules/ordering/internal/read/reveal.go",
-   "old": "return s.audit.Record(ctx, revealEntry(actor, orderNo, grounds))",
-   "new": "_ = revealEntry(actor, orderNo, grounds)\n\t\treturn nil",
+   "old": "return s.audit.Record(ctx, revealEntry(actor, revealAuditTarget, orderNo, grounds))",
+   "new": "_ = revealEntry(actor, revealAuditTarget, orderNo, grounds)\n\t\treturn nil",
    "test": "internal/modules/ordering ^TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing$",
    "why": "後台揭露收件人不寫後台紀錄。"
   },

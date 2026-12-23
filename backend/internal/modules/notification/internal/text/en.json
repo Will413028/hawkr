@@ -12,6 +12,18 @@
     "account_unsuspended.title": {
       "message": "Your account suspension has been lifted"
     },
+    "after_sale_withdrawn_seller.body_not_received": {
+      "message": "The buyer withdrew the missing parcel report for order {orderNo}."
+    },
+    "after_sale_withdrawn_seller.body_receipt_confirmed": {
+      "message": "The buyer confirmed receiving order {orderNo}, so the missing parcel report was withdrawn automatically."
+    },
+    "after_sale_withdrawn_seller.body_return": {
+      "message": "The buyer withdrew the return request for order {orderNo}."
+    },
+    "after_sale_withdrawn_seller.title": {
+      "message": "Request withdrawn"
+    },
     "audience.invalid": {
       "message": "The notification audience is not valid."
     },
@@ -140,6 +152,33 @@
     },
     "kyc_rejected.title": {
       "message": "Your store verification was returned"
+    },
+    "not_received_approved_buyer.body": {
+      "message": "The seller approved your missing parcel report for order {orderNo}. Refund amount: {amount}."
+    },
+    "not_received_approved_buyer.body_auto": {
+      "message": "The seller did not respond in time, so your missing parcel report for order {orderNo} was approved automatically. Refund amount: {amount}."
+    },
+    "not_received_approved_buyer.title": {
+      "message": "Missing parcel report approved"
+    },
+    "not_received_auto_approved_seller.body": {
+      "message": "The response deadline passed, so the missing parcel report for order {orderNo} was approved and {amount} was refunded in full automatically."
+    },
+    "not_received_auto_approved_seller.title": {
+      "message": "Missing parcel report approved automatically"
+    },
+    "not_received_rejected_buyer.body": {
+      "message": "The seller declined your missing parcel report for order {orderNo}. Reason: {reason}"
+    },
+    "not_received_rejected_buyer.title": {
+      "message": "Missing parcel report declined"
+    },
+    "not_received_reported_seller.body": {
+      "message": "The buyer reported that order {orderNo} has not arrived. Please respond by {deadline}, or the report will be approved and fully refunded automatically."
+    },
+    "not_received_reported_seller.title": {
+      "message": "Buyer reported a missing parcel"
     },
     "order_cancelled_by_buyer_seller.body": {
       "message": "The buyer cancelled order {orderNo}. Any payment received will be refunded to the buyer."
@@ -291,6 +330,84 @@
     "report_resolved.title": {
       "message": "Your report has an outcome"
     },
+    "return_approved_buyer.body": {
+      "message": "The seller approved the return for order {orderNo}. Please send the items back by {deadline}."
+    },
+    "return_approved_buyer.body_auto": {
+      "message": "The seller did not respond in time, so the return for order {orderNo} was approved automatically. Please send the items back by {deadline}."
+    },
+    "return_approved_buyer.title": {
+      "message": "Return approved"
+    },
+    "return_auto_approved_seller.body": {
+      "message": "The response deadline passed, so the return for order {orderNo} was approved automatically. The buyer will send it to your store address by {deadline}."
+    },
+    "return_auto_approved_seller.title": {
+      "message": "Return approved automatically"
+    },
+    "return_auto_refunded_seller.body_unconfirmed": {
+      "message": "The confirmation deadline passed, so the return for order {orderNo} was treated as received and refunded {amount} in full automatically."
+    },
+    "return_auto_refunded_seller.body_without_return": {
+      "message": "The response deadline passed and your store has no return address, so order {orderNo} was refunded {amount} in full automatically without a return."
+    },
+    "return_auto_refunded_seller.title": {
+      "message": "Return refunded automatically"
+    },
+    "return_confirmation_delayed_buyer.body": {
+      "message": "The seller has not received the return for order {orderNo} yet. The confirmation deadline is now {deadline}."
+    },
+    "return_confirmation_delayed_buyer.title": {
+      "message": "The seller needs more time"
+    },
+    "return_lapsed_buyer.body": {
+      "message": "The items were not sent back in time, so the return for order {orderNo} was closed automatically."
+    },
+    "return_lapsed_buyer.title": {
+      "message": "Return closed"
+    },
+    "return_lapsed_seller.body": {
+      "message": "The buyer did not send the items back in time, so the return for order {orderNo} was closed automatically."
+    },
+    "return_lapsed_seller.title": {
+      "message": "Return closed"
+    },
+    "return_refunded_buyer.body_auto_received": {
+      "message": "The seller did not confirm in time, so the return for order {orderNo} was refunded {amount} in full automatically."
+    },
+    "return_refunded_buyer.body_auto_without_return": {
+      "message": "The seller did not respond in time. Order {orderNo} was refunded {amount} in full automatically and you do not need to send anything back."
+    },
+    "return_refunded_buyer.body_deducted": {
+      "message": "The seller confirmed receiving the return for order {orderNo}. Refund amount after deduction: {amount}. Reason for the deduction: {reason}"
+    },
+    "return_refunded_buyer.body_received": {
+      "message": "The seller confirmed receiving the return for order {orderNo}. Refund amount: {amount}."
+    },
+    "return_refunded_buyer.body_without_return": {
+      "message": "The seller refunded order {orderNo} without asking for a return. Refund amount: {amount}."
+    },
+    "return_refunded_buyer.title": {
+      "message": "Return refund"
+    },
+    "return_rejected_buyer.body": {
+      "message": "The seller declined the return for order {orderNo}. Reason: {reason}"
+    },
+    "return_rejected_buyer.title": {
+      "message": "Return declined"
+    },
+    "return_requested_seller.body": {
+      "message": "The buyer requested a return for order {orderNo}. Please respond by {deadline}, or it will be handled automatically."
+    },
+    "return_requested_seller.title": {
+      "message": "Return requested"
+    },
+    "return_shipped_seller.body": {
+      "message": "The return for order {orderNo} is on its way. Please confirm receipt by {deadline}, or it will be treated as received and fully refunded automatically."
+    },
+    "return_shipped_seller.title": {
+      "message": "The buyer sent the items back"
+    },
     "review_created.body": {
       "message": "A buyer reviewed your product."
     },
@@ -302,6 +419,12 @@
     },
     "rfq_invited.title": {
       "message": "A buyer invited your store to quote"
+    },
+    "seller_refund_buyer.body": {
+      "message": "The seller refunded {amount} for order {orderNo}. Reason: {reason}"
+    },
+    "seller_refund_buyer.title": {
+      "message": "The seller issued a refund"
     },
     "store_case_inquiry.explanation.body": {
       "message": "The platform asked your store for an explanation. Please reply by {due}. See the seller center for details."

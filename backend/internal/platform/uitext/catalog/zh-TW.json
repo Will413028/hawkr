@@ -189,6 +189,10 @@
       "description": "後台揭露訂單收件資料時，管理員選的理由：風險調查",
       "descriptionOverride": "後台揭露訂單收件資料時，管理員選的理由：風險調查"
     },
+    "admin.ordering.ReturnRequest.refund_needs_handling": {
+      "message": "退款異常，待人工處理",
+      "description": "後台訂單詳情售後段：退款失敗或異常時連到退款異常清單的文字。"
+    },
     "assistant.AssistantTool.ASSISTANT_TOOL_GET_BUYER_ORDER_DETAIL": {
       "message": "正在查詢訂單詳情",
       "description": "查詢單筆訂單的詳情。"
@@ -2553,6 +2557,61 @@
     "moderation.ReportTargetKind.REPORT_TARGET_KIND_REVIEW_REPLY": {
       "message": "評價回覆",
       "description": "店家對評價的回覆；id 是評價 ID（回覆沒有自己的 ID）。\n受眾：後台員工"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
+      "message": "已核准退款",
+      "description": "未收到回報狀態：已退款\n受眾：後台員工",
+      "descriptionOverride": "未收到回報狀態：已退款"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED": {
+      "message": "賣家已拒絕",
+      "description": "未收到回報狀態：已拒絕\n受眾：後台員工",
+      "descriptionOverride": "未收到回報狀態：已拒絕"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED": {
+      "message": "等待賣家回覆",
+      "description": "未收到回報狀態：已回報\n受眾：後台員工",
+      "descriptionOverride": "未收到回報狀態：已回報"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": {
+      "message": "買家已撤回",
+      "description": "未收到回報狀態：已撤回\n受眾：後台員工",
+      "descriptionOverride": "未收到回報狀態：已撤回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED": {
+      "message": "等待買家寄回",
+      "description": "退貨狀態：已同意，等待寄回\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：已同意，等待寄回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED": {
+      "message": "買家逾期未寄回",
+      "description": "退貨狀態：逾期未寄回\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：逾期未寄回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED": {
+      "message": "已核准退款",
+      "description": "退貨狀態：已結案退款\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：已結案退款"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REJECTED": {
+      "message": "賣家已拒絕",
+      "description": "退貨狀態：已拒絕\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：已拒絕"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED": {
+      "message": "等待賣家回覆",
+      "description": "退貨狀態：已申請\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：已申請"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK": {
+      "message": "寄回中",
+      "description": "退貨狀態：已寄回\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：已寄回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN": {
+      "message": "買家已撤回",
+      "description": "退貨狀態：已撤回\n受眾：後台員工",
+      "descriptionOverride": "退貨狀態：已撤回"
     },
     "seller.KYCStatus.KYC_STATUS_APPROVED": {
       "message": "已核准",

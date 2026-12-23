@@ -73,6 +73,16 @@ export default function OrderEarningsCard({
 			moneyToMinor(outstandingAmount) !== expected
 				? t("outstanding", { amount: formatMoney(outstandingAmount) })
 				: null,
+			outstandingAmount && moneyToMinor(outstandingAmount) < BigInt(0)
+				? t("toRecover", {
+						amount: formatMoney(
+							minorToMoney(
+								outstandingAmount.currencyCode,
+								-moneyToMinor(outstandingAmount),
+							),
+						),
+					})
+				: null,
 			reason ?? null,
 		].filter((line) => line !== null);
 		if (lines.length > 0) {

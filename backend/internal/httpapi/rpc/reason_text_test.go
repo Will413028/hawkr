@@ -186,7 +186,7 @@ func TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		{apperr.ReasonReceiverDeleted, "對方的帳號已刪除，無法傳送訊息。", "The recipient's account has been deleted, so the message cannot be sent."},
 		{apperr.ReasonSelfMessageNotAllowed, "不能傳訊息給自己。", "You cannot send a message to yourself."},
 		{apperr.ReasonReviewAlreadyExists, "這個商品已經評價過了。", "This item has already been reviewed."},
-		{apperr.ReasonOrderNotReviewable, "訂單完成後才能評價。", "An order can be reviewed only after it is completed."},
+		{apperr.ReasonOrderNotReviewable, "已完成且未全額退款的訂單才能評價。", "Only completed orders that were not fully refunded can be reviewed."},
 		{apperr.ReasonReviewWindowExpired, "已超過評價期限。", "The review period has ended."},
 		{apperr.ReasonReviewItemHasNoProduct, "這個訂單項目沒有對應的商品，無法評價。", "This order item has no product, so it cannot be reviewed."},
 		{apperr.ReasonReviewHidden, "這則評價已被平台隱藏，無法回覆。", "This review has been hidden by the platform, so it cannot be replied to."},

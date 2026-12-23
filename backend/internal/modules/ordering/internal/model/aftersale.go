@@ -134,7 +134,10 @@ type ReturnRequestRejected struct{ AfterSaleFacts }
 
 type ReturnShipped struct{ AfterSaleFacts }
 
-type ReturnReceiptConfirmed struct{ AfterSaleFacts }
+type ReturnReceiptConfirmed struct {
+	AfterSaleFacts
+	ShippedBack bool
+}
 
 type ReturnRequestLapsed struct{ AfterSaleFacts }
 

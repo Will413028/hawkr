@@ -183,8 +183,8 @@
       "description": "metadata 的 reportableAt 是最早可回報的時間（RFC 3339）。"
     },
     "ORDER_NOT_REVIEWABLE": {
-      "message": "訂單完成後才能評價。",
-      "description": "訂單狀態不是已完成。"
+      "message": "已完成且未全額退款的訂單才能評價。",
+      "description": "訂單還沒完成，或已全額退款。"
     },
     "ORDER_STATUS_INVALID": {
       "message": "這張訂單目前的狀態無法執行這個操作，請重新整理後再試。",

@@ -14,7 +14,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-const EvidenceRoute = "GET " + afterSaleEvidencePath + "{evidence}"
+const (
+	adminEvidencePath  = "/api/files/admin/ordering/after_sale_evidence/"
+	EvidenceRoute      = "GET " + afterSaleEvidencePath + "{evidence}"
+	AdminEvidenceRoute = "GET " + adminEvidencePath + "{evidence}"
+)
 
 var errEvidenceHidden = errors.New("httpapi/ordering: evidence is not visible to this account")
 
@@ -59,6 +63,43 @@ func (h *EvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.serve(w, r, assetID)
+}
+
+type AdminEvidenceFiles struct {
+	files EvidenceFiles
+}
+
+func NewAdminEvidenceFiles(m EvidenceModule, log *slog.Logger) *AdminEvidenceFiles {
+	return &AdminEvidenceFiles{files: *NewEvidenceFiles(m, nil, nil, log)}
+}
+
+func (h *AdminEvidenceFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	p, ok := rpc.PrincipalFrom(r.Context())
+	switch {
+	case !ok:
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return
+	case p.Kind != identity.PrincipalAdmin:
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	id, err := uuid.Parse(r.PathValue("evidence"))
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	assetID, _, _, err := h.files.m.EvidenceAsset(r.Context(), id)
+	if err != nil {
+		h.files.fail(w, r, err)
+		return
+	}
+	h.files.serve(w, r, assetID)
+}
+
+func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uuid.UUID) {
 	body, contentType, err := h.m.ReadEvidence(r.Context(), assetID)
 	if err != nil {
 		h.fail(w, r, err)

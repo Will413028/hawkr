@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
@@ -465,10 +466,28 @@ func TestB8AfterSaleSellerRefundsAccumulateUpToThePayableAmount(t *testing.T) {
 	over.Amount, over.RequestID = o.Amount-99, uuid.NewV4()
 	_, err = f.ordering.RefundSellerOrder(ctx, over)
 	wantReason(t, err, apperr.ReasonRefundAmountExceeded)
+	fullyRefunded := func() (bool, bool) {
+		t.Helper()
+		forReview, err := f.ordering.OrderForReview(ctx, o.No)
+		if err != nil {
+			t.Fatal(err)
+		}
+		view, err := f.ordering.BuyerOrderView(ctx, o.Owner.BuyerID, o.No)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return forReview.FullyRefunded, view.FullyRefunded
+	}
+	if submit, shown := fullyRefunded(); submit || shown {
+		t.Fatalf("部分退款不算全額退款：review=%t view=%t", submit, shown)
+	}
 	rest := in
 	rest.Amount, rest.RequestID = o.Amount-100, uuid.NewV4()
 	if _, err := f.ordering.RefundSellerOrder(ctx, rest); err != nil {
 		t.Fatal(err)
+	}
+	if submit, shown := fullyRefunded(); !submit || !shown {
+		t.Fatalf("退滿應付金額後要是全額退款：review=%t view=%t", submit, shown)
 	}
 	if *issued != 2 || f.jobCount(t, "ordering.submit_refund") != 2 {
 		t.Fatalf("events = %d, jobs = %d", *issued, f.jobCount(t, "ordering.submit_refund"))
@@ -514,4 +533,34 @@ func TestB8AfterSaleDeadlineJobAndSellerActionHaveOneWinner(t *testing.T) {
 		t.Fatalf("approved = %d, confirmed = %d, jobs = %d", *approved, *confirmed, f.jobCount(t, "ordering.submit_refund"))
 	}
 	f.assertLockOrderClean(t)
+}
+
+func TestB8AfterSaleAdminRevealNeedsAReasonAndLeavesARecord(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	ctx := context.Background()
+	o := f.shippedOrder(t, "as-admin-reveal")
+	id, err := f.ordering.CreateReturnRequest(ctx, CreateReturnRequestInput{Owner: o.Owner, OrderNo: o.No, Reason: ReturnReasonDefective, EvidenceTokens: []string{"claim-reveal"}, RequestID: uuid.NewV4()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := adminaudit.Actor{AdminID: 1, Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}
+	records := func() int {
+		t.Helper()
+		var n int
+		if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM adminaudit.records WHERE target_type = 'return_request' AND target_id = $1`, id.String()).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if _, err := f.ordering.AdminRevealReturnDetails(ctx, actor, id, RevealGrounds{}); apperr.KindOf(err) != apperr.KindInvalidInput || records() != 0 {
+		t.Fatalf("reveal without a reason = %v, %d records", err, records())
+	}
+	if _, err := f.ordering.AdminRevealReturnDetails(ctx, actor, uuid.NewV7(), RevealGrounds{Reason: RevealReasonLegalRequest}); !errors.Is(err, ErrAfterSaleNotFound) {
+		t.Fatalf("unknown return request = %v", err)
+	}
+	got, err := f.ordering.AdminRevealReturnDetails(ctx, actor, id, RevealGrounds{Reason: RevealReasonLegalRequest})
+	if err != nil || len(got.Evidence) != 1 || records() != 1 {
+		t.Fatalf("revealed = %+v, %v, %d records", got, err, records())
+	}
 }

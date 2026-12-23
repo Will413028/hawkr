@@ -89,6 +89,7 @@ type Order struct {
 	CompletionDueAt    *time.Time
 	CompletedAt        *time.Time
 	CancelledAt        *time.Time
+	FullyRefunded      bool
 	Items              []OrderLine
 }
 

@@ -50,6 +50,50 @@ func AccountUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "帳號已解除停權", Locale: uitext.ZhTW}
 }
 
+type AfterSaleWithdrawnSellerBodyNotReceivedArgs struct {
+	OrderNo string
+}
+
+func AfterSaleWithdrawnSellerBodyNotReceived(l uitext.Locale, a AfterSaleWithdrawnSellerBodyNotReceivedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer withdrew the missing parcel report for order " + a.OrderNo + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家撤回了未收到回報。", Locale: uitext.ZhTW}
+}
+
+type AfterSaleWithdrawnSellerBodyReceiptConfirmedArgs struct {
+	OrderNo string
+}
+
+func AfterSaleWithdrawnSellerBodyReceiptConfirmed(l uitext.Locale, a AfterSaleWithdrawnSellerBodyReceiptConfirmedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer confirmed receiving order " + a.OrderNo + ", so the missing parcel report was withdrawn automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家已確認收到包裹，未收到回報已自動撤回。", Locale: uitext.ZhTW}
+}
+
+type AfterSaleWithdrawnSellerBodyReturnArgs struct {
+	OrderNo string
+}
+
+func AfterSaleWithdrawnSellerBodyReturn(l uitext.Locale, a AfterSaleWithdrawnSellerBodyReturnArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer withdrew the return request for order " + a.OrderNo + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家撤回了退貨申請。", Locale: uitext.ZhTW}
+}
+
+func AfterSaleWithdrawnSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Request withdrawn", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "售後申請已撤回", Locale: uitext.ZhTW}
+}
+
 func AudienceInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -444,6 +488,103 @@ func KycRejectedTitle(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Your store verification was returned", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "店家審核被退回", Locale: uitext.ZhTW}
+}
+
+type NotReceivedApprovedBuyerBodyArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func NotReceivedApprovedBuyerBody(l uitext.Locale, a NotReceivedApprovedBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller approved your missing parcel report for order " + a.OrderNo + ". Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家同意了訂單 " + a.OrderNo + " 的未收到回報，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+type NotReceivedApprovedBuyerBodyAutoArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func NotReceivedApprovedBuyerBodyAuto(l uitext.Locale, a NotReceivedApprovedBuyerBodyAutoArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller did not respond in time, so your missing parcel report for order " + a.OrderNo + " was approved automatically. Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家未在期限內回覆，系統已同意訂單 " + a.OrderNo + " 的未收到回報，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+func NotReceivedApprovedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Missing parcel report approved", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "未收到回報已同意", Locale: uitext.ZhTW}
+}
+
+type NotReceivedAutoApprovedSellerBodyArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func NotReceivedAutoApprovedSellerBody(l uitext.Locale, a NotReceivedAutoApprovedSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The response deadline passed, so the missing parcel report for order " + a.OrderNo + " was approved and " + a.Amount + " was refunded in full automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的未收到回報超過回覆期限，系統已同意並全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+func NotReceivedAutoApprovedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Missing parcel report approved automatically", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "未收到回報已自動同意", Locale: uitext.ZhTW}
+}
+
+type NotReceivedRejectedBuyerBodyArgs struct {
+	OrderNo string
+	Reason  string
+}
+
+func NotReceivedRejectedBuyerBody(l uitext.Locale, a NotReceivedRejectedBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller declined your missing parcel report for order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家拒絕了訂單 " + a.OrderNo + " 的未收到回報。拒絕原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+func NotReceivedRejectedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Missing parcel report declined", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "未收到回報被拒絕", Locale: uitext.ZhTW}
+}
+
+type NotReceivedReportedSellerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func NotReceivedReportedSellerBody(l uitext.Locale, a NotReceivedReportedSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer reported that order " + a.OrderNo + " has not arrived. Please respond by " + a.Deadline + ", or the report will be approved and fully refunded automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家回報未收到包裹，請在 " + a.Deadline + " 前回覆，逾期系統會同意並全額退款。", Locale: uitext.ZhTW}
+}
+
+func NotReceivedReportedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Buyer reported a missing parcel", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "買家回報未收到包裹", Locale: uitext.ZhTW}
 }
 
 type OrderCancelledByBuyerSellerBodyArgs struct {
@@ -935,6 +1076,293 @@ func ReportResolvedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你的檢舉有結果了", Locale: uitext.ZhTW}
 }
 
+type ReturnApprovedBuyerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnApprovedBuyerBody(l uitext.Locale, a ReturnApprovedBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller approved the return for order " + a.OrderNo + ". Please send the items back by " + a.Deadline + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家同意了訂單 " + a.OrderNo + " 的退貨申請，請在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+}
+
+type ReturnApprovedBuyerBodyAutoArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnApprovedBuyerBodyAuto(l uitext.Locale, a ReturnApprovedBuyerBodyAutoArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller did not respond in time, so the return for order " + a.OrderNo + " was approved automatically. Please send the items back by " + a.Deadline + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家未在期限內回覆，系統已同意訂單 " + a.OrderNo + " 的退貨申請，請在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+}
+
+func ReturnApprovedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return approved", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨申請已同意", Locale: uitext.ZhTW}
+}
+
+type ReturnAutoApprovedSellerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnAutoApprovedSellerBody(l uitext.Locale, a ReturnAutoApprovedSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The response deadline passed, so the return for order " + a.OrderNo + " was approved automatically. The buyer will send it to your store address by " + a.Deadline + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，系統已同意，買家會寄到你的店家地址，寄回期限是 " + a.Deadline + "。", Locale: uitext.ZhTW}
+}
+
+func ReturnAutoApprovedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return approved automatically", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨申請已自動同意", Locale: uitext.ZhTW}
+}
+
+type ReturnAutoRefundedSellerBodyUnconfirmedArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func ReturnAutoRefundedSellerBodyUnconfirmed(l uitext.Locale, a ReturnAutoRefundedSellerBodyUnconfirmedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The confirmation deadline passed, so the return for order " + a.OrderNo + " was treated as received and refunded " + a.Amount + " in full automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨超過確認收貨期限，系統已視為收到並全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+type ReturnAutoRefundedSellerBodyWithoutReturnArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func ReturnAutoRefundedSellerBodyWithoutReturn(l uitext.Locale, a ReturnAutoRefundedSellerBodyWithoutReturnArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The response deadline passed and your store has no return address, so order " + a.OrderNo + " was refunded " + a.Amount + " in full automatically without a return.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，且店家沒有可寄回的地址，系統已免寄回全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+func ReturnAutoRefundedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return refunded automatically", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨已自動退款", Locale: uitext.ZhTW}
+}
+
+type ReturnConfirmationDelayedBuyerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnConfirmationDelayedBuyerBody(l uitext.Locale, a ReturnConfirmationDelayedBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller has not received the return for order " + a.OrderNo + " yet. The confirmation deadline is now " + a.Deadline + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家表示尚未收到訂單 " + a.OrderNo + " 的退貨，確認期限延長至 " + a.Deadline + "。", Locale: uitext.ZhTW}
+}
+
+func ReturnConfirmationDelayedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller needs more time", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家延長確認收貨", Locale: uitext.ZhTW}
+}
+
+type ReturnLapsedBuyerBodyArgs struct {
+	OrderNo string
+}
+
+func ReturnLapsedBuyerBody(l uitext.Locale, a ReturnLapsedBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The items were not sent back in time, so the return for order " + a.OrderNo + " was closed automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 超過寄回期限仍未寄回，系統已將退貨申請結案。", Locale: uitext.ZhTW}
+}
+
+func ReturnLapsedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return closed", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨申請已結案", Locale: uitext.ZhTW}
+}
+
+type ReturnLapsedSellerBodyArgs struct {
+	OrderNo string
+}
+
+func ReturnLapsedSellerBody(l uitext.Locale, a ReturnLapsedSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer did not send the items back in time, so the return for order " + a.OrderNo + " was closed automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 超過寄回期限仍未寄回，系統已將退貨申請結案。", Locale: uitext.ZhTW}
+}
+
+func ReturnLapsedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return closed", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨申請已結案", Locale: uitext.ZhTW}
+}
+
+type ReturnRefundedBuyerBodyAutoReceivedArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func ReturnRefundedBuyerBodyAutoReceived(l uitext.Locale, a ReturnRefundedBuyerBodyAutoReceivedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller did not confirm in time, so the return for order " + a.OrderNo + " was refunded " + a.Amount + " in full automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家未在期限內確認收貨，系統已就訂單 " + a.OrderNo + " 的退貨全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+type ReturnRefundedBuyerBodyAutoWithoutReturnArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func ReturnRefundedBuyerBodyAutoWithoutReturn(l uitext.Locale, a ReturnRefundedBuyerBodyAutoWithoutReturnArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller did not respond in time. Order " + a.OrderNo + " was refunded " + a.Amount + " in full automatically and you do not need to send anything back.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家未在期限內回覆，訂單 " + a.OrderNo + " 不需寄回，系統已全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+type ReturnRefundedBuyerBodyDeductedArgs struct {
+	Amount  string
+	OrderNo string
+	Reason  string
+}
+
+func ReturnRefundedBuyerBodyDeducted(l uitext.Locale, a ReturnRefundedBuyerBodyDeductedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller confirmed receiving the return for order " + a.OrderNo + ". Refund amount after deduction: " + a.Amount + ". Reason for the deduction: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家已確認收到訂單 " + a.OrderNo + " 的退貨，扣款後退款金額 " + a.Amount + "。扣款原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+type ReturnRefundedBuyerBodyReceivedArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func ReturnRefundedBuyerBodyReceived(l uitext.Locale, a ReturnRefundedBuyerBodyReceivedArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller confirmed receiving the return for order " + a.OrderNo + ". Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家已確認收到訂單 " + a.OrderNo + " 的退貨，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+type ReturnRefundedBuyerBodyWithoutReturnArgs struct {
+	Amount  string
+	OrderNo string
+}
+
+func ReturnRefundedBuyerBodyWithoutReturn(l uitext.Locale, a ReturnRefundedBuyerBodyWithoutReturnArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller refunded order " + a.OrderNo + " without asking for a return. Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家同意訂單 " + a.OrderNo + " 免寄回直接退款，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+}
+
+func ReturnRefundedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return refund", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨退款", Locale: uitext.ZhTW}
+}
+
+type ReturnRejectedBuyerBodyArgs struct {
+	OrderNo string
+	Reason  string
+}
+
+func ReturnRejectedBuyerBody(l uitext.Locale, a ReturnRejectedBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller declined the return for order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家拒絕了訂單 " + a.OrderNo + " 的退貨申請。拒絕原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+func ReturnRejectedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return declined", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退貨申請被拒絕", Locale: uitext.ZhTW}
+}
+
+type ReturnRequestedSellerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnRequestedSellerBody(l uitext.Locale, a ReturnRequestedSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer requested a return for order " + a.OrderNo + ". Please respond by " + a.Deadline + ", or it will be handled automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家申請退貨，請在 " + a.Deadline + " 前回覆，逾期系統會自動處理。", Locale: uitext.ZhTW}
+}
+
+func ReturnRequestedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Return requested", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "買家申請退貨", Locale: uitext.ZhTW}
+}
+
+type ReturnShippedSellerBodyArgs struct {
+	Deadline string
+	OrderNo  string
+}
+
+func ReturnShippedSellerBody(l uitext.Locale, a ReturnShippedSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The return for order " + a.OrderNo + " is on its way. Please confirm receipt by " + a.Deadline + ", or it will be treated as received and fully refunded automatically.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨已寄出，請在 " + a.Deadline + " 前確認收貨，逾期系統會視為收到並全額退款。", Locale: uitext.ZhTW}
+}
+
+func ReturnShippedSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer sent the items back", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "買家已寄回商品", Locale: uitext.ZhTW}
+}
+
 func ReviewCreatedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -965,6 +1393,28 @@ func RfqInvitedTitle(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "A buyer invited your store to quote", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "有買家邀請你的店家報價", Locale: uitext.ZhTW}
+}
+
+type SellerRefundBuyerBodyArgs struct {
+	Amount  string
+	OrderNo string
+	Reason  string
+}
+
+func SellerRefundBuyerBody(l uitext.Locale, a SellerRefundBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller refunded " + a.Amount + " for order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家就訂單 " + a.OrderNo + " 退款 " + a.Amount + "。退款原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+func SellerRefundBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller issued a refund", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家主動退款", Locale: uitext.ZhTW}
 }
 
 type StoreCaseInquiryExplanationBodyArgs struct {

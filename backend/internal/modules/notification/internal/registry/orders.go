@@ -89,6 +89,8 @@ const (
 
 var exampleCheckoutID = uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
 
+var exampleDeadline = exampleAt.Add(72 * time.Hour)
+
 var orderTypes = []Entry{
 	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
 	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderCancelledByDelegateSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,

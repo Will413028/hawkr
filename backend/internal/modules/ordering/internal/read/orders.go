@@ -305,6 +305,13 @@ func (s *Service) attachLines(ctx context.Context, orders []model.Order) error {
 			Quantity: r.Quantity, Unit: deref(r.Unit), UnitPrice: r.UnitPrice, LineTotal: r.LineTotal,
 		})
 	}
+	refunded, err := s.q(ctx).ListFullyRefundedOrderIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, id := range refunded {
+		orders[index[id]].FullyRefunded = true
+	}
 	return nil
 }
 

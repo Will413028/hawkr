@@ -16,6 +16,13 @@ func statusRefusal(status string) error {
 	return nil
 }
 
+func refundRefusal(fullyRefunded bool) error {
+	if fullyRefunded {
+		return model.WithReason(apperr.FailedPrecondition("the order was fully refunded"), model.ReasonOrderNotReviewable)
+	}
+	return nil
+}
+
 func windowRefusal(completedAt, now time.Time) error {
 	if now.After(completedAt.Add(model.ReviewWindow)) {
 		return model.WithReason(apperr.FailedPrecondition("the review period has ended"), model.ReasonWindowExpired)
@@ -57,7 +64,7 @@ func (s *Service) ItemStates(ctx context.Context, buyerID int64, items []model.S
 		switch {
 		case written[it.OrderItemID]:
 			out[it.OrderItemID] = model.ItemReviewed
-		case !inactive && statusRefusal(it.OrderStatus) == nil && windowRefusal(it.CompletedAt, now) == nil && productRefusal(it.ProductID) == nil:
+		case !inactive && statusRefusal(it.OrderStatus) == nil && refundRefusal(it.FullyRefunded) == nil && windowRefusal(it.CompletedAt, now) == nil && productRefusal(it.ProductID) == nil:
 			out[it.OrderItemID] = model.ItemReviewable
 		default:
 			out[it.OrderItemID] = model.ItemNotReviewable

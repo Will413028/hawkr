@@ -93,9 +93,9 @@
   {
    "id": "empty-after-sales",
    "stack": "admin",
-   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
-   "old": "returnRequests.length === 0 && notReceivedReports.length === 0",
-   "new": "returnRequests.length === 0",
+   "file": "admin/src/app/admin/transactions/[orderNo]/AfterSales.tsx",
+   "old": "\t\tnotReceivedReports.length === 0 &&\n",
+   "new": "",
    "test": "tests/admin-orders.test.ts 詳情：只有未收到回報",
    "why": "有售後紀錄時仍要能分辨：只看退貨會把未收到回報蓋成空狀態"
   },

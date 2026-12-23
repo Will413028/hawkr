@@ -121,7 +121,7 @@ func (s *Service) receive(ctx context.Context, o order, r store.LockReturnReques
 	}
 	facts := s.facts(o, r.ID, now)
 	facts.Amount, facts.Reason, facts.Auto = in.amount, in.shortReason, in.by == model.ReceivedByDeadline
-	return publish(ctx, s, o, model.ReturnReceiptConfirmed{AfterSaleFacts: facts})
+	return publish(ctx, s, o, model.ReturnReceiptConfirmed{AfterSaleFacts: facts, ShippedBack: r.ShippedBackAt != nil})
 }
 
 func (s *Service) refundable(ctx context.Context, o order) (int64, error) {

@@ -1227,6 +1227,7 @@
 			"title": "Payout",
 			"expected": "Expected payout {amount}",
 			"outstanding": "Not yet transferred {amount}",
+			"toRecover": "To be recovered {amount}",
 			"loading": "Loading…",
 			"failed": "Could not load payout details",
 			"retry": "Retry"

@@ -17,6 +17,11 @@ CROSS JOIN LATERAL (
     ) x
 ) refunds;
 
+CREATE VIEW ordering.after_sale_cases AS
+SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
+UNION ALL
+SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n;
+
 CREATE TYPE ordering.pub_store_customer AS (buyer_id BIGINT, net_spent BIGINT, order_count BIGINT, first_completed_at TIMESTAMPTZ, currency TEXT);
 
 CREATE FUNCTION ordering.pub_store_customers(p_store_id BIGINT) RETURNS SETOF ordering.pub_store_customer

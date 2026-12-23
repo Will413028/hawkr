@@ -27,7 +27,7 @@
 | 目的地 | 路徑 | 受眾 | 備註 |
 |---|---|---|---|
 | 買家訂單詳情 | `/account/orders/{orderNo}` | BUYER | 另有 `/orders/{orderNo}` 結帳後頁面，通知用前者 |
-| 買家售後詳情 | `/account/after-sales/{caseNo}` | BUYER | |
+| 買家售後詳情 | 用買家訂單詳情 `/account/orders/{orderNo}` | BUYER | 售後通知不連舊路由 `/account/after-sales/{caseNo}` |
 | 聊天（買家） | `/account/messages/{targetId}` | BUYER | |
 | 聊天（賣家） | `/seller-center/messages/{targetId}` | STORE | `targetId` 是買家 ID（`website/lib/chat/types.ts` 的 `targetUserId` 說明）；買家端是店家 ID |
 | 店家論壇串 | `/sellers/{storeCode}/messages/{threadId}` | BUYER、STORE | 公開頁；`threadId` 是論壇串的 ID，不是貼文 ID。論壇項目不發布事件，通知不使用此路由；貼文的留言、回覆、留言讚用下一列的貼文列表 |
@@ -37,7 +37,7 @@
 | 買家優惠券 | `/account/coupons` | BUYER | 券到期提醒（`voucher_expiring`）；頁面是買家券列表，沒有單券路由 |
 | 評價 | 買家端：`/sellers/{storeCode}/reviews`；賣家端：無獨立路由 | BUYER、STORE | 賣家中心只有 `preview/reviews`（預覽），不用 |
 | 賣家訂單詳情 | `/seller-center/orders/{orderNo}` | STORE | |
-| 賣家售後詳情 | 無獨立路由 | - | 賣家中心沒有售後頁 |
+| 賣家售後詳情 | 用賣家訂單詳情 `/seller-center/orders/{orderNo}` | STORE | 賣家中心沒有獨立售後頁 |
 | 賣家撥款、錢包 | `/seller-center/wallet` | STORE | 收款帳戶啟用 |
 | 賣家店家狀態（停權） | `/seller-center/suspended` | STORE | |
 | 賣家 KYC | `/seller/onboarding` | STORE | |
@@ -77,9 +77,38 @@
 
 | 型別（暫名） | 狀態 |
 |---|---|
-| 售後申請、同意、拒絕、撤回、買家寄回、確認收貨、逾期、未收到，賣家與買家兩側 | 步驟 11 實作 |
 | 已送達、自動完成提醒、付款失敗、待付款即將逾期 | 不做（沒有事件來源或不在範圍） |
 | `transfer_failed_seller` | 未做：無法從失敗原因判斷賣家是否需要處理收款資料（見 payment 規格 §5），待 Will 決定分類規則 |
+
+### 2.2 售後通知型別目錄（B8 步驟 11-2）
+
+所有型別的偏好分類是 `AFTERSALES`。冪等鍵是型別＋售後單 id（賣家主動退款是退款 id），沒有聚合鍵；深連結是受眾自己的訂單詳情。
+
+| 型別 | 觸發事件 | 受眾 | 渠道 |
+|---|---|---|---|
+| `return_requested_seller` | `ordering.ReturnRequestOpened` | STORE | 收件匣、推播、email |
+| `not_received_reported_seller` | `ordering.NotReceivedOpened` | STORE | 收件匣、推播、email |
+| `after_sale_withdrawn_seller` | `ordering.AfterSaleWithdrawn` | STORE | 收件匣、推播 |
+| `return_shipped_seller` | `ordering.ReturnShipped` | STORE | 收件匣、推播 |
+| `return_auto_approved_seller` | `ordering.ReturnRequestApproved`（`Auto`） | STORE | 收件匣、推播、email |
+| `return_auto_refunded_seller` | `ordering.ReturnReceiptConfirmed`（`Auto`） | STORE | 收件匣、推播、email |
+| `return_lapsed_seller` | `ordering.ReturnRequestLapsed` | STORE | 收件匣、推播、email |
+| `not_received_auto_approved_seller` | `ordering.NotReceivedReportApproved`（`Auto`） | STORE | 收件匣、推播、email |
+| `return_approved_buyer` | `ordering.ReturnRequestApproved` | BUYER | 收件匣、推播、email |
+| `return_rejected_buyer` | `ordering.ReturnRequestRejected` | BUYER | 收件匣、推播、email |
+| `return_refunded_buyer` | `ordering.ReturnReceiptConfirmed` | BUYER | 收件匣、推播、email |
+| `return_lapsed_buyer` | `ordering.ReturnRequestLapsed` | BUYER | 收件匣、推播、email |
+| `return_confirmation_delayed_buyer` | `ordering.ReturnConfirmationDelayed` | BUYER | 收件匣、推播 |
+| `not_received_approved_buyer` | `ordering.NotReceivedReportApproved` | BUYER | 收件匣、推播、email |
+| `not_received_rejected_buyer` | `ordering.NotReceivedReportRejected` | BUYER | 收件匣、推播、email |
+| `seller_refund_buyer` | `ordering.SellerRefundIssued` | BUYER | 收件匣、推播、email |
+
+規則：
+
+- 期限到自動處理的（`Auto`）買賣雙方都收到結果，文案寫逾期自動處理，不寫成對方操作；賣家自己同意或確認收貨不通知賣家。
+- 撤回只通知賣家；買家確認收貨造成的「未收到」自動撤回（`Auto`）文案寫買家已確認收貨。
+- 拒絕與扣款通知帶原因；確認收貨依 `ReturnReceiptConfirmed.ShippedBack` 與是否扣款選文案。
+- 金額只支援 TWD（`NT$` 0 位小數），其他幣別是參數錯誤，不建立通知。
 
 ## 3. 意圖管線
 

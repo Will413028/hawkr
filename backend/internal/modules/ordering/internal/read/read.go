@@ -70,7 +70,8 @@ func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.Rev
 	}
 	out := model.ReviewOrder{
 		OrderNo: row.OrderNo, BuyerID: row.BuyerID, StoreID: row.StoreID, Status: model.Status(row.Status), Currency: row.Currency,
-		Items: make([]model.ReviewOrderItem, 0, len(items)),
+		FullyRefunded: row.FullyRefunded,
+		Items:         make([]model.ReviewOrderItem, 0, len(items)),
 	}
 	if row.CompletedAt != nil {
 		out.CompletedAt = row.CompletedAt.UTC()

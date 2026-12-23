@@ -19,7 +19,7 @@ func TestRevealEntryRecordsTheGroundsAndNothingElse(t *testing.T) {
 			map[string]any{"reason": "RISK_INVESTIGATION", "case_reference": "HK-7"},
 		},
 	} {
-		got := revealEntry(adminaudit.Actor{AdminID: 7, Action: "reveal"}, "O1", tc.grounds)
+		got := revealEntry(adminaudit.Actor{AdminID: 7, Action: "reveal"}, revealAuditTarget, "O1", tc.grounds)
 		if !maps.Equal(got.Detail, tc.want) || got.TargetType != "order" || got.TargetID != "O1" {
 			t.Errorf("entry = %+v", got)
 		}

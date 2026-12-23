@@ -66,12 +66,13 @@ func ReasonOf(err error) Reason {
 var ErrOrderNotFound = errors.New("review：訂單不存在")
 
 type OrderForReview struct {
-	OrderNo     string
-	BuyerID     int64
-	StoreID     int64
-	Status      string
-	CompletedAt time.Time
-	Items       []OrderItem
+	OrderNo       string
+	BuyerID       int64
+	StoreID       int64
+	Status        string
+	CompletedAt   time.Time
+	FullyRefunded bool
+	Items         []OrderItem
 }
 
 type OrderItem struct {
@@ -90,10 +91,11 @@ const (
 )
 
 type StateCandidate struct {
-	OrderItemID uuid.UUID
-	OrderStatus string
-	CompletedAt time.Time
-	ProductID   uuid.UUID
+	OrderItemID   uuid.UUID
+	OrderStatus   string
+	CompletedAt   time.Time
+	FullyRefunded bool
+	ProductID     uuid.UUID
 }
 
 type Orders interface {

@@ -128,6 +128,7 @@ var declarations = map[string]declaration{
 	orderingv1alpha1connect.OrderingAdminServiceSearchOrdersProcedure:              requires(adminperm.OrderingOrdersList, auditReadOnly),
 	orderingv1alpha1connect.OrderingAdminServiceGetOrderProcedure:                  requires(adminperm.OrderingOrdersGet, auditReadOnly),
 	orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure:    requires(adminperm.OrderingRecipientContactsReveal, auditAudited),
+	orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure:       requires(adminperm.OrderingReturnDetailsReveal, auditAudited),
 	paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundsProcedure:          requires(adminperm.PaymentRefundsList, auditReadOnly),
 	paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure:       requires(adminperm.PaymentAnomaliesResolve, auditAudited),
 	identityv1alpha1connect.IdentityAdminServiceGetSessionProcedure:                exempt(sessionReason, auditReadOnly),

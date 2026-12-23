@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 )
@@ -137,4 +138,26 @@ func FromProto(m *moneypb.Money) (string, int64, error) {
 		return "", 0, ErrOutOfRange
 	}
 	return m.GetCurrencyCode(), base + frac, nil
+}
+
+func Format(currency string, minor int64) (string, error) {
+	d, err := BookingExponent(currency)
+	if err != nil {
+		return "", err
+	}
+	if minor < 0 {
+		return "", ErrOutOfRange
+	}
+	scale := pow10(d)
+	out := strconv.FormatInt(minor/scale, 10)
+	for i := len(out) - 3; i > 0; i -= 3 {
+		out = out[:i] + "," + out[i:]
+	}
+	if d > 0 {
+		out += "." + strconv.FormatInt(scale+minor%scale, 10)[1:]
+	}
+	if currency == "TWD" {
+		return "NT$" + out, nil
+	}
+	return currency + " " + out, nil
 }

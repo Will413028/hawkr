@@ -469,6 +469,22 @@ describe("seller order detail", () => {
 		expect(await screen.findByText(/^預計撥入 .*18\.50$/)).toBeTruthy();
 	});
 
+	it("shows what has to be recovered when the outstanding amount is negative", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({ order: order("ORDER_STATUS_COMPLETED") }),
+			GetMyOrderEarnings: () =>
+				connectOk({
+					netAmount: money(600),
+					outstandingAmount: money(-600),
+				}),
+		});
+		mountDetail();
+		expect(await screen.findByText("待收回 NT$ 600")).toBeTruthy();
+		expect(screen.queryByText(/尚未轉出/)).toBeNull();
+		expect(screen.queryByText(/預計撥入/)).toBeNull();
+	});
+
 	it("does not promise a payout for a cancelled order", async () => {
 		const earningsRead = vi.fn(() =>
 			connectOk({

@@ -40,6 +40,7 @@ import {
 	quantityText,
 	timeText,
 } from "../order-text";
+import AfterSales from "./AfterSales";
 import RevealRecipientDialog from "./RevealRecipientDialog";
 import "@/styles/pages/MerchantCertificationDetail.css";
 
@@ -369,61 +370,6 @@ function Money({ data }: { data: GetOrderResponse }) {
 									</td>
 									<td>{movement.failureReason || "—"}</td>
 									<td>{timeText(movement.createTime)}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			)}
-		</Section>
-	);
-}
-
-function AfterSales({ data }: { data: GetOrderResponse }) {
-	const { returnRequests, notReceivedReports } = data;
-	return (
-		<Section id="order-after-sales" icon="assignment_return" title="售後">
-			{returnRequests.length === 0 && notReceivedReports.length === 0 ? (
-				<p>沒有售後紀錄</p>
-			) : (
-				<div className="table-container">
-					<table className="data-table">
-						<thead>
-							<tr>
-								<th>類型</th>
-								<th>申請時間</th>
-								<th>說明</th>
-								<th>拒絕理由</th>
-								<th>退款金額</th>
-								<th>回應時間</th>
-								<th>結案時間</th>
-							</tr>
-						</thead>
-						<tbody>
-							{returnRequests.map((request) => (
-								<tr key={`return:${request.id}`}>
-									<td>退貨</td>
-									<td>{timeText(request.requestedAt)}</td>
-									<td>{request.description || "—"}</td>
-									<td>{request.rejectReason || "—"}</td>
-									<td>
-										{request.refundAmount
-											? amountText(request.refundAmount)
-											: "—"}
-									</td>
-									<td>{timeText(request.respondedAt)}</td>
-									<td>{timeText(request.closedAt)}</td>
-								</tr>
-							))}
-							{notReceivedReports.map((report) => (
-								<tr key={`not-received:${report.id}`}>
-									<td>未收到回報</td>
-									<td>{timeText(report.reportedAt)}</td>
-									<td>{report.description || "—"}</td>
-									<td>{report.rejectReason || "—"}</td>
-									<td>—</td>
-									<td>{timeText(report.respondedAt)}</td>
-									<td>{timeText(report.closedAt)}</td>
 								</tr>
 							))}
 						</tbody>

@@ -3284,7 +3284,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_OrderStatusCounts: Sendable {
   /// 訂單。因為含已取消與全額退款，所以不是成交數。
   public var closedCount: Int32 = 0
 
-  /// 售後處理中：進行中的售後案件數。
   public var aftersalesCount: Int32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()

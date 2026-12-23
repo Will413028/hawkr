@@ -17,11 +17,15 @@ import {
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
+	AfterSaleEvidenceRole,
 	Carrier,
 	OrderCancellationReason,
 	OrderCancellationRole,
+	OrderRefundState,
 	OrderSource,
 	OrderStatus,
+	ReturnReason,
+	ReturnRequestStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
 	PaymentMovementKind,
@@ -306,14 +310,22 @@ type Reveal = {
 	caseReference: string;
 };
 
+type ReturnReveal = {
+	returnRequestId: string;
+	reason: RecipientRevealReason;
+	caseReference: string;
+};
+
 function detailTransport(handlers: {
 	getOrder: () => unknown;
 	reveal?: (req: Reveal) => unknown;
+	revealReturn?: (req: ReturnReveal) => unknown;
 }): Transport {
 	return createRouterTransport(({ service }) => {
 		service(OrderingAdminService, {
 			getOrder: handlers.getOrder,
 			revealRecipientContact: handlers.reveal,
+			revealReturnDetails: handlers.revealReturn,
 		} as never);
 	});
 }
@@ -433,7 +445,8 @@ test("詳情：出貨、取消、退款、轉帳與售後逐一顯示", async ()
 		"NT$ 80",
 		"壓壞了",
 		"沒收到貨",
-		"未收到回報",
+		"未收到",
+		"退貨",
 	]) {
 		assert.ok(text.includes(expected), expected);
 	}
@@ -450,6 +463,107 @@ test("詳情：只有未收到回報時不顯示售後空狀態", async () => {
 	});
 	assert.ok(bodyText().includes("沒收到貨"));
 	assert.ok(!bodyText().includes("沒有售後紀錄"));
+});
+
+test("詳情：售後顯示期限逾期、退款狀態、異常清單連結與賣家主動退款", async () => {
+	await openDetail({
+		getOrder: () =>
+			response({
+				returnRequests: [
+					{
+						id: "rr-1",
+						status: ReturnRequestStatus.REQUESTED,
+						reason: ReturnReason.DEFECTIVE,
+						respondDueAt: ts(new Date("2020-01-01T00:00:00Z")),
+					},
+					{
+						id: "rr-2",
+						status: ReturnRequestStatus.RECEIVED,
+						refundAmount: money(40),
+						refund: { state: OrderRefundState.NOT_COMPLETED },
+						shortRefundReason: "少了配件",
+					},
+				],
+				sellerRefunds: [
+					{
+						id: "sr-1",
+						amount: money(5),
+						reason: "少一件",
+						refund: { state: OrderRefundState.IN_PROGRESS },
+					},
+				],
+			}),
+	});
+	const text = bodyText();
+	for (const expected of [
+		"商品有瑕疵或損壞",
+		"已逾期（等待系統處理）",
+		"退款異常，待人工處理",
+		"少了配件",
+		"賣家主動退款",
+		"少一件",
+		"退款處理中",
+	]) {
+		assert.ok(text.includes(expected), expected);
+	}
+	assert.equal(text.split("已逾期（等待系統處理）").length, 2);
+	assert.ok(doc().querySelector('a[href="/admin/anomalies"]'));
+});
+
+test("揭露退貨資料：理由必選，成功後才顯示地址與照片", async () => {
+	const requests: ReturnReveal[] = [];
+	const address = (receiverPhone: string) => ({
+		receiverName: "收件人",
+		receiverPhone,
+		address: { regionCode: "TW" },
+	});
+	await openDetail({
+		getOrder: () =>
+			response({
+				returnRequests: [
+					{
+						id: "rr-1",
+						status: ReturnRequestStatus.APPROVED,
+						returnAddress: address("***-678"),
+						buyerEvidenceCount: 1,
+					},
+				],
+			}),
+		revealReturn: (req) => {
+			requests.push(req);
+			return {
+				returnAddress: address("0912345678"),
+				evidence: [
+					{
+						id: "e-1",
+						role: AfterSaleEvidenceRole.BUYER_CLAIM,
+						url: "/api/files/admin/ordering/after_sale_evidence/e-1",
+					},
+				],
+			};
+		},
+	});
+	const photo = () =>
+		doc().querySelector(
+			'a[href="/api/bff/api/files/admin/ordering/after_sale_evidence/e-1"]',
+		);
+	assert.ok(bodyText().includes("買家 1 張、賣家 0 張"));
+	assert.ok(!bodyText().includes("0912345678"));
+	assert.equal(photo(), null);
+	await click("查看完整寄回資料與照片");
+	await submitDialog();
+	assert.equal(requests.length, 0);
+	await React.act(async () =>
+		setValue(
+			byId("return-reveal-reason"),
+			String(RecipientRevealReason.LEGAL_REQUEST),
+		),
+	);
+	await submitDialog();
+	await until(() => bodyText().includes("0912345678"), "揭露完成");
+	assert.equal(requests[0].returnRequestId, "rr-1");
+	assert.equal(requests[0].reason, RecipientRevealReason.LEGAL_REQUEST);
+	assert.ok(photo());
 });
 
 test("詳情：找不到訂單沒有重試；其他失敗顯示伺服器句子並可重試", async () => {

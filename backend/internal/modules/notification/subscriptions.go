@@ -109,6 +109,22 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnOrderShipped, "order_shipped_buyer"),
 		notify(in.OnOrderHandlingDueSoon, "order_handling_due_soon_seller"),
 		notify(in.OnTransferSucceeded, "transfer_succeeded_seller"),
+		notify(in.OnReturnRequestOpened, "return_requested_seller"),
+		notify(in.OnNotReceivedOpened, "not_received_reported_seller"),
+		notify(in.OnAfterSaleWithdrawn, "after_sale_withdrawn_seller"),
+		notify(in.OnReturnShipped, "return_shipped_seller"),
+		notify(in.OnReturnApprovedBuyer, "return_approved_buyer"),
+		notify(in.OnReturnApprovedSeller, "return_auto_approved_seller"),
+		notify(in.OnReturnRejected, "return_rejected_buyer"),
+		notify(in.OnReturnRefundedBuyer, "return_refunded_buyer"),
+		notify(in.OnReturnRefundedSeller, "return_auto_refunded_seller"),
+		notify(in.OnReturnLapsedBuyer, "return_lapsed_buyer"),
+		notify(in.OnReturnLapsedSeller, "return_lapsed_seller"),
+		notify(in.OnReturnConfirmationDelayed, "return_confirmation_delayed_buyer"),
+		notify(in.OnNotReceivedApprovedBuyer, "not_received_approved_buyer"),
+		notify(in.OnNotReceivedApprovedSeller, "not_received_auto_approved_seller"),
+		notify(in.OnNotReceivedRejected, "not_received_rejected_buyer"),
+		notify(in.OnSellerRefundIssued, "seller_refund_buyer"),
 	}
 }
 

@@ -29,6 +29,37 @@
       "message": "帳號已解除停權",
       "description": "收件匣與推播的標題：帳號解除停權（account_unsuspended 型別）。"
     },
+    "after_sale_withdrawn_seller.body_not_received": {
+      "message": "訂單 {orderNo} 的買家撤回了未收到回報。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "after_sale_withdrawn_seller.body_receipt_confirmed": {
+      "message": "訂單 {orderNo} 的買家已確認收到包裹，未收到回報已自動撤回。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：買家確認收貨使回報自動撤回時使用；orderNo 是訂單號。"
+    },
+    "after_sale_withdrawn_seller.body_return": {
+      "message": "訂單 {orderNo} 的買家撤回了退貨申請。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "after_sale_withdrawn_seller.title": {
+      "message": "售後申請已撤回",
+      "description": "收件匣與推播的標題：買家的售後申請撤回，通知賣家（after_sale_withdrawn_seller 型別）。"
+    },
     "audience.invalid": {
       "message": "通知的受眾不正確。",
       "description": "請求的 audience 沒給或不認得：NotificationAppService 需要受眾的方法。"
@@ -293,6 +324,82 @@
     "kyc_rejected.title": {
       "message": "店家審核被退回",
       "description": "標題：KYC 退回（kyc_rejected 型別）。"
+    },
+    "not_received_approved_buyer.body": {
+      "message": "賣家同意了訂單 {orderNo} 的未收到回報，退款金額 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "not_received_approved_buyer.body_auto": {
+      "message": "賣家未在期限內回覆，系統已同意訂單 {orderNo} 的未收到回報，退款金額 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "not_received_approved_buyer.title": {
+      "message": "未收到回報已同意",
+      "description": "收件匣與推播的標題：未收到回報通過並退款，通知買家（not_received_approved_buyer 型別）。"
+    },
+    "not_received_auto_approved_seller.body": {
+      "message": "訂單 {orderNo} 的未收到回報超過回覆期限，系統已同意並全額退款 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "not_received_auto_approved_seller.title": {
+      "message": "未收到回報已自動同意",
+      "description": "收件匣與推播的標題：超過回覆期限系統同意未收到回報，通知賣家（not_received_auto_approved_seller 型別）。"
+    },
+    "not_received_rejected_buyer.body": {
+      "message": "賣家拒絕了訂單 {orderNo} 的未收到回報。拒絕原因：{reason}",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，reason 是賣家填寫的拒絕原因。"
+    },
+    "not_received_rejected_buyer.title": {
+      "message": "未收到回報被拒絕",
+      "description": "收件匣與推播的標題：賣家拒絕未收到回報，通知買家（not_received_rejected_buyer 型別）。"
+    },
+    "not_received_reported_seller.body": {
+      "message": "訂單 {orderNo} 的買家回報未收到包裹，請在 {deadline} 前回覆，逾期系統會同意並全額退款。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "not_received_reported_seller.title": {
+      "message": "買家回報未收到包裹",
+      "description": "收件匣與推播的標題：買家回報未收到，通知賣家（not_received_reported_seller 型別）。"
     },
     "order_cancelled_by_buyer_seller.body": {
       "message": "買家取消了訂單 {orderNo}，已收的款項會退回買家。",
@@ -621,6 +728,235 @@
       "message": "你的檢舉有結果了",
       "description": "標題：檢舉有結果（report_resolved 型別，買家與店家同文）。"
     },
+    "return_approved_buyer.body": {
+      "message": "賣家同意了訂單 {orderNo} 的退貨申請，請在 {deadline} 前寄回商品。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_approved_buyer.body_auto": {
+      "message": "賣家未在期限內回覆，系統已同意訂單 {orderNo} 的退貨申請，請在 {deadline} 前寄回商品。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_approved_buyer.title": {
+      "message": "退貨申請已同意",
+      "description": "收件匣與推播的標題：退貨申請通過，通知買家（return_approved_buyer 型別）。"
+    },
+    "return_auto_approved_seller.body": {
+      "message": "訂單 {orderNo} 的退貨申請超過回覆期限，系統已同意，買家會寄到你的店家地址，寄回期限是 {deadline}。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_auto_approved_seller.title": {
+      "message": "退貨申請已自動同意",
+      "description": "收件匣與推播的標題：超過回覆期限系統同意退貨，通知賣家（return_auto_approved_seller 型別）。"
+    },
+    "return_auto_refunded_seller.body_unconfirmed": {
+      "message": "訂單 {orderNo} 的退貨超過確認收貨期限，系統已視為收到並全額退款 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "return_auto_refunded_seller.body_without_return": {
+      "message": "訂單 {orderNo} 的退貨申請超過回覆期限，且店家沒有可寄回的地址，系統已免寄回全額退款 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "return_auto_refunded_seller.title": {
+      "message": "退貨已自動退款",
+      "description": "收件匣與推播的標題：超過期限系統自動全額退款，通知賣家（return_auto_refunded_seller 型別）。"
+    },
+    "return_confirmation_delayed_buyer.body": {
+      "message": "賣家表示尚未收到訂單 {orderNo} 的退貨，確認期限延長至 {deadline}。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_confirmation_delayed_buyer.title": {
+      "message": "賣家延長確認收貨",
+      "description": "收件匣與推播的標題：賣家延長確認退貨的期限，通知買家（return_confirmation_delayed_buyer 型別）。"
+    },
+    "return_lapsed_buyer.body": {
+      "message": "訂單 {orderNo} 超過寄回期限仍未寄回，系統已將退貨申請結案。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "return_lapsed_buyer.title": {
+      "message": "退貨申請已結案",
+      "description": "收件匣與推播的標題：逾期未寄回，系統結案，通知買家（return_lapsed_buyer 型別）。"
+    },
+    "return_lapsed_seller.body": {
+      "message": "訂單 {orderNo} 超過寄回期限仍未寄回，系統已將退貨申請結案。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "return_lapsed_seller.title": {
+      "message": "退貨申請已結案",
+      "description": "收件匣與推播的標題：買家逾期未寄回，通知賣家（return_lapsed_seller 型別）。"
+    },
+    "return_refunded_buyer.body_auto_received": {
+      "message": "賣家未在期限內確認收貨，系統已就訂單 {orderNo} 的退貨全額退款 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "return_refunded_buyer.body_auto_without_return": {
+      "message": "賣家未在期限內回覆，訂單 {orderNo} 不需寄回，系統已全額退款 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "return_refunded_buyer.body_deducted": {
+      "message": "賣家已確認收到訂單 {orderNo} 的退貨，扣款後退款金額 {amount}。扣款原因：{reason}",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額，reason 是賣家填寫的原因。"
+    },
+    "return_refunded_buyer.body_received": {
+      "message": "賣家已確認收到訂單 {orderNo} 的退貨，退款金額 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "return_refunded_buyer.body_without_return": {
+      "message": "賣家同意訂單 {orderNo} 免寄回直接退款，退款金額 {amount}。",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額。"
+    },
+    "return_refunded_buyer.title": {
+      "message": "退貨退款",
+      "description": "收件匣與推播的標題：退貨結案並退款，通知買家（return_refunded_buyer 型別）。"
+    },
+    "return_rejected_buyer.body": {
+      "message": "賣家拒絕了訂單 {orderNo} 的退貨申請。拒絕原因：{reason}",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，reason 是賣家填寫的拒絕原因。"
+    },
+    "return_rejected_buyer.title": {
+      "message": "退貨申請被拒絕",
+      "description": "收件匣與推播的標題：賣家拒絕退貨，通知買家（return_rejected_buyer 型別）。"
+    },
+    "return_requested_seller.body": {
+      "message": "訂單 {orderNo} 的買家申請退貨，請在 {deadline} 前回覆，逾期系統會自動處理。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_requested_seller.title": {
+      "message": "買家申請退貨",
+      "description": "收件匣與推播的標題：買家對賣家的訂單申請退貨，通知賣家（return_requested_seller 型別）。"
+    },
+    "return_shipped_seller.body": {
+      "message": "訂單 {orderNo} 的退貨已寄出，請在 {deadline} 前確認收貨，逾期系統會視為收到並全額退款。",
+      "params": {
+        "deadline": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，deadline 是期限（台北時間，到分鐘）。"
+    },
+    "return_shipped_seller.title": {
+      "message": "買家已寄回商品",
+      "description": "收件匣與推播的標題：買家寄回退貨，通知賣家（return_shipped_seller 型別）。"
+    },
     "review_created.body": {
       "message": "有買家評價了你的商品。",
       "description": "收件匣與推播的內文：商品收到新評價（review_created 型別，收件人是店家）。"
@@ -636,6 +972,25 @@
     "rfq_invited.title": {
       "message": "有買家邀請你的店家報價",
       "description": "標題：詢價邀請（rfq_invited 型別）。"
+    },
+    "seller_refund_buyer.body": {
+      "message": "賣家就訂單 {orderNo} 退款 {amount}。退款原因：{reason}",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是含幣別符號的退款金額，reason 是賣家填寫的原因。"
+    },
+    "seller_refund_buyer.title": {
+      "message": "賣家主動退款",
+      "description": "收件匣與推播的標題：賣家主動退款，通知買家（seller_refund_buyer 型別）。"
     },
     "store_case_inquiry.explanation.body": {
       "message": "平台請你的店家說明相關情形，請於 {due} 前回覆。詳情請到賣家中心查看。",

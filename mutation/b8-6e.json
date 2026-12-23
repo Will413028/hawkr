@@ -13,8 +13,8 @@
       "id": "reveal-skips-validation",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/read/reveal.go",
-      "old": "if err := grounds.Validate(); err != nil {",
-      "new": "if err := grounds.Validate(); err != nil && actor.AdminID == 0 {",
+      "old": "if err := grounds.Validate(); err != nil {\n\t\treturn model.RevealedContact{}, err",
+      "new": "if err := grounds.Validate(); err != nil && actor.AdminID == 0 {\n\t\treturn model.RevealedContact{}, err",
       "test": "internal/modules/ordering ^TestAdminRevealWritesOneRecordWithoutContactDataOrReturnsNothing$",
       "why": "揭露不檢查理由就讀資料與寫紀錄"
     },

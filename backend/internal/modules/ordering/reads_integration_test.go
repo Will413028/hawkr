@@ -232,6 +232,37 @@ func TestShippedOrdersWithSettledAfterSalesCountAsClosed(t *testing.T) {
 	}
 }
 
+func TestSellerAfterSaleCountMatchesTheOrdersInTheOpenList(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	both := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	seed.returnRequest(both.id, "REQUESTED", nil)
+	seed.notReceived(both.id, "REPORTED")
+	reported := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusShipped})
+	seed.notReceived(reported.id, "REPORTED")
+	for _, status := range []string{"REJECTED", "WITHDRAWN", "LAPSED", "RECEIVED"} {
+		closed := seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusShipped})
+		seed.returnRequest(closed.id, status, amount(10))
+	}
+	elsewhere := seed.order(orderSpec{buyer: 4, store: 20, payable: 100, status: StatusShipped})
+	seed.returnRequest(elsewhere.id, "REQUESTED", nil)
+
+	counts, err := reads.SellerOrderStatusCounts(context.Background(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := reads.StoreAfterSales(context.Background(), 10, true, nil, MaxAfterSalePageSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, item := range page.Items {
+		listed[item.Order.OrderNo] = true
+	}
+	if counts.Aftersales != 2 || len(listed) != 2 {
+		t.Fatalf("aftersales = %d, open list orders = %v, want 2 and 2", counts.Aftersales, listed)
+	}
+}
+
 func TestStoreOrderStatsFollowTheDiscoveryDefinition(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})

@@ -18,6 +18,13 @@ const REASONS = [
 	RecipientRevealReason.RISK_INVESTIGATION,
 ];
 
+export function recipientRevealReasons() {
+	return REASONS.map((value) => ({
+		value,
+		label: staffTextOrUnknown(adminOrderingRecipientRevealReason(value)),
+	}));
+}
+
 export default function RevealRecipientDialog({
 	orderNo,
 	onClose,
@@ -32,10 +39,7 @@ export default function RevealRecipientDialog({
 		<RevealDialog
 			idPrefix="order-reveal"
 			title="查看完整收件資料"
-			reasons={REASONS.map((value) => ({
-				value,
-				label: staffTextOrUnknown(adminOrderingRecipientRevealReason(value)),
-			}))}
+			reasons={recipientRevealReasons()}
 			onClose={onClose}
 			onReveal={async (reason, caseReference) => {
 				onRevealed(

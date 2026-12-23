@@ -58,6 +58,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.AdminModerationCaseReportOutcomeUnset(), true
 	case "admin.ordering.RecipientRevealReason":
 		return t.AdminOrderingRecipientRevealReason(goldenEnum(c.Value, "RECIPIENT_REVEAL_REASON_"))
+	case "admin.ordering.ReturnRequest.refund_needs_handling":
+		return t.AdminOrderingReturnRequestRefundNeedsHandling(), true
 	case "assistant.AssistantTool":
 		return t.AssistantAssistantTool(goldenEnum(c.Value, "ASSISTANT_TOOL_"))
 	case "buyer.Gender":

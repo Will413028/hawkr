@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -24,6 +25,8 @@ type AdminReads interface {
 	SearchOrders(ctx context.Context, f modordering.SearchOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
 	AdminOrderView(ctx context.Context, orderNo string) (modordering.AdminOrderDetail, error)
 	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error)
+	AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID uuid.UUID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error)
+	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error)
 }
 
 type AdminPayments interface {
@@ -151,10 +154,23 @@ func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOr
 		Lines: lines, Amounts: amounts, Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 	}}
-	if out.ReturnRequests, err = toReturnRequests(d.Currency, d.ReturnRequests); err != nil {
+	refunds, err := h.m.OrderRefunds(ctx, one)
+	if err != nil {
 		return nil, err
 	}
-	out.NotReceivedReports = toNotReceivedReports(d.NotReceivedReports)
+	if out.ReturnRequests, err = toReturnRequests(d.Order, d.ReturnRequests, refunds); err != nil {
+		return nil, err
+	}
+	if out.NotReceivedReports, err = toNotReceivedReports(d.Order, d.NotReceivedReports, refunds); err != nil {
+		return nil, err
+	}
+	for _, r := range d.SellerRefunds {
+		p, err := toSellerRefund(d.Order, r, refunds)
+		if err != nil {
+			return nil, err
+		}
+		out.SellerRefunds = append(out.SellerRefunds, p)
+	}
 	if out.Refunds, err = h.refunds(ctx, d.OrderNo); err != nil {
 		return nil, err
 	}
@@ -182,6 +198,32 @@ func (h *Admin) RevealRecipientContact(ctx context.Context, req *connect.Request
 		return nil, rpc.WithFieldPaths(err, revealPaths)
 	}
 	return connect.NewResponse(&adminpb.RevealRecipientContactResponse{Recipient: toRecipient(r.Recipient), BuyerNote: r.BuyerNote}), nil
+}
+
+func (h *Admin) RevealReturnDetails(ctx context.Context, req *connect.Request[adminpb.RevealReturnDetailsRequest]) (*connect.Response[adminpb.RevealReturnDetailsResponse], error) {
+	admin, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.Msg.GetReturnRequestId())
+	if err != nil {
+		return nil, rpc.RequiredField("return_request_id", "return_request_id 不是有效的 ID")
+	}
+	grounds := modordering.RevealGrounds{
+		Reason:        rpc.EnumFromProto[modordering.RevealReason](req.Msg.GetReason()),
+		CaseReference: req.Msg.GetCaseReference(),
+	}
+	r, err := h.m.AdminRevealReturnDetails(ctx, adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, id, grounds)
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, revealPaths)
+	}
+	out := &adminpb.RevealReturnDetailsResponse{ReturnAddress: toReturnAddress(r.ReturnAddress, false)}
+	for _, e := range r.Evidence {
+		out.Evidence = append(out.Evidence, &pb.AfterSaleEvidence{
+			Id: e.ID.String(), Role: rpc.EnumToProto[pb.AfterSaleEvidenceRole](e.Role), Url: adminEvidencePath + e.ID.String(),
+		})
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *Admin) refunds(ctx context.Context, orderNo string) ([]*paymentpb.PaymentRefund, error) {
@@ -228,10 +270,23 @@ func (h *Admin) movements(ctx context.Context, orderNo string) ([]*paymentpb.Pay
 	}
 }
 
-func toReturnRequests(currency string, in []modordering.ReturnRequest) ([]*adminpb.ReturnRequest, error) {
-	amounts := rpc.NewAmounts(currency)
+func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refunds map[uuid.UUID][]modordering.OrderRefund) ([]*adminpb.ReturnRequest, error) {
+	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*adminpb.ReturnRequest, len(in))
 	for i, r := range in {
+		refund, err := refundOf(o, r.ID, refunds)
+		if err != nil {
+			return nil, err
+		}
+		var buyerPhotos, sellerPhotos int32
+		for _, e := range r.Evidence {
+			switch e.Role {
+			case modordering.EvidenceBuyerClaim:
+				buyerPhotos++
+			case modordering.EvidenceSellerInspection:
+				sellerPhotos++
+			}
+		}
 		out[i] = &adminpb.ReturnRequest{
 			Id: r.ID.String(), Status: rpc.EnumToProto[pb.ReturnRequestStatus](r.Status), Reason: rpc.EnumToProto[pb.ReturnReason](r.Reason),
 			Description: r.Description, RequestedAt: timestamppb.New(r.RequestedAt), RespondDueAt: timestamppb.New(r.RespondDueAt),
@@ -239,19 +294,27 @@ func toReturnRequests(currency string, in []modordering.ReturnRequest) ([]*admin
 			ReturnCarrier: ToCarrier(r.ReturnCarrier), ReturnTrackingNo: r.ReturnTrackingNo, ShippedBackAt: optionalTime(r.ShippedBackAt),
 			ConfirmDueAt: optionalTime(r.ConfirmDueAt), ReceivedAt: optionalTime(r.ReceivedAt), RefundAmount: amounts.Opt(r.RefundAmount),
 			ShortRefundReason: r.ShortRefundReason, ClosedAt: optionalTime(r.ClosedAt),
+			ReturnAddress: toReturnAddress(r.ReturnAddress, true), ShippingPayer: rpc.EnumToProto[pb.ReturnShippingPayer](r.ShippingPayer),
+			ReturnCarrierName: r.ReturnCarrierName, ConfirmExtendedAt: optionalTime(r.ConfirmExtendedAt),
+			BuyerEvidenceCount: buyerPhotos, SellerEvidenceCount: sellerPhotos, Refund: refund,
 		}
 	}
 	return out, amounts.Err()
 }
 
-func toNotReceivedReports(in []modordering.NotReceivedReport) []*adminpb.NotReceivedReport {
+func toNotReceivedReports(o modordering.Order, in []modordering.NotReceivedReport, refunds map[uuid.UUID][]modordering.OrderRefund) ([]*adminpb.NotReceivedReport, error) {
+	amounts := rpc.NewAmounts(o.Currency)
 	out := make([]*adminpb.NotReceivedReport, len(in))
 	for i, r := range in {
+		refund, err := refundOf(o, r.ID, refunds)
+		if err != nil {
+			return nil, err
+		}
 		out[i] = &adminpb.NotReceivedReport{
 			Id: r.ID.String(), Status: rpc.EnumToProto[pb.NotReceivedReportStatus](r.Status), ReasonCode: r.ReasonCode, Description: r.Description,
 			ReportedAt: timestamppb.New(r.ReportedAt), RespondDueAt: timestamppb.New(r.RespondDueAt), RespondedAt: optionalTime(r.RespondedAt),
-			RejectReason: r.RejectReason, ClosedAt: optionalTime(r.ClosedAt),
+			RejectReason: r.RejectReason, ClosedAt: optionalTime(r.ClosedAt), RefundAmount: amounts.Opt(r.RefundAmount), Refund: refund,
 		}
 	}
-	return out
+	return out, amounts.Err()
 }

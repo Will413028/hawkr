@@ -178,3 +178,23 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 		t.Errorf("anonymous status = %d", w.Code)
 	}
 }
+
+func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		ctx    context.Context
+		status int
+	}{
+		"admin":     {adminCtx(), http.StatusOK},
+		"account":   {accountCtx(5), http.StatusForbidden},
+		"anonymous": {context.Background(), http.StatusUnauthorized},
+	} {
+		r := httptest.NewRequestWithContext(tc.ctx, http.MethodGet, "/", nil)
+		r.SetPathValue("evidence", uuid.NewV7().String())
+		w := httptest.NewRecorder()
+		NewAdminEvidenceFiles(fakeEvidence{}, nil).ServeHTTP(w, r)
+		if w.Code != tc.status || w.Header().Get("Cache-Control") != "private, no-store" {
+			t.Errorf("%s: status = %d, headers = %v", name, w.Code, w.Header())
+		}
+	}
+}

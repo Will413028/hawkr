@@ -36,3 +36,8 @@ type RevealedContact struct {
 	Recipient Recipient
 	BuyerNote string
 }
+
+type RevealedReturn struct {
+	ReturnAddress *ShippingRecipient
+	Evidence      []AfterSaleEvidence
+}

@@ -1627,8 +1627,6 @@ export type OrderStatusCounts = Message<"hawkr.seller.v1alpha1.OrderStatusCounts
   closedCount: number;
 
   /**
-   * 售後處理中：進行中的售後案件數。
-   *
    * @generated from field: int32 aftersales_count = 4;
    */
   aftersalesCount: number;

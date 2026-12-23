@@ -66,14 +66,13 @@ func (q *Queries) CountBuyerStoreSpendingOrders(ctx context.Context, arg CountBu
 
 const countSellerOrderStatuses = `-- name: CountSellerOrderStatuses :one
 SELECT
-    COUNT(*) FILTER (WHERE o.status = 'PAID' AND open_cases.total = 0) AS pending_shipment,
-    COUNT(*) FILTER (WHERE o.status = 'SHIPPED' AND open_cases.total = 0 AND NOT settled_cases.found) AS in_progress,
-    COUNT(*) FILTER (WHERE (o.status IN ('COMPLETED', 'CANCELLED') OR (o.status = 'SHIPPED' AND settled_cases.found)) AND open_cases.total = 0) AS closed,
-    COALESCE(SUM(open_cases.total), 0)::bigint AS aftersales
+    COUNT(*) FILTER (WHERE o.status = 'PAID' AND NOT open_cases.found) AS pending_shipment,
+    COUNT(*) FILTER (WHERE o.status = 'SHIPPED' AND NOT open_cases.found AND NOT settled_cases.found) AS in_progress,
+    COUNT(*) FILTER (WHERE (o.status IN ('COMPLETED', 'CANCELLED') OR (o.status = 'SHIPPED' AND settled_cases.found)) AND NOT open_cases.found) AS closed,
+    COUNT(*) FILTER (WHERE open_cases.found) AS aftersales
 FROM ordering.orders o
 CROSS JOIN LATERAL (
-    SELECT (SELECT COUNT(*) FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
-         + (SELECT COUNT(*) FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED') AS total
+    SELECT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open) AS found
 ) open_cases
 CROSS JOIN LATERAL (
     SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('RECEIVED', 'LAPSED'))
@@ -290,19 +289,20 @@ func (q *Queries) GetOrderCancellation(ctx context.Context, orderID uuid.UUID) (
 }
 
 const getOrderForReview = `-- name: GetOrderForReview :one
-SELECT id, order_no, buyer_id, store_id, status, currency, completed_at
-FROM ordering.orders
-WHERE order_no = $1
+SELECT o.id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.completed_at, o.fully_refunded
+FROM ordering.order_refunds o
+WHERE o.order_no = $1
 `
 
 type GetOrderForReviewRow struct {
-	ID          uuid.UUID
-	OrderNo     string
-	BuyerID     int64
-	StoreID     int64
-	Status      string
-	Currency    string
-	CompletedAt *time.Time
+	ID            uuid.UUID
+	OrderNo       string
+	BuyerID       int64
+	StoreID       int64
+	Status        string
+	Currency      string
+	CompletedAt   *time.Time
+	FullyRefunded bool
 }
 
 func (q *Queries) GetOrderForReview(ctx context.Context, orderNo string) (GetOrderForReviewRow, error) {
@@ -316,6 +316,7 @@ func (q *Queries) GetOrderForReview(ctx context.Context, orderNo string) (GetOrd
 		&i.Status,
 		&i.Currency,
 		&i.CompletedAt,
+		&i.FullyRefunded,
 	)
 	return i, err
 }
@@ -492,11 +493,7 @@ func (q *Queries) HasOrderInProgressBetween(ctx context.Context, arg HasOrderInP
 
 const listBuyerAfterSalePage = `-- name: ListBuyerAfterSalePage :many
 SELECT a.id, a.order_id, a.created_at
-FROM (
-    SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
-    UNION ALL
-    SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n
-) a
+FROM ordering.after_sale_cases a
 JOIN ordering.orders o ON o.id = a.order_id
 WHERE o.buyer_id = $1 AND (NOT $2::boolean OR a.is_open)
   AND (a.created_at, a.id) < ($3::timestamptz, $4::uuid)
@@ -724,6 +721,32 @@ func (q *Queries) ListBuyerStoreSpendingOrders(ctx context.Context, arg ListBuye
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFullyRefundedOrderIDs = `-- name: ListFullyRefundedOrderIDs :many
+SELECT o.id
+FROM ordering.order_refunds o
+WHERE o.id = ANY ($1::uuid[]) AND o.fully_refunded
+`
+
+func (q *Queries) ListFullyRefundedOrderIDs(ctx context.Context, orderIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listFullyRefundedOrderIDs, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1148,11 +1171,7 @@ func (q *Queries) ListReviewItems(ctx context.Context, orderID uuid.UUID) ([]Lis
 
 const listStoreAfterSalePage = `-- name: ListStoreAfterSalePage :many
 SELECT a.id, a.order_id, a.created_at
-FROM (
-    SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
-    UNION ALL
-    SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n
-) a
+FROM ordering.after_sale_cases a
 JOIN ordering.orders o ON o.id = a.order_id
 WHERE o.store_id = $1 AND (NOT $2::boolean OR a.is_open)
   AND (a.created_at, a.id) < ($3::timestamptz, $4::uuid)

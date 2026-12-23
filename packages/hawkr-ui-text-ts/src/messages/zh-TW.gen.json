@@ -71,6 +71,9 @@
         "RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE": "配送爭議",
         "RECIPIENT_REVEAL_REASON_LEGAL_REQUEST": "法律要求",
         "RECIPIENT_REVEAL_REASON_RISK_INVESTIGATION": "風險調查"
+      },
+      "ReturnRequest": {
+        "refund_needs_handling": "退款異常，待人工處理"
       }
     }
   },

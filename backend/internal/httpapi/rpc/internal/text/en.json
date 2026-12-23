@@ -130,7 +130,7 @@
       "message": "The parcel is still within its delivery window. You can report it later."
     },
     "ORDER_NOT_REVIEWABLE": {
-      "message": "An order can be reviewed only after it is completed."
+      "message": "Only completed orders that were not fully refunded can be reviewed."
     },
     "ORDER_STATUS_INVALID": {
       "message": "This order is not in a state that allows this action. Please refresh and try again."

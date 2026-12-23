@@ -173,6 +173,7 @@ type (
 	RevealReason      = model.RevealReason
 	RevealGrounds     = model.RevealGrounds
 	RevealedContact   = model.RevealedContact
+	RevealedReturn    = model.RevealedReturn
 	OrderShipment     = model.OrderShipment
 	OrderCancellation = model.OrderCancellation
 	OrderDetail       = model.OrderDetail

@@ -32,9 +32,14 @@ func TestItemStatesFollowTheSubmitRulesAndCountHiddenReviewsAsReviewed(t *testin
 	expiredItem.CompletedAt = now.Add(-review.ReviewWindow - 1)
 	edgeItem.CompletedAt = now.Add(-review.ReviewWindow)
 	quoteItem.ProductID = uuid.Nil()
+	refunded := uuid.NewV7()
+	refundedItem := candidate(refunded)
+	refundedItem.FullyRefunded = true
+	reviewedThenRefunded := candidate(written.OrderItemID)
+	reviewedThenRefunded.FullyRefunded = true
 
 	got, err := f.module.ItemStates(ctx, b.BuyerID, []review.StateCandidate{
-		candidate(written.OrderItemID), candidate(hidden.OrderItemID), candidate(fresh), shippedItem, expiredItem, edgeItem, quoteItem,
+		reviewedThenRefunded, candidate(hidden.OrderItemID), candidate(fresh), shippedItem, expiredItem, edgeItem, quoteItem, refundedItem,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +55,7 @@ func TestItemStatesFollowTheSubmitRulesAndCountHiddenReviewsAsReviewed(t *testin
 		"超過期限":   {expired, review.ItemNotReviewable},
 		"期限最後一刻": {edge, review.ItemReviewable},
 		"詢價無商品":  {quote, review.ItemNotReviewable},
+		"全額退款":   {refunded, review.ItemNotReviewable},
 	} {
 		if got[c.id] != c.want {
 			t.Errorf("%s = %q，預期 %q", name, got[c.id], c.want)

@@ -12,13 +12,14 @@ var ErrOrderNotFound = apperr.NotFound("找不到這張訂單")
 var ErrAfterSaleNotFound = apperr.NotFound("找不到這筆售後申請")
 
 type ReviewOrder struct {
-	OrderNo     string
-	BuyerID     int64
-	StoreID     int64
-	Status      Status
-	Currency    string
-	CompletedAt time.Time
-	Items       []ReviewOrderItem
+	OrderNo       string
+	BuyerID       int64
+	StoreID       int64
+	Status        Status
+	Currency      string
+	CompletedAt   time.Time
+	FullyRefunded bool
+	Items         []ReviewOrderItem
 }
 
 type ReviewOrderItem struct {

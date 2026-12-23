@@ -5361,8 +5361,7 @@ type OrderStatusCounts struct {
 	InProgressCount int32 `protobuf:"varint,2,opt,name=in_progress_count,json=inProgressCount,proto3" json:"in_progress_count,omitempty"`
 	// 已結束：賣家不需要再處理的訂單，包含已完成、部分退款、全額退款與已取消，以及售後已經結案、訂單狀態卻還沒進入終態的
 	// 訂單。因為含已取消與全額退款，所以不是成交數。
-	ClosedCount int32 `protobuf:"varint,3,opt,name=closed_count,json=closedCount,proto3" json:"closed_count,omitempty"`
-	// 售後處理中：進行中的售後案件數。
+	ClosedCount     int32 `protobuf:"varint,3,opt,name=closed_count,json=closedCount,proto3" json:"closed_count,omitempty"`
 	AftersalesCount int32 `protobuf:"varint,4,opt,name=aftersales_count,json=aftersalesCount,proto3" json:"aftersales_count,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache

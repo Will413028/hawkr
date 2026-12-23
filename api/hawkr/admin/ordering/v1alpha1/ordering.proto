@@ -20,6 +20,8 @@ service OrderingAdminService {
   }
 
   rpc RevealRecipientContact(RevealRecipientContactRequest) returns (RevealRecipientContactResponse);
+
+  rpc RevealReturnDetails(RevealReturnDetailsRequest) returns (RevealReturnDetailsResponse);
 }
 
 message AdminOrderListItem {
@@ -67,6 +69,13 @@ message ReturnRequest {
   google.type.Money refund_amount = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   string short_refund_reason = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp closed_at = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.ReturnAddress return_address = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.ReturnShippingPayer shipping_payer = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string return_carrier_name = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp confirm_extended_at = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 buyer_evidence_count = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 seller_evidence_count = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderRefund refund = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message NotReceivedReport {
@@ -79,6 +88,8 @@ message NotReceivedReport {
   google.protobuf.Timestamp responded_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   string reject_reason = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp closed_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money refund_amount = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.OrderRefund refund = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SearchOrdersRequest {
@@ -108,6 +119,7 @@ message GetOrderResponse {
   repeated NotReceivedReport not_received_reports = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated hawkr.admin.payment.v1alpha1.PaymentRefund refunds = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated hawkr.admin.payment.v1alpha1.PaymentMovement movements = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.ordering.v1alpha1.SellerRefund seller_refunds = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 enum RecipientRevealReason {
@@ -130,4 +142,18 @@ message RevealRecipientContactRequest {
 message RevealRecipientContactResponse {
   hawkr.ordering.v1alpha1.OrderRecipient recipient = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string buyer_note = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RevealReturnDetailsRequest {
+  string return_request_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 36
+  ];
+  RecipientRevealReason reason = 2 [(google.api.field_behavior) = REQUIRED];
+  string case_reference = 3 [(hawkr.common.v1alpha1.limits).max_runes = 200];
+}
+
+message RevealReturnDetailsResponse {
+  hawkr.ordering.v1alpha1.ReturnAddress return_address = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated hawkr.ordering.v1alpha1.AfterSaleEvidence evidence = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

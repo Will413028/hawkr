@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 149 {
-		t.Fatalf("declarations=%d methods=%d，預期 149", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 150 {
+		t.Fatalf("declarations=%d methods=%d，預期 150", got, want)
 	}
 
 	for procedure := range declarations {
@@ -376,6 +376,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure,
 		notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure,
 		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure,
+		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
@@ -569,6 +570,7 @@ func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 		orderingv1alpha1connect.OrderingAdminServiceSearchOrdersProcedure:           adminperm.OrderingOrdersList,
 		orderingv1alpha1connect.OrderingAdminServiceGetOrderProcedure:               adminperm.OrderingOrdersGet,
 		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure: adminperm.OrderingRecipientContactsReveal,
+		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure:    adminperm.OrderingReturnDetailsReveal,
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))
@@ -584,8 +586,9 @@ func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 
 func TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
 	want := map[string]adminperm.Permission{
-		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure: adminperm.IdentityAccountEmailsReveal,
-		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure:     adminperm.SellerStoreContactsReveal,
+		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure:  adminperm.IdentityAccountEmailsReveal,
+		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure: adminperm.OrderingReturnDetailsReveal,
+		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure:      adminperm.SellerStoreContactsReveal,
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))

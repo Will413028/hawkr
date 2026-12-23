@@ -82,6 +82,9 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 	if err := statusRefusal(order.Status); err != nil {
 		return model.Review{}, err
 	}
+	if err := refundRefusal(order.FullyRefunded); err != nil {
+		return model.Review{}, err
+	}
 	inactive, err := s.q(ctx).AuthorInactive(ctx, in.BuyerID)
 	if err != nil {
 		return model.Review{}, err

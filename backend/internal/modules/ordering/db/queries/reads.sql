@@ -1,7 +1,12 @@
 -- name: GetOrderForReview :one
-SELECT id, order_no, buyer_id, store_id, status, currency, completed_at
-FROM ordering.orders
-WHERE order_no = @order_no;
+SELECT o.id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.completed_at, o.fully_refunded
+FROM ordering.order_refunds o
+WHERE o.order_no = @order_no;
+
+-- name: ListFullyRefundedOrderIDs :many
+SELECT o.id
+FROM ordering.order_refunds o
+WHERE o.id = ANY (@order_ids::uuid[]) AND o.fully_refunded;
 
 -- name: ListReviewItems :many
 SELECT id, product_id, sku_name, unit_price
@@ -73,14 +78,13 @@ SELECT EXISTS (
 
 -- name: CountSellerOrderStatuses :one
 SELECT
-    COUNT(*) FILTER (WHERE o.status = 'PAID' AND open_cases.total = 0) AS pending_shipment,
-    COUNT(*) FILTER (WHERE o.status = 'SHIPPED' AND open_cases.total = 0 AND NOT settled_cases.found) AS in_progress,
-    COUNT(*) FILTER (WHERE (o.status IN ('COMPLETED', 'CANCELLED') OR (o.status = 'SHIPPED' AND settled_cases.found)) AND open_cases.total = 0) AS closed,
-    COALESCE(SUM(open_cases.total), 0)::bigint AS aftersales
+    COUNT(*) FILTER (WHERE o.status = 'PAID' AND NOT open_cases.found) AS pending_shipment,
+    COUNT(*) FILTER (WHERE o.status = 'SHIPPED' AND NOT open_cases.found AND NOT settled_cases.found) AS in_progress,
+    COUNT(*) FILTER (WHERE (o.status IN ('COMPLETED', 'CANCELLED') OR (o.status = 'SHIPPED' AND settled_cases.found)) AND NOT open_cases.found) AS closed,
+    COUNT(*) FILTER (WHERE open_cases.found) AS aftersales
 FROM ordering.orders o
 CROSS JOIN LATERAL (
-    SELECT (SELECT COUNT(*) FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
-         + (SELECT COUNT(*) FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED') AS total
+    SELECT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open) AS found
 ) open_cases
 CROSS JOIN LATERAL (
     SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('RECEIVED', 'LAPSED'))
@@ -238,11 +242,7 @@ WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = @id
 
 -- name: ListBuyerAfterSalePage :many
 SELECT a.id, a.order_id, a.created_at
-FROM (
-    SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
-    UNION ALL
-    SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n
-) a
+FROM ordering.after_sale_cases a
 JOIN ordering.orders o ON o.id = a.order_id
 WHERE o.buyer_id = @buyer_id AND (NOT @open_only::boolean OR a.is_open)
   AND (a.created_at, a.id) < (@after_created_at::timestamptz, @after_id::uuid)
@@ -251,11 +251,7 @@ LIMIT @page_limit::int;
 
 -- name: ListStoreAfterSalePage :many
 SELECT a.id, a.order_id, a.created_at
-FROM (
-    SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
-    UNION ALL
-    SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n
-) a
+FROM ordering.after_sale_cases a
 JOIN ordering.orders o ON o.id = a.order_id
 WHERE o.store_id = @store_id AND (NOT @open_only::boolean OR a.is_open)
   AND (a.created_at, a.id) < (@after_created_at::timestamptz, @after_id::uuid)

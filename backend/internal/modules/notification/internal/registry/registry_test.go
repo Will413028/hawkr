@@ -55,6 +55,12 @@ func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
 		"order_paid_buyer", "order_payment_timeout_buyer", "order_store_suspended_buyer", "order_handling_overdue_buyer", "order_shipped_buyer",
 		"order_new_seller", "order_cancelled_by_buyer_seller", "order_cancelled_by_seller_buyer", "order_cancelled_by_delegate_seller", "order_handling_due_soon_seller", "order_handling_overdue_seller", "transfer_succeeded_seller",
 	)
+	want = append(want,
+		"return_requested_seller", "not_received_reported_seller", "after_sale_withdrawn_seller", "return_shipped_seller",
+		"return_auto_approved_seller", "return_auto_refunded_seller", "return_lapsed_seller", "not_received_auto_approved_seller",
+		"return_approved_buyer", "return_rejected_buyer", "return_refunded_buyer", "return_lapsed_buyer", "return_confirmation_delayed_buyer",
+		"not_received_approved_buyer", "not_received_rejected_buyer", "seller_refund_buyer",
+	)
 	if !slices.Equal(names, want) {
 		t.Fatalf("型別清單 %v", names)
 	}

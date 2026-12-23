@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -66,6 +67,18 @@ func (f *fakeReads) AdminRevealRecipient(_ context.Context, actor adminaudit.Act
 		return modordering.RevealedContact{}, f.revealErr
 	}
 	return modordering.RevealedContact{Recipient: f.admin.Recipient, BuyerNote: f.admin.BuyerNote}, nil
+}
+
+func (f *fakeReads) AdminRevealReturnDetails(_ context.Context, actor adminaudit.Actor, _ uuid.UUID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error) {
+	if err := grounds.Validate(); err != nil {
+		return modordering.RevealedReturn{}, err
+	}
+	f.revealed, f.grounds = append(f.revealed, actor), append(f.grounds, grounds)
+	if f.revealErr != nil {
+		return modordering.RevealedReturn{}, f.revealErr
+	}
+	request := f.admin.ReturnRequests[0]
+	return modordering.RevealedReturn{ReturnAddress: request.ReturnAddress, Evidence: request.Evidence}, nil
 }
 
 func (f *fakeReads) ListOrders(_ context.Context, buyerID int64, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
@@ -569,6 +582,66 @@ func TestOrderBuyerSaysWhenTheAccountIsDeleted(t *testing.T) {
 				t.Fatalf("deleted=%v buyer = %v", deleted, b)
 			}
 		}
+	}
+}
+
+func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
+	o := sampleOrder()
+	o.Status = modordering.StatusShipped
+	returnID, sellerRefundID, claim, inspection := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	reads := &fakeReads{
+		refunds: map[uuid.UUID][]modordering.OrderRefund{o.ID: {
+			{SourceID: returnID, State: modordering.RefundStateNotCompleted, Amount: 40},
+			{SourceID: sellerRefundID, State: modordering.RefundStateInProgress, Amount: 5},
+		}},
+		admin: modordering.AdminOrderDetail{OrderDetail: modordering.OrderDetail{Order: o}, AfterSales: modordering.AfterSales{
+			ReturnRequests: []modordering.ReturnRequest{{
+				ID: returnID, Status: modordering.ReturnReceived, Reason: modordering.ReturnReasonDefective,
+				ReturnAddress: &modordering.ShippingRecipient{ReceiverName: o.Recipient.Name, ReceiverPhone: o.Recipient.Phone, Destination: o.Recipient.Address},
+				ShippingPayer: modordering.ShippingPaidBySeller,
+				Evidence: []modordering.AfterSaleEvidence{
+					{ID: claim, Role: modordering.EvidenceBuyerClaim}, {ID: inspection, Role: modordering.EvidenceSellerInspection},
+				},
+			}},
+			SellerRefunds: []modordering.SellerRefund{{ID: sellerRefundID, Amount: 5, Reason: "少一件"}},
+		}},
+	}
+	h := newAdminFixture(t, reads, &fakeAdminPayments{}, fakeDisplays{})
+	res, err := h.GetOrder(adminCtx(), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Msg.GetReturnRequests()[0]
+	if got.GetBuyerEvidenceCount() != 1 || got.GetSellerEvidenceCount() != 1 || got.GetReturnAddress().GetReceiverName() == o.Recipient.Name ||
+		got.GetReturnAddress().GetReceiverPhone() == o.Recipient.Phone || got.GetRefund().GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_NOT_COMPLETED ||
+		got.GetShippingPayer() != pb.ReturnShippingPayer_RETURN_SHIPPING_PAYER_SELLER {
+		t.Fatalf("return request = %v", got)
+	}
+	if strings.Contains(res.Msg.String(), claim.String()) || strings.Contains(res.Msg.String(), inspection.String()) {
+		t.Fatalf("the order read must not carry evidence identifiers: %v", res.Msg)
+	}
+	seller := res.Msg.GetSellerRefunds()
+	if len(seller) != 1 || seller[0].GetReason() != "少一件" || seller[0].GetRefund().GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_IN_PROGRESS {
+		t.Fatalf("seller refunds = %v", seller)
+	}
+
+	req := func(reason adminpb.RecipientRevealReason) *connect.Request[adminpb.RevealReturnDetailsRequest] {
+		return connect.NewRequest(&adminpb.RevealReturnDetailsRequest{ReturnRequestId: returnID.String(), Reason: reason})
+	}
+	if _, err := h.RevealReturnDetails(adminCtx(), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_UNSPECIFIED)); apperr.KindOf(err) != apperr.KindInvalidInput || len(reads.revealed) != 0 {
+		t.Fatalf("a reveal without a reason = %v, %v", err, reads.revealed)
+	}
+	if _, err := h.RevealReturnDetails(accountCtx(5), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST)); err == nil || len(reads.revealed) != 0 {
+		t.Fatalf("an account revealed: %v", err)
+	}
+	revealed, err := h.RevealReturnDetails(adminCtx(), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST))
+	if err != nil {
+		t.Fatal(err)
+	}
+	urls := revealed.Msg.GetEvidence()
+	if revealed.Msg.GetReturnAddress().GetReceiverPhone() != o.Recipient.Phone || len(urls) != 2 ||
+		urls[0].GetUrl() != "/api/files/admin/ordering/after_sale_evidence/"+claim.String() || len(reads.revealed) != 1 || reads.revealed[0].AdminID != 1 {
+		t.Fatalf("revealed = %v by %+v", revealed.Msg, reads.revealed)
 	}
 }
 

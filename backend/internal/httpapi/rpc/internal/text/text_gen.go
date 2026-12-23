@@ -364,9 +364,9 @@ func ReasonNotReceivedTooEarly(l uitext.Locale) uitext.Message {
 func ReasonOrderNotReviewable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "An order can be reviewed only after it is completed.", Locale: uitext.EN}
+		return uitext.Message{Text: "Only completed orders that were not fully refunded can be reviewed.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單完成後才能評價。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "已完成且未全額退款的訂單才能評價。", Locale: uitext.ZhTW}
 }
 
 func ReasonOrderStatusInvalid(l uitext.Locale) uitext.Message {

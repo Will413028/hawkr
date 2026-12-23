@@ -157,6 +157,10 @@ func (t Text) AdminOrderingRecipientRevealReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) AdminOrderingReturnRequestRefundNeedsHandling() string {
+	return "退款異常，待人工處理"
+}
+
 func (t Text) AssistantAssistantTool(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -1279,6 +1283,19 @@ func (t Text) OrderingCarrier(v string) (string, bool) {
 }
 
 func (t Text) OrderingNotReceivedReportStatus(v string) (string, bool) {
+	if t.staff {
+		switch v {
+		case "REPORTED":
+			return "等待賣家回覆", true
+		case "APPROVED":
+			return "已核准退款", true
+		case "REJECTED":
+			return "賣家已拒絕", true
+		case "WITHDRAWN":
+			return "買家已撤回", true
+		}
+		return "", false
+	}
 	if t.Locale() == EN {
 		switch v {
 		case "REPORTED":
@@ -1482,6 +1499,25 @@ func (t Text) OrderingReturnReason(v string) (string, bool) {
 }
 
 func (t Text) OrderingReturnRequestStatus(v string) (string, bool) {
+	if t.staff {
+		switch v {
+		case "REQUESTED":
+			return "等待賣家回覆", true
+		case "APPROVED":
+			return "等待買家寄回", true
+		case "SHIPPED_BACK":
+			return "寄回中", true
+		case "RECEIVED":
+			return "已核准退款", true
+		case "REJECTED":
+			return "賣家已拒絕", true
+		case "WITHDRAWN":
+			return "買家已撤回", true
+		case "LAPSED":
+			return "買家逾期未寄回", true
+		}
+		return "", false
+	}
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
