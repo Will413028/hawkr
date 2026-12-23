@@ -29,5 +29,6 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 - 錯誤碼只讀 `response.error.code`，不讀由 HTTP 狀態推出的 `response.code`。
 - 只由契約值決定的文字與錯誤後備句用 `HawkrUIText`（`docs/conventions/ui-text-catalog.md`），不在 `xcstrings` 或程式裡另寫。
 - 介面文字放資源檔，程式裡不寫中文字串；只有繁中。key 用 Xcode 產生的符號（`home.title` 寫成 `.homeTitle`），不寫成字串，這樣用到不存在的 key 會編譯失敗。
+- 圖片只用 `RemoteImage`：`docs/adr/2026-12-23-ios-image-loading-with-nuke.md`
 - 依賴用 exact 版本；兩份 `Package.resolved` 都進版控，不得自動更新。
 - API 位址來自 build setting `HAWKR_BASE_URL`；Debug 預設本機單體，Release 沒有預設值。
