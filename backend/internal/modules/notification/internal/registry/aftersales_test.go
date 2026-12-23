@@ -57,6 +57,8 @@ func TestAfterSaleTypesGoldenRendering(t *testing.T) {
 		{"not_received_approved_buyer", buyer, money + `,"auto":true`, uitext.EN, "Missing parcel report approved", "The seller did not respond in time, so your missing parcel report for order A1 was approved automatically. Refund amount: NT$1,234,567."},
 		{"not_received_rejected_buyer", buyer, `"reason":"已簽收"`, uitext.ZhTW, "未收到回報被拒絕", "賣家拒絕了訂單 A1 的未收到回報。拒絕原因：已簽收"},
 		{"seller_refund_buyer", buyer, money + `,"reason":"瑕疵"`, uitext.ZhTW, "賣家主動退款", "賣家就訂單 A1 退款 NT$1,234,567。退款原因：瑕疵"},
+		{"order_refunded_by_delegate_seller", seller, money + `,"reason":"少寄一件"`, uitext.ZhTW, "平台人員已替你退款給買家", "平台人員以你的店家名義為訂單 A1 退款 NT$1,234,567 給買家。原因：少寄一件"},
+		{"order_refunded_by_delegate_seller", seller, money + `,"reason":"少寄一件"`, uitext.EN, "Platform staff issued a refund for you", "Platform staff refunded NT$1,234,567 to the buyer of order A1 in your store's name. Reason: 少寄一件"},
 	} {
 		e, ok := Lookup(tc.typ)
 		if !ok {

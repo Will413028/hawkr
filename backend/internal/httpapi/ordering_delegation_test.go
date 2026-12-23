@@ -8,7 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 )
 
-func TestOnlyTheSellerOrderReadsShippingAndCancellationAreDelegable(t *testing.T) {
+func TestOnlyTheSellerOrderReadsShippingCancellationAndRefundAreDelegable(t *testing.T) {
 	t.Parallel()
 	var got []string
 	for _, p := range delegableProcedures() {
@@ -23,6 +23,7 @@ func TestOnlyTheSellerOrderReadsShippingAndCancellationAreDelegable(t *testing.T
 		orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure,
 		orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure,
 		orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure,
+		orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure,
 	}
 	slices.Sort(got)
 	slices.Sort(want)

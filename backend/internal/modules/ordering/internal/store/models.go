@@ -183,7 +183,6 @@ type OrderingReturnRequest struct {
 type OrderingSellerRefund struct {
 	ID        uuid.UUID
 	OrderID   uuid.UUID
-	RequestID uuid.UUID
 	Amount    int64
 	Reason    string
 	CreatedAt time.Time

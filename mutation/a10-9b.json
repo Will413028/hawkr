@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "a10-9b-replay-refunds-again",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/aftersales.go",
+      "old": "\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,\n\t\thttpdelegation.Write[*pb.RefundSellerOrderResponse]{",
+      "new": "\trequestID = uuid.New()\n\tout, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,\n\t\thttpdelegation.Write[*pb.RefundSellerOrderResponse]{",
+      "test": "internal/httpapi/ordering ^TestDelegatedRefundRefundsOnceAsTheDelegateAndReplaysTheFirstResponse$",
+      "why": "代行重送換了冪等鍵，再退款一次"
+    },
+    {
+      "id": "a10-9b-handler-drops-actor",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/aftersales.go",
+      "old": "in.StoreID, in.Actor = st.StoreID, actor\n\t\t\treturn h.refundSeller(ctx, in)",
+      "new": "in.StoreID, in.Actor = st.StoreID, nil\n\t\t\treturn h.refundSeller(ctx, in)",
+      "test": "internal/httpapi/ordering ^TestDelegatedRefundRefundsOnceAsTheDelegateAndReplaysTheFirstResponse$",
+      "why": "代行退款沒帶代行者，不寫稽核也不通知店主"
+    },
+    {
+      "id": "a10-9b-event-drops-actor",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/aftersales/seller.go",
+      "old": "model.SellerRefundIssued{AfterSaleFacts: facts, Actor: in.Actor}",
+      "new": "model.SellerRefundIssued{AfterSaleFacts: facts}",
+      "test": "internal/app ^TestDelegatedRefundRefundsAndNotifiesOnceAndLeavesOneAuditRow$",
+      "why": "事件沒帶代行者，代行寫入沒有稽核列"
+    },
+    {
+      "id": "a10-9b-owner-refund-notifies-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/intake/subscribers_aftersales.go",
+      "old": "func (s *Service) OnSellerRefundIssuedByDelegate(ctx context.Context, e ordering.SellerRefundIssued) error {\n\tif e.Actor == nil {",
+      "new": "func (s *Service) OnSellerRefundIssuedByDelegate(ctx context.Context, e ordering.SellerRefundIssued) error {\n\tif e.Actor == nil && e.Amount < 0 {",
+      "test": "internal/app ^TestOwnerRefundNotifiesNoOwnerAndLeavesNoDelegatedAuditRow$",
+      "why": "店主自己退款也通知店主"
+    },
+    {
+      "id": "a10-9b-audit-row-missing",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/delegated.go",
+      "old": "func (m *Module) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefundIssued) error {\n\ta := e.Actor\n\tif a == nil {",
+      "new": "func (m *Module) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefundIssued) error {\n\ta := e.Actor\n\tif a == nil || e.Amount > 0 {",
+      "test": "internal/modules/delegation ^TestSellerRefundLeavesOneAuditRowWithTheReasonAndAmountForADelegateAndNoneForTheOwner$",
+      "why": "代行退款沒有稽核列"
+    },
+    {
+      "id": "a10-9b-audit-not-subscribed",
+      "stack": "go",
+      "file": "backend/internal/app/delegation.go",
+      "old": "\tevents.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnSellerRefundIssued)\n",
+      "new": "",
+      "test": "internal/app ^TestNewDelegationSubscribesEveryDelegatedWriteEvent$",
+      "why": "退款事件沒接到稽核"
+    },
+    {
+      "id": "a10-9b-delegate-capability-wrong",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/declaration.go",
+      "old": "{Capability: moddelegation.CapabilityOrdersRefund, Action: moddelegation.AuditOrderRefund,",
+      "new": "{Capability: moddelegation.CapabilityOrdersFulfill, Action: moddelegation.AuditOrderRefund,",
+      "test": "internal/httpapi/ordering ^TestDelegatedRefundNeedsTheRefundCapabilityAndAuditsAsARefund$",
+      "why": "出貨能力就能代行退款"
+    }
+  ]
+}

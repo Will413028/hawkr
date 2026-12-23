@@ -4,6 +4,8 @@ import (
 	"slices"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
 const (
@@ -152,7 +154,10 @@ type AfterSaleWithdrawn struct {
 	Type AfterSaleType
 }
 
-type SellerRefundIssued struct{ AfterSaleFacts }
+type SellerRefundIssued struct {
+	AfterSaleFacts
+	Actor *delegatedactor.Actor
+}
 
 type ReturnConfirmationDelayed struct{ AfterSaleFacts }
 

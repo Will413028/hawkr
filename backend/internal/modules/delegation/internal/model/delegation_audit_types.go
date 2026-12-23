@@ -30,6 +30,7 @@ const (
 	AuditOrderPIIReveal        AuditAction = "ORDER_PII_REVEAL"
 	AuditOrderShip             AuditAction = "ORDER_SHIP"
 	AuditOrderCancel           AuditAction = "ORDER_CANCEL"
+	AuditOrderRefund           AuditAction = "ORDER_REFUND"
 	AuditStorefrontRead        AuditAction = "STOREFRONT_READ"
 	AuditProductRead           AuditAction = "PRODUCT_READ"
 	AuditPostRead              AuditAction = "POST_READ"
@@ -72,6 +73,7 @@ var auditActions = map[AuditAction]auditActionRule{
 	AuditOrderPIIReveal:        {"查看訂單完整收件資訊", RiskHigh},
 	AuditOrderShip:             {"出貨訂單", RiskHigh},
 	AuditOrderCancel:           {"取消訂單", RiskHigh},
+	AuditOrderRefund:           {"訂單退款", RiskHigh},
 	AuditStorefrontRead:        {"查看店面內容", RiskLow},
 	AuditProductRead:           {"查看商品", RiskLow},
 	AuditPostRead:              {"查看貼文", RiskLow},

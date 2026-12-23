@@ -2,17 +2,15 @@ package aftersales
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"unicode/utf8"
 	"uuid"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -35,12 +33,12 @@ type ConfirmReturnInput struct {
 }
 
 type SellerRefundInput struct {
-	StoreID   int64
-	OrderNo   string
-	Currency  string
-	Amount    int64
-	Reason    string
-	RequestID uuid.UUID
+	StoreID  int64
+	OrderNo  string
+	Currency string
+	Amount   int64
+	Reason   string
+	Actor    *delegatedactor.Actor
 }
 
 func requiredText(field, v string, limit int) (string, error) {
@@ -388,9 +386,6 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 	if in.StoreID <= 0 || orderNo == "" {
 		return model.SellerRefund{}, apperr.NotFound(notFoundOrder)
 	}
-	if in.RequestID == (uuid.UUID{}) {
-		return model.SellerRefund{}, apperr.InvalidInputOn([]string{"request_id"}, "request_id 必填")
-	}
 	reason, err := requiredText("reason", in.Reason, model.MaxRefundSellerOrderRequestReasonRunes)
 	if err != nil {
 		return model.SellerRefund{}, err
@@ -409,14 +404,6 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 			return err
 		}
 		q := s.q(ctx)
-		existing, err := q.GetSellerRefundByRequestID(ctx, store.GetSellerRefundByRequestIDParams{OrderID: o.ID, RequestID: in.RequestID})
-		if err == nil {
-			out = model.SellerRefund{ID: existing.ID, Amount: existing.Amount, Reason: existing.Reason, CreatedAt: existing.CreatedAt.UTC()}
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
 		if model.Status(o.Status) != model.StatusShipped {
 			return apperr.FailedPrecondition("only a shipped, unfinished order can be refunded").WithReason(apperr.ReasonOrderStatusInvalid)
 		}
@@ -440,7 +427,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 		now := s.now()
 		out = model.SellerRefund{ID: s.d.NewID(), Amount: in.Amount, Reason: reason, CreatedAt: now}
 		if err := q.InsertSellerRefund(ctx, store.InsertSellerRefundParams{
-			ID: out.ID, OrderID: o.ID, RequestID: in.RequestID, Amount: in.Amount, Reason: reason, CreatedAt: now,
+			ID: out.ID, OrderID: o.ID, Amount: in.Amount, Reason: reason, CreatedAt: now,
 		}); err != nil {
 			return err
 		}
@@ -449,7 +436,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 		}
 		facts := s.facts(o, out.ID, now)
 		facts.Amount, facts.Reason = in.Amount, reason
-		return publish(ctx, s, o, model.SellerRefundIssued{AfterSaleFacts: facts})
+		return publish(ctx, s, o, model.SellerRefundIssued{AfterSaleFacts: facts, Actor: in.Actor})
 	})
 	if err != nil {
 		return model.SellerRefund{}, err

@@ -45,7 +45,7 @@
 
 ### 6.3.1 賣家主動退款（`seller_refunds`）
 
-- `RefundSellerOrder`：自己店、訂單 `shipped`（未完成）、沒有未結案售後（有則回 `AFTER_SALE_ALREADY_OPEN`），全額或部分，原因必填（1–500 字），不需寄回。金額累計不得超過可退金額（超過回 `REFUND_AMOUNT_EXCEEDED`）。以 `request_id` 重送回第一次的結果。不改完成期限。
+- `RefundSellerOrder`：自己店、訂單 `shipped`（未完成）、沒有未結案售後（有則回 `AFTER_SALE_ALREADY_OPEN`），全額或部分，原因必填（1–500 字），不需寄回。金額累計不得超過可退金額（超過回 `REFUND_AMOUNT_EXCEEDED`）。以 `request_id` 經店家範圍的共用冪等層重送回第一次的回應。不改完成期限。代行（能力 `ORDERS_REFUND`）適用相同規則。
 
 ### 6.3.2 證據照片與退貨地址
 

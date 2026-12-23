@@ -31,8 +31,8 @@
       "id": "a10-9a-owner-cancel-notifies-owner",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/internal/intake/subscribers_orders.go",
-      "old": "\tif e.Actor == nil {\n\t\treturn nil\n\t}\n",
-      "new": "\tif e.Actor == nil && e.Role != ordering.RoleSeller {\n\t\treturn nil\n\t}\n",
+      "old": "func (s *Service) OnOrderCancelledByDelegate(ctx context.Context, e ordering.OrderCancelled) error {\n\tif e.Actor == nil {\n\t\treturn nil\n\t}\n",
+      "new": "func (s *Service) OnOrderCancelledByDelegate(ctx context.Context, e ordering.OrderCancelled) error {\n\tif e.Actor == nil && e.Role != ordering.RoleSeller {\n\t\treturn nil\n\t}\n",
       "test": "internal/modules/notification ^TestADelegateCancellationTellsTheStoreOwnerOnceAndAnOwnerCancellationDoesNot$",
       "why": "店主自己取消也通知店主"
     },

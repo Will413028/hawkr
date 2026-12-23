@@ -203,6 +203,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 			CancelledAt:  c.at,
 			Paid:         true,
 			Remark:       c.remark,
+			Currency:     o.Currency,
 			RefundAmount: max(o.PayableAmount, 0),
 
 			GroupOrderNos: []string{o.OrderNo},

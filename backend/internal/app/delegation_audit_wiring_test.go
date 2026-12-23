@@ -51,6 +51,7 @@ func assertAuditHandlers(t *testing.T, bus *events.Bus) {
 		"ProductStockSet":            events.HasNamed[catalog.ProductStockSet](bus, delegatedactor.AuditHandler),
 		"OrderShipped":               events.HasNamed[ordering.OrderShipped](bus, delegatedactor.AuditHandler),
 		"OrderCancelled":             events.HasNamed[ordering.OrderCancelled](bus, delegatedactor.AuditHandler),
+		"SellerRefundIssued":         events.HasNamed[ordering.SellerRefundIssued](bus, delegatedactor.AuditHandler),
 		"StoreProfileUpdated":        events.HasNamed[seller.StoreProfileUpdated](bus, delegatedactor.AuditHandler),
 		"StoreProfileUpdateRepeated": events.HasNamed[seller.StoreProfileUpdateRepeated](bus, delegatedactor.AuditHandler),
 	} {

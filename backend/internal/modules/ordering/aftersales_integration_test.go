@@ -195,13 +195,13 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantNotFound(t, err)
 	_, err = f.ordering.ReportNotReceived(ctx, ReportNotReceivedInput{Owner: other, OrderNo: o.No, RequestID: uuid.NewV4()})
 	wantNotFound(t, err)
-	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID + 1000, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x", RequestID: uuid.NewV4()})
+	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID + 1000, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantNotFound(t, err)
 
 	first := f.requestReturn(t, o, ReturnReasonChangeOfMind)
 	_, err = f.ordering.CreateReturnRequest(ctx, CreateReturnRequestInput{Owner: o.Owner, OrderNo: o.No, Reason: ReturnReasonOther, RequestID: uuid.NewV4()})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
-	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x", RequestID: uuid.NewV4()})
+	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first))
 	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, o.StoreID+1000, first, "不"))
@@ -454,17 +454,13 @@ func TestB8AfterSaleSellerRefundsAccumulateUpToThePayableAmount(t *testing.T) {
 	ctx := context.Background()
 	issued := count[SellerRefundIssued](f)
 	o := f.shippedOrder(t, "as-seller-refund")
-	in := RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 100, Reason: "少一件", RequestID: uuid.NewV4()}
-	first, err := f.ordering.RefundSellerOrder(ctx, in)
-	if err != nil {
+	in := RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 100, Reason: "少一件"}
+	if _, err := f.ordering.RefundSellerOrder(ctx, in); err != nil {
 		t.Fatal(err)
 	}
-	if again, err := f.ordering.RefundSellerOrder(ctx, in); err != nil || again.ID != first.ID {
-		t.Fatalf("replay = %+v, %v", again, err)
-	}
 	over := in
-	over.Amount, over.RequestID = o.Amount-99, uuid.NewV4()
-	_, err = f.ordering.RefundSellerOrder(ctx, over)
+	over.Amount = o.Amount - 99
+	_, err := f.ordering.RefundSellerOrder(ctx, over)
 	wantReason(t, err, apperr.ReasonRefundAmountExceeded)
 	fullyRefunded := func() (bool, bool) {
 		t.Helper()
@@ -482,7 +478,7 @@ func TestB8AfterSaleSellerRefundsAccumulateUpToThePayableAmount(t *testing.T) {
 		t.Fatalf("部分退款不算全額退款：review=%t view=%t", submit, shown)
 	}
 	rest := in
-	rest.Amount, rest.RequestID = o.Amount-100, uuid.NewV4()
+	rest.Amount = o.Amount - 100
 	if _, err := f.ordering.RefundSellerOrder(ctx, rest); err != nil {
 		t.Fatal(err)
 	}
@@ -494,6 +490,34 @@ func TestB8AfterSaleSellerRefundsAccumulateUpToThePayableAmount(t *testing.T) {
 	}
 	_, err = f.ordering.CreateReturnRequest(ctx, CreateReturnRequestInput{Owner: o.Owner, OrderNo: o.No, Reason: ReturnReasonOther, RequestID: uuid.NewV4()})
 	wantReason(t, err, apperr.ReasonAfterSaleNotAllowed)
+	f.assertLockOrderClean(t)
+}
+
+func TestB8AfterSaleConcurrentSellerRefundsCannotExceedThePayableAmount(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	ctx := context.Background()
+	o := f.shippedOrder(t, "as-seller-refund-race")
+	in := RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: o.Amount, Reason: "整筆"}
+	var wg sync.WaitGroup
+	errs := make([]error, 4)
+	for i := range errs {
+		wg.Go(func() {
+			_, errs[i] = f.ordering.RefundSellerOrder(ctx, in)
+		})
+	}
+	wg.Wait()
+	won := 0
+	for _, err := range errs {
+		if err == nil {
+			won++
+			continue
+		}
+		wantReason(t, err, apperr.ReasonRefundAmountExceeded)
+	}
+	if won != 1 || f.jobCount(t, "ordering.submit_refund") != 1 {
+		t.Fatalf("winners = %d, jobs = %d", won, f.jobCount(t, "ordering.submit_refund"))
+	}
 	f.assertLockOrderClean(t)
 }
 

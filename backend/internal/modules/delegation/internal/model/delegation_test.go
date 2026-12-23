@@ -42,8 +42,8 @@ func TestCapabilitiesAreTheClosedFourteen(t *testing.T) {
 }
 
 func TestAuditActionRules(t *testing.T) {
-	if n := len(AuditActions()); n != 26 {
-		t.Fatalf("登錄的動作 %d 個，預期 26", n)
+	if n := len(AuditActions()); n != 27 {
+		t.Fatalf("登錄的動作 %d 個，預期 27", n)
 	}
 	cases := []struct {
 		action AuditAction
@@ -62,6 +62,7 @@ func TestAuditActionRules(t *testing.T) {
 		{AuditOrderRead, RiskLow, "查看訂單"},
 		{AuditOrderShip, RiskHigh, "出貨訂單"},
 		{AuditOrderCancel, RiskHigh, "取消訂單"},
+		{AuditOrderRefund, RiskHigh, "訂單退款"},
 		{"ORDER_REFUND_APPROVE", RiskHigh, "ORDER_REFUND_APPROVE"},
 	}
 	for _, c := range cases {

@@ -114,14 +114,9 @@ UPDATE ordering.orders
 SET completion_due_at = @completion_due_at
 WHERE id = @id AND status = 'SHIPPED';
 
--- name: GetSellerRefundByRequestID :one
-SELECT id, amount, reason, created_at
-FROM ordering.seller_refunds
-WHERE order_id = @order_id AND request_id = @request_id;
-
 -- name: InsertSellerRefund :exec
-INSERT INTO ordering.seller_refunds (id, order_id, request_id, amount, reason, created_at)
-VALUES (@id, @order_id, @request_id, @amount, @reason, @created_at);
+INSERT INTO ordering.seller_refunds (id, order_id, amount, reason, created_at)
+VALUES (@id, @order_id, @amount, @reason, @created_at);
 
 -- name: ListDueReturnResponses :many
 SELECT id

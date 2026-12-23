@@ -225,6 +225,7 @@ type OrderCancelled struct {
 	CancelledAt  time.Time
 	Paid         bool
 	Remark       string
+	Currency     string
 	RefundAmount int64
 
 	GroupOrderNos     []string

@@ -70,8 +70,8 @@
 規則：
 
 - 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
-- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
-- 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。代行取消給店主的通知依同一規則選文案，大於 0 時帶金額（`NT$ 1,234`）。
+- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主、代行退款另發 `order_refunded_by_delegate_seller`）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
+- 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。代行取消給店主的通知依同一規則選文案，大於 0 時帶金額。
 - 停權取消通知不含受影響訂單數：取消以結帳群組為單位在各自的 transaction 完成，事件發布時買家的總數未知，冪等鍵又是每次停權每位買家第一則勝出，寫數量會少算。
 - 型別尚未實作、列在這裡只是為了不重複裁決：
 
@@ -102,6 +102,7 @@
 | `not_received_approved_buyer` | `ordering.NotReceivedReportApproved` | BUYER | 收件匣、推播、email |
 | `not_received_rejected_buyer` | `ordering.NotReceivedReportRejected` | BUYER | 收件匣、推播、email |
 | `seller_refund_buyer` | `ordering.SellerRefundIssued` | BUYER | 收件匣、推播、email |
+| `order_refunded_by_delegate_seller` | `ordering.SellerRefundIssued`（帶代行者） | STORE | 收件匣、推播、email |
 
 規則：
 

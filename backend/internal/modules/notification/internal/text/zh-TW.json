@@ -572,6 +572,25 @@
       "message": "訂單已取消",
       "description": "收件匣與推播的標題：買家的訂單因超過付款期限被取消（order_payment_timeout_buyer 型別，按結帳群組一則）。"
     },
+    "order_refunded_by_delegate_seller.body": {
+      "message": "平台人員以你的店家名義為訂單 {orderNo} 退款 {amount} 給買家。原因：{reason}",
+      "params": {
+        "amount": {
+          "type": "string"
+        },
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，amount 是退款金額，reason 是代行者填寫的退款原因。"
+    },
+    "order_refunded_by_delegate_seller.title": {
+      "message": "平台人員已替你退款給買家",
+      "description": "收件匣、推播與 email 的標題：代行退款，通知店主（order_refunded_by_delegate_seller 型別）。"
+    },
     "order_shipped_buyer.body_carrier": {
       "message": "訂單 {orderNo} 已交由{carrier}寄出，追蹤號碼 {trackingNo}。",
       "params": {

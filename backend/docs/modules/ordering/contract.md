@@ -36,7 +36,7 @@
 | `OrderingAppService` | `RejectReturnRequest` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | — |
 | `OrderingAppService` | `RefundReturnWithoutShipping` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 免寄回直接退款（D62） |
 | `OrderingAppService` | `ExtendReturnConfirmation` | 賣家 | — | 跨國包裹未到時把確認期限延長一次（D62），Java 沒有確認期限 |
-| `OrderingAppService` | `RefundSellerOrder` | 賣家 | — | 出貨後賣家主動退款（D62），Java 沒有對應 |
+| `OrderingAppService` | `RefundSellerOrder` | 賣家、代行 | — | 出貨後賣家主動退款（D62），Java 沒有對應 |
 | `OrderingAppService` | `ConfirmReturnReceipt` | 賣家 | `aftersales/rpc.csv:ConfirmReturnReceipt`；`aftersales/rest.csv:POST /api/v1/app/seller/after_sales/{case_no}/confirm_receipt` | — |
 | `OrderingAppService` | `ApproveNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 「未收到」是新流程（D3、D6），Java 無對應 |
 | `OrderingAppService` | `RejectNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 同上 |
@@ -56,12 +56,12 @@
 
 | 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
 |---|---|---|---|
-| `ShipOrder` | 不標（`IDEMPOTENCY_UNKNOWN`；`request_id` 必填（UUIDv4），經店家範圍的共用冪等層：同一個 `request_id` 回第一次的回應、只出貨一次；換新的 `request_id` 再送已出貨的訂單回 `ORDER_STATUS_INVALID`） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderFulfill)` 解析（代行時店家來自工作階段）；`order_no` 1–64 runes、`carrier`（`Carrier` enum，必填，不可 `UNSPECIFIED`）、`carrier_name`（只有 `CARRIER_OTHER` 時必填，1–50 runes，其他承運商不可填）、`tracking_no` 1–128 runes（去頭尾空白後驗證）；不提供追蹤連結；顯示文字走 uitext 目錄 `ordering.Carrier.*`；`ShipReturn`（步驟 8）之後共用同一份 `Carrier` 清單；代行要能力 `ORDERS_FULFILL`、稽核動作 `ORDER_SHIP`（守門：`TestOnlyTheSellerOrderReadsShippingAndCancellationAreDelegable`）；重複出貨回 `ORDER_STATUS_INVALID`；`ConfirmReceipt` 重複送出冪等（成功、不改期限）；應付 0 元的訂單完成時不入列轉帳；review 的「可評價」依 D35 屬步驟 6（review 的 `order_item_id` 改 UUID），本步完成時只發 `OrderCompleted`；回傳訂單號、狀態、`shipped_at`、`completion_due_at` |
+| `ShipOrder` | 不標（`IDEMPOTENCY_UNKNOWN`；`request_id` 必填（UUIDv4），經店家範圍的共用冪等層：同一個 `request_id` 回第一次的回應、只出貨一次；換新的 `request_id` 再送已出貨的訂單回 `ORDER_STATUS_INVALID`） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderFulfill)` 解析（代行時店家來自工作階段）；`order_no` 1–64 runes、`carrier`（`Carrier` enum，必填，不可 `UNSPECIFIED`）、`carrier_name`（只有 `CARRIER_OTHER` 時必填，1–50 runes，其他承運商不可填）、`tracking_no` 1–128 runes（去頭尾空白後驗證）；不提供追蹤連結；顯示文字走 uitext 目錄 `ordering.Carrier.*`；`ShipReturn`（步驟 8）之後共用同一份 `Carrier` 清單；代行要能力 `ORDERS_FULFILL`、稽核動作 `ORDER_SHIP`（守門：`TestOnlyTheSellerOrderReadsShippingCancellationAndRefundAreDelegable`）；重複出貨回 `ORDER_STATUS_INVALID`；`ConfirmReceipt` 重複送出冪等（成功、不改期限）；應付 0 元的訂單完成時不入列轉帳；review 的「可評價」依 D35 屬步驟 6（review 的 `order_item_id` 改 UUID），本步完成時只發 `OrderCompleted`；回傳訂單號、狀態、`shipped_at`、`completion_due_at` |
 | `CancelOrder` | `IDEMPOTENT`（買家重送回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；規則見規格 §6.1；回傳訂單號、狀態、`cancelled_order_nos`（這次一併取消的訂單號，含自己）、`cancelled_at`；不可代行 |
 | `CancelSellerOrder` | `IDEMPOTENT`（同一個 `request_id` 重送回第一次的回應；已取消的訂單用新的 `request_id` 回 `ORDER_STATUS_INVALID`） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderContract)` 解析；`order_no` 1–64 runes、`remark` 必填，去頭尾空白後 1–500 runes（空白回 `CANCEL_REASON_REQUIRED`）、`request_id` 必填（UUIDv4）；回傳訂單號、狀態、`cancelled_at`；可代行（能力 `ORDERS_REFUND`，見 `backend/docs/modules/delegation.md`） |
 | `ConfirmReceipt` | `IDEMPOTENT`（重複確認回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；回傳訂單號、狀態（仍是 `SHIPPED`）、`receipt_confirmed_at`、`completion_due_at` |
 
-- 步驟 11-1 售後契約（同一個服務）。寫入全部 `IDEMPOTENT`、停權帳號拒絕（`EffectWrite`）、不可代行；讀取停權可讀（`EffectRead`）、不可代行。買家方法以帳號解析買家；賣家寫入用 `ActingStore(CapOrderContract)`、讀取用 `ActingStore(CapOrderFulfill)`。跨買家、跨店回 `not_found`。
+- 步驟 11-1 售後契約（同一個服務）。寫入全部 `IDEMPOTENT`、停權帳號拒絕（`EffectWrite`）、除 `RefundSellerOrder` 外不可代行；讀取停權可讀（`EffectRead`）、不可代行。買家方法以帳號解析買家；賣家寫入用 `ActingStore(CapOrderContract)`、讀取用 `ActingStore(CapOrderFulfill)`。跨買家、跨店回 `not_found`。
 
 | 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
 |---|---|---|---|
@@ -75,7 +75,7 @@
 | `RejectReturnRequest`／`RejectNotReceivedReport` | 依狀態 | 拒絕 | `reason` 1–500 |
 | `RefundReturnWithoutShipping`／`ExtendReturnConfirmation`／`ApproveNotReceivedReport` | 依狀態 | 拒絕 | 只帶 id |
 | `ConfirmReturnReceipt` | 依狀態 | 拒絕 | `refund_amount`、`short_refund_reason` <= 500、`evidence_staged_tokens` <= 3 |
-| `RefundSellerOrder` | `request_id` | 拒絕 | `order_no`、`amount`、`reason` 1–500 |
+| `RefundSellerOrder` | `request_id`（UUIDv4），經店家範圍的共用冪等層：重送回第一次的回應，同一個 `request_id` 換內容回 `IDEMPOTENCY_KEY_REUSED` | 拒絕 | `order_no`、`amount`、`reason` 1–500；可代行（能力 `ORDERS_REFUND`，見 `backend/docs/modules/delegation.md`） |
 
 - 訂單列表帶 `after_sale` 摘要（未結案那一筆，沒有則最後一筆：類型、狀態、下一步期限）；詳情帶 `after_sales` 全部欄位與 `seller_refunds`。
 

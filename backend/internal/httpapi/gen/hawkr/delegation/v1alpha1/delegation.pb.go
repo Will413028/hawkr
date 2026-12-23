@@ -51,6 +51,7 @@ const (
 	AuditAction_AUDIT_ACTION_POST_SCHEDULE_CANCEL    AuditAction = 26
 	AuditAction_AUDIT_ACTION_ORDER_SHIP              AuditAction = 27
 	AuditAction_AUDIT_ACTION_ORDER_CANCEL            AuditAction = 28
+	AuditAction_AUDIT_ACTION_ORDER_REFUND            AuditAction = 29
 )
 
 // Enum value maps for AuditAction.
@@ -83,6 +84,7 @@ var (
 		26: "AUDIT_ACTION_POST_SCHEDULE_CANCEL",
 		27: "AUDIT_ACTION_ORDER_SHIP",
 		28: "AUDIT_ACTION_ORDER_CANCEL",
+		29: "AUDIT_ACTION_ORDER_REFUND",
 	}
 	AuditAction_value = map[string]int32{
 		"AUDIT_ACTION_UNSPECIFIED":             0,
@@ -112,6 +114,7 @@ var (
 		"AUDIT_ACTION_POST_SCHEDULE_CANCEL":    26,
 		"AUDIT_ACTION_ORDER_SHIP":              27,
 		"AUDIT_ACTION_ORDER_CANCEL":            28,
+		"AUDIT_ACTION_ORDER_REFUND":            29,
 	}
 )
 
@@ -497,7 +500,7 @@ var File_hawkr_delegation_v1alpha1_delegation_proto protoreflect.FileDescriptor
 
 const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\n" +
-	"*hawkr/delegation/v1alpha1/delegation.proto\x12\x19hawkr.delegation.v1alpha1*\xe0\a\n" +
+	"*hawkr/delegation/v1alpha1/delegation.proto\x12\x19hawkr.delegation.v1alpha1*\xff\a\n" +
 	"\vAuditAction\x12\x1c\n" +
 	"\x18AUDIT_ACTION_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eAUDIT_ACTION_STOREFRONT_UPDATE\x10\x01\x12\x1f\n" +
@@ -526,7 +529,8 @@ const file_hawkr_delegation_v1alpha1_delegation_proto_rawDesc = "" +
 	"\x18AUDIT_ACTION_POST_DELETE\x10\x19\x12%\n" +
 	"!AUDIT_ACTION_POST_SCHEDULE_CANCEL\x10\x1a\x12\x1b\n" +
 	"\x17AUDIT_ACTION_ORDER_SHIP\x10\x1b\x12\x1d\n" +
-	"\x19AUDIT_ACTION_ORDER_CANCEL\x10\x1c\"\x04\b\x02\x10\x02\"\x04\b\x03\x10\x03*#AUDIT_ACTION_STOREFRONT_LOGO_UPDATE*$AUDIT_ACTION_STOREFRONT_COVER_UPDATE*\xcf\x03\n" +
+	"\x19AUDIT_ACTION_ORDER_CANCEL\x10\x1c\x12\x1d\n" +
+	"\x19AUDIT_ACTION_ORDER_REFUND\x10\x1d\"\x04\b\x02\x10\x02\"\x04\b\x03\x10\x03*#AUDIT_ACTION_STOREFRONT_LOGO_UPDATE*$AUDIT_ACTION_STOREFRONT_COVER_UPDATE*\xcf\x03\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x1e\n" +

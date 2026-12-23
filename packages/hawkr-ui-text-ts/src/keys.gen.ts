@@ -164,6 +164,7 @@ export type UiTextKey =
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL"
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL"
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_READ"
+	| "delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND"
 	| "delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_CREATE"
 	| "delegation.AuditAction.AUDIT_ACTION_POST_DELETE"
@@ -1033,6 +1034,7 @@ const DELEGATION_AUDIT_ACTION: Readonly<Partial<Record<number, UiTextKey>>> = {
 	26: "delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL",
 	27: "delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP",
 	28: "delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL",
+	29: "delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND",
 };
 
 export function delegationAuditAction(v: AuditAction): UiMessage | undefined {

@@ -246,6 +246,12 @@
     "order_payment_timeout_buyer.title": {
       "message": "Order cancelled"
     },
+    "order_refunded_by_delegate_seller.body": {
+      "message": "Platform staff refunded {amount} to the buyer of order {orderNo} in your store's name. Reason: {reason}"
+    },
+    "order_refunded_by_delegate_seller.title": {
+      "message": "Platform staff issued a refund for you"
+    },
     "order_shipped_buyer.body_carrier": {
       "message": "Order {orderNo} was handed to {carrier}. Tracking number: {trackingNo}."
     },

@@ -13,8 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 )
@@ -543,31 +546,83 @@ func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.Ref
 	if err != nil {
 		return nil, err
 	}
+	in := modordering.RefundSellerOrderInput{OrderNo: orderNo, Currency: currency, Amount: amount, Reason: msg.GetReason()}
+	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
+		return h.refundDelegated(ctx, c, msg, in)
+	}
+	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
 	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
 	if err != nil {
 		return nil, err
 	}
-	st, _, err := h.sellerStore(ctx, seller.CapOrderContract)
+	hash, err := rpc.RequestHash(msg)
 	if err != nil {
 		return nil, err
 	}
-	made, err := h.m.RefundSellerOrder(ctx, modordering.RefundSellerOrderInput{
-		StoreID: st.StoreID, OrderNo: orderNo, Currency: currency, Amount: amount, Reason: msg.GetReason(), RequestID: requestID,
+	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderContract)
+	if err != nil {
+		return nil, err
+	}
+	in.StoreID = st.StoreID
+	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure, RequestID: requestID}
+	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newRefundSellerOrderResponse, func(ctx context.Context) (*pb.RefundSellerOrderResponse, error) {
+		return h.refundSeller(ctx, in)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) refundDelegated(ctx context.Context, c moddelegation.DelegatedCaller, msg *pb.RefundSellerOrderRequest, in modordering.RefundSellerOrderInput) (*connect.Response[pb.RefundSellerOrderResponse], error) {
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	out, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,
+		httpdelegation.Write[*pb.RefundSellerOrderResponse]{
+			Procedure: orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure, Request: msg, New: newRefundSellerOrderResponse,
+			Audit: moddelegation.DelegatedWrite{
+				RequestID: requestID, ResourceID: in.OrderNo, ResourceName: in.OrderNo,
+				PayloadHash: moddelegation.DelegatedPayloadHash(moddelegation.AuditOrderRefund, in.OrderNo, in.Currency, in.Amount, in.Reason),
+			},
+		},
+		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (*pb.RefundSellerOrderResponse, error) {
+			in.StoreID, in.Actor = st.StoreID, actor
+			return h.refundSeller(ctx, in)
+		},
+		func(_ context.Context, res *pb.RefundSellerOrderResponse, _ moddelegation.DelegatedWriteResult) (*pb.RefundSellerOrderResponse, error) {
+			return res, nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func newRefundSellerOrderResponse() *pb.RefundSellerOrderResponse {
+	return &pb.RefundSellerOrderResponse{}
+}
+
+func (h *App) refundSeller(ctx context.Context, in modordering.RefundSellerOrderInput) (*pb.RefundSellerOrderResponse, error) {
+	made, err := h.m.RefundSellerOrder(ctx, in)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, sellerRefundPaths)
 	}
-	d, err := h.m.SellerOrderView(ctx, st.StoreID, orderNo)
+	order, err := h.m.StoreOrder(ctx, in.StoreID, in.OrderNo)
 	if err != nil {
 		return nil, err
 	}
-	refunds, err := h.m.OrderRefunds(ctx, []modordering.Order{d.Order})
+	refunds, err := h.m.OrderRefunds(ctx, []modordering.Order{order})
 	if err != nil {
 		return nil, err
 	}
-	out, err := toSellerRefund(d.Order, made, refunds)
+	out, err := toSellerRefund(order, made, refunds)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.RefundSellerOrderResponse{SellerRefund: out}), nil
+	return &pb.RefundSellerOrderResponse{SellerRefund: out}, nil
 }

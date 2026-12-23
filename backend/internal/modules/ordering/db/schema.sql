@@ -235,11 +235,9 @@ CREATE INDEX not_received_reports_respond_due ON ordering.not_received_reports (
 CREATE TABLE ordering.seller_refunds (
     id         UUID        PRIMARY KEY,
     order_id   UUID        NOT NULL REFERENCES ordering.orders (id),
-    request_id UUID        NOT NULL,
     amount     BIGINT      NOT NULL,
     reason     TEXT        NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT seller_refunds_request_key UNIQUE (order_id, request_id),
     CONSTRAINT seller_refunds_amount_check CHECK (amount > 0),
     CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
 );

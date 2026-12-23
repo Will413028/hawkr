@@ -312,6 +312,8 @@
   {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_SHIP","audience":"default","locale":"en","want":"出貨訂單"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_CANCEL","audience":"default","locale":"zh-TW","want":"取消訂單"},
   {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_CANCEL","audience":"default","locale":"en","want":"取消訂單"},
+  {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_REFUND","audience":"default","locale":"zh-TW","want":"訂單退款"},
+  {"key":"delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND","fn":"delegation.AuditAction","value":"AUDIT_ACTION_ORDER_REFUND","audience":"default","locale":"en","want":"訂單退款"},
   {"key":"delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT","fn":"delegation.AuditResourceType","value":"AUDIT_RESOURCE_TYPE_STOREFRONT","audience":"default","locale":"zh-TW","want":"店面"},
   {"key":"delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT","fn":"delegation.AuditResourceType","value":"AUDIT_RESOURCE_TYPE_STOREFRONT","audience":"default","locale":"en","want":"店面"},
   {"key":"delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT","fn":"delegation.AuditResourceType","value":"AUDIT_RESOURCE_TYPE_PRODUCT","audience":"default","locale":"zh-TW","want":"商品"},

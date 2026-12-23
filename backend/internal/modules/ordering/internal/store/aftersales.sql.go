@@ -212,36 +212,6 @@ func (q *Queries) GetReturnRequestByRequestID(ctx context.Context, arg GetReturn
 	return id, err
 }
 
-const getSellerRefundByRequestID = `-- name: GetSellerRefundByRequestID :one
-SELECT id, amount, reason, created_at
-FROM ordering.seller_refunds
-WHERE order_id = $1 AND request_id = $2
-`
-
-type GetSellerRefundByRequestIDParams struct {
-	OrderID   uuid.UUID
-	RequestID uuid.UUID
-}
-
-type GetSellerRefundByRequestIDRow struct {
-	ID        uuid.UUID
-	Amount    int64
-	Reason    string
-	CreatedAt time.Time
-}
-
-func (q *Queries) GetSellerRefundByRequestID(ctx context.Context, arg GetSellerRefundByRequestIDParams) (GetSellerRefundByRequestIDRow, error) {
-	row := q.db.QueryRow(ctx, getSellerRefundByRequestID, arg.OrderID, arg.RequestID)
-	var i GetSellerRefundByRequestIDRow
-	err := row.Scan(
-		&i.ID,
-		&i.Amount,
-		&i.Reason,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const insertAfterSaleEvidence = `-- name: InsertAfterSaleEvidence :exec
 INSERT INTO ordering.after_sale_evidence (id, return_request_id, not_received_report_id, asset_id, role)
 VALUES ($1, $2, $3, $4, $5)
@@ -321,14 +291,13 @@ func (q *Queries) InsertReturnRequest(ctx context.Context, arg InsertReturnReque
 }
 
 const insertSellerRefund = `-- name: InsertSellerRefund :exec
-INSERT INTO ordering.seller_refunds (id, order_id, request_id, amount, reason, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO ordering.seller_refunds (id, order_id, amount, reason, created_at)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertSellerRefundParams struct {
 	ID        uuid.UUID
 	OrderID   uuid.UUID
-	RequestID uuid.UUID
 	Amount    int64
 	Reason    string
 	CreatedAt time.Time
@@ -338,7 +307,6 @@ func (q *Queries) InsertSellerRefund(ctx context.Context, arg InsertSellerRefund
 	_, err := q.db.Exec(ctx, insertSellerRefund,
 		arg.ID,
 		arg.OrderID,
-		arg.RequestID,
 		arg.Amount,
 		arg.Reason,
 		arg.CreatedAt,

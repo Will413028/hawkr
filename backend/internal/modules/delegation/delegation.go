@@ -287,6 +287,7 @@ const (
 	AuditOrderPIIReveal        = model.AuditOrderPIIReveal
 	AuditOrderShip             = model.AuditOrderShip
 	AuditOrderCancel           = model.AuditOrderCancel
+	AuditOrderRefund           = model.AuditOrderRefund
 	AuditStorefrontRead        = model.AuditStorefrontRead
 	AuditProductRead           = model.AuditProductRead
 	AuditPostRead              = model.AuditPostRead

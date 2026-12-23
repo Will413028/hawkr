@@ -821,6 +821,28 @@ func OrderPaymentTimeoutBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
 }
 
+type OrderRefundedByDelegateSellerBodyArgs struct {
+	Amount  string
+	OrderNo string
+	Reason  string
+}
+
+func OrderRefundedByDelegateSellerBody(l uitext.Locale, a OrderRefundedByDelegateSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff refunded " + a.Amount + " to the buyer of order " + a.OrderNo + " in your store's name. Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員以你的店家名義為訂單 " + a.OrderNo + " 退款 " + a.Amount + " 給買家。原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+func OrderRefundedByDelegateSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Platform staff issued a refund for you", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "平台人員已替你退款給買家", Locale: uitext.ZhTW}
+}
+
 type OrderShippedBuyerBodyCarrierArgs struct {
 	Carrier    string
 	OrderNo    string

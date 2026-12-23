@@ -26,6 +26,7 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure:     orderMethod(moddelegation.AuditOrderPIIReveal),
 		orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:                  {Capability: moddelegation.CapabilityOrdersFulfill, Action: moddelegation.AuditOrderShip, Resource: moddelegation.ResourceOrder},
 		orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:          {Capability: moddelegation.CapabilityOrdersRefund, Action: moddelegation.AuditOrderCancel, Resource: moddelegation.ResourceOrder},
+		orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure:          {Capability: moddelegation.CapabilityOrdersRefund, Action: moddelegation.AuditOrderRefund, Resource: moddelegation.ResourceOrder},
 	},
 	NotDelegable: map[string]string{
 		orderingv1alpha1connect.OrderingAppServicePreviewCheckoutProcedure:             reasonBuyer,
@@ -50,6 +51,5 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceExtendReturnConfirmationProcedure:    reasonMoney,
 		orderingv1alpha1connect.OrderingAppServiceApproveNotReceivedReportProcedure:    reasonMoney,
 		orderingv1alpha1connect.OrderingAppServiceRejectNotReceivedReportProcedure:     reasonMoney,
-		orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure:           reasonMoney,
 	},
 }

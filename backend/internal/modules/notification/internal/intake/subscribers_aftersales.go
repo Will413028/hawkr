@@ -99,3 +99,10 @@ func (s *Service) OnNotReceivedRejected(ctx context.Context, e ordering.NotRecei
 func (s *Service) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefundIssued) error {
 	return s.Accept(ctx, "seller_refund_buyer", buyerAfterSale(e.AfterSaleFacts))
 }
+
+func (s *Service) OnSellerRefundIssuedByDelegate(ctx context.Context, e ordering.SellerRefundIssued) error {
+	if e.Actor == nil {
+		return nil
+	}
+	return s.Accept(ctx, "order_refunded_by_delegate_seller", sellerAfterSale(e.AfterSaleFacts))
+}

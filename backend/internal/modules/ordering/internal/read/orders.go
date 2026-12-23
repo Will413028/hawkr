@@ -103,6 +103,14 @@ func (s *Service) BuyerOrderView(ctx context.Context, buyerID int64, orderNo str
 	})
 }
 
+func (s *Service) StoreOrder(ctx context.Context, storeID int64, orderNo string) (model.Order, error) {
+	r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
+	if err != nil {
+		return model.Order{}, notFound(err)
+	}
+	return toOrder(r.OrderingOrder), nil
+}
+
 func (s *Service) SellerOrderView(ctx context.Context, storeID int64, orderNo string) (model.OrderDetail, error) {
 	return s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
 		r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})

@@ -116,7 +116,7 @@ func (s *Service) OnOrderCancelledByDelegate(ctx context.Context, e ordering.Ord
 		return nil
 	}
 	return s.Accept(ctx, "order_cancelled_by_delegate_seller", registry.OrderDelegateCancelledParams{
-		StoreID: e.StoreID, OrderID: e.OrderID, OrderNo: e.OrderNo, Reason: e.Remark, RefundAmount: e.RefundAmount, OccurredAt: e.CancelledAt,
+		StoreID: e.StoreID, OrderID: e.OrderID, OrderNo: e.OrderNo, Reason: e.Remark, Currency: e.Currency, RefundAmount: e.RefundAmount, OccurredAt: e.CancelledAt,
 	})
 }
 

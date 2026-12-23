@@ -711,6 +711,8 @@ func (t Text) DelegationAuditAction(v string) (string, bool) {
 		return "出貨訂單", true
 	case "ORDER_CANCEL":
 		return "取消訂單", true
+	case "ORDER_REFUND":
+		return "訂單退款", true
 	}
 	return "", false
 }

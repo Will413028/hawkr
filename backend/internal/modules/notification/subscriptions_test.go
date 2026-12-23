@@ -68,7 +68,7 @@ var adjudicatedEvents = map[string][]string{
 	"ordering.ReturnConfirmationDelayed": {"return_confirmation_delayed_buyer"},
 	"ordering.NotReceivedReportApproved": {"not_received_approved_buyer", "not_received_auto_approved_seller"},
 	"ordering.NotReceivedReportRejected": {"not_received_rejected_buyer"},
-	"ordering.SellerRefundIssued":        {"seller_refund_buyer"},
+	"ordering.SellerRefundIssued":        {"order_refunded_by_delegate_seller", "seller_refund_buyer"},
 }
 
 var notNotifiedEvents = []string{

@@ -163,6 +163,7 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"delegation.AuditAction.AUDIT_ACTION_POST_SCHEDULE_CANCEL": () => "取消貼文排程",
 	"delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP": () => "出貨訂單",
 	"delegation.AuditAction.AUDIT_ACTION_ORDER_CANCEL": () => "取消訂單",
+	"delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND": () => "訂單退款",
 	"delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_STOREFRONT": () => "店面",
 	"delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_PRODUCT": () => "商品",
 	"delegation.AuditResourceType.AUDIT_RESOURCE_TYPE_POST": () => "內容",

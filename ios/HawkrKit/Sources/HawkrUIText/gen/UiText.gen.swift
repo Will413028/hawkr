@@ -454,6 +454,8 @@ extension Hawkr_Delegation_V1alpha1_AuditAction {
       return "出貨訂單"
     case (.zhTw, 28), (.en, 28):
       return "取消訂單"
+    case (.zhTw, 29), (.en, 29):
+      return "訂單退款"
     default:
       return nil
     }

@@ -232,6 +232,7 @@
       "AUDIT_ACTION_ORDER_CANCEL": "取消訂單",
       "AUDIT_ACTION_ORDER_PII_REVEAL": "查看訂單完整收件資訊",
       "AUDIT_ACTION_ORDER_READ": "查看訂單",
+      "AUDIT_ACTION_ORDER_REFUND": "訂單退款",
       "AUDIT_ACTION_ORDER_SHIP": "出貨訂單",
       "AUDIT_ACTION_POST_CREATE": "建立貼文",
       "AUDIT_ACTION_POST_DELETE": "刪除貼文",

@@ -630,3 +630,27 @@ func TestOrderCancelledLeavesOneAuditRowWithTheReasonForADelegateAndNoneForTheOw
 		t.Fatalf("owner: %v, %d rows", err, len(rec.recorded))
 	}
 }
+
+func TestSellerRefundLeavesOneAuditRowWithTheReasonAndAmountForADelegateAndNoneForTheOwner(t *testing.T) {
+	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: 1, StoreID: 5, RequestID: uuid.New().String(), PayloadHash: "h"}
+	refunded := ordering.SellerRefundIssued{AfterSaleFacts: ordering.AfterSaleFacts{OrderNo: "O1", StoreID: 5, BuyerID: 9, Reason: "少寄", Amount: 660}, Actor: actor}
+	rec := &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnSellerRefundIssued(t.Context(), refunded); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditOrderRefund || rec.recorded[0].Capability != CapabilityOrdersRefund ||
+		rec.recorded[0].ResourceType != ResourceOrder || rec.recorded[0].ResourceID != "O1" || rec.recorded[0].ResourceName != "O1" || rec.recorded[0].RequestID != actor.RequestID {
+		t.Fatalf("audit = %+v", rec.recorded)
+	}
+	want := []ChangedField{{Field: "refund_reason", Label: "退款原因", After: "少寄"}, {Field: "refund_amount", Label: "退款金額", After: "660"}}
+	if got := rec.outcomes[0].ChangedFields; !slices.Equal(got, want) {
+		t.Fatalf("changed fields = %+v", got)
+	}
+
+	owner := refunded
+	owner.Actor = nil
+	rec = &recorder{}
+	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnSellerRefundIssued(t.Context(), owner); err != nil || len(rec.recorded) != 0 {
+		t.Fatalf("owner: %v, %d rows", err, len(rec.recorded))
+	}
+}

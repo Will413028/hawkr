@@ -64,6 +64,7 @@ type OrderDelegateCancelledParams struct {
 	OrderID      uuid.UUID `json:"order_id"`
 	OrderNo      string    `json:"order_no"`
 	Reason       string    `json:"reason"`
+	Currency     string    `json:"currency"`
 	RefundAmount int64     `json:"refund_amount"`
 	OccurredAt   time.Time `json:"occurred_at"`
 }
@@ -336,21 +337,17 @@ var orderCancelledByDelegateSeller = Define(Definition[OrderDelegateCancelledPar
 	Text: func(l uitext.Locale, p OrderDelegateCancelledParams) (Content, error) {
 		body := text.OrderCancelledByDelegateSellerNoRefundBody(l, text.OrderCancelledByDelegateSellerNoRefundBodyArgs{OrderNo: p.OrderNo, Reason: p.Reason})
 		if p.RefundAmount > 0 {
-			body = text.OrderCancelledByDelegateSellerBody(l, text.OrderCancelledByDelegateSellerBodyArgs{OrderNo: p.OrderNo, Amount: messageAmount(p.RefundAmount), Reason: p.Reason})
+			amount, err := formatAmount(p.Currency, p.RefundAmount)
+			if err != nil {
+				return Content{}, err
+			}
+			body = text.OrderCancelledByDelegateSellerBody(l, text.OrderCancelledByDelegateSellerBodyArgs{OrderNo: p.OrderNo, Amount: amount, Reason: p.Reason})
 		}
 		return Content{Title: text.OrderCancelledByDelegateSellerTitle(l), Body: body}, nil
 	},
 	DeepLink: func(p OrderDelegateCancelledParams) string { return sellerOrderLink(p.OrderNo) },
-	Example:  OrderDelegateCancelledParams{StoreID: exampleStoreID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", RefundAmount: 1660, OccurredAt: exampleAt},
+	Example:  OrderDelegateCancelledParams{StoreID: exampleStoreID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", Currency: "TWD", RefundAmount: 1660, OccurredAt: exampleAt},
 })
-
-func messageAmount(units int64) string {
-	digits := strconv.FormatInt(units, 10)
-	for i := len(digits) - 3; i > 0; i -= 3 {
-		digits = digits[:i] + "," + digits[i:]
-	}
-	return "NT$ " + digits
-}
 
 var orderHandlingDueSoonSeller = Define(Definition[OrderHandlingDueSoonParams]{
 	Name:              "order_handling_due_soon_seller",

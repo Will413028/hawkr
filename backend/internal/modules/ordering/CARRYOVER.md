@@ -35,6 +35,7 @@
 | 代行訂單 keyword 不比對電話與地址 | 搜尋命中與否會揭露沒有顯示的個資 | 成立 | 搜尋範圍不超過呼叫者看得到的欄位 | 沿用，店主也套同一範圍 |
 | 出貨不可代行、`ShipOrder` 沒有 `request_id` | 管理員不能代替店主出貨；重送靠訂單狀態擋 | 不成立（ADR `2026-12-22-delegation-own-admin-identity-and-order-actions` D4） | 店主與代行同一支方法、寫入經共用冪等層（ADR `2026-12-10-delegated-access-same-resource-service`、`2026-12-11-single-store-scoped-idempotency-layer`） | 改：代行要 `ORDERS_FULFILL`，兩種呼叫者都帶 `request_id`；`OrderShipped` 帶代行者供 delegation 同 transaction 寫稽核 |
 | 取消不可代行、`CancelSellerOrder` 沒有 `request_id`、重送靠訂單狀態回成功 | 管理員不能代替店主取消；狀態就是冪等鍵 | 不成立（ADR `2026-12-23-delegated-refunds-execute-the-sellers-request` D1） | 與 `ShipOrder` 同一套：共用冪等層回第一次的回應，新的請求看目前狀態 | 改：代行要 `ORDERS_REFUND`，兩種呼叫者都帶 `request_id`，已取消訂單的新請求回 `ORDER_STATUS_INVALID`；`OrderCancelled` 帶代行者供 delegation 寫稽核、notification 通知店主 |
+| 主動退款不可代行、`seller_refunds.request_id` 自己判重 | 管理員不能代替店主退款；模組層冪等 | 不成立（ADR `2026-12-23-delegated-refunds-execute-the-sellers-request` D1、`2026-12-11-single-store-scoped-idempotency-layer`） | 與 `CancelSellerOrder` 同一套：只留 API 層共用冪等 | 改：刪除 `request_id` 欄位與唯一約束；代行要 `ORDERS_REFUND`，`SellerRefundIssued` 帶代行者供 delegation 寫稽核、notification 通知店主 |
 
 ## 與舊服務的差異
 

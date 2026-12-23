@@ -59,7 +59,7 @@ func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
 		"return_requested_seller", "not_received_reported_seller", "after_sale_withdrawn_seller", "return_shipped_seller",
 		"return_auto_approved_seller", "return_auto_refunded_seller", "return_lapsed_seller", "not_received_auto_approved_seller",
 		"return_approved_buyer", "return_rejected_buyer", "return_refunded_buyer", "return_lapsed_buyer", "return_confirmation_delayed_buyer",
-		"not_received_approved_buyer", "not_received_rejected_buyer", "seller_refund_buyer",
+		"not_received_approved_buyer", "not_received_rejected_buyer", "seller_refund_buyer", "order_refunded_by_delegate_seller",
 	)
 	if !slices.Equal(names, want) {
 		t.Fatalf("型別清單 %v", names)

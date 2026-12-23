@@ -591,6 +591,11 @@
       "description": "代行稽核紀錄的動作：查看訂單",
       "descriptionOverride": "代行稽核紀錄的動作：查看訂單"
     },
+    "delegation.AuditAction.AUDIT_ACTION_ORDER_REFUND": {
+      "message": "訂單退款",
+      "description": "代行稽核紀錄的動作：訂單退款",
+      "descriptionOverride": "代行稽核紀錄的動作：訂單退款"
+    },
     "delegation.AuditAction.AUDIT_ACTION_ORDER_SHIP": {
       "message": "出貨訂單",
       "description": "代行稽核紀錄的動作：出貨訂單",

@@ -54,7 +54,7 @@ func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T)
 	if _, err := f.app.RefundSellerOrder(ctx, connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("over limit err = %v", err)
 	}
-	if in := m.sellerRefundIn; in == nil || in.StoreID != 700 || in.Amount != 30 || in.Currency != "TWD" || in.RequestID.String() != request.RequestId {
+	if in := m.sellerRefundIn; in == nil || in.StoreID != 700 || in.Amount != 30 || in.Currency != "TWD" || in.Actor != nil {
 		t.Fatalf("input = %+v", in)
 	}
 	m.sellerRefundIn = nil
@@ -100,7 +100,6 @@ func TestEveryAfterSaleMethodIsNotDelegable(t *testing.T) {
 		orderingv1alpha1connect.OrderingAppServiceExtendReturnConfirmationProcedure,
 		orderingv1alpha1connect.OrderingAppServiceApproveNotReceivedReportProcedure,
 		orderingv1alpha1connect.OrderingAppServiceRejectNotReceivedReportProcedure,
-		orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure,
 	} {
 		if DelegatedDeclaration.NotDelegable[procedure] == "" {
 			t.Errorf("%s must be declared not delegable", procedure)

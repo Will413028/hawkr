@@ -32,7 +32,7 @@ var aftersaleTypes = []Entry{
 	returnRequestedSeller, notReceivedReportedSeller, afterSaleWithdrawnSeller, returnShippedSeller,
 	returnAutoApprovedSeller, returnAutoRefundedSeller, returnLapsedSeller, notReceivedAutoApprovedSeller,
 	returnApprovedBuyer, returnRejectedBuyer, returnRefundedBuyer, returnLapsedBuyer, returnConfirmationDelayedBuyer,
-	notReceivedApprovedBuyer, notReceivedRejectedBuyer, sellerRefundBuyer,
+	notReceivedApprovedBuyer, notReceivedRejectedBuyer, sellerRefundBuyer, orderRefundedByDelegateSeller,
 }
 
 const exampleAmount = 1200
@@ -40,7 +40,7 @@ const exampleAmount = 1200
 func formatAmount(currency string, minor int64) (string, error) {
 	out, err := money.Format(currency, minor)
 	if err != nil {
-		return "", badParams("售後通知的金額 %q %d 無法顯示", currency, minor)
+		return "", badParams("通知的金額 %q %d 無法顯示", currency, minor)
 	}
 	return out, nil
 }
@@ -279,6 +279,16 @@ var sellerRefundBuyer = defineAfterSale(afterSaleDefinition{
 	body: func(l uitext.Locale, p AfterSaleParams) (uitext.Message, error) {
 		amount, err := formatAmount(p.Currency, p.Amount)
 		return text.SellerRefundBuyerBody(l, text.SellerRefundBuyerBodyArgs{OrderNo: p.OrderNo, Amount: amount, Reason: p.Reason}), err
+	},
+	example: AfterSaleParams{Currency: "TWD", Amount: exampleAmount, Reason: "Damaged box"},
+})
+
+var orderRefundedByDelegateSeller = defineAfterSale(afterSaleDefinition{
+	name: "order_refunded_by_delegate_seller", event: "ordering.SellerRefundIssued.AfterSaleID（退款 id）",
+	audience: model.AudienceStore, channels: inboxPushEmail, title: text.OrderRefundedByDelegateSellerTitle,
+	body: func(l uitext.Locale, p AfterSaleParams) (uitext.Message, error) {
+		amount, err := formatAmount(p.Currency, p.Amount)
+		return text.OrderRefundedByDelegateSellerBody(l, text.OrderRefundedByDelegateSellerBodyArgs{OrderNo: p.OrderNo, Amount: amount, Reason: p.Reason}), err
 	},
 	example: AfterSaleParams{Currency: "TWD", Amount: exampleAmount, Reason: "Damaged box"},
 })

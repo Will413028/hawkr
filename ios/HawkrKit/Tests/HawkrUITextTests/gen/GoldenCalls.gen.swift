@@ -93,6 +93,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_CANCEL": 28,
   "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_PII_REVEAL": 18,
   "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_READ": 22,
+  "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_REFUND": 29,
   "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_ORDER_SHIP": 27,
   "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_CREATE": 13,
   "hawkr.delegation.v1alpha1.AuditAction.AUDIT_ACTION_POST_DELETE": 25,

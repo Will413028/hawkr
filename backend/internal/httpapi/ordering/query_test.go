@@ -703,3 +703,7 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 		t.Fatal("an account must not search all orders")
 	}
 }
+
+func (f *fakeReads) StoreOrder(context.Context, int64, string) (modordering.Order, error) {
+	return f.detail.Order, f.viewErr
+}

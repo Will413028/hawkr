@@ -74,7 +74,7 @@ src/
 
 - Admin 永遠是 actor，賣家／店家永遠是 target；UI 必須持續顯示 actor、target、reason、scope、expiry 與結束入口。
 - 不取得、不交換、不儲存 seller token，也不呼叫 seller `/app` API。代行只走專用 same-origin handlers 與 server-issued operation session。
-- 訂單的寫入只有出貨（能力 `ORDERS_FULFILL`，ADR `docs/adr/2026-12-22-delegation-own-admin-identity-and-order-actions.md`）與取消（能力 `ORDERS_REFUND`，ADR `docs/adr/2026-12-23-delegated-refunds-execute-the-sellers-request.md`）；收款帳戶、身分驗證、帳號安全與關店不得出現在可寫路徑。
+- 訂單的寫入只有出貨（能力 `ORDERS_FULFILL`，ADR `docs/adr/2026-12-22-delegation-own-admin-identity-and-order-actions.md`）與取消、主動退款（能力 `ORDERS_REFUND`，ADR `docs/adr/2026-12-23-delegated-refunds-execute-the-sellers-request.md`）；收款帳戶、身分驗證、帳號安全與關店不得出現在可寫路徑。
 - Capability 必須在 UI、handler、adapter、route、bundle 與 gateway 一致 fail closed；hidden／disabled button 不是授權。
 - Backend 未提供、工作階段失效、目標不符或結果不明時，顯示明確 unavailable／blocked 狀態，不能 fallback 成假成功。
 

@@ -30,6 +30,7 @@ type Reads interface {
 	ListSellerOrders(ctx context.Context, storeID int64, f modordering.SellerOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
 	SellerOrderView(ctx context.Context, storeID int64, orderNo string) (modordering.OrderDetail, error)
 	SellerOrderStatusCounts(ctx context.Context, storeID int64) (modordering.SellerOrderStatusCounts, error)
+	StoreOrder(ctx context.Context, storeID int64, orderNo string) (modordering.Order, error)
 }
 
 type Delegated = httpdelegation.Runner
