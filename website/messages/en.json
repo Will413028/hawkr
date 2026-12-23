@@ -543,6 +543,10 @@
 		"faqVipStepPick": "Use the category buttons at the top to choose Regular / VIP.",
 		"guideCustomerFilter": "Switch between All and VIP, and filter or sort by tag.",
 		"guideCustomerClass": "Use Customer Category to set Regular or VIP.",
+		"guideOrderTabs": "Open Orders and switch between the To ship, Shipped and Closed tabs. Closed means you have nothing left to do for the order. It includes completed, refunded and cancelled orders, so it is not a sales count.",
+		"overviewOrderTabs": "View orders to ship, shipped and closed separately",
+		"overviewOrderAmounts": "Check what the buyer paid and your expected payout",
+		"showcaseOrders": "Orders to ship, shipped and closed are kept apart, and you can ship them right from the list.",
 		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags"
 	},
 	"payment": {

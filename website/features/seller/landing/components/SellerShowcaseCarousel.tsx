@@ -8,6 +8,7 @@ import {
 	useState,
 } from "react";
 import AppImage from "@/components/shared/AppImage";
+import zhTW from "@/messages/zh-TW.json";
 
 interface ShowcaseSlide {
 	id: string;
@@ -56,7 +57,7 @@ const SLIDES: ShowcaseSlide[] = [
 		id: "orders",
 		tag: "#訂單管理",
 		title: "訂單來了\n不漏接、不出錯",
-		desc: "待出貨、已出貨、已結束清楚分流，出貨與取件動作在列表上就能完成。",
+		desc: zhTW.content.showcaseOrders,
 		phoneSrc: "/placeholders/app-screen.svg",
 		phoneAlt: "賣家 App 訂單列表畫面",
 		desktop: {

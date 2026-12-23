@@ -64,10 +64,10 @@ export const SELLER_FEATURE_OVERVIEW: readonly SellerFeatureOverviewGroup[] = [
 		summary:
 			"依訂單生命週期整理交易資料；「已結束」同時包含完成、取消與退款訂單，不等同實際成交筆數。",
 		features: [
-			"分開查看待出貨、已出貨與已結束訂單",
+			zhTW.content.overviewOrderTabs,
 			"依訂單編號或顧客搜尋，並篩選待處理項目",
 			"查看商品、顧客、付款資料與狀態時間軸",
-			"核對買家實付與預計撥入的金額",
+			zhTW.content.overviewOrderAmounts,
 		],
 	},
 

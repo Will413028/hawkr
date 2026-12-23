@@ -543,6 +543,10 @@
 		"faqVipStepPick": "使用上方分類按鈕選擇一般／VIP。",
 		"guideCustomerFilter": "用「全部」「VIP」切換類型，並可以依標籤篩選與排序。",
 		"guideCustomerClass": "用「客戶分類」設定「一般」或「VIP」。",
+		"guideOrderTabs": "打開「訂單管理」，用分頁切換：待出貨／已出貨／已結束（「已結束」是這筆你不用再處理了，包含已完成、退款與已取消，不是成交筆數）。",
+		"overviewOrderTabs": "分開查看待出貨、已出貨與已結束訂單",
+		"overviewOrderAmounts": "核對買家實付與預計撥入的金額",
+		"showcaseOrders": "待出貨、已出貨、已結束清楚分流，出貨與取件動作在列表上就能完成。",
 		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選"
 	},
 	"payment": {
