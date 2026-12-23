@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import AppDownloadCTA from "@/components/shared/AppDownloadCTA";
 import AppIcon from "@/components/shared/AppIcon";
 import BrandLogo from "@/components/shared/BrandLogo";
@@ -28,6 +29,7 @@ export default function Footer({
 }: {
 	categoryColumns: React.ReactNode;
 }) {
+	const t = useTranslations("content.returnPolicy");
 	return (
 		<footer className={FOOTER_ROOT} role="contentinfo" aria-label="頁尾">
 			<div
@@ -116,7 +118,7 @@ export default function Footer({
 					<ul className={FOOTER_LINK_LIST}>
 						<li>
 							<Link href="/return-policy" className={FOOTER_TEXT_LINK}>
-								退換貨須知
+								{t("footerLink")}
 							</Link>
 						</li>
 						<li>

@@ -42,6 +42,7 @@ vi.mock("@/components/shared/Link", () => ({
 		React.createElement("a", { href, ...rest }, children),
 }));
 
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { SellerHeader } from "./SellerNavbar";
 
 afterEach(cleanup);
@@ -54,7 +55,7 @@ describe("SellerHeader auth status", () => {
 			activeRole: null,
 			hasSeller: false,
 		};
-		render(React.createElement(SellerHeader));
+		render(React.createElement(SellerHeader), { wrapper: IntlTestWrapper });
 		expect(screen.queryByText(/繼續建立賣場/)).toBeNull();
 		expect(screen.queryByRole("button", { name: /帳號|選單/ })).toBeNull();
 		expect(screen.queryByText("登入")).toBeNull();
@@ -71,7 +72,7 @@ describe("SellerHeader auth status", () => {
 			activeRole: "seller",
 			hasSeller: true,
 		};
-		render(React.createElement(SellerHeader));
+		render(React.createElement(SellerHeader), { wrapper: IntlTestWrapper });
 		expect(screen.queryByTestId("seller-header-skeleton")).toBeNull();
 		expect(screen.queryByText(/繼續建立賣場/)).toBeNull();
 		expect(screen.getByText(/上架新商品/)).toBeTruthy();

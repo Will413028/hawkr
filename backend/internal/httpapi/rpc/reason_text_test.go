@@ -125,7 +125,7 @@ func TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale(t *testi
 		{apperr.ReasonSellerSuspended, "賣家帳號停權中，無法執行此操作。", "Your seller account is suspended, so this action is not available."},
 		{apperr.ReasonShippingFeeNotConfigured, "這家店還沒有設定運費，設定完成後才能上架或下單。", "This store has not set up shipping fees yet. Products can be listed or ordered once they are set."},
 		{apperr.ReasonStoreOpeningSuspended, "帳號停權中，解除停權前不能開店。", "Your account is suspended. You cannot open a store until the suspension is lifted."},
-		{apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。", "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."},
+		{apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。", "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination."},
 		{apperr.ReasonVersionConflict, "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", "A newer version of this item exists. Review the latest version, then submit again."},
 	} {
 		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)

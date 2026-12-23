@@ -812,7 +812,7 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	case model.LinkedSourceRevoked:
 		return apperr.InvalidInputOn([]string{sourceField}, "來源措施已撤銷")
 	case model.LinkedSourceNotEligible:
-		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須是第 21.3 條事由的終止合作（預告終止與關聯帳號的終止不能當來源）")
+		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）")
 	case model.LinkedSourceSameAccount:
 		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須在另一個帳號")
 	}

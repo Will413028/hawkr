@@ -3486,7 +3486,7 @@ func (t Text) SellerStoreReportOutcomeUnset() string {
 func (t Text) SellerTerminationGround(v string) (string, bool) {
 	switch v {
 	case "NOTICE":
-		return "預告終止（第 21.2 條）", true
+		return "預告終止", true
 	case "MATERIAL_BREACH":
 		return "重大違約未改善", true
 	case "CEASED_BUSINESS":

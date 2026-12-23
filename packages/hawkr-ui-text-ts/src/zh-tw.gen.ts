@@ -650,7 +650,7 @@ return "生效中";
 	"seller.StoreField.STORE_FIELD_SUPPORT_EMAIL": () => "客服電子信箱",
 	"seller.StoreField.STORE_FIELD_CONTACT_PHONE": () => "商店電話",
 	"seller.StoreReport.outcome_unset": () => "審核中",
-	"seller.TerminationGround.TERMINATION_GROUND_NOTICE": () => "預告終止（第 21.2 條）",
+	"seller.TerminationGround.TERMINATION_GROUND_NOTICE": () => "預告終止",
 	"seller.TerminationGround.TERMINATION_GROUND_MATERIAL_BREACH": () => "重大違約未改善",
 	"seller.TerminationGround.TERMINATION_GROUND_CEASED_BUSINESS": () => "停業",
 	"seller.TerminationGround.TERMINATION_GROUND_DISSOLUTION": () => "解散",

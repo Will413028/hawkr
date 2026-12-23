@@ -265,7 +265,7 @@
       "message": "Your account is suspended. You cannot open a store until the suspension is lifted."
     },
     "STORE_OPENING_TERMINATED": {
-      "message": "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination."
+      "message": "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination."
     },
     "VERSION_CONFLICT": {
       "message": "A newer version of this item exists. Review the latest version, then submit again."

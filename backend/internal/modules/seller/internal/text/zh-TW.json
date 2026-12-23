@@ -186,7 +186,7 @@
       "description": "開店不可用：帳號有生效中的停權（SUSPENDED）。"
     },
     "opening.unavailable.terminated": {
-      "message": "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。",
+      "message": "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。",
       "description": "開店不可用：帳號有生效中的終止合作（StoreOpeningUnavailableReason.TERMINATED）。ApplyStore 被擋下時錯誤的訊息與 GetMyStoreOpeningResponse.unavailabilities 的 message 是同一句。"
     },
     "remediation.unavailable.appeal_pending": {

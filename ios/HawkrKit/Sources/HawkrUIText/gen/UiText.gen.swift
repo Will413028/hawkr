@@ -2390,7 +2390,7 @@ extension Hawkr_Seller_V1alpha1_TerminationGround {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
-      return "預告終止（第 21.2 條）"
+      return "預告終止"
     case (.zhTw, 2), (.en, 2):
       return "重大違約未改善"
     case (.zhTw, 3), (.en, 3):

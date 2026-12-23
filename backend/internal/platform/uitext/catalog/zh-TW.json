@@ -2905,7 +2905,7 @@
       "description": "第 21.3 條第 1 款，立即生效。依據是 VIOLATION，至少引用一筆已存在 7 日以上、未撤銷的認定。"
     },
     "seller.TerminationGround.TERMINATION_GROUND_NOTICE": {
-      "message": "預告終止（第 21.2 條）",
+      "message": "預告終止",
       "description": "甲方預告終止，建立後 30 日生效（period.start_time）；預告期間店家照常營業，賣家可申覆。無過錯，\n依據是 CONTRACT；不禁止賣家日後重新申請開店，不取身分快照。"
     },
     "seller.TerminationGround.TERMINATION_GROUND_OTHER_SERIOUS": {

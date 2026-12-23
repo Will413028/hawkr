@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import AnchorLink from "@/components/shared/AnchorLink";
 import AppImage from "@/components/shared/AppImage";
 import BrandLogo from "@/components/shared/BrandLogo";
@@ -53,7 +54,7 @@ const STEPS: ProcessStep[] = [
 	},
 ];
 
-const FAQS = [
+const landingFaqs = (disputeAnswer: string) => [
 	{
 		question: "需要先準備好產品照、商品描述才能建立賣場嗎?",
 		answer:
@@ -82,8 +83,7 @@ const FAQS = [
 	},
 	{
 		question: "如果遇到客訴或退貨怎麼辦?",
-		answer:
-			"賣家可以經由售後處理系統管理售後案件。爭議處理流程透明，結果有紀錄，讓買賣雙方都有依據。",
+		answer: disputeAnswer,
 	},
 ];
 
@@ -152,6 +152,8 @@ function SpinBadge() {
 }
 
 export default function SellerLandingPage() {
+	const t = useTranslations("content.sellerLanding");
+	const faqs = landingFaqs(t("disputeAnswer"));
 	return [
 		<SellerRecruitmentScrollWorld
 			key="seller-scroll-world"
@@ -358,7 +360,7 @@ export default function SellerLandingPage() {
 				</header>
 
 				<div className="faq-list">
-					{FAQS.map((item) => (
+					{faqs.map((item) => (
 						<details className="faq-item" key={item.question} open={item.open}>
 							<summary>
 								<span className="faq-q">{item.question}</span>

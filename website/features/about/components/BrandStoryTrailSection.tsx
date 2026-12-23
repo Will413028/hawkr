@@ -1,6 +1,8 @@
+import { useTranslations } from "next-intl";
 import BrandLogo from "@/components/shared/BrandLogo";
 
 export default function BrandStoryTrailSection() {
+	const t = useTranslations("content.brandStory");
 	return (
 		<section className="story-trail">
 			<header className="trail-head">
@@ -57,9 +59,7 @@ export default function BrandStoryTrailSection() {
 						<h3>
 							交易有<em>保障</em>
 						</h3>
-						<p>
-							結帳、付款、訂單通知與售後申請都在平台內完成，不用再翻私訊確認金額，售後爭議「Hawkr」介入調節。
-						</p>
+						<p>{t("protection")}</p>
 					</div>
 				</article>
 

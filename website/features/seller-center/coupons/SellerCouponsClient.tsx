@@ -98,7 +98,7 @@ export default function SellerCouponsClient() {
 	});
 
 	const handleDelete = (id: string) => {
-		if (!window.confirm("確定要收回這張優惠券？已領取的用戶仍可使用。")) return;
+		if (!window.confirm(t("revokeConfirm"))) return;
 		deleteMutation.mutate(id);
 	};
 

@@ -315,10 +315,6 @@
 					"transactions": {
 						"q": "Where can I see my transactions?",
 						"a": "Open Wallet and verification. Transactions lists completed orders with their number, date and amount."
-					},
-					"partnership": {
-						"q": "How are partnership terms and settlement details confirmed?",
-						"a": "After your application is approved, the platform provides the partnership documents and settlement terms. Once both sides have confirmed and signed, the contract in force and each period's statement apply. Contact your partnership contact with any questions."
 					}
 				}
 			},
@@ -860,8 +856,8 @@
 		"supportTitle": "Support, business and media",
 		"supportDetail": "supports@example.com",
 		"policyHeading": "Policies and terms",
-		"returnPolicyTitle": "Return policy",
-		"returnPolicyDetail": "Scope, process and time limits",
+		"returnPolicyTitle": "Return and refund policy",
+		"returnPolicyDetail": "Current rules for returns and orders that did not arrive",
 		"termsTitle": "Terms of Service",
 		"privacyTitle": "Privacy Policy"
 	}

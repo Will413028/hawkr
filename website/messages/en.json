@@ -339,6 +339,10 @@
 		},
 		"buyerRequests": {
 			"navLabel": "Buyer requests"
+		},
+		"setup": {
+			"shellNotice": "Create your store first",
+			"menuNotice": "Create your store to use the Seller Centre."
 		}
 	},
 	"home": {
@@ -389,6 +393,9 @@
 		"messages": {
 			"peerCustomer": "Customer",
 			"peerSeller": "Seller"
+		},
+		"coupons": {
+			"subtitle": "At checkout you can use one of the coupons you hold."
 		}
 	},
 	"feed": {
@@ -578,7 +585,20 @@
 	"sellerCenter": {
 		"coupons": {
 			"campaignLimitAnswer": "Each store can have up to 5 active coupons at a time. Expired or withdrawn coupons free up their slots automatically. Once you reach the limit you cannot create new coupons; withdraw one you no longer need first.",
-			"subtitle": "Create campaign coupons to bring buyers back. {count} in total."
+			"subtitle": "Create campaign coupons to bring buyers back. {count} in total.",
+			"revokeConfirm": "Revoke this coupon? Vouchers that buyers haven't used will be voided immediately.",
+			"formIntro": "Choose a type, set the discount and minimum spend, then pick who gets it and when it is valid. Buyers claim it and choose it at checkout.",
+			"formWindowHint": "Issue limit and validity period. Coupons can't be used outside this period.",
+			"sellerVsPlatformAnswer": "A store coupon takes effect as soon as it is created. Buyers must claim it before using it, and it only applies to orders from your store.",
+			"audienceAll": "All buyers: every buyer can claim it.",
+			"audienceMembers": "Store members: buyers with a completed order from your store that was not fully refunded.",
+			"audienceSpecific": "Selected buyers: choose at least one.",
+			"audienceLimit": "Each buyer can claim each coupon once.",
+			"targetHint": {
+				"all": "Every buyer on Hawkr can claim it",
+				"members": "Only buyers with a completed order from your store that was not fully refunded can claim it",
+				"specific": "Pick by VIP, CRM tag or customer list"
+			}
 		},
 		"products": {
 			"skuShipping": {
@@ -663,13 +683,29 @@
 		},
 		"storefront": {
 			"contactOwnerOnly": "The store owner maintains the contact name, mobile number and support email, so they are hidden during delegated access."
+		},
+		"wallet": {
+			"certPassedDetail": "Platform review and your payout account are complete, so you can take payments and ship. Funds are released as soon as an order completes."
+		},
+		"certification": {
+			"intro": "Once your business is verified you can set up payments, shipping and coupons. Your information is uploaded privately and stored encrypted."
 		}
 	},
 	"content": {
 		"overviewOrderTabs": "View orders to ship, shipped and closed separately",
 		"overviewOrderAmounts": "Check what the buyer paid and your expected payout",
 		"showcaseOrders": "Orders to ship, shipped and closed are kept apart, and you can ship them right from the list.",
-		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags"
+		"overviewCustomerClass": "Classify customers as Regular or VIP and filter by custom tags",
+		"brandStory": {
+			"protection": "Checkout, payment, order updates and after-sales requests all happen on the platform, so you don't have to search private messages to confirm amounts. Every after-sales request has a reply deadline, and the system handles it if the seller misses it."
+		},
+		"sellerLanding": {
+			"disputeAnswer": "Buyers request a return or report a missing order from the order page, and you reply and decide on the refund in the Seller Centre. Every step has a deadline: with no reply, the buyer is refunded or the request counts as approved. Both sides can see the history."
+		},
+		"returnPolicy": {
+			"title": "Return and Refund Policy",
+			"footerLink": "Returns and refunds"
+		}
 	},
 	"payment": {
 		"submit": "Pay now",
@@ -1275,7 +1311,7 @@
 		"noPaymentBody": "The total is 0. Your order is placed once you confirm.",
 		"paymentUnavailable": "Payment options can’t be loaded right now. Please try again later.",
 		"retryPreview": "Recalculate",
-		"agreement": "By submitting you agree to the <terms>Terms of Service</terms> and <returns>Return Policy</returns>.",
+		"agreement": "By submitting you agree to the <terms>Terms of Service</terms> and <returns>Return and Refund Policy</returns>.",
 		"unfinished": "Order placed, payment not completed",
 		"payAgain": "Pay again",
 		"quoteStore": "{store} · Quote",

@@ -103,6 +103,7 @@ vi.mock("@/lib/seller/repo", () => ({
 vi.mock("./CouponBuyerPicker", () => ({ default: () => null }));
 vi.mock("./CouponRulesButton", () => ({ default: () => null }));
 
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import CouponFormClient from "./CouponFormClient";
 
 beforeEach(() => {
@@ -116,6 +117,7 @@ describe("CouponFormClient", () => {
 	it("percent campaign without max amount cannot be submitted", async () => {
 		const { container } = render(
 			React.createElement(CouponFormClient, { mode: "create" }),
+			{ wrapper: IntlTestWrapper },
 		);
 
 		fireEvent.change(screen.getByRole("textbox"), {

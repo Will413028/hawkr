@@ -15,6 +15,23 @@ function CampaignLimitAnswer() {
 	return <p className="m-0">{t("campaignLimitAnswer")}</p>;
 }
 
+function SellerVsPlatformAnswer() {
+	const t = useTranslations("sellerCenter.coupons");
+	return <p className="m-0">{t("sellerVsPlatformAnswer")}</p>;
+}
+
+function AudienceAnswer() {
+	const t = useTranslations("sellerCenter.coupons");
+	return (
+		<ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
+			<li>{t("audienceAll")}</li>
+			<li>{t("audienceMembers")}</li>
+			<li>{t("audienceSpecific")}</li>
+			<li>{t("audienceLimit")}</li>
+		</ul>
+	);
+}
+
 const RULES: Rule[] = [
 	{
 		q: "每店最多能有幾種優惠券？",
@@ -36,14 +53,7 @@ const RULES: Rule[] = [
 	},
 	{
 		q: "誰可以領取與使用？",
-		a: (
-			<ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
-				<li>全體買家：需在本券建立前已註冊的買家才符合資格。</li>
-				<li>賣家會員：已成為本店會員的買家。</li>
-				<li>指定買家：至少選擇 1 位。</li>
-				<li>每位買家每張券限領 1 次。</li>
-			</ul>
-		),
+		a: <AudienceAnswer />,
 	},
 	{
 		q: "生效時間怎麼算？",
@@ -56,11 +66,7 @@ const RULES: Rule[] = [
 	},
 	{
 		q: "賣家券和平台券有什麼不同？",
-		a: (
-			<p className="m-0">
-				賣家券即建即發、買家無需領取即可使用，且僅限在本店結帳時折抵。
-			</p>
-		),
+		a: <SellerVsPlatformAnswer />,
 	},
 ];
 

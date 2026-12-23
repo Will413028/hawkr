@@ -30,12 +30,27 @@ test("public legal policies keep private fee percentages out of public copy", ()
 });
 
 test("public legal pages declare that this is a demo project", () => {
-	const notice = source("features/legal/DemoNotice.tsx");
+	const notice = source("lib/content/legal/zh-TW.json");
 	assert.match(notice, /Hawkr 是作品集的示範專案，不是實際營運的服務/);
-	assert.match(notice, /不收集、不處理真實的個人資料，請勿輸入真實資料/);
+	assert.match(notice, /請勿輸入真實資料/);
 	assert.match(notice, /不構成任何契約或法律義務/);
 	for (const path of publicPolicyPaths) {
 		assert.match(source(path), /<DemoNotice topic=/, `${path} must render it`);
+	}
+});
+
+test("policy pages never claim that personal data is not collected", () => {
+	for (const path of [
+		...publicPolicyPaths,
+		...sellerLegalPaths,
+		"features/legal/DemoNotice.tsx",
+		"lib/content/legal/zh-TW.json",
+	]) {
+		assert.doesNotMatch(
+			source(path),
+			/不(?:會)?(?:收集|蒐集)[^。]*個人資料/,
+			`${path} must not claim that no personal data is collected`,
+		);
 	}
 });
 

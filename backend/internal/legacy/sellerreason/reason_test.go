@@ -9,7 +9,7 @@ import (
 )
 
 var terminationGroundText = map[seller.TerminationGround]string{
-	seller.GroundNotice:             "預告終止（第 21.2 條）",
+	seller.GroundNotice:             "預告終止",
 	seller.GroundMaterialBreach:     "重大違約未改善",
 	seller.GroundCeasedBusiness:     "停業",
 	seller.GroundDissolution:        "解散",

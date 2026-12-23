@@ -33,7 +33,7 @@ const APPEAL_PENDING_SENTENCE =
 	"這筆措施有待處理的解除請求，審核完成後才能申覆";
 const COOLDOWN_SENTENCE = "解除請求目前在冷卻期內，2026/10/20 10:06 後可再提出";
 const TERMINATED_SENTENCE =
-	"此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。";
+	"此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。";
 
 const RISK_SUSPENSION: MockMeasure = {
 	id: "m-risk",
@@ -176,7 +176,7 @@ test.describe("伺服器給的不能做的原因句", { tag: ["@ui"] }, () => {
 
 		await page.goto("/seller/onboarding");
 
-		const alert = page.getByRole("alert").filter({ hasText: "第 21.3 條" });
+		const alert = page.getByRole("alert").filter({ hasText: "終止合作" });
 		await expect(alert).toContainText(TERMINATED_SENTENCE);
 		await expect(
 			alert.getByRole("link", { name: "措施與申覆" }),

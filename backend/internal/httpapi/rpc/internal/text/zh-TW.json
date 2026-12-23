@@ -363,7 +363,7 @@
       "description": "帳號停權中，申請開店；與開店不可用原因 SUSPENDED 的訊息同一句。"
     },
     "STORE_OPENING_TERMINATED": {
-      "message": "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。",
+      "message": "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。",
       "description": "帳號有生效中的終止合作，申請開店；與開店不可用原因 TERMINATED 的訊息同一句。"
     },
     "VERSION_CONFLICT": {

@@ -123,7 +123,6 @@ export const faqStructure = [
 			{ id: "payout", rules: ["completion"] },
 			{ id: "not-ready" },
 			{ id: "transactions" },
-			{ id: "partnership" },
 		],
 	},
 	{

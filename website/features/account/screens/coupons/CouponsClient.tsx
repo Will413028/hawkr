@@ -3,6 +3,7 @@
 import { errorText } from "@hawkr/api/connect/errors";
 import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
@@ -59,6 +60,7 @@ function couponVisual(c: CouponItem): CouponKindVisual {
 }
 
 export default function CouponsClient() {
+	const tCoupons = useTranslations("account.coupons");
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
 	const defaults = useDefaultErrorText();
@@ -84,7 +86,7 @@ export default function CouponsClient() {
 		<div className="coupons-page">
 			<SellerPageShell
 				title="優惠券"
-				subtitle="結帳時系統會自動套用最優惠的組合。"
+				subtitle={tCoupons("subtitle")}
 				toolbar={
 					<div className="flex flex-wrap gap-2">
 						{TABS.map((t) => (

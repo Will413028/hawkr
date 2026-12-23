@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import BrandLogo from "@/components/shared/BrandLogo";
 import FooterBottom from "@/components/shared/FooterBottom";
 import {
@@ -22,17 +23,18 @@ const workspaceLinks = [
 	{ label: "商店設定", href: "/seller-center/me" },
 ];
 
-const supportLinks = [
+const supportLinks = (returnPolicyLabel: string) => [
 	{ label: "賣家操作說明", href: "/seller-guide" },
 	{ label: "合作方案", href: "/seller/pricing" },
 	{ label: "常見問題", href: "/faq" },
 	{ label: "賣家契約", href: "/seller-terms" },
-	{ label: "退換貨須知", href: "/return-policy" },
+	{ label: returnPolicyLabel, href: "/return-policy" },
 	{ label: "聯絡我們", href: "/contact" },
 	{ label: "關於我們", href: "/about" },
 ];
 
 export default function SellerFooter() {
+	const t = useTranslations("content.returnPolicy");
 	return (
 		<footer className={FOOTER_ROOT} role="contentinfo" aria-label="頁尾">
 			<div
@@ -75,7 +77,7 @@ export default function SellerFooter() {
 							協助與支援
 						</h2>
 						<ul className={FOOTER_LINK_LIST}>
-							{supportLinks.map((item) => (
+							{supportLinks(t("footerLink")).map((item) => (
 								<li key={item.href}>
 									<Link href={item.href} className={FOOTER_TEXT_LINK}>
 										{item.label}

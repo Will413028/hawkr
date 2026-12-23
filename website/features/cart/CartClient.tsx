@@ -85,6 +85,7 @@ export default function CartClient() {
 	const { status: authStatus } = useAuth();
 	const signedIn = authStatus === "signedIn";
 	const selectionText = useTranslations("cartSelection");
+	const policyText = useTranslations("content.returnPolicy");
 	const [mounted, setMounted] = React.useState(false);
 	const [saved, setSaved] = React.useState<SavedCartItem[]>([]);
 
@@ -887,7 +888,7 @@ export default function CartClient() {
 
 						<p className="cart-page__summary-foot">
 							下單即代表你同意 <Link href="/terms">服務條款</Link> 與
-							<Link href="/return-policy">退換貨政策</Link>。
+							<Link href="/return-policy">{policyText("title")}</Link>。
 						</p>
 					</aside>
 				</div>

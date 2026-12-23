@@ -1,35 +1,54 @@
 import { LegalPage } from "@/features/legal";
 import DemoNotice from "@/features/legal/DemoNotice";
+import { faqCategoriesFor } from "@/lib/content/help";
+import legalText from "@/lib/content/legal/zh-TW.json";
+import { defaultLocale } from "@/lib/intl/locales";
 import { pageMetadata } from "@/lib/seo/metadata";
 
 export const generateMetadata = pageMetadata(
 	{
-		title: "退換貨政策",
-		description:
-			"Hawkr 示範專案的退換貨政策頁：說明本站是作品集的示範專案，不提供真實交易、付款或配送，沒有實際的退換貨與退款。",
+		title: legalText.returnPolicy.title,
+		description: legalText.returnPolicy.metaDescription,
 		path: "/return-policy",
 	},
 	{ robots: { index: true, follow: true } },
 );
 
 export default function ReturnPolicyPage() {
+	const rules = faqCategoriesFor(defaultLocale)
+		.filter((category) => category.id === "buyer-return")
+		.flatMap((category) => category.items);
+
 	return (
 		<LegalPage
 			solidCards
-			title="退換貨政策"
+			title={legalText.returnPolicy.title}
 			enTitle="Return and Refund Policy"
-			lastUpdated="2026-10-25"
-			description="本站是作品集的示範專案，沒有實際的退換貨與退款，本頁只用來展示退換貨政策的版面。"
+			lastUpdated="2026-12-24"
+			description={legalText.returnPolicy.description}
 			sections={[
 				{
 					id: "demo-notice",
 					title: "一、示範專案說明",
+					content: <DemoNotice />,
+				},
+				...rules.map((rule) => ({
+					id: `return-${rule.id}`,
+					title: rule.q,
 					content: (
 						<>
-							<DemoNotice topic="退換貨與退款" />
+							<p>{rule.a}</p>
+							{rule.steps ? (
+								<ul>
+									{rule.steps.map((step) => (
+										<li key={step}>{step}</li>
+									))}
+								</ul>
+							) : null}
+							{rule.note ? <p>{rule.note}</p> : null}
 						</>
 					),
-				},
+				})),
 			]}
 		/>
 	);

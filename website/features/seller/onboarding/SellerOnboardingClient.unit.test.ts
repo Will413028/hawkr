@@ -487,7 +487,7 @@ it("開店：STORE_OPENING_SUSPENDED 顯示伺服器的句子並連到措施與�
 			OPENING_SENTENCE.SUSPENDED,
 		),
 	);
-	expect(screen.getByRole("alert").textContent).not.toContain("第 21.3 條");
+	expect(screen.getByRole("alert").textContent).not.toContain("終止合作");
 	expect(
 		screen.getByRole("link", { name: "措施與申覆" }).getAttribute("href"),
 	).toBe("/seller/measures");
@@ -530,7 +530,7 @@ describe("開店入口讀 GetMyStoreOpening（送出前）", () => {
 		);
 		const first = render(React.createElement(SellerOnboardingClient));
 		await waitFor(() =>
-			expect(screen.getByRole("alert").textContent).toContain("第 21.3 條"),
+			expect(screen.getByRole("alert").textContent).toContain("終止合作"),
 		);
 		first.unmount();
 		blocked(

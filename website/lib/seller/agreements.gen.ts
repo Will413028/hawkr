@@ -2,11 +2,11 @@
 
 export const SELLER_AGREEMENTS = {
 	SELLER_TERMS: {
-		version: "2026-10-25",
+		version: "2026-12-24",
 		url: "/seller-terms",
 	},
 	KYC_PRIVACY_NOTICE: {
-		version: "2026-11-03",
+		version: "2026-12-24",
 		url: "/privacy#seller-kyc-notice",
 	},
 } as const;

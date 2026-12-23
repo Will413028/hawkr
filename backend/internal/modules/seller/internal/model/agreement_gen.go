@@ -5,11 +5,11 @@ package model
 // CurrentAgreements 是各種文件的現行版本與位置：版本是正本的生效日，網址是 manifest 的 url。
 var CurrentAgreements = map[AgreementKind]Agreement{
 	"SELLER_TERMS": {
-		Version: "2026-10-25",
+		Version: "2026-12-24",
 		URL:     "/seller-terms",
 	},
 	"KYC_PRIVACY_NOTICE": {
-		Version: "2026-11-03",
+		Version: "2026-12-24",
 		URL:     "/privacy#seller-kyc-notice",
 	},
 }

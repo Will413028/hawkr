@@ -254,7 +254,7 @@ func TestCreateTerminationValidates(t *testing.T) {
 		}
 	}
 	for ground, want := range map[TerminationGround]string{
-		GroundNotice:        "預告終止（第 21.2 條）只能依據契約條款，不可以帶認定",
+		GroundNotice:        "預告終止只能依據契約條款，不可以帶認定",
 		GroundLinkedAccount: "關聯帳號只能依據契約條款，不可以帶認定",
 	} {
 		sourceID := uuid.NewV7()

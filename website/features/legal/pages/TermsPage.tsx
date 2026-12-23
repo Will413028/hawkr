@@ -18,7 +18,7 @@ export default function TermsPage() {
 			solidCards
 			title="服務條款"
 			enTitle="Terms of Service"
-			lastUpdated="2026-10-25"
+			lastUpdated="2026-12-24"
 			description="本站是作品集的示範專案，不提供真實交易，本頁只用來展示服務條款的版面。"
 			sections={[
 				{

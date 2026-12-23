@@ -177,7 +177,7 @@ test("標籤文字照 proto 註解的標籤：終止合作、預定生效、契�
 	);
 	assert.equal(measureBasisLabel(MeasureBasis.CONTRACT), "契約條款");
 	assert.deepEqual(SELECTABLE_GROUNDS.map(terminationGroundLabel), [
-		"預告終止（第 21.2 條）",
+		"預告終止",
 		"重大違約未改善",
 		"停業",
 		"解散",
@@ -217,7 +217,7 @@ test("依據文字：終止帶事由，內容比對下架接受契約依據，�
 			basis: MeasureBasis.CONTRACT,
 			terminationGround: TerminationGround.NOTICE,
 		}),
-		"終止合作・契約條款：預告終止（第 21.2 條）",
+		"終止合作・契約條款：預告終止",
 	);
 	assert.equal(
 		measureBasisText({

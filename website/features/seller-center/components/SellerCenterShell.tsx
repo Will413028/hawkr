@@ -52,6 +52,7 @@ export default function SellerCenterShell({
 }) {
 	const router = useObservedRouter("seller_center_shell");
 	const { signOut } = useAuth();
+	const tSetup = useTranslations("seller.setup");
 	const {
 		avatar,
 		isPendingDeletion,
@@ -172,7 +173,7 @@ export default function SellerCenterShell({
 			<div className="grid min-h-[60vh] place-items-center px-6 text-center">
 				<div className="flex flex-col items-center gap-3">
 					<p className="text-[0.9375rem] font-medium text-foreground">
-						請先建立賣場並完成手機驗證
+						{tSetup("shellNotice")}
 					</p>
 					<p className="text-[0.8125rem] text-foreground-soft">
 						正在前往建立賣場頁…

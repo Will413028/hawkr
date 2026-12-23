@@ -339,6 +339,10 @@
 		},
 		"buyerRequests": {
 			"navLabel": "買家詢價"
+		},
+		"setup": {
+			"shellNotice": "請先建立賣場",
+			"menuNotice": "建立賣場後，即可使用賣家中心功能。"
 		}
 	},
 	"home": {
@@ -389,6 +393,9 @@
 		"messages": {
 			"peerCustomer": "客戶",
 			"peerSeller": "賣家"
+		},
+		"coupons": {
+			"subtitle": "結帳時可從持有的優惠券中選一張使用。"
 		}
 	},
 	"feed": {
@@ -578,7 +585,20 @@
 	"sellerCenter": {
 		"coupons": {
 			"campaignLimitAnswer": "每間店鋪最多同時擁有 5 種「有效中」的優惠券。已過期或已收回的會自動釋出名額；達到上限時將無法建立新券，可先收回不需要的券再建立。",
-			"subtitle": "建立活動券吸引回購。共 {count} 張"
+			"subtitle": "建立活動券吸引回購。共 {count} 張",
+			"revokeConfirm": "確定要收回這張優惠券？收回後，買家尚未使用的券會立即作廢。",
+			"formIntro": "選類型、設折抵與門檻、決定發行對象與有效期。買家領取後，在結帳時自行選用。",
+			"formWindowHint": "發行張數上限與有效期間。期間外的優惠券無法使用。",
+			"sellerVsPlatformAnswer": "賣家券建立後立即生效，買家領取後才能使用，且僅限在本店結帳時折抵。",
+			"audienceAll": "全體買家：所有買家都可領取。",
+			"audienceMembers": "賣家會員：在本店有已完成且未全額退款訂單的買家。",
+			"audienceSpecific": "指定買家：至少選擇 1 位。",
+			"audienceLimit": "每位買家每張券限領 1 次。",
+			"targetHint": {
+				"all": "所有在 Hawkr 的買家都能領取",
+				"members": "在本店有已完成且未全額退款訂單的買家才能領取",
+				"specific": "依 VIP、CRM tag 或客戶清單挑選"
+			}
 		},
 		"products": {
 			"skuShipping": {
@@ -663,13 +683,29 @@
 		},
 		"storefront": {
 			"contactOwnerOnly": "聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。"
+		},
+		"wallet": {
+			"certPassedDetail": "平台審核與收款帳戶皆已完成，可正常收款與出貨。訂單完成後即撥款。"
+		},
+		"certification": {
+			"intro": "通過商家認證後即可開通收款、配送與優惠券。資料皆採私密上傳並加密保存。"
 		}
 	},
 	"content": {
 		"overviewOrderTabs": "分開查看待出貨、已出貨與已結束訂單",
 		"overviewOrderAmounts": "核對買家實付與預計撥入的金額",
 		"showcaseOrders": "待出貨、已出貨、已結束清楚分流，出貨與取件動作在列表上就能完成。",
-		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選"
+		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選",
+		"brandStory": {
+			"protection": "結帳、付款、訂單通知與售後申請都在平台內完成，不用再翻私訊確認金額。每筆售後都有回覆期限，賣家逾期沒回覆，系統會自動處理。"
+		},
+		"sellerLanding": {
+			"disputeAnswer": "買家會在訂單上提出退貨或未收到商品，你在賣家中心回覆並決定退款。每一步都有期限，逾期未回覆會自動退款或視為同意；處理紀錄雙方都看得到。"
+		},
+		"returnPolicy": {
+			"title": "退貨與退款政策",
+			"footerLink": "退貨與退款"
+		}
 	},
 	"payment": {
 		"submit": "確認付款",
@@ -1275,7 +1311,7 @@
 		"noPaymentBody": "本訂單金額為 0 元，確認後直接成立。",
 		"paymentUnavailable": "目前無法載入付款方式，請稍後再試。",
 		"retryPreview": "重新試算",
-		"agreement": "送出代表你同意 <terms>服務條款</terms> 與<returns>退換貨政策</returns>。",
+		"agreement": "送出代表你同意 <terms>服務條款</terms> 與<returns>退貨與退款政策</returns>。",
 		"unfinished": "訂單已成立，付款未完成",
 		"payAgain": "重新付款",
 		"quoteStore": "{store} · 報價",

@@ -826,7 +826,7 @@ describe("目錄的完整性（列舉每個有效值都有文字，UNSPECIFIED �
 					terminationGround: TerminationGround.NOTICE,
 				}),
 			),
-		).toBe("措施：終止合作 · 事由：預告終止（第 21.2 條）");
+		).toBe("措施：終止合作 · 事由：預告終止");
 		expect(
 			revokeNote(ut, {
 				state: MeasureState.REVOKED,
@@ -848,9 +848,7 @@ describe("終止合作的呈現", () => {
 	it("標題是契約條款，措施與事由在 meta", () => {
 		const m = termination({});
 		expect(measureTitle(ut, m)).toBe("契約條款");
-		expect(measureMeta(ut, m)).toBe(
-			"措施：終止合作 · 事由：預告終止（第 21.2 條）",
-		);
+		expect(measureMeta(ut, m)).toBe("措施：終止合作 · 事由：預告終止");
 		expect(
 			measureMeta(
 				ut,

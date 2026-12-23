@@ -724,9 +724,9 @@ func ReasonStoreOpeningSuspended(l uitext.Locale) uitext.Message {
 func ReasonStoreOpeningTerminated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This account cannot open a store again because the partnership was terminated (Section 21.3). If you disagree, you can appeal the termination.", Locale: uitext.EN}
+		return uitext.Message{Text: "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。", Locale: uitext.ZhTW}
 }
 
 func ReasonVersionConflict(l uitext.Locale) uitext.Message {

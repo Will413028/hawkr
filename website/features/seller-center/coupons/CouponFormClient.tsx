@@ -1,6 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
@@ -67,23 +68,19 @@ const KIND_ICON: Record<SellerCouponKind, AppIconName> = {
 interface TargetOption {
 	value: SellerCouponTarget;
 	title: string;
-	desc: string;
 }
 const TARGET_OPTIONS: TargetOption[] = [
 	{
 		value: "all",
 		title: "全體買家",
-		desc: "所有在 Hawkr 的買家都能領取",
 	},
 	{
 		value: "members",
 		title: "賣家會員",
-		desc: "已綁定本店會員卡的買家才能領取",
 	},
 	{
 		value: "specific",
 		title: "指定買家 / 分群",
-		desc: "依 VIP、CRM tag 或客戶清單挑選",
 	},
 ];
 
@@ -98,6 +95,7 @@ export default function CouponFormClient({
 	couponId,
 	presetBuyer,
 }: Props) {
+	const t = useTranslations("sellerCenter.coupons");
 	const router = useObservedRouter("seller_coupon_form");
 	const defaults = useDefaultErrorText();
 	const hydrationSafeClientRender = useHydrationSafeClientRender();
@@ -273,7 +271,7 @@ export default function CouponFormClient({
 				<p className="m-0 text-sm text-hk-muted leading-relaxed max-w-[640px]">
 					{readOnly
 						? "優惠券發行後內容即固定，無法修改。如需調整，請先收回這張優惠券再重新建立。"
-						: "對齊 APP 端「建立優惠券」流程：選類型、設折抵與門檻、決定發行對象與有效期。結帳時系統會自動套用對買家最優惠的組合。"}
+						: t("formIntro")}
 				</p>
 			</header>
 
@@ -348,7 +346,7 @@ export default function CouponFormClient({
 												{opt.title}
 											</strong>
 											<small className="text-xs text-hk-muted leading-normal">
-												{opt.desc}
+												{t(`targetHint.${opt.value}`)}
 											</small>
 										</span>
 										{active && (
@@ -493,7 +491,7 @@ export default function CouponFormClient({
 												{opt.title}
 											</strong>
 											<small className="text-xs text-hk-muted leading-normal">
-												{opt.desc}
+												{t(`targetHint.${opt.value}`)}
 											</small>
 										</span>
 										{active && (
@@ -564,7 +562,7 @@ export default function CouponFormClient({
 							4 · 發行設定
 						</h2>
 						<p className="m-0 text-sm text-hk-muted leading-relaxed">
-							發行張數上限與有效期間。期間外的優惠券無法使用，APP 端會自動隱藏。
+							{t("formWindowHint")}
 						</p>
 					</header>
 

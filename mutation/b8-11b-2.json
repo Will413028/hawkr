@@ -1,0 +1,13 @@
+{
+  "mutants": [
+    {
+      "id": "return-policy-wrong-category",
+      "stack": "website",
+      "file": "website/features/legal/pages/ReturnPolicyPage.tsx",
+      "old": "category.id === \"buyer-return\"",
+      "new": "category.id === \"buyer-delivery\"",
+      "test": "features/legal/pages/return-policy-page.unit.test.ts states every return and not-received rule",
+      "why": "退換貨頁拿錯常見問題分類，頁上的退貨與未收到規則消失"
+    }
+  ]
+}

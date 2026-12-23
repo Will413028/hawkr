@@ -142,7 +142,7 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 		t.Errorf("已撤銷的 NOT_ACTIVE：%q", got)
 	}
 	for b, want := range map[OpeningBlocker]string{
-		OpeningTerminated:      "此帳號因終止合作（第 21.3 條）不能重新開店。如有異議，可對該終止提出申覆。",
+		OpeningTerminated:      "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。",
 		OpeningSuspended:       "帳號停權中，解除停權前不能開店。",
 		OpeningAccountDeleting: "帳號正在刪除，不能申請開店",
 		OpeningStoreExists:     "你已經是賣家，不需要重複申請",

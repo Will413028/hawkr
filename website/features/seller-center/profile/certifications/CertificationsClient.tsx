@@ -16,6 +16,7 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { sellerKYCStatus } from "@hawkr/ui-text/keys";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
@@ -191,6 +192,7 @@ const VERSION_CONFLICT_NOTICE = versionConflictNotice("申請資料");
 const STORE_VERSION_CONFLICT_NOTICE = versionConflictNotice("店家資料");
 
 export default function CertificationsClient() {
+	const tCertification = useTranslations("sellerCenter.certification");
 	const defaults = useDefaultErrorText();
 	const ut = useUiText();
 	const searchParams = useSearchParams();
@@ -1068,9 +1070,7 @@ export default function CertificationsClient() {
 					</div>
 					<small className="seller-cert__panel-eyebrow">Hawkr · 商家認證</small>
 					<h1 className="seller-cert__panel-title">選擇商家類型開始認證</h1>
-					<p className="seller-cert__panel-lede">
-						通過商家認證後即可開通收款、提領、配送與優惠券。資料皆採私密上傳並加密保存。
-					</p>
+					<p className="seller-cert__panel-lede">{tCertification("intro")}</p>
 				</aside>
 				<section className="seller-cert__main">
 					{error && (

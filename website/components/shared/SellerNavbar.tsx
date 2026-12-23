@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import BrandLogo from "@/components/shared/BrandLogo";
@@ -228,6 +229,7 @@ const PlusIcon = () => (
 );
 
 function SellerAccountMenu({ setupIncomplete }: { setupIncomplete: boolean }) {
+	const tSetup = useTranslations("seller.setup");
 	const { signOut } = useAuth();
 	const { avatar, ownerName, sellerId, storeName } = useSellerIdentity();
 	const [open, setOpen] = React.useState(false);
@@ -301,7 +303,7 @@ function SellerAccountMenu({ setupIncomplete }: { setupIncomplete: boolean }) {
 					{setupIncomplete && (
 						<div className="px-4 pt-3 pb-1">
 							<p className="mb-2.5 text-[0.8125rem] leading-relaxed text-hk-muted">
-								建立賣場並驗證手機後，即可使用賣家中心功能。
+								{tSetup("menuNotice")}
 							</p>
 							<Link
 								href="/seller/onboarding"

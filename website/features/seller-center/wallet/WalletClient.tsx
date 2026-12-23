@@ -267,6 +267,7 @@ function StatusClockIcon() {
 }
 
 function AccountCertSection() {
+	const t = useTranslations("sellerCenter.wallet");
 	const [certOpen, setCertOpen] = React.useState(false);
 
 	return (
@@ -300,10 +301,7 @@ function AccountCertSection() {
 				<div className="seller-wallet__acct-expand">
 					<div className="seller-wallet__cert-passed-meta" role="status">
 						<strong>商家認證已通過</strong>
-						<span>
-							平台審核與收款帳戶皆已完成，可正常收款與出貨。撥款週期為訂單完成 +
-							7 天。
-						</span>
+						<span>{t("certPassedDetail")}</span>
 					</div>
 				</div>
 			)}
