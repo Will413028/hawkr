@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { floatingContainerFor } from "@/lib/browser/floating-container";
 import {
 	floatingLabelClasses,
 	inputWrapperClasses,
@@ -473,7 +474,7 @@ export function Dropdown({
 							labelledBy={fieldId}
 							nameId={nameId}
 						/>,
-						document.body,
+						floatingContainerFor(wrapRef.current ?? triggerRef.current),
 					)
 				: null}
 			{invalid && errorMessage ? (

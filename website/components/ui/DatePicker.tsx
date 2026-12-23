@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { wrapTabFocus } from "@/lib/a11y/focusable";
 import { setInertOutside } from "@/lib/a11y/inert";
 import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
+import { floatingContainerFor } from "@/lib/browser/floating-container";
 import { cn } from "@/lib/utils/cn";
 import { CalendarMonth, type WeekStartsOn } from "./CalendarMonth";
 import { Input } from "./Input";
@@ -593,7 +594,7 @@ export function DatePicker({
 			{name && <input type="hidden" name={name} value={value} />}
 
 			{popoverNode && typeof document !== "undefined"
-				? createPortal(popoverNode, document.body)
+				? createPortal(popoverNode, floatingContainerFor(rootRef.current))
 				: popoverNode}
 		</div>
 	);

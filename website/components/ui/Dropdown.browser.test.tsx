@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/tests/browser/axe";
 import { renderWithIntl } from "@/tests/browser/render";
+import { Dialog } from "./Dialog";
 import { Dropdown } from "./Dropdown";
 
 type Props = React.ComponentProps<typeof Dropdown>;
@@ -93,6 +94,19 @@ describe("Dropdown", () => {
 				.toBeInTheDocument();
 		},
 	);
+
+	it("stays clickable when it opens inside a dialog", async () => {
+		const onChange = vi.fn();
+		renderWithIntl(
+			<Dialog open onClose={vi.fn()} title="填寫產地">
+				<Controlled onChange={onChange} />
+				<p>選單會蓋在這段文字上面。</p>
+			</Dialog>,
+		);
+		await userEvent.click(trigger());
+		await userEvent.click(page.getByRole("option", { name: /臺東縣/ }));
+		expect(onChange).toHaveBeenCalledWith("taitung");
+	});
 
 	it("filters by search text and selects the matching option", async () => {
 		const onChange = vi.fn();
