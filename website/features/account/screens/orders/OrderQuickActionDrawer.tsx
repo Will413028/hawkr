@@ -3,9 +3,12 @@
 import {
 	type BuyerOrder,
 	OrderLineReviewState,
+	OrderSource,
 	OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
+	orderingBuyerOrderCancelAction,
+	orderingBuyerOrderCancelQuoteNotice,
 	orderingBuyerOrderConfirmReceiptAction,
 	orderingBuyerOrderPayAction,
 } from "@hawkr/ui-text/keys";
@@ -14,6 +17,7 @@ import * as React from "react";
 import { Drawer } from "@/components/shared/Drawer";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";
+import CancelOrderDialog from "@/features/account/screens/orders/CancelOrderDialog";
 import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
 import OrderLineList from "@/features/orders/components/OrderLineList";
@@ -21,7 +25,10 @@ import {
 	formatOrderMoney,
 	formatOrderTime,
 	orderStatusText,
+	refundBadgeStatus,
+	refundStateText,
 } from "@/features/orders/components/orderPresentation";
+import SellerChatButton from "@/features/seller/components/SellerChatButton";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useBuyerOrder } from "@/lib/hooks/useBuyerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
@@ -40,10 +47,12 @@ export default function OrderQuickActionDrawer({
 	const defaultErrors = useDefaultErrorText();
 	const { order, error, retry } = useBuyerOrder(orderNo ?? undefined);
 	const [confirming, setConfirming] = React.useState(false);
+	const [cancelling, setCancelling] = React.useState(false);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: orderNo is the intended trigger.
 	React.useEffect(() => {
 		setConfirming(false);
+		setCancelling(false);
 	}, [orderNo]);
 
 	return (
@@ -60,6 +69,7 @@ export default function OrderQuickActionDrawer({
 							<NextStepAction
 								order={order}
 								onConfirm={() => setConfirming(true)}
+								onCancel={() => setCancelling(true)}
 							/>
 							<Button
 								href={`/account/orders/${order.orderNo}`}
@@ -100,6 +110,14 @@ export default function OrderQuickActionDrawer({
 				open={confirming}
 				onClose={() => setConfirming(false)}
 			/>
+			{order ? (
+				<CancelOrderDialog
+					key={order.orderNo}
+					order={order}
+					open={cancelling}
+					onClose={() => setCancelling(false)}
+				/>
+			) : null}
 		</>
 	);
 }
@@ -137,10 +155,19 @@ function DrawerOrder({
 						) : null}
 					</strong>
 				)}
-				<span
-					className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(order.status)}`}
-				>
-					{orderStatusText(ut, order.status)}
+				<span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+					<span
+						className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(order.status)}`}
+					>
+						{orderStatusText(ut, order.status)}
+					</span>
+					{order.refund ? (
+						<span
+							className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refund))}`}
+						>
+							{refundStateText(ut, order.refund)}
+						</span>
+					) : null}
 				</span>
 			</div>
 
@@ -171,18 +198,43 @@ function DrawerOrder({
 function NextStepAction({
 	order,
 	onConfirm,
+	onCancel,
 }: {
 	order: BuyerOrder;
 	onConfirm: () => void;
+	onCancel: () => void;
 }) {
 	const t = useTranslations("buyerOrders.actions");
 	const ut = useUiText();
 
 	if (order.status === OrderStatus.PENDING_PAYMENT) {
 		return (
-			<Button href={`/orders/${encodeURIComponent(order.orderNo)}`}>
-				{ut(orderingBuyerOrderPayAction())}
-			</Button>
+			<>
+				<Button href={`/orders/${encodeURIComponent(order.orderNo)}`}>
+					{ut(orderingBuyerOrderPayAction())}
+				</Button>
+				<Button variant="bordered" color="default" onClick={onCancel}>
+					{ut(orderingBuyerOrderCancelAction())}
+				</Button>
+			</>
+		);
+	}
+
+	if (order.status === OrderStatus.PAID) {
+		if (order.source !== OrderSource.QUOTE) {
+			return (
+				<Button variant="bordered" color="default" onClick={onCancel}>
+					{ut(orderingBuyerOrderCancelAction())}
+				</Button>
+			);
+		}
+		return (
+			<div className="flex flex-col gap-2">
+				<p className="m-0 text-sm text-hk-body">
+					{ut(orderingBuyerOrderCancelQuoteNotice())}
+				</p>
+				{order.store ? <SellerChatButton sellerId={order.store.id} /> : null}
+			</div>
 		);
 	}
 

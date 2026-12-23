@@ -1,0 +1,166 @@
+{
+  "mutants": [
+    {
+      "id": "quote-restriction-removed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "if model.SourceKind(o.SourceKind) == model.SourceQuote {",
+      "new": "if model.SourceKind(o.SourceKind) == model.SourceQuote && o.OrderNo == \"\" {",
+      "test": "internal/modules/ordering ^TestStep10PaidQuoteOrderIsCancelledBySellerOnly$",
+      "why": "拿掉詢價限制：買家可取消已付款詢價單，斷言 buyer cancel of paid quote order 變紅"
+    },
+    {
+      "id": "shipped-guard-removed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "SET status = 'CANCELLED', cancelled_at = $1\nWHERE id = $2 AND status = 'PAID'",
+      "new": "SET status = 'CANCELLED', cancelled_at = $1\nWHERE id = $2 AND status IN ('PAID', 'SHIPPED')",
+      "test": "internal/modules/ordering ^TestStep10OrderShippedAfterTheReadIsNotCancelled$",
+      "why": "拿掉更新時的狀態檢查：讀取後才出貨的訂單被取消，斷言 cancel after shipment 變紅"
+    },
+    {
+      "id": "refund-request-key-not-the-cancellation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "RequestKey: cancelRefundKey(cancellationID),",
+      "new": "RequestKey: cancelRefundKey(o.ID),",
+      "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
+      "why": "退款冪等鍵不再取自取消列，斷言 refund args 變紅"
+    },
+    {
+      "id": "replay-ignores-who-cancelled",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "if model.CancellationRole(c.Role) != role {",
+      "new": "if model.CancellationRole(c.Role) != role && o.OrderNo == \"\" {",
+      "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
+      "why": "別的角色取消的訂單被當成重送，斷言 seller cancel after buyer cancel 變紅"
+    },
+    {
+      "id": "stock-not-restored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "if len(stock) > 0 {",
+      "new": "if len(stock) < 0 {",
+      "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
+      "why": "拿掉還庫存，斷言 stock want 20 restored 變紅"
+    },
+    {
+      "id": "voucher-not-released",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "if o.VoucherID != nil {",
+      "new": "if o.VoucherID != nil && o.OrderNo == \"\" {",
+      "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
+      "why": "拿掉還券，斷言 voucher want AVAILABLE 變紅"
+    },
+    {
+      "id": "completion-ignores-open-return",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "  AND NOT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))\n",
+      "new": "",
+      "test": "internal/modules/ordering ^TestStep5aCompletionDueListExcludesNotDueAndOpenAfterSale$",
+      "why": "拿掉完成期限清單的 EXISTS 檢查，未結案退貨的訂單進清單"
+    },
+    {
+      "id": "missing-refund-shown-as-refunded",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "state := model.RefundStateInProgress",
+      "new": "state := model.RefundStateRefunded",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestRefundStatesFollowThePaymentStatusAndStayInProgressWhenPaymentHasNoRecord$",
+      "why": "payment 查不到退款時當成已退款"
+    },
+    {
+      "id": "seller-reason-optional",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "if remark == \"\" {",
+      "new": "if remark == \"\" && orderNo == \"\" {",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestCancelSellerOrderRequiresAReasonWithinTheLimit$",
+      "why": "賣家原因不再必填"
+    },
+    {
+      "id": "pending-cancel-notifies-seller",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/intake/subscribers_orders.go",
+      "old": "if e.Role != ordering.RoleBuyer || !e.Paid {",
+      "new": "if e.Role != ordering.RoleBuyer {",
+      "test": "internal/modules/notification ^TestBuyerCancellationNotifiesTheSellerOnlyForAPaidOrder$",
+      "why": "買家取消待付款單也通知賣家"
+    },
+    {
+      "id": "website-quote-order-gets-cancel-button",
+      "stack": "website",
+      "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+      "old": "if (order.source === OrderSource.QUOTE) {",
+      "new": "if (order.source === OrderSource.UNSPECIFIED) {",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts sends a paid quote order to the seller instead of a button",
+      "why": "詢價訂單出現取消按鈕"
+    },
+    {
+      "id": "website-blank-reason-sent",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/CancelSellerOrderDialog.tsx",
+      "old": "if (length === 0) {",
+      "new": "if (length < 0) {",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts requires a reason within the limit",
+      "why": "空白原因直接送出"
+    },
+    {
+      "id": "website-unknown-result-not-recognised",
+      "stack": "website",
+      "file": "website/lib/connect/result-unknown.ts",
+      "old": "\tCode.Unavailable,\n",
+      "new": "",
+      "test": "features/account/screens/orders/buyerOrders.unit.test.ts keeps the dialog and offers a refresh when the result is unknown",
+      "why": "連線失敗不再視為結果不明"
+    },
+    {
+      "id": "zero-amount-notice-promises-refund",
+      "stack": "go",
+      "file": "backend/internal/modules/notification/internal/registry/orders.go",
+      "old": "if p.RefundAmount > 0 {",
+      "new": "if p.RefundAmount >= 0 {",
+      "test": "internal/modules/notification/internal/registry ^TestOrderTypesGoldenRendering$",
+      "why": "0 元也寫會退款：買家通知的 seller cancel without a refund 變紅"
+    },
+    {
+      "id": "website-zero-amount-dialog-promises-refund",
+      "stack": "website",
+      "file": "website/features/seller-center/orders/CancelSellerOrderDialog.tsx",
+      "old": "{minorNumber(order.amounts?.payableAmount) > 0 ? (",
+      "new": "{minorNumber(order.amounts?.payableAmount) >= 0 ? (",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts does not promise a refund for a zero amount order",
+      "why": "0 元訂單的賣家取消視窗也寫會退款"
+    },
+    {
+      "id": "changing-group-surfaces-as-internal-error",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "if errors.Is(err, errGroupStateChanged) {\n\t\treturn nil",
+      "new": "if errors.Is(err, errGroupStateChanged) && checkoutID == nil {\n\t\treturn nil",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread$",
+      "why": "群組重試用完時回內部錯誤"
+    },
+    {
+      "id": "seller-cancel-asks-fulfil-capability",
+      "stack": "go",
+      "file": "backend/internal/httpapi/ordering/app.go",
+      "old": "st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderContract)",
+      "new": "st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderFulfill)",
+      "test": "internal/httpapi/ordering ^TestCancelSellerOrderResolvesTheActingStoreWithContractCapability$",
+      "why": "賣家取消改要履約能力"
+    },
+    {
+      "id": "website-cancel-button-follows-fulfil-capability",
+      "stack": "website",
+      "file": "website/lib/hooks/useSellerOrders.ts",
+      "old": "hasCapability(self, SellerCapability.ORDER_CONTRACT),",
+      "new": "hasCapability(self, SellerCapability.ORDER_FULFILL),",
+      "test": "features/seller-center/orders/sellerOrders.unit.test.ts capability the cancel button is shown",
+      "why": "取消按鈕改看履約能力"
+    }
+  ]
+}

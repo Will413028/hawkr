@@ -2,14 +2,19 @@ import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
 import {
 	Carrier,
+	type OrderRefund,
+	OrderRefundState,
 	type OrderShipment,
-	type OrderStatus,
+	OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { MoneyValue } from "@hawkr/api/proto/money";
 import { formatAddress } from "@hawkr/twaddr/lookup";
 import {
 	commonUnknown,
 	orderingCarrier,
+	orderingOrderRefundNotCompletedNotice,
+	orderingOrderRefundRefundedAmount,
+	orderingOrderRefundState,
 	orderingOrderStatus,
 } from "@hawkr/ui-text/keys";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
@@ -40,4 +45,37 @@ export function carrierText(ut: UiText, shipment: OrderShipment): string {
 export function addressText(address: PostalAddress | undefined): string {
 	if (!address) return "";
 	return formatAddress(address.locality, address.addressLines.join(" "));
+}
+
+export function refundStateText(ut: UiText, refund: OrderRefund): string {
+	return (
+		optionalText(ut, orderingOrderRefundState(refund.state)) ??
+		ut(commonUnknown())
+	);
+}
+
+export function refundDetailText(ut: UiText, refund: OrderRefund): string {
+	switch (refund.state) {
+		case OrderRefundState.REFUNDED:
+			return ut(
+				orderingOrderRefundRefundedAmount({
+					amount: formatOrderMoney(refund.amount),
+				}),
+			);
+		case OrderRefundState.NOT_COMPLETED:
+			return ut(orderingOrderRefundNotCompletedNotice());
+		default:
+			return refundStateText(ut, refund);
+	}
+}
+
+export function refundBadgeStatus(refund: OrderRefund): OrderStatus {
+	switch (refund.state) {
+		case OrderRefundState.REFUNDED:
+			return OrderStatus.COMPLETED;
+		case OrderRefundState.NOT_COMPLETED:
+			return OrderStatus.CANCELLED;
+		default:
+			return OrderStatus.PENDING_PAYMENT;
+	}
 }

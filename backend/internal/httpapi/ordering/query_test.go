@@ -44,6 +44,11 @@ type fakeReads struct {
 	revealed   []adminaudit.Actor
 	revealErr  error
 	grounds    []modordering.RevealGrounds
+	refunds    map[uuid.UUID]modordering.OrderRefund
+}
+
+func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[uuid.UUID]modordering.OrderRefund, error) {
+	return f.refunds, nil
 }
 
 func (f *fakeReads) AdminRevealRecipient(_ context.Context, actor adminaudit.Actor, _ string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error) {
@@ -290,6 +295,38 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 	f.m.viewErr = modordering.ErrOrderNotFound
 	if _, err := f.app.GetOrder(ctx, connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O2"})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("not mine = %v", err)
+	}
+}
+
+func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
+	f := newQueryFixture(t)
+	ctx := accountCtx(5)
+	id := f.m.page.Orders[0].ID
+	f.m.detail.Order.ID = id
+	f.m.refunds = map[uuid.UUID]modordering.OrderRefund{id: {State: modordering.RefundStateNotCompleted, Amount: 120}}
+	list, err := f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail, err := f.app.GetOrder(ctx, connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sellerList, err := f.app.ListSellerOrders(ctx, connect.NewRequest(&pb.ListSellerOrdersRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sellerDetail, err := f.app.GetSellerOrder(ctx, connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, refund := range map[string]*pb.OrderRefund{
+		"buyer list": list.Msg.GetOrders()[0].GetRefund(), "buyer detail": detail.Msg.GetOrder().GetRefund(),
+		"seller list": sellerList.Msg.GetOrders()[0].GetRefund(), "seller detail": sellerDetail.Msg.GetOrder().GetRefund(),
+	} {
+		if refund.GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_NOT_COMPLETED || refund.GetAmount().GetUnits() != 120 {
+			t.Errorf("%s refund = %v", name, refund)
+		}
 	}
 }
 

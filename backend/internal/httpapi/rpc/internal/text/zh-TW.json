@@ -32,6 +32,10 @@
       "message": "這個對話還有一則回覆進行中，請等它結束再送出。",
       "description": "對話已有進行中的回覆，又送出新的訊息。"
     },
+    "CANCEL_REASON_REQUIRED": {
+      "message": "請填寫取消原因",
+      "description": "賣家取消訂單沒有填原因。"
+    },
     "CART_LINE_LIMIT_REACHED": {
       "message": "購物車最多放 {max} 種規格，請先移除一些再加入",
       "params": {
@@ -189,6 +193,10 @@
     "PROSPECT_TAX_ID_HELD": {
       "message": "這個統一編號已被另一個業者使用。",
       "description": "業者的統一編號已被另一個進行中或已入駐的業者使用；持有者的業者編號在 metadata 的 prospectIds，下一步建議由 client 依情境顯示。"
+    },
+    "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY": {
+      "message": "這是依你的需求報價的訂單，付款後請聯絡賣家取消。",
+      "description": "買家取消已付款的詢價訂單。"
     },
     "REAUTHENTICATION_REQUIRED": {
       "message": "這個操作需要你重新登入確認身分，請重新登入後再試。",

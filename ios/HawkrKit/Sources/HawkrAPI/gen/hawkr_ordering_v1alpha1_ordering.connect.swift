@@ -24,6 +24,12 @@ public protocol Hawkr_Ordering_V1alpha1_OrderingAppServiceClientInterface: Senda
     func `confirmReceipt`(request: Hawkr_Ordering_V1alpha1_ConfirmReceiptRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ConfirmReceiptResponse>
 
     @available(iOS 13, *)
+    func `cancelOrder`(request: Hawkr_Ordering_V1alpha1_CancelOrderRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_CancelOrderResponse>
+
+    @available(iOS 13, *)
+    func `cancelSellerOrder`(request: Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_CancelSellerOrderResponse>
+
+    @available(iOS 13, *)
     func `listOrders`(request: Hawkr_Ordering_V1alpha1_ListOrdersRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ListOrdersResponse>
 
     @available(iOS 13, *)
@@ -74,6 +80,16 @@ public final class Hawkr_Ordering_V1alpha1_OrderingAppServiceClient: Hawkr_Order
     }
 
     @available(iOS 13, *)
+    public func `cancelOrder`(request: Hawkr_Ordering_V1alpha1_CancelOrderRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_CancelOrderResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/CancelOrder", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `cancelSellerOrder`(request: Hawkr_Ordering_V1alpha1_CancelSellerOrderRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_CancelSellerOrderResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listOrders`(request: Hawkr_Ordering_V1alpha1_ListOrdersRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ListOrdersResponse> {
         return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ListOrders", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
@@ -114,6 +130,8 @@ public final class Hawkr_Ordering_V1alpha1_OrderingAppServiceClient: Hawkr_Order
             public static let confirmCheckout = Connect.MethodSpec(name: "ConfirmCheckout", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let shipOrder = Connect.MethodSpec(name: "ShipOrder", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let confirmReceipt = Connect.MethodSpec(name: "ConfirmReceipt", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let cancelOrder = Connect.MethodSpec(name: "CancelOrder", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let cancelSellerOrder = Connect.MethodSpec(name: "CancelSellerOrder", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let listOrders = Connect.MethodSpec(name: "ListOrders", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let getOrder = Connect.MethodSpec(name: "GetOrder", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let getOrderStatusCounts = Connect.MethodSpec(name: "GetOrderStatusCounts", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)

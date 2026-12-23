@@ -141,8 +141,23 @@
     "kyc_rejected.title": {
       "message": "Your store verification was returned"
     },
+    "order_cancelled_by_buyer_seller.body": {
+      "message": "The buyer cancelled order {orderNo}. Any payment received will be refunded to the buyer."
+    },
+    "order_cancelled_by_buyer_seller.title": {
+      "message": "The buyer cancelled an order"
+    },
+    "order_cancelled_by_seller_buyer.body": {
+      "message": "The seller cancelled order {orderNo}. You will get a full refund. Reason: {reason}"
+    },
+    "order_cancelled_by_seller_buyer.title": {
+      "message": "The seller cancelled your order"
+    },
+    "order_cancelled_by_seller_buyer_no_refund.body": {
+      "message": "The seller cancelled order {orderNo}. Reason: {reason}"
+    },
     "order_handling_due_soon_seller.body": {
-      "message": "Order {orderNo} must ship before {deadline}. After that the system cancels it and refunds the buyer."
+      "message": "Order {orderNo} must ship before {deadline}. After that the system cancels it and refunds any payment received to the buyer."
     },
     "order_handling_due_soon_seller.title": {
       "message": "Order is about to miss its shipping deadline"
@@ -154,7 +169,7 @@
       "message": "Order cancelled: seller did not ship in time"
     },
     "order_handling_overdue_seller.body": {
-      "message": "Order {orderNo} was cancelled by the system because it was not shipped before the deadline. The buyer will be refunded."
+      "message": "Order {orderNo} was cancelled by the system because it was not shipped before the deadline. Any payment received will be refunded to the buyer."
     },
     "order_handling_overdue_seller.title": {
       "message": "Order cancelled for late shipping"

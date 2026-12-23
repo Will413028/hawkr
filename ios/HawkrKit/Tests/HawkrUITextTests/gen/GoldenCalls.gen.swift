@@ -209,12 +209,17 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": 3,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": 4,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": 1,
+  "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": 5,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": 2,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_UNSPECIFIED": 0,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": 1,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER": 2,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": 3,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": 1,
+  "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": 3,
+  "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": 2,
+  "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_UNSPECIFIED": 0,
   "hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_CATALOG": 1,
   "hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_QUOTE": 2,
   "hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_UNSPECIFIED": 0,
@@ -583,6 +588,18 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Notification_V1alpha1_NotificationCategory(rawValue: try number("hawkr.notification.v1alpha1.NotificationCategory", golden.value ?? ""))!.uiText(locale)
   case "notification.NotificationChannel":
     return Hawkr_Notification_V1alpha1_NotificationChannel(rawValue: try number("hawkr.notification.v1alpha1.NotificationChannel", golden.value ?? ""))!.uiText(locale)
+  case "ordering.BuyerOrder.cancel_action":
+    return orderingBuyerOrderCancelAction(locale)
+  case "ordering.BuyerOrder.cancel_after_shipment":
+    return orderingBuyerOrderCancelAfterShipment(locale)
+  case "ordering.BuyerOrder.cancel_already_cancelled":
+    return orderingBuyerOrderCancelAlreadyCancelled(locale)
+  case "ordering.BuyerOrder.cancel_paid_body":
+    return orderingBuyerOrderCancelPaidBody(locale, amount: try golden.string("amount"))
+  case "ordering.BuyerOrder.cancel_pending_note":
+    return orderingBuyerOrderCancelPendingNote(locale)
+  case "ordering.BuyerOrder.cancel_quote_notice":
+    return orderingBuyerOrderCancelQuoteNotice(locale)
   case "ordering.BuyerOrder.confirm_receipt_action":
     return orderingBuyerOrderConfirmReceiptAction(locale)
   case "ordering.BuyerOrder.paid_banner":
@@ -601,10 +618,20 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderCancellationReason(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationReason", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderCancellationRole":
     return Hawkr_Ordering_V1alpha1_OrderCancellationRole(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationRole", golden.value ?? ""))!.uiText(locale)
+  case "ordering.OrderRefund.not_completed_notice":
+    return orderingOrderRefundNotCompletedNotice(locale)
+  case "ordering.OrderRefund.refunded_amount":
+    return orderingOrderRefundRefundedAmount(locale, amount: try golden.string("amount"))
+  case "ordering.OrderRefundState":
+    return Hawkr_Ordering_V1alpha1_OrderRefundState(rawValue: try number("hawkr.ordering.v1alpha1.OrderRefundState", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderSource":
     return Hawkr_Ordering_V1alpha1_OrderSource(rawValue: try number("hawkr.ordering.v1alpha1.OrderSource", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderStatus":
     return Hawkr_Ordering_V1alpha1_OrderStatus(rawValue: try number("hawkr.ordering.v1alpha1.OrderStatus", golden.value ?? ""))!.uiText(locale)
+  case "ordering.SellerOrder.cancel_action":
+    return orderingSellerOrderCancelAction(locale)
+  case "ordering.SellerOrder.cancel_refund_note":
+    return orderingSellerOrderCancelRefundNote(locale)
   case "ordering.SellerOrder.carrier_name_label":
     return orderingSellerOrderCarrierNameLabel(locale)
   case "ordering.SellerOrder.open_ship_form_action":

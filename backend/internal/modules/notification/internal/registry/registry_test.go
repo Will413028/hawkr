@@ -53,7 +53,7 @@ func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
 	want = append(want, "voucher_expiring")
 	want = append(want,
 		"order_paid_buyer", "order_payment_timeout_buyer", "order_store_suspended_buyer", "order_handling_overdue_buyer", "order_shipped_buyer",
-		"order_new_seller", "order_handling_due_soon_seller", "order_handling_overdue_seller", "transfer_succeeded_seller",
+		"order_new_seller", "order_cancelled_by_buyer_seller", "order_cancelled_by_seller_buyer", "order_handling_due_soon_seller", "order_handling_overdue_seller", "transfer_succeeded_seller",
 	)
 	if !slices.Equal(names, want) {
 		t.Fatalf("型別清單 %v", names)

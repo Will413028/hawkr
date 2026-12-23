@@ -103,6 +103,8 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnOrderCancelledStoreSuspended, "order_store_suspended_buyer"),
 		notify(in.OnOrderCancelledHandlingOverdueBuyer, "order_handling_overdue_buyer"),
 		notify(in.OnOrderCancelledHandlingOverdueSeller, "order_handling_overdue_seller"),
+		notify(in.OnOrderCancelledByBuyer, "order_cancelled_by_buyer_seller"),
+		notify(in.OnOrderCancelledBySeller, "order_cancelled_by_seller_buyer"),
 		notify(in.OnOrderShipped, "order_shipped_buyer"),
 		notify(in.OnOrderHandlingDueSoon, "order_handling_due_soon_seller"),
 		notify(in.OnTransferSucceeded, "transfer_succeeded_seller"),

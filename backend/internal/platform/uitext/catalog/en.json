@@ -318,6 +318,24 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
+    "ordering.BuyerOrder.cancel_action": {
+      "message": "Cancel order"
+    },
+    "ordering.BuyerOrder.cancel_after_shipment": {
+      "message": "The seller has shipped this order, so it can't be cancelled."
+    },
+    "ordering.BuyerOrder.cancel_already_cancelled": {
+      "message": "This order is already cancelled."
+    },
+    "ordering.BuyerOrder.cancel_paid_body": {
+      "message": "{amount} will be refunded to your original payment method. This can't be undone."
+    },
+    "ordering.BuyerOrder.cancel_pending_note": {
+      "message": "Unpaid orders from the same checkout will also be cancelled."
+    },
+    "ordering.BuyerOrder.cancel_quote_notice": {
+      "message": "This is a made-to-quote order. Ask the seller to cancel it."
+    },
     "ordering.BuyerOrder.confirm_receipt_action": {
       "message": "Confirm receipt"
     },
@@ -375,6 +393,9 @@
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": {
       "message": "Payment not completed in time"
     },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": {
+      "message": "Cancelled by the seller"
+    },
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": {
       "message": "Seller suspended"
     },
@@ -386,6 +407,21 @@
     },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": {
       "message": "System"
+    },
+    "ordering.OrderRefund.not_completed_notice": {
+      "message": "Refund not completed. Please contact support."
+    },
+    "ordering.OrderRefund.refunded_amount": {
+      "message": "Refunded {amount}"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": {
+      "message": "Refund in progress"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": {
+      "message": "Refund not completed"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": {
+      "message": "Refunded"
     },
     "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
       "message": "Product"
@@ -407,6 +443,12 @@
     },
     "ordering.OrderStatus.ORDER_STATUS_SHIPPED": {
       "message": "Shipped"
+    },
+    "ordering.SellerOrder.cancel_action": {
+      "message": "Cancel order"
+    },
+    "ordering.SellerOrder.cancel_refund_note": {
+      "message": "The buyer gets a full refund."
     },
     "ordering.SellerOrder.carrier_name_label": {
       "message": "Carrier name"

@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({
 	fulfill: true,
+	contract: true,
 	suspended: false,
 }));
 vi.mock("@/components/shared/Link", () => ({
@@ -54,6 +55,10 @@ vi.mock("@/lib/hooks/useSellerSelf", () => ({
 					capability: SellerCapability.ORDER_FULFILL,
 					active: env.fulfill,
 				},
+				{
+					capability: SellerCapability.ORDER_CONTRACT,
+					active: env.contract,
+				},
 			],
 		},
 	}),
@@ -72,6 +77,7 @@ import SellerOrdersPage from "./SellerOrdersPage";
 afterEach(() => {
 	cleanup();
 	env.fulfill = true;
+	env.contract = true;
 	env.suspended = false;
 });
 
@@ -382,7 +388,7 @@ describe("seller order detail", () => {
 		expect(screen.getByText(/臺中市|台中市|高雄市|臺北市/)).toBeTruthy();
 		expect(screen.getByText(/請在 .+ 前出貨|前出貨/)).toBeTruthy();
 		expect(screen.getByRole("button", { name: "填寫出貨資訊" })).toBeTruthy();
-		expect(screen.queryByText("取消訂單")).toBeNull();
+		expect(screen.getByRole("button", { name: "取消訂單" })).toBeTruthy();
 		expect(screen.queryByText(/售後/)).toBeNull();
 	});
 
@@ -639,5 +645,151 @@ describe("ship dialog", () => {
 			.filter((c) => c.method === "ShipOrder")
 			.map((c) => (c.body as { requestId: string }).requestId);
 		expect(ids[2]).not.toBe(ids[1]);
+	});
+});
+
+describe("seller cancellation", () => {
+	const openCancel = async () => {
+		fireEvent.click(await screen.findByRole("button", { name: "取消訂單" }));
+		return within(await screen.findByRole("dialog"));
+	};
+	const reason = (dialog: ReturnType<typeof within>) =>
+		dialog.getByLabelText("取消原因（買家看得到）");
+	const send = (dialog: ReturnType<typeof within>) =>
+		fireEvent.click(dialog.getByRole("button", { name: "取消訂單" }));
+
+	it("requires a reason within the limit", async () => {
+		const calls = serve({
+			GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		const dialog = await openCancel();
+		expect(dialog.getByText("會全額退款給買家。")).toBeTruthy();
+		fireEvent.change(reason(dialog), { target: { value: "  \u3000 " } });
+		send(dialog);
+		expect(await dialog.findByText("請填寫取消原因")).toBeTruthy();
+		fireEvent.change(reason(dialog), { target: { value: "缺".repeat(501) } });
+		send(dialog);
+		expect(await dialog.findByText("取消原因最多 500 字。")).toBeTruthy();
+		expect(calls.filter((c) => c.method === "CancelSellerOrder")).toEqual([]);
+	});
+
+	it("sends the reason and shows the cancelled order with its refund", async () => {
+		let cancelled = false;
+		const calls = serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: cancelled
+						? order("ORDER_STATUS_CANCELLED", {
+								cancellation: {
+									reason: "ORDER_CANCELLATION_REASON_SELLER_CANCELLED",
+									remark: "缺貨",
+									cancelledAt: AT,
+								},
+								refund: {
+									state: "ORDER_REFUND_STATE_REFUNDED",
+									amount: money(660),
+								},
+							})
+						: order("ORDER_STATUS_PAID"),
+				}),
+			GetMyOrderEarnings: earnings,
+			CancelSellerOrder: () => {
+				cancelled = true;
+				return connectOk({ orderNo: "O7K1" });
+			},
+		});
+		mountDetail();
+		const dialog = await openCancel();
+		fireEvent.change(reason(dialog), { target: { value: "缺貨" } });
+		send(dialog);
+		expect(await screen.findByText("已退款 NT$ 660")).toBeTruthy();
+		expect(screen.getByText("缺貨")).toBeTruthy();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(
+			calls.filter((c) => c.method === "CancelSellerOrder").map((c) => c.body),
+		).toEqual([{ orderNo: "O7K1", remark: "缺貨" }]);
+	});
+
+	it("keeps the typed reason and offers a refresh when the result is unknown", async () => {
+		serve({
+			GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
+			GetMyOrderEarnings: earnings,
+			CancelSellerOrder: () => connectError(Code.Unavailable),
+		});
+		mountDetail();
+		const dialog = await openCancel();
+		fireEvent.change(reason(dialog), { target: { value: "缺貨" } });
+		send(dialog);
+		expect(
+			await dialog.findByRole(
+				"button",
+				{ name: "重新整理" },
+				{ timeout: 5000 },
+			),
+		).toBeTruthy();
+		expect((reason(dialog) as HTMLTextAreaElement).value).toBe("缺貨");
+	});
+
+	it.each([
+		{ name: "contract", fulfill: true, contract: false, shown: false },
+		{ name: "fulfil", fulfill: false, contract: true, shown: true },
+	])("without the $name capability the cancel button is shown: $shown", async (c) => {
+		env.fulfill = c.fulfill;
+		env.contract = c.contract;
+		serve({
+			GetSellerOrder: () => connectOk({ order: order("ORDER_STATUS_PAID") }),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		await screen.findByText(/0912000000/);
+		expect(screen.queryByRole("button", { name: "取消訂單" }) !== null).toBe(
+			c.shown,
+		);
+		expect(
+			screen.queryByRole("button", { name: "填寫出貨資訊" }) !== null,
+		).toBe(c.fulfill);
+	});
+
+	it("does not promise a refund for a zero amount order", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: order("ORDER_STATUS_PAID", {
+						amounts: {
+							itemsSubtotal: money(600),
+							shippingFee: money(0),
+							discountAmount: money(600),
+							payableAmount: money(0),
+						},
+					}),
+				}),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		const dialog = await openCancel();
+		expect(reason(dialog)).toBeTruthy();
+		expect(dialog.queryByText(/退款/)).toBeNull();
+	});
+
+	it("labels the refund in the list", async () => {
+		serve({
+			ListSellerOrders: () =>
+				connectOk({
+					orders: [
+						row("O1", "ORDER_STATUS_CANCELLED", {
+							refund: {
+								state: "ORDER_REFUND_STATE_IN_PROGRESS",
+								amount: money(660),
+							},
+						}),
+					],
+				}),
+			GetSellerOrderStatusCounts: counts,
+		});
+		mountList();
+		await screen.findAllByText("O1");
+		expect(table().getByText("退款處理中")).toBeTruthy();
 	});
 });

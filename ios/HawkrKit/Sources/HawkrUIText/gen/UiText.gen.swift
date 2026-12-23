@@ -919,6 +919,10 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
       return "賣家逾期未出貨"
     case (.en, 4):
       return "Seller did not ship in time"
+    case (.zhTw, 5):
+      return "賣家取消"
+    case (.en, 5):
+      return "Cancelled by the seller"
     default:
       return nil
     }
@@ -940,6 +944,27 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationRole {
       return "系統"
     case (.en, 3):
       return "System"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Ordering_V1alpha1_OrderRefundState {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "退款處理中"
+    case (.en, 1):
+      return "Refund in progress"
+    case (.zhTw, 2):
+      return "已退款"
+    case (.en, 2):
+      return "Refunded"
+    case (.zhTw, 3):
+      return "退款未完成"
+    case (.en, 3):
+      return "Refund not completed"
     default:
       return nil
     }
@@ -2235,6 +2260,60 @@ public func moderationCommunityReportOutcomeUnset(_ locale: UiLocale) -> String 
   }
 }
 
+public func orderingBuyerOrderCancelAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "取消訂單"
+  case .en:
+    return "Cancel order"
+  }
+}
+
+public func orderingBuyerOrderCancelAfterShipment(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "賣家已經出貨，無法取消。收到後可申請退貨。"
+  case .en:
+    return "The seller has shipped this order, so it can't be cancelled."
+  }
+}
+
+public func orderingBuyerOrderCancelAlreadyCancelled(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "訂單已經取消。"
+  case .en:
+    return "This order is already cancelled."
+  }
+}
+
+public func orderingBuyerOrderCancelPaidBody(_ locale: UiLocale, amount: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "\(amount) 會全額退回原付款方式。取消後無法復原。"
+  case .en:
+    return "\(amount) will be refunded to your original payment method. This can't be undone."
+  }
+}
+
+public func orderingBuyerOrderCancelPendingNote(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "同一次結帳中尚未付款的訂單會一併取消。"
+  case .en:
+    return "Unpaid orders from the same checkout will also be cancelled."
+  }
+}
+
+public func orderingBuyerOrderCancelQuoteNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "這是依你的需求報價的訂單，付款後請聯絡賣家取消。"
+  case .en:
+    return "This is a made-to-quote order. Ask the seller to cancel it."
+  }
+}
+
 public func orderingBuyerOrderConfirmReceiptAction(_ locale: UiLocale) -> String {
   switch locale {
   case .zhTw:
@@ -2286,6 +2365,42 @@ public func orderingBuyerOrderShippedBanner(_ locale: UiLocale, time: String) ->
     return "收到商品了嗎？未確認的話，訂單會在 \(time) 自動完成。"
   case .en:
     return "Received your items? If you do not confirm, the order completes automatically at \(time)."
+  }
+}
+
+public func orderingOrderRefundNotCompletedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "退款未完成，請聯絡客服"
+  case .en:
+    return "Refund not completed. Please contact support."
+  }
+}
+
+public func orderingOrderRefundRefundedAmount(_ locale: UiLocale, amount: String) -> String {
+  switch locale {
+  case .zhTw:
+    return "已退款 \(amount)"
+  case .en:
+    return "Refunded \(amount)"
+  }
+}
+
+public func orderingSellerOrderCancelAction(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "取消訂單"
+  case .en:
+    return "Cancel order"
+  }
+}
+
+public func orderingSellerOrderCancelRefundNote(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "會全額退款給買家。"
+  case .en:
+    return "The buyer gets a full refund."
   }
 }
 

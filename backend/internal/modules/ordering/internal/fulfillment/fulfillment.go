@@ -13,7 +13,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -45,7 +44,12 @@ type Coupon interface {
 	Release(ctx context.Context, orderNo string) (coupon.ReleaseResult, error)
 }
 
+type PendingCanceller interface {
+	CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID uuid.UUID) error
+}
+
 type Payments interface {
+	RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]payment.PaymentRefund, error)
 	ReleaseOrderSettlement(ctx context.Context, orderNo string) (payment.SettlementRelease, error)
 	PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]payment.OrderPayment, error)
 }
@@ -62,6 +66,7 @@ type Deps struct {
 	Catalog   Catalog
 	Coupon    Coupon
 	Payments  Payments
+	Pending   PendingCanceller
 	Workspace model.SellerWorkspace
 	NewID     func() uuid.UUID
 	Now       func() time.Time
@@ -86,6 +91,8 @@ func New(d Deps) *Service {
 		panic("ordering/fulfillment: missing Coupon")
 	case d.Payments == nil:
 		panic("ordering/fulfillment: missing Payments")
+	case d.Pending == nil:
+		panic("ordering/fulfillment: missing Pending")
 	case d.Workspace == nil:
 		panic("ordering/fulfillment: missing Workspace")
 	case d.NewID == nil:
@@ -329,78 +336,7 @@ func (s *Service) CancelOverdueOrder(ctx context.Context, id uuid.UUID) error {
 	if model.Status(o.Status) != model.StatusPaid || o.HandlingDueAt == nil || o.HandlingDueAt.After(now) {
 		return nil
 	}
-	var stock []catalog.StockItem
-	if model.SourceKind(o.SourceKind) == model.SourceCatalog && o.CheckoutID != nil {
-		rows, err := s.q(ctx).ListCatalogItemsByOrderIDs(ctx, []uuid.UUID{o.ID})
-		if err != nil {
-			return err
-		}
-		for _, r := range rows {
-			if r.SkuID == nil {
-				continue
-			}
-			stock = append(stock, catalog.StockItem{SkuID: *r.SkuID, Quantity: r.Quantity})
-		}
-	}
-	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if len(stock) > 0 {
-			deductKey := fmt.Sprintf("checkout:%s:store:%d", *o.CheckoutID, o.StoreID)
-			if err := s.d.Catalog.RestoreStock(ctx, "cancel:"+o.ID.String(), deductKey, stock); err != nil {
-				return err
-			}
-		}
-		if o.VoucherID != nil {
-			if _, err := s.d.Coupon.Release(ctx, o.OrderNo); err != nil {
-				return err
-			}
-		}
-		q := s.q(ctx)
-		n, err := q.CancelOverdueOrder(ctx, store.CancelOverdueOrderParams{ID: o.ID, CancelledAt: &now, Now: &now})
-		if err != nil {
-			return err
-		}
-		if n != 1 {
-			return errStateChanged
-		}
-		cancellationID := s.d.NewID()
-		reason := string(model.CancelReasonHandlingOverdue)
-		if err := q.InsertCancellation(ctx, store.InsertCancellationParams{
-			ID:         cancellationID,
-			OrderID:    o.ID,
-			Role:       string(model.RoleSystem),
-			ReasonCode: &reason,
-			CreatedAt:  now,
-		}); err != nil {
-			return err
-		}
-		if err := publish(ctx, s.d.Events, model.OrderCancelled{
-			OrderID:     o.ID,
-			OrderNo:     o.OrderNo,
-			CheckoutID:  o.CheckoutID,
-			BuyerID:     o.BuyerID,
-			StoreID:     o.StoreID,
-			Role:        model.RoleSystem,
-			ReasonCode:  model.CancelReasonHandlingOverdue,
-			CancelledAt: now,
-
-			GroupOrderNos: []string{o.OrderNo},
-		}); err != nil {
-			return err
-		}
-		if err := s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID); err != nil {
-			return err
-		}
-		if o.PayableAmount <= 0 {
-			return nil
-		}
-		args := lifecycle.SubmitRefundArgs{
-			OrderNo:    o.OrderNo,
-			Amount:     o.PayableAmount,
-			RequestKey: "cancel:" + cancellationID.String(),
-		}
-		opts := args.InsertOpts()
-		return s.d.Jobs.Enqueue(ctx, args, &opts)
-	})
+	err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleSystem, reason: model.CancelReasonHandlingOverdue, overdueAt: &now, at: now})
 	if errors.Is(err, errStateChanged) {
 		return nil
 	}

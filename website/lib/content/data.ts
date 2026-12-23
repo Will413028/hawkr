@@ -105,7 +105,7 @@ export const faqCategories: FaqCategory[] = [
 			},
 			{
 				q: "可以修改或取消訂單嗎？",
-				a: "訂單付款後若賣家尚未出貨，可在「我的訂單」嘗試取消；已出貨的訂單請改走退換貨流程。",
+				a: zhTW.content.faqBuyerCancelAnswer,
 			},
 			{
 				q: "下單後在哪裡查看訂單？",
@@ -345,7 +345,7 @@ export const faqCategories: FaqCategory[] = [
 				steps: [
 					"開啟「待出貨」狀態的訂單詳情。",
 					"點「取消訂單」。",
-					"選擇原因並填寫備註。",
+					zhTW.content.faqSellerCancelStepReason,
 					"確認後系統自動退款給買家。",
 				],
 			},

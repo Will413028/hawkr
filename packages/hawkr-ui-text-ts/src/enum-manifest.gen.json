@@ -736,6 +736,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.ordering.v1alpha1.OrderRefundState",
+      "tsName": "OrderRefundState",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.ordering.v1alpha1.OrderSource",
       "tsName": "OrderSource",
       "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",

@@ -3,6 +3,7 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import {
 	type OrderCancellation,
+	type OrderRefund,
 	OrderStatus,
 	type OrderTimeline as OrderTimelineTimes,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
@@ -10,7 +11,11 @@ import { orderingOrderCancellationReason } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
-import { formatOrderTime, orderStatusText } from "./orderPresentation";
+import {
+	formatOrderTime,
+	orderStatusText,
+	refundDetailText,
+} from "./orderPresentation";
 
 const STEPS: ReadonlyArray<{
 	key: "placed" | "paid" | "shipped" | "completed";
@@ -55,12 +60,14 @@ interface OrderTimelineProps {
 	status: OrderStatus;
 	timeline?: OrderTimelineTimes;
 	cancellation?: OrderCancellation;
+	refund?: OrderRefund;
 }
 
 export default function OrderTimeline({
 	status,
 	timeline,
 	cancellation,
+	refund,
 }: OrderTimelineProps) {
 	const t = useTranslations("orders.timeline");
 	const ut = useUiText();
@@ -88,6 +95,11 @@ export default function OrderTimeline({
 					{reason ? <span className="text-sm">{reason}</span> : null}
 					{cancellation?.remark ? (
 						<span className="text-sm">{cancellation.remark}</span>
+					) : null}
+					{refund ? (
+						<span className="text-sm font-semibold">
+							{refundDetailText(ut, refund)}
+						</span>
 					) : null}
 					{cancelledAt ? (
 						<time className="text-xs opacity-85">{cancelledAt}</time>

@@ -36,6 +36,10 @@ func Migrations() fs.FS {
 }
 
 const (
+	RefundStateInProgress   = model.RefundStateInProgress
+	RefundStateRefunded     = model.RefundStateRefunded
+	RefundStateNotCompleted = model.RefundStateNotCompleted
+
 	PaymentWindow                            = model.PaymentWindow
 	MaxItemQuantity                          = model.MaxItemQuantity
 	MaxIdempotencyKeyRunes                   = model.MaxIdempotencyKeyRunes
@@ -73,6 +77,7 @@ const (
 	CancelReasonPaymentTimeout         = model.CancelReasonPaymentTimeout
 	CancelReasonStoreSuspended         = model.CancelReasonStoreSuspended
 	CancelReasonCheckoutGroupCancelled = model.CancelReasonCheckoutGroupCancelled
+	CancelReasonSellerCancelled        = model.CancelReasonSellerCancelled
 	CancelReasonHandlingOverdue        = model.CancelReasonHandlingOverdue
 
 	ReturnRequested   = model.ReturnRequested
@@ -132,6 +137,10 @@ type (
 	OrderHandlingDueSoon   = model.OrderHandlingDueSoon
 	SellerWorkspace        = model.SellerWorkspace
 	ShipOrderInput         = fulfillment.ShipInput
+	CancelOrderResult      = fulfillment.CancelResult
+	CancelSellerOrderInput = fulfillment.SellerCancelInput
+	OrderRefund            = model.OrderRefund
+	RefundState            = model.RefundState
 	Carrier                = model.Carrier
 	ShipOrderResult        = fulfillment.ShipResult
 	ConfirmReceiptResult   = fulfillment.ConfirmReceiptResult
@@ -282,6 +291,19 @@ func New(d Deps) *Module {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
+	lifecycleService := lifecycle.New(lifecycle.Deps{
+		DB:        d.DB,
+		Events:    d.Events,
+		Jobs:      d.Jobs,
+		Calendar:  d.Calendar,
+		Catalog:   d.Catalog,
+		Coupon:    d.Coupon,
+		Payments:  d.Payments,
+		Workspace: d.Workspace,
+		NewID:     d.NewID,
+		Now:       d.Now,
+		Logger:    d.Logger,
+	})
 	return &Module{
 		calendar: calendar.New(calendar.Deps{Calendar: d.Calendar, Now: d.Now, Logger: d.Logger}),
 		Reader:   NewReader(d.DB, d.Now),
@@ -298,19 +320,7 @@ func New(d Deps) *Module {
 			NewID:     d.NewID,
 			Now:       d.Now,
 		}),
-		lifecycle: lifecycle.New(lifecycle.Deps{
-			DB:        d.DB,
-			Events:    d.Events,
-			Jobs:      d.Jobs,
-			Calendar:  d.Calendar,
-			Catalog:   d.Catalog,
-			Coupon:    d.Coupon,
-			Payments:  d.Payments,
-			Workspace: d.Workspace,
-			NewID:     d.NewID,
-			Now:       d.Now,
-			Logger:    d.Logger,
-		}),
+		lifecycle: lifecycleService,
 		fulfill: fulfillment.New(fulfillment.Deps{
 			DB:        d.DB,
 			Calendar:  d.Calendar,
@@ -319,6 +329,7 @@ func New(d Deps) *Module {
 			Catalog:   d.Catalog,
 			Coupon:    d.Coupon,
 			Payments:  d.Payments,
+			Pending:   lifecycleService,
 			Workspace: d.Workspace,
 			NewID:     d.NewID,
 			Now:       d.Now,
@@ -373,6 +384,18 @@ func (m *Module) ShipOrder(ctx context.Context, in ShipOrderInput) (ShipOrderRes
 
 func (m *Module) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (ConfirmReceiptResult, error) {
 	return m.fulfill.ConfirmReceipt(ctx, buyerID, orderNo)
+}
+
+func (m *Module) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelOrderResult, error) {
+	return m.fulfill.CancelOrder(ctx, buyerID, orderNo)
+}
+
+func (m *Module) CancelSellerOrder(ctx context.Context, in CancelSellerOrderInput) (CancelOrderResult, error) {
+	return m.fulfill.CancelSellerOrder(ctx, in)
+}
+
+func (m *Module) OrderRefunds(ctx context.Context, orders []Order) (map[uuid.UUID]OrderRefund, error) {
+	return m.fulfill.OrderRefunds(ctx, orders)
 }
 
 func (m *Module) CancelOverdueUnshipped(ctx context.Context) error {

@@ -74,6 +74,30 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			},
 		},
 		{
+			name: "seller cancel with a refund", typ: "order_cancelled_by_seller_buyer", locale: uitext.ZhTW,
+			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":660,"occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "賣家取消了你的訂單", Body: "訂單 O7K3M9Q2X4ZB 已被賣家取消，款項會全額退款。取消原因：缺貨", DeepLink: "/account/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationRefund, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			name: "seller cancel without a refund", typ: "order_cancelled_by_seller_buyer", locale: uitext.ZhTW,
+			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":0,"occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "賣家取消了你的訂單", Body: "訂單 O7K3M9Q2X4ZB 已被賣家取消。取消原因：缺貨", DeepLink: "/account/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationRefund, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			name: "seller cancel without a refund in English", typ: "order_cancelled_by_seller_buyer", locale: uitext.EN,
+			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","reason":"缺貨","refund_amount":0,"occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "The seller cancelled your order", Body: "The seller cancelled order O7K3M9Q2X4ZB. Reason: 缺貨", DeepLink: "/en/account/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationRefund, StateHint: model.StateHintOrder, Locale: uitext.EN,
+			},
+		},
+		{
 			name: "new order merges unread rows per store", typ: "order_new_seller", locale: uitext.ZhTW,
 			params: `{"store_id":7,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
@@ -85,7 +109,7 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			name: "handling due soon shows the deadline", typ: "order_handling_due_soon_seller", locale: uitext.ZhTW,
 			params: `{"store_id":7,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","handling_due_at":"2026-11-23T16:00:00Z","occurred_at":"2026-11-22T16:00:00Z"}`,
 			want: Rendered{
-				Title: "訂單即將逾期未出貨", Body: "訂單 O7K3M9Q2X4ZB 須在 2026/11/24 00:00 前出貨，逾期系統會自動取消並退款給買家。", DeepLink: "/seller-center/orders/O7K3M9Q2X4ZB",
+				Title: "訂單即將逾期未出貨", Body: "訂單 O7K3M9Q2X4ZB 須在 2026/11/24 00:00 前出貨，逾期系統會自動取消，已收的款項會退回買家。", DeepLink: "/seller-center/orders/O7K3M9Q2X4ZB",
 				Presentation: model.PresentationOrder, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
 			},
 		},
@@ -93,7 +117,7 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			name: "handling overdue seller", typ: "order_handling_overdue_seller", locale: uitext.EN,
 			params: `{"store_id":7,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
-				Title: "Order cancelled for late shipping", Body: "Order O7K3M9Q2X4ZB was cancelled by the system because it was not shipped before the deadline. The buyer will be refunded.", DeepLink: "/en/seller-center/orders/O7K3M9Q2X4ZB",
+				Title: "Order cancelled for late shipping", Body: "Order O7K3M9Q2X4ZB was cancelled by the system because it was not shipped before the deadline. Any payment received will be refunded to the buyer.", DeepLink: "/en/seller-center/orders/O7K3M9Q2X4ZB",
 				Presentation: model.PresentationOrder, StateHint: model.StateHintOrder, Locale: uitext.EN,
 			},
 		},
@@ -165,6 +189,8 @@ func TestOrderTypesAudienceCategoryAndChannelsFollowTheCatalog(t *testing.T) {
 		{"order_new_seller", model.AudienceStore, model.CategoryOrder, all3, true},
 		{"order_handling_due_soon_seller", model.AudienceStore, model.CategoryOrder, inboxPushOnly, false},
 		{"order_handling_overdue_seller", model.AudienceStore, model.CategoryOrder, all3, false},
+		{"order_cancelled_by_buyer_seller", model.AudienceStore, model.CategoryOrder, inboxPushOnly, false},
+		{"order_cancelled_by_seller_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
 		{"transfer_succeeded_seller", model.AudienceStore, model.CategoryPayout, all3, true},
 	} {
 		e, ok := Lookup(tc.typ)

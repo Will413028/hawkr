@@ -26,6 +26,8 @@ import {
 	formatOrderMoney,
 	formatOrderTime,
 	orderStatusText,
+	refundBadgeStatus,
+	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import { downloadCsv } from "@/lib/csv/export";
 import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
@@ -556,6 +558,13 @@ function OrderStatusSummary({
 			>
 				{statusLabel(ut, order, (time) => t("deadlineSuffix", { time }))}
 			</span>
+			{order.refund ? (
+				<span
+					className={`seller-orders__status ${sellerOrderStatusClass(refundBadgeStatus(order.refund))}`}
+				>
+					{refundStateText(ut, order.refund)}
+				</span>
+			) : null}
 		</span>
 	);
 }

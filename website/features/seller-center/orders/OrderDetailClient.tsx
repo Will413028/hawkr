@@ -6,6 +6,7 @@ import {
 	type SellerOrder,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
+	orderingSellerOrderCancelAction,
 	orderingSellerOrderOpenShipFormAction,
 	orderingSellerOrderShipByBanner,
 	orderingSellerOrderShippingTitle,
@@ -24,10 +25,17 @@ import OrderTimeline from "@/features/orders/components/OrderTimeline";
 import {
 	formatOrderTime,
 	orderStatusText,
+	refundBadgeStatus,
+	refundStateText,
 } from "@/features/orders/components/orderPresentation";
-import { useSellerOrder, useShipCapability } from "@/lib/hooks/useSellerOrders";
+import {
+	useCancelCapability,
+	useSellerOrder,
+	useShipCapability,
+} from "@/lib/hooks/useSellerOrders";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { useChatDrawerStore } from "@/lib/state/chat-drawer-store";
+import CancelSellerOrderDialog from "./CancelSellerOrderDialog";
 import OrderEarningsCard from "./OrderEarningsCard";
 import ShipOrderDialog from "./ShipOrderDialog";
 import { sellerOrderStatusClass } from "./sellerOrderPresentation";
@@ -46,6 +54,7 @@ export default function OrderDetailClient({
 	const { order, loading, notFound, error, retry } = useSellerOrder(orderNo);
 	const { notify } = useDrawerMutated();
 	const [shipping, setShipping] = React.useState(false);
+	const [cancelling, setCancelling] = React.useState(false);
 
 	const back = bare ? null : (
 		<BackLink
@@ -108,6 +117,13 @@ export default function OrderDetailClient({
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
+						{order.refund ? (
+							<span
+								className={`seller-orders__status ${sellerOrderStatusClass(refundBadgeStatus(order.refund))}`}
+							>
+								{refundStateText(ut, order.refund)}
+							</span>
+						) : null}
 						<CopyButton
 							value={order.orderNo}
 							label={t("detail.copyOrderNo")}
@@ -125,6 +141,7 @@ export default function OrderDetailClient({
 					status={order.status}
 					timeline={order.timeline}
 					cancellation={order.cancellation}
+					refund={order.refund}
 				/>
 
 				<div className="seller-order-detail__grid">
@@ -136,7 +153,11 @@ export default function OrderDetailClient({
 					</section>
 
 					<aside className="seller-order-detail__side">
-						<ShipSection order={order} onShip={() => setShipping(true)} />
+						<ShipSection
+							order={order}
+							onShip={() => setShipping(true)}
+							onCancel={() => setCancelling(true)}
+						/>
 						<OrderShippingInfo
 							recipient={order.recipient}
 							shippingOptionName={order.shippingOptionName}
@@ -174,6 +195,13 @@ export default function OrderDetailClient({
 						onShipped={notify}
 					/>
 				) : null}
+				{cancelling ? (
+					<CancelSellerOrderDialog
+						order={order}
+						onClose={() => setCancelling(false)}
+						onCancelled={notify}
+					/>
+				) : null}
 			</div>
 		</div>
 	);
@@ -182,13 +210,16 @@ export default function OrderDetailClient({
 function ShipSection({
 	order,
 	onShip,
+	onCancel,
 }: {
 	order: SellerOrder;
 	onShip: () => void;
+	onCancel: () => void;
 }) {
 	const t = useTranslations("sellerOrders.shipping");
 	const ut = useUiText();
 	const { canShip, suspended } = useShipCapability();
+	const { canCancel } = useCancelCapability();
 	const dueAt = order.timeline?.handlingDueAt;
 	const completionDueAt = order.timeline?.completionDueAt;
 
@@ -207,15 +238,25 @@ function ShipSection({
 						)}
 					</p>
 				) : null}
-				{canShip ? (
-					<Button
-						className="mt-3"
-						size="sm"
-						disabled={suspended}
-						onClick={onShip}
-					>
-						{ut(orderingSellerOrderOpenShipFormAction())}
-					</Button>
+				{canShip || canCancel ? (
+					<div className="mt-3 flex flex-wrap gap-2">
+						{canShip ? (
+							<Button size="sm" disabled={suspended} onClick={onShip}>
+								{ut(orderingSellerOrderOpenShipFormAction())}
+							</Button>
+						) : null}
+						{canCancel ? (
+							<Button
+								size="sm"
+								variant="bordered"
+								color="default"
+								disabled={suspended}
+								onClick={onCancel}
+							>
+								{ut(orderingSellerOrderCancelAction())}
+							</Button>
+						) : null}
+					</div>
 				) : null}
 			</section>
 		);

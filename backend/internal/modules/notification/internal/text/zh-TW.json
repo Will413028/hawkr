@@ -294,8 +294,49 @@
       "message": "店家審核被退回",
       "description": "標題：KYC 退回（kyc_rejected 型別）。"
     },
+    "order_cancelled_by_buyer_seller.body": {
+      "message": "買家取消了訂單 {orderNo}，已收的款項會退回買家。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號。"
+    },
+    "order_cancelled_by_buyer_seller.title": {
+      "message": "買家取消了訂單",
+      "description": "收件匣與推播的標題：買家取消已付款的訂單，通知賣家（order_cancelled_by_buyer_seller 型別）。"
+    },
+    "order_cancelled_by_seller_buyer.body": {
+      "message": "訂單 {orderNo} 已被賣家取消，款項會全額退款。取消原因：{reason}",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號，reason 是賣家填寫的取消原因。"
+    },
+    "order_cancelled_by_seller_buyer.title": {
+      "message": "賣家取消了你的訂單",
+      "description": "收件匣、推播與 email 的標題：賣家取消訂單，通知買家（order_cancelled_by_seller_buyer 型別）。"
+    },
+    "order_cancelled_by_seller_buyer_no_refund.body": {
+      "message": "訂單 {orderNo} 已被賣家取消。取消原因：{reason}",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "內文：應付 0 元、沒有退款時使用；orderNo 是訂單號，reason 是賣家填寫的取消原因。"
+    },
     "order_handling_due_soon_seller.body": {
-      "message": "訂單 {orderNo} 須在 {deadline} 前出貨，逾期系統會自動取消並退款給買家。",
+      "message": "訂單 {orderNo} 須在 {deadline} 前出貨，逾期系統會自動取消，已收的款項會退回買家。",
       "params": {
         "deadline": {
           "type": "string"
@@ -324,7 +365,7 @@
       "description": "收件匣、推播與 email 的標題：賣家超過出貨期限，訂單被系統取消（order_handling_overdue_buyer 型別）。"
     },
     "order_handling_overdue_seller.body": {
-      "message": "訂單 {orderNo} 因超過出貨期限被系統取消，款項會退回買家。",
+      "message": "訂單 {orderNo} 因超過出貨期限被系統取消，已收的款項會退回買家。",
       "params": {
         "orderNo": {
           "type": "string"

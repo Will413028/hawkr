@@ -55,6 +55,12 @@ public let catalogTableRowCellsMaxRunes = 200
 
 public let couponCheckoutStoresMaxItems = 100
 
+public let orderingCancelOrderRequestOrderNoMaxRunes = 64
+
+public let orderingCancelSellerOrderRequestOrderNoMaxRunes = 64
+
+public let orderingCancelSellerOrderRequestRemarkMaxRunes = 500
+
 public let orderingCheckoutStoreSelectionInputBuyerNoteMaxRunes = 500
 
 public let orderingConfirmCheckoutRequestIdempotencyKeyMaxRunes = 128

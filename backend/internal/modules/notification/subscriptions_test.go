@@ -52,7 +52,7 @@ var adjudicatedEvents = map[string][]string{
 	"ordering.OrderPaid":                {"order_new_seller", "order_paid_buyer"},
 	"ordering.OrderPlaced":              {"order_new_seller", "order_paid_buyer"},
 	"ordering.OrderCancelled": {
-		"order_handling_overdue_buyer", "order_handling_overdue_seller", "order_payment_timeout_buyer", "order_store_suspended_buyer",
+		"order_cancelled_by_buyer_seller", "order_cancelled_by_seller_buyer", "order_handling_overdue_buyer", "order_handling_overdue_seller", "order_payment_timeout_buyer", "order_store_suspended_buyer",
 	},
 	"ordering.OrderShipped":         {"order_shipped_buyer"},
 	"ordering.OrderHandlingDueSoon": {"order_handling_due_soon_seller"},

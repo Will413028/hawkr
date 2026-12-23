@@ -25,6 +25,7 @@
 | `AFTER_SALE_STATUS_INVALID` | `failed_precondition` | 子實體狀態不允許此操作 |
 | `REFUND_AMOUNT_EXCEEDED` | `invalid_argument` | 退款金額超過可退上限（帶上限） |
 | `CANCEL_REASON_REQUIRED` | `invalid_argument` | 賣家取消未帶原因（D13） |
+| `QUOTE_ORDER_CANCEL_BY_SELLER_ONLY` | `failed_precondition` | 買家取消已付款的詢價訂單；付款後由賣家取消 |
 | `CHECKOUT_CALENDAR_NOT_COVERED` | `failed_precondition` | 營運日曆未涵蓋「現在＋付款期限＋賣家最長處理天數」，拒絕送出結帳（§5，N3，步驟 3b 定稿） |
 
 ## 12. 已知限制

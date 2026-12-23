@@ -141,6 +141,25 @@ FROM ordering.orders
 WHERE id = @id
 FOR UPDATE;
 
+-- name: GetOrderForFulfillmentByOrderNo :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE order_no = @order_no;
+
+-- name: ListBuyerCancelledPendingOrderNos :many
+SELECT o.order_no
+FROM ordering.orders o
+JOIN ordering.cancellations c ON c.order_id = o.id
+WHERE o.checkout_id = @checkout_id AND o.paid_at IS NULL AND c.role = 'BUYER'
+ORDER BY o.order_no ASC;
+
+-- name: ListCancellationIDsByOrderIDs :many
+SELECT id, order_id
+FROM ordering.cancellations
+WHERE order_id = ANY(@order_ids::uuid[])
+ORDER BY order_id ASC;
+
 -- name: GetOrderForFulfillmentByID :one
 SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
        handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
@@ -173,10 +192,11 @@ WHERE status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= @no
 ORDER BY id ASC
 LIMIT @batch_size;
 
--- name: CancelOverdueOrder :execrows
+-- name: CancelPaidOrder :execrows
 UPDATE ordering.orders
 SET status = 'CANCELLED', cancelled_at = @cancelled_at
-WHERE id = @id AND status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= @now;
+WHERE id = @id AND status = 'PAID'
+  AND (sqlc.narg('overdue_at')::timestamptz IS NULL OR (handling_due_at IS NOT NULL AND handling_due_at <= sqlc.narg('overdue_at')::timestamptz));
 
 -- name: ListCompletionDueOrderIDs :many
 SELECT o.id

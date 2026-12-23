@@ -4,6 +4,9 @@
 package model
 
 const (
+	MaxCancelOrderRequestOrderNoRunes            = 64
+	MaxCancelSellerOrderRequestOrderNoRunes      = 64
+	MaxCancelSellerOrderRequestRemarkRunes       = 500
 	MaxCheckoutStoreSelectionInputBuyerNoteRunes = 500
 	MaxConfirmCheckoutRequestIdempotencyKeyRunes = 128
 	MaxConfirmCheckoutRequestItems               = 100

@@ -93,6 +93,24 @@ func (s *Service) OnOrderCancelledHandlingOverdueSeller(ctx context.Context, e o
 	})
 }
 
+func (s *Service) OnOrderCancelledByBuyer(ctx context.Context, e ordering.OrderCancelled) error {
+	if e.Role != ordering.RoleBuyer || !e.Paid {
+		return nil
+	}
+	return s.Accept(ctx, "order_cancelled_by_buyer_seller", registry.OrderParams{
+		StoreID: e.StoreID, OrderID: e.OrderID, OrderNo: e.OrderNo, OccurredAt: e.CancelledAt,
+	})
+}
+
+func (s *Service) OnOrderCancelledBySeller(ctx context.Context, e ordering.OrderCancelled) error {
+	if e.Role != ordering.RoleSeller {
+		return nil
+	}
+	return s.Accept(ctx, "order_cancelled_by_seller_buyer", registry.OrderSellerCancelledParams{
+		BuyerID: e.BuyerID, OrderID: e.OrderID, OrderNo: e.OrderNo, Reason: e.Remark, RefundAmount: e.RefundAmount, OccurredAt: e.CancelledAt,
+	})
+}
+
 func (s *Service) OnOrderShipped(ctx context.Context, e ordering.OrderShipped) error {
 	return s.Accept(ctx, "order_shipped_buyer", registry.OrderShippedParams{
 		BuyerID: e.BuyerID, OrderID: e.OrderID, OrderNo: e.OrderNo, Carrier: e.Carrier, TrackingNo: e.TrackingNo, OccurredAt: e.ShippedAt,

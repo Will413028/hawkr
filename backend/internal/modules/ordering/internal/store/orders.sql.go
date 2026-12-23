@@ -13,20 +13,21 @@ import (
 	"uuid"
 )
 
-const cancelOverdueOrder = `-- name: CancelOverdueOrder :execrows
+const cancelPaidOrder = `-- name: CancelPaidOrder :execrows
 UPDATE ordering.orders
 SET status = 'CANCELLED', cancelled_at = $1
-WHERE id = $2 AND status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= $3
+WHERE id = $2 AND status = 'PAID'
+  AND ($3::timestamptz IS NULL OR (handling_due_at IS NOT NULL AND handling_due_at <= $3::timestamptz))
 `
 
-type CancelOverdueOrderParams struct {
+type CancelPaidOrderParams struct {
 	CancelledAt *time.Time
 	ID          uuid.UUID
-	Now         *time.Time
+	OverdueAt   *time.Time
 }
 
-func (q *Queries) CancelOverdueOrder(ctx context.Context, arg CancelOverdueOrderParams) (int64, error) {
-	result, err := q.db.Exec(ctx, cancelOverdueOrder, arg.CancelledAt, arg.ID, arg.Now)
+func (q *Queries) CancelPaidOrder(ctx context.Context, arg CancelPaidOrderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelPaidOrder, arg.CancelledAt, arg.ID, arg.OverdueAt)
 	if err != nil {
 		return 0, err
 	}
@@ -138,6 +139,52 @@ type GetOrderForFulfillmentByIDRow struct {
 func (q *Queries) GetOrderForFulfillmentByID(ctx context.Context, id uuid.UUID) (GetOrderForFulfillmentByIDRow, error) {
 	row := q.db.QueryRow(ctx, getOrderForFulfillmentByID, id)
 	var i GetOrderForFulfillmentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderNo,
+		&i.CheckoutID,
+		&i.SourceKind,
+		&i.BuyerID,
+		&i.StoreID,
+		&i.Status,
+		&i.Currency,
+		&i.PayableAmount,
+		&i.VoucherID,
+		&i.HandlingDueAt,
+		&i.ShippedAt,
+		&i.ReceiptConfirmedAt,
+		&i.CompletionDueAt,
+	)
+	return i, err
+}
+
+const getOrderForFulfillmentByOrderNo = `-- name: GetOrderForFulfillmentByOrderNo :one
+SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, currency, payable_amount, voucher_id,
+       handling_due_at, shipped_at, receipt_confirmed_at, completion_due_at
+FROM ordering.orders
+WHERE order_no = $1
+`
+
+type GetOrderForFulfillmentByOrderNoRow struct {
+	ID                 uuid.UUID
+	OrderNo            string
+	CheckoutID         *uuid.UUID
+	SourceKind         string
+	BuyerID            int64
+	StoreID            int64
+	Status             string
+	Currency           string
+	PayableAmount      int64
+	VoucherID          *uuid.UUID
+	HandlingDueAt      *time.Time
+	ShippedAt          *time.Time
+	ReceiptConfirmedAt *time.Time
+	CompletionDueAt    *time.Time
+}
+
+func (q *Queries) GetOrderForFulfillmentByOrderNo(ctx context.Context, orderNo string) (GetOrderForFulfillmentByOrderNoRow, error) {
+	row := q.db.QueryRow(ctx, getOrderForFulfillmentByOrderNo, orderNo)
+	var i GetOrderForFulfillmentByOrderNoRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrderNo,
@@ -550,6 +597,66 @@ func (q *Queries) IsOrderFullyRefunded(ctx context.Context, orderID uuid.UUID) (
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listBuyerCancelledPendingOrderNos = `-- name: ListBuyerCancelledPendingOrderNos :many
+SELECT o.order_no
+FROM ordering.orders o
+JOIN ordering.cancellations c ON c.order_id = o.id
+WHERE o.checkout_id = $1 AND o.paid_at IS NULL AND c.role = 'BUYER'
+ORDER BY o.order_no ASC
+`
+
+func (q *Queries) ListBuyerCancelledPendingOrderNos(ctx context.Context, checkoutID *uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listBuyerCancelledPendingOrderNos, checkoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var order_no string
+		if err := rows.Scan(&order_no); err != nil {
+			return nil, err
+		}
+		items = append(items, order_no)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCancellationIDsByOrderIDs = `-- name: ListCancellationIDsByOrderIDs :many
+SELECT id, order_id
+FROM ordering.cancellations
+WHERE order_id = ANY($1::uuid[])
+ORDER BY order_id ASC
+`
+
+type ListCancellationIDsByOrderIDsRow struct {
+	ID      uuid.UUID
+	OrderID uuid.UUID
+}
+
+func (q *Queries) ListCancellationIDsByOrderIDs(ctx context.Context, orderIds []uuid.UUID) ([]ListCancellationIDsByOrderIDsRow, error) {
+	rows, err := q.db.Query(ctx, listCancellationIDsByOrderIDs, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCancellationIDsByOrderIDsRow{}
+	for rows.Next() {
+		var i ListCancellationIDsByOrderIDsRow
+		if err := rows.Scan(&i.ID, &i.OrderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCatalogItemsByOrderIDs = `-- name: ListCatalogItemsByOrderIDs :many

@@ -12,7 +12,8 @@ func orderMethod(action moddelegation.AuditAction) moddelegation.DelegatedMethod
 }
 
 const (
-	reasonBuyer = "buyer method: a delegated operator acts for a store, never for a buyer"
+	reasonBuyer  = "buyer method: a delegated operator acts for a store, never for a buyer"
+	reasonRefund = "cancelling refunds the buyer: a delegated operator never moves money"
 )
 
 var DelegatedDeclaration = httpdelegation.Declaration{
@@ -31,5 +32,7 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 		orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure:           reasonBuyer,
 		orderingv1alpha1connect.OrderingAppServiceGetOrderProcedure:             reasonBuyer,
 		orderingv1alpha1connect.OrderingAppServiceGetOrderStatusCountsProcedure: reasonBuyer,
+		orderingv1alpha1connect.OrderingAppServiceCancelOrderProcedure:          reasonBuyer,
+		orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure:    reasonRefund,
 	},
 }

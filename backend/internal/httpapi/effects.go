@@ -171,6 +171,8 @@ var customerEffects = map[string]Effect{
 	"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout":              EffectWrite,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":                    EffectWrite,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReceipt":               EffectWrite,
+	"/hawkr.ordering.v1alpha1.OrderingAppService/CancelOrder":                  EffectWrite,
+	"/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder":            EffectWrite,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/ListOrders":                   EffectRead,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder":                     EffectRead,
 	"/hawkr.ordering.v1alpha1.OrderingAppService/GetOrderStatusCounts":         EffectRead,

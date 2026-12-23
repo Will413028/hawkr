@@ -101,6 +101,9 @@ func (stubPayments) PaymentsByOrderNos(context.Context, []string) ([]payment.Ord
 func (stubPayments) ReleaseOrderSettlement(context.Context, string) (payment.SettlementRelease, error) {
 	return payment.SettlementRelease{}, nil
 }
+func (stubPayments) RefundsByRequestKeys(context.Context, []string) ([]payment.PaymentRefund, error) {
+	return nil, nil
+}
 func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }
 
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {

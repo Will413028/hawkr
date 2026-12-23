@@ -73,6 +73,14 @@ func ReasonAssistantTurnInProgress(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個對話還有一則回覆進行中，請等它結束再送出。", Locale: uitext.ZhTW}
 }
 
+func ReasonCancelReasonRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a reason.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請填寫取消原因", Locale: uitext.ZhTW}
+}
+
 type ReasonCartLineLimitReachedArgs struct {
 	Max int
 }
@@ -377,6 +385,14 @@ func ReasonProspectTaxIdHeld(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這個統一編號已被另一個業者使用。", Locale: uitext.ZhTW}
 }
 
+func ReasonQuoteOrderCancelBySellerOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This is a made-to-quote order. Ask the seller to cancel it.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這是依你的需求報價的訂單，付款後請聯絡賣家取消。", Locale: uitext.ZhTW}
+}
+
 func ReasonReauthenticationRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -651,6 +667,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonAssistantTurnFailed(l), true
 	case "ASSISTANT_TURN_IN_PROGRESS":
 		return ReasonAssistantTurnInProgress(l), true
+	case "CANCEL_REASON_REQUIRED":
+		return ReasonCancelReasonRequired(l), true
 	case "CART_LINE_LIMIT_REACHED":
 		p0, ok := metaInt(metadata, "max")
 		if !ok {
@@ -733,6 +751,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonProspectMatchFound(l), true
 	case "PROSPECT_TAX_ID_HELD":
 		return ReasonProspectTaxIdHeld(l), true
+	case "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY":
+		return ReasonQuoteOrderCancelBySellerOnly(l), true
 	case "REAUTHENTICATION_REQUIRED":
 		return ReasonReauthenticationRequired(l), true
 	case "RECEIVER_DELETED":

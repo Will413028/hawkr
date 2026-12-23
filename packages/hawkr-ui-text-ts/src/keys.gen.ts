@@ -18,7 +18,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import type { Carrier, OrderCancellationReason, OrderCancellationRole, OrderSource, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { Carrier, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
@@ -264,6 +264,12 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "ordering.BuyerOrder.cancel_action"
+	| "ordering.BuyerOrder.cancel_after_shipment"
+	| "ordering.BuyerOrder.cancel_already_cancelled"
+	| "ordering.BuyerOrder.cancel_paid_body"
+	| "ordering.BuyerOrder.cancel_pending_note"
+	| "ordering.BuyerOrder.cancel_quote_notice"
 	| "ordering.BuyerOrder.confirm_receipt_action"
 	| "ordering.BuyerOrder.paid_banner"
 	| "ordering.BuyerOrder.pay_action"
@@ -283,10 +289,16 @@ export type UiTextKey =
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM"
+	| "ordering.OrderRefund.not_completed_notice"
+	| "ordering.OrderRefund.refunded_amount"
+	| "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS"
+	| "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED"
+	| "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED"
 	| "ordering.OrderSource.ORDER_SOURCE_CATALOG"
 	| "ordering.OrderSource.ORDER_SOURCE_QUOTE"
 	| "ordering.OrderStatus.ORDER_STATUS_CANCELLED"
@@ -294,6 +306,8 @@ export type UiTextKey =
 	| "ordering.OrderStatus.ORDER_STATUS_PAID"
 	| "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT"
 	| "ordering.OrderStatus.ORDER_STATUS_SHIPPED"
+	| "ordering.SellerOrder.cancel_action"
+	| "ordering.SellerOrder.cancel_refund_note"
 	| "ordering.SellerOrder.carrier_name_label"
 	| "ordering.SellerOrder.open_ship_form_action"
 	| "ordering.SellerOrder.ship_action"
@@ -1252,6 +1266,30 @@ export function notificationNotificationChannel(v: NotificationChannel): UiMessa
 	return { key };
 }
 
+export function orderingBuyerOrderCancelAction(): UiMessage {
+	return { key: "ordering.BuyerOrder.cancel_action" };
+}
+
+export function orderingBuyerOrderCancelAfterShipment(): UiMessage {
+	return { key: "ordering.BuyerOrder.cancel_after_shipment" };
+}
+
+export function orderingBuyerOrderCancelAlreadyCancelled(): UiMessage {
+	return { key: "ordering.BuyerOrder.cancel_already_cancelled" };
+}
+
+export function orderingBuyerOrderCancelPaidBody(a: { amount: string }): UiMessage {
+	return { key: "ordering.BuyerOrder.cancel_paid_body", values: { amount: a.amount } };
+}
+
+export function orderingBuyerOrderCancelPendingNote(): UiMessage {
+	return { key: "ordering.BuyerOrder.cancel_pending_note" };
+}
+
+export function orderingBuyerOrderCancelQuoteNotice(): UiMessage {
+	return { key: "ordering.BuyerOrder.cancel_quote_notice" };
+}
+
 export function orderingBuyerOrderConfirmReceiptAction(): UiMessage {
 	return { key: "ordering.BuyerOrder.confirm_receipt_action" };
 }
@@ -1300,6 +1338,7 @@ const ORDERING_ORDER_CANCELLATION_REASON: Readonly<Partial<Record<number, UiText
 	2: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED",
 	3: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED",
 	4: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE",
+	5: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED",
 };
 
 export function orderingOrderCancellationReason(v: OrderCancellationReason): UiMessage | undefined {
@@ -1316,6 +1355,26 @@ const ORDERING_ORDER_CANCELLATION_ROLE: Readonly<Partial<Record<number, UiTextKe
 
 export function orderingOrderCancellationRole(v: OrderCancellationRole): UiMessage | undefined {
 	const key = ORDERING_ORDER_CANCELLATION_ROLE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+export function orderingOrderRefundNotCompletedNotice(): UiMessage {
+	return { key: "ordering.OrderRefund.not_completed_notice" };
+}
+
+export function orderingOrderRefundRefundedAmount(a: { amount: string }): UiMessage {
+	return { key: "ordering.OrderRefund.refunded_amount", values: { amount: a.amount } };
+}
+
+const ORDERING_ORDER_REFUND_STATE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS",
+	2: "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED",
+	3: "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED",
+};
+
+export function orderingOrderRefundState(v: OrderRefundState): UiMessage | undefined {
+	const key = ORDERING_ORDER_REFUND_STATE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -1343,6 +1402,14 @@ export function orderingOrderStatus(v: OrderStatus): UiMessage | undefined {
 	const key = ORDERING_ORDER_STATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
+}
+
+export function orderingSellerOrderCancelAction(): UiMessage {
+	return { key: "ordering.SellerOrder.cancel_action" };
+}
+
+export function orderingSellerOrderCancelRefundNote(): UiMessage {
+	return { key: "ordering.SellerOrder.cancel_refund_note" };
 }
 
 export function orderingSellerOrderCarrierNameLabel(): UiMessage {

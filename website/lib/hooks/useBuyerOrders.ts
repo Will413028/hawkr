@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { orderingAppClient } from "@/lib/connect/ordering";
+import { isResultUnknown } from "@/lib/connect/result-unknown";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -131,6 +132,17 @@ export function useRefreshBuyerOrders() {
 		queryClient.invalidateQueries({
 			queryKey: queryKeys.buyer.orderingAll(identity),
 		});
+}
+
+export function useCancelOrder() {
+	const refresh = useRefreshBuyerOrders();
+	return useMutation({
+		mutationKey: ["ordering", "cancel-order"],
+		mutationFn: (orderNo: string) =>
+			orderingAppClient().cancelOrder({ orderNo }),
+		onSuccess: () => refresh(),
+		onError: (error) => (isResultUnknown(error) ? undefined : refresh()),
+	});
 }
 
 export function useConfirmReceipt() {

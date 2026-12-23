@@ -18,6 +18,7 @@ import {
 import { useMemo } from "react";
 import { useAuth } from "@/lib/auth/context";
 import { orderingAppClient } from "@/lib/connect/ordering";
+import { isResultUnknown } from "@/lib/connect/result-unknown";
 import { sellerAppClient } from "@/lib/connect/seller";
 import { queryKeys } from "@/lib/query/keys";
 import { hasCapability } from "@/lib/seller/store";
@@ -261,6 +262,19 @@ export function useShipCapability() {
 	};
 }
 
+export function useCancelCapability() {
+	const scope = useSellerDataScope();
+	const { data: self } = useSellerSelf();
+	const auth = useAuth();
+	return {
+		canCancel:
+			scope.hasCapability("orders.fulfill") &&
+			self !== null &&
+			hasCapability(self, SellerCapability.ORDER_CONTRACT),
+		suspended: auth.status === "signedIn" && Boolean(auth.identity.suspension),
+	};
+}
+
 export function useRefreshSellerOrders() {
 	const scope = useSellerDataScope();
 	const identity = useQueryIdentity();
@@ -295,5 +309,17 @@ export function useShipOrder() {
 		mutationFn: (input: ShipOrderInput) =>
 			orderingAppClient(scope.transport).shipOrder(input),
 		onSettled: () => refresh(),
+	});
+}
+
+export function useCancelSellerOrder() {
+	const scope = useSellerDataScope();
+	const refresh = useRefreshSellerOrders();
+	return useMutation({
+		mutationKey: ["ordering", "cancel-seller-order"],
+		mutationFn: (input: { orderNo: string; remark: string }) =>
+			orderingAppClient(scope.transport).cancelSellerOrder(input),
+		onSuccess: () => refresh(),
+		onError: (error) => (isResultUnknown(error) ? undefined : refresh()),
 	});
 }

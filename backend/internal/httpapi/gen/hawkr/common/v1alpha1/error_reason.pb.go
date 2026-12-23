@@ -185,29 +185,31 @@ const (
 	// 店家尚未設定運費，讀取呼叫者店家的運費設定時搭配 not_found。
 	ErrorReason_SHIPPING_FEE_NOT_CONFIGURED ErrorReason = 55
 	// 內容有待處理的重刊比對待審，暫時不能上架或發佈（搭配 failed_precondition）：SellerCatalogAppService.SetProductStatus、CatalogDelegatedService.PublishStoreProduct。
-	ErrorReason_CONTENT_MATCH_REVIEW_PENDING  ErrorReason = 56
-	ErrorReason_INSUFFICIENT_STOCK            ErrorReason = 57
-	ErrorReason_CART_LINE_LIMIT_REACHED       ErrorReason = 58
-	ErrorReason_RESTOCK_PRODUCT_DISCONTINUED  ErrorReason = 59
-	ErrorReason_IDEMPOTENCY_KEY_REUSED        ErrorReason = 60
-	ErrorReason_REQUEST_IN_PROGRESS           ErrorReason = 61
-	ErrorReason_CRM_STORE_TAG_LIMIT           ErrorReason = 65
-	ErrorReason_CRM_CUSTOMER_TAG_LIMIT        ErrorReason = 66
-	ErrorReason_REVIEW_HIDDEN                 ErrorReason = 67
-	ErrorReason_REVIEW_REPLY_TAKEN_DOWN       ErrorReason = 68
-	ErrorReason_REVIEW_ITEM_HAS_NO_PRODUCT    ErrorReason = 69
-	ErrorReason_OUT_OF_STOCK                  ErrorReason = 70
-	ErrorReason_PAYMENT_AMOUNT_TOO_SMALL      ErrorReason = 72
-	ErrorReason_DESTINATION_NOT_SERVED        ErrorReason = 73
-	ErrorReason_CHECKOUT_PRICE_CHANGED        ErrorReason = 74
-	ErrorReason_CHECKOUT_CALENDAR_NOT_COVERED ErrorReason = 75
-	ErrorReason_CHECKOUT_VOUCHER_UNAVAILABLE  ErrorReason = 76
-	ErrorReason_ORDER_STATUS_INVALID          ErrorReason = 77
-	ErrorReason_RFQ_REQUEST_CHANGED           ErrorReason = 78
-	ErrorReason_RFQ_BUYER_INACTIVE            ErrorReason = 79
-	ErrorReason_RFQ_STORE_NOT_OPEN            ErrorReason = 80
-	ErrorReason_RFQ_REQUEST_CLOSED            ErrorReason = 81
-	ErrorReason_RFQ_DESTINATION_MISMATCH      ErrorReason = 82
+	ErrorReason_CONTENT_MATCH_REVIEW_PENDING      ErrorReason = 56
+	ErrorReason_INSUFFICIENT_STOCK                ErrorReason = 57
+	ErrorReason_CART_LINE_LIMIT_REACHED           ErrorReason = 58
+	ErrorReason_RESTOCK_PRODUCT_DISCONTINUED      ErrorReason = 59
+	ErrorReason_IDEMPOTENCY_KEY_REUSED            ErrorReason = 60
+	ErrorReason_REQUEST_IN_PROGRESS               ErrorReason = 61
+	ErrorReason_CRM_STORE_TAG_LIMIT               ErrorReason = 65
+	ErrorReason_CRM_CUSTOMER_TAG_LIMIT            ErrorReason = 66
+	ErrorReason_REVIEW_HIDDEN                     ErrorReason = 67
+	ErrorReason_REVIEW_REPLY_TAKEN_DOWN           ErrorReason = 68
+	ErrorReason_REVIEW_ITEM_HAS_NO_PRODUCT        ErrorReason = 69
+	ErrorReason_OUT_OF_STOCK                      ErrorReason = 70
+	ErrorReason_PAYMENT_AMOUNT_TOO_SMALL          ErrorReason = 72
+	ErrorReason_DESTINATION_NOT_SERVED            ErrorReason = 73
+	ErrorReason_CHECKOUT_PRICE_CHANGED            ErrorReason = 74
+	ErrorReason_CHECKOUT_CALENDAR_NOT_COVERED     ErrorReason = 75
+	ErrorReason_CHECKOUT_VOUCHER_UNAVAILABLE      ErrorReason = 76
+	ErrorReason_ORDER_STATUS_INVALID              ErrorReason = 77
+	ErrorReason_RFQ_REQUEST_CHANGED               ErrorReason = 78
+	ErrorReason_RFQ_BUYER_INACTIVE                ErrorReason = 79
+	ErrorReason_RFQ_STORE_NOT_OPEN                ErrorReason = 80
+	ErrorReason_RFQ_REQUEST_CLOSED                ErrorReason = 81
+	ErrorReason_RFQ_DESTINATION_MISMATCH          ErrorReason = 82
+	ErrorReason_CANCEL_REASON_REQUIRED            ErrorReason = 83
+	ErrorReason_QUOTE_ORDER_CANCEL_BY_SELLER_ONLY ErrorReason = 84
 )
 
 // Enum value maps for ErrorReason.
@@ -291,86 +293,90 @@ var (
 		80: "RFQ_STORE_NOT_OPEN",
 		81: "RFQ_REQUEST_CLOSED",
 		82: "RFQ_DESTINATION_MISMATCH",
+		83: "CANCEL_REASON_REQUIRED",
+		84: "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY",
 	}
 	ErrorReason_value = map[string]int32{
-		"ERROR_REASON_UNSPECIFIED":      0,
-		"VERSION_CONFLICT":              1,
-		"SELLER_SUSPENDED":              2,
-		"PROSPECT_MATCH_FOUND":          3,
-		"PROSPECT_TAX_ID_HELD":          4,
-		"AGREEMENT_OUTDATED":            5,
-		"SELLER_REQUIREMENT_MISSING":    6,
-		"STORE_OPENING_SUSPENDED":       7,
-		"STORE_OPENING_TERMINATED":      8,
-		"ACCOUNT_HAS_STORE":             9,
-		"ACCOUNT_SUSPENDED":             10,
-		"IDENTITY_ALREADY_LINKED":       11,
-		"REAUTHENTICATION_REQUIRED":     12,
-		"CONTACT_EMAIL_REQUIRED":        13,
-		"CONTENT_TAKEDOWN_ACTIVE":       14,
-		"REVIEW_ALREADY_EXISTS":         15,
-		"ORDER_NOT_REVIEWABLE":          16,
-		"REVIEW_WINDOW_EXPIRED":         17,
-		"SELF_MESSAGE_NOT_ALLOWED":      19,
-		"STORE_CLOSED":                  20,
-		"CHAT_BLOCKED":                  21,
-		"RECEIVER_DELETED":              22,
-		"CRM_TAG_NAME_TAKEN":            23,
-		"REPLAY_CURSOR_EXPIRED":         25,
-		"REPLAY_CURSOR_AHEAD":           26,
-		"REQUIREMENT_NOT_READY":         27,
-		"APPROVAL_PENDING":              28,
-		"APPROVAL_ALREADY_RESOLVED":     29,
-		"RUN_NOT_ACTIVE":                30,
-		"RFQ_RESPONSE_EXPIRED":          31,
-		"RFQ_DECLINED_BY_SELLER":        62,
-		"RFQ_REQUESTER_DELETED":         63,
-		"RFQ_RESPONSE_DEADLINE_PASSED":  64,
-		"RFQ_CHECKOUT_ALREADY_ACTIVE":   33,
-		"AGENT_MONTHLY_QUOTA_EXCEEDED":  35,
-		"IMAGE_QUOTA_EXCEEDED":          36,
-		"IMAGE_SAFETY_BLOCKED":          37,
-		"IMAGE_RECITATION_BLOCKED":      38,
-		"IMAGE_NOT_PRODUCED":            39,
-		"ASSISTANT_TURN_IN_PROGRESS":    40,
-		"ASSISTANT_TURN_FAILED":         41,
-		"PROCUREMENT_RUN_IN_PROGRESS":   42,
-		"COUPON_CAMPAIGN_NOT_ACTIVE":    43,
-		"COUPON_OUTSIDE_WINDOW":         44,
-		"COUPON_NOT_ELIGIBLE":           45,
-		"COUPON_STORE_SUSPENDED":        46,
-		"COUPON_ISSUE_LIMIT_REACHED":    47,
-		"COUPON_QUOTA_EXCEEDED":         48,
-		"RESTOCK_SKU_IN_STOCK":          49,
-		"PRODUCT_NOT_PUBLISHED":         50,
-		"PRODUCT_NOT_PURCHASABLE":       51,
-		"PRODUCT_HAS_ACTIVE_MEASURE":    52,
-		"COUPON_STORE_NOT_FOUND":        53,
-		"COUPON_STORE_NOT_PUBLIC":       54,
-		"SHIPPING_FEE_NOT_CONFIGURED":   55,
-		"CONTENT_MATCH_REVIEW_PENDING":  56,
-		"INSUFFICIENT_STOCK":            57,
-		"CART_LINE_LIMIT_REACHED":       58,
-		"RESTOCK_PRODUCT_DISCONTINUED":  59,
-		"IDEMPOTENCY_KEY_REUSED":        60,
-		"REQUEST_IN_PROGRESS":           61,
-		"CRM_STORE_TAG_LIMIT":           65,
-		"CRM_CUSTOMER_TAG_LIMIT":        66,
-		"REVIEW_HIDDEN":                 67,
-		"REVIEW_REPLY_TAKEN_DOWN":       68,
-		"REVIEW_ITEM_HAS_NO_PRODUCT":    69,
-		"OUT_OF_STOCK":                  70,
-		"PAYMENT_AMOUNT_TOO_SMALL":      72,
-		"DESTINATION_NOT_SERVED":        73,
-		"CHECKOUT_PRICE_CHANGED":        74,
-		"CHECKOUT_CALENDAR_NOT_COVERED": 75,
-		"CHECKOUT_VOUCHER_UNAVAILABLE":  76,
-		"ORDER_STATUS_INVALID":          77,
-		"RFQ_REQUEST_CHANGED":           78,
-		"RFQ_BUYER_INACTIVE":            79,
-		"RFQ_STORE_NOT_OPEN":            80,
-		"RFQ_REQUEST_CLOSED":            81,
-		"RFQ_DESTINATION_MISMATCH":      82,
+		"ERROR_REASON_UNSPECIFIED":          0,
+		"VERSION_CONFLICT":                  1,
+		"SELLER_SUSPENDED":                  2,
+		"PROSPECT_MATCH_FOUND":              3,
+		"PROSPECT_TAX_ID_HELD":              4,
+		"AGREEMENT_OUTDATED":                5,
+		"SELLER_REQUIREMENT_MISSING":        6,
+		"STORE_OPENING_SUSPENDED":           7,
+		"STORE_OPENING_TERMINATED":          8,
+		"ACCOUNT_HAS_STORE":                 9,
+		"ACCOUNT_SUSPENDED":                 10,
+		"IDENTITY_ALREADY_LINKED":           11,
+		"REAUTHENTICATION_REQUIRED":         12,
+		"CONTACT_EMAIL_REQUIRED":            13,
+		"CONTENT_TAKEDOWN_ACTIVE":           14,
+		"REVIEW_ALREADY_EXISTS":             15,
+		"ORDER_NOT_REVIEWABLE":              16,
+		"REVIEW_WINDOW_EXPIRED":             17,
+		"SELF_MESSAGE_NOT_ALLOWED":          19,
+		"STORE_CLOSED":                      20,
+		"CHAT_BLOCKED":                      21,
+		"RECEIVER_DELETED":                  22,
+		"CRM_TAG_NAME_TAKEN":                23,
+		"REPLAY_CURSOR_EXPIRED":             25,
+		"REPLAY_CURSOR_AHEAD":               26,
+		"REQUIREMENT_NOT_READY":             27,
+		"APPROVAL_PENDING":                  28,
+		"APPROVAL_ALREADY_RESOLVED":         29,
+		"RUN_NOT_ACTIVE":                    30,
+		"RFQ_RESPONSE_EXPIRED":              31,
+		"RFQ_DECLINED_BY_SELLER":            62,
+		"RFQ_REQUESTER_DELETED":             63,
+		"RFQ_RESPONSE_DEADLINE_PASSED":      64,
+		"RFQ_CHECKOUT_ALREADY_ACTIVE":       33,
+		"AGENT_MONTHLY_QUOTA_EXCEEDED":      35,
+		"IMAGE_QUOTA_EXCEEDED":              36,
+		"IMAGE_SAFETY_BLOCKED":              37,
+		"IMAGE_RECITATION_BLOCKED":          38,
+		"IMAGE_NOT_PRODUCED":                39,
+		"ASSISTANT_TURN_IN_PROGRESS":        40,
+		"ASSISTANT_TURN_FAILED":             41,
+		"PROCUREMENT_RUN_IN_PROGRESS":       42,
+		"COUPON_CAMPAIGN_NOT_ACTIVE":        43,
+		"COUPON_OUTSIDE_WINDOW":             44,
+		"COUPON_NOT_ELIGIBLE":               45,
+		"COUPON_STORE_SUSPENDED":            46,
+		"COUPON_ISSUE_LIMIT_REACHED":        47,
+		"COUPON_QUOTA_EXCEEDED":             48,
+		"RESTOCK_SKU_IN_STOCK":              49,
+		"PRODUCT_NOT_PUBLISHED":             50,
+		"PRODUCT_NOT_PURCHASABLE":           51,
+		"PRODUCT_HAS_ACTIVE_MEASURE":        52,
+		"COUPON_STORE_NOT_FOUND":            53,
+		"COUPON_STORE_NOT_PUBLIC":           54,
+		"SHIPPING_FEE_NOT_CONFIGURED":       55,
+		"CONTENT_MATCH_REVIEW_PENDING":      56,
+		"INSUFFICIENT_STOCK":                57,
+		"CART_LINE_LIMIT_REACHED":           58,
+		"RESTOCK_PRODUCT_DISCONTINUED":      59,
+		"IDEMPOTENCY_KEY_REUSED":            60,
+		"REQUEST_IN_PROGRESS":               61,
+		"CRM_STORE_TAG_LIMIT":               65,
+		"CRM_CUSTOMER_TAG_LIMIT":            66,
+		"REVIEW_HIDDEN":                     67,
+		"REVIEW_REPLY_TAKEN_DOWN":           68,
+		"REVIEW_ITEM_HAS_NO_PRODUCT":        69,
+		"OUT_OF_STOCK":                      70,
+		"PAYMENT_AMOUNT_TOO_SMALL":          72,
+		"DESTINATION_NOT_SERVED":            73,
+		"CHECKOUT_PRICE_CHANGED":            74,
+		"CHECKOUT_CALENDAR_NOT_COVERED":     75,
+		"CHECKOUT_VOUCHER_UNAVAILABLE":      76,
+		"ORDER_STATUS_INVALID":              77,
+		"RFQ_REQUEST_CHANGED":               78,
+		"RFQ_BUYER_INACTIVE":                79,
+		"RFQ_STORE_NOT_OPEN":                80,
+		"RFQ_REQUEST_CLOSED":                81,
+		"RFQ_DESTINATION_MISMATCH":          82,
+		"CANCEL_REASON_REQUIRED":            83,
+		"QUOTE_ORDER_CANCEL_BY_SELLER_ONLY": 84,
 	}
 )
 
@@ -405,7 +411,7 @@ var File_hawkr_common_v1alpha1_error_reason_proto protoreflect.FileDescriptor
 
 const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\n" +
-	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xf3\x11\n" +
+	"(hawkr/common/v1alpha1/error_reason.proto\x12\x15hawkr.common.v1alpha1*\xb6\x12\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10VERSION_CONFLICT\x10\x01\x12\x14\n" +
@@ -485,7 +491,9 @@ const file_hawkr_common_v1alpha1_error_reason_proto_rawDesc = "" +
 	"\x12RFQ_BUYER_INACTIVE\x10O\x12\x16\n" +
 	"\x12RFQ_STORE_NOT_OPEN\x10P\x12\x16\n" +
 	"\x12RFQ_REQUEST_CLOSED\x10Q\x12\x1c\n" +
-	"\x18RFQ_DESTINATION_MISMATCH\x10R\"\x04\b\x12\x10\x12\"\x04\b\x18\x10\x18\"\x04\b \x10 \"\x04\b\"\x10\"\"\x04\bG\x10G*\x14REVIEW_NOT_REPLYABLE*\rCRM_TAG_LIMIT*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDED*\x1eDELEGATION_HANDOFF_UNAVAILABLEB\x82\x02\n" +
+	"\x18RFQ_DESTINATION_MISMATCH\x10R\x12\x1a\n" +
+	"\x16CANCEL_REASON_REQUIRED\x10S\x12%\n" +
+	"!QUOTE_ORDER_CANCEL_BY_SELLER_ONLY\x10T\"\x04\b\x12\x10\x12\"\x04\b\x18\x10\x18\"\x04\b \x10 \"\x04\b\"\x10\"\"\x04\bG\x10G*\x14REVIEW_NOT_REPLYABLE*\rCRM_TAG_LIMIT*\x14RFQ_RECIPIENT_CLOSED*\x13RFQ_ALREADY_AWARDED*\x1eDELEGATION_HANDOFF_UNAVAILABLEB\x82\x02\n" +
 	"\x19com.hawkr.common.v1alpha1B\x10ErrorReasonProtoP\x01Z]github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1;commonv1alpha1\xa2\x02\x03HCX\xaa\x02\x15Hawkr.Common.V1alpha1\xca\x02\x15Hawkr\\Common\\V1alpha1\xe2\x02!Hawkr\\Common\\V1alpha1\\GPBMetadata\xea\x02\x17Hawkr::Common::V1alpha1b\x06proto3"
 
 var (

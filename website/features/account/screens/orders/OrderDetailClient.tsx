@@ -4,9 +4,12 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	type BuyerOrder,
 	OrderLineReviewState,
+	OrderSource,
 	OrderStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
+	orderingBuyerOrderCancelAction,
+	orderingBuyerOrderCancelQuoteNotice,
 	orderingBuyerOrderConfirmReceiptAction,
 	orderingBuyerOrderPaidBanner,
 	orderingBuyerOrderPayAction,
@@ -20,6 +23,7 @@ import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
+import CancelOrderDialog from "@/features/account/screens/orders/CancelOrderDialog";
 import ConfirmReceiptDialog from "@/features/account/screens/orders/ConfirmReceiptDialog";
 import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/statusBadgeStyles";
 import OrderAmountSummary from "@/features/orders/components/OrderAmountSummary";
@@ -29,6 +33,8 @@ import OrderTimeline from "@/features/orders/components/OrderTimeline";
 import {
 	formatOrderTime,
 	orderStatusText,
+	refundBadgeStatus,
+	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import SellerChatButton from "@/features/seller/components/SellerChatButton";
 import { actionErrorText } from "@/lib/connect/error-text";
@@ -100,6 +106,7 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 	const defaultErrors = useDefaultErrorText();
 	const { order, loading, error, retry } = useBuyerOrder(orderNo);
 	const [confirming, setConfirming] = React.useState(false);
+	const [cancelling, setCancelling] = React.useState(false);
 
 	if (loading && !order) {
 		return (
@@ -158,6 +165,13 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
+						{order.refund ? (
+							<span
+								className={`ml-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refund))}`}
+							>
+								{refundStateText(ut, order.refund)}
+							</span>
+						) : null}
 						{order.timeline?.placedAt
 							? `　${t("createdAt", { time: formatOrderTime(order.timeline.placedAt) })}`
 							: ""}
@@ -170,9 +184,14 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						status={order.status}
 						timeline={order.timeline}
 						cancellation={order.cancellation}
+						refund={order.refund}
 					/>
 
-					<StatusBanner order={order} onConfirm={() => setConfirming(true)} />
+					<StatusBanner
+						order={order}
+						onConfirm={() => setConfirming(true)}
+						onCancel={() => setCancelling(true)}
+					/>
 
 					<div className="grid gap-[18px] lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
 						<div className="lg:col-start-2 lg:row-start-1">
@@ -216,6 +235,11 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 				open={confirming}
 				onClose={() => setConfirming(false)}
 			/>
+			<CancelOrderDialog
+				order={order}
+				open={cancelling}
+				onClose={() => setCancelling(false)}
+			/>
 		</div>
 	);
 }
@@ -223,9 +247,11 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 function StatusBanner({
 	order,
 	onConfirm,
+	onCancel,
 }: {
 	order: BuyerOrder;
 	onConfirm: () => void;
+	onCancel: () => void;
 }) {
 	const ut = useUiText();
 	const times = order.timeline;
@@ -233,6 +259,12 @@ function StatusBanner({
 
 	let text: string;
 	let action: React.ReactNode = null;
+	let notice: React.ReactNode = null;
+	const cancelButton = (
+		<Button variant="bordered" color="default" onClick={onCancel}>
+			{ut(orderingBuyerOrderCancelAction())}
+		</Button>
+	);
 	switch (order.status) {
 		case OrderStatus.PENDING_PAYMENT:
 			text = ut(
@@ -241,9 +273,12 @@ function StatusBanner({
 				}),
 			);
 			action = (
-				<Button href={`/orders/${encodeURIComponent(order.orderNo)}`}>
-					{ut(orderingBuyerOrderPayAction())}
-				</Button>
+				<>
+					{cancelButton}
+					<Button href={`/orders/${encodeURIComponent(order.orderNo)}`}>
+						{ut(orderingBuyerOrderPayAction())}
+					</Button>
+				</>
 			);
 			break;
 		case OrderStatus.PAID:
@@ -252,6 +287,11 @@ function StatusBanner({
 					time: formatOrderTime(times?.handlingDueAt),
 				}),
 			);
+			if (order.source === OrderSource.QUOTE) {
+				notice = <QuoteCancelNotice order={order} />;
+			} else {
+				action = cancelButton;
+			}
 			break;
 		case OrderStatus.SHIPPED:
 			if (confirmedAt) {
@@ -283,10 +323,25 @@ function StatusBanner({
 			className="flex flex-col gap-3 rounded-hkui-lg border border-divider bg-content1 p-4 sm:flex-row sm:items-center sm:justify-between"
 			role="status"
 		>
-			<p className="m-0 text-sm text-hk-body">{text}</p>
+			<div className="flex min-w-0 flex-col gap-2">
+				<p className="m-0 text-sm text-hk-body">{text}</p>
+				{notice}
+			</div>
 			{action ? (
 				<div className="flex flex-wrap gap-2 max-sm:justify-end">{action}</div>
 			) : null}
 		</section>
+	);
+}
+
+function QuoteCancelNotice({ order }: { order: BuyerOrder }) {
+	const ut = useUiText();
+	return (
+		<div className="flex flex-wrap items-center gap-2">
+			<p className="m-0 text-sm text-hk-body">
+				{ut(orderingBuyerOrderCancelQuoteNotice())}
+			</p>
+			{order.store ? <SellerChatButton sellerId={order.store.id} /> : null}
+		</div>
 	);
 }

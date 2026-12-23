@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { Code } from "@connectrpc/connect";
+import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	act,
@@ -34,7 +36,7 @@ vi.mock("@/components/shared/Link", () => ({
 	}) => React.createElement("a", { href, ...rest }, children),
 }));
 vi.mock("@/features/seller/components/SellerChatButton", () => ({
-	default: () => null,
+	default: () => React.createElement("span", { "data-testid": "seller-chat" }),
 }));
 vi.mock("@/lib/auth/use-account-status", () => ({
 	useAccountStatus: () => "signedIn",
@@ -214,7 +216,8 @@ describe("order detail states", () => {
 		}
 		if (c.action === "前往付款")
 			expect(link(c.action)?.getAttribute("href")).toMatch(/\/orders\/O7K1$/);
-		expect(screen.queryByText("取消訂單")).toBeNull();
+		const cancellable = ["pending payment", "paid"].includes(c.state);
+		expect(button("取消訂單") !== null).toBe(cancellable);
 		expect(screen.queryByText("申請退換貨")).toBeNull();
 	});
 
@@ -479,5 +482,204 @@ describe("payment countdown", () => {
 			vi.advanceTimersByTime(24 * 60_000);
 		});
 		expect(screen.getByText("已逾期，等待系統取消")).toBeTruthy();
+	});
+});
+
+const statusInvalid = () =>
+	connectError(Code.FailedPrecondition, "order status", [
+		{
+			desc: ErrorInfoSchema,
+			value: {
+				reason: ErrorReason[ErrorReason.ORDER_STATUS_INVALID],
+				domain: "hawkr",
+			},
+		},
+	]);
+
+describe("buyer cancellation", () => {
+	const openDialog = async () => {
+		fireEvent.click(await screen.findByRole("button", { name: "取消訂單" }));
+		return within(await screen.findByRole("dialog"));
+	};
+	const submit = (dialog: ReturnType<typeof within>) =>
+		fireEvent.click(dialog.getByRole("button", { name: "取消訂單" }));
+
+	function serveCancel(
+		before: string,
+		cancel: () => Response | Promise<Response>,
+		after: Record<string, unknown>,
+	) {
+		let sent = false;
+		return serve({
+			GetOrder: () => connectOk({ order: sent ? after : detail(before) }),
+			CancelOrder: () => {
+				sent = true;
+				return cancel() as Response;
+			},
+		});
+	}
+
+	const cancelled = (refund?: Record<string, unknown>) =>
+		detail("ORDER_STATUS_CANCELLED", {
+			cancellation: {
+				reason: "ORDER_CANCELLATION_REASON_BUYER_REQUESTED",
+				cancelledAt: AT,
+			},
+			...(refund ? { refund } : {}),
+		});
+
+	it("cancels a paid order and shows the refund", async () => {
+		const calls = serveCancel(
+			"ORDER_STATUS_PAID",
+			() => connectOk({ orderNo: "O7K1" }),
+			cancelled({
+				state: "ORDER_REFUND_STATE_IN_PROGRESS",
+				amount: money(660),
+			}),
+		);
+		mountDetail();
+		const dialog = await openDialog();
+		expect(
+			dialog.getByText("NT$ 660 會全額退回原付款方式。取消後無法復原。"),
+		).toBeTruthy();
+		submit(dialog);
+		expect((await screen.findAllByText("退款處理中")).length).toBe(2);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(calls.filter((c) => c.method === "CancelOrder")).toEqual([
+			{ method: "CancelOrder", body: { orderNo: "O7K1" } },
+		]);
+	});
+
+	it.each([
+		["ORDER_REFUND_STATE_REFUNDED", "已退款 NT$ 660"],
+		["ORDER_REFUND_STATE_NOT_COMPLETED", "退款未完成，請聯絡客服"],
+	])("shows %s in the cancellation block", async (state, text) => {
+		serve({
+			GetOrder: () =>
+				connectOk({ order: cancelled({ state, amount: money(660) }) }),
+		});
+		mountDetail();
+		expect(await screen.findByText(text)).toBeTruthy();
+	});
+
+	it("warns that unpaid orders of the same checkout go too", async () => {
+		serve({
+			GetOrder: () =>
+				connectOk({ order: detail("ORDER_STATUS_PENDING_PAYMENT") }),
+		});
+		mountDetail();
+		const dialog = await openDialog();
+		expect(
+			dialog.getByText("同一次結帳中尚未付款的訂單會一併取消。"),
+		).toBeTruthy();
+		expect(dialog.queryByText(/退回原付款方式/)).toBeNull();
+	});
+
+	it("does not promise a refund for a zero amount order", async () => {
+		serve({
+			GetOrder: () =>
+				connectOk({
+					order: detail("ORDER_STATUS_PAID", {
+						amounts: {
+							itemsSubtotal: money(600),
+							shippingFee: money(0),
+							discountAmount: money(600),
+							payableAmount: money(0),
+						},
+					}),
+				}),
+		});
+		mountDetail();
+		const dialog = await openDialog();
+		expect(dialog.getByText("取消後無法復原。")).toBeTruthy();
+		expect(dialog.queryByText(/退/)).toBeNull();
+	});
+
+	it("cannot be dismissed while submitting", async () => {
+		serve({
+			GetOrder: () => connectOk({ order: detail("ORDER_STATUS_PAID") }),
+			CancelOrder: () => new Promise<Response>(() => {}) as unknown as Response,
+		});
+		mountDetail();
+		const dialog = await openDialog();
+		submit(dialog);
+		const busy = (await dialog.findByRole("button", {
+			name: /送出中/,
+		})) as HTMLButtonElement;
+		expect(busy.disabled).toBe(true);
+		expect(
+			(dialog.getByRole("button", { name: "先不要" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+	});
+
+	it.each([
+		["ORDER_STATUS_SHIPPED", "賣家已經出貨，無法取消。收到後可申請退貨。"],
+		["ORDER_STATUS_CANCELLED", "訂單已經取消。"],
+	])("explains an order that became %s", async (status, text) => {
+		serveCancel("ORDER_STATUS_PAID", statusInvalid, detail(status));
+		mountDetail();
+		const dialog = await openDialog();
+		submit(dialog);
+		expect(await dialog.findByText(text)).toBeTruthy();
+		expect(dialog.queryByRole("button", { name: "取消訂單" })).toBeNull();
+	});
+
+	it("keeps the dialog and offers a refresh when the result is unknown", async () => {
+		const calls = serveCancel(
+			"ORDER_STATUS_PAID",
+			() => connectError(Code.Unavailable),
+			cancelled(),
+		);
+		mountDetail();
+		const dialog = await openDialog();
+		submit(dialog);
+		expect(
+			await dialog.findByText(
+				"無法確認是否送出成功。請重新整理查看，再決定要不要重送。",
+				{},
+				{ timeout: 5000 },
+			),
+		).toBeTruthy();
+		const reads = calls.filter((c) => c.method === "GetOrder").length;
+		fireEvent.click(dialog.getByRole("button", { name: "重新整理" }));
+		expect(await dialog.findByText("訂單已經取消。")).toBeTruthy();
+		expect(calls.filter((c) => c.method === "GetOrder").length).toBe(reads + 1);
+	});
+
+	it("sends a paid quote order to the seller instead of a button", async () => {
+		serve({
+			GetOrder: () =>
+				connectOk({
+					order: detail("ORDER_STATUS_PAID", { source: "ORDER_SOURCE_QUOTE" }),
+				}),
+		});
+		mountDetail();
+		expect(
+			await screen.findByText(
+				"這是依你的需求報價的訂單，付款後請聯絡賣家取消。",
+			),
+		).toBeTruthy();
+		expect(screen.getAllByTestId("seller-chat").length).toBe(2);
+		expect(button("取消訂單")).toBeNull();
+	});
+
+	it("labels the refund in the list", async () => {
+		serve({
+			ListOrders: () =>
+				connectOk({
+					orders: [
+						listItem("O1", {
+							status: "ORDER_STATUS_CANCELLED",
+							refund: {
+								state: "ORDER_REFUND_STATE_NOT_COMPLETED",
+								amount: money(660),
+							},
+						}),
+					],
+				}),
+		});
+		mount(React.createElement(OrdersClient));
+		expect(await screen.findByText("退款未完成")).toBeTruthy();
 	});
 });

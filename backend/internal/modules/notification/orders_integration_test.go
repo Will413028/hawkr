@@ -247,3 +247,52 @@ func TestTransferSucceededNotifiesTheSellerAndMergesTheInboxRowPerDay(t *testing
 		t.Fatalf("隔天的轉帳應是另一列，現在 %d 列", n)
 	}
 }
+
+func TestBuyerCancellationNotifiesTheSellerOnlyForAPaidOrder(t *testing.T) {
+	e := setupOrders(t)
+	checkout := uuid.NewV7()
+	pending := e.cancelled(&checkout, "OA", "", []string{"OA"}, nil)
+	pending.Role = ordering.RoleBuyer
+	emit(t, e.fixture, pending)
+	if got := e.sellerRows(t); len(got) != 0 {
+		t.Fatalf("待付款的單被買家取消不通知賣家：%v", got)
+	}
+	if got := e.buyerRows(t); len(got) != 0 {
+		t.Fatalf("操作的一方不通知：%v", got)
+	}
+	paid := e.cancelled(&checkout, "OB", "", []string{"OB"}, nil)
+	paid.Role, paid.Paid = ordering.RoleBuyer, true
+	emit(t, e.fixture, paid)
+	emit(t, e.fixture, paid)
+	if got := e.sellerRows(t); !slices.Equal(got, []string{"order_cancelled_by_buyer_seller"}) {
+		t.Fatalf("賣家收件匣 %v", got)
+	}
+	if got := e.buyerRows(t); len(got) != 0 {
+		t.Fatalf("操作的一方不通知：%v", got)
+	}
+	if got := e.channels(t, e.sellerAccount); !slices.Equal(got, []string{"PUSH"}) {
+		t.Fatalf("賣家渠道 %v", got)
+	}
+}
+
+func TestSellerCancellationNotifiesOnlyTheBuyer(t *testing.T) {
+	e := setupOrders(t)
+	checkout := uuid.NewV7()
+	c := e.cancelled(&checkout, "OA", ordering.CancelReasonSellerCancelled, []string{"OA"}, nil)
+	c.Role, c.Paid, c.Remark, c.RefundAmount = ordering.RoleSeller, true, "缺貨", 660
+	emit(t, e.fixture, c)
+	emit(t, e.fixture, c)
+	if got := e.buyerRows(t); !slices.Equal(got, []string{"order_cancelled_by_seller_buyer"}) {
+		t.Fatalf("買家收件匣 %v", got)
+	}
+	var amount string
+	if err := e.db.Pool().QueryRow(context.Background(), `SELECT params->>'refund_amount' FROM notification.inbox_items WHERE account_id = $1`, e.buyerAccount).Scan(&amount); err != nil || amount != "660" {
+		t.Fatalf("快照的 refund_amount = %q（%v）", amount, err)
+	}
+	if got := e.sellerRows(t); len(got) != 0 {
+		t.Fatalf("操作的一方不通知：%v", got)
+	}
+	if got := e.channels(t, e.buyerAccount); !slices.Equal(got, []string{"EMAIL", "PUSH"}) {
+		t.Fatalf("買家渠道 %v", got)
+	}
+}

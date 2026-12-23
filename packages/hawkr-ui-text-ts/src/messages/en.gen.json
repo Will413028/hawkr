@@ -382,6 +382,12 @@
   },
   "ordering": {
     "BuyerOrder": {
+      "cancel_action": "Cancel order",
+      "cancel_after_shipment": "The seller has shipped this order, so it can't be cancelled.",
+      "cancel_already_cancelled": "This order is already cancelled.",
+      "cancel_paid_body": "{amount} will be refunded to your original payment method. This can't be undone.",
+      "cancel_pending_note": "Unpaid orders from the same checkout will also be cancelled.",
+      "cancel_quote_notice": "This is a made-to-quote order. Ask the seller to cancel it.",
       "confirm_receipt_action": "Confirm receipt",
       "paid_banner": "The seller is expected to ship before {time}.",
       "pay_action": "Pay now",
@@ -405,12 +411,22 @@
       "ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": "Cancelled with another order from the same checkout",
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "Seller did not ship in time",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "Payment not completed in time",
+      "ORDER_CANCELLATION_REASON_SELLER_CANCELLED": "Cancelled by the seller",
       "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "Seller suspended"
     },
     "OrderCancellationRole": {
       "ORDER_CANCELLATION_ROLE_BUYER": "Buyer",
       "ORDER_CANCELLATION_ROLE_SELLER": "Seller",
       "ORDER_CANCELLATION_ROLE_SYSTEM": "System"
+    },
+    "OrderRefund": {
+      "not_completed_notice": "Refund not completed. Please contact support.",
+      "refunded_amount": "Refunded {amount}"
+    },
+    "OrderRefundState": {
+      "ORDER_REFUND_STATE_IN_PROGRESS": "Refund in progress",
+      "ORDER_REFUND_STATE_NOT_COMPLETED": "Refund not completed",
+      "ORDER_REFUND_STATE_REFUNDED": "Refunded"
     },
     "OrderSource": {
       "ORDER_SOURCE_CATALOG": "Product",
@@ -424,6 +440,8 @@
       "ORDER_STATUS_SHIPPED": "Shipped"
     },
     "SellerOrder": {
+      "cancel_action": "Cancel order",
+      "cancel_refund_note": "The buyer gets a full refund.",
       "carrier_name_label": "Carrier name",
       "open_ship_form_action": "Add shipping details",
       "ship_action": "Ship",

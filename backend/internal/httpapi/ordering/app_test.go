@@ -42,6 +42,21 @@ type fakeModule struct {
 	receiptNo    string
 	receiptRes   modordering.ConfirmReceiptResult
 	receiptErr   error
+	cancelBuyer  int64
+	cancelNo     string
+	cancelRes    modordering.CancelOrderResult
+	cancelErr    error
+	sellerCancel *modordering.CancelSellerOrderInput
+}
+
+func (m *fakeModule) CancelOrder(_ context.Context, buyerID int64, orderNo string) (modordering.CancelOrderResult, error) {
+	m.cancelBuyer, m.cancelNo = buyerID, orderNo
+	return m.cancelRes, m.cancelErr
+}
+
+func (m *fakeModule) CancelSellerOrder(_ context.Context, in modordering.CancelSellerOrderInput) (modordering.CancelOrderResult, error) {
+	m.sellerCancel = &in
+	return m.cancelRes, m.cancelErr
 }
 
 func (m *fakeModule) ShipOrder(_ context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error) {
@@ -180,6 +195,9 @@ func TestFieldPathsMatchProtoDescriptors(t *testing.T) {
 	if missing := rpc.CheckFieldPaths((&pb.ConfirmCheckoutRequest{}).ProtoReflect().Descriptor(), confirmPaths); len(missing) > 0 {
 		t.Fatalf("confirmPaths missing: %v", missing)
 	}
+	if missing := rpc.CheckFieldPaths((&pb.CancelSellerOrderRequest{}).ProtoReflect().Descriptor(), cancelSellerPaths); len(missing) > 0 {
+		t.Fatalf("cancelSellerPaths missing: %v", missing)
+	}
 }
 
 func TestProtoIdempotencyLevels(t *testing.T) {
@@ -189,6 +207,8 @@ func TestProtoIdempotencyLevels(t *testing.T) {
 		"ConfirmCheckout":      descriptorpb.MethodOptions_IDEMPOTENT,
 		"ShipOrder":            descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
 		"ConfirmReceipt":       descriptorpb.MethodOptions_IDEMPOTENT,
+		"CancelOrder":          descriptorpb.MethodOptions_IDEMPOTENT,
+		"CancelSellerOrder":    descriptorpb.MethodOptions_IDEMPOTENT,
 		"ListOrders":           descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
 		"GetOrder":             descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
 		"GetOrderStatusCounts": descriptorpb.MethodOptions_NO_SIDE_EFFECTS,
@@ -444,5 +464,57 @@ func TestEveryDeclaredCarrierMapsToAModuleCarrier(t *testing.T) {
 	}
 	if len(seen) != len(modordering.Carriers) {
 		t.Fatalf("proto declares %d carriers, module %d", len(seen), len(modordering.Carriers))
+	}
+}
+
+func TestCancelOrderUsesTheResolvedBuyerAndListsEveryCancelledOrder(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 23, 1, 0, 0, 0, time.UTC)
+	m := &fakeModule{cancelRes: modordering.CancelOrderResult{OrderNo: "O1", Status: modordering.StatusCancelled, CancelledAt: at, CancelledOrderNos: []string{"O1", "O2"}}}
+	h := newTestApp(t, m, &fakeCards{})
+	resp, err := h.CancelOrder(accountCtx(5), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.cancelBuyer != 50 || m.cancelNo != "O1" || !slices.Equal(resp.Msg.GetCancelledOrderNos(), []string{"O1", "O2"}) || resp.Msg.GetStatus() != pb.OrderStatus_ORDER_STATUS_CANCELLED {
+		t.Fatalf("buyer=%d no=%q resp=%v", m.cancelBuyer, m.cancelNo, resp.Msg)
+	}
+}
+
+func TestCancelErrorsKeepTheirReasonAndFieldPath(t *testing.T) {
+	t.Parallel()
+	m := &fakeModule{cancelErr: apperr.FailedPrecondition("seller only").WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)}
+	h := newTestApp(t, m, &fakeCards{})
+	_, err := h.CancelOrder(accountCtx(5), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
+	code, info := errorInfoOf(t, err)
+	if code != connect.CodeFailedPrecondition || info.GetReason() != "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY" {
+		t.Fatalf("code=%v info=%v", code, info)
+	}
+	m.cancelErr = apperr.InvalidInputOn([]string{"remark"}, "a cancellation reason is required").WithReason(apperr.ReasonCancelReasonRequired)
+	_, err = h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1"}))
+	code, info = errorInfoOf(t, err)
+	if code != connect.CodeInvalidArgument || info.GetReason() != "CANCEL_REASON_REQUIRED" || !slices.Equal(fieldViolationPaths(t, err), []string{"remark"}) {
+		t.Fatalf("code=%v info=%v paths=%v", code, info, fieldViolationPaths(t, err))
+	}
+}
+
+func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testing.T) {
+	t.Parallel()
+	m := &fakeModule{cancelRes: modordering.CancelOrderResult{OrderNo: "O1", Status: modordering.StatusCancelled, CancelledAt: time.Date(2026, 12, 23, 1, 0, 0, 0, time.UTC)}}
+	acting := &fakeActing{storeID: 700}
+	h := newTestAppWithActing(t, m, &fakeCards{}, acting)
+	if _, err := h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨"})); err != nil {
+		t.Fatal(err)
+	}
+	if acting.asked != seller.CapOrderContract || m.sellerCancel == nil || *m.sellerCancel != (modordering.CancelSellerOrderInput{StoreID: 700, OrderNo: "O1", Remark: "缺貨"}) {
+		t.Fatalf("acting=%v in=%+v", acting.asked, m.sellerCancel)
+	}
+	refused := &fakeModule{}
+	denied := newTestAppWithActing(t, refused, &fakeCards{}, &fakeActing{err: apperr.PermissionDenied("no")})
+	if _, err := denied.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨"})); err == nil {
+		t.Fatal("expected error")
+	}
+	if refused.sellerCancel != nil {
+		t.Fatal("module must not be called")
 	}
 }

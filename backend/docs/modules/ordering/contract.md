@@ -53,6 +53,8 @@
 | 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
 |---|---|---|---|
 | `ShipOrder` | 不標（`IDEMPOTENCY_UNKNOWN`；`request_id` 必填（UUIDv4），經店家範圍的共用冪等層：同一個 `request_id` 回第一次的回應、只出貨一次；換新的 `request_id` 再送已出貨的訂單回 `ORDER_STATUS_INVALID`） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderFulfill)` 解析（代行時店家來自工作階段）；`order_no` 1–64 runes、`carrier`（`Carrier` enum，必填，不可 `UNSPECIFIED`）、`carrier_name`（只有 `CARRIER_OTHER` 時必填，1–50 runes，其他承運商不可填）、`tracking_no` 1–128 runes（去頭尾空白後驗證）；不提供追蹤連結；顯示文字走 uitext 目錄 `ordering.Carrier.*`；`ShipReturn`（步驟 8）之後共用同一份 `Carrier` 清單；代行要能力 `ORDERS_FULFILL`、稽核動作 `ORDER_SHIP`（守門：`TestOnlyTheSellerOrderReadsAndShippingAreDelegable`）；重複出貨回 `ORDER_STATUS_INVALID`；`ConfirmReceipt` 重複送出冪等（成功、不改期限）；應付 0 元的訂單完成時不入列轉帳；review 的「可評價」依 D35 屬步驟 6（review 的 `order_item_id` 改 UUID），本步完成時只發 `OrderCompleted`；回傳訂單號、狀態、`shipped_at`、`completion_due_at` |
+| `CancelOrder` | `IDEMPOTENT`（買家重送回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；規則見規格 §6.1；回傳訂單號、狀態、`cancelled_order_nos`（這次一併取消的訂單號，含自己）、`cancelled_at`；不可代行 |
+| `CancelSellerOrder` | `IDEMPOTENT`（賣家重送回第一次的結果，新的 `remark` 不覆寫） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderContract)` 解析；`order_no` 1–64 runes、`remark` 必填，去頭尾空白後 1–500 runes（空白回 `CANCEL_REASON_REQUIRED`）；回傳訂單號、狀態、`cancelled_at`；不可代行 |
 | `ConfirmReceipt` | `IDEMPOTENT`（重複確認回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；回傳訂單號、狀態（仍是 `SHIPPED`）、`receipt_confirmed_at`、`completion_due_at` |
 
 - 步驟 6c 查詢契約（`OrderingAppService` 的查詢在 `internal/httpapi/ordering`；後台是 `hawkr.admin.ordering.v1alpha1.OrderingAdminService`）：
@@ -71,12 +73,13 @@
 | `OrderingAdminService.RevealRecipientContact` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.recipient_contacts.reveal`；`order_no` 1–64 個字元；`reason` 必填（買家客訴、配送爭議、法律要求、風險調查，由管理員自行填寫），`case_reference` 選填：空字串視為沒填，有填則 4–200 個字元、至少一個數字、首尾不得有空白、不得含控制字元（與代行的 `case_reference` 同一個驗證）；`reason` 未填或不認得、`case_reference` 不合回 `INVALID_ARGUMENT`，不讀收件資料、不寫紀錄。回完整收件人姓名、電話、地址與 `buyer_note`；同一個 transaction 讀資料並寫 `adminaudit` 紀錄（管理員、程序名、訂單號；`detail` 是理由代碼 `reason`（`BUYER_COMPLAINT`、`DELIVERY_DISPUTE`、`LEGAL_REQUEST`、`RISK_INVESTIGATION`）與有填才有的 `case_reference`，不含姓名、電話、地址與備註），寫不進去就不回資料；訂單不存在回 `NOT_FOUND`、不寫紀錄（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3、`2026-12-22-order-recipient-pii-reveal-reason-masking-retention`） |
 
 - 分頁（三支列表相同）：keyset，排序 `placed_at` 新到舊、同時間依訂單 ID 大到小；`page_size` 0 是 20、超過 50 以 50 計、負數回 `INVALID_ARGUMENT`；`page_token` 帶篩選條件與擁有者的指紋。
-- 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`、`ShipOrder` 要 seller 的 `CapOrderFulfill`（只要求店沒有關閉；店家停權與刪帳等待中仍可履約）。`ConfirmReceipt` 是買家方法，不需 seller 能力。取消方法尚未實作，`CapOrderContract` 目前沒有 ordering 方法使用。
+- 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`、`ShipOrder` 要 seller 的 `CapOrderFulfill`（只要求店沒有關閉；店家停權與刪帳等待中仍可履約）。`ConfirmReceipt` 是買家方法，不需 seller 能力。`CancelSellerOrder` 要 `CapOrderContract`（seller 能力表的「取消出貨與退款受理」，見 `backend/docs/modules/seller/lifecycle.md` §10.1）。
 - 列表期限：買家列表的 `payment_due_at` 每張訂單都有值；賣家列表的 `handling_due_at` 在還沒有出貨期限（未付款、付款前取消）時不帶。兩者與詳情 `timeline` 的同名欄位相同。
 - 明細評價狀態 `OrderLine.review_state`：只有買家的 `ListOrders`、`GetOrder` 填，賣家與後台是 `UNSPECIFIED`。`REVIEWED`：這個訂單項目已有評價（被下架的也算）；`REVIEWABLE`：`CreateReview` 此刻會接受（規則見 `backend/docs/modules/review.md` §2）；其餘是 `NOT_REVIEWABLE`。展示層一次向 review 讀整頁，讀不到時整個請求失敗。
 - 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名以 rune 計：3 個以上是首字＋`***`＋尾字，2 個是首字＋`***`，1 個是 `***`（不透露長度），空字串照回空字串；詳情的 `buyer_note` 回空值，列表本來就不帶備註。兩支 `RevealRecipientContact` 回完整值與備註。店主本人與買家看到的內容不遮。
 - 金額是 `google.type.Money`；`quantity` 是整數；`unit` 只有詢價訂單有值（`hawkr.common.v1alpha1.Unit`）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
-- 取消原因 `OrderCancellationReason` 目前只有系統的四種；其餘原因與沒有原因是 `UNSPECIFIED`，賣家原因隨取消功能定稿。
+- 取消原因 `OrderCancellationReason` 是系統的四種加賣家取消（`SELLER_CANCELLED`）；買家取消帶 `BUYER_REQUESTED`，賣家取消另帶 `remark`。
+- 退款結果 `refund`：買家與賣家的列表與詳情都帶，推導見規格 §6.4；後台沿用自己的 `PaymentRefundStatus` 原始值。
 - 其餘尚未實作的方法的冪等性、停權帳號可否呼叫、請求上限於對應步驟定稿。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
 - 之後的售後回應沿用 `CapOrderFulfill`、取消用 `CapOrderContract`，隨各自步驟定稿。
 - 後台沒有任何售後寫入方法（平台介入裁決不做，B9），也沒有獨立的售後列表與卡住單覆寫；後台訂單詳情內含售後子實體與退款、轉帳請求的唯讀資料（N7）。卡住的單由期限 job 推進（D6、N9）。

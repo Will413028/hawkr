@@ -112,8 +112,8 @@
       "id": "confirm-no-refresh",
       "stack": "website",
       "file": "website/lib/hooks/useBuyerOrders.ts",
-      "old": "onSuccess: () => refresh(),",
-      "new": "onSuccess: () => undefined,",
+      "old": "confirmReceipt({ orderNo }),\n\t\tonSuccess: () => refresh(),",
+      "new": "confirmReceipt({ orderNo }),\n\t\tonSuccess: () => undefined,",
       "test": "features/account/screens/orders/buyerOrders.unit.test.ts confirming from the drawer reloads",
       "why": "確認收貨後列表與計數不更新"
     },

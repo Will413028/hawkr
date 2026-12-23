@@ -58,6 +58,8 @@
 | `order_payment_timeout_buyer` | `OrderCancelled`（原因 `PAYMENT_TIMEOUT`） | BUYER | 收件匣、推播 | 同上（整組一則） | 無 | 同上 |
 | `order_store_suspended_buyer` | `OrderCancelled`（原因 `STORE_SUSPENDED`，帶 `SuspensionEventID`） | BUYER | 收件匣、推播、email | 型別 + 停權事件識別（`seller.StoreSuspended.EventID`）+ 買家 | 無 | `/account/orders` |
 | `order_handling_overdue_buyer` | `OrderCancelled`（原因 `HANDLING_OVERDUE`） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
+| `order_cancelled_by_buyer_seller` | `OrderCancelled`（角色 `BUYER` 且訂單已付款） | STORE | 收件匣、推播 | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
+| `order_cancelled_by_seller_buyer` | `OrderCancelled`（角色 `SELLER`，帶賣家原因） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
 | `order_shipped_buyer` | `OrderShipped` | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
 | `order_new_seller` | `OrderPaid`；0 元成立（不發 `OrderPaid`）用 `OrderPlaced`（已付款） | STORE | 收件匣、推播、email | 型別 + `order_id` | `new_order:<store_id>` | `/seller-center/orders/{orderNo}` |
 | `order_handling_due_soon_seller` | `OrderHandlingDueSoon` | STORE | 收件匣、推播 | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
@@ -67,7 +69,8 @@
 規則：
 
 - 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
-- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨、確認收貨（不通知賣家）、訂單完成。
+- 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
+- 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。
 - 停權取消通知不含受影響訂單數：取消以結帳群組為單位在各自的 transaction 完成，事件發布時買家的總數未知，冪等鍵又是每次停權每位買家第一則勝出，寫數量會少算。
 - 型別尚未實作、列在這裡只是為了不重複裁決：
 

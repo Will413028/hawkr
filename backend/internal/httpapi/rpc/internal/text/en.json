@@ -24,6 +24,9 @@
     "ASSISTANT_TURN_IN_PROGRESS": {
       "message": "This conversation still has a reply in progress. Please wait for it to finish before sending."
     },
+    "CANCEL_REASON_REQUIRED": {
+      "message": "Enter a reason."
+    },
     "CART_LINE_LIMIT_REACHED": {
       "message": "Your cart can hold at most {max} items. Remove some before adding more."
     },
@@ -134,6 +137,9 @@
     },
     "PROSPECT_TAX_ID_HELD": {
       "message": "This tax ID is already used by another prospect."
+    },
+    "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY": {
+      "message": "This is a made-to-quote order. Ask the seller to cancel it."
     },
     "REAUTHENTICATION_REQUIRED": {
       "message": "This action needs you to sign in again to confirm your identity. Please sign in again and retry."

@@ -605,11 +605,16 @@ func (p *releaseTrackingPayments) PaymentsByOrderNos(_ context.Context, orderNos
 
 func (f *lifecycleFixture) fulfillmentServiceWith(t *testing.T, payments fulfillment.Payments) *fulfillment.Service {
 	t.Helper()
+	return fulfillment.New(f.fulfillmentDeps(t, payments))
+}
+
+func (f *lifecycleFixture) fulfillmentDeps(t *testing.T, payments fulfillment.Payments) fulfillment.Deps {
+	t.Helper()
 	queue, err := jobs.NewInsertOnly(f.d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fulfillment.New(fulfillment.Deps{
+	return fulfillment.Deps{
 		DB:        f.d,
 		Calendar:  f.calendar,
 		Events:    f.bus,
@@ -617,6 +622,7 @@ func (f *lifecycleFixture) fulfillmentServiceWith(t *testing.T, payments fulfill
 		Catalog:   f.catalog,
 		Coupon:    f.coupon,
 		Payments:  payments,
+		Pending:   f.ordering.lifecycle,
 		Workspace: f.workspace,
 		NewID:     uuid.NewV7,
 		Now: func() time.Time {
@@ -624,7 +630,7 @@ func (f *lifecycleFixture) fulfillmentServiceWith(t *testing.T, payments fulfill
 			defer f.mu.Unlock()
 			return f.now
 		},
-	})
+	}
 }
 
 func TestStep5aCompleteOrderRechecksDeadlineAndOpenAfterSaleUnderLockAndRollsBack(t *testing.T) {

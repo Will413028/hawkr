@@ -14,6 +14,8 @@ import { buyerOrderStatusBadgeClass } from "@/features/account/screens/orders/st
 import {
 	formatOrderMoney,
 	orderStatusText,
+	refundBadgeStatus,
+	refundStateText,
 } from "@/features/orders/components/orderPresentation";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { optionalText, useUiText } from "@/lib/i18n/ui-text";
@@ -59,10 +61,19 @@ export default function BuyerOrderRow({
 							{store?.name}
 						</strong>
 					</span>
-					<span
-						className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(order.status)}`}
-					>
-						{orderStatusText(ut, order.status)}
+					<span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+						<span
+							className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(order.status)}`}
+						>
+							{orderStatusText(ut, order.status)}
+						</span>
+						{order.refund ? (
+							<span
+								className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refund))}`}
+							>
+								{refundStateText(ut, order.refund)}
+							</span>
+						) : null}
 					</span>
 				</div>
 				<div className="flex gap-3 items-center">

@@ -159,6 +159,19 @@ func toCancellation(c *modordering.OrderCancellation) *pb.OrderCancellation {
 	}
 }
 
+func toOrderRefund(o modordering.Order, refunds map[uuid.UUID]modordering.OrderRefund) (*pb.OrderRefund, error) {
+	r, ok := refunds[o.ID]
+	if !ok {
+		return nil, nil
+	}
+	amounts := rpc.NewAmounts(o.Currency)
+	out := &pb.OrderRefund{State: rpc.EnumToProto[pb.OrderRefundState](r.State), Amount: amounts.Of(r.Amount)}
+	if err := amounts.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func optionalTime(t *time.Time) *timestamppb.Timestamp {
 	if t == nil {
 		return nil

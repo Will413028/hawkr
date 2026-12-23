@@ -663,6 +663,8 @@
 		"faqMetaDescription": "Hawkr 常見問題一次解答：從註冊登入、下單流程與付款方式，到配送到貨時間、退換貨與售後處理，以及賣家入駐流程、帳號設定等常見疑問，全部整理在這裡。無論你是第一次採買的買家或想上架的賣家，都能更快上手平台操作，安心採買與販售每一天的新鮮食材。",
 		"faqVipQuestion": "如何將客戶設為VIP？",
 		"faqVipAnswer": "進入「客戶管理」點選客戶開啟詳情，使用上方分類按鈕即可設定為一般或VIP。",
+		"faqBuyerCancelAnswer": "訂單目前無法修改。賣家出貨前，你可以在「我的訂單」取消訂單；依你的需求報價的詢價訂單，付款後請聯絡賣家取消。已出貨的訂單請改走退換貨流程。",
+		"faqSellerCancelStepReason": "填寫取消原因（買家看得到）。",
 		"faqVipStepPick": "使用上方分類按鈕選擇一般／VIP。",
 		"guideCustomerFilter": "用「全部」「VIP」切換類型，並可以依標籤篩選與排序。",
 		"guideCustomerClass": "用「客戶分類」設定「一般」或「VIP」。",
@@ -887,6 +889,21 @@
 			"payable": "實付",
 			"paidAt": "付款時間：{time}"
 		}
+	},
+	"orderCancel": {
+		"title": "取消訂單？",
+		"sellerTitle": "取消這筆訂單？",
+		"irreversible": "取消後無法復原。",
+		"keep": "先不要",
+		"close": "關閉",
+		"pending": "送出中…",
+		"reason": "取消原因（買家看得到）",
+		"reasonRequired": "請填寫取消原因",
+		"reasonTooLong": "取消原因最多 {max} 字。",
+		"cancelled": "已取消訂單",
+		"changed": "這筆訂單的狀態已經改變，已為你重新整理。",
+		"unknownResult": "無法確認是否送出成功。請重新整理查看，再決定要不要重送。",
+		"refresh": "重新整理"
 	},
 	"buyerOrders": {
 		"list": {

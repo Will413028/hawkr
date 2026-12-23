@@ -50,6 +50,15 @@ type OrderParams struct {
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
+type OrderSellerCancelledParams struct {
+	BuyerID      int64     `json:"buyer_id"`
+	OrderID      uuid.UUID `json:"order_id"`
+	OrderNo      string    `json:"order_no"`
+	Reason       string    `json:"reason"`
+	RefundAmount int64     `json:"refund_amount"`
+	OccurredAt   time.Time `json:"occurred_at"`
+}
+
 type OrderHandlingDueSoonParams struct {
 	StoreID       int64     `json:"store_id"`
 	OrderID       uuid.UUID `json:"order_id"`
@@ -73,7 +82,7 @@ var exampleCheckoutID = uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
 
 var orderTypes = []Entry{
 	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
-	orderNewSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
+	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
 }
 
 func groupKey(checkoutID *uuid.UUID, orderID uuid.UUID) string {
@@ -267,6 +276,38 @@ var orderHandlingOverdueSeller = Define(func() Definition[OrderParams] {
 	}
 	return d
 }())
+
+var orderCancelledByBuyerSeller = Define(func() Definition[OrderParams] {
+	d := storeOrderDefinition("order_cancelled_by_buyer_seller", "ordering.OrderCancelled.OrderID", model.PresentationOrder, inboxPush)
+	d.Text = func(l uitext.Locale, p OrderParams) (Content, error) {
+		return Content{Title: text.OrderCancelledByBuyerSellerTitle(l), Body: text.OrderCancelledByBuyerSellerBody(l, text.OrderCancelledByBuyerSellerBodyArgs{OrderNo: p.OrderNo})}, nil
+	}
+	return d
+}())
+
+var orderCancelledBySellerBuyer = Define(Definition[OrderSellerCancelledParams]{
+	Name:              "order_cancelled_by_seller_buyer",
+	Audiences:         []model.Audience{model.AudienceBuyer},
+	Category:          model.CategoryOrder,
+	Presentation:      model.PresentationRefund,
+	StateHint:         model.StateHintOrder,
+	Channels:          inboxPushEmail,
+	IdempotencySource: "ordering.OrderCancelled.OrderID",
+	IdempotencyKey:    func(p OrderSellerCancelledParams) string { return p.OrderID.String() },
+	OccurredAt:        func(p OrderSellerCancelledParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p OrderSellerCancelledParams) (*Expansion, error) {
+		return BuyerRecipient(ctx, r, p.BuyerID)
+	},
+	Text: func(l uitext.Locale, p OrderSellerCancelledParams) (Content, error) {
+		body := text.OrderCancelledBySellerBuyerNoRefundBody(l, text.OrderCancelledBySellerBuyerNoRefundBodyArgs{OrderNo: p.OrderNo, Reason: p.Reason})
+		if p.RefundAmount > 0 {
+			body = text.OrderCancelledBySellerBuyerBody(l, text.OrderCancelledBySellerBuyerBodyArgs{OrderNo: p.OrderNo, Reason: p.Reason})
+		}
+		return Content{Title: text.OrderCancelledBySellerBuyerTitle(l), Body: body}, nil
+	},
+	DeepLink: func(p OrderSellerCancelledParams) string { return buyerOrderLink([]string{p.OrderNo}) },
+	Example:  OrderSellerCancelledParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, Reason: "Out of stock", RefundAmount: 660, OccurredAt: exampleAt},
+})
 
 var orderHandlingDueSoonSeller = Define(Definition[OrderHandlingDueSoonParams]{
 	Name:              "order_handling_due_soon_seller",

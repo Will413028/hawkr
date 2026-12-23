@@ -153,6 +153,18 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
 	case "notification.NotificationChannel":
 		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+	case "ordering.BuyerOrder.cancel_action":
+		return t.OrderingBuyerOrderCancelAction(), true
+	case "ordering.BuyerOrder.cancel_after_shipment":
+		return t.OrderingBuyerOrderCancelAfterShipment(), true
+	case "ordering.BuyerOrder.cancel_already_cancelled":
+		return t.OrderingBuyerOrderCancelAlreadyCancelled(), true
+	case "ordering.BuyerOrder.cancel_paid_body":
+		return t.OrderingBuyerOrderCancelPaidBody(goldenString(c, "amount")), true
+	case "ordering.BuyerOrder.cancel_pending_note":
+		return t.OrderingBuyerOrderCancelPendingNote(), true
+	case "ordering.BuyerOrder.cancel_quote_notice":
+		return t.OrderingBuyerOrderCancelQuoteNotice(), true
 	case "ordering.BuyerOrder.confirm_receipt_action":
 		return t.OrderingBuyerOrderConfirmReceiptAction(), true
 	case "ordering.BuyerOrder.paid_banner":
@@ -171,10 +183,20 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderCancellationReason(goldenEnum(c.Value, "ORDER_CANCELLATION_REASON_"))
 	case "ordering.OrderCancellationRole":
 		return t.OrderingOrderCancellationRole(goldenEnum(c.Value, "ORDER_CANCELLATION_ROLE_"))
+	case "ordering.OrderRefund.not_completed_notice":
+		return t.OrderingOrderRefundNotCompletedNotice(), true
+	case "ordering.OrderRefund.refunded_amount":
+		return t.OrderingOrderRefundRefundedAmount(goldenString(c, "amount")), true
+	case "ordering.OrderRefundState":
+		return t.OrderingOrderRefundState(goldenEnum(c.Value, "ORDER_REFUND_STATE_"))
 	case "ordering.OrderSource":
 		return t.OrderingOrderSource(goldenEnum(c.Value, "ORDER_SOURCE_"))
 	case "ordering.OrderStatus":
 		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
+	case "ordering.SellerOrder.cancel_action":
+		return t.OrderingSellerOrderCancelAction(), true
+	case "ordering.SellerOrder.cancel_refund_note":
+		return t.OrderingSellerOrderCancelRefundNote(), true
 	case "ordering.SellerOrder.carrier_name_label":
 		return t.OrderingSellerOrderCarrierNameLabel(), true
 	case "ordering.SellerOrder.open_ship_form_action":

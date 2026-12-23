@@ -191,6 +191,7 @@ const (
 	CancelReasonStoreSuspended         CancellationReason = "STORE_SUSPENDED"
 	CancelReasonCheckoutGroupCancelled CancellationReason = "CHECKOUT_GROUP_CANCELLED"
 	CancelReasonHandlingOverdue        CancellationReason = "HANDLING_OVERDUE"
+	CancelReasonSellerCancelled        CancellationReason = "SELLER_CANCELLED"
 )
 
 type OrderPaid struct {
@@ -206,14 +207,17 @@ type OrderPaid struct {
 }
 
 type OrderCancelled struct {
-	OrderID     uuid.UUID
-	OrderNo     string
-	CheckoutID  *uuid.UUID
-	BuyerID     int64
-	StoreID     int64
-	Role        CancellationRole
-	ReasonCode  CancellationReason
-	CancelledAt time.Time
+	OrderID      uuid.UUID
+	OrderNo      string
+	CheckoutID   *uuid.UUID
+	BuyerID      int64
+	StoreID      int64
+	Role         CancellationRole
+	ReasonCode   CancellationReason
+	CancelledAt  time.Time
+	Paid         bool
+	Remark       string
+	RefundAmount int64
 
 	GroupOrderNos     []string
 	SuspensionEventID *uuid.UUID
@@ -268,6 +272,19 @@ const (
 	RoleSeller CancellationRole = "SELLER"
 	RoleSystem CancellationRole = "SYSTEM"
 )
+
+type RefundState string
+
+const (
+	RefundStateInProgress   RefundState = "IN_PROGRESS"
+	RefundStateRefunded     RefundState = "REFUNDED"
+	RefundStateNotCompleted RefundState = "NOT_COMPLETED"
+)
+
+type OrderRefund struct {
+	State  RefundState
+	Amount int64
+}
 
 type ReturnStatus string
 

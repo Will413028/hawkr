@@ -1122,6 +1122,48 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingBuyerOrderCancelAction() string {
+	if t.Locale() == EN {
+		return "Cancel order"
+	}
+	return "取消訂單"
+}
+
+func (t Text) OrderingBuyerOrderCancelAfterShipment() string {
+	if t.Locale() == EN {
+		return "The seller has shipped this order, so it can't be cancelled."
+	}
+	return "賣家已經出貨，無法取消。收到後可申請退貨。"
+}
+
+func (t Text) OrderingBuyerOrderCancelAlreadyCancelled() string {
+	if t.Locale() == EN {
+		return "This order is already cancelled."
+	}
+	return "訂單已經取消。"
+}
+
+func (t Text) OrderingBuyerOrderCancelPaidBody(amount string) string {
+	if t.Locale() == EN {
+		return amount + " will be refunded to your original payment method. This can't be undone."
+	}
+	return amount + " 會全額退回原付款方式。取消後無法復原。"
+}
+
+func (t Text) OrderingBuyerOrderCancelPendingNote() string {
+	if t.Locale() == EN {
+		return "Unpaid orders from the same checkout will also be cancelled."
+	}
+	return "同一次結帳中尚未付款的訂單會一併取消。"
+}
+
+func (t Text) OrderingBuyerOrderCancelQuoteNotice() string {
+	if t.Locale() == EN {
+		return "This is a made-to-quote order. Ask the seller to cancel it."
+	}
+	return "這是依你的需求報價的訂單，付款後請聯絡賣家取消。"
+}
+
 func (t Text) OrderingBuyerOrderConfirmReceiptAction() string {
 	if t.Locale() == EN {
 		return "Confirm receipt"
@@ -1225,6 +1267,8 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 			return "Cancelled with another order from the same checkout", true
 		case "HANDLING_OVERDUE":
 			return "Seller did not ship in time", true
+		case "SELLER_CANCELLED":
+			return "Cancelled by the seller", true
 		}
 	}
 	switch v {
@@ -1236,6 +1280,8 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 		return "同次結帳的訂單一併取消", true
 	case "HANDLING_OVERDUE":
 		return "賣家逾期未出貨", true
+	case "SELLER_CANCELLED":
+		return "賣家取消", true
 	}
 	return "", false
 }
@@ -1258,6 +1304,42 @@ func (t Text) OrderingOrderCancellationRole(v string) (string, bool) {
 		return "賣家", true
 	case "SYSTEM":
 		return "系統", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingOrderRefundNotCompletedNotice() string {
+	if t.Locale() == EN {
+		return "Refund not completed. Please contact support."
+	}
+	return "退款未完成，請聯絡客服"
+}
+
+func (t Text) OrderingOrderRefundRefundedAmount(amount string) string {
+	if t.Locale() == EN {
+		return "Refunded " + amount
+	}
+	return "已退款 " + amount
+}
+
+func (t Text) OrderingOrderRefundState(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "IN_PROGRESS":
+			return "Refund in progress", true
+		case "REFUNDED":
+			return "Refunded", true
+		case "NOT_COMPLETED":
+			return "Refund not completed", true
+		}
+	}
+	switch v {
+	case "IN_PROGRESS":
+		return "退款處理中", true
+	case "REFUNDED":
+		return "已退款", true
+	case "NOT_COMPLETED":
+		return "退款未完成", true
 	}
 	return "", false
 }
@@ -1308,6 +1390,20 @@ func (t Text) OrderingOrderStatus(v string) (string, bool) {
 		return "已取消", true
 	}
 	return "", false
+}
+
+func (t Text) OrderingSellerOrderCancelAction() string {
+	if t.Locale() == EN {
+		return "Cancel order"
+	}
+	return "取消訂單"
+}
+
+func (t Text) OrderingSellerOrderCancelRefundNote() string {
+	if t.Locale() == EN {
+		return "The buyer gets a full refund."
+	}
+	return "會全額退款給買家。"
 }
 
 func (t Text) OrderingSellerOrderCarrierNameLabel() string {

@@ -1,6 +1,6 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import { Code } from "@connectrpc/connect";
-import { adminCatalogCollectionKind, adminCommonContactRevealReason, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, adminOrderingRecipientRevealReason, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnit, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, orderingBuyerOrderConfirmReceiptAction, orderingBuyerOrderPaidBanner, orderingBuyerOrderPayAction, orderingBuyerOrderPendingPaymentBanner, orderingBuyerOrderReceiptConfirmedBanner, orderingBuyerOrderShippedBanner, orderingCarrier, orderingOrderCancellationReason, orderingOrderCancellationRole, orderingOrderSource, orderingOrderStatus, orderingSellerOrderCarrierNameLabel, orderingSellerOrderOpenShipFormAction, orderingSellerOrderShipAction, orderingSellerOrderShipByBanner, orderingSellerOrderShippingTitle, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, procurementSellerResponseStatus, procurementSellerResponseStatusSellerBanner, procurementWriteClosedReasonSellerBanner, procurementWriteClosedReasonSellerBannerOpenQuote, procurementWriteClosedReasonSellerLabel, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerShippingRateKind, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
+import { adminCatalogCollectionKind, adminCommonContactRevealReason, adminDelegationAuditOrigin, adminDelegationAuthorizationAction, adminDelegationAuthorizationSource, adminDelegationAuthorizationSourceReferenceHint, adminDelegationAuthorizationStatusFilter, adminDelegationGrantOutcome, adminDelegationGrantOutcomeSavedNotice, adminDelegationPreflightDenial, adminModerationCaseReportOutcomeUnset, adminOrderingRecipientRevealReason, assistantAssistantTool, buyerGender, buyerProfileDeletedName, buyerProfileGenderUnset, catalogHashtagMatch, catalogProductAvailability, catalogProductDiscontinuedNotice, catalogProductSort, catalogProductStatus, chatMessageUnsupportedKind, chatPreviewErased, chatPreviewHidden, chatPreviewImage, commonError, commonPolicyCategory, commonStoreCardClosedStore, commonStoreCardStatus, commonUnit, commonUnknown, couponCampaignStatus, couponDiscountType, couponTargetType, couponVoucherOrigin, couponVoucherStatus, crmCustomerSort, crmCustomerType, delegationAuditAction, delegationAuditResourceType, delegationAuditResult, delegationAuditResultDiffSummaryEmpty, delegationAuditResultNoDiffNotice, delegationCapability, delegationDelegationReason, delegationDelegationReasonSellerView, delegationDelegationStatus, delegationDelegationStatusDurationUnknown, delegationDelegationStatusOpenEndText, delegationRiskLevel, delegationRiskLevelOperationBadge, delegationSellerDelegationState, discoveryHomeBlockKind, mediaRejectReason, moderationCommunityReportOutcomeUnset, moderationReportOutcome, moderationReportTargetKind, notificationNotificationCategory, notificationNotificationChannel, orderingBuyerOrderCancelAction, orderingBuyerOrderCancelAfterShipment, orderingBuyerOrderCancelAlreadyCancelled, orderingBuyerOrderCancelPaidBody, orderingBuyerOrderCancelPendingNote, orderingBuyerOrderCancelQuoteNotice, orderingBuyerOrderConfirmReceiptAction, orderingBuyerOrderPaidBanner, orderingBuyerOrderPayAction, orderingBuyerOrderPendingPaymentBanner, orderingBuyerOrderReceiptConfirmedBanner, orderingBuyerOrderShippedBanner, orderingCarrier, orderingOrderCancellationReason, orderingOrderCancellationRole, orderingOrderRefundNotCompletedNotice, orderingOrderRefundRefundedAmount, orderingOrderRefundState, orderingOrderSource, orderingOrderStatus, orderingSellerOrderCancelAction, orderingSellerOrderCancelRefundNote, orderingSellerOrderCarrierNameLabel, orderingSellerOrderOpenShipFormAction, orderingSellerOrderShipAction, orderingSellerOrderShipByBanner, orderingSellerOrderShippingTitle, paymentEarningsHoldReason, paymentPaymentAccountStatus, paymentPaymentAnomalyKind, paymentPaymentAnomalyOutcome, paymentPaymentAnomalyResolutionReason, paymentPaymentMovementKind, paymentPaymentMovementStatus, paymentPaymentRefundStatus, paymentPaymentStatus, paymentRequirementCollection, paymentSettlementBlockedReason, procurementCancelDisposition, procurementQuoteAcceptability, procurementRejectionReason, procurementRunFailureReason, procurementSellerResponseStatus, procurementSellerResponseStatusSellerBanner, procurementWriteClosedReasonSellerBanner, procurementWriteClosedReasonSellerBannerOpenQuote, procurementWriteClosedReasonSellerLabel, reviewReviewAuthorAnonymousName, reviewReviewRatingLabel1, reviewReviewRatingLabel2, reviewReviewRatingLabel3, reviewReviewRatingLabel4, reviewReviewRatingLabel5, sellerContentKind, sellerInquiryKind, sellerInquiryReplyChannel, sellerInquiryState, sellerKYCApplicationDecideTime, sellerKYCApplicationSubmitTime, sellerKYCField, sellerKYCStatus, sellerMeasureAppealDeadline, sellerMeasureBasis, sellerMeasureKind, sellerMeasureMetaKind, sellerMeasureMetaSeverity, sellerMeasureMetaTerminationGround, sellerMeasureRejectionCooldownWarning, sellerMeasureRemovedContentsCleared, sellerMeasureRemovedContentsHeading, sellerMeasureRequestKind, sellerMeasureRequestKindSubmittedNote, sellerMeasureRequestReplyNote, sellerMeasureRequestState, sellerMeasureRequestStateWithKind, sellerMeasureState, sellerMeasureSuspensionActiveOpen, sellerMeasureSuspensionActiveUntil, sellerMeasureSuspensionEnded, sellerMeasureTerminationEffective, sellerMeasureTerminationEffectiveEnded, sellerMeasureTerminationNotice, sellerMeasureTitleFallback, sellerMeasureTitleRisk, sellerMeasureTitleRiskFallback, sellerMeasureViewContentLink, sellerOnboardingActionButton, sellerOnboardingTaskIdDescription, sellerOnboardingTaskIdPanelDescription, sellerOnboardingTaskIdPanelTitle, sellerPaymentAccountPayoutsInactiveNote, sellerReportOutcome, sellerRevokeReason, sellerRiskGround, sellerSellerRequirement, sellerShippingRateKind, sellerStoreField, sellerStoreReportOutcomeUnset, sellerTerminationGround, sellerViolationSeverity, socialCommentStatePlaceholder } from "../src/keys.gen";
 import { sellerMeasureRequestStateWithKindStaff } from "../src/zh-tw.gen";
 import type { UiMessage } from "../src/message";
 
@@ -260,12 +260,17 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": 3,
 	"hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": 4,
 	"hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": 1,
+	"hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": 5,
 	"hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": 2,
 	"hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_UNSPECIFIED": 0,
 	"hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": 1,
 	"hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER": 2,
 	"hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": 3,
 	"hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_UNSPECIFIED": 0,
+	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": 1,
+	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": 3,
+	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": 2,
+	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_UNSPECIFIED": 0,
 	"hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_CATALOG": 1,
 	"hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_QUOTE": 2,
 	"hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_UNSPECIFIED": 0,
@@ -711,6 +716,24 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "notification.NotificationChannel": {
 		return notificationNotificationChannel(num("hawkr.notification.v1alpha1.NotificationChannel", c.value));
 	}
+	case "ordering.BuyerOrder.cancel_action": {
+		return orderingBuyerOrderCancelAction();
+	}
+	case "ordering.BuyerOrder.cancel_after_shipment": {
+		return orderingBuyerOrderCancelAfterShipment();
+	}
+	case "ordering.BuyerOrder.cancel_already_cancelled": {
+		return orderingBuyerOrderCancelAlreadyCancelled();
+	}
+	case "ordering.BuyerOrder.cancel_paid_body": {
+		return orderingBuyerOrderCancelPaidBody({ amount: p.amount as string });
+	}
+	case "ordering.BuyerOrder.cancel_pending_note": {
+		return orderingBuyerOrderCancelPendingNote();
+	}
+	case "ordering.BuyerOrder.cancel_quote_notice": {
+		return orderingBuyerOrderCancelQuoteNotice();
+	}
 	case "ordering.BuyerOrder.confirm_receipt_action": {
 		return orderingBuyerOrderConfirmReceiptAction();
 	}
@@ -738,11 +761,26 @@ export function goldenMessage(c: GoldenCase): UiMessage | undefined {
 	case "ordering.OrderCancellationRole": {
 		return orderingOrderCancellationRole(num("hawkr.ordering.v1alpha1.OrderCancellationRole", c.value));
 	}
+	case "ordering.OrderRefund.not_completed_notice": {
+		return orderingOrderRefundNotCompletedNotice();
+	}
+	case "ordering.OrderRefund.refunded_amount": {
+		return orderingOrderRefundRefundedAmount({ amount: p.amount as string });
+	}
+	case "ordering.OrderRefundState": {
+		return orderingOrderRefundState(num("hawkr.ordering.v1alpha1.OrderRefundState", c.value));
+	}
 	case "ordering.OrderSource": {
 		return orderingOrderSource(num("hawkr.ordering.v1alpha1.OrderSource", c.value));
 	}
 	case "ordering.OrderStatus": {
 		return orderingOrderStatus(num("hawkr.ordering.v1alpha1.OrderStatus", c.value));
+	}
+	case "ordering.SellerOrder.cancel_action": {
+		return orderingSellerOrderCancelAction();
+	}
+	case "ordering.SellerOrder.cancel_refund_note": {
+		return orderingSellerOrderCancelRefundNote();
 	}
 	case "ordering.SellerOrder.carrier_name_label": {
 		return orderingSellerOrderCarrierNameLabel();

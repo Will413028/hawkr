@@ -328,3 +328,33 @@ func TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt(t *testing.T) {
 		t.Fatalf("expected ordering.job_discarded structured log, got %s", logBuf.String())
 	}
 }
+
+func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
+	checkoutID, orderID := uuid.NewV7(), uuid.NewV7()
+	r := newFakeRepo()
+	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{{ID: orderID, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 11}}
+	attempts := 0
+	r.cancelHook = func() []store.CancelPendingOrdersByIDsRow {
+		attempts++
+		return nil
+	}
+	svc := newWithRepo(Deps{
+		Workspace: &fakeWorkspace{},
+		Jobs:      &recordingJobs{},
+		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:   &fakeCatalog{},
+		Coupon:    &fakeCoupon{},
+		Payments:  &fakePayments{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return now },
+	}, r)
+
+	if err := svc.CancelPendingByBuyer(context.Background(), &checkoutID, orderID); err != nil {
+		t.Fatalf("CancelPendingByBuyer() = %v, want nil so the order status decides the answer", err)
+	}
+	if attempts != maxGroupCancelRetries || len(r.cancelEvts) != 0 {
+		t.Fatalf("attempts = %d events = %+v", attempts, r.cancelEvts)
+	}
+}

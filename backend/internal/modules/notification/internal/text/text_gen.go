@@ -446,6 +446,60 @@ func KycRejectedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家審核被退回", Locale: uitext.ZhTW}
 }
 
+type OrderCancelledByBuyerSellerBodyArgs struct {
+	OrderNo string
+}
+
+func OrderCancelledByBuyerSellerBody(l uitext.Locale, a OrderCancelledByBuyerSellerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer cancelled order " + a.OrderNo + ". Any payment received will be refunded to the buyer.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "買家取消了訂單 " + a.OrderNo + "，已收的款項會退回買家。", Locale: uitext.ZhTW}
+}
+
+func OrderCancelledByBuyerSellerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The buyer cancelled an order", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "買家取消了訂單", Locale: uitext.ZhTW}
+}
+
+type OrderCancelledBySellerBuyerBodyArgs struct {
+	OrderNo string
+	Reason  string
+}
+
+func OrderCancelledBySellerBuyerBody(l uitext.Locale, a OrderCancelledBySellerBuyerBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller cancelled order " + a.OrderNo + ". You will get a full refund. Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已被賣家取消，款項會全額退款。取消原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
+func OrderCancelledBySellerBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller cancelled your order", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "賣家取消了你的訂單", Locale: uitext.ZhTW}
+}
+
+type OrderCancelledBySellerBuyerNoRefundBodyArgs struct {
+	OrderNo string
+	Reason  string
+}
+
+func OrderCancelledBySellerBuyerNoRefundBody(l uitext.Locale, a OrderCancelledBySellerBuyerNoRefundBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The seller cancelled order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已被賣家取消。取消原因：" + a.Reason, Locale: uitext.ZhTW}
+}
+
 type OrderHandlingDueSoonSellerBodyArgs struct {
 	Deadline string
 	OrderNo  string
@@ -454,9 +508,9 @@ type OrderHandlingDueSoonSellerBodyArgs struct {
 func OrderHandlingDueSoonSellerBody(l uitext.Locale, a OrderHandlingDueSoonSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " must ship before " + a.Deadline + ". After that the system cancels it and refunds the buyer.", Locale: uitext.EN}
+		return uitext.Message{Text: "Order " + a.OrderNo + " must ship before " + a.Deadline + ". After that the system cancels it and refunds any payment received to the buyer.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 須在 " + a.Deadline + " 前出貨，逾期系統會自動取消並退款給買家。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 須在 " + a.Deadline + " 前出貨，逾期系統會自動取消，已收的款項會退回買家。", Locale: uitext.ZhTW}
 }
 
 func OrderHandlingDueSoonSellerTitle(l uitext.Locale) uitext.Message {
@@ -494,9 +548,9 @@ type OrderHandlingOverdueSellerBodyArgs struct {
 func OrderHandlingOverdueSellerBody(l uitext.Locale, a OrderHandlingOverdueSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled by the system because it was not shipped before the deadline. The buyer will be refunded.", Locale: uitext.EN}
+		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled by the system because it was not shipped before the deadline. Any payment received will be refunded to the buyer.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因超過出貨期限被系統取消，款項會退回買家。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因超過出貨期限被系統取消，已收的款項會退回買家。", Locale: uitext.ZhTW}
 }
 
 func OrderHandlingOverdueSellerTitle(l uitext.Locale) uitext.Message {

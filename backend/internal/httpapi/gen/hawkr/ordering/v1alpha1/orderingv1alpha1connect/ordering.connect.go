@@ -45,6 +45,12 @@ const (
 	// OrderingAppServiceConfirmReceiptProcedure is the fully-qualified name of the OrderingAppService's
 	// ConfirmReceipt RPC.
 	OrderingAppServiceConfirmReceiptProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReceipt"
+	// OrderingAppServiceCancelOrderProcedure is the fully-qualified name of the OrderingAppService's
+	// CancelOrder RPC.
+	OrderingAppServiceCancelOrderProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/CancelOrder"
+	// OrderingAppServiceCancelSellerOrderProcedure is the fully-qualified name of the
+	// OrderingAppService's CancelSellerOrder RPC.
+	OrderingAppServiceCancelSellerOrderProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder"
 	// OrderingAppServiceListOrdersProcedure is the fully-qualified name of the OrderingAppService's
 	// ListOrders RPC.
 	OrderingAppServiceListOrdersProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ListOrders"
@@ -74,6 +80,8 @@ type OrderingAppServiceClient interface {
 	ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error)
 	ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error)
 	ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error)
+	CancelOrder(context.Context, *connect.Request[v1alpha1.CancelOrderRequest]) (*connect.Response[v1alpha1.CancelOrderResponse], error)
+	CancelSellerOrder(context.Context, *connect.Request[v1alpha1.CancelSellerOrderRequest]) (*connect.Response[v1alpha1.CancelSellerOrderResponse], error)
 	ListOrders(context.Context, *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error)
 	GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error)
 	GetOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetOrderStatusCountsResponse], error)
@@ -117,6 +125,20 @@ func NewOrderingAppServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+OrderingAppServiceConfirmReceiptProcedure,
 			connect.WithSchema(orderingAppServiceMethods.ByName("ConfirmReceipt")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		cancelOrder: connect.NewClient[v1alpha1.CancelOrderRequest, v1alpha1.CancelOrderResponse](
+			httpClient,
+			baseURL+OrderingAppServiceCancelOrderProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("CancelOrder")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		cancelSellerOrder: connect.NewClient[v1alpha1.CancelSellerOrderRequest, v1alpha1.CancelSellerOrderResponse](
+			httpClient,
+			baseURL+OrderingAppServiceCancelSellerOrderProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("CancelSellerOrder")),
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
@@ -174,6 +196,8 @@ type orderingAppServiceClient struct {
 	confirmCheckout            *connect.Client[v1alpha1.ConfirmCheckoutRequest, v1alpha1.ConfirmCheckoutResponse]
 	shipOrder                  *connect.Client[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse]
 	confirmReceipt             *connect.Client[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse]
+	cancelOrder                *connect.Client[v1alpha1.CancelOrderRequest, v1alpha1.CancelOrderResponse]
+	cancelSellerOrder          *connect.Client[v1alpha1.CancelSellerOrderRequest, v1alpha1.CancelSellerOrderResponse]
 	listOrders                 *connect.Client[v1alpha1.ListOrdersRequest, v1alpha1.ListOrdersResponse]
 	getOrder                   *connect.Client[v1alpha1.GetOrderRequest, v1alpha1.GetOrderResponse]
 	getOrderStatusCounts       *connect.Client[v1alpha1.GetOrderStatusCountsRequest, v1alpha1.GetOrderStatusCountsResponse]
@@ -201,6 +225,16 @@ func (c *orderingAppServiceClient) ShipOrder(ctx context.Context, req *connect.R
 // ConfirmReceipt calls hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt.
 func (c *orderingAppServiceClient) ConfirmReceipt(ctx context.Context, req *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error) {
 	return c.confirmReceipt.CallUnary(ctx, req)
+}
+
+// CancelOrder calls hawkr.ordering.v1alpha1.OrderingAppService.CancelOrder.
+func (c *orderingAppServiceClient) CancelOrder(ctx context.Context, req *connect.Request[v1alpha1.CancelOrderRequest]) (*connect.Response[v1alpha1.CancelOrderResponse], error) {
+	return c.cancelOrder.CallUnary(ctx, req)
+}
+
+// CancelSellerOrder calls hawkr.ordering.v1alpha1.OrderingAppService.CancelSellerOrder.
+func (c *orderingAppServiceClient) CancelSellerOrder(ctx context.Context, req *connect.Request[v1alpha1.CancelSellerOrderRequest]) (*connect.Response[v1alpha1.CancelSellerOrderResponse], error) {
+	return c.cancelSellerOrder.CallUnary(ctx, req)
 }
 
 // ListOrders calls hawkr.ordering.v1alpha1.OrderingAppService.ListOrders.
@@ -246,6 +280,8 @@ type OrderingAppServiceHandler interface {
 	ConfirmCheckout(context.Context, *connect.Request[v1alpha1.ConfirmCheckoutRequest]) (*connect.Response[v1alpha1.ConfirmCheckoutResponse], error)
 	ShipOrder(context.Context, *connect.Request[v1alpha1.ShipOrderRequest]) (*connect.Response[v1alpha1.ShipOrderResponse], error)
 	ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error)
+	CancelOrder(context.Context, *connect.Request[v1alpha1.CancelOrderRequest]) (*connect.Response[v1alpha1.CancelOrderResponse], error)
+	CancelSellerOrder(context.Context, *connect.Request[v1alpha1.CancelSellerOrderRequest]) (*connect.Response[v1alpha1.CancelSellerOrderResponse], error)
 	ListOrders(context.Context, *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error)
 	GetOrder(context.Context, *connect.Request[v1alpha1.GetOrderRequest]) (*connect.Response[v1alpha1.GetOrderResponse], error)
 	GetOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetOrderStatusCountsResponse], error)
@@ -285,6 +321,20 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 		OrderingAppServiceConfirmReceiptProcedure,
 		svc.ConfirmReceipt,
 		connect.WithSchema(orderingAppServiceMethods.ByName("ConfirmReceipt")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceCancelOrderHandler := connect.NewUnaryHandler(
+		OrderingAppServiceCancelOrderProcedure,
+		svc.CancelOrder,
+		connect.WithSchema(orderingAppServiceMethods.ByName("CancelOrder")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceCancelSellerOrderHandler := connect.NewUnaryHandler(
+		OrderingAppServiceCancelSellerOrderProcedure,
+		svc.CancelSellerOrder,
+		connect.WithSchema(orderingAppServiceMethods.ByName("CancelSellerOrder")),
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -343,6 +393,10 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 			orderingAppServiceShipOrderHandler.ServeHTTP(w, r)
 		case OrderingAppServiceConfirmReceiptProcedure:
 			orderingAppServiceConfirmReceiptHandler.ServeHTTP(w, r)
+		case OrderingAppServiceCancelOrderProcedure:
+			orderingAppServiceCancelOrderHandler.ServeHTTP(w, r)
+		case OrderingAppServiceCancelSellerOrderProcedure:
+			orderingAppServiceCancelSellerOrderHandler.ServeHTTP(w, r)
 		case OrderingAppServiceListOrdersProcedure:
 			orderingAppServiceListOrdersHandler.ServeHTTP(w, r)
 		case OrderingAppServiceGetOrderProcedure:
@@ -380,6 +434,14 @@ func (UnimplementedOrderingAppServiceHandler) ShipOrder(context.Context, *connec
 
 func (UnimplementedOrderingAppServiceHandler) ConfirmReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReceiptResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReceipt is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) CancelOrder(context.Context, *connect.Request[v1alpha1.CancelOrderRequest]) (*connect.Response[v1alpha1.CancelOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.CancelOrder is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) CancelSellerOrder(context.Context, *connect.Request[v1alpha1.CancelSellerOrderRequest]) (*connect.Response[v1alpha1.CancelSellerOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.CancelSellerOrder is not implemented"))
 }
 
 func (UnimplementedOrderingAppServiceHandler) ListOrders(context.Context, *connect.Request[v1alpha1.ListOrdersRequest]) (*connect.Response[v1alpha1.ListOrdersResponse], error) {

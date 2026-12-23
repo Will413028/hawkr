@@ -1048,6 +1048,35 @@
       "message": "推播",
       "description": "App 推播。"
     },
+    "ordering.BuyerOrder.cancel_action": {
+      "message": "取消訂單",
+      "description": "待付款或已付款未出貨的訂單開啟取消確認的按鈕。"
+    },
+    "ordering.BuyerOrder.cancel_after_shipment": {
+      "message": "賣家已經出貨，無法取消。收到後可申請退貨。",
+      "description": "取消時訂單已經出貨。"
+    },
+    "ordering.BuyerOrder.cancel_already_cancelled": {
+      "message": "訂單已經取消。",
+      "description": "取消時訂單已經因逾時或其他原因取消。"
+    },
+    "ordering.BuyerOrder.cancel_paid_body": {
+      "message": "{amount} 會全額退回原付款方式。取消後無法復原。",
+      "params": {
+        "amount": {
+          "type": "string"
+        }
+      },
+      "description": "取消已付款訂單的確認內文。"
+    },
+    "ordering.BuyerOrder.cancel_pending_note": {
+      "message": "同一次結帳中尚未付款的訂單會一併取消。",
+      "description": "取消待付款訂單的確認內文。"
+    },
+    "ordering.BuyerOrder.cancel_quote_notice": {
+      "message": "這是依你的需求報價的訂單，付款後請聯絡賣家取消。",
+      "description": "已付款的詢價訂單不能由買家取消時顯示。"
+    },
     "ordering.BuyerOrder.confirm_receipt_action": {
       "message": "確認收貨",
       "description": "已出貨且尚未確認收貨的訂單開啟確認收貨對話框的按鈕。"
@@ -1160,6 +1189,11 @@
       "description": "訂單取消原因：超過付款期限",
       "descriptionOverride": "訂單取消原因：超過付款期限"
     },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": {
+      "message": "賣家取消",
+      "description": "訂單取消原因：賣家取消",
+      "descriptionOverride": "訂單取消原因：賣家取消"
+    },
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": {
       "message": "賣家已停權",
       "description": "訂單取消原因：賣家被停權",
@@ -1179,6 +1213,34 @@
       "message": "系統",
       "description": "取消訂單的一方：系統",
       "descriptionOverride": "取消訂單的一方：系統"
+    },
+    "ordering.OrderRefund.not_completed_notice": {
+      "message": "退款未完成，請聯絡客服",
+      "description": "訂單詳情的退款結果：退款失敗或異常時的說明。"
+    },
+    "ordering.OrderRefund.refunded_amount": {
+      "message": "已退款 {amount}",
+      "params": {
+        "amount": {
+          "type": "string"
+        }
+      },
+      "description": "訂單詳情的退款結果：退款成功。amount 是已格式化的金額。"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": {
+      "message": "退款處理中",
+      "description": "退款結果：已產生退款，還沒有結果",
+      "descriptionOverride": "退款結果：已產生退款，還沒有結果"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": {
+      "message": "退款未完成",
+      "description": "退款結果：退款失敗或異常",
+      "descriptionOverride": "退款結果：退款失敗或異常"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": {
+      "message": "已退款",
+      "description": "退款結果：退款成功",
+      "descriptionOverride": "退款結果：退款成功"
     },
     "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
       "message": "商品",
@@ -1214,6 +1276,14 @@
       "message": "已出貨",
       "description": "賣家已出貨，待買家收貨與鑑賞期結束。",
       "descriptionOverride": "賣家已出貨，待買家收貨與鑑賞期結束。"
+    },
+    "ordering.SellerOrder.cancel_action": {
+      "message": "取消訂單",
+      "description": "賣家對已付款未出貨的訂單開啟取消視窗的按鈕。"
+    },
+    "ordering.SellerOrder.cancel_refund_note": {
+      "message": "會全額退款給買家。",
+      "description": "賣家取消視窗的退款說明。"
     },
     "ordering.SellerOrder.carrier_name_label": {
       "message": "承運商名稱",

@@ -338,7 +338,7 @@ func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 		}
 		targets := uniqueTargetsFromExpired(rows)
 		for _, target := range targets {
-			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonPaymentTimeout, 0, nil, now); err != nil {
+			if err := s.cancelPendingGroup(ctx, target, systemGroupCancel(model.CancelReasonPaymentTimeout, 0, nil), now); err != nil {
 				return err
 			}
 		}
@@ -370,7 +370,7 @@ func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64, s
 		}
 		targets := uniqueTargetsFromStore(rows)
 		for _, target := range targets {
-			if err := s.cancelPendingGroup(ctx, target, model.CancelReasonStoreSuspended, storeID, suspension, now); err != nil {
+			if err := s.cancelPendingGroup(ctx, target, systemGroupCancel(model.CancelReasonStoreSuspended, storeID, suspension), now); err != nil {
 				return err
 			}
 		}
@@ -520,11 +520,35 @@ func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget)
 	return candidates, itemsByOrder, nil
 }
 
-func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, baseReason model.CancellationReason, triggeredStoreID int64, suspensionEventID *uuid.UUID, now time.Time) error {
+type groupCancel struct {
+	role             model.CancellationRole
+	baseReason       model.CancellationReason
+	triggeredStoreID int64
+	suspensionID     *uuid.UUID
+	mustInclude      uuid.UUID
+}
+
+func systemGroupCancel(reason model.CancellationReason, triggeredStoreID int64, suspensionID *uuid.UUID) groupCancel {
+	return groupCancel{role: model.RoleSystem, baseReason: reason, triggeredStoreID: triggeredStoreID, suspensionID: suspensionID}
+}
+
+func (s *Service) CancelPendingByBuyer(ctx context.Context, checkoutID *uuid.UUID, orderID uuid.UUID) error {
+	spec := groupCancel{role: model.RoleBuyer, mustInclude: orderID}
+	err := s.cancelPendingGroup(ctx, cancelTarget{checkoutID: checkoutID, orderID: orderID}, spec, s.d.Now().UTC())
+	if errors.Is(err, errGroupStateChanged) {
+		return nil
+	}
+	return err
+}
+
+func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, spec groupCancel, now time.Time) error {
 	for attempt := range maxGroupCancelRetries {
 		candidates, itemsByOrder, err := s.loadCancelCandidates(ctx, target)
 		if err != nil || len(candidates) == 0 {
 			return err
+		}
+		if spec.mustInclude != (uuid.UUID{}) && !slices.ContainsFunc(candidates, func(c pendingCandidate) bool { return c.id == spec.mustInclude }) {
+			return nil
 		}
 		ids := make([]uuid.UUID, len(candidates))
 		groupOrderNos := make([]string, len(candidates))
@@ -562,13 +586,17 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, b
 				return errGroupStateChanged
 			}
 			for _, c := range candidates {
-				reason := reasonForCandidate(c, baseReason, triggeredStoreID, now)
-				reasonStr := string(reason)
+				reason := reasonForCandidate(c, spec.baseReason, spec.triggeredStoreID, now)
+				var reasonCode *string
+				if reason != "" {
+					code := string(reason)
+					reasonCode = &code
+				}
 				if err := s.repo.InsertCancellation(ctx, store.InsertCancellationParams{
 					ID:         s.d.NewID(),
 					OrderID:    c.id,
-					Role:       string(model.RoleSystem),
-					ReasonCode: &reasonStr,
+					Role:       string(spec.role),
+					ReasonCode: reasonCode,
 					Remark:     nil,
 					CreatedAt:  now,
 				}); err != nil {
@@ -580,12 +608,12 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, b
 					CheckoutID:  c.checkoutID,
 					BuyerID:     c.buyerID,
 					StoreID:     c.storeID,
-					Role:        model.RoleSystem,
+					Role:        spec.role,
 					ReasonCode:  reason,
 					CancelledAt: now,
 
 					GroupOrderNos:     groupOrderNos,
-					SuspensionEventID: suspensionEventID,
+					SuspensionEventID: spec.suspensionID,
 				}); err != nil {
 					return err
 				}

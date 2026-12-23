@@ -33,6 +33,9 @@ type Module interface {
 	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
 	ShipOrder(ctx context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error)
 	ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error)
+	CancelOrder(ctx context.Context, buyerID int64, orderNo string) (modordering.CancelOrderResult, error)
+	CancelSellerOrder(ctx context.Context, in modordering.CancelSellerOrderInput) (modordering.CancelOrderResult, error)
+	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]modordering.OrderRefund, error)
 }
 
 type ReviewStates interface {
@@ -177,7 +180,9 @@ var (
 		"carrier_name": "carrier_name",
 		"tracking_no":  "tracking_no",
 	}
-	receiptPaths = rpc.FieldPaths{"order_no": "order_no"}
+	receiptPaths      = rpc.FieldPaths{"order_no": "order_no"}
+	cancelPaths       = rpc.FieldPaths{"order_no": "order_no"}
+	cancelSellerPaths = rpc.FieldPaths{"order_no": "order_no", "remark": "remark"}
 )
 
 func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRequest]) (*connect.Response[pb.ShipOrderResponse], error) {
@@ -277,6 +282,47 @@ func (h *App) ConfirmReceipt(ctx context.Context, req *connect.Request[pb.Confir
 		Status:             toOrderStatus(res.Status),
 		ReceiptConfirmedAt: timestamppb.New(res.ReceiptConfirmedAt),
 		CompletionDueAt:    timestamppb.New(res.CompletionDueAt),
+	}), nil
+}
+
+func (h *App) CancelOrder(ctx context.Context, req *connect.Request[pb.CancelOrderRequest]) (*connect.Response[pb.CancelOrderResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.m.CancelOrder(ctx, o.BuyerID, req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, cancelPaths)
+	}
+	return connect.NewResponse(&pb.CancelOrderResponse{
+		OrderNo:           res.OrderNo,
+		Status:            toOrderStatus(res.Status),
+		CancelledOrderNos: res.CancelledOrderNos,
+		CancelledAt:       timestamppb.New(res.CancelledAt),
+	}), nil
+}
+
+func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.CancelSellerOrderRequest]) (*connect.Response[pb.CancelSellerOrderResponse], error) {
+	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	st, err := h.stores.ActingStore(ctx, p.ID, seller.CapOrderContract)
+	if err != nil {
+		return nil, err
+	}
+	res, err := h.m.CancelSellerOrder(ctx, modordering.CancelSellerOrderInput{
+		StoreID: st.StoreID,
+		OrderNo: req.Msg.GetOrderNo(),
+		Remark:  req.Msg.GetRemark(),
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, cancelSellerPaths)
+	}
+	return connect.NewResponse(&pb.CancelSellerOrderResponse{
+		OrderNo:     res.OrderNo,
+		Status:      toOrderStatus(res.Status),
+		CancelledAt: timestamppb.New(res.CancelledAt),
 	}), nil
 }
 

@@ -382,6 +382,12 @@
   },
   "ordering": {
     "BuyerOrder": {
+      "cancel_action": "取消訂單",
+      "cancel_after_shipment": "賣家已經出貨，無法取消。收到後可申請退貨。",
+      "cancel_already_cancelled": "訂單已經取消。",
+      "cancel_paid_body": "{amount} 會全額退回原付款方式。取消後無法復原。",
+      "cancel_pending_note": "同一次結帳中尚未付款的訂單會一併取消。",
+      "cancel_quote_notice": "這是依你的需求報價的訂單，付款後請聯絡賣家取消。",
       "confirm_receipt_action": "確認收貨",
       "paid_banner": "賣家預計於 {time} 前出貨。",
       "pay_action": "前往付款",
@@ -405,12 +411,22 @@
       "ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": "同次結帳的訂單一併取消",
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "賣家逾期未出貨",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "逾時未付款",
+      "ORDER_CANCELLATION_REASON_SELLER_CANCELLED": "賣家取消",
       "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "賣家已停權"
     },
     "OrderCancellationRole": {
       "ORDER_CANCELLATION_ROLE_BUYER": "買家",
       "ORDER_CANCELLATION_ROLE_SELLER": "賣家",
       "ORDER_CANCELLATION_ROLE_SYSTEM": "系統"
+    },
+    "OrderRefund": {
+      "not_completed_notice": "退款未完成，請聯絡客服",
+      "refunded_amount": "已退款 {amount}"
+    },
+    "OrderRefundState": {
+      "ORDER_REFUND_STATE_IN_PROGRESS": "退款處理中",
+      "ORDER_REFUND_STATE_NOT_COMPLETED": "退款未完成",
+      "ORDER_REFUND_STATE_REFUNDED": "已退款"
     },
     "OrderSource": {
       "ORDER_SOURCE_CATALOG": "商品",
@@ -424,6 +440,8 @@
       "ORDER_STATUS_SHIPPED": "已出貨"
     },
     "SellerOrder": {
+      "cancel_action": "取消訂單",
+      "cancel_refund_note": "會全額退款給買家。",
       "carrier_name_label": "承運商名稱",
       "open_ship_form_action": "填寫出貨資訊",
       "ship_action": "出貨",

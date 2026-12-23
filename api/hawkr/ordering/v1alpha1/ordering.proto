@@ -25,6 +25,12 @@ service OrderingAppService {
     option idempotency_level = IDEMPOTENT;
   }
 
+  rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc CancelSellerOrder(CancelSellerOrderRequest) returns (CancelSellerOrderResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -193,6 +199,37 @@ message ConfirmReceiptResponse {
   google.protobuf.Timestamp completion_due_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
+message CancelOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+}
+
+message CancelOrderResponse {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string cancelled_order_nos = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp cancelled_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CancelSellerOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+  string remark = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 500
+  ];
+}
+
+message CancelSellerOrderResponse {
+  string order_no = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp cancelled_at = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
 enum Carrier {
   CARRIER_UNSPECIFIED = 0;
   CARRIER_BLACK_CAT = 1;
@@ -242,6 +279,19 @@ enum OrderCancellationReason {
   ORDER_CANCELLATION_REASON_STORE_SUSPENDED = 2;
   ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED = 3;
   ORDER_CANCELLATION_REASON_HANDLING_OVERDUE = 4;
+  ORDER_CANCELLATION_REASON_SELLER_CANCELLED = 5;
+}
+
+enum OrderRefundState {
+  ORDER_REFUND_STATE_UNSPECIFIED = 0;
+  ORDER_REFUND_STATE_IN_PROGRESS = 1;
+  ORDER_REFUND_STATE_REFUNDED = 2;
+  ORDER_REFUND_STATE_NOT_COMPLETED = 3;
+}
+
+message OrderRefund {
+  OrderRefundState state = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money amount = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message OrderLine {
@@ -311,6 +361,7 @@ message BuyerOrderListItem {
   google.type.Money payable_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp placed_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp payment_due_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message BuyerOrder {
@@ -327,6 +378,7 @@ message BuyerOrder {
   repeated OrderShipment shipments = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderCancellation cancellation = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderTimeline timeline = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrderListItem {
@@ -338,6 +390,7 @@ message SellerOrderListItem {
   google.type.Money payable_amount = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp placed_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp handling_due_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrder {
@@ -354,6 +407,7 @@ message SellerOrder {
   repeated OrderShipment shipments = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderCancellation cancellation = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderTimeline timeline = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListOrdersRequest {

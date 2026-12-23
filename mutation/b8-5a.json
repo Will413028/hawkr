@@ -75,7 +75,7 @@
     {
       "id": "overdue-cancel-skips-refund",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
       "old": "\t\tif o.PayableAmount <= 0 {\n\t\t\treturn nil\n\t\t}",
       "new": "\t\tif true {\n\t\t\treturn nil\n\t\t}",
       "test": "internal/modules/ordering ^TestStep5aCancelOverdueUnshippedBoundaryRestoresStockAndVoucherAndEnqueuesFullRefund$",
