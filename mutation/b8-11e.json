@@ -15,7 +15,7 @@
       "file": "website/messages/en.json",
       "old": "\"homeDescription\": \"Hawkr is an online marketplace for independent shops. Browse clothing, homeware, stationery and handmade goods, follow shops and order on the platform.\"",
       "new": "\"homeDescription\": \"Hawkr marketplace.\"",
-      "test": "lib/seo/description-length.unit.test.ts en page descriptions homeDescription is 120 to 160 characters",
+      "test": "lib/seo/description-length.unit.test.ts homeDescription is 120 to 160 characters",
       "why": "首頁描述短於 120 字時，長度測試要變紅"
     },
     {
@@ -24,7 +24,7 @@
       "file": "website/messages/en.json",
       "old": "Have good products? <em>Is listing them hard?</em>",
       "new": "Have good products?<em>Is listing them hard?</em>",
-      "test": "features/about/headings.unit.test.ts English headings keep the spaces between their parts in the rendered sections",
+      "test": "features/about/headings.unit.test.ts in the rendered sections",
       "why": "英文標題兩段黏在一起時，渲染測試要變紅"
     }
   ]
