@@ -484,6 +484,7 @@ func TestB8AfterSaleDeadlineJobAndSellerActionHaveOneWinner(t *testing.T) {
 	ctx := context.Background()
 	approved, confirmed := count[ReturnRequestApproved](f), count[ReturnReceiptConfirmed](f)
 	o := f.shippedOrder(t, "as-race")
+	f.clearStoreAddress(t, o.StoreID)
 	id := f.requestReturn(t, o, ReturnReasonDefective)
 	start := f.now
 	f.setNow(start.Add(72*time.Hour - time.Second))

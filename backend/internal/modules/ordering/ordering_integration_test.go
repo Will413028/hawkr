@@ -354,8 +354,8 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err = pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at)
-			VALUES ($1, $2, gen_random_uuid(), 'APPROVED', 'WRONG_ITEM', $3, $4)`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, return_address_line1, return_shipping_payer)
+			VALUES ($1, $2, gen_random_uuid(), 'APPROVED', 'WRONG_ITEM', $3, $4, '信義路 2 號', 'SELLER')`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23505", "return_requests_open_order")
 
