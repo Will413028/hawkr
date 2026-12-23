@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { KYC_PRIVACY_NOTICE } from "../features/legal/documents/sellerKycNotice.gen";
 import { SELLER_TERMS } from "../features/legal/documents/sellerTerms.gen";
+import legalText from "../lib/content/legal/zh-TW.json";
 
 function compact(relativePath: string) {
 	return readFileSync(
@@ -27,10 +28,10 @@ test("隱私政策有貼文瀏覽統計一節，內文是核可句", () => {
 		"utf8",
 	);
 	assert.ok(privacy.includes('title: "三、貼文瀏覽統計"'));
-	assert.ok(
-		privacy.includes(
-			"我們會統計貼文的瀏覽次數；未登入的瀏覽只以每日更換的雜湊值去重，不儲存您的 IP 位址或瀏覽器資訊。",
-		),
+	assert.ok(privacy.includes("legalText.privacy.postViews"));
+	assert.equal(
+		legalText.privacy.postViews,
+		"我們會統計貼文的瀏覽次數；未登入的瀏覽只以每日更換的雜湊值去重，瀏覽統計不儲存您的 IP 位址或瀏覽器資訊。",
 	);
 });
 
