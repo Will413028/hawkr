@@ -15,7 +15,7 @@ import (
 
 const countActiveSellerCampaigns = `-- name: CountActiveSellerCampaigns :one
 SELECT count(*) FROM coupon.coupon_campaigns
-WHERE issuer_store_id = $1 AND status = 'ACTIVE' AND end_at >= $2 AND target_type <> 'COMPENSATION'
+WHERE issuer_store_id = $1 AND status = 'ACTIVE' AND end_at >= $2
 `
 
 type CountActiveSellerCampaignsParams struct {
@@ -289,8 +289,7 @@ func (q *Queries) InsertTargetAccounts(ctx context.Context, arg InsertTargetAcco
 
 const listAdminCampaigns = `-- name: ListAdminCampaigns :many
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
-WHERE target_type <> 'COMPENSATION'
-  AND ($1::text IS NULL OR status = $1::text)
+WHERE ($1::text IS NULL OR status = $1::text)
   AND ($2::text IS NULL OR issuer_type = $2::text)
   AND ($3::bigint IS NULL OR issuer_store_id = $3::bigint)
   AND ($4::timestamptz IS NULL OR (created_at, id) < ($4::timestamptz, $5::uuid))
@@ -404,7 +403,7 @@ func (q *Queries) ListCampaignsByIDs(ctx context.Context, ids []uuid.UUID) ([]Co
 
 const listClaimCandidates = `-- name: ListClaimCandidates :many
 SELECT c.id, c.title, c.discount_type, c.discount_amount, c.discount_percent, c.max_discount_amount, c.threshold_amount, c.currency, c.target_type, c.store_id, c.issuer_type, c.issuer_admin_id, c.issuer_store_id, c.start_at, c.end_at, c.total_limit, c.issued_count, c.status, c.ended_at, c.created_at, c.updated_at FROM coupon.coupon_campaigns c
-WHERE c.status = 'ACTIVE' AND c.target_type <> 'COMPENSATION'
+WHERE c.status = 'ACTIVE'
   AND c.start_at <= $1::timestamptz AND c.end_at >= $1::timestamptz
   AND (c.total_limit IS NULL OR c.issued_count < c.total_limit)
   AND ($2::bigint IS NULL OR c.store_id IS NULL OR c.store_id = $2::bigint)
@@ -475,7 +474,7 @@ func (q *Queries) ListClaimCandidates(ctx context.Context, arg ListClaimCandidat
 
 const listSellerCampaigns = `-- name: ListSellerCampaigns :many
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
-WHERE issuer_store_id = $1 AND target_type <> 'COMPENSATION'
+WHERE issuer_store_id = $1
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
 ORDER BY created_at DESC, id DESC

@@ -34,7 +34,7 @@ WHERE id = sqlc.arg(id) AND status = 'ACTIVE';
 
 -- name: CountActiveSellerCampaigns :one
 SELECT count(*) FROM coupon.coupon_campaigns
-WHERE issuer_store_id = sqlc.arg(store_id) AND status = 'ACTIVE' AND end_at >= sqlc.arg(now) AND target_type <> 'COMPENSATION';
+WHERE issuer_store_id = sqlc.arg(store_id) AND status = 'ACTIVE' AND end_at >= sqlc.arg(now);
 
 -- name: InsertQuotaIfAbsent :exec
 INSERT INTO coupon.seller_coupon_quotas (store_id, updated_at) VALUES (sqlc.arg(store_id), sqlc.arg(now))
@@ -60,7 +60,7 @@ SELECT EXISTS (
 
 -- name: ListSellerCampaigns :many
 SELECT * FROM coupon.coupon_campaigns
-WHERE issuer_store_id = sqlc.arg(store_id) AND target_type <> 'COMPENSATION'
+WHERE issuer_store_id = sqlc.arg(store_id)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
@@ -68,8 +68,7 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListAdminCampaigns :many
 SELECT * FROM coupon.coupon_campaigns
-WHERE target_type <> 'COMPENSATION'
-  AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
+WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(issuer_type)::text IS NULL OR issuer_type = sqlc.narg(issuer_type)::text)
   AND (sqlc.narg(issuer_store_id)::bigint IS NULL OR issuer_store_id = sqlc.narg(issuer_store_id)::bigint)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -78,7 +77,7 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListClaimCandidates :many
 SELECT c.* FROM coupon.coupon_campaigns c
-WHERE c.status = 'ACTIVE' AND c.target_type <> 'COMPENSATION'
+WHERE c.status = 'ACTIVE'
   AND c.start_at <= sqlc.arg(now)::timestamptz AND c.end_at >= sqlc.arg(now)::timestamptz
   AND (c.total_limit IS NULL OR c.issued_count < c.total_limit)
   AND (sqlc.narg(store_id)::bigint IS NULL OR c.store_id IS NULL OR c.store_id = sqlc.narg(store_id)::bigint)

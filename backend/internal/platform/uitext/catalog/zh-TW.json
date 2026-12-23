@@ -510,10 +510,6 @@
       "message": "全部",
       "description": "每一位買家。"
     },
-    "coupon.TargetType.TARGET_TYPE_COMPENSATION": {
-      "message": "系統補償",
-      "description": "售後或營運補償：只有收補償的那位買家，由系統建立。"
-    },
     "coupon.TargetType.TARGET_TYPE_DESIGNATED": {
       "message": "指定名單",
       "description": "名單內的買家。"
@@ -525,10 +521,6 @@
     "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM": {
       "message": "買家領取",
       "description": "買家自己領取。"
-    },
-    "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION": {
-      "message": "系統補償",
-      "description": "補償。"
     },
     "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT": {
       "message": "指定發放",

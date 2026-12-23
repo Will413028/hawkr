@@ -76,9 +76,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_TargetType: SwiftProtobuf.Enum, Sw
 
   /// 名單內的買家。
   case designated // = 3
-
-  /// 售後或營運補償：只有收補償的那位買家，由系統建立。
-  case compensation // = 4
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -91,7 +88,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_TargetType: SwiftProtobuf.Enum, Sw
     case 1: self = .all
     case 2: self = .member
     case 3: self = .designated
-    case 4: self = .compensation
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -102,7 +98,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_TargetType: SwiftProtobuf.Enum, Sw
     case .all: return 1
     case .member: return 2
     case .designated: return 3
-    case .compensation: return 4
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -113,7 +108,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_TargetType: SwiftProtobuf.Enum, Sw
     .all,
     .member,
     .designated,
-    .compensation,
   ]
 
 }
@@ -228,9 +222,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_VoucherOrigin: SwiftProtobuf.Enum,
 
   /// 指定發放。
   case grant // = 2
-
-  /// 補償。
-  case compensation // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -242,7 +233,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_VoucherOrigin: SwiftProtobuf.Enum,
     case 0: self = .unspecified
     case 1: self = .claim
     case 2: self = .grant
-    case 3: self = .compensation
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -252,7 +242,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_VoucherOrigin: SwiftProtobuf.Enum,
     case .unspecified: return 0
     case .claim: return 1
     case .grant: return 2
-    case .compensation: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -262,7 +251,6 @@ public nonisolated enum Hawkr_Coupon_V1alpha1_VoucherOrigin: SwiftProtobuf.Enum,
     .unspecified,
     .claim,
     .grant,
-    .compensation,
   ]
 
 }
@@ -971,7 +959,7 @@ nonisolated extension Hawkr_Coupon_V1alpha1_DiscountType: SwiftProtobuf._ProtoNa
 }
 
 nonisolated extension Hawkr_Coupon_V1alpha1_TargetType: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TARGET_TYPE_UNSPECIFIED\0\u{1}TARGET_TYPE_ALL\0\u{1}TARGET_TYPE_MEMBER\0\u{1}TARGET_TYPE_DESIGNATED\0\u{1}TARGET_TYPE_COMPENSATION\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TARGET_TYPE_UNSPECIFIED\0\u{1}TARGET_TYPE_ALL\0\u{1}TARGET_TYPE_MEMBER\0\u{1}TARGET_TYPE_DESIGNATED\0")
 }
 
 nonisolated extension Hawkr_Coupon_V1alpha1_CampaignStatus: SwiftProtobuf._ProtoNameProviding {
@@ -983,7 +971,7 @@ nonisolated extension Hawkr_Coupon_V1alpha1_VoucherStatus: SwiftProtobuf._ProtoN
 }
 
 nonisolated extension Hawkr_Coupon_V1alpha1_VoucherOrigin: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0VOUCHER_ORIGIN_UNSPECIFIED\0\u{1}VOUCHER_ORIGIN_CLAIM\0\u{1}VOUCHER_ORIGIN_GRANT\0\u{1}VOUCHER_ORIGIN_COMPENSATION\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0VOUCHER_ORIGIN_UNSPECIFIED\0\u{1}VOUCHER_ORIGIN_CLAIM\0\u{1}VOUCHER_ORIGIN_GRANT\0")
 }
 
 nonisolated extension Hawkr_Coupon_V1alpha1_CashDiscount: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

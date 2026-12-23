@@ -87,9 +87,7 @@ const (
 	// 在該店有消費紀錄的買家。
 	TargetType_TARGET_TYPE_MEMBER TargetType = 2
 	// 名單內的買家。
-	TargetType_TARGET_TYPE_DESIGNATED TargetType = 3
-	// 售後或營運補償：只有收補償的那位買家，由系統建立。
-	TargetType_TARGET_TYPE_COMPENSATION TargetType = 4
+	TargetType_TARGET_TYPE_DESIGNATED TargetType = 3 // 售後或營運補償：只有收補償的那位買家，由系統建立。
 )
 
 // Enum value maps for TargetType.
@@ -99,14 +97,12 @@ var (
 		1: "TARGET_TYPE_ALL",
 		2: "TARGET_TYPE_MEMBER",
 		3: "TARGET_TYPE_DESIGNATED",
-		4: "TARGET_TYPE_COMPENSATION",
 	}
 	TargetType_value = map[string]int32{
-		"TARGET_TYPE_UNSPECIFIED":  0,
-		"TARGET_TYPE_ALL":          1,
-		"TARGET_TYPE_MEMBER":       2,
-		"TARGET_TYPE_DESIGNATED":   3,
-		"TARGET_TYPE_COMPENSATION": 4,
+		"TARGET_TYPE_UNSPECIFIED": 0,
+		"TARGET_TYPE_ALL":         1,
+		"TARGET_TYPE_MEMBER":      2,
+		"TARGET_TYPE_DESIGNATED":  3,
 	}
 )
 
@@ -259,9 +255,7 @@ const (
 	// 買家自己領取。
 	VoucherOrigin_VOUCHER_ORIGIN_CLAIM VoucherOrigin = 1
 	// 指定發放。
-	VoucherOrigin_VOUCHER_ORIGIN_GRANT VoucherOrigin = 2
-	// 補償。
-	VoucherOrigin_VOUCHER_ORIGIN_COMPENSATION VoucherOrigin = 3
+	VoucherOrigin_VOUCHER_ORIGIN_GRANT VoucherOrigin = 2 // 補償。
 )
 
 // Enum value maps for VoucherOrigin.
@@ -270,13 +264,11 @@ var (
 		0: "VOUCHER_ORIGIN_UNSPECIFIED",
 		1: "VOUCHER_ORIGIN_CLAIM",
 		2: "VOUCHER_ORIGIN_GRANT",
-		3: "VOUCHER_ORIGIN_COMPENSATION",
 	}
 	VoucherOrigin_value = map[string]int32{
-		"VOUCHER_ORIGIN_UNSPECIFIED":  0,
-		"VOUCHER_ORIGIN_CLAIM":        1,
-		"VOUCHER_ORIGIN_GRANT":        2,
-		"VOUCHER_ORIGIN_COMPENSATION": 3,
+		"VOUCHER_ORIGIN_UNSPECIFIED": 0,
+		"VOUCHER_ORIGIN_CLAIM":       1,
+		"VOUCHER_ORIGIN_GRANT":       2,
 	}
 )
 
@@ -1946,14 +1938,13 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\fDiscountType\x12\x1d\n" +
 	"\x19DISCOUNT_TYPE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12DISCOUNT_TYPE_CASH\x10\x01\x12\x19\n" +
-	"\x15DISCOUNT_TYPE_PERCENT\x10\x02*\x90\x01\n" +
+	"\x15DISCOUNT_TYPE_PERCENT\x10\x02*r\n" +
 	"\n" +
 	"TargetType\x12\x1b\n" +
 	"\x17TARGET_TYPE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTARGET_TYPE_ALL\x10\x01\x12\x16\n" +
 	"\x12TARGET_TYPE_MEMBER\x10\x02\x12\x1a\n" +
-	"\x16TARGET_TYPE_DESIGNATED\x10\x03\x12\x1c\n" +
-	"\x18TARGET_TYPE_COMPENSATION\x10\x04*\x83\x01\n" +
+	"\x16TARGET_TYPE_DESIGNATED\x10\x03*\x83\x01\n" +
 	"\x0eCampaignStatus\x12\x1f\n" +
 	"\x1bCAMPAIGN_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CAMPAIGN_STATUS_DRAFT\x10\x01\x12\x1a\n" +
@@ -1964,12 +1955,11 @@ const file_hawkr_coupon_v1alpha1_coupon_proto_rawDesc = "" +
 	"\x18VOUCHER_STATUS_AVAILABLE\x10\x01\x12\x19\n" +
 	"\x15VOUCHER_STATUS_LOCKED\x10\x02\x12\x1b\n" +
 	"\x17VOUCHER_STATUS_REDEEMED\x10\x03\x12\x19\n" +
-	"\x15VOUCHER_STATUS_VOIDED\x10\x04*\x84\x01\n" +
+	"\x15VOUCHER_STATUS_VOIDED\x10\x04*c\n" +
 	"\rVoucherOrigin\x12\x1e\n" +
 	"\x1aVOUCHER_ORIGIN_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14VOUCHER_ORIGIN_CLAIM\x10\x01\x12\x18\n" +
-	"\x14VOUCHER_ORIGIN_GRANT\x10\x02\x12\x1f\n" +
-	"\x1bVOUCHER_ORIGIN_COMPENSATION\x10\x032\xb4\x06\n" +
+	"\x14VOUCHER_ORIGIN_GRANT\x10\x022\xb4\x06\n" +
 	"\x10CouponAppService\x12r\n" +
 	"\x0eListMyVouchers\x12,.hawkr.coupon.v1alpha1.ListMyVouchersRequest\x1a-.hawkr.coupon.v1alpha1.ListMyVouchersResponse\"\x03\x90\x02\x01\x12\x8a\x01\n" +
 	"\x16ListClaimableCampaigns\x124.hawkr.coupon.v1alpha1.ListClaimableCampaignsRequest\x1a5.hawkr.coupon.v1alpha1.ListClaimableCampaignsResponse\"\x03\x90\x02\x01\x12i\n" +

@@ -67,8 +67,8 @@
    "id": "quota-counts-expired",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/store/campaigns.sql.go",
-   "old": "AND end_at >= $2 AND target_type",
-   "new": "AND $2::timestamptz IS NOT NULL AND target_type",
+   "old": "AND end_at >= $2\n",
+   "new": "AND $2::timestamptz IS NOT NULL\n",
    "test": "internal/modules/coupon ^TestExpiredCampaignsDoNotCountTowardTheQuota$",
    "why": "配額計數拿掉 end_at 條件：已到期的 ACTIVE 活動永遠佔配額，到期後建立的測試要紅。"
   },

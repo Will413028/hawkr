@@ -2,6 +2,7 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
@@ -66,6 +67,7 @@ export default function SellerCouponsClient() {
 	const identity = useQueryIdentity();
 	const queryClient = useQueryClient();
 	const defaults = useDefaultErrorText();
+	const t = useTranslations("sellerCenter.coupons");
 	const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
 	const couponsKey = queryKeys.seller.coupons(identity, { pageSize: 50 });
@@ -104,7 +106,7 @@ export default function SellerCouponsClient() {
 		<SellerPageShell
 			className="seller-coupons"
 			title="優惠券"
-			subtitle={`建立活動券吸引回購，或在退貨時發補償券給客戶。共 ${items.length} 張`}
+			subtitle={t("subtitle", { count: items.length })}
 			actions={<Button href="/seller-center/coupons/new">＋ 建立優惠券</Button>}
 		>
 			{error && (

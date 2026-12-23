@@ -64,8 +64,6 @@ func validateCreateInput(ctx context.Context, in CreateInput) (string, []int64, 
 		if !seller {
 			return "", nil, false, model.Invalid(ctx, "TargetType", model.InvalidAdminMemberTarget)
 		}
-	case model.TargetCompensation:
-		return "", nil, false, model.Invalid(ctx, "TargetType", model.InvalidCompensationNotCreatable)
 	default:
 		return "", nil, false, model.Invalid(ctx, "TargetType", model.InvalidTargetTypeInvalid)
 	}
@@ -197,7 +195,7 @@ func (s *Service) publish(ctx context.Context, id uuid.UUID, platformOnly bool) 
 			if err != nil {
 				return err
 			}
-			if row.IssuerStoreID != nil || row.TargetType == string(model.TargetCompensation) {
+			if row.IssuerStoreID != nil {
 				return model.NotFound(ctx, model.ReasonCampaignNotFound)
 			}
 		}
@@ -252,10 +250,10 @@ func (s *Service) End(ctx context.Context, in EndInput) (EndResult, error) {
 		if err != nil {
 			return err
 		}
-		if in.StoreID > 0 && (row.IssuerStoreID == nil || *row.IssuerStoreID != in.StoreID || model.TargetType(row.TargetType) == model.TargetCompensation) {
+		if in.StoreID > 0 && (row.IssuerStoreID == nil || *row.IssuerStoreID != in.StoreID) {
 			return model.NotFound(ctx, model.ReasonCampaignNotFound)
 		}
-		if in.PlatformOnly && (row.IssuerStoreID != nil || row.TargetType == string(model.TargetCompensation)) {
+		if in.PlatformOnly && row.IssuerStoreID != nil {
 			return model.NotFound(ctx, model.ReasonCampaignNotFound)
 		}
 		if model.CampaignStatus(row.Status) == model.StatusEnded {

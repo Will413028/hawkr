@@ -222,7 +222,7 @@ export type AdminCampaignInput = Message<"hawkr.admin.coupon.v1alpha1.AdminCampa
   thresholdAmount?: Money | undefined;
 
   /**
-   * 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type；COMPENSATION 只由系統建立。
+   * 平台活動只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。
    *
    * @generated from field: hawkr.coupon.v1alpha1.TargetType target_type = 5;
    */
@@ -735,7 +735,7 @@ export const ListBuyerVouchersResponseSchema: GenMessage<ListBuyerVouchersRespon
 export const CouponAdminService: GenService<{
   /**
    * CreateCampaign 建立不綁店家的平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
-   * target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。COMPENSATION 只由系統建立。
+   * target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。
    *
    * @generated from rpc hawkr.admin.coupon.v1alpha1.CouponAdminService.CreateCampaign
    */
@@ -827,7 +827,7 @@ export const CouponAdminService: GenService<{
     output: typeof GetCampaignResponseSchema;
   },
   /**
-   * ListBuyerVouchers 列出某位買家持有的券（含補償券），新到舊，用來找要作廢的券 ID。
+   * ListBuyerVouchers 列出某位買家持有的券，新到舊，用來找要作廢的券 ID。
    *
    * @generated from rpc hawkr.admin.coupon.v1alpha1.CouponAdminService.ListBuyerVouchers
    */

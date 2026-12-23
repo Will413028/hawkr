@@ -197,13 +197,11 @@
     },
     "TargetType": {
       "TARGET_TYPE_ALL": "All buyers",
-      "TARGET_TYPE_COMPENSATION": "Compensation",
       "TARGET_TYPE_DESIGNATED": "Designated list",
       "TARGET_TYPE_MEMBER": "Members"
     },
     "VoucherOrigin": {
       "VOUCHER_ORIGIN_CLAIM": "Claimed",
-      "VOUCHER_ORIGIN_COMPENSATION": "Compensation",
       "VOUCHER_ORIGIN_GRANT": "Granted"
     },
     "VoucherStatus": {

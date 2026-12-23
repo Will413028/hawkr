@@ -21,9 +21,6 @@
     "invalid.cash_discount_positive": {
       "message": "The cash discount must be greater than 0"
     },
-    "invalid.compensation_not_creatable": {
-      "message": "A compensation campaign cannot be created manually"
-    },
     "invalid.currency_store_mismatch": {
       "message": "The campaign currency must be the store currency"
     },

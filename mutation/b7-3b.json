@@ -130,19 +130,10 @@
       "id": "list-sql-status-filter-dropped",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/store/campaigns.sql.go",
-      "old": "AND ($1::text IS NULL OR status = $1::text)\n  AND ($2::text IS NULL OR issuer_type",
-      "new": "AND ($1::text IS NULL OR TRUE)\n  AND ($2::text IS NULL OR issuer_type",
+      "old": "WHERE ($1::text IS NULL OR status = $1::text)\n  AND ($2::text IS NULL OR issuer_type",
+      "new": "WHERE ($1::text IS NULL OR TRUE)\n  AND ($2::text IS NULL OR issuer_type",
       "test": "internal/modules/coupon ^TestAdminListCampaignsFiltersAndPages$",
       "why": "後台列表的 SQL 忽略狀態：ENDED 篩選回出所有活動，測試要紅。"
-    },
-    {
-      "id": "list-sql-includes-compensation",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/store/campaigns.sql.go",
-      "old": "WHERE target_type <> 'COMPENSATION'\n  AND ($1::text IS NULL OR status = $1::text)",
-      "new": "WHERE TRUE\n  AND ($1::text IS NULL OR status = $1::text)",
-      "test": "internal/modules/coupon ^TestAdminListCampaignsFiltersAndPages$",
-      "why": "後台列表混進系統建立的補償活動，測試要紅。"
     },
     {
       "id": "end-campaign-calls-publish",
@@ -184,7 +175,7 @@
       "id": "issue-allows-store-campaign",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-      "old": "\tif cardCampaign.IssuerStoreID != nil || cardCampaign.TargetType == model.TargetCompensation {\n\t\treturn IssueResult{}, model.NotFound(ctx, model.ReasonCampaignNotFound)\n\t}\n",
+      "old": "\tif cardCampaign.IssuerStoreID != nil {\n\t\treturn IssueResult{}, model.NotFound(ctx, model.ReasonCampaignNotFound)\n\t}\n",
       "new": "",
       "test": "internal/modules/coupon ^TestAdminIssueRejectsAStoreCampaign$",
       "why": "指定發放不再擋店家發的活動：後台能對店家的 DESIGNATED 活動發券，測試要紅。"
@@ -193,19 +184,10 @@
       "id": "end-allows-store-campaign",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
-      "old": "in.PlatformOnly && (row.IssuerStoreID != nil || row.TargetType == string(model.TargetCompensation))",
-      "new": "in.PlatformOnly && row.TargetType == string(model.TargetCompensation)",
-      "test": "internal/modules/coupon ^TestAdminEndCampaignRejectsStoreAndCompensationCampaigns$",
+      "old": "if in.PlatformOnly && row.IssuerStoreID != nil {",
+      "new": "if false && in.PlatformOnly && row.IssuerStoreID != nil {",
+      "test": "internal/modules/coupon ^TestAdminEndCampaignRejectsStoreCampaigns$",
       "why": "後台結束不再擋店家發的活動：能結束店家的活動，測試要紅。"
-    },
-    {
-      "id": "end-allows-compensation-campaign",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
-      "old": "in.PlatformOnly && (row.IssuerStoreID != nil || row.TargetType == string(model.TargetCompensation))",
-      "new": "in.PlatformOnly && row.IssuerStoreID != nil",
-      "test": "internal/modules/coupon ^TestAdminEndCampaignRejectsStoreAndCompensationCampaigns$",
-      "why": "後台結束不再擋補償活動：能結束系統建立的補償活動並作廢買家的券，測試要紅。"
     },
     {
       "id": "end-audit-uses-raw-reason",
@@ -255,18 +237,18 @@
     {
       "id": "create-skips-store-existence",
       "stack": "go-integration",
-  "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-  "old": "if !fact.Exists {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
-  "new": "if false {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if !fact.Exists {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
+      "new": "if false {\n\t\treturn StoreFact{}, model.NotFound(ctx, model.ReasonStoreNotFound)\n\t}",
       "test": "internal/modules/coupon ^TestCreateCampaignRejectsMissingStore$",
       "why": "賣家建立活動必須拒絕不存在的店家，並且不能寫入活動。"
     },
     {
       "id": "create-allows-closed-store",
       "stack": "go-integration",
-  "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-  "old": "if rejectClosed && fact.Closed {\n\t\treturn StoreFact{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
-  "new": "if false {\n\t\treturn StoreFact{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
+      "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
+      "old": "if rejectClosed && fact.Closed {\n\t\treturn StoreFact{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
+      "new": "if false {\n\t\treturn StoreFact{}, model.Invalid(ctx, \"StoreID\", model.InvalidStoreClosed)\n\t}",
       "test": "internal/modules/coupon ^TestCreateCampaignRejectsClosedStore$",
       "why": "賣家建立活動必須拒絕已關閉的店家，並且不能寫入活動。"
     },
@@ -280,20 +262,11 @@
       "why": "非 DESIGNATED 帶名單也查買家：錯誤變成買家不存在而不是名單只給 DESIGNATED，測試要紅。"
     },
     {
-      "id": "issue-allows-compensation-campaign",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-      "old": " || cardCampaign.TargetType == model.TargetCompensation {",
-      "new": " {",
-      "test": "internal/modules/coupon ^TestAdminIssueRejectsACompensationCampaignWhoeverIssuedIt$",
-      "why": "指定發放對補償活動不回 NotFound，測試要紅。"
-    },
-    {
       "id": "publish-allows-store-campaign",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
-      "old": "\t\t\tif row.IssuerStoreID != nil || row.TargetType == string(model.TargetCompensation) {",
-      "new": "\t\t\tif row.TargetType == string(model.TargetCompensation) {",
+      "old": "\t\t\tif row.IssuerStoreID != nil {",
+      "new": "\t\t\tif false && row.IssuerStoreID != nil {",
       "test": "internal/modules/coupon ^TestAdminPublishRejectsAStoreCampaign$",
       "why": "後台發布店家發的活動，測試要紅。"
     }

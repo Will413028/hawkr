@@ -63,14 +63,6 @@ func InvalidCashDiscountPositive(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "現金折抵金額必須大於 0", Locale: uitext.ZhTW}
 }
 
-func InvalidCompensationNotCreatable(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "A compensation campaign cannot be created manually", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "補償活動不能手動建立", Locale: uitext.ZhTW}
-}
-
 func InvalidCurrencyStoreMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

@@ -37,10 +37,9 @@ const (
 type Target string
 
 const (
-	TargetAll          Target = "ALL"
-	TargetMember       Target = "MEMBER"
-	TargetDesignated   Target = "DESIGNATED"
-	TargetCompensation Target = "COMPENSATION"
+	TargetAll        Target = "ALL"
+	TargetMember     Target = "MEMBER"
+	TargetDesignated Target = "DESIGNATED"
 )
 
 type Status string

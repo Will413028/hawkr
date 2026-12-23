@@ -30,8 +30,6 @@ const (
 	TargetMember TargetType = "MEMBER"
 
 	TargetDesignated TargetType = "DESIGNATED"
-
-	TargetCompensation TargetType = "COMPENSATION"
 )
 
 type CampaignStatus string
@@ -54,9 +52,8 @@ const (
 type Origin string
 
 const (
-	OriginClaim        Origin = "CLAIM"
-	OriginGrant        Origin = "GRANT"
-	OriginCompensation Origin = "COMPENSATION"
+	OriginClaim Origin = "CLAIM"
+	OriginGrant Origin = "GRANT"
 )
 
 const (
@@ -214,7 +211,6 @@ const (
 	InvalidTotalLimitNegative       InvalidKey = "invalid.total_limit_negative"
 	InvalidStoreOrTargetInvalid     InvalidKey = "invalid.store_or_target_invalid"
 	InvalidAdminMemberTarget        InvalidKey = "invalid.admin_member_target"
-	InvalidCompensationNotCreatable InvalidKey = "invalid.compensation_not_creatable"
 	InvalidTargetTypeInvalid        InvalidKey = "invalid.target_type_invalid"
 	InvalidTargetListOnlyDesignated InvalidKey = "invalid.target_list_only_designated"
 	InvalidDesignatedNeedsBuyers    InvalidKey = "invalid.designated_needs_buyers"
@@ -252,7 +248,6 @@ var invalidText = map[InvalidKey]func(uitext.Locale) uitext.Message{
 	InvalidTotalLimitNegative:       text.InvalidTotalLimitNegative,
 	InvalidStoreOrTargetInvalid:     text.InvalidStoreOrTargetInvalid,
 	InvalidAdminMemberTarget:        text.InvalidAdminMemberTarget,
-	InvalidCompensationNotCreatable: text.InvalidCompensationNotCreatable,
 	InvalidTargetTypeInvalid:        text.InvalidTargetTypeInvalid,
 	InvalidTargetListOnlyDesignated: text.InvalidTargetListOnlyDesignated,
 	InvalidDesignatedNeedsBuyers:    text.InvalidDesignatedNeedsBuyers,

@@ -69,7 +69,7 @@ const (
 // service.
 type CouponAdminServiceClient interface {
 	// CreateCampaign 建立不綁店家的平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
-	// target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。COMPENSATION 只由系統建立。
+	// target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。
 	CreateCampaign(context.Context, *connect.Request[v1alpha1.CreateCampaignRequest]) (*connect.Response[v1alpha1.CreateCampaignResponse], error)
 	// PublishCampaign 把平台發的 DRAFT 活動發布成 ACTIVE。活動不存在、是店家發的活動、是系統建立的補償活動都回 not_found；不是 DRAFT 或結束時間已過回 failed_precondition。
 	PublishCampaign(context.Context, *connect.Request[v1alpha1.PublishCampaignRequest]) (*connect.Response[v1alpha1.PublishCampaignResponse], error)
@@ -89,7 +89,7 @@ type CouponAdminServiceClient interface {
 	ListCampaigns(context.Context, *connect.Request[v1alpha1.ListCampaignsRequest]) (*connect.Response[v1alpha1.ListCampaignsResponse], error)
 	// GetCampaign 讀一個活動的明細：規則、發行者、已發數量、上限、狀態、DESIGNATED 的名單與各狀態的券數。補償活動也讀得到。
 	GetCampaign(context.Context, *connect.Request[v1alpha1.GetCampaignRequest]) (*connect.Response[v1alpha1.GetCampaignResponse], error)
-	// ListBuyerVouchers 列出某位買家持有的券（含補償券），新到舊，用來找要作廢的券 ID。
+	// ListBuyerVouchers 列出某位買家持有的券，新到舊，用來找要作廢的券 ID。
 	ListBuyerVouchers(context.Context, *connect.Request[v1alpha1.ListBuyerVouchersRequest]) (*connect.Response[v1alpha1.ListBuyerVouchersResponse], error)
 }
 
@@ -243,7 +243,7 @@ func (c *couponAdminServiceClient) ListBuyerVouchers(ctx context.Context, req *c
 // hawkr.admin.coupon.v1alpha1.CouponAdminService service.
 type CouponAdminServiceHandler interface {
 	// CreateCampaign 建立不綁店家的平台活動，狀態是 DRAFT（不能領、不能發放），經 PublishCampaign 才生效。發行者是呼叫的管理員。
-	// target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。COMPENSATION 只由系統建立。
+	// target_type 只接受 ALL 與 DESIGNATED；MEMBER 回 invalid_argument，指出 campaign.target_type。
 	CreateCampaign(context.Context, *connect.Request[v1alpha1.CreateCampaignRequest]) (*connect.Response[v1alpha1.CreateCampaignResponse], error)
 	// PublishCampaign 把平台發的 DRAFT 活動發布成 ACTIVE。活動不存在、是店家發的活動、是系統建立的補償活動都回 not_found；不是 DRAFT 或結束時間已過回 failed_precondition。
 	PublishCampaign(context.Context, *connect.Request[v1alpha1.PublishCampaignRequest]) (*connect.Response[v1alpha1.PublishCampaignResponse], error)
@@ -263,7 +263,7 @@ type CouponAdminServiceHandler interface {
 	ListCampaigns(context.Context, *connect.Request[v1alpha1.ListCampaignsRequest]) (*connect.Response[v1alpha1.ListCampaignsResponse], error)
 	// GetCampaign 讀一個活動的明細：規則、發行者、已發數量、上限、狀態、DESIGNATED 的名單與各狀態的券數。補償活動也讀得到。
 	GetCampaign(context.Context, *connect.Request[v1alpha1.GetCampaignRequest]) (*connect.Response[v1alpha1.GetCampaignResponse], error)
-	// ListBuyerVouchers 列出某位買家持有的券（含補償券），新到舊，用來找要作廢的券 ID。
+	// ListBuyerVouchers 列出某位買家持有的券，新到舊，用來找要作廢的券 ID。
 	ListBuyerVouchers(context.Context, *connect.Request[v1alpha1.ListBuyerVouchersRequest]) (*connect.Response[v1alpha1.ListBuyerVouchersResponse], error)
 }
 

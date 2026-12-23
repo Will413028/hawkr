@@ -106,7 +106,6 @@ var scenarios = []ch.Scenario[Driver]{
 			"開始晚於結束":    func(in *TemplateInput) { in.StartAt, in.EndAt = end, start },
 			"門檻是負數":     func(in *TemplateInput) { in.Threshold = -5 },
 			"不認得的類型":    func(in *TemplateInput) { in.Type = "9" },
-			"賣家不能發補償券":  func(in *TemplateInput) { in.Target = TargetCompensation },
 			"不認得的發放目標":  func(in *TemplateInput) { in.Target = "9" },
 			"指定買家沒有名單":  func(in *TemplateInput) { in.Target = TargetDesignated },
 		}

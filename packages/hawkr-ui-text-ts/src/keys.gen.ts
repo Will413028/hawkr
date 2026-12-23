@@ -145,11 +145,9 @@ export type UiTextKey =
 	| "coupon.DiscountType.DISCOUNT_TYPE_CASH"
 	| "coupon.DiscountType.DISCOUNT_TYPE_PERCENT"
 	| "coupon.TargetType.TARGET_TYPE_ALL"
-	| "coupon.TargetType.TARGET_TYPE_COMPENSATION"
 	| "coupon.TargetType.TARGET_TYPE_DESIGNATED"
 	| "coupon.TargetType.TARGET_TYPE_MEMBER"
 	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM"
-	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION"
 	| "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT"
 	| "coupon.VoucherStatus.VOUCHER_STATUS_AVAILABLE"
 	| "coupon.VoucherStatus.VOUCHER_STATUS_LOCKED"
@@ -888,7 +886,6 @@ const COUPON_TARGET_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "coupon.TargetType.TARGET_TYPE_ALL",
 	2: "coupon.TargetType.TARGET_TYPE_MEMBER",
 	3: "coupon.TargetType.TARGET_TYPE_DESIGNATED",
-	4: "coupon.TargetType.TARGET_TYPE_COMPENSATION",
 };
 
 export function couponTargetType(v: TargetType): UiMessage | undefined {
@@ -900,7 +897,6 @@ export function couponTargetType(v: TargetType): UiMessage | undefined {
 const COUPON_VOUCHER_ORIGIN: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "coupon.VoucherOrigin.VOUCHER_ORIGIN_CLAIM",
 	2: "coupon.VoucherOrigin.VOUCHER_ORIGIN_GRANT",
-	3: "coupon.VoucherOrigin.VOUCHER_ORIGIN_COMPENSATION",
 };
 
 export function couponVoucherOrigin(v: VoucherOrigin): UiMessage | undefined {

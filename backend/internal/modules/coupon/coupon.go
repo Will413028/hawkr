@@ -96,10 +96,9 @@ const (
 	DiscountCash    = model.DiscountCash
 	DiscountPercent = model.DiscountPercent
 
-	TargetAll          = model.TargetAll
-	TargetMember       = model.TargetMember
-	TargetDesignated   = model.TargetDesignated
-	TargetCompensation = model.TargetCompensation
+	TargetAll        = model.TargetAll
+	TargetMember     = model.TargetMember
+	TargetDesignated = model.TargetDesignated
 
 	StatusDraft  = model.StatusDraft
 	StatusActive = model.StatusActive
@@ -110,9 +109,8 @@ const (
 	VoucherRedeemed  = model.VoucherRedeemed
 	VoucherVoided    = model.VoucherVoided
 
-	OriginClaim        = model.OriginClaim
-	OriginGrant        = model.OriginGrant
-	OriginCompensation = model.OriginCompensation
+	OriginClaim = model.OriginClaim
+	OriginGrant = model.OriginGrant
 
 	DefaultPageSize = read.DefaultPageSize
 	MaxPageSize     = read.MaxPageSize

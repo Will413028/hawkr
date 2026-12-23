@@ -217,7 +217,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	if err != nil {
 		return IssueResult{}, err
 	}
-	if cardCampaign.IssuerStoreID != nil || cardCampaign.TargetType == model.TargetCompensation {
+	if cardCampaign.IssuerStoreID != nil {
 		return IssueResult{}, model.NotFound(ctx, model.ReasonCampaignNotFound)
 	}
 	if cardCampaign.TargetType != model.TargetDesignated {

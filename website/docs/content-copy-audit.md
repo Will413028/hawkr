@@ -112,7 +112,7 @@ Last updated: 2026-05-12
 | `/seller-center/messages` | 訊息 | 賣家訊息頁要區分買家問題、訂單問題、一般諮詢 |
 | `/seller-center/notifications` | 通知 | 賣家通知要突出訂單/出貨/售後 |
 | `/seller-center/notifications/preferences` | 通知設定 | 需說明哪些通知不可關閉，例如交易必要通知 |
-| `/seller-center/coupons` | H1 `優惠券`；建立活動券、補償券、狀態、領取數 | 優惠券文案要明確：折多少、門檻、期限、適用商品 |
+| `/seller-center/coupons` | H1 `優惠券`；建立活動券、狀態、領取數 | 優惠券文案要明確：折多少、門檻、期限、適用商品 |
 | `/seller-center/coupons/new`, `/edit` | 建立/編輯優惠券；名稱、類型、金額/百分比、最低消費、上限、起訖時間 | 表單 hint 要防止誤設：百分比 1-99、時間、發行上限 |
 | `/seller-center/me` | H1 `商店設定`；商店資訊、進階設定 | 商店文案要變成公開商家頁的資料來源，欄位提示要說明會顯示在哪 |
 | `/seller-center/me/certifications` | H1 `商家認證`；公司資訊、商家營運資訊、補充文件、收款帳戶 | 認證頁文案要降低焦慮：為何需要、會如何保護、審核多久、哪裡會公開 |

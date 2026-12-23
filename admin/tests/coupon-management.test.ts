@@ -171,7 +171,7 @@ test("只有平台 ALL 與 DESIGNATED 活動有平台寫入操作，店家活動
 		]);
 	}
 	for (const targetType of [
-		TargetType.COMPENSATION,
+		TargetType.MEMBER,
 		TargetType.UNSPECIFIED,
 		999 as TargetType,
 	]) {

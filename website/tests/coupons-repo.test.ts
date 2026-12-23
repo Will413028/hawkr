@@ -75,11 +75,11 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 					id: "voucher-1",
 					campaign: {
 						id: "campaign-1",
-						title: "售後補償券",
+						title: "指定名單券",
 						storeId: "seller-1",
 						cash: { amount: { currencyCode: "TWD", units: "80" } },
 						thresholdAmount: { currencyCode: "TWD", units: "300" },
-						targetType: "TARGET_TYPE_COMPENSATION",
+						targetType: "TARGET_TYPE_DESIGNATED",
 						store: {
 							id: "seller-1",
 							name: "小農商店",
@@ -143,7 +143,7 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 	});
 	assert.equal(result.records[0].instanceId, "voucher-1");
 	assert.equal(result.records[0].templateId, "campaign-1");
-	assert.equal(result.records[0].name, "售後補償券");
+	assert.equal(result.records[0].name, "指定名單券");
 	assert.equal(result.records[0].kind, "cash");
 	assert.equal(result.records[0].value, 80);
 	assert.equal(result.records[0].min_spend, 300);
