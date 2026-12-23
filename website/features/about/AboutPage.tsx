@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import AnchorLink from "@/components/shared/AnchorLink";
 import Link from "@/components/shared/Link";
 import { messagesFor } from "@/lib/intl/config";
+import { headingTags } from "@/lib/intl/heading-tags";
 import "@/styles/features/home.css";
 import "@/styles/features/about.css";
 import HomeProcessCards from "@/features/home/components/HomeProcessCards";
@@ -30,11 +31,7 @@ export default function AboutPage({ locale }: { locale: AppLocale }) {
 								<span className="eb-dot" />
 								{t("eyebrow")}
 							</div>
-							<h1 className="max-w-[14ch]">
-								{t("headingLead")}
-								<br />
-								<em>{t("headingAccent")}</em>
-							</h1>
+							<h1 className="max-w-[14ch]">{t.rich("heading", headingTags)}</h1>
 						</div>
 
 						<div className="hero-copy about-hero-body">

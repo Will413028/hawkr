@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import AppImage from "@/components/shared/AppImage";
 import BrandLogo from "@/components/shared/BrandLogo";
 import { messagesFor } from "@/lib/intl/config";
+import { headingTags } from "@/lib/intl/heading-tags";
 import type { AppLocale } from "@/lib/intl/locales";
 import SellerSpotlightCard from "./SellerSpotlightCard";
 
@@ -33,10 +34,7 @@ export default function SellerPartnerExpansion({
 						<span>{t("tagFit")}</span>
 						<span>{t("tagList")}</span>
 					</div>
-					<h2 id="seller-fit-title">
-						{t("headingLead")}
-						<em>{t("headingAccent")}</em>
-					</h2>
+					<h2 id="seller-fit-title">{t.rich("heading", headingTags)}</h2>
 					<p>{t("intro")}</p>
 				</div>
 			</header>

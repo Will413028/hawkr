@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 import { messagesFor } from "@/lib/intl/config";
+import { headingTags } from "@/lib/intl/heading-tags";
 import type { AppLocale } from "@/lib/intl/locales";
 
 export default function HowItWorksDemoSection({
@@ -22,12 +23,7 @@ export default function HowItWorksDemoSection({
 						<span className="eb-dot" />
 						{t("eyebrow")}
 					</div>
-					<h2>
-						{t("headingLead")}
-						<br />
-						{t("headingMiddle")}
-						<em>{t("headingAccent")}</em>
-					</h2>
+					<h2>{t.rich("heading", headingTags)}</h2>
 					<p>{t("intro")}</p>
 				</div>
 			</header>

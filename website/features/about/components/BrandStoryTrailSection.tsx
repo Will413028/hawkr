@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import BrandLogo from "@/components/shared/BrandLogo";
 import { messagesFor } from "@/lib/intl/config";
+import { headingTags } from "@/lib/intl/heading-tags";
 import type { AppLocale } from "@/lib/intl/locales";
 
 export default function BrandStoryTrailSection({
@@ -20,9 +21,7 @@ export default function BrandStoryTrailSection({
 					<span className="eb-dot" />
 					{t("eyebrow")}
 				</div>
-				<h2>
-					{t("headingLead")} <em>Hawkr</em> {t("headingTail")}
-				</h2>
+				<h2>{t.rich("heading", headingTags)}</h2>
 			</header>
 			<div className="story-trail-inner">
 				<svg
@@ -45,9 +44,7 @@ export default function BrandStoryTrailSection({
 						</span>
 					</div>
 					<div className="trail-copy">
-						<h3>
-							{t("verifiedLead")} <em>{t("verifiedAccent")}</em>
-						</h3>
+						<h3>{t.rich("verifiedHeading", headingTags)}</h3>
 						<p>{t("verifiedBody")}</p>
 					</div>
 				</article>
@@ -63,9 +60,7 @@ export default function BrandStoryTrailSection({
 						</span>
 					</div>
 					<div className="trail-copy">
-						<h3>
-							{t("protectedLead")} <em>{t("protectedAccent")}</em>
-						</h3>
+						<h3>{t.rich("protectedHeading", headingTags)}</h3>
 						<p>{t("protection")}</p>
 					</div>
 				</article>
@@ -81,9 +76,7 @@ export default function BrandStoryTrailSection({
 						</span>
 					</div>
 					<div className="trail-copy">
-						<h3>
-							{t("findLead")} <em>{t("findAccent")}</em>
-						</h3>
+						<h3>{t.rich("findHeading", headingTags)}</h3>
 						<p>{t("findBody")}</p>
 					</div>
 				</article>

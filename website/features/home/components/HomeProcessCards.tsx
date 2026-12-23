@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import HomeEyebrow from "@/features/home/components/HomeEyebrow";
+import { headingTags } from "@/lib/intl/heading-tags";
 
 interface ProcessCardSpec {
 	i: number;
@@ -238,11 +239,14 @@ export default function HomeProcessCards() {
 						<HomeEyebrow>{t("eyebrow")}</HomeEyebrow>
 
 						<h2 className="mt-[14px] font-[var(--font-body)] font-black text-[clamp(2.25rem,5.4vw,4.75rem)] leading-[1.05] tracking-[-0.01em] text-hk-home-ink max-[640px]:text-[clamp(2rem,9.6vw,2.625rem)] max-[640px]:leading-[1.04]">
-							{t("headingLead")}
-							<br />
-							<em className="not-italic text-hk-home-accent-700">
-								{t("headingTail")}
-							</em>
+							{t.rich("heading", {
+								...headingTags,
+								em: (chunks) => (
+									<em className="not-italic text-hk-home-accent-700">
+										{chunks}
+									</em>
+								),
+							})}
 						</h2>
 						<div className="mt-[14px] font-[var(--font-body)] text-[0.8125rem] font-medium text-hk-home-ink/[70%] tracking-[0.04em] max-[640px]:text-[0.75rem] max-[640px]:leading-[1.5] max-[640px]:tracking-[0.02em]">
 							{t("summary")}

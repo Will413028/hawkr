@@ -4,6 +4,7 @@ import AppImage from "@/components/shared/AppImage";
 import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
 import { messagesFor } from "@/lib/intl/config";
+import { headingTags } from "@/lib/intl/heading-tags";
 import type { AppLocale } from "@/lib/intl/locales";
 import "@/styles/features/home.css";
 import "@/styles/features/seller-feature-overview.css";
@@ -182,13 +183,7 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 						<span>#商家招募</span>
 						<span>#Hawkr 賣家</span>
 					</div>
-					<h1>
-						{storefrontText("landingHeadingLead")}
-						<br />
-						{storefrontText("landingHeadingMiddle")}
-						<em>{storefrontText("landingHeadingAccent")}</em>
-						{storefrontText("landingHeadingTail")}
-					</h1>
+					<h1>{storefrontText.rich("landingHeading", headingTags)}</h1>
 					<p className="lede">{storefrontText("landingLede")}</p>
 					<div className="hero-ctas">
 						<Link className="btn btn-primary" href="/seller/onboarding">

@@ -63,9 +63,9 @@ test("seller landing adds Scroll World before the untouched original story", () 
 		previousIndex = markerIndex;
 	}
 
-	assert.match(landing, /storefrontText\("landingHeadingLead"\)/);
+	assert.match(landing, /storefrontText\.rich\("landingHeading"/);
 	assert.match(landing, /storefrontText\("landingLede"\)/);
-	assert.equal(zhContent.storefront.landingHeadingLead, "好商品");
+	assert.match(zhContent.storefront.landingHeading, /^好商品/);
 	assert.match(zhContent.storefront.landingLede, /獨立店家的自助開店市集/);
 	assert.match(landing, /開始建立賣場/);
 	assert.doesNotMatch(landing, /申請成為商家|立即申請/);

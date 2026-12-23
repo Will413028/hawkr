@@ -17,7 +17,7 @@ export async function generateMetadata({
 	const locale = localeFromParam((await params).locale);
 	return buildPageMetadata({
 		title: { absolute: defaultTitleFor(locale) },
-		description: messagesFor(locale).content.brand.description,
+		description: messagesFor(locale).content.meta.homeDescription,
 		path: "/",
 		locale,
 	});

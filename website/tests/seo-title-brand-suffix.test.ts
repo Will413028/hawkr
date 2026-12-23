@@ -323,10 +323,33 @@ test("Hawkr-derived feature names keep their brand prefix in the page title, opt
 	}
 });
 
-test("the feed and market titles from messages keep their Hawkr prefix in both locales", () => {
+test("titles read from messages opt out of the template only when they already name Hawkr", () => {
+	const absolute = new Set<string>();
+	const templated = new Set<string>();
+	for (const file of readdirSync(join(ROOT, "app"), {
+		recursive: true,
+		encoding: "utf8",
+	})) {
+		if (!file.endsWith("page.tsx")) continue;
+		const source = readFileSync(join(ROOT, "app", file), "utf8");
+		for (const [, key] of source.matchAll(/absolute: meta\.(\w+)/g))
+			absolute.add(key as string);
+		for (const [, key] of source.matchAll(/\btitle: meta\.(\w+)/g))
+			templated.add(key as string);
+	}
+	assert.deepEqual([...absolute].sort(), [
+		"feedTitle",
+		"marketTitle",
+		"pricingTitle",
+		"sellerTitle",
+	]);
+	assert.deepEqual([...templated], ["aboutTitle"]);
+
 	for (const locale of ["zh-TW", "en"] as const) {
-		const meta = messagesFor(locale).content.meta;
-		assert.ok(meta.feedTitle.startsWith("Hawkr "));
-		assert.ok(meta.marketTitle.startsWith("Hawkr "));
+		const content = messagesFor(locale).content;
+		const meta: Record<string, string> = content.meta;
+		assert.ok(content.brand.title.includes("Hawkr"));
+		for (const key of absolute) assert.ok(meta[key]?.includes("Hawkr"), key);
+		for (const key of templated) assert.ok(!meta[key]?.includes("Hawkr"), key);
 	}
 });

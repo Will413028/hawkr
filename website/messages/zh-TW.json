@@ -701,15 +701,11 @@
 		"brandStory": {
 			"protection": "結帳、付款、訂單通知與售後申請都在平台內完成，不用再翻私訊確認金額。每筆售後都有回覆期限，賣家逾期沒回覆，系統會自動處理。",
 			"eyebrow": "安心購買 · WHY HAWKR",
-			"headingLead": "為什麼在",
-			"headingTail": "買？",
-			"verifiedLead": "商家",
-			"verifiedAccent": "認證",
+			"heading": "為什麼在 <em>Hawkr</em> 買？",
+			"verifiedHeading": "商家<em>認證</em>",
+			"protectedHeading": "交易有<em>保障</em>",
+			"findHeading": "找到<em>獨立好物</em>",
 			"verifiedBody": "商家通過平台審核後，店面才會公開，讓你知道正在向誰購買 —— 每一筆訂單都清楚記錄是哪一間店。",
-			"protectedLead": "交易有",
-			"protectedAccent": "保障",
-			"findLead": "找到",
-			"findAccent": "獨立好物",
 			"findBody": "從服飾、居家、文具到手作 —— 在商品頁看商家、規格與說明，讓你買的不只是商品，還認識做它的店。"
 		},
 		"sellerLanding": {
@@ -726,16 +722,17 @@
 		},
 		"meta": {
 			"marketTitle": "Hawkr 市集 — 探索獨立店家的商品",
-			"marketDescription": "在 Hawkr 市集瀏覽獨立店家的服飾、居家、文具與手作好物，依分類與關鍵字挑選，看清楚商家與商品資訊後再下單。",
+			"marketDescription": "在 Hawkr 市集瀏覽獨立店家的服飾、居家、文具與手作好物，用分類和關鍵字找到想要的商品。每個商品頁都列出價格、規格、庫存狀態與販售店家，也能查看商品說明與買家評價；喜歡的店家可以先追蹤，下單前把商家與商品資訊看清楚，再放心結帳付款，訂單進度在帳號裡查詢。",
 			"marketHeading": "Hawkr 市集 — 商品總覽",
 			"feedTitle": "Hawkr 動態 — 店家貼文與新品消息",
-			"feedDescription": "在 Hawkr 動態追蹤喜愛店家的最新貼文，掌握新品與優惠活動，認識商品背後的店家與故事。",
+			"feedDescription": "在 Hawkr 動態瀏覽獨立店家的最新貼文，追蹤喜愛的店家，掌握新品上架與優惠消息。你可以為貼文按讚、留言，和其他買家一起討論，也能從貼文前往店家頁面，看看他們正在販售的商品、店家介紹與買家評價，認識商品背後的人與故事，看到喜歡的店家也可以直接追蹤。",
 			"aboutTitle": "關於我們",
-			"aboutDescription": "Hawkr 是獨立店家的線上市集。我們把找商品、看商家、下單付款與售後流程整理在一起，讓每一間店的用心被看見，也讓你買得安心。",
+			"aboutDescription": "認識 Hawkr：獨立店家的線上市集。我們把找商品、看商家、下單付款、出貨進度與售後申請整理在同一個地方，店家通過平台審核後才公開賣場，每一筆訂單都記錄由哪一家店售出。讓每一間店的用心被看見，也讓你清楚知道自己向誰購買、遇到問題時該從哪裡處理。",
 			"sellerTitle": "自助開店｜在 Hawkr 建立你的線上賣場",
 			"sellerDescription": "Hawkr 提供店家自助開店工具。先建立市集內品牌賣場，再依步驟補齊商品照片、規格、價格、庫存，以及適用的金流與物流設定；完成商家與商品必要審核後開始販售，透過賣家中心管理商品、訂單、出貨、顧客、優惠、品牌動態、站內訊息與營運資料，並查看開店流程及公開合作方案。",
 			"pricingTitle": "Hawkr 自助開店｜獨立店家賣場方案",
-			"pricingDescription": "獨立店家可在 Hawkr 先建立賣場，完成必要審核後開始販售；查看 Free、Pro 方案、費用與平台／賣家分工，並比較月繳、年繳、成交服務費及加值代行內容，了解商品資料、接單、出貨、客服、售後、交易、結算與對帳責任，再依經營需求自助開店或留下資料洽詢；實際費用與生效規則以正式合約為準。"
+			"pricingDescription": "獨立店家可在 Hawkr 先建立賣場，完成必要審核後開始販售；查看 Free、Pro 方案、費用與平台／賣家分工，並比較月繳、年繳、成交服務費及加值代行內容，了解商品資料、接單、出貨、客服、售後、交易、結算與對帳責任，再依經營需求自助開店或留下資料洽詢；實際費用與生效規則以正式合約為準。",
+			"homeDescription": "Hawkr 是獨立店家的線上市集。瀏覽服飾、居家、文具與手作好物，用分類和關鍵字找商品，追蹤喜歡的店家、看看他們的最新貼文與優惠，選好規格後直接在平台下單付款；出貨進度、訂單紀錄與售後申請都能在帳號裡查詢，不必在私訊和轉帳紀錄之間來回確認。"
 		},
 		"homeProcess": {
 			"select": {
@@ -763,15 +760,13 @@
 				"stamp": "訂單可查"
 			},
 			"eyebrow": "品牌故事 · OUR STORY",
-			"headingLead": "從店家出發，",
-			"headingTail": "走進你的日常生活",
+			"heading": "從店家出發，<br></br><em>走進你的日常生活</em>",
 			"summary": "↓ 一件商品從挑選、下單、備貨、配送到開箱 —— 每一步都不只是物流",
 			"cta": "開始選購"
 		},
 		"about": {
 			"eyebrow": "認識 Hawkr · ABOUT",
-			"headingLead": "喜歡的好東西,",
-			"headingAccent": "直接向店家買",
+			"heading": "喜歡的好東西,<br></br><em>直接向店家買</em>",
 			"lede": "「Hawkr」把獨立店家和喜歡好東西的人接在一起。從服飾、居家、文具到手作好物 ——我們不生產商品，只是讓你直接找到做出它、挑選它的店家。",
 			"shop": "開始逛市集 →",
 			"how": "看看怎麼運作",
@@ -781,9 +776,7 @@
 		},
 		"howItWorks": {
 			"eyebrow": "使用流程 · HOW IT WORKS",
-			"headingLead": "從想找什麼，",
-			"headingMiddle": "到送到家，",
-			"headingAccent": "只要幾步",
+			"heading": "從想找什麼，<br></br>到送到家，<em>只要幾步</em>",
 			"intro": "不用在不同社群、私訊和轉帳紀錄裡來回確認 ——「Hawkr」把找商品、看商家、下單付款與售後流程整理在一起。",
 			"searchAlt": "搜尋首頁畫面",
 			"searchTagBrowse": "分類瀏覽",
@@ -804,8 +797,7 @@
 		"partners": {
 			"tagFit": "#適合誰加入",
 			"tagList": "#好商品上架",
-			"headingLead": "有好商品，",
-			"headingAccent": "上架門檻高嗎？",
+			"heading": "有好商品，<em>上架門檻高嗎？</em>",
 			"intro": "不用先準備一套完整網站。把商品照片、規格與供貨方式整理好，從商店資料開始，一步一步上架。",
 			"brandLabel": "個人品牌",
 			"brandTitle": "把商品說清楚",
@@ -855,10 +847,7 @@
 			"scrollStoryLabel": "故事",
 			"scrollStoryTitle": "停留，才會認識故事。",
 			"scrollEndBody": "Hawkr・獨立店家自助開店",
-			"landingHeadingLead": "好商品",
-			"landingHeadingMiddle": "也能被",
-			"landingHeadingAccent": "萬眾矚目",
-			"landingHeadingTail": "嗎?",
+			"landingHeading": "好商品<br></br>也能被<em>萬眾矚目</em>嗎?",
 			"landingLede": "「Hawkr」是獨立店家的自助開店市集。先建立市集內品牌賣場，再依步驟補齊商品、金流與物流設定；完成必要審核後開始販售。",
 			"landingCtaBody": "不論你是剛起步的個人品牌、手作工作室，還是想轉型的實體店家，我們都想認識你。",
 			"featureProducts": "從商品資訊、圖片到規格價格集中建檔；商品上架仍須完成對應的商家資格及資料審核。",

@@ -1043,7 +1043,7 @@ describe("兩區狀態頁（D15）", () => {
 			screen.getByText(name).closest("button") as HTMLElement;
 		const subtitles = (name: string) =>
 			[...card(name).querySelectorAll("small")].map((el) => el.textContent);
-		expect(subtitles("個人賣家")).toEqual(["以個人名義販售農產品 / 自家產品"]);
+		expect(subtitles("個人賣家")).toEqual(["以個人名義販售自家商品"]);
 		expect(subtitles("企業用戶")).toEqual([
 			"以行號或公司名義販售（需統一編號）",
 			"需公司資訊與統一編號",

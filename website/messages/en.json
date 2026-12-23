@@ -701,15 +701,11 @@
 		"brandStory": {
 			"protection": "Checkout, payment, order updates and after-sales requests all happen on the platform, so you don't have to search private messages to confirm amounts. Every after-sales request has a reply deadline, and the system handles it if the seller misses it.",
 			"eyebrow": "Shop with confidence · WHY HAWKR",
-			"headingLead": "Why buy on",
-			"headingTail": "?",
-			"verifiedLead": "Verified",
-			"verifiedAccent": "shops",
+			"heading": "Why buy on <em>Hawkr</em>?",
+			"verifiedHeading": "Verified <em>shops</em>",
+			"protectedHeading": "Protected <em>orders</em>",
+			"findHeading": "Find <em>independent finds</em>",
 			"verifiedBody": "A storefront goes public only after the shop passes platform review, so you know who you are buying from. Every order records which shop it came from.",
-			"protectedLead": "Protected",
-			"protectedAccent": "orders",
-			"findLead": "Find",
-			"findAccent": "independent finds",
 			"findBody": "Clothing, homeware, stationery and handmade goods. Product pages show the shop, variants and description, so you get to know who is behind what you buy."
 		},
 		"sellerLanding": {
@@ -726,16 +722,17 @@
 		},
 		"meta": {
 			"marketTitle": "Hawkr Market — Discover products from independent shops",
-			"marketDescription": "Browse clothing, homeware, stationery and handmade goods from independent shops on Hawkr. Filter by category or keyword and check the shop and product details before you order.",
+			"marketDescription": "Browse clothing, homeware, stationery and handmade goods from independent shops on Hawkr. Filter by category or keyword and check each shop before ordering.",
 			"marketHeading": "Hawkr Market — All products",
 			"feedTitle": "Hawkr Feed — Shop posts and new arrivals",
 			"feedDescription": "Follow your favourite shops on the Hawkr feed for their latest posts, new arrivals and offers, and get to know the people behind the products.",
 			"aboutTitle": "About us",
 			"aboutDescription": "Hawkr is an online marketplace for independent shops. Finding products, checking shops, ordering, paying and after-sales support all happen in one place.",
 			"sellerTitle": "Open your own shop | Start selling on Hawkr",
-			"sellerDescription": "Hawkr gives shops self-service tools to start selling. Create your storefront in the marketplace, add product photos, variants, prices and stock, and set up payments and shipping. After the required shop and product reviews, manage products, orders, shipments, customers, coupons, posts and messages from the seller center.",
+			"sellerDescription": "Hawkr gives shops self-service tools to sell online. Create a storefront, list products and, after review, manage orders and shipping in the seller center.",
 			"pricingTitle": "Hawkr for sellers | Plans for independent shops",
-			"pricingDescription": "Independent shops can create a storefront on Hawkr and start selling after the required reviews. Compare the Free and Pro plans, fees and responsibilities. Actual fees and effective rules are set by the signed contract."
+			"pricingDescription": "Create a storefront on Hawkr and start selling after the required reviews. Compare the Free and Pro plans, fees and responsibilities for independent shops.",
+			"homeDescription": "Hawkr is an online marketplace for independent shops. Browse clothing, homeware, stationery and handmade goods, follow shops and order on the platform."
 		},
 		"homeProcess": {
 			"select": {
@@ -763,15 +760,13 @@
 				"stamp": "Track your order"
 			},
 			"eyebrow": "Our story · OUR STORY",
-			"headingLead": "From the shop",
-			"headingTail": "into your everyday life",
+			"heading": "From the shop<br></br> <em>into your everyday life</em>",
 			"summary": "↓ From choosing, ordering and packing to delivery and unboxing, every step is more than logistics",
 			"cta": "Start shopping"
 		},
 		"about": {
 			"eyebrow": "Meet Hawkr · ABOUT",
-			"headingLead": "Things you love,",
-			"headingAccent": "straight from the shop",
+			"heading": "Things you love,<br></br> <em>straight from the shop</em>",
 			"lede": "Hawkr connects independent shops with people who love good things. Clothing, homeware, stationery, handmade goods and more. We don't make the products; we help you reach the shops that make and choose them.",
 			"shop": "Browse the market →",
 			"how": "See how it works",
@@ -781,9 +776,7 @@
 		},
 		"howItWorks": {
 			"eyebrow": "How it works · HOW IT WORKS",
-			"headingLead": "From what you're looking for",
-			"headingMiddle": "to your door,",
-			"headingAccent": "in a few steps",
+			"heading": "From what you're looking for<br></br> to your door, <em>in a few steps</em>",
 			"intro": "No more jumping between social posts, private messages and transfer records. Hawkr keeps finding products, checking shops, ordering, paying and after-sales support together.",
 			"searchAlt": "Search home screen",
 			"searchTagBrowse": "Browse by category",
@@ -804,8 +797,7 @@
 		"partners": {
 			"tagFit": "#WhoCanJoin",
 			"tagList": "#ListGoodProducts",
-			"headingLead": "Have good products?",
-			"headingAccent": "Is listing them hard?",
+			"heading": "Have good products? <em>Is listing them hard?</em>",
 			"intro": "You don't need a full website first. Gather product photos, variants and how you supply them, start with your shop profile and list step by step.",
 			"brandLabel": "Personal brands",
 			"brandTitle": "Explain your products",
@@ -855,10 +847,7 @@
 			"scrollStoryLabel": "Story",
 			"scrollStoryTitle": "Pause, and you discover the story.",
 			"scrollEndBody": "Hawkr · Self-service shops for independent sellers",
-			"landingHeadingLead": "Good products",
-			"landingHeadingMiddle": "can also",
-			"landingHeadingAccent": "get noticed",
-			"landingHeadingTail": "?",
+			"landingHeading": "Good products<br></br> can also <em>get noticed</em>?",
 			"landingLede": "Hawkr is a self-service marketplace for independent shops. Create your storefront, complete product, payment and shipping setup, and start selling after the required reviews.",
 			"landingCtaBody": "Whether you are a new personal brand, a craft studio or a physical store going online, we would like to meet you.",
 			"featureProducts": "Keep product details, images, variants and prices in one place. Listing still requires the relevant shop qualification and data review.",

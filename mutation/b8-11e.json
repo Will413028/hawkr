@@ -8,6 +8,24 @@
       "new": "\"description\": \"在地小農與職人的生鮮市集，當季蔬果、海鮮、肉品產地直送。\"",
       "test": "lib/seo/grocery-copy.unit.test.ts site copy, SEO metadata and the manifest describe general e-commerce",
       "why": "品牌描述改回生鮮文案時，掃描文案的測試要變紅"
+    },
+    {
+      "id": "home-description-too-short",
+      "stack": "website",
+      "file": "website/messages/en.json",
+      "old": "\"homeDescription\": \"Hawkr is an online marketplace for independent shops. Browse clothing, homeware, stationery and handmade goods, follow shops and order on the platform.\"",
+      "new": "\"homeDescription\": \"Hawkr marketplace.\"",
+      "test": "lib/seo/description-length.unit.test.ts en page descriptions homeDescription is 120 to 160 characters",
+      "why": "首頁描述短於 120 字時，長度測試要變紅"
+    },
+    {
+      "id": "heading-space-lost",
+      "stack": "website",
+      "file": "website/messages/en.json",
+      "old": "Have good products? <em>Is listing them hard?</em>",
+      "new": "Have good products?<em>Is listing them hard?</em>",
+      "test": "features/about/headings.unit.test.ts English headings keep the spaces between their parts in the rendered sections",
+      "why": "英文標題兩段黏在一起時，渲染測試要變紅"
     }
   ]
 }
