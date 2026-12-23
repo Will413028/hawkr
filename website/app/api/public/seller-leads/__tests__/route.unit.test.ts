@@ -10,7 +10,7 @@ const VALID_LEAD = {
 	contactName: "王小明",
 	phone: "0912-345-678",
 	email: "seller@example.com",
-	productType: "服飾配件",
+	productType: "apparel",
 };
 
 let requestSequence = 0;

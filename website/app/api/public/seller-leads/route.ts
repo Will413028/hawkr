@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import { messagesFor } from "@/lib/intl/config";
 import { defaultLocale } from "@/lib/intl/locales";
-import { PRODUCT_CATEGORY_VALUES } from "@/lib/seller/product-categories";
+import { PRODUCT_CATEGORY_IDS } from "@/lib/seller/product-categories";
 
 const GOOGLE_FORM_URL =
 	"https://docs.google.com/forms/d/e/1FAIpQLSefqVw5BrXD70RksYvw25ks0x4jD-JEb0zUenKk5JYQxlu3ow/formResponse";
@@ -14,6 +14,7 @@ const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1_000;
 const RATE_LIMIT_REQUESTS = 5;
 const MAX_RATE_LIMIT_BUCKETS = 4_096;
 
+const categoryLabels = messagesFor(defaultLocale).content.productCategories;
 const operatorText = messagesFor(defaultLocale).content.storefront;
 
 const PLAN_LABELS = {
@@ -92,7 +93,7 @@ const sellerLeadSchema = z
 		contactName: plainText(80),
 		phone: optionalPhone,
 		email: optionalEmail,
-		productType: z.enum(PRODUCT_CATEGORY_VALUES),
+		productType: z.enum(PRODUCT_CATEGORY_IDS),
 		plan: z
 			.enum(["starter", "growth", "pro", "undecided"])
 			.optional()
@@ -190,7 +191,7 @@ function googleFormBody(lead: z.infer<typeof sellerLeadSchema>) {
 		"entry.939655911": "賣家方案聯絡需求",
 		"entry.409767": [
 			`${operatorText.pricingBrandLabel}：${lead.brandName}`,
-			`商品品類：${lead.productType}`,
+			`商品品類：${categoryLabels[lead.productType]}`,
 			`想了解的方案：${PLAN_LABELS[lead.plan]}`,
 			`付款週期：${billingCycleLabel(lead.plan, lead.billingCycle)}`,
 			`想了解的人工服務：${SERVICE_INTEREST_LABELS[lead.serviceInterest]}`,

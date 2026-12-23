@@ -1164,7 +1164,7 @@ test.describe("seller pricing Free and Pro", { tag: ["@ui"] }, () => {
 		await expect(submit).toBeDisabled();
 		await page.getByLabel("品牌／商店名稱").fill("範例鮮果");
 		await page.getByLabel("聯絡人").fill("測試聯絡人");
-		await page.getByLabel("商品品類").selectOption("服飾配件");
+		await page.getByLabel("商品品類").selectOption("apparel");
 		await expect(submit).toBeDisabled();
 		await page.getByLabel("Email").fill("seller@example.com");
 		await expect(submit).toBeEnabled();
@@ -1184,7 +1184,7 @@ test.describe("seller pricing Free and Pro", { tag: ["@ui"] }, () => {
 			contactName: "測試聯絡人",
 			phone: "",
 			email: "seller@example.com",
-			productType: "服飾配件",
+			productType: "apparel",
 			plan: "pro",
 			billingCycle: "annual",
 			serviceInterest: "managed",

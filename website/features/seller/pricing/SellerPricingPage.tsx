@@ -9,7 +9,7 @@ import Link from "@/components/shared/Link";
 import { Button, Card, Input, Select } from "@/components/ui";
 import { trackSellerLead } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/gtag";
-import { PRODUCT_CATEGORY_VALUES } from "@/lib/seller/product-categories";
+import { PRODUCT_CATEGORY_IDS } from "@/lib/seller/product-categories";
 import "@/styles/features/seller-pricing.css";
 import {
 	type SellerLeadPlanId,
@@ -719,6 +719,7 @@ function SellerLeadForm({
 	onServiceInterest: (service: SellerLeadServiceInterest) => void;
 }) {
 	const storefrontText = useTranslations("content.storefront");
+	const tCategory = useTranslations("content.productCategories");
 	const [lead, setLead] = React.useState<LeadState>(EMPTY_LEAD);
 	const [status, setStatus] = React.useState<
 		"idle" | "submitting" | "success" | "error"
@@ -864,9 +865,9 @@ function SellerLeadForm({
 					placeholder="請選擇"
 					startContent={<AppIcon name="category" size={19} />}
 				>
-					{PRODUCT_CATEGORY_VALUES.map((value) => (
-						<option key={value} value={value}>
-							{value}
+					{PRODUCT_CATEGORY_IDS.map((id) => (
+						<option key={id} value={id}>
+							{tCategory(id)}
 						</option>
 					))}
 				</Select>
