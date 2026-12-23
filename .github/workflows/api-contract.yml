@@ -13,6 +13,7 @@ on:
       - 'backend/workers/image-gateway/scripts/gen-client-presets.mjs'
       - 'website/lib/media/image-presets.generated.ts'
       - 'admin/src/utils/image-presets.generated.ts'
+      - 'ios/HawkrKit/Sources/HawkrKit/gen/**'
       - 'ios/buf.gen.yaml'
       - 'ios/HawkrKit/Sources/HawkrAPI/**'
       - 'ios/Makefile'
@@ -158,9 +159,9 @@ jobs:
       - name: 由 presets.ts 重新生成並比對
         run: |
           node backend/workers/image-gateway/scripts/gen-client-presets.mjs
-          paths=(website/lib/media/image-presets.generated.ts admin/src/utils/image-presets.generated.ts)
-          if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
-            git status --short -- "${paths[@]}"
+          paths=(website/lib/media/image-presets.generated.ts admin/src/utils/image-presets.generated.ts ios/HawkrKit/Sources/HawkrKit/gen)
+          if [ -n "$(git status --porcelain --untracked-files=all -- "${paths[@]}")" ]; then
+            git status --short --untracked-files=all -- "${paths[@]}"
             echo "::error::client 的 preset 常數與 backend/workers/image-gateway/src/presets.ts 不一致，請在本機跑 node backend/workers/image-gateway/scripts/gen-client-presets.mjs 後 commit"
             exit 1
           fi

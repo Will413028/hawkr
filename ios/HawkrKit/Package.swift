@@ -20,9 +20,18 @@ let package = Package(
       ]
     ),
     .target(
+      name: "HawkrUIText",
+      dependencies: [
+        "HawkrAPI",
+        .product(name: "Connect", package: "connect-swift"),
+        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+      ]
+    ),
+    .target(
       name: "HawkrKit",
       dependencies: [
         "HawkrAPI",
+        "HawkrUIText",
         .product(name: "Connect", package: "connect-swift"),
         .product(name: "SwiftProtobuf", package: "swift-protobuf"),
       ]
@@ -35,6 +44,15 @@ let package = Package(
         .product(name: "Connect", package: "connect-swift"),
         .product(name: "SwiftProtobuf", package: "swift-protobuf"),
       ]
+    ),
+    .testTarget(
+      name: "HawkrUITextTests",
+      dependencies: [
+        "HawkrUIText",
+        "HawkrAPI",
+        .product(name: "Connect", package: "connect-swift"),
+      ],
+      resources: [.copy("gen/golden.gen.json")]
     ),
   ],
   swiftLanguageModes: [.v6]

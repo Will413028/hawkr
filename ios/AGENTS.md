@@ -16,7 +16,9 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 
 - `ios/Hawkr/`：App target。畫面在 `ios/Hawkr/Features/`，介面文字在 `ios/Hawkr/Localizable.xcstrings`。
 - `ios/HawkrKit/Sources/HawkrKit/`：邏輯與 App 自己的型別，可在 macOS 上 `swift test`。
+- `ios/HawkrKit/Sources/HawkrKit/gen/`：幣別小數位與圖片 preset 的生成碼，由 `make -C backend money` 與 `backend/workers/image-gateway/scripts/gen-client-presets.mjs` 產生，不得手改。
 - `ios/HawkrKit/Sources/HawkrAPI/gen/`：生成碼，不得手改。
+- `ios/HawkrKit/Sources/HawkrUIText/gen/`：共用文案目錄、欄位可收值、請求上限與政策適用範圍的 Swift 版，由 `make -C backend uitext` 生成，不得手改；測試的 golden 與呼叫表在 `ios/HawkrKit/Tests/HawkrUITextTests/gen/`。
 - `ios/HawkrUITests/`：XCUITest，以固定回應執行、不連網。
 - `ios/HawkrMockups/`：畫面稿，獨立的 App target，只用假資料；計畫收尾時刪除，正式畫面不得引用。
 - `ios/Config/Info.plist`：App 的 Info.plist；其餘鍵由 build setting 生成。
@@ -25,6 +27,7 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 
 - 生成的 Protobuf 型別不出 `HawkrKit` 的資料層，畫面只用 App 自己的型別。
 - 錯誤碼只讀 `response.error.code`，不讀由 HTTP 狀態推出的 `response.code`。
+- 只由契約值決定的文字與錯誤後備句用 `HawkrUIText`（`docs/conventions/ui-text-catalog.md`），不在 `xcstrings` 或程式裡另寫。
 - 介面文字放資源檔，程式裡不寫中文字串；只有繁中。key 用 Xcode 產生的符號（`home.title` 寫成 `.homeTitle`），不寫成字串，這樣用到不存在的 key 會編譯失敗。
 - 依賴用 exact 版本；兩份 `Package.resolved` 都進版控，不得自動更新。
 - API 位址來自 build setting `HAWKR_BASE_URL`；Debug 預設本機單體，Release 沒有預設值。

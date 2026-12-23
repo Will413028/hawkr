@@ -109,7 +109,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 - buf 版本檢查抽成 `api/check-buf-version.sh`（`api/generate.sh` 改成呼叫它，行為不變），Makefile 的 `uitext` 也呼叫它（審查 D13）：
 
   ```make
-  uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS，並把來源檔寫成正規形式
+  uitext: ## 共用文案目錄與模組句子：重新生成 Go、TS、Swift，並把來源檔寫成正規形式
 	../api/check-buf-version.sh
 	buf build ../api -o - | GOWORK=off go run ./cmd/uitext-gen -image - -root .. -write
   ```
@@ -146,13 +146,18 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 | next-intl messages（預設受眾，巢狀） | `packages/hawkr-ui-text-ts/src/messages/zh-TW.gen.json`、`en.gen.json`（**已與 zh-TW 合併**：en 缺的 key 填 zh-TW 文字） |
 | TS key 與 message 建構函式 | `packages/hawkr-ui-text-ts/src/keys.gen.ts` |
 | TS 的 zh-TW 編譯版（admin 用，含 staff） | `packages/hawkr-ui-text-ts/src/zh-tw.gen.ts` |
+| Swift 目錄函式與語系型別 `UiLocale` | `ios/HawkrKit/Sources/HawkrUIText/gen/UiText.gen.swift` |
+| Swift 欄位可收值、請求上限、政策適用範圍 | `ios/HawkrKit/Sources/HawkrUIText/gen/{Accepted,Limits,PolicyApplicability}.gen.swift` |
+| Swift golden（共用 golden 的子集）與呼叫表 | `ios/HawkrKit/Tests/HawkrUITextTests/gen/golden.gen.json`、`GoldenCalls.gen.swift` |
 | 守門用 manifest | `packages/hawkr-ui-text-ts/src/enum-manifest.gen.json`（每個 proto enum 的全名、TS 成員名、是否在目錄、是否伺服器擁有） |
 
 檔頭一律寫「由 backend/cmd/uitext-gen 生成，不得手改」與重新生成的指令。
 
-**缺字的行為（兩端一致，審查 D5）**：非 required 語系缺 key 時，一律輸出 zh-TW 的文字——Go 在生成時把 zh-TW 文字寫進該語系的分支；TS 的 `en.gen.json` 已合併 zh-TW。協商只會選到已發佈的語系（ADR D1），所以這條只在開發與 pseudo-locale 用得到；golden 含一筆「en 缺字 → zh-TW 文字」，兩端各自斷言。
+**Swift 輸出的範圍**：只有預設受眾；不含 `hawkr.admin.*`（函式、其 enum 或參數屬於 admin 的函式、欄位可收值、請求上限，依 proto package 判斷，不列名單），App 生成碼本來就排除 `hawkr/admin`。enum 以 `rawValue` 比對；名詞與變體是生成 enum 型別的 extension 方法，句子、`commonUnknown`、`commonError(code, locale)` 是自由函式；沒有文字的值回 `nil`。兩個語系都輸出，由呼叫端傳 `UiLocale`。plural 只支援 `other` 與 en 的 `one`（`n == 1`），其他分支生成器直接失敗。
 
-**golden（審查 D8）**：生成器用 `icu` 參考格式器，對每個 key 產生代表性參數的組合（每個 select 分支各一筆含 `other`、每個 plural 分支、noun 參數的每個值與不認得的值、受眾 default／staff、語系 zh-TW／en），寫成 `[{key, audience, locale, params, want}]`。三邊斷言同一份：Go 的 `catalog_gen.go`；TS 的 `use-intl` `createTranslator`（next-intl 用的同一個實作）與 `zh-tw.gen.ts` 的 `formatStaff`／預設受眾版。
+**缺字的行為（各端一致，審查 D5）**：非 required 語系缺 key 時，一律輸出 zh-TW 的文字——Go 在生成時把 zh-TW 文字寫進該語系的分支；TS 的 `en.gen.json` 已合併 zh-TW。協商只會選到已發佈的語系（ADR D1），所以這條只在開發與 pseudo-locale 用得到；golden 含一筆「en 缺字 → zh-TW 文字」，各端各自斷言。
+
+**golden（審查 D8）**：生成器用 `icu` 參考格式器，對每個 key 產生代表性參數的組合（每個 select 分支各一筆含 `other`、每個 plural 分支、noun 參數的每個值與不認得的值、受眾 default／staff、語系 zh-TW／en），寫成 `[{key, audience, locale, params, want}]`。四邊斷言同一份（Swift 是去掉 staff 與 admin 的子集，每一筆都跑）：Go 的 `catalog_gen.go`；TS 的 `use-intl` `createTranslator`（next-intl 用的同一個實作）與 `zh-tw.gen.ts` 的 `formatStaff`／預設受眾版。
 
 ### 2.6 模組句子（`text/`）的 Go 輸出
 

@@ -13,6 +13,8 @@ on:
       - 'backend/internal/modules/*/internal/model/limits_gen.go'
       - 'packages/hawkr-ui-text-ts/src/**'
       - 'packages/hawkr-ui-text-ts/tests/**'
+      - 'ios/HawkrKit/Sources/HawkrUIText/**'
+      - 'ios/HawkrKit/Tests/HawkrUITextTests/**'
       - 'backend/Makefile'
       - '.github/workflows/ui-text-generated-diff.yml'
   push:
@@ -65,6 +67,8 @@ jobs:
             'backend/internal/modules/*/internal/model/limits_gen.go'
             packages/hawkr-ui-text-ts/src
             packages/hawkr-ui-text-ts/tests
+            ios/HawkrKit/Sources/HawkrUIText/gen
+            ios/HawkrKit/Tests/HawkrUITextTests/gen
           )
           status=0
           if ! git diff --exit-code -- "${paths[@]}"; then

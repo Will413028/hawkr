@@ -6,6 +6,7 @@ on:
       - 'backend/cmd/money-gen/**'
       - 'backend/internal/platform/money/**'
       - 'packages/hawkr-api-ts/src/proto/money.gen.ts'
+      - 'ios/HawkrKit/Sources/HawkrKit/gen/**'
       - 'backend/Makefile'
       - '.github/workflows/money-generated-diff.yml'
   push:
@@ -41,11 +42,11 @@ jobs:
       - name: 與已提交的生成物比對
         run: |
           set -euo pipefail
-          if ! git diff --exit-code -- packages/hawkr-api-ts/src/proto/money.gen.ts; then
+          if ! git diff --exit-code -- packages/hawkr-api-ts/src/proto/money.gen.ts ios/HawkrKit/Sources/HawkrKit/gen/Money.gen.swift; then
             echo "::error::money 生成物與幣別表不同步：在 backend 目錄執行 make money 後一併提交"
             exit 1
           fi
-          untracked=$(git ls-files --others --exclude-standard -- packages/hawkr-api-ts/src/proto)
+          untracked=$(git ls-files --others --exclude-standard -- packages/hawkr-api-ts/src/proto ios/HawkrKit/Sources/HawkrKit/gen)
           if [ -n "$untracked" ]; then
             echo "::error::重新生成多出沒有提交的檔案：$untracked"
             exit 1

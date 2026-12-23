@@ -119,6 +119,10 @@ var reservedParams = map[string]bool{
 	"struct": true, "select": true, "chan": true, "defer": true, "break": true, "continue": true,
 	"fallthrough": true, "goto": true, "with": true, "do": true, "while": true, "try": true, "catch": true,
 	"throw": true, "super": true, "static": true, "extends": true, "implements": true, "late": true, "required": true,
+	"associatedtype": true, "deinit": true, "extension": true, "fileprivate": true, "guard": true, "init": true,
+	"inout": true, "internal": true, "nil": true, "open": true, "operator": true, "private": true,
+	"precedencegroup": true, "protocol": true, "public": true, "repeat": true, "rethrows": true, "self": true,
+	"subscript": true, "typealias": true, "throws": true, "where": true, "await": true,
 }
 
 type errList []string

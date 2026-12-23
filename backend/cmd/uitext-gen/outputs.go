@@ -87,6 +87,16 @@ func (m *Model) Outputs() (map[string][]byte, error) {
 	if out[apperrDir+"/reasons_gen.go"], err = m.EmitApperrReasons(); err != nil {
 		return nil, fmt.Errorf("reasons_gen.go：%w", err)
 	}
+	if out[swiftSourceDir+"/UiText.gen.swift"], err = m.EmitSwiftText(); err != nil {
+		return nil, fmt.Errorf("UiText.gen.swift：%w", err)
+	}
+	out[swiftSourceDir+"/Accepted.gen.swift"] = m.EmitSwiftAccepted(accepted)
+	out[swiftSourceDir+"/Limits.gen.swift"] = m.EmitSwiftLimits(limits)
+	out[swiftSourceDir+"/PolicyApplicability.gen.swift"] = emitSwiftPolicyApplicability(applicability)
+	out[swiftTestDir+"/GoldenCalls.gen.swift"] = m.EmitSwiftGoldenCalls()
+	if out[swiftTestDir+"/golden.gen.json"], err = MarshalGolden(m.swiftGolden(golden)); err != nil {
+		return nil, err
+	}
 	for _, mm := range m.Modules {
 		b, err := m.EmitModule(mm)
 		if err != nil {
