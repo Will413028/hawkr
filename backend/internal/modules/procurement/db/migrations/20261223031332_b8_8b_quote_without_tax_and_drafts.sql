@@ -1,3 +1,6 @@
+DELETE FROM "procurement"."buyer_quote_acceptances";
+DELETE FROM "procurement"."rfq_publication_approvals";
+DELETE FROM "procurement"."requests";
 ALTER TABLE "procurement"."buyer_quote_acceptances" DROP CONSTRAINT "buyer_quote_acceptances_amounts_check", ADD CONSTRAINT "buyer_quote_acceptances_amounts_check" CHECK ((goods_amount >= 0) AND (shipping_amount >= 0)), DROP CONSTRAINT "buyer_quote_acceptances_price_check", ADD CONSTRAINT "buyer_quote_acceptances_price_check" CHECK (accepted_deal_price = (goods_amount + shipping_amount)), DROP COLUMN "tax_amount";
 ALTER TABLE "procurement"."seller_response_versions" DROP CONSTRAINT "seller_response_versions_tax_basis_check", DROP CONSTRAINT "seller_response_versions_amounts_check", ADD CONSTRAINT "seller_response_versions_amounts_check" CHECK ((goods_amount >= 0) AND (shipping_amount >= 0)), DROP CONSTRAINT "seller_response_versions_total_check", ADD CONSTRAINT "seller_response_versions_total_check" CHECK (total_amount = (goods_amount + shipping_amount)), DROP COLUMN "tax_amount", DROP COLUMN "tax_inclusion_basis", DROP COLUMN "promised_delivery_at", ADD COLUMN "promised_delivery_date" date NULL;
 DROP TABLE "procurement"."seller_response_drafts";

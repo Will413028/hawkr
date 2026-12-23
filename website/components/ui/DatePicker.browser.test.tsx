@@ -55,6 +55,24 @@ describe("DatePicker", () => {
 			.toHaveAccessibleDescription("請重新選擇可配送的日期");
 	});
 
+	it("reports when the typed text is not a usable date", async () => {
+		const onInvalidChange = vi.fn();
+		renderWithIntl(<Controlled onInvalidChange={onInvalidChange} />, {
+			frameMaxWidth: 420,
+		});
+		const input = page.getByRole("textbox");
+		await userEvent.fill(input, "2026/13/40");
+		await userEvent.tab();
+		await vi.waitFor(() =>
+			expect(onInvalidChange).toHaveBeenLastCalledWith(true),
+		);
+		await userEvent.fill(input, "2026/09/20");
+		await userEvent.tab();
+		await vi.waitFor(() =>
+			expect(onInvalidChange).toHaveBeenLastCalledWith(false),
+		);
+	});
+
 	it("disables the input and the calendar button when disabled", async () => {
 		const onChange = vi.fn();
 		renderWithIntl(<Controlled disabled onChange={onChange} />, {

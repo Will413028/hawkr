@@ -473,18 +473,23 @@ func TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins(t *testing.T) {
 		}
 	}
 	closed := func(f *fixture) { f.closeConversation() }
+	changed := func(f *fixture) {
+		f.revise(func(p *store.InsertRevisionParams) { p.Locality = ptr("63000030") })
+	}
 	cases := []struct {
 		name   string
 		apply  []func(*fixture)
 		reason apperr.Reason
 		closed string
 	}{
+		{"只有期限已過", []func(*fixture){deadline}, apperr.ReasonRfqResponseDeadlinePassed, model.WriteClosedDeadlinePassed},
 		{"婉拒與買家已刪除", []func(*fixture){deleted, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
 		{"婉拒與期限已過", []func(*fixture){deadline, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
 		{"婉拒與進行中的成交", []func(*fixture){active, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
 		{"買家已刪除與期限已過", []func(*fixture){deadline, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
 		{"買家已刪除與進行中的成交", []func(*fixture){active, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
-		{"期限已過與進行中的成交", []func(*fixture){active, deadline}, apperr.ReasonRfqResponseDeadlinePassed, model.WriteClosedDeadlinePassed},
+		{"期限已過與進行中的成交", []func(*fixture){active, deadline}, apperr.ReasonRfqCheckoutAlreadyActive, model.WriteClosedActiveAcceptance},
+		{"期限已過與需求已改變", []func(*fixture){changed, deadline}, apperr.ReasonRfqRequestChanged, model.WriteClosedRequestChanged},
 		{"婉拒與買家已結束", []func(*fixture){closed, declined}, apperr.ReasonRfqDeclinedBySeller, model.WriteClosedDeclined},
 		{"買家已刪除與買家已結束", []func(*fixture){closed, deleted}, apperr.ReasonRfqRequesterDeleted, model.WriteClosedRequesterDeleted},
 		{"買家已結束與期限已過", []func(*fixture){deadline, closed}, apperr.ReasonRfqRequestClosed, model.WriteClosedRequestClosed},
@@ -871,6 +876,38 @@ func TestAnAcceptedQuoteCannotBeWithdrawnAfterTheDeadline(t *testing.T) {
 	f.now = start.Add(48 * time.Hour)
 	_, err = f.service().Withdraw(ctx, invitedStore, f.publication, v.ResponseID, "1", "")
 	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
+}
+
+func TestAfterTheDeadlineAnotherStoresAcceptanceStillClosesWithdraw(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-23'`)
+	f.hash = f.currentHash()
+	mine := f.submit(invitedStore, "", f.validQuote())
+	theirs := f.submit(otherInvitedStore, "", f.validQuote())
+	_, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: theirs.ResponseID, ExpectedVersion: 1, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
+	must(t, err)
+	f.now = start.Add(48 * time.Hour)
+	_, err = f.service().Withdraw(ctx, invitedStore, f.publication, mine.ResponseID, "1", "")
+	wantClosed(t, err, apperr.ReasonRfqCheckoutAlreadyActive)
+	if list, detail := f.sellerReasons(); list != model.WriteClosedActiveAcceptance || detail != model.WriteClosedActiveAcceptance {
+		t.Fatalf("清單 %q、詳情 %q", list, detail)
+	}
+}
+
+func TestAfterTheDeadlineAChangedRequestIsReportedAndWithdrawStaysPossible(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	f.exec(`UPDATE procurement.rfq_publication_approvals SET response_deadline = DATE '2026-11-23'`)
+	f.hash = f.currentHash()
+	mine := f.submit(invitedStore, "", f.validQuote())
+	f.revise(func(p *store.InsertRevisionParams) { p.Locality = ptr("63000030") })
+	f.now = start.Add(48 * time.Hour)
+	if list, detail := f.sellerReasons(); list != model.WriteClosedRequestChanged || detail != model.WriteClosedRequestChanged {
+		t.Fatalf("清單 %q、詳情 %q", list, detail)
+	}
+	_, err := f.service().Withdraw(ctx, invitedStore, f.publication, mine.ResponseID, "1", "")
+	must(t, err)
 }
 
 func TestOnlyTheAcceptedStoreSeesItsAcceptanceUntilTheOrderIsCancelled(t *testing.T) {

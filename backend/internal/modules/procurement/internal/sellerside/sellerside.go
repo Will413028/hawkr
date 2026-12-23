@@ -116,12 +116,12 @@ func (f closureFacts) cause() string {
 		return model.WriteClosedRequesterDeleted
 	case f.RequestClosed:
 		return model.WriteClosedRequestClosed
-	case f.DeadlinePassed:
-		return model.WriteClosedDeadlinePassed
 	case f.ActiveAcceptance:
 		return model.WriteClosedActiveAcceptance
 	case f.RequestChanged:
 		return model.WriteClosedRequestChanged
+	case f.DeadlinePassed:
+		return model.WriteClosedDeadlinePassed
 	}
 	return ""
 }

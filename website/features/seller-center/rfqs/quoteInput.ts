@@ -1,18 +1,24 @@
+import { create, equals, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
 	type SellerQuote,
+	SellerQuoteSchema,
 	SellerResponseType,
+	type SellerResponseVersion,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import {
 	currencyDecimals,
 	minorToMoney,
 	moneyToMinor,
 } from "@hawkr/api/proto/money";
+import { trimGoSpace } from "@hawkr/api/text/server-text";
 
 export const VALID_DAY_CHOICES = [7, 14, 30, 60, 90] as const;
 export const DEFAULT_VALID_DAYS = 14;
 export const NOTE_LIMIT = 1000;
 const MAX_QUANTITY = 1_000_000;
 const MAX_HANDLING_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface QuoteFormValues {
 	quantity: string;
@@ -194,5 +200,32 @@ export function localIsoDate(now: Date): string {
 }
 
 export function estimatedValidUntil(now: Date, validDays: number): Date {
-	return new Date(now.getTime() + validDays * 24 * 60 * 60 * 1000);
+	return new Date(now.getTime() + validDays * DAY_MS);
+}
+
+export function matchesSubmitted(
+	latest: SellerResponseVersion | undefined,
+	sent: MessageInitShape<typeof SellerQuoteSchema> | undefined,
+): boolean {
+	const stored = latest?.quote;
+	if (!stored?.validUntilTime || !latest?.submitTime) return false;
+	const wanted = create(SellerQuoteSchema, sent);
+	const validDays = Math.round(
+		(timestampMs(stored.validUntilTime) - timestampMs(latest.submitTime)) /
+			DAY_MS,
+	);
+	return equals(
+		SellerQuoteSchema,
+		create(SellerQuoteSchema, {
+			...wanted,
+			specNote: trimGoSpace(wanted.specNote),
+			termsNote: trimGoSpace(wanted.termsNote),
+			deviationDisclosure: trimGoSpace(wanted.deviationDisclosure),
+		}),
+		create(SellerQuoteSchema, {
+			...stored,
+			validDays,
+			validUntilTime: undefined,
+		}),
+	);
 }

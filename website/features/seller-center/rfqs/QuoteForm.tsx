@@ -23,12 +23,15 @@ import {
 } from "@/lib/hooks/useVersionConflict";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useNotificationToast } from "@/lib/notifications/toast-context";
-import { isUnknownOutcome } from "./outcome";
+import { isUnknownOutcome, provesNotApplied } from "./outcome";
+import { calendarDateText } from "./presentation";
 import QuoteLine from "./QuoteLine";
 import {
+	dateParts,
 	estimatedValidUntil,
 	initialQuoteForm,
 	localIsoDate,
+	matchesSubmitted,
 	NOTE_LIMIT,
 	parseAmount,
 	type QuoteDraft,
@@ -52,6 +55,17 @@ interface Props {
 	onSent: () => void;
 	onNotice: (message: string) => void;
 	onCancel?: () => void;
+}
+
+function basisOf(detail: GetSellerPublicationResponse) {
+	return {
+		publicationId: detail.publication?.publicationId ?? "",
+		expectedPublicationVersion: detail.publication?.publicationVersion ?? "",
+		expectedSellerFacingPayloadHash:
+			detail.publication?.sellerFacingPayloadHash ?? "",
+		expectedSellerResponseVersion:
+			detail.latestResponse?.sellerResponseVersion ?? "",
+	};
 }
 
 export default function QuoteForm({
@@ -83,6 +97,8 @@ export default function QuoteForm({
 		null,
 	);
 	const [checking, setChecking] = React.useState(false);
+	const [basis, setBasis] = React.useState(() => basisOf(detail));
+	const [dateInvalid, setDateInvalid] = React.useState(false);
 	const today = localIsoDate(new Date());
 	const range = rfq?.buyerRequestedRange;
 	const budget = budgetCurrency(range);
@@ -129,7 +145,10 @@ export default function QuoteForm({
 
 	const adopt = useVersionConflict({
 		reload,
-		adopt: () => undefined,
+		adopt: (latest) => {
+			setBasis(basisOf(latest));
+			return undefined;
+		},
 		notify: (message) =>
 			onNotice(
 				message === VERSION_CONFLICT_RELOAD_FAILED
@@ -145,7 +164,7 @@ export default function QuoteForm({
 		onSent();
 	};
 
-	const send = async (request: SubmitQuoteInput) => {
+	const send = async (request: SubmitQuoteInput, resent = false) => {
 		onNotice("");
 		setFields({});
 		onHold();
@@ -153,8 +172,10 @@ export default function QuoteForm({
 			await submit.mutateAsync(request);
 		} catch (error) {
 			setConfirming(null);
-			if (isUnknownOutcome(error)) {
+			const unknown = isUnknownOutcome(error);
+			if (resent ? !provesNotApplied(error, defaults) : unknown) {
 				setUnconfirmed(request);
+				if (!unknown) onNotice(errorText(error, defaults));
 				return;
 			}
 			setUnconfirmed(null);
@@ -180,8 +201,8 @@ export default function QuoteForm({
 		event.preventDefault();
 		if (locked) return;
 		const read = readQuoteForm(values, currency, today);
-		if (!read.ok) {
-			setErrors(read.errors);
+		if (!read.ok || dateInvalid) {
+			setErrors(read.ok ? [] : read.errors);
 			return;
 		}
 		setErrors([]);
@@ -192,13 +213,8 @@ export default function QuoteForm({
 
 	const confirm = (draft: QuoteDraft) => {
 		void send({
-			publicationId: detail.publication?.publicationId ?? "",
+			...basis,
 			clientRequestId: crypto.randomUUID(),
-			expectedPublicationVersion: detail.publication?.publicationVersion ?? "",
-			expectedSellerFacingPayloadHash:
-				detail.publication?.sellerFacingPayloadHash ?? "",
-			expectedSellerResponseVersion:
-				detail.latestResponse?.sellerResponseVersion ?? "",
 			quote: quoteOfDraft(draft, currency, previous),
 		});
 	};
@@ -209,14 +225,18 @@ export default function QuoteForm({
 		try {
 			const fresh = await reload();
 			if (
-				isNewerVersion(
+				!isNewerVersion(
 					fresh.latestResponse,
 					request.expectedSellerResponseVersion ?? "",
 				)
 			) {
+				setUnconfirmed(null);
+			} else if (matchesSubmitted(fresh.latestResponse, request.quote)) {
 				finish();
 			} else {
 				setUnconfirmed(null);
+				setBasis(basisOf(fresh));
+				onNotice(t("versionConflict"));
 			}
 		} catch (error) {
 			onNotice(errorText(error, defaults));
@@ -324,6 +344,7 @@ export default function QuoteForm({
 				value={values.promisedDate}
 				onChange={(value) => set("promisedDate", value)}
 				minDate={today}
+				onInvalidChange={setDateInvalid}
 				disabled={locked}
 				errorMessage={promisedError}
 				isInvalid={Boolean(promisedError)}
@@ -354,7 +375,7 @@ export default function QuoteForm({
 					<div className="flex flex-wrap gap-2">
 						<Button
 							type="button"
-							onClick={() => void send(unconfirmed)}
+							onClick={() => void send(unconfirmed, true)}
 							isLoading={submit.isPending}
 							loadingLabel={t("sending")}
 							disabled={checking}
@@ -428,6 +449,11 @@ export default function QuoteForm({
 							<QuoteLine label={t("handlingDays")}>
 								{confirming.handlingDays}
 							</QuoteLine>
+							{confirming.promisedDate ? (
+								<QuoteLine label={t("promisedDateLabel")}>
+									{calendarDateText(dateParts(confirming.promisedDate))}
+								</QuoteLine>
+							) : null}
 							<QuoteLine label={t("validUntil")}>
 								{formatTaipeiDateTime(
 									estimatedValidUntil(new Date(), confirming.validDays),

@@ -37,6 +37,7 @@ interface DatePickerProps {
 	className?: string;
 	locale?: string;
 	weekStartsOn?: WeekStartsOn;
+	onInvalidChange?: (invalid: boolean) => void;
 }
 
 const TAIWAN_WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -214,6 +215,7 @@ export function DatePicker({
 	className,
 	locale = "zh-TW",
 	weekStartsOn = 0,
+	onInvalidChange,
 }: DatePickerProps) {
 	const [open, setOpen] = React.useState(false);
 	const rootRef = React.useRef<HTMLDivElement>(null);
@@ -227,6 +229,9 @@ export function DatePicker({
 	const [autoFocusDay, setAutoFocusDay] = React.useState(false);
 	const [timeFocused, setTimeFocused] = React.useState(false);
 	const [manualError, setManualError] = React.useState<string | null>(null);
+	React.useEffect(() => {
+		onInvalidChange?.(manualError !== null);
+	}, [manualError, onInvalidChange]);
 
 	const [desktopPos, setDesktopPos] = React.useState<{
 		left: number;

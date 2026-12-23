@@ -31,8 +31,8 @@
    "id": "swap-deadline-and-active-priority",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-   "old": "\tcase f.DeadlinePassed:\n\t\treturn model.WriteClosedDeadlinePassed\n\tcase f.ActiveAcceptance:\n\t\treturn model.WriteClosedActiveAcceptance\n",
-   "new": "\tcase f.ActiveAcceptance:\n\t\treturn model.WriteClosedActiveAcceptance\n\tcase f.DeadlinePassed:\n\t\treturn model.WriteClosedDeadlinePassed\n",
+   "old": "\tcase f.ActiveAcceptance:\n\t\treturn model.WriteClosedActiveAcceptance\n",
+   "new": "\tcase f.DeadlinePassed:\n\t\treturn model.WriteClosedDeadlinePassed\n\tcase f.ActiveAcceptance:\n\t\treturn model.WriteClosedActiveAcceptance\n",
    "test": "internal/modules/procurement/internal/sellerside ^TestWhenSeveralCausesHoldTheFirstInPriorityOrderWins$",
    "why": "期限已過與進行中成交的優先順序對調"
   },
