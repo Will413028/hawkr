@@ -383,6 +383,10 @@
     }
   },
   "ordering": {
+    "AfterSaleType": {
+      "AFTER_SALE_TYPE_NOT_RECEIVED": "未收到",
+      "AFTER_SALE_TYPE_RETURN": "退貨"
+    },
     "BuyerOrder": {
       "cancel_action": "取消訂單",
       "cancel_after_shipment": "賣家已經出貨，無法取消。收到後可申請退貨。",
@@ -408,6 +412,12 @@
       "CARRIER_OK_MART": "OK 超商",
       "CARRIER_OTHER": "其他",
       "CARRIER_SEVEN_ELEVEN": "7-11 交貨便"
+    },
+    "NotReceivedReportStatus": {
+      "NOT_RECEIVED_REPORT_STATUS_APPROVED": "已退款",
+      "NOT_RECEIVED_REPORT_STATUS_REJECTED": "賣家已拒絕",
+      "NOT_RECEIVED_REPORT_STATUS_REPORTED": "等待賣家回覆",
+      "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "已撤回"
     },
     "OrderCancellation": {
       "status_changed_notice": "這筆訂單的狀態已經改變，已為你重新整理。"
@@ -444,6 +454,26 @@
       "ORDER_STATUS_PAID": "待出貨",
       "ORDER_STATUS_PENDING_PAYMENT": "待付款",
       "ORDER_STATUS_SHIPPED": "已出貨"
+    },
+    "ReturnReason": {
+      "RETURN_REASON_CHANGE_OF_MIND": "不想要了",
+      "RETURN_REASON_DEFECTIVE": "商品有瑕疵或損壞",
+      "RETURN_REASON_NOT_AS_DESCRIBED": "與描述不符",
+      "RETURN_REASON_OTHER": "其他",
+      "RETURN_REASON_WRONG_ITEM": "寄錯商品"
+    },
+    "ReturnRequestStatus": {
+      "RETURN_REQUEST_STATUS_APPROVED": "請寄回商品",
+      "RETURN_REQUEST_STATUS_LAPSED": "逾期未寄回",
+      "RETURN_REQUEST_STATUS_RECEIVED": "已退款",
+      "RETURN_REQUEST_STATUS_REJECTED": "賣家已拒絕",
+      "RETURN_REQUEST_STATUS_REQUESTED": "等待賣家回覆",
+      "RETURN_REQUEST_STATUS_SHIPPED_BACK": "寄回中",
+      "RETURN_REQUEST_STATUS_WITHDRAWN": "已撤回"
+    },
+    "ReturnShippingPayer": {
+      "RETURN_SHIPPING_PAYER_BUYER": "買家負擔",
+      "RETURN_SHIPPING_PAYER_SELLER": "賣家負擔"
     },
     "SellerOrder": {
       "cancel_action": "取消訂單",

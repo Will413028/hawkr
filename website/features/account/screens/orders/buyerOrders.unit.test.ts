@@ -530,7 +530,7 @@ describe("buyer cancellation", () => {
 				reason: "ORDER_CANCELLATION_REASON_BUYER_REQUESTED",
 				cancelledAt: AT,
 			},
-			...(refund ? { refund } : {}),
+			...(refund ? { refunds: [refund] } : {}),
 		});
 
 	it("cancels a paid order and shows the refund", async () => {
@@ -707,10 +707,12 @@ describe("buyer cancellation", () => {
 					orders: [
 						listItem("O1", {
 							status: "ORDER_STATUS_CANCELLED",
-							refund: {
-								state: "ORDER_REFUND_STATE_NOT_COMPLETED",
-								amount: money(660),
-							},
+							refunds: [
+								{
+									state: "ORDER_REFUND_STATE_NOT_COMPLETED",
+									amount: money(660),
+								},
+							],
 						}),
 					],
 				}),

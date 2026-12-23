@@ -26,6 +26,7 @@ func newOrdering(
 	crt ordering.Cart,
 	coup ordering.Coupon,
 	pay ordering.Payments,
+	med ordering.Media,
 	ws ordering.SellerWorkspace,
 	log *slog.Logger,
 ) *ordering.Module {
@@ -40,6 +41,7 @@ func newOrdering(
 		Cart:      crt,
 		Coupon:    coup,
 		Payments:  pay,
+		Media:     med,
 		Workspace: ws,
 		NewID:     uuid.NewV7,
 		Now:       time.Now,

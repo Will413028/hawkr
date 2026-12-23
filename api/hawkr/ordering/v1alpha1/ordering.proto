@@ -50,6 +50,66 @@ service OrderingAppService {
   rpc GetSellerOrderStatusCounts(GetSellerOrderStatusCountsRequest) returns (GetSellerOrderStatusCountsResponse);
 
   rpc RevealRecipientContact(RevealRecipientContactRequest) returns (RevealRecipientContactResponse);
+
+  rpc CreateReturnRequest(CreateReturnRequestRequest) returns (CreateReturnRequestResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ReportNotReceived(ReportNotReceivedRequest) returns (ReportNotReceivedResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc WithdrawAfterSale(WithdrawAfterSaleRequest) returns (WithdrawAfterSaleResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ShipReturn(ShipReturnRequest) returns (ShipReturnResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ListAfterSales(ListAfterSalesRequest) returns (ListAfterSalesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetAfterSale(GetAfterSaleRequest) returns (GetAfterSaleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListSellerAfterSales(ListSellerAfterSalesRequest) returns (ListSellerAfterSalesResponse);
+
+  rpc GetSellerAfterSale(GetSellerAfterSaleRequest) returns (GetSellerAfterSaleResponse);
+
+  rpc ApproveReturnRequest(ApproveReturnRequestRequest) returns (ApproveReturnRequestResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc RejectReturnRequest(RejectReturnRequestRequest) returns (RejectReturnRequestResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc RefundReturnWithoutShipping(RefundReturnWithoutShippingRequest) returns (RefundReturnWithoutShippingResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ConfirmReturnReceipt(ConfirmReturnReceiptRequest) returns (ConfirmReturnReceiptResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ExtendReturnConfirmation(ExtendReturnConfirmationRequest) returns (ExtendReturnConfirmationResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc ApproveNotReceivedReport(ApproveNotReceivedReportRequest) returns (ApproveNotReceivedReportResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc RejectNotReceivedReport(RejectNotReceivedReportRequest) returns (RejectNotReceivedReportResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc RefundSellerOrder(RefundSellerOrderRequest) returns (RefundSellerOrderResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message CheckoutItemInput {
@@ -363,7 +423,8 @@ message BuyerOrderListItem {
   google.type.Money payable_amount = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp placed_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp payment_due_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
-  OrderRefund refund = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderRefund refunds = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AfterSaleSummary after_sale = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message BuyerOrder {
@@ -380,7 +441,9 @@ message BuyerOrder {
   repeated OrderShipment shipments = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderCancellation cancellation = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderTimeline timeline = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
-  OrderRefund refund = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderRefund refunds = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated AfterSale after_sales = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated SellerRefund seller_refunds = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrderListItem {
@@ -392,7 +455,8 @@ message SellerOrderListItem {
   google.type.Money payable_amount = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp placed_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp handling_due_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
-  OrderRefund refund = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderRefund refunds = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AfterSaleSummary after_sale = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrder {
@@ -409,7 +473,9 @@ message SellerOrder {
   repeated OrderShipment shipments = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderCancellation cancellation = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   OrderTimeline timeline = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
-  OrderRefund refund = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated OrderRefund refunds = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated AfterSale after_sales = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated SellerRefund seller_refunds = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListOrdersRequest {
@@ -489,4 +555,313 @@ message RevealRecipientContactRequest {
 message RevealRecipientContactResponse {
   OrderRecipient recipient = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string buyer_note = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum AfterSaleType {
+  AFTER_SALE_TYPE_UNSPECIFIED = 0;
+  AFTER_SALE_TYPE_RETURN = 1;
+  AFTER_SALE_TYPE_NOT_RECEIVED = 2;
+}
+
+enum ReturnRequestStatus {
+  RETURN_REQUEST_STATUS_UNSPECIFIED = 0;
+  RETURN_REQUEST_STATUS_REQUESTED = 1;
+  RETURN_REQUEST_STATUS_APPROVED = 2;
+  RETURN_REQUEST_STATUS_SHIPPED_BACK = 3;
+  RETURN_REQUEST_STATUS_RECEIVED = 4;
+  RETURN_REQUEST_STATUS_REJECTED = 5;
+  RETURN_REQUEST_STATUS_WITHDRAWN = 6;
+  RETURN_REQUEST_STATUS_LAPSED = 7;
+}
+
+enum ReturnReason {
+  RETURN_REASON_UNSPECIFIED = 0;
+  RETURN_REASON_DEFECTIVE = 1;
+  RETURN_REASON_WRONG_ITEM = 2;
+  RETURN_REASON_NOT_AS_DESCRIBED = 3;
+  RETURN_REASON_CHANGE_OF_MIND = 4;
+  RETURN_REASON_OTHER = 5;
+}
+
+enum ReturnShippingPayer {
+  RETURN_SHIPPING_PAYER_UNSPECIFIED = 0;
+  RETURN_SHIPPING_PAYER_BUYER = 1;
+  RETURN_SHIPPING_PAYER_SELLER = 2;
+}
+
+enum NotReceivedReportStatus {
+  NOT_RECEIVED_REPORT_STATUS_UNSPECIFIED = 0;
+  NOT_RECEIVED_REPORT_STATUS_REPORTED = 1;
+  NOT_RECEIVED_REPORT_STATUS_APPROVED = 2;
+  NOT_RECEIVED_REPORT_STATUS_REJECTED = 3;
+  NOT_RECEIVED_REPORT_STATUS_WITHDRAWN = 4;
+}
+
+enum AfterSaleEvidenceRole {
+  AFTER_SALE_EVIDENCE_ROLE_UNSPECIFIED = 0;
+  AFTER_SALE_EVIDENCE_ROLE_BUYER_CLAIM = 1;
+  AFTER_SALE_EVIDENCE_ROLE_SELLER_INSPECTION = 2;
+}
+
+message AfterSaleSummary {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AfterSaleType type = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string order_no = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  oneof status {
+    ReturnRequestStatus return_status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+    NotReceivedReportStatus not_received_status = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+  google.protobuf.Timestamp next_due_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp created_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message AfterSale {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string order_no = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AfterSaleType type = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp created_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp next_due_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  oneof detail {
+    ReturnRequest return_request = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+    NotReceivedReport not_received_report = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  }
+}
+
+message AfterSaleEvidence {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AfterSaleEvidenceRole role = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ReturnAddress {
+  string receiver_name = 1 [(google.api.field_behavior) = REQUIRED];
+  string receiver_phone = 2 [(google.api.field_behavior) = REQUIRED];
+  hawkr.common.v1alpha1.PostalAddress address = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ReturnRequest {
+  ReturnRequestStatus status = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ReturnReason reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string description = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp respond_due_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp responded_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reject_reason = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp ship_back_due_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ReturnAddress return_address = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ReturnShippingPayer shipping_payer = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  Carrier return_carrier = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string return_carrier_name = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string return_tracking_no = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp shipped_back_at = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp confirm_due_at = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp confirm_extended_at = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp received_at = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money refund_amount = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string short_refund_reason = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp closed_at = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated AfterSaleEvidence evidence = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message NotReceivedReport {
+  NotReceivedReportStatus status = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string description = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp respond_due_at = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp responded_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reject_reason = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp closed_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money refund_amount = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SellerRefund {
+  string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.type.Money amount = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp created_at = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderRefund refund = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CreateReturnRequestRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+  ReturnReason reason = 2 [(google.api.field_behavior) = REQUIRED];
+  string description = 3 [(hawkr.common.v1alpha1.limits).max_runes = 2000];
+  repeated string evidence_staged_tokens = 4 [(hawkr.common.v1alpha1.limits).max_items = 3];
+  string request_id = 5 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+}
+
+message CreateReturnRequestResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ReportNotReceivedRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+  string description = 2 [(hawkr.common.v1alpha1.limits).max_runes = 2000];
+  string request_id = 3 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+}
+
+message ReportNotReceivedResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message WithdrawAfterSaleRequest {
+  string after_sale_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message WithdrawAfterSaleResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ShipReturnRequest {
+  string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
+  Carrier carrier = 2 [(google.api.field_behavior) = REQUIRED];
+  string carrier_name = 3 [(hawkr.common.v1alpha1.limits).max_runes = 50];
+  string tracking_no = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 128
+  ];
+}
+
+message ShipReturnResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListAfterSalesRequest {
+  bool open_only = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message BuyerAfterSaleListItem {
+  AfterSaleSummary summary = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.common.v1alpha1.StoreCard store = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListAfterSalesResponse {
+  repeated BuyerAfterSaleListItem after_sales = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string next_page_token = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetAfterSaleRequest {
+  string after_sale_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetAfterSaleResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListSellerAfterSalesRequest {
+  bool open_only = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message SellerAfterSaleListItem {
+  AfterSaleSummary summary = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrderBuyer buyer = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListSellerAfterSalesResponse {
+  repeated SellerAfterSaleListItem after_sales = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string next_page_token = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetSellerAfterSaleRequest {
+  string after_sale_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetSellerAfterSaleResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ApproveReturnRequestRequest {
+  string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
+  ReturnAddress return_address = 2 [(google.api.field_behavior) = REQUIRED];
+  ReturnShippingPayer shipping_payer = 3;
+}
+
+message ApproveReturnRequestResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RejectReturnRequestRequest {
+  string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string reason = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 500
+  ];
+}
+
+message RejectReturnRequestResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RefundReturnWithoutShippingRequest {
+  string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RefundReturnWithoutShippingResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ConfirmReturnReceiptRequest {
+  string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money refund_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  string short_refund_reason = 3 [(hawkr.common.v1alpha1.limits).max_runes = 500];
+  repeated string evidence_staged_tokens = 4 [(hawkr.common.v1alpha1.limits).max_items = 3];
+}
+
+message ConfirmReturnReceiptResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ExtendReturnConfirmationRequest {
+  string return_request_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ExtendReturnConfirmationResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ApproveNotReceivedReportRequest {
+  string report_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ApproveNotReceivedReportResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RejectNotReceivedReportRequest {
+  string report_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string reason = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 500
+  ];
+}
+
+message RejectNotReceivedReportResponse {
+  AfterSale after_sale = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message RefundSellerOrderRequest {
+  string order_no = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 64
+  ];
+  google.type.Money amount = 2 [(google.api.field_behavior) = REQUIRED];
+  string reason = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (hawkr.common.v1alpha1.limits).max_runes = 500
+  ];
+  string request_id = 4 [(google.api.field_behavior) = REQUIRED, (google.api.field_info).format = UUID4];
+}
+
+message RefundSellerOrderResponse {
+  SellerRefund seller_refund = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

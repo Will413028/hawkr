@@ -385,7 +385,7 @@ func TestStep10RefundStateIsReadFromPaymentInOneBatch(t *testing.T) {
 	}
 	want := []RefundState{RefundStateInProgress, RefundStateRefunded, RefundStateNotCompleted}
 	for i, o := range orders {
-		if got[o.ID].State != want[i] || got[o.ID].Amount != o.Amount {
+		if len(got[o.ID]) != 1 || got[o.ID][0].State != want[i] || got[o.ID][0].Amount != o.Amount {
 			t.Errorf("order %d refund = %+v, want %s %d", i, got[o.ID], want[i], o.Amount)
 		}
 	}
@@ -419,8 +419,10 @@ func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, ok := got[ord.OrderID]
-		return r, ok
+		if len(got[ord.OrderID]) != 1 {
+			return OrderRefund{}, false
+		}
+		return got[ord.OrderID][0], true
 	}
 	if r, ok := refundOf(); ok {
 		t.Fatalf("refund without a payment = %+v", r)

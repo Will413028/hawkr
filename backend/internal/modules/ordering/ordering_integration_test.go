@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/orderno"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -335,26 +336,26 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 	retID := mustUUID(t)
 	t.Run("return_requests", func(t *testing.T) {
 		_, err := pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, reject_reason)
-			VALUES ($1, $2, 'REJECTED', 'DEFECTIVE', $3, $4, NULL)`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, reject_reason)
+			VALUES ($1, $2, gen_random_uuid(), 'REJECTED', 'DEFECTIVE', $3, $4, NULL)`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23514", "return_requests_rejected_reason_check")
 
 		_, err = pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at)
-			VALUES ($1, $2, 'REQUESTED', 'UNKNOWN_REASON', $3, $4)`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at)
+			VALUES ($1, $2, gen_random_uuid(), 'REQUESTED', 'UNKNOWN_REASON', $3, $4)`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23514", "return_requests_reason_code_check")
 
 		if _, err := pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at)
-			VALUES ($1, $2, 'REQUESTED', 'DEFECTIVE', $3, $4)`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at)
+			VALUES ($1, $2, gen_random_uuid(), 'REQUESTED', 'DEFECTIVE', $3, $4)`,
 			retID, orderID, now, now.Add(72*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		_, err = pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at)
-			VALUES ($1, $2, 'APPROVED', 'WRONG_ITEM', $3, $4)`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at)
+			VALUES ($1, $2, gen_random_uuid(), 'APPROVED', 'WRONG_ITEM', $3, $4)`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23505", "return_requests_open_order")
 
@@ -362,8 +363,8 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := pool.Exec(ctx, `
-			INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at)
-			VALUES ($1, $2, 'REQUESTED', 'NOT_AS_DESCRIBED', $3, $4)`,
+			INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at)
+			VALUES ($1, $2, gen_random_uuid(), 'REQUESTED', 'NOT_AS_DESCRIBED', $3, $4)`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour)); err != nil {
 			t.Fatalf("expected re-application after REJECTED to succeed: %v", err)
 		}
@@ -372,20 +373,20 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 	nrID := mustUUID(t)
 	t.Run("not_received_reports", func(t *testing.T) {
 		_, err := pool.Exec(ctx, `
-			INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at, reject_reason)
-			VALUES ($1, $2, 'REJECTED', $3, $4, NULL)`,
+			INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at, reject_reason)
+			VALUES ($1, $2, gen_random_uuid(), 'REJECTED', $3, $4, NULL)`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23514", "not_received_reports_rejected_reason_check")
 
 		if _, err := pool.Exec(ctx, `
-			INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at)
-			VALUES ($1, $2, 'REPORTED', $3, $4)`,
+			INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at)
+			VALUES ($1, $2, gen_random_uuid(), 'REPORTED', $3, $4)`,
 			nrID, orderID, now, now.Add(72*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		_, err = pool.Exec(ctx, `
-			INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at)
-			VALUES ($1, $2, 'REPORTED', $3, $4)`,
+			INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at)
+			VALUES ($1, $2, gen_random_uuid(), 'REPORTED', $3, $4)`,
 			mustUUID(t), orderID, now, now.Add(72*time.Hour))
 		assertPgCode(t, err, "23505", "not_received_reports_open_order")
 	})
@@ -479,6 +480,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 		Cart:      stubCart{},
 		Coupon:    stubCoupon{},
 		Payments:  stubPayments{},
+		Media:     media.NewFake(),
 		Events:    events.NewBus(),
 		Workspace: &recordingWorkspace{},
 		NewID:     uuid.NewV7,

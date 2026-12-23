@@ -1126,6 +1126,24 @@ func (t Text) NotificationNotificationChannel(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) OrderingAfterSaleType(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "RETURN":
+			return "Return", true
+		case "NOT_RECEIVED":
+			return "Not received", true
+		}
+	}
+	switch v {
+	case "RETURN":
+		return "退貨", true
+	case "NOT_RECEIVED":
+		return "未收到", true
+	}
+	return "", false
+}
+
 func (t Text) OrderingBuyerOrderCancelAction() string {
 	if t.Locale() == EN {
 		return "Cancel order"
@@ -1256,6 +1274,32 @@ func (t Text) OrderingCarrier(v string) (string, bool) {
 		return "OK 超商", true
 	case "OTHER":
 		return "其他", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingNotReceivedReportStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "REPORTED":
+			return "Waiting for the seller", true
+		case "APPROVED":
+			return "Refunded", true
+		case "REJECTED":
+			return "Declined by the seller", true
+		case "WITHDRAWN":
+			return "Withdrawn", true
+		}
+	}
+	switch v {
+	case "REPORTED":
+		return "等待賣家回覆", true
+	case "APPROVED":
+		return "已退款", true
+	case "REJECTED":
+		return "賣家已拒絕", true
+	case "WITHDRAWN":
+		return "已撤回", true
 	}
 	return "", false
 }
@@ -1403,6 +1447,92 @@ func (t Text) OrderingOrderStatus(v string) (string, bool) {
 		return "已完成", true
 	case "CANCELLED":
 		return "已取消", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingReturnReason(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "DEFECTIVE":
+			return "Damaged or defective", true
+		case "WRONG_ITEM":
+			return "Wrong item sent", true
+		case "NOT_AS_DESCRIBED":
+			return "Not as described", true
+		case "CHANGE_OF_MIND":
+			return "Changed my mind", true
+		case "OTHER":
+			return "Other", true
+		}
+	}
+	switch v {
+	case "DEFECTIVE":
+		return "商品有瑕疵或損壞", true
+	case "WRONG_ITEM":
+		return "寄錯商品", true
+	case "NOT_AS_DESCRIBED":
+		return "與描述不符", true
+	case "CHANGE_OF_MIND":
+		return "不想要了", true
+	case "OTHER":
+		return "其他", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingReturnRequestStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "REQUESTED":
+			return "Waiting for the seller", true
+		case "APPROVED":
+			return "Send the item back", true
+		case "SHIPPED_BACK":
+			return "Return in transit", true
+		case "RECEIVED":
+			return "Refunded", true
+		case "REJECTED":
+			return "Declined by the seller", true
+		case "WITHDRAWN":
+			return "Withdrawn", true
+		case "LAPSED":
+			return "Not returned in time", true
+		}
+	}
+	switch v {
+	case "REQUESTED":
+		return "等待賣家回覆", true
+	case "APPROVED":
+		return "請寄回商品", true
+	case "SHIPPED_BACK":
+		return "寄回中", true
+	case "RECEIVED":
+		return "已退款", true
+	case "REJECTED":
+		return "賣家已拒絕", true
+	case "WITHDRAWN":
+		return "已撤回", true
+	case "LAPSED":
+		return "逾期未寄回", true
+	}
+	return "", false
+}
+
+func (t Text) OrderingReturnShippingPayer(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "BUYER":
+			return "Paid by the buyer", true
+		case "SELLER":
+			return "Paid by the seller", true
+		}
+	}
+	switch v {
+	case "BUYER":
+		return "買家負擔", true
+	case "SELLER":
+		return "賣家負擔", true
 	}
 	return "", false
 }

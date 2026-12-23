@@ -124,6 +124,26 @@ type ReturnRequest struct {
 	RefundAmount      *int64
 	ShortRefundReason string
 	ClosedAt          *time.Time
+
+	ReturnAddress     *ShippingRecipient
+	ShippingPayer     ReturnShippingPayer
+	ReturnCarrierName string
+	ConfirmExtendedAt *time.Time
+	ReceivedBy        ReturnReceivedBy
+	Evidence          []AfterSaleEvidence
+}
+
+type AfterSaleEvidence struct {
+	ID      uuid.UUID
+	AssetID uuid.UUID
+	Role    EvidenceRole
+}
+
+type SellerRefund struct {
+	ID        uuid.UUID
+	Amount    int64
+	Reason    string
+	CreatedAt time.Time
 }
 
 type NotReceivedReport struct {
@@ -136,6 +156,7 @@ type NotReceivedReport struct {
 	RespondedAt  *time.Time
 	RejectReason string
 	ClosedAt     *time.Time
+	RefundAmount *int64
 }
 
 type OrderDetail struct {
@@ -147,9 +168,20 @@ type OrderDetail struct {
 type AfterSales struct {
 	ReturnRequests     []ReturnRequest
 	NotReceivedReports []NotReceivedReport
+	SellerRefunds      []SellerRefund
 }
 
 type AdminOrderDetail struct {
 	OrderDetail
 	AfterSales
+}
+
+type AfterSaleView struct {
+	AfterSale AfterSale
+	Order     Order
+}
+
+type AfterSalePage struct {
+	Items []AfterSaleView
+	Next  *OrderCursor
 }

@@ -49,38 +49,10 @@ message AdminOrder {
   hawkr.ordering.v1alpha1.OrderTimeline timeline = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-enum ReturnRequestStatus {
-  RETURN_REQUEST_STATUS_UNSPECIFIED = 0;
-  RETURN_REQUEST_STATUS_REQUESTED = 1;
-  RETURN_REQUEST_STATUS_APPROVED = 2;
-  RETURN_REQUEST_STATUS_SHIPPED_BACK = 3;
-  RETURN_REQUEST_STATUS_RECEIVED = 4;
-  RETURN_REQUEST_STATUS_REJECTED = 5;
-  RETURN_REQUEST_STATUS_WITHDRAWN = 6;
-  RETURN_REQUEST_STATUS_LAPSED = 7;
-}
-
-enum ReturnReason {
-  RETURN_REASON_UNSPECIFIED = 0;
-  RETURN_REASON_DEFECTIVE = 1;
-  RETURN_REASON_WRONG_ITEM = 2;
-  RETURN_REASON_NOT_AS_DESCRIBED = 3;
-  RETURN_REASON_CHANGE_OF_MIND = 4;
-  RETURN_REASON_OTHER = 5;
-}
-
-enum NotReceivedReportStatus {
-  NOT_RECEIVED_REPORT_STATUS_UNSPECIFIED = 0;
-  NOT_RECEIVED_REPORT_STATUS_REPORTED = 1;
-  NOT_RECEIVED_REPORT_STATUS_APPROVED = 2;
-  NOT_RECEIVED_REPORT_STATUS_REJECTED = 3;
-  NOT_RECEIVED_REPORT_STATUS_WITHDRAWN = 4;
-}
-
 message ReturnRequest {
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  ReturnRequestStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  ReturnReason reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.ReturnRequestStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.ReturnReason reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string description = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp requested_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp respond_due_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -99,7 +71,7 @@ message ReturnRequest {
 
 message NotReceivedReport {
   string id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  NotReceivedReportStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  hawkr.ordering.v1alpha1.NotReceivedReportStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string reason_code = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   string description = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp reported_at = 5 [(google.api.field_behavior) = OUTPUT_ONLY];

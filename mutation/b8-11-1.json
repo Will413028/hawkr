@@ -1,0 +1,193 @@
+{
+ "mutants": [
+  {
+   "id": "refund-floor-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
+   "old": "func MinimumReturnRefund(refundable int64) int64 { return refundable - refundable/2 }",
+   "new": "func MinimumReturnRefund(refundable int64) int64 { return refundable - refundable }",
+   "test": "internal/modules/ordering ^TestB8AfterSaleReturnPathRefundsOnceAndReplaysWithoutSideEffects$",
+   "why": "扣款可以低於可退金額的一半"
+  },
+  {
+   "id": "refund-floor-rounds-down",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
+   "old": "func MinimumReturnRefund(refundable int64) int64 { return refundable - refundable/2 }",
+   "new": "func MinimumReturnRefund(refundable int64) int64 { return refundable / 2 }",
+   "test": "internal/modules/ordering/internal/model ^TestMinimumReturnRefundNeverDropsBelowHalf$",
+   "why": "奇數金額的下限往下取，低於一半"
+  },
+  {
+   "id": "rejectable-defective",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
+   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn false",
+   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r == ReturnReasonDefective",
+   "test": "internal/modules/ordering/internal/model ^TestOnlySellerFaultReasonsCannotBeRejected$",
+   "why": "defective 變成可拒絕"
+  },
+  {
+   "id": "rejectable-wrong-item",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
+   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn false",
+   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r == ReturnReasonWrongItem",
+   "test": "internal/modules/ordering/internal/model ^TestOnlySellerFaultReasonsCannotBeRejected$",
+   "why": "wrong-item 變成可拒絕"
+  },
+  {
+   "id": "rejectable-not-as-described",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
+   "old": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn false",
+   "new": "case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:\n\t\treturn r == ReturnReasonNotAsDescribed",
+   "test": "internal/modules/ordering/internal/model ^TestOnlySellerFaultReasonsCannotBeRejected$",
+   "why": "not-as-described 變成可拒絕"
+  },
+  {
+   "id": "return-respond-deadline-stuck",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
+   "old": "model.ReturnStatus(r.Status) != model.ReturnRequested || s.now().Before(r.RespondDueAt)",
+   "new": "model.ReturnStatus(r.Status) != model.ReturnRequested || !s.now().IsZero()",
+   "test": "internal/modules/ordering ^TestB8AfterSaleRespondDeadlineApprovesWithStoreAddressOrRefundsWithoutOne$",
+   "why": "退貨回覆期限屆滿不推進"
+  },
+  {
+   "id": "report-respond-deadline-stuck",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
+   "old": "!model.NotReceivedStatus(r.Status).Open() || s.now().Before(r.RespondDueAt)",
+   "new": "!model.NotReceivedStatus(r.Status).Open() || !s.now().IsZero()",
+   "test": "internal/modules/ordering ^TestB8AfterSaleNotReceivedSilenceRefundsInFull$",
+   "why": "未收到回覆期限屆滿不推進"
+  },
+  {
+   "id": "ship-back-deadline-stuck",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
+   "old": "r.ShipBackDueAt == nil || now.Before(*r.ShipBackDueAt)",
+   "new": "r.ShipBackDueAt == nil || !now.IsZero()",
+   "test": "internal/modules/ordering ^TestB8AfterSaleShipBackAndConfirmDeadlines$",
+   "why": "寄回期限屆滿不失效"
+  },
+  {
+   "id": "confirm-deadline-stuck",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
+   "old": "r.ConfirmDueAt == nil || s.now().Before(*r.ConfirmDueAt)",
+   "new": "r.ConfirmDueAt == nil || !s.now().IsZero()",
+   "test": "internal/modules/ordering ^TestB8AfterSaleShipBackAndConfirmDeadlines$",
+   "why": "確認期限屆滿不視為收到"
+  },
+  {
+   "id": "confirm-extends-twice",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/seller.go",
+   "old": "if r.ConfirmExtendedAt != nil {",
+   "new": "if false && r.ConfirmExtendedAt != nil {",
+   "test": "internal/modules/ordering ^TestB8AfterSaleShipBackAndConfirmDeadlines$",
+   "why": "拿掉只能延長一次的判斷"
+  },
+  {
+   "id": "shipment-due-without-minimum",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "return laterOf(f.TransitEnd.Add(UnconfirmedTransitGrace), f.At.Add(UnconfirmedMinimumWindow))",
+   "new": "return f.TransitEnd.Add(UnconfirmedTransitGrace)",
+   "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentTakesTransitPlusFourteenDaysWithAFloorOfTwentyOne$",
+   "why": "拿掉出貨後最短 21 天"
+  },
+  {
+   "id": "shipment-due-without-transit",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "return laterOf(f.TransitEnd.Add(UnconfirmedTransitGrace), f.At.Add(UnconfirmedMinimumWindow))",
+   "new": "return f.At.Add(UnconfirmedMinimumWindow)",
+   "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentTakesTransitPlusFourteenDaysWithAFloorOfTwentyOne$",
+   "why": "完成期限不看配送天數"
+  },
+  {
+   "id": "closed-due-keeps-past-deadline",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "return laterOf(f.Current, f.At.Add(AfterSaleClosedGrace))",
+   "new": "return f.Current",
+   "test": "internal/modules/ordering ^TestB8AfterSaleClosingAfterTheOriginalDeadlineDoesNotCompleteAtOnce$",
+   "why": "原期限已過時結案立即完成"
+  },
+  {
+   "id": "closed-due-ignores-current",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "return laterOf(f.Current, f.At.Add(AfterSaleClosedGrace))",
+   "new": "return f.At.Add(AfterSaleClosedGrace)",
+   "test": "internal/modules/ordering/internal/model ^TestCompletionDueForReceiptAndClosedAfterSales$",
+   "why": "結案把原期限提早"
+  },
+  {
+   "id": "rejected-report-short-window",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "return laterOf(f.Current, f.At.Add(NotReceivedRejectedWindow))",
+   "new": "return f.Current",
+   "test": "internal/modules/ordering/internal/model ^TestCompletionDueForReceiptAndClosedAfterSales$",
+   "why": "未收到被拒不延長完成期限"
+  },
+  {
+   "id": "not-received-any-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/buyer.go",
+   "old": "if now.Before(reportable) {",
+   "new": "if false && now.Before(reportable) {",
+   "test": "internal/modules/ordering ^TestB8AfterSaleNotReceivedReportableDateRejectionAndReceiptWithdrawal$",
+   "why": "未到最長配送天數就能回報"
+  },
+  {
+   "id": "third-return-allowed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/buyer.go",
+   "old": "counts.Total >= model.MaxReturnRequests",
+   "new": "counts.Total > model.MaxReturnRequests",
+   "test": "internal/modules/ordering ^TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership$",
+   "why": "退貨申請上限變 3 次"
+  },
+  {
+   "id": "receipt-keeps-report-open",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+   "old": "if err := s.withdrawNotReceived(ctx, o, now); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "",
+   "test": "internal/modules/ordering ^TestB8AfterSaleNotReceivedReportableDateRejectionAndReceiptWithdrawal$",
+   "why": "確認收貨不撤回未收到"
+  },
+  {
+   "id": "missing-address-still-approves",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",
+   "old": "address, ok := storeReturnAddress(shop.Profile)\n\t\tif !ok {",
+   "new": "address, ok := storeReturnAddress(shop.Profile)\n\t\tif !ok && false {",
+   "test": "internal/modules/ordering ^TestB8AfterSaleRespondDeadlineApprovesWithStoreAddressOrRefundsWithoutOne$",
+   "why": "店家缺地址時仍同意退貨而非退款"
+  },
+  {
+   "id": "seller-refund-over-limit",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/seller.go",
+   "old": "if in.Amount > limit {",
+   "new": "if false && in.Amount > limit {",
+   "test": "internal/modules/ordering ^TestB8AfterSaleSellerRefundsAccumulateUpToThePayableAmount$",
+   "why": "主動退款累計可超過可退金額"
+  },
+  {
+   "id": "not-received-cap-removed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/buyer.go",
+   "old": "if reports >= model.MaxNotReceivedReports {",
+   "new": "if reports < 0 {",
+   "test": "internal/modules/ordering ^TestB8AfterSaleNotReceivedReportsAreCappedSoTheyCannotHoldThePayout$",
+   "why": "買家可以反覆回報再撤回，無限延後完成與撥款"
+  }
+ ]
+}

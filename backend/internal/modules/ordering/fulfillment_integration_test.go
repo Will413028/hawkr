@@ -168,11 +168,11 @@ func TestStep5aShipOrderRecordsShipmentDeadlineAndRejectsWrongStoreAndStatus(t *
 	if !ok {
 		t.Fatal("calendar must cover 20 business days after shipping")
 	}
-	wantDue := time.Date(transitEnd.Year(), transitEnd.Month(), transitEnd.Day()+1, 0, 0, 0, 0, twtime.Taipei).Add(7 * 24 * time.Hour)
+	wantDue := time.Date(transitEnd.Year(), transitEnd.Month(), transitEnd.Day()+1, 0, 0, 0, 0, twtime.Taipei).Add(14 * 24 * time.Hour)
 	if res.Status != StatusShipped || !res.ShippedAt.Equal(shippedAt) || !res.CompletionDueAt.Equal(wantDue) {
-		t.Fatalf("ship result = %+v, want due %v (transit_days_max 20 business days + 7 calendar days)", res, wantDue)
+		t.Fatalf("ship result = %+v, want due %v (transit_days_max 20 business days + 14 calendar days)", res, wantDue)
 	}
-	if calendarDays := shippedAt.Add(27 * 24 * time.Hour); res.CompletionDueAt.Equal(calendarDays) {
+	if calendarDays := shippedAt.Add(34 * 24 * time.Hour); res.CompletionDueAt.Equal(calendarDays) {
 		t.Fatal("transit_days_max must be counted in business days, not calendar days")
 	}
 	if f.orderStatus(t, o.No) != string(StatusShipped) {
@@ -200,7 +200,7 @@ func TestStep5aShipOrderRecordsShipmentDeadlineAndRejectsWrongStoreAndStatus(t *
 	f.assertLockOrderClean(t)
 }
 
-func TestStep5aShipOrderWithoutTransitSnapshotUsesFourteenDays(t *testing.T) {
+func TestStep5aShipOrderWithShortTransitUsesTwentyOneDays(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026, 2027)
 	o := f.paidOrder(t, "s5a-fourteen", nil, 1)
@@ -208,8 +208,8 @@ func TestStep5aShipOrderWithoutTransitSnapshotUsesFourteenDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := f.ship(t, o)
-	if !res.CompletionDueAt.Equal(res.ShippedAt.Add(14 * 24 * time.Hour)) {
-		t.Fatalf("due = %v, shipped = %v, want +14d when transit_days_max + 7 < 14", res.CompletionDueAt, res.ShippedAt)
+	if !res.CompletionDueAt.Equal(res.ShippedAt.Add(21 * 24 * time.Hour)) {
+		t.Fatalf("due = %v, shipped = %v, want +21d when transit_days_max + 14 < 21", res.CompletionDueAt, res.ShippedAt)
 	}
 }
 
@@ -455,11 +455,11 @@ func TestStep5aCompleteDueOrdersWaitsForOpenAfterSaleThenCompletes(t *testing.T)
 		o := f.paidOrder(t, "s5a-open-"+tc.name, nil, 1)
 		shipped := f.ship(t, o)
 		if tc.table == "ordering.return_requests" {
-			if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, $3, 'OTHER', $4, $4)`, uuid.NewV7(), o.ID, tc.open, shipped.ShippedAt); err != nil {
+			if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, gen_random_uuid(), $3, 'OTHER', $4, $4)`, uuid.NewV7(), o.ID, tc.open, shipped.ShippedAt); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at) VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), o.ID, tc.open, shipped.ShippedAt); err != nil {
+			if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at) VALUES ($1, $2, gen_random_uuid(), $3, $4, $4)`, uuid.NewV7(), o.ID, tc.open, shipped.ShippedAt); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -495,7 +495,7 @@ func TestStep5aCompleteDueOrdersFullyRefundedSkipsTransferSalesAndReleasesVouche
 	if err := f.d.Pool().QueryRow(ctx, `SELECT payable_amount FROM ordering.orders WHERE id = $1`, o.ID).Scan(&payable); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, closed_at) VALUES ($1, $2, 'RECEIVED', 'DEFECTIVE', $3, $3, $3, $4, $3)`, uuid.NewV7(), o.ID, shipped.ShippedAt, payable); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, closed_at) VALUES ($1, $2, gen_random_uuid(), 'RECEIVED', 'DEFECTIVE', $3, $3, $3, $4, $3)`, uuid.NewV7(), o.ID, shipped.ShippedAt, payable); err != nil {
 		t.Fatal(err)
 	}
 	f.setNow(shipped.CompletionDueAt)
@@ -520,7 +520,7 @@ func TestStep5aCompleteDueOrdersFullyRefundedSkipsTransferSalesAndReleasesVouche
 
 	partial := f.paidOrder(t, "s5a-partial", nil, 1)
 	shippedPartial := f.ship(t, partial)
-	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, short_refund_reason, closed_at) VALUES ($1, $2, 'RECEIVED', 'DEFECTIVE', $3, $3, $3, 1, 'x', $3)`, uuid.NewV7(), partial.ID, shippedPartial.ShippedAt); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, short_refund_reason, closed_at) VALUES ($1, $2, gen_random_uuid(), 'RECEIVED', 'DEFECTIVE', $3, $3, $3, 1, 'x', $3)`, uuid.NewV7(), partial.ID, shippedPartial.ShippedAt); err != nil {
 		t.Fatal(err)
 	}
 	f.setNow(shippedPartial.CompletionDueAt)
@@ -651,7 +651,7 @@ func TestStep5aCompleteOrderRechecksDeadlineAndOpenAfterSaleUnderLockAndRollsBac
 	}
 
 	f.setNow(shipped.CompletionDueAt)
-	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, 'REQUESTED', 'OTHER', $3, $3)`, uuid.NewV7(), o.ID, f.now); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, gen_random_uuid(), 'REQUESTED', 'OTHER', $3, $3)`, uuid.NewV7(), o.ID, f.now); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.CompleteOrder(ctx, o.ID); err != nil {
@@ -676,10 +676,10 @@ func TestStep5aCompletionDueListExcludesNotDueAndOpenAfterSale(t *testing.T) {
 	shipped := f.ship(t, o)
 	f.ship(t, blocked)
 	f.ship(t, returning)
-	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, 'REQUESTED', 'OTHER', $3, $3)`, uuid.NewV7(), returning.ID, f.now); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at) VALUES ($1, $2, gen_random_uuid(), 'REQUESTED', 'OTHER', $3, $3)`, uuid.NewV7(), returning.ID, f.now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at) VALUES ($1, $2, 'REPORTED', $3, $3)`, uuid.NewV7(), blocked.ID, f.now); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at) VALUES ($1, $2, gen_random_uuid(), 'REPORTED', $3, $3)`, uuid.NewV7(), blocked.ID, f.now); err != nil {
 		t.Fatal(err)
 	}
 	q := store.New(f.d.Pool())
@@ -754,6 +754,7 @@ func TestStep5aShipOrderCarrierRules(t *testing.T) {
 func TestStep5aShipOrderFailsWhenCalendarDoesNotCoverCompletionDeadline(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
+	f.setNow(time.Date(2026, 11, 2, 8, 0, 0, 0, time.UTC))
 	ctx := context.Background()
 	o := f.paidOrder(t, "s5a-nocal", nil, 1)
 	if _, err := f.d.Pool().Exec(ctx, `UPDATE ordering.order_shipping_profiles SET transit_days_min = 1, transit_days_max = 90 WHERE order_id = $1`, o.ID); err != nil {
@@ -788,7 +789,7 @@ func TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded(t *testing.
 	}
 	first := payable / 2
 	for i, amount := range []int64{first, payable - first} {
-		if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, short_refund_reason, closed_at) VALUES ($1, $2, 'RECEIVED', 'DEFECTIVE', $3, $3, $3, $4, 'partial', $3)`, uuid.NewV7(), o.ID, shipped.ShippedAt.Add(time.Duration(i)*time.Minute), amount); err != nil {
+		if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, short_refund_reason, closed_at) VALUES ($1, $2, gen_random_uuid(), 'RECEIVED', 'DEFECTIVE', $3, $3, $3, $4, 'partial', $3)`, uuid.NewV7(), o.ID, shipped.ShippedAt.Add(time.Duration(i)*time.Minute), amount); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -829,7 +830,7 @@ func TestStep5aResubmitSweepRequeuesCompletedUnreleasedTransfersAfterDiscard(t *
 	if err := f.d.Pool().QueryRow(ctx, `SELECT payable_amount FROM ordering.orders WHERE id = $1`, refunded.ID).Scan(&payable); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, closed_at) VALUES ($1, $2, 'RECEIVED', 'DEFECTIVE', $3, $3, $3, $4, $3)`, uuid.NewV7(), refunded.ID, shippedRefunded.ShippedAt, payable); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, received_at, refund_amount, closed_at) VALUES ($1, $2, gen_random_uuid(), 'RECEIVED', 'DEFECTIVE', $3, $3, $3, $4, $3)`, uuid.NewV7(), refunded.ID, shippedRefunded.ShippedAt, payable); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.d.Pool().Exec(ctx, `UPDATE ordering.orders SET completion_due_at = $2 WHERE id = $1`, notCompleted.ID, shippedPlain.CompletionDueAt.Add(1000*24*time.Hour)); err != nil {

@@ -169,6 +169,10 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 	if err != nil {
 		return nil, err
 	}
+	afterSales, err := h.m.OrderAfterSales(ctx, orderIDs(page.Orders))
+	if err != nil {
+		return nil, err
+	}
 	out := &pb.ListOrdersResponse{Orders: make([]*pb.BuyerOrderListItem, len(page.Orders)), NextPageToken: nextToken(scope, page.Next)}
 	for i, order := range page.Orders {
 		lines, err := toLines(order, images, states)
@@ -179,14 +183,14 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 		if err != nil {
 			return nil, err
 		}
-		refund, err := toOrderRefund(order, refunds)
+		refund, err := toRefunds(order, refunds)
 		if err != nil {
 			return nil, err
 		}
 		out.Orders[i] = &pb.BuyerOrderListItem{
 			OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Store: cards[order.StoreID], Lines: lines,
 			PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), PaymentDueAt: timestamppb.New(order.PaymentDueAt),
-			Refund: refund,
+			Refunds: refund, AfterSale: currentSummary(order, afterSales),
 		}
 	}
 	return connect.NewResponse(out), nil
@@ -230,7 +234,11 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 	if err != nil {
 		return nil, err
 	}
-	refund, err := toOrderRefund(d.Order, refunds)
+	refund, err := toRefunds(d.Order, refunds)
+	if err != nil {
+		return nil, err
+	}
+	afterSales, sellerRefunds, err := h.orderAfterSales(ctx, d.Order, refunds, false)
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +246,7 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Store: cards[d.StoreID],
 		Lines: lines, Amounts: amounts, Recipient: toRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
-		Refund: refund,
+		Refunds: refund, AfterSales: afterSales, SellerRefunds: sellerRefunds,
 	}}), nil
 }
 
@@ -272,6 +280,14 @@ func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx con
 		return err
 	}
 	return fn(ctx, st.StoreID, false)
+}
+
+func orderIDs(orders []modordering.Order) []uuid.UUID {
+	out := make([]uuid.UUID, len(orders))
+	for i, o := range orders {
+		out[i] = o.ID
+	}
+	return out
 }
 
 func recipientFor(r modordering.Recipient, delegated bool) *pb.OrderRecipient {
@@ -343,6 +359,10 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 		if err != nil {
 			return err
 		}
+		afterSales, err := h.m.OrderAfterSales(ctx, orderIDs(page.Orders))
+		if err != nil {
+			return err
+		}
 		out.NextPageToken = nextToken(scope, page.Next)
 		out.Orders = make([]*pb.SellerOrderListItem, len(page.Orders))
 		for i, order := range page.Orders {
@@ -354,14 +374,14 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 			if err != nil {
 				return err
 			}
-			refund, err := toOrderRefund(order, refunds)
+			refund, err := toRefunds(order, refunds)
 			if err != nil {
 				return err
 			}
 			out.Orders[i] = &pb.SellerOrderListItem{
 				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order.Recipient, delegated),
 				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), HandlingDueAt: optionalTime(order.HandlingDueAt),
-				Refund: refund,
+				Refunds: refund, AfterSale: currentSummary(order, afterSales),
 			}
 		}
 		return nil
@@ -404,7 +424,11 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 		if err != nil {
 			return err
 		}
-		refund, err := toOrderRefund(d.Order, refunds)
+		refund, err := toRefunds(d.Order, refunds)
+		if err != nil {
+			return err
+		}
+		afterSales, sellerRefunds, err := h.orderAfterSales(ctx, d.Order, refunds, delegated)
 		if err != nil {
 			return err
 		}
@@ -412,7 +436,7 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 			OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID],
 			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Recipient, delegated), BuyerNote: buyerNoteFor(d.BuyerNote, delegated), ShippingOptionName: d.ShippingOptionName,
 			HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
-			Refund: refund,
+			Refunds: refund, AfterSales: afterSales, SellerRefunds: sellerRefunds,
 		}
 		return nil
 	})

@@ -160,11 +160,11 @@ function DrawerOrder({
 					>
 						{orderStatusText(ut, order.status)}
 					</span>
-					{order.refund ? (
+					{order.refunds[0] ? (
 						<span
-							className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refund))}`}
+							className={`rounded-full px-2.5 py-1 text-xs font-semibold ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refunds[0]))}`}
 						>
-							{refundStateText(ut, order.refund)}
+							{refundStateText(ut, order.refunds[0])}
 						</span>
 					) : null}
 				</span>

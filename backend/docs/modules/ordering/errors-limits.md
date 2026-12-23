@@ -27,6 +27,17 @@
 | `CANCEL_REASON_REQUIRED` | `invalid_argument` | 賣家取消未帶原因（D13） |
 | `QUOTE_ORDER_CANCEL_BY_SELLER_ONLY` | `failed_precondition` | 買家取消已付款的詢價訂單；付款後由賣家取消 |
 | `CHECKOUT_CALENDAR_NOT_COVERED` | `failed_precondition` | 營運日曆未涵蓋「現在＋付款期限＋賣家最長處理天數」，拒絕送出結帳（§5，N3，步驟 3b 定稿） |
+| `AFTER_SALE_ALREADY_OPEN` | `failed_precondition` | 訂單已有未結案的退貨或未收到；賣家主動退款也受此限 |
+| `AFTER_SALE_NOT_ALLOWED` | `failed_precondition` | 訂單狀態、付款金額或先前結果不接受新的售後 |
+| `AFTER_SALE_LIMIT_REACHED` | `failed_precondition` | 同一訂單的退貨申請或「未收到」回報已達 2 次（兩者分開計） |
+| `AFTER_SALE_STATUS_INVALID` | `failed_precondition` | 售後狀態或期限不允許這個操作 |
+| `AFTER_SALE_EVIDENCE_LIMIT` | `invalid_argument` | 一次超過 3 張照片 |
+| `AFTER_SALE_EVIDENCE_REQUIRED` | `invalid_argument` | 扣款沒有附照片 |
+| `RETURN_REJECTION_NOT_ALLOWED` | `failed_precondition` | 瑕疵、寄錯、與描述不符不能拒絕 |
+| `REFUND_AMOUNT_EXCEEDED` | `invalid_argument` | 超過可退金額；`metadata["maxAmountMinor"]`、`["currency"]` |
+| `REFUND_AMOUNT_TOO_LOW` | `invalid_argument` | 低於可退金額一半；`metadata["minAmountMinor"]`、`["currency"]` |
+| `REFUND_SHORT_REASON_REQUIRED` | `invalid_argument` | 扣款沒有填原因 |
+| `NOT_RECEIVED_TOO_EARLY` | `failed_precondition` | 未過最長配送天數；`metadata["reportableAt"]` |
 
 ## 12. 已知限制
 

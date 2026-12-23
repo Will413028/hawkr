@@ -84,14 +84,14 @@ func (s *readSeed) shipment(orderID uuid.UUID, trackingNo string) {
 
 func (s *readSeed) returnRequest(orderID uuid.UUID, status string, refund *int64) {
 	s.t.Helper()
-	s.exec(`INSERT INTO ordering.return_requests (id, order_id, status, reason_code, requested_at, respond_due_at, refund_amount)
-		VALUES ($1, $2, $3, 'DEFECTIVE', $4, $4, $5)`, uuid.NewV7(), orderID, status, readsNow, refund)
+	s.exec(`INSERT INTO ordering.return_requests (id, order_id, request_id, status, reason_code, requested_at, respond_due_at, refund_amount)
+		VALUES ($1, $2, gen_random_uuid(), $3, 'DEFECTIVE', $4, $4, $5)`, uuid.NewV7(), orderID, status, readsNow, refund)
 }
 
 func (s *readSeed) notReceived(orderID uuid.UUID, status string) {
 	s.t.Helper()
-	s.exec(`INSERT INTO ordering.not_received_reports (id, order_id, status, reported_at, respond_due_at)
-		VALUES ($1, $2, $3, $4, $4)`, uuid.NewV7(), orderID, status, readsNow)
+	s.exec(`INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reported_at, respond_due_at, refund_amount)
+		VALUES ($1, $2, gen_random_uuid(), $3, $4, $4, (SELECT CASE WHEN $3 = 'APPROVED' THEN payable_amount END FROM ordering.orders WHERE id = $2))`, uuid.NewV7(), orderID, status, readsNow)
 }
 
 func (s *readSeed) cancellation(orderID uuid.UUID, role string) {

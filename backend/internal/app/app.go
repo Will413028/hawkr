@@ -401,7 +401,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	couponModule := newCoupon(d, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
-	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, orderingWorkspace, log)
+	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, log)
 	payOrders.bindOrdering(orderingModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
@@ -868,7 +868,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	couponModule := newCoupon(d, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
-	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, orderingWorkspace, log)
+	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, log)
 	payOrders.bindOrdering(orderingModule)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)

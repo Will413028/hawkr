@@ -34,6 +34,9 @@
 | `OrderingAppService` | `GetSellerAfterSale` | 賣家 | `aftersales/rpc.csv:GetSellerAfterSaleCaseDetail`；`aftersales/rest.csv:GET /api/v1/app/seller/after_sales/{case_no}` | — |
 | `OrderingAppService` | `ApproveReturnRequest` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase`；`aftersales/rest.csv:POST /api/v1/app/seller/after_sales/{case_no}/resolve` | — |
 | `OrderingAppService` | `RejectReturnRequest` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | — |
+| `OrderingAppService` | `RefundReturnWithoutShipping` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 免寄回直接退款（D62） |
+| `OrderingAppService` | `ExtendReturnConfirmation` | 賣家 | — | 跨國包裹未到時把確認期限延長一次（D62），Java 沒有確認期限 |
+| `OrderingAppService` | `RefundSellerOrder` | 賣家 | — | 出貨後賣家主動退款（D62），Java 沒有對應 |
 | `OrderingAppService` | `ConfirmReturnReceipt` | 賣家 | `aftersales/rpc.csv:ConfirmReturnReceipt`；`aftersales/rest.csv:POST /api/v1/app/seller/after_sales/{case_no}/confirm_receipt` | — |
 | `OrderingAppService` | `ApproveNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 「未收到」是新流程（D3、D6），Java 無對應 |
 | `OrderingAppService` | `RejectNotReceivedReport` | 賣家 | `aftersales/rpc.csv:ResolveAfterSaleCase` | 同上 |
@@ -56,6 +59,24 @@
 | `CancelOrder` | `IDEMPOTENT`（買家重送回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；規則見規格 §6.1；回傳訂單號、狀態、`cancelled_order_nos`（這次一併取消的訂單號，含自己）、`cancelled_at`；不可代行 |
 | `CancelSellerOrder` | `IDEMPOTENT`（同一個 `request_id` 重送回第一次的回應；已取消的訂單用新的 `request_id` 回 `ORDER_STATUS_INVALID`） | 拒絕（`EffectWrite`） | 賣家方法，店家由 `ActingStore(CapOrderContract)` 解析；`order_no` 1–64 runes、`remark` 必填，去頭尾空白後 1–500 runes（空白回 `CANCEL_REASON_REQUIRED`）、`request_id` 必填（UUIDv4）；回傳訂單號、狀態、`cancelled_at`；可代行（能力 `ORDERS_REFUND`，見 `backend/docs/modules/delegation.md`） |
 | `ConfirmReceipt` | `IDEMPOTENT`（重複確認回第一次的結果） | 拒絕（`EffectWrite`） | 買家方法；`order_no` 1–64 runes；回傳訂單號、狀態（仍是 `SHIPPED`）、`receipt_confirmed_at`、`completion_due_at` |
+
+- 步驟 11-1 售後契約（同一個服務）。寫入全部 `IDEMPOTENT`、停權帳號拒絕（`EffectWrite`）、不可代行；讀取停權可讀（`EffectRead`）、不可代行。買家方法以帳號解析買家；賣家寫入用 `ActingStore(CapOrderContract)`、讀取用 `ActingStore(CapOrderFulfill)`。跨買家、跨店回 `not_found`。
+
+| 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
+|---|---|---|---|
+| `CreateReturnRequest` | `request_id`（UUIDv4） | 拒絕 | `order_no`、`reason` 必填、`description` <= 2000、`evidence_staged_tokens` <= 3 |
+| `ReportNotReceived` | `request_id` | 拒絕 | `order_no` 必填、`description` <= 2000 |
+| `WithdrawAfterSale` | 依狀態 | 拒絕 | `after_sale_id`（退貨或未收到） |
+| `ShipReturn` | 依狀態 | 拒絕 | `carrier`、`carrier_name`（只有 `OTHER`，<= 50）、`tracking_no` 1–128 |
+| `ListAfterSales`／`ListSellerAfterSales` | 讀取 | 可讀 | `open_only`、keyset（建立時間、id），每頁預設 20、上限 50 |
+| `GetAfterSale`／`GetSellerAfterSale` | 讀取 | 可讀 | `after_sale_id` |
+| `ApproveReturnRequest` | 依狀態 | 拒絕 | `return_address`（收件人、電話、`PostalAddress`，正規化規則同收件資料）、`shipping_payer`（`CHANGE_OF_MIND`、`OTHER` 必填） |
+| `RejectReturnRequest`／`RejectNotReceivedReport` | 依狀態 | 拒絕 | `reason` 1–500 |
+| `RefundReturnWithoutShipping`／`ExtendReturnConfirmation`／`ApproveNotReceivedReport` | 依狀態 | 拒絕 | 只帶 id |
+| `ConfirmReturnReceipt` | 依狀態 | 拒絕 | `refund_amount`、`short_refund_reason` <= 500、`evidence_staged_tokens` <= 3 |
+| `RefundSellerOrder` | `request_id` | 拒絕 | `order_no`、`amount`、`reason` 1–500 |
+
+- 訂單列表帶 `after_sale` 摘要（未結案那一筆，沒有則最後一筆：類型、狀態、下一步期限）；詳情帶 `after_sales` 全部欄位與 `seller_refunds`。
 
 - 步驟 6c 查詢契約（`OrderingAppService` 的查詢在 `internal/httpapi/ordering`；後台是 `hawkr.admin.ordering.v1alpha1.OrderingAdminService`）：
 
@@ -117,7 +138,7 @@
 | 簽章（省略 `ctx` 與 `error`） | 口徑 |
 |---|---|
 | `OrderForReview(orderNo) ReviewOrder` | 明細鍵是 `order_items.id`（UUID），不含商品圖（D35）；review 在步驟 6d 改接 |
-| `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計有實際消費的訂單（下方定義）；`Spent` 是應付加總、`Refunded` 是已收貨退貨的退款加總；依最近下單時間新到舊 |
+| `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計有實際消費的訂單（下方定義）；`Spent` 是應付加總、`Refunded` 是退貨、未收到與賣家主動退款的加總；依最近下單時間新到舊 |
 | `BuyerOrdersForSeller(buyerID, storeID, page, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊；`size` 1–1000 |
 | `HasStoreSpending(buyerID, storeID) bool` | 這個買家在這家店至少有一張有實際消費的訂單 |
 | `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
@@ -178,4 +199,4 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 
 ## 10. 已定案的取捨（N1–N10）
 
-N1–N10 全數定案並併入上文與計畫檔（`backend/docs/plans/2026-12-16-b8-ordering.md`）：N1 再申請（§2、§6.2）、N2 River 交易式入列金流（§2–§6.4）、N3 日曆檢查與告警（§5、§11）、N4 運送設定檔與處理天數（§2、§4）、N5 全額退款維持 `shipped`／0 元不開售後（§3）、N6 退貨輸入規則（§2、§6.2）、N7 後台唯讀（§8.1）、N8 未收到與確認收貨並行（§3、§6.3）、N9 逾期視為收到（§2、§6.2）、N10 付款 30 分鐘逾時與自動退款（§3–§4）。
+N1–N10 全數定案並併入上文與計畫檔（`backend/docs/plans/2026-12-16-b8-ordering.md`）：N1 再申請（§2、§6.2）、N2 River 交易式入列金流（§2–§6.4）、N3 日曆檢查與告警（§5、§11）、N4 運送設定檔與處理天數（§2、§4）、N5 全額退款維持 `shipped`／0 元不開售後（§3）、N6 退貨輸入規則（§2、§6.2）、N7 後台唯讀（§8.1）、N8 未收到與確認收貨並行（§3、§6.3）、N9 逾期視為收到（§2、§6.2）、N10 付款 30 分鐘逾時與自動退款（§3–§4）。其中 N1（再申請次數）、N8（確認收貨與未收到）、N9（確認期限）由 ADR `docs/adr/2026-12-23-aftersales-limits-without-platform-ruling.md` 修訂，現行規則以 §6.2、§6.3 為準。

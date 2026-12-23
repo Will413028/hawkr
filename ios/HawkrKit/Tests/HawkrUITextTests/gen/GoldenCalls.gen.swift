@@ -197,6 +197,9 @@ private let enumNumbers: [String: Int] = [
   "hawkr.notification.v1alpha1.NotificationChannel.NOTIFICATION_CHANNEL_INBOX": 1,
   "hawkr.notification.v1alpha1.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": 2,
   "hawkr.notification.v1alpha1.NotificationChannel.NOTIFICATION_CHANNEL_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED": 2,
+  "hawkr.ordering.v1alpha1.AfterSaleType.AFTER_SALE_TYPE_RETURN": 1,
+  "hawkr.ordering.v1alpha1.AfterSaleType.AFTER_SALE_TYPE_UNSPECIFIED": 0,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_BLACK_CAT": 1,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_CHUNGHWA_POST": 3,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_ECAN": 5,
@@ -208,6 +211,11 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_OTHER": 10,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_SEVEN_ELEVEN": 6,
   "hawkr.ordering.v1alpha1.Carrier.CARRIER_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": 2,
+  "hawkr.ordering.v1alpha1.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED": 3,
+  "hawkr.ordering.v1alpha1.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED": 1,
+  "hawkr.ordering.v1alpha1.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": 4,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED": 6,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED": 3,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": 4,
@@ -232,6 +240,23 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.OrderStatus.ORDER_STATUS_PENDING_PAYMENT": 1,
   "hawkr.ordering.v1alpha1.OrderStatus.ORDER_STATUS_SHIPPED": 3,
   "hawkr.ordering.v1alpha1.OrderStatus.ORDER_STATUS_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.ReturnReason.RETURN_REASON_CHANGE_OF_MIND": 4,
+  "hawkr.ordering.v1alpha1.ReturnReason.RETURN_REASON_DEFECTIVE": 1,
+  "hawkr.ordering.v1alpha1.ReturnReason.RETURN_REASON_NOT_AS_DESCRIBED": 3,
+  "hawkr.ordering.v1alpha1.ReturnReason.RETURN_REASON_OTHER": 5,
+  "hawkr.ordering.v1alpha1.ReturnReason.RETURN_REASON_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.ReturnReason.RETURN_REASON_WRONG_ITEM": 2,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED": 2,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED": 7,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED": 4,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_REJECTED": 5,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED": 1,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK": 3,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_UNSPECIFIED": 0,
+  "hawkr.ordering.v1alpha1.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN": 6,
+  "hawkr.ordering.v1alpha1.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER": 1,
+  "hawkr.ordering.v1alpha1.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER": 2,
+  "hawkr.ordering.v1alpha1.ReturnShippingPayer.RETURN_SHIPPING_PAYER_UNSPECIFIED": 0,
   "hawkr.payment.v1alpha1.EarningsHoldReason.EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": 3,
   "hawkr.payment.v1alpha1.EarningsHoldReason.EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": 1,
   "hawkr.payment.v1alpha1.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING": 2,
@@ -591,6 +616,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Notification_V1alpha1_NotificationCategory(rawValue: try number("hawkr.notification.v1alpha1.NotificationCategory", golden.value ?? ""))!.uiText(locale)
   case "notification.NotificationChannel":
     return Hawkr_Notification_V1alpha1_NotificationChannel(rawValue: try number("hawkr.notification.v1alpha1.NotificationChannel", golden.value ?? ""))!.uiText(locale)
+  case "ordering.AfterSaleType":
+    return Hawkr_Ordering_V1alpha1_AfterSaleType(rawValue: try number("hawkr.ordering.v1alpha1.AfterSaleType", golden.value ?? ""))!.uiText(locale)
   case "ordering.BuyerOrder.cancel_action":
     return orderingBuyerOrderCancelAction(locale)
   case "ordering.BuyerOrder.cancel_after_shipment":
@@ -617,6 +644,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingBuyerOrderShippedBanner(locale, time: try golden.string("time"))
   case "ordering.Carrier":
     return Hawkr_Ordering_V1alpha1_Carrier(rawValue: try number("hawkr.ordering.v1alpha1.Carrier", golden.value ?? ""))!.uiText(locale)
+  case "ordering.NotReceivedReportStatus":
+    return Hawkr_Ordering_V1alpha1_NotReceivedReportStatus(rawValue: try number("hawkr.ordering.v1alpha1.NotReceivedReportStatus", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderCancellation.status_changed_notice":
     return orderingOrderCancellationStatusChangedNotice(locale)
   case "ordering.OrderCancellationReason":
@@ -633,6 +662,12 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderSource(rawValue: try number("hawkr.ordering.v1alpha1.OrderSource", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderStatus":
     return Hawkr_Ordering_V1alpha1_OrderStatus(rawValue: try number("hawkr.ordering.v1alpha1.OrderStatus", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnReason":
+    return Hawkr_Ordering_V1alpha1_ReturnReason(rawValue: try number("hawkr.ordering.v1alpha1.ReturnReason", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnRequestStatus":
+    return Hawkr_Ordering_V1alpha1_ReturnRequestStatus(rawValue: try number("hawkr.ordering.v1alpha1.ReturnRequestStatus", golden.value ?? ""))!.uiText(locale)
+  case "ordering.ReturnShippingPayer":
+    return Hawkr_Ordering_V1alpha1_ReturnShippingPayer(rawValue: try number("hawkr.ordering.v1alpha1.ReturnShippingPayer", golden.value ?? ""))!.uiText(locale)
   case "ordering.SellerOrder.cancel_action":
     return orderingSellerOrderCancelAction(locale)
   case "ordering.SellerOrder.cancel_refund_note":

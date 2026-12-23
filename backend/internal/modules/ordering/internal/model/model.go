@@ -4,22 +4,29 @@ import (
 	"context"
 	"slices"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
 const (
-	ReceiptConfirmedWindow   = 7 * 24 * time.Hour
-	UnconfirmedMinimumWindow = 14 * 24 * time.Hour
-	PaymentWindow            = 30 * time.Minute
-	MaxItemQuantity          = 99
-	MaxIdempotencyKeyRunes   = 128
-	MaxReceiverNameRunes     = 100
-	MaxBuyerNoteRunes        = 500
+	ReceiptConfirmedWindow    = 7 * 24 * time.Hour
+	UnconfirmedTransitGrace   = 14 * 24 * time.Hour
+	UnconfirmedMinimumWindow  = 21 * 24 * time.Hour
+	AfterSaleClosedGrace      = 3 * 24 * time.Hour
+	NotReceivedRejectedWindow = 7 * 24 * time.Hour
+
+	PaymentWindow          = 30 * time.Minute
+	MaxItemQuantity        = 99
+	MaxIdempotencyKeyRunes = 128
+	MaxReceiverNameRunes   = 100
+	MaxBuyerNoteRunes      = 500
 )
 
 type SellerWorkspace interface {
@@ -284,8 +291,9 @@ const (
 )
 
 type OrderRefund struct {
-	State  RefundState
-	Amount int64
+	SourceID uuid.UUID
+	State    RefundState
+	Amount   int64
 }
 
 type ReturnStatus string
@@ -324,6 +332,20 @@ type EvidenceRole string
 const (
 	EvidenceBuyerClaim       EvidenceRole = "BUYER_CLAIM"
 	EvidenceSellerInspection EvidenceRole = "SELLER_INSPECTION"
+)
+
+type ReturnShippingPayer string
+
+const (
+	ShippingPaidByBuyer  ReturnShippingPayer = "BUYER"
+	ShippingPaidBySeller ReturnShippingPayer = "SELLER"
+)
+
+type ReturnReceivedBy string
+
+const (
+	ReceivedBySeller   ReturnReceivedBy = "SELLER"
+	ReceivedByDeadline ReturnReceivedBy = "DEADLINE"
 )
 
 type OrderShipped struct {
@@ -384,6 +406,32 @@ var Carriers = []Carrier{
 
 func (c Carrier) Valid() bool { return slices.Contains(Carriers, c) }
 
+type CarrierDetails struct {
+	Carrier    Carrier
+	StoredName *string
+	TrackingNo string
+}
+
+func NewCarrierDetails(carrier Carrier, carrierName, trackingNo string) (CarrierDetails, error) {
+	carrierName, trackingNo = trimtext.Trim(carrierName), trimtext.Trim(trackingNo)
+	if !carrier.Valid() {
+		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier"}, "請選擇承運商")
+	}
+	out := CarrierDetails{Carrier: carrier, TrackingNo: trackingNo}
+	if carrier == CarrierOther {
+		if n := utf8.RuneCountInString(carrierName); n < 1 || n > MaxShipOrderRequestCarrierNameRunes {
+			return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "選擇「其他」時要填承運商名稱，最多 %d 字", MaxShipOrderRequestCarrierNameRunes)
+		}
+		out.StoredName = &carrierName
+	} else if carrierName != "" {
+		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "只有選擇「其他」時才能填承運商名稱")
+	}
+	if n := utf8.RuneCountInString(trackingNo); n < 1 || n > MaxShipOrderRequestTrackingNoRunes {
+		return CarrierDetails{}, apperr.InvalidInputOn([]string{"tracking_no"}, "追蹤號碼必填，最多 %d 字", MaxShipOrderRequestTrackingNoRunes)
+	}
+	return out, nil
+}
+
 func BusinessDayEnd(cal *bizcalendar.Calendar, from time.Time, days int) (time.Time, bool) {
 	var day time.Time
 	if days <= 0 {
@@ -401,12 +449,41 @@ func BusinessDayEnd(cal *bizcalendar.Calendar, from time.Time, days int) (time.T
 	return time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, twtime.Taipei), true
 }
 
+type CompletionTrigger int
+
+const (
+	CompletionShipped CompletionTrigger = iota + 1
+	CompletionReceiptConfirmed
+	CompletionAfterSaleClosed
+	CompletionNotReceivedRejected
+)
+
+type CompletionFacts struct {
+	At         time.Time
+	TransitEnd time.Time
+	Current    time.Time
+}
+
+func CompletionDue(trigger CompletionTrigger, f CompletionFacts) time.Time {
+	switch trigger {
+	case CompletionShipped:
+		return laterOf(f.TransitEnd.Add(UnconfirmedTransitGrace), f.At.Add(UnconfirmedMinimumWindow))
+	case CompletionReceiptConfirmed:
+		return f.At.Add(ReceiptConfirmedWindow)
+	case CompletionAfterSaleClosed:
+		return laterOf(f.Current, f.At.Add(AfterSaleClosedGrace))
+	case CompletionNotReceivedRejected:
+		return laterOf(f.Current, f.At.Add(NotReceivedRejectedWindow))
+	}
+	return f.Current
+}
+
 func CompletionDueAfterShipment(cal *bizcalendar.Calendar, shippedAt time.Time, transitDaysMax int) (time.Time, bool) {
 	transitEnd, ok := BusinessDayEnd(cal, shippedAt, transitDaysMax)
 	if !ok {
 		return time.Time{}, false
 	}
-	return laterOf(transitEnd.Add(ReceiptConfirmedWindow), shippedAt.Add(UnconfirmedMinimumWindow)), true
+	return CompletionDue(CompletionShipped, CompletionFacts{At: shippedAt, TransitEnd: transitEnd}), true
 }
 
 func CompletionCovered(cal *bizcalendar.Calendar, from time.Time, handlingDays, transitDaysMax int) bool {
@@ -428,10 +505,6 @@ func laterOf(a, b time.Time) time.Time {
 		return a
 	}
 	return b
-}
-
-func CompletionDueAfterReceipt(confirmedAt time.Time) time.Time {
-	return confirmedAt.Add(ReceiptConfirmedWindow)
 }
 
 func HandlingWarningAt(cal *bizcalendar.Calendar, paidAt, handlingDueAt time.Time) (time.Time, bool) {

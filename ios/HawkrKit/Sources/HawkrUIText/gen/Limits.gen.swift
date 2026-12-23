@@ -75,6 +75,16 @@ public let orderingConfirmCheckoutRequestStoreSelectionsMaxItems = 100
 
 public let orderingConfirmReceiptRequestOrderNoMaxRunes = 64
 
+public let orderingConfirmReturnReceiptRequestShortRefundReasonMaxRunes = 500
+
+public let orderingConfirmReturnReceiptRequestEvidenceStagedTokensMaxItems = 3
+
+public let orderingCreateReturnRequestRequestOrderNoMaxRunes = 64
+
+public let orderingCreateReturnRequestRequestDescriptionMaxRunes = 2000
+
+public let orderingCreateReturnRequestRequestEvidenceStagedTokensMaxItems = 3
+
 public let orderingGetOrderRequestOrderNoMaxRunes = 64
 
 public let orderingGetSellerOrderRequestOrderNoMaxRunes = 64
@@ -89,6 +99,18 @@ public let orderingPreviewCheckoutRequestItemsMaxItems = 100
 
 public let orderingPreviewCheckoutRequestStoreSelectionsMaxItems = 100
 
+public let orderingRefundSellerOrderRequestOrderNoMaxRunes = 64
+
+public let orderingRefundSellerOrderRequestReasonMaxRunes = 500
+
+public let orderingRejectNotReceivedReportRequestReasonMaxRunes = 500
+
+public let orderingRejectReturnRequestRequestReasonMaxRunes = 500
+
+public let orderingReportNotReceivedRequestOrderNoMaxRunes = 64
+
+public let orderingReportNotReceivedRequestDescriptionMaxRunes = 2000
+
 public let orderingRevealRecipientContactRequestOrderNoMaxRunes = 64
 
 public let orderingShipOrderRequestOrderNoMaxRunes = 64
@@ -96,5 +118,9 @@ public let orderingShipOrderRequestOrderNoMaxRunes = 64
 public let orderingShipOrderRequestCarrierNameMaxRunes = 50
 
 public let orderingShipOrderRequestTrackingNoMaxRunes = 128
+
+public let orderingShipReturnRequestCarrierNameMaxRunes = 50
+
+public let orderingShipReturnRequestTrackingNoMaxRunes = 128
 
 public let paymentCreatePaymentRequestOrderNosMaxItems = 100

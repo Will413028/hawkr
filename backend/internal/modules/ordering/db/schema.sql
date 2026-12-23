@@ -172,18 +172,39 @@ CREATE TABLE ordering.return_requests (
     refund_amount       BIGINT,
     short_refund_reason TEXT,
     closed_at           TIMESTAMPTZ,
+    request_id              UUID        NOT NULL,
+    return_receiver_name    TEXT,
+    return_receiver_phone   TEXT,
+    return_region_code      TEXT,
+    return_postal_code      TEXT,
+    return_administrative_area TEXT,
+    return_locality         TEXT,
+    return_address_line1    TEXT,
+    return_address_line2    TEXT,
+    return_shipping_payer   TEXT,
+    return_carrier_name     TEXT,
+    confirm_extended_at     TIMESTAMPTZ,
+    received_by             TEXT,
+    CONSTRAINT return_requests_request_key UNIQUE (order_id, request_id),
+    CONSTRAINT return_requests_shipping_payer_check CHECK (return_shipping_payer IS NULL OR return_shipping_payer IN ('BUYER', 'SELLER')),
+    CONSTRAINT return_requests_received_by_check CHECK (received_by IS NULL OR (status = 'RECEIVED' AND received_by IN ('SELLER', 'DEADLINE'))),
+    CONSTRAINT return_requests_return_address_check CHECK (status NOT IN ('APPROVED', 'SHIPPED_BACK') OR (return_address_line1 IS NOT NULL AND return_shipping_payer IS NOT NULL)),
+    CONSTRAINT return_requests_return_carrier_name_check CHECK (return_carrier_name IS NULL OR (return_carrier_code = 'OTHER' AND char_length(return_carrier_name) >= 1 AND char_length(return_carrier_name) <= 50)),
     CONSTRAINT return_requests_status_check CHECK (status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK', 'RECEIVED', 'REJECTED', 'WITHDRAWN', 'LAPSED')),
     CONSTRAINT return_requests_reason_code_check CHECK (reason_code IN ('DEFECTIVE', 'WRONG_ITEM', 'NOT_AS_DESCRIBED', 'CHANGE_OF_MIND', 'OTHER')),
     CONSTRAINT return_requests_refund_amount_check CHECK (refund_amount IS NULL OR refund_amount >= 0),
     CONSTRAINT return_requests_description_check CHECK (description IS NULL OR char_length(description) <= 2000),
     CONSTRAINT return_requests_reject_reason_check CHECK (reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 500),
     CONSTRAINT return_requests_short_refund_reason_check CHECK (short_refund_reason IS NULL OR char_length(short_refund_reason) BETWEEN 1 AND 500),
-    CONSTRAINT return_requests_carrier_check CHECK (return_carrier_code IS NULL OR char_length(return_carrier_code) BETWEEN 1 AND 64),
+    CONSTRAINT return_requests_carrier_check CHECK (return_carrier_code IS NULL OR return_carrier_code IN ('BLACK_CAT', 'HSINCHU_LOGISTICS', 'CHUNGHWA_POST', 'KERRY_TJ_LOGISTICS', 'ECAN', 'SEVEN_ELEVEN', 'FAMILY_MART', 'HILIFE', 'OK_MART', 'OTHER')),
     CONSTRAINT return_requests_tracking_check CHECK (return_tracking_no IS NULL OR char_length(return_tracking_no) BETWEEN 1 AND 128),
     CONSTRAINT return_requests_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL)
 );
 CREATE UNIQUE INDEX return_requests_open_order ON ordering.return_requests (order_id) WHERE status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK');
 CREATE INDEX return_requests_order ON ordering.return_requests (order_id, requested_at DESC, id DESC);
+CREATE INDEX return_requests_respond_due ON ordering.return_requests (respond_due_at) WHERE status = 'REQUESTED';
+CREATE INDEX return_requests_ship_back_due ON ordering.return_requests (ship_back_due_at) WHERE status = 'APPROVED';
+CREATE INDEX return_requests_confirm_due ON ordering.return_requests (confirm_due_at) WHERE status = 'SHIPPED_BACK';
 
 CREATE TABLE ordering.not_received_reports (
     id             UUID        PRIMARY KEY,
@@ -196,6 +217,11 @@ CREATE TABLE ordering.not_received_reports (
     responded_at   TIMESTAMPTZ,
     reject_reason  TEXT,
     closed_at      TIMESTAMPTZ,
+    request_id     UUID        NOT NULL,
+    refund_amount  BIGINT,
+    CONSTRAINT not_received_reports_request_key UNIQUE (order_id, request_id),
+    CONSTRAINT not_received_reports_refund_amount_check CHECK (refund_amount IS NULL OR refund_amount >= 0),
+    CONSTRAINT not_received_reports_approved_amount_check CHECK (status <> 'APPROVED' OR refund_amount IS NOT NULL),
     CONSTRAINT not_received_reports_status_check CHECK (status IN ('REPORTED', 'APPROVED', 'REJECTED', 'WITHDRAWN')),
     CONSTRAINT not_received_reports_reason_code_check CHECK (reason_code IS NULL OR char_length(reason_code) BETWEEN 1 AND 64),
     CONSTRAINT not_received_reports_description_check CHECK (description IS NULL OR char_length(description) <= 2000),
@@ -204,6 +230,19 @@ CREATE TABLE ordering.not_received_reports (
 );
 CREATE UNIQUE INDEX not_received_reports_open_order ON ordering.not_received_reports (order_id) WHERE status IN ('REPORTED');
 CREATE INDEX not_received_reports_order ON ordering.not_received_reports (order_id, reported_at DESC, id DESC);
+CREATE INDEX not_received_reports_respond_due ON ordering.not_received_reports (respond_due_at) WHERE status = 'REPORTED';
+
+CREATE TABLE ordering.seller_refunds (
+    id         UUID        PRIMARY KEY,
+    order_id   UUID        NOT NULL REFERENCES ordering.orders (id),
+    request_id UUID        NOT NULL,
+    amount     BIGINT      NOT NULL,
+    reason     TEXT        NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT seller_refunds_request_key UNIQUE (order_id, request_id),
+    CONSTRAINT seller_refunds_amount_check CHECK (amount > 0),
+    CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
+);
 
 CREATE TABLE ordering.after_sale_evidence (
     id                     UUID PRIMARY KEY,

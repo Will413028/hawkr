@@ -153,6 +153,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
 	case "notification.NotificationChannel":
 		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+	case "ordering.AfterSaleType":
+		return t.OrderingAfterSaleType(goldenEnum(c.Value, "AFTER_SALE_TYPE_"))
 	case "ordering.BuyerOrder.cancel_action":
 		return t.OrderingBuyerOrderCancelAction(), true
 	case "ordering.BuyerOrder.cancel_after_shipment":
@@ -179,6 +181,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingBuyerOrderShippedBanner(goldenString(c, "time")), true
 	case "ordering.Carrier":
 		return t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
+	case "ordering.NotReceivedReportStatus":
+		return t.OrderingNotReceivedReportStatus(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
 	case "ordering.OrderCancellation.status_changed_notice":
 		return t.OrderingOrderCancellationStatusChangedNotice(), true
 	case "ordering.OrderCancellationReason":
@@ -195,6 +199,12 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderSource(goldenEnum(c.Value, "ORDER_SOURCE_"))
 	case "ordering.OrderStatus":
 		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
+	case "ordering.ReturnReason":
+		return t.OrderingReturnReason(goldenEnum(c.Value, "RETURN_REASON_"))
+	case "ordering.ReturnRequestStatus":
+		return t.OrderingReturnRequestStatus(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
+	case "ordering.ReturnShippingPayer":
+		return t.OrderingReturnShippingPayer(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
 	case "ordering.SellerOrder.cancel_action":
 		return t.OrderingSellerOrderCancelAction(), true
 	case "ordering.SellerOrder.cancel_refund_note":

@@ -83,6 +83,17 @@ var (
 	ReasonRfqDestinationMismatch       = Reason{name: "RFQ_DESTINATION_MISMATCH"}
 	ReasonCancelReasonRequired         = Reason{name: "CANCEL_REASON_REQUIRED"}
 	ReasonQuoteOrderCancelBySellerOnly = Reason{name: "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY"}
+	ReasonAfterSaleAlreadyOpen         = Reason{name: "AFTER_SALE_ALREADY_OPEN"}
+	ReasonAfterSaleNotAllowed          = Reason{name: "AFTER_SALE_NOT_ALLOWED"}
+	ReasonAfterSaleLimitReached        = Reason{name: "AFTER_SALE_LIMIT_REACHED"}
+	ReasonAfterSaleStatusInvalid       = Reason{name: "AFTER_SALE_STATUS_INVALID"}
+	ReasonAfterSaleEvidenceLimit       = Reason{name: "AFTER_SALE_EVIDENCE_LIMIT"}
+	ReasonAfterSaleEvidenceRequired    = Reason{name: "AFTER_SALE_EVIDENCE_REQUIRED"}
+	ReasonReturnRejectionNotAllowed    = Reason{name: "RETURN_REJECTION_NOT_ALLOWED"}
+	ReasonRefundAmountExceeded         = Reason{name: "REFUND_AMOUNT_EXCEEDED"}
+	ReasonRefundAmountTooLow           = Reason{name: "REFUND_AMOUNT_TOO_LOW"}
+	ReasonRefundShortReasonRequired    = Reason{name: "REFUND_SHORT_REASON_REQUIRED"}
+	ReasonNotReceivedTooEarly          = Reason{name: "NOT_RECEIVED_TOO_EARLY"}
 )
 
 var allReasons = []Reason{
@@ -165,4 +176,15 @@ var allReasons = []Reason{
 	ReasonRfqDestinationMismatch,
 	ReasonCancelReasonRequired,
 	ReasonQuoteOrderCancelBySellerOnly,
+	ReasonAfterSaleAlreadyOpen,
+	ReasonAfterSaleNotAllowed,
+	ReasonAfterSaleLimitReached,
+	ReasonAfterSaleStatusInvalid,
+	ReasonAfterSaleEvidenceLimit,
+	ReasonAfterSaleEvidenceRequired,
+	ReasonReturnRejectionNotAllowed,
+	ReasonRefundAmountExceeded,
+	ReasonRefundAmountTooLow,
+	ReasonRefundShortReasonRequired,
+	ReasonNotReceivedTooEarly,
 }

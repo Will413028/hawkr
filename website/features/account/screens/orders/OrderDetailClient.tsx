@@ -165,11 +165,11 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
-						{order.refund ? (
+						{order.refunds[0] ? (
 							<span
-								className={`ml-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refund))}`}
+								className={`ml-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refunds[0]))}`}
 							>
-								{refundStateText(ut, order.refund)}
+								{refundStateText(ut, order.refunds[0])}
 							</span>
 						) : null}
 						{order.timeline?.placedAt
@@ -184,7 +184,7 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						status={order.status}
 						timeline={order.timeline}
 						cancellation={order.cancellation}
-						refund={order.refund}
+						refund={order.refunds[0]}
 					/>
 
 					<StatusBanner

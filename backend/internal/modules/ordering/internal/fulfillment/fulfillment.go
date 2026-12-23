@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -161,28 +160,16 @@ type ConfirmReceiptResult struct {
 
 func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	carrierName := trimtext.Trim(in.CarrierName)
-	tracking := trimtext.Trim(in.TrackingNo)
 	if in.StoreID <= 0 || orderNo == "" {
 		return ShipResult{}, apperr.NotFound(notFoundOrder)
 	}
-	if !in.Carrier.Valid() {
-		return ShipResult{}, apperr.InvalidInputOn([]string{"carrier"}, "請選擇承運商")
+	details, err := model.NewCarrierDetails(in.Carrier, in.CarrierName, in.TrackingNo)
+	if err != nil {
+		return ShipResult{}, err
 	}
-	var storedName *string
-	if in.Carrier == model.CarrierOther {
-		if n := utf8.RuneCountInString(carrierName); n < 1 || n > model.MaxShipOrderRequestCarrierNameRunes {
-			return ShipResult{}, apperr.InvalidInputOn([]string{"carrier_name"}, "選擇「其他」時要填承運商名稱，最多 %d 字", model.MaxShipOrderRequestCarrierNameRunes)
-		}
-		storedName = &carrierName
-	} else if carrierName != "" {
-		return ShipResult{}, apperr.InvalidInputOn([]string{"carrier_name"}, "只有選擇「其他」時才能填承運商名稱")
-	}
-	if n := utf8.RuneCountInString(tracking); n < 1 || n > model.MaxShipOrderRequestTrackingNoRunes {
-		return ShipResult{}, apperr.InvalidInputOn([]string{"tracking_no"}, "追蹤號碼必填，最多 %d 字", model.MaxShipOrderRequestTrackingNoRunes)
-	}
+	storedName, tracking := details.StoredName, details.TrackingNo
 	var out ShipResult
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		raw, err := q.LockOrderForFulfillmentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -277,7 +264,7 @@ func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo str
 			return nil
 		}
 		now := s.d.Now().UTC()
-		due := model.CompletionDueAfterReceipt(now)
+		due := model.CompletionDue(model.CompletionReceiptConfirmed, model.CompletionFacts{At: now})
 		n, err := q.MarkReceiptConfirmed(ctx, store.MarkReceiptConfirmedParams{ID: o.ID, ReceiptConfirmedAt: &now, CompletionDueAt: &due})
 		if err != nil {
 			return err
@@ -286,6 +273,9 @@ func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo str
 			return statusInvalid()
 		}
 		out = ConfirmReceiptResult{OrderNo: o.OrderNo, Status: model.StatusShipped, ReceiptConfirmedAt: now, CompletionDueAt: due}
+		if err := s.withdrawNotReceived(ctx, o, now); err != nil {
+			return err
+		}
 		if err := publish(ctx, s.d.Events, model.OrderReceiptConfirmed{
 			OrderID:         o.ID,
 			OrderNo:         o.OrderNo,
@@ -300,6 +290,35 @@ func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo str
 		return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
 	})
 	return out, err
+}
+
+func (s *Service) withdrawNotReceived(ctx context.Context, o order, now time.Time) error {
+	q := s.q(ctx)
+	id, err := q.GetOpenNotReceivedReportID(ctx, o.ID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	n, err := q.WithdrawNotReceivedReport(ctx, store.WithdrawNotReceivedReportParams{ID: id, At: &now})
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errStateChanged
+	}
+	money, err := q.GetOrderRefundable(ctx, o.ID)
+	if err != nil {
+		return err
+	}
+	return publish(ctx, s.d.Events, model.AfterSaleWithdrawn{
+		AfterSaleFacts: model.AfterSaleFacts{
+			AfterSaleID: id, OrderID: o.ID, OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Currency: o.Currency,
+			Amount: money.Refundable, At: now, Auto: true,
+		},
+		Type: model.AfterSaleNotReceived,
+	})
 }
 
 func (s *Service) CancelOverdueUnshipped(ctx context.Context) error {

@@ -51,7 +51,7 @@
       "file": "backend/internal/modules/ordering/internal/model/model.go",
       "old": "transitEnd, ok := BusinessDayEnd(cal, shippedAt, transitDaysMax)",
       "new": "transitEnd, ok := BusinessDayEnd(cal, shippedAt, 0)",
-      "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalendarDays$",
+      "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentTakesTransitPlusFourteenDaysWithAFloorOfTwentyOne$",
       "why": "未確認收貨的完成期限去掉快照 transit_days_max 這一項。"
     },
     {
@@ -87,7 +87,7 @@
       "file": "backend/internal/modules/ordering/internal/model/model.go",
       "old": "transitEnd, ok := BusinessDayEnd(cal, shippedAt, transitDaysMax)",
       "new": "transitEnd, ok := shippedAt.AddDate(0, 0, transitDaysMax), true",
-      "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalendarDays$",
+      "test": "internal/modules/ordering/internal/model ^TestCompletionDueAfterShipmentTakesTransitPlusFourteenDaysWithAFloorOfTwentyOne$",
       "why": "完成期限把 transit_days_max 當日曆天而不是工作日算。"
     },
     {
@@ -102,7 +102,7 @@
     {
       "id": "other-carrier-accepts-empty-name",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+      "file": "backend/internal/modules/ordering/internal/model/model.go",
       "old": "if n := utf8.RuneCountInString(carrierName); n < 1 ||",
       "new": "if n := utf8.RuneCountInString(carrierName); n < 0 ||",
       "test": "internal/modules/ordering ^TestStep5aShipOrderCarrierRules$",
@@ -120,9 +120,9 @@
     {
       "id": "fully-refunded-compares-single-refund",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
-      "old": "SELECT SUM(r.refund_amount)::bigint AS amount",
-      "new": "SELECT MAX(r.refund_amount)::bigint AS amount",
+      "file": "backend/internal/modules/ordering/db/migrations/20261223103431_b8_11_1_aftersales.sql",
+      "old": "SELECT SUM(x.amount)::bigint AS amount",
+      "new": "SELECT MAX(x.amount)::bigint AS amount",
       "test": "internal/modules/ordering ^TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded$",
       "why": "全額退款只比單筆退款金額，兩筆部分退款加總等於全額時仍計銷量、轉帳。"
     },

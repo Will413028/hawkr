@@ -332,7 +332,7 @@ func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *test
 	voucherID := uuid.NewV7()
 	svc := newTestService(
 		t,
-		buildCalendar(t, 2026),
+		buildCalendar(t, 2026, 2027),
 		&fakeBuyers{},
 		fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}},
@@ -383,19 +383,19 @@ func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t 
 		}
 	}
 
-	selfBuySvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{ownIDs: []int64{201}, quote: sampleShippingQuote()},
+	selfBuySvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{ownIDs: []int64{201}, quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 	if _, err := selfBuySvc.Confirm(context.Background(), baseInput()); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("self buy err = %v", err)
 	}
 
-	priceSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	priceSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 300, 5)}}, fakeCoupon{})
 	if _, err := priceSvc.Confirm(context.Background(), baseInput()); reasonOf(err) != apperr.ReasonCheckoutPriceChanged {
 		t.Fatalf("price change err = %v, reason = %s", err, reasonOf(err))
 	}
 
-	feeSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	feeSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 	inBadFee := baseInput()
 	inBadFee.StoreSelections[0].ExpectedShippingFee = 60
@@ -466,7 +466,7 @@ func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
 		PaymentDueAt:   time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC),
 	}}
 	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 	got, err := svc.Confirm(context.Background(), in)
 	if err != nil {
@@ -526,7 +526,7 @@ func TestConfirmCheckoutInTxRaceReplayAndKeyReuse(t *testing.T) {
 			}}
 		},
 	}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 	got, err := svc.Confirm(context.Background(), in)
 	if err != nil {
@@ -565,7 +565,7 @@ func TestConfirmCheckoutAllowsBuyingExactRemainingStock(t *testing.T) {
 		snaps:            map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 3)},
 		deductDecrements: true,
 	}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, crt, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, crt, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 	got, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
@@ -603,7 +603,7 @@ func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testi
 	voucherID := uuid.NewV7()
 	r := newFakeRepo()
 	cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 200, 5)}}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{lockRes: coupon.LockResult{Discount: 280}}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{lockRes: coupon.LockResult{Discount: 280}}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 	got, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: 101, AccountID: 1},
@@ -651,7 +651,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 		}},
 	}
 
-	outOfStockSvc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	outOfStockSvc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&switchStockCatalog{
 			pre:  sampleSnap(skuID, prodID, 201, 250, 5),
 			post: sampleSnap(skuID, prodID, 201, 250, 1),
@@ -661,7 +661,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 		t.Fatalf("expected ReasonInsufficientStock, got %v (%s)", err, reasonOf(err))
 	}
 
-	outZeroSvc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	outZeroSvc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&switchStockCatalog{
 			pre:  sampleSnap(skuID, prodID, 201, 250, 5),
 			post: sampleSnap(skuID, prodID, 201, 250, 0),
@@ -671,13 +671,13 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 		t.Fatalf("expected ReasonOutOfStock, got %v (%s)", err, reasonOf(err))
 	}
 
-	notPurchasableSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	notPurchasableSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}, deductErr: catalog.ErrProductNotPurchasable}, fakeCoupon{})
 	if _, err := notPurchasableSvc.Confirm(context.Background(), base); reasonOf(err) != apperr.ReasonProductNotPurchasable {
 		t.Fatalf("expected ReasonProductNotPurchasable, got %v (%s)", err, reasonOf(err))
 	}
 
-	notServedSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{},
+	notServedSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{},
 		fakeStores{quoteErr: apperr.FailedPrecondition("dest not served").WithReason(apperr.ReasonDestinationNotServed)},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 	if _, err := notServedSvc.Preview(context.Background(), model.PreviewCheckoutInput{
@@ -689,7 +689,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 		t.Fatalf("expected ReasonDestinationNotServed on confirm, got %v", err)
 	}
 
-	feeNotConfiguredSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{},
+	feeNotConfiguredSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{},
 		fakeStores{quoteErr: apperr.FailedPrecondition("shipping fee not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 	if _, err := feeNotConfiguredSvc.Preview(context.Background(), model.PreviewCheckoutInput{
@@ -712,7 +712,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 				return err
 			},
 		} {
-			svc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{},
+			svc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{},
 				fakeStores{quoteErr: apperr.FailedPrecondition("no shipping quote").WithReason(reason)},
 				&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 			var e *apperr.Error
@@ -724,7 +724,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 
 	inVoucher := base
 	inVoucher.VoucherID = &voucherID
-	coupFallbackSvc := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	coupFallbackSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}},
 		fakeCoupon{lockErr: apperr.FailedPrecondition("below coupon threshold")})
 	if _, err := coupFallbackSvc.Confirm(context.Background(), inVoucher); reasonOf(err) != apperr.ReasonCheckoutVoucherUnavailable {
@@ -823,7 +823,7 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 	}
 	r := newFakeRepo()
 	crt := &fakeCart{}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, stores, &fakeCatalog{snaps: snaps}, coup, crt, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, stores, &fakeCatalog{snaps: snaps}, coup, crt, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 
 	items := []model.CheckoutItemInput{
 		{SkuID: skuB, Quantity: 1, ExpectedUnitPrice: 500, ExpectedCurrency: "TWD"},
@@ -889,7 +889,7 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 		{SkuID: skuB, Quantity: 1, ExpectedUnitPrice: 400, ExpectedCurrency: "TWD"},
 	}
 
-	selfBuySecond := newTestService(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{ownIDs: []int64{202}, quote: sampleShippingQuote()},
+	selfBuySecond := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{ownIDs: []int64{202}, quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: snaps}, fakeCoupon{})
 	if _, err := selfBuySecond.Preview(context.Background(), model.PreviewCheckoutInput{
 		Owner: model.Owner{BuyerID: 101, AccountID: 1}, Items: items, Destination: validTWDest(),
@@ -902,7 +902,7 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 		Discount:  50,
 		Allocated: []coupon.OrderDiscount{{OrderNo: "ORD-20261210-U0001", StoreID: 201, Discount: 50}},
 	}}
-	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: snaps}, coup, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
 	if _, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
 		Owner:          model.Owner{BuyerID: 101, AccountID: 1},

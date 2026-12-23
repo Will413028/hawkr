@@ -44,10 +44,16 @@ type fakeReads struct {
 	revealed   []adminaudit.Actor
 	revealErr  error
 	grounds    []modordering.RevealGrounds
-	refunds    map[uuid.UUID]modordering.OrderRefund
+	refunds    map[uuid.UUID][]modordering.OrderRefund
+	afterSales map[uuid.UUID]modordering.AfterSales
+	AfterSales
 }
 
-func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[uuid.UUID]modordering.OrderRefund, error) {
+func (f *fakeReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.UUID]modordering.AfterSales, error) {
+	return f.afterSales, nil
+}
+
+func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error) {
 	return f.refunds, nil
 }
 
@@ -303,7 +309,9 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 	ctx := accountCtx(5)
 	id := f.m.page.Orders[0].ID
 	f.m.detail.ID = id
-	f.m.refunds = map[uuid.UUID]modordering.OrderRefund{id: {State: modordering.RefundStateNotCompleted, Amount: 120}}
+	f.m.refunds = map[uuid.UUID][]modordering.OrderRefund{id: {
+		{State: modordering.RefundStateNotCompleted, Amount: 120}, {State: modordering.RefundStateRefunded, Amount: 30},
+	}}
 	list, err := f.app.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -320,12 +328,13 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, refund := range map[string]*pb.OrderRefund{
-		"buyer list": list.Msg.GetOrders()[0].GetRefund(), "buyer detail": detail.Msg.GetOrder().GetRefund(),
-		"seller list": sellerList.Msg.GetOrders()[0].GetRefund(), "seller detail": sellerDetail.Msg.GetOrder().GetRefund(),
+	for name, refunds := range map[string][]*pb.OrderRefund{
+		"buyer list": list.Msg.GetOrders()[0].GetRefunds(), "buyer detail": detail.Msg.GetOrder().GetRefunds(),
+		"seller list": sellerList.Msg.GetOrders()[0].GetRefunds(), "seller detail": sellerDetail.Msg.GetOrder().GetRefunds(),
 	} {
-		if refund.GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_NOT_COMPLETED || refund.GetAmount().GetUnits() != 120 {
-			t.Errorf("%s refund = %v", name, refund)
+		if len(refunds) != 2 || refunds[0].GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_NOT_COMPLETED || refunds[0].GetAmount().GetUnits() != 120 ||
+			refunds[1].GetState() != pb.OrderRefundState_ORDER_REFUND_STATE_REFUNDED || refunds[1].GetAmount().GetUnits() != 30 {
+			t.Errorf("%s refunds = %v", name, refunds)
 		}
 	}
 }
@@ -605,8 +614,8 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := res.Msg
-	if m.GetReturnRequests()[0].GetRefundAmount().GetUnits() != 30 || m.GetReturnRequests()[0].GetStatus() != adminpb.ReturnRequestStatus_RETURN_REQUEST_STATUS_RECEIVED ||
-		m.GetNotReceivedReports()[0].GetStatus() != adminpb.NotReceivedReportStatus_NOT_RECEIVED_REPORT_STATUS_REJECTED ||
+	if m.GetReturnRequests()[0].GetRefundAmount().GetUnits() != 30 || m.GetReturnRequests()[0].GetStatus() != pb.ReturnRequestStatus_RETURN_REQUEST_STATUS_RECEIVED ||
+		m.GetNotReceivedReports()[0].GetStatus() != pb.NotReceivedReportStatus_NOT_RECEIVED_REPORT_STATUS_REJECTED ||
 		len(m.GetRefunds()) != 2 || payments.pages != 2 || len(m.GetMovements()) != 1 || m.GetRefunds()[0].GetOrderNo() != "O1" {
 		t.Fatalf("admin order = %v", m)
 	}

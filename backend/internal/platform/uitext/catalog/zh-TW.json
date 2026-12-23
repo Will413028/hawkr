@@ -1058,6 +1058,16 @@
       "message": "推播",
       "description": "App 推播。"
     },
+    "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED": {
+      "message": "未收到",
+      "description": "售後類型：回報未收到",
+      "descriptionOverride": "售後類型：回報未收到"
+    },
+    "ordering.AfterSaleType.AFTER_SALE_TYPE_RETURN": {
+      "message": "退貨",
+      "description": "售後類型：退貨",
+      "descriptionOverride": "售後類型：退貨"
+    },
     "ordering.BuyerOrder.cancel_action": {
       "message": "取消訂單",
       "description": "待付款或已付款未出貨的訂單開啟取消確認的按鈕。"
@@ -1184,6 +1194,26 @@
       "description": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。",
       "descriptionOverride": "賣家出貨與買家退貨可選的承運商：7-11 交貨便。"
     },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
+      "message": "已退款",
+      "description": "未收到回報狀態：已退款",
+      "descriptionOverride": "未收到回報狀態：已退款"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED": {
+      "message": "賣家已拒絕",
+      "description": "未收到回報狀態：已拒絕",
+      "descriptionOverride": "未收到回報狀態：已拒絕"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED": {
+      "message": "等待賣家回覆",
+      "description": "未收到回報狀態：已回報",
+      "descriptionOverride": "未收到回報狀態：已回報"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": {
+      "message": "已撤回",
+      "description": "未收到回報狀態：已撤回",
+      "descriptionOverride": "未收到回報狀態：已撤回"
+    },
     "ordering.OrderCancellation.status_changed_notice": {
       "message": "這筆訂單的狀態已經改變，已為你重新整理。",
       "description": "送出取消時訂單狀態已經改變，畫面已重新讀取。"
@@ -1295,6 +1325,76 @@
       "message": "已出貨",
       "description": "賣家已出貨，待買家收貨與鑑賞期結束。",
       "descriptionOverride": "賣家已出貨，待買家收貨與鑑賞期結束。"
+    },
+    "ordering.ReturnReason.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "不想要了",
+      "description": "退貨原因：改變心意",
+      "descriptionOverride": "退貨原因：改變心意"
+    },
+    "ordering.ReturnReason.RETURN_REASON_DEFECTIVE": {
+      "message": "商品有瑕疵或損壞",
+      "description": "退貨原因：瑕疵",
+      "descriptionOverride": "退貨原因：瑕疵"
+    },
+    "ordering.ReturnReason.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "與描述不符",
+      "description": "退貨原因：與描述不符",
+      "descriptionOverride": "退貨原因：與描述不符"
+    },
+    "ordering.ReturnReason.RETURN_REASON_OTHER": {
+      "message": "其他",
+      "description": "退貨原因：其他",
+      "descriptionOverride": "退貨原因：其他"
+    },
+    "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM": {
+      "message": "寄錯商品",
+      "description": "退貨原因：寄錯",
+      "descriptionOverride": "退貨原因：寄錯"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED": {
+      "message": "請寄回商品",
+      "description": "退貨狀態：已同意，等待寄回",
+      "descriptionOverride": "退貨狀態：已同意，等待寄回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED": {
+      "message": "逾期未寄回",
+      "description": "退貨狀態：逾期未寄回",
+      "descriptionOverride": "退貨狀態：逾期未寄回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED": {
+      "message": "已退款",
+      "description": "退貨狀態：已結案退款",
+      "descriptionOverride": "退貨狀態：已結案退款"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REJECTED": {
+      "message": "賣家已拒絕",
+      "description": "退貨狀態：已拒絕",
+      "descriptionOverride": "退貨狀態：已拒絕"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED": {
+      "message": "等待賣家回覆",
+      "description": "退貨狀態：已申請",
+      "descriptionOverride": "退貨狀態：已申請"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK": {
+      "message": "寄回中",
+      "description": "退貨狀態：已寄回",
+      "descriptionOverride": "退貨狀態：已寄回"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN": {
+      "message": "已撤回",
+      "description": "退貨狀態：已撤回",
+      "descriptionOverride": "退貨狀態：已撤回"
+    },
+    "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER": {
+      "message": "買家負擔",
+      "description": "寄回運費由誰負擔：買家",
+      "descriptionOverride": "寄回運費由誰負擔：買家"
+    },
+    "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER": {
+      "message": "賣家負擔",
+      "description": "寄回運費由誰負擔：賣家",
+      "descriptionOverride": "寄回運費由誰負擔：賣家"
     },
     "ordering.SellerOrder.cancel_action": {
       "message": "取消訂單",

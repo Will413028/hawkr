@@ -1,0 +1,270 @@
+package aftersales
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+const (
+	notFoundOrder = "找不到這張訂單"
+)
+
+var (
+	errStateChanged = errors.New("ordering/aftersales: state changed concurrently")
+	errReplayed     = errors.New("ordering/aftersales: request already applied")
+)
+
+type Media interface {
+	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
+	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
+	ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
+}
+
+type Stores interface {
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
+}
+
+type Calendar interface {
+	Load(ctx context.Context) (*bizcalendar.Calendar, error)
+}
+
+type RecipientNormalizer func(uitext.Locale, model.ShippingRecipient) (model.ShippingRecipient, error)
+
+type Deps struct {
+	DB        *db.DB
+	Calendar  Calendar
+	Events    *events.Bus
+	Jobs      jobs.Enqueuer
+	Media     Media
+	Stores    Stores
+	Workspace model.SellerWorkspace
+	Normalize RecipientNormalizer
+	NewID     func() uuid.UUID
+	Now       func() time.Time
+	Logger    *slog.Logger
+}
+
+type Service struct {
+	d Deps
+}
+
+func New(d Deps) *Service {
+	switch {
+	case d.DB == nil:
+		panic("ordering/aftersales: missing DB")
+	case d.Calendar == nil:
+		panic("ordering/aftersales: missing Calendar")
+	case d.Events == nil:
+		panic("ordering/aftersales: missing Events")
+	case d.Jobs == nil:
+		panic("ordering/aftersales: missing Jobs")
+	case d.Media == nil:
+		panic("ordering/aftersales: missing Media")
+	case d.Stores == nil:
+		panic("ordering/aftersales: missing Stores")
+	case d.Workspace == nil:
+		panic("ordering/aftersales: missing Workspace")
+	case d.Normalize == nil:
+		panic("ordering/aftersales: missing Normalize")
+	case d.NewID == nil:
+		panic("ordering/aftersales: missing NewID")
+	case d.Now == nil:
+		panic("ordering/aftersales: missing Now")
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{d: d}
+}
+
+func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
+
+func (s *Service) now() time.Time { return s.d.Now().UTC() }
+
+type order = store.LockOrderForFulfillmentByIDRow
+
+type viewer func(buyerID, storeID int64) bool
+
+func buyerIs(id int64) viewer { return func(buyerID, _ int64) bool { return id > 0 && buyerID == id } }
+
+func storeIs(id int64) viewer { return func(_, storeID int64) bool { return id > 0 && storeID == id } }
+
+func (s *Service) afterSaleRef(ctx context.Context, id uuid.UUID, owns viewer) (store.GetAfterSaleOrderRow, error) {
+	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ref, model.ErrAfterSaleNotFound
+	}
+	if err != nil {
+		return ref, err
+	}
+	if !owns(ref.BuyerID, ref.StoreID) {
+		return ref, model.ErrAfterSaleNotFound
+	}
+	return ref, nil
+}
+
+func (s *Service) orderRef(ctx context.Context, orderNo string, owns viewer) (store.GetOrderForFulfillmentByOrderNoRow, error) {
+	o, err := s.q(ctx).GetOrderForFulfillmentByOrderNo(ctx, orderNo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return o, apperr.NotFound(notFoundOrder)
+	}
+	if err != nil {
+		return o, err
+	}
+	if !owns(o.BuyerID, o.StoreID) {
+		return o, apperr.NotFound(notFoundOrder)
+	}
+	return o, nil
+}
+
+func (s *Service) lockOrder(ctx context.Context, id uuid.UUID) (order, error) {
+	return s.q(ctx).LockOrderForFulfillmentByID(ctx, id)
+}
+
+func (s *Service) lockReturn(ctx context.Context, id uuid.UUID) (store.LockReturnRequestRow, error) {
+	r, err := s.q(ctx).LockReturnRequest(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, model.ErrAfterSaleNotFound
+	}
+	return r, err
+}
+
+func (s *Service) lockReport(ctx context.Context, id uuid.UUID) (store.LockNotReceivedReportRow, error) {
+	r, err := s.q(ctx).LockNotReceivedReport(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, model.ErrAfterSaleNotFound
+	}
+	return r, err
+}
+
+func (s *Service) onReturn(ctx context.Context, id uuid.UUID, owns viewer, fn func(ctx context.Context, o order, r store.LockReturnRequestRow) error) error {
+	ref, err := s.afterSaleRef(ctx, id, owns)
+	if err != nil {
+		return err
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		o, err := s.lockOrder(ctx, ref.OrderID)
+		if err != nil {
+			return err
+		}
+		r, err := s.lockReturn(ctx, id)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, o, r)
+	})
+}
+
+func (s *Service) onReport(ctx context.Context, id uuid.UUID, owns viewer, fn func(ctx context.Context, o order, r store.LockNotReceivedReportRow) error) error {
+	ref, err := s.afterSaleRef(ctx, id, owns)
+	if err != nil {
+		return err
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		o, err := s.lockOrder(ctx, ref.OrderID)
+		if err != nil {
+			return err
+		}
+		r, err := s.lockReport(ctx, id)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, o, r)
+	})
+}
+
+func (s *Service) facts(o order, afterSaleID uuid.UUID, now time.Time) model.AfterSaleFacts {
+	return model.AfterSaleFacts{AfterSaleID: afterSaleID, OrderID: o.ID, OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Currency: o.Currency, At: now}
+}
+
+func (s *Service) openFacts(ctx context.Context, o order, afterSaleID uuid.UUID, now time.Time) (model.AfterSaleFacts, error) {
+	facts := s.facts(o, afterSaleID, now)
+	amount, err := s.refundable(ctx, o)
+	facts.Amount = amount
+	return facts, err
+}
+
+func publish[E any](ctx context.Context, s *Service, o order, e E) error {
+	if err := events.Publish(ctx, s.d.Events, e); err != nil {
+		return err
+	}
+	return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
+}
+
+func changed(n int64, err error) error {
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errStateChanged
+	}
+	return nil
+}
+
+func (s *Service) extendCompletion(ctx context.Context, o order, trigger model.CompletionTrigger, now time.Time) error {
+	if o.CompletionDueAt == nil {
+		return errStateChanged
+	}
+	due := model.CompletionDue(trigger, model.CompletionFacts{At: now, Current: *o.CompletionDueAt})
+	return changed(s.q(ctx).SetCompletionDue(ctx, store.SetCompletionDueParams{ID: o.ID, CompletionDueAt: &due}))
+}
+
+func (s *Service) enqueueRefund(ctx context.Context, o order, amount int64, requestKey string) error {
+	if amount <= 0 {
+		return nil
+	}
+	args := lifecycle.SubmitRefundArgs{OrderNo: o.OrderNo, Amount: amount, RequestKey: requestKey}
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
+}
+
+func (s *Service) transitEnd(ctx context.Context, o order, from time.Time) (time.Time, error) {
+	days, err := s.q(ctx).MaxTransitDaysByOrderID(ctx, o.ID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	cal, err := s.d.Calendar.Load(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	end, ok := model.BusinessDayEnd(cal, from, int(days))
+	if !ok {
+		s.d.Logger.ErrorContext(ctx, "ordering.calendar_not_covering_after_sale", "order_no", o.OrderNo, "transit_days_max", days)
+		return time.Time{}, errors.New("ordering/aftersales: calendar does not cover the transit deadline")
+	}
+	return end, nil
+}
+
+func statusInvalid() error {
+	return apperr.FailedPrecondition("after-sale status does not allow this operation").WithReason(apperr.ReasonAfterSaleStatusInvalid)
+}
+
+func notAllowed() error {
+	return apperr.FailedPrecondition("the order does not accept this after-sale request").WithReason(apperr.ReasonAfterSaleNotAllowed)
+}
+
+func limitReached() error {
+	return apperr.FailedPrecondition("this order has used all of its after-sale requests").WithReason(apperr.ReasonAfterSaleLimitReached)
+}
+
+func alreadyOpen() error {
+	return apperr.FailedPrecondition("the order already has an open after-sale request").WithReason(apperr.ReasonAfterSaleAlreadyOpen)
+}

@@ -1,0 +1,573 @@
+package ordering
+
+import (
+	"context"
+	"slices"
+	"uuid"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/redact"
+)
+
+type AfterSales interface {
+	CreateReturnRequest(ctx context.Context, in modordering.CreateReturnRequestInput) (uuid.UUID, error)
+	ReportNotReceived(ctx context.Context, in modordering.ReportNotReceivedInput) (uuid.UUID, error)
+	WithdrawAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) error
+	ShipReturn(ctx context.Context, in modordering.ShipReturnInput) error
+	ApproveReturnRequest(ctx context.Context, in modordering.ApproveReturnRequestInput) error
+	RejectReturnRequest(ctx context.Context, storeID int64, id uuid.UUID, reason string) error
+	RefundReturnWithoutShipping(ctx context.Context, storeID int64, id uuid.UUID) error
+	ConfirmReturnReceipt(ctx context.Context, in modordering.ConfirmReturnReceiptInput) error
+	ExtendReturnConfirmation(ctx context.Context, storeID int64, id uuid.UUID) error
+	ApproveNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID) error
+	RejectNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID, reason string) error
+	RefundSellerOrder(ctx context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error)
+	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]modordering.AfterSales, error)
+	BuyerAfterSales(ctx context.Context, buyerID int64, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
+	StoreAfterSales(ctx context.Context, storeID int64, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
+	BuyerAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) (modordering.AfterSaleView, error)
+	StoreAfterSale(ctx context.Context, storeID int64, id uuid.UUID) (modordering.AfterSaleView, error)
+}
+
+const afterSaleEvidencePath = "/api/files/app/after_sale_evidence/"
+
+var (
+	createReturnPaths = rpc.FieldPaths{
+		"order_no": "order_no", "reason": "reason", "description": "description", "request_id": "request_id",
+		"evidence_staged_tokens": "evidence_staged_tokens", "evidence_staged_tokens[]": "evidence_staged_tokens[]",
+	}
+	reportPaths        = rpc.FieldPaths{"order_no": "order_no", "description": "description", "request_id": "request_id"}
+	afterSaleIDPaths   = rpc.FieldPaths{"after_sale_id": "after_sale_id"}
+	shipReturnPaths    = rpc.FieldPaths{"carrier": "carrier", "carrier_name": "carrier_name", "tracking_no": "tracking_no"}
+	approveReturnPaths = postal.Merge(rpc.FieldPaths{
+		"receiver_name": "return_address.receiver_name", "receiver_phone": "return_address.receiver_phone", "shipping_payer": "shipping_payer",
+	}, postal.Paths("destination", "return_address.address"))
+	rejectPaths        = rpc.FieldPaths{"reason": "reason"}
+	confirmReturnPaths = rpc.FieldPaths{
+		"refund_amount": "refund_amount", "short_refund_reason": "short_refund_reason",
+		"evidence_staged_tokens": "evidence_staged_tokens", "evidence_staged_tokens[]": "evidence_staged_tokens[]",
+	}
+	sellerRefundPaths = rpc.FieldPaths{
+		"order_no": "order_no", "amount": "amount", "reason": "reason", "refund_amount": "amount", "request_id": "request_id",
+	}
+)
+
+func toRefunds(o modordering.Order, refunds map[uuid.UUID][]modordering.OrderRefund) ([]*pb.OrderRefund, error) {
+	var out []*pb.OrderRefund
+	for _, r := range refunds[o.ID] {
+		p, err := toRefund(o.Currency, r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func toRefund(currency string, r modordering.OrderRefund) (*pb.OrderRefund, error) {
+	amounts := rpc.NewAmounts(currency)
+	out := &pb.OrderRefund{State: rpc.EnumToProto[pb.OrderRefundState](r.State), Amount: amounts.Of(r.Amount)}
+	return out, amounts.Err()
+}
+
+func refundOf(o modordering.Order, sourceID uuid.UUID, refunds map[uuid.UUID][]modordering.OrderRefund) (*pb.OrderRefund, error) {
+	i := slices.IndexFunc(refunds[o.ID], func(r modordering.OrderRefund) bool { return r.SourceID == sourceID })
+	if i < 0 {
+		return nil, nil
+	}
+	return toRefund(o.Currency, refunds[o.ID][i])
+}
+
+func toAfterSaleSummary(a modordering.AfterSale) *pb.AfterSaleSummary {
+	out := &pb.AfterSaleSummary{
+		Id: a.ID.String(), Type: rpc.EnumToProto[pb.AfterSaleType](a.Type), OrderNo: a.OrderNo,
+		NextDueAt: optionalTime(a.NextDueAt()), CreatedAt: timestamppb.New(a.CreatedAt),
+	}
+	switch {
+	case a.Return != nil:
+		out.Status = &pb.AfterSaleSummary_ReturnStatus{ReturnStatus: rpc.EnumToProto[pb.ReturnRequestStatus](a.Return.Status)}
+	case a.NotReceived != nil:
+		out.Status = &pb.AfterSaleSummary_NotReceivedStatus{NotReceivedStatus: rpc.EnumToProto[pb.NotReceivedReportStatus](a.NotReceived.Status)}
+	}
+	return out
+}
+
+func currentSummary(o modordering.Order, all map[uuid.UUID]modordering.AfterSales) *pb.AfterSaleSummary {
+	a, ok := all[o.ID].Current(o.ID, o.OrderNo)
+	if !ok {
+		return nil
+	}
+	return toAfterSaleSummary(a)
+}
+
+func toReturnAddress(r *modordering.ShippingRecipient, delegated bool) *pb.ReturnAddress {
+	if r == nil {
+		return nil
+	}
+	if delegated {
+		return &pb.ReturnAddress{
+			ReceiverName: redact.Name(r.ReceiverName), ReceiverPhone: redact.Phone(r.ReceiverPhone),
+			Address: postal.ToProto(redact.Address(r.Destination)),
+		}
+	}
+	return &pb.ReturnAddress{ReceiverName: r.ReceiverName, ReceiverPhone: r.ReceiverPhone, Address: postal.ToProto(r.Destination)}
+}
+
+func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.UUID][]modordering.OrderRefund, delegated bool) (*pb.AfterSale, error) {
+	out := &pb.AfterSale{
+		Id: a.ID.String(), OrderNo: a.OrderNo, Type: rpc.EnumToProto[pb.AfterSaleType](a.Type),
+		CreatedAt: timestamppb.New(a.CreatedAt), NextDueAt: optionalTime(a.NextDueAt()),
+	}
+	refund, err := refundOf(o, a.ID, refunds)
+	if err != nil {
+		return nil, err
+	}
+	amounts := rpc.NewAmounts(o.Currency)
+	switch {
+	case a.Return != nil:
+		r := a.Return
+		detail := &pb.ReturnRequest{
+			Status: rpc.EnumToProto[pb.ReturnRequestStatus](r.Status), Reason: rpc.EnumToProto[pb.ReturnReason](r.Reason),
+			Description: buyerNoteFor(r.Description, delegated), RespondDueAt: timestamppb.New(r.RespondDueAt),
+			RespondedAt: optionalTime(r.RespondedAt), RejectReason: r.RejectReason, ShipBackDueAt: optionalTime(r.ShipBackDueAt),
+			ReturnAddress: toReturnAddress(r.ReturnAddress, delegated), ShippingPayer: rpc.EnumToProto[pb.ReturnShippingPayer](r.ShippingPayer),
+			ReturnCarrier: ToCarrier(r.ReturnCarrier), ReturnCarrierName: r.ReturnCarrierName, ReturnTrackingNo: r.ReturnTrackingNo,
+			ShippedBackAt: optionalTime(r.ShippedBackAt), ConfirmDueAt: optionalTime(r.ConfirmDueAt), ConfirmExtendedAt: optionalTime(r.ConfirmExtendedAt),
+			ReceivedAt: optionalTime(r.ReceivedAt), RefundAmount: amounts.Opt(r.RefundAmount), ShortRefundReason: r.ShortRefundReason,
+			ClosedAt: optionalTime(r.ClosedAt), Refund: refund,
+		}
+		if !delegated {
+			for _, e := range r.Evidence {
+				detail.Evidence = append(detail.Evidence, &pb.AfterSaleEvidence{
+					Id: e.ID.String(), Role: rpc.EnumToProto[pb.AfterSaleEvidenceRole](e.Role), Url: afterSaleEvidencePath + e.ID.String(),
+				})
+			}
+		}
+		out.Detail = &pb.AfterSale_ReturnRequest{ReturnRequest: detail}
+	case a.NotReceived != nil:
+		n := a.NotReceived
+		out.Detail = &pb.AfterSale_NotReceivedReport{NotReceivedReport: &pb.NotReceivedReport{
+			Status: rpc.EnumToProto[pb.NotReceivedReportStatus](n.Status), Description: buyerNoteFor(n.Description, delegated),
+			RespondDueAt: timestamppb.New(n.RespondDueAt), RespondedAt: optionalTime(n.RespondedAt), RejectReason: n.RejectReason,
+			ClosedAt: optionalTime(n.ClosedAt), RefundAmount: amounts.Opt(n.RefundAmount), Refund: refund,
+		}}
+	}
+	return out, amounts.Err()
+}
+
+func toSellerRefund(o modordering.Order, r modordering.SellerRefund, refunds map[uuid.UUID][]modordering.OrderRefund) (*pb.SellerRefund, error) {
+	refund, err := refundOf(o, r.ID, refunds)
+	if err != nil {
+		return nil, err
+	}
+	amounts := rpc.NewAmounts(o.Currency)
+	out := &pb.SellerRefund{Id: r.ID.String(), Amount: amounts.Of(r.Amount), Reason: r.Reason, CreatedAt: timestamppb.New(r.CreatedAt), Refund: refund}
+	return out, amounts.Err()
+}
+
+func (h *App) orderAfterSales(ctx context.Context, o modordering.Order, refunds map[uuid.UUID][]modordering.OrderRefund, delegated bool) ([]*pb.AfterSale, []*pb.SellerRefund, error) {
+	all, err := h.m.OrderAfterSales(ctx, []uuid.UUID{o.ID})
+	if err != nil {
+		return nil, nil, err
+	}
+	var afterSales []*pb.AfterSale
+	for _, a := range all[o.ID].Entries(o.ID, o.OrderNo) {
+		p, err := toAfterSale(o, a, refunds, delegated)
+		if err != nil {
+			return nil, nil, err
+		}
+		afterSales = append(afterSales, p)
+	}
+	var sellerRefunds []*pb.SellerRefund
+	for _, r := range all[o.ID].SellerRefunds {
+		p, err := toSellerRefund(o, r, refunds)
+		if err != nil {
+			return nil, nil, err
+		}
+		sellerRefunds = append(sellerRefunds, p)
+	}
+	return afterSales, sellerRefunds, nil
+}
+
+func (h *App) afterSaleMessage(ctx context.Context, v modordering.AfterSaleView) (*pb.AfterSale, error) {
+	refunds, err := h.m.OrderRefunds(ctx, []modordering.Order{v.Order})
+	if err != nil {
+		return nil, err
+	}
+	return toAfterSale(v.Order, v.AfterSale, refunds, false)
+}
+
+func (h *App) buyerAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) (*pb.AfterSale, error) {
+	v, err := h.m.BuyerAfterSale(ctx, buyerID, id)
+	if err != nil {
+		return nil, err
+	}
+	return h.afterSaleMessage(ctx, v)
+}
+
+func (h *App) storeAfterSale(ctx context.Context, storeID int64, id uuid.UUID) (*pb.AfterSale, error) {
+	v, err := h.m.StoreAfterSale(ctx, storeID, id)
+	if err != nil {
+		return nil, err
+	}
+	return h.afterSaleMessage(ctx, v)
+}
+
+func (h *App) sellerStore(ctx context.Context, c seller.Capability) (seller.Store, int64, error) {
+	p, err := rpc.RequireAccount(ctx)
+	if err != nil {
+		return seller.Store{}, 0, err
+	}
+	st, err := h.stores.ActingStore(ctx, p.ID, c)
+	return st, p.ID, err
+}
+
+func (h *App) CreateReturnRequest(ctx context.Context, req *connect.Request[pb.CreateReturnRequestRequest]) (*connect.Response[pb.CreateReturnRequestResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	id, err := h.m.CreateReturnRequest(ctx, modordering.CreateReturnRequestInput{
+		Owner: o, OrderNo: orderNo, Reason: rpc.EnumFromProto[modordering.ReturnReasonCode](msg.GetReason()), Description: msg.GetDescription(),
+		EvidenceTokens: msg.GetEvidenceStagedTokens(), RequestID: requestID,
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, createReturnPaths)
+	}
+	out, err := h.buyerAfterSale(ctx, o.BuyerID, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.CreateReturnRequestResponse{AfterSale: out}), nil
+}
+
+func (h *App) ReportNotReceived(ctx context.Context, req *connect.Request[pb.ReportNotReceivedRequest]) (*connect.Response[pb.ReportNotReceivedResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	id, err := h.m.ReportNotReceived(ctx, modordering.ReportNotReceivedInput{Owner: o, OrderNo: orderNo, Description: msg.GetDescription(), RequestID: requestID})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, reportPaths)
+	}
+	out, err := h.buyerAfterSale(ctx, o.BuyerID, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.ReportNotReceivedResponse{AfterSale: out}), nil
+}
+
+func (h *App) buyerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(buyerID int64, id uuid.UUID) error) (*pb.AfterSale, error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID(field, raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := act(o.BuyerID, id); err != nil {
+		return nil, rpc.WithFieldPaths(err, paths)
+	}
+	return h.buyerAfterSale(ctx, o.BuyerID, id)
+}
+
+func (h *App) WithdrawAfterSale(ctx context.Context, req *connect.Request[pb.WithdrawAfterSaleRequest]) (*connect.Response[pb.WithdrawAfterSaleResponse], error) {
+	out, err := h.buyerAction(ctx, "after_sale_id", req.Msg.GetAfterSaleId(), afterSaleIDPaths, func(buyerID int64, id uuid.UUID) error {
+		return h.m.WithdrawAfterSale(ctx, buyerID, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.WithdrawAfterSaleResponse{AfterSale: out}), nil
+}
+
+func (h *App) ShipReturn(ctx context.Context, req *connect.Request[pb.ShipReturnRequest]) (*connect.Response[pb.ShipReturnResponse], error) {
+	msg := req.Msg
+	out, err := h.buyerAction(ctx, "return_request_id", msg.GetReturnRequestId(), shipReturnPaths, func(buyerID int64, id uuid.UUID) error {
+		return h.m.ShipReturn(ctx, modordering.ShipReturnInput{
+			BuyerID: buyerID, ReturnID: id, Carrier: fromCarrier(msg.GetCarrier()), CarrierName: msg.GetCarrierName(), TrackingNo: msg.GetTrackingNo(),
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.ShipReturnResponse{AfterSale: out}), nil
+}
+
+func (h *App) GetAfterSale(ctx context.Context, req *connect.Request[pb.GetAfterSaleRequest]) (*connect.Response[pb.GetAfterSaleResponse], error) {
+	out, err := h.buyerAction(ctx, "after_sale_id", req.Msg.GetAfterSaleId(), afterSaleIDPaths, func(int64, uuid.UUID) error { return nil })
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.GetAfterSaleResponse{AfterSale: out}), nil
+}
+
+func afterSalePageSize(raw int32) (int32, error) {
+	size, err := pagination.PageSize(raw, modordering.DefaultAfterSalePageSize, modordering.MaxAfterSalePageSize)
+	if err != nil {
+		return 0, rpc.WithFieldPaths(err, pagePaths)
+	}
+	return size, nil
+}
+
+func openKey(openOnly bool) string {
+	if openOnly {
+		return "open"
+	}
+	return "all"
+}
+
+func (h *App) ListAfterSales(ctx context.Context, req *connect.Request[pb.ListAfterSalesRequest]) (*connect.Response[pb.ListAfterSalesResponse], error) {
+	o, err := h.owner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	size, err := afterSalePageSize(msg.GetPageSize())
+	if err != nil {
+		return nil, err
+	}
+	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure, rpc.FormatID(o.BuyerID), openKey(msg.GetOpenOnly()))
+	after, err := decodeCursor(scope, msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.m.BuyerAfterSales(ctx, o.BuyerID, msg.GetOpenOnly(), after, size)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := h.views.storeCards(ctx, pageOrders(page))
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.ListAfterSalesResponse{NextPageToken: nextToken(scope, page.Next)}
+	for _, v := range page.Items {
+		out.AfterSales = append(out.AfterSales, &pb.BuyerAfterSaleListItem{Summary: toAfterSaleSummary(v.AfterSale), Store: cards[v.Order.StoreID]})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func pageOrders(page modordering.AfterSalePage) []modordering.Order {
+	orders := make([]modordering.Order, len(page.Items))
+	for i, v := range page.Items {
+		orders[i] = v.Order
+	}
+	return orders
+}
+
+func (h *App) ListSellerAfterSales(ctx context.Context, req *connect.Request[pb.ListSellerAfterSalesRequest]) (*connect.Response[pb.ListSellerAfterSalesResponse], error) {
+	msg := req.Msg
+	size, err := afterSalePageSize(msg.GetPageSize())
+	if err != nil {
+		return nil, err
+	}
+	st, _, err := h.sellerStore(ctx, seller.CapOrderFulfill)
+	if err != nil {
+		return nil, err
+	}
+	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListSellerAfterSalesProcedure, rpc.FormatID(st.StoreID), openKey(msg.GetOpenOnly()))
+	after, err := decodeCursor(scope, msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.m.StoreAfterSales(ctx, st.StoreID, msg.GetOpenOnly(), after, size)
+	if err != nil {
+		return nil, err
+	}
+	buyers, err := h.views.buyerViews(ctx, pageOrders(page))
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.ListSellerAfterSalesResponse{NextPageToken: nextToken(scope, page.Next)}
+	for _, v := range page.Items {
+		out.AfterSales = append(out.AfterSales, &pb.SellerAfterSaleListItem{Summary: toAfterSaleSummary(v.AfterSale), Buyer: buyers[v.Order.BuyerID]})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) GetSellerAfterSale(ctx context.Context, req *connect.Request[pb.GetSellerAfterSaleRequest]) (*connect.Response[pb.GetSellerAfterSaleResponse], error) {
+	id, err := rpc.ParseUUID("after_sale_id", req.Msg.GetAfterSaleId())
+	if err != nil {
+		return nil, err
+	}
+	st, _, err := h.sellerStore(ctx, seller.CapOrderFulfill)
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.storeAfterSale(ctx, st.StoreID, id)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.GetSellerAfterSaleResponse{AfterSale: out}), nil
+}
+
+func (h *App) sellerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(st seller.Store, accountID int64, id uuid.UUID) error) (*pb.AfterSale, error) {
+	st, accountID, err := h.sellerStore(ctx, seller.CapOrderContract)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID(field, raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := act(st, accountID, id); err != nil {
+		return nil, rpc.WithFieldPaths(err, paths)
+	}
+	return h.storeAfterSale(ctx, st.StoreID, id)
+}
+
+func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.ApproveReturnRequestRequest]) (*connect.Response[pb.ApproveReturnRequestResponse], error) {
+	msg := req.Msg
+	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, _ int64, id uuid.UUID) error {
+		address := msg.GetReturnAddress()
+		if address.GetAddress() == nil {
+			return rpc.RequiredField("return_address.address", "請填寫退貨地址")
+		}
+		return h.m.ApproveReturnRequest(ctx, modordering.ApproveReturnRequestInput{
+			StoreID: st.StoreID, ReturnID: id, Payer: rpc.EnumFromProto[modordering.ReturnShippingPayer](msg.GetShippingPayer()),
+			Address: modordering.ShippingRecipient{
+				ReceiverName: address.GetReceiverName(), ReceiverPhone: address.GetReceiverPhone(), Destination: postal.FromProto(address.GetAddress()),
+			},
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.ApproveReturnRequestResponse{AfterSale: out}), nil
+}
+
+func (h *App) RejectReturnRequest(ctx context.Context, req *connect.Request[pb.RejectReturnRequestRequest]) (*connect.Response[pb.RejectReturnRequestResponse], error) {
+	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), rejectPaths, func(st seller.Store, _ int64, id uuid.UUID) error {
+		return h.m.RejectReturnRequest(ctx, st.StoreID, id, req.Msg.GetReason())
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.RejectReturnRequestResponse{AfterSale: out}), nil
+}
+
+func (h *App) RefundReturnWithoutShipping(ctx context.Context, req *connect.Request[pb.RefundReturnWithoutShippingRequest]) (*connect.Response[pb.RefundReturnWithoutShippingResponse], error) {
+	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, _ int64, id uuid.UUID) error {
+		return h.m.RefundReturnWithoutShipping(ctx, st.StoreID, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.RefundReturnWithoutShippingResponse{AfterSale: out}), nil
+}
+
+func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.ConfirmReturnReceiptRequest]) (*connect.Response[pb.ConfirmReturnReceiptResponse], error) {
+	msg := req.Msg
+	currency, amount, err := rpc.ParseMoney("refund_amount", msg.GetRefundAmount())
+	if err != nil {
+		return nil, err
+	}
+	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), confirmReturnPaths, func(st seller.Store, accountID int64, id uuid.UUID) error {
+		return h.m.ConfirmReturnReceipt(ctx, modordering.ConfirmReturnReceiptInput{
+			StoreID: st.StoreID, AccountID: accountID, ReturnID: id, Currency: currency, Amount: amount,
+			Reason: msg.GetShortRefundReason(), EvidenceTokens: msg.GetEvidenceStagedTokens(),
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.ConfirmReturnReceiptResponse{AfterSale: out}), nil
+}
+
+func (h *App) ExtendReturnConfirmation(ctx context.Context, req *connect.Request[pb.ExtendReturnConfirmationRequest]) (*connect.Response[pb.ExtendReturnConfirmationResponse], error) {
+	out, err := h.sellerAction(ctx, "return_request_id", req.Msg.GetReturnRequestId(), nil, func(st seller.Store, _ int64, id uuid.UUID) error {
+		return h.m.ExtendReturnConfirmation(ctx, st.StoreID, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.ExtendReturnConfirmationResponse{AfterSale: out}), nil
+}
+
+func (h *App) ApproveNotReceivedReport(ctx context.Context, req *connect.Request[pb.ApproveNotReceivedReportRequest]) (*connect.Response[pb.ApproveNotReceivedReportResponse], error) {
+	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), nil, func(st seller.Store, _ int64, id uuid.UUID) error {
+		return h.m.ApproveNotReceivedReport(ctx, st.StoreID, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.ApproveNotReceivedReportResponse{AfterSale: out}), nil
+}
+
+func (h *App) RejectNotReceivedReport(ctx context.Context, req *connect.Request[pb.RejectNotReceivedReportRequest]) (*connect.Response[pb.RejectNotReceivedReportResponse], error) {
+	out, err := h.sellerAction(ctx, "report_id", req.Msg.GetReportId(), rejectPaths, func(st seller.Store, _ int64, id uuid.UUID) error {
+		return h.m.RejectNotReceivedReport(ctx, st.StoreID, id, req.Msg.GetReason())
+	})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.RejectNotReceivedReportResponse{AfterSale: out}), nil
+}
+
+func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.RefundSellerOrderRequest]) (*connect.Response[pb.RefundSellerOrderResponse], error) {
+	msg := req.Msg
+	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	currency, amount, err := rpc.ParseMoney("amount", msg.GetAmount())
+	if err != nil {
+		return nil, err
+	}
+	requestID, err := httpdelegation.ParseRequestID(msg.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	st, _, err := h.sellerStore(ctx, seller.CapOrderContract)
+	if err != nil {
+		return nil, err
+	}
+	made, err := h.m.RefundSellerOrder(ctx, modordering.RefundSellerOrderInput{
+		StoreID: st.StoreID, OrderNo: orderNo, Currency: currency, Amount: amount, Reason: msg.GetReason(), RequestID: requestID,
+	})
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, sellerRefundPaths)
+	}
+	d, err := h.m.SellerOrderView(ctx, st.StoreID, orderNo)
+	if err != nil {
+		return nil, err
+	}
+	refunds, err := h.m.OrderRefunds(ctx, []modordering.Order{d.Order})
+	if err != nil {
+		return nil, err
+	}
+	out, err := toSellerRefund(d.Order, made, refunds)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.RefundSellerOrderResponse{SellerRefund: out}), nil
+}

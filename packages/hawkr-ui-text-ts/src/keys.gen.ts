@@ -18,7 +18,7 @@ import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/disc
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import type { Carrier, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
@@ -266,6 +266,8 @@ export type UiTextKey =
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_EMAIL"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_INBOX"
 	| "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH"
+	| "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED"
+	| "ordering.AfterSaleType.AFTER_SALE_TYPE_RETURN"
 	| "ordering.BuyerOrder.cancel_action"
 	| "ordering.BuyerOrder.cancel_after_shipment"
 	| "ordering.BuyerOrder.cancel_already_cancelled"
@@ -288,6 +290,10 @@ export type UiTextKey =
 	| "ordering.Carrier.CARRIER_OK_MART"
 	| "ordering.Carrier.CARRIER_OTHER"
 	| "ordering.Carrier.CARRIER_SEVEN_ELEVEN"
+	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED"
+	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED"
+	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED"
+	| "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN"
 	| "ordering.OrderCancellation.status_changed_notice"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_CHECKOUT_GROUP_CANCELLED"
@@ -310,6 +316,20 @@ export type UiTextKey =
 	| "ordering.OrderStatus.ORDER_STATUS_PAID"
 	| "ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT"
 	| "ordering.OrderStatus.ORDER_STATUS_SHIPPED"
+	| "ordering.ReturnReason.RETURN_REASON_CHANGE_OF_MIND"
+	| "ordering.ReturnReason.RETURN_REASON_DEFECTIVE"
+	| "ordering.ReturnReason.RETURN_REASON_NOT_AS_DESCRIBED"
+	| "ordering.ReturnReason.RETURN_REASON_OTHER"
+	| "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REJECTED"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK"
+	| "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN"
+	| "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER"
+	| "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER"
 	| "ordering.SellerOrder.cancel_action"
 	| "ordering.SellerOrder.cancel_refund_note"
 	| "ordering.SellerOrder.carrier_name_label"
@@ -1272,6 +1292,17 @@ export function notificationNotificationChannel(v: NotificationChannel): UiMessa
 	return { key };
 }
 
+const ORDERING_AFTER_SALE_TYPE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.AfterSaleType.AFTER_SALE_TYPE_RETURN",
+	2: "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED",
+};
+
+export function orderingAfterSaleType(v: AfterSaleType): UiMessage | undefined {
+	const key = ORDERING_AFTER_SALE_TYPE[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 export function orderingBuyerOrderCancelAction(): UiMessage {
 	return { key: "ordering.BuyerOrder.cancel_action" };
 }
@@ -1335,6 +1366,19 @@ const ORDERING_CARRIER: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function orderingCarrier(v: Carrier): UiMessage | undefined {
 	const key = ORDERING_CARRIER[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_NOT_RECEIVED_REPORT_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED",
+	2: "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED",
+	3: "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED",
+	4: "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN",
+};
+
+export function orderingNotReceivedReportStatus(v: NotReceivedReportStatus): UiMessage | undefined {
+	const key = ORDERING_NOT_RECEIVED_REPORT_STATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }
@@ -1411,6 +1455,47 @@ const ORDERING_ORDER_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
 
 export function orderingOrderStatus(v: OrderStatus): UiMessage | undefined {
 	const key = ORDERING_ORDER_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_RETURN_REASON: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.ReturnReason.RETURN_REASON_DEFECTIVE",
+	2: "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM",
+	3: "ordering.ReturnReason.RETURN_REASON_NOT_AS_DESCRIBED",
+	4: "ordering.ReturnReason.RETURN_REASON_CHANGE_OF_MIND",
+	5: "ordering.ReturnReason.RETURN_REASON_OTHER",
+};
+
+export function orderingReturnReason(v: ReturnReason): UiMessage | undefined {
+	const key = ORDERING_RETURN_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_RETURN_REQUEST_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED",
+	2: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED",
+	3: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK",
+	4: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED",
+	5: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REJECTED",
+	6: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN",
+	7: "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED",
+};
+
+export function orderingReturnRequestStatus(v: ReturnRequestStatus): UiMessage | undefined {
+	const key = ORDERING_RETURN_REQUEST_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const ORDERING_RETURN_SHIPPING_PAYER: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER",
+	2: "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER",
+};
+
+export function orderingReturnShippingPayer(v: ReturnShippingPayer): UiMessage | undefined {
+	const key = ORDERING_RETURN_SHIPPING_PAYER[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

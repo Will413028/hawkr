@@ -300,6 +300,12 @@ type fileRoute struct {
 
 func fileRoutes(deps Deps) []fileRoute {
 	routes := sellerFileRoutes(deps)
+	if deps.Ordering != nil && deps.Buyer != nil && deps.Seller != nil {
+		routes = append(routes, fileRoute{
+			pattern: httpordering.EvidenceRoute,
+			handler: httpordering.NewEvidenceFiles(deps.Ordering, deps.Buyer, deps.Seller, deps.Logger),
+		})
+	}
 	if deps.Media != nil {
 		secure := httpmedia.NewSecureUploads(deps.Media, deps.Logger)
 		routes = append(routes,

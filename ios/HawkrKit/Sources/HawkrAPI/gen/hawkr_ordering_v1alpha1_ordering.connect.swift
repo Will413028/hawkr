@@ -49,6 +49,54 @@ public protocol Hawkr_Ordering_V1alpha1_OrderingAppServiceClientInterface: Senda
 
     @available(iOS 13, *)
     func `revealRecipientContact`(request: Hawkr_Ordering_V1alpha1_RevealRecipientContactRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RevealRecipientContactResponse>
+
+    @available(iOS 13, *)
+    func `createReturnRequest`(request: Hawkr_Ordering_V1alpha1_CreateReturnRequestRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_CreateReturnRequestResponse>
+
+    @available(iOS 13, *)
+    func `reportNotReceived`(request: Hawkr_Ordering_V1alpha1_ReportNotReceivedRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ReportNotReceivedResponse>
+
+    @available(iOS 13, *)
+    func `withdrawAfterSale`(request: Hawkr_Ordering_V1alpha1_WithdrawAfterSaleRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_WithdrawAfterSaleResponse>
+
+    @available(iOS 13, *)
+    func `shipReturn`(request: Hawkr_Ordering_V1alpha1_ShipReturnRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ShipReturnResponse>
+
+    @available(iOS 13, *)
+    func `listAfterSales`(request: Hawkr_Ordering_V1alpha1_ListAfterSalesRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ListAfterSalesResponse>
+
+    @available(iOS 13, *)
+    func `getAfterSale`(request: Hawkr_Ordering_V1alpha1_GetAfterSaleRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_GetAfterSaleResponse>
+
+    @available(iOS 13, *)
+    func `listSellerAfterSales`(request: Hawkr_Ordering_V1alpha1_ListSellerAfterSalesRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ListSellerAfterSalesResponse>
+
+    @available(iOS 13, *)
+    func `getSellerAfterSale`(request: Hawkr_Ordering_V1alpha1_GetSellerAfterSaleRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_GetSellerAfterSaleResponse>
+
+    @available(iOS 13, *)
+    func `approveReturnRequest`(request: Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ApproveReturnRequestResponse>
+
+    @available(iOS 13, *)
+    func `rejectReturnRequest`(request: Hawkr_Ordering_V1alpha1_RejectReturnRequestRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RejectReturnRequestResponse>
+
+    @available(iOS 13, *)
+    func `refundReturnWithoutShipping`(request: Hawkr_Ordering_V1alpha1_RefundReturnWithoutShippingRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RefundReturnWithoutShippingResponse>
+
+    @available(iOS 13, *)
+    func `confirmReturnReceipt`(request: Hawkr_Ordering_V1alpha1_ConfirmReturnReceiptRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ConfirmReturnReceiptResponse>
+
+    @available(iOS 13, *)
+    func `extendReturnConfirmation`(request: Hawkr_Ordering_V1alpha1_ExtendReturnConfirmationRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ExtendReturnConfirmationResponse>
+
+    @available(iOS 13, *)
+    func `approveNotReceivedReport`(request: Hawkr_Ordering_V1alpha1_ApproveNotReceivedReportRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ApproveNotReceivedReportResponse>
+
+    @available(iOS 13, *)
+    func `rejectNotReceivedReport`(request: Hawkr_Ordering_V1alpha1_RejectNotReceivedReportRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RejectNotReceivedReportResponse>
+
+    @available(iOS 13, *)
+    func `refundSellerOrder`(request: Hawkr_Ordering_V1alpha1_RefundSellerOrderRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RefundSellerOrderResponse>
 }
 
 /// Concrete implementation of `Hawkr_Ordering_V1alpha1_OrderingAppServiceClientInterface`.
@@ -124,6 +172,86 @@ public final class Hawkr_Ordering_V1alpha1_OrderingAppServiceClient: Hawkr_Order
         return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `createReturnRequest`(request: Hawkr_Ordering_V1alpha1_CreateReturnRequestRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_CreateReturnRequestResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/CreateReturnRequest", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `reportNotReceived`(request: Hawkr_Ordering_V1alpha1_ReportNotReceivedRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ReportNotReceivedResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ReportNotReceived", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `withdrawAfterSale`(request: Hawkr_Ordering_V1alpha1_WithdrawAfterSaleRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_WithdrawAfterSaleResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/WithdrawAfterSale", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `shipReturn`(request: Hawkr_Ordering_V1alpha1_ShipReturnRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ShipReturnResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ShipReturn", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `listAfterSales`(request: Hawkr_Ordering_V1alpha1_ListAfterSalesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ListAfterSalesResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ListAfterSales", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getAfterSale`(request: Hawkr_Ordering_V1alpha1_GetAfterSaleRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_GetAfterSaleResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/GetAfterSale", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `listSellerAfterSales`(request: Hawkr_Ordering_V1alpha1_ListSellerAfterSalesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ListSellerAfterSalesResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ListSellerAfterSales", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getSellerAfterSale`(request: Hawkr_Ordering_V1alpha1_GetSellerAfterSaleRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_GetSellerAfterSaleResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerAfterSale", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `approveReturnRequest`(request: Hawkr_Ordering_V1alpha1_ApproveReturnRequestRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ApproveReturnRequestResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ApproveReturnRequest", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `rejectReturnRequest`(request: Hawkr_Ordering_V1alpha1_RejectReturnRequestRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RejectReturnRequestResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/RejectReturnRequest", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `refundReturnWithoutShipping`(request: Hawkr_Ordering_V1alpha1_RefundReturnWithoutShippingRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RefundReturnWithoutShippingResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/RefundReturnWithoutShipping", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `confirmReturnReceipt`(request: Hawkr_Ordering_V1alpha1_ConfirmReturnReceiptRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ConfirmReturnReceiptResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReturnReceipt", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `extendReturnConfirmation`(request: Hawkr_Ordering_V1alpha1_ExtendReturnConfirmationRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ExtendReturnConfirmationResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ExtendReturnConfirmation", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `approveNotReceivedReport`(request: Hawkr_Ordering_V1alpha1_ApproveNotReceivedReportRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_ApproveNotReceivedReportResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/ApproveNotReceivedReport", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `rejectNotReceivedReport`(request: Hawkr_Ordering_V1alpha1_RejectNotReceivedReportRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RejectNotReceivedReportResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/RejectNotReceivedReport", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `refundSellerOrder`(request: Hawkr_Ordering_V1alpha1_RefundSellerOrderRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Ordering_V1alpha1_RefundSellerOrderResponse> {
+        return await self.client.unary(path: "/hawkr.ordering.v1alpha1.OrderingAppService/RefundSellerOrder", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let previewCheckout = Connect.MethodSpec(name: "PreviewCheckout", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
@@ -139,6 +267,22 @@ public final class Hawkr_Ordering_V1alpha1_OrderingAppServiceClient: Hawkr_Order
             public static let getSellerOrder = Connect.MethodSpec(name: "GetSellerOrder", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let getSellerOrderStatusCounts = Connect.MethodSpec(name: "GetSellerOrderStatusCounts", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
             public static let revealRecipientContact = Connect.MethodSpec(name: "RevealRecipientContact", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let createReturnRequest = Connect.MethodSpec(name: "CreateReturnRequest", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let reportNotReceived = Connect.MethodSpec(name: "ReportNotReceived", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let withdrawAfterSale = Connect.MethodSpec(name: "WithdrawAfterSale", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let shipReturn = Connect.MethodSpec(name: "ShipReturn", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let listAfterSales = Connect.MethodSpec(name: "ListAfterSales", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let getAfterSale = Connect.MethodSpec(name: "GetAfterSale", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let listSellerAfterSales = Connect.MethodSpec(name: "ListSellerAfterSales", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let getSellerAfterSale = Connect.MethodSpec(name: "GetSellerAfterSale", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let approveReturnRequest = Connect.MethodSpec(name: "ApproveReturnRequest", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let rejectReturnRequest = Connect.MethodSpec(name: "RejectReturnRequest", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let refundReturnWithoutShipping = Connect.MethodSpec(name: "RefundReturnWithoutShipping", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let confirmReturnReceipt = Connect.MethodSpec(name: "ConfirmReturnReceipt", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let extendReturnConfirmation = Connect.MethodSpec(name: "ExtendReturnConfirmation", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let approveNotReceivedReport = Connect.MethodSpec(name: "ApproveNotReceivedReport", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let rejectNotReceivedReport = Connect.MethodSpec(name: "RejectNotReceivedReport", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
+            public static let refundSellerOrder = Connect.MethodSpec(name: "RefundSellerOrder", service: "hawkr.ordering.v1alpha1.OrderingAppService", type: .unary)
         }
     }
 }

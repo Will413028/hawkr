@@ -855,6 +855,23 @@ extension Hawkr_Notification_V1alpha1_NotificationChannel {
   }
 }
 
+extension Hawkr_Ordering_V1alpha1_AfterSaleType {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "退貨"
+    case (.en, 1):
+      return "Return"
+    case (.zhTw, 2):
+      return "未收到"
+    case (.en, 2):
+      return "Not received"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Ordering_V1alpha1_Carrier {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -898,6 +915,31 @@ extension Hawkr_Ordering_V1alpha1_Carrier {
       return "其他"
     case (.en, 10):
       return "Other"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Ordering_V1alpha1_NotReceivedReportStatus {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "等待賣家回覆"
+    case (.en, 1):
+      return "Waiting for the seller"
+    case (.zhTw, 2):
+      return "已退款"
+    case (.en, 2):
+      return "Refunded"
+    case (.zhTw, 3):
+      return "賣家已拒絕"
+    case (.en, 3):
+      return "Declined by the seller"
+    case (.zhTw, 4):
+      return "已撤回"
+    case (.en, 4):
+      return "Withdrawn"
     default:
       return nil
     }
@@ -1019,6 +1061,89 @@ extension Hawkr_Ordering_V1alpha1_OrderStatus {
       return "已取消"
     case (.en, 5):
       return "Cancelled"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Ordering_V1alpha1_ReturnReason {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "商品有瑕疵或損壞"
+    case (.en, 1):
+      return "Damaged or defective"
+    case (.zhTw, 2):
+      return "寄錯商品"
+    case (.en, 2):
+      return "Wrong item sent"
+    case (.zhTw, 3):
+      return "與描述不符"
+    case (.en, 3):
+      return "Not as described"
+    case (.zhTw, 4):
+      return "不想要了"
+    case (.en, 4):
+      return "Changed my mind"
+    case (.zhTw, 5):
+      return "其他"
+    case (.en, 5):
+      return "Other"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Ordering_V1alpha1_ReturnRequestStatus {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "等待賣家回覆"
+    case (.en, 1):
+      return "Waiting for the seller"
+    case (.zhTw, 2):
+      return "請寄回商品"
+    case (.en, 2):
+      return "Send the item back"
+    case (.zhTw, 3):
+      return "寄回中"
+    case (.en, 3):
+      return "Return in transit"
+    case (.zhTw, 4):
+      return "已退款"
+    case (.en, 4):
+      return "Refunded"
+    case (.zhTw, 5):
+      return "賣家已拒絕"
+    case (.en, 5):
+      return "Declined by the seller"
+    case (.zhTw, 6):
+      return "已撤回"
+    case (.en, 6):
+      return "Withdrawn"
+    case (.zhTw, 7):
+      return "逾期未寄回"
+    case (.en, 7):
+      return "Not returned in time"
+    default:
+      return nil
+    }
+  }
+}
+
+extension Hawkr_Ordering_V1alpha1_ReturnShippingPayer {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "買家負擔"
+    case (.en, 1):
+      return "Paid by the buyer"
+    case (.zhTw, 2):
+      return "賣家負擔"
+    case (.en, 2):
+      return "Paid by the seller"
     default:
       return nil
     }

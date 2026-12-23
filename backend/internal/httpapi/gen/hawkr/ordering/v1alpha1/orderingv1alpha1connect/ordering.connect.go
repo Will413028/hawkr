@@ -72,6 +72,54 @@ const (
 	// OrderingAppServiceRevealRecipientContactProcedure is the fully-qualified name of the
 	// OrderingAppService's RevealRecipientContact RPC.
 	OrderingAppServiceRevealRecipientContactProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact"
+	// OrderingAppServiceCreateReturnRequestProcedure is the fully-qualified name of the
+	// OrderingAppService's CreateReturnRequest RPC.
+	OrderingAppServiceCreateReturnRequestProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/CreateReturnRequest"
+	// OrderingAppServiceReportNotReceivedProcedure is the fully-qualified name of the
+	// OrderingAppService's ReportNotReceived RPC.
+	OrderingAppServiceReportNotReceivedProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ReportNotReceived"
+	// OrderingAppServiceWithdrawAfterSaleProcedure is the fully-qualified name of the
+	// OrderingAppService's WithdrawAfterSale RPC.
+	OrderingAppServiceWithdrawAfterSaleProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/WithdrawAfterSale"
+	// OrderingAppServiceShipReturnProcedure is the fully-qualified name of the OrderingAppService's
+	// ShipReturn RPC.
+	OrderingAppServiceShipReturnProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ShipReturn"
+	// OrderingAppServiceListAfterSalesProcedure is the fully-qualified name of the OrderingAppService's
+	// ListAfterSales RPC.
+	OrderingAppServiceListAfterSalesProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ListAfterSales"
+	// OrderingAppServiceGetAfterSaleProcedure is the fully-qualified name of the OrderingAppService's
+	// GetAfterSale RPC.
+	OrderingAppServiceGetAfterSaleProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/GetAfterSale"
+	// OrderingAppServiceListSellerAfterSalesProcedure is the fully-qualified name of the
+	// OrderingAppService's ListSellerAfterSales RPC.
+	OrderingAppServiceListSellerAfterSalesProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ListSellerAfterSales"
+	// OrderingAppServiceGetSellerAfterSaleProcedure is the fully-qualified name of the
+	// OrderingAppService's GetSellerAfterSale RPC.
+	OrderingAppServiceGetSellerAfterSaleProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerAfterSale"
+	// OrderingAppServiceApproveReturnRequestProcedure is the fully-qualified name of the
+	// OrderingAppService's ApproveReturnRequest RPC.
+	OrderingAppServiceApproveReturnRequestProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ApproveReturnRequest"
+	// OrderingAppServiceRejectReturnRequestProcedure is the fully-qualified name of the
+	// OrderingAppService's RejectReturnRequest RPC.
+	OrderingAppServiceRejectReturnRequestProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/RejectReturnRequest"
+	// OrderingAppServiceRefundReturnWithoutShippingProcedure is the fully-qualified name of the
+	// OrderingAppService's RefundReturnWithoutShipping RPC.
+	OrderingAppServiceRefundReturnWithoutShippingProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/RefundReturnWithoutShipping"
+	// OrderingAppServiceConfirmReturnReceiptProcedure is the fully-qualified name of the
+	// OrderingAppService's ConfirmReturnReceipt RPC.
+	OrderingAppServiceConfirmReturnReceiptProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmReturnReceipt"
+	// OrderingAppServiceExtendReturnConfirmationProcedure is the fully-qualified name of the
+	// OrderingAppService's ExtendReturnConfirmation RPC.
+	OrderingAppServiceExtendReturnConfirmationProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ExtendReturnConfirmation"
+	// OrderingAppServiceApproveNotReceivedReportProcedure is the fully-qualified name of the
+	// OrderingAppService's ApproveNotReceivedReport RPC.
+	OrderingAppServiceApproveNotReceivedReportProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/ApproveNotReceivedReport"
+	// OrderingAppServiceRejectNotReceivedReportProcedure is the fully-qualified name of the
+	// OrderingAppService's RejectNotReceivedReport RPC.
+	OrderingAppServiceRejectNotReceivedReportProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/RejectNotReceivedReport"
+	// OrderingAppServiceRefundSellerOrderProcedure is the fully-qualified name of the
+	// OrderingAppService's RefundSellerOrder RPC.
+	OrderingAppServiceRefundSellerOrderProcedure = "/hawkr.ordering.v1alpha1.OrderingAppService/RefundSellerOrder"
 )
 
 // OrderingAppServiceClient is a client for the hawkr.ordering.v1alpha1.OrderingAppService service.
@@ -89,6 +137,22 @@ type OrderingAppServiceClient interface {
 	GetSellerOrder(context.Context, *connect.Request[v1alpha1.GetSellerOrderRequest]) (*connect.Response[v1alpha1.GetSellerOrderResponse], error)
 	GetSellerOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetSellerOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetSellerOrderStatusCountsResponse], error)
 	RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error)
+	CreateReturnRequest(context.Context, *connect.Request[v1alpha1.CreateReturnRequestRequest]) (*connect.Response[v1alpha1.CreateReturnRequestResponse], error)
+	ReportNotReceived(context.Context, *connect.Request[v1alpha1.ReportNotReceivedRequest]) (*connect.Response[v1alpha1.ReportNotReceivedResponse], error)
+	WithdrawAfterSale(context.Context, *connect.Request[v1alpha1.WithdrawAfterSaleRequest]) (*connect.Response[v1alpha1.WithdrawAfterSaleResponse], error)
+	ShipReturn(context.Context, *connect.Request[v1alpha1.ShipReturnRequest]) (*connect.Response[v1alpha1.ShipReturnResponse], error)
+	ListAfterSales(context.Context, *connect.Request[v1alpha1.ListAfterSalesRequest]) (*connect.Response[v1alpha1.ListAfterSalesResponse], error)
+	GetAfterSale(context.Context, *connect.Request[v1alpha1.GetAfterSaleRequest]) (*connect.Response[v1alpha1.GetAfterSaleResponse], error)
+	ListSellerAfterSales(context.Context, *connect.Request[v1alpha1.ListSellerAfterSalesRequest]) (*connect.Response[v1alpha1.ListSellerAfterSalesResponse], error)
+	GetSellerAfterSale(context.Context, *connect.Request[v1alpha1.GetSellerAfterSaleRequest]) (*connect.Response[v1alpha1.GetSellerAfterSaleResponse], error)
+	ApproveReturnRequest(context.Context, *connect.Request[v1alpha1.ApproveReturnRequestRequest]) (*connect.Response[v1alpha1.ApproveReturnRequestResponse], error)
+	RejectReturnRequest(context.Context, *connect.Request[v1alpha1.RejectReturnRequestRequest]) (*connect.Response[v1alpha1.RejectReturnRequestResponse], error)
+	RefundReturnWithoutShipping(context.Context, *connect.Request[v1alpha1.RefundReturnWithoutShippingRequest]) (*connect.Response[v1alpha1.RefundReturnWithoutShippingResponse], error)
+	ConfirmReturnReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReturnReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReturnReceiptResponse], error)
+	ExtendReturnConfirmation(context.Context, *connect.Request[v1alpha1.ExtendReturnConfirmationRequest]) (*connect.Response[v1alpha1.ExtendReturnConfirmationResponse], error)
+	ApproveNotReceivedReport(context.Context, *connect.Request[v1alpha1.ApproveNotReceivedReportRequest]) (*connect.Response[v1alpha1.ApproveNotReceivedReportResponse], error)
+	RejectNotReceivedReport(context.Context, *connect.Request[v1alpha1.RejectNotReceivedReportRequest]) (*connect.Response[v1alpha1.RejectNotReceivedReportResponse], error)
+	RefundSellerOrder(context.Context, *connect.Request[v1alpha1.RefundSellerOrderRequest]) (*connect.Response[v1alpha1.RefundSellerOrderResponse], error)
 }
 
 // NewOrderingAppServiceClient constructs a client for the
@@ -187,24 +251,150 @@ func NewOrderingAppServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(orderingAppServiceMethods.ByName("RevealRecipientContact")),
 			connect.WithClientOptions(opts...),
 		),
+		createReturnRequest: connect.NewClient[v1alpha1.CreateReturnRequestRequest, v1alpha1.CreateReturnRequestResponse](
+			httpClient,
+			baseURL+OrderingAppServiceCreateReturnRequestProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("CreateReturnRequest")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		reportNotReceived: connect.NewClient[v1alpha1.ReportNotReceivedRequest, v1alpha1.ReportNotReceivedResponse](
+			httpClient,
+			baseURL+OrderingAppServiceReportNotReceivedProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ReportNotReceived")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		withdrawAfterSale: connect.NewClient[v1alpha1.WithdrawAfterSaleRequest, v1alpha1.WithdrawAfterSaleResponse](
+			httpClient,
+			baseURL+OrderingAppServiceWithdrawAfterSaleProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("WithdrawAfterSale")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		shipReturn: connect.NewClient[v1alpha1.ShipReturnRequest, v1alpha1.ShipReturnResponse](
+			httpClient,
+			baseURL+OrderingAppServiceShipReturnProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ShipReturn")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		listAfterSales: connect.NewClient[v1alpha1.ListAfterSalesRequest, v1alpha1.ListAfterSalesResponse](
+			httpClient,
+			baseURL+OrderingAppServiceListAfterSalesProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ListAfterSales")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getAfterSale: connect.NewClient[v1alpha1.GetAfterSaleRequest, v1alpha1.GetAfterSaleResponse](
+			httpClient,
+			baseURL+OrderingAppServiceGetAfterSaleProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("GetAfterSale")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listSellerAfterSales: connect.NewClient[v1alpha1.ListSellerAfterSalesRequest, v1alpha1.ListSellerAfterSalesResponse](
+			httpClient,
+			baseURL+OrderingAppServiceListSellerAfterSalesProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ListSellerAfterSales")),
+			connect.WithClientOptions(opts...),
+		),
+		getSellerAfterSale: connect.NewClient[v1alpha1.GetSellerAfterSaleRequest, v1alpha1.GetSellerAfterSaleResponse](
+			httpClient,
+			baseURL+OrderingAppServiceGetSellerAfterSaleProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("GetSellerAfterSale")),
+			connect.WithClientOptions(opts...),
+		),
+		approveReturnRequest: connect.NewClient[v1alpha1.ApproveReturnRequestRequest, v1alpha1.ApproveReturnRequestResponse](
+			httpClient,
+			baseURL+OrderingAppServiceApproveReturnRequestProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ApproveReturnRequest")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		rejectReturnRequest: connect.NewClient[v1alpha1.RejectReturnRequestRequest, v1alpha1.RejectReturnRequestResponse](
+			httpClient,
+			baseURL+OrderingAppServiceRejectReturnRequestProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("RejectReturnRequest")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		refundReturnWithoutShipping: connect.NewClient[v1alpha1.RefundReturnWithoutShippingRequest, v1alpha1.RefundReturnWithoutShippingResponse](
+			httpClient,
+			baseURL+OrderingAppServiceRefundReturnWithoutShippingProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("RefundReturnWithoutShipping")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		confirmReturnReceipt: connect.NewClient[v1alpha1.ConfirmReturnReceiptRequest, v1alpha1.ConfirmReturnReceiptResponse](
+			httpClient,
+			baseURL+OrderingAppServiceConfirmReturnReceiptProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ConfirmReturnReceipt")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		extendReturnConfirmation: connect.NewClient[v1alpha1.ExtendReturnConfirmationRequest, v1alpha1.ExtendReturnConfirmationResponse](
+			httpClient,
+			baseURL+OrderingAppServiceExtendReturnConfirmationProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ExtendReturnConfirmation")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		approveNotReceivedReport: connect.NewClient[v1alpha1.ApproveNotReceivedReportRequest, v1alpha1.ApproveNotReceivedReportResponse](
+			httpClient,
+			baseURL+OrderingAppServiceApproveNotReceivedReportProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("ApproveNotReceivedReport")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		rejectNotReceivedReport: connect.NewClient[v1alpha1.RejectNotReceivedReportRequest, v1alpha1.RejectNotReceivedReportResponse](
+			httpClient,
+			baseURL+OrderingAppServiceRejectNotReceivedReportProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("RejectNotReceivedReport")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		refundSellerOrder: connect.NewClient[v1alpha1.RefundSellerOrderRequest, v1alpha1.RefundSellerOrderResponse](
+			httpClient,
+			baseURL+OrderingAppServiceRefundSellerOrderProcedure,
+			connect.WithSchema(orderingAppServiceMethods.ByName("RefundSellerOrder")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // orderingAppServiceClient implements OrderingAppServiceClient.
 type orderingAppServiceClient struct {
-	previewCheckout            *connect.Client[v1alpha1.PreviewCheckoutRequest, v1alpha1.PreviewCheckoutResponse]
-	confirmCheckout            *connect.Client[v1alpha1.ConfirmCheckoutRequest, v1alpha1.ConfirmCheckoutResponse]
-	shipOrder                  *connect.Client[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse]
-	confirmReceipt             *connect.Client[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse]
-	cancelOrder                *connect.Client[v1alpha1.CancelOrderRequest, v1alpha1.CancelOrderResponse]
-	cancelSellerOrder          *connect.Client[v1alpha1.CancelSellerOrderRequest, v1alpha1.CancelSellerOrderResponse]
-	listOrders                 *connect.Client[v1alpha1.ListOrdersRequest, v1alpha1.ListOrdersResponse]
-	getOrder                   *connect.Client[v1alpha1.GetOrderRequest, v1alpha1.GetOrderResponse]
-	getOrderStatusCounts       *connect.Client[v1alpha1.GetOrderStatusCountsRequest, v1alpha1.GetOrderStatusCountsResponse]
-	listSellerOrders           *connect.Client[v1alpha1.ListSellerOrdersRequest, v1alpha1.ListSellerOrdersResponse]
-	getSellerOrder             *connect.Client[v1alpha1.GetSellerOrderRequest, v1alpha1.GetSellerOrderResponse]
-	getSellerOrderStatusCounts *connect.Client[v1alpha1.GetSellerOrderStatusCountsRequest, v1alpha1.GetSellerOrderStatusCountsResponse]
-	revealRecipientContact     *connect.Client[v1alpha1.RevealRecipientContactRequest, v1alpha1.RevealRecipientContactResponse]
+	previewCheckout             *connect.Client[v1alpha1.PreviewCheckoutRequest, v1alpha1.PreviewCheckoutResponse]
+	confirmCheckout             *connect.Client[v1alpha1.ConfirmCheckoutRequest, v1alpha1.ConfirmCheckoutResponse]
+	shipOrder                   *connect.Client[v1alpha1.ShipOrderRequest, v1alpha1.ShipOrderResponse]
+	confirmReceipt              *connect.Client[v1alpha1.ConfirmReceiptRequest, v1alpha1.ConfirmReceiptResponse]
+	cancelOrder                 *connect.Client[v1alpha1.CancelOrderRequest, v1alpha1.CancelOrderResponse]
+	cancelSellerOrder           *connect.Client[v1alpha1.CancelSellerOrderRequest, v1alpha1.CancelSellerOrderResponse]
+	listOrders                  *connect.Client[v1alpha1.ListOrdersRequest, v1alpha1.ListOrdersResponse]
+	getOrder                    *connect.Client[v1alpha1.GetOrderRequest, v1alpha1.GetOrderResponse]
+	getOrderStatusCounts        *connect.Client[v1alpha1.GetOrderStatusCountsRequest, v1alpha1.GetOrderStatusCountsResponse]
+	listSellerOrders            *connect.Client[v1alpha1.ListSellerOrdersRequest, v1alpha1.ListSellerOrdersResponse]
+	getSellerOrder              *connect.Client[v1alpha1.GetSellerOrderRequest, v1alpha1.GetSellerOrderResponse]
+	getSellerOrderStatusCounts  *connect.Client[v1alpha1.GetSellerOrderStatusCountsRequest, v1alpha1.GetSellerOrderStatusCountsResponse]
+	revealRecipientContact      *connect.Client[v1alpha1.RevealRecipientContactRequest, v1alpha1.RevealRecipientContactResponse]
+	createReturnRequest         *connect.Client[v1alpha1.CreateReturnRequestRequest, v1alpha1.CreateReturnRequestResponse]
+	reportNotReceived           *connect.Client[v1alpha1.ReportNotReceivedRequest, v1alpha1.ReportNotReceivedResponse]
+	withdrawAfterSale           *connect.Client[v1alpha1.WithdrawAfterSaleRequest, v1alpha1.WithdrawAfterSaleResponse]
+	shipReturn                  *connect.Client[v1alpha1.ShipReturnRequest, v1alpha1.ShipReturnResponse]
+	listAfterSales              *connect.Client[v1alpha1.ListAfterSalesRequest, v1alpha1.ListAfterSalesResponse]
+	getAfterSale                *connect.Client[v1alpha1.GetAfterSaleRequest, v1alpha1.GetAfterSaleResponse]
+	listSellerAfterSales        *connect.Client[v1alpha1.ListSellerAfterSalesRequest, v1alpha1.ListSellerAfterSalesResponse]
+	getSellerAfterSale          *connect.Client[v1alpha1.GetSellerAfterSaleRequest, v1alpha1.GetSellerAfterSaleResponse]
+	approveReturnRequest        *connect.Client[v1alpha1.ApproveReturnRequestRequest, v1alpha1.ApproveReturnRequestResponse]
+	rejectReturnRequest         *connect.Client[v1alpha1.RejectReturnRequestRequest, v1alpha1.RejectReturnRequestResponse]
+	refundReturnWithoutShipping *connect.Client[v1alpha1.RefundReturnWithoutShippingRequest, v1alpha1.RefundReturnWithoutShippingResponse]
+	confirmReturnReceipt        *connect.Client[v1alpha1.ConfirmReturnReceiptRequest, v1alpha1.ConfirmReturnReceiptResponse]
+	extendReturnConfirmation    *connect.Client[v1alpha1.ExtendReturnConfirmationRequest, v1alpha1.ExtendReturnConfirmationResponse]
+	approveNotReceivedReport    *connect.Client[v1alpha1.ApproveNotReceivedReportRequest, v1alpha1.ApproveNotReceivedReportResponse]
+	rejectNotReceivedReport     *connect.Client[v1alpha1.RejectNotReceivedReportRequest, v1alpha1.RejectNotReceivedReportResponse]
+	refundSellerOrder           *connect.Client[v1alpha1.RefundSellerOrderRequest, v1alpha1.RefundSellerOrderResponse]
 }
 
 // PreviewCheckout calls hawkr.ordering.v1alpha1.OrderingAppService.PreviewCheckout.
@@ -273,6 +463,89 @@ func (c *orderingAppServiceClient) RevealRecipientContact(ctx context.Context, r
 	return c.revealRecipientContact.CallUnary(ctx, req)
 }
 
+// CreateReturnRequest calls hawkr.ordering.v1alpha1.OrderingAppService.CreateReturnRequest.
+func (c *orderingAppServiceClient) CreateReturnRequest(ctx context.Context, req *connect.Request[v1alpha1.CreateReturnRequestRequest]) (*connect.Response[v1alpha1.CreateReturnRequestResponse], error) {
+	return c.createReturnRequest.CallUnary(ctx, req)
+}
+
+// ReportNotReceived calls hawkr.ordering.v1alpha1.OrderingAppService.ReportNotReceived.
+func (c *orderingAppServiceClient) ReportNotReceived(ctx context.Context, req *connect.Request[v1alpha1.ReportNotReceivedRequest]) (*connect.Response[v1alpha1.ReportNotReceivedResponse], error) {
+	return c.reportNotReceived.CallUnary(ctx, req)
+}
+
+// WithdrawAfterSale calls hawkr.ordering.v1alpha1.OrderingAppService.WithdrawAfterSale.
+func (c *orderingAppServiceClient) WithdrawAfterSale(ctx context.Context, req *connect.Request[v1alpha1.WithdrawAfterSaleRequest]) (*connect.Response[v1alpha1.WithdrawAfterSaleResponse], error) {
+	return c.withdrawAfterSale.CallUnary(ctx, req)
+}
+
+// ShipReturn calls hawkr.ordering.v1alpha1.OrderingAppService.ShipReturn.
+func (c *orderingAppServiceClient) ShipReturn(ctx context.Context, req *connect.Request[v1alpha1.ShipReturnRequest]) (*connect.Response[v1alpha1.ShipReturnResponse], error) {
+	return c.shipReturn.CallUnary(ctx, req)
+}
+
+// ListAfterSales calls hawkr.ordering.v1alpha1.OrderingAppService.ListAfterSales.
+func (c *orderingAppServiceClient) ListAfterSales(ctx context.Context, req *connect.Request[v1alpha1.ListAfterSalesRequest]) (*connect.Response[v1alpha1.ListAfterSalesResponse], error) {
+	return c.listAfterSales.CallUnary(ctx, req)
+}
+
+// GetAfterSale calls hawkr.ordering.v1alpha1.OrderingAppService.GetAfterSale.
+func (c *orderingAppServiceClient) GetAfterSale(ctx context.Context, req *connect.Request[v1alpha1.GetAfterSaleRequest]) (*connect.Response[v1alpha1.GetAfterSaleResponse], error) {
+	return c.getAfterSale.CallUnary(ctx, req)
+}
+
+// ListSellerAfterSales calls hawkr.ordering.v1alpha1.OrderingAppService.ListSellerAfterSales.
+func (c *orderingAppServiceClient) ListSellerAfterSales(ctx context.Context, req *connect.Request[v1alpha1.ListSellerAfterSalesRequest]) (*connect.Response[v1alpha1.ListSellerAfterSalesResponse], error) {
+	return c.listSellerAfterSales.CallUnary(ctx, req)
+}
+
+// GetSellerAfterSale calls hawkr.ordering.v1alpha1.OrderingAppService.GetSellerAfterSale.
+func (c *orderingAppServiceClient) GetSellerAfterSale(ctx context.Context, req *connect.Request[v1alpha1.GetSellerAfterSaleRequest]) (*connect.Response[v1alpha1.GetSellerAfterSaleResponse], error) {
+	return c.getSellerAfterSale.CallUnary(ctx, req)
+}
+
+// ApproveReturnRequest calls hawkr.ordering.v1alpha1.OrderingAppService.ApproveReturnRequest.
+func (c *orderingAppServiceClient) ApproveReturnRequest(ctx context.Context, req *connect.Request[v1alpha1.ApproveReturnRequestRequest]) (*connect.Response[v1alpha1.ApproveReturnRequestResponse], error) {
+	return c.approveReturnRequest.CallUnary(ctx, req)
+}
+
+// RejectReturnRequest calls hawkr.ordering.v1alpha1.OrderingAppService.RejectReturnRequest.
+func (c *orderingAppServiceClient) RejectReturnRequest(ctx context.Context, req *connect.Request[v1alpha1.RejectReturnRequestRequest]) (*connect.Response[v1alpha1.RejectReturnRequestResponse], error) {
+	return c.rejectReturnRequest.CallUnary(ctx, req)
+}
+
+// RefundReturnWithoutShipping calls
+// hawkr.ordering.v1alpha1.OrderingAppService.RefundReturnWithoutShipping.
+func (c *orderingAppServiceClient) RefundReturnWithoutShipping(ctx context.Context, req *connect.Request[v1alpha1.RefundReturnWithoutShippingRequest]) (*connect.Response[v1alpha1.RefundReturnWithoutShippingResponse], error) {
+	return c.refundReturnWithoutShipping.CallUnary(ctx, req)
+}
+
+// ConfirmReturnReceipt calls hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReturnReceipt.
+func (c *orderingAppServiceClient) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[v1alpha1.ConfirmReturnReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReturnReceiptResponse], error) {
+	return c.confirmReturnReceipt.CallUnary(ctx, req)
+}
+
+// ExtendReturnConfirmation calls
+// hawkr.ordering.v1alpha1.OrderingAppService.ExtendReturnConfirmation.
+func (c *orderingAppServiceClient) ExtendReturnConfirmation(ctx context.Context, req *connect.Request[v1alpha1.ExtendReturnConfirmationRequest]) (*connect.Response[v1alpha1.ExtendReturnConfirmationResponse], error) {
+	return c.extendReturnConfirmation.CallUnary(ctx, req)
+}
+
+// ApproveNotReceivedReport calls
+// hawkr.ordering.v1alpha1.OrderingAppService.ApproveNotReceivedReport.
+func (c *orderingAppServiceClient) ApproveNotReceivedReport(ctx context.Context, req *connect.Request[v1alpha1.ApproveNotReceivedReportRequest]) (*connect.Response[v1alpha1.ApproveNotReceivedReportResponse], error) {
+	return c.approveNotReceivedReport.CallUnary(ctx, req)
+}
+
+// RejectNotReceivedReport calls hawkr.ordering.v1alpha1.OrderingAppService.RejectNotReceivedReport.
+func (c *orderingAppServiceClient) RejectNotReceivedReport(ctx context.Context, req *connect.Request[v1alpha1.RejectNotReceivedReportRequest]) (*connect.Response[v1alpha1.RejectNotReceivedReportResponse], error) {
+	return c.rejectNotReceivedReport.CallUnary(ctx, req)
+}
+
+// RefundSellerOrder calls hawkr.ordering.v1alpha1.OrderingAppService.RefundSellerOrder.
+func (c *orderingAppServiceClient) RefundSellerOrder(ctx context.Context, req *connect.Request[v1alpha1.RefundSellerOrderRequest]) (*connect.Response[v1alpha1.RefundSellerOrderResponse], error) {
+	return c.refundSellerOrder.CallUnary(ctx, req)
+}
+
 // OrderingAppServiceHandler is an implementation of the hawkr.ordering.v1alpha1.OrderingAppService
 // service.
 type OrderingAppServiceHandler interface {
@@ -289,6 +562,22 @@ type OrderingAppServiceHandler interface {
 	GetSellerOrder(context.Context, *connect.Request[v1alpha1.GetSellerOrderRequest]) (*connect.Response[v1alpha1.GetSellerOrderResponse], error)
 	GetSellerOrderStatusCounts(context.Context, *connect.Request[v1alpha1.GetSellerOrderStatusCountsRequest]) (*connect.Response[v1alpha1.GetSellerOrderStatusCountsResponse], error)
 	RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error)
+	CreateReturnRequest(context.Context, *connect.Request[v1alpha1.CreateReturnRequestRequest]) (*connect.Response[v1alpha1.CreateReturnRequestResponse], error)
+	ReportNotReceived(context.Context, *connect.Request[v1alpha1.ReportNotReceivedRequest]) (*connect.Response[v1alpha1.ReportNotReceivedResponse], error)
+	WithdrawAfterSale(context.Context, *connect.Request[v1alpha1.WithdrawAfterSaleRequest]) (*connect.Response[v1alpha1.WithdrawAfterSaleResponse], error)
+	ShipReturn(context.Context, *connect.Request[v1alpha1.ShipReturnRequest]) (*connect.Response[v1alpha1.ShipReturnResponse], error)
+	ListAfterSales(context.Context, *connect.Request[v1alpha1.ListAfterSalesRequest]) (*connect.Response[v1alpha1.ListAfterSalesResponse], error)
+	GetAfterSale(context.Context, *connect.Request[v1alpha1.GetAfterSaleRequest]) (*connect.Response[v1alpha1.GetAfterSaleResponse], error)
+	ListSellerAfterSales(context.Context, *connect.Request[v1alpha1.ListSellerAfterSalesRequest]) (*connect.Response[v1alpha1.ListSellerAfterSalesResponse], error)
+	GetSellerAfterSale(context.Context, *connect.Request[v1alpha1.GetSellerAfterSaleRequest]) (*connect.Response[v1alpha1.GetSellerAfterSaleResponse], error)
+	ApproveReturnRequest(context.Context, *connect.Request[v1alpha1.ApproveReturnRequestRequest]) (*connect.Response[v1alpha1.ApproveReturnRequestResponse], error)
+	RejectReturnRequest(context.Context, *connect.Request[v1alpha1.RejectReturnRequestRequest]) (*connect.Response[v1alpha1.RejectReturnRequestResponse], error)
+	RefundReturnWithoutShipping(context.Context, *connect.Request[v1alpha1.RefundReturnWithoutShippingRequest]) (*connect.Response[v1alpha1.RefundReturnWithoutShippingResponse], error)
+	ConfirmReturnReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReturnReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReturnReceiptResponse], error)
+	ExtendReturnConfirmation(context.Context, *connect.Request[v1alpha1.ExtendReturnConfirmationRequest]) (*connect.Response[v1alpha1.ExtendReturnConfirmationResponse], error)
+	ApproveNotReceivedReport(context.Context, *connect.Request[v1alpha1.ApproveNotReceivedReportRequest]) (*connect.Response[v1alpha1.ApproveNotReceivedReportResponse], error)
+	RejectNotReceivedReport(context.Context, *connect.Request[v1alpha1.RejectNotReceivedReportRequest]) (*connect.Response[v1alpha1.RejectNotReceivedReportResponse], error)
+	RefundSellerOrder(context.Context, *connect.Request[v1alpha1.RefundSellerOrderRequest]) (*connect.Response[v1alpha1.RefundSellerOrderResponse], error)
 }
 
 // NewOrderingAppServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -383,6 +672,116 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 		connect.WithSchema(orderingAppServiceMethods.ByName("RevealRecipientContact")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orderingAppServiceCreateReturnRequestHandler := connect.NewUnaryHandler(
+		OrderingAppServiceCreateReturnRequestProcedure,
+		svc.CreateReturnRequest,
+		connect.WithSchema(orderingAppServiceMethods.ByName("CreateReturnRequest")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceReportNotReceivedHandler := connect.NewUnaryHandler(
+		OrderingAppServiceReportNotReceivedProcedure,
+		svc.ReportNotReceived,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ReportNotReceived")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceWithdrawAfterSaleHandler := connect.NewUnaryHandler(
+		OrderingAppServiceWithdrawAfterSaleProcedure,
+		svc.WithdrawAfterSale,
+		connect.WithSchema(orderingAppServiceMethods.ByName("WithdrawAfterSale")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceShipReturnHandler := connect.NewUnaryHandler(
+		OrderingAppServiceShipReturnProcedure,
+		svc.ShipReturn,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ShipReturn")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceListAfterSalesHandler := connect.NewUnaryHandler(
+		OrderingAppServiceListAfterSalesProcedure,
+		svc.ListAfterSales,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ListAfterSales")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceGetAfterSaleHandler := connect.NewUnaryHandler(
+		OrderingAppServiceGetAfterSaleProcedure,
+		svc.GetAfterSale,
+		connect.WithSchema(orderingAppServiceMethods.ByName("GetAfterSale")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceListSellerAfterSalesHandler := connect.NewUnaryHandler(
+		OrderingAppServiceListSellerAfterSalesProcedure,
+		svc.ListSellerAfterSales,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ListSellerAfterSales")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceGetSellerAfterSaleHandler := connect.NewUnaryHandler(
+		OrderingAppServiceGetSellerAfterSaleProcedure,
+		svc.GetSellerAfterSale,
+		connect.WithSchema(orderingAppServiceMethods.ByName("GetSellerAfterSale")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceApproveReturnRequestHandler := connect.NewUnaryHandler(
+		OrderingAppServiceApproveReturnRequestProcedure,
+		svc.ApproveReturnRequest,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ApproveReturnRequest")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceRejectReturnRequestHandler := connect.NewUnaryHandler(
+		OrderingAppServiceRejectReturnRequestProcedure,
+		svc.RejectReturnRequest,
+		connect.WithSchema(orderingAppServiceMethods.ByName("RejectReturnRequest")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceRefundReturnWithoutShippingHandler := connect.NewUnaryHandler(
+		OrderingAppServiceRefundReturnWithoutShippingProcedure,
+		svc.RefundReturnWithoutShipping,
+		connect.WithSchema(orderingAppServiceMethods.ByName("RefundReturnWithoutShipping")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceConfirmReturnReceiptHandler := connect.NewUnaryHandler(
+		OrderingAppServiceConfirmReturnReceiptProcedure,
+		svc.ConfirmReturnReceipt,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ConfirmReturnReceipt")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceExtendReturnConfirmationHandler := connect.NewUnaryHandler(
+		OrderingAppServiceExtendReturnConfirmationProcedure,
+		svc.ExtendReturnConfirmation,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ExtendReturnConfirmation")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceApproveNotReceivedReportHandler := connect.NewUnaryHandler(
+		OrderingAppServiceApproveNotReceivedReportProcedure,
+		svc.ApproveNotReceivedReport,
+		connect.WithSchema(orderingAppServiceMethods.ByName("ApproveNotReceivedReport")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceRejectNotReceivedReportHandler := connect.NewUnaryHandler(
+		OrderingAppServiceRejectNotReceivedReportProcedure,
+		svc.RejectNotReceivedReport,
+		connect.WithSchema(orderingAppServiceMethods.ByName("RejectNotReceivedReport")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	orderingAppServiceRefundSellerOrderHandler := connect.NewUnaryHandler(
+		OrderingAppServiceRefundSellerOrderProcedure,
+		svc.RefundSellerOrder,
+		connect.WithSchema(orderingAppServiceMethods.ByName("RefundSellerOrder")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.ordering.v1alpha1.OrderingAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrderingAppServicePreviewCheckoutProcedure:
@@ -411,6 +810,38 @@ func NewOrderingAppServiceHandler(svc OrderingAppServiceHandler, opts ...connect
 			orderingAppServiceGetSellerOrderStatusCountsHandler.ServeHTTP(w, r)
 		case OrderingAppServiceRevealRecipientContactProcedure:
 			orderingAppServiceRevealRecipientContactHandler.ServeHTTP(w, r)
+		case OrderingAppServiceCreateReturnRequestProcedure:
+			orderingAppServiceCreateReturnRequestHandler.ServeHTTP(w, r)
+		case OrderingAppServiceReportNotReceivedProcedure:
+			orderingAppServiceReportNotReceivedHandler.ServeHTTP(w, r)
+		case OrderingAppServiceWithdrawAfterSaleProcedure:
+			orderingAppServiceWithdrawAfterSaleHandler.ServeHTTP(w, r)
+		case OrderingAppServiceShipReturnProcedure:
+			orderingAppServiceShipReturnHandler.ServeHTTP(w, r)
+		case OrderingAppServiceListAfterSalesProcedure:
+			orderingAppServiceListAfterSalesHandler.ServeHTTP(w, r)
+		case OrderingAppServiceGetAfterSaleProcedure:
+			orderingAppServiceGetAfterSaleHandler.ServeHTTP(w, r)
+		case OrderingAppServiceListSellerAfterSalesProcedure:
+			orderingAppServiceListSellerAfterSalesHandler.ServeHTTP(w, r)
+		case OrderingAppServiceGetSellerAfterSaleProcedure:
+			orderingAppServiceGetSellerAfterSaleHandler.ServeHTTP(w, r)
+		case OrderingAppServiceApproveReturnRequestProcedure:
+			orderingAppServiceApproveReturnRequestHandler.ServeHTTP(w, r)
+		case OrderingAppServiceRejectReturnRequestProcedure:
+			orderingAppServiceRejectReturnRequestHandler.ServeHTTP(w, r)
+		case OrderingAppServiceRefundReturnWithoutShippingProcedure:
+			orderingAppServiceRefundReturnWithoutShippingHandler.ServeHTTP(w, r)
+		case OrderingAppServiceConfirmReturnReceiptProcedure:
+			orderingAppServiceConfirmReturnReceiptHandler.ServeHTTP(w, r)
+		case OrderingAppServiceExtendReturnConfirmationProcedure:
+			orderingAppServiceExtendReturnConfirmationHandler.ServeHTTP(w, r)
+		case OrderingAppServiceApproveNotReceivedReportProcedure:
+			orderingAppServiceApproveNotReceivedReportHandler.ServeHTTP(w, r)
+		case OrderingAppServiceRejectNotReceivedReportProcedure:
+			orderingAppServiceRejectNotReceivedReportHandler.ServeHTTP(w, r)
+		case OrderingAppServiceRefundSellerOrderProcedure:
+			orderingAppServiceRefundSellerOrderHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -470,4 +901,68 @@ func (UnimplementedOrderingAppServiceHandler) GetSellerOrderStatusCounts(context
 
 func (UnimplementedOrderingAppServiceHandler) RevealRecipientContact(context.Context, *connect.Request[v1alpha1.RevealRecipientContactRequest]) (*connect.Response[v1alpha1.RevealRecipientContactResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.RevealRecipientContact is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) CreateReturnRequest(context.Context, *connect.Request[v1alpha1.CreateReturnRequestRequest]) (*connect.Response[v1alpha1.CreateReturnRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.CreateReturnRequest is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ReportNotReceived(context.Context, *connect.Request[v1alpha1.ReportNotReceivedRequest]) (*connect.Response[v1alpha1.ReportNotReceivedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ReportNotReceived is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) WithdrawAfterSale(context.Context, *connect.Request[v1alpha1.WithdrawAfterSaleRequest]) (*connect.Response[v1alpha1.WithdrawAfterSaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.WithdrawAfterSale is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ShipReturn(context.Context, *connect.Request[v1alpha1.ShipReturnRequest]) (*connect.Response[v1alpha1.ShipReturnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ShipReturn is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ListAfterSales(context.Context, *connect.Request[v1alpha1.ListAfterSalesRequest]) (*connect.Response[v1alpha1.ListAfterSalesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ListAfterSales is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) GetAfterSale(context.Context, *connect.Request[v1alpha1.GetAfterSaleRequest]) (*connect.Response[v1alpha1.GetAfterSaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.GetAfterSale is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ListSellerAfterSales(context.Context, *connect.Request[v1alpha1.ListSellerAfterSalesRequest]) (*connect.Response[v1alpha1.ListSellerAfterSalesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ListSellerAfterSales is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) GetSellerAfterSale(context.Context, *connect.Request[v1alpha1.GetSellerAfterSaleRequest]) (*connect.Response[v1alpha1.GetSellerAfterSaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.GetSellerAfterSale is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ApproveReturnRequest(context.Context, *connect.Request[v1alpha1.ApproveReturnRequestRequest]) (*connect.Response[v1alpha1.ApproveReturnRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ApproveReturnRequest is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) RejectReturnRequest(context.Context, *connect.Request[v1alpha1.RejectReturnRequestRequest]) (*connect.Response[v1alpha1.RejectReturnRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.RejectReturnRequest is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) RefundReturnWithoutShipping(context.Context, *connect.Request[v1alpha1.RefundReturnWithoutShippingRequest]) (*connect.Response[v1alpha1.RefundReturnWithoutShippingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.RefundReturnWithoutShipping is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ConfirmReturnReceipt(context.Context, *connect.Request[v1alpha1.ConfirmReturnReceiptRequest]) (*connect.Response[v1alpha1.ConfirmReturnReceiptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ConfirmReturnReceipt is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ExtendReturnConfirmation(context.Context, *connect.Request[v1alpha1.ExtendReturnConfirmationRequest]) (*connect.Response[v1alpha1.ExtendReturnConfirmationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ExtendReturnConfirmation is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) ApproveNotReceivedReport(context.Context, *connect.Request[v1alpha1.ApproveNotReceivedReportRequest]) (*connect.Response[v1alpha1.ApproveNotReceivedReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.ApproveNotReceivedReport is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) RejectNotReceivedReport(context.Context, *connect.Request[v1alpha1.RejectNotReceivedReportRequest]) (*connect.Response[v1alpha1.RejectNotReceivedReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.RejectNotReceivedReport is not implemented"))
+}
+
+func (UnimplementedOrderingAppServiceHandler) RefundSellerOrder(context.Context, *connect.Request[v1alpha1.RefundSellerOrderRequest]) (*connect.Response[v1alpha1.RefundSellerOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.ordering.v1alpha1.OrderingAppService.RefundSellerOrder is not implemented"))
 }

@@ -101,6 +101,54 @@ func (q *Queries) CountSellerOrderStatuses(ctx context.Context, storeID int64) (
 	return i, err
 }
 
+const getAfterSaleEvidenceOwner = `-- name: GetAfterSaleEvidenceOwner :one
+SELECT e.asset_id, o.buyer_id, o.store_id
+FROM ordering.after_sale_evidence e
+LEFT JOIN ordering.return_requests r ON r.id = e.return_request_id
+LEFT JOIN ordering.not_received_reports n ON n.id = e.not_received_report_id
+JOIN ordering.orders o ON o.id = COALESCE(r.order_id, n.order_id)
+WHERE e.id = $1
+`
+
+type GetAfterSaleEvidenceOwnerRow struct {
+	AssetID uuid.UUID
+	BuyerID int64
+	StoreID int64
+}
+
+func (q *Queries) GetAfterSaleEvidenceOwner(ctx context.Context, id uuid.UUID) (GetAfterSaleEvidenceOwnerRow, error) {
+	row := q.db.QueryRow(ctx, getAfterSaleEvidenceOwner, id)
+	var i GetAfterSaleEvidenceOwnerRow
+	err := row.Scan(&i.AssetID, &i.BuyerID, &i.StoreID)
+	return i, err
+}
+
+const getAfterSaleOrder = `-- name: GetAfterSaleOrder :one
+SELECT o.order_no, o.id AS order_id, o.buyer_id, o.store_id
+FROM ordering.orders o
+WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = $1
+    UNION ALL SELECT n.order_id FROM ordering.not_received_reports n WHERE n.id = $1)
+`
+
+type GetAfterSaleOrderRow struct {
+	OrderNo string
+	OrderID uuid.UUID
+	BuyerID int64
+	StoreID int64
+}
+
+func (q *Queries) GetAfterSaleOrder(ctx context.Context, id uuid.UUID) (GetAfterSaleOrderRow, error) {
+	row := q.db.QueryRow(ctx, getAfterSaleOrder, id)
+	var i GetAfterSaleOrderRow
+	err := row.Scan(
+		&i.OrderNo,
+		&i.OrderID,
+		&i.BuyerID,
+		&i.StoreID,
+	)
+	return i, err
+}
+
 const getAnyOrder = `-- name: GetAnyOrder :one
 SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
 FROM ordering.orders o
@@ -442,6 +490,60 @@ func (q *Queries) HasOrderInProgressBetween(ctx context.Context, arg HasOrderInP
 	return exists, err
 }
 
+const listBuyerAfterSalePage = `-- name: ListBuyerAfterSalePage :many
+SELECT a.id, a.order_id, a.created_at
+FROM (
+    SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
+    UNION ALL
+    SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n
+) a
+JOIN ordering.orders o ON o.id = a.order_id
+WHERE o.buyer_id = $1 AND (NOT $2::boolean OR a.is_open)
+  AND (a.created_at, a.id) < ($3::timestamptz, $4::uuid)
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $5::int
+`
+
+type ListBuyerAfterSalePageParams struct {
+	BuyerID        int64
+	OpenOnly       bool
+	AfterCreatedAt time.Time
+	AfterID        uuid.UUID
+	PageLimit      int32
+}
+
+type ListBuyerAfterSalePageRow struct {
+	ID        uuid.UUID
+	OrderID   uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) ListBuyerAfterSalePage(ctx context.Context, arg ListBuyerAfterSalePageParams) ([]ListBuyerAfterSalePageRow, error) {
+	rows, err := q.db.Query(ctx, listBuyerAfterSalePage,
+		arg.BuyerID,
+		arg.OpenOnly,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBuyerAfterSalePageRow{}
+	for rows.Next() {
+		var i ListBuyerAfterSalePageRow
+		if err := rows.Scan(&i.ID, &i.OrderID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBuyerMerchantSummaries = `-- name: ListBuyerMerchantSummaries :many
 SELECT o.store_id,
     COALESCE(SUM(o.payable_amount), 0)::bigint AS spent,
@@ -629,6 +731,47 @@ func (q *Queries) ListBuyerStoreSpendingOrders(ctx context.Context, arg ListBuye
 	return items, nil
 }
 
+const listOrderAfterSaleEvidence = `-- name: ListOrderAfterSaleEvidence :many
+SELECT COALESCE(e.return_request_id, e.not_received_report_id)::uuid AS after_sale_id, e.id, e.asset_id, e.role
+FROM ordering.after_sale_evidence e
+LEFT JOIN ordering.return_requests r ON r.id = e.return_request_id
+LEFT JOIN ordering.not_received_reports n ON n.id = e.not_received_report_id
+WHERE COALESCE(r.order_id, n.order_id) = ANY ($1::uuid[])
+ORDER BY e.id ASC
+`
+
+type ListOrderAfterSaleEvidenceRow struct {
+	AfterSaleID uuid.UUID
+	ID          uuid.UUID
+	AssetID     uuid.UUID
+	Role        string
+}
+
+func (q *Queries) ListOrderAfterSaleEvidence(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderAfterSaleEvidenceRow, error) {
+	rows, err := q.db.Query(ctx, listOrderAfterSaleEvidence, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderAfterSaleEvidenceRow{}
+	for rows.Next() {
+		var i ListOrderAfterSaleEvidenceRow
+		if err := rows.Scan(
+			&i.AfterSaleID,
+			&i.ID,
+			&i.AssetID,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrderLines = `-- name: ListOrderLines :many
 SELECT id, order_id, sku_id, product_id, product_title, sku_name, unit_price, quantity, unit, line_total
 FROM ordering.order_items
@@ -668,7 +811,7 @@ func (q *Queries) ListOrderLines(ctx context.Context, orderIds []uuid.UUID) ([]O
 }
 
 const listOrderNotReceivedReports = `-- name: ListOrderNotReceivedReports :many
-SELECT order_id, id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at
+SELECT order_id, id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at, refund_amount
 FROM ordering.not_received_reports
 WHERE order_id = ANY ($1::uuid[])
 ORDER BY order_id ASC, reported_at ASC, id ASC
@@ -685,6 +828,7 @@ type ListOrderNotReceivedReportsRow struct {
 	RespondedAt  *time.Time
 	RejectReason *string
 	ClosedAt     *time.Time
+	RefundAmount *int64
 }
 
 func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderNotReceivedReportsRow, error) {
@@ -707,6 +851,7 @@ func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderIds []uu
 			&i.RespondedAt,
 			&i.RejectReason,
 			&i.ClosedAt,
+			&i.RefundAmount,
 		); err != nil {
 			return nil, err
 		}
@@ -720,31 +865,45 @@ func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderIds []uu
 
 const listOrderReturnRequests = `-- name: ListOrderReturnRequests :many
 SELECT order_id, id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
-    return_carrier_code, return_tracking_no, shipped_back_at, confirm_due_at, received_at, refund_amount, short_refund_reason, closed_at
+    return_carrier_code, return_tracking_no, shipped_back_at, confirm_due_at, received_at, refund_amount, short_refund_reason, closed_at,
+    return_receiver_name, return_receiver_phone, return_region_code, return_postal_code, return_administrative_area, return_locality,
+    return_address_line1, return_address_line2, return_shipping_payer, return_carrier_name, confirm_extended_at, received_by
 FROM ordering.return_requests
 WHERE order_id = ANY ($1::uuid[])
 ORDER BY order_id ASC, requested_at ASC, id ASC
 `
 
 type ListOrderReturnRequestsRow struct {
-	OrderID           uuid.UUID
-	ID                uuid.UUID
-	Status            string
-	ReasonCode        string
-	Description       *string
-	RequestedAt       time.Time
-	RespondDueAt      time.Time
-	RespondedAt       *time.Time
-	RejectReason      *string
-	ShipBackDueAt     *time.Time
-	ReturnCarrierCode *string
-	ReturnTrackingNo  *string
-	ShippedBackAt     *time.Time
-	ConfirmDueAt      *time.Time
-	ReceivedAt        *time.Time
-	RefundAmount      *int64
-	ShortRefundReason *string
-	ClosedAt          *time.Time
+	OrderID                  uuid.UUID
+	ID                       uuid.UUID
+	Status                   string
+	ReasonCode               string
+	Description              *string
+	RequestedAt              time.Time
+	RespondDueAt             time.Time
+	RespondedAt              *time.Time
+	RejectReason             *string
+	ShipBackDueAt            *time.Time
+	ReturnCarrierCode        *string
+	ReturnTrackingNo         *string
+	ShippedBackAt            *time.Time
+	ConfirmDueAt             *time.Time
+	ReceivedAt               *time.Time
+	RefundAmount             *int64
+	ShortRefundReason        *string
+	ClosedAt                 *time.Time
+	ReturnReceiverName       *string
+	ReturnReceiverPhone      *string
+	ReturnRegionCode         *string
+	ReturnPostalCode         *string
+	ReturnAdministrativeArea *string
+	ReturnLocality           *string
+	ReturnAddressLine1       *string
+	ReturnAddressLine2       *string
+	ReturnShippingPayer      *string
+	ReturnCarrierName        *string
+	ConfirmExtendedAt        *time.Time
+	ReceivedBy               *string
 }
 
 func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderReturnRequestsRow, error) {
@@ -775,6 +934,59 @@ func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderIds []uuid.U
 			&i.RefundAmount,
 			&i.ShortRefundReason,
 			&i.ClosedAt,
+			&i.ReturnReceiverName,
+			&i.ReturnReceiverPhone,
+			&i.ReturnRegionCode,
+			&i.ReturnPostalCode,
+			&i.ReturnAdministrativeArea,
+			&i.ReturnLocality,
+			&i.ReturnAddressLine1,
+			&i.ReturnAddressLine2,
+			&i.ReturnShippingPayer,
+			&i.ReturnCarrierName,
+			&i.ConfirmExtendedAt,
+			&i.ReceivedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderSellerRefunds = `-- name: ListOrderSellerRefunds :many
+SELECT order_id, id, amount, reason, created_at
+FROM ordering.seller_refunds
+WHERE order_id = ANY ($1::uuid[])
+ORDER BY order_id ASC, created_at ASC, id ASC
+`
+
+type ListOrderSellerRefundsRow struct {
+	OrderID   uuid.UUID
+	ID        uuid.UUID
+	Amount    int64
+	Reason    string
+	CreatedAt time.Time
+}
+
+func (q *Queries) ListOrderSellerRefunds(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderSellerRefundsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderSellerRefunds, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderSellerRefundsRow{}
+	for rows.Next() {
+		var i ListOrderSellerRefundsRow
+		if err := rows.Scan(
+			&i.OrderID,
+			&i.ID,
+			&i.Amount,
+			&i.Reason,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -827,6 +1039,74 @@ func (q *Queries) ListOrderShipments(ctx context.Context, orderIds []uuid.UUID) 
 	return items, nil
 }
 
+const listOrdersByIDs = `-- name: ListOrdersByIDs :many
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.id = ANY ($1::uuid[])
+`
+
+type ListOrdersByIDsRow struct {
+	OrderingOrder OrderingOrder
+}
+
+func (q *Queries) ListOrdersByIDs(ctx context.Context, orderIds []uuid.UUID) ([]ListOrdersByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listOrdersByIDs, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrdersByIDsRow{}
+	for rows.Next() {
+		var i ListOrdersByIDsRow
+		if err := rows.Scan(
+			&i.OrderingOrder.ID,
+			&i.OrderingOrder.SourceKind,
+			&i.OrderingOrder.CheckoutID,
+			&i.OrderingOrder.QuoteAcceptanceID,
+			&i.OrderingOrder.OrderNo,
+			&i.OrderingOrder.BuyerID,
+			&i.OrderingOrder.StoreID,
+			&i.OrderingOrder.Status,
+			&i.OrderingOrder.Currency,
+			&i.OrderingOrder.ItemsSubtotal,
+			&i.OrderingOrder.ShippingFee,
+			&i.OrderingOrder.DiscountAmount,
+			&i.OrderingOrder.PayableAmount,
+			&i.OrderingOrder.VoucherID,
+			&i.OrderingOrder.ReceiverName,
+			&i.OrderingOrder.ReceiverPhone,
+			&i.OrderingOrder.RegionCode,
+			&i.OrderingOrder.PostalCode,
+			&i.OrderingOrder.AdministrativeArea,
+			&i.OrderingOrder.Locality,
+			&i.OrderingOrder.AddressLine1,
+			&i.OrderingOrder.AddressLine2,
+			&i.OrderingOrder.BuyerNote,
+			&i.OrderingOrder.ShippingOptionHandle,
+			&i.OrderingOrder.ShippingOptionName,
+			&i.OrderingOrder.ShippingOptionCombined,
+			&i.OrderingOrder.HandlingDays,
+			&i.OrderingOrder.PlacedAt,
+			&i.OrderingOrder.PaymentDueAt,
+			&i.OrderingOrder.PaidAt,
+			&i.OrderingOrder.HandlingDueAt,
+			&i.OrderingOrder.HandlingWarnedAt,
+			&i.OrderingOrder.ShippedAt,
+			&i.OrderingOrder.ReceiptConfirmedAt,
+			&i.OrderingOrder.CompletionDueAt,
+			&i.OrderingOrder.CompletedAt,
+			&i.OrderingOrder.CancelledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewItems = `-- name: ListReviewItems :many
 SELECT id, product_id, sku_name, unit_price
 FROM ordering.order_items
@@ -856,6 +1136,60 @@ func (q *Queries) ListReviewItems(ctx context.Context, orderID uuid.UUID) ([]Lis
 			&i.SkuName,
 			&i.UnitPrice,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreAfterSalePage = `-- name: ListStoreAfterSalePage :many
+SELECT a.id, a.order_id, a.created_at
+FROM (
+    SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK') AS is_open FROM ordering.return_requests r
+    UNION ALL
+    SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n
+) a
+JOIN ordering.orders o ON o.id = a.order_id
+WHERE o.store_id = $1 AND (NOT $2::boolean OR a.is_open)
+  AND (a.created_at, a.id) < ($3::timestamptz, $4::uuid)
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $5::int
+`
+
+type ListStoreAfterSalePageParams struct {
+	StoreID        int64
+	OpenOnly       bool
+	AfterCreatedAt time.Time
+	AfterID        uuid.UUID
+	PageLimit      int32
+}
+
+type ListStoreAfterSalePageRow struct {
+	ID        uuid.UUID
+	OrderID   uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) ListStoreAfterSalePage(ctx context.Context, arg ListStoreAfterSalePageParams) ([]ListStoreAfterSalePageRow, error) {
+	rows, err := q.db.Query(ctx, listStoreAfterSalePage,
+		arg.StoreID,
+		arg.OpenOnly,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoreAfterSalePageRow{}
+	for rows.Next() {
+		var i ListStoreAfterSalePageRow
+		if err := rows.Scan(&i.ID, &i.OrderID, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

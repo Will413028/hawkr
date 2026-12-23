@@ -126,11 +126,11 @@ export default function OrderDetailClient({
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
-						{order.refund ? (
+						{order.refunds[0] ? (
 							<span
-								className={`seller-orders__status ${sellerOrderStatusClass(refundBadgeStatus(order.refund))}`}
+								className={`seller-orders__status ${sellerOrderStatusClass(refundBadgeStatus(order.refunds[0]))}`}
 							>
-								{refundStateText(ut, order.refund)}
+								{refundStateText(ut, order.refunds[0])}
 							</span>
 						) : null}
 						<CopyButton
@@ -150,7 +150,7 @@ export default function OrderDetailClient({
 					status={order.status}
 					timeline={order.timeline}
 					cancellation={order.cancellation}
-					refund={order.refund}
+					refund={order.refunds[0]}
 				/>
 
 				<div className="seller-order-detail__grid">

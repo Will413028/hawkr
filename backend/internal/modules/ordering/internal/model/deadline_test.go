@@ -29,7 +29,7 @@ func taipeiEnd(y int, m time.Month, d int) time.Time {
 	return time.Date(y, m, d+1, 0, 0, 0, 0, twtime.Taipei)
 }
 
-func TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalendarDays(t *testing.T) {
+func TestCompletionDueAfterShipmentTakesTransitPlusFourteenDaysWithAFloorOfTwentyOne(t *testing.T) {
 	t.Parallel()
 	cal := testCalendar(t, 2026)
 	shipped := time.Date(2026, 3, 2, 1, 0, 0, 0, time.UTC)
@@ -39,10 +39,10 @@ func TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalen
 		transit int
 		want    time.Time
 	}{
-		{"floor of 14 days when transit is short", 3, shipped.Add(14 * day)},
-		{"4 business days, 14-day floor", 4, shipped.Add(14 * day)},
-		{"10 business days ends 03-16, then end of that Taipei day plus 7 days", 10, taipeiEnd(2026, 3, 16).Add(7 * day)},
-		{"8 business days ends 03-12, then end of that Taipei day plus 7 days", 8, taipeiEnd(2026, 3, 12).Add(7 * day)},
+		{"floor of 21 days when transit is short", 3, shipped.Add(21 * day)},
+		{"4 business days, 21-day floor", 4, shipped.Add(21 * day)},
+		{"10 business days ends 03-16, then end of that Taipei day plus 14 days", 10, taipeiEnd(2026, 3, 16).Add(14 * day)},
+		{"8 business days ends 03-12, then end of that Taipei day plus 14 days", 8, taipeiEnd(2026, 3, 12).Add(14 * day)},
 	} {
 		got, ok := CompletionDueAfterShipment(cal, shipped, tc.transit)
 		if !ok || !got.Equal(tc.want) {
@@ -54,7 +54,51 @@ func TestCompletionDueAfterShipmentCountsTransitInBusinessDaysThenAddsSevenCalen
 	}
 }
 
-func TestCompletionDueKeepsFullSevenDaysAfterAnEveningDelivery(t *testing.T) {
+func TestCompletionDueForReceiptAndClosedAfterSales(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 3, 10, 1, 0, 0, 0, time.UTC)
+	day := 24 * time.Hour
+	for _, tc := range []struct {
+		name    string
+		trigger CompletionTrigger
+		current time.Time
+		want    time.Time
+	}{
+		{"receipt restarts seven days even when the old deadline is later", CompletionReceiptConfirmed, at.Add(30 * day), at.Add(7 * day)},
+		{"closing late in the window adds three days", CompletionAfterSaleClosed, at.Add(day), at.Add(3 * day)},
+		{"closing after the deadline passed does not complete at once", CompletionAfterSaleClosed, at.Add(-5 * day), at.Add(3 * day)},
+		{"closing never pulls the deadline earlier", CompletionAfterSaleClosed, at.Add(10 * day), at.Add(10 * day)},
+		{"rejecting a not-received report gives seven days", CompletionNotReceivedRejected, at.Add(day), at.Add(7 * day)},
+		{"rejecting never pulls the deadline earlier", CompletionNotReceivedRejected, at.Add(10 * day), at.Add(10 * day)},
+	} {
+		if got := CompletionDue(tc.trigger, CompletionFacts{At: at, Current: tc.current}); !got.Equal(tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestMinimumReturnRefundNeverDropsBelowHalf(t *testing.T) {
+	t.Parallel()
+	for refundable, want := range map[int64]int64{0: 0, 1: 1, 2: 1, 3: 2, 100: 50, 101: 51, 9223372036854775807: 4611686018427387904} {
+		if got := MinimumReturnRefund(refundable); got != want {
+			t.Errorf("MinimumReturnRefund(%d) = %d, want %d", refundable, got, want)
+		}
+	}
+}
+
+func TestOnlySellerFaultReasonsCannotBeRejected(t *testing.T) {
+	t.Parallel()
+	for reason, want := range map[ReturnReasonCode]bool{
+		ReturnReasonDefective: false, ReturnReasonWrongItem: false, ReturnReasonNotAsDescribed: false,
+		ReturnReasonChangeOfMind: true, ReturnReasonOther: true,
+	} {
+		if got := reason.Rejectable(); got != want {
+			t.Errorf("%s rejectable = %v, want %v", reason, got, want)
+		}
+	}
+}
+
+func TestCompletionDueKeepsFullFourteenDaysAfterAnEveningDelivery(t *testing.T) {
 	t.Parallel()
 	cal := testCalendar(t, 2026)
 	shipped := time.Date(2026, 3, 2, 1, 0, 0, 0, time.UTC)
@@ -63,8 +107,8 @@ func TestCompletionDueKeepsFullSevenDaysAfterAnEveningDelivery(t *testing.T) {
 		t.Fatal("covered")
 	}
 	evening := time.Date(2026, 3, 16, 20, 0, 0, 0, twtime.Taipei)
-	if due.Sub(evening) < 7*24*time.Hour {
-		t.Fatalf("receiving at 20:00 Taipei on the last transit day leaves %v, want at least 7x24h", due.Sub(evening))
+	if due.Sub(evening) < 14*24*time.Hour {
+		t.Fatalf("receiving at 20:00 Taipei on the last transit day leaves %v, want at least 14x24h", due.Sub(evening))
 	}
 }
 
@@ -90,7 +134,7 @@ func TestBusinessDayEndIsTheNextTaipeiMidnight(t *testing.T) {
 func TestCompletionCoveredRequiresCalendarThroughTheDeadline(t *testing.T) {
 	t.Parallel()
 	cal := testCalendar(t, 2026)
-	from := time.Date(2026, 12, 10, 0, 30, 0, 0, time.UTC)
+	from := time.Date(2026, 12, 1, 0, 30, 0, 0, time.UTC)
 	if !CompletionCovered(cal, from, 2, 3) {
 		t.Fatal("handling 2 + transit 3 ends well inside 2026")
 	}

@@ -85,31 +85,10 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.ordering.v1alpha1.NotReceivedReportStatus",
-      "tsName": "NotReceivedReportStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
       "name": "hawkr.admin.ordering.v1alpha1.RecipientRevealReason",
       "tsName": "RecipientRevealReason",
       "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
       "inCatalog": true,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.ordering.v1alpha1.ReturnReason",
-      "tsName": "ReturnReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
-      "inCatalog": false,
-      "serverOwned": false
-    },
-    {
-      "name": "hawkr.admin.ordering.v1alpha1.ReturnRequestStatus",
-      "tsName": "ReturnRequestStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
-      "inCatalog": false,
       "serverOwned": false
     },
     {
@@ -708,8 +687,29 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.ordering.v1alpha1.AfterSaleEvidenceRole",
+      "tsName": "AfterSaleEvidenceRole",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.AfterSaleType",
+      "tsName": "AfterSaleType",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.ordering.v1alpha1.Carrier",
       "tsName": "Carrier",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.NotReceivedReportStatus",
+      "tsName": "NotReceivedReportStatus",
       "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
@@ -752,6 +752,27 @@
     {
       "name": "hawkr.ordering.v1alpha1.OrderStatus",
       "tsName": "OrderStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.ReturnReason",
+      "tsName": "ReturnReason",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.ReturnRequestStatus",
+      "tsName": "ReturnRequestStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.ordering.v1alpha1.ReturnShippingPayer",
+      "tsName": "ReturnShippingPayer",
       "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false

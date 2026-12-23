@@ -3,6 +3,7 @@ package fulfillment
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"uuid"
 
@@ -33,7 +34,7 @@ func TestRefundStatesFollowThePaymentStatusAndStayInProgressWhenPaymentHasNoReco
 				refunds = append(refunds, payment.PaymentRefund{RequestKey: "cancel:a", Status: tc.status, Amount: 660})
 			}
 			got := refundStates([]refundSubject{{orderID: order, requestKey: "cancel:a", amount: 660}}, refunds)[order]
-			if got.State != tc.want || got.Amount != 660 {
+			if len(got) != 1 || got[0].State != tc.want || got[0].Amount != 660 {
 				t.Fatalf("refund = %+v, want %s 660", got, tc.want)
 			}
 		})
@@ -122,12 +123,33 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 				t.Fatal(err)
 			}
 			refund, ok := got[cancelled.ID]
-			if ok != (tc.want != nil) || tc.want != nil && refund != *tc.want {
+			if ok != (tc.want != nil) || tc.want != nil && (len(refund) != 1 || refund[0].State != tc.want.State || refund[0].Amount != tc.want.Amount) {
 				t.Fatalf("refund = %+v (present %v), want %+v", refund, ok, tc.want)
 			}
 			if fake.reads > 2 {
 				t.Fatalf("payment reads = %d, want one batch each", fake.reads)
 			}
 		})
+	}
+}
+
+func TestRefundStatesKeepEveryRefundOfAnOrderWithItsSource(t *testing.T) {
+	t.Parallel()
+	order, returned, lost, given := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	got := refundStates([]refundSubject{
+		{orderID: order, sourceID: returned, requestKey: model.ReturnRefundKey(returned), amount: 50},
+		{orderID: order, sourceID: lost, requestKey: model.NotReceivedRefundKey(lost), amount: 30},
+		{orderID: order, sourceID: given, requestKey: model.SellerRefundKey(given), amount: 20},
+	}, []payment.PaymentRefund{
+		{RequestKey: "notreceived:" + lost.String(), Status: payment.RefundFailed, Amount: 30},
+		{RequestKey: "return:" + returned.String(), Status: payment.RefundSucceeded, Amount: 50},
+	})[order]
+	want := []model.OrderRefund{
+		{SourceID: returned, State: model.RefundStateRefunded, Amount: 50},
+		{SourceID: lost, State: model.RefundStateNotCompleted, Amount: 30},
+		{SourceID: given, State: model.RefundStateInProgress, Amount: 20},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("refunds = %+v, want %+v", got, want)
 	}
 }

@@ -67,11 +67,11 @@ export default function BuyerOrderRow({
 						>
 							{orderStatusText(ut, order.status)}
 						</span>
-						{order.refund ? (
+						{order.refunds[0] ? (
 							<span
-								className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refund))}`}
+								className={`text-xs font-semibold px-2.5 py-1 rounded-full ${buyerOrderStatusBadgeClass(refundBadgeStatus(order.refunds[0]))}`}
 							>
-								{refundStateText(ut, order.refund)}
+								{refundStateText(ut, order.refunds[0])}
 							</span>
 						) : null}
 					</span>

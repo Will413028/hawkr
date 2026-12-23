@@ -35,7 +35,8 @@ type Module interface {
 	ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error)
 	CancelOrder(ctx context.Context, buyerID int64, orderNo string) (modordering.CancelOrderResult, error)
 	CancelSellerOrder(ctx context.Context, in modordering.CancelSellerOrderInput) (modordering.CancelOrderResult, error)
-	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]modordering.OrderRefund, error)
+	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error)
+	AfterSales
 }
 
 type ReviewStates interface {

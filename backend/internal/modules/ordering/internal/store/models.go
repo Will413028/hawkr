@@ -46,6 +46,8 @@ type OrderingNotReceivedReport struct {
 	RespondedAt  *time.Time
 	RejectReason *string
 	ClosedAt     *time.Time
+	RequestID    uuid.UUID
+	RefundAmount *int64
 }
 
 type OrderingOrder struct {
@@ -138,24 +140,46 @@ type OrderingOrderShippingProfile struct {
 }
 
 type OrderingReturnRequest struct {
-	ID                uuid.UUID
-	OrderID           uuid.UUID
-	Status            string
-	ReasonCode        string
-	Description       *string
-	RequestedAt       time.Time
-	RespondDueAt      time.Time
-	RespondedAt       *time.Time
-	RejectReason      *string
-	ShipBackDueAt     *time.Time
-	ReturnCarrierCode *string
-	ReturnTrackingNo  *string
-	ShippedBackAt     *time.Time
-	ConfirmDueAt      *time.Time
-	ReceivedAt        *time.Time
-	RefundAmount      *int64
-	ShortRefundReason *string
-	ClosedAt          *time.Time
+	ID                       uuid.UUID
+	OrderID                  uuid.UUID
+	Status                   string
+	ReasonCode               string
+	Description              *string
+	RequestedAt              time.Time
+	RespondDueAt             time.Time
+	RespondedAt              *time.Time
+	RejectReason             *string
+	ShipBackDueAt            *time.Time
+	ReturnCarrierCode        *string
+	ReturnTrackingNo         *string
+	ShippedBackAt            *time.Time
+	ConfirmDueAt             *time.Time
+	ReceivedAt               *time.Time
+	RefundAmount             *int64
+	ShortRefundReason        *string
+	ClosedAt                 *time.Time
+	RequestID                uuid.UUID
+	ReturnReceiverName       *string
+	ReturnReceiverPhone      *string
+	ReturnRegionCode         *string
+	ReturnPostalCode         *string
+	ReturnAdministrativeArea *string
+	ReturnLocality           *string
+	ReturnAddressLine1       *string
+	ReturnAddressLine2       *string
+	ReturnShippingPayer      *string
+	ReturnCarrierName        *string
+	ConfirmExtendedAt        *time.Time
+	ReceivedBy               *string
+}
+
+type OrderingSellerRefund struct {
+	ID        uuid.UUID
+	OrderID   uuid.UUID
+	RequestID uuid.UUID
+	Amount    int64
+	Reason    string
+	CreatedAt time.Time
 }
 
 type OrderingShipment struct {

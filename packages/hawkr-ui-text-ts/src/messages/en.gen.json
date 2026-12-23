@@ -383,6 +383,10 @@
     }
   },
   "ordering": {
+    "AfterSaleType": {
+      "AFTER_SALE_TYPE_NOT_RECEIVED": "Not received",
+      "AFTER_SALE_TYPE_RETURN": "Return"
+    },
     "BuyerOrder": {
       "cancel_action": "Cancel order",
       "cancel_after_shipment": "The seller has shipped this order, so it can't be cancelled.",
@@ -408,6 +412,12 @@
       "CARRIER_OK_MART": "OK Mart",
       "CARRIER_OTHER": "Other",
       "CARRIER_SEVEN_ELEVEN": "7-ELEVEN pickup"
+    },
+    "NotReceivedReportStatus": {
+      "NOT_RECEIVED_REPORT_STATUS_APPROVED": "Refunded",
+      "NOT_RECEIVED_REPORT_STATUS_REJECTED": "Declined by the seller",
+      "NOT_RECEIVED_REPORT_STATUS_REPORTED": "Waiting for the seller",
+      "NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": "Withdrawn"
     },
     "OrderCancellation": {
       "status_changed_notice": "This order has changed. We've refreshed it."
@@ -444,6 +454,26 @@
       "ORDER_STATUS_PAID": "Paid",
       "ORDER_STATUS_PENDING_PAYMENT": "Pending payment",
       "ORDER_STATUS_SHIPPED": "Shipped"
+    },
+    "ReturnReason": {
+      "RETURN_REASON_CHANGE_OF_MIND": "Changed my mind",
+      "RETURN_REASON_DEFECTIVE": "Damaged or defective",
+      "RETURN_REASON_NOT_AS_DESCRIBED": "Not as described",
+      "RETURN_REASON_OTHER": "Other",
+      "RETURN_REASON_WRONG_ITEM": "Wrong item sent"
+    },
+    "ReturnRequestStatus": {
+      "RETURN_REQUEST_STATUS_APPROVED": "Send the item back",
+      "RETURN_REQUEST_STATUS_LAPSED": "Not returned in time",
+      "RETURN_REQUEST_STATUS_RECEIVED": "Refunded",
+      "RETURN_REQUEST_STATUS_REJECTED": "Declined by the seller",
+      "RETURN_REQUEST_STATUS_REQUESTED": "Waiting for the seller",
+      "RETURN_REQUEST_STATUS_SHIPPED_BACK": "Return in transit",
+      "RETURN_REQUEST_STATUS_WITHDRAWN": "Withdrawn"
+    },
+    "ReturnShippingPayer": {
+      "RETURN_SHIPPING_PAYER_BUYER": "Paid by the buyer",
+      "RETURN_SHIPPING_PAYER_SELLER": "Paid by the seller"
     },
     "SellerOrder": {
       "cancel_action": "Cancel order",

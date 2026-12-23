@@ -638,7 +638,7 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 	}
 
 	f.mu.Lock()
-	f.now = time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
+	f.now = time.Date(2026, 11, 2, 8, 0, 0, 0, time.UTC)
 	f.mu.Unlock()
 	if err := f.buyers.BeginDeletion(ctx, buyerOwner.BuyerID); err != nil {
 		t.Fatal(err)

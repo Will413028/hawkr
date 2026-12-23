@@ -3,6 +3,7 @@ package ordering
 import (
 	"context"
 	"embed"
+	"io"
 	"io/fs"
 	"log/slog"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/aftersales"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/calendar"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/checkout"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
@@ -185,6 +187,52 @@ type (
 
 var ErrOrderNotFound = model.ErrOrderNotFound
 
+type (
+	CreateReturnRequestInput  = aftersales.CreateReturnInput
+	ReportNotReceivedInput    = aftersales.ReportNotReceivedInput
+	ShipReturnInput           = aftersales.ShipReturnInput
+	ApproveReturnRequestInput = aftersales.ApproveReturnInput
+	ConfirmReturnReceiptInput = aftersales.ConfirmReturnInput
+	RefundSellerOrderInput    = aftersales.SellerRefundInput
+	AfterSale                 = model.AfterSale
+	AfterSaleType             = model.AfterSaleType
+	AfterSaleView             = model.AfterSaleView
+	AfterSalePage             = model.AfterSalePage
+	AfterSaleEvidence         = model.AfterSaleEvidence
+	EvidenceRole              = model.EvidenceRole
+	ReturnShippingPayer       = model.ReturnShippingPayer
+	ReturnReceivedBy          = model.ReturnReceivedBy
+	SellerRefund              = model.SellerRefund
+	AfterSaleFacts            = model.AfterSaleFacts
+	ReturnRequestOpened       = model.ReturnRequestOpened
+	ReturnRequestApproved     = model.ReturnRequestApproved
+	ReturnRequestRejected     = model.ReturnRequestRejected
+	ReturnShipped             = model.ReturnShipped
+	ReturnReceiptConfirmed    = model.ReturnReceiptConfirmed
+	ReturnRequestLapsed       = model.ReturnRequestLapsed
+	ReturnConfirmationDelayed = model.ReturnConfirmationDelayed
+	NotReceivedOpened         = model.NotReceivedOpened
+	NotReceivedReportApproved = model.NotReceivedReportApproved
+	NotReceivedReportRejected = model.NotReceivedReportRejected
+	AfterSaleWithdrawn        = model.AfterSaleWithdrawn
+	SellerRefundIssued        = model.SellerRefundIssued
+)
+
+const (
+	AfterSaleReturn          = model.AfterSaleReturn
+	AfterSaleNotReceived     = model.AfterSaleNotReceived
+	ShippingPaidByBuyer      = model.ShippingPaidByBuyer
+	ShippingPaidBySeller     = model.ShippingPaidBySeller
+	EvidenceBuyerClaim       = model.EvidenceBuyerClaim
+	EvidenceSellerInspection = model.EvidenceSellerInspection
+
+	DefaultAfterSalePageSize = model.DefaultAfterSalePageSize
+	MaxAfterSalePageSize     = model.MaxAfterSalePageSize
+	MaxAfterSaleEvidence     = model.MaxAfterSaleEvidence
+)
+
+var ErrAfterSaleNotFound = model.ErrAfterSaleNotFound
+
 const (
 	RevealReasonBuyerComplaint    = model.RevealReasonBuyerComplaint
 	RevealReasonDeliveryDispute   = model.RevealReasonDeliveryDispute
@@ -203,9 +251,14 @@ func NewReader(d *db.DB, now func() time.Time) *Reader {
 type (
 	CalendarLoader = calendar.Loader
 	Buyers         = checkout.Buyers
-	Stores         = checkout.Stores
 	Cart           = checkout.Cart
+	Media          = aftersales.Media
 )
+
+type Stores interface {
+	checkout.Stores
+	aftersales.Stores
+}
 
 type Payments interface {
 	lifecycle.Payments
@@ -235,6 +288,7 @@ type Deps struct {
 	Cart      Cart
 	Coupon    Coupon
 	Payments  Payments
+	Media     Media
 	Workspace SellerWorkspace
 	NewID     func() uuid.UUID
 	Now       func() time.Time
@@ -247,6 +301,8 @@ type Module struct {
 	checkout  *checkout.Service
 	lifecycle *lifecycle.Service
 	fulfill   *fulfillment.Service
+	afterSale *aftersales.Service
+	media     Media
 }
 
 func New(d Deps) *Module {
@@ -277,6 +333,9 @@ func New(d Deps) *Module {
 	if d.Payments == nil {
 		panic("ordering: missing dependency Payments")
 	}
+	if d.Media == nil {
+		panic("ordering: missing dependency Media")
+	}
 	if d.Events == nil {
 		panic("ordering: missing dependency Events")
 	}
@@ -306,6 +365,20 @@ func New(d Deps) *Module {
 		Logger:    d.Logger,
 	})
 	return &Module{
+		media: d.Media,
+		afterSale: aftersales.New(aftersales.Deps{
+			DB:        d.DB,
+			Calendar:  d.Calendar,
+			Events:    d.Events,
+			Jobs:      d.Jobs,
+			Media:     d.Media,
+			Stores:    d.Stores,
+			Workspace: d.Workspace,
+			Normalize: NormalizeRecipient,
+			NewID:     d.NewID,
+			Now:       d.Now,
+			Logger:    d.Logger,
+		}),
 		calendar: calendar.New(calendar.Deps{Calendar: d.Calendar, Now: d.Now, Logger: d.Logger}),
 		Reader:   NewReader(d.DB, d.Now),
 		checkout: checkout.New(checkout.Deps{
@@ -395,7 +468,75 @@ func (m *Module) CancelSellerOrder(ctx context.Context, in CancelSellerOrderInpu
 	return m.fulfill.CancelSellerOrder(ctx, in)
 }
 
-func (m *Module) OrderRefunds(ctx context.Context, orders []Order) (map[uuid.UUID]OrderRefund, error) {
+func (m *Module) CreateReturnRequest(ctx context.Context, in CreateReturnRequestInput) (uuid.UUID, error) {
+	return m.afterSale.CreateReturnRequest(ctx, in)
+}
+
+func (m *Module) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (uuid.UUID, error) {
+	return m.afterSale.ReportNotReceived(ctx, in)
+}
+
+func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) error {
+	return m.afterSale.WithdrawAfterSale(ctx, buyerID, id)
+}
+
+func (m *Module) ShipReturn(ctx context.Context, in ShipReturnInput) error {
+	return m.afterSale.ShipReturn(ctx, in)
+}
+
+func (m *Module) ApproveReturnRequest(ctx context.Context, in ApproveReturnRequestInput) error {
+	return m.afterSale.ApproveReturnRequest(ctx, in)
+}
+
+func (m *Module) RejectReturnRequest(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
+	return m.afterSale.RejectReturnRequest(ctx, storeID, id, reason)
+}
+
+func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID int64, id uuid.UUID) error {
+	return m.afterSale.RefundReturnWithoutShipping(ctx, storeID, id)
+}
+
+func (m *Module) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnReceiptInput) error {
+	return m.afterSale.ConfirmReturnReceipt(ctx, in)
+}
+
+func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID int64, id uuid.UUID) error {
+	return m.afterSale.ExtendReturnConfirmation(ctx, storeID, id)
+}
+
+func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID) error {
+	return m.afterSale.ApproveNotReceivedReport(ctx, storeID, id)
+}
+
+func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
+	return m.afterSale.RejectNotReceivedReport(ctx, storeID, id, reason)
+}
+
+func (m *Module) RefundSellerOrder(ctx context.Context, in RefundSellerOrderInput) (SellerRefund, error) {
+	return m.afterSale.RefundSellerOrder(ctx, in)
+}
+
+func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
+	return m.afterSale.ReleaseOrderEvidence(ctx, orderID)
+}
+
+func (m *Module) ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
+	return m.media.ReadSecure(ctx, assetID)
+}
+
+func (m *Module) RespondOverdueAfterSales(ctx context.Context) error {
+	return m.afterSale.RespondOverdue(ctx)
+}
+
+func (m *Module) LapseUnshippedReturns(ctx context.Context) error {
+	return m.afterSale.LapseUnshippedReturns(ctx)
+}
+
+func (m *Module) ConfirmOverdueReturns(ctx context.Context) error {
+	return m.afterSale.ConfirmOverdueReturns(ctx)
+}
+
+func (m *Module) OrderRefunds(ctx context.Context, orders []Order) (map[uuid.UUID][]OrderRefund, error) {
 	return m.fulfill.OrderRefunds(ctx, orders)
 }
 
@@ -419,6 +560,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	calendar.AddWorkers(workers, m.calendar)
 	lifecycle.AddWorkers(workers, m.lifecycle)
 	fulfillment.AddWorkers(workers, m.fulfill)
+	aftersales.AddWorkers(workers, m.afterSale)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
@@ -426,5 +568,6 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	jobs = append(jobs, calendar.PeriodicJobs()...)
 	jobs = append(jobs, lifecycle.PeriodicJobs()...)
 	jobs = append(jobs, fulfillment.PeriodicJobs()...)
+	jobs = append(jobs, aftersales.PeriodicJobs()...)
 	return jobs
 }

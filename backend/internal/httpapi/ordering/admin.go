@@ -233,7 +233,7 @@ func toReturnRequests(currency string, in []modordering.ReturnRequest) ([]*admin
 	out := make([]*adminpb.ReturnRequest, len(in))
 	for i, r := range in {
 		out[i] = &adminpb.ReturnRequest{
-			Id: r.ID.String(), Status: rpc.EnumToProto[adminpb.ReturnRequestStatus](r.Status), Reason: rpc.EnumToProto[adminpb.ReturnReason](r.Reason),
+			Id: r.ID.String(), Status: rpc.EnumToProto[pb.ReturnRequestStatus](r.Status), Reason: rpc.EnumToProto[pb.ReturnReason](r.Reason),
 			Description: r.Description, RequestedAt: timestamppb.New(r.RequestedAt), RespondDueAt: timestamppb.New(r.RespondDueAt),
 			RespondedAt: optionalTime(r.RespondedAt), RejectReason: r.RejectReason, ShipBackDueAt: optionalTime(r.ShipBackDueAt),
 			ReturnCarrier: ToCarrier(r.ReturnCarrier), ReturnTrackingNo: r.ReturnTrackingNo, ShippedBackAt: optionalTime(r.ShippedBackAt),
@@ -248,7 +248,7 @@ func toNotReceivedReports(in []modordering.NotReceivedReport) []*adminpb.NotRece
 	out := make([]*adminpb.NotReceivedReport, len(in))
 	for i, r := range in {
 		out[i] = &adminpb.NotReceivedReport{
-			Id: r.ID.String(), Status: rpc.EnumToProto[adminpb.NotReceivedReportStatus](r.Status), ReasonCode: r.ReasonCode, Description: r.Description,
+			Id: r.ID.String(), Status: rpc.EnumToProto[pb.NotReceivedReportStatus](r.Status), ReasonCode: r.ReasonCode, Description: r.Description,
 			ReportedAt: timestamppb.New(r.ReportedAt), RespondDueAt: timestamppb.New(r.RespondDueAt), RespondedAt: optionalTime(r.RespondedAt),
 			RejectReason: r.RejectReason, ClosedAt: optionalTime(r.ClosedAt),
 		}

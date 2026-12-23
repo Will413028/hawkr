@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -54,6 +55,8 @@ func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { r
 func (stubStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
 	return seller.ShippingQuote{}, nil
 }
+
+func (stubStores) Store(context.Context, int64) (seller.Store, error) { return seller.Store{}, nil }
 
 type stubCatalog struct{}
 
@@ -119,6 +122,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Cart:      stubCart{},
 			Coupon:    stubCoupon{},
 			Payments:  stubPayments{},
+			Media:     media.NewFake(),
 			Events:    events.NewBus(),
 			Workspace: &recordingWorkspace{},
 			NewID:     uuid.NewV7,
@@ -137,6 +141,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 		"Workspace": func(d *Deps) { d.Workspace = nil },
 		"Coupon":    func(d *Deps) { d.Coupon = nil },
 		"Payments":  func(d *Deps) { d.Payments = nil },
+		"Media":     func(d *Deps) { d.Media = nil },
 		"NewID":     func(d *Deps) { d.NewID = nil },
 		"Now":       func(d *Deps) { d.Now = nil },
 	} {

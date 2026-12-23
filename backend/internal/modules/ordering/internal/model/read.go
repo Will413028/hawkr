@@ -9,6 +9,8 @@ import (
 
 var ErrOrderNotFound = apperr.NotFound("找不到這張訂單")
 
+var ErrAfterSaleNotFound = apperr.NotFound("找不到這筆售後申請")
+
 type ReviewOrder struct {
 	OrderNo     string
 	BuyerID     int64

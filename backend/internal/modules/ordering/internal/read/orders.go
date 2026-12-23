@@ -206,6 +206,14 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 		return out, nil
 	}
 	q := s.q(ctx)
+	photos, err := q.ListOrderAfterSaleEvidence(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	evidence := make(map[uuid.UUID][]model.AfterSaleEvidence, len(photos))
+	for _, p := range photos {
+		evidence[p.AfterSaleID] = append(evidence[p.AfterSaleID], model.AfterSaleEvidence{ID: p.ID, AssetID: p.AssetID, Role: model.EvidenceRole(p.Role)})
+	}
 	returns, err := q.ListOrderReturnRequests(ctx, orderIDs)
 	if err != nil {
 		return nil, err
@@ -218,6 +226,9 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 			ShipBackDueAt: utc(r.ShipBackDueAt), ReturnCarrier: model.Carrier(deref(r.ReturnCarrierCode)), ReturnTrackingNo: deref(r.ReturnTrackingNo),
 			ShippedBackAt: utc(r.ShippedBackAt), ConfirmDueAt: utc(r.ConfirmDueAt), ReceivedAt: utc(r.ReceivedAt), RefundAmount: r.RefundAmount,
 			ShortRefundReason: deref(r.ShortRefundReason), ClosedAt: utc(r.ClosedAt),
+			ReturnAddress: returnAddress(r), ShippingPayer: model.ReturnShippingPayer(deref(r.ReturnShippingPayer)),
+			ReturnCarrierName: deref(r.ReturnCarrierName), ConfirmExtendedAt: utc(r.ConfirmExtendedAt), ReceivedBy: model.ReturnReceivedBy(deref(r.ReceivedBy)),
+			Evidence: evidence[r.ID],
 		})
 		out[r.OrderID] = a
 	}
@@ -230,11 +241,34 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 		a.NotReceivedReports = append(a.NotReceivedReports, model.NotReceivedReport{
 			ID: r.ID, Status: model.NotReceivedStatus(r.Status), ReasonCode: deref(r.ReasonCode), Description: deref(r.Description),
 			ReportedAt: r.ReportedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt),
-			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt),
+			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt), RefundAmount: r.RefundAmount,
 		})
 		out[r.OrderID] = a
 	}
+	sellerRefunds, err := q.ListOrderSellerRefunds(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range sellerRefunds {
+		a := out[r.OrderID]
+		a.SellerRefunds = append(a.SellerRefunds, model.SellerRefund{ID: r.ID, Amount: r.Amount, Reason: r.Reason, CreatedAt: r.CreatedAt.UTC()})
+		out[r.OrderID] = a
+	}
 	return out, nil
+}
+
+func returnAddress(r store.ListOrderReturnRequestsRow) *model.ShippingRecipient {
+	if r.ReturnAddressLine1 == nil {
+		return nil
+	}
+	return &model.ShippingRecipient{
+		ReceiverName: deref(r.ReturnReceiverName), ReceiverPhone: deref(r.ReturnReceiverPhone),
+		Destination: postaladdr.Address{
+			RegionCode: deref(r.ReturnRegionCode), PostalCode: deref(r.ReturnPostalCode),
+			AdministrativeArea: deref(r.ReturnAdministrativeArea), Locality: deref(r.ReturnLocality),
+			Lines: addressLines(*r.ReturnAddressLine1, r.ReturnAddressLine2),
+		},
+	}
 }
 
 func (s *Service) page(ctx context.Context, orders []model.Order, size int32) (model.OrderPage, error) {

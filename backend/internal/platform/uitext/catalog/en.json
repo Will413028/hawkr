@@ -318,6 +318,12 @@
     "notification.NotificationChannel.NOTIFICATION_CHANNEL_PUSH": {
       "message": "Push"
     },
+    "ordering.AfterSaleType.AFTER_SALE_TYPE_NOT_RECEIVED": {
+      "message": "Not received"
+    },
+    "ordering.AfterSaleType.AFTER_SALE_TYPE_RETURN": {
+      "message": "Return"
+    },
     "ordering.BuyerOrder.cancel_action": {
       "message": "Cancel order"
     },
@@ -384,6 +390,18 @@
     "ordering.Carrier.CARRIER_SEVEN_ELEVEN": {
       "message": "7-ELEVEN pickup"
     },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_APPROVED": {
+      "message": "Refunded"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REJECTED": {
+      "message": "Declined by the seller"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_REPORTED": {
+      "message": "Waiting for the seller"
+    },
+    "ordering.NotReceivedReportStatus.NOT_RECEIVED_REPORT_STATUS_WITHDRAWN": {
+      "message": "Withdrawn"
+    },
     "ordering.OrderCancellation.status_changed_notice": {
       "message": "This order has changed. We've refreshed it."
     },
@@ -449,6 +467,48 @@
     },
     "ordering.OrderStatus.ORDER_STATUS_SHIPPED": {
       "message": "Shipped"
+    },
+    "ordering.ReturnReason.RETURN_REASON_CHANGE_OF_MIND": {
+      "message": "Changed my mind"
+    },
+    "ordering.ReturnReason.RETURN_REASON_DEFECTIVE": {
+      "message": "Damaged or defective"
+    },
+    "ordering.ReturnReason.RETURN_REASON_NOT_AS_DESCRIBED": {
+      "message": "Not as described"
+    },
+    "ordering.ReturnReason.RETURN_REASON_OTHER": {
+      "message": "Other"
+    },
+    "ordering.ReturnReason.RETURN_REASON_WRONG_ITEM": {
+      "message": "Wrong item sent"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_APPROVED": {
+      "message": "Send the item back"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_LAPSED": {
+      "message": "Not returned in time"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_RECEIVED": {
+      "message": "Refunded"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REJECTED": {
+      "message": "Declined by the seller"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_REQUESTED": {
+      "message": "Waiting for the seller"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_SHIPPED_BACK": {
+      "message": "Return in transit"
+    },
+    "ordering.ReturnRequestStatus.RETURN_REQUEST_STATUS_WITHDRAWN": {
+      "message": "Withdrawn"
+    },
+    "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_BUYER": {
+      "message": "Paid by the buyer"
+    },
+    "ordering.ReturnShippingPayer.RETURN_SHIPPING_PAYER_SELLER": {
+      "message": "Paid by the seller"
     },
     "ordering.SellerOrder.cancel_action": {
       "message": "Cancel order"

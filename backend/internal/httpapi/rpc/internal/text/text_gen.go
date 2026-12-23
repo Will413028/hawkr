@@ -25,6 +25,54 @@ func ReasonAccountSuspended(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "帳號停權中，無法執行這個操作。", Locale: uitext.ZhTW}
 }
 
+func ReasonAfterSaleAlreadyOpen(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This order already has an open after-sale request. Please wait until it is closed.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這張訂單已經有一筆處理中的售後，請等它結束。", Locale: uitext.ZhTW}
+}
+
+func ReasonAfterSaleEvidenceLimit(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Too many photos.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "照片張數超過上限。", Locale: uitext.ZhTW}
+}
+
+func ReasonAfterSaleEvidenceRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Please attach a photo to explain the deduction.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "扣款需要附上照片。", Locale: uitext.ZhTW}
+}
+
+func ReasonAfterSaleLimitReached(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This order has used all of its requests of this type.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這張訂單的這類售後申請次數已用完。", Locale: uitext.ZhTW}
+}
+
+func ReasonAfterSaleNotAllowed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This order does not accept an after-sale request right now.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這張訂單目前不能申請售後。", Locale: uitext.ZhTW}
+}
+
+func ReasonAfterSaleStatusInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This after-sale request is not in a state that allows this action. Please refresh and try again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這筆售後目前的狀態無法執行這個操作，請重新整理後再試。", Locale: uitext.ZhTW}
+}
+
 func ReasonAgentMonthlyQuotaExceeded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -305,6 +353,14 @@ func ReasonInsufficientStock(l uitext.Locale, a ReasonInsufficientStockArgs) uit
 	return uitext.Message{Text: "這個商品規格目前只剩 " + strconv.Itoa(a.AvailableQuantity) + " 件", Locale: uitext.ZhTW}
 }
 
+func ReasonNotReceivedTooEarly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The parcel is still within its delivery window. You can report it later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "包裹還在配送期間內，晚一點才能回報未收到。", Locale: uitext.ZhTW}
+}
+
 func ReasonOrderNotReviewable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -409,6 +465,30 @@ func ReasonReceiverDeleted(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "對方的帳號已刪除，無法傳送訊息。", Locale: uitext.ZhTW}
 }
 
+func ReasonRefundAmountExceeded(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The refund is larger than the amount that can still be refunded.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退款金額超過可退金額。", Locale: uitext.ZhTW}
+}
+
+func ReasonRefundAmountTooLow(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The refund is below the minimum.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退款金額低於下限。", Locale: uitext.ZhTW}
+}
+
+func ReasonRefundShortReasonRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Please give a reason for the deduction.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "扣款需要填寫原因。", Locale: uitext.ZhTW}
+}
+
 func ReasonReplayCursorAhead(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -455,6 +535,14 @@ func ReasonRestockSkuInStock(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "This option is in stock, so there is no need to subscribe to restock notifications.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個規格目前有貨，不需要訂閱補貨通知。", Locale: uitext.ZhTW}
+}
+
+func ReasonReturnRejectionNotAllowed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This return reason cannot be rejected. Approve the return or refund it.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個退貨原因不能拒絕，請同意退貨或直接退款。", Locale: uitext.ZhTW}
 }
 
 func ReasonReviewAlreadyExists(l uitext.Locale) uitext.Message {
@@ -655,6 +743,18 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonAccountHasStore(l), true
 	case "ACCOUNT_SUSPENDED":
 		return ReasonAccountSuspended(l), true
+	case "AFTER_SALE_ALREADY_OPEN":
+		return ReasonAfterSaleAlreadyOpen(l), true
+	case "AFTER_SALE_EVIDENCE_LIMIT":
+		return ReasonAfterSaleEvidenceLimit(l), true
+	case "AFTER_SALE_EVIDENCE_REQUIRED":
+		return ReasonAfterSaleEvidenceRequired(l), true
+	case "AFTER_SALE_LIMIT_REACHED":
+		return ReasonAfterSaleLimitReached(l), true
+	case "AFTER_SALE_NOT_ALLOWED":
+		return ReasonAfterSaleNotAllowed(l), true
+	case "AFTER_SALE_STATUS_INVALID":
+		return ReasonAfterSaleStatusInvalid(l), true
 	case "AGENT_MONTHLY_QUOTA_EXCEEDED":
 		return ReasonAgentMonthlyQuotaExceeded(l), true
 	case "AGREEMENT_OUTDATED":
@@ -731,6 +831,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 			return uitext.Message{}, false
 		}
 		return ReasonInsufficientStock(l, ReasonInsufficientStockArgs{AvailableQuantity: p0}), true
+	case "NOT_RECEIVED_TOO_EARLY":
+		return ReasonNotReceivedTooEarly(l), true
 	case "ORDER_NOT_REVIEWABLE":
 		return ReasonOrderNotReviewable(l), true
 	case "ORDER_STATUS_INVALID":
@@ -757,6 +859,12 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonReauthenticationRequired(l), true
 	case "RECEIVER_DELETED":
 		return ReasonReceiverDeleted(l), true
+	case "REFUND_AMOUNT_EXCEEDED":
+		return ReasonRefundAmountExceeded(l), true
+	case "REFUND_AMOUNT_TOO_LOW":
+		return ReasonRefundAmountTooLow(l), true
+	case "REFUND_SHORT_REASON_REQUIRED":
+		return ReasonRefundShortReasonRequired(l), true
 	case "REPLAY_CURSOR_AHEAD":
 		return ReasonReplayCursorAhead(l), true
 	case "REPLAY_CURSOR_EXPIRED":
@@ -769,6 +877,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonRestockProductDiscontinued(l), true
 	case "RESTOCK_SKU_IN_STOCK":
 		return ReasonRestockSkuInStock(l), true
+	case "RETURN_REJECTION_NOT_ALLOWED":
+		return ReasonReturnRejectionNotAllowed(l), true
 	case "REVIEW_ALREADY_EXISTS":
 		return ReasonReviewAlreadyExists(l), true
 	case "REVIEW_HIDDEN":

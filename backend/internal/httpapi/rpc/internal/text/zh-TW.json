@@ -8,6 +8,30 @@
       "message": "帳號停權中，無法執行這個操作。",
       "description": "帳號停權中，這個操作不在停權時仍可做的範圍。"
     },
+    "AFTER_SALE_ALREADY_OPEN": {
+      "message": "這張訂單已經有一筆處理中的售後，請等它結束。",
+      "description": "同一訂單已有未結案的退貨或未收到回報；有未結案售後時賣家也不能主動退款。"
+    },
+    "AFTER_SALE_EVIDENCE_LIMIT": {
+      "message": "照片張數超過上限。",
+      "description": "一次附上的照片超過上限。"
+    },
+    "AFTER_SALE_EVIDENCE_REQUIRED": {
+      "message": "扣款需要附上照片。",
+      "description": "退款金額少於可退金額時沒有附照片。"
+    },
+    "AFTER_SALE_LIMIT_REACHED": {
+      "message": "這張訂單的這類售後申請次數已用完。",
+      "description": "同一訂單的退貨申請或「未收到」回報次數已達上限。"
+    },
+    "AFTER_SALE_NOT_ALLOWED": {
+      "message": "這張訂單目前不能申請售後。",
+      "description": "訂單狀態、付款金額或先前的退款結果不允許再申請售後，或已確認收貨卻回報未收到。"
+    },
+    "AFTER_SALE_STATUS_INVALID": {
+      "message": "這筆售後目前的狀態無法執行這個操作，請重新整理後再試。",
+      "description": "售後目前的狀態或期限不允許這個操作，例如期限已過、系統已自動處理。"
+    },
     "AGENT_MONTHLY_QUOTA_EXCEEDED": {
       "message": "本期的 Hawkr Agent 使用額度已用完，下一期開始後再試。",
       "description": "本期的採購助理額度已用完；下一期開始時間在 metadata 的 resetTime，由 client 自行顯示。"
@@ -154,6 +178,10 @@
       },
       "description": "要求數量大於剩餘庫存（剩餘大於 0）；availableQuantity 是目前剩餘件數。"
     },
+    "NOT_RECEIVED_TOO_EARLY": {
+      "message": "包裹還在配送期間內，晚一點才能回報未收到。",
+      "description": "metadata 的 reportableAt 是最早可回報的時間（RFC 3339）。"
+    },
     "ORDER_NOT_REVIEWABLE": {
       "message": "訂單完成後才能評價。",
       "description": "訂單狀態不是已完成。"
@@ -206,6 +234,18 @@
       "message": "對方的帳號已刪除，無法傳送訊息。",
       "description": "收件人已關閉（買家）或已退場（店家）。"
     },
+    "REFUND_AMOUNT_EXCEEDED": {
+      "message": "退款金額超過可退金額。",
+      "description": "metadata 的 maxAmountMinor 是上限（最小單位整數），currency 是幣別。"
+    },
+    "REFUND_AMOUNT_TOO_LOW": {
+      "message": "退款金額低於下限。",
+      "description": "metadata 的 minAmountMinor 是下限（最小單位整數），currency 是幣別。"
+    },
+    "REFUND_SHORT_REASON_REQUIRED": {
+      "message": "扣款需要填寫原因。",
+      "description": "退款金額少於可退金額時沒有填原因。"
+    },
     "REPLAY_CURSOR_AHEAD": {
       "message": "接續的位置不正確，請重新載入。",
       "description": "串流的接續位置超前於最新的事件（採購與助理的串流共用）。"
@@ -229,6 +269,10 @@
     "RESTOCK_SKU_IN_STOCK": {
       "message": "這個規格目前有貨，不需要訂閱補貨通知。",
       "description": "訂閱補貨通知時，規格目前有貨。"
+    },
+    "RETURN_REJECTION_NOT_ALLOWED": {
+      "message": "這個退貨原因不能拒絕，請同意退貨或直接退款。",
+      "description": "瑕疵、寄錯、與描述不符的退貨不能拒絕。"
     },
     "REVIEW_ALREADY_EXISTS": {
       "message": "這個商品已經評價過了。",

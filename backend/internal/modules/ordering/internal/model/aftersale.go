@@ -1,0 +1,160 @@
+package model
+
+import (
+	"slices"
+	"time"
+	"uuid"
+)
+
+const (
+	ReturnRespondWindow   = 3 * 24 * time.Hour
+	ShipBackWindow        = 7 * 24 * time.Hour
+	ReturnConfirmGrace    = 7 * 24 * time.Hour
+	ReturnConfirmExtended = 14 * 24 * time.Hour
+	MaxReturnRequests     = 2
+	MaxNotReceivedReports = 2
+	MaxAfterSaleEvidence  = 3
+
+	DefaultAfterSalePageSize = 20
+	MaxAfterSalePageSize     = 50
+)
+
+type AfterSaleType string
+
+const (
+	AfterSaleReturn      AfterSaleType = "RETURN"
+	AfterSaleNotReceived AfterSaleType = "NOT_RECEIVED"
+)
+
+func (r ReturnReasonCode) Valid() bool {
+	return slices.Contains([]ReturnReasonCode{ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed, ReturnReasonChangeOfMind, ReturnReasonOther}, r)
+}
+
+func (r ReturnReasonCode) Rejectable() bool {
+	switch r {
+	case ReturnReasonDefective, ReturnReasonWrongItem, ReturnReasonNotAsDescribed:
+		return false
+	case ReturnReasonChangeOfMind, ReturnReasonOther:
+		return true
+	}
+	return false
+}
+
+func (s ReturnStatus) Open() bool {
+	switch s {
+	case ReturnRequested, ReturnApproved, ReturnShippedBack:
+		return true
+	case ReturnReceived, ReturnRejected, ReturnWithdrawn, ReturnLapsed:
+		return false
+	}
+	return false
+}
+
+func (s NotReceivedStatus) Open() bool { return s == NotReceivedReported }
+
+func MinimumReturnRefund(refundable int64) int64 { return refundable - refundable/2 }
+
+type AfterSale struct {
+	ID          uuid.UUID
+	OrderID     uuid.UUID
+	OrderNo     string
+	Type        AfterSaleType
+	CreatedAt   time.Time
+	Return      *ReturnRequest
+	NotReceived *NotReceivedReport
+}
+
+func (a AfterSale) NextDueAt() *time.Time {
+	switch {
+	case a.Return != nil:
+		switch a.Return.Status {
+		case ReturnRequested:
+			return &a.Return.RespondDueAt
+		case ReturnApproved:
+			return a.Return.ShipBackDueAt
+		case ReturnShippedBack:
+			return a.Return.ConfirmDueAt
+		case ReturnReceived, ReturnRejected, ReturnWithdrawn, ReturnLapsed:
+			return nil
+		}
+	case a.NotReceived != nil && a.NotReceived.Status.Open():
+		return &a.NotReceived.RespondDueAt
+	}
+	return nil
+}
+
+func (a AfterSale) Open() bool {
+	return (a.Return != nil && a.Return.Status.Open()) || (a.NotReceived != nil && a.NotReceived.Status.Open())
+}
+
+func (s AfterSales) Entries(orderID uuid.UUID, orderNo string) []AfterSale {
+	out := make([]AfterSale, 0, len(s.ReturnRequests)+len(s.NotReceivedReports))
+	for i := range s.ReturnRequests {
+		r := &s.ReturnRequests[i]
+		out = append(out, AfterSale{ID: r.ID, OrderID: orderID, OrderNo: orderNo, Type: AfterSaleReturn, CreatedAt: r.RequestedAt, Return: r})
+	}
+	for i := range s.NotReceivedReports {
+		n := &s.NotReceivedReports[i]
+		out = append(out, AfterSale{ID: n.ID, OrderID: orderID, OrderNo: orderNo, Type: AfterSaleNotReceived, CreatedAt: n.ReportedAt, NotReceived: n})
+	}
+	slices.SortStableFunc(out, func(a, b AfterSale) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return out
+}
+
+func (s AfterSales) Current(orderID uuid.UUID, orderNo string) (AfterSale, bool) {
+	entries := s.Entries(orderID, orderNo)
+	if len(entries) == 0 {
+		return AfterSale{}, false
+	}
+	if i := slices.IndexFunc(entries, AfterSale.Open); i >= 0 {
+		return entries[i], true
+	}
+	return entries[len(entries)-1], true
+}
+
+type AfterSaleFacts struct {
+	AfterSaleID uuid.UUID
+	OrderID     uuid.UUID
+	OrderNo     string
+	BuyerID     int64
+	StoreID     int64
+	Currency    string
+	Amount      int64
+	Reason      string
+	DueAt       *time.Time
+	At          time.Time
+	Auto        bool
+}
+
+type ReturnRequestOpened struct{ AfterSaleFacts }
+
+type ReturnRequestApproved struct{ AfterSaleFacts }
+
+type ReturnRequestRejected struct{ AfterSaleFacts }
+
+type ReturnShipped struct{ AfterSaleFacts }
+
+type ReturnReceiptConfirmed struct{ AfterSaleFacts }
+
+type ReturnRequestLapsed struct{ AfterSaleFacts }
+
+type NotReceivedOpened struct{ AfterSaleFacts }
+
+type NotReceivedReportApproved struct{ AfterSaleFacts }
+
+type NotReceivedReportRejected struct{ AfterSaleFacts }
+
+type AfterSaleWithdrawn struct {
+	AfterSaleFacts
+	Type AfterSaleType
+}
+
+type SellerRefundIssued struct{ AfterSaleFacts }
+
+type ReturnConfirmationDelayed struct{ AfterSaleFacts }
+
+func ReturnRefundKey(returnID uuid.UUID) string { return "return:" + returnID.String() }
+
+func NotReceivedRefundKey(reportID uuid.UUID) string { return "notreceived:" + reportID.String() }
+
+func SellerRefundKey(refundID uuid.UUID) string { return "sellerrefund:" + refundID.String() }

@@ -1,0 +1,157 @@
+package read
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+)
+
+type afterSaleKey struct {
+	id      uuid.UUID
+	orderID uuid.UUID
+}
+
+func (s *Service) BuyerAfterSales(ctx context.Context, buyerID int64, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
+	if err := checkAfterSalePage(buyerID, size); err != nil {
+		return model.AfterSalePage{}, err
+	}
+	at, id := seek(after)
+	rows, err := s.q(ctx).ListBuyerAfterSalePage(ctx, store.ListBuyerAfterSalePageParams{
+		BuyerID: buyerID, OpenOnly: openOnly, AfterCreatedAt: at, AfterID: id, PageLimit: size + 1,
+	})
+	if err != nil {
+		return model.AfterSalePage{}, err
+	}
+	keys := make([]afterSaleKey, len(rows))
+	for i, r := range rows {
+		keys[i] = afterSaleKey{id: r.ID, orderID: r.OrderID}
+	}
+	return s.afterSalePage(ctx, keys, size)
+}
+
+func (s *Service) StoreAfterSales(ctx context.Context, storeID int64, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
+	if err := checkAfterSalePage(storeID, size); err != nil {
+		return model.AfterSalePage{}, err
+	}
+	at, id := seek(after)
+	rows, err := s.q(ctx).ListStoreAfterSalePage(ctx, store.ListStoreAfterSalePageParams{
+		StoreID: storeID, OpenOnly: openOnly, AfterCreatedAt: at, AfterID: id, PageLimit: size + 1,
+	})
+	if err != nil {
+		return model.AfterSalePage{}, err
+	}
+	keys := make([]afterSaleKey, len(rows))
+	for i, r := range rows {
+		keys[i] = afterSaleKey{id: r.ID, orderID: r.OrderID}
+	}
+	return s.afterSalePage(ctx, keys, size)
+}
+
+func checkAfterSalePage(owner int64, size int32) error {
+	if owner <= 0 || size < 1 || size > model.MaxAfterSalePageSize {
+		return fmt.Errorf("ordering/read: invalid after-sale page owner %d size %d", owner, size)
+	}
+	return nil
+}
+
+func (s *Service) afterSalePage(ctx context.Context, keys []afterSaleKey, size int32) (model.AfterSalePage, error) {
+	more := len(keys) > int(size)
+	if more {
+		keys = keys[:size]
+	}
+	views, err := s.afterSaleViews(ctx, keys)
+	if err != nil {
+		return model.AfterSalePage{}, err
+	}
+	out := model.AfterSalePage{Items: views}
+	if more && len(views) > 0 {
+		last := views[len(views)-1].AfterSale
+		out.Next = &model.OrderCursor{PlacedAt: last.CreatedAt, ID: last.ID}
+	}
+	return out, nil
+}
+
+func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleView, error) {
+	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+	}
+	if err != nil {
+		return model.AfterSaleView{}, err
+	}
+	views, err := s.afterSaleViews(ctx, []afterSaleKey{{id: id, orderID: ref.OrderID}})
+	if err != nil {
+		return model.AfterSaleView{}, err
+	}
+	if len(views) != 1 {
+		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+	}
+	return views[0], nil
+}
+
+func (s *Service) BuyerAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) (model.AfterSaleView, error) {
+	v, err := s.AfterSale(ctx, id)
+	if err == nil && v.Order.BuyerID != buyerID {
+		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+	}
+	return v, err
+}
+
+func (s *Service) StoreAfterSale(ctx context.Context, storeID int64, id uuid.UUID) (model.AfterSaleView, error) {
+	v, err := s.AfterSale(ctx, id)
+	if err == nil && v.Order.StoreID != storeID {
+		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+	}
+	return v, err
+}
+
+func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]model.AfterSaleView, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	orderIDs := make([]uuid.UUID, 0, len(keys))
+	for _, k := range keys {
+		if !slices.Contains(orderIDs, k.orderID) {
+			orderIDs = append(orderIDs, k.orderID)
+		}
+	}
+	rows, err := s.q(ctx).ListOrdersByIDs(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	orders := make(map[uuid.UUID]model.Order, len(rows))
+	for _, r := range rows {
+		orders[r.OrderingOrder.ID] = toOrder(r.OrderingOrder)
+	}
+	afterSales, err := s.OrderAfterSales(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.AfterSaleView, 0, len(keys))
+	for _, k := range keys {
+		o := orders[k.orderID]
+		entries := afterSales[k.orderID].Entries(o.ID, o.OrderNo)
+		if i := slices.IndexFunc(entries, func(a model.AfterSale) bool { return a.ID == k.id }); i >= 0 {
+			out = append(out, model.AfterSaleView{AfterSale: entries[i], Order: o})
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID uuid.UUID, buyerID, storeID int64, err error) {
+	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, 0, 0, model.ErrAfterSaleNotFound
+	}
+	if err != nil {
+		return uuid.UUID{}, 0, 0, err
+	}
+	return row.AssetID, row.BuyerID, row.StoreID, nil
+}

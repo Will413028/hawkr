@@ -6,7 +6,7 @@
 
 ## 擁有的資料
 
-schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`。讀取模型：無。
+schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`、`seller_refunds`。讀取模型：無。
 
 ## 發布的讀取介面
 
@@ -20,6 +20,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - `internal/orderno`：`O`＋12 碼 Crockford Base32 隨機訂單號產生器與 `db.InSavepoint` 碰撞重試 helper。
 - `internal/calendar`：每日營運日曆涵蓋檢查 River periodic job（`ordering.calendar_coverage_check`）。
 - `internal/fulfillment`：出貨（`ShipOrder`）、確認收貨（`ConfirmReceipt`）、買家與賣家取消（`CancelOrder`、`CancelSellerOrder`）、退款結果推導（`OrderRefunds`）、逾期未出貨取消（`ordering.cancel_overdue_shipments`）、完成期限屆滿自動完成（`ordering.complete_due_orders`）與轉帳送出（`ordering.submit_transfer`，步驟 5a）；退款 job 的 args 沿用 `internal/lifecycle`。
+- `internal/aftersales`：退貨、未收到、賣家主動退款與三個期限 job。完成期限只經 `model.CompletionDue` 計算。
 - `internal/read`：`Reader` 的唯讀查詢（跨模組讀取與買家、賣家、後台畫面的列表與詳情；keyset 分頁）。
 - `internal/store`：sqlc 生成之資料庫查詢套件（不得手改）。
 - `internal/text`：由 `zh-TW.json`／`en.json` 生成之文案目錄（`text_gen.go`、`limits_gen.go` 不得手改）。
@@ -37,7 +38,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - 同一訂單至多一筆未結案退貨與一筆未結案未收到回報（partial UNIQUE index），證據互斥指向其一；細節見規格 §13。
 - `ordering.calendar_coverage_check`：每年 12 月 1 日起檢查次年日曆涵蓋，未涵蓋寫 `slog.Error`；細節見規格 §13。
 - 出貨與完成的 tx 內順序遵循 `lockorder`（先 catalog、coupon，再鎖訂單列重驗，不符回滾）；細節見規格 §13。
-- 完成期限用工作日算運送天數再加 7 日曆天，下限出貨加 14 天（`model.CompletionDueAfterShipment`）；細節見規格 §13。
+- 完成期限用工作日算運送天數再加 14 日曆天，下限出貨加 21 天（`model.CompletionDueAfterShipment`）；細節見規格 §13。
 - `handling_due_at` 與運送期限是「第 N 個工作日結束」＝隔天台北 00:00（`model.BusinessDayEnd`）；細節見規格 §13。
 - `submit_transfer` 被丟棄後由 `ordering.resubmit_transfers` 補送；細節見規格 §13。
 - 全額退款、有實際消費與淨額只定義在 view `ordering.order_refunds`，query 不另寫（`TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders`）。
@@ -51,4 +52,4 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 
 ## 決策紀錄
 
-從 `order-service` 與 `aftersales-service` 沿用的每個機制、當時的決定與理由，以及差異紀錄於同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`、`docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`、`docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md`、`docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`、`docs/adr/2026-12-16-international-postal-address-model.md`、`docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`。
+從 `order-service` 與 `aftersales-service` 沿用的每個機制、當時的決定與理由，以及差異紀錄於同目錄的 `CARRYOVER.md`。相關 ADR 見 `docs/adr/index.md` 的 ordering 相關條目；售後規則以 `docs/adr/2026-12-23-aftersales-limits-without-platform-ruling.md` 為準。

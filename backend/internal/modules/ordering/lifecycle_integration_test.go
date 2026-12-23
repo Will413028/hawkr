@@ -67,6 +67,7 @@ func (noopPaymentOwners) OwnerContactEmail(context.Context, int64) (string, bool
 }
 
 type lifecycleFixture struct {
+	media     *media.Fake
 	workspace *recordingWorkspace
 	t         *testing.T
 	d         *db.DB
@@ -197,6 +198,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Cart:      crt,
 		Coupon:    coup,
 		Payments:  payments,
+		Media:     med,
 		Workspace: workspace,
 		NewID:     uuid.NewV7,
 		Now:       clock,
@@ -226,6 +228,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	f.payments = payments
 	f.ordering = ord
 	f.calendar = calendar
+	f.media = med
 	return f
 }
 
@@ -830,8 +833,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	jobs := f.ordering.PeriodicJobs()
-	if len(jobs) != 6 {
-		t.Fatalf("len(PeriodicJobs()) = %d, want 6", len(jobs))
+	if len(jobs) != 9 {
+		t.Fatalf("len(PeriodicJobs()) = %d, want 9", len(jobs))
 	}
 }
 

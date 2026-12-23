@@ -725,10 +725,12 @@ describe("seller cancellation", () => {
 									remark: "缺貨",
 									cancelledAt: AT,
 								},
-								refund: {
-									state: "ORDER_REFUND_STATE_REFUNDED",
-									amount: money(660),
-								},
+								refunds: [
+									{
+										state: "ORDER_REFUND_STATE_REFUNDED",
+										amount: money(660),
+									},
+								],
 							})
 						: order("ORDER_STATUS_PAID"),
 				}),
@@ -826,10 +828,12 @@ describe("seller cancellation", () => {
 				connectOk({
 					orders: [
 						row("O1", "ORDER_STATUS_CANCELLED", {
-							refund: {
-								state: "ORDER_REFUND_STATE_IN_PROGRESS",
-								amount: money(660),
-							},
+							refunds: [
+								{
+									state: "ORDER_REFUND_STATE_IN_PROGRESS",
+									amount: money(660),
+								},
+							],
 						}),
 					],
 				}),

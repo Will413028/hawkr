@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -28,11 +29,11 @@ func TestNewOrderingWiresDependenciesAndPeriodicJob(t *testing.T) {
 	t.Parallel()
 	d := &db.DB{}
 	cal := bizcalendar.New(d, adminaudit.New(d, time.Now))
-	m := newOrdering(d, events.NewBus(), stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, &sellerWorkspace{}, slog.Default())
+	m := newOrdering(d, events.NewBus(), stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, media.NewFake(), &sellerWorkspace{}, slog.Default())
 	if m == nil {
 		t.Fatal("newOrdering returned nil")
 	}
-	if got := len(m.PeriodicJobs()); got != 6 {
+	if got := len(m.PeriodicJobs()); got != 9 {
 		t.Fatalf("PeriodicJobs len = %d, want 6", got)
 	}
 }
@@ -46,5 +47,5 @@ func TestNewOrderingRefusesAMissingEventsBus(t *testing.T) {
 			t.Fatal("newOrdering without an events bus must panic instead of silently dropping events")
 		}
 	}()
-	newOrdering(d, nil, stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, &sellerWorkspace{}, slog.Default())
+	newOrdering(d, nil, stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, media.NewFake(), &sellerWorkspace{}, slog.Default())
 }

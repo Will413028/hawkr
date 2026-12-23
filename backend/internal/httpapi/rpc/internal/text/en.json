@@ -6,6 +6,24 @@
     "ACCOUNT_SUSPENDED": {
       "message": "This account is suspended, so this action is not available."
     },
+    "AFTER_SALE_ALREADY_OPEN": {
+      "message": "This order already has an open after-sale request. Please wait until it is closed."
+    },
+    "AFTER_SALE_EVIDENCE_LIMIT": {
+      "message": "Too many photos."
+    },
+    "AFTER_SALE_EVIDENCE_REQUIRED": {
+      "message": "Please attach a photo to explain the deduction."
+    },
+    "AFTER_SALE_LIMIT_REACHED": {
+      "message": "This order has used all of its requests of this type."
+    },
+    "AFTER_SALE_NOT_ALLOWED": {
+      "message": "This order does not accept an after-sale request right now."
+    },
+    "AFTER_SALE_STATUS_INVALID": {
+      "message": "This after-sale request is not in a state that allows this action. Please refresh and try again."
+    },
     "AGENT_MONTHLY_QUOTA_EXCEEDED": {
       "message": "You have used up this period's Hawkr Agent quota. Please try again when the next period starts."
     },
@@ -108,6 +126,9 @@
     "INSUFFICIENT_STOCK": {
       "message": "Only {availableQuantity} left in stock"
     },
+    "NOT_RECEIVED_TOO_EARLY": {
+      "message": "The parcel is still within its delivery window. You can report it later."
+    },
     "ORDER_NOT_REVIEWABLE": {
       "message": "An order can be reviewed only after it is completed."
     },
@@ -147,6 +168,15 @@
     "RECEIVER_DELETED": {
       "message": "The recipient's account has been deleted, so the message cannot be sent."
     },
+    "REFUND_AMOUNT_EXCEEDED": {
+      "message": "The refund is larger than the amount that can still be refunded."
+    },
+    "REFUND_AMOUNT_TOO_LOW": {
+      "message": "The refund is below the minimum."
+    },
+    "REFUND_SHORT_REASON_REQUIRED": {
+      "message": "Please give a reason for the deduction."
+    },
     "REPLAY_CURSOR_AHEAD": {
       "message": "The position to resume from is not valid. Please reload the page."
     },
@@ -164,6 +194,9 @@
     },
     "RESTOCK_SKU_IN_STOCK": {
       "message": "This option is in stock, so there is no need to subscribe to restock notifications."
+    },
+    "RETURN_REJECTION_NOT_ALLOWED": {
+      "message": "This return reason cannot be rejected. Approve the return or refund it."
     },
     "REVIEW_ALREADY_EXISTS": {
       "message": "This item has already been reviewed."
