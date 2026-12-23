@@ -307,7 +307,7 @@ function restoreFromBrowserCache() {
 
 function mount() {
 	const client = new QueryClient();
-	render(
+	const tree = () =>
 		React.createElement(NextIntlClientProvider, {
 			locale: "zh-TW",
 			messages: messagesFor("zh-TW"),
@@ -316,8 +316,9 @@ function mount() {
 				{ client },
 				React.createElement(CheckoutClient),
 			),
-		}),
-	);
+		});
+	const { rerender } = render(tree());
+	return { redraw: () => rerender(tree()) };
 }
 
 async function pressWhenReady(name: string) {
@@ -717,11 +718,15 @@ describe("cart checkout", () => {
 	});
 
 	it("shows a failed cart read with a retry instead of a submittable total", async () => {
-		mount();
-		await screen.findByText("將建立 2 張訂單");
-		cleanup();
+		const view = mount();
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: SUBMIT })).toHaveProperty(
+				"disabled",
+				false,
+			),
+		);
 		Object.assign(mocks.cart as object, { error: "購物車讀取失敗" });
-		mount();
+		view.redraw();
 		await screen.findByText("購物車讀取失敗");
 		expect(screen.getByRole("button", { name: SUBMIT })).toHaveProperty(
 			"disabled",
