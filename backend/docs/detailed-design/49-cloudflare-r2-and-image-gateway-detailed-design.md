@@ -250,7 +250,7 @@ Flyway `V{N+1}`（media：DROP url；shipping：DROP label_url；order：review 
 
 | 請求 | 回應 |
 |---|---|
-| `GET /i/{preset}/{objectKey}` | 200 轉換後圖；`Cache-Control: public, max-age=31536000, immutable`；`Content-Type` 依 `Accept` 協商（§4.4） |
+| `GET /i/{preset}/{objectKey}` | 200 轉換後圖；`Cache-Control: public, max-age=31536000, immutable`；`Content-Type` 依 `Accept` 協商（§4.4）；轉換失敗改回原檔時 `Cache-Control: public, max-age=60` |
 | `GET /i/original/{objectKey}` | 200 原檔（Content-Type=R2 metadata） |
 | preset 不在白名單 | 400（純文字，無 Envelope——非業務 API） |
 | objectKey 不存在 | 404 |

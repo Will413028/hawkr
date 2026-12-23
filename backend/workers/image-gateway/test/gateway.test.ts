@@ -139,6 +139,13 @@ describe("transform 失敗 → degrade 直出原檔（不破圖）", () => {
     expect(res.headers.get("Content-Type")).toBe("image/jpeg");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
   });
+
+  it("轉換失敗的原檔只快取 60 秒", async () => {
+    await seed("public/product/1/corrupt-ttl.jpg", corruptJpegBytes(), "image/jpeg");
+    const res = await dispatch(new Request(`${BASE}/i/card/public/product/1/corrupt-ttl.jpg`));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=60");
+  });
 });
 
 describe("CORS（公開圖資產，前端 fetch 需要）", () => {
@@ -186,7 +193,13 @@ describe("CORS（公開圖資產，前端 fetch 需要）", () => {
 });
 
 describe("Cache-Control", () => {
-  it("成功回應一律 immutable 一年快取", async () => {
+  it("轉換成功的圖 immutable 一年快取", async () => {
+    await seed("public/product/1/cache-card.png", samplePngBytes(), "image/png");
+    const res = await dispatch(new Request(`${BASE}/i/card/public/product/1/cache-card.png`));
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+  });
+
+  it("original 直出 immutable 一年快取", async () => {
     await seed("public/product/1/cache.png", samplePngBytes(), "image/png");
     const res = await dispatch(new Request(`${BASE}/i/original/public/product/1/cache.png`));
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");

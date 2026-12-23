@@ -12,7 +12,8 @@
   這兩類不可經公開網域讀取）。
 - preset 白名單是**全平台唯一定義點**（`src/presets.ts`）——前端只能傳表內 preset 名，
   不接受任意 width/height/quality/format 參數。未知 preset 一律 400。
-- Images binding 轉換失敗（來源不可解碼、binding 回空輸出）時 degrade 直出原檔，不破圖。
+- Images binding 轉換失敗（來源不可解碼、binding 回空輸出）時 degrade 直出原檔，不破圖，且只快取 60 秒
+  （ADR `docs/adr/2026-12-23-ios-image-loading-with-nuke.md`）。
 
 不做：驗權、R2→OSS fallback、任意尺寸參數。詳見設計書 §2.2 邊界表。
 
