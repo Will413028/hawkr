@@ -241,6 +241,7 @@ CREATE TABLE ordering.seller_refunds (
     CONSTRAINT seller_refunds_amount_check CHECK (amount > 0),
     CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
 );
+CREATE INDEX seller_refunds_order ON ordering.seller_refunds (order_id, created_at, id);
 
 CREATE TABLE ordering.after_sale_evidence (
     id                     UUID PRIMARY KEY,
