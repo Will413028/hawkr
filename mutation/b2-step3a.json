@@ -19,13 +19,13 @@
    "why": "寫列的 transaction 不排補做 job：provider 失敗回 pending 之後沒有人以同一把鍵補做。"
   },
   {
-   "id": "handler-trusts-event-content",
+   "id": "handler-takes-an-event-as-proof-of-payment",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
    "old": "\n\treturn enqueueSync(ctx, s.d.Jobs, row.ID)\n}\n",
-   "new": "\n\tif _, claimed, ok := strings.Cut(string(e.Payload), \"|\"); ok && claimed == \"succeeded\" {\n\t\tatts, _ := store.New(s.d.DB.Conn(ctx)).AttemptsOfPayment(ctx, store.AttemptsOfPaymentParams{PaymentID: row.ID, Provider: e.Provider})\n\t\tif len(atts) > 0 {\n\t\t\t_, err := s.applySnapshot(ctx, row.ID, atts[0].ID, e.Provider, Snapshot{ExternalID: e.RouteKey, State: StateSucceeded, Amount: row.Amount, ChargeID: \"ch_forged\", PaidAt: s.d.Now().UTC()}, s.d.Now().UTC())\n\t\t\treturn err\n\t\t}\n\t}\n\treturn enqueueSync(ctx, s.d.Jobs, row.ID)\n}\n",
+   "new": "\n\t{\n\t\tatts, _ := store.New(s.d.DB.Conn(ctx)).AttemptsOfPayment(ctx, store.AttemptsOfPaymentParams{PaymentID: row.ID, Provider: e.Provider})\n\t\tif len(atts) > 0 {\n\t\t\t_, err := s.applySnapshot(ctx, row.ID, atts[0].ID, e.Provider, Snapshot{ExternalID: e.RouteKey, State: StateSucceeded, Amount: row.Amount, ChargeID: \"ch_forged\", PaidAt: s.d.Now().UTC()}, s.d.Now().UTC())\n\t\t\treturn err\n\t\t}\n\t}\n\treturn enqueueSync(ctx, s.d.Jobs, row.ID)\n}\n",
    "test": "internal/modules/payment ^TestTheEventHandlerNeverTrustsTheEventContent$",
-   "why": "inbox handler 依事件宣稱的狀態直接寫入、不排同步重讀：偽造的入帳事件會把付款改成 SUCCEEDED。"
+   "why": "inbox handler 收到事件就直接寫入成功、不排同步重讀：偽造或過早的事件會把付款改成 SUCCEEDED。"
   },
   {
    "id": "inbox-event-dedupe-removed",
