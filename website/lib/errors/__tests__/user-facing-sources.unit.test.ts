@@ -84,9 +84,7 @@ describe.each([
 			reason: RejectReason.UNRECOGNIZED_FORMAT,
 		});
 		const ut = uiTextFor(locale);
-		const reason = mediaRejectReason(
-			RejectReason.UNRECOGNIZED_FORMAT,
-		);
+		const reason = mediaRejectReason(RejectReason.UNRECOGNIZED_FORMAT);
 		if (!reason) throw new Error("the catalog has no sentence for the reason");
 		expect(ut(reason)).not.toBe(texts(Code.Unknown));
 		expect(await publicUpload()).toBe(ut(reason));
