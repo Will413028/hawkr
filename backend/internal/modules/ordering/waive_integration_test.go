@@ -68,6 +68,22 @@ func (f *lifecycleFixture) failRefundUnconfirmed(t *testing.T, o fulfillmentOrde
 	return r.ID, ids[len(ids)-1]
 }
 
+func (f *lifecycleFixture) completeAfterReceipt(t *testing.T, o fulfillmentOrder) {
+	t.Helper()
+	ctx := context.Background()
+	confirmed, err := f.ordering.ConfirmReceipt(ctx, o.Owner.BuyerID, o.No)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.advance(confirmed.CompletionDueAt.Sub(confirmed.ReceiptConfirmedAt))
+	if err := f.ordering.CompleteDueOrders(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.scalar(t, "SELECT status FROM ordering.orders WHERE id = $1", o.ID); got != string(StatusCompleted) {
+		t.Fatalf("status = %s", got)
+	}
+}
+
 func (f *lifecycleFixture) scalar(t *testing.T, sql string, args ...any) string {
 	t.Helper()
 	var out string
@@ -99,9 +115,7 @@ func TestAWaivedRefundStopsCountingPaysTheSellerAndComesBackWhenItSucceedsLate(t
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
 	s := f.stuckFullSellerRefund(t, "waive-full")
-	if _, err := f.ordering.ConfirmReceipt(ctx, s.order.Owner.BuyerID, s.order.No); err != nil {
-		t.Fatal(err)
-	}
+	f.completeAfterReceipt(t, s.order)
 	if f.jobCount(t, "ordering.submit_transfer") != 0 {
 		t.Fatal("全額退款的訂單完成時不放行")
 	}
@@ -146,9 +160,7 @@ func TestAWaivedRefundDoesNotHoldPersonalData(t *testing.T) {
 	f := setupLifecycleFixture(t, 2026, 2027)
 	ctx := context.Background()
 	s := f.stuckFullSellerRefund(t, "waive-purge")
-	if _, err := f.ordering.ConfirmReceipt(ctx, s.order.Owner.BuyerID, s.order.No); err != nil {
-		t.Fatal(err)
-	}
+	f.completeAfterReceipt(t, s.order)
 	if err := f.ordering.WaiveRefund(ctx, waiveActor, s.refundID, "退貨原因不成立"); err != nil {
 		t.Fatal(err)
 	}
