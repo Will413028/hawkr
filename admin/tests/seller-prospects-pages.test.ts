@@ -128,11 +128,12 @@ const rowNames = () =>
 	[...doc().querySelectorAll("li a")].map((a) => a.textContent);
 
 function previewReplying(
-	counter: { n: number },
+	counter: { n: number; contacts: number },
 	matches: { id: string; name: string; reasons: ProspectMatchReason[] }[],
 ) {
-	return () => {
+	return (req: { contacts: unknown[] }) => {
 		counter.n += 1;
+		counter.contacts = req.contacts.length;
 		return {
 			matches: matches.map((m) => ({
 				prospect: prospect({ id: m.id, displayName: m.name, contacts: [] }),
@@ -144,7 +145,7 @@ function previewReplying(
 }
 
 test("建立撞到相符業者：開對話框、Preview 一次、列出命中原因、Preview 沒回的以 GetProspect 補上且不顯示原因、兩筆都勾才能送、重送帶兩筆", async () => {
-	const previews = { n: 0 };
+	const previews = { n: 0, contacts: 0 };
 	const gets: string[] = [];
 	const creates: { ids: string[]; contactCount: number }[] = [];
 	const transport = transportWith({
@@ -184,12 +185,13 @@ test("建立撞到相符業者：開對話框、Preview 一次、列出命中原
 	const m = open(h(Create, { onClose: () => {} }), transport);
 	await m.render({ settle: false });
 	await fillCreateForm();
-	await until(() => previews.n === 1, "即時查重送出一次");
+	await until(() => previews.contacts === 1, "填完的內容已即時查重");
+	const whileTyping = previews.n;
 	await click("建立");
 	await until(() => bodyText().includes("可能是同一家業者"), "相符業者對話框");
 	await until(() => rowNames().length === 2, "兩筆相符業者");
 
-	assert.equal(previews.n, 2, "對話框只多打一次 Preview");
+	assert.equal(previews.n, whileTyping + 1, "對話框只多打一次 Preview");
 	assert.deepEqual(
 		[...gets].sort(),
 		["11", "12"],
