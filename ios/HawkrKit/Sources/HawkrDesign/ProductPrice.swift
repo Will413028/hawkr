@@ -50,6 +50,7 @@ public struct ProductPriceText: View {
 
   private func label(_ display: PriceDisplay) -> some View {
     Text(verbatim: display.text)
+      .accessibilityElement(children: .ignore)
       .accessibilityLabel(Text(verbatim: display.accessibilityLabel ?? display.text))
   }
 }
