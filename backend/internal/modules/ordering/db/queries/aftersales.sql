@@ -37,7 +37,7 @@ VALUES (@id, @return_request_id, @not_received_report_id, @asset_id, @role);
 
 -- name: LockReturnRequest :one
 SELECT id, order_id, status, reason_code, respond_due_at, responded_at, ship_back_due_at, shipped_back_at, confirm_due_at, confirm_extended_at,
-    received_by, return_address_line1, return_carrier_code, return_carrier_name, return_tracking_no
+    received_by, return_carrier_code, return_carrier_name, return_tracking_no
 FROM ordering.return_requests
 WHERE id = @id
 FOR UPDATE;

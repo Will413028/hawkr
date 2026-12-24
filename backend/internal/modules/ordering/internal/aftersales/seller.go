@@ -138,7 +138,7 @@ func (s *Service) refundable(ctx context.Context, o order) (int64, error) {
 }
 
 func approvedBySeller(r store.LockReturnRequestRow) bool {
-	return r.RespondedAt != nil && model.ReturnStatus(r.Status) != model.ReturnRejected && r.ReturnAddressLine1 != nil
+	return r.RespondedAt != nil && model.ReturnStatus(r.Status) != model.ReturnRejected && r.ShipBackDueAt != nil
 }
 
 func underReturnLabel(err error) error {

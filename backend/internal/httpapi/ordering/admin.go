@@ -151,7 +151,7 @@ func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOr
 	}
 	out := &adminpb.GetOrderResponse{Order: &adminpb.AdminOrder{
 		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID], Store: cards[d.StoreID],
-		Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Order, true), ShippingOptionName: d.ShippingOptionName,
+		Lines: lines, Amounts: amounts, Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 		PersonalDataClearedAt: optionalTime(d.PersonalDataClearedAt),
 	}}

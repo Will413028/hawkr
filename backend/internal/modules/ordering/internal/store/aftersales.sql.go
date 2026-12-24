@@ -540,28 +540,27 @@ func (q *Queries) LockNotReceivedReport(ctx context.Context, id uuid.UUID) (Lock
 
 const lockReturnRequest = `-- name: LockReturnRequest :one
 SELECT id, order_id, status, reason_code, respond_due_at, responded_at, ship_back_due_at, shipped_back_at, confirm_due_at, confirm_extended_at,
-    received_by, return_address_line1, return_carrier_code, return_carrier_name, return_tracking_no
+    received_by, return_carrier_code, return_carrier_name, return_tracking_no
 FROM ordering.return_requests
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockReturnRequestRow struct {
-	ID                 uuid.UUID
-	OrderID            uuid.UUID
-	Status             string
-	ReasonCode         string
-	RespondDueAt       time.Time
-	RespondedAt        *time.Time
-	ShipBackDueAt      *time.Time
-	ShippedBackAt      *time.Time
-	ConfirmDueAt       *time.Time
-	ConfirmExtendedAt  *time.Time
-	ReceivedBy         *string
-	ReturnAddressLine1 *string
-	ReturnCarrierCode  *string
-	ReturnCarrierName  *string
-	ReturnTrackingNo   *string
+	ID                uuid.UUID
+	OrderID           uuid.UUID
+	Status            string
+	ReasonCode        string
+	RespondDueAt      time.Time
+	RespondedAt       *time.Time
+	ShipBackDueAt     *time.Time
+	ShippedBackAt     *time.Time
+	ConfirmDueAt      *time.Time
+	ConfirmExtendedAt *time.Time
+	ReceivedBy        *string
+	ReturnCarrierCode *string
+	ReturnCarrierName *string
+	ReturnTrackingNo  *string
 }
 
 func (q *Queries) LockReturnRequest(ctx context.Context, id uuid.UUID) (LockReturnRequestRow, error) {
@@ -579,7 +578,6 @@ func (q *Queries) LockReturnRequest(ctx context.Context, id uuid.UUID) (LockRetu
 		&i.ConfirmDueAt,
 		&i.ConfirmExtendedAt,
 		&i.ReceivedBy,
-		&i.ReturnAddressLine1,
 		&i.ReturnCarrierCode,
 		&i.ReturnCarrierName,
 		&i.ReturnTrackingNo,

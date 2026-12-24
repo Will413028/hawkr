@@ -251,7 +251,7 @@ func TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days(t *testing.T) {
 	}
 	f.approveReturn(t, o, id)
 	f.shipReturn(t, o, id)
-	if err := f.ordering.ConfirmReturnReceipt(ctx, f.confirmInput(o, id, o.Amount, "", "purge-inspect")); err != nil {
+	if err := f.ordering.ConfirmReturnReceipt(ctx, f.confirmInput(o, id, o.Amount-o.Amount/2, "缺件", "purge-inspect")); err != nil {
 		t.Fatal(err)
 	}
 	f.refundRecord(model.ReturnRefundKey(id), payment.RefundSucceeded)
@@ -645,7 +645,7 @@ func TestClearedOrdersReadAsClearedAndCannotBeRevealed(t *testing.T) {
 	id := f.requestReturn(t, o, ReturnReasonDefective)
 	f.approveReturn(t, o, id)
 	f.shipReturn(t, o, id)
-	if err := f.ordering.ConfirmReturnReceipt(ctx, f.confirmInput(o, id, o.Amount, "", "reads-inspect")); err != nil {
+	if err := f.ordering.ConfirmReturnReceipt(ctx, f.confirmInput(o, id, o.Amount, "")); err != nil {
 		t.Fatal(err)
 	}
 	f.refundRecord(model.ReturnRefundKey(id), payment.RefundSucceeded)
@@ -665,6 +665,10 @@ func TestClearedOrdersReadAsClearedAndCannotBeRevealed(t *testing.T) {
 	clearedAt := completedAt.Add(retention)
 	if search("王小明") != 0 || search(o.No) != 1 {
 		t.Fatal("a cleared order is found by its number, not by the recipient")
+	}
+
+	if err := f.ordering.ApproveReturnRequest(ctx, f.sellerPaidInput(o, id, "label-"+id.String())); err != nil {
+		t.Fatalf("repeating an approval after the purge: %v", err)
 	}
 
 	audits := func() int {

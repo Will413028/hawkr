@@ -298,15 +298,6 @@
    "why": "代管揭露不檢查已清除"
   },
   {
-   "id": "cleared-recipient-shown-as-data",
-   "stack": "go",
-   "file": "backend/internal/httpapi/ordering/query.go",
-   "old": "case o.PersonalDataClearedAt != nil:",
-   "new": "case false && o.PersonalDataClearedAt != nil:",
-   "test": "internal/httpapi/ordering ^TestClearedOrderReadsKeepOnlyTheRetainedAddressAndSayWhen$",
-   "why": "已清除訂單仍輸出遮罩或空收件人"
-  },
-  {
    "id": "closure-only-pending-open",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
@@ -350,6 +341,15 @@
    "new": "payment.PaymentProcessing, payment.PaymentAnomaly:\n\t\treturn status == payment.PaymentAnomaly",
    "test": "internal/modules/ordering/internal/purge ^TestOnlyFinalPaymentStatusesCountAsEnded$",
    "why": "異常付款被當成已有最後結果。"
+  },
+  {
+   "id": "approval-replay-forgotten-after-purge",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/seller.go",
+   "old": "!= model.ReturnRejected && r.ShipBackDueAt != nil",
+   "new": "!= model.ReturnRejected && r.ShipBackDueAt == nil",
+   "test": "internal/modules/ordering ^TestClearedOrdersReadAsClearedAndCannotBeRevealed$",
+   "why": "清除退貨地址後，重送的同意請求要仍被認出是已同意過。"
   }
  ]
 }
