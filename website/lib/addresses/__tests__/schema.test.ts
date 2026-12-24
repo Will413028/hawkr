@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	addressErrorRef,
 	addressFormSchema,
 	addressFormSchemaFor,
 } from "@/lib/addresses/schema";
@@ -34,8 +35,15 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.locality).toContain(
-			"「西屯區」不屬於「臺北市」",
+			"account.localityOutsideCounty",
 		);
+		expect(
+			addressErrorRef("account.localityOutsideCounty", {
+				regionCode: "TW",
+				countyCode: "63000",
+				locality: "66000060",
+			}).values,
+		).toEqual({ town: "西屯區", county: "臺北市" });
 	});
 
 	it("rejects an unknown county and an unknown town code", () => {

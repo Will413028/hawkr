@@ -100,8 +100,8 @@ func TestUserErrorEntriesOnlyShrink(t *testing.T) {
 	root := moduleRoot(t)
 	fset := token.NewFileSet()
 	res := AnalyzeErrText(fset, filepath.Dir(root), loadErrTextPackages(t, fset))
-	if len(res.Sites) < 1000 || res.Constructs < 1000 {
-		t.Fatalf("只掃到 %d 列、%d 個 apperr 建構呼叫：檢查範圍不對", len(res.Sites), res.Constructs)
+	if res.Constructs+res.Entries < 1000 {
+		t.Fatalf("只掃到 %d 個舊入口、%d 個新入口：檢查範圍不對", res.Constructs, res.Entries)
 	}
 	usage, forbidden := ErrTextLedger(res)
 	for _, f := range forbidden {

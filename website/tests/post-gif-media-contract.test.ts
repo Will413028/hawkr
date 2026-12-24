@@ -128,7 +128,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "invalid-file",
+			error instanceof GifCropError && error.failure === "invalid-file",
 	);
 
 	await assert.rejects(
@@ -140,7 +140,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "resource-limit",
+			error instanceof GifCropError && error.failure === "resource-limit",
 	);
 
 	await assert.rejects(
@@ -150,7 +150,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "invalid-crop",
+			error instanceof GifCropError && error.failure === "invalid-crop",
 	);
 
 	await assert.rejects(
@@ -160,7 +160,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "invalid-file",
+			error instanceof GifCropError && error.failure === "invalid-file",
 	);
 });
 

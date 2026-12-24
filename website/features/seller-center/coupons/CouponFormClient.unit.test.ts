@@ -92,6 +92,7 @@ vi.mock("@/lib/hooks/useHydrationSafeClientRender", () => ({
 }));
 vi.mock("@/lib/i18n/ui-text", () => ({
 	useDefaultErrorText: () => ({}),
+	useErrorRefText: () => (ref: { code: string }) => ref.code,
 }));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => ({ push: mocks.push }),

@@ -58,6 +58,7 @@ type ErrTextResult struct {
 	Methods    map[string][]string
 	Funcs      []ErrTextFunc
 	Constructs int
+	Entries    int
 
 	LocaleReads  []ErrTextSite
 	Constructors []ErrTextSite
@@ -836,6 +837,9 @@ func (a *errTextAnalyzer) reads(p *ErrTextPackage, res *ErrTextResult) {
 			for _, top := range a.topLevel(p, d) {
 				ast.Inspect(top.body, func(n ast.Node) bool {
 					if id, ok := n.(*ast.Ident); ok {
+						if errTextEntry(p.Info.Uses[id]) {
+							res.Entries++
+						}
 						if name, ok := errTextConstructor(p.Info.Uses[id]); ok {
 							file, line, col := a.position(id)
 							res.Constructors = append(res.Constructors, ErrTextSite{File: file, Line: line, Column: col, Func: top.scope.name, Call: name})
@@ -870,6 +874,12 @@ func (a *errTextAnalyzer) reads(p *ErrTextPackage, res *ErrTextResult) {
 			}
 		}
 	}
+}
+
+func errTextEntry(o types.Object) bool {
+	f, ok := o.(*types.Func)
+	return ok && f.Pkg() != nil && strings.HasSuffix(f.Pkg().Path(), "internal/platform/apperr") &&
+		(f.Name() == "ForUser" || f.Name() == "DeveloperOnly")
 }
 
 func errTextConstructor(o types.Object) (string, bool) {
