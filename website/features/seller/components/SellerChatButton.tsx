@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
@@ -37,6 +38,7 @@ export default function SellerChatButton({
 	onOpen,
 }: SellerChatButtonProps) {
 	const noticeId = React.useId();
+	const tError = useTranslations("errors.sellerChat");
 	const [notice, setNotice] = React.useState<string | null>(null);
 	const chatHref = `/account/messages/${encodeURIComponent(sellerId)}`;
 	const openChat = useChatDrawerStore((state) => state.openChat);
@@ -125,13 +127,13 @@ export default function SellerChatButton({
 					openSwitchToBuyer(() => open({ activeRole: "buyer" }));
 					return;
 				case "own_store":
-					setNotice("這是你的商店，無法傳訊息給自己。");
+					setNotice(tError("ownStore"));
 					return;
 				case "checking_identity":
-					setNotice("正在確認商家身分，請稍候再試。");
+					setNotice(tError("checkingIdentity"));
 					return;
 				case "identity_unavailable":
-					setNotice("目前無法確認商家身分，請稍後再試。");
+					setNotice(tError("identityUnavailable"));
 					return;
 				case "open":
 					prewarmChatDrawerThread();

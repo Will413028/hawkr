@@ -13,7 +13,7 @@ import {
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, DeadlineLine, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { policyCategoryText } from "@/lib/policy-category";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useInvalidateGovernance } from "../governance-queries";
@@ -83,7 +83,7 @@ export default function ReportDetailPage() {
 			fallback,
 			conflictText: reportConflictText,
 		});
-		if (!result.ok) throw new Error(result.text);
+		if (!result.ok) throw new ShownError(result.text);
 		setDialog(null);
 		setNotice(null);
 	};

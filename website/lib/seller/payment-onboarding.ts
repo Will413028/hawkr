@@ -1,4 +1,4 @@
-import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { CodedError } from "@/lib/errors/coded";
 import type { OnboardingSession } from "./payment-account";
 
 export const PAYMENT_PARAM = "payment";
@@ -45,7 +45,7 @@ export async function startOnboarding(
 			};
 		}
 		default:
-			throw new Error("不認得的開通 session");
+			throw new Error("unknown onboarding session");
 	}
 }
 
@@ -54,7 +54,7 @@ export async function embeddedClientSecret(
 ): Promise<string> {
 	const session = await createSession();
 	if (session.kind !== "embedded") {
-		throw new UserFacingError("開通 session 不是內嵌");
+		throw new CodedError("seller.onboardingNotEmbedded");
 	}
 	return session.clientSecret;
 }

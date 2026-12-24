@@ -985,7 +985,7 @@
       "id": "b4-5g2-website-connect-error-prefix",
       "stack": "website",
       "file": "website/lib/connect/error-text.ts",
-      "old": "if (err instanceof ConnectError) return errorText(err, defaults);",
+      "old": "if (err instanceof ConnectError) return errorText(err, texts);",
       "new": "",
       "test": "lib/connect/__tests__/error-text.unit.test.ts shows the server's localized sentence without a code prefix",
       "why": "Connect 錯誤要顯示伺服器的在地化訊息，不顯示帶代碼前綴的 message。"
@@ -998,15 +998,6 @@
       "new": "if (result.kind === \"conflict\") {",
       "test": "tests/match-review-page.test.ts ^版本衝突而重讀後仍可判定",
       "why": "版本衝突但待審仍可判定時，對話框與輸入要留著。"
-    },
-    {
-      "id": "b4-5g2-website-empty-message-default",
-      "stack": "website",
-      "file": "website/lib/connect/error-text.ts",
-      "old": "if (err instanceof UserFacingError && err.message) return err.message;",
-      "new": "if (err instanceof UserFacingError) return err.message;",
-      "test": "lib/connect/__tests__/error-text.unit.test.ts keeps a sentence the website threw for the user",
-      "why": "沒有訊息的錯誤要顯示預設文字，不顯示空白。"
     },
     {
       "id": "b4-5g2-resolve-skips-product-invalidation",

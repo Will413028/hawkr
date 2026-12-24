@@ -22,7 +22,7 @@ import { loginPath } from "@/lib/auth/redirect";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { useHasMeasures } from "@/lib/hooks/useSellerMeasures";
 import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useErrorRefText } from "@/lib/i18n/ui-text";
 import { commitDocumentNavigation } from "@/lib/navigation/document-location";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
@@ -75,6 +75,7 @@ function OnboardingMark() {
 
 export default function SellerOnboardingClient() {
 	const defaults = useDefaultErrorText();
+	const refText = useErrorRefText();
 	const storefrontText = useTranslations("content.storefront");
 	const router = useObservedRouter("seller_onboarding");
 	const searchParams = useSearchParams();
@@ -144,12 +145,12 @@ export default function SellerOnboardingClient() {
 					return;
 				}
 				setSellerLookupState("failed");
-				setError(STORE_STATE_UNKNOWN_MESSAGE);
+				setError(refText(STORE_STATE_UNKNOWN_MESSAGE));
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [status, step, signedIn, hasSeller, redirect, router]);
+	}, [status, step, signedIn, hasSeller, redirect, router, refText]);
 
 	React.useEffect(() => {
 		if (!signedIn || step !== "store") return;
@@ -248,7 +249,7 @@ export default function SellerOnboardingClient() {
 				await adoptExistingStore();
 			} else if (isAgreementOutdated(e)) {
 				setTermsAccepted(false);
-				setError(AGREEMENT_OUTDATED_NOTICE);
+				setError(refText(AGREEMENT_OUTDATED_NOTICE));
 			} else {
 				setError(actionErrorText(e, defaults));
 			}

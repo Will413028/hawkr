@@ -28,17 +28,19 @@ import {
 } from "@/lib/addresses/repo";
 import {
 	type AddressFormValues,
+	addressErrorRef,
 	addressFormResolver,
 	normalizePhone,
 } from "@/lib/addresses/schema";
 import { actionErrorText } from "@/lib/connect/error-text";
+import type { ErrorCode } from "@/lib/errors/coded";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
 	formActionFailure,
 	formActionSuccess,
 } from "@/lib/forms/action-result";
 import { useAddresses } from "@/lib/hooks/useAddresses";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useErrorRefText } from "@/lib/i18n/ui-text";
 
 export default function AddressesClient() {
 	const t = useTranslations("account.addresses");
@@ -210,6 +212,7 @@ function AddressPickerSheet({
 	onUpdate?: (id: string, etag: string, body: AddressUpdate) => Promise<void>;
 	onClose: () => void;
 }) {
+	const errorRefText = useErrorRefText();
 	const defaults = useDefaultErrorText();
 	const locale = useLocale();
 	const [adding, setAdding] = React.useState(false);
@@ -297,10 +300,21 @@ function AddressPickerSheet({
 
 	if (!open) return null;
 
-	const errorFor = (field: keyof AddressFormValues) =>
-		touchedFields[field] || submitCount > 0
-			? errors[field]?.message
+	const errorFor = (field: keyof AddressFormValues) => {
+		const message =
+			touchedFields[field] || submitCount > 0
+				? errors[field]?.message
+				: undefined;
+		return message
+			? errorRefText(
+					addressErrorRef(message as ErrorCode, {
+						regionCode,
+						countyCode,
+						locality,
+					}),
+				)
 			: undefined;
+	};
 
 	const submitAddress = handleSubmit(async (values) => {
 		setFormError(null);

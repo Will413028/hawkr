@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { createTranslator } from "next-intl";
+import zhTW from "../../messages/zh-TW.json" with { type: "json" };
 import {
 	type MockBuyerAddress,
 	mockBuyerAddresses,
@@ -577,7 +579,15 @@ test.describe("procurement assistant — reply/reasoning + no snapshot UI", {
 		});
 		await inlineAnswer.fill("30 箱");
 		await questionCard.getByRole("button", { name: "送出答案" }).click();
-		await expect(page.getByText("數量請只輸入數字，例如 50。")).toBeVisible();
+		await expect(
+			page.getByText(
+				createTranslator({
+					locale: "zh-TW",
+					messages: zhTW,
+					namespace: "errors.procurement",
+				})("answerDigitsOnly", { field: "quantity" }),
+			),
+		).toBeVisible();
 		expect(flow.answerRequests).toHaveLength(0);
 		await inlineAnswer.fill("30");
 		await questionCard.getByRole("button", { name: "送出答案" }).click();

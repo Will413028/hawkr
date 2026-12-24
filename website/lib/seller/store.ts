@@ -7,6 +7,7 @@ import {
 	type Store,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { imageUri } from "../media/image";
 
 export type MyStore = GetMyStoreResponse;
@@ -50,8 +51,8 @@ export function missingRequirements(
 	return missingOf(my, SellerCapability.PUBLIC_LISTING);
 }
 
-export const STORE_STATE_UNKNOWN_MESSAGE =
-	"目前無法確認商店狀態，請重新整理後再試一次";
+export const STORE_STATE_UNKNOWN_MESSAGE: ErrorRef =
+	errorRef("store.stateUnknown");
 
 export function isStoreCertified(my: MyStore | null | undefined): boolean {
 	const missing = missingRequirements(my);

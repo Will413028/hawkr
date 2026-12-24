@@ -7,6 +7,7 @@ import {
 	SellerAppService,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { sellerAppClient } from "@/lib/connect/seller";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 
 export type SellerMeasure = Measure;
 
@@ -28,7 +29,7 @@ export async function fetchMyMeasures(
 		});
 		measures.push(...res.measures);
 		if (res.nextPageToken !== "" && res.nextPageToken === pageToken) {
-			throw new Error("ListMyMeasures 的 next_page_token 沒有前進");
+			throw new Error("ListMyMeasures next_page_token did not advance");
 		}
 		pageToken = res.nextPageToken;
 	} while (pageToken !== "");
@@ -47,7 +48,7 @@ export async function fetchMyMeasure(
 	client: () => SellerClient = sellerAppClient,
 ): Promise<SellerMeasure> {
 	const res = await client().getMyMeasure({ measureId });
-	if (!res.measure) throw new Error("GetMyMeasure 的回應沒有措施");
+	if (!res.measure) throw new Error("GetMyMeasure response has no measure");
 	return res.measure;
 }
 
@@ -68,7 +69,7 @@ export async function submitMeasureAppeal(
 		evidenceStagedTokens: input.evidenceStagedTokens,
 		etag: measure.etag,
 	});
-	if (!res.measure) throw new Error("SubmitAppeal 的回應沒有措施");
+	if (!res.measure) throw new Error("SubmitAppeal response has no measure");
 	return res.measure;
 }
 
@@ -83,7 +84,8 @@ export async function submitMeasureRemediation(
 		evidenceStagedTokens: input.evidenceStagedTokens,
 		etag: measure.etag,
 	});
-	if (!res.measure) throw new Error("RequestRemediation 的回應沒有措施");
+	if (!res.measure)
+		throw new Error("RequestRemediation response has no measure");
 	return res.measure;
 }
 
@@ -136,16 +138,24 @@ export function appealFieldErrors(
 	return result;
 }
 
-export const APPEAL_CONFLICT_NOTICE =
-	"這項措施已更新，已載入最新內容，請確認後再送出申覆";
+export const APPEAL_CONFLICT_NOTICE: ErrorRef = errorRef(
+	"measure.appealConflict",
+);
 
-export const APPEAL_UNAVAILABLE_NOTICE = "這項措施目前不能提出申覆";
-export const APPEAL_RELOAD_FAILED_NOTICE = "無法載入最新版本，請稍後再試。";
+export const APPEAL_UNAVAILABLE_NOTICE: ErrorRef = errorRef(
+	"measure.appealUnavailable",
+);
+export const APPEAL_RELOAD_FAILED_NOTICE: ErrorRef = errorRef(
+	"measure.reloadFailed",
+);
 
-export const REMEDIATION_CONFLICT_NOTICE =
-	"這項措施已更新，已載入最新內容，請確認後再送出請求";
+export const REMEDIATION_CONFLICT_NOTICE: ErrorRef = errorRef(
+	"measure.remediationConflict",
+);
 
-export const REMEDIATION_UNAVAILABLE_NOTICE = "這項措施目前不能請求解除";
+export const REMEDIATION_UNAVAILABLE_NOTICE: ErrorRef = errorRef(
+	"measure.remediationUnavailable",
+);
 
 function firstUnavailableMessage(
 	unavailabilities: readonly { message?: { message: string } }[],
@@ -162,7 +172,7 @@ export function appealBlockedReason(
 
 export function appealClosedNotice(
 	measure: Pick<SellerMeasure, "appealUnavailabilities">,
-): string {
+): MeasureNotice {
 	return appealBlockedReason(measure) ?? APPEAL_UNAVAILABLE_NOTICE;
 }
 
@@ -174,15 +184,17 @@ export function remediationBlockedReason(
 
 export function remediationClosedNotice(
 	m: Pick<SellerMeasure, "remediationUnavailabilities">,
-): string {
+): MeasureNotice {
 	return remediationBlockedReason(m) ?? REMEDIATION_UNAVAILABLE_NOTICE;
 }
 
+export type MeasureNotice = string | ErrorRef;
+
 export type AppealFailureOutcome =
-	| { kind: "closed"; latest: SellerMeasure; notice: string }
-	| { kind: "refreshed"; latest: SellerMeasure; notice: string }
+	| { kind: "closed"; latest: SellerMeasure; notice: MeasureNotice }
+	| { kind: "refreshed"; latest: SellerMeasure; notice: MeasureNotice }
 	| { kind: "fields"; fields: AppealFieldErrors }
-	| { kind: "message"; text: string };
+	| { kind: "message"; text: MeasureNotice };
 
 interface RequestFailureSpec {
 	failure: (
@@ -190,8 +202,8 @@ interface RequestFailureSpec {
 		defaults: DefaultErrorText,
 	) => ReturnType<typeof appealFailure>;
 	canSubmit: (m: SellerMeasure) => boolean;
-	conflictNotice: string;
-	closedNotice: (m: SellerMeasure) => string;
+	conflictNotice: ErrorRef;
+	closedNotice: (m: SellerMeasure) => MeasureNotice;
 }
 
 const APPEAL_SPEC: RequestFailureSpec = {

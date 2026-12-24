@@ -51,6 +51,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		null,
 	);
 	const defaultErrors = useDefaultErrorText();
+	const te = useTranslations("errors.account");
 	const [error, setError] = React.useState<string | null>(null);
 	const [pendingCrop, setPendingCrop] = React.useState<{
 		item: OrderLine;
@@ -103,7 +104,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		if (!draft || draft.submitted || !files || files.length === 0) return;
 		const room = REVIEW_PHOTO_LIMIT - draft.photos.length;
 		if (room <= 0) {
-			setError(`最多只能上傳 ${REVIEW_PHOTO_LIMIT} 張照片`);
+			setError(te("reviewPhotoLimit", { limit: REVIEW_PHOTO_LIMIT }));
 			return;
 		}
 		setError(null);

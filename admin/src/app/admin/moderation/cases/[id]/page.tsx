@@ -19,7 +19,7 @@ import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNot
 import { measureStateBadge } from "@/app/admin/merchants/[id]/measure";
 import { Button, Dialog, StatusBadge, useToast } from "@/components/UI";
 import { type ConflictText, runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { policyCategoryText } from "@/lib/policy-category";
 import {
 	CASE_CONFLICT_TEXT,
@@ -133,7 +133,7 @@ export default function ModerationCaseDetailPage() {
 				showToast(result.text, "warning");
 				return;
 			}
-			throw new Error(result.text);
+			throw new ShownError(result.text);
 		}
 		setDialog(false);
 	};

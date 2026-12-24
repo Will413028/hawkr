@@ -6,13 +6,9 @@ import {
 	uploadPublicFile,
 } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
-import { createUiText, type Translate } from "@hawkr/ui-text/format";
-import { commonUnknown, mediaRejectReason } from "@hawkr/ui-text/keys";
-import { createTranslator } from "next-intl";
 import { authedTransport } from "@/lib/connect/transport";
-import { UserFacingError } from "@/lib/errors/user-facing-error";
-import { activeLocale } from "@/lib/intl/active-locale";
-import { messagesFor } from "@/lib/intl/config";
+import { CodedError } from "@/lib/errors/coded";
+import { MediaRejectedError } from "@/lib/errors/media-rejected-error";
 
 export interface UploadedAsset {
 	previewUrl: string;
@@ -81,23 +77,12 @@ const xhrPut: PutTransport = (req) =>
 				status: xhr.status,
 				headers: { get: (name) => xhr.getResponseHeader(name) },
 			});
-		xhr.onerror = () => reject(new UserFacingError("上傳失敗（網路錯誤）"));
-		xhr.onabort = () => reject(new UserFacingError("上傳已取消"));
+		xhr.onerror = () =>
+			reject(new UploadError("put_failed", "upload request failed"));
+		xhr.onabort = () => reject(new UploadError("aborted", "upload aborted"));
 		req.signal?.addEventListener("abort", () => xhr.abort());
 		xhr.send(req.body);
 	});
-
-function rejectText(reason: number): string {
-	const locale = activeLocale();
-	const ut = createUiText(
-		createTranslator({
-			locale,
-			messages: messagesFor(locale),
-			namespace: "uitext",
-		}) as unknown as Translate,
-	);
-	return ut(mediaRejectReason(reason) ?? commonUnknown());
-}
 
 async function uploadImageFileWith(
 	upload: PublicUploader,
@@ -106,23 +91,18 @@ async function uploadImageFileWith(
 	options?: UploadImageOptions,
 ): Promise<UploadedAsset> {
 	if (!file.type.startsWith("image/")) {
-		throw new UserFacingError("僅支援圖片檔案 (JPEG / PNG / WebP)");
+		throw new CodedError("upload.imageOnly");
 	}
 	const uploadFile =
 		options?.compress === false ? file : await prepareImageForUpload(file);
 	if (uploadFile.size > DEFAULT_MAX_BYTES) {
-		throw new UserFacingError(
-			`檔案太大（${formatBytes(uploadFile.size)}），請壓縮到 10 MB 以下再試`,
-		);
+		throw new CodedError("upload.tooLarge", {
+			size: formatBytes(uploadFile.size),
+		});
 	}
-	const outcome = await upload(uploadFile, onProgress).catch((err: unknown) => {
-		if (err instanceof UploadError) {
-			throw new UserFacingError(err.message, { cause: err });
-		}
-		throw err;
-	});
+	const outcome = await upload(uploadFile, onProgress);
 	if (outcome.state === "rejected") {
-		throw new UserFacingError(rejectText(outcome.reason));
+		throw new MediaRejectedError(outcome.reason);
 	}
 	return {
 		previewUrl: URL.createObjectURL(uploadFile),
@@ -205,7 +185,7 @@ function loadHtmlImage(file: File): Promise<HTMLImageElement> {
 		};
 		image.onerror = () => {
 			URL.revokeObjectURL(url);
-			reject(new UserFacingError("圖片讀取失敗"));
+			reject(new CodedError("upload.imageUnreadable"));
 		};
 		image.src = url;
 	});

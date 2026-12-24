@@ -24,6 +24,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 
 type Init = Parameters<typeof create<typeof GetMyStoreResponseSchema>>[1];
 
@@ -271,8 +272,8 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 const OWNER_LINE = "聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。";
-const STORE_READ_ONLY = "商店目前無法編輯，這裡只能檢視";
-const SESSION_READ_ONLY = "本工作階段沒有核發店面編輯權限，這裡只能檢視";
+const STORE_READ_ONLY = messages.errors.sellerProfile.storeReadOnly;
+const SESSION_READ_ONLY = messages.errors.sellerProfile.sessionReadOnly;
 
 function nameField() {
 	return screen.findByLabelText("商店名稱") as Promise<HTMLInputElement>;
@@ -371,7 +372,7 @@ describe("SellerProfileClient delegated view", () => {
 		await save();
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
 		expect(mocks.toastError.mock.calls[0]?.[0]).toBe(
-			"商店資料已在其他地方更新",
+			messages.errors.sellerProfile.changedElsewhere,
 		);
 		expect(mocks.fetchMyStore).toHaveBeenCalled();
 	});
@@ -511,7 +512,7 @@ describe("SellerProfileClient writes", () => {
 
 		await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
 		expect(mocks.toastError.mock.calls[0]?.[0]).toBe(
-			"商店資料已在其他地方更新",
+			messages.errors.sellerProfile.changedElsewhere,
 		);
 		expect((screen.getByLabelText("商店名稱") as HTMLInputElement).value).toBe(
 			"衝突時輸入的店名",
@@ -564,7 +565,7 @@ describe("SellerProfileClient writes", () => {
 			await mocks.brandingProps?.onError("上傳失敗", conflict());
 		});
 		expect(mocks.toastError.mock.calls[0]?.[0]).toBe(
-			"商店資料已在其他地方更新",
+			messages.errors.sellerProfile.changedElsewhere,
 		);
 		expect((screen.getByLabelText("商店名稱") as HTMLInputElement).value).toBe(
 			"輸入的店名",

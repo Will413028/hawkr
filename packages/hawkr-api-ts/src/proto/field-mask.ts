@@ -20,16 +20,18 @@ function check(root: DescMessage, path: string): void {
 		const field = message.fields.find((f) => f.name === segment);
 		if (!field) {
 			throw new Error(
-				`update_mask 路徑 ${path}：欄位 ${segment} 不存在於 ${root.typeName}`,
+				`update_mask path ${path}: field ${segment} does not exist in ${root.typeName}`,
 			);
 		}
 		if (i === segments.length - 1) return;
 		if (field.fieldKind !== "message") {
-			throw new Error(`update_mask 路徑 ${path}：${segment} 不是訊息欄位`);
+			throw new Error(
+				`update_mask path ${path}: ${segment} is not a message field`,
+			);
 		}
 		if (!field.oneof) {
 			throw new Error(
-				`update_mask 路徑 ${path}：${segment} 不是 oneof 的子訊息，路徑只能停在它`,
+				`update_mask path ${path}: ${segment} is not a oneof submessage, the path must stop at it`,
 			);
 		}
 		message = field.message;

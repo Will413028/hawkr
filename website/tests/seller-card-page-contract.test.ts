@@ -26,7 +26,7 @@ test("seller card renders only authoritative seller products with an honest empt
 	assert.match(page, /getCachedStoreProducts\(storeId, 8, locale\)/);
 	assert.doesNotMatch(page, /mock|fixture|placeholderProduct/i);
 	assert.match(rail, /這間店目前還沒有上架商品/);
-	assert.match(rail, /商品暫時無法載入/);
+	assert.match(rail, /tError\("productsUnavailable"\)/);
 	assert.match(rail, /data-seller-card-product-rail/);
 	assert.match(
 		styles,

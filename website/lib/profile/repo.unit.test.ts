@@ -62,7 +62,7 @@ describe("buyer profile Connect contract", () => {
 					{ nickname: "新買家", gender: undefined, birthDate: malformed },
 					loaded,
 				),
-			).rejects.toThrow("生日格式不正確");
+			).rejects.toMatchObject({ code: "account.birthDateInvalid" });
 		}
 		expect(rpc.updateProfile).not.toHaveBeenCalled();
 	});

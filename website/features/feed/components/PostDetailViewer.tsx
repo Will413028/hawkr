@@ -114,6 +114,7 @@ function PostPage({
 	canNext?: boolean;
 	readOnly?: boolean;
 }) {
+	const te = useTranslations("errors.discovery");
 	const storefrontText = useTranslations("content.storefront");
 	const [detail] = React.useState<PostDetail | null>(null);
 	const {
@@ -280,7 +281,7 @@ function PostPage({
 				return;
 			} catch {}
 		}
-		setNotice("分享連結尚未支援，請手動複製網址列");
+		setNotice(te("shareUnsupported"));
 	};
 
 	const hasMedia = images.length > 0 && Boolean(images[activeImage]);

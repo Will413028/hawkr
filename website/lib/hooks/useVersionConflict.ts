@@ -1,16 +1,8 @@
 "use client";
 
 import * as React from "react";
-
-export const VERSION_CONFLICT_RELOAD_FAILED =
-	"無法載入最新版本，請重新整理後再試。";
-
-export function versionConflictNotice(
-	subject: string,
-	action = "儲存",
-): string {
-	return `${subject}已在其他地方更新，已載入最新版本，你輸入的內容仍保留，請確認後再${action}。`;
-}
+import { errorRef } from "@/lib/errors/coded";
+import { useErrorRefText } from "@/lib/i18n/ui-text";
 
 interface Options<T> {
 	reload: () => Promise<T>;
@@ -20,20 +12,27 @@ interface Options<T> {
 	notify: (message: string) => void;
 
 	notice: string;
+
+	reloadFailed?: string;
 }
 
 export function useVersionConflict<T>(
 	options: Options<T>,
 ): (notice?: string) => Promise<boolean> {
-	const latest = React.useRef(options);
-	latest.current = options;
+	const errorRefText = useErrorRefText();
+	const latest = React.useRef({ options, errorRefText });
+	latest.current = { options, errorRefText };
 	return React.useCallback(async (notice?: string) => {
-		const { reload, adopt, notify, notice: defaultNotice } = latest.current;
+		const { options, errorRefText } = latest.current;
+		const { reload, adopt, notify, notice: defaultNotice } = options;
 		let fresh: T;
 		try {
 			fresh = await reload();
 		} catch {
-			notify(VERSION_CONFLICT_RELOAD_FAILED);
+			notify(
+				options.reloadFailed ??
+					errorRefText(errorRef("common.versionReloadFailed")),
+			);
 			return false;
 		}
 		notify(adopt(fresh) ?? notice ?? defaultNotice);

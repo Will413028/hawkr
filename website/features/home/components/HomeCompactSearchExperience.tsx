@@ -2,6 +2,7 @@
 
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import AppImage from "@/components/shared/AppImage";
@@ -64,6 +65,7 @@ export default function HomeCompactSearchExperience({
 	onDismiss,
 	onNavigate,
 }: HomeCompactSearchExperienceProps) {
+	const te = useTranslations("errors.discovery");
 	const searchQueries = useHomeSearchQueries(open, requestQuery);
 	const suggestions = searchQueries.suggestions.data ?? [];
 	const products = searchQueries.products.data?.items ?? [];
@@ -169,7 +171,7 @@ export default function HomeCompactSearchExperience({
 							</div>
 							{productError && searchQueries.products.data ? (
 								<p role="alert" className="m-0 text-hk-body text-xs">
-									商品結果更新失敗，先顯示上次結果。
+									{te("productsStale")}
 									<button
 										type="button"
 										className="min-h-11 px-2 text-hk-primary font-semibold"
@@ -188,10 +190,10 @@ export default function HomeCompactSearchExperience({
 									role="alert"
 								>
 									<strong className="text-hk-heading text-sm">
-										商品結果暫時載入失敗
+										{te("productsFailed")}
 									</strong>
 									<p className="mt-1 text-hk-body text-xs">
-										搜尋文字已保留，可以重新載入。
+										{te("queryKeptHint")}
 									</p>
 									<button
 										type="button"
@@ -272,7 +274,7 @@ export default function HomeCompactSearchExperience({
 								</strong>
 								{suggestError && searchQueries.suggestions.data ? (
 									<p role="alert" className="m-0 text-hk-body text-xs">
-										關鍵字建議更新失敗，先顯示上次結果。
+										{te("suggestionsStale")}
 										<button
 											type="button"
 											className="min-h-11 px-2 text-hk-primary font-semibold"
@@ -288,7 +290,7 @@ export default function HomeCompactSearchExperience({
 								) : suggestError && !searchQueries.suggestions.data ? (
 									<div className="grid gap-2" role="alert">
 										<p className="m-0 text-hk-body text-xs">
-											關鍵字建議暫時載入失敗。
+											{te("suggestionsFailed")}
 										</p>
 										<button
 											type="button"
@@ -338,7 +340,7 @@ export default function HomeCompactSearchExperience({
 										{popularHashtagsQuery.isPending
 											? "熱門標籤載入中…"
 											: popularHashtagsQuery.isError
-												? "熱門標籤暫時無法載入，仍可直接輸入商品名稱搜尋。"
+												? te("hashtagsFailed")
 												: "目前沒有熱門標籤，試試直接輸入商品名稱搜尋。"}
 									</p>
 								) : null}

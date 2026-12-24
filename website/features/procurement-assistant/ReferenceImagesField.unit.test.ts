@@ -1,4 +1,3 @@
-import { UserFacingError } from "@/lib/errors/user-facing-error";
 // @vitest-environment jsdom
 
 import {
@@ -12,6 +11,8 @@ import {
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CodedError, errorRef } from "@/lib/errors/coded";
+import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
 import messages from "@/messages/zh-TW.json";
 import ClarifyQuestionCard from "./ClarifyQuestionCard";
 import ReferenceImagesField, {
@@ -129,11 +130,13 @@ describe("參考圖欄位", () => {
 
 	it("上傳失敗顯示錯誤，已附的圖不動", async () => {
 		const upload = vi.fn<ReferenceImageUpload>(async () => {
-			throw new UserFacingError("檔案太大");
+			throw new CodedError("upload.imageUnreadable");
 		});
 		const { onChange, pick, inputs } = mount([image(1)], upload);
 		pick(inputs()[1]);
-		expect((await screen.findByRole("alert")).textContent).toBe("檔案太大");
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			errorRefTextFor("zh-TW", errorRef("upload.imageUnreadable")),
+		);
 		expect(onChange).not.toHaveBeenCalled();
 	});
 

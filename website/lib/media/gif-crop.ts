@@ -1,4 +1,4 @@
-import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { CodedError, type ErrorCode } from "@/lib/errors/coded";
 import {
 	type CropAreaPixels,
 	calculateContainedOutputSize,
@@ -26,13 +26,13 @@ import {
 export const GIF_CROP_MAX_BYTES = PROTOCOL_MAX_BYTES;
 export const GIF_CROP_MAX_EDGE = PROTOCOL_MAX_EDGE;
 
-export class GifCropError extends UserFacingError {
-	readonly code: GifCropErrorCode;
+export class GifCropError extends CodedError {
+	readonly failure: GifCropErrorCode;
 
-	constructor(code: GifCropErrorCode, message: string) {
-		super(message);
+	constructor(failure: GifCropErrorCode, code: ErrorCode) {
+		super(code);
 		this.name = "GifCropError";
-		this.code = code;
+		this.failure = failure;
 	}
 }
 
@@ -46,17 +46,17 @@ export interface AnimatedGifCropOptions extends GifEditSettings {
 }
 
 function abortError(): DOMException {
-	return new DOMException("GIF 處理已取消", "AbortError");
+	return new DOMException("gif processing aborted", "AbortError");
 }
 
 function assertCropArea(area: CropAreaPixels): void {
 	for (const value of [area.x, area.y, area.width, area.height]) {
 		if (!Number.isFinite(value)) {
-			throw new GifCropError("invalid-crop", "圖片取景範圍無效，請重試。");
+			throw new GifCropError("invalid-crop", "gif.cropInvalidRetry");
 		}
 	}
 	if (area.x < 0 || area.y < 0 || area.width <= 0 || area.height <= 0) {
-		throw new GifCropError("invalid-crop", "圖片取景範圍無效，請重試。");
+		throw new GifCropError("invalid-crop", "gif.cropInvalidRetry");
 	}
 }
 
@@ -66,22 +66,19 @@ export async function cropAnimatedGifFile(
 	options: AnimatedGifCropOptions,
 ): Promise<File> {
 	if (!isGifUploadFile(file)) {
-		throw new GifCropError("invalid-file", "選取的檔案不是 GIF 動畫。");
+		throw new GifCropError("invalid-file", "gif.notAnimated");
 	}
 	if (file.size > GIF_CROP_MAX_BYTES) {
-		throw new GifCropError(
-			"resource-limit",
-			"GIF 超過 10 MB，請先縮小檔案後再試。",
-		);
+		throw new GifCropError("resource-limit", "gif.tooLarge");
 	}
 	assertCropArea(area);
 	if (!Number.isFinite(options.containAspect) || options.containAspect <= 0) {
-		throw new GifCropError("invalid-crop", "圖片輸出比例無效，請重試。");
+		throw new GifCropError("invalid-crop", "gif.ratioInvalid");
 	}
 	if (options.signal?.aborted) throw abortError();
 	const requestedMaxOutput = options.maxOutput ?? GIF_CROP_MAX_EDGE;
 	if (!Number.isFinite(requestedMaxOutput) || requestedMaxOutput < 4) {
-		throw new GifCropError("invalid-crop", "圖片輸出尺寸無效，請重試。");
+		throw new GifCropError("invalid-crop", "gif.outputSizeInvalid");
 	}
 	const maxOutput = Math.min(requestedMaxOutput, GIF_CROP_MAX_EDGE);
 	const candidateSizes = options.autoFit
@@ -105,17 +102,14 @@ export async function cropAnimatedGifFile(
 	let buffer = await normalized.arrayBuffer();
 	if (options.signal?.aborted) throw abortError();
 	if (buffer.byteLength < 6) {
-		throw new GifCropError("invalid-file", "GIF 檔案已損壞或無法讀取。");
+		throw new GifCropError("invalid-file", "gif.corrupt");
 	}
 	const signature = String.fromCharCode(...new Uint8Array(buffer, 0, 6));
 	if (signature !== "GIF87a" && signature !== "GIF89a") {
-		throw new GifCropError("invalid-file", "GIF 檔案已損壞或無法讀取。");
+		throw new GifCropError("invalid-file", "gif.corrupt");
 	}
 	if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") {
-		throw new GifCropError(
-			"unsupported-browser",
-			"目前的瀏覽器無法處理 GIF 動畫，請更新瀏覽器後再試。",
-		);
+		throw new GifCropError("unsupported-browser", "gif.browserUnsupported");
 	}
 
 	for (let attempt = 0; attempt < outputSizes.length; attempt += 1) {
@@ -140,15 +134,15 @@ export async function cropAnimatedGifFile(
 			if (options.signal?.aborted) throw abortError();
 			if (
 				!(error instanceof GifCropError) ||
-				(error.code !== "output-too-large" &&
-					error.code !== "output-resource-limit") ||
+				(error.failure !== "output-too-large" &&
+					error.failure !== "output-resource-limit") ||
 				attempt === outputSizes.length - 1
 			) {
 				throw error;
 			}
 		}
 	}
-	throw new GifCropError("processing-failed", "GIF 動畫處理失敗，請重試。");
+	throw new GifCropError("processing-failed", "gif.processFailed");
 }
 
 function runWorkerAttempt(
@@ -194,15 +188,12 @@ function runWorkerAttempt(
 				return;
 			}
 			if (message.type === "error") {
-				settleReject(new GifCropError(message.code, message.message));
+				settleReject(new GifCropError(message.failure, message.code));
 				return;
 			}
 			if (message.buffer.byteLength > GIF_CROP_MAX_BYTES) {
 				settleReject(
-					new GifCropError(
-						"output-too-large",
-						"調整後的 GIF 超過 10 MB，請縮短動畫或改用較小的 GIF。",
-					),
+					new GifCropError("output-too-large", "gif.outputTooLargeShorten"),
 				);
 				return;
 			}
@@ -220,10 +211,7 @@ function runWorkerAttempt(
 		};
 		worker.onerror = () => {
 			settleReject(
-				new GifCropError(
-					"processing-failed",
-					"GIF 動畫處理失敗，原圖尚未上傳。請重試或更換圖片。",
-				),
+				new GifCropError("processing-failed", "gif.processFailedNotUploaded"),
 			);
 		};
 		options.signal?.addEventListener("abort", handleAbort, { once: true });
@@ -245,9 +233,7 @@ function runWorkerAttempt(
 		try {
 			worker.postMessage(request, [buffer]);
 		} catch {
-			settleReject(
-				new GifCropError("processing-failed", "GIF 動畫處理失敗，請重試。"),
-			);
+			settleReject(new GifCropError("processing-failed", "gif.processFailed"));
 		}
 	});
 }

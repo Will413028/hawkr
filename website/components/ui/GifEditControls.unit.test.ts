@@ -161,16 +161,15 @@ describe("GIF editor source lifecycle", () => {
 	});
 
 	it("keeps inspection failures locked and exposes actionable preflight errors", async () => {
-		const message = "GIF 超過處理範圍，請縮短動畫後再試。";
 		inspect.mockRejectedValueOnce(
-			new GifPreflightError("resource-limit", message),
+			new GifPreflightError("resource-limit", "gif.tooComplex"),
 		);
 		const file = sourceFile();
 		const hook = renderHook(() => useGifEditor(file, true));
 		await waitFor(() => expect(hook.result.current.loading).toBe(false));
 		expect(hook.result.current.ready).toBe(false);
 		expect(hook.result.current.metadata).toBeNull();
-		expect(hook.result.current.error).toBe(message);
+		expect(hook.result.current.error).toBe(messages.errors.gif.tooComplex);
 	});
 });
 

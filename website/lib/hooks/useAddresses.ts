@@ -16,7 +16,7 @@ import {
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
 import { optionalErrorText } from "@/lib/connect/error-text";
-import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { CodedError } from "@/lib/errors/coded";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
@@ -158,7 +158,7 @@ export function useAddresses(): UseAddressesResult {
 			const target = cached?.addresses.find(
 				(address) => String(address.id) === String(id),
 			);
-			if (!target) throw new UserFacingError("地址版本資訊不存在，請重新載入");
+			if (!target) throw new CodedError("account.addressVersionMissing");
 			await setDefaultAddress(id, target.etag);
 		},
 		onMutate: async (id) => {

@@ -2,11 +2,11 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { describe, expect, it } from "vitest";
-import { UserFacingError } from "../../errors/user-facing-error";
+import en from "@/messages/en.json";
+import zhTW from "@/messages/zh-TW.json";
+import { CodedError } from "../../errors/coded";
 import { defaultErrorTextFor } from "../../i18n/ui-text";
 import { actionErrorText, optionalErrorText } from "../error-text";
-
-const defaults = (code: Code) => `default-${Code[code]}`;
 
 function localized(code: Code, message: string): ConnectError {
 	const err = new ConnectError("developer only detail", code);
@@ -47,21 +47,39 @@ describe.each(["zh-TW", "en"] as const)("actionErrorText in %s", (locale) => {
 	});
 });
 
+describe.each([
+	["zh-TW", zhTW],
+	["en", en],
+] as const)("coded errors in %s", (locale, messages) => {
+	const texts = defaultErrorTextFor(locale);
+
+	it("shows the sentence of the code in that language", () => {
+		expect(actionErrorText(new CodedError("image.loadFailed"), texts)).toBe(
+			messages.errors.image.loadFailed,
+		);
+	});
+
+	it("fills the values into the sentence", () => {
+		expect(
+			actionErrorText(
+				new CodedError("upload.tooLarge", { size: "11.0 MB" }),
+				texts,
+			),
+		).toBe(messages.errors.upload.tooLarge.replace("{size}", "11.0 MB"));
+	});
+});
+
 describe("actionErrorText", () => {
-	it("keeps a sentence the website threw for the user", () => {
-		expect(actionErrorText(new UserFacingError("圖片載入失敗"), defaults)).toBe(
-			"圖片載入失敗",
-		);
-		expect(actionErrorText(new UserFacingError(""), defaults)).toBe(
-			"default-Unknown",
-		);
-		expect(actionErrorText("x", defaults)).toBe("default-Unknown");
+	const texts = defaultErrorTextFor("zh-TW");
+
+	it("treats anything it does not know as unknown", () => {
+		expect(actionErrorText("x", texts)).toBe(texts(Code.Unknown));
 	});
 
 	it("is silent when there is no error", () => {
-		expect(optionalErrorText(null, defaults)).toBeNull();
-		expect(optionalErrorText(new Error("raw"), defaults)).toBe(
-			"default-Unknown",
+		expect(optionalErrorText(null, texts)).toBeNull();
+		expect(optionalErrorText(new Error("raw"), texts)).toBe(
+			texts(Code.Unknown),
 		);
 	});
 });

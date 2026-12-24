@@ -264,7 +264,7 @@ test("商店設定：唯讀時不渲染儲存鍵，提示也不再承諾寫入",
 
 	assert.match(
 		text,
-		/\{!canWrite\s*\?\s*sessionCanWrite\s*\?\s*"商店目前無法編輯[^"]*"\s*:\s*"本工作階段沒有核發店面編輯權限[^"]*"/,
+		/\{!canWrite\s*\?\s*sessionCanWrite\s*\?\s*tError\("storeReadOnly"\)\s*:\s*tError\("sessionReadOnly"\)/,
 		"唯讀時的提示仍寫著「將以平台管理員身分寫入」⇒ 指向一顆已經不在的按鈕",
 	);
 });

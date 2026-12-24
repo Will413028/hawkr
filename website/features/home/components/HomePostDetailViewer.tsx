@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import AppIcon from "@/components/shared/AppIcon";
@@ -123,6 +124,7 @@ function HomePostDetailStatusDialog({
 	onClose: () => void;
 	onRetry: (retryButton: HTMLButtonElement, dialog: HTMLDivElement) => void;
 }) {
+	const te = useTranslations("errors.discovery");
 	const dialogRef = React.useRef<HTMLDivElement>(null);
 	const closeButtonRef = React.useRef<HTMLButtonElement>(null);
 
@@ -204,10 +206,10 @@ function HomePostDetailStatusDialog({
 					<>
 						<div role="alert">
 							<h2 className="m-0 text-xl font-black text-hk-heading">
-								貼文暫時無法載入
+								{te("postFailedTitle")}
 							</h2>
 							<p className="mb-0 mt-2 text-sm leading-relaxed text-hk-muted">
-								可能是網路暫時不穩，請再試一次。
+								{te("postFailedDescription")}
 							</p>
 						</div>
 						<button

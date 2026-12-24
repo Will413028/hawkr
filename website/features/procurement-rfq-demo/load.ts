@@ -14,9 +14,14 @@ import type {
 	DemoRequirement,
 } from "./types";
 
+export type DemoMissingField =
+	| "demoFieldItem"
+	| "demoFieldQuantity"
+	| "demoFieldUnit";
+
 export class DemoRequirementIncompleteError extends Error {
-	readonly missing: string[];
-	constructor(missing: string[]) {
+	readonly missing: DemoMissingField[];
+	constructor(missing: DemoMissingField[]) {
 		super(`demo requirement incomplete: ${missing.join(", ")}`);
 		this.name = "DemoRequirementIncompleteError";
 		this.missing = missing;
@@ -116,10 +121,10 @@ export async function loadDemoContext(requestId: string): Promise<DemoContext> {
 	const snapshot = await fetchProcurementSnapshot(requestId);
 	const requirement = toRequirement(snapshot);
 
-	const missing: string[] = [];
-	if (!requirement.item) missing.push("品項");
-	if (requirement.quantity === null) missing.push("數量");
-	if (!requirement.unit) missing.push("單位");
+	const missing: DemoMissingField[] = [];
+	if (!requirement.item) missing.push("demoFieldItem");
+	if (requirement.quantity === null) missing.push("demoFieldQuantity");
+	if (!requirement.unit) missing.push("demoFieldUnit");
 	if (missing.length > 0) throw new DemoRequirementIncompleteError(missing);
 
 	const runId = latestCandidateSearchRunId(snapshot);

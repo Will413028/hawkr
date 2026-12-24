@@ -95,7 +95,7 @@ describe("StorefrontProductPreviewDrawer", () => {
 		mocks.state.impl = () =>
 			Promise.reject(new ConnectError("boom", Code.Unavailable));
 		render(drawer(store));
-		await screen.findByText("商品資料載入失敗");
+		await screen.findByText("productLoadFailed");
 		expect(screen.getByText("重新載入")).toBeTruthy();
 		expect(screen.queryByText("目前無法預覽這項商品")).toBeNull();
 	});

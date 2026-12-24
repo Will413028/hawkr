@@ -78,6 +78,7 @@ import {
 	type SellerDataScope,
 	SellerDataScopeProvider,
 } from "@/lib/seller-data/scope";
+import messages from "@/messages/zh-TW.json";
 import { twd } from "@/tests/helpers/money";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import ProductEditorPage from "./ProductEditorPage";
@@ -744,7 +745,9 @@ describe("product editor in the delegated scope", () => {
 		});
 		await mountCreate(scope);
 		expect(screen.getByRole("button", { name: "儲存" })).toBeTruthy();
-		expect(screen.queryByText("商品資料載入失敗")).toBeNull();
+		expect(
+			screen.queryByText(messages.errors.storefront.productLoadFailed),
+		).toBeNull();
 		const read = calls.find((c) =>
 			c.url.endsWith("SellerAppService/GetMyStore"),
 		);

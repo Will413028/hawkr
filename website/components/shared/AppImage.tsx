@@ -63,7 +63,7 @@ export default function AppImage(allProps: AppImageProps) {
 	}
 
 	if (!hasUsableSrc(src) || errored) {
-		const label = fallbackLabel ?? (errored ? "圖片無法顯示" : "尚無圖片");
+		const label = fallbackLabel ?? (errored ? undefined : "尚無圖片");
 		return (
 			<ImageFallback
 				className={className}

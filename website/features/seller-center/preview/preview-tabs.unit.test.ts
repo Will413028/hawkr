@@ -125,7 +125,7 @@ describe("preview reviews tab outage", () => {
 	it("renders the error state instead of an empty list when the read fails", () => {
 		mocks.queryState = { data: undefined, isError: true };
 		const html = renderTab(PreviewReviewsTab, true);
-		expect(html).toContain("評價暫時載入不到，請稍後再試。");
+		expect(html).toContain("unavailable");
 	});
 });
 

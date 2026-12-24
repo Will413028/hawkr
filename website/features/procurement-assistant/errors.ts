@@ -12,24 +12,6 @@ export interface ProcurementError {
 	detail: string;
 }
 
-export const CONVERSATION_GONE: ProcurementError = {
-	code: "CONVERSATION_GONE",
-	detail: "這個對話已經不在了，請開一個新對話重新開始。",
-};
-
-export function isRequestNotFound(message: string): boolean {
-	return message.toLowerCase().includes("request not found");
-}
-
-export function procurementErrorFromStatus(
-	status: number,
-	reason: string,
-	message: string,
-): ProcurementError {
-	if (status === 404 || isRequestNotFound(message)) return CONVERSATION_GONE;
-	return parseProcurementError(reason, message);
-}
-
 export function parseProcurementError(
 	reason: string,
 	message: string,

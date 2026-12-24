@@ -720,6 +720,7 @@ function SellerLeadForm({
 }) {
 	const storefrontText = useTranslations("content.storefront");
 	const tCategory = useTranslations("content.productCategories");
+	const tError = useTranslations("errors.sellerLead");
 	const [lead, setLead] = React.useState<LeadState>(EMPTY_LEAD);
 	const [status, setStatus] = React.useState<
 		"idle" | "submitting" | "success" | "error"
@@ -949,7 +950,7 @@ function SellerLeadForm({
 						minLength={8}
 						maxLength={30}
 						pattern="[0-9+\(\) #\-]{8,30}"
-						title="請輸入至少 8 碼，可使用數字、加號、減號、括號或空格"
+						title={tError("phoneFormat")}
 						autoComplete="tel"
 						startContent={<AppIcon name="call" size={19} />}
 					/>
@@ -960,8 +961,9 @@ function SellerLeadForm({
 				<p className="sp-lead-form__error" role="alert">
 					<AppIcon name="danger" size={18} />
 					<span>
-						目前無法送出聯絡需求，請稍後再試，或改用
-						<Link href="/contact">聯繫合作顧問</Link>。
+						{tError.rich("submitFailed", {
+							contact: (chunks) => <Link href="/contact">{chunks}</Link>,
+						})}
 					</span>
 				</p>
 			) : null}

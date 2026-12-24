@@ -158,7 +158,7 @@ export async function fetchPostsPage({
 }: FetchPostsPageOptions = {}): Promise<PostsPage> {
 	const hashtag = normalizePostTag(tag);
 	if (storeId && hashtag) {
-		throw new Error("fetchPostsPage: storeId 與 tag 不能同時設");
+		throw new Error("fetchPostsPage: storeId and tag cannot both be set");
 	}
 	const client = viewer
 		? socialViewerClient(transport)

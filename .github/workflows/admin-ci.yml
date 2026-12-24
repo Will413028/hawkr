@@ -15,6 +15,7 @@ on:
       - '.nvmrc'
       - '.github/actions/pnpm-install/**'
       - '.github/workflows/admin-ci.yml'
+      - 'website/scripts/check-error-message.ts'
   push:
     branches: [main, dev]
     paths:
@@ -30,6 +31,7 @@ on:
       - '.nvmrc'
       - '.github/actions/pnpm-install/**'
       - '.github/workflows/admin-ci.yml'
+      - 'website/scripts/check-error-message.ts'
   workflow_dispatch:
 
 concurrency:

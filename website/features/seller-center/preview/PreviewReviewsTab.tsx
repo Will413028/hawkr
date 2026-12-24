@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import ReviewStatsCard from "@/features/sellers/reviews/ReviewStatsCard";
 import ReviewsClient from "@/features/sellers/reviews/ReviewsClient";
@@ -19,6 +20,7 @@ const wrapPagination = (pagination: React.ReactNode) => (
 );
 
 function PublicReviews() {
+	const tError = useTranslations("errors.review");
 	const { view } = usePreviewStore();
 	const query = useQuery({
 		queryKey: ["seller-preview", "reviews", view.storeId],
@@ -34,7 +36,7 @@ function PublicReviews() {
 	if (!query.data) {
 		return query.isError ? (
 			<p className="seller-profile__error" role="alert">
-				評價暫時載入不到，請稍後再試。
+				{tError("unavailable")}
 			</p>
 		) : (
 			<p role="status" aria-busy="true">

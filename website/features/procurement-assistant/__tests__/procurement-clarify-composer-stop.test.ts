@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
+import zhTW from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { ProcurementClarifyComposer } from "../ProcurementClarifyChat";
 import { runCancelCopy } from "../runtime-snapshot-contract";
@@ -93,7 +94,7 @@ describe("composer 的停止鈕", () => {
 		fireEvent.click(button);
 		expect(onStop).not.toHaveBeenCalled();
 		expect(
-			screen.getByText(/目前無法確認這一輪的執行狀態，暫時不能停止/),
+			screen.getByText(zhTW.errors.procurement.stopUnavailable),
 		).toBeTruthy();
 	});
 

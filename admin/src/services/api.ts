@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminError, adminErrorText } from "@/lib/error-text";
 import { ApiClientError } from "./api-error";
 import { AuthService } from "./auth";
 import { environmentService } from "./environment";
@@ -39,14 +40,14 @@ export async function request<T>(
 		if (response.status === 401) {
 			console.warn("API returned 401 for:", endpoint);
 			AuthService.sessionExpired();
-			throw new Error("需要重新登入或權限不足");
+			throw new AdminError("session.denied");
 		}
 
 		if (response.status === 404) {
 			console.warn("API returned 404 for:", endpoint);
 			const data = await response.json().catch(() => null);
 			throw new ApiClientError(
-				data?.message || "API 端點不存在",
+				data?.message || adminErrorText("api.endpointMissing"),
 				data?.code,
 				data?.traceId,
 				data?.data,
@@ -58,7 +59,7 @@ export async function request<T>(
 		if (data && typeof data.code === "number") {
 			if (data.code === 401) {
 				console.warn("API returned code 401 for:", endpoint);
-				throw new Error("需要重新登入或權限不足");
+				throw new AdminError("session.denied");
 			}
 			if (data.code !== 0) {
 				throw new ApiClientError(
@@ -84,7 +85,7 @@ export async function request<T>(
 		clearTimeout(timeoutId);
 		if (error instanceof Error && error.name === "AbortError") {
 			console.error("API Request Timed Out");
-			throw new Error("請求超時，請檢查網路連線");
+			throw new AdminError("api.timeout");
 		}
 		console.error("API Error:", error);
 		throw error;

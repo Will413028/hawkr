@@ -31,6 +31,10 @@ vi.mock("@/lib/hooks/useSellerSubscription", () => ({
 
 import SellerSubscribeButton from "./SellerSubscribeButton";
 
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
 afterEach(() => {
 	cleanup();
 	harness.useSellerSubscription.mockClear();

@@ -16,7 +16,8 @@ import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import GifEditControls, { useGifEditor } from "@/components/ui/GifEditControls";
 import { Input } from "@/components/ui/Input";
-import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { CodedError } from "@/lib/errors/coded";
+import { useErrorRefText } from "@/lib/i18n/ui-text";
 import {
 	type AlphaAnalysis,
 	AVATAR_BACKGROUND_PRESETS,
@@ -284,6 +285,7 @@ export function ImageCropDialog({
 	onClose,
 }: ImageCropDialogProps) {
 	const t = useTranslations("upload");
+	const errorRefText = useErrorRefText();
 	const config = resolveCropConfig(crop);
 	const isSellerCoverEditor = config.sellerCoverEditor === true;
 	const isProductEditor = config.productEditor === true;
@@ -1052,7 +1054,8 @@ export function ImageCropDialog({
 			let requirePreview = previewOnly;
 			if (isPostEditor && isGifUploadFile(current)) {
 				if (!area) {
-					throw new UserFacingError(t("cropNotReady"));
+					setProcessingError(t("cropNotReady"));
+					return;
 				}
 				gifSignature = JSON.stringify({ area, options: gifEditor.options });
 				if (
@@ -1145,8 +1148,8 @@ export function ImageCropDialog({
 			if (wasAborted) return;
 			if (isPostEditor) {
 				setProcessingError(
-					isAnimatedGif && error instanceof UserFacingError
-						? error.message
+					isAnimatedGif && error instanceof CodedError
+						? errorRefText(error)
 						: t("postProcessFailed"),
 				);
 				return;

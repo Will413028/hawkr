@@ -155,7 +155,7 @@ test("REST body code 401 不觸發 sessionExpired", async () => {
 	};
 	const { request } = await import("../src/services/api");
 	await assert.rejects(request("/api/v1/admin/buyers/stats"), {
-		message: "需要重新登入或權限不足",
+		code: "session.denied",
 	});
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	assert.deepEqual(requests, [

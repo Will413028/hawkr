@@ -5,6 +5,7 @@ import {
 	KYCStatus,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { AdminError } from "@/lib/error-text";
 
 export const FILTER_TABS = [
 	"all",
@@ -126,9 +127,10 @@ export async function collectAccountIds(
 		if (!res.nextPageToken) return ids;
 		pageToken = res.nextPageToken;
 	}
-	throw new Error(
-		`信箱 ${email} 對到超過 ${ACCOUNT_LOOKUP_MAX_PAGES} 頁的帳號`,
-	);
+	throw new AdminError("account.tooManyPages", {
+		email,
+		pages: ACCOUNT_LOOKUP_MAX_PAGES,
+	});
 }
 
 export function mergeStoreLists<T extends { store?: { id: string } }>(

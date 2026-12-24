@@ -1,5 +1,6 @@
 import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { minorNumber } from "@/lib/money/minor-units";
 import { buyerCurrencyName } from "./buyer-currency";
 import type { ProcurementFailure } from "./errors";
@@ -71,12 +72,13 @@ export function validateBuyerDesiredRange(
 		key: "rangeLowerInvalid" | "rangeUpperInvalid",
 		values: { currency: string },
 	) => string,
+	errorText: (ref: ErrorRef) => string,
 ): string | null {
 	const currency = buyerCurrencyName(currencyCode, locale);
 	const normalizedLower = lower.trim();
 	const normalizedUpper = upper.trim();
 	if (!normalizedLower || !normalizedUpper) {
-		return "請完整填寫希望下限與上限。";
+		return errorText(errorRef("procurement.rangeIncomplete"));
 	}
 	if (!/^[1-9]\d{0,11}$/.test(normalizedLower)) {
 		return t("rangeLowerInvalid", { currency });
@@ -85,7 +87,7 @@ export function validateBuyerDesiredRange(
 		return t("rangeUpperInvalid", { currency });
 	}
 	if (BigInt(normalizedLower) > BigInt(normalizedUpper)) {
-		return "希望上限不可低於下限。";
+		return errorText(errorRef("procurement.rangeOrder"));
 	}
 	return null;
 }

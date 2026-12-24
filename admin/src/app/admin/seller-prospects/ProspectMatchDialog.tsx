@@ -18,6 +18,7 @@ import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";
 import type { ActionResult } from "@/lib/connect-action";
+import { localErrorText } from "@/lib/error-text";
 import {
 	contactKindText,
 	matchReasonsText,
@@ -148,9 +149,7 @@ export default function ProspectMatchDialog({
 		try {
 			await onConfirm([...prospectIds]);
 		} catch (caught) {
-			setError(
-				caught instanceof Error && caught.message ? caught.message : null,
-			);
+			setError(localErrorText(caught) ?? null);
 		} finally {
 			setSubmitting(false);
 		}

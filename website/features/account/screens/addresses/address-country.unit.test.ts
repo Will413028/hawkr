@@ -10,6 +10,7 @@ import {
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Address } from "@/lib/addresses/repo";
+import messages from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import AddressesClient from "./AddressesClient";
 import AddressFormClient from "./AddressFormClient";
@@ -255,7 +256,7 @@ describe("address page by country", () => {
 		fireEvent.blur(screen.getByLabelText("聯絡電話"));
 		type("國家或地區", "TW");
 		expect(
-			await screen.findByText("請輸入 09 開頭的台灣手機號碼"),
+			await screen.findByText(messages.errors.account.mobileInvalid),
 		).toBeTruthy();
 	});
 
@@ -303,7 +304,7 @@ describe("address list by country", () => {
 		fireEvent.blur(screen.getByLabelText("聯絡電話"));
 		type("國家或地區", "TW");
 		expect(
-			await screen.findByText("請輸入 09 開頭的台灣手機號碼"),
+			await screen.findByText(messages.errors.account.mobileInvalid),
 		).toBeTruthy();
 	});
 

@@ -16,7 +16,7 @@ import {
 import { ConvertConfirmDialog } from "@/app/admin/seller-prospects/[id]/ConvertConfirmDialog";
 import { Button, StateRow, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import {
 	currentPage,
 	currentToken,
@@ -176,7 +176,7 @@ export default function SellerProspectReconciliationPage() {
 							loading={list.isLoading}
 							error={
 								list.isError
-									? new Error(
+									? new ShownError(
 											connectErrorText(list.error, "載入失敗，請稍後重試。"),
 										)
 									: null

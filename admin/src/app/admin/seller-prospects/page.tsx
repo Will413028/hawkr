@@ -32,7 +32,7 @@ import CreateProspectDialog from "./CreateProspectDialog";
 import ProspectBrandImage from "./ProspectBrandImage";
 import "@/styles/pages/SellerProspectMedia.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import ProspectFilters, { LIST_PATH } from "./ProspectFilters";
 
 const PAGE_SIZE = 20;
@@ -228,7 +228,7 @@ export default function SellerProspectsPage() {
 							loading={list.isLoading}
 							error={
 								list.isError
-									? new Error(
+									? new ShownError(
 											connectErrorText(list.error, "載入失敗，請稍後重試。"),
 										)
 									: null

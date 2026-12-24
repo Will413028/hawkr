@@ -397,7 +397,9 @@ test("UpdateMeasure 請求：只帶改過的欄位加 id 與 etag，update_mask 
 		timestampDate(both.measure?.endTime as never).getTime(),
 		Math.floor(later.getTime() / 60000) * 60000,
 	);
-	assert.throws(() => buildUpdateMeasure(m, base, base), /沒有改任何欄位/u);
+	assert.throws(() => buildUpdateMeasure(m, base, base), {
+		code: "measure.nothingChanged",
+	});
 });
 
 test("修改的驗證：理由不可為空、不超過 2000 字；結束時間要晚於現在", () => {
@@ -531,7 +533,7 @@ test("DecideAppeal 請求：帶 etag；一併撤銷認定只在接受、勾選�
 				reason: "理由",
 				revokeFindings: false,
 			}),
-		/還沒選裁定結果/u,
+		/no decision selected/u,
 	);
 });
 
@@ -648,7 +650,7 @@ test("撤銷原因的選項取自契約的 AdminRevokeReason（不含 UNSPECIFIE
 	assert.equal(adminRevokeReasonLabel(AdminRevokeReason.UNSPECIFIED), "未知");
 	assert.throws(
 		() => buildRevoke(measure({}), AdminRevokeReason.UNSPECIFIED, false),
-		/撤銷原因/u,
+		/revoke reason/u,
 	);
 	assert.deepEqual(
 		buildRevoke(violationMeasure(), AdminRevokeReason.OTHER, true),

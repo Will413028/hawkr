@@ -8,6 +8,7 @@ import { Button } from "@/components/ui";
 import type { ProcurementCandidate } from "@/features/procurement-assistant/types";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
 import { useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
+import { useErrorRefText } from "@/lib/i18n/ui-text";
 import Link from "@/lib/intl/native-link";
 import { usePathname } from "@/lib/intl/navigation";
 import AgentEntryPanel from "./AgentEntryPanel";
@@ -138,6 +139,7 @@ export default function AssistantWorkspace({
 	capabilities = AGENT_CAPABILITIES_OFF,
 }: AssistantWorkspaceProps) {
 	const t = useTranslations("procurementAssistant");
+	const errorRefText = useErrorRefText();
 	useKeyboardInset();
 	const session = useProcurementSession(
 		initialRequestId,
@@ -545,8 +547,13 @@ export default function AssistantWorkspace({
 			}
 			validate={
 				composerAnswerMode
-					? (message) =>
-							validateFreeTextAnswer(session.question?.slotKey ?? "", message)
+					? (message) => {
+							const invalid = validateFreeTextAnswer(
+								session.question?.slotKey ?? "",
+								message,
+							);
+							return invalid ? errorRefText(invalid) : null;
+						}
 					: undefined
 			}
 		/>

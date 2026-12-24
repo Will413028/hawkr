@@ -30,7 +30,10 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { errorRef } from "@/lib/errors/coded";
+import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
 import { onboardingFixture } from "@/lib/seller/onboarding-fixtures";
+import messages from "@/messages/zh-TW.json";
 
 type AppInit = Parameters<typeof create<typeof KYCApplicationSchema>>[1];
 
@@ -731,7 +734,13 @@ describe("D1：自動存檔的失敗不會無限重試", () => {
 		await typeInto("公司名稱", "bad@example.com");
 		await autosave();
 		expect(screen.getByRole("alert").textContent).toBe(
-			"下列欄位格式不正確：公司名稱；補充文件（第 2 張）：圖片無法使用，請重新上傳",
+			[
+				errorRefTextFor(
+					"zh-TW",
+					errorRef("certification.fieldsInvalid", { fields: "公司名稱" }),
+				),
+				"補充文件（第 2 張）：圖片無法使用，請重新上傳",
+			].join(messages.errors.certification.sentenceSeparator),
 		);
 	});
 
@@ -1292,9 +1301,9 @@ describe("店家聯絡資料：自動儲存與缺項", () => {
 		expect(screen.queryByText("剛剛已儲存")).toBeNull();
 		expect(screen.queryByText("儲存中…")).toBeNull();
 		expect(screen.getByText("店家資料尚未儲存")).toBeTruthy();
-		expect(screen.getAllByText("請選擇縣市與鄉鎮市區").length).toBeGreaterThan(
-			0,
-		);
+		expect(
+			screen.getAllByText(messages.errors.store.addressIncomplete).length,
+		).toBeGreaterThan(0);
 		expect(
 			(screen.getByText("送出認證").closest("button") as HTMLButtonElement)
 				.disabled,
@@ -1403,7 +1412,12 @@ describe("店家聯絡資料：自動儲存與缺項", () => {
 		});
 		expect(mocks.fetchMyKyc).toHaveBeenCalled();
 		expect(
-			screen.getAllByText("下列欄位尚未填寫：客服電子信箱").length,
+			screen.getAllByText(
+				errorRefTextFor(
+					"zh-TW",
+					errorRef("certification.missingFields", { fields: "客服電子信箱" }),
+				),
+			).length,
 		).toBeGreaterThan(0);
 	});
 
@@ -1534,7 +1548,7 @@ describe("入駐同意：送出 KYC 只要確認已閱讀告知事項", () => {
 		});
 
 		expect(screen.getByRole("alert").textContent).toBe(
-			"條款已更新，請重新整理頁面後再勾選。",
+			messages.errors.agreement.outdated,
 		);
 		expect(noticeBox().checked).toBe(false);
 		expect(submitButton().disabled).toBe(true);

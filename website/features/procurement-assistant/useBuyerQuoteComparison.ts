@@ -3,6 +3,7 @@
 import { commonStoreCardClosedStore } from "@hawkr/ui-text/keys";
 import * as React from "react";
 import { buyerProcurementClient } from "@/lib/connect/procurement";
+import { errorRef } from "@/lib/errors/coded";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import {
 	type BuyerFacingSellerResponse,
@@ -53,7 +54,9 @@ export function useBuyerQuoteComparison(
 		if (!requestId || !publicationId) {
 			setList({
 				status: "error",
-				error: STALE_CONTEXT("目前沒有可比較的詢價，請回到對話重新開始。"),
+				error: STALE_CONTEXT(
+					defaults.coded(errorRef("procurement.noComparableRfq")),
+				),
 			});
 			return;
 		}
@@ -109,7 +112,9 @@ export function useBuyerQuoteComparison(
 			if (!requestId) {
 				return {
 					ok: false,
-					error: STALE_CONTEXT("目前沒有可比較的詢價，請回到對話重新開始。"),
+					error: STALE_CONTEXT(
+						defaults.coded(errorRef("procurement.noComparableRfq")),
+					),
 				};
 			}
 			const key = `${target.sellerResponseId}:${target.sellerResponseVersion}`;

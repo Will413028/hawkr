@@ -19,6 +19,7 @@ on:
       - 'ios/Makefile'
       - '.github/actions/pnpm-install/**'
       - '.github/workflows/api-contract.yml'
+      - 'website/scripts/check-error-message.ts'
   push:
     branches: [main, dev]
     paths: *api_paths
@@ -117,6 +118,10 @@ jobs:
       - name: vitest
         if: always()
         run: pnpm --filter @hawkr/api test
+
+      - name: 錯誤訊息不寫中文
+        if: always()
+        run: pnpm --filter hawkr-web exec tsx scripts/check-error-message.ts --han ../packages/hawkr-api-ts/src
 
   swift:
     name: Swift 生成物（ios）：drift

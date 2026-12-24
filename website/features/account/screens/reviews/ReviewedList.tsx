@@ -12,6 +12,7 @@ import { resolveCdnUrl } from "@/lib/media/cdn";
 
 export default function ReviewedList() {
 	const t = useTranslations("account.reviews");
+	const te = useTranslations("errors.account");
 	const { reviews, loading, loadingMore, error, hasMore, loadMore } =
 		useMyReviews();
 
@@ -19,7 +20,7 @@ export default function ReviewedList() {
 		return <p className="text-foreground-soft text-sm">載入中…</p>;
 	}
 	if (error != null && reviews.length === 0) {
-		return <p className="text-danger text-sm">載入評價失敗，請稍後再試。</p>;
+		return <p className="text-danger text-sm">{te("reviewsLoadFailed")}</p>;
 	}
 	if (reviews.length === 0) {
 		return (

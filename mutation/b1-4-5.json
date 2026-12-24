@@ -517,9 +517,9 @@
       "id": "r5w-reject-text-dropped",
       "stack": "website",
       "file": "website/lib/media/upload.ts",
-      "old": "throw new UserFacingError(rejectText(outcome.reason));",
-      "new": "throw new UserFacingError(String(outcome.reason));",
-      "test": "lib/media/__tests__/upload.unit.test.ts throws the RejectReason catalog text when the upload is rejected",
+      "old": "throw new MediaRejectedError(outcome.reason);",
+      "new": "throw new CodedError(\"upload.imageUnreadable\");",
+      "test": "lib/media/__tests__/upload.unit.test.ts reports the RejectReason when the upload is rejected",
       "why": "拒絕時的錯誤句不再來自 ui-text 的 RejectReason 文字"
     },
     {

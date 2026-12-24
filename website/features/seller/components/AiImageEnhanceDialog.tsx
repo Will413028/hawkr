@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";
@@ -40,6 +40,7 @@ export default function AiImageEnhanceDialog({
 	onClose,
 }: Props) {
 	const defaultErrors = useDefaultErrorText();
+	const tError = useTranslations("errors.aiImage");
 	const rawLocale = useLocale();
 	const locale = isAppLocale(rawLocale) ? rawLocale : defaultLocale;
 	const fallbackStyles = React.useMemo(
@@ -128,7 +129,7 @@ export default function AiImageEnhanceDialog({
 			? customPrompt
 			: styles.find((s) => s.id === styleId)?.prompt;
 		if (useCustom && !customPrompt.trim()) {
-			setError("請先輸入提示詞");
+			setError(tError("promptRequired"));
 			return;
 		}
 		setLoading(true);
@@ -140,7 +141,6 @@ export default function AiImageEnhanceDialog({
 			const result = await enhanceImage(source, {
 				prompt,
 				signal: ctrl.signal,
-				defaults: defaultErrors,
 			});
 			if (resultUrl) URL.revokeObjectURL(resultUrl);
 			setResultBlob(result.blob);

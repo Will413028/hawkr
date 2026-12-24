@@ -4,28 +4,10 @@
    "id": "connect-message",
    "stack": "website",
    "file": "website/lib/connect/error-text.ts",
-   "old": "return errorText(err, defaults);",
+   "old": "return errorText(err, texts);",
    "new": "return err.message;",
    "test": "lib/connect/__tests__/error-text.unit.test.ts never the developer message",
    "why": "Connect 錯誤改回顯示 message"
-  },
-  {
-   "id": "unknown-message",
-   "stack": "website",
-   "file": "website/lib/connect/error-text.ts",
-   "old": "return defaults(Code.Unknown);",
-   "new": "return err instanceof Error ? err.message : defaults(Code.Unknown);",
-   "test": "lib/connect/__tests__/error-text.unit.test.ts hides the message of an unknown error",
-   "why": "任意未知錯誤的 message 外露"
-  },
-  {
-   "id": "user-sentence-dropped",
-   "stack": "website",
-   "file": "website/lib/connect/error-text.ts",
-   "old": "err instanceof UserFacingError && err.message",
-   "new": "err instanceof UserFacingError && !err.message",
-   "test": "lib/connect/__tests__/error-text.unit.test.ts keeps a sentence the website threw for the user",
-   "why": "自家中文句變成通用句"
   },
   {
    "id": "review-photo",
@@ -262,46 +244,28 @@
    "why": "畫面改回顯示 message"
   },
   {
-   "id": "gif-worker",
-   "stack": "website",
-   "file": "website/lib/media/gif-crop.worker.ts",
-   "old": "class WorkerCropError extends UserFacingError {",
-   "new": "class WorkerCropError extends Error {",
-   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
-   "why": "worker 錯誤不再是使用者句型別"
-  },
-  {
-   "id": "gif-preflight",
-   "stack": "website",
-   "file": "website/lib/media/gif-crop-preflight.ts",
-   "old": "class GifPreflightError extends UserFacingError {",
-   "new": "class GifPreflightError extends Error {",
-   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
-   "why": "GIF 檢查句不再是使用者句型別"
-  },
-  {
    "id": "gif-crop-type",
    "stack": "website",
    "file": "website/lib/media/gif-crop.ts",
-   "old": "class GifCropError extends UserFacingError {",
-   "new": "class GifCropError extends Error {",
-   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts keeps GIF crop and image enhancement sentences",
+   "old": "export class GifCropError extends CodedError {",
+   "new": "export class GifCropError extends Error {",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows GIF crop sentences",
    "why": "GIF 裁切句變成通用句"
   },
   {
    "id": "ai-error-type",
    "stack": "website",
    "file": "website/lib/seller/ai-image.ts",
-   "old": "class AiEnhanceError extends UserFacingError {",
-   "new": "class AiEnhanceError extends Error {",
-   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts keeps GIF crop and image enhancement sentences",
+   "old": "export class AiEnhanceError extends ServerError {",
+   "new": "export class AiEnhanceError extends Error {",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows the server's sentence behind an image enhancement failure",
    "why": "AI 修圖句變成通用句"
   },
   {
    "id": "plain-han-throw",
    "stack": "website",
    "file": "website/lib/media/crop.ts",
-   "old": "new UserFacingError(\"圖片載入失敗\")",
+   "old": "new CodedError(\"image.loadFailed\")",
    "new": "new Error(\"圖片載入失敗\")",
    "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
    "why": "中文使用者句改用一般 Error"
@@ -309,29 +273,20 @@
   {
    "id": "public-upload-wrap",
    "stack": "website",
-   "file": "website/lib/media/upload.ts",
-   "old": "throw new UserFacingError(err.message, { cause: err });",
-   "new": "throw err;",
-   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts keeps the shared uploader's sentence for a public upload",
-   "why": "共用上傳句變成通用句"
-  },
-  {
-   "id": "secure-upload-wrap",
-   "stack": "website",
-   "file": "website/lib/media/secure-upload.ts",
-   "old": "throw new UserFacingError(err.message, { cause: err });",
-   "new": "throw err;",
-   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts keeps the shared uploader's sentence for a secure upload",
+   "file": "website/lib/connect/error-text.ts",
+   "old": "if (ref) return texts.coded(ref);",
+   "new": "if (ref) return texts(Code.Unknown);",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows the sentence for",
    "why": "共用上傳句變成通用句"
   },
   {
    "id": "secure-upload-browser-message",
    "stack": "website",
-   "file": "website/lib/media/secure-upload.ts",
-   "old": "!(err.kind === \"chunk_failed\" && err.status === undefined)",
-   "new": "err.kind !== \"aborted\"",
+   "file": "website/lib/errors/upload-error-ref.ts",
+   "old": "return err.chunkIndex !== undefined || err.status === 409\n\t\t\t\t? errorRef(\"upload.failed\")\n\t\t\t\t: undefined;",
+   "new": "return errorRef(\"upload.failed\");",
    "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts hides the browser's message a secure upload wraps",
-   "why": "瀏覽器的英文訊息外露"
+   "why": "沒有 HTTP 狀態的分段失敗被說成無法續傳"
   }
  ]
 }

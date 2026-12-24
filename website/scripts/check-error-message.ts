@@ -6,42 +6,10 @@ import ts from "typescript-compiler-api";
 
 const SCAN_ROOTS = ["app/", "components/", "features/", "lib/"];
 const MESSAGE_PROPERTIES = new Set(["message", "rawMessage"]);
-const USER_FACING = "UserFacingError";
-
 const MESSAGE_ALLOWED: ReadonlySet<string> = new Set([
 	"lib/api/auth.ts",
 	"lib/api/client.ts",
 	"lib/connect/transport.ts",
-]);
-
-export const INVARIANT_SENTENCES: ReadonlySet<string> = new Set([
-	"fetchPostsPage: storeId 與 tag 不能同時設",
-	"沒有 ${kind} 的條款版本",
-	"UpdateMyStore 需要店家的 etag",
-	"CompleteMyStoreOnboarding 的回應沒有店家",
-	"ApplyStore 的回應沒有店家",
-	"CloseMyStore 的回應沒有店家",
-	"缺少可更新的商店識別碼",
-	"開通連結為空",
-	"不認得的金流商",
-	"開通 client secret 為空",
-	"開通的公開金鑰為空",
-	"不認得的開通 session",
-	"SaveKYCDraft 的回應沒有申請",
-	"SubmitKYC 需要申請的 etag",
-	"SubmitKYC 的回應沒有申請",
-	"CancelKYC 需要申請的 etag",
-	"ListMyMeasures 的 next_page_token 沒有前進",
-	"GetMyMeasure 的回應沒有措施",
-	"SubmitAppeal 的回應沒有措施",
-	"RequestRemediation 的回應沒有措施",
-	"useDelegatedSession 只能在代行工作區（/adm）之下使用",
-	"GetMyDashboard 的回應沒有儀表板",
-	"ListMyInquiries 的 next_page_token 沒有前進",
-	"GetMyInquiry 的回應沒有詢問",
-	"ReplyToInquiry 的回應沒有詢問",
-	"不認得的聯絡信箱來源",
-	"聯絡信箱為空",
 ]);
 
 const HAN = /\p{Script=Han}/u;
@@ -70,17 +38,7 @@ function derivesFrom(type: ts.Type, name: string): boolean {
 function leaksMessage(checker: ts.TypeChecker, node: ts.Expression): boolean {
 	const type = checker.getNonNullableType(checker.getTypeAtLocation(node));
 	const parts = type.isUnion() ? type.types : [type];
-	return parts.some(
-		(part) => derivesFrom(part, "Error") && !derivesFrom(part, USER_FACING),
-	);
-}
-
-function wrapsForUser(node: ts.Node): boolean {
-	return (
-		ts.isNewExpression(node.parent) &&
-		ts.isIdentifier(node.parent.expression) &&
-		node.parent.expression.text === USER_FACING
-	);
+	return parts.some((part) => derivesFrom(part, "Error"));
 }
 
 function looksLikeError(node: ts.Expression): boolean {
@@ -103,17 +61,48 @@ function hanSentence(node: ts.Node): string | undefined {
 	if (
 		!ts.isNewExpression(node) ||
 		!ts.isIdentifier(node.expression) ||
-		!PLAIN_ERRORS.has(node.expression.text)
+		!node.expression.text.endsWith("Error")
 	) {
 		return undefined;
 	}
-	const argument = node.arguments?.[0];
-	if (!argument) return undefined;
-	const text =
-		ts.isStringLiteralLike(argument) || ts.isTemplateExpression(argument)
-			? argument.getText().slice(1, -1)
-			: "";
-	return HAN.test(text) ? text : undefined;
+	for (const argument of node.arguments ?? []) {
+		const text =
+			ts.isStringLiteralLike(argument) || ts.isTemplateExpression(argument)
+				? argument.getText().slice(1, -1)
+				: "";
+		if (HAN.test(text)) return text;
+	}
+	return undefined;
+}
+
+export function collectHanErrors(file: string, text: string): Violation[] {
+	const source = ts.createSourceFile(
+		file,
+		text,
+		ts.ScriptTarget.Latest,
+		true,
+		file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+	);
+	const found: Violation[] = [];
+	const visit = (node: ts.Node) => {
+		if (hanSentence(node) !== undefined) {
+			found.push({
+				file,
+				line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+				text: node.getText(),
+			});
+		}
+		ts.forEachChild(node, visit);
+	};
+	visit(source);
+	return found;
+}
+
+export function scanHanErrors(directory: string): Violation[] {
+	return ts.sys
+		.readDirectory(directory, [".ts", ".tsx"])
+		.filter((path) => !/(\.(test|spec)\.tsx?|\.d\.ts|_pb\.ts)$/.test(path))
+		.flatMap((path) => collectHanErrors(path, ts.sys.readFile(path) ?? ""));
 }
 
 export function collectViolations(
@@ -136,7 +125,6 @@ export function collectViolations(
 				if (
 					ts.isPropertyAccessExpression(node) &&
 					MESSAGE_PROPERTIES.has(node.name.text) &&
-					!wrapsForUser(node) &&
 					leaksMessage(checker, node.expression)
 				) {
 					report(node);
@@ -153,7 +141,7 @@ export function collectViolations(
 				}
 			}
 			const sentence = hanSentence(node);
-			if (sentence !== undefined && !INVARIANT_SENTENCES.has(sentence)) {
+			if (sentence !== undefined) {
 				report(node);
 			}
 			ts.forEachChild(node, visit);
@@ -177,11 +165,19 @@ export function projectProgram(root: string): ts.Program {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-	const violations = collectViolations(projectProgram(root), root);
+	const [mode, ...directories] = process.argv.slice(2);
+	if (mode !== undefined && (mode !== "--han" || directories.length === 0)) {
+		console.error("usage: check-error-message.ts [--han <directory>...]");
+		process.exit(2);
+	}
+	const violations =
+		mode === "--han"
+			? directories.flatMap((directory) => scanHanErrors(join(root, directory)))
+			: collectViolations(projectProgram(root), root);
 	if (violations.length > 0) {
 		console.error(
 			[
-				"Error message gate failed: show errors through actionErrorText (lib/connect/error-text.ts); throw UserFacingError for a sentence meant for the user.",
+				"Error message gate failed: throw a CodedError or a developer message in English; show errors through actionErrorText (lib/connect/error-text.ts).",
 				...violations.map((v) => `${v.file}:${v.line}: ${v.text}`),
 			].join("\n"),
 		);

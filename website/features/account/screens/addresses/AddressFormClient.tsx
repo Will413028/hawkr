@@ -6,6 +6,7 @@ import {
 	hasRegionDataset,
 } from "@hawkr/twaddr/postal-address";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { AddressFields } from "@/components/shared/address/AddressFields";
@@ -16,11 +17,13 @@ import Button, { buttonClasses } from "@/components/ui/Button";
 import { changedAddressArea } from "@/lib/addresses/repo";
 import {
 	type AddressFormValues,
+	addressErrorRef,
 	addressFormResolver,
 	normalizePhone,
 } from "@/lib/addresses/schema";
 import { safeRedirectPath } from "@/lib/auth/redirect";
 import { actionErrorText } from "@/lib/connect/error-text";
+import type { ErrorCode } from "@/lib/errors/coded";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
 	formActionFailure,
@@ -48,6 +51,7 @@ export default function AddressFormClient({
 
 function Inner({ mode, initialId }: AddressFormClientProps) {
 	const defaults = useDefaultErrorText();
+	const te = useTranslations("errors.account");
 	const router = useObservedRouter("address_form");
 	const search = useSearchParams();
 	const redirect =
@@ -136,14 +140,25 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		setValue("postalCode", "");
 	}, [mode, areaLocked, enabledRegionCodes, regionCode, setValue]);
 
-	const errorFor = (field: keyof AddressFormValues) =>
-		touchedFields[field] || submitCount > 0
-			? errors[field]?.message
+	const errorFor = (field: keyof AddressFormValues) => {
+		const message =
+			touchedFields[field] || submitCount > 0
+				? errors[field]?.message
+				: undefined;
+		return message
+			? defaults.coded(
+					addressErrorRef(message as ErrorCode, {
+						regionCode,
+						countyCode,
+						locality,
+					}),
+				)
 			: undefined;
+	};
 
 	const submitAddress = handleSubmit(async (values) => {
 		if (editRecordMissing) {
-			setFormError("找不到要編輯的地址，請返回地址列表後重新進入");
+			setFormError(te("addressMissing"));
 			return;
 		}
 		if (mode === "edit" && !editing) return;
@@ -192,7 +207,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 	const bannerError =
 		formError ??
 		addressesError ??
-		(editRecordMissing ? "找不到要編輯的地址，請返回地址列表後重新進入" : null);
+		(editRecordMissing ? te("addressMissing") : null);
 
 	return (
 		<div className="addresses-page">

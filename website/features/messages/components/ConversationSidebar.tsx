@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
@@ -238,6 +239,7 @@ export default function ConversationSidebar({
 	const compactSectionTabs = hasAgentSection && collapsed && iconRailViewport;
 
 	const ut = useUiText();
+	const te = useTranslations("errors.chat");
 	const visibleItems = React.useMemo(() => {
 		const q = query.trim().toLowerCase();
 		return items.filter((item) => {
@@ -550,8 +552,8 @@ export default function ConversationSidebar({
 							<span className="chat-sidebar__empty-icon" aria-hidden="true">
 								<AppIcon name="danger" size={26} />
 							</span>
-							<strong>Hawkr Agent 對話暫時無法載入</strong>
-							<span>服務恢復後就會回來，你的對話沒有消失。</span>
+							<strong>{te("assistantUnavailable")}</strong>
+							<span>{te("assistantUnavailableHint")}</span>
 							{onRefresh ? (
 								<button
 									type="button"

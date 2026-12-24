@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/inputWrapperClasses";
 import SendButton from "@/features/messages/components/SendButton";
 import { taipeiParts } from "@/lib/date/taipei";
+import { useErrorRefText } from "@/lib/i18n/ui-text";
 import { answerMaxLength, validateFreeTextAnswer } from "./answer-validation";
 import DeliveryAreaPicker from "./DeliveryAreaPicker";
 import HawkrAgentMark from "./HawkrAgentMark";
@@ -133,6 +134,7 @@ function ClarifyQuestionForm({
 		question.options.length === 0,
 	);
 	const t = useTranslations("procurementAssistant");
+	const errorRefText = useErrorRefText();
 	const hint = QUESTION_INPUT_HINTS[question.slotKey];
 	const inputHint = {
 		...hint,
@@ -217,7 +219,7 @@ function ClarifyQuestionForm({
 		}
 		const validationError = validateFreeTextAnswer(question.slotKey, answer);
 		if (validationError) {
-			setFreeTextError(validationError);
+			setFreeTextError(errorRefText(validationError));
 			return;
 		}
 		onSubmitFreeText(answer);

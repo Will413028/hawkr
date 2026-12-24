@@ -39,6 +39,10 @@ vi.mock("./MegaMenuPanel", () => ({ default: () => null }));
 
 import MegaMenu from "./MegaMenu";
 
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
 const items = ["動態", "市集"].map((label) => ({
 	label,
 	href: `/${label}`,

@@ -99,7 +99,7 @@ export function buildUpdateMyStoreRequest(
 ): UpdateMyStoreRequest {
 	const { etag, address, ...changes } = update;
 	if (!etag) {
-		throw new Error("UpdateMyStore 需要店家的 etag");
+		throw new Error("UpdateMyStore requires the store etag");
 	}
 	const fields: MessageInitShape<typeof StoreSchema> = { etag };
 	const paths: string[] = [];
@@ -154,7 +154,8 @@ export const updateMyStore: SellerStorefrontRepo["updateMyStore"] = (update) =>
 
 export async function completeOnboarding(etag: string): Promise<Store> {
 	const res = await sellerAppClient().completeMyStoreOnboarding({ etag });
-	if (!res.store) throw new Error("CompleteMyStoreOnboarding 的回應沒有店家");
+	if (!res.store)
+		throw new Error("CompleteMyStoreOnboarding response has no store");
 	return res.store;
 }
 
@@ -177,7 +178,7 @@ export async function applyStore(input: ApplyStoreInput): Promise<Store> {
 			version: a.version,
 		})),
 	});
-	if (!res.store) throw new Error("ApplyStore 的回應沒有店家");
+	if (!res.store) throw new Error("ApplyStore response has no store");
 	return res.store;
 }
 
@@ -191,7 +192,7 @@ export async function cancelMyStoreClosing(): Promise<void> {
 
 export async function closeMyStore(): Promise<Store> {
 	const res = await sellerAppClient().closeMyStore({});
-	if (!res.store) throw new Error("CloseMyStore 的回應沒有店家");
+	if (!res.store) throw new Error("CloseMyStore response has no store");
 	return res.store;
 }
 

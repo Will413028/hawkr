@@ -52,8 +52,8 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		const errors = result.error?.flatten().fieldErrors;
-		expect(errors?.countyCode).toContain("縣市不在台灣行政區清單內");
-		expect(errors?.locality).toContain("鄉鎮市區不在台灣行政區清單內");
+		expect(errors?.countyCode).toContain("account.countyUnknown");
+		expect(errors?.locality).toContain("account.localityUnknown");
 	});
 
 	it("rejects an empty town code instead of sending it", () => {
@@ -70,7 +70,7 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.locality).toContain(
-			"請選擇鄉鎮市區",
+			"account.localityRequired",
 		);
 	});
 
@@ -88,7 +88,7 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.detail).toContain(
-			"詳細地址最長 255 字",
+			"account.detailTooLong",
 		);
 	});
 
@@ -106,7 +106,7 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.receiverPhone).toContain(
-			"請輸入 09 開頭的台灣手機號碼",
+			"account.mobileInvalid",
 		);
 	});
 
@@ -127,7 +127,7 @@ describe("addressFormSchema", () => {
 			const result = addressFormSchema.safeParse({ ...base, detail });
 			expect(result.success).toBe(false);
 			expect(result.error?.flatten().fieldErrors.detail).toContain(
-				"請輸入詳細地址",
+				"account.detailRequired",
 			);
 		}
 	});

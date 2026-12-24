@@ -7,7 +7,7 @@
 		"dev": "next dev",
 		"build": "next build",
 		"start": "next start",
-		"lint": "tsc --noEmit && biome check . && pnpm --filter @hawkr/ui-text check-enum-text ../../admin",
+		"lint": "tsc --noEmit && biome check . && pnpm --filter @hawkr/ui-text check-enum-text ../../admin && pnpm --filter hawkr-web exec tsx scripts/check-error-message.ts --han ../admin/src",
 		"format": "biome format --write .",
 		"test:file": "node --import tsx --import ./tests/setup/env.mjs --test",
 		"test": "pnpm run test:file tests/*.test.ts",

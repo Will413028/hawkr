@@ -1,4 +1,5 @@
 import { calculateCenterCrop } from "@/components/banner/crop";
+import { AdminError, ShownError } from "@/lib/error-text";
 import {
 	type ProspectMediaKind,
 	validateProspectImage,
@@ -9,7 +10,7 @@ export async function prepareProspectImage(
 	kind: ProspectMediaKind,
 ): Promise<File> {
 	const invalid = validateProspectImage(file);
-	if (invalid) throw new Error(invalid);
+	if (invalid) throw new ShownError(invalid);
 	const bitmap = await createImageBitmap(file);
 	try {
 		if (
@@ -17,7 +18,7 @@ export async function prepareProspectImage(
 			!bitmap.height ||
 			bitmap.width * bitmap.height > 40_000_000
 		) {
-			throw new Error("圖片尺寸無效或超過 4,000 萬像素，請先縮小圖片。");
+			throw new AdminError("image.sizeInvalid");
 		}
 		const crop =
 			kind === "cover"
@@ -31,7 +32,7 @@ export async function prepareProspectImage(
 		canvas.width = Math.max(1, Math.round(crop.sWidth * scale));
 		canvas.height = Math.max(1, Math.round(crop.sHeight * scale));
 		const context = canvas.getContext("2d");
-		if (!context) throw new Error("此瀏覽器無法處理圖片，請換一個瀏覽器再試。");
+		if (!context) throw new AdminError("image.browserUnsupported");
 		context.drawImage(
 			bitmap,
 			crop.sx,
@@ -48,13 +49,13 @@ export async function prepareProspectImage(
 				(value) =>
 					value
 						? resolve(value)
-						: reject(new Error("圖片處理失敗，請重新選擇。")),
+						: reject(new AdminError("image.processFailed")),
 				"image/png",
 			);
 		});
 		const prepared = new File([blob], `${kind}.png`, { type: "image/png" });
 		const preparedError = validateProspectImage(prepared);
-		if (preparedError) throw new Error(preparedError);
+		if (preparedError) throw new ShownError(preparedError);
 		return prepared;
 	} finally {
 		bitmap.close();

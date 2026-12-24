@@ -106,6 +106,7 @@ export function PreviewPostsGrid({
 }
 
 export default function PreviewPostsTab() {
+	const tError = useTranslations("errors.storefront");
 	const { view } = usePreviewStore();
 	const scope = useSellerDataScope();
 	const query = useInfiniteQuery({
@@ -123,7 +124,7 @@ export default function PreviewPostsTab() {
 	if (!query.data) {
 		return query.isError ? (
 			<p className="seller-profile__error" role="alert">
-				貼文暫時載入不到，請稍後再試。
+				{tError("postsUnavailable")}
 			</p>
 		) : (
 			<p role="status" aria-busy="true">

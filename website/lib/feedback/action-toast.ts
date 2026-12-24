@@ -1,7 +1,9 @@
 "use client";
 
+import { errorRef } from "@/lib/errors/coded";
 import { toast } from "@/lib/feedback/toast";
 import type { FormActionResult } from "@/lib/forms/action-result";
+import { clientErrorText } from "@/lib/i18n/error-ref-text";
 
 type ActionToastCopy = {
 	success?: string;
@@ -17,5 +19,9 @@ export function toastActionResult<T>(
 		return;
 	}
 
-	toast.error(result.message ?? copy.error ?? "操作失敗，請稍後再試");
+	toast.error(
+		result.message ??
+			copy.error ??
+			clientErrorText(errorRef("common.actionFailed")),
+	);
 }

@@ -55,7 +55,12 @@ import { Button, DeadlineLine, StatusBadge, useToast } from "@/components/UI";
 import MerchantDelegationAuthorizationPanel from "@/features/delegated-operations/components/MerchantDelegationAuthorizationPanel";
 import MerchantOperationEntry from "@/features/delegated-operations/components/MerchantOperationEntry";
 import { type ActionResult, runAction } from "@/lib/connect-action";
-import { connectErrorText, errorMessage } from "@/lib/error-text";
+import {
+	AdminError,
+	connectErrorText,
+	errorMessage,
+	ShownError,
+} from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { isKycApproved } from "@/lib/kyc-status";
 import { formatProductPriceRange } from "@/lib/product-price";
@@ -373,7 +378,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 
 	const handleDeleteAccount = async (reason: string) => {
 		if (!store?.accountId) {
-			throw new Error("帳號 ID 還沒載入，請重新整理頁面後再試。");
+			throw new AdminError("account.idNotLoaded");
 		}
 		const res = await deleteAccountMutation.mutateAsync({
 			accountId: store.accountId,
@@ -443,7 +448,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 				setNotice({ tone: "error", text: result.text });
 				return;
 			}
-			throw new Error(result.text);
+			throw new ShownError(result.text);
 		}
 		setEndTargetId(null);
 		const after = await storeQuery.refetch();
@@ -545,7 +550,7 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 				<p>
 					{notFound
 						? "找不到商家資料"
-						: `讀取失敗：${error instanceof Error ? error.message : "未知錯誤"}`}
+						: `讀取失敗：${connectErrorText(error, "未知錯誤")}`}
 				</p>
 				<div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
 					{!notFound && (

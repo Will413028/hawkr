@@ -12,7 +12,7 @@
    "test": "internal/modules/buyer/internal/address ^TestRecipientName$",
    "why": "恢復舊的最少四個寬度單位限制，單字姓名必須使測試失敗。"},
   {"id": "website-receiver-name-min-four", "stack": "website", "file": "website/lib/addresses/schema.ts",
-   "old": "receiverName: z.string().trim().min(1, ", "new": "receiverName: z.string().trim().min(4, ",
+   "old": "receiverName: z\n\t\t\t\t.string()\n\t\t\t\t.trim()\n\t\t\t\t.min(1, ", "new": "receiverName: z\n\t\t\t\t.string()\n\t\t\t\t.trim()\n\t\t\t\t.min(4, ",
    "test": "lib/addresses/__tests__/schema.test.ts accepts one-character and long receiver names; the length cap is the server's",
    "why": "恢復網頁表單舊的最少 4 字限制，單字姓名必須使測試失敗。"}
 ]}

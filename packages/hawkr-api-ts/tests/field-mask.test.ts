@@ -21,11 +21,13 @@ describe("fieldMask", () => {
 	});
 
 	it("未知的頂層欄位丟 Error", () => {
-		expect(() => fieldMask(ProfileSchema, ["nope"])).toThrow(/不存在/);
+		expect(() => fieldMask(ProfileSchema, ["nope"])).toThrow(/does not exist/);
 	});
 
 	it("camelCase 的 localName 不是 proto 路徑", () => {
-		expect(() => fieldMask(ProfileSchema, ["displayName"])).toThrow(/不存在/);
+		expect(() => fieldMask(ProfileSchema, ["displayName"])).toThrow(
+			/does not exist/,
+		);
 	});
 
 	it("未知的巢狀欄位丟 Error", () => {
@@ -36,14 +38,14 @@ describe("fieldMask", () => {
 
 	it("純量欄位後面不能再接子路徑", () => {
 		expect(() => fieldMask(ProfileSchema, ["display_name.x"])).toThrow(
-			/不是訊息欄位/,
+			/is not a message field/,
 		);
 	});
 
 	it("repeated 欄位後面不能再接子路徑", () => {
 		expect(() =>
 			fieldMask(KYCApplicationSchema, ["business.company_documents.x"]),
-		).toThrow(/不是訊息欄位/);
+		).toThrow(/is not a message field/);
 	});
 
 	it("只要有一個路徑不合法就整個失敗", () => {
@@ -61,7 +63,7 @@ describe("fieldMask", () => {
 	it("非 oneof 的子訊息後面不能再接子路徑", () => {
 		for (const path of ["last_rejection.reason", "submit_time.seconds"]) {
 			expect(() => fieldMask(KYCApplicationSchema, [path])).toThrow(
-				/不是 oneof 的子訊息/,
+				/is not a oneof submessage/,
 			);
 		}
 	});
@@ -72,6 +74,6 @@ describe("fieldMask", () => {
 		).toEqual(["business.company_address"]);
 		expect(() =>
 			fieldMask(KYCApplicationSchema, ["business.company_address.locality"]),
-		).toThrow(/不是 oneof 的子訊息/);
+		).toThrow(/is not a oneof submessage/);
 	});
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useNavPin } from "@/components/shared/AutoHideNavShell";
 import Link from "@/components/shared/Link";
@@ -70,6 +71,7 @@ export default function MegaMenu({
 	isItemActive,
 	dynamicLinks,
 }: MegaMenuProps) {
+	const te = useTranslations("errors.shell");
 	const pathname = usePathname() ?? "";
 	const router = useObservedRouter("mega_menu");
 	const reduceMotion = useReducedMotion();
@@ -421,9 +423,7 @@ export default function MegaMenu({
 										aria-busy={!loadError}
 										className="m-0 text-sm text-foreground-soft"
 									>
-										{loadError
-											? "選單暫時載入失敗，請再試一次。"
-											: "選單載入中…"}
+										{loadError ? te("menuFailed") : "選單載入中…"}
 									</p>
 									{loadError ? (
 										<button

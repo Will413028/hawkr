@@ -32,7 +32,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 
 export function useToast(): ToastApi {
 	const api = useContext(ToastContext);
-	if (!api) throw new Error("useToast 必須在 <ToastProvider> 底下使用");
+	if (!api) throw new Error("useToast must be used under <ToastProvider>");
 	return api;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import { Button } from "@/components/ui";
@@ -10,6 +11,7 @@ export default function AssistantConversationError({
 	error: Error & { digest?: string };
 	reset: () => void;
 }) {
+	const te = useTranslations("errors.shell");
 	return (
 		<section
 			className="thread-page assistant-route-state"
@@ -18,11 +20,11 @@ export default function AssistantConversationError({
 			<span className="assistant-route-state__mark" aria-hidden="true">
 				<AppIcon name="warning" size={26} />
 			</span>
-			<h1 id="assistant-error-title">Hawkr Agent 暫時無法載入</h1>
-			<p>你的操作沒有送出。可以重新載入；若仍失敗，先返回訊息再試一次。</p>
+			<h1 id="assistant-error-title">{te("assistantLoadTitle")}</h1>
+			<p>{te("assistantLoadDescription")}</p>
 			<div className="assistant-route-state__actions">
-				<Button onClick={reset}>重新載入</Button>
-				<Link href="/account/messages">返回訊息</Link>
+				<Button onClick={reset}>{te("assistantReload")}</Button>
+				<Link href="/account/messages">{te("assistantBackToMessages")}</Link>
 			</div>
 		</section>
 	);

@@ -19,6 +19,10 @@ import {
 import SiteBackgroundToggle from "./SiteBackgroundToggle";
 import SiteGrainientBackground from "./SiteGrainientBackground";
 
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
 interface RendererOptions {
 	colors: readonly [string, string, string, string];
 	dark: boolean;

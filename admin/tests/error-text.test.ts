@@ -3,7 +3,12 @@ import test from "node:test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { actionErrorText, runAction } from "../src/lib/connect-action";
-import { connectErrorText } from "../src/lib/error-text";
+import {
+	AdminError,
+	adminErrorText,
+	connectErrorText,
+	ShownError,
+} from "../src/lib/error-text";
 
 const wrapped = () => ConnectError.from(new TypeError("Failed to fetch"));
 
@@ -19,6 +24,27 @@ test("connectErrorText：網路層失敗用呼叫端的句子（不是「系統�
 			"通報讀取失敗",
 		),
 		defaultErrorTextZhTW(Code.Unavailable),
+	);
+});
+
+test("connectErrorText：本地錯誤只顯示呈現層的句子，不認得的 message 不外露", () => {
+	assert.equal(
+		connectErrorText(new Error("developer only"), "讀取失敗"),
+		"讀取失敗",
+	);
+	assert.equal(
+		connectErrorText(new AdminError("image.processFailed"), "讀取失敗"),
+		adminErrorText("image.processFailed"),
+	);
+	assert.equal(
+		connectErrorText(new ShownError("組好的句子"), "讀取失敗"),
+		"組好的句子",
+	);
+	assert.ok(
+		adminErrorText("account.tooManyPages", {
+			email: "a@b.co",
+			pages: 5,
+		}).includes("a@b.co"),
 	);
 });
 

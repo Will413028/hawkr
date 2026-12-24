@@ -199,6 +199,7 @@ function PriceRangeForm({
 	maxPrice,
 }: PriceRangeFormProps) {
 	const t = useTranslations("market.filters");
+	const te = useTranslations("errors.discovery");
 	const router = useObservedRouter("market_products_list");
 	const action = useLocalizedHref("/market/products");
 	const [minimum, setMinimum] = React.useState(currentPriceMin);
@@ -219,7 +220,7 @@ function PriceRangeForm({
 			const max = maximum.trim();
 			const invalidRange = min && max && Number(min) > Number(max);
 			maximumRef.current?.setCustomValidity(
-				invalidRange ? "最高價不可低於最低價" : "",
+				invalidRange ? te("priceRange") : "",
 			);
 			if (invalidRange) {
 				maximumRef.current?.reportValidity();
@@ -256,6 +257,7 @@ function PriceRangeForm({
 			maximum,
 			minimum,
 			router,
+			te,
 		],
 	);
 

@@ -18,6 +18,7 @@ import {
 import { MeasureRequestState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
+import { AdminError } from "@/lib/error-text";
 import { unavailableLabels } from "@/lib/unavailability";
 import { documentSrc } from "../merchants/[id]/kyc-application";
 import {
@@ -240,7 +241,7 @@ export function buildUpdateMeasure(
 	baseline: UpdateForm,
 ): MessageInitShape<typeof UpdateMeasureRequestSchema> {
 	const paths = updatePaths(measure, form, baseline);
-	if (paths.length === 0) throw new Error("沒有改任何欄位");
+	if (paths.length === 0) throw new AdminError("measure.nothingChanged");
 	const next: MessageInitShape<typeof MeasureSchema> = {
 		id: measure.id,
 		etag: measure.etag,
@@ -248,7 +249,7 @@ export function buildUpdateMeasure(
 	if (paths.includes("statement")) next.statement = trimGoSpace(form.statement);
 	if (paths.includes("end_time")) {
 		const end = fromLocalInput(form.endTime);
-		if (!end) throw new Error("結束時間不是有效的時間");
+		if (!end) throw new Error("end time is not a valid time");
 		next.endTime = timestampFromDate(end);
 	}
 	return { measure: next, updateMask: fieldMask(MeasureSchema, paths) };
@@ -292,7 +293,7 @@ export function canSubmitDecision(form: DecideForm): boolean {
 }
 
 function decisionOf(form: DecideForm): MeasureRequestState {
-	if (form.accept === null) throw new Error("還沒選裁定結果");
+	if (form.accept === null) throw new Error("no decision selected");
 	return form.accept
 		? MeasureRequestState.ACCEPTED
 		: MeasureRequestState.REJECTED;
@@ -347,7 +348,7 @@ export function buildRevoke(
 	revokeFindings: boolean,
 ): MessageInitShape<typeof RevokeMeasureRequestSchema> {
 	if (!isRevokeOption(reason)) {
-		throw new Error("撤銷原因不是可選的值");
+		throw new Error("revoke reason is not a selectable value");
 	}
 	return {
 		id: measure.id,
@@ -384,7 +385,7 @@ export function buildScheduleReview(
 	form: ScheduleForm,
 ): MessageInitShape<typeof ScheduleMeasureReviewRequestSchema> {
 	const review = fromLocalInput(form.reviewBy);
-	if (!review) throw new Error("複審期限不是有效的時間");
+	if (!review) throw new Error("review deadline is not a valid time");
 	return {
 		id: measure.id,
 		reviewBy: timestampFromDate(review),

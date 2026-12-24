@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { createPostShelf, type ShelfPost } from "./helpers/fake-post-shelf";
 import {
@@ -12,6 +13,9 @@ import {
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
 const SELLER_ID = "90010002";
+const EN = JSON.parse(
+	readFileSync(new URL("../../messages/en.json", import.meta.url), "utf8"),
+);
 const ONE_PIXEL_PNG = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
 	"base64",
@@ -36,6 +40,7 @@ async function open(
 	baseURL: string,
 	path: string,
 	seed: ShelfPost[] = [],
+	uploadStatus = 200,
 ) {
 	const shelf = createPostShelf(seed);
 	await page.route("**/api/v1/**", (route) =>
@@ -79,7 +84,9 @@ async function open(
 			(route) => fulfillConnect(route, body),
 		);
 	}
-	await page.route("**/e2e-upload", (route) => route.fulfill({ status: 200 }));
+	await page.route("**/e2e-upload", (route) =>
+		route.fulfill({ status: uploadStatus }),
+	);
 	await page
 		.context()
 		.addCookies([{ name: "hk_session", value: "opaque", url: baseURL }]);
@@ -117,6 +124,41 @@ test.describe("seller post composer", { tag: ["@ui"] }, () => {
 		expect(creates[0]?.message.publishTime).toBeTruthy();
 		expect(creates[0]?.message.publishNow).toBeUndefined();
 		expect(shelf.callsTo("SchedulePost")).toHaveLength(0);
+	});
+
+	test("shows an upload failure in English on the English pages", async ({
+		page,
+		baseURL,
+	}) => {
+		if (!baseURL) throw new Error("Playwright baseURL is required");
+		const shelf = await open(
+			page,
+			baseURL,
+			"/en/seller-center/posts/new",
+			[],
+			403,
+		);
+		await page.getByLabel(EN.seller.postComposer.bodyLabel).fill("In stock");
+		await page.locator('input[type="file"]').setInputFiles({
+			name: "post.png",
+			mimeType: "image/png",
+			buffer: ONE_PIXEL_PNG,
+		});
+		await page
+			.getByRole("button", {
+				name: new RegExp(`^(${EN.upload.confirmUpload}|${EN.upload.done})$`),
+			})
+			.click();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
+		await page
+			.getByRole("button", {
+				name: EN.seller.postComposer.submitNow,
+				exact: true,
+			})
+			.click();
+
+		await expect(page.getByText(EN.errors.upload.failed)).toBeVisible();
+		expect(shelf.callsTo("CreatePost")).toHaveLength(0);
 	});
 
 	test("saves a draft without an image, once for a double submit", async ({

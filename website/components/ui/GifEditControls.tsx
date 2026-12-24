@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Input, Select } from "@/components/ui/Input";
+import { useErrorRefText } from "@/lib/i18n/ui-text";
 import { GifPreflightError } from "@/lib/media/gif-crop-preflight";
 import { inspectGifFile } from "@/lib/media/gif-edit";
 
@@ -48,6 +49,7 @@ function defaultInputs(
 
 export function useGifEditor(file: File | undefined, enabled: boolean) {
 	const t = useTranslations("upload");
+	const errorRefText = useErrorRefText();
 	const [inspection, setInspection] = React.useState<GifInspection | null>(
 		null,
 	);
@@ -86,13 +88,13 @@ export function useGifEditor(file: File | undefined, enabled: boolean) {
 					metadata: null,
 					error:
 						error instanceof GifPreflightError
-							? error.message
+							? errorRefText(error)
 							: t("gifUnreadable"),
 				});
 			},
 		);
 		return () => controller.abort();
-	}, [file, enabled, t]);
+	}, [file, enabled, t, errorRefText]);
 
 	const updateInputs = React.useCallback(
 		(update: Partial<Omit<GifEditorInputs, "file">>) => {

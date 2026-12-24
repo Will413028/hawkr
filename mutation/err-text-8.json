@@ -1,0 +1,94 @@
+{
+ "mutants": [
+  {
+   "id": "code-wrong-sentence",
+   "stack": "website",
+   "file": "website/lib/errors/upload-error-ref.ts",
+   "old": "return errorRef(\"upload.pollTimeout\");",
+   "new": "return errorRef(\"upload.cancelled\");",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows the sentence for",
+   "why": "上傳代碼對到別的句子"
+  },
+  {
+   "id": "code-locale-fixed",
+   "stack": "website",
+   "file": "website/lib/i18n/ui-text.ts",
+   "old": "coded: (ref: ErrorRef) => errorRefTextFor(locale, ref),",
+   "new": "coded: (ref: ErrorRef) => errorRefTextFor(\"zh-TW\", ref),",
+   "test": "lib/connect/__tests__/error-text.unit.test.ts shows the sentence of the code in that language",
+   "why": "代碼的句子固定成 zh-TW"
+  },
+  {
+   "id": "unknown-message",
+   "stack": "website",
+   "file": "website/lib/connect/error-text.ts",
+   "old": "return texts(Code.Unknown);",
+   "new": "return err instanceof Error ? err.message : texts(Code.Unknown);",
+   "test": "lib/connect/__tests__/error-text.unit.test.ts treats anything it does not know as unknown",
+   "why": "任意未知錯誤的 message 外露"
+  },
+  {
+   "id": "coded-shows-code",
+   "stack": "website",
+   "file": "website/lib/connect/error-text.ts",
+   "old": "if (err instanceof CodedError) return texts.coded(err);",
+   "new": "if (err instanceof CodedError) return err.message;",
+   "test": "lib/connect/__tests__/error-text.unit.test.ts fills the values into the sentence",
+   "why": "畫面顯示代碼而不是句子"
+  },
+  {
+   "id": "rejected-reason-dropped",
+   "stack": "website",
+   "file": "website/lib/connect/error-text.ts",
+   "old": "return texts.uploadRejected(err.reason);",
+   "new": "return texts(Code.Unknown);",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows the catalog sentence for a rejected image",
+   "why": "退件原因變成通用句"
+  },
+  {
+   "id": "admin-unknown-message",
+   "stack": "admin",
+   "file": "admin/src/lib/error-text.ts",
+   "old": "return localErrorText(caught) || fallback;",
+   "new": "return localErrorText(caught) || caught.message;",
+   "test": "tests/error-text.test.ts 本地錯誤只顯示呈現層的句子",
+   "why": "後台把不認得的 message 外露"
+  },
+  {
+   "id": "admin-code-wrong-sentence",
+   "stack": "admin",
+   "file": "admin/src/lib/error-text.ts",
+   "old": "return adminErrorText(caught.code, caught.values);",
+   "new": "return adminErrorText(\"session.denied\");",
+   "test": "tests/error-text.test.ts 本地錯誤只顯示呈現層的句子",
+   "why": "後台代碼對到別的句子"
+  },
+  {
+   "id": "package-transport-error-rewrapped",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/connect/upload.ts",
+   "old": "if (err instanceof UploadError) throw err;\n",
+   "new": "",
+   "test": "tests/upload.test.ts passes on the upload error a transport throws",
+   "why": "傳輸層的上傳錯誤種類被蓋掉"
+  },
+  {
+   "id": "package-chunk-index-dropped",
+   "stack": "ts-package:hawkr-api-ts",
+   "file": "packages/hawkr-api-ts/src/connect/upload.ts",
+   "old": "{ status: res.status, chunkIndex: index },",
+   "new": "{ status: res.status },",
+   "test": "tests/upload.test.ts keeps the kind a transport reports and the status and index of a failed chunk",
+   "why": "分段失敗句拿不到段序號"
+  },
+  {
+   "id": "han-gate-off-for-error-subclass",
+   "stack": "website",
+   "file": "website/scripts/check-error-message.ts",
+   "old": "!node.expression.text.endsWith(\"Error\")",
+   "new": "node.expression.text !== \"Error\"",
+   "test": "scripts/check-error-message.unit.test.ts rejects a Chinese sentence in any error constructor",
+   "why": "只擋 new Error，子類的中文句放行"
+  }
+ ]
+}

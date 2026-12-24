@@ -7,6 +7,7 @@ import {
 	IdentityAppService,
 } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import { authedTransport } from "@/lib/connect/transport";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 
 export interface AccountContactEmail {
 	email: string;
@@ -21,12 +22,14 @@ export function normalizeContactEmail(value: string): string {
 	return value.trim().toLowerCase();
 }
 
-export function validateContactEmail(value: string): string | null {
+export function validateContactEmail(value: string): ErrorRef | null {
 	const v = normalizeContactEmail(value);
-	if (!v) return "請輸入金流商聯絡信箱";
-	if (!CONTACT_EMAIL_RE.test(v)) return "Email 格式不正確";
+	if (!v) return errorRef("contact.paymentEmailRequired");
+	if (!CONTACT_EMAIL_RE.test(v)) return errorRef("contact.emailInvalid");
 	if ([...v].length > CONTACT_EMAIL_MAX_LENGTH) {
-		return `信箱最多 ${CONTACT_EMAIL_MAX_LENGTH} 字`;
+		return errorRef("contact.emailTooLong", {
+			max: CONTACT_EMAIL_MAX_LENGTH,
+		});
 	}
 	return null;
 }
@@ -45,7 +48,7 @@ function contactOf(
 		case ContactEmailSource.SELF_ENTERED:
 			return { email: contact.email, source: "self-entered" };
 		default:
-			throw new Error("不認得的聯絡信箱來源");
+			throw new Error("unknown contact email source");
 	}
 }
 
@@ -61,7 +64,7 @@ export async function setContactEmail(
 		email: normalizeContactEmail(email),
 	});
 	const contact = contactOf(res.contactEmail);
-	if (!contact) throw new Error("聯絡信箱為空");
+	if (!contact) throw new Error("contact email is empty");
 	return contact;
 }
 

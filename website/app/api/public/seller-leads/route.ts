@@ -235,11 +235,7 @@ async function readBodyWithLimit(request: Request) {
 
 export async function POST(request: Request) {
 	if (!isSameOrigin(request)) {
-		return jsonError(
-			403,
-			"ORIGIN_NOT_ALLOWED",
-			"無法驗證送出來源，請重新整理後再試。",
-		);
+		return jsonError(403, "ORIGIN_NOT_ALLOWED", "request origin not allowed");
 	}
 
 	if (
@@ -249,37 +245,37 @@ export async function POST(request: Request) {
 		return jsonError(
 			415,
 			"UNSUPPORTED_MEDIA_TYPE",
-			"送出格式不正確，請重新整理後再試。",
+			"content type must be application/json",
 		);
 	}
 
 	const declaredLength = Number(request.headers.get("content-length"));
 	if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-		return jsonError(413, "PAYLOAD_TOO_LARGE", "填寫內容過長，請精簡後再試。");
+		return jsonError(413, "PAYLOAD_TOO_LARGE", "request body too large");
 	}
 
 	const limit = consumeRateLimit(request);
 	if (!limit.allowed) {
-		return jsonError(429, "RATE_LIMITED", "送出次數過多，請稍後再試。", {
+		return jsonError(429, "RATE_LIMITED", "rate limit exceeded", {
 			"Retry-After": String(limit.retryAfterSeconds),
 		});
 	}
 
 	const bodyResult = await readBodyWithLimit(request).catch(() => null);
 	if (!bodyResult?.ok) {
-		return jsonError(413, "PAYLOAD_TOO_LARGE", "填寫內容過長，請精簡後再試。");
+		return jsonError(413, "PAYLOAD_TOO_LARGE", "request body too large");
 	}
 
 	let parsedBody: unknown;
 	try {
 		parsedBody = JSON.parse(bodyResult.text);
 	} catch {
-		return jsonError(400, "INVALID_REQUEST", "請檢查填寫內容後再試。");
+		return jsonError(400, "INVALID_REQUEST", "invalid seller lead request");
 	}
 
 	const parsedLead = sellerLeadSchema.safeParse(parsedBody);
 	if (!parsedLead.success) {
-		return jsonError(400, "INVALID_REQUEST", "請檢查填寫內容後再試。");
+		return jsonError(400, "INVALID_REQUEST", "invalid seller lead request");
 	}
 
 	let upstream: Response;
@@ -301,13 +297,13 @@ export async function POST(request: Request) {
 			return jsonError(
 				504,
 				"UPSTREAM_TIMEOUT",
-				"聯絡需求暫時無法送出，請稍後再試。",
+				"seller lead submission unavailable",
 			);
 		}
 		return jsonError(
 			502,
 			"UPSTREAM_UNAVAILABLE",
-			"聯絡需求暫時無法送出，請稍後再試。",
+			"seller lead submission unavailable",
 		);
 	}
 	await upstream.body?.cancel().catch(() => undefined);
@@ -316,7 +312,7 @@ export async function POST(request: Request) {
 		return jsonError(
 			502,
 			"UPSTREAM_UNAVAILABLE",
-			"聯絡需求暫時無法送出，請稍後再試。",
+			"seller lead submission unavailable",
 		);
 	}
 

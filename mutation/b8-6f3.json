@@ -418,8 +418,8 @@
       "id": "web-invalid-result-keeps-turn",
       "stack": "website",
       "file": "website/features/procurement-assistant/useProcurementSession.ts",
-      "old": "turns: answer.keepResults\n\t\t\t\t\t\t\t\t\t\t? s.turns.filter((t) => t.id !== clientRequestId)\n\t\t\t\t\t\t\t\t\t\t: s.turns,\n\t\t\t\t\t\t\t\t\terror: TURN_RESULT_INVALID",
-      "new": "turns: s.turns,\n\t\t\t\t\t\t\t\t\terror: TURN_RESULT_INVALID",
+      "old": "turns: answer.keepResults\n\t\t\t\t\t\t\t\t\t\t? s.turns.filter((t) => t.id !== clientRequestId)\n\t\t\t\t\t\t\t\t\t\t: s.turns,\n\t\t\t\t\t\t\t\t\terror: turnResultInvalid(defaults)",
+      "new": "turns: s.turns,\n\t\t\t\t\t\t\t\t\terror: turnResultInvalid(defaults)",
       "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 回應沒有結果時收回買家訊息，重試不會重複",
       "why": "重試後同一句出現兩次；turns toEqual([]) 要紅"
     }

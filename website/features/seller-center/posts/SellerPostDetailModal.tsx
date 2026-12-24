@@ -46,6 +46,7 @@ export default function SellerPostDetailModal({
 }: Props) {
 	const [mounted, setMounted] = React.useState(false);
 	const tNotice = useTranslations("seller.posts.commentsNotice");
+	const tError = useTranslations("errors.storefront");
 
 	const sellerAvatar = post?.logoKey;
 	const sellerName = post?.sellerName || "";
@@ -104,7 +105,7 @@ export default function SellerPostDetailModal({
 							fill
 							sizes="(max-width: 767px) 100vw, 660px"
 							className="seller-post-modal__image max-h-[88vh] max-w-full object-contain max-md:max-h-full"
-							fallbackLabel="動態圖片無法顯示"
+							fallbackLabel={tError("postImageUnavailable")}
 						/>
 					) : (
 						<span className="text-foreground-soft text-sm">無圖片</span>

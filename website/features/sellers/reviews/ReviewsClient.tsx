@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Pagination from "@/components/shared/Pagination";
 import Button from "@/components/ui/Button";
@@ -26,6 +27,7 @@ export default function ReviewsClient({
 	initialTotalPages,
 	paginationWrapper,
 }: ReviewsClientProps) {
+	const tError = useTranslations("errors.review");
 	const [currentPage, setPage] = useUrlPageParam();
 
 	const [reviews, setReviews] = React.useState(initialReviews);
@@ -88,7 +90,7 @@ export default function ReviewsClient({
 				{failed ? (
 					<div>
 						<p className="seller-profile__error" role="alert">
-							評價暫時載入不到，請稍後再試。
+							{tError("unavailable")}
 						</p>
 						{(paginationWrapper ?? ((node) => node))(retryButton)}
 					</div>

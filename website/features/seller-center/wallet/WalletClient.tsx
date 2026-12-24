@@ -131,6 +131,7 @@ function TransactionList({
 	onRetry: () => void;
 }) {
 	const t = useTranslations("sellerOrders");
+	const tError = useTranslations("errors.wallet");
 	const ut = useUiText();
 	return (
 		<section className="seller-wallet__txns" aria-label="交易明細">
@@ -144,7 +145,7 @@ function TransactionList({
 				<div className="min-h-[320px]" aria-hidden="true" />
 			) : error ? (
 				<div className="seller-wallet__txns-empty">
-					<p>交易明細載入失敗，請稍後再試。</p>
+					<p>{tError("transactionsLoadFailed")}</p>
 					<Button
 						size="sm"
 						variant="bordered"

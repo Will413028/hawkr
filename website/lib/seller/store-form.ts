@@ -1,6 +1,7 @@
 import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { areaNames, formatPostalAddress } from "@hawkr/twaddr/postal-address";
 import { addressLineOf } from "../addresses/postal";
+import { type ErrorRef, errorRef } from "../errors/coded";
 import type { StoreUpdate } from "./repo";
 import { SELLER_COUNTRY_REGION_CODE } from "./seller-region";
 import {
@@ -107,9 +108,11 @@ export function storeChangesFromKyc(
 	);
 }
 
-const ADDRESS_INCOMPLETE_MESSAGE = "請選擇縣市與鄉鎮市區";
+const ADDRESS_INCOMPLETE_MESSAGE: ErrorRef = errorRef(
+	"store.addressIncomplete",
+);
 
-export function storeFormAddressError(form: StoreForm): string | undefined {
+export function storeFormAddressError(form: StoreForm): ErrorRef | undefined {
 	if (form.addressLine.trim() !== "" && form.locality === "") {
 		return ADDRESS_INCOMPLETE_MESSAGE;
 	}
@@ -120,7 +123,7 @@ export function storeAddressInputError(address: {
 	countyCode: string;
 	locality: string;
 	detail: string;
-}): string | undefined {
+}): ErrorRef | undefined {
 	if (
 		address.locality === "" &&
 		(address.countyCode !== "" || address.detail.trim() !== "")

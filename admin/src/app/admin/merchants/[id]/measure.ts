@@ -326,9 +326,10 @@ export function buildCreateRiskMeasure(
 	form: RiskMeasureForm,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
 	const review = fromLocalInput(form.reviewBy);
-	if (!review) throw new Error("複審期限不是有效的時間");
+	if (!review) throw new Error("review deadline is not a valid time");
 	const end = form.endTime === "" ? undefined : fromLocalInput(form.endTime);
-	if (form.endTime !== "" && !end) throw new Error("結束時間不是有效的時間");
+	if (form.endTime !== "" && !end)
+		throw new Error("end time is not a valid time");
 	return {
 		requestId,
 		storeId,

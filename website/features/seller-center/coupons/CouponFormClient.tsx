@@ -8,9 +8,10 @@ import { BackLink } from "@/components/shared/BackLink";
 import { DatePicker } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { useHydrationSafeClientRender } from "@/lib/hooks/useHydrationSafeClientRender";
 import { useResettableError } from "@/lib/hooks/useResettableError";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useErrorRefText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import type { SellerCustomer } from "@/lib/seller/crm";
 import {
@@ -99,6 +100,7 @@ export default function CouponFormClient({
 	const t = useTranslations("sellerCenter.coupons");
 	const router = useObservedRouter("seller_coupon_form");
 	const defaults = useDefaultErrorText();
+	const refText = useErrorRefText();
 	const hydrationSafeClientRender = useHydrationSafeClientRender();
 	const [draft, setDraft] = React.useState<Partial<SellerCoupon>>(() => ({
 		name: "",
@@ -124,7 +126,7 @@ export default function CouponFormClient({
 		void fetchSellerCoupon(couponId)
 			.then((c) => {
 				if (!c) {
-					setError("找不到此優惠券，可能已被刪除或已失效。");
+					setError(refText(errorRef("coupon.notFound")));
 					return;
 				}
 				setDraft(c);
@@ -143,7 +145,7 @@ export default function CouponFormClient({
 				setError(errorText(e, defaults));
 			})
 			.finally(() => setLoading(false));
-	}, [mode, couponId, defaults]);
+	}, [mode, couponId, defaults, refText]);
 
 	const readOnly = mode === "edit";
 
@@ -159,30 +161,31 @@ export default function CouponFormClient({
 		? "輸入 1–99 的整數，例如 9 代表 91% 折"
 		: "直接折抵的新台幣金額";
 
-	const validateDraft = (): string | null => {
-		if (!(draft.name ?? "").trim()) return "請輸入優惠券名稱。";
+	const validateDraft = (): ErrorRef | null => {
+		if (!(draft.name ?? "").trim()) return errorRef("coupon.nameRequired");
 
 		const minSpend = Number(draft.min_spend ?? 0);
 		if (!Number.isInteger(minSpend) || minSpend < 0)
-			return "最低消費門檻需為 0 或正整數。";
+			return errorRef("coupon.minSpendInvalid");
 
 		const value = Number(draft.value);
 		if (isPercent) {
 			if (!Number.isInteger(value) || value < 1 || value > 99)
-				return "折扣百分比需為 1–99 的整數。";
+				return errorRef("coupon.percentInvalid");
 			const cap = Number(draft.maxDiscountAmount);
 			if (!Number.isInteger(cap) || cap <= 0)
-				return "折扣百分比券必須設定大於 0 的單次折抵上限。";
+				return errorRef("coupon.percentCapRequired");
 		} else if (!Number.isInteger(value) || value <= 0) {
-			return "折抵金額需為大於 0 的整數。";
+			return errorRef("coupon.amountInvalid");
 		}
 
-		if (!draft.starts_at) return "請選擇開始時間。";
-		if (!draft.expires_at) return "請選擇到期時間。";
-		if (draft.starts_at > draft.expires_at) return "開始時間不可晚於到期時間。";
+		if (!draft.starts_at) return errorRef("coupon.startRequired");
+		if (!draft.expires_at) return errorRef("coupon.expiryRequired");
+		if (draft.starts_at > draft.expires_at)
+			return errorRef("coupon.startAfterExpiry");
 
 		if (target === "specific" && (draft.buyerAccountIds?.length ?? 0) === 0)
-			return "指定買家需至少選擇 1 位。";
+			return errorRef("coupon.buyerRequired");
 
 		return null;
 	};
@@ -192,13 +195,14 @@ export default function CouponFormClient({
 		if (readOnly) return;
 		const validationError = validateDraft();
 		if (validationError) {
-			setError(validationError);
+			setError(refText(validationError));
 			return;
 		}
 		const startsAt = draft.starts_at;
 		const expiresAt = draft.expires_at;
 		if (startsAt === undefined || expiresAt === undefined) {
-			setError(validateDraft());
+			const staleError = validateDraft();
+			setError(staleError && refText(staleError));
 			return;
 		}
 		setSubmitting(true);

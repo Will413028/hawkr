@@ -109,10 +109,10 @@ export function buildCreateViolationMeasure(
 	form: ViolationMeasureForm,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
 	if (!STORE_ASSESSABLE_CATEGORIES.includes(form.category)) {
-		throw new Error("類別不是有效的值");
+		throw new Error("category is not a valid value");
 	}
 	if (!VIOLATION_SEVERITY_OPTIONS.includes(form.severity)) {
-		throw new Error("嚴重度不是有效的值");
+		throw new Error("severity is not a valid value");
 	}
 	const violation = {
 		finding: {
@@ -136,7 +136,7 @@ export function buildCreateViolationMeasure(
 			return { ...base, measure: { case: "warning", value: { violation } } };
 		case "suspension": {
 			const end = fromLocalInput(form.measure.endTime);
-			if (!end) throw new Error("結束時間不是有效的時間");
+			if (!end) throw new Error("end time is not a valid time");
 			return {
 				...base,
 				measure: {
@@ -149,7 +149,7 @@ export function buildCreateViolationMeasure(
 			};
 		}
 		case undefined:
-			throw new Error("種類不是警告或停權");
+			throw new Error("kind is neither warning nor suspension");
 	}
 }
 

@@ -16,9 +16,11 @@ import {
 	buyerProcurementClient,
 	buyerProcurementStreamClient,
 } from "@/lib/connect/procurement";
+import { type ErrorCode, errorRef } from "@/lib/errors/coded";
 import { toast } from "@/lib/feedback/toast";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import {
+	type ErrorTexts,
 	optionalText,
 	useDefaultErrorText,
 	useUiText,
@@ -109,18 +111,28 @@ import { type WatchOutcome, watchRun } from "./watch-run";
 const MAX_MESSAGE_RUNES = 2000;
 const POLL_INTERVAL_MS = 1500;
 const POLL_BACKOFF_MS = [1500, 3000, 6000] as const;
-const TURN_IDENTITY_MISMATCH: ProcurementError = Object.freeze({
-	code: "TURN_IDENTITY_MISMATCH",
-	detail: "伺服器回應不屬於目前這筆需求，已停止套用。請重新整理後再試。",
-});
-const TURN_RESULT_INVALID: ProcurementError = Object.freeze({
-	code: "TURN_RESULT_INVALID",
-	detail: "伺服器回應格式不完整，未套用這次結果。請保留原訊息後再試。",
-});
-const CANDIDATE_SELECTION_UNCONFIRMED: ProcurementError = Object.freeze({
-	code: "CANDIDATE_SELECTION_UNCONFIRMED",
-	detail: "無法確認這筆候選的選取狀態，請重新搜尋後再操作。",
-});
+function localFailure(
+	code: string,
+	ref: ErrorCode,
+	texts: ErrorTexts,
+): ProcurementError {
+	return { code, detail: texts.coded(errorRef(ref)) };
+}
+
+const turnIdentityMismatch = (texts: ErrorTexts) =>
+	localFailure(
+		"TURN_IDENTITY_MISMATCH",
+		"procurement.turnIdentityMismatch",
+		texts,
+	);
+const turnResultInvalid = (texts: ErrorTexts) =>
+	localFailure("TURN_RESULT_INVALID", "procurement.turnResultInvalid", texts);
+const candidateSelectionUnconfirmed = (texts: ErrorTexts) =>
+	localFailure(
+		"CANDIDATE_SELECTION_UNCONFIRMED",
+		"procurement.selectionUnconfirmed",
+		texts,
+	);
 
 export interface ProcurementResumeOutcome {
 	resolved: boolean;
@@ -582,7 +594,7 @@ export function useProcurementSession(
 								...s,
 								error: {
 									code: "RESTORE_FAILED",
-									detail: "無法讀取先前的需求，請重新開始。",
+									detail: defaults.coded(errorRef("procurement.restoreFailed")),
 								},
 							}
 						: s,
@@ -601,6 +613,7 @@ export function useProcurementSession(
 		fetchTranscript,
 		invalidateCandidateSelections,
 		sessionGenerationGuard,
+		defaults,
 	]);
 
 	const refreshCurrentSnapshot =
@@ -660,10 +673,15 @@ export function useProcurementSession(
 				});
 				return true;
 			} catch {
-				toast.error("無法重新讀取最新需求，請稍後再試");
+				toast.error(defaults.coded(errorRef("procurement.refreshFailed")));
 				return false;
 			}
-		}, [fetchSnapshot, invalidateCandidateSelections, sessionGenerationGuard]);
+		}, [
+			fetchSnapshot,
+			invalidateCandidateSelections,
+			sessionGenerationGuard,
+			defaults.coded,
+		]);
 
 	const resume = React.useCallback(
 		async (response: {
@@ -730,7 +748,7 @@ export function useProcurementSession(
 								pendingTurn: false,
 								liveSteps: [],
 								liveActivity: [],
-								error: TURN_IDENTITY_MISMATCH,
+								error: turnIdentityMismatch(defaults),
 								terminalTelemetry,
 							}
 						: s,
@@ -836,6 +854,7 @@ export function useProcurementSession(
 			operationGuard,
 			queryClient,
 			queryIdentity,
+			defaults,
 		],
 	);
 
@@ -981,7 +1000,11 @@ export function useProcurementSession(
 					...s,
 					error: {
 						code: "INPUT_TOO_LONG",
-						detail: `單則訊息上限 ${MAX_MESSAGE_RUNES} 字`,
+						detail: defaults.coded(
+							errorRef("procurement.messageTooLong", {
+								max: MAX_MESSAGE_RUNES,
+							}),
+						),
 					},
 				}));
 				return;
@@ -1126,7 +1149,7 @@ export function useProcurementSession(
 						...s,
 						error: {
 							code: "ANSWER_SCHEMA_INVALID",
-							detail: validationError,
+							detail: defaults.coded(validationError),
 						},
 					}));
 					return;
@@ -1270,12 +1293,12 @@ export function useProcurementSession(
 									turns: answer.keepResults
 										? s.turns.filter((t) => t.id !== clientRequestId)
 										: s.turns,
-									error: TURN_RESULT_INVALID,
+									error: turnResultInvalid(defaults),
 									terminalTelemetry,
 								}
 							: s,
 					);
-					return TURN_RESULT_INVALID;
+					return turnResultInvalid(defaults);
 				}
 				await applyTurnResult(
 					turnResultFromProto(res.result),
@@ -1410,7 +1433,7 @@ export function useProcurementSession(
 							? {
 									...s,
 									pendingTurn: false,
-									error: TURN_RESULT_INVALID,
+									error: turnResultInvalid(defaults),
 									terminalTelemetry,
 								}
 							: s,
@@ -1698,7 +1721,7 @@ export function useProcurementSession(
 								...(selectionUnconfirmed
 									? {
 											candidatesStale: true,
-											error: CANDIDATE_SELECTION_UNCONFIRMED,
+											error: candidateSelectionUnconfirmed(defaults),
 										}
 									: candidateSetStale
 										? { candidatesStale: true, error: failure }
@@ -1707,7 +1730,7 @@ export function useProcurementSession(
 						: s,
 				);
 				if (selectionUnconfirmed) {
-					toast.error(CANDIDATE_SELECTION_UNCONFIRMED.detail);
+					toast.error(candidateSelectionUnconfirmed(defaults).detail);
 					return;
 				}
 				if (!candidateSetStale) toast.error(failure.detail);
@@ -1746,7 +1769,7 @@ export function useProcurementSession(
 				current.revisionId !== command.expectedRevisionId
 			) {
 				return staleContextFailure(
-					"目前畫面不是這份需求版本，請回到對話重新整理。",
+					defaults.coded(errorRef("procurement.viewRevisionMismatch")),
 				);
 			}
 			const requestId = current.requestId;
@@ -1771,7 +1794,9 @@ export function useProcurementSession(
 					},
 				});
 				if (!isCurrentRfq()) {
-					return staleContextFailure("需求已切換，舊的價格試算未套用。");
+					return staleContextFailure(
+						defaults.coded(errorRef("procurement.previewSwitched")),
+					);
 				}
 				const preview = pricePreviewFromProto(res);
 				if (!preview)
@@ -1779,7 +1804,9 @@ export function useProcurementSession(
 				return { ok: true, data: preview };
 			} catch (error) {
 				if (!isCurrentRfq()) {
-					return staleContextFailure("需求已切換，舊的價格試算未套用。");
+					return staleContextFailure(
+						defaults.coded(errorRef("procurement.previewSwitched")),
+					);
 				}
 				return { ok: false, error: procurementFailureFrom(error, defaults) };
 			}
@@ -1798,7 +1825,7 @@ export function useProcurementSession(
 				current.revisionId !== command.expectedRevisionId
 			) {
 				return staleContextFailure(
-					"目前畫面不是這份需求版本，請回到對話重新整理。",
+					defaults.coded(errorRef("procurement.viewRevisionMismatch")),
 				);
 			}
 			const requestId = current.requestId;
@@ -1831,7 +1858,9 @@ export function useProcurementSession(
 						: undefined,
 				});
 				if (!isCurrentRfq()) {
-					return staleContextFailure("需求已切換，舊的核准結果未套用。");
+					return staleContextFailure(
+						defaults.coded(errorRef("procurement.approvalSwitched")),
+					);
 				}
 				const approval = approvalFromProto(res);
 				if (!approval)
@@ -1839,7 +1868,9 @@ export function useProcurementSession(
 				return { ok: true, data: approval };
 			} catch (error) {
 				if (!isCurrentRfq()) {
-					return staleContextFailure("需求已切換，舊的核准結果未套用。");
+					return staleContextFailure(
+						defaults.coded(errorRef("procurement.approvalSwitched")),
+					);
 				}
 				const failure = procurementFailureFrom(error, defaults);
 				if (failure.code === "STALE_CANDIDATE_SET")
@@ -1861,7 +1892,7 @@ export function useProcurementSession(
 				current.revisionId !== command.expectedRevisionId
 			) {
 				return staleContextFailure(
-					"目前畫面不是這份需求版本，請回到對話重新整理。",
+					defaults.coded(errorRef("procurement.viewRevisionMismatch")),
 				);
 			}
 			const requestId = current.requestId;
@@ -1882,7 +1913,9 @@ export function useProcurementSession(
 					payloadHash: command.approval.sellerFacingPayloadHash,
 				});
 				if (!isCurrentRfq()) {
-					return staleContextFailure("需求已切換，舊的發布結果未套用。");
+					return staleContextFailure(
+						defaults.coded(errorRef("procurement.publishSwitched")),
+					);
 				}
 				const result = publicationResultFromProto(res);
 				if (!result)
@@ -1890,7 +1923,9 @@ export function useProcurementSession(
 				return { ok: true, data: result };
 			} catch (error) {
 				if (!isCurrentRfq()) {
-					return staleContextFailure("需求已切換，舊的發布結果未套用。");
+					return staleContextFailure(
+						defaults.coded(errorRef("procurement.publishSwitched")),
+					);
 				}
 				const failure = procurementFailureFrom(error, defaults);
 				if (failure.code === "STALE_CANDIDATE_SET")

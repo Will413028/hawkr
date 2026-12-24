@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, StateRow, StatusBadge } from "@/components/UI";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import {
 	currentPage,
 	currentToken,
@@ -97,7 +97,7 @@ export default function SellerProspectDuplicatesPage() {
 							loading={list.isLoading}
 							error={
 								list.isError
-									? new Error(
+									? new ShownError(
 											connectErrorText(list.error, "載入失敗，請稍後重試。"),
 										)
 									: null

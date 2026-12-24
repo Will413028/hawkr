@@ -106,6 +106,10 @@ vi.mock("./CouponRulesButton", () => ({ default: () => null }));
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import CouponFormClient from "./CouponFormClient";
 
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
 beforeEach(() => {
 	mocks.createSellerCoupon.mockReset();
 	mocks.push.mockReset();

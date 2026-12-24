@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import ErrorState from "@/components/shared/ErrorState";
 
 export default function SellerMeasuresError({
@@ -9,14 +10,15 @@ export default function SellerMeasuresError({
 	error: Error & { digest?: string };
 	reset: () => void;
 }) {
+	const te = useTranslations("errors.shell");
 	return (
 		<ErrorState
 			error={error}
 			reset={reset}
-			title="措施與申覆載入時出了點狀況"
-			description="這個頁面沒有載入成功，你的帳號資料都安全。再試一次，或回到措施與申覆。"
+			title={te("measuresTitle")}
+			description={te("measuresDescription")}
 			homeHref="/seller/measures"
-			homeLabel="回措施與申覆"
+			homeLabel={te("measuresHome")}
 		/>
 	);
 }

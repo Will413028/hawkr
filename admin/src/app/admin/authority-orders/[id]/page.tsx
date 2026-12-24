@@ -41,7 +41,7 @@ import { useAllMeasures } from "@/app/admin/violation-reports/use-all-measures";
 import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { deadlineView } from "@/lib/deadline";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
 import {
@@ -144,7 +144,7 @@ export default function AuthorityOrderDetailPage() {
 			fallback: AUTHORITY_FAILED_TEXT,
 			conflictText: AUTHORITY_CONFLICT_TEXT,
 		});
-		if (!result.ok) throw new Error(result.text);
+		if (!result.ok) throw new ShownError(result.text);
 		setDialog(null);
 		setNotice(null);
 	};

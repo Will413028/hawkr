@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import zhTW from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import RfqDraftFlow from "../RfqDraftFlow";
 import type { RfqCommandResult, RfqPricePreview } from "../rfq-price-contract";
@@ -223,7 +224,9 @@ describe("RfqDraftFlow — 回覆期限", () => {
 		});
 		fireEvent.click(reconfirmCheckbox());
 
-		expect(screen.getByText("回覆期限不能早於今天")).toBeTruthy();
+		expect(
+			screen.getByText(zhTW.errors.procurement.responseDeadlinePast),
+		).toBeTruthy();
 		const cta = screen.getByRole("button", { name: "確認並準備發布" });
 		expect(cta.hasAttribute("disabled")).toBe(true);
 		fireEvent.click(cta);
@@ -236,7 +239,9 @@ describe("RfqDraftFlow — 回覆期限", () => {
 		fireEvent.change(deadlineInput(), { target: { value: TODAY_TAIPEI } });
 		fireEvent.click(reconfirmCheckbox());
 
-		expect(screen.queryByText("回覆期限不能早於今天")).toBeNull();
+		expect(
+			screen.queryByText(zhTW.errors.procurement.responseDeadlinePast),
+		).toBeNull();
 		expect(
 			screen
 				.getByRole("button", { name: "確認並準備發布" })

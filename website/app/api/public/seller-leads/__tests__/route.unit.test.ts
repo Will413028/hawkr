@@ -222,7 +222,7 @@ describe("POST /api/public/seller-leads", () => {
 		expect(await response.json()).toEqual({
 			ok: false,
 			code: "INVALID_REQUEST",
-			message: "請檢查填寫內容後再試。",
+			message: "invalid seller lead request",
 		});
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
@@ -274,7 +274,7 @@ describe("POST /api/public/seller-leads", () => {
 		expect(body).toEqual({
 			ok: false,
 			code: "UPSTREAM_UNAVAILABLE",
-			message: "聯絡需求暫時無法送出，請稍後再試。",
+			message: "seller lead submission unavailable",
 		});
 		expect(JSON.stringify(body)).not.toContain(VALID_LEAD.brandName);
 		expect(JSON.stringify(body)).not.toContain(VALID_LEAD.email);

@@ -28,12 +28,13 @@ export function SearchPollErrorAlert({
 }: {
 	onRetryPolling: () => void;
 }) {
+	const te = useTranslations("errors.procurement");
 	return (
 		<div className="assistant-invalidated" role="alert">
 			<AppIcon name="warning" size={20} aria-hidden="true" />
 			<div>
-				<strong>連線異常</strong>
-				<p>暫時無法確認搜尋進度，請檢查網路連線後重試。</p>
+				<strong>{te("searchPollTitle")}</strong>
+				<p>{te("searchPollHint")}</p>
 			</div>
 			<Button variant="bordered" color="default" onClick={onRetryPolling}>
 				重試

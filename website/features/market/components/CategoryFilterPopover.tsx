@@ -102,6 +102,7 @@ export default function CategoryFilterPopover({
 	counts,
 	total,
 }: CategoryFilterPopoverProps) {
+	const te = useTranslations("errors.discovery");
 	const t = useTranslations("market.filters");
 	const selectedKey = selected.join("\u001f");
 
@@ -299,13 +300,13 @@ export default function CategoryFilterPopover({
 					const lastConfirmed =
 						selectedKey.length > 0 ? selectedKey.split("\u001f") : [];
 					setChecked(new Set(lastConfirmed));
-					setAnnouncement("分類更新失敗，請再試一次");
+					setAnnouncement(te("categoryFailed"));
 				}
 			} finally {
 				if (sequence === applySequenceRef.current) setIsApplying(false);
 			}
 		},
-		[selectedKey],
+		[selectedKey, te],
 	);
 	const toggle = (token: string) => {
 		const next = new Set(checked);

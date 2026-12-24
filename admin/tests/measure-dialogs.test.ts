@@ -21,6 +21,7 @@ import {
 	MEASURE_CONFLICT_TEXT,
 	toLocalInput,
 } from "../src/app/admin/merchants/[id]/measure";
+import { ShownError } from "../src/lib/error-text";
 import { SERVER_TEXT, why } from "./fixtures/measure-unavailability";
 
 const dom = new JSDOM("<!doctype html><body></body>", {
@@ -297,7 +298,7 @@ test("修改措施：送出失敗（含版本衝突）時對話框留在原地�
 		measure({ canUpdateStatement: true, canExtend: true, canShorten: true }),
 		async () => {
 			attempts += 1;
-			throw new Error(MEASURE_CONFLICT_TEXT);
+			throw new ShownError(MEASURE_CONFLICT_TEXT);
 		},
 	);
 	await d.mount();
@@ -322,7 +323,7 @@ test("修改措施：版本衝突後換上新的措施重送，update_mask 只�
 	let fail = true;
 	const onConfirm = async (form: unknown, baseline: unknown) => {
 		sent.push({ form: form as never, baseline });
-		if (fail) throw new Error(MEASURE_CONFLICT_TEXT);
+		if (fail) throw new ShownError(MEASURE_CONFLICT_TEXT);
 	};
 	const opened = measure({
 		canUpdateStatement: true,
@@ -513,7 +514,7 @@ test("裁定：送出的內容帶結果、理由與一併撤銷的勾選；失�
 		}),
 		async (form) => {
 			sent.push(form);
-			if (fail) throw new Error(MEASURE_CONFLICT_TEXT);
+			if (fail) throw new ShownError(MEASURE_CONFLICT_TEXT);
 		},
 	);
 	await d.mount();

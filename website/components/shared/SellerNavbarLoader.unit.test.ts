@@ -26,6 +26,10 @@ import {
 	type SellerNavbarModule,
 } from "./SellerNavbarLoader";
 
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
 const FIXTURE_CHROME: SellerMenuChrome = {
 	root: "fixture-menu-root",
 	trigger: "fixture-menu-trigger",

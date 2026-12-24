@@ -12,9 +12,14 @@ import {
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductSort } from "@/lib/catalog/public";
+import messages from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import SearchForm from "./SearchForm";
 import SearchResultsClient from "./SearchResultsClient";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 const mocks = vi.hoisted(() => ({
 	products: vi.fn(),
@@ -171,7 +176,7 @@ describe("search result continuity", () => {
 			await view.client.invalidateQueries();
 		});
 		expect(
-			await screen.findByText("搜尋結果更新失敗，先顯示上次結果。"),
+			await screen.findByText(messages.errors.discovery.resultsStale),
 		).toBeTruthy();
 		expect(screen.getByTestId("product-mango")).toBeTruthy();
 		expect(document.querySelector(".route-product-grid-skeleton")).toBeNull();
@@ -206,7 +211,7 @@ describe("search result continuity", () => {
 			await view.client.invalidateQueries({ queryKey: ["search", "products"] });
 		});
 		expect(
-			await screen.findByText("搜尋結果更新失敗，先顯示上次結果。"),
+			await screen.findByText(messages.errors.discovery.resultsStale),
 		).toBeTruthy();
 		expect(screen.getByText(/沒有找到「芒果」/)).toBeTruthy();
 		expect(document.querySelector(".route-product-grid-skeleton")).toBeNull();

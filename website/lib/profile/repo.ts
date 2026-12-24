@@ -6,7 +6,7 @@ import {
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { formatDate, parseDate } from "@hawkr/api/proto/date";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
-import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { CodedError } from "@/lib/errors/coded";
 import { buyerAppClient } from "../connect/buyer";
 import { SUPPRESS_AUTH_EXPIRED } from "../connect/transport";
 import { imageUri } from "../media/image";
@@ -59,7 +59,7 @@ function knownGender(value: Gender | undefined): Gender | undefined {
 
 function parseBirthDate(value: string) {
 	const date = parseDate(value);
-	if (!date) throw new UserFacingError("生日格式不正確");
+	if (!date) throw new CodedError("account.birthDateInvalid");
 	return date;
 }
 
@@ -74,7 +74,8 @@ export async function updateProfile(
 	loaded: MemberProfile,
 ): Promise<void> {
 	const client = buyerAppClient();
-	if (!loaded.id || !loaded.etag) throw new UserFacingError("買家資料不存在");
+	if (!loaded.id || !loaded.etag)
+		throw new CodedError("account.buyerProfileMissing");
 	const birthDate = body.birthDate ? parseBirthDate(body.birthDate) : undefined;
 	await client.updateProfile({
 		profile: {
@@ -97,8 +98,9 @@ export async function updateBuyerAvatar(
 	loaded: MemberProfile,
 ): Promise<string> {
 	const client = buyerAppClient();
-	if (!loaded.id || !loaded.etag) throw new UserFacingError("買家資料不存在");
-	if (!stagedToken) throw new UserFacingError("頭像上傳尚未完成");
+	if (!loaded.id || !loaded.etag)
+		throw new CodedError("account.buyerProfileMissing");
+	if (!stagedToken) throw new CodedError("account.avatarUploadIncomplete");
 	const result = await client.updateProfile({
 		profile: {
 			id: loaded.id,

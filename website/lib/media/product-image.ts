@@ -1,4 +1,4 @@
-import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { CodedError } from "@/lib/errors/coded";
 
 export const PRODUCT_IMAGE_ASPECT = 4 / 3;
 export const PRODUCT_IMAGE_MAX_EDGE = 1600;
@@ -32,7 +32,7 @@ export interface ProductImageRect extends ProductImageOutputSize {
 
 function assertPositiveDimension(value: number): void {
 	if (!Number.isFinite(value) || value <= 0) {
-		throw new UserFacingError("商品圖片尺寸無效");
+		throw new CodedError("image.productSizeInvalid");
 	}
 }
 
@@ -49,7 +49,7 @@ export function calculateProductImageOutputSize(
 		sourceHeight <= 0 ||
 		maxEdge <= 0
 	) {
-		throw new UserFacingError("商品圖片尺寸無效");
+		throw new CodedError("image.productSizeInvalid");
 	}
 
 	const width = Math.max(
@@ -115,7 +115,7 @@ export function calculateProductImageDestinationRect(
 		transform.scale < PRODUCT_IMAGE_MIN_SCALE ||
 		transform.scale > PRODUCT_IMAGE_MAX_SCALE
 	) {
-		throw new UserFacingError("商品圖片取景設定無效");
+		throw new CodedError("image.productFramingInvalid");
 	}
 
 	const width = contained.width * transform.scale;
@@ -209,7 +209,7 @@ export async function createProductImageFile(
 	canvas.width = output.width;
 	canvas.height = output.height;
 	const ctx = canvas.getContext("2d");
-	if (!ctx) throw new UserFacingError("此瀏覽器不支援商品圖片處理");
+	if (!ctx) throw new CodedError("image.productUnsupported");
 
 	drawProductImage(ctx, image, image.naturalWidth, image.naturalHeight, {
 		transform: options.transform,
@@ -220,7 +220,7 @@ export async function createProductImageFile(
 	const blob = await new Promise<Blob | null>((resolve) => {
 		canvas.toBlob(resolve, "image/webp", 0.9);
 	});
-	if (!blob) throw new UserFacingError("商品圖片處理失敗，請再試一次");
+	if (!blob) throw new CodedError("image.productFailed");
 
 	const base = file.name.replace(/\.[^.]+$/, "") || "product-image";
 	return new File([blob], `${base}-product.webp`, {

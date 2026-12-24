@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import { FeedGridSkeleton } from "@/components/shared/RouteLoadingSkeleton";
@@ -66,6 +67,7 @@ export default function InfiniteFeed({
 	deepLinkPost,
 	restoredSnapshot,
 }: InfiniteFeedProps) {
+	const te = useTranslations("errors.discovery");
 	const snapshotRef = React.useRef<FeedListSnapshot | null | undefined>(
 		undefined,
 	);
@@ -289,8 +291,8 @@ export default function InfiniteFeed({
 					<EmptyStatePanel
 						className="hkui-feed-end hkui-feed-end--empty"
 						icon="document"
-						title="動態暫時載入不到"
-						description="目前畫面會保留，請稍後再試；資料恢復後會直接在這裡更新。"
+						title={te("feedFailedTitle")}
+						description={te("feedFailedDescription")}
 						iconSize={108}
 					/>
 					<div className="mt-3 flex justify-center">

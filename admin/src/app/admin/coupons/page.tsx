@@ -40,7 +40,7 @@ import {
 	useToast,
 } from "@/components/UI";
 import { chosenCurrency } from "@/lib/currency-choice";
-import { errorMessage } from "@/lib/error-text";
+import { errorMessage, ShownError } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import {
 	currentPage,
@@ -450,7 +450,9 @@ export default function CouponsPage() {
 									<StateRow
 										loading={list.isLoading}
 										error={
-											list.isError ? new Error(errorMessage(list.error)) : null
+											list.isError
+												? new ShownError(errorMessage(list.error))
+												: null
 										}
 										empty={campaigns.length === 0}
 										emptyText="目前沒有符合條件的活動"
@@ -539,7 +541,7 @@ export default function CouponsPage() {
 										loading={buyerList.isLoading}
 										error={
 											buyerList.isError
-												? new Error(errorMessage(buyerList.error))
+												? new ShownError(errorMessage(buyerList.error))
 												: null
 										}
 										empty={vouchers.length === 0}

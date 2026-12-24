@@ -13,12 +13,17 @@ import {
 	acquireBodyScrollLock,
 	resetBodyScrollLocksForTest,
 } from "@/lib/browser/body-scroll-lock";
+import messages from "@/messages/zh-TW.json";
 import { HomePostDetailViewerBoundary } from "./HomePostDetailViewer";
 import {
 	createHomePostDetailViewerResource,
 	type HomePostDetailViewerProps,
 	type HomePostDetailViewerResource,
 } from "./HomePostDetailViewerLoader";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 type ViewerModule = {
 	default: React.ComponentType<HomePostDetailViewerProps>;
@@ -233,7 +238,7 @@ describe("home post detail viewer lazy boundary", () => {
 		fireEvent.click(opener);
 
 		expect((await screen.findByRole("alert")).textContent).toContain(
-			"貼文暫時無法載入",
+			messages.errors.discovery.postFailedTitle,
 		);
 		const failedDialog = screen.getByRole("dialog", { name: "貼文詳情" });
 		expect(failedDialog.getAttribute("data-home-post-detail-state")).toBe(

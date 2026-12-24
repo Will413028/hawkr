@@ -170,6 +170,18 @@ describe("uploadPublicFile", () => {
 		});
 	});
 
+	it("passes on the upload error a transport throws", async () => {
+		const { client } = publicClient([{ state: UploadState.READY }]);
+		await expect(
+			uploadPublicFile(client, file, {
+				put: async () => {
+					throw new UploadError("aborted", "stopped by the browser");
+				},
+				sleep: noSleep,
+			}),
+		).rejects.toMatchObject({ kind: "aborted" });
+	});
+
 	it("does not call CompleteUpload when the PUT fails", async () => {
 		const { client, calls } = publicClient([{ state: UploadState.READY }]);
 		await expect(
@@ -307,6 +319,19 @@ describe("uploadSecureFile", () => {
 			},
 		});
 		expect(urls).toEqual(["0", "1", "2"]);
+	});
+
+	it("keeps the kind a transport reports and the status and index of a failed chunk", async () => {
+		const { app } = secureClient(4, 3);
+		await expect(
+			uploadSecureFile(app, file, {
+				put: async (r) => (r.url.endsWith("/1") ? ok(413) : ok(204)),
+			}),
+		).rejects.toMatchObject({
+			kind: "chunk_failed",
+			status: 413,
+			chunkIndex: 1,
+		});
 	});
 
 	it("fails on a 409 that does not advance", async () => {

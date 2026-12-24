@@ -1,6 +1,7 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Button from "@/components/ui/Button";
@@ -14,6 +15,7 @@ interface Props {
 
 export default function ProductUnavailableView({ productId }: Props) {
 	const defaults = useDefaultErrorText();
+	const te = useTranslations("errors.discovery");
 	const [fromRecent, setFromRecent] = React.useState(false);
 	React.useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -51,11 +53,9 @@ export default function ProductUnavailableView({ productId }: Props) {
 			<div className="max-w-[480px] w-full flex flex-col items-center text-center gap-[var(--hkui-space-3)]">
 				<EmptyStatePanel
 					icon="box"
-					title="商品已下架"
+					title={te("productDelisted")}
 					description={
-						fromRecent
-							? "這個商品目前已經下架或無法購買。你可以回到瀏覽紀錄看看其他商品。"
-							: "這個商品目前已經下架或無法購買。如果它原本在你的收藏清單裡，你可以一鍵移除這筆死連結。"
+						fromRecent ? te("delistedFromRecent") : te("delistedFromFavorite")
 					}
 					iconSize={128}
 					className="!bg-transparent !border-0"

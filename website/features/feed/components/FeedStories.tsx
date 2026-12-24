@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import StoryRail, {
 	type StoryItem,
@@ -51,6 +52,7 @@ export default function FeedStories({
 	hideTabsOnMobile = false,
 	reserveRegion = false,
 }: FeedStoriesProps) {
+	const te = useTranslations("errors.discovery");
 	const { status, activeRole } = useAuth();
 	const openSwitchToBuyer = useAppUiStore((state) => state.openSwitchToBuyer);
 	const [nearbyItems, setNearbyItems] = React.useState<StoryItem[] | null>(
@@ -103,11 +105,11 @@ export default function FeedStories({
 			);
 		} catch {
 			setNearbyItems([]);
-			setEmptyMessage("無法取得定位權限，因此暫時不能排序附近商家。");
+			setEmptyMessage(te("locationDenied"));
 		} finally {
 			setLoadingNearby(false);
 		}
-	}, [items, nearbyItems]);
+	}, [items, nearbyItems, te]);
 
 	const handleTabChange = (key: string) => {
 		if (previewMode) return;

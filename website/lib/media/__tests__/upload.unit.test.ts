@@ -62,7 +62,7 @@ describe("uploadImageFile", () => {
 		expect(mocks.uploadPublicFile.mock.calls[0]?.[1]).toBe(file);
 	});
 
-	it("throws the RejectReason catalog text when the upload is rejected", async () => {
+	it("reports the RejectReason when the upload is rejected", async () => {
 		const file = new File([new Uint8Array([1])], "a.png", {
 			type: "image/png",
 		});
@@ -74,12 +74,17 @@ describe("uploadImageFile", () => {
 
 		await expect(
 			uploadImageFile(file, undefined, { compress: false }),
-		).rejects.toThrow("無法辨識檔案格式");
+		).rejects.toMatchObject({
+			name: "MediaRejectedError",
+			reason: RejectReason.UNRECOGNIZED_FORMAT,
+		});
 	});
 
 	it("rejects non-image files before any request", async () => {
 		const file = new File(["x"], "a.txt", { type: "text/plain" });
-		await expect(uploadImageFile(file)).rejects.toThrow("僅支援圖片檔案");
+		await expect(uploadImageFile(file)).rejects.toMatchObject({
+			code: "upload.imageOnly",
+		});
 		expect(mocks.uploadPublicFile).not.toHaveBeenCalled();
 	});
 });

@@ -1,6 +1,9 @@
-import { Code } from "@connectrpc/connect";
-import { UploadError } from "@hawkr/api/connect/upload";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { RejectReason, UploadError } from "@hawkr/api/connect/upload";
+import { mediaRejectReason } from "@hawkr/ui-text/keys";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import en from "@/messages/en.json";
+import zhTW from "@/messages/zh-TW.json";
 
 const mocks = vi.hoisted(() => ({
 	uploadPublicFile: vi.fn(),
@@ -11,20 +14,13 @@ vi.mock("@hawkr/api/connect/upload", async (importOriginal) => ({
 	uploadPublicFile: mocks.uploadPublicFile,
 	uploadSecureFile: mocks.uploadSecureFile,
 }));
-vi.mock("@/lib/intl/active-locale", () => ({ activeLocale: () => "zh-TW" }));
 
 import { actionErrorText } from "../../connect/error-text";
+import { defaultErrorTextFor, uiTextFor } from "../../i18n/ui-text";
 import { GifCropError } from "../../media/gif-crop";
 import { uploadSecureDocument } from "../../media/secure-upload";
 import { uploadImageFile } from "../../media/upload";
 import { AiEnhanceError } from "../../seller/ai-image";
-
-const defaults = (code: Code) => `default-${Code[code]}`;
-const shown = (run: Promise<unknown>) =>
-	run.then(
-		() => "resolved",
-		(err: unknown) => actionErrorText(err, defaults),
-	);
 
 const image = () => new File(["x"], "a.png", { type: "image/png" });
 
@@ -33,43 +29,80 @@ beforeEach(() => {
 	mocks.uploadSecureFile.mockReset();
 });
 
-describe("sentences the website throws stay on screen", () => {
-	it("keeps the shared uploader's sentence for a public upload", async () => {
-		mocks.uploadPublicFile.mockRejectedValue(
-			new UploadError("put_failed", "上傳失敗（網路錯誤）"),
+describe.each([
+	["zh-TW", zhTW.errors],
+	["en", en.errors],
+] as const)("upload failures in %s", (locale, errors) => {
+	const texts = defaultErrorTextFor(locale);
+	const shown = (run: Promise<unknown>) =>
+		run.then(
+			() => "resolved",
+			(err: unknown) => actionErrorText(err, texts),
 		);
-		expect(
-			await shown(uploadImageFile(image(), undefined, { compress: false })),
-		).toBe("上傳失敗（網路錯誤）");
-	});
+	const publicUpload = () =>
+		shown(uploadImageFile(image(), undefined, { compress: false }));
+	const secureUpload = () => shown(uploadSecureDocument(image(), "id"));
 
-	it("keeps the shared uploader's sentence for a secure upload", async () => {
-		mocks.uploadSecureFile.mockRejectedValue(
-			new UploadError("chunk_failed", "段 0 上傳回 HTTP 413", 413),
-		);
-		expect(await shown(uploadSecureDocument(image(), "id"))).toBe(
-			"段 0 上傳回 HTTP 413",
-		);
+	it.each([
+		[new UploadError("aborted", "dev"), errors.upload.cancelled],
+		[new UploadError("put_failed", "dev"), errors.upload.networkFailed],
+		[
+			new UploadError("put_failed", "dev", { status: 403 }),
+			errors.upload.failed,
+		],
+		[new UploadError("poll_timeout", "dev"), errors.upload.pollTimeout],
+		[
+			new UploadError("unexpected_state", "dev", { state: "EXPIRED" }),
+			errors.upload.failed,
+		],
+		[
+			new UploadError("chunk_failed", "dev", { status: 413, chunkIndex: 0 }),
+			errors.upload.failed,
+		],
+		[
+			new UploadError("chunk_failed", "dev", { status: 409 }),
+			errors.upload.failed,
+		],
+	])("shows the sentence for %o", async (error, sentence) => {
+		mocks.uploadPublicFile.mockRejectedValue(error);
+		mocks.uploadSecureFile.mockRejectedValue(error);
+		expect(await publicUpload()).toBe(sentence);
+		expect(await secureUpload()).toBe(sentence);
 	});
 
 	it("hides the browser's message a secure upload wraps", async () => {
 		mocks.uploadSecureFile.mockRejectedValue(
 			new UploadError("chunk_failed", "Failed to fetch"),
 		);
-		expect(await shown(uploadSecureDocument(image(), "id"))).toBe(
-			"default-Unknown",
-		);
+		expect(await secureUpload()).toBe(texts(Code.Unknown));
 	});
 
-	it("keeps GIF crop and image enhancement sentences", () => {
+	it("shows the catalog sentence for a rejected image", async () => {
+		mocks.uploadPublicFile.mockResolvedValue({
+			state: "rejected",
+			stagedToken: "t",
+			reason: RejectReason.UNSPECIFIED,
+		});
+		const ut = uiTextFor(locale);
+		const reason = mediaRejectReason(RejectReason.UNSPECIFIED);
+		const text = await publicUpload();
+		expect(text).not.toBe("resolved");
+		if (reason) expect(text).toBe(ut(reason));
+	});
+
+	it("shows GIF crop sentences", () => {
 		expect(
 			actionErrorText(
-				new GifCropError("invalid-file", "選取的檔案不是 GIF 動畫。"),
-				defaults,
+				new GifCropError("invalid-file", "gif.notAnimated"),
+				texts,
 			),
-		).toBe("選取的檔案不是 GIF 動畫。");
+		).toBe(errors.gif.notAnimated);
+	});
+
+	it("shows the server's sentence behind an image enhancement failure", () => {
+		const connect = new ConnectError("developer only", Code.ResourceExhausted);
 		expect(
-			actionErrorText(new AiEnhanceError("額度已用完", null, false), defaults),
-		).toBe("額度已用完");
+			actionErrorText(new AiEnhanceError(connect, null, false), texts),
+		).toBe(texts(Code.ResourceExhausted));
 	});
 });

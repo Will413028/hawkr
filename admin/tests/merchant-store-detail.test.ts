@@ -256,7 +256,7 @@ test("結束遇到版本衝突：關掉對話框並在頁首說明（店家已�
 	const page = await readFile("src/app/admin/merchants/[id]/page.tsx", "utf8");
 	assert.match(
 		page,
-		/result\.kind === "conflict"\) \{\s*setEndTargetId\(null\);\s*setNotice\(\{ tone: "error", text: result\.text \}\);\s*return;\s*\}\s*throw new Error\(result\.text\);/u,
+		/result\.kind === "conflict"\) \{\s*setEndTargetId\(null\);\s*setNotice\(\{ tone: "error", text: result\.text \}\);\s*return;\s*\}\s*throw new ShownError\(result\.text\);/u,
 	);
 });
 
