@@ -73,7 +73,7 @@ RETURNING *;
 -- name: SetRefundStatus :one
 UPDATE payment.refunds
 SET status = sqlc.arg(status),
-    updated_at = sqlc.arg(now)
+    updated_at = CASE WHEN status = sqlc.arg(status) THEN updated_at ELSE sqlc.arg(now)::timestamptz END
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
@@ -217,6 +217,16 @@ ORDER BY refund_id;
 INSERT INTO payment.refund_duplicates (id, refund_id, attempt_id, found_at)
 VALUES (sqlc.arg(id), sqlc.arg(refund_id), sqlc.arg(attempt_id), sqlc.arg(now))
 ON CONFLICT (attempt_id) DO NOTHING;
+
+-- name: RefundDuplicates :many
+SELECT *
+FROM payment.refund_duplicates
+WHERE refund_id = sqlc.arg(refund_id)
+ORDER BY found_at, id;
+
+-- name: DeleteOpenRefundDuplicate :exec
+DELETE FROM payment.refund_duplicates
+WHERE id = sqlc.arg(id) AND resolution IS NULL;
 
 -- name: ResolveRefundDuplicate :one
 UPDATE payment.refund_duplicates

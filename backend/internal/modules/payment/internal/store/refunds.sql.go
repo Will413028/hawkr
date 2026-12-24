@@ -142,6 +142,16 @@ func (q *Queries) CloseRefundAttempt(ctx context.Context, arg CloseRefundAttempt
 	return i, err
 }
 
+const deleteOpenRefundDuplicate = `-- name: DeleteOpenRefundDuplicate :exec
+DELETE FROM payment.refund_duplicates
+WHERE id = $1 AND resolution IS NULL
+`
+
+func (q *Queries) DeleteOpenRefundDuplicate(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOpenRefundDuplicate, id)
+	return err
+}
+
 const disputeByExternal = `-- name: DisputeByExternal :one
 SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at
 FROM payment.disputes
@@ -712,6 +722,40 @@ func (q *Queries) RefundClosureByOrderNos(ctx context.Context, orderNos []string
 	return items, nil
 }
 
+const refundDuplicates = `-- name: RefundDuplicates :many
+SELECT id, refund_id, attempt_id, found_at, resolution, resolved_at
+FROM payment.refund_duplicates
+WHERE refund_id = $1
+ORDER BY found_at, id
+`
+
+func (q *Queries) RefundDuplicates(ctx context.Context, refundID uuid.UUID) ([]PaymentRefundDuplicate, error) {
+	rows, err := q.db.Query(ctx, refundDuplicates, refundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaymentRefundDuplicate{}
+	for rows.Next() {
+		var i PaymentRefundDuplicate
+		if err := rows.Scan(
+			&i.ID,
+			&i.RefundID,
+			&i.AttemptID,
+			&i.FoundAt,
+			&i.Resolution,
+			&i.ResolvedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const refundIDsByExternal = `-- name: RefundIDsByExternal :many
 SELECT DISTINCT a.refund_id, a.external_refund_id
 FROM payment.refund_attempts a
@@ -953,7 +997,7 @@ func (q *Queries) SetRefundAttemptResult(ctx context.Context, arg SetRefundAttem
 const setRefundStatus = `-- name: SetRefundStatus :one
 UPDATE payment.refunds
 SET status = $1,
-    updated_at = $2
+    updated_at = CASE WHEN status = $1 THEN updated_at ELSE $2::timestamptz END
 WHERE id = $3
 RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, created_at, updated_at
 `

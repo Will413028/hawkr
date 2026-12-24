@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -257,5 +258,119 @@ func TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount(t *tes
 	f.settle(t)
 	if f.refundText(t, "settlement_amount", r) != "333" || f.moved(t, "O-10b") != 603 {
 		t.Fatalf("入帳金額=%s，已移動 %d", f.refundText(t, "settlement_amount", r), f.moved(t, "O-10b"))
+	}
+}
+
+func TestAStaleDisputeReadDoesNotVoidARecoveryRecordedAfterwards(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	ctx := context.Background()
+	f.paidPayment(t, "O-20", 100)
+	r := f.refusedRefund(t, "O-20", "k", 30)
+	id := f.openOn(t, "O-20", ChargeDisputeNeedsResponse)
+	f.now = f.now.Add(time.Hour)
+	f.setDispute(t, id, ChargeDisputeLost)
+	f.syncDispute(t, id)
+	must(t, f.module.RecordDisputeRecovery(ctx, f.admin(), r, id))
+	f.now = f.now.Add(-30 * time.Minute)
+	f.setDispute(t, id, ChargeDisputeNeedsResponse)
+	f.syncDispute(t, id)
+	if got := f.refundText(t, "status", r); got != "RECOVERED_BY_DISPUTE" {
+		t.Fatalf("過期的爭議讀取作廢了結案，狀態=%s", got)
+	}
+}
+
+func TestADisputeSyncWaitsForTheTransactionThatHoldsThePayment(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.paidPayment(t, "O-21", 100)
+	id := f.openOn(t, "O-21", ChargeDisputeNeedsResponse)
+	f.now = f.now.Add(time.Hour)
+	f.setDispute(t, id, ChargeDisputeLost)
+	locked, release, holder := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		holder <- f.db.InTx(context.Background(), func(ctx context.Context) error {
+			if _, err := f.db.Conn(ctx).Exec(ctx, "SELECT 1 FROM payment.payments p JOIN payment.payment_orders o ON o.payment_id = p.id WHERE o.order_no = 'O-21' FOR NO KEY UPDATE OF p"); err != nil {
+				return err
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-locked:
+	case err := <-holder:
+		t.Fatalf("鎖付款列失敗：%v", err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.module.SyncPaymentDispute(context.Background(), id)
+		done <- err
+	}()
+	for f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()") == 0 {
+		select {
+		case err := <-done:
+			close(release)
+			t.Fatalf("爭議同步沒有等付款列的鎖就完成：%v", err)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	close(release)
+	must(t, <-holder)
+	must(t, <-done)
+}
+
+func TestARetriedCrossCurrencyRefundWaitsAFullDayForItsSettlement(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	ctx := context.Background()
+	f.crossCurrency(feeOfExample)
+	f.paidPayment(t, "O-22", 333)
+	f.fake.HoldRefundSettlement(true)
+	r := f.refusedRefund(t, "O-22", "k", 111)
+	f.now = f.now.Add(72 * time.Hour)
+	must(t, f.module.RetryRefund(ctx, f.admin(), r, false, "重退"))
+	must(t, f.runRefund(r, false))
+	wait, err := f.module.RefundSettlementWait(ctx, r)
+	must(t, err)
+	if wait != time.Minute || strings.Contains(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額") {
+		t.Fatalf("重退後的重讀間隔=%v", wait)
+	}
+}
+
+func TestADuplicateIsWithdrawnWhenTheDisputeIsOverturned(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	ctx := context.Background()
+	f.paidPayment(t, "O-23", 100)
+	r, ext := f.resolvedAsNotExecuted(t, "O-23", "k", 30)
+	id := f.openOn(t, "O-23", ChargeDisputeLost)
+	must(t, f.module.RecordDisputeRecovery(ctx, f.admin(), r, id))
+	f.lateRefundEvent(t, "evt-overturned", ext)
+	if f.refundText(t, "status", r) != "RECOVERED_BY_DISPUTE" || f.duplicates(t, r) != 1 {
+		t.Fatalf("狀態=%s 重複=%d", f.refundText(t, "status", r), f.duplicates(t, r))
+	}
+	f.now = f.now.Add(time.Hour)
+	f.setDispute(t, id, ChargeDisputeAppealNeedsResponse)
+	f.syncDispute(t, id)
+	if f.refundText(t, "status", r) != "SUCCEEDED" || f.duplicates(t, r) != 0 {
+		t.Fatalf("改判之後狀態=%s 重複=%d", f.refundText(t, "status", r), f.duplicates(t, r))
+	}
+}
+
+func TestADuplicateRefundDoesNotMoveTheTimeTheRefundClosed(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "O-24", 100)
+	r, ext := f.resolvedAsNotExecuted(t, "O-24", "k", 30)
+	must(t, f.module.RetryRefund(context.Background(), f.admin(), r, true, "已核對"))
+	must(t, f.runRefund(r, false))
+	before := f.refundClosures(t, "O-24")["O-24"].LastClosedAt
+	f.now = f.now.Add(170 * 24 * time.Hour)
+	f.lateRefundEvent(t, "evt-late-dup", ext)
+	after := f.refundClosures(t, "O-24")["O-24"].LastClosedAt
+	if f.duplicates(t, r) != 1 || before == nil || after == nil || !after.Equal(*before) {
+		t.Fatalf("重複=%d 結案時間 %v → %v", f.duplicates(t, r), before, after)
 	}
 }

@@ -197,8 +197,18 @@ func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) 
 	if row.SettlementAmount != nil || (row.Status != string(model.RefundRefunding) && row.Status != string(model.RefundSucceeded)) {
 		return 0, nil
 	}
+	attempts, err := store.New(s.d.DB.Conn(ctx)).RefundAttempts(ctx, refundID)
+	if err != nil {
+		return 0, err
+	}
+	since := row.CreatedAt
+	for _, a := range attempts {
+		if a.CalledAt != nil && a.CalledAt.After(since) {
+			since = *a.CalledAt
+		}
+	}
 	now := s.d.Now().UTC()
-	if now.Sub(row.CreatedAt) < SettlementOverdueAfter {
+	if now.Sub(since) < SettlementOverdueAfter {
 		return settlementWaitDelay, nil
 	}
 	var marked bool

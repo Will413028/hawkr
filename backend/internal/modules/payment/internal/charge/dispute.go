@@ -71,6 +71,9 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if err != nil {
 		return err
 	}
+	if _, err := q.LockPayment(ctx, pay.ID); err != nil {
+		return err
+	}
 	if !snap.Status.Known() {
 		s.d.Logger.WarnContext(ctx, "payment：不認得的爭議狀態，當作未結束", "dispute_id", externalID, "payment_id", pay.ID.String(), "status", string(snap.Status))
 	}
@@ -78,12 +81,12 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if snap.Status.Closed() {
 		closedAt = &readAt
 	}
-	_, err = q.UpsertDispute(ctx, store.UpsertDisputeParams{
+	written, err := q.UpsertDispute(ctx, store.UpsertDisputeParams{
 		ID: s.d.NewID(), Provider: provider, ExternalDisputeID: externalID, PaymentID: pay.ID, ExternalPaymentID: snap.ExternalPaymentID,
 		Status: string(snap.Status), OpenedAt: snap.OpenedAt.UTC(),
 		ClosedAt: closedAt, FetchedAt: startedAt,
 	})
-	if err != nil || snap.Status == DisputeLost {
+	if err != nil || written == 0 || snap.Status == DisputeLost {
 		return err
 	}
 	return s.voidDisputeClosures(ctx, q, externalID)

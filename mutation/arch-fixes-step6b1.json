@@ -121,8 +121,8 @@
    "id": "ruling-change-voids",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "if err != nil || snap.Status == DisputeLost {",
-   "new": "if err != nil || snap.Status != \"x\" {",
+   "old": "if err != nil || written == 0 || snap.Status == DisputeLost {",
+   "new": "if err != nil || written == 0 || snap.Status != \"x\" {",
    "test": "internal/modules/payment ^TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges$",
    "why": "爭議改判不作廢結案"
   },
@@ -161,6 +161,51 @@
    "new": "case payment.RefundWaived:",
    "test": "internal/modules/ordering/internal/fulfillment ^TestAWaivedRefundIsNotReportedSoItDoesNotHoldTheOrderOpen$",
    "why": "撤銷的退款讓訂單一直未了結"
+  },
+  {
+   "id": "stale-dispute-read-voids-closure",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "written == 0 || snap.Status",
+   "new": "written < 0 || snap.Status",
+   "test": "internal/modules/payment ^TestAStaleDisputeReadDoesNotVoidARecoveryRecordedAfterwards$",
+   "why": "過期的爭議讀取也作廢結案"
+  },
+  {
+   "id": "dispute-write-without-payment-lock",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "q.LockPayment(ctx, pay.ID)",
+   "new": "q.PaymentByID(ctx, pay.ID)",
+   "test": "internal/modules/payment ^TestADisputeSyncWaitsForTheTransactionThatHoldsThePayment$",
+   "why": "爭議寫入不再和退款結案互斥"
+  },
+  {
+   "id": "settlement-wait-from-creation",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+   "old": "if a.CalledAt != nil && a.CalledAt.After(since) {",
+   "new": "if false && a.CalledAt != nil && a.CalledAt.After(since) {",
+   "test": "internal/modules/payment ^TestARetriedCrossCurrencyRefundWaitsAFullDayForItsSettlement$",
+   "why": "重退後的入帳期限從退款建立時起算"
+  },
+  {
+   "id": "duplicate-survives-overturn",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if err := q.DeleteOpenRefundDuplicate(ctx, id); err != nil {",
+   "new": "if err := q.DeleteOpenRefundDuplicate(ctx, refundID); err != nil {",
+   "test": "internal/modules/payment ^TestADuplicateIsWithdrawnWhenTheDisputeIsOverturned$",
+   "why": "不再重複的待辦沒有撤回"
+  },
+  {
+   "id": "duplicate-moves-closed-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "THEN updated_at ELSE",
+   "new": "THEN $2::timestamptz ELSE",
+   "test": "internal/modules/payment ^TestADuplicateRefundDoesNotMoveTheTimeTheRefundClosed$",
+   "why": "狀態沒變也改寫結案時間"
   }
  ]
 }

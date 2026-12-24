@@ -86,7 +86,56 @@ func (s *Service) recompute(ctx context.Context, q *store.Queries, refundID uuid
 			}
 		}
 	}
+	if err := withdrawDuplicates(ctx, q, refundID, kind, attempts); err != nil {
+		return store.PaymentRefund{}, err
+	}
 	return q.SetRefundStatus(ctx, store.SetRefundStatusParams{ID: refundID, Status: string(status), Now: now})
+}
+
+func withdrawDuplicates(ctx context.Context, q *store.Queries, refundID uuid.UUID, closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt) error {
+	rows, err := q.RefundDuplicates(ctx, refundID)
+	if err != nil {
+		return err
+	}
+	for _, id := range staleDuplicates(closure, attempts, rows) {
+		if err := q.DeleteOpenRefundDuplicate(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func staleDuplicates(closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt, rows []store.PaymentRefundDuplicate) []uuid.UUID {
+	succeeded := map[uuid.UUID]bool{}
+	for _, a := range attempts {
+		if derefString(a.State) == stateSucceeded {
+			succeeded[a.ID] = true
+		}
+	}
+	surplus := -len(succeeded)
+	if closure == "" || closure == model.ClosureWaived {
+		surplus++
+	}
+	for _, d := range rows {
+		if succeeded[d.AttemptID] {
+			surplus++
+		}
+	}
+	var out []uuid.UUID
+	for _, d := range rows {
+		if d.Resolution != nil {
+			continue
+		}
+		if !succeeded[d.AttemptID] {
+			out = append(out, d.ID)
+			continue
+		}
+		if surplus > 0 {
+			out = append(out, d.ID)
+			surplus--
+		}
+	}
+	return out
 }
 
 func (s *Service) recordLateSuccess(ctx context.Context, q *store.Queries, refundID, attemptID uuid.UUID, now time.Time) (voided, duplicated bool, err error) {
