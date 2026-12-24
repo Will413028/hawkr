@@ -86,7 +86,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
    "old": "FindRefund(callCtx, *pay.ExternalPaymentID, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
-   "new": "FindRefund(callCtx, *pay.ExternalPaymentID, id.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
+   "new": "FindRefund(callCtx, *pay.ExternalPaymentID, r.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))",
    "test": "internal/modules/payment ^TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheSync$",
    "why": "退款人工結案的證據查回不是用目前嘗試的鍵：核對不到 provider 物件。"
   },
