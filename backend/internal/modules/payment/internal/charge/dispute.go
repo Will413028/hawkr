@@ -48,6 +48,7 @@ func (s *Service) SyncDispute(ctx context.Context, externalID string) (again boo
 	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancelWrite()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		again = false
 		if err := s.applyDispute(ctx, p.Name(), externalID, snap, startedAt, readAt); err != nil {
 			return err
 		}
