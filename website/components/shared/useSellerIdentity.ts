@@ -2,7 +2,6 @@
 
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
 import {
-	isStoreClosed,
 	isStoreClosing,
 	isStoreMissing,
 	isStoreSuspended,
@@ -25,17 +24,13 @@ export function useSellerIdentity() {
 
 	const isClosing = isStoreClosing(self);
 
-	const isClosed = isStoreClosed(self);
-
 	const setupIncomplete =
-		profileMissing ||
-		(self !== null && !isClosing && !isClosed && needsOnboarding(self));
+		profileMissing || (self !== null && !isClosing && needsOnboarding(self));
 
 	const isSuspended = isStoreSuspended(self);
 
 	return {
 		avatar,
-		isClosed,
 		isClosing,
 		isSuspended,
 		loading,

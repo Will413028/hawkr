@@ -313,8 +313,12 @@ test.describe("authenticated protected static route smoke", {
 		expect(ROUTES_BY_ROLE.seller).not.toContain(
 			"/seller-center/shipments/anomalies",
 		);
-		expect(ACCOUNT_ROUTES).toEqual(["/seller/inquiries", "/seller/measures"]);
-		expect(PROTECTED_STATIC_ROUTES).toHaveLength(50);
+		expect(ACCOUNT_ROUTES).toEqual([
+			"/seller/inquiries",
+			"/seller/measures",
+			"/seller/payouts",
+		]);
+		expect(PROTECTED_STATIC_ROUTES).toHaveLength(51);
 		expect(ROUTES_BY_ROLE.buyer).not.toContain("/account/find-sellers");
 		expect(ROUTES_BY_ROLE.buyer).toContain(
 			"/account/messages/assistant/procurement",

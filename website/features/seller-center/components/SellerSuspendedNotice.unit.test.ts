@@ -243,12 +243,9 @@ describe("SellerSuspendedNotice", () => {
 		expect(mocks.toast).not.toHaveBeenCalled();
 	});
 
-	it.each([
-		["關閉中", StoreStatus.CLOSING],
-		["關閉後", StoreStatus.CLOSED],
-	])("%s 有款項未撥出時顯示提示與查看收入", (_name, status) => {
+	it("關閉中有款項未撥出時顯示提示與查看收入", () => {
 		render_({
-			store: { status },
+			store: { status: StoreStatus.CLOSING },
 			closing: {
 				reasons: [StoreClosingKind.ACCOUNT_OWNER],
 				hasUnsettledPayouts: true,
@@ -258,18 +255,6 @@ describe("SellerSuspendedNotice", () => {
 		expect(
 			screen.getByRole("link", { name: "查看收入" }).getAttribute("href"),
 		).toBe("/seller-center/wallet");
-	});
-
-	it("關閉後只剩款項提示", () => {
-		render_({
-			store: { status: StoreStatus.CLOSED },
-			closing: {
-				reasons: [StoreClosingKind.ACCOUNT_OWNER],
-				hasUnsettledPayouts: true,
-			},
-		});
-		expect(screen.getByRole("heading", { name: "商店已關閉" })).toBeTruthy();
-		expect(screen.queryByText("目前仍可使用")).toBeNull();
 	});
 
 	it("沒有未撥款項時不顯示提示", () => {

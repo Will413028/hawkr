@@ -1440,6 +1440,8 @@ export async function setupGatewayMocks(
 				}),
 			);
 		});
+	} else if (!identity.roles.includes("seller")) {
+		await mockMyStore(page, { id: identity.accountId });
 	}
 
 	await mockBuyerDefaults(page, identity.accountId);

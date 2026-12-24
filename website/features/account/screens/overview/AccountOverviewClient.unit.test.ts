@@ -29,6 +29,9 @@ vi.mock("@/lib/hooks/useQueryIdentity", () => ({
 vi.mock("@/lib/auth/zone-identity", () => ({
 	useZoneIdentity: () => ({ accountId: "42", nickname: "阿明" }),
 }));
+vi.mock("@/features/seller/payouts/PayoutsAccountEntry", () => ({
+	default: () => null,
+}));
 vi.mock("@/features/seller/measures/MeasuresAccountEntry", () => ({
 	default: () => null,
 }));

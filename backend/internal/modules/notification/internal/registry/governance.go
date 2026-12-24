@@ -100,6 +100,7 @@ const (
 	sellerDelegationPath = "/seller-center/delegation-activity"
 	sellerOnboardingPath = "/seller/onboarding"
 	sellerWalletPath     = "/seller-center/wallet"
+	sellerPayoutsPath    = "/seller/payouts"
 	sellerRfqsPath       = "/seller-center/rfqs"
 )
 
@@ -442,12 +443,11 @@ var storeClosed = Define(withStore(Definition[StoreClosedParams]{
 	Text: func(l uitext.Locale, p StoreClosedParams) (Content, error) {
 		return Content{Title: text.StoreClosedTitle(l), Body: text.StoreClosedBody(l, text.StoreClosedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	DeepLink: func(StoreClosedParams) string { return sellerSuspendedPath },
+	DeepLink: func(StoreClosedParams) string { return sellerPayoutsPath },
 	Example:  StoreClosedParams{AccountID: 1, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreResumedParams struct {
-	AccountID  int64     `json:"account_id"`
 	StoreID    int64     `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -458,12 +458,18 @@ var storeResumed = Define(withStore(Definition[StoreResumedParams]{
 	IdempotencySource: "seller.StoreResumed.EventID 或 seller.StoreReopened.EventID",
 	IdempotencyKey:    func(p StoreResumedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p StoreResumedParams) time.Time { return p.OccurredAt },
-	Recipient:         func(p StoreResumedParams) Recipient { return Recipient{AccountID: p.AccountID, StoreID: p.StoreID} },
+	Expand: func(ctx context.Context, r Resolver, p StoreResumedParams) (*Expansion, error) {
+		suspended, err := r.StoreSuspended(ctx, p.StoreID)
+		if err != nil || suspended {
+			return nil, err
+		}
+		return StoreRecipient(ctx, r, p.StoreID)
+	},
 	Text: func(l uitext.Locale, p StoreResumedParams) (Content, error) {
 		return Content{Title: text.StoreResumedTitle(l), Body: text.StoreResumedBody(l, text.StoreResumedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(StoreResumedParams) string { return sellerSuspendedPath },
-	Example:  StoreResumedParams{AccountID: 1, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example:  StoreResumedParams{StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type BuyerDeletionRequestedParams struct {

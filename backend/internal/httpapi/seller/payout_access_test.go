@@ -37,6 +37,7 @@ func TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyTheStoreViewOnboardin
 	slices.Sort(payoutProcedures)
 	want := []string{
 		"/hawkr.seller.v1alpha1.SellerAppService/CreatePaymentOnboardingSession",
+		"/hawkr.seller.v1alpha1.SellerAppService/GetMyOnboarding",
 		"/hawkr.seller.v1alpha1.SellerAppService/GetMyOrderEarnings",
 		"/hawkr.seller.v1alpha1.SellerAppService/GetMyPaymentAccount",
 		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",

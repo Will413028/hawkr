@@ -223,17 +223,27 @@ describe("isBlockedByCapabilities", () => {
 		capabilities: capabilityStatuses([C.ACCOUNT_SELF_READ], [R.STORE_ACTIVE]),
 	});
 
-	it("有未撥款項時，只有收款相關頁面開著", () => {
+	it("關閉中且停權、有未撥款項時，只有收款相關頁面開著", () => {
+		const suspended = create(GetMyStoreResponseSchema, {
+			store: store(StoreStatus.CLOSING),
+			capabilities: capabilityStatuses(
+				[C.ACCOUNT_SELF_READ],
+				[R.NOT_SUSPENDED],
+			),
+		});
 		const owed = create(GetMyStoreResponseSchema, {
-			store: store(StoreStatus.CLOSED),
-			capabilities: capabilityStatuses([C.ACCOUNT_SELF_READ], [R.STORE_ACTIVE]),
+			store: store(StoreStatus.CLOSING),
+			capabilities: capabilityStatuses(
+				[C.ACCOUNT_SELF_READ],
+				[R.NOT_SUSPENDED],
+			),
 			closing: { hasUnsettledPayouts: true },
 		});
 		for (const path of [
 			"/seller-center/wallet",
 			"/seller-center/me/certifications",
 		]) {
-			expect(isBlockedByCapabilities(closedStore, path)).toBe(true);
+			expect(isBlockedByCapabilities(suspended, path)).toBe(true);
 			expect(isBlockedByCapabilities(owed, path)).toBe(false);
 		}
 		expect(isBlockedByCapabilities(owed, "/seller-center/me/shipping")).toBe(

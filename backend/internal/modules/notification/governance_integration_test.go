@@ -249,6 +249,24 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	}
 }
 
+func TestASuspendedStoreIsNotToldItResumedAfterCancellingOrARevokedTermination(t *testing.T) {
+	f := setupGovernance(t, nil)
+	owner, storeID := f.storeOwner(t)
+	review := governanceAt.Add(7 * 24 * time.Hour)
+	if _, err := f.sellerMod.CreateMeasure(context.Background(), seller.CreateMeasureInput{
+		AdminID: 7, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.governanceRun(t)
+	emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, seller.StoreReopened{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	if got := f.inboxTypes(t, owner); slices.Contains(got, "store_resumed") {
+		t.Errorf("停權中的店不寄恢復營業：%v", got)
+	}
+}
+
 func TestAStoreClosedAfterItsAccountWasDeletedNotifiesNobody(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)

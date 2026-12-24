@@ -24,7 +24,10 @@ const ACCESS_RULES: ReadonlyArray<{
 		access: "seller",
 		prefixes: ["/seller-center"],
 	},
-	{ access: "account", prefixes: ["/seller/measures", "/seller/inquiries"] },
+	{
+		access: "account",
+		prefixes: ["/seller/measures", "/seller/payouts", "/seller/inquiries"],
+	},
 ];
 
 export function roleLabel(slot: RoleSlot) {

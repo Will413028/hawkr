@@ -31,6 +31,8 @@ type Resolver interface {
 
 	StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
 
+	StoreSuspended(ctx context.Context, storeID int64) (bool, error)
+
 	BuyersBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error)
 
 	BuyerBlocksStore(ctx context.Context, buyerID, storeID int64) (bool, error)

@@ -45,9 +45,10 @@ export type OnboardingSession =
 
 export async function createPaymentOnboardingSession(
 	client: () => SellerClient = sellerAppClient,
+	destination: OnboardingReturnDestination = OnboardingReturnDestination.WEBSITE_CERTIFICATION,
 ): Promise<OnboardingSession> {
 	const res = await client().createPaymentOnboardingSession({
-		destination: OnboardingReturnDestination.WEBSITE_CERTIFICATION,
+		destination,
 		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
 	});
 	const session = res.session;

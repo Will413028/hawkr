@@ -106,6 +106,7 @@ func TestGetMyPaymentAccountReturnsTheNeutralStatus(t *testing.T) {
 const (
 	destCert = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION
 	destApp  = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP
+	destPay  = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS
 )
 
 func TestCreatePaymentOnboardingSessionRejectsAnUnknownDestinationWithoutCallingTheModule(t *testing.T) {
@@ -133,6 +134,7 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 	}{
 		"網站 zh-TW":  {destCert, uitext.ZhTW, origin + "/seller-center/me/certifications?payment=return", origin + "/seller-center/me/certifications?payment=refresh"},
 		"網站 en":     {destCert, uitext.EN, origin + "/en/seller-center/me/certifications?payment=return", origin + "/en/seller-center/me/certifications?payment=refresh"},
+		"款項頁 en":    {destPay, uitext.EN, origin + "/en/seller/payouts?payment=return", origin + "/en/seller/payouts?payment=refresh"},
 		"App zh-TW": {destApp, uitext.ZhTW, origin + "/seller-app/payment-return?state=done", origin + "/seller-app/payment-return?state=expired"},
 		"App en":    {destApp, uitext.EN, origin + "/seller-app/payment-return?state=done", origin + "/seller-app/payment-return?state=expired"},
 	} {

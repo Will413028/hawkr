@@ -227,3 +227,15 @@ func TestConfirmationTypesAreEmailOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders(t *testing.T) {
+	e := entryOf(t, "store_resumed")
+	raw := []byte(`{"store_id":11,"event_id":"0190a000-0000-7000-8000-000000000007","occurred_at":"2026-11-23T04:30:00Z"}`)
+	for suspended, want := range map[bool]bool{true: false, false: true} {
+		r := fakeResolver{stores: map[int64]int64{11: 5}, suspended: map[int64]bool{11: suspended}}
+		_, ok, err := e.Expand(context.Background(), r, raw)
+		if err != nil || ok != want {
+			t.Errorf("停權=%v：寄送=%v（%v），預期 %v", suspended, ok, err, want)
+		}
+	}
+}

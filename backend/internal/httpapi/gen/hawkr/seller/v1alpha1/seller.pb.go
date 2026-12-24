@@ -939,7 +939,8 @@ const (
 	// 網站賣家中心的認證頁：完成回到 ?payment=return，連結過期回到 ?payment=refresh。
 	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION OnboardingReturnDestination = 1
 	// 網站給賣家 App 的回跳頁（請回到賣家 App）：完成回到 ?state=done，連結過期回到 ?state=expired。
-	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP OnboardingReturnDestination = 2
+	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP      OnboardingReturnDestination = 2
+	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS OnboardingReturnDestination = 3
 )
 
 // Enum value maps for OnboardingReturnDestination.
@@ -948,11 +949,13 @@ var (
 		0: "ONBOARDING_RETURN_DESTINATION_UNSPECIFIED",
 		1: "ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION",
 		2: "ONBOARDING_RETURN_DESTINATION_SELLER_APP",
+		3: "ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS",
 	}
 	OnboardingReturnDestination_value = map[string]int32{
 		"ONBOARDING_RETURN_DESTINATION_UNSPECIFIED":           0,
 		"ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION": 1,
 		"ONBOARDING_RETURN_DESTINATION_SELLER_APP":            2,
+		"ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS":       3,
 	}
 )
 
@@ -10791,11 +10794,12 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x16KYC_ISSUE_CODE_EXPIRED\x10\x03\x12\x1a\n" +
 	"\x16KYC_ISSUE_CODE_MISSING\x10\x04\x12\x1a\n" +
 	"\x16KYC_ISSUE_CODE_INVALID\x10\x05\x12\x18\n" +
-	"\x14KYC_ISSUE_CODE_OTHER\x10\x06*\xb3\x01\n" +
+	"\x14KYC_ISSUE_CODE_OTHER\x10\x06*\xe6\x01\n" +
 	"\x1bOnboardingReturnDestination\x12-\n" +
 	")ONBOARDING_RETURN_DESTINATION_UNSPECIFIED\x10\x00\x127\n" +
 	"3ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION\x10\x01\x12,\n" +
-	"(ONBOARDING_RETURN_DESTINATION_SELLER_APP\x10\x02*\xb0\x01\n" +
+	"(ONBOARDING_RETURN_DESTINATION_SELLER_APP\x10\x02\x121\n" +
+	"-ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS\x10\x03*\xb0\x01\n" +
 	"\x11ViolationSeverity\x12\"\n" +
 	"\x1eVIOLATION_SEVERITY_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16VIOLATION_SEVERITY_LOW\x10\x01\x12\x1d\n" +

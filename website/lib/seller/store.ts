@@ -73,6 +73,12 @@ export function isStoreClosed(my: MyStore | null | undefined): boolean {
 	return my?.store?.status === StoreStatus.CLOSED;
 }
 
+export function isClosedWithUnsettledPayouts(
+	my: MyStore | null | undefined,
+): boolean {
+	return isStoreClosed(my) && my?.closing?.hasUnsettledPayouts === true;
+}
+
 export function needsOnboarding(my: MyStore | null | undefined): boolean {
 	return !my?.store?.onboardingCompleted;
 }

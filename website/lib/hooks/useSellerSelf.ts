@@ -7,7 +7,7 @@ import type {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { accountQueryPending } from "@/lib/auth/account-query";
+import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAuth } from "@/lib/auth/context";
 import { queryKeys } from "@/lib/query/keys";
 import { fetchMyKyc } from "@/lib/seller/kyc";
@@ -52,6 +52,29 @@ export function useSellerSelf(
 		refresh: async () => {
 			await query.refetch();
 		},
+	};
+}
+
+export function useClosedStore(): {
+	data: MyStore | null;
+	loading: boolean;
+	error: Error | null;
+} {
+	const { status } = useAuth();
+	const scope = useSellerDataScope();
+	const storefrontRepo = useStorefrontRepo();
+	const query = useQuery({
+		queryKey: scope.keys.storefront(),
+		queryFn: accountQueryFn(status, () => storefrontRepo.fetchMyStore()),
+		enabled: scope.hasCapability("account.profile"),
+		retry: (failures, error) => !isStoreMissing(error) && failures < 1,
+		staleTime: 30_000,
+		meta: { isExpectedError: isStoreMissing },
+	});
+	return {
+		data: query.data ?? null,
+		loading: accountQueryPending(status, query.isLoading),
+		error: query.error,
 	};
 }
 
@@ -127,6 +150,7 @@ interface UseMyPaymentAccountResult {
 
 export function useMyPaymentAccount(options?: {
 	enabled?: boolean;
+	withoutSellerRole?: boolean;
 }): UseMyPaymentAccountResult {
 	const { hasSeller } = useAuth();
 	const scope = useSellerDataScope();
@@ -136,7 +160,7 @@ export function useMyPaymentAccount(options?: {
 		queryFn: () => fetchMyPaymentAccount(),
 		enabled:
 			scope.hasCapability("account.profile") &&
-			hasSeller &&
+			(hasSeller || (options?.withoutSellerRole ?? false)) &&
 			(options?.enabled ?? true),
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
@@ -158,13 +182,14 @@ interface UseMyOnboardingResult {
 
 export function useMyOnboarding(options?: {
 	enabled?: boolean;
+	withoutSellerRole?: boolean;
 }): UseMyOnboardingResult {
 	const { hasSeller } = useAuth();
 	const scope = useSellerDataScope();
 	const identity = useQueryIdentity();
 	const enabled =
 		scope.hasCapability("account.profile") &&
-		hasSeller &&
+		(hasSeller || (options?.withoutSellerRole ?? false)) &&
 		(options?.enabled ?? true);
 	const query = useQuery({
 		queryKey: queryKeys.seller.onboarding(identity),

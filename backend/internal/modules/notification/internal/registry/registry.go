@@ -682,6 +682,8 @@ func (r echoResolver) StoreAccounts(_ context.Context, ids []int64) (map[int64]i
 	return r.echo(ids), nil
 }
 
+func (echoResolver) StoreSuspended(context.Context, int64) (bool, error) { return false, nil }
+
 func (echoResolver) BuyersBlockedBetween(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }

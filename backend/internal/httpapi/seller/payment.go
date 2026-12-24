@@ -21,6 +21,8 @@ func returnPage(d pb.OnboardingReturnDestination) (rpc.ReturnPage, error) {
 		return rpc.ReturnPageCertification, nil
 	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP:
 		return rpc.ReturnPageSellerApp, nil
+	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS:
+		return rpc.ReturnPagePayouts, nil
 	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_UNSPECIFIED:
 	}
 	return 0, rpc.RequiredField("destination", "destination 必須是有效的回跳目的地")

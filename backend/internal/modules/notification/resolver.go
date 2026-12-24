@@ -55,6 +55,14 @@ func (r resolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int6
 	return out, nil
 }
 
+func (r resolver) StoreSuspended(ctx context.Context, storeID int64) (bool, error) {
+	st, err := r.stores.Store(ctx, storeID)
+	if err != nil {
+		return false, err
+	}
+	return st.Suspended(), nil
+}
+
 func (r resolver) BuyersBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error) {
 	return r.buyers.IsBlockedBetween(ctx, buyerA, buyerB)
 }

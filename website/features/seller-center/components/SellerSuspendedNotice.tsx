@@ -70,15 +70,9 @@ const WHITELIST_LINKS = [
 ] as const;
 
 export default function SellerSuspendedNotice() {
-	const { isClosed, isSuspended, seller } = useSellerIdentity();
+	const { isSuspended, seller } = useSellerIdentity();
 	if (seller?.closing) {
-		return (
-			<ClosingNotice
-				closing={seller.closing}
-				closed={isClosed}
-				suspended={isSuspended}
-			/>
-		);
+		return <ClosingNotice closing={seller.closing} suspended={isSuspended} />;
 	}
 	if (seller && !isSuspended) return <BackToWork />;
 	return <SuspendedNotice />;
@@ -119,27 +113,23 @@ function closingReason(closing: StoreClosing) {
 
 function ClosingNotice({
 	closing,
-	closed,
 	suspended,
 }: {
 	closing: StoreClosing;
-	closed: boolean;
 	suspended: boolean;
 }) {
 	const t = useTranslations("seller.closing");
 	const terminated = closing.reasons.includes(StoreClosingKind.TERMINATION);
 
 	return (
-		<SellerPageShell title={closed ? t("closedTitle") : t("title")}>
-			{!closed && (
-				<StatusCard
-					text={t(closingReason(closing), {
-						count: closing.unsettledOrderCount,
-					})}
-				>
-					{closing.canCancel && <CancelClosingButton />}
-				</StatusCard>
-			)}
+		<SellerPageShell title={t("title")}>
+			<StatusCard
+				text={t(closingReason(closing), {
+					count: closing.unsettledOrderCount,
+				})}
+			>
+				{closing.canCancel && <CancelClosingButton />}
+			</StatusCard>
 			{closing.hasUnsettledPayouts && (
 				<Card className="flex flex-col gap-3 p-5">
 					<p className="m-0 text-sm leading-[1.6] text-[var(--hkui-foreground-soft)]">
@@ -153,9 +143,9 @@ function ClosingNotice({
 					</Link>
 				</Card>
 			)}
-			{suspended && !closed && <ClosingMeasures terminated={terminated} />}
-			{!closed && <WhitelistLinks heading="目前仍可使用" />}
-			{terminated && !closed && <TerminationSupport />}
+			{suspended && <ClosingMeasures terminated={terminated} />}
+			<WhitelistLinks heading="目前仍可使用" />
+			{terminated && <TerminationSupport />}
 		</SellerPageShell>
 	);
 }

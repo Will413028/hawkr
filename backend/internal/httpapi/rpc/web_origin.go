@@ -42,6 +42,8 @@ const (
 	ReturnPageCertification ReturnPage = iota + 1
 
 	ReturnPageSellerApp
+
+	ReturnPagePayouts
 )
 
 var ErrUnsupportedLocale = errors.New("rpc：不支援的網站語系")
@@ -67,6 +69,9 @@ func onboardingReturnPaths(page ReturnPage, locale uitext.Locale) (done, expired
 	case ReturnPageCertification:
 		base := prefix + CertificationPath
 		return base + "?payment=return", base + "?payment=refresh", nil
+	case ReturnPagePayouts:
+		base := prefix + PayoutsPath
+		return base + "?payment=return", base + "?payment=refresh", nil
 	case ReturnPageSellerApp:
 		return SellerAppReturnPath + "?state=done", SellerAppReturnPath + "?state=expired", nil
 	}
@@ -75,6 +80,7 @@ func onboardingReturnPaths(page ReturnPage, locale uitext.Locale) (done, expired
 
 const (
 	CertificationPath   = "/seller-center/me/certifications"
+	PayoutsPath         = "/seller/payouts"
 	SellerAppReturnPath = "/seller-app/payment-return"
 )
 

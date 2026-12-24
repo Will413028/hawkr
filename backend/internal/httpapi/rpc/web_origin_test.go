@@ -121,7 +121,7 @@ func TestOnboardingReturnPagesExistInTheWebsiteRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	supported, def := websiteLocales(t)
-	for _, page := range []ReturnPage{ReturnPageCertification, ReturnPageSellerApp} {
+	for _, page := range []ReturnPage{ReturnPageCertification, ReturnPagePayouts, ReturnPageSellerApp} {
 		for _, locale := range supported {
 			done, expired, err := w.OnboardingReturnURLs(page, uitext.Locale(locale))
 			if err != nil {
@@ -134,7 +134,7 @@ func TestOnboardingReturnPagesExistInTheWebsiteRoutes(t *testing.T) {
 					continue
 				}
 				path := u.Path
-				if locale != def && page == ReturnPageCertification {
+				if locale != def && page != ReturnPageSellerApp {
 					if !strings.HasPrefix(path, "/"+locale+"/") {
 						t.Errorf("%q 沒有語系前綴 /%s", raw, locale)
 					}

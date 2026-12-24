@@ -116,6 +116,24 @@
    "new": "Refunded: true,",
    "test": "internal/modules/notification ^TestATerminationCancelTellsTheBuyerWhetherMoneyComesBack$",
    "why": "沒付款的訂單也說會退款"
+  },
+  {
+   "id": "suspended-store-told-it-resumed",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "if err != nil || suspended {",
+   "new": "if err != nil || suspended && false {",
+   "test": "internal/modules/notification/internal/registry ^TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders$",
+   "why": "停權中仍寄恢復營業"
+  },
+  {
+   "id": "resolver-never-sees-a-suspension",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/resolver.go",
+   "old": "return st.Suspended(), nil",
+   "new": "return st.Suspended() && false, nil",
+   "test": "internal/modules/notification ^TestASuspendedStoreIsNotToldItResumedAfterCancellingOrARevokedTermination$",
+   "why": "停權中仍寄恢復營業"
   }
  ]
 }

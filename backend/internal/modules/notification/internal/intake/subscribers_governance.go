@@ -83,11 +83,11 @@ func (s *Service) OnStoreClosed(ctx context.Context, e seller.StoreClosed) error
 }
 
 func (s *Service) OnStoreResumed(ctx context.Context, e seller.StoreResumed) error {
-	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{AccountID: e.AccountID, StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnStoreReopened(ctx context.Context, e seller.StoreReopened) error {
-	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{AccountID: e.AccountID, StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {

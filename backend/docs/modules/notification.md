@@ -15,7 +15,7 @@
 - 註冊表自檢（`internal/registry` 測試）強制：每個型別有冪等鍵來源、分類在偏好分類清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別、參數不含第三方名稱欄位。每個型別有 zh-TW、en 固定輸出的比對測試。
 - 偏好分類（D4、D18、D29）：交易必要（`ORDER`、`SHIPMENT`、`AFTERSALES`、`PAYOUT`、`ACCOUNT`，店家另有 `SHIPMENT_ANOMALY`）收件匣與 email 不可關；互動（`CHAT`、`REVIEW`、`COMMENT`、`LIKE`、`FOLLOW`、`FOLLOWED_STORE_POST`、`PROCUREMENT`）可關；行銷（`COUPON`、`RESTOCK`）預設開、可關；`ANNOUNCEMENT` 收件匣不可關、推播可關、不寄 email。規則在 `model.Delivers`、`model.Disableable`，與 proto 同步。
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
-- 店家關閉相關型別（分類 `ACCOUNT`）：`store_closed`（`seller.StoreClosed`）、`store_resumed`（`seller.StoreResumed`、`seller.StoreReopened`），收件匣、推播、email，冪等鍵是事件 ID，收件帳號由事件帶入，所以已關閉的店也收得到，帳號已刪除時不寫任何列；`store_deletion_requested`（帶帳號刪除原因的 `seller.StoreClosing`，店家已在關閉中時也發，一次申請一則）只寄 email。
+- 店家關閉相關型別（分類 `ACCOUNT`）：`store_closed`（`seller.StoreClosed`）、`store_resumed`（`seller.StoreResumed`、`seller.StoreReopened`），收件匣、推播、email，冪等鍵是事件 ID。`store_closed` 的收件帳號由事件帶入，所以已關閉的店也收得到，帳號已刪除時不寫任何列，深連結是 `/seller/payouts`；`store_resumed` 處理時店家仍在停權就不寄（解除停權由 `store_unsuspended` 告知）；`store_deletion_requested`（帶帳號刪除原因的 `seller.StoreClosing`，店家已在關閉中時也發，一次申請一則）只寄 email。
 - 深連結是 website 相對路徑加語系前綴（D20），沒有路由的目的地不產生連結。格式與路徑表（路由核對日 2026-11-24）：
 
   - `deep_link` 是 website 相對路徑：以 `/` 開頭、沒有 host、沒有 scheme；可帶 query。推播 data 的 `deep_link` 鍵是同一個值。
@@ -39,6 +39,7 @@
 | 評價 | 買家端：`/sellers/{storeCode}/reviews`；賣家端：無獨立路由 | BUYER、STORE | 賣家中心只有 `preview/reviews`（預覽），不用 |
 | 賣家訂單詳情 | `/seller-center/orders/{orderNo}` | STORE | |
 | 賣家售後詳情 | 用賣家訂單詳情 `/seller-center/orders/{orderNo}` | STORE | 賣家中心沒有獨立售後頁 |
+| 已關閉商店的款項 | `/seller/payouts` | STORE | 帳號區頁面，不需要賣家角色（`store_closed`） |
 | 賣家撥款、錢包 | `/seller-center/wallet` | STORE | 收款帳戶啟用 |
 | 賣家店家狀態（停權、關閉、恢復營業） | `/seller-center/suspended` | STORE | |
 | 賣家 KYC | `/seller/onboarding` | STORE | |

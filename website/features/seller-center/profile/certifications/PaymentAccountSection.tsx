@@ -5,6 +5,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import {
 	OnboardingAction,
+	OnboardingReturnDestination,
 	type OnboardingTask,
 	OnboardingTaskState,
 	type PaymentAccount,
@@ -52,6 +53,7 @@ export function PaymentAccountSection({
 	platformApproved,
 	task,
 	summary,
+	closedStore = false,
 }: {
 	platformApproved: boolean;
 
@@ -62,6 +64,8 @@ export function PaymentAccountSection({
 		error: Error | null;
 		refetch: () => unknown;
 	};
+
+	closedStore?: boolean;
 }) {
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();
@@ -73,6 +77,7 @@ export function PaymentAccountSection({
 		refetch,
 	} = useMyPaymentAccount({
 		enabled: platformApproved,
+		withoutSellerRole: closedStore,
 	});
 	const [busy, setBusy] = React.useState(false);
 	const [confirming, setConfirming] = React.useState(false);
@@ -90,7 +95,13 @@ export function PaymentAccountSection({
 		setFailure(null);
 		try {
 			const started = await startOnboarding({
-				createSession: () => createPaymentOnboardingSession(),
+				createSession: () =>
+					closedStore
+						? createPaymentOnboardingSession(
+								undefined,
+								OnboardingReturnDestination.WEBSITE_PAYOUTS,
+							)
+						: createPaymentOnboardingSession(),
 			});
 			if (started.kind === "redirect") {
 				commitDocumentNavigation(started.url);
@@ -102,7 +113,7 @@ export function PaymentAccountSection({
 		} finally {
 			setBusy(false);
 		}
-	}, []);
+	}, [closedStore]);
 
 	const autoRefreshedRef = React.useRef(false);
 	const confirm = React.useCallback(async () => {
