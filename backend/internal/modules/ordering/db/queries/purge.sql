@@ -10,6 +10,11 @@ WHERE o.status IN ('COMPLETED', 'CANCELLED')
 ORDER BY o.id ASC
 LIMIT @batch_size::int;
 
+-- name: ListClearedQuoteAcceptances :many
+SELECT o.quote_acceptance_id::uuid AS quote_acceptance_id
+FROM ordering.orders o
+WHERE o.quote_acceptance_id = ANY (@acceptance_ids::uuid[]) AND o.personal_data_cleared_at IS NOT NULL;
+
 -- name: LockOrderForPurge :one
 SELECT sqlc.embed(o)
 FROM ordering.orders o

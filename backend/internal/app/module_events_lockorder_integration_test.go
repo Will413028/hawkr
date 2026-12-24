@@ -137,7 +137,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	orderingWorkspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, med, logger))
+	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger))
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,

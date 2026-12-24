@@ -550,6 +550,10 @@ func (m *Module) PurgePersonalData(ctx context.Context, after uuid.UUID) (*uuid.
 	return m.purge.PurgePage(ctx, 0, after)
 }
 
+func (m *Module) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {
+	return m.purge.ClearedQuoteAcceptances(ctx, acceptanceIDs)
+}
+
 func (m *Module) ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
 	return m.media.ReadSecure(ctx, assetID)
 }

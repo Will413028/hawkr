@@ -3,6 +3,7 @@ package retention
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
@@ -12,14 +13,25 @@ import (
 )
 
 type Service struct {
-	db    *db.DB
-	media refimage.Media
-	jobs  jobs.Enqueuer
-	now   func() time.Time
+	db     *db.DB
+	media  refimage.Media
+	jobs   jobs.Enqueuer
+	orders Orders
+	logger *slog.Logger
+	now    func() time.Time
 }
 
-func New(d *db.DB, m refimage.Media, q jobs.Enqueuer, now func() time.Time) *Service {
-	return &Service{db: d, media: m, jobs: q, now: now}
+type Deps struct {
+	DB     *db.DB
+	Media  refimage.Media
+	Jobs   jobs.Enqueuer
+	Orders Orders
+	Logger *slog.Logger
+	Now    func() time.Time
+}
+
+func New(d Deps) *Service {
+	return &Service{db: d.DB, media: d.Media, jobs: d.Jobs, orders: d.Orders, logger: d.Logger, now: d.Now}
 }
 
 type step struct {

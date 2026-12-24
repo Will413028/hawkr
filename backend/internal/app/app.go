@@ -717,7 +717,7 @@ func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return workerGraph{}, err
 	}
-	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)
+	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)
 	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
 		return workerGraph{}, err
 	}
@@ -731,6 +731,12 @@ func validateWorkerProcurementDeps(deps procurement.Deps) error {
 	}
 	if deps.Sellers == nil {
 		return errors.New("app: missing required worker procurement dependency Sellers")
+	}
+	if deps.Enqueuer == nil {
+		return errors.New("app: missing required worker procurement dependency Enqueuer")
+	}
+	if deps.Orders == nil {
+		return errors.New("app: missing required worker procurement dependency Orders")
 	}
 	return nil
 }

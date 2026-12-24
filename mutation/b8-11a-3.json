@@ -53,6 +53,33 @@
       "new": "request_hash, order_data_cleared_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2 AND order_data_cleared_at IS NULL\n`",
       "test": "internal/app ^TestPurgingTheOrderDeletesTheReferenceImagesAndTheAcceptanceHash$",
       "why": "清除後重送找不到原接受單、被當成新的接受：預期紅在「清除後用同一把冪等鍵重送 = …，要冪等衝突」"
+    },
+    {
+      "id": "sweep-ignores-order-state",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+      "old": "WHERE o.quote_acceptance_id = ANY ($1::uuid[]) AND o.personal_data_cleared_at IS NOT NULL",
+      "new": "WHERE o.quote_acceptance_id = ANY ($1::uuid[])",
+      "test": "internal/app ^TestTheSweepLeavesAnOrderThatIsNotClearedAlone$",
+      "why": "補掃不看訂單是否已清除：預期紅在「訂單未清除卻排了 1 個清除 job」"
+    },
+    {
+      "id": "sweep-first-page-only",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/sweep.go",
+      "old": "return &ids[len(ids)-1], errors.Join(errs...)",
+      "new": "return nil, errors.Join(errs...)",
+      "test": "internal/app ^TestTheSweepReachesAcceptancesBeyondTheFirstPage$",
+      "why": "補掃只掃第一頁：預期紅在「request_hash 已清 = false」"
+    },
+    {
+      "id": "sweep-not-periodic",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/procurement.go",
+      "old": "return append(run.PeriodicJobs(), retention.PeriodicJobs()...)",
+      "new": "return run.PeriodicJobs()",
+      "test": "internal/app ^TestTheSweepRequeuesAClearedOrderWhoseJobWasLost$",
+      "why": "補掃沒有接進週期 job：預期紅在「完成的補掃 job = 0，要 1」"
     }
   ]
 }

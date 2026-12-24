@@ -238,8 +238,8 @@
       "id": "worker-no-entitlements",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)",
-      "new": "procurementWorkerDeps(deps.DB, deps.Queue, nil, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)",
+      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)",
+      "new": "procurementWorkerDeps(deps.DB, deps.Queue, nil, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker 組採購模組不給 Entitlements"
     }

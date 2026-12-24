@@ -345,6 +345,7 @@ CREATE TABLE procurement.buyer_quote_acceptances (
 CREATE UNIQUE INDEX buyer_quote_acceptances_idempotency ON procurement.buyer_quote_acceptances (buyer_id, client_request_id);
 CREATE UNIQUE INDEX buyer_quote_acceptances_live ON procurement.buyer_quote_acceptances (request_id) WHERE state = 'ACTIVE';
 CREATE UNIQUE INDEX buyer_quote_acceptances_order_no ON procurement.buyer_quote_acceptances (order_no);
+CREATE INDEX buyer_quote_acceptances_uncleared ON procurement.buyer_quote_acceptances (id) WHERE order_data_cleared_at IS NULL;
 CREATE INDEX buyer_quote_acceptances_response ON procurement.buyer_quote_acceptances (seller_response_id, seller_response_version);
 
 CREATE TABLE procurement.agent_runs (

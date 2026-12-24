@@ -36,6 +36,7 @@ func (w *clearAcceptanceDataWorker) Work(ctx context.Context, job *river.Job[Cle
 
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &clearAcceptanceDataWorker{s: s})
+	river.AddWorker(workers, &clearAcceptanceSweepWorker{s: s})
 }
 
 func (s *Service) OnOrderPersonalDataCleared(ctx context.Context, acceptanceID *uuid.UUID) error {

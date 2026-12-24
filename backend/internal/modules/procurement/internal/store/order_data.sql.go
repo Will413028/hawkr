@@ -31,6 +31,38 @@ func (q *Queries) ClearAcceptanceOrderData(ctx context.Context, arg ClearAccepta
 	return result.RowsAffected(), nil
 }
 
+const listUnclearedAcceptanceIDs = `-- name: ListUnclearedAcceptanceIDs :many
+SELECT id FROM procurement.buyer_quote_acceptances
+WHERE order_data_cleared_at IS NULL AND id > $1
+ORDER BY id
+LIMIT $2::int
+`
+
+type ListUnclearedAcceptanceIDsParams struct {
+	AfterID  uuid.UUID
+	PageSize int32
+}
+
+func (q *Queries) ListUnclearedAcceptanceIDs(ctx context.Context, arg ListUnclearedAcceptanceIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUnclearedAcceptanceIDs, arg.AfterID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAcceptanceRequest = `-- name: LockAcceptanceRequest :one
 SELECT r.id FROM procurement.requests r JOIN procurement.buyer_quote_acceptances a ON a.request_id = r.id
 WHERE a.id = $1

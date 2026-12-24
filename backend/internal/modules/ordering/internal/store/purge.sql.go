@@ -67,6 +67,32 @@ func (q *Queries) ClearReturnRequestPersonalData(ctx context.Context, orderID uu
 	return err
 }
 
+const listClearedQuoteAcceptances = `-- name: ListClearedQuoteAcceptances :many
+SELECT o.quote_acceptance_id::uuid AS quote_acceptance_id
+FROM ordering.orders o
+WHERE o.quote_acceptance_id = ANY ($1::uuid[]) AND o.personal_data_cleared_at IS NOT NULL
+`
+
+func (q *Queries) ListClearedQuoteAcceptances(ctx context.Context, acceptanceIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listClearedQuoteAcceptances, acceptanceIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var quote_acceptance_id uuid.UUID
+		if err := rows.Scan(&quote_acceptance_id); err != nil {
+			return nil, err
+		}
+		items = append(items, quote_acceptance_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrderIDsWithOpenAfterSale = `-- name: ListOrderIDsWithOpenAfterSale :many
 SELECT DISTINCT a.order_id
 FROM ordering.after_sale_cases a

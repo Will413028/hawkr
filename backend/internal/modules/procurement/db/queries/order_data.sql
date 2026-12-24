@@ -7,3 +7,9 @@ FOR UPDATE OF r;
 UPDATE procurement.buyer_quote_acceptances
 SET request_hash = NULL, order_data_cleared_at = @now::timestamptz, updated_at = @now::timestamptz
 WHERE id = @id AND order_data_cleared_at IS NULL;
+
+-- name: ListUnclearedAcceptanceIDs :many
+SELECT id FROM procurement.buyer_quote_acceptances
+WHERE order_data_cleared_at IS NULL AND id > @after_id
+ORDER BY id
+LIMIT @page_size::int;

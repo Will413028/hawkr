@@ -112,7 +112,7 @@ func TestBuyerDeletionClearsTheAcceptanceDigest(t *testing.T) {
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
 	must(t, f.d.InTx(t.Context(), func(ctx context.Context) error {
-		return retention.New(f.d, media.NewFake(), nil, func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+		return retention.New(retention.Deps{DB: f.d, Media: media.NewFake(), Now: func() time.Time { return f.now }}).OnBuyerDeleted(ctx, f.buyer)
 	}))
 	if n := f.count("procurement.buyer_quote_acceptances WHERE id = $1 AND buyer_id IS NULL AND request_hash IS NULL", a.ID); n != 1 {
 		t.Fatal("刪除帳號後接受單的摘要要清除")

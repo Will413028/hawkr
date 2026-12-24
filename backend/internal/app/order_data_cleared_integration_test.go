@@ -228,3 +228,93 @@ func TestOnlyAQuoteOrderQueuesTheAcceptanceDataClearOncePerAcceptance(t *testing
 		t.Fatalf("同一張接受單排了 %d 個清除 job，要 1", n)
 	}
 }
+
+const sweepJobs = "river.river_job WHERE kind = 'procurement.clear_acceptance_sweep'"
+
+func (w *quoteWorld) workSweep() {
+	w.t.Helper()
+	queue, err := jobs.NewInsertOnly(w.d)
+	w.must(err)
+	logger := slog.New(slog.DiscardHandler)
+	deps := procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, w.modules.buyers, w.media, w.modules.bus, logger)
+	deps.Enqueuer = queue
+	module := procurement.New(deps)
+	workers := river.NewWorkers()
+	module.AddWorkers(workers)
+	worker, err := jobs.NewWorker(w.d, workers, map[string]int{river.QueueDefault: 2}, module.PeriodicJobs(), logger)
+	w.must(err)
+	runCtx, cancel := context.WithCancel(w.ctx)
+	stopped := make(chan error, 1)
+	go func() { stopped <- worker.Run(runCtx) }()
+	deadline := time.Now().Add(30 * time.Second)
+	for (w.count(sweepJobs+" AND state = 'completed'") == 0 || w.count(clearAcceptanceJobs+" AND state <> 'discarded' AND (attempt = 0 OR state = 'running')") != 0) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	w.must(<-stopped)
+	if n := w.count(sweepJobs + " AND state = 'completed'"); n != 1 {
+		w.t.Fatalf("完成的補掃 job = %d，要 1", n)
+	}
+}
+
+func purgedWorldWithoutClearJob(t *testing.T) (*quoteWorld, procurement.QuoteAcceptance) {
+	t.Helper()
+	w := buildQuoteWorld(t, "PIECE", "first")
+	a := w.accept(w.quote(defaultTerms))
+	w.cancelUnpaid(a)
+	w.ageCancelledOrder(a)
+	w.purgeOrders()
+	if n := w.count(clearAcceptanceJobs); n != 1 {
+		t.Fatalf("清除訂單後的清除 job = %d，要 1", n)
+	}
+	return w, a
+}
+
+func TestTheSweepRequeuesAClearedOrderWhoseJobWasLost(t *testing.T) {
+	w, a := purgedWorldWithoutClearJob(t)
+	w.exec(`DELETE FROM river.river_job WHERE kind = 'procurement.clear_acceptance_data'`)
+	w.workSweep()
+	w.wantAcceptanceData(a, true)
+	w.wantImages(0, 1)
+	w.wantAssets(true, "first")
+}
+
+func TestTheSweepRequeuesAClearedOrderWhoseJobWasDiscarded(t *testing.T) {
+	w, a := purgedWorldWithoutClearJob(t)
+	w.exec(`UPDATE river.river_job SET state = 'discarded', finalized_at = now() WHERE kind = 'procurement.clear_acceptance_data'`)
+	w.workSweep()
+	w.wantAcceptanceData(a, true)
+	w.wantImages(0, 1)
+	w.wantAssets(true, "first")
+}
+
+func TestTheSweepLeavesAnOrderThatIsNotClearedAlone(t *testing.T) {
+	w := buildQuoteWorld(t, "PIECE", "first")
+	a := w.accept(w.quote(defaultTerms))
+	w.cancelUnpaid(a)
+	w.workSweep()
+	if n := w.count(clearAcceptanceJobs); n != 0 {
+		t.Fatalf("訂單未清除卻排了 %d 個清除 job", n)
+	}
+	w.wantAcceptanceData(a, false)
+	w.wantImages(1, 0)
+}
+
+func TestTheSweepReachesAcceptancesBeyondTheFirstPage(t *testing.T) {
+	w, a := purgedWorldWithoutClearJob(t)
+	w.exec(`DELETE FROM river.river_job WHERE kind = 'procurement.clear_acceptance_data'`)
+	w.exec(`INSERT INTO procurement.buyer_quote_acceptances (
+    id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
+    seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price, state, order_no,
+    payment_deadline, client_request_id, accepted_at, request_hash, created_at, updated_at)
+SELECT ('00000000-0000-7000-8000-' || lpad(g::text, 12, '0'))::uuid, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash,
+    seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price, 'CANCELLED', 'UNCLEARED-' || g,
+    payment_deadline, gen_random_uuid(), accepted_at, sha256('x'), created_at, updated_at
+FROM procurement.buyer_quote_acceptances, generate_series(1, $2::int) AS g WHERE id = $1`, a.ID, procurement.AcceptanceSweepPageSize)
+	w.workSweep()
+	w.wantAcceptanceData(a, true)
+	if n := w.count(clearAcceptanceJobs); n != 1 {
+		t.Fatalf("清除 job = %d，只有訂單已清除的那一張要排", n)
+	}
+	w.wantImages(1, 0)
+}

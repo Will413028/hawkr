@@ -213,6 +213,9 @@ func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
 	if !registered[retention.ClearAcceptanceDataArgs](w) {
 		t.Error("沒有登記接受單資料清除")
 	}
+	if !registered[retention.ClearAcceptanceSweepArgs](w) {
+		t.Error("沒有登記接受單資料補掃")
+	}
 }
 
 type noTaxonomy struct{}

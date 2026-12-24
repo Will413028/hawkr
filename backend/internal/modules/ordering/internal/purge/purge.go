@@ -95,6 +95,14 @@ func (s *Service) OnBuyerDeleted(ctx context.Context, buyerID int64, at time.Tim
 	})
 }
 
+func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {
+	cleared, err := s.q(ctx).ListClearedQuoteAcceptances(ctx, acceptanceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("purge: list cleared quote acceptances: %w", err)
+	}
+	return cleared, nil
+}
+
 func (s *Service) PurgePage(ctx context.Context, buyerID int64, after uuid.UUID) (*uuid.UUID, error) {
 	rows, err := s.q(ctx).ListPurgeCandidates(ctx, store.ListPurgeCandidatesParams{
 		AfterID: after, BuyerID: buyerID, EndedUntil: s.d.Now().UTC().Add(-Retention), BatchSize: s.d.BatchSize,

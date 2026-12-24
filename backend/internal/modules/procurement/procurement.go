@@ -85,7 +85,7 @@ type Deps struct {
 
 	Limits run.Limits
 
-	Orders OrderPlacer
+	Orders OrderModule
 	Buyers BuyerGuard
 
 	Stores SellerStoreGuard
@@ -97,10 +97,14 @@ type Deps struct {
 
 type MediaAssets = refimage.Media
 
-type (
-	OrderPlacer = quote.Orders
-	BuyerGuard  = quote.Buyers
-)
+type BuyerGuard = quote.Buyers
+
+type OrderModule interface {
+	quote.Orders
+	retention.Orders
+}
+
+const AcceptanceSweepPageSize = retention.SweepPageSize
 
 type SellerStoreGuard interface {
 	sellerside.Stores
@@ -198,7 +202,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(d.DB, d.Media, d.Enqueuer, d.Now),
+		retention:  retention.New(retention.Deps{DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Logger: d.Logger, Now: d.Now}),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -283,7 +287,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 func (m *Module) RunHub(ctx context.Context) error { return m.hub.Run(ctx) }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return run.PeriodicJobs()
+	return append(run.PeriodicJobs(), retention.PeriodicJobs()...)
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
