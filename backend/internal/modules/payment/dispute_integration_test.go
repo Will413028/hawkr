@@ -422,7 +422,7 @@ func TestTheSweepFindsAClosedDisputeThatWasReopenedMonthsLaterWithoutAnEvent(t *
 	t.Parallel()
 	f := setupDispute(t)
 	f.paidPayment(t, "D-16", 100)
-	id := f.openOn(t, "D-16", ChargeDisputeLost)
+	id := f.disputeOf(t, "D-16", ChargeDisputeLost, 100, 100)
 	f.now = f.now.Add(400 * 24 * time.Hour)
 	f.setDispute(t, id, ChargeDisputeAppealNeedsResponse)
 	if got := f.sweepDisputes(t); !slices.Equal(got, []string{id}) {
