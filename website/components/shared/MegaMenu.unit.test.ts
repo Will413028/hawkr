@@ -45,12 +45,16 @@ const items = ["動態", "市集"].map((label) => ({
 	panel: { columns: [] },
 })) as unknown as React.ComponentProps<typeof MegaMenu>["items"];
 
-function open(coarse: boolean) {
+function stubPointer(coarse: boolean) {
 	vi.stubGlobal("matchMedia", () => ({
 		matches: coarse,
 		addEventListener: () => {},
 		removeEventListener: () => {},
 	}));
+}
+
+function open(coarse: boolean) {
+	stubPointer(coarse);
 	render(React.createElement(MegaMenu, { items, triggerClassName: () => "" }));
 	return {
 		feed: screen.getByRole("link", { name: "動態" }),
@@ -123,7 +127,7 @@ it("a mouse moving from the open panel to another trigger switches the menu", ()
 });
 
 it("a tap that lands before the first effects run still opens the menu", () => {
-	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	stubPointer(true);
 	function TapOnCommit() {
 		React.useLayoutEffect(() => {
 			screen
@@ -146,7 +150,7 @@ it("a tap that lands before the first effects run still opens the menu", () => {
 });
 
 it("a route change closes the menu and coming back does not reopen it", () => {
-	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	stubPointer(true);
 	const menu = () =>
 		React.createElement(MegaMenu, { items, triggerClassName: () => "" });
 	const { rerender } = render(menu());
@@ -162,7 +166,7 @@ it("a route change closes the menu and coming back does not reopen it", () => {
 });
 
 it("a hover still pending when the route changes does not open the menu", () => {
-	vi.stubGlobal("matchMedia", () => ({ matches: false }));
+	stubPointer(false);
 	const menu = () =>
 		React.createElement(MegaMenu, { items, triggerClassName: () => "" });
 	const { rerender } = render(menu());
