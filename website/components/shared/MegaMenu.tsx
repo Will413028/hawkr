@@ -60,6 +60,10 @@ function prewarmPanel() {
 	void loadMegaMenuPanel().catch(() => {});
 }
 
+function opensOnTap() {
+	return window.matchMedia("(hover: none), (pointer: coarse)").matches;
+}
+
 export default function MegaMenu({
 	items,
 	triggerClassName,
@@ -342,7 +346,7 @@ export default function MegaMenu({
 								onKeyDown={(event) => onTriggerKeyDown(event, isOpen)}
 								onMouseEnter={(event) => {
 									activeTriggerRef.current = event.currentTarget;
-									scheduleOpen(item.label);
+									if (!opensOnTap()) scheduleOpen(item.label);
 								}}
 								onPointerEnter={(event) => {
 									if (event.pointerType !== "touch") {
@@ -364,11 +368,7 @@ export default function MegaMenu({
 								}}
 								onClick={(e) => {
 									cancelMainNavPointerIntent(item.href);
-									if (
-										typeof window !== "undefined" &&
-										window.matchMedia("(hover: none), (pointer: coarse)")
-											.matches
-									) {
+									if (opensOnTap()) {
 										e.preventDefault();
 										if (isOpen) close();
 										else open(item.label);

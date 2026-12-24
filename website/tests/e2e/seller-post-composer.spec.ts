@@ -105,6 +105,7 @@ test.describe("seller post composer", { tag: ["@ui"] }, () => {
 			buffer: ONE_PIXEL_PNG,
 		});
 		await page.getByRole("button", { name: /^(確認上傳|完成)$/ }).click();
+		await expect(page.getByRole("dialog")).toHaveCount(0);
 		await page.getByRole("radio", { name: "排程發布" }).check();
 		await page.getByLabel("發布時間").fill(taipeiInputDaysFromNow(3));
 		await page.getByRole("button", { name: "排程發布", exact: true }).click();

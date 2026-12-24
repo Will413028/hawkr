@@ -1,0 +1,22 @@
+{
+ "mutants": [
+  {
+   "id": "tap-schedules-hover-open",
+   "stack": "website",
+   "file": "website/components/shared/MegaMenu.tsx",
+   "old": "if (!opensOnTap()) scheduleOpen(item.label);",
+   "new": "scheduleOpen(item.label);",
+   "test": "components/shared/MegaMenu.unit.test.ts a tap whose click arrives late still leaves the menu open",
+   "why": "觸控裝置也排滑入開啟，晚到的點擊把選單關掉"
+  },
+  {
+   "id": "mouse-hover-never-opens",
+   "stack": "website",
+   "file": "website/components/shared/MegaMenu.tsx",
+   "old": "if (!opensOnTap()) scheduleOpen(item.label);",
+   "new": "",
+   "test": "components/shared/MegaMenu.unit.test.ts a mouse opens on hover and its click follows the link",
+   "why": "滑鼠滑入不再打開選單"
+  }
+ ]
+}
