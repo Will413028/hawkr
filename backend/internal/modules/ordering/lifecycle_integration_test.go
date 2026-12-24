@@ -41,7 +41,6 @@ import (
 
 type noopPaymentOwners struct{}
 
-func (noopPaymentOwners) OwnerActive(context.Context, int64) (bool, error) { return true, nil }
 func (noopPaymentOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "", false, nil
 }

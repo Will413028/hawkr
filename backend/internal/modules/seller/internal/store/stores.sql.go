@@ -1265,6 +1265,20 @@ func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int
 	return items, nil
 }
 
+const storeIsClosing = `-- name: StoreIsClosing :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.stores
+    WHERE store_id = $1::bigint AND status = 'CLOSING'
+) AS found
+`
+
+func (q *Queries) StoreIsClosing(ctx context.Context, storeID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, storeIsClosing, storeID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const storesByIDs = `-- name: StoresByIDs :many
 SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
 FROM seller.stores

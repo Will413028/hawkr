@@ -154,14 +154,6 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 
 type fixtureOwners struct{ f *fixture }
 
-func (o fixtureOwners) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
-	s, err := o.f.module.Store(ctx, storeID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return false, nil
-	}
-	return err == nil && s.Status != Closed, err
-}
-
 func (o fixtureOwners) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
 	s, err := o.f.module.Store(ctx, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {

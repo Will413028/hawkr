@@ -1062,7 +1062,8 @@ enum OnboardingReturnDestination {
   ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION = 1;
   // 網站給賣家 App 的回跳頁（請回到賣家 App）：完成回到 ?state=done，連結過期回到 ?state=expired。
   ONBOARDING_RETURN_DESTINATION_SELLER_APP = 2;
-  ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS = 3;
+  reserved 3;
+  reserved "ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS";
 }
 
 message CreatePaymentOnboardingSessionRequest {

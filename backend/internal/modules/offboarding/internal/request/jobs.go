@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
@@ -16,7 +17,7 @@ const pendingBatchSize int32 = 100
 
 const advanceMaxAttempts = 5
 
-func (s *Service) CompletePendingAccounts(ctx context.Context) error {
+func (s *Service) EnqueuePendingAccounts(ctx context.Context) error {
 	var cursor int64
 	var failures []error
 	for {
@@ -25,7 +26,9 @@ func (s *Service) CompletePendingAccounts(ctx context.Context) error {
 			return errors.Join(append(failures, err)...)
 		}
 		for _, accountID := range accounts {
-			if _, err := s.CompletePending(ctx, accountID); err != nil {
+			args := CompleteAccountArgs{AccountID: accountID}
+			opts := args.InsertOpts()
+			if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
 				failures = append(failures, fmt.Errorf("帳號 %d：%w", accountID, err))
 			}
 			cursor = accountID
@@ -36,6 +39,18 @@ func (s *Service) CompletePendingAccounts(ctx context.Context) error {
 	}
 }
 
+func (s *Service) CompletePendingAccount(ctx context.Context, accountID int64) error {
+	_, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.CompletePending(ctx, accountID)
+	return err
+}
+
 type ReconcileArgs struct{}
 
 func (ReconcileArgs) Kind() string { return "offboarding.reconcile" }
@@ -44,12 +59,14 @@ func (ReconcileArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(time.Hour)
 }
 
-type CompletePendingArgs struct{}
+type CompleteAccountArgs struct {
+	AccountID int64 `json:"account_id" river:"unique"`
+}
 
-func (CompletePendingArgs) Kind() string { return "offboarding.complete_pending" }
+func (CompleteAccountArgs) Kind() string { return "offboarding.complete_account" }
 
-func (CompletePendingArgs) InsertOpts() river.InsertOpts {
-	return jobs.OneAtATime(advanceMaxAttempts)
+func (CompleteAccountArgs) InsertOpts() river.InsertOpts {
+	return jobs.UniqueByArgs(advanceMaxAttempts)
 }
 
 type AdvanceStoreArgs struct {
@@ -68,24 +85,24 @@ type reconcileWorker struct {
 }
 
 func (worker *reconcileWorker) Work(ctx context.Context, _ *river.Job[ReconcileArgs]) error {
-	return worker.service.EnqueueClosingStores(ctx)
+	return errors.Join(worker.service.EnqueueClosingStores(ctx), worker.service.EnqueuePendingAccounts(ctx))
 }
 
 func (worker *reconcileWorker) Timeout(*river.Job[ReconcileArgs]) time.Duration {
 	return 5 * time.Minute
 }
 
-type completePendingWorker struct {
-	river.WorkerDefaults[CompletePendingArgs]
+type completeAccountWorker struct {
+	river.WorkerDefaults[CompleteAccountArgs]
 	service *Service
 }
 
-func (worker *completePendingWorker) Work(ctx context.Context, _ *river.Job[CompletePendingArgs]) error {
-	return worker.service.CompletePendingAccounts(ctx)
+func (worker *completeAccountWorker) Work(ctx context.Context, job *river.Job[CompleteAccountArgs]) error {
+	return worker.service.CompletePendingAccount(ctx, job.Args.AccountID)
 }
 
-func (worker *completePendingWorker) Timeout(*river.Job[CompletePendingArgs]) time.Duration {
-	return 10 * time.Minute
+func (worker *completeAccountWorker) Timeout(*river.Job[CompleteAccountArgs]) time.Duration {
+	return 5 * time.Minute
 }
 
 type advanceStoreWorker struct {
@@ -103,7 +120,7 @@ func (worker *advanceStoreWorker) Timeout(*river.Job[AdvanceStoreArgs]) time.Dur
 
 func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &reconcileWorker{service: s})
-	river.AddWorker(workers, &completePendingWorker{service: s})
+	river.AddWorker(workers, &completeAccountWorker{service: s})
 	river.AddWorker(workers, &advanceStoreWorker{service: s})
 }
 
@@ -113,15 +130,6 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 			river.PeriodicInterval(time.Hour),
 			func() (river.JobArgs, *river.InsertOpts) { return ReconcileArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "offboarding.reconcile", RunOnStart: true},
-		),
-		river.NewPeriodicJob(
-			river.PeriodicInterval(time.Hour),
-			func() (river.JobArgs, *river.InsertOpts) {
-				args := CompletePendingArgs{}
-				opts := args.InsertOpts()
-				return args, &opts
-			},
-			&river.PeriodicJobOpts{ID: "offboarding.complete_pending", RunOnStart: true},
 		),
 	}
 }

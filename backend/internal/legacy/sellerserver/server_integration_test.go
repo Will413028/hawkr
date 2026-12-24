@@ -128,10 +128,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	clock := func() time.Time { return now }
 	payments := payment.New(payment.Deps{
 		DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
-		Owners: ownerFunc(func(ctx context.Context, storeID int64) (bool, error) {
-			s, err := m.Store(ctx, storeID)
-			return err == nil && s.Status != seller.Closed, err
-		}), Now: clock, Logger: log,
+		Owners: emailOwners{}, Now: clock, Logger: log,
 	})
 	m = seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, KYCMAC: mac,
@@ -492,12 +489,8 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	})
 }
 
-type ownerFunc func(ctx context.Context, storeID int64) (bool, error)
+type emailOwners struct{}
 
-func (f ownerFunc) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
-	return f(ctx, storeID)
-}
-
-func (ownerFunc) OwnerContactEmail(context.Context, int64) (string, bool, error) {
+func (emailOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "owner@example.com", true, nil
 }

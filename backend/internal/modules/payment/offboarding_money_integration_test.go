@@ -13,9 +13,6 @@ import (
 
 func (f *chargeFixture) closeStore(t *testing.T, storeID int64) {
 	t.Helper()
-	f.owners.mu.Lock()
-	f.owners.closed[storeID] = true
-	f.owners.mu.Unlock()
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
 }
 

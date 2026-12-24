@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	processrequest "github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -101,7 +103,23 @@ func (f *fixture) sweep(ctx context.Context) error {
 	for _, st := range stores {
 		errs = append(errs, f.module.AdvanceClosingStore(ctx, st.StoreID))
 	}
-	errs = append(errs, f.module.CompletePendingAccounts(ctx))
+	errs = append(errs, f.completePending(ctx))
+	return errors.Join(errs...)
+}
+
+func (f *fixture) completePending(ctx context.Context) error {
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT account_id FROM offboarding.deletion_requests WHERE status = 'PENDING_ORDERS' ORDER BY account_id")
+	if err != nil {
+		return err
+	}
+	accounts, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, id := range accounts {
+		errs = append(errs, f.module.CompletePendingAccount(ctx, id))
+	}
 	return errors.Join(errs...)
 }
 
@@ -171,11 +189,11 @@ func TestEnteringClosingAndEndingOrdersEnqueueTheAdvance(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	events.Subscribe(f.bus, f.module.OnStoreClosing)
+	events.Subscribe(f.bus, f.module.OnStoreClosingReasonAdded)
 	const kind = "offboarding.advance_closing_store"
-	id, _ := f.account(t)
+	id, buyerID := f.account(t)
 	s := f.store(t, id)
-	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: s.StoreID}); err != nil || f.queue.count(kind) != 0 {
+	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: s.StoreID, BuyerID: buyerID}); err != nil || f.queue.count(kind) != 0 {
 		t.Fatalf("營業中不入列：err=%v count=%d", err, f.queue.count(kind))
 	}
 	if _, err := f.seller.CloseCurrent(ctx, id); err != nil {
@@ -185,10 +203,14 @@ func TestEnteringClosingAndEndingOrdersEnqueueTheAdvance(t *testing.T) {
 		t.Fatalf("進入關閉中要入列：%d", f.queue.count(kind))
 	}
 	for i, end := range []func() error{
-		func() error { return f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: s.StoreID}) },
-		func() error { return f.module.OnOrderCancelled(ctx, ordering.OrderCancelled{StoreID: s.StoreID}) },
 		func() error {
-			return f.module.OnReturnRequestRejected(ctx, ordering.ReturnRequestRejected{AfterSaleFacts: ordering.AfterSaleFacts{StoreID: s.StoreID}})
+			return f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: s.StoreID, BuyerID: buyerID})
+		},
+		func() error {
+			return f.module.OnOrderCancelled(ctx, ordering.OrderCancelled{StoreID: s.StoreID, BuyerID: buyerID})
+		},
+		func() error {
+			return f.module.OnReturnRequestRejected(ctx, ordering.ReturnRequestRejected{AfterSaleFacts: ordering.AfterSaleFacts{StoreID: s.StoreID, BuyerID: buyerID}})
 		},
 	} {
 		if err := end(); err != nil || f.queue.count(kind) != i+2 {
@@ -235,7 +257,7 @@ func TestOneStoreFailingLeavesTheOtherStoresAndDeletionsAlone(t *testing.T) {
 	if err := f.module.AdvanceClosingStore(ctx, healthy.StoreID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.module.CompletePendingAccounts(ctx); err != nil {
+	if err := f.completePending(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if f.storeStatus(t, healthy.StoreID) != seller.Closed || f.storeStatus(t, failing.StoreID) != seller.Closing {
@@ -268,5 +290,80 @@ func TestAccountDeletionAnnouncesTheStoreOnceEvenWhenItIsAlreadyClosing(t *testi
 	}
 	if !slices.Equal(told, []int64{s.StoreID}) {
 		t.Fatalf("told=%v", told)
+	}
+}
+
+func TestANewReasonOnAStoreAlreadyClosingEnqueuesTheAdvance(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	id, _ := f.account(t)
+	s := f.store(t, id)
+	if _, err := f.seller.CloseCurrent(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	events.Subscribe(f.bus, f.module.OnStoreClosingReasonAdded)
+	var added []seller.ClosedBy
+	events.Subscribe(f.bus, func(_ context.Context, e seller.StoreClosingReasonAdded) error {
+		added = append(added, e.Reason)
+		return nil
+	})
+	const kind = "offboarding.advance_closing_store"
+	for range 2 {
+		if err := f.db.InTx(ctx, func(ctx context.Context) error { return f.seller.BeginDeletion(ctx, s.StoreID) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.queue.count(kind) != 1 || !slices.Equal(added, []seller.ClosedBy{seller.ClosedByDeletion}) {
+		t.Fatalf("新增原因要入列一次、重複的來源不發：count=%d added=%v", f.queue.count(kind), added)
+	}
+}
+
+func TestABuyersLastOrderEndingEnqueuesTheirDeletionOnly(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	const kind = "offboarding.complete_account"
+	_, idleBuyer := f.account(t)
+	leaving, leavingBuyer := f.account(t)
+	f.orders.open = true
+	if _, err := f.module.Request(ctx, RequestInput{AccountID: leaving, Requester: AccountOwner}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: 999999, BuyerID: idleBuyer}); err != nil || f.queue.count(kind) != 0 {
+		t.Fatalf("沒有等待中的申請不入列：err=%v count=%d", err, f.queue.count(kind))
+	}
+	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: 999999, BuyerID: leavingBuyer}); err != nil || f.queue.count(kind) != 1 {
+		t.Fatalf("等待中的買家要入列：err=%v count=%d", err, f.queue.count(kind))
+	}
+}
+
+func TestOneFailingAccountLeavesTheOtherDeletionsAlone(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	broken, _ := f.account(t)
+	healthy, _ := f.account(t)
+	f.orders.open = true
+	for _, id := range []int64{broken, healthy} {
+		if _, err := f.module.Request(ctx, RequestInput{AccountID: id, Requester: AccountOwner}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.orders.open = false
+	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO identity.account_roles (account_id, role) VALUES ($1, 'SELLER')", broken); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.module.EnqueuePendingAccounts(ctx); err != nil || f.queue.count("offboarding.complete_account") != 2 {
+		t.Fatalf("掃描只入列：err=%v count=%d", err, f.queue.count("offboarding.complete_account"))
+	}
+	if err := f.module.CompletePendingAccount(ctx, broken); err == nil {
+		t.Fatal("broken account not reported")
+	}
+	if err := f.module.CompletePendingAccount(ctx, healthy); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := f.identity.Account(ctx, healthy); err != nil || !a.Deleted {
+		t.Fatalf("account=%+v err=%v", a, err)
 	}
 }

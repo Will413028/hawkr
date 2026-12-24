@@ -46,8 +46,6 @@ const (
 const _ = uint64(IdempotencyRetention - UnresolvedDeadline - 1)
 
 type Owners interface {
-	OwnerActive(ctx context.Context, storeID int64) (bool, error)
-
 	OwnerContactEmail(ctx context.Context, storeID int64) (email string, ok bool, err error)
 }
 

@@ -130,6 +130,17 @@ func (q *Queries) MarkStoreClosed(ctx context.Context, arg MarkStoreClosedParams
 	return err
 }
 
+const storeMarkedClosed = `-- name: StoreMarkedClosed :one
+SELECT EXISTS (SELECT 1 FROM payment.closed_stores WHERE store_id = $1::bigint) AS found
+`
+
+func (q *Queries) StoreMarkedClosed(ctx context.Context, storeID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, storeMarkedClosed, storeID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const storeOutstandingMoney = `-- name: StoreOutstandingMoney :one
 SELECT
     EXISTS (

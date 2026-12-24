@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -41,12 +40,8 @@ type discardQueue struct{}
 
 func (discardQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
-type activeOwners struct{ closed *sync.Map }
+type activeOwners struct{}
 
-func (o activeOwners) OwnerActive(_ context.Context, storeID int64) (bool, error) {
-	_, closed := o.closed.Load(storeID)
-	return !closed, nil
-}
 func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "seller@example.com", true, nil
 }
@@ -62,7 +57,7 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
 	audit := adminaudit.New(d, clock)
-	owners := activeOwners{closed: &sync.Map{}}
+	owners := activeOwners{}
 	m := payment.New(payment.Deps{
 		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
 		Audit: audit, Provider: payment.NewFake(), Owners: owners, Now: clock, Logger: log,
@@ -122,7 +117,7 @@ VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'ACCOUNT_INACTIVE', $5)`, orderID, p
 		},
 		paymentv1alpha1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure: func(store int64) (string, string, error) {
 			paymentID, orderID := uuid.NewV7(), uuid.NewV7()
-			owners.closed.Store(store, true)
+			exec(`INSERT INTO payment.closed_stores (store_id, closed_at) VALUES ($1, $2)`, store, now)
 			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, settlement_currency, settlement_amount, settlement_fee, exchange_rate, created_at, updated_at)
 VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, $6, $4, 'TWD', 100, 10, 1, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String(), "ch_"+paymentID.String())
 			exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at, released_at, settlement_currency, settlement_amount, settlement_net, settle_blocked_reason, settle_blocked_at)
@@ -275,7 +270,7 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	m := payment.New(payment.Deps{
 		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{closed: &sync.Map{}}, Now: clock, Logger: log,
+		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),
 	})
 	ctx := context.Background()

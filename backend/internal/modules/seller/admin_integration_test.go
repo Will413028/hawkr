@@ -630,7 +630,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 	}
 }
 
-func TestDeletingAnAccountWhoseStoreIsAlreadyClosingStillAnnouncesTheDeletionOnce(t *testing.T) {
+func TestDeletingAnAccountWhoseStoreIsAlreadyClosingAddsTheReasonOnceWithoutReannouncingTheClosing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -640,13 +640,18 @@ func TestDeletingAnAccountWhoseStoreIsAlreadyClosingStillAnnouncesTheDeletionOnc
 		reasons = append(reasons, e.Reason)
 		return nil
 	})
+	added := record[StoreClosingReasonAdded](f)
 	_, err := f.module.CloseCurrent(ctx, account)
 	must(t, err)
 	for range 2 {
 		must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, s.StoreID) }))
 	}
-	if !slices.Equal(reasons, []ClosedBy{ClosedByOwner, ClosedByDeletion}) {
-		t.Fatalf("StoreClosing reasons=%v", reasons)
+	var kinds []ClosedBy
+	for _, e := range added.all() {
+		kinds = append(kinds, e.Reason)
+	}
+	if !slices.Equal(reasons, []ClosedBy{ClosedByOwner}) || !slices.Equal(kinds, []ClosedBy{ClosedByOwner, ClosedByDeletion}) {
+		t.Fatalf("StoreClosing=%v added=%v", reasons, kinds)
 	}
 	read, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)

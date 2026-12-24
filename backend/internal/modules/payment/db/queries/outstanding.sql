@@ -90,3 +90,6 @@ SELECT store_id FROM payment.closed_stores WHERE store_id = ANY(sqlc.arg(store_i
 -- name: InsertExternalPayout :exec
 INSERT INTO payment.external_payouts (id, payment_order_id, amount, currency, transferred_on, reference, admin_id, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(transferred_on), sqlc.arg(reference), sqlc.arg(admin_id), sqlc.arg(now));
+
+-- name: StoreMarkedClosed :one
+SELECT EXISTS (SELECT 1 FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::bigint) AS found;

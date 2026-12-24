@@ -34,6 +34,8 @@ type StoreUnsuspended = model.StoreUnsuspended
 
 type StoreClosing = model.StoreClosing
 
+type StoreClosingReasonAdded = model.StoreClosingReasonAdded
+
 type StoreResumed = model.StoreResumed
 
 type StoreClosed = model.StoreClosed

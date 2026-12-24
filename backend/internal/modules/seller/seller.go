@@ -488,6 +488,10 @@ func (m *Module) ListClosingStores(ctx context.Context, afterStoreID int64, limi
 	return m.closing.ListClosingStores(ctx, afterStoreID, limit)
 }
 
+func (m *Module) StoreIsClosing(ctx context.Context, storeID int64) (bool, error) {
+	return m.closing.StoreIsClosing(ctx, storeID)
+}
+
 func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
 	return m.closing.CancelsUnshippedOrders(ctx, storeID)
 }

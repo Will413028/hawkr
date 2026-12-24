@@ -170,7 +170,7 @@ func subscribeModuleEvents(w moduleEventWiring) {
 }
 
 func subscribeOffboarding(bus *events.Bus, m *offboarding.Module) {
-	events.Subscribe(bus, m.OnStoreClosing)
+	events.Subscribe(bus, m.OnStoreClosingReasonAdded)
 	events.Subscribe(bus, m.OnOrderPaid)
 	events.Subscribe(bus, m.OnOrderCompleted)
 	events.Subscribe(bus, m.OnOrderCancelled)

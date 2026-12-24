@@ -526,7 +526,10 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := f.module.CompletePendingAccounts(ctx); err == nil {
+	if err := f.module.EnqueuePendingAccounts(ctx); err != nil || f.queue.count("offboarding.complete_account") != 101 {
+		t.Fatalf("err=%v count=%d", err, f.queue.count("offboarding.complete_account"))
+	}
+	if err := f.completePending(ctx); err == nil {
 		t.Fatal("seller error not reported")
 	}
 	var pending int

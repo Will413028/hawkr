@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
@@ -24,6 +25,7 @@ import (
 
 type Buyer interface {
 	CurrentBuyerID(context.Context, int64) (int64, error)
+	ProfileByBuyerID(context.Context, int64) (buyer.Profile, error)
 	LockForDeletion(context.Context, int64) error
 	BeginDeletion(context.Context, int64) error
 	CloseForDeletion(context.Context, int64) error
@@ -37,6 +39,7 @@ type Seller interface {
 	ClearBlocksAgainstBuyer(context.Context, int64) error
 	ListClosingStores(context.Context, int64, int) ([]seller.StoreAccount, error)
 	Store(context.Context, int64) (seller.Store, error)
+	StoreIsClosing(context.Context, int64) (bool, error)
 	CancelsUnshippedOrders(context.Context, int64) (bool, error)
 	CloseIfClosing(context.Context, int64) (bool, error)
 }

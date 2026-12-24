@@ -121,6 +121,13 @@ func (s *Service) ListClosingStores(ctx context.Context, afterStoreID int64, lim
 	return out, nil
 }
 
+func (s *Service) StoreIsClosing(ctx context.Context, storeID int64) (bool, error) {
+	if err := model.Positive(storeID); err != nil {
+		return false, err
+	}
+	return store.New(s.d.DB.Conn(ctx)).StoreIsClosing(ctx, storeID)
+}
+
 func (s *Service) CancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return false, err
@@ -216,13 +223,25 @@ func (s *Service) enter(ctx context.Context, q *store.Queries, current store.Sel
 	if current.Status == string(model.Closed) {
 		return nil
 	}
-	if _, err := s.addReason(ctx, q, current.StoreID, reason); err != nil {
+	added, err := s.addReason(ctx, q, current.StoreID, reason)
+	if err != nil {
 		return err
 	}
-	if current.Status != string(model.Active) {
+	now := s.now()
+	if current.Status == string(model.Active) {
+		if err := s.startClosing(ctx, q, current, reason, now); err != nil {
+			return err
+		}
+	}
+	if !added {
 		return nil
 	}
-	now := s.now()
+	return events.Publish(ctx, s.d.Events, model.StoreClosingReasonAdded{
+		EventID: uuid.NewV7(), OccurredAt: now, StoreID: current.StoreID, AccountID: current.AccountID, Reason: reason.Kind,
+	})
+}
+
+func (s *Service) startClosing(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason, now time.Time) error {
 	if err := q.MarkClosing(ctx, store.MarkClosingParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
 	}

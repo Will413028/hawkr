@@ -21,9 +21,9 @@ func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool,
 }
 
 func (s *Service) served(ctx context.Context, storeID int64) (bool, error) {
-	active, err := s.d.Owners.OwnerActive(ctx, storeID)
-	if err != nil || active {
-		return active, err
+	closed, err := store.New(s.d.DB.Conn(ctx)).StoreMarkedClosed(ctx, storeID)
+	if err != nil || !closed {
+		return err == nil, err
 	}
 	return s.HasUnsettledPayouts(ctx, storeID)
 }

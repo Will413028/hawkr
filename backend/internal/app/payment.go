@@ -159,7 +159,7 @@ func (o *sellerOwners) OwnerContactEmail(ctx context.Context, storeID int64) (st
 	return o.m.OwnerContactEmail(ctx, storeID)
 }
 
-func (o *sellerOwners) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
+func (o *sellerOwners) storeOpen(ctx context.Context, storeID int64) (bool, error) {
 	s, err := o.m.Store(ctx, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return false, nil
@@ -226,7 +226,7 @@ func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Fa
 		if acct.Status != payment.StatusNotCreated {
 			continue
 		}
-		if active, err := c.Owners.OwnerActive(ctx, id); err != nil {
+		if active, err := c.Owners.storeOpen(ctx, id); err != nil {
 			return err
 		} else if active {
 			return fmt.Errorf("種子店家 %d 的收款帳戶沒有外部帳戶（建立沒有完成）", id)

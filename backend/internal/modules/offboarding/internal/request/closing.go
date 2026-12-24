@@ -46,27 +46,31 @@ func (s *Service) enqueueAdvance(ctx context.Context, storeID int64) error {
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) closingStore(ctx context.Context, storeID int64) (seller.Store, bool, error) {
-	st, err := s.d.Seller.Store(ctx, storeID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return seller.Store{}, false, nil
-	}
-	if err != nil {
-		return seller.Store{}, false, err
-	}
-	return st, st.Status == seller.Closing, nil
+func (s *Service) ReasonAdded(ctx context.Context, storeID int64) error {
+	return s.enqueueAdvance(ctx, storeID)
 }
 
 func (s *Service) StoreProgressed(ctx context.Context, storeID int64) error {
-	_, closing, err := s.closingStore(ctx, storeID)
+	closing, err := s.d.Seller.StoreIsClosing(ctx, storeID)
 	if err != nil || !closing {
 		return err
 	}
 	return s.enqueueAdvance(ctx, storeID)
 }
 
+func (s *Service) BuyerProgressed(ctx context.Context, buyerID int64) error {
+	profile, err := s.d.Buyer.ProfileByBuyerID(ctx, buyerID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.enqueueCompletion(ctx, profile.AccountID)
+}
+
 func (s *Service) OrderPaid(ctx context.Context, storeID int64) error {
-	_, closing, err := s.closingStore(ctx, storeID)
+	closing, err := s.d.Seller.StoreIsClosing(ctx, storeID)
 	if err != nil || !closing {
 		return err
 	}
@@ -78,8 +82,11 @@ func (s *Service) OrderPaid(ctx context.Context, storeID int64) error {
 }
 
 func (s *Service) AdvanceClosingStore(ctx context.Context, storeID int64) error {
-	st, closing, err := s.closingStore(ctx, storeID)
-	if err != nil || !closing {
+	st, err := s.d.Seller.Store(ctx, storeID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return nil
+	}
+	if err != nil || st.Status != seller.Closing {
 		return err
 	}
 	if err := s.cancelUnshipped(ctx, storeID); err != nil {
@@ -112,7 +119,7 @@ func (s *Service) enqueueCompletion(ctx context.Context, accountID int64) error 
 	if err != nil {
 		return err
 	}
-	args := CompletePendingArgs{}
+	args := CompleteAccountArgs{AccountID: accountID}
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }

@@ -79,7 +79,6 @@ func (noMatches) Candidates(context.Context, db.DBTX, time.Time, int64, contentk
 
 type noOwners struct{}
 
-func (noOwners) OwnerActive(context.Context, int64) (bool, error) { return true, nil }
 func (noOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "", false, nil
 }

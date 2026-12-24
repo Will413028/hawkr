@@ -310,6 +310,13 @@ type StoreClosing struct {
 	Reason                        ClosedBy
 }
 
+type StoreClosingReasonAdded struct {
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, AccountID int64
+	Reason             ClosedBy
+}
+
 type StoreResumed struct {
 	OccurredAt                    time.Time
 	EventID                       uuid.UUID

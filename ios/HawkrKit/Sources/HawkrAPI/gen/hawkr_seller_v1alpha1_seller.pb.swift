@@ -871,7 +871,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_OnboardingReturnDestination: Swift
 
   /// 網站給賣家 App 的回跳頁（請回到賣家 App）：完成回到 ?state=done，連結過期回到 ?state=expired。
   case sellerApp // = 2
-  case websitePayouts // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -883,7 +882,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_OnboardingReturnDestination: Swift
     case 0: self = .unspecified
     case 1: self = .websiteCertification
     case 2: self = .sellerApp
-    case 3: self = .websitePayouts
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -893,7 +891,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_OnboardingReturnDestination: Swift
     case .unspecified: return 0
     case .websiteCertification: return 1
     case .sellerApp: return 2
-    case .websitePayouts: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -903,7 +900,6 @@ public nonisolated enum Hawkr_Seller_V1alpha1_OnboardingReturnDestination: Swift
     .unspecified,
     .websiteCertification,
     .sellerApp,
-    .websitePayouts,
   ]
 
 }
@@ -5580,7 +5576,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_KYCIssueCode: SwiftProtobuf._ProtoNa
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_OnboardingReturnDestination: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ONBOARDING_RETURN_DESTINATION_UNSPECIFIED\0\u{1}ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION\0\u{1}ONBOARDING_RETURN_DESTINATION_SELLER_APP\0\u{1}ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ONBOARDING_RETURN_DESTINATION_UNSPECIFIED\0\u{1}ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION\0\u{1}ONBOARDING_RETURN_DESTINATION_SELLER_APP\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_ViolationSeverity: SwiftProtobuf._ProtoNameProviding {

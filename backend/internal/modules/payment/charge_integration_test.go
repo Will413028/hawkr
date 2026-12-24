@@ -113,7 +113,7 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 	if wrap != nil {
 		charge = wrap(f.fake)
 	}
-	f.accountFake, f.owners = NewFake(), &owners{closed: map[int64]bool{}, emails: map[int64]string{}}
+	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
 	f.module = New(Deps{
 		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
 		Charge: charge, Now: clock, Logger: log,

@@ -147,7 +147,6 @@ func (q *queue) outsideTx() bool {
 
 type owners struct {
 	mu     sync.Mutex
-	closed map[int64]bool
 	emails map[int64]string
 }
 
@@ -168,12 +167,6 @@ func (o *owners) OwnerContactEmail(_ context.Context, storeID int64) (string, bo
 	return email, ok, nil
 }
 
-func (o *owners) OwnerActive(_ context.Context, storeID int64) (bool, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return !o.closed[storeID], nil
-}
-
 type fixture struct {
 	db      *db.DB
 	bus     *events.Bus
@@ -189,10 +182,15 @@ type fixture struct {
 	logs    bytes.Buffer
 }
 
+func (f *fixture) markClosed(t *testing.T, storeID int64) {
+	t.Helper()
+	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
+}
+
 func setup(t *testing.T, steps ...testdb.Step) *fixture {
 	t.Helper()
 	steps = append(steps, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}))
-	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: NewFake(), owners: &owners{closed: map[int64]bool{}, emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: NewFake(), owners: &owners{emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
 	f.build(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e PayoutAccountChanged) error {
 		_, ok := db.TxFrom(ctx)
@@ -679,7 +677,7 @@ func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 	insert(22, "DISABLED", "acct_22", "unsupported_country")
 	insert(24, "DISABLED", "acct_24", ReasonClosed)
 	insert(23, "NOT_CREATED", nil, nil)
-	f.owners.closed[23] = true
+	f.markClosed(t, 23)
 	synced, ensured, err := f.module.SweepAccounts(ctx)
 	must(t, err)
 	want := []int64{byStatus[StatusUnderReview], byStatus[StatusActionRequired], byStatus[StatusDisabled], 20}
@@ -734,7 +732,7 @@ func TestEnsureSkipsAnInactiveOwner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	s := f.newStore(t)
-	f.owners.closed[s] = true
+	f.markClosed(t, s)
 	must(t, f.module.EnsureAccount(context.Background(), s, true))
 	if ensures, _, _ := f.fake.Calls(); ensures != 0 {
 		t.Fatalf("關閉的擁有者呼叫了 provider：%d 次", ensures)
@@ -1861,9 +1859,7 @@ func TestSweepResolvesACalledRowWithoutAnIDForANonOperatingOwnerWithTheSameKey(t
 	f := setup(t)
 	s, id := f.calledRow(t)
 	key := f.key(t, s)
-	f.owners.mu.Lock()
-	f.owners.closed[s] = true
-	f.owners.mu.Unlock()
+	f.markClosed(t, s)
 	f.now = f.now.Add(createIdleForTest)
 	if _, _, err := f.module.SweepAccounts(ctx); err != nil {
 		t.Fatal(err)

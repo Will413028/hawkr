@@ -9,7 +9,7 @@
 | seller 內的 webhook inbox 表（`seller.payment_provider_events`） | 只有一個模組收 webhook | 不成立：B2、B10 也會收 provider 事件，各建一份同形狀的表 | transactional inbox 是共用的基礎設施，模組只寫業務列並標記已處理 | 不沿用；改用 platform 的 `inbox.events`（D29），payment 只登記 handler 與保存期 |
 | 核准時 upsert 帳戶列（還沒有外部 ID 時以新信箱覆寫） | 核准與帳戶在同一個模組 | 不成立：帳戶在下層模組，核准的 transaction 已鎖住 seller 的列，再鎖 payment 的既有列違反全域鎖順序 | 上層只新增、下層的既有列由下層自己的 job 寫 | 改成 `INSERT … ON CONFLICT DO NOTHING`；再次核准不改信箱（規格 §8 已知限制） |
 | 同步 job 直接寫閘門與防詐 hash、重新公告 | 快取與閘門在同一個模組 | 不成立：閘門、hash、公告屬於 seller | 擁有者發事件，上層以同 transaction 的訂閱者複製需要的事實 | 改成 `PayoutAccountChanged`，seller 的訂閱者寫副本、hash、公告（D12、D28） |
-| 建立 job 讀店家狀態、輪詢 SQL join 店家表 | 帳戶與店家在同一個 schema | 不成立：payment 不讀 seller | 由組裝點注入擁有者查詢（依賴反轉） | `Owners.OwnerActive`；輪詢先選候選再問 |
+| 建立 job 讀店家狀態、輪詢 SQL join 店家表 | 帳戶與店家在同一個 schema | 不成立：payment 不讀 seller | 由組裝點注入擁有者查詢（依賴反轉） | 店家是否關閉讀 payment 自己的 `closed_stores`（6a-4 起移除 `Owners.OwnerActive`），擁有者 port 只剩聯絡信箱；輪詢先選候選再判斷 |
 | 擁有者鍵 `store_id` | 擁有者只有店家 | 成立（D28） | 單一擁有者時用業務鍵，第二種擁有者出現再通用化 | 沿用；不建跨 schema FK |
 | 一店一個建立、一個同步 job（River 唯一鍵）、15 分鐘輪詢、冪等鍵 UUID 存在列上 | 外部呼叫在 transaction 外、事件可能遺失或合併 | 成立 | 同（Stripe 的冪等鍵與 webhook 重送建議） | 沿用；job kind 改成 `payment.*` |
 | 收到事件後經 platform 的派送 job 再呼叫模組的 handler（多一跳） | 入口不能在請求內呼叫模組的處理（規則 5：commit 後才回 2xx）、platform 不認得模組的 handler | 成立：platform 只依 provider 查登記的 handler（D29），派送 job 讓 handler 失敗時由 River 重試、用完由補掃重派 | transactional inbox 由背景 worker 消化，入口只持久化 | 採用；派送 job 以 (provider, event_id) 為唯一鍵 |

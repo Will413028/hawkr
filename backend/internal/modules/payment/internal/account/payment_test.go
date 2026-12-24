@@ -134,8 +134,6 @@ func (noopJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 type activeOwners struct{}
 
-func (activeOwners) OwnerActive(context.Context, int64) (bool, error) { return true, nil }
-
 func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "owner@example.com", true, nil
 }

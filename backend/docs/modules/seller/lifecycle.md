@@ -50,7 +50,7 @@
 ## 11. 關店、恢復營業與兩段清理
 
 - 關店分兩段：先**進入關閉中**（`CLOSING`，停止接單），之後才關閉。進入不查訂單。每個來源在 `store_closing_reasons` 各記一列，主鍵是（`store_id`、`kind`、`source_id`）：`ACCOUNT_OWNER` 與 `ACCOUNT_DELETION` 的 `source_id` 固定是零值 UUID，`TERMINATION` 用措施 id，所以兩筆終止是兩列（`store_closing_reasons_source_check`、`store_closing_reasons_measure_fkey`）。所有轉移都先鎖帳號全部的 stint：
-  - 進入（`closing.CloseCurrent` 賣家自己、`closing.EffectTermination` 終止生效、`closing.BeginDeletion` 帳號刪除）：加一列原因；第一個原因把 `ACTIVE` 轉成 `CLOSING`、發 `StoreClosing`（帶這個原因）、重新公告可曝光；已在關閉中只加原因、不重發（帳號刪除的通知由 offboarding 的 `StoreDeletionPending` 觸發）；同一來源重送是 no-op；已關閉不做事。`CloseCurrent` 要有 `CAP_ACCOUNT_CLOSE`，關閉中沒有這項能力。
+  - 進入（`closing.CloseCurrent` 賣家自己、`closing.EffectTermination` 終止生效、`closing.BeginDeletion` 帳號刪除）：加一列原因；第一個原因把 `ACTIVE` 轉成 `CLOSING`、發 `StoreClosing`（帶這個原因）、重新公告可曝光；已在關閉中只加原因、不重發 `StoreClosing`（帳號刪除的通知由 offboarding 的 `StoreDeletionPending` 觸發）；每次真的新增一列原因都另發 `StoreClosingReasonAdded`（店家、帳號、原因種類），offboarding 據此入列推進；同一來源重送是 no-op；已關閉不做事。`CloseCurrent` 要有 `CAP_ACCOUNT_CLOSE`，關閉中沒有這項能力。
   - 解除（賣家 `closing.CancelClosing`，只能解除自己那一列；措施撤銷 `closing.ReleaseTermination`，只解除該措施那一列）：沒有任何原因剩下才回到 `ACTIVE`、發 `StoreResumed`、重新公告可曝光。進入時結束的代行授權與取消的排程不恢復。
   - 關閉（`closing.CloseIfClosing`，在呼叫方的 transaction 內鎖店家後關閉仍在 `CLOSING` 的店；`closing.CloseForDeletion` 先記帳號刪除的原因再關閉）：把當時全部原因逐列移進關店紀錄的子表 `store_closure_reasons`。
   每一列原因帶 `cancel_unshipped_orders`（只有 `TERMINATION` 可以是 true，值取自措施）。何時呼叫 `CloseIfClosing` 由 offboarding 決定（該模組規格 §6）。守門：`TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders`、`TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked`、`TestTheOwnerWithdrawsOnlyTheirOwnClosingReason`。

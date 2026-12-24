@@ -134,6 +134,12 @@ SELECT EXISTS (
     WHERE store_id = sqlc.arg(store_id)::bigint AND cancel_unshipped_orders
 ) AS found;
 
+-- name: StoreIsClosing :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.stores
+    WHERE store_id = sqlc.arg(store_id)::bigint AND status = 'CLOSING'
+) AS found;
+
 -- name: DeleteClosingReason :exec
 DELETE FROM seller.store_closing_reasons
 WHERE store_id = sqlc.arg(store_id) AND kind = sqlc.arg(kind) AND source_id = sqlc.arg(source_id);

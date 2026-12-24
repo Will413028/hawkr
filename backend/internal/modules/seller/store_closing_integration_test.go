@@ -4,6 +4,7 @@ package seller_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -243,5 +244,28 @@ func TestAClosedStoreStaysListedAfterTheAccountOpensANewOne(t *testing.T) {
 	must(t, err)
 	if len(closed) != 1 || closed[0].StoreID != s.StoreID {
 		t.Fatalf("closed=%+v", closed)
+	}
+}
+
+func TestATerminationOfAStoreAlreadyClosingAnnouncesTheNewReasonOnce(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, s := f.open(t)
+	added := record[StoreClosingReasonAdded](f)
+	_, err := f.module.CloseCurrent(ctx, accountID)
+	must(t, err)
+	m := f.terminate(t, s.StoreID, GroundCeasedBusiness)
+	f.enterClosing(t, m)
+	f.enterClosing(t, m)
+	var kinds []ClosedBy
+	for _, e := range added.all() {
+		if e.StoreID != s.StoreID || e.AccountID != accountID {
+			t.Fatalf("event=%+v", e)
+		}
+		kinds = append(kinds, e.Reason)
+	}
+	if !slices.Equal(kinds, []ClosedBy{ClosedByOwner, ClosedByTermination}) {
+		t.Fatalf("kinds=%v", kinds)
 	}
 }

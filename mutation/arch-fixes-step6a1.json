@@ -41,7 +41,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/closing/closing.go",
       "old": "\tadded, err := q.AddClosingReason(ctx,",
-      "new": "\tif _, err := q.TakeClosingReasons(ctx, storeID); err != nil {\n\t\treturn false, err\n\t}\n\tadded, err := q.AddClosingReason(ctx,",
+      "new": "\tif _, err := s.d.DB.Conn(ctx).Exec(ctx, \"DELETE FROM seller.store_closing_reasons WHERE store_id = $1\", storeID); err != nil {\n\t\treturn false, err\n\t}\n\tadded, err := q.AddClosingReason(ctx,",
       "test": "internal/modules/seller ^TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked$",
       "why": "後進入的來源蓋掉先前的原因"
     },

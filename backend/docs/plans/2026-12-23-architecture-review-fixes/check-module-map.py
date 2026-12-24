@@ -16,7 +16,7 @@ INFRA = {
 }
 LOCKS = re.compile(
     r"((?:\w+\.)?(?:LockAccount|ShareLockAccount|LockActive|LockNotClosed|ShareLockByAccount|"
-    r"LockForDeletion|LockNotRetired|LockOpen|LockForSubscription|LockProduct|LockStore))\("
+    r"LockForDeletion|LockNotRetired|LockOpen|LockForSubscription|LockProduct|LockStore|LockStoreClosures))\("
 )
 
 
@@ -74,7 +74,7 @@ def lock_sites():
                 if not LOCKS.fullmatch(call + "("):
                     if call != "Coupon.Lock":
                         continue
-                if c[1] in {"m.counter", "m.closing", "m.profile", "m.account", "module.profile", "q", "s.q(ctx)", "a.guard"}:
+                if c[1] in {"m.accounts", "m.counter", "m.closing", "m.profile", "m.account", "module.profile", "q", "s.q(ctx)", "a.guard"}:
                     continue
                 out.add(f"{rel}:{fn}#{call}")
     for f in MODULES.glob("*/db/queries/*.sql"):

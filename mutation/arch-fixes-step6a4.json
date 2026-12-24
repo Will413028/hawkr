@@ -86,7 +86,7 @@
       "stack": "go",
       "file": "backend/internal/httpapi/seller/closed_payouts.go",
       "old": "if s.AccountID != p.ID {",
-      "new": "if s.AccountID == 0 {",
+      "new": "if s.AccountID == 0 && p.ID == 0 {",
       "test": "internal/httpapi/seller ^TestClosedStorePayoutMethodsRefuseStoresThatAreNotTheCallersOwedClosedStore$",
       "why": "不驗證店家屬於該帳號"
     },
@@ -113,7 +113,7 @@
       "stack": "go",
       "file": "backend/internal/httpapi/seller/closed_payouts.go",
       "old": "returnURL+store, refreshURL+store",
-      "new": "returnURL, refreshURL",
+      "new": "returnURL+store[:0], refreshURL",
       "test": "internal/httpapi/seller ^TestAClosedStoreOnboardingReturnsToThePayoutsPageOfThatStore$",
       "why": "回跳網址指不出是哪一間"
     },
@@ -134,6 +134,69 @@
       "new": "closedStoreId && searchParams?.get(\"store\") === \"\"",
       "test": "features/seller/payouts/ClosedStorePayouts.unit.test.ts 從開通頁返回時只確認網址指定的那一間",
       "why": "回跳參數作用在每一間店"
+    },
+    {
+      "id": "new-reason-announced-only-when-entering",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/closing/closing.go",
+      "old": "if !added {\n\t\treturn nil",
+      "new": "if !added || current.Status != string(model.Active) {\n\t\treturn nil",
+      "test": "internal/modules/offboarding ^TestANewReasonOnAStoreAlreadyClosingEnqueuesTheAdvance$",
+      "why": "已在關閉中新增原因不入列"
+    },
+    {
+      "id": "duplicate-reason-announced",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/closing/closing.go",
+      "old": "if !added {\n\t\treturn nil",
+      "new": "if !added && current.Status == \"\" {\n\t\treturn nil",
+      "test": "internal/modules/seller ^TestATerminationOfAStoreAlreadyClosingAnnouncesTheNewReasonOnce$",
+      "why": "重複的來源也發事件"
+    },
+    {
+      "id": "buyer-side-not-advanced",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/offboarding.go",
+      "old": "return m.request.BuyerProgressed(ctx, buyerID)",
+      "new": "_ = buyerID\n\treturn nil",
+      "test": "internal/modules/offboarding ^TestABuyersLastOrderEndingEnqueuesTheirDeletionOnly$",
+      "why": "買家最後一筆訂單結束不入列"
+    },
+    {
+      "id": "account-without-request-enqueued",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
+      "old": "if errors.Is(err, pgx.ErrNoRows) {\n\t\treturn nil\n\t}\n\tif err != nil {\n\t\treturn err\n\t}\n\targs := CompleteAccountArgs",
+      "new": "if err != nil && !errors.Is(err, pgx.ErrNoRows) {\n\t\treturn err\n\t}\n\targs := CompleteAccountArgs",
+      "test": "internal/modules/offboarding ^TestABuyersLastOrderEndingEnqueuesTheirDeletionOnly$",
+      "why": "沒有等待中的申請也入列"
+    },
+    {
+      "id": "account-sweep-enqueues-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/jobs.go",
+      "old": "if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {",
+      "new": "if err := error(nil); len(opts.Queue) < 0 && args.AccountID < 0 && err != nil {",
+      "test": "internal/modules/offboarding ^TestOneFailingAccountLeavesTheOtherDeletionsAlone$",
+      "why": "掃描不入列刪帳完成"
+    },
+    {
+      "id": "open-stores-count-as-closing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "WHERE store_id = $1::bigint AND status = 'CLOSING'",
+      "new": "WHERE store_id = $1::bigint AND status <> 'CLOSED'",
+      "test": "internal/modules/offboarding ^TestEnteringClosingAndEndingOrdersEnqueueTheAdvance$",
+      "why": "營業中的店訂單結束也入列"
+    },
+    {
+      "id": "closed-owner-served",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/outstanding.go",
+      "old": "if err != nil || !closed {",
+      "new": "if err != nil || !closed || closed {",
+      "test": "internal/modules/payment ^TestEnsureSkipsAnInactiveOwner$",
+      "why": "已關閉且沒有未撥款項仍建立帳戶"
     }
   ]
 }
