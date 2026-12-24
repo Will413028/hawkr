@@ -153,6 +153,7 @@
     - 退款事件的路由鍵帶種類，處理與補掃共用同一個解析；刪 payload 前綴與 `KnownPaymentExternalIDs`。
     - 狀態進入時間獨立一欄，`updated_at` 只當補掃的閒置時鐘；刪或改正用不上的三個索引。
     - 退款異常只以嘗試結案，刪不帶嘗試的路徑；`ParseDate` 移到共用的 `httpapi/rpc`。
+    - 待處理的退款（`NEEDS_ACTION`）與未處理的重複退款接進後台待辦 `reviewqueue`（Will 2026-12-24）：由 `payment.pub_review_items` 發布兩個新種類，開始時間是進入待處理的時間與發現重複的時間，期限是開始後 24 小時，和收款帳戶的待辦一致；讀取權沿用兩份清單各自的權限；點進去是異常頁的對應清單，異常頁保留。
     - 更正 `refunds.md` §11、§12 與 B8 計畫的過時缺口（只剩買家通知沒更正）；兩個模組的 `CARRYOVER.md` 與 `carryover/core.md` 補上本步沿用的機制。
     - 驗收：跨幣別重複退款以兩次實際入帳金額計算來源額度；重新退款不抹掉前一次的入帳金額；同一個爭議外部 ID 在另一個金流商改判不影響結案；對不回付款的付款事件在處理與補掃得到相同結果。每項附 mutation。
   - 消費端：`rg -n "RefundFailed|ReviveRefund|failRefund|RefundTotals|RefundByExternal|RefundIDsByExternal|RefundClosureByOrderNos|PAYMENT_REFUND_STATUS|PaymentRefundStatus" backend api admin/src website packages ios mutation -g '!node_modules'`；`rg -n "'FAILED'" backend/internal/modules/payment/db`；`ordering.order_refunds` 的讀取處。
@@ -260,7 +261,7 @@
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
 | 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
-| 6b 退款義務和嘗試分開 | 進行中（6b-1、6b-2 完成；6b-3 等 B8 步驟 11g-1） | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個交 Will | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 全部 | `1e45fcade` 到 `930de974b` |
+| 6b 退款義務和嘗試分開 | 進行中（6b-1、6b-2 完成；6b-3 等 B8 步驟 11g-1） | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 全部 | `1e45fcade` 到 `930de974b` |
 | 6a 先停止接單、了結後才關 | 未開始 | | | |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
