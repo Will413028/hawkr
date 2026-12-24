@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 160 份 ADR：現行有效 133 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 162 份 ADR：現行有效 135 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-24 | [審查合成一個決定模組；關店先停止接單再走完；限制與保留每個來源一列；重複違規內容分級處理](2026-12-24-moderation-winddown-restrictions-and-screening.md) | accepted（Will，2026-12-24）；細化… |
 | 2026-12-23 | [模組邊界照唯一寫入者與同交易規則重切；金流指令落成業務列；死結自動重試](2026-12-23-module-boundaries-by-writer-and-transaction.md) | accepted（Will，2026-12-23）；修訂… |
 | 2026-12-16 | [發票整個退場、售後主線併入 ordering：B8 前退場 invoice-service，B8／B9 合成一個階段](2026-12-16-invoice-retirement-and-aftersales-in-ordering.md) |  |
 | 2026-12-14 | [資料表佇列的共用政策放 `platform/workqueue`，嘗試次數模型對齊 River](2026-12-14-platform-workqueue-shared-queue-policy.md) |  |
@@ -119,6 +120,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-24 | [退款義務和單次退款嘗試分開：嘗試失敗不代表不用退](2026-12-24-refund-obligation-separate-from-attempts.md) | accepted（Will，2026-12-24）；取代… |
 | 2026-12-18 | [payment 的賣家款項改成訂單層級對平：一張移動表，應得與已移動的差決定轉帳或撤回](2026-12-18-payment-order-level-settlement-reconciliation.md) |  |
 | 2026-12-18 | [跨幣別結算：以訂單幣別收款、入帳幣別轉帳，退款匯差照金流商實際扣的金額算](2026-12-18-cross-currency-settlement.md) |  |
 | 2026-11-23 | [payment 模組的付款、退款與轉帳：一筆付款對 N 張訂單應收、退款可並行、補償由訂單方發起](2026-11-23-payment-module-charges-refunds-transfers.md) |  |

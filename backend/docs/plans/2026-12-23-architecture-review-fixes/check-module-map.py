@@ -102,7 +102,7 @@ def main():
         if not want:
             problems.append(f"{kind}：程式裡一筆都沒找到，檢查腳本失效")
         problems += [f"{kind} 沒有列：{x}" for x in sorted(want - have)]
-        planned = {"seller.account_restrictions", "seller.store_retention_holds"} if kind == "table" else set()
+        planned = {"seller.restrictions"} if kind == "table" else set()
         problems += [f"{kind} 在程式裡找不到：{x}" for x in sorted(have - want - planned)]
         print(f"{kind}：程式 {len(want)}，地圖 {len(have)}")
     for p in problems:
