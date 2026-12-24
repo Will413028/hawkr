@@ -59,6 +59,8 @@ mutant 的目標是 `*.sql` 檔，且同目錄有 `atlas.sum` 時，套用後 ru
 
 每個選取的 mutant 都 `KILLED` 才算通過；摘要也寫進 job summary。
 
+push 只跑該次推送改到的清單。上一次有 `ERROR` 或 `SURVIVED`、而修正沒有改到那份清單時，下一次 mutation 全綠不代表它被判定過：以 `gh workflow run mutation.yml --ref dev -f manifests="mutation/<步驟>.json"` 補跑，再標完成。
+
 `--compile` 對每個 Go mutant 用 `go vet -overlay` 疊上改過的檔做型別檢查，不改工作樹、不跑測試，用來在推之前找出編譯不過的 mutant（常見原因：拿掉變數的唯一用處）；其他 stack（含 Swift）與非 `.go` 檔標 `SKIPPED`。`--changed-since <commit>` 只處理那之後新增或改過的 mutant。`--baseline` 只在未變異程式碼上執行清單裡的 selectors，不套用 mutant；按 stack 列出 `PASS` 與 `ERROR` 數並列出錯誤項，用於全清單 selector 盤點。
 
 ## 新增一份清單
