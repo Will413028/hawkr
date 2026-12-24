@@ -93,6 +93,17 @@ func (d *DB) Ping(ctx context.Context) error { return d.pool.Ping(ctx) }
 
 type txKey struct{}
 
+type lockWaitKey struct{}
+
+func WithLockWait(ctx context.Context, limit time.Duration) context.Context {
+	return context.WithValue(ctx, lockWaitKey{}, limit)
+}
+
+func LockWaitFrom(ctx context.Context) (time.Duration, bool) {
+	limit, ok := ctx.Value(lockWaitKey{}).(time.Duration)
+	return limit, ok
+}
+
 func TxFrom(ctx context.Context) (pgx.Tx, bool) {
 	tx, ok := ctx.Value(txKey{}).(pgx.Tx)
 	return tx, ok
@@ -132,9 +143,9 @@ func retryTx(ctx context.Context, run func() error) error {
 	}
 }
 
-func IsLockTimeout(err error) bool {
+func IsTimeLimit(err error) bool {
 	var pg *pgconn.PgError
-	return errors.As(err, &pg) && pg.Code == "55P03"
+	return errors.As(err, &pg) && (pg.Code == "55P03" || pg.Code == "57014" || pg.Code == "25P04")
 }
 
 func isRetryableTxError(err error) bool {
@@ -158,6 +169,11 @@ func (d *DB) runTx(ctx context.Context, fn func(ctx context.Context) error) (err
 			}
 		}
 	}()
+	if limit, ok := LockWaitFrom(ctx); ok {
+		if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', $1, true)", strconv.FormatInt(limit.Milliseconds(), 10)); err != nil {
+			return fmt.Errorf("db：設定等鎖上限：%w", err)
+		}
+	}
 	if err := fn(context.WithValue(ctx, txKey{}, tx)); err != nil {
 		return err
 	}

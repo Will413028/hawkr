@@ -55,7 +55,7 @@ func (s *Service) syncAttempt(ctx context.Context, p Provider, paymentID uuid.UU
 	if err != nil {
 		return false, err
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		res, err := s.applySnapshot(ctx, paymentID, att.ID, p.Name(), snap, startedAt)
@@ -83,7 +83,7 @@ func (s *Service) syncAttempt(ctx context.Context, p Provider, paymentID uuid.UU
 }
 
 func (s *Service) markEventsProcessed(ctx context.Context, provider, external string, startedAt time.Time) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		_, err := s.d.Inbox.MarkRouteProcessed(ctx, provider, external, startedAt, syncProcessor)

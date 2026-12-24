@@ -212,7 +212,7 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 	if snap.externalID == "" || snap.amount != row.Amount || snap.currency != row.Currency {
 		return s.anomalyMovement(ctx, row, "REPLY_MISMATCH", snap.externalID)
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	late := false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -281,7 +281,7 @@ func (s *Service) requestSettleAfterMovement(ctx context.Context, q *store.Queri
 }
 
 func (s *Service) markMovementCalled(ctx context.Context, id uuid.UUID, now time.Time) (*store.PaymentMovement, error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row *store.PaymentMovement
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -297,7 +297,7 @@ func (s *Service) markMovementCalled(ctx context.Context, id uuid.UUID, now time
 }
 
 func (s *Service) movementLookupFailed(ctx context.Context, row store.PaymentMovement, cause error) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var n int32
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -322,7 +322,7 @@ func (s *Service) clearMovementLookupFailures(ctx context.Context, row store.Pay
 	if row.LookupFailures == 0 {
 		return nil
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		return store.New(s.d.DB.Conn(ctx)).ClearMovementLookupFailures(ctx, row.ID)
@@ -331,7 +331,7 @@ func (s *Service) clearMovementLookupFailures(ctx context.Context, row store.Pay
 
 func (s *Service) anomalyMovement(ctx context.Context, row store.PaymentMovement, reason, detail string) error {
 	s.d.Logger.ErrorContext(ctx, "payment：移動進 ANOMALY，待人工核對 provider", "movement_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "kind", row.Kind, "reason", reason, "external_id", detail)
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -347,7 +347,7 @@ func (s *Service) anomalyMovement(ctx context.Context, row store.PaymentMovement
 }
 
 func (s *Service) failMovement(ctx context.Context, id uuid.UUID, reason, code string) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))

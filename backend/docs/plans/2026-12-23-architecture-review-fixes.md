@@ -105,10 +105,10 @@
     - **5b**：附件第 3 類「沿用舊值」中 payment、identity、media、notification、coupon 的閉包開頭重設；金流路徑（`markMovementCalled`、`markRefundCalled`、`markCalled`）各附一個提交失敗後認領不成立的 integration 測試。
     - **5c**：「沿用舊值」其餘模組；（新）arch 測試擋住閉包內對外層變數的累加與 goroutine，要認得以函式值傳遞的 `InTx`。
     - **5d**：逾時與連線池（以下兩點）。
-    - （改）`serve` 的連線設 `lock_timeout` 5 秒（預設，可推翻：短於請求預設逾時 15 秒，才能回可辨識的錯誤）與 `statement_timeout` 60 秒（等於請求上限 `maxTimeout`）；`migrate`、River 的 migration、`dev-seed` 與營運子命令都不設；media 三處與 im 一處的 `SET LOCAL` 是刻意的短值，保留。im 寫入交易另設等鎖 3 秒，讓它早於交易自己的 5 秒上限，等鎖逾時才認得出來。
+    - （改）`serve` 的連線設 `lock_timeout` 5 秒（預設，可推翻：短於請求預設逾時 15 秒，才能回可辨識的錯誤）與 `statement_timeout` 60 秒（等於請求上限 `maxTimeout`）；`migrate`、River 的 migration、`dev-seed` 與營運子命令都不設；media 三處與 im 一處的 `SET LOCAL` 是刻意的短值，保留。payment 在金流商回應之後的寫入，等鎖上限改用它自己的寫入時限 15 秒（`db.WithLockWait`），不被 5 秒截斷。逾時以連線的啟動參數設定，前提是直連 Postgres（自架，Will 2026-12-23；`LISTEN` 本來就需要直連）；中間若加連線池代理 PgBouncer，要改成設在資料庫角色上。
     - （改）`worker` 的連線只設 `statement_timeout` 1 小時（等於最長的 job 時限），不設 `lock_timeout`。2026-12-24 由主 session 改（原寫與 `serve` 相同）：job 各有自己的時限（River 預設 1 分鐘，長的到 1 小時），套請求的上限會讓只試一次的採購 job 直接被丟棄、推播在送出後記不下結果而重送、排程貼文停在 `PENDING`、單句清理每次都在 60 秒回滾（`/code-review` 發現）。連線上限只擋沒有時限的語句。
     - （改）`internal/app/app.go` 的 worker 連線池下限由 worker 槽數加 River 自用的 5 條算出，池比它小就啟動失敗；沒設 `DB_MAX_CONNS` 時就用這個下限。
-    - （改）等鎖逾時（`55P03`）對外回 unavailable，不重跑交易。
+    - （改）等鎖逾時（`55P03`）、語句時限（`57014`）與交易時限（`25P04`）對外回 unavailable，不重跑交易。
   - 消費端：`rg -n "InTx\(|lock_timeout|statement_timeout|MaxConns" backend/internal backend/cmd`（`InTx(` 約 398 處，多數寫成 `DB.InTx(`；盤點以 Go 的語法樹走訪閉包，不以人工逐一讀）
   - 不能動：隔離等級（READ COMMITTED）；鎖順序仍保留作預防。
   - 驗收：integration 測試：兩個交易以相反順序鎖兩列，兩邊都成功提交（重試生效）；一個交易持鎖，另一個在 `lock_timeout` 後拿到可辨識的錯誤，時間短於請求逾時；`hawkr migrate` 跑超過 60 秒的語句不被中斷（以設定檢查代替真的等）。mutation：拿掉重試 → 第一個測試失敗；拿掉 `lock_timeout` → 第二個失敗。
@@ -197,7 +197,7 @@
 | 2 平台處理被丟棄的 job | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`0bfb4d777`）的 backend monolith 含 integration 與 mutation 通過，兩個新 mutant 皆 KILLED | 無 | `454b52f11` |
 | 3 觀測以 OTLP 送出 | 未開始 | | | |
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
-| 5 DB 逾時、連線池、死結重試 | 未開始 | | | |
+| 5 DB 逾時、連線池、死結重試 | 程式完成待驗收 | 單元測試、lint（含 integration tag）0 issues、vet、mutation 清單 `--validate`；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1） | integration 與 mutation 待 CI | |
 | 6 spike：目標模組地圖 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
 | 8 付款建立不再回頭拉資料 | 未開始 | | | |

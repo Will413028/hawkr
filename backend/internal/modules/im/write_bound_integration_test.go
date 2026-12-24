@@ -76,8 +76,8 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 		if herr := <-holder; herr != nil {
 			t.Fatal(herr)
 		}
-		if !db.IsLockTimeout(err) {
-			t.Fatalf("%s：預期等鎖逾時（55P03），得到 %v", c.name, err)
+		if !db.IsTimeLimit(err) {
+			t.Fatalf("%s：預期被資料庫時限中止，得到 %v", c.name, err)
 		}
 	}
 }

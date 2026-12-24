@@ -64,7 +64,27 @@ func TestWaitingForAHeldLockEndsWithALockTimeout(t *testing.T) {
 		return err
 	})
 
-	if !db.IsLockTimeout(err) || runs != 1 {
+	if !db.IsTimeLimit(err) || runs != 1 {
 		t.Fatalf("err = %v、執行 %d 次，預期等鎖逾時而且只執行 1 次", err, runs)
+	}
+}
+
+func TestATransactionCanWaitLongerForLocksThanItsConnection(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := openWith(t, db.Config{URL: pg.NewURL(t), LockTimeout: 5 * time.Second})
+	inside := func(ctx context.Context) (got string) {
+		if err := d.InTx(ctx, func(ctx context.Context) error {
+			return d.Conn(ctx).QueryRow(ctx, "SELECT current_setting('lock_timeout')").Scan(&got)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := inside(db.WithLockWait(ctx, 15*time.Second)); got != "15s" {
+		t.Fatalf("lock_timeout = %q，預期交易自己的 15s", got)
+	}
+	if got := inside(ctx); got != "5s" {
+		t.Fatalf("下一個交易的 lock_timeout = %q，預期回到連線的 5s", got)
 	}
 }

@@ -269,7 +269,7 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 		r := providerFailureReason(snap.FailureReason)
 		reason = &r
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	orphan, late, reversed := false, false, false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -434,7 +434,7 @@ func (s *Service) SyncRefund(ctx context.Context, refundID uuid.UUID) (again boo
 }
 
 func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now time.Time) (*store.PaymentRefundAttempt, error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row *store.PaymentRefundAttempt
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -450,7 +450,7 @@ func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now 
 }
 
 func (s *Service) rotateRefundAttempt(ctx context.Context, refundID, attemptID uuid.UUID, now time.Time) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -478,7 +478,7 @@ func (s *Service) rotateRefundAttempt(ctx context.Context, refundID, attemptID u
 }
 
 func (s *Service) refundLookupFailed(ctx context.Context, row store.PaymentRefund, cause error) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var n int32
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -503,7 +503,7 @@ func (s *Service) clearRefundLookupFailures(ctx context.Context, row store.Payme
 	if attempt.LookupFailures == 0 {
 		return nil
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		return store.New(s.d.DB.Conn(ctx)).ClearRefundLookupFailures(ctx, row.ID)
@@ -511,7 +511,7 @@ func (s *Service) clearRefundLookupFailures(ctx context.Context, row store.Payme
 }
 
 func (s *Service) anomalyRefund(ctx context.Context, row store.PaymentRefund, reason, detail string) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		_, err := store.New(s.d.DB.Conn(ctx)).AnomalyRefund(ctx, store.AnomalyRefundParams{ID: row.ID, Reason: &reason, Now: s.d.Now().UTC()})
@@ -527,7 +527,7 @@ func (s *Service) anomalyRefund(ctx context.Context, row store.PaymentRefund, re
 }
 
 func (s *Service) failRefund(ctx context.Context, refundID uuid.UUID, reason string) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))

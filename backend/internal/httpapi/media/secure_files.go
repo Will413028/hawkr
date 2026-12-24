@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 const (
@@ -158,6 +159,11 @@ func (h *SecureUploads) failure(w http.ResponseWriter, r *http.Request, err erro
 			return
 		}
 		http.Error(w, "precondition failed", http.StatusPreconditionFailed)
+		return
+	}
+	if db.IsTimeLimit(err) {
+		h.log.WarnContext(r.Context(), "media：機敏上傳被資料庫時限中止", "error", err)
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	switch apperr.KindOf(err) {

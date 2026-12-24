@@ -44,7 +44,7 @@ func (s *Service) syncRow(ctx context.Context, row store.PaymentAccount) (again 
 	if err != nil {
 		return false, err
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		again = false

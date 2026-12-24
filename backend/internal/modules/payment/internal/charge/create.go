@@ -118,7 +118,7 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 }
 
 func (s *Service) acceptCreated(ctx context.Context, paymentID, attemptID uuid.UUID, provider string, snap Snapshot, startedAt time.Time) (createResult, error) {
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	var out createResult
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -162,7 +162,7 @@ func (s *Service) lookupCreate(ctx context.Context, row store.PaymentPayment, at
 }
 
 func (s *Service) inShortTx(ctx context.Context, fn func(context.Context) error) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, fn)
 }
@@ -239,7 +239,7 @@ func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reaso
 }
 
 func (s *Service) rebind(ctx context.Context, paymentID uuid.UUID, provider string, now time.Time) (store.PaymentPayment, error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row store.PaymentPayment
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -260,7 +260,7 @@ func (s *Service) rebind(ctx context.Context, paymentID uuid.UUID, provider stri
 }
 
 func (s *Service) markCalled(ctx context.Context, paymentID uuid.UUID, now time.Time) (store.PaymentPayment, store.PaymentPaymentAttempt, error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row store.PaymentPayment
 	var attempt store.PaymentPaymentAttempt
@@ -285,7 +285,7 @@ func (s *Service) markCalled(ctx context.Context, paymentID uuid.UUID, now time.
 }
 
 func (s *Service) failCreate(ctx context.Context, paymentID uuid.UUID, reason string) (createResult, error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var row store.PaymentPayment
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {

@@ -248,7 +248,7 @@ func (s *Service) Close(ctx context.Context, paymentID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		_, err := s.applySnapshot(ctx, paymentID, att.ID, p.Name(), snap, startedAt)

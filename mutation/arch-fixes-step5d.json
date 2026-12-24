@@ -40,19 +40,37 @@
       "id": "lock-timeout-reported-as-internal",
       "stack": "go",
       "file": "backend/internal/platform/db/db.go",
-      "old": "pg.Code == \"55P03\"",
-      "new": "pg.Code == \"55P04\"",
+      "old": "pg.Code == \"55P03\" || ",
+      "new": "",
       "test": "internal/httpapi/rpc ^TestToConnectMapsErrors$",
       "why": "等鎖逾時變成 internal；紅在狀態碼比對。"
     },
     {
-      "id": "im-write-waits-past-lock-limit",
+      "id": "transaction-ignores-its-own-lock-wait",
       "stack": "go-integration",
-      "file": "backend/internal/modules/im/internal/write/write.go",
-      "old": ", set_config('lock_timeout', $2, true)`, ms, lockMS)",
-      "new": ", set_config('application_name', $2, true)`, ms, lockMS)",
-      "test": "internal/modules/im ^TestWriteTxBeyondTheBoundFails$",
-      "why": "im 寫入等鎖時先撞到交易上限；紅在「預期等鎖逾時（55P03）」。"
+      "file": "backend/internal/platform/db/db.go",
+      "old": "\tif limit, ok := LockWaitFrom(ctx); ok {\n",
+      "new": "\tif limit, ok := LockWaitFrom(ctx); ok && limit < 0 {\n",
+      "test": "internal/platform/db ^TestATransactionCanWaitLongerForLocksThanItsConnection$",
+      "why": "交易自己的等鎖上限沒套用；紅在「預期交易自己的 15s」。"
+    },
+    {
+      "id": "charge-write-cut-by-request-lock-limit",
+      "stack": "go",
+      "file": "backend/internal/modules/payment/internal/charge/service.go",
+      "old": "db.WithLockWait(context.WithoutCancel(ctx), writeTimeout)",
+      "new": "db.WithLockWait(context.WithoutCancel(ctx), writeTimeout/3)",
+      "test": "internal/modules/payment/internal/charge ^TestAWriteAfterTheProviderCallWaitsForLocksAsLongAsItsOwnDeadline$",
+      "why": "金流商回應後的寫入等鎖 5 秒就放棄；紅在等鎖上限的比對。"
+    },
+    {
+      "id": "account-write-cut-by-request-lock-limit",
+      "stack": "go",
+      "file": "backend/internal/modules/payment/internal/account/service.go",
+      "old": "db.WithLockWait(context.WithoutCancel(ctx), writeTimeout)",
+      "new": "db.WithLockWait(context.WithoutCancel(ctx), writeTimeout/3)",
+      "test": "internal/modules/payment/internal/account ^TestAWriteAfterTheProviderCallWaitsForLocksAsLongAsItsOwnDeadline$",
+      "why": "金流商回應後的寫入等鎖 5 秒就放棄；紅在等鎖上限的比對。"
     }
   ]
 }

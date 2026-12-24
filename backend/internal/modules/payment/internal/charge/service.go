@@ -76,6 +76,10 @@ type Service struct {
 	settleQueue *workqueue.Queue[uuid.UUID]
 }
 
+func detachedWrite(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(db.WithLockWait(context.WithoutCancel(ctx), writeTimeout), writeTimeout)
+}
+
 func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Now == nil || d.Logger == nil {
 		panic("payment/charge: missing dependency")

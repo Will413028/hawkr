@@ -68,6 +68,10 @@ type Deps struct {
 
 type Service struct{ d Deps }
 
+func detachedWrite(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(db.WithLockWait(context.WithoutCancel(ctx), writeTimeout), writeTimeout)
+}
+
 func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Audit == nil || d.Now == nil || d.Logger == nil {
 		panic("payment/account: missing dependency")
@@ -209,7 +213,7 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 	if err := p.ConfigureAccount(callCtx, ConfigureInput{ExternalID: externalID, ContactEmail: email, Collection: model.RequirementCollection(row.RequirementCollection)}); err != nil {
 		return s.createFailed(ctx, storeID, err, final)
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -230,7 +234,7 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 }
 
 func (s *Service) markCalled(ctx context.Context, storeID int64) (row store.PaymentAccount, ok bool, err error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		row, ok = store.PaymentAccount{}, false
@@ -292,7 +296,7 @@ func keyExpired(row store.PaymentAccount, now time.Time) bool {
 }
 
 func (s *Service) storeExternal(ctx context.Context, storeID int64, external string, forPurge bool) (stored bool, err error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		stored = false
@@ -323,7 +327,7 @@ func (s *Service) createFailed(ctx context.Context, storeID int64, callErr error
 	if !permanent && !final {
 		return callErr
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -369,7 +373,7 @@ func (s *Service) Resolve(ctx context.Context, storeID int64, final bool) error 
 		s.d.Logger.WarnContext(ctx, "payment：取回建立結果不明的外部帳戶失敗，等下一次掃描重排", "store_id", storeID, "error", err)
 		return nil
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		return s.storeResolved(ctx, storeID, id)
@@ -407,7 +411,7 @@ func (s *Service) Replay(ctx context.Context, storeID int64, final bool) error {
 }
 
 func (s *Service) clearReplayRequest(ctx context.Context, storeID int64) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -447,7 +451,7 @@ func (s *Service) replay(ctx context.Context, storeID int64, final bool) error {
 		}
 		return err
 	}
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	rowGone := false
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -674,7 +678,7 @@ func lockedRowMayBeBlocked(locked, planRow store.PaymentAccount) error {
 func (s *Service) blockPurge(ctx context.Context, row store.PaymentAccount, reason string) error {
 	storeID := row.StoreID
 	reason = clipReason(reason)
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -813,7 +817,7 @@ func lockedRowMayBeDeleted(locked, planRow store.PaymentAccount, planned *string
 
 func (s *Service) deleteRow(ctx context.Context, row store.PaymentAccount, external *string) error {
 	storeID := row.StoreID
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -849,7 +853,7 @@ func (s *Service) deleteLocked(ctx context.Context, q *store.Queries, storeID in
 }
 
 func (s *Service) markPurgePending(ctx context.Context, storeID int64) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
