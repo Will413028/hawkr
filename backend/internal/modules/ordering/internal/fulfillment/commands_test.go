@@ -29,7 +29,7 @@ func TestDueRefundCommandsKeepOnlyCommittedSourcesWithoutARefundRow(t *testing.T
 	subjects := []refundSubject{subject("due", until), late, subject("recent", after), subject("pending", before), subject("failed", before), unpaid}
 	refunds := []payment.PaymentRefund{
 		{RequestKey: "pending", Status: payment.RefundPending},
-		{RequestKey: "failed", Status: payment.RefundFailed},
+		{RequestKey: "failed", Status: payment.RefundNeedsAction},
 	}
 
 	got := dueRefundCommands(subjects, refunds, until)

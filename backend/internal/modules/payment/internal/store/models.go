@@ -136,8 +136,6 @@ type PaymentRefund struct {
 	SettlementOverdueAt *time.Time
 	Auto                bool
 	Status              string
-	ExternalRefundID    *string
-	FailureReason       *string
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 }
@@ -149,8 +147,46 @@ type PaymentRefundAttempt struct {
 	CalledAt         *time.Time
 	LookupFailures   int32
 	State            *string
+	FailureReason    *string
 	ClosedAt         *time.Time
 	CreatedAt        time.Time
+}
+
+type PaymentRefundClosure struct {
+	ID            uuid.UUID
+	RefundID      uuid.UUID
+	Kind          string
+	AdminID       int64
+	Reason        *string
+	Reference     *string
+	TransferredOn *time.Time
+	CreatedAt     time.Time
+	VoidedAt      *time.Time
+}
+
+type PaymentRefundCurrentAttempt struct {
+	RefundID         uuid.UUID
+	AttemptID        uuid.UUID
+	ExternalRefundID *string
+	FailureReason    *string
+}
+
+type PaymentRefundDeduction struct {
+	ID               uuid.UUID
+	PaymentOrderID   uuid.UUID
+	PaymentID        uuid.UUID
+	Amount           int64
+	Status           string
+	SettlementAmount *int64
+}
+
+type PaymentRefundDuplicate struct {
+	ID         uuid.UUID
+	RefundID   uuid.UUID
+	AttemptID  uuid.UUID
+	FoundAt    time.Time
+	Resolution *string
+	ResolvedAt *time.Time
 }
 
 type PaymentSettleQueue struct {

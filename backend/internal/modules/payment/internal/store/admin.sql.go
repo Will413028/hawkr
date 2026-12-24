@@ -238,9 +238,10 @@ func (q *Queries) AdminListPayments(ctx context.Context, arg AdminListPaymentsPa
 
 const adminListRefunds = `-- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       r.external_refund_id, r.failure_reason, r.created_at
+       c.external_refund_id, c.failure_reason, r.created_at
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE ($1::text = '' OR r.status = $1::text)
   AND ($2::text = '' OR o.order_no = $2::text)
   AND (NOT $3::boolean OR r.status = 'ANOMALY')

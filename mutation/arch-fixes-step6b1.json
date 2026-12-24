@@ -1,0 +1,166 @@
+{
+ "mutants": [
+  {
+   "id": "closure-wins",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if closure != \"\" {",
+   "new": "if closure == \"x\" {",
+   "test": "internal/modules/payment ^TestAnExternallyPaidRefundKeepsTheMoneyHeldAndCountsAsClosed$",
+   "why": "結案紀錄不再決定義務狀態"
+  },
+  {
+   "id": "any-success-wins",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "case has(stateSucceeded):",
+   "new": "case has(\"NONE\"):",
+   "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
+   "why": "成功的嘗試不再讓義務成功"
+  },
+  {
+   "id": "failed-needs-action",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "\treturn model.RefundNeedsAction\n}",
+   "new": "\treturn model.RefundWaived\n}",
+   "test": "internal/modules/payment ^TestARefusedRefundHoldsTheMoneyAndTheSellerIsOnlyPaidTheRest$",
+   "why": "最近一次嘗試失敗被當成不用退"
+  },
+  {
+   "id": "needs-action-accepted",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
+   "old": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted",
+   "new": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted",
+   "test": "internal/modules/payment ^TestARefusedRefundHoldsTheMoneyAndTheSellerIsOnlyPaidTheRest$",
+   "why": "待處理的金額不再收回"
+  },
+  {
+   "id": "waived-not-withheld",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
+   "old": "FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld",
+   "new": "FILTER (WHERE r.status <> 'X'), 0)::bigint AS withheld",
+   "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
+   "why": "確定不退的仍被扣住"
+  },
+  {
+   "id": "needs-action-holds-quota",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
+   "old": "FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld",
+   "new": "FILTER (WHERE r.status NOT IN ('WAIVED', 'NEEDS_ACTION')), 0)::bigint AS withheld",
+   "test": "internal/modules/payment ^TestAPermanentRefundRefusalNeedsActionKeepsTheQuotaAndPublishesOnlyRefundChanged$",
+   "why": "待處理釋出額度"
+  },
+  {
+   "id": "estimate",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224055444_refund_obligation.sql",
+   "old": "THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END",
+   "new": "THEN 0 END",
+   "test": "internal/modules/payment ^TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount$",
+   "why": "沒有入帳金額時不估算"
+  },
+  {
+   "id": "unsent-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if status != model.RefundPending && status != model.RefundAnomaly {",
+   "new": "if status == model.RefundAnomaly {",
+   "test": "internal/modules/payment ^TestAnOldAttemptSucceedingFirstStopsTheUnsentRetry$",
+   "why": "已了結的義務仍留著沒送的嘗試"
+  },
+  {
+   "id": "duplicate-todo",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if closure == nil && !other {",
+   "new": "if closure == nil || !other {",
+   "test": "internal/modules/payment ^TestAnOldAttemptSucceedingAfterARetrySucceededIsRecordedAsADuplicate$",
+   "why": "重複退款沒有待辦"
+  },
+  {
+   "id": "waiver-voided",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if closure != nil && closure.Kind == string(model.ClosureWaived) {",
+   "new": "if closure != nil && closure.Kind == \"x\" {",
+   "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
+   "why": "確定不退後成功沒有作廢結案"
+  },
+  {
+   "id": "retry-confirmation",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if revivable(last) && !confirmedAtProvider {",
+   "new": "if false && revivable(last) && !confirmedAtProvider {",
+   "test": "internal/modules/payment ^TestARetryAfterAnInferredFailureRequiresTheDashboardConfirmation$",
+   "why": "推斷的失敗不必核對就能重退"
+  },
+  {
+   "id": "open-dispute",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if open {\n\t\treturn errDisputeOpen",
+   "new": "if open && false {\n\t\treturn errDisputeOpen",
+   "test": "internal/modules/payment ^TestAnOpenDisputeRejectsARetryAndAnExternalRefund$",
+   "why": "爭議中仍能重退"
+  },
+  {
+   "id": "dispute-must-be-lost",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if dispute.Status != string(DisputeLost) {",
+   "new": "if dispute.Status == \"x\" {",
+   "test": "internal/modules/payment ^TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges$",
+   "why": "爭議沒勝出也能登記取回"
+  },
+  {
+   "id": "ruling-change-voids",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "if err != nil || snap.Status == DisputeLost {",
+   "new": "if err != nil || snap.Status != \"x\" {",
+   "test": "internal/modules/payment ^TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges$",
+   "why": "爭議改判不作廢結案"
+  },
+  {
+   "id": "actions-need-needs-action",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if locked.Status != string(model.RefundNeedsAction) {",
+   "new": "if locked.Status == \"x\" {",
+   "test": "internal/modules/payment ^TestARetryAfterARefusalSendsANewAttemptAndAudits$",
+   "why": "已了結的義務仍能重退"
+  },
+  {
+   "id": "events-only-look-up-matched",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/service.go",
+   "old": "return enqueueRefundAdopt(ctx, s.d.Jobs, e.RouteKey)",
+   "new": "return nil",
+   "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
+   "why": "找不到嘗試的退款事件被丟掉"
+  },
+  {
+   "id": "closed-counts-as-settled",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "NOT IN ('SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED')",
+   "new": "NOT IN ('SUCCEEDED', 'RECOVERED_BY_DISPUTE', 'WAIVED')",
+   "test": "internal/modules/payment ^TestAnExternallyPaidRefundKeepsTheMoneyHeldAndCountsAsClosed$",
+   "why": "其他方式退款不算了結"
+  },
+  {
+   "id": "waived-not-shown-to-ordering",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+   "old": "case payment.RefundWaived:\n\t\t\tcontinue",
+   "new": "case payment.RefundWaived:",
+   "test": "internal/modules/ordering/internal/fulfillment ^TestAWaivedRefundIsNotReportedSoItDoesNotHoldTheOrderOpen$",
+   "why": "撤銷的退款讓訂單一直未了結"
+  }
+ ]
+}

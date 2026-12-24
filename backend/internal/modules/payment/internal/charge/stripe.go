@@ -282,7 +282,7 @@ func refundSnapshotOf(r stripe.Refund) (RefundSnapshot, error) {
 	if err != nil {
 		return RefundSnapshot{}, err
 	}
-	snap := RefundSnapshot{ExternalID: r.ID, State: refundStateOf(r.Status), Amount: amount, Currency: currency}
+	snap := RefundSnapshot{ExternalID: r.ID, AttemptID: r.Metadata[stripe.MetaAttemptID], State: refundStateOf(r.Status), Amount: amount, Currency: currency}
 	if snap.State == RefundFailed {
 		snap.FailureReason = r.FailureReason
 		if snap.FailureReason == "" {

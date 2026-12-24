@@ -101,6 +101,7 @@ type RefundSettlement struct {
 
 type RefundSnapshot struct {
 	ExternalID string
+	AttemptID  string
 	State      RefundState
 	Amount     int64
 	Currency   string

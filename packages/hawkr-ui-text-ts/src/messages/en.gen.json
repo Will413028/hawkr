@@ -629,10 +629,13 @@
     },
     "PaymentRefundStatus": {
       "PAYMENT_REFUND_STATUS_ANOMALY": "Needs review",
-      "PAYMENT_REFUND_STATUS_FAILED": "Refund failed",
+      "PAYMENT_REFUND_STATUS_NEEDS_ACTION": "Refund failed, action needed",
       "PAYMENT_REFUND_STATUS_PENDING": "Pending",
+      "PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": "Recovered through dispute",
+      "PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": "Refunded outside the provider",
       "PAYMENT_REFUND_STATUS_REFUNDING": "Refunding",
-      "PAYMENT_REFUND_STATUS_SUCCEEDED": "Refunded"
+      "PAYMENT_REFUND_STATUS_SUCCEEDED": "Refunded",
+      "PAYMENT_REFUND_STATUS_WAIVED": "Waived"
     },
     "PaymentStatus": {
       "PAYMENT_STATUS_ANOMALY": "Needs review",

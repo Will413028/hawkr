@@ -4,8 +4,8 @@
    "id": "refund-cap-uses-the-payment-total",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "if in.Amount > order.Amount-totals.NonFailed {",
-   "new": "if in.Amount > pay.Amount-totals.NonFailed {",
+   "old": "if in.Amount > order.Amount-totals.Withheld {",
+   "new": "if in.Amount > pay.Amount-totals.Withheld {",
    "test": "internal/modules/payment ^TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps$",
    "why": "退款上限改用整筆付款的總額而不是這張訂單的應收：A 退滿 100 之後再退 1 元仍通過（總額 350 還沒用完），各訂單的上限不再獨立。"
   },

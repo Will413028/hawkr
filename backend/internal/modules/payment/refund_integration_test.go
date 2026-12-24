@@ -119,7 +119,9 @@ func TestARefundRefusedWhileTheQuotaIsTakenSucceedsOnceItIsReleased(t *testing.T
 		f.paidPayment(t, "RQ-1", 100)
 		first := f.createRefund(t, "RQ-1", "first", 100, false)
 		refused(t, f, "RQ-1")
-		f.exec(t, "UPDATE payment.refunds SET status = 'FAILED', failure_reason = 'provider_refused' WHERE id = $1", first.ID)
+		f.setRefundStatus(t, first.ID, "NEEDS_ACTION")
+		refused(t, f, "RQ-1")
+		f.waive(t, first.ID)
 		accepted(t, f, "RQ-1")
 	})
 	t.Run("succeeded then reported failed", func(t *testing.T) {
@@ -135,9 +137,11 @@ func TestARefundRefusedWhileTheQuotaIsTakenSucceedsOnceItIsReleased(t *testing.T
 		must(t, f.fake.SetRefundState(f.refundText(t, "external_refund_id", first.ID), ChargeRefundFailed, "expired_or_canceled_card"))
 		f.now = f.now.Add(time.Minute)
 		f.syncRefund(t, ctx, first.ID)
-		if got := f.refundText(t, "status", first.ID); got != "FAILED" {
+		if got := f.refundText(t, "status", first.ID); got != "NEEDS_ACTION" {
 			t.Fatalf("改判失敗：%s", got)
 		}
+		refused(t, f, "RQ-2")
+		f.waive(t, first.ID)
 		accepted(t, f, "RQ-2")
 	})
 }
@@ -276,22 +280,21 @@ func TestTheRefundJobCallsTheProviderAndPublishesTheResultAndAutoRefundCompleted
 	f.noViolations(t)
 }
 
-func TestAPermanentRefundRefusalFailsTheRefundFreesTheQuotaAndPublishesOnlyRefundChanged(t *testing.T) {
+func TestAPermanentRefundRefusalNeedsActionKeepsTheQuotaAndPublishesOnlyRefundChanged(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "RP-1", 100)
 	r := f.createRefund(t, "RP-1", "auto-1", 100, true)
 	f.fake.FailRefund(fmt.Errorf("%w：不能退款", ErrChargePermanent))
 	must(t, f.runRefund(r.ID, false))
-	if f.refundText(t, "status", r.ID) != "FAILED" || f.refundText(t, "failure_reason", r.ID) != "provider_refused" {
+	if f.refundText(t, "status", r.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", r.ID) != "provider_refused" {
 		t.Fatalf("永久拒絕之後：%s", f.refundText(t, "status", r.ID))
 	}
-	if len(f.refundChanges) != 1 || f.refundChanges[0].Status != RefundFailed || f.refundChanges[0].Previous != RefundPending || len(f.autoDone) != 0 {
+	if len(f.refundChanges) != 1 || f.refundChanges[0].Status != RefundNeedsAction || f.refundChanges[0].Previous != RefundPending || len(f.autoDone) != 0 {
 		t.Fatalf("事件=%+v，自動退款事件 %d", f.refundChanges, len(f.autoDone))
 	}
-	if next := f.createRefund(t, "RP-1", "auto-2", 100, true); next.ID == r.ID || next.Status != RefundPending {
-		t.Fatalf("額度沒有釋出：%+v", next)
-	}
+	_, err := f.module.CreatePaymentRefund(context.Background(), RefundRequest{OrderNo: "RP-1", Amount: 100, RequestKey: "auto-2", Auto: true})
+	wantKind(t, err, apperr.KindFailedPrecondition, "待處理仍佔額度")
 }
 
 func TestACachedRefundRefusalClosesTheAttemptAndOpensANewOneOnlyOnTheFirstCallOfAKey(t *testing.T) {
@@ -379,10 +382,11 @@ func TestAnUnknownRefundNotFoundIsFailedOnlyAfterTheNotFoundWait(t *testing.T) {
 	}
 	f.now = f.now.Add(PaymentNotFoundAfter)
 	must(t, f.runRefund(r.ID, false))
-	if f.refundText(t, "status", r.ID) != "FAILED" || f.refundText(t, "failure_reason", r.ID) != "provider_not_found" || f.fake.RefundCalls() != 1 {
+	if f.refundText(t, "status", r.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", r.ID) != "provider_not_found" || f.fake.RefundCalls() != 1 {
 		t.Fatalf("滿了之後：%s，呼叫 %d 次", f.refundText(t, "status", r.ID), f.fake.RefundCalls())
 	}
-	f.createRefund(t, "RN-1", "k2", 100, false)
+	_, err := f.module.CreatePaymentRefund(context.Background(), RefundRequest{OrderNo: "RN-1", Amount: 100, RequestKey: "k2"})
+	wantKind(t, err, apperr.KindFailedPrecondition, "待處理仍佔額度")
 }
 
 func TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndStopsTheSweep(t *testing.T) {
@@ -484,7 +488,7 @@ func TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProces
 	f.noViolations(t)
 }
 
-func TestARefundThatFailsAtTheProviderAfterBeingAcceptedFreesTheQuota(t *testing.T) {
+func TestARefundThatFailsAtTheProviderAfterBeingAcceptedKeepsTheQuota(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "RG-1", 100)
@@ -494,15 +498,16 @@ func TestARefundThatFailsAtTheProviderAfterBeingAcceptedFreesTheQuota(t *testing
 	ext := f.refundText(t, "external_refund_id", r.ID)
 	must(t, f.fake.SetRefundState(ext, ChargeRefundFailed, "declined"))
 	f.syncRefund(t, context.Background(), r.ID)
-	if f.refundText(t, "status", r.ID) != "FAILED" || f.refundText(t, "failure_reason", r.ID) != "provider_failed:declined" || len(f.autoDone) != 0 {
+	if f.refundText(t, "status", r.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", r.ID) != "provider_failed:declined" || len(f.autoDone) != 0 {
 		t.Fatalf("失敗之後：%s %s", f.refundText(t, "status", r.ID), f.refundText(t, "failure_reason", r.ID))
 	}
 	must(t, f.fake.SetRefundState(ext, ChargeRefundPending, ""))
 	f.syncRefund(t, context.Background(), r.ID)
-	if f.refundText(t, "status", r.ID) != "FAILED" || len(f.refundChanges) != 1 {
+	if f.refundText(t, "status", r.ID) != "NEEDS_ACTION" || len(f.refundChanges) != 1 {
 		t.Fatalf("過期的讀取倒退了終局：%s，事件 %d", f.refundText(t, "status", r.ID), len(f.refundChanges))
 	}
-	f.createRefund(t, "RG-1", "again", 100, false)
+	_, err := f.module.CreatePaymentRefund(context.Background(), RefundRequest{OrderNo: "RG-1", Amount: 100, RequestKey: "again"})
+	wantKind(t, err, apperr.KindFailedPrecondition, "待處理仍佔額度")
 }
 
 func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes(t *testing.T) {
@@ -513,8 +518,8 @@ func TestTheSweepRequeuesIdleCallableAndRefundingRefundsButNotAnomalyOrFinalOnes
 	pending := f.refundRow(t, "RS-1", 10, "PENDING")
 	f.refundRow(t, "RS-1", 10, "ANOMALY")
 	done := f.refundRow(t, "RS-1", 10, "PENDING")
-	f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', external_refund_id = 'x_done', settlement_currency = 'TWD', settlement_amount = 10, exchange_rate = 1 WHERE id = $1", done)
-	f.refundRow(t, "RS-1", 10, "FAILED")
+	f.setRefundStatus(t, done, "SUCCEEDED")
+	f.refundRow(t, "RS-1", 10, "NEEDS_ACTION")
 	f.clearJobs()
 	_, _, err := f.module.SweepPayments(ctx)
 	must(t, err)
@@ -601,12 +606,13 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 
 	f.paidPayment(t, "RZ-2", 100)
 	bad := f.createRefund(t, "RZ-2", "k", 100, false)
-	f.exec(t, "UPDATE payment.refunds SET status = 'ANOMALY', failure_reason = 'lookup_failed' WHERE id = $1", bad.ID)
+	f.setRefundStatus(t, bad.ID, "ANOMALY")
 	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, bad.ID, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
-	if f.refundText(t, "status", bad.ID) != "FAILED" || f.refundText(t, "failure_reason", bad.ID) != "admin_resolved" {
+	if f.refundText(t, "status", bad.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", bad.ID) != "admin_resolved" {
 		t.Fatalf("結案成失敗：%s", f.refundText(t, "status", bad.ID))
 	}
-	f.createRefund(t, "RZ-2", "again", 100, false)
+	_, err = f.module.CreatePaymentRefund(ctx, RefundRequest{OrderNo: "RZ-2", Amount: 100, RequestKey: "again"})
+	wantKind(t, err, apperr.KindFailedPrecondition, "待處理仍佔額度")
 }
 
 func TestARefundOfMaxInt64AfterAnExistingRefundIsRefusedByTheCap(t *testing.T) {
@@ -750,10 +756,11 @@ func TestAFailedSnapshotForARefundAlreadyFailedLocallyOnlyRecordsTheExternalID(t
 	must(t, f.fake.SetRefundState(ext, ChargeRefundFailed, "declined"))
 	f.now = f.now.Add(PaymentResendWindow + time.Minute)
 	f.fake.AfterNextFindRefund(func() {
-		f.exec(t, "UPDATE payment.refunds SET status = 'FAILED', failure_reason = 'admin_resolved', external_refund_id = NULL WHERE id = $1", r.ID)
+		f.exec(t, "UPDATE payment.refund_attempts SET state = 'FAILED', failure_reason = 'admin_resolved', closed_at = $2, external_refund_id = NULL WHERE refund_id = $1", r.ID, f.now)
+		f.exec(t, "UPDATE payment.refunds SET status = 'NEEDS_ACTION' WHERE id = $1", r.ID)
 	})
 	must(t, f.runRefund(r.ID, false))
-	if f.refundText(t, "status", r.ID) != "FAILED" || f.refundText(t, "failure_reason", r.ID) != "admin_resolved" || f.refundText(t, "external_refund_id", r.ID) != ext {
+	if f.refundText(t, "status", r.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", r.ID) != "admin_resolved" || f.refundText(t, "external_refund_id", r.ID) != ext {
 		t.Fatalf("狀態 %s，原因 %s，外部 ID %s", f.refundText(t, "status", r.ID), f.refundText(t, "failure_reason", r.ID), f.refundText(t, "external_refund_id", r.ID))
 	}
 	if len(f.refundChanges) != 0 {
@@ -934,24 +941,22 @@ func TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded(t *testing.T)
 	}
 	first := f.createRefund(t, "RC-1", "rc-first", 10, false)
 	second := f.createRefund(t, "RC-1", "rc-second", 10, false)
-	succeed := func(id uuid.UUID, external string, at time.Time) {
-		f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', external_refund_id = $2, failure_reason = NULL, updated_at = $3 WHERE id = $1", id, external, at)
+	succeed := func(id uuid.UUID, at time.Time) {
+		f.setRefundStatus(t, id, "SUCCEEDED")
+		f.exec(t, "UPDATE payment.refunds SET updated_at = $2 WHERE id = $1", id, at)
 	}
 	early, late := f.now.Add(time.Hour), f.now.Add(2*time.Hour)
-	succeed(first.ID, "re_rc_1", late)
-	for _, status := range []string{"PENDING", "REFUNDING", "FAILED", "ANOMALY"} {
-		failure := any(nil)
-		if status == "FAILED" || status == "ANOMALY" {
-			failure = "test"
-		}
-		f.exec(t, "UPDATE payment.refunds SET status = $2, external_refund_id = NULL, failure_reason = $3, updated_at = $4 WHERE id = $1", second.ID, status, failure, late.Add(time.Hour))
+	succeed(first.ID, late)
+	for _, status := range []string{"PENDING", "REFUNDING", "NEEDS_ACTION", "ANOMALY"} {
+		f.setRefundStatus(t, second.ID, status)
+		f.exec(t, "UPDATE payment.refunds SET updated_at = $2 WHERE id = $1", second.ID, late.Add(time.Hour))
 		got := f.refundClosures(t, "RC-1", "RC-2")
 		c, ok := got["RC-1"]
 		if len(got) != 1 || !ok || !c.HasOpen || c.LastClosedAt == nil || !c.LastClosedAt.Equal(late) {
 			t.Fatalf("%s：%+v", status, got)
 		}
 	}
-	succeed(second.ID, "re_rc_2", early)
+	succeed(second.ID, early)
 	c := f.refundClosures(t, "RC-1")["RC-1"]
 	if c.HasOpen || c.LastClosedAt == nil || !c.LastClosedAt.Equal(late) {
 		t.Fatalf("全部成功後：%+v", c)

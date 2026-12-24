@@ -247,12 +247,13 @@ public nonisolated enum Hawkr_Payment_V1alpha1_PaymentRefundStatus: SwiftProtobu
 
   /// 退款成功。
   case succeeded // = 3
-
-  /// 退款失敗，不佔累計額度。
-  case failed // = 4
+  case needsAction // = 4
 
   /// 與金流商對不起來：仍佔額度，待營運人工結案。
   case anomaly // = 5
+  case refundedExternally // = 6
+  case recoveredByDispute // = 7
+  case waived // = 8
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -265,8 +266,11 @@ public nonisolated enum Hawkr_Payment_V1alpha1_PaymentRefundStatus: SwiftProtobu
     case 1: self = .pending
     case 2: self = .refunding
     case 3: self = .succeeded
-    case 4: self = .failed
+    case 4: self = .needsAction
     case 5: self = .anomaly
+    case 6: self = .refundedExternally
+    case 7: self = .recoveredByDispute
+    case 8: self = .waived
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -277,8 +281,11 @@ public nonisolated enum Hawkr_Payment_V1alpha1_PaymentRefundStatus: SwiftProtobu
     case .pending: return 1
     case .refunding: return 2
     case .succeeded: return 3
-    case .failed: return 4
+    case .needsAction: return 4
     case .anomaly: return 5
+    case .refundedExternally: return 6
+    case .recoveredByDispute: return 7
+    case .waived: return 8
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -289,8 +296,11 @@ public nonisolated enum Hawkr_Payment_V1alpha1_PaymentRefundStatus: SwiftProtobu
     .pending,
     .refunding,
     .succeeded,
-    .failed,
+    .needsAction,
     .anomaly,
+    .refundedExternally,
+    .recoveredByDispute,
+    .waived,
   ]
 
 }
@@ -796,7 +806,7 @@ nonisolated extension Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime: SwiftPro
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_PaymentRefundStatus: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PAYMENT_REFUND_STATUS_UNSPECIFIED\0\u{1}PAYMENT_REFUND_STATUS_PENDING\0\u{1}PAYMENT_REFUND_STATUS_REFUNDING\0\u{1}PAYMENT_REFUND_STATUS_SUCCEEDED\0\u{1}PAYMENT_REFUND_STATUS_FAILED\0\u{1}PAYMENT_REFUND_STATUS_ANOMALY\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PAYMENT_REFUND_STATUS_UNSPECIFIED\0\u{1}PAYMENT_REFUND_STATUS_PENDING\0\u{1}PAYMENT_REFUND_STATUS_REFUNDING\0\u{1}PAYMENT_REFUND_STATUS_SUCCEEDED\0\u{1}PAYMENT_REFUND_STATUS_NEEDS_ACTION\0\u{1}PAYMENT_REFUND_STATUS_ANOMALY\0\u{1}PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY\0\u{1}PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE\0\u{1}PAYMENT_REFUND_STATUS_WAIVED\0")
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_PaymentMovementStatus: SwiftProtobuf._ProtoNameProviding {

@@ -834,17 +834,26 @@
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": {
       "message": "Needs review"
     },
-    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": {
-      "message": "Refund failed"
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION": {
+      "message": "Refund failed, action needed"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": {
       "message": "Pending"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": {
+      "message": "Recovered through dispute"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": {
+      "message": "Refunded outside the provider"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": {
       "message": "Refunding"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
       "message": "Refunded"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED": {
+      "message": "Waived"
     },
     "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
       "message": "Needs review"

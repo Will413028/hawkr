@@ -83,7 +83,10 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 		Status: string(snap.Status), OpenedAt: snap.OpenedAt.UTC(),
 		ClosedAt: closedAt, FetchedAt: startedAt,
 	})
-	return err
+	if err != nil || snap.Status == DisputeLost {
+		return err
+	}
+	return s.voidDisputeClosures(ctx, q, externalID)
 }
 
 func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {

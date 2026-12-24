@@ -109,6 +109,7 @@ func (f *chargeFixture) declineByKey(t *testing.T, orderNo, key string) {
 	var id uuid.UUID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT r.id FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.order_no = $1 AND r.request_key = $2", orderNo, key).Scan(&id))
 	f.finishRefund(t, id, ChargeRefundFailed, "declined")
+	f.waive(t, id)
 }
 
 func TestSettlementExample4AFullRefundWaitsForTheTopUpInFlightThenRecoversBoth(t *testing.T) {
@@ -522,7 +523,7 @@ func TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncompl
 			got = s.Outstanding
 		}
 	}
-	want := f.count(t, "SELECT o.settlement_net - COALESCE((SELECT sum(r.settlement_amount) FROM payment.refunds r WHERE r.payment_order_id = o.id AND r.status <> 'FAILED'), 0) - 596 FROM payment.payment_orders o WHERE o.order_no = 'X-7'")
+	want := f.count(t, "SELECT o.settlement_net - COALESCE((SELECT sum(r.settlement_amount) FROM payment.refunds r WHERE r.payment_order_id = o.id AND r.status <> 'WAIVED'), 0) - 596 FROM payment.payment_orders o WHERE o.order_no = 'X-7'")
 	if got == nil || *got != want {
 		t.Fatalf("待補金額 %v，預期以入帳淨額算出 %d", got, want)
 	}

@@ -126,6 +126,31 @@ func enqueueRefund(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) error {
 	return jc.Enqueue(ctx, args, &opts)
 }
 
+type RefundAdoptArgs struct {
+	ExternalID string `json:"external_id" river:"unique"`
+}
+
+func (RefundAdoptArgs) Kind() string { return "payment.refund_adopt" }
+
+func (RefundAdoptArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
+
+func enqueueRefundAdopt(ctx context.Context, jc jobs.Enqueuer, externalID string) error {
+	args := RefundAdoptArgs{ExternalID: externalID}
+	opts := args.InsertOpts()
+	return jc.Enqueue(ctx, args, &opts)
+}
+
+type refundAdoptWorker struct {
+	river.WorkerDefaults[RefundAdoptArgs]
+	service *Service
+}
+
+func (w *refundAdoptWorker) Work(ctx context.Context, job *river.Job[RefundAdoptArgs]) error {
+	return jobError(w.service.AdoptRefund(ctx, job.Args.ExternalID))
+}
+
+func (w *refundAdoptWorker) Timeout(*river.Job[RefundAdoptArgs]) time.Duration { return jobTimeout }
+
 type RefundSyncArgs struct {
 	RefundID uuid.UUID `json:"refund_id" river:"unique"`
 }
@@ -365,6 +390,7 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &settleRunWorker{service: s})
 	river.AddWorker(workers, &refundWorker{service: s})
 	river.AddWorker(workers, &refundSyncWorker{service: s})
+	river.AddWorker(workers, &refundAdoptWorker{service: s})
 	river.AddWorker(workers, &sweepWorker{service: s})
 	river.AddWorker(workers, &disputeSyncWorker{service: s})
 	river.AddWorker(workers, &disputeSweepWorker{service: s})
@@ -563,11 +589,28 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 		if err != nil {
 			return created, synced, err
 		}
-		for _, id := range refunds {
-			if err := queue(enqueueRefundSync, id); err != nil {
+		matched := map[string]bool{}
+		for _, r := range refunds {
+			matched[derefString(r.ExternalRefundID)] = true
+			if err := queue(enqueueRefundSync, r.RefundID); err != nil {
 				return created, synced, err
 			}
 			synced++
+		}
+		known, err := store.New(s.d.DB.Conn(ctx)).KnownPaymentExternalIDs(ctx, store.KnownPaymentExternalIDsParams{Provider: p.Name(), ExternalPaymentIds: routes})
+		if err != nil {
+			return created, synced, err
+		}
+		for _, id := range known {
+			matched[derefString(id)] = true
+		}
+		for _, r := range routes {
+			if _, dispute := disputeOfRoute(r); dispute || matched[r] {
+				continue
+			}
+			if err := s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueueRefundAdopt(ctx, s.d.Jobs, r) }); err != nil {
+				return created, synced, err
+			}
 		}
 		if len(routes) < sweepBatch {
 			return created, synced, nil

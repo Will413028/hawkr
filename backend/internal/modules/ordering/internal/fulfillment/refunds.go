@@ -240,9 +240,11 @@ func refundStates(subjects []refundSubject, refunds []payment.PaymentRefund) map
 		state := model.RefundStateInProgress
 		switch refund.Status {
 		case payment.RefundPending, payment.RefundRefunding:
-		case payment.RefundSucceeded:
+		case payment.RefundWaived:
+			continue
+		case payment.RefundSucceeded, payment.RefundRefundedExternally, payment.RefundRecoveredByDispute:
 			state = model.RefundStateRefunded
-		case payment.RefundFailed, payment.RefundAnomaly:
+		case payment.RefundNeedsAction, payment.RefundAnomaly:
 			state = model.RefundStateNotCompleted
 		}
 		out[sub.orderID] = append(out[sub.orderID], model.OrderRefund{SourceID: sub.sourceID, State: state, Amount: amount})

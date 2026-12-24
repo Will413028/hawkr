@@ -144,10 +144,13 @@ export const PAYMENT_STATUS_OPTIONS: readonly PaymentStatus[] = [
 
 export const REFUND_STATUS_OPTIONS: readonly PaymentRefundStatus[] = [
 	PaymentRefundStatus.ANOMALY,
-	PaymentRefundStatus.FAILED,
+	PaymentRefundStatus.NEEDS_ACTION,
 	PaymentRefundStatus.PENDING,
 	PaymentRefundStatus.REFUNDING,
 	PaymentRefundStatus.SUCCEEDED,
+	PaymentRefundStatus.REFUNDED_EXTERNALLY,
+	PaymentRefundStatus.RECOVERED_BY_DISPUTE,
+	PaymentRefundStatus.WAIVED,
 ];
 
 export const MOVEMENT_STATUS_OPTIONS: readonly PaymentMovementStatus[] = [
@@ -208,10 +211,14 @@ export function paymentStatusVariant(status: PaymentStatus): BadgeVariant {
 export function refundStatusVariant(status: PaymentRefundStatus): BadgeVariant {
 	switch (status) {
 		case PaymentRefundStatus.SUCCEEDED:
+		case PaymentRefundStatus.REFUNDED_EXTERNALLY:
+		case PaymentRefundStatus.RECOVERED_BY_DISPUTE:
 			return "success";
 		case PaymentRefundStatus.ANOMALY:
-		case PaymentRefundStatus.FAILED:
+		case PaymentRefundStatus.NEEDS_ACTION:
 			return "danger";
+		case PaymentRefundStatus.WAIVED:
+			return "gray";
 		default:
 			return "warning";
 	}

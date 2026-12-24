@@ -1968,13 +1968,24 @@
       "message": "待人工處理",
       "description": "與金流商對不起來：仍佔額度，待營運人工結案。"
     },
-    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": {
-      "message": "退款失敗",
-      "description": "退款失敗，不佔累計額度。"
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION": {
+      "message": "退款失敗，待處理",
+      "description": "退款沒有完成：仍佔額度，待營運處理。",
+      "descriptionOverride": "退款沒有完成：仍佔額度，待營運處理。"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": {
       "message": "待送出",
       "description": "已記錄，還沒呼叫金流商。"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": {
+      "message": "買家已由爭議取回",
+      "description": "款項已由買家勝訴的爭議取回。",
+      "descriptionOverride": "款項已由買家勝訴的爭議取回。"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": {
+      "message": "已用其他方式退款",
+      "description": "營運已用金流商以外的方式退款並登錄。",
+      "descriptionOverride": "營運已用金流商以外的方式退款並登錄。"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": {
       "message": "退款中",
@@ -1983,6 +1994,11 @@
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
       "message": "已退款",
       "description": "退款成功。"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED": {
+      "message": "確定不退",
+      "description": "營運確定這筆不退，不佔額度。",
+      "descriptionOverride": "營運確定這筆不退，不佔額度。"
     },
     "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
       "message": "待人工處理",

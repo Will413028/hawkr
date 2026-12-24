@@ -227,8 +227,6 @@ CREATE TABLE payment.refunds (
     settlement_overdue_at    TIMESTAMPTZ,
     auto                     BOOLEAN     NOT NULL DEFAULT false,
     status                   TEXT        NOT NULL DEFAULT 'PENDING',
-    external_refund_id       TEXT,
-    failure_reason           TEXT,
     created_at               TIMESTAMPTZ NOT NULL,
     updated_at               TIMESTAMPTZ NOT NULL,
     CONSTRAINT refunds_request_key_check CHECK (char_length(request_key) BETWEEN 1 AND 128),
@@ -237,15 +235,9 @@ CREATE TABLE payment.refunds (
     CONSTRAINT refunds_order_settlement_fk FOREIGN KEY (payment_order_id, settlement_currency) REFERENCES payment.payment_orders (id, settlement_currency),
     CONSTRAINT refunds_settlement_check CHECK ((settlement_currency IS NULL) = (settlement_amount IS NULL) AND (settlement_currency IS NULL) = (exchange_rate IS NULL)),
     CONSTRAINT refunds_settlement_values_check CHECK (settlement_currency IS NULL OR (settlement_amount >= 0 AND exchange_rate > 0)),
-    CONSTRAINT refunds_status_check CHECK (status IN ('PENDING', 'REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
-    CONSTRAINT refunds_succeeded_check CHECK (status <> 'SUCCEEDED' OR external_refund_id IS NOT NULL),
-    CONSTRAINT refunds_external_state_check CHECK (external_refund_id IS NULL OR status IN ('REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
-    CONSTRAINT refunds_external_id_check CHECK (external_refund_id IS NULL OR char_length(external_refund_id) BETWEEN 1 AND 255),
-    CONSTRAINT refunds_failure_check CHECK ((status IN ('FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
-    CONSTRAINT refunds_failure_reason_check CHECK (failure_reason IS NULL OR char_length(failure_reason) BETWEEN 1 AND 200)
+    CONSTRAINT refunds_status_check CHECK (status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED'))
 );
 CREATE UNIQUE INDEX refunds_request ON payment.refunds (payment_order_id, request_key);
-CREATE UNIQUE INDEX refunds_external ON payment.refunds (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE INDEX refunds_order ON payment.refunds (payment_order_id);
 CREATE INDEX refunds_request_key ON payment.refunds (request_key);
 CREATE INDEX refunds_open ON payment.refunds (updated_at, id) WHERE status IN ('PENDING', 'REFUNDING');
@@ -257,17 +249,57 @@ CREATE TABLE payment.refund_attempts (
     called_at       TIMESTAMPTZ,
     lookup_failures INTEGER     NOT NULL DEFAULT 0,
     state           TEXT,
+    failure_reason  TEXT,
     closed_at       TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT refund_attempts_lookup_failures_check CHECK (lookup_failures >= 0),
     CONSTRAINT refund_attempts_external_id_check CHECK (external_refund_id IS NULL OR char_length(external_refund_id) BETWEEN 1 AND 255),
-    CONSTRAINT refund_attempts_state_check CHECK (state IS NULL OR state IN ('REFUNDING', 'SUCCEEDED', 'FAILED')),
+    CONSTRAINT refund_attempts_state_check CHECK (state IS NULL OR state IN ('REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY')),
     CONSTRAINT refund_attempts_called_check CHECK (external_refund_id IS NULL OR called_at IS NOT NULL),
-    CONSTRAINT refund_attempts_state_external_check CHECK (state IS NULL OR external_refund_id IS NOT NULL)
+    CONSTRAINT refund_attempts_state_external_check CHECK (COALESCE(state, '') NOT IN ('REFUNDING', 'SUCCEEDED') OR external_refund_id IS NOT NULL),
+    CONSTRAINT refund_attempts_failure_check CHECK ((COALESCE(state, '') IN ('FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
+    CONSTRAINT refund_attempts_failure_reason_check CHECK (failure_reason IS NULL OR char_length(failure_reason) BETWEEN 1 AND 200),
+    CONSTRAINT refund_attempts_terminal_closed_check CHECK (COALESCE(state, '') NOT IN ('FAILED', 'SUCCEEDED') OR closed_at IS NOT NULL)
 );
 CREATE UNIQUE INDEX refund_attempts_external ON payment.refund_attempts (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE UNIQUE INDEX refund_attempts_open ON payment.refund_attempts (refund_id) WHERE closed_at IS NULL;
 CREATE INDEX refund_attempts_refund ON payment.refund_attempts (refund_id);
+CREATE INDEX refund_attempts_refunding ON payment.refund_attempts (refund_id) WHERE state = 'REFUNDING';
+
+CREATE TABLE payment.refund_closures (
+    id             UUID        PRIMARY KEY,
+    refund_id      UUID        NOT NULL REFERENCES payment.refunds (id),
+    kind           TEXT        NOT NULL,
+    admin_id       BIGINT      NOT NULL,
+    reason         TEXT,
+    reference      TEXT,
+    transferred_on DATE,
+    created_at     TIMESTAMPTZ NOT NULL,
+    voided_at      TIMESTAMPTZ,
+    CONSTRAINT refund_closures_kind_check CHECK (kind IN ('REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED')),
+    CONSTRAINT refund_closures_reason_check CHECK (reason IS NULL OR char_length(reason) BETWEEN 1 AND 255),
+    CONSTRAINT refund_closures_reference_check CHECK (reference IS NULL OR char_length(reference) BETWEEN 1 AND 255),
+    CONSTRAINT refund_closures_external_check CHECK ((kind = 'REFUNDED_EXTERNALLY') = (transferred_on IS NOT NULL)),
+    CONSTRAINT refund_closures_reference_kind_check CHECK ((kind = 'WAIVED') = (reference IS NULL)),
+    CONSTRAINT refund_closures_reason_kind_check CHECK (kind <> 'WAIVED' OR reason IS NOT NULL)
+);
+CREATE UNIQUE INDEX refund_closures_active ON payment.refund_closures (refund_id) WHERE voided_at IS NULL;
+CREATE INDEX refund_closures_refund ON payment.refund_closures (refund_id);
+CREATE INDEX refund_closures_dispute ON payment.refund_closures (reference) WHERE kind = 'RECOVERED_BY_DISPUTE' AND voided_at IS NULL;
+
+CREATE TABLE payment.refund_duplicates (
+    id          UUID        PRIMARY KEY,
+    refund_id   UUID        NOT NULL REFERENCES payment.refunds (id),
+    attempt_id  UUID        NOT NULL REFERENCES payment.refund_attempts (id),
+    found_at    TIMESTAMPTZ NOT NULL,
+    resolution  TEXT,
+    resolved_at TIMESTAMPTZ,
+    CONSTRAINT refund_duplicates_resolution_check CHECK (resolution IS NULL OR resolution IN ('RECOVERED', 'ABSORBED')),
+    CONSTRAINT refund_duplicates_resolved_check CHECK ((resolution IS NULL) = (resolved_at IS NULL))
+);
+CREATE UNIQUE INDEX refund_duplicates_attempt ON payment.refund_duplicates (attempt_id);
+CREATE INDEX refund_duplicates_refund ON payment.refund_duplicates (refund_id);
+CREATE INDEX refund_duplicates_open ON payment.refund_duplicates (found_at, id) WHERE resolution IS NULL;
 
 CREATE TABLE payment.disputes (
     id                  UUID        PRIMARY KEY,

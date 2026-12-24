@@ -13,7 +13,7 @@
    "id": "pending-refund-not-deducted-from-the-transfer",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "conservative: max(net-refunds.SettleNonFailed, 0),",
+   "old": "conservative: max(net-refunds.SettleWithheld, 0),",
    "new": "conservative: max(net-refunds.SettleAccepted, 0),",
    "test": "internal/modules/payment ^TestAPendingRefundIsDeductedFromTheTransferAndNeedsNoReversalOnceAccepted$",
    "why": "還沒被接受的退款沒有從轉帳扣掉。"
@@ -23,7 +23,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
    "old": "confirmed:    max(net-refunds.SettleAccepted, 0),",
-   "new": "confirmed:    max(net-refunds.SettleNonFailed, 0),",
+   "new": "confirmed:    max(net-refunds.SettleWithheld, 0),",
    "test": "internal/modules/payment ^TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt$",
    "why": "還沒被接受的退款就觸發了收回。"
   },
@@ -166,9 +166,9 @@
    "id": "refund-failure-does-not-queue-the-settlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif target == model.RefundFailed {\n\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)\n\t\t} else {\n\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := recordSettlement(written); err != nil {",
-   "new": "\t\tif err := recordSettlement(written); err != nil {",
-   "test": "internal/modules/payment ^TestARefundAcceptedAndThenFailedWhileRefundingIsToppedUpAutomatically$",
+   "old": "\t\tif target == stateFailed || voided || duplicated {\n\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)\n\t\t} else {\n\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := recordSettlement(updated); err != nil {",
+   "new": "\t\tif err := recordSettlement(updated); err != nil {",
+   "test": "internal/modules/payment ^TestARefundTheProviderFailsOnCreationIsReversedFromWhatWasAlreadyTransferred$",
    "why": "退款失敗（與被接受）沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
   },
   {
@@ -229,8 +229,8 @@
    "id": "reactivation-counts-failed-refunds",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
-   "old": "WHERE r.payment_order_id = o.id AND r.status <> 'FAILED'), 0)\n          > COALESCE",
-   "new": "WHERE r.payment_order_id = o.id), 0)\n          > COALESCE",
+   "old": "WHERE r.payment_order_id = o.id AND r.status <> 'WAIVED'), 0)",
+   "new": "WHERE r.payment_order_id = o.id), 0)",
    "test": "internal/modules/payment ^TestAnAccountReactivatedPicksAnOrderThatAlreadyHadATransferAndOwesAnotherAfterAFailedRefund$",
    "why": "帳戶開通後挑訂單時把失敗的退款也算進保守應得：退款失敗後欠的轉帳沒有被叫醒。"
   },
@@ -377,15 +377,6 @@
    "new": "retryDelay(1)",
    "test": "internal/modules/payment ^TestAResendSentByARetryThatIsRefusedAgainWaitsOutTheNextBackoffAsUsual$",
    "why": "重新嘗試送出的重送再被拒時退避從頭算，而不是接著往下。"
-  },
-  {
-   "id": "failed-snapshot-revives-an-already-failed-refund",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\t\tif target == model.RefundFailed {\n\t\t\t\twritten, err = q.FailSucceededRefund",
-   "new": "\t\t\tif false && target == model.RefundFailed {\n\t\t\t\twritten, err = q.FailSucceededRefund",
-   "test": "internal/modules/payment ^TestAFailedSnapshotForARefundAlreadyFailedLocallyOnlyRecordsTheExternalID$",
-   "why": "provider 回 failed 的快照把本地已失敗的退款再寫一次失敗並發第二個 RefundChanged。"
   },
   {
    "id": "wake-up-pulls-the-backoff-forward",

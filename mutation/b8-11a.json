@@ -301,7 +301,7 @@
    "id": "closure-only-pending-open",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "bool_or(r.status <> 'SUCCEEDED')",
+   "old": "bool_or(r.status NOT IN ('SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED'))",
    "new": "bool_or(r.status = 'PENDING')",
    "test": "internal/modules/payment ^TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded$",
    "why": "只有 PENDING 算未結束"
@@ -310,8 +310,8 @@
    "id": "closure-time-from-unfinished",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "AND s.status = 'SUCCEEDED'",
-   "new": "AND s.status <> 'SUCCEEDED'",
+   "old": "AND d.status = 'SUCCEEDED'",
+   "new": "AND d.status <> 'SUCCEEDED'",
    "test": "internal/modules/payment ^TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded$",
    "why": "結束時間取自未成功的列"
   },

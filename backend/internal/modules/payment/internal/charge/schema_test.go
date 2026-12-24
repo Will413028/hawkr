@@ -99,8 +99,8 @@ func TestAMovementHasAnExternalIDExactlyWhenItSucceeded(t *testing.T) {
 	if body := constraintBody(t, "movements_external_check"); !regexp.MustCompile(`\(status = 'SUCCEEDED'\) = \(external_id IS NOT NULL\)`).MatchString(body) {
 		t.Errorf("movements_external_check：%s", body)
 	}
-	if body := constraintBody(t, "refunds_external_state_check"); !regexp.MustCompile(`'REFUNDING', 'SUCCEEDED', 'FAILED', 'ANOMALY'`).MatchString(body) {
-		t.Errorf("refunds_external_state_check：%s", body)
+	if body := constraintBody(t, "refund_attempts_state_external_check"); !regexp.MustCompile(`'REFUNDING', 'SUCCEEDED'`).MatchString(body) {
+		t.Errorf("refund_attempts_state_external_check：%s", body)
 	}
 }
 

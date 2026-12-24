@@ -439,10 +439,13 @@ export type UiTextKey =
 	| "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_FAILED"
 	| "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_SUCCEEDED"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY"
-	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED"
 	| "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY"
 	| "payment.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT"
 	| "payment.PaymentStatus.PAYMENT_STATUS_CANCELED"
@@ -1972,8 +1975,11 @@ const PAYMENT_PAYMENT_REFUND_STATUS: Readonly<Partial<Record<number, UiTextKey>>
 	1: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING",
 	2: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING",
 	3: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED",
-	4: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED",
+	4: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION",
 	5: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY",
+	6: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY",
+	7: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE",
+	8: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED",
 };
 
 export function paymentPaymentRefundStatus(v: PaymentRefundStatus): UiMessage | undefined {

@@ -11,14 +11,13 @@ import (
 
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 )
 
 func TestRefundTargetMapsEveryKnownProviderStateAndRejectsTheRest(t *testing.T) {
 	t.Parallel()
-	for state, want := range map[RefundState]model.RefundStatus{
-		RefundPending: model.RefundRefunding, RefundSucceeded: model.RefundSucceeded, RefundFailed: model.RefundFailed,
+	for state, want := range map[RefundState]string{
+		RefundPending: stateRefunding, RefundSucceeded: stateSucceeded, RefundFailed: stateFailed,
 	} {
 		if got, ok := refundTarget(state); !ok || got != want {
 			t.Errorf("%s：%s %v，預期 %s", state, got, ok, want)
@@ -31,34 +30,42 @@ func TestRefundTargetMapsEveryKnownProviderStateAndRejectsTheRest(t *testing.T) 
 	}
 }
 
-func refundRow(status, external string) store.PaymentRefund {
-	r := store.PaymentRefund{Status: status}
-	if external != "" {
-		r.ExternalRefundID = &external
+func refundAttemptRow(state, external, reason string) store.PaymentRefundAttempt {
+	a := store.PaymentRefundAttempt{}
+	if state != "" {
+		a.State = &state
 	}
-	return r
+	if external != "" {
+		a.ExternalRefundID = &external
+	}
+	if reason != "" {
+		a.FailureReason = &reason
+	}
+	return a
 }
 
-func TestRefundSettledOnlyCoversTheSameProviderRefundInTheSameOrAnEarlierState(t *testing.T) {
+func TestAProviderSnapshotMovesAnAttemptAccordingToWhatItAlreadyKnows(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name   string
-		cur    store.PaymentRefund
-		ext    string
-		target model.RefundStatus
-		want   bool
+		cur    store.PaymentRefundAttempt
+		target string
+		want   transition
 	}{
-		{"same refund already succeeded", refundRow("SUCCEEDED", "re_1"), "re_1", model.RefundSucceeded, true},
-		{"same refund still refunding", refundRow("REFUNDING", "re_1"), "re_1", model.RefundRefunding, true},
-		{"stale pending read after success", refundRow("SUCCEEDED", "re_1"), "re_1", model.RefundRefunding, true},
-		{"stale pending read after failure", refundRow("FAILED", "re_1"), "re_1", model.RefundRefunding, true},
-		{"success against a failed row conflicts", refundRow("FAILED", "re_1"), "re_1", model.RefundSucceeded, false},
-		{"failure against a succeeded row conflicts", refundRow("SUCCEEDED", "re_1"), "re_1", model.RefundFailed, false},
-		{"anomaly row is not covered", refundRow("ANOMALY", "re_1"), "re_1", model.RefundSucceeded, false},
-		{"row without an external id is not covered", refundRow("FAILED", ""), "re_1", model.RefundSucceeded, false},
-		{"another provider refund is not covered", refundRow("SUCCEEDED", "re_2"), "re_1", model.RefundSucceeded, false},
+		{"first reply", refundAttemptRow("", "", ""), stateRefunding, transitionWrite},
+		{"accepted then succeeded", refundAttemptRow(stateRefunding, "re_1", ""), stateSucceeded, transitionWrite},
+		{"same success again", refundAttemptRow(stateSucceeded, "re_1", ""), stateSucceeded, transitionSettled},
+		{"stale pending read after success", refundAttemptRow(stateSucceeded, "re_1", ""), stateRefunding, transitionSettled},
+		{"stale pending read after provider failure", refundAttemptRow(stateFailed, "re_1", failedProvider), stateRefunding, transitionSettled},
+		{"success reversed by the bank", refundAttemptRow(stateSucceeded, "re_1", ""), stateFailed, transitionReversed},
+		{"not found then succeeded", refundAttemptRow(stateFailed, "", failedNotFound), stateSucceeded, transitionLate},
+		{"resolved as failed then accepted", refundAttemptRow(stateFailed, "", failedResolved), stateRefunding, transitionLate},
+		{"refused then succeeded", refundAttemptRow(stateFailed, "", failedRefused), stateSucceeded, transitionOrphan},
+		{"failure for a failed attempt only links the refund", refundAttemptRow(stateFailed, "", failedRefused), stateFailed, transitionAttach},
+		{"unknown outcome stays unknown on failure", refundAttemptRow(stateAnomaly, "", "lookup_failed"), stateFailed, transitionIgnore},
+		{"unknown outcome needs a person on success", refundAttemptRow(stateAnomaly, "", "lookup_failed"), stateSucceeded, transitionOrphan},
 	} {
-		if got := refundSettled(c.cur, c.ext, c.target); got != c.want {
+		if got := transitionOf(c.cur, c.target); got != c.want {
 			t.Errorf("%s：%v，預期 %v", c.name, got, c.want)
 		}
 	}

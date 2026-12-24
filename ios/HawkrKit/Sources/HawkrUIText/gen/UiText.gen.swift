@@ -1502,13 +1502,25 @@ extension Hawkr_Payment_V1alpha1_PaymentRefundStatus {
     case (.en, 3):
       return "Refunded"
     case (.zhTw, 4):
-      return "退款失敗"
+      return "退款失敗，待處理"
     case (.en, 4):
-      return "Refund failed"
+      return "Refund failed, action needed"
     case (.zhTw, 5):
       return "待人工處理"
     case (.en, 5):
       return "Needs review"
+    case (.zhTw, 6):
+      return "已用其他方式退款"
+    case (.en, 6):
+      return "Refunded outside the provider"
+    case (.zhTw, 7):
+      return "買家已由爭議取回"
+    case (.en, 7):
+      return "Recovered through dispute"
+    case (.zhTw, 8):
+      return "確定不退"
+    case (.en, 8):
+      return "Waived"
     default:
       return nil
     }

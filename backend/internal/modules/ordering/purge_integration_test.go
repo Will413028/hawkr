@@ -340,6 +340,13 @@ func TestPurgeIsBlockedByEveryUnfinishedMatter(t *testing.T) {
 			return func() { f.refundRecord(key, payment.RefundSucceeded) }
 		}
 	}
+	needsActionThen := func(closure payment.PaymentRefundStatus) blocker {
+		return func(t *testing.T, o fulfillmentOrder) func() {
+			key := f.sellerRefund(t, o.ID, f.now)
+			f.refundRecord(key, payment.RefundNeedsAction)
+			return func() { f.refundRecord(key, closure) }
+		}
+	}
 	cancel := func(t *testing.T, o fulfillmentOrder, paid bool) uuid.UUID {
 		id := uuid.NewV7()
 		f.exec(t, `UPDATE ordering.orders SET status = 'CANCELLED', completed_at = NULL, cancelled_at = $2, paid_at = CASE WHEN $3::boolean THEN paid_at END WHERE id = $1`, o.ID, f.now, paid)
@@ -374,10 +381,13 @@ func TestPurgeIsBlockedByEveryUnfinishedMatter(t *testing.T) {
 				f.exec(t, `UPDATE ordering.not_received_reports SET status = 'WITHDRAWN', closed_at = reported_at WHERE order_id = $1`, o.ID)
 			}
 		},
-		"refund pending":   refundInStatus(payment.RefundPending),
-		"refund refunding": refundInStatus(payment.RefundRefunding),
-		"refund failed":    refundInStatus(payment.RefundFailed),
-		"refund anomaly":   refundInStatus(payment.RefundAnomaly),
+		"refund pending":       refundInStatus(payment.RefundPending),
+		"refund refunding":     refundInStatus(payment.RefundRefunding),
+		"refund needs action":  refundInStatus(payment.RefundNeedsAction),
+		"refund anomaly":       refundInStatus(payment.RefundAnomaly),
+		"refunded externally":  needsActionThen(payment.RefundRefundedExternally),
+		"recovered by dispute": needsActionThen(payment.RefundRecoveredByDispute),
+		"waived":               needsActionThen(payment.RefundWaived),
 		"refund not sent": func(t *testing.T, o fulfillmentOrder) func() {
 			key := f.sellerRefund(t, o.ID, f.now)
 			return func() { f.refundRecord(key, payment.RefundSucceeded) }

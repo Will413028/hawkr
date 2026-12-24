@@ -1,4 +1,4 @@
-h1:asnvBjm4004NeECPKG89frLQgA6tWfTM+YXPiJF7CW4=
+h1:L3a1XxaniAd+SRGtTXIhJyPOID+CtBq5IKk4nVgArmA=
 20261114055141_payment_schema.sql h1:yGyGRmk5sIIFUPaY3IeDeWWIOc33itg6pjG9m2xavkk=
 20261114055304_payment_objects.sql h1:lEvxsNGv3I0xYuWm4unoVKyZaM1vwuaZqrrsE5+oOnw=
 20261123130033_payment_charges.sql h1:tsfsQuNF5f4zLOaAavXOQOVDmeigAPOXvOFinVP+2ho=
@@ -12,3 +12,4 @@ h1:asnvBjm4004NeECPKG89frLQgA6tWfTM+YXPiJF7CW4=
 20261219182632_currency_tables_only.sql h1:lz+dVSbWWYZQCi2LmxraEytoxAZ8WW9AsLhIeSoNFMc=
 20261223155930_refunds_request_key_index.sql h1:NRCuDISZBaoO29C7WIeWyS6pS1uW+mi/ZiQyr9a3OQI=
 20261224015810_payment_disputes.sql h1:xVA5G0xjMBkGhCDlWjliPghELLNX2eSgYtFg9AvF4e0=
+20261224055444_refund_obligation.sql h1:hI1/gotHvuvLVmmKChNZ2vXCfkha81WSrAFXfqXSImA=

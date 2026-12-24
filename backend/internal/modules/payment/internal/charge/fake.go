@@ -804,7 +804,7 @@ func (f *Fake) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot
 	if f.refundCurrency != "" {
 		settlement.Currency = f.refundCurrency
 	}
-	snap := RefundSnapshot{ExternalID: id, State: f.refundNext, Amount: in.Amount, Currency: in.Currency}
+	snap := RefundSnapshot{ExternalID: id, AttemptID: in.IdempotencyKey, State: f.refundNext, Amount: in.Amount, Currency: in.Currency}
 	if !f.holdRefund {
 		snap.Settlement = settlement
 	}

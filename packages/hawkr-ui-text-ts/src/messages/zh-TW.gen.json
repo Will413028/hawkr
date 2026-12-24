@@ -629,10 +629,13 @@
     },
     "PaymentRefundStatus": {
       "PAYMENT_REFUND_STATUS_ANOMALY": "待人工處理",
-      "PAYMENT_REFUND_STATUS_FAILED": "退款失敗",
+      "PAYMENT_REFUND_STATUS_NEEDS_ACTION": "退款失敗，待處理",
       "PAYMENT_REFUND_STATUS_PENDING": "待送出",
+      "PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": "買家已由爭議取回",
+      "PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": "已用其他方式退款",
       "PAYMENT_REFUND_STATUS_REFUNDING": "退款中",
-      "PAYMENT_REFUND_STATUS_SUCCEEDED": "已退款"
+      "PAYMENT_REFUND_STATUS_SUCCEEDED": "已退款",
+      "PAYMENT_REFUND_STATUS_WAIVED": "確定不退"
     },
     "PaymentStatus": {
       "PAYMENT_STATUS_ANOMALY": "待人工處理",

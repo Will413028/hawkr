@@ -2317,10 +2317,16 @@ func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
 			return "Refunding", true
 		case "SUCCEEDED":
 			return "Refunded", true
-		case "FAILED":
-			return "Refund failed", true
+		case "NEEDS_ACTION":
+			return "Refund failed, action needed", true
 		case "ANOMALY":
 			return "Needs review", true
+		case "REFUNDED_EXTERNALLY":
+			return "Refunded outside the provider", true
+		case "RECOVERED_BY_DISPUTE":
+			return "Recovered through dispute", true
+		case "WAIVED":
+			return "Waived", true
 		}
 	}
 	switch v {
@@ -2330,10 +2336,16 @@ func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
 		return "退款中", true
 	case "SUCCEEDED":
 		return "已退款", true
-	case "FAILED":
-		return "退款失敗", true
+	case "NEEDS_ACTION":
+		return "退款失敗，待處理", true
 	case "ANOMALY":
 		return "待人工處理", true
+	case "REFUNDED_EXTERNALLY":
+		return "已用其他方式退款", true
+	case "RECOVERED_BY_DISPUTE":
+		return "買家已由爭議取回", true
+	case "WAIVED":
+		return "確定不退", true
 	}
 	return "", false
 }

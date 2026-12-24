@@ -370,7 +370,7 @@ func TestStep10RefundStateIsReadFromPaymentInOneBatch(t *testing.T) {
 	}
 	payments.amounts[keys[1]], payments.amounts[keys[2]] = orders[1].Amount, orders[2].Amount
 	payments.statuses[keys[1]] = payment.RefundSucceeded
-	payments.statuses[keys[2]] = payment.RefundFailed
+	payments.statuses[keys[2]] = payment.RefundNeedsAction
 	var views []Order
 	for _, o := range append(orders, open) {
 		d, err := f.ordering.BuyerOrderView(ctx, o.Owner.BuyerID, o.No)

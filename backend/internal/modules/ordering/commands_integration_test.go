@@ -168,9 +168,9 @@ func TestPaymentCommandSweepRestoresALostRefundFromEverySource(t *testing.T) {
 			if err != nil || len(refunds) != 1 || refunds[0].Amount != lost[0].Amount || refunds[0].Status != payment.RefundPending {
 				t.Fatalf("refunds = %+v err=%v", refunds, err)
 			}
-			for _, status := range []payment.PaymentRefundStatus{payment.RefundPending, payment.RefundFailed} {
-				if status == payment.RefundFailed {
-					if _, err := f.d.Pool().Exec(ctx, `UPDATE payment.refunds SET status = 'FAILED', failure_reason = 'provider_refused'`); err != nil {
+			for _, status := range []payment.PaymentRefundStatus{payment.RefundPending, payment.RefundNeedsAction} {
+				if status == payment.RefundNeedsAction {
+					if _, err := f.d.Pool().Exec(ctx, `UPDATE payment.refunds SET status = 'NEEDS_ACTION'`); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -274,7 +274,7 @@ func TestARefundPaymentRefusesIsResubmittedUntilTheQuotaFrees(t *testing.T) {
 		t.Fatalf("requeued = %+v, want %+v", requeued, lost[0])
 	}
 
-	if _, err := f.d.Pool().Exec(ctx, `UPDATE payment.refunds SET status = 'FAILED', failure_reason = 'provider_refused' WHERE request_key = 'elsewhere'`); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE payment.refunds SET status = 'WAIVED' WHERE request_key = 'elsewhere'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := submit.SubmitRefund(ctx, requeued[0]); err != nil {

@@ -99,7 +99,7 @@ func (s *Service) RefundsByRequestKeys(ctx context.Context, requestKeys []string
 	out := make([]model.Refund, 0, len(rows))
 	for _, r := range rows {
 		v := toRefund(r.PaymentRefund)
-		v.OrderNo = r.OrderNo
+		v.OrderNo, v.FailureReason = r.OrderNo, derefString(r.FailureReason)
 		out = append(out, v)
 	}
 	return out, nil
@@ -116,7 +116,11 @@ func (s *Service) RefundClosureByOrderNos(ctx context.Context, orderNos []string
 	}
 	out := make([]model.OrderRefundClosure, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.OrderRefundClosure{OrderNo: r.OrderNo, HasOpen: r.HasOpen, LastClosedAt: r.LastClosedAt})
+		last := r.ClosedAt
+		if last == nil {
+			last = r.SucceededAt
+		}
+		out = append(out, model.OrderRefundClosure{OrderNo: r.OrderNo, HasOpen: r.HasOpen, LastClosedAt: last})
 	}
 	return out, nil
 }
@@ -133,7 +137,7 @@ func (s *Service) LatestRefundsByOrderNos(ctx context.Context, orderNos []string
 	out := make([]model.Refund, 0, len(rows))
 	for _, r := range rows {
 		v := toRefund(r.PaymentRefund)
-		v.OrderNo = r.OrderNo
+		v.OrderNo, v.FailureReason = r.OrderNo, derefString(r.FailureReason)
 		out = append(out, v)
 	}
 	return out, nil

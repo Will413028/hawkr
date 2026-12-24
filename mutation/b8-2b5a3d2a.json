@@ -139,8 +139,8 @@
    "id": "refund-lookup-failures-never-counted-on-the-attempt",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "SET lookup_failures = a.lookup_failures + 1\nFROM pending p",
-   "new": "SET lookup_failures = a.lookup_failures + 0\nFROM pending p",
+   "old": "SET lookup_failures = a.lookup_failures + 1\nFROM touched t",
+   "new": "SET lookup_failures = a.lookup_failures + 0\nFROM touched t",
    "test": "internal/modules/payment ^TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndStopsTheSweep$",
    "why": "查回失敗次數不累計：永遠進不了 ANOMALY。"
   },
@@ -157,8 +157,8 @@
    "id": "refund-lookup-failure-does-not-touch-updated-at",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "SET updated_at = $1\n    WHERE ref.id = $2 AND ref.status = 'PENDING'\n    RETURNING ref.id\n)\nUPDATE payment.refund_attempts a\nSET lookup_failures",
-   "new": "SET updated_at = ref.updated_at + ($1::timestamptz - $1::timestamptz)\n    WHERE ref.id = $2 AND ref.status = 'PENDING'\n    RETURNING ref.id\n)\nUPDATE payment.refund_attempts a\nSET lookup_failures",
+   "old": "SET updated_at = $2\n    WHERE ref.id = $3\n    RETURNING ref.id\n)\nUPDATE payment.refund_attempts a\nSET lookup_failures",
+   "new": "SET updated_at = ref.updated_at + ($2::timestamptz - $2::timestamptz)\n    WHERE ref.id = $3\n    RETURNING ref.id\n)\nUPDATE payment.refund_attempts a\nSET lookup_failures",
    "test": "internal/modules/payment ^TestARefundLookupFailureIsNotPickedUpAgainByTheSweepWithinTheIdleTime$",
    "why": "查回失敗不更新退款列的 updated_at：補掃每輪都挑中這筆，失敗次數很快到上限。"
   },

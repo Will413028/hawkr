@@ -26,9 +26,10 @@ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       r.external_refund_id, r.failure_reason, r.created_at
+       c.external_refund_id, c.failure_reason, r.created_at
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
   AND (NOT sqlc.arg(anomaly_only)::boolean OR r.status = 'ANOMALY')

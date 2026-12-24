@@ -78,8 +78,8 @@
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
    "old": "\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)",
    "new": "\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)",
-   "test": "internal/modules/payment ^TestACapacityShortfallIsToppedUpWhenAnotherOrdersRefundFails$",
-   "why": "退款被金流商回報失敗時不叫醒同一筆付款的其他訂單，額度回來也不補轉。"
+   "test": "internal/modules/payment ^TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount$",
+   "why": "嘗試失敗讓估計值可用時沒有叫醒同一筆付款的其他訂單：它們停在等事實。"
   },
   {
    "id": "refund-call-failure-does-not-wake-the-other-orders",
@@ -112,8 +112,8 @@
    "id": "refund-without-settlement-amount-counts-as-zero",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "AND r.status <> 'FAILED' AND r.settlement_amount IS NULL",
-   "new": "AND r.status <> 'FAILED' AND FALSE AND r.settlement_amount IS NULL",
+   "old": "AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL",
+   "new": "AND r.status <> 'WAIVED' AND FALSE AND r.settlement_amount IS NULL",
    "test": "internal/modules/payment ^TestARefundWithoutASettlementAmountMakesTheWholeOrderWaitUntilItArrives$",
    "why": "沒有入帳金額的退款被當成 0 扣，訂單不等就照滿額轉出。"
   },

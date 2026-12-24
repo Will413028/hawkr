@@ -58,8 +58,8 @@
       "id": "refund-accept-keeps-reversed",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/charge/refund.go",
-      "old": "\t\treversed, orphan, late = false, false, false\n",
-      "new": "\t\torphan, late = false, false\n",
+      "old": "\t\tmismatch, orphan, late, reversed, duplicated = false, false, false, false, false\n",
+      "new": "\t\tmismatch, orphan, late, duplicated = false, false, false, false\n",
       "test": "internal/modules/payment ^TestARefundFoundAlreadyFailedOnRerunIsNotReportedAsReversedByThisRead$",
       "why": "沿用 reversed；紅在 retry_integration_test.go:127 的 t.Fatalf(\"回滾。"
     },

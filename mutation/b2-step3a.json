@@ -147,9 +147,9 @@
   {
    "id": "refund-external-id-only-when-succeeded",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261124035328_payment_refunds.sql",
-   "old": "ADD CONSTRAINT \"refunds_external_state_check\" CHECK ((external_refund_id IS NULL) OR (status = ANY (ARRAY['REFUNDING'::text, 'SUCCEEDED'::text, 'FAILED'::text, 'ANOMALY'::text])))",
-   "new": "ADD CONSTRAINT \"refunds_external_state_check\" CHECK ((external_refund_id IS NULL) OR (status = 'SUCCEEDED'::text))",
+   "file": "backend/internal/modules/payment/db/migrations/20261224055444_refund_obligation.sql",
+   "old": "ADD CONSTRAINT \"refund_attempts_state_external_check\" CHECK ((COALESCE(state, ''::text) <> ALL (ARRAY['REFUNDING'::text, 'SUCCEEDED'::text])) OR (external_refund_id IS NOT NULL))",
+   "new": "ADD CONSTRAINT \"refund_attempts_state_external_check\" CHECK ((external_refund_id IS NULL) OR (COALESCE(state, ''::text) = 'SUCCEEDED'::text))",
    "test": "internal/modules/payment ^TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne$",
    "why": "外部 ID 只允許在 SUCCEEDED：provider 已回 ID 但還在處理的 REFUNDING、建立後才失敗的 FAILED 與 ANOMALY 存不了 ID。"
   },
@@ -238,8 +238,8 @@
    "id": "sweep-ignores-superseded-event-routes",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
-   "old": "FROM payment.payment_attempts a\nWHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])\n",
-   "new": "FROM payment.payment_attempts a\nWHERE a.provider = $1 AND a.superseded_at IS NULL AND a.external_payment_id = ANY($2::text[])\n",
+   "old": "FROM payment.payment_attempts a\nWHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])\nORDER BY a.payment_id",
+   "new": "FROM payment.payment_attempts a\nWHERE a.provider = $1 AND a.superseded_at IS NULL AND a.external_payment_id = ANY($2::text[])\nORDER BY a.payment_id",
    "test": "internal/modules/payment ^TestAnEventOfASupersededIntentIsSweptAndFullyProcessed$",
    "why": "R2-2：掃描為舊 PaymentIntent 的未處理事件排不出同步，事件永遠留在 inbox。"
   },

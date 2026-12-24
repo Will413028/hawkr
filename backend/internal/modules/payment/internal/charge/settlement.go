@@ -194,7 +194,7 @@ func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) 
 	if err != nil {
 		return 0, err
 	}
-	if row.ExternalRefundID == nil || row.SettlementAmount != nil || (row.Status != string(model.RefundRefunding) && row.Status != string(model.RefundSucceeded)) {
+	if row.SettlementAmount != nil || (row.Status != string(model.RefundRefunding) && row.Status != string(model.RefundSucceeded)) {
 		return 0, nil
 	}
 	now := s.d.Now().UTC()

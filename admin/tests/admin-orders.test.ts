@@ -422,7 +422,7 @@ test("詳情：出貨、取消、退款、轉帳與售後逐一顯示", async ()
 					{
 						id: "r-1",
 						amount: money(70),
-						status: PaymentRefundStatus.FAILED,
+						status: PaymentRefundStatus.NEEDS_ACTION,
 						failureReason: "bank_rejected",
 					},
 				],

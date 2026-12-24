@@ -97,7 +97,7 @@ func TestARefundClaimedByTheFailedAttemptOnlyIsNotSentToTheProvider(t *testing.T
 	r := f.createRefund(t, "RR-3", "k", 100, false)
 	calls := f.fake.RefundCalls()
 	testdb.BetweenAttempts(t, f.db, "payment.refund_attempts", "40001", func() {
-		f.exec(t, "UPDATE payment.refunds SET status = 'ANOMALY', failure_reason = 'x' WHERE id = $1", r.ID)
+		f.exec(t, "UPDATE payment.refunds SET status = 'ANOMALY' WHERE id = $1", r.ID)
 	})
 
 	must(t, f.runRefund(r.ID, false))
@@ -118,7 +118,8 @@ func TestARefundFoundAlreadyFailedOnRerunIsNotReportedAsReversedByThisRead(t *te
 	}
 	must(t, f.fake.SetRefundState(f.refundText(t, "external_refund_id", r.ID), ChargeRefundFailed, "declined"))
 	testdb.BetweenAttempts(t, f.db, "payment.refunds", "40001", func() {
-		f.exec(t, "UPDATE payment.refunds SET status = 'FAILED', failure_reason = 'x' WHERE id = $1", r.ID)
+		f.exec(t, "UPDATE payment.refund_attempts SET state = 'FAILED', failure_reason = 'x' WHERE refund_id = $1", r.ID)
+		f.exec(t, "UPDATE payment.refunds SET status = 'NEEDS_ACTION' WHERE id = $1", r.ID)
 	})
 
 	f.syncRefund(t, context.Background(), r.ID)

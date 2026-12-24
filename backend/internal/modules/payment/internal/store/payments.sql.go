@@ -523,6 +523,37 @@ func (q *Queries) InsertPaymentOrder(ctx context.Context, arg InsertPaymentOrder
 	return result.RowsAffected(), nil
 }
 
+const knownPaymentExternalIDs = `-- name: KnownPaymentExternalIDs :many
+SELECT a.external_payment_id
+FROM payment.payment_attempts a
+WHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])
+`
+
+type KnownPaymentExternalIDsParams struct {
+	Provider           string
+	ExternalPaymentIds []string
+}
+
+func (q *Queries) KnownPaymentExternalIDs(ctx context.Context, arg KnownPaymentExternalIDsParams) ([]*string, error) {
+	rows, err := q.db.Query(ctx, knownPaymentExternalIDs, arg.Provider, arg.ExternalPaymentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*string{}
+	for rows.Next() {
+		var external_payment_id *string
+		if err := rows.Scan(&external_payment_id); err != nil {
+			return nil, err
+		}
+		items = append(items, external_payment_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const linkEffectiveAttempt = `-- name: LinkEffectiveAttempt :one
 UPDATE payment.payment_attempts
 SET external_payment_id = $1,
@@ -1278,7 +1309,7 @@ func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg Settlemen
 const sourceCapacity = `-- name: SourceCapacity :one
 SELECT (
     p.settlement_amount
-    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.payment_id = p.id AND r.status <> 'FAILED'), 0)
+    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_id = p.id AND r.status <> 'WAIVED'), 0)
     - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
     + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
 )::bigint AS capacity

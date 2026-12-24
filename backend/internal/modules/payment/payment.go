@@ -501,8 +501,12 @@ const (
 	RefundPending   = model.RefundPending
 	RefundRefunding = model.RefundRefunding
 	RefundSucceeded = model.RefundSucceeded
-	RefundFailed    = model.RefundFailed
 	RefundAnomaly   = model.RefundAnomaly
+
+	RefundNeedsAction        = model.RefundNeedsAction
+	RefundRefundedExternally = model.RefundRefundedExternally
+	RefundRecoveredByDispute = model.RefundRecoveredByDispute
+	RefundWaived             = model.RefundWaived
 )
 
 type (
@@ -546,8 +550,43 @@ func (m *Module) RefundPayment(ctx context.Context, refundID uuid.UUID, finalAtt
 	return m.charges.Refund(ctx, refundID, finalAttempt)
 }
 
+type DuplicateResolution = model.DuplicateResolution
+
+const (
+	DuplicateRecovered = model.DuplicateRecovered
+	DuplicateAbsorbed  = model.DuplicateAbsorbed
+)
+
+func (m *Module) RetryRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, confirmedAtProvider bool, note string) error {
+	return m.charges.RetryRefund(ctx, actor, refundID, confirmedAtProvider, note)
+}
+
+func (m *Module) RecordExternalRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, transferredOn time.Time, reference string) error {
+	return m.charges.RecordExternalRefund(ctx, actor, refundID, transferredOn, reference)
+}
+
+func (m *Module) RecordDisputeRecovery(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, externalDisputeID string) error {
+	return m.charges.RecordDisputeRecovery(ctx, actor, refundID, externalDisputeID)
+}
+
+func (m *Module) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error {
+	return m.charges.WaiveRefund(ctx, actor, refundID, reason)
+}
+
+func (m *Module) ResolveDuplicateRefund(ctx context.Context, actor adminaudit.Actor, duplicateID uuid.UUID, resolution DuplicateResolution, note string) error {
+	return m.charges.ResolveDuplicateRefund(ctx, actor, duplicateID, resolution, note)
+}
+
+func (m *Module) ResolveRefundAttemptAnomaly(ctx context.Context, actor adminaudit.Actor, refundID, attemptID uuid.UUID, outcome AnomalyOutcome, reason AnomalyResolutionReason, note, evidence string) error {
+	return m.charges.ResolveRefundAttemptAnomaly(ctx, actor, refundID, attemptID, outcome, reason, note, evidence)
+}
+
 func (m *Module) SyncPaymentRefund(ctx context.Context, refundID uuid.UUID) (again bool, err error) {
 	return m.charges.SyncRefund(ctx, refundID)
+}
+
+func (m *Module) AdoptPaymentRefund(ctx context.Context, externalID string) error {
+	return m.charges.AdoptRefund(ctx, externalID)
 }
 
 func (m *Module) PaymentByOrderNo(ctx context.Context, orderNo string) (OrderPayment, error) {

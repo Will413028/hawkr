@@ -151,7 +151,7 @@ type entitlement struct {
 
 func entitlementOf(net int64, refunds store.RefundTotalsRow, moved store.MovedTotalsRow) entitlement {
 	return entitlement{
-		conservative: max(net-refunds.SettleNonFailed, 0),
+		conservative: max(net-refunds.SettleWithheld, 0),
 		confirmed:    max(net-refunds.SettleAccepted, 0),
 		moved:        moved.Transferred - moved.Reversed,
 	}
@@ -439,7 +439,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 		if err != nil {
 			return err
 		}
-		out = model.SettlementRelease{Amount: max(order.Amount-refunds.NonFailed, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
+		out = model.SettlementRelease{Amount: max(order.Amount-refunds.Withheld, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
 		if fresh {
 			return s.requestSettle(ctx, q, order.ID)
 		}
