@@ -39,6 +39,7 @@ type Checker struct {
 	violations []Violation
 	seen       map[string]bool
 	errs       []error
+	summary    *summaryWriter
 }
 
 type txState struct {
@@ -47,10 +48,13 @@ type txState struct {
 	held    bool
 	locked  map[int]bool
 	byTest  bool
+	begin   string
+	locks   []TxTouch
+	inserts []TxTouch
 }
 
 func NewChecker() *Checker {
-	return &Checker{txs: map[any]*txState{}, seen: map[string]bool{}}
+	return &Checker{txs: map[any]*txState{}, seen: map[string]bool{}, summary: processSummary()}
 }
 
 func (c *Checker) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
@@ -103,15 +107,14 @@ func (c *Checker) Errors() []error {
 func (c *Checker) observe(key any, sql string) {
 	switch txBoundary(sql) {
 	case "begin":
-		byTest := strings.Contains(callSite(), "_test.go:")
+		begin := callSite()
+		byTest := strings.Contains(begin, "_test.go:")
 		c.mu.Lock()
-		c.txs[key] = &txState{locked: map[int]bool{}, byTest: byTest}
+		c.txs[key] = &txState{locked: map[int]bool{}, byTest: byTest, begin: begin}
 		c.mu.Unlock()
 		return
 	case "end":
-		c.mu.Lock()
-		delete(c.txs, key)
-		c.mu.Unlock()
+		c.finish(key, strings.ToLower(strings.TrimSpace(sql)))
 		return
 	}
 	c.mu.Lock()
@@ -127,6 +130,7 @@ func (c *Checker) observe(key any, sql string) {
 		c.mu.Unlock()
 		return
 	}
+	c.collect(st, sql, locks)
 	var site string
 	for _, l := range locks {
 		rank, ok := Rank(l.Schema)
@@ -148,6 +152,38 @@ func (c *Checker) observe(key any, sql string) {
 			st.top, st.topRank, st.held = acq, rank, true
 		}
 		c.mu.Unlock()
+	}
+}
+
+func (c *Checker) collect(st *txState, sql string, locks []Lock) {
+	if c.summary == nil {
+		return
+	}
+	inserts, err := plainInserts(sql)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err != nil {
+		c.errs = append(c.errs, err)
+		return
+	}
+	for _, l := range locks {
+		st.locks = addTouch(st.locks, l, sql)
+	}
+	for _, l := range inserts {
+		st.inserts = addTouch(st.inserts, l, sql)
+	}
+}
+
+func (c *Checker) finish(key any, outcome string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	st := c.txs[key]
+	delete(c.txs, key)
+	if c.summary == nil || st == nil || st.byTest || len(st.locks)+len(st.inserts) == 0 {
+		return
+	}
+	if err := c.summary.write(txSummary{Begin: st.begin, Outcome: outcome, Locks: st.locks, Inserts: st.inserts}); err != nil {
+		c.errs = append(c.errs, err)
 	}
 }
 
