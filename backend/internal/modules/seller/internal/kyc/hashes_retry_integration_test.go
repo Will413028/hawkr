@@ -47,8 +47,8 @@ func TestRehashCursorComesFromTheAttemptThatCommitted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, seller_type, tax_id, created_at, updated_at)
-			VALUES ($1, $2, 'COMPANY', '12345675', $3, $3)`, uuid.NewV7(), storeID, now); err != nil {
+		if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, status, seller_type, tax_id, created_at, updated_at)
+			VALUES ($1, $2, 'CANCELLED', 'COMPANY', '12345675', $3, $3)`, uuid.NewV7(), storeID, now); err != nil {
 			t.Fatal(err)
 		}
 		storeIDs = append(storeIDs, storeID)

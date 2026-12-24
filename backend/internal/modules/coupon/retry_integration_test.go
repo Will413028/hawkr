@@ -58,14 +58,14 @@ func TestClaimGivesTheSameResultWhenTheTransactionIsRerun(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	c := f.campaign()
-	testdb.FailFirstCommit(t, f.db, "coupon.vouchers", "40001")
+	testdb.FailFirstCommit(t, f.db, "coupon.coupon_vouchers", "40001")
 
 	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
 
 	if err != nil || !r.Created || r.Voucher.BuyerID != buyer1 {
 		t.Fatalf("Claim = %+v, %v", r, err)
 	}
-	if n := f.scalar("SELECT issued_count FROM coupon.campaigns WHERE id = $1", c.ID); n != 1 {
+	if n := f.scalar("SELECT issued_count FROM coupon.coupon_campaigns WHERE id = $1", c.ID); n != 1 {
 		t.Fatalf("issued_count = %d, want 1", n)
 	}
 }
@@ -80,7 +80,7 @@ func TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun(t *testing.T) 
 	t.Parallel()
 	f := setup(t)
 	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
-	failed := testdb.FailFirstCommit(t, f.db, "coupon.vouchers", "40001")
+	failed := testdb.FailFirstCommit(t, f.db, "coupon.coupon_vouchers", "40001")
 	m := coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: spendingUntil{gone: failed}, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
 
 	_, err := m.Claim(context.Background(), member.ID, buyer1)
@@ -93,7 +93,7 @@ func TestClaimIsNotReportedAsCreatedWhenTheRerunFindsTheVoucherAlreadyClaimed(t 
 	f := setup(t)
 	c := f.campaign()
 	var first coupon.ClaimResult
-	testdb.BetweenAttempts(t, f.db, "coupon.vouchers", "40001", func() {
+	testdb.BetweenAttempts(t, f.db, "coupon.coupon_vouchers", "40001", func() {
 		r, err := f.m.Claim(context.Background(), c.ID, buyer1)
 		if err != nil || !r.Created {
 			t.Errorf("concurrent claim = %+v, %v", r, err)
@@ -114,7 +114,7 @@ func TestEndCampaignReportsNoVoidedVouchersWhenTheRerunFindsItAlreadyEnded(t *te
 	c := f.campaign()
 	f.claim(c, buyer1)
 	in := coupon.EndCampaignInput{CampaignID: c.ID}
-	testdb.BetweenAttempts(t, f.db, "coupon.campaigns", "40001", func() {
+	testdb.BetweenAttempts(t, f.db, "coupon.coupon_campaigns", "40001", func() {
 		r, err := f.m.EndCampaign(context.Background(), in)
 		if err != nil || r.Voided != 1 {
 			t.Errorf("concurrent end = %+v, %v", r, err)

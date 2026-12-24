@@ -89,6 +89,12 @@ func (s *Service) PerRequest() *Service {
 	return &Service{d: d}
 }
 
+func (s *Service) WithStoreFacts(stores StoreFacts) *Service {
+	d := s.d
+	d.StoreFacts = stores
+	return &Service{d: d}
+}
+
 func RequireStoreExists(ctx context.Context, stores StoreFacts, storeID int64) (StoreFact, error) {
 	fact, err := stores.StoreFacts(ctx, storeID)
 	if err != nil {

@@ -14,7 +14,7 @@ func TestGarbageCollectionDoesNotCountAnUploadAnotherRunReclaimedBeforeTheRerun(
 	f := setup(t)
 	begin(t, f, owner)
 	f.clock.Advance(media.UploadTTL + time.Minute)
-	testdb.BetweenAttempts(t, f.d, "media.uploads", "40001", func() {
+	testdb.BetweenAttempts(t, f.d, "media.staged_uploads", "40001", func() {
 		got, err := f.m.CollectGarbage(t.Context())
 		if err != nil || got.Claimed != 1 {
 			t.Errorf("concurrent CollectGarbage = %+v, %v", got, err)
