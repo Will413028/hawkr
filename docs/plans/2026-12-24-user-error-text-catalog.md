@@ -59,7 +59,7 @@
 
 ## 步驟
 
-- [ ] **1. 盤點腳本與去向**（被擋於：無）
+- [x] **1. 盤點腳本與去向**（被擋於：無）
   - 新增：`backend/internal/arch/errtext_test.go`（盤點模式與守門共用一套分析，用標準庫 `go/types` 加 `go list`，做法同 `txclosures_test.go`，不加依賴）、附件 `inventory.csv`。
   - 範圍：列出每個 `apperr`／`rpc` 錯誤呼叫（含包裝函式、變數、`Message{Text:}`、`.Text`、讀出 `Message` 再轉送），標受眾（由可達的 handler 推得，推不出的逐筆讀）與去向（使用者句／開發者訊息／刪除）；TS 端由 `website/scripts/check-hardcoded-han.ts` 加一個「錯誤句」模式列出，掃描範圍加上 `admin/src` 與 `packages/*/src`，步驟 8 的守門用同一支。
   - 驗收：可重跑；去向欄無空格；和規模表的數字逐類對帳。
@@ -97,7 +97,7 @@
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 盤點 | 程式完成待驗收 | 盤點可重跑且輸出不變；arch 測試、website CI、repo hygiene | backend monolith（CI 執行中）；「client 寫錯」類讀過最可疑的 262 句並改判 16 句，其餘未逐一對照表單，各步搬遷時再確認 | 42d1b8386 |
+| 1 盤點 | 完成 | 盤點可重跑且輸出不變；CI（`err-text-1`）backend monolith 51598667386、website CI 51598672386、repo hygiene 51598677433 | 「client 寫錯」類讀過最可疑的 262 句並改判 16 句，其餘未逐一對照表單，各步搬遷時再確認 | 42d1b8386 |
 | 2 新入口與 content | 未開始 | | | |
 | 3 已有目錄的模組 | 未開始 | | | |
 | 4 seller | 未開始 | | | |
