@@ -182,6 +182,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-24 | [iOS 的顏色跟 Web 的語意角色，由跨平台契約生成 Swift，並提供高對比版本](2026-12-24-ios-design-tokens-generated-from-web-contract.md) |  |
 | 2026-12-23 | [iOS App 第一階段的畫面對齊業界基準：放寬「不改後端」，補篩選資訊、店家頁與評價](2026-12-23-ios-phase-one-screens-against-industry-baseline.md) | accepted（Will，2026-12-23）；P1 中選項件數放在列表回應的部分由… |
 | 2026-12-23 | [iOS 圖片載入用 Nuke 並包在 RemoteImage 內；image gateway 的轉檔失敗回應只短暫快取](2026-12-23-ios-image-loading-with-nuke.md) |  |
 | 2026-12-22 | [iOS App 第一階段的基礎決定：最低版本、生成碼、識別碼、視覺方向與範圍](2026-12-22-ios-phase-one-foundations.md) |  |
