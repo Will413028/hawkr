@@ -401,7 +401,7 @@ func TestRevokingATerminationThatDidNotCloseTheStoreNeverReopensIt(t *testing.T)
 			f.now = notice.StartsAt.Add(time.Hour)
 			f.effect(t, notice)
 			closed := f.storeRow(t, s.StoreID)
-			if closed.Status != Closed || closed.Closure == nil || closed.Closure.MeasureID() == nil || *closed.Closure.MeasureID() != notice.ID {
+			if closed.Status != Closed || closed.Closure == nil || !slices.Contains(closed.Closure.TerminationMeasureIDs, notice.ID) {
 				t.Fatalf("預告終止生效後關店，關店的措施是預告：%+v", closed.Closure)
 			}
 			f.now = f.now.Add(24 * time.Hour)
@@ -437,7 +437,7 @@ func TestARevokedLaterTerminationDoesNotExtendTheRetention(t *testing.T) {
 	_, s := f.open(t)
 	closing := f.terminate(t, s.StoreID, GroundCeasedBusiness)
 	f.effect(t, closing)
-	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || *got.Closure.MeasureID() != closing.ID {
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || !slices.Contains(got.Closure.TerminationMeasureIDs, closing.ID) {
 		t.Fatalf("關店的是第一筆：%+v", got.Closure)
 	}
 	f.now = f.now.Add(10 * 24 * time.Hour)

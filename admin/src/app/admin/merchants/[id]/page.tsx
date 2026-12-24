@@ -115,7 +115,7 @@ import { PaymentAccountSection } from "./PaymentAccountCard";
 import RejectKycDialog from "./RejectKycDialog";
 import SellerAccountDeleteDialog from "./SellerAccountDeleteDialog";
 import {
-	closerLabel,
+	closingReasonsText,
 	END_SUCCESS_NEUTRAL_TEXT,
 	endSuccessText,
 	lifecycleBadge,
@@ -700,10 +700,16 @@ function MerchantDetail({ storeId }: { storeId: string }) {
 											</span>
 										</>
 									)}
-								{closed && (
+								{store.closingReasons.length > 0 && (
 									<>
 										<span className="meta-separator">·</span>
-										<span>關閉者：{closerLabel(store.closure)}</span>
+										<span>
+											原因：{closingReasonsText(store.closingReasons)}
+										</span>
+									</>
+								)}
+								{closed && (
+									<>
 										{store.closeTime && (
 											<>
 												<span className="meta-separator">·</span>

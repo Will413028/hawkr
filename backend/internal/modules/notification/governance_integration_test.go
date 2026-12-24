@@ -180,6 +180,12 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		{"停權", func() {
 			emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, PeriodID: 1, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_suspended", []string{"EMAIL", "PUSH"}},
+		{"商店關閉", func() {
+			emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+		}, "store_closed", []string{"EMAIL", "PUSH"}},
+		{"取消關閉", func() {
+			emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+		}, "store_resumed", []string{"EMAIL", "PUSH"}},
 		{"解除停權", func() {
 			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, PeriodID: 1, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
@@ -238,8 +244,23 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, PeriodID: 9, EventID: uuid.NewV7(), OccurredAt: governanceAt})
-	if got := f.inboxTypes(t, closedOwner); len(got) != 0 {
-		t.Errorf("已關閉的店不寫收件匣：%v", got)
+	if got := f.inboxTypes(t, closedOwner); !slices.Equal(got, []string{"store_closed"}) {
+		t.Errorf("已關閉的店只收關閉通知，之後的店家通知不寫收件匣：%v", got)
+	}
+}
+
+func TestAStoreClosedAfterItsAccountWasDeletedNotifiesNobody(t *testing.T) {
+	f := setupGovernance(t, nil)
+	owner, storeID := f.storeOwner(t)
+	if err := f.identity.DeleteAccount(context.Background(), owner); err != nil {
+		t.Fatal(err)
+	}
+	emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	if got := f.inboxTypes(t, owner); len(got) != 0 {
+		t.Errorf("帳號已刪除不寫收件匣：%v", got)
+	}
+	if got := f.channels(t, owner); len(got) != 0 {
+		t.Errorf("帳號已刪除不排投遞：%v", got)
 	}
 }
 

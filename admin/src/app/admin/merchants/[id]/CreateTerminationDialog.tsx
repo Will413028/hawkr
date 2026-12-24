@@ -12,6 +12,9 @@ import CitedFindingsField from "./CitedFindingsField";
 import { GovernanceNoticeBanner } from "./GovernanceNotice";
 import {
 	buildCreateTermination,
+	CANCEL_UNSHIPPED_LABEL,
+	CANCEL_UNSHIPPED_NOTE,
+	cancelUnshippedChecked,
 	citedFindingsFieldFor,
 	MEASURE_CONFLICT_TEXT,
 	NOTE_MAX_LENGTH,
@@ -33,6 +36,8 @@ interface CreateTerminationDialogProps {
 
 	sourceMeasureId?: string;
 
+	sourceCancels?: boolean;
+
 	sourceCaseId?: string;
 
 	sourceAuthorityOrder?: { id: string; documentNo: string };
@@ -49,6 +54,7 @@ export default function CreateTerminationDialog({
 	storeId,
 	accountId,
 	sourceMeasureId = "",
+	sourceCancels = false,
 	sourceCaseId,
 	sourceAuthorityOrder,
 	options = [],
@@ -65,6 +71,7 @@ export default function CreateTerminationDialog({
 	const [statement, setStatement] = useState("");
 	const [note, setNote] = useState("");
 	const [citedFindingIds, setCitedFindingIds] = useState<string[]>([]);
+	const [cancelOverride, setCancelOverride] = useState<boolean | undefined>();
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
@@ -84,6 +91,7 @@ export default function CreateTerminationDialog({
 			note,
 			sourceCaseId,
 			sourceAuthorityOrderId: sourceAuthorityOrder?.id,
+			cancelOverride,
 		};
 		const checked = validateTermination(form);
 		if (checked.error !== undefined) {
@@ -189,6 +197,31 @@ export default function CreateTerminationDialog({
 			{linked && (
 				<p className="adm-operation-field-note">來源措施：{sourceMeasureId}</p>
 			)}
+			<label
+				style={{
+					display: "flex",
+					gap: 8,
+					alignItems: "center",
+					minHeight: 44,
+				}}
+			>
+				<input
+					type="checkbox"
+					id="create-termination-cancel-unshipped"
+					checked={cancelUnshippedChecked(
+						choice,
+						cancelOverride,
+						sourceCancels,
+					)}
+					disabled={submitting}
+					onChange={(e) => {
+						setCancelOverride(e.target.checked);
+						edited();
+					}}
+				/>
+				<span>{CANCEL_UNSHIPPED_LABEL}</span>
+			</label>
+			<p className="adm-operation-field-note">{CANCEL_UNSHIPPED_NOTE}</p>
 			{!linked && citedField && (
 				<CitedFindingsField
 					account={{ status: "ready", accountId }}

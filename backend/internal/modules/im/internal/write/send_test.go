@@ -96,7 +96,7 @@ type fixture struct {
 func activeStore() seller.Store {
 	return seller.Store{
 		StoreID: storeID, AccountID: storeAcct, Status: seller.Active,
-		Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true},
+		Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}
 }
 
@@ -277,7 +277,7 @@ func TestClosedGuard(t *testing.T) {
 	status := func(s seller.Status) func(*fixture) {
 		return func(f *fixture) {
 			f.stores.store.Status = s
-			f.stores.store.Conditions = seller.Conditions{Derived: true, Active: s != seller.Closed, NotPendingDeletion: s != seller.Closing}
+			f.stores.store.Conditions = seller.Conditions{Derived: true, Active: s != seller.Closed, NotClosing: s != seller.Closing}
 		}
 	}
 	cases := []struct {

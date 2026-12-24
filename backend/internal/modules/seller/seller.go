@@ -219,7 +219,7 @@ const (
 
 	RequirementAddress = model.RequirementAddress
 
-	RequirementNotPendingDeletion = model.RequirementNotPendingDeletion
+	RequirementNotClosing = model.RequirementNotClosing
 )
 
 func Requirements() []Requirement { return model.Requirements() }
@@ -273,6 +273,10 @@ type ClosedBy = model.ClosedBy
 type Closure = model.Closure
 
 type ClosingReason = model.ClosingReason
+
+func WithdrawableByOwner(status Status, reasons []ClosingReason) bool {
+	return model.WithdrawableByOwner(status, reasons)
+}
 
 type StoreOpening = model.StoreOpening
 

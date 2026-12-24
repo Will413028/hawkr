@@ -52,13 +52,13 @@ var needs = map[Capability][]Requirement{
 	CapChatSend:        {RequirementActive},
 	CapChatRead:        {RequirementActive},
 	CapNotification:    {RequirementActive},
-	CapAccountClose:    {RequirementActive, RequirementNotPendingDeletion},
-	CapStorefrontWrite: {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapProductManage:   {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
+	CapAccountClose:    {RequirementActive, RequirementNotClosing},
+	CapStorefrontWrite: {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
+	CapProductManage:   {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
+	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
 	CapPublicListing: {
 		RequirementActive, RequirementNotSuspended, RequirementOnboardingComplete, RequirementStoreName, RequirementLogo,
-		RequirementAddress, RequirementNotPendingDeletion,
+		RequirementAddress, RequirementNotClosing,
 	},
 }
 

@@ -185,6 +185,10 @@ export async function fetchStoreOpening(): Promise<GetMyStoreOpeningResponse> {
 	return sellerAppClient().getMyStoreOpening({});
 }
 
+export async function cancelMyStoreClosing(): Promise<void> {
+	await sellerAppClient().cancelMyStoreClosing({});
+}
+
 export async function closeMyStore(): Promise<Store> {
 	const res = await sellerAppClient().closeMyStore({});
 	if (!res.store) throw new Error("CloseMyStore 的回應沒有店家");

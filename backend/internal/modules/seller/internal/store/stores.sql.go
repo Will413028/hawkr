@@ -12,7 +12,7 @@ import (
 	"uuid"
 )
 
-const addClosingReason = `-- name: AddClosingReason :exec
+const addClosingReason = `-- name: AddClosingReason :execrows
 INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at, cancel_unshipped_orders)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (store_id, kind, source_id) DO NOTHING
@@ -26,15 +26,18 @@ type AddClosingReasonParams struct {
 	CancelUnshippedOrders bool
 }
 
-func (q *Queries) AddClosingReason(ctx context.Context, arg AddClosingReasonParams) error {
-	_, err := q.db.Exec(ctx, addClosingReason,
+func (q *Queries) AddClosingReason(ctx context.Context, arg AddClosingReasonParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addClosingReason,
 		arg.StoreID,
 		arg.Kind,
 		arg.SourceID,
 		arg.Now,
 		arg.CancelUnshippedOrders,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const adminStoreStats = `-- name: AdminStoreStats :one
@@ -226,12 +229,12 @@ func (q *Queries) ClosingCancelsUnshippedOrders(ctx context.Context, storeID int
 const closingReasons = `-- name: ClosingReasons :many
 SELECT store_id, kind, source_id, created_at, measure_id, cancel_unshipped_orders
 FROM seller.store_closing_reasons
-WHERE store_id = $1
-ORDER BY kind, source_id
+WHERE store_id = ANY($1::bigint[])
+ORDER BY store_id, kind, source_id
 `
 
-func (q *Queries) ClosingReasons(ctx context.Context, storeID int64) ([]SellerStoreClosingReason, error) {
-	rows, err := q.db.Query(ctx, closingReasons, storeID)
+func (q *Queries) ClosingReasons(ctx context.Context, storeIds []int64) ([]SellerStoreClosingReason, error) {
+	rows, err := q.db.Query(ctx, closingReasons, storeIds)
 	if err != nil {
 		return nil, err
 	}

@@ -162,9 +162,9 @@ func (s *Sanctions) IDs() []uuid.UUID {
 }
 
 type Conditions struct {
-	Derived            bool
-	Active             bool
-	NotPendingDeletion bool
+	Derived    bool
+	Active     bool
+	NotClosing bool
 
 	KYCApproved     bool
 	TransfersActive bool
@@ -186,7 +186,8 @@ type Store struct {
 	LogoKey, CoverKey             *string
 	CreatedAt, UpdatedAt          time.Time
 
-	Closure *Closure
+	Closure        *Closure
+	ClosingReasons []ClosingReason
 }
 
 func (s Store) Suspended() bool { return s.Sanctions.Suspended() }

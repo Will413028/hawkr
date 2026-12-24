@@ -33,6 +33,7 @@ type PaymentReader interface {
 
 type Payments interface {
 	PaymentReader
+	HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error)
 	CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []payment.EmbeddedRuntime) (payment.OnboardingSession, error)
 	SyncAccountUnlessFresh(ctx context.Context, storeID int64) error
 

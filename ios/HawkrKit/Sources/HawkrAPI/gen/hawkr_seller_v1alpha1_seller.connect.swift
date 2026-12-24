@@ -102,10 +102,11 @@ public protocol Hawkr_Seller_V1alpha1_SellerAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `getMyDashboard`(request: Hawkr_Seller_V1alpha1_GetMyDashboardRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyDashboardResponse>
 
-    /// CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-    /// 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
     @available(iOS 13, *)
     func `closeMyStore`(request: Hawkr_Seller_V1alpha1_CloseMyStoreRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CloseMyStoreResponse>
+
+    @available(iOS 13, *)
+    func `cancelMyStoreClosing`(request: Hawkr_Seller_V1alpha1_CancelMyStoreClosingRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CancelMyStoreClosingResponse>
 
     /// SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
     /// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
@@ -325,6 +326,11 @@ public final class Hawkr_Seller_V1alpha1_SellerAppServiceClient: Hawkr_Seller_V1
     }
 
     @available(iOS 13, *)
+    public func `cancelMyStoreClosing`(request: Hawkr_Seller_V1alpha1_CancelMyStoreClosingRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CancelMyStoreClosingResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/CancelMyStoreClosing", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `saveKycdraft`(request: Hawkr_Seller_V1alpha1_SaveKYCDraftRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_SaveKYCDraftResponse> {
         return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/SaveKYCDraft", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -436,6 +442,7 @@ public final class Hawkr_Seller_V1alpha1_SellerAppServiceClient: Hawkr_Seller_V1
             public static let listMyFollowers = Connect.MethodSpec(name: "ListMyFollowers", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let getMyDashboard = Connect.MethodSpec(name: "GetMyDashboard", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let closeMyStore = Connect.MethodSpec(name: "CloseMyStore", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let cancelMyStoreClosing = Connect.MethodSpec(name: "CancelMyStoreClosing", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let saveKycdraft = Connect.MethodSpec(name: "SaveKYCDraft", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let getMyKyc = Connect.MethodSpec(name: "GetMyKYC", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let submitKyc = Connect.MethodSpec(name: "SubmitKYC", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)

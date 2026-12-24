@@ -37,13 +37,13 @@ const (
 
 	RequirementAddress Requirement = "ADDRESS"
 
-	RequirementNotPendingDeletion Requirement = "NOT_PENDING_DELETION"
+	RequirementNotClosing Requirement = "NOT_CLOSING"
 )
 
 func Requirements() []Requirement {
 	return []Requirement{
 		RequirementActive, RequirementNotSuspended, RequirementOnboardingComplete, RequirementStoreName, RequirementLogo, RequirementAddress,
-		RequirementNotPendingDeletion,
+		RequirementNotClosing,
 	}
 }
 
@@ -82,8 +82,8 @@ func met(r Requirement, s Store) bool {
 	switch r {
 	case RequirementActive:
 		return c.Active
-	case RequirementNotPendingDeletion:
-		return c.NotPendingDeletion
+	case RequirementNotClosing:
+		return c.NotClosing
 	case RequirementOnboardingComplete:
 		return c.OnboardingComplete()
 	case RequirementStoreName:

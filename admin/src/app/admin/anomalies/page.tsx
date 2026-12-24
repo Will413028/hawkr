@@ -61,6 +61,7 @@ import {
 	refundRow,
 	refundStatusText,
 } from "./payment-lists";
+import RecordExternalPayoutAction from "./RecordExternalPayoutAction";
 import ResolveAnomalyAction from "./ResolveAnomalyAction";
 import RetrySettlementAction from "./RetrySettlementAction";
 
@@ -840,6 +841,14 @@ function BlockedSettlementsTab({ orderNo }: { orderNo: string }) {
 												paymentOrderId={r.paymentOrderId}
 												orderNo={r.orderNo}
 											/>
+											{r.recordablePayout && (
+												<RecordExternalPayoutAction
+													paymentOrderId={r.paymentOrderId}
+													orderNo={r.orderNo}
+													amount={r.recordablePayout}
+													amountText={r.outstanding}
+												/>
+											)}
 										</td>
 									</tr>
 								))}

@@ -248,6 +248,7 @@ func toMeasure(row store.SellerMeasure, now time.Time) model.Measure {
 		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 		StatementToSeller:           row.StatementToSeller, StartsAt: row.StartsAt, EndsAt: row.EndsAt, DerivedFromMeasureID: row.DerivedFromMeasureID,
+		CancelUnshippedOrders: row.CancelUnshippedOrders,
 	}
 	if row.Derivation != nil {
 		derivation := model.MeasureDerivation(*row.Derivation)

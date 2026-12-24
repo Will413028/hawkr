@@ -40,7 +40,7 @@ type imTestStores struct{}
 func (imTestStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	return seller.Store{
 		StoreID: id, AccountID: 2000 + id, Status: seller.Active, Sanctions: seller.NoSanctions(),
-		Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true},
+		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}, nil
 }
 func (imTestStores) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }

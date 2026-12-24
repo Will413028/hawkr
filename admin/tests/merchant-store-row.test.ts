@@ -54,7 +54,7 @@ test("isActive 只看店家生命週期、與申請狀態無關（只用於按�
 			`${status === undefined ? "沒有申請" : K[status]}：營運中的店家不因審核進度而不能代行`,
 		);
 	}
-	for (const status of [StoreStatus.PENDING_DELETION, StoreStatus.CLOSED]) {
+	for (const status of [StoreStatus.CLOSING, StoreStatus.CLOSED]) {
 		assert.equal(
 			rowState(item(K.KYC_STATUS_APPROVED, { status })).isActive,
 			false,

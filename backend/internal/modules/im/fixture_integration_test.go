@@ -192,7 +192,7 @@ func (s *stores) blockedAll(ids []int64) (map[int64]bool, error) {
 func activeStore(id, account int64) seller.Store {
 	return seller.Store{
 		StoreID: id, AccountID: account, Status: seller.Active, Sanctions: seller.NoSanctions(),
-		Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true},
+		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}
 }
 

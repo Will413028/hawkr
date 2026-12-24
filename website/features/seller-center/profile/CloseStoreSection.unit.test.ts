@@ -115,7 +115,7 @@ describe("CloseStoreSection", () => {
 		expect(mocks.closeMyStore).not.toHaveBeenCalled();
 	});
 
-	it("confirming calls CloseMyStore once and leaves the workspace", async () => {
+	it("confirming calls CloseMyStore once and stays in the seller center", async () => {
 		withCapabilities([SellerCapability.ACCOUNT_CLOSE]);
 		mocks.closeMyStore.mockResolvedValue({});
 		render(React.createElement(CloseStoreSection));
@@ -123,17 +123,20 @@ describe("CloseStoreSection", () => {
 		fireEvent.click(screen.getByRole("button", { name: "關閉商店" }));
 		fireEvent.click(screen.getByRole("button", { name: "確認關閉" }));
 
-		await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+		await waitFor(() =>
+			expect(replace).toHaveBeenCalledWith("/seller-center/suspended"),
+		);
+		expect(replace).not.toHaveBeenCalledWith("/");
 		expect(mocks.closeMyStore).toHaveBeenCalledOnce();
 	});
 
 	it("shows the server's reason when the store cannot be closed and stays put", async () => {
 		withCapabilities([SellerCapability.ACCOUNT_CLOSE]);
 		mocks.closeMyStore.mockRejectedValue(
-			new ConnectError("has open orders", Code.FailedPrecondition, undefined, [
+			new ConnectError("cannot close", Code.FailedPrecondition, undefined, [
 				{
 					desc: LocalizedMessageSchema,
-					value: { locale: "zh-TW", message: "還有未結訂單，無法關閉店家" },
+					value: { locale: "zh-TW", message: "店家目前無法關閉" },
 				},
 			]),
 		);
@@ -143,7 +146,9 @@ describe("CloseStoreSection", () => {
 		fireEvent.click(screen.getByRole("button", { name: "確認關閉" }));
 
 		await waitFor(() =>
-			expect(screen.getByRole("alert").textContent).toContain("還有未結訂單"),
+			expect(screen.getByRole("alert").textContent).toContain(
+				"店家目前無法關閉",
+			),
 		);
 		expect(replace).not.toHaveBeenCalled();
 	});

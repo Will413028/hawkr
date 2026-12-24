@@ -3,11 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"

@@ -217,8 +217,7 @@ test("停權時伺服器只擋核准：可以退回，原因是停權的那一�
 
 test("店家已關閉或等待刪除：核准、退回都不能，提示是那一句", () => {
 	for (const text of [CLOSED_TEXT, PENDING_DELETION_TEXT]) {
-		const reason =
-			text === CLOSED_TEXT ? U.STORE_CLOSED : U.STORE_PENDING_DELETION;
+		const reason = text === CLOSED_TEXT ? U.STORE_CLOSED : U.STORE_CLOSING;
 		const closed = reviewable({
 			canApprove: false,
 			canReject: false,
@@ -238,7 +237,7 @@ test("店家已關閉或等待刪除：核准、退回都不能，提示是那�
 test("真實的伺服器形狀：終止合作關店（帳號仍有生效中的措施）核准列 [已關閉, 停權]、等待刪除加停權列 [等待刪除, 停權]：只顯示第一句，不會同時說「暫停審核」與「停權解除之後才能核准」", () => {
 	for (const [first, text] of [
 		[U.STORE_CLOSED, CLOSED_TEXT],
-		[U.STORE_PENDING_DELETION, PENDING_DELETION_TEXT],
+		[U.STORE_CLOSING, PENDING_DELETION_TEXT],
 	] as const) {
 		const app = reviewable({
 			canApprove: false,

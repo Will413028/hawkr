@@ -301,3 +301,21 @@ test("an amount in a currency outside the platform table is rejected", () => {
 		MoneyError,
 	);
 });
+
+test("只有伺服器說可以登記的列帶未撥淨額", () => {
+	const row = (canRecordExternalPayout: boolean) =>
+		blockedRow(
+			create(BlockedSettlementSchema, {
+				paymentOrderId: "po1",
+				outstandingAmount: twd(100),
+				canRecordExternalPayout,
+			}),
+		);
+	assert.deepEqual(
+		row(true).recordablePayout,
+		create(BlockedSettlementSchema, {
+			outstandingAmount: twd(100),
+		}).outstandingAmount,
+	);
+	assert.equal(row(false).recordablePayout, undefined);
+});

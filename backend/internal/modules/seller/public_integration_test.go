@@ -736,7 +736,7 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 		if e.HasPublicCard != hasCard || e.Exposable != (hasCard && card.Status == CardOpen) {
 			t.Errorf("store %d：HasPublicCard=%v Exposable=%v，card=%+v（有卡片 %v）", e.Store.StoreID, e.HasPublicCard, e.Exposable, card, hasCard)
 		}
-		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.Closing != !e.Store.Conditions.NotPendingDeletion || facts.FirstExposed != hasCard {
+		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.Closing != !e.Store.Conditions.NotClosing || facts.FirstExposed != hasCard {
 			t.Errorf("store %d：facts=%+v，exposure=%+v card=%v", e.Store.StoreID, facts, e, hasCard)
 		}
 		if hasCard {

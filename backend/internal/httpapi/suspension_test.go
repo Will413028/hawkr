@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -244,7 +246,7 @@ func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 }
 
 func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
-	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +264,7 @@ func TestMountedCustomerServicesMatchTheEffectDeclarations(t *testing.T) {
 }
 
 func TestCustomerEffectTableMustMatchTheServicesExactly(t *testing.T) {
-	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

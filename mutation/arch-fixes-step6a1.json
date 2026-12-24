@@ -40,8 +40,8 @@
       "id": "entering-overwrites-reasons",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/closing/closing.go",
-      "old": "\treturn q.AddClosingReason(ctx,",
-      "new": "\tif _, err := q.TakeClosingReasons(ctx, storeID); err != nil {\n\t\treturn err\n\t}\n\treturn q.AddClosingReason(ctx,",
+      "old": "\tadded, err := q.AddClosingReason(ctx,",
+      "new": "\tif _, err := q.TakeClosingReasons(ctx, storeID); err != nil {\n\t\treturn false, err\n\t}\n\tadded, err := q.AddClosingReason(ctx,",
       "test": "internal/modules/seller ^TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked$",
       "why": "後進入的來源蓋掉先前的原因"
     },
@@ -49,8 +49,8 @@
       "id": "reopen-looks-at-first-reason",
       "stack": "go",
       "file": "backend/internal/modules/seller/internal/model/closing.go",
-      "old": "for _, k := range c.Reasons {",
-      "new": "for _, k := range c.Reasons[:1] {",
+      "old": "for _, k := range c.Reasons {\n\t\tif k != ClosedByTermination {\n\t\t\treturn false",
+      "new": "for _, k := range c.Reasons[:1] {\n\t\tif k != ClosedByTermination {\n\t\t\treturn false",
       "test": "internal/modules/seller/internal/model ^TestOnlyRevokingEveryTerminationUndoesAClosure$",
       "why": "只看第一個原因就重開"
     },
@@ -58,8 +58,8 @@
       "id": "reopen-looks-at-first-measure",
       "stack": "go",
       "file": "backend/internal/modules/seller/internal/model/closing.go",
-      "old": "for _, id := range c.TerminationMeasureIDs {",
-      "new": "for _, id := range c.TerminationMeasureIDs[:1] {",
+      "old": "for _, id := range c.TerminationMeasureIDs {\n\t\tif !slices",
+      "new": "for _, id := range c.TerminationMeasureIDs[:1] {\n\t\tif !slices",
       "test": "internal/modules/seller/internal/model ^TestOnlyRevokingEveryTerminationUndoesAClosure$",
       "why": "只看第一筆終止就重開"
     },

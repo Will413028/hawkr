@@ -151,7 +151,7 @@ var requirementCovers = map[Requirement]onboardingCover{
 	RequirementOnboardingComplete: {tasks: []OnboardingTaskID{OnboardingPlatformReview, OnboardingPaymentAccount}},
 	RequirementActive:             {notice: true},
 	RequirementNotSuspended:       {notice: true},
-	RequirementNotPendingDeletion: {notice: true},
+	RequirementNotClosing:         {notice: true},
 }
 
 func requirementsOf(id OnboardingTaskID) []Requirement {

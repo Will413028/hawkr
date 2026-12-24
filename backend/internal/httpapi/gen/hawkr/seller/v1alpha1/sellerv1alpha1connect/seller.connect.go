@@ -102,6 +102,9 @@ const (
 	// SellerAppServiceCloseMyStoreProcedure is the fully-qualified name of the SellerAppService's
 	// CloseMyStore RPC.
 	SellerAppServiceCloseMyStoreProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CloseMyStore"
+	// SellerAppServiceCancelMyStoreClosingProcedure is the fully-qualified name of the
+	// SellerAppService's CancelMyStoreClosing RPC.
+	SellerAppServiceCancelMyStoreClosingProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CancelMyStoreClosing"
 	// SellerAppServiceSaveKYCDraftProcedure is the fully-qualified name of the SellerAppService's
 	// SaveKYCDraft RPC.
 	SellerAppServiceSaveKYCDraftProcedure = "/hawkr.seller.v1alpha1.SellerAppService/SaveKYCDraft"
@@ -222,9 +225,8 @@ type SellerAppServiceClient interface {
 	// 需要行銷經營的能力（CAP_MARKETING），所以停權或等待刪除的店家回 permission_denied（SELLER_SUSPENDED）或
 	// failed_precondition。
 	GetMyDashboard(context.Context, *connect.Request[v1alpha1.GetMyDashboardRequest]) (*connect.Response[v1alpha1.GetMyDashboardResponse], error)
-	// CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-	// 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
 	CloseMyStore(context.Context, *connect.Request[v1alpha1.CloseMyStoreRequest]) (*connect.Response[v1alpha1.CloseMyStoreResponse], error)
+	CancelMyStoreClosing(context.Context, *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error)
 	// SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
 	// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
 	// already_exists、與目前的版本不符回 aborted，兩者的 ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：
@@ -443,6 +445,13 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(sellerAppServiceMethods.ByName("CloseMyStore")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelMyStoreClosing: connect.NewClient[v1alpha1.CancelMyStoreClosingRequest, v1alpha1.CancelMyStoreClosingResponse](
+			httpClient,
+			baseURL+SellerAppServiceCancelMyStoreClosingProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("CancelMyStoreClosing")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 		saveKYCDraft: connect.NewClient[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse](
 			httpClient,
 			baseURL+SellerAppServiceSaveKYCDraftProcedure,
@@ -586,6 +595,7 @@ type sellerAppServiceClient struct {
 	listMyFollowers                *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
 	getMyDashboard                 *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
 	closeMyStore                   *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
+	cancelMyStoreClosing           *connect.Client[v1alpha1.CancelMyStoreClosingRequest, v1alpha1.CancelMyStoreClosingResponse]
 	saveKYCDraft                   *connect.Client[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse]
 	getMyKYC                       *connect.Client[v1alpha1.GetMyKYCRequest, v1alpha1.GetMyKYCResponse]
 	submitKYC                      *connect.Client[v1alpha1.SubmitKYCRequest, v1alpha1.SubmitKYCResponse]
@@ -704,6 +714,11 @@ func (c *sellerAppServiceClient) GetMyDashboard(ctx context.Context, req *connec
 // CloseMyStore calls hawkr.seller.v1alpha1.SellerAppService.CloseMyStore.
 func (c *sellerAppServiceClient) CloseMyStore(ctx context.Context, req *connect.Request[v1alpha1.CloseMyStoreRequest]) (*connect.Response[v1alpha1.CloseMyStoreResponse], error) {
 	return c.closeMyStore.CallUnary(ctx, req)
+}
+
+// CancelMyStoreClosing calls hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing.
+func (c *sellerAppServiceClient) CancelMyStoreClosing(ctx context.Context, req *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error) {
+	return c.cancelMyStoreClosing.CallUnary(ctx, req)
 }
 
 // SaveKYCDraft calls hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft.
@@ -848,9 +863,8 @@ type SellerAppServiceHandler interface {
 	// 需要行銷經營的能力（CAP_MARKETING），所以停權或等待刪除的店家回 permission_denied（SELLER_SUSPENDED）或
 	// failed_precondition。
 	GetMyDashboard(context.Context, *connect.Request[v1alpha1.GetMyDashboardRequest]) (*connect.Response[v1alpha1.GetMyDashboardResponse], error)
-	// CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-	// 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
 	CloseMyStore(context.Context, *connect.Request[v1alpha1.CloseMyStoreRequest]) (*connect.Response[v1alpha1.CloseMyStoreResponse], error)
+	CancelMyStoreClosing(context.Context, *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error)
 	// SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
 	// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
 	// already_exists、與目前的版本不符回 aborted，兩者的 ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：
@@ -1065,6 +1079,13 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithSchema(sellerAppServiceMethods.ByName("CloseMyStore")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceCancelMyStoreClosingHandler := connect.NewUnaryHandler(
+		SellerAppServiceCancelMyStoreClosingProcedure,
+		svc.CancelMyStoreClosing,
+		connect.WithSchema(sellerAppServiceMethods.ByName("CancelMyStoreClosing")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAppServiceSaveKYCDraftHandler := connect.NewUnaryHandler(
 		SellerAppServiceSaveKYCDraftProcedure,
 		svc.SaveKYCDraft,
@@ -1225,6 +1246,8 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceGetMyDashboardHandler.ServeHTTP(w, r)
 		case SellerAppServiceCloseMyStoreProcedure:
 			sellerAppServiceCloseMyStoreHandler.ServeHTTP(w, r)
+		case SellerAppServiceCancelMyStoreClosingProcedure:
+			sellerAppServiceCancelMyStoreClosingHandler.ServeHTTP(w, r)
 		case SellerAppServiceSaveKYCDraftProcedure:
 			sellerAppServiceSaveKYCDraftHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyKYCProcedure:
@@ -1348,6 +1371,10 @@ func (UnimplementedSellerAppServiceHandler) GetMyDashboard(context.Context, *con
 
 func (UnimplementedSellerAppServiceHandler) CloseMyStore(context.Context, *connect.Request[v1alpha1.CloseMyStoreRequest]) (*connect.Response[v1alpha1.CloseMyStoreResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CloseMyStore is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) CancelMyStoreClosing(context.Context, *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) SaveKYCDraft(context.Context, *connect.Request[v1alpha1.SaveKYCDraftRequest]) (*connect.Response[v1alpha1.SaveKYCDraftResponse], error) {

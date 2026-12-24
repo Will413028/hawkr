@@ -69,7 +69,7 @@ func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 		SupportEmail: deref(s.SupportEmail),
 		Prize:        deref(s.Prize), WebsiteUrl: deref(s.WebsiteURL),
 		OnboardingCompleted: s.OnboardingCompleted,
-		Status:              storeStatusToProto(s.Status),
+		Status:              rpc.EnumToProto[pb.StoreStatus](s.Status),
 		CreateTime:          timestamppb.New(s.CreatedAt), UpdateTime: timestamppb.New(s.UpdatedAt),
 	}
 	if s.Address != nil {
@@ -77,10 +77,13 @@ func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	}
 	if s.Closure != nil {
 		out.CloseTime = timestamppb.New(s.Closure.ClosedAt)
-		out.Closure = &adminpb.Closure{Closer: rpc.EnumToProto[adminpb.StoreCloser](s.Closure.Closer())}
-		if id := s.Closure.MeasureID(); id != nil {
-			out.Closure.MeasureId = id.String()
+	}
+	for _, r := range s.ClosingReasons {
+		reason := &adminpb.StoreClosingReason{Closer: rpc.EnumToProto[adminpb.StoreCloser](r.Kind)}
+		if r.Kind == model.ClosedByTermination {
+			reason.MeasureId = r.SourceID.String()
 		}
+		out.ClosingReasons = append(out.ClosingReasons, reason)
 	}
 	for _, image := range []struct {
 		key *string
@@ -121,13 +124,13 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 		suspended := msg.GetSuspended()
 		in.Suspended = &suspended
 	}
-	if status := storeStatusFromProto(msg.GetStatus()); status != "" {
+	if status := rpc.EnumFromProto[model.Status](msg.GetStatus()); status != "" {
 		in.Statuses = []model.Status{status}
 	}
 	if kyc := rpc.EnumFromProto[model.KYCStatus](msg.GetKycStatus()); kyc != "" {
 		in.KYCStatus = &kyc
 	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAdminServiceListStoresProcedure, in.Query, string(storeStatusFromProto(msg.GetStatus())), msg.GetKycStatus().String(), msg.GetAccountId(), suspendedScope(msg.Suspended), strconv.FormatBool(msg.GetKycAwaitingReview()))
+	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAdminServiceListStoresProcedure, in.Query, string(rpc.EnumFromProto[model.Status](msg.GetStatus())), msg.GetKycStatus().String(), msg.GetAccountId(), suspendedScope(msg.Suspended), strconv.FormatBool(msg.GetKycAwaitingReview()))
 	after, err := rpc.ValidCursor[model.StoreCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

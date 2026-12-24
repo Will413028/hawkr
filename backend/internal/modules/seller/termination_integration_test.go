@@ -161,7 +161,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 
 	f.effect(t, m)
 	closed := f.storeRow(t, s.StoreID)
-	if closed.Status != Closed || closed.Closure == nil || closed.Closure.Closer() != ClosedByTermination || closed.Closure.MeasureID() == nil || *closed.Closure.MeasureID() != m.ID || f.isSeller(t, accountID) {
+	if closed.Status != Closed || closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, ClosedByTermination) || !slices.Contains(closed.Closure.TerminationMeasureIDs, m.ID) || f.isSeller(t, accountID) {
 		t.Fatalf("closed=%+v closure=%+v", closed, closed.Closure)
 	}
 	after := f.measureOf(t, m.ID)
@@ -317,7 +317,7 @@ func TestTerminationStopsTheStoreAndTheCloseKeepsTheMeasure(t *testing.T) {
 	}
 	f.effect(t, m)
 	closed := f.storeRow(t, s.StoreID)
-	if closed.Status != Closed || closed.Closure == nil || closed.Closure.Closer() != ClosedByTermination || *closed.Closure.MeasureID() != m.ID || f.isSeller(t, accountID) {
+	if closed.Status != Closed || closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, ClosedByTermination) || !slices.Contains(closed.Closure.TerminationMeasureIDs, m.ID) || f.isSeller(t, accountID) {
 		t.Fatalf("closed=%+v", closed)
 	}
 	if row := f.closureOf(t, s.StoreID); row.by == nil || *row.by != "TERMINATION" || row.measureID == nil || *row.measureID != m.ID.String() {
@@ -370,7 +370,7 @@ func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	}
 	must(t, sellerfixture.Finish(ctx, f.db, f.module, s.StoreID))
 	closed := f.storeRow(t, s.StoreID)
-	if closed.Status != Closed || closed.Closure == nil || *closed.Closure.MeasureID() != m.ID {
+	if closed.Status != Closed || closed.Closure == nil || !slices.Contains(closed.Closure.TerminationMeasureIDs, m.ID) {
 		t.Fatalf("closed=%+v", closed)
 	}
 	scanned, err = f.module.ReconcileTerminations(ctx)

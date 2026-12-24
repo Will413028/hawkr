@@ -15,14 +15,18 @@ import {
 	RemediationUnavailableReason,
 	RiskGround,
 	SellerCapability,
+	StoreClosingKind,
+	type StoreClosingSchema,
 	StoreStatus,
 	TerminationGround,
 	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	cleanup,
+	fireEvent,
 	render as renderWithoutIntl,
 	screen,
+	waitFor,
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -51,7 +55,19 @@ vi.mock("@/lib/hooks/useSellerMeasures", () => ({
 		};
 	},
 }));
+const mocks = vi.hoisted(() => ({
+	cancel: vi.fn(),
+	invalidate: vi.fn(async () => {}),
+	toast: vi.fn(),
+}));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("@/lib/seller/repo", () => ({ cancelMyStoreClosing: mocks.cancel }));
+vi.mock("@/lib/feedback/toast", () => ({ toast: { success: mocks.toast } }));
+vi.mock("@/lib/navigation/use-observed-router", () => ({
+	useObservedRouter: () => router,
+}));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
+	useInvalidateSellerSelf: () => mocks.invalidate,
 	useSellerSelf: () => ({
 		data: store.current,
 		loading: false,
@@ -91,9 +107,7 @@ vi.mock("@/components/ui/Button", () => ({
 }));
 
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
-import SellerSuspendedNotice, {
-	PENDING_DELETION_NOTICE,
-} from "./SellerSuspendedNotice";
+import SellerSuspendedNotice from "./SellerSuspendedNotice";
 
 const render = (
 	ui: React.ReactElement,
@@ -107,7 +121,7 @@ const SUSPENDED = [
 	C.ORDER_FULFILL,
 	C.NOTIFICATION,
 ];
-const PENDING_DELETION = [C.ACCOUNT_SELF_READ, C.ORDER_FULFILL, C.NOTIFICATION];
+const CLOSING = [C.ACCOUNT_SELF_READ, C.ORDER_FULFILL, C.NOTIFICATION];
 
 function render_(
 	init: Parameters<typeof create<typeof GetMyStoreResponseSchema>>[1],
@@ -123,6 +137,7 @@ afterEach(() => {
 	store.measuresLoading = false;
 	store.measuresError = null;
 	store.measuresState = undefined;
+	vi.clearAllMocks();
 });
 
 function violationMeasure(id: string, canAppeal: boolean): Measure {
@@ -161,36 +176,117 @@ function riskMeasure(
 }
 
 describe("SellerSuspendedNotice", () => {
-	it("a pending-deletion store shows the order-only notice and no doubt card", () => {
-		render_({
-			store: { status: StoreStatus.PENDING_DELETION },
-			capabilities: activeStatuses(PENDING_DELETION),
-		});
-		expect(screen.getByText(PENDING_DELETION_NOTICE)).toBeTruthy();
-		expect(PENDING_DELETION_NOTICE).toBe(
-			"帳號刪除處理中，等待未結訂單完成；期間只能處理訂單與售後",
+	const OWNER_NOTICE =
+		"已停止接單。還有 2 筆訂單或售後未結束，全部結束後商店會自動關閉。";
+	const TERMINATION_NOTICE =
+		"合作已終止，已停止接單。訂單與售後全部結束後商店會關閉。終止生效後 6 個月內申覆成立，可恢復同一家店。";
+	const DELETION_NOTICE =
+		"帳號刪除處理中，已停止接單。訂單與售後全部結束後會繼續刪除。";
+	const PAYOUT_NOTICE = "還有款項尚未撥出，請確認收款帳戶可以收款。";
+
+	const closing = (
+		reasons: StoreClosingKind[],
+		extra: MessageInitShape<typeof StoreClosingSchema> = {},
+	) => ({
+		store: { status: StoreStatus.CLOSING },
+		closing: { reasons, unsettledOrderCount: 2, ...extra },
+		capabilities: activeStatuses(CLOSING),
+	});
+
+	it.each([
+		["賣家自己", [StoreClosingKind.ACCOUNT_OWNER], OWNER_NOTICE],
+		["終止合作", [StoreClosingKind.TERMINATION], TERMINATION_NOTICE],
+		["刪除帳號", [StoreClosingKind.ACCOUNT_DELETION], DELETION_NOTICE],
+		[
+			"自己加終止",
+			[StoreClosingKind.ACCOUNT_OWNER, StoreClosingKind.TERMINATION],
+			TERMINATION_NOTICE,
+		],
+		[
+			"終止加刪除帳號",
+			[StoreClosingKind.TERMINATION, StoreClosingKind.ACCOUNT_DELETION],
+			DELETION_NOTICE,
+		],
+	])("%s 的關閉中畫面只顯示一種原因", (_name, reasons, expected) => {
+		render_(closing(reasons));
+		expect(screen.getByRole("heading", { name: "商店關閉中" })).toBeTruthy();
+		expect(screen.getByText(expected)).toBeTruthy();
+		for (const other of [OWNER_NOTICE, TERMINATION_NOTICE, DELETION_NOTICE]) {
+			if (other !== expected) expect(screen.queryByText(other)).toBeNull();
+		}
+		expect(screen.queryByRole("button", { name: "取消關閉" })).toBeNull();
+	});
+
+	it("取消按鈕只在伺服器說可以取消時出現，取消成功後回到營業畫面", async () => {
+		mocks.cancel.mockResolvedValue(undefined);
+		const { rerender } = render_(
+			closing([StoreClosingKind.ACCOUNT_OWNER], { canCancel: true }),
 		);
-		expect(screen.queryByText("對停權決定有疑義？")).toBeNull();
-		expect(screen.queryByText("聯絡客服")).toBeNull();
-		expect(screen.queryByText("查看違規紀錄／提出申覆")).toBeNull();
-		expect(screen.queryByText("商店已暫停營業")).toBeNull();
-	});
+		fireEvent.click(screen.getByRole("button", { name: "取消關閉" }));
+		await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledOnce());
+		expect(mocks.cancel).toHaveBeenCalledOnce();
+		expect(mocks.toast).toHaveBeenCalledWith("已取消關閉，商店恢復營業。");
 
-	it("an active store never gets the pending-deletion notice", () => {
-		render_({
+		store.current = create(GetMyStoreResponseSchema, {
 			store: { status: StoreStatus.ACTIVE },
-			capabilities: activeStatuses(PENDING_DELETION),
 		});
-		expect(screen.queryByText(PENDING_DELETION_NOTICE)).toBeNull();
+		rerender(React.createElement(SellerSuspendedNotice));
+		expect(router.replace).toHaveBeenCalledWith("/seller-center/dashboard");
 	});
 
-	it("a pending-deletion notice uses no suspension wording and has no store-settings link", () => {
-		const { container } = render_({
-			store: { status: StoreStatus.PENDING_DELETION },
-			capabilities: activeStatuses(PENDING_DELETION),
+	it("取消失敗時留在關閉中畫面", async () => {
+		mocks.cancel.mockRejectedValue(new Error("down"));
+		render_(closing([StoreClosingKind.ACCOUNT_OWNER], { canCancel: true }));
+		fireEvent.click(screen.getByRole("button", { name: "取消關閉" }));
+		await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+		expect(mocks.invalidate).not.toHaveBeenCalled();
+		expect(mocks.toast).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["關閉中", StoreStatus.CLOSING],
+		["關閉後", StoreStatus.CLOSED],
+	])("%s 有款項未撥出時顯示提示與查看收入", (_name, status) => {
+		render_({
+			store: { status },
+			closing: {
+				reasons: [StoreClosingKind.ACCOUNT_OWNER],
+				hasUnsettledPayouts: true,
+			},
 		});
+		expect(screen.getByText(PAYOUT_NOTICE)).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: "查看收入" }).getAttribute("href"),
+		).toBe("/seller-center/wallet");
+	});
+
+	it("關閉後只剩款項提示", () => {
+		render_({
+			store: { status: StoreStatus.CLOSED },
+			closing: {
+				reasons: [StoreClosingKind.ACCOUNT_OWNER],
+				hasUnsettledPayouts: true,
+			},
+		});
+		expect(screen.getByRole("heading", { name: "商店已關閉" })).toBeTruthy();
+		expect(screen.queryByText("目前仍可使用")).toBeNull();
+	});
+
+	it("沒有未撥款項時不顯示提示", () => {
+		render_(closing([StoreClosingKind.ACCOUNT_OWNER]));
+		expect(screen.queryByText(PAYOUT_NOTICE)).toBeNull();
+	});
+
+	it("關閉中的畫面不用停權字樣，也沒有商店設定連結", () => {
+		const { container } = render_(closing([StoreClosingKind.ACCOUNT_OWNER]));
 		expect(container.textContent).not.toContain("停權");
 		expect(screen.queryByText("商店設定")).toBeNull();
+		expect(store.measuresState).toBeUndefined();
+	});
+
+	it("營業中又沒停權的店家回到營業畫面", () => {
+		render_({ store: { status: StoreStatus.ACTIVE } });
+		expect(router.replace).toHaveBeenCalledWith("/seller-center/dashboard");
 	});
 
 	it("a suspended store can reach store settings to close the store", () => {
@@ -206,7 +302,7 @@ describe("SellerSuspendedNotice", () => {
 
 	it("only lists the links whose capability the store still has", () => {
 		render_({
-			store: { status: StoreStatus.PENDING_DELETION },
+			...closing([StoreClosingKind.ACCOUNT_OWNER]),
 			capabilities: activeStatuses([C.ACCOUNT_SELF_READ, C.ORDER_FULFILL]),
 		});
 		expect(screen.getByText("訂單管理")).toBeTruthy();
@@ -220,14 +316,6 @@ describe("SellerSuspendedNotice", () => {
 			capabilities: activeStatuses(SUSPENDED),
 		});
 		expect(store.measuresState).toBe(MeasureState.ACTIVE);
-	});
-
-	it("a pending-deletion store does not read measures", () => {
-		render_({
-			store: { status: StoreStatus.PENDING_DELETION },
-			capabilities: activeStatuses(PENDING_DELETION),
-		});
-		expect(store.measuresState).toBeUndefined();
 	});
 
 	it("shows one card per active measure linking to it, appeal only where canAppeal", () => {
@@ -345,23 +433,23 @@ describe("SellerSuspendedNotice", () => {
 			});
 		const open = () =>
 			render_({
+				...closing([StoreClosingKind.TERMINATION]),
+				suspended: true,
+				capabilities: activeStatuses(SUSPENDED),
+			});
+		const openSuspended = () =>
+			render_({
 				store: { status: StoreStatus.ACTIVE },
 				suspended: true,
 				capabilities: activeStatuses(SUSPENDED),
 			});
 
-		it("標題與副標是終止專屬文字，不再說停權", () => {
+		it("關閉中的終止顯示終止專屬文字，不再說停權", () => {
 			store.measures = [termination()];
 			const { container } = open();
-			expect(screen.getByRole("heading", { name: "合作已終止" })).toBeTruthy();
-			expect(
-				screen.getByText(
-					"店家已暫停營業，已成立的訂單仍需完成；訂單完成後店家會關閉。終止生效後 6 個月內申覆成立，可恢復同一家店。",
-				),
-			).toBeTruthy();
-			expect(screen.queryByText("商店已暫停營業")).toBeNull();
+			expect(screen.getByRole("heading", { name: "商店關閉中" })).toBeTruthy();
+			expect(screen.getByText(TERMINATION_NOTICE)).toBeTruthy();
 			expect(container.textContent).not.toContain("停權");
-			expect(container.textContent).not.toContain("停權中");
 		});
 
 		it("卡片顯示終止生效時間、事由、申覆期限，申覆入口可用", () => {
@@ -417,41 +505,13 @@ describe("SellerSuspendedNotice", () => {
 
 		it("停權公告沒有終止專屬的標題與疑義入口", () => {
 			store.measures = [violationMeasure("m1", true)];
-			open();
+			openSuspended();
 			expect(screen.queryByText("終止原因")).toBeNull();
 			expect(screen.queryByText("對終止決定有疑義？")).toBeNull();
 			expect(screen.getByText("生效中的措施")).toBeTruthy();
-		});
-
-		it.each([
-			["讀取中", { measuresLoading: true, measuresError: null }],
-			["讀取失敗", { measuresLoading: false, measuresError: "無法載入" }],
-		])("措施%s時不顯示停權文字（還不知道是不是終止）", (_name, state) => {
-			store.measuresLoading = state.measuresLoading;
-			store.measuresError = state.measuresError;
-			const { container } = open();
-			expect(container.textContent).not.toContain("停權");
-			expect(container.textContent).not.toContain("對終止決定有疑義");
 			expect(
 				screen.getByRole("heading", { name: "商店已暫停營業" }),
 			).toBeTruthy();
-			expect(screen.getByText("目前仍可使用")).toBeTruthy();
-		});
-
-		it("措施讀完且只有停權時才顯示停權文字", () => {
-			store.measures = [violationMeasure("m1", true)];
-			const { container } = open();
-			expect(container.textContent).toContain("帳號已被平台停權");
-			expect(container.textContent).toContain("停權期間仍可使用");
-		});
-
-		it("只有停權時仍是停權公告", () => {
-			store.measures = [violationMeasure("m1", true)];
-			open();
-			expect(
-				screen.getByRole("heading", { name: "商店已暫停營業" }),
-			).toBeTruthy();
-			expect(screen.queryByText("合作已終止")).toBeNull();
 		});
 	});
 
@@ -494,13 +554,13 @@ describe("SellerSuspendedNotice", () => {
 		expect(container.textContent).not.toContain("回覆審核結果");
 	});
 
-	it("a suspended store that is also pending deletion keeps the suspension notice", () => {
+	it("停權中又在關閉中的店看得到措施與關閉原因", () => {
+		store.measures = [violationMeasure("m1", true)];
 		render_({
-			store: { status: StoreStatus.PENDING_DELETION },
+			...closing([StoreClosingKind.ACCOUNT_OWNER], { canCancel: true }),
 			suspended: true,
-			capabilities: activeStatuses(SUSPENDED),
 		});
-		expect(screen.getByText("商店已暫停營業")).toBeTruthy();
-		expect(screen.queryByText(PENDING_DELETION_NOTICE)).toBeNull();
+		expect(screen.getByText(OWNER_NOTICE)).toBeTruthy();
+		expect(screen.getByText("理由 m1")).toBeTruthy();
 	});
 });

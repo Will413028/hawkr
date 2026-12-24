@@ -2,6 +2,7 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -14,6 +15,7 @@ import { hasCapability } from "@/lib/seller/store";
 export default function CloseStoreSection() {
 	const { data: my } = useSellerSelf();
 	const defaults = useDefaultErrorText();
+	const t = useTranslations("seller.closing");
 	const [open, setOpen] = React.useState(false);
 	const [busy, setBusy] = React.useState(false);
 	const [error, setError] = React.useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function CloseStoreSection() {
 		setError(null);
 		try {
 			await closeMyStore();
-			commitDocumentNavigation("/", true);
+			commitDocumentNavigation("/seller-center/suspended", true);
 		} catch (e) {
 			setError(errorText(e, defaults));
 			setBusy(false);
@@ -78,10 +80,7 @@ export default function CloseStoreSection() {
 					</div>
 				}
 			>
-				<p className="text-sm text-[var(--hkui-default-700)]">
-					關閉後商店與商品不再公開，logo
-					與封面會清除，賣家身分會移除；帳號與買家身分會保留。這個動作無法復原，之後要再販售需重新申請開店。有未結訂單時無法關閉。
-				</p>
+				<p className="text-sm text-[var(--hkui-default-700)]">{t("dialog")}</p>
 				{error ? (
 					<p
 						className="mt-2 text-sm text-[var(--hkui-danger,#d4380d)]"

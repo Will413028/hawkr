@@ -122,7 +122,12 @@ func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID int64) (
 }
 
 func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
-	return s.q(ctx).HasUnsettledOrders(ctx, store.HasUnsettledOrdersParams{BuyerID: buyerID, StoreID: storeID})
+	n, err := s.CountUnsettledOrders(ctx, buyerID, storeID)
+	return n > 0, err
+}
+
+func (s *Service) CountUnsettledOrders(ctx context.Context, buyerID, storeID int64) (int32, error) {
+	return s.q(ctx).CountUnsettledOrders(ctx, store.CountUnsettledOrdersParams{BuyerID: buyerID, StoreID: storeID})
 }
 
 func (s *Service) SellerOrderStatusCounts(ctx context.Context, storeID int64) (model.SellerOrderStatusCounts, error) {

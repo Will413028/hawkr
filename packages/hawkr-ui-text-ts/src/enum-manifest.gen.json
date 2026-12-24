@@ -1198,6 +1198,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.seller.v1alpha1.StoreClosingKind",
+      "tsName": "StoreClosingKind",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.seller.v1alpha1.StoreField",
       "tsName": "StoreField",
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",

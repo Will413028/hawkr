@@ -15,6 +15,7 @@
 - 註冊表自檢（`internal/registry` 測試）強制：每個型別有冪等鍵來源、分類在偏好分類清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別、參數不含第三方名稱欄位。每個型別有 zh-TW、en 固定輸出的比對測試。
 - 偏好分類（D4、D18、D29）：交易必要（`ORDER`、`SHIPMENT`、`AFTERSALES`、`PAYOUT`、`ACCOUNT`，店家另有 `SHIPMENT_ANOMALY`）收件匣與 email 不可關；互動（`CHAT`、`REVIEW`、`COMMENT`、`LIKE`、`FOLLOW`、`FOLLOWED_STORE_POST`、`PROCUREMENT`）可關；行銷（`COUPON`、`RESTOCK`）預設開、可關；`ANNOUNCEMENT` 收件匣不可關、推播可關、不寄 email。規則在 `model.Delivers`、`model.Disableable`，與 proto 同步。
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
+- 店家關閉相關型別（分類 `ACCOUNT`）：`store_closed`（`seller.StoreClosed`）、`store_resumed`（`seller.StoreResumed`、`seller.StoreReopened`），收件匣、推播、email，冪等鍵是事件 ID，收件帳號由事件帶入，所以已關閉的店也收得到，帳號已刪除時不寫任何列；`store_deletion_requested`（帶帳號刪除原因的 `seller.StoreClosing`，店家已在關閉中時也發，一次申請一則）只寄 email。
 - 深連結是 website 相對路徑加語系前綴（D20），沒有路由的目的地不產生連結。格式與路徑表（路由核對日 2026-11-24）：
 
   - `deep_link` 是 website 相對路徑：以 `/` 開頭、沒有 host、沒有 scheme；可帶 query。推播 data 的 `deep_link` 鍵是同一個值。
@@ -39,7 +40,7 @@
 | 賣家訂單詳情 | `/seller-center/orders/{orderNo}` | STORE | |
 | 賣家售後詳情 | 用賣家訂單詳情 `/seller-center/orders/{orderNo}` | STORE | 賣家中心沒有獨立售後頁 |
 | 賣家撥款、錢包 | `/seller-center/wallet` | STORE | 收款帳戶啟用 |
-| 賣家店家狀態（停權） | `/seller-center/suspended` | STORE | |
+| 賣家店家狀態（停權、關閉、恢復營業） | `/seller-center/suspended` | STORE | |
 | 賣家 KYC | `/seller/onboarding` | STORE | |
 | 店家措施 | `/seller/measures/{measureId}` | STORE | 申訴 `/appeal`、補正 `/remediation` 為其子路徑 |
 | 店家案件詢問 | `/seller/inquiries/{inquiryId}` | STORE | |
@@ -57,6 +58,7 @@
 | `order_paid_buyer` | `ordering.CheckoutPaid`；沒有結帳群組的 QUOTE 單用 `OrderPaid`、`OrderPlaced`（已付款） | BUYER | 收件匣、推播、email | 型別 + `checkout_id`；QUOTE 單（`checkout_id` 為空）型別 + `order_id` | 無 | 單張訂單 `/account/orders/{orderNo}`，多張 `/account/orders` |
 | `order_payment_timeout_buyer` | `OrderCancelled`（原因 `PAYMENT_TIMEOUT`） | BUYER | 收件匣、推播 | 同上（整組一則） | 無 | 同上 |
 | `order_store_suspended_buyer` | `OrderCancelled`（原因 `STORE_SUSPENDED`，帶 `SuspensionEventID`） | BUYER | 收件匣、推播、email | 型別 + 停權事件識別（`seller.StoreSuspended.EventID`）+ 買家 | 無 | `/account/orders` |
+| `order_store_closed_buyer` | `OrderCancelled`（原因 `STORE_TERMINATED`） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
 | `order_handling_overdue_buyer` | `OrderCancelled`（原因 `HANDLING_OVERDUE`） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
 | `order_cancelled_by_buyer_seller` | `OrderCancelled`（角色 `BUYER` 且訂單已付款） | STORE | 收件匣、推播 | 型別 + `order_id` | 無 | `/seller-center/orders/{orderNo}` |
 | `order_cancelled_by_seller_buyer` | `OrderCancelled`（角色 `SELLER`，帶賣家原因） | BUYER | 收件匣、推播、email | 型別 + `order_id` | 無 | `/account/orders/{orderNo}` |
@@ -69,6 +71,7 @@
 
 規則：
 
+- `order_store_closed_buyer` 依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款。同一次結帳裡其他店家的訂單（原因 `CHECKOUT_GROUP_CANCELLED`）不發。
 - 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
 - 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主、代行退款另發 `order_refunded_by_delegate_seller`）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
 - 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。代行取消給店主的通知依同一規則選文案，大於 0 時帶金額。
@@ -116,7 +119,7 @@
 除代行取消訂單外，逐筆代行寫入不建立通知；session 結束摘要由 B4-6b2f 定義與實作。
 
 - 來源模組的 transaction 內，同步訂閱者只呼叫 `intake.Accept`：插一列 `intents`（冪等鍵 = 型別名稱加事件來源身分，UNIQUE 加 `ON CONFLICT`）並排 `notification.process_intent` job。唯一例外是登記在 `tokenPurgeSubscribers` 的 token 清除訂閱者（停權與刪帳號時同 transaction 刪 token）。
-- worker（`Process`）解析收件人 `(account_id, 受眾, store_id)`、鎖收件人（順序：identity 帳號列、買家或店家列、notification 的列，`platform/lockorder`）、略過已刪除、關閉或退場的收件人、略過自己（以帳號比對）與封鎖雙方（買家對買家、買家對店雙向）、套偏好，然後寫收件匣（有聚合鍵時未讀列 upsert 合併）與每渠道投遞紀錄，並為每筆新投遞紀錄在同 transaction 排 `notification.deliver` job。收件人需要展開的型別（追蹤者、補貨）走 `notification.fanout_intent` 分頁，每位收件人各自的意圖與冪等鍵。
+- worker（`Process`）解析收件人 `(account_id, 受眾, store_id)`、鎖收件人（順序：identity 帳號列、買家或店家列、notification 的列，`platform/lockorder`）、略過已刪除、關閉或退場的收件人（收件帳號由事件帶入的型別只略過已刪除的帳號與已退場的店）、略過自己（以帳號比對）與封鎖雙方（買家對買家、買家對店雙向）、套偏好，然後寫收件匣（有聚合鍵時未讀列 upsert 合併）與每渠道投遞紀錄，並為每筆新投遞紀錄在同 transaction 排 `notification.deliver` job。收件人需要展開的型別（追蹤者、補貨）走 `notification.fanout_intent` 分頁，每位收件人各自的意圖與冪等鍵。
 - 收件匣不是渠道：收件匣列本身就是「已進收件匣」的紀錄。投遞紀錄只記推播與 email，是觸達與否的唯一來源。
 - 收件匣只存型別、參數快照與聚合鍵，讀取時依請求語系組字；參數只存 ID 與事件事實，不存第三方的名稱、頭像或聯絡方式（例外：`product_restocked` 的商品名稱快照，公開目錄資料，D28）。
 

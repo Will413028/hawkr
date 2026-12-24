@@ -65,10 +65,12 @@ export function isStoreSuspended(my: MyStore | null | undefined): boolean {
 	return my?.suspended === true;
 }
 
-export function isStorePendingDeletion(
-	my: MyStore | null | undefined,
-): boolean {
-	return my?.store?.status === StoreStatus.PENDING_DELETION;
+export function isStoreClosing(my: MyStore | null | undefined): boolean {
+	return my?.store?.status === StoreStatus.CLOSING;
+}
+
+export function isStoreClosed(my: MyStore | null | undefined): boolean {
+	return my?.store?.status === StoreStatus.CLOSED;
 }
 
 export function needsOnboarding(my: MyStore | null | undefined): boolean {

@@ -343,7 +343,7 @@ func TestEveryMethodRequiresTheCallersOwnStoreAndTouchesNothingOtherwise(t *test
 }
 
 func TestSellerCapabilityRejectionsComeFromTheModuleAndKeepTheirReasons(t *testing.T) {
-	ready := seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}
+	ready := seller.Conditions{Derived: true, Active: true, NotClosing: true}
 	suspended := seller.Authorize(seller.Store{StoreID: callerStoreID, Conditions: ready}, crm.RequiredCapability)
 	pending := seller.Authorize(seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true, Active: true}}, crm.RequiredCapability)
 	for _, c := range []struct {
@@ -471,7 +471,7 @@ func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T)
 }
 
 func TestDeclarationsMatchTheModuleChecks(t *testing.T) {
-	suspended := seller.Store{StoreID: callerStoreID, Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}}
+	suspended := seller.Store{StoreID: callerStoreID, Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true}}
 	closed := seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true}}
 	for procedure := range calls(newEnv(t), "11") {
 		declared, ok := declarations[procedure]

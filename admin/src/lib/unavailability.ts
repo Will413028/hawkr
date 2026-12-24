@@ -26,7 +26,7 @@ const NO_ENTRY: Record<StoreActionUnavailableReason, boolean> = {
 	[StoreActionUnavailableReason.KYC_NOT_SUBMITTED]: true,
 	[StoreActionUnavailableReason.KYC_NOT_BUSINESS]: true,
 	[StoreActionUnavailableReason.STORE_CLOSED]: false,
-	[StoreActionUnavailableReason.STORE_PENDING_DELETION]: false,
+	[StoreActionUnavailableReason.STORE_CLOSING]: false,
 	[StoreActionUnavailableReason.ACCOUNT_SUSPENDED]: false,
 };
 

@@ -25,7 +25,7 @@ func (w windingDown) LatestStore(context.Context, int64) (model.Store, error) { 
 
 func (w windingDown) HasUnsettledPayouts(context.Context, int64) (bool, error) { return w.owed, nil }
 
-func TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyOnboardingAndEarnings(t *testing.T) {
+func TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyTheStoreViewOnboardingAndEarnings(t *testing.T) {
 	t.Parallel()
 	denied := errors.New("denied")
 	var payoutProcedures []string
@@ -39,6 +39,7 @@ func TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyOnboardingAndEarnings
 		"/hawkr.seller.v1alpha1.SellerAppService/CreatePaymentOnboardingSession",
 		"/hawkr.seller.v1alpha1.SellerAppService/GetMyOrderEarnings",
 		"/hawkr.seller.v1alpha1.SellerAppService/GetMyPaymentAccount",
+		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
 		"/hawkr.seller.v1alpha1.SellerAppService/RefreshMyPaymentAccount",
 	}
 	if !slices.Equal(payoutProcedures, want) {

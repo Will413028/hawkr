@@ -164,16 +164,15 @@ export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"ACCOUNT_CLOSE",
 ];
 
-export const PENDING_DELETION_SELLER_CAPABILITIES: readonly MockSellerCapability[] =
-	[
-		"ACCOUNT_SELF_READ",
-		"ORDER_FULFILL",
-		"ORDER_CONTRACT",
-		"CONTENT_CONTRACT",
-		"CHAT_SEND",
-		"CHAT_READ",
-		"NOTIFICATION",
-	];
+export const CLOSING_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
+	"ACCOUNT_SELF_READ",
+	"ORDER_FULFILL",
+	"ORDER_CONTRACT",
+	"CONTENT_CONTRACT",
+	"CHAT_SEND",
+	"CHAT_READ",
+	"NOTIFICATION",
+];
 
 export type MockSellerRequirement =
 	| "STORE_ACTIVE"
@@ -182,7 +181,7 @@ export type MockSellerRequirement =
 	| "STORE_NAME"
 	| "LOGO"
 	| "ADDRESS"
-	| "NOT_PENDING_DELETION";
+	| "NOT_CLOSING";
 
 const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
 	"STORE_ACTIVE",
@@ -191,7 +190,7 @@ const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
 	"STORE_NAME",
 	"LOGO",
 	"ADDRESS",
-	"NOT_PENDING_DELETION",
+	"NOT_CLOSING",
 ];
 
 function inRequirementOrder(
@@ -223,7 +222,7 @@ export interface MockStore {
 	websiteUrl?: string;
 
 	onboardingCompleted?: boolean;
-	status?: "ACTIVE" | "PENDING_DELETION";
+	status?: "ACTIVE" | "CLOSING";
 
 	etag?: string;
 	logoUriTemplate?: string;
@@ -238,7 +237,7 @@ export interface MockStore {
 function missingOfInactive(store: MockStore): MockSellerRequirement[] {
 	const missing: MockSellerRequirement[] = [];
 	if (store.suspended) missing.push("NOT_SUSPENDED");
-	if (store.status === "PENDING_DELETION") missing.push("NOT_PENDING_DELETION");
+	if (store.status === "CLOSING") missing.push("NOT_CLOSING");
 	return inRequirementOrder(missing.length > 0 ? missing : ["NOT_SUSPENDED"]);
 }
 

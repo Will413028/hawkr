@@ -116,7 +116,7 @@ SET status = 'CLOSING',
     updated_at = sqlc.arg(now)
 WHERE store_id = sqlc.arg(store_id) AND status = 'ACTIVE';
 
--- name: AddClosingReason :exec
+-- name: AddClosingReason :execrows
 INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at, cancel_unshipped_orders)
 VALUES (sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(source_id), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders))
 ON CONFLICT (store_id, kind, source_id) DO NOTHING;
@@ -154,8 +154,8 @@ RETURNING *;
 -- name: ClosingReasons :many
 SELECT *
 FROM seller.store_closing_reasons
-WHERE store_id = $1
-ORDER BY kind, source_id;
+WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+ORDER BY store_id, kind, source_id;
 
 -- name: CloseStore :exec
 UPDATE seller.stores

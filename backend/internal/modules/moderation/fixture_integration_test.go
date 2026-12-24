@@ -133,7 +133,7 @@ func (s chatStores) Store(ctx context.Context, id int64) (seller.Store, error) {
 		return seller.Store{}, err
 	}
 	st.Status, st.Sanctions = seller.Active, seller.NoSanctions()
-	st.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}
+	st.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true}
 	return st, nil
 }
 

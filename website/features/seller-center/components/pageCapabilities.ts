@@ -88,8 +88,13 @@ export function isPageAvailable(
 
 const NOTICE_REQUIREMENTS: readonly SellerRequirement[] = [
 	SellerRequirement.NOT_SUSPENDED,
-	SellerRequirement.NOT_PENDING_DELETION,
+	SellerRequirement.NOT_CLOSING,
 	SellerRequirement.STORE_ACTIVE,
+];
+
+const PAYOUT_PAGES: readonly string[] = [
+	"/seller-center/wallet",
+	"/seller-center/me/certifications",
 ];
 
 export function isBlockedByCapabilities(
@@ -98,6 +103,14 @@ export function isBlockedByCapabilities(
 ): boolean {
 	const capability = capabilityOfPage(pathname);
 	if (capability === undefined) return false;
+	const page = matchPage(pathname);
+	if (
+		my?.closing?.hasUnsettledPayouts &&
+		page &&
+		PAYOUT_PAGES.includes(page.prefix)
+	) {
+		return false;
+	}
 	const status = capabilityStatus(my, capability);
 	if (!status || status.active) return false;
 	return status.missing.some((requirement) =>

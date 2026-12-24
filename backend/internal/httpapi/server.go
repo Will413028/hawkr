@@ -168,6 +168,8 @@ type Deps struct {
 
 	DashboardOrders httpseller.DashboardOrders
 
+	ClosingOrders httpseller.ClosingOrders
+
 	DashboardBudget time.Duration
 
 	Images rpc.Images
@@ -215,6 +217,9 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 	if deps.DashboardOrders == nil {
 		return nil, fmt.Errorf("httpapi：SellerAppService.GetMyDashboard 需要 DashboardOrders")
+	}
+	if deps.ClosingOrders == nil {
+		return nil, fmt.Errorf("httpapi：SellerAppService.GetMyStore 需要 ClosingOrders")
 	}
 	if deps.ReviewQueue == nil {
 		return nil, fmt.Errorf("httpapi：ReviewQueueAdminService 需要 ReviewQueue")
@@ -596,7 +601,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

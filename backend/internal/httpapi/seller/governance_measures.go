@@ -136,6 +136,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 			out.Period.EndTime = timestamppb.New(*m.EndsAt)
 		}
 	}
+	out.CancelUnshippedOrders = m.CancelUnshippedOrders
 	if m.TerminationGround != nil {
 		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
 	}
@@ -193,6 +194,8 @@ func toTerminationOption(e model.TerminationEffect) *adminpb.TerminationOption {
 		Ground:               rpc.EnumToProto[pb.TerminationGround](e.Ground),
 		Explanation:          rpc.LocalizedMessage(e.Message()),
 		ViolationRequirement: rpc.EnumToProto[adminpb.TerminationViolationRequirement](e.Ground.ViolationRequirement()),
+
+		CancelUnshippedOrdersDefault: model.TerminationBasis{Ground: e.Ground}.CancelsUnshippedOrders(false),
 	}
 	if e.EffectiveAt != nil {
 		out.EffectiveTime = timestamppb.New(*e.EffectiveAt)

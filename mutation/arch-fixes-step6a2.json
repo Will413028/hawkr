@@ -40,8 +40,8 @@
       "id": "open-not-received-does-not-block",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
-      "old": "n.order_id = o.id AND n.status = 'REPORTED'))\n)\n`\n\ntype HasUnsettledOrdersParams",
-      "new": "n.order_id = o.id AND n.status = 'NONE'))\n)\n`\n\ntype HasUnsettledOrdersParams",
+      "old": "n.order_id = o.id AND n.status = 'REPORTED'))\n`\n\ntype CountUnsettledOrdersParams",
+      "new": "n.order_id = o.id AND n.status = 'NONE'))\n`\n\ntype CountUnsettledOrdersParams",
       "test": "internal/modules/ordering ^TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales$",
       "why": "未收到通報中不擋"
     },
@@ -177,7 +177,7 @@
       "file": "backend/internal/httpapi/seller/declaration.go",
       "old": "if !owed {",
       "new": "if !owed && false {",
-      "test": "internal/httpapi/seller ^TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyOnboardingAndEarnings$",
+      "test": "internal/httpapi/seller ^TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyTheStoreViewOnboardingAndEarnings$",
       "why": "款項了結後仍放行已關閉店家"
     }
   ]

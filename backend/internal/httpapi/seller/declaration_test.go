@@ -323,9 +323,9 @@ func TestEnumsMatchTheModule(t *testing.T) {
 
 func TestEveryStoreStatusHasItsOwnProtoValue(t *testing.T) {
 	for _, status := range model.StatusValues() {
-		got := storeStatusToProto(status)
-		if got == pb.StoreStatus_STORE_STATUS_UNSPECIFIED || storeStatusFromProto(got) != status {
-			t.Errorf("status %q maps to %v and back to %q", status, got, storeStatusFromProto(got))
+		got := rpc.EnumToProto[pb.StoreStatus](status)
+		if got == pb.StoreStatus_STORE_STATUS_UNSPECIFIED || rpc.EnumFromProto[model.Status](got) != status {
+			t.Errorf("status %q maps to %v and back to %q", status, got, rpc.EnumFromProto[model.Status](got))
 		}
 	}
 	if len(model.StatusValues()) != len(pb.StoreStatus_name)-1 {

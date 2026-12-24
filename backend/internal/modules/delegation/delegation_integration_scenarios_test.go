@@ -63,7 +63,7 @@ func storeOf(id int64, status seller.Status, suspended bool) seller.Store {
 	var st seller.Store
 	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, id+7, "梨山盛花園", status, sanctionsOf(suspended)
 	st.Conditions = seller.Conditions{
-		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.Closing, KYCApproved: true, TransfersActive: true,
+		Derived: true, Active: status != seller.Closed, NotClosing: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
 	}
 	return st

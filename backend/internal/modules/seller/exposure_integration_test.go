@@ -320,11 +320,11 @@ func TestPublicListingReportsAStoreThatIsWaitingForDeletion(t *testing.T) {
 	got := CapabilitiesOf(cur)
 	for _, st := range got {
 		if st.Capability == CapPublicListing {
-			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion}) {
+			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotClosing}) {
 				t.Fatalf("public listing=%+v", st)
 			}
 		} else if slices.Contains([]Capability{CapProductManage, CapAccountClose}, st.Capability) {
-			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion}) {
+			if st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotClosing}) {
 				t.Fatalf("%s=%+v", st.Capability, st)
 			}
 		}

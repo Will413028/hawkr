@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -202,7 +204,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -408,7 +410,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_PENDING_DELETION || got.Msg.GetStore().GetClosure() != nil {
+	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSING || len(got.Msg.GetStore().GetClosingReasons()) != 1 || got.Msg.GetStore().GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("終止生效只進入關閉中：%+v", got.Msg.GetStore())
 	}
 	if err := sellerfixture.Terminate(ctx, f.db, f.module, created.Measure.ID, s.StoreID); err != nil {
@@ -420,7 +422,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	}
 	st := got.Msg.GetStore()
 	if st.GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSED || st.GetCloseTime() == nil ||
-		st.GetClosure().GetCloser() != adminsellerpb.StoreCloser_STORE_CLOSER_TERMINATION || st.GetClosure().GetMeasureId() != created.Measure.ID.String() {
+		len(st.GetClosingReasons()) != 1 || st.GetClosingReasons()[0].GetCloser() != adminsellerpb.StoreCloser_STORE_CLOSER_TERMINATION || st.GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("store=%+v", st)
 	}
 	if len(got.Msg.GetActiveMeasures()) != 1 || got.Msg.GetActiveMeasures()[0].GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION {
@@ -450,7 +452,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Msg.GetStores()) != 1 || list.Msg.GetStores()[0].GetStore().GetClosure().GetMeasureId() != created.Measure.ID.String() {
+	if len(list.Msg.GetStores()) != 1 || len(list.Msg.GetStores()[0].GetStore().GetClosingReasons()) != 1 || list.Msg.GetStores()[0].GetStore().GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("closed list=%+v", list.Msg.GetStores())
 	}
 }
@@ -603,7 +605,7 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 		t.Fatalf("attempt: requester=%s operator=%d reason=%q", requester, operator, reason)
 	}
 	closed, err := f.module.Store(ctx, s.StoreID)
-	if err != nil || closed.Closure == nil || closed.Closure.Closer() != seller.ClosedByDeletion {
+	if err != nil || closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, seller.ClosedByDeletion) {
 		t.Fatalf("closure=%+v err=%v", closed.Closure, err)
 	}
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "重送"}))

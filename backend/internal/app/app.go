@@ -508,6 +508,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		ReviewQueue:           reviewqueue.New(reviewqueue.Deps{DB: d}),
 		Stats:                 stats,
 		DashboardOrders:       sellerDashboardOrders{orderReads},
+		ClosingOrders:         orderReads,
 		SocialProducts:        socialCards{catalogModule},
 		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{catalogModule}, Skus: buyerSkus{catalogModule}, Stores: sellerModule, Orders: buyerOrders{orderReads}},
 		Deletion:              deletion,

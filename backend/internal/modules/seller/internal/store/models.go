@@ -623,7 +623,7 @@ type SellerStoreRequirementFlag struct {
 	StoreID            int64
 	AccountID          int64
 	Active             bool
-	NotPendingDeletion bool
+	NotClosing         bool
 	OnboardingComplete *bool
 	HasStoreName       bool
 	HasLogo            bool

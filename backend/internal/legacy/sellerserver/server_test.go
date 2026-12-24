@@ -71,7 +71,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	active := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 2600000001, AccountID: 3, LogoKey: text("logo")}
 	active.StoreName = "範例小農"
 	active.Address = twAddress("63000050")
-	active.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
+	active.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	ground := seller.RiskFraud
 	with := func(f func(s *seller.Store)) seller.Store { s := active; f(&s); return s }
 	for _, tc := range []struct {
@@ -84,7 +84,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 		{"停權", with(func(s *seller.Store) {
 			s.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground})
 		}), false, false},
-		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.Closing, false }), false, false},
+		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotClosing = seller.Closing, false }), false, false},
 		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false},
 		{"收款帳戶未啟用：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true},
 		{"缺 logo：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true},

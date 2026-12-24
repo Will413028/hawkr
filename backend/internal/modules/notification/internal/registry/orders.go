@@ -33,6 +33,14 @@ type OrderStoreSuspendedParams struct {
 	OccurredAt        time.Time `json:"occurred_at"`
 }
 
+type OrderStoreClosedParams struct {
+	BuyerID    int64     `json:"buyer_id"`
+	OrderID    uuid.UUID `json:"order_id"`
+	OrderNo    string    `json:"order_no"`
+	Refunded   bool      `json:"refunded"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
 type OrderShippedParams struct {
 	BuyerID    int64            `json:"buyer_id"`
 	OrderID    uuid.UUID        `json:"order_id"`
@@ -93,7 +101,7 @@ var exampleCheckoutID = uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
 var exampleDeadline = exampleAt.Add(72 * time.Hour)
 
 var orderTypes = []Entry{
-	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
+	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderStoreClosedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
 	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderCancelledByDelegateSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
 }
 
@@ -191,6 +199,30 @@ var orderStoreSuspendedBuyer = Define(Definition[OrderStoreSuspendedParams]{
 	},
 	DeepLink: func(OrderStoreSuspendedParams) string { return buyerOrdersPath },
 	Example:  OrderStoreSuspendedParams{BuyerID: exampleBuyerID, SuspensionEventID: exampleEventID, OccurredAt: exampleAt},
+})
+
+var orderStoreClosedBuyer = Define(Definition[OrderStoreClosedParams]{
+	Name:              "order_store_closed_buyer",
+	Audiences:         []model.Audience{model.AudienceBuyer},
+	Category:          model.CategoryOrder,
+	Presentation:      model.PresentationOrder,
+	StateHint:         model.StateHintOrder,
+	Channels:          inboxPushEmail,
+	IdempotencySource: "ordering.OrderCancelled.OrderID",
+	IdempotencyKey:    func(p OrderStoreClosedParams) string { return p.OrderID.String() },
+	OccurredAt:        func(p OrderStoreClosedParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p OrderStoreClosedParams) (*Expansion, error) {
+		return BuyerRecipient(ctx, r, p.BuyerID)
+	},
+	Text: func(l uitext.Locale, p OrderStoreClosedParams) (Content, error) {
+		body := text.OrderStoreClosedBuyerUnpaid(l, text.OrderStoreClosedBuyerUnpaidArgs{OrderNo: p.OrderNo})
+		if p.Refunded {
+			body = text.OrderStoreClosedBuyerPaid(l, text.OrderStoreClosedBuyerPaidArgs{OrderNo: p.OrderNo})
+		}
+		return Content{Title: text.OrderStoreClosedBuyerTitle(l), Body: body}, nil
+	},
+	DeepLink: func(p OrderStoreClosedParams) string { return buyerOrderLink([]string{p.OrderNo}) },
+	Example:  OrderStoreClosedParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, Refunded: true, OccurredAt: exampleAt},
 })
 
 var orderHandlingOverdueBuyer = Define(Definition[OrderParams]{

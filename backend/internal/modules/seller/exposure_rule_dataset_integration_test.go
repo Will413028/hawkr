@@ -65,7 +65,7 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 
 	_, id = exposable()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, id) }))
-	add("等待刪除", id, []Requirement{RequirementNotPendingDeletion}, nil)
+	add("等待刪除", id, []Requirement{RequirementNotClosing}, nil)
 
 	accountID, id := exposable()
 	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)

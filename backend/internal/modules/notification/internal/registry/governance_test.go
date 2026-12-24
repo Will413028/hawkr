@@ -215,7 +215,7 @@ func TestEverySourceAndOutcomeHasText(t *testing.T) {
 }
 
 func TestConfirmationTypesAreEmailOnly(t *testing.T) {
-	for _, name := range []string{"store_pending_deletion", "buyer_deletion_requested"} {
+	for _, name := range []string{"store_deletion_requested", "buyer_deletion_requested"} {
 		spec := entryOf(t, name).Spec()
 		if !slices.Equal(spec.Channels, []model.Channel{model.ChannelEmail}) || spec.Category != model.CategoryAccount {
 			t.Errorf("%s 的渠道或分類：%+v", name, spec)

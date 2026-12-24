@@ -411,6 +411,7 @@ export default function MeasureDetailPage() {
 					storeId={linkedTarget.account.storeId}
 					accountId={linkedTarget.account.accountId}
 					sourceMeasureId={linkedTarget.sourceMeasureId}
+					sourceCancels={measure?.cancelUnshippedOrders}
 					options={
 						linkedTarget.account.terminationOption
 							? [linkedTarget.account.terminationOption]

@@ -366,6 +366,25 @@ export interface TerminationForm {
 	sourceCaseId?: string;
 
 	sourceAuthorityOrderId?: string;
+
+	cancelOverride?: boolean;
+}
+
+export const CANCEL_UNSHIPPED_LABEL = "取消未出貨的訂單並退款";
+
+export const CANCEL_UNSHIPPED_NOTE =
+	"不勾選時由賣家出貨，逾期未出貨會自動取消。";
+
+export function cancelUnshippedChecked(
+	choice: TerminationChoice | undefined,
+	override: boolean | undefined,
+	sourceCancels: boolean,
+): boolean {
+	if (override !== undefined) return override;
+	if (!choice) return false;
+	return choice.from === "linked"
+		? sourceCancels
+		: choice.option.cancelUnshippedOrdersDefault;
 }
 
 export type ReadyTerminationForm = Omit<TerminationForm, "choice"> & {
@@ -449,6 +468,9 @@ export function buildCreateTermination(
 	if (choice.from === "linked") {
 		termination.sourceMeasureId = choice.sourceMeasureId;
 	}
+	if (form.cancelOverride !== undefined) {
+		termination.cancelUnshippedOrders = form.cancelOverride;
+	}
 	return {
 		requestId,
 		storeId,
@@ -474,6 +496,7 @@ export function terminationRequestKey(
 		choice.from === "linked" ? choice.sourceMeasureId : "",
 		form.sourceCaseId ?? "",
 		form.sourceAuthorityOrderId ?? "",
+		form.cancelOverride ?? null,
 	]);
 }
 

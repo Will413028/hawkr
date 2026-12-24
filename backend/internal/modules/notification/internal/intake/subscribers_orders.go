@@ -75,6 +75,15 @@ func (s *Service) OnOrderCancelledStoreSuspended(ctx context.Context, e ordering
 	})
 }
 
+func (s *Service) OnOrderCancelledStoreTerminated(ctx context.Context, e ordering.OrderCancelled) error {
+	if e.ReasonCode != ordering.CancelReasonStoreTerminated {
+		return nil
+	}
+	return s.Accept(ctx, "order_store_closed_buyer", registry.OrderStoreClosedParams{
+		BuyerID: e.BuyerID, OrderID: e.OrderID, OrderNo: e.OrderNo, Refunded: e.RefundAmount > 0, OccurredAt: e.CancelledAt,
+	})
+}
+
 func (s *Service) OnOrderCancelledHandlingOverdueBuyer(ctx context.Context, e ordering.OrderCancelled) error {
 	if e.ReasonCode != ordering.CancelReasonHandlingOverdue {
 		return nil

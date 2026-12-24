@@ -502,7 +502,7 @@
       "message": "Seller suspended"
     },
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": {
-      "message": "Seller suspended"
+      "message": "Seller stopped operating"
     },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": {
       "message": "Buyer"

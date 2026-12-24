@@ -290,6 +290,7 @@ var customerEffects = map[string]Effect{
 	"/hawkr.seller.v1alpha1.SellerAppService/ListMyFollowers":                EffectRead,
 	"/hawkr.seller.v1alpha1.SellerAppService/GetMyDashboard":                 EffectRead,
 	"/hawkr.seller.v1alpha1.SellerAppService/CloseMyStore":                   EffectWrite,
+	"/hawkr.seller.v1alpha1.SellerAppService/CancelMyStoreClosing":           EffectWrite,
 	"/hawkr.seller.v1alpha1.SellerAppService/SaveKYCDraft":                   EffectWrite,
 	"/hawkr.seller.v1alpha1.SellerAppService/GetMyKYC":                       EffectRead,
 	"/hawkr.seller.v1alpha1.SellerAppService/SubmitKYC":                      EffectWrite,

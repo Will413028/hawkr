@@ -717,7 +717,7 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFac
 		facts.Closed = c.store.Status == model.Closed
 		facts.FirstExposed = c.firstExposed
 		facts.Suspended = c.store.Suspended()
-		facts.Closing = !c.store.Conditions.NotPendingDeletion
+		facts.Closing = !c.store.Conditions.NotClosing
 	}
 	return facts, nil
 }

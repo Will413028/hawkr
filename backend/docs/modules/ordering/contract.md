@@ -122,6 +122,7 @@
 | `Module` | `HasStoreSpending` | coupon（MEMBER 資格，經 `internal/app` 接 coupon 的 port） | 買家在店家有沒有實際消費；只回布林，不取整組摘要 |
 | `Module` | `HasOrderBetween` | im（`Orders.OpenOrderBetween`） | — |
 | `Module` | `HasUnsettledOrders` | offboarding | 買家與店家共用的了結條件（買家刪帳號、店家關閉），以布林回答 |
+| `Reader` | `CountUnsettledOrders` | 賣家關閉中畫面 | 與 `HasUnsettledOrders` 同一支查詢，回傳筆數 |
 | `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | 供賣家儀表板讀取各狀態計數 |
 | `Module` | `StoreOrderStats` | discovery | — |
 | `Module` | `StorePeriodOrderStats` | seller 儀表板 | — |
@@ -142,6 +143,7 @@
 | `HasStoreSpending(buyerID, storeID) bool` | 這個買家在這家店至少有一張有實際消費的訂單 |
 | `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
 | `HasUnsettledOrders(buyerID, storeID) bool` | `PENDING_PAYMENT`、`PAID`、`SHIPPED` 或有未結案售後（D3） |
+| `CountUnsettledOrders(buyerID, storeID) int32` | 同一條件的訂單筆數；`HasUnsettledOrders` 是它大於 0 |
 | `SellerOrderStatusCounts(storeID) SellerOrderStatusCounts` | 有未結案售後的訂單只計入 `Aftersales`（訂單數，同一張訂單只算一次）；其餘 `PAID` 為待出貨、`SHIPPED` 為進行中、`COMPLETED` 與 `CANCELLED` 為已結；`SHIPPED` 但有已結案售後（退貨 `RECEIVED`、`LAPSED`，或「未收到」`APPROVED`）的也算已結 |
 | `StoreOrderStats(days) []StoreOrderStats` | 成立訂單是已付款、未取消、未全額退款，時間窗看 `paid_at`；賣家取消看 `cancelled_at` |
 | `StorePeriodOrderStats(storeID, []StatsWindow) []PeriodOrderStats` | 成立訂單同上，`paid_at` 落在 `[Start, End)`；營收是應付扣已收貨退款 |

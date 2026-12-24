@@ -136,6 +136,24 @@ func TestTheOwnerWithdrawsOnlyTheirOwnClosingReason(t *testing.T) {
 	}
 }
 
+func TestAKYCApplicationWaitsWhileTheStoreIsClosingAndIsReviewableAfterItResumes(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, _, sub := f.submitted(t)
+	_, err := f.module.CloseCurrent(ctx, accountID)
+	must(t, err)
+	review := ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9}
+	if _, err := f.module.ApproveKYC(ctx, review); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("關閉中不能審核：%v", err)
+	}
+	_, err = f.module.CancelClosing(ctx, accountID)
+	must(t, err)
+	if _, err := f.module.ApproveKYC(ctx, review); err != nil {
+		t.Fatalf("恢復營業後可以審核：%v", err)
+	}
+}
+
 func TestReopeningAClosedStoreNeedsEveryRecordedReasonUndone(t *testing.T) {
 	t.Parallel()
 	for _, extra := range []string{"none", "owner", "deletion"} {

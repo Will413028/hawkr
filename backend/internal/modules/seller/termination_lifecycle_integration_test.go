@@ -31,7 +31,7 @@ func (f *fixture) terminated(t *testing.T, ground TerminationGround) (int64, Sto
 	accountID, s := f.open(t)
 	m := f.terminate(t, s.StoreID, ground)
 	f.effect(t, m)
-	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || got.Closure.Closer() != ClosedByTermination {
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || !slices.Contains(got.Closure.Reasons, ClosedByTermination) {
 		t.Fatalf("終止之後要關店：%+v", got)
 	}
 	return accountID, s, f.measureOf(t, m.ID)

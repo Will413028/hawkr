@@ -67,7 +67,7 @@ func (f *fakeStores) LockNotRetired(_ context.Context, _ int64) error {
 func (f *fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	st := seller.Store{StoreID: id, Status: seller.Active, Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}}
+	st := seller.Store{StoreID: id, Status: seller.Active, Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true}}
 	if !f.suspended {
 		st.Sanctions = seller.NoSanctions()
 	}

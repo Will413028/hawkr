@@ -878,6 +878,38 @@ func OrderShippedBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單已出貨", Locale: uitext.ZhTW}
 }
 
+type OrderStoreClosedBuyerPaidArgs struct {
+	OrderNo string
+}
+
+func OrderStoreClosedBuyerPaid(l uitext.Locale, a OrderStoreClosedBuyerPaidArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because the seller stopped operating. You will receive a full refund.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因賣家停止營業而取消，款項會全額退款。", Locale: uitext.ZhTW}
+}
+
+func OrderStoreClosedBuyerTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order cancelled", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
+}
+
+type OrderStoreClosedBuyerUnpaidArgs struct {
+	OrderNo string
+}
+
+func OrderStoreClosedBuyerUnpaid(l uitext.Locale, a OrderStoreClosedBuyerUnpaidArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because the seller stopped operating.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因賣家停止營業而取消。", Locale: uitext.ZhTW}
+}
+
 func OrderStoreSuspendedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1484,6 +1516,26 @@ func StoreCaseInquiryTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "平台對你的店家發出詢問", Locale: uitext.ZhTW}
 }
 
+type StoreClosedBodyArgs struct {
+	Time string
+}
+
+func StoreClosedBody(l uitext.Locale, a StoreClosedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your store closed on " + a.Time + ". Payments that haven't been paid out yet will still be processed. Check the Seller Center for details.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "你的商店已於 " + a.Time + " 關閉。還沒撥出的款項會繼續處理，請到賣家中心查看。", Locale: uitext.ZhTW}
+}
+
+func StoreClosedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your store is closed", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商店已關閉", Locale: uitext.ZhTW}
+}
+
 type StoreContentTakenDownBodyArgs struct {
 	Count int
 	Time  string
@@ -1503,6 +1555,26 @@ func StoreContentTakenDownTitle(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Content from your store was taken down", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "店家內容已被下架", Locale: uitext.ZhTW}
+}
+
+type StoreDeletionRequestedBodyArgs struct {
+	Time string
+}
+
+func StoreDeletionRequestedBody(l uitext.Locale, a StoreDeletionRequestedBodyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We received your account deletion request on " + a.Time + ". Your store has stopped taking orders and will close once all orders and after-sales cases are finished. This request cannot be withdrawn. If this was not you, please contact support as soon as possible.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "我們於 " + a.Time + " 收到你的帳號刪除申請，你的商店已停止接單，訂單與售後全部結束後會關閉。此申請無法撤回。若這不是你的操作，請盡快聯絡客服。", Locale: uitext.ZhTW}
+}
+
+func StoreDeletionRequestedTitle(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We received your account deletion request; your store is closing", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "已收到帳號刪除申請，商店關閉中", Locale: uitext.ZhTW}
 }
 
 func StoreFollowedBody(l uitext.Locale) uitext.Message {
@@ -1702,24 +1774,24 @@ func StoreMeasureRevokedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "店家措施已撤銷", Locale: uitext.ZhTW}
 }
 
-type StorePendingDeletionBodyArgs struct {
+type StoreResumedBodyArgs struct {
 	Time string
 }
 
-func StorePendingDeletionBody(l uitext.Locale, a StorePendingDeletionBodyArgs) uitext.Message {
+func StoreResumedBody(l uitext.Locale, a StoreResumedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your account deletion request on " + a.Time + ". Your store has stopped operating and is waiting to be deleted. This request cannot be withdrawn. If this was not you, please contact support as soon as possible.", Locale: uitext.EN}
+		return uitext.Message{Text: "Your store reopened on " + a.Time + " and can take orders again.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "我們於 " + a.Time + " 收到你的帳號刪除申請，你的店家已停止經營並進入等待刪除，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "你的商店已於 " + a.Time + " 恢復營業，可以繼續接單。", Locale: uitext.ZhTW}
 }
 
-func StorePendingDeletionTitle(l uitext.Locale) uitext.Message {
+func StoreResumedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your account deletion request", Locale: uitext.EN}
+		return uitext.Message{Text: "Your store is open again", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "已收到帳號刪除申請，店家等待刪除", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "商店已恢復營業", Locale: uitext.ZhTW}
 }
 
 type StoreSuspendedBodyArgs struct {

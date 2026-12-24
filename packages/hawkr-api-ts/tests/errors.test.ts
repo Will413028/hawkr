@@ -304,9 +304,9 @@ describe("metadata", () => {
 	});
 
 	it("splits list values and treats missing or empty as an empty list", () => {
-		expect(metadataList("ONBOARDING_COMPLETE,NOT_PENDING_DELETION")).toEqual([
+		expect(metadataList("ONBOARDING_COMPLETE,NOT_CLOSING")).toEqual([
 			"ONBOARDING_COMPLETE",
-			"NOT_PENDING_DELETION",
+			"NOT_CLOSING",
 		]);
 		expect(metadataList("7")).toEqual(["7"]);
 		expect(metadataList("")).toEqual([]);

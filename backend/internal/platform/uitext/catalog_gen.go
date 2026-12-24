@@ -1531,7 +1531,7 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 		case "BUYER_REQUESTED":
 			return "Cancelled by the buyer", true
 		case "STORE_TERMINATED":
-			return "Seller suspended", true
+			return "Seller stopped operating", true
 		}
 	}
 	switch v {
@@ -1548,7 +1548,7 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 	case "BUYER_REQUESTED":
 		return "買家取消", true
 	case "STORE_TERMINATED":
-		return "賣家已停權", true
+		return "賣家已停止營業", true
 	}
 	return "", false
 }
@@ -3494,8 +3494,8 @@ func (t Text) SellerSellerRequirement(v string) (string, bool) {
 		return "logo", true
 	case "ADDRESS":
 		return "所在地", true
-	case "NOT_PENDING_DELETION":
-		return "店家未在刪除中", true
+	case "NOT_CLOSING":
+		return "店家未在關閉中", true
 	}
 	return "", false
 }

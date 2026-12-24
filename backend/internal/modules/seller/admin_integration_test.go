@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 
@@ -41,7 +43,7 @@ func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	ownerAccount, owner := f.open(t)
 	closed, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
-	if closed.Closure == nil || closed.Closure.Closer() != ClosedByOwner || closed.Closure.MeasureID() != nil {
+	if closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, ClosedByOwner) || len(closed.Closure.TerminationMeasureIDs) != 0 {
 		t.Fatalf("owner closure=%+v", closed.Closure)
 	}
 	if row := f.closureOf(t, owner.StoreID); row.by == nil || *row.by != "ACCOUNT_OWNER" || row.measureID != nil {
@@ -55,7 +57,7 @@ func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	}
 	read, err := f.module.Store(ctx, deleted.StoreID)
 	must(t, err)
-	if read.Closure == nil || read.Closure.Closer() != ClosedByDeletion {
+	if read.Closure == nil || !slices.Contains(read.Closure.Reasons, ClosedByDeletion) {
 		t.Fatalf("closure=%+v", read.Closure)
 	}
 }
@@ -75,7 +77,7 @@ func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	}
 	read, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if read.StoreName != "" || read.Closure == nil || read.Closure.Closer() != ClosedByOwner {
+	if read.StoreName != "" || read.Closure == nil || !slices.Contains(read.Closure.Reasons, ClosedByOwner) {
 		t.Fatalf("store=%+v closure=%+v", read, read.Closure)
 	}
 }
@@ -625,5 +627,30 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 	_, err = f.module.AdminRevealContact(ctx, actor, opened.StoreID+999, grounds)
 	if apperr.KindOf(err) != apperr.KindNotFound || len(records()) != 1 {
 		t.Fatalf("missing store = %v, records %v", err, records())
+	}
+}
+
+func TestDeletingAnAccountWhoseStoreIsAlreadyClosingStillAnnouncesTheDeletionOnce(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	account, s := f.open(t)
+	var reasons []ClosedBy
+	events.Subscribe(f.bus, func(_ context.Context, e StoreClosing) error {
+		reasons = append(reasons, e.Reason)
+		return nil
+	})
+	_, err := f.module.CloseCurrent(ctx, account)
+	must(t, err)
+	for range 2 {
+		must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, s.StoreID) }))
+	}
+	if !slices.Equal(reasons, []ClosedBy{ClosedByOwner, ClosedByDeletion}) {
+		t.Fatalf("StoreClosing reasons=%v", reasons)
+	}
+	read, err := f.module.Store(ctx, s.StoreID)
+	must(t, err)
+	if len(read.ClosingReasons) != 2 || WithdrawableByOwner(read.Status, read.ClosingReasons) {
+		t.Fatalf("closing reasons=%+v", read.ClosingReasons)
 	}
 }

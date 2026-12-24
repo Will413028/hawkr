@@ -680,7 +680,7 @@ func TestReplyReviewIsCheckedAgainstTheModulesMarketingCapability(t *testing.T) 
 	suspended := ownStore()
 	suspended.Status = seller.Active
 	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
-	suspended.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
+	suspended.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	wantBlocked := seller.Authorize(*suspended, declared.capability) != nil
 	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: suspended}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))
 	if err != nil {
@@ -713,7 +713,7 @@ func TestReplyReviewOfAnActiveStorePassesTheModulesCapabilityCheck(t *testing.T)
 	st := ownStore()
 	st.Status = seller.Active
 	st.Sanctions = seller.NoSanctions()
-	st.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
+	st.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: st}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

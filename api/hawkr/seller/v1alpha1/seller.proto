@@ -123,9 +123,11 @@ service SellerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-  // 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
   rpc CloseMyStore(CloseMyStoreRequest) returns (CloseMyStoreResponse);
+
+  rpc CancelMyStoreClosing(CancelMyStoreClosingRequest) returns (CancelMyStoreClosingResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 
   // SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
   // 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
@@ -313,9 +315,7 @@ enum StoreStatus {
   STORE_STATUS_UNSPECIFIED = 0;
   // 營業中。
   STORE_STATUS_ACTIVE = 1;
-  // 隨帳號刪除，等待未結訂單結束；不能做經營類的事。
-  STORE_STATUS_PENDING_DELETION = 2;
-  // 已關閉；只出現在 CloseMyStore 的回應。
+  STORE_STATUS_CLOSING = 2;
   STORE_STATUS_CLOSED = 3;
 }
 
@@ -371,7 +371,7 @@ enum SellerRequirement {
   // 有地址。
   SELLER_REQUIREMENT_ADDRESS = 6;
   // 店家沒有正在隨帳號刪除。
-  SELLER_REQUIREMENT_NOT_PENDING_DELETION = 7;
+  SELLER_REQUIREMENT_NOT_CLOSING = 7;
 }
 
 // StoreField 是店家上的一個欄位，值與 Store 的欄位一對一。送出 KYC 之前還缺的店家欄位
@@ -504,6 +504,21 @@ message GetMyStoreResponse {
   // 帳號此刻是否停權（任何一個店家的生效中措施都算）。與 capabilities 裡的 NOT_SUSPENDED 缺項來自同一次推導；
   // 停權的內容讀 ListMyMeasures(state=ACTIVE)。
   bool suspended = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  StoreClosing closing = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum StoreClosingKind {
+  STORE_CLOSING_KIND_UNSPECIFIED = 0;
+  STORE_CLOSING_KIND_ACCOUNT_OWNER = 1;
+  STORE_CLOSING_KIND_ACCOUNT_DELETION = 2;
+  STORE_CLOSING_KIND_TERMINATION = 3;
+}
+
+message StoreClosing {
+  repeated StoreClosingKind reasons = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 unsettled_order_count = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_cancel = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_unsettled_payouts = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetMyOnboardingRequest {}
@@ -850,7 +865,12 @@ message OrderStatusCounts {
 message CloseMyStoreRequest {}
 
 message CloseMyStoreResponse {
-  // 關閉後的店家：status 是 CLOSED，logo 與封面已清掉。
+  Store store = 1;
+}
+
+message CancelMyStoreClosingRequest {}
+
+message CancelMyStoreClosingResponse {
   Store store = 1;
 }
 

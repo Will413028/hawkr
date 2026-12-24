@@ -2,8 +2,9 @@
 
 import { useSellerSelf } from "@/lib/hooks/useSellerSelf";
 import {
+	isStoreClosed,
+	isStoreClosing,
 	isStoreMissing,
-	isStorePendingDeletion,
 	isStoreSuspended,
 	needsOnboarding,
 	storeImageUrls,
@@ -22,16 +23,20 @@ export function useSellerIdentity() {
 	const sellerId = store?.storeCode || store?.id || "";
 	const avatar = storeImageUrls(store).logoUrl ?? null;
 
+	const isClosing = isStoreClosing(self);
+
+	const isClosed = isStoreClosed(self);
+
 	const setupIncomplete =
-		profileMissing || (self !== null && needsOnboarding(self));
+		profileMissing ||
+		(self !== null && !isClosing && !isClosed && needsOnboarding(self));
 
 	const isSuspended = isStoreSuspended(self);
 
-	const isPendingDeletion = isStorePendingDeletion(self);
-
 	return {
 		avatar,
-		isPendingDeletion,
+		isClosed,
+		isClosing,
 		isSuspended,
 		loading,
 		ownerName,

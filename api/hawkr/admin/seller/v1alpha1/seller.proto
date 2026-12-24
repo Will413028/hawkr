@@ -108,7 +108,7 @@ enum StoreActionUnavailableReason {
   // 店家已關閉。
   STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED = 3;
   // 店家等待刪除（帳號刪除在等未完成的訂單）。
-  STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION = 4;
+  STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSING = 4;
   // 帳號有生效中的停權措施。
   STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED = 5;
 
@@ -130,15 +130,11 @@ enum StoreCloser {
   STORE_CLOSER_ACCOUNT_OWNER = 1;
   // 隨帳號刪除關閉。
   STORE_CLOSER_ACCOUNT_DELETION = 2;
-  // 終止合作生效且沒有未結訂單後由系統關店；關閉的措施是 Closure.measure_id。
   STORE_CLOSER_TERMINATION = 3;
 }
 
-// Closure 是店家目前這一次關閉的紀錄（店家恢復後這一次的紀錄結束、歷史留著，這裡不再有）。
-message Closure {
-
+message StoreClosingReason {
   StoreCloser closer = 1;
-  // closer 是 TERMINATION 時才有：造成關店的終止合作措施 id。
   string measure_id = 2;
 }
 
@@ -167,8 +163,7 @@ message Store {
   google.protobuf.Timestamp update_time = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 關店的時間；沒有關閉時不設。
   google.protobuf.Timestamp close_time = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 關店的紀錄；已關閉的店一定有，沒有關閉時不設。
-  Closure closure = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated StoreClosingReason closing_reasons = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.common.v1alpha1.PostalAddress address = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 聯絡人姓名；沒有填或個資清除之後是空字串。
   string contact_name = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -186,7 +181,7 @@ message StoreListItem {
   optional hawkr.seller.v1alpha1.KYCStatus kyc_status = 2;
   // 帳號此刻是否停權（任何一個店家的生效中措施都算）。
   bool suspended = 3;
-  // 店家此刻不能被代行營運的店家狀態原因（已關閉、等待刪除、停權），與代行 preflight 的店家狀態檢查同一個規則；空不表示能代行：
+  // 店家此刻不能被代行營運的店家狀態原因（已關閉、關閉中、停權），與代行 preflight 的店家狀態檢查同一個規則；空不表示能代行：
   // 授權、管理員資格與進行中的代行在 preflight 判斷。
   repeated StoreActionUnavailability delegation_unavailabilities = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

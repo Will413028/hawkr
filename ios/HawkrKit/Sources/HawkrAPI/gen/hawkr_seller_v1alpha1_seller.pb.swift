@@ -71,11 +71,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreStatus: SwiftProtobuf.Enum, S
 
   /// 營業中。
   case active // = 1
-
-  /// 隨帳號刪除，等待未結訂單結束；不能做經營類的事。
-  case pendingDeletion // = 2
-
-  /// 已關閉；只出現在 CloseMyStore 的回應。
+  case closing // = 2
   case closed // = 3
   case UNRECOGNIZED(Int)
 
@@ -87,7 +83,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreStatus: SwiftProtobuf.Enum, S
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .active
-    case 2: self = .pendingDeletion
+    case 2: self = .closing
     case 3: self = .closed
     default: self = .UNRECOGNIZED(rawValue)
     }
@@ -97,7 +93,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreStatus: SwiftProtobuf.Enum, S
     switch self {
     case .unspecified: return 0
     case .active: return 1
-    case .pendingDeletion: return 2
+    case .closing: return 2
     case .closed: return 3
     case .UNRECOGNIZED(let i): return i
     }
@@ -107,7 +103,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreStatus: SwiftProtobuf.Enum, S
   public static let allCases: [Hawkr_Seller_V1alpha1_StoreStatus] = [
     .unspecified,
     .active,
-    .pendingDeletion,
+    .closing,
     .closed,
   ]
 
@@ -245,7 +241,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_SellerRequirement: SwiftProtobuf.E
   case address // = 6
 
   /// 店家沒有正在隨帳號刪除。
-  case notPendingDeletion // = 7
+  case notClosing // = 7
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -261,7 +257,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_SellerRequirement: SwiftProtobuf.E
     case 4: self = .storeName
     case 5: self = .logo
     case 6: self = .address
-    case 7: self = .notPendingDeletion
+    case 7: self = .notClosing
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -275,7 +271,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_SellerRequirement: SwiftProtobuf.E
     case .storeName: return 4
     case .logo: return 5
     case .address: return 6
-    case .notPendingDeletion: return 7
+    case .notClosing: return 7
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -289,7 +285,7 @@ public nonisolated enum Hawkr_Seller_V1alpha1_SellerRequirement: SwiftProtobuf.E
     .storeName,
     .logo,
     .address,
-    .notPendingDeletion,
+    .notClosing,
   ]
 
 }
@@ -401,6 +397,48 @@ public nonisolated enum Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: Swi
     .suspended,
     .accountDeleting,
     .storeExists,
+  ]
+
+}
+
+public nonisolated enum Hawkr_Seller_V1alpha1_StoreClosingKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case accountOwner // = 1
+  case accountDeletion // = 2
+  case termination // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .accountOwner
+    case 2: self = .accountDeletion
+    case 3: self = .termination
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .accountOwner: return 1
+    case .accountDeletion: return 2
+    case .termination: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hawkr_Seller_V1alpha1_StoreClosingKind] = [
+    .unspecified,
+    .accountOwner,
+    .accountDeletion,
+    .termination,
   ]
 
 }
@@ -2228,12 +2266,40 @@ public nonisolated struct Hawkr_Seller_V1alpha1_GetMyStoreResponse: Sendable {
   /// 停權的內容讀 ListMyMeasures(state=ACTIVE)。
   public var suspended: Bool = false
 
+  public var closing: Hawkr_Seller_V1alpha1_StoreClosing {
+    get {_closing ?? Hawkr_Seller_V1alpha1_StoreClosing()}
+    set {_closing = newValue}
+  }
+  /// Returns true if `closing` has been explicitly set.
+  public var hasClosing: Bool {self._closing != nil}
+  /// Clears the value of `closing`. Subsequent reads from it will return its default value.
+  public mutating func clearClosing() {self._closing = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _store: Hawkr_Seller_V1alpha1_Store? = nil
   fileprivate var _stats: Hawkr_Seller_V1alpha1_StoreStats? = nil
+  fileprivate var _closing: Hawkr_Seller_V1alpha1_StoreClosing? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_StoreClosing: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var reasons: [Hawkr_Seller_V1alpha1_StoreClosingKind] = []
+
+  public var unsettledOrderCount: Int32 = 0
+
+  public var canCancel: Bool = false
+
+  public var hasUnsettledPayouts_p: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Hawkr_Seller_V1alpha1_GetMyOnboardingRequest: Sendable {
@@ -3345,7 +3411,37 @@ public nonisolated struct Hawkr_Seller_V1alpha1_CloseMyStoreResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// 關閉後的店家：status 是 CLOSED，logo 與封面已清掉。
+  public var store: Hawkr_Seller_V1alpha1_Store {
+    get {_store ?? Hawkr_Seller_V1alpha1_Store()}
+    set {_store = newValue}
+  }
+  /// Returns true if `store` has been explicitly set.
+  public var hasStore: Bool {self._store != nil}
+  /// Clears the value of `store`. Subsequent reads from it will return its default value.
+  public mutating func clearStore() {self._store = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _store: Hawkr_Seller_V1alpha1_Store? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_CancelMyStoreClosingRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_CancelMyStoreClosingResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
   public var store: Hawkr_Seller_V1alpha1_Store {
     get {_store ?? Hawkr_Seller_V1alpha1_Store()}
     set {_store = newValue}
@@ -5248,7 +5344,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_AgreementKind: SwiftProtobuf._ProtoN
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_StoreStatus: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STORE_STATUS_UNSPECIFIED\0\u{1}STORE_STATUS_ACTIVE\0\u{1}STORE_STATUS_PENDING_DELETION\0\u{1}STORE_STATUS_CLOSED\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STORE_STATUS_UNSPECIFIED\0\u{1}STORE_STATUS_ACTIVE\0\u{1}STORE_STATUS_CLOSING\0\u{1}STORE_STATUS_CLOSED\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_SellerCapability: SwiftProtobuf._ProtoNameProviding {
@@ -5256,7 +5352,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_SellerCapability: SwiftProtobuf._Pro
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_SellerRequirement: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SELLER_REQUIREMENT_UNSPECIFIED\0\u{1}SELLER_REQUIREMENT_STORE_ACTIVE\0\u{1}SELLER_REQUIREMENT_NOT_SUSPENDED\0\u{1}SELLER_REQUIREMENT_ONBOARDING_COMPLETE\0\u{1}SELLER_REQUIREMENT_STORE_NAME\0\u{1}SELLER_REQUIREMENT_LOGO\0\u{1}SELLER_REQUIREMENT_ADDRESS\0\u{1}SELLER_REQUIREMENT_NOT_PENDING_DELETION\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SELLER_REQUIREMENT_UNSPECIFIED\0\u{1}SELLER_REQUIREMENT_STORE_ACTIVE\0\u{1}SELLER_REQUIREMENT_NOT_SUSPENDED\0\u{1}SELLER_REQUIREMENT_ONBOARDING_COMPLETE\0\u{1}SELLER_REQUIREMENT_STORE_NAME\0\u{1}SELLER_REQUIREMENT_LOGO\0\u{1}SELLER_REQUIREMENT_ADDRESS\0\u{1}SELLER_REQUIREMENT_NOT_CLOSING\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_StoreField: SwiftProtobuf._ProtoNameProviding {
@@ -5265,6 +5361,10 @@ nonisolated extension Hawkr_Seller_V1alpha1_StoreField: SwiftProtobuf._ProtoName
 
 nonisolated extension Hawkr_Seller_V1alpha1_StoreOpeningUnavailableReason: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STORE_OPENING_UNAVAILABLE_REASON_UNSPECIFIED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_TERMINATED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_SUSPENDED\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING\0\u{1}STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS\0")
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_StoreClosingKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STORE_CLOSING_KIND_UNSPECIFIED\0\u{1}STORE_CLOSING_KIND_ACCOUNT_OWNER\0\u{1}STORE_CLOSING_KIND_ACCOUNT_DELETION\0\u{1}STORE_CLOSING_KIND_TERMINATION\0")
 }
 
 nonisolated extension Hawkr_Seller_V1alpha1_OnboardingTaskId: SwiftProtobuf._ProtoNameProviding {
@@ -5903,7 +6003,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyStoreRequest: SwiftProtobuf.Mes
 
 nonisolated extension Hawkr_Seller_V1alpha1_GetMyStoreResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetMyStoreResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0\u{1}capabilities\0\u{1}stats\0\u{1}suspended\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0\u{1}capabilities\0\u{1}stats\0\u{1}suspended\0\u{1}closing\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5915,6 +6015,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyStoreResponse: SwiftProtobuf.Me
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.capabilities) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._stats) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.suspended) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._closing) }()
       default: break
       }
     }
@@ -5937,6 +6038,9 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyStoreResponse: SwiftProtobuf.Me
     if self.suspended != false {
       try visitor.visitSingularBoolField(value: self.suspended, fieldNumber: 4)
     }
+    try { if let v = self._closing {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5945,6 +6049,52 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyStoreResponse: SwiftProtobuf.Me
     if lhs.capabilities != rhs.capabilities {return false}
     if lhs._stats != rhs._stats {return false}
     if lhs.suspended != rhs.suspended {return false}
+    if lhs._closing != rhs._closing {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_StoreClosing: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".StoreClosing"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}reasons\0\u{3}unsettled_order_count\0\u{3}can_cancel\0\u{3}has_unsettled_payouts\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedEnumField(value: &self.reasons) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.unsettledOrderCount) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.canCancel) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.hasUnsettledPayouts_p) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.reasons.isEmpty {
+      try visitor.visitPackedEnumField(value: self.reasons, fieldNumber: 1)
+    }
+    if self.unsettledOrderCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.unsettledOrderCount, fieldNumber: 2)
+    }
+    if self.canCancel != false {
+      try visitor.visitSingularBoolField(value: self.canCancel, fieldNumber: 3)
+    }
+    if self.hasUnsettledPayouts_p != false {
+      try visitor.visitSingularBoolField(value: self.hasUnsettledPayouts_p, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_StoreClosing, rhs: Hawkr_Seller_V1alpha1_StoreClosing) -> Bool {
+    if lhs.reasons != rhs.reasons {return false}
+    if lhs.unsettledOrderCount != rhs.unsettledOrderCount {return false}
+    if lhs.canCancel != rhs.canCancel {return false}
+    if lhs.hasUnsettledPayouts_p != rhs.hasUnsettledPayouts_p {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7865,6 +8015,59 @@ nonisolated extension Hawkr_Seller_V1alpha1_CloseMyStoreResponse: SwiftProtobuf.
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_CloseMyStoreResponse, rhs: Hawkr_Seller_V1alpha1_CloseMyStoreResponse) -> Bool {
+    if lhs._store != rhs._store {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_CancelMyStoreClosingRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CancelMyStoreClosingRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_CancelMyStoreClosingRequest, rhs: Hawkr_Seller_V1alpha1_CancelMyStoreClosingRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_CancelMyStoreClosingResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CancelMyStoreClosingResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}store\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._store) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._store {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_CancelMyStoreClosingResponse, rhs: Hawkr_Seller_V1alpha1_CancelMyStoreClosingResponse) -> Bool {
     if lhs._store != rhs._store {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true

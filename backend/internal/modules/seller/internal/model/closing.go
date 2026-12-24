@@ -27,21 +27,22 @@ type Closure struct {
 	TerminationMeasureIDs []uuid.UUID
 }
 
-func (c Closure) Closer() ClosedBy {
-	for _, k := range []ClosedBy{ClosedByTermination, ClosedByDeletion, ClosedByOwner} {
-		if slices.Contains(c.Reasons, k) {
-			return k
+func (c Closure) ReasonList() []ClosingReason {
+	var out []ClosingReason
+	for _, k := range c.Reasons {
+		if k != ClosedByTermination {
+			out = append(out, ClosingReason{Kind: k})
+			continue
+		}
+		for _, id := range c.TerminationMeasureIDs {
+			out = append(out, TerminationClosing(id))
 		}
 	}
-	return ""
+	return out
 }
 
-func (c Closure) MeasureID() *uuid.UUID {
-	if len(c.TerminationMeasureIDs) == 0 {
-		return nil
-	}
-	id := c.TerminationMeasureIDs[0]
-	return &id
+func WithdrawableByOwner(status Status, reasons []ClosingReason) bool {
+	return status == Closing && len(reasons) == 1 && reasons[0].Kind == ClosedByOwner
 }
 
 func (c Closure) UndoneByRevoking(revoked []uuid.UUID) bool {

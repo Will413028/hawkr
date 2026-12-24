@@ -24,7 +24,7 @@ func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 	}
 	cases := map[Requirement]func(*Store){
 		RequirementActive:             func(s *Store) { s.Conditions.Active = false },
-		RequirementNotPendingDeletion: func(s *Store) { s.Conditions.NotPendingDeletion = false },
+		RequirementNotClosing:         func(s *Store) { s.Conditions.NotClosing = false },
 		RequirementNotSuspended:       func(s *Store) { s.Sanctions = sanctionsOf(true) },
 		RequirementOnboardingComplete: func(s *Store) { s.Conditions.TransfersActive = false },
 		RequirementStoreName:          func(s *Store) { s.Conditions.StoreName = false },

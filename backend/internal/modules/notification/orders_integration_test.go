@@ -319,3 +319,35 @@ func TestADelegateCancellationTellsTheStoreOwnerOnceAndAnOwnerCancellationDoesNo
 		t.Fatalf("store owner channels = %v", got)
 	}
 }
+
+func TestATerminationCancelTellsTheBuyerWhetherMoneyComesBack(t *testing.T) {
+	e := setupOrders(t)
+	checkout := uuid.NewV7()
+	paid := e.cancelled(nil, "OP", ordering.CancelReasonStoreTerminated, []string{"OP"}, nil)
+	paid.Paid, paid.RefundAmount = true, 100
+	unpaid := e.cancelled(&checkout, "OU", ordering.CancelReasonStoreTerminated, []string{"OU", "OG"}, nil)
+	groupMate := e.cancelled(&checkout, "OG", ordering.CancelReasonCheckoutGroupCancelled, []string{"OU", "OG"}, nil)
+	groupMate.StoreTerminated, unpaid.StoreTerminated = true, true
+	for _, c := range []ordering.OrderCancelled{paid, unpaid, unpaid, groupMate} {
+		emit(t, e.fixture, c)
+	}
+	rows, err := e.db.Pool().Query(context.Background(), `SELECT params->>'order_no' || ' ' || (params->>'refunded') FROM notification.inbox_items WHERE account_id = $1 AND type = 'order_store_closed_buyer' ORDER BY 1`, e.buyerAccount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, s)
+	}
+	if !slices.Equal(got, []string{"OP true", "OU false"}) {
+		t.Fatalf("終止取消的通知 %v", got)
+	}
+	if n := e.intents(t, "order_payment_timeout_buyer"); n != 0 {
+		t.Fatalf("終止造成的群組取消不該走逾時通知：%d", n)
+	}
+}

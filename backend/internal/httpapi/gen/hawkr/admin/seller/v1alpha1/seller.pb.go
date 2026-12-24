@@ -54,7 +54,7 @@ const (
 	// 店家已關閉。
 	StoreActionUnavailableReason_STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED StoreActionUnavailableReason = 3
 	// 店家等待刪除（帳號刪除在等未完成的訂單）。
-	StoreActionUnavailableReason_STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION StoreActionUnavailableReason = 4
+	StoreActionUnavailableReason_STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSING StoreActionUnavailableReason = 4
 	// 帳號有生效中的停權措施。
 	StoreActionUnavailableReason_STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED StoreActionUnavailableReason = 5
 )
@@ -66,16 +66,16 @@ var (
 		1: "STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_SUBMITTED",
 		2: "STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_BUSINESS",
 		3: "STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED",
-		4: "STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION",
+		4: "STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSING",
 		5: "STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED",
 	}
 	StoreActionUnavailableReason_value = map[string]int32{
-		"STORE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED":            0,
-		"STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_SUBMITTED":      1,
-		"STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_BUSINESS":       2,
-		"STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED":           3,
-		"STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION": 4,
-		"STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED":      5,
+		"STORE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED":       0,
+		"STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_SUBMITTED": 1,
+		"STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_BUSINESS":  2,
+		"STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED":      3,
+		"STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSING":     4,
+		"STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED": 5,
 	}
 )
 
@@ -115,8 +115,7 @@ const (
 	StoreCloser_STORE_CLOSER_ACCOUNT_OWNER StoreCloser = 1
 	// 隨帳號刪除關閉。
 	StoreCloser_STORE_CLOSER_ACCOUNT_DELETION StoreCloser = 2
-	// 終止合作生效且沒有未結訂單後由系統關店；關閉的措施是 Closure.measure_id。
-	StoreCloser_STORE_CLOSER_TERMINATION StoreCloser = 3
+	StoreCloser_STORE_CLOSER_TERMINATION      StoreCloser = 3
 )
 
 // Enum value maps for StoreCloser.
@@ -443,30 +442,28 @@ func (x *StoreActionUnavailability) GetMessage() *errdetails.LocalizedMessage {
 	return nil
 }
 
-// Closure 是店家目前這一次關閉的紀錄（店家恢復後這一次的紀錄結束、歷史留著，這裡不再有）。
-type Closure struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Closer StoreCloser            `protobuf:"varint,1,opt,name=closer,proto3,enum=hawkr.admin.seller.v1alpha1.StoreCloser" json:"closer,omitempty"`
-	// closer 是 TERMINATION 時才有：造成關店的終止合作措施 id。
-	MeasureId     string `protobuf:"bytes,2,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
+type StoreClosingReason struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Closer        StoreCloser            `protobuf:"varint,1,opt,name=closer,proto3,enum=hawkr.admin.seller.v1alpha1.StoreCloser" json:"closer,omitempty"`
+	MeasureId     string                 `protobuf:"bytes,2,opt,name=measure_id,json=measureId,proto3" json:"measure_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Closure) Reset() {
-	*x = Closure{}
+func (x *StoreClosingReason) Reset() {
+	*x = StoreClosingReason{}
 	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Closure) String() string {
+func (x *StoreClosingReason) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Closure) ProtoMessage() {}
+func (*StoreClosingReason) ProtoMessage() {}
 
-func (x *Closure) ProtoReflect() protoreflect.Message {
+func (x *StoreClosingReason) ProtoReflect() protoreflect.Message {
 	mi := &file_hawkr_admin_seller_v1alpha1_seller_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -478,19 +475,19 @@ func (x *Closure) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Closure.ProtoReflect.Descriptor instead.
-func (*Closure) Descriptor() ([]byte, []int) {
+// Deprecated: Use StoreClosingReason.ProtoReflect.Descriptor instead.
+func (*StoreClosingReason) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *Closure) GetCloser() StoreCloser {
+func (x *StoreClosingReason) GetCloser() StoreCloser {
 	if x != nil {
 		return x.Closer
 	}
 	return StoreCloser_STORE_CLOSER_UNSPECIFIED
 }
 
-func (x *Closure) GetMeasureId() string {
+func (x *StoreClosingReason) GetMeasureId() string {
 	if x != nil {
 		return x.MeasureId
 	}
@@ -521,10 +518,9 @@ type Store struct {
 	// 店家資料最後一次被編輯的時間。
 	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	// 關店的時間；沒有關閉時不設。
-	CloseTime *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
-	// 關店的紀錄；已關閉的店一定有，沒有關閉時不設。
-	Closure *Closure                `protobuf:"bytes,16,opt,name=closure,proto3" json:"closure,omitempty"`
-	Address *v1alpha1.PostalAddress `protobuf:"bytes,17,opt,name=address,proto3" json:"address,omitempty"`
+	CloseTime      *timestamppb.Timestamp  `protobuf:"bytes,15,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
+	ClosingReasons []*StoreClosingReason   `protobuf:"bytes,16,rep,name=closing_reasons,json=closingReasons,proto3" json:"closing_reasons,omitempty"`
+	Address        *v1alpha1.PostalAddress `protobuf:"bytes,17,opt,name=address,proto3" json:"address,omitempty"`
 	// 聯絡人姓名；沒有填或個資清除之後是空字串。
 	ContactName string `protobuf:"bytes,18,opt,name=contact_name,json=contactName,proto3" json:"contact_name,omitempty"`
 	// 聯絡人手機；沒有填或個資清除之後是空字串。
@@ -670,9 +666,9 @@ func (x *Store) GetCloseTime() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *Store) GetClosure() *Closure {
+func (x *Store) GetClosingReasons() []*StoreClosingReason {
 	if x != nil {
-		return x.Closure
+		return x.ClosingReasons
 	}
 	return nil
 }
@@ -713,7 +709,7 @@ type StoreListItem struct {
 	KycStatus *v1alpha11.KYCStatus `protobuf:"varint,2,opt,name=kyc_status,json=kycStatus,proto3,enum=hawkr.seller.v1alpha1.KYCStatus,oneof" json:"kyc_status,omitempty"`
 	// 帳號此刻是否停權（任何一個店家的生效中措施都算）。
 	Suspended bool `protobuf:"varint,3,opt,name=suspended,proto3" json:"suspended,omitempty"`
-	// 店家此刻不能被代行營運的店家狀態原因（已關閉、等待刪除、停權），與代行 preflight 的店家狀態檢查同一個規則；空不表示能代行：
+	// 店家此刻不能被代行營運的店家狀態原因（已關閉、關閉中、停權），與代行 preflight 的店家狀態檢查同一個規則；空不表示能代行：
 	// 授權、管理員資格與進行中的代行在 preflight 判斷。
 	DelegationUnavailabilities []*StoreActionUnavailability `protobuf:"bytes,4,rep,name=delegation_unavailabilities,json=delegationUnavailabilities,proto3" json:"delegation_unavailabilities,omitempty"`
 	unknownFields              protoimpl.UnknownFields
@@ -3290,11 +3286,11 @@ const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"(hawkr/admin/seller/v1alpha1/seller.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a0hawkr/admin/common/v1alpha1/contact_reveal.proto\x1a)hawkr/admin/seller/v1alpha1/measure.proto\x1a$hawkr/common/v1alpha1/deadline.proto\x1a!hawkr/common/v1alpha1/image.proto\x1a\"hawkr/common/v1alpha1/limits.proto\x1a*hawkr/common/v1alpha1/postal_address.proto\x1a\"hawkr/seller/v1alpha1/seller.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb0\x01\n" +
 	"\x19StoreActionUnavailability\x12V\n" +
 	"\x06reason\x18\x01 \x01(\x0e29.hawkr.admin.seller.v1alpha1.StoreActionUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
-	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"j\n" +
-	"\aClosure\x12@\n" +
+	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"u\n" +
+	"\x12StoreClosingReason\x12@\n" +
 	"\x06closer\x18\x01 \x01(\x0e2(.hawkr.admin.seller.v1alpha1.StoreCloserR\x06closer\x12\x1d\n" +
 	"\n" +
-	"measure_id\x18\x02 \x01(\tR\tmeasureId\"\xda\a\n" +
+	"measure_id\x18\x02 \x01(\tR\tmeasureId\"\xf4\a\n" +
 	"\x05Store\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\"\n" +
 	"\n" +
@@ -3319,8 +3315,8 @@ const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\vupdate_time\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"updateTime\x12>\n" +
 	"\n" +
-	"close_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcloseTime\x12C\n" +
-	"\aclosure\x18\x10 \x01(\v2$.hawkr.admin.seller.v1alpha1.ClosureB\x03\xe0A\x03R\aclosure\x12C\n" +
+	"close_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcloseTime\x12]\n" +
+	"\x0fclosing_reasons\x18\x10 \x03(\v2/.hawkr.admin.seller.v1alpha1.StoreClosingReasonB\x03\xe0A\x03R\x0eclosingReasons\x12C\n" +
 	"\aaddress\x18\x11 \x01(\v2$.hawkr.common.v1alpha1.PostalAddressB\x03\xe0A\x03R\aaddress\x12&\n" +
 	"\fcontact_name\x18\x12 \x01(\tB\x03\xe0A\x03R\vcontactName\x12*\n" +
 	"\x0econtact_mobile\x18\x13 \x01(\tB\x03\xe0A\x03R\rcontactMobile\x12(\n" +
@@ -3542,13 +3538,13 @@ const file_hawkr_admin_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x1dRequeryKYCRegistrationRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"\x82\x01\n" +
 	"\x1eRequeryKYCRegistrationResponse\x12`\n" +
-	"\x12registration_check\x18\x01 \x01(\v21.hawkr.admin.seller.v1alpha1.KYCRegistrationCheckR\x11registrationCheck*\xe1\x02\n" +
+	"\x12registration_check\x18\x01 \x01(\v21.hawkr.admin.seller.v1alpha1.KYCRegistrationCheckR\x11registrationCheck*\xd8\x02\n" +
 	"\x1cStoreActionUnavailableReason\x12/\n" +
 	"+STORE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED\x10\x00\x125\n" +
 	"1STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_SUBMITTED\x10\x01\x124\n" +
 	"0STORE_ACTION_UNAVAILABLE_REASON_KYC_NOT_BUSINESS\x10\x02\x120\n" +
-	",STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED\x10\x03\x12:\n" +
-	"6STORE_ACTION_UNAVAILABLE_REASON_STORE_PENDING_DELETION\x10\x04\x125\n" +
+	",STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSED\x10\x03\x121\n" +
+	"-STORE_ACTION_UNAVAILABLE_REASON_STORE_CLOSING\x10\x04\x125\n" +
 	"1STORE_ACTION_UNAVAILABLE_REASON_ACCOUNT_SUSPENDED\x10\x05*\x8c\x01\n" +
 	"\vStoreCloser\x12\x1c\n" +
 	"\x18STORE_CLOSER_UNSPECIFIED\x10\x00\x12\x1e\n" +
@@ -3615,7 +3611,7 @@ var file_hawkr_admin_seller_v1alpha1_seller_proto_goTypes = []any{
 	(KYCRegistrationOutcome)(0),             // 4: hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome
 	(KYCRegistrationStatus)(0),              // 5: hawkr.admin.seller.v1alpha1.KYCRegistrationStatus
 	(*StoreActionUnavailability)(nil),       // 6: hawkr.admin.seller.v1alpha1.StoreActionUnavailability
-	(*Closure)(nil),                         // 7: hawkr.admin.seller.v1alpha1.Closure
+	(*StoreClosingReason)(nil),              // 7: hawkr.admin.seller.v1alpha1.StoreClosingReason
 	(*Store)(nil),                           // 8: hawkr.admin.seller.v1alpha1.Store
 	(*StoreListItem)(nil),                   // 9: hawkr.admin.seller.v1alpha1.StoreListItem
 	(*KYCSummary)(nil),                      // 10: hawkr.admin.seller.v1alpha1.KYCSummary
@@ -3670,14 +3666,14 @@ var file_hawkr_admin_seller_v1alpha1_seller_proto_goTypes = []any{
 var file_hawkr_admin_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	0,  // 0: hawkr.admin.seller.v1alpha1.StoreActionUnavailability.reason:type_name -> hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason
 	44, // 1: hawkr.admin.seller.v1alpha1.StoreActionUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	1,  // 2: hawkr.admin.seller.v1alpha1.Closure.closer:type_name -> hawkr.admin.seller.v1alpha1.StoreCloser
+	1,  // 2: hawkr.admin.seller.v1alpha1.StoreClosingReason.closer:type_name -> hawkr.admin.seller.v1alpha1.StoreCloser
 	45, // 3: hawkr.admin.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
 	45, // 4: hawkr.admin.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
 	46, // 5: hawkr.admin.seller.v1alpha1.Store.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
 	47, // 6: hawkr.admin.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
 	47, // 7: hawkr.admin.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
 	47, // 8: hawkr.admin.seller.v1alpha1.Store.close_time:type_name -> google.protobuf.Timestamp
-	7,  // 9: hawkr.admin.seller.v1alpha1.Store.closure:type_name -> hawkr.admin.seller.v1alpha1.Closure
+	7,  // 9: hawkr.admin.seller.v1alpha1.Store.closing_reasons:type_name -> hawkr.admin.seller.v1alpha1.StoreClosingReason
 	48, // 10: hawkr.admin.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
 	8,  // 11: hawkr.admin.seller.v1alpha1.StoreListItem.store:type_name -> hawkr.admin.seller.v1alpha1.Store
 	49, // 12: hawkr.admin.seller.v1alpha1.StoreListItem.kyc_status:type_name -> hawkr.seller.v1alpha1.KYCStatus

@@ -505,6 +505,7 @@ type Measure struct {
 	EndsAt                      *time.Time
 	TerminationGround           *TerminationGround
 	DerivedFromMeasureID        *uuid.UUID
+	CancelUnshippedOrders       bool
 	Derivation                  *MeasureDerivation
 	State                       MeasureState
 	ReadAt                      time.Time

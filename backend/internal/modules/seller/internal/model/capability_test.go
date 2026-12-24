@@ -18,7 +18,7 @@ var (
 
 func conditionsOf(status Status, kyc bool) Conditions {
 	return Conditions{
-		Derived: true, Active: status != Closed, NotPendingDeletion: status != Closing, KYCApproved: kyc, TransfersActive: kyc,
+		Derived: true, Active: status != Closed, NotClosing: status != Closing, KYCApproved: kyc, TransfersActive: kyc,
 		StoreName: true, Logo: true, Address: true,
 	}
 }
@@ -103,7 +103,7 @@ func TestCapabilitiesOfPendingDeletionWithholdsBusinessCapabilitiesAndClose(t *t
 	for _, c := range Capabilities() {
 		st := statusOf(t, got, c)
 		denied := slices.Contains(businessCapabilities, c) || c == CapAccountClose
-		if denied && (st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotPendingDeletion})) {
+		if denied && (st.Active || !slices.Equal(st.Missing, []Requirement{RequirementNotClosing})) {
 			t.Fatalf("%s = %+v", c, st)
 		}
 		if !denied && !st.Active {
@@ -200,8 +200,8 @@ func TestAuthorizeDenialsCarryTheirReason(t *testing.T) {
 		c    Capability
 		want string
 	}{
-		{"pending deletion", fullStore(Closing, false), CapStorefrontWrite, "NOT_PENDING_DELETION"},
-		{"pending deletion close", fullStore(Closing, false), CapAccountClose, "NOT_PENDING_DELETION"},
+		{"pending deletion", fullStore(Closing, false), CapStorefrontWrite, "NOT_CLOSING"},
+		{"pending deletion close", fullStore(Closing, false), CapAccountClose, "NOT_CLOSING"},
 	}
 	for _, tc := range cases {
 		ae := errorOf(t, Authorize(tc.s, tc.c))

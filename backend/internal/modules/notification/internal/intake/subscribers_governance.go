@@ -75,7 +75,19 @@ func (s *Service) OnStoreClosing(ctx context.Context, e seller.StoreClosing) err
 	if e.Reason != seller.ClosedByDeletion {
 		return nil
 	}
-	return s.Accept(ctx, "store_pending_deletion", registry.StorePendingDeletionParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_deletion_requested", registry.StoreDeletionRequestedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreClosed(ctx context.Context, e seller.StoreClosed) error {
+	return s.Accept(ctx, "store_closed", registry.StoreClosedParams{AccountID: e.AccountID, StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreResumed(ctx context.Context, e seller.StoreResumed) error {
+	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{AccountID: e.AccountID, StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreReopened(ctx context.Context, e seller.StoreReopened) error {
+	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{AccountID: e.AccountID, StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {

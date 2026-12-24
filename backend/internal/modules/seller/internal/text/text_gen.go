@@ -1096,12 +1096,12 @@ func StoreActionUnavailableStoreClosedReviewKyc() uitext.Message {
 	return uitext.Message{Text: "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。", Locale: uitext.ZhTW}
 }
 
-func StoreActionUnavailableStorePendingDeletionDelegate() uitext.Message {
-	return uitext.Message{Text: "店家等待刪除，無法代行。", Locale: uitext.ZhTW}
+func StoreActionUnavailableStoreClosingDelegate() uitext.Message {
+	return uitext.Message{Text: "店家關閉中，無法代行。", Locale: uitext.ZhTW}
 }
 
-func StoreActionUnavailableStorePendingDeletionReviewKyc() uitext.Message {
-	return uitext.Message{Text: "店家等待刪除，這份商家認證申請不再審核。", Locale: uitext.ZhTW}
+func StoreActionUnavailableStoreClosingReviewKyc() uitext.Message {
+	return uitext.Message{Text: "店家關閉中，這份商家認證申請暫不審核。", Locale: uitext.ZhTW}
 }
 
 func TerminationEffectImmediate() uitext.Message {

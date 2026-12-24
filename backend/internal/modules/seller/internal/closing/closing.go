@@ -100,7 +100,7 @@ func (s *Service) CloseForDeletion(ctx context.Context, storeID int64) error {
 		if current.Status == string(model.Closed) {
 			return nil
 		}
-		if err := s.addReason(ctx, q, current.StoreID, model.DeletionClosing()); err != nil {
+		if _, err := s.addReason(ctx, q, current.StoreID, model.DeletionClosing()); err != nil {
 			return err
 		}
 		return s.close(ctx, q, current)
@@ -208,31 +208,40 @@ func (s *Service) changeOwnStore(ctx context.Context, accountID int64, change fu
 	return out, nil
 }
 
-func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID int64, reason model.ClosingReason) error {
-	return q.AddClosingReason(ctx, store.AddClosingReasonParams{StoreID: storeID, Kind: string(reason.Kind), SourceID: reason.SourceID, Now: s.now(), CancelUnshippedOrders: reason.CancelUnshippedOrders})
+func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID int64, reason model.ClosingReason) (bool, error) {
+	added, err := q.AddClosingReason(ctx, store.AddClosingReasonParams{StoreID: storeID, Kind: string(reason.Kind), SourceID: reason.SourceID, Now: s.now(), CancelUnshippedOrders: reason.CancelUnshippedOrders})
+	return added == 1, err
 }
 
 func (s *Service) enter(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason) error {
 	if current.Status == string(model.Closed) {
 		return nil
 	}
-	if err := s.addReason(ctx, q, current.StoreID, reason); err != nil {
+	added, err := s.addReason(ctx, q, current.StoreID, reason)
+	if err != nil {
 		return err
 	}
+	now := s.now()
 	if current.Status != string(model.Active) {
+		if added && reason.Kind == model.ClosedByDeletion {
+			return s.publishClosing(ctx, current, reason, now)
+		}
 		return nil
 	}
-	now := s.now()
 	if err := q.MarkClosing(ctx, store.MarkClosingParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
 	}
-	if err := events.Publish(ctx, s.d.Events, model.StoreClosing{
-		EventID: uuid.NewV7(), OccurredAt: now,
-		StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID, Reason: reason.Kind,
-	}); err != nil {
+	if err := s.publishClosing(ctx, current, reason, now); err != nil {
 		return err
 	}
 	return stint.Invalidate(ctx, s.d.Jobs, current)
+}
+
+func (s *Service) publishClosing(ctx context.Context, current store.SellerStore, reason model.ClosingReason, now time.Time) error {
+	return events.Publish(ctx, s.d.Events, model.StoreClosing{
+		EventID: uuid.NewV7(), OccurredAt: now,
+		StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID, Reason: reason.Kind,
+	})
 }
 
 func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID int64, measureID uuid.UUID) error {

@@ -135,6 +135,12 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 			t.Fatalf("open after-sale must keep buyer %d open: %v, %v", buyer, got, err)
 		}
 	}
+	for i, status := range []Status{StatusPaid, StatusShipped, StatusPendingPayment, StatusCompleted} {
+		seed.order(orderSpec{buyer: 52 + int64(i), store: 152, payable: 100, status: status})
+	}
+	if count, err := reads.CountUnsettledOrders(ctx, 0, 152); err != nil || count != 3 {
+		t.Fatalf("CountUnsettledOrders = %d, %v, want 3", count, err)
+	}
 	for _, store := range []int64{150, 151} {
 		got, err := reads.HasUnsettledOrders(ctx, 0, store)
 		if err != nil || !got {

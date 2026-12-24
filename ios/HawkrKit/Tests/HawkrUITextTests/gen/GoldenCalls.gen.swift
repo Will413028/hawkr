@@ -460,7 +460,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": 6,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_LOGO": 5,
-  "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION": 7,
+  "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING": 7,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED": 2,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE": 3,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE": 1,

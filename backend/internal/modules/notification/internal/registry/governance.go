@@ -17,7 +17,7 @@ var governanceTypes = []Entry{
 	storeSuspended, storeUnsuspended, storeContentTakenDown,
 	storeMeasureIssued, storeMeasureRevised, storeMeasureEnded, storeMeasureRevoked, storeMeasureRequestDecided,
 	kycApproved, kycRejected, storeCaseInquiry,
-	storePendingDeletion, buyerDeletionRequested, delegationSessionEnded,
+	storeDeletionRequested, storeClosed, storeResumed, buyerDeletionRequested, delegationSessionEnded,
 	payoutAccountActivated, payoutAccountDeadline, rfqInvited,
 	contentHidden, contentRestored, authorWarned,
 	reportReceived, storeReportReceived, reportResolved, storeReportResolved,
@@ -408,23 +408,63 @@ var storeCaseInquiry = Define(withStore(Definition[StoreCaseInquiryParams]{
 	Example:  StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: InquiryKindRecords, DueAt: exampleDueAt, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
-type StorePendingDeletionParams struct {
+type StoreDeletionRequestedParams struct {
 	StoreID    int64     `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-var storePendingDeletion = Define(withStore(Definition[StorePendingDeletionParams]{
-	Name:              "store_pending_deletion",
+var storeDeletionRequested = Define(withStore(Definition[StoreDeletionRequestedParams]{
+	Name:              "store_deletion_requested",
 	IdempotencySource: "seller.StoreClosing.EventID",
-	IdempotencyKey:    func(p StorePendingDeletionParams) string { return p.EventID.String() },
-	OccurredAt:        func(p StorePendingDeletionParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StorePendingDeletionParams) int64 { return p.StoreID }),
-	Text: func(l uitext.Locale, p StorePendingDeletionParams) (Content, error) {
-		return Content{Title: text.StorePendingDeletionTitle(l), Body: text.StorePendingDeletionBody(l, text.StorePendingDeletionBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+	IdempotencyKey:    func(p StoreDeletionRequestedParams) string { return p.EventID.String() },
+	OccurredAt:        func(p StoreDeletionRequestedParams) time.Time { return p.OccurredAt },
+	Expand:            storeExpand(func(p StoreDeletionRequestedParams) int64 { return p.StoreID }),
+	Text: func(l uitext.Locale, p StoreDeletionRequestedParams) (Content, error) {
+		return Content{Title: text.StoreDeletionRequestedTitle(l), Body: text.StoreDeletionRequestedBody(l, text.StoreDeletionRequestedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	Example: StorePendingDeletionParams{StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example: StoreDeletionRequestedParams{StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, emailOnly))
+
+type StoreClosedParams struct {
+	AccountID  int64     `json:"account_id"`
+	StoreID    int64     `json:"store_id"`
+	EventID    uuid.UUID `json:"event_id"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
+var storeClosed = Define(withStore(Definition[StoreClosedParams]{
+	Name:              "store_closed",
+	IdempotencySource: "seller.StoreClosed.EventID",
+	IdempotencyKey:    func(p StoreClosedParams) string { return p.EventID.String() },
+	OccurredAt:        func(p StoreClosedParams) time.Time { return p.OccurredAt },
+	Recipient:         func(p StoreClosedParams) Recipient { return Recipient{AccountID: p.AccountID, StoreID: p.StoreID} },
+	Text: func(l uitext.Locale, p StoreClosedParams) (Content, error) {
+		return Content{Title: text.StoreClosedTitle(l), Body: text.StoreClosedBody(l, text.StoreClosedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+	},
+	DeepLink: func(StoreClosedParams) string { return sellerSuspendedPath },
+	Example:  StoreClosedParams{AccountID: 1, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+}, inboxPushEmail))
+
+type StoreResumedParams struct {
+	AccountID  int64     `json:"account_id"`
+	StoreID    int64     `json:"store_id"`
+	EventID    uuid.UUID `json:"event_id"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
+var storeResumed = Define(withStore(Definition[StoreResumedParams]{
+	Name:              "store_resumed",
+	IdempotencySource: "seller.StoreResumed.EventID 或 seller.StoreReopened.EventID",
+	IdempotencyKey:    func(p StoreResumedParams) string { return p.EventID.String() },
+	OccurredAt:        func(p StoreResumedParams) time.Time { return p.OccurredAt },
+	Recipient:         func(p StoreResumedParams) Recipient { return Recipient{AccountID: p.AccountID, StoreID: p.StoreID} },
+	Text: func(l uitext.Locale, p StoreResumedParams) (Content, error) {
+		return Content{Title: text.StoreResumedTitle(l), Body: text.StoreResumedBody(l, text.StoreResumedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
+	},
+	DeepLink: func(StoreResumedParams) string { return sellerSuspendedPath },
+	Example:  StoreResumedParams{AccountID: 1, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+}, inboxPushEmail))
 
 type BuyerDeletionRequestedParams struct {
 	BuyerID    int64     `json:"buyer_id"`

@@ -268,7 +268,7 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 	byStore := make(map[int64]model.Conditions, len(rows))
 	for _, r := range rows {
 		byStore[r.StoreID] = model.Conditions{
-			Derived: true, Active: r.Active, NotPendingDeletion: r.NotPendingDeletion, KYCApproved: r.KycApproved, TransfersActive: r.TransfersActive,
+			Derived: true, Active: r.Active, NotClosing: r.NotClosing, KYCApproved: r.KycApproved, TransfersActive: r.TransfersActive,
 			StoreName: r.HasStoreName, Logo: r.HasLogo, Address: r.HasAddress,
 		}
 	}
@@ -283,16 +283,35 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 }
 
 func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) error {
-	var ids []int64
+	var closed, closing []int64
 	for _, s := range stores {
-		if s.Status == model.Closed {
-			ids = append(ids, s.StoreID)
+		switch s.Status {
+		case model.Closed:
+			closed = append(closed, s.StoreID)
+		case model.Closing:
+			closing = append(closing, s.StoreID)
+		case model.Active:
 		}
 	}
-	if len(ids) == 0 {
+	if len(closing) > 0 {
+		rows, err := q.ClosingReasons(ctx, closing)
+		if err != nil {
+			return err
+		}
+		byStore := make(map[int64][]model.ClosingReason, len(closing))
+		for _, r := range rows {
+			byStore[r.StoreID] = append(byStore[r.StoreID], model.ClosingReason{Kind: model.ClosedBy(r.Kind), SourceID: r.SourceID, CancelUnshippedOrders: r.CancelUnshippedOrders})
+		}
+		for i := range stores {
+			if stores[i].Status == model.Closing {
+				stores[i].ClosingReasons = byStore[stores[i].StoreID]
+			}
+		}
+	}
+	if len(closed) == 0 {
 		return nil
 	}
-	rows, err := q.CurrentStoreClosures(ctx, ids)
+	rows, err := q.CurrentStoreClosures(ctx, closed)
 	if err != nil {
 		return err
 	}
@@ -310,6 +329,7 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 		}
 		closure := ToClosure(r)
 		stores[i].Closure = &closure
+		stores[i].ClosingReasons = closure.ReasonList()
 	}
 	return nil
 }

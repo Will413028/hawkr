@@ -997,9 +997,9 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
     case (.en, 6):
       return "Cancelled by the buyer"
     case (.zhTw, 7):
-      return "賣家已停權"
+      return "賣家已停止營業"
     case (.en, 7):
-      return "Seller suspended"
+      return "Seller stopped operating"
     default:
       return nil
     }
@@ -2386,7 +2386,7 @@ extension Hawkr_Seller_V1alpha1_SellerRequirement {
     case (.zhTw, 6), (.en, 6):
       return "所在地"
     case (.zhTw, 7), (.en, 7):
-      return "店家未在刪除中"
+      return "店家未在關閉中"
     default:
       return nil
     }

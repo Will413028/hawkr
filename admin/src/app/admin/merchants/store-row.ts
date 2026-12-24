@@ -56,8 +56,8 @@ export function rowBadge(item: StoreListItem): {
 	if (item.suspended) {
 		return { label: "停權中", variant: "danger" };
 	}
-	if (item.store?.status === StoreStatus.PENDING_DELETION) {
-		return { label: "等待刪除", variant: "warning" };
+	if (item.store?.status === StoreStatus.CLOSING) {
+		return { label: "關閉中", variant: "warning" };
 	}
 	return kycBadge(item.kycStatus);
 }

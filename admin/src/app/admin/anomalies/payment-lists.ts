@@ -428,6 +428,7 @@ export interface BlockedRow {
 	storeId: string;
 	reason: string;
 	outstanding: string;
+	recordablePayout: BlockedSettlement["outstandingAmount"];
 	lastRefused: string;
 	blockedTime: string;
 }
@@ -450,6 +451,9 @@ export function blockedRow(b: BlockedSettlement): BlockedRow {
 		storeId: orDash(b.storeId),
 		reason: blockedReasonText(b.reason),
 		outstanding: outstandingText(b.outstandingAmount),
+		recordablePayout: b.canRecordExternalPayout
+			? b.outstandingAmount
+			: undefined,
 		lastRefused: lastRefusedText(b.lastRefusedMovement),
 		blockedTime: timeText(b.blockedTime),
 	};

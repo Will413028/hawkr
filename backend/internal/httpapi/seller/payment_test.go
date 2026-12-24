@@ -26,6 +26,8 @@ import (
 )
 
 type paymentModule struct {
+	owed bool
+
 	account       payment.Account
 	configured    bool
 	sessionFor    int64
@@ -317,4 +319,17 @@ func TestGetMyOrderEarningsOmitsTheNetAmountWhileTheSettlementCurrencyIsUnknown(
 	if got.Msg.GetNetAmount() != nil || got.Msg.GetOutstandingAmount() != nil || got.Msg.GetHoldReason() != paymentpb.EarningsHoldReason_EARNINGS_HOLD_REASON_PROCESSING {
 		t.Fatalf("got=%v", got.Msg)
 	}
+}
+
+func (p *paymentModule) HasUnsettledPayouts(context.Context, int64) (bool, error) {
+	return p.owed, nil
+}
+
+type closingOrders struct {
+	count int32
+	err   error
+}
+
+func (o *closingOrders) CountUnsettledOrders(context.Context, int64, int64) (int32, error) {
+	return o.count, o.err
 }

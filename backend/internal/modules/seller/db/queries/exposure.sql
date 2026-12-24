@@ -33,7 +33,7 @@ WHERE s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg
 ORDER BY s.store_id;
 
 -- name: StoreRequirementFlags :many
-SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
+SELECT f.store_id, f.active, f.not_closing, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
 FROM seller.store_requirement_flags f
 WHERE f.store_id = ANY(sqlc.arg(store_ids)::bigint[]);
 

@@ -344,6 +344,18 @@
 		"setup": {
 			"shellNotice": "Create your store first",
 			"menuNotice": "Create your store to use the Seller Centre."
+		},
+		"closing": {
+			"title": "Store closing",
+			"ownerNotice": "We've stopped taking orders. {count, plural, one {# order or after-sales case is} other {# orders or after-sales cases are}} still open. Your store will close automatically once they're all finished.",
+			"cancel": "Cancel closing",
+			"cancelled": "Closing canceled. Your store is open again.",
+			"terminationNotice": "Your partnership has been terminated and we've stopped taking orders. Your store will close once all orders and after-sales cases are finished. If an appeal succeeds within 6 months after the termination takes effect, the same store can be restored.",
+			"deletionNotice": "Your account is being deleted and we've stopped taking orders. Deletion will continue once all orders and after-sales cases are finished.",
+			"payoutNotice": "Some payouts haven't been sent yet. Please make sure your payout account can receive money.",
+			"viewEarnings": "View earnings",
+			"closedTitle": "Your store is closed",
+			"dialog": "Once you confirm, your store stops taking orders right away and your store and products are no longer public. The store closes for good only after all existing orders and after-sales cases are finished; until then you can cancel closing. A closed store can't be restored, and you'll need to apply to open a new one to sell again."
 		}
 	},
 	"home": {

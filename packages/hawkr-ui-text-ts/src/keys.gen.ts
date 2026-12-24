@@ -634,7 +634,7 @@ export type UiTextKey =
 	| "seller.RiskGround.RISK_GROUND_TRANSACTION"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO"
-	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION"
+	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE"
@@ -2572,7 +2572,7 @@ const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = 
 	4: "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME",
 	5: "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO",
 	6: "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS",
-	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION",
+	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING",
 };
 
 export function sellerSellerRequirement(v: SellerRequirement): UiMessage | undefined {
