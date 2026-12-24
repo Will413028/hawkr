@@ -49,7 +49,7 @@ func fullOrder(status string) Order {
 		return &v
 	}
 	return Order{
-		OrderNo: "A1", Status: status, SellerName: "店", Amount: 580, ShippingFee: 120, ShippingMethod: "冷藏", RecipientName: "王",
+		OrderNo: "A1", Status: status, SellerName: "店", Amount: 580, ShippingFee: 120, ShippingMethod: "冷藏",
 		PlacedAt: *at(1), HandlingDueAt: at(2), CompletedAt: at(5), CancelledAt: at(6),
 		Items:     []OrderItem{{Title: "高麗菜", SKU: "一箱", Quantity: "2", Unit: "箱", Amount: 460}},
 		Shipments: []Shipment{{Carrier: "BLACK_CAT", TrackingNo: "T-1", ShippedAt: *at(3)}},

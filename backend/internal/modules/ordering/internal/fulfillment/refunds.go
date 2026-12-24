@@ -2,6 +2,7 @@ package fulfillment
 
 import (
 	"context"
+	"slices"
 	"time"
 	"uuid"
 
@@ -205,11 +206,23 @@ func (s *Service) refundOutcomes(ctx context.Context, subjects []refundSubject) 
 	for i, sub := range subjects {
 		keys[i] = sub.requestKey
 	}
-	refunds, err := s.d.Payments.RefundsByRequestKeys(ctx, keys)
+	refunds, err := s.refundsByRequestKeys(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
 	return refundStates(subjects, refunds), nil
+}
+
+func (s *Service) refundsByRequestKeys(ctx context.Context, keys []string) ([]payment.PaymentRefund, error) {
+	var refunds []payment.PaymentRefund
+	for batch := range slices.Chunk(keys, refundKeyBatchSize) {
+		found, err := s.d.Payments.RefundsByRequestKeys(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		refunds = append(refunds, found...)
+	}
+	return refunds, nil
 }
 
 func refundStates(subjects []refundSubject, refunds []payment.PaymentRefund) map[uuid.UUID][]model.OrderRefund {

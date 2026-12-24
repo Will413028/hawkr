@@ -33,7 +33,6 @@ type Order struct {
 	Amount         int64
 	ShippingFee    int64
 	ShippingMethod string
-	RecipientName  string
 	PlacedAt       time.Time
 	HandlingDueAt  *time.Time
 	CompletedAt    *time.Time

@@ -175,23 +175,24 @@ func (x *AdminOrderListItem) GetPlacedAt() *timestamppb.Timestamp {
 }
 
 type AdminOrder struct {
-	state              protoimpl.MessageState      `protogen:"open.v1"`
-	OrderNo            string                      `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	Status             v1alpha1.OrderStatus        `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"status,omitempty"`
-	Source             v1alpha1.OrderSource        `protobuf:"varint,3,opt,name=source,proto3,enum=hawkr.ordering.v1alpha1.OrderSource" json:"source,omitempty"`
-	Buyer              *v1alpha1.OrderBuyer        `protobuf:"bytes,4,opt,name=buyer,proto3" json:"buyer,omitempty"`
-	Store              *v1alpha11.StoreCard        `protobuf:"bytes,5,opt,name=store,proto3" json:"store,omitempty"`
-	Lines              []*v1alpha1.OrderLine       `protobuf:"bytes,6,rep,name=lines,proto3" json:"lines,omitempty"`
-	Amounts            *v1alpha1.OrderAmounts      `protobuf:"bytes,7,opt,name=amounts,proto3" json:"amounts,omitempty"`
-	Recipient          *v1alpha1.OrderRecipient    `protobuf:"bytes,8,opt,name=recipient,proto3" json:"recipient,omitempty"`
-	BuyerNote          string                      `protobuf:"bytes,9,opt,name=buyer_note,json=buyerNote,proto3" json:"buyer_note,omitempty"`
-	ShippingOptionName string                      `protobuf:"bytes,10,opt,name=shipping_option_name,json=shippingOptionName,proto3" json:"shipping_option_name,omitempty"`
-	HandlingDays       int32                       `protobuf:"varint,11,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
-	Shipments          []*v1alpha1.OrderShipment   `protobuf:"bytes,12,rep,name=shipments,proto3" json:"shipments,omitempty"`
-	Cancellation       *v1alpha1.OrderCancellation `protobuf:"bytes,13,opt,name=cancellation,proto3" json:"cancellation,omitempty"`
-	Timeline           *v1alpha1.OrderTimeline     `protobuf:"bytes,14,opt,name=timeline,proto3" json:"timeline,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state                 protoimpl.MessageState      `protogen:"open.v1"`
+	OrderNo               string                      `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	Status                v1alpha1.OrderStatus        `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.OrderStatus" json:"status,omitempty"`
+	Source                v1alpha1.OrderSource        `protobuf:"varint,3,opt,name=source,proto3,enum=hawkr.ordering.v1alpha1.OrderSource" json:"source,omitempty"`
+	Buyer                 *v1alpha1.OrderBuyer        `protobuf:"bytes,4,opt,name=buyer,proto3" json:"buyer,omitempty"`
+	Store                 *v1alpha11.StoreCard        `protobuf:"bytes,5,opt,name=store,proto3" json:"store,omitempty"`
+	Lines                 []*v1alpha1.OrderLine       `protobuf:"bytes,6,rep,name=lines,proto3" json:"lines,omitempty"`
+	Amounts               *v1alpha1.OrderAmounts      `protobuf:"bytes,7,opt,name=amounts,proto3" json:"amounts,omitempty"`
+	Recipient             *v1alpha1.OrderRecipient    `protobuf:"bytes,8,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	BuyerNote             string                      `protobuf:"bytes,9,opt,name=buyer_note,json=buyerNote,proto3" json:"buyer_note,omitempty"`
+	ShippingOptionName    string                      `protobuf:"bytes,10,opt,name=shipping_option_name,json=shippingOptionName,proto3" json:"shipping_option_name,omitempty"`
+	HandlingDays          int32                       `protobuf:"varint,11,opt,name=handling_days,json=handlingDays,proto3" json:"handling_days,omitempty"`
+	Shipments             []*v1alpha1.OrderShipment   `protobuf:"bytes,12,rep,name=shipments,proto3" json:"shipments,omitempty"`
+	Cancellation          *v1alpha1.OrderCancellation `protobuf:"bytes,13,opt,name=cancellation,proto3" json:"cancellation,omitempty"`
+	Timeline              *v1alpha1.OrderTimeline     `protobuf:"bytes,14,opt,name=timeline,proto3" json:"timeline,omitempty"`
+	PersonalDataClearedAt *timestamppb.Timestamp      `protobuf:"bytes,15,opt,name=personal_data_cleared_at,json=personalDataClearedAt,proto3" json:"personal_data_cleared_at,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *AdminOrder) Reset() {
@@ -322,35 +323,43 @@ func (x *AdminOrder) GetTimeline() *v1alpha1.OrderTimeline {
 	return nil
 }
 
+func (x *AdminOrder) GetPersonalDataClearedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PersonalDataClearedAt
+	}
+	return nil
+}
+
 type ReturnRequest struct {
-	state               protoimpl.MessageState       `protogen:"open.v1"`
-	Id                  string                       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status              v1alpha1.ReturnRequestStatus `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.ReturnRequestStatus" json:"status,omitempty"`
-	Reason              v1alpha1.ReturnReason        `protobuf:"varint,3,opt,name=reason,proto3,enum=hawkr.ordering.v1alpha1.ReturnReason" json:"reason,omitempty"`
-	Description         string                       `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	RequestedAt         *timestamppb.Timestamp       `protobuf:"bytes,5,opt,name=requested_at,json=requestedAt,proto3" json:"requested_at,omitempty"`
-	RespondDueAt        *timestamppb.Timestamp       `protobuf:"bytes,6,opt,name=respond_due_at,json=respondDueAt,proto3" json:"respond_due_at,omitempty"`
-	RespondedAt         *timestamppb.Timestamp       `protobuf:"bytes,7,opt,name=responded_at,json=respondedAt,proto3" json:"responded_at,omitempty"`
-	RejectReason        string                       `protobuf:"bytes,8,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
-	ShipBackDueAt       *timestamppb.Timestamp       `protobuf:"bytes,9,opt,name=ship_back_due_at,json=shipBackDueAt,proto3" json:"ship_back_due_at,omitempty"`
-	ReturnCarrier       v1alpha1.Carrier             `protobuf:"varint,10,opt,name=return_carrier,json=returnCarrier,proto3,enum=hawkr.ordering.v1alpha1.Carrier" json:"return_carrier,omitempty"`
-	ReturnTrackingNo    string                       `protobuf:"bytes,11,opt,name=return_tracking_no,json=returnTrackingNo,proto3" json:"return_tracking_no,omitempty"`
-	ShippedBackAt       *timestamppb.Timestamp       `protobuf:"bytes,12,opt,name=shipped_back_at,json=shippedBackAt,proto3" json:"shipped_back_at,omitempty"`
-	ConfirmDueAt        *timestamppb.Timestamp       `protobuf:"bytes,13,opt,name=confirm_due_at,json=confirmDueAt,proto3" json:"confirm_due_at,omitempty"`
-	ReceivedAt          *timestamppb.Timestamp       `protobuf:"bytes,14,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
-	RefundAmount        *money.Money                 `protobuf:"bytes,15,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
-	ShortRefundReason   string                       `protobuf:"bytes,16,opt,name=short_refund_reason,json=shortRefundReason,proto3" json:"short_refund_reason,omitempty"`
-	ClosedAt            *timestamppb.Timestamp       `protobuf:"bytes,17,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
-	ReturnAddress       *v1alpha1.ReturnAddress      `protobuf:"bytes,18,opt,name=return_address,json=returnAddress,proto3" json:"return_address,omitempty"`
-	ShippingPayer       v1alpha1.ReturnShippingPayer `protobuf:"varint,19,opt,name=shipping_payer,json=shippingPayer,proto3,enum=hawkr.ordering.v1alpha1.ReturnShippingPayer" json:"shipping_payer,omitempty"`
-	ReturnCarrierName   string                       `protobuf:"bytes,20,opt,name=return_carrier_name,json=returnCarrierName,proto3" json:"return_carrier_name,omitempty"`
-	ConfirmExtendedAt   *timestamppb.Timestamp       `protobuf:"bytes,21,opt,name=confirm_extended_at,json=confirmExtendedAt,proto3" json:"confirm_extended_at,omitempty"`
-	BuyerEvidenceCount  int32                        `protobuf:"varint,22,opt,name=buyer_evidence_count,json=buyerEvidenceCount,proto3" json:"buyer_evidence_count,omitempty"`
-	SellerEvidenceCount int32                        `protobuf:"varint,23,opt,name=seller_evidence_count,json=sellerEvidenceCount,proto3" json:"seller_evidence_count,omitempty"`
-	Refund              *v1alpha1.OrderRefund        `protobuf:"bytes,24,opt,name=refund,proto3" json:"refund,omitempty"`
-	HasReturnLabel      bool                         `protobuf:"varint,25,opt,name=has_return_label,json=hasReturnLabel,proto3" json:"has_return_label,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state                 protoimpl.MessageState       `protogen:"open.v1"`
+	Id                    string                       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status                v1alpha1.ReturnRequestStatus `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.ReturnRequestStatus" json:"status,omitempty"`
+	Reason                v1alpha1.ReturnReason        `protobuf:"varint,3,opt,name=reason,proto3,enum=hawkr.ordering.v1alpha1.ReturnReason" json:"reason,omitempty"`
+	Description           string                       `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	RequestedAt           *timestamppb.Timestamp       `protobuf:"bytes,5,opt,name=requested_at,json=requestedAt,proto3" json:"requested_at,omitempty"`
+	RespondDueAt          *timestamppb.Timestamp       `protobuf:"bytes,6,opt,name=respond_due_at,json=respondDueAt,proto3" json:"respond_due_at,omitempty"`
+	RespondedAt           *timestamppb.Timestamp       `protobuf:"bytes,7,opt,name=responded_at,json=respondedAt,proto3" json:"responded_at,omitempty"`
+	RejectReason          string                       `protobuf:"bytes,8,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
+	ShipBackDueAt         *timestamppb.Timestamp       `protobuf:"bytes,9,opt,name=ship_back_due_at,json=shipBackDueAt,proto3" json:"ship_back_due_at,omitempty"`
+	ReturnCarrier         v1alpha1.Carrier             `protobuf:"varint,10,opt,name=return_carrier,json=returnCarrier,proto3,enum=hawkr.ordering.v1alpha1.Carrier" json:"return_carrier,omitempty"`
+	ReturnTrackingNo      string                       `protobuf:"bytes,11,opt,name=return_tracking_no,json=returnTrackingNo,proto3" json:"return_tracking_no,omitempty"`
+	ShippedBackAt         *timestamppb.Timestamp       `protobuf:"bytes,12,opt,name=shipped_back_at,json=shippedBackAt,proto3" json:"shipped_back_at,omitempty"`
+	ConfirmDueAt          *timestamppb.Timestamp       `protobuf:"bytes,13,opt,name=confirm_due_at,json=confirmDueAt,proto3" json:"confirm_due_at,omitempty"`
+	ReceivedAt            *timestamppb.Timestamp       `protobuf:"bytes,14,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
+	RefundAmount          *money.Money                 `protobuf:"bytes,15,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	ShortRefundReason     string                       `protobuf:"bytes,16,opt,name=short_refund_reason,json=shortRefundReason,proto3" json:"short_refund_reason,omitempty"`
+	ClosedAt              *timestamppb.Timestamp       `protobuf:"bytes,17,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	ReturnAddress         *v1alpha1.ReturnAddress      `protobuf:"bytes,18,opt,name=return_address,json=returnAddress,proto3" json:"return_address,omitempty"`
+	ShippingPayer         v1alpha1.ReturnShippingPayer `protobuf:"varint,19,opt,name=shipping_payer,json=shippingPayer,proto3,enum=hawkr.ordering.v1alpha1.ReturnShippingPayer" json:"shipping_payer,omitempty"`
+	ReturnCarrierName     string                       `protobuf:"bytes,20,opt,name=return_carrier_name,json=returnCarrierName,proto3" json:"return_carrier_name,omitempty"`
+	ConfirmExtendedAt     *timestamppb.Timestamp       `protobuf:"bytes,21,opt,name=confirm_extended_at,json=confirmExtendedAt,proto3" json:"confirm_extended_at,omitempty"`
+	BuyerEvidenceCount    int32                        `protobuf:"varint,22,opt,name=buyer_evidence_count,json=buyerEvidenceCount,proto3" json:"buyer_evidence_count,omitempty"`
+	SellerEvidenceCount   int32                        `protobuf:"varint,23,opt,name=seller_evidence_count,json=sellerEvidenceCount,proto3" json:"seller_evidence_count,omitempty"`
+	Refund                *v1alpha1.OrderRefund        `protobuf:"bytes,24,opt,name=refund,proto3" json:"refund,omitempty"`
+	HasReturnLabel        bool                         `protobuf:"varint,25,opt,name=has_return_label,json=hasReturnLabel,proto3" json:"has_return_label,omitempty"`
+	PersonalDataClearedAt *timestamppb.Timestamp       `protobuf:"bytes,26,opt,name=personal_data_cleared_at,json=personalDataClearedAt,proto3" json:"personal_data_cleared_at,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ReturnRequest) Reset() {
@@ -558,21 +567,29 @@ func (x *ReturnRequest) GetHasReturnLabel() bool {
 	return false
 }
 
+func (x *ReturnRequest) GetPersonalDataClearedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PersonalDataClearedAt
+	}
+	return nil
+}
+
 type NotReceivedReport struct {
-	state         protoimpl.MessageState           `protogen:"open.v1"`
-	Id            string                           `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status        v1alpha1.NotReceivedReportStatus `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.NotReceivedReportStatus" json:"status,omitempty"`
-	ReasonCode    string                           `protobuf:"bytes,3,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
-	Description   string                           `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	ReportedAt    *timestamppb.Timestamp           `protobuf:"bytes,5,opt,name=reported_at,json=reportedAt,proto3" json:"reported_at,omitempty"`
-	RespondDueAt  *timestamppb.Timestamp           `protobuf:"bytes,6,opt,name=respond_due_at,json=respondDueAt,proto3" json:"respond_due_at,omitempty"`
-	RespondedAt   *timestamppb.Timestamp           `protobuf:"bytes,7,opt,name=responded_at,json=respondedAt,proto3" json:"responded_at,omitempty"`
-	RejectReason  string                           `protobuf:"bytes,8,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
-	ClosedAt      *timestamppb.Timestamp           `protobuf:"bytes,9,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
-	RefundAmount  *money.Money                     `protobuf:"bytes,10,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
-	Refund        *v1alpha1.OrderRefund            `protobuf:"bytes,11,opt,name=refund,proto3" json:"refund,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState           `protogen:"open.v1"`
+	Id                    string                           `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status                v1alpha1.NotReceivedReportStatus `protobuf:"varint,2,opt,name=status,proto3,enum=hawkr.ordering.v1alpha1.NotReceivedReportStatus" json:"status,omitempty"`
+	ReasonCode            string                           `protobuf:"bytes,3,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	Description           string                           `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	ReportedAt            *timestamppb.Timestamp           `protobuf:"bytes,5,opt,name=reported_at,json=reportedAt,proto3" json:"reported_at,omitempty"`
+	RespondDueAt          *timestamppb.Timestamp           `protobuf:"bytes,6,opt,name=respond_due_at,json=respondDueAt,proto3" json:"respond_due_at,omitempty"`
+	RespondedAt           *timestamppb.Timestamp           `protobuf:"bytes,7,opt,name=responded_at,json=respondedAt,proto3" json:"responded_at,omitempty"`
+	RejectReason          string                           `protobuf:"bytes,8,opt,name=reject_reason,json=rejectReason,proto3" json:"reject_reason,omitempty"`
+	ClosedAt              *timestamppb.Timestamp           `protobuf:"bytes,9,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	RefundAmount          *money.Money                     `protobuf:"bytes,10,opt,name=refund_amount,json=refundAmount,proto3" json:"refund_amount,omitempty"`
+	Refund                *v1alpha1.OrderRefund            `protobuf:"bytes,11,opt,name=refund,proto3" json:"refund,omitempty"`
+	PersonalDataClearedAt *timestamppb.Timestamp           `protobuf:"bytes,12,opt,name=personal_data_cleared_at,json=personalDataClearedAt,proto3" json:"personal_data_cleared_at,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *NotReceivedReport) Reset() {
@@ -678,6 +695,13 @@ func (x *NotReceivedReport) GetRefundAmount() *money.Money {
 func (x *NotReceivedReport) GetRefund() *v1alpha1.OrderRefund {
 	if x != nil {
 		return x.Refund
+	}
+	return nil
+}
+
+func (x *NotReceivedReport) GetPersonalDataClearedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PersonalDataClearedAt
 	}
 	return nil
 }
@@ -1190,7 +1214,7 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x05buyer\x18\x04 \x01(\v2#.hawkr.ordering.v1alpha1.OrderBuyerB\x03\xe0A\x03R\x05buyer\x12;\n" +
 	"\x05store\x18\x05 \x01(\v2 .hawkr.common.v1alpha1.StoreCardB\x03\xe0A\x03R\x05store\x12>\n" +
 	"\x0epayable_amount\x18\x06 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\rpayableAmount\x12<\n" +
-	"\tplaced_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\"\xee\x06\n" +
+	"\tplaced_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bplacedAt\"\xc8\a\n" +
 	"\n" +
 	"AdminOrder\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x03R\aorderNo\x12A\n" +
@@ -1208,7 +1232,8 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\rhandling_days\x18\v \x01(\x05B\x03\xe0A\x03R\fhandlingDays\x12I\n" +
 	"\tshipments\x18\f \x03(\v2&.hawkr.ordering.v1alpha1.OrderShipmentB\x03\xe0A\x03R\tshipments\x12S\n" +
 	"\fcancellation\x18\r \x01(\v2*.hawkr.ordering.v1alpha1.OrderCancellationB\x03\xe0A\x03R\fcancellation\x12G\n" +
-	"\btimeline\x18\x0e \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\"\xb7\f\n" +
+	"\btimeline\x18\x0e \x01(\v2&.hawkr.ordering.v1alpha1.OrderTimelineB\x03\xe0A\x03R\btimeline\x12X\n" +
+	"\x18personal_data_cleared_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15personalDataClearedAt\"\x91\r\n" +
 	"\rReturnRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12I\n" +
 	"\x06status\x18\x02 \x01(\x0e2,.hawkr.ordering.v1alpha1.ReturnRequestStatusB\x03\xe0A\x03R\x06status\x12B\n" +
@@ -1236,7 +1261,8 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x14buyer_evidence_count\x18\x16 \x01(\x05B\x03\xe0A\x03R\x12buyerEvidenceCount\x127\n" +
 	"\x15seller_evidence_count\x18\x17 \x01(\x05B\x03\xe0A\x03R\x13sellerEvidenceCount\x12A\n" +
 	"\x06refund\x18\x18 \x01(\v2$.hawkr.ordering.v1alpha1.OrderRefundB\x03\xe0A\x03R\x06refund\x12-\n" +
-	"\x10has_return_label\x18\x19 \x01(\bB\x03\xe0A\x03R\x0ehasReturnLabel\"\xfa\x04\n" +
+	"\x10has_return_label\x18\x19 \x01(\bB\x03\xe0A\x03R\x0ehasReturnLabel\x12X\n" +
+	"\x18personal_data_cleared_at\x18\x1a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15personalDataClearedAt\"\xd4\x05\n" +
 	"\x11NotReceivedReport\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12M\n" +
 	"\x06status\x18\x02 \x01(\x0e20.hawkr.ordering.v1alpha1.NotReceivedReportStatusB\x03\xe0A\x03R\x06status\x12$\n" +
@@ -1251,7 +1277,8 @@ const file_hawkr_admin_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\tclosed_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bclosedAt\x12<\n" +
 	"\rrefund_amount\x18\n" +
 	" \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x03R\frefundAmount\x12A\n" +
-	"\x06refund\x18\v \x01(\v2$.hawkr.ordering.v1alpha1.OrderRefundB\x03\xe0A\x03R\x06refund\"\xf4\x01\n" +
+	"\x06refund\x18\v \x01(\v2$.hawkr.ordering.v1alpha1.OrderRefundB\x03\xe0A\x03R\x06refund\x12X\n" +
+	"\x18personal_data_cleared_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15personalDataClearedAt\"\xf4\x01\n" +
 	"\x13SearchOrdersRequest\x12!\n" +
 	"\border_no\x18\x01 \x01(\tB\x06\x92\xb5\x18\x02\x10@R\aorderNo\x12\x19\n" +
 	"\bbuyer_id\x18\x02 \x01(\tR\abuyerId\x12\x19\n" +
@@ -1370,55 +1397,58 @@ var file_hawkr_admin_ordering_v1alpha1_ordering_proto_depIdxs = []int32{
 	22, // 13: hawkr.admin.ordering.v1alpha1.AdminOrder.shipments:type_name -> hawkr.ordering.v1alpha1.OrderShipment
 	23, // 14: hawkr.admin.ordering.v1alpha1.AdminOrder.cancellation:type_name -> hawkr.ordering.v1alpha1.OrderCancellation
 	24, // 15: hawkr.admin.ordering.v1alpha1.AdminOrder.timeline:type_name -> hawkr.ordering.v1alpha1.OrderTimeline
-	25, // 16: hawkr.admin.ordering.v1alpha1.ReturnRequest.status:type_name -> hawkr.ordering.v1alpha1.ReturnRequestStatus
-	26, // 17: hawkr.admin.ordering.v1alpha1.ReturnRequest.reason:type_name -> hawkr.ordering.v1alpha1.ReturnReason
-	18, // 18: hawkr.admin.ordering.v1alpha1.ReturnRequest.requested_at:type_name -> google.protobuf.Timestamp
-	18, // 19: hawkr.admin.ordering.v1alpha1.ReturnRequest.respond_due_at:type_name -> google.protobuf.Timestamp
-	18, // 20: hawkr.admin.ordering.v1alpha1.ReturnRequest.responded_at:type_name -> google.protobuf.Timestamp
-	18, // 21: hawkr.admin.ordering.v1alpha1.ReturnRequest.ship_back_due_at:type_name -> google.protobuf.Timestamp
-	27, // 22: hawkr.admin.ordering.v1alpha1.ReturnRequest.return_carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
-	18, // 23: hawkr.admin.ordering.v1alpha1.ReturnRequest.shipped_back_at:type_name -> google.protobuf.Timestamp
-	18, // 24: hawkr.admin.ordering.v1alpha1.ReturnRequest.confirm_due_at:type_name -> google.protobuf.Timestamp
-	18, // 25: hawkr.admin.ordering.v1alpha1.ReturnRequest.received_at:type_name -> google.protobuf.Timestamp
-	17, // 26: hawkr.admin.ordering.v1alpha1.ReturnRequest.refund_amount:type_name -> google.type.Money
-	18, // 27: hawkr.admin.ordering.v1alpha1.ReturnRequest.closed_at:type_name -> google.protobuf.Timestamp
-	28, // 28: hawkr.admin.ordering.v1alpha1.ReturnRequest.return_address:type_name -> hawkr.ordering.v1alpha1.ReturnAddress
-	29, // 29: hawkr.admin.ordering.v1alpha1.ReturnRequest.shipping_payer:type_name -> hawkr.ordering.v1alpha1.ReturnShippingPayer
-	18, // 30: hawkr.admin.ordering.v1alpha1.ReturnRequest.confirm_extended_at:type_name -> google.protobuf.Timestamp
-	30, // 31: hawkr.admin.ordering.v1alpha1.ReturnRequest.refund:type_name -> hawkr.ordering.v1alpha1.OrderRefund
-	31, // 32: hawkr.admin.ordering.v1alpha1.NotReceivedReport.status:type_name -> hawkr.ordering.v1alpha1.NotReceivedReportStatus
-	18, // 33: hawkr.admin.ordering.v1alpha1.NotReceivedReport.reported_at:type_name -> google.protobuf.Timestamp
-	18, // 34: hawkr.admin.ordering.v1alpha1.NotReceivedReport.respond_due_at:type_name -> google.protobuf.Timestamp
-	18, // 35: hawkr.admin.ordering.v1alpha1.NotReceivedReport.responded_at:type_name -> google.protobuf.Timestamp
-	18, // 36: hawkr.admin.ordering.v1alpha1.NotReceivedReport.closed_at:type_name -> google.protobuf.Timestamp
-	17, // 37: hawkr.admin.ordering.v1alpha1.NotReceivedReport.refund_amount:type_name -> google.type.Money
-	30, // 38: hawkr.admin.ordering.v1alpha1.NotReceivedReport.refund:type_name -> hawkr.ordering.v1alpha1.OrderRefund
-	13, // 39: hawkr.admin.ordering.v1alpha1.SearchOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
-	1,  // 40: hawkr.admin.ordering.v1alpha1.SearchOrdersResponse.orders:type_name -> hawkr.admin.ordering.v1alpha1.AdminOrderListItem
-	2,  // 41: hawkr.admin.ordering.v1alpha1.GetOrderResponse.order:type_name -> hawkr.admin.ordering.v1alpha1.AdminOrder
-	3,  // 42: hawkr.admin.ordering.v1alpha1.GetOrderResponse.return_requests:type_name -> hawkr.admin.ordering.v1alpha1.ReturnRequest
-	4,  // 43: hawkr.admin.ordering.v1alpha1.GetOrderResponse.not_received_reports:type_name -> hawkr.admin.ordering.v1alpha1.NotReceivedReport
-	32, // 44: hawkr.admin.ordering.v1alpha1.GetOrderResponse.refunds:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefund
-	33, // 45: hawkr.admin.ordering.v1alpha1.GetOrderResponse.movements:type_name -> hawkr.admin.payment.v1alpha1.PaymentMovement
-	34, // 46: hawkr.admin.ordering.v1alpha1.GetOrderResponse.seller_refunds:type_name -> hawkr.ordering.v1alpha1.SellerRefund
-	0,  // 47: hawkr.admin.ordering.v1alpha1.RevealRecipientContactRequest.reason:type_name -> hawkr.admin.ordering.v1alpha1.RecipientRevealReason
-	21, // 48: hawkr.admin.ordering.v1alpha1.RevealRecipientContactResponse.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
-	0,  // 49: hawkr.admin.ordering.v1alpha1.RevealReturnDetailsRequest.reason:type_name -> hawkr.admin.ordering.v1alpha1.RecipientRevealReason
-	28, // 50: hawkr.admin.ordering.v1alpha1.RevealReturnDetailsResponse.return_address:type_name -> hawkr.ordering.v1alpha1.ReturnAddress
-	35, // 51: hawkr.admin.ordering.v1alpha1.RevealReturnDetailsResponse.evidence:type_name -> hawkr.ordering.v1alpha1.AfterSaleEvidence
-	5,  // 52: hawkr.admin.ordering.v1alpha1.OrderingAdminService.SearchOrders:input_type -> hawkr.admin.ordering.v1alpha1.SearchOrdersRequest
-	7,  // 53: hawkr.admin.ordering.v1alpha1.OrderingAdminService.GetOrder:input_type -> hawkr.admin.ordering.v1alpha1.GetOrderRequest
-	9,  // 54: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealRecipientContact:input_type -> hawkr.admin.ordering.v1alpha1.RevealRecipientContactRequest
-	11, // 55: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealReturnDetails:input_type -> hawkr.admin.ordering.v1alpha1.RevealReturnDetailsRequest
-	6,  // 56: hawkr.admin.ordering.v1alpha1.OrderingAdminService.SearchOrders:output_type -> hawkr.admin.ordering.v1alpha1.SearchOrdersResponse
-	8,  // 57: hawkr.admin.ordering.v1alpha1.OrderingAdminService.GetOrder:output_type -> hawkr.admin.ordering.v1alpha1.GetOrderResponse
-	10, // 58: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealRecipientContact:output_type -> hawkr.admin.ordering.v1alpha1.RevealRecipientContactResponse
-	12, // 59: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealReturnDetails:output_type -> hawkr.admin.ordering.v1alpha1.RevealReturnDetailsResponse
-	56, // [56:60] is the sub-list for method output_type
-	52, // [52:56] is the sub-list for method input_type
-	52, // [52:52] is the sub-list for extension type_name
-	52, // [52:52] is the sub-list for extension extendee
-	0,  // [0:52] is the sub-list for field type_name
+	18, // 16: hawkr.admin.ordering.v1alpha1.AdminOrder.personal_data_cleared_at:type_name -> google.protobuf.Timestamp
+	25, // 17: hawkr.admin.ordering.v1alpha1.ReturnRequest.status:type_name -> hawkr.ordering.v1alpha1.ReturnRequestStatus
+	26, // 18: hawkr.admin.ordering.v1alpha1.ReturnRequest.reason:type_name -> hawkr.ordering.v1alpha1.ReturnReason
+	18, // 19: hawkr.admin.ordering.v1alpha1.ReturnRequest.requested_at:type_name -> google.protobuf.Timestamp
+	18, // 20: hawkr.admin.ordering.v1alpha1.ReturnRequest.respond_due_at:type_name -> google.protobuf.Timestamp
+	18, // 21: hawkr.admin.ordering.v1alpha1.ReturnRequest.responded_at:type_name -> google.protobuf.Timestamp
+	18, // 22: hawkr.admin.ordering.v1alpha1.ReturnRequest.ship_back_due_at:type_name -> google.protobuf.Timestamp
+	27, // 23: hawkr.admin.ordering.v1alpha1.ReturnRequest.return_carrier:type_name -> hawkr.ordering.v1alpha1.Carrier
+	18, // 24: hawkr.admin.ordering.v1alpha1.ReturnRequest.shipped_back_at:type_name -> google.protobuf.Timestamp
+	18, // 25: hawkr.admin.ordering.v1alpha1.ReturnRequest.confirm_due_at:type_name -> google.protobuf.Timestamp
+	18, // 26: hawkr.admin.ordering.v1alpha1.ReturnRequest.received_at:type_name -> google.protobuf.Timestamp
+	17, // 27: hawkr.admin.ordering.v1alpha1.ReturnRequest.refund_amount:type_name -> google.type.Money
+	18, // 28: hawkr.admin.ordering.v1alpha1.ReturnRequest.closed_at:type_name -> google.protobuf.Timestamp
+	28, // 29: hawkr.admin.ordering.v1alpha1.ReturnRequest.return_address:type_name -> hawkr.ordering.v1alpha1.ReturnAddress
+	29, // 30: hawkr.admin.ordering.v1alpha1.ReturnRequest.shipping_payer:type_name -> hawkr.ordering.v1alpha1.ReturnShippingPayer
+	18, // 31: hawkr.admin.ordering.v1alpha1.ReturnRequest.confirm_extended_at:type_name -> google.protobuf.Timestamp
+	30, // 32: hawkr.admin.ordering.v1alpha1.ReturnRequest.refund:type_name -> hawkr.ordering.v1alpha1.OrderRefund
+	18, // 33: hawkr.admin.ordering.v1alpha1.ReturnRequest.personal_data_cleared_at:type_name -> google.protobuf.Timestamp
+	31, // 34: hawkr.admin.ordering.v1alpha1.NotReceivedReport.status:type_name -> hawkr.ordering.v1alpha1.NotReceivedReportStatus
+	18, // 35: hawkr.admin.ordering.v1alpha1.NotReceivedReport.reported_at:type_name -> google.protobuf.Timestamp
+	18, // 36: hawkr.admin.ordering.v1alpha1.NotReceivedReport.respond_due_at:type_name -> google.protobuf.Timestamp
+	18, // 37: hawkr.admin.ordering.v1alpha1.NotReceivedReport.responded_at:type_name -> google.protobuf.Timestamp
+	18, // 38: hawkr.admin.ordering.v1alpha1.NotReceivedReport.closed_at:type_name -> google.protobuf.Timestamp
+	17, // 39: hawkr.admin.ordering.v1alpha1.NotReceivedReport.refund_amount:type_name -> google.type.Money
+	30, // 40: hawkr.admin.ordering.v1alpha1.NotReceivedReport.refund:type_name -> hawkr.ordering.v1alpha1.OrderRefund
+	18, // 41: hawkr.admin.ordering.v1alpha1.NotReceivedReport.personal_data_cleared_at:type_name -> google.protobuf.Timestamp
+	13, // 42: hawkr.admin.ordering.v1alpha1.SearchOrdersRequest.statuses:type_name -> hawkr.ordering.v1alpha1.OrderStatus
+	1,  // 43: hawkr.admin.ordering.v1alpha1.SearchOrdersResponse.orders:type_name -> hawkr.admin.ordering.v1alpha1.AdminOrderListItem
+	2,  // 44: hawkr.admin.ordering.v1alpha1.GetOrderResponse.order:type_name -> hawkr.admin.ordering.v1alpha1.AdminOrder
+	3,  // 45: hawkr.admin.ordering.v1alpha1.GetOrderResponse.return_requests:type_name -> hawkr.admin.ordering.v1alpha1.ReturnRequest
+	4,  // 46: hawkr.admin.ordering.v1alpha1.GetOrderResponse.not_received_reports:type_name -> hawkr.admin.ordering.v1alpha1.NotReceivedReport
+	32, // 47: hawkr.admin.ordering.v1alpha1.GetOrderResponse.refunds:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefund
+	33, // 48: hawkr.admin.ordering.v1alpha1.GetOrderResponse.movements:type_name -> hawkr.admin.payment.v1alpha1.PaymentMovement
+	34, // 49: hawkr.admin.ordering.v1alpha1.GetOrderResponse.seller_refunds:type_name -> hawkr.ordering.v1alpha1.SellerRefund
+	0,  // 50: hawkr.admin.ordering.v1alpha1.RevealRecipientContactRequest.reason:type_name -> hawkr.admin.ordering.v1alpha1.RecipientRevealReason
+	21, // 51: hawkr.admin.ordering.v1alpha1.RevealRecipientContactResponse.recipient:type_name -> hawkr.ordering.v1alpha1.OrderRecipient
+	0,  // 52: hawkr.admin.ordering.v1alpha1.RevealReturnDetailsRequest.reason:type_name -> hawkr.admin.ordering.v1alpha1.RecipientRevealReason
+	28, // 53: hawkr.admin.ordering.v1alpha1.RevealReturnDetailsResponse.return_address:type_name -> hawkr.ordering.v1alpha1.ReturnAddress
+	35, // 54: hawkr.admin.ordering.v1alpha1.RevealReturnDetailsResponse.evidence:type_name -> hawkr.ordering.v1alpha1.AfterSaleEvidence
+	5,  // 55: hawkr.admin.ordering.v1alpha1.OrderingAdminService.SearchOrders:input_type -> hawkr.admin.ordering.v1alpha1.SearchOrdersRequest
+	7,  // 56: hawkr.admin.ordering.v1alpha1.OrderingAdminService.GetOrder:input_type -> hawkr.admin.ordering.v1alpha1.GetOrderRequest
+	9,  // 57: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealRecipientContact:input_type -> hawkr.admin.ordering.v1alpha1.RevealRecipientContactRequest
+	11, // 58: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealReturnDetails:input_type -> hawkr.admin.ordering.v1alpha1.RevealReturnDetailsRequest
+	6,  // 59: hawkr.admin.ordering.v1alpha1.OrderingAdminService.SearchOrders:output_type -> hawkr.admin.ordering.v1alpha1.SearchOrdersResponse
+	8,  // 60: hawkr.admin.ordering.v1alpha1.OrderingAdminService.GetOrder:output_type -> hawkr.admin.ordering.v1alpha1.GetOrderResponse
+	10, // 61: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealRecipientContact:output_type -> hawkr.admin.ordering.v1alpha1.RevealRecipientContactResponse
+	12, // 62: hawkr.admin.ordering.v1alpha1.OrderingAdminService.RevealReturnDetails:output_type -> hawkr.admin.ordering.v1alpha1.RevealReturnDetailsResponse
+	59, // [59:63] is the sub-list for method output_type
+	55, // [55:59] is the sub-list for method input_type
+	55, // [55:55] is the sub-list for extension type_name
+	55, // [55:55] is the sub-list for extension extendee
+	0,  // [0:55] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_ordering_v1alpha1_ordering_proto_init() }

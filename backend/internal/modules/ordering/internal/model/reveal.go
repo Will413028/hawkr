@@ -32,6 +32,8 @@ func (g RevealGrounds) Validate() error {
 	return reveal.CheckCaseReference(g.CaseReference)
 }
 
+var ErrPersonalDataCleared = apperr.FailedPrecondition("the recipient details were removed after the retention period").WithReason(apperr.ReasonOrderPersonalDataCleared)
+
 type RevealedContact struct {
 	Recipient Recipient
 	BuyerNote string

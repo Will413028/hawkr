@@ -47,6 +47,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"lifecycle":   {"grouppaid", "model", "store"},
 		"model":       {},
 		"orderno":     {},
+		"purge":       {"model", "store"},
 		"read":        {"model", "store"},
 		"store":       {},
 		"text":        {},

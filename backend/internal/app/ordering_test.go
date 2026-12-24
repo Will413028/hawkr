@@ -33,8 +33,8 @@ func TestNewOrderingWiresDependenciesAndPeriodicJob(t *testing.T) {
 	if m == nil {
 		t.Fatal("newOrdering returned nil")
 	}
-	if got := len(m.PeriodicJobs()); got != 10 {
-		t.Fatalf("PeriodicJobs len = %d, want 10", got)
+	if got := len(m.PeriodicJobs()); got != 11 {
+		t.Fatalf("PeriodicJobs len = %d, want 11", got)
 	}
 }
 

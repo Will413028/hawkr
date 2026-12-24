@@ -41,6 +41,7 @@ type moduleEventWiring struct {
 	Moderation   *moderation.Retention
 	Notification *notification.Module
 	Media        procurement.MediaAssets
+	Ordering     *ordering.Module
 }
 
 type appEventWiring struct {
@@ -48,7 +49,6 @@ type appEventWiring struct {
 	Buyer        *buyer.Module
 	Seller       *seller.Module
 	Catalog      *catalog.Module
-	Ordering     *ordering.Module
 	ContentMatch *contentmatch.Module
 }
 
@@ -138,6 +138,7 @@ func subscribeAppEvents(w appEventWiring) error {
 func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeCartEvents(w.Bus, w.Cart)
 	subscribeCouponEvents(w.Bus, w.Coupon)
+	subscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)
 	subscribeReview(w.Bus, w.Review)
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)

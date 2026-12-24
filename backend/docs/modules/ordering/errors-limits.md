@@ -19,6 +19,7 @@
 | `COUPON_*`（8 個既有契約原因） | `failed_precondition` / `not_found` | `CAMPAIGN_NOT_ACTIVE`、`OUTSIDE_WINDOW`、`NOT_ELIGIBLE`、`STORE_SUSPENDED`、`ISSUE_LIMIT_REACHED`、`QUOTA_EXCEEDED`、`STORE_NOT_FOUND`（`not_found`）、`STORE_NOT_PUBLIC` 原樣透傳（步驟 3b 定稿） |
 | `IDEMPOTENCY_KEY_REUSED` | `failed_precondition` | 既有共用原因；同 `(buyer_id, idempotency_key)` 帶不同 `request_hash`（步驟 3b 定稿） |
 | `AFTER_SALE_ALREADY_OPEN` | `failed_precondition` | 該訂單已有未結案退貨或未收到 |
+| `ORDER_PERSONAL_DATA_CLEARED` | `failed_precondition` | 收件資料已超過保存期限清除，揭露收件人或退貨資料一律拒絕（§2.1） |
 | `AFTER_SALE_NOT_ALLOWED` | `failed_precondition` | 未出貨、已完成或應付 0 元的訂單不能申請售後（D5、N5） |
 | `AFTER_SALE_EVIDENCE_LIMIT` | `invalid_argument` | 證據超過 3 張（N6） |
 | `REFUND_SHORT_REASON_REQUIRED` | `invalid_argument` | 確認收貨退款少於全額未附原因 |

@@ -444,6 +444,7 @@ message BuyerOrder {
   repeated OrderRefund refunds = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated AfterSale after_sales = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated SellerRefund seller_refunds = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrderListItem {
@@ -457,6 +458,7 @@ message SellerOrderListItem {
   google.protobuf.Timestamp handling_due_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated OrderRefund refunds = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   AfterSaleSummary after_sale = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrder {
@@ -476,6 +478,7 @@ message SellerOrder {
   repeated OrderRefund refunds = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated AfterSale after_sales = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated SellerRefund seller_refunds = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListOrdersRequest {
@@ -625,6 +628,7 @@ message AfterSale {
     ReturnRequest return_request = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
     NotReceivedReport not_received_report = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   }
+  google.protobuf.Timestamp personal_data_cleared_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message AfterSaleEvidence {

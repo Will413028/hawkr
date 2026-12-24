@@ -28,6 +28,9 @@ func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Act
 			return notFound(err)
 		}
 		order := toOrder(r.OrderingOrder)
+		if order.PersonalDataClearedAt != nil {
+			return model.ErrPersonalDataCleared
+		}
 		out = model.RevealedContact{Recipient: order.Recipient, BuyerNote: order.BuyerNote}
 		return s.audit.Record(ctx, revealEntry(actor, revealAuditTarget, orderNo, grounds))
 	})
@@ -49,6 +52,13 @@ func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit
 		}
 		if err != nil {
 			return err
+		}
+		order, err := s.q(ctx).GetAnyOrder(ctx, ref.OrderNo)
+		if err != nil {
+			return notFound(err)
+		}
+		if order.OrderingOrder.PersonalDataClearedAt != nil {
+			return model.ErrPersonalDataCleared
 		}
 		all, err := s.OrderAfterSales(ctx, []uuid.UUID{ref.OrderID})
 		if err != nil {

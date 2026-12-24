@@ -141,6 +141,7 @@ func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.
 	out := &pb.AfterSale{
 		Id: a.ID.String(), OrderNo: a.OrderNo, Type: rpc.EnumToProto[pb.AfterSaleType](a.Type),
 		CreatedAt: timestamppb.New(a.CreatedAt), NextDueAt: optionalTime(a.NextDueAt()),
+		PersonalDataClearedAt: optionalTime(o.PersonalDataClearedAt),
 	}
 	refund, err := refundOf(o, a.ID, refunds)
 	if err != nil {

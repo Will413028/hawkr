@@ -24,7 +24,7 @@ INSERT INTO ordering.orders (
 ) VALUES (
     @id, @source_kind, @checkout_id, @quote_acceptance_id, @order_no, @buyer_id, @store_id,
     @status, @currency, @items_subtotal, @shipping_fee, @discount_amount, @payable_amount, @voucher_id,
-    @receiver_name, @receiver_phone, @region_code, @postal_code, @administrative_area, @locality, @address_line1, @address_line2, @buyer_note,
+    @receiver_name::text, @receiver_phone::text, @region_code, @postal_code::text, @administrative_area, @locality, @address_line1::text, @address_line2, @buyer_note,
     @shipping_option_handle, @shipping_option_name, @shipping_option_combined, @handling_days,
     @placed_at, @payment_due_at, @paid_at, @handling_due_at
 );

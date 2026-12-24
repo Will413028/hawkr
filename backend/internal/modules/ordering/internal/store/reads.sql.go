@@ -149,7 +149,7 @@ func (q *Queries) GetAfterSaleOrder(ctx context.Context, id uuid.UUID) (GetAfter
 }
 
 const getAnyOrder = `-- name: GetAnyOrder :one
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE o.order_no = $1
 `
@@ -199,12 +199,14 @@ func (q *Queries) GetAnyOrder(ctx context.Context, orderNo string) (GetAnyOrderR
 		&i.OrderingOrder.CompletionDueAt,
 		&i.OrderingOrder.CompletedAt,
 		&i.OrderingOrder.CancelledAt,
+		&i.OrderingOrder.BuyerDeletedAt,
+		&i.OrderingOrder.PersonalDataClearedAt,
 	)
 	return i, err
 }
 
 const getBuyerOrder = `-- name: GetBuyerOrder :one
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE o.order_no = $1 AND o.buyer_id = $2
 `
@@ -259,6 +261,8 @@ func (q *Queries) GetBuyerOrder(ctx context.Context, arg GetBuyerOrderParams) (G
 		&i.OrderingOrder.CompletionDueAt,
 		&i.OrderingOrder.CompletedAt,
 		&i.OrderingOrder.CancelledAt,
+		&i.OrderingOrder.BuyerDeletedAt,
+		&i.OrderingOrder.PersonalDataClearedAt,
 	)
 	return i, err
 }
@@ -322,7 +326,7 @@ func (q *Queries) GetOrderForReview(ctx context.Context, orderNo string) (GetOrd
 }
 
 const getStoreOrder = `-- name: GetStoreOrder :one
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE o.order_no = $1 AND o.store_id = $2
 `
@@ -377,6 +381,8 @@ func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (G
 		&i.OrderingOrder.CompletionDueAt,
 		&i.OrderingOrder.CompletedAt,
 		&i.OrderingOrder.CancelledAt,
+		&i.OrderingOrder.BuyerDeletedAt,
+		&i.OrderingOrder.PersonalDataClearedAt,
 	)
 	return i, err
 }
@@ -578,7 +584,7 @@ func (q *Queries) ListBuyerMerchantSummaries(ctx context.Context, buyerID int64)
 }
 
 const listBuyerOrderPage = `-- name: ListBuyerOrderPage :many
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE o.buyer_id = $1
   AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
@@ -660,6 +666,8 @@ func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPage
 			&i.OrderingOrder.CompletionDueAt,
 			&i.OrderingOrder.CompletedAt,
 			&i.OrderingOrder.CancelledAt,
+			&i.OrderingOrder.BuyerDeletedAt,
+			&i.OrderingOrder.PersonalDataClearedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1063,7 +1071,7 @@ func (q *Queries) ListOrderShipments(ctx context.Context, orderIds []uuid.UUID) 
 }
 
 const listOrdersByIDs = `-- name: ListOrdersByIDs :many
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE o.id = ANY ($1::uuid[])
 `
@@ -1119,6 +1127,8 @@ func (q *Queries) ListOrdersByIDs(ctx context.Context, orderIds []uuid.UUID) ([]
 			&i.OrderingOrder.CompletionDueAt,
 			&i.OrderingOrder.CompletedAt,
 			&i.OrderingOrder.CancelledAt,
+			&i.OrderingOrder.BuyerDeletedAt,
+			&i.OrderingOrder.PersonalDataClearedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1220,7 +1230,7 @@ func (q *Queries) ListStoreAfterSalePage(ctx context.Context, arg ListStoreAfter
 }
 
 const listStoreOrderPage = `-- name: ListStoreOrderPage :many
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE o.store_id = $1
   AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
@@ -1311,6 +1321,8 @@ func (q *Queries) ListStoreOrderPage(ctx context.Context, arg ListStoreOrderPage
 			&i.OrderingOrder.CompletionDueAt,
 			&i.OrderingOrder.CompletedAt,
 			&i.OrderingOrder.CancelledAt,
+			&i.OrderingOrder.BuyerDeletedAt,
+			&i.OrderingOrder.PersonalDataClearedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1371,7 +1383,7 @@ func (q *Queries) ListStoreOrderStats(ctx context.Context, since time.Time) ([]L
 }
 
 const searchOrderPage = `-- name: SearchOrderPage :many
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.buyer_deleted_at, o.personal_data_cleared_at
 FROM ordering.orders o
 WHERE ($1::text = '' OR o.order_no = $1::text)
   AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
@@ -1451,6 +1463,8 @@ func (q *Queries) SearchOrderPage(ctx context.Context, arg SearchOrderPageParams
 			&i.OrderingOrder.CompletionDueAt,
 			&i.OrderingOrder.CompletedAt,
 			&i.OrderingOrder.CancelledAt,
+			&i.OrderingOrder.BuyerDeletedAt,
+			&i.OrderingOrder.PersonalDataClearedAt,
 		); err != nil {
 			return nil, err
 		}

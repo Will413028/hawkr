@@ -132,6 +132,9 @@
     "ORDER_NOT_REVIEWABLE": {
       "message": "Only completed orders that were not fully refunded can be reviewed."
     },
+    "ORDER_PERSONAL_DATA_CLEARED": {
+      "message": "The recipient details were removed after the retention period."
+    },
     "ORDER_STATUS_INVALID": {
       "message": "This order is not in a state that allows this action. Please refresh and try again."
     },

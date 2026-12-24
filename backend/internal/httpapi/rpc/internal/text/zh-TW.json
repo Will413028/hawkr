@@ -186,6 +186,10 @@
       "message": "已完成且未全額退款的訂單才能評價。",
       "description": "訂單還沒完成，或已全額退款。"
     },
+    "ORDER_PERSONAL_DATA_CLEARED": {
+      "message": "收件資料已超過保存期限，已清除。",
+      "description": "訂單的收件資料已依保存期限清除，不能再揭露。"
+    },
     "ORDER_STATUS_INVALID": {
       "message": "這張訂單目前的狀態無法執行這個操作，請重新整理後再試。",
       "description": "訂單的目前狀態不允許這個操作，例如對尚未付款的訂單出貨，或對尚未出貨的訂單確認收貨。"

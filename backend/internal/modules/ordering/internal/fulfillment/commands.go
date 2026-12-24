@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 	"uuid"
 
@@ -54,13 +53,9 @@ func (s *Service) resubmitPaymentCommands(ctx context.Context, orders []model.Or
 	for i, sub := range subjects {
 		keys[i] = sub.requestKey
 	}
-	var refunds []payment.PaymentRefund
-	for batch := range slices.Chunk(keys, refundKeyBatchSize) {
-		found, err := s.d.Payments.RefundsByRequestKeys(ctx, batch)
-		if err != nil {
-			return err
-		}
-		refunds = append(refunds, found...)
+	refunds, err := s.refundsByRequestKeys(ctx, keys)
+	if err != nil {
+		return err
 	}
 	var errs []error
 	for _, args := range dueRefundCommands(subjects, refunds, committedUntil) {

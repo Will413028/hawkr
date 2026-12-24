@@ -11,12 +11,14 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/aftersales"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/calendar"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/checkout"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -138,15 +140,17 @@ type (
 	OrderCompleted         = model.OrderCompleted
 	CheckoutPaid           = model.CheckoutPaid
 	OrderHandlingDueSoon   = model.OrderHandlingDueSoon
-	SellerWorkspace        = model.SellerWorkspace
-	ShipOrderInput         = fulfillment.ShipInput
-	CancelOrderResult      = fulfillment.CancelResult
-	CancelSellerOrderInput = fulfillment.SellerCancelInput
-	OrderRefund            = model.OrderRefund
-	RefundState            = model.RefundState
-	Carrier                = model.Carrier
-	ShipOrderResult        = fulfillment.ShipResult
-	ConfirmReceiptResult   = fulfillment.ConfirmReceiptResult
+
+	OrderPersonalDataCleared = model.OrderPersonalDataCleared
+	SellerWorkspace          = model.SellerWorkspace
+	ShipOrderInput           = fulfillment.ShipInput
+	CancelOrderResult        = fulfillment.CancelResult
+	CancelSellerOrderInput   = fulfillment.SellerCancelInput
+	OrderRefund              = model.OrderRefund
+	RefundState              = model.RefundState
+	Carrier                  = model.Carrier
+	ShipOrderResult          = fulfillment.ShipResult
+	ConfirmReceiptResult     = fulfillment.ConfirmReceiptResult
 )
 
 type (
@@ -187,6 +191,8 @@ type (
 )
 
 var ErrOrderNotFound = model.ErrOrderNotFound
+
+var ErrPersonalDataCleared = model.ErrPersonalDataCleared
 
 type (
 	CreateReturnRequestInput  = aftersales.CreateReturnInput
@@ -266,6 +272,7 @@ type Stores interface {
 type Payments interface {
 	lifecycle.Payments
 	fulfillment.Payments
+	purge.Payments
 }
 
 type Catalog interface {
@@ -305,6 +312,7 @@ type Module struct {
 	lifecycle *lifecycle.Service
 	fulfill   *fulfillment.Service
 	afterSale *aftersales.Service
+	purge     *purge.Service
 	media     Media
 }
 
@@ -367,7 +375,7 @@ func New(d Deps) *Module {
 		Now:       d.Now,
 		Logger:    d.Logger,
 	})
-	return &Module{
+	m := &Module{
 		media: d.Media,
 		afterSale: aftersales.New(aftersales.Deps{
 			DB:        d.DB,
@@ -413,6 +421,17 @@ func New(d Deps) *Module {
 			Logger:    d.Logger,
 		}),
 	}
+	m.purge = purge.New(purge.Deps{
+		DB:       d.DB,
+		Events:   d.Events,
+		Jobs:     d.Jobs,
+		Payments: d.Payments,
+		Refunds:  m.fulfill,
+		Evidence: m.afterSale,
+		Now:      d.Now,
+		Logger:   d.Logger,
+	})
+	return m
 }
 
 func (m *Module) PreviewCheckout(ctx context.Context, in PreviewCheckoutInput) (PreviewCheckoutResult, error) {
@@ -523,6 +542,14 @@ func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) er
 	return m.afterSale.ReleaseOrderEvidence(ctx, orderID)
 }
 
+func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.purge.OnBuyerDeleted(ctx, e.BuyerID, e.OccurredAt)
+}
+
+func (m *Module) PurgePersonalData(ctx context.Context, after uuid.UUID) (*uuid.UUID, error) {
+	return m.purge.PurgePage(ctx, 0, after)
+}
+
 func (m *Module) ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
 	return m.media.ReadSecure(ctx, assetID)
 }
@@ -560,6 +587,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	lifecycle.AddWorkers(workers, m.lifecycle)
 	fulfillment.AddWorkers(workers, m.fulfill)
 	aftersales.AddWorkers(workers, m.afterSale)
+	purge.AddWorkers(workers, m.purge)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
@@ -568,5 +596,6 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	jobs = append(jobs, lifecycle.PeriodicJobs()...)
 	jobs = append(jobs, m.fulfill.PeriodicJobs()...)
 	jobs = append(jobs, aftersales.PeriodicJobs()...)
+	jobs = append(jobs, purge.PeriodicJobs()...)
 	return jobs
 }

@@ -94,6 +94,14 @@ func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 type stubPayments struct{}
 
+func (stubPayments) RefundClosureByOrderNos(context.Context, []string) ([]payment.OrderRefundClosure, error) {
+	return nil, nil
+}
+
+func (stubPayments) DisputesByOrderNos(context.Context, []string) ([]payment.OrderDisputes, error) {
+	return nil, nil
+}
+
 func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
 	return payment.PaymentRefund{}, nil
 }

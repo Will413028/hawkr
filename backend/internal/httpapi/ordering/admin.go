@@ -151,8 +151,9 @@ func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOr
 	}
 	out := &adminpb.GetOrderResponse{Order: &adminpb.AdminOrder{
 		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID], Store: cards[d.StoreID],
-		Lines: lines, Amounts: amounts, Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName: d.ShippingOptionName,
+		Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Order, true), ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
+		PersonalDataClearedAt: optionalTime(d.PersonalDataClearedAt),
 	}}
 	refunds, err := h.m.OrderRefunds(ctx, one)
 	if err != nil {
@@ -301,7 +302,8 @@ func toReturnRequests(o modordering.Order, in []modordering.ReturnRequest, refun
 			ReturnAddress: toReturnAddress(r.ReturnAddress, true), ShippingPayer: rpc.EnumToProto[pb.ReturnShippingPayer](r.ShippingPayer),
 			ReturnCarrierName: r.ReturnCarrierName, ConfirmExtendedAt: optionalTime(r.ConfirmExtendedAt),
 			BuyerEvidenceCount: buyerPhotos, SellerEvidenceCount: sellerPhotos, Refund: refund,
-			HasReturnLabel: r.Label != nil,
+			HasReturnLabel:        r.Label != nil,
+			PersonalDataClearedAt: optionalTime(o.PersonalDataClearedAt),
 		}
 	}
 	return out, amounts.Err()
@@ -319,6 +321,7 @@ func toNotReceivedReports(o modordering.Order, in []modordering.NotReceivedRepor
 			Id: r.ID.String(), Status: rpc.EnumToProto[pb.NotReceivedReportStatus](r.Status), ReasonCode: r.ReasonCode, Description: r.Description,
 			ReportedAt: timestamppb.New(r.ReportedAt), RespondDueAt: timestamppb.New(r.RespondDueAt), RespondedAt: optionalTime(r.RespondedAt),
 			RejectReason: r.RejectReason, ClosedAt: optionalTime(r.ClosedAt), RefundAmount: amounts.Opt(r.RefundAmount), Refund: refund,
+			PersonalDataClearedAt: optionalTime(o.PersonalDataClearedAt),
 		}
 	}
 	return out, amounts.Err()

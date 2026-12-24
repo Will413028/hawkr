@@ -369,6 +369,14 @@ func ReasonOrderNotReviewable(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已完成且未全額退款的訂單才能評價。", Locale: uitext.ZhTW}
 }
 
+func ReasonOrderPersonalDataCleared(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The recipient details were removed after the retention period.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "收件資料已超過保存期限，已清除。", Locale: uitext.ZhTW}
+}
+
 func ReasonOrderStatusInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -835,6 +843,8 @@ func Reason(l uitext.Locale, reason string, metadata map[string]string) (uitext.
 		return ReasonNotReceivedTooEarly(l), true
 	case "ORDER_NOT_REVIEWABLE":
 		return ReasonOrderNotReviewable(l), true
+	case "ORDER_PERSONAL_DATA_CLEARED":
+		return ReasonOrderPersonalDataCleared(l), true
 	case "ORDER_STATUS_INVALID":
 		return ReasonOrderStatusInvalid(l), true
 	case "OUT_OF_STOCK":

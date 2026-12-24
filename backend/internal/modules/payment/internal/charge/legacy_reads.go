@@ -105,6 +105,22 @@ func (s *Service) RefundsByRequestKeys(ctx context.Context, requestKeys []string
 	return out, nil
 }
 
+func (s *Service) RefundClosureByOrderNos(ctx context.Context, orderNos []string) ([]model.OrderRefundClosure, error) {
+	keys, err := batchKeys(orderNos, "訂單編號")
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).RefundClosureByOrderNos(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.OrderRefundClosure, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, model.OrderRefundClosure{OrderNo: r.OrderNo, HasOpen: r.HasOpen, LastClosedAt: r.LastClosedAt})
+	}
+	return out, nil
+}
+
 func (s *Service) LatestRefundsByOrderNos(ctx context.Context, orderNos []string) ([]model.Refund, error) {
 	keys, err := batchKeys(orderNos, "訂單編號")
 	if err != nil || len(keys) == 0 {

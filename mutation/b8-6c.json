@@ -31,8 +31,8 @@
    "id": "delegated-recipient-not-masked",
    "stack": "go",
    "file": "backend/internal/httpapi/ordering/query.go",
-   "old": "if delegated {\n\t\treturn toMaskedRecipient(r)",
-   "new": "if delegated && r.Name == \"\" {\n\t\treturn toMaskedRecipient(r)",
+   "old": "case delegated:\n\t\treturn toMaskedRecipient(o.Recipient)",
+   "new": "case delegated && o.Recipient.Name == \"\":\n\t\treturn toMaskedRecipient(o.Recipient)",
    "test": "internal/httpapi/ordering ^TestDelegatedReadsAreScopedToTheSessionStoreAndMasked$",
    "why": "代行者在賣家列表與詳情看到未遮罩的電話與地址。"
   },
@@ -40,7 +40,7 @@
    "id": "admin-order-recipient-not-masked",
    "stack": "go",
    "file": "backend/internal/httpapi/ordering/admin.go",
-   "old": "Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName",
+   "old": "Recipient: recipientFor(d.Order, true), ShippingOptionName",
    "new": "Recipient: toRecipient(d.Recipient), ShippingOptionName",
    "test": "internal/httpapi/ordering ^TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords$",
    "why": "後台訂單詳情回未遮罩的電話與地址，繞過揭露紀錄。"

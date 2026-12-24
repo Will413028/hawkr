@@ -104,7 +104,7 @@ func (a assistantOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo
 func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterSales ordering.AfterSales, sellerName string, text uitext.Text) assistant.BuyerOrder {
 	out := assistant.BuyerOrder{
 		OrderNo: o.OrderNo, Status: string(o.Status), SellerName: sellerName, Amount: o.PayableAmount, ShippingFee: o.ShippingFee,
-		ShippingMethod: o.ShippingOptionName, RecipientName: o.Recipient.Name, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
+		ShippingMethod: o.ShippingOptionName, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
 		CompletedAt: o.CompletedAt, CancelledAt: o.CancelledAt,
 		AfterSale: latestAfterSale(afterSales),
 	}

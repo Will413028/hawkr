@@ -6,7 +6,7 @@ CREATE TABLE ordering.checkouts (
     id              UUID        PRIMARY KEY,
     buyer_id        BIGINT      NOT NULL,
     idempotency_key TEXT        NOT NULL,
-    request_hash    BYTEA       NOT NULL,
+    request_hash    BYTEA,
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT checkouts_buyer_idempotency_key UNIQUE (buyer_id, idempotency_key),
     CONSTRAINT checkouts_buyer_check CHECK (buyer_id > 0),
@@ -29,13 +29,13 @@ CREATE TABLE ordering.orders (
     discount_amount          BIGINT      NOT NULL,
     payable_amount           BIGINT      NOT NULL,
     voucher_id               UUID,
-    receiver_name            TEXT        NOT NULL,
-    receiver_phone           TEXT        NOT NULL,
+    receiver_name            TEXT,
+    receiver_phone           TEXT,
     region_code              TEXT        NOT NULL,
-    postal_code              TEXT        NOT NULL,
+    postal_code              TEXT,
     administrative_area      TEXT        NOT NULL,
     locality                 TEXT        NOT NULL,
-    address_line1            TEXT        NOT NULL,
+    address_line1            TEXT,
     address_line2            TEXT,
     buyer_note               TEXT        NOT NULL DEFAULT '',
     shipping_option_handle   TEXT,
@@ -52,6 +52,8 @@ CREATE TABLE ordering.orders (
     completion_due_at        TIMESTAMPTZ,
     completed_at             TIMESTAMPTZ,
     cancelled_at             TIMESTAMPTZ,
+    buyer_deleted_at         TIMESTAMPTZ,
+    personal_data_cleared_at TIMESTAMPTZ,
     CONSTRAINT orders_order_no_key UNIQUE (order_no),
     CONSTRAINT orders_quote_acceptance_id_key UNIQUE (quote_acceptance_id),
     CONSTRAINT orders_source_kind_check CHECK (source_kind IN ('CATALOG', 'QUOTE')),
@@ -67,6 +69,10 @@ CREATE TABLE ordering.orders (
     CONSTRAINT orders_tw_address_check CHECK (region_code <> 'TW' OR (administrative_area ~ '^[0-9]{5}$' AND locality ~ '^[0-9]{8}$' AND left(locality, 5) = administrative_area AND postal_code ~ '^[0-9]{3}$')),
     CONSTRAINT orders_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
     CONSTRAINT orders_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) BETWEEN 1 AND 255)),
+    CONSTRAINT orders_personal_data_check CHECK (
+        (personal_data_cleared_at IS NULL AND receiver_name IS NOT NULL AND receiver_phone IS NOT NULL AND postal_code IS NOT NULL AND address_line1 IS NOT NULL) OR
+        (personal_data_cleared_at IS NOT NULL AND receiver_name IS NULL AND receiver_phone IS NULL AND postal_code IS NULL AND address_line1 IS NULL AND address_line2 IS NULL AND buyer_note = '')
+    ),
     CONSTRAINT orders_handling_days_check CHECK (handling_days >= 0),
     CONSTRAINT orders_shipping_option_handle_check CHECK (shipping_option_handle IS NULL OR char_length(shipping_option_handle) BETWEEN 1 AND 64),
     CONSTRAINT orders_shipping_option_name_check CHECK (shipping_option_name IS NULL OR char_length(shipping_option_name) BETWEEN 1 AND 50),
@@ -84,6 +90,7 @@ CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHE
 CREATE INDEX orders_status_completed_at ON ordering.orders (completed_at) WHERE status = 'COMPLETED' AND completed_at IS NOT NULL;
 CREATE INDEX orders_status_completion_due ON ordering.orders (completion_due_at) WHERE status = 'SHIPPED' AND completion_due_at IS NOT NULL;
 CREATE INDEX orders_cancelled ON ordering.orders (id) WHERE status = 'CANCELLED';
+CREATE INDEX orders_purge_candidates ON ordering.orders (id) WHERE status IN ('COMPLETED', 'CANCELLED') AND personal_data_cleared_at IS NULL;
 
 CREATE TABLE ordering.order_shipping_profiles (
     id                    UUID    PRIMARY KEY,

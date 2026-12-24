@@ -453,9 +453,9 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med,
+			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
 	}
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
@@ -928,9 +928,9 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Notification: notificationModule, Media: med,
+			Moderation: moderationModule, Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
+		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
 	}
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,

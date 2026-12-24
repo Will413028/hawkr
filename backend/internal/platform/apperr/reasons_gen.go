@@ -94,6 +94,7 @@ var (
 	ReasonRefundAmountTooLow           = Reason{name: "REFUND_AMOUNT_TOO_LOW"}
 	ReasonRefundShortReasonRequired    = Reason{name: "REFUND_SHORT_REASON_REQUIRED"}
 	ReasonNotReceivedTooEarly          = Reason{name: "NOT_RECEIVED_TOO_EARLY"}
+	ReasonOrderPersonalDataCleared     = Reason{name: "ORDER_PERSONAL_DATA_CLEARED"}
 )
 
 var allReasons = []Reason{
@@ -187,4 +188,5 @@ var allReasons = []Reason{
 	ReasonRefundAmountTooLow,
 	ReasonRefundShortReasonRequired,
 	ReasonNotReceivedTooEarly,
+	ReasonOrderPersonalDataCleared,
 }

@@ -83,6 +83,9 @@ func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "cart.buyer_deleted") {
 		t.Fatal("serve app is missing cart BuyerDeleted subscriber")
 	}
+	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
+		t.Fatal("serve app is missing ordering BuyerDeleted subscriber")
+	}
 	if !events.HasNamed[seller.MeasureRevoked](options.bus, "contentmatch.measure_revoked") {
 		t.Fatal("serve app is missing the content match measure subscriber")
 	}
@@ -112,6 +115,9 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "cart.buyer_deleted") {
 		t.Fatal("worker app is missing cart BuyerDeleted subscriber")
 	}
+	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
+		t.Fatal("worker app is missing ordering BuyerDeleted subscriber")
+	}
 	if !events.HasNamed[seller.StoreRetired](options.bus, "crm.store_retired") {
 		t.Fatal("worker app is missing the CRM store retirement subscriber")
 	}
@@ -123,8 +129,8 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 56 {
-		t.Fatalf("worker app periodic jobs = %d, want 56", got)
+	if got := len(app.graph.periodic); got != 57 {
+		t.Fatalf("worker app periodic jobs = %d, want 57", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "crm.erase_party", "crm.erase_sweep",
@@ -132,7 +138,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		"contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",
-		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns",
+		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns", "ordering.purge_personal_data",
 		"delegation.purge_audit_logs",
 	}
 	for _, kind := range wantKinds {

@@ -683,6 +683,44 @@ func (q *Queries) RefundByRequestKey(ctx context.Context, arg RefundByRequestKey
 	return i, err
 }
 
+const refundClosureByOrderNos = `-- name: RefundClosureByOrderNos :many
+SELECT DISTINCT ON (o.order_no)
+       o.order_no,
+       (bool_or(r.status <> 'SUCCEEDED') OVER (PARTITION BY o.order_no))::boolean AS has_open,
+       s.updated_at AS last_closed_at
+FROM payment.payment_orders o
+JOIN payment.refunds r ON r.payment_order_id = o.id
+LEFT JOIN payment.refunds s ON s.id = r.id AND s.status = 'SUCCEEDED'
+WHERE o.order_no = ANY($1::text[])
+ORDER BY o.order_no, s.updated_at DESC NULLS LAST
+`
+
+type RefundClosureByOrderNosRow struct {
+	OrderNo      string
+	HasOpen      bool
+	LastClosedAt *time.Time
+}
+
+func (q *Queries) RefundClosureByOrderNos(ctx context.Context, orderNos []string) ([]RefundClosureByOrderNosRow, error) {
+	rows, err := q.db.Query(ctx, refundClosureByOrderNos, orderNos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RefundClosureByOrderNosRow{}
+	for rows.Next() {
+		var i RefundClosureByOrderNosRow
+		if err := rows.Scan(&i.OrderNo, &i.HasOpen, &i.LastClosedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const refundIDsByExternal = `-- name: RefundIDsByExternal :many
 SELECT r.id
 FROM payment.refunds r

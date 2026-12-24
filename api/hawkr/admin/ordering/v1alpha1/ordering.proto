@@ -49,6 +49,7 @@ message AdminOrder {
   repeated hawkr.ordering.v1alpha1.OrderShipment shipments = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.ordering.v1alpha1.OrderCancellation cancellation = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.ordering.v1alpha1.OrderTimeline timeline = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ReturnRequest {
@@ -77,6 +78,7 @@ message ReturnRequest {
   int32 seller_evidence_count = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.ordering.v1alpha1.OrderRefund refund = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool has_return_label = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message NotReceivedReport {
@@ -91,6 +93,7 @@ message NotReceivedReport {
   google.protobuf.Timestamp closed_at = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.type.Money refund_amount = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
   hawkr.ordering.v1alpha1.OrderRefund refund = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SearchOrdersRequest {

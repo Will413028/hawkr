@@ -76,8 +76,8 @@
       "id": "admin-detail-carries-the-note",
       "stack": "go",
       "file": "backend/internal/httpapi/ordering/admin.go",
-      "old": "Recipient: toMaskedRecipient(d.Recipient), ShippingOptionName",
-      "new": "Recipient: toMaskedRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName",
+      "old": "Recipient: recipientFor(d.Order, true), ShippingOptionName",
+      "new": "Recipient: recipientFor(d.Order, true), BuyerNote: d.BuyerNote, ShippingOptionName",
       "test": "internal/httpapi/ordering ^TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote$",
       "why": "後台詳情帶出買家備註"
     },

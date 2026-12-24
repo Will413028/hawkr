@@ -91,6 +91,8 @@ type Order struct {
 	CancelledAt        *time.Time
 	FullyRefunded      bool
 	Items              []OrderLine
+
+	PersonalDataClearedAt *time.Time
 }
 
 type OrderShipment struct {

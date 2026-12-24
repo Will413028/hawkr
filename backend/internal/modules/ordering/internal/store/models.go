@@ -72,13 +72,13 @@ type OrderingOrder struct {
 	DiscountAmount         int64
 	PayableAmount          int64
 	VoucherID              *uuid.UUID
-	ReceiverName           string
-	ReceiverPhone          string
+	ReceiverName           *string
+	ReceiverPhone          *string
 	RegionCode             string
-	PostalCode             string
+	PostalCode             *string
 	AdministrativeArea     string
 	Locality               string
-	AddressLine1           string
+	AddressLine1           *string
 	AddressLine2           *string
 	BuyerNote              string
 	ShippingOptionHandle   *string
@@ -95,6 +95,8 @@ type OrderingOrder struct {
 	CompletionDueAt        *time.Time
 	CompletedAt            *time.Time
 	CancelledAt            *time.Time
+	BuyerDeletedAt         *time.Time
+	PersonalDataClearedAt  *time.Time
 }
 
 type OrderingOrderItem struct {

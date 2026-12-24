@@ -331,17 +331,24 @@ func toOrder(r store.OrderingOrder) model.Order {
 		ID: r.ID, OrderNo: r.OrderNo, BuyerID: r.BuyerID, StoreID: r.StoreID, Source: model.SourceKind(r.SourceKind), Status: model.Status(r.Status),
 		Currency: r.Currency, ItemsSubtotal: r.ItemsSubtotal, ShippingFee: r.ShippingFee, DiscountAmount: r.DiscountAmount, PayableAmount: r.PayableAmount,
 		Recipient: model.Recipient{
-			Name: r.ReceiverName, Phone: r.ReceiverPhone,
+			Name: deref(r.ReceiverName), Phone: deref(r.ReceiverPhone),
 			Address: postaladdr.Address{
-				RegionCode: r.RegionCode, PostalCode: r.PostalCode, AdministrativeArea: r.AdministrativeArea, Locality: r.Locality,
-				Lines: addressLines(r.AddressLine1, r.AddressLine2),
+				RegionCode: r.RegionCode, PostalCode: deref(r.PostalCode), AdministrativeArea: r.AdministrativeArea, Locality: r.Locality,
+				Lines: orderAddressLines(r.AddressLine1, r.AddressLine2),
 			},
 		},
 		BuyerNote: r.BuyerNote, ShippingOptionName: deref(r.ShippingOptionName), HandlingDays: r.HandlingDays,
 		PlacedAt: r.PlacedAt.UTC(), PaymentDueAt: r.PaymentDueAt.UTC(), PaidAt: utc(r.PaidAt), HandlingDueAt: utc(r.HandlingDueAt),
 		ShippedAt: utc(r.ShippedAt), ReceiptConfirmedAt: utc(r.ReceiptConfirmedAt), CompletionDueAt: utc(r.CompletionDueAt),
-		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt),
+		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt), PersonalDataClearedAt: utc(r.PersonalDataClearedAt),
 	}
+}
+
+func orderAddressLines(first, second *string) []string {
+	if first == nil {
+		return nil
+	}
+	return addressLines(*first, second)
 }
 
 func addressLines(first string, second *string) []string {

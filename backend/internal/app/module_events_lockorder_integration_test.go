@@ -142,9 +142,9 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med,
+			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch,
 	}); err != nil {
 		t.Fatal(err)
 	}

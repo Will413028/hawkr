@@ -259,6 +259,12 @@ type AutoRefundCompleted struct {
 	Amount     int64
 }
 
+type OrderRefundClosure struct {
+	OrderNo      string
+	HasOpen      bool
+	LastClosedAt *time.Time
+}
+
 type OrderDisputes struct {
 	OrderNo      string
 	HasOpen      bool

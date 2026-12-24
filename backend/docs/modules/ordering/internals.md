@@ -14,3 +14,4 @@
 - 完成期限＝出貨＋`max(出貨起算 transit_days_max 個工作日（bizcalendar）+ 7 日曆天, 出貨 + 14 日曆天)`（D39；結帳的日曆涵蓋檢查延伸到這個期限，`model.CompletionCovered`），確認收貨改為確認＋7 天（`model.CompletionDueAfterShipment`、`CompletionDueAfterReceipt`）；`order_shipping_profiles` 的運送天數 CHECK 與 seller 對齊（`transit_days_min >= 1`、`transit_days_max <= 90`）。
 - 處理期限 `handling_due_at` 與運送期限都是「第 N 個工作日結束」＝隔天台北時間 00:00（`model.BusinessDayEnd`），寫入與比較只用這個定義。守門：`TestBusinessDayEndIsTheNextTaipeiMidnight`、`TestStep5aCancelOverdueUnshippedBoundaryRestoresStockAndVoucherAndEnqueuesFullRefund`。
 - 全額退款判斷用已收貨退貨的 `refund_amount` 加總（`IsOrderFullyRefunded`）；`submit_transfer` 被丟棄後由 `ordering.resubmit_transfers` 補送。守門：`TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded`、`TestStep5aResubmitSweepRequeuesCompletedUnreleasedTransfersAfterDiscard`。
+- `ordering.purge_personal_data`（24 小時週期、啟動時執行，同參數唯一）：條件與清除範圍見 §2.1。清除 tx 先釋放售後資產（media 鎖序在前），再鎖 `checkouts` 列與訂單列；鎖後重驗條件並確認沒有殘留資產。

@@ -524,6 +524,12 @@ const (
 
 type OrderDisputes = model.OrderDisputes
 
+type OrderRefundClosure = model.OrderRefundClosure
+
+func (m *Module) RefundClosureByOrderNos(ctx context.Context, orderNos []string) ([]OrderRefundClosure, error) {
+	return m.charges.RefundClosureByOrderNos(ctx, orderNos)
+}
+
 func (m *Module) SyncPaymentDispute(ctx context.Context, externalDisputeID string) (again bool, err error) {
 	return m.charges.SyncDispute(ctx, externalDisputeID)
 }

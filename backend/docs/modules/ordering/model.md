@@ -28,10 +28,20 @@
 | `not_received_reports` | `id`、`order_id`、`request_id`、`status`、`reason_code`、`description`、`reported_at`、`respond_due_at`、`responded_at`、`reject_reason`、`refund_amount`、`closed_at` | `status` CHECK：`REPORTED`、`APPROVED`、`REJECTED`、`WITHDRAWN`。`UNIQUE(order_id, request_id)`；同時只有一筆未結案；`APPROVED` 必有 `refund_amount` |
 | `after_sale_evidence` | `id`、`return_request_id` 或 `not_received_report_id`（二擇一，CHECK）、`asset_id`、`role`（`BUYER_CLAIM`／`SELLER_INSPECTION`／`RETURN_LABEL`） | 只存 media asset id，不存 object key；媒體上傳完成後以 staged token 在擁有者的 tx 內 `Confirm` 成 `SECURE` 資產。買家申請時與賣家確認收貨扣款時各最多 3 張，不補件；`RETURN_LABEL` 只能指向退貨且每筆最多一份 |
 | `seller_refunds` | `id`、`order_id`、`amount`、`reason`、`created_at` | 賣家主動退款；`amount > 0` |
-| `checkouts` | `id`、`buyer_id`、`idempotency_key`、`request_hash`、`created_at` | `UNIQUE(buyer_id, idempotency_key)`。一次結帳一列，底下一店一單；結帳送出的冪等以它為準（§4）。`request_hash` 是 `BYTEA NOT NULL`（`CHECK (octet_length(request_hash) = 32)`），以 `platform/idempotency.Hash` 對正規化後請求內容產出 SHA-256（正規化範圍見 §4） |
+| `checkouts` | `id`、`buyer_id`、`idempotency_key`、`request_hash`、`created_at` | `UNIQUE(buyer_id, idempotency_key)`。一次結帳一列，底下一店一單；結帳送出的冪等以它為準（§4）。`request_hash` 是可空的 `BYTEA`，整批訂單清除後設為空（§2.1）（`CHECK (octet_length(request_hash) = 32)`），以 `platform/idempotency.Hash` 對正規化後請求內容產出 SHA-256（正規化範圍見 §4） |
 
 - 「進行中售後」不存欄位，由 `EXISTS (退貨或未收到的未結案列)` 推導，並在判斷前鎖訂單列（D3）。
 - 不存的東西：付款與退款的狀態、金額副本（一律讀 payment，ordering 沒有退款或轉帳的請求表；意圖由 River job 承載，§6.4）、資金流水（`financial_logs` 退場，後台讀 payment）、發票快照（退場）、撥款任務表（轉帳由 payment 的 job 負責，ordering 只呼叫 `ReleaseOrderSettlement`，`payment.go:447`）。
+
+### 2.1 收件資料保存期限與清除
+
+- 欄位：`orders.buyer_deleted_at`（帳號刪除時間）、`orders.personal_data_cleared_at`。`receiver_name`、`receiver_phone`、`postal_code`、`address_line1` 只有清除後可以為空（`orders_personal_data_check`：未清除必填；已清除時這四欄與 `address_line2` 為空、`buyer_note` 為空字串）。
+- 結清條件（全部成立才可清除）：訂單是 `COMPLETED` 或 `CANCELLED`；沒有未結案售後；付款已有最後結果（`SUCCEEDED`、`CANCELED`、`CREATE_FAILED`，或沒有付款；進行中與 `ANOMALY` 擋住）；訂單應有的每筆退款都是 `SUCCEEDED`（含取消後付款、已付款卻沒有成功退款、尚未送出的）；payment 沒有該訂單未成功的退款列；沒有未結束的爭議。
+- 起算點：完成或取消時間、`paid_at`、退貨與未收到回報的 `closed_at`、賣家退款 `created_at`、最後一筆成功退款時間、最後一次爭議結束時間，取最晚者；加 180 天（`purge.Retention`）到期，滿 180 天當下即到期。`buyer_deleted_at` 有值的訂單不等 180 天，只看結清條件。
+- `ordering.purge_personal_data`：每日一次、啟動時也跑；訂閱 `buyer.BuyerDeleted` 同 tx 標記該買家全部訂單並排入同一 job。以訂單 ID 游標分頁，每張訂單一個 tx：釋放售後照片與退貨單、鎖訂單列、重驗全部條件、清除、發 `OrderPersonalDataCleared`。一張失敗只記錄，不影響其他訂單。
+- 清除：收件人姓名、電話、郵遞區號、地址行、`buyer_note`；退貨的 `description` 與退貨收件人、電話、地址欄；未收到回報的 `description`。保留國家、行政區、市區、金額、商品、承運商、追蹤號、處理結果、`reject_reason`、`short_refund_reason`、`seller_refunds.reason`、`cancellations.remark`。
+- `checkouts.request_hash` 在該次結帳的訂單全部清除後設為空；同冪等鍵重送回 `IDEMPOTENCY_KEY_REUSED`，不建立新訂單。
+- 對外：訂單、售後與後台對應訊息帶 `personal_data_cleared_at`。清除後收件人只回保留的地址欄位（姓名、電話不設），退貨地址不設；揭露回 `ORDER_PERSONAL_DATA_CLEARED`，不寫揭露紀錄。
 
 ## 3. 訂單狀態機
 

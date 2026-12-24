@@ -233,6 +233,13 @@ type OrderCancelled struct {
 	Actor             *delegatedactor.Actor
 }
 
+type OrderPersonalDataCleared struct {
+	OrderID           uuid.UUID
+	OrderNo           string
+	QuoteAcceptanceID *uuid.UUID
+	OccurredAt        time.Time
+}
+
 type CheckoutPaid struct {
 	CheckoutID   uuid.UUID
 	BuyerID      int64

@@ -909,3 +909,51 @@ func TestALostRefundAfterACachedRefusalIsLookedUpWithTheCurrentAttemptKey(t *tes
 		t.Fatalf("查回：%s，provider %d 筆，查回 %d 次", f.refundText(t, "status", r.ID), f.fake.Refunds(), f.fake.LookupCalls())
 	}
 }
+
+func (f *chargeFixture) refundClosures(t *testing.T, orderNos ...string) map[string]OrderRefundClosure {
+	t.Helper()
+	rows, err := f.module.RefundClosureByOrderNos(context.Background(), orderNos)
+	must(t, err)
+	out := map[string]OrderRefundClosure{}
+	for _, r := range rows {
+		out[r.OrderNo] = r
+	}
+	if len(out) != len(rows) {
+		t.Fatalf("同一張訂單回了多列：%+v", rows)
+	}
+	return out
+}
+
+func TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "RC-1", 100)
+	f.paidPayment(t, "RC-2", 100)
+	if got := f.refundClosures(t, "RC-1", "RC-2", "RC-無"); len(got) != 0 {
+		t.Fatalf("沒有退款列的訂單不回傳：%+v", got)
+	}
+	first := f.createRefund(t, "RC-1", "rc-first", 10, false)
+	second := f.createRefund(t, "RC-1", "rc-second", 10, false)
+	succeed := func(id uuid.UUID, external string, at time.Time) {
+		f.exec(t, "UPDATE payment.refunds SET status = 'SUCCEEDED', external_refund_id = $2, failure_reason = NULL, updated_at = $3 WHERE id = $1", id, external, at)
+	}
+	early, late := f.now.Add(time.Hour), f.now.Add(2*time.Hour)
+	succeed(first.ID, "re_rc_1", late)
+	for _, status := range []string{"PENDING", "REFUNDING", "FAILED", "ANOMALY"} {
+		failure := any(nil)
+		if status == "FAILED" || status == "ANOMALY" {
+			failure = "test"
+		}
+		f.exec(t, "UPDATE payment.refunds SET status = $2, external_refund_id = NULL, failure_reason = $3, updated_at = $4 WHERE id = $1", second.ID, status, failure, late.Add(time.Hour))
+		got := f.refundClosures(t, "RC-1", "RC-2")
+		c, ok := got["RC-1"]
+		if len(got) != 1 || !ok || !c.HasOpen || c.LastClosedAt == nil || !c.LastClosedAt.Equal(late) {
+			t.Fatalf("%s：%+v", status, got)
+		}
+	}
+	succeed(second.ID, "re_rc_2", early)
+	c := f.refundClosures(t, "RC-1")["RC-1"]
+	if c.HasOpen || c.LastClosedAt == nil || !c.LastClosedAt.Equal(late) {
+		t.Fatalf("全部成功後：%+v", c)
+	}
+}

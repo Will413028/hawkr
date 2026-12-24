@@ -951,3 +951,27 @@ func TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar(t *testing.
 		t.Fatalf("must reject before tx and deduct: inTx=%d deduct=%d", repo.inTxCalls, cat.deductCalls)
 	}
 }
+
+func TestAKeyWhoseRequestHashWasRemovedIsAConflictAndCreatesNoOrder(t *testing.T) {
+	in := model.ConfirmCheckoutInput{
+		Owner:          model.Owner{BuyerID: 101, AccountID: 1001},
+		IdempotencyKey: "idem-purged",
+		Items:          []model.CheckoutItemInput{{SkuID: uuid.NewV7(), Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+		ReceiverName:   "王小明",
+		ReceiverPhone:  "0912345678",
+		Destination:    postaladdr.Address{RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: "63000030", Lines: []string{"信義路 1 號"}},
+		StoreSelections: []model.ConfirmStoreSelection{
+			{StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+		},
+	}
+	r := newFakeRepo()
+	r.checkoutsByKey[keyFor(101, "idem-purged")] = store.OrderingCheckout{ID: uuid.NewV7(), BuyerID: 101, IdempotencyKey: "idem-purged"}
+	cat, buyers := &fakeCatalog{}, &fakeBuyers{}
+	svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), buyers, fakeStores{quote: sampleShippingQuote()}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2027, 7, 1, 8, 0, 0, 0, time.UTC))
+	if _, err := svc.Confirm(context.Background(), in); reasonOf(err) != apperr.ReasonIdempotencyKeyReused {
+		t.Fatalf("err = %v", err)
+	}
+	if buyers.lockCalls != 0 || cat.deductCalls != 0 {
+		t.Fatalf("a new order was attempted: lock=%d deduct=%d", buyers.lockCalls, cat.deductCalls)
+	}
+}

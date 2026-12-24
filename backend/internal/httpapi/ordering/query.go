@@ -15,6 +15,7 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -245,9 +246,10 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 	}
 	return connect.NewResponse(&pb.GetOrderResponse{Order: &pb.BuyerOrder{
 		OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Store: cards[d.StoreID],
-		Lines: lines, Amounts: amounts, Recipient: toRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
+		Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Order, false), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 		Refunds: refund, AfterSales: afterSales, SellerRefunds: sellerRefunds,
+		PersonalDataClearedAt: optionalTime(d.PersonalDataClearedAt),
 	}}), nil
 }
 
@@ -291,11 +293,14 @@ func orderIDs(orders []modordering.Order) []uuid.UUID {
 	return out
 }
 
-func recipientFor(r modordering.Recipient, delegated bool) *pb.OrderRecipient {
-	if delegated {
-		return toMaskedRecipient(r)
+func recipientFor(o modordering.Order, delegated bool) *pb.OrderRecipient {
+	switch {
+	case o.PersonalDataClearedAt != nil:
+		return &pb.OrderRecipient{Address: postal.ToProto(o.Recipient.Address)}
+	case delegated:
+		return toMaskedRecipient(o.Recipient)
 	}
-	return toRecipient(r)
+	return toRecipient(o.Recipient)
 }
 
 func buyerNoteFor(note string, delegated bool) string {
@@ -380,9 +385,10 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 				return err
 			}
 			out.Orders[i] = &pb.SellerOrderListItem{
-				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order.Recipient, delegated),
+				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order, delegated),
 				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), HandlingDueAt: optionalTime(order.HandlingDueAt),
 				Refunds: refund, AfterSale: currentSummary(order, afterSales),
+				PersonalDataClearedAt: optionalTime(order.PersonalDataClearedAt),
 			}
 		}
 		return nil
@@ -435,9 +441,10 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 		}
 		out.Order = &pb.SellerOrder{
 			OrderNo: d.OrderNo, Status: toOrderStatus(d.Status), Source: rpc.EnumToProto[pb.OrderSource](d.Source), Buyer: buyers[d.BuyerID],
-			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Recipient, delegated), BuyerNote: buyerNoteFor(d.BuyerNote, delegated), ShippingOptionName: d.ShippingOptionName,
+			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Order, delegated), BuyerNote: buyerNoteFor(d.BuyerNote, delegated), ShippingOptionName: d.ShippingOptionName,
 			HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 			Refunds: refund, AfterSales: afterSales, SellerRefunds: sellerRefunds,
+			PersonalDataClearedAt: optionalTime(d.PersonalDataClearedAt),
 		}
 		return nil
 	})
@@ -479,6 +486,9 @@ func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[p
 		d, err := h.m.SellerOrderView(ctx, storeID, orderNo)
 		if err != nil {
 			return err
+		}
+		if d.PersonalDataClearedAt != nil {
+			return modordering.ErrPersonalDataCleared
 		}
 		out.Recipient, out.BuyerNote = toRecipient(d.Recipient), d.BuyerNote
 		return nil

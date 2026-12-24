@@ -207,3 +207,14 @@ FROM payment.refunds
 WHERE status = 'SUCCEEDED' AND settlement_amount IS NULL AND external_refund_id IS NOT NULL AND updated_at <= sqlc.arg(idle_before)::timestamptz AND id > sqlc.arg(after_id)
 ORDER BY id
 LIMIT sqlc.arg(batch);
+
+-- name: RefundClosureByOrderNos :many
+SELECT DISTINCT ON (o.order_no)
+       o.order_no,
+       (bool_or(r.status <> 'SUCCEEDED') OVER (PARTITION BY o.order_no))::boolean AS has_open,
+       s.updated_at AS last_closed_at
+FROM payment.payment_orders o
+JOIN payment.refunds r ON r.payment_order_id = o.id
+LEFT JOIN payment.refunds s ON s.id = r.id AND s.status = 'SUCCEEDED'
+WHERE o.order_no = ANY(sqlc.arg(order_nos)::text[])
+ORDER BY o.order_no, s.updated_at DESC NULLS LAST;
