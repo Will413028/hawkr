@@ -81,3 +81,20 @@ WHERE id IN (
 DELETE FROM notification.preference_overrides
 WHERE account_id = sqlc.arg(account_id)
   AND (sqlc.narg(audience)::text IS NULL OR audience = sqlc.narg(audience)::text);
+
+-- name: ListRecipientsHoldingData :many
+SELECT h.account_id, h.audience, h.store_id::bigint AS store_id FROM (
+    SELECT x.account_id, x.audience, COALESCE(x.store_id, 0) AS store_id FROM notification.inbox_items x
+    UNION
+    SELECT d.account_id, d.audience, COALESCE(d.store_id, 0) FROM notification.deliveries d
+    WHERE d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+       OR EXISTS (
+         SELECT 1 FROM notification.intents s
+         WHERE s.id = d.intent_id AND s.params <> '{}'::jsonb
+           AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id))
+    UNION
+    SELECT p.account_id, p.audience, 0 FROM notification.preference_overrides p
+) h
+WHERE (h.account_id, h.audience, h.store_id) > (sqlc.arg(after_account_id)::bigint, sqlc.arg(after_audience)::text, sqlc.arg(after_store_id)::bigint)
+ORDER BY h.account_id, h.audience, h.store_id
+LIMIT sqlc.arg(max_rows);

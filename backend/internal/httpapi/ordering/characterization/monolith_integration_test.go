@@ -67,6 +67,9 @@ type noRestock struct{}
 
 func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 type noMatches struct{}
 

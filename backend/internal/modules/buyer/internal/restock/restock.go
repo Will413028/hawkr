@@ -85,6 +85,13 @@ func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID) error
 	return store.New(service.deps.DB.Conn(ctx)).PurgeRestockSKUs(ctx, skuIDs)
 }
 
+func (service *Service) SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if limit < 1 || limit > model.MaxBatchSize {
+		return nil, apperr.InvalidInput("補貨批次大小必須為 1 到 100")
+	}
+	return store.New(service.deps.DB.Conn(ctx)).ListRestockSubscribedSKUs(ctx, store.ListRestockSubscribedSKUsParams{AfterSkuID: after, MaxRows: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 100
+}
+
 func (service *Service) FanOut(ctx context.Context, input model.FanOutInput) (int, bool, error) {
 	if err := model.NonNil(input.ProductID, input.SKUID); err != nil {
 		return 0, false, err

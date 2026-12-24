@@ -786,3 +786,31 @@ func TestRestockRunJobIsUniqueWhileUnfinished(t *testing.T) {
 		t.Fatal("a run job is inserted again once the previous one completed")
 	}
 }
+
+func TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeID, acct := f.store()
+	gone := f.create(storeID, acct, f.input("已刪"))
+	kept := f.create(storeID, acct, f.input("還在"))
+	jc, err := jobs.NewInsertOnly(f.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := f.deps(f.d, f.media)
+	deps.Jobs = jc
+	m := New(deps)
+	if err := m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`DELETE FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`)
+	f.rn.subscribed = []uuid.UUID{gone.Skus[0].ID, kept.Skus[0].ID}
+
+	n, err := m.SweepDeletedSKUs(f.ct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 || f.purgeJobs(gone.Skus[0].ID) != 1 || f.purgeJobs(kept.Skus[0].ID) != 0 {
+		t.Fatalf("swept %d, deleted SKU jobs %d, live SKU jobs %d", n, f.purgeJobs(gone.Skus[0].ID), f.purgeJobs(kept.Skus[0].ID))
+	}
+}

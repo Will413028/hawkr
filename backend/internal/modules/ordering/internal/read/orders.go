@@ -106,7 +106,7 @@ func (s *Service) BuyerOrderView(ctx context.Context, buyerID int64, orderNo str
 func (s *Service) StoreOrder(ctx context.Context, storeID int64, orderNo string) (model.Order, error) {
 	r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 	if err != nil {
-		return model.Order{}, notFound(err)
+		return model.Order{}, notFound(ctx, err)
 	}
 	return toOrder(r.OrderingOrder), nil
 }
@@ -123,7 +123,7 @@ func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.Adm
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		r, err := s.q(ctx).GetAnyOrder(ctx, orderNo)
 		if err != nil {
-			return notFound(err)
+			return notFound(ctx, err)
 		}
 		if out.OrderDetail, err = s.detailOf(ctx, r.OrderingOrder); err != nil {
 			return err
@@ -155,7 +155,7 @@ func (s *Service) detail(ctx context.Context, load func(context.Context) (store.
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		row, err := load(ctx)
 		if err != nil {
-			return notFound(err)
+			return notFound(ctx, err)
 		}
 		out, err = s.detailOf(ctx, row)
 		return err

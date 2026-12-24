@@ -147,6 +147,38 @@ func (q *Queries) ListRestock(ctx context.Context, arg ListRestockParams) ([]Buy
 	return items, nil
 }
 
+const listRestockSubscribedSKUs = `-- name: ListRestockSubscribedSKUs :many
+SELECT DISTINCT sku_id FROM buyer.restock_subscriptions
+WHERE sku_id > $1
+ORDER BY sku_id
+LIMIT $2
+`
+
+type ListRestockSubscribedSKUsParams struct {
+	AfterSkuID uuid.UUID
+	MaxRows    int32
+}
+
+func (q *Queries) ListRestockSubscribedSKUs(ctx context.Context, arg ListRestockSubscribedSKUsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listRestockSubscribedSKUs, arg.AfterSkuID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var sku_id uuid.UUID
+		if err := rows.Scan(&sku_id); err != nil {
+			return nil, err
+		}
+		items = append(items, sku_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const purgeRestockSKUs = `-- name: PurgeRestockSKUs :exec
 DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY($1::uuid[])
 `

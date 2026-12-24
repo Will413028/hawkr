@@ -129,6 +129,62 @@ func (q *Queries) DeleteRecipientInboxItems(ctx context.Context, arg DeleteRecip
 	return result.RowsAffected(), nil
 }
 
+const listRecipientsHoldingData = `-- name: ListRecipientsHoldingData :many
+SELECT h.account_id, h.audience, h.store_id::bigint AS store_id FROM (
+    SELECT x.account_id, x.audience, COALESCE(x.store_id, 0) AS store_id FROM notification.inbox_items x
+    UNION
+    SELECT d.account_id, d.audience, COALESCE(d.store_id, 0) FROM notification.deliveries d
+    WHERE d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+       OR EXISTS (
+         SELECT 1 FROM notification.intents s
+         WHERE s.id = d.intent_id AND s.params <> '{}'::jsonb
+           AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id))
+    UNION
+    SELECT p.account_id, p.audience, 0 FROM notification.preference_overrides p
+) h
+WHERE (h.account_id, h.audience, h.store_id) > ($1::bigint, $2::text, $3::bigint)
+ORDER BY h.account_id, h.audience, h.store_id
+LIMIT $4
+`
+
+type ListRecipientsHoldingDataParams struct {
+	AfterAccountID int64
+	AfterAudience  string
+	AfterStoreID   int64
+	MaxRows        int32
+}
+
+type ListRecipientsHoldingDataRow struct {
+	AccountID int64
+	Audience  string
+	StoreID   int64
+}
+
+func (q *Queries) ListRecipientsHoldingData(ctx context.Context, arg ListRecipientsHoldingDataParams) ([]ListRecipientsHoldingDataRow, error) {
+	rows, err := q.db.Query(ctx, listRecipientsHoldingData,
+		arg.AfterAccountID,
+		arg.AfterAudience,
+		arg.AfterStoreID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecipientsHoldingDataRow{}
+	for rows.Next() {
+		var i ListRecipientsHoldingDataRow
+		if err := rows.Scan(&i.AccountID, &i.Audience, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const scrubIntentParams = `-- name: ScrubIntentParams :exec
 UPDATE notification.intents
 SET params = '{}'::jsonb

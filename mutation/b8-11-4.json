@@ -4,7 +4,7 @@
    "test": "internal/modules/ordering/internal/aftersales ^TestReturnLabelIsRequiredExactlyWhenTheSellerPays$",
    "why": "拿掉賣家負擔運費時必附退貨單的檢查"},
   {"id": "approval-skips-label-check", "stack": "go-integration", "file": "backend/internal/modules/ordering/internal/aftersales/seller.go",
-   "old": "if err := checkReturnLabelPresence(payer, in.Label); err != nil {", "new": "if err := checkReturnLabelPresence(payer, in.Label); err != nil && in.Label != nil {",
+   "old": "if err := checkReturnLabelPresence(uitext.LocaleFrom(ctx), payer, in.Label); err != nil {", "new": "if err := checkReturnLabelPresence(uitext.LocaleFrom(ctx), payer, in.Label); err != nil && in.Label != nil {",
    "test": "internal/modules/ordering ^TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel$",
    "why": "同意退貨時不再擋下缺退貨單"},
   {"id": "overdue-outcomes-swapped", "stack": "go-integration", "file": "backend/internal/modules/ordering/internal/aftersales/jobs.go",

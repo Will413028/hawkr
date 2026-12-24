@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
@@ -129,7 +130,7 @@ func newModule(d Deps, reg app.Registry) *Module {
 		intake: intake.New(intake.Deps{
 			DB: d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Departed: departedBy(intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller})}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
@@ -317,3 +318,32 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return purge.PeriodicJobs() }
+
+func departedBy(locks intake.Locks) func(context.Context, model.Audience, int64, int64) (purge.Departure, error) {
+	return func(ctx context.Context, audience model.Audience, accountID, storeID int64) (purge.Departure, error) {
+		if audience == model.AudienceStore && storeID == 0 {
+			deleted, err := locks.Accounts.ShareLockAccount(ctx, accountID)
+			if apperr.KindOf(err) == apperr.KindNotFound {
+				return purge.Present, nil
+			}
+			if err != nil || !deleted {
+				return purge.Present, err
+			}
+			return purge.DepartedAccount, nil
+		}
+		gone, err := intake.LockRecipient(ctx, locks, audience, accountID, storeID)
+		if err != nil {
+			return purge.Present, err
+		}
+		switch gone {
+		case intake.GoneAccountDeleted:
+			return purge.DepartedAccount, nil
+		case intake.GoneBuyerClosed:
+			return purge.DepartedBuyer, nil
+		case intake.GoneStoreRetired:
+			return purge.DepartedStore, nil
+		case intake.GoneNone, intake.GoneNoAccount, intake.GoneNoBuyer:
+		}
+		return purge.Present, nil
+	}
+}

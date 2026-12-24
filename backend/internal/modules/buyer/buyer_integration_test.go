@@ -660,6 +660,27 @@ func TestRestockFanOutIsPerSKU(t *testing.T) {
 	}
 }
 
+func TestRestockSubscribedSKUsPagesDistinctSKUsInOrder(t *testing.T) {
+	t.Parallel()
+	fixture := setup(t)
+	ctx := context.Background()
+	first := profile(t, fixture, 1)
+	second := profile(t, fixture, 2)
+	for _, buyer := range []int64{first.BuyerID, second.BuyerID} {
+		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(1)))
+		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(2)))
+	}
+	want := []uuid.UUID{skuOf(1), skuOf(2)}
+	slices.SortFunc(want, uuid.UUID.Compare)
+	page, err := fixture.module.RestockSubscribedSKUs(ctx, uuid.Nil(), 1)
+	must(t, err)
+	next, err := fixture.module.RestockSubscribedSKUs(ctx, want[0], 100)
+	must(t, err)
+	if !slices.Equal(page, want[:1]) || !slices.Equal(next, want[1:]) {
+		t.Fatalf("pages=%v %v, want %v", page, next, want)
+	}
+}
+
 func TestPurgeRestockSKUs(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)

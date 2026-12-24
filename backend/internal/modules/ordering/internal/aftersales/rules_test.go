@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestCheckReturnRefundEnforcesTheFloorAndRequiresProofForADeduction(t *testing.T) {
@@ -28,7 +29,7 @@ func TestCheckReturnRefundEnforcesTheFloorAndRequiresProofForADeduction(t *testi
 		"deduction without why":   {amount: 80, assets: photo, want: apperr.ReasonRefundShortReasonRequired},
 		"deduction without photo": {amount: 80, reason: "缺件", want: apperr.ReasonAfterSaleEvidenceRequired},
 	} {
-		err := checkReturnRefund("TWD", tc.amount, 101, tc.reason, tc.assets)
+		err := checkReturnRefund(uitext.ZhTW, "TWD", tc.amount, 101, tc.reason, tc.assets)
 		if tc.ok {
 			if err != nil {
 				t.Errorf("%s: %v", name, err)
@@ -77,7 +78,7 @@ func TestEvidenceTokensAreBoundedAndDistinct(t *testing.T) {
 		"blank":     {tokens: []string{" "}},
 		"duplicate": {tokens: []string{"a", "a"}},
 	} {
-		if err := checkEvidenceTokens(tc.tokens); (err == nil) != tc.ok {
+		if err := checkEvidenceTokens(uitext.ZhTW, tc.tokens); (err == nil) != tc.ok {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}

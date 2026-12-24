@@ -9,8 +9,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const cancelPaidOrder = `-- name: CancelPaidOrder :execrows
@@ -682,26 +683,35 @@ func (q *Queries) ListCompletionDueOrderIDs(ctx context.Context, arg ListComplet
 }
 
 const listExpiredPendingOrders = `-- name: ListExpiredPendingOrders :many
-SELECT id, checkout_id, store_id
+SELECT id, checkout_id, store_id, payment_due_at
 FROM ordering.orders
 WHERE status = 'PENDING_PAYMENT' AND payment_due_at <= $1
+  AND (payment_due_at, id) > ($2::timestamptz, $3::uuid)
 ORDER BY payment_due_at ASC, id ASC
-LIMIT $2
+LIMIT $4
 `
 
 type ListExpiredPendingOrdersParams struct {
-	Now       time.Time
-	BatchSize int32
+	Now               time.Time
+	AfterPaymentDueAt time.Time
+	AfterID           uuid.UUID
+	BatchSize         int32
 }
 
 type ListExpiredPendingOrdersRow struct {
-	ID         uuid.UUID
-	CheckoutID *uuid.UUID
-	StoreID    int64
+	ID           uuid.UUID
+	CheckoutID   *uuid.UUID
+	StoreID      int64
+	PaymentDueAt time.Time
 }
 
 func (q *Queries) ListExpiredPendingOrders(ctx context.Context, arg ListExpiredPendingOrdersParams) ([]ListExpiredPendingOrdersRow, error) {
-	rows, err := q.db.Query(ctx, listExpiredPendingOrders, arg.Now, arg.BatchSize)
+	rows, err := q.db.Query(ctx, listExpiredPendingOrders,
+		arg.Now,
+		arg.AfterPaymentDueAt,
+		arg.AfterID,
+		arg.BatchSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -709,7 +719,12 @@ func (q *Queries) ListExpiredPendingOrders(ctx context.Context, arg ListExpiredP
 	items := []ListExpiredPendingOrdersRow{}
 	for rows.Next() {
 		var i ListExpiredPendingOrdersRow
-		if err := rows.Scan(&i.ID, &i.CheckoutID, &i.StoreID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.CheckoutID,
+			&i.StoreID,
+			&i.PaymentDueAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1079,13 +1094,14 @@ func (q *Queries) ListPendingOrdersByCheckoutID(ctx context.Context, checkoutID 
 const listPendingOrdersByStoreID = `-- name: ListPendingOrdersByStoreID :many
 SELECT id, checkout_id, store_id
 FROM ordering.orders
-WHERE store_id = $1 AND status = 'PENDING_PAYMENT'
+WHERE store_id = $1 AND status = 'PENDING_PAYMENT' AND id > $2
 ORDER BY id ASC
-LIMIT $2
+LIMIT $3
 `
 
 type ListPendingOrdersByStoreIDParams struct {
 	StoreID   int64
+	AfterID   uuid.UUID
 	BatchSize int32
 }
 
@@ -1096,7 +1112,7 @@ type ListPendingOrdersByStoreIDRow struct {
 }
 
 func (q *Queries) ListPendingOrdersByStoreID(ctx context.Context, arg ListPendingOrdersByStoreIDParams) ([]ListPendingOrdersByStoreIDRow, error) {
-	rows, err := q.db.Query(ctx, listPendingOrdersByStoreID, arg.StoreID, arg.BatchSize)
+	rows, err := q.db.Query(ctx, listPendingOrdersByStoreID, arg.StoreID, arg.AfterID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}

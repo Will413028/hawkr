@@ -7,12 +7,14 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -422,22 +424,22 @@ type CarrierDetails struct {
 	TrackingNo string
 }
 
-func NewCarrierDetails(carrier Carrier, carrierName, trackingNo string) (CarrierDetails, error) {
+func NewCarrierDetails(l uitext.Locale, carrier Carrier, carrierName, trackingNo string) (CarrierDetails, error) {
 	carrierName, trackingNo = trimtext.Trim(carrierName), trimtext.Trim(trackingNo)
 	if !carrier.Valid() {
-		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier"}, "請選擇承運商")
+		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier"}, "%s", text.OrderingCarrierRequired(l))
 	}
 	out := CarrierDetails{Carrier: carrier, TrackingNo: trackingNo}
 	if carrier == CarrierOther {
 		if n := utf8.RuneCountInString(carrierName); n < 1 || n > MaxShipOrderRequestCarrierNameRunes {
-			return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "選擇「其他」時要填承運商名稱，最多 %d 字", MaxShipOrderRequestCarrierNameRunes)
+			return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "%s", text.OrderingCarrierNameRequired(l, text.OrderingCarrierNameRequiredArgs{Max: MaxShipOrderRequestCarrierNameRunes}))
 		}
 		out.StoredName = &carrierName
 	} else if carrierName != "" {
-		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "只有選擇「其他」時才能填承運商名稱")
+		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "%s", text.OrderingCarrierNameNotAllowed(l))
 	}
 	if n := utf8.RuneCountInString(trackingNo); n < 1 || n > MaxShipOrderRequestTrackingNoRunes {
-		return CarrierDetails{}, apperr.InvalidInputOn([]string{"tracking_no"}, "追蹤號碼必填，最多 %d 字", MaxShipOrderRequestTrackingNoRunes)
+		return CarrierDetails{}, apperr.InvalidInputOn([]string{"tracking_no"}, "%s", text.OrderingTrackingNoInvalid(l, text.OrderingTrackingNoInvalidArgs{Max: MaxShipOrderRequestTrackingNoRunes}))
 	}
 	return out, nil
 }

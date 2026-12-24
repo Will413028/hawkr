@@ -143,6 +143,7 @@
 
 - 收件匣、投遞紀錄與意圖都是 180 天硬刪（D2、D15）：清除 job 先刪過期投遞，再刪過期且已無投遞的意圖（`deliveries.intent_id` 是 `ON DELETE RESTRICT`）。
 - 訂閱 `identity.AccountDeleted`、`buyer.BuyerDeleted`、`seller.StoreRetired`，各排 job 清除該收件人範圍內的收件匣、偏好、投遞紀錄的送出文字與意圖參數。刪除之後才到的意圖不建收件匣。
+- 每日 `notification.departed_sweep` 對仍有資料的收件人判斷帳號已刪、買家已關閉或店家已退場，重排同一個清除 job（事件觸發的 job 重試用完後的補掃）。
 - 投遞紀錄的「實際送出文字」含送出時的事實，受 180 天上限約束，只有收件人自己刪帳號時提前清（D16）。
 
 ## 8. 不負責

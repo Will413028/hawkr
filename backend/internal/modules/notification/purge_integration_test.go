@@ -3,8 +3,10 @@
 package notification
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -374,4 +376,61 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 	if err != nil || again != (purge.Swept{}) {
 		t.Fatalf("重跑 = %+v、%v，預期什麼都不刪", again, err)
 	}
+}
+
+func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
+	f := setupIntake(t)
+	ctx := context.Background()
+	a, b, _ := seedRecipients(t, f)
+	f.jobs.takePurges()
+	sweep := func() []purge.RecipientArgs {
+		t.Helper()
+		if _, err := f.module.purge.SweepDeparted(ctx); err != nil {
+			t.Fatal(err)
+		}
+		got := f.jobs.takePurges()
+		slices.SortFunc(got, func(x, y purge.RecipientArgs) int {
+			return cmp.Or(cmp.Compare(x.AccountID, y.AccountID), cmp.Compare(x.Audience, y.Audience), cmp.Compare(x.StoreID, y.StoreID))
+		})
+		return slices.Compact(got)
+	}
+	drain := func(want ...purge.RecipientArgs) {
+		t.Helper()
+		got := sweep()
+		if !slices.Equal(got, want) {
+			t.Fatalf("排出的清除 job = %+v，預期 %+v", got, want)
+		}
+		for _, args := range got {
+			if err := f.module.purge.Recipient(ctx, args); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if again := sweep(); len(again) != 0 {
+			t.Fatalf("清完之後又排了 %+v", again)
+		}
+	}
+
+	drain()
+
+	id, err := f.buyer.CurrentBuyerID(ctx, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.BeginDeletion(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	f.stores.mu.Lock()
+	f.stores.retired[21] = true
+	f.stores.mu.Unlock()
+	f.jobs.takePurges()
+	drain(purge.RecipientArgs{AccountID: a, Audience: "BUYER"}, purge.RecipientArgs{AccountID: b, Audience: "STORE", StoreID: 21})
+
+	if err := f.identity.DeleteAccount(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	f.jobs.takePurges()
+	drain(purge.RecipientArgs{AccountID: a})
 }

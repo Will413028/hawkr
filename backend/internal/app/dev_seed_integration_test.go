@@ -122,6 +122,9 @@ type seedRestock struct{}
 
 func (seedRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (seedRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()

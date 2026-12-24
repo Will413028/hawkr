@@ -1643,6 +1643,39 @@ func (q *Queries) ListPublicProductsSales(ctx context.Context, arg ListPublicPro
 	return items, nil
 }
 
+const listRetiredStoresWithProducts = `-- name: ListRetiredStoresWithProducts :many
+SELECT DISTINCT p.store_id FROM catalog.products p
+WHERE p.deleted_at IS NULL AND p.store_id > $1
+  AND EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = p.store_id)
+ORDER BY p.store_id
+LIMIT $2
+`
+
+type ListRetiredStoresWithProductsParams struct {
+	AfterStoreID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListRetiredStoresWithProducts(ctx context.Context, arg ListRetiredStoresWithProductsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listRetiredStoresWithProducts, arg.AfterStoreID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSellerProducts = `-- name: ListSellerProducts :many
 SELECT t.id, t.store_id, t.category_id, t.title, t.status, t.first_published_at, t.min_price, t.max_price, t.currency, t.sales_count, t.favorite_count, t.rating_average, t.review_count, t.low_stock_threshold, t.content_version, t.created_at, t.cover_key, t.total_stock, t.compare_at_min_price, t.compare_at_max_price, t.single_sku_id, t.sort_key
 FROM (

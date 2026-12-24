@@ -38,3 +38,9 @@ LIMIT @page_limit;
 -- name: BatchRestock :many
 SELECT DISTINCT product_id FROM buyer.restock_subscriptions
 WHERE buyer_id = $1 AND product_id = ANY($2::uuid[]);
+
+-- name: ListRestockSubscribedSKUs :many
+SELECT DISTINCT sku_id FROM buyer.restock_subscriptions
+WHERE sku_id > sqlc.arg(after_sku_id)
+ORDER BY sku_id
+LIMIT sqlc.arg(max_rows);

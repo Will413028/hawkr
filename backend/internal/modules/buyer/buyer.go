@@ -309,6 +309,10 @@ func (module *Module) PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) 
 	return module.restock.PurgeSKUs(ctx, skuIDs)
 }
 
+func (module *Module) RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return module.restock.SubscribedSKUs(ctx, after, limit)
+}
+
 func (module *Module) ListFavorites(ctx context.Context, input ProductListInput) (ProductPage, error) {
 	return module.favorite.List(ctx, input)
 }

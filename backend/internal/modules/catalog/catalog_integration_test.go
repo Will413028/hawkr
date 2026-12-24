@@ -4,6 +4,7 @@ package catalog
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"uuid"
@@ -21,6 +22,7 @@ type recordingNotifier struct {
 	purged                [][]uuid.UUID
 	onNotify              func()
 	failNotify, failPurge error
+	subscribed            []uuid.UUID
 }
 
 func (n *recordingNotifier) NotifyRestocked(_ context.Context, sku RestockedSKU) error {
@@ -32,6 +34,19 @@ func (n *recordingNotifier) NotifyRestocked(_ context.Context, sku RestockedSKU)
 		hook()
 	}
 	return n.failNotify
+}
+
+func (n *recordingNotifier) SubscribedSKUs(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	var out []uuid.UUID
+	for _, id := range n.subscribed {
+		if id.Compare(after) > 0 {
+			out = append(out, id)
+		}
+	}
+	slices.SortFunc(out, uuid.UUID.Compare)
+	return out[:min(len(out), limit)], nil
 }
 
 func (n *recordingNotifier) PurgeSKUSubscriptions(_ context.Context, ids []uuid.UUID) error {

@@ -315,26 +315,27 @@ func (s *Service) OnStoreSuspended(ctx context.Context, evt seller.StoreSuspende
 
 func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 	now := s.d.Now().UTC()
+	var failures []error
+	var afterDue time.Time
+	var afterID uuid.UUID
 	for {
 		rows, err := s.repo.ListExpiredPendingOrders(ctx, store.ListExpiredPendingOrdersParams{
-			Now:       now,
-			BatchSize: cancelBatchSize,
+			Now:               now,
+			AfterPaymentDueAt: afterDue,
+			AfterID:           afterID,
+			BatchSize:         cancelBatchSize,
 		})
 		if err != nil {
-			return err
+			return errors.Join(append(failures, err)...)
 		}
-		if len(rows) == 0 {
-			return nil
-		}
-		targets := uniqueTargetsFromExpired(rows)
-		for _, target := range targets {
-			if err := s.cancelPendingGroup(ctx, target, systemGroupCancel(model.CancelReasonPaymentTimeout, 0, nil), now); err != nil {
-				return err
-			}
+		spec := systemGroupCancel(model.CancelReasonPaymentTimeout, 0, nil)
+		if err := s.cancelEach(ctx, uniqueTargetsFromExpired(rows), spec, now, &failures); err != nil {
+			return errors.Join(append(failures, err)...)
 		}
 		if len(rows) < cancelBatchSize {
-			return nil
+			return errors.Join(failures...)
 		}
+		afterDue, afterID = rows[len(rows)-1].PaymentDueAt, rows[len(rows)-1].ID
 	}
 }
 
@@ -347,27 +348,43 @@ func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64, s
 		suspension = &suspensionEventID
 	}
 	now := s.d.Now().UTC()
+	var failures []error
+	var afterID uuid.UUID
 	for {
 		rows, err := s.repo.ListPendingOrdersByStoreID(ctx, store.ListPendingOrdersByStoreIDParams{
 			StoreID:   storeID,
+			AfterID:   afterID,
 			BatchSize: cancelBatchSize,
 		})
 		if err != nil {
-			return err
+			return errors.Join(append(failures, err)...)
 		}
-		if len(rows) == 0 {
-			return nil
-		}
-		targets := uniqueTargetsFromStore(rows)
-		for _, target := range targets {
-			if err := s.cancelPendingGroup(ctx, target, systemGroupCancel(model.CancelReasonStoreSuspended, storeID, suspension), now); err != nil {
-				return err
-			}
+		spec := systemGroupCancel(model.CancelReasonStoreSuspended, storeID, suspension)
+		if err := s.cancelEach(ctx, uniqueTargetsFromStore(rows), spec, now, &failures); err != nil {
+			return errors.Join(append(failures, err)...)
 		}
 		if len(rows) < cancelBatchSize {
-			return nil
+			return errors.Join(failures...)
+		}
+		afterID = rows[len(rows)-1].ID
+	}
+}
+
+func (s *Service) cancelEach(ctx context.Context, targets []cancelTarget, spec groupCancel, now time.Time, failures *[]error) error {
+	for _, target := range targets {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := s.cancelPendingGroup(ctx, target, spec, now); err != nil {
+			id := target.orderID
+			if target.checkoutID != nil {
+				id = *target.checkoutID
+			}
+			s.d.Logger.ErrorContext(ctx, "ordering.pending_cancel_failed", "target_id", id, "error", err)
+			*failures = append(*failures, fmt.Errorf("pending cancel %s: %w", id, err))
 		}
 	}
+	return nil
 }
 
 func (s *Service) SubmitRefund(ctx context.Context, args SubmitRefundArgs) error {

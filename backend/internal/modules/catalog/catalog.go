@@ -335,7 +335,7 @@ func New(d Deps) *Module {
 	}
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
 	screenJobs := screen.NewEnqueuer(d.Jobs)
-	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency})
+	products := product.New(product.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount)
 	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
@@ -366,11 +366,21 @@ func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) erro
 	return product.EnqueueRetiredStore(ctx, m.jobs, e.StoreID)
 }
 
+func (m *Module) SweepRetiredStores(ctx context.Context) (int, error) {
+	return m.product.SweepRetiredStores(ctx)
+}
+
+func (m *Module) SweepDeletedSKUs(ctx context.Context) (int, error) {
+	return m.restock.SweepDeletedSKUs(ctx)
+}
+
 func (m *Module) PurgeRetiredStore(ctx context.Context, storeID int64) (int, error) {
 	return m.product.PurgeRetiredStore(ctx, storeID)
 }
 
-func (m *Module) PeriodicJobs() []*river.PeriodicJob { return restock.PeriodicJobs() }
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	return append(restock.PeriodicJobs(), product.RetirePeriodicJobs()...)
+}
 
 func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorkers(workers, m.evidence) }
 

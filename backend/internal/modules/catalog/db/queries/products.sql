@@ -508,3 +508,10 @@ GROUP BY shipping_profile_id;
 UPDATE catalog.products
 SET shipping_profile_id = NULL
 WHERE store_id = sqlc.arg(store_id) AND shipping_profile_id = sqlc.arg(profile_id);
+
+-- name: ListRetiredStoresWithProducts :many
+SELECT DISTINCT p.store_id FROM catalog.products p
+WHERE p.deleted_at IS NULL AND p.store_id > sqlc.arg(after_store_id)
+  AND EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = p.store_id)
+ORDER BY p.store_id
+LIMIT sqlc.arg(max_rows);

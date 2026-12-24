@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -23,13 +24,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
 	sweepBatchSize = 100
 
 	TransferResubmitGrace = 2 * time.Hour
-	notFoundOrder         = "找不到這張訂單"
 )
 
 var errStateChanged = errors.New("ordering: order state changed concurrently")
@@ -169,9 +170,9 @@ type ConfirmReceiptResult struct {
 func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.StoreID <= 0 || orderNo == "" {
-		return ShipResult{}, apperr.NotFound(notFoundOrder)
+		return ShipResult{}, orderNotFound(ctx)
 	}
-	details, err := model.NewCarrierDetails(in.Carrier, in.CarrierName, in.TrackingNo)
+	details, err := model.NewCarrierDetails(uitext.LocaleFrom(ctx), in.Carrier, in.CarrierName, in.TrackingNo)
 	if err != nil {
 		return ShipResult{}, err
 	}
@@ -181,14 +182,14 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 		q := s.q(ctx)
 		raw, err := q.LockOrderForFulfillmentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if err != nil {
 			return err
 		}
 		o := order(raw)
 		if o.StoreID != in.StoreID {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if model.Status(o.Status) != model.StatusPaid {
 			return statusInvalid()
@@ -248,21 +249,21 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (ConfirmReceiptResult, error) {
 	orderNo = trimtext.Trim(orderNo)
 	if buyerID <= 0 || orderNo == "" {
-		return ConfirmReceiptResult{}, apperr.NotFound(notFoundOrder)
+		return ConfirmReceiptResult{}, orderNotFound(ctx)
 	}
 	var out ConfirmReceiptResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		raw, err := q.LockOrderForFulfillmentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if err != nil {
 			return err
 		}
 		o := order(raw)
 		if o.BuyerID != buyerID {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if model.Status(o.Status) != model.StatusShipped || o.CompletionDueAt == nil {
 			return statusInvalid()
@@ -592,4 +593,8 @@ func (s *Service) warnHandlingDue(ctx context.Context, r store.ListHandlingWarni
 			WarnAt:        warnAt,
 		})
 	})
+}
+
+func orderNotFound(ctx context.Context) error {
+	return apperr.NotFound("%s", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
 }

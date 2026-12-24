@@ -42,11 +42,5 @@
 
 ## 12. 已知限制
 
-- 本文為步驟 4 定稿版本（§1–§4、§6.4 `jobs.job_discarded`、§8.1 結帳、§8.2 3a／4 方法與 §11 結帳原因已定稿）；D12 定案前不改寫步驟 8／11 的售後與出貨畫面流程。
-- 付款金額或幣別與訂單不符、付款時間早於取消、付款事件卻在取消之後才處理的訂單：原本的自動退款 job 遺失時不會補送，分不出它和「付款時就該人工處理」的差別。
-- `ordering.resubmit_payment_commands` 的候選含所有已取消的訂單與所有有退款來源的訂單，沒有時間上限，每一輪的讀取量隨歷史訂單數增加（§6.4）。
-- `ordering.resubmit_payment_commands` 與 `ordering.resubmit_transfers` 每一趟分頁走完所有候選，讀取量與一趟的時間隨歷史訂單數增加；一趟超過 10 分鐘時，下一趟等它走完後的下一個週期才開始。
-- 售後主線的通知型別、賣家能力名稱，在步驟 5b、8、11 開工時裁決。
-- 步驟 5a 沒有實作的消費端：`OrderForReview`（review 的 `OrderItem.OrderItemID` 是 `int64`，ordering 的明細主鍵是 UUID，兩邊不相容；步驟 5a 只發 `OrderCompleted`）、crm 與 coupon MEMBER 對 `OrderCompleted` 的訂閱。
-- 訂單完成後 `OrderCompleted` 的訂閱者（review、crm、coupon MEMBER）與賣家工作區訊號、通知列都在 5b 以後。
-- B8a 到 B8b 之間本地沒有售後（invoice-retirement D5），賣家首頁售後計數回 0。
+- 付款事件裡的訂單編號對不到任何訂單時，自動退款 job 若遺失不會補送（補送掃描以訂單為起點）。處理條件：出現 `ordering.payment_order_missing` log 且對應退款沒有建立。
+- `ordering.resubmit_payment_commands` 與 `ordering.resubmit_transfers` 的候選沒有時間上限（前者含所有已取消與有退款來源的訂單），每一趟分頁走完，讀取量與一趟的時間隨歷史訂單數增加；一趟超過 10 分鐘時，下一趟等它走完後的下一個週期才開始。處理條件：一趟的時間超過 5 分鐘。

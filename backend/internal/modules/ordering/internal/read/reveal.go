@@ -6,10 +6,11 @@ import (
 	"slices"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -25,7 +26,7 @@ func (s *Service) AdminRevealRecipient(ctx context.Context, actor adminaudit.Act
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		r, err := s.q(ctx).GetAnyOrder(ctx, orderNo)
 		if err != nil {
-			return notFound(err)
+			return notFound(ctx, err)
 		}
 		order := toOrder(r.OrderingOrder)
 		if order.PersonalDataClearedAt != nil {
@@ -48,14 +49,14 @@ func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		ref, err := s.q(ctx).GetAfterSaleOrder(ctx, returnID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.ErrAfterSaleNotFound
+			return afterSaleNotFound(ctx)
 		}
 		if err != nil {
 			return err
 		}
 		order, err := s.q(ctx).GetAnyOrder(ctx, ref.OrderNo)
 		if err != nil {
-			return notFound(err)
+			return notFound(ctx, err)
 		}
 		if order.OrderingOrder.PersonalDataClearedAt != nil {
 			return model.ErrPersonalDataCleared
@@ -67,7 +68,7 @@ func (s *Service) AdminRevealReturnDetails(ctx context.Context, actor adminaudit
 		requests := all[ref.OrderID].ReturnRequests
 		i := slices.IndexFunc(requests, func(r model.ReturnRequest) bool { return r.ID == returnID })
 		if i < 0 {
-			return model.ErrAfterSaleNotFound
+			return afterSaleNotFound(ctx)
 		}
 		out = model.RevealedReturn{ReturnAddress: requests[i].ReturnAddress, Evidence: requests[i].Evidence, Label: requests[i].Label}
 		return s.audit.Record(ctx, revealEntry(actor, returnRevealAuditTarget, returnID.String(), grounds))

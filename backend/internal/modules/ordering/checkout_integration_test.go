@@ -63,6 +63,9 @@ type noopRestock struct{}
 
 func (noopRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (noopRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 type checkoutMatchCandidates struct{}
 

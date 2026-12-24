@@ -8,6 +8,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -20,10 +21,11 @@ const batchSize = 500
 const SweepInterval = 24 * time.Hour
 
 type Deps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB       *db.DB
+	Jobs     jobs.Enqueuer
+	Now      func() time.Time
+	Logger   *slog.Logger
+	Departed func(ctx context.Context, audience model.Audience, accountID, storeID int64) (Departure, error)
 }
 
 type Service struct{ d Deps }
@@ -117,6 +119,11 @@ func PeriodicJobs() []*river.PeriodicJob {
 			func() (river.JobArgs, *river.InsertOpts) { return TokenSweepArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "notification.token_sweep", RunOnStart: true},
 		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(SweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return DepartedSweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "notification.departed_sweep", RunOnStart: true},
+		),
 	}
 }
 
@@ -131,4 +138,5 @@ func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &sweepWorker{svc: s})
 	river.AddWorker(workers, &recipientWorker{svc: s})
 	river.AddWorker(workers, &tokenSweepWorker{svc: s})
+	river.AddWorker(workers, &departedSweepWorker{svc: s})
 }

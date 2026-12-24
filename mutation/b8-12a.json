@@ -44,6 +44,96 @@
    "new": "evt.PaidAt = new(s.d.Now())",
    "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedRejectsASucceededPaymentWithoutAPaidTime$",
    "why": "缺付款時間時改回寫當下時間"
+  },
+  {
+   "id": "retired-store-sweep-queues-live-stores",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/products.sql.go",
+   "old": "AND EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = p.store_id)",
+   "new": "AND p.store_id > 0",
+   "test": "internal/modules/catalog ^TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts$",
+   "why": "沒退場的店家商品也被排清除"
+  },
+  {
+   "id": "orphan-sweep-queues-live-skus",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
+   "old": "AND deleted_at IS NOT NULL ORDER BY id",
+   "new": "ORDER BY id",
+   "test": "internal/modules/catalog ^TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers$",
+   "why": "還在賣的規格訂閱被清掉"
+  },
+  {
+   "id": "restock-subscribed-page-repeats-cursor",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
+   "old": "WHERE sku_id > $1\n",
+   "new": "WHERE sku_id >= $1\n",
+   "test": "internal/modules/buyer ^TestRestockSubscribedSKUsPagesDistinctSKUsInOrder$",
+   "why": "游標含自己那列：掃描原地重複"
+  },
+  {
+   "id": "departed-sweep-ignores-closed-buyer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/notification.go",
+   "old": "return purge.DepartedBuyer, nil",
+   "new": "return purge.Present, nil",
+   "test": "internal/modules/notification ^TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData$",
+   "why": "已關閉買家的通知資料永遠不再排清除"
+  },
+  {
+   "id": "departed-sweep-ignores-retired-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/notification.go",
+   "old": "return purge.DepartedStore, nil",
+   "new": "return purge.Present, nil",
+   "test": "internal/modules/notification ^TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData$",
+   "why": "退場店家的通知資料永遠不再排清除"
+  },
+  {
+   "id": "pending-cancel-stops-at-first-failure",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+   "old": "*failures = append(*failures, fmt.Errorf(\"pending cancel %s: %w\", id, err))",
+   "new": "return err",
+   "test": "internal/modules/ordering/internal/lifecycle ^TestPendingCancelSweepsContinuePastAFailingOrder$",
+   "why": "一張失敗的訂單擋住後面所有逾期訂單"
+  },
+  {
+   "id": "expired-sweep-drops-cursor",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+   "old": "afterDue, afterID = rows[len(rows)-1].PaymentDueAt, rows[len(rows)-1].ID",
+   "new": "afterDue, afterID = time.Time{}, uuid.Nil()",
+   "test": "internal/modules/ordering/internal/lifecycle ^TestPendingCancelSweepsContinuePastAFailingOrder$",
+   "why": "游標不前進：整頁失敗時原地重讀"
+  },
+  {
+   "id": "pending-cancel-ignores-context",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+   "old": "if err := ctx.Err(); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := s.cancelPendingGroup",
+   "new": "if err := s.cancelPendingGroup",
+   "test": "internal/modules/ordering/internal/lifecycle ^TestPendingCancelSweepsStopWhenTheContextIsCancelled$",
+   "why": "ctx 取消後還繼續處理"
+  },
+  {
+   "id": "order-not-found-ignores-locale",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/read/read.go",
+   "old": "return model.Missing(model.ErrOrderNotFound, apperr.NotFound(\"%s\", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))",
+   "new": "return model.Missing(model.ErrOrderNotFound, apperr.NotFound(\"%s\", text.OrderingOrderNotFound(uitext.ZhTW)))",
+   "test": "internal/modules/ordering/internal/read ^TestMissingRecordsSpeakTheRequestLocaleAndKeepTheirSentinel$",
+   "why": "英文使用者看到中文"
+  },
+  {
+   "id": "missing-drops-sentinel",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/read.go",
+   "old": "return []error{m.public, m.sentinel}",
+   "new": "return []error{m.public}",
+   "test": "internal/modules/ordering/internal/read ^TestMissingRecordsSpeakTheRequestLocaleAndKeepTheirSentinel$",
+   "why": "呼叫端認不出訂單不存在"
   }
  ]
 }

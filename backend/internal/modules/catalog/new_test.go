@@ -72,3 +72,6 @@ type stubNotifier struct{}
 func (stubNotifier) NotifyRestocked(context.Context, RestockedSKU) error { return nil }
 
 func (stubNotifier) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error { return nil }
+func (stubNotifier) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}

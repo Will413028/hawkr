@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const (
@@ -43,6 +44,7 @@ type Deps struct {
 	StoreCurrency    func(context.Context, int64) (string, error)
 
 	Restock *restock.Service
+	Jobs    jobs.Enqueuer
 }
 
 type Service struct{ d Deps }

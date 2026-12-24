@@ -10,8 +10,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const maxPageSize = 1000
@@ -40,9 +43,9 @@ func (s *Service) q(ctx context.Context) *store.Queries {
 	return store.New(s.d.DB.Conn(ctx))
 }
 
-func notFound(err error) error {
+func notFound(ctx context.Context, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ErrOrderNotFound
+		return orderNotFound(ctx)
 	}
 	return err
 }
@@ -55,7 +58,7 @@ func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.Rev
 	q := s.q(ctx)
 	row, err := q.GetOrderForReview(ctx, orderNo)
 	if err != nil {
-		return model.ReviewOrder{}, notFound(err)
+		return model.ReviewOrder{}, notFound(ctx, err)
 	}
 	items, err := q.ListReviewItems(ctx, row.ID)
 	if err != nil {
@@ -160,4 +163,12 @@ func (s *Service) StorePeriodOrderStats(ctx context.Context, storeID int64, wind
 		out = append(out, model.PeriodOrderStats(row))
 	}
 	return out, nil
+}
+
+func orderNotFound(ctx context.Context) error {
+	return model.Missing(model.ErrOrderNotFound, apperr.NotFound("%s", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))
+}
+
+func afterSaleNotFound(ctx context.Context) error {
+	return model.Missing(model.ErrAfterSaleNotFound, apperr.NotFound("%s", text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
 }

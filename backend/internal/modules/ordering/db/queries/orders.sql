@@ -78,16 +78,17 @@ SET status = 'PAID', paid_at = @paid_at, handling_due_at = @handling_due_at
 WHERE id = @id AND status = 'PENDING_PAYMENT';
 
 -- name: ListExpiredPendingOrders :many
-SELECT id, checkout_id, store_id
+SELECT id, checkout_id, store_id, payment_due_at
 FROM ordering.orders
 WHERE status = 'PENDING_PAYMENT' AND payment_due_at <= @now
+  AND (payment_due_at, id) > (@after_payment_due_at::timestamptz, @after_id::uuid)
 ORDER BY payment_due_at ASC, id ASC
 LIMIT @batch_size;
 
 -- name: ListPendingOrdersByStoreID :many
 SELECT id, checkout_id, store_id
 FROM ordering.orders
-WHERE store_id = @store_id AND status = 'PENDING_PAYMENT'
+WHERE store_id = @store_id AND status = 'PENDING_PAYMENT' AND id > @after_id
 ORDER BY id ASC
 LIMIT @batch_size;
 

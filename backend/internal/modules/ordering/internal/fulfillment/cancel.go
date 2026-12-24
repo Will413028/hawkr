@@ -15,9 +15,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type CancelResult struct {
@@ -46,7 +48,7 @@ type paidCancel struct {
 func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelResult, error) {
 	orderNo = trimtext.Trim(orderNo)
 	if buyerID <= 0 || orderNo == "" {
-		return CancelResult{}, apperr.NotFound(notFoundOrder)
+		return CancelResult{}, orderNotFound(ctx)
 	}
 	owned := func(o order) bool { return o.BuyerID == buyerID }
 	o, err := s.ownedOrder(ctx, orderNo, owned)
@@ -73,7 +75,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (CancelResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.StoreID <= 0 || orderNo == "" {
-		return CancelResult{}, apperr.NotFound(notFoundOrder)
+		return CancelResult{}, orderNotFound(ctx)
 	}
 	remark := trimtext.Trim(in.Remark)
 	if remark == "" {
@@ -81,7 +83,7 @@ func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (
 			WithReason(apperr.ReasonCancelReasonRequired)
 	}
 	if utf8.RuneCountInString(remark) > model.MaxCancelSellerOrderRequestRemarkRunes {
-		return CancelResult{}, apperr.InvalidInputOn([]string{"remark"}, "取消原因最多 %d 字", model.MaxCancelSellerOrderRequestRemarkRunes)
+		return CancelResult{}, apperr.InvalidInputOn([]string{"remark"}, "%s", text.OrderingCancelReasonTooLong(uitext.LocaleFrom(ctx), text.OrderingCancelReasonTooLongArgs{Max: model.MaxCancelSellerOrderRequestRemarkRunes}))
 	}
 	owned := func(o order) bool { return o.StoreID == in.StoreID }
 	o, err := s.ownedOrder(ctx, orderNo, owned)
@@ -105,14 +107,14 @@ func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (
 func (s *Service) ownedOrder(ctx context.Context, orderNo string, owned func(order) bool) (order, error) {
 	raw, err := s.q(ctx).GetOrderForFulfillmentByOrderNo(ctx, orderNo)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return order{}, apperr.NotFound(notFoundOrder)
+		return order{}, orderNotFound(ctx)
 	}
 	if err != nil {
 		return order{}, err
 	}
 	o := order(raw)
 	if !owned(o) {
-		return order{}, apperr.NotFound(notFoundOrder)
+		return order{}, orderNotFound(ctx)
 	}
 	return o, nil
 }
