@@ -16,6 +16,11 @@ public struct HawkrError: Error, Equatable, Sendable {
 }
 
 extension HawkrError {
+  var rejectsPageToken: Bool {
+    guard case .fields(let fields) = kind else { return false }
+    return fields.contains { $0.field == "page_token" }
+  }
+
   init(facts: ErrorFacts, decision: ErrorDecision, language: String) {
     let kind: Kind =
       switch decision {

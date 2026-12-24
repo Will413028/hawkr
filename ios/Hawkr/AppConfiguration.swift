@@ -6,8 +6,8 @@ enum AppConfiguration {
 
   static func makeClient() -> HawkrClient {
     #if DEBUG
-      if let json = ProcessInfo.processInfo.environment["HAWKR_HOME_BLOCKS_JSON"] {
-        return fixedClient(homeBlocksJSON: json)
+      if let json = ProcessInfo.processInfo.environment["HAWKR_FIXED_RESPONSES_JSON"] {
+        return fixedClient(json: json)
       }
     #endif
     return HawkrClient(baseURL: baseURL(), language: language)
@@ -25,14 +25,14 @@ enum AppConfiguration {
   }
 
   #if DEBUG
-    private static func fixedClient(homeBlocksJSON: String) -> HawkrClient {
+    private static func fixedClient(json: String) -> HawkrClient {
       do {
         return HawkrClient(
           baseURL: baseURL(),
           language: language,
-          httpClient: try FixedResponseHTTPClient(homeBlocksJSON: homeBlocksJSON))
+          httpClient: try FixedResponseHTTPClient(json: json))
       } catch {
-        fatalError("HAWKR_HOME_BLOCKS_JSON is invalid: \(error)")
+        fatalError("HAWKR_FIXED_RESPONSES_JSON is invalid: \(error)")
       }
     }
   #endif

@@ -20,9 +20,9 @@ struct HomeView: View {
     switch model.state {
     case .loading:
       ProgressView(.homeLoading)
-    case .loaded(let blocks):
-      List(blocks) { block in
-        Text(verbatim: block.title)
+    case .loaded(let content):
+      List(content.sections) { section in
+        Text(verbatim: section.title)
       }
     case .empty:
       EmptyStateView(.homeEmpty, systemImage: "tray")

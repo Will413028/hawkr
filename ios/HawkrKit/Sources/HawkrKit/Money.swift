@@ -31,6 +31,18 @@ public struct Money: Hashable, Sendable {
     minorUnits = minor
   }
 
+  init?(majorUnits: Int64, currencyCode: String) {
+    guard let decimals = bookingDecimals[currencyCode] else { return nil }
+    let (minor, overflow) = majorUnits.multipliedReportingOverflow(by: Self.scale(decimals))
+    guard !overflow else { return nil }
+    self.currencyCode = currencyCode
+    minorUnits = minor
+  }
+
+  var majorUnitsText: String {
+    String(minorUnits / Self.scale(bookingDecimals[currencyCode] ?? 0))
+  }
+
   public var formatted: String {
     sign + symbol + digits
   }
