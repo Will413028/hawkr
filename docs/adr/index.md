@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 163 份 ADR：現行有效 136 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 165 份 ADR：現行有效 138 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -121,6 +121,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-24 | [退款義務和單次退款嘗試分開：嘗試失敗不代表不用退](2026-12-24-refund-obligation-separate-from-attempts.md) | accepted（Will，2026-12-24）；取代… |
+| 2026-12-24 | [信用卡爭議的扣款併入訂單對平，輸了向賣家收回](2026-12-24-recover-lost-disputes-from-sellers.md) |  |
 | 2026-12-18 | [payment 的賣家款項改成訂單層級對平：一張移動表，應得與已移動的差決定轉帳或撤回](2026-12-18-payment-order-level-settlement-reconciliation.md) |  |
 | 2026-12-18 | [跨幣別結算：以訂單幣別收款、入帳幣別轉帳，退款匯差照金流商實際扣的金額算](2026-12-18-cross-currency-settlement.md) |  |
 | 2026-11-23 | [payment 模組的付款、退款與轉帳：一筆付款對 N 張訂單應收、退款可並行、補償由訂單方發起](2026-11-23-payment-module-charges-refunds-transfers.md) |  |
@@ -174,6 +175,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-24 | [AI 助理對話：最後活動後 90 天刪除，買家刪除時立即清掉原文](2026-12-24-assistant-chat-retention.md) |  |
 | 2026-12-23 | [賣家報價不填稅，稅由平台在結帳時計算；未被接受的報價隨時可以撤回](2026-12-23-seller-quote-price-and-withdrawal.md) |  |
 | 2026-12-23 | [詢價適用一般商品，接受報價走一般結帳，需求不存收件個資](2026-12-23-rfq-general-goods-and-accept-through-checkout.md) | accepted（方向 Will 2026-12-22；欄位、畫面與賣家報價畫面 Will 2026-12-23）；取代… |
 | 2026-11-23 | [買家接受報價比對「賣家實際收到內容的 hash」，不再比對確認快照的 hash](2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md) | accepted；取代 `2026-09-18-rfq-snapshot-hash-preimage.md`（supersedes） |
