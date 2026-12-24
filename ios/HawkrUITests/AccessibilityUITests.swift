@@ -10,9 +10,10 @@ class AccessibilityUITests: XCTestCase {
   }
 
   @MainActor
-  private func launch() -> XCUIApplication {
+  private func launch(account: FixedResponses.Account? = nil) -> XCUIApplication {
     XCUIDevice.shared.appearance = Self.appearance
-    let app = XCUIApplication.launchedWithFixedResponses(contentSize: Self.largestSize)
+    let app = XCUIApplication.launchedWithFixedResponses(
+      contentSize: Self.largestSize, account: account)
     XCTAssertTrue(
       app.element(containing: FixedResponses.collectionTitle).waitForExistence(timeout: 30))
     return app
@@ -34,6 +35,12 @@ class AccessibilityUITests: XCTestCase {
     field.typeText("lamp\n")
     XCTAssertTrue(
       app.element(containing: FixedResponses.searchProduct).waitForExistence(timeout: 10))
+  }
+
+  @MainActor
+  private func openAccount(_ app: XCUIApplication, showing text: String) {
+    app.tabBars.buttons["我的"].tap()
+    XCTAssertTrue(app.element(containing: text).waitForExistence(timeout: 10))
   }
 
   @MainActor
@@ -125,6 +132,40 @@ class AccessibilityUITests: XCTestCase {
     openResults(app)
 
     try audit(app, exceptions: [.clippedSearchField])
+  }
+
+  @MainActor
+  func testAccountAsGuest() throws {
+    let app = launch()
+    openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
+
+    try audit(app)
+  }
+
+  @MainActor
+  func testAccountAsMember() throws {
+    let app = launch(account: .member)
+    openAccount(app, showing: FixedResponses.memberName)
+
+    try audit(app)
+  }
+
+  @MainActor
+  func testAccountWhenSuspended() throws {
+    let app = launch(account: .suspended)
+    openAccount(app, showing: "帳號已停權，部分功能受限")
+
+    try audit(app)
+  }
+
+  @MainActor
+  func testLoginSheet() throws {
+    let app = launch()
+    openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
+    app.buttons["登入／註冊"].tap()
+    XCTAssertTrue(app.buttons["使用 Google 繼續"].waitForExistence(timeout: 10))
+
+    try audit(app)
   }
 }
 

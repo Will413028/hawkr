@@ -8,6 +8,41 @@ enum FixedResponses {
   static let searchProduct = "fixed-search-product"
   static let filteredProduct = "fixed-filtered-product"
 
+  static let memberName = "fixed-member"
+  static let suspensionReason = "fixed-suspension-reason"
+
+  enum Account {
+    case member
+    case suspended
+
+    fileprivate var responses: String {
+      let suspension =
+        switch self {
+        case .member: ""
+        case .suspended:
+          """
+          "suspension": {
+            "suspendedAt": "2026-12-20T04:00:00Z",
+            "category": "POLICY_CATEGORY_FRAUD",
+            "reason": "\(suspensionReason)"
+          }
+          """
+        }
+      return """
+        ,
+        "hawkr.identity.v1alpha1.IdentityAppService/GetSession": {\(suspension)},
+        "hawkr.buyer.v1alpha1.BuyerAppService/GetProfile": {
+          "profile": {"displayName": "\(memberName)"}
+        }
+        """
+    }
+  }
+
+  static func json(account: Account?) -> String {
+    let end = json.lastIndex(of: "}")!
+    return json[..<end] + (account?.responses ?? "") + "}"
+  }
+
   static let json = """
     {
       "hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks": {
@@ -95,9 +130,14 @@ enum FixedResponses {
 
 extension XCUIApplication {
   @MainActor
-  static func launchedWithFixedResponses(contentSize: String? = nil) -> XCUIApplication {
+  static func launchedWithFixedResponses(
+    contentSize: String? = nil, account: FixedResponses.Account? = nil
+  ) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchEnvironment["HAWKR_FIXED_RESPONSES_JSON"] = FixedResponses.json
+    app.launchEnvironment["HAWKR_FIXED_RESPONSES_JSON"] = FixedResponses.json(account: account)
+    if account != nil {
+      app.launchEnvironment["HAWKR_FIXED_SESSION_TOKEN"] = "fixed-session-token"
+    }
     app.launchArguments += ["-recentSearches", "(\"\(FixedResponses.recentSearch)\")"]
     if let contentSize {
       app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]

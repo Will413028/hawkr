@@ -75,6 +75,8 @@
   }
 
   private let fixedResponseTypes: [String: any SwiftProtobuf.Message.Type] = [
+    "hawkr.buyer.v1alpha1.BuyerAppService/GetProfile":
+      Hawkr_Buyer_V1alpha1_GetProfileResponse.self,
     "hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions":
       Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse.self,
     "hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories":
@@ -93,5 +95,9 @@
       Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse.self,
     "hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers":
       Hawkr_Discovery_V1alpha1_SuggestRecommendedSellersResponse.self,
+    "hawkr.identity.v1alpha1.IdentityAppService/GetSession":
+      Hawkr_Identity_V1alpha1_GetSessionResponse.self,
+    "hawkr.identity.v1alpha1.IdentityAppService/SignOut":
+      Hawkr_Identity_V1alpha1_SignOutResponse.self,
   ]
 #endif

@@ -24,6 +24,7 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 - `ios/HawkrUITests/`：XCUITest，以固定回應執行、不連網。
 - `ios/HawkrMockups/`：畫面稿，獨立的 App target，只用假資料；計畫收尾時刪除，正式畫面不得引用。
 - `ios/Config/Info.plist`：App 的 Info.plist；其餘鍵由 build setting 生成。
+- `ios/Config/App.xcconfig`：App target 的 build setting 基底，選擇性引入不進版控的 `Local.xcconfig`（範本 `Local.example.xcconfig`）。
 
 ## 規則
 
@@ -34,3 +35,4 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 - 圖片只用 `RemoteImage`：`docs/adr/2026-12-23-ios-image-loading-with-nuke.md`
 - 依賴用 exact 版本；兩份 `Package.resolved` 都進版控，不得自動更新。
 - API 位址來自 build setting `HAWKR_BASE_URL`；Debug 預設本機單體，Release 沒有預設值。
+- 登入設定放 `Local.xcconfig`（與範本 `ios/Config/Local.example.xcconfig` 同目錄）（欄位見範本；網址的 `//` 寫成 `/$()/`）；缺值或 Google 的 URL scheme 不是 client ID 反寫時，該登入方式視為未設定。Google、LINE SDK 只在 `ios/Hawkr/Login/`，登入後不保留 SDK 的登入狀態。

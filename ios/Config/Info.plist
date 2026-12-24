@@ -4,6 +4,35 @@
 <dict>
 	<key>HawkrBaseURL</key>
 	<string>$(HAWKR_BASE_URL)</string>
+	<key>HawkrGoogleClientID</key>
+	<string>$(HAWKR_GOOGLE_CLIENT_ID)</string>
+	<key>HawkrGoogleServerClientID</key>
+	<string>$(HAWKR_GOOGLE_SERVER_CLIENT_ID)</string>
+	<key>HawkrGoogleURLScheme</key>
+	<string>$(HAWKR_GOOGLE_URL_SCHEME)</string>
+	<key>HawkrLineChannelID</key>
+	<string>$(HAWKR_LINE_CHANNEL_ID)</string>
+	<key>HawkrWebBaseURL</key>
+	<string>$(HAWKR_WEB_BASE_URL)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(HAWKR_GOOGLE_CALLBACK_SCHEME)</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>line3rdp.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>lineauth2</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

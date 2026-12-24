@@ -18,6 +18,13 @@
 			path = HawkrUITests.xctest;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
+		A10000000000000000000040 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			name = App.xcconfig;
+			path = Config/App.xcconfig;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000003 = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Hawkr;
@@ -44,6 +51,7 @@
 				A10000000000000000000003,
 				A10000000000000000000004,
 				B10000000000000000000002,
+				A10000000000000000000040,
 				A10000000000000000000005,
 			);
 			sourceTree = "<group>";
@@ -104,6 +112,7 @@
 		};
 		A10000000000000000000010 = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000040;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -128,6 +137,7 @@
 		};
 		A10000000000000000000011 = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000040;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
