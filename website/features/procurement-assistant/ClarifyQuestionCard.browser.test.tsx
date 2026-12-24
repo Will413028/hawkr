@@ -140,6 +140,7 @@ describe("ClarifyQuestionCard", () => {
 				receiverName: "王小明",
 				receiverPhone: "0912345678",
 				postalCode: "106",
+				regionCode: "TW",
 				administrativeArea: "63000",
 				locality: "63000030",
 				addressLines: ["和平東路一段 1 號"],

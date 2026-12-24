@@ -53,6 +53,24 @@ describe("DeliveryAreaPicker", () => {
 		);
 	});
 
+	it("needs a city for a country without a dataset", () => {
+		mocks.enabledRegionCodes = ["JP"];
+		mount(vi.fn());
+		const confirm = screen.getByRole("button", { name: "確認地區" });
+		expect(confirm).toHaveProperty("disabled", true);
+		fireEvent.change(screen.getByLabelText("州／省／行政區"), {
+			target: { value: "東京都" },
+		});
+		fireEvent.change(screen.getByLabelText("城市"), {
+			target: { value: "  " },
+		});
+		expect(confirm).toHaveProperty("disabled", true);
+		fireEvent.change(screen.getByLabelText("城市"), {
+			target: { value: "千代田区" },
+		});
+		expect(confirm).toHaveProperty("disabled", false);
+	});
+
 	it("hands over typed text for a country without a dataset", () => {
 		mocks.enabledRegionCodes = ["JP"];
 		const onPick = vi.fn();

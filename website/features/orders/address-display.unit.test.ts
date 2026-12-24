@@ -29,6 +29,14 @@ describe("address display by country", () => {
 		expect(addressText(address, "zh-TW")).toBe(text);
 	});
 
+	it("shows the code of a malformed country instead of failing", () => {
+		const address = create(PostalAddressSchema, {
+			regionCode: "abc",
+			addressLines: ["一號"],
+		});
+		expect(addressText(address, "zh-TW")).toBe("一號, abc");
+	});
+
 	it.each([
 		["TW", TW, "臺北市中正區"],
 		["JP", JP, "千代田区, 東京都, 日本"],

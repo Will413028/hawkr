@@ -54,10 +54,13 @@ export function areaNames(address: PostalAddressParts): {
 
 export function regionName(regionCode: string, locale: string): string {
 	if (!regionCode) return "";
-	return (
-		new Intl.DisplayNames([locale], { type: "region" }).of(regionCode) ??
-		regionCode
-	);
+	const names = new Intl.DisplayNames([locale], { type: "region" });
+	try {
+		return names.of(regionCode) ?? regionCode;
+	} catch (error) {
+		if (error instanceof RangeError) return regionCode;
+		throw error;
+	}
 }
 
 export function formatPostalAddress(

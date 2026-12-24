@@ -62,7 +62,11 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 	const editRecordMissing = mode === "edit" && !addressesLoading && !editing;
 	const lockedCounty = mode === "create" ? (search?.get("county") ?? "") : "";
 	const lockedTown = mode === "create" ? (search?.get("town") ?? "") : "";
-	const lockedRegion = mode === "create" ? (search?.get("region") ?? "") : "";
+	const linkRegion = mode === "create" ? (search?.get("region") ?? "") : "";
+	const lockedRegion =
+		enabledRegionCodes.length === 0 || enabledRegionCodes.includes(linkRegion)
+			? linkRegion
+			: "";
 	const areaLocked = hasRegionDataset(lockedRegion)
 		? Boolean(findLocality(lockedRegion, lockedTown)) && Boolean(lockedCounty)
 		: Boolean(lockedRegion);
@@ -94,6 +98,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		register,
 		reset,
 		setValue,
+		trigger,
 		watch,
 	} = form;
 	const [regionCode, countyCode, locality, postalCode] = watch([
@@ -266,6 +271,12 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 											setValue("postalCode", next.postalCode, {
 												shouldDirty: true,
 											});
+											if (
+												next.regionCode !== regionCode &&
+												(touchedFields.receiverPhone || submitCount > 0)
+											) {
+												void trigger("receiverPhone");
+											}
 										}}
 										administrativeAreaError={errorFor("countyCode")}
 										localityError={errorFor("locality")}

@@ -60,7 +60,7 @@ export function AddressFields({
 
 	return (
 		<>
-			{enabledRegionCodes.length > 1 ? (
+			{enabledRegionCodes.some((code) => code !== regionCode) ? (
 				<RegionSelect
 					regionCode={regionCode}
 					enabledRegionCodes={enabledRegionCodes}

@@ -49,6 +49,12 @@ describe("postal-address", () => {
 		expect(formatPostalAddress(JP, "zh-TW")).toContain("日本");
 	});
 
+	it("falls back to the code for a malformed region", () => {
+		expect(
+			formatPostalAddress({ regionCode: "abc", addressLines: ["1-1"] }, "en"),
+		).toBe("1-1, abc");
+	});
+
 	it("skips empty fields", () => {
 		expect(
 			formatPostalAddress({ regionCode: "JP", addressLines: ["1-1"] }, "en"),

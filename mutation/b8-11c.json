@@ -22,7 +22,7 @@
 			"id": "single-country-shows-selector",
 			"stack": "website",
 			"file": "website/components/shared/address/AddressFields.tsx",
-			"old": "enabledRegionCodes.length > 1 ?",
+			"old": "enabledRegionCodes.some((code) => code !== regionCode) ?",
 			"new": "enabledRegionCodes.length > 0 ?",
 			"test": "components/shared/address/AddressFields.unit.test.ts shows no country selector for a single enabled country",
 			"why": "只有一個可選國家也出現國家選單"
@@ -166,8 +166,8 @@
 			"id": "picker-allows-incomplete-taiwan",
 			"stack": "website",
 			"file": "website/features/procurement-assistant/DeliveryAreaPicker.tsx",
-			"old": "hasRegionDataset(region) && (!county || !town);",
-			"new": "false;",
+			"old": "? !county || !town",
+			"new": "? false",
 			"test": "features/procurement-assistant/DeliveryAreaPicker.unit.test.ts needs both the county and the town in Taiwan",
 			"why": "台灣沒選完整也能確認地區"
 		},
@@ -224,6 +224,69 @@
 			"new": "formatPostalAddress({ ...address, regionCode: \"TW\" }, \"zh-TW\")",
 			"test": "tests/merchant-store-detail.test.ts 沒有資料集的國家",
 			"why": "admin 把其他國家地址當台灣格式"
+		},
+		{
+			"id": "picker-allows-blank-city",
+			"stack": "website",
+			"file": "website/features/procurement-assistant/DeliveryAreaPicker.tsx",
+			"old": ": !town.trim();",
+			"new": ": false;",
+			"test": "features/procurement-assistant/DeliveryAreaPicker.unit.test.ts needs a city for a country without a dataset",
+			"why": "沒有資料集的國家沒填城市也能確認"
+		},
+		{
+			"id": "disabled-link-region-locks",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+			"old": "enabledRegionCodes.length === 0 || enabledRegionCodes.includes(linkRegion)",
+			"new": "true",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts ignores a linked country that is not enabled",
+			"why": "網址指定停用國家仍鎖定"
+		},
+		{
+			"id": "link-region-untrusted-while-loading",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+			"old": "enabledRegionCodes.length === 0 || enabledRegionCodes.includes(linkRegion)",
+			"new": "enabledRegionCodes.includes(linkRegion)",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts drops the linked country once the list shows it is not enabled",
+			"why": "清單載入前就把網址國家當成無效"
+		},
+		{
+			"id": "malformed-region-throws",
+			"stack": "website",
+			"file": "packages/hawkr-twaddr-ts/src/postal-address.ts",
+			"old": "if (error instanceof RangeError) return regionCode;",
+			"new": "",
+			"test": "features/orders/address-display.unit.test.ts shows the code of a malformed country instead of failing",
+			"why": "格式錯誤的國碼讓畫面拋錯"
+		},
+		{
+			"id": "page-country-change-keeps-phone-state",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+			"old": "void trigger(\"receiverPhone\");",
+			"new": "",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts checks a touched phone again when the country changes",
+			"why": "新增編輯頁換國家後電話沒重驗"
+		},
+		{
+			"id": "sheet-country-change-keeps-phone-state",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressesClient.tsx",
+			"old": "void trigger(\"receiverPhone\");",
+			"new": "",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts checks a touched phone again when the sheet changes country",
+			"why": "地址彈窗換國家後電話沒重驗"
+		},
+		{
+			"id": "disabled-country-cannot-move",
+			"stack": "website",
+			"file": "website/components/shared/address/AddressFields.tsx",
+			"old": "enabledRegionCodes.some((code) => code !== regionCode) ?",
+			"new": "enabledRegionCodes.length > 1 ?",
+			"test": "components/shared/address/AddressFields.unit.test.ts offers the enabled country when the current one is not enabled",
+			"why": "停用國家的地址改不到可選國家"
 		}
 	]
 }

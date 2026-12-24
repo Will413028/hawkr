@@ -44,6 +44,12 @@ describe("AddressFields", () => {
 		expect(screen.queryByLabelText("郵遞區號")).toBeNull();
 	});
 
+	it("offers the enabled country when the current one is not enabled", () => {
+		setup({ ...JP, enabledRegionCodes: ["TW"] });
+		const select = screen.getByLabelText("國家或地區") as HTMLSelectElement;
+		expect([...select.options].map((o) => o.value)).toEqual(["", "TW", "JP"]);
+	});
+
 	it("clears the area when the country changes", () => {
 		const onChange = setup({ enabledRegionCodes: ["TW", "JP"] });
 		fireEvent.change(screen.getByLabelText("國家或地區"), {

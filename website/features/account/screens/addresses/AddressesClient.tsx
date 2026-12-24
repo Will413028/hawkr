@@ -233,6 +233,7 @@ function AddressPickerSheet({
 		register,
 		reset,
 		setValue,
+		trigger,
 		watch,
 	} = form;
 	const [regionCode, countyCode, locality, postalCode] = watch([
@@ -502,6 +503,12 @@ function AddressPickerSheet({
 													setValue("postalCode", next.postalCode, {
 														shouldDirty: true,
 													});
+													if (
+														next.regionCode !== regionCode &&
+														(touchedFields.receiverPhone || submitCount > 0)
+													) {
+														void trigger("receiverPhone");
+													}
 												}}
 												administrativeAreaError={errorFor("countyCode")}
 												localityError={errorFor("locality")}

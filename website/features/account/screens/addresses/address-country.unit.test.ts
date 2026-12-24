@@ -220,7 +220,47 @@ describe("address page by country", () => {
 		expect(screen.getByLabelText("城市")).toBeTruthy();
 	});
 
+	it("ignores a linked country that is not enabled", () => {
+		mocks.search = new URLSearchParams({
+			region: "JP",
+			county: "東京都",
+			town: "千代田区",
+		});
+		mountPage("create");
+		expect(screen.queryByLabelText("城市")).toBeNull();
+		const county = screen.getByLabelText("縣市") as HTMLSelectElement;
+		expect(county.value).toBe("");
+		expect(county.disabled).toBe(false);
+	});
+
+	it("drops the linked country once the list shows it is not enabled", () => {
+		mocks.enabledRegionCodes = [];
+		mocks.search = new URLSearchParams({
+			region: "JP",
+			county: "東京都",
+			town: "千代田区",
+		});
+		const view = mountPage("create");
+		expect(screen.getByLabelText("城市")).toHaveProperty("disabled", true);
+		mocks.enabledRegionCodes = ["TW"];
+		view.rerender(React.createElement(AddressFormClient, { mode: "create" }));
+		expect(screen.queryByLabelText("城市")).toBeNull();
+		expect(screen.getByLabelText("縣市")).toHaveProperty("disabled", false);
+		expect(screen.getByLabelText("縣市")).toHaveProperty("value", "");
+	});
+
+	it("checks a touched phone again when the country changes", async () => {
+		mocks.addresses = [JP];
+		mountPage("edit", "2");
+		fireEvent.blur(screen.getByLabelText("聯絡電話"));
+		type("國家或地區", "TW");
+		expect(
+			await screen.findByText("請輸入 09 開頭的台灣手機號碼"),
+		).toBeTruthy();
+	});
+
 	it("starts from the country and area named in the link", () => {
+		mocks.enabledRegionCodes = ["TW", "JP"];
 		mocks.search = new URLSearchParams({
 			region: "JP",
 			county: "東京都",
@@ -254,6 +294,17 @@ describe("address list by country", () => {
 		fill();
 		save();
 		await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(body));
+	});
+
+	it("checks a touched phone again when the sheet changes country", async () => {
+		mocks.addresses = [JP];
+		mountList();
+		fireEvent.click(screen.getByRole("button", { name: "編輯" }));
+		fireEvent.blur(screen.getByLabelText("聯絡電話"));
+		type("國家或地區", "TW");
+		expect(
+			await screen.findByText("請輸入 09 開頭的台灣手機號碼"),
+		).toBeTruthy();
 	});
 
 	it("keeps the country when the sheet edits an address that is not enabled", async () => {

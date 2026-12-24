@@ -49,7 +49,9 @@ export default function DeliveryAreaPicker({
 	const pick = (area: DeliveryArea) => {
 		onPick(area, deliveryAreaText(area, locale) || t("deliveryAreaLabel"));
 	};
-	const incomplete = hasRegionDataset(region) && (!county || !town);
+	const incomplete = hasRegionDataset(region)
+		? !county || !town
+		: !town.trim();
 
 	return (
 		<div className="flex flex-col gap-3">
