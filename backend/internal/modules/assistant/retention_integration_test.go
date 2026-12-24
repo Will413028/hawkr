@@ -33,7 +33,7 @@ func retentionWorld(t *testing.T) (*db.DB, *Module, *Retention) {
 	t.Helper()
 	d := newDB(t)
 	now := func() time.Time { return retentionNow }
-	m := New(Deps{DB: d, Buyers: closedBuyers{closed: 99}, Now: now})
+	m := New(Deps{DB: d, LLM: stubLLM{}, Orders: stubOrders{}, Buyers: closedBuyers{closed: 99}, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	return d, m, NewRetention(RetentionDeps{DB: d, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 }

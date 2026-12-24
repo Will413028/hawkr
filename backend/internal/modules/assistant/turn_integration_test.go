@@ -39,7 +39,7 @@ func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) 
 
 func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 	d := newDB(t)
-	m := New(Deps{DB: d, LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Now: time.Now})
+	m := New(Deps{DB: d, LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	const buyerID = int64(4242)
@@ -80,7 +80,7 @@ func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 
 func TestSubmitTurnRefusesAnOuterTransaction(t *testing.T) {
 	d := newDB(t)
-	m := New(Deps{DB: d, LLM: replyLLM{reply: "x"}, Orders: noOrders{}, Now: time.Now})
+	m := New(Deps{DB: d, LLM: replyLLM{reply: "x"}, Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	err := d.InTx(context.Background(), func(ctx context.Context) error {
