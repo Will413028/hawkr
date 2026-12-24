@@ -454,7 +454,8 @@ func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
 	if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	f.mustExec(t, `UPDATE seller.stores SET description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, epoch)
+	f.mustExec(t, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1::bigint, $2::timestamptz, 'ACCOUNT_OWNER'))
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, epoch)
 	f.jobs.takePurges()
 	drain(purge.RecipientArgs{AccountID: a, Audience: "BUYER"}, purge.RecipientArgs{AccountID: b, Audience: "STORE", StoreID: storeID})
 
@@ -471,8 +472,8 @@ func TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage(t *testing.T) {
 	f.mustExec(t, `SELECT setval(pg_get_serial_sequence('identity.accounts', 'id'), 100000)`)
 	gone, stays := f.newAccount(t), f.newAccount(t)
 	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at)
-		SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1 FROM generate_series(1000, 1499) n
-		UNION ALL SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1 FROM unnest(ARRAY[$2::bigint, $3::bigint]) n`, epoch, gone, stays)
+		SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1::timestamptz FROM generate_series(1000, 1499) n
+		UNION ALL SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1::timestamptz FROM unnest(ARRAY[$2::bigint, $3::bigint]) n`, epoch, gone, stays)
 	if err := f.identity.DeleteAccount(ctx, gone); err != nil {
 		t.Fatal(err)
 	}

@@ -63,7 +63,8 @@ func TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts(t *testin
 	live, liveAcct := f.store()
 	f.create(retired, retiredAcct, f.input("退場"))
 	f.create(live, liveAcct, f.input("營業中"))
-	f.exec(`UPDATE seller.stores SET description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, retired, f.clock())
+	f.exec(`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1::bigint, $2::timestamptz, 'ACCOUNT_OWNER'))
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, retired, f.clock())
 	jc, err := jobs.NewInsertOnly(f.d)
 	if err != nil {
 		t.Fatal(err)
