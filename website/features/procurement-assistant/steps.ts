@@ -21,7 +21,7 @@ export interface AgentStep {
 export const STEP_ICON: Record<string, AppIconName> = {
 	UNDERSTAND_INPUT: "message",
 	EXTRACT_SLOTS: "document",
-	CAPTURE_ITEM: "leaf",
+	CAPTURE_ITEM: "goods",
 	CAPTURE_QUANTITY: "cubes",
 	CAPTURE_UNIT: "category",
 	CAPTURE_PACKAGING: "box",

@@ -84,7 +84,7 @@ export const SELLER_PLANS: SellerPlan[] = [
 		zeroSalesNote: "當月沒有有效交易，不收方案月費，也不收成交服務費。",
 		excluded: "金流手續費、物流費、廣告費與人工服務費另計。",
 		cta: "選 Starter 起步",
-		icon: "leaf",
+		icon: "tag",
 		operatingModel: {
 			mode: "guided",
 			label: "平台共同協作",

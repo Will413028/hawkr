@@ -878,10 +878,6 @@ body:has(.hkh-page) .site-nav {
 	bottom: 10%;
 	transform: rotate(-2deg);
 }
-.hkh-page .trail-mascot--portrait {
-	width: min(420px, 100%);
-	aspect-ratio: 420 / 520;
-}
 .hkh-page .trail-copy h3 {
 	font-family: var(--font-body);
 	font-weight: var(--weight-black);

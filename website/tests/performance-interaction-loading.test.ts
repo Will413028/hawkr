@@ -44,7 +44,6 @@ test("mega menu keeps SSR triggers while loading its heavy panel only from an as
 	for (const heavySymbol of [
 		"AppImage",
 		"BannerCarousel",
-		"RotatingProduceIcon",
 		"postCardPresetForMedia",
 	]) {
 		assert.doesNotMatch(menu, new RegExp(`\\b${heavySymbol}\\b`));

@@ -9,27 +9,23 @@ function source(path: string): string {
 	return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
-test("produce icons rotate through generic Material glyphs without changing AppIcon", () => {
+test("the icon set has no fresh food glyphs", () => {
 	const icons = source("../components/shared/AppIcon.tsx");
-	const rotation = source("../components/shared/RotatingProduceIcon.tsx");
-	const produce = source("../components/shared/ProduceIcon.tsx");
-	const megaMenu = source("../components/shared/MegaMenuPanel.tsx");
-	const namesBlock = produce.match(
-		/PRODUCE_ICON_NAMES = \[([\s\S]*?)\] as const/,
-	);
 
-	assert.ok(namesBlock);
-	const names = [...namesBlock[1].matchAll(/"([a-z-]+)"/g)].map(
-		(match) => match[1],
-	);
-	assert.ok(names.length >= 2);
-	assert.equal(new Set(names).size, names.length);
-	assert.match(icons, /leaf: "eco"/);
-	assert.match(megaMenu, /<RotatingProduceIcon[\s\S]*size=\{32\}/);
-	assert.doesNotMatch(icons, /RotatingProduceIcon/);
-	assert.match(rotation, /prefers-reduced-motion: reduce/);
-	assert.match(rotation, /PRODUCE_ICON_NAMES\.length - 1/);
-	assert.doesNotMatch(rotation, /new Image\(\)/);
+	for (const glyph of [
+		"eco",
+		"egg_alt",
+		"grain",
+		"grass",
+		"kebab_dining",
+		"local_florist",
+		"nutrition",
+		"set_meal",
+		"spa",
+		"takeout_dining",
+	]) {
+		assert.doesNotMatch(icons, new RegExp(`"${glyph}"`));
+	}
 });
 
 test("seller navigation draws its icons through SellerSidebarIcon", () => {

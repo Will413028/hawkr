@@ -35,7 +35,7 @@ export const PUBLIC_SELLER_PLANS: PublicSellerPlan[] = [
 		zeroSalesNote: "當月沒有有效交易，不收方案月費，也不收成交服務費。",
 		excluded: "金流手續費、物流費、廣告費與人工服務費另計。",
 		cta: "選 Free",
-		icon: "leaf",
+		icon: "tag",
 	},
 	{
 		id: "pro",

@@ -23,8 +23,8 @@ import {
 } from "./candidate-grouping";
 
 const FACT_GLYPH_BY_SLOT: Record<string, AppIconName> = {
-	item: "leaf",
-	item_resolution: "leaf",
+	item: "goods",
+	item_resolution: "goods",
 	quantity: "cubes",
 	unit: "scan",
 	spec: "box",

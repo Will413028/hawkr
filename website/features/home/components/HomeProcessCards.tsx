@@ -21,7 +21,7 @@ const PROCESS_CARDS: ProcessCardSpec[] = [
 		key: "select",
 		en: "SELECT",
 		num: "01.",
-		icon: "leaf",
+		icon: "bag",
 	},
 	{
 		i: 2,

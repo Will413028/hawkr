@@ -108,7 +108,7 @@ function BuyerRoleIcon() {
 }
 
 function SellerRoleIcon() {
-	return <AppIcon name="leaf" size={24} />;
+	return <AppIcon name="storefront" size={24} />;
 }
 
 function GuestRoleIcon() {

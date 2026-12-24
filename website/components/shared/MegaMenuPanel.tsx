@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
 import BannerLoadingSkeleton from "@/components/shared/banner/BannerLoadingSkeleton";
 import {
@@ -13,7 +14,6 @@ import {
 } from "@/components/shared/banner/featureCard";
 import CarouselDots from "@/components/shared/CarouselDots";
 import Link from "@/components/shared/Link";
-import RotatingProduceIcon from "@/components/shared/RotatingProduceIcon";
 import { useCarouselAutoplay } from "@/components/shared/useCarouselAutoplay";
 import { usePrefersReducedMotion } from "@/lib/a11y/reduced-motion";
 import type { PostListItem } from "@/lib/api/openapi-types";
@@ -547,7 +547,8 @@ function MegaMenuColumnEmpty({ source }: { source: string }) {
 			className="flex flex-col items-center justify-center gap-[10px] py-6 px-3 min-h-[96px] text-[var(--page-mega-empty-fg)] opacity-70 text-center"
 			role="status"
 		>
-			<RotatingProduceIcon
+			<AppIcon
+				name="category"
 				size={32}
 				className="w-8 h-8 text-[var(--page-accent-marker)] opacity-55 dark:opacity-50"
 				aria-hidden="true"

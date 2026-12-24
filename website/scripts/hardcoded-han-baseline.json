@@ -2994,10 +2994,6 @@
 		"打開名片": 1,
 		"買家掃 QR code 開啟一頁式名片": 1
 	},
-	"lib/seller/public-profile-actions.ts": {
-		"登入狀態已失效，無法更新公開商店頁": 1,
-		"缺少可更新的商店識別碼": 1
-	},
 	"features/seller-center/profile/certifications/CertificationsClient.tsx": {
 		"${} 分鐘前已儲存": 1,
 		"${} 秒前已儲存": 1,
@@ -3870,17 +3866,6 @@
 		"請選擇縣市": 1,
 		"請選擇鄉鎮市區": 1,
 		"鄉鎮市區不在台灣行政區清單內": 1
-	},
-	"lib/animation/hawkr-agent-season.ts": {
-		"加工食品": 1,
-		"水果": 1,
-		"海鮮": 1,
-		"穀物": 1,
-		"肉類": 1,
-		"花卉": 1,
-		"蔬菜": 1,
-		"蛋奶": 1,
-		"香料": 1
 	},
 	"lib/auth/redirect.ts": {
 		"買家": 1,
@@ -4777,6 +4762,10 @@
 	"lib/seller/payment-onboarding.ts": {
 		"不認得的開通 session": 1,
 		"開通 session 不是內嵌": 1
+	},
+	"lib/seller/public-profile-actions.ts": {
+		"登入狀態已失效，無法更新公開商店頁": 1,
+		"缺少可更新的商店識別碼": 1
 	},
 	"lib/seller/repo.ts": {
 		"ApplyStore 的回應沒有店家": 1,

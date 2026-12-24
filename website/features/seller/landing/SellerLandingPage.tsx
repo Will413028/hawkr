@@ -300,7 +300,7 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 						<div className="trail-illus-wrap">
 							<div
 								className="trail-illus trail-illus--second"
-								style={{ backgroundPosition: "center bottom", opacity: 0.8 }}
+								style={{ backgroundPosition: "center center", opacity: 0.8 }}
 							/>
 							<span
 								className="trail-mascot trail-mascot--second"
@@ -324,7 +324,7 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 						<div className="trail-illus-wrap">
 							<div
 								className="trail-illus trail-illus--third"
-								style={{ backgroundPosition: "center bottom", opacity: 0.8 }}
+								style={{ backgroundPosition: "center center", opacity: 0.8 }}
 							/>
 							<span
 								className="trail-mascot trail-mascot--third"

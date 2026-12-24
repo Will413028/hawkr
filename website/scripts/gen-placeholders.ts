@@ -40,6 +40,9 @@ interface PlaceholderSpec {
 
 	iconRatio?: number;
 
+	centerX?: number;
+	centerY?: number;
+
 	label?: string;
 }
 
@@ -119,12 +122,28 @@ export const PLACEHOLDERS: readonly PlaceholderSpec[] = [
 
 	...(
 		[
-			["trail-verified", "verified"],
-			["trail-protected", "verified_user"],
-			["trail-discover", "explore"],
-			["trail-setup", "store"],
-			["trail-ready", "checklist"],
-			["trail-operate", "bar_chart"],
+			["trail-verified", "verified", 0.4],
+			["trail-protected", "verified_user", 0.58],
+			["trail-discover", "explore", 0.4],
+			["trail-setup", "store", 0.4],
+			["trail-ready", "checklist", 0.58],
+			["trail-operate", "bar_chart", 0.4],
+		] as const
+	).map(
+		([name, icon, centerX]): PlaceholderSpec => ({
+			name,
+			width: 1200,
+			height: 936,
+			background: "secondarySoft",
+			cells: one(icon, "primary"),
+			iconRatio: 0.38,
+			centerX,
+			centerY: 0.42,
+		}),
+	),
+
+	...(
+		[
 			["partner-brand", "sell"],
 			["partner-store", "storefront"],
 			["partner-maker", "edit"],
@@ -133,10 +152,11 @@ export const PLACEHOLDERS: readonly PlaceholderSpec[] = [
 		([name, icon]): PlaceholderSpec => ({
 			name,
 			width: 1200,
-			height: 1712,
+			height: 744,
 			background: "secondarySoft",
 			cells: one(icon, "primary"),
-			iconRatio: 0.3,
+			iconRatio: 0.48,
+			centerX: 0.28,
 		}),
 	),
 
@@ -234,9 +254,14 @@ function renderSpec(
 		);
 	}
 	spec.cells.forEach((cell, index) => {
-		const x = (index % cols) * cellWidth + (cellWidth - iconSize) / 2;
+		const x =
+			(index % cols) * cellWidth +
+			cellWidth * (spec.centerX ?? 0.5) -
+			iconSize / 2;
 		const y =
-			Math.floor(index / cols) * cellHeight + (cellHeight - iconSize) / 2;
+			Math.floor(index / cols) * cellHeight +
+			cellHeight * (spec.centerY ?? 0.5) -
+			iconSize / 2;
 		lines.push(
 			`<svg x="${num(x)}" y="${num(y)}" width="${num(iconSize)}" height="${num(iconSize)}" viewBox="0 -960 960 960"><path d="${glyphPath(cell.icon)}" fill="${colors[cell.color]}"/></svg>`,
 		);
