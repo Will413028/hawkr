@@ -1,6 +1,8 @@
 package sellerside
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +24,7 @@ func validInput() model.QuoteInput {
 	}
 }
 
-func fieldOf(t *testing.T, err error) string {
+func fieldsOf(t *testing.T, err error) []string {
 	t.Helper()
 	if err == nil {
 		t.Fatal("要回欄位違規，得到 nil")
@@ -30,7 +32,15 @@ func fieldOf(t *testing.T, err error) string {
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("要是 INVALID_ARGUMENT，得到 %v", err)
 	}
-	return err.Error()
+	var e *apperr.Error
+	if !errors.As(err, &e) {
+		t.Fatalf("要是 apperr.Error，得到 %v", err)
+	}
+	var fields []string
+	for _, v := range e.FieldViolations() {
+		fields = append(fields, v.Field)
+	}
+	return fields
 }
 
 func TestNormalizeQuoteCanonicalizesTextAndTheDate(t *testing.T) {
@@ -105,9 +115,8 @@ func TestNormalizeQuoteRejects(t *testing.T) {
 			in := validInput()
 			c.mutate(&in)
 			_, err := normalizeQuote(uitext.ZhTW, in)
-			msg := fieldOf(t, err)
-			if !strings.Contains(msg, c.field) {
-				t.Errorf("訊息 %q 要指出欄位 %s", msg, c.field)
+			if fields := fieldsOf(t, err); !slices.Equal(fields, []string{c.field}) {
+				t.Errorf("違規欄位 = %v，要 %s", fields, c.field)
 			}
 		})
 	}
