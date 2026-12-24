@@ -10,6 +10,7 @@ struct FilterSheet: View {
   var body: some View {
     NavigationStack {
       Form {
+        clearSection
         onSaleSection
         priceSection
         if !model.categoryRows.isEmpty {
@@ -32,12 +33,6 @@ struct FilterSheet: View {
             dismiss()
           }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button(.filterClear) {
-            model.clear()
-          }
-          .disabled(model.draft == FilterDraft())
-        }
       }
       .safeAreaInset(edge: .bottom) {
         applyButton
@@ -45,6 +40,19 @@ struct FilterSheet: View {
     }
     .task {
       await model.open()
+    }
+  }
+
+  private var clearSection: some View {
+    Section {
+      Button {
+        model.clear()
+      } label: {
+        Text(.filterClear)
+          .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+          .contentShape(.rect)
+      }
+      .disabled(model.draft == FilterDraft())
     }
   }
 

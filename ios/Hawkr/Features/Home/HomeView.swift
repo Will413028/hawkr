@@ -11,21 +11,6 @@ struct HomeView: View {
       content
         .navigationTitle(.homeTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .principal) {
-            HStack(spacing: DesignTokens.Spacing.space1) {
-              Image(.hawkrMark)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 30, height: 30)
-                .accessibilityHidden(true)
-              Text(verbatim: "Hawkr")
-                .font(.headline)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-          }
-        }
         .routeDestinations(client: client)
     }
     .task {

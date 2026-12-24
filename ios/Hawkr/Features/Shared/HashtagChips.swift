@@ -24,6 +24,5 @@ struct HashtagChips: View {
         .buttonStyle(.plain)
       }
     }
-    .accessibilityElement(children: .contain)
   }
 }

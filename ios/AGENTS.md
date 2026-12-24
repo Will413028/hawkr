@@ -14,7 +14,7 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 
 ## 目錄
 
-- `ios/Hawkr/`：App target。畫面在 `ios/Hawkr/Features/`，介面文字在 `ios/Hawkr/Localizable.xcstrings`。品牌標誌在 `ios/Hawkr/Assets.xcassets`，原始檔是 `brand/hawkr/`。
+- `ios/Hawkr/`：App target。畫面在 `ios/Hawkr/Features/`，介面文字在 `ios/Hawkr/Localizable.xcstrings`。
 - `ios/HawkrKit/Sources/HawkrKit/`：邏輯與 App 自己的型別，可在 macOS 上 `swift test`。
 - `ios/HawkrKit/Sources/HawkrKit/gen/`：幣別小數位與圖片 preset 的生成碼，由 `make -C backend money` 與 `backend/workers/image-gateway/scripts/gen-client-presets.mjs` 產生，不得手改。
 - `ios/HawkrKit/Sources/HawkrAPI/gen/`：生成碼，不得手改。
