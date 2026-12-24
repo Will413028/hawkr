@@ -137,6 +137,10 @@
   - 6a-3 範圍：`api/` 的店家狀態與關店回應、website 的關店流程、admin 的店家狀態、後台處分的 proto 與表單；文案先給 Will 看過。
   - 消費端：`rg -n "HasOpenStoreOrders|HasOpenOrders|LockOpen|PENDING_DELETION|PendingDeletion|StorePendingDeletion" backend/internal backend/docs api admin/src website/app website/lib website/features website/messages packages ios mutation`
   - 不能動：重開店的規則；刪帳號的法定期限；鎖順序。
+  - 6a-4 範圍（完成時設計審查的修正；Will 2026-12-24）：
+    - payment 自己保存「店家已關閉」，登記站外撥款與卡住清單不再回頭讀 `seller`（邊界 ADR 的撤銷條件）；「平台欠賣家」與「要向賣家收回」分成兩個值。
+    - 已關閉店家的收款以帳號為主體：列出帳號名下所有還有欠款的店，各自開通收款；重新開店後舊店仍領得到。關閉中的店改由能力表推導，拿掉繞過能力的特例。
+    - 關店原因一個一列；終止只取消已付款未出貨的訂單，待付款由停權那條取消；進入關閉中與訂單結束時立即推進，每小時掃描只補漏；`offboarding` 直接依賴並登記 `ordering`。
   - 驗收：6a-1 的測試由紅轉綠；`CLOSING` 時不能下單、既有訂單仍可出貨與售後；每個了結條件各有一案擋住關閉；收款帳戶停用的店家關得掉，款項仍在後台看得到、帳戶不被清除，重新開通後款項撥出、帳戶自動清除；付款有未結束的銀行爭議時帳戶不被清除（B8 步驟 11g 與本步驟後完成的一方加上）；未了結時刪除對應被拒；登記其他方式撥付後不再撥第二次；兩個終止並存，撤銷一個仍關閉；關閉中撤銷終止 → 恢復營業；同時有刪帳號原因 → 仍關閉；關閉後撤銷終止 → 可重開。mutation：拿掉結帳的店家鎖、拿掉可接單重查、拿掉任一了結條件，各要失敗。
   - 停止條件：結帳拿不到店家的帳號；某種未完成的訂單狀態沒有逾期自動推進（關閉就需要期限）。
 - [x] **6b. 退款義務和嘗試分開**（F17；被擋於：B8 步驟 11a 進 `dev`；ADR `docs/adr/2026-12-24-refund-obligation-separate-from-attempts.md`）
@@ -160,6 +164,10 @@
   - 不能動：`RequestKey` 的組成；payment 在送出前擋下的退款不落列（步驟 1）。
   - 驗收：先寫會失敗的 integration 測試，事件一律從 webhook 入口打進來：退款被拒後賣家應得不增加、已轉的收回；每個後台動作一案；有進行中爭議時拒絕重退；重退後舊嘗試晚到成功 → 義務已了結並出現重複退款待辦，撥款與個資清除不受影響；沒有外部編號的嘗試晚到成功對得回來；`WAIVED` 後補放行，之後才成功則重新扣且 `ordering` 還原標記；舊嘗試先成功時，未送出的新嘗試不送；爭議未由買家勝出時不能登記取回；跨幣別先用估計值、真實金額到了取代，且不卡住同一筆付款的其他訂單。mutation：每條規則各一個，另加「事件只查 `refunds`」。
   - 停止條件：付款當時的比例在已提交的列上推導不出來。
+- [ ] **6d. 向賣家收不回來的款項可以認列損失**（被擋於：6a；上線前完成；Will 2026-12-24）
+  - 範圍：後台對「要向賣家收回、金流商拒絕」的訂單應收新增「認列損失」，必填原因、留操作紀錄；之後不再重試收回，收款帳戶的清除不再被它擋住。文案先給 Will 看過。
+  - 不能動：平台還欠賣家的款項不能用這個動作結案。
+  - 驗收：認列後帳戶可清除、不再送收回；欠賣家的應收被拒；有進行中的收回嘗試時被拒。mutation：不檢查方向、不檢查進行中嘗試。
 - [ ] **6c. 限制與保留每個來源一列**（被擋於：6a-1）
   - 範圍：（新）`seller.restrictions`：帳號、選填的店家、種類、起訖、來源識別、原因碼、是否影響身分比對；同一來源同一種類唯一；能力判斷改讀它；（刪）`suspension_periods` 與從 `measures` 即時推算的路徑。（改）`preservation.holds` 的鍵從快照 UUID 改成對象種類加文字識別碼，擁有者清單加 `seller`、`identity`；新增保留的一方先鎖該店家或帳號列，清除端鎖住該列後不上鎖重讀；（刪）`purge.sql` 直接讀來函與處分的條件。
   - 消費端：`rg -n "suspension_periods|effective_measures|EffectiveMeasures|preservation\." backend/internal`
@@ -247,7 +255,7 @@
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
-拍板順序：D11 在步驟 11b 開工前；D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 7 → 9 → 11 → 11b → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
+拍板順序：D11 在步驟 11b 開工前；D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 6d → 7 → 9 → 11 → 11b → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
 
 ## 進度
 
@@ -262,8 +270,9 @@
 | 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
 | 6b 退款義務和嘗試分開 | 完成 | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3。6b-3：本機檢查全過；`/code-review` 0 個發現；CI 的 backend monolith（含 integration）與 mutation（`bcbd43fc9`，加手動補跑的 run 51576149355）、admin、website（含 e2e，`6d66789a7`）通過 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 的 iOS CI 同樣不列驗收條件 | `1e45fcade` 到 `bcbd43fc9` |
-| 6a 先停止接單、了結後才關 | 進行中（6a-1、6a-2 程式完成待驗收，6a-3 實作中） | | | |
+| 6a 先停止接單、了結後才關 | 進行中（6a-1 到 6a-3 程式完成待驗收，6a-4 實作中） | | | |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
+| 6d 收不回來的款項認列損失 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
 | 9 搬只靠外鍵連到店家的資料 | 未開始 | | | |
