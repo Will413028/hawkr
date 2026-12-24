@@ -1038,6 +1038,10 @@ extension Hawkr_Ordering_V1alpha1_OrderRefundState {
       return "退款未完成"
     case (.en, 3):
       return "Refund not completed"
+    case (.zhTw, 4):
+      return "退款已取消"
+    case (.en, 4):
+      return "Refund canceled"
     default:
       return nil
     }

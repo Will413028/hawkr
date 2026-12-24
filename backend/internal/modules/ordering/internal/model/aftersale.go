@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -174,8 +175,37 @@ type SellerRefundIssued struct {
 
 type ReturnConfirmationDelayed struct{ AfterSaleFacts }
 
-func ReturnRefundKey(returnID uuid.UUID) string { return "return:" + returnID.String() }
+type RefundBasisKind string
 
-func NotReceivedRefundKey(reportID uuid.UUID) string { return "notreceived:" + reportID.String() }
+const (
+	RefundBasisReturn       RefundBasisKind = "return"
+	RefundBasisNotReceived  RefundBasisKind = "notreceived"
+	RefundBasisSellerRefund RefundBasisKind = "sellerrefund"
+)
 
-func SellerRefundKey(refundID uuid.UUID) string { return "sellerrefund:" + refundID.String() }
+func ReturnRefundKey(returnID uuid.UUID) string { return refundKey(RefundBasisReturn, returnID) }
+
+func NotReceivedRefundKey(reportID uuid.UUID) string {
+	return refundKey(RefundBasisNotReceived, reportID)
+}
+
+func SellerRefundKey(refundID uuid.UUID) string {
+	return refundKey(RefundBasisSellerRefund, refundID)
+}
+
+func refundKey(kind RefundBasisKind, id uuid.UUID) string { return string(kind) + ":" + id.String() }
+
+func ParseRefundBasis(requestKey string) (RefundBasisKind, uuid.UUID, bool) {
+	prefix, raw, found := strings.Cut(requestKey, ":")
+	kind := RefundBasisKind(prefix)
+	switch kind {
+	case RefundBasisReturn, RefundBasisNotReceived, RefundBasisSellerRefund:
+	default:
+		return "", uuid.Nil(), false
+	}
+	id, err := uuid.Parse(raw)
+	if !found || err != nil {
+		return "", uuid.Nil(), false
+	}
+	return kind, id, true
+}

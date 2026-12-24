@@ -106,6 +106,7 @@ export function refundBadgeStatus(refund: OrderRefund): OrderStatus {
 		case OrderRefundState.REFUNDED:
 			return OrderStatus.COMPLETED;
 		case OrderRefundState.NOT_COMPLETED:
+		case OrderRefundState.REVOKED:
 			return OrderStatus.CANCELLED;
 		default:
 			return OrderStatus.PENDING_PAYMENT;

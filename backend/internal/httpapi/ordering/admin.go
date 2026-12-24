@@ -27,6 +27,7 @@ type AdminReads interface {
 	AdminRevealRecipient(ctx context.Context, actor adminaudit.Actor, orderNo string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error)
 	AdminRevealReturnDetails(ctx context.Context, actor adminaudit.Actor, returnID uuid.UUID, grounds modordering.RevealGrounds) (modordering.RevealedReturn, error)
 	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error)
+	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error
 }
 
 type AdminPayments interface {
@@ -228,6 +229,21 @@ func (h *Admin) RevealReturnDetails(ctx context.Context, req *connect.Request[ad
 		out.ReturnLabelUrl = adminEvidencePath + r.Label.ID.String()
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) WaiveOrderRefund(ctx context.Context, req *connect.Request[adminpb.WaiveOrderRefundRequest]) (*connect.Response[adminpb.WaiveOrderRefundResponse], error) {
+	admin, err := rpc.RequireAdmin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := rpc.ParseUUID("refund_id", req.Msg.GetRefundId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.WaiveRefund(ctx, adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure}, id, req.Msg.GetReason()); err != nil {
+		return nil, rpc.WithFieldPaths(err, rpc.FieldPaths{"Reason": "reason"})
+	}
+	return connect.NewResponse(&adminpb.WaiveOrderRefundResponse{}), nil
 }
 
 func (h *Admin) refunds(ctx context.Context, orderNo string) ([]*paymentpb.PaymentRefund, error) {

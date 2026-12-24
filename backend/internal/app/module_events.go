@@ -121,6 +121,7 @@ func subscribeAppEvents(w appEventWiring) error {
 		return err
 	}
 	events.Subscribe(w.Bus, w.Ordering.OnPaymentChanged)
+	events.Subscribe(w.Bus, w.Ordering.OnRefundWaiverVoided)
 	events.Subscribe(w.Bus, w.Ordering.OnStoreSuspended)
 	subscribeBuyerLifecycle(w.Bus, w.Buyer)
 	subscribeCatalogFavorites(w.Bus, w.Catalog)

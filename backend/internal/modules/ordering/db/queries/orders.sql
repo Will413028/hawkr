@@ -225,15 +225,15 @@ WHERE o.id IN (
      ORDER BY c.id DESC LIMIT sqlc.arg(batch_size)::int)
     UNION
     (SELECT r.order_id FROM ordering.return_requests r
-     WHERE r.status = 'RECEIVED' AND r.refund_amount > 0 AND r.received_at <= sqlc.arg(committed_until)::timestamptz AND r.order_id < sqlc.arg(before_id)::uuid
+     WHERE r.status = 'RECEIVED' AND r.refund_revoked_at IS NULL AND r.refund_amount > 0 AND r.received_at <= sqlc.arg(committed_until)::timestamptz AND r.order_id < sqlc.arg(before_id)::uuid
      ORDER BY r.order_id DESC LIMIT sqlc.arg(batch_size)::int)
     UNION
     (SELECT n.order_id FROM ordering.not_received_reports n
-     WHERE n.status = 'APPROVED' AND n.refund_amount > 0 AND n.closed_at <= sqlc.arg(committed_until)::timestamptz AND n.order_id < sqlc.arg(before_id)::uuid
+     WHERE n.status = 'APPROVED' AND n.refund_revoked_at IS NULL AND n.refund_amount > 0 AND n.closed_at <= sqlc.arg(committed_until)::timestamptz AND n.order_id < sqlc.arg(before_id)::uuid
      ORDER BY n.order_id DESC LIMIT sqlc.arg(batch_size)::int)
     UNION
     (SELECT DISTINCT s.order_id FROM ordering.seller_refunds s
-     WHERE s.created_at <= sqlc.arg(committed_until)::timestamptz AND s.order_id < sqlc.arg(before_id)::uuid
+     WHERE s.refund_revoked_at IS NULL AND s.created_at <= sqlc.arg(committed_until)::timestamptz AND s.order_id < sqlc.arg(before_id)::uuid
      ORDER BY s.order_id DESC LIMIT sqlc.arg(batch_size)::int)
 )
 ORDER BY o.id DESC

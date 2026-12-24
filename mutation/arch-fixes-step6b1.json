@@ -154,15 +154,6 @@
    "why": "其他方式退款不算了結"
   },
   {
-   "id": "waived-not-shown-to-ordering",
-   "stack": "go",
-   "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
-   "old": "case payment.RefundWaived:\n\t\t\tcontinue",
-   "new": "case payment.RefundWaived:",
-   "test": "internal/modules/ordering/internal/fulfillment ^TestAWaivedRefundIsNotReportedSoItDoesNotHoldTheOrderOpen$",
-   "why": "撤銷的退款讓訂單一直未了結"
-  },
-  {
    "id": "stale-dispute-read-voids-closure",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",

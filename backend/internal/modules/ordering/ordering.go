@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -43,6 +44,7 @@ const (
 	RefundStateInProgress   = model.RefundStateInProgress
 	RefundStateRefunded     = model.RefundStateRefunded
 	RefundStateNotCompleted = model.RefundStateNotCompleted
+	RefundStateRevoked      = model.RefundStateRevoked
 
 	PaymentWindow                            = model.PaymentWindow
 	MaxItemQuantity                          = model.MaxItemQuantity
@@ -540,6 +542,19 @@ func (m *Module) RefundSellerOrder(ctx context.Context, in RefundSellerOrderInpu
 
 func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
 	return m.afterSale.ReleaseOrderEvidence(ctx, orderID)
+}
+
+func (m *Module) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error {
+	return m.fulfill.WaiveRefund(ctx, actor, refundID, reason)
+}
+
+func (m *Module) OnRefundWaiverVoided(ctx context.Context, e payment.RefundWaiverVoided) error {
+	return m.fulfill.RestoreRefundBasis(ctx, e.RequestKey)
+}
+
+func RefundWaivable(requestKey string) bool {
+	_, _, ok := model.ParseRefundBasis(requestKey)
+	return ok
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {

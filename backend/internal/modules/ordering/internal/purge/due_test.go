@@ -46,6 +46,9 @@ func TestSettledAtBlocksOnAnythingUnfinished(t *testing.T) {
 	if _, ok := settledAt(completed(base), facts{refunds: refunded}); !ok {
 		t.Fatal("a refunded order must settle")
 	}
+	if _, ok := settledAt(completed(base), facts{refunds: []model.OrderRefund{{State: model.RefundStateRevoked}}}); !ok {
+		t.Fatal("a revoked refund must not hold the order")
+	}
 	at := base
 	for name, c := range map[string]struct {
 		order store.OrderingOrder

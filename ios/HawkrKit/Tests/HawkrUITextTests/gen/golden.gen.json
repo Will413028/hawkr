@@ -569,6 +569,8 @@
   {"key":"ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED","fn":"ordering.OrderRefundState","value":"ORDER_REFUND_STATE_REFUNDED","audience":"default","locale":"en","want":"Refunded"},
   {"key":"ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED","fn":"ordering.OrderRefundState","value":"ORDER_REFUND_STATE_NOT_COMPLETED","audience":"default","locale":"zh-TW","want":"退款未完成"},
   {"key":"ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED","fn":"ordering.OrderRefundState","value":"ORDER_REFUND_STATE_NOT_COMPLETED","audience":"default","locale":"en","want":"Refund not completed"},
+  {"key":"ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED","fn":"ordering.OrderRefundState","value":"ORDER_REFUND_STATE_REVOKED","audience":"default","locale":"zh-TW","want":"退款已取消"},
+  {"key":"ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED","fn":"ordering.OrderRefundState","value":"ORDER_REFUND_STATE_REVOKED","audience":"default","locale":"en","want":"Refund canceled"},
   {"key":"ordering.OrderSource.ORDER_SOURCE_CATALOG","fn":"ordering.OrderSource","value":"ORDER_SOURCE_CATALOG","audience":"default","locale":"zh-TW","want":"商品"},
   {"key":"ordering.OrderSource.ORDER_SOURCE_CATALOG","fn":"ordering.OrderSource","value":"ORDER_SOURCE_CATALOG","audience":"default","locale":"en","want":"Product"},
   {"key":"ordering.OrderSource.ORDER_SOURCE_QUOTE","fn":"ordering.OrderSource","value":"ORDER_SOURCE_QUOTE","audience":"default","locale":"zh-TW","want":"詢價"},

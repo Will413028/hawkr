@@ -15,7 +15,9 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -34,6 +36,12 @@ type AdminModule interface {
 	OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error)
 	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
+	ResolveRefundAttemptAnomaly(ctx context.Context, actor payment.AdminActor, refundID, attemptID uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
+	RetryRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error
+	RecordExternalRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, transferredOn time.Time, reference string) error
+	RecordDisputeRecovery(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, externalDisputeID string) error
+	ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *payment.RecordCursor, size int32) (payment.RefundDuplicatePage, error)
+	ResolveDuplicateRefund(ctx context.Context, actor payment.AdminActor, duplicateID uuid.UUID, resolution payment.DuplicateResolution, note string) error
 }
 
 func actorFrom(ctx context.Context, procedure string) (payment.AdminActor, error) {
@@ -228,11 +236,31 @@ func ToAdminRefund(r payment.RefundRecord) (*adminpb.PaymentRefund, error) {
 		Id: r.ID.String(), PaymentId: r.PaymentID.String(), PaymentOrderId: r.PaymentOrderID.String(), OrderNo: r.OrderNo, Amount: amounts.Of(r.Amount), Auto: r.Auto,
 		Status:           rpc.EnumToProto[paymentpb.PaymentRefundStatus](r.Status),
 		ExternalRefundId: r.ExternalRefundID, FailureReason: r.FailureReason, RequestKey: r.RequestKey, CreateTime: timestamppb.New(r.CreatedAt),
+		NeedsActionTime: optTimestamp(r.NeedsActionSince), RetryRequiresConfirmation: r.RetryRequiresConfirmation, HasOpenDispute: r.HasOpenDispute,
+		AvailableActions: refundActions(r),
+	}
+	if r.CurrentAttemptID != uuid.Nil() {
+		out.CurrentAttemptId = r.CurrentAttemptID.String()
 	}
 	if err := amounts.Err(); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+func refundActions(r payment.RefundRecord) []adminpb.PaymentRefundAction {
+	if r.Status != payment.RefundNeedsAction {
+		return nil
+	}
+	var out []adminpb.PaymentRefundAction
+	if !r.HasOpenDispute {
+		out = append(out, adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_RETRY, adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_RECORD_EXTERNAL)
+	}
+	out = append(out, adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_RECORD_DISPUTE_RECOVERY)
+	if ordering.RefundWaivable(r.RequestKey) {
+		out = append(out, adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_WAIVE)
+	}
+	return out
 }
 
 func pageCursor(scope, token string) (*payment.RecordCursor, error) {
@@ -435,8 +463,117 @@ func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.ResolveAnomaly(ctx, actor, kind, id, outcome, reason, note, req.Msg.GetEvidence()); err != nil {
+	if kind == payment.AnomalyRefund {
+		var attempt uuid.UUID
+		if attempt, err = rpc.ParseUUID("attempt_id", req.Msg.GetAttemptId()); err != nil {
+			return nil, err
+		}
+		err = h.m.ResolveRefundAttemptAnomaly(ctx, actor, id, attempt, outcome, reason, note, req.Msg.GetEvidence())
+	} else {
+		err = h.m.ResolveAnomaly(ctx, actor, kind, id, outcome, reason, note, req.Msg.GetEvidence())
+	}
+	if err != nil {
 		return nil, rpc.WithFieldPaths(err, resolvePaths)
 	}
 	return connect.NewResponse(&adminpb.ResolvePaymentAnomalyResponse{}), nil
+}
+
+var refundActionPaths = rpc.FieldPaths{"Note": "note", "Reference": "reference", "TransferredOn": "transferred_on", "DisputeID": "external_dispute_id", "Resolution": "resolution"}
+
+func refundAction(ctx context.Context, procedure, field, rawID string) (uuid.UUID, payment.AdminActor, error) {
+	id, err := rpc.ParseUUID(field, rawID)
+	if err != nil {
+		return uuid.Nil(), payment.AdminActor{}, err
+	}
+	actor, err := actorFrom(ctx, procedure)
+	return id, actor, err
+}
+
+func (h *Admin) RetryPaymentRefund(ctx context.Context, req *connect.Request[adminpb.RetryPaymentRefundRequest]) (*connect.Response[adminpb.RetryPaymentRefundResponse], error) {
+	note, err := requiredNote(req.Msg.GetNote())
+	if err != nil {
+		return nil, err
+	}
+	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.RetryRefund(ctx, actor, id, req.Msg.GetConfirmedAtProvider(), note); err != nil {
+		return nil, rpc.WithFieldPaths(err, refundActionPaths)
+	}
+	return connect.NewResponse(&adminpb.RetryPaymentRefundResponse{}), nil
+}
+
+func (h *Admin) RecordExternalPaymentRefund(ctx context.Context, req *connect.Request[adminpb.RecordExternalPaymentRefundRequest]) (*connect.Response[adminpb.RecordExternalPaymentRefundResponse], error) {
+	on, err := procurementwire.ParseDate("transferred_on", req.Msg.GetTransferredOn())
+	if err != nil {
+		return nil, err
+	}
+	if on == nil {
+		return nil, rpc.RequiredField("transferred_on", "transferred_on 必填")
+	}
+	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.RecordExternalRefund(ctx, actor, id, *on, req.Msg.GetReference()); err != nil {
+		return nil, rpc.WithFieldPaths(err, refundActionPaths)
+	}
+	return connect.NewResponse(&adminpb.RecordExternalPaymentRefundResponse{}), nil
+}
+
+func (h *Admin) RecordPaymentRefundDisputeRecovery(ctx context.Context, req *connect.Request[adminpb.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[adminpb.RecordPaymentRefundDisputeRecoveryResponse], error) {
+	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.RecordDisputeRecovery(ctx, actor, id, req.Msg.GetExternalDisputeId()); err != nil {
+		return nil, rpc.WithFieldPaths(err, refundActionPaths)
+	}
+	return connect.NewResponse(&adminpb.RecordPaymentRefundDisputeRecoveryResponse{}), nil
+}
+
+func (h *Admin) ResolvePaymentRefundDuplicate(ctx context.Context, req *connect.Request[adminpb.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[adminpb.ResolvePaymentRefundDuplicateResponse], error) {
+	resolution := rpc.EnumFromProto[payment.DuplicateResolution](req.Msg.GetResolution())
+	if resolution == "" {
+		return nil, rpc.RequiredField("resolution", "resolution 必填")
+	}
+	note, err := requiredNote(req.Msg.GetNote())
+	if err != nil {
+		return nil, err
+	}
+	id, actor, err := refundAction(ctx, req.Spec().Procedure, "id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.ResolveDuplicateRefund(ctx, actor, id, resolution, note); err != nil {
+		return nil, rpc.WithFieldPaths(err, refundActionPaths)
+	}
+	return connect.NewResponse(&adminpb.ResolvePaymentRefundDuplicateResponse{}), nil
+}
+
+func (h *Admin) ListPaymentRefundDuplicates(ctx context.Context, req *connect.Request[adminpb.ListPaymentRefundDuplicatesRequest]) (*connect.Response[adminpb.ListPaymentRefundDuplicatesResponse], error) {
+	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure, req.Msg.GetOrderNo())
+	after, err := pageCursor(scope, req.Msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.m.ListPaymentRefundDuplicates(ctx, req.Msg.GetOrderNo(), after, req.Msg.GetPageSize())
+	if err != nil {
+		return nil, rpc.WithFieldPaths(err, listPaths)
+	}
+	out := &adminpb.ListPaymentRefundDuplicatesResponse{Duplicates: make([]*adminpb.PaymentRefundDuplicate, len(page.Records))}
+	for i, r := range page.Records {
+		amounts := rpc.NewAmounts(r.Currency)
+		out.Duplicates[i] = &adminpb.PaymentRefundDuplicate{
+			Id: r.ID.String(), RefundId: r.RefundID.String(), OrderNo: r.OrderNo, Amount: amounts.Of(r.Amount), ExternalRefundId: r.ExternalRefundID, FoundTime: timestamppb.New(r.FoundAt),
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	}
+	if page.Next != nil {
+		out.NextPageToken = rpc.TokenFor(scope, page.Next)
+	}
+	return connect.NewResponse(out), nil
 }

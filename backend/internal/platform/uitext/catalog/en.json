@@ -534,6 +534,9 @@
     "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": {
       "message": "Refunded"
     },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED": {
+      "message": "Refund canceled"
+    },
     "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
       "message": "Product"
     },

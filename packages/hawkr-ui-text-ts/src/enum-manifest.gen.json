@@ -92,6 +92,20 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.payment.v1alpha1.PaymentRefundAction",
+      "tsName": "PaymentRefundAction",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution",
+      "tsName": "PaymentRefundDuplicateResolution",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind",
       "tsName": "ReviewQueueItemKind",
       "tsModule": "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb",

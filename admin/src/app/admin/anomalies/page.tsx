@@ -26,6 +26,8 @@ import {
 	nextPage,
 	previousPage,
 } from "@/lib/keyset-pages";
+import DuplicateRefundAction from "./DuplicateRefundAction";
+import HandleRefundAction from "./HandleRefundAction";
 import {
 	BLOCKED_REASON_OPTIONS,
 	blockedReasonText,
@@ -34,8 +36,10 @@ import {
 	DEFAULT_MOVEMENT_FILTERS,
 	DEFAULT_PAYMENT_FILTERS,
 	DEFAULT_REFUND_FILTERS,
+	duplicateRow,
 	listBlockedSettlementsRequest,
 	listPaymentMovementsRequest,
+	listPaymentRefundDuplicatesRequest,
 	listPaymentRefundsRequest,
 	listPaymentsRequest,
 	MOVEMENT_KIND_OPTIONS,
@@ -381,12 +385,14 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 		...DEFAULT_REFUND_FILTERS,
 		orderNo,
 	});
+	const [duplicates, setDuplicates] = useState(false);
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
 		PaymentAdminService.method.listPaymentRefunds,
 		listPaymentRefundsRequest(filters, currentToken(pageTokens)),
+		{ enabled: !duplicates },
 	);
-	const rows = (list.data?.refunds ?? []).map(refundRow);
+	const rows = (list.data?.refunds ?? []).map((r) => refundRow(r));
 	const next = list.data?.nextPageToken ?? "";
 
 	const change = (patch: Partial<typeof filters>) => {
@@ -410,6 +416,7 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 					className="filter-select"
 					aria-label="退款狀態"
 					value={filters.status}
+					disabled={duplicates}
 					onChange={(e) =>
 						change({ status: Number(e.target.value) as PaymentRefundStatus })
 					}
@@ -433,8 +440,114 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 					/>
 					只看異常
 				</label>
+				<label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+					<input
+						type="checkbox"
+						checked={duplicates}
+						onChange={(e) => {
+							setDuplicates(e.target.checked);
+							setPageTokens(firstPage());
+						}}
+					/>
+					重複退款
+				</label>
 			</div>
 
+			{duplicates ? (
+				<RefundDuplicatesTable
+					key={filters.orderNo}
+					orderNo={filters.orderNo}
+				/>
+			) : (
+				<>
+					<div className="table-container">
+						<table className="data-table">
+							<thead>
+								<tr>
+									<th style={thStyle}>退款編號</th>
+									<th style={thStyle}>訂單</th>
+									<th style={thStyle}>金額</th>
+									<th style={thStyle}>狀態</th>
+									<th style={thStyle}>原因</th>
+									<th style={thStyle}>建立時間</th>
+									<th style={thStyle}>操作</th>
+								</tr>
+							</thead>
+							<tbody>
+								{list.error ? (
+									<ErrorRow
+										error={list.error}
+										colSpan={7}
+										onRetry={() => void list.refetch()}
+									/>
+								) : (
+									<StateRow
+										loading={list.isLoading}
+										empty={rows.length === 0}
+										colSpan={7}
+									>
+										{rows.map((r) => (
+											<tr key={r.id}>
+												<td style={tdStyle}>
+													<div style={{ fontWeight: 600 }}>{r.id}</div>
+													<div style={subTextStyle}>{r.externalRefundId}</div>
+												</td>
+												<td style={tdStyle}>
+													<div>{r.orderNo}</div>
+													<div style={subTextStyle}>{r.auto}</div>
+												</td>
+												<td style={tdStyle}>{r.amount}</td>
+												<td style={tdStyle}>
+													<StatusBadge variant={r.statusVariant}>
+														{r.status}
+													</StatusBadge>
+													{r.waiting && (
+														<div style={subTextStyle}>{r.waiting}</div>
+													)}
+												</td>
+												<td style={tdStyle}>
+													<ReasonCell values={[r.failureReason]} />
+												</td>
+												<td style={tdStyle}>{r.createTime}</td>
+												<td style={tdStyle}>
+													<ResolveAnomalyAction
+														targets={r.resolveTargets}
+														displayId={r.id}
+													/>
+													{r.handleTarget && (
+														<HandleRefundAction target={r.handleTarget} />
+													)}
+												</td>
+											</tr>
+										))}
+									</StateRow>
+								)}
+							</tbody>
+						</table>
+					</div>
+					<KeysetPagination
+						page={currentPage(pageTokens)}
+						hasNext={next !== ""}
+						onPrevious={() => setPageTokens(previousPage)}
+						onNext={() => setPageTokens((t) => nextPage(t, next))}
+					/>
+				</>
+			)}
+		</div>
+	);
+}
+
+function RefundDuplicatesTable({ orderNo }: { orderNo: string }) {
+	const [pageTokens, setPageTokens] = useState(firstPage);
+	const list = useConnectQuery(
+		PaymentAdminService.method.listPaymentRefundDuplicates,
+		listPaymentRefundDuplicatesRequest(orderNo, currentToken(pageTokens)),
+	);
+	const rows = (list.data?.duplicates ?? []).map(duplicateRow);
+	const next = list.data?.nextPageToken ?? "";
+
+	return (
+		<>
 			<div className="table-container">
 				<table className="data-table">
 					<thead>
@@ -442,9 +555,7 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 							<th style={thStyle}>退款編號</th>
 							<th style={thStyle}>訂單</th>
 							<th style={thStyle}>金額</th>
-							<th style={thStyle}>狀態</th>
-							<th style={thStyle}>原因</th>
-							<th style={thStyle}>建立時間</th>
+							<th style={thStyle}>發現時間</th>
 							<th style={thStyle}>操作</th>
 						</tr>
 					</thead>
@@ -452,39 +563,28 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 						{list.error ? (
 							<ErrorRow
 								error={list.error}
-								colSpan={7}
+								colSpan={5}
 								onRetry={() => void list.refetch()}
 							/>
 						) : (
 							<StateRow
 								loading={list.isLoading}
 								empty={rows.length === 0}
-								colSpan={7}
+								colSpan={5}
 							>
 								{rows.map((r) => (
 									<tr key={r.id}>
 										<td style={tdStyle}>
-											<div style={{ fontWeight: 600 }}>{r.id}</div>
+											<div style={{ fontWeight: 600 }}>{r.refundId}</div>
 											<div style={subTextStyle}>{r.externalRefundId}</div>
 										</td>
-										<td style={tdStyle}>
-											<div>{r.orderNo}</div>
-											<div style={subTextStyle}>{r.auto}</div>
-										</td>
+										<td style={tdStyle}>{r.orderNo}</td>
 										<td style={tdStyle}>{r.amount}</td>
+										<td style={tdStyle}>{r.foundTime}</td>
 										<td style={tdStyle}>
-											<StatusBadge variant={r.statusVariant}>
-												{r.status}
-											</StatusBadge>
-										</td>
-										<td style={tdStyle}>
-											<ReasonCell values={[r.failureReason]} />
-										</td>
-										<td style={tdStyle}>{r.createTime}</td>
-										<td style={tdStyle}>
-											<ResolveAnomalyAction
-												targets={r.resolveTargets}
-												displayId={r.id}
+											<DuplicateRefundAction
+												duplicateId={r.id}
+												orderNo={r.orderNo}
 											/>
 										</td>
 									</tr>
@@ -500,7 +600,7 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 				onPrevious={() => setPageTokens(previousPage)}
 				onNext={() => setPageTokens((t) => nextPage(t, next))}
 			/>
-		</div>
+		</>
 	);
 }
 

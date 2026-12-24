@@ -241,7 +241,7 @@ func refundStates(subjects []refundSubject, refunds []payment.PaymentRefund) map
 		switch refund.Status {
 		case payment.RefundPending, payment.RefundRefunding:
 		case payment.RefundWaived:
-			continue
+			state = model.RefundStateRevoked
 		case payment.RefundSucceeded, payment.RefundRefundedExternally, payment.RefundRecoveredByDispute:
 			state = model.RefundStateRefunded
 		case payment.RefundNeedsAction, payment.RefundAnomaly:

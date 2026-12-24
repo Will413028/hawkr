@@ -32,7 +32,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 )
 
+type waiveCall struct {
+	actor  adminaudit.Actor
+	id     uuid.UUID
+	reason string
+}
+
 type fakeReads struct {
+	waived     []waiveCall
 	page       modordering.OrderPage
 	detail     modordering.OrderDetail
 	admin      modordering.AdminOrderDetail
@@ -56,6 +63,11 @@ func (f *fakeReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.UUID
 
 func (f *fakeReads) OrderRefunds(context.Context, []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error) {
 	return f.refunds, nil
+}
+
+func (f *fakeReads) WaiveRefund(_ context.Context, actor adminaudit.Actor, id uuid.UUID, reason string) error {
+	f.waived = append(f.waived, waiveCall{actor, id, reason})
+	return f.viewErr
 }
 
 func (f *fakeReads) AdminRevealRecipient(_ context.Context, actor adminaudit.Actor, _ string, grounds modordering.RevealGrounds) (modordering.RevealedContact, error) {
@@ -727,4 +739,21 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 
 func (f *fakeReads) StoreOrder(context.Context, int64, string) (modordering.Order, error) {
 	return f.detail.Order, f.viewErr
+}
+
+func TestWaiveOrderRefundPassesTheRefundReasonAndCallingAdmin(t *testing.T) {
+	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
+	m := &fakeReads{}
+	h := &Admin{m: m}
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	if _, err := h.WaiveOrderRefund(ctx, connect.NewRequest(&adminpb.WaiveOrderRefundRequest{RefundId: id.String(), Reason: "退貨原因不成立"})); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.waived) != 1 || m.waived[0].actor.AdminID != 77 || m.waived[0].id != id || m.waived[0].reason != "退貨原因不成立" {
+		t.Fatalf("waived = %+v", m.waived)
+	}
+	_, err := h.WaiveOrderRefund(ctx, connect.NewRequest(&adminpb.WaiveOrderRefundRequest{RefundId: "1", Reason: "r"}))
+	if connect.CodeOf(rpc.ConnectError(context.Background(), err)) != connect.CodeInvalidArgument || len(m.waived) != 1 {
+		t.Fatalf("err = %v, waived = %d", err, len(m.waived))
+	}
 }

@@ -237,7 +237,42 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 		if r.ExternalRefundID != nil {
 			rec.ExternalRefundID = *r.ExternalRefundID
 		}
+		if r.CurrentAttemptID != nil {
+			rec.CurrentAttemptID = *r.CurrentAttemptID
+		}
+		if rec.Status == model.RefundNeedsAction {
+			since := r.UpdatedAt.UTC()
+			failed := stateFailed
+			rec.NeedsActionSince = &since
+			rec.RetryRequiresConfirmation = revivable(store.PaymentRefundAttempt{State: &failed, FailureReason: r.LastFailureReason})
+		}
+		rec.HasOpenDispute = r.HasOpenDispute
 		out.Records[i] = rec
+	}
+	if len(rows) > 0 {
+		out.Next = next(more, rows[len(rows)-1].ID)
+	}
+	return out, nil
+}
+
+func (s *Service) ListRefundDuplicates(ctx context.Context, orderNo string, after *model.RecordCursor, size int32) (model.RefundDuplicatePage, error) {
+	size, start, err := pageWindow(size, after, orderNo)
+	if err != nil {
+		return model.RefundDuplicatePage{}, err
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).AdminListRefundDuplicates(ctx, store.AdminListRefundDuplicatesParams{OrderNo: orderNo, AfterID: start, MaxRows: size + 1})
+	if err != nil {
+		return model.RefundDuplicatePage{}, fmt.Errorf("charge：列出重複退款：%w", err)
+	}
+	more := len(rows) > int(size)
+	if more {
+		rows = rows[:size]
+	}
+	out := model.RefundDuplicatePage{Records: make([]model.RefundDuplicateRecord, len(rows))}
+	for i, r := range rows {
+		out.Records[i] = model.RefundDuplicateRecord{
+			ID: r.ID, RefundID: r.RefundID, OrderNo: r.OrderNo, Amount: r.Amount, Currency: r.Currency, ExternalRefundID: derefString(r.ExternalRefundID), FoundAt: r.FoundAt.UTC(),
+		}
 	}
 	if len(rows) > 0 {
 		out.Next = next(more, rows[len(rows)-1].ID)

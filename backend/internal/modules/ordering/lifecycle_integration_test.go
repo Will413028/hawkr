@@ -185,6 +185,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Logger:    logger,
 	})
 	events.Subscribe(f.bus, ord.OnPaymentChanged)
+	events.Subscribe(f.bus, ord.OnRefundWaiverVoided)
 	events.Subscribe(f.bus, ord.OnStoreSuspended)
 	events.Subscribe(f.bus, func(_ context.Context, e OrderPaid) error {
 		f.mu.Lock()

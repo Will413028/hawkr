@@ -193,6 +193,7 @@ CREATE TABLE ordering.return_requests (
     return_carrier_name     TEXT,
     confirm_extended_at     TIMESTAMPTZ,
     received_by             TEXT,
+    refund_revoked_at       TIMESTAMPTZ,
     CONSTRAINT return_requests_request_key UNIQUE (order_id, request_id),
     CONSTRAINT return_requests_shipping_payer_check CHECK (return_shipping_payer IS NULL OR return_shipping_payer IN ('BUYER', 'SELLER')),
     CONSTRAINT return_requests_received_by_check CHECK (received_by IS NULL OR (status = 'RECEIVED' AND received_by IN ('SELLER', 'DEADLINE'))),
@@ -229,6 +230,7 @@ CREATE TABLE ordering.not_received_reports (
     closed_at      TIMESTAMPTZ,
     request_id     UUID        NOT NULL,
     refund_amount  BIGINT,
+    refund_revoked_at TIMESTAMPTZ,
     CONSTRAINT not_received_reports_request_key UNIQUE (order_id, request_id),
     CONSTRAINT not_received_reports_refund_amount_check CHECK (refund_amount IS NULL OR refund_amount >= 0),
     CONSTRAINT not_received_reports_approved_amount_check CHECK (status <> 'APPROVED' OR refund_amount IS NOT NULL),
@@ -249,6 +251,7 @@ CREATE TABLE ordering.seller_refunds (
     amount     BIGINT      NOT NULL,
     reason     TEXT        NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
+    refund_revoked_at TIMESTAMPTZ,
     CONSTRAINT seller_refunds_amount_check CHECK (amount > 0),
     CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
 );

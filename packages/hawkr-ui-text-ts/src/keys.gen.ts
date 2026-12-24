@@ -339,6 +339,7 @@ export type UiTextKey =
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED"
+	| "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED"
 	| "ordering.OrderSource.ORDER_SOURCE_CATALOG"
 	| "ordering.OrderSource.ORDER_SOURCE_QUOTE"
 	| "ordering.OrderStatus.ORDER_STATUS_CANCELLED"
@@ -1624,6 +1625,7 @@ const ORDERING_ORDER_REFUND_STATE: Readonly<Partial<Record<number, UiTextKey>>> 
 	1: "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS",
 	2: "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED",
 	3: "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED",
+	4: "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED",
 };
 
 export function orderingOrderRefundState(v: OrderRefundState): UiMessage | undefined {

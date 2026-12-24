@@ -59,7 +59,8 @@ function settledSteps(
 	return stepsUpTo(
 		keys,
 		keys.length - 1,
-		refund?.state === OrderRefundState.NOT_COMPLETED,
+		refund?.state === OrderRefundState.NOT_COMPLETED ||
+			refund?.state === OrderRefundState.REVOKED,
 	);
 }
 

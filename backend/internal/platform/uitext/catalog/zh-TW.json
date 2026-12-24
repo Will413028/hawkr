@@ -1441,6 +1441,11 @@
       "description": "退款結果：退款成功",
       "descriptionOverride": "退款結果：退款成功"
     },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED": {
+      "message": "退款已取消",
+      "description": "退款結果：退款原因已撤銷，這筆不再退款",
+      "descriptionOverride": "退款結果：退款原因已撤銷，這筆不再退款"
+    },
     "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
       "message": "商品",
       "description": "訂單來源：商品下單",

@@ -22,6 +22,8 @@ service OrderingAdminService {
   rpc RevealRecipientContact(RevealRecipientContactRequest) returns (RevealRecipientContactResponse);
 
   rpc RevealReturnDetails(RevealReturnDetailsRequest) returns (RevealReturnDetailsResponse);
+
+  rpc WaiveOrderRefund(WaiveOrderRefundRequest) returns (WaiveOrderRefundResponse);
 }
 
 message AdminOrderListItem {
@@ -162,3 +164,10 @@ message RevealReturnDetailsResponse {
   repeated hawkr.ordering.v1alpha1.AfterSaleEvidence evidence = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string return_label_url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
+
+message WaiveOrderRefundRequest {
+  string refund_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string reason = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message WaiveOrderRefundResponse {}

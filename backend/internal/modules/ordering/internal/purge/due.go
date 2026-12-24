@@ -39,7 +39,9 @@ func settledAt(o store.OrderingOrder, f facts) (time.Time, bool) {
 	if f.openPayment {
 		return time.Time{}, false
 	}
-	if slices.ContainsFunc(f.refunds, func(r model.OrderRefund) bool { return r.State != model.RefundStateRefunded }) {
+	if slices.ContainsFunc(f.refunds, func(r model.OrderRefund) bool {
+		return r.State != model.RefundStateRefunded && r.State != model.RefundStateRevoked
+	}) {
 		return time.Time{}, false
 	}
 	if f.closure.HasOpen {

@@ -482,7 +482,8 @@
     "OrderRefundState": {
       "ORDER_REFUND_STATE_IN_PROGRESS": "Refund in progress",
       "ORDER_REFUND_STATE_NOT_COMPLETED": "Refund not completed",
-      "ORDER_REFUND_STATE_REFUNDED": "Refunded"
+      "ORDER_REFUND_STATE_REFUNDED": "Refunded",
+      "ORDER_REFUND_STATE_REVOKED": "Refund canceled"
     },
     "OrderSource": {
       "ORDER_SOURCE_CATALOG": "Product",

@@ -22,8 +22,8 @@
    "id": "unrefunded-ignored",
    "stack": "go",
    "file": "backend/internal/modules/ordering/internal/purge/due.go",
-   "old": "return r.State != model.RefundStateRefunded }",
-   "new": "return false && r.State != model.RefundStateRefunded }",
+   "old": "return r.State != model.RefundStateRefunded && r.State != model.RefundStateRevoked\n",
+   "new": "return false && r.State != model.RefundStateRefunded && r.State != model.RefundStateRevoked\n",
    "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
    "why": "應退未退不再擋"
   },

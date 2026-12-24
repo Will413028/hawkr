@@ -6,13 +6,15 @@
 // （store_id）；賣家自己的收款帳戶讀取與開通 session 留在 SellerAppService（seller 確認店家擁有者之後呼叫 payment）。狀態與收件方式的列舉沿用
 // hawkr.payment.v1alpha1 的定義（賣家與後台看到同一組值）。
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "../../../payment/v1alpha1/payment_pb";
 import { file_hawkr_payment_v1alpha1_payment } from "../../../payment/v1alpha1/payment_pb";
 import { file_google_api_field_behavior } from "../../../../google/api/field_behavior_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Date } from "../../../../google/type/date_pb";
+import { file_google_type_date } from "../../../../google/type/date_pb";
 import type { Money } from "../../../../google/type/money_pb";
 import { file_google_type_money } from "../../../../google/type/money_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
@@ -21,7 +23,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/payment/v1alpha1/payment.proto.
  */
 export const file_hawkr_admin_payment_v1alpha1_payment: GenFile = /*@__PURE__*/
-  fileDesc("CipoYXdrci9hZG1pbi9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SHGhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEijAYKDlBheW1lbnRBY2NvdW50EhAKCHN0b3JlX2lkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhsKE2V4dGVybmFsX2FjY291bnRfaWQYAyABKAkSPAoGc3RhdHVzGAQgASgOMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudFN0YXR1cxJNChZyZXF1aXJlbWVudF9jb2xsZWN0aW9uGAUgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5SZXF1aXJlbWVudENvbGxlY3Rpb24SGAoQdHJhbnNmZXJzX2FjdGl2ZRgGIAEoCBIWCg5wYXlvdXRzX2FjdGl2ZRgHIAEoCBItCgxyZXF1aXJlbWVudHMYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhUKDXN0YXR1c19yZWFzb24YCSABKAkSLgoKZmV0Y2hfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSY3JlYXRlX2ZhaWxlZF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEnB1cmdlX2Jsb2NrZWRfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoUcHVyZ2VfYmxvY2tlZF9yZWFzb24YDyABKAkSGQoRY3JlYXRlX3VucmVzb2x2ZWQYECABKAgSNgoScHVyZ2VfcGVuZGluZ190aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIcChRwdXJnZV9yZXBsYXlfcGVuZGluZxgSIAEoCBIjCht3YWl0aW5nX2FjY291bnRfb3JkZXJfY291bnQYEyABKAMiMQoYR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiWgoZR2V0UGF5bWVudEFjY291bnRSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI1ChxSZWZyZXNoUGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiXgodUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USPQoHYWNjb3VudBgBIAEoCzIsLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFjY291bnQiZwogUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIsCh9hY2tub3dsZWRnZV9ub19wcm92aWRlcl9hY2NvdW50GAIgASgIQgPgQQEiYgohUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjgKH1JldHJ5UGF5bWVudEFjY291bnRQdXJnZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJhCiBSZXRyeVBheW1lbnRBY2NvdW50UHVyZ2VSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI7CiJEZWxldGVQYXltZW50QWNjb3VudE1hcHBpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQojRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2UiZwoMUGF5bWVudE9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEAoIb3JkZXJfbm8YAiABKAkSEAoIc3RvcmVfaWQYAyABKAkSIgoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkizwMKB1BheW1lbnQSDwoCaWQYASABKAlCA+BBCBIQCghidXllcl9pZBgEIAEoCRIiCgZhbW91bnQYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leRIQCghwcm92aWRlchgGIAEoCRI1CgZzdGF0dXMYByABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXMSGwoTZXh0ZXJuYWxfcGF5bWVudF9pZBgIIAEoCRItCglwYWlkX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmxhc3RfZXJyb3IYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSLwoLY3JlYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI6CgZvcmRlcnMYDiADKAsyKi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRPcmRlckoECAIQA0oECAMQBFIIb3JkZXJfbm9SCHN0b3JlX2lkIqkDCg9QYXltZW50TW92ZW1lbnQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhgKEHBheW1lbnRfb3JkZXJfaWQYAyABKAkSEAoIb3JkZXJfbm8YBCABKAkSEAoIc3RvcmVfaWQYBSABKAkSOQoEa2luZBgGIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZBIaChJ0YXJnZXRfbW92ZW1lbnRfaWQYByABKAkSIgoGYW1vdW50GAggASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSPQoGc3RhdHVzGAkgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRTdGF0dXMSEwoLZXh0ZXJuYWxfaWQYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSGwoTcHJvdmlkZXJfZXJyb3JfY29kZRgMIAEoCRIvCgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiyQIKDVBheW1lbnRSZWZ1bmQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhAKCG9yZGVyX25vGAMgASgJEiIKBmFtb3VudBgEIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EgwKBGF1dG8YBSABKAgSOwoGc3RhdHVzGAYgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzEhoKEmV4dGVybmFsX3JlZnVuZF9pZBgHIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgIIAEoCRITCgtyZXF1ZXN0X2tleRgJIAEoCRIvCgtjcmVhdGVfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcGF5bWVudF9vcmRlcl9pZBgLIAEoCSKVAQoTTGlzdFBheW1lbnRzUmVxdWVzdBI6CgZzdGF0dXMYASABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXNIAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfc3RhdHVzImgKFExpc3RQYXltZW50c1Jlc3BvbnNlEjcKCHBheW1lbnRzGAEgAygLMiUuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLuAQobTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0EkIKBnN0YXR1cxgBIAEoDjItLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50U3RhdHVzSACIAQESPgoEa2luZBgCIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZEgBiAEBEhAKCG9yZGVyX25vGAMgASgJEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXNCBwoFX2tpbmQieQocTGlzdFBheW1lbnRNb3ZlbWVudHNSZXNwb25zZRJACgltb3ZlbWVudHMYASADKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAki+gIKEUJsb2NrZWRTZXR0bGVtZW50Eh0KEHBheW1lbnRfb3JkZXJfaWQYASABKAlCA+BBCBIQCghvcmRlcl9ubxgCIAEoCRIQCghzdG9yZV9pZBgDIAEoCRISCgpwYXltZW50X2lkGAQgASgJEj8KBnJlYXNvbhgFIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb24SMAoMYmxvY2tlZF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuChJvdXRzdGFuZGluZ19hbW91bnQYByABKAsyEi5nb29nbGUudHlwZS5Nb25leRJRChVsYXN0X3JlZnVzZWRfbW92ZW1lbnQYCCABKAsyLS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRNb3ZlbWVudEgAiAEBQhgKFl9sYXN0X3JlZnVzZWRfbW92ZW1lbnQiqQEKHUxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0EkQKBnJlYXNvbhgBIAEoDjIvLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuU2V0dGxlbWVudEJsb2NrZWRSZWFzb25IAIgBARIQCghvcmRlcl9ubxgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCUIJCgdfcmVhc29uIn8KHkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXNwb25zZRJECgtzZXR0bGVtZW50cxgBIAMoCzIvLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuQmxvY2tlZFNldHRsZW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIk8KG1JldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBIdChBwYXltZW50X29yZGVyX2lkGAEgASgJQgPgQQISEQoEbm90ZRgCIAEoCUID4EECIh4KHFJldHJ5T3JkZXJTZXR0bGVtZW50UmVzcG9uc2UitwEKGUxpc3RQYXltZW50UmVmdW5kc1JlcXVlc3QSQAoGc3RhdHVzGAEgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzSACIAQESEAoIb3JkZXJfbm8YAiABKAkSFAoMYW5vbWFseV9vbmx5GAMgASgIEhEKCXBhZ2Vfc2l6ZRgEIAEoBRISCgpwYWdlX3Rva2VuGAUgASgJQgkKB19zdGF0dXMicwoaTGlzdFBheW1lbnRSZWZ1bmRzUmVzcG9uc2USPAoHcmVmdW5kcxgBIAMoCzIrLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFJlZnVuZBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqgIKHFJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QSPQoEa2luZBgBIAEoDjIqLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlLaW5kQgPgQQISDwoCaWQYAiABKAlCA+BBAhJDCgdvdXRjb21lGAMgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseU91dGNvbWVCA+BBAhIVCghldmlkZW5jZRgEIAEoCUID4EEBEksKBnJlYXNvbhgFIAEoDjI2Lmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFub21hbHlSZXNvbHV0aW9uUmVhc29uQgPgQQISEQoEbm90ZRgGIAEoCUID4EECIh8KHVJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlMvIMChNQYXltZW50QWRtaW5TZXJ2aWNlEokBChFHZXRQYXltZW50QWNjb3VudBI2Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0GjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgESkAEKFVJlZnJlc2hQYXltZW50QWNjb3VudBI6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVxdWVzdBo7Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USnAEKGVJldHJ5UGF5bWVudEFjY291bnRDcmVhdGUSPi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudEFjY291bnRDcmVhdGVSZXF1ZXN0Gj8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USmQEKGFJldHJ5UGF5bWVudEFjY291bnRQdXJnZRI9Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBo+Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVzcG9uc2USogEKG0RlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZxJALmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVxdWVzdBpBLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2USegoMTGlzdFBheW1lbnRzEjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBEpIBChRMaXN0UGF5bWVudE1vdmVtZW50cxI5Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0GjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudE1vdmVtZW50c1Jlc3BvbnNlIgOQAgESmAEKFkxpc3RCbG9ja2VkU2V0dGxlbWVudHMSOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0GjwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0QmxvY2tlZFNldHRsZW1lbnRzUmVzcG9uc2UiA5ACARKNAQoUUmV0cnlPcmRlclNldHRsZW1lbnQSOS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBo6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlPcmRlclNldHRsZW1lbnRSZXNwb25zZRKMAQoSTGlzdFBheW1lbnRSZWZ1bmRzEjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXF1ZXN0GjguaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXNwb25zZSIDkAIBEpABChVSZXNvbHZlUGF5bWVudEFub21hbHkSOi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QaOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlYgZwcm90bzM", [file_hawkr_payment_v1alpha1_payment, file_google_api_field_behavior, file_google_protobuf_struct, file_google_protobuf_timestamp, file_google_type_money]);
+  fileDesc("CipoYXdrci9hZG1pbi9wYXltZW50L3YxYWxwaGExL3BheW1lbnQucHJvdG8SHGhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEijAYKDlBheW1lbnRBY2NvdW50EhAKCHN0b3JlX2lkGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEhsKE2V4dGVybmFsX2FjY291bnRfaWQYAyABKAkSPAoGc3RhdHVzGAQgASgOMiwuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudFN0YXR1cxJNChZyZXF1aXJlbWVudF9jb2xsZWN0aW9uGAUgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5SZXF1aXJlbWVudENvbGxlY3Rpb24SGAoQdHJhbnNmZXJzX2FjdGl2ZRgGIAEoCBIWCg5wYXlvdXRzX2FjdGl2ZRgHIAEoCBItCgxyZXF1aXJlbWVudHMYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhUKDXN0YXR1c19yZWFzb24YCSABKAkSLgoKZmV0Y2hfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSY3JlYXRlX2ZhaWxlZF90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEnB1cmdlX2Jsb2NrZWRfdGltZRgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHAoUcHVyZ2VfYmxvY2tlZF9yZWFzb24YDyABKAkSGQoRY3JlYXRlX3VucmVzb2x2ZWQYECABKAgSNgoScHVyZ2VfcGVuZGluZ190aW1lGBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIcChRwdXJnZV9yZXBsYXlfcGVuZGluZxgSIAEoCBIjCht3YWl0aW5nX2FjY291bnRfb3JkZXJfY291bnQYEyABKAMiMQoYR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiWgoZR2V0UGF5bWVudEFjY291bnRSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI1ChxSZWZyZXNoUGF5bWVudEFjY291bnRSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiXgodUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USPQoHYWNjb3VudBgBIAEoCzIsLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudEFjY291bnQiZwogUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAhIsCh9hY2tub3dsZWRnZV9ub19wcm92aWRlcl9hY2NvdW50GAIgASgIQgPgQQEiYgohUmV0cnlQYXltZW50QWNjb3VudENyZWF0ZVJlc3BvbnNlEj0KB2FjY291bnQYASABKAsyLC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBY2NvdW50IjgKH1JldHJ5UGF5bWVudEFjY291bnRQdXJnZVJlcXVlc3QSFQoIc3RvcmVfaWQYASABKAlCA+BBAiJhCiBSZXRyeVBheW1lbnRBY2NvdW50UHVyZ2VSZXNwb25zZRI9CgdhY2NvdW50GAEgASgLMiwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50QWNjb3VudCI7CiJEZWxldGVQYXltZW50QWNjb3VudE1hcHBpbmdSZXF1ZXN0EhUKCHN0b3JlX2lkGAEgASgJQgPgQQIiJQojRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2UiZwoMUGF5bWVudE9yZGVyEg8KAmlkGAEgASgJQgPgQQgSEAoIb3JkZXJfbm8YAiABKAkSEAoIc3RvcmVfaWQYAyABKAkSIgoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkizwMKB1BheW1lbnQSDwoCaWQYASABKAlCA+BBCBIQCghidXllcl9pZBgEIAEoCRIiCgZhbW91bnQYBSABKAsyEi5nb29nbGUudHlwZS5Nb25leRIQCghwcm92aWRlchgGIAEoCRI1CgZzdGF0dXMYByABKA4yJS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRTdGF0dXMSGwoTZXh0ZXJuYWxfcGF5bWVudF9pZBgIIAEoCRItCglwYWlkX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmxhc3RfZXJyb3IYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSLwoLY3JlYXRlX3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI6CgZvcmRlcnMYDiADKAsyKi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRPcmRlckoECAIQA0oECAMQBFIIb3JkZXJfbm9SCHN0b3JlX2lkIqkDCg9QYXltZW50TW92ZW1lbnQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhgKEHBheW1lbnRfb3JkZXJfaWQYAyABKAkSEAoIb3JkZXJfbm8YBCABKAkSEAoIc3RvcmVfaWQYBSABKAkSOQoEa2luZBgGIAEoDjIrLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50S2luZBIaChJ0YXJnZXRfbW92ZW1lbnRfaWQYByABKAkSIgoGYW1vdW50GAggASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSPQoGc3RhdHVzGAkgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRTdGF0dXMSEwoLZXh0ZXJuYWxfaWQYCiABKAkSFgoOZmFpbHVyZV9yZWFzb24YCyABKAkSGwoTcHJvdmlkZXJfZXJyb3JfY29kZRgMIAEoCRIvCgtjcmVhdGVfdGltZRgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiqQQKDVBheW1lbnRSZWZ1bmQSDwoCaWQYASABKAlCA+BBCBISCgpwYXltZW50X2lkGAIgASgJEhAKCG9yZGVyX25vGAMgASgJEiIKBmFtb3VudBgEIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5EgwKBGF1dG8YBSABKAgSOwoGc3RhdHVzGAYgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kU3RhdHVzEhoKEmV4dGVybmFsX3JlZnVuZF9pZBgHIAEoCRIWCg5mYWlsdXJlX3JlYXNvbhgIIAEoCRITCgtyZXF1ZXN0X2tleRgJIAEoCRIvCgtjcmVhdGVfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcGF5bWVudF9vcmRlcl9pZBgLIAEoCRI1ChFuZWVkc19hY3Rpb25fdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSY3VycmVudF9hdHRlbXB0X2lkGA0gASgJEiMKG3JldHJ5X3JlcXVpcmVzX2NvbmZpcm1hdGlvbhgOIAEoCBIYChBoYXNfb3Blbl9kaXNwdXRlGA8gASgIEkwKEWF2YWlsYWJsZV9hY3Rpb25zGBAgAygOMjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kQWN0aW9uIpUBChNMaXN0UGF5bWVudHNSZXF1ZXN0EjoKBnN0YXR1cxgBIAEoDjIlLmhhd2tyLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudFN0YXR1c0gAiAEBEhAKCG9yZGVyX25vGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJQgkKB19zdGF0dXMiaAoUTGlzdFBheW1lbnRzUmVzcG9uc2USNwoIcGF5bWVudHMYASADKAsyJS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIu4BChtMaXN0UGF5bWVudE1vdmVtZW50c1JlcXVlc3QSQgoGc3RhdHVzGAEgASgOMi0uaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRTdGF0dXNIAIgBARI+CgRraW5kGAIgASgOMisuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50TW92ZW1lbnRLaW5kSAGIAQESEAoIb3JkZXJfbm8YAyABKAkSEQoJcGFnZV9zaXplGAQgASgFEhIKCnBhZ2VfdG9rZW4YBSABKAlCCQoHX3N0YXR1c0IHCgVfa2luZCJ5ChxMaXN0UGF5bWVudE1vdmVtZW50c1Jlc3BvbnNlEkAKCW1vdmVtZW50cxgBIAMoCzItLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSL6AgoRQmxvY2tlZFNldHRsZW1lbnQSHQoQcGF5bWVudF9vcmRlcl9pZBgBIAEoCUID4EEIEhAKCG9yZGVyX25vGAIgASgJEhAKCHN0b3JlX2lkGAMgASgJEhIKCnBheW1lbnRfaWQYBCABKAkSPwoGcmVhc29uGAUgASgOMi8uaGF3a3IucGF5bWVudC52MWFscGhhMS5TZXR0bGVtZW50QmxvY2tlZFJlYXNvbhIwCgxibG9ja2VkX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KEm91dHN0YW5kaW5nX2Ftb3VudBgHIAEoCzISLmdvb2dsZS50eXBlLk1vbmV5ElEKFWxhc3RfcmVmdXNlZF9tb3ZlbWVudBgIIAEoCzItLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUGF5bWVudE1vdmVtZW50SACIAQFCGAoWX2xhc3RfcmVmdXNlZF9tb3ZlbWVudCKpAQodTGlzdEJsb2NrZWRTZXR0bGVtZW50c1JlcXVlc3QSRAoGcmVhc29uGAEgASgOMi8uaGF3a3IucGF5bWVudC52MWFscGhhMS5TZXR0bGVtZW50QmxvY2tlZFJlYXNvbkgAiAEBEhAKCG9yZGVyX25vGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJQgkKB19yZWFzb24ifwoeTGlzdEJsb2NrZWRTZXR0bGVtZW50c1Jlc3BvbnNlEkQKC3NldHRsZW1lbnRzGAEgAygLMi8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5CbG9ja2VkU2V0dGxlbWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiTwobUmV0cnlPcmRlclNldHRsZW1lbnRSZXF1ZXN0Eh0KEHBheW1lbnRfb3JkZXJfaWQYASABKAlCA+BBAhIRCgRub3RlGAIgASgJQgPgQQIiHgocUmV0cnlPcmRlclNldHRsZW1lbnRSZXNwb25zZSK3AQoZTGlzdFBheW1lbnRSZWZ1bmRzUmVxdWVzdBJACgZzdGF0dXMYASABKA4yKy5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRSZWZ1bmRTdGF0dXNIAIgBARIQCghvcmRlcl9ubxgCIAEoCRIUCgxhbm9tYWx5X29ubHkYAyABKAgSEQoJcGFnZV9zaXplGAQgASgFEhIKCnBhZ2VfdG9rZW4YBSABKAlCCQoHX3N0YXR1cyJzChpMaXN0UGF5bWVudFJlZnVuZHNSZXNwb25zZRI8CgdyZWZ1bmRzGAEgAygLMisuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLDAgocUmVzb2x2ZVBheW1lbnRBbm9tYWx5UmVxdWVzdBI9CgRraW5kGAEgASgOMiouaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseUtpbmRCA+BBAhIPCgJpZBgCIAEoCUID4EECEkMKB291dGNvbWUYAyABKA4yLS5oYXdrci5wYXltZW50LnYxYWxwaGExLlBheW1lbnRBbm9tYWx5T3V0Y29tZUID4EECEhUKCGV2aWRlbmNlGAQgASgJQgPgQQESSwoGcmVhc29uGAUgASgOMjYuaGF3a3IucGF5bWVudC52MWFscGhhMS5QYXltZW50QW5vbWFseVJlc29sdXRpb25SZWFzb25CA+BBAhIRCgRub3RlGAYgASgJQgPgQQISFwoKYXR0ZW1wdF9pZBgHIAEoCUID4EEBIh8KHVJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlImoKGVJldHJ5UGF5bWVudFJlZnVuZFJlcXVlc3QSFgoJcmVmdW5kX2lkGAEgASgJQgPgQQISIgoVY29uZmlybWVkX2F0X3Byb3ZpZGVyGAIgASgIQgPgQQESEQoEbm90ZRgDIAEoCUID4EECIhwKGlJldHJ5UGF5bWVudFJlZnVuZFJlc3BvbnNlIoQBCiJSZWNvcmRFeHRlcm5hbFBheW1lbnRSZWZ1bmRSZXF1ZXN0EhYKCXJlZnVuZF9pZBgBIAEoCUID4EECEi4KDnRyYW5zZmVycmVkX29uGAIgASgLMhEuZ29vZ2xlLnR5cGUuRGF0ZUID4EECEhYKCXJlZmVyZW5jZRgDIAEoCUID4EECIiUKI1JlY29yZEV4dGVybmFsUGF5bWVudFJlZnVuZFJlc3BvbnNlImUKKVJlY29yZFBheW1lbnRSZWZ1bmREaXNwdXRlUmVjb3ZlcnlSZXF1ZXN0EhYKCXJlZnVuZF9pZBgBIAEoCUID4EECEiAKE2V4dGVybmFsX2Rpc3B1dGVfaWQYAiABKAlCA+BBAiIsCipSZWNvcmRQYXltZW50UmVmdW5kRGlzcHV0ZVJlY292ZXJ5UmVzcG9uc2UivgEKFlBheW1lbnRSZWZ1bmREdXBsaWNhdGUSDwoCaWQYASABKAlCA+BBCBIRCglyZWZ1bmRfaWQYAiABKAkSEAoIb3JkZXJfbm8YAyABKAkSIgoGYW1vdW50GAQgASgLMhIuZ29vZ2xlLnR5cGUuTW9uZXkSGgoSZXh0ZXJuYWxfcmVmdW5kX2lkGAUgASgJEi4KCmZvdW5kX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl0KIkxpc3RQYXltZW50UmVmdW5kRHVwbGljYXRlc1JlcXVlc3QSEAoIb3JkZXJfbm8YASABKAkSEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkiiAEKI0xpc3RQYXltZW50UmVmdW5kRHVwbGljYXRlc1Jlc3BvbnNlEkgKCmR1cGxpY2F0ZXMYASADKAsyNC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlBheW1lbnRSZWZ1bmREdXBsaWNhdGUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIqMBCiRSZXNvbHZlUGF5bWVudFJlZnVuZER1cGxpY2F0ZVJlcXVlc3QSDwoCaWQYASABKAlCA+BBAhJXCgpyZXNvbHV0aW9uGAIgASgOMj4uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5QYXltZW50UmVmdW5kRHVwbGljYXRlUmVzb2x1dGlvbkID4EECEhEKBG5vdGUYAyABKAlCA+BBAiInCiVSZXNvbHZlUGF5bWVudFJlZnVuZER1cGxpY2F0ZVJlc3BvbnNlKtwBChNQYXltZW50UmVmdW5kQWN0aW9uEiUKIVBBWU1FTlRfUkVGVU5EX0FDVElPTl9VTlNQRUNJRklFRBAAEh8KG1BBWU1FTlRfUkVGVU5EX0FDVElPTl9SRVRSWRABEikKJVBBWU1FTlRfUkVGVU5EX0FDVElPTl9SRUNPUkRfRVhURVJOQUwQAhIxCi1QQVlNRU5UX1JFRlVORF9BQ1RJT05fUkVDT1JEX0RJU1BVVEVfUkVDT1ZFUlkQAxIfChtQQVlNRU5UX1JFRlVORF9BQ1RJT05fV0FJVkUQBCq8AQogUGF5bWVudFJlZnVuZER1cGxpY2F0ZVJlc29sdXRpb24SMwovUEFZTUVOVF9SRUZVTkRfRFVQTElDQVRFX1JFU09MVVRJT05fVU5TUEVDSUZJRUQQABIxCi1QQVlNRU5UX1JFRlVORF9EVVBMSUNBVEVfUkVTT0xVVElPTl9SRUNPVkVSRUQQARIwCixQQVlNRU5UX1JFRlVORF9EVVBMSUNBVEVfUkVTT0xVVElPTl9BQlNPUkJFRBACMrATChNQYXltZW50QWRtaW5TZXJ2aWNlEokBChFHZXRQYXltZW50QWNjb3VudBI2Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuR2V0UGF5bWVudEFjY291bnRSZXF1ZXN0GjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5HZXRQYXltZW50QWNjb3VudFJlc3BvbnNlIgOQAgESkAEKFVJlZnJlc2hQYXltZW50QWNjb3VudBI6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVxdWVzdBo7Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVmcmVzaFBheW1lbnRBY2NvdW50UmVzcG9uc2USnAEKGVJldHJ5UGF5bWVudEFjY291bnRDcmVhdGUSPi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudEFjY291bnRDcmVhdGVSZXF1ZXN0Gj8uaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXRyeVBheW1lbnRBY2NvdW50Q3JlYXRlUmVzcG9uc2USmQEKGFJldHJ5UGF5bWVudEFjY291bnRQdXJnZRI9Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVxdWVzdBo+Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlQYXltZW50QWNjb3VudFB1cmdlUmVzcG9uc2USogEKG0RlbGV0ZVBheW1lbnRBY2NvdW50TWFwcGluZxJALmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVxdWVzdBpBLmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuRGVsZXRlUGF5bWVudEFjY291bnRNYXBwaW5nUmVzcG9uc2USegoMTGlzdFBheW1lbnRzEjEuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXF1ZXN0GjIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudHNSZXNwb25zZSIDkAIBEpIBChRMaXN0UGF5bWVudE1vdmVtZW50cxI5Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuTGlzdFBheW1lbnRNb3ZlbWVudHNSZXF1ZXN0GjouaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudE1vdmVtZW50c1Jlc3BvbnNlIgOQAgESmAEKFkxpc3RCbG9ja2VkU2V0dGxlbWVudHMSOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RCbG9ja2VkU2V0dGxlbWVudHNSZXF1ZXN0GjwuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0QmxvY2tlZFNldHRsZW1lbnRzUmVzcG9uc2UiA5ACARKNAQoUUmV0cnlPcmRlclNldHRsZW1lbnQSOS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5T3JkZXJTZXR0bGVtZW50UmVxdWVzdBo6Lmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmV0cnlPcmRlclNldHRsZW1lbnRSZXNwb25zZRKMAQoSTGlzdFBheW1lbnRSZWZ1bmRzEjcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXF1ZXN0GjguaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5MaXN0UGF5bWVudFJlZnVuZHNSZXNwb25zZSIDkAIBEpABChVSZXNvbHZlUGF5bWVudEFub21hbHkSOi5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlcXVlc3QaOy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50QW5vbWFseVJlc3BvbnNlEocBChJSZXRyeVBheW1lbnRSZWZ1bmQSNy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudFJlZnVuZFJlcXVlc3QaOC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJldHJ5UGF5bWVudFJlZnVuZFJlc3BvbnNlEqIBChtSZWNvcmRFeHRlcm5hbFBheW1lbnRSZWZ1bmQSQC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlY29yZEV4dGVybmFsUGF5bWVudFJlZnVuZFJlcXVlc3QaQS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlY29yZEV4dGVybmFsUGF5bWVudFJlZnVuZFJlc3BvbnNlErcBCiJSZWNvcmRQYXltZW50UmVmdW5kRGlzcHV0ZVJlY292ZXJ5EkcuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZWNvcmRQYXltZW50UmVmdW5kRGlzcHV0ZVJlY292ZXJ5UmVxdWVzdBpILmhhd2tyLmFkbWluLnBheW1lbnQudjFhbHBoYTEuUmVjb3JkUGF5bWVudFJlZnVuZERpc3B1dGVSZWNvdmVyeVJlc3BvbnNlEqcBChtMaXN0UGF5bWVudFJlZnVuZER1cGxpY2F0ZXMSQC5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RQYXltZW50UmVmdW5kRHVwbGljYXRlc1JlcXVlc3QaQS5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLkxpc3RQYXltZW50UmVmdW5kRHVwbGljYXRlc1Jlc3BvbnNlIgOQAgESqAEKHVJlc29sdmVQYXltZW50UmVmdW5kRHVwbGljYXRlEkIuaGF3a3IuYWRtaW4ucGF5bWVudC52MWFscGhhMS5SZXNvbHZlUGF5bWVudFJlZnVuZER1cGxpY2F0ZVJlcXVlc3QaQy5oYXdrci5hZG1pbi5wYXltZW50LnYxYWxwaGExLlJlc29sdmVQYXltZW50UmVmdW5kRHVwbGljYXRlUmVzcG9uc2ViBnByb3RvMw", [file_hawkr_payment_v1alpha1_payment, file_google_api_field_behavior, file_google_protobuf_struct, file_google_protobuf_timestamp, file_google_type_date, file_google_type_money]);
 
 /**
  * PaymentAccount 是後台看到的店家收款帳戶（payment 模組擁有，擁有者是店家）。
@@ -596,6 +598,31 @@ export type PaymentRefund = Message<"hawkr.admin.payment.v1alpha1.PaymentRefund"
    * @generated from field: string payment_order_id = 11;
    */
   paymentOrderId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp needs_action_time = 12;
+   */
+  needsActionTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string current_attempt_id = 13;
+   */
+  currentAttemptId: string;
+
+  /**
+   * @generated from field: bool retry_requires_confirmation = 14;
+   */
+  retryRequiresConfirmation: boolean;
+
+  /**
+   * @generated from field: bool has_open_dispute = 15;
+   */
+  hasOpenDispute: boolean;
+
+  /**
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentRefundAction available_actions = 16;
+   */
+  availableActions: PaymentRefundAction[];
 };
 
 /**
@@ -968,6 +995,11 @@ export type ResolvePaymentAnomalyRequest = Message<"hawkr.admin.payment.v1alpha1
    * @generated from field: string note = 6;
    */
   note: string;
+
+  /**
+   * @generated from field: string attempt_id = 7;
+   */
+  attemptId: string;
 };
 
 /**
@@ -989,6 +1021,314 @@ export type ResolvePaymentAnomalyResponse = Message<"hawkr.admin.payment.v1alpha
  */
 export const ResolvePaymentAnomalyResponseSchema: GenMessage<ResolvePaymentAnomalyResponse> = /*@__PURE__*/
   messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 27);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest
+ */
+export type RetryPaymentRefundRequest = Message<"hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest"> & {
+  /**
+   * @generated from field: string refund_id = 1;
+   */
+  refundId: string;
+
+  /**
+   * @generated from field: bool confirmed_at_provider = 2;
+   */
+  confirmedAtProvider: boolean;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest.
+ * Use `create(RetryPaymentRefundRequestSchema)` to create a new message.
+ */
+export const RetryPaymentRefundRequestSchema: GenMessage<RetryPaymentRefundRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 28);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse
+ */
+export type RetryPaymentRefundResponse = Message<"hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse"> & {
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse.
+ * Use `create(RetryPaymentRefundResponseSchema)` to create a new message.
+ */
+export const RetryPaymentRefundResponseSchema: GenMessage<RetryPaymentRefundResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 29);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest
+ */
+export type RecordExternalPaymentRefundRequest = Message<"hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest"> & {
+  /**
+   * @generated from field: string refund_id = 1;
+   */
+  refundId: string;
+
+  /**
+   * @generated from field: google.type.Date transferred_on = 2;
+   */
+  transferredOn?: Date | undefined;
+
+  /**
+   * @generated from field: string reference = 3;
+   */
+  reference: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest.
+ * Use `create(RecordExternalPaymentRefundRequestSchema)` to create a new message.
+ */
+export const RecordExternalPaymentRefundRequestSchema: GenMessage<RecordExternalPaymentRefundRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 30);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse
+ */
+export type RecordExternalPaymentRefundResponse = Message<"hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse"> & {
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse.
+ * Use `create(RecordExternalPaymentRefundResponseSchema)` to create a new message.
+ */
+export const RecordExternalPaymentRefundResponseSchema: GenMessage<RecordExternalPaymentRefundResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 31);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest
+ */
+export type RecordPaymentRefundDisputeRecoveryRequest = Message<"hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest"> & {
+  /**
+   * @generated from field: string refund_id = 1;
+   */
+  refundId: string;
+
+  /**
+   * @generated from field: string external_dispute_id = 2;
+   */
+  externalDisputeId: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest.
+ * Use `create(RecordPaymentRefundDisputeRecoveryRequestSchema)` to create a new message.
+ */
+export const RecordPaymentRefundDisputeRecoveryRequestSchema: GenMessage<RecordPaymentRefundDisputeRecoveryRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 32);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse
+ */
+export type RecordPaymentRefundDisputeRecoveryResponse = Message<"hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse"> & {
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse.
+ * Use `create(RecordPaymentRefundDisputeRecoveryResponseSchema)` to create a new message.
+ */
+export const RecordPaymentRefundDisputeRecoveryResponseSchema: GenMessage<RecordPaymentRefundDisputeRecoveryResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 33);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate
+ */
+export type PaymentRefundDuplicate = Message<"hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string refund_id = 2;
+   */
+  refundId: string;
+
+  /**
+   * @generated from field: string order_no = 3;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: google.type.Money amount = 4;
+   */
+  amount?: Money | undefined;
+
+  /**
+   * @generated from field: string external_refund_id = 5;
+   */
+  externalRefundId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp found_time = 6;
+   */
+  foundTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate.
+ * Use `create(PaymentRefundDuplicateSchema)` to create a new message.
+ */
+export const PaymentRefundDuplicateSchema: GenMessage<PaymentRefundDuplicate> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 34);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest
+ */
+export type ListPaymentRefundDuplicatesRequest = Message<"hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest"> & {
+  /**
+   * @generated from field: string order_no = 1;
+   */
+  orderNo: string;
+
+  /**
+   * @generated from field: int32 page_size = 2;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest.
+ * Use `create(ListPaymentRefundDuplicatesRequestSchema)` to create a new message.
+ */
+export const ListPaymentRefundDuplicatesRequestSchema: GenMessage<ListPaymentRefundDuplicatesRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 35);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse
+ */
+export type ListPaymentRefundDuplicatesResponse = Message<"hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate duplicates = 1;
+   */
+  duplicates: PaymentRefundDuplicate[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse.
+ * Use `create(ListPaymentRefundDuplicatesResponseSchema)` to create a new message.
+ */
+export const ListPaymentRefundDuplicatesResponseSchema: GenMessage<ListPaymentRefundDuplicatesResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 36);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest
+ */
+export type ResolvePaymentRefundDuplicateRequest = Message<"hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution resolution = 2;
+   */
+  resolution: PaymentRefundDuplicateResolution;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest.
+ * Use `create(ResolvePaymentRefundDuplicateRequestSchema)` to create a new message.
+ */
+export const ResolvePaymentRefundDuplicateRequestSchema: GenMessage<ResolvePaymentRefundDuplicateRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 37);
+
+/**
+ * @generated from message hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse
+ */
+export type ResolvePaymentRefundDuplicateResponse = Message<"hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse"> & {
+};
+
+/**
+ * Describes the message hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse.
+ * Use `create(ResolvePaymentRefundDuplicateResponseSchema)` to create a new message.
+ */
+export const ResolvePaymentRefundDuplicateResponseSchema: GenMessage<ResolvePaymentRefundDuplicateResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_payment_v1alpha1_payment, 38);
+
+/**
+ * @generated from enum hawkr.admin.payment.v1alpha1.PaymentRefundAction
+ */
+export enum PaymentRefundAction {
+  /**
+   * @generated from enum value: PAYMENT_REFUND_ACTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PAYMENT_REFUND_ACTION_RETRY = 1;
+   */
+  RETRY = 1,
+
+  /**
+   * @generated from enum value: PAYMENT_REFUND_ACTION_RECORD_EXTERNAL = 2;
+   */
+  RECORD_EXTERNAL = 2,
+
+  /**
+   * @generated from enum value: PAYMENT_REFUND_ACTION_RECORD_DISPUTE_RECOVERY = 3;
+   */
+  RECORD_DISPUTE_RECOVERY = 3,
+
+  /**
+   * @generated from enum value: PAYMENT_REFUND_ACTION_WAIVE = 4;
+   */
+  WAIVE = 4,
+}
+
+/**
+ * Describes the enum hawkr.admin.payment.v1alpha1.PaymentRefundAction.
+ */
+export const PaymentRefundActionSchema: GenEnum<PaymentRefundAction> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_payment_v1alpha1_payment, 0);
+
+/**
+ * @generated from enum hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution
+ */
+export enum PaymentRefundDuplicateResolution {
+  /**
+   * @generated from enum value: PAYMENT_REFUND_DUPLICATE_RESOLUTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PAYMENT_REFUND_DUPLICATE_RESOLUTION_RECOVERED = 1;
+   */
+  RECOVERED = 1,
+
+  /**
+   * @generated from enum value: PAYMENT_REFUND_DUPLICATE_RESOLUTION_ABSORBED = 2;
+   */
+  ABSORBED = 2,
+}
+
+/**
+ * Describes the enum hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution.
+ */
+export const PaymentRefundDuplicateResolutionSchema: GenEnum<PaymentRefundDuplicateResolution> = /*@__PURE__*/
+  enumDesc(file_hawkr_admin_payment_v1alpha1_payment, 1);
 
 /**
  * PaymentAdminService 只有管理員能呼叫。
@@ -1111,6 +1451,46 @@ export const PaymentAdminService: GenService<{
     methodKind: "unary";
     input: typeof ResolvePaymentAnomalyRequestSchema;
     output: typeof ResolvePaymentAnomalyResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund
+   */
+  retryPaymentRefund: {
+    methodKind: "unary";
+    input: typeof RetryPaymentRefundRequestSchema;
+    output: typeof RetryPaymentRefundResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund
+   */
+  recordExternalPaymentRefund: {
+    methodKind: "unary";
+    input: typeof RecordExternalPaymentRefundRequestSchema;
+    output: typeof RecordExternalPaymentRefundResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery
+   */
+  recordPaymentRefundDisputeRecovery: {
+    methodKind: "unary";
+    input: typeof RecordPaymentRefundDisputeRecoveryRequestSchema;
+    output: typeof RecordPaymentRefundDisputeRecoveryResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates
+   */
+  listPaymentRefundDuplicates: {
+    methodKind: "unary";
+    input: typeof ListPaymentRefundDuplicatesRequestSchema;
+    output: typeof ListPaymentRefundDuplicatesResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate
+   */
+  resolvePaymentRefundDuplicate: {
+    methodKind: "unary";
+    input: typeof ResolvePaymentRefundDuplicateRequestSchema;
+    output: typeof ResolvePaymentRefundDuplicateResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hawkr_admin_payment_v1alpha1_payment, 0);

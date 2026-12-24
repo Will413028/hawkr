@@ -296,6 +296,7 @@ const (
 	RefundStateInProgress   RefundState = "IN_PROGRESS"
 	RefundStateRefunded     RefundState = "REFUNDED"
 	RefundStateNotCompleted RefundState = "NOT_COMPLETED"
+	RefundStateRevoked      RefundState = "REVOKED"
 )
 
 type OrderRefund struct {

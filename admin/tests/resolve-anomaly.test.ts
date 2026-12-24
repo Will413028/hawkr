@@ -68,6 +68,14 @@ test("the request carries kind, id, outcome and the trimmed evidence", () => {
 	);
 });
 
+test("a refund resolution names the attempt the admin saw", () => {
+	const req = resolveAnomalyRequest(
+		{ slot: "refund", id: "r1", attemptId: "a1" },
+		{ outcome: "failed", evidence: "", ...OK },
+	);
+	assert.equal(req.attemptId, "a1");
+});
+
 test("a failed resolution never sends leftover evidence", () => {
 	const req = resolveAnomalyRequest(
 		{ slot: "payment", id: "p1" },
@@ -132,9 +140,10 @@ test("only an ANOMALY refund gets a target, and it is the refund itself", () => 
 			create(PaymentRefundSchema, {
 				id: "r1",
 				status: PaymentRefundStatus.ANOMALY,
+				currentAttemptId: "a1",
 			}),
 		),
-		[{ slot: "refund", id: "r1" }],
+		[{ slot: "refund", id: "r1", attemptId: "a1" }],
 	);
 	assert.deepEqual(
 		refundResolveTargets(

@@ -281,6 +281,7 @@ const ENUM_NUMBER: Readonly<Record<string, number>> = {
 	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": 1,
 	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": 3,
 	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": 2,
+	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_REVOKED": 4,
 	"hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_UNSPECIFIED": 0,
 	"hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_CATALOG": 1,
 	"hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_QUOTE": 2,

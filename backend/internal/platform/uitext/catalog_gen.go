@@ -1615,6 +1615,8 @@ func (t Text) OrderingOrderRefundState(v string) (string, bool) {
 			return "Refunded", true
 		case "NOT_COMPLETED":
 			return "Refund not completed", true
+		case "REVOKED":
+			return "Refund canceled", true
 		}
 	}
 	switch v {
@@ -1624,6 +1626,8 @@ func (t Text) OrderingOrderRefundState(v string) (string, bool) {
 		return "已退款", true
 	case "NOT_COMPLETED":
 		return "退款未完成", true
+	case "REVOKED":
+		return "退款已取消", true
 	}
 	return "", false
 }

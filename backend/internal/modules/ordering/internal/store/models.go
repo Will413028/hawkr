@@ -43,18 +43,19 @@ type OrderingCheckout struct {
 }
 
 type OrderingNotReceivedReport struct {
-	ID           uuid.UUID
-	OrderID      uuid.UUID
-	Status       string
-	ReasonCode   *string
-	Description  *string
-	ReportedAt   time.Time
-	RespondDueAt time.Time
-	RespondedAt  *time.Time
-	RejectReason *string
-	ClosedAt     *time.Time
-	RequestID    uuid.UUID
-	RefundAmount *int64
+	ID              uuid.UUID
+	OrderID         uuid.UUID
+	Status          string
+	ReasonCode      *string
+	Description     *string
+	ReportedAt      time.Time
+	RespondDueAt    time.Time
+	RespondedAt     *time.Time
+	RejectReason    *string
+	ClosedAt        *time.Time
+	RequestID       uuid.UUID
+	RefundAmount    *int64
+	RefundRevokedAt *time.Time
 }
 
 type OrderingOrder struct {
@@ -180,14 +181,16 @@ type OrderingReturnRequest struct {
 	ReturnCarrierName        *string
 	ConfirmExtendedAt        *time.Time
 	ReceivedBy               *string
+	RefundRevokedAt          *time.Time
 }
 
 type OrderingSellerRefund struct {
-	ID        uuid.UUID
-	OrderID   uuid.UUID
-	Amount    int64
-	Reason    string
-	CreatedAt time.Time
+	ID              uuid.UUID
+	OrderID         uuid.UUID
+	Amount          int64
+	Reason          string
+	CreatedAt       time.Time
+	RefundRevokedAt *time.Time
 }
 
 type OrderingShipment struct {

@@ -317,6 +317,7 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": () => "退款處理中",
 	"ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": () => "已退款",
 	"ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": () => "退款未完成",
+	"ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED": () => "退款已取消",
 	"ordering.OrderSource.ORDER_SOURCE_CATALOG": () => "商品",
 	"ordering.OrderSource.ORDER_SOURCE_QUOTE": () => "詢價",
 	"ordering.OrderStatus.ORDER_STATUS_PENDING_PAYMENT": () => "待付款",

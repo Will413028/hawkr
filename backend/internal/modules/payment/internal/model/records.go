@@ -89,6 +89,26 @@ type RefundRecord struct {
 	PaymentID        uuid.UUID
 	OrderNo          string
 	ExternalRefundID string
+
+	NeedsActionSince          *time.Time
+	CurrentAttemptID          uuid.UUID
+	RetryRequiresConfirmation bool
+	HasOpenDispute            bool
+}
+
+type RefundDuplicateRecord struct {
+	ID               uuid.UUID
+	RefundID         uuid.UUID
+	OrderNo          string
+	Amount           int64
+	Currency         string
+	ExternalRefundID string
+	FoundAt          time.Time
+}
+
+type RefundDuplicatePage struct {
+	Records []RefundDuplicateRecord
+	Next    *RecordCursor
 }
 
 type RefundFilter struct {

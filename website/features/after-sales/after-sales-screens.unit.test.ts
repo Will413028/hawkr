@@ -128,6 +128,18 @@ describe("refund text follows the refund state", () => {
 		expect(screen.queryByText(/已退款 NT/)).toBeNull();
 	});
 
+	it("says a canceled refund was canceled and stops the refund step", () => {
+		env.entry = received(OrderRefundState.REVOKED);
+		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
+		expect(screen.getByText("退款已取消")).toBeTruthy();
+		expect(screen.queryByText(/已退款/)).toBeNull();
+		expect(
+			afterSaleSteps(received(OrderRefundState.REVOKED)).map(
+				(step) => step.state,
+			),
+		).toEqual(["done", "done", "failed"]);
+	});
+
 	it("marks the refund step by the refund state and drops the ship step without a shipment", () => {
 		expect(
 			afterSaleSteps(received(OrderRefundState.IN_PROGRESS)).map(

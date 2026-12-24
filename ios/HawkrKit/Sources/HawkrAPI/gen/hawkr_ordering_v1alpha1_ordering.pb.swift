@@ -322,6 +322,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderRefundState: SwiftProtobuf.
   case inProgress // = 1
   case refunded // = 2
   case notCompleted // = 3
+  case revoked // = 4
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -334,6 +335,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderRefundState: SwiftProtobuf.
     case 1: self = .inProgress
     case 2: self = .refunded
     case 3: self = .notCompleted
+    case 4: self = .revoked
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -344,6 +346,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderRefundState: SwiftProtobuf.
     case .inProgress: return 1
     case .refunded: return 2
     case .notCompleted: return 3
+    case .revoked: return 4
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -354,6 +357,7 @@ public nonisolated enum Hawkr_Ordering_V1alpha1_OrderRefundState: SwiftProtobuf.
     .inProgress,
     .refunded,
     .notCompleted,
+    .revoked,
   ]
 
 }
@@ -3401,7 +3405,7 @@ nonisolated extension Hawkr_Ordering_V1alpha1_OrderCancellationReason: SwiftProt
 }
 
 nonisolated extension Hawkr_Ordering_V1alpha1_OrderRefundState: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_REFUND_STATE_UNSPECIFIED\0\u{1}ORDER_REFUND_STATE_IN_PROGRESS\0\u{1}ORDER_REFUND_STATE_REFUNDED\0\u{1}ORDER_REFUND_STATE_NOT_COMPLETED\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ORDER_REFUND_STATE_UNSPECIFIED\0\u{1}ORDER_REFUND_STATE_IN_PROGRESS\0\u{1}ORDER_REFUND_STATE_REFUNDED\0\u{1}ORDER_REFUND_STATE_NOT_COMPLETED\0\u{1}ORDER_REFUND_STATE_REVOKED\0")
 }
 
 nonisolated extension Hawkr_Ordering_V1alpha1_AfterSaleType: SwiftProtobuf._ProtoNameProviding {

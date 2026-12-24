@@ -601,6 +601,14 @@ func (m *Module) RefundByRequestKey(ctx context.Context, requestKey string) (Pay
 	return m.charges.RefundByRequestKey(ctx, requestKey)
 }
 
+func (m *Module) RefundByID(ctx context.Context, refundID uuid.UUID) (PaymentRefund, error) {
+	return m.charges.RefundByID(ctx, refundID)
+}
+
+func (m *Module) ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *RecordCursor, size int32) (RefundDuplicatePage, error) {
+	return m.charges.ListRefundDuplicates(ctx, orderNo, after, size)
+}
+
 func (m *Module) RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]PaymentRefund, error) {
 	return m.charges.RefundsByRequestKeys(ctx, requestKeys)
 }
@@ -632,6 +640,8 @@ type (
 	RefundRecord            = model.RefundRecord
 	RefundFilter            = model.RefundFilter
 	RefundRecordPage        = model.RefundRecordPage
+	RefundDuplicateRecord   = model.RefundDuplicateRecord
+	RefundDuplicatePage     = model.RefundDuplicatePage
 )
 
 func (m *Module) ListPayments(ctx context.Context, f PaymentFilter, after *RecordCursor, size int32) (PaymentRecordPage, error) {

@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
+	"google.golang.org/genproto/googleapis/type/date"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
@@ -123,6 +124,56 @@ VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'ANOMALY', 'lookup_failed', $4, 
 			}))
 			return "payment_payment", id.String(), err
 		},
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure: func(store int64) (string, string, error) {
+			_, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
+			_, err := client.RetryPaymentRefund(ctx, connect.NewRequest(&adminpb.RetryPaymentRefundRequest{RefundId: refundID.String(), Note: "原卡已恢復"}))
+			return "payment_refund", refundID.String(), err
+		},
+		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure: func(store int64) (string, string, error) {
+			_, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
+			_, err := client.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{
+				RefundId: refundID.String(), TransferredOn: &date.Date{Year: 2026, Month: 11, Day: 13}, Reference: "TX-1",
+			}))
+			return "payment_refund", refundID.String(), err
+		},
+		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: func(store int64) (string, string, error) {
+			paymentID, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
+			external := "dp_" + refundID.String()
+			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at)
+VALUES ($1, $2, $3, $4, $5, 'lost', $6, $6, $6)`, uuid.NewV7(), payment.ChargeFakeName, external, paymentID, "pi_"+paymentID.String(), now)
+			_, err := client.RecordPaymentRefundDisputeRecovery(ctx, connect.NewRequest(&adminpb.RecordPaymentRefundDisputeRecoveryRequest{RefundId: refundID.String(), ExternalDisputeId: external}))
+			return "payment_refund", refundID.String(), err
+		},
+		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure: func(store int64) (string, string, error) {
+			_, refundID, attemptID := seedRefund(t, exec, now, store, "SUCCEEDED")
+			id := uuid.NewV7()
+			exec(`INSERT INTO payment.refund_duplicates (id, refund_id, attempt_id, found_at) VALUES ($1, $2, $3, $4)`, id, refundID, attemptID, now)
+			listed, err := client.ListPaymentRefundDuplicates(ctx, connect.NewRequest(&adminpb.ListPaymentRefundDuplicatesRequest{}))
+			if err != nil || len(listed.Msg.GetDuplicates()) != 1 || listed.Msg.GetDuplicates()[0].GetId() != id.String() {
+				t.Errorf("待處理的重複退款 = %v，err = %v", listed, err)
+			}
+			_, err = client.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{
+				Id: id.String(), Resolution: adminpb.PaymentRefundDuplicateResolution_PAYMENT_REFUND_DUPLICATE_RESOLUTION_ABSORBED, Note: "金額小",
+			}))
+			after, listErr := client.ListPaymentRefundDuplicates(ctx, connect.NewRequest(&adminpb.ListPaymentRefundDuplicatesRequest{}))
+			if listErr != nil || len(after.Msg.GetDuplicates()) != 0 {
+				t.Errorf("處理後還列出 %v，err = %v", after, listErr)
+			}
+			return "payment_refund_duplicate", id.String(), err
+		},
+	}
+	paymentID, stuckID, attemptID := seedRefund(t, exec, now, 400, "NEEDS_ACTION")
+	exec(`UPDATE payment.refund_attempts SET failure_reason = 'provider_not_found' WHERE id = $1`, attemptID)
+	exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at)
+VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), payment.ChargeFakeName, paymentID, "pi_"+paymentID.String(), now)
+	listed, err := client.ListPaymentRefunds(ctx, connect.NewRequest(&adminpb.ListPaymentRefundsRequest{}))
+	if err != nil || len(listed.Msg.GetRefunds()) != 1 {
+		t.Fatalf("refunds = %v, err = %v", listed, err)
+	}
+	got := listed.Msg.GetRefunds()[0]
+	if got.GetId() != stuckID.String() || got.GetCurrentAttemptId() != attemptID.String() || !got.GetNeedsActionTime().AsTime().Equal(now) ||
+		!got.GetRetryRequiresConfirmation() || !got.GetHasOpenDispute() {
+		t.Errorf("refund = %v", got)
 	}
 	store := int64(500)
 	for _, procedure := range adminauth.AuditedProcedures() {
@@ -150,4 +201,23 @@ VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'ANOMALY', 'lookup_failed', $4, 
 			t.Errorf("%s 有情境但宣告表沒有標成 audited", procedure)
 		}
 	}
+}
+
+func seedRefund(t *testing.T, exec func(string, ...any), now time.Time, store int64, status string) (paymentID, refundID, attemptID uuid.UUID) {
+	t.Helper()
+	paymentID, refundID, attemptID = uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	orderID := uuid.NewV7()
+	exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
+VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, $6, $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String(), "ch_"+paymentID.String())
+	exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at)
+VALUES ($1, $2, $3, $4, 100, 'TWD', $5)`, orderID, paymentID, "REFUND-"+orderID.String(), store, now)
+	exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, status, created_at, updated_at)
+VALUES ($1, $2, $3, 100, 'TWD', $4, $5, $5)`, refundID, orderID, "audit:"+refundID.String(), status, now)
+	state, reason := "FAILED", any("provider_failed")
+	if status == "SUCCEEDED" {
+		state, reason = "SUCCEEDED", nil
+	}
+	exec(`INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, called_at, state, failure_reason, closed_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $4, $4)`, attemptID, refundID, "re_"+attemptID.String(), now, state, reason)
+	return paymentID, refundID, attemptID
 }

@@ -69,6 +69,21 @@ const (
 	// PaymentAdminServiceResolvePaymentAnomalyProcedure is the fully-qualified name of the
 	// PaymentAdminService's ResolvePaymentAnomaly RPC.
 	PaymentAdminServiceResolvePaymentAnomalyProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/ResolvePaymentAnomaly"
+	// PaymentAdminServiceRetryPaymentRefundProcedure is the fully-qualified name of the
+	// PaymentAdminService's RetryPaymentRefund RPC.
+	PaymentAdminServiceRetryPaymentRefundProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RetryPaymentRefund"
+	// PaymentAdminServiceRecordExternalPaymentRefundProcedure is the fully-qualified name of the
+	// PaymentAdminService's RecordExternalPaymentRefund RPC.
+	PaymentAdminServiceRecordExternalPaymentRefundProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RecordExternalPaymentRefund"
+	// PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure is the fully-qualified name of the
+	// PaymentAdminService's RecordPaymentRefundDisputeRecovery RPC.
+	PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RecordPaymentRefundDisputeRecovery"
+	// PaymentAdminServiceListPaymentRefundDuplicatesProcedure is the fully-qualified name of the
+	// PaymentAdminService's ListPaymentRefundDuplicates RPC.
+	PaymentAdminServiceListPaymentRefundDuplicatesProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/ListPaymentRefundDuplicates"
+	// PaymentAdminServiceResolvePaymentRefundDuplicateProcedure is the fully-qualified name of the
+	// PaymentAdminService's ResolvePaymentRefundDuplicate RPC.
+	PaymentAdminServiceResolvePaymentRefundDuplicateProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/ResolvePaymentRefundDuplicate"
 )
 
 // PaymentAdminServiceClient is a client for the hawkr.admin.payment.v1alpha1.PaymentAdminService
@@ -105,6 +120,11 @@ type PaymentAdminServiceClient interface {
 	// ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
 	// 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
 	ResolvePaymentAnomaly(context.Context, *connect.Request[v1alpha1.ResolvePaymentAnomalyRequest]) (*connect.Response[v1alpha1.ResolvePaymentAnomalyResponse], error)
+	RetryPaymentRefund(context.Context, *connect.Request[v1alpha1.RetryPaymentRefundRequest]) (*connect.Response[v1alpha1.RetryPaymentRefundResponse], error)
+	RecordExternalPaymentRefund(context.Context, *connect.Request[v1alpha1.RecordExternalPaymentRefundRequest]) (*connect.Response[v1alpha1.RecordExternalPaymentRefundResponse], error)
+	RecordPaymentRefundDisputeRecovery(context.Context, *connect.Request[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[v1alpha1.RecordPaymentRefundDisputeRecoveryResponse], error)
+	ListPaymentRefundDuplicates(context.Context, *connect.Request[v1alpha1.ListPaymentRefundDuplicatesRequest]) (*connect.Response[v1alpha1.ListPaymentRefundDuplicatesResponse], error)
+	ResolvePaymentRefundDuplicate(context.Context, *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error)
 }
 
 // NewPaymentAdminServiceClient constructs a client for the
@@ -190,22 +210,58 @@ func NewPaymentAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(paymentAdminServiceMethods.ByName("ResolvePaymentAnomaly")),
 			connect.WithClientOptions(opts...),
 		),
+		retryPaymentRefund: connect.NewClient[v1alpha1.RetryPaymentRefundRequest, v1alpha1.RetryPaymentRefundResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceRetryPaymentRefundProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("RetryPaymentRefund")),
+			connect.WithClientOptions(opts...),
+		),
+		recordExternalPaymentRefund: connect.NewClient[v1alpha1.RecordExternalPaymentRefundRequest, v1alpha1.RecordExternalPaymentRefundResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceRecordExternalPaymentRefundProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("RecordExternalPaymentRefund")),
+			connect.WithClientOptions(opts...),
+		),
+		recordPaymentRefundDisputeRecovery: connect.NewClient[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest, v1alpha1.RecordPaymentRefundDisputeRecoveryResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("RecordPaymentRefundDisputeRecovery")),
+			connect.WithClientOptions(opts...),
+		),
+		listPaymentRefundDuplicates: connect.NewClient[v1alpha1.ListPaymentRefundDuplicatesRequest, v1alpha1.ListPaymentRefundDuplicatesResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceListPaymentRefundDuplicatesProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("ListPaymentRefundDuplicates")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		resolvePaymentRefundDuplicate: connect.NewClient[v1alpha1.ResolvePaymentRefundDuplicateRequest, v1alpha1.ResolvePaymentRefundDuplicateResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceResolvePaymentRefundDuplicateProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("ResolvePaymentRefundDuplicate")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // paymentAdminServiceClient implements PaymentAdminServiceClient.
 type paymentAdminServiceClient struct {
-	getPaymentAccount           *connect.Client[v1alpha1.GetPaymentAccountRequest, v1alpha1.GetPaymentAccountResponse]
-	refreshPaymentAccount       *connect.Client[v1alpha1.RefreshPaymentAccountRequest, v1alpha1.RefreshPaymentAccountResponse]
-	retryPaymentAccountCreate   *connect.Client[v1alpha1.RetryPaymentAccountCreateRequest, v1alpha1.RetryPaymentAccountCreateResponse]
-	retryPaymentAccountPurge    *connect.Client[v1alpha1.RetryPaymentAccountPurgeRequest, v1alpha1.RetryPaymentAccountPurgeResponse]
-	deletePaymentAccountMapping *connect.Client[v1alpha1.DeletePaymentAccountMappingRequest, v1alpha1.DeletePaymentAccountMappingResponse]
-	listPayments                *connect.Client[v1alpha1.ListPaymentsRequest, v1alpha1.ListPaymentsResponse]
-	listPaymentMovements        *connect.Client[v1alpha1.ListPaymentMovementsRequest, v1alpha1.ListPaymentMovementsResponse]
-	listBlockedSettlements      *connect.Client[v1alpha1.ListBlockedSettlementsRequest, v1alpha1.ListBlockedSettlementsResponse]
-	retryOrderSettlement        *connect.Client[v1alpha1.RetryOrderSettlementRequest, v1alpha1.RetryOrderSettlementResponse]
-	listPaymentRefunds          *connect.Client[v1alpha1.ListPaymentRefundsRequest, v1alpha1.ListPaymentRefundsResponse]
-	resolvePaymentAnomaly       *connect.Client[v1alpha1.ResolvePaymentAnomalyRequest, v1alpha1.ResolvePaymentAnomalyResponse]
+	getPaymentAccount                  *connect.Client[v1alpha1.GetPaymentAccountRequest, v1alpha1.GetPaymentAccountResponse]
+	refreshPaymentAccount              *connect.Client[v1alpha1.RefreshPaymentAccountRequest, v1alpha1.RefreshPaymentAccountResponse]
+	retryPaymentAccountCreate          *connect.Client[v1alpha1.RetryPaymentAccountCreateRequest, v1alpha1.RetryPaymentAccountCreateResponse]
+	retryPaymentAccountPurge           *connect.Client[v1alpha1.RetryPaymentAccountPurgeRequest, v1alpha1.RetryPaymentAccountPurgeResponse]
+	deletePaymentAccountMapping        *connect.Client[v1alpha1.DeletePaymentAccountMappingRequest, v1alpha1.DeletePaymentAccountMappingResponse]
+	listPayments                       *connect.Client[v1alpha1.ListPaymentsRequest, v1alpha1.ListPaymentsResponse]
+	listPaymentMovements               *connect.Client[v1alpha1.ListPaymentMovementsRequest, v1alpha1.ListPaymentMovementsResponse]
+	listBlockedSettlements             *connect.Client[v1alpha1.ListBlockedSettlementsRequest, v1alpha1.ListBlockedSettlementsResponse]
+	retryOrderSettlement               *connect.Client[v1alpha1.RetryOrderSettlementRequest, v1alpha1.RetryOrderSettlementResponse]
+	listPaymentRefunds                 *connect.Client[v1alpha1.ListPaymentRefundsRequest, v1alpha1.ListPaymentRefundsResponse]
+	resolvePaymentAnomaly              *connect.Client[v1alpha1.ResolvePaymentAnomalyRequest, v1alpha1.ResolvePaymentAnomalyResponse]
+	retryPaymentRefund                 *connect.Client[v1alpha1.RetryPaymentRefundRequest, v1alpha1.RetryPaymentRefundResponse]
+	recordExternalPaymentRefund        *connect.Client[v1alpha1.RecordExternalPaymentRefundRequest, v1alpha1.RecordExternalPaymentRefundResponse]
+	recordPaymentRefundDisputeRecovery *connect.Client[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest, v1alpha1.RecordPaymentRefundDisputeRecoveryResponse]
+	listPaymentRefundDuplicates        *connect.Client[v1alpha1.ListPaymentRefundDuplicatesRequest, v1alpha1.ListPaymentRefundDuplicatesResponse]
+	resolvePaymentRefundDuplicate      *connect.Client[v1alpha1.ResolvePaymentRefundDuplicateRequest, v1alpha1.ResolvePaymentRefundDuplicateResponse]
 }
 
 // GetPaymentAccount calls hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount.
@@ -269,6 +325,35 @@ func (c *paymentAdminServiceClient) ResolvePaymentAnomaly(ctx context.Context, r
 	return c.resolvePaymentAnomaly.CallUnary(ctx, req)
 }
 
+// RetryPaymentRefund calls hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund.
+func (c *paymentAdminServiceClient) RetryPaymentRefund(ctx context.Context, req *connect.Request[v1alpha1.RetryPaymentRefundRequest]) (*connect.Response[v1alpha1.RetryPaymentRefundResponse], error) {
+	return c.retryPaymentRefund.CallUnary(ctx, req)
+}
+
+// RecordExternalPaymentRefund calls
+// hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund.
+func (c *paymentAdminServiceClient) RecordExternalPaymentRefund(ctx context.Context, req *connect.Request[v1alpha1.RecordExternalPaymentRefundRequest]) (*connect.Response[v1alpha1.RecordExternalPaymentRefundResponse], error) {
+	return c.recordExternalPaymentRefund.CallUnary(ctx, req)
+}
+
+// RecordPaymentRefundDisputeRecovery calls
+// hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery.
+func (c *paymentAdminServiceClient) RecordPaymentRefundDisputeRecovery(ctx context.Context, req *connect.Request[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[v1alpha1.RecordPaymentRefundDisputeRecoveryResponse], error) {
+	return c.recordPaymentRefundDisputeRecovery.CallUnary(ctx, req)
+}
+
+// ListPaymentRefundDuplicates calls
+// hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates.
+func (c *paymentAdminServiceClient) ListPaymentRefundDuplicates(ctx context.Context, req *connect.Request[v1alpha1.ListPaymentRefundDuplicatesRequest]) (*connect.Response[v1alpha1.ListPaymentRefundDuplicatesResponse], error) {
+	return c.listPaymentRefundDuplicates.CallUnary(ctx, req)
+}
+
+// ResolvePaymentRefundDuplicate calls
+// hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate.
+func (c *paymentAdminServiceClient) ResolvePaymentRefundDuplicate(ctx context.Context, req *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error) {
+	return c.resolvePaymentRefundDuplicate.CallUnary(ctx, req)
+}
+
 // PaymentAdminServiceHandler is an implementation of the
 // hawkr.admin.payment.v1alpha1.PaymentAdminService service.
 type PaymentAdminServiceHandler interface {
@@ -303,6 +388,11 @@ type PaymentAdminServiceHandler interface {
 	// ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
 	// 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
 	ResolvePaymentAnomaly(context.Context, *connect.Request[v1alpha1.ResolvePaymentAnomalyRequest]) (*connect.Response[v1alpha1.ResolvePaymentAnomalyResponse], error)
+	RetryPaymentRefund(context.Context, *connect.Request[v1alpha1.RetryPaymentRefundRequest]) (*connect.Response[v1alpha1.RetryPaymentRefundResponse], error)
+	RecordExternalPaymentRefund(context.Context, *connect.Request[v1alpha1.RecordExternalPaymentRefundRequest]) (*connect.Response[v1alpha1.RecordExternalPaymentRefundResponse], error)
+	RecordPaymentRefundDisputeRecovery(context.Context, *connect.Request[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[v1alpha1.RecordPaymentRefundDisputeRecoveryResponse], error)
+	ListPaymentRefundDuplicates(context.Context, *connect.Request[v1alpha1.ListPaymentRefundDuplicatesRequest]) (*connect.Response[v1alpha1.ListPaymentRefundDuplicatesResponse], error)
+	ResolvePaymentRefundDuplicate(context.Context, *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error)
 }
 
 // NewPaymentAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -383,6 +473,37 @@ func NewPaymentAdminServiceHandler(svc PaymentAdminServiceHandler, opts ...conne
 		connect.WithSchema(paymentAdminServiceMethods.ByName("ResolvePaymentAnomaly")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentAdminServiceRetryPaymentRefundHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceRetryPaymentRefundProcedure,
+		svc.RetryPaymentRefund,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("RetryPaymentRefund")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceRecordExternalPaymentRefundHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceRecordExternalPaymentRefundProcedure,
+		svc.RecordExternalPaymentRefund,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("RecordExternalPaymentRefund")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceRecordPaymentRefundDisputeRecoveryHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure,
+		svc.RecordPaymentRefundDisputeRecovery,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("RecordPaymentRefundDisputeRecovery")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceListPaymentRefundDuplicatesHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceListPaymentRefundDuplicatesProcedure,
+		svc.ListPaymentRefundDuplicates,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("ListPaymentRefundDuplicates")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceResolvePaymentRefundDuplicateHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceResolvePaymentRefundDuplicateProcedure,
+		svc.ResolvePaymentRefundDuplicate,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("ResolvePaymentRefundDuplicate")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.admin.payment.v1alpha1.PaymentAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentAdminServiceGetPaymentAccountProcedure:
@@ -407,6 +528,16 @@ func NewPaymentAdminServiceHandler(svc PaymentAdminServiceHandler, opts ...conne
 			paymentAdminServiceListPaymentRefundsHandler.ServeHTTP(w, r)
 		case PaymentAdminServiceResolvePaymentAnomalyProcedure:
 			paymentAdminServiceResolvePaymentAnomalyHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceRetryPaymentRefundProcedure:
+			paymentAdminServiceRetryPaymentRefundHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceRecordExternalPaymentRefundProcedure:
+			paymentAdminServiceRecordExternalPaymentRefundHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure:
+			paymentAdminServiceRecordPaymentRefundDisputeRecoveryHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceListPaymentRefundDuplicatesProcedure:
+			paymentAdminServiceListPaymentRefundDuplicatesHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:
+			paymentAdminServiceResolvePaymentRefundDuplicateHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -458,4 +589,24 @@ func (UnimplementedPaymentAdminServiceHandler) ListPaymentRefunds(context.Contex
 
 func (UnimplementedPaymentAdminServiceHandler) ResolvePaymentAnomaly(context.Context, *connect.Request[v1alpha1.ResolvePaymentAnomalyRequest]) (*connect.Response[v1alpha1.ResolvePaymentAnomalyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) RetryPaymentRefund(context.Context, *connect.Request[v1alpha1.RetryPaymentRefundRequest]) (*connect.Response[v1alpha1.RetryPaymentRefundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) RecordExternalPaymentRefund(context.Context, *connect.Request[v1alpha1.RecordExternalPaymentRefundRequest]) (*connect.Response[v1alpha1.RecordExternalPaymentRefundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) RecordPaymentRefundDisputeRecovery(context.Context, *connect.Request[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[v1alpha1.RecordPaymentRefundDisputeRecoveryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) ListPaymentRefundDuplicates(context.Context, *connect.Request[v1alpha1.ListPaymentRefundDuplicatesRequest]) (*connect.Response[v1alpha1.ListPaymentRefundDuplicatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) ResolvePaymentRefundDuplicate(context.Context, *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate is not implemented"))
 }

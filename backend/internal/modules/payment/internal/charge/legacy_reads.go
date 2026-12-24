@@ -87,6 +87,24 @@ func (s *Service) RefundByRequestKey(ctx context.Context, requestKey string) (mo
 	return model.Refund{}, apperr.FailedPrecondition("這把退款鍵對到多張訂單的退款")
 }
 
+func (s *Service) RefundByID(ctx context.Context, refundID uuid.UUID) (model.Refund, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	r, err := q.RefundByID(ctx, refundID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Refund{}, apperr.NotFound("找不到這筆退款")
+	}
+	if err != nil {
+		return model.Refund{}, err
+	}
+	_, order, err := paymentOfOrder(ctx, q, r.PaymentOrderID)
+	if err != nil {
+		return model.Refund{}, err
+	}
+	out := toRefund(r)
+	out.OrderNo = order.OrderNo
+	return out, nil
+}
+
 func (s *Service) RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]model.Refund, error) {
 	keys, err := batchKeys(requestKeys, "退款冪等鍵")
 	if err != nil || len(keys) == 0 {

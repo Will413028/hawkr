@@ -135,12 +135,14 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 	}
 }
 
-func TestAWaivedRefundIsNotReportedSoItDoesNotHoldTheOrderOpen(t *testing.T) {
+func TestAWaivedRefundIsReportedAsRevoked(t *testing.T) {
 	t.Parallel()
 	order := uuid.NewV7()
-	refunds := []payment.PaymentRefund{{RequestKey: "cancel:a", Status: payment.RefundWaived, Amount: 660}}
-	if got := refundStates([]refundSubject{{orderID: order, requestKey: "cancel:a", amount: 660}}, refunds)[order]; len(got) != 0 {
-		t.Fatalf("refund = %+v, want none", got)
+	refunds := []payment.PaymentRefund{{RequestKey: "return:a", Status: payment.RefundWaived, Amount: 660}}
+	got := refundStates([]refundSubject{{orderID: order, requestKey: "return:a", amount: 660}}, refunds)[order]
+	want := []model.OrderRefund{{State: model.RefundStateRevoked, Amount: 660}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("refunds = %+v, want %+v", got, want)
 	}
 }
 

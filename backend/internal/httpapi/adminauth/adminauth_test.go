@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 150 {
-		t.Fatalf("declarations=%d methods=%d，預期 150", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 156 {
+		t.Fatalf("declarations=%d methods=%d，預期 156", got, want)
 	}
 
 	for procedure := range declarations {
@@ -298,8 +298,13 @@ func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
 
 func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 	for procedure, want := range map[string]adminperm.Permission{
-		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure:    "payment.accounts.retry_purge",
-		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure: "payment.accounts.delete_mapping",
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure:           "payment.accounts.retry_purge",
+		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure:        "payment.accounts.delete_mapping",
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure:                 "payment.refunds.retry",
+		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure:        "payment.refunds.record_external",
+		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: "payment.refunds.record_recovery",
+		paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure:        "payment.refund_duplicates.list",
+		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:      "payment.refund_duplicates.resolve",
 	} {
 		got, ok := declarations[procedure]
 		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
@@ -382,6 +387,11 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure,
+		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure,
 		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
 		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure,
 		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure,
@@ -571,6 +581,7 @@ func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 		orderingv1alpha1connect.OrderingAdminServiceGetOrderProcedure:               adminperm.OrderingOrdersGet,
 		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure: adminperm.OrderingRecipientContactsReveal,
 		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure:    adminperm.OrderingReturnDetailsReveal,
+		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure:       adminperm.OrderingRefundsWaive,
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))

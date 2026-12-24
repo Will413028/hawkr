@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -49,6 +50,8 @@ type PendingCanceller interface {
 
 type Payments interface {
 	RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]payment.PaymentRefund, error)
+	RefundByID(ctx context.Context, refundID uuid.UUID) (payment.PaymentRefund, error)
+	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error
 	ReleaseOrderSettlement(ctx context.Context, orderNo string) (payment.SettlementRelease, error)
 	PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]payment.OrderPayment, error)
 }

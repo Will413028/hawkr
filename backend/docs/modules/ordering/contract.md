@@ -94,6 +94,7 @@
 | `OrderingAdminService.GetOrder` | `NO_SIDE_EFFECTS` | — | — | 權限 `ordering.orders.get`；收件資料用與代行者相同的遮罩、含退貨（地址遮罩、照片只給張數、退貨單只給有無）、未收到回報、賣家主動退款與各自的退款結果、payment 的退款與轉帳（含沖回）紀錄，全部唯讀 |
 | `OrderingAdminService.RevealRecipientContact` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.recipient_contacts.reveal`；`order_no` 1–64 個字元；`reason` 必填（買家客訴、配送爭議、法律要求、風險調查，由管理員自行填寫），`case_reference` 選填：空字串視為沒填，有填則 4–200 個字元、至少一個數字、首尾不得有空白、不得含控制字元（與代行的 `case_reference` 同一個驗證）；`reason` 未填或不認得、`case_reference` 不合回 `INVALID_ARGUMENT`，不讀收件資料、不寫紀錄。回完整收件人姓名、電話、地址與 `buyer_note`；同一個 transaction 讀資料並寫 `adminaudit` 紀錄（管理員、程序名、訂單號；`detail` 是理由代碼 `reason`（`BUYER_COMPLAINT`、`DELIVERY_DISPUTE`、`LEGAL_REQUEST`、`RISK_INVESTIGATION`）與有填才有的 `case_reference`，不含姓名、電話、地址與備註），寫不進去就不回資料；訂單不存在回 `NOT_FOUND`、不寫紀錄（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3、`2026-12-22-order-recipient-pii-reveal-reason-masking-retention`） |
 | `OrderingAdminService.RevealReturnDetails` | 不標（每次呼叫都寫一筆後台紀錄） | — | — | 權限 `ordering.return_details.reveal`；`return_request_id`、`reason` 必填，`case_reference` 規則同上一列。回未遮罩的退貨地址、照片清單與退貨單連結（後台檔案路徑）；同一個 transaction 寫 `adminaudit` 紀錄（目標 `return_request`），寫不進去就不回資料；退貨不存在回 `NOT_FOUND`、不寫紀錄 |
+| `OrderingAdminService.WaiveOrderRefund` | 不標 | — | — | 權限 `ordering.refunds.waive`，audited；`refund_id`、`reason`（必填，最多 255 個字元）。只接受 `NEEDS_ACTION` 的退款；取消訂單與取消後到帳的退款、依據已變動回 `FailedPrecondition` |
 
 - 分頁（三支列表相同）：keyset，排序 `placed_at` 新到舊、同時間依訂單 ID 大到小；`page_size` 0 是 20、超過 50 以 50 計、負數回 `INVALID_ARGUMENT`；`page_token` 帶篩選條件與擁有者的指紋。
 - 賣家能力：`ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`、`ShipOrder` 要 seller 的 `CapOrderFulfill`（只要求店沒有關閉；店家停權與刪帳等待中仍可履約）。`ConfirmReceipt` 是買家方法，不需 seller 能力。`CancelSellerOrder` 要 `CapOrderContract`（seller 能力表的「取消出貨與退款受理」，見 `backend/docs/modules/seller/lifecycle.md` §10.1）。
@@ -105,7 +106,7 @@
 - 退款結果 `refund`：買家與賣家的列表與詳情都帶，推導見規格 §6.4；後台沿用自己的 `PaymentRefundStatus` 原始值。
 - 其餘尚未實作的方法的冪等性、停權帳號可否呼叫、請求上限於對應步驟定稿。舊 `rpc.csv:19` 與 `rest.csv:10` 的 `CheckoutValidate` 由 `PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對取代，不另設獨立 RPC。
 - 之後的售後回應沿用 `CapOrderFulfill`、取消用 `CapOrderContract`，隨各自步驟定稿。
-- 後台沒有任何售後寫入方法（平台介入裁決不做，B9），也沒有獨立的售後列表與卡住單覆寫；後台訂單詳情內含售後子實體與退款、轉帳請求的唯讀資料（N7）。卡住的單由期限 job 推進（D6、N9）。
+- 後台唯一的售後寫入是 `WaiveOrderRefund`（撤銷退款依據，見 `aftersales.md`），不做平台介入裁決（B9），也沒有獨立的售後列表與卡住單覆寫；後台訂單詳情內含售後子實體與退款、轉帳請求的唯讀資料（N7）。卡住的單由期限 job 推進（D6、N9）。
 
 ### 8.2 模組公開方法（Go，給其他模組）
 
@@ -153,7 +154,7 @@
 | `OrderShipments([]orderID) map[orderID][]OrderShipment` | 沒有出貨的訂單不在結果裡；不檢查訂單屬於誰，呼叫端傳自己已經授權過的訂單 |
 | `OrderAfterSales([]orderID) map[orderID]AfterSales` | 退貨與「未收到」申請各依申請時間舊到新；沒有申請過的訂單不在結果裡；同樣不檢查訂單屬於誰 |
 
-訂單的退款口徑只定義在 `ordering.order_refunds`（`db/objects.sql`），上表的查詢、期限 job 與下列發布函式都讀它：
+訂單的退款口徑只定義在 `ordering.order_refunds`（`db/objects.sql`），上表的查詢、期限 job 與下列發布函式都讀它；退款依據已撤銷（`refund_revoked_at` 有值）的列不計入：
 
 - 全額退款：已收貨退貨的 `refund_amount` 加總大於等於應付，或有 `APPROVED` 的「未收到」回報。
 - 有實際消費：`COMPLETED` 且未全額退款。

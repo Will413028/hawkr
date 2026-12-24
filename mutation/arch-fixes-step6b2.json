@@ -1,0 +1,202 @@
+{
+ "mutants": [
+  {
+   "id": "cancel-refund-revocable",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/model/aftersale.go",
+   "old": "case RefundBasisReturn, RefundBasisNotReceived, RefundBasisSellerRefund:\n\tdefault:",
+   "new": "case RefundBasisReturn, RefundBasisNotReceived, RefundBasisSellerRefund, \"cancel\":\n\tdefault:",
+   "test": "internal/modules/ordering/internal/model ^TestOnlyAfterSaleAndSellerRefundKeysNameARevocableBasis$",
+   "why": "取消訂單的退款變成可撤銷"
+  },
+  {
+   "id": "waive-without-rowcount",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/waive.go",
+   "old": "if n != 1 {",
+   "new": "if n < 0 {",
+   "test": "internal/modules/ordering ^TestWaivingRollsBackWhenTheBasisChangesUnderway$",
+   "why": "依據在途中被改時不回滾"
+  },
+  {
+   "id": "view-counts-revoked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/db/migrations/20261224070929_refund_revoked.sql",
+   "old": "WHERE s.order_id = o.id AND s.refund_revoked_at IS NULL",
+   "new": "WHERE s.order_id = o.id",
+   "test": "internal/modules/ordering ^TestAWaivedRefundStopsCountingPaysTheSellerAndComesBackWhenItSucceedsLate$",
+   "why": "撤銷的賣家退款仍計入已退金額"
+  },
+  {
+   "id": "restore-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/waive.go",
+   "old": "return s.q(ctx).RestoreSellerRefund(ctx, id)",
+   "new": "return nil",
+   "test": "internal/modules/ordering ^TestAWaivedRefundStopsCountingPaysTheSellerAndComesBackWhenItSucceedsLate$",
+   "why": "晚到成功後不還原撤銷標記"
+  },
+  {
+   "id": "waived-shown-as-refunded",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+   "old": "state = model.RefundStateRevoked",
+   "new": "state = model.RefundStateRefunded",
+   "test": "internal/modules/ordering/internal/fulfillment ^TestAWaivedRefundIsReportedAsRevoked$",
+   "why": "撤銷的退款顯示成已退款"
+  },
+  {
+   "id": "revoked-holds-purge",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": " && r.State != model.RefundStateRevoked",
+   "new": "",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "撤銷的退款擋住個資清除"
+  },
+  {
+   "id": "sweep-resends-revoked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+   "old": "WHERE s.refund_revoked_at IS NULL AND s.created_at",
+   "new": "WHERE s.created_at",
+   "test": "internal/modules/ordering ^TestTheSweepDoesNotResendARevokedRefund$",
+   "why": "補送掃描再送已撤銷的退款"
+  },
+  {
+   "id": "actions-ignore-dispute",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "if !r.HasOpenDispute {",
+   "new": "if r.ID != uuid.Nil() {",
+   "test": "internal/httpapi/payment ^TestListRefundsOffersOnlyTheActionsTheRefundAccepts$",
+   "why": "爭議中仍提供重新退款"
+  },
+  {
+   "id": "actions-always-waive",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "if ordering.RefundWaivable(r.RequestKey) {",
+   "new": "if ordering.RefundWaivable(r.RequestKey) || r.RequestKey != \"\" {",
+   "test": "internal/httpapi/payment ^TestListRefundsOffersOnlyTheActionsTheRefundAccepts$",
+   "why": "取消訂單的退款也給確定不退"
+  },
+  {
+   "id": "anomaly-drops-attempt",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "if kind == payment.AnomalyRefund {",
+   "new": "if kind == payment.AnomalyRefund && id == uuid.Nil() {",
+   "test": "internal/httpapi/payment ^TestResolvingARefundAnomalyTargetsTheAttemptTheAdminSaw$",
+   "why": "退款結案不再帶嘗試識別碼"
+  },
+  {
+   "id": "external-date-optional",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin.go",
+   "old": "if on == nil {\n\t\treturn nil, rpc.RequiredField(\"transferred_on\", \"transferred_on 必填\")\n\t}",
+   "new": "if on == nil {\n\t\ton = new(time.Time)\n\t}",
+   "test": "internal/httpapi/payment ^TestRefundActionHandlersRejectBadInputBeforeTheModule$",
+   "why": "匯款日期可不填"
+  },
+  {
+   "id": "retry-shares-permission",
+   "stack": "go",
+   "file": "backend/internal/httpapi/adminauth/adminauth.go",
+   "old": "requires(adminperm.PaymentRefundsRetry, auditAudited)",
+   "new": "requires(adminperm.PaymentRefundsList, auditAudited)",
+   "test": "internal/httpapi/adminauth ^TestPaymentPurgeActionsRequireTheirOwnPermissions$",
+   "why": "重新退款只需要列表權限"
+  },
+  {
+   "id": "waive-not-audited",
+   "stack": "go",
+   "file": "backend/internal/httpapi/adminauth/adminauth.go",
+   "old": "requires(adminperm.OrderingRefundsWaive, auditAudited)",
+   "new": "requires(adminperm.OrderingRefundsWaive, auditReadOnly)",
+   "test": "internal/httpapi/adminauth ^TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited$",
+   "why": "確定不退不再要求稽核"
+  },
+  {
+   "id": "open-dispute-hidden",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "AND d.closed_at IS NULL) AS has_open_dispute",
+   "new": "AND d.closed_at IS NOT NULL) AS has_open_dispute",
+   "test": "internal/httpapi/payment ^TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller$",
+   "why": "進行中的爭議沒有回給後台"
+  },
+  {
+   "id": "resolved-duplicate-listed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "WHERE d.resolution IS NULL",
+   "new": "WHERE d.id IS NOT NULL",
+   "test": "internal/httpapi/payment ^TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller$",
+   "why": "處理過的重複退款還列出"
+  },
+  {
+   "id": "confirmation-not-required",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/records.go",
+   "old": "rec.RetryRequiresConfirmation = revivable(",
+   "new": "rec.RetryRequiresConfirmation = !revivable(",
+   "test": "internal/httpapi/payment ^TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller$",
+   "why": "不確定的前一次結果不要求核對"
+  },
+  {
+   "id": "web-revoked-counted",
+   "stack": "website",
+   "file": "website/lib/orders/after-sale.ts",
+   "old": "refund.state !== OrderRefundState.REVOKED",
+   "new": "refund.state !== OrderRefundState.UNSPECIFIED",
+   "test": "lib/orders/after-sale.unit.test.ts is not counted as refunded money",
+   "why": "撤銷的金額仍算已退"
+  },
+  {
+   "id": "web-revoked-step-current",
+   "stack": "website",
+   "file": "website/features/after-sales/components/AfterSaleProgress.tsx",
+   "old": " ||\n\t\t\trefund?.state === OrderRefundState.REVOKED",
+   "new": "",
+   "test": "features/after-sales/after-sales-screens.unit.test.ts says a canceled refund was canceled",
+   "why": "撤銷的退款步驟仍顯示進行中"
+  },
+  {
+   "id": "admin-anomaly-no-attempt",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/resolve-anomaly.ts",
+   "old": "...(target.attemptId ? { attemptId: target.attemptId } : {}),",
+   "new": "",
+   "test": "tests/resolve-anomaly.test.ts a refund resolution names the attempt",
+   "why": "後台結案不帶嘗試識別碼"
+  },
+  {
+   "id": "admin-retry-unconfirmed",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/handle-refund.ts",
+   "old": "if (target.retryRequiresConfirmation && !draft.confirmed) {",
+   "new": "if (target.retryRequiresConfirmation && !draft.note) {",
+   "test": "tests/handle-refund.test.ts 重新退款",
+   "why": "不勾核對也能重新退款"
+  },
+  {
+   "id": "admin-actions-enabled",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/HandleRefundAction.tsx",
+   "old": "disabled={submitting || !target.actions.includes(c.action)}",
+   "new": "disabled={submitting}",
+   "test": "tests/handle-refund.test.ts 爭議中停用",
+   "why": "伺服器沒給的動作仍可選"
+  },
+  {
+   "id": "admin-duplicate-note",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/handle-refund.ts",
+   "old": "return textProblem(note, DUPLICATE_TEXT.noteLabel);",
+   "new": "return note === \"\\u0000\" ? \"\" : null;",
+   "test": "tests/handle-refund.test.ts 處理重複退款",
+   "why": "重複退款不用填備註"
+  }
+ ]
+}

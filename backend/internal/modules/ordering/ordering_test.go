@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -117,6 +118,12 @@ func (stubPayments) ReleaseOrderSettlement(context.Context, string) (payment.Set
 }
 func (stubPayments) RefundsByRequestKeys(context.Context, []string) ([]payment.PaymentRefund, error) {
 	return nil, nil
+}
+func (stubPayments) RefundByID(context.Context, uuid.UUID) (payment.PaymentRefund, error) {
+	return payment.PaymentRefund{}, nil
+}
+func (stubPayments) WaiveRefund(context.Context, adminaudit.Actor, uuid.UUID, string) error {
+	return nil
 }
 func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }
 

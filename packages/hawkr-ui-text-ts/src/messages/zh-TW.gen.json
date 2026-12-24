@@ -482,7 +482,8 @@
     "OrderRefundState": {
       "ORDER_REFUND_STATE_IN_PROGRESS": "退款處理中",
       "ORDER_REFUND_STATE_NOT_COMPLETED": "退款未完成",
-      "ORDER_REFUND_STATE_REFUNDED": "已退款"
+      "ORDER_REFUND_STATE_REFUNDED": "已退款",
+      "ORDER_REFUND_STATE_REVOKED": "退款已取消"
     },
     "OrderSource": {
       "ORDER_SOURCE_CATALOG": "商品",

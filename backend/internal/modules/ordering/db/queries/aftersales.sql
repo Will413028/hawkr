@@ -158,3 +158,47 @@ ORDER BY e.id ASC;
 -- name: DeleteAfterSaleEvidence :exec
 DELETE FROM ordering.after_sale_evidence
 WHERE id = ANY (@ids::uuid[]);
+
+-- name: RefundBasis :one
+SELECT o.order_no, x.amount
+FROM (
+    SELECT r.order_id, COALESCE(r.refund_amount, 0)::bigint AS amount FROM ordering.return_requests r
+    WHERE sqlc.arg(kind)::text = 'return' AND r.id = sqlc.arg(id)::uuid AND r.status = 'RECEIVED'
+    UNION ALL
+    SELECT n.order_id, COALESCE(n.refund_amount, 0)::bigint FROM ordering.not_received_reports n
+    WHERE sqlc.arg(kind)::text = 'notreceived' AND n.id = sqlc.arg(id)::uuid AND n.status = 'APPROVED'
+    UNION ALL
+    SELECT s.order_id, s.amount FROM ordering.seller_refunds s
+    WHERE sqlc.arg(kind)::text = 'sellerrefund' AND s.id = sqlc.arg(id)::uuid
+) x
+JOIN ordering.orders o ON o.id = x.order_id;
+
+-- name: RevokeReturnRefund :execrows
+UPDATE ordering.return_requests
+SET refund_revoked_at = sqlc.arg(revoked_at)::timestamptz
+WHERE id = sqlc.arg(id) AND status = 'RECEIVED' AND refund_amount = sqlc.arg(amount)::bigint AND refund_revoked_at IS NULL;
+
+-- name: RevokeNotReceivedRefund :execrows
+UPDATE ordering.not_received_reports
+SET refund_revoked_at = sqlc.arg(revoked_at)::timestamptz
+WHERE id = sqlc.arg(id) AND status = 'APPROVED' AND refund_amount = sqlc.arg(amount)::bigint AND refund_revoked_at IS NULL;
+
+-- name: RevokeSellerRefund :execrows
+UPDATE ordering.seller_refunds
+SET refund_revoked_at = sqlc.arg(revoked_at)::timestamptz
+WHERE id = sqlc.arg(id) AND amount = sqlc.arg(amount)::bigint AND refund_revoked_at IS NULL;
+
+-- name: RestoreReturnRefund :exec
+UPDATE ordering.return_requests
+SET refund_revoked_at = NULL
+WHERE id = sqlc.arg(id);
+
+-- name: RestoreNotReceivedRefund :exec
+UPDATE ordering.not_received_reports
+SET refund_revoked_at = NULL
+WHERE id = sqlc.arg(id);
+
+-- name: RestoreSellerRefund :exec
+UPDATE ordering.seller_refunds
+SET refund_revoked_at = NULL
+WHERE id = sqlc.arg(id);
