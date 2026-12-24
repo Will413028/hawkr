@@ -607,11 +607,6 @@ func (s *Service) publishClosed(ctx context.Context, measures []store.SellerMeas
 	}
 	for _, request := range closed {
 		owner := owners[request.MeasureID]
-		if request.Kind == string(model.RequestKindAppeal) && owner.Kind == string(model.MeasureTermination) {
-			if err := s.retain.AppealClosed(ctx, request.ID); err != nil {
-				return err
-			}
-		}
 		if err := events.Publish(ctx, s.d.Events, model.MeasureRequestClosed{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: owner.ID, RequestID: request.ID, Kind: model.RequestKind(request.Kind),
 			Cause: cause, StoreID: owner.StoreID, AccountID: owner.AccountID,

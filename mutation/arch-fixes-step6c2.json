@@ -156,9 +156,9 @@
   {
    "id": "revocation-closed-appeal-keeps-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "if err := s.retain.AppealClosed(ctx, request.ID); err != nil {",
-   "new": "if err := error(nil); err != nil {",
+   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "old": "if err := r.pres.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, covering); err != nil {",
+   "new": "if err := error(nil); err != nil && id > 0 && len(covering) > 0 {",
    "test": "internal/modules/seller ^TestACascadedRevocationReleasesTheClosedAppealsHold$",
    "why": "撤銷結案的申覆留下保留"
   },
