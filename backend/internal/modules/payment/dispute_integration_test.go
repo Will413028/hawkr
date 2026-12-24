@@ -268,7 +268,7 @@ func TestTheSweepRereadsOpenDisputesThatWereNotReadForSixHoursEvenWhenTheListNoL
 	f := setupDispute(t)
 	f.paidPayment(t, "D-8", 100)
 	id := f.openOn(t, "D-8", ChargeDisputeNeedsResponse)
-	f.now = f.now.Add(31 * 24 * time.Hour)
+	f.now = f.now.Add(4 * 365 * 24 * time.Hour)
 	if got := f.sweepDisputes(t); !slices.Equal(got, []string{id}) {
 		t.Fatalf("久未讀的未結束爭議沒有排同步：%v", got)
 	}
@@ -284,7 +284,7 @@ func TestTheSweepRequeuesDisputeEventsLeftUnprocessedForAMinute(t *testing.T) {
 	f := setupDispute(t)
 	f.paidPayment(t, "D-9", 100)
 	id := f.fake.OpenDispute(f.externalOf(t, "D-9"), ChargeDisputeNeedsResponse)
-	f.now = f.now.Add(31 * 24 * time.Hour)
+	f.now = f.now.Add(4 * 365 * 24 * time.Hour)
 	f.receive(t, "evt_stuck", id)
 	if got := f.sweepDisputes(t); len(got) != 0 {
 		t.Fatalf("剛收到的事件不該補排：%v", got)
@@ -415,5 +415,41 @@ func TestThePaymentSweepLeavesAStaleDisputeEventForTheDisputeSweep(t *testing.T)
 	}
 	if got := f.sweepDisputes(t); !slices.Equal(got, []string{id}) {
 		t.Fatalf("爭議補掃沒有排：%v", got)
+	}
+}
+
+func TestTheSweepFindsAClosedDisputeThatWasReopenedMonthsLaterWithoutAnEvent(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.paidPayment(t, "D-16", 100)
+	id := f.openOn(t, "D-16", ChargeDisputeLost)
+	f.now = f.now.Add(400 * 24 * time.Hour)
+	f.setDispute(t, id, ChargeDisputeAppealNeedsResponse)
+	if got := f.sweepDisputes(t); !slices.Equal(got, []string{id}) {
+		t.Fatalf("重開的爭議沒有排同步：%v", got)
+	}
+	f.syncDispute(t, id)
+	f.wantOpen(t, "D-16")
+}
+
+func TestAnAppealThatWasNeverReadStillMovesTheCloseTime(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.paidPayment(t, "D-17", 100)
+	id := f.openOn(t, "D-17", ChargeDisputeLost)
+	f.now = f.now.Add(90 * 24 * time.Hour)
+	f.setDispute(t, id, ChargeDisputeWon)
+	f.syncDispute(t, id)
+	f.wantClosed(t, "D-17", f.now)
+}
+
+func TestADisputeEventIsStoredWithoutItsEvidence(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.paidPayment(t, "D-18", 100)
+	id := f.fake.OpenDispute(f.externalOf(t, "D-18"), ChargeDisputeNeedsResponse)
+	f.receive(t, "evt_evidence", id+"|shipping_address")
+	if got := f.text(t, "SELECT convert_from(payload, 'UTF8') FROM inbox.events WHERE event_id = 'evt_evidence'"); got != "dispute/"+id {
+		t.Fatalf("payload=%s", got)
 	}
 }

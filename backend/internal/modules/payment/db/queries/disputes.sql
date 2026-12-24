@@ -3,7 +3,7 @@ INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id
 VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(external_dispute_id), sqlc.arg(payment_id), sqlc.arg(external_payment_id), sqlc.arg(status), sqlc.arg(opened_at), sqlc.narg(closed_at), sqlc.arg(fetched_at))
 ON CONFLICT (provider, external_dispute_id) DO UPDATE
 SET status = EXCLUDED.status,
-    closed_at = CASE WHEN EXCLUDED.closed_at IS NULL THEN NULL ELSE COALESCE(d.closed_at, EXCLUDED.closed_at) END,
+    closed_at = CASE WHEN d.status = EXCLUDED.status THEN COALESCE(d.closed_at, EXCLUDED.closed_at) ELSE EXCLUDED.closed_at END,
     fetched_at = EXCLUDED.fetched_at
 WHERE d.fetched_at <= EXCLUDED.fetched_at;
 

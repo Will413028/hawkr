@@ -109,12 +109,13 @@ func (s *Service) ReceiveEvent(ctx context.Context, header http.Header, body []b
 	if ev.Kind != EventPayment && ev.Kind != EventRefund && ev.Kind != EventDispute {
 		return nil
 	}
-	route := ev.ObjectID
+	route, payload := ev.ObjectID, body
 	if ev.Kind == EventDispute {
 		route = disputeRouteKey(ev.ObjectID)
+		payload = []byte(route)
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		_, err := s.d.Inbox.Record(ctx, inbox.Event{Provider: p.Name(), EventID: ev.ID, RouteKey: route, Payload: body})
+		_, err := s.d.Inbox.Record(ctx, inbox.Event{Provider: p.Name(), EventID: ev.ID, RouteKey: route, Payload: payload})
 		return err
 	})
 }

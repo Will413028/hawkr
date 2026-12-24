@@ -71,6 +71,33 @@
    "new": "route = ev.ObjectID",
    "test": "internal/modules/payment ^TestADisputeEventOnlyQueuesTheSyncWhichStoresTheDisputeAndMarksTheEventProcessed$",
    "why": "爭議事件的路由鍵不標種類：handler 當成未知的付款，標為已處理、不排同步。"
+  },
+  {
+   "id": "dispute-list-window-too-short",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "3 * 365 * 24 * time.Hour",
+   "new": "30 * 24 * time.Hour",
+   "test": "internal/modules/payment ^TestTheSweepFindsAClosedDisputeThatWasReopenedMonthsLaterWithoutAnEvent$",
+   "why": "補掃只看最近 30 天的爭議：結束後重開而事件漏送的，一直被當成已結束。"
+  },
+  {
+   "id": "close-time-kept-across-statuses",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "CASE WHEN d.status = EXCLUDED.status THEN",
+   "new": "CASE WHEN EXCLUDED.closed_at IS NOT NULL THEN",
+   "test": "internal/modules/payment ^TestAnAppealThatWasNeverReadStillMovesTheCloseTime$",
+   "why": "結束狀態改變時沿用舊的結束時間，清除的起算點過早。"
+  },
+  {
+   "id": "dispute-event-body-stored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/sync.go",
+   "old": "payload = []byte(route)",
+   "new": "payload = body",
+   "test": "internal/modules/payment ^TestADisputeEventIsStoredWithoutItsEvidence$",
+   "why": "爭議事件的本文（含舉證個資）存進 inbox。"
   }
  ]
 }

@@ -16,7 +16,8 @@ import (
 const (
 	disputeSweepInterval = 6 * time.Hour
 	disputeReadIdle      = 6 * time.Hour
-	disputeListWindow    = 30 * 24 * time.Hour
+	disputeListWindow    = 3 * 365 * 24 * time.Hour
+	disputeListTimeout   = 2 * time.Minute
 	disputeProcessor     = "payment.dispute_sync"
 	disputeRoutePrefix   = "dispute/"
 )
@@ -133,7 +134,7 @@ func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {
 		}
 		route = routes[len(routes)-1]
 	}
-	callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, disputeListTimeout)
 	defer cancel()
 	listed, err := p.ListDisputes(callCtx, now.Add(-disputeListWindow))
 	if err != nil {

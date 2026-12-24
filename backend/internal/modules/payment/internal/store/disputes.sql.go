@@ -130,7 +130,7 @@ INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (provider, external_dispute_id) DO UPDATE
 SET status = EXCLUDED.status,
-    closed_at = CASE WHEN EXCLUDED.closed_at IS NULL THEN NULL ELSE COALESCE(d.closed_at, EXCLUDED.closed_at) END,
+    closed_at = CASE WHEN d.status = EXCLUDED.status THEN COALESCE(d.closed_at, EXCLUDED.closed_at) ELSE EXCLUDED.closed_at END,
     fetched_at = EXCLUDED.fetched_at
 WHERE d.fetched_at <= EXCLUDED.fetched_at
 `
