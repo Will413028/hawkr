@@ -168,7 +168,7 @@
   - 驗收：`GOWORK=off go test ./internal/arch/...` 綠。mutation：加一條沒人用的邊、在接線多接一條沒登記的 port、在 integration 測試加一個表外 import、在反向清單加一條而不調高上限，各要失敗。
 - [ ] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；本步驟的 spike 結論要 Will 確認）
   - 範圍：
-    - 先做 spike（產出附件 `spike-payment-creation.md`，不改產品程式）：買家按付款時 payment 為什麼要回頭問 ordering（`payment/internal/charge/service.go:127`）；建單的兩個入口（結帳、接受報價）各在什麼時點知道金額；`payment_orders.payment_id` 是 NOT NULL 外鍵，應收列能不能先於付款列存在；ordering 在結帳交易裡往下寫 payment 會不會撞鎖順序（結帳是新增訂單列，還沒有鎖住既有的 ordering 列）。列出可行的做法與各自要改的表。
+    - spike 已完成（附件 `spike-payment-creation.md`，2026-12-24）：建議入口改叫 `ordering`，由它把訂單金額交給 `payment`，不改資料表與對外 API；等 Will 確認。原問題：買家按付款時 payment 為什麼要回頭問 ordering（`payment/internal/charge/service.go:127`）；建單的兩個入口（結帳、接受報價）各在什麼時點知道金額；`payment_orders.payment_id` 是 NOT NULL 外鍵，應收列能不能先於付款列存在；ordering 在結帳交易裡往下寫 payment 會不會撞鎖順序（結帳是新增訂單列，還沒有鎖住既有的 ordering 列）。列出可行的做法與各自要改的表。
     - 依 spike：消除 `payment`→`ordering` 的 `OrderForPayment` port 與「找不到訂單」的略過分支（`ordering/internal/lifecycle/lifecycle.go:235-237`）。金額或幣別不符改成進付款列的 `ANOMALY`（`payments_status_check` 已有這個值）並出現在後台清單，不再只寫 log。
   - 消費端：`rg -n "OrderForPayment|paymentOrders|bindOrdering" backend/internal`；`api/` 裡付款狀態的 enum 與 admin 的顯示。
   - 不能動：多店一次結帳的 `repeated order_nos`、券群組鎖、鎖順序。
@@ -256,7 +256,7 @@
 | 6a 先停止接單、了結後才關 | 未開始 | | | |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
-| 8 付款建立不再回頭拉資料 | 未開始 | | | |
+| 8 付款建立不再回頭拉資料 | 進行中（spike 完成） | 讀程式，未執行 | 做法等 Will 確認 | |
 | 9 搬只靠外鍵連到店家的資料 | 未開始 | | | |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |
