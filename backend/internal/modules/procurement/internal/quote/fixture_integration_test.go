@@ -160,7 +160,7 @@ type version struct {
 type fakeParties struct{}
 
 func (fakeParties) LockActive(context.Context, int64) error { return nil }
-func (fakeParties) LockOpen(context.Context, int64) error   { return nil }
+func (fakeParties) LockOpen(context.Context, []int64) error { return nil }
 
 type fakeOrders struct{ err error }
 

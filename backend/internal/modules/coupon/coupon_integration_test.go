@@ -93,7 +93,7 @@ func (f *fakeDirectory) facts(id int64) coupon.StoreFact {
 		currency = c
 	}
 	return coupon.StoreFact{
-		StoreID: id, Currency: currency, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], PendingDeletion: f.pendingDeletion[id],
+		StoreID: id, Currency: currency, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], Closing: f.pendingDeletion[id],
 	}
 }
 

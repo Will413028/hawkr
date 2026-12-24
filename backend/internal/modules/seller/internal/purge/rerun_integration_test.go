@@ -63,7 +63,7 @@ func closedStore(t *testing.T, retired bool) (*db.DB, int64) {
 		t.Fatal(err)
 	}
 	closedAt := now.AddDate(-20, 0, 0)
-	exec(t, d, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1, $2, 'ACCOUNT_OWNER'))
+	exec(t, d, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES ($1, $2, '{ACCOUNT_OWNER}', '{}'))
 		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2 WHERE store_id = $1`, storeID, closedAt)
 	if retired {
 		exec(t, d, `UPDATE seller.stores SET retired_at = $2, description = NULL, prize = NULL, website_url = NULL,

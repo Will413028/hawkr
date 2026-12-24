@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -140,10 +141,14 @@ func (f fakeCalendar) Load(context.Context) (*bizcalendar.Calendar, error) {
 type fakeBuyers struct {
 	err       error
 	lockCalls int
+	steps     *[]string
 }
 
 func (f *fakeBuyers) LockActive(context.Context, int64) error {
 	f.lockCalls++
+	if f.steps != nil {
+		*f.steps = append(*f.steps, "lock buyer")
+	}
 	return f.err
 }
 
@@ -152,6 +157,15 @@ type fakeStores struct {
 	quote    seller.ShippingQuote
 	byStore  map[int64]seller.ShippingQuote
 	quoteErr error
+	lockErr  error
+	steps    *[]string
+}
+
+func (f fakeStores) LockOpen(_ context.Context, storeIDs []int64) error {
+	if f.steps != nil {
+		*f.steps = append(*f.steps, fmt.Sprintf("lock stores %v", storeIDs))
+	}
+	return f.lockErr
 }
 
 func (f fakeStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) {
@@ -173,6 +187,7 @@ type fakeCatalog struct {
 	deductErr        error
 	deductCalls      int
 	deductDecrements bool
+	steps            *[]string
 }
 
 func (f *fakeCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
@@ -181,6 +196,9 @@ func (f *fakeCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.U
 
 func (f *fakeCatalog) DeductStock(_ context.Context, _ string, items []catalog.StockItem) error {
 	f.deductCalls++
+	if f.steps != nil {
+		*f.steps = append(*f.steps, "deduct stock")
+	}
 	if f.deductErr != nil {
 		return f.deductErr
 	}
@@ -593,6 +611,50 @@ func TestConfirmCheckoutAllowsBuyingExactRemainingStock(t *testing.T) {
 	}
 	if r.insertedItems[0].Unit != nil || r.insertedItems[0].SkuName != "" {
 		t.Fatalf("expected nil unit and empty sku_name, got %+v", r.insertedItems[0])
+	}
+}
+
+func TestConfirmCheckoutLocksOpenStoresBeforeDeductingStock(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		lockErr error
+		steps   []string
+		reason  apperr.Reason
+	}{
+		{name: "open store", steps: []string{"lock buyer", "lock stores [201]", "deduct stock"}},
+		{name: "store stopped taking orders", lockErr: apperr.FailedPrecondition("closed"), steps: []string{"lock buyer", "lock stores [201]"}, reason: apperr.ReasonProductNotPurchasable},
+		{name: "store gone", lockErr: apperr.NotFound("gone"), steps: []string{"lock buyer", "lock stores [201]"}, reason: apperr.ReasonProductNotPurchasable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var steps []string
+			skuID := uuid.NewV7()
+			r := newFakeRepo()
+			cat := &fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, uuid.NewV7(), 201, 250, 3)}, steps: &steps}
+			svc := newTestServiceWithRepo(t, buildCalendar(t, 2026, 2027), &fakeBuyers{steps: &steps}, fakeStores{quote: sampleShippingQuote(), lockErr: tc.lockErr, steps: &steps}, cat, fakeCoupon{}, &fakeCart{}, r, time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
+
+			_, err := svc.Confirm(context.Background(), model.ConfirmCheckoutInput{
+				Owner:          model.Owner{BuyerID: 101, AccountID: 1},
+				IdempotencyKey: "idem-store-lock",
+				Items:          []model.CheckoutItemInput{{SkuID: skuID, Quantity: 1, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
+				ReceiverName:   "王小明",
+				ReceiverPhone:  "0912345678",
+				Destination:    validTWDest(),
+				StoreSelections: []model.ConfirmStoreSelection{{
+					StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+				}},
+			})
+			if reasonOf(err) != tc.reason || (tc.lockErr == nil) != (err == nil) {
+				t.Fatalf("Confirm() err = %v, reason = %v, want %v", err, reasonOf(err), tc.reason)
+			}
+			if !slices.Equal(steps, tc.steps) {
+				t.Fatalf("steps = %v, want %v", steps, tc.steps)
+			}
+			if tc.lockErr != nil && len(r.insertedOrders) != 0 {
+				t.Fatalf("a store that cannot take orders got %d orders", len(r.insertedOrders))
+			}
+		})
 	}
 }
 

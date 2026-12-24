@@ -15,6 +15,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) reportWithEvidence(t *testing.T, storeID, ownerAccountID int64, names ...string) Report {
@@ -396,7 +397,7 @@ func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
 		t.Fatalf("reports=%d", n)
 	}
 	f.everExposed(t, s.StoreID)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if err := submit(s.StoreID); err != nil {
 		t.Fatalf("曾經公開過、已關閉的店可以通報：%v", err)

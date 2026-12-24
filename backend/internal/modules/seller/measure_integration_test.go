@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -23,7 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) openPeriods(t *testing.T) int64 {
@@ -363,7 +365,7 @@ func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	ends := f.now.Add(24 * time.Hour)
 	review := f.now.Add(24 * time.Hour)
@@ -485,7 +487,7 @@ func TestEscalationCountsTheAccountAcrossStints(t *testing.T) {
 	accountID, a := f.open(t)
 	f.violate(t, a.StoreID, SeverityMedium, MeasureWarning, nil)
 	f.violate(t, a.StoreID, SeverityMedium, MeasureWarning, nil)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	b, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)
@@ -572,7 +574,7 @@ func TestCreateMeasureRequestIDIsIdempotent(t *testing.T) {
 		t.Fatalf("重送回傳目前的狀態：%+v err=%v", r, err)
 	}
 
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if r, err := f.module.CreateMeasure(ctx, in); err != nil || !r.Replayed || r.Measure.ID != first.Measure.ID {
 		t.Fatalf("關店之後重送：%+v err=%v", r, err)
@@ -1047,7 +1049,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 		{"預告終止，店家關閉而結束", 25 * time.Hour, func() (int64, Measure) {
 			accountID, m := termination(GroundNotice)()
 			f.now = base.Add(24 * time.Hour)
-			_, err := f.module.CloseCurrent(ctx, accountID)
+			_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 			must(t, err)
 			f.now = base
 			return accountID, f.measureOf(t, m.ID)
@@ -1793,7 +1795,7 @@ func TestMeasureFollowsTheAccount(t *testing.T) {
 	accountID, s := f.open(t)
 	ends := f.now.Add(24 * time.Hour)
 	f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if _, err := f.module.Apply(ctx, validApply(accountID)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("apply while a measure is active: %v", err)
@@ -1828,7 +1830,7 @@ func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.
 	start := f.now
 	ends := start.Add(24 * time.Hour)
 	v := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if f.openPeriods(t) != 1 {
 		t.Fatal("the period of a suspended seller stays on the closed stint")
@@ -2038,7 +2040,7 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	first := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	reopened, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)
@@ -2172,7 +2174,7 @@ func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
 		t.Fatalf("RevokeMeasure 回應店名=%q want=%q", revoked.StoreName, a.StoreName)
 	}
 
-	if _, err := f.module.CloseCurrent(ctx, accountB); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, accountB); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
@@ -2367,7 +2369,7 @@ func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, _, m := f.appealable(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if _, err := f.module.CurrentStore(ctx, accountID); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("the account must have no current store: %v", err)

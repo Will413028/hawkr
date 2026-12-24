@@ -17,7 +17,7 @@
 1. 沒有登入：unauthenticated。
 2. 呼叫者沒有店：not_found。
 3. `store_id` 不是呼叫者的店：permission_denied。
-4. 店家沒有賣家能力 `CAP_MARKETING`：已關閉回 not_found；停權回 permission_denied 與 `SELLER_SUSPENDED`；等待刪除回 failed_precondition 與 `SELLER_REQUIREMENT_MISSING`（規則在 `backend/docs/modules/seller.md`）。
+4. 店家沒有賣家能力 `CAP_MARKETING`：已關閉回 not_found；停權回 permission_denied 與 `SELLER_SUSPENDED`；關閉中回 failed_precondition 與 `SELLER_REQUIREMENT_MISSING`（規則在 `backend/docs/modules/seller.md`）。
 
 請求格式（ID、分頁、`update_mask`）在授權之前檢查，錯誤是 invalid_argument。
 

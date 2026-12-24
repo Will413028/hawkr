@@ -438,6 +438,14 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		affected = append(affected, done...)
 		updates = append(updates, moreUpdates...)
 	}
+	for _, m := range affected {
+		if m.Kind != string(model.MeasureTermination) {
+			continue
+		}
+		if err := s.d.Closing.ReleaseTermination(ctx, q, m.AccountID, m.ID); err != nil {
+			return revoked, err
+		}
+	}
 	if len(plan.cascadeFindings) > 0 {
 		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
 			Ids: plan.cascadeFindings, Reason: string(model.RevokeCascaded), AdminID: adminID, SystemCause: systemCause,

@@ -63,7 +63,7 @@ func storeOf(id int64, status seller.Status, suspended bool) seller.Store {
 	var st seller.Store
 	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, id+7, "梨山盛花園", status, sanctionsOf(suspended)
 	st.Conditions = seller.Conditions{
-		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.PendingDeletion, KYCApproved: true, TransfersActive: true,
+		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
 	}
 	return st
@@ -246,7 +246,7 @@ func TestPreflightDenials(t *testing.T) {
 		label string
 	}{
 		"停權":   {fixedFn(seller.Active, true), "帳號停權中，無法代行。"},
-		"等待刪除": {fixedFn(seller.PendingDeletion, false), "店家等待刪除，無法代行。"},
+		"等待刪除": {fixedFn(seller.Closing, false), "店家等待刪除，無法代行。"},
 	} {
 		f.storeFn = tc.fn
 		p = preflight(admin, testStore)

@@ -143,7 +143,7 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
 	t.Parallel()
 	suspended := Store{Status: Active, Sanctions: SanctionedBy(EffectiveMeasure{}), Conditions: conds(false, false, false)}
-	pending := Store{Status: PendingDeletion, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotPendingDeletion: false, StoreName: false}}
+	pending := Store{Status: Closing, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotPendingDeletion: false, StoreName: false}}
 	withKYC := func(s Store) Store { s.Conditions.KYCApproved = true; return s }
 	cases := []struct {
 		name  string

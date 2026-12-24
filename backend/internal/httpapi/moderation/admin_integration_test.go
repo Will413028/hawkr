@@ -153,7 +153,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	fakeMedia := media.NewFake()
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, Orders: noOrders{}, KYCMAC: sealtest.MAC(t),
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
 	})

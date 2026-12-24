@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestCreateProductUnderRetiredStoreIsRejectedByWiredModules(t *testing.T) {
@@ -18,7 +19,7 @@ func TestCreateProductUnderRetiredStoreIsRejectedByWiredModules(t *testing.T) {
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
 	storeID, accountID := f.store()
-	if _, err := f.seller.CloseCurrent(ctx, accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.d, f.seller, accountID); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)

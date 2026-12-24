@@ -416,7 +416,7 @@ type StorePendingDeletionParams struct {
 
 var storePendingDeletion = Define(withStore(Definition[StorePendingDeletionParams]{
 	Name:              "store_pending_deletion",
-	IdempotencySource: "seller.StorePendingDeletion.EventID",
+	IdempotencySource: "seller.StoreClosing.EventID",
 	IdempotencyKey:    func(p StorePendingDeletionParams) string { return p.EventID.String() },
 	OccurredAt:        func(p StorePendingDeletionParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StorePendingDeletionParams) int64 { return p.StoreID }),

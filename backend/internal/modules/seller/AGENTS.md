@@ -10,7 +10,7 @@ schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依�
 
 ## 發布的讀取介面
 
-形狀在 `db/pub.sql`，定義在 `db/objects.sql`；消費端只能呼叫函式，改形狀要同一次變更更新 `pub.sql` 與消費端。守門：`TestPubContractsMatchMigrations`（internal/app）。語意與各函式的守門測試見規格 §21。`pub_retired_stores()`（已退場的店）與寫入守門 `LockNotRetired`（`FOR KEY SHARE`）給 im、crm、moderation（店家檢舉人的送出）。`LockOpen` 給接受報價。
+形狀在 `db/pub.sql`，定義在 `db/objects.sql`；消費端只能呼叫函式，改形狀要同一次變更更新 `pub.sql` 與消費端。守門：`TestPubContractsMatchMigrations`（internal/app）。語意與各函式的守門測試見規格 §21。`pub_retired_stores()`（已退場的店）與寫入守門 `LockNotRetired`（`FOR KEY SHARE`）給 im、crm、moderation（店家檢舉人的送出）。`LockOpen` 給結帳與接受報價。
 
 ## 模組內部結構
 
@@ -35,7 +35,7 @@ schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依�
 ## 不負責
 
 - Connect 方法、能力宣告與限流、粉絲數與評價補資料：`internal/httpapi/seller`。
-- 刪帳編排、買家側未結訂單：`accountdeletion`；店家側查詢是本模組的 `Orders` port。
+- 刪帳編排、買家側未結訂單：`accountdeletion`；本模組不查訂單。
 - 通知送達：notification；vendor portal、推薦排行：`agent`、`discovery`。
 
 ## 決策紀錄

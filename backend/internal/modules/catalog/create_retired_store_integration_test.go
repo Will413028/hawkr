@@ -17,7 +17,7 @@ func (f *productFixture) closeStore(accountID int64) {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	if _, err := sellers.CloseCurrent(f.ct, accountID); err != nil {
+	if _, err := sellerfixture.Close(f.ct, f.d, sellers, accountID); err != nil {
 		f.t.Fatal(err)
 	}
 }

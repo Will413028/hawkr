@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) revalidations(s Store) int {
@@ -79,7 +80,7 @@ func TestPurgeInvalidatesTheStorePage(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	accountID, s := f.exposable(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closedAt := f.now
 	before := f.revalidations(s)

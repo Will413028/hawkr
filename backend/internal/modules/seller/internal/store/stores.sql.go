@@ -12,6 +12,29 @@ import (
 	"uuid"
 )
 
+const addClosingReason = `-- name: AddClosingReason :exec
+INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (store_id, kind, source_id) DO NOTHING
+`
+
+type AddClosingReasonParams struct {
+	StoreID  int64
+	Kind     string
+	SourceID uuid.UUID
+	Now      time.Time
+}
+
+func (q *Queries) AddClosingReason(ctx context.Context, arg AddClosingReasonParams) error {
+	_, err := q.db.Exec(ctx, addClosingReason,
+		arg.StoreID,
+		arg.Kind,
+		arg.SourceID,
+		arg.Now,
+	)
+	return err
+}
+
 const adminStoreStats = `-- name: AdminStoreStats :one
 SELECT
   count(*)::int AS total,
@@ -184,6 +207,39 @@ func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
 	return err
 }
 
+const closingReasons = `-- name: ClosingReasons :many
+SELECT store_id, kind, source_id, created_at, measure_id
+FROM seller.store_closing_reasons
+WHERE store_id = $1
+ORDER BY kind, source_id
+`
+
+func (q *Queries) ClosingReasons(ctx context.Context, storeID int64) ([]SellerStoreClosingReason, error) {
+	rows, err := q.db.Query(ctx, closingReasons, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerStoreClosingReason{}
+	for rows.Next() {
+		var i SellerStoreClosingReason
+		if err := rows.Scan(
+			&i.StoreID,
+			&i.Kind,
+			&i.SourceID,
+			&i.CreatedAt,
+			&i.MeasureID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createStore = `-- name: CreateStore :one
 INSERT INTO seller.stores (
     store_code, account_id, store_name, currency, description, contact_phone, region_code, postal_code, administrative_area, locality,
@@ -318,7 +374,7 @@ func (q *Queries) CurrentStore(ctx context.Context, accountID int64) (SellerStor
 }
 
 const currentStoreClosures = `-- name: CurrentStoreClosures :many
-SELECT store_id, closed_at, closed_by, closed_by_measure_id, reopened_at, open_closed_at
+SELECT store_id, closed_at, reasons, termination_measure_ids, reopened_at, open_closed_at
 FROM seller.store_closures
 WHERE store_id = ANY($1::bigint[]) AND reopened_at IS NULL
 `
@@ -335,8 +391,8 @@ func (q *Queries) CurrentStoreClosures(ctx context.Context, storeIds []int64) ([
 		if err := rows.Scan(
 			&i.StoreID,
 			&i.ClosedAt,
-			&i.ClosedBy,
-			&i.ClosedByMeasureID,
+			&i.Reasons,
+			&i.TerminationMeasureIds,
 			&i.ReopenedAt,
 			&i.OpenClosedAt,
 		); err != nil {
@@ -348,6 +404,22 @@ func (q *Queries) CurrentStoreClosures(ctx context.Context, storeIds []int64) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const deleteClosingReason = `-- name: DeleteClosingReason :exec
+DELETE FROM seller.store_closing_reasons
+WHERE store_id = $1 AND kind = $2 AND source_id = $3
+`
+
+type DeleteClosingReasonParams struct {
+	StoreID  int64
+	Kind     string
+	SourceID uuid.UUID
+}
+
+func (q *Queries) DeleteClosingReason(ctx context.Context, arg DeleteClosingReasonParams) error {
+	_, err := q.db.Exec(ctx, deleteClosingReason, arg.StoreID, arg.Kind, arg.SourceID)
+	return err
 }
 
 const endStoreClosure = `-- name: EndStoreClosure :execrows
@@ -725,41 +797,41 @@ func (q *Queries) LockStoreShared(ctx context.Context, storeID int64) (SellerSto
 	return i, err
 }
 
-const markPendingDeletion = `-- name: MarkPendingDeletion :exec
+const markClosing = `-- name: MarkClosing :exec
 UPDATE seller.stores
-SET status = 'PENDING_DELETION',
+SET status = 'CLOSING',
     updated_at = $1
 WHERE store_id = $2 AND status = 'ACTIVE'
 `
 
-type MarkPendingDeletionParams struct {
+type MarkClosingParams struct {
 	Now     time.Time
 	StoreID int64
 }
 
-func (q *Queries) MarkPendingDeletion(ctx context.Context, arg MarkPendingDeletionParams) error {
-	_, err := q.db.Exec(ctx, markPendingDeletion, arg.Now, arg.StoreID)
+func (q *Queries) MarkClosing(ctx context.Context, arg MarkClosingParams) error {
+	_, err := q.db.Exec(ctx, markClosing, arg.Now, arg.StoreID)
 	return err
 }
 
 const openStoreClosure = `-- name: OpenStoreClosure :exec
-INSERT INTO seller.store_closures (store_id, closed_at, closed_by, closed_by_measure_id)
-VALUES ($1, $2, $3, $4)
+INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids)
+VALUES ($1, $2, $3::text[], $4::uuid[])
 `
 
 type OpenStoreClosureParams struct {
-	StoreID           int64
-	Now               time.Time
-	ClosedBy          string
-	ClosedByMeasureID *uuid.UUID
+	StoreID               int64
+	Now                   time.Time
+	Reasons               []string
+	TerminationMeasureIds []uuid.UUID
 }
 
 func (q *Queries) OpenStoreClosure(ctx context.Context, arg OpenStoreClosureParams) error {
 	_, err := q.db.Exec(ctx, openStoreClosure,
 		arg.StoreID,
 		arg.Now,
-		arg.ClosedBy,
-		arg.ClosedByMeasureID,
+		arg.Reasons,
+		arg.TerminationMeasureIds,
 	)
 	return err
 }
@@ -781,6 +853,60 @@ type ReopenStoreParams struct {
 
 func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, reopenStore, arg.Now, arg.StoreID)
+	var i SellerStore
+	err := row.Scan(
+		&i.StoreID,
+		&i.StoreCode,
+		&i.AccountID,
+		&i.Status,
+		&i.Version,
+		&i.StoreName,
+		&i.Currency,
+		&i.Description,
+		&i.LogoKey,
+		&i.LogoAssetID,
+		&i.CoverKey,
+		&i.CoverAssetID,
+		&i.ContactPhone,
+		&i.ContactName,
+		&i.ContactMobile,
+		&i.SupportEmail,
+		&i.RegionCode,
+		&i.PostalCode,
+		&i.AdministrativeArea,
+		&i.Locality,
+		&i.AddressLine1,
+		&i.AddressLine2,
+		&i.Prize,
+		&i.WebsiteUrl,
+		&i.OnboardingCompleted,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PublicUpdatedAt,
+		&i.PiiPurgedAt,
+		&i.FirstExposedAt,
+		&i.CurrentClosedAt,
+		&i.RetiredAt,
+	)
+	return i, err
+}
+
+const resumeStore = `-- name: ResumeStore :one
+UPDATE seller.stores s
+SET status = 'ACTIVE',
+    updated_at = $1
+WHERE s.store_id = $2 AND s.status = 'CLOSING'
+  AND NOT EXISTS (SELECT 1 FROM seller.store_closing_reasons r WHERE r.store_id = s.store_id)
+RETURNING store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at
+`
+
+type ResumeStoreParams struct {
+	Now     time.Time
+	StoreID int64
+}
+
+func (q *Queries) ResumeStore(ctx context.Context, arg ResumeStoreParams) (SellerStore, error) {
+	row := q.db.QueryRow(ctx, resumeStore, arg.Now, arg.StoreID)
 	var i SellerStore
 	err := row.Scan(
 		&i.StoreID,
@@ -912,7 +1038,7 @@ func (q *Queries) StoreByID(ctx context.Context, storeID int64) (SellerStore, er
 }
 
 const storeClosures = `-- name: StoreClosures :many
-SELECT store_id, closed_at, closed_by, closed_by_measure_id, reopened_at, open_closed_at
+SELECT store_id, closed_at, reasons, termination_measure_ids, reopened_at, open_closed_at
 FROM seller.store_closures
 WHERE store_id = $1
 ORDER BY closed_at
@@ -930,8 +1056,8 @@ func (q *Queries) StoreClosures(ctx context.Context, storeID int64) ([]SellerSto
 		if err := rows.Scan(
 			&i.StoreID,
 			&i.ClosedAt,
-			&i.ClosedBy,
-			&i.ClosedByMeasureID,
+			&i.Reasons,
+			&i.TerminationMeasureIds,
 			&i.ReopenedAt,
 			&i.OpenClosedAt,
 		); err != nil {
@@ -1020,6 +1146,38 @@ func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerSt
 			&i.FirstExposedAt,
 			&i.CurrentClosedAt,
 			&i.RetiredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const takeClosingReasons = `-- name: TakeClosingReasons :many
+DELETE FROM seller.store_closing_reasons
+WHERE store_id = $1
+RETURNING store_id, kind, source_id, created_at, measure_id
+`
+
+func (q *Queries) TakeClosingReasons(ctx context.Context, storeID int64) ([]SellerStoreClosingReason, error) {
+	rows, err := q.db.Query(ctx, takeClosingReasons, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerStoreClosingReason{}
+	for rows.Next() {
+		var i SellerStoreClosingReason
+		if err := rows.Scan(
+			&i.StoreID,
+			&i.Kind,
+			&i.SourceID,
+			&i.CreatedAt,
+			&i.MeasureID,
 		); err != nil {
 			return nil, err
 		}

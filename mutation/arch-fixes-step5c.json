@@ -46,15 +46,6 @@
       "why": "紅在 expire_identity_hash 子測試的 \"重跑時已沒有可做的：done=1 ...\"。"
     },
     {
-      "id": "termination-keeps-store-id",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/closing/termination.go",
-      "old": "\t\tstoreID = 0\n",
-      "new": "",
-      "test": "internal/modules/seller ^TestEffectTerminationForgetsTheStoreOfTheRolledBackAttempt$",
-      "why": "紅在 \"重跑時店家已在刪除中，不得再往下處理\"。"
-    },
-    {
       "id": "recompute-keeps-written",
       "stack": "go-integration",
       "file": "backend/internal/modules/discovery/internal/ranking/recompute.go",

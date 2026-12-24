@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -114,7 +115,7 @@ func TestBankFingerprintRowsExpireWithTheStint(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	account, s := f.approvedWithFingerprints(t, fpShared)
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)

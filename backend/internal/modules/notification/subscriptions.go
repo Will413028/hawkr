@@ -76,7 +76,7 @@ func (m *Module) subscriptions() []subscription {
 		notify(in.OnKYCApproved, "kyc_approved"),
 		notify(in.OnKYCRejected, "kyc_rejected"),
 		notify(in.OnCaseInquiryCreated, "store_case_inquiry"),
-		notify(in.OnStorePendingDeletion, "store_pending_deletion"),
+		notify(in.OnStoreClosing, "store_pending_deletion"),
 		notify(in.OnSellerReportReceived, "report_received"),
 		notify(in.OnSellerReportResolved, "seller_report_resolved"),
 		notify(in.OnBuyerDeletionRequested, "buyer_deletion_requested"),

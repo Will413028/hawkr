@@ -76,12 +76,12 @@ ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`�
 | `ShippingFeeConfigured(ctx, storeID)` | 模組內讀取 | 店家是否有預設設定檔，供 catalog 上架檢查與開通任務；不參與 `MissingExposure` 或店家公開上架規則 |
 | `ShippingProfileInStore(ctx, storeID, profileID)` | 模組內讀取 | 設定檔是否屬於該店，供 catalog 寫商品時驗證 |
 | `ListMyShippingOptions` | `CAP_ACCOUNT_SELF_READ` | 店家的寄送選項，依建立順序；帶 `etag` 與 `zone_count`；停權店家可讀 |
-| `CreateMyShippingOption` | `CAP_STOREFRONT_WRITE` | 建立選項（只有名稱），`option_id` 由伺服器產生；同名回 `already_exists`，名稱不合法回 `invalid_argument`，已有 10 個回 `failed_precondition`；停權與等待刪除同設定檔 |
+| `CreateMyShippingOption` | `CAP_STOREFRONT_WRITE` | 建立選項（只有名稱），`option_id` 由伺服器產生；同名回 `already_exists`，名稱不合法回 `invalid_argument`，已有 10 個回 `failed_precondition`；停權與關閉中同設定檔 |
 | `UpdateMyShippingOption` | `CAP_STOREFRONT_WRITE` | 改名，`option_id` 與目前 etag 必填（沒帶 etag 回 `invalid_argument`，過期回 `aborted`＋`VERSION_CONFLICT`）；名稱沒變不寫入、etag 不變 |
 | `DeleteMyShippingOption` | `CAP_STOREFRONT_WRITE` | 需帶 etag，規則見上 |
 | `ListMyShippingProfiles` | `CAP_ACCOUNT_SELF_READ` | 預設檔在前；每筆帶區域、成員、費率（`google.type.Money`）與使用中的商品數（`product_count`，預設檔的數字只算明確指定它的商品）；停權店家可讀 |
 | `GetMyShippingProfile` | `CAP_ACCOUNT_SELF_READ` | 讀一個設定檔，別家店的 ID 回 `not_found` |
-| `CreateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 建立設定檔，不帶 etag；`profile_id` 由伺服器產生。同名回 `already_exists`。金額幣別不一致、小數超過幣別最小單位回 `invalid_argument`；欄位錯誤以 `profile.zones[i]...` 路徑列在 BadRequest。停權與等待刪除不能寫入 |
+| `CreateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 建立設定檔，不帶 etag；`profile_id` 由伺服器產生。同名回 `already_exists`。金額幣別不一致、小數超過幣別最小單位回 `invalid_argument`；欄位錯誤以 `profile.zones[i]...` 路徑列在 BadRequest。停權與關閉中不能寫入 |
 | `UpdateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 整組覆寫，`profile_id` 與目前 etag 必填（沒帶 etag 回 `invalid_argument`，過期回 `aborted`＋`VERSION_CONFLICT`）；其餘規則同建立 |
 | `DeleteMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 需帶 etag；預設檔不能刪（`failed_precondition`）；同一個交易內發出 `ShippingProfileDeleted{StoreID, ProfileID}`（`events.PublishRequired`，訂閱者名稱 `catalog.shipping_profile_deleted`，沒有接線就整筆失敗），catalog 的訂閱者在同一個交易內把使用它的商品改為未指定（用預設）；刪除先鎖設定檔列，所以會等正在檢查該設定檔的商品存檔提交之後才執行 |
 | `ListShippingZoneTemplates` | `CAP_ACCOUNT_SELF_READ` | 平台範本（key 與成員），不帶顯示名稱；`enabled_region_codes` 是運送區目的地的可選國家（`postaladdr.EnabledRegions()`），client 不另寫清單 |

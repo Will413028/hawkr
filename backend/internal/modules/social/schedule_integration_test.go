@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) draft(t *testing.T, storeID int64) social.Post {
@@ -802,7 +803,7 @@ func TestOwnerScheduleIsCanceledWhenTheStoreHasNoRightToPost(t *testing.T) {
 	storeID, accountID := f.exposableStore(t)
 	p := f.draft(t, storeID)
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
-	if _, err := f.sellerMod.CloseCurrent(ctx, accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, accountID); err != nil {
 		t.Fatal(err)
 	}
 	f.advance(time.Hour)

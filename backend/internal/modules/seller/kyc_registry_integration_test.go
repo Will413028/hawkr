@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -649,7 +650,7 @@ func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	if f.count(t, "SELECT count(*) FROM seller.kyc_registration_checks WHERE name IS NOT NULL") != 1 {
 		t.Fatal("測試沒有留下登記資料")
 	}
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)

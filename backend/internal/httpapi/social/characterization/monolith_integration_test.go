@@ -58,10 +58,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type noOrders struct{}
-
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
-
 type noProducts struct{}
 
 func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
@@ -135,7 +131,7 @@ func startMonolith(t *testing.T) *monolith {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	fakeMedia := newMedia()
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, Orders: noOrders{}, KYCMAC: sealtest.MAC(t),
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})

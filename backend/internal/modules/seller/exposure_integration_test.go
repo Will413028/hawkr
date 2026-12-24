@@ -10,6 +10,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) exposable(t *testing.T) (int64, Store) {
@@ -125,7 +126,7 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 		},
 		"closed": func(t *testing.T, f *fixture) int64 {
 			accountID, s := f.exposable(t)
-			_, err := f.module.CloseCurrent(ctx, accountID)
+			_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 			must(t, err)
 			return s.StoreID
 		},
@@ -224,7 +225,7 @@ func TestClosedStintWithAnActiveSuspensionIsNotExposable(t *testing.T) {
 	f := setup(t)
 	accountID, first := f.exposable(t)
 	f.suspend(t, first.StoreID)
-	_, err := f.module.CloseCurrent(context.Background(), accountID)
+	_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 	must(t, err)
 	if got := f.exposed(t, first.StoreID); len(got) != 0 {
 		t.Fatalf("closed stint exposed: %v", got)

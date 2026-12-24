@@ -122,7 +122,7 @@
 | `Module` | `HasStoreSpending` | coupon（MEMBER 資格，經 `internal/app` 接 coupon 的 port） | 買家在店家有沒有實際消費；只回布林，不取整組摘要 |
 | `Module` | `HasOrderBetween` | im（`Orders.OpenOrderBetween`） | — |
 | `Module` | `HasOpenOrders` | accountdeletion、accountsuspension | 以「有無未結訂單」布林取代整組計數 |
-| `Module` | `HasOpenStoreOrders` | seller（`seller.Orders` port） | 以「店家有無未結訂單」布林供賣家關店檢查 |
+| `Module` | `HasOpenStoreOrders` | accountdeletion | 以「店家有無未結訂單」布林供刪帳檢查 |
 | `Module` | `SellerOrderStatusCounts` | internal/app（`seller_dashboard.go`） | 供賣家儀表板讀取各狀態計數 |
 | `Module` | `StoreOrderStats` | discovery | — |
 | `Module` | `StorePeriodOrderStats` | seller 儀表板 | — |

@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -340,7 +341,7 @@ func (f *fixture) storeRetired(t *testing.T, storeID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.stores.owner.CloseCurrent(ctx, store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.stores.owner, store.AccountID); err != nil {
 		t.Fatal(err)
 	}
 	f.advance(retention.Period(retention.StoreClosure) + time.Second)

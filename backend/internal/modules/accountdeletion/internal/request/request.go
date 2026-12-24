@@ -163,7 +163,7 @@ func sameStore(before, current *seller.Store) bool {
 func errStoreChanged() error { return apperr.Unavailable("店家剛剛有變動，請重試") }
 
 func pendingStore(snap snapshot) bool {
-	return snap.store != nil && snap.store.Status == seller.PendingDeletion
+	return snap.store != nil && snap.store.Status == seller.Closing
 }
 
 func (s *Service) brokenInvariant(ctx context.Context, accountID int64, what string, cause error) error {
@@ -180,12 +180,8 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 	if err != nil {
 		return "", err
 	}
-	open := false
 	if !before.deleted {
 		if err := s.withStore(ctx, in.AccountID, &before); err != nil {
-			return "", err
-		}
-		if open, err = s.openOrders(ctx, before); err != nil {
 			return "", err
 		}
 	}
@@ -217,11 +213,15 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 		if !sameStore(before.store, current.store) {
 			return errStoreChanged()
 		}
+		if err := s.lockParticipants(ctx, current); err != nil {
+			return err
+		}
+		open, err := s.openOrders(ctx, current)
+		if err != nil {
+			return err
+		}
 		if open {
 			if err := s.d.Identity.BeginDeletion(ctx, in.AccountID); err != nil {
-				return err
-			}
-			if err := s.lockParticipants(ctx, current); err != nil {
 				return err
 			}
 			if err := s.d.Buyer.BeginDeletion(ctx, current.buyerID); err != nil {
@@ -269,7 +269,6 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 	if err != nil {
 		return "", err
 	}
-	open := false
 	if !before.deleted {
 		if _, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
 			return "", apperr.FailedPrecondition("帳號沒有待完成的刪除")
@@ -277,9 +276,6 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 			return "", err
 		}
 		if err := s.withStore(ctx, accountID, &before); err != nil {
-			return "", err
-		}
-		if open, err = s.openOrders(ctx, before); err != nil {
 			return "", err
 		}
 	}
@@ -317,6 +313,13 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 			now := s.d.Now().UTC()
 			_, err = s.completeRequest(ctx, q, pending, now)
 			state = model.Completed
+			return err
+		}
+		if err := s.lockParticipants(ctx, current); err != nil {
+			return err
+		}
+		open, err := s.openOrders(ctx, current)
+		if err != nil {
 			return err
 		}
 		if open {

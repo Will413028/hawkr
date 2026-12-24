@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestRetiredStoresAndLockNotRetired(t *testing.T) {
@@ -22,7 +23,7 @@ func TestRetiredStoresAndLockNotRetired(t *testing.T) {
 	_, pending := f.open(t)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, pending.StoreID) }))
 	retiredAccount, retired := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, retiredAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, retiredAccount)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(StoreRetireAfter + time.Second)
@@ -82,7 +83,7 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 			INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, until, placed_at)
 			VALUES ('social', $1, 'MEASURE', $2, NULL, $3)`, snapshotID, measure.ID, f.now)
 		must(t, err)
-		_, err = f.module.CloseCurrent(ctx, accountID)
+		_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 		must(t, err)
 		holds = append(holds, evidenceHold{storeID: s.StoreID, measureID: measure.ID, snapshot: snapshotID})
 	}
@@ -116,7 +117,7 @@ func TestLockNotRetiredSkipsTheStoreInRetireBatch(t *testing.T) {
 	defer cancel()
 	retired := record[StoreRetired](f)
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	selected := false
@@ -194,7 +195,7 @@ func TestLockNotRetiredOnRetiredStoreHoldsNoLock(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)

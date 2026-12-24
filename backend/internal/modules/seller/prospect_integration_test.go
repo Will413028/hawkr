@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const prospectAdmin = int64(9001)
@@ -954,7 +955,7 @@ func TestConvertProspectToStore(t *testing.T) {
 	wantKind(t, err, apperr.KindAlreadyExists)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID + 9999, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
@@ -999,7 +1000,7 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	}
 	accountID, oldStint := f.open(t)
 	insertApplication(oldStint.StoreID, "55555555", "DRAFT")
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	newStint, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)

@@ -52,6 +52,7 @@ func (stubBuyers) LockActive(context.Context, int64) error { return nil }
 
 type stubStores struct{}
 
+func (stubStores) LockOpen(context.Context, []int64) error                   { return nil }
 func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { return nil, nil }
 func (stubStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
 	return seller.ShippingQuote{}, nil

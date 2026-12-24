@@ -21,12 +21,12 @@ type Status string
 const (
 	Active Status = "ACTIVE"
 
-	PendingDeletion Status = "PENDING_DELETION"
+	Closing Status = "CLOSING"
 
 	Closed Status = "CLOSED"
 )
 
-func StatusValues() []Status { return []Status{Active, PendingDeletion, Closed} }
+func StatusValues() []Status { return []Status{Active, Closing, Closed} }
 
 type Profile struct {
 	StoreName                                string
@@ -212,12 +212,6 @@ func ClosedByValues() []ClosedBy {
 	return []ClosedBy{ClosedByOwner, ClosedByTermination, ClosedByDeletion}
 }
 
-type Closure struct {
-	ClosedAt  time.Time
-	By        ClosedBy
-	MeasureID *uuid.UUID
-}
-
 type StoreCursor struct {
 	CreatedAt time.Time
 	StoreID   int64
@@ -308,7 +302,14 @@ type StoreUnsuspended struct {
 	StoreID, AccountID, PeriodID int64
 }
 
-type StorePendingDeletion struct {
+type StoreClosing struct {
+	OccurredAt                    time.Time
+	EventID                       uuid.UUID
+	StoreID, StoreCode, AccountID int64
+	Reason                        ClosedBy
+}
+
+type StoreResumed struct {
 	OccurredAt                    time.Time
 	EventID                       uuid.UUID
 	StoreID, StoreCode, AccountID int64

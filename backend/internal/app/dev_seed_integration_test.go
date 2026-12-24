@@ -737,7 +737,7 @@ func closeSeedStore(t *testing.T, d *db.DB, storeID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := module.CloseCurrent(context.Background(), store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(context.Background(), d, module, store.AccountID); err != nil {
 		t.Fatal(err)
 	}
 }

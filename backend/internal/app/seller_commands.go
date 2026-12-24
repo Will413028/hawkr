@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -73,7 +72,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	storeLookup := &sellerStoreAccountLookup{}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, log)
-	module := newSeller(d, bus, jc, id, med, ordering.NewReader(d, time.Now), sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	module := newSeller(d, bus, jc, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(module)
 	storeLookup.bind(module)
 	subscribeCatalogMeasures(bus, catalogModule)

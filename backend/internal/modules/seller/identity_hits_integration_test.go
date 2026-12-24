@@ -9,10 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"uuid"
+
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) hitAccounts(t *testing.T, measureID uuid.UUID, exceptAccount int64, at time.Time) []int64 {
@@ -196,7 +198,7 @@ func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	if got := f.linkedAccountIDs(t, m.ID); !slices.Equal(got, []int64{accountO}) {
 		t.Fatalf("前提：處分時 O 已命中：%v", got)
 	}
-	_, err := f.module.CloseCurrent(ctx, accountS)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountS)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
@@ -231,8 +233,7 @@ func TestEffectiveNoticeTerminationCarriesNoIdentityEffect(t *testing.T) {
 	f.setPayment(t, storeS.StoreID, snap)
 	notice := f.terminate(t, storeS.StoreID, GroundNotice)
 	f.now = f.now.Add(721 * time.Hour)
-	f.orders.open = true
-	f.effect(t, notice)
+	f.enterClosing(t, notice)
 	if !f.effectiveAt(t, notice.AccountID, f.now) {
 		t.Fatal("前提：預告終止已生效")
 	}

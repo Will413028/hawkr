@@ -19,6 +19,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -27,7 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -521,7 +523,7 @@ func TestReconcileDeletesSnapshotsOfEndedSanctions(t *testing.T) {
 	ctx := context.Background()
 	accountID, _ := f.open(t)
 	f.savedDraft(t, kycDraft(accountID))
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	var storeID int64
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT store_id FROM seller.stores WHERE account_id=$1", accountID).Scan(&storeID))
@@ -694,7 +696,7 @@ func TestKYCAuthorizationFollowsTheAccountsCurrentStore(t *testing.T) {
 	}
 	_, err := f.lift(ctx, sanction)
 	must(t, err)
-	_, err = f.module.CloseCurrent(ctx, owner)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, owner)
 	must(t, err)
 	if _, err := f.module.MyKYC(ctx, owner); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("a closed stint's application is not reachable: %v", err)
@@ -1004,7 +1006,7 @@ func TestStartupChecksThatEveryKeyReferencedByTheDatabaseIsConfigured(t *testing
 	modWith := func(macSpec string) *Module {
 		mac, err := seal.ParseMAC(macSpec)
 		must(t, err)
-		return New(Deps{DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Orders: f.orders, KYCMAC: mac, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry, Payment: f.payments,
+		return New(Deps{DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, KYCMAC: mac, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry, Payment: f.payments,
 			Now: func() time.Time { return f.now }, StoreCode: func(time.Time) (int64, error) { return 0, errors.New("unused") }})
 	}
 	oldMAC := "test1:" + b64("test-kyc-hash-hmac-key-000000001")
@@ -1369,7 +1371,7 @@ func TestKYCDocumentAccessOfAPurgedApplicationIsNotFound(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, _, sub := f.submittedWithDocuments(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
@@ -1877,7 +1879,7 @@ func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing
 	fake := media.NewFake()
 	fake.Staged = map[string]media.Visibility{"public-doc": media.VisibilityPublic, "secure-doc": media.VisibilitySecure}
 	m := New(Deps{
-		DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, Orders: f.orders, KYCMAC: sealtest.MAC(t), Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
+		DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, KYCMAC: sealtest.MAC(t), Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
 		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	in := companyDraft(accountID, taxIDOne)

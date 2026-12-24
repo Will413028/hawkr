@@ -12,12 +12,14 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
-	"github.com/jackc/pgx/v5"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -69,7 +71,7 @@ func (f *fixture) completeOrder(o AdminAuthorityOrder, provide *time.Time, notic
 func (f *fixture) closedStore(t *testing.T) (int64, Store) {
 	t.Helper()
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(context.Background(), accountID)
+	_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 	must(t, err)
 	return accountID, s
 }
@@ -213,7 +215,7 @@ func TestAuthorityHoldStopsThePurgeOnlyForTheNamedStoreOrAccount(t *testing.T) {
 	secondStint, err := f.module.Apply(ctx, validApply(storeAccount))
 	must(t, err)
 	f.setContact(t, secondStint.StoreID)
-	_, err = f.module.CloseCurrent(ctx, storeAccount)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, storeAccount)
 	must(t, err)
 	_, free := f.closedStore(t)
 	expiredAccount, expiredStore := f.closedStore(t)
@@ -742,7 +744,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	account, s1 := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	s2, err := f.module.Apply(ctx, validApply(account))
 	must(t, err)
@@ -878,7 +880,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 	}
 	for _, sc := range scenarios {
 		sc.account, sc.store = f.open(t)
-		_, err := f.module.CloseCurrent(ctx, sc.account)
+		_, err := sellerfixture.Close(ctx, f.db, f.module, sc.account)
 		must(t, err)
 	}
 	closedAt := f.now

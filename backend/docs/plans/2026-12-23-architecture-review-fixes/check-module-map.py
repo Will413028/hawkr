@@ -95,8 +95,8 @@ def main():
             problems.append(f"第 {i} 行 {r['object']}：重複")
         listed[r["kind"]].add(r["object"])
     seller = {t for t in tables() if t.startswith("seller.")}
-    if len(seller) != 51:
-        problems.append(f"seller 有 {len(seller)} 張表，盤點時是 51")
+    if len(seller) != 52:
+        problems.append(f"seller 有 {len(seller)} 張表，盤點時是 51，步驟 6a 加 store_closing_reasons 後是 52")
     for kind, want in (("table", tables()), ("package", packages()), ("port", ports()), ("lock", lock_sites())):
         have = listed.get(kind, set())
         if not want:

@@ -7,7 +7,7 @@ WHERE s.status = 'CLOSED'
   AND (sqlc.narg(store_ids)::bigint[] IS NULL OR s.store_id = ANY(sqlc.narg(store_ids)::bigint[]))
   AND (sqlc.narg(after_store_id)::bigint IS NULL OR s.store_id > sqlc.narg(after_store_id)::bigint)
   AND sqlc.arg(now)::timestamptz > CASE
-        WHEN c.closed_by = 'TERMINATION'
+        WHEN 'TERMINATION' = ANY(c.reasons)
         THEN GREATEST(
           c.closed_at + make_interval(hours => sqlc.arg(hours)::int),
           (SELECT max(lt.starts_at) FROM seller.measures lt

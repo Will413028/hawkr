@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestReportFreezesOwnerSnapshotAndCaseHoldsReference(t *testing.T) {
@@ -86,7 +87,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 			return found, err
 		})
 	}))
-	if _, err := f.seller.CloseCurrent(ctx, storeAccount); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.seller, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
 	}
 	f.advance(seller.StoreRetireAfter + time.Second)

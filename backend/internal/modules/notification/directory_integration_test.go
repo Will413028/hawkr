@@ -50,11 +50,6 @@ func (dirNoProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64
 	return nil, nil
 }
 
-type dirNoOrders struct{}
-
-func (dirNoOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
-func (dirNoOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
-
 func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(
@@ -72,7 +67,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	dir := NewDirectory(b, sl)

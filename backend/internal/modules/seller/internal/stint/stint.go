@@ -308,9 +308,18 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 		if !ok {
 			return fmt.Errorf("seller：已關閉的 stint %d 沒有目前的關店紀錄", stores[i].StoreID)
 		}
-		stores[i].Closure = &model.Closure{ClosedAt: r.ClosedAt, By: model.ClosedBy(r.ClosedBy), MeasureID: r.ClosedByMeasureID}
+		closure := ToClosure(r)
+		stores[i].Closure = &closure
 	}
 	return nil
+}
+
+func ToClosure(r store.SellerStoreClosure) model.Closure {
+	reasons := make([]model.ClosedBy, len(r.Reasons))
+	for i, k := range r.Reasons {
+		reasons[i] = model.ClosedBy(k)
+	}
+	return model.Closure{ClosedAt: r.ClosedAt, Reasons: reasons, TerminationMeasureIDs: r.TerminationMeasureIds}
 }
 
 func Invalidate(ctx context.Context, enqueuer jobs.Enqueuer, row store.SellerStore) error {

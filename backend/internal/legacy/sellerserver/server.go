@@ -99,7 +99,7 @@ func lifecycleStatus(s seller.Store) (string, error) {
 		return "suspended", nil
 	case class == sellerreason.Governance:
 		return "suspended_governance", nil
-	case s.Status == seller.PendingDeletion:
+	case s.Status == seller.Closing:
 		return "pending_deletion", nil
 	case s.Status == seller.Active && class == sellerreason.None:
 		return "active", nil

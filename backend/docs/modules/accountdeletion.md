@@ -19,9 +19,9 @@
 ## 3. 申請的受理
 
 - 買家是帳號唯一的買家（一個帳號一生一個買家）。未刪除的帳號沒有現任買家是不變量被破壞：回 internal、記 error log，不查訂單、不寫入、不刪帳。
-- 未結訂單在 transaction 前由 `Orders` port 查：買家以 `buyer_id`；另以帳號目前的店家 `store_id` 查店家側（申請與 `CompletePending` 都一樣）。任一查詢失敗回 unavailable、不寫入、不完成（fail-closed）。
+- 未結訂單在受理的 transaction 內、鎖住帳號列、買家列與店家列之後由 `Orders` port 查：買家以 `buyer_id`；另以帳號目前的店家 `store_id` 查店家側（申請與 `CompletePending` 都一樣）。結帳與接受報價鎖同樣的列，所以查完到寫入之間不會成立新訂單。任一查詢失敗回 unavailable、不寫入、不完成（fail-closed）。`TestAnOrderPlacedWhileTheAccountIsBeingDeletedIsNeverOrphaned`。
 - 沒有未結訂單：同一個 transaction 關閉買家與店家（有店家時）、刪帳號並把申請標為完成。
-- 有未結訂單：買家與店家（有店家時）保留並進入 PENDING_DELETION，申請為 `PENDING_ORDERS`；同一個 transaction 讓帳號進入 PENDING_DELETION（`identity.BeginDeletion`），之後 identity 拒絕授予角色，所以等待期間不會開出新店。
+- 有未結訂單：買家保留並進入 PENDING_DELETION、店家（有店家時）以帳號刪除這個原因進入關閉中（`CLOSING`），申請為 `PENDING_ORDERS`；同一個 transaction 讓帳號進入 PENDING_DELETION（`identity.BeginDeletion`），之後 identity 拒絕授予角色，所以等待期間不會開出新店。
 - 同一個 pending 流程的重送沿用同一筆申請，追加 attempt，不覆寫先前的申請者與原因；管理員接續本人的 pending 申請（或反過來）也追加。
 
 ## 4. 申請者
@@ -33,8 +33,8 @@
 
 - 店家是參與者：交易內讀帳號目前的店家，停權的店家也一樣。沒有未結訂單時，同一個 transaction 關閉買家、關閉店家、刪帳號。店家的關閉與 seller 的關店共用同一個 `close`。
 - 店家的訂單與買家的訂單一樣阻擋刪帳。買家側先查，已有未結訂單就不問店家；有未結訂單時帳號、買家與店家一起進入等待，兩側都結清才完成。沒有覆寫旗標，管理員也不能略過店家的訂單。
-- 交易內重讀店家；與交易前查訂單的不是同一個店家（查完之後店家關閉又重新入駐，或才開店）時回 unavailable 請重試，不寫入。
-- 店家進入等待後，賣家不能自己關店或換店（等待刪除的店家沒有 `CAP_ACCOUNT_CLOSE`）。完成時只關閉已進入等待的店家；等待中的申請遇到不在等待刪除的店家是不變量被破壞，回 internal。
+- 交易內重讀店家；與交易前讀到的不是同一個店家（其間店家關閉又重新入駐，或才開店）時回 unavailable 請重試，不寫入。
+- 店家進入關閉中後，賣家不能自己關店或換店（關閉中的店家沒有 `CAP_ACCOUNT_CLOSE`）。完成時只關閉關閉中的店家；等待中的申請遇到不在關閉中的店家是不變量被破壞，回 internal。
 - 交易內都讀帳號目前的店家：有店家卻沒有 SELLER、或有 SELLER 卻沒有店家，都是不變量被破壞，回 internal、記 error log、不寫入。
 
 ## 6. 完成等待中的申請（CompletePending）與對帳

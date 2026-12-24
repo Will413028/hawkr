@@ -103,7 +103,7 @@ func storeIn(status seller.Status, effective ...seller.EffectiveMeasure) seller.
 	var st seller.Store
 	st.StoreID, st.Status, st.Sanctions = 82, status, seller.SanctionedBy(effective...)
 	st.Conditions = seller.Conditions{
-		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.PendingDeletion, KYCApproved: true, TransfersActive: true,
+		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
 	}
 	return st
@@ -129,7 +129,7 @@ func TestForwardBusinessIdentity(t *testing.T) {
 		{name: "風險停權（舊的管理員停權）", roles: seller2, store: suspendedByRisk(seller.RiskFraud), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1, wantReason: "9603"},
 		{name: "認定停權（舊的治理停權）", roles: seller2, store: storeIn(seller.Active, violationMeasure()), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1, wantReason: "SUSPENDED_GOVERNANCE"},
 		{name: "兩種停權並存：風險優先", roles: seller2, store: storeIn(seller.Active, violationMeasure(), riskMeasure(seller.RiskSecurity)), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1, wantReason: "9603"},
-		{name: "等待刪除", roles: seller2, store: storeIn(seller.PendingDeletion), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1},
+		{name: "等待刪除", roles: seller2, store: storeIn(seller.Closing), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "沒有現任店家", roles: seller2, sellerErr: apperr.NotFound("沒有現任店家"), wantStatus: 500, wantSellerCalls: 1, wantBuyerCalls: 1, logged: "沒有現任店家"},
 		{name: "賣家失敗", roles: seller2, sellerErr: errors.New("seller unavailable"), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "沒有推導過停權狀態", roles: seller2, store: seller.Store{StoreID: 82, Status: seller.Active}, wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
@@ -219,7 +219,7 @@ func TestForwardBusinessIdentity(t *testing.T) {
 }
 
 func TestPendingDeletionKeepsFulfilmentAndDropsBusinessCapabilities(t *testing.T) {
-	got := tokensOf(seller.ActiveCapabilities(seller.CapabilitiesOf(storeIn(seller.PendingDeletion))))
+	got := tokensOf(seller.ActiveCapabilities(seller.CapabilitiesOf(storeIn(seller.Closing))))
 	if slices.Contains(got, "CAP_PRODUCT_MANAGE") || slices.Contains(got, "CAP_MARKETING") || !slices.Contains(got, "CAP_ORDER_FULFILL") {
 		t.Fatalf("等待刪除的能力 = %v", got)
 	}

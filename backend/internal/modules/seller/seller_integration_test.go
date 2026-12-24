@@ -17,6 +17,8 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -39,7 +41,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"uuid"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
@@ -77,30 +79,6 @@ func (q *queue) kinds() []string {
 	return out
 }
 
-type storeOrders struct {
-	mu     sync.Mutex
-	open   bool
-	err    error
-	calls  []int64
-	onCall func()
-}
-
-func (o *storeOrders) HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error) {
-	if _, ok := db.TxFrom(ctx); ok {
-		return false, errors.New("store orders queried inside a transaction")
-	}
-	o.mu.Lock()
-	o.calls = append(o.calls, storeID)
-	hook := o.onCall
-	o.onCall = nil
-	open, err := o.open, o.err
-	o.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
-	return open, err
-}
-
 type logBuf struct {
 	mu sync.Mutex
 	b  strings.Builder
@@ -128,7 +106,6 @@ type fixture struct {
 	media    *mediaProbe
 	payment  *payment.Fake
 	payments *payment.Module
-	orders   *storeOrders
 	products *fakeProductStores
 	registry *fakeRegistry
 	calendar *bizcalendar.Store
@@ -147,7 +124,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
-	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: payment.NewFake(), orders: &storeOrders{}, products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: payment.NewFake(), products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderTargetsRecorded) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderHoldExtended) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderRevoked) error { return nil })
@@ -215,7 +192,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return New(Deps{
-		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Orders: f.orders, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
+		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
 		Now: now, Logger: log, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {
@@ -419,7 +396,7 @@ func TestApplyRejectsSecondStoreAndReonboardsWithNewStint(t *testing.T) {
 	if _, err := f.module.Apply(ctx, validApply(accountID)); apperr.KindOf(err) != apperr.KindAlreadyExists {
 		t.Fatalf("second apply: %v", err)
 	}
-	closed, err := f.module.CloseCurrent(ctx, accountID)
+	closed, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if closed.Status != Closed || closed.Closure == nil || f.isSeller(t, accountID) {
 		t.Fatalf("closed=%+v seller=%v", closed, f.isSeller(t, accountID))
@@ -675,7 +652,7 @@ func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	must(t, err)
 	_, err = f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: withLogo.Version, CoverToken: coverToken, UploaderID: accountID}, nil)
 	must(t, err)
-	closed, err := f.module.CloseCurrent(ctx, accountID)
+	closed, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if closed.LogoKey == nil || closed.CoverKey == nil {
 		t.Fatalf("closed=%+v", closed)
@@ -781,12 +758,12 @@ func TestSuspendedSellerCanCloseStore(t *testing.T) {
 	})
 	accountID, s := f.open(t)
 	f.suspend(t, s.StoreID)
-	closed, err := f.module.CloseCurrent(ctx, accountID)
+	closed, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if closed.Status != Closed || f.isSeller(t, accountID) || len(closedEvents) != 1 || closedEvents[0].StoreID != s.StoreID {
 		t.Fatalf("closed=%+v events=%+v", closed, closedEvents)
 	}
-	if _, err := f.module.CloseCurrent(ctx, accountID); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, accountID); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("close again: %v", err)
 	}
 	review := f.now.Add(7 * 24 * time.Hour)
@@ -799,8 +776,8 @@ func TestDeletionParticipantIdempotency(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var pendingEvents []StorePendingDeletion
-	events.Subscribe(f.bus, func(_ context.Context, e StorePendingDeletion) error {
+	var pendingEvents []StoreClosing
+	events.Subscribe(f.bus, func(_ context.Context, e StoreClosing) error {
 		pendingEvents = append(pendingEvents, e)
 		return nil
 	})
@@ -817,7 +794,7 @@ func TestDeletionParticipantIdempotency(t *testing.T) {
 	}))
 	pending, err := f.module.CurrentStore(ctx, accountID)
 	must(t, err)
-	if pending.Status != PendingDeletion || pending.Version != s.Version {
+	if pending.Status != Closing || pending.Version != s.Version {
 		t.Fatalf("pending=%+v", pending)
 	}
 	if len(pendingEvents) != 1 || pendingEvents[0].StoreID != s.StoreID || pendingEvents[0].AccountID != accountID ||
@@ -893,7 +870,8 @@ func TestChecksMatchGo(t *testing.T) {
 		{"measures", "measures_termination_ground_check", stringsOf(TerminationGroundValues()), true},
 		{"measures", "measures_system_cause_check", stringsOf(MeasureCreatorSystemCauseValues()), true},
 		{"measure_revisions", "measure_revisions_system_cause_check", stringsOf(MeasureRevisionSystemCauseValues()), true},
-		{"store_closures", "store_closures_closed_by_check", stringsOf(ClosedByValues()), true},
+		{"store_closures", "store_closures_reasons_check", stringsOf(ClosedByValues()), true},
+		{"store_closing_reasons", "store_closing_reasons_kind_check", stringsOf(ClosedByValues()), true},
 		{"measure_requests", "measure_requests_kind_check", stringsOf(model.RequestKindValues()), true},
 		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues()), true},
 		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues()), true},
@@ -1004,7 +982,7 @@ func TestSuspensionFollowsTheAccountAcrossStints(t *testing.T) {
 	})
 	accountID, s := f.open(t)
 	result := f.suspend(t, s.StoreID)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if _, err := f.module.Apply(ctx, validApply(accountID)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("apply with an unlifted suspension on a closed stint: %v", err)
@@ -1062,7 +1040,7 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 			t.Fatalf("pending store lost %s: %v", c, err)
 		}
 	}
-	if _, err := f.module.CloseCurrent(ctx, pendingAccount); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, pendingAccount); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("owner closes a pending store: %v", err)
 	}
 }

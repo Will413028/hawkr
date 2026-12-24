@@ -51,7 +51,7 @@ func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnSellerRefundIssued)
 	events.Subscribe(bus, m.OnStoreSuspended)
 	events.Subscribe(bus, m.OnStoreClosed)
-	events.Subscribe(bus, m.OnStorePendingDeletion)
+	events.Subscribe(bus, m.OnStoreClosing)
 }
 
 func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *slog.Logger) (*delegation.Module, error) {

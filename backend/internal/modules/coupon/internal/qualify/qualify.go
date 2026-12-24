@@ -14,13 +14,13 @@ import (
 )
 
 type StoreFact struct {
-	StoreID         int64
-	Currency        string
-	Exists          bool
-	Closed          bool
-	FirstExposed    bool
-	Suspended       bool
-	PendingDeletion bool
+	StoreID      int64
+	Currency     string
+	Exists       bool
+	Closed       bool
+	FirstExposed bool
+	Suspended    bool
+	Closing      bool
 }
 
 type StoreFacts interface {
@@ -132,7 +132,7 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, no
 		if err != nil {
 			return fmt.Errorf("coupon：讀店家 %d 的停權狀態：%w", *c.IssuerStoreID, err)
 		}
-		if fact.Suspended || fact.PendingDeletion {
+		if fact.Suspended || fact.Closing {
 			return model.Precondition(ctx, model.ReasonStoreSuspended)
 		}
 	}

@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
@@ -78,37 +79,26 @@ func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, e
 }
 
 type testOrders struct {
-	mu          sync.Mutex
-	open        bool
-	err         error
-	onCall      func()
-	calls       int
-	storeOpen   bool
-	storeErr    error
-	storeCalls  []int64
-	onStoreCall func()
+	mu         sync.Mutex
+	open       bool
+	err        error
+	calls      int
+	storeOpen  bool
+	storeErr   error
+	storeCalls []int64
 }
 
 func (o *testOrders) HasOpenStoreOrders(_ context.Context, storeID int64) (bool, error) {
 	o.mu.Lock()
 	o.storeCalls = append(o.storeCalls, storeID)
-	hook := o.onStoreCall
-	o.onStoreCall = nil
-	open, err := o.storeOpen, o.storeErr
-	o.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
-	return open, err
+	defer o.mu.Unlock()
+	return o.storeOpen, o.storeErr
 }
 
 func (o *testOrders) HasOpenOrders(context.Context, int64) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls++
-	if o.onCall != nil {
-		o.onCall()
-	}
 	return o.open, o.err
 }
 
@@ -135,7 +125,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), Orders: orders, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
+	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
 	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
@@ -336,15 +326,29 @@ func TestOrdersErrorWritesNothing(t *testing.T) {
 	}
 }
 
-func TestStoreOpenedBetweenOrdersReadAndTransactionWritesNothing(t *testing.T) {
+type beforeAccountLock struct {
+	*identity.Module
+	hook func()
+}
+
+func (b *beforeAccountLock) LockAccount(ctx context.Context, id int64) error {
+	if hook := b.hook; hook != nil {
+		b.hook = nil
+		hook()
+	}
+	return b.Module.LockAccount(ctx, id)
+}
+
+func (f *fixture) requestWithHook(hook func()) *processrequest.Service {
+	return processrequest.New(processrequest.Deps{DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasOpenOrders: f.orders.HasOpenOrders, HasOpenStoreOrders: f.orders.HasOpenStoreOrders, Now: time.Now, NewID: uuid.NewV7})
+}
+
+func TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	id, _ := f.account(t)
-	f.orders.onCall = func() {
-		f.orders.onCall = nil
-		f.store(t, id)
-	}
-	_, err := f.module.Request(context.Background(), RequestInput{AccountID: id, Requester: AccountOwner})
+	s := f.requestWithHook(func() { f.store(t, id) })
+	_, err := s.Request(context.Background(), RequestInput{AccountID: id, Requester: AccountOwner})
 	if apperr.KindOf(err) != apperr.KindUnavailable || f.count(t, id) != 0 {
 		t.Fatalf("err=%v rows=%d", err, f.count(t, id))
 	}
@@ -658,7 +662,7 @@ func TestAdminPendingIncludesStoreAndCompletesIt(t *testing.T) {
 	if a, err := f.identity.Account(ctx, id); err != nil || a.Lifecycle != identity.LifecyclePendingDeletion {
 		t.Fatalf("account=%+v err=%v", a, err)
 	}
-	if f.storeStatus(t, s.StoreID) != seller.PendingDeletion || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
+	if f.storeStatus(t, s.StoreID) != seller.Closing || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
 		t.Fatalf("store=%s buyer=%s", f.storeStatus(t, s.StoreID), f.buyerStatus(t, buyerID))
 	}
 	f.orders.open = false
@@ -713,7 +717,7 @@ func TestPendingStoreCannotBeClosedOrReplacedByOwner(t *testing.T) {
 	if state, err := f.module.Request(ctx, adminRequest(id)); err != nil || state != PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
-	if _, err := f.seller.CloseCurrent(ctx, id); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := sellerfixture.Close(ctx, f.db, f.seller, id); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("owner closes a pending store: %v", err)
 	}
 	if _, err := f.seller.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: id, StoreName: "第二間"}); err == nil {
@@ -782,7 +786,7 @@ func TestAdminRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	if a, err := f.identity.Account(ctx, id); err != nil || a.Deleted || a.Lifecycle != identity.LifecyclePendingDeletion {
 		t.Fatalf("account=%+v err=%v", a, err)
 	}
-	if f.storeStatus(t, s.StoreID) != seller.PendingDeletion || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
+	if f.storeStatus(t, s.StoreID) != seller.Closing || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
 		t.Fatalf("store=%s buyer=%s", f.storeStatus(t, s.StoreID), f.buyerStatus(t, buyerID))
 	}
 	if state, err = f.module.CompletePending(ctx, id); err != nil || state != PendingOrders {
@@ -850,7 +854,7 @@ func TestStoreOrdersErrorFailsClosed(t *testing.T) {
 	if a, err := f.identity.Account(ctx, id); err != nil || a.Deleted {
 		t.Fatalf("account deleted on a failed check: %+v %v", a, err)
 	}
-	if f.storeStatus(t, s.StoreID) != seller.PendingDeletion {
+	if f.storeStatus(t, s.StoreID) != seller.Closing {
 		t.Fatalf("store=%s", f.storeStatus(t, s.StoreID))
 	}
 }
@@ -890,10 +894,10 @@ func TestOwnerRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	if a, err := f.identity.Account(ctx, id); err != nil || a.Deleted || a.Lifecycle != identity.LifecyclePendingDeletion {
 		t.Fatalf("account=%+v err=%v", a, err)
 	}
-	if f.storeStatus(t, s.StoreID) != seller.PendingDeletion || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
+	if f.storeStatus(t, s.StoreID) != seller.Closing || f.buyerStatus(t, buyerID) != "PENDING_DELETION" {
 		t.Fatalf("store=%s buyer=%s", f.storeStatus(t, s.StoreID), f.buyerStatus(t, buyerID))
 	}
-	if _, err := f.seller.CloseCurrent(ctx, id); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := sellerfixture.Close(ctx, f.db, f.seller, id); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("owner closes a pending store: %v", err)
 	}
 	if state, err = f.module.CompletePending(ctx, id); err != nil || state != PendingOrders {
@@ -911,22 +915,22 @@ func TestOwnerRequestIsPendingWhileTheStoreHasOpenOrders(t *testing.T) {
 	}
 }
 
-func TestStoreReplacedAfterTheOrdersCheckWritesNothing(t *testing.T) {
+func TestStoreReplacedAfterTheSnapshotWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	id, _ := f.account(t)
 	first := f.store(t, id)
-	f.orders.onStoreCall = func() {
-		if _, err := f.seller.CloseCurrent(ctx, id); err != nil {
+	service := f.requestWithHook(func() {
+		if _, err := sellerfixture.Close(ctx, f.db, f.seller, id); err != nil {
 			t.Error(err)
 			return
 		}
 		if _, err := f.seller.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: id, StoreName: "新店"}); err != nil {
 			t.Error(err)
 		}
-	}
-	_, err := f.module.Request(ctx, adminRequest(id))
+	})
+	_, err := service.Request(ctx, adminRequest(id))
 	if apperr.KindOf(err) != apperr.KindUnavailable || f.count(t, id) != 0 {
 		t.Fatalf("err=%v count=%d", err, f.count(t, id))
 	}

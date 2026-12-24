@@ -30,24 +30,7 @@ func ScheduleTermination(ctx context.Context, enqueuer jobs.Enqueuer, measureID 
 }
 
 func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
-	storeID, err := s.effect(ctx, measureID)
-	if err != nil || storeID == 0 {
-		return err
-	}
-	open, err := s.d.Orders.HasOpenStoreOrders(ctx, storeID)
-	if err != nil {
-		return fmt.Errorf("seller：確認店家 %d 的未結訂單：%w", storeID, err)
-	}
-	if open {
-		return nil
-	}
-	return s.closeTerminated(ctx, measureID, storeID)
-}
-
-func (s *Service) effect(ctx context.Context, measureID uuid.UUID) (int64, error) {
-	var storeID int64
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		storeID = 0
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		m, err := q.MeasureByID(ctx, measureID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -74,45 +57,14 @@ func (s *Service) effect(ctx context.Context, measureID uuid.UUID) (int64, error
 		if err != nil {
 			return err
 		}
-		if current, ok := currentOf(stores); ok && current.Status == string(model.PendingDeletion) {
-			return nil
-		}
 		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, m.AccountID, at); err != nil {
 			return err
 		}
-		if current, ok := currentOf(stores); ok && current.Status == string(model.Active) {
-			storeID = current.StoreID
-		}
-		return nil
-	})
-	return storeID, err
-}
-
-func (s *Service) closeTerminated(ctx context.Context, measureID uuid.UUID, checked int64) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := store.New(s.d.DB.Conn(ctx))
-		m, err := q.MeasureByID(ctx, measureID)
-		if err != nil {
-			return err
-		}
-		if err := s.d.Identity.LockAccount(ctx, m.AccountID); err != nil {
-			return err
-		}
-		stores, err := q.LockAccountStores(ctx, m.AccountID)
-		if err != nil {
-			return err
-		}
-		if m, err = q.LockMeasure(ctx, measureID); err != nil {
-			return err
-		}
-		if stateOf(m, laterOf(m.StartsAt, s.now())) != model.StateActive {
-			return nil
-		}
 		current, ok := currentOf(stores)
-		if !ok || current.StoreID != checked || current.Status != string(model.Active) {
+		if !ok {
 			return nil
 		}
-		return s.close(ctx, q, current, closer{by: model.ClosedByTermination, measureID: &m.ID})
+		return s.enter(ctx, q, current, model.TerminationClosing(m.ID))
 	})
 }
 

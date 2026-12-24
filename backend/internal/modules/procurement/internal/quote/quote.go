@@ -30,7 +30,7 @@ type Buyers interface {
 }
 
 type Stores interface {
-	LockOpen(ctx context.Context, storeID int64) error
+	LockOpen(ctx context.Context, storeIDs []int64) error
 }
 
 type Orders interface {

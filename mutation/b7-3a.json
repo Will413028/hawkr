@@ -40,8 +40,8 @@
       "id": "seller-suspension-adapter-always-open",
       "stack": "go",
       "file": "backend/internal/app/coupon.go",
-      "old": "\t\tFirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,\n",
-      "new": "\t\tFirstExposed: facts.FirstExposed, Suspended: false, PendingDeletion: facts.PendingDeletion,\n",
+      "old": "\t\tFirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,\n",
+      "new": "\t\tFirstExposed: facts.FirstExposed, Suspended: false, Closing: facts.Closing,\n",
       "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
       "why": "coupon adapter 丟棄 seller facts 的停權事實：停權店家的活動仍領得到、鎖得到（D8 修訂），測試要紅。"
     },
@@ -58,8 +58,8 @@
       "id": "qualify-ignores-store-suspension",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-      "old": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
-      "new": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\t_ = fact.Suspended\n\t\t\t_ = fact.PendingDeletion\n\t\t}\n",
+      "old": "\t\tif fact.Suspended || fact.Closing {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
+      "new": "\t\tif fact.Suspended || fact.Closing {\n\t\t\t_ = fact.Suspended\n\t\t\t_ = fact.Closing\n\t\t}\n",
       "test": "internal/modules/coupon ^TestSuspendedStoreBlocksClaimAndLockButNotRedeem$",
       "why": "判定看到停權卻不擋：賣家發行的活動在店家停權期間仍可領、可鎖，測試要紅。"
     },

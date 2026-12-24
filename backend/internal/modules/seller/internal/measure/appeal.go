@@ -147,7 +147,7 @@ func (s *Service) closedByTermination(ctx context.Context, q *store.Queries, m s
 		return false, err
 	}
 	for _, c := range closures {
-		if c.ClosedBy == string(model.ClosedByTermination) && c.ClosedByMeasureID != nil && *c.ClosedByMeasureID == m.ID {
+		if slices.Contains(c.TerminationMeasureIds, m.ID) {
 			return true, nil
 		}
 	}

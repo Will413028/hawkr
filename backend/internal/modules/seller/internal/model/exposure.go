@@ -105,13 +105,13 @@ type StoreExposure struct {
 }
 
 type StoreFacts struct {
-	StoreID         int64
-	Currency        string
-	Exists          bool
-	Closed          bool
-	FirstExposed    bool
-	Suspended       bool
-	PendingDeletion bool
+	StoreID      int64
+	Currency     string
+	Exists       bool
+	Closed       bool
+	FirstExposed bool
+	Suspended    bool
+	Closing      bool
 }
 
 func HasPublicCard(firstExposedAt *time.Time, exposable bool) bool {

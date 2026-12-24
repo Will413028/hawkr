@@ -75,6 +75,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type adminOrders struct {
@@ -180,7 +181,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	kycMAC := sealtest.MAC(t)
 	sellerMedia := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, Orders: orders, KYCMAC: kycMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
@@ -350,16 +351,9 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.orders.set(false, true)
-	if err := f.module.EffectTermination(ctx, created.Measure.ID); err != nil {
-		t.Fatal(err)
-	}
 	got, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_ACTIVE || got.Msg.GetStore().GetClosure() != nil {
-		t.Fatalf("有未結訂單不關店：%+v", got.Msg.GetStore())
 	}
 	if grounds := terminationGrounds(got.Msg); !got.Msg.GetCanCreateTermination() || !slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_NOTICE) ||
 		slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT) {
@@ -405,8 +399,17 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if !seen[pb.TerminationGround_TERMINATION_GROUND_NOTICE] {
 		t.Fatalf("沒有預告終止：%v", got.Msg.GetAvailableTerminations())
 	}
-	f.orders.set(false, false)
 	if err := f.module.EffectTermination(ctx, created.Measure.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_PENDING_DELETION || got.Msg.GetStore().GetClosure() != nil {
+		t.Fatalf("終止生效只進入關閉中：%+v", got.Msg.GetStore())
+	}
+	if err := sellerfixture.Terminate(ctx, f.db, f.module, created.Measure.ID, s.StoreID); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
@@ -598,7 +601,7 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 		t.Fatalf("attempt: requester=%s operator=%d reason=%q", requester, operator, reason)
 	}
 	closed, err := f.module.Store(ctx, s.StoreID)
-	if err != nil || closed.Closure == nil || closed.Closure.By != seller.ClosedByDeletion {
+	if err != nil || closed.Closure == nil || closed.Closure.Closer() != seller.ClosedByDeletion {
 		t.Fatalf("closure=%+v err=%v", closed.Closure, err)
 	}
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "重送"}))
@@ -622,7 +625,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 		t.Fatalf("state=%v", resp.Msg.GetState())
 	}
 	got := f.deletionState(t, accountID, s.StoreID)
-	if got.accountDeleted || got.storeStatus != seller.PendingDeletion || !got.sellerRole || got.buyerStatus == "CLOSED" || got.requests != 1 || got.attempts != 1 {
+	if got.accountDeleted || got.storeStatus != seller.Closing || !got.sellerRole || got.buyerStatus == "CLOSED" || got.requests != 1 || got.attempts != 1 {
 		t.Fatalf("state=%+v", got)
 	}
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "再試"}))
@@ -754,7 +757,7 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 	accountID, old := f.newSeller(t, "舊店")
 	_, bystander := f.newSeller(t, "旁人的店")
 	id := f.suspendWithRisk(t, old.StoreID)
-	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, accountID); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.module.Apply(ctx, seller.ApplyInput{

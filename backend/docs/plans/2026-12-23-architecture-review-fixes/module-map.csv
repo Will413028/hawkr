@@ -1,6 +1,7 @@
 kind,object,current,writers,same_transaction,destination,basis
 table,seller.stores,seller,onboarding、profile、closing、purge、stint,store_closures、agreement_acceptances（開店）、payout_capabilities（首次公開時間）,留在 seller,店家身分；五個寫入套件都在 seller 內，關店流程模組只經 seller 的狀態轉移方法寫
-table,seller.store_closures,seller,closing,stores（關店、重開同一筆）,留在 seller,狀態轉移的一半；closed_by_measure_id 的外鍵（schema.sql:652）改成不帶外鍵的來源識別
+table,seller.store_closures,seller,closing,stores（關店、重開同一筆）,留在 seller,狀態轉移的一半；步驟 6a-1 起記關閉當時的全部原因與終止措施 id，不帶措施外鍵
+table,seller.store_closing_reasons,seller,closing,stores（進入與解除關閉中）,留在 seller,步驟 6a-1 新增：每個關閉來源一列；關閉時移進 store_closures
 table,seller.cases,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.reports,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.report_supplements,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
@@ -109,7 +110,7 @@ port,coupon.StoreFacts,實作者：seller,,正向且已在表,不變,
 port,coupon.Buyers,實作者：buyer,,正向且已在表,不變,
 port,coupon.Spending,實作者：ordering,,反向保留,保留（唯讀：消費紀錄）,在領券交易內讀（qualify.go:174），不寫入
 port,ordering.Buyers,實作者：buyer,,正向且已在表,不變,
-port,ordering.Stores,實作者：seller,,正向且已在表,步驟 9：運費報價改由 shipping 實作；步驟 6a：加上 LockOpen,結帳沒有鎖店家（F18）
+port,ordering.Stores,實作者：seller,,正向且已在表,步驟 9：運費報價改由 shipping 實作；步驟 6a-1 已加上 LockOpen,結帳在鎖買家後鎖店家（F18）
 port,ordering.Catalog,實作者：catalog,,正向且已在表,不變,
 port,ordering.Cart,實作者：cart,,正向且已在表,不變,
 port,ordering.Coupon,實作者：coupon,,正向且已在表,不變,
@@ -162,7 +163,6 @@ port,moderation.Suspension,實作者：accountsuspension,,正向且已在表,步
 port,seller.Identity,實作者：identity,,正向且已在表,不變,
 port,seller.Media,實作者：media,,正向且已在表,不變,
 port,seller.Payment,實作者：payment,,正向且已在表,不變,
-port,seller.Orders,實作者：ordering,,反向要消除,步驟 6a：刪除，改由 offboarding 問 ordering,closing.go:197、termination.go:37 現在在交易外
 port,seller.ProductStores,實作者：catalog,,反向要消除,步驟 9：瀏覽統計搬進 catalog,rollup.go:48
 port,seller.ProfileProducts,實作者：catalog,,反向要消除,步驟 7：改由 httpapi/seller 問 catalog,shipprofile.go:83
 port,seller.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：改由 moderation 呼叫,match_review.go:125、revoke.go:161
@@ -202,8 +202,8 @@ lock,accountdeletion/internal/request/request.go:Service.lockParticipants#Seller
 lock,accountsuspension/accountsuspension.go:Module.Suspend#Identity.LockAccount,identity.LockAccount,,違反時：停權中又開出店,保留同步鎖（步驟 11 搬到 moderation）,法律義務
 lock,accountsuspension/accountsuspension.go:Module.Unsuspend#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號寫解除紀錄,保留同步鎖（步驟 11 搬到 moderation）,法律義務
 lock,seller/internal/onboarding/onboarding.go:Service.Apply#Identity.LockAccount,identity.LockAccount,,違反時：已刪或停權中的帳號拿到店家,保留同步鎖,法律義務
-lock,seller/internal/closing/closing.go:Service.CloseCurrent#Identity.LockAccount,identity.LockAccount,,違反時：賣家角色與店家狀態不一致,保留同步鎖（隨入口搬到 offboarding）,法律義務
-lock,seller/internal/closing/termination.go:Service.closeTerminated#Identity.LockAccount,identity.LockAccount,,違反時：終止生效但仍有賣家角色,保留同步鎖（隨入口搬到 offboarding）,法律義務
+lock,seller/internal/closing/closing.go:Service.changeOwnStore#Identity.LockAccount,identity.LockAccount,,違反時：賣家角色與店家狀態不一致,保留同步鎖（隨入口搬到 offboarding）,法律義務
+lock,seller/internal/closing/closing.go:Service.CloseIfClosing#Identity.LockAccount,identity.LockAccount,,違反時：關閉與帳號角色異動交錯,保留同步鎖（隨入口搬到 offboarding）,法律義務
 lock,seller/internal/measure/match_review.go:Service.ResolveMatchReview#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號重開店,保留同步鎖（搬到 moderation）,法律義務
 lock,seller/internal/measure/revoke.go:Service.lockForRevoke#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號重開店,保留同步鎖（搬到 moderation）,法律義務
 lock,notification/internal/app/devices.go:Service.lockAccount#Accounts.ShareLockAccount,identity.ShareLockAccount,,違反時：已刪帳號留下推播 token、偏好（個資）,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
@@ -211,6 +211,7 @@ lock,notification/internal/intake/locks.go:LockRecipient#Accounts.ShareLockAccou
 lock,notification/internal/intake/locks.go:LockRecipient#Buyers.ShareLockByAccount,buyer.ShareLockByAccount,,違反時：退場後留下通知列，或把內文寫回已清空的投遞（deliver.go:347）,步驟 12：寫入時檢查加退場清理；要新增定期補掃；結算時在 UPDATE 條件檢查,其餘
 lock,notification/internal/intake/locks.go:LockRecipient#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場後留下通知列，或把內文寫回已清空的投遞（deliver.go:347）,步驟 12：寫入時檢查加退場清理；要新增定期補掃；結算時在 UPDATE 條件檢查,其餘
 lock,ordering/internal/checkout/checkout.go:Service.Confirm#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家成立可付款的訂單,保留同步鎖,金錢
+lock,ordering/internal/checkout/checkout.go:Service.Confirm#Stores.LockOpen,seller.LockOpen,,違反時：關閉中或停權的店成立訂單,保留同步鎖,金錢
 lock,ordering/internal/checkout/checkout.go:Service.Confirm#Coupon.Lock,coupon.Lock,,違反時：同一張券重複折抵,不在分級內：是改券狀態的寫入，不是狀態檢查,金錢
 lock,procurement/internal/quote/accept.go:Service.lockParties#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家成立訂單,保留同步鎖；結帳預覽（checkout.go:32）拆出來改成不鎖的讀取,金錢
 lock,procurement/internal/quote/accept.go:Service.lockParties#Stores.LockOpen,seller.LockOpen,,違反時：已關或停權的店成立訂單,保留同步鎖；結帳預覽同上,金錢

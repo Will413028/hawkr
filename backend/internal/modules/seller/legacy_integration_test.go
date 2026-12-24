@@ -11,6 +11,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type legacyWorld struct {
@@ -30,7 +31,7 @@ func (f *fixture) legacyWorld(t *testing.T) legacyWorld {
 	w.closedAccount, w.closed = f.exposable(t)
 	w.suspension = f.suspend(t, w.suspended.StoreID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, w.deleting.StoreID) }))
-	_, err := f.module.CloseCurrent(ctx, w.closedAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, w.closedAccount)
 	must(t, err)
 	w.reopened, err = f.module.Apply(ctx, validApply(w.closedAccount))
 	must(t, err)
@@ -267,7 +268,7 @@ func TestClosedStintReadsItsSuspensionAndReapplyWaitsUntilItEnds(t *testing.T) {
 	ctx := context.Background()
 	accountID, old := f.exposable(t)
 	measure := f.suspend(t, old.StoreID)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closed, err := f.module.Store(ctx, old.StoreID)
 	must(t, err)

@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type fakeReporters struct {
@@ -88,7 +89,7 @@ func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: clock, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: q, Now: clock, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, reporters)
@@ -233,7 +234,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		t.Errorf("停權措施由 StoreSuspended 通知，不另發：%v → %v", suspension, got)
 	}
 	closedOwner, closedStore := f.storeOwner(t)
-	if _, err := f.sellerMod.CloseCurrent(context.Background(), closedOwner); err != nil {
+	if _, err := sellerfixture.Close(context.Background(), f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
 	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, PeriodID: 9, EventID: uuid.NewV7(), OccurredAt: governanceAt})
@@ -287,7 +288,7 @@ func TestConfirmationEmailsNeverPutTheAddressInAnyJobParams(t *testing.T) {
 	f.contacts.set(owner, storeAddress, identity.ContactEmailVerified)
 	f.contacts.set(buyerAccount, buyerAddr, identity.ContactEmailVerified)
 
-	emit(t, f, seller.StorePendingDeletion{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, seller.StoreClosing{Reason: seller.ClosedByDeletion, StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 	emit(t, f, buyer.BuyerDeletionRequested{BuyerID: buyerID, AccountID: buyerAccount, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 
 	for _, account := range []int64{owner, buyerAccount} {

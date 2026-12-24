@@ -82,7 +82,7 @@ func (s checkoutCouponStores) StoreFacts(ctx context.Context, storeID int64) (co
 	}
 	return coupon.StoreFact{
 		StoreID: facts.StoreID, Currency: facts.Currency, Exists: facts.Exists, Closed: facts.Closed,
-		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,
+		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,
 	}, nil
 }
 

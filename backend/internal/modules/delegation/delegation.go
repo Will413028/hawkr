@@ -459,7 +459,7 @@ func (m *Module) OnStoreClosed(ctx context.Context, e seller.StoreClosed) error 
 	return m.storeNotDelegable(ctx, e.StoreID)
 }
 
-func (m *Module) OnStorePendingDeletion(ctx context.Context, e seller.StorePendingDeletion) error {
+func (m *Module) OnStoreClosing(ctx context.Context, e seller.StoreClosing) error {
 	return m.storeNotDelegable(ctx, e.StoreID)
 }
 

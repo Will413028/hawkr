@@ -15,12 +15,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/jackc/pgx/v5"
+
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/jackc/pgx/v5"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) terminate(t *testing.T, storeID int64, ground TerminationGround) Measure {
@@ -49,6 +51,11 @@ func (f *fixture) storeRow(t *testing.T, storeID int64) Store {
 }
 
 func (f *fixture) effect(t *testing.T, m Measure) {
+	t.Helper()
+	must(t, sellerfixture.Terminate(context.Background(), f.db, f.module, m.ID, m.StoreID))
+}
+
+func (f *fixture) enterClosing(t *testing.T, m Measure) {
 	t.Helper()
 	must(t, f.module.EffectTermination(context.Background(), m.ID))
 }
@@ -135,7 +142,6 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 		t.Fatalf("SCHEDULED 清單=%+v", stores.Items)
 	}
 
-	f.orders.open = true
 	f.now = starts.Add(-time.Microsecond)
 	if got := f.measureOf(t, m.ID).State; got != StateScheduled {
 		t.Fatalf("開始前一微秒 state=%s", got)
@@ -144,19 +150,18 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	if got := f.measureOf(t, m.ID).State; got != StateActive {
 		t.Fatalf("開始的那一刻 state=%s", got)
 	}
-	f.effect(t, m)
-	f.effect(t, m)
+	f.enterClosing(t, m)
+	f.enterClosing(t, m)
 	if !f.isSuspended(t, s.StoreID) || len(suspended.all()) != 1 || suspended.all()[0].StoreID != s.StoreID {
 		t.Fatalf("StoreSuspended 發一次：%+v", suspended.all())
 	}
-	if got := f.storeRow(t, s.StoreID); got.Status != Active || got.Closure != nil || !f.isSeller(t, accountID) {
-		t.Fatalf("有未結訂單不關店：%+v", got)
+	if got := f.storeRow(t, s.StoreID); got.Status != Closing || got.Closure != nil || !f.isSeller(t, accountID) {
+		t.Fatalf("終止生效只進入關閉中：%+v", got)
 	}
 
-	f.orders.open = false
 	f.effect(t, m)
 	closed := f.storeRow(t, s.StoreID)
-	if closed.Status != Closed || closed.Closure == nil || closed.Closure.By != ClosedByTermination || closed.Closure.MeasureID == nil || *closed.Closure.MeasureID != m.ID || f.isSeller(t, accountID) {
+	if closed.Status != Closed || closed.Closure == nil || closed.Closure.Closer() != ClosedByTermination || closed.Closure.MeasureID() == nil || *closed.Closure.MeasureID() != m.ID || f.isSeller(t, accountID) {
 		t.Fatalf("closed=%+v closure=%+v", closed, closed.Closure)
 	}
 	after := f.measureOf(t, m.ID)
@@ -295,34 +300,24 @@ func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *
 	_, s2, _ := f.submitted(t)
 	notice := f.terminate(t, s2.StoreID, GroundNotice)
 	f.now = f.now.Add(721 * time.Hour)
-	f.orders.open = true
-	f.effect(t, notice)
+	f.enterClosing(t, notice)
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", notice.ID); n != 0 {
 		t.Fatalf("21.2 從頭到尾沒有快照：%d", n)
 	}
 }
 
-func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing.T) {
+func TestTerminationStopsTheStoreAndTheCloseKeepsTheMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountID, s := f.open(t)
 	m := f.terminate(t, s.StoreID, GroundCeasedBusiness)
-	f.orders.open = true
-	f.effect(t, m)
-	if f.storeRow(t, s.StoreID).Status != Active {
-		t.Fatal("有未結訂單不關店")
+	f.enterClosing(t, m)
+	if got := f.storeRow(t, s.StoreID); got.Status != Closing || !f.isSeller(t, accountID) {
+		t.Fatalf("store=%+v", got)
 	}
-	f.orders.open, f.orders.err = false, errors.New("offline")
-	if err := f.module.EffectTermination(context.Background(), m.ID); err == nil {
-		t.Fatal("訂單查詢失敗要回錯誤（讓 job 重試），不關店")
-	}
-	if f.storeRow(t, s.StoreID).Status != Active || !f.isSeller(t, accountID) {
-		t.Fatal("查詢失敗不關店")
-	}
-	f.orders.err = nil
 	f.effect(t, m)
 	closed := f.storeRow(t, s.StoreID)
-	if closed.Status != Closed || closed.Closure == nil || closed.Closure.By != ClosedByTermination || *closed.Closure.MeasureID != m.ID || f.isSeller(t, accountID) {
+	if closed.Status != Closed || closed.Closure == nil || closed.Closure.Closer() != ClosedByTermination || *closed.Closure.MeasureID() != m.ID || f.isSeller(t, accountID) {
 		t.Fatalf("closed=%+v", closed)
 	}
 	if row := f.closureOf(t, s.StoreID); row.by == nil || *row.by != "TERMINATION" || row.measureID == nil || *row.measureID != m.ID.String() {
@@ -338,25 +333,6 @@ func TestTerminationClosesTheStoreOnlyWithoutOpenOrdersAndFailsClosed(t *testing
 	}
 }
 
-func TestTerminationRechecksTheMeasureInsideTheClosingTransaction(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	accountID, s := f.open(t)
-	m := f.terminate(t, s.StoreID, GroundCeasedBusiness)
-	f.orders.onCall = func() {
-		current := f.measureOf(t, m.ID)
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: current.Version, Reason: RevokeOther})
-		if err != nil {
-			t.Error(err)
-		}
-	}
-	f.effect(t, m)
-	if got := f.storeRow(t, s.StoreID); got.Status != Active || !f.isSeller(t, accountID) {
-		t.Fatalf("措施已撤銷就不該關店：%+v", got)
-	}
-}
-
 func TestTerminationOfAnAccountWaitingForDeletionIsTerminalAndTheDeletionClosesIt(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -364,12 +340,12 @@ func TestTerminationOfAnAccountWaitingForDeletionIsTerminalAndTheDeletionClosesI
 	_, s := f.open(t)
 	m := f.terminate(t, s.StoreID, GroundCeasedBusiness)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, s.StoreID) }))
-	f.effect(t, m)
-	if got := f.storeRow(t, s.StoreID); got.Status != PendingDeletion || got.Closure != nil {
+	f.enterClosing(t, m)
+	if got := f.storeRow(t, s.StoreID); got.Status != Closing || got.Closure != nil {
 		t.Fatalf("等待刪除的店不由終止關閉：%+v", got)
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.CloseForDeletion(ctx, s.StoreID) }))
-	if row := f.closureOf(t, s.StoreID); row.by == nil || *row.by != "ACCOUNT_DELETION" || row.measureID != nil {
+	if row := f.closureOf(t, s.StoreID); row.by == nil || *row.by != "ACCOUNT_DELETION,TERMINATION" || row.measureID == nil || *row.measureID != m.ID.String() {
 		t.Fatalf("row=%+v", row)
 	}
 	if got := f.measureOf(t, m.ID); got.State != StateActive {
@@ -389,28 +365,18 @@ func TestReconcileTerminationsCoversALostJob(t *testing.T) {
 	if scanned != 1 {
 		t.Fatalf("scanned=%d", scanned)
 	}
+	if got := f.storeRow(t, s.StoreID); got.Status != Closing || got.Closure != nil || !f.isSeller(t, accountID) {
+		t.Fatalf("掃描只讓店家進入關閉中：%+v", got)
+	}
+	must(t, sellerfixture.Finish(ctx, f.db, f.module, s.StoreID))
 	closed := f.storeRow(t, s.StoreID)
-	if closed.Status != Closed || closed.Closure == nil || *closed.Closure.MeasureID != m.ID || f.isSeller(t, accountID) {
+	if closed.Status != Closed || closed.Closure == nil || *closed.Closure.MeasureID() != m.ID {
 		t.Fatalf("closed=%+v", closed)
 	}
 	scanned, err = f.module.ReconcileTerminations(ctx)
 	must(t, err)
 	if scanned != 0 {
 		t.Fatalf("已關店的帳號不再掃描：%d", scanned)
-	}
-	_, s2 := f.open(t)
-	m2 := f.terminate(t, s2.StoreID, GroundBankruptcy)
-	f.orders.open = true
-	_, err = f.module.ReconcileTerminations(ctx)
-	must(t, err)
-	if f.storeRow(t, s2.StoreID).Status != Active {
-		t.Fatal("還有未結訂單")
-	}
-	f.orders.open = false
-	_, err = f.module.ReconcileTerminations(ctx)
-	must(t, err)
-	if got := f.storeRow(t, s2.StoreID); got.Status != Closed || *got.Closure.MeasureID != m2.ID {
-		t.Fatalf("訂單結束後的下一次掃描要關店：%+v", got)
 	}
 }
 
@@ -423,11 +389,11 @@ func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 		reapply bool
 	}{
 		{"賣家在預告期間關店", 24 * time.Hour, func(f *fixture, accountID int64, _ Store) error {
-			_, err := f.module.CloseCurrent(context.Background(), accountID)
+			_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 			return err
 		}, true},
 		{"賣家在生效之後關店", 721 * time.Hour, func(f *fixture, accountID int64, _ Store) error {
-			_, err := f.module.CloseCurrent(context.Background(), accountID)
+			_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 			return err
 		}, true},
 		{"刪帳關店", 24 * time.Hour, func(f *fixture, _ int64, s Store) error {
@@ -492,7 +458,7 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, first := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if _, err := f.createTermination(first.StoreID, GroundNotice, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "店家已關閉。") {
 		t.Fatalf("預告終止只能建在開著的店：%v", err)
@@ -503,7 +469,7 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	}
 	f2 := setup(t)
 	account2, a := f2.open(t)
-	_, err = f2.module.CloseCurrent(ctx, account2)
+	_, err = sellerfixture.Close(ctx, f.db, f2.module, account2)
 	must(t, err)
 	second, err := f2.module.Apply(ctx, validApply(account2))
 	must(t, err)
@@ -557,11 +523,11 @@ func TestStoreClosuresSchemaConstraints(t *testing.T) {
 	_, s := f.open(t)
 	measureID := uuid.NewV7()
 	for name, sql := range map[string]string{
-		"終止合作沒有措施":          `INSERT INTO seller.store_closures (store_id, closed_at, closed_by, reopened_at) VALUES ($1, now(), 'TERMINATION', now())`,
-		"賣家關店卻有措施":          `INSERT INTO seller.store_closures (store_id, closed_at, closed_by, closed_by_measure_id, reopened_at) VALUES ($1, now(), 'ACCOUNT_OWNER', '` + measureID.String() + `', now())`,
-		"不認得的原因":            `INSERT INTO seller.store_closures (store_id, closed_at, closed_by, reopened_at) VALUES ($1, now(), 'ADMIN', now())`,
-		"恢復早於關閉":            `INSERT INTO seller.store_closures (store_id, closed_at, closed_by, reopened_at) VALUES ($1, now(), 'ACCOUNT_OWNER', now() - interval '1 hour')`,
-		"同一個 stint 兩筆目前的紀錄": `INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1, now(), 'ACCOUNT_OWNER'), ($1, now() + interval '1 second', 'ACCOUNT_OWNER')`,
+		"終止合作沒有措施":          `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{TERMINATION}', '{}', now())`,
+		"賣家關店卻有措施":          `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{ACCOUNT_OWNER}', '{` + measureID.String() + `}', now())`,
+		"不認得的原因":            `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{ADMIN}', '{}', now())`,
+		"恢復早於關閉":            `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{ACCOUNT_OWNER}', '{}', now() - interval '1 hour')`,
+		"同一個 stint 兩筆目前的紀錄": `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES ($1, now(), '{ACCOUNT_OWNER}', '{}'), ($1, now() + interval '1 second', '{ACCOUNT_OWNER}', '{}')`,
 	} {
 		if _, err := f.db.Pool().Exec(ctx, sql, s.StoreID); err == nil {
 			t.Errorf("DB 接受了 %s", name)
@@ -587,7 +553,7 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	}
 	closedStore := func() int64 {
 		account, s := f.open(t)
-		_, err := f.module.CloseCurrent(ctx, account)
+		_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 		must(t, err)
 		return s.StoreID
 	}
@@ -598,9 +564,9 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 		"CLOSED 沒有指標":           {"UPDATE seller.stores SET status = 'CLOSED' WHERE store_id = " + id(active.StoreID)},
 		"CLOSED 的指標沒有對應的紀錄":     {"UPDATE seller.stores SET status = 'CLOSED', current_closed_at = now() WHERE store_id = " + id(active.StoreID)},
 		"ACTIVE 卻有指標":           {"UPDATE seller.stores SET current_closed_at = now() WHERE store_id = " + id(active.StoreID)},
-		"目前的紀錄但店家不是 CLOSED":     {"INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES (" + id(active.StoreID) + ", now(), 'ACCOUNT_OWNER')"},
-		"紀錄與指標都在，狀態卻沒有改":        {"INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES (" + id(active.StoreID) + ", now(), 'ACCOUNT_OWNER')", "UPDATE seller.stores SET current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
-		"CLOSED 的指標指向沒有目前紀錄的時間": {"INSERT INTO seller.store_closures (store_id, closed_at, closed_by, reopened_at) VALUES (" + id(active.StoreID) + ", now(), 'ACCOUNT_OWNER', now())", "UPDATE seller.stores SET status = 'CLOSED', current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
+		"目前的紀錄但店家不是 CLOSED":     {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES (" + id(active.StoreID) + ", now(), '{ACCOUNT_OWNER}', '{}')"},
+		"紀錄與指標都在，狀態卻沒有改":        {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES (" + id(active.StoreID) + ", now(), '{ACCOUNT_OWNER}', '{}')", "UPDATE seller.stores SET current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
+		"CLOSED 的指標指向沒有目前紀錄的時間": {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES (" + id(active.StoreID) + ", now(), '{ACCOUNT_OWNER}', '{}', now())", "UPDATE seller.stores SET status = 'CLOSED', current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
 	} {
 		if err := commits(statements...); err == nil {
 			t.Errorf("DB 接受了 %s", name)
@@ -609,7 +575,7 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 
 	closed := id(closedStore())
 	for name, statements := range map[string][]string{
-		"同一個 stint 兩筆目前的紀錄":    {"INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES (" + closed + ", now() + interval '1 second', 'ACCOUNT_OWNER')"},
+		"同一個 stint 兩筆目前的紀錄":    {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES (" + closed + ", now() + interval '1 second', '{ACCOUNT_OWNER}', '{}')"},
 		"恢復營業卻沒有清指標":           {"UPDATE seller.store_closures SET reopened_at = closed_at + interval '1 second' WHERE store_id = " + closed},
 		"恢復營業卻沒有結束目前的紀錄":       {"UPDATE seller.stores SET status = 'ACTIVE', current_closed_at = NULL WHERE store_id = " + closed},
 		"只清指標、狀態仍是 CLOSED":     {"UPDATE seller.stores SET current_closed_at = NULL WHERE store_id = " + closed},
@@ -627,7 +593,7 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	}
 	if err := commits(
 		"UPDATE seller.stores SET status = 'CLOSED', current_closed_at = now() WHERE store_id = "+closed,
-		"INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ("+closed+", now(), 'ACCOUNT_OWNER')",
+		"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES ("+closed+", now(), '{ACCOUNT_OWNER}', '{}')",
 	); err != nil {
 		t.Fatalf("先改店家、後寫紀錄（可延遲）在同一個 transaction 是合法的：%v", err)
 	}
@@ -648,7 +614,7 @@ func TestClosedStoresHaveExactlyOneCurrentClosure(t *testing.T) {
 		}
 	}
 	ownerAccount, _ := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, ownerAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
 	check("賣家自己關店")
 	_, deleted := f.open(t)

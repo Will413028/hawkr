@@ -107,21 +107,37 @@ func (s *Service) StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.St
 	return out, nil
 }
 
-func (s *Service) LockOpen(ctx context.Context, storeID int64) error {
-	if err := model.Positive(storeID); err != nil {
+func (s *Service) LockOpen(ctx context.Context, storeIDs []int64) error {
+	if err := model.Positive(storeIDs...); err != nil {
 		return err
 	}
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("seller：LockOpen 必須在 transaction 內呼叫")
 	}
-	if _, err := store.New(s.d.DB.Conn(ctx)).LockStoreShared(ctx, storeID); err != nil {
-		return model.Error(err)
-	}
-	open, err := s.exposed(ctx, []int64{storeID})
+	ids := slices.Compact(slices.Sorted(slices.Values(storeIDs)))
+	q := store.New(s.d.DB.Conn(ctx))
+	rows, err := q.StoresByIDs(ctx, ids)
 	if err != nil {
 		return err
 	}
-	if len(open) == 0 {
+	if len(rows) != len(ids) {
+		return apperr.NotFound("找不到店家")
+	}
+	order := make([]model.StoreAccount, len(rows))
+	for i, r := range rows {
+		order[i] = model.StoreAccount{StoreID: r.StoreID, AccountID: r.AccountID}
+	}
+	model.SortForLocking(order)
+	for _, o := range order {
+		if _, err := q.LockStoreShared(ctx, o.StoreID); err != nil {
+			return model.Error(err)
+		}
+	}
+	open, err := s.exposed(ctx, ids)
+	if err != nil {
+		return err
+	}
+	if len(open) != len(ids) {
 		return apperr.FailedPrecondition("店家目前沒有營業")
 	}
 	return nil
@@ -689,7 +705,7 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFac
 		facts.Closed = c.store.Status == model.Closed
 		facts.FirstExposed = c.firstExposed
 		facts.Suspended = c.store.Suspended()
-		facts.PendingDeletion = !c.store.Conditions.NotPendingDeletion
+		facts.Closing = !c.store.Conditions.NotPendingDeletion
 	}
 	return facts, nil
 }

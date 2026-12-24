@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) seedBuyerEverywhere(buyerID int64) {
@@ -39,7 +40,7 @@ func (f *fixture) retireStoreErr(storeID int64) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.gate.CloseCurrent(ctx, store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.gate.Module, store.AccountID); err != nil {
 		return err
 	}
 	f.tick.Add(int64((retention.Period(retention.StoreClosure) + time.Second) / time.Second))

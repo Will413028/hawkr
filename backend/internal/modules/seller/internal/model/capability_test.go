@@ -18,7 +18,7 @@ var (
 
 func conditionsOf(status Status, kyc bool) Conditions {
 	return Conditions{
-		Derived: true, Active: status != Closed, NotPendingDeletion: status != PendingDeletion, KYCApproved: kyc, TransfersActive: kyc,
+		Derived: true, Active: status != Closed, NotPendingDeletion: status != Closing, KYCApproved: kyc, TransfersActive: kyc,
 		StoreName: true, Logo: true, Address: true,
 	}
 }
@@ -46,7 +46,7 @@ func statusOf(t *testing.T, statuses []CapabilityStatus, c Capability) Capabilit
 func TestCapabilitiesOfReportsEveryCapabilityConsistently(t *testing.T) {
 	stores := map[string]Store{
 		"active": fullStore(Active, false), "suspended": fullStore(Active, true),
-		"pending": fullStore(PendingDeletion, false), "pending suspended": fullStore(PendingDeletion, true),
+		"pending": fullStore(Closing, false), "pending suspended": fullStore(Closing, true),
 		"closed": fullStore(Closed, false), "bare": {Status: Active}, "no kyc": withoutKYC(fullStore(Active, false)),
 	}
 	order := Requirements()
@@ -98,7 +98,7 @@ func TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist(t *testing.T) {
 }
 
 func TestCapabilitiesOfPendingDeletionWithholdsBusinessCapabilitiesAndClose(t *testing.T) {
-	s := fullStore(PendingDeletion, false)
+	s := fullStore(Closing, false)
 	got := CapabilitiesOf(s)
 	for _, c := range Capabilities() {
 		st := statusOf(t, got, c)
@@ -110,7 +110,7 @@ func TestCapabilitiesOfPendingDeletionWithholdsBusinessCapabilitiesAndClose(t *t
 			t.Fatalf("%s = %+v", c, st)
 		}
 	}
-	both := ActiveCapabilities(CapabilitiesOf(fullStore(PendingDeletion, true)))
+	both := ActiveCapabilities(CapabilitiesOf(fullStore(Closing, true)))
 	if slices.Contains(both, CapAccountClose) || !slices.Contains(both, CapOrderFulfill) {
 		t.Fatalf("pending and suspended=%v", both)
 	}
@@ -126,8 +126,8 @@ func TestCapabilitiesOfClosedStoreHasNoCapability(t *testing.T) {
 
 func TestPublicListingMirrorsMissingExposure(t *testing.T) {
 	variants := []Store{
-		fullStore(Active, false), fullStore(PendingDeletion, false), fullStore(Closed, false), withoutKYC(fullStore(Active, false)),
-		fullStore(Active, true), {Status: Active, Sanctions: NoSanctions()}, {Status: PendingDeletion, Sanctions: sanctionsOf(true)},
+		fullStore(Active, false), fullStore(Closing, false), fullStore(Closed, false), withoutKYC(fullStore(Active, false)),
+		fullStore(Active, true), {Status: Active, Sanctions: NoSanctions()}, {Status: Closing, Sanctions: sanctionsOf(true)},
 	}
 	for _, drop := range []func(*Conditions){
 		func(c *Conditions) { c.StoreName = false }, func(c *Conditions) { c.Logo = false }, func(c *Conditions) { c.Address = false },
@@ -166,7 +166,7 @@ func TestPublicListingIsAStatusNotAnAction(t *testing.T) {
 
 func TestStoreCanAgreesWithCapabilitiesOf(t *testing.T) {
 	for _, s := range []Store{
-		fullStore(Active, false), fullStore(Active, true), fullStore(PendingDeletion, false), fullStore(Closed, false),
+		fullStore(Active, false), fullStore(Active, true), fullStore(Closing, false), fullStore(Closed, false),
 		withoutKYC(fullStore(Active, false)), {Status: Active, Sanctions: NoSanctions()},
 	} {
 		got := CapabilitiesOf(s)
@@ -200,8 +200,8 @@ func TestAuthorizeDenialsCarryTheirReason(t *testing.T) {
 		c    Capability
 		want string
 	}{
-		{"pending deletion", fullStore(PendingDeletion, false), CapStorefrontWrite, "NOT_PENDING_DELETION"},
-		{"pending deletion close", fullStore(PendingDeletion, false), CapAccountClose, "NOT_PENDING_DELETION"},
+		{"pending deletion", fullStore(Closing, false), CapStorefrontWrite, "NOT_PENDING_DELETION"},
+		{"pending deletion close", fullStore(Closing, false), CapAccountClose, "NOT_PENDING_DELETION"},
 	}
 	for _, tc := range cases {
 		ae := errorOf(t, Authorize(tc.s, tc.c))

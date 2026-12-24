@@ -18,6 +18,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type closureRow struct {
@@ -29,7 +30,7 @@ func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
 	t.Helper()
 	var r closureRow
 	ctx := context.Background()
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT closed_by, closed_by_measure_id::text FROM seller.store_closures WHERE store_id = $1 AND reopened_at IS NULL", storeID).Scan(&r.by, &r.measureID))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT array_to_string(reasons, ','), termination_measure_ids[1]::text FROM seller.store_closures WHERE store_id = $1 AND reopened_at IS NULL", storeID).Scan(&r.by, &r.measureID))
 	return r
 }
 
@@ -38,9 +39,9 @@ func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	ownerAccount, owner := f.open(t)
-	closed, err := f.module.CloseCurrent(ctx, ownerAccount)
+	closed, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
-	if closed.Closure == nil || closed.Closure.By != ClosedByOwner || closed.Closure.MeasureID != nil {
+	if closed.Closure == nil || closed.Closure.Closer() != ClosedByOwner || closed.Closure.MeasureID() != nil {
 		t.Fatalf("owner closure=%+v", closed.Closure)
 	}
 	if row := f.closureOf(t, owner.StoreID); row.by == nil || *row.by != "ACCOUNT_OWNER" || row.measureID != nil {
@@ -54,7 +55,7 @@ func TestEveryClosePathRecordsWhoClosedTheStore(t *testing.T) {
 	}
 	read, err := f.module.Store(ctx, deleted.StoreID)
 	must(t, err)
-	if read.Closure == nil || read.Closure.By != ClosedByDeletion {
+	if read.Closure == nil || read.Closure.Closer() != ClosedByDeletion {
 		t.Fatalf("closure=%+v", read.Closure)
 	}
 }
@@ -64,7 +65,7 @@ func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
@@ -74,7 +75,7 @@ func TestTheClosureSurvivesThePIIPurge(t *testing.T) {
 	}
 	read, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if read.StoreName != "" || read.Closure == nil || read.Closure.By != ClosedByOwner {
+	if read.StoreName != "" || read.Closure == nil || read.Closure.Closer() != ClosedByOwner {
 		t.Fatalf("store=%+v closure=%+v", read, read.Closure)
 	}
 }
@@ -84,20 +85,19 @@ func TestClosureSchemaConstraints(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	measureID := uuid.NewV7().String()
 	const current = " WHERE store_id = $1 AND reopened_at IS NULL"
 	for name, sql := range map[string]string{
-		"an unknown closer":                    "UPDATE seller.store_closures SET closed_by = 'SOMEONE'" + current,
-		"the removed admin closer":             "UPDATE seller.store_closures SET closed_by = 'ADMIN'" + current,
-		"termination without a measure":        "UPDATE seller.store_closures SET closed_by = 'TERMINATION'" + current,
-		"termination with a missing measure":   "UPDATE seller.store_closures SET closed_by = 'TERMINATION', closed_by_measure_id = '" + measureID + "'" + current,
-		"owner with a measure":                 "UPDATE seller.store_closures SET closed_by_measure_id = '" + measureID + "'" + current,
-		"a closure without any closer":         "UPDATE seller.store_closures SET closed_by = NULL" + current,
-		"a deletion record with a measure":     "UPDATE seller.store_closures SET closed_by = 'ACCOUNT_DELETION', closed_by_measure_id = '" + measureID + "'" + current,
+		"an unknown reason":                    "UPDATE seller.store_closures SET reasons = '{SOMEONE}'" + current,
+		"the removed admin closer":             "UPDATE seller.store_closures SET reasons = '{ADMIN}'" + current,
+		"termination without a measure":        "UPDATE seller.store_closures SET reasons = '{TERMINATION}'" + current,
+		"owner with a measure":                 "UPDATE seller.store_closures SET termination_measure_ids = '{" + measureID + "}'" + current,
+		"a closure without any reason":         "UPDATE seller.store_closures SET reasons = '{}'" + current,
+		"a deletion record with a measure":     "UPDATE seller.store_closures SET reasons = '{ACCOUNT_DELETION}', termination_measure_ids = '{" + measureID + "}'" + current,
 		"a reopening before the closing":       "UPDATE seller.store_closures SET reopened_at = closed_at - interval '1 second'" + current,
-		"a second current closure":             "INSERT INTO seller.store_closures (store_id, closed_at, closed_by) SELECT store_id, closed_at + interval '1 second', 'ACCOUNT_OWNER' FROM seller.store_closures" + current,
+		"a second current closure":             "INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) SELECT store_id, closed_at + interval '1 second', '{ACCOUNT_OWNER}', '{}' FROM seller.store_closures" + current,
 		"a purged store that still has a logo": "UPDATE seller.stores SET pii_purged_at = now(), store_name = NULL, logo_key = 'x', logo_asset_id = uuidv7() WHERE store_id = $1",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, s.StoreID); err == nil {
@@ -240,7 +240,7 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	}
 	closer, err := f.module.Store(ctx, closing.StoreID)
 	must(t, err)
-	_, err = f.module.CloseCurrent(ctx, closer.AccountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, closer.AccountID)
 	must(t, err)
 	f.suspend(t, farm.StoreID)
 
@@ -261,7 +261,7 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	if got := idsOf(StoreListInput{Statuses: []Status{Closed, Active}}); len(got) != 4 {
 		t.Fatalf("closed+active=%v", got)
 	}
-	if got := idsOf(StoreListInput{Statuses: []Status{PendingDeletion}}); len(got) != 0 {
+	if got := idsOf(StoreListInput{Statuses: []Status{Closing}}); len(got) != 0 {
 		t.Fatalf("pending=%v", got)
 	}
 	if got := idsOf(StoreListInput{Query: "小農"}); !slices.Equal(got, []int64{farm.StoreID}) {
@@ -360,7 +360,7 @@ func TestAdminStoreStats(t *testing.T) {
 	f.openAt(t, taipeiOct1.Add(10*24*time.Hour), "十月的店二")
 	closedAccount, _ := f.open(t)
 	f.now = taipeiOct1.Add(time.Hour)
-	_, err := f.module.CloseCurrent(ctx, closedAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, closedAccount)
 	must(t, err)
 	_, _, _ = f.submitted(t)
 	_, _, toApprove := f.submitted(t)
@@ -493,7 +493,7 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount}); !slices.Equal(got, []int64{bound.StoreID}) {
 		t.Fatalf("account=%v", got)
 	}
-	_, err := f.module.CloseCurrent(ctx, boundAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, boundAccount)
 	must(t, err)
 	reopened, err := f.module.Apply(ctx, validApply(boundAccount))
 	must(t, err)
@@ -555,7 +555,7 @@ func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
 	_, a := f.open(t)
 	_, b := f.open(t)
 	ownerAccount, closing := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, ownerAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
 
 	got, err := f.module.StoresByIDs(ctx, []int64{b.StoreID, closing.StoreID, a.StoreID, b.StoreID})

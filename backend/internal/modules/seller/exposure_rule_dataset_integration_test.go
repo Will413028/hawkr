@@ -14,6 +14,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type exposureCase struct {
@@ -67,12 +68,12 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	add("等待刪除", id, []Requirement{RequirementNotPendingDeletion}, nil)
 
 	accountID, id := exposable()
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	add("已關閉", id, []Requirement{RequirementActive}, nil)
 
 	accountID, id = exposable()
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	exec(`UPDATE seller.stores SET retired_at = $2, pii_purged_at = $2, store_name = NULL, description = NULL, contact_phone = NULL, contact_name = NULL,
 		contact_mobile = NULL, support_email = NULL, region_code = NULL, postal_code = NULL, administrative_area = NULL, locality = NULL, address_line1 = NULL, address_line2 = NULL, prize = NULL, website_url = NULL,

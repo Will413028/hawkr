@@ -56,10 +56,6 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type noOrders struct{}
-
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
-
 type noProducts struct{}
 
 func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
@@ -104,7 +100,7 @@ func (s sellerStores) StoreFacts(ctx context.Context, storeID int64) (coupon.Sto
 	}
 	return coupon.StoreFact{
 		StoreID: facts.StoreID, Currency: facts.Currency, Exists: facts.Exists, Closed: facts.Closed,
-		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,
+		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,
 	}, nil
 }
 
@@ -159,7 +155,7 @@ func startMonolith(t *testing.T) *monolith {
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: newMedia(), Orders: noOrders{}, KYCMAC: sealtest.MAC(t),
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: newMedia(), KYCMAC: sealtest.MAC(t),
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})

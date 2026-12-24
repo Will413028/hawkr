@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const testTaxID = "33330333"
@@ -471,7 +472,11 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
 	id := f.createMeasure(t, seller.MeasureWarning)
+	storeID := f.storeID(t)
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := sellerfixture.Finish(ctx, f.db, f.module, storeID); err != nil {
 		t.Fatal(err)
 	}
 	if f.isSeller(t) {

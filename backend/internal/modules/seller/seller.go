@@ -52,10 +52,6 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Orders interface {
-	HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error)
-}
-
 type Calendar interface {
 	Load(context.Context) (*bizcalendar.Calendar, error)
 }
@@ -73,7 +69,6 @@ type Deps struct {
 	Identity *identity.Module
 
 	Media  model.Media
-	Orders Orders
 	KYCMAC *seal.MAC
 
 	Payment *payment.Module
@@ -108,7 +103,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.Orders == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
+	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}
 	if d.Now == nil {
@@ -123,7 +118,7 @@ func New(d Deps) *Module {
 	exposures := exposure.New()
 	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Now: d.Now})
 	closings := closing.New(closing.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Orders: d.Orders, Now: d.Now,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Now: d.Now,
 	})
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
@@ -277,6 +272,8 @@ type ClosedBy = model.ClosedBy
 
 type Closure = model.Closure
 
+type ClosingReason = model.ClosingReason
+
 type StoreOpening = model.StoreOpening
 
 type OpeningBlocker = model.OpeningBlocker
@@ -352,7 +349,7 @@ func ClosedByValues() []ClosedBy { return model.ClosedByValues() }
 const (
 	Active = model.Active
 
-	PendingDeletion = model.PendingDeletion
+	Closing = model.Closing
 
 	Closed = model.Closed
 )
@@ -478,6 +475,14 @@ func (m *Module) CloseCurrent(ctx context.Context, accountID int64) (Store, erro
 	return m.closing.CloseCurrent(ctx, accountID)
 }
 
+func (m *Module) CancelClosing(ctx context.Context, accountID int64) (Store, error) {
+	return m.closing.CancelClosing(ctx, accountID)
+}
+
+func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {
+	return m.closing.CloseIfClosing(ctx, storeID)
+}
+
 func (m *Module) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
 	return m.closing.EffectTermination(ctx, measureID)
 }
@@ -506,8 +511,8 @@ func (m *Module) LockNotRetired(ctx context.Context, storeID int64) error {
 	return m.closing.LockNotRetired(ctx, storeID)
 }
 
-func (m *Module) LockOpen(ctx context.Context, storeID int64) error {
-	return m.profile.LockOpen(ctx, storeID)
+func (m *Module) LockOpen(ctx context.Context, storeIDs []int64) error {
+	return m.profile.LockOpen(ctx, storeIDs)
 }
 
 type StoreAccount = model.StoreAccount

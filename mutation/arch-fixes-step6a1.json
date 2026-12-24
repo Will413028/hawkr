@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "checkout-skips-store-lock",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/checkout/checkout.go",
+      "old": "if err := s.d.Stores.LockOpen(ctx, storeIDs); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/ordering/internal/checkout ^TestConfirmCheckoutLocksOpenStoresBeforeDeductingStock$",
+      "why": "結帳不鎖店家，關閉前一刻仍成立訂單"
+    },
+    {
+      "id": "lock-open-takes-no-store-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "if _, err := q.LockStoreShared(ctx, o.StoreID); err != nil {",
+      "new": "if _, err := o.StoreID, error(nil); err != nil {",
+      "test": "internal/modules/seller ^TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders$",
+      "why": "不鎖店家，關閉不等進行中的結帳"
+    },
+    {
+      "id": "lock-open-skips-recheck",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/profile.go",
+      "old": "if len(open) != len(ids) {",
+      "new": "if len(open) > len(ids) {",
+      "test": "internal/modules/seller ^TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders$",
+      "why": "鎖住後不重查可接單，關閉中的店仍可下單"
+    },
+    {
+      "id": "release-ignores-remaining-reasons",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "\n  AND NOT EXISTS (SELECT 1 FROM seller.store_closing_reasons r WHERE r.store_id = s.store_id)",
+      "new": "",
+      "test": "internal/modules/seller ^TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked$",
+      "why": "撤銷一筆終止就回到營業"
+    },
+    {
+      "id": "entering-overwrites-reasons",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/closing/closing.go",
+      "old": "\treturn q.AddClosingReason(ctx,",
+      "new": "\tif _, err := q.TakeClosingReasons(ctx, storeID); err != nil {\n\t\treturn err\n\t}\n\treturn q.AddClosingReason(ctx,",
+      "test": "internal/modules/seller ^TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked$",
+      "why": "後進入的來源蓋掉先前的原因"
+    },
+    {
+      "id": "reopen-looks-at-first-reason",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/model/closing.go",
+      "old": "for _, k := range c.Reasons {",
+      "new": "for _, k := range c.Reasons[:1] {",
+      "test": "internal/modules/seller/internal/model ^TestOnlyRevokingEveryTerminationUndoesAClosure$",
+      "why": "只看第一個原因就重開"
+    },
+    {
+      "id": "reopen-looks-at-first-measure",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/model/closing.go",
+      "old": "for _, id := range c.TerminationMeasureIDs {",
+      "new": "for _, id := range c.TerminationMeasureIDs[:1] {",
+      "test": "internal/modules/seller/internal/model ^TestOnlyRevokingEveryTerminationUndoesAClosure$",
+      "why": "只看第一筆終止就重開"
+    },
+    {
+      "id": "stores-locked-by-store-order",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/model/closing.go",
+      "old": "return cmp.Or(cmp.Compare(a.AccountID, b.AccountID), cmp.Compare(a.StoreID, b.StoreID))",
+      "new": "return cmp.Or(cmp.Compare(a.StoreID, b.StoreID), cmp.Compare(a.AccountID, b.AccountID))",
+      "test": "internal/modules/seller/internal/model ^TestStoresAreLockedByAccountBeforeStore$",
+      "why": "鎖序改成店家遞增，與帳號遞增的路徑死鎖"
+    }
+  ]
+}

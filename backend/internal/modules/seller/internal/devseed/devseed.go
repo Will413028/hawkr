@@ -73,6 +73,7 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.violations WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.suspension_periods WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.store_blocks WHERE store_id = ANY($1)`,
+	`DELETE FROM seller.store_closing_reasons WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.report_case_moves WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.report_evidence WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.report_supplements WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1))`,

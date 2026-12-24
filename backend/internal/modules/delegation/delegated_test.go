@@ -43,7 +43,7 @@ func storeIn(status seller.Status) seller.Store {
 	var st seller.Store
 	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = 5, 12, "梨山盛花園", status, seller.NoSanctions()
 	st.Conditions = seller.Conditions{
-		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.PendingDeletion, KYCApproved: true, TransfersActive: true,
+		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
 	}
 	return st
@@ -345,8 +345,8 @@ func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 	for name, trigger := range map[string]func(*Module) error{
 		"StoreSuspended": func(m *Module) error { return m.OnStoreSuspended(t.Context(), seller.StoreSuspended{StoreID: 5}) },
 		"StoreClosed":    func(m *Module) error { return m.OnStoreClosed(t.Context(), seller.StoreClosed{StoreID: 5}) },
-		"StorePendingDeletion": func(m *Module) error {
-			return m.OnStorePendingDeletion(t.Context(), seller.StorePendingDeletion{StoreID: 5})
+		"StoreClosing": func(m *Module) error {
+			return m.OnStoreClosing(t.Context(), seller.StoreClosing{StoreID: 5})
 		},
 	} {
 		var got int64

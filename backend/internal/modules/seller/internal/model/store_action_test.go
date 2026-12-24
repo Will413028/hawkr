@@ -11,7 +11,7 @@ import (
 
 func storeIn(status Status, suspended bool) Store {
 	s := Store{Status: status, Sanctions: NoSanctions(), Conditions: Conditions{
-		Derived: true, Active: status != Closed, NotPendingDeletion: status != PendingDeletion,
+		Derived: true, Active: status != Closed, NotPendingDeletion: status != Closing,
 	}}
 	if suspended {
 		s.Sanctions = SanctionedBy(EffectiveMeasure{Kind: MeasureSuspension})
@@ -19,7 +19,7 @@ func storeIn(status Status, suspended bool) Store {
 	return s
 }
 
-var allStatuses = []Status{Active, PendingDeletion, Closed}
+var allStatuses = []Status{Active, Closing, Closed}
 
 func reasonsEqual(got []StoreActionUnavailableReason, want ...StoreActionUnavailableReason) bool {
 	return slices.Equal(got, want)
@@ -144,7 +144,7 @@ func TestKYCReviewReasonsPerState(t *testing.T) {
 		{"營運中、審核中", storeIn(Active, false), submitted, nil, nil, nil, true},
 		{"已關閉", storeIn(Closed, false), submitted,
 			[]StoreActionUnavailableReason{StoreReasonStoreClosed}, []StoreActionUnavailableReason{StoreReasonStoreClosed}, []StoreActionUnavailableReason{StoreReasonStoreClosed}, false},
-		{"等待刪除", storeIn(PendingDeletion, false), submitted,
+		{"等待刪除", storeIn(Closing, false), submitted,
 			[]StoreActionUnavailableReason{StoreReasonStorePendingDeletion}, []StoreActionUnavailableReason{StoreReasonStorePendingDeletion}, []StoreActionUnavailableReason{StoreReasonStorePendingDeletion}, false},
 		{"停權：核准不行、退回與重新查詢照舊", storeIn(Active, true), submitted,
 			[]StoreActionUnavailableReason{StoreReasonAccountSuspended}, nil, nil, false},

@@ -71,7 +71,10 @@ func (s *Service) OnCaseInquiryCreated(ctx context.Context, e seller.CaseInquiry
 	})
 }
 
-func (s *Service) OnStorePendingDeletion(ctx context.Context, e seller.StorePendingDeletion) error {
+func (s *Service) OnStoreClosing(ctx context.Context, e seller.StoreClosing) error {
+	if e.Reason != seller.ClosedByDeletion {
+		return nil
+	}
 	return s.Accept(ctx, "store_pending_deletion", registry.StorePendingDeletionParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 

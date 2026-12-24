@@ -43,6 +43,7 @@ type Buyers interface {
 }
 
 type Stores interface {
+	LockOpen(ctx context.Context, storeIDs []int64) error
 	StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error)
 	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error)
 }
@@ -384,6 +385,17 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		if err := s.d.Buyers.LockActive(ctx, normIn.Owner.BuyerID); err != nil {
 			if kind := apperr.KindOf(err); kind == apperr.KindNotFound || kind == apperr.KindFailedPrecondition {
 				return apperr.FailedPrecondition("%s", text.OrderingBuyerInactive(l))
+			}
+			return err
+		}
+
+		storeIDs := make([]int64, len(prepared.stores))
+		for i, ps := range prepared.stores {
+			storeIDs[i] = ps.storeID
+		}
+		if err := s.d.Stores.LockOpen(ctx, storeIDs); err != nil {
+			if kind := apperr.KindOf(err); kind == apperr.KindNotFound || kind == apperr.KindFailedPrecondition {
+				return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 			}
 			return err
 		}

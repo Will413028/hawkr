@@ -4,4 +4,4 @@
 
 ## 不變量
 
-- 關店只走 `closing.close()`，紀錄只在 `store_closures`，自己關店先查未結訂單。守門：`TestEveryClosePathRecordsWhoClosedTheStore`。規格：§11。
+- 關店分兩段：各來源只在 `store_closing_reasons` 記原因、讓店家進入 `CLOSING`（不查訂單）；關閉只走 `closing.close()`，當時的全部原因移進 `store_closures`。守門：`TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked`、`TestEveryClosePathRecordsWhoClosedTheStore`。規格：§11。

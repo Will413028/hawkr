@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) deleteComment(t *testing.T, buyerID int64, id uuid.UUID) {
@@ -377,7 +378,7 @@ func TestRetiredStoreCannotSubmitAsReporter(t *testing.T) {
 	if wantReports != 1 || wantRequests != 1 || wantSubmitted != 1 {
 		t.Fatalf("退場前各有一筆：%d %d %d", wantReports, wantRequests, wantSubmitted)
 	}
-	if _, err := f.seller.CloseCurrent(ctx, storeAccount); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.seller, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
 	}
 	f.advance(retention.Period(retention.StoreClosure) + time.Second)

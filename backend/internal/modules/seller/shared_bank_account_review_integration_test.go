@@ -12,6 +12,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const sharedBankKind = "SHARED_BANK_ACCOUNT"
@@ -165,7 +166,7 @@ func TestSharedBankAccountStoreIsTheSameAsTheLinkedAccountRow(t *testing.T) {
 	f.tick(time.Hour)
 	accountO, firstStint := f.approvedWithFingerprints(t, fpShared)
 	f.tick(time.Hour)
-	_, err := f.module.CloseCurrent(ctx, accountO)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountO)
 	must(t, err)
 	second, err := f.module.Apply(ctx, validApply(accountO))
 	must(t, err)

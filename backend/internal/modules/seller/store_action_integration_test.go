@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
@@ -77,7 +78,7 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 	if len(open.CreateMeasure) != 0 {
 		t.Fatalf("營運中的店可以建立措施：%v", open.CreateMeasure)
 	}
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closed, err := f.module.StoreWithActiveMeasures(ctx, s.StoreID)
 	must(t, err)
@@ -329,7 +330,7 @@ func TestAwaitingReviewIsOneDefinitionAcrossTheQueueTheListAndTheStats(t *testin
 		queue[id] = true
 	}
 	list := map[int64]bool{}
-	page, err := f.module.AdminStores(ctx, StoreListInput{KYCAwaitingReview: true, Statuses: []Status{Active, PendingDeletion, Closed}})
+	page, err := f.module.AdminStores(ctx, StoreListInput{KYCAwaitingReview: true, Statuses: []Status{Active, Closing, Closed}})
 	must(t, err)
 	for _, item := range page.Items {
 		list[item.Store.StoreID] = true

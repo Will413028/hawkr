@@ -51,6 +51,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -58,15 +59,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
-
-type orders struct{ open bool }
-
-func (o *orders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return o.open, nil }
 
 type noDashboardOrders struct{}
 
@@ -101,7 +99,7 @@ type fixture struct {
 	dbText     func(t *testing.T, query string) string
 	inTx       func(context.Context, func(context.Context) error) error
 	accountID  int64
-	orders     *orders
+	db         *db.DB
 	adminTok   string
 	registry   *fakeRegistry
 	otherID    int64
@@ -162,12 +160,11 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	registry := &fakeRegistry{}
-	o := &orders{}
 	kycMAC := sealtest.MAC(t)
 	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	staged := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: staged, Orders: o, KYCMAC: kycMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: staged, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
 		Payment: payments,
 	})
@@ -193,7 +190,7 @@ func setup(t *testing.T) *fixture {
 		other:    sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(otherToken)...),
 		public:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
 		signedIn: sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
-		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, orders: o, adminTok: adminToken,
+		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, db: d, adminTok: adminToken,
 		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, media: staged,
 		inTx: d.InTx,
 		dbText: func(t *testing.T, query string) string {
@@ -652,7 +649,11 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	if regions := tpl.Msg.GetEnabledRegionCodes(); !slices.Equal(regions, []string{"TW"}) {
 		t.Fatalf("enabled regions = %v", regions)
 	}
+	storeID := f.storeID(t)
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := sellerfixture.Finish(ctx, f.db, f.module, storeID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.app.ListMyShippingProfiles(ctx, connect.NewRequest(&pb.ListMyShippingProfilesRequest{}))
@@ -758,9 +759,13 @@ func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 		t.Fatalf("public listing=%v", listing)
 	}
 
-	closed, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
-	if err != nil || closed.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSED || f.isSeller(t) {
-		t.Fatalf("closed=%v err=%v", closed, err)
+	storeID := f.storeID(t)
+	closing, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
+	if err != nil || closing.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_PENDING_DELETION {
+		t.Fatalf("closing=%v err=%v", closing, err)
+	}
+	if err := sellerfixture.Finish(ctx, f.db, f.module, storeID); err != nil || f.isSeller(t) {
+		t.Fatalf("finish: %v", err)
 	}
 	_, err = f.app.GetMyStore(ctx, connect.NewRequest(&pb.GetMyStoreRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
@@ -819,21 +824,19 @@ func TestStoreWaitingForDeletionRejectsWritesButCanBeRead(t *testing.T) {
 	}
 }
 
-func TestCloseMyStoreIsRejectedWhileTheStoreHasOpenOrders(t *testing.T) {
+func TestCloseMyStoreStopsOrdersAndLeavesTheStoreClosing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.apply(t)
-	f.orders.open = true
-	_, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
-	wantCode(t, err, connect.CodeFailedPrecondition, "")
-	if f.get(t).GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_ACTIVE {
-		t.Fatal("store closed although it has open orders")
+	closing, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
+	if err != nil || closing.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_PENDING_DELETION {
+		t.Fatalf("closing=%v err=%v", closing, err)
 	}
-	f.orders.open = false
-	closed, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
-	if err != nil || closed.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSED {
-		t.Fatalf("closed=%v err=%v", closed, err)
+	_, err = f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
+	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
+	if !f.isSeller(t) {
+		t.Fatal("a closing store keeps its seller role")
 	}
 }
 
@@ -847,7 +850,7 @@ func TestGetMyStoreShowsAnEarlierStintMeasureAsEndedAfterReapply(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := f.suspendStore(t, old.StoreID)
-	if _, err := f.module.CloseCurrent(ctx, f.accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, f.accountID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.app.ApplyStore(ctx, connect.NewRequest(validApply()))

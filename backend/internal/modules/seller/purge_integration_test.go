@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var (
@@ -131,7 +132,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 		for _, id := range st.docs {
 			f.wantAsset(t, id, "ACTIVE")
 		}
-		_, err := f.module.CloseCurrent(ctx, st.account)
+		_, err := sellerfixture.Close(ctx, f.db, f.module, st.account)
 		must(t, err)
 	}
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
@@ -172,16 +173,16 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 	ctx := context.Background()
 	_, openStore := f.loadedStore(t, false)
 	oldAccount, oldStore := f.loadedStore(t, false)
-	_, err := f.module.CloseCurrent(ctx, oldAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, oldAccount)
 	must(t, err)
 	closedAt := f.now
 	midAccount, midStore := f.loadedStore(t, false)
 	f.now = closedAt.Add(11 * 24 * time.Hour)
-	_, err = f.module.CloseCurrent(ctx, midAccount)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, midAccount)
 	must(t, err)
 	recentAccount, recentStore := f.loadedStore(t, false)
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - 24*time.Hour)
-	_, err = f.module.CloseCurrent(ctx, recentAccount)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, recentAccount)
 	must(t, err)
 
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - time.Second)
@@ -231,7 +232,7 @@ func TestSanctionSnapshotSurvivesThePurgeOfItsSourceKYC(t *testing.T) {
 	if before == 0 {
 		t.Fatal("沒有快照")
 	}
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
@@ -260,7 +261,7 @@ func TestPurgeIsIdempotent(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	account, s := f.loadedStore(t, false)
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
@@ -288,7 +289,7 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 			UNION ALL
 			SELECT 5000 + g, 200000 + g, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
 			RETURNING store_id, created_at)
-		INSERT INTO seller.store_closures (store_id, closed_at, closed_by) SELECT store_id, created_at, 'ACCOUNT_OWNER' FROM s`,
+		INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) SELECT store_id, created_at, '{ACCOUNT_OWNER}', '{}' FROM s`,
 		closedAt, f.now.Add(-24*time.Hour))
 	must(t, err)
 	n, err := f.module.PurgePII(ctx)
@@ -310,7 +311,7 @@ func TestPurgeAsksPaymentToForgetThePurgedStoreOnly(t *testing.T) {
 	for _, s := range []Store{goneStore, keptStore} {
 		f.setPayment(t, s.StoreID, enabledSnapshot)
 	}
-	_, err := f.module.CloseCurrent(ctx, gone)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, gone)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)

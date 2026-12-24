@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type purgeHold struct {
@@ -97,7 +98,7 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, old := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)
@@ -195,7 +196,7 @@ func TestAppealStillWorksWhenAnOlderStintOfTheAccountWasRetired(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, old := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)
@@ -220,7 +221,7 @@ func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	m := f.suspend(t, s.StoreID)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)
@@ -245,7 +246,7 @@ func TestNoticeTerminationAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *t
 	accountID, s := f.open(t)
 	notice := f.terminate(t, s.StoreID, GroundNotice)
 	f.now = f.now.Add(time.Hour)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)
@@ -269,7 +270,7 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	ctx := context.Background()
 	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
-	_, err := f.module.CloseCurrent(ctx, accountB)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)
@@ -315,7 +316,7 @@ func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testi
 	ctx := context.Background()
 	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
-	_, err := f.module.CloseCurrent(ctx, accountB)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)

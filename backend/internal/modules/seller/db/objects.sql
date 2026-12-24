@@ -14,7 +14,7 @@ CREATE VIEW seller.store_requirement_flags AS
 SELECT s.store_id,
        s.account_id,
        s.status <> 'CLOSED' AS active,
-       s.status <> 'PENDING_DELETION' AS not_pending_deletion,
+       s.status <> 'CLOSING' AS not_pending_deletion,
        (c.kyc_approved AND c.transfers_active) AS onboarding_complete,
        (s.store_name IS NOT NULL)::boolean AS has_store_name,
        (s.logo_key IS NOT NULL)::boolean AS has_logo,

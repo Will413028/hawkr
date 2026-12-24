@@ -280,7 +280,7 @@ func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{
 type acceptParties struct{}
 
 func (acceptParties) LockActive(context.Context, int64) error { return nil }
-func (acceptParties) LockOpen(context.Context, int64) error   { return nil }
+func (acceptParties) LockOpen(context.Context, []int64) error { return nil }
 
 type acceptOrders struct{}
 

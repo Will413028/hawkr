@@ -8,8 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -139,7 +140,7 @@ func (s Service) lockParties(ctx context.Context, buyerID, storeID int64) error 
 		}
 		return err
 	}
-	if err := s.Stores.LockOpen(ctx, storeID); err != nil {
+	if err := s.Stores.LockOpen(ctx, []int64{storeID}); err != nil {
 		if unavailable(err) {
 			return apperr.FailedPrecondition("the store is not open").WithReason(apperr.ReasonRfqStoreNotOpen)
 		}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestExposableStoreIDsByCountyFollowsTheLiveRule(t *testing.T) {
@@ -25,7 +26,7 @@ func TestExposableStoreIDsByCountyFollowsTheLiveRule(t *testing.T) {
 	if !slices.Contains(got, exposable.StoreID) || slices.Contains(got, notExposable.StoreID) {
 		t.Fatalf("got=%v, want the exposable store %d and not %d", got, exposable.StoreID, notExposable.StoreID)
 	}
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if got := list(); slices.Contains(got, exposable.StoreID) {
 		t.Fatalf("got=%v after closing %d", got, exposable.StoreID)

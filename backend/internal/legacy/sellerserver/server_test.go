@@ -26,8 +26,8 @@ func TestLifecycleStatus(t *testing.T) {
 		{"風險停權（舊的管理員停權）", seller.Store{Status: seller.Active, Sanctions: seller.SanctionedBy(admin...)}, "suspended"},
 		{"認定停權（舊的違規停權）", seller.Store{Status: seller.Active, Sanctions: seller.SanctionedBy(governance...)}, "suspended_governance"},
 		{"兩種並存：風險優先", seller.Store{Status: seller.Active, Sanctions: seller.SanctionedBy(append(governance[:1:1], admin...)...)}, "suspended"},
-		{"等待刪除", seller.Store{Status: seller.PendingDeletion, Sanctions: seller.NoSanctions()}, "pending_deletion"},
-		{"等待刪除又停權：停權優先", seller.Store{Status: seller.PendingDeletion, Sanctions: seller.SanctionedBy(admin...)}, "suspended"},
+		{"等待刪除", seller.Store{Status: seller.Closing, Sanctions: seller.NoSanctions()}, "pending_deletion"},
+		{"等待刪除又停權：停權優先", seller.Store{Status: seller.Closing, Sanctions: seller.SanctionedBy(admin...)}, "suspended"},
 		{"已關閉（帳號的措施仍在）：已關閉優先", seller.Store{Status: seller.Closed, Sanctions: seller.SanctionedBy(admin...)}, "closed"},
 		{"已關閉", seller.Store{Status: seller.Closed, Sanctions: seller.NoSanctions()}, "closed"},
 	} {
@@ -84,7 +84,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 		{"停權", with(func(s *seller.Store) {
 			s.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground})
 		}), false, false},
-		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.PendingDeletion, false }), false, false},
+		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.Closing, false }), false, false},
 		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false},
 		{"收款帳戶未啟用：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true},
 		{"缺 logo：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true},

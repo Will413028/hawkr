@@ -600,13 +600,21 @@ type SellerStoreBlock struct {
 	CreatedAt time.Time
 }
 
+type SellerStoreClosingReason struct {
+	StoreID   int64
+	Kind      string
+	SourceID  uuid.UUID
+	CreatedAt time.Time
+	MeasureID *uuid.UUID
+}
+
 type SellerStoreClosure struct {
-	StoreID           int64
-	ClosedAt          time.Time
-	ClosedBy          string
-	ClosedByMeasureID *uuid.UUID
-	ReopenedAt        *time.Time
-	OpenClosedAt      *time.Time
+	StoreID               int64
+	ClosedAt              time.Time
+	Reasons               []string
+	TerminationMeasureIds []uuid.UUID
+	ReopenedAt            *time.Time
+	OpenClosedAt          *time.Time
 }
 
 type SellerStoreRequirementFlag struct {

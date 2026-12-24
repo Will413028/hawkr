@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func setupResolution(t *testing.T) *fixture {
@@ -46,7 +47,7 @@ func setupResolution(t *testing.T) *fixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, &fakeReporters{})
@@ -260,7 +261,7 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 
 	closedOwner, _ := f.newBuyer(t)
 	closedStore := f.openStore(t, closedOwner)
-	if _, err := f.sellerMod.CloseCurrent(ctx, closedOwner); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
 	f.accept(t, "test_store_comment", storeCommentParams{EventID: "closed", StoreID: closedStore, ActorBuyerID: actorBuyer})
@@ -281,7 +282,7 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 	_, blockedBuyer := f.newBuyer(t)
 	_, otherBuyer := f.newBuyer(t)
 	open, closed := f.openStore(t, openOwner), f.openStore(t, closedOwner)
-	if _, err := f.sellerMod.CloseCurrent(ctx, closedOwner); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
 

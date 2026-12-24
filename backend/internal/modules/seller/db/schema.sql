@@ -36,7 +36,7 @@ CREATE TABLE seller.stores (
     first_exposed_at     TIMESTAMPTZ,
     current_closed_at    TIMESTAMPTZ,
     retired_at           TIMESTAMPTZ,
-    CONSTRAINT stores_status_check CHECK (status IN ('ACTIVE', 'PENDING_DELETION', 'CLOSED')),
+    CONSTRAINT stores_status_check CHECK (status IN ('ACTIVE', 'CLOSING', 'CLOSED')),
     CONSTRAINT stores_closed_images_check CHECK (retired_at IS NULL OR (logo_key IS NULL AND cover_key IS NULL)),
     CONSTRAINT stores_retired_check CHECK (
         retired_at IS NULL OR (status = 'CLOSED' AND description IS NULL AND prize IS NULL AND website_url IS NULL)
@@ -91,18 +91,28 @@ CREATE INDEX stores_purge_pending ON seller.stores (store_id) WHERE retired_at I
 CREATE TABLE seller.store_closures (
     store_id             BIGINT NOT NULL REFERENCES seller.stores (store_id),
     closed_at            TIMESTAMPTZ NOT NULL,
-    closed_by            TEXT NOT NULL,
-    closed_by_measure_id UUID,
+    reasons              TEXT[] NOT NULL,
+    termination_measure_ids UUID[] NOT NULL,
     reopened_at          TIMESTAMPTZ,
     open_closed_at       TIMESTAMPTZ GENERATED ALWAYS AS (CASE WHEN reopened_at IS NULL THEN closed_at END) STORED,
     PRIMARY KEY (store_id, closed_at),
     CONSTRAINT store_closures_open_key UNIQUE (store_id, open_closed_at),
-    CONSTRAINT store_closures_closed_by_check CHECK (closed_by IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
-    CONSTRAINT store_closures_measure_check CHECK ((closed_by = 'TERMINATION') = (closed_by_measure_id IS NOT NULL)),
+    CONSTRAINT store_closures_reasons_check CHECK (cardinality(reasons) > 0 AND reasons <@ ARRAY['ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION']::text[]),
+    CONSTRAINT store_closures_measure_check CHECK (('TERMINATION' = ANY (reasons)) = (cardinality(termination_measure_ids) > 0)),
     CONSTRAINT store_closures_reopened_check CHECK (reopened_at IS NULL OR reopened_at >= closed_at)
 );
 CREATE UNIQUE INDEX store_closures_current ON seller.store_closures (store_id) WHERE reopened_at IS NULL;
-CREATE INDEX store_closures_measure ON seller.store_closures (closed_by_measure_id) WHERE closed_by_measure_id IS NOT NULL;
+
+CREATE TABLE seller.store_closing_reasons (
+    store_id   BIGINT NOT NULL REFERENCES seller.stores (store_id),
+    kind       TEXT NOT NULL,
+    source_id  UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    measure_id UUID GENERATED ALWAYS AS (CASE WHEN kind = 'TERMINATION' THEN source_id END) STORED,
+    PRIMARY KEY (store_id, kind, source_id),
+    CONSTRAINT store_closing_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
+    CONSTRAINT store_closing_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid))
+);
 
 CREATE TABLE seller.cases (
     id                 UUID PRIMARY KEY,
@@ -649,8 +659,9 @@ ALTER TABLE seller.violations
     ADD CONSTRAINT violations_revoked_cascade_from_measure_fkey FOREIGN KEY (revoked_cascade_from_measure_id)
         REFERENCES seller.measures (id);
 ALTER TABLE seller.store_closures
-    ADD CONSTRAINT store_closures_measure_fkey FOREIGN KEY (closed_by_measure_id) REFERENCES seller.measures (id),
     ADD CONSTRAINT store_closures_current_fkey FOREIGN KEY (store_id, open_closed_at) REFERENCES seller.stores (store_id, current_closed_at) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE seller.store_closing_reasons
+    ADD CONSTRAINT store_closing_reasons_measure_fkey FOREIGN KEY (measure_id) REFERENCES seller.measures (id);
 ALTER TABLE seller.stores
     ADD CONSTRAINT stores_current_closure_fkey FOREIGN KEY (store_id, current_closed_at) REFERENCES seller.store_closures (store_id, open_closed_at) DEFERRABLE INITIALLY DEFERRED;
 

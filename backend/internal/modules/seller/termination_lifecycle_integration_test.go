@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) terminated(t *testing.T, ground TerminationGround) (int64, Store, Measure) {
@@ -30,7 +31,7 @@ func (f *fixture) terminated(t *testing.T, ground TerminationGround) (int64, Sto
 	accountID, s := f.open(t)
 	m := f.terminate(t, s.StoreID, ground)
 	f.effect(t, m)
-	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || got.Closure.By != ClosedByTermination {
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || got.Closure.Closer() != ClosedByTermination {
 		t.Fatalf("終止之後要關店：%+v", got)
 	}
 	return accountID, s, f.measureOf(t, m.ID)
@@ -133,7 +134,7 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 	}
 	ownerAccount, owner := f.open(t)
 	closedAt := f.now
-	_, err := f.module.CloseCurrent(ctx, ownerAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) - time.Second)
 	if purge() != 0 || f.purged(t, owner.StoreID) {
@@ -165,11 +166,9 @@ func TestRetentionDependsOnWhoClosedTheStore(t *testing.T) {
 
 	account3, s3 := f.open(t)
 	late := f.terminate(t, s3.StoreID, GroundBankruptcy)
-	f.orders.open = true
-	f.effect(t, late)
+	f.enterClosing(t, late)
 	lateDeadline := late.StartsAt.Add(4416 * time.Hour)
 	f.now = lateDeadline.Add(24 * time.Hour)
-	f.orders.open = false
 	f.effect(t, late)
 	if f.storeRow(t, s3.StoreID).Status != Closed {
 		t.Fatal("訂單結束後關店")
@@ -209,7 +208,7 @@ func TestLegalHoldCoversTheWholeAccountAndLinkedAccounts(t *testing.T) {
 	ctx := context.Background()
 	retired := record[StoreRetired](f)
 	accountID, old := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)
@@ -318,7 +317,7 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 	}
 	var closedBy string
 	var closedMeasure uuid.UUID
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT closed_by, closed_by_measure_id FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", s.StoreID).Scan(&closedBy, &closedMeasure))
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT array_to_string(reasons, ','), termination_measure_ids[1] FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", s.StoreID).Scan(&closedBy, &closedMeasure))
 	if closedBy != "TERMINATION" || closedMeasure != m.ID {
 		t.Fatalf("歷史：%s %s", closedBy, closedMeasure)
 	}
@@ -546,7 +545,7 @@ func TestLinkedAccountStoresAreHeldWhileTheSourceHasAPendingAppeal(t *testing.T)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	res, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
-	_, err = f.module.CloseCurrent(ctx, accountB)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	f.effect(t, source)
 	f.now = f.now.Add(24 * time.Hour)
@@ -601,13 +600,13 @@ func TestConcurrentMeasureCreationAndCloseOnAnAccountWithTwoStintsNeverDeadlock(
 	ctx := context.Background()
 	for i := 0; i < rounds; i++ {
 		accountID, first := f.open(t)
-		_, err := f.module.CloseCurrent(ctx, accountID)
+		_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 		must(t, err)
 		second, err := f.module.Apply(ctx, validApply(accountID))
 		must(t, err)
 		done := make(chan error, 2)
 		go func() {
-			_, err := f.module.CloseCurrent(ctx, accountID)
+			_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 			done <- err
 		}()
 		go func() {
@@ -645,7 +644,7 @@ func TestSchedulingAndEndingAreSeparatedInTheMeasureLists(t *testing.T) {
 		t.Fatalf("scheduled=%v ended=%v active=%v", got, list(StateEnded), list(StateActive))
 	}
 	f.now = f.now.Add(24 * time.Hour)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if len(list(StateScheduled)) != 0 || !slices.Equal(list(StateEnded), []uuid.UUID{notice.ID}) || len(list(StateActive)) != 0 {
 		t.Fatalf("關店之後：scheduled=%v ended=%v active=%v", list(StateScheduled), list(StateEnded), list(StateActive))
@@ -903,7 +902,7 @@ func TestRevokedLinkedTerminationDoesNotHoldThePurge(t *testing.T) {
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	res, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
-	_, err = f.module.CloseCurrent(ctx, accountB)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	closedAt := f.now
 	f.effect(t, source)

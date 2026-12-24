@@ -1,6 +1,7 @@
 package closing
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -28,16 +29,11 @@ type Identity interface {
 	Account(context.Context, int64) (identity.Account, error)
 }
 
-type Orders interface {
-	HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error)
-}
-
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
 	Jobs     jobs.Enqueuer
 	Identity Identity
-	Orders   Orders
 	Now      func() time.Time
 }
 
@@ -87,20 +83,7 @@ func (s *Service) BeginDeletion(ctx context.Context, storeID int64) error {
 		if err != nil {
 			return err
 		}
-		if current.Status != string(model.Active) {
-			return nil
-		}
-		now := s.now()
-		if err := q.MarkPendingDeletion(ctx, store.MarkPendingDeletionParams{StoreID: storeID, Now: now}); err != nil {
-			return err
-		}
-		if err := events.Publish(ctx, s.d.Events, model.StorePendingDeletion{
-			EventID: uuid.NewV7(), OccurredAt: now,
-			StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID,
-		}); err != nil {
-			return err
-		}
-		return stint.Invalidate(ctx, s.d.Jobs, current)
+		return s.enter(ctx, q, current, model.DeletionClosing())
 	})
 }
 
@@ -114,25 +97,66 @@ func (s *Service) CloseForDeletion(ctx context.Context, storeID int64) error {
 		if err != nil {
 			return err
 		}
-		return s.close(ctx, q, current, closer{by: model.ClosedByDeletion})
+		if current.Status == string(model.Closed) {
+			return nil
+		}
+		if err := s.addReason(ctx, q, current.StoreID, model.DeletionClosing()); err != nil {
+			return err
+		}
+		return s.close(ctx, q, current)
 	})
 }
 
-type closer struct {
-	by        model.ClosedBy
-	measureID *uuid.UUID
+func (s *Service) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {
+	if err := model.Positive(storeID); err != nil {
+		return false, err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return false, errors.New("seller：CloseIfClosing 必須在 transaction 內呼叫")
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	owner, err := q.StoreByID(ctx, storeID)
+	if err != nil {
+		return false, model.Error(err)
+	}
+	if err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
+		return false, err
+	}
+	current, err := stint.LockAccountOf(ctx, q, storeID)
+	if err != nil {
+		return false, err
+	}
+	if current.Status != string(model.Closing) {
+		return false, nil
+	}
+	return true, s.close(ctx, q, current)
 }
 
 func (s *Service) CloseCurrent(ctx context.Context, accountID int64) (model.Store, error) {
+	return s.changeOwnStore(ctx, accountID, func(ctx context.Context, q *store.Queries, current store.SellerStore, now time.Time) error {
+		loaded, err := stint.Load(ctx, q, current, now)
+		if err != nil {
+			return err
+		}
+		if err := model.Authorize(loaded, model.CapAccountClose); err != nil {
+			return err
+		}
+		return s.enter(ctx, q, current, model.OwnerClosing())
+	})
+}
+
+func (s *Service) CancelClosing(ctx context.Context, accountID int64) (model.Store, error) {
+	return s.changeOwnStore(ctx, accountID, func(ctx context.Context, q *store.Queries, current store.SellerStore, _ time.Time) error {
+		return s.release(ctx, q, current, model.OwnerClosing())
+	})
+}
+
+func (s *Service) changeOwnStore(ctx context.Context, accountID int64, change func(context.Context, *store.Queries, store.SellerStore, time.Time) error) (model.Store, error) {
 	if err := model.Positive(accountID); err != nil {
 		return model.Store{}, err
 	}
-	checked, err := s.checkClosable(ctx, accountID)
-	if err != nil {
-		return model.Store{}, err
-	}
-	var closed model.Store
-	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	var out model.Store
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
@@ -145,31 +169,79 @@ func (s *Service) CloseCurrent(ctx context.Context, accountID int64) (model.Stor
 		if !ok {
 			return apperr.NotFound("找不到店家")
 		}
-		if current.StoreID != checked {
-			return apperr.Unavailable("店家剛剛有變動，請重試")
-		}
 		now := s.now()
-		loaded, err := stint.Load(ctx, q, current, now)
-		if err != nil {
-			return err
-		}
-		if err := model.Authorize(loaded, model.CapAccountClose); err != nil {
-			return err
-		}
-		if err := s.close(ctx, q, current, closer{by: model.ClosedByOwner}); err != nil {
+		if err := change(ctx, q, current, now); err != nil {
 			return err
 		}
 		row, err := q.StoreByID(ctx, current.StoreID)
 		if err != nil {
 			return err
 		}
-		closed, err = stint.Load(ctx, q, row, now)
+		out, err = stint.Load(ctx, q, row, now)
 		return err
 	})
 	if err != nil {
 		return model.Store{}, err
 	}
-	return closed, nil
+	return out, nil
+}
+
+func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID int64, reason model.ClosingReason) error {
+	return q.AddClosingReason(ctx, store.AddClosingReasonParams{StoreID: storeID, Kind: string(reason.Kind), SourceID: reason.SourceID, Now: s.now()})
+}
+
+func (s *Service) enter(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason) error {
+	if current.Status == string(model.Closed) {
+		return nil
+	}
+	if err := s.addReason(ctx, q, current.StoreID, reason); err != nil {
+		return err
+	}
+	if current.Status != string(model.Active) {
+		return nil
+	}
+	now := s.now()
+	if err := q.MarkClosing(ctx, store.MarkClosingParams{StoreID: current.StoreID, Now: now}); err != nil {
+		return err
+	}
+	if err := events.Publish(ctx, s.d.Events, model.StoreClosing{
+		EventID: uuid.NewV7(), OccurredAt: now,
+		StoreID: current.StoreID, StoreCode: current.StoreCode, AccountID: current.AccountID, Reason: reason.Kind,
+	}); err != nil {
+		return err
+	}
+	return stint.Invalidate(ctx, s.d.Jobs, current)
+}
+
+func (s *Service) ReleaseTermination(ctx context.Context, q *store.Queries, accountID int64, measureID uuid.UUID) error {
+	current, err := q.CurrentStore(ctx, accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.release(ctx, q, current, model.TerminationClosing(measureID))
+}
+
+func (s *Service) release(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason) error {
+	if err := q.DeleteClosingReason(ctx, store.DeleteClosingReasonParams{StoreID: current.StoreID, Kind: string(reason.Kind), SourceID: reason.SourceID}); err != nil {
+		return err
+	}
+	now := s.now()
+	resumed, err := q.ResumeStore(ctx, store.ResumeStoreParams{StoreID: current.StoreID, Now: now})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := events.Publish(ctx, s.d.Events, model.StoreResumed{
+		EventID: uuid.NewV7(), OccurredAt: now, StoreID: resumed.StoreID, StoreCode: resumed.StoreCode, AccountID: resumed.AccountID,
+	}); err != nil {
+		return err
+	}
+	return stint.Invalidate(ctx, s.d.Jobs, resumed)
 }
 
 func currentOf(stores []store.SellerStore) (store.SellerStore, bool) {
@@ -181,39 +253,33 @@ func currentOf(stores []store.SellerStore) (store.SellerStore, bool) {
 	return store.SellerStore{}, false
 }
 
-func (s *Service) checkClosable(ctx context.Context, accountID int64) (int64, error) {
-	q := store.New(s.d.DB.Conn(ctx))
-	current, err := q.CurrentStore(ctx, accountID)
-	if err != nil {
-		return 0, model.Error(err)
-	}
-	loaded, err := stint.Load(ctx, q, current, s.now())
-	if err != nil {
-		return 0, err
-	}
-	if err := model.Authorize(loaded, model.CapAccountClose); err != nil {
-		return 0, err
-	}
-	open, err := s.d.Orders.HasOpenStoreOrders(ctx, current.StoreID)
-	if err != nil {
-		return 0, apperr.WithCause(apperr.Unavailable("暫時無法確認店家未完成的訂單"), err)
-	}
-	if open {
-		return 0, apperr.FailedPrecondition("店家還有未完成的訂單，請等訂單結束後再關店")
-	}
-	return current.StoreID, nil
-}
-
-func (s *Service) close(ctx context.Context, q *store.Queries, current store.SellerStore, by closer) error {
+func (s *Service) close(ctx context.Context, q *store.Queries, current store.SellerStore) error {
 	if current.Status == string(model.Closed) {
 		return nil
 	}
 	now := s.now()
+	rows, err := q.TakeClosingReasons(ctx, current.StoreID)
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return fmt.Errorf("seller：stint %d 沒有關閉原因", current.StoreID)
+	}
+	kinds := []string{}
+	measures := []uuid.UUID{}
+	for _, r := range rows {
+		kinds = append(kinds, r.Kind)
+		if r.Kind == string(model.ClosedByTermination) {
+			measures = append(measures, r.SourceID)
+		}
+	}
+	slices.Sort(kinds)
+	slices.SortFunc(measures, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
 	if err := q.CloseStore(ctx, store.CloseStoreParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
 	}
 	if err := q.OpenStoreClosure(ctx, store.OpenStoreClosureParams{
-		StoreID: current.StoreID, Now: now, ClosedBy: string(by.by), ClosedByMeasureID: by.measureID,
+		StoreID: current.StoreID, Now: now, Reasons: slices.Compact(kinds), TerminationMeasureIds: measures,
 	}); err != nil {
 		return err
 	}
@@ -279,19 +345,22 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 	if len(closures) != 1 {
 		return 0, fmt.Errorf("seller：已關閉的 stint %d 沒有目前的關店紀錄", target.StoreID)
 	}
-	closure := closures[0]
-	if closure.ClosedBy != string(model.ClosedByTermination) || closure.ClosedByMeasureID == nil {
-		return 0, nil
-	}
-	closedBy := *closure.ClosedByMeasureID
-	if !slices.Contains(revoking, closedBy) {
-		closing, err := q.MeasureByID(ctx, closedBy)
+	closure := stint.ToClosure(closures[0])
+	revoked := slices.Clone(revoking)
+	for _, id := range closure.TerminationMeasureIDs {
+		if slices.Contains(revoking, id) {
+			continue
+		}
+		measure, err := q.MeasureByID(ctx, id)
 		if err != nil {
 			return 0, err
 		}
-		if closing.Status != string(model.MeasureStatusRevoked) {
-			return 0, nil
+		if measure.Status == string(model.MeasureStatusRevoked) {
+			revoked = append(revoked, id)
 		}
+	}
+	if !closure.UndoneByRevoking(revoked) {
+		return 0, nil
 	}
 	sanctions, err := stint.Effective(ctx, q, accountID, now)
 	if err != nil {

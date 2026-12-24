@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t *testing.T) {
@@ -26,7 +27,7 @@ func TestRetirementAtThirtyDaysAndPersonalDataPurgeAtOneHundredEightyFourDays(t 
 	_, err = f.db.Conn(ctx).Exec(ctx, `UPDATE seller.kyc_applications SET website_url='https://farm.example.invalid' WHERE store_id=$1`, s.StoreID)
 	must(t, err)
 	retired := record[StoreRetired](f)
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closedAt := f.now
 
@@ -85,7 +86,7 @@ func TestRetirementAndPurgeSchemaConstraints(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.exposable(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	for name, c := range map[string]struct{ constraint, sql string }{
 		"退場沒有清說明":  {"stores_retired_check", "UPDATE seller.stores SET retired_at=now(), logo_key=NULL, logo_asset_id=NULL, cover_key=NULL, cover_asset_id=NULL, prize=NULL, website_url=NULL, description='x' WHERE store_id=$1"},
@@ -131,7 +132,7 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
 	}
 	closed := record[MatchReviewClosed](f)
-	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, accountID); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(StoreRetireAfter + time.Second)

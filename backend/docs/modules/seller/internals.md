@@ -12,7 +12,7 @@
 
 - 全域鎖順序見單體規則 4 與 `platform/lockorder` 的 `Modules`（每一次鎖列都適用，不在這裡重抄）。payment 在 seller 之下：payment 的同步 transaction 先鎖帳戶列，再經 `PayoutAccountChanged` 讓 seller 鎖副本列（`payout_capabilities`）；seller 的核准與個資清理在鎖住 seller 的列之後只對 payment 做 `INSERT … ON CONFLICT DO NOTHING` 與排 job，不等 payment 的既有列。本模組在 seller 內的順序是上面的第一條（店家與 stint 列 → 通報 → 案件 → 詢問 → 措施）。seller 在 transaction 內發出的事件，其同 transaction 訂閱者（例如 social 的 `OnMeasureCreated`）在 seller 的列之後鎖自己的列，所以措施建立與撤銷總是先 seller 後 social。
 
-- 事件與快取失效都在寫入的 transaction 內：handler 失敗或 job 排入失敗，整筆回滾。進入等待刪除只在真的從 ACTIVE 轉移時發一次 `StorePendingDeletion`（`TestDeletionParticipantIdempotency`）。
+- 事件與快取失效都在寫入的 transaction 內：handler 失敗或 job 排入失敗，整筆回滾。進入關閉中只在真的從 ACTIVE 轉移時發一次 `StoreClosing`（`TestDeletionParticipantIdempotency`）。
 
 - 本模組的事件只在單體內以 `platform/events` 發布，沒有外部訊息。關店可逆，所以下游的清理只訂閱 `StoreRetired`（關店 30 天後的退場），不訂閱 `StoreClosed`；可曝光狀態不發事件，消費者直接讀 `seller.pub_exposable_stores(at)`。治理事件（`ReportReceived`、`ReportResolved`（每筆通報有了結果發一次：個別設定、案件結案帶入都算）、`MeasureCreated`、`MeasureRevised`、`MeasureEnded`、`MeasureRevoked`、`MeasureRequestSubmitted`、`MeasureRequestDecided`、`MeasureRequestClosed`）的結果，賣家、檢舉人與 admin 都以拉取的方式看到。
 
@@ -34,8 +34,8 @@
 - `seller.pub_lock_content_takedowns(p_measure_id uuid) RETURNS SETOF seller.pub_content_takedown`（VOLATILE）：一個措施此刻生效中的內容下架對象，同時對措施列與對象列 `FOR SHARE`（帶鎖的 SELECT 不能在 STABLE 函式裡）。撤銷措施的 UPDATE 寫 `measures.status` 與經複合外鍵同步的 `measure_contents.measure_status`，所以撤銷尚未提交時呼叫方等它、提交後在 READ COMMITTED 下重新評估而不回傳已撤銷的列；鎖持有到呼叫方的 transaction 結束，之後才開始的撤銷等呼叫方。給 social 每日對帳補漏在寫複本之前序列化撤銷（`social.md` §4）；呼叫方要在鎖自己模組的列之前呼叫它（seller 先於 social）。migration 手寫（`20261119130000_seller_pub_lock_content_takedowns.sql`）。`TestReconcileInsertWaitsForAnUncommittedRevokeAndWritesNothing`（social）鎖住它。
 
 - `seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store (store_id bigint)`：已退場（`retired_at` 不為空：第一段清理完成、`StoreRetired` 已發）的店家，不含只是 CLOSED、還可以恢復營業的店；退場不可逆，列永久保留，沒有時間參數。給 im、crm 的讀取過濾；函式會被內聯（沒有 Function Scan）。守門：`TestRetiredStoresAndLockNotRetired`、`TestPubRetiredStoresIsInlined`。
-- `LockNotRetired(ctx, storeID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（`LockStoreKeyShare`）確認店家尚未退場，營運中、關店、等待刪除都放行，已退場與不存在回 NotFound，沒有 transaction 時回錯誤。不重用 `stint.Lock`（`FOR NO KEY UPDATE`，對 CLOSED 回 NotFound，語意是「寫入需要店家營運中」）。第一段清理的 `RetireDueStores` 是 `FOR UPDATE SKIP LOCKED`，正被守門鎖住的店這一輪被跳過、下一輪再退場（`TestLockNotRetiredSkipsTheStoreInRetireBatch`）。
-- `LockOpen(ctx, storeID)`：procurement 接受報價的寫入守門。在呼叫方的 transaction 內以 `FOR SHARE`（`LockStoreShared`）鎖店家列，再確認店家此刻營業中（與店卡 OPEN 同一判定），否則回 FAILED_PRECONDITION；沒有 transaction 時回錯誤。用 `FOR SHARE` 是要擋住 `FOR NO KEY UPDATE` 的店家資料寫入（`LockNotRetired` 的 `FOR KEY SHARE` 擋不住）。
+- `LockNotRetired(ctx, storeID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（`LockStoreKeyShare`）確認店家尚未退場，營運中、關閉中、已關閉都放行，已退場與不存在回 NotFound，沒有 transaction 時回錯誤。不重用 `stint.Lock`（`FOR NO KEY UPDATE`，對 CLOSED 回 NotFound，語意是「寫入需要店家營運中」）。第一段清理的 `RetireDueStores` 是 `FOR UPDATE SKIP LOCKED`，正被守門鎖住的店這一輪被跳過、下一輪再退場（`TestLockNotRetiredSkipsTheStoreInRetireBatch`）。
+- `LockOpen(ctx, storeIDs)`：結帳與 procurement 接受報價的寫入守門。在呼叫方的 transaction 內依（`account_id`、`store_id`）遞增以 `FOR SHARE`（`LockStoreShared`）鎖每一列店家，順序與 `stint.LockAccounts` 一致，再以鎖住後的資料確認每一家此刻營業中（與店卡 OPEN 同一判定），否則回 FAILED_PRECONDITION；沒有 transaction 時回錯誤。用 `FOR SHARE` 是要擋住 `FOR NO KEY UPDATE` 的店家資料寫入（`LockNotRetired` 的 `FOR KEY SHARE` 擋不住）。`TestLockingStoresFollowsTheAccountLockOrder`。
 
 - `seller.pub_review_items(at timestamptz) RETURNS SETOF seller.pub_review_item (kind, item_id, 對象的鍵, store_id, store_name, start_at, due_at)`：`at` 這一刻營運要處理的全部待辦（10 種，都有期限），是 10 支 `review_<種類>(at)` 的 `UNION ALL`，成員、開始與期限的規則只在那些函式。`reviewqueue` 模組讀它排序分頁（`due_at, start_at, kind, item_id` 的 keyset），沒有排序保證；`at` 由呼叫方傳入。`TestPubReviewItemsIsTheUnionOfTheReviewFunctions` 鎖住它等於逐支函式的集合。
 
@@ -47,7 +47,6 @@
 
 - **數字 ID**：`store_id` 與停權期間的 `period_id` 是 IDENTITY（BIGINT），因為 Java 的消費者（coupon-service 的 `SellerSuspendedConsumer`、`SellerUnsuspendedConsumer`）仍以 BIGINT 存（product 的停權快照以 `period_id` 為 scope，Java 稱它 suspensionId）。最後一個數字 ID 的消費者改寫時，依 row-identity ADR 換 UUID。通報、認定、措施、請求、KYC 申請與審核、稽核列的 ID 是應用層產生的 UUIDv7，沒有 Java 的消費者。
 
-- **未結訂單檢查的時間窗**：`Orders` port（§11）在 transaction 外問 ordering 的現況（實作是 `ordering.Reader`），與之後鎖帳號、關店之間仍可能有新訂單成立。解除條件：以 ordering 的判斷在同一個 transaction 內檢查（`CARRYOVER.md`「7c 審查後的結論」）。
 
 
 - **治理事件沒有訂閱者**：§18 的治理事件還沒有 notification 的訂閱與送達紀錄。解除條件：notification 與資料保存期限搬進單體。

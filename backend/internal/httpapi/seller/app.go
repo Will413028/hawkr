@@ -160,7 +160,7 @@ func (h *App) toStore(s model.Store) *pb.Store {
 		WebsiteUrl:          deref(s.WebsiteURL),
 		OnboardingCompleted: s.OnboardingCompleted,
 		CurrencyCode:        s.Currency,
-		Status:              rpc.EnumToProto[pb.StoreStatus](s.Status),
+		Status:              storeStatusToProto(s.Status),
 		CreateTime:          timestamppb.New(s.CreatedAt), UpdateTime: timestamppb.New(s.UpdatedAt), Etag: rpc.Etag(s.Version),
 	}
 	if s.Address != nil {
@@ -449,4 +449,18 @@ func (h *App) CloseMyStore(ctx context.Context, _ *connect.Request[pb.CloseMySto
 
 func capabilityPB(c model.Capability) pb.SellerCapability {
 	return rpc.EnumToProto[pb.SellerCapability](strings.TrimPrefix(string(c), "CAP_"))
+}
+
+func storeStatusToProto(s model.Status) pb.StoreStatus {
+	if s == model.Closing {
+		return pb.StoreStatus_STORE_STATUS_PENDING_DELETION
+	}
+	return rpc.EnumToProto[pb.StoreStatus](s)
+}
+
+func storeStatusFromProto(s pb.StoreStatus) model.Status {
+	if s == pb.StoreStatus_STORE_STATUS_PENDING_DELETION {
+		return model.Closing
+	}
+	return rpc.EnumFromProto[model.Status](s)
 }

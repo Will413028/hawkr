@@ -68,7 +68,7 @@ type storeActionRule struct {
 
 var (
 	whenStoreClosed = func(f storeActionFacts) bool { return f.Store.Status == Closed }
-	whenPending     = func(f storeActionFacts) bool { return f.Store.Status == PendingDeletion }
+	whenPending     = func(f storeActionFacts) bool { return f.Store.Status == Closing }
 	whenSuspended   = func(f storeActionFacts) bool { return f.Store.Suspended() }
 	whenKYCNotSub   = func(f storeActionFacts) bool { return f.KYC.Status != KYCStatusSubmitted }
 )

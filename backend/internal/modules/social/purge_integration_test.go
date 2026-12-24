@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestBuyerDeletionEnqueuesAnIdempotentPurge(t *testing.T) {
@@ -399,7 +400,7 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	}
 	retire := func(id int64) {
 		store := mustV[seller.Store](t)(f.sellerMod.Store(ctx, id))
-		mustV[seller.Store](t)(f.sellerMod.CloseCurrent(ctx, store.AccountID))
+		mustV[seller.Store](t)(sellerfixture.Close(ctx, f.db, f.sellerMod, store.AccountID))
 		f.advance(retention.Period(retention.StoreClosure) + time.Second)
 		mustV[int](t)(f.sellerMod.PurgePII(ctx))
 	}
