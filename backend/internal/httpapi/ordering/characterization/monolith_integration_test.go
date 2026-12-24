@@ -22,7 +22,6 @@ import (
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -37,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -103,7 +103,7 @@ func (s couponStores) StoreFacts(ctx context.Context, storeID int64) (coupon.Sto
 	}
 	return coupon.StoreFact{
 		StoreID: f.StoreID, Currency: f.Currency, Exists: f.Exists, Closed: f.Closed,
-		FirstExposed: f.FirstExposed, Suspended: f.Suspended, PendingDeletion: f.PendingDeletion,
+		FirstExposed: f.FirstExposed, Suspended: f.Suspended, Closing: f.Closing,
 	}, nil
 }
 
@@ -163,7 +163,7 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
@@ -261,12 +261,12 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: ordering.NewReader(d, m.now), Now: m.now, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: ordering.NewReader(d, m.now), Cancel: ord, Now: m.now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: reviews, Cart: crt, Coupon: coup,
 		Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: m.now}), Images: images, Logger: log, Deletion: deletion,
 		Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: m.now, Logger: log}),
-		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
+		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: ordering.NewReader(d, m.now), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		BuyerPorts:  httpbuyer.Ports{Stores: sellers},
 		Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, CRM: &crm.Module{}, IM: &im.Module{},

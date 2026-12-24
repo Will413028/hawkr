@@ -19,7 +19,7 @@ export default function PayoutsAccountEntry() {
 			isHoverable
 			className="flex items-center gap-3 p-4 no-underline"
 		>
-			<AppIcon name="shield-fail" size={24} />
+			<AppIcon name="wallet" size={24} />
 			<span className="flex-1 text-[0.9375rem] font-bold text-[var(--hkui-foreground)]">
 				{t("viewEarnings")}
 			</span>
