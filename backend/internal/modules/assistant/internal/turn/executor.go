@@ -429,7 +429,7 @@ func (e *Executor) submitReturnPolicy(ctx context.Context, in SubmitInput, loc u
 }
 
 func writeReturnPolicy(buf *buffer, sessionID string, loc uitext.Locale, now time.Time) bool {
-	body := text.ReturnPolicyTitle(loc).Text + "\n\n" + text.ReturnPolicyFacts(loc).Text + "\n\n" + text.ReturnPolicyClosing(loc).Text
+	body := text.ReturnPolicyTitle(loc).String() + "\n\n" + text.ReturnPolicyFacts(loc).String() + "\n\n" + text.ReturnPolicyClosing(loc).String()
 	return buf.append(model.Event{Kind: model.EventText, Text: body}, now) && buf.append(model.Event{Kind: model.EventFinished, SessionID: sessionID}, now)
 }
 

@@ -1,0 +1,33 @@
+package line
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"unicode"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+func TestTooManySelectedSkusIsRejectedInTheRequestLocale(t *testing.T) {
+	ctx := uitext.WithLocale(context.Background(), uitext.EN)
+	selected := make([]uuid.UUID, model.MaxGetCartRequestSelectedSkuIds+1)
+	for i := range selected {
+		selected[i] = uuid.New()
+	}
+	_, err := (&Service{}).Get(ctx, 1, selected)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("err = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	want := text.CartSkuIdsInvalid(uitext.EN, text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds}).String()
+	if !ok || locale != uitext.EN || sentence != want || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("sentence = %q %v %v, want %q", sentence, locale, ok, want)
+	}
+}

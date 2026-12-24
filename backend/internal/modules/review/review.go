@@ -321,7 +321,7 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 
 func evidenceFreezeError(err error) error {
 	if errors.Is(err, evidence.ErrEvidenceTargetNotFound) {
-		return apperr.NotFound("%s", text.HideReviewNotFound())
+		return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
 	}
 	return err
 }

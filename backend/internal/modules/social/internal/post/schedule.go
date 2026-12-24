@@ -90,7 +90,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		return model.ScheduledPost{}, err
 	}
 	if in.Version <= 0 {
-		return model.ScheduledPost{}, apperr.InvalidInput("%s", text.PostScheduleEtagRequired(uitext.LocaleFrom(ctx)))
+		return model.ScheduledPost{}, apperr.ForUser(apperr.KindInvalidInput, text.PostScheduleEtagRequired(uitext.LocaleFrom(ctx)))
 	}
 	by, err := s.scheduledBy(st, in.By)
 	if err != nil {
@@ -111,7 +111,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 			return err
 		}
 		if model.PostStatus(row.Status) == model.StatusPublished {
-			return apperr.FailedPrecondition("%s", text.PostScheduleStatusInvalid(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PostScheduleStatusInvalid(uitext.LocaleFrom(ctx)))
 		}
 		if row.Version != in.Version {
 			return versionConflict(ctx)
@@ -148,9 +148,9 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 func scheduleTime(ctx context.Context, at, now time.Time) (time.Time, error) {
 	publishAt := at.UTC().Truncate(time.Microsecond)
 	if publishAt.Before(now.Add(model.MinScheduleLead)) || publishAt.After(now.Add(model.MaxScheduleLead)) {
-		return time.Time{}, apperr.InvalidInputOn([]string{"PublishAt"}, "%s", text.PostScheduleTimeOutOfRange(uitext.LocaleFrom(ctx), text.PostScheduleTimeOutOfRangeArgs{
+		return time.Time{}, apperr.ForUser(apperr.KindInvalidInput, text.PostScheduleTimeOutOfRange(uitext.LocaleFrom(ctx), text.PostScheduleTimeOutOfRangeArgs{
 			Minutes: int(model.MinScheduleLead / time.Minute), Days: int(model.MaxScheduleLead / (24 * time.Hour)),
-		}))
+		})).On("PublishAt")
 	}
 	return publishAt, nil
 }
@@ -187,7 +187,7 @@ func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uu
 		return 0, err
 	}
 	if version <= 0 {
-		return 0, apperr.InvalidInput("%s", text.PostScheduleCancelEtagRequired(uitext.LocaleFrom(ctx)))
+		return 0, apperr.ForUser(apperr.KindInvalidInput, text.PostScheduleCancelEtagRequired(uitext.LocaleFrom(ctx)))
 	}
 	now := s.d.Now().UTC()
 	reason := model.CancelOwnerCanceled

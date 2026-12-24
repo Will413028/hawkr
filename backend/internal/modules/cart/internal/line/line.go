@@ -57,7 +57,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 func (s *Service) Get(ctx context.Context, buyerID int64, selected []uuid.UUID) (model.Cart, error) {
 	selected = distinct(selected)
 	if len(selected) > model.MaxGetCartRequestSelectedSkuIds {
-		return model.Cart{}, apperr.InvalidInputOn([]string{"selected_sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds}))
+		return model.Cart{}, apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds})).On("selected_sku_ids")
 	}
 	rows, err := s.q(ctx).ListLines(ctx, buyerID)
 	if err != nil {
@@ -95,14 +95,14 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 				return err
 			}
 			if count >= model.MaxLines {
-				return apperr.FailedPrecondition("the cart already holds the maximum number of lines").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", strconv.Itoa(model.MaxLines))
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the cart already holds the maximum number of lines").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", strconv.Itoa(model.MaxLines))
 			}
 		case err != nil:
 			return err
 		}
 		total := existing + quantity
 		if total > model.MaxLineQuantity {
-			return apperr.FailedPrecondition("%s", text.CartQuantityLimitExceeded(uitext.LocaleFrom(ctx), text.CartQuantityLimitExceededArgs{Max: model.MaxLineQuantity}))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CartQuantityLimitExceeded(uitext.LocaleFrom(ctx), text.CartQuantityLimitExceededArgs{Max: model.MaxLineQuantity}))
 		}
 		if err := purchaseError(snap.Purchase(total)); err != nil {
 			return err
@@ -157,7 +157,7 @@ func parseHandle(ctx context.Context, handle string) (*int64, error) {
 	}
 	id, err := strconv.ParseInt(handle, 10, 64)
 	if err != nil || id < 1 || strconv.FormatInt(id, 10) != handle {
-		return nil, apperr.InvalidInputOn([]string{"option_handle"}, "%s", text.CartShippingOptionInvalid(uitext.LocaleFrom(ctx)))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.CartShippingOptionInvalid(uitext.LocaleFrom(ctx))).On("option_handle")
 	}
 	return &id, nil
 }
@@ -179,10 +179,10 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int
 		}
 	}
 	if group == nil {
-		return apperr.NotFound("%s", text.CartShippingStoreNotInCart(l))
+		return apperr.ForUser(apperr.KindNotFound, text.CartShippingStoreNotInCart(l))
 	}
 	if p := group.ShippingFee; p != nil && len(p.Options) > 0 && !slices.ContainsFunc(p.Options, func(o model.ShippingOption) bool { return o.Handle == handle }) {
-		return apperr.FailedPrecondition("%s", text.CartShippingOptionUnavailable(l))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.CartShippingOptionUnavailable(l))
 	}
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -192,7 +192,7 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int
 			return err
 		}
 		if len(locked) == 0 {
-			return apperr.NotFound("%s", text.CartShippingStoreNotInCart(l))
+			return apperr.ForUser(apperr.KindNotFound, text.CartShippingStoreNotInCart(l))
 		}
 		if err := q.UpsertShippingSelection(ctx, store.UpsertShippingSelectionParams{BuyerID: buyerID, StoreID: storeID, OptionID: optionID, Now: now}); err != nil {
 			return err
@@ -204,7 +204,7 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int
 func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
 	skuIDs = distinct(skuIDs)
 	if len(skuIDs) == 0 || len(skuIDs) > model.MaxRemoveCartItemsRequestSkuIds {
-		return apperr.InvalidInputOn([]string{"sku_ids"}, "%s", text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds})).On("sku_ids")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.deleteLocked(ctx, buyerID, skuIDs)
@@ -295,7 +295,7 @@ func (s *Service) sku(ctx context.Context, skuID uuid.UUID) (catalog.SkuSnapshot
 	}
 	snap, ok := snaps[skuID]
 	if !ok {
-		return catalog.SkuSnapshot{}, apperr.NotFound("%s", text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
+		return catalog.SkuSnapshot{}, apperr.ForUser(apperr.KindNotFound, text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return snap, nil
 }
@@ -306,20 +306,20 @@ func (s *Service) checkNotOwnStore(ctx context.Context, accountID, storeID int64
 		return err
 	}
 	if slices.Contains(own, storeID) {
-		return apperr.FailedPrecondition("%s", text.CartOwnStoreItem(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.CartOwnStoreItem(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
 
 func checkQuantity(ctx context.Context, quantity int32) error {
 	if quantity < 1 || quantity > model.MaxLineQuantity {
-		return apperr.InvalidInputOn([]string{"quantity"}, "%s", text.CartQuantityInvalid(uitext.LocaleFrom(ctx), text.CartQuantityInvalidArgs{Max: model.MaxLineQuantity}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.CartQuantityInvalid(uitext.LocaleFrom(ctx), text.CartQuantityInvalidArgs{Max: model.MaxLineQuantity})).On("quantity")
 	}
 	return nil
 }
 
 func lineNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.CartLineNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.CartLineNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func purchaseError(p catalog.Purchase) error {
@@ -327,11 +327,11 @@ func purchaseError(p catalog.Purchase) error {
 	case catalog.PurchaseOK:
 		return nil
 	case catalog.PurchaseOutOfStock:
-		return apperr.FailedPrecondition("the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
 	case catalog.PurchaseInsufficientStock:
-		return apperr.FailedPrecondition("the requested quantity exceeds the available stock").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the requested quantity exceeds the available stock").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
 	case catalog.PurchaseNotPurchasable:
-		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	}
-	return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 }

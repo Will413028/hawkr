@@ -130,7 +130,7 @@ func (s *Service) replay(ctx context.Context, l uitext.Locale, in model.SendInpu
 		same = row.Content != nil && *row.Content == body
 	}
 	if !same {
-		return model.Message{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.ImRequestIdReused(l))
+		return model.Message{}, false, apperr.ForUser(apperr.KindInvalidInput, text.ImRequestIdReused(l)).On("RequestID")
 	}
 	return rows.Message(rows.MessageRow(row)), true, nil
 }
@@ -141,10 +141,10 @@ func (s *Service) closedGuardError(l uitext.Locale, buyerErr, storeErr error, se
 		senderErr, receiverErr = buyerErr, storeErr
 	}
 	if senderErr != nil {
-		return apperr.FailedPrecondition("%s", text.ImSenderInactive(l))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.ImSenderInactive(l))
 	}
 	if receiverErr != nil {
-		return model.WithReason(apperr.FailedPrecondition("the receiver account is deleted"), model.ReasonReceiverDeleted)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the receiver account is deleted"), model.ReasonReceiverDeleted)
 	}
 	return nil
 }
@@ -168,33 +168,33 @@ func (s *Service) checkInput(l uitext.Locale, in *model.SendInput) (string, erro
 		return "", errors.New("im：寄件人身分不完整")
 	}
 	if !requestid.IsV4(in.RequestID) {
-		return "", apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.ImRequestIdInvalid(l))
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.ImRequestIdInvalid(l)).On("RequestID")
 	}
 	switch in.Type {
 	case model.TypeText:
 		if !utf8.ValidString(in.Text) || strings.ContainsRune(in.Text, 0) {
-			return "", apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImTextInvalid(l))
+			return "", apperr.ForUser(apperr.KindInvalidInput, text.ImTextInvalid(l)).On("Text")
 		}
 		body := trimtext.Trim(in.Text)
 		if body == "" {
-			return "", apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImTextRequired(l))
+			return "", apperr.ForUser(apperr.KindInvalidInput, text.ImTextRequired(l)).On("Text")
 		}
 		if utf8.RuneCountInString(body) > model.MaxTextRunes {
-			return "", apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImTextTooLong(l, text.ImTextTooLongArgs{Max: model.MaxTextRunes}))
+			return "", apperr.ForUser(apperr.KindInvalidInput, text.ImTextTooLong(l, text.ImTextTooLongArgs{Max: model.MaxTextRunes})).On("Text")
 		}
 		return body, nil
 	case model.TypeImage:
 		in.StagedToken = trimtext.Trim(in.StagedToken)
 		if in.StagedToken == "" {
-			return "", apperr.InvalidInputOn([]string{"StagedToken"}, "%s", text.ImImageTokenRequired(l))
+			return "", apperr.ForUser(apperr.KindInvalidInput, text.ImImageTokenRequired(l)).On("StagedToken")
 		}
 		return "", nil
 	}
-	return "", apperr.InvalidInputOn([]string{"Type"}, "%s", text.ImTypeUnsupported(l))
+	return "", apperr.ForUser(apperr.KindInvalidInput, text.ImTypeUnsupported(l)).On("Type")
 }
 
 func unavailable(l uitext.Locale, cause error) error {
-	return apperr.WithCause(apperr.Unavailable("%s", text.ImIdentityUnavailable(l)), cause)
+	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.ImIdentityUnavailable(l)), cause)
 }
 
 func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, int64, error) {
@@ -203,18 +203,18 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 	if existing {
 		c, err := s.q(ctx).GetConversation(ctx, in.ConversationID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return target{}, 0, apperr.NotFound("%s", text.ImConversationNotFound(l))
+			return target{}, 0, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
 		}
 		if err != nil {
 			return target{}, 0, err
 		}
 		if (in.Sender.Kind == model.PartyBuyer && c.BuyerID != in.Sender.BuyerID) || (in.Sender.Kind == model.PartyStore && c.StoreID != in.Sender.Store.StoreID) {
-			return target{}, 0, apperr.NotFound("%s", text.ImConversationNotFound(l))
+			return target{}, 0, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
 		}
 		buyerID, storeID = c.BuyerID, c.StoreID
 	} else {
 		if in.CounterpartID <= 0 {
-			return target{}, 0, apperr.InvalidInputOn([]string{"CounterpartID"}, "%s", text.ImCounterpartRequired(l))
+			return target{}, 0, apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("CounterpartID")
 		}
 		if in.Sender.Kind == model.PartyBuyer {
 			buyerID, storeID = in.Sender.BuyerID, in.CounterpartID
@@ -243,14 +243,14 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 		return target{}, 0, s.counterpartErr(l, err)
 	}
 	if account == t.store.AccountID {
-		return target{}, 0, model.WithReason(apperr.InvalidInput("the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
+		return target{}, 0, model.WithReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "the sender and the receiver are the same account"), model.ReasonSelfMessageNotAllowed)
 	}
 	return t, account, nil
 }
 
 func (s *Service) counterpartErr(l uitext.Locale, err error) error {
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.NotFound("%s", text.ImCounterpartNotFound(l))
+		return apperr.ForUser(apperr.KindNotFound, text.ImCounterpartNotFound(l))
 	}
 	return unavailable(l, err)
 }
@@ -274,7 +274,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			return unavailable(l, err)
 		}
 		if !v {
-			return model.WithReason(apperr.PermissionDenied("the seller account is suspended"), model.ReasonSellerSuspended)
+			return model.WithReason(apperr.DeveloperOnly(apperr.KindPermissionDenied, "the seller account is suspended"), model.ReasonSellerSuspended)
 		}
 	}
 
@@ -287,7 +287,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			if inactive {
 				return s.closedGuardError(l, nil, authErr, sender.Kind)
 			}
-			return model.WithReason(apperr.FailedPrecondition("the store is closed and cannot receive messages"), model.ReasonStoreClosed)
+			return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is closed and cannot receive messages"), model.ReasonStoreClosed)
 		}
 		return unavailable(l, authErr)
 	}
@@ -307,7 +307,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 			return unavailable(l, err)
 		}
 		if !v {
-			return model.WithReason(apperr.FailedPrecondition("the conversation is blocked"), model.ReasonChatBlocked)
+			return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the conversation is blocked"), model.ReasonChatBlocked)
 		}
 	}
 
@@ -317,12 +317,12 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 		return err
 	}
 	if gone {
-		return model.WithReason(apperr.FailedPrecondition("the receiver account is deleted"), model.ReasonReceiverDeleted)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the receiver account is deleted"), model.ReasonReceiverDeleted)
 	}
 
 	if body != "" {
 		if hit, _ := textfilter.Check(body); hit {
-			return model.WithReason(apperr.InvalidInputOn([]string{"Text"}, "%s", text.ImModerationRejected(l)), model.ReasonModerationRejected)
+			return model.WithReason(apperr.ForUser(apperr.KindInvalidInput, text.ImModerationRejected(l)).On("Text"), model.ReasonModerationRejected)
 		}
 	}
 	return nil

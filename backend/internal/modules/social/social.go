@@ -622,7 +622,7 @@ func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeI
 
 func evidenceFreezeError(ctx context.Context, err error) error {
 	if errors.Is(err, evidence.ErrReportTargetNotFound) {
-		return apperr.NotFound("%s", text.HideContentNotFound())
+		return apperr.ForUser(apperr.KindNotFound, text.HideContentNotFound())
 	}
 	return err
 }

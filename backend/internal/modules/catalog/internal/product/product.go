@@ -306,7 +306,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 			return model.Product{}, err
 		}
 		if !configured {
-			return model.Product{}, apperr.FailedPrecondition("shipping fee settings are required to publish a product").WithReason(apperr.ReasonShippingFeeNotConfigured)
+			return model.Product{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping fee settings are required to publish a product").WithReason(apperr.ReasonShippingFeeNotConfigured)
 		}
 	}
 	if err := q.SetProductStatus(ctx, store.SetProductStatusParams{ID: productID, Status: string(to), Now: s.d.Now()}); err != nil {

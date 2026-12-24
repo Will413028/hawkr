@@ -20,17 +20,17 @@ const (
 
 func Body(l uitext.Locale, field string, kind Kind, s string, maxRunes int, required bool) (string, error) {
 	if !utf8.ValidString(s) {
-		return "", apperr.InvalidInputOn([]string{field}, "%s", invalidText(l, kind))
+		return "", apperr.ForUser(apperr.KindInvalidInput, invalidText(l, kind)).On(field)
 	}
 	s = trimtext.Trim(s)
 	if required && s == "" {
-		return "", apperr.InvalidInputOn([]string{field}, "%s", requiredText(l, kind))
+		return "", apperr.ForUser(apperr.KindInvalidInput, requiredText(l, kind)).On(field)
 	}
 	if utf8.RuneCountInString(s) > maxRunes {
-		return "", apperr.InvalidInputOn([]string{field}, "%s", tooLong(l, kind, maxRunes))
+		return "", apperr.ForUser(apperr.KindInvalidInput, tooLong(l, kind, maxRunes)).On(field)
 	}
 	if hit, _ := textfilter.Check(s); hit {
-		return "", apperr.InvalidInputOn([]string{field}, "%s", communityRules(l, kind))
+		return "", apperr.ForUser(apperr.KindInvalidInput, communityRules(l, kind)).On(field)
 	}
 	return s, nil
 }

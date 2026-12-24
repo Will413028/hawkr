@@ -44,7 +44,7 @@ func cursorParams(after *model.Cursor) (*time.Time, *uuid.UUID) {
 
 func ratingArg(ctx context.Context, f model.Filter) (int16, error) {
 	if f.Rating < 0 || f.Rating > model.MaxRating {
-		return 0, apperr.InvalidInputOn([]string{"Filter.Rating"}, "%s", text.ReviewFilterRatingInvalid(uitext.LocaleFrom(ctx)))
+		return 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewFilterRatingInvalid(uitext.LocaleFrom(ctx))).On("Filter.Rating")
 	}
 	return int16(f.Rating), nil
 }
@@ -150,7 +150,7 @@ func (s *Service) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int
 		r, err = s.q(ctx).GetPublicReviewAnonymous(ctx, id)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Review{}, apperr.NotFound("%s", text.ReviewNotFound(uitext.LocaleFrom(ctx)))
+		return model.Review{}, apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.Review{}, err
@@ -200,7 +200,7 @@ func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyer
 func (s *Service) ReviewStore(ctx context.Context, id uuid.UUID) (model.ReviewStore, error) {
 	row, err := s.q(ctx).GetReviewStore(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ReviewStore{}, apperr.NotFound("%s", text.ReviewNotFound(uitext.LocaleFrom(ctx)))
+		return model.ReviewStore{}, apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.ReviewStore{}, err
@@ -226,11 +226,11 @@ func (s *Service) StoreStats(ctx context.Context, storeID int64) (model.StoreSta
 
 func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]model.StoreRating, error) {
 	if len(storeIDs) == 0 || len(storeIDs) > model.MaxStoreRatingStatsBatch {
-		return nil, apperr.InvalidInputOn([]string{"StoreIDs"}, "%s", text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch}))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch})).On("StoreIDs")
 	}
 	for _, id := range storeIDs {
 		if id <= 0 {
-			return nil, apperr.InvalidInputOn([]string{"StoreIDs"}, "%s", text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch}))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch})).On("StoreIDs")
 		}
 	}
 	list, err := s.q(ctx).StoreRatingStats(ctx, storeIDs)

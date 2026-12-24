@@ -92,7 +92,7 @@ func (m *Module) requireNoStore(ctx context.Context, accountID int64) error {
 	_, err := m.d.Seller.CurrentStore(ctx, accountID)
 	switch {
 	case err == nil:
-		return apperr.FailedPrecondition("account owns a store and cannot be suspended").WithReason(apperr.ReasonAccountHasStore)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "account owns a store and cannot be suspended").WithReason(apperr.ReasonAccountHasStore)
 	case apperr.KindOf(err) == apperr.KindNotFound:
 		return nil
 	default:

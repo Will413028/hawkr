@@ -44,14 +44,14 @@ func (s *Service) postIsPublic(ctx context.Context, postID uuid.UUID, now time.T
 }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("the comment was modified since it was read")
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "the comment was modified since it was read")
 }
 
 func commentNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.CommentNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
 }
 func postNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.PostNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.PostNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func authorOf(c store.SocialComment) model.Actor { return model.ActorFrom(c.ActorKind, c.ActorID) }
@@ -98,7 +98,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 		return model.Comment{}, err
 	}
 	if in.ReplyToID != nil && in.ParentID == nil {
-		return model.Comment{}, apperr.InvalidInputOn([]string{"ReplyToID"}, "%s", text.ReplyParentRequired(uitext.LocaleFrom(ctx)))
+		return model.Comment{}, apperr.ForUser(apperr.KindInvalidInput, text.ReplyParentRequired(uitext.LocaleFrom(ctx))).On("ReplyToID")
 	}
 	now := s.d.Now().UTC()
 	var created store.SocialComment
@@ -144,7 +144,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 		var replyToID *uuid.UUID
 		if in.ParentID != nil {
 			if a.Kind != model.ActorStore {
-				return apperr.PermissionDenied("%s", text.CommentReplyStoreOnly(uitext.LocaleFrom(ctx)))
+				return apperr.ForUser(apperr.KindPermissionDenied, text.CommentReplyStoreOnly(uitext.LocaleFrom(ctx)))
 			}
 			parent, err := q.GetComment(ctx, *in.ParentID)
 			if errors.Is(err, pgx.ErrNoRows) || err == nil && (parent.SocialComment.DeletedAt != nil || parent.SocialComment.PostID != in.PostID) {
@@ -167,7 +167,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 				return fmt.Errorf("social：讀取留言 %s：%w", target, err)
 			}
 			if !ok {
-				return apperr.InvalidInputOn([]string{"ReplyToID"}, "%s", text.ReplySameThreadOnly(uitext.LocaleFrom(ctx)))
+				return apperr.ForUser(apperr.KindInvalidInput, text.ReplySameThreadOnly(uitext.LocaleFrom(ctx))).On("ReplyToID")
 			}
 			replyToID = &target
 			rt, err := q.GetComment(ctx, target)
@@ -230,7 +230,7 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, r
 		return store.SocialComment{}, false, fmt.Errorf("social：讀取留言的 request_id %s：%w", requestID, err)
 	}
 	if !bytes.Equal(row.RequestHash, hash) {
-		return store.SocialComment{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.RequestIdReused(uitext.LocaleFrom(ctx)))
+		return store.SocialComment{}, false, apperr.ForUser(apperr.KindInvalidInput, text.RequestIdReused(uitext.LocaleFrom(ctx))).On("RequestID")
 	}
 	return row, true, nil
 }
@@ -253,7 +253,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		}
 		author := authorOf(pre.SocialComment)
 		if !c.IsAuthor(author) {
-			return apperr.PermissionDenied("%s", text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx)))
 		}
 		if err := s.d.Actors.ForAuthor(ctx, c, author, pre.PostStoreID, seller.CapMarketing); err != nil {
 			return err
@@ -270,7 +270,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 			return fmt.Errorf("social：讀取留言的隱藏 %s：%w", id, err)
 		}
 		if hidden {
-			return apperr.FailedPrecondition("%s", text.CommentEditHidden(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CommentEditHidden(uitext.LocaleFrom(ctx)))
 		}
 		if row.SocialComment.Version != version {
 			return versionConflict(ctx)
@@ -311,7 +311,7 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		isAuthor := c.IsAuthor(authorOf(row.SocialComment))
 		ownsPost := c.OwnsStore(row.PostStoreID)
 		if !isAuthor && !ownsPost {
-			return apperr.PermissionDenied("%s", text.CommentDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
 		}
 		if row.SocialComment.DeletedAt != nil {
 			return nil

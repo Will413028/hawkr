@@ -44,11 +44,11 @@ func (s *Service) authorize(ctx context.Context, storeID int64, notFound func(co
 }
 
 func customerNotFound(ctx context.Context) error {
-	return model.WithReason(apperr.NotFound("%s", text.CrmCustomerNotFound(uitext.LocaleFrom(ctx))), model.ReasonCustomerNotFound)
+	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.CrmCustomerNotFound(uitext.LocaleFrom(ctx))), model.ReasonCustomerNotFound)
 }
 
 func tagNotFound(ctx context.Context) error {
-	return model.WithReason(apperr.NotFound("%s", text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
+	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
 }
 
 func pageSize(size int32) int32 {
@@ -90,7 +90,7 @@ func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput)
 	var typ *string
 	if in.Type != nil {
 		if !in.Type.Valid() {
-			return model.CustomerPage{}, apperr.InvalidInputOn([]string{"CustomerType"}, "%s", text.CrmCustomerTypeInvalid(uitext.LocaleFrom(ctx)))
+			return model.CustomerPage{}, apperr.ForUser(apperr.KindInvalidInput, text.CrmCustomerTypeInvalid(uitext.LocaleFrom(ctx))).On("CustomerType")
 		}
 		v := string(*in.Type)
 		typ = &v
@@ -267,7 +267,7 @@ func (s *Service) VIPStatuses(ctx context.Context, buyerID int64, storeIDs []int
 	if buyerID <= 0 {
 		return nil, fmt.Errorf("crm：買家 %d 不是正整數", buyerID)
 	}
-	invalid := apperr.InvalidInputOn([]string{"StoreIDs"}, "%s", text.CrmStoreIdsInvalid(uitext.LocaleFrom(ctx), text.CrmStoreIdsInvalidArgs{Max: model.MaxStoreIDs}))
+	invalid := apperr.ForUser(apperr.KindInvalidInput, text.CrmStoreIdsInvalid(uitext.LocaleFrom(ctx), text.CrmStoreIdsInvalidArgs{Max: model.MaxStoreIDs})).On("StoreIDs")
 	if len(storeIDs) > model.MaxStoreIDs {
 		return nil, invalid
 	}

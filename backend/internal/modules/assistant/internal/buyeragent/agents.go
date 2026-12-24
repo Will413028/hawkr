@@ -108,7 +108,7 @@ func coordinatorInstruction(loc uitext.Locale) string {
 - 先判斷意圖再呼叫；不確定就請買家澄清。
 
 退貨流程（可直接回覆，不需呼叫助手）：
-` + text.ReturnPolicyFacts(loc).Text + `
+` + text.ReturnPolicyFacts(loc).String() + `
 
 一般注意事項：
 - 所有金額單位為新台幣（TWD）。

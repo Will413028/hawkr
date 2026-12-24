@@ -58,8 +58,8 @@
    "id": "cart-not-purchasable-reason-dropped",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tcase catalog.PurchaseNotPurchasable:\n\t\treturn apperr.FailedPrecondition(\"the product is not purchasable\").WithReason(apperr.ReasonProductNotPurchasable)",
-   "new": "\tcase catalog.PurchaseNotPurchasable:\n\t\treturn apperr.FailedPrecondition(\"the product is not purchasable\")",
+   "old": "\tcase catalog.PurchaseNotPurchasable:\n\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the product is not purchasable\").WithReason(apperr.ReasonProductNotPurchasable)",
+   "new": "\tcase catalog.PurchaseNotPurchasable:\n\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the product is not purchasable\")",
    "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
    "why": "購物車呼叫點少了 reason：客戶端分不出商品無法購買"
   },
@@ -94,8 +94,8 @@
    "id": "im-store-closed-reason-dropped",
    "stack": "go",
    "file": "backend/internal/modules/im/internal/write/send.go",
-   "old": "model.WithReason(apperr.FailedPrecondition(\"the store is closed and cannot receive messages\"), model.ReasonStoreClosed)",
-   "new": "apperr.FailedPrecondition(\"the store is closed and cannot receive messages\")",
+   "old": "model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the store is closed and cannot receive messages\"), model.ReasonStoreClosed)",
+   "new": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the store is closed and cannot receive messages\")",
    "test": "internal/modules/im/internal/write ^TestClosedGuard$",
    "why": "傳訊被停業店家擋下時少了 reason"
   },
@@ -103,8 +103,8 @@
    "id": "social-match-review-reason-dropped",
    "stack": "go-integration",
    "file": "backend/internal/modules/social/internal/post/post.go",
-   "old": "apperr.FailedPrecondition(\"the post has a pending content match review\").WithReason(apperr.ReasonContentMatchReviewPending)",
-   "new": "apperr.FailedPrecondition(\"the post has a pending content match review\")",
+   "old": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the post has a pending content match review\").WithReason(apperr.ReasonContentMatchReviewPending)",
+   "new": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the post has a pending content match review\")",
    "test": "internal/modules/social ^TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites$",
    "why": "貼文待審被擋時少了 reason"
   },

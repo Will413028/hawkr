@@ -1,7 +1,157 @@
 {
   "default": {
+    "block.store_blocked_buyer": {
+      "message": "This store has restricted your interactions here, so you can't comment, post or like."
+    },
+    "caller.buyer_required": {
+      "message": "You need a buyer account to do this."
+    },
+    "caller.login_required": {
+      "message": "Sign in to continue."
+    },
+    "comment.delete_author_or_store_only": {
+      "message": "Only the author or the store that owns the post can delete this comment."
+    },
+    "comment.edit_author_only": {
+      "message": "Only the author can edit this comment."
+    },
+    "comment.edit_hidden": {
+      "message": "This comment has been hidden and can't be edited."
+    },
+    "comment.not_found": {
+      "message": "This comment could not be found."
+    },
+    "comment.reply_store_only": {
+      "message": "Only the store that owns the post can reply to comments."
+    },
+    "comment_body.community_rules": {
+      "message": "This comment doesn't follow the community guidelines."
+    },
+    "comment_body.invalid_text": {
+      "message": "This comment isn't valid text."
+    },
+    "comment_body.required": {
+      "message": "Enter a comment."
+    },
+    "comment_body.too_long": {
+      "message": "Comments can't be longer than {max, plural, one {{max} character} other {{max} characters}}."
+    },
     "evidence.image_unavailable": {
       "message": "This content image is unavailable for takedown evidence. Check that the image is still available."
+    },
+    "forum.delete_author_or_store_only": {
+      "message": "Only the author or the store can delete this forum entry."
+    },
+    "forum.entry_not_found": {
+      "message": "This forum entry could not be found."
+    },
+    "forum.store_not_found": {
+      "message": "This store's forum could not be found."
+    },
+    "hashtag.empty": {
+      "message": "Hashtags can't be empty."
+    },
+    "hashtag.invalid_chars": {
+      "message": "Hashtags can only contain Chinese characters, English letters and numbers, with no spaces, number signs, emoji or punctuation."
+    },
+    "hashtag.length": {
+      "message": "Each hashtag must be 1 to {max, plural, one {{max} character} other {{max} characters}} long."
+    },
+    "hashtag.too_many": {
+      "message": "Each post can have up to {max, plural, one {{max} hashtag} other {{max} hashtags}}."
+    },
+    "post.image_replace_and_clear": {
+      "message": "You can't replace and remove the photo at the same time."
+    },
+    "post.not_found": {
+      "message": "This post could not be found."
+    },
+    "post.owner_only": {
+      "message": "This post belongs to another store and can't be changed."
+    },
+    "post.product_invalid": {
+      "message": "This product isn't valid."
+    },
+    "post.product_not_available": {
+      "message": "This product doesn't exist or isn't listed."
+    },
+    "post.product_not_owned": {
+      "message": "You can only tag products from your own store."
+    },
+    "post.product_unverifiable": {
+      "message": "We couldn't verify the product right now. Please try again later."
+    },
+    "post.publish_body_required": {
+      "message": "Add some text before publishing the post."
+    },
+    "post.publish_etag_required": {
+      "message": "Publishing a post requires the version you loaded (etag)."
+    },
+    "post.publish_image_required": {
+      "message": "A published post needs 1 photo."
+    },
+    "post.publish_taken_down": {
+      "message": "A post removed by content takedown can't be published."
+    },
+    "post.schedule_cancel_etag_required": {
+      "message": "Canceling a schedule requires the version you loaded (etag)."
+    },
+    "post.schedule_etag_required": {
+      "message": "Scheduling a post requires the version you loaded (etag)."
+    },
+    "post.schedule_status_invalid": {
+      "message": "A published post can't be scheduled."
+    },
+    "post.schedule_taken_down": {
+      "message": "A post removed by content takedown can't be scheduled."
+    },
+    "post.schedule_time_out_of_range": {
+      "message": "The publish time must be between {minutes, plural, one {{minutes} minute} other {{minutes} minutes}} and {days, plural, one {{days} day} other {{days} days}} from now."
+    },
+    "post.status_invalid": {
+      "message": "This post status isn't valid."
+    },
+    "post.unpublish_draft": {
+      "message": "A draft hasn't been published yet, so it can't be unpublished."
+    },
+    "post.unpublish_etag_required": {
+      "message": "Unpublishing a post requires the version you loaded (etag)."
+    },
+    "post.update_etag_required": {
+      "message": "Editing a post requires the version you loaded (etag)."
+    },
+    "post.update_taken_down": {
+      "message": "A post removed by content takedown can't be edited."
+    },
+    "post_body.community_rules": {
+      "message": "The text doesn't follow the community guidelines."
+    },
+    "post_body.invalid_text": {
+      "message": "The post text isn't valid text."
+    },
+    "post_body.required": {
+      "message": "Enter the post text."
+    },
+    "post_body.too_long": {
+      "message": "The text can't be longer than {max, plural, one {{max} character} other {{max} characters}}."
+    },
+    "query.count_negative": {
+      "message": "The number of results can't be negative."
+    },
+    "query.window_order": {
+      "message": "The end time must be after the start time."
+    },
+    "query.window_too_long": {
+      "message": "The time range can be at most {days, plural, one {{days} day} other {{days} days}}."
+    },
+    "reply.parent_required": {
+      "message": "A reply must specify the comment it replies to."
+    },
+    "reply.same_thread_only": {
+      "message": "You can only reply to a comment you can see in the same thread."
+    },
+    "request.id_reused": {
+      "message": "This submission differs from an earlier one with the same request. Please refresh the page and try again."
     }
   }
 }

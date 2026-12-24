@@ -106,7 +106,7 @@ func (s *Service) MarkRead(ctx context.Context, conversationID uuid.UUID, p mode
 			buyerID, storeID, readSeq, advanced, side = r.BuyerID, r.StoreID, r.ReadSeq, r.Advanced, live.SideStore
 		}
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.ImConversationNotFound(l))
+			return apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(l))
 		}
 		if err != nil {
 			return err
@@ -151,12 +151,12 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		msg, err := q.LockMessage(ctx, in.MessageID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.NotFound("%s", text.HideMessageNotFound())
+				return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())
 			}
 			return err
 		}
 		if model.PartyKind(msg.SenderKind) == model.PartyStore {
-			return apperr.FailedPrecondition("%s", text.HideStoreMessage())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideStoreMessage())
 		}
 		id := s.d.NewID()
 		row, err := q.InsertHide(ctx, store.InsertHideParams{
@@ -183,13 +183,13 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
 	in.Reason = trimtext.Trim(in.Reason)
 	if in.AdminID <= 0 {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"AdminID"}, "%s", text.HideAdminRequired())
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	if !utf8.ValidString(in.Reason) {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"Reason"}, "%s", text.HideTextInvalid())
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Reason")
 	}
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxHideReasonRunes {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"Reason"}, "%s", text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes}))
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes})).On("Reason")
 	}
 	var out model.Hide
 	err := s.inTx(ctx, func(ctx context.Context) error {
@@ -197,7 +197,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		msg, err := q.LockMessage(ctx, in.MessageID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.NotFound("%s", text.HideMessageNotFound())
+				return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())
 			}
 			return err
 		}
@@ -206,9 +206,9 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 			if active, aerr := q.HasActiveHide(ctx, in.MessageID); aerr != nil {
 				return aerr
 			} else if active {
-				return apperr.FailedPrecondition("%s", text.HideSourceMismatch())
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.HideSourceMismatch())
 			}
-			return apperr.FailedPrecondition("%s", text.HideNotHidden())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
 		}
 		if err != nil {
 			return err
@@ -227,23 +227,23 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 
 func checkReason(in model.HideInput) error {
 	if in.AdminID <= 0 {
-		return apperr.InvalidInputOn([]string{"AdminID"}, "%s", text.HideAdminRequired())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	valid := false
 	for _, c := range policy.CommunityAssessable() {
 		valid = valid || string(c) == in.Category
 	}
 	if !valid {
-		return apperr.InvalidInputOn([]string{"Category"}, "%s", text.HideCategoryInvalid())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideCategoryInvalid()).On("Category")
 	}
 	if !utf8.ValidString(in.Text) || !utf8.ValidString(in.SourceRef) {
-		return apperr.InvalidInputOn([]string{"Text"}, "%s", text.HideTextInvalid())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Text")
 	}
 	if utf8.RuneCountInString(in.Text) > model.MaxHideReasonRunes {
-		return apperr.InvalidInputOn([]string{"Text"}, "%s", text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
 	}
 	if utf8.RuneCountInString(in.SourceRef) > model.MaxSourceRefRunes {
-		return apperr.InvalidInputOn([]string{"SourceRef"}, "%s", text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes})).On("SourceRef")
 	}
 	return nil
 }

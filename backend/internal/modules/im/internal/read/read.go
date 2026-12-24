@@ -49,13 +49,13 @@ func (s *Service) authorized(ctx context.Context, id uuid.UUID, p model.Party) (
 	}
 	c, err := s.q(ctx).GetConversation(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.ImConversation{}, apperr.NotFound("%s", text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
+		return store.ImConversation{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return store.ImConversation{}, err
 	}
 	if (p.Kind == model.PartyBuyer && c.BuyerID != p.BuyerID) || (p.Kind == model.PartyStore && c.StoreID != p.Store.StoreID) {
-		return store.ImConversation{}, apperr.NotFound("%s", text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
+		return store.ImConversation{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return c, nil
 }
@@ -103,11 +103,11 @@ func (s *Service) StoreConversationByBuyer(ctx context.Context, p model.Party, b
 		return model.Conversation{}, err
 	}
 	if p.Kind != model.PartyStore {
-		return model.Conversation{}, apperr.NotFound("%s", text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
+		return model.Conversation{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	r, err := s.q(ctx).GetConversationStoreBuyer(ctx, store.GetConversationStoreBuyerParams{StoreID: p.Store.StoreID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Conversation{}, apperr.NotFound("%s", text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
+		return model.Conversation{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.Conversation{}, err
@@ -176,7 +176,7 @@ func (s *Service) UnreadTotal(ctx context.Context, p model.Party) (int64, error)
 func (s *Service) MessageForRelay(ctx context.Context, id uuid.UUID) (model.RelayMessage, error) {
 	r, err := s.q(ctx).GetMessageForRelay(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.RelayMessage{}, apperr.NotFound("%s", text.ImMessageNotFound(uitext.LocaleFrom(ctx)))
+		return model.RelayMessage{}, apperr.ForUser(apperr.KindNotFound, text.ImMessageNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.RelayMessage{}, err
@@ -206,7 +206,7 @@ func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs [
 		return nil, err
 	}
 	if len(conversationIDs) > model.MaxPresenceConversations {
-		return nil, apperr.InvalidInputOn([]string{"ConversationIDs"}, "%s", text.ImPresenceTooMany(uitext.LocaleFrom(ctx)))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ImPresenceTooMany(uitext.LocaleFrom(ctx))).On("ConversationIDs")
 	}
 	if len(conversationIDs) == 0 {
 		return []model.PresenceState{}, nil
@@ -225,7 +225,7 @@ func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs [
 	}
 	for _, id := range conversationIDs {
 		if _, ok := byID[id]; !ok {
-			return nil, apperr.NotFound("%s", text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
+			return nil, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
 		}
 	}
 	var blocked map[int64]bool
@@ -268,7 +268,7 @@ func (s *Service) MessageForReport(ctx context.Context, messageID uuid.UUID, rep
 	if window < 0 {
 		return model.ReportedMessage{}, errors.New("im：前後文的則數不能是負數")
 	}
-	notFound := apperr.NotFound("%s", text.ImMessageNotFound(uitext.LocaleFrom(ctx)))
+	notFound := apperr.ForUser(apperr.KindNotFound, text.ImMessageNotFound(uitext.LocaleFrom(ctx)))
 	rs, err := s.q(ctx).MessagesForReport(ctx, store.MessagesForReportParams{MessageID: messageID, Radius: int64(window)})
 	if err != nil {
 		return model.ReportedMessage{}, err
@@ -314,7 +314,7 @@ func (s *Service) MessageForReport(ctx context.Context, messageID uuid.UUID, rep
 func (s *Service) ConversationParties(ctx context.Context, conversationID uuid.UUID) (model.ConversationParties, error) {
 	r, err := s.q(ctx).ConversationParties(ctx, conversationID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ConversationParties{}, apperr.NotFound("%s", text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
+		return model.ConversationParties{}, apperr.ForUser(apperr.KindNotFound, text.ImConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.ConversationParties{}, err
@@ -325,7 +325,7 @@ func (s *Service) ConversationParties(ctx context.Context, conversationID uuid.U
 func (s *Service) MessageParties(ctx context.Context, messageID uuid.UUID) (model.ConversationParties, error) {
 	r, err := s.q(ctx).MessageParties(ctx, messageID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ConversationParties{}, apperr.NotFound("%s", text.ImMessageNotFound(uitext.LocaleFrom(ctx)))
+		return model.ConversationParties{}, apperr.ForUser(apperr.KindNotFound, text.ImMessageNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.ConversationParties{}, err
