@@ -151,29 +151,43 @@ func TestAStoreNamedOrderDoesNotReopenAnExpiredStore(t *testing.T) {
 	}
 }
 
-func TestDirectRevocationOfAnAppealedTerminationLeavesNoHoldsOnEitherAccount(t *testing.T) {
+func TestASourceAppealHoldsBothAccountsWithoutAnEnd(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 	source := f.terminate(t, sA.StoreID, GroundFraud)
-	linked, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
+	_, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
 	must(t, err)
 	_, err = sellerfixture.Close(context.Background(), f.db, f.module, accountB)
 	must(t, err)
 	f.effect(t, source)
 	f.now = f.now.Add(24 * time.Hour)
-	appealed := f.appeal(t, accountA, f.measureOf(t, source.ID), "異議")
-	request := appealed.Appeal().ID
+	request := f.appeal(t, accountA, f.measureOf(t, source.ID), "異議").Appeal().ID
 	if f.storeHold(t, sA.StoreID, "APPEAL", request) != 1 || f.storeHold(t, sB.StoreID, "APPEAL", request) != 1 {
 		t.Fatal("申覆要保留本帳號與關聯帳號的店")
 	}
 	if f.count(t, "SELECT count(*) FROM preservation.holds WHERE holder_id = $1 AND until IS NULL", request) != 2 {
 		t.Fatal("申覆的保留沒有期限")
 	}
+}
+
+func TestACascadedRevocationReleasesTheClosedAppealsHold(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, sA, _ := f.submittedCompany(t, taxIDOne)
+	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
+	source := f.terminate(t, sA.StoreID, GroundFraud)
+	linked, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
+	must(t, err)
+	f.now = f.now.Add(24 * time.Hour)
+	request := f.appeal(t, accountB, f.measureOf(t, linked.Measure.ID), "異議").Appeal().ID
+	if f.storeHold(t, sB.StoreID, "APPEAL", request) != 1 {
+		t.Fatal("申覆要保留關聯帳號的店")
+	}
 	f.revoke(t, source)
 	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE holder_id IN ($1, $2, $3)", request, source.ID, linked.Measure.ID); n != 0 {
-		t.Fatalf("撤銷之後不能有剩下的保留列：%d", n)
+		t.Fatalf("連帶撤銷結案的申覆不能留下保留列：%d", n)
 	}
 }
 
@@ -228,7 +242,7 @@ func TestRegisteringAnOrderDuringThePurgeWaitsAndSeesThePurge(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r, err := f.module.CreateAuthorityOrder(ctx, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID, StoreID: &s.StoreID}))
+		r, err := f.module.CreateAuthorityOrder(ctx, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID}))
 		order, orderErr = r.Order, err
 	}()
 	blocked := f.waitBlocked(t, done)
@@ -376,6 +390,7 @@ func TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision(t *testing.T) 
 	notice := f.terminate(t, s.StoreID, GroundNotice)
 	appealed := f.appeal(t, accountID, f.measureOf(t, notice.ID), "異議")
 	request := appealed.Appeal().ID
+	f.now = f.now.Add(time.Hour)
 	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	second, err := f.module.Apply(ctx, validApply(accountID))

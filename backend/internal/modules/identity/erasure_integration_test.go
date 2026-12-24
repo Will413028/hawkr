@@ -61,6 +61,9 @@ func (f *fixture) deletedWithEmails(t *testing.T, subject, email string) int64 {
 	if _, err := f.db.Pool().Exec(context.Background(), `UPDATE identity.accounts SET self_entered_email = 'own@example.com' WHERE id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.db.Pool().Exec(context.Background(), `UPDATE identity.account_identities SET email = $2 WHERE account_id = $1`, id, email); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.m.DeleteAccount(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}

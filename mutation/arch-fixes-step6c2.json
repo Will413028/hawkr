@@ -123,7 +123,7 @@
    "file": "backend/internal/modules/seller/internal/retain/retain.go",
    "old": "append(linked, accountID)",
    "new": "append(linked[:0], accountID)",
-   "test": "internal/modules/seller ^TestDirectRevocationOfAnAppealedTerminationLeavesNoHoldsOnEitherAccount$",
+   "test": "internal/modules/seller ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
    "why": "來源申覆不保留關聯帳號的店"
   },
   {
@@ -132,7 +132,7 @@
    "file": "backend/internal/modules/seller/internal/retain/retain.go",
    "old": "preservation.Indefinite()",
    "new": "preservation.Until(r.now())",
-   "test": "internal/modules/seller ^TestDirectRevocationOfAnAppealedTerminationLeavesNoHoldsOnEitherAccount$",
+   "test": "internal/modules/seller ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
    "why": "申覆保留有期限"
   },
   {
@@ -159,7 +159,7 @@
    "file": "backend/internal/modules/seller/internal/measure/revoke.go",
    "old": "if err := s.retain.AppealClosed(ctx, request.ID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestDirectRevocationOfAnAppealedTerminationLeavesNoHoldsOnEitherAccount$",
+   "test": "internal/modules/seller ^TestACascadedRevocationReleasesTheClosedAppealsHold$",
    "why": "撤銷結案的申覆留下保留"
   },
   {

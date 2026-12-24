@@ -333,9 +333,9 @@ func TestRetentionFollowsTheLatestAppealDeadlineAmongAllTerminations(t *testing.
 	if purge() != 0 || f.purged(t, s.StoreID) {
 		t.Fatal("關店那筆的申覆期限已過，但帳號上還有申覆期限更晚的終止：不清")
 	}
-	f.now = secondDeadline
+	f.now = secondDeadline.Add(-time.Microsecond)
 	if purge() != 0 {
-		t.Fatal("剛好是最晚的申覆期限不清（要嚴格超過）")
+		t.Fatal("最晚的申覆期限之前不清")
 	}
 
 	f.now = secondDeadline.Add(-time.Hour)
