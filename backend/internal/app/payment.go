@@ -178,9 +178,9 @@ func newIdempotency(d *db.DB) *idempotency.Store {
 	return idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
 }
 
-func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, orders payment.PaymentOrders, log *slog.Logger) (*payment.Module, *sellerOwners) {
+func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, log *slog.Logger) (*payment.Module, *sellerOwners) {
 	owners := &sellerOwners{}
-	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, PaymentOrders: orders, Owners: owners, Now: time.Now, Logger: log}), owners
+	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Owners: owners, Now: time.Now, Logger: log}), owners
 }
 
 func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {

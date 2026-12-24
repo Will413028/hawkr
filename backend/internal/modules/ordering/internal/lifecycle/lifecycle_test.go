@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 )
 
@@ -59,9 +59,20 @@ func (f *fakeCoupon) Release(_ context.Context, orderNo string) (coupon.ReleaseR
 	return coupon.ReleaseResult{}, nil
 }
 
+type createCall struct {
+	buyerID int64
+	orders  []payment.PaymentOrder
+}
+
 type fakePayments struct {
 	refundErr error
 	closeErr  error
+	created   []createCall
+}
+
+func (f *fakePayments) CreatePayment(_ context.Context, buyerID int64, orders []payment.PaymentOrder) (payment.Payment, error) {
+	f.created = append(f.created, createCall{buyerID: buyerID, orders: orders})
+	return payment.Payment{BuyerID: buyerID}, nil
 }
 
 func (f *fakePayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
@@ -73,8 +84,8 @@ func (f *fakePayments) CloseOrderPayment(context.Context, string) (bool, error) 
 }
 
 type fakeRepo struct {
-	paymentRow   store.GetOrderForPaymentRow
-	paymentErr   error
+	paymentRows  []store.ListOrdersForPaymentRow
+	paymentReads int
 	ordersByNo   map[string]store.GetOrderForUpdateByOrderNoRow
 	markedPaid   []uuid.UUID
 	paidEvents   []model.OrderPaid
@@ -110,11 +121,15 @@ func (f *fakeRepo) InTx(ctx context.Context, fn func(context.Context) error) err
 	return fn(ctx)
 }
 
-func (f *fakeRepo) GetOrderForPayment(context.Context, string) (store.GetOrderForPaymentRow, error) {
-	if f.paymentErr != nil {
-		return store.GetOrderForPaymentRow{}, f.paymentErr
+func (f *fakeRepo) ListOrdersForPayment(_ context.Context, orderNos []string) ([]store.ListOrdersForPaymentRow, error) {
+	f.paymentReads++
+	var rows []store.ListOrdersForPaymentRow
+	for _, row := range f.paymentRows {
+		if slices.Contains(orderNos, row.OrderNo) {
+			rows = append(rows, row)
+		}
 	}
-	return f.paymentRow, nil
+	return rows, nil
 }
 
 func (f *fakeRepo) GetOrderForUpdateByOrderNo(_ context.Context, orderNo string) (store.GetOrderForUpdateByOrderNoRow, error) {
@@ -196,46 +211,6 @@ func buildCalendar(t *testing.T, year int) *bizcalendar.Calendar {
 	return cal
 }
 
-func TestOrderForPaymentPayableCutoff(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
-	r := newFakeRepo()
-	r.paymentRow = store.GetOrderForPaymentRow{
-		OrderNo:           "O-1",
-		BuyerID:           10,
-		StoreID:           20,
-		Status:            string(model.StatusPendingPayment),
-		Currency:          "TWD",
-		PayableAmount:     500,
-		PaymentDueAt:      now,
-		FirstProductTitle: "手工皂",
-	}
-	svc := newWithRepo(Deps{
-		Workspace: &fakeWorkspace{},
-		Jobs:      &recordingJobs{},
-		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:   &fakeCatalog{},
-		Coupon:    &fakeCoupon{},
-		Payments:  &fakePayments{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return now },
-	}, r)
-
-	got, err := svc.OrderForPayment(context.Background(), "O-1")
-	if err != nil || got.Payable {
-		t.Fatalf("at exact payment_due_at expected Payable=false, got %+v err=%v", got, err)
-	}
-	r.paymentRow.PaymentDueAt = now.Add(time.Second)
-	got, err = svc.OrderForPayment(context.Background(), "O-1")
-	if err != nil || !got.Payable || got.Description != "手工皂" {
-		t.Fatalf("before deadline expected Payable=true, got %+v err=%v", got, err)
-	}
-	r.paymentErr = pgx.ErrNoRows
-	if _, err := svc.OrderForPayment(context.Background(), "O-MISSING"); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("expected NotFound, got %v", err)
-	}
-}
-
 func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
@@ -289,12 +264,86 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	if !strings.Contains(logBuf.String(), "ordering.payment_amount_mismatch") {
 		t.Fatalf("expected mismatch error log, got %s", logBuf.String())
 	}
-	if len(j.enqueued) != 1 {
-		t.Fatalf("expected 1 refund job for O-CANCEL only (never refund O-PAID), got %+v", j.enqueued)
+	if !strings.Contains(logBuf.String(), "ordering.payment_order_missing") {
+		t.Fatalf("expected missing order error log, got %s", logBuf.String())
 	}
-	ref := j.enqueued[0].args.(SubmitRefundArgs)
-	if ref.OrderNo != "O-CANCEL" || ref.Amount != 800 || !ref.Auto {
-		t.Fatalf("unexpected refund args: %+v", ref)
+	want := []SubmitRefundArgs{
+		{OrderNo: "O-CANCEL", Amount: 800, RequestKey: model.LatePaymentRefundKey(pid, "O-CANCEL"), Auto: true},
+		{OrderNo: "O-LEGACY", Amount: 100, RequestKey: model.LatePaymentRefundKey(pid, "O-LEGACY"), Auto: true},
+		{OrderNo: "O-MISMATCH", Amount: 599, RequestKey: model.LatePaymentRefundKey(pid, "O-MISMATCH"), Auto: true},
+	}
+	if got := refundArgs(j); !slices.Equal(got, want) {
+		t.Fatalf("refund args = %+v, want %+v (never refund O-OK or O-PAID)", got, want)
+	}
+}
+
+func refundArgs(j *recordingJobs) []SubmitRefundArgs {
+	var out []SubmitRefundArgs
+	for _, e := range j.enqueued {
+		if args, ok := e.args.(SubmitRefundArgs); ok {
+			out = append(out, args)
+		}
+	}
+	return out
+}
+
+func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
+	r := newFakeRepo()
+	j := &recordingJobs{}
+	idA, idB, idC := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	r.ordersByNo = map[string]store.GetOrderForUpdateByOrderNoRow{
+		"O-A": {ID: idA, OrderNo: "O-A", BuyerID: 1, StoreID: 11, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
+		"O-B": {ID: idB, OrderNo: "O-B", BuyerID: 1, StoreID: 12, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
+		"O-C": {ID: idC, OrderNo: "O-C", BuyerID: 1, StoreID: 13, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 700, HandlingDays: 2},
+	}
+	svc := newWithRepo(Deps{
+		Workspace: &fakeWorkspace{},
+		Jobs:      j,
+		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:   &fakeCatalog{},
+		Coupon:    &fakeCoupon{},
+		Payments:  &fakePayments{},
+		NewID:     uuid.NewV7,
+		Now:       func() time.Time { return now },
+		Logger:    slog.New(slog.DiscardHandler),
+	}, r)
+	pid := uuid.NewV7()
+	evt := payment.PaymentChanged{
+		PaymentID: pid,
+		Status:    payment.PaymentSucceeded,
+		PaidAt:    &now,
+		Orders: []payment.PaymentOrderReceivable{
+			{OrderNo: "O-A", Amount: 500, Currency: "TWD"},
+			{OrderNo: "O-B", Amount: 600, Currency: "JPY"},
+			{OrderNo: "O-C", Amount: 700, Currency: "TWD"},
+		},
+	}
+	want := SubmitRefundArgs{OrderNo: "O-B", Amount: 600, RequestKey: model.LatePaymentRefundKey(pid, "O-B"), Auto: true}
+
+	if err := svc.OnPaymentChanged(context.Background(), evt); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.markedPaid, []uuid.UUID{idA, idC}) {
+		t.Fatalf("markedPaid = %v, want [%v %v]", r.markedPaid, idA, idC)
+	}
+	if got := refundArgs(j); !slices.Equal(got, []SubmitRefundArgs{want}) {
+		t.Fatalf("refund args = %+v, want %+v", got, want)
+	}
+
+	if err := svc.OnPaymentChanged(context.Background(), evt); err != nil {
+		t.Fatal(err)
+	}
+	cancelled := r.ordersByNo["O-B"]
+	cancelled.Status = string(model.StatusCancelled)
+	r.ordersByNo["O-B"] = cancelled
+	evt.Orders = evt.Orders[1:2]
+	if err := svc.OnPaymentChanged(context.Background(), evt); err != nil {
+		t.Fatal(err)
+	}
+	if got := refundArgs(j); !slices.Equal(got, []SubmitRefundArgs{want, want, want}) {
+		t.Fatalf("redeliveries must reuse one refund command so the unique job and request key drop them, got %+v", got)
 	}
 }
 

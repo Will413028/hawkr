@@ -46,15 +46,6 @@
       "why": "剛取消的訂單就補送關閉付款；紅在 \"within the grace period nothing may be requeued\"。"
     },
     {
-      "id": "sweep-refunds-a-mismatched-payment",
-      "stack": "go",
-      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
-      "old": "sub.onlyWhenRefunded || sub.leftForAPerson ||",
-      "new": "sub.onlyWhenRefunded ||",
-      "test": "internal/modules/ordering/internal/fulfillment ^TestAPaymentThatDoesNotMatchTheOrderIsLeftForAPerson$",
-      "why": "金額幣別不符的付款被自動退款；紅在 \"mismatch: commands = ..., want none\"。"
-    },
-    {
       "id": "payment-command-sweep-pages-oldest-first",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
@@ -121,8 +112,8 @@
       "id": "sweep-skips-a-mismatched-payment-after-cancel",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
-      "old": "!paidAfterCancel && (p.Order.Amount",
-      "new": "(p.Order.Amount",
+      "old": "\t\tif paidAt.After(committedAt) {",
+      "new": "\t\tif p.Order.Amount != o.PayableAmount {\n\t\t\tcontinue\n\t\t}\n\t\tif paidAt.After(committedAt) {",
       "test": "internal/modules/ordering/internal/fulfillment ^TestAMismatchedPaymentThatArrivedAfterTheCancellationIsRefundedInFull$",
       "why": "取消後才到帳、金額不符的付款不補送退款；紅在 \"commands = [], want ...\"。"
     }

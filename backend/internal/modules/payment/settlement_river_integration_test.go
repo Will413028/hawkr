@@ -32,7 +32,7 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	f.accountFake, f.owners = NewFake(), &owners{closed: map[int64]bool{}, emails: map[int64]string{}}
 	f.module = New(Deps{
 		DB: f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
-		Charge: f.fake, PaymentOrders: f.orders, Now: clock, Logger: log,
+		Charge: f.fake, Now: clock, Logger: log,
 	})
 	workers := river.NewWorkers()
 	f.module.AddWorkers(workers)

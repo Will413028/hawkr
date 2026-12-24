@@ -47,7 +47,7 @@ INSERT INTO ordering.order_items (
     @id, @order_id, @sku_id, @product_id, @product_title, @sku_name, @unit_price, @quantity, @unit, @line_total
 );
 
--- name: GetOrderForPayment :one
+-- name: ListOrdersForPayment :many
 SELECT
     o.order_no,
     o.buyer_id,
@@ -64,7 +64,7 @@ SELECT
         LIMIT 1
     ), '')::text AS first_product_title
 FROM ordering.orders o
-WHERE o.order_no = @order_no;
+WHERE o.order_no = ANY(@order_nos::text[]);
 
 -- name: GetOrderForUpdateByOrderNo :one
 SELECT id, order_no, checkout_id, buyer_id, store_id, status, currency, payable_amount, handling_days

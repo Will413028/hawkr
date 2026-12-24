@@ -62,7 +62,6 @@ type Deps struct {
 	Jobs     jobs.Enqueuer
 	Inbox    *inbox.Inbox
 	Provider Provider
-	Orders   Orders
 
 	Audit  *adminaudit.Log
 	Now    func() time.Time
@@ -84,8 +83,8 @@ func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Now == nil || d.Logger == nil {
 		panic("payment/charge: missing dependency")
 	}
-	if d.Provider != nil && (d.Inbox == nil || d.Orders == nil || d.Audit == nil) {
-		panic("payment/charge: Inbox, Orders and Audit are required with a provider")
+	if d.Provider != nil && (d.Inbox == nil || d.Audit == nil) {
+		panic("payment/charge: Inbox and Audit are required with a provider")
 	}
 	if d.NewID == nil {
 		d.NewID = uuid.NewV7
@@ -111,7 +110,7 @@ func (s *Service) requireProvider() error {
 
 var errInTransaction = errors.New("charge: 會呼叫 provider 的方法不能在 transaction 內呼叫")
 
-func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (model.Payment, error) {
+func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orders []Order) (model.Payment, error) {
 	if err := s.requireProvider(); err != nil {
 		return model.Payment{}, err
 	}
@@ -121,22 +120,18 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []s
 	if err := model.Positive(buyerID); err != nil {
 		return model.Payment{}, err
 	}
-	nos, err := normalizeOrderNos(orderNos)
-	if err != nil {
-		return model.Payment{}, err
+	if len(orders) == 0 {
+		return model.Payment{}, apperr.InvalidInput("至少要有一張訂單")
 	}
-	orders := make([]Order, len(nos))
-	for i, orderNo := range nos {
-		orderCtx, cancel := context.WithTimeout(ctx, callTimeout)
-		order, err := s.d.Orders.OrderForPayment(orderCtx, orderNo)
-		cancel()
-		if err != nil {
-			return model.Payment{}, err
+	seen := make(map[string]struct{}, len(orders))
+	for _, order := range orders {
+		if _, dup := seen[order.OrderNo]; dup {
+			return model.Payment{}, apperr.InvalidInput("訂單編號重複")
 		}
-		if order.OrderNo != orderNo || order.BuyerID != buyerID {
+		seen[order.OrderNo] = struct{}{}
+		if order.BuyerID != buyerID {
 			return model.Payment{}, apperr.NotFound("找不到這張訂單")
 		}
-		orders[i] = order
 	}
 	row, err := s.ensureRow(ctx, buyerID, orders)
 	if err != nil {
@@ -152,29 +147,6 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []s
 }
 
 const MaxPaymentOrders = model.MaxCreatePaymentRequestOrderNos
-
-func normalizeOrderNos(in []string) ([]string, error) {
-	if len(in) == 0 {
-		return nil, apperr.InvalidInput("至少要有一張訂單")
-	}
-	if len(in) > MaxPaymentOrders {
-		return nil, apperr.InvalidInput("單筆付款的訂單數超過上限")
-	}
-	seen := make(map[string]struct{}, len(in))
-	out := make([]string, len(in))
-	for i, orderNo := range in {
-		orderNo = strings.TrimSpace(orderNo)
-		if n := utf8.RuneCountInString(orderNo); n < 1 || n > 64 {
-			return nil, apperr.InvalidInput("訂單編號長度不合")
-		}
-		if _, dup := seen[orderNo]; dup {
-			return nil, apperr.InvalidInput("訂單編號重複")
-		}
-		seen[orderNo] = struct{}{}
-		out[i] = orderNo
-	}
-	return out, nil
-}
 
 var errOrderTaken = errors.New("charge: 訂單已屬於另一筆付款")
 

@@ -48,8 +48,6 @@ type Deps struct {
 	Logger   *slog.Logger
 
 	Charge ChargeProvider
-
-	PaymentOrders PaymentOrders
 }
 
 type Module struct {
@@ -60,7 +58,7 @@ type Module struct {
 func New(d Deps) *Module {
 	m := &Module{}
 	m.charges = charge.New(charge.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Orders: d.PaymentOrders, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
 	})
 	m.accounts = account.New(account.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
@@ -296,8 +294,6 @@ const ChargeFakeEventHeader = charge.FakeEventHeader
 
 const ChargeFakeIgnoredEventHeader = charge.FakeIgnoredEventHeader
 
-type PaymentOrders = charge.Orders
-
 type PaymentOrder = charge.Order
 
 type PaymentSnapshot = charge.Snapshot
@@ -430,8 +426,8 @@ const PaymentIdempotencyRetention = charge.IdempotencyRetention
 
 func (m *Module) ChargeConfigured() bool { return m.charges.Configured() }
 
-func (m *Module) CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (Payment, error) {
-	return m.charges.CreatePayment(ctx, buyerID, orderNos)
+func (m *Module) CreatePayment(ctx context.Context, buyerID int64, orders []PaymentOrder) (Payment, error) {
+	return m.charges.CreatePayment(ctx, buyerID, orders)
 }
 
 func (m *Module) GetPayment(ctx context.Context, buyerID int64, orderNo string) (Payment, error) {

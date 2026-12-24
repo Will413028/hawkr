@@ -4,7 +4,6 @@ package payment
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -45,12 +44,6 @@ func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, err
 	return "seller@example.com", true, nil
 }
 
-type noOrders struct{}
-
-func (noOrders) OrderForPayment(context.Context, string) (payment.PaymentOrder, error) {
-	return payment.PaymentOrder{}, errors.New("not used")
-}
-
 func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(
@@ -65,7 +58,7 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	m := payment.New(payment.Deps{
 		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
 		Audit: audit, Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
-		Charge: payment.NewChargeFake(), PaymentOrders: noOrders{},
+		Charge: payment.NewChargeFake(),
 	})
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux := http.NewServeMux()

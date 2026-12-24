@@ -34,6 +34,10 @@ func (m *fakeAppModule) GetPayment(_ context.Context, buyerID int64, orderNo str
 	return m.payment, m.err
 }
 
+func newApp(m *fakeAppModule, buyers fakeBuyers, publishableKey string) *App {
+	return NewApp(m, m, buyers, publishableKey)
+}
+
 type fakeBuyers struct{ byAccount map[int64]int64 }
 
 func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
@@ -54,7 +58,7 @@ func awaiting(provider, secret string) payment.Payment {
 
 func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting("stripe", "pi_1_secret_x")}
-	h := NewApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
+	h := newApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
 	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}})); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +72,7 @@ func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) 
 
 func TestPaymentAppRejectsACallerThatIsNotACustomerAccount(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting("stripe", "s")}
-	h := NewApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk")
+	h := newApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk")
 	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
 	_, err := h.CreatePayment(adminCtx, connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}}))
 	if codeOf(err) != connect.CodePermissionDenied || len(m.orders) != 0 {
@@ -92,7 +96,7 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			h := NewApp(&fakeAppModule{payment: c.p}, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
+			h := newApp(&fakeAppModule{payment: c.p}, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
 			got, err := h.GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
 			if err != nil {
 				t.Fatal(err)
@@ -114,18 +118,18 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 
 func TestPaymentAppFailsInsteadOfReturningASessionTheClientCannotUse(t *testing.T) {
 	buyers := fakeBuyers{map[int64]int64{5: 50}}
-	_, err := NewApp(&fakeAppModule{payment: awaiting("stripe", "s")}, buyers, "").GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
+	_, err := newApp(&fakeAppModule{payment: awaiting("stripe", "s")}, buyers, "").GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
 	if !errors.Is(err, errNoPublishableKey) {
 		t.Fatalf("沒有公開金鑰時 err=%v", err)
 	}
-	_, err = NewApp(&fakeAppModule{payment: awaiting("fake", "s")}, buyers, "pk").GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
+	_, err = newApp(&fakeAppModule{payment: awaiting("fake", "s")}, buyers, "pk").GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
 	if !errors.Is(err, errUnknownProvider) {
 		t.Fatalf("不認得的 provider err=%v", err)
 	}
 }
 
 func TestPaymentAppPassesModuleErrorsThrough(t *testing.T) {
-	h := NewApp(&fakeAppModule{err: apperr.NotFound("找不到這張訂單")}, fakeBuyers{map[int64]int64{5: 50}}, "pk")
+	h := newApp(&fakeAppModule{err: apperr.NotFound("找不到這張訂單")}, fakeBuyers{map[int64]int64{5: 50}}, "pk")
 	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O9"}})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}
@@ -143,7 +147,7 @@ func TestPaymentAppReturnsMultipleOrderNosFromPayment(t *testing.T) {
 		Status:   payment.PaymentAwaitingPayment,
 	}
 	m := &fakeAppModule{payment: p}
-	h := NewApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
+	h := newApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
 	got, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1", "O2"}}))
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +191,7 @@ func codeOf(err error) connect.Code {
 func TestPaymentAppRefusesAnAmountWhoseCurrencyIsNotInThePlatformTable(t *testing.T) {
 	p := awaiting("stripe", "pi_1_secret_x")
 	p.Currency = "JPY"
-	h := NewApp(&fakeAppModule{payment: p}, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
+	h := newApp(&fakeAppModule{payment: p}, fakeBuyers{map[int64]int64{5: 50}}, "pk_test_1")
 	if _, err := h.GetPayment(accountCtx(5), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"})); err == nil {
 		t.Fatal("a payment without a known currency must not be returned as a bare number")
 	}

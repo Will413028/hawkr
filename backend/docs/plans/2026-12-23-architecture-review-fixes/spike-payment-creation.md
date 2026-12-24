@@ -22,10 +22,12 @@ A 的依據：Stripe 的付款物件由呼叫端帶金額建立，付款服務�
 
 ## 金額或幣別不符
 
-- 現在 `ordering/internal/lifecycle/lifecycle.go` 的 `OnPaymentChanged` 對不符只寫 log 後略過，對找不到的訂單直接略過；錢已收、訂單仍待付款，沒有人會被提醒。
+決定（Will 2026-12-24）：付款成功但某張訂單的金額或幣別與訂單不符，或找不到訂單時，只對那一張自動全額退款（退付款列上這張訂單的金額），同一筆付款的其他訂單照常成立。
+
+- `OnPaymentChanged` 入列和「取消後才到帳」相同的 `ordering.submit_refund`（同一把 `late_pay:<payment_id>:<order_no>` 鍵、`Auto: true`），並記 `ordering.payment_amount_mismatch` 或 `ordering.payment_order_missing` 錯誤。
+- 不符的訂單不在同一個 transaction 取消（還庫存要鎖 catalog，違反鎖順序），由付款逾時 job 取消；完成程序遇到遺失的退款 job 一律補送。查無訂單沒有訂單列可推導，不在完成程序內。
 - 正常流程到不了：付款列的金額來自訂單，付款建立後訂單內容變動會被 `sameTerms` 擋下。所以它是防護，不是流程。
-- 做法：兩種情況都由 `ordering` 在同一個交易往下叫 `payment` 把付款標成 `ANOMALY`，出現在既有的後台清單。這時付款列已由 `payment` 鎖住，方向是由上往下，不倒退。
-- 開工時要確認：已成功的付款能不能轉成 `ANOMALY`，以及人工結案後的出口。
+- 原做法「把付款標成 `ANOMALY` 進後台清單」不採用：`ANOMALY` 是整筆付款的狀態，一筆付款含多家店時會連累其他訂單；而且已有外部編號的付款不能人工結案。
 
 ## 停止條件
 

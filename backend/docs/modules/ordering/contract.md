@@ -113,7 +113,7 @@
 |---|---|---|---|---|
 | `Module` | `PreviewCheckout` | httpapi（結帳預覽，步驟 3b–4 定稿） | `rpc.csv:CheckoutPreview` | — |
 | `Module` | `ConfirmCheckout` | httpapi（送出結帳，步驟 3b–4 定稿） | `rpc.csv:CheckoutConfirm` | — |
-| `Module` | `OrderForPayment` | payment（`PaymentOrders` port，`internal/app/payment_legacy.go` 只讀 ordering，步驟 6b 定稿） | `rpc.csv:GetOrderForPayment` | — |
+| `Module` | `CreatePayment` | httpapi（`PaymentAppService.CreatePayment`） | `rpc.csv:GetOrderForPayment` | 由訂單擁有者核對歸屬與可付性後把訂單內容往下交給 `payment`，`payment` 不往上讀訂單 |
 | `Module` | `OnPaymentChanged` | `events.Bus`（`payment.PaymentChanged`，步驟 4 定稿） | — | 處理付款入帳轉 `PAID`、金額核對（D-3）、已付款冪等（D-4）與逾期取消後晚到付款自動退款（N10） |
 | `Module` | `OnStoreSuspended` | `events.Bus`（`seller.StoreSuspended`，步驟 4 定稿） | `rpc.csv:CancelOrderInternal` | 入列 `ordering.cancel_store_pending_orders` 執行停權商店待付款群組原子取消 |
 | `Module` | `CreateFromAcceptance` | procurement（接受報價同 tx） | `rpc.csv:CreateRfqOrder` | — |

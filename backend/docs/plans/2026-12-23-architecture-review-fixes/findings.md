@@ -17,7 +17,7 @@
 | F11 | 限流用的來源驗證與 client IP header 是選填 | `internal/app/app.go:289-294`、`internal/httpapi/subject.go:32-42` | 審 | 修 | 4、15 |
 | F12 | 買家端 RPC 的擁有權沒有逐支宣告（抽樣未發現漏洞） | 約 15 個各套件的 helper，例如 `internal/httpapi/ordering/app.go:124` | 審 | 修：逐支宣告，缺宣告不能啟動 | 13 |
 | F13 | `assistant` 的對話暫存與限流在記憶體 | `internal/modules/assistant/CARRYOVER.md:30-31,52` | 審 | 接受到第二個副本前 | 延後 |
-| F14 | 付款成功但對不上訂單時查無訂單直接略過、金額不符只寫 log | `internal/modules/ordering/internal/lifecycle/lifecycle.go:235-253`；能否到達未證實 | 審 | 修：付款建立不再回頭拉資料，查無訂單的分支消失；金額不符進 `ANOMALY` | 8 |
+| F14 | 付款成功但對不上訂單時查無訂單直接略過、金額不符只寫 log | `internal/modules/ordering/internal/lifecycle/lifecycle.go:235-253`；能否到達未證實 | 審 | 修：付款建立不再回頭拉資料，查無訂單的分支消失；金額不符與查無訂單只退那一張（Will 2026-12-24） | 8 |
 | F15 | 沒有全域 DB 逾時；連線池預設 10、worker 12 槽 | `internal/platform/db/db.go:33-48`、`internal/app/app.go:260` | 審 | 修，另加死結重試 | 5 |
 | F16 | `contentmatch`、`preservation` 是有 schema 的業務模組卻放在 `internal/platform`；另：跨模組鎖介面 12 個、`seller.pub_lock_content_takedowns` 是 `pub_*` 裡的鎖；migration 一檔一個 transaction | `internal/platform/contentmatch`、`internal/platform/preservation`、`internal/modules/seller/db/objects.sql:337-346`、`internal/platform/migrate/migrate.go:149-171` | 審 | 修：兩者成為一般模組；鎖依後果分級；migration 延後 | 6、11、12 |
 | F17 | 金流商確定拒絕或查無紀錄的退款成為 `FAILED` 後沒有後續：`ordering` 仍算它已退、補送跳過，後台只能列出，沒有重送或改用其他方式退款的動作 | `internal/modules/payment/internal/charge/refund.go:230-232`、`internal/modules/ordering/db/objects.sql:1-20`、`api/hawkr/admin/payment/v1alpha1/payment.proto:60-66` | 主 | 修：退款義務和嘗試分開（Will 2026-12-24，ADR `docs/adr/2026-12-24-refund-obligation-separate-from-attempts.md`） | 6b |

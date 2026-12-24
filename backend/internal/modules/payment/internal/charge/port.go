@@ -291,7 +291,3 @@ type Order struct {
 
 	Description string
 }
-
-type Orders interface {
-	OrderForPayment(ctx context.Context, orderNo string) (Order, error)
-}

@@ -450,8 +450,8 @@ func (m *Module) CreateFromAcceptance(ctx context.Context, in AcceptanceOrderInp
 	return m.checkout.CreateFromAcceptance(ctx, in)
 }
 
-func (m *Module) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
-	return m.lifecycle.OrderForPayment(ctx, orderNo)
+func (m *Module) CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (payment.Payment, error) {
+	return m.lifecycle.CreatePayment(ctx, buyerID, orderNos)
 }
 
 func (m *Module) OnPaymentChanged(ctx context.Context, evt payment.PaymentChanged) error {

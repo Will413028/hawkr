@@ -104,7 +104,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true
-	payments, owners := newPayment(d, bus, queue, box, provider, nil, nil, logger)
+	payments, owners := newPayment(d, bus, queue, box, provider, nil, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)

@@ -188,7 +188,7 @@ func (f *chargeFixture) twoOrderPayment(t *testing.T, a, b string) {
 	t.Helper()
 	f.order(a, 11, 7, 333)
 	f.order(b, 11, 7, 333)
-	p, err := f.module.CreatePayment(context.Background(), 11, []string{a, b})
+	p, err := f.pay(context.Background(), 11, a, b)
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, a), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
@@ -395,7 +395,7 @@ func TestAnAmountBelowTheProviderMinimumFailsThePaymentWithItsOwnReason(t *testi
 	f.crossCurrency(0)
 	f.fake.SetMinimumSettlement(2000)
 	f.order("X-15", 11, 7, 333)
-	_, err := f.module.CreatePayment(context.Background(), 11, []string{"X-15"})
+	_, err := f.pay(context.Background(), 11, "X-15")
 	var app *apperr.Error
 	if !errors.As(err, &app) || app.Reason != apperr.ReasonPaymentAmountTooSmall || apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("err = %v", err)
@@ -482,7 +482,7 @@ func TestAFailedTransferWakesTheOtherOrdersOfThePaymentThatWereCappedBySourceCap
 	for _, no := range []string{"X-22a", "X-22b", "X-22c"} {
 		f.order(no, 11, 7, 333)
 	}
-	p, err := f.module.CreatePayment(context.Background(), 11, []string{"X-22a", "X-22b", "X-22c"})
+	p, err := f.pay(context.Background(), 11, "X-22a", "X-22b", "X-22c")
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, "X-22a"), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)

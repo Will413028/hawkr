@@ -19,12 +19,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
 const (
@@ -47,6 +45,7 @@ type Coupon interface {
 }
 
 type Payments interface {
+	CreatePayment(ctx context.Context, buyerID int64, orders []payment.PaymentOrder) (payment.Payment, error)
 	CreatePaymentRefund(ctx context.Context, in payment.RefundRequest) (payment.PaymentRefund, error)
 	CloseOrderPayment(ctx context.Context, orderNo string) (bool, error)
 }
@@ -67,7 +66,7 @@ type Deps struct {
 
 type repo interface {
 	InTx(ctx context.Context, fn func(context.Context) error) error
-	GetOrderForPayment(ctx context.Context, orderNo string) (store.GetOrderForPaymentRow, error)
+	ListOrdersForPayment(ctx context.Context, orderNos []string) ([]store.ListOrdersForPaymentRow, error)
 	GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) (store.GetOrderForUpdateByOrderNoRow, error)
 	MarkOrderPaid(ctx context.Context, arg store.MarkOrderPaidParams) (int64, error)
 	ListExpiredPendingOrders(ctx context.Context, arg store.ListExpiredPendingOrdersParams) ([]store.ListExpiredPendingOrdersRow, error)
@@ -93,8 +92,8 @@ func (r pgRepo) InTx(ctx context.Context, fn func(context.Context) error) error 
 	return r.db.InTx(ctx, fn)
 }
 
-func (r pgRepo) GetOrderForPayment(ctx context.Context, orderNo string) (store.GetOrderForPaymentRow, error) {
-	return r.q(ctx).GetOrderForPayment(ctx, orderNo)
+func (r pgRepo) ListOrdersForPayment(ctx context.Context, orderNos []string) ([]store.ListOrdersForPaymentRow, error) {
+	return r.q(ctx).ListOrdersForPayment(ctx, orderNos)
 }
 
 func (r pgRepo) GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) (store.GetOrderForUpdateByOrderNoRow, error) {
@@ -190,31 +189,6 @@ func newWithRepo(d Deps, r repo) *Service {
 	return &Service{d: d, repo: r}
 }
 
-func (s *Service) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
-	trimmed := trimtext.Trim(orderNo)
-	if trimmed == "" {
-		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")
-	}
-	row, err := s.repo.GetOrderForPayment(ctx, trimmed)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")
-	}
-	if err != nil {
-		return payment.PaymentOrder{}, err
-	}
-	now := s.d.Now().UTC()
-	payable := row.Status == string(model.StatusPendingPayment) && now.Before(row.PaymentDueAt) && row.PayableAmount > 0
-	return payment.PaymentOrder{
-		OrderNo:     row.OrderNo,
-		BuyerID:     row.BuyerID,
-		StoreID:     row.StoreID,
-		Amount:      row.PayableAmount,
-		Currency:    row.Currency,
-		Payable:     payable,
-		Description: row.FirstProductTitle,
-	}, nil
-}
-
 func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChanged) error {
 	if evt.Status != payment.PaymentSucceeded || len(evt.Orders) == 0 {
 		return nil
@@ -233,6 +207,15 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 		for _, po := range orders {
 			row, err := s.repo.GetOrderForUpdateByOrderNo(ctx, po.OrderNo)
 			if errors.Is(err, pgx.ErrNoRows) {
+				s.d.Logger.ErrorContext(ctx, "ordering.payment_order_missing",
+					"payment_id", evt.PaymentID,
+					"order_no", po.OrderNo,
+					"paid_amount", po.Amount,
+					"paid_currency", po.Currency,
+				)
+				if err := s.refundLatePayment(ctx, evt.PaymentID, po); err != nil {
+					return err
+				}
 				continue
 			}
 			if err != nil {
@@ -249,6 +232,9 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 						"order_payable", row.PayableAmount,
 						"order_currency", row.Currency,
 					)
+					if err := s.refundLatePayment(ctx, evt.PaymentID, po); err != nil {
+						return err
+					}
 					continue
 				}
 				if cal == nil {
@@ -293,14 +279,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 			case model.StatusPaid, model.StatusShipped, model.StatusCompleted:
 				continue
 			case model.StatusCancelled:
-				args := SubmitRefundArgs{
-					OrderNo:    po.OrderNo,
-					Amount:     po.Amount,
-					RequestKey: model.LatePaymentRefundKey(evt.PaymentID, po.OrderNo),
-					Auto:       true,
-				}
-				opts := args.InsertOpts()
-				if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
+				if err := s.refundLatePayment(ctx, evt.PaymentID, po); err != nil {
 					return err
 				}
 			}
@@ -312,6 +291,17 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 		}
 		return nil
 	})
+}
+
+func (s *Service) refundLatePayment(ctx context.Context, paymentID uuid.UUID, po payment.PaymentOrderReceivable) error {
+	args := SubmitRefundArgs{
+		OrderNo:    po.OrderNo,
+		Amount:     po.Amount,
+		RequestKey: model.LatePaymentRefundKey(paymentID, po.OrderNo),
+		Auto:       true,
+	}
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
 func (s *Service) OnStoreSuspended(ctx context.Context, evt seller.StoreSuspended) error {

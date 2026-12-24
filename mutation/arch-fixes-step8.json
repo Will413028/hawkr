@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "create-payment-skips-buyer-match",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/create_payment.go",
+      "old": "\t\tif row.BuyerID != buyerID {",
+      "new": "\t\tif false && row.BuyerID != buyerID {",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCreatePaymentHidesWhetherAnOrderExists$/^another_buyer",
+      "why": "別人的訂單被當成自己的交給 payment，測試要紅。"
+    },
+    {
+      "id": "create-payment-skips-missing-order",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/create_payment.go",
+      "old": "\t\tif !ok {\n\t\t\treturn payment.Payment{}, apperr.NotFound(\"找不到這張訂單\")\n\t\t}",
+      "new": "\t\tif !ok {\n\t\t\tcontinue\n\t\t}",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCreatePaymentHidesWhetherAnOrderExists$/^missing_order$",
+      "why": "不存在的訂單不回 NotFound、空資料照樣交給 payment，測試要紅。"
+    },
+    {
+      "id": "create-payment-passes-wrong-amount",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/create_payment.go",
+      "old": "\t\t\tAmount:      row.PayableAmount,",
+      "new": "\t\t\tAmount:      row.PayableAmount + 1,",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCreatePaymentPassesEveryStoreAmountInTheRequestedOrder$",
+      "why": "往下傳的金額改錯，測試要紅。"
+    },
+    {
+      "id": "payment-mismatch-refund-not-enqueued",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "\t\t\t\t\tif err := s.refundLatePayment(ctx, evt.PaymentID, po); err != nil {\n\t\t\t\t\t\treturn err\n\t\t\t\t\t}\n\t\t\t\t\tcontinue",
+      "new": "\t\t\t\t\tcontinue",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment$",
+      "why": "金額不符的訂單不再入列退款，測試要紅。"
+    },
+    {
+      "id": "payment-missing-order-refund-not-enqueued",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+      "old": "\t\t\t\tif err := s.refundLatePayment(ctx, evt.PaymentID, po); err != nil {\n\t\t\t\t\treturn err\n\t\t\t\t}\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tif err != nil {",
+      "new": "\t\t\t\tcontinue\n\t\t\t}\n\t\t\tif err != nil {",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
+      "why": "查無訂單不再入列退款，測試要紅。"
+    },
+    {
+      "id": "sweep-excludes-mismatch-again",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "\t\tif paidAt.After(committedAt) {\n\t\t\tcommittedAt = paidAt\n\t\t}",
+      "new": "\t\tif paidAt.After(committedAt) {\n\t\t\tcommittedAt = paidAt\n\t\t} else if p.Order.Amount != o.PayableAmount || p.Order.Currency != o.Currency {\n\t\t\tcontinue\n\t\t}",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestAMismatchedPaymentThatArrivedBeforeTheCancellationIsResubmitted$",
+      "why": "完成程序改回排除金額或幣別不符且付款不晚於取消的退款，測試要紅。"
+    }
+  ]
+}

@@ -586,7 +586,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	}
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
-	payments, owners := newPayment(d, bus, queue, box, provider, nil, nil, logger)
+	payments, owners := newPayment(d, bus, queue, box, provider, nil, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)

@@ -20,7 +20,6 @@ type refundSubject struct {
 	auto             bool
 	committedAt      time.Time
 	onlyWhenRefunded bool
-	leftForAPerson   bool
 }
 
 func cancelRefundKey(cancellationID uuid.UUID) string { return "cancel:" + cancellationID.String() }
@@ -157,8 +156,7 @@ func latePaymentSubjects(orders []model.Order, byOrderNo map[string]payment.Orde
 		}
 		committedAt := timeOf(o.CancelledAt)
 		paidAt := timeOf(p.PaidAt)
-		paidAfterCancel := paidAt.After(committedAt)
-		if paidAfterCancel {
+		if paidAt.After(committedAt) {
 			committedAt = paidAt
 		}
 		subjects = append(subjects, refundSubject{
@@ -170,7 +168,6 @@ func latePaymentSubjects(orders []model.Order, byOrderNo map[string]payment.Orde
 			auto:             true,
 			committedAt:      committedAt,
 			onlyWhenRefunded: p.Status != payment.PaymentSucceeded,
-			leftForAPerson:   !paidAfterCancel && (p.Order.Amount != o.PayableAmount || p.Order.Currency != o.Currency),
 		})
 	}
 	return subjects
@@ -190,7 +187,7 @@ func dueRefundCommands(subjects []refundSubject, refunds []payment.PaymentRefund
 	}
 	var out []lifecycle.SubmitRefundArgs
 	for _, sub := range subjects {
-		if sub.onlyWhenRefunded || sub.leftForAPerson || sub.committedAt.After(committedUntil) || recorded[sub.requestKey] {
+		if sub.onlyWhenRefunded || sub.committedAt.After(committedUntil) || recorded[sub.requestKey] {
 			continue
 		}
 		out = append(out, lifecycle.SubmitRefundArgs{OrderNo: sub.orderNo, Amount: sub.amount, RequestKey: sub.requestKey, Auto: sub.auto})

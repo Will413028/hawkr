@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -33,19 +34,6 @@ const (
 type chargeOrders struct {
 	mu     sync.Mutex
 	orders map[string]PaymentOrder
-	inTx   []bool
-}
-
-func (o *chargeOrders) OrderForPayment(ctx context.Context, orderNo string) (PaymentOrder, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	_, ok := db.TxFrom(ctx)
-	o.inTx = append(o.inTx, ok)
-	order, found := o.orders[orderNo]
-	if !found {
-		return PaymentOrder{}, apperr.NotFound("沒有這張訂單")
-	}
-	return order, nil
 }
 
 func (o *chargeOrders) put(order PaymentOrder) {
@@ -121,7 +109,7 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 	f.accountFake, f.owners = NewFake(), &owners{closed: map[int64]bool{}, emails: map[int64]string{}}
 	f.module = New(Deps{
 		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
-		Charge: charge, PaymentOrders: f.orders, Now: clock, Logger: log,
+		Charge: charge, Now: clock, Logger: log,
 	})
 	return f
 }
@@ -132,6 +120,21 @@ func (f *chargeFixture) order(no string, buyerID, storeID, amount int64) {
 
 func (f *chargeFixture) unpayable(no string, buyerID int64) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: 7, Amount: 100, Payable: false})
+}
+
+func (f *chargeFixture) pay(ctx context.Context, buyerID int64, orderNos ...string) (Payment, error) {
+	f.orders.mu.Lock()
+	orders := make([]PaymentOrder, len(orderNos))
+	for i, no := range orderNos {
+		order, found := f.orders.orders[no]
+		if !found {
+			f.orders.mu.Unlock()
+			return Payment{}, fmt.Errorf("測試沒有建立訂單 %s", no)
+		}
+		orders[i] = order
+	}
+	f.orders.mu.Unlock()
+	return f.module.CreatePayment(ctx, buyerID, orders)
 }
 
 func (f *chargeFixture) count(t *testing.T, sql string, args ...any) int64 {
@@ -170,7 +173,7 @@ func (f *chargeFixture) keyOf(t *testing.T, orderNo string) string {
 
 func (f *chargeFixture) create(t *testing.T, buyerID int64, orderNo string) Payment {
 	t.Helper()
-	p, err := f.module.CreatePayment(context.Background(), buyerID, []string{orderNo})
+	p, err := f.pay(context.Background(), buyerID, orderNo)
 	must(t, err)
 	return p
 }
@@ -225,13 +228,6 @@ func (f *chargeFixture) noViolations(t *testing.T) {
 	t.Helper()
 	if v := f.fake.Violations(); len(v) != 0 {
 		t.Fatalf("provider 的呼叫違反規則：%v", v)
-	}
-	f.orders.mu.Lock()
-	defer f.orders.mu.Unlock()
-	for _, in := range f.orders.inTx {
-		if in {
-			t.Fatal("訂單 port 在 DB transaction 內被呼叫")
-		}
 	}
 }
 
@@ -376,7 +372,7 @@ func TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent(t *testing.T)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := f.module.CreatePayment(context.Background(), 11, []string{"O-6b"}); err != nil {
+			if _, err := f.pay(context.Background(), 11, "O-6b"); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -413,7 +409,7 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 	}
 	done := make(chan result, 1)
 	go func() {
-		p, err := f.module.CreatePayment(ctx, 11, []string{"O-6c"})
+		p, err := f.pay(ctx, 11, "O-6c")
 		done <- result{p, err}
 	}()
 	f.awaitAdvisoryWaiter(t)
@@ -445,11 +441,11 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.order("O-7o", 12, 7, 100)
 	for _, c := range []struct {
 		buyer int64
-		no    string
+		nos   []string
 		kind  apperr.Kind
-	}{{11, "O-7", apperr.KindFailedPrecondition}, {11, "O-7z", apperr.KindFailedPrecondition}, {11, "O-7o", apperr.KindNotFound}, {11, "missing", apperr.KindNotFound}, {0, "O-7", apperr.KindInvalidInput}} {
-		if _, err := f.module.CreatePayment(ctx, c.buyer, []string{c.no}); apperr.KindOf(err) != c.kind {
-			t.Fatalf("buyer=%d order=%s：%v，預期 %v", c.buyer, c.no, err, c.kind)
+	}{{11, []string{"O-7"}, apperr.KindFailedPrecondition}, {11, []string{"O-7z"}, apperr.KindFailedPrecondition}, {11, []string{"O-7o"}, apperr.KindNotFound}, {11, nil, apperr.KindInvalidInput}, {0, []string{"O-7"}, apperr.KindInvalidInput}} {
+		if _, err := f.pay(ctx, c.buyer, c.nos...); apperr.KindOf(err) != c.kind {
+			t.Fatalf("buyer=%d orders=%v：%v，預期 %v", c.buyer, c.nos, err, c.kind)
 		}
 	}
 	if f.count(t, "SELECT count(*) FROM payment.payments") != 0 || f.fake.Intents() != 0 {
@@ -458,11 +454,11 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.order("O-7c", 11, 7, 100)
 	f.create(t, 11, "O-7c")
 	f.order("O-7c", 11, 7, 999)
-	if _, err := f.module.CreatePayment(ctx, 11, []string{"O-7c"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.pay(ctx, 11, "O-7c"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("訂單金額變動之後再次建立：%v", err)
 	}
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.module.CreatePayment(ctx, 11, []string{"O-7c"})
+		_, err := f.pay(ctx, 11, "O-7c")
 		return err
 	})
 	if err == nil {
@@ -723,7 +719,7 @@ func TestPaymentCallsWithoutAChargeProviderAreFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	if _, err := f.module.CreatePayment(ctx, 1, []string{"O"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.CreatePayment(ctx, 1, []PaymentOrder{{OrderNo: "O", BuyerID: 1, StoreID: 7, Amount: 100, Currency: "TWD", Payable: true}}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("CreatePayment：%v", err)
 	}
 	if _, err := f.module.GetPayment(ctx, 1, "O"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -965,7 +961,7 @@ func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testi
 	f.unpayable("O-F5", 11)
 	must(t, f.fake.Settle(newExt, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)
-	if _, err := f.module.CreatePayment(context.Background(), 11, []string{"O-F5"}); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.statusOf(t, "O-F5") != PaymentCanceled {
+	if _, err := f.pay(context.Background(), 11, "O-F5"); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.statusOf(t, "O-F5") != PaymentCanceled {
 		t.Fatalf("訂單不可付時不能重設：%v %s", err, f.statusOf(t, "O-F5"))
 	}
 }

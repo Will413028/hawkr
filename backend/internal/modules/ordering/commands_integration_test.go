@@ -22,7 +22,7 @@ import (
 
 func (f *lifecycleFixture) startPayment(t *testing.T, o fulfillmentOrder) payment.Payment {
 	t.Helper()
-	p, err := f.payments.CreatePayment(context.Background(), o.Owner.BuyerID, []string{o.No})
+	p, err := f.ordering.CreatePayment(context.Background(), o.Owner.BuyerID, []string{o.No})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,7 @@
 
 ## 不變量
 
-- 外部呼叫（provider、訂單 port）不在 transaction 內：先讀訂單，再一個 transaction 寫「建立中」的列、嘗試與補做 job，提交後在請求內帶列上的冪等鍵建立 PaymentIntent。守門：fake 的 `Violations`、`TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey`。
+- 外部呼叫（provider）不在 transaction 內：訂單內容由 `ordering` 交來，不自己讀；一個 transaction 寫「建立中」的列、嘗試與補做 job，提交後在請求內帶列上的冪等鍵建立 PaymentIntent。守門：fake 的 `Violations`、`TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey`。
 - 失敗或逾時回 pending（`CREATING`），補做 job 與掃描以同一把鍵重送；呼叫前先記有效嘗試的 `called_at`（獨立提交）；補做 job 延到請求內上限後。守門：`TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheSameKey`。
 - 搬錢呼叫的結果三分，查回才收斂（D68）：`ErrPermanent` 終局；一次嘗試一列一把鍵，鍵與呼叫狀態只在嘗試列（`payment_attempts`、`refund_attempts`、`movements`）；429 是 `ErrThrottled`，同鍵同列重試；只有被快取的拒絕（`ErrRetryableRefusal`，如餘額不足）且是這把鍵的第一次呼叫，才關閉目前嘗試、新增一列（付款三條路徑共用 `renewAttempt`）、不計期限；其餘不明，`ResendWindow`（23 小時）內同鍵重送，之後只以目前嘗試的鍵 `Find*` 查回：帶 `created` 下限（第一次呼叫前的時刻減 `ListClockSkew`）、翻到列表結束，查回失敗不算證明不存在（D16）；401／403 仍是不明，記 error log。守門：`TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence`。
 - 查回找到收下，查無滿 `NotFoundAfter`才 FAILED；連續查回失敗、與 provider 不符進 `ANOMALY`：佔住唯一索引與退款額度、補掃跳過、寫 error log，由 `ResolveAnomaly` 人工結案（核對證據；原因代碼與備註必填，同 transaction 寫 adminaudit）。守門：`TestAnUnknownMovementNotFoundIsFailedOnlyAfterTheWaitAndThenSentAsANewRow`。

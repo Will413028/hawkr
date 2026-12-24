@@ -166,13 +166,13 @@
     - （改）ADR 的模組對照表與各模組 `AGENTS.md` 的依賴一節。
   - 消費端：`rg -n "arch\.Dependencies|arch\.Check" backend`；三處接線；`rg -n "依賴" backend/internal/modules/*/AGENTS.md`
   - 驗收：`GOWORK=off go test ./internal/arch/...` 綠。mutation：加一條沒人用的邊、在接線多接一條沒登記的 port、在 integration 測試加一個表外 import、在反向清單加一條而不調高上限，各要失敗。
-- [ ] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；本步驟的 spike 結論要 Will 確認）
+- [ ] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；spike 結論已由 Will 同意，2026-12-24）
   - 範圍：
-    - spike 已完成（附件 `spike-payment-creation.md`，2026-12-24）：建議入口改叫 `ordering`，由它把訂單金額交給 `payment`，不改資料表與對外 API；等 Will 確認。原問題：買家按付款時 payment 為什麼要回頭問 ordering（`payment/internal/charge/service.go:127`）；建單的兩個入口（結帳、接受報價）各在什麼時點知道金額；`payment_orders.payment_id` 是 NOT NULL 外鍵，應收列能不能先於付款列存在；ordering 在結帳交易裡往下寫 payment 會不會撞鎖順序（結帳是新增訂單列，還沒有鎖住既有的 ordering 列）。列出可行的做法與各自要改的表。
-    - 依 spike：消除 `payment`→`ordering` 的 `OrderForPayment` port 與「找不到訂單」的略過分支（`ordering/internal/lifecycle/lifecycle.go:235-237`）。金額或幣別不符改成進付款列的 `ANOMALY`（`payments_status_check` 已有這個值）並出現在後台清單，不再只寫 log。
+    - spike 已完成（附件 `spike-payment-creation.md`，2026-12-24）：入口改叫 `ordering`，由它把訂單金額交給 `payment`，不改資料表與對外 API（已決，Will 2026-12-24）。原問題：買家按付款時 payment 為什麼要回頭問 ordering（`payment/internal/charge/service.go:127`）；建單的兩個入口（結帳、接受報價）各在什麼時點知道金額；`payment_orders.payment_id` 是 NOT NULL 外鍵，應收列能不能先於付款列存在；ordering 在結帳交易裡往下寫 payment 會不會撞鎖順序（結帳是新增訂單列，還沒有鎖住既有的 ordering 列）。列出可行的做法與各自要改的表。
+    - 依 spike：消除 `payment`→`ordering` 的 `OrderForPayment` port 與「找不到訂單」的略過分支（`ordering/internal/lifecycle/lifecycle.go:235-237`）。金額或幣別不符、找不到訂單時，只對那一張自動全額退款，同一筆付款的其他訂單照常成立；不符的訂單由付款逾時 job 取消，完成程序補送遺失的退款（已決，Will 2026-12-24；原寫「進 `ANOMALY`」不採用，理由見附件）。
   - 消費端：`rg -n "OrderForPayment|paymentOrders|bindOrdering" backend/internal`；`api/` 裡付款狀態的 enum 與 admin 的顯示。
   - 不能動：多店一次結帳的 `repeated order_nos`、券群組鎖、鎖順序。
-  - 驗收：integration：兩個建單入口建立後 payment 都有金額相符的應收資料；竄改金額後付款成功 → 進 `ANOMALY` 並出現在後台清單。mutation：拿掉進 `ANOMALY` 的分支要失敗。步驟 7 的反向清單拿掉 `payment`→`ordering` 並調低上限。
+  - 驗收：integration：兩個建單入口建立後 payment 都有金額相符的應收資料；多店付款其中一張金額不符 → 該張退款送出、逾時後取消、買家看到已退，另一張正常成立；刪掉退款 job 後由完成程序補送。mutation：拿掉不符的退款入列、完成程序改回排除不符，各要失敗。步驟 7 的反向清單拿掉 `payment`→`ordering` 並調低上限。
   - 停止條件：spike 顯示應收列先於付款列存在要改 payment 的主要資料模型（`payment_orders` 與 `payments` 的關係）→ 帶選項回報，不直接做；完成後正常流程仍到得了金額不符 → 那是另一條要修的規則，回報。
 - [ ] **9. 搬只靠外鍵連到店家的資料**（被擋於：步驟 7；一個子步驟搬一塊，依步驟 6 補細節）
   - 範圍：`buyer.restock_subscriptions` 搬進 catalog，對 `product_skus` 建真的 FK，（刪）`LockSKUForSubscription` 與 buyer→catalog 的 port；瀏覽統計 2 張表搬進 catalog，（刪）`ProductStores` port；潛在賣家名單 4 張表成為獨立模組；運送設定 5 張表與報價函式成為獨立模組（新 ADR 取代 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的歸屬）。每個子步驟牽動不超過 5 個模組。
@@ -256,7 +256,7 @@
 | 6a 先停止接單、了結後才關 | 未開始 | | | |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
-| 8 付款建立不再回頭拉資料 | 進行中（spike 完成） | 讀程式，未執行 | 做法等 Will 確認 | |
+| 8 付款建立不再回頭拉資料 | 進行中（spike 完成） | 讀程式，未執行 | 做法已決（Will 2026-12-24） | |
 | 9 搬只靠外鍵連到店家的資料 | 未開始 | | | |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |

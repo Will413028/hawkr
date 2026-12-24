@@ -102,6 +102,9 @@ func (stubPayments) DisputesByOrderNos(context.Context, []string) ([]payment.Ord
 	return nil, nil
 }
 
+func (stubPayments) CreatePayment(context.Context, int64, []payment.PaymentOrder) (payment.Payment, error) {
+	return payment.Payment{}, nil
+}
 func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
 	return payment.PaymentRefund{}, nil
 }

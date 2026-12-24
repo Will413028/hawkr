@@ -204,53 +204,6 @@ func (q *Queries) GetOrderForFulfillmentByOrderNo(ctx context.Context, orderNo s
 	return i, err
 }
 
-const getOrderForPayment = `-- name: GetOrderForPayment :one
-SELECT
-    o.order_no,
-    o.buyer_id,
-    o.store_id,
-    o.status,
-    o.currency,
-    o.payable_amount,
-    o.payment_due_at,
-    COALESCE((
-        SELECT oi.product_title
-        FROM ordering.order_items oi
-        WHERE oi.order_id = o.id
-        ORDER BY oi.id ASC
-        LIMIT 1
-    ), '')::text AS first_product_title
-FROM ordering.orders o
-WHERE o.order_no = $1
-`
-
-type GetOrderForPaymentRow struct {
-	OrderNo           string
-	BuyerID           int64
-	StoreID           int64
-	Status            string
-	Currency          string
-	PayableAmount     int64
-	PaymentDueAt      time.Time
-	FirstProductTitle string
-}
-
-func (q *Queries) GetOrderForPayment(ctx context.Context, orderNo string) (GetOrderForPaymentRow, error) {
-	row := q.db.QueryRow(ctx, getOrderForPayment, orderNo)
-	var i GetOrderForPaymentRow
-	err := row.Scan(
-		&i.OrderNo,
-		&i.BuyerID,
-		&i.StoreID,
-		&i.Status,
-		&i.Currency,
-		&i.PayableAmount,
-		&i.PaymentDueAt,
-		&i.FirstProductTitle,
-	)
-	return i, err
-}
-
 const getOrderForUpdateByOrderNo = `-- name: GetOrderForUpdateByOrderNo :one
 SELECT id, order_no, checkout_id, buyer_id, store_id, status, currency, payable_amount, handling_days
 FROM ordering.orders
@@ -901,6 +854,66 @@ func (q *Queries) ListOrdersByCheckoutID(ctx context.Context, checkoutID *uuid.U
 			&i.PayableAmount,
 			&i.PaymentDueAt,
 			&i.PlacedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrdersForPayment = `-- name: ListOrdersForPayment :many
+SELECT
+    o.order_no,
+    o.buyer_id,
+    o.store_id,
+    o.status,
+    o.currency,
+    o.payable_amount,
+    o.payment_due_at,
+    COALESCE((
+        SELECT oi.product_title
+        FROM ordering.order_items oi
+        WHERE oi.order_id = o.id
+        ORDER BY oi.id ASC
+        LIMIT 1
+    ), '')::text AS first_product_title
+FROM ordering.orders o
+WHERE o.order_no = ANY($1::text[])
+`
+
+type ListOrdersForPaymentRow struct {
+	OrderNo           string
+	BuyerID           int64
+	StoreID           int64
+	Status            string
+	Currency          string
+	PayableAmount     int64
+	PaymentDueAt      time.Time
+	FirstProductTitle string
+}
+
+func (q *Queries) ListOrdersForPayment(ctx context.Context, orderNos []string) ([]ListOrdersForPaymentRow, error) {
+	rows, err := q.db.Query(ctx, listOrdersForPayment, orderNos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrdersForPaymentRow{}
+	for rows.Next() {
+		var i ListOrdersForPaymentRow
+		if err := rows.Scan(
+			&i.OrderNo,
+			&i.BuyerID,
+			&i.StoreID,
+			&i.Status,
+			&i.Currency,
+			&i.PayableAmount,
+			&i.PaymentDueAt,
+			&i.FirstProductTitle,
 		); err != nil {
 			return nil, err
 		}

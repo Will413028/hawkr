@@ -169,7 +169,6 @@ port,seller.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11�
 port,seller.Calendar,實作者：platform/bizcalendar,,platform,不變；治理搬走後由 moderation 注入,measure 用
 port,ordering.Calendar,實作者：platform/bizcalendar,,platform,不變,
 port,payment.Owners,實作者：seller,,反向保留,保留（唯讀：帳戶擁有者）,account/service.go:180，不在交易內
-port,payment.PaymentOrders,實作者：ordering,,反向要消除,步驟 8,charge/service.go:131
 port,procurement.Sellers,實作者：seller,,正向且已在表,不變,
 port,procurement.Stores,實作者：seller,,正向且已在表,不變,
 port,procurement.Buyers,實作者：buyer,,正向且已在表,不變,

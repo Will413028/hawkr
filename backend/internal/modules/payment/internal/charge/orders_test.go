@@ -15,24 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func TestNormalizeOrderNosTrimsAndRefusesEmptyDuplicatedAndOverlongNumbers(t *testing.T) {
-	t.Parallel()
-	got, err := normalizeOrderNos([]string{" A ", "B"})
-	if err != nil || len(got) != 2 || got[0] != "A" || got[1] != "B" {
-		t.Fatalf("got %v err %v", got, err)
-	}
-	for name, in := range map[string][]string{
-		"沒有訂單":  nil,
-		"空白編號":  {"A", "  "},
-		"重複":    {"A", " A"},
-		"過長的編號": {strings.Repeat("x", 65)},
-	} {
-		if _, err := normalizeOrderNos(in); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Errorf("%s：err=%v，預期 InvalidInput", name, err)
-		}
-	}
-}
-
 func TestTheCreatedLowerBoundIsTheFirstCallMinusTheClockSkew(t *testing.T) {
 	t.Parallel()
 	called := time.Date(2026, 11, 23, 4, 0, 0, 0, time.FixedZone("TST", 8*3600))

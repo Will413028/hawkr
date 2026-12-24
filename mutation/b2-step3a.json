@@ -103,8 +103,8 @@
    "id": "create-ignores-order-owner",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "order.OrderNo != orderNo || order.BuyerID != buyerID",
-   "new": "order.OrderNo != orderNo",
+   "old": "if order.BuyerID != buyerID {",
+   "new": "if false && order.BuyerID != buyerID {",
    "test": "internal/modules/payment ^TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow$",
    "why": "建立付款不檢查訂單屬於呼叫者：他人的訂單可以替它建立付款。"
   },
