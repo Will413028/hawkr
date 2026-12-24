@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 168 份 ADR：現行有效 139 份、已取代 29 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 169 份 ADR：現行有效 140 份、已取代 29 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -50,7 +50,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-24 | [含退款的代行授權必須有賣家同意的依據](2026-12-24-refund-grants-need-seller-consent.md) |  |
-| 2026-12-24 | [關店與刪除帳號由 offboarding 流程模組推進（整合版）](2026-12-24-offboarding-process-manager-consolidated.md) | accepted（整合並取代 `2026-09-30-account-deletion-module.md` 的原決策與 3 則修訂；原檔保留歷史）；落實… |
+| 2026-12-24 | [關店與刪除帳號由 offboarding 流程模組推進（整合版）](2026-12-24-offboarding-process-manager-consolidated.md) | accepted；已關閉店家收款的 API 與頁面形狀由… |
 | 2026-12-23 | [共用頁可讀 scope 提供的代行說明，仍不得判斷代行模式](2026-12-23-shared-pages-acting-notice.md) |  |
 | 2026-12-23 | [代行稽核保留 730 天，由每日工作清理](2026-12-23-delegation-audit-retention-job.md) |  |
 | 2026-12-23 | [代行只執行店家要求的取消與退款，售後案件不可代行](2026-12-23-delegated-refunds-execute-the-sellers-request.md) |  |
@@ -121,6 +121,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-25 | [賣家收入：每筆金錢變動記一列，一個跟著帳號走的收入頁](2026-12-25-seller-earnings-ledger-account-scoped.md) | accepted（Will，2026-12-25）；落實… |
 | 2026-12-24 | [退款義務和單次退款嘗試分開：嘗試失敗不代表不用退](2026-12-24-refund-obligation-separate-from-attempts.md) | accepted（Will，2026-12-24）；取代… |
 | 2026-12-24 | [信用卡爭議的扣款併入訂單對平，輸了向賣家收回](2026-12-24-recover-lost-disputes-from-sellers.md) |  |
 | 2026-12-18 | [payment 的賣家款項改成訂單層級對平：一張移動表，應得與已移動的差決定轉帳或撤回](2026-12-18-payment-order-level-settlement-reconciliation.md) |  |

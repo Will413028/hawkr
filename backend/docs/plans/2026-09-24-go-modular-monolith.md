@@ -411,7 +411,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
       - sandbox 演練：`charge.succeeded` 時 balance transaction 可能未到、真實爭議的改判與部分金額；佇列終局鎖順序沒有 mutant。
     - 上線部署時：Stripe 正式 webhook 訂閱 `charge.updated` 與 `charge.dispute.*`。
     - 隱私權政策英文版（觸發：英文版上線前）。
-    - 賣家收入明細改成只增不改的分錄表，以及清單頁的全店「尚未轉入」合計（觸發：賣家端收入頁排進計畫，最晚上線前）。
+    - 賣家收入明細改成只增不改的分錄表，以及清單頁的全店「尚未轉入」合計（已排進 `backend/docs/plans/2026-12-23-architecture-review-fixes.md` 步驟 6e）。
     - 後台紀錄滿五年的清除 job（觸發：上線滿四年）。
     - 加第二個幣別時（幣別表 accepted 加入第二個幣別）：website 金額顯示帶幣別（含 `minor-units.ts` 只接受 TWD 的顯示）；採購區間輸入、賣家運送設定檔編輯器與市集價格篩選依幣別小數位換算；伺服器句子依幣別顯示金額。
     - 詢價草稿改地址或參考圖會清掉已填的價格區間、備註、回覆期限與核准（觸發：下次改詢價草稿流程，最晚上線前）。
