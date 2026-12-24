@@ -376,7 +376,7 @@ func (q *Queries) PutDisputeOrder(ctx context.Context, arg PutDisputeOrderParams
 }
 
 const returnedRefundTotalsOfPayment = `-- name: ReturnedRefundTotalsOfPayment :many
-SELECT r.payment_order_id, SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED')))::bigint AS amount
+SELECT r.payment_order_id, SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED'))::bigint AS amount
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
 WHERE o.payment_id = $1

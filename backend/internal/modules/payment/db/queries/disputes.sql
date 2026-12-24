@@ -58,7 +58,7 @@ UPDATE payment.disputes SET allocation = sqlc.arg(allocation)::text WHERE id = s
 DELETE FROM payment.dispute_orders WHERE dispute_id = $1;
 
 -- name: ReturnedRefundTotalsOfPayment :many
-SELECT r.payment_order_id, SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED')))::bigint AS amount
+SELECT r.payment_order_id, SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED'))::bigint AS amount
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
 WHERE o.payment_id = sqlc.arg(payment_id)

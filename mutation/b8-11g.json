@@ -193,8 +193,8 @@
    "id": "returned-money-counts-a-refund-once",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
-   "old": "SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED')))",
-   "new": "SUM(r.amount * LEAST(1, (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED'))))",
+   "old": "SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED'))",
+   "new": "SUM(r.amount * LEAST(1, (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED')))",
    "test": "internal/modules/payment TestEverySucceededRefundAttemptCountsAsMoneyAlreadyReturned",
    "why": "重複成功的退款只算一次"
   },
@@ -204,8 +204,26 @@
    "file": "backend/internal/modules/payment/internal/charge/dispute_admin.go",
    "old": "if err := q.DeleteDisputeOrders(ctx, d.ID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/payment TestReassigningAnAutomaticallyAllocatedDisputeReturnsTheOtherOrdersMoney",
+   "test": "internal/modules/payment TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt",
    "why": "改指定後前一家沒有補回"
+  },
+  {
+   "id": "in-flight-refund-counts-as-returned",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "a.refund_id = r.id AND a.state = 'SUCCEEDED'",
+   "new": "a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED')",
+   "test": "internal/modules/payment TestARefundInFlightIsNotCountedAsReturnedWhenADisputeIsAllocated",
+   "why": "在途退款當成已退，退款失敗後部分爭議仍算給另一家"
+  },
+  {
+   "id": "automatic-allocation-reassigned",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute_admin.go",
+   "old": "if *d.Allocation == string(model.DisputeAllocationAuto) {",
+   "new": "if false {",
+   "test": "internal/modules/payment TestAnAutomaticallyAllocatedDisputeCannotBeReassigned",
+   "why": "自動分配可被改指定，且無法還原"
   }
  ]
 }

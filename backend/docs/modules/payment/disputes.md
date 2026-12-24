@@ -28,7 +28,7 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 ### 扣款
 
 - **實際扣款**：爭議的 `balance_transactions` 的 `amount` 合計取負，下限 0，不含 `fee`；開立扣走、返還加回，所以部分返還自然反映。沒有任何紀錄時留空。紀錄的幣別彼此不同、換算不了，或和付款的入帳幣別不同時留空並記 error log。守門：`TestStripeTheDisputeDebitIsTheNetOfTheBalanceTransactionsWithoutTheFees`。
-- **分配只決定一次**（`disputes.allocation`：空、`AUTO`、`MANUAL`）：詢問階段或還沒有大於 0 的實際扣款時不決定、不寫 `dispute_orders`。第一次讀到扣款的同一個 transaction 決定：單店付款是 `AUTO`；多店付款的爭議金額（和付款同幣別）大於等於各訂單「應收 − 已實際退出」的合計時是 `AUTO`，依該比例寫每張訂單的權重（付款幣別；全部退完時依應收比例）；其他情況（部分金額、金額不明、幣別不同）是 `MANUAL`、列為待指定，指定前不向任何賣家扣。已實際退出 = 每筆退款金額 × 它狀態為 `REFUNDING`、`SUCCEEDED` 的嘗試數，和來源額度的算法一致。之後的讀取與退款不重新決定，權重不改寫，只依權重用最新扣款重算各訂單的扣款（最大餘數法，合計等於扣款）。守門：`TestAWholeDisputeOfAMultiStorePaymentIsSplitAcrossTheOrders`、`TestAPendingAssignmentIsNotDecidedAgainAfterARefund`、`TestAnInquiryIsAllocatedOnlyWhenMoneyIsTaken`、`TestEverySucceededRefundAttemptCountsAsMoneyAlreadyReturned`。
+- **分配只決定一次**（`disputes.allocation`：空、`AUTO`、`MANUAL`）：詢問階段或還沒有大於 0 的實際扣款時不決定、不寫 `dispute_orders`。第一次讀到扣款的同一個 transaction 決定：單店付款是 `AUTO`；多店付款的爭議金額（和付款同幣別）大於等於各訂單「應收 − 已實際退出」的合計時是 `AUTO`，依該比例寫每張訂單的權重（付款幣別；全部退完時依應收比例）；其他情況（部分金額、金額不明、幣別不同）是 `MANUAL`、列為待指定，指定前不向任何賣家扣。已實際退出 = 每筆退款金額 × 它狀態為 `SUCCEEDED` 的嘗試數；在途退款可能失敗，不算已退，因此判定不明時落在 `MANUAL`。守門：`TestARefundInFlightIsNotCountedAsReturnedWhenADisputeIsAllocated`。之後的讀取與退款不重新決定，權重不改寫，只依權重用最新扣款重算各訂單的扣款（最大餘數法，合計等於扣款）。守門：`TestAWholeDisputeOfAMultiStorePaymentIsSplitAcrossTheOrders`、`TestAPendingAssignmentIsNotDecidedAgainAfterARefund`、`TestAnInquiryIsAllocatedOnlyWhenMoneyIsTaken`、`TestEverySucceededRefundAttemptCountsAsMoneyAlreadyReturned`。
 - **讀不出來**：扣款紀錄無法解析或幣別不符時，保留先前讀到的扣款，另記 `debit_unreadable`；爭議金額讀不到時也保留先前的值。有標記時（`won` 除外）相關訂單視為事實未到、記 `FACTS_PENDING`、不動錢，進行中的爭議也一樣；相關訂單是分到這筆爭議的訂單，還沒決定分配時是付款底下全部訂單。正常讀到後清除。守門：`TestAnUnreadableDebitKeepsTheMoneyHeld`、`TestAnUnreadableAmountLeavesTheSplitAsDecided`。
 - **扣項**（檢視 `payment.dispute_deductions`，對平、賣家收入、後台清單與帳戶開通時挑訂單共用）：分到的實際扣款減去以同一筆爭議結案（`RECOVERED_BY_DISPUTE`）的退款入帳金額，下限 0；`AUTO` 只抵同一張訂單的結案，`MANUAL` 抵這筆付款所有訂單的結案，所以先登記或先指定結果相同，同一筆爭議不向兩家收。守門：`TestADisputeAssignedOrRecordedInEitherOrderIsRecoveredOnce`。下列情況是 0：`won`（不看扣款紀錄）、平台承擔、爭議屬於已被取代的付款嘗試。詢問階段沒有扣款紀錄，所以也是 0。
 - **對平**（§10）：未結束的爭議只從保守應得扣（扣住還沒轉的，不收回已轉的）；結束的爭議同時從確認應得扣（收回）。只因為進行中的爭議而停在兩者之間時視為平衡、不寫卡住原因，不會進撥款異常清單。`lost` 但沒有扣款紀錄時訂單記 `FACTS_PENDING`、不動錢（相關訂單同上）。扣款超過訂單淨額的部分由平台承擔，不向同一筆付款的其他訂單扣。改判（`lost` 回到未結束、`won`）與部分返還由同一個對平轉回。
@@ -39,7 +39,7 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 模組方法，後台 RPC 尚未接上。寫入都鎖付款列、把已放行的訂單排進對平，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
 
 - `ListDisputes`：依訂單編號或「只看待指定」篩選，每筆爭議帶付款底下的訂單、分配與扣項。待指定是指：分配為 `MANUAL` 而且還沒指定訂單，屬於有效的付款嘗試、不是平台承擔、不是 `won`。
-- `AssignDispute`：把多店付款的爭議指定或改指定給一張訂單，`AUTO` 的結果也能改（改成 `MANUAL`）。單店付款、還沒決定分配、屬於被取代的嘗試時拒絕。改指定後原訂單的錢由對平補回。守門：`TestReassigningAnAutomaticallyAllocatedDisputeReturnsTheOtherOrdersMoney`。
+- `AssignDispute`：把 `MANUAL` 的爭議指定或改指定給一張訂單。單店付款、還沒決定分配、`AUTO`、屬於被取代的嘗試時拒絕。改指定後原訂單的錢由對平補回。守門：`TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt`、`TestAnAutomaticallyAllocatedDisputeCannotBeReassigned`。
 - `SetDisputeAbsorbed`：把單筆爭議改成平台承擔（扣項變 0，已收回的轉回）或改回向賣家收。守門：`TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain`。
 
 ### 查詢

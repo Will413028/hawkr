@@ -305,18 +305,31 @@ func TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt(t 
 	}
 }
 
-func TestReassigningAnAutomaticallyAllocatedDisputeReturnsTheOtherOrdersMoney(t *testing.T) {
+func TestAnAutomaticallyAllocatedDisputeCannotBeReassigned(t *testing.T) {
 	t.Parallel()
 	f := setupDispute(t)
 	f.twoStores(t)
 	ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 350, 350)
-	f.settle(t)
-	f.wantMoved(t, "PO-A", 0)
-	f.wantMoved(t, "PO-B", 0)
-	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "改指"))
-	f.settle(t)
-	f.wantMoved(t, "PO-A", 100)
-	f.wantMoved(t, "PO-B", 0)
+	wantKind(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "改指"), apperr.KindFailedPrecondition, "自動分配")
+	if got := f.deductions(t, ext); got["PO-A"] != 100 || got["PO-B"] != 250 {
+		t.Fatalf("分配=%v", got)
+	}
+}
+
+func TestARefundInFlightIsNotCountedAsReturnedWhenADisputeIsAllocated(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.storesOf(t, 600, 400)
+	refund := f.acceptedRefund(t, "PO-A", "a", 600)
+	ext := f.disputeOf(t, "PO-A", ChargeDisputeNeedsResponse, 400, 400)
+	f.finishRefund(t, refund, ChargeRefundFailed, "expired_or_canceled_card")
+	f.syncDispute(t, ext)
+	if rows := f.listedDisputes(t, DisputeFilter{NeedsAssignmentOnly: true}); len(rows) != 1 || rows[0].Allocation != DisputeAllocationManual {
+		t.Fatalf("待指定=%+v", rows)
+	}
+	if got := f.deductions(t, ext); got["PO-A"] != 0 || got["PO-B"] != 0 {
+		t.Fatalf("分配=%v", got)
+	}
 }
 
 func (f *chargeFixture) storesOf(t *testing.T, a, b int64) {
@@ -343,7 +356,7 @@ func TestAPendingAssignmentIsNotDecidedAgainAfterARefund(t *testing.T) {
 	f := setupDispute(t)
 	f.storesOf(t, 600, 400)
 	ext := f.disputeOf(t, "PO-A", ChargeDisputeNeedsResponse, 400, 400)
-	f.acceptedRefund(t, "PO-A", "a", 600)
+	f.finishRefund(t, f.acceptedRefund(t, "PO-A", "a", 600), ChargeRefundSucceeded, "")
 	f.syncDispute(t, ext)
 	f.releaseBoth(t)
 	f.wantMoved(t, "PO-B", 400)
@@ -359,7 +372,7 @@ func TestAnInquiryIsAllocatedOnlyWhenMoneyIsTaken(t *testing.T) {
 	ext := f.fake.OpenDispute(f.externalOf(t, "PO-A"), ChargeDisputeWarningNeedsResponse)
 	f.disputeFunds(t, ext, 1000, nil)
 	f.syncDispute(t, ext)
-	f.acceptedRefund(t, "PO-A", "a", 600)
+	f.finishRefund(t, f.acceptedRefund(t, "PO-A", "a", 600), ChargeRefundSucceeded, "")
 	f.disputeFunds(t, ext, 400, amountOf(400))
 	f.ruled(t, ext, ChargeDisputeNeedsResponse)
 	if got := f.deductions(t, ext); got["PO-A"] != 0 || got["PO-B"] != 400 {

@@ -103,18 +103,18 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 		if d.Allocation == nil {
 			return nil, apperr.FailedPrecondition("這個爭議還沒有扣款，不能指定訂單")
 		}
-		if len(rows) == 1 && rows[0].PaymentOrderID == picked.ID && rows[0].AssignedBy != nil {
+		if *d.Allocation == string(model.DisputeAllocationAuto) {
+			return nil, apperr.FailedPrecondition("這個爭議已依各訂單金額分配，不能改指定")
+		}
+		if len(rows) == 1 && rows[0].PaymentOrderID == picked.ID {
 			return nil, apperr.FailedPrecondition("這個爭議已經指定給這張訂單")
 		}
 		previous := make([]string, len(rows))
 		for i, r := range rows {
 			previous[i] = r.PaymentOrderID.String()
 		}
-		detail := map[string]any{"order_no": picked.OrderNo, "reason": reason, "previous_allocation": *d.Allocation, "previous_payment_order_ids": previous}
+		detail := map[string]any{"order_no": picked.OrderNo, "reason": reason, "previous_payment_order_ids": previous}
 		if err := q.DeleteDisputeOrders(ctx, d.ID); err != nil {
-			return nil, err
-		}
-		if err := q.SetDisputeAllocation(ctx, store.SetDisputeAllocationParams{ID: d.ID, Allocation: string(model.DisputeAllocationManual)}); err != nil {
 			return nil, err
 		}
 		return detail, putDisputeShares(ctx, q, d, []disputeShare{{orderID: picked.ID, weight: picked.Amount, assignedBy: &actor.AdminID}})
