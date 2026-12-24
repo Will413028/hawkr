@@ -394,9 +394,10 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 訪客購物車：觸發是產品決定開放未登入加入購物車（之後加 `CartPublicService` 與合併，v1alpha1 可加）。
     - 跨裝置保存勾選狀態：觸發是出現這個需求（目前勾選由 client 帶在請求裡）。
 - [x] **B7 coupon**（完成，2026-12-05，B7-0 到 B7-6，PR #551 與 dev `d91172b2e`）：決定見 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`（D1–D18）；沿用盤點 `backend/internal/modules/coupon/CARRYOVER.md`。計畫已刪除，取回：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon.md`（附件：`git show f4182d3f6:./backend/docs/plans/2026-11-23-b7-coupon/<附件>`）。
-- [ ] **B8 ordering**（含原 B9 售後主線；步驟 1–11 完成，收尾步驟的程式改動待 CI）：`ordering` 模組擁有結帳、多店一次結帳、訂單、出貨記錄、取消、退貨與退款；invoice-service、Java order-service、aftersales-service 與它們的轉接、路由、CodeMeta 值域已刪除。
+- [x] **B8 ordering**（含原 B9 售後主線）：`ordering` 模組擁有結帳、多店一次結帳、訂單、出貨記錄、取消、退貨與退款；invoice-service、Java order-service、aftersales-service 與它們的轉接、路由、CodeMeta 值域已刪除。
   - 現行行為：`backend/docs/modules/ordering.md`；沿用盤點與公司時期未完成項的處置：`backend/internal/modules/ordering/CARRYOVER.md`；決定：`docs/adr/index.md` 的 ordering 相關條目。
   - 階段計畫的全文、決定表與進度紀錄：`git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md`，附件在同一 commit 的 `./backend/docs/plans/2026-12-16-b8-ordering/`。
+  - 收尾驗收：CI（分支 `b8-12d-r3`／`r5`，併入 `bf3057ac7`）backend monolith 51618352668、website e2e 51614479649（`b8-12d-r4`）、mutation 51619380197；完整 mutation 清單 51590261673 沒有存活的 mutant，兩條過期 mutant 已修。未驗證：iOS CI 與 `HawkrKit` 的 mutation（macOS runner 沒有分配到）。
   - **B8 延後項**（各帶觸發）：
     - 上線前必做：
       - 平台算稅：結帳時依收件地址與賣家計算，一般訂單與報價訂單共用，結帳頁與訂單各列一行，連動退款與撥款；先評估 Stripe Tax。
@@ -428,8 +429,8 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 會員卡逐張查店家幣別（觸發：量到讀取太慢）。
     - 會員卡消費排序分頁可能重複或漏項（觸發：使用者回報，或量到讀取太慢）。
     - `internal/legacy/sellerserver` 沒有 repo 內的呼叫端（觸發：隨階段 C 的 `internal/legacy/` 刪除）。
-- [ ] **B9 aftersales**：併入 B8，不建 `aftersales` 模組（ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D3）；狀態同 B8。
-- [ ] **使用者錯誤句一律出自文字目錄**（B8 之後的下一項，收尾後立刻開獨立計畫）：範圍是所有模組寫死中文的使用者錯誤句，加上 `website/lib/media/*` 的錯誤訊息。做法：錯誤函式只收文字目錄的句子當使用者訊息，寫死字串編譯不過，全部改完後刪掉把訊息原樣顯示給使用者的退路。
+- [x] **B9 aftersales**：併入 B8，不建 `aftersales` 模組（ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D3）；狀態同 B8。
+- [ ] **使用者錯誤句一律出自文字目錄**（進行中，計畫 `docs/plans/2026-12-24-user-error-text-catalog.md`）：範圍是所有模組寫死中文的使用者錯誤句，加上 `website/lib/media/*` 的錯誤訊息。做法：錯誤函式只收文字目錄的句子當使用者訊息，寫死字串編譯不過，全部改完後刪掉把訊息原樣顯示給使用者的退路。
 - [x] **B10 finance**：退場（Will 2026-11-23）。賣家撥款在 B2 做（B2 計畫 D1、D6）；ordering 呼叫撥款在 B8 改 in-process；物流財務與責任判定的程式已刪（commit `5883f499e`、`125db5844`、`28a120564`），剩下的物流表隨 Java payment-service 在 B2 退場。平台手續費與對帳報表不做：作品集沒有營運人員對帳，separate charges and transfers 下的手續費只是轉帳金額少撥一段，真的要收時在 payment 的轉帳金額計算加一個費率即可；ADR `payuni-channel-fee-bearer` 在 B2 收尾時標 superseded。
 
 **階段驗收**
@@ -478,6 +479,6 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 |---|---|---|
 | 0 地基 | 進行中 | 已完成：0.1；0.2 的核心機制；0.3 的依賴方向、migration 與 query 隔離檢查；0.4 的 migration 套用器與 Atlas 開發設定；0.6 的 OpenAPI 規格與生成工具（2026-09-26 由 Connect 取代，規格改為現有 API 清單）；0.7 的 D9 gate；0.8 的盤點 gate；0.9 的本機環境；0.10 的指令檔；0.11 的 `backend-monolith` workflow（含 integration 測試）；0.5 的模組模板與 scaffold（2026-09-27，從 content 抽出）。單體統一使用 Postgres 18。前置修正：CodeMeta 的 Go 輸出從 `docs/` 移到 `internal/platform/codemeta`，因為中文目錄名不是合法的 import path，會讓根 module 無法建置 |
 | A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，決定見 ADR `2026-11-23-buyer-seller-a3-execution-decisions.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7 完成（2026-11-19：social、moderation 進單體、social-service 與 40 條社群 REST、6 條代行貼文路由刪除，四端改 Connect；決定見 ADR `2026-11-19-social-moderation-a7-execution-decisions.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，決定見 ADR `2026-11-23-review-im-crm-a6-execution-decisions.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。A5 取消（2026-12-16，發票退場）；A10 完成（2026-12-24：代行全部由單體提供，舊 gateway 編排與 gRPC 契約刪除；延後項見 A10 段）（A9、A11 見各段）|
-| B Java 改寫 | 進行中 | B1、B2、B3、B4、B6、B7 完成；B5、B10 取消；B8（含 B9 售後主線）步驟 1–11 完成，收尾改動待 CI |
+| B Java 改寫 | 進行中 | B1、B2、B3、B4、B6、B7、B8（含 B9 售後主線）完成；B5、B10 取消 |
 | C 收尾 | 未開始 | |
 | D 前端 client | 取消（2026-09-26） | 併進模組完成的定義，收尾在階段 C |
