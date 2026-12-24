@@ -34,10 +34,21 @@ final class AccessibilityUITests: XCTestCase {
   }
 
   @MainActor
+  private func audit(_ app: XCUIApplication) throws {
+    var issues: [String] = []
+    try app.performAccessibilityAudit { issue in
+      let element = issue.element.map { "\($0.elementType.rawValue) \($0.label) \($0.frame)" }
+      issues.append("\(issue.compactDescription): \(element ?? "unknown element")")
+      return true
+    }
+    XCTAssertEqual(issues, [])
+  }
+
+  @MainActor
   func testHome() throws {
     let app = launch()
 
-    try app.performAccessibilityAudit()
+    try audit(app)
   }
 
   @MainActor
@@ -46,7 +57,7 @@ final class AccessibilityUITests: XCTestCase {
     app.tabBars.buttons["分類"].tap()
     XCTAssertTrue(app.element(containing: "fixed-category").waitForExistence(timeout: 10))
 
-    try app.performAccessibilityAudit()
+    try audit(app)
   }
 
   @MainActor
@@ -59,7 +70,7 @@ final class AccessibilityUITests: XCTestCase {
     XCTAssertTrue(
       app.element(containing: FixedResponses.searchProduct).waitForExistence(timeout: 10))
 
-    try app.performAccessibilityAudit()
+    try audit(app)
   }
 
   @MainActor
@@ -69,7 +80,7 @@ final class AccessibilityUITests: XCTestCase {
     app.buttons["篩選"].tap()
     XCTAssertTrue(app.buttons["顯示 1 件商品"].waitForExistence(timeout: 10))
 
-    try app.performAccessibilityAudit()
+    try audit(app)
   }
 
   @MainActor
@@ -78,7 +89,7 @@ final class AccessibilityUITests: XCTestCase {
     _ = openSearch(app)
     XCTAssertTrue(app.element(containing: FixedResponses.recentSearch).exists)
 
-    try app.performAccessibilityAudit()
+    try audit(app)
   }
 
   @MainActor
@@ -86,6 +97,6 @@ final class AccessibilityUITests: XCTestCase {
     let app = launch()
     openResults(app)
 
-    try app.performAccessibilityAudit()
+    try audit(app)
   }
 }
