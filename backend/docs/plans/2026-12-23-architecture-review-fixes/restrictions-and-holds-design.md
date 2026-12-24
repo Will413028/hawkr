@@ -33,14 +33,14 @@
 | 登記來函 | 指名帳號：`ACCOUNT` 一列；指名店家：`STORE` 一列；`until` 是來函期限 |
 | 延長來函 | 改 `until` |
 | 撤銷來函 | 刪該來函的列 |
-| 終止處分成立 | 該帳號每間店 `STORE` 一列，holder 是處分，`until` 是生效日加申覆期 |
-| 終止改期 | 依新的生效日改 `until` |
-| 終止撤銷（含連帶撤銷） | 刪該處分的列 |
+| 店家因終止而關閉 | 該店每個有效的終止處分一列 `STORE`，holder 是處分，`until` 是生效日加申覆期；賣家自己關的店不寫（現行規則：只看關店後 30 天） |
+| 對已因終止關閉的店再成立終止 | 同上，補一列 |
+| 終止撤銷（含連帶撤銷）、預告終止隨關店結束 | 先算完重開計畫，再刪該處分的列 |
 | 對終止提出申覆 | 該帳號，以及由它衍生的關聯終止的帳號，每間店 `STORE` 一列，holder 是申覆，無期限 |
 | 申覆期間新增衍生的關聯終止 | 替新帳號補上來源申覆的列 |
-| 申覆裁定或撤回 | 先算完重開計畫，再刪該申覆的列 |
+| 申覆離開待處理（裁定，或處分撤銷而由系統結案） | 先算完重開計畫，再刪該申覆的列；寫在共用的結案函式 |
 
-- 重開店家的判斷只看 holder 是申覆的保留，來函保留不影響能否重開（現行規則）。
+- 重開店家：holder 是處分或申覆的保留代表還沒到可退場的時候，仍可重開；來函保留不算（現行規則）。
 - 清除 `STORE` 時檢查該店與其帳號兩種對象。
 - `Place` 對店家與帳號必須傳期限（可明確表示無期限）；證據快照的 `Place` 維持原行為。
 - 登記來函時，個資已清除的帳號要一併記下並在後台顯示，比照店家現有的 `authority_order_prepurged_stores`。
@@ -50,17 +50,24 @@
 - `ACCOUNT` 與 `STORE` 的保留：新增方先鎖 `identity` 帳號列，再鎖該帳號的店家列。清除端鎖其中一種，再以新語句不上鎖讀保留。`seller` 鎖店家列，帳號個資的清除鎖帳號列。
 - `identity` 的 `LockAccount`、`ShareLockAccount` 現在遇到已刪除的帳號會回成功卻沒有鎖。改成一律鎖到列，是否已刪除當成回傳值。
 - 身分雜湊到期清除現在完全沒有鎖，改成先鎖店家列。
-- 證據快照的保留到期後被延長：延長時由擁有快照的模組先依 ID 順序鎖該來函應保留的快照，再改期限；缺少的快照逐筆回報。清除端維持鎖快照後不上鎖讀保留；保留列只在快照刪除時一起刪。
+- 證據快照的保留到期後被延長：延長時由擁有快照的模組先依 ID 順序鎖該來函應保留的快照，再改期限。`AuthorityOrderHoldExtended` 帶上商品名單，擁有者比對後回報缺少的；店家與帳號在延長時也重新檢查是否已清除，記在登記時的同一處，後台在來函上顯示。清除端維持鎖快照後不上鎖讀保留；保留列只在快照刪除時一起刪。
 
-## 帳號個資（6c-3，範圍待 Will 決定）
+## 帳號個資（6c-3；範圍 Will 2026-12-25 決定：保留這個帳號的所有資料，D13）
 
 現況：刪帳號的交易與 `BuyerDeleted`、`AccountDeleted` 的訂閱者直接清資料（`buyer`、`cart`、`coupon`、`crm`、`social`、`review`、`im`、`assistant`、`procurement`、`moderation`、`ordering`、`notification`），全都不看保留。讓每個模組各自檢查，漏一個就會清掉該保留的資料。
 
-改成把「刪除」與「清除」分開，保留只在一處檢查：
-- 刪除：立即。不能登入、session 與角色清掉、對外看不到、待辦的互動停止。沿用 `AccountDeleted`、`BuyerDeleted`。
-- 清除：`identity` 鎖帳號列後讀保留，沒有保留才發新事件 `AccountErasable`，並記 `erasable_at`。沒有保留時和刪除在同一個交易；有保留時由定期 job 在保留全部解除後發。所有清資料的訂閱者改訂這個事件，`buyer` 刪地址、頭像、收藏等也移過來。
-- 事件發出之後才登記的來函，記為「登記時已清除」。
-- 不因刪帳號、而是依時間到期的清除（訂單完成後的收件資料等）另外檢查買賣雙方帳號與店家的保留。
+改成把「刪除」與「清除」分開，因刪帳號而起的清除只在一處檢查保留：
+- 刪除：立即。`AccountDeleted`、`BuyerDeleted`、`BuyerDeletionRequested` 的訂閱者只做停用：不能登入、對外看不到、停止互動、作廢優惠券、刪裝置 token。
+- 放行清除：刪除交易只入列一個工作，沒有保留時也走這條路，只有一條路徑。工作在自己的交易鎖帳號列、讀保留；沒有保留就寫 `accounts.erasable_at` 並發 `AccountErasable`；有保留就不動，由定期 job 重試。不和刪除同交易，否則會先鎖 `notification` 再鎖 `cart`，違反鎖順序。
+- 清除：`buyer` 訂閱 `AccountErasable`，在 `buyers` 記下可清除並發 `BuyerErasable`（帶買家 ID）；以買家為鍵的模組訂閱後者。清除端一律入列自己的 job。
+- 補清 job（`review`、`social`、`im`、`crm`、`notification`、`buyer`）改讀「可清除」的狀態，不再讀「已停用」或「已關閉」。`pub_inactive_buyers`、`pub_closed_buyers` 只用來決定對外隱藏。
+- `buyer.cleanup_pii` 的 30 天等待取消：清除只有 `erasable_at` 一個起點。
+- 依時間到期、和刪帳號無關的清除，在共用的清除入口宣告保留政策（檢查哪些對象，或不檢查與理由）；測試擋下沒有宣告的 job。開工時逐一填表：`ordering` 收件資料、`assistant` 過期對話、`moderation.purge_expired_reports`、`notification.retention_sweep`、`delegation.purge_audit_logs`、`cart.expire`、`social.cleanup_views`、`seller` 身分雜湊。
+- 守門：清資料的程式不得訂閱停用事件，清除 job 不得讀停用狀態。
+- 放行之後才登記的來函，記為「登記時已清除」。
+- 來函只指名店家時，店主的帳號資料照常清除，店家資料留著。
+- 共有資料（訂單、對話、評價）：買賣雙方的帳號或店家任一方被保留就不清，不分觸發原因是刪帳號或到期（Will 2026-12-25）。由持有共有資料的模組在清除那一筆時檢查另一方，沒清的由補清 job 重試；和到期清除共用同一個檢查入口。
+- 保留期間使用者自己刪改的資料不另存舊版本（Will 2026-12-25）。
 - 保留中的已刪除帳號，email 不影響別人註冊或自動連結；`accounts_deleted_check` 一起改。
 
 業界：保留是累加的，解除一個不影響另一個（Google Vault <https://support.google.com/vault/answer/7664657>）；帳號刪除而有保留時，資料轉成不可登入但留存的狀態，保留全部解除後才刪（Microsoft Purview <https://learn.microsoft.com/en-us/purview/inactive-mailboxes-in-office-365>）；法律保留與保存期限各自獨立（S3 Object Lock <https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html>）。
@@ -88,3 +95,6 @@
 | 證據清除以 `SKIP LOCKED` 認領 | 保留：清除可以跳過正在被保存的快照 |
 | `owner_module` 欄 | 保留：同一個快照識別碼空間分屬五個模組；店家與帳號由 CHECK 固定 |
 | 處分與限制各存一份起訖 | 保留到步驟 11：決定與效果分屬兩個模組；測試比對一致 |
+| 刪帳號前就清除（`BuyerDeletionRequested`） | 不沿用：這時還不能確定會刪除，也沒檢查保留 |
+| `buyer` 關閉後再等 30 天清除 | 不沿用：找不到理由，清除只留一個起點 |
+| 清除與刪除同交易 | 不沿用：違反鎖順序，且延後清除本來就要有工作 |
