@@ -120,7 +120,7 @@
     {
       "id": "fully-refunded-compares-single-refund",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/db/migrations/20261223103431_b8_11_1_aftersales.sql",
+      "file": "backend/internal/modules/ordering/db/migrations/20261224070929_refund_revoked.sql",
       "old": "SELECT SUM(x.amount)::bigint AS amount",
       "new": "SELECT MAX(x.amount)::bigint AS amount",
       "test": "internal/modules/ordering ^TestStep5aTwoPartialRefundsSummingToPayableCountAsFullyRefunded$",

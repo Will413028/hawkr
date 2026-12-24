@@ -3,7 +3,7 @@
   {
    "id": "membership-counts-fully-refunded-orders",
    "stack": "go-integration",
-   "file": "backend/internal/modules/ordering/db/migrations/20261223103431_b8_11_1_aftersales.sql",
+   "file": "backend/internal/modules/ordering/db/migrations/20261224070929_refund_revoked.sql",
    "old": "(o.status = 'COMPLETED' AND NOT COALESCE(refunds.amount >= o.payable_amount, false))::boolean AS has_spending",
    "new": "(o.status = 'COMPLETED')::boolean AS has_spending",
    "test": "internal/modules/ordering ^TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders$",
@@ -21,9 +21,9 @@
   {
    "id": "net-amount-ignores-partial-refunds",
    "stack": "go-integration",
-   "file": "backend/internal/modules/ordering/db/migrations/20261222160624_pub_store_customers.sql",
-   "old": "ELSE GREATEST(o.payable_amount - COALESCE(refunds.amount, 0), 0) END",
-   "new": "ELSE o.payable_amount END",
+   "file": "backend/internal/modules/ordering/db/migrations/20261224070929_refund_revoked.sql",
+   "old": "GREATEST(o.payable_amount - COALESCE(refunds.amount, 0), 0)::bigint AS net_amount",
+   "new": "o.payable_amount::bigint AS net_amount",
    "test": "internal/modules/crm ^TestPartialRefundReducesSpending$",
    "why": "淨額不扣部分退款；預期消費 800 的斷言變紅。"
   },

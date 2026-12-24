@@ -283,6 +283,25 @@ def test_file(stack: str, selector: str, repo: Path = REPO) -> Path:
     return package_dir(stack, repo) / head
 
 
+SQL_STATEMENT = re.compile(r'(?im)^\s*(?:CREATE|ALTER|DROP)\b.*')
+SQL_DEFINITION = re.compile(r'(?i)^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(VIEW|FUNCTION)\s+([\w."]+)')
+
+
+def superseding_migration(m: Mutant, path: Path) -> str | None:
+    if path.suffix != ".sql" or not (path.parent / "atlas.sum").is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    end = text.index(m.old) + len(m.old)
+    statements = [s for s in SQL_STATEMENT.finditer(text) if s.start() < end]
+    found = SQL_DEFINITION.match(statements[-1].group()) if statements else None
+    if found is None:
+        return None
+    kind, name = found.groups()
+    again = re.compile(rf'(?im)^\s*(?:CREATE\s+(?:OR\s+REPLACE\s+)?|DROP\s+){kind}\s+(?:IF\s+EXISTS\s+)?{re.escape(name)}(?![\w."])')
+    later = [q for q in sorted(path.parent.glob("*.sql")) if q.name > path.name and again.search(q.read_text(encoding="utf-8"))]
+    return f"{name} 已由較新的 {later[-1].name} 重新定義，改 {path.name} 沒有作用" if later else None
+
+
 def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
     """回傳問題描述；沒問題回 None（只讀，不執行測試）。"""
     path = repo / m.file
@@ -293,6 +312,8 @@ def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
     count = path.read_text(encoding="utf-8").count(m.old)
     if count != 1:
         return f"old 在 {m.file} 出現 {count} 次（必須剛好 1 次）"
+    if (stale := superseding_migration(m, path)) is not None:
+        return stale
     g = go_stack(m.stack)
     if g is not None and ":" in m.stack:
         moddir = repo / g[1]
