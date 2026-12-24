@@ -102,7 +102,7 @@ func TestMeasureSnapshotCarriesTheBankFingerprintAsBankAccount(t *testing.T) {
 	f := setup(t)
 	_, s := f.approvedWithFingerprints(t, fpShared)
 	m := f.terminate(t, s.StoreID, GroundFraud)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text AND kind = 'BANK_ACCOUNT'", m.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text AND mi.kind = 'BANK_ACCOUNT'", m.ID); n != 1 {
 		t.Fatalf("快照要有 fingerprint 一列（BANK_ACCOUNT）：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities r WHERE r::text LIKE '%' || $1 || '%'", fpShared); n != 0 {

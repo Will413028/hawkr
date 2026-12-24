@@ -33,7 +33,7 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 		t.Fatalf("防詐保存的 hash 不隨個資清理刪除：%d", n)
 	}
 	m := f.terminate(t, s.StoreID, GroundFraud)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text AND kind = 'TAX_ID'", m.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text AND mi.kind = 'TAX_ID'", m.ID); n != 1 {
 		t.Fatalf("快照要含已清理的舊 stint 的統編：%d", n)
 	}
 	other, _ := f.open(t)
