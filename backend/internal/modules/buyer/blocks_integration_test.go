@@ -289,6 +289,12 @@ func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 		t.Fatalf("申請刪除時還沒清：%d", n)
 	}
 	must(t, f.module.CloseForDeletion(ctx, leaving.BuyerID))
+	page, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: bystander.BuyerID})
+	must(t, err)
+	if len(page.Items) != 0 {
+		t.Fatalf("已關閉的買家不能留在別人的封鎖清單：%+v", page.Items)
+	}
+	erase(t, f, leaving)
 	if n := count(t, f, "SELECT count(*) FROM buyer.blocked_buyers WHERE blocker_buyer_id = $1 OR blocked_buyer_id = $1", leaving.BuyerID); n != 0 {
 		t.Fatalf("關閉後他發起與以他為對象的買家封鎖要消失：%d", n)
 	}
@@ -301,7 +307,7 @@ func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 	if !isBlockedBetween(t, f, other.BuyerID, bystander.BuyerID) || !isBlockingStore(t, f, other.BuyerID, 7) {
 		t.Fatal("無關的封鎖不受影響")
 	}
-	page, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: other.BuyerID})
+	page, err = f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: other.BuyerID})
 	must(t, err)
 	if len(page.Items) != 1 || page.Items[0].BuyerID != bystander.BuyerID {
 		t.Fatalf("對方的名單不再列出已關閉的買家：%+v", page.Items)
@@ -473,8 +479,15 @@ func TestBlockingWhileTargetClosesLeavesNoRowForClosedBuyer(t *testing.T) {
 		if blockErr != nil && apperr.KindOf(blockErr) != apperr.KindNotFound {
 			t.Fatalf("第 %d 輪封鎖只能成功或 NotFound：%v", round, blockErr)
 		}
-		if n := count(t, f, "SELECT count(*) FROM buyer.blocked_buyers WHERE blocked_buyer_id = $1", target.BuyerID); n != 0 {
-			t.Fatalf("第 %d 輪（封鎖結果 %v）結束時不得留下以已關閉買家為對象的列：%d", round, blockErr, n)
+		if n := count(t, f, "SELECT count(*) FROM buyer.blocked_buyers WHERE blocked_buyer_id = $1", target.BuyerID); blockErr != nil && n != 0 {
+			t.Fatalf("第 %d 輪封鎖回 NotFound 卻留下列：%d", round, n)
+		}
+		page, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: a.BuyerID})
+		must(t, err)
+		for _, item := range page.Items {
+			if item.BuyerID == target.BuyerID {
+				t.Fatalf("第 %d 輪封鎖清單不得列出已關閉的買家", round)
+			}
 		}
 	}
 }

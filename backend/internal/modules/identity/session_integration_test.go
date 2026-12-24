@@ -602,7 +602,14 @@ func TestDeletionEndsSessionsAndLeavesIdentityTombstones(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.sessions WHERE account_id = $1`, res.AccountID); n != 0 {
 		t.Errorf("刪帳後 sessions 還有 %d 列", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM identity.account_identities WHERE provider = 'GOOGLE' AND subject = 'google-alice' AND account_id = $1 AND email IS NULL AND NOT email_verified`, res.AccountID); n != 1 {
+	scrubbed := `SELECT count(*) FROM identity.account_identities WHERE provider = 'GOOGLE' AND subject = 'google-alice' AND account_id = $1 AND email IS NULL AND NOT email_verified`
+	if n := f.count(t, scrubbed, res.AccountID); n != 0 {
+		t.Errorf("刪除交易只停用，身分 email 要留到放行清除（已清 %d 列）", n)
+	}
+	if err := f.m.ReleaseErasure(ctx, res.AccountID); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, scrubbed, res.AccountID); n != 1 {
 		t.Errorf("墓碑身分列 = %d，預期保留 provider 與 subject、清掉 email", n)
 	}
 	if acc, err := f.m.Account(ctx, res.AccountID); err != nil || !acc.Deleted || acc.Email != "" {
@@ -641,7 +648,7 @@ func TestDeletedAccountsIdentityCannotBeReusedOrLinked(t *testing.T) {
 }
 
 func TestDeletionIsAtomicAcrossSessionsAndIdentities(t *testing.T) {
-	for _, c := range []struct{ op, table string }{{"DELETE", "sessions"}, {"UPDATE", "account_identities"}} {
+	for _, c := range []struct{ op, table string }{{"DELETE", "sessions"}, {"UPDATE", "accounts"}} {
 		t.Run(c.table, func(t *testing.T) {
 			t.Parallel()
 			f := setup(t)

@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 var pg *testdb.Server
@@ -96,7 +97,7 @@ func setup(t *testing.T) *fixture {
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	q := testQueue{}
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
 	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	kycMAC := sealtest.MAC(t)
 	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})

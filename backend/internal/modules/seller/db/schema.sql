@@ -456,6 +456,13 @@ CREATE TABLE seller.authority_order_prepurged_stores (
     PRIMARY KEY (order_id, store_id)
 );
 
+CREATE TABLE seller.authority_order_prepurged_accounts (
+    order_id   UUID NOT NULL REFERENCES seller.authority_orders (id),
+    account_id BIGINT NOT NULL,
+    PRIMARY KEY (order_id, account_id),
+    CONSTRAINT authority_order_prepurged_accounts_account_check CHECK (account_id > 0)
+);
+
 CREATE TABLE seller.authority_order_missing_evidence (
     order_id UUID NOT NULL REFERENCES seller.authority_orders (id),
     product_id UUID NOT NULL,

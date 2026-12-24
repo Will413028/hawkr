@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -359,7 +360,7 @@ func setup(t *testing.T) *fixture {
 		return nil
 	})
 	f.deletion = offboarding.New(offboarding.Deps{
-		DB: database, Identity: identity.New(identity.Deps{DB: database, Events: f.bus, Now: f.clock}),
+		DB: database, Identity: identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: database, Events: f.bus, Now: f.clock}),
 		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Ordering: pendingStoreOrders{}, Events: f.bus, Jobs: f.jobs, Now: f.clock,
 	})
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {

@@ -71,6 +71,11 @@ type SellerAuthorityOrderMissingEvidence struct {
 	ProductID uuid.UUID
 }
 
+type SellerAuthorityOrderPrepurgedAccount struct {
+	OrderID   uuid.UUID
+	AccountID int64
+}
+
 type SellerAuthorityOrderPrepurgedStore struct {
 	OrderID uuid.UUID
 	StoreID int64

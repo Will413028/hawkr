@@ -17,6 +17,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 
 	"github.com/riverqueue/river"
 
@@ -30,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -152,17 +154,29 @@ func setup(t *testing.T) *fixture { return setupWith(t) }
 
 func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, {Name: "offboarding", Dir: Migrations()}}, extra...)...))
+	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, {Name: "offboarding", Dir: Migrations()}, {Name: preservation.Schema, Dir: preservation.Migrations()}}, extra...)...))
 	bus := events.NewBus()
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: media.NewFake(), Now: time.Now, Logger: log})
+	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
 	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
 	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
+}
+
+func (f *fixture) erase(t *testing.T, accountID, buyerID int64) {
+	t.Helper()
+	ctx := context.Background()
+	if err := f.identity.ReleaseErasure(ctx, accountID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.EraseBuyer(ctx, buyerID); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (f *fixture) account(t *testing.T) (int64, int64) {
@@ -219,6 +233,54 @@ func TestRequestClosedDeletesAccountAndCompletes(t *testing.T) {
 	}
 }
 
+func TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	id, buyerID := f.account(t)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET self_entered_email = 'own@example.com' WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.AddFavorite(ctx, buyerID, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(id), holder, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := f.module.Request(ctx, RequestInput{AccountID: id, Requester: AccountOwner}); err != nil || state != Completed {
+		t.Fatalf("state=%s err=%v", state, err)
+	}
+	kept := func() (email bool, favorites int, name bool) {
+		t.Helper()
+		if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT a.self_entered_email IS NOT NULL,
+			(SELECT count(*) FROM buyer.favorites v WHERE v.buyer_id = b.buyer_id), b.display_name IS NOT NULL
+			FROM identity.accounts a, buyer.buyers b WHERE a.id = $1 AND b.buyer_id = $2`, id, buyerID).Scan(&email, &favorites, &name); err != nil {
+			t.Fatal(err)
+		}
+		return email, favorites, name
+	}
+	f.erase(t, id, buyerID)
+	if err := f.buyer.CleanupPII(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if email, favorites, name := kept(); !email || favorites != 1 || !name {
+		t.Fatalf("保存中的帳號資料要留著：email=%v favorites=%d name=%v", email, favorites, name)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.Release(ctx, preservation.OwnerIdentity, holder)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.erase(t, id, buyerID)
+	if email, favorites, name := kept(); email || favorites != 0 || name {
+		t.Fatalf("解除後要清除：email=%v favorites=%d name=%v", email, favorites, name)
+	}
+}
+
 func TestRequestClosedDeletesBlocksInBothDirections(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -248,6 +310,7 @@ func TestRequestClosedDeletesBlocksInBothDirections(t *testing.T) {
 		}
 		return n
 	}
+	f.erase(t, id, leaving)
 	if n := count("SELECT count(*) FROM seller.store_blocks WHERE buyer_id = $1", leaving); n != 0 {
 		t.Fatalf("各店對他的封鎖要刪：%d", n)
 	}

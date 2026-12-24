@@ -1193,3 +1193,26 @@ func TestTwoAdminsRevokingConcurrentlyGetOneSuccessAndOneFailedPrecondition(t *t
 		t.Fatalf("成功 %d、failed_precondition %d：%v", ok, blocked, errs)
 	}
 }
+
+func TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	erased, live := f.account(t), f.account(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = $2, erasable_at = $2, self_entered_email = NULL WHERE id = $1", erased, f.now)
+	must(t, err)
+	o := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: erased}, AuthorityTargetInput{AccountID: live}))
+	var recorded []int64
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT account_id FROM seller.authority_order_prepurged_accounts WHERE order_id = $1", o.ID)
+	must(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		must(t, rows.Scan(&id))
+		recorded = append(recorded, id)
+	}
+	must(t, rows.Err())
+	if len(recorded) != 1 || recorded[0] != erased {
+		t.Fatalf("登記時已清除 = %v，預期只有 %d", recorded, erased)
+	}
+}

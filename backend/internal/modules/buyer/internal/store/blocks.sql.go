@@ -109,11 +109,12 @@ func (q *Queries) IsBlockingStore(ctx context.Context, arg IsBlockingStoreParams
 }
 
 const listBlockedBuyers = `-- name: ListBlockedBuyers :many
-SELECT blocked_buyer_id, created_at
-FROM buyer.blocked_buyers
-WHERE blocker_buyer_id = $1
-  AND (NOT $2::boolean OR (created_at, blocked_buyer_id) < ($3::timestamptz, $4::bigint))
-ORDER BY created_at DESC, blocked_buyer_id DESC
+SELECT k.blocked_buyer_id, k.created_at
+FROM buyer.blocked_buyers k
+JOIN buyer.buyers b ON b.buyer_id = k.blocked_buyer_id AND b.status <> 'CLOSED'
+WHERE k.blocker_buyer_id = $1
+  AND (NOT $2::boolean OR (k.created_at, k.blocked_buyer_id) < ($3::timestamptz, $4::bigint))
+ORDER BY k.created_at DESC, k.blocked_buyer_id DESC
 LIMIT $5
 `
 

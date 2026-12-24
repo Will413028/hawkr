@@ -40,6 +40,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -205,8 +206,8 @@ func setup(t *testing.T) *fixture {
 	fm := media.New(media.Deps{DB: d, Jobs: q, Store: f.objects, Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	f.media = fm
 	owner := ownerMedia{m: fm}
-	f.identity = identity.New(identity.Deps{DB: d, Events: bus, Now: f.clock, Logger: log})
-	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Now: f.clock, Logger: log})
+	f.identity = identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: f.clock, Logger: log})
+	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
 	f.seller = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
 	f.sellerRd = seller.NewReader(d, f.clock)

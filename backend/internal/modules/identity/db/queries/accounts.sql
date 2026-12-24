@@ -25,9 +25,20 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND suspended_at IS NOT NULL;
 
 -- name: DeleteAccount :execrows
 UPDATE identity.accounts
-SET deleted_at = sqlc.arg(now)::timestamptz, email = NULL, self_entered_email = NULL, suspended_at = NULL, deletion_pending_at = NULL,
+SET deleted_at = sqlc.arg(now)::timestamptz, suspended_at = NULL, deletion_pending_at = NULL,
     updated_at = sqlc.arg(now)::timestamptz
 WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+
+-- name: MarkAccountErasable :execrows
+UPDATE identity.accounts
+SET erasable_at = sqlc.arg(now)::timestamptz, email = NULL, self_entered_email = NULL, updated_at = sqlc.arg(now)::timestamptz
+WHERE id = sqlc.arg(id) AND deleted_at IS NOT NULL AND erasable_at IS NULL;
+
+-- name: ListAccountsAwaitingErasure :many
+SELECT id FROM identity.accounts
+WHERE deleted_at IS NOT NULL AND erasable_at IS NULL AND id > sqlc.arg(after_id)
+ORDER BY id
+LIMIT sqlc.arg(max_rows);
 
 -- name: MarkDeletionPending :execrows
 UPDATE identity.accounts

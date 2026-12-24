@@ -19,7 +19,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -53,13 +55,18 @@ func (m *Service) Accounts(ctx context.Context, ids []int64) ([]model.Account, e
 	}
 	out := make([]model.Account, len(rows))
 	for i, r := range rows {
+		email := deref(r.Email)
+		if r.DeletedAt != nil {
+			email = ""
+		}
 		out[i] = model.Account{
 			ID:        r.ID,
-			Email:     deref(r.Email),
+			Email:     email,
 			Roles:     byAccount[r.ID],
 			Suspended: r.SuspendedAt != nil,
 			Lifecycle: lifecycle(r),
 			Deleted:   r.DeletedAt != nil,
+			Erasable:  r.ErasableAt != nil,
 			CreatedAt: r.CreatedAt,
 		}
 	}
@@ -425,6 +432,9 @@ func (m *Service) DeleteAccount(ctx context.Context, accountID int64) error {
 }
 
 func (m *Service) deleteAccount(ctx context.Context, q *store.Queries, a store.IdentityAccount) error {
+	if m.d.Jobs == nil {
+		return errors.New("identity：刪除帳號需要 Jobs 才能排入放行清除")
+	}
 	now := m.d.Now()
 	if a.SuspendedAt != nil {
 		reason := model.ReleaseReasonAccountDeleted
@@ -441,8 +451,10 @@ func (m *Service) deleteAccount(ctx context.Context, q *store.Queries, a store.I
 	if _, err := q.DeleteSessionsOfAccount(ctx, a.ID); err != nil {
 		return fmt.Errorf("identity：刪除 session：%w", err)
 	}
-	if err := q.ScrubIdentitiesOfAccount(ctx, store.ScrubIdentitiesOfAccountParams{AccountID: a.ID, Now: now}); err != nil {
-		return fmt.Errorf("identity：清除登入身分的個資：%w", err)
+	args := ReleaseErasureArgs{AccountID: a.ID}
+	opts := args.InsertOpts()
+	if err := m.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
+		return fmt.Errorf("identity：排入放行清除：%w", err)
 	}
 	m.d.Logger.InfoContext(ctx, "identity：刪除帳號", "account_id", a.ID)
 	return events.Publish(ctx, m.d.Events, model.AccountDeleted{AccountID: a.ID, DeletedAt: now})
@@ -455,11 +467,15 @@ type Deps struct {
 	Logger *slog.Logger
 
 	Audit *adminaudit.Log
+	Jobs  jobs.Enqueuer
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d     Deps
+	holds *preservation.Registry
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service { return &Service{d: d, holds: preservation.New(d.DB, d.Now)} }
 
 func (m *Service) q(ctx context.Context) *store.Queries { return store.New(m.d.DB.Conn(ctx)) }
 

@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 type steppingClock struct {
@@ -143,7 +144,7 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 	log := slog.New(slog.DiscardHandler)
 	clock := newSteppingClock()
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: time.Now, Logger: log})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
 	stores := &fakeStores{retired: map[int64]bool{}}

@@ -19,7 +19,7 @@
 | 無角色 fallback 刪帳 | 帳號可沒有 buyer/seller | 不成立；帳號活著 ⇔ 買家活著（ADR `2026-09-30-account-created-provisions-buyer`） | 不變量被破壞時失敗並告警，不以替代路徑掩蓋 | 不搬；未刪除的帳號沒有現任買家回 internal 並記 error log，不寫入、不刪帳 |
 | order 查詢在 buyer transaction 內 | 舊遠端呼叫併發競態 | 成立（同資料庫、同 transaction） | 鎖住參與者列之後查，寫入方鎖同一批列 | 受理與關閉的 transaction 內查一次；查詢失敗 unavailable 且無寫入 |
 | outbox、RabbitMQ、角色遠端 RPC | 微服務跨庫可靠傳遞 | 不成立 | 單體 transaction 內 events.Publish、River job | 不搬；buyer 與 identity 公開 API 共用 db.InTx |
-| PII、地址、收藏清理 | 關閉買家身分需要 | 成立 | 由擁有資料的 participant 做 | buyer.CloseForDeletion 保留既有清理與事件；鎖順序改由本模組保證（交易內先 `identity.LockAccount` 再呼叫它），buyer 不再自己鎖帳號，也不訂閱 `AccountDeleted`：關閉買家只有本模組一條路徑（ADR `2026-09-30-account-deletion-module.md` 修訂） |
+| PII、地址、收藏清理 | 關閉買家身分需要 | 成立 | 由擁有資料的 participant 做 | buyer.CloseForDeletion 只停用並發事件，清除由 identity 的放行事件觸發（ADR `2026-12-25-account-erasure-separate-from-deletion.md`）；鎖順序改由本模組保證（交易內先 `identity.LockAccount` 再呼叫它），buyer 不再自己鎖帳號，也不訂閱 `AccountDeleted`：關閉買家只有本模組一條路徑（ADR `2026-09-30-account-deletion-module.md` 修訂） |
 | CodeMeta／bizcode | 舊 wire 契約 | 只有過渡訂單狀態成立 | 模組使用具名字串型別與 CHECK，邊界轉 Connect code | Requester／State 用 UPPER_SNAKE＋DB CHECK；錯誤用 apperr |
 | 定期收斂 pending | 事件可能遺失 | 成立 | 事件入列、定期掃描補漏 | 每小時 River job 啟動即補跑，只為關閉中的店入列推進 job、為等待中的帳號入列完成 job；取消訂單與關店不在掃描裡做 |
 | 同帳號申請與角色寫入的序列化 | 交易外查遠端訂單後，SELLER 可能在交易開始前授予、帳號可能被刪除；買家不會換成另一個（一個帳號一生一個買家） | 成立 | 所有參與者共用同一個帳號列鎖（PostgreSQL row lock，`SELECT … FOR UPDATE`）；不另建只保護單一模組的 advisory lock | 交易內先呼叫 `identity.LockAccount`（與 GrantRole、RemoveRole、DeleteAccount 同一把鎖），再重讀帳號與買家；SELLER 與店家出現時連同店家處理（交易內的店家與交易前不同就要求重試），已刪除就記完成。buyer_id 比對與重試迴圈已刪除（走不到）；交易內不再重讀「還有其他角色」（SELLER 剛在同一把鎖下檢查過）；partial UNIQUE 保底 |

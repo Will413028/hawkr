@@ -1,0 +1,157 @@
+{
+ "mutants": [
+  {
+   "id": "release-ignores-holds",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/erasure.go",
+   "old": "if held[accountID] {",
+   "new": "if held[accountID] && false {",
+   "test": "internal/modules/identity ^TestHeldAccountIsReleasedOnlyAfterEveryHoldEnds$",
+   "why": "有保留仍清除"
+  },
+  {
+   "id": "release-does-not-lock-the-account",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/erasure.go",
+   "old": "q.LockAccountRow(ctx, accountID)",
+   "new": "q.GetAccount(ctx, accountID)",
+   "test": "internal/modules/identity ^TestReleaseAndHoldRegistrationSerializeOnTheAccountRow$",
+   "why": "放行不鎖帳號列，登記與放行可同時成立"
+  },
+  {
+   "id": "release-repeats",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/erasure.go",
+   "old": "if a.DeletedAt == nil || a.ErasableAt != nil {",
+   "new": "if a.DeletedAt == nil {",
+   "test": "internal/modules/identity ^TestReleaseClearsIdentityDataAndPublishesOnce$",
+   "why": "重跑重發 AccountErasable"
+  },
+  {
+   "id": "release-keeps-login-identity-pii",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/erasure.go",
+   "old": "if err := q.ScrubIdentitiesOfAccount(ctx, store.ScrubIdentitiesOfAccountParams{AccountID: accountID, Now: now}); err != nil {",
+   "new": "if err := q.ScrubIdentitiesOfAccount(ctx, store.ScrubIdentitiesOfAccountParams{AccountID: -accountID, Now: now}); err != nil {",
+   "test": "internal/modules/identity ^TestReleaseClearsIdentityDataAndPublishesOnce$",
+   "why": "放行不清登入身分的 email"
+  },
+  {
+   "id": "sweep-stops-at-first-failure",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/erasure.go",
+   "old": "failures = append(failures, fmt.Errorf(\"帳號 %d：%w\", id, err))",
+   "new": "return errors.Join(append(failures, err)...)",
+   "test": "internal/modules/identity ^TestSweepContinuesPastAFailingAccount$",
+   "why": "一個帳號失敗擋住其他帳號"
+  },
+  {
+   "id": "delete-does-not-enqueue-release",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/identity/internal/account/account.go",
+   "old": "if err := m.d.Jobs.Enqueue(ctx, args, &opts); err != nil {",
+   "new": "if err := error(nil); err != nil && m.d.Jobs.Enqueue(ctx, args, &opts) != nil {",
+   "test": "internal/modules/identity ^TestDeletionLeavesATombstoneAndKeepsTheLoginIdentity$",
+   "why": "刪帳不排放行 job"
+  },
+  {
+   "id": "close-clears-addresses",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+   "old": "if err := queries.CancelRestock(ctx, current.BuyerID); err != nil {",
+   "new": "if err := errors.Join(queries.DeleteAddresses(ctx, current.BuyerID), queries.CancelRestock(ctx, current.BuyerID)); err != nil {",
+   "test": "internal/modules/buyer ^TestDeletionLifecycle$",
+   "why": "關閉就清地址"
+  },
+  {
+   "id": "close-skips-favorite-events",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+   "old": "for _, productID := range productIDs {",
+   "new": "for _, productID := range productIDs[:0] {",
+   "test": "internal/modules/buyer ^TestDeletionLifecycle$",
+   "why": "刪帳後收藏數沒有立即扣掉"
+  },
+  {
+   "id": "erase-without-release",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+   "old": "if current.ErasableAt == nil || current.PiiClearedAt != nil {",
+   "new": "if current.PiiClearedAt != nil {",
+   "test": "internal/modules/offboarding ^TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds$",
+   "why": "未放行就清買家資料"
+  },
+  {
+   "id": "buyer-release-repeats",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+   "old": "if current.ErasableAt != nil {",
+   "new": "if current.ErasableAt != nil && false {",
+   "test": "internal/modules/buyer ^TestReleaseRecordsAndPublishesBuyerErasableOnce$",
+   "why": "重送重發 BuyerErasable"
+  },
+  {
+   "id": "sweep-skips-backlog",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+   "old": "if err := service.Erase(ctx, buyerID); err != nil {",
+   "new": "if err := error(nil); err != nil && service.Erase(ctx, buyerID) != nil {",
+   "test": "internal/modules/buyer ^TestOnlyReleasedBuyersAreSwept$",
+   "why": "定期 job 不清已放行的買家"
+  },
+  {
+   "id": "app-drops-erasable-subscription",
+   "stack": "go-integration",
+   "file": "backend/internal/app/buyer_events.go",
+   "old": "events.SubscribeNamed(bus, \"buyer.account_erasable\", module.OnAccountErasable)",
+   "new": "",
+   "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
+   "why": "buyer 沒有訂閱放行事件"
+  },
+  {
+   "id": "follower-counts-include-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/seller_subscriptions.sql.go",
+   "old": "-- name: SubscriberCounts :many\nSELECT s.store_id, count(*)::bigint AS count\nFROM buyer.seller_subscriptions s\nWHERE s.store_id = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')\nGROUP BY s.store_id\n",
+   "new": "-- name: SubscriberCounts :many\nSELECT s.store_id, count(*)::bigint AS count\nFROM buyer.seller_subscriptions s\nWHERE s.store_id = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> '')\nGROUP BY s.store_id\n",
+   "test": "internal/modules/buyer ^TestClosedBuyersStopCountingAsFollowers$",
+   "why": "已關閉的買家仍算追蹤者"
+  },
+  {
+   "id": "follower-stats-include-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/seller_subscriptions.sql.go",
+   "old": "-- name: SubscriberStats :many\nSELECT w.idx::int AS window_index, c.total::bigint AS total, c.new_count::bigint AS new_count\nFROM generate_series(1, cardinality($1::timestamptz[])) AS w(idx)\nCROSS JOIN LATERAL (\n    SELECT count(*) AS total,\n           count(*) FILTER (WHERE s.created_at >= ($1::timestamptz[])[w.idx] AND s.created_at < ($2::timestamptz[])[w.idx]) AS new_count\n    FROM buyer.seller_subscriptions s\n    WHERE s.store_id = $3 AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')\n) c\nORDER BY w.idx\n",
+   "new": "-- name: SubscriberStats :many\nSELECT w.idx::int AS window_index, c.total::bigint AS total, c.new_count::bigint AS new_count\nFROM generate_series(1, cardinality($1::timestamptz[])) AS w(idx)\nCROSS JOIN LATERAL (\n    SELECT count(*) AS total,\n           count(*) FILTER (WHERE s.created_at >= ($1::timestamptz[])[w.idx] AND s.created_at < ($2::timestamptz[])[w.idx]) AS new_count\n    FROM buyer.seller_subscriptions s\n    WHERE s.store_id = $3 AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> '')\n) c\nORDER BY w.idx\n",
+   "test": "internal/modules/buyer ^TestClosedBuyersStopCountingAsFollowers$",
+   "why": "已關閉的買家仍算追蹤者"
+  },
+  {
+   "id": "follower-list-include-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/seller_subscriptions.sql.go",
+   "old": "-- name: Subscribers :many\nSELECT buyer_id, store_id, created_at\nFROM buyer.seller_subscriptions s\nWHERE s.store_id = $1 AND (NOT $2::boolean OR (s.created_at, s.buyer_id)<($3::timestamptz, $4::bigint))\n  AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')\nORDER BY s.created_at DESC, s.buyer_id DESC\nLIMIT $5\n",
+   "new": "-- name: Subscribers :many\nSELECT buyer_id, store_id, created_at\nFROM buyer.seller_subscriptions s\nWHERE s.store_id = $1 AND (NOT $2::boolean OR (s.created_at, s.buyer_id)<($3::timestamptz, $4::bigint))\n  AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> '')\nORDER BY s.created_at DESC, s.buyer_id DESC\nLIMIT $5\n",
+   "test": "internal/modules/buyer ^TestClosedBuyersStopCountingAsFollowers$",
+   "why": "已關閉的買家仍算追蹤者"
+  },
+  {
+   "id": "blocked-list-shows-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/store/blocks.sql.go",
+   "old": "ON b.buyer_id = k.blocked_buyer_id AND b.status <> 'CLOSED'",
+   "new": "ON b.buyer_id = k.blocked_buyer_id AND b.status <> ''",
+   "test": "internal/modules/buyer ^TestClosingABuyerDeletesBlocksInBothDirections$",
+   "why": "別人的封鎖清單仍列出已關閉的買家"
+  },
+  {
+   "id": "order-registration-forgets-erased-accounts",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "old": "if account.Erasable {",
+   "new": "if account.Erasable && false {",
+   "test": "internal/modules/seller ^TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration$",
+   "why": "登記時不記已清除"
+  }
+ ]
+}

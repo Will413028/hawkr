@@ -29,8 +29,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -79,6 +81,8 @@ type fixture struct {
 	emails     map[string]string
 	admins     *fakeAdmin
 	deleted    []AccountDeleted
+	erasableMu sync.Mutex
+	erasable   []AccountErasable
 	createdMu  sync.Mutex
 	sessionSeq atomic.Int64
 	created    []AccountCreated
@@ -86,7 +90,7 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
 	f := &fixture{
 		db:     d,
 		now:    time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC),
@@ -94,6 +98,16 @@ func setup(t *testing.T) *fixture {
 		admins: &fakeAdmin{issuer: adminIssuer, users: map[string]AdminIdentity{}},
 	}
 	bus := events.NewBus()
+	jc, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events.Subscribe(bus, func(_ context.Context, e AccountErasable) error {
+		f.erasableMu.Lock()
+		defer f.erasableMu.Unlock()
+		f.erasable = append(f.erasable, e)
+		return nil
+	})
 	events.Subscribe(bus, func(_ context.Context, e AccountDeleted) error {
 		f.deleted = append(f.deleted, e)
 		return nil
@@ -107,6 +121,7 @@ func setup(t *testing.T) *fixture {
 	f.deps = Deps{
 		DB:     d,
 		Events: bus,
+		Jobs:   jc,
 		Providers: Providers{
 			Admin: f.admins,
 		},
@@ -277,8 +292,8 @@ func TestDeletionLeavesATombstoneAndKeepsTheLoginIdentity(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.account_identities WHERE provider = 'GOOGLE' AND subject = 'user_1' AND account_id = $1`, id); n != 1 {
 		t.Fatalf("登入身分的墓碑 = %d 列", n)
 	}
-	if kinds := f.jobKinds(t); len(kinds) != 0 {
-		t.Fatalf("刪除排了 job：%v", kinds)
+	if kinds := f.jobKinds(t); len(kinds) != 1 || kinds[0] != "identity.release_erasure" {
+		t.Fatalf("刪除要只排一個放行清除 job：%v", kinds)
 	}
 	wantKind(t, f.m.DeleteAccount(ctx, 999), apperr.KindNotFound)
 }

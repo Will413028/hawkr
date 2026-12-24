@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -70,7 +71,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 			t.Fatal(err)
 		}
 	}
-	identityModule := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: time.Now})
+	identityModule := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: events.NewBus(), Now: time.Now})
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
@@ -107,7 +108,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	ctx := context.Background()
 	bus := events.NewBus()
 	clock := time.Now
-	identityModule := identity.New(identity.Deps{DB: d, Events: bus, Now: clock})
+	identityModule := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: clock})
 	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: clock})
 	if err := buyerModule.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "測試帳號"}); err != nil {
 		t.Fatal(err)

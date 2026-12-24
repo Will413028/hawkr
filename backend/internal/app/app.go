@@ -397,7 +397,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	audit := adminaudit.New(d, time.Now)
 	calendar := bizcalendar.New(d, audit)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
-	id := newIdentity(d, bus, idc, log)
+	id := newIdentity(d, bus, jc, idc, log)
 	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
 	if err != nil {
 		return nil, err
@@ -409,7 +409,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	skuGuard := &catalogSKUGuard{}
 	buyerModule := buyer.New(buyer.Deps{
 		DB: d, Events: bus,
-		Media: med, SKUs: skuGuard, Now: time.Now, Logger: log,
+		Media: med, SKUs: skuGuard, Jobs: jc, Now: time.Now, Logger: log,
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
@@ -772,6 +772,7 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Ordering.AddWorkers)
 	registry.addPeriodic(deps.Ordering.PeriodicJobs())
 	registerCouponWorkers(registry, deps.Coupon)
+	registry.addWorkers(deps.Identity.AddWorkers)
 	registry.addPeriodic(deps.Identity.PeriodicJobs())
 	registry.addPeriodic(deps.Buyer.PeriodicJobs())
 	registry.addPeriodic(deps.Deletion.PeriodicJobs())
@@ -879,7 +880,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	audit := adminaudit.New(d, time.Now)
 	calendar := bizcalendar.New(d, audit)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
-	id := newIdentity(d, bus, idc, log)
+	id := newIdentity(d, bus, jc, idc, log)
 	mediaStore, err := options.openMediaStore(mediaCfg.store)
 	if err != nil {
 		return nil, err
@@ -891,7 +892,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	skuGuard := &catalogSKUGuard{}
 	buyerModule := buyer.New(buyer.Deps{
 		DB: d, Events: bus,
-		Media: med, SKUs: skuGuard, Now: time.Now, Logger: log,
+		Media: med, SKUs: skuGuard, Jobs: jc, Now: time.Now, Logger: log,
 	})
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}

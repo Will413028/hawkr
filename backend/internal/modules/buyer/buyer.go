@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -43,6 +44,7 @@ type Deps struct {
 
 	Media          model.Media
 	SKUs           model.SKUs
+	Jobs           jobs.Enqueuer
 	Now            func() time.Time
 	NicknameNumber func() int
 	Logger         *slog.Logger
@@ -84,6 +86,7 @@ func New(deps Deps) *Module {
 			Events:   deps.Events,
 			Media:    deps.Media,
 			Evidence: ev,
+			Jobs:     deps.Jobs,
 			Now:      deps.Now,
 		}),
 		evidence: ev,
@@ -391,6 +394,14 @@ func (module *Module) BeginDeletion(ctx context.Context, buyerID int64) error {
 
 func (module *Module) CloseForDeletion(ctx context.Context, buyerID int64) error {
 	return module.deletion.CloseForDeletion(ctx, buyerID)
+}
+
+func (module *Module) OnAccountErasable(ctx context.Context, e identity.AccountErasable) error {
+	return module.deletion.OnAccountErasable(ctx, e)
+}
+
+func (module *Module) EraseBuyer(ctx context.Context, buyerID int64) error {
+	return module.deletion.Erase(ctx, buyerID)
 }
 
 func (module *Module) CleanupPII(ctx context.Context) error { return module.deletion.CleanupPII(ctx) }

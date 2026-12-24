@@ -17,11 +17,13 @@ CREATE TABLE buyer.buyers (
     created_at     TIMESTAMPTZ NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL,
     deleted_at     TIMESTAMPTZ,
+    erasable_at    TIMESTAMPTZ,
     pii_cleared_at  TIMESTAMPTZ,
     CONSTRAINT buyers_status_check CHECK (status IN ('ACTIVE', 'PENDING_DELETION', 'CLOSED')),
     CONSTRAINT buyers_gender_check CHECK (gender IN ('MALE', 'FEMALE', 'OTHER')),
     CONSTRAINT buyers_deleted_check CHECK ((status = 'CLOSED') = (deleted_at IS NOT NULL)),
-    CONSTRAINT buyers_pii_cleared_check CHECK (status = 'CLOSED' OR pii_cleared_at IS NULL),
+    CONSTRAINT buyers_erasable_check CHECK (status = 'CLOSED' OR erasable_at IS NULL),
+    CONSTRAINT buyers_pii_cleared_check CHECK (erasable_at IS NOT NULL OR pii_cleared_at IS NULL),
     CONSTRAINT buyers_avatar_asset_check CHECK ((avatar IS NULL) = (avatar_asset_id IS NULL)),
     CONSTRAINT buyers_display_name_check CHECK (
         (pii_cleared_at IS NOT NULL AND display_name IS NULL) OR
@@ -29,6 +31,7 @@ CREATE TABLE buyer.buyers (
     )
 );
 CREATE UNIQUE INDEX buyers_account ON buyer.buyers (account_id);
+CREATE INDEX buyers_erasure_backlog ON buyer.buyers (buyer_id) WHERE erasable_at IS NOT NULL AND pii_cleared_at IS NULL;
 
 CREATE TABLE buyer.evidence_snapshots (
     id              UUID        PRIMARY KEY,

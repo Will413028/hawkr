@@ -626,6 +626,22 @@ func (q *Queries) InsertAuthorityOrderMissingEvidence(ctx context.Context, arg I
 	return err
 }
 
+const insertAuthorityOrderPrepurgedAccounts = `-- name: InsertAuthorityOrderPrepurgedAccounts :exec
+INSERT INTO seller.authority_order_prepurged_accounts (order_id, account_id)
+SELECT $1::uuid, a.account_id
+FROM unnest($2::bigint[]) AS a(account_id)
+`
+
+type InsertAuthorityOrderPrepurgedAccountsParams struct {
+	OrderID    uuid.UUID
+	AccountIds []int64
+}
+
+func (q *Queries) InsertAuthorityOrderPrepurgedAccounts(ctx context.Context, arg InsertAuthorityOrderPrepurgedAccountsParams) error {
+	_, err := q.db.Exec(ctx, insertAuthorityOrderPrepurgedAccounts, arg.OrderID, arg.AccountIds)
+	return err
+}
+
 const insertAuthorityOrderPrepurgedStores = `-- name: InsertAuthorityOrderPrepurgedStores :exec
 INSERT INTO seller.authority_order_prepurged_stores (order_id, store_id)
 SELECT DISTINCT t.order_id, s.store_id

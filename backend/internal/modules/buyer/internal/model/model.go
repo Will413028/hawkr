@@ -254,6 +254,12 @@ type BuyerDeleted struct {
 	BuyerID, AccountID int64
 }
 
+type BuyerErasable struct {
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	BuyerID, AccountID int64
+}
+
 type BuyerDeletionRequested struct {
 	OccurredAt         time.Time
 	EventID            uuid.UUID

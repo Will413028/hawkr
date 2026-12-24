@@ -90,8 +90,8 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
-	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: media.NewFake(), Now: clock, Logger: logger})
 	med := media.NewFake()
 	measureLookup := &sellerMeasureLookup{}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
@@ -424,6 +424,15 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatalf("刪除帳號後訂單助理對話還有 %d 段", n)
 	}
 
+	if err := accounts.ReleaseErasure(ctx, buyerAccount); err != nil {
+		t.Fatal(err)
+	}
+	if n := quotes.count(`buyer.pub_erasable_buyers() b JOIN buyer.buyers a ON a.buyer_id = b.buyer_id WHERE a.pii_cleared_at IS NULL`); n != 1 {
+		t.Fatalf("放行後可清除而未清的買家 = %d", n)
+	}
+	if err := buyers.EraseBuyer(ctx, buyerProfile.BuyerID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := imageAIModule.ConsumeQuota(ctx, store.StoreID); err != nil {
 		t.Fatal(err)
 	}

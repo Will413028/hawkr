@@ -1,4 +1,4 @@
-h1:GZnyLJFUX/AjazQ2bCHQopcBUx2LuCXhjXVOH2P5po0=
+h1:5lqETyKLrdrpTk3/hrlLmYqHZlP8BuK6ZUV/QvEPq+0=
 20260926174906_identity_schema.sql h1:WxuagFerikQ/2pmZM+Fsar8U4TchDPHuNM6XKeIC34Q=
 20260926183055_identity_baseline.sql h1:ty/A17r+KdbFzh6T3IC2WYekxwdYo99jdM18P4uV1v8=
 20260926202602_delegation.sql h1:z2qWTgDdWcwk+X+wyrK6WRLw6CqoeO1ptIJ5asyOFic=
@@ -22,3 +22,4 @@ h1:GZnyLJFUX/AjazQ2bCHQopcBUx2LuCXhjXVOH2P5po0=
 20261115024207_identity_sexual_content_category.sql h1:AHyAZs8su27QfaraQsar/trRcSNIEnFPQs3WUnsMU6g=
 20261123063519_identity_drop_role_source_id.sql h1:KvE2e6LMglRa+QSG0EWpp+lRG1BfcIFihccz0YjKfSw=
 20261124032927_identity_preferred_locale.sql h1:mx+3OrWwFmQKnIIuTJekVaheAB/h87IBzyuxCm2J1iU=
+20261224174812_identity_erasure.sql h1:zp/dRPIOc5W5jfBIJrkNaUShFQcKNbgkWRaL93wXu7Y=

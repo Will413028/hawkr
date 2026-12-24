@@ -142,7 +142,7 @@ func TestAvatarTokenOfAnotherAccountIsRefused(t *testing.T) {
 	}
 }
 
-func TestClosingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
+func TestErasingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -156,6 +156,11 @@ func TestClosingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
 		must(t, f.module.CloseForDeletion(ctx, p.BuyerID))
 	}
 	must(t, f.module.CloseForDeletion(ctx, bare.BuyerID))
+	if got := assetState(t, f, asset); got != "ACTIVE" {
+		t.Fatalf("關閉只停用，頭像要留到放行清除：state=%s", got)
+	}
+	erase(t, f, p)
+	erase(t, f, bare)
 	if got := assetState(t, f, asset); got != "DELETING" {
 		t.Fatalf("關閉後頭像 state=%s，預期 DELETING", got)
 	}
@@ -164,7 +169,7 @@ func TestClosingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
 	}
 }
 
-func TestRolledBackCloseKeepsTheAvatarActive(t *testing.T) {
+func TestRolledBackEraseKeepsTheAvatarActive(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -173,8 +178,10 @@ func TestRolledBackCloseKeepsTheAvatarActive(t *testing.T) {
 	_, err := setAvatar(t, f, p, token)
 	must(t, err)
 	boom := errors.New("boom")
+	must(t, f.module.CloseForDeletion(ctx, p.BuyerID))
+	release(t, f, p)
 	err = f.database.InTx(ctx, func(ctx context.Context) error {
-		must(t, f.module.CloseForDeletion(ctx, p.BuyerID))
+		must(t, f.module.EraseBuyer(ctx, p.BuyerID))
 		return boom
 	})
 	if !errors.Is(err, boom) {

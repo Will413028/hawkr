@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -45,6 +46,7 @@ type Deps struct {
 	Logger *slog.Logger
 
 	Audit *adminaudit.Log
+	Jobs  jobs.Enqueuer
 }
 
 type Role = model.Role
@@ -186,7 +188,7 @@ func New(d Deps) *Module {
 	}
 	a := account.New(account.Deps{
 		DB: d.DB, Events: d.Events,
-		Now: d.Now, Logger: d.Logger, Audit: d.Audit,
+		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: d.Jobs,
 	})
 	sess := session.New(session.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})
 	return &Module{
@@ -361,4 +363,14 @@ func (m *Module) DevNewSession(ctx context.Context) (int64, string, error) {
 	return id, tok, err
 }
 
-func (m *Module) PeriodicJobs() []*river.PeriodicJob { return nil }
+func (m *Module) ReleaseErasure(ctx context.Context, accountID int64) error {
+	return m.account.ReleaseErasure(ctx, accountID)
+}
+
+func (m *Module) ReleaseErasureSweep(ctx context.Context) error {
+	return m.account.ReleaseErasureSweep(ctx)
+}
+
+func (m *Module) AddWorkers(workers *river.Workers) { m.account.AddWorkers(workers) }
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob { return account.PeriodicJobs() }

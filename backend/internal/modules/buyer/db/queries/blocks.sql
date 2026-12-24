@@ -9,11 +9,12 @@ FROM buyer.blocked_buyers
 WHERE blocker_buyer_id = $1 AND blocked_buyer_id = $2;
 
 -- name: ListBlockedBuyers :many
-SELECT blocked_buyer_id, created_at
-FROM buyer.blocked_buyers
-WHERE blocker_buyer_id = @blocker_buyer_id
-  AND (NOT @has_after::boolean OR (created_at, blocked_buyer_id) < (@after_time::timestamptz, @after_id::bigint))
-ORDER BY created_at DESC, blocked_buyer_id DESC
+SELECT k.blocked_buyer_id, k.created_at
+FROM buyer.blocked_buyers k
+JOIN buyer.buyers b ON b.buyer_id = k.blocked_buyer_id AND b.status <> 'CLOSED'
+WHERE k.blocker_buyer_id = @blocker_buyer_id
+  AND (NOT @has_after::boolean OR (k.created_at, k.blocked_buyer_id) < (@after_time::timestamptz, @after_id::bigint))
+ORDER BY k.created_at DESC, k.blocked_buyer_id DESC
 LIMIT @page_limit;
 
 -- name: IsBlockedBetweenBuyers :one

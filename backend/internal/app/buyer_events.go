@@ -7,4 +7,5 @@ import (
 
 func subscribeBuyerLifecycle(bus *events.Bus, module *buyer.Module) {
 	events.Subscribe(bus, module.OnAccountCreated)
+	events.SubscribeNamed(bus, "buyer.account_erasable", module.OnAccountErasable)
 }

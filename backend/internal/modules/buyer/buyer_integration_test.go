@@ -110,6 +110,7 @@ func setup(t *testing.T) *fixture {
 		Events:         fixture.bus,
 		Media:          &markDeletedFailer{Module: fixture.media, fail: &fixture.failMarkDeleted},
 		SKUs:           foundSKUs{},
+		Jobs:           fixture.jobs,
 		Now:            func() time.Time { return fixture.now },
 		NicknameNumber: func() int { return 42 },
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -168,6 +169,20 @@ func count(t *testing.T, fixture *fixture, query string, args ...any) int64 {
 	var total int64
 	must(t, fixture.database.Conn(context.Background()).QueryRow(context.Background(), query, args...).Scan(&total))
 	return total
+}
+
+func release(t *testing.T, fixture *fixture, buyer Profile) {
+	t.Helper()
+	ctx := context.Background()
+	must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
+		return fixture.module.OnAccountErasable(ctx, identity.AccountErasable{AccountID: buyer.AccountID, ErasableAt: fixture.now})
+	}))
+}
+
+func erase(t *testing.T, fixture *fixture, buyer Profile) {
+	t.Helper()
+	release(t, fixture, buyer)
+	must(t, fixture.module.EraseBuyer(context.Background(), buyer.BuyerID))
 }
 
 func addressInput(buyerID int64) AddressInput {
@@ -294,6 +309,15 @@ func TestDeletionLifecycle(t *testing.T) {
 		t.Fatalf("deleted=%d favorite events=%v", deleted, removed)
 	}
 	for _, table := range []string{"shipping_addresses", "favorites", "seller_subscriptions", "visit_history"} {
+		if count(t, fixture, "SELECT count(*) FROM buyer."+table+" WHERE buyer_id=$1", buyer.BuyerID) == 0 {
+			t.Fatal("closing must keep the data until the account is erasable", table)
+		}
+	}
+	erase(t, fixture, buyer)
+	if len(removed) != 2 {
+		t.Fatal("erasing republished favorite removals", removed)
+	}
+	for _, table := range []string{"shipping_addresses", "favorites", "seller_subscriptions", "visit_history"} {
 		if count(t, fixture, "SELECT count(*) FROM buyer."+table+" WHERE buyer_id=$1", buyer.BuyerID) != 0 {
 			t.Fatal("not cleared", table)
 		}
@@ -301,8 +325,10 @@ func TestDeletionLifecycle(t *testing.T) {
 	if count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID) != 0 {
 		t.Fatal("restock active after close")
 	}
-	if len(fixture.jobs.args) != 0 {
-		t.Fatalf("沒有頭像的買家關閉不得排任何 job：%v", fixture.jobs.args)
+	for _, args := range fixture.jobs.args {
+		if args.Kind() != "buyer.erase" {
+			t.Fatalf("沒有頭像的買家只排清除 job：%v", fixture.jobs.args)
+		}
 	}
 	secondBuyer := profile(t, fixture, 8)
 	must(t, fixture.module.CloseForDeletion(ctx, secondBuyer.BuyerID))
@@ -523,12 +549,13 @@ func TestPIICleanupStintsAndBacklog(t *testing.T) {
 	})
 	must(t, err)
 	must(t, fixture.module.CloseForDeletion(ctx, old.BuyerID))
+	release(t, fixture, old)
 	fresh := profile(t, fixture, 200)
 	for index := int64(2); index <= 102; index++ {
 		closed := profile(t, fixture, index)
 		must(t, fixture.module.CloseForDeletion(ctx, closed.BuyerID))
+		release(t, fixture, closed)
 	}
-	fixture.now = fixture.now.AddDate(0, 0, 31)
 	must(t, fixture.module.CleanupPII(ctx))
 	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE status='CLOSED' AND pii_cleared_at IS NOT NULL") != 102 {
 		t.Fatal("cleanup left backlog beyond first batch")

@@ -388,6 +388,19 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 		if err := q.InsertAuthorityOrderPrepurgedStores(ctx, row.ID); err != nil {
 			return err
 		}
+		var erased []int64
+		for _, accountID := range distinctAccounts(targets) {
+			account, err := s.d.Identity.Account(ctx, accountID)
+			if err != nil {
+				return err
+			}
+			if account.Erasable {
+				erased = append(erased, accountID)
+			}
+		}
+		if err := q.InsertAuthorityOrderPrepurgedAccounts(ctx, store.InsertAuthorityOrderPrepurgedAccountsParams{OrderID: row.ID, AccountIds: erased}); err != nil {
+			return err
+		}
 		held := make([]retain.OrderTarget, len(targets))
 		for i, t := range targets {
 			held[i] = retain.OrderTarget{AccountID: t.AccountID, StoreID: t.StoreID}

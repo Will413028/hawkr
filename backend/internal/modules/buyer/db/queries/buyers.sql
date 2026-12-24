@@ -108,13 +108,23 @@ SET status = 'CLOSED',
     version = version + 1
 WHERE buyer_id = $1;
 
--- name: CleanupBatch :many
+-- name: LockBuyerByAccount :one
+SELECT *
+FROM buyer.buyers
+WHERE account_id = $1
+FOR NO KEY UPDATE;
+
+-- name: MarkErasable :exec
+UPDATE buyer.buyers
+SET erasable_at = sqlc.arg(erasable_at)::timestamptz, updated_at = sqlc.arg(erasable_at)::timestamptz, version = version + 1
+WHERE buyer_id = sqlc.arg(buyer_id) AND erasable_at IS NULL;
+
+-- name: ListErasureBacklog :many
 SELECT buyer_id
 FROM buyer.buyers
-WHERE status = 'CLOSED' AND deleted_at < $1 AND pii_cleared_at IS NULL
+WHERE erasable_at IS NOT NULL AND pii_cleared_at IS NULL AND buyer_id > sqlc.arg(after_buyer_id)
 ORDER BY buyer_id
-LIMIT $2
-FOR UPDATE SKIP LOCKED;
+LIMIT sqlc.arg(max_rows);
 
 -- name: ClearPII :exec
 UPDATE buyer.buyers
@@ -129,7 +139,7 @@ SET display_name = NULL,
     pii_cleared_at = $2,
     updated_at = $2,
     version = version + 1
-WHERE buyer_id = $1 AND status = 'CLOSED' AND pii_cleared_at IS NULL;
+WHERE buyer_id = $1 AND erasable_at IS NOT NULL AND pii_cleared_at IS NULL;
 
 -- name: ListLiveAccounts :many
 SELECT buyer_id, account_id
