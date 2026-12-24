@@ -75,24 +75,24 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	ground := seller.RiskFraud
 	with := func(f func(s *seller.Store)) seller.Store { s := active; f(&s); return s }
 	for _, tc := range []struct {
-		name           string
-		store          seller.Store
-		exposable      bool
-		manage, accept bool
+		name      string
+		store     seller.Store
+		exposable bool
+		manage    bool
 	}{
-		{"可曝光", active, true, true, true},
+		{"可曝光", active, true, true},
 		{"停權", with(func(s *seller.Store) {
 			s.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground})
-		}), false, false, false},
-		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.PendingDeletion, false }), false, false, false},
-		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false, false},
-		{"收款帳戶未啟用：可以先上架、不能結帳", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true, false},
-		{"缺 logo：可以先上架、不能結帳", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true, false},
+		}), false, false},
+		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.PendingDeletion, false }), false, false},
+		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false},
+		{"收款帳戶未啟用：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true},
+		{"缺 logo：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := sellerMeta(seller.StoreExposure{Store: tc.store, Exposable: tc.exposable})
-			if m.GetCanManageProducts() != tc.manage || m.GetCanAcceptOrders() != tc.accept {
-				t.Fatalf("manage=%v accept=%v, want %v %v", m.GetCanManageProducts(), m.GetCanAcceptOrders(), tc.manage, tc.accept)
+			if m.GetCanManageProducts() != tc.manage {
+				t.Fatalf("manage=%v, want %v", m.GetCanManageProducts(), tc.manage)
 			}
 		})
 	}
@@ -105,7 +105,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	}
 	m := sellerMeta(seller.StoreExposure{Store: active, Exposable: true})
 	want := &pb.SellerMeta{
-		AccountId: 3, SellerName: "範例小農", LogoKey: "logo", ZipCode: "100", CanAcceptOrders: true,
+		AccountId: 3, SellerName: "範例小農", LogoKey: "logo", ZipCode: "100",
 		CanManageProducts: true, City: "台北市", District: "中正區", StoreId: "7", StoreCode: "2600000001",
 	}
 	if m.GetAccountId() != want.AccountId || m.GetSellerName() != want.SellerName || m.GetLogoKey() != want.LogoKey || m.GetZipCode() != want.ZipCode ||

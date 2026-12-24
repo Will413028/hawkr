@@ -47,16 +47,16 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | 6001 `CART_ITEM_NOT_FOUND` | not_found 與模組句子，不帶 reason |
 | 6002 `INVALID_SKU` | 加入時查不到規格：not_found 與模組句子；不能買：failed_precondition 與 `PRODUCT_NOT_PURCHASABLE` |
 | 6003 `CART_ITEM_LOCKED` | 刪除：沒有鎖定（D2） |
-| 6005 `CHECKOUT_LOCK_FAILED` | 刪除；CodeMeta、`bizcode` 與 Java 仍引用，延後到 B8（計畫「延後」） |
+| 6005 `CHECKOUT_LOCK_FAILED` | 刪除：沒有鎖定（D2） |
 | 6006 `CART_SELF_ITEM_NOT_ALLOWED` | failed_precondition 與模組句子，不帶 reason（B6-1） |
 | 6007 `CART_PRODUCT_DATA_INVALID` | 刪除：沒有快照要驗格式 |
 | 6008 `CART_SKU_IDS_REQUIRED`、6009 `CART_SKU_IDS_DUPLICATED` | invalid_argument（`sku_ids` 欄位）；重複視為一個，不再是錯誤 |
 | 6010 `CART_QUANTITY_EXCEEDS_MAX_LIMIT` | 超過庫存：failed_precondition 與 `INSUFFICIENT_STOCK`（metadata `availableQuantity`）；單列超過 99：failed_precondition 與模組句子 |
 | — （新增） | `CART_LINE_LIMIT_REACHED`（100 列上限，D4） |
 
-## 給 B8 的預先介面
+## 給 ordering 的介面
 
-`RemovePurchased` 目前沒有呼叫方，是為 B8 ordering 建單在同一個 transaction 扣件數預先提供的（D2 修訂）。觸發：B8 開工時依結帳設計確認簽章；B8 決定不用購物車扣件數時刪除。
+`RemovePurchased` 由 `ordering` 結帳在建單的同一個 transaction 扣掉買到的件數（D2 修訂）。
 
 ## Java 測試對照
 

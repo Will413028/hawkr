@@ -4,35 +4,6 @@
 
 ---
 
-## OrderStatus
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order, cart, payment, shipping
-- **DB 儲存欄位**: orders.status（存 Value）
-- **說明**: 訂單生命週期狀態
-- **特殊方法**: 無（原 isTerminal/canApplyRefund 為 0 caller 死碼，依[踩坑與變遷紀錄.md](./pitfalls-and-change-history.md) 教訓 2 已刪除）
-  - `isTerminal()`: COMPLETED(50) / FULLY_REFUNDED(70) / CANCELLED(80) — 確認收貨後自動撥款，不可再發起售後或退款
-  - `canApplyRefund()`: PAID / PENDING_SHIPMENT / IN_TRANSIT / WAITING_PICKUP / SHIPPING_ABNORMAL / DELIVERED — 不含 COMPLETED
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PENDING_PAYMENT | PENDING_PAYMENT | 0 | 待付款 | 庫存已扣減，等待支付事件 |
-| PAID | PAID | 10 | 已付款 | 已完成付款，等待賣家出貨 |
-| PENDING_SHIPMENT | PENDING_SHIPMENT | 20 | 待出貨 | 物流單已建立，等待出貨 |
-| IN_TRANSIT | IN_TRANSIT | 30 | 配送中 | 物流配送中 |
-| WAITING_PICKUP | WAITING_PICKUP | 32 | 待取貨 | 超商到店待取（僅超商） |
-| SHIPPING_ABNORMAL | SHIPPING_ABNORMAL | 35 | 物流異常 | 物流異常，admin 端處理 |
-| DELIVERED | DELIVERED | 40 | 已送達 | 消費者已取貨，等待確認收貨，可申請售後 |
-| COMPLETED | COMPLETED | 50 | 已完成（終態） | 買家確認收貨 → 自動撥款，不可再發起售後 |
-| DELIVERY_FAILED_NO_REFUND | DELIVERY_FAILED_NO_REFUND | 54 | 配送失敗未退款（終態） | 🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ `54` 與 `55` 的號碼須避開，見 03 §2.1 |
-| PARTIALLY_REFUNDED | PARTIALLY_REFUNDED | 60 | 部分退款 | 已完成訂單的部分退款終態；唯一進入轉移 = 50→60。進行中訂單（10~40）的部分退款不改狀態，僅累加 `orders.refund_total_amount`（03 §5.7.1） |
-| FULLY_REFUNDED | FULLY_REFUNDED | 70 | 全額退款（終態） | 全部商品已退款 |
-| CANCELLED | CANCELLED | 80 | 已取消（終態） | 未付/手動/超時取消 |
-
----
-
 ## PaymentStatus
 
 - **類別**: 業務狀態碼
@@ -213,24 +184,6 @@ Go 採購分類樹讀取使用 `pkg/codemeta.CommonStatusActive.Value` 驗證 gR
 | CREATE_UNKNOWN | CREATE_UNKNOWN | 991 | 建單結果未知 | 建單呼叫逾時或非確定性錯誤——**不是失敗**。由回查排程收斂：查到成功→91／查到失敗→990／超出回查窗仍未知→41＋人工 |
 | CANCEL_PENDING | CANCEL_PENDING | 992 | 取消處理中 | 取消申請已受理，待 provider 確認。適用 3002／3003／3005。**唯一允許回退到非終態的狀態** |
 | CLAIM_PENDING | CLAIM_PENDING | 993 | 理賠受理中 | 理賠受理中（遺失／毀損爭議）。適用 3001／3002。case 關閉：成立→43／不成立→33 或原異常值 |
-
----
-
-## AfterSaleAppealState
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_cases.appeal_state（存 Value）
-- **說明**: 售後單申訴狀態軸（與主 status 正交）；詳見設計書 §10
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| NONE | NONE | 0 | 無申訴 | 預設值，案件未申訴 |
-| APPEALED | APPEALED | 10 | 已申訴 | 買家已提交申訴，案件凍結等待 Admin 裁決 |
-| INVESTIGATING | INVESTIGATING | 20 | 平台調查中 | Admin 已接手但尚未裁決（Phase 2 保留，Phase 1 不設定此值） |
-| RESOLVED | RESOLVED | 30 | 已裁決 | Admin 已做出裁決 |
 
 ---
 
@@ -779,24 +732,3 @@ match `[A-Z][A-Z0-9_]+[A-Z0-9]`、domain 內唯一且穩定）。
 | EXPIRED | EXPIRED | EXPIRED | 已逾有效期 | 已過 `validUntil` |
 | INELIGIBLE | INELIGIBLE | INELIGIBLE | 該賣家已停止回應 | 賣家已拒絕，或該 publication 對他已結案停止寫入 |
 
----
-
-## ProcurementOrderProvisioningState
-
-- **類別**: 業務狀態碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: ai-service, gateway
-- **DB 儲存欄位**: `procurement_buyer_quote_acceptances.order_provisioning_state`（存 Value）
-- **說明**: 買家接受報價之後，那張 order shell 建到哪一步（#2538 決策 D3、doc 64 §6.2 決策 B）。acceptance 寫在 Go `ai-service` 的 DB、order shell 建在 Java `order-service` 的 DB，兩者之間**必然有一個可觀察的窗口**——這個欄位就是把那個窗口講出來，而不是假裝它不存在。
-- **傳輸值形態**: Value 即 UPPER_SNAKE 字串本身（與 Code 相同），同 `ProcurementArtifactType` 慣例。
-- **值域為 open（可加值，不可刪值、不可改字面值）**: 同 `ProcurementRunStatus`。
-- **note**: 🔴 **`CREATING_ORDER` 是買家看得到的狀態，⛔ 不得畫成「已成交」或「已下單」。** 接受成功後的固定文案是 v6.0 V.11.5 凍結的那句——「已接受這個報價版本，成交價格已凍結，尚未付款」——它剛好對 `CREATING_ORDER` 也成立。ACK 在此狀態下 `orderNo` 與 `paymentDeadline` 皆為空字串。
-- **note**: 商務 award 在 acceptance 成立的當下就發生，**不等** `ORDER_CREATED`。本欄描述的是建單進度，不是成交與否。
-- **特殊方法**: 無
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------|-------------|
-| CREATING_ORDER | CREATING_ORDER | CREATING_ORDER | 訂單建立中 | 已接受、價格已凍結、**尚未付款**；`orderNo` 與 `paymentDeadline` 為空字串 |
-| ORDER_CREATED | ORDER_CREATED | ORDER_CREATED | 訂單已建立 | order shell 已建；`orderNo` 與 `paymentDeadline` 此時才有值 |
-| ORDER_FAILED | ORDER_FAILED | ORDER_FAILED | 建單失敗 | 需要前滾或補償；acceptance 本身仍成立 |

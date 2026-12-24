@@ -1,7 +1,6 @@
 package mq
 
 const (
-	ExchangeOrder        = "hawkr.order"
 	ExchangePayment      = "hawkr.payment"
 	ExchangeMarketing    = "hawkr.marketing"
 	ExchangeDelayed      = "hawkr.delayed"
@@ -14,21 +13,12 @@ const (
 )
 
 const (
-	RoutingKeyOrderPaid      = "order.paid"
-	RoutingKeyOrderCompleted = "order.completed"
-	RoutingKeyOrderCancelled = "order.cancelled"
-
-	RoutingKeyOrderRefundFinalized = "order.refund.finalized"
-
 	RoutingKeyPaymentSuccess = "payment.success"
 	RoutingKeyPaymentFailed  = "payment.failed"
 	RoutingKeyPaymentExpired = "payment.expired"
 
 	RoutingKeyReviewCreated = "review.created"
 	RoutingKeyReviewHidden  = "review.hidden"
-
-	RoutingKeySellerOrderUpdated     = "seller.order.updated"
-	RoutingKeySellerAfterSaleUpdated = "seller.after_sale.updated"
 
 	RoutingKeyBuyerDeleted = "buyer.deleted"
 

@@ -163,7 +163,6 @@ func sellerMeta(e seller.StoreExposure) *pb.SellerMeta {
 		SellerName:        s.StoreName,
 		LogoKey:           deref(s.LogoKey),
 		ZipCode:           postal,
-		CanAcceptOrders:   e.Exposable,
 		CanManageProducts: s.Can(seller.CapProductManage),
 		HasPublicCard:     e.HasPublicCard,
 		City:              cityName,

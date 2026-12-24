@@ -10,14 +10,6 @@ import (
 type EventType string
 
 const (
-	EventTypeOrderCreated   EventType = "ORDER_CREATED"
-	EventTypeOrderPaid      EventType = "ORDER_PAID"
-	EventTypeOrderShipped   EventType = "ORDER_SHIPPED"
-	EventTypeOrderCompleted EventType = "ORDER_COMPLETED"
-	EventTypeOrderCancelled EventType = "ORDER_CANCELLED"
-
-	EventTypeOrderRefundFinalized EventType = "ORDER_REFUND_FINALIZED"
-
 	EventTypePaymentSuccess EventType = "PAYMENT_SUCCESS"
 	EventTypePaymentFailed  EventType = "PAYMENT_FAILED"
 	EventTypePaymentExpired EventType = "PAYMENT_EXPIRED"
@@ -53,13 +45,6 @@ func NewBaseEvent(eventType EventType, source string) BaseEvent {
 		Source:    source,
 		Metadata:  make(map[string]string),
 	}
-}
-
-type OrderItem struct {
-	SkuID     int64   `json:"skuId"`
-	ProductID int64   `json:"productId,omitempty"`
-	Quantity  int     `json:"quantity"`
-	Price     float64 `json:"price"`
 }
 
 type ReviewCreatedEvent struct {
@@ -102,23 +87,6 @@ type ProductViewedEvent struct {
 	StoreID     int64  `json:"store_id"`
 }
 
-type OrderCompletedEvent struct {
-	BaseEvent
-	BuyerID              string `json:"buyer_id"`
-	NotifyBuyerAccountID string `json:"notify_buyer_account_id"`
-	OrderNo              string `json:"order_no"`
-	StoreID              string `json:"store_id"`
-	CompletedAt          string `json:"completed_at"`
-}
-
-func NewOrderCompletedEvent(buyerID, orderNo string) *OrderCompletedEvent {
-	return &OrderCompletedEvent{
-		BaseEvent: NewBaseEvent(EventTypeOrderCompleted, "order-service"),
-		BuyerID:   buyerID,
-		OrderNo:   orderNo,
-	}
-}
-
 type AccountDeletedEvent struct {
 	BaseEvent
 	AccountID int64 `json:"accountId"`
@@ -150,26 +118,6 @@ type SellerUnsuspendedEvent struct {
 	SuspensionID int64 `json:"suspensionId,string"`
 	AccountID    int64 `json:"accountId,string"`
 	StoreID      int64 `json:"store_id,string"`
-}
-
-type SellerOrderUpdatedEvent struct {
-	EventID        string `json:"eventId"`
-	SellerID       int64  `json:"sellerId"`
-	OrderNo        string `json:"orderNo"`
-	Source         string `json:"source"`
-	PreviousStatus string `json:"previousStatus,omitempty"`
-	Status         string `json:"status,omitempty"`
-	ChangedAt      string `json:"changedAt"`
-}
-
-type SellerAfterSaleUpdatedEvent struct {
-	EventID         string `json:"eventId"`
-	SellerID        int64  `json:"sellerId"`
-	OrderNo         string `json:"orderNo"`
-	AfterSaleCaseNo string `json:"afterSaleCaseNo"`
-	Source          string `json:"source"`
-	Status          string `json:"status,omitempty"`
-	ChangedAt       string `json:"changedAt"`
 }
 
 func ToJSON(event interface{}) ([]byte, error) {

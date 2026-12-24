@@ -62,23 +62,6 @@
 
 ---
 
-## ShippingMethod
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: product, order, cart, shipping
-- **DB 儲存欄位**: orders.shipping_method（存 Value）、product_sku.shipping_method JSONB .type（存 Value）
-- **說明**: 運送方式
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| TAQBIN | TAQBIN | 3001 | 黑貓宅急便 | 宅配到府 |
-| SEVEN_ELEVEN_STORE_PICKUP | SEVEN_ELEVEN_STORE_PICKUP | 3002 | 7-11店到店 | 超商門市取貨 |
-| MERCHANT_DELIVERY | MERCHANT_DELIVERY | 3005 | 商家自行配送 | RFQ 訂單的站外業者自行出貨，平台不安排物流，無外部 provider API |
-
----
-
 ## ShippingType
 
 - **類別**: 業務類型碼
@@ -166,25 +149,6 @@
 
 ---
 
-## RefundReason
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: order
-- **DB 儲存欄位**: refund_requests.reason（存 Value）
-- **說明**: 退款/退貨原因
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| DEFECTIVE | DEFECTIVE | 5001 | 商品瑕疵 | 商品本身問題 |
-| WRONG_ITEM | WRONG_ITEM | 5002 | 寄錯商品 | 出貨錯誤 |
-| NOT_AS_DESCRIBED | NOT_AS_DESCRIBED | 5003 | 與描述不符 | 與商品頁描述不同 |
-| CHANGE_OF_MIND | CHANGE_OF_MIND | 5004 | 改變心意 | 個人因素 |
-| OTHER | OTHER | 5005 | 其他原因 | 其他退款原因 |
-
----
-
 ## AssetReferenceType
 
 - **類別**: 業務類型碼
@@ -253,63 +217,6 @@
 | MEDIA_SECURE_UPLOAD | MEDIA_SECURE_UPLOAD | 7202 | MEDIA_SECURE_UPLOAD | 機敏上傳會話 Token |
 
 > **擁有者（B1-7）：已退場**。Go media 的 staged token 是不透明隨機字串，只存 SHA-256（`media.staged_uploads`），沒有 JWT scope；公開與機敏由資產的 visibility 區分，不需要 7201、7202。這組值只剩 Java media-service 使用，隨它退場時刪除。
-
----
-
-## AfterSaleResolutionType
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_resolutions.resolution_type（存 Value）
-- **說明**: 售後賣家決策處理方式
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| RETURN_REFUND | RETURN_REFUND | 1 | 同意退貨退款 | 買家退貨後退全額 |
-| PARTIAL_REFUND | PARTIAL_REFUND | 2 | 部分退款 | 賣家自訂退款金額 |
-| FULL_REFUND_NO_RETURN | FULL_REFUND_NO_RETURN | 3 | 全額退款（免退貨） | 免退貨直接全額退款 |
-| COUPON_COMPENSATION | COUPON_COMPENSATION | 4 | 發放補償優惠券 | 發放賣家補償優惠券 |
-| REJECT | REJECT | 5 | 拒絕售後 | 賣家拒絕售後申請 |
-| INSPECTION_DEDUCTION | INSPECTION_DEDUCTION | 6 | 驗貨扣款 | 賣家確認收貨時依驗貨結果調整退款金額（僅接續 RETURN_REFUND 使用） |
-
----
-
-## AfterSaleRejectReason
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_resolutions.reject_reason（存 Value）
-- **說明**: 售後拒絕原因
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| IMPROPER_STORAGE | IMPROPER_STORAGE | 9101 | 買家保存不當 | 商品因買家保存不當導致問題 |
-| EXPIRED_CLAIM | EXPIRED_CLAIM | 9102 | 超過申訴時效 | 超過可申訴的時間限制 |
-| INSUFFICIENT_EVIDENCE | INSUFFICIENT_EVIDENCE | 9103 | 證據不足 | 提供的證據不足以證明問題 |
-| NORMAL_CONDITION | NORMAL_CONDITION | 9104 | 商品狀態正常 | 商品經確認狀態正常 |
-| SELLER_NO_RESPONSE | SELLER_NO_RESPONSE | 9105 | 賣家逾時未回應 | 賣家未在處理期限內回應，由 `CaseProcessTimeoutWorker` 在 `timeout-policy=AUTO_REJECT` 下系統代為拒絕（§5.10） |
-| OTHER | OTHER | 9199 | 其他原因 | 其他拒絕原因 |
-
----
-
-## AfterSalePlatformDecisionOutcome
-
-- **類別**: 業務類型碼
-- **介面**: CodeMeta
-- **前端可見**: Yes
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_platform_decisions.outcome（存 Value）
-- **說明**: 平台申訴裁決結果（Phase 1 三種）；詳見設計書 §10.4.3
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| FULL_REFUND | FULL_REFUND | FULL_REFUND | 全額退款 | 平台裁定全額退款，不需退貨 |
-| PARTIAL_REFUND | PARTIAL_REFUND | PARTIAL_REFUND | 部分退款 | 平台裁定部分退款，金額由 Admin 指定 |
-| REJECT_APPEAL | REJECT_APPEAL | REJECT_APPEAL | 駁回申訴 | 平台駁回買家申訴，維持賣家原決策 |
 
 ---
 

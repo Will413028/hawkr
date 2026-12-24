@@ -331,13 +331,13 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		if e != nil || len(r.Msg.GetSellers()) != 4 {
 			t.Fatalf("%v %v", r, e)
 		}
-		type truth struct{ manage, accept, card bool }
+		type truth struct{ manage, card bool }
 		for storeID, want := range map[int64]truth{
-			exposed.StoreID: {true, true, true}, pending.StoreID: {true, false, false}, suspended.StoreID: {false, false, true}, closed.StoreID: {false, false, true},
+			exposed.StoreID: {true, true}, pending.StoreID: {true, false}, suspended.StoreID: {false, true}, closed.StoreID: {false, true},
 		} {
 			got := r.Msg.GetSellers()[storeID]
-			if got.GetCanManageProducts() != want.manage || got.GetCanAcceptOrders() != want.accept || got.GetHasPublicCard() != want.card {
-				t.Errorf("store %d: manage=%v accept=%v card=%v, want %+v", storeID, got.GetCanManageProducts(), got.GetCanAcceptOrders(), got.GetHasPublicCard(), want)
+			if got.GetCanManageProducts() != want.manage || got.GetHasPublicCard() != want.card {
+				t.Errorf("store %d: manage=%v card=%v, want %+v", storeID, got.GetCanManageProducts(), got.GetHasPublicCard(), want)
 			}
 		}
 		e1 := r.Msg.GetSellers()[exposed.StoreID]

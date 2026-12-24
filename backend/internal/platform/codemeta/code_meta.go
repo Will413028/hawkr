@@ -2,61 +2,6 @@
 
 package codemeta
 
-type OrderStatus struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	OrderStatusPendingPayment         = OrderStatus{Code: "PENDING_PAYMENT", Value: "0", Label: "待付款", Description: "庫存已扣減，等待支付事件"}
-	OrderStatusPaid                   = OrderStatus{Code: "PAID", Value: "10", Label: "已付款", Description: "已完成付款，等待賣家出貨"}
-	OrderStatusPendingShipment        = OrderStatus{Code: "PENDING_SHIPMENT", Value: "20", Label: "待出貨", Description: "物流單已建立，等待出貨"}
-	OrderStatusInTransit              = OrderStatus{Code: "IN_TRANSIT", Value: "30", Label: "配送中", Description: "物流配送中"}
-	OrderStatusWaitingPickup          = OrderStatus{Code: "WAITING_PICKUP", Value: "32", Label: "待取貨", Description: "超商到店待取（僅超商）"}
-	OrderStatusShippingAbnormal       = OrderStatus{Code: "SHIPPING_ABNORMAL", Value: "35", Label: "物流異常", Description: "物流異常，admin 端處理"}
-	OrderStatusDelivered              = OrderStatus{Code: "DELIVERED", Value: "40", Label: "已送達", Description: "消費者已取貨，等待確認收貨，可申請售後"}
-	OrderStatusCompleted              = OrderStatus{Code: "COMPLETED", Value: "50", Label: "已完成（終態）", Description: "買家確認收貨 → 自動撥款，不可再發起售後"}
-	OrderStatusDeliveryFailedNoRefund = OrderStatus{Code: "DELIVERY_FAILED_NO_REFUND", Value: "54", Label: "配送失敗未退款（終態）", Description: "🔴 **配送未成功、不向買家退款的財務結案終態，不可逆**。唯一入邊 ＝ `SHIPPING_ABNORMAL(35) → 54`，唯一驅動者 ＝ `fulfillment.responsibility.finalized` 且 `responsibilityCause = BUYER_CAUSED`（履約責任判定已 financially final）。與 `50` 同屬撥款結案 band ⇒ payout eligible。**無出邊**：不得新增 54→70／54→80／任何 post-54 的 refund reversal。⚠️ `54` 與 `55` 的號碼須避開，見 03 §2.1"}
-	OrderStatusPartiallyRefunded      = OrderStatus{Code: "PARTIALLY_REFUNDED", Value: "60", Label: "部分退款", Description: "已完成訂單的部分退款終態；唯一進入轉移 = 50→60。進行中訂單（10~40）的部分退款不改狀態，僅累加 `orders.refund_total_amount`（03 §5.7.1）"}
-	OrderStatusFullyRefunded          = OrderStatus{Code: "FULLY_REFUNDED", Value: "70", Label: "全額退款（終態）", Description: "全部商品已退款"}
-	OrderStatusCancelled              = OrderStatus{Code: "CANCELLED", Value: "80", Label: "已取消（終態）", Description: "未付/手動/超時取消"}
-)
-
-var AllOrderStatuss = []OrderStatus{
-	OrderStatusPendingPayment,
-	OrderStatusPaid,
-	OrderStatusPendingShipment,
-	OrderStatusInTransit,
-	OrderStatusWaitingPickup,
-	OrderStatusShippingAbnormal,
-	OrderStatusDelivered,
-	OrderStatusCompleted,
-	OrderStatusDeliveryFailedNoRefund,
-	OrderStatusPartiallyRefunded,
-	OrderStatusFullyRefunded,
-	OrderStatusCancelled,
-}
-
-func OrderStatusFromCode(code string) (OrderStatus, bool) {
-	for _, v := range AllOrderStatuss {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return OrderStatus{}, false
-}
-
-func OrderStatusFromValue(value string) (OrderStatus, bool) {
-	for _, v := range AllOrderStatuss {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return OrderStatus{}, false
-}
-
 type PaymentStatus struct {
 	Code        string
 	Value       string
@@ -423,45 +368,6 @@ func ShippingStatusFromValue(value string) (ShippingStatus, bool) {
 		}
 	}
 	return ShippingStatus{}, false
-}
-
-type AfterSaleAppealState struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	AfterSaleAppealStateNone          = AfterSaleAppealState{Code: "NONE", Value: "0", Label: "無申訴", Description: "預設值，案件未申訴"}
-	AfterSaleAppealStateAppealed      = AfterSaleAppealState{Code: "APPEALED", Value: "10", Label: "已申訴", Description: "買家已提交申訴，案件凍結等待 Admin 裁決"}
-	AfterSaleAppealStateInvestigating = AfterSaleAppealState{Code: "INVESTIGATING", Value: "20", Label: "平台調查中", Description: "Admin 已接手但尚未裁決（Phase 2 保留，Phase 1 不設定此值）"}
-	AfterSaleAppealStateResolved      = AfterSaleAppealState{Code: "RESOLVED", Value: "30", Label: "已裁決", Description: "Admin 已做出裁決"}
-)
-
-var AllAfterSaleAppealStates = []AfterSaleAppealState{
-	AfterSaleAppealStateNone,
-	AfterSaleAppealStateAppealed,
-	AfterSaleAppealStateInvestigating,
-	AfterSaleAppealStateResolved,
-}
-
-func AfterSaleAppealStateFromCode(code string) (AfterSaleAppealState, bool) {
-	for _, v := range AllAfterSaleAppealStates {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return AfterSaleAppealState{}, false
-}
-
-func AfterSaleAppealStateFromValue(value string) (AfterSaleAppealState, bool) {
-	for _, v := range AllAfterSaleAppealStates {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return AfterSaleAppealState{}, false
 }
 
 type PostPublishStatus struct {
@@ -1195,43 +1101,6 @@ func ProcurementQuoteAcceptabilityFromValue(value string) (ProcurementQuoteAccep
 	return ProcurementQuoteAcceptability{}, false
 }
 
-type ProcurementOrderProvisioningState struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	ProcurementOrderProvisioningStateCreatingOrder = ProcurementOrderProvisioningState{Code: "CREATING_ORDER", Value: "CREATING_ORDER", Label: "訂單建立中", Description: "已接受、價格已凍結、**尚未付款**；`orderNo` 與 `paymentDeadline` 為空字串"}
-	ProcurementOrderProvisioningStateOrderCreated  = ProcurementOrderProvisioningState{Code: "ORDER_CREATED", Value: "ORDER_CREATED", Label: "訂單已建立", Description: "order shell 已建；`orderNo` 與 `paymentDeadline` 此時才有值"}
-	ProcurementOrderProvisioningStateOrderFailed   = ProcurementOrderProvisioningState{Code: "ORDER_FAILED", Value: "ORDER_FAILED", Label: "建單失敗", Description: "需要前滾或補償；acceptance 本身仍成立"}
-)
-
-var AllProcurementOrderProvisioningStates = []ProcurementOrderProvisioningState{
-	ProcurementOrderProvisioningStateCreatingOrder,
-	ProcurementOrderProvisioningStateOrderCreated,
-	ProcurementOrderProvisioningStateOrderFailed,
-}
-
-func ProcurementOrderProvisioningStateFromCode(code string) (ProcurementOrderProvisioningState, bool) {
-	for _, v := range AllProcurementOrderProvisioningStates {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return ProcurementOrderProvisioningState{}, false
-}
-
-func ProcurementOrderProvisioningStateFromValue(value string) (ProcurementOrderProvisioningState, bool) {
-	for _, v := range AllProcurementOrderProvisioningStates {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return ProcurementOrderProvisioningState{}, false
-}
-
 type AccountType struct {
 	Code        string
 	Value       string
@@ -1343,43 +1212,6 @@ func PaymentMethodFromValue(value string) (PaymentMethod, bool) {
 		}
 	}
 	return PaymentMethod{}, false
-}
-
-type ShippingMethod struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	ShippingMethodTaqbin                 = ShippingMethod{Code: "TAQBIN", Value: "3001", Label: "黑貓宅急便", Description: "宅配到府"}
-	ShippingMethodSevenElevenStorePickup = ShippingMethod{Code: "SEVEN_ELEVEN_STORE_PICKUP", Value: "3002", Label: "7-11店到店", Description: "超商門市取貨"}
-	ShippingMethodMerchantDelivery       = ShippingMethod{Code: "MERCHANT_DELIVERY", Value: "3005", Label: "商家自行配送", Description: "RFQ 訂單的站外業者自行出貨，平台不安排物流，無外部 provider API"}
-)
-
-var AllShippingMethods = []ShippingMethod{
-	ShippingMethodTaqbin,
-	ShippingMethodSevenElevenStorePickup,
-	ShippingMethodMerchantDelivery,
-}
-
-func ShippingMethodFromCode(code string) (ShippingMethod, bool) {
-	for _, v := range AllShippingMethods {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return ShippingMethod{}, false
-}
-
-func ShippingMethodFromValue(value string) (ShippingMethod, bool) {
-	for _, v := range AllShippingMethods {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return ShippingMethod{}, false
 }
 
 type ShippingType struct {
@@ -1559,47 +1391,6 @@ func IssuerTypeFromValue(value string) (IssuerType, bool) {
 	return IssuerType{}, false
 }
 
-type RefundReason struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	RefundReasonDefective      = RefundReason{Code: "DEFECTIVE", Value: "5001", Label: "商品瑕疵", Description: "商品本身問題"}
-	RefundReasonWrongItem      = RefundReason{Code: "WRONG_ITEM", Value: "5002", Label: "寄錯商品", Description: "出貨錯誤"}
-	RefundReasonNotAsDescribed = RefundReason{Code: "NOT_AS_DESCRIBED", Value: "5003", Label: "與描述不符", Description: "與商品頁描述不同"}
-	RefundReasonChangeOfMind   = RefundReason{Code: "CHANGE_OF_MIND", Value: "5004", Label: "改變心意", Description: "個人因素"}
-	RefundReasonOther          = RefundReason{Code: "OTHER", Value: "5005", Label: "其他原因", Description: "其他退款原因"}
-)
-
-var AllRefundReasons = []RefundReason{
-	RefundReasonDefective,
-	RefundReasonWrongItem,
-	RefundReasonNotAsDescribed,
-	RefundReasonChangeOfMind,
-	RefundReasonOther,
-}
-
-func RefundReasonFromCode(code string) (RefundReason, bool) {
-	for _, v := range AllRefundReasons {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return RefundReason{}, false
-}
-
-func RefundReasonFromValue(value string) (RefundReason, bool) {
-	for _, v := range AllRefundReasons {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return RefundReason{}, false
-}
-
 type StagedTokenScope struct {
 	Code        string
 	Value       string
@@ -1633,129 +1424,6 @@ func StagedTokenScopeFromValue(value string) (StagedTokenScope, bool) {
 		}
 	}
 	return StagedTokenScope{}, false
-}
-
-type AfterSaleResolutionType struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	AfterSaleResolutionTypeReturnRefund        = AfterSaleResolutionType{Code: "RETURN_REFUND", Value: "1", Label: "同意退貨退款", Description: "買家退貨後退全額"}
-	AfterSaleResolutionTypePartialRefund       = AfterSaleResolutionType{Code: "PARTIAL_REFUND", Value: "2", Label: "部分退款", Description: "賣家自訂退款金額"}
-	AfterSaleResolutionTypeFullRefundNoReturn  = AfterSaleResolutionType{Code: "FULL_REFUND_NO_RETURN", Value: "3", Label: "全額退款（免退貨）", Description: "免退貨直接全額退款"}
-	AfterSaleResolutionTypeCouponCompensation  = AfterSaleResolutionType{Code: "COUPON_COMPENSATION", Value: "4", Label: "發放補償優惠券", Description: "發放賣家補償優惠券"}
-	AfterSaleResolutionTypeReject              = AfterSaleResolutionType{Code: "REJECT", Value: "5", Label: "拒絕售後", Description: "賣家拒絕售後申請"}
-	AfterSaleResolutionTypeInspectionDeduction = AfterSaleResolutionType{Code: "INSPECTION_DEDUCTION", Value: "6", Label: "驗貨扣款", Description: "賣家確認收貨時依驗貨結果調整退款金額（僅接續 RETURN_REFUND 使用）"}
-)
-
-var AllAfterSaleResolutionTypes = []AfterSaleResolutionType{
-	AfterSaleResolutionTypeReturnRefund,
-	AfterSaleResolutionTypePartialRefund,
-	AfterSaleResolutionTypeFullRefundNoReturn,
-	AfterSaleResolutionTypeCouponCompensation,
-	AfterSaleResolutionTypeReject,
-	AfterSaleResolutionTypeInspectionDeduction,
-}
-
-func AfterSaleResolutionTypeFromCode(code string) (AfterSaleResolutionType, bool) {
-	for _, v := range AllAfterSaleResolutionTypes {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return AfterSaleResolutionType{}, false
-}
-
-func AfterSaleResolutionTypeFromValue(value string) (AfterSaleResolutionType, bool) {
-	for _, v := range AllAfterSaleResolutionTypes {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return AfterSaleResolutionType{}, false
-}
-
-type AfterSaleRejectReason struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	AfterSaleRejectReasonImproperStorage      = AfterSaleRejectReason{Code: "IMPROPER_STORAGE", Value: "9101", Label: "買家保存不當", Description: "商品因買家保存不當導致問題"}
-	AfterSaleRejectReasonExpiredClaim         = AfterSaleRejectReason{Code: "EXPIRED_CLAIM", Value: "9102", Label: "超過申訴時效", Description: "超過可申訴的時間限制"}
-	AfterSaleRejectReasonInsufficientEvidence = AfterSaleRejectReason{Code: "INSUFFICIENT_EVIDENCE", Value: "9103", Label: "證據不足", Description: "提供的證據不足以證明問題"}
-	AfterSaleRejectReasonNormalCondition      = AfterSaleRejectReason{Code: "NORMAL_CONDITION", Value: "9104", Label: "商品狀態正常", Description: "商品經確認狀態正常"}
-	AfterSaleRejectReasonSellerNoResponse     = AfterSaleRejectReason{Code: "SELLER_NO_RESPONSE", Value: "9105", Label: "賣家逾時未回應", Description: "賣家未在處理期限內回應，由 `CaseProcessTimeoutWorker` 在 `timeout-policy=AUTO_REJECT` 下系統代為拒絕（§5.10）"}
-	AfterSaleRejectReasonOther                = AfterSaleRejectReason{Code: "OTHER", Value: "9199", Label: "其他原因", Description: "其他拒絕原因"}
-)
-
-var AllAfterSaleRejectReasons = []AfterSaleRejectReason{
-	AfterSaleRejectReasonImproperStorage,
-	AfterSaleRejectReasonExpiredClaim,
-	AfterSaleRejectReasonInsufficientEvidence,
-	AfterSaleRejectReasonNormalCondition,
-	AfterSaleRejectReasonSellerNoResponse,
-	AfterSaleRejectReasonOther,
-}
-
-func AfterSaleRejectReasonFromCode(code string) (AfterSaleRejectReason, bool) {
-	for _, v := range AllAfterSaleRejectReasons {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return AfterSaleRejectReason{}, false
-}
-
-func AfterSaleRejectReasonFromValue(value string) (AfterSaleRejectReason, bool) {
-	for _, v := range AllAfterSaleRejectReasons {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return AfterSaleRejectReason{}, false
-}
-
-type AfterSalePlatformDecisionOutcome struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	AfterSalePlatformDecisionOutcomeFullRefund    = AfterSalePlatformDecisionOutcome{Code: "FULL_REFUND", Value: "FULL_REFUND", Label: "全額退款", Description: "平台裁定全額退款，不需退貨"}
-	AfterSalePlatformDecisionOutcomePartialRefund = AfterSalePlatformDecisionOutcome{Code: "PARTIAL_REFUND", Value: "PARTIAL_REFUND", Label: "部分退款", Description: "平台裁定部分退款，金額由 Admin 指定"}
-	AfterSalePlatformDecisionOutcomeRejectAppeal  = AfterSalePlatformDecisionOutcome{Code: "REJECT_APPEAL", Value: "REJECT_APPEAL", Label: "駁回申訴", Description: "平台駁回買家申訴，維持賣家原決策"}
-)
-
-var AllAfterSalePlatformDecisionOutcomes = []AfterSalePlatformDecisionOutcome{
-	AfterSalePlatformDecisionOutcomeFullRefund,
-	AfterSalePlatformDecisionOutcomePartialRefund,
-	AfterSalePlatformDecisionOutcomeRejectAppeal,
-}
-
-func AfterSalePlatformDecisionOutcomeFromCode(code string) (AfterSalePlatformDecisionOutcome, bool) {
-	for _, v := range AllAfterSalePlatformDecisionOutcomes {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return AfterSalePlatformDecisionOutcome{}, false
-}
-
-func AfterSalePlatformDecisionOutcomeFromValue(value string) (AfterSalePlatformDecisionOutcome, bool) {
-	for _, v := range AllAfterSalePlatformDecisionOutcomes {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return AfterSalePlatformDecisionOutcome{}, false
 }
 
 type ProductSort struct {
@@ -2446,39 +2114,4 @@ func InvoiceModelFromValue(value string) (InvoiceModel, bool) {
 		}
 	}
 	return InvoiceModel{}, false
-}
-
-type AfterSaleEvidenceType struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	AfterSaleEvidenceTypePhoto           = AfterSaleEvidenceType{Code: "PHOTO", Value: "8601", Label: "照片", Description: "證據照片（買家申請/補件時上傳）"}
-	AfterSaleEvidenceTypeInspectionPhoto = AfterSaleEvidenceType{Code: "INSPECTION_PHOTO", Value: "8602", Label: "驗貨照片", Description: "賣家確認收貨時上傳的驗貨照片（支持驗貨扣款）"}
-)
-
-var AllAfterSaleEvidenceTypes = []AfterSaleEvidenceType{
-	AfterSaleEvidenceTypePhoto,
-	AfterSaleEvidenceTypeInspectionPhoto,
-}
-
-func AfterSaleEvidenceTypeFromCode(code string) (AfterSaleEvidenceType, bool) {
-	for _, v := range AllAfterSaleEvidenceTypes {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return AfterSaleEvidenceType{}, false
-}
-
-func AfterSaleEvidenceTypeFromValue(value string) (AfterSaleEvidenceType, bool) {
-	for _, v := range AllAfterSaleEvidenceTypes {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return AfterSaleEvidenceType{}, false
 }

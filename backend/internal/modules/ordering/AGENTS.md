@@ -15,7 +15,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、`Migrations`、公開轉呼叫方法、worker 與 periodic job 註冊；`NewReader` 供只讀的呼叫端使用。
-- `internal/checkout`：單店結帳預覽與送出服務（步驟 3b），經 unexported `repo` port 與 `platform/db`、`orderno` 互動。
+- `internal/checkout`：多店結帳預覽與送出，經 unexported `repo` port 與 `platform/db`、`orderno` 互動。
 - `internal/model`：結帳領域型別、事件（`OrderPlaced`）、狀態、來源、費率種類、取消角色與售後枚舉常數。
 - `internal/orderno`：`O`＋12 碼 Crockford Base32 隨機訂單號產生器與 `db.InSavepoint` 碰撞重試 helper。
 - `internal/calendar`：每日營運日曆涵蓋檢查 River periodic job（`ordering.calendar_coverage_check`）。

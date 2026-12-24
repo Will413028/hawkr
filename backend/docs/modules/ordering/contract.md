@@ -142,7 +142,7 @@
 |---|---|
 | `OrderForReview(orderNo) ReviewOrder` | 明細鍵是 `order_items.id`（UUID），不含商品圖（D35）；review 在步驟 6d 改接 |
 | `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計有實際消費的訂單（下方定義）；`Spent` 是應付加總、`Refunded` 是退貨、未收到與賣家主動退款的加總；依最近下單時間新到舊 |
-| `BuyerOrdersForSeller(buyerID, storeID, page, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊；`size` 1–1000 |
+| `BuyerOrdersForSeller(buyerID, storeID, after, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊（同時間依訂單 ID 降序），keyset 分頁：`after` 是上一頁的 `Next`，沒有下一頁時 `Next` 為空；`size` 1–1000 |
 | `HasStoreSpending(buyerID, storeID) bool` | 這個買家在這家店至少有一張有實際消費的訂單 |
 | `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
 | `HasOpenOrders(buyerID) bool`、`HasOpenStoreOrders(storeID) bool` | `PENDING_PAYMENT`、`PAID`、`SHIPPED` 或有未結案售後（D3） |

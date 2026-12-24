@@ -52,9 +52,9 @@
 | 收件資料的清除起算用 payment 退款列的 `updated_at` 當退款成功的結案時間 | 退款成功後那一列不再寫入 | 不成立：入帳金額與查回次數的寫入也會改它，清除起算會往後移 | 結案時間是獨立的事實欄 | 不沿用：payment 的 `RefundClosureByOrderNos` 改用 `refunds.status_changed_at`（只在狀態改變時寫）與未作廢結案時間的最大值 |
 | `OrderParties`（舊 `GetOrderForAfterSales`） | 沒有呼叫端就不留 | 刪除：唯一呼叫端 `legacy/crmconsumer` 已退場 |
 
-## 步驟 9：CodeMeta 訂單、售後值域的去向
+## CodeMeta 訂單、售後值域與錯誤碼的去向
 
-舊 `order-service`、`aftersales-service` 與舊 gateway 端點刪除後從 CodeMeta 移除。狀態與原因由 `ordering` 的型別與 CHECK、`api/` 的 proto enum 擁有，顯示文字在各 client。
+CodeMeta 沒有訂單與售後的值域與錯誤碼。狀態與原因由 `ordering` 的型別與 CHECK、`api/` 的 proto enum 擁有，顯示文字在各 client。
 
 | CodeMeta 值域 | 去向 |
 |---|---|
@@ -70,7 +70,14 @@
 | `FinancialLogType` | `payment` 的帳務事實 |
 | `ShippingTemperature` | 刪除：不做溫層 |
 | `CartItemUnavailableReason` | `api/` 的 `CartLineUnavailableReason` |
-
-仍被 website、admin 的舊訂單與售後畫面引用、這一步不刪：`OrderStatus`、`AfterSaleAppealState`、`AfterSaleResolutionType`、`AfterSaleRejectReason`、`AfterSalePlatformDecisionOutcome`、`AfterSaleEvidenceType`、`RefundReason`、`ShippingMethod`，步驟 11 換畫面時移除。
+| `OrderStatus` | `ordering` 的訂單狀態與 `api/` 的 proto enum |
+| `AfterSaleAppealState`、`AfterSalePlatformDecisionOutcome` | 刪除：沒有平台介入裁決 |
+| `RefundReason` | 退貨原因是 `api/` 的 `ReturnReason`、取消原因是 `OrderCancellationReason` |
+| `AfterSaleResolutionType` | 刪除：沒有裁決決議類型 |
+| `AfterSaleRejectReason` | 刪除：拒絕理由是賣家填的文字（`reject_reason`） |
+| `AfterSaleEvidenceType` | `ordering.after_sale_evidence` 的 `role` |
+| `ShippingMethod` | 刪除：出貨記承運商與追蹤號，沒有物流方式值域 |
+| `ProcurementOrderProvisioningState` | 刪除：沒有消費端 |
+| 錯誤碼 4001–4099、9001–9099、6005 | Connect 狀態碼與 `api/` 的 `ErrorReason` |
 
 `RefundSource`、`CommerceModel`、`CollectionModel`、`FulfillmentMode`、`InvoiceModel` 與配送域的值域同時掛在 payment、invoice、shipping 名下（`RefundSource` 等五個也在 `GO_REGISTRY_ENUMS`），不屬於只由訂單、售後使用的值域，留到階段 C 隨 CodeMeta 一起刪。

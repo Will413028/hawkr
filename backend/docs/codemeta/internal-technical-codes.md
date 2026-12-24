@@ -161,23 +161,6 @@
 
 ---
 
-## AfterSaleEvidenceType
-
-- **類別**: 內部技術碼
-- **介面**: CodeMeta
-- **前端可見**: Yes —— Gateway `evidence[].evidenceType` 直接把 Value 送到前端（`gateway/internal/handler/aftersales.go:152`），前端必須解讀 8601/8602
-- **使用服務**: aftersales
-- **DB 儲存欄位**: aftersale_evidence.evidence_type（存 Value）
-- **說明**: 售後證據類型。
-- **歷史背景**: 2026-04-07 從 AfterSalesConstants.EVIDENCE_TYPE_* 抽出。
-
-| Name | Code | Value | Label | Description |
-|------|------|-------|-------------|-------------|
-| PHOTO | PHOTO | 8601 | 照片 | 證據照片（買家申請/補件時上傳） |
-| INSPECTION_PHOTO | INSPECTION_PHOTO | 8602 | 驗貨照片 | 賣家確認收貨時上傳的驗貨照片（支持驗貨扣款） |
-
----
-
 ## BuyerEventType
 
 > 擁有者：buyer（A3a）；單體與新契約用模組的型別與 proto，本段只服務還沒搬進單體的舊契約。
