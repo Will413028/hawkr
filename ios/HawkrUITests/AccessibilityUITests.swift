@@ -163,7 +163,7 @@ class AccessibilityUITests: XCTestCase {
     let app = launch()
     openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
     app.buttons["登入／註冊"].tap()
-    XCTAssertTrue(app.buttons["使用 Google 繼續"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["GIDSignInButton"].waitForExistence(timeout: 10))
 
     try audit(app)
   }

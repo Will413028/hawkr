@@ -35,8 +35,9 @@ struct LoginSheet: View {
             message(String(localized: .loginNotConfigured))
           }
           VStack(spacing: DesignTokens.Spacing.space3) {
-            button(.google, title: .loginGoogle)
-            button(.line, title: .loginLine)
+            button(.google)
+            button(.line)
+            if auth.signingIn != nil { ProgressView() }
           }
           Text(consent)
             .font(.footnote)
@@ -77,29 +78,17 @@ struct LoginSheet: View {
       .background(Color.brandSubtle, in: .rect(cornerRadius: DesignTokens.Spacing.space3))
   }
 
-  private func button(_ provider: LoginProvider, title: LocalizedStringResource) -> some View {
-    let enabled = auth.isConfigured(provider) && auth.signingIn == nil
-    return Button {
+  private func button(_ provider: LoginProvider) -> some View {
+    ProviderButton(provider: provider) {
       attempted = true
       Task { await auth.signIn(with: provider) }
-    } label: {
-      HStack(spacing: DesignTokens.Spacing.space3) {
-        if auth.signingIn == provider {
-          ProgressView()
-        }
-        Text(title)
-          .font(.buttonLabel)
-          .multilineTextAlignment(.center)
-      }
-      .padding(.horizontal, DesignTokens.Spacing.space6)
-      .padding(.vertical, DesignTokens.Spacing.space3)
-      .frame(maxWidth: .infinity, minHeight: 52)
-      .overlay { Capsule().stroke(Color(.separator)) }
-      .contentShape(.capsule)
     }
-    .buttonStyle(.plain)
-    .disabled(!enabled)
-    .opacity(auth.isConfigured(provider) ? 1 : 0.4)
+    .disabled(!auth.isConfigured(provider) || auth.signingIn != nil)
+    .background {
+      if provider == .google {
+        Color.white.padding(DesignTokens.Spacing.space1)
+      }
+    }
   }
 
   private var consent: AttributedString {

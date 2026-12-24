@@ -99,6 +99,7 @@ struct AccountView: View {
       }
     } header: {
       Text(.accountAbout)
+        .foregroundStyle(Color.secondaryText)
     } footer: {
       Text(.accountVersion(version))
         .foregroundStyle(Color.secondaryText)
@@ -111,11 +112,12 @@ struct AccountView: View {
 
   private var signOut: some View {
     Section {
-      Button(role: .destructive) {
+      Button {
         confirmsSignOut = true
       } label: {
         HStack {
           Text(.accountSignOut)
+            .foregroundStyle(Color.primary)
           if auth.isSigningOut {
             Spacer()
             ProgressView()

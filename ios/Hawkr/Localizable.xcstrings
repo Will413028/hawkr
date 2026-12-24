@@ -760,24 +760,13 @@
         }
       }
     },
-    "login.google" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Google 繼續"
-          }
-        }
-      }
-    },
     "login.line" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 LINE 繼續"
+            "value" : "使用 LINE 登入"
           }
         }
       }

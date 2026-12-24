@@ -111,6 +111,7 @@ func unauthenticated() -> HTTPResponse {
 
 extension TestServer {
   func bearer(_ method: String, _ index: Int = 0) -> String? {
-    headers(method)[index]["authorization"]?.first
+    let sent = headers(method)
+    return sent.indices.contains(index) ? sent[index]["authorization"]?.first : nil
   }
 }
