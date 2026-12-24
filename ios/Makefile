@@ -4,6 +4,7 @@ PROJECT := Hawkr.xcodeproj
 KIT_RESOLVED := HawkrKit/Package.resolved
 APP_RESOLVED := $(PROJECT)/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 DERIVED := .build/derived
+UI_TEST_RESULT := .build/ui-test.xcresult
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme Hawkr -derivedDataPath $(DERIVED) -disableAutomaticPackageResolution
 UI_TEST_DESTINATION := platform=iOS Simulator,name=iPhone 17,OS=26.5
 
@@ -41,4 +42,5 @@ build:
 	$(XCODEBUILD) -destination 'generic/platform=iOS Simulator' build
 
 ui-test:
-	$(XCODEBUILD) -destination '$(UI_TEST_DESTINATION)' test
+	rm -rf $(UI_TEST_RESULT)
+	$(XCODEBUILD) -destination '$(UI_TEST_DESTINATION)' -resultBundlePath $(UI_TEST_RESULT) test

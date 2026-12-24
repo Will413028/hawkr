@@ -38,8 +38,14 @@ final class AccessibilityUITests: XCTestCase {
     var issues: [String] = []
     try app.performAccessibilityAudit { issue in
       let element = issue.element.map { "\($0.elementType.rawValue) \($0.label) \($0.frame)" }
-      issues.append("\(issue.compactDescription): \(element ?? "unknown element")")
+      issues.append(
+        "\(issue.compactDescription): \(issue.detailedDescription) \(element ?? "unknown element")")
       return true
+    }
+    if !issues.isEmpty {
+      let screenshot = XCTAttachment(screenshot: app.screenshot())
+      screenshot.lifetime = .keepAlways
+      add(screenshot)
     }
     XCTAssertEqual(issues, [])
   }
