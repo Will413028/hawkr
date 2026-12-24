@@ -172,16 +172,16 @@ func TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges(t *tes
 func TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.paidPayment(t, "O-7", 100)
+	f.twoOrderPayment(t, "O-7", "O-7b")
 	f.enableAccount(t, 7, "acct_7", true)
 	r, ext := f.resolvedAsNotExecuted(t, "O-7", "k", 30)
 	f.waive(t, r)
 	f.release(t, "O-7")
 	f.settle(t)
-	wantShape(t, f.movements(t, "O-7"), "TRANSFER:SUCCEEDED:100")
+	wantShape(t, f.movements(t, "O-7"), "TRANSFER:SUCCEEDED:333")
 	f.lateRefundEvent(t, "evt-waived", ext)
 	f.settle(t)
-	wantShape(t, f.movements(t, "O-7"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30")
+	wantShape(t, f.movements(t, "O-7"), "TRANSFER:SUCCEEDED:333", "REVERSAL:SUCCEEDED:30")
 	if f.refundText(t, "status", r) != "SUCCEEDED" || len(f.waiverVoided) != 1 || f.waiverVoided[0].RefundID != r || f.duplicates(t, r) != 0 || slices.Contains(f.refundEventInTx, false) {
 		t.Fatalf("狀態=%s 事件=%+v", f.refundText(t, "status", r), f.waiverVoided)
 	}
@@ -191,17 +191,17 @@ func TestAnOldAttemptSucceedingAfterARetrySucceededIsRecordedAsADuplicate(t *tes
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.paidPayment(t, "O-8", 100)
+	f.twoOrderPayment(t, "O-8", "O-8b")
 	f.enableAccount(t, 7, "acct_7", true)
 	r, ext := f.resolvedAsNotExecuted(t, "O-8", "k", 30)
 	must(t, f.module.RetryRefund(ctx, f.admin(), r, true, "已核對"))
 	must(t, f.runRefund(r, false))
 	f.release(t, "O-8")
 	f.settle(t)
-	wantShape(t, f.movements(t, "O-8"), "TRANSFER:SUCCEEDED:70")
+	wantShape(t, f.movements(t, "O-8"), "TRANSFER:SUCCEEDED:303")
 	f.lateRefundEvent(t, "evt-dup", ext)
 	f.settle(t)
-	wantShape(t, f.movements(t, "O-8"), "TRANSFER:SUCCEEDED:70")
+	wantShape(t, f.movements(t, "O-8"), "TRANSFER:SUCCEEDED:303")
 	if f.refundText(t, "status", r) != "SUCCEEDED" || f.duplicates(t, r) != 1 || f.refundClosures(t, "O-8")["O-8"].HasOpen {
 		t.Fatalf("狀態=%s 重複=%d", f.refundText(t, "status", r), f.duplicates(t, r))
 	}
@@ -252,6 +252,7 @@ func TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount(t *tes
 	if f.refundText(t, "settlement_amount", r) != "" {
 		t.Fatalf("估計值寫進了列：%s", f.refundText(t, "settlement_amount", r))
 	}
+	f.fake.NextRefundState(ChargeRefundSucceeded)
 	f.fake.SetRefundRate("3.003003")
 	must(t, f.module.RetryRefund(ctx, f.admin(), r, false, "重退"))
 	must(t, f.runRefund(r, false))
@@ -372,5 +373,22 @@ func TestADuplicateRefundDoesNotMoveTheTimeTheRefundClosed(t *testing.T) {
 	after := f.refundClosures(t, "O-24")["O-24"].LastClosedAt
 	if f.duplicates(t, r) != 1 || before == nil || after == nil || !after.Equal(*before) {
 		t.Fatalf("重複=%d 結案時間 %v → %v", f.duplicates(t, r), before, after)
+	}
+}
+
+func TestADuplicateRefundCapsTheTransferAtWhatTheChargeStillHolds(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "O-25", 100)
+	f.enableAccount(t, 7, "acct_7", true)
+	r, ext := f.resolvedAsNotExecuted(t, "O-25", "k", 30)
+	must(t, f.module.RetryRefund(context.Background(), f.admin(), r, true, "已核對"))
+	must(t, f.runRefund(r, false))
+	f.lateRefundEvent(t, "evt-dup-first", ext)
+	f.release(t, "O-25")
+	f.settle(t)
+	wantShape(t, f.movements(t, "O-25"), "TRANSFER:SUCCEEDED:40")
+	if got := f.blockedReason(t, "O-25"); got != "SOURCE_CAPACITY" {
+		t.Fatalf("原因=%q", got)
 	}
 }

@@ -383,7 +383,7 @@ func TestARefundRefusedByTheProviderLetsTheOtherOrdersOfThePaymentContinue(t *te
 	}
 	f.fake.FailRefund(refused("declined"))
 	must(t, f.runRefund(r.ID, false))
-	if f.refundText(t, "status", r.ID) != "FAILED" {
+	if f.refundText(t, "status", r.ID) != "NEEDS_ACTION" {
 		t.Fatalf("退款狀態=%s", f.refundText(t, "status", r.ID))
 	}
 	f.settle(t)

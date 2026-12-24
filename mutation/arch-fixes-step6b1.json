@@ -31,17 +31,17 @@
    "id": "needs-action-accepted",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted",
-   "new": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted",
-   "test": "internal/modules/payment ^TestARefusedRefundHoldsTheMoneyAndTheSellerIsOnlyPaidTheRest$",
+   "old": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted",
+   "new": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted",
+   "test": "internal/modules/payment ^TestARefundTheProviderFailsOnCreationIsReversedFromWhatWasAlreadyTransferred$",
    "why": "待處理的金額不再收回"
   },
   {
    "id": "waived-not-withheld",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld",
-   "new": "FILTER (WHERE r.status <> 'X'), 0)::bigint AS withheld",
+   "old": "FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS settle_withheld",
+   "new": "FILTER (WHERE r.status <> 'X'), 0)::bigint AS settle_withheld",
    "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
    "why": "確定不退的仍被扣住"
   },
@@ -206,6 +206,15 @@
    "new": "THEN $2::timestamptz ELSE",
    "test": "internal/modules/payment ^TestADuplicateRefundDoesNotMoveTheTimeTheRefundClosed$",
    "why": "狀態沒變也改寫結案時間"
+  },
+  {
+   "id": "duplicate-ignored-in-source-capacity",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "AND a.state IN ('REFUNDING', 'SUCCEEDED'))",
+   "new": "AND a.state IN ('NONE'))",
+   "test": "internal/modules/payment ^TestADuplicateRefundCapsTheTransferAtWhatTheChargeStillHolds$",
+   "why": "重複退出去的錢沒有從來源額度扣掉，送出必被拒的轉帳"
   }
  ]
 }

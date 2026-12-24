@@ -696,8 +696,12 @@ func TestARefundOfAPaymentOfAnotherProviderIsNeitherRoutedNorSynced(t *testing.T
 	must(t, f.fake.SetRefundState(ext, ChargeRefundSucceeded, ""))
 	f.clearJobs()
 	f.receive(t, "evt-old", ext)
-	if len(f.jobIDs(t, kindRefundSync, "refund_id")) != 0 || !f.processed(t, "evt-old") {
-		t.Fatalf("別的 provider 的退款事件排了同步或沒標已處理：%v", f.jobIDs(t, kindRefundSync, "refund_id"))
+	if ids := f.jobIDs(t, kindRefundSync, "refund_id"); len(ids) != 0 {
+		t.Fatalf("別的 provider 的退款事件排了同步：%v", ids)
+	}
+	must(t, f.module.AdoptPaymentRefund(context.Background(), ext))
+	if !f.processed(t, "evt-old") || f.refundText(t, "status", r.ID) != "REFUNDING" {
+		t.Fatalf("對回之後沒標已處理或動了別的 provider 的退款：%s", f.refundText(t, "status", r.ID))
 	}
 	f.syncRefund(t, context.Background(), r.ID)
 	if f.refundText(t, "status", r.ID) != "REFUNDING" || len(f.refundChanges) != 0 {

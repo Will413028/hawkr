@@ -137,7 +137,7 @@
   - 6a-3 範圍：`api/` 的店家狀態與關店回應、website 的關店流程、admin 的店家狀態、後台處分的 proto 與表單；文案先給 Will 看過。
   - 消費端：`rg -n "HasOpenStoreOrders|HasOpenOrders|LockOpen|PENDING_DELETION|PendingDeletion|StorePendingDeletion" backend/internal backend/docs api admin/src website/app website/lib website/features website/messages packages ios mutation`
   - 不能動：重開店的規則；刪帳號的法定期限；鎖順序。
-  - 驗收：6a-1 的測試由紅轉綠；`CLOSING` 時不能下單、既有訂單仍可出貨與售後；每個了結條件各有一案擋住關閉；收款帳戶停用的店家關得掉，款項仍在後台看得到、帳戶不被清除，重新開通後款項撥出、帳戶自動清除；未了結時刪除對應被拒；登記其他方式撥付後不再撥第二次；兩個終止並存，撤銷一個仍關閉；關閉中撤銷終止 → 恢復營業；同時有刪帳號原因 → 仍關閉；關閉後撤銷終止 → 可重開。mutation：拿掉結帳的店家鎖、拿掉可接單重查、拿掉任一了結條件，各要失敗。
+  - 驗收：6a-1 的測試由紅轉綠；`CLOSING` 時不能下單、既有訂單仍可出貨與售後；每個了結條件各有一案擋住關閉；收款帳戶停用的店家關得掉，款項仍在後台看得到、帳戶不被清除，重新開通後款項撥出、帳戶自動清除；付款有未結束的銀行爭議時帳戶不被清除（B8 步驟 11g 與本步驟後完成的一方加上）；未了結時刪除對應被拒；登記其他方式撥付後不再撥第二次；兩個終止並存，撤銷一個仍關閉；關閉中撤銷終止 → 恢復營業；同時有刪帳號原因 → 仍關閉；關閉後撤銷終止 → 可重開。mutation：拿掉結帳的店家鎖、拿掉可接單重查、拿掉任一了結條件，各要失敗。
   - 停止條件：結帳拿不到店家的帳號；某種未完成的訂單狀態沒有逾期自動推進（關閉就需要期限）。
 - [ ] **6b. 退款義務和嘗試分開**（F17；被擋於：B8 步驟 11a 進 `dev`；ADR `docs/adr/2026-12-24-refund-obligation-separate-from-attempts.md`）
   - 6b-1 範圍：

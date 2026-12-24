@@ -1309,7 +1309,7 @@ func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg Settlemen
 const sourceCapacity = `-- name: SourceCapacity :one
 SELECT (
     p.settlement_amount
-    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_id = p.id AND r.status <> 'WAIVED'), 0)
+    - COALESCE((SELECT SUM(r.settlement_amount * GREATEST(CASE WHEN r.status = 'WAIVED' THEN 0 ELSE 1 END, (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED')))) FROM payment.refund_deductions r WHERE r.payment_id = p.id), 0)
     - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
     + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
 )::bigint AS capacity
