@@ -2,32 +2,37 @@ import XCTest
 
 final class HomeUITests: XCTestCase {
   @MainActor
-  func testShowsOnlyCollectionBlockTitlesFromTheFixedResponse() {
-    let app = XCUIApplication()
-    app.launchEnvironment["HAWKR_FIXED_RESPONSES_JSON"] = """
-      {
-        "hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks": {
-          "blocks": [
-            {
-              "position": 1,
-              "kind": "HOME_BLOCK_KIND_COLLECTION",
-              "title": "fixed-collection",
-              "products": [
-                {
-                  "id": "fixed-product",
-                  "minPrice": {"currencyCode": "TWD", "units": "100"},
-                  "maxPrice": {"currencyCode": "TWD", "units": "100"}
-                }
-              ]
-            },
-            {"position": 2, "kind": "HOME_BLOCK_KIND_RECOMMENDED_SELLERS", "title": "fixed-sellers"}
-          ]
-        }
-      }
-      """
-    app.launch()
+  func testGoesFromHomeToAListAndThenSearchesWithAFilter() {
+    let app = XCUIApplication.launchedWithFixedResponses()
 
-    XCTAssertTrue(app.staticTexts["fixed-collection"].waitForExistence(timeout: 30))
-    XCTAssertFalse(app.staticTexts["fixed-sellers"].exists)
+    XCTAssertTrue(
+      app.element(containing: FixedResponses.collectionTitle).waitForExistence(timeout: 30))
+
+    app.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@", FixedResponses.collectionTitle)
+    ).firstMatch.tap()
+    XCTAssertTrue(app.navigationBars[FixedResponses.collectionTitle].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.element(containing: FixedResponses.collectionProduct).exists)
+
+    app.tabBars.buttons["搜尋"].tap()
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText("lamp\n")
+    XCTAssertTrue(
+      app.element(containing: FixedResponses.searchProduct).waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["超過 1,000 件商品"].exists)
+
+    app.buttons["篩選"].tap()
+    let onSale = app.switches.firstMatch
+    XCTAssertTrue(onSale.waitForExistence(timeout: 10))
+    onSale.switches.firstMatch.tap()
+    let apply = app.buttons["顯示 1 件商品"]
+    XCTAssertTrue(apply.waitForExistence(timeout: 10))
+    apply.tap()
+
+    XCTAssertTrue(
+      app.element(containing: FixedResponses.filteredProduct).waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["移除條件：特價"].exists)
   }
 }

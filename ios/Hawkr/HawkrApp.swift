@@ -4,11 +4,11 @@ import SwiftUI
 
 @main
 struct HawkrApp: App {
-  @State private var home = HomeModel(client: AppConfiguration.makeClient())
+  private let client = AppConfiguration.makeClient()
 
   var body: some Scene {
     WindowGroup {
-      HomeView(model: home)
+      RootView(client: client)
         .tint(.brand)
     }
   }

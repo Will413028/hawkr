@@ -3,17 +3,19 @@ import SwiftUI
 
 public struct ProductRating: Hashable, Sendable {
   public let average: Double
-  public let count: Int
+  public let count: Int?
   public let accessibilityLabel: String
 
-  public init(average: Double, count: Int, accessibilityLabel: String) {
+  public init(average: Double, count: Int?, accessibilityLabel: String) {
     self.average = average
     self.count = count
     self.accessibilityLabel = accessibilityLabel
   }
 
   var text: String {
-    "\(average.formatted(.number.precision(.fractionLength(1)))) (\(count))"
+    let score = average.formatted(.number.precision(.fractionLength(1)))
+    guard let count else { return score }
+    return "\(score) (\(count.formatted()))"
   }
 }
 
@@ -48,7 +50,29 @@ public struct ProductCardContent: Identifiable, Hashable, Sendable {
   }
 }
 
+public struct ProductRatingText: View {
+  private let rating: ProductRating
+
+  public init(_ rating: ProductRating) {
+    self.rating = rating
+  }
+
+  public var body: some View {
+    HStack(spacing: DesignTokens.Spacing.space1) {
+      Image(systemName: "star.fill")
+        .foregroundStyle(Color.ratingStar)
+      Text(verbatim: rating.text)
+        .foregroundStyle(Color.secondaryText)
+    }
+    .font(.cardDetail)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: rating.accessibilityLabel))
+  }
+}
+
 public struct ProductCard: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
+
   private let content: ProductCardContent
 
   public init(_ content: ProductCardContent) {
@@ -61,17 +85,17 @@ public struct ProductCard: View {
       Text(verbatim: content.title)
         .font(.cardTitle)
         .foregroundStyle(Color.primary)
-        .lineLimit(2)
+        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
         .multilineTextAlignment(.leading)
       ProductPriceText(content.price, originalPrice: content.originalPrice)
       if let rating = content.rating {
-        ratingRow(rating)
+        ProductRatingText(rating)
       }
       if let storeName = content.storeName {
         Text(verbatim: storeName)
           .font(.cardDetail)
           .foregroundStyle(Color.secondaryText)
-          .lineLimit(1)
+          .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -107,24 +131,16 @@ public struct ProductCard: View {
       }
       .clipShape(.rect(cornerRadius: DesignTokens.Radius.componentCard))
   }
-
-  private func ratingRow(_ rating: ProductRating) -> some View {
-    HStack(spacing: DesignTokens.Spacing.space1) {
-      Image(systemName: "star.fill")
-        .foregroundStyle(Color.ratingStar)
-      Text(verbatim: rating.text)
-        .foregroundStyle(Color.secondaryText)
-    }
-    .font(.cardDetail)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: rating.accessibilityLabel))
-  }
 }
 
-struct ImageFill: View {
-  var systemImage: String?
+public struct ImageFill: View {
+  private let systemImage: String?
 
-  var body: some View {
+  public init(systemImage: String? = nil) {
+    self.systemImage = systemImage
+  }
+
+  public var body: some View {
     Rectangle()
       .fill(.fill.tertiary)
       .overlay {

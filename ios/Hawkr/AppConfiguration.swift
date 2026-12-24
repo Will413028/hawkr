@@ -2,7 +2,7 @@ import Foundation
 import HawkrKit
 
 enum AppConfiguration {
-  private static let language = "zh-TW"
+  static let language = "zh-TW"
 
   static func makeClient() -> HawkrClient {
     #if DEBUG

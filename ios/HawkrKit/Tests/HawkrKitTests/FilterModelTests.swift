@@ -168,6 +168,42 @@ private let shoes = ProductCategory(
     #expect(server.count(search) == 1)
   }
 
+  @Test(
+    arguments: [
+      ("20", "10", FilterPriceError.inverted),
+      ("x", "", .unreadable),
+      ("", "-1", .unreadable),
+      ("20", "1.5", .unreadable),
+      ("9223372036854775808", "", .unreadable),
+    ])
+  func namesWhyAPriceIsInvalid(minimum: String, maximum: String, error: FilterPriceError) async {
+    let model = model(await list())
+
+    model.draft = FilterDraft(minPrice: minimum, maxPrice: maximum)
+
+    #expect(model.priceError == error)
+  }
+
+  @Test(arguments: [("", ""), ("10", ""), ("", "10"), ("10", "10"), ("10", "20")])
+  func reportsNoErrorForAUsablePrice(minimum: String, maximum: String) async {
+    let model = model(await list())
+
+    model.draft = FilterDraft(minPrice: minimum, maxPrice: maximum)
+
+    #expect(model.priceError == nil)
+    #expect(model.canApply)
+  }
+
+  @Test func doesNotBlameTheInputWhileTheCurrencyIsUnknown() {
+    let list = ProductListModel(source: .category(shoes), client: server.client)
+    let model = model(list)
+
+    model.draft = FilterDraft(minPrice: "10", maxPrice: "20")
+
+    #expect(model.priceError == nil)
+    #expect(!model.canApply)
+  }
+
   @Test func rejectsAPriceThatOverflowsTheMinorUnit() {
     #expect(Money(majorUnits: .max, currencyCode: "USD") == nil)
   }

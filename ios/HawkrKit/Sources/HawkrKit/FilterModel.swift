@@ -19,6 +19,11 @@ public struct FilterDraft: Equatable, Sendable {
   }
 }
 
+public enum FilterPriceError: Equatable, Sendable {
+  case unreadable
+  case inverted
+}
+
 public struct FilterCategoryRow: Equatable, Sendable, Identifiable {
   public let id: String
   public let name: String
@@ -65,6 +70,14 @@ public final class FilterModel {
     isCounting || !canApply ? nil : options?.total
   }
 
+  public var priceError: FilterPriceError? {
+    switch (input(draft.minPrice), input(draft.maxPrice)) {
+    case (.unreadable, _), (_, .unreadable): .unreadable
+    case (.amount(let low), .amount(let high)) where low > high: .inverted
+    default: nil
+    }
+  }
+
   public var categoryRows: [FilterCategoryRow] {
     let isFull = draft.categoryIDs.count >= catalogProductFilterCategoryIdsMaxItems
     return choices.map { category in
@@ -108,24 +121,40 @@ public final class FilterModel {
       ?? list.criteria.minPrice?.currencyCode ?? list.criteria.maxPrice?.currencyCode
   }
 
+  private enum PriceInput {
+    case blank
+    case amount(Int64)
+    case unreadable
+  }
+
   private var draftCriteria: ProductCriteria? {
-    let minPrice = price(draft.minPrice)
-    let maxPrice = price(draft.maxPrice)
-    guard minPrice.isValid, maxPrice.isValid else { return nil }
-    if let low = minPrice.money, let high = maxPrice.money, low.minorUnits > high.minorUnits {
-      return nil
-    }
+    guard priceError == nil else { return nil }
+    let minPrice = money(draft.minPrice)
+    let maxPrice = money(draft.maxPrice)
+    guard minPrice.isKnown, maxPrice.isKnown else { return nil }
     return list.source.normalized(
       ProductCriteria(
         categoryIDs: draft.categoryIDs, minPrice: minPrice.money, maxPrice: maxPrice.money,
         onSaleOnly: draft.onSaleOnly, sort: list.criteria.sort))
   }
 
-  private func price(_ text: String) -> (money: Money?, isValid: Bool) {
+  private func input(_ text: String) -> PriceInput {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.isEmpty { return (nil, true) }
-    guard text.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int64(text),
-      let currencyCode, let money = Money(majorUnits: value, currencyCode: currencyCode)
+    if text.isEmpty { return .blank }
+    guard text.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int64(text) else {
+      return .unreadable
+    }
+    if let currencyCode, bookingDecimals[currencyCode] != nil,
+      Money(majorUnits: value, currencyCode: currencyCode) == nil
+    {
+      return .unreadable
+    }
+    return .amount(value)
+  }
+
+  private func money(_ text: String) -> (money: Money?, isKnown: Bool) {
+    guard case .amount(let value) = input(text) else { return (nil, true) }
+    guard let currencyCode, let money = Money(majorUnits: value, currencyCode: currencyCode)
     else { return (nil, false) }
     return (money, true)
   }

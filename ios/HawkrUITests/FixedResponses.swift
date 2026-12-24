@@ -1,0 +1,103 @@
+import XCTest
+
+enum FixedResponses {
+  static let collectionTitle = "fixed-collection"
+  static let collectionProduct = "fixed-collection-product"
+  static let searchProduct = "fixed-search-product"
+  static let filteredProduct = "fixed-filtered-product"
+
+  static let json = """
+    {
+      "hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks": {
+        "blocks": [
+          {
+            "position": 1,
+            "kind": "HOME_BLOCK_KIND_COLLECTION",
+            "collectionId": "fixed-collection-id",
+            "title": "\(collectionTitle)",
+            "intro": "fixed-intro",
+            "products": [\(product("p1", collectionProduct))]
+          },
+          {"position": 2, "kind": "HOME_BLOCK_KIND_RECOMMENDED_SELLERS", "title": "fixed-sellers"}
+        ]
+      },
+      "hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers": {
+        "sellers": [
+          {"store": {"id": "s1", "storeCode": "s1", "name": "fixed-store"}, "followerCount": 1200}
+        ]
+      },
+      "hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners": {
+        "banners": [{"id": "b1", "title": "fixed-banner"}]
+      },
+      "hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts": {
+        "products": [\(product("p1", collectionProduct))],
+        "totalSize": 1
+      },
+      "hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts": [
+        {
+          "products": [\(product("p2", searchProduct))],
+          "totalSize": 1000,
+          "totalSizeIsLowerBound": true,
+          "priceFilterCurrencyCode": "TWD"
+        },
+        {
+          "products": [\(product("p3", filteredProduct))],
+          "totalSize": 1,
+          "priceFilterCurrencyCode": "TWD"
+        }
+      ],
+      "hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions": {
+        "categories": [{"categoryId": "c1", "productCount": 12}],
+        "onSaleProductCount": 3,
+        "minPrice": {"currencyCode": "TWD", "units": "190"},
+        "maxPrice": {"currencyCode": "TWD", "units": "3980"},
+        "totalSize": 1
+      },
+      "hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories": {
+        "categories": [
+          {"id": "c1", "name": "fixed-category", "children": [{"id": "c2", "name": "fixed-child"}]}
+        ]
+      },
+      "hawkr.catalog.v1alpha1.CatalogPublicService/SuggestTrendingHashtags": {
+        "hashtags": [{"name": "fixed-tag", "display": "fixed-tag"}]
+      },
+      "hawkr.catalog.v1alpha1.CatalogPublicService/SuggestProductNames": {
+        "names": ["fixed-suggestion"]
+      }
+    }
+    """
+
+  private static func product(_ id: String, _ title: String) -> String {
+    """
+    {
+      "id": "\(id)",
+      "title": "\(title)",
+      "minPrice": {"currencyCode": "TWD", "units": "1280"},
+      "maxPrice": {"currencyCode": "TWD", "units": "1580"},
+      "compareAtMinPrice": {"currencyCode": "TWD", "units": "1880"},
+      "ratingAverage": 4.8,
+      "reviewCount": 126,
+      "store": {"name": "fixed-store"},
+      "availability": "PRODUCT_AVAILABILITY_IN_STOCK"
+    }
+    """
+  }
+}
+
+extension XCUIApplication {
+  @MainActor
+  static func launchedWithFixedResponses(contentSize: String? = nil) -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchEnvironment["HAWKR_FIXED_RESPONSES_JSON"] = FixedResponses.json
+    if let contentSize {
+      app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]
+    }
+    app.launch()
+    return app
+  }
+
+  @MainActor
+  func element(containing text: String) -> XCUIElement {
+    descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+  }
+}
