@@ -252,11 +252,11 @@
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
 | 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
-| 6b 退款義務和嘗試分開 | 未開始 | | | |
+| 6b 退款義務和嘗試分開 | 進行中（6b-1 後端資料模型與推導） | | | |
 | 6a 先停止接單、了結後才關 | 未開始 | | | |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
-| 8 付款建立不再回頭拉資料 | 進行中（spike 完成） | 讀程式，未執行 | 做法已決（Will 2026-12-24） | |
+| 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
 | 9 搬只靠外鍵連到店家的資料 | 未開始 | | | |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |
