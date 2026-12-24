@@ -14,9 +14,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -44,7 +46,7 @@ func (r Reader) read(ctx context.Context, buyerID int64, conversationID uuid.UUI
 	q := store.New(r.DB.Conn(ctx))
 	conv, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: conversationID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.RuntimeSnapshot{}, apperr.NotFound("找不到這個對話")
+		return model.RuntimeSnapshot{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.RuntimeSnapshot{}, fmt.Errorf("snapshot：讀取對話：%w", err)

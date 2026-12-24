@@ -1267,6 +1267,10 @@
       "message": "店家已解除停權",
       "description": "標題：店家解除停權（store_unsuspended 型別）。"
     },
+    "stream.too_many": {
+      "message": "同時開著的通知串流太多，請關掉不用的分頁後再試",
+      "description": "同一帳號同時開著的即時通知連線超過上限。"
+    },
     "transfer_succeeded_seller.body": {
       "message": "訂單款項已於 {time} 撥入你的收款帳戶，明細請到「錢包」查看。",
       "params": {
@@ -1292,6 +1296,75 @@
     "voucher_expiring.title": {
       "message": "優惠券即將到期",
       "description": "收件匣與推播的標題：優惠券即將到期（voucher_expiring 型別，收件人是買家）。"
+    }
+  },
+  "staff": {
+    "announcement.admin_audience_duplicate": {
+      "message": "受眾不可重複",
+      "description": "公告受眾重複。"
+    },
+    "announcement.admin_audience_required": {
+      "message": "請至少選擇一個受眾",
+      "description": "公告沒有選受眾。"
+    },
+    "announcement.admin_body_required": {
+      "message": "請輸入內文",
+      "description": "公告沒有內文。"
+    },
+    "announcement.admin_body_too_long": {
+      "message": "內文不可超過 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "公告內文過長。"
+    },
+    "announcement.admin_title_required": {
+      "message": "請輸入標題",
+      "description": "公告沒有標題。"
+    },
+    "announcement.admin_title_too_long": {
+      "message": "標題不可超過 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "公告標題過長。"
+    },
+    "resend.admin_days_negative": {
+      "message": "天數不可為負數",
+      "description": "查詢未送達通知的天數不合法。"
+    },
+    "resend.admin_end_in_future": {
+      "message": "失敗時間窗的終點不可在未來",
+      "description": "重送時間窗終點晚於現在。"
+    },
+    "resend.admin_end_required": {
+      "message": "需要失敗時間窗的終點",
+      "description": "重送沒有給終點。"
+    },
+    "resend.admin_max_count_negative": {
+      "message": "筆數不可為負數",
+      "description": "重送筆數不合法。"
+    },
+    "resend.admin_start_not_before_end": {
+      "message": "失敗時間窗的起點必須早於終點",
+      "description": "重送時間窗起訖顛倒。"
+    },
+    "resend.admin_start_required": {
+      "message": "需要失敗時間窗的起點",
+      "description": "重送沒有給起點。"
+    },
+    "resend.admin_window_too_long": {
+      "message": "失敗時間窗不可超過 {max} 天",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "重送時間窗過長。"
     }
   }
 }

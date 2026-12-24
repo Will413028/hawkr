@@ -29,7 +29,7 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 	if pageToken != "" {
 		t, ok := quote.DecodeToken(quote.TokenSellerPublications, pageToken)
 		if !ok {
-			return model.SellerPublicationPage{}, apperr.InvalidInputOn([]string{"page_token"}, "page_token 不是有效的分頁 token")
+			return model.SellerPublicationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		after, id := time.UnixMicro(t.CreatedAt).UTC(), t.ID
 		params.AfterPublishedAt, params.AfterID = &after, &id

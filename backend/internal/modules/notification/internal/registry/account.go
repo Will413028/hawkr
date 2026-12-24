@@ -47,7 +47,7 @@ var accountSuspended = Define(Definition[AccountSuspendedParams]{
 		}
 		return Content{
 			Title:     text.AccountSuspendedTitle(l),
-			Body:      text.AccountSuspendedBody(l, text.AccountSuspendedBodyArgs{Reason: reason.Text, Time: uitext.FormatDateTime(l, p.SuspendedAt)}),
+			Body:      text.AccountSuspendedBody(l, text.AccountSuspendedBodyArgs{Reason: reason.String(), Time: uitext.FormatDateTime(l, p.SuspendedAt)}),
 			Fragments: []uitext.Message{reason},
 		}, nil
 	},

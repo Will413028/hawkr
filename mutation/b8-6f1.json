@@ -40,7 +40,7 @@
    "id": "quote-list-ignores-deletion",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/quote/list.go",
-   "old": "return apperr.NotFound(\"找不到這張需求的對話\")",
+   "old": "return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))",
    "new": "_ = in",
    "test": "internal/modules/procurement/internal/quote ^TestAcceptAndListRefuseARequestWhoseConversationWasDeleted$",
    "why": "報價列表拿掉對話未刪除檢查；預期紅在 List 要 NOT_FOUND"

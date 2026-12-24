@@ -11,6 +11,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func toSellerSession(r store.DelegationDelegatedOperationSession, c store.SessionActionCountsOfRow, at time.Time) model.SellerSession {
@@ -41,7 +43,7 @@ func recordsExpired(issuedAt, now time.Time) bool {
 
 func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.DelegationPaging) (model.SellerSessionPage, error) {
 	if storeID <= 0 {
-		return model.SellerSessionPage{}, model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.SellerSessionPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
 	if err != nil {
@@ -81,7 +83,7 @@ func (m *Module) StoreSession(ctx context.Context, storeID int64, sessionID uuid
 	q := m.q(ctx)
 	r, err := q.GetStoreDelegationSession(ctx, store.GetStoreDelegationSessionParams{ID: sessionID, TargetStoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.SellerSession{}, model.Deny(model.DenialSessionNotFound, "找不到指定的代行紀錄")
+		return model.SellerSession{}, model.Deny(model.DenialSessionNotFound, text.DelegationRecordNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.SellerSession{}, fmt.Errorf("delegation：讀取本店的代行：%w", err)

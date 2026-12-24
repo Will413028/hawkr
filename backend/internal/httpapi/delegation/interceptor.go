@@ -129,7 +129,7 @@ func Authorize(ctx context.Context, sessions Sessions, method moddelegation.Dele
 	}
 	sessionID, err := rpc.ParseUUID(DelegationSessionHeader, header.Get(DelegationSessionHeader))
 	if err != nil {
-		return Caller{}, moddelegation.DenySessionNotFound()
+		return Caller{}, moddelegation.DenySessionNotFound(ctx)
 	}
 	s, err := sessions.OwnDelegationSession(ctx, sessionID, adminID)
 	if err != nil {

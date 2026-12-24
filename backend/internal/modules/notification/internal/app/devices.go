@@ -38,9 +38,9 @@ func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app 
 	l := uitext.LocaleFrom(ctx)
 	switch {
 	case !validToken(token):
-		return apperr.InvalidInputOn([]string{"Token"}, "%s", text.DeviceTokenInvalid(l))
+		return apperr.ForUser(apperr.KindInvalidInput, text.DeviceTokenInvalid(l)).On("Token")
 	case !app.valid():
-		return apperr.InvalidInputOn([]string{"App"}, "%s", text.DeviceAppInvalid(l))
+		return apperr.ForUser(apperr.KindInvalidInput, text.DeviceAppInvalid(l)).On("App")
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if requested, ok := uitext.RequestedLocale(ctx); ok {
@@ -61,7 +61,7 @@ func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app 
 
 func (s *Service) DeleteDeviceToken(ctx context.Context, accountID int64, token string) error {
 	if !validToken(token) {
-		return apperr.InvalidInputOn([]string{"Token"}, "%s", text.DeviceTokenInvalid(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.DeviceTokenInvalid(uitext.LocaleFrom(ctx))).On("Token")
 	}
 	if err := store.New(s.d.DB.Conn(ctx)).DeleteDeviceToken(ctx, store.DeleteDeviceTokenParams{Token: token, AccountID: accountID}); err != nil {
 		return fmt.Errorf("刪除裝置 token：%w", err)

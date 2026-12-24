@@ -392,7 +392,7 @@ func TestSubscriptionsShareOneListenConnection(t *testing.T) {
 	}
 	hub := run.NewHub(d, run.MaxSubscriptions, discard())
 	go func() { _ = hub.Run(ctx) }()
-	probe, err := hub.Subscribe(id)
+	probe, err := hub.Subscribe(uitext.ZhTW, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,7 @@ func TestSubscriptionsShareOneListenConnection(t *testing.T) {
 	before := connections()
 	var subs []*run.Subscription
 	for i := 0; i < 200; i++ {
-		sub, err := hub.Subscribe(id)
+		sub, err := hub.Subscribe(uitext.ZhTW, id)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -76,7 +76,7 @@ func (f *fakeStreams) ValidateAudience(_ context.Context, a notification.Audienc
 	return nil
 }
 
-func (f *fakeStreams) Watch(p notification.WatchParams) (notification.Watcher, error) {
+func (f *fakeStreams) Watch(_ context.Context, p notification.WatchParams) (notification.Watcher, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.params = append(f.params, p)

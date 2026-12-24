@@ -656,7 +656,7 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 		}
 		return Content{
 			Title:     text.ContentHiddenTitle(l),
-			Body:      text.ContentHiddenBody(l, text.ContentHiddenBodyArgs{Source: source.Text, Time: messageTime(l, p.OccurredAt), Reason: reason.Text}),
+			Body:      text.ContentHiddenBody(l, text.ContentHiddenBodyArgs{Source: source.String(), Time: messageTime(l, p.OccurredAt), Reason: reason.String()}),
 			Fragments: []uitext.Message{source, reason},
 		}, nil
 	},
@@ -676,7 +676,7 @@ var contentRestored = Define(authorDefinition(Definition[ContentRestoredParams]{
 		}
 		return Content{
 			Title:     text.ContentRestoredTitle(l),
-			Body:      text.ContentRestoredBody(l, text.ContentRestoredBodyArgs{Source: source.Text, Time: messageTime(l, p.OccurredAt)}),
+			Body:      text.ContentRestoredBody(l, text.ContentRestoredBodyArgs{Source: source.String(), Time: messageTime(l, p.OccurredAt)}),
 			Fragments: []uitext.Message{source},
 		}, nil
 	},
@@ -699,7 +699,7 @@ var authorWarned = Define(authorDefinition(Definition[AuthorWarnedParams]{
 		}
 		return Content{
 			Title:     text.AuthorWarnedTitle(l),
-			Body:      text.AuthorWarnedBody(l, text.AuthorWarnedBodyArgs{Time: messageTime(l, p.OccurredAt), Reason: reason.Text}),
+			Body:      text.AuthorWarnedBody(l, text.AuthorWarnedBodyArgs{Time: messageTime(l, p.OccurredAt), Reason: reason.String()}),
 			Fragments: []uitext.Message{reason},
 		}, nil
 	},
@@ -820,7 +820,7 @@ func resolvedText(l uitext.Locale, p ReportResolvedParams) (Content, error) {
 	}
 	return Content{
 		Title:     text.ReportResolvedTitle(l),
-		Body:      text.ReportResolvedBody(l, text.ReportResolvedBodyArgs{Outcome: outcome.Text}),
+		Body:      text.ReportResolvedBody(l, text.ReportResolvedBodyArgs{Outcome: outcome.String()}),
 		Fragments: []uitext.Message{outcome},
 	}, nil
 }
@@ -989,11 +989,11 @@ type DelegationSessionEndedParams struct {
 func delegationReasonText(l uitext.Locale, reason string) (string, error) {
 	switch reason {
 	case DelegationReasonSellerRequest:
-		return text.DelegationSessionEndedReasonSellerRequest(l).Text, nil
+		return text.DelegationSessionEndedReasonSellerRequest(l).String(), nil
 	case DelegationReasonPlatformMaintenance:
-		return text.DelegationSessionEndedReasonPlatformMaintenance(l).Text, nil
+		return text.DelegationSessionEndedReasonPlatformMaintenance(l).String(), nil
 	case DelegationReasonContentGovernance:
-		return text.DelegationSessionEndedReasonContentGovernance(l).Text, nil
+		return text.DelegationSessionEndedReasonContentGovernance(l).String(), nil
 	}
 	return "", fmt.Errorf("代行理由 %q 沒有文案", reason)
 }

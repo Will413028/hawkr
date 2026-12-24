@@ -11,7 +11,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func revokerDisplayName(admins map[int64]identity.Admin, id *int64) *string {
@@ -27,7 +29,7 @@ func revokerDisplayName(admins map[int64]identity.Admin, id *int64) *string {
 func delegationSessionRow(ctx context.Context, q *store.Queries, id uuid.UUID) (store.DelegationDelegatedOperationSession, error) {
 	s, err := q.GetDelegationSession(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return s, model.Deny(model.DenialSessionNotFound, "找不到指定的代行工作階段")
+		return s, model.Deny(model.DenialSessionNotFound, text.DelegationSessionNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return s, fmt.Errorf("delegation：讀取代行：%w", err)
@@ -51,9 +53,9 @@ func (m *Module) SessionForAudit(ctx context.Context, in model.AuditSessionInput
 	s := toDelegationSession(row, in.Now)
 	switch s.Status {
 	case model.DelegationRevoked:
-		return s, model.Deny(model.DenialSessionRevoked, "代行工作階段已被撤銷")
+		return s, model.Deny(model.DenialSessionRevoked, text.DelegationSessionRevoked(uitext.LocaleFrom(ctx)))
 	case model.DelegationExpired:
-		return s, model.Deny(model.DenialSessionExpired, "代行工作階段已逾時")
+		return s, model.Deny(model.DenialSessionExpired, text.DelegationSessionExpired(uitext.LocaleFrom(ctx)))
 	case model.DelegationActive:
 	}
 	return s, nil
@@ -118,11 +120,11 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging) (model.DelegationSessionPage, error) {
 	switch {
 	case f.AdminID != nil && *f.AdminID <= 0:
-		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, "actorAdminId 不正確")
+		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
 	case f.StoreID != nil && *f.StoreID <= 0:
-		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, "targetStoreId 不正確")
+		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
 	case f.DisplayCode != "" && !validDisplayCode(f.DisplayCode):
-		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, "displayCode 格式不正確")
+		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminDisplayCodeInvalid())
 	}
 	if err := model.ValidateRange(f.From, f.To); err != nil {
 		return model.DelegationSessionPage{}, err

@@ -22,8 +22,8 @@
       "id": "b8-5b-price-quote-without-buyer-currency",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/rfq/price.go",
-      "old": "out, err = quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)",
-      "new": "out, err = quote(rev, \"\", in.LowerBoundAmount, in.UpperBoundAmount)",
+      "old": "out, err = quote(uitext.LocaleFrom(ctx), rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)",
+      "new": "out, err = quote(uitext.LocaleFrom(ctx), rev, \"\", in.LowerBoundAmount, in.UpperBoundAmount)",
       "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceStampsTheBuyerCurrencyOnTheRangeAndTheTotal$",
       "why": "整數區間進模組後沒有補買家幣別"
     },

@@ -11,11 +11,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type DelegatedMethod struct {
@@ -47,17 +49,17 @@ func (m *Module) operableStore(ctx context.Context, storeID int64) (seller.Store
 	case err != nil:
 		return seller.Store{}, err
 	case !state.Found:
-		return seller.Store{}, model.Deny(model.DenialStoreNotDelegable, "店家不存在")
+		return seller.Store{}, model.Deny(model.DenialStoreNotDelegable, text.DelegationStoreNotFound(uitext.LocaleFrom(ctx)))
 	case state.Closed:
-		return seller.Store{}, model.Deny(model.DenialStoreClosed, "%s", state.UnavailableText)
+		return seller.Store{}, model.Deny(model.DenialStoreClosed, state.UnavailableText)
 	case !state.Operable:
-		return seller.Store{}, model.Deny(model.DenialStoreNotOperable, "%s", state.UnavailableText)
+		return seller.Store{}, model.Deny(model.DenialStoreNotOperable, state.UnavailableText)
 	}
 	return st, nil
 }
 
 func (m *Module) AuthorizeDelegated(ctx context.Context, c DelegatedCaller) error {
-	err := model.CheckSession(c.Session, c.Method.Capability)
+	err := model.CheckSession(ctx, c.Session, c.Method.Capability)
 	if err != nil {
 		m.recordFailure(ctx, c, DelegatedWrite{}, err)
 	}
@@ -65,7 +67,7 @@ func (m *Module) AuthorizeDelegated(ctx context.Context, c DelegatedCaller) erro
 }
 
 func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error {
-	err := model.CheckSession(c.Session, c.Method.Capability)
+	err := model.CheckSession(ctx, c.Session, c.Method.Capability)
 	var st seller.Store
 	if err == nil {
 		st, err = m.operableStore(ctx, c.Session.Target.StoreID)
@@ -104,7 +106,7 @@ func (m *Module) recordRead(ctx context.Context, c DelegatedCaller, resourceID s
 }
 
 func (m *Module) CheckDelegated(ctx context.Context, c DelegatedCaller) error {
-	err := model.CheckSession(c.Session, c.Method.Capability)
+	err := model.CheckSession(ctx, c.Session, c.Method.Capability)
 	if err == nil {
 		_, err = m.operableStore(ctx, c.Session.Target.StoreID)
 	}
@@ -112,7 +114,7 @@ func (m *Module) CheckDelegated(ctx context.Context, c DelegatedCaller) error {
 }
 
 func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
-	if err := model.CheckSession(c.Session, c.Method.Capability); err != nil {
+	if err := model.CheckSession(ctx, c.Session, c.Method.Capability); err != nil {
 		return err
 	}
 	st, err := m.operableStore(ctx, c.Session.Target.StoreID)

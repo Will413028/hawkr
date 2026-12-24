@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type DelegationTarget struct {
@@ -50,7 +52,7 @@ type DelegationPreflight struct {
 	Allowed bool
 
 	Denial      DelegationDenial
-	DeniedLabel string
+	DeniedLabel uitext.Message
 
 	Target        DelegationTarget
 	TargetKnown   bool

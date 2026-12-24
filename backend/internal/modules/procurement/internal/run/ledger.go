@@ -11,8 +11,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -101,7 +103,7 @@ func (l Ledger) append(ctx context.Context, runID uuid.UUID, eventType string, p
 func (l Ledger) missingOrTerminal(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
 	r, err := q.GetRun(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這個 run")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return fmt.Errorf("run：讀取 run：%w", err)
@@ -146,20 +148,20 @@ func (l Ledger) lockAskingOf(ctx context.Context, runID uuid.UUID) error {
 	q := store.New(l.DB.Conn(ctx))
 	r, err := q.GetRun(ctx, runID)
 	if err != nil {
-		return lockErr(err, "讀取 run")
+		return lockErr(uitext.LocaleFrom(ctx), err, "讀取 run")
 	}
 	if r.InterruptID == nil {
 		return nil
 	}
 	irq, err := q.GetInterrupt(ctx, *r.InterruptID)
 	if err != nil {
-		return lockErr(err, "讀取被回答的中斷")
+		return lockErr(uitext.LocaleFrom(ctx), err, "讀取被回答的中斷")
 	}
 	if _, err := q.LockRun(ctx, irq.RunID); err != nil {
-		return lockErr(err, "鎖提問的 run")
+		return lockErr(uitext.LocaleFrom(ctx), err, "鎖提問的 run")
 	}
 	if _, err := q.LockInterrupt(ctx, irq.ID); err != nil {
-		return lockErr(err, "鎖被回答的中斷")
+		return lockErr(uitext.LocaleFrom(ctx), err, "鎖被回答的中斷")
 	}
 	return nil
 }
@@ -170,14 +172,14 @@ func (l Ledger) lockRun(ctx context.Context, runID uuid.UUID) (store.Procurement
 	}
 	r, err := store.New(l.DB.Conn(ctx)).LockRun(ctx, runID)
 	if err != nil {
-		return store.ProcurementAgentRun{}, lockErr(err, "鎖 run")
+		return store.ProcurementAgentRun{}, lockErr(uitext.LocaleFrom(ctx), err, "鎖 run")
 	}
 	return r, nil
 }
 
-func lockErr(err error, what string) error {
+func lockErr(l uitext.Locale, err error, what string) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這個 run")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(l))
 	}
 	return fmt.Errorf("run：%s：%w", what, err)
 }
@@ -249,7 +251,7 @@ func (l Ledger) commitAnswer(ctx context.Context, interruptID uuid.UUID) error {
 func (l Ledger) rejectedTransition(ctx context.Context, q *store.Queries, runID uuid.UUID, to string) error {
 	r, err := q.LockRun(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這個 run")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return fmt.Errorf("run：讀取 run：%w", err)

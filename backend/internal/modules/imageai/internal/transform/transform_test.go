@@ -9,10 +9,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var (
@@ -329,5 +331,19 @@ func TestCallerCancellationStillRefunds(t *testing.T) {
 	_, err := r.svc.Transform(ctx, input())
 	if !errors.Is(err, context.Canceled) || len(r.quota.refunds) != 1 {
 		t.Fatalf("err = %v refunds = %v", err, r.quota.refunds)
+	}
+}
+
+func TestAnEmptyImageAnswersInTheRequestLocale(t *testing.T) {
+	in := input()
+	in.Image = nil
+	_, err := newRig(nil).svc.Transform(uitext.WithLocale(t.Context(), uitext.EN), in)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("err = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	if !ok || locale != uitext.EN || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("sentence = %q %q %v", sentence, locale, ok)
 	}
 }

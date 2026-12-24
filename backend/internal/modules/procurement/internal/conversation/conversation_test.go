@@ -1,13 +1,19 @@
 package conversation
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"math"
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"uuid"
 )
 
@@ -45,17 +51,33 @@ func TestDecodeTokenRoundTripsAndRejectsTimestampsOutsideTimestamptzRange(t *tes
 
 func TestValidTitleRejectsEveryLineBreakAndControlRune(t *testing.T) {
 	for _, r := range []rune{'\n', '\r', '\u000b', '\u000c', '\u0085', ' ', ' ', '\t', 0, '\u007f'} {
-		if _, err := ValidTitle("前" + string(r) + "後"); err == nil {
+		if _, err := ValidTitle(uitext.ZhTW, "前"+string(r)+"後"); err == nil {
 			t.Errorf("U+%04X 在標題中間要被拒絕", r)
 		}
 	}
-	if got, err := ValidTitle("  蘋果　採購 "); err != nil || got != "蘋果　採購" {
+	if got, err := ValidTitle(uitext.ZhTW, "  蘋果　採購 "); err != nil || got != "蘋果　採購" {
 		t.Errorf("一般標題 = %q %v", got, err)
 	}
-	if _, err := ValidTitle(strings.Repeat("字", MaxTitleRunes+1)); err == nil {
+	if _, err := ValidTitle(uitext.ZhTW, strings.Repeat("字", MaxTitleRunes+1)); err == nil {
 		t.Error("超過長度要被拒絕")
 	}
-	if _, err := ValidTitle("   "); err == nil {
+	if _, err := ValidTitle(uitext.ZhTW, "   "); err == nil {
 		t.Error("只有分行符的標題要被拒絕")
+	}
+}
+
+func TestRenameRefusalSpeaksTheRequestLocale(t *testing.T) {
+	err := Service{}.Rename(uitext.WithLocale(context.Background(), uitext.EN), 1, uuid.NewV7(), "")
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("Rename = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	want := proctext.ErrorTitleInvalid(uitext.EN, proctext.ErrorTitleInvalidArgs{Max: MaxTitleRunes}).String()
+	if !ok || locale != uitext.EN || sentence != want {
+		t.Fatalf("sentence = %q %q %v, want %q", sentence, locale, ok, want)
+	}
+	if strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("English sentence carries Han text: %q", sentence)
 	}
 }

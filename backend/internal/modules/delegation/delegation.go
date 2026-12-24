@@ -98,7 +98,7 @@ func readStore(ctx context.Context, s Seller, storeID int64) (seller.Store, mode
 	reasons := st.ActionUnavailableReasons(seller.StoreActionDelegate)
 	out.Operable = len(reasons) == 0
 	if !out.Operable {
-		out.UnavailableText = seller.StoreActionUnavailableText(reasons[0], seller.StoreActionDelegate).Text
+		out.UnavailableText = seller.StoreActionUnavailableText(reasons[0], seller.StoreActionDelegate)
 	}
 	return st, out, nil
 }
@@ -375,7 +375,7 @@ const DenialStoreClosed = model.DenialStoreClosed
 
 func DenialCodes() map[DelegationDenial]string { return model.DenialCodes() }
 
-func DenySessionNotFound() error { return model.SessionNotFound() }
+func DenySessionNotFound(ctx context.Context) error { return model.SessionNotFound(ctx) }
 
 func DenialOfCode(code string) (DelegationDenial, bool) { return model.DenialOfCode(code) }
 

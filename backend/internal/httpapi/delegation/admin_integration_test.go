@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pg *testdb.Server
@@ -390,7 +391,8 @@ func TestIncompleteCapabilitiesAreRejectedByTheModuleThroughTheHandler(t *testin
 		Source: adminpb.AuthorizationSource_AUTHORIZATION_SOURCE_CONTRACT, SourceReference: "CT-1",
 		Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH}, OperationReason: "signed",
 	}))
-	if err == nil || !strings.Contains(err.Error(), "PRODUCTS_READ") {
+	label, _ := uitext.Staff().DelegationCapability("PRODUCTS_READ")
+	if err == nil || !strings.Contains(err.Error(), label.String()) {
 		t.Fatalf("err = %v", err)
 	}
 }

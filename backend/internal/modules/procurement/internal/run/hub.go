@@ -10,8 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"uuid"
 
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const MaxSubscriptions = 500
@@ -57,11 +59,11 @@ type Subscription struct {
 	hub   *Hub
 }
 
-func (h *Hub) Subscribe(runID uuid.UUID) (*Subscription, error) {
+func (h *Hub) Subscribe(l uitext.Locale, runID uuid.UUID) (*Subscription, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.count >= h.max {
-		return nil, apperr.ResourceExhausted(5*time.Second, "目前觀看的人數太多，請稍後再試")
+		return nil, apperr.ForUser(apperr.KindResourceExhausted, proctext.ErrorTooManyWatchers(l)).WithRetryAfter(5 * time.Second)
 	}
 	s := &Subscription{C: make(chan struct{}, 1), runID: runID, hub: h}
 	if h.subs[runID] == nil {

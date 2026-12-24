@@ -611,7 +611,7 @@ func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 		t.Fatal("LISTEN 連線沒有建立")
 	}
 	acct := f.newAccount(t)
-	sub, err := hub.Subscribe(stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, 0)
+	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

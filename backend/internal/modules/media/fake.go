@@ -72,13 +72,13 @@ func (f *Fake) Confirm(ctx context.Context, u Uploader, token string, want Visib
 		return ConfirmedAsset{}, f.FailConfirm
 	}
 	if u.ID <= 0 || strings.TrimSpace(token) == "" || strings.HasPrefix(token, "bad") {
-		return ConfirmedAsset{}, apperr.InvalidInput("圖片上傳已失效，請重新上傳")
+		return ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadExpired(uitext.LocaleFrom(ctx)))
 	}
 	if vis, ok := f.Staged[token]; ok && vis != want {
 		if want == VisibilitySecure {
-			return ConfirmedAsset{}, apperr.InvalidInput("%s", text.MediaVisibilitySecureRequired(uitext.LocaleFrom(ctx)).Text)
+			return ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilitySecureRequired(uitext.LocaleFrom(ctx)))
 		}
-		return ConfirmedAsset{}, apperr.InvalidInput("%s", text.MediaVisibilityPublicRequired(uitext.LocaleFrom(ctx)).Text)
+		return ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilityPublicRequired(uitext.LocaleFrom(ctx)))
 	}
 	id := AssetFor(token)
 	key := "public/" + token + ".jpg"
@@ -102,7 +102,7 @@ func (f *Fake) CopyPublic(ctx context.Context, u Uploader, sourceID uuid.UUID) (
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "copy-public "+sourceID.String())
 	if f.deleted[sourceID] || u.ID <= 0 {
-		return PutPublicResult{}, apperr.NotFound("找不到圖片")
+		return PutPublicResult{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
 	f.copies++
 	token := fmt.Sprintf("copy-%d-%s", f.copies, sourceID)
@@ -149,7 +149,7 @@ func (f *Fake) CopyToSecure(ctx context.Context, u Uploader, sourceID uuid.UUID)
 	f.calls = append(f.calls, "copy-to-secure "+sourceID.String())
 	src, known := f.confirmed[sourceID]
 	if f.deleted[sourceID] || u.ID <= 0 || (known && src.Visibility != VisibilityPublic) {
-		return uuid.UUID{}, apperr.NotFound("找不到圖片")
+		return uuid.UUID{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
 	id := uuid.New()
 	f.confirmed[id] = ConfirmedAsset{ID: id, Visibility: VisibilitySecure, SizeBytes: 1}
@@ -184,7 +184,7 @@ func (f *Fake) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser
 	}
 	data, ok := f.secure[assetID]
 	if !ok || f.deleted[assetID] {
-		return nil, "", apperr.NotFound("找不到檔案")
+		return nil, "", apperr.DeveloperOnly(apperr.KindNotFound, "file not found")
 	}
 	return io.NopCloser(bytes.NewReader(data)), http.DetectContentType(data), nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 )
 
 func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error) {
@@ -20,15 +21,15 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 	}
 	switch {
 	case f.AdminID != nil && *f.AdminID <= 0:
-		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "actorAdminId 不正確")
+		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
 	case f.StoreID != nil && *f.StoreID <= 0:
-		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "targetStoreId 不正確")
+		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
 	case f.Action != "" && !f.Action.Known():
-		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "action 篩選值不正確")
+		return model.AuditLogPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "action filter is invalid")
 	case f.ResourceType != "" && !f.ResourceType.Valid():
-		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "resourceType 篩選值不正確")
+		return model.AuditLogPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "resourceType filter is invalid")
 	case f.Result != "" && f.Result != model.AuditSucceeded && f.Result != model.AuditFailed && f.Result != model.AuditReplayed:
-		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, "result 篩選值不正確")
+		return model.AuditLogPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "result filter is invalid")
 	}
 	if err := model.ValidateRange(f.From, f.To); err != nil {
 		return model.AuditLogPage{}, err

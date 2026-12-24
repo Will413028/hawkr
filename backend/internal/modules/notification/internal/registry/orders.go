@@ -264,7 +264,7 @@ var orderShippedBuyer = Define(Definition[OrderShippedParams]{
 			if !ok {
 				return Content{}, badParams("承運商代碼 %q 沒有顯示文字", p.Carrier)
 			}
-			return Content{Title: title, Body: text.OrderShippedBuyerBodyCarrier(l, text.OrderShippedBuyerBodyCarrierArgs{OrderNo: p.OrderNo, Carrier: label.Text, TrackingNo: p.TrackingNo})}, nil
+			return Content{Title: title, Body: text.OrderShippedBuyerBodyCarrier(l, text.OrderShippedBuyerBodyCarrierArgs{OrderNo: p.OrderNo, Carrier: label.String(), TrackingNo: p.TrackingNo})}, nil
 		}
 		return Content{Title: title, Body: text.OrderShippedBuyerBodyOther(l, text.OrderShippedBuyerBodyOtherArgs{OrderNo: p.OrderNo, TrackingNo: p.TrackingNo})}, nil
 	},

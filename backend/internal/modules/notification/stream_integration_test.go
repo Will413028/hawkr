@@ -37,7 +37,7 @@ func listen(t *testing.T, m *Module) {
 
 func watch(t *testing.T, f *fixture, p WatchParams) Watcher {
 	t.Helper()
-	s, err := f.module.Watch(p)
+	s, err := f.module.Watch(t.Context(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestStreamCapPerAccountIsEnforcedByWatch(t *testing.T) {
 	for range MaxStreamsPerAccount {
 		watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	}
-	if _, err := f.module.Watch(WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7}); apperr.KindOf(err) != apperr.KindResourceExhausted {
+	if _, err := f.module.Watch(t.Context(), WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7}); apperr.KindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限應回 resource_exhausted：%v", err)
 	}
 }
@@ -152,7 +152,7 @@ func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	listen(t, serve)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
-	sub, err := serve.Watch(WatchParams{AccountID: acct, Audience: AudienceBuyer})
+	sub, err := serve.Watch(t.Context(), WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	if err != nil {
 		t.Fatal(err)
 	}

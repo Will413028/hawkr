@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -105,7 +106,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error
 			return fmt.Errorf("run：讀取刪掉的送出鍵：%w", err)
 		}
 		if deleted {
-			return apperr.NotFound("這次送出的對話已經刪除")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationDeleted(uitext.LocaleFrom(ctx)))
 		}
 		now := s.Ledger.Now()
 		if err := s.checkRequest(ctx, q, in); err != nil {
@@ -131,7 +132,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error
 		if quotaStart != nil {
 			if _, err := q.ConsumeUsage(ctx, store.ConsumeUsageParams{BuyerID: in.BuyerID, PeriodStart: in.PeriodStart, Now: now, QuotaLimit: in.QuotaLimit}); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
-					return apperr.ResourceExhausted(0, "agent quota for the period is exhausted").
+					return apperr.DeveloperOnly(apperr.KindResourceExhausted, "agent quota for the period is exhausted").
 						WithReason(apperr.ReasonAgentMonthlyQuotaExceeded).
 						WithMetadata("remaining", "0").
 						WithMetadata("resetTime", in.PeriodEnd.UTC().Format(time.RFC3339))
@@ -192,7 +193,7 @@ func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID in
 			return fmt.Errorf("run：數需求進行中的 run：%w", err)
 		}
 		if n > 0 {
-			return apperr.FailedPrecondition("request already has a run in progress").WithReason(apperr.ReasonProcurementRunInProgress)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "request already has a run in progress").WithReason(apperr.ReasonProcurementRunInProgress)
 		}
 	}
 	active, err := q.CountBuyerActiveRuns(ctx, buyerID)
@@ -200,7 +201,7 @@ func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID in
 		return fmt.Errorf("run：數進行中的 run：%w", err)
 	}
 	if active >= int64(s.Limits.active()) {
-		return apperr.ResourceExhausted(5*time.Second, "同時進行中的採購已達上限，請等目前的完成後再送出")
+		return apperr.ForUser(apperr.KindResourceExhausted, proctext.ErrorTooManyRuns(uitext.LocaleFrom(ctx))).WithRetryAfter(5 * time.Second)
 	}
 	limit := s.Limits.perMinute()
 	recent, err := q.OldestBuyerRunsSince(ctx, store.OldestBuyerRunsSinceParams{BuyerID: buyerID, Since: now.Add(-submitWindow), MaxRows: limit})
@@ -209,7 +210,7 @@ func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID in
 	}
 	if len(recent) >= int(limit) {
 		wait := max(recent[len(recent)-1].Add(submitWindow).Sub(now), time.Second)
-		return apperr.ResourceExhausted(wait, "送出得太頻繁，請稍後再試")
+		return apperr.ForUser(apperr.KindResourceExhausted, proctext.ErrorSubmitTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
 	}
 	return nil
 }
@@ -328,5 +329,5 @@ func replay(ctx context.Context, q *store.Queries, r store.ProcurementAgentRun, 
 }
 
 func errReplayMismatch() error {
-	return apperr.InvalidInputOn([]string{"client_request_id"}, "同一個 client_request_id 的內容不同")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "client_request_id was already used with different content").On("client_request_id")
 }

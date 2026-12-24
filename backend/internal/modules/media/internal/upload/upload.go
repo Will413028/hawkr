@@ -133,30 +133,30 @@ func loc(ctx context.Context) uitext.Locale { return uitext.LocaleFrom(ctx) }
 
 func validate(ctx context.Context, in BeginInput) (BeginInput, error) {
 	if in.Size <= 0 {
-		return in, apperr.InvalidInputOn([]string{"size"}, "%s", text.MediaUploadSizeZero(loc(ctx)))
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadSizeZero(loc(ctx))).On("size")
 	}
 	if in.Size > model.MaxPublicUploadSize {
-		return in, apperr.InvalidInputOn([]string{"size"}, "%s", text.MediaUploadSizeTooLarge(loc(ctx), text.MediaUploadSizeTooLargeArgs{Max: int(model.MaxPublicUploadSize)}))
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadSizeTooLarge(loc(ctx), text.MediaUploadSizeTooLargeArgs{Max: int(model.MaxPublicUploadSize)})).On("size")
 	}
 	ct, ok := normalizeContentType(in.ContentType)
 	if !ok {
-		return in, apperr.InvalidInputOn([]string{"content_type"}, "%s", text.MediaUploadContentTypeUnsupported(loc(ctx)))
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadContentTypeUnsupported(loc(ctx))).On("content_type")
 	}
 	in.ContentType = ct
 	sum, err := base64.StdEncoding.DecodeString(in.MD5)
 	if err != nil || len(sum) != 16 {
-		return in, apperr.InvalidInputOn([]string{"md5"}, "%s", text.MediaUploadMd5Invalid(loc(ctx)))
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadMd5Invalid(loc(ctx))).On("md5")
 	}
 	return in, nil
 }
 
 func notFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.MediaUploadNotFound(loc(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.MediaUploadNotFound(loc(ctx)))
 }
 
 func checkUploader(ctx context.Context, u model.Uploader) error {
 	if u.ID <= 0 || u.Store != 0 && !u.Admin {
-		return apperr.InvalidInputOn([]string{"uploader"}, "%s", text.MediaUploaderInvalid(loc(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	return nil
 }
@@ -201,7 +201,7 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 		return BeginResult{}, err
 	}
 	if uploader.ID <= 0 {
-		return BeginResult{}, apperr.InvalidInputOn([]string{"uploader"}, "%s", text.MediaUploaderInvalid(loc(ctx)))
+		return BeginResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	in, err := validate(ctx, in)
 	if err != nil {
@@ -247,7 +247,7 @@ func (s *Service) Complete(ctx context.Context, uploader model.Uploader, token s
 			return fmt.Errorf("media：重讀暫存上傳：%w", err)
 		}
 		if st := model.UploadState(cur.State); st == model.StatePending || st == model.StateDeleting || st == model.StateDeleted {
-			return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 		}
 		return nil
 	})
@@ -305,10 +305,10 @@ func (s *Service) Confirm(ctx context.Context, uploader model.Uploader, token st
 		return ConfirmedAsset{}, fmt.Errorf("media：讀取認領：%w", err)
 	}
 	if model.ClaimKind(claim.Kind) == model.ClaimReclaimed {
-		return ConfirmedAsset{}, apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+		return ConfirmedAsset{}, apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 	}
 	if !claim.Here {
-		return ConfirmedAsset{}, model.MarkConfirmedElsewhere(apperr.FailedPrecondition("%s", text.MediaUploadAlreadyUsed(loc(ctx))))
+		return ConfirmedAsset{}, model.MarkConfirmedElsewhere(apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadAlreadyUsed(loc(ctx))))
 	}
 	if claim.AssetID == nil {
 		return ConfirmedAsset{}, fmt.Errorf("media：暫存上傳 %s 的 CONFIRMED 認領沒有資產", row.ID)
@@ -318,26 +318,26 @@ func (s *Service) Confirm(ctx context.Context, uploader model.Uploader, token st
 
 func visibilityMismatch(ctx context.Context, want model.Visibility) error {
 	if want == model.VisibilitySecure {
-		return apperr.InvalidInput("%s", text.MediaVisibilitySecureRequired(loc(ctx)).Text)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilitySecureRequired(loc(ctx)))
 	}
-	return apperr.InvalidInput("%s", text.MediaVisibilityPublicRequired(loc(ctx)).Text)
+	return apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilityPublicRequired(loc(ctx)))
 }
 
 func notConfirmable(ctx context.Context, row store.MediaStagedUpload, now time.Time) error {
 	switch model.UploadState(row.State) {
 	case model.StateRejected:
-		return apperr.FailedPrecondition("%s", text.MediaUploadRejected(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadRejected(loc(ctx)))
 	case model.StateDeleting, model.StateDeleted:
-		return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 	case model.StateReady:
 		if !row.ExpiresAt.After(now) {
-			return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 		}
-		return apperr.FailedPrecondition("%s", text.MediaUploadProcessing(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadProcessing(loc(ctx)))
 	case model.StatePending, model.StateUploading, model.StateUploaded, model.StateConfirmed:
-		return apperr.FailedPrecondition("%s", text.MediaUploadNotReady(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadNotReady(loc(ctx)))
 	}
-	return apperr.FailedPrecondition("%s", text.MediaUploadNotReady(loc(ctx)))
+	return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadNotReady(loc(ctx)))
 }
 
 func (s *Service) assetOf(ctx context.Context, assetID uuid.UUID, requireActive bool) (ConfirmedAsset, error) {
@@ -346,7 +346,7 @@ func (s *Service) assetOf(ctx context.Context, assetID uuid.UUID, requireActive 
 		return ConfirmedAsset{}, fmt.Errorf("media：讀取資產：%w", err)
 	}
 	if requireActive && deriveState(a) != model.AssetActive {
-		return ConfirmedAsset{}, apperr.FailedPrecondition("%s", text.MediaAssetUnavailable(loc(ctx)))
+		return ConfirmedAsset{}, apperr.ForUser(apperr.KindFailedPrecondition, text.MediaAssetUnavailable(loc(ctx)))
 	}
 	return ConfirmedAsset{ID: a.ID, ObjectKey: a.ObjectKey, Visibility: model.Visibility(a.Visibility), ContentType: a.ContentType, SizeBytes: a.SizeBytes}, nil
 }

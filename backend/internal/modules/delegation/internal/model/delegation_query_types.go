@@ -3,6 +3,8 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 )
 
 type AuditLogFilter struct {
@@ -25,7 +27,7 @@ type AuditLogPage struct {
 
 func ValidateRange(from, to *time.Time) error {
 	if from != nil && to != nil && from.After(*to) {
-		return Deny(DenialInvalidCommand, "dateFrom 不得晚於 dateTo")
+		return Deny(DenialInvalidCommand, text.DelegationAdminDateRangeInvalid())
 	}
 	return nil
 }

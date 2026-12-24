@@ -143,7 +143,7 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 	if _, err := st.Next(closedCtx); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後開著的訂閱應以 ErrClosed 結束：%v", err)
 	}
-	if _, err := h.Subscribe(buyer(1), 0); !errors.Is(err, ErrClosed) {
+	if _, err := h.Subscribe(t.Context(), buyer(1), 0); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後不再接受訂閱：%v", err)
 	}
 }

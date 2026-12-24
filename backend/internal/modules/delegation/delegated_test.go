@@ -379,7 +379,7 @@ func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
 		err  error
 		want string
 	}{
-		"denial":              {model.Deny(model.DenialSessionRevoked, "x"), "SESSION_REVOKED"},
+		"denial":              {model.DenyDeveloper(model.DenialSessionRevoked, "x"), "SESSION_REVOKED"},
 		"business reason":     {wrapped, "VERSION_CONFLICT"},
 		"not found":           {apperr.NotFound("x"), "NOT_FOUND"},
 		"invalid input":       {apperr.InvalidInput("x"), "INVALID_INPUT"},

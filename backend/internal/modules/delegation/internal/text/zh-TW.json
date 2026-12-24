@@ -1,0 +1,157 @@
+{
+  "default": {
+    "delegation.capability_missing": {
+      "message": "此工作階段未取得執行該操作的能力",
+      "description": "代行中的操作超出授予的能力。"
+    },
+    "delegation.record_not_found": {
+      "message": "找不到指定的代行紀錄",
+      "description": "賣家查看不存在的代行紀錄。"
+    },
+    "delegation.session_expired": {
+      "message": "代行工作階段已逾時",
+      "description": "代行已到期。"
+    },
+    "delegation.session_not_found": {
+      "message": "找不到指定的代行工作階段",
+      "description": "代行不存在或不屬於呼叫者。"
+    },
+    "delegation.session_revoked": {
+      "message": "代行工作階段已被撤銷",
+      "description": "代行已被撤銷。"
+    },
+    "delegation.store_not_found": {
+      "message": "店家不存在",
+      "description": "代行對象的店家不存在。"
+    }
+  },
+  "staff": {
+    "delegation.admin_actor_id_invalid": {
+      "message": "操作者 ID 不正確",
+      "description": "後台篩選的操作者 ID 不合法。"
+    },
+    "delegation.admin_authorization_active": {
+      "message": "此店家已開通代行營運授權",
+      "description": "重複開通。"
+    },
+    "delegation.admin_authorization_consent_required": {
+      "message": "授予訂單退款能力時，授權依據必須是賣家同意的依據（合約或工單）",
+      "description": "退款能力需要賣家同意。"
+    },
+    "delegation.admin_authorization_lapsed": {
+      "message": "此店家的代行營運授權已撤回或已到期，請重新開通",
+      "description": "授權失效。"
+    },
+    "delegation.admin_authorization_not_enabled": {
+      "message": "此店家尚未開通代行營運",
+      "description": "店家沒有代行授權。"
+    },
+    "delegation.admin_authorization_not_found": {
+      "message": "找不到此店家的代行營運授權設定",
+      "description": "調整或撤回不存在的授權。"
+    },
+    "delegation.admin_authorization_revoke_reason_length": {
+      "message": "撤回理由必須為 1–200 字",
+      "description": "撤回授權的理由長度不合。"
+    },
+    "delegation.admin_authorization_revoked": {
+      "message": "此店家的代行營運授權已撤回，請改用重新開通",
+      "description": "調整已撤回的授權。"
+    },
+    "delegation.admin_capabilities_empty": {
+      "message": "請至少選擇一項代行能力",
+      "description": "沒有選任何能力。"
+    },
+    "delegation.admin_capability_dependencies": {
+      "message": "所選的能力缺少必須一起授予的能力：{missing}",
+      "params": {
+        "missing": {
+          "type": "string"
+        }
+      },
+      "description": "能力相依不完整。"
+    },
+    "delegation.admin_capability_not_granted": {
+      "message": "請求的能力不在本次核發範圍內",
+      "description": "要求的能力超出可核發範圍。"
+    },
+    "delegation.admin_case_reference_invalid": {
+      "message": "案件編號{problem}",
+      "params": {
+        "problem": {
+          "type": "string"
+        }
+      },
+      "description": "案件編號格式不合。"
+    },
+    "delegation.admin_date_range_invalid": {
+      "message": "起始時間不得晚於結束時間",
+      "description": "篩選的時間區間顛倒。"
+    },
+    "delegation.admin_denied_permission": {
+      "message": "此管理員沒有代行權限",
+      "description": "管理員沒有代行權限。"
+    },
+    "delegation.admin_denied_store": {
+      "message": "此店家目前不可代行",
+      "description": "店家不可代行。"
+    },
+    "delegation.admin_denied_unavailable": {
+      "message": "目前不可代行",
+      "description": "其他不可代行的情形。"
+    },
+    "delegation.admin_display_code_invalid": {
+      "message": "工作階段代號格式不正確",
+      "description": "篩選的代號格式不合。"
+    },
+    "delegation.admin_effective_until_before_start": {
+      "message": "授權到期時間必須晚於授權生效時間",
+      "description": "到期時間早於生效時間。"
+    },
+    "delegation.admin_effective_until_past": {
+      "message": "授權到期時間必須晚於現在",
+      "description": "到期時間已過。"
+    },
+    "delegation.admin_operation_reason_length": {
+      "message": "操作理由必須為 1–200 字",
+      "description": "操作理由長度不合。"
+    },
+    "delegation.admin_session_actor_busy": {
+      "message": "您已有進行中的代行工作階段，請先結束",
+      "description": "管理員同時只能有一個代行。"
+    },
+    "delegation.admin_session_revoke_reason_length": {
+      "message": "撤銷理由必須為 1–200 字",
+      "description": "撤銷代行的理由長度不合。"
+    },
+    "delegation.admin_session_store_busy": {
+      "message": "此店家已有其他管理員正在代行",
+      "description": "店家同時只能有一個代行。"
+    },
+    "delegation.admin_source_reference_digit": {
+      "message": "依據編號必須包含至少一個數字",
+      "description": "依據編號沒有數字。"
+    },
+    "delegation.admin_source_reference_length": {
+      "message": "依據編號長度必須介於 4 與 200 之間",
+      "description": "依據編號長度不合。"
+    },
+    "delegation.admin_store_gone": {
+      "message": "此店家不存在或已刪除，無法開通代行營運",
+      "description": "開通對象不存在。"
+    },
+    "delegation.admin_store_id_invalid": {
+      "message": "店家 ID 不正確",
+      "description": "後台篩選的店家 ID 不合法。"
+    },
+    "delegation.admin_ttl_out_of_range": {
+      "message": "代行時間必須介於 1 與 {max} 秒之間",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "代行時間超出範圍。"
+    }
+  }
+}

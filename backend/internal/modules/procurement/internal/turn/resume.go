@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -46,7 +47,7 @@ func (r Resumer) Resume(ctx context.Context, in ResumeInput) (Resumed, error) {
 	q := store.New(r.Submitter.DB.Conn(ctx))
 	irq, err := q.GetInterruptForBuyer(ctx, store.GetInterruptForBuyerParams{ID: in.InterruptID, BuyerID: in.BuyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Resumed{}, apperr.NotFound("找不到這個中斷")
+		return Resumed{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorInterruptNotFound(in.Locale))
 	}
 	if err != nil {
 		return Resumed{}, fmt.Errorf("turn：讀取中斷：%w", err)
@@ -56,7 +57,7 @@ func (r Resumer) Resume(ctx context.Context, in ResumeInput) (Resumed, error) {
 		if err := json.Unmarshal(irq.Payload, &p); err != nil {
 			return Resumed{}, fmt.Errorf("turn：解析中斷 payload：%w", err)
 		}
-		if err := checkShape(p, in); err != nil {
+		if err := checkShape(in.Locale, p, in); err != nil {
 			return Resumed{}, err
 		}
 	}
@@ -74,20 +75,20 @@ func (r Resumer) Resume(ctx context.Context, in ResumeInput) (Resumed, error) {
 	return Resumed{RunID: got.ID, Status: got.Status}, nil
 }
 
-func checkShape(p InterruptPayload, in ResumeInput) error {
+func checkShape(l uitext.Locale, p InterruptPayload, in ResumeInput) error {
 	if utf8.RuneCountInString(trimtext.Trim(in.FreeText)) > MaxFreeTextRunes {
-		return apperr.InvalidInputOn([]string{fieldFreeText}, "回答的文字不能超過 %d 個字元", MaxFreeTextRunes)
+		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorAnswerTooLong(l, proctext.ErrorAnswerTooLongArgs{Max: MaxFreeTextRunes})).On(fieldFreeText)
 	}
 	switch CheckAnswer(p, Answer{OptionID: in.OptionID, FreeText: in.FreeText}) {
 	case "":
 		return nil
 	case InvalidNeedExactlyOne:
-		return apperr.InvalidInputOn([]string{fieldOptionID, fieldFreeText}, "要選一個選項，或輸入文字")
+		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorOptionOrTextRequired(l)).On(fieldOptionID, fieldFreeText)
 	case InvalidBlankText:
-		return apperr.InvalidInputOn([]string{fieldFreeText}, "回答的文字不能是空白")
+		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorAnswerBlank(l)).On(fieldFreeText)
 	case InvalidOptionNotOnCard:
-		return apperr.InvalidInputOn([]string{fieldOptionID}, "這個選項不在待回答的問題上")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "option is not on the pending question").On(fieldOptionID)
 	case InvalidUnknownStage, InvalidResolutionReject:
 	}
-	return apperr.InvalidInputOn([]string{fieldOptionID, fieldFreeText}, "這個問題無法用這個回答接續")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "the question cannot be resumed with this answer").On(fieldOptionID, fieldFreeText)
 }

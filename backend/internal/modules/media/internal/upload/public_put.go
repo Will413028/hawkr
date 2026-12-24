@@ -28,13 +28,13 @@ type PublicPutResult struct {
 func (s *Service) preparePublic(ctx context.Context, body io.Reader) (image.Result, error) {
 	data, err := io.ReadAll(&capReader{r: body, max: model.MaxPublicUploadSize})
 	if errors.Is(err, errTooLarge) {
-		return image.Result{}, apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaPublicUploadTooLarge(loc(ctx), text.MediaPublicUploadTooLargeArgs{Max: int(model.MaxPublicUploadSize)}))
+		return image.Result{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicUploadTooLarge(loc(ctx), text.MediaPublicUploadTooLargeArgs{Max: int(model.MaxPublicUploadSize)})).On("body")
 	}
 	if err != nil {
 		return image.Result{}, fmt.Errorf("media：讀取公開上傳：%w", err)
 	}
 	if len(data) == 0 {
-		return image.Result{}, apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaPublicContentEmpty(loc(ctx)))
+		return image.Result{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicContentEmpty(loc(ctx))).On("body")
 	}
 	release, err := acquire(ctx, s.publicSlots, true, nil)
 	if err != nil {
@@ -50,7 +50,7 @@ func publicErr(ctx context.Context, err error) error {
 	case err == nil:
 		return nil
 	case isImageRejection(err):
-		return apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaPublicContentUnsupported(loc(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicContentUnsupported(loc(ctx))).On("body")
 	case isProcessingFailure(err):
 		return fmt.Errorf("media：處理公開圖片失敗：%w", err)
 	}
@@ -62,7 +62,7 @@ func (s *Service) PutPublic(ctx context.Context, uploader model.Uploader, body i
 		return PublicPutResult{}, err
 	}
 	if uploader.ID <= 0 {
-		return PublicPutResult{}, apperr.InvalidInputOn([]string{"uploader"}, "%s", text.MediaUploaderInvalid(loc(ctx)))
+		return PublicPutResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	res, err := s.preparePublic(ctx, body)
 	if err != nil {

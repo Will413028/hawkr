@@ -201,8 +201,8 @@ type WatchParams struct {
 	StoreID   int64
 }
 
-func (m *Module) Watch(p WatchParams) (Watcher, error) {
-	sub, err := m.hub.Subscribe(stream.Key{AccountID: p.AccountID, Audience: p.Audience}, p.StoreID)
+func (m *Module) Watch(ctx context.Context, p WatchParams) (Watcher, error) {
+	sub, err := m.hub.Subscribe(ctx, stream.Key{AccountID: p.AccountID, Audience: p.Audience}, p.StoreID)
 	if err != nil {
 		return nil, err
 	}

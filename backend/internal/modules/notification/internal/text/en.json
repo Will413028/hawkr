@@ -546,6 +546,9 @@
     "store_unsuspended.title": {
       "message": "Your store suspension has been lifted"
     },
+    "stream.too_many": {
+      "message": "Too many tabs are receiving notifications. Close the ones you are not using and try again."
+    },
     "transfer_succeeded_seller.body": {
       "message": "Order proceeds were sent to your payout account at {time}. See the Wallet for details."
     },

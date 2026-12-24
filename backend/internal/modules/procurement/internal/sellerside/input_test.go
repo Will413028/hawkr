@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var base = time.Date(2026, 11, 24, 3, 4, 5, 123456789, time.UTC)
@@ -36,7 +37,7 @@ func TestNormalizeQuoteCanonicalizesTextAndTheDate(t *testing.T) {
 	in := validInput()
 	promised := time.Date(2026, 12, 1, 23, 30, 0, 0, time.FixedZone("x", 8*3600))
 	in.PromisedDeliveryDate = &promised
-	n, err := normalizeQuote(in)
+	n, err := normalizeQuote(uitext.ZhTW, in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestNormalizeQuoteCanonicalizesTextAndTheDate(t *testing.T) {
 }
 
 func TestQuoteHashEqualsTheHashOfTheStoredValues(t *testing.T) {
-	n, err := normalizeQuote(validInput())
+	n, err := normalizeQuote(uitext.ZhTW, validInput())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestNormalizeQuoteRejects(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			in := validInput()
 			c.mutate(&in)
-			_, err := normalizeQuote(in)
+			_, err := normalizeQuote(uitext.ZhTW, in)
 			msg := fieldOf(t, err)
 			if !strings.Contains(msg, c.field) {
 				t.Errorf("訊息 %q 要指出欄位 %s", msg, c.field)
@@ -117,7 +118,7 @@ func TestNormalizeQuoteAcceptsBoundaries(t *testing.T) {
 	in.SpecNote = strings.Repeat("字", 1000)
 	in.OfferedQuantity = model.MaxQuantity
 	in.GoodsAmount, in.ShippingAmount, in.TotalAmount = 0, 0, 0
-	if _, err := normalizeQuote(in); err != nil {
+	if _, err := normalizeQuote(uitext.ZhTW, in); err != nil {
 		t.Fatalf("邊界值要通過：%v", err)
 	}
 }
@@ -126,7 +127,7 @@ func TestHandlingDaysRange(t *testing.T) {
 	for _, days := range []int32{model.MinHandlingDays, model.MaxHandlingDays} {
 		in := validInput()
 		in.HandlingDays = &days
-		n, err := normalizeQuote(in)
+		n, err := normalizeQuote(uitext.ZhTW, in)
 		if err != nil || *n.HandlingDays != days {
 			t.Errorf("處理天數 %d 要可送出：%+v、%v", days, n, err)
 		}

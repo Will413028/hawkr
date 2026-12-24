@@ -19,7 +19,7 @@ func (s *Service) ListStyles(ctx context.Context, category *model.StyleCategory)
 	filter := ""
 	if category != nil {
 		if !validCategory(*category) {
-			return nil, apperr.InvalidInputOn([]string{"Category"}, "%s", text.StyleCategoryInvalid(loc(ctx)))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.StyleCategoryInvalid(loc(ctx))).On("Category")
 		}
 		filter = string(*category)
 	}
@@ -49,11 +49,11 @@ func validateText(ctx context.Context, label, prompt string) (string, string, er
 	l := loc(ctx)
 	label = trimtext.Trim(label)
 	if label == "" {
-		return "", "", apperr.InvalidInputOn([]string{"Label"}, "%s", text.AdminStyleLabelRequired(l))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.AdminStyleLabelRequired(l)).On("Label")
 	}
 	prompt = trimtext.Trim(prompt)
 	if n := utf8.RuneCountInString(prompt); n == 0 || n > model.MaxPromptRunes {
-		return "", "", apperr.InvalidInputOn([]string{"Prompt"}, "%s", text.TransformPromptLength(l, text.TransformPromptLengthArgs{Max: model.MaxPromptRunes}))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformPromptLength(l, text.TransformPromptLengthArgs{Max: model.MaxPromptRunes})).On("Prompt")
 	}
 	return label, prompt, nil
 }
@@ -61,18 +61,18 @@ func validateText(ctx context.Context, label, prompt string) (string, string, er
 func (s *Service) CreateStyle(ctx context.Context, in model.CreateStyleInput) (model.AdminStyle, error) {
 	l := loc(ctx)
 	if !validCategory(in.Category) {
-		return model.AdminStyle{}, apperr.InvalidInputOn([]string{"Category"}, "%s", text.StyleCategoryInvalid(l))
+		return model.AdminStyle{}, apperr.ForUser(apperr.KindInvalidInput, text.StyleCategoryInvalid(l)).On("Category")
 	}
 	name := trimtext.Trim(in.Name)
 	if name == "" {
-		return model.AdminStyle{}, apperr.InvalidInputOn([]string{"Name"}, "%s", text.AdminStyleNameRequired(l))
+		return model.AdminStyle{}, apperr.ForUser(apperr.KindInvalidInput, text.AdminStyleNameRequired(l)).On("Name")
 	}
 	label, prompt, err := validateText(ctx, in.Label, in.Prompt)
 	if err != nil {
 		return model.AdminStyle{}, err
 	}
 	if in.ThumbnailToken == "" {
-		return model.AdminStyle{}, apperr.InvalidInputOn([]string{"ThumbnailToken"}, "%s", text.AdminStyleThumbnailRequired(l))
+		return model.AdminStyle{}, apperr.ForUser(apperr.KindInvalidInput, text.AdminStyleThumbnailRequired(l)).On("ThumbnailToken")
 	}
 	id := s.d.NewID()
 	var row store.ImageaiStyle
@@ -89,7 +89,7 @@ func (s *Service) CreateStyle(ctx context.Context, in model.CreateStyleInput) (m
 		})
 		switch {
 		case isUnique(err, nameConstraint):
-			return apperr.AlreadyExists("%s", text.AdminStyleNameTaken(l))
+			return apperr.ForUser(apperr.KindAlreadyExists, text.AdminStyleNameTaken(l))
 		case err != nil:
 			return fmt.Errorf("admin：新增風格：%w", err)
 		}
@@ -104,7 +104,7 @@ func (s *Service) CreateStyle(ctx context.Context, in model.CreateStyleInput) (m
 func (s *Service) UpdateStyle(ctx context.Context, in model.UpdateStyleInput) (model.AdminStyle, error) {
 	l := loc(ctx)
 	if in.Version <= 0 {
-		return model.AdminStyle{}, apperr.InvalidInputOn([]string{"Version"}, "必須提供讀取時的版本")
+		return model.AdminStyle{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "version is required").On("Version")
 	}
 	label, prompt, err := validateText(ctx, in.Label, in.Prompt)
 	if err != nil {
@@ -134,7 +134,7 @@ func (s *Service) UpdateStyle(ctx context.Context, in model.UpdateStyleInput) (m
 			key, newAsset = thumb.ObjectKey, &thumb.ID
 		}
 		if old.IsDefault && !in.Enabled {
-			return apperr.FailedPrecondition("%s", text.AdminStyleDefaultMustBeEnabled(l))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.AdminStyleDefaultMustBeEnabled(l))
 		}
 		row, err = q.UpdateStyle(ctx, store.UpdateStyleParams{
 			ID: in.ID, Label: label, Prompt: prompt, ThumbnailKey: key, ThumbnailAssetID: newAsset, DisplayOrder: in.DisplayOrder,
@@ -184,7 +184,7 @@ func (s *Service) SetDefault(ctx context.Context, actor model.Actor, id uuid.UUI
 			return styleStale(ctx)
 		}
 		if !target.Enabled {
-			return apperr.FailedPrecondition("%s", text.AdminStyleDefaultMustBeEnabled(loc(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.AdminStyleDefaultMustBeEnabled(loc(ctx)))
 		}
 		if target.IsDefault {
 			out = target
@@ -240,7 +240,7 @@ func (s *Service) DeleteStyle(ctx context.Context, actor model.Actor, id uuid.UU
 			return styleStale(ctx)
 		}
 		if old.IsDefault {
-			return apperr.FailedPrecondition("%s", text.AdminStyleDefaultCannotDelete(loc(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.AdminStyleDefaultCannotDelete(loc(ctx)))
 		}
 		if _, err := q.DeleteStyle(ctx, id); err != nil {
 			return fmt.Errorf("admin：刪除風格 %s：%w", id, err)

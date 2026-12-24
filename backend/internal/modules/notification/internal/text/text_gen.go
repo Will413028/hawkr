@@ -94,6 +94,38 @@ func AfterSaleWithdrawnSellerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "售後申請已撤回", Locale: uitext.ZhTW}
 }
 
+func AnnouncementAdminAudienceDuplicate() uitext.Message {
+	return uitext.Message{Text: "受眾不可重複", Locale: uitext.ZhTW}
+}
+
+func AnnouncementAdminAudienceRequired() uitext.Message {
+	return uitext.Message{Text: "請至少選擇一個受眾", Locale: uitext.ZhTW}
+}
+
+func AnnouncementAdminBodyRequired() uitext.Message {
+	return uitext.Message{Text: "請輸入內文", Locale: uitext.ZhTW}
+}
+
+type AnnouncementAdminBodyTooLongArgs struct {
+	Max int
+}
+
+func AnnouncementAdminBodyTooLong(a AnnouncementAdminBodyTooLongArgs) uitext.Message {
+	return uitext.Message{Text: "內文不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+func AnnouncementAdminTitleRequired() uitext.Message {
+	return uitext.Message{Text: "請輸入標題", Locale: uitext.ZhTW}
+}
+
+type AnnouncementAdminTitleTooLongArgs struct {
+	Max int
+}
+
+func AnnouncementAdminTitleTooLong(a AnnouncementAdminTitleTooLongArgs) uitext.Message {
+	return uitext.Message{Text: "標題不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
 func AudienceInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -1118,6 +1150,38 @@ func ReportResolvedTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "你的檢舉有結果了", Locale: uitext.ZhTW}
 }
 
+func ResendAdminDaysNegative() uitext.Message {
+	return uitext.Message{Text: "天數不可為負數", Locale: uitext.ZhTW}
+}
+
+func ResendAdminEndInFuture() uitext.Message {
+	return uitext.Message{Text: "失敗時間窗的終點不可在未來", Locale: uitext.ZhTW}
+}
+
+func ResendAdminEndRequired() uitext.Message {
+	return uitext.Message{Text: "需要失敗時間窗的終點", Locale: uitext.ZhTW}
+}
+
+func ResendAdminMaxCountNegative() uitext.Message {
+	return uitext.Message{Text: "筆數不可為負數", Locale: uitext.ZhTW}
+}
+
+func ResendAdminStartNotBeforeEnd() uitext.Message {
+	return uitext.Message{Text: "失敗時間窗的起點必須早於終點", Locale: uitext.ZhTW}
+}
+
+func ResendAdminStartRequired() uitext.Message {
+	return uitext.Message{Text: "需要失敗時間窗的起點", Locale: uitext.ZhTW}
+}
+
+type ResendAdminWindowTooLongArgs struct {
+	Max int
+}
+
+func ResendAdminWindowTooLong(a ResendAdminWindowTooLongArgs) uitext.Message {
+	return uitext.Message{Text: "失敗時間窗不可超過 " + strconv.Itoa(a.Max) + " 天", Locale: uitext.ZhTW}
+}
+
 type ReturnApprovedBuyerBodyArgs struct {
 	Deadline string
 	OrderNo  string
@@ -1820,6 +1884,14 @@ func StoreUnsuspendedTitle(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Your store suspension has been lifted", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "店家已解除停權", Locale: uitext.ZhTW}
+}
+
+func StreamTooMany(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Too many tabs are receiving notifications. Close the ones you are not using and try again.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "同時開著的通知串流太多，請關掉不用的分頁後再試", Locale: uitext.ZhTW}
 }
 
 type TransferSucceededSellerBodyArgs struct {

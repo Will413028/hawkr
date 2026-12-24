@@ -91,11 +91,11 @@ func New(d Deps) *Service {
 
 func (s *Service) Receive(ctx context.Context, header http.Header, body []byte) error {
 	if s.d.WebhookSecret == "" || s.d.Inbox == nil {
-		return apperr.FailedPrecondition("Resend webhook 沒有設定")
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the Resend webhook is not configured")
 	}
 	ev, err := resend.Verify(s.d.WebhookSecret, header, body, s.d.Now())
 	if errors.Is(err, resend.ErrSignature) || errors.Is(err, resend.ErrMalformed) {
-		return apperr.InvalidInput("Resend webhook 簽章或格式不合")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "the Resend webhook signature or payload is invalid")
 	}
 	if err != nil {
 		return err
@@ -166,7 +166,7 @@ func (s *Service) Handle(ctx context.Context, e inbox.Event) error {
 func (s *Service) RemoveHardBounce(ctx context.Context, address string) (bool, error) {
 	norm, ok := emailaddr.Normalize(address)
 	if !ok {
-		return false, apperr.InvalidInputOn([]string{"Address"}, "email 位址格式不合")
+		return false, apperr.DeveloperOnly(apperr.KindInvalidInput, "email address is malformed").On("Address")
 	}
 	hashes, err := s.d.Hasher.Lookup(norm)
 	if err != nil {
@@ -186,7 +186,7 @@ func (s *Service) RemoveHardBounce(ctx context.Context, address string) (bool, e
 		}
 		for _, r := range reasons {
 			if r == ReasonComplaint {
-				return apperr.FailedPrecondition("這個位址是投訴，不可從名單移除")
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "a complained address cannot be removed from the suppression list")
 			}
 		}
 		return nil

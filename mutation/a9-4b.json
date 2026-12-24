@@ -4,8 +4,8 @@
    "id": "consume-before-acquire",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/transform/transform.go",
-   "old": "\trelease, ok := s.d.Slots.TryAcquire()\n\tif !ok {\n\t\treturn model.TransformOutput{}, apperr.ResourceExhausted(busyRetryAfter, \"%s\", text.TransformBusy(l))\n\t}\n\tdefer release()\n\n\tusage, err := s.charge(ctx, l, in.StoreID)\n\tif err != nil {\n\t\treturn model.TransformOutput{}, err\n\t}\n",
-   "new": "\tusage, err := s.charge(ctx, l, in.StoreID)\n\tif err != nil {\n\t\treturn model.TransformOutput{}, err\n\t}\n\trelease, ok := s.d.Slots.TryAcquire()\n\tif !ok {\n\t\treturn model.TransformOutput{}, apperr.ResourceExhausted(busyRetryAfter, \"%s\", text.TransformBusy(l))\n\t}\n\tdefer release()\n",
+   "old": "\trelease, ok := s.d.Slots.TryAcquire()\n\tif !ok {\n\t\treturn model.TransformOutput{}, apperr.ForUser(apperr.KindResourceExhausted, text.TransformBusy(l)).WithRetryAfter(busyRetryAfter)\n\t}\n\tdefer release()\n\n\tusage, err := s.charge(ctx, l, in.StoreID)\n\tif err != nil {\n\t\treturn model.TransformOutput{}, err\n\t}\n",
+   "new": "\tusage, err := s.charge(ctx, l, in.StoreID)\n\tif err != nil {\n\t\treturn model.TransformOutput{}, err\n\t}\n\trelease, ok := s.d.Slots.TryAcquire()\n\tif !ok {\n\t\treturn model.TransformOutput{}, apperr.ForUser(apperr.KindResourceExhausted, text.TransformBusy(l)).WithRetryAfter(busyRetryAfter)\n\t}\n\tdefer release()\n",
    "test": "internal/modules/imageai/internal/transform ^TestSlotFullIsRejectedBeforeAnyQuotaIsCharged$",
    "why": "先扣額度再佔名額：同時修圖滿了仍會扣一次額度"
   },
@@ -202,8 +202,8 @@
    "id": "mime-mismatch-on-image-field",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/transform/transform.go",
-   "old": "apperr.InvalidInputOn([]string{\"MimeType\"}, \"%s\", text.TransformMimeMismatch(l))",
-   "new": "apperr.InvalidInputOn([]string{\"Image\"}, \"%s\", text.TransformMimeMismatch(l))",
+   "old": "apperr.ForUser(apperr.KindInvalidInput, text.TransformMimeMismatch(l)).On(\"MimeType\")",
+   "new": "apperr.ForUser(apperr.KindInvalidInput, text.TransformMimeMismatch(l)).On(\"Image\")",
    "test": "internal/modules/imageai/internal/transform ^TestInvalidInputIsRejectedWithFieldAndNothingIsCharged$",
    "why": "宣告格式與內容不符的違規掛在 image_data 而不是 mime_type"
   },

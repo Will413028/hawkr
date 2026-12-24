@@ -1,11 +1,14 @@
 package model
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestCapabilitiesAreTheClosedFourteen(t *testing.T) {
@@ -121,11 +124,11 @@ func TestPagingIsValidatedNotClamped(t *testing.T) {
 
 func TestEveryDenialIsClassified(t *testing.T) {
 	for d := DenialInvalidCommand; d <= DenialAdminNotAllowlisted; d++ {
-		err := Deny(d, "x")
+		err := DenyDeveloper(d, "x")
 		if apperr.KindOf(err) == apperr.KindInternal {
 			t.Errorf("拒絕 %d 沒有分類", d)
 		}
-		if got, ok := DelegationDenialOf(err); !ok || got.Denial != d || got.Message() != "x" {
+		if got, ok := DelegationDenialOf(err); !ok || got.Denial != d || !strings.HasSuffix(got.Error(), ": x") {
 			t.Errorf("DelegationDenialOf(%d) = %+v", d, got)
 		}
 	}
@@ -162,5 +165,17 @@ func TestEveryAuditActionIsClassifiedAsReadOrNot(t *testing.T) {
 	}
 	if len(read) != len(AuditActions()) {
 		t.Errorf("分類表 %d 項、動作 %d 個", len(read), len(AuditActions()))
+	}
+}
+
+func TestSessionDenialAnswersInTheRequestLocale(t *testing.T) {
+	err := CheckSession(uitext.WithLocale(t.Context(), uitext.EN), DelegationSession{Status: DelegationRevoked}, CapabilityPostsRead)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("err = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	if !ok || locale != uitext.EN || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("sentence = %q %q %v", sentence, locale, ok)
 	}
 }

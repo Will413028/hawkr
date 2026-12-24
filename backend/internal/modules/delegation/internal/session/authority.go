@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type authorityIn struct {
@@ -33,7 +34,7 @@ type authorityState struct {
 	Granted    []model.Capability
 	HasAuth    bool
 	Denial     model.DelegationDenial
-	Label      string
+	Label      uitext.Message
 }
 
 func (s authorityState) holds() bool { return s.Denial == 0 }
@@ -86,7 +87,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 		}
 	}
 	if !st.Operable {
-		if st.UnavailableText == "" {
+		if st.UnavailableText.String() == "" {
 			return s, fmt.Errorf("delegation：店家 %d 不可營運但 seller 沒有給原因", in.StoreID)
 		}
 		d := model.DenialStoreNotOperable
@@ -129,5 +130,5 @@ func (m *Module) SessionAuthority(ctx context.Context, sessionID uuid.UUID, stor
 	if err != nil {
 		return false, "", err
 	}
-	return st.holds(), st.Label, nil
+	return st.holds(), st.Label.String(), nil
 }

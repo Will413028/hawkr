@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -109,15 +110,15 @@ type Page struct {
 
 func normalize(in CreateInput) (CreateInput, error) {
 	if len(in.Audiences) == 0 {
-		return in, apperr.InvalidInputOn([]string{"Audiences"}, "請至少選擇一個受眾")
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.AnnouncementAdminAudienceRequired()).On("Audiences")
 	}
 	seen := make(map[string]bool, len(in.Audiences))
 	for _, a := range in.Audiences {
 		if !slices.Contains([]model.Audience{model.AudienceBuyer, model.AudienceStore}, model.Audience(a)) {
-			return in, apperr.InvalidInputOn([]string{"Audiences"}, "受眾必須是買家或店家")
+			return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "audience must be buyer or store").On("Audiences")
 		}
 		if seen[a] {
-			return in, apperr.InvalidInputOn([]string{"Audiences"}, "受眾不可重複")
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.AnnouncementAdminAudienceDuplicate()).On("Audiences")
 		}
 		seen[a] = true
 	}
@@ -126,15 +127,15 @@ func normalize(in CreateInput) (CreateInput, error) {
 	in.Body = trimtext.Trim(in.Body)
 	switch n := utf8.RuneCountInString(in.Title); {
 	case n == 0:
-		return in, apperr.InvalidInputOn([]string{"Title"}, "請輸入標題")
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.AnnouncementAdminTitleRequired()).On("Title")
 	case n > MaxTitleRunes:
-		return in, apperr.InvalidInputOn([]string{"Title"}, "標題不可超過 %d 個字", MaxTitleRunes)
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.AnnouncementAdminTitleTooLong(text.AnnouncementAdminTitleTooLongArgs{Max: MaxTitleRunes})).On("Title")
 	}
 	switch n := utf8.RuneCountInString(in.Body); {
 	case n == 0:
-		return in, apperr.InvalidInputOn([]string{"Body"}, "請輸入內文")
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.AnnouncementAdminBodyRequired()).On("Body")
 	case n > MaxBodyRunes:
-		return in, apperr.InvalidInputOn([]string{"Body"}, "內文不可超過 %d 個字", MaxBodyRunes)
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.AnnouncementAdminBodyTooLong(text.AnnouncementAdminBodyTooLongArgs{Max: MaxBodyRunes})).On("Body")
 	}
 	return in, nil
 }
@@ -164,7 +165,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Announcement, err
 				return fmt.Errorf("讀取先前的公告：%w", err)
 			}
 			if !slices.Equal(prev.Audiences, in.Audiences) || prev.Title != in.Title || prev.Body != in.Body {
-				return apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已用於內容不同的公告")
+				return apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id was already used for an announcement with different content").On("RequestID")
 			}
 			out = fromRow(prev)
 			return nil

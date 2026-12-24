@@ -8,8 +8,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -58,7 +60,7 @@ func (c Canceller) cancelLocked(ctx context.Context, buyerID int64, runID uuid.U
 		return CancelOutcome{}, err
 	}
 	if r.BuyerID != buyerID {
-		return CancelOutcome{}, apperr.NotFound("找不到這個 run")
+		return CancelOutcome{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(uitext.LocaleFrom(ctx)))
 	}
 	var out CancelOutcome
 	switch r.Status {

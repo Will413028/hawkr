@@ -12,7 +12,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type judgeInput struct {
@@ -43,7 +45,7 @@ func (s Service) judge(ctx context.Context, q *store.Queries, in judgeInput) (ju
 	j := judgement{acceptability: model.AcceptabilityAcceptable}
 	probe, err := q.GetSellerResponseForBuyer(ctx, store.GetSellerResponseForBuyerParams{ID: in.ResponseID, RequestID: in.RequestID, BuyerID: &in.BuyerID})
 	if err != nil {
-		return j, owned(err, "則回價")
+		return j, owned(err, proctext.ErrorQuoteNotFound(uitext.LocaleFrom(ctx)))
 	}
 	parties := s.lockParties(ctx, in.BuyerID, probe.StoreID)
 	if parties != nil && apperr.KindOf(parties) != apperr.KindFailedPrecondition {
@@ -83,9 +85,9 @@ func (s Service) judge(ctx context.Context, q *store.Queries, in judgeInput) (ju
 	case standing == Replaced:
 		j.refuse(settled, VersionConflict("the seller response was revised or withdrawn", TargetSellerResponse))
 	case standing == Declined:
-		j.refuse(settled, apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller))
+		j.refuse(settled, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller))
 	case standing == Expired:
-		j.refuse(settled, apperr.FailedPrecondition("seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired))
+		j.refuse(settled, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "seller response version is past valid_until").WithReason(apperr.ReasonRfqResponseExpired))
 	case in.SellerFacingHash != nil && *in.SellerFacingHash != j.sellerHash:
 		j.refuse(model.AcceptabilityRequestChanged, VersionConflict("the seller quoted against a different publication", TargetPublication))
 	default:

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -57,7 +58,7 @@ type command struct {
 }
 
 func errReplayMismatch() error {
-	return apperr.InvalidInputOn([]string{"client_request_id"}, "同一個 client_request_id 的內容不同")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "client_request_id was already used with different content").On("client_request_id")
 }
 
 func (d Direct) Answer(ctx context.Context, in AnswerSlotInput) ([]byte, error) {
@@ -110,7 +111,7 @@ func (d Direct) resolveItem(ctx context.Context, text string) (*slots.Resolution
 	}
 	cands := usable(text, res.Matches, d.Now())
 	if len(cands) != 1 {
-		return nil, apperr.InvalidInputOn([]string{fieldFreeText}, "這個品項說法對不到唯一的分類，請改用一般訊息描述")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorItemAmbiguous(uitext.LocaleFrom(ctx))).On(fieldFreeText)
 	}
 	return cands[0].set.Resolution, nil
 }
@@ -126,7 +127,7 @@ func (d Direct) Rewind(ctx context.Context, in RewindInput) ([]byte, error) {
 		history: true,
 	}
 	c.compute = func(ctx context.Context, q *store.Queries, st directState) (decision, uuid.UUID, error) {
-		target, err := rewindTarget(st.revisions, st.active, slot)
+		target, err := rewindTarget(uitext.LocaleFrom(ctx), st.revisions, st.active, slot)
 		if err != nil {
 			return decision{}, uuid.UUID{}, err
 		}
@@ -256,13 +257,13 @@ func (d Direct) lockState(ctx context.Context, q *store.Queries, c command) (dir
 		return directState{}, store.ProcurementRequest{}, store.ProcurementConversation{}, err
 	}
 	if _, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: c.request, BuyerID: &buyer}); errors.Is(err, pgx.ErrNoRows) {
-		return none(apperr.NotFound("找不到這張需求"))
+		return none(apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx))))
 	} else if err != nil {
 		return none(fmt.Errorf("turn：讀取需求：%w", err))
 	}
 	conv, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: c.request, BuyerID: c.buyer})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return none(apperr.NotFound("找不到這張需求的對話"))
+		return none(apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx))))
 	}
 	if err != nil {
 		return none(fmt.Errorf("turn：讀取對話：%w", err))
@@ -277,17 +278,17 @@ func (d Direct) lockState(ctx context.Context, q *store.Queries, c command) (dir
 		return none(fmt.Errorf("turn：鎖需求：%w", err))
 	}
 	if _, err := q.GetOpenInterruptForRequest(ctx, store.GetOpenInterruptForRequestParams{RequestID: c.request, BuyerID: c.buyer}); err == nil {
-		return none(apperr.FailedPrecondition("request has an open interrupt; answer it with ResumeRun").WithReason(apperr.ReasonApprovalPending))
+		return none(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "request has an open interrupt; answer it with ResumeRun").WithReason(apperr.ReasonApprovalPending))
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("turn：讀取待回覆的中斷：%w", err))
 	}
 	if _, err := q.GetInProgressRunForRequest(ctx, store.GetInProgressRunForRequestParams{RequestID: c.request, BuyerID: c.buyer}); err == nil {
-		return none(apperr.FailedPrecondition("request already has a run in progress").WithReason(apperr.ReasonProcurementRunInProgress))
+		return none(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "request already has a run in progress").WithReason(apperr.ReasonProcurementRunInProgress))
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("turn：讀取進行中的 run：%w", err))
 	}
 	if !hasActive || active.ID != c.expected {
-		return none(apperr.VersionConflict("the request revision changed").WithMetadata("conflictTarget", "request_revision"))
+		return none(apperr.DeveloperOnly(apperr.KindVersionConflict, "the request revision changed").WithMetadata("conflictTarget", "request_revision"))
 	}
 	st := directState{active: active}
 	if st.prior, err = loadPrior(ctx, q, req, &active, c.buyer, d.Now()); err != nil {

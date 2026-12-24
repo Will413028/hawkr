@@ -11,7 +11,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type CheckoutInput struct {
@@ -23,7 +25,7 @@ type CheckoutInput struct {
 func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.QuoteCheckout, error) {
 	switch {
 	case in.ExpectedVersion <= 0:
-		return model.QuoteCheckout{}, apperr.InvalidInputOn([]string{"expected_seller_response_version"}, "expected_seller_response_version 必須是正整數")
+		return model.QuoteCheckout{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected_seller_response_version must be a positive integer").On("expected_seller_response_version")
 	case s.Buyers == nil || s.Stores == nil:
 		return model.QuoteCheckout{}, errors.New("quote：Service.Buyers、Stores 必填：預覽與接受用同一個判斷")
 	}
@@ -37,7 +39,7 @@ func (s Service) PreviewCheckout(ctx context.Context, in CheckoutInput) (model.Q
 			return err
 		}
 		if !j.hasVersion {
-			return apperr.NotFound("找不到這個版本的回價")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorQuoteVersionNotFound(uitext.LocaleFrom(ctx)))
 		}
 		published := slots.FromRevision(j.published)
 		if published.Item == nil || published.Unit == nil || published.Destination == nil {

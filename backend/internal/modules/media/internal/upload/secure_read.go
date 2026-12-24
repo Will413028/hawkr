@@ -139,7 +139,7 @@ func (s *Service) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadClo
 	}
 	a, err := s.q(ctx).GetAssetView(ctx, assetID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, "", apperr.NotFound("%s", text.MediaAssetNotFound(loc(ctx)))
+		return nil, "", apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("media：讀取資產：%w", err)
@@ -148,14 +148,14 @@ func (s *Service) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadClo
 		return nil, "", model.ErrNotSecure
 	}
 	if deriveState(a) != model.AssetActive {
-		return nil, "", apperr.NotFound("%s", text.MediaAssetNotFound(loc(ctx)))
+		return nil, "", apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
 	}
 	copyReq, err := s.q(ctx).GetCopyRequest(ctx, assetID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, "", fmt.Errorf("media：讀取資產 %s 的複製請求：%w", assetID, err)
 	}
 	if err == nil && copyReq.CompletedAt == nil {
-		return nil, "", apperr.NotFound("%s", text.MediaAssetNotFound(loc(ctx)))
+		return nil, "", apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
 	}
 	rc, err := s.openAsset(ctx, assetFromView(a))
 	if err != nil {
@@ -186,11 +186,11 @@ func (s *Service) ReadStagedSecure(ctx context.Context, uploader model.Uploader,
 		return nil, fmt.Errorf("media：讀取暫存上傳：%w", err)
 	}
 	if model.UploadState(view.State) != model.StateReady || view.Confirmed || !view.ExpiresAt.After(s.d.Now()) || view.AssetID == nil {
-		return nil, apperr.FailedPrecondition("%s", text.MediaSecurePreviewUnavailable(loc(ctx)))
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MediaSecurePreviewUnavailable(loc(ctx)))
 	}
 	a, err := s.q(ctx).GetAssetView(ctx, *view.AssetID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperr.NotFound("%s", text.MediaAssetNotFound(loc(ctx)))
+		return nil, apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("media：讀取資產：%w", err)

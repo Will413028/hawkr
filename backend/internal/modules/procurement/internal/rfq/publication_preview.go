@@ -16,9 +16,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type PreviewPublicationInput struct {
@@ -33,7 +35,7 @@ type PreviewPublicationInput struct {
 }
 
 func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationInput) (model.PublicationPreview, error) {
-	note, err := checkInput(in)
+	note, err := checkInput(uitext.LocaleFrom(ctx), in)
 	if err != nil {
 		return model.PublicationPreview{}, err
 	}
@@ -47,10 +49,10 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		now := s.Now()
 		deadline := deadlineOf(in.ResponseDeadline, now)
 		if DeadlinePassed(deadline, now) {
-			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回覆期限不得早於今天")
+			return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorDeadlinePast(uitext.LocaleFrom(ctx))).On("ResponseDeadline")
 		}
 		if deadline.After(twtime.Day(now).AddDate(0, 0, MaxResponseDays)) {
-			return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回覆期限不得晚於 %d 天後", MaxResponseDays)
+			return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorDeadlineTooFar(uitext.LocaleFrom(ctx), proctext.ErrorDeadlineTooFarArgs{Max: MaxResponseDays})).On("ResponseDeadline")
 		}
 		req, rev, err := lockRequest(ctx, q, in.BuyerID, in.RequestID, in.ExpectedRevisionID)
 		if err != nil {
@@ -59,12 +61,12 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		if err := checkDestination(rev); err != nil {
 			return err
 		}
-		if _, err := quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+		if _, err := quote(uitext.LocaleFrom(ctx), rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 			return err
 		}
 		set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個候選集")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorCandidateSetNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("rfq：讀取候選集：%w", err)
@@ -113,33 +115,33 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 	return out, err
 }
 
-func checkInput(in PreviewPublicationInput) (string, error) {
-	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+func checkInput(l uitext.Locale, in PreviewPublicationInput) (string, error) {
+	if err := checkRange(l, in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 		return "", err
 	}
 	note := trimtext.Trim(in.BuyerNote)
 	if utf8.RuneCountInString(note) > MaxBuyerNoteRunes {
-		return "", apperr.InvalidInputOn([]string{"BuyerNote"}, "補充說明最多 %d 個字", MaxBuyerNoteRunes)
+		return "", apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorBuyerNoteTooLong(l, proctext.ErrorBuyerNoteTooLongArgs{Max: MaxBuyerNoteRunes})).On("BuyerNote")
 	}
-	return note, checkAudienceShape(in)
+	return note, checkAudienceShape(l, in)
 }
 
 func DeadlinePassed(deadline, now time.Time) bool { return dateOnly(deadline).Before(twtime.Day(now)) }
 
-func checkAudienceShape(in PreviewPublicationInput) error {
+func checkAudienceShape(l uitext.Locale, in PreviewPublicationInput) error {
 	if in.ResponseDeadline != nil && in.ResponseDeadline.IsZero() {
-		return apperr.InvalidInputOn([]string{"ResponseDeadline"}, "回覆期限不是合法的日期")
+		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorDeadlineInvalid(l)).On("ResponseDeadline")
 	}
 	if in.CandidateSetID == (uuid.UUID{}) {
-		return apperr.InvalidInputOn([]string{"CandidateSetID"}, "要帶候選集")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "candidate_set_id is required").On("CandidateSetID")
 	}
 	if len(in.SelectedCandidateIDs) == 0 {
-		return apperr.InvalidInputOn([]string{"SelectedCandidateIDs"}, "至少要選一個候選")
+		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorCandidateRequired(l)).On("SelectedCandidateIDs")
 	}
 	seen := make(map[uuid.UUID]bool, len(in.SelectedCandidateIDs))
 	for i, id := range in.SelectedCandidateIDs {
 		if seen[id] {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", i)}, "候選重複")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "candidate is selected more than once").On(apperr.IndexedField("SelectedCandidateIDs", i))
 		}
 		seen[id] = true
 	}
@@ -159,7 +161,7 @@ func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationI
 	for i, id := range in.SelectedCandidateIDs {
 		storeID, ok := byID[id]
 		if !ok {
-			return nil, apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", i)}, "這個候選不在候選集裡")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "candidate is not in the candidate set").On(apperr.IndexedField("SelectedCandidateIDs", i))
 		}
 		out = append(out, storeID)
 	}

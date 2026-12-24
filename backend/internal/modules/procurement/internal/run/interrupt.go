@@ -33,7 +33,7 @@ func (l Ledger) Interrupt(ctx context.Context, in InterruptInput) (uuid.UUID, er
 		}
 		r, err := store.New(l.DB.Conn(ctx)).LockRun(ctx, in.RunID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個 run")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 		}
 		if err != nil {
 			return fmt.Errorf("run：鎖 run：%w", err)

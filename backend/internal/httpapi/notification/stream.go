@@ -21,7 +21,7 @@ func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.Wa
 		return err
 	}
 	params := notification.WatchParams{AccountID: r.AccountID, Audience: r.Audience, StoreID: r.StoreID}
-	sub, err := h.notifications.Watch(params)
+	sub, err := h.notifications.Watch(ctx, params)
 	if err != nil {
 		return classifyEnd(err)
 	}

@@ -24,10 +24,10 @@ type Content struct {
 }
 
 func (c Content) locale() (uitext.Locale, error) {
-	l := c.Title.Locale
+	l := c.Title.Lang()
 	for _, m := range append([]uitext.Message{c.Body}, c.Fragments...) {
-		if m.Locale != l {
-			return "", fmt.Errorf("文字各部分的語系不一致：%q 與 %q", l, m.Locale)
+		if m.Lang() != l {
+			return "", fmt.Errorf("文字各部分的語系不一致：%q 與 %q", l, m.Lang())
 		}
 	}
 	if l == "" {
@@ -359,7 +359,7 @@ func (e *entry[P]) render(l uitext.Locale, p P, ld Loaded) (Rendered, error) {
 	if err != nil {
 		return Rendered{}, fmt.Errorf("通知型別 %s：%w", d.Name, err)
 	}
-	r := Rendered{Title: c.Title.Text, Body: c.Body.Text, Presentation: d.Presentation, StateHint: d.StateHint, Locale: l}
+	r := Rendered{Title: c.Title.String(), Body: c.Body.String(), Presentation: d.Presentation, StateHint: d.StateHint, Locale: l}
 	r.DeepLink = localizedLink(l, e.deepLink(p, ld))
 	if d.ImageKey != nil {
 		r.ImageKey = d.ImageKey(p)
@@ -650,7 +650,7 @@ func (e *entry[P]) validate() []error {
 				want = d.FixedLocale
 			}
 			c, err := e.text(l, d.Example, d.ExampleLoaded)
-			if err != nil || c.Title.Text == "" || c.Body.Text == "" {
+			if err != nil || c.Title.String() == "" || c.Body.String() == "" {
 				bad("語系 %s 的範例組不出標題與內文（%v）", l, err)
 				continue
 			}

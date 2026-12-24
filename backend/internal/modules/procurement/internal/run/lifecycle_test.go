@@ -297,11 +297,11 @@ func TestClaimResultSkipsRunsThatCannotBeClaimedIncludingDeletedOnes(t *testing.
 }
 
 func TestReadRunErrorTurnsAMissingRunIntoNotFound(t *testing.T) {
-	if got := readRunError(pgx.ErrNoRows); apperr.KindOf(got) != apperr.KindNotFound {
+	if got := readRunError(uitext.ZhTW, pgx.ErrNoRows); apperr.KindOf(got) != apperr.KindNotFound {
 		t.Fatalf("readRunError(ErrNoRows) = %v，要 NOT_FOUND", got)
 	}
 	boom := errors.New("boom")
-	if got := readRunError(boom); !errors.Is(got, boom) || apperr.KindOf(got) != apperr.KindInternal {
+	if got := readRunError(uitext.ZhTW, boom); !errors.Is(got, boom) || apperr.KindOf(got) != apperr.KindInternal {
 		t.Fatalf("其他錯誤原樣回傳：%v", got)
 	}
 }

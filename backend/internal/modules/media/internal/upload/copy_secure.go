@@ -39,7 +39,7 @@ func (s *Service) CopyToSecure(ctx context.Context, uploader model.Uploader, sou
 		return uuid.UUID{}, fmt.Errorf("media：讀取來源資產：%w", err)
 	}
 	if err != nil || deriveState(src) != model.AssetActive || model.Visibility(src.Visibility) != model.VisibilityPublic {
-		return uuid.UUID{}, apperr.NotFound("%s", text.MediaAssetNotFound(loc(ctx)))
+		return uuid.UUID{}, apperr.ForUser(apperr.KindNotFound, text.MediaAssetNotFound(loc(ctx)))
 	}
 	if src.SizeBytes < 1 || src.SizeBytes > model.MaxPublicUploadSize {
 		return uuid.UUID{}, fmt.Errorf("media：來源資產 %s 的大小 %d 不在可複製的範圍", sourceID, src.SizeBytes)

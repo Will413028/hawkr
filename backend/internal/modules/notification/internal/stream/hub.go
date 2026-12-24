@@ -11,7 +11,9 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const MaxPerAccount = 8
@@ -83,7 +85,7 @@ func newHub(read func(context.Context, Key, int64) (Inbox, error), limit int) *H
 	}
 }
 
-func (h *Hub) Subscribe(key Key, storeID int64) (*Subscription, error) {
+func (h *Hub) Subscribe(ctx context.Context, key Key, storeID int64) (*Subscription, error) {
 	switch {
 	case key.AccountID <= 0:
 		return nil, fmt.Errorf("notification/stream：帳號 %d 不合法", key.AccountID)
@@ -101,7 +103,7 @@ func (h *Hub) Subscribe(key Key, storeID int64) (*Subscription, error) {
 		return nil, ErrClosed
 	}
 	if h.byAccount[key.AccountID] >= h.limit {
-		return nil, apperr.ResourceExhausted(retryAfter, "同時開著的通知串流太多，請關掉不用的分頁後再試")
+		return nil, apperr.ForUser(apperr.KindResourceExhausted, text.StreamTooMany(uitext.LocaleFrom(ctx))).WithRetryAfter(retryAfter)
 	}
 	h.byAccount[key.AccountID]++
 	add(h.byKey, key, s)

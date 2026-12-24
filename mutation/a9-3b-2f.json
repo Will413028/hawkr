@@ -202,8 +202,8 @@
       "id": "submit-replay-skips-deleted-conversation-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/turn/submit.go",
-      "old": "BuyerID: in.BuyerID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound(\"找不到這張需求的對話\")\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
-      "new": "BuyerID: in.BuyerID}); err != nil && false {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound(\"找不到這張需求的對話\")\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
+      "old": "BuyerID: in.BuyerID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
+      "new": "BuyerID: in.BuyerID}); err != nil && false {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
       "test": "internal/modules/procurement/internal/turn ^TestReplayOfADeletedConversationIsNotFound$",
       "why": "重送不檢查對話還在：對話刪除後重送仍回第一次的 run"
     },

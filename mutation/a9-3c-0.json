@@ -13,8 +13,8 @@
    "id": "publication-accepts-missing-candidate-set",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/rfq/publication_preview.go",
-   "old": "if in.CandidateSetID == (uuid.UUID{}) {\n\t\treturn apperr.InvalidInputOn([]string{\"CandidateSetID\"}",
-   "new": "if false {\n\t\treturn apperr.InvalidInputOn([]string{\"CandidateSetID\"}",
+   "old": "if in.CandidateSetID == (uuid.UUID{}) {\n\t\treturn apperr.DeveloperOnly(apperr.KindInvalidInput, \"candidate_set_id is required\").On(\"CandidateSetID\"",
+   "new": "if false {\n\t\treturn apperr.DeveloperOnly(apperr.KindInvalidInput, \"candidate_set_id is required\").On(\"CandidateSetID\"",
    "test": "internal/modules/procurement/internal/rfq ^TestAudienceShape$",
    "why": "checkAudienceShape stops requiring a candidate set, so a publication preview without one passes input validation."
   },

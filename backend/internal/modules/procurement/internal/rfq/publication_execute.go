@@ -12,8 +12,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ExecuteInput struct {
@@ -41,7 +43,7 @@ func (s Service) ExecutePublication(ctx context.Context, in ExecuteInput) (model
 		stale := versionConflict("the approval is no longer executable", TargetPublicationApproval)
 		approval, err := q.GetApprovalForBuyer(ctx, store.GetApprovalForBuyerParams{ID: in.ApprovalID, BuyerID: &in.BuyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這份發布核准")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorApprovalNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("rfq：讀取發布核准：%w", err)

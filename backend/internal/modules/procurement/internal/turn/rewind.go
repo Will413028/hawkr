@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -27,18 +28,18 @@ func rewindSlot(k model.SlotKey) (model.SlotKey, error) {
 		k = slots.Quantity
 	}
 	if !slices.Contains(answerable, k) {
-		return "", apperr.InvalidInputOn([]string{fieldSlotKey}, "這個欄位不能倒回")
+		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, "this slot cannot be rewound").On(fieldSlotKey)
 	}
 	return k, nil
 }
 
-func errNothingToRewind() error {
-	return apperr.FailedPrecondition("這個欄位沒有可以倒回的內容")
+func errNothingToRewind(l uitext.Locale) error {
+	return apperr.ForUser(apperr.KindFailedPrecondition, proctext.ErrorNothingToRewind(l))
 }
 
-func rewindTarget(revs []store.ProcurementRequestRevision, active store.ProcurementRequestRevision, slot model.SlotKey) (*store.ProcurementRequestRevision, error) {
+func rewindTarget(l uitext.Locale, revs []store.ProcurementRequestRevision, active store.ProcurementRequestRevision, slot model.SlotKey) (*store.ProcurementRequestRevision, error) {
 	if !slotHasValue(slot, setFromRevision(active)) {
-		return nil, errNothingToRewind()
+		return nil, errNothingToRewind(l)
 	}
 	byID := make(map[uuid.UUID]*store.ProcurementRequestRevision, len(revs))
 	for i := range revs {
@@ -56,13 +57,13 @@ func rewindTarget(revs []store.ProcurementRequestRevision, active store.Procurem
 		}
 		if !sameSlot(slot, before, setFromRevision(*cur)) {
 			if parent == nil {
-				return nil, errNothingToRewind()
+				return nil, errNothingToRewind(l)
 			}
 			return parent, nil
 		}
 		cur = parent
 	}
-	return nil, errNothingToRewind()
+	return nil, errNothingToRewind(l)
 }
 
 func slotHasValue(k model.SlotKey, s slots.Set) bool {

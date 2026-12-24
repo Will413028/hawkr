@@ -80,12 +80,12 @@ func (r Recipient) storeID() *int64 {
 }
 
 func notFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.InboxItemNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.InboxItemNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func (s *Service) ValidateAudience(ctx context.Context, a model.Audience) error {
 	if a != model.AudienceBuyer && a != model.AudienceStore {
-		return apperr.InvalidInputOn([]string{"Audience"}, "%s", text.AudienceInvalid(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.AudienceInvalid(uitext.LocaleFrom(ctx))).On("Audience")
 	}
 	return nil
 }

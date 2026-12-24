@@ -175,8 +175,8 @@
    "id": "snapshot-not-found",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/snapshot/snapshot.go",
-   "old": "if errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.RuntimeSnapshot{}, apperr.NotFound(\"找不到這個對話\")",
-   "new": "if false {\n\t\treturn model.RuntimeSnapshot{}, apperr.NotFound(\"找不到這個對話\")",
+   "old": "if errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.RuntimeSnapshot{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationNotFound(uitext.LocaleFrom(ctx)))",
+   "new": "if false {\n\t\treturn model.RuntimeSnapshot{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationNotFound(uitext.LocaleFrom(ctx)))",
    "test": "internal/modules/procurement ^TestGetRuntimeSnapshotIsNotFoundForAnotherBuyersOrDeletedConversation$",
    "why": "別人的或不存在的對話不回 NOT_FOUND"
   },

@@ -193,8 +193,8 @@
    "id": "start-search-ignores-deleted-conversation",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/search/start.go",
-   "old": "RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.NotFound(\"找不到這個需求\")",
-   "new": "RequestID: in.RequestID, BuyerID: in.BuyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.NotFound(\"找不到這個需求\")",
+   "old": "RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))",
+   "new": "RequestID: in.RequestID, BuyerID: in.BuyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))",
    "test": "internal/modules/procurement/internal/search ^TestStartIsNotFoundOnceTheConversationIsDeleted$",
    "why": "對話刪除後仍可開始候選搜尋"
   },
@@ -202,8 +202,8 @@
    "id": "candidate-search-read-ignores-deleted-conversation",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/search/read.go",
-   "old": "BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound()",
-   "new": "BuyerID: buyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound()",
+   "old": "BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))",
+   "new": "BuyerID: buyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))",
    "test": "internal/modules/procurement/internal/search ^TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted$",
    "why": "對話刪除後仍讀得到候選搜尋結果"
   },

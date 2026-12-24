@@ -184,8 +184,8 @@
    "id": "quota-exists-becomes-version-conflict",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/admin/quota.go",
-   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.AlreadyExists(\"the store already has a custom quota\").WithReason(apperr.ReasonVersionConflict)",
-   "new": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.VersionConflict(\"the store already has a custom quota\")",
+   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.DeveloperOnly(apperr.KindAlreadyExists, \"the store already has a custom quota\").WithReason(apperr.ReasonVersionConflict)",
+   "new": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.DeveloperOnly(apperr.KindVersionConflict, \"the store already has a custom quota\")",
    "test": "internal/modules/imageai/internal/admin ^TestUpdateQuotaWithoutAVersionWhenACustomSettingExistsIsAlreadyExists$",
    "why": "沒帶版本更新已有的額度回 ABORTED：違反 AIP-133"
   },

@@ -76,8 +76,8 @@
    "id": "put-public-no-format-rejection",
    "stack": "go",
    "file": "backend/internal/modules/media/internal/upload/public_put.go",
-   "old": "\tcase isImageRejection(err):\n\t\treturn apperr.InvalidInputOn",
-   "new": "\tcase false && isImageRejection(err):\n\t\treturn apperr.InvalidInputOn",
+   "old": "\tcase isImageRejection(err):\n\t\treturn apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicContentUnsupported(loc(ctx))).On(\"body\")",
+   "new": "\tcase false && isImageRejection(err):\n\t\treturn apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicContentUnsupported(loc(ctx))).On(\"body\")",
    "test": "internal/modules/media/internal/upload ^TestPreparePublic_RejectsNonImagesAsInvalidInput$",
    "why": "PutPublic no longer turns an unrecognized or undecodable input (PDF, fake image) into a rejection"
   },
@@ -184,8 +184,8 @@
    "id": "put-public-processing-failure-is-invalid-input",
    "stack": "go",
    "file": "backend/internal/modules/media/internal/upload/public_put.go",
-   "old": "\tcase isImageRejection(err):\n\t\treturn apperr.InvalidInputOn",
-   "new": "\tcase isImageRejection(err) || isProcessingFailure(err):\n\t\treturn apperr.InvalidInputOn",
+   "old": "\tcase isImageRejection(err):\n\t\treturn apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicContentUnsupported(loc(ctx))).On(\"body\")",
+   "new": "\tcase isImageRejection(err) || isProcessingFailure(err):\n\t\treturn apperr.ForUser(apperr.KindInvalidInput, text.MediaPublicContentUnsupported(loc(ctx))).On(\"body\")",
    "test": "internal/modules/media/internal/upload ^TestPublicErr_ClassifiesInputProblemsAndPipelineFailures$",
    "why": "PutPublic tells the caller a valid image has the wrong format when the pipeline failed"
   },

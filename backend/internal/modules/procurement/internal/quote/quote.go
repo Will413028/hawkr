@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -46,11 +47,11 @@ type Service struct {
 }
 
 func VersionConflict(msg, target string) error {
-	return apperr.VersionConflict("%s", msg).WithMetadata("conflictTarget", target)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, msg).WithMetadata("conflictTarget", target)
 }
 
 func IdempotencyMismatch() error {
-	return apperr.InvalidInputOn([]string{"client_request_id"}, "同一個 client_request_id 的內容不同")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "client_request_id was already used with different content").On("client_request_id")
 }
 
 func VersionStatus(version, latest int32, withdrawn *int32, validUntil, now time.Time) string {
@@ -131,9 +132,9 @@ func PayloadHash(q model.SellerQuote) (string, error) {
 	})
 }
 
-func owned(err error, what string) error {
+func owned(err error, notFound uitext.Message) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這%s", what)
+		return apperr.ForUser(apperr.KindNotFound, notFound)
 	}
 	return err
 }
