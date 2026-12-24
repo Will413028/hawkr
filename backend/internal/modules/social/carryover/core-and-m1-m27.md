@@ -62,7 +62,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | M | 去向 |
 |---|---|
 | M4 Redis key（封鎖名單） | 刪除；封鎖是 DB 的資料，擁有者在 social 之外（buyer：買家封鎖買家、買家封鎖店；seller：店家封鎖買家，兩個模組的 CARRYOVER 有同一列）；A6 之前 im、review 讀 Redis 的那一行由單體的 legacy gRPC 取代 |
-| M8 代行稽核 | A7-1f／A10：排程由 delegation 的閘門檢查，social 提供發布 API（A7-D6）；A7-D22 修訂：排程屬於店家，到點時以當下授權重驗，四個授權失效的觸發點先取消、再改 delegation 的列 |
+| M8 代行稽核 | A7-1f，A10 完成：排程由 delegation 的閘門檢查，social 提供發布 API（A7-D6）；A7-D22 修訂：排程屬於店家，到點時以當下授權重驗，四個授權失效的觸發點先取消、再改 delegation 的列 |
 | M10 SSE | 不做（A7-D10）；gateway 的 `sse/` 隨 A7-4 刪除 |
 | M11 封鎖（資料） | buyer、seller 的封鎖由 A7-1b 建立；social 只做讀取過濾與寫入檢查（上表 M11） |
 | M12 檢舉處置 dispatcher | moderation（A7-1d）：對 social 呼叫 `Hide`、`Restore`、`Warn`、`ContentOwner`（`TestContentOwnerReportsAuthorStoreAndReadability`、`TestSD11WarningIsARecordTheBuyerCanRead`、`TestHideRejectsStoreContentAndBadCategories`） |

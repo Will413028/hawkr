@@ -16,7 +16,5 @@ inputs:
   - directory: api/proto
     paths:
       - api/proto/account/account.proto
-      - api/proto/account/delegation.proto
       - api/proto/buyer/buyer.proto
-      - api/proto/common/delegation.proto
       - api/proto/seller/seller.proto

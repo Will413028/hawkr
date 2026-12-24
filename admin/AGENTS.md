@@ -65,7 +65,7 @@ src/
   - 登入：Access 是登入畫面；`/` 進 `/admin`，layout 以 `IdentityAdminService.GetSession` 讀管理員資料，無法連線時顯示錯誤與重試。後端第一次看到 Access `sub` 建立管理員，email 僅供顯示；Access 白名單是唯一開通來源。
   - 呼叫後端：瀏覽器只打同源 `/api/*`。BFF 與代行專用 route 的 `adminSession.token(request)` 優先讀 Access 加上的 `Cf-Access-Jwt-Assertion`，沒有時才用 `ADMIN_DEV_TOKEN`，帶 `Authorization: Bearer` 給單體；不照抄瀏覽器的 header 或 cookie，BFF 不判斷身分。兩者皆無時 route 回 401。單體拒絕顧客的 session token 呼叫 `*AdminService`，也拒絕管理員 Access token 呼叫 `*AppService`。
   - 本機：以 `backend` 的 `make dev-token args='-admin -user dev_ops'` 產生 token，放進 `admin/.env.local` 的 `ADMIN_DEV_TOKEN`；後端的 `make serve` 使用同一把 dev key。部署時不設定 dev key 或 dev token；單體的 dev key 與 Access 設定互斥。
-  - 登出（`AuthService.logout`）：先呼叫 `IdentityAdminService.SignOut` 撤銷進行中的代行；成功或回 `Unauthenticated`／`PermissionDenied` 時導向 `/api/admin/logout`，由 server 依當次 Access assertion 導往 Access logout，否則到本機 dev token 失效頁；其他錯誤留在原頁並顯示「登出失敗」。
+  - 登出（`AuthService.logout`）：先呼叫 `IdentityAdminService.SignOut` 結束進行中的代行；成功或回 `Unauthenticated`／`PermissionDenied` 時導向 `/api/admin/logout`，由 server 依當次 Access assertion 導往 Access logout，否則到本機 dev token 失效頁；其他錯誤留在原頁並顯示「登出失敗」。
   - 管理員的顯示資料由 connect-query 讀 `GetSession`，只在 query cache，不寫進 `localStorage`，也不作授權依據。middleware 只擋跨來源寫入；頁面入站由 Access 保護，管理員身分由單體判斷。
 - **環境（固定 per deployment）**: dev/prod 各自 build+deploy，無 runtime 切換。後端由 server-side `BACKEND_BASE_URL` env var 決定（`services/backend.ts`，BFF 與代行 route 讀取，未設則是本機的單體 `http://localhost:8080`）。瀏覽器只打同源 `/api/bff`，免 CORS。
 - **Canvas 編輯器**: Fabric.js 透過 `next/dynamic` 並設定 `{ ssr: false }` 載入，確保只在客戶端運行。

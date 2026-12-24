@@ -83,7 +83,7 @@
 | 出貨回填 | 舊訂單頁沒有找到出貨表單（`SellerOrdersPage.tsx`、`OrderDetailClient.tsx` 只有期限顯示） | `ShipOrder` |
 | 售後 | REST `/app/after_sales*`（`W/lib/after-sales/buyer-repo.ts:14-89`） | 步驟 11 |
 | 後台列表、詳情 | REST `/api/v1/admin/orders*`（`admin/.../transactions/page.tsx:117,132,141,170`） | `SearchOrders`、`GetOrder`、`RevealRecipientContact` |
-| 代行訂單 | BFF `/orders/{storeId}`（`W/features/delegated-operations/orders/repo.ts:252`） | 不在本步：A10 步驟 2 刪除，之後共用店主頁（`2026-12-22-a10-delegation.md:70,134`） |
+| 代行訂單 | BFF `/orders/{storeId}`（`W/features/delegated-operations/orders/repo.ts:252`） | 不在本步：A10 步驟 2 刪除，之後共用店主頁 |
 
 `lib/orders`、`lib/hooks/useOrders`、`lib/checkout/repo` 的其他使用者，刪舊呼叫時要一起改：`components/analytics/PurchaseTracker.tsx`、`components/shared/Link.tsx`、`lib/hooks/{useCustomerDetail,useCheckoutValidation}.ts`、`lib/seller-data/{scope.tsx,delegated-repos.ts}`、`features/account/screens/{overview,reviews,wallet}`、`features/seller-center/{dashboard,wallet,messages,customers}`、`features/after-sales/components/AfterSaleDecisionDrawer.tsx`。
 

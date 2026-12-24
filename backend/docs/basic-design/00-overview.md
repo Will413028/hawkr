@@ -86,7 +86,7 @@
 
 典型形狀：畫面地圖上有 34 個畫面，而流程節只寫了「開票」一條 ⇒ 申訴（6 個）與稅籍審核（6 個）**歸不到任何一節**。漏掉的那兩條流程佔了三分之一的畫面，而章節表看起來是完整的。
 
-⚠️ **不要用「詳細設計書列了幾個場景」當判準。** 那個數字取決於該本用了什麼結構，而**各本的結構並不統一**（實測：58 號 8 個 `S-N` 場景、56 號 10 個、**40 號 0 個** —— 40 用的是「§5 業務流程詳細設計 ＋ §7 時序圖總覽」，根本沒有場景清單）。拿 grep 數字當門檻，在 40 號上會得到「0 個場景 ⇒ 一節都不用寫」這種荒謬結論。
+⚠️ **不要用「詳細設計書列了幾個場景」當判準。** 那個數字取決於該本用了什麼結構，而**各本的結構並不統一**（實測：58 號 8 個 `S-N` 場景、**40 號 0 個** —— 40 用的是「§5 業務流程詳細設計 ＋ §7 時序圖總覽」，根本沒有場景清單）。拿 grep 數字當門檻，在 40 號上會得到「0 個場景 ⇒ 一節都不用寫」這種荒謬結論。
 
 **畫面歸屬法對任何結構都成立**，因為畫面是外部設計的產物，本來就該全部被基本設計書涵蓋。
 
@@ -140,7 +140,6 @@ backend/docs/basic-design/58-invoice-service-basic-design.md
 
 | # | 文件 | 對應詳細設計書 |
 |---|---|---|
-| 56 | [ADM 代行營運（Delegated Operations）](56-delegated-operations-basic-design.md) | [56 詳細設計書](../detailed-design/56-delegated-operations-detailed-design.md) |
 | 58 | [電子發票服務（Invoice Service）](58-invoice-service-basic-design.md) | [58 電子發票服務（Invoice Service）](../detailed-design/58-invoice-service-detailed-design.md)、[58A 前端實作規格](../detailed-design/58a-e-invoice-frontend-implementation-specification.md) |
 | **65** | [物流履約平台（Fulfillment Platform）](65-fulfillment-platform-basic-design.md)（**共用骨架**） | [65 詳細設計書](../detailed-design/65-fulfillment-platform-detailed-design.md) |
 

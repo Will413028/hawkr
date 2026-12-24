@@ -405,7 +405,7 @@ export const IdentityAdminService: GenService<{
     output: typeof DeleteAccountResponseSchema;
   },
   /**
-   * SignOut 在管理員登出之前呼叫：撤銷他進行中的代行（設計書 56 §4.5）。登出本身由 Access 處理；沒有進行中的代行時
+   * SignOut 在管理員登出之前呼叫：結束他進行中的代行。登出本身由 Access 處理；沒有進行中的代行時
    * 也成功。
    *
    * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.SignOut

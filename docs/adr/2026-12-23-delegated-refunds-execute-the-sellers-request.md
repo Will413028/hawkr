@@ -46,7 +46,7 @@ D4 開放代行取消與退款，步驟計畫把同意退貨也列進去。售�
 
 ## 後續
 
-- 分步與進度在 `backend/docs/plans/2026-12-22-a10-delegation.md` 步驟 9。
+- 已完成；延後項在 `backend/docs/plans/2026-09-24-go-modular-monolith.md` 的「A10 延後項」。
 
 ## 撤銷條件
 

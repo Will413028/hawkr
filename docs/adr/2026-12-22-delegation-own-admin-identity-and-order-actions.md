@@ -46,7 +46,7 @@ A 的每個補丁都在讓第二套身分追上第一套；拿掉第二套，連
 
 ## 後續
 
-- 專用網域的實測列在 `backend/docs/plans/2026-12-22-a10-delegation.md`「延後」：目前沒有網域，部署前做。依據是文件，還沒有實測：Vercel 把 Cloudflare 列為支援的代理；Access 一個 application 可含多個網域。
+- 專用網域的實測列在 `backend/docs/plans/2026-09-24-go-modular-monolith.md` 的「A10 延後項」：目前沒有網域，部署前做。依據是文件，還沒有實測：Vercel 把 Cloudflare 列為支援的代理；Access 一個 application 可含多個網域。
 
 ## 撤銷條件
 

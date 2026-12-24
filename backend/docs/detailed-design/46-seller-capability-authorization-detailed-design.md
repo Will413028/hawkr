@@ -32,7 +32,7 @@
 | **Goal** | deny-by-default：gateway 入口必須顯式宣告能力才可被賣家存取，且此保證可被機器驗證（gateway 在 boot 斷言路由歸類） |
 | **Goal** | fail-closed：gateway 缺能力集合或 header 不合法一律拒絕 |
 | **Non-Goal** | **不**在能力層承載「何時停權」的商業判定（`docs/modules/seller.md` §5 + admin 決策） |
-| **Non-Goal** | **不**涵蓋 Admin RBAC。`requireAdmin()` 無 capability 參數，admin 端的授權 token 是另一個型別 `AdminCapability`（`gateway/internal/authz/admin_capability.go`），owner 是 56 號《ADM 代行營運》。兩型兩 registry 刻意不合併，理由見相關 ADR |
+| **Non-Goal** | **不**涵蓋 Admin RBAC。`requireAdmin()` 無 capability 參數，admin 端的授權 token 是另一個型別 `AdminCapability`（`gateway/internal/authz/admin_capability.go`），行為見 `docs/modules/delegation.md`。兩型兩 registry 刻意不合併，理由見相關 ADR |
 
 ### 1.4 與其他設計書／服務的關係
 
@@ -270,7 +270,7 @@ Connect 的賣家方法不使用業務碼：停權拒絕是 `permission_denied` 
 
 CodeMeta SSOT 對象是「跨服務/前端可見的共享代碼值」。
 - **進 CodeMeta**（前端可見）：停權原因碼 `SellerSuspensionReason`、阻斷業務碼 9240/9241（前端讀 envelope `code`，§7.2）、`OrderCancelReason.SELLER_SUSPENDED`、`SellerEventType.SELLER_SUSPENDED/UNSUSPENDED`。
-- **不進 CodeMeta**：能力 token（seller 模組的 `model.Capability` 與 gateway 的 `authz.Capability`）；ADM 的 `AdminCapability` 同理（owner 56 號）。Connect 對 client 的呈現是 proto 的 `SellerCapability`。
+- **不進 CodeMeta**：能力 token（seller 模組的 `model.Capability` 與 gateway 的 `authz.Capability`）；ADM 的 `AdminCapability` 同理。Connect 對 client 的呈現是 proto 的 `SellerCapability`。
 - 店家狀態的 raw 值不跨服務傳：跨服務一律靠 `SellerMeta` 抽象取得授權語意。
 
 ### 8.2 可觀測性

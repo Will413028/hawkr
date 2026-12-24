@@ -25,7 +25,7 @@ regexTarget = "line"
 regexes = ['''NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:''']
 
 [[allowlists]]
-description = "設計書的範例：Idempotency-Key 是請求標頭範例值，不是機敏資料"
+description = "已刪除檔案的歷史 commit：設計書的範例，Idempotency-Key 是請求標頭範例值，不是機敏資料"
 condition = "AND"
 paths = ['''^backend/docs/detailed-design/56-delegated-operations-detailed-design\.md$''']
 regexTarget = "line"

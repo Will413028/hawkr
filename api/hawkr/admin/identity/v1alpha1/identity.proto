@@ -37,7 +37,7 @@ service IdentityAdminService {
   // 略過未完成的訂單。
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
 
-  // SignOut 在管理員登出之前呼叫：撤銷他進行中的代行（設計書 56 §4.5）。登出本身由 Access 處理；沒有進行中的代行時
+  // SignOut 在管理員登出之前呼叫：結束他進行中的代行。登出本身由 Access 處理；沒有進行中的代行時
   // 也成功。
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
 }

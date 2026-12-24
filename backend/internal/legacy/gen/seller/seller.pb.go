@@ -7,7 +7,6 @@
 package seller
 
 import (
-	common "github.com/Will413028/hawkr/backend/internal/legacy/gen/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -28,8 +27,7 @@ type GetSellerRequest struct {
 	// ② store re-key：> 0 時改用 PK sellers.store_id 查（public
 	// /sellers/:id namespace）。與 account_id 互斥；account_id 保留
 	// current-stint（/app/sellers/me）語意。
-	StoreId       int64                     `protobuf:"varint,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	Delegation    *common.DelegationContext `protobuf:"bytes,100,opt,name=delegation,proto3" json:"delegation,omitempty"`
+	StoreId       int64 `protobuf:"varint,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -76,13 +74,6 @@ func (x *GetSellerRequest) GetStoreId() int64 {
 		return x.StoreId
 	}
 	return 0
-}
-
-func (x *GetSellerRequest) GetDelegation() *common.DelegationContext {
-	if x != nil {
-		return x.Delegation
-	}
-	return nil
 }
 
 type ResolveSellerAccountIDRequest struct {
@@ -2243,14 +2234,11 @@ var File_seller_seller_proto protoreflect.FileDescriptor
 
 const file_seller_seller_proto_rawDesc = "" +
 	"\n" +
-	"\x13seller/seller.proto\x12\fhawkr.seller\x1a\x17common/delegation.proto\"\x93\x01\n" +
+	"\x13seller/seller.proto\x12\fhawkr.seller\"R\n" +
 	"\x10GetSellerRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x03R\taccountId\x12\x19\n" +
-	"\bstore_id\x18\x03 \x01(\x03R\astoreId\x12?\n" +
-	"\n" +
-	"delegation\x18d \x01(\v2\x1f.hawkr.common.DelegationContextR\n" +
-	"delegationJ\x04\b\x02\x10\x03\":\n" +
+	"\bstore_id\x18\x03 \x01(\x03R\astoreIdJ\x04\b\x02\x10\x03\":\n" +
 	"\x1dResolveSellerAccountIDRequest\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\x03R\astoreId\"?\n" +
 	"\x1eResolveSellerAccountIDResponse\x12\x1d\n" +
@@ -2505,48 +2493,46 @@ var file_seller_seller_proto_goTypes = []any{
 	(*SearchSellerProspectsResponse)(nil),    // 29: hawkr.seller.SearchSellerProspectsResponse
 	nil,                                      // 30: hawkr.seller.BatchGetSellerMetaResponse.SellersEntry
 	nil,                                      // 31: hawkr.seller.ResolvePrincipalsResponse.PrincipalsEntry
-	(*common.DelegationContext)(nil),         // 32: hawkr.common.DelegationContext
 }
 var file_seller_seller_proto_depIdxs = []int32{
-	32, // 0: hawkr.seller.GetSellerRequest.delegation:type_name -> hawkr.common.DelegationContext
-	6,  // 1: hawkr.seller.SellerResponse.data:type_name -> hawkr.seller.SellerInfo
-	6,  // 2: hawkr.seller.SellerBatchResponse.data:type_name -> hawkr.seller.SellerInfo
-	9,  // 3: hawkr.seller.SellerStatsResponse.data:type_name -> hawkr.seller.SellerStats
-	30, // 4: hawkr.seller.BatchGetSellerMetaResponse.sellers:type_name -> hawkr.seller.BatchGetSellerMetaResponse.SellersEntry
-	31, // 5: hawkr.seller.ResolvePrincipalsResponse.principals:type_name -> hawkr.seller.ResolvePrincipalsResponse.PrincipalsEntry
-	21, // 6: hawkr.seller.ListPublicStoresByCityResponse.cities:type_name -> hawkr.seller.PublicCityStores
-	27, // 7: hawkr.seller.SellerProspectHit.prospect:type_name -> hawkr.seller.SellerProspectItem
-	28, // 8: hawkr.seller.SearchSellerProspectsResponse.data:type_name -> hawkr.seller.SellerProspectHit
-	11, // 9: hawkr.seller.BatchGetSellerMetaResponse.SellersEntry.value:type_name -> hawkr.seller.SellerMeta
-	0,  // 10: hawkr.seller.SellerService.GetSeller:input_type -> hawkr.seller.GetSellerRequest
-	1,  // 11: hawkr.seller.SellerService.ResolveSellerAccountID:input_type -> hawkr.seller.ResolveSellerAccountIDRequest
-	22, // 12: hawkr.seller.SellerService.GetCurrentStoreID:input_type -> hawkr.seller.GetCurrentStoreIDRequest
-	3,  // 13: hawkr.seller.SellerService.GetSellerBatch:input_type -> hawkr.seller.GetSellerBatchRequest
-	7,  // 14: hawkr.seller.SellerService.GetSellerStats:input_type -> hawkr.seller.GetSellerStatsRequest
-	24, // 15: hawkr.seller.SellerService.MatchCertificateHolder:input_type -> hawkr.seller.MatchCertificateHolderRequest
-	10, // 16: hawkr.seller.SellerService.BatchGetSellerMeta:input_type -> hawkr.seller.BatchGetSellerMetaRequest
-	17, // 17: hawkr.seller.SellerService.ListPublicStoreIDsByCity:input_type -> hawkr.seller.ListPublicStoreIDsByCityRequest
-	19, // 18: hawkr.seller.SellerService.ListPublicStoresByCity:input_type -> hawkr.seller.ListPublicStoresByCityRequest
-	13, // 19: hawkr.seller.SellerService.ResolvePrincipals:input_type -> hawkr.seller.ResolvePrincipalsRequest
-	15, // 20: hawkr.seller.SellerService.ListStoreIDsByAccount:input_type -> hawkr.seller.ListStoreIDsByAccountRequest
-	26, // 21: hawkr.seller.SellerService.SearchSellerProspects:input_type -> hawkr.seller.SearchSellerProspectsRequest
-	4,  // 22: hawkr.seller.SellerService.GetSeller:output_type -> hawkr.seller.SellerResponse
-	2,  // 23: hawkr.seller.SellerService.ResolveSellerAccountID:output_type -> hawkr.seller.ResolveSellerAccountIDResponse
-	23, // 24: hawkr.seller.SellerService.GetCurrentStoreID:output_type -> hawkr.seller.GetCurrentStoreIDResponse
-	5,  // 25: hawkr.seller.SellerService.GetSellerBatch:output_type -> hawkr.seller.SellerBatchResponse
-	8,  // 26: hawkr.seller.SellerService.GetSellerStats:output_type -> hawkr.seller.SellerStatsResponse
-	25, // 27: hawkr.seller.SellerService.MatchCertificateHolder:output_type -> hawkr.seller.MatchCertificateHolderResponse
-	12, // 28: hawkr.seller.SellerService.BatchGetSellerMeta:output_type -> hawkr.seller.BatchGetSellerMetaResponse
-	18, // 29: hawkr.seller.SellerService.ListPublicStoreIDsByCity:output_type -> hawkr.seller.ListPublicStoreIDsByCityResponse
-	20, // 30: hawkr.seller.SellerService.ListPublicStoresByCity:output_type -> hawkr.seller.ListPublicStoresByCityResponse
-	14, // 31: hawkr.seller.SellerService.ResolvePrincipals:output_type -> hawkr.seller.ResolvePrincipalsResponse
-	16, // 32: hawkr.seller.SellerService.ListStoreIDsByAccount:output_type -> hawkr.seller.ListStoreIDsByAccountResponse
-	29, // 33: hawkr.seller.SellerService.SearchSellerProspects:output_type -> hawkr.seller.SearchSellerProspectsResponse
-	22, // [22:34] is the sub-list for method output_type
-	10, // [10:22] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	6,  // 0: hawkr.seller.SellerResponse.data:type_name -> hawkr.seller.SellerInfo
+	6,  // 1: hawkr.seller.SellerBatchResponse.data:type_name -> hawkr.seller.SellerInfo
+	9,  // 2: hawkr.seller.SellerStatsResponse.data:type_name -> hawkr.seller.SellerStats
+	30, // 3: hawkr.seller.BatchGetSellerMetaResponse.sellers:type_name -> hawkr.seller.BatchGetSellerMetaResponse.SellersEntry
+	31, // 4: hawkr.seller.ResolvePrincipalsResponse.principals:type_name -> hawkr.seller.ResolvePrincipalsResponse.PrincipalsEntry
+	21, // 5: hawkr.seller.ListPublicStoresByCityResponse.cities:type_name -> hawkr.seller.PublicCityStores
+	27, // 6: hawkr.seller.SellerProspectHit.prospect:type_name -> hawkr.seller.SellerProspectItem
+	28, // 7: hawkr.seller.SearchSellerProspectsResponse.data:type_name -> hawkr.seller.SellerProspectHit
+	11, // 8: hawkr.seller.BatchGetSellerMetaResponse.SellersEntry.value:type_name -> hawkr.seller.SellerMeta
+	0,  // 9: hawkr.seller.SellerService.GetSeller:input_type -> hawkr.seller.GetSellerRequest
+	1,  // 10: hawkr.seller.SellerService.ResolveSellerAccountID:input_type -> hawkr.seller.ResolveSellerAccountIDRequest
+	22, // 11: hawkr.seller.SellerService.GetCurrentStoreID:input_type -> hawkr.seller.GetCurrentStoreIDRequest
+	3,  // 12: hawkr.seller.SellerService.GetSellerBatch:input_type -> hawkr.seller.GetSellerBatchRequest
+	7,  // 13: hawkr.seller.SellerService.GetSellerStats:input_type -> hawkr.seller.GetSellerStatsRequest
+	24, // 14: hawkr.seller.SellerService.MatchCertificateHolder:input_type -> hawkr.seller.MatchCertificateHolderRequest
+	10, // 15: hawkr.seller.SellerService.BatchGetSellerMeta:input_type -> hawkr.seller.BatchGetSellerMetaRequest
+	17, // 16: hawkr.seller.SellerService.ListPublicStoreIDsByCity:input_type -> hawkr.seller.ListPublicStoreIDsByCityRequest
+	19, // 17: hawkr.seller.SellerService.ListPublicStoresByCity:input_type -> hawkr.seller.ListPublicStoresByCityRequest
+	13, // 18: hawkr.seller.SellerService.ResolvePrincipals:input_type -> hawkr.seller.ResolvePrincipalsRequest
+	15, // 19: hawkr.seller.SellerService.ListStoreIDsByAccount:input_type -> hawkr.seller.ListStoreIDsByAccountRequest
+	26, // 20: hawkr.seller.SellerService.SearchSellerProspects:input_type -> hawkr.seller.SearchSellerProspectsRequest
+	4,  // 21: hawkr.seller.SellerService.GetSeller:output_type -> hawkr.seller.SellerResponse
+	2,  // 22: hawkr.seller.SellerService.ResolveSellerAccountID:output_type -> hawkr.seller.ResolveSellerAccountIDResponse
+	23, // 23: hawkr.seller.SellerService.GetCurrentStoreID:output_type -> hawkr.seller.GetCurrentStoreIDResponse
+	5,  // 24: hawkr.seller.SellerService.GetSellerBatch:output_type -> hawkr.seller.SellerBatchResponse
+	8,  // 25: hawkr.seller.SellerService.GetSellerStats:output_type -> hawkr.seller.SellerStatsResponse
+	25, // 26: hawkr.seller.SellerService.MatchCertificateHolder:output_type -> hawkr.seller.MatchCertificateHolderResponse
+	12, // 27: hawkr.seller.SellerService.BatchGetSellerMeta:output_type -> hawkr.seller.BatchGetSellerMetaResponse
+	18, // 28: hawkr.seller.SellerService.ListPublicStoreIDsByCity:output_type -> hawkr.seller.ListPublicStoreIDsByCityResponse
+	20, // 29: hawkr.seller.SellerService.ListPublicStoresByCity:output_type -> hawkr.seller.ListPublicStoresByCityResponse
+	14, // 30: hawkr.seller.SellerService.ResolvePrincipals:output_type -> hawkr.seller.ResolvePrincipalsResponse
+	16, // 31: hawkr.seller.SellerService.ListStoreIDsByAccount:output_type -> hawkr.seller.ListStoreIDsByAccountResponse
+	29, // 32: hawkr.seller.SellerService.SearchSellerProspects:output_type -> hawkr.seller.SearchSellerProspectsResponse
+	21, // [21:33] is the sub-list for method output_type
+	9,  // [9:21] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_seller_seller_proto_init() }

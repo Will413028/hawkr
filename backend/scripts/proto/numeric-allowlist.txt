@@ -21,16 +21,6 @@ hawkr.account.AccountInfo.updated_at
 # HTTP-facing gateway response, so account_id/account_type/login_role are kept
 # native int64/int32 end-to-end (mirrors hawkr.buyer.ResolvePrincipalsResponse
 # and hawkr.seller.ListStoreIDsByAccountResponse). NOT Track-1 backlog.
-# §6.2 exception — 56 號 ADM 代行營運（DelegationService）. Two distinct grounds,
-# both spelled out in the design doc, so these are NOT Track-1 backlog:
-#   (a) §4.1 例外 2「Response int32 code」— biz_code is a business code,
-#       identical in kind to the `int32 code = 1` every response envelope already carries.
-#   (b) §4「數字對外 string」的值域安全例外 — revision (monotonic counter) is a safe integer;
-#       the frontend validates with Number.isSafeInteger. Turning them into strings
-#       would break the nine-field create↔current reconciliation (§7.2.1 B1), which
-#       compares revision numerically.
-hawkr.account.OperationSessionSummary.revision
-hawkr.account.RevokeSessionData.revision
 # §6.2 #3 exception — internal-only cross-service batch profile lookup;
 # buyer_id is the native int64 map key and never crosses an HTTP response boundary.
 hawkr.buyer.ListFavoritedProductIdsResponse.product_ids

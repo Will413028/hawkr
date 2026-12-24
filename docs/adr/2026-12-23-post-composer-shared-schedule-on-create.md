@@ -44,7 +44,7 @@
 
 ## 後續
 
-- 分步與進度在 `backend/docs/plans/2026-12-22-a10-delegation.md` 步驟 7。
+- 已完成。
 
 ## 撤銷條件
 

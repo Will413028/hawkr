@@ -848,8 +848,6 @@ certifications 是 regulatory claims、不可從 audit record 抹掉。
 > `diff.go` 只有規則宣告與 formatter；快照的**值**由 `readProduct()` → `productResource()`
 > 從 `detail.GetCertifications()` 取出後填進 `delegation.Resource.Fields`，再經 orchestrator 投影。
 > **只改 `diff.go` 改不到來源。**
-> ⚠️ 設計書 [56 號（ADM 代行營運）](56-delegated-operations-detailed-design.md) 逐條寫明了
-> certifications 稽核投影的 formatter 與理由，改來源後那幾節即不成立 ⇒ **一併更新**。
 
 ---
 
@@ -2058,7 +2056,6 @@ notification template 走 Atlas migration `INSERT INTO notification_templates`�
 |---|---|
 | [02 號（Product Service）](02-product-service-detailed-design.md) | `certifications` 欄位語意、兩張新表指標、**10 RPC 登記**、`certificationWarnings` 回應擴充、篩選語意、快取失效路徑 |
 | [36 號（MQ Catalog）](36-mq-and-event-catalog.md) | 四個事件條目（§3.6h.1）＋ topology 條目說明。**payload schema 以它為 SSOT，本設計書不複製欄位清單**（§12.4） |
-| [56 號（ADM 代行營運）](56-delegated-operations-detailed-design.md) | certifications 稽核快照來源改為申請表（§7.3） |
 | [Redis 快取管理](../quick-reference/redis-cache-management.md) | 新 key 前綴 `gov:certv2:*` |
 | `docs/codemeta/*.md` | §4.4 的五個新 Enum ＋ 五個新錯誤碼 ＋ 四個 `ProductEventType` |
 

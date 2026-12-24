@@ -72,7 +72,7 @@ type IdentityAdminServiceClient interface {
 	// （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
 	// 略過未完成的訂單。
 	DeleteAccount(context.Context, *connect.Request[v1alpha1.DeleteAccountRequest]) (*connect.Response[v1alpha1.DeleteAccountResponse], error)
-	// SignOut 在管理員登出之前呼叫：撤銷他進行中的代行（設計書 56 §4.5）。登出本身由 Access 處理；沒有進行中的代行時
+	// SignOut 在管理員登出之前呼叫：結束他進行中的代行。登出本身由 Access 處理；沒有進行中的代行時
 	// 也成功。
 	SignOut(context.Context, *connect.Request[v1alpha1.SignOutRequest]) (*connect.Response[v1alpha1.SignOutResponse], error)
 }
@@ -186,7 +186,7 @@ type IdentityAdminServiceHandler interface {
 	// （帳號留著）要建立終止合作的措施（SellerGovernanceAdminService.CreateMeasure，帶 termination）；管理員沒有直接關店的方法。管理員也不能
 	// 略過未完成的訂單。
 	DeleteAccount(context.Context, *connect.Request[v1alpha1.DeleteAccountRequest]) (*connect.Response[v1alpha1.DeleteAccountResponse], error)
-	// SignOut 在管理員登出之前呼叫：撤銷他進行中的代行（設計書 56 §4.5）。登出本身由 Access 處理；沒有進行中的代行時
+	// SignOut 在管理員登出之前呼叫：結束他進行中的代行。登出本身由 Access 處理；沒有進行中的代行時
 	// 也成功。
 	SignOut(context.Context, *connect.Request[v1alpha1.SignOutRequest]) (*connect.Response[v1alpha1.SignOutResponse], error)
 }

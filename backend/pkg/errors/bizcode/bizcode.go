@@ -119,38 +119,6 @@ const (
 	AiProviderUnavailable    int32 = 9253
 	AiQuotaExceeded          int32 = 4291
 
-	DelegationInvalidCommand                 int32 = 9260
-	DelegationAdminSessionRequired           int32 = 9261
-	DelegationCapabilityDenied               int32 = 9262
-	DelegationTargetMismatch                 int32 = 9263
-	DelegationAuthorizationRevoked           int32 = 9264
-	DelegationStoreNotDelegable              int32 = 9265
-	DelegationResourceVersionConflict        int32 = 9266
-	DelegationIdempotencyKeyReused           int32 = 9267
-	DelegationConflictActorOtherStore        int32 = 9268
-	DelegationConflictStoreOtherActor        int32 = 9269
-	DelegationSessionExpired                 int32 = 9270
-	DelegationSessionRevoked                 int32 = 9271
-	DelegationStoreNotOperable               int32 = 9272
-	DelegationRateLimited                    int32 = 9273
-	DelegationCredentialInvalid              int32 = 9274
-	DelegationResourceNotOwned               int32 = 9275
-	DelegationBatchPartialFailed             int32 = 9276
-	DelegationSessionNotFound                int32 = 9277
-	DelegationAuditIntentFailed              int32 = 9279
-	DelegationUpstreamUnavailable            int32 = 9280
-	DelegationActorMismatch                  int32 = 9281
-	DelegationHandoffInvalid                 int32 = 9282
-	DelegationScheduledPostNotPublishable    int32 = 9283
-	DelegationScheduledPostRetryExhausted    int32 = 9284
-	DelegationAuthorizationAlreadyActive     int32 = 9285
-	DelegationAuthorizationNotFound          int32 = 9286
-	DelegationCapabilityDependencyIncomplete int32 = 9287
-	DelegationAdminNotAllowlisted            int32 = 9288
-	DelegationInternalContractMismatch       int32 = 9289
-	DelegationResourceAlreadyInState         int32 = 9290
-	DelegationFeatureDisabled                int32 = 9291
-
 	InvoiceCarrierInvalid           int32 = 9305
 	InvoiceTargetConflict           int32 = 9306
 	InvoiceSnapshotVersionConflict  int32 = 9308
@@ -307,37 +275,6 @@ var bizCodeMessages = map[int32]string{
 	9252: "產生的圖片與版權內容過於相似，請換一張照片或修改描述",
 	9253: "AI 美化暫時無法使用，請稍後再試",
 	4291: "本週 AI 美化次數已用完（%d/%d），下週一重置",
-	9260: "代行請求參數不正確",
-	9261: "管理員登入已失效，請重新登入",
-	9262: "此代行工作階段未取得該項操作權限",
-	9263: "代行對象店家與請求的店家不符",
-	9264: "此店家的代行營運授權已撤回或已到期",
-	9265: "此店家目前不可代行",
-	9266: "資料已被更新，請重新載入後再試",
-	9267: "冪等鍵已用於不同的請求內容",
-	9268: "您已有進行中的代行工作階段，請先結束",
-	9269: "此店家已有其他管理員正在代行",
-	9270: "代行工作階段已逾時",
-	9271: "代行工作階段已被撤銷",
-	9272: "此店家已停權或關閉，無法代行",
-	9273: "操作過於頻繁，請稍後再試",
-	9274: "代行憑證無效，請重新建立工作階段",
-	9275: "此資源不屬於代行對象店家",
-	9276: "批次操作未執行",
-	9277: "找不到指定的代行工作階段",
-	9279: "稽核紀錄寫入失敗，操作未執行",
-	9280: "代行營運服務暫時無法使用，請稍後再試",
-	9281: "此代行工作階段不屬於目前登入的管理員",
-	9282: "此代行連結已失效，請回管理後台重新開始",
-	9283: "排程發布時貼文已不符合發布條件",
-	9284: "排程發布重試次數已用盡",
-	9285: "此店家已開通代行營運授權",
-	9286: "找不到此店家的代行營運授權設定",
-	9287: "代行能力組合不完整：選擇編輯或發布時必須同時包含對應的檢視權限",
-	9288: "此管理員未開通代行營運治理權限",
-	9289: "代行營運服務設定異常，重試無效",
-	9290: "此資源已處於你要求的狀態",
-	9291: "代行營運功能目前未啟用",
 	9305: "載具、統一編號或捐贈碼格式不正確",
 	9306: "統一編號、載具與捐贈碼三者只能擇一",
 	9308: "發票資料已被更新，請重新整理後再試",

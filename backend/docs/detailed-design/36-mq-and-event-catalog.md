@@ -259,7 +259,7 @@ docker exec hawkr-rabbitmq rabbitmqctl list_queues name messages \
 | `hawkr.content` | Topic | social-service（Go） | 貼文 / 評論 / 按讚事件 | `EXCHANGE_CONTENT` | `ExchangeContent` |
 | `hawkr.buyer` | Topic | 單體 buyer 模組（`internal/legacy/buyerrelay`） | 買家動作事件（收藏 / 取消收藏 / 追蹤 / 買家刪除） | `EXCHANGE_BUYER` | `ExchangeBuyer` |
 | `hawkr.account` | Topic | 單體 identity 模組（`internal/legacy/accountservice`） | 帳號事件 | — | `ExchangeAccount` |
-| `hawkr.delegation` | Topic | 單體 delegation 模組（`internal/legacy/delegationservice`） | 代行營運事件（§3.6j / 56 號設計書） | — | `ExchangeDelegation` |
+| `hawkr.delegation` | Topic | 無（單體不再發布） | 代行營運事件已改為行程內事件（§3.6j） | — | `ExchangeDelegation` |
 | `hawkr.seller` | Topic | 單體 seller 模組（`internal/legacy/sellerrelay`） | 賣家生命週期事件（退場 / 停權 / 解除停權 / 資料變更 / 可曝光變化） | `EXCHANGE_SELLER_BIZ` | `ExchangeSeller` |
 | `hawkr.notification` | Topic | notification-service（Go） | 通知派發內部 | `EXCHANGE_NOTIFICATION` | `ExchangeNotification` |
 | 🔶 `hawkr.delayed` | Topic | （無 publisher） | 延遲訊息。**未佈建於 `topology.yaml`**，兩端皆只有常數宣告 | `EXCHANGE_DELAYED` | `ExchangeDelayed` |
@@ -706,7 +706,7 @@ fan-out、查無訂閱者不產生任何錯誤或 log（2026-09-03 修復前即�
 
 ---
 
-### 3.6j 代行營運領域（Delegated Operations Domain，56 號設計書）
+### 3.6j 代行營運領域（Delegated Operations Domain）
 
 依 D76，逐筆代行寫入不發布 MQ 事件，也不建立通知型別。賣家活動頁與 session 結束摘要由 B4-6b2f 定義。
 
@@ -743,7 +743,6 @@ fan-out、查無訂閱者不產生任何錯誤或 log（2026-09-03 修復前即�
   唯一訊號是 notification-service 啟動時一行 ERROR log。
   ⚠️ 出向才適用：兩條入向 queue（`invoice.order.paid` / `invoice.order.refund.finalized`）綁的是
   `hawkr.order`，其 `.dlq` **必然**掛在 `hawkr.order.dlx` 上，無法也不該迴避。
-- **為何與稽核列轉 `SUCCEEDED` 在同一個 tx 發出**：代行寫入成功後的賣家通知屬「**一定要發出去**」的語意（賣家有權知道平台動過他的商店），事件發不出去時 confirm 整個回滾，稽核列停在 `PENDING`（`docs/modules/delegation.md` §6）。模組只搬運已確認的稽核事實，不修正任何業務資料、不回填、不比對。
   短暫不可用時會靜默丟失。走《後端服務責任邊界規範》**例外 2**，與 `invoice_documents` 寫入同一個交易落
   `invoice_outbox_events`。
 - **為何 consumer 不打 AMEGO**：`pkg/mq` 的重試是無退避的立即重投，把外部 HTTP 放進 handler 等於在 broker 上做
@@ -1123,7 +1122,7 @@ grep -cE '^\s+(retry|dlq):' infra/mq/topology/topology.yaml
 | `buyer.product.restock` | `hawkr.product.dlx` | `buyer.product.restock.dlq`（**2026-06 新增 #942**） |
 | `notification.product` | `hawkr.product.dlx` | `notification.product.dlq`（由 `topology.yaml` `retry:` policy 展開，勿手寫）🔴 **notification 的 queue 一律 per-exchange，不得 per-routing-key**（見 §5.2 註）|
 | `product.certification.verify` | `hawkr.product.dlx` | `product.certification.verify.dlq`（§3.6h.1；Java manual-ack 走 `dlq: {via, routing_key}`，`routing_key` 必須恰為 `{queue}.dlq`）|
-| `notification.delegation` | `hawkr.delegation.dlx` | `notification.delegation.dlq`（56 §6.3 / §3.6j；由 `topology.yaml` `retry:` policy 展開，勿手寫）|
+| `notification.delegation` | `hawkr.delegation.dlx` | `notification.delegation.dlq`（§3.6j；由 `topology.yaml` `retry:` policy 展開，勿手寫）|
 | `notification.procurement` | `procurement.events.dlx` | `notification.procurement.dlq`（由 `topology.yaml` `retry:` policy 展開，勿手寫；§3.6l ＋ §3.6l.1 共用同一組 queue／DLQ）|
 | `aftersales.order.fulfillment.failed` | `aftersales.events.dlx` | 併入既有共用 `aftersales.events.dlq`（routing key=`dlq`）。🔴 Java 家族用 `dlq: {via, queue, routing_key}` 形狀，不是 `retry:` |
 

@@ -2,7 +2,6 @@ syntax = "proto3";
 
 package hawkr.seller;
 
-import "common/delegation.proto";
 
 option go_package = "github.com/Will413028/hawkr/go-pkg/proto/seller";
 option java_multiple_files = true;
@@ -74,7 +73,6 @@ message GetSellerRequest {
     // /sellers/:id namespace）。與 account_id 互斥；account_id 保留
     // current-stint（/app/sellers/me）語意。
     int64 store_id = 3;
-    hawkr.common.DelegationContext delegation = 100;
 }
 
 message ResolveSellerAccountIDRequest {

@@ -256,63 +256,6 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 
 `AI_QUOTA_EXCEEDED` 4291 早於本碼段存在，碼值不動：gateway 的 `envelopeCodeToGRPC` 已將它特別映射為 `ResourceExhausted` → HTTP 429，語意正確，改號會連動 gateway 與兩個前端。此處補登是為了讓它不再是未登錄的孤兒碼。**它與本碼段其他碼的差別只在 HTTP status**：4291 走 HTTP 429、925x 走 HTTP 409，兩者的 envelope `code` 都是碼值本身（4291 / 925x）。**前端一律讀 `code` 分流**——HTTP 429 也被限流器使用（envelope `code` 為 429），只看 status 會把限流誤判成額度用完（#2272）。
 
-### 代行營運業務碼（9260~9299）
-
-對應 [56 號 ADM 代行營運詳細設計書 §6.5.1](../detailed-design/56-delegated-operations-detailed-design.md)。
-`message` 一律不透傳給瀏覽器，前端依 `code` 決定文案；本欄供服務端 log 與 API 文件使用。
-
-> **擁有者：identity**（遷移計畫 A2 起；ADR `2026-09-25-codemeta-retirement.md` 過渡第 1 步）。單體替舊服務提供的 DelegationService（`internal/legacy/delegationservice`）以這些碼回應，本段是那張對照的投影，給 gateway 與後台的舊契約使用；`TestBusinessCodesMatchCodeMeta` 保證兩邊一致，不得只改本段。A10 的新契約不再下發這些碼。
-
-| Name | Code | Message |
-|------|------|---------|
-| DELEGATION_INVALID_COMMAND | 9260 | 代行請求參數不正確 |
-| DELEGATION_ADMIN_SESSION_REQUIRED | 9261 | 管理員登入已失效，請重新登入 |
-| DELEGATION_CAPABILITY_DENIED | 9262 | 此代行工作階段未取得該項操作權限 |
-| DELEGATION_TARGET_MISMATCH | 9263 | 代行對象店家與請求的店家不符 |
-| DELEGATION_AUTHORIZATION_REVOKED | 9264 | 此店家的代行營運授權已撤回或已到期 |
-| DELEGATION_STORE_NOT_DELEGABLE | 9265 | 此店家目前不可代行 |
-| DELEGATION_RESOURCE_VERSION_CONFLICT | 9266 | 資料已被更新，請重新載入後再試 |
-| DELEGATION_IDEMPOTENCY_KEY_REUSED | 9267 | 冪等鍵已用於不同的請求內容 |
-| DELEGATION_CONFLICT_ACTOR_OTHER_STORE | 9268 | 您已有進行中的代行工作階段，請先結束 |
-| DELEGATION_CONFLICT_STORE_OTHER_ACTOR | 9269 | 此店家已有其他管理員正在代行 |
-| DELEGATION_SESSION_EXPIRED | 9270 | 代行工作階段已逾時 |
-| DELEGATION_SESSION_REVOKED | 9271 | 代行工作階段已被撤銷 |
-| DELEGATION_STORE_NOT_OPERABLE | 9272 | 此店家已停權或關閉，無法代行 |
-| DELEGATION_RATE_LIMITED | 9273 | 操作過於頻繁，請稍後再試 |
-| DELEGATION_CREDENTIAL_INVALID | 9274 | 代行憑證無效，請重新建立工作階段 |
-| DELEGATION_RESOURCE_NOT_OWNED | 9275 | 此資源不屬於代行對象店家 |
-| DELEGATION_BATCH_PARTIAL_FAILED | 9276 | 批次操作未執行 |
-| DELEGATION_SESSION_NOT_FOUND | 9277 | 找不到指定的代行工作階段 |
-| DELEGATION_AUDIT_INTENT_FAILED | 9279 | 稽核紀錄寫入失敗，操作未執行 |
-| DELEGATION_UPSTREAM_UNAVAILABLE | 9280 | 代行營運服務暫時無法使用，請稍後再試 |
-| DELEGATION_ACTOR_MISMATCH | 9281 | 此代行工作階段不屬於目前登入的管理員 |
-| DELEGATION_HANDOFF_INVALID | 9282 | 此代行連結已失效，請回管理後台重新開始 |
-| DELEGATION_SCHEDULED_POST_NOT_PUBLISHABLE | 9283 | 排程發布時貼文已不符合發布條件 |
-| DELEGATION_SCHEDULED_POST_RETRY_EXHAUSTED | 9284 | 排程發布重試次數已用盡 |
-| DELEGATION_AUTHORIZATION_ALREADY_ACTIVE | 9285 | 此店家已開通代行營運授權 |
-| DELEGATION_AUTHORIZATION_NOT_FOUND | 9286 | 找不到此店家的代行營運授權設定 |
-| DELEGATION_CAPABILITY_DEPENDENCY_INCOMPLETE | 9287 | 代行能力組合不完整：選擇編輯或發布時必須同時包含對應的檢視權限 |
-| DELEGATION_ADMIN_NOT_ALLOWLISTED | 9288 | 此管理員未開通代行營運治理權限 |
-| DELEGATION_INTERNAL_CONTRACT_MISMATCH | 9289 | 代行營運服務設定異常，重試無效 |
-| DELEGATION_RESOURCE_ALREADY_IN_STATE | 9290 | 此資源已處於你要求的狀態 |
-| DELEGATION_FEATURE_DISABLED | 9291 | 代行營運功能目前未啟用 |
-
-**9278 是空號，不得填補**（原規劃的 `DELEGATION_PII_REVEAL_DENIED` 情境不存在：`recipient-contact` 需要的 capability 就是 `orders.read`，缺它一律走 9262；死碼會讓前端寫出永遠不會執行的分支）。
-**9281 本期無 emitter**（A31 保留碼位防重用），登記本身即「這個碼位已被佔用」的機械保證。
-**9283／9284 不經 HTTP**：唯一 emitter 是 social-service 的排程發布 worker，兩者都只寫進稽核列的 `biz_code` 供事後舉證，永遠不會出現在任何回應裡。它們存在的理由是那兩個結論寫不進其他任何碼——套 9260（無效指令）會讓稽核說謊（不是指令無效，是貼文在排程與執行之間被刪除／下架／收斂），套 9280（暫時無法使用）對一個已經永久放棄的列同樣是假話。**兩者必須分開**：合成一個碼，事後就分不出「貼文自己不能發了」與「系統一直失敗到放棄」，而前者要問賣家、後者要查我們自己。
-**9285~9288 隨 #2444（ADM 代行授權列管理介面）登記**，四者各有實際 emitter：9285／9286 由 delegation 模組的授權列寫入 CAS 判定（`ON CONFLICT` 影響 0 列＝已有有效列；查無該店授權列＝從未開通）；9287 由 gateway 的 capability 依賴閉包驗證發出（`internal/authz` 是九值與依賴表的唯一 SSOT，fail-closed）；9288 由治理 RPC 的 `admin_accounts.delegation_enabled` 檢查發出。**9264 不被 9286 取代**：9264 是「授權列存在但已撤回」、9286 是「從來沒有授權列」，管理員的下一步不同（前者復權、後者首次開通），合成一個碼就分不出來。
-**本段已於 #2744 擴成 `9260~9299`**（原上界 9289 是最後一個空位，本次需要三個碼），依上一版註記的指示同 PR 修改「錯誤碼範圍分配」表。9292~9299 為空位，沿用同一條規則：**沒有 emitter 不預先登記**。
-
-**9289／9290／9291 隨 #2744（代行碼段一碼多義拆分）登記**，各有實際 emitter，判準一律是「**操作者看到這個碼之後的下一步動作是不是同一件事**」——不是嚴重程度，也不是錯誤發生在哪一層：
-
-- **9289 `DELEGATION_INTERNAL_CONTRACT_MISMATCH`**：**我方自己的設定或宣告錯了，重試永遠不會好**。承接原本擠在 9262／9260／9280 裡的三類我方 bug：① Gateway 某一跳宣告的 capability 與自己的契約不符（`gateway/internal/grpc/delegation_client.go`，該函式註解自陳這是 Gateway 的 bug）② Gateway 組錯 `DelegationContext`（`pkg/delegation/validate.go` 的缺 session_id／缺 audit_log_id／缺 owner store／idempotency 不一致／未知 token）③ 依賴未接線（`orchestrator.go`／`batch.go`／`delegated_capability.go`／`admin_delegated_media.go` 的 `deps.X == nil` 分支）。這三者對操作者是同一件事：**去找工程師，你自己改不動**。
-  ⚠️ 與 9280 分開是本次的核心：9280 說「稍後再試」，而這三類**重試一萬次都一樣**，把它們混在一起會讓值班的人看著 424 上升卻在上游查不到任何異常。
-  ⚠️ 與 9262 分開更重要：`requireCapability` 的拒絕會以 `FAILED` ＋ 該碼寫進 `admin_operation_audit_logs`，混用會讓稽核列說「這位管理員權限不足」，而真相是我方路由掛錯——**稽核說謊比回錯碼嚴重**。
-- **9290 `DELEGATION_RESOURCE_ALREADY_IN_STATE`**：請求完全合法，只是資源已經是你要的樣子（首例：social-service 的「貼文已發布，無法設定排程發布」）。原本套 9260「代行請求參數不正確」是假話——參數沒有錯。這與 9283／9284 的登記理由逐字同源（該處已寫明「套 9260 會讓稽核說謊」），本次是把同一個論證回頭套用到請求時路徑。
-- **9291 `DELEGATION_FEATURE_DISABLED`**：`DELEGATION_ENABLED=false`，**環境層**狀態，與這家店、這位管理員都無關。原本套 9265「此店家目前不可代行」會去指控一家沒有任何問題的店。⚠️ 仍是 4xx（403，與 9265 同）：C12 禁的是 404／503，那會被 ADM 讀成「此環境尚未部署代行營運服務」而**永久隱藏入口**。
-
-⚠️ **三個新碼的 HTTP status 必須登錄進 `gateway/internal/response/bizhttp.go`**，未登錄會塌縮成 409。9289 → 424（與 9280 同：語意都是「這次請求因為它依賴的東西壞了而失敗」；分流由**碼**而非 status 承擔，前端本來就讀碼）、9290 → 409、9291 → 403。**該表的值一律必須是 4xx**（Cloudflare 會把 origin 的 5xx body 整個換掉，前端拿不到業務碼），由 `TestBizHTTPStatus_NoServerErrorStatuses` 守住。
-
 ### Invoice 業務碼（9300~9399）
 
 | Name | Code | Message |
@@ -483,7 +426,6 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 | 9230~9239 | Seller 業務碼 |
 | 9240~9249 | 賣家停權業務碼 |
 | 9250~9259 | AI 修圖業務碼 |
-| 9260~9299 | 代行營運業務碼 |
 | 9300~9399 | Invoice 業務碼 |
 | 9400~9409 | Buyer Membership 業務碼 |
 | 9410~9419 | Seller Membership 業務碼 |

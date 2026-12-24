@@ -209,7 +209,6 @@
   - 停權篩選以帳號陣列傳入清單、`ActingStore` 熱路徑的 query plan 未量測。觸發：p95 變差時清單改接專用查詢。
   - 後台「顯示全文」不加限流。觸發：A8 的稽核告警。
   - 第一個非 OWNER 後台角色、`GetSession` 回 permissions、UI 依權限隱藏（UI 改動先問 Will）。觸發：第二位管理員加入且職務確定時。
-  - 代行資格併入後台角色。觸發：A10。
   - 指派、認領與審閱佇列實體化成工作項目表（跨模組合併亦同）。觸發：第 2 位有裁定權限的管理員、第一個推導不出的工作狀態、或 social／invoice 搬進單體時。
   - `ListReviewQueue` 效能線（5 千筆開著的待辦 p95 19.7 ms）。觸發：p95 超過 300 ms 時改實體化。
   - 升級用 `priority`。觸發：出現主管角色時。
@@ -291,7 +290,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
   - A7-1c 留給 A7-4 的兩項（觸發：A7-4 的賣家端與後台畫面）：後台的類別下拉（`ASSESSABLE_CATEGORIES`）沒有社群的 `SPAM`、`HARASSMENT`、`HATE`，伺服器已接受；店主讀自己的店（`OwnerPosts`、`ListOwnPosts`）仍看得到被下架的貼文且沒有標記。
   - 單體 revalidate 失敗沒有告警（River worker 的失敗與 discarded job；Loki 規則只看舊的 `revalidate.send.*`）。觸發：單體告警管道建立時或上線前。
   - #3513 SLA 告警（moderation 待辦列 72 小時期限，無主動告警；Will 2026-11-19 延後）。觸發：單體告警管道建立時或上線前，屆時以「逾期待辦數」指標加告警規則。
-  - 設計文件中 `social-service` 的殘留 166 筆、17 個檔（最多的是基本設計書 56 的 70 筆；41 號設計書 §7.1、§12.1、§13、§14、§15、§3.7 引用、bindings `comment.#`）。觸發：下次修改該設計書時，或 A10 文件整理。
+  - 設計文件中 `social-service` 的殘留 46 行、9 個檔（2026-12-24 以 `rg -c social-service backend/docs`、不含 plans 計數；最多的是 36 號 17 行；41 號設計書 §7.1、§12.1、§13、§14、§15、§3.7 引用、bindings `comment.#`）。觸發：下次修改該設計書時。
   - `pkg/mq` 剩餘的 social routing key／event type 常數與 `socialrelay`。觸發：A8 notification 搬進單體時刪。
   - lockorder 檢查器看不到 SQL 函式內的鎖（`pub_lock_content_takedowns`）。觸發：再新增一個在 pub 函式內鎖列的機制時，改成檢查器可見的形式。
   - supply chain（dev 既有失敗）：`next@16.4.1` GHSA-mfr8-8qww-v76h、GHSA-vc7v-qv4w-wrv8（修正版 16.4.5，需 Will 同意升級）與 `osv-scanner.toml` 3 筆 unused ignore（GHSA-xxph-c9ww-hj94、GHSA-w573-9ffj-6ff9、GHSA-crwc-vw2r-qr6m）。觸發：立即（medium 90 天期限自 2026-11-19 起）。
@@ -319,15 +318,16 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 採購建單與商品讀取改 in-process（目前經 `internal/legacy` 的 ordering、catalog client）。觸發：B8 ordering、B4 catalog 搬進單體。
     - 召回 eval 與別名層。觸發：上線前需要召回率基準（A9-D7）。
     - LLM 指標接告警，並補回 AI 告警規則（供應商停用、設定不完整、token 預算逼近與用盡、抽取降級）。觸發：單體開始匯出指標（主計畫「單體告警管道」）。
-- [ ] **A10 delegation**：從 gateway 搬出代行編排；session 與稽核資料留在 delegation 模組（原寫 identity，已併入 delegation）；治理部分（預檢、開始、撤銷、列表、授權）由 B4-6b2a4 接手，改走 `hawkr.admin.delegation.v1alpha1.DelegationAdminService`，舊 gateway 治理路由與舊 gRPC 治理 RPC 已刪；A10 只剩工作區編排與兩段式稽核。
-  - 子計畫：`backend/docs/plans/2026-12-22-a10-delegation.md`（步驟、決定與進度只記在那裡）。
-  - 代行寫入搬進單體時，在領域寫入的同一個 transaction 以 `FOR SHARE` 讀 session 列檢查狀態，再寫入與寫稽核（撤銷與寫入序列化）。理由：撤銷以 session 為準，gateway 與領域服務不同 DB 時無法保證撤銷前後的順序，同 DB 後成本只是一次加鎖讀取。
-  - 代行貼文的 6 條路由排在 A7-2d 改走單體 Connect（A7 計畫 S1），A10 只剩商品與訂單的路由；A7-2d 完成後，代行 Connect 的第一版形狀（credential、能力、`request_id`、限流）記在 ADR `2026-09-27-delegation-module.md` 的修訂段，A10 沿用或修訂。
-  - 代行改店面（gateway 店面四條路由目前固定回 503）：設計書 56 §6.1.7 與 §2.2 第 2 列附近仍描述 gateway 呼叫 seller-service `UpdateSeller`；A10 依 seller 模組的欄位與限制重新設計店面代行，並改寫這些段落（Will 2026-10-28）。
-  - 代行營運有 24 條路由不在現有 API 清單裡（gateway 的 `routesNotInSpec`，另有 binary 代理 9 條等），搬遷時以路由表為準，不能只看 `openapi.yaml`。
-  - website 的代行 client（`lib/api/delegated.ts`、`app/(delegated)/adm/api/_upstream.ts`）還送 `X-Requested-With`，理由是 gateway 的 CSRF guard；A2 之後 gateway 沒有這道檢查，入口的 CSRF 看 `Sec-Fetch-Site`／Origin。它在 56 號設計書的 header 允許清單裡，改 client 時一起改清單。
-  - 從 B4 搬回的項目（觸發：A10 開工與 gateway 代行工作區移除）：代行理由碼的 `caseReferenceRequired` 旗標與 admin `model.ts` 的可空 `caseReference`（恆為 true，隨舊 gateway 代行 REST 刪）；稽核表的 `idempotency_key` 與唯一索引、`ON CONFLICT` 去重；舊 proto 的 `RecordAuditIntent`、`ConfirmAuditResult`（含 Batch）、`RedeemHandoff`、`GetCurrentSession`、`EndSession`、`RevokeSession`、`RevokeSessionsByActor`、`GetSessionSummary`；gateway 的 `/delegated-operations/current`、`/current/summary`、`/handoff/redeem` 與 `orchestrator.go`、`batch.go`；`pkg/delegation` 剩餘型別；`schedule:<id>` 一次寫入的需求。
-  - 庫存稽核列沒記 SKU 與數量：2026-12-15 重判觸發已成立，改在 B4-7f 處理（catalog 庫存事件帶 SKU 與數量），不延到 A10。
+- [x] **A10 delegation**（完成，2026-12-24）：代行由單體的 Connect 提供，管理員全程用自己的 Access 身分；店面、商品、貼文、訂單與店主共用同一套方法與畫面，出貨、取消與主動退款可代行。gateway 的代行路由、代行憑證、交接碼、資格表、兩段式稽核與舊 gRPC 契約都已刪除。
+  - 行為見 `backend/docs/modules/delegation.md`（工作區畫面在 §11）；決定見 ADR `2026-12-22-delegation-own-admin-identity-and-order-actions.md`、`2026-12-23-delegated-refunds-execute-the-sellers-request.md`、`2026-12-23-shared-pages-acting-notice.md`、`2026-12-23-delegation-audit-retention-job.md`、`2026-12-24-refund-grants-need-seller-consent.md`；沿用盤點見模組的 `CARRYOVER.md`。
+  - A10 延後項（自 A10 計畫搬回）：
+    - 專用網域實測。觸發：取得網域、第一次部署之前。內容：後台與工作區兩個網域放進同一個 Access application，核對 AUD 相同、開啟 Access cookie 的 HttpOnly 並核對 SameSite、上傳與寫入都帶到身分、登入過期能辨識、`*.vercel.app` 直連被單體拒絕、`/.well-known/acme-challenge/*` 與 `/.well-known/vercel/*` 公開；設定 website 的 `WORKSPACE_ORIGIN` 與 admin 的 `NEXT_PUBLIC_WORKSPACE_ORIGIN`（正式環境沒設就拒絕代行）。不通過時依 ADR 2026-12-22 的「撤銷條件」。
+    - 代行異常通知：使用他人的工作階段 ID、短時間多次被拒、退款異常，各一條通知規則；事件來源是安全 log 與稽核列。代行的指標與 SLO 一併評估。觸發：第一次部署前接監控時。
+    - 代行上傳圖片到物件儲存的實測。觸發：第一次部署之前。
+    - 開通授權的人不能用它開始代行（含 `ORDERS_REFUND` 的授權）。觸發：第二位管理員加入。
+    - 工作階段開始時依角色過濾能力的整合測試。觸發：第二個後台角色出現。
+    - 賣家否認曾提出代行請求時的爭議流程。觸發：第一起爭議。
+    - 工作階段快到期時的提示：程式會算出剩 5 分鐘的狀態，畫面只有倒數。觸發：代行者反映操作到一半過期。
 - [x] **A11 discovery**：從 seller 搬出推薦賣家排行。主體已在 A3 步驟 7d、8c 完成（2026-10-03，`internal/modules/discovery`、`DiscoveryPublicService.SuggestRecommendedSellers`）。
   - `Orders`、`Products` 兩個 port 仍由 legacy 接 Java。觸發：B4 catalog、B8 ordering 搬進單體時改接 Go 模組。
 
@@ -397,8 +397,6 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 - [x] **B4 catalog**（完成，B4-0 到 B4-7）
   - B4-0 到 B4-7 全部完成（2026-12-15，B4-7 為 PR #636–#641）。B4 計畫與附件已依 `backend/docs/plans/README.md` 刪除：決定在 ADR `docs/adr/2026-11-24-catalog-from-scratch-design.md`（D1–D20）、`docs/adr/2026-12-14-platform-workqueue-shared-queue-policy.md`、`docs/adr/2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md`、`docs/adr/2026-12-14-product-restriction-measures-visibility-and-categories.md`、`docs/adr/2026-12-14-content-match-repost-detection.md`、`docs/adr/2026-12-15-catalog-write-model-and-connect-contract-decisions.md`、`docs/adr/2026-12-15-storefront-product-lists-pagination-cards-and-home-blocks.md`，以及代行、冪等、錯誤句子、後台商品頁等同期 ADR（索引 `docs/adr/index.md`）；現行行為在 `backend/docs/modules/catalog.md` 等模組規格；沿用盤點見 `backend/internal/modules/catalog/CARRYOVER.md`。計畫全文、決定表與進度紀錄經 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md` 查歷史，附件在同一 commit 的 `./backend/docs/plans/2026-11-24-b4-catalog/`。
   - 搬回主計畫的延後項（各帶觸發）：
-    - A10：代行理由碼的 `caseReferenceRequired` 旗標與 admin `model.ts` 的可空 `caseReference`（三個理由碼都必填，旗標已恆為 true）。觸發：A10 開工。已併入下方 A10 條。
-    - A10：6b2a3 延後的稽核 `idempotency_key`、舊 gRPC 代行 RPC 與 gateway `/delegated-operations/*` 路由。觸發：A10 移除 gateway 代行工作區。已併入下方 A10 條。
     - B8：ordering 在結帳時登記自己的媒體引用。觸發：B8 開工。已併入 B8 條。
     - Stage C：各模組 migration 壓成一個 baseline 的條目已含 catalog。
     - 其餘延後項（沿自子計畫，觸發不變）：D5 未改寫的端點（有畫面需要）；admin 新增／刪除分類（有分類管理畫面）；`RELEVANCE` 排序成本（量測到搜尋延遲超預算或低選擇性關鍵字退化，改 GiST `<<->` 或搜尋引擎，D15）；搜尋列表與總數不在同一快照（搜尋效能量測，或使用者看到件數與列表不一致）；D35 DSA statement-of-reasons 大類對應（要出透明度報告或服務歐盟用戶）；D44 TERREG 下架令與 NCMEC 通報步驟（服務歐盟用戶）；D38 事件維護的 `buyer_visible` 旗標（引入獨立搜尋索引時重議）；social／im／review 快照路徑改造（下一個新內容種類加入措施時）；D48 跨賣家觸發（開放權利人通報）；D62 商品 sitemap（上線前 SEO 工作，前置是公開商品 keyset 路徑與規模驗證）；D96 庫存頁逐 SKU 週銷量分析（B8 提供逐 SKU 週銷量）；procurement migration 取消舊格式時未取消進行中的 `CLARIFICATION_RESUME` run（上線前任何需要保留 procurement 資料的 migration）。
@@ -493,7 +491,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 | 階段 | 狀態 | 備註 |
 |---|---|---|
 | 0 地基 | 進行中 | 已完成：0.1；0.2 的核心機制；0.3 的依賴方向、migration 與 query 隔離檢查；0.4 的 migration 套用器與 Atlas 開發設定；0.6 的 OpenAPI 規格與生成工具（2026-09-26 由 Connect 取代，規格改為現有 API 清單）；0.7 的 D9 gate；0.8 的盤點 gate；0.9 的本機環境；0.10 的指令檔；0.11 的 `backend-monolith` workflow（含 integration 測試）；0.5 的模組模板與 scaffold（2026-09-27，從 content 抽出）。單體統一使用 Postgres 18。前置修正：CodeMeta 的 Go 輸出從 `docs/` 移到 `internal/platform/codemeta`，因為中文目錄名不是合法的 import path，會讓根 module 無法建置 |
-| A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，決定見 ADR `2026-11-23-buyer-seller-a3-execution-decisions.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7 完成（2026-11-19：social、moderation 進單體、social-service 與 40 條社群 REST、6 條代行貼文路由刪除，四端改 Connect；決定見 ADR `2026-11-19-social-moderation-a7-execution-decisions.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，決定見 ADR `2026-11-23-review-im-crm-a6-execution-decisions.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。A5 取消（2026-12-16，發票退場）；A10 未開始（A9、A11 見各段）|
+| A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，決定見 ADR `2026-11-23-buyer-seller-a3-execution-decisions.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7 完成（2026-11-19：social、moderation 進單體、social-service 與 40 條社群 REST、6 條代行貼文路由刪除，四端改 Connect；決定見 ADR `2026-11-19-social-moderation-a7-execution-decisions.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，決定見 ADR `2026-11-23-review-im-crm-a6-execution-decisions.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。A5 取消（2026-12-16，發票退場）；A10 完成（2026-12-24：代行全部由單體提供，舊 gateway 編排與 gRPC 契約刪除；延後項見 A10 段）（A9、A11 見各段）|
 | B Java 改寫 | 進行中 | B1、B2、B3、B4、B6、B7 完成；B5、B10 取消；B8（含 B9 售後主線）規劃中（2026-12-16） |
 | C 收尾 | 未開始 | |
 | D 前端 client | 取消（2026-09-26） | 併進模組完成的定義，收尾在階段 C |

@@ -19,7 +19,7 @@
 ## 前提（2026-12-23 對照程式核對）
 
 - 會改到或取代的既有部署是否在線：不在線，從未上線。不留相容窗口、不搬資料；每一步的回滾是 revert。搬表寫的 migration 會在階段 C 壓成 baseline。已確認（根目錄 `AGENTS.md`「上線前不受相容性約束」）。
-- B8 還沒做的是 11-3（website、admin 畫面）、11a（訂單個資到期清除）、12（收尾）；A10 還沒做的是 9b 收尾（待 CI）與 10。它們不會重寫本計畫的產出，只有兩邊同時改同一個檔的工作區衝突。已確認（讀兩份計畫的勾選框）。動到 `ordering`、`seller`、`delegation` 的步驟開工前先看那兩份進度表，對方有進行中的步驟就排在它之後。
+- B8 還沒做的是 11-3（website、admin 畫面）、11a（訂單個資到期清除）、12（收尾）；A10 已完成（2026-12-24，計畫已刪除）。剩下的不會重寫本計畫的產出，只有兩邊同時改同一個檔的工作區衝突。已確認（讀兩份計畫的勾選框）。動到 `ordering`、`seller`、`delegation` 的步驟開工前先看 B8 的進度表，對方有進行中的步驟就排在它之後。
 - `ordering.submit_refund` 與 `ordering.close_payment` 的重試上限是 7，River v0.51.2 預設退避下約 38 分鐘用完，最後一次失敗只寫 log `ordering.job_discarded`（`internal/modules/ordering/internal/lifecycle/jobs.go:20,110-121`）。已確認。
 - 退款的來源有五種（取消、退貨、未收到、賣家主動退款、逾時付款），各有自己的 `RequestKey`；對照在 `internal/modules/ordering/internal/fulfillment/refunds.go`。已確認（計畫審查者讀檔）。
 - payment 已有 `CreatePaymentRefund`：建立狀態 `PENDING` 的退款列，既有補掃涵蓋閒置的 `PENDING`、`REFUNDING` 列（`payment/db/queries/refunds.sql:150`、索引 `refunds_open`）。它拒絕在交易內被呼叫（`payment/internal/charge/refund.go:69-71`），而且付款尚未入帳時回錯誤、不建列。已確認。

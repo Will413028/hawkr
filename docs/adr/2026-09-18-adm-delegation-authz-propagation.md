@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted；遷移計畫 A2（2026-09-27）起，代行的 session 與授權資料在單體的 identity 模組，gateway 經 legacy 的 DelegationService 取得；代行身分的傳遞、授權牆與 target store 的取得照舊，A10 代行編排搬進單體時重新核對 |
+| 狀態 | accepted；A10（2026-12-24）核對：§1（不冒用賣家身分）、§5（目標店家取自工作階段）、§6（發布與編輯是不同能力；能力現為十四項）仍有效；§2 的 `DelegationContext`、§3 的 proto 欄位傳遞、§4 的 gateway `authz` 與 §8 的 HTTP 狀態碼不再適用：代行改由單體的同一支 Connect 方法處理，見 `2026-12-10-delegated-access-same-resource-service.md` 與 `2026-12-22-delegation-own-admin-identity-and-order-actions.md` |
 | 領域 | identity |
 | 日期 | 2026-09-18（決策內容成形於 2026-08-09） |
 | 影響範圍 | `api/proto/**`、Gateway authz、product／seller／social／order 四面的寫入 RPC、hawkr-admin |

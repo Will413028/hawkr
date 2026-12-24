@@ -236,17 +236,17 @@ CrmService,SearchCustomersByTags,crm-service,removed: 唯一呼叫方是 gateway
 CrmService,GetBuyerVipStatuses,crm-service,api: crm.VIPStatuses（單體內呼叫，取代 legacy/crmservice）
 DelegationService,Preflight,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.PreflightDelegation（admin Connect）
 DelegationService,CreateSession,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.StartDelegation（admin Connect）
-DelegationService,RedeemHandoff,account-service,api: identity.RedeemDelegationHandoff；gateway、social 經 internal/legacy/delegationservice
-DelegationService,GetCurrentSession,account-service,api: identity.ResolveDelegation；gateway、social 經 internal/legacy/delegationservice
-DelegationService,EndSession,account-service,api: identity.EndDelegation；gateway、social 經 internal/legacy/delegationservice
-DelegationService,RevokeSession,account-service,api: identity.RevokeDelegation；gateway、social 經 internal/legacy/delegationservice
-DelegationService,RevokeSessionsByActor,account-service,api: identity.SignOut 在同一個 transaction 撤銷該管理員進行中的代行（設計書 56 §4.5）
-DelegationService,RecordAuditIntent,account-service,api: identity.RecordDelegationAuditIntent；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ConfirmAuditResult,account-service,api: identity.ConfirmDelegationAudit；gateway、social 經 internal/legacy/delegationservice
-DelegationService,RecordAuditIntentBatch,account-service,api: identity.RecordDelegationAuditIntents；gateway、social 經 internal/legacy/delegationservice
-DelegationService,ConfirmAuditResultBatch,account-service,api: identity.ConfirmDelegationAudits；gateway、social 經 internal/legacy/delegationservice
+DelegationService,RedeemHandoff,account-service,removed: A10 刪除；不再有交接碼
+DelegationService,GetCurrentSession,account-service,removed: A10 刪除；改由 DelegationAdminService.GetSession（admin Connect）
+DelegationService,EndSession,account-service,removed: A10 刪除；改由 DelegationAdminService.EndSession（admin Connect）
+DelegationService,RevokeSession,account-service,removed: A10 刪除；改由 DelegationAdminService.RevokeSession（admin Connect）
+DelegationService,RevokeSessionsByActor,account-service,api: identity.SignOut 在同一個 transaction 結束該管理員進行中的代行
+DelegationService,RecordAuditIntent,account-service,removed: A10 刪除；稽核與寫入在同一個 transaction 記一列
+DelegationService,ConfirmAuditResult,account-service,removed: A10 刪除；稽核與寫入在同一個 transaction 記一列
+DelegationService,RecordAuditIntentBatch,account-service,removed: A10 刪除；稽核與寫入在同一個 transaction 記一列
+DelegationService,ConfirmAuditResultBatch,account-service,removed: A10 刪除；稽核與寫入在同一個 transaction 記一列
 DelegationService,ListAuditLogs,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs（admin Connect）
-DelegationService,GetSessionSummary,account-service,api: identity.DelegationSessionSummary；gateway、social 經 internal/legacy/delegationservice
+DelegationService,GetSessionSummary,account-service,removed: A10 刪除；改由 DelegationAdminService.GetSessionSummary（admin Connect）
 DelegationService,ListSessions,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListSessions（admin Connect）
 DelegationService,ListAllAuditLogs,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuditLogs（不限 session）（admin Connect）
 DelegationService,ListDelegationAuthorizations,account-service,removed: B4-6b2a4c 刪除舊 gRPC；改由 hawkr.admin.delegation.v1alpha1.DelegationAdminService.ListAuthorizations（admin Connect）

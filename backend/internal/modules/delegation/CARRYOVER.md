@@ -4,7 +4,7 @@
 
 ## 沿用盤點
 
-每列重新檢查 account-service 的前提。設計書 56 的業務不變量仍有效；單體歸屬、FK、ID 與事件依較新的 ADR。
+每列重新檢查 account-service 的前提。
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@
 | 店面稽核的三個動作（改資料、換 logo、換封面各一） | gateway 時期是三條路由 | 不成立（A10 步驟 5：同一支 `UpdateMyStore` 一次寫入） | 一次寫入一列稽核，列出變更欄位 | 只留 `STOREFRONT_UPDATE`，`changed_fields` 只記欄位名與標籤、不記值；舊列由 migration 改碼，不刪。 |
 | 自建 outbox dispatcher、lease 與退避 | account-service 獨立部署 | 不成立 | 同 transaction 發事件，訂閱者排可靠 job | 逐筆代行寫入不產生賣家通知；session 結束摘要由 B4-6b2f 處理。 |
 | hard 1800 秒、idle 900 秒，讀取時推導 | 有短效工作階段 | 成立 | 儲存終態、期限以當前時間計算 | 沿用全部進行中述詞；活動只由資源反查順延。 |
-| 九個 capability（B1-D16 加第十個 `media.upload`）；action 無 CHECK | 能力封閉、稽核動作可能擴充 | 能力封閉成立；無 CHECK 違背設計書 §6.5.3 | Go 枚舉與 DB CHECK 一起管儲存碼 | 十四能力（D75 加 `products.delete`、A10 步驟 7a 加 `posts.delete`、步驟 8a 加 `ORDERS_FULFILL`、步驟 9a 加 `ORDERS_REFUND`，四者預設不授予）與 26 個 action 均 CHECK，reason_code 亦 CHECK。 |
+| 九個 capability（B1-D16 加第十個 `media.upload`）；action 無 CHECK | 能力封閉、稽核動作可能擴充 | 能力封閉成立；沒有 CHECK 就擋不住值域外的動作 | Go 枚舉與 DB CHECK 一起管儲存碼 | 十四能力（D75 加 `products.delete`、A10 步驟 7a 加 `posts.delete`、步驟 8a 加 `ORDERS_FULFILL`、步驟 9a 加 `ORDERS_REFUND`，四者預設不授予）與 26 個 action 均 CHECK，reason_code 亦 CHECK。 |
 | 店家授權遮蔽全域授權 | 平台政策要一次授權全部店家 | 不成立：沒有建立、治理畫面與歷史，營運不建全域列 | 需要平台政策時連同治理與稽核一起做 | A10 收尾刪除全域列與優先序查詢，`target_store_id` 改 NOT NULL；`PLATFORM_POLICY` 仍是單店授權可選的依據。 |
 | `DELEGATION_*` 行為環境變數 | 各部署需不同業務規則 | 不成立 | 規則為常數 | TTL 等沿用預設值作常數；移除 credential 金鑰與輪替環境變數。 |
 | 稽核保留 730 天只顯示，維運 SQL 清理 | 保留期要有執行者 | 不成立：沒有人跑維運 SQL，單體已有週期工作 | 固定保留期由系統自動清理（Google Workspace、Google Cloud Logging） | 每日工作分批刪除超過 730 天的稽核列，與畫面同一個常數；session 與授權歷史不刪（ADR `2026-12-23-delegation-audit-retention-job`）。 |
@@ -28,7 +28,7 @@
 | 稽核列先寫後改、另有 `confirmed_at` | 寫入前先記 `PENDING`，事後確認 | 不成立：結果在 INSERT 前就完整 | 稽核紀錄只追加不改（NIST SP 800-53 AU-9） | 單一 INSERT 寫最終結果，刪 `confirmed_at`。 |
 | 工作階段時間強制整秒（CHECK、`date_trunc`） | 舊 parser 只收 3 位小數秒 | 不成立：parser 已刪，對外是 `google.protobuf.Timestamp` | `timestamptz` 原精度，顯示端決定格式 | 刪除 CHECK 與截秒。 |
 | 維運補正動作 `AUDIT_CORRECTION` | 有補正流程與寫入端 | 不成立：沒有寫入端，`PENDING` 已刪 | 有流程時再加 | 從 enum、CHECK 與文案刪除，proto 編號重排，不留 `reserved`。 |
-| 單體代行寫入的重送讀回資源（B4-5d） | 重送回第一次的結果 | 需求成立；讀回不成立：兩次之間資源被改或刪，重送回目前的樣子或 NOT_FOUND | 冪等回應與稽核分開存、各有保存期限（Stripe idempotency keys、Brandur 的 Postgres `idempotency_keys`） | 回應由 API 層的 `platform/idempotency` 存 24 小時（D79），delegation 不存回應：B4-5d 的事件快照、重送回應表與回放用的快照型別由 B4-6b2a3b2 刪除；重播記一列 `REPLAYED` 稽核，資源與批次品項複製自第一次的稽核列。守門：`TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems`、`TestReplayedErrorAuditCauseComesFromTheRecordedKindAndReason`（mutation `b4-6.json`） |
+| 單體代行寫入的重送讀回資源（B4-5d） | 重送回第一次的結果 | 需求成立；讀回不成立：兩次之間資源被改或刪，重送回目前的樣子或 NOT_FOUND | 冪等回應與稽核分開存、各有保存期限（Stripe idempotency keys、Brandur 的 Postgres `idempotency_keys`） | 回應由 API 層的 `platform/idempotency` 存 24 小時（D79），delegation 不存回應：B4-5d 的事件快照、重送回應表與回放用的快照型別由 B4-6b2a3b2 刪除；重播記一列 `REPLAYED` 稽核，資源與批次品項複製自第一次的稽核列。守門：`TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems`（mutation `b4-6.json`） |
 | CodeMeta 下發中文標籤、session 存理由快照 | 舊契約仍讀文字 | 不成立：Connect 只傳理由 enum | 文字由 client 呈現；事實快照按需保存 | session 只存 `reason_code`，沒有理由標籤欄。 |
 | `admin_accounts.delegation_enabled` 人工 SQL，取消不撤銷 | 小型營運名單 | 資格屬代行；跨 schema 兩步無原子性 | 併入後台角色權限 `delegation.sessions.create`，不另存資格；撤銷角色與撤銷 session 同 transaction | 沒有資格表；`OnAdminRoleRevoked` 撤銷 active session。 |
 | gateway 登出呼叫 `RevokeSessionsByActor` | 登出與撤銷分服務 | Access 處理登出，identity 沒有登出寫入 | 上層直接呼叫授權擁有者 | `internal/httpapi/identity` 直接呼叫 delegation 結束進行中的 session（A7-D22：登出是結束不是撤銷）。 |
@@ -61,4 +61,4 @@
 
 ## 與 account-service 的差異
 
-資料沒有搬移（系統從未上線）；五張代行表位於獨立 `delegation` schema，管理員 ID 不下跨 schema FK。代行操作事件走同步 transaction bus，不再有代行 outbox 表。其餘對外與 schema 差異以上方盤點及設計書 56 為準。
+資料沒有搬移（系統從未上線）；五張代行表位於獨立 `delegation` schema，管理員 ID 不下跨 schema FK。代行操作事件走同步 transaction bus，不再有代行 outbox 表。其餘對外與 schema 差異以上方盤點為準。

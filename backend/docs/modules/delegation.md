@@ -7,7 +7,7 @@
 - 判定店家授權與管理員的角色權限、建立、結束與撤銷工作階段。
 - 管理店家的代行授權及只追加的治理歷史（§4）。
 - 在與寫入同一個 transaction 記操作稽核並提供唯讀回看；操作理由與案件編號由工作階段提供（§6）。
-- 兩個前端的代行行為見 [詳細設計書 56](../detailed-design/56-delegated-operations-detailed-design.md)。
+- 工作區（website 的 `/adm`）的畫面行為見 §11。
 - 根套件只組裝 `Module`、轉呼叫、公開 `internal/model` 的型別別名與事件。
 - 模組沒有 `db/pub.sql`，不發布 `pub_*`。
 
@@ -47,6 +47,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 代行退款走店主的 `RefundSellerOrder`（能力 `ORDERS_REFUND`，訂單與金額規則同店主）：退款記錄、退款命令、店主通知意圖與一列 `SUCCEEDED`（`ORDER_REFUND`、資源是訂單號；`changed_fields` 記 `refund_reason`「退款原因」與 `refund_amount`「退款金額」，不含買家資料）在同一個 transaction；被拒與失敗寫 `FAILED`，重送寫 `REPLAYED`；店主退款不寫代行稽核、不通知店主。售後案件的方法全部不可代行。
 - `display_code` 格式為 `OPS-` 加 13 碼 0-9A-Z，以 CSPRNG 產生，撞號重試。
 - 建立工作階段必須提供 `case_reference`；沿用既有格式，長度 4–200、不得有首尾空白或控制字元，且至少含一個 ASCII 數字。
+- 開始代行時指定時長 `ttl_seconds`，1–1800 秒；後台提供 5、10、15、30 分鐘。
 - 開始代行要有管理員角色的權限 `delegation.sessions.create`（`platform/adminperm`）：`StartDelegation` 在自己的 transaction 內以 identity 的 `AdminAllows`（`FOR SHARE`）檢查，沒有時回 `DenialAdminNotAllowlisted`（permission denied）。角色權限是管理員能否代行的唯一條件；找不到管理員或沒有權限，preflight 與排程重驗都回同一個拒絕。
 
 ### 撤銷
@@ -66,6 +67,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 授權寫入與治理歷史同 transaction；撤回同時撤銷該店進行中的工作階段。
 - 授權一律屬於一家店，沒有全平台授權。
 - 含 `ORDERS_REFUND` 的授權，依據必須是賣家同意的（`CONTRACT` 或 `TICKET`）；`PLATFORM_POLICY` 回 `INVALID_ARGUMENT`。開通、重新開通與調整共用同一個檢查，改依據或加能力都不能繞過。
+- 調整授權是整份取代：依據、依據編號、能力與到期時間都以這次送出的值為準。沒帶 `effective_until` 就是無期限，所以呼叫端要送回不想改的到期時間。
 - 治理方法的權限由入口依角色宣告把關（`httpapi/adminauth`），模組只要求管理員身分；授權的店家必須存在。
 - 授權的開通、調整與撤回不存冪等鍵：重送由 API 層 `platform/idempotency` 回放；對已開通的店家再開通回 `AUTHORIZATION_ALREADY_ACTIVE`，對已撤回的授權再撤回回 `already_revoked` 而不寫新歷史。
 - `revision` 僅在結束或撤銷時增加；授權寫入以互斥 CAS 判定。
@@ -82,6 +84,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 ## 6. 操作稽核
 
 - 稽核只有一種寫法：與它描述的寫入或讀取在同一個 transaction 記一列；拒絕與業務失敗另開 transaction 記一列。沒有逐筆賣家通知，操作理由與案件編號由 `session_id` 對應工作階段讀取；稽核列只在超過保留期後由清理工作刪除（見下）。
+- 商品與貼文的建立與修改，稽核只記資源 ID、名稱與寫入後的版本，不記改了哪些欄位；庫存的調整與設定另記規格與前後數量。稽核列存 user agent，不存 IP。
 - 排程到點發布走單段稽核：delegation 訂閱 social 的 `PostPublished`（origin SCHEDULED、發起者種類 DELEGATION），在發布的同一個 transaction 寫一列 `SUCCEEDED`（`POST_PUBLISH`、`POSTS_PUBLISH`、`SCHEDULED`），`request_id` 與 correlation 是 `schedule:<排程 ID>`；稽核表沒有唯一約束，只寫一列靠 social 排程 job 鎖列並檢查排程仍是 `PENDING`；理由與案件編號由事件的工作階段 ID 讀取。四個取消觸發點的 session 以 social 的 `PendingSchedulerRefs`（目前有待發布代行排程的 session ID）與該管理員沒被撤銷的 session 求交集，不依 session 年齡截斷。
 - 店面寫入的代行：`UpdateMyStore` 能力 `STOREFRONT_WRITE`、稽核動作 `STOREFRONT_UPDATE`。一次更新一列（文字、logo、封面同一列），`changed_fields` 列出變更欄位的名稱與標籤（`logo`、`cover` 在內），所有欄位都不記前後值；沒有任何變更也寫一列、`changed_fields` 空。`resource_id` 是店家 ID、`resource_name` 是店名。聯絡人三欄代行不能讀也不能改（seller 規格 §3）；指到它們的請求寫 `FAILED`。冪等鍵與店主共用，回應一律在讀出冪等紀錄之後拿掉聯絡人三欄。原本的 logo、封面兩個獨立動作已移除，舊列由 migration 改為 `STOREFRONT_UPDATE`。
 - 代行 Connect 的稽核（A7-D25；ADR `2026-12-08-delegation-module-consolidated`「代行 Connect」）：互動寫入由 social 在自己的 transaction 內發一般的貼文事件（A7-D26、A7-D27：代行者 `platform/delegatedactor` 是寫入方法的明確參數、事件的選用附帶資訊，delegation 不開外層 transaction），delegation 的訂閱者同 transaction 寫單段 `SUCCEEDED`（每次嘗試一列；重送由 API 層冪等紀錄回應，delegation 不查稽核表判重）；被拒絕的請求（能力不足、session 已失效、店家不可代行，含讀取）與讀取、寫入的業務失敗另開 transaction 寫 `FAILED`（`failure_reason` 是拒絕的代碼或業務失敗的 `ErrorReason` 值名、沒有原因是 `INTERNAL`；讀取的 FAILED 用 `*_READ` 動作；工作階段不是呼叫者本人的不寫列、只記結構化安全 log；成功的讀取也寫一列 `SUCCEEDED`（見「動作數」一條）。
@@ -129,3 +132,16 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 動作數只算 `SUCCEEDED` 的稽核列：讀取（`AuditAction.IsRead()`，清單由 `ReadAuditActions()` 傳給查詢）、揭露（`ORDER_PII_REVEAL`）、修改（其餘）。成功的代行讀取在讀取成功後寫一列 `SUCCEEDED`：模組的讀取 RPC 共用 `DelegatedRead`；動作與能力取自方法宣告（`STOREFRONT_READ`、`PRODUCT_READ`、`POST_READ`、`ORDER_READ`）；單筆讀取（商品詳情、貼文詳情）帶被讀資源的 ID，列表與計數讀取不帶 ID，請求代碼取自 correlation（沒有則新產生），同一個請求一列、不聚合不抽樣；寫入失敗就整個讀取回錯誤、不交資料（失敗關閉）；讀取自己失敗只寫 `FAILED` 不寫成功列；`MEDIA_UPLOAD` 仍是只記拒絕的動作。讀取動作的標籤不再帶「（被拒絕）」，成功或被拒由結果欄區分。後台（admin）面的「操作數」（`DelegationAuditSummary` 的 `OperationCount`）與稽核清單預設都排除成功的 `*_READ` 列：操作數只算揭露與修改；清單在沒有指定 `action` 時不含成功的讀取，被拒絕的讀取（`FAILED`）照列，指定 `action` 為某個讀取動作時列出該動作的全部列；賣家面的讀取數不受影響。每次讀取一列，稽核表的寫入量隨讀取量成長；讀取列依同一個 730 天保留期清除，沒有抽樣。
 - 後台的工作階段摘要（`GetSessionSummary`，後台稽核頁與工作區的結束對話框讀同一份）：時長、成功操作數、高風險成功操作數、失敗筆數 `failed_operation_count`，以及依動作代碼分組的成功筆數 `action_counts`（由 SQL 分組，讀取類 `*_READ` 不列入）。
 - 結束摘要：`delegation.SessionEnded{EventID, OccurredAt, SessionID, StoreID, SellerAccountID, Reason, EndReason, ReadCount, ChangeCount, RevealCount}` 在 finish 的 transaction 內發布，notification 訂閱後建立型別 `delegation_session_ended` 的通知給該店（分類 `CategoryAccount`：站內與 email 不可關，推播可關；渠道站內、推播、email）。冪等鍵是 session ID，所以事件重送也只有一則。通知文字只寫「平台人員」、理由類別與三個動作數，不放姓名（參數快照不存第三方名稱）；讀取與揭露不另發通知。目前的 zh-TW 與 en 文字是暫時的開發者字串，深連結是 `/seller-center/delegation-activity`。
+
+## 11. 工作區畫面（website 的 `/adm`）
+
+- 介面文案不用「切換身分」「登入賣家帳號」這類說法：管理員全程用自己的身分。
+- 側欄不列出錢包、店面預覽、通知、處置與措施、申訴與詢問、封鎖買家、代行紀錄與詢價（`DELEGATED_HIDDEN_HREFS`）。其他沒有開放代行的模組照常列出，點進去顯示不在本次代行授權範圍。
+- 沒有某一區的讀取能力時，整頁顯示未授權；沒有寫入、發布或刪除能力時不顯示對應的操作。能力以工作階段回傳的為準，伺服器仍是唯一的授權判定。
+- 店面、商品、貼文與訂單頁與店主是同一套畫面。差異：店面頁不顯示聯絡人姓名、手機與客服電子信箱（由店主維護）、登入資訊與關閉商店；訂單頁的收件資料與買家備註先遮罩，每次揭露都留稽核，也不顯示匯出、聯絡買家與預計撥入金額。
+- 橫條的權限清單名稱取自共用文案目錄，依店面、商品、貼文、訂單與檔案分組。
+- 儀表板的數字取自各清單方法的總數，沒有代行專用的統計；沒有讀取能力的區塊不查詢。
+- 工作區每 30 秒、視窗重新取得焦點與重新連線時重讀工作階段。到期或撤銷後伺服器立即拒絕寫入，畫面最晚在下一次重讀時換成阻擋畫面，並清除代行的快取。
+- 「返回 ADM」與「操作紀錄」只是導覽，不結束工作階段；只有「結束代行」會結束。工作區沒有管理員登出。
+- 送出結束後立即停止寫入並清除快取。伺服器沒有確認結果時維持停止寫入，顯示可重試的阻擋畫面，不當作已結束。
+- 結束成功後回到後台該店家的詳情頁；不知道店家時回後台的代行紀錄。
