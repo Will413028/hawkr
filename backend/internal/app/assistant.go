@@ -4,14 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+func newAssistantRetention(d *db.DB, log *slog.Logger) *assistant.Retention {
+	return assistant.NewRetention(assistant.RetentionDeps{DB: d, Now: time.Now, Logger: log})
+}
+
+func subscribeAssistant(bus *events.Bus, r *assistant.Retention) {
+	events.SubscribeNamed(bus, "assistant.buyer_deleted", r.OnBuyerDeleted)
+}
 
 type assistantOrderReads interface {
 	ListOrders(ctx context.Context, buyerID int64, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)

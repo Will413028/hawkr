@@ -479,6 +479,7 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	}); err != nil || n != 1 {
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
 	}
+	unfinishedPreview(ctx, t, d, published)
 	bystander := seed(ctx, t, q, 42, true)
 	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
 
@@ -511,6 +512,9 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	if count(ctx, t, d, "rfq_publications", "id = $1", published.publication) != 1 || count(ctx, t, d, "buyer_quote_acceptances", "id = $1", published.acceptance) != 1 ||
 		count(ctx, t, d, "rfq_publication_approvals", "id = $1 AND candidate_set_id = $2", published.approval, published.candidateSet) != 1 {
 		t.Fatalf("發布、接受單與核准要保留：%+v", s)
+	}
+	if n := count(ctx, t, d, "rfq_publication_approvals", "request_id = $1 AND id <> $2", published.request, published.approval); n != 0 {
+		t.Fatalf("已發布需求上沒執行的發布預覽要刪除，還有 %d 列", n)
 	}
 	for _, kept := range []struct{ table, where string }{
 		{"rfq_publication_invites", "id = $1"}, {"seller_responses", "id = $1"}, {"rfq_publication_approval_recipients", "approval_id = $1"},

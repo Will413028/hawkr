@@ -7,31 +7,34 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type Service struct {
-	db     *db.DB
-	media  refimage.Media
-	jobs   jobs.Enqueuer
-	orders Orders
-	logger *slog.Logger
-	now    func() time.Time
+	db        *db.DB
+	media     refimage.Media
+	jobs      jobs.Enqueuer
+	orders    Orders
+	canceller run.Canceller
+	logger    *slog.Logger
+	now       func() time.Time
 }
 
 type Deps struct {
-	DB     *db.DB
-	Media  refimage.Media
-	Jobs   jobs.Enqueuer
-	Orders Orders
-	Logger *slog.Logger
-	Now    func() time.Time
+	DB        *db.DB
+	Media     refimage.Media
+	Jobs      jobs.Enqueuer
+	Orders    Orders
+	Canceller run.Canceller
+	Logger    *slog.Logger
+	Now       func() time.Time
 }
 
 func New(d Deps) *Service {
-	return &Service{db: d.DB, media: d.Media, jobs: d.Jobs, orders: d.Orders, logger: d.Logger, now: d.Now}
+	return &Service{db: d.DB, media: d.Media, jobs: d.Jobs, orders: d.Orders, canceller: d.Canceller, logger: d.Logger, now: d.Now}
 }
 
 type step struct {
@@ -76,7 +79,16 @@ var steps = []step{
 		return n + m, err
 	}},
 	{"核准", []string{"rfq_publication_approvals"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
-		return q.AnonymizeBuyerApprovals(ctx, &b)
+		requests, err := q.LockBuyerRequests(ctx, &b)
+		if err != nil {
+			return 0, err
+		}
+		n, err := q.DeleteUnexecutedApprovals(ctx, requests)
+		if err != nil {
+			return 0, err
+		}
+		m, err := q.AnonymizeBuyerApprovals(ctx, &b)
+		return n + m, err
 	}},
 	{"發布", []string{"rfq_publications"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.AnonymizeBuyerPublications(ctx, &b)

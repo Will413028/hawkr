@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -39,6 +40,7 @@ type moduleEventWiring struct {
 	ImageAI      *imageai.Module
 	Delegation   *delegation.Module
 	Moderation   *moderation.Retention
+	Assistant    *assistant.Retention
 	Notification *notification.Module
 	Media        procurement.MediaAssets
 	Ordering     *ordering.Module
@@ -91,6 +93,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	}
 	if w.Moderation == nil {
 		return errors.New("app: missing required event dependency Moderation")
+	}
+	if w.Assistant == nil {
+		return errors.New("app: missing required event dependency Assistant")
 	}
 	if w.Notification == nil {
 		return errors.New("app: missing required event dependency Notification")
@@ -145,6 +150,7 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
 	subscribeProcurement(w.Bus, w.DB, w.Jobs, w.Media, w.Logger)
+	subscribeAssistant(w.Bus, w.Assistant)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)
 	subscribeModeration(w.Bus, w.Moderation)

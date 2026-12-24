@@ -15,8 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -34,8 +33,7 @@ const (
 type Service struct {
 	DB        *db.DB
 	Now       func() time.Time
-	Canceller run.Canceller
-	Media     refimage.Media
+	Retention *retention.Service
 }
 
 type token struct {
@@ -149,18 +147,6 @@ func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error 
 		if conv.DeletedAt != nil {
 			return nil
 		}
-		if err := s.Canceller.CancelAllOfRequest(ctx, buyerID, conv.RequestID); err != nil {
-			return err
-		}
-		n, err := q.SoftDeleteConversation(ctx, store.SoftDeleteConversationParams{ID: id, BuyerID: buyerID, Now: ptr(s.Now())})
-		if err != nil {
-			return fmt.Errorf("conversation：刪除對話：%w", err)
-		}
-		if n != 1 {
-			return fmt.Errorf("conversation：刪除對話 %s 影響 %d 列", id, n)
-		}
-		return refimage.DeleteOfRequest(ctx, q, s.Media, conv.RequestID, s.Now())
+		return s.Retention.PurgeConversation(ctx, conv, nil)
 	})
 }
-
-func ptr[T any](v T) *T { return &v }

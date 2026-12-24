@@ -43,6 +43,17 @@ export default function PrivacyPage() {
 					title: "三、貼文瀏覽統計",
 					content: <p>{legalText.privacy.postViews}</p>,
 				},
+				{
+					id: "assistant-chats",
+					title: legalText.privacy.assistantChatsTitle,
+					content: (
+						<>
+							{legalText.privacy.assistantChats.map((paragraph) => (
+								<p key={paragraph}>{paragraph}</p>
+							))}
+						</>
+					),
+				},
 			]}
 		/>
 	);

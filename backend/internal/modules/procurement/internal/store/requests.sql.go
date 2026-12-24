@@ -808,7 +808,7 @@ func (q *Queries) SetRequestStatusFromAny(ctx context.Context, arg SetRequestSta
 }
 
 const softDeleteConversation = `-- name: SoftDeleteConversation :execrows
-UPDATE procurement.conversations SET deleted_at = $1, updated_at = $1
+UPDATE procurement.conversations SET title = '', last_message_preview = '', deleted_at = $1, updated_at = $1
 WHERE id = $2 AND buyer_id = $3 AND deleted_at IS NULL
 `
 

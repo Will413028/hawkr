@@ -24,6 +24,13 @@
 - `Create`、`AppendEvent` 在提交後才更新 live session，所以拒絕在外層 transaction 內執行（`adksession.ErrInOuterTx`）；必須是最上層呼叫。
 - `NumRecentEvents` 超過 int32 時夾到 `math.MaxInt32`。
 
+**保留與刪除**（ADR `docs/adr/2026-12-24-assistant-chat-retention.md`）：
+
+- 訂閱 `buyer.BuyerDeleted`（同 transaction，handler `assistant.buyer_deleted`）：刪除該買家（`user_id` = 買家 ID）的 `sessions`（`events` 由 FK 連帶）與 `user_states`。`app_states` 不含個人資料，不刪。
+- `Create` 在建立的同一個 transaction 取買家模組的未關閉檢查（`Deps.Buyers.LockNotClosed`，必填），與刪帳互斥：刪帳先提交則建立失敗，建立先提交則被訂閱者刪掉。
+- 每日週期 job（`assistant.purge_expired_chats`）刪除最後一次活動（`sessions.updated_at`）滿 90 天的對話，每批 200 段、各批自己提交，重跑結果相同。
+- `internal/retention` 的測試要求 schema 的每張表列在清除步驟或豁免清單。
+
 **鎖順序**（`Create`、`AppendEvent` 同序，未來新增寫入路徑照此）：`assistant.sessions` 列、`assistant.app_states` 列、`assistant.user_states` 列。`events` 只插入不鎖舊列。跨模組的全域順序見 `backend/AGENTS.md` 規則 4。
 
 **已知限制**：`app_states` 每個 `app_name` 只有一列，任何帶 `app:` 前綴 state delta 的 `AppendEvent` 都鎖它，會讓所有買家的這類寫入串行。盤點結果：`rg -n '"app:' backend/services/ai-service` 沒有命中，舊買家助理不寫 `app:` key，目前實際上不會競爭；若日後引入 `app:` state，需先量測再決定是否拆分。

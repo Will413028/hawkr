@@ -24,12 +24,13 @@
 - CLARIFICATION_RESUME executor（`turn.AnswerExecutor`，只需要分類樹，不呼叫模型）：`ApplyAnswer` 套用到中斷 payload；解析成功寫 `source = ANSWER` 的新版本（存 `item_resolution_category_id`）與輪次（買家訊息是選項標籤或文字原文），經 TURN 的 commit 到 SUCCEEDED 或新的中斷；答案被拒（`OutcomeInvalid`）run 以 `ANSWER_REJECTED` 失敗，中斷維持 PENDING、不還原；不扣額度。TURN 與回答 run 共用的 commit 在 transaction 開頭先 `Ledger.LockAskingOf`，回答 run 的鎖順序因此是提問的 run、中斷、回答的 run。
 - 中斷（`Ledger.Interrupt`）：同一個 transaction 寫 `turn_result` 事件（可省）、把 RUNNING 的 run 轉 WAITING_FOR_INPUT（回答 run 在此提交所答的中斷）、再新增 PENDING 的 CLARIFICATION 中斷（payload 是接續的唯一狀態）。`agent_run_interrupts.request_id` 加部分唯一索引，每個需求最多一筆 PENDING。狀態 PENDING／RESOLVED（回答成功）／CANCELLED（提問的 run 被取消或被同需求的新一輪 TURN 取代，同交易轉，不佔索引；正在回答它的 run 在同交易要求取消，同 CancelRun 的路徑：CANCEL_REQUESTED 並取消 job，job 已死直接 CANCELLED）；`closed_at` 是離開 PENDING 的時間。讀取只認 WAITING_FOR_INPUT 的 run 的 PENDING 中斷（`OpenInterruptForRun`、`OpenInterruptForRequest`），並回 `Processing`：有回答它的 run 在 QUEUED、RUNNING 或 CANCEL_REQUESTED 時為真（讀取模型呈現「處理中」，否則「等回答」）。
 - 執行者登記：`Dispatcher.Executors` 依 run 類型登記；領到沒有登記執行者的類型，記 log 並依該類型的 pipeline 失敗收斂（TURN 退額度，其餘不退），不留在 RUNNING 等 reconciler。接線：`internal/app` 的 `addProcurementWorkers`（worker 角色）登記執行 run 的 worker、reconciler；`startProcurementHub`（serve 角色）啟動共用 LISTEN；兩個角色的 `newProcurement` 都給 job client。
-- BuyerDeleted：先刪 `agent_runs WHERE buyer_id`（輸入、事件、interrupt 隨 CASCADE），再依序鎖住這位買家的修訂與需求、才刪對話（順序同發布與接受：修訂、需求、對話），最後把其他表的 `buyer_id` 設 NULL；`agent_runs.buyer_id` 維持 NOT NULL（A9-D31 Q3：發布不建 run，`agent_runs` 沒有 `publication_id`）。需求的參考圖在同一個 transaction 刪除（`general-goods.md`「參考圖」）。
+- BuyerDeleted：先刪 `agent_runs WHERE buyer_id`（輸入、事件、interrupt 隨 CASCADE），再依序鎖住這位買家的修訂與需求、才刪對話（順序同發布與接受：修訂、需求、對話），沒執行的發布核准刪除，最後把其他表的 `buyer_id` 設 NULL；`agent_runs.buyer_id` 維持 NOT NULL（A9-D31 Q3：發布不建 run，`agent_runs` 沒有 `publication_id`）。需求的參考圖在同一個 transaction 刪除（`general-goods.md`「參考圖」）。
 
 ## 3. TURN 執行（A9-3b-2c）
 
 - executor（`internal/turn`）由 `procurement.New` 在給了 `Deps.LLM` 與 `Deps.Taxonomy` 時登記（只給其中一個 panic；`Executors` 已有 TURN 的項目則保留）。worker 角色的 `internal/app` 給採購用的 `llm.Procurement` 與 catalog 的 `Categories`（平台分類，ID 是 UUID，名稱用繁體中文）轉成的分類樹；serve 角色不執行 run，不給。
 - 一輪：一次模型呼叫（`internal/extract`：Gemini 走 response schema、DeepSeek 走強制 tool call；買家訊息截 2000 rune；單次 30 秒、含退避總預算 70 秒，呼叫內最多重試一次，只對逾時、429、5xx、連線層錯誤、格式錯誤與 ErrorCode 為 OTHER／MALFORMED_FUNCTION_CALL（輸出不明或壞掉）；4xx、停用與安全類 ErrorCode（SAFETY、PROHIBITED_CONTENT、RECITATION、BLOCKLIST、SPII、MAX_TOKENS、content_filter）不重試；抽取結果不做簡轉繁）→ 套用欄位 → 品項變更或未解析時查分類樹 → 規劃與渲染 → 單一 transaction 提交。模型沒有給出可用答案（含重試用盡）一律失敗並退額度：逾時、429、5xx 用盡是 `MODEL_UNAVAILABLE`，其餘（含帶 ErrorCode 的回應用盡後）`TURN_PIPELINE_ERROR`；空抽取是成功。沒有降級。
+- DeepSeek 只供開發與評測：部署環境（沒設 `HAWKR_DEV`）任一角色設定成 DeepSeek 模型時，serve 與 worker 啟動失敗（ADR `docs/adr/2026-12-24-assistant-chat-retention.md`）。
 - 提交：新版本（`request_revisions`，品項解析存 `item_resolution_category_id`，BUYER_DESCRIBED 為 NULL）、`turns`、需求狀態、對話預覽與自動標題（`品項｜縣市行政區`，名稱由地區代碼經 `platform/twaddr` 推導，twaddr 沒有英文名，en 也用中文名；40 rune，只在 `title_source = 'AUTO'` 時寫）、`turn_result` 事件與 run 的終態轉換同一個 transaction；等待輸入時改寫中斷（`InterruptInput.ID` 由呼叫端預先產生，事件內的 `interrupt.interrupt_id` 等於它）。
 - 需求狀態：依齊全與否在 CLARIFYING 與 REQUIREMENT_READY 之間；需求在 MATCHING 時，只有品項解析改了才退回，其餘（數量、單位、送達地區、交期、預算等）維持 MATCHING，因為候選搜尋只用品項解析當輸入（A9-D29(2)）。
 - 語系：送出時存進 `agent_run_inputs.locale`（`ZH_TW`／`EN`），executor 用它渲染伺服器句子。
@@ -71,7 +72,7 @@
 - `GetConversationMessages` 與 `GetRuntimeSnapshot` 的訊息同源（`snapshot.messagesOf`）。
 - `ListConversations`：keyset `(updated_at DESC, id DESC)`，走索引 `conversations_buyer_active`；`page_size` 0 是 20、超過 50 以 50 計、負數與壞 `page_token` 回 INVALID_ARGUMENT（欄位 `page_size`、`page_token`）；token 是 `(updated_at 微秒, id)` 的 base64url JSON，不透明。
 - `RenameConversation`：去頭尾空白後 1 到 40 字元、不含 `\n`、`\r`，否則 INVALID_ARGUMENT（欄位 `title`）；DB 的 `conversations_title_check` 同為 40。目標狀態的方法，不建收據。
-- `DeleteConversation`：同一個 transaction 依序取買家送出鎖、`Canceller.CancelAllOfRequest`（需求還沒結束的 run，含等待輸入的，逐個走 `CancelRun` 的路徑，買家取消不退額度）、軟刪除對話；已發布的詢價與接受單不動，之後賣家不能再寫入回價（`RFQ_REQUEST_CLOSED`，§11），買家不能再發布、看回價或接受（NOT_FOUND）。鎖順序是送出鎖、run、對話列；發布、接受與賣家寫入都在自己的列鎖之後以 `FOR SHARE` 取對話列，沒有反向。已刪除的重送回成功，不存在或不是本人回 NOT_FOUND。附件的刪除與鎖順序見 `general-goods.md`「參考圖」。
+- `DeleteConversation` 與最後活動滿 90 天的到期清除：規格在 `backend/docs/modules/procurement/conversation-retention.md`。
 - `GetCandidateSearch(buyerID, requestID, runID, locale)`（`search.Reader`）：run 不存在、不是本人、不是 CANDIDATE_SEARCH 或不屬於該需求回 NOT_FOUND。候選集在建 run 時就建好，所以每個狀態都有 `CandidateSetID`；只有 SUCCEEDED 有候選（事實由需求現行版本讀取時組出，`FactsAsOf` 是 run 完成的時間），FAILED 帶失敗原因，其餘狀態只回狀態。店家卡片在 httpapi 組（`seller.Module.StoreCards`）；沒公開過的店沒有卡片，候選照列、不設 `store`。
 
 ## 8. 需求編輯（A9-3b-3b，A9-D31 Q1–Q2、A9-D33）

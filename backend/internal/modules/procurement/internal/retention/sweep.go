@@ -50,6 +50,11 @@ func PeriodicJobs() []*river.PeriodicJob {
 			func() (river.JobArgs, *river.InsertOpts) { return ClearAcceptanceSweepArgs{}, nil },
 			&river.PeriodicJobOpts{ID: KindClearAcceptanceSweep, RunOnStart: true},
 		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(sweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return ExpireConversationsSweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: KindExpireConversationsSweep, RunOnStart: true},
+		),
 	}
 }
 

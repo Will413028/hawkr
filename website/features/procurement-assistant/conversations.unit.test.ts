@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	ConversationRole,
 	GetConversationMessagesResponseSchema,
@@ -134,5 +135,21 @@ describe("改名與刪除", () => {
 		expect(renameId).not.toBe("");
 		expect(deleteId).not.toBe("");
 		expect(renameId).not.toBe(deleteId);
+	});
+
+	it("刪除已不存在的對話視為成功，其他錯誤照樣丟出", async () => {
+		rpc.handlers.deleteConversation = (() => {
+			throw new ConnectError("gone", Code.NotFound);
+		}) as never;
+		await expect(
+			deleteAgentConversation("018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01"),
+		).resolves.toBeUndefined();
+
+		rpc.handlers.deleteConversation = (() => {
+			throw new ConnectError("boom", Code.Internal);
+		}) as never;
+		await expect(
+			deleteAgentConversation("018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f01"),
+		).rejects.toMatchObject({ code: Code.Internal });
 	});
 });

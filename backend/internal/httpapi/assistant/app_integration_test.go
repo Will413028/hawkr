@@ -41,6 +41,10 @@ func (l replyLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) i
 	}
 }
 
+type openBuyers struct{}
+
+func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
+
 type noOrders struct{}
 
 func (noOrders) MyOrders(context.Context, int64, assistant.BuyerOrderQuery) (assistant.BuyerOrderList, error) {
@@ -52,7 +56,7 @@ func (noOrders) OrderDetail(context.Context, int64, string) (assistant.BuyerOrde
 }
 
 func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
-	m := assistant.New(assistant.Deps{DB: newDB(t), LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Now: time.Now})
+	m := assistant.New(assistant.Deps{DB: newDB(t), LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Buyers: openBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	c, _ := setup(t, m, 30*time.Second)
 

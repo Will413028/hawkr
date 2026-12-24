@@ -84,9 +84,9 @@
     {
       "id": "conversation-delete-images",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
-      "old": "return refimage.DeleteOfRequest(ctx, q, s.Media, conv.RequestID, s.Now())",
-      "new": "_ = refimage.DeleteOfRequest\n\t\treturn nil",
+      "file": "backend/internal/modules/procurement/internal/retention/conversation.go",
+      "old": "if err := refimage.DeleteOfRequest(ctx, q, s.media, conv.RequestID, s.now()); err != nil {\n\t\treturn err\n\t}",
+      "new": "_ = refimage.DeleteOfRequest",
       "test": "internal/app ^TestDeletingTheConversationDeletesEveryReferenceImage$",
       "why": "刪對話不刪圖：預期紅在「參考圖：保留 2 張、刪除 0 張」"
     },

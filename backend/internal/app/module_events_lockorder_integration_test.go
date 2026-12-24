@@ -142,7 +142,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, logger), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
 		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch,
 	}); err != nil {
@@ -408,8 +408,14 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if state := quotes.acceptanceState(reaccepted.ID); state != "CANCELLED" {
 		t.Fatalf("取消訂單後接受單 state = %s", state)
 	}
+	quotes.exec(`INSERT INTO assistant.sessions (app_name, user_id, id, created_at, updated_at) VALUES ('hawkr_ai', $1::bigint::text, 'lock-order', now(), now())`, buyerProfile.BuyerID)
 	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: buyerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
 		t.Fatal(err)
+	}
+
+	quotes.must(d.InTx(ctx, func(ctx context.Context) error { return buyers.CloseForDeletion(ctx, buyerProfile.BuyerID) }))
+	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 0 {
+		t.Fatalf("刪除帳號後訂單助理對話還有 %d 段", n)
 	}
 
 	if _, err := imageAIModule.ConsumeQuota(ctx, store.StoreID); err != nil {

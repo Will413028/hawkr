@@ -1,0 +1,229 @@
+{
+  "mutants": [
+    {
+      "id": "assistant-buyer-deleted-unsubscribed",
+      "stack": "go-integration",
+      "file": "backend/internal/app/module_events.go",
+      "old": "\tsubscribeAssistant(w.Bus, w.Assistant)\n",
+      "new": "",
+      "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
+      "why": "刪帳號事件沒有人清訂單助理；紅在「刪除帳號後訂單助理對話還有 1 段」"
+    },
+    {
+      "id": "assistant-user-states-kept",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "DELETE FROM assistant.user_states WHERE user_id = $1",
+      "new": "DELETE FROM assistant.user_states WHERE user_id = $1 AND false",
+      "test": "internal/modules/assistant ^TestBuyerDeletedRemovesOnlyThatBuyersChats$",
+      "why": "刪帳號漏刪 user_states"
+    },
+    {
+      "id": "assistant-delete-ignores-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "DELETE FROM assistant.sessions WHERE user_id = $1",
+      "new": "DELETE FROM assistant.sessions WHERE user_id = $1 OR true",
+      "test": "internal/modules/assistant ^TestBuyerDeletedRemovesOnlyThatBuyersChats$",
+      "why": "刪除條件失去買家 ID；紅在別的買家的列數"
+    },
+    {
+      "id": "assistant-create-unguarded",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/adksession/service.go",
+      "old": "if err := s.guard(ctx, req.UserID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/assistant ^TestNoSessionIsCreatedForAClosedBuyer$",
+      "why": "新建 session 不檢查買家已關閉"
+    },
+    {
+      "id": "assistant-create-races-deletion",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/adksession/service.go",
+      "old": "if err := s.guard(ctx, req.UserID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/app ^TestAccountDeletionRacingANewAssistantChatLeavesNoSession$",
+      "why": "刪帳號提交前的新對話留下 session"
+    },
+    {
+      "id": "assistant-expiry-reversed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "WHERE updated_at <= $1",
+      "new": "WHERE updated_at >= $1",
+      "test": "internal/modules/assistant ^TestChatsExpireNinetyDaysAfterTheLastActivity$",
+      "why": "90 天比較方向反過來"
+    },
+    {
+      "id": "assistant-expiry-from-creation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "WHERE updated_at <= $1",
+      "new": "WHERE created_at <= $1",
+      "test": "internal/modules/assistant ^TestChatsExpireNinetyDaysAfterTheLastActivity$",
+      "why": "改用建立時間起算"
+    },
+    {
+      "id": "assistant-expiry-single-page",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "if tag.RowsAffected() < PageSize {",
+      "new": "if tag.RowsAffected() >= 0 {",
+      "test": "internal/modules/assistant ^TestExpiredChatsAreClearedAcrossPages$",
+      "why": "只清第一頁"
+    },
+    {
+      "id": "procurement-expiry-reversed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "AND c.updated_at <= $3::timestamptz",
+      "new": "AND c.updated_at >= $3::timestamptz",
+      "test": "internal/modules/procurement ^TestConversationsExpireNinetyDaysAfterTheLastActivity$",
+      "why": "90 天比較方向反過來"
+    },
+    {
+      "id": "procurement-expiry-from-creation",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "AND c.updated_at <= $3::timestamptz",
+      "new": "AND c.created_at <= $3::timestamptz",
+      "test": "internal/modules/procurement ^TestConversationsExpireNinetyDaysAfterTheLastActivity$",
+      "why": "鎖內改用建立時間起算"
+    },
+    {
+      "id": "procurement-expiry-ignores-new-message",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "AND r.created_at > $3::timestamptz)",
+      "new": "AND r.created_at > $3::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestConversationsExpireNinetyDaysAfterTheLastActivity$",
+      "why": "剛送出的訊息不算活動"
+    },
+    {
+      "id": "expiry-ignores-response-deadline",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "AND a.response_deadline >= $4::date)",
+      "new": "AND a.response_deadline >= $4::date AND false)",
+      "test": "internal/modules/procurement ^TestOpenDealsPostponeConversationExpiry$",
+      "why": "詢價未過回覆期限仍到期"
+    },
+    {
+      "id": "expiry-ignores-valid-quote",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "AND v.valid_until >= $5::timestamptz)",
+      "new": "AND v.valid_until >= $5::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestOpenDealsPostponeConversationExpiry$",
+      "why": "報價仍有效仍到期"
+    },
+    {
+      "id": "expiry-ignores-uncleared-order",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "AND q.order_data_cleared_at IS NULL)",
+      "new": "AND q.order_data_cleared_at IS NULL AND false)",
+      "test": "internal/modules/procurement ^TestOpenDealsPostponeConversationExpiry$",
+      "why": "接受單訂單個資未清除仍到期"
+    },
+    {
+      "id": "expiry-without-recheck",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/conversation.go",
+      "old": "if err := stillDue(ctx); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/procurement ^TestExpiryRechecksUnderTheLockBeforeErasing$",
+      "why": "拿掉鎖內重驗"
+    },
+    {
+      "id": "expiry-stops-at-first-failure",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/expiry.go",
+      "old": "errs = append(errs, fmt.Errorf(\"retention：到期清除對話 %s：%w\", r.ID, err))",
+      "new": "return nil, errors.Join(append(errs, err)...)",
+      "test": "internal/modules/procurement ^TestExpiryClearsEveryPageAndOneFailureDoesNotBlockTheRest$",
+      "why": "一筆失敗擋住其他筆"
+    },
+    {
+      "id": "delete-keeps-turns",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "DELETE FROM procurement.turns WHERE request_id = $1",
+      "new": "DELETE FROM procurement.turns WHERE request_id = $1 AND false",
+      "test": "internal/modules/procurement ^TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord$",
+      "why": "漏刪 turns"
+    },
+    {
+      "id": "delete-keeps-runs",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "DELETE FROM procurement.agent_runs WHERE request_id = $1",
+      "new": "DELETE FROM procurement.agent_runs WHERE request_id = $1 AND false",
+      "test": "internal/modules/procurement ^TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord$",
+      "why": "漏刪 agent_runs"
+    },
+    {
+      "id": "delete-keeps-title",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/requests.sql.go",
+      "old": "SET title = '', last_message_preview = '',",
+      "new": "SET title = title, last_message_preview = '',",
+      "test": "internal/modules/procurement ^TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord$",
+      "why": "沒清標題"
+    },
+    {
+      "id": "delete-keeps-preview",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/requests.sql.go",
+      "old": "SET title = '', last_message_preview = '',",
+      "new": "SET title = '', last_message_preview = last_message_preview,",
+      "test": "internal/modules/procurement ^TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord$",
+      "why": "沒清預覽"
+    },
+    {
+      "id": "delete-removes-published-conversation-row",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/requests.sql.go",
+      "old": "UPDATE procurement.conversations SET title = '', last_message_preview = '', deleted_at = $1, updated_at = $1\nWHERE id = $2 AND buyer_id = $3 AND deleted_at IS NULL",
+      "new": "DELETE FROM procurement.conversations\nWHERE id = $2 AND buyer_id = $3 AND deleted_at IS NULL AND $1::timestamptz IS NOT NULL",
+      "test": "internal/app ^TestDeletingTheConversationClosesTheQuoteRequest$",
+      "why": "已發布的對話列整列刪掉；紅在賣家仍能回價"
+    },
+    {
+      "id": "delete-keeps-unpublished-request",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "DELETE FROM procurement.requests WHERE id = $1",
+      "new": "DELETE FROM procurement.requests WHERE id = $1 AND false",
+      "test": "internal/modules/procurement ^TestDeletingAnUnpublishedConversationRemovesTheWholeRequest$",
+      "why": "未發布的需求沒有整筆刪除"
+    },
+    {
+      "id": "deepseek-allowed-when-deployed",
+      "stack": "go",
+      "file": "backend/internal/app/identity.go",
+      "old": "range cfg.RolesUsing(llm.DeepSeek)",
+      "new": "range []llm.Role(nil)",
+      "test": "internal/app ^TestDeployedEnvironmentsRefuseDeepSeekModels$",
+      "why": "部署環境接受 DeepSeek 模型"
+    },
+    {
+      "id": "website-delete-missing-conversation-fails",
+      "stack": "website",
+      "file": "website/features/procurement-assistant/conversations.ts",
+      "old": "if (ConnectError.from(err).code !== Code.NotFound) throw err;",
+      "new": "throw err;",
+      "test": "features/procurement-assistant/conversations.unit.test.ts 刪除已不存在的對話視為成功，其他錯誤照樣丟出",
+      "why": "重刪已整筆刪除的對話顯示錯誤"
+    },
+    {
+      "id": "delete-keeps-unexecuted-previews",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "WHERE a.request_id = ANY($1::uuid[])\n",
+      "new": "WHERE a.request_id = ANY($1::uuid[]) AND false\n",
+      "test": "internal/modules/procurement ^(TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord|TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords)$",
+      "why": "漏刪沒執行的發布預覽（含給賣家的備註草稿）"
+    }
+  ]
+}

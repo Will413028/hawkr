@@ -90,7 +90,7 @@ UPDATE procurement.conversations SET title = @title, title_source = 'USER', upda
 WHERE id = @id AND buyer_id = @buyer_id AND deleted_at IS NULL;
 
 -- name: SoftDeleteConversation :execrows
-UPDATE procurement.conversations SET deleted_at = @now, updated_at = @now
+UPDATE procurement.conversations SET title = '', last_message_preview = '', deleted_at = @now, updated_at = @now
 WHERE id = @id AND buyer_id = @buyer_id AND deleted_at IS NULL;
 
 -- name: SetConversationPreview :exec

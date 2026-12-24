@@ -128,6 +128,17 @@ func ReadConfig(e *config.Env) Config {
 	}
 }
 
+func (c Config) RolesUsing(p Provider) []Role {
+	var roles []Role
+	for role, name := range c.Models {
+		if spec, ok := registry[name]; ok && spec.provider == p {
+			roles = append(roles, role)
+		}
+	}
+	slices.Sort(roles)
+	return roles
+}
+
 func (c Config) apiKey(p Provider) string {
 	if p == DeepSeek {
 		return c.DeepSeekAPIKey

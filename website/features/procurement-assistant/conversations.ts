@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	CancelDisposition,
 	ConversationRole,
@@ -107,10 +108,14 @@ export async function renameAgentConversation(
 export async function deleteAgentConversation(
 	conversationId: string,
 ): Promise<void> {
-	await buyerProcurementClient().deleteConversation({
-		conversationId,
-		clientRequestId: crypto.randomUUID(),
-	});
+	try {
+		await buyerProcurementClient().deleteConversation({
+			conversationId,
+			clientRequestId: crypto.randomUUID(),
+		});
+	} catch (err) {
+		if (ConnectError.from(err).code !== Code.NotFound) throw err;
+	}
 }
 
 export interface ProcurementRunCancelResult {

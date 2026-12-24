@@ -17,14 +17,17 @@ import (
 )
 
 type Service struct {
-	db *db.DB
-	q  *queries
+	db    *db.DB
+	q     *queries
+	guard Guard
 }
+
+type Guard func(ctx context.Context, userID string) error
 
 var _ session.Service = (*Service)(nil)
 
-func New(d *db.DB) *Service {
-	return &Service{db: d, q: newQueries(d.Conn)}
+func New(d *db.DB, guard Guard) *Service {
+	return &Service{db: d, q: newQueries(d.Conn), guard: guard}
 }
 
 var ErrInOuterTx = errors.New("adksession：寫入不能開在外層 transaction 內")
@@ -92,6 +95,9 @@ func (s *Service) Create(ctx context.Context, req *session.CreateRequest) (*sess
 	var out *liveSession
 	err = s.db.InTx(ctx, func(ctx context.Context) error {
 		q := s.q
+		if err := s.guard(ctx, req.UserID); err != nil {
+			return fmt.Errorf("確認使用者可建立 session：%w", err)
+		}
 		n, err := q.InsertSession(ctx, req.AppName, req.UserID, id, sessJSON, now)
 		if err != nil {
 			return fmt.Errorf("寫入 session：%w", err)

@@ -18,6 +18,10 @@ func (stubLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter
 	return func(func(*adkmodel.LLMResponse, error) bool) {}
 }
 
+type stubBuyers struct{}
+
+func (stubBuyers) LockNotClosed(context.Context, int64) error { return nil }
+
 type stubOrders struct{}
 
 func (stubOrders) MyOrders(context.Context, int64, BuyerOrderQuery) (BuyerOrderList, error) {
@@ -29,7 +33,7 @@ func (stubOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error
 }
 
 func TestNewDefaultsNilNowToTheSystemClock(t *testing.T) {
-	m := New(Deps{LLM: stubLLM{}, Orders: stubOrders{}})
+	m := New(Deps{LLM: stubLLM{}, Orders: stubOrders{}, Buyers: stubBuyers{}})
 	if m.turns == nil {
 		t.Fatal("New 沒有建出輪次執行器")
 	}

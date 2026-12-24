@@ -364,6 +364,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	registry := readGCIS(e)
 	mediaCfg := readMedia(e)
 	llmConfig := llm.ReadConfig(e)
+	requireApprovedLLMProviders(e, llmConfig)
 	imageAIConfig := imageai.ReadConfig(e)
 	if err := e.Err(); err != nil {
 		return nil, err
@@ -451,7 +452,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
 	}
@@ -468,7 +469,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		return nil, err
 	}
 	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders: orderReads, stores: sellerModule}, Now: time.Now})
+	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders: orderReads, stores: sellerModule}, Buyers: buyerModule, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
 		Assistant:    assistantModule,
@@ -781,6 +782,8 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addPeriodic(deps.Review.PeriodicJobs())
 	registry.addPeriodic(deps.IM.PeriodicJobs())
 	registry.addPeriodic(deps.Moderation.PeriodicJobs())
+	registry.addWorkers(deps.Events.Assistant.AddWorkers)
+	registry.addPeriodic(deps.Events.Assistant.PeriodicJobs())
 	registry.addPeriodic(deps.Notification.PeriodicJobs())
 	registry.addPeriodic(deps.Discovery.PeriodicJobs())
 	registry.addPeriodic(deps.Media.PeriodicJobs())
@@ -854,6 +857,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	registry := readGCIS(e)
 	mediaCfg := readMedia(e)
 	llmConfig := llm.ReadConfig(e)
+	requireApprovedLLMProviders(e, llmConfig)
 	imageAIConfig := imageai.ReadConfig(e)
 	if err := e.Err(); err != nil {
 		return nil, err
@@ -930,7 +934,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule, Assistant: newAssistantRetention(d, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch,
 	}

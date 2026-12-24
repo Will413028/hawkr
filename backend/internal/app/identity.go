@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
 type identityConfig struct {
@@ -117,6 +118,15 @@ func requireDeployedServeSettings(e *config.Env) {
 	}
 	for _, key := range []string{"CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_ADMIN_AUD", "ORIGIN_AUTH_SECRET"} {
 		e.String(key)
+	}
+}
+
+func requireApprovedLLMProviders(e *config.Env, cfg llm.Config) {
+	if dev, err := devMode(e); dev || err != nil {
+		return
+	}
+	for _, role := range cfg.RolesUsing(llm.DeepSeek) {
+		e.Fail("%s 用途設了 DeepSeek 模型：部署環境只能用 Gemini（DeepSeek 只給 HAWKR_DEV=1 與評測）", role)
 	}
 }
 

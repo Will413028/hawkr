@@ -5,7 +5,11 @@ import (
 	"embed"
 	"io/fs"
 	"iter"
+	"log/slog"
+	"strconv"
 	"time"
+
+	"github.com/riverqueue/river"
 
 	adkmodel "google.golang.org/adk/v2/model"
 
@@ -14,7 +18,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/feature"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/history"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -36,8 +42,45 @@ type Deps struct {
 
 	Orders OrderReader
 
+	Buyers BuyerGuard
+
 	Now func() time.Time
 }
+
+type BuyerGuard interface {
+	LockNotClosed(ctx context.Context, buyerID int64) error
+}
+
+type BuyerDeleted = buyer.BuyerDeleted
+
+const PurgePageSize = retention.PageSize
+
+type RetentionDeps struct {
+	DB     *db.DB
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type Retention struct{ svc *retention.Service }
+
+func NewRetention(d RetentionDeps) *Retention {
+	if d.DB == nil || d.Now == nil || d.Logger == nil {
+		panic("assistant.NewRetention：缺少依賴")
+	}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})}
+}
+
+func (r *Retention) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
+	return r.svc.OnBuyerDeleted(ctx, e.BuyerID)
+}
+
+func (r *Retention) PurgeExpiredPage(ctx context.Context, page int) (*int, error) {
+	return r.svc.PurgeExpiredPage(ctx, page)
+}
+
+func (r *Retention) AddWorkers(workers *river.Workers) { r.svc.AddWorkers(workers) }
+
+func (r *Retention) PeriodicJobs() []*river.PeriodicJob { return retention.PeriodicJobs() }
 
 type Module struct {
 	feature  *feature.Service
@@ -46,7 +89,10 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	sessions := adksession.New(d.DB)
+	if d.Buyers == nil {
+		panic("assistant.New：Deps.Buyers 必填")
+	}
+	sessions := adksession.New(d.DB, openBuyerGuard(d.Buyers))
 	if d.Now == nil {
 		d.Now = time.Now //nolint:forbidigo // assigns the clock dependency without calling it
 	}
@@ -54,6 +100,16 @@ func New(d Deps) *Module {
 		feature:  feature.New(feature.Deps{}),
 		sessions: sessions,
 		turns:    turn.New(turn.Config{Sessions: sessions, Model: d.LLM, Orders: d.Orders, Now: d.Now}),
+	}
+}
+
+func openBuyerGuard(buyers BuyerGuard) adksession.Guard {
+	return func(ctx context.Context, userID string) error {
+		buyerID, err := strconv.ParseInt(userID, 10, 64)
+		if err != nil {
+			return err
+		}
+		return buyers.LockNotClosed(ctx, buyerID)
 	}
 }
 

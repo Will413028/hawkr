@@ -5,19 +5,23 @@ package procurement
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/riverqueue/river/rivertype"
 )
 
 func wantKind(t *testing.T, what string, err error, kind apperr.Kind) {
@@ -366,7 +370,9 @@ func setJob(ctx context.Context, t *testing.T, d *db.DB, run uuid.UUID, job int6
 
 func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testing.T) {
 	ctx := context.Background()
-	m, d := runtimeModule(t)
+	d := newDB(t)
+	jobs := &cancelledJobs{}
+	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: media.NewFake()})
 	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
 	setJob(ctx, t, d, c.run, 1)
 	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {
@@ -375,8 +381,11 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	if n := count(ctx, t, d, "conversations", "id = $1 AND deleted_at IS NOT NULL", c.conversation); n != 1 {
 		t.Error("對話要被標為已刪除")
 	}
-	if n := count(ctx, t, d, "agent_runs", "id = $1 AND status = 'CANCEL_REQUESTED'", c.run); n != 1 {
-		t.Error("進行中的 run 要在同一個 transaction 轉 CANCEL_REQUESTED（與 CancelRun 相同）")
+	if !slices.Equal(jobs.ids, []int64{1}) {
+		t.Errorf("進行中的 run 的 job 要被取消（與 CancelRun 相同）：%v", jobs.ids)
+	}
+	if n := count(ctx, t, d, "agent_runs", "id = $1", c.run); n != 0 {
+		t.Error("run 要和對話文字一起刪除")
 	}
 	if n := count(ctx, t, d, "rfq_publications", "id = $1", c.publication); n != 1 {
 		t.Error("已發布的詢價不受影響")
@@ -387,8 +396,8 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {
 		t.Errorf("重送已刪除的對話要回成功：%v", err)
 	}
-	if n := count(ctx, t, d, "agent_runs", "id = $1 AND status = 'CANCEL_REQUESTED'", c.run); n != 1 {
-		t.Error("重送不得再動 run")
+	if len(jobs.ids) != 1 {
+		t.Errorf("重送不得再取消 job：%v", jobs.ids)
 	}
 	_, err := m.GetConversationMessages(ctx, 7, c.conversation)
 	wantKind(t, "刪除後讀訊息", err, apperr.KindNotFound)
@@ -399,7 +408,17 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	}
 }
 
-func TestDeleteConversationCancelsAWaitingRunAndItsInterrupt(t *testing.T) {
+type cancelledJobs struct {
+	fakeJobs
+	ids []int64
+}
+
+func (j *cancelledJobs) CancelJob(ctx context.Context, jobID int64) (rivertype.JobState, bool, error) {
+	j.ids = append(j.ids, jobID)
+	return j.fakeJobs.CancelJob(ctx, jobID)
+}
+
+func TestDeleteConversationRemovesAWaitingRunAndItsInterrupt(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
@@ -407,11 +426,11 @@ func TestDeleteConversationCancelsAWaitingRunAndItsInterrupt(t *testing.T) {
 	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(ctx, t, d, "agent_runs", "id = $1 AND status = 'CANCELLED'", c.run); n != 1 {
-		t.Error("等待輸入的 run 直接轉 CANCELLED")
+	if n := count(ctx, t, d, "agent_runs", "id = $1", c.run); n != 0 {
+		t.Error("等待輸入的 run 要刪除")
 	}
-	if n := count(ctx, t, d, "agent_run_interrupts", "id = $1 AND status = 'CANCELLED'", irq); n != 1 {
-		t.Error("PENDING 中斷要隨之取消")
+	if n := count(ctx, t, d, "agent_run_interrupts", "id = $1", irq); n != 0 {
+		t.Error("中斷要隨之刪除")
 	}
 }
 

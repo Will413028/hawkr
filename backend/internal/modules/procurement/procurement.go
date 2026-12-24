@@ -202,7 +202,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(retention.Deps{DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Logger: d.Logger, Now: d.Now}),
+		retention:  retention.New(retention.Deps{DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Canceller: run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs}, Logger: d.Logger, Now: d.Now}),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -215,7 +215,7 @@ func New(d Deps) *Module {
 		m.direct.Resolver = rs
 	}
 	m.snapshots = snapshot.Reader{DB: d.DB, Ledger: ledger}
-	m.convs = conversation.Service{DB: d.DB, Now: d.Now, Canceller: m.canceller, Media: d.Media}
+	m.convs = conversation.Service{DB: d.DB, Now: d.Now, Retention: m.retention}
 	m.candidates = search.Reader{DB: d.DB}
 	m.rfq = rfq.Service{DB: d.DB, Now: d.Now, Events: d.Events}
 	if !isNil(d.Sellers) {
