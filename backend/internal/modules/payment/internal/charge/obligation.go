@@ -331,7 +331,7 @@ func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, r
 		if err != nil {
 			return err
 		}
-		if dispute.Status != string(DisputeLost) {
+		if disputeOutcome(DisputeStatus(dispute.Status), dispute.SettlementDebited) != model.DisputeOutcomeLost {
 			return apperr.FailedPrecondition("爭議還沒由買家勝出，不能登記成已取回")
 		}
 		return s.close(ctx, q, actor, o, store.InsertRefundClosureParams{Kind: string(model.ClosureDispute), DisputeID: &dispute.ID}, map[string]any{"dispute_id": reference})

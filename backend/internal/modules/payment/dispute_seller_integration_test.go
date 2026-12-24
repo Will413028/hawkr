@@ -5,6 +5,7 @@ package payment_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -106,5 +107,41 @@ func TestDisputesAreListedNewestFirstAcrossPages(t *testing.T) {
 	must(t, err)
 	if len(page.Records) != 1 || page.Records[0].ID != first || page.Next != nil {
 		t.Fatalf("第二頁=%+v", page)
+	}
+}
+
+func TestADisputeClosedWithoutARulingButWithADebitIsTreatedAsLost(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.twoStores(t)
+	ext := f.disputeOf(t, "PO-A", ChargeDisputePrevented, 50, 50)
+	rows := f.listedDisputes(t, DisputeFilter{NeedsAssignmentOnly: true})
+	if len(rows) != 1 || rows[0].Outcome != DisputeOutcomeLost {
+		t.Fatalf("待指定=%+v", rows)
+	}
+	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "指定 B"))
+	wantAmount(t, f.sellerDisputes(t, 8, "PO-B"), DisputeOutcomeLost, 50)
+}
+
+func TestARefundIsRecoveredByAPreventedDisputeOnlyWhileMoneyIsTaken(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	ctx := context.Background()
+	f.paidPayment(t, "SD-6", 100)
+	r := f.refusedRefund(t, "SD-6", "k", 30)
+	empty := f.openOn(t, "SD-6", ChargeDisputePrevented)
+	wantKind(t, f.module.RecordDisputeRecovery(ctx, f.admin(), r, empty), apperr.KindFailedPrecondition, "沒有扣款不能登記")
+	id := f.disputeOf(t, "SD-6", ChargeDisputePrevented, 30, 30)
+	must(t, f.module.RecordDisputeRecovery(ctx, f.admin(), r, id))
+	f.now = f.now.Add(time.Hour)
+	f.syncDispute(t, id)
+	if got := f.refundText(t, "status", r); got != "RECOVERED_BY_DISPUTE" {
+		t.Fatalf("重讀之後狀態=%s", got)
+	}
+	f.now = f.now.Add(time.Hour)
+	f.disputeFunds(t, id, 30, amountOf(0))
+	f.syncDispute(t, id)
+	if got := f.refundText(t, "status", r); got != "NEEDS_ACTION" {
+		t.Fatalf("扣款返還之後狀態=%s", got)
 	}
 }

@@ -103,7 +103,7 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if err != nil {
 		return err
 	}
-	if snap.Status != DisputeLost {
+	if disputeOutcome(snap.Status, row.SettlementDebited) != model.DisputeOutcomeLost {
 		if err := s.voidDisputeClosures(ctx, q, row); err != nil {
 			return err
 		}

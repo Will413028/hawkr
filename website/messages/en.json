@@ -1468,10 +1468,10 @@
 			"loading": "Loading…",
 			"failed": "Could not load payout details",
 			"retry": "Retry",
-			"disputeOpen": "The buyer raised a dispute with their bank. {amount} is on hold until there is a result.",
+			"disputeOpen": "The buyer raised a dispute with their bank. The disputed amount is {amount}. If the buyer wins, it will be taken back from this order, up to the amount you actually received.",
 			"disputePending": "The buyer raised a dispute with their bank. We are confirming the amount.",
 			"disputeWon": "The bank dispute is closed. The money is yours.",
-			"disputeLost": "The bank dispute is closed. {amount} was returned to the buyer and will be deducted from this order’s payout.",
+			"disputeLost": "The bank dispute is closed and the buyer won. The disputed amount is {amount}. It will be taken back from this order, up to the amount you actually received.",
 			"disputeAbsorbed": "The platform covers this bank dispute. Your payout is not affected."
 		}
 	},

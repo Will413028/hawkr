@@ -38,15 +38,15 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 
 `PaymentAdminService`。寫入都鎖付款列、把已放行的訂單排進對平，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
 
-- **狀態**（`PaymentDisputeStatus`，client 不讀 provider 原字串）：`OPEN`（未結束與不認得的狀態）、`WON`（賣家勝訴）、`LOST`（買家勝訴）、`CLOSED`（`warning_closed`、`prevented`：沒有輸贏就結束，後台顯示「已結束」）。
-- `ListPaymentDisputes`（`payment.disputes.list`）：依訂單編號或「只看待指定」篩選，游標分頁、新的在前。每筆帶爭議金額（爭議幣別）、實際扣款（入帳幣別）、是否待指定、是否平台承擔、付款底下每張訂單（`allocated`；`deduction` 只在這張訂單目前被扣或被扣住時帶：分到金額、屬於有效的付款嘗試、不是平台承擔、狀態是 `OPEN` 或 `LOST`）與伺服器決定的可用操作。待指定是指：分配為 `MANUAL` 而且還沒指定訂單，屬於有效的付款嘗試、不是平台承擔、不是 `won`、`warning_closed`、`prevented`。
+- **狀態**（`PaymentDisputeStatus`，client 不讀 provider 原字串）：`OPEN`（未結束與不認得的狀態）、`WON`（賣家勝訴）、`LOST`（買家勝訴；`warning_closed`、`prevented` 但實際扣款大於 0 也算，因為錢已被扣走、賣家也被收）、`CLOSED`（`warning_closed`、`prevented` 而且沒有實際扣款：後台顯示「已結束」）。狀態、可用操作、待指定、登記「已由爭議取回」與改判時作廢結案都用這一條規則。
+- `ListPaymentDisputes`（`payment.disputes.list`）：依訂單編號或「只看待指定」篩選，游標分頁、新的在前。每筆帶爭議金額（爭議幣別）、實際扣款（入帳幣別）、是否待指定、是否平台承擔、付款底下每張訂單（`allocated`；`deduction` 只在這張訂單目前被扣或被扣住時帶：分到金額、屬於有效的付款嘗試、不是平台承擔、狀態是 `OPEN` 或 `LOST`）與伺服器決定的可用操作。待指定是指：分配為 `MANUAL` 而且還沒指定訂單，屬於有效的付款嘗試、不是平台承擔、不是 `won`，也不是沒有實際扣款的 `warning_closed`、`prevented`。
 - **可用操作**：屬於被取代的嘗試、`CLOSED` 或 `WON` 沒有操作（不影響任何人的錢）；已平台承擔只給 `CHARGE_SELLER`（改回向賣家收）；其他給 `ABSORB`（改由平台承擔），分配為 `MANUAL` 的多訂單付款另給 `ASSIGN`。守門：`TestListDisputesOffersOnlyTheActionsTheDisputeAccepts`。
 - `AssignPaymentDispute`（`payment.disputes.assign`）：把 `MANUAL` 的爭議指定或改指定給一張訂單。單店付款、還沒決定分配、`AUTO`、屬於被取代的嘗試時拒絕。改指定後原訂單的錢由對平補回。守門：`TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt`、`TestAnAutomaticallyAllocatedDisputeCannotBeReassigned`。
 - `SetPaymentDisputeAbsorbed`（`payment.disputes.set_absorbed`）：把單筆爭議改成平台承擔（扣項變 0，已收回的轉回）或改回向賣家收。守門：`TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain`。
 
 ### 賣家
 
-`GetMyOrderEarnings` 的 `disputes`（新的在前）只含自己這張訂單，不含理由、provider 的爭議 ID 與管理員。`amount` 是分給這張訂單、扣掉已以同一筆爭議結案的退款後的金額（入帳幣別）。
+`GetMyOrderEarnings` 的 `disputes`（新的在前）只含自己這張訂單，不含理由、provider 的爭議 ID 與管理員。`amount` 是分給這張訂單的爭議金額、扣掉已以同一筆爭議結案的退款（入帳幣別），後台訂單的 `deduction` 是同一個值。它不是實際會扣回的金額：對平最多扣到這張訂單的淨額（§10），畫面只說爭議金額，不預測扣多少。
 
 | 情況 | 回傳 |
 |---|---|

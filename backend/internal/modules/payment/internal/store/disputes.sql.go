@@ -82,7 +82,8 @@ CROSS JOIN LATERAL (
 CROSS JOIN LATERAL (
     SELECT (e.effective
         AND d.platform_absorbed_at IS NULL
-        AND d.status NOT IN ('won', 'warning_closed', 'prevented')
+        AND d.status <> 'won'
+        AND NOT (d.status IN ('warning_closed', 'prevented') AND COALESCE(d.settlement_debited, 0) = 0)
         AND COALESCE(d.allocation, '') = 'MANUAL'
         AND NOT EXISTS (SELECT 1 FROM payment.dispute_orders x WHERE x.dispute_id = d.id))::boolean AS needs_assignment
 ) n

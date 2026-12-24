@@ -559,7 +559,7 @@ describe("seller order detail", () => {
 		[
 			"holds the share of an open dispute",
 			{ status: "PAYMENT_DISPUTE_STATUS_OPEN", amount: money(30) },
-			"買家向銀行提出爭議，NT$ 30 暫時保留，結果出來後再處理。",
+			"買家向銀行提出爭議，爭議金額 NT$ 30。如果買家勝訴，會從這筆訂單扣回，最多扣到你實際收到的金額。",
 		],
 		[
 			"says it is confirming the amount before one is allocated",
@@ -574,7 +574,7 @@ describe("seller order detail", () => {
 		[
 			"says what is deducted after a loss",
 			{ status: "PAYMENT_DISPUTE_STATUS_LOST", amount: money(30) },
-			"銀行爭議已結束，NT$ 30 已退給買家，會從這筆訂單的撥款扣除。",
+			"銀行爭議已結束，買家勝訴，爭議金額 NT$ 30。款項會從這筆訂單扣回，最多扣到你實際收到的金額。",
 		],
 		[
 			"says it is confirming the amount of a lost dispute without one",
@@ -595,8 +595,8 @@ describe("seller order detail", () => {
 		});
 		mountDetail();
 		expect(await screen.findByText(line)).toBeTruthy();
-		if (!line.includes("扣除")) {
-			expect(screen.queryByText(/會從這筆訂單的撥款扣除/)).toBeNull();
+		if (!line.includes("扣回")) {
+			expect(screen.queryByText(/從這筆訂單扣回/)).toBeNull();
 		}
 	});
 

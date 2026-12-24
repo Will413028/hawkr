@@ -112,8 +112,8 @@
    "id": "dispute-must-be-lost",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/obligation.go",
-   "old": "if dispute.Status != string(DisputeLost) {",
-   "new": "if dispute.Status == \"x\" {",
+   "old": "if disputeOutcome(DisputeStatus(dispute.Status), dispute.SettlementDebited) != model.DisputeOutcomeLost {",
+   "new": "if disputeOutcome(DisputeStatus(dispute.Status), dispute.SettlementDebited) == \"x\" {",
    "test": "internal/modules/payment ^TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges$",
    "why": "爭議沒勝出也能登記取回"
   },
@@ -121,8 +121,8 @@
    "id": "ruling-change-voids",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "if snap.Status != DisputeLost {",
-   "new": "if snap.Status == \"x\" {",
+   "old": "if disputeOutcome(snap.Status, row.SettlementDebited) != model.DisputeOutcomeLost {",
+   "new": "if disputeOutcome(snap.Status, row.SettlementDebited) == \"x\" {",
    "test": "internal/modules/payment ^TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges$",
    "why": "爭議改判不作廢結案"
   },

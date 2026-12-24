@@ -34,6 +34,9 @@ func TestSellerDisputeShowsOnlyWhatConcernsTheOrder(t *testing.T) {
 		{"absorbed", store.SellerOrderDisputesRow{Status: "lost", Absorbed: true}, &shown{model.DisputeOutcomeLost, -1, true}},
 		{"inquiry closed", store.SellerOrderDisputesRow{Status: "warning_closed", Allocated: true, Deduction: 30}, nil},
 		{"prevented", store.SellerOrderDisputesRow{Status: "prevented"}, nil},
+		{"inquiry closed with nothing taken", store.SellerOrderDisputesRow{Status: "warning_closed", SettlementDebited: new(int64)}, nil},
+		{"inquiry closed after money was taken", store.SellerOrderDisputesRow{Status: "warning_closed", SettlementDebited: &debit, Allocated: true, Deduction: 30}, &shown{model.DisputeOutcomeLost, 30, false}},
+		{"prevented after money was taken", store.SellerOrderDisputesRow{Status: "prevented", SettlementDebited: &debit, Allocated: true, Deduction: 30}, &shown{model.DisputeOutcomeLost, 30, false}},
 	} {
 		got, ok := sellerDispute(c.row)
 		if c.want == nil {

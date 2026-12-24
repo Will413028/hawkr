@@ -107,6 +107,51 @@
    "new": " {",
    "test": "internal/httpapi/payment ^TestListDisputesOffersOnlyTheActionsTheDisputeAccepts$",
    "why": "賣家勝訴後仍給沒有作用的操作"
+  },
+  {
+   "id": "closed-with-a-debit-hidden",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/dispute_seller.go",
+   "old": "if debited != nil && *debited > 0 {",
+   "new": "if debited != nil && *debited > 0 && false {",
+   "test": "internal/modules/payment/internal/charge ^TestSellerDisputeShowsOnlyWhatConcernsTheOrder$",
+   "why": "沒有裁決但錢已被扣的爭議兩邊都藏起來"
+  },
+  {
+   "id": "closed-with-a-debit-needs-no-assignment",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "AND NOT (d.status IN ('warning_closed', 'prevented') AND COALESCE(d.settlement_debited, 0) = 0)",
+   "new": "AND d.status NOT IN ('warning_closed', 'prevented')",
+   "test": "internal/modules/payment ^TestADisputeClosedWithoutARulingButWithADebitIsTreatedAsLost$",
+   "why": "有扣款的 prevented 不列待指定"
+  },
+  {
+   "id": "prevented-with-a-debit-cannot-be-recovered",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if disputeOutcome(DisputeStatus(dispute.Status), dispute.SettlementDebited) != model.DisputeOutcomeLost {",
+   "new": "if dispute.Status != string(DisputeLost) {",
+   "test": "internal/modules/payment ^TestARefundIsRecoveredByAPreventedDisputeOnlyWhileMoneyIsTaken$",
+   "why": "有扣款的 prevented 不能登記成已取回"
+  },
+  {
+   "id": "prevented-without-a-debit-can-be-recovered",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "if disputeOutcome(DisputeStatus(dispute.Status), dispute.SettlementDebited) != model.DisputeOutcomeLost {",
+   "new": "if disputeOutcome(DisputeStatus(dispute.Status), dispute.SettlementDebited) == model.DisputeOutcomeOpen {",
+   "test": "internal/modules/payment ^TestARefundIsRecoveredByAPreventedDisputeOnlyWhileMoneyIsTaken$",
+   "why": "沒扣款的 prevented 也能登記成已取回"
+  },
+  {
+   "id": "prevented-with-a-debit-voids-the-recovery",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "if disputeOutcome(snap.Status, row.SettlementDebited) != model.DisputeOutcomeLost {",
+   "new": "if snap.Status != DisputeLost {",
+   "test": "internal/modules/payment ^TestARefundIsRecoveredByAPreventedDisputeOnlyWhileMoneyIsTaken$",
+   "why": "重讀有扣款的 prevented 作廢了已取回的結案"
   }
  ]
 }

@@ -8,13 +8,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 )
 
-func disputeOutcome(status DisputeStatus) model.DisputeOutcome {
+func disputeOutcome(status DisputeStatus, debited *int64) model.DisputeOutcome {
 	switch status {
 	case DisputeWon:
 		return model.DisputeOutcomeWon
 	case DisputeLost:
 		return model.DisputeOutcomeLost
 	case DisputeWarningClosed, DisputePrevented:
+		if debited != nil && *debited > 0 {
+			return model.DisputeOutcomeLost
+		}
 		return model.DisputeOutcomeClosed
 	case DisputeWarningNeedsResponse, DisputeWarningUnderReview, DisputeNeedsResponse, DisputeUnderReview, DisputeAppealNeedsResponse, DisputeAppealUnderReview:
 		return model.DisputeOutcomeOpen
@@ -42,7 +45,7 @@ func (s *Service) sellerDisputes(ctx context.Context, storeID int64, orderNo str
 }
 
 func sellerDispute(r store.SellerOrderDisputesRow) (model.SellerDispute, bool) {
-	d := model.SellerDispute{Outcome: disputeOutcome(DisputeStatus(r.Status)), ClosedAt: r.ClosedAt, Currency: derefString(r.SettlementCurrency)}
+	d := model.SellerDispute{Outcome: disputeOutcome(DisputeStatus(r.Status), r.SettlementDebited), ClosedAt: r.ClosedAt, Currency: derefString(r.SettlementCurrency)}
 	switch {
 	case d.Outcome == model.DisputeOutcomeClosed || r.AssignedElsewhere:
 		return model.SellerDispute{}, false

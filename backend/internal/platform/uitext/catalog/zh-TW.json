@@ -1941,13 +1941,13 @@
     },
     "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": {
       "message": "已結束",
-      "description": "爭議沒有輸贏就結束，沒有向任何人扣款。",
-      "descriptionOverride": "爭議沒有輸贏就結束，沒有向任何人扣款。"
+      "description": "爭議沒有輸贏就結束，而且沒有實際扣款。",
+      "descriptionOverride": "爭議沒有輸贏就結束，而且沒有實際扣款。"
     },
     "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": {
       "message": "買家勝訴",
-      "description": "銀行判定買家勝訴，款項退給買家。",
-      "descriptionOverride": "銀行判定買家勝訴，款項退給買家。"
+      "description": "買家勝訴，或爭議沒有裁決就結束但款項已被扣走。",
+      "descriptionOverride": "買家勝訴，或爭議沒有裁決就結束但款項已被扣走。"
     },
     "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": {
       "message": "處理中",
