@@ -479,7 +479,36 @@ type EffectiveMeasure struct {
 	TerminationGround *TerminationGround
 	Basis             Basis
 	RiskGround        *RiskGround
-	LeadCategory      *policy.Category
+}
+
+type RestrictionKind string
+
+const (
+	RestrictionSuspended RestrictionKind = "SUSPENDED"
+
+	RestrictionTerminated RestrictionKind = "TERMINATED"
+)
+
+func RestrictionKindValues() []RestrictionKind {
+	return []RestrictionKind{RestrictionSuspended, RestrictionTerminated}
+}
+
+func (k RestrictionKind) MeasureKind() MeasureKind {
+	switch k {
+	case RestrictionSuspended:
+		return MeasureSuspension
+	case RestrictionTerminated:
+		return MeasureTermination
+	}
+	panic("seller/model：不認得的限制種類 " + string(k))
+}
+
+type RestrictionSource string
+
+const RestrictionFromMeasure RestrictionSource = "MEASURE"
+
+func RestrictionSourceValues() []RestrictionSource {
+	return []RestrictionSource{RestrictionFromMeasure}
 }
 
 type Measure struct {

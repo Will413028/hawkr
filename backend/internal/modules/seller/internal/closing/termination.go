@@ -50,7 +50,11 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 			return fmt.Errorf("seller：措施 %s 不是終止合作", measureID)
 		}
 		at := laterOf(m.StartsAt, s.now())
-		if stateOf(m, at) != model.StateActive {
+		active, err := q.MeasureRestrictionInForce(ctx, store.MeasureRestrictionInForceParams{MeasureID: m.ID, Now: at})
+		if err != nil {
+			return err
+		}
+		if !active {
 			return nil
 		}
 		stores, err := q.LockAccountStores(ctx, m.AccountID)
@@ -75,10 +79,6 @@ func laterOf(a, b time.Time) time.Time {
 		return b
 	}
 	return a
-}
-
-func stateOf(m store.SellerMeasure, now time.Time) model.MeasureState {
-	return model.StateOf(model.MeasureStatus(m.Status), model.MeasureKind(m.Kind), m.StartsAt, m.EndsAt, now)
 }
 
 func (s *Service) effectAll(ctx context.Context, sanctions *model.Sanctions) error {

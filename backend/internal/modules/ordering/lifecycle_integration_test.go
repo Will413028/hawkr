@@ -855,11 +855,11 @@ func TestStep4StoreSuspendedCancelsCheckoutGroupAtomicallyWithLockOrder(t *testi
 	}
 
 	if err := publishInTx(ctx, f.d, f.bus, seller.StoreSuspended{
-		EventID:    uuid.NewV7(),
-		OccurredAt: f.now,
-		StoreID:    storeA,
-		AccountID:  1,
-		PeriodID:   1,
+		EventID:      uuid.NewV7(),
+		OccurredAt:   f.now,
+		StoreID:      storeA,
+		AccountID:    1,
+		SuspensionID: uuid.NewV7(),
 	}); err != nil {
 		t.Fatal(err)
 	}

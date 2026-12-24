@@ -677,7 +677,7 @@ func TestRiskSuspensionAndEnd(t *testing.T) {
 		t.Fatalf("unknown ground: %v", err)
 	}
 	first := f.riskSuspend(t, s.StoreID)
-	if got := suspended.all(); len(got) != 1 || got[0].PeriodID <= 0 || got[0].AccountID != accountID {
+	if got := suspended.all(); len(got) != 1 || got[0].SuspensionID == (uuid.UUID{}) || got[0].AccountID != accountID {
 		t.Fatalf("suspended events=%+v", got)
 	}
 	current, err := f.module.Store(ctx, s.StoreID)
@@ -699,7 +699,7 @@ func TestRiskSuspensionAndEnd(t *testing.T) {
 	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: first.ID, AdminID: 9, ExpectedVersion: ended.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("end twice: %v", err)
 	}
-	if got := unsuspended.all(); len(got) != 1 || got[0].PeriodID != suspended.all()[0].PeriodID || got[0].StoreID != s.StoreID {
+	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID || got[0].StoreID != s.StoreID {
 		t.Fatalf("one suspension period must carry one id: suspended=%+v unsuspended=%+v", suspended.all(), got)
 	}
 	if f.isSuspended(t, s.StoreID) {
@@ -854,6 +854,8 @@ func TestChecksMatchGo(t *testing.T) {
 		upperSnake  bool
 	}{
 		{"stores", "stores_status_check", stringsOf(StatusValues()), true},
+		{"restrictions", "restrictions_kind_check", stringsOf(model.RestrictionKindValues()), true},
+		{"restrictions", "restrictions_source_kind_check", stringsOf(model.RestrictionSourceValues()), true},
 		{"measures", "measures_kind_check", stringsOf(MeasureKindValues()), true},
 		{"measures", "measures_basis_value_check", stringsOf(BasisValues()), true},
 		{"measures", "measures_risk_ground_check", stringsOf(RiskGroundValues()), true},
@@ -984,7 +986,7 @@ func TestSuspensionFollowsTheAccountAcrossStints(t *testing.T) {
 	}
 	_, err = f.lift(ctx, result)
 	must(t, err)
-	if len(suspended) != 1 || len(unsuspended) != 1 || suspended[0].PeriodID != unsuspended[0].PeriodID || unsuspended[0].StoreID != s.StoreID {
+	if len(suspended) != 1 || len(unsuspended) != 1 || suspended[0].SuspensionID != unsuspended[0].SuspensionID || unsuspended[0].StoreID != s.StoreID {
 		t.Fatalf("suspended=%+v unsuspended=%+v", suspended, unsuspended)
 	}
 	second, err := f.module.Apply(ctx, validApply(accountID))

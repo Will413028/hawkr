@@ -56,7 +56,8 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.measure_requests WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.match_reviews WHERE store_id = ANY($1) OR source_measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)) OR measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_linked_reviews WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_identities WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
+	`DELETE FROM seller.measure_identities WHERE restriction_id IN (SELECT id FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT id::text FROM seller.measures WHERE store_id = ANY($1)))`,
+	`DELETE FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT id::text FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.governance_notes WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)) OR case_id IN (SELECT id FROM seller.cases WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_findings WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_revisions WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
@@ -72,7 +73,6 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.finding_reports WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.finding_moderation_reports WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.violations WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.suspension_periods WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.store_blocks WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.store_closing_reasons WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.report_case_moves WHERE store_id = ANY($1)`,
@@ -173,9 +173,9 @@ const lifecycleStatesSQL = `
 SELECT s.store_id, '店家狀態 ' || s.status || CASE WHEN s.current_closed_at IS NOT NULL THEN '（已有關閉紀錄）' ELSE '' END FROM seller.stores s
 WHERE s.store_id = ANY($1) AND (s.status <> 'ACTIVE' OR s.pii_purged_at IS NOT NULL)
 UNION ALL
-SELECT p.store_id, '進行中的停權期間' FROM seller.suspension_periods p
-WHERE (p.store_id = ANY($1) OR p.store_id IN (SELECT store_id FROM seller.stores WHERE account_id = ANY($2)))
-  AND p.ended_at IS NULL
+SELECT p.store_id, '進行中的停權期間' FROM seller.stores p
+WHERE (p.store_id = ANY($1) OR p.account_id = ANY($2))
+  AND p.suspension_id IS NOT NULL
 ORDER BY 1, 2`
 
 const seedAccountsSQL = `SELECT DISTINCT account_id FROM seller.stores WHERE store_id = ANY($1) ORDER BY 1`

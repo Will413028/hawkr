@@ -506,8 +506,10 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 
 func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 	for name, event := range map[string]func(storeID int64) any{
-		"StoreSuspended": func(id int64) any { return seller.StoreSuspended{StoreID: id, AccountID: id + 100, PeriodID: 1} },
-		"StoreClosed":    func(id int64) any { return seller.StoreClosed{StoreID: id, StoreCode: id + 200, AccountID: id + 100} },
+		"StoreSuspended": func(id int64) any {
+			return seller.StoreSuspended{StoreID: id, AccountID: id + 100, SuspensionID: uuid.NewV7()}
+		},
+		"StoreClosed": func(id int64) any { return seller.StoreClosed{StoreID: id, StoreCode: id + 200, AccountID: id + 100} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)

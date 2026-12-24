@@ -292,15 +292,17 @@ type StoreOpened struct {
 }
 
 type StoreSuspended struct {
-	OccurredAt                   time.Time
-	EventID                      uuid.UUID
-	StoreID, AccountID, PeriodID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, AccountID int64
+	SuspensionID       uuid.UUID
 }
 
 type StoreUnsuspended struct {
-	OccurredAt                   time.Time
-	EventID                      uuid.UUID
-	StoreID, AccountID, PeriodID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, AccountID int64
+	SuspensionID       uuid.UUID
 }
 
 type StoreClosing struct {

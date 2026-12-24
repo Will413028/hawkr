@@ -108,6 +108,9 @@ func (s *Service) Update(ctx context.Context, in model.UpdateMeasureInput) (mode
 			return err
 		}
 		if change != endsUnchanged {
+			if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
+				return err
+			}
 			if nextEnds != nil {
 				if err := suspension.ScheduleExpiry(ctx, s.d.Jobs, row.ID, *nextEnds); err != nil {
 					return err
@@ -204,6 +207,9 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked store.Sel
 		return store.SellerMeasure{}, errMeasureVersion()
 	}
 	if err != nil {
+		return store.SellerMeasure{}, err
+	}
+	if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
 		return store.SellerMeasure{}, err
 	}
 	if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, now); err != nil {

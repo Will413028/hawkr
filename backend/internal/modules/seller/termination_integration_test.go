@@ -133,7 +133,7 @@ func TestNoticeTerminationIsScheduledThenTakesEffect(t *testing.T) {
 	if got := f.terminationJobs(m.ID); len(got) != 1 || !got[0].Equal(starts) {
 		t.Fatalf("job 要排在開始時間：%v", got)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID); n != 0 {
 		t.Fatalf("預告終止不取身分快照（不禁止重新申請）：%d", n)
 	}
 	stores, err := f.module.AccountMeasures(ctx, AccountMeasureListInput{AccountID: accountID, State: ptr(StateScheduled)})
@@ -293,7 +293,7 @@ func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *
 	if len(suspended.all()) != 1 {
 		t.Fatalf("已停權的帳號不再發 StoreSuspended：%d", len(suspended.all()))
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID); n == 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID); n == 0 {
 		t.Fatal("已因其他措施停權的帳號上建立的 21.3 終止要有身分快照")
 	}
 	_ = accountID
@@ -301,7 +301,7 @@ func TestImmediateTerminationSuspendsAtOnceAndSnapshotsTheIdentityPerMeasure(t *
 	notice := f.terminate(t, s2.StoreID, GroundNotice)
 	f.now = f.now.Add(721 * time.Hour)
 	f.enterClosing(t, notice)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", notice.ID); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", notice.ID); n != 0 {
 		t.Fatalf("21.2 從頭到尾沒有快照：%d", n)
 	}
 }

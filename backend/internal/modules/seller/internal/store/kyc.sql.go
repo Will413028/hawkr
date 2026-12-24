@@ -13,10 +13,10 @@ import (
 )
 
 const accountsWithMeasureSnapshots = `-- name: AccountsWithMeasureSnapshots :many
-SELECT DISTINCT m.account_id
+SELECT DISTINCT r.account_id
 FROM seller.measure_identities mi
-JOIN seller.measures m ON m.id = mi.measure_id
-ORDER BY m.account_id
+JOIN seller.restrictions r ON r.id = mi.restriction_id
+ORDER BY r.account_id
 `
 
 func (q *Queries) AccountsWithMeasureSnapshots(ctx context.Context) ([]int64, error) {
@@ -303,20 +303,22 @@ func (q *Queries) CurrentKYCStatuses(ctx context.Context, storeIds []int64) ([]C
 	return items, nil
 }
 
-const deleteIdentitiesOutside = `-- name: DeleteIdentitiesOutside :exec
+const deleteIneffectiveIdentities = `-- name: DeleteIneffectiveIdentities :exec
 DELETE FROM seller.measure_identities mi
-USING seller.measures m
-WHERE m.id = mi.measure_id AND m.account_id = $1
-  AND mi.measure_id <> ALL($2::uuid[])
+USING seller.restrictions r
+WHERE r.id = mi.restriction_id AND r.account_id = $1
+  AND r.id NOT IN (
+    SELECT e.id FROM seller.effective_restrictions($2::timestamptz) e WHERE e.account_id = $1
+  )
 `
 
-type DeleteIdentitiesOutsideParams struct {
+type DeleteIneffectiveIdentitiesParams struct {
 	AccountID int64
-	Keep      []uuid.UUID
+	Now       time.Time
 }
 
-func (q *Queries) DeleteIdentitiesOutside(ctx context.Context, arg DeleteIdentitiesOutsideParams) error {
-	_, err := q.db.Exec(ctx, deleteIdentitiesOutside, arg.AccountID, arg.Keep)
+func (q *Queries) DeleteIneffectiveIdentities(ctx context.Context, arg DeleteIneffectiveIdentitiesParams) error {
+	_, err := q.db.Exec(ctx, deleteIneffectiveIdentities, arg.AccountID, arg.Now)
 	return err
 }
 
@@ -1202,13 +1204,13 @@ func (q *Queries) SharedBankAccountPendingAccounts(ctx context.Context, arg Shar
 }
 
 const snapshotMeasureIdentities = `-- name: SnapshotMeasureIdentities :exec
-INSERT INTO seller.measure_identities (measure_id, kind, key_id, hash)
-SELECT $1::uuid,
+INSERT INTO seller.measure_identities (restriction_id, kind, key_id, hash)
+SELECT r.id,
        CASE h.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
        h.key_id, h.hash
 FROM seller.account_identity_hashes h
+JOIN seller.restrictions r ON r.source_kind = 'MEASURE' AND r.source_id = $1::uuid::text AND r.affects_identity
 WHERE h.account_id = $2
-  AND EXISTS (SELECT 1 FROM seller.identity_effect_measures i WHERE i.id = $1::uuid)
 ON CONFLICT DO NOTHING
 `
 

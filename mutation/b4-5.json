@@ -291,7 +291,7 @@
     {
       "id": "seller-measure-hits-pushdown-preserves-hash-index",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261206000000_seller_identity_hash_hit_reuse.sql",
+      "file": "backend/internal/modules/seller/db/migrations/20261224164111_seller_restrictions_objects.sql",
       "old": "    SELECT s.measure_id, f.account_id, f.field, GREATEST(f.created_at, s.created_at)\n    FROM seller.measure_identity_sources(at) s\n    JOIN seller.account_identity_hashes f ON f.hash = s.hash AND f.key_id = s.key_id\n    WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;",
       "new": "    SELECT h.*\n    FROM seller.identity_hash_hits(ARRAY(\n        SELECT ROW(s.measure_id, s.account_id, s.kind, s.key_id, s.hash, s.created_at)::seller.measure_identity_source\n        FROM seller.measure_identity_sources(at) s\n    )) h;",
       "test": "internal/modules/seller ^TestLinkedAccountLookupUsesTheFingerprintHashIndex$",

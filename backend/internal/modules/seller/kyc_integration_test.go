@@ -979,6 +979,7 @@ func TestKYCSubmitAndCancelRecheckTheCapabilityInsideTheLock(t *testing.T) {
 			must(t, err)
 			_, err = holder.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 7, $2)`, measureID, f.now)
 			must(t, err)
+			must(t, writeRestriction(ctx, holder, measureID))
 			must(t, holder.Commit(ctx))
 			if err := <-done; apperr.KindOf(err) != apperr.KindPermissionDenied {
 				t.Fatalf("鎖內沒有重新檢查能力：%v", err)

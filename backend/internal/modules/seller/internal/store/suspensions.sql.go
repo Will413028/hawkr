@@ -12,22 +12,21 @@ import (
 	"uuid"
 )
 
-const accountsWithOpenPeriod = `-- name: AccountsWithOpenPeriod :many
+const accountsWithSuspension = `-- name: AccountsWithSuspension :many
 SELECT DISTINCT st.account_id
-FROM seller.suspension_periods p
-JOIN seller.stores st ON st.store_id = p.store_id
-WHERE p.ended_at IS NULL AND st.account_id > $1
+FROM seller.stores st
+WHERE st.suspension_id IS NOT NULL AND st.account_id > $1
 ORDER BY st.account_id
 LIMIT $2
 `
 
-type AccountsWithOpenPeriodParams struct {
+type AccountsWithSuspensionParams struct {
 	AfterAccountID int64
 	BatchSize      int32
 }
 
-func (q *Queries) AccountsWithOpenPeriod(ctx context.Context, arg AccountsWithOpenPeriodParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, accountsWithOpenPeriod, arg.AfterAccountID, arg.BatchSize)
+func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSuspensionParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, accountsWithSuspension, arg.AfterAccountID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
@@ -46,49 +45,77 @@ func (q *Queries) AccountsWithOpenPeriod(ctx context.Context, arg AccountsWithOp
 	return items, nil
 }
 
-const effectiveMeasures = `-- name: EffectiveMeasures :many
-SELECT m.account_id, m.id AS measure_id, m.kind, m.termination_ground, m.basis, m.risk_ground, f.category AS lead_category
-FROM seller.measures m
-LEFT JOIN seller.violations f ON f.id = m.lead_finding_id
-WHERE m.account_id = ANY($1::bigint[])
-  AND m.id IN (
-    SELECT e.id FROM seller.effective_measures($2::timestamptz) e WHERE e.account_id = ANY($1::bigint[])
-  )
-ORDER BY m.account_id, m.created_at DESC, m.id DESC
+const activeMeasureIDs = `-- name: ActiveMeasureIDs :many
+SELECT e.id::uuid AS id
+FROM seller.active_measures($1::timestamptz) e
+WHERE $2::bigint IS NULL OR e.account_id = $2::bigint
 `
 
-type EffectiveMeasuresParams struct {
+type ActiveMeasureIDsParams struct {
+	Now       time.Time
+	AccountID *int64
+}
+
+func (q *Queries) ActiveMeasureIDs(ctx context.Context, arg ActiveMeasureIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeMeasureIDs, arg.Now, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const effectiveRestrictions = `-- name: EffectiveRestrictions :many
+SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.legacy_termination_ground, r.legacy_basis, r.legacy_risk_ground
+FROM seller.restrictions r
+WHERE r.account_id = ANY($1::bigint[])
+  AND r.id IN (
+    SELECT e.id FROM seller.effective_restrictions($2::timestamptz) e WHERE e.account_id = ANY($1::bigint[])
+  )
+ORDER BY r.account_id, r.id DESC
+`
+
+type EffectiveRestrictionsParams struct {
 	AccountIds []int64
 	Now        time.Time
 }
 
-type EffectiveMeasuresRow struct {
-	AccountID         int64
-	MeasureID         uuid.UUID
-	Kind              string
-	TerminationGround *string
-	Basis             string
-	RiskGround        *string
-	LeadCategory      *string
+type EffectiveRestrictionsRow struct {
+	AccountID               int64
+	MeasureID               uuid.UUID
+	Kind                    string
+	LegacyTerminationGround *string
+	LegacyBasis             *string
+	LegacyRiskGround        *string
 }
 
-func (q *Queries) EffectiveMeasures(ctx context.Context, arg EffectiveMeasuresParams) ([]EffectiveMeasuresRow, error) {
-	rows, err := q.db.Query(ctx, effectiveMeasures, arg.AccountIds, arg.Now)
+func (q *Queries) EffectiveRestrictions(ctx context.Context, arg EffectiveRestrictionsParams) ([]EffectiveRestrictionsRow, error) {
+	rows, err := q.db.Query(ctx, effectiveRestrictions, arg.AccountIds, arg.Now)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []EffectiveMeasuresRow{}
+	items := []EffectiveRestrictionsRow{}
 	for rows.Next() {
-		var i EffectiveMeasuresRow
+		var i EffectiveRestrictionsRow
 		if err := rows.Scan(
 			&i.AccountID,
 			&i.MeasureID,
 			&i.Kind,
-			&i.TerminationGround,
-			&i.Basis,
-			&i.RiskGround,
-			&i.LeadCategory,
+			&i.LegacyTerminationGround,
+			&i.LegacyBasis,
+			&i.LegacyRiskGround,
 		); err != nil {
 			return nil, err
 		}
@@ -100,41 +127,38 @@ func (q *Queries) EffectiveMeasures(ctx context.Context, arg EffectiveMeasuresPa
 	return items, nil
 }
 
-const effectiveMeasuresAll = `-- name: EffectiveMeasuresAll :many
-SELECT m.account_id, m.id AS measure_id, m.kind, m.termination_ground, m.basis, m.risk_ground, f.category AS lead_category
-FROM seller.measures m
-LEFT JOIN seller.violations f ON f.id = m.lead_finding_id
-WHERE m.id IN (SELECT e.id FROM seller.effective_measures($1::timestamptz) e)
-ORDER BY m.account_id, m.created_at DESC, m.id DESC
+const effectiveRestrictionsAll = `-- name: EffectiveRestrictionsAll :many
+SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.legacy_termination_ground, r.legacy_basis, r.legacy_risk_ground
+FROM seller.restrictions r
+WHERE r.id IN (SELECT e.id FROM seller.effective_restrictions($1::timestamptz) e)
+ORDER BY r.account_id, r.id DESC
 `
 
-type EffectiveMeasuresAllRow struct {
-	AccountID         int64
-	MeasureID         uuid.UUID
-	Kind              string
-	TerminationGround *string
-	Basis             string
-	RiskGround        *string
-	LeadCategory      *string
+type EffectiveRestrictionsAllRow struct {
+	AccountID               int64
+	MeasureID               uuid.UUID
+	Kind                    string
+	LegacyTerminationGround *string
+	LegacyBasis             *string
+	LegacyRiskGround        *string
 }
 
-func (q *Queries) EffectiveMeasuresAll(ctx context.Context, now time.Time) ([]EffectiveMeasuresAllRow, error) {
-	rows, err := q.db.Query(ctx, effectiveMeasuresAll, now)
+func (q *Queries) EffectiveRestrictionsAll(ctx context.Context, now time.Time) ([]EffectiveRestrictionsAllRow, error) {
+	rows, err := q.db.Query(ctx, effectiveRestrictionsAll, now)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []EffectiveMeasuresAllRow{}
+	items := []EffectiveRestrictionsAllRow{}
 	for rows.Next() {
-		var i EffectiveMeasuresAllRow
+		var i EffectiveRestrictionsAllRow
 		if err := rows.Scan(
 			&i.AccountID,
 			&i.MeasureID,
 			&i.Kind,
-			&i.TerminationGround,
-			&i.Basis,
-			&i.RiskGround,
-			&i.LeadCategory,
+			&i.LegacyTerminationGround,
+			&i.LegacyBasis,
+			&i.LegacyRiskGround,
 		); err != nil {
 			return nil, err
 		}
@@ -146,61 +170,23 @@ func (q *Queries) EffectiveMeasuresAll(ctx context.Context, now time.Time) ([]Ef
 	return items, nil
 }
 
-const endSuspensionPeriod = `-- name: EndSuspensionPeriod :one
-UPDATE seller.suspension_periods
-SET ended_at = $1
-WHERE period_id = $2 AND ended_at IS NULL
-RETURNING period_id, store_id, started_at, ended_at
+const measureRestrictionInForce = `-- name: MeasureRestrictionInForce :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.effective_restrictions($1::timestamptz) e
+    WHERE e.source_kind = 'MEASURE' AND e.source_id = $2::uuid::text
+)::boolean
 `
 
-type EndSuspensionPeriodParams struct {
-	Now      *time.Time
-	PeriodID int64
+type MeasureRestrictionInForceParams struct {
+	Now       time.Time
+	MeasureID uuid.UUID
 }
 
-func (q *Queries) EndSuspensionPeriod(ctx context.Context, arg EndSuspensionPeriodParams) (SellerSuspensionPeriod, error) {
-	row := q.db.QueryRow(ctx, endSuspensionPeriod, arg.Now, arg.PeriodID)
-	var i SellerSuspensionPeriod
-	err := row.Scan(
-		&i.PeriodID,
-		&i.StoreID,
-		&i.StartedAt,
-		&i.EndedAt,
-	)
-	return i, err
-}
-
-const openSuspensionPeriods = `-- name: OpenSuspensionPeriods :many
-SELECT p.period_id, p.store_id, p.started_at, p.ended_at
-FROM seller.suspension_periods p
-JOIN seller.stores st ON st.store_id = p.store_id
-WHERE st.account_id = $1 AND p.ended_at IS NULL
-ORDER BY p.store_id
-`
-
-func (q *Queries) OpenSuspensionPeriods(ctx context.Context, accountID int64) ([]SellerSuspensionPeriod, error) {
-	rows, err := q.db.Query(ctx, openSuspensionPeriods, accountID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SellerSuspensionPeriod{}
-	for rows.Next() {
-		var i SellerSuspensionPeriod
-		if err := rows.Scan(
-			&i.PeriodID,
-			&i.StoreID,
-			&i.StartedAt,
-			&i.EndedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) MeasureRestrictionInForce(ctx context.Context, arg MeasureRestrictionInForceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, measureRestrictionInForce, arg.Now, arg.MeasureID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const scheduledMeasureIDs = `-- name: ScheduledMeasureIDs :many
@@ -245,25 +231,41 @@ func (q *Queries) ScheduledMeasureIDs(ctx context.Context, arg ScheduledMeasureI
 	return items, nil
 }
 
-const startSuspensionPeriod = `-- name: StartSuspensionPeriod :one
-INSERT INTO seller.suspension_periods (store_id, started_at)
-VALUES ($1, $2)
-RETURNING period_id, store_id, started_at, ended_at
+const setStoreSuspension = `-- name: SetStoreSuspension :exec
+UPDATE seller.stores
+SET suspension_id = $1, updated_at = $2
+WHERE store_id = $3
 `
 
-type StartSuspensionPeriodParams struct {
-	StoreID int64
-	Now     time.Time
+type SetStoreSuspensionParams struct {
+	SuspensionID *uuid.UUID
+	Now          time.Time
+	StoreID      int64
 }
 
-func (q *Queries) StartSuspensionPeriod(ctx context.Context, arg StartSuspensionPeriodParams) (SellerSuspensionPeriod, error) {
-	row := q.db.QueryRow(ctx, startSuspensionPeriod, arg.StoreID, arg.Now)
-	var i SellerSuspensionPeriod
-	err := row.Scan(
-		&i.PeriodID,
-		&i.StoreID,
-		&i.StartedAt,
-		&i.EndedAt,
-	)
-	return i, err
+func (q *Queries) SetStoreSuspension(ctx context.Context, arg SetStoreSuspensionParams) error {
+	_, err := q.db.Exec(ctx, setStoreSuspension, arg.SuspensionID, arg.Now, arg.StoreID)
+	return err
+}
+
+const writeMeasureRestriction = `-- name: WriteMeasureRestriction :exec
+INSERT INTO seller.restrictions (
+    id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, legacy_basis, legacy_termination_ground, legacy_risk_ground
+)
+SELECT $1::uuid, m.account_id, CASE m.kind WHEN 'SUSPENSION' THEN 'SUSPENDED' ELSE 'TERMINATED' END, 'MEASURE', m.id::text,
+       (m.kind = 'SUSPENSION' OR m.termination_ground <> 'NOTICE'), m.starts_at, m.ends_at, m.revoked_at, m.basis, m.termination_ground, m.risk_ground
+FROM seller.measures m
+WHERE m.id = $2::uuid AND m.kind IN ('SUSPENSION', 'TERMINATION')
+ON CONFLICT (source_kind, source_id, kind) DO UPDATE
+SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, lifted_at = EXCLUDED.lifted_at
+`
+
+type WriteMeasureRestrictionParams struct {
+	ID        uuid.UUID
+	MeasureID uuid.UUID
+}
+
+func (q *Queries) WriteMeasureRestriction(ctx context.Context, arg WriteMeasureRestrictionParams) error {
+	_, err := q.db.Exec(ctx, writeMeasureRestriction, arg.ID, arg.MeasureID)
+	return err
 }

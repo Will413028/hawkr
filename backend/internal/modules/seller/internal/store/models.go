@@ -181,11 +181,6 @@ type SellerGovernanceNote struct {
 	CreatedAt    time.Time
 }
 
-type SellerIdentityEffectMeasure struct {
-	ID        uuid.UUID
-	AccountID int64
-}
-
 type SellerKycApplication struct {
 	ApplicationID             uuid.UUID
 	StoreID                   int64
@@ -353,10 +348,10 @@ type SellerMeasureFinding struct {
 }
 
 type SellerMeasureIdentity struct {
-	MeasureID uuid.UUID
-	Kind      string
-	KeyID     string
-	Hash      []byte
+	RestrictionID uuid.UUID
+	Kind          string
+	KeyID         string
+	Hash          []byte
 }
 
 type SellerMeasureLinkedReview struct {
@@ -522,6 +517,21 @@ type SellerReportSupplement struct {
 	CreatedAt   time.Time
 }
 
+type SellerRestriction struct {
+	ID                      uuid.UUID
+	AccountID               int64
+	Kind                    string
+	SourceKind              string
+	SourceID                string
+	AffectsIdentity         bool
+	StartsAt                time.Time
+	EndsAt                  *time.Time
+	LiftedAt                *time.Time
+	LegacyBasis             *string
+	LegacyTerminationGround *string
+	LegacyRiskGround        *string
+}
+
 type SellerShippingProfile struct {
 	ProfileID    int64
 	StoreID      int64
@@ -593,6 +603,7 @@ type SellerStore struct {
 	FirstExposedAt      *time.Time
 	CurrentClosedAt     *time.Time
 	RetiredAt           *time.Time
+	SuspensionID        *uuid.UUID
 }
 
 type SellerStoreBlock struct {
@@ -647,13 +658,6 @@ type SellerStoreShippingOption struct {
 	Version   int64
 	CreatedAt time.Time
 	UpdatedAt time.Time
-}
-
-type SellerSuspensionPeriod struct {
-	PeriodID  int64
-	StoreID   int64
-	StartedAt time.Time
-	EndedAt   *time.Time
 }
 
 type SellerViolation struct {

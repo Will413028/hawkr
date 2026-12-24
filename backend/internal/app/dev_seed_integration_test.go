@@ -443,7 +443,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '67000180')`, ids[0]) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '10016010')`, ids[1]); n != 0 {
 		t.Errorf("種子店家的欄位沒有回到 fixture（%d 家）", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.suspension_periods WHERE store_id = ANY($1)`, ids); n != 0 {
+	if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1) AND suspension_id IS NOT NULL`, ids); n != 0 {
 		t.Errorf("種子店家的停權沒有清掉（%d 列）", n)
 	}
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore); now != userBefore {

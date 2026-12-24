@@ -127,46 +127,46 @@ func buyerExpand[P any](buyerID func(P) int64) func(ctx context.Context, r Resol
 }
 
 type StoreSuspendedParams struct {
-	StoreID    int64     `json:"store_id"`
-	PeriodID   int64     `json:"period_id"`
-	OccurredAt time.Time `json:"occurred_at"`
+	StoreID      int64     `json:"store_id"`
+	SuspensionID uuid.UUID `json:"suspension_id"`
+	OccurredAt   time.Time `json:"occurred_at"`
 }
 
 type StoreUnsuspendedParams struct {
-	StoreID    int64     `json:"store_id"`
-	PeriodID   int64     `json:"period_id"`
-	OccurredAt time.Time `json:"occurred_at"`
+	StoreID      int64     `json:"store_id"`
+	SuspensionID uuid.UUID `json:"suspension_id"`
+	OccurredAt   time.Time `json:"occurred_at"`
 }
 
-func periodKey(storeID, periodID int64) string {
-	return strconv.FormatInt(storeID, 10) + "/" + strconv.FormatInt(periodID, 10)
+func suspensionKey(storeID int64, suspensionID uuid.UUID) string {
+	return strconv.FormatInt(storeID, 10) + "/" + suspensionID.String()
 }
 
 var storeSuspended = Define(withStore(Definition[StoreSuspendedParams]{
 	Name:              "store_suspended",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.StoreSuspended.StoreID 與 PeriodID",
-	IdempotencyKey:    func(p StoreSuspendedParams) string { return periodKey(p.StoreID, p.PeriodID) },
+	IdempotencySource: "seller.StoreSuspended.StoreID 與 SuspensionID",
+	IdempotencyKey:    func(p StoreSuspendedParams) string { return suspensionKey(p.StoreID, p.SuspensionID) },
 	OccurredAt:        func(p StoreSuspendedParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreSuspendedParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreSuspendedParams) (Content, error) {
 		return Content{Title: text.StoreSuspendedTitle(l), Body: text.StoreSuspendedBody(l, text.StoreSuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(StoreSuspendedParams) string { return sellerSuspendedPath },
-	Example:  StoreSuspendedParams{StoreID: 11, PeriodID: 5, OccurredAt: exampleAt},
+	Example:  StoreSuspendedParams{StoreID: 11, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 var storeUnsuspended = Define(withStore(Definition[StoreUnsuspendedParams]{
 	Name:              "store_unsuspended",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.StoreUnsuspended.StoreID 與 PeriodID",
-	IdempotencyKey:    func(p StoreUnsuspendedParams) string { return periodKey(p.StoreID, p.PeriodID) },
+	IdempotencySource: "seller.StoreUnsuspended.StoreID 與 SuspensionID",
+	IdempotencyKey:    func(p StoreUnsuspendedParams) string { return suspensionKey(p.StoreID, p.SuspensionID) },
 	OccurredAt:        func(p StoreUnsuspendedParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreUnsuspendedParams) int64 { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreUnsuspendedParams) (Content, error) {
 		return Content{Title: text.StoreUnsuspendedTitle(l), Body: text.StoreUnsuspendedBody(l, text.StoreUnsuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	Example: StoreUnsuspendedParams{StoreID: 11, PeriodID: 5, OccurredAt: exampleAt},
+	Example: StoreUnsuspendedParams{StoreID: 11, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreContentTakenDownParams struct {

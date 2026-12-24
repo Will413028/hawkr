@@ -351,6 +351,9 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID in
 		}); err != nil {
 			return 0, err
 		}
+		if err := suspension.WriteRestriction(ctx, q, m.ID); err != nil {
+			return 0, err
+		}
 		if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{
 			EventID: uuid.NewV7(), OccurredAt: now, MeasureID: m.ID, StoreID: m.StoreID, AccountID: m.AccountID,
 		}); err != nil {

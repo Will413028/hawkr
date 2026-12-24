@@ -65,7 +65,7 @@ func (f *fixture) liftedAt(t *testing.T, accountID int64, at time.Time) *time.Ti
 
 func (f *fixture) effectiveAt(t *testing.T, accountID int64, at time.Time) bool {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM seller.effective_measures($2::timestamptz) WHERE account_id = $1", accountID, at) > 0
+	return f.count(t, "SELECT count(*) FROM seller.effective_restrictions($2::timestamptz) WHERE account_id = $1", accountID, at) > 0
 }
 
 func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywhere(t *testing.T) {

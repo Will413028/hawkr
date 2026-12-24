@@ -1,0 +1,12 @@
+DELETE FROM seller.measure_identities;
+DROP FUNCTION seller.pub_review_items(timestamptz);
+DROP FUNCTION seller.review_measure_lift_request(timestamptz);
+DROP FUNCTION seller.review_measure_review(timestamptz);
+DROP FUNCTION seller.review_kyc_application(timestamptz);
+DROP FUNCTION seller.review_shared_bank_account(timestamptz);
+DROP FUNCTION seller.measure_identity_hits(timestamptz);
+DROP FUNCTION seller.measure_identity_sources(timestamptz);
+DROP FUNCTION seller.pub_exposable_stores(timestamptz);
+DROP VIEW seller.identity_effect_measures;
+DROP FUNCTION seller.effective_measures(timestamptz);
+DROP TYPE seller.effective_measure;

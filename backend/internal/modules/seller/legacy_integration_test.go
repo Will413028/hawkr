@@ -10,7 +10,6 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -240,8 +239,7 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	f.violate(t, gov.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	got, err = f.module.Store(ctx, gov.StoreID)
 	must(t, err)
-	if !got.Suspended() || len(got.EffectiveMeasures()) != 1 || got.EffectiveMeasures()[0].Basis != BasisViolation || got.EffectiveMeasures()[0].RiskGround != nil ||
-		got.EffectiveMeasures()[0].LeadCategory == nil || *got.EffectiveMeasures()[0].LeadCategory != policy.MisleadingInfo {
+	if !got.Suspended() || len(got.EffectiveMeasures()) != 1 || got.EffectiveMeasures()[0].Basis != BasisViolation || got.EffectiveMeasures()[0].RiskGround != nil {
 		t.Fatalf("got=%+v", got)
 	}
 	cur, err := f.module.CurrentStore(ctx, w.suspended.AccountID)

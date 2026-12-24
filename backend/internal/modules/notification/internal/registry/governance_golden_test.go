@@ -14,10 +14,10 @@ func TestGoldenGovernanceRendering(t *testing.T) {
 		locale            uitext.Locale
 		title, body, link string
 	}{
-		{"store_suspended", `{"store_id":11,"period_id":5,"occurred_at":"2026-11-23T04:30:00Z"}`, uitext.ZhTW, "店家已被停權", "你的店家已於 2026/11/23 12:30 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。", "/seller-center/suspended"},
-		{"store_suspended", `{"store_id":11,"period_id":5,"occurred_at":"2026-11-23T04:30:00Z"}`, uitext.EN, "Your store has been suspended", "Your store was suspended on 2026/11/23 12:30 because of a platform measure, and some features are restricted. See the seller center for details.", "/en/seller-center/suspended"},
-		{"store_unsuspended", `{"store_id":11,"period_id":5,"occurred_at":"2026-11-23T04:30:00Z"}`, uitext.ZhTW, "店家已解除停權", "你的店家已於 2026/11/23 12:30 解除停權，可以恢復經營。", ""},
-		{"store_unsuspended", `{"store_id":11,"period_id":5,"occurred_at":"2026-11-23T04:30:00Z"}`, uitext.EN, "Your store suspension has been lifted", "Your store suspension was lifted on 2026/11/23 12:30. You can run your store normally again.", ""},
+		{"store_suspended", `{"store_id":11,"suspension_id":"0190a000-0000-7000-8000-000000000001","occurred_at":"2026-11-23T04:30:00Z"}`, uitext.ZhTW, "店家已被停權", "你的店家已於 2026/11/23 12:30 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。", "/seller-center/suspended"},
+		{"store_suspended", `{"store_id":11,"suspension_id":"0190a000-0000-7000-8000-000000000001","occurred_at":"2026-11-23T04:30:00Z"}`, uitext.EN, "Your store has been suspended", "Your store was suspended on 2026/11/23 12:30 because of a platform measure, and some features are restricted. See the seller center for details.", "/en/seller-center/suspended"},
+		{"store_unsuspended", `{"store_id":11,"suspension_id":"0190a000-0000-7000-8000-000000000001","occurred_at":"2026-11-23T04:30:00Z"}`, uitext.ZhTW, "店家已解除停權", "你的店家已於 2026/11/23 12:30 解除停權，可以恢復經營。", ""},
+		{"store_unsuspended", `{"store_id":11,"suspension_id":"0190a000-0000-7000-8000-000000000001","occurred_at":"2026-11-23T04:30:00Z"}`, uitext.EN, "Your store suspension has been lifted", "Your store suspension was lifted on 2026/11/23 12:30. You can run your store normally again.", ""},
 		{"store_content_taken_down", `{"store_id":11,"measure_id":"0190a000-0000-7000-8000-000000000002","item_count":2,"occurred_at":"2026-11-23T04:30:00Z"}`, uitext.ZhTW, "店家內容已被下架", "平台已於 2026/11/23 12:30 下架你店家的 2 項內容。請到賣家中心查看措施詳情與申覆方式。", "/seller/measures/0190a000-0000-7000-8000-000000000002"},
 		{"store_content_taken_down", `{"store_id":11,"measure_id":"0190a000-0000-7000-8000-000000000002","item_count":2,"occurred_at":"2026-11-23T04:30:00Z"}`, uitext.EN, "Content from your store was taken down", "The platform took down 2 item(s) of your store's content on 2026/11/23 12:30. See the seller center for the measure and how to appeal.", "/en/seller/measures/0190a000-0000-7000-8000-000000000002"},
 		{"store_measure_issued", `{"store_id":11,"measure_id":"0190a000-0000-7000-8000-000000000002","kind":"WARNING","occurred_at":"2026-11-23T04:30:00Z"}`, uitext.ZhTW, "店家收到警告", "平台已於 2026/11/23 12:30 對你的店家發出警告。請到賣家中心查看事由與後續處理。", "/seller/measures/0190a000-0000-7000-8000-000000000002"},
@@ -93,8 +93,8 @@ func TestGoldenGovernanceIdempotencyKeys(t *testing.T) {
 	const sup = "0190a000-0000-7000-8000-000000000009"
 	at := "2026-11-23T04:30:00Z"
 	for _, c := range []struct{ typ, params, want string }{
-		{"store_suspended", `{"store_id":11,"period_id":5,"occurred_at":"` + at + `"}`, "store_suspended:11/5"},
-		{"store_unsuspended", `{"store_id":11,"period_id":5,"occurred_at":"` + at + `"}`, "store_unsuspended:11/5"},
+		{"store_suspended", `{"store_id":11,"suspension_id":"0190a000-0000-7000-8000-000000000001","occurred_at":"` + at + `"}`, "store_suspended:11/0190a000-0000-7000-8000-000000000001"},
+		{"store_unsuspended", `{"store_id":11,"suspension_id":"0190a000-0000-7000-8000-000000000001","occurred_at":"` + at + `"}`, "store_unsuspended:11/0190a000-0000-7000-8000-000000000001"},
 		{"store_content_taken_down", `{"store_id":11,"measure_id":"` + id + `","item_count":1,"occurred_at":"` + at + `"}`, "store_content_taken_down:" + id},
 		{"store_measure_issued", `{"store_id":11,"measure_id":"` + id + `","kind":"WARNING","occurred_at":"` + at + `"}`, "store_measure_issued:" + id},
 		{"store_measure_revised", `{"store_id":11,"measure_id":"` + id + `","revision":3,"occurred_at":"` + at + `"}`, "store_measure_revised:" + id + "/3"},

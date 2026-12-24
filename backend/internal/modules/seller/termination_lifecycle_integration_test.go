@@ -253,7 +253,7 @@ func TestRevokingAfterTheRetentionButBeforeThePurgeJobDoesNotReopen(t *testing.T
 	if got := f.storeRow(t, s.StoreID); got.Status != Closed || f.isSeller(t, accountID) || f.storeClosures(t, s.StoreID) != 0 {
 		t.Fatalf("不重開、只撤銷紀錄：%+v", got)
 	}
-	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) != 0 {
+	if f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID) != 0 {
 		t.Fatal("快照刪除")
 	}
 	n, err := f.module.PurgePII(context.Background())
@@ -354,7 +354,7 @@ func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testi
 	accountID, s, _ := f.submittedCompany(t, taxIDOne)
 	m := f.terminate(t, s.StoreID, GroundFraud)
 	f.effect(t, m)
-	if f.storeRow(t, s.StoreID).Status != Closed || f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) == 0 {
+	if f.storeRow(t, s.StoreID).Status != Closed || f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID) == 0 {
 		t.Fatal("終止關店，並取了身分快照")
 	}
 	f.now = m.StartsAt.Add(4416*time.Hour + 24*time.Hour)
@@ -366,14 +366,14 @@ func TestRevokingTheTerminationAfterThePurgeLetsTheAccountOpenANewStore(t *testi
 	if f.count(t, "SELECT count(*) FROM seller.kyc_applications WHERE store_id=$1 AND tax_id IS NOT NULL", s.StoreID) != 0 {
 		t.Fatal("KYC 的統編隨個資清理")
 	}
-	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) == 0 {
+	if f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID) == 0 {
 		t.Fatal("個資清理之後身分快照仍在")
 	}
 	if _, err := f.module.Apply(context.Background(), validApply(accountID)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("撤銷之前仍禁止入駐：%v", err)
 	}
 	f.revoke(t, m)
-	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", m.ID) != 0 {
+	if f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID) != 0 {
 		t.Fatal("撤銷之後快照刪除")
 	}
 	fresh, err := f.module.Apply(context.Background(), validApply(accountID))
@@ -434,7 +434,7 @@ func TestLinkedAccountsListCreateAndCascade(t *testing.T) {
 	if len(createdEvents) != 1 || createdEvents[0].MeasureID != lm.ID || createdEvents[0].DerivedFromMeasureID == nil || *createdEvents[0].DerivedFromMeasureID != source.ID {
 		t.Fatalf("衍生措施事件必須包含來源措施：%+v", createdEvents)
 	}
-	if f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id=$1", lm.ID) == 0 {
+	if f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", lm.ID) == 0 {
 		t.Fatal("關聯終止取身分快照")
 	}
 	if _, err := f.createTermination(sB.StoreID, GroundLinkedAccount, linkedInput(sB.StoreID, source.ID)); apperr.KindOf(err) != apperr.KindAlreadyExists {
@@ -720,6 +720,9 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 				ids[i], sh.ends, sh.created); err != nil {
 				return err
 			}
+			if err := writeRestriction(ctx, c, ids[i]); err != nil {
+				return err
+			}
 		}
 		return nil
 	}))
@@ -737,7 +740,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 		}
 	}
 	all := map[uuid.UUID]bool{}
-	rows, err := q.EffectiveMeasuresAll(ctx, now)
+	rows, err := q.EffectiveRestrictionsAll(ctx, now)
 	must(t, err)
 	for _, r := range rows {
 		all[r.MeasureID] = true
@@ -759,7 +762,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 		}
 		wantActive, wantScheduled := sh.want == StateActive, sh.want == StateScheduled
 		if perAccount[ids[i]] != wantActive || all[ids[i]] != wantActive {
-			t.Errorf("%s：EffectiveMeasures=%v EffectiveMeasuresAll=%v want active=%v", sh.name, perAccount[ids[i]], all[ids[i]], wantActive)
+			t.Errorf("%s：EffectiveRestrictions=%v EffectiveRestrictionsAll=%v want active=%v", sh.name, perAccount[ids[i]], all[ids[i]], wantActive)
 		}
 		if scheduled[ids[i]] != wantScheduled {
 			t.Errorf("%s：ScheduledMeasureIDs=%v want=%v", sh.name, scheduled[ids[i]], wantScheduled)

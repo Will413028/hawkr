@@ -31,9 +31,19 @@ CROSS JOIN LATERAL (
            ) AS transfers_active
 ) c;
 
-CREATE TYPE seller.effective_measure AS (id UUID, account_id BIGINT);
+CREATE TYPE seller.effective_restriction AS (id UUID, account_id BIGINT, source_kind TEXT, source_id TEXT, affects_identity BOOLEAN);
 
-CREATE FUNCTION seller.effective_measures(at TIMESTAMPTZ) RETURNS SETOF seller.effective_measure
+CREATE FUNCTION seller.effective_restrictions(at TIMESTAMPTZ) RETURNS SETOF seller.effective_restriction
+LANGUAGE sql STABLE
+BEGIN ATOMIC
+    SELECT r.id, r.account_id, r.source_kind, r.source_id, r.affects_identity
+    FROM seller.restrictions r
+    WHERE r.lifted_at IS NULL AND r.starts_at <= at AND (r.ends_at IS NULL OR r.ends_at > at);
+END;
+
+CREATE TYPE seller.active_measure AS (id UUID, account_id BIGINT);
+
+CREATE FUNCTION seller.active_measures(at TIMESTAMPTZ) RETURNS SETOF seller.active_measure
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT m.id, m.account_id
@@ -41,25 +51,20 @@ BEGIN ATOMIC
     WHERE m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.starts_at <= at AND (m.ends_at IS NULL OR m.ends_at > at);
 END;
 
-CREATE VIEW seller.identity_effect_measures AS
-SELECT m.id, m.account_id
-FROM seller.measures m
-WHERE m.kind = 'SUSPENSION' OR (m.kind = 'TERMINATION' AND m.termination_ground <> 'NOTICE');
-
 CREATE TYPE seller.measure_identity_source AS (measure_id UUID, account_id BIGINT, kind TEXT, key_id TEXT, hash BYTEA, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.measure_identity_sources(at TIMESTAMPTZ) RETURNS SETOF seller.measure_identity_source
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT i.id, i.account_id, mi.kind, mi.key_id, mi.hash, NULL::timestamptz
+    SELECT e.source_id::uuid, e.account_id, mi.kind, mi.key_id, mi.hash, NULL::timestamptz
     FROM seller.measure_identities mi
-    JOIN seller.identity_effect_measures i ON i.id = mi.measure_id
-    JOIN seller.effective_measures(at) e ON e.id = i.id
+    JOIN seller.effective_restrictions(at) e ON e.id = mi.restriction_id
+    WHERE e.affects_identity
     UNION ALL
-    SELECT i.id, i.account_id, CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END, o.key_id, o.hash, o.created_at
+    SELECT e.source_id::uuid, e.account_id, CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END, o.key_id, o.hash, o.created_at
     FROM seller.account_identity_hashes o
-    JOIN seller.identity_effect_measures i ON i.account_id = o.account_id
-    JOIN seller.effective_measures(at) e ON e.id = i.id;
+    JOIN seller.effective_restrictions(at) e ON e.account_id = o.account_id
+    WHERE e.affects_identity;
 END;
 
 CREATE TYPE seller.measure_identity_hit AS (measure_id UUID, account_id BIGINT, field TEXT, created_at TIMESTAMPTZ);
@@ -90,7 +95,7 @@ BEGIN ATOMIC
     SELECT f.store_id
     FROM seller.store_requirement_flags f
     WHERE f.active AND f.not_closing AND f.onboarding_complete AND f.has_store_name AND f.has_logo AND f.has_address
-      AND NOT EXISTS (SELECT 1 FROM seller.effective_measures(at) e WHERE e.account_id = f.account_id);
+      AND NOT EXISTS (SELECT 1 FROM seller.effective_restrictions(at) e WHERE e.account_id = f.account_id);
 END;
 
 CREATE TYPE seller.review_item AS (
@@ -203,7 +208,7 @@ BEGIN ATOMIC
     JOIN seller.measures m ON m.id = q.measure_id
     JOIN seller.stores s ON s.store_id = m.store_id
     WHERE q.state = 'PENDING' AND q.kind = 'REMEDIATION'
-      AND EXISTS (SELECT 1 FROM seller.effective_measures(at) e WHERE e.id = m.id);
+      AND EXISTS (SELECT 1 FROM seller.active_measures(at) e WHERE e.id = m.id);
 END;
 
 CREATE FUNCTION seller.review_measure_review(at TIMESTAMPTZ) RETURNS SETOF seller.review_item
@@ -215,17 +220,17 @@ BEGIN ATOMIC
     FROM seller.measures m
     JOIN seller.stores s ON s.store_id = m.store_id
     WHERE m.basis = 'RISK' AND m.review_by IS NOT NULL AND m.review_by - INTERVAL '24 hours' <= at
-      AND EXISTS (SELECT 1 FROM seller.effective_measures(at) e WHERE e.id = m.id);
+      AND EXISTS (SELECT 1 FROM seller.active_measures(at) e WHERE e.id = m.id);
 END;
 
 CREATE FUNCTION seller.account_sanction_lifted_at(lifted_account_id BIGINT, at TIMESTAMPTZ) RETURNS TIMESTAMPTZ
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT max(least(m.ends_at, CASE WHEN m.status = 'REVOKED' THEN m.revoked_at END))
-    FROM seller.measures m
-    WHERE m.account_id = lifted_account_id AND m.kind IN ('SUSPENSION', 'TERMINATION')
-      AND least(m.ends_at, CASE WHEN m.status = 'REVOKED' THEN m.revoked_at END) <= at
-      AND least(m.ends_at, CASE WHEN m.status = 'REVOKED' THEN m.revoked_at END) > m.starts_at;
+    SELECT max(least(r.ends_at, r.lifted_at))
+    FROM seller.restrictions r
+    WHERE r.account_id = lifted_account_id
+      AND least(r.ends_at, r.lifted_at) <= at
+      AND least(r.ends_at, r.lifted_at) > r.starts_at;
 END;
 
 CREATE FUNCTION seller.review_kyc_application(at TIMESTAMPTZ) RETURNS SETOF seller.review_item
@@ -238,7 +243,7 @@ BEGIN ATOMIC
     FROM seller.kyc_applications k
     JOIN seller.stores s ON s.store_id = k.store_id
     WHERE k.status = 'SUBMITTED' AND s.status = 'ACTIVE'
-      AND NOT EXISTS (SELECT 1 FROM seller.effective_measures(at) e WHERE e.account_id = s.account_id);
+      AND NOT EXISTS (SELECT 1 FROM seller.effective_restrictions(at) e WHERE e.account_id = s.account_id);
 END;
 
 CREATE FUNCTION seller.review_shared_bank_account(at TIMESTAMPTZ) RETURNS SETOF seller.review_item
@@ -249,11 +254,10 @@ BEGIN ATOMIC
            p.start_at, p.start_at + INTERVAL '168 hours'
     FROM (
         SELECT m.id AS measure_id, h.account_id, min(h.created_at) AS start_at
-        FROM seller.effective_measures(at) e
-        JOIN seller.measures m ON m.id = e.id
-        JOIN seller.measure_identity_hits(at) h ON h.measure_id = m.id
+        FROM seller.measure_identity_hits(at) h
+        JOIN seller.measures m ON m.id = h.measure_id
         WHERE h.field = 'BANK_FINGERPRINT' AND h.account_id <> m.account_id
-          AND NOT EXISTS (SELECT 1 FROM seller.effective_measures(at) x WHERE x.account_id = h.account_id)
+          AND NOT EXISTS (SELECT 1 FROM seller.effective_restrictions(at) x WHERE x.account_id = h.account_id)
           AND NOT EXISTS (SELECT 1 FROM seller.measure_linked_reviews r WHERE r.measure_id = m.id AND r.account_id = h.account_id)
         GROUP BY m.id, m.created_at, h.account_id
         HAVING min(h.created_at) > m.created_at

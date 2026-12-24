@@ -423,6 +423,9 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err != nil {
 		return revoked, err
 	}
+	if err := suspension.WriteRestriction(ctx, q, revoked.ID); err != nil {
+		return revoked, err
+	}
 	affected := []store.SellerMeasure{revoked}
 	updates, err := s.publishRevoked(ctx, q, revoked, reason, now)
 	if err != nil {
@@ -542,6 +545,11 @@ func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures 
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+	for _, m := range cascaded {
+		if err := suspension.WriteRestriction(ctx, q, m.ID); err != nil {
+			return nil, nil, err
+		}
 	}
 	var updates []preservationUpdate
 	for _, m := range cascaded {

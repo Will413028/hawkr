@@ -81,6 +81,9 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
+		if _, err := q.LockAccountStores(ctx, in.AccountID); err != nil {
+			return err
+		}
 		now := s.d.Now().UTC()
 		state, err := s.openingState(ctx, q, in.AccountID, now)
 		if err != nil {

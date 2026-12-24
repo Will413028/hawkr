@@ -1356,7 +1356,8 @@ func TestPaymentOnboardingSquashedMigrationDeletesRetiredRowsAndKeepsTheRest(t *
 	exec(`INSERT INTO seller.kyc_document_accesses (access_id, application_id, reveal_id, slot, position, asset_id, accessed_at)
 		VALUES (uuidv7(), '0199dddd-0000-7000-8000-000000000001', '0199dddd-0000-7000-8000-000000000003', 'ID_CARD_FRONT', 0, 'asset-ID_CARD_FRONT', now())`)
 
-	apply(files[at:])
+	until := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_seller_restrictions_drop_objects.sql") })
+	apply(files[at:until])
 
 	count := func(sql string, args ...any) int {
 		t.Helper()

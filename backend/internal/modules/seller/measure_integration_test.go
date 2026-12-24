@@ -28,9 +28,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) openPeriods(t *testing.T) int64 {
+func writeRestriction(ctx context.Context, conn store.DBTX, measureID uuid.UUID) error {
+	return store.New(conn).WriteMeasureRestriction(ctx, store.WriteMeasureRestrictionParams{ID: uuid.NewV7(), MeasureID: measureID})
+}
+
+func (f *fixture) openSuspensions(t *testing.T) int64 {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM seller.suspension_periods WHERE ended_at IS NULL")
+	return f.count(t, "SELECT count(*) FROM seller.stores WHERE suspension_id IS NOT NULL")
 }
 
 func (f *fixture) waitForLockWaiters(t *testing.T, n int64) {
@@ -185,8 +189,8 @@ func TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod(t *testing.T) {
 	accountID, s := f.open(t)
 	first := f.riskSuspend(t, s.StoreID)
 	second := f.riskSuspend(t, s.StoreID)
-	if first.ID == second.ID || len(suspended.all()) != 1 || f.openPeriods(t) != 1 {
-		t.Fatalf("兩個 RISK 停權：events=%d open=%d", len(suspended.all()), f.openPeriods(t))
+	if first.ID == second.ID || len(suspended.all()) != 1 || f.openSuspensions(t) != 1 {
+		t.Fatalf("兩個 RISK 停權：events=%d open=%d", len(suspended.all()), f.openSuspensions(t))
 	}
 	f.endRisk(t, first)
 	f.wantSuspended(t, "還有一個 RISK", accountID, s.StoreID, true)
@@ -195,7 +199,7 @@ func TestTwoRiskMeasuresOnOneAccountBothSucceedAndShareOnePeriod(t *testing.T) {
 	}
 	f.endRisk(t, second)
 	f.wantSuspended(t, "全部結束", accountID, s.StoreID, false)
-	if got := unsuspended.all(); len(got) != 1 || got[0].PeriodID != suspended.all()[0].PeriodID || f.openPeriods(t) != 0 {
+	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID || f.openSuspensions(t) != 0 {
 		t.Fatalf("StoreUnsuspended 只發一次、帶同一段期間：%+v", got)
 	}
 }
@@ -781,7 +785,7 @@ func TestAcceptingAnAppealWithRevokeFindingsRevokesTheMeasuresThatCiteTheFinding
 	if f.isSuspended(t, s.StoreID) {
 		t.Fatal("兩個措施都撤銷了，效果要解除")
 	}
-	if got := unsuspended.all(); len(got) != 1 || f.openPeriods(t) != 0 {
+	if got := unsuspended.all(); len(got) != 1 || f.openSuspensions(t) != 0 {
 		t.Fatalf("StoreUnsuspended 只發一次：%+v", got)
 	}
 	reasons := map[uuid.UUID]RevokeReason{}
@@ -1591,12 +1595,12 @@ func TestEndingAnOpenRiskMeasureEndsTheEffectAndDeletesItsIdentitySnapshot(t *te
 	accountID, s := f.open(t)
 	f.savedDraft(t, companyDraft(accountID, taxIDOne))
 	risk := f.riskSuspend(t, s.StoreID)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", risk.ID); n == 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", risk.ID); n == 0 {
 		t.Fatal("停權措施要快照身分")
 	}
 	f.endRisk(t, risk)
-	if got := unsuspended.all(); len(got) != 1 || f.openPeriods(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID || ended.all()[0].RequestID != (uuid.UUID{}) {
-		t.Fatalf("unsuspended=%+v open=%d ended=%+v", got, f.openPeriods(t), ended.all())
+	if got := unsuspended.all(); len(got) != 1 || f.openSuspensions(t) != 0 || len(ended.all()) != 1 || ended.all()[0].MeasureID != risk.ID || ended.all()[0].RequestID != (uuid.UUID{}) {
+		t.Fatalf("unsuspended=%+v open=%d ended=%+v", got, f.openSuspensions(t), ended.all())
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
 		t.Fatalf("結束後快照還在：%d", n)
@@ -1619,7 +1623,7 @@ func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 	if !v.EndsAt.Equal(ends) || v.Kind != MeasureSuspension || v.State != StateActive {
 		t.Fatalf("v=%+v", v)
 	}
-	if got := suspended.all(); len(got) != 1 || got[0].AccountID != accountID || got[0].PeriodID <= 0 {
+	if got := suspended.all(); len(got) != 1 || got[0].AccountID != accountID || got[0].SuspensionID == (uuid.UUID{}) {
 		t.Fatalf("suspended=%+v", got)
 	}
 	if got := created.all(); len(got) != 1 || got[0].MeasureID != v.ID || got[0].AccountID != accountID || got[0].Basis != BasisViolation || got[0].RiskGround != nil || !got[0].EndsAt.Equal(ends) {
@@ -1641,7 +1645,7 @@ func TestRiskAndViolationMeasuresShareThePeriod(t *testing.T) {
 	}
 	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{MeasureID: v.ID, ExpectedVersion: v.Version, AdminID: 9, Reason: RevokeAdminCorrection})
 	must(t, err)
-	if got := unsuspended.all(); len(got) != 1 || got[0].PeriodID != suspended.all()[0].PeriodID {
+	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID {
 		t.Fatalf("one continuous suspension must carry one period id: suspended=%+v unsuspended=%+v", suspended.all(), got)
 	}
 	detail := f.measureOf(t, v.ID)
@@ -1673,7 +1677,7 @@ func TestMeasureExpiryJobEnds(t *testing.T) {
 	if f.isSuspended(t, s.StoreID) {
 		t.Fatal("expired measure still suspends")
 	}
-	if got := unsuspended.all(); len(got) != 1 || got[0].PeriodID != suspended.all()[0].PeriodID {
+	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID {
 		t.Fatalf("unsuspended=%+v", got)
 	}
 	if _, err := f.module.ActingStore(ctx, accountID, CapProductManage); err != nil {
@@ -1760,7 +1764,7 @@ func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *te
 
 	f.now = short.Add(time.Minute)
 	must(t, f.module.ExpireMeasure(ctx, h.ID, short))
-	if _, err := f.db.Conn(ctx).Exec(ctx, "DELETE FROM seller.suspension_periods WHERE store_id=$1 AND ended_at IS NULL", lostPeriod.StoreID); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET suspension_id = NULL WHERE store_id=$1", lostPeriod.StoreID); err != nil {
 		t.Fatal(err)
 	}
 	suspendedBefore, unsuspendedBefore := len(suspended.all()), len(unsuspended.all())
@@ -1776,7 +1780,7 @@ func TestReconcileScansOnlyAccountsWithAnOpenPeriodOrAnEffectiveSuspension(t *te
 	if got := suspended.all(); len(got) != suspendedBefore+1 || got[len(got)-1].StoreID != lostPeriod.StoreID {
 		t.Fatalf("the account without a period must get one: %+v", got)
 	}
-	if n := f.openPeriods(t); n != 2 {
+	if n := f.openSuspensions(t); n != 2 {
 		t.Fatalf("open periods=%d, want lostPeriod and healthy", n)
 	}
 	scanned, err = f.module.ReconcileSuspensions(ctx)
@@ -1806,7 +1810,7 @@ func TestMeasureFollowsTheAccount(t *testing.T) {
 	if reopened.Suspended() || f.isSuspended(t, s.StoreID) {
 		t.Fatalf("reopened=%+v old=%v", reopened, f.isSuspended(t, s.StoreID))
 	}
-	if f.openPeriods(t) != 1 || len(unsuspended.all()) != 0 {
+	if f.openSuspensions(t) != 1 || len(unsuspended.all()) != 0 {
 		t.Fatal("the stale period belongs to the old stint until the next recompute")
 	}
 	f.riskSuspend(t, reopened.StoreID)
@@ -1815,7 +1819,7 @@ func TestMeasureFollowsTheAccount(t *testing.T) {
 	}
 	gotUn, gotSus := unsuspended.all(), suspended.all()
 	if len(gotUn) != 1 || gotUn[0].StoreID != s.StoreID || len(gotSus) != 2 || gotSus[1].StoreID != reopened.StoreID ||
-		gotSus[1].PeriodID == gotSus[0].PeriodID || f.openPeriods(t) != 1 {
+		gotSus[1].SuspensionID == gotSus[0].SuspensionID || f.openSuspensions(t) != 1 {
 		t.Fatalf("the old period ends and the new stint gets its own: suspended=%+v unsuspended=%+v", gotSus, gotUn)
 	}
 }
@@ -1832,12 +1836,12 @@ func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.
 	v := f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
-	if f.openPeriods(t) != 1 {
+	if f.openSuspensions(t) != 1 {
 		t.Fatal("the period of a suspended seller stays on the closed stint")
 	}
 	f.now = start.Add(48 * time.Hour)
 	must(t, f.module.ExpireMeasure(ctx, v.ID, ends))
-	if f.openPeriods(t) != 0 || len(unsuspended.all()) != 1 {
+	if f.openSuspensions(t) != 0 || len(unsuspended.all()) != 1 {
 		t.Fatalf("expiry must end the period on the closed stint: events=%+v", unsuspended.all())
 	}
 	longer := start.Add(5 * 24 * time.Hour)
@@ -1847,8 +1851,8 @@ func TestExpiryOnAnAccountWithoutAStintEndsThePeriodOnTheClosedStint(t *testing.
 	if _, err := f.module.Apply(ctx, validApply(accountID)); err != nil {
 		t.Fatalf("the ended measure no longer blocks opening: %v", err)
 	}
-	if f.openPeriods(t) != 0 || len(suspended.all()) != 1 {
-		t.Fatalf("no extension, no new period: open=%d events=%+v", f.openPeriods(t), suspended.all())
+	if f.openSuspensions(t) != 0 || len(suspended.all()) != 1 {
+		t.Fatalf("no extension, no new period: open=%d events=%+v", f.openSuspensions(t), suspended.all())
 	}
 }
 
@@ -1884,7 +1888,7 @@ func TestSuspensionIsDerivedAtReadTimeWithoutAnyJob(t *testing.T) {
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); err != nil {
 		t.Fatalf("write after expiry: %v", err)
 	}
-	if f.openPeriods(t) != 1 {
+	if f.openSuspensions(t) != 1 {
 		t.Fatal("the period is the job's business: nothing has recomputed it yet")
 	}
 }
@@ -1901,8 +1905,8 @@ func TestExpiryJobWithASlowWorkerClockStillEnds(t *testing.T) {
 	f.now = ends.Add(-3 * time.Second)
 	must(t, f.module.ExpireMeasure(ctx, v.ID, ends))
 	got := unsuspended.all()
-	if len(got) != 1 || got[0].PeriodID != suspended.all()[0].PeriodID || f.openPeriods(t) != 0 {
-		t.Fatalf("a slow worker clock must not make the job a no-op: unsuspended=%+v open=%d", got, f.openPeriods(t))
+	if len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID || f.openSuspensions(t) != 0 {
+		t.Fatalf("a slow worker clock must not make the job a no-op: unsuspended=%+v open=%d", got, f.openSuspensions(t))
 	}
 }
 
@@ -1920,7 +1924,7 @@ func TestStaleExpiryJobAfterExtendingTheMeasureKeepsItEffective(t *testing.T) {
 	must(t, err)
 	f.now = ends
 	must(t, f.module.ExpireMeasure(ctx, v.ID, ends))
-	if !f.isSuspended(t, s.StoreID) || len(unsuspended.all()) != 0 || f.openPeriods(t) != 1 {
+	if !f.isSuspended(t, s.StoreID) || len(unsuspended.all()) != 0 || f.openSuspensions(t) != 1 {
 		t.Fatalf("the old job must not end a measure that was extended: events=%+v", unsuspended.all())
 	}
 }
@@ -2340,8 +2344,10 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 			VALUES ($1, $2, $3, 'SUSPENSION', 'RISK', 'FRAUD', $4, 'x', 1, 1, $5, $5, $5)`, measureID, accountID, s.StoreID, f.now.Add(7*24*time.Hour), f.now); err != nil {
 			return err
 		}
-		_, err := conn.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 1, $2)`, measureID, f.now)
-		return err
+		if _, err := conn.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 1, $2)`, measureID, f.now); err != nil {
+			return err
+		}
+		return writeRestriction(ctx, conn, measureID)
 	}))
 	holder, err := f.db.Pool().Begin(ctx)
 	must(t, err)
@@ -2357,10 +2363,11 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	f.waitForLockWaiters(t, 1)
 	_, err = holder.Exec(ctx, "UPDATE seller.measures SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_by_admin_id = 1, revoked_at = $2 WHERE id = $1", measureID, f.now)
 	must(t, err)
+	must(t, writeRestriction(ctx, holder, measureID))
 	must(t, holder.Commit(ctx))
 	must(t, <-done)
-	if f.openPeriods(t) != 0 || len(suspended.all()) != 0 {
-		t.Fatalf("recompute used the measure that was revoked while it waited: open=%d events=%+v", f.openPeriods(t), suspended.all())
+	if f.openSuspensions(t) != 0 || len(suspended.all()) != 0 {
+		t.Fatalf("recompute used the measure that was revoked while it waited: open=%d events=%+v", f.openSuspensions(t), suspended.all())
 	}
 }
 
@@ -2384,8 +2391,8 @@ func TestAppealWorksForAnAccountWhoseStintsAreAllClosed(t *testing.T) {
 	admin := f.measureOf(t, m.ID)
 	accepted, err := f.module.DecideAppeal(ctx, DecideAppealInput{MeasureID: m.ID, ExpectedVersion: admin.Version, AdminID: 9, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
-	if accepted.State != StateRevoked || f.openPeriods(t) != 0 {
-		t.Fatalf("accepting must end the effect and the period on the closed stint: %+v open=%d", accepted, f.openPeriods(t))
+	if accepted.State != StateRevoked || f.openSuspensions(t) != 0 {
+		t.Fatalf("accepting must end the effect and the period on the closed stint: %+v open=%d", accepted, f.openSuspensions(t))
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
@@ -14,9 +13,9 @@ import (
 func text(v string) *string { return &v }
 
 func TestLifecycleStatus(t *testing.T) {
-	ground, category := seller.RiskFraud, policy.Fraud
+	ground := seller.RiskFraud
 	admin := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground}}
-	governance := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisViolation, LeadCategory: &category}}
+	governance := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisViolation}}
 	for _, tc := range []struct {
 		name string
 		s    seller.Store

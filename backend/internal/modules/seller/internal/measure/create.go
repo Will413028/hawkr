@@ -722,6 +722,9 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 	if !in.Kind.Restrictive() {
 		return nil
 	}
+	if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
+		return err
+	}
 	if err := suspension.RecordIdentities(ctx, q, row.ID, locked.AccountID); err != nil {
 		return err
 	}
@@ -760,6 +763,11 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.Cre
 			return store.SellerStore{}, err
 		}
 		accounts = append(accounts, source.AccountID)
+	}
+	if in.Kind.Restrictive() {
+		if err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
+			return store.SellerStore{}, err
+		}
 	}
 	if err := stint.LockAccounts(ctx, q, accounts); err != nil {
 		return store.SellerStore{}, err

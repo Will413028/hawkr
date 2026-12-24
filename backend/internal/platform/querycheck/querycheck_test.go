@@ -15,7 +15,7 @@ func TestCheck(t *testing.T) {
 		{"CTE 與內建函式", `WITH x AS (SELECT count(*) AS n FROM social.posts) SELECT n FROM x`, nil},
 		{"別的模組的表", `SELECT 1 FROM social.posts p JOIN seller.stores s ON s.id = p.store_id`, []string{"seller.stores"}},
 		{"沒有 schema 的表", `SELECT 1 FROM posts`, []string{"表 .posts"}},
-		{"別的模組的非 pub 函式", `SELECT seller.effective_measures(now())`, []string{"seller.effective_measures"}},
+		{"別的模組的非 pub 函式", `SELECT seller.effective_restrictions(now())`, []string{"seller.effective_restrictions"}},
 		{"沒有依賴的模組的 pub", `SELECT 1 FROM ordering.pub_orders() o`, []string{"ordering.pub_orders"}},
 		{"不帶 schema 的未知函式", `SELECT do_something(1)`, []string{"do_something"}},
 		{"now() 不允許", `SELECT 1 FROM social.posts p WHERE p.published_at < now()`, []string{"取得現在時間"}},

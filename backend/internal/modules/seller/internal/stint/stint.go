@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
@@ -77,7 +76,7 @@ func Effective(ctx context.Context, q *store.Queries, accountID int64, now time.
 }
 
 func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []int64, now time.Time) (map[int64]*model.Sanctions, error) {
-	rows, err := q.EffectiveMeasures(ctx, store.EffectiveMeasuresParams{AccountIds: accountIDs, Now: now})
+	rows, err := q.EffectiveRestrictions(ctx, store.EffectiveRestrictionsParams{AccountIds: accountIDs, Now: now})
 	if err != nil {
 		return nil, err
 	}
@@ -86,47 +85,42 @@ func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []int64, no
 		out[id] = model.NoSanctions()
 	}
 	for _, r := range rows {
-		add(out, r.AccountID, r.MeasureID, r.Kind, r.TerminationGround, r.Basis, r.RiskGround, r.LeadCategory)
+		add(out, store.EffectiveRestrictionsAllRow(r))
 	}
 	return out, nil
 }
 
-func effectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int64]*model.Sanctions, error) {
-	rows, err := q.EffectiveMeasuresAll(ctx, now)
+func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int64]*model.Sanctions, error) {
+	rows, err := q.EffectiveRestrictionsAll(ctx, now)
 	if err != nil {
 		return nil, err
 	}
 	out := map[int64]*model.Sanctions{}
 	for _, r := range rows {
-		add(out, r.AccountID, r.MeasureID, r.Kind, r.TerminationGround, r.Basis, r.RiskGround, r.LeadCategory)
+		add(out, r)
 	}
 	return out, nil
 }
 
-func add(out map[int64]*model.Sanctions, accountID int64, measureID uuid.UUID, kind string, terminationGround *string, basis string, riskGround, leadCategory *string) {
-	entry := model.EffectiveMeasure{MeasureID: measureID, Kind: model.MeasureKind(kind), Basis: model.Basis(basis)}
-	if terminationGround != nil {
-		ground := model.TerminationGround(*terminationGround)
+func add(out map[int64]*model.Sanctions, r store.EffectiveRestrictionsAllRow) {
+	entry := model.EffectiveMeasure{MeasureID: r.MeasureID, Kind: model.RestrictionKind(r.Kind).MeasureKind()}
+	if r.LegacyBasis != nil {
+		entry.Basis = model.Basis(*r.LegacyBasis)
+	}
+	if r.LegacyTerminationGround != nil {
+		ground := model.TerminationGround(*r.LegacyTerminationGround)
 		entry.TerminationGround = &ground
 	}
-	if riskGround != nil {
-		ground := model.RiskGround(*riskGround)
+	if r.LegacyRiskGround != nil {
+		ground := model.RiskGround(*r.LegacyRiskGround)
 		entry.RiskGround = &ground
 	}
-	if leadCategory != nil {
-		category := policy.Category(*leadCategory)
-		entry.LeadCategory = &category
-	}
-	sanctions, ok := out[accountID]
+	sanctions, ok := out[r.AccountID]
 	if !ok {
 		sanctions = model.NoSanctions()
 	}
 	sanctions.Measures = append(sanctions.Measures, entry)
-	out[accountID] = sanctions
-}
-
-func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int64]*model.Sanctions, error) {
-	return effectiveAll(ctx, q, now)
+	out[r.AccountID] = sanctions
 }
 
 func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []int64) error {
@@ -141,7 +135,7 @@ func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []int64) err
 }
 
 func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]int64, error) {
-	byAccount, err := effectiveAll(ctx, q, now)
+	byAccount, err := EffectiveAll(ctx, q, now)
 	if err != nil {
 		return nil, err
 	}
@@ -154,21 +148,15 @@ func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]
 }
 
 func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
-	var byAccount map[int64]*model.Sanctions
-	var err error
-	if accountID == 0 {
-		byAccount, err = effectiveAll(ctx, q, now)
-	} else {
-		byAccount, err = EffectiveMany(ctx, q, []int64{accountID}, now)
+	var account *int64
+	if accountID != 0 {
+		account = &accountID
 	}
-	if err != nil {
-		return nil, err
+	ids, err := q.ActiveMeasureIDs(ctx, store.ActiveMeasureIDsParams{Now: now, AccountID: account})
+	if ids == nil {
+		ids = []uuid.UUID{}
 	}
-	ids := []uuid.UUID{}
-	for _, sanctions := range byAccount {
-		ids = append(ids, sanctions.IDs()...)
-	}
-	return ids, nil
+	return ids, err
 }
 
 func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
@@ -193,7 +181,7 @@ func PruneIdentities(ctx context.Context, q *store.Queries, accountID int64, now
 	if err != nil {
 		return sanctions, err
 	}
-	err = q.DeleteIdentitiesOutside(ctx, store.DeleteIdentitiesOutsideParams{AccountID: accountID, Keep: sanctions.IDs()})
+	err = q.DeleteIneffectiveIdentities(ctx, store.DeleteIneffectiveIdentitiesParams{AccountID: accountID, Now: now})
 	return sanctions, err
 }
 

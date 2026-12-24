@@ -17,11 +17,11 @@ import (
 )
 
 func (s *Service) OnStoreSuspended(ctx context.Context, e seller.StoreSuspended) error {
-	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, PeriodID: e.PeriodID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnStoreUnsuspended(ctx context.Context, e seller.StoreUnsuspended) error {
-	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, PeriodID: e.PeriodID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {

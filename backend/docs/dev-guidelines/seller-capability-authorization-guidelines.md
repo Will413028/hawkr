@@ -79,6 +79,6 @@
 
 ## 八、狀態傳播與責任邊界
 
-- 停權狀態**寫入權威 = seller 模組的措施**（`seller.effective_measures`）；沒有 Redis 標記，也沒有第二份狀態副本。能力在每個請求由權威資料推導。
+- 停權狀態**寫入權威 = seller 模組的措施**（寫成 `seller.restrictions`，生效判斷是 `seller.effective_restrictions`）；沒有 Redis 標記，也沒有第二份狀態副本。能力在每個請求由權威資料推導。
 - 轉給 gateway 的停權資訊只有 header：`X-Seller-Suspended`（管理員停權 9601、9602、9603，治理停權 `SUSPENDED_GOVERNANCE`，缺省 = 未停權）與 `X-Seller-Capabilities`，由 `internal/legacy/gatewayproxy` 對每個轉發的登入請求組出，gateway 只讀。
 - **禁止**引入 reconciliation / backfill / drift 偵測（見 [後端服務責任邊界規範](./backend-service-responsibility-boundaries.md)）；正確性由權威資料的即時推導與收斂點兜底。

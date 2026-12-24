@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 type buyerLookupFunc func(context.Context, int64) (int64, error)
@@ -91,8 +90,7 @@ func riskMeasure(ground seller.RiskGround) seller.EffectiveMeasure {
 }
 
 func violationMeasure() seller.EffectiveMeasure {
-	category := policy.Fraud
-	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation, LeadCategory: &category}
+	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation}
 }
 
 func suspendedByRisk(ground seller.RiskGround) seller.Store {

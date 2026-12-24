@@ -1,4 +1,4 @@
-h1:j4ODO9Z3dtBIexLOWYsbvVuskt62NnJk101c4E8u7zU=
+h1:bNHX7Twqyr3hunqngR1HmiPIqHMXpUxR/9hNJ+iMKJI=
 20261001160141_seller_core.sql h1:CwkU3/EUO63Cv9CPEkza/hwcQmiXl5eJ4Wh3XdVU2HU=
 20261002120004_seller_governance.sql h1:GIKp6kEwNICuLToHkdK1b9yofWozN64VZGxEc4M1NWc=
 20261002133159_seller_kyc.sql h1:w5yEs4F6A5t+cOPHmL3azLI6lrdG8YCZXttjI3B+d/0=
@@ -105,3 +105,6 @@ h1:j4ODO9Z3dtBIexLOWYsbvVuskt62NnJk101c4E8u7zU=
 20261224110311_termination_cancels_unshipped_orders.sql h1:hmSUoX6+53eRMZMyvetEbBBhIVedJsawrxqVDYwVrVE=
 20261224120000_store_requirement_not_closing.sql h1:zqhvmoiakWq41fZ3/6aQ0r1l2UuWt63GwX6tpX9/zN8=
 20261224133016_store_closure_reasons.sql h1:VcwDtITazdQY2CieKDcBZHeuSmYBzYFunKm5rsW/L2o=
+20261224163746_seller_restrictions_drop_objects.sql h1:RhZmlu/L+yk1r1KGWW3RQKQ3vm42Uqp6zGGIIyP4LFg=
+20261224164101_seller_restrictions_schema.sql h1:wi+WcMqmuoel+uZNALVBM1AvaeLkaAGp1P1VKzzH4+0=
+20261224164111_seller_restrictions_objects.sql h1:dK1QL6fXDmaFpMdMPYrvIUuFzdFkvvIrNnFJri7j2kk=

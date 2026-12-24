@@ -18,7 +18,7 @@
 
 - 同 transaction 發布 lifecycle、profile、治理、KYC 與商家名單的事件，排入 website 的快取失效。商家名單的事件（原本給 agent 模組清理邀請；該模組已隨 A9-D1 刪除，目前沒有訂閱者）：`ProspectArchived{ProspectID}`（只在進行中變成封存時發；已封存的不發）、`ProspectMerged{SourceProspectID, TargetProspectID}`（輸家封存並指向贏家；輸家的封存只由這個事件表達，不另發 `ProspectArchived`）；還原不發事件。`TestArchiveProspectPublishesInTheTransactionOnlyOnTheTransition`、`TestMergeProspectsPublishesOnlyProspectMerged` 與兩個事件失敗回滾的測試驗證。
 
-- 治理事件的發出時機：`ReportReceived`——每次送出：新的通報、補充（帶 `SupplementID`）；`ReportResolved`——通報有了結果，每筆一次（個別設定、不開案件直接設定、案件結案帶入都算）；`MeasureCreated`——建立措施；`MeasureRevised`——賣家看得到的內容（理由、結束時間）實際改變（結束時間改為現在不算，那是 `MeasureEnded`）；`MeasureEnded`——admin 結束 RISK 措施、接受解除請求，或店家關閉而結束預告終止（作者是系統），自然到期不發；`MeasureRevoked`——admin 撤銷、接受申覆或連帶撤銷，效果的解除另由 `StoreUnsuspended` 表示；`MeasureRequestSubmitted`——賣家提出申覆或解除請求（帶 `Kind`）；`MeasureRequestDecided`——admin 裁定（帶 `Kind`、`Outcome`），接受申覆同時發 `MeasureRevoked`，接受解除請求同時發 `MeasureEnded`；`MeasureRequestClosed`——待處理請求由平台結案（`Cause`：`REVOKED` 或 `ENDED`）；`StoreSuspended`／`StoreUnsuspended`——帳號從未停權變停權、恢復（以停權期間為單位）。事件不帶原檢舉人的聯絡方式。
+- 治理事件的發出時機：`ReportReceived`——每次送出：新的通報、補充（帶 `SupplementID`）；`ReportResolved`——通報有了結果，每筆一次（個別設定、不開案件直接設定、案件結案帶入都算）；`MeasureCreated`——建立措施；`MeasureRevised`——賣家看得到的內容（理由、結束時間）實際改變（結束時間改為現在不算，那是 `MeasureEnded`）；`MeasureEnded`——admin 結束 RISK 措施、接受解除請求，或店家關閉而結束預告終止（作者是系統），自然到期不發；`MeasureRevoked`——admin 撤銷、接受申覆或連帶撤銷，效果的解除另由 `StoreUnsuspended` 表示；`MeasureRequestSubmitted`——賣家提出申覆或解除請求（帶 `Kind`）；`MeasureRequestDecided`——admin 裁定（帶 `Kind`、`Outcome`），接受申覆同時發 `MeasureRevoked`，接受解除請求同時發 `MeasureEnded`；`MeasureRequestClosed`——待處理請求由平台結案（`Cause`：`REVOKED` 或 `ENDED`）；`StoreSuspended`／`StoreUnsuspended`——帳號從未停權變停權、恢復（同一段停權帶同一個 `SuspensionID`）。事件不帶原檢舉人的聯絡方式。
 
 ## 20. 儲存的代碼與 CHECK
 
@@ -39,13 +39,13 @@
 
 - `seller.pub_review_items(at timestamptz) RETURNS SETOF seller.pub_review_item (kind, item_id, 對象的鍵, store_id, store_name, start_at, due_at)`：`at` 這一刻營運要處理的全部待辦（10 種，都有期限），是 10 支 `review_<種類>(at)` 的 `UNION ALL`，成員、開始與期限的規則只在那些函式。`reviewqueue` 模組讀它排序分頁（`due_at, start_at, kind, item_id` 的 keyset），沒有排序保證；`at` 由呼叫方傳入。`TestPubReviewItemsIsTheUnionOfTheReviewFunctions` 鎖住它等於逐支函式的集合。
 
-- 10 種待辦各有營運期限（日曆時間，讀取時推導、不另存，規則只在 `seller.review_<種類>(at)`，Go 不寫時長；催辦靠 admin UI 強調與排班輪詢，不推播）：`REPORT_TRIAGE` 待分案（建立起，檢舉人選 `FOOD_SAFETY` 4 小時，其他 72 小時）；`CASE_DECISION` 待決定（從可以決定起算；依案件嚴重度 `CRITICAL` 24 小時、`HIGH` 72 小時、`MEDIUM` 168 小時、`LOW` 336 小時）；`CASE_INQUIRY_OVERDUE` 詢問逾期（賣家期限 `due_at` 起 24 小時）；`AUTHORITY_ORDER` 來函（登記的 `due_at`）；`AUTHORITY_TARGET_NOTICE` 告知被指名者（暫不告知的確認日期起 72 小時）；`MEASURE_APPEAL`、`MEASURE_LIFT_REQUEST`（提出起 168 小時；解除請求僅限措施仍生效中）；`MEASURE_REVIEW` 複審（`review_by` 前 24 小時進入，期限是 `review_by`）；`KYC_APPLICATION` 商家認證（送出、最近一次恢復營業、最近一次停權結束三者最晚者起 168 小時；店家不是營運中或帳號停權時暫停）；`SHARED_BANK_ACCOUNT` 共用銀行帳號（處分在 `effective_measures(at)`，別的帳號在處分建立之後才同步同一個 fingerprint，命中的帳號自己沒有生效中的處分、這一對沒有「已檢視」；開始是這一對最早一筆符合條件的 fingerprint 寫入時間，期限 168 小時；命中的定義與處分頁的關聯帳號共用 `seller.measure_identity_hits`，一對一列，多把金鑰不重複，只列出、不自動處分；處置存在 `measure_linked_reviews`，由 `MarkLinkedAccountReviewed` 寫入，冪等；已知限制：處分建立之後，受處分帳號自己新同步的 fingerprint 不進快照，比不到）。時長是起始值，依營運數據校準。
+- 10 種待辦各有營運期限（日曆時間，讀取時推導、不另存，規則只在 `seller.review_<種類>(at)`，Go 不寫時長；催辦靠 admin UI 強調與排班輪詢，不推播）：`REPORT_TRIAGE` 待分案（建立起，檢舉人選 `FOOD_SAFETY` 4 小時，其他 72 小時）；`CASE_DECISION` 待決定（從可以決定起算；依案件嚴重度 `CRITICAL` 24 小時、`HIGH` 72 小時、`MEDIUM` 168 小時、`LOW` 336 小時）；`CASE_INQUIRY_OVERDUE` 詢問逾期（賣家期限 `due_at` 起 24 小時）；`AUTHORITY_ORDER` 來函（登記的 `due_at`）；`AUTHORITY_TARGET_NOTICE` 告知被指名者（暫不告知的確認日期起 72 小時）；`MEASURE_APPEAL`、`MEASURE_LIFT_REQUEST`（提出起 168 小時；解除請求僅限措施仍生效中）；`MEASURE_REVIEW` 複審（`review_by` 前 24 小時進入，期限是 `review_by`）；`KYC_APPLICATION` 商家認證（送出、最近一次恢復營業、最近一次停權結束三者最晚者起 168 小時；店家不是營運中或帳號停權時暫停）；`SHARED_BANK_ACCOUNT` 共用銀行帳號（處分的限制在 `effective_restrictions(at)`，別的帳號在處分建立之後才同步同一個 fingerprint，命中的帳號自己沒有生效中的處分、這一對沒有「已檢視」；開始是這一對最早一筆符合條件的 fingerprint 寫入時間，期限 168 小時；命中的定義與處分頁的關聯帳號共用 `seller.measure_identity_hits`，一對一列，多把金鑰不重複，只列出、不自動處分；處置存在 `measure_linked_reviews`，由 `MarkLinkedAccountReviewed` 寫入，冪等；已知限制：處分建立之後，受處分帳號自己新同步的 fingerprint 不進快照，比不到）。時長是起始值，依營運數據校準。
 
 ## 23. 已知限制
 
 每條寫現況與解除條件；搜尋沒有索引的觸發條件在 `CARRYOVER.md` 的觸發條件表。
 
-- **數字 ID**：`store_id` 與停權期間的 `period_id` 是 IDENTITY（BIGINT），因為 Java 的消費者（coupon-service 的 `SellerSuspendedConsumer`、`SellerUnsuspendedConsumer`）仍以 BIGINT 存（product 的停權快照以 `period_id` 為 scope，Java 稱它 suspensionId）。最後一個數字 ID 的消費者改寫時，依 row-identity ADR 換 UUID。通報、認定、措施、請求、KYC 申請與審核、稽核列的 ID 是應用層產生的 UUIDv7，沒有 Java 的消費者。
+- **數字 ID**：`store_id` 是 IDENTITY（BIGINT）。停權事件的 `suspension_id`、通報、認定、措施、限制、請求、KYC 申請與審核、稽核列的 ID 是應用層產生的 UUIDv7。
 
 
 

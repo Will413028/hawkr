@@ -1,7 +1,7 @@
 # seller/internal/suspension
 
-停權期間的重算。規格：`backend/docs/modules/seller/measures.md`。
+限制的寫入與停權事件的重算。規格：`backend/docs/modules/seller/measures.md`。
 
 ## 不變量
 
-- 停權期間只由 `suspension.Recompute` 寫，先鎖再讀。守門：`TestRecomputeReadsMeasuresAfterLockingTheStores`。規格：§5。
+- `stores.suspension_id` 只由 `suspension.Recompute` 寫，先鎖再讀。守門：`TestRecomputeReadsMeasuresAfterLockingTheStores`。規格：§5。

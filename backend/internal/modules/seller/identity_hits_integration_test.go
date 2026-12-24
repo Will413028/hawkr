@@ -140,7 +140,7 @@ func TestMeasureLinkedAccountIDsUsesCurrentIdentityHashes(t *testing.T) {
 	if !slices.Equal(got, []int64{accountO}) {
 		t.Fatalf("linked accounts = %v, want [%d]", got, accountO)
 	}
-	if count := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", measureID); count != 0 {
+	if count := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", measureID); count != 0 {
 		t.Fatalf("content takedown wrote measure_identities: %d", count)
 	}
 }
@@ -212,7 +212,7 @@ func TestSnapshotStillHitsAfterTheSanctionedAccountsHashesExpire(t *testing.T) {
 	if n := f.fingerprintRows(t, sS.StoreID); n != 0 {
 		t.Fatalf("前提：S 的 hash 已過期刪除：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", m.ID); n == 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID); n == 0 {
 		t.Fatal("前提：快照還在")
 	}
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, []int64{accountO}) {
@@ -237,7 +237,7 @@ func TestEffectiveNoticeTerminationCarriesNoIdentityEffect(t *testing.T) {
 	if !f.effectiveAt(t, notice.AccountID, f.now) {
 		t.Fatal("前提：預告終止已生效")
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", notice.ID); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", notice.ID); n != 0 {
 		t.Fatalf("預告終止沒有快照：%d", n)
 	}
 	accountR, storeR := f.open(t)
@@ -318,7 +318,7 @@ func TestHitsStopAtExpiryWithoutWaitingForTheSnapshotCleanup(t *testing.T) {
 		t.Fatalf("前提：到期前命中 O 與 R：%v", got)
 	}
 	f.now = endsAt.Add(time.Minute)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1", m.ID); n == 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID); n == 0 {
 		t.Fatal("前提：job 還沒跑，快照還在")
 	}
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); len(got) != 0 {

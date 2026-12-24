@@ -179,7 +179,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		channels []string
 	}{
 		{"停權", func() {
-			emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, PeriodID: 1, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_suspended", []string{"EMAIL", "PUSH"}},
 		{"商店關閉", func() {
 			emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
@@ -188,7 +188,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_resumed", []string{"EMAIL", "PUSH"}},
 		{"解除停權", func() {
-			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, PeriodID: 1, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
 			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: seller.MeasureContentTakedown, Contents: make([]seller.ContentRef, 2), OccurredAt: governanceAt})
@@ -244,7 +244,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	if _, err := sellerfixture.Close(context.Background(), f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
-	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, PeriodID: 9, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 	if got := f.inboxTypes(t, closedOwner); !slices.Equal(got, []string{"store_closed"}) {
 		t.Errorf("已關閉的店只收關閉通知，之後的店家通知不寫收件匣：%v", got)
 	}
