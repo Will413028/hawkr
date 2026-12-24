@@ -523,7 +523,7 @@ func TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncompl
 			got = s.Outstanding
 		}
 	}
-	want := f.count(t, "SELECT o.settlement_net - COALESCE((SELECT sum(r.settlement_amount) FROM payment.refunds r WHERE r.payment_order_id = o.id AND r.status <> 'WAIVED'), 0) - 596 FROM payment.payment_orders o WHERE o.order_no = 'X-7'")
+	want := f.count(t, "SELECT o.settlement_net - COALESCE((SELECT sum(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_order_id = o.id AND r.status <> 'WAIVED'), 0) - 596 FROM payment.payment_orders o WHERE o.order_no = 'X-7'")
 	if got == nil || *got != want {
 		t.Fatalf("待補金額 %v，預期以入帳淨額算出 %d", got, want)
 	}
@@ -618,8 +618,8 @@ func TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverRead
 	f.paidPayment(t, "X-42", 333)
 	f.fake.HoldRefundSettlement(true)
 	r := f.acceptedRefund(t, "X-42", "a", 111)
-	if got := f.refundText(t, "settlement_currency || ':' || settlement_amount || ':' || exchange_rate::text", r); got != "TWD:111:1" {
-		t.Fatalf("建立後的入帳事實=%q，預期 TWD:111:1", got)
+	if got := f.refundText(t, "settlement_amount || ':' || exchange_rate::text", r); got != "111:1" {
+		t.Fatalf("建立後的入帳事實=%q，預期 111:1", got)
 	}
 	f.now = f.now.Add(25 * time.Hour)
 	wait, err := f.module.RefundSettlementWait(ctx, r)
@@ -630,7 +630,7 @@ func TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverRead
 	if strings.Contains(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額") || f.refundText(t, "COALESCE(settlement_overdue_at::text, '')", r) != "" {
 		t.Fatal("同幣別退款不該告警")
 	}
-	if n := f.count(t, "SELECT count(*) FROM payment.refunds WHERE settlement_amount IS NULL"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM payment.refund_attempts WHERE settlement_amount IS NULL"); n != 0 {
 		t.Fatalf("缺入帳金額的退款 %d 筆", n)
 	}
 	f.enableAccount(t, 7, "acct_7", true)

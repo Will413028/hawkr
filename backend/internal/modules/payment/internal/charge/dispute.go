@@ -99,14 +99,14 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if err != nil || written == 0 {
 		return err
 	}
-	if snap.Status != DisputeLost {
-		if err := s.voidDisputeClosures(ctx, q, externalID); err != nil {
-			return err
-		}
-	}
 	row, err := q.DisputeByExternal(ctx, store.DisputeByExternalParams{Provider: provider, ExternalDisputeID: externalID})
 	if err != nil {
 		return err
+	}
+	if snap.Status != DisputeLost {
+		if err := s.voidDisputeClosures(ctx, q, row); err != nil {
+			return err
+		}
 	}
 	if err := s.allocateDispute(ctx, q, pay, row); err != nil {
 		return err

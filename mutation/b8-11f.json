@@ -94,8 +94,8 @@
    "id": "payment-event-body-stored",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/sync.go",
-   "old": "Payload: []byte(payload)}",
-   "new": "Payload: append([]byte(payload[:0]), body...)}",
+   "old": "Payload: []byte(route)})",
+   "new": "Payload: append([]byte(route[:0]), body...)})",
    "test": "internal/modules/payment ^TestPaymentEventsAreStoredWithoutTheirBody$",
    "why": "事件本文（含舉證與帳單個資）存進 inbox。"
   },

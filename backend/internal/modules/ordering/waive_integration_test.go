@@ -61,7 +61,11 @@ func (f *lifecycleFixture) failRefundUnconfirmed(t *testing.T, o fulfillmentOrde
 			t.Fatal(err)
 		}
 	}
-	if err := f.payments.ResolveAnomaly(ctx, waiveActor, payment.AnomalyRefund, r.ID, payment.AnomalyFailed, payment.ResolutionProviderNotExecuted, "後台查無", ""); err != nil {
+	var attemptID uuid.UUID
+	if err := f.d.Pool().QueryRow(ctx, "SELECT id FROM payment.refund_attempts WHERE refund_id = $1 AND state = 'ANOMALY'", r.ID).Scan(&attemptID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.payments.ResolveAnomaly(ctx, waiveActor, payment.AnomalyRefund, attemptID, payment.AnomalyFailed, payment.ResolutionProviderNotExecuted, "後台查無", ""); err != nil {
 		t.Fatal(err)
 	}
 	ids := f.charge.RefundIDs()

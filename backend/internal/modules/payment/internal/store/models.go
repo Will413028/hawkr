@@ -148,31 +148,31 @@ type PaymentPaymentOrder struct {
 }
 
 type PaymentRefund struct {
-	ID                  uuid.UUID
-	PaymentOrderID      uuid.UUID
-	RequestKey          string
-	Amount              int64
-	Currency            string
-	SettlementCurrency  *string
-	SettlementAmount    *int64
-	ExchangeRate        pgtype.Numeric
-	SettlementOverdueAt *time.Time
-	Auto                bool
-	Status              string
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	ID              uuid.UUID
+	PaymentOrderID  uuid.UUID
+	RequestKey      string
+	Amount          int64
+	Currency        string
+	Auto            bool
+	Status          string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	StatusChangedAt time.Time
 }
 
 type PaymentRefundAttempt struct {
-	ID               uuid.UUID
-	RefundID         uuid.UUID
-	ExternalRefundID *string
-	CalledAt         *time.Time
-	LookupFailures   int32
-	State            *string
-	FailureReason    *string
-	ClosedAt         *time.Time
-	CreatedAt        time.Time
+	ID                  uuid.UUID
+	RefundID            uuid.UUID
+	ExternalRefundID    *string
+	CalledAt            *time.Time
+	LookupFailures      int32
+	State               *string
+	FailureReason       *string
+	ClosedAt            *time.Time
+	CreatedAt           time.Time
+	SettlementAmount    *int64
+	ExchangeRate        pgtype.Numeric
+	SettlementOverdueAt *time.Time
 }
 
 type PaymentRefundClosure struct {
@@ -182,6 +182,7 @@ type PaymentRefundClosure struct {
 	AdminID       int64
 	Reason        *string
 	Reference     *string
+	DisputeID     *uuid.UUID
 	TransferredOn *time.Time
 	CreatedAt     time.Time
 	VoidedAt      *time.Time

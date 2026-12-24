@@ -28,17 +28,6 @@ func Date(t *time.Time) *date.Date {
 	return &date.Date{Year: int32(t.Year()), Month: int32(t.Month()), Day: int32(t.Day())} //nolint:gosec // time.Time 的日曆欄位在 Date 的範圍內
 }
 
-func ParseDate(path string, d *date.Date) (*time.Time, error) {
-	if d == nil {
-		return nil, nil
-	}
-	t := time.Date(int(d.GetYear()), time.Month(d.GetMonth()), int(d.GetDay()), 0, 0, 0, 0, time.UTC)
-	if d.GetYear() < 1 || d.GetYear() > 9999 || t.Year() != int(d.GetYear()) || t.Month() != time.Month(d.GetMonth()) || t.Day() != int(d.GetDay()) {
-		return nil, rpc.RequiredField(path, path+" 不是合法的日期")
-	}
-	return &t, nil
-}
-
 func DeliveryArea(a procurement.DeliveryArea) *pb.DeliveryArea {
 	if a == (procurement.DeliveryArea{}) {
 		return nil

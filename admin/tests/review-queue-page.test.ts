@@ -213,6 +213,26 @@ test("itemHref：逐種（含錨點）", () => {
 			},
 			"/admin/match-reviews/mr1",
 		],
+		[
+			{
+				kind: ReviewQueueItemKind.PAYMENT_REFUND_NEEDS_ACTION,
+				subject: {
+					case: "paymentRefund",
+					value: { refundId: "rf1", orderNo: "O 1" },
+				},
+			},
+			"/admin/anomalies?tab=refunds&order_no=O%201",
+		],
+		[
+			{
+				kind: ReviewQueueItemKind.PAYMENT_REFUND_DUPLICATE,
+				subject: {
+					case: "paymentRefundDuplicate",
+					value: { duplicateId: "d1", orderNo: "O-2" },
+				},
+			},
+			"/admin/anomalies?tab=refunds&order_no=O-2&list=duplicates",
+		],
 	];
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");
 	for (const [patch, want] of cases) assert.equal(itemHref(item(patch)), want);
@@ -243,6 +263,8 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 		[ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK, "處理無法關閉的收款帳戶"],
 		[ReviewQueueItemKind.MODERATION_CASE, "決定社群檢舉案件"],
 		[ReviewQueueItemKind.CONTENT_MATCH, "審核疑似重刊內容"],
+		[ReviewQueueItemKind.PAYMENT_REFUND_NEEDS_ACTION, "退款失敗，待處理"],
+		[ReviewQueueItemKind.PAYMENT_REFUND_DUPLICATE, "重複退款"],
 	];
 	assert.equal(expected.length, ALL_KIND_VALUES.length);
 	for (const [kind, text] of expected) {

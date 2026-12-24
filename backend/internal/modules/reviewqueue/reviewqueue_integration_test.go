@@ -449,6 +449,65 @@ func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
 	}
 }
 
+func seedRefundWork(t *testing.T, d *db.DB) (refund, duplicate uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	paymentID, orderID, attemptID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	refund, duplicate = uuid.NewV7(), uuid.NewV7()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
+			VALUES ($1, 1, 100, 'TWD', 'fake', '測試', 'SUCCEEDED', 'pi_review', 'ch_review', $2, $2, $2)`, []any{paymentID, base}},
+		{`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at) VALUES ($1, $2, 'RQ-1', 44, 100, 'TWD', $3)`, []any{orderID, paymentID, base}},
+		{`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, status, created_at, updated_at, status_changed_at)
+			VALUES ($1, $2, 'k', 10, 'TWD', 'NEEDS_ACTION', $3, $4, $3)`, []any{refund, orderID, base, base.Add(10 * time.Hour)}},
+		{`INSERT INTO payment.refund_attempts (id, refund_id, created_at) VALUES ($1, $2, $3)`, []any{attemptID, refund, base}},
+		{`INSERT INTO payment.refund_duplicates (id, refund_id, attempt_id, found_at) VALUES ($1, $2, $3, $4)`, []any{duplicate, refund, attemptID, base.Add(2 * time.Hour)}},
+	} {
+		_, err := d.Conn(ctx).Exec(ctx, q.sql, q.args...)
+		must(t, err)
+	}
+	return refund, duplicate
+}
+
+func TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled(t *testing.T) {
+	t.Parallel()
+	d, m := setup(t)
+	ctx := context.Background()
+	refund, duplicate := seedRefundWork(t, d)
+	items, err := m.List(ctx, base.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
+	must(t, err)
+	want := []struct {
+		kind  reviewqueue.Kind
+		id    string
+		start time.Time
+	}{
+		{reviewqueue.PaymentRefundNeedsAction, refund.String(), base},
+		{reviewqueue.PaymentRefundDuplicate, duplicate.String(), base.Add(2 * time.Hour)},
+	}
+	if len(items) != len(want) {
+		t.Fatalf("items=%+v", items)
+	}
+	for i, w := range want {
+		got := items[i]
+		if got.Kind != w.kind || got.ItemID != w.id || got.StoreID == nil || *got.StoreID != 44 || got.OrderNo == nil || *got.OrderNo != "RQ-1" ||
+			!got.Start.Equal(w.start) || !got.Due.Equal(w.start.Add(24*time.Hour)) {
+			t.Errorf("第 %d 項=%+v", i, got)
+		}
+	}
+	_, err = d.Conn(ctx).Exec(ctx, "UPDATE payment.refunds SET status = 'SUCCEEDED' WHERE id = $1", refund)
+	must(t, err)
+	_, err = d.Conn(ctx).Exec(ctx, "UPDATE payment.refund_duplicates SET resolution = 'ABSORBED', resolved_at = $2 WHERE id = $1", duplicate, base)
+	must(t, err)
+	items, err = m.List(ctx, base.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
+	must(t, err)
+	if len(items) != 0 {
+		t.Fatalf("處理完仍在待辦：%+v", items)
+	}
+}
+
 type modCase struct {
 	id       uuid.UUID
 	opened   time.Time

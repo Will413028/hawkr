@@ -784,8 +784,8 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRAN
 		t.Fatal("送過的列的送出次數與呼叫時間不一致")
 	}
 	insertRefund := func(key, status string) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, currency)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status)
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, status_changed_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, now(), now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status)
 	}
 	must(t, insertRefund("k1", "PENDING"))
 	if err := insertRefund("k1", "PENDING"); err == nil {
@@ -831,8 +831,8 @@ func TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne(t *testing.T) {
 	}
 	ptr := func(s string) *string { return &s }
 	for _, key := range []string{"r1", "r2"} {
-		must(t, exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, currency)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, 'PENDING', now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key))
+		must(t, exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, status_changed_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, 'PENDING', now(), now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key))
 	}
 	insertAttempt := func(key string, external, state, reason *string, calledAt, closed bool) error {
 		return exec(`INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, state, failure_reason, called_at, closed_at, created_at)

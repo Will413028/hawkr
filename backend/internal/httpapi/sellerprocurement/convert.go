@@ -57,7 +57,7 @@ func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQu
 	if err != nil {
 		return procurement.SellerQuoteInput{}, err
 	}
-	promised, err := procurementwire.ParseDate(prefix+".promised_delivery_date", q.GetPromisedDeliveryDate())
+	promised, err := rpc.ParseDate(prefix+".promised_delivery_date", q.GetPromisedDeliveryDate())
 	if err != nil {
 		return procurement.SellerQuoteInput{}, err
 	}

@@ -3,9 +3,9 @@
   {
    "id": "same-dispute-refund-not-offset",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224071441_payment_dispute_debits.sql",
-   "old": "AND c.reference = d.external_dispute_id",
-   "new": "AND c.reference = ''",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "old": "AND c.dispute_id = d.id",
+   "new": "AND c.dispute_id IS NULL",
    "test": "internal/modules/payment TestARefundRecoveredByTheSameDisputeIsNotDeductedTwice",
    "why": "同一筆爭議已結案的退款不抵扣款，重複扣賣家"
   },
@@ -30,7 +30,7 @@
   {
    "id": "won-still-deducted",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224071441_payment_dispute_debits.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
    "old": "CASE WHEN d.status = 'won' THEN 0",
    "new": "CASE WHEN d.status = 'x' THEN 0",
    "test": "internal/modules/payment TestAWinWithoutTheReinstatementRecordChargesTheSellerNothing",
@@ -75,7 +75,7 @@
   {
    "id": "superseded-intent-deducted",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224071441_payment_dispute_debits.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
    "old": "a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id",
    "new": "a.external_payment_id = d.external_payment_id",
    "test": "internal/modules/payment TestADisputeOfASupersededIntentTakesNothingFromTheSeller",
@@ -102,7 +102,7 @@
   {
    "id": "platform-absorbed-still-charges-the-seller",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224071441_payment_dispute_debits.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
    "old": "WHERE d.platform_absorbed_at IS NULL",
    "new": "WHERE d.id IS NOT NULL",
    "test": "internal/modules/payment TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain",
@@ -183,7 +183,7 @@
   {
    "id": "manual-allocation-offsets-one-order-only",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224071441_payment_dispute_debits.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
    "old": "OR (d.allocation = 'MANUAL' AND r.payment_id = d.payment_id)",
    "new": "OR false",
    "test": "internal/modules/payment TestADisputeAssignedOrRecordedInEitherOrderIsRecoveredOnce",

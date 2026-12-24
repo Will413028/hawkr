@@ -457,7 +457,7 @@ func TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProces
 	if f.refundText(t, "status", r.ID) != "REFUNDING" {
 		t.Fatal("handler 直接改了狀態")
 	}
-	pending, err := f.inbox.RoutePending(context.Background(), ChargeFakeName, ext)
+	pending, err := f.inbox.RoutePending(context.Background(), ChargeFakeName, "refund/"+ext)
 	must(t, err)
 	if !pending {
 		t.Fatal("handler 標記了事件已處理")
@@ -471,7 +471,7 @@ func TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProces
 	if f.refundText(t, "status", r.ID) != "SUCCEEDED" || len(f.refundChanges) != 1 || f.refundChanges[0].Previous != RefundRefunding || len(f.autoDone) != 1 {
 		t.Fatalf("同步之後：%s，事件 %+v", f.refundText(t, "status", r.ID), f.refundChanges)
 	}
-	pending, err = f.inbox.RoutePending(context.Background(), ChargeFakeName, ext)
+	pending, err = f.inbox.RoutePending(context.Background(), ChargeFakeName, "refund/"+ext)
 	must(t, err)
 	if pending {
 		t.Fatal("同步之後事件仍未處理")
@@ -579,9 +579,9 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 		t.Fatalf("前置：%s", f.refundText(t, "status", r.ID))
 	}
 	ext := f.fake.RefundIDs()[0]
-	err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, r.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", "re_typo")
+	err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", "re_typo")
 	wantKind(t, err, apperr.KindFailedPrecondition, "亂貼的 ID")
-	err = f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, r.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
+	err = f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
 	wantKind(t, err, apperr.KindFailedPrecondition, "金額不符")
 	if f.refundText(t, "status", r.ID) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("被擋下的結案改動了列：%s", f.refundText(t, "status", r.ID))
@@ -589,7 +589,7 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 	must(t, f.fake.SetRefundAmount(ext, 100))
 	f.clearJobs()
 	f.exec(t, "DELETE FROM payment.settle_queue")
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, r.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))
 	if n := f.count(t, "SELECT count(*) FROM payment.settle_queue"); n != 1 {
 		t.Fatalf("人工結案成已接受之後對平佇列 %d 筆，預期同一個 transaction 排進 1 筆", n)
 	}
@@ -607,7 +607,7 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 	f.paidPayment(t, "RZ-2", 100)
 	bad := f.createRefund(t, "RZ-2", "k", 100, false)
 	f.setRefundStatus(t, bad.ID, "ANOMALY")
-	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, bad.ID, AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
+	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, bad.ID), AnomalyFailed, ResolutionProviderNotExecuted, "核對 provider 之後確認沒有執行", ""))
 	if f.refundText(t, "status", bad.ID) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", bad.ID) != "admin_resolved" {
 		t.Fatalf("結案成失敗：%s", f.refundText(t, "status", bad.ID))
 	}
@@ -729,7 +729,7 @@ func TestResolvingARefundStageAnomalyFailsWhenThePaymentExternalIDChangedAfterTh
 	must(t, f.runRefund(r.ID, false))
 	ext := f.fake.RefundIDs()[0]
 	must(t, f.fake.SetRefundAmount(ext, 100))
-	err := f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, r.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
+	err := f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext)
 	wantKind(t, err, apperr.KindFailedPrecondition, "付款外部 ID 變了")
 	if f.refundText(t, "status", r.ID) != "ANOMALY" || f.auditCount(t) != 0 {
 		t.Fatalf("結案改動了列：%s", f.refundText(t, "status", r.ID))

@@ -523,37 +523,6 @@ func (q *Queries) InsertPaymentOrder(ctx context.Context, arg InsertPaymentOrder
 	return result.RowsAffected(), nil
 }
 
-const knownPaymentExternalIDs = `-- name: KnownPaymentExternalIDs :many
-SELECT a.external_payment_id
-FROM payment.payment_attempts a
-WHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])
-`
-
-type KnownPaymentExternalIDsParams struct {
-	Provider           string
-	ExternalPaymentIds []string
-}
-
-func (q *Queries) KnownPaymentExternalIDs(ctx context.Context, arg KnownPaymentExternalIDsParams) ([]*string, error) {
-	rows, err := q.db.Query(ctx, knownPaymentExternalIDs, arg.Provider, arg.ExternalPaymentIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []*string{}
-	for rows.Next() {
-		var external_payment_id *string
-		if err := rows.Scan(&external_payment_id); err != nil {
-			return nil, err
-		}
-		items = append(items, external_payment_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const linkEffectiveAttempt = `-- name: LinkEffectiveAttempt :one
 UPDATE payment.payment_attempts
 SET external_payment_id = $1,
@@ -803,38 +772,6 @@ func (q *Queries) PaymentByOrderNo(ctx context.Context, orderNo string) (Payment
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const paymentIDsByExternal = `-- name: PaymentIDsByExternal :many
-SELECT DISTINCT a.payment_id
-FROM payment.payment_attempts a
-WHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])
-ORDER BY a.payment_id
-`
-
-type PaymentIDsByExternalParams struct {
-	Provider           string
-	ExternalPaymentIds []string
-}
-
-func (q *Queries) PaymentIDsByExternal(ctx context.Context, arg PaymentIDsByExternalParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, paymentIDsByExternal, arg.Provider, arg.ExternalPaymentIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var payment_id uuid.UUID
-		if err := rows.Scan(&payment_id); err != nil {
-			return nil, err
-		}
-		items = append(items, payment_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const paymentsByOrderNos = `-- name: PaymentsByOrderNos :many
@@ -1309,7 +1246,14 @@ func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg Settlemen
 const sourceCapacity = `-- name: SourceCapacity :one
 SELECT (
     p.settlement_amount
-    - COALESCE((SELECT SUM(r.settlement_amount * GREATEST(CASE WHEN r.status = 'WAIVED' THEN 0 ELSE 1 END, (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state IN ('REFUNDING', 'SUCCEEDED')))) FROM payment.refund_deductions r WHERE r.payment_id = p.id), 0)
+    - COALESCE((SELECT SUM(COALESCE(a.settlement_amount, round(o.settlement_amount::numeric * r.amount / o.amount)::bigint))
+        FROM payment.refund_attempts a
+        JOIN payment.refunds r ON r.id = a.refund_id
+        JOIN payment.payment_orders o ON o.id = r.payment_order_id
+        WHERE o.payment_id = p.id AND a.state IN ('REFUNDING', 'SUCCEEDED')), 0)
+    - COALESCE((SELECT SUM(d.settlement_amount) FROM payment.refund_deductions d
+        WHERE d.payment_id = p.id AND d.status <> 'WAIVED'
+          AND NOT EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = d.id AND a.state IN ('REFUNDING', 'SUCCEEDED'))), 0)
     - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
     + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
 )::bigint AS capacity

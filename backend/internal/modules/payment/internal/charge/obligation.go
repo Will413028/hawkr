@@ -272,9 +272,6 @@ func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uu
 		if err != nil {
 			return err
 		}
-		if err := q.ResetRefundSettlement(ctx, refundID); err != nil {
-			return err
-		}
 		if _, err := s.recompute(ctx, q, refundID); err != nil {
 			return err
 		}
@@ -337,7 +334,7 @@ func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, r
 		if dispute.Status != string(DisputeLost) {
 			return apperr.FailedPrecondition("爭議還沒由買家勝出，不能登記成已取回")
 		}
-		return s.close(ctx, q, actor, o, store.InsertRefundClosureParams{Kind: string(model.ClosureDispute), Reference: &reference}, map[string]any{"dispute_id": reference})
+		return s.close(ctx, q, actor, o, store.InsertRefundClosureParams{Kind: string(model.ClosureDispute), DisputeID: &dispute.ID}, map[string]any{"dispute_id": reference})
 	})
 }
 
@@ -380,8 +377,8 @@ func (s *Service) ResolveDuplicateRefund(ctx context.Context, actor adminActor, 
 	})
 }
 
-func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, externalDisputeID string) error {
-	ids, err := q.RefundIDsClosedByDispute(ctx, externalDisputeID)
+func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, dispute store.PaymentDispute) error {
+	ids, err := q.RefundIDsClosedByDispute(ctx, dispute.ID)
 	if err != nil {
 		return err
 	}
@@ -400,7 +397,7 @@ func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, ext
 		if err != nil {
 			return err
 		}
-		if closure == nil || closure.Kind != string(model.ClosureDispute) || derefString(closure.Reference) != externalDisputeID {
+		if closure == nil || closure.DisputeID == nil || *closure.DisputeID != dispute.ID {
 			continue
 		}
 		if err := q.VoidRefundClosure(ctx, store.VoidRefundClosureParams{ID: closure.ID, Now: s.d.Now().UTC()}); err != nil {
@@ -412,7 +409,7 @@ func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, ext
 		if err := s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID); err != nil {
 			return err
 		}
-		s.d.Logger.ErrorContext(ctx, "payment：爭議改判，作廢退款結案，義務回到由嘗試推導", "refund_id", id.String(), "dispute_id", externalDisputeID)
+		s.d.Logger.ErrorContext(ctx, "payment：爭議改判，作廢退款結案，義務回到由嘗試推導", "refund_id", id.String(), "dispute_id", dispute.ExternalDisputeID)
 	}
 	return nil
 }

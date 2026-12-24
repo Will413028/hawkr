@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	"fmt"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -98,12 +99,20 @@ func (f *chargeFixture) refundText(t *testing.T, col string, id uuid.UUID) strin
 	if col == "external_refund_id" || col == "failure_reason" {
 		return f.text(t, "SELECT "+col+"::text FROM payment.refund_current_attempts WHERE refund_id = $1", id)
 	}
+	if strings.Contains(col, "settlement_") {
+		return f.refundAttemptText(t, col, id)
+	}
 	return f.text(t, "SELECT "+col+"::text FROM payment.refunds WHERE id = $1", id)
 }
 
 func (f *chargeFixture) refundAttemptText(t *testing.T, col string, id uuid.UUID) string {
 	t.Helper()
 	return f.text(t, "SELECT "+col+"::text FROM payment.refund_attempts WHERE refund_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1", id)
+}
+
+func (f *chargeFixture) refundAttemptID(t *testing.T, id uuid.UUID) uuid.UUID {
+	t.Helper()
+	return uuid.MustParse(f.refundKey(t, id))
 }
 
 func (f *chargeFixture) refundKey(t *testing.T, id uuid.UUID) string {
@@ -213,12 +222,13 @@ func (f *chargeFixture) refundRow(t *testing.T, orderNo string, amount int64, st
 	t.Helper()
 	ctx := context.Background()
 	id := uuid.NewV7()
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, currency, settlement_currency, settlement_amount, exchange_rate)
-SELECT $1, o.id, $3, $4::bigint, $5::text, $6, $6, 'TWD',
-       CASE WHEN o.settlement_currency = 'TWD' THEN 'TWD' END, CASE WHEN o.settlement_currency = 'TWD' THEN $4::bigint END, CASE WHEN o.settlement_currency = 'TWD' THEN 1 END
+	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, status_changed_at, currency)
+SELECT $1, o.id, $3, $4::bigint, $5::text, $6, $6, $6, 'TWD'
 FROM payment.payment_orders o WHERE o.order_no = $2`, id, orderNo, id.String(), amount, status, f.now)
 	must(t, err)
-	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refund_attempts (id, refund_id, created_at) VALUES ($1, $2, $3)`, uuid.NewV7(), id, f.now)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refund_attempts (id, refund_id, created_at, settlement_amount, exchange_rate)
+SELECT $1, r.id, $3, CASE WHEN o.settlement_currency = 'TWD' THEN r.amount END, CASE WHEN o.settlement_currency = 'TWD' THEN 1 END
+FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE r.id = $2`, uuid.NewV7(), id, f.now)
 	must(t, err)
 	f.setRefundStatus(t, id, status)
 	return id

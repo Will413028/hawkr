@@ -15,7 +15,6 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -36,7 +35,6 @@ type AdminModule interface {
 	OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error)
 	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
-	ResolveRefundAttemptAnomaly(ctx context.Context, actor payment.AdminActor, refundID, attemptID uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
 	RetryRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error
 	RecordExternalRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, transferredOn time.Time, reference string) error
 	RecordDisputeRecovery(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, externalDisputeID string) error
@@ -463,16 +461,7 @@ func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	if kind == payment.AnomalyRefund {
-		var attempt uuid.UUID
-		if attempt, err = rpc.ParseUUID("attempt_id", req.Msg.GetAttemptId()); err != nil {
-			return nil, err
-		}
-		err = h.m.ResolveRefundAttemptAnomaly(ctx, actor, id, attempt, outcome, reason, note, req.Msg.GetEvidence())
-	} else {
-		err = h.m.ResolveAnomaly(ctx, actor, kind, id, outcome, reason, note, req.Msg.GetEvidence())
-	}
-	if err != nil {
+	if err := h.m.ResolveAnomaly(ctx, actor, kind, id, outcome, reason, note, req.Msg.GetEvidence()); err != nil {
 		return nil, rpc.WithFieldPaths(err, resolvePaths)
 	}
 	return connect.NewResponse(&adminpb.ResolvePaymentAnomalyResponse{}), nil
@@ -505,7 +494,7 @@ func (h *Admin) RetryPaymentRefund(ctx context.Context, req *connect.Request[adm
 }
 
 func (h *Admin) RecordExternalPaymentRefund(ctx context.Context, req *connect.Request[adminpb.RecordExternalPaymentRefundRequest]) (*connect.Response[adminpb.RecordExternalPaymentRefundResponse], error) {
-	on, err := procurementwire.ParseDate("transferred_on", req.Msg.GetTransferredOn())
+	on, err := rpc.ParseDate("transferred_on", req.Msg.GetTransferredOn())
 	if err != nil {
 		return nil, err
 	}

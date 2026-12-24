@@ -33,7 +33,6 @@ export interface ResolveTarget {
 	slot: ResolveSlot;
 
 	id: string;
-	attemptId?: string;
 }
 
 export type ResolveOutcomeKey = "" | "succeeded" | "failed";
@@ -100,7 +99,7 @@ export function movementResolveTargets(m: PaymentMovement): ResolveTarget[] {
 
 export function refundResolveTargets(r: PaymentRefund): ResolveTarget[] {
 	return r.status === PaymentRefundStatus.ANOMALY
-		? [{ slot: "refund", id: r.id, attemptId: r.currentAttemptId }]
+		? [{ slot: "refund", id: r.currentAttemptId }]
 		: [];
 }
 
@@ -133,7 +132,6 @@ export function resolveAnomalyRequest(
 	return {
 		kind: KIND_OF_SLOT[target.slot],
 		id: target.id,
-		...(target.attemptId ? { attemptId: target.attemptId } : {}),
 		outcome: OUTCOME_OF_KEY[draft.outcome],
 		evidence: draft.outcome === "succeeded" ? draft.evidence.trim() : "",
 		reason: draft.reason,

@@ -212,8 +212,8 @@ func seedRefund(t *testing.T, exec func(string, ...any), now time.Time, store in
 VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, $6, $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String(), "ch_"+paymentID.String())
 	exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at)
 VALUES ($1, $2, $3, $4, 100, 'TWD', $5)`, orderID, paymentID, "REFUND-"+orderID.String(), store, now)
-	exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, status, created_at, updated_at)
-VALUES ($1, $2, $3, 100, 'TWD', $4, $5, $5)`, refundID, orderID, "audit:"+refundID.String(), status, now)
+	exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, status, created_at, updated_at, status_changed_at)
+VALUES ($1, $2, $3, 100, 'TWD', $4, $5, $5, $5)`, refundID, orderID, "audit:"+refundID.String(), status, now)
 	state, reason := "FAILED", any("provider_failed")
 	if status == "SUCCEEDED" {
 		state, reason = "SUCCEEDED", nil

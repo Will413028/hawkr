@@ -85,8 +85,8 @@
    "id": "anomaly-drops-attempt",
    "stack": "go",
    "file": "backend/internal/httpapi/payment/admin.go",
-   "old": "if kind == payment.AnomalyRefund {",
-   "new": "if kind == payment.AnomalyRefund && id == uuid.Nil() {",
+   "old": "h.m.ResolveAnomaly(ctx, actor, kind, id, outcome,",
+   "new": "h.m.ResolveAnomaly(ctx, actor, kind, []uuid.UUID{uuid.Nil(), id}[0], outcome,",
    "test": "internal/httpapi/payment ^TestResolvingARefundAnomalyTargetsTheAttemptTheAdminSaw$",
    "why": "退款結案不再帶嘗試識別碼"
   },
@@ -166,9 +166,9 @@
    "id": "admin-anomaly-no-attempt",
    "stack": "admin",
    "file": "admin/src/app/admin/anomalies/resolve-anomaly.ts",
-   "old": "...(target.attemptId ? { attemptId: target.attemptId } : {}),",
-   "new": "",
-   "test": "tests/resolve-anomaly.test.ts a refund resolution names the attempt",
+   "old": "? [{ slot: \"refund\", id: r.currentAttemptId }]",
+   "new": "? [{ slot: \"refund\", id: r.id }]",
+   "test": "tests/resolve-anomaly.test.ts only an ANOMALY refund gets a target, and it is the current attempt",
    "why": "後台結案不帶嘗試識別碼"
   },
   {

@@ -1998,7 +1998,6 @@ type ResolvePaymentAnomalyRequest struct {
 	Reason v1alpha1.PaymentAnomalyResolutionReason `protobuf:"varint,5,opt,name=reason,proto3,enum=hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason" json:"reason,omitempty"`
 	// 結案備註，必填：去除首尾空白後 1 到 255 個字元（以 Unicode 字元計）；與原因代碼一起寫進後台動作紀錄。
 	Note          string `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
-	AttemptId     string `protobuf:"bytes,7,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2071,13 +2070,6 @@ func (x *ResolvePaymentAnomalyRequest) GetReason() v1alpha1.PaymentAnomalyResolu
 func (x *ResolvePaymentAnomalyRequest) GetNote() string {
 	if x != nil {
 		return x.Note
-	}
-	return ""
-}
-
-func (x *ResolvePaymentAnomalyRequest) GetAttemptId() string {
-	if x != nil {
-		return x.AttemptId
 	}
 	return ""
 }
@@ -2857,16 +2849,14 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\a_status\"\x8b\x01\n" +
 	"\x1aListPaymentRefundsResponse\x12E\n" +
 	"\arefunds\x18\x01 \x03(\v2+.hawkr.admin.payment.v1alpha1.PaymentRefundR\arefunds\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf9\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd5\x02\n" +
 	"\x1cResolvePaymentAnomalyRequest\x12C\n" +
 	"\x04kind\x18\x01 \x01(\x0e2*.hawkr.payment.v1alpha1.PaymentAnomalyKindB\x03\xe0A\x02R\x04kind\x12\x13\n" +
 	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x02R\x02id\x12L\n" +
 	"\aoutcome\x18\x03 \x01(\x0e2-.hawkr.payment.v1alpha1.PaymentAnomalyOutcomeB\x03\xe0A\x02R\aoutcome\x12\x1f\n" +
 	"\bevidence\x18\x04 \x01(\tB\x03\xe0A\x01R\bevidence\x12S\n" +
 	"\x06reason\x18\x05 \x01(\x0e26.hawkr.payment.v1alpha1.PaymentAnomalyResolutionReasonB\x03\xe0A\x02R\x06reason\x12\x17\n" +
-	"\x04note\x18\x06 \x01(\tB\x03\xe0A\x02R\x04note\x12\"\n" +
-	"\n" +
-	"attempt_id\x18\a \x01(\tB\x03\xe0A\x01R\tattemptId\"\x1f\n" +
+	"\x04note\x18\x06 \x01(\tB\x03\xe0A\x02R\x04note\"\x1f\n" +
 	"\x1dResolvePaymentAnomalyResponse\"\x8f\x01\n" +
 	"\x19RetryPaymentRefundRequest\x12 \n" +
 	"\trefund_id\x18\x01 \x01(\tB\x03\xe0A\x02R\brefundId\x127\n" +

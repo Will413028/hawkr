@@ -57,9 +57,9 @@
   {
    "id": "estimate",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224055444_refund_obligation.sql",
-   "old": "THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END",
-   "new": "THEN 0 END",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "old": "THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END) AS settlement_amount",
+   "new": "THEN 0 END) AS settlement_amount",
    "test": "internal/modules/payment ^TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount$",
    "why": "沒有入帳金額時不估算"
   },
@@ -139,8 +139,8 @@
    "id": "events-only-look-up-matched",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "return enqueueRefundAdopt(ctx, s.d.Jobs, e.RouteKey)",
-   "new": "return nil",
+   "old": "return routeAdopted, enqueueRefundAdopt(ctx, s.d.Jobs, external)",
+   "new": "return routeAdopted, nil",
    "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
    "why": "找不到嘗試的退款事件被丟掉"
   },
@@ -175,8 +175,8 @@
    "id": "settlement-wait-from-creation",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settlement.go",
-   "old": "if a.CalledAt != nil && a.CalledAt.After(since) {",
-   "new": "if false && a.CalledAt != nil && a.CalledAt.After(since) {",
+   "old": "if a.CalledAt != nil {",
+   "new": "if false && a.CalledAt != nil {",
    "test": "internal/modules/payment ^TestARetriedCrossCurrencyRefundWaitsAFullDayForItsSettlement$",
    "why": "重退後的入帳期限從退款建立時起算"
   },
@@ -202,8 +202,8 @@
    "id": "duplicate-ignored-in-source-capacity",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
-   "old": "AND a.state IN ('REFUNDING', 'SUCCEEDED'))",
-   "new": "AND a.state IN ('NONE'))",
+   "old": "WHERE o.payment_id = p.id AND a.state IN ('REFUNDING', 'SUCCEEDED')), 0)",
+   "new": "WHERE o.payment_id = p.id AND a.state IN ('REFUNDING', 'SUCCEEDED') AND NOT EXISTS (SELECT 1 FROM payment.refund_duplicates x WHERE x.attempt_id = a.id)), 0)",
    "test": "internal/modules/payment ^TestADuplicateRefundCapsTheTransferAtWhatTheChargeStillHolds$",
    "why": "重複退出去的錢沒有從來源額度扣掉，送出必被拒的轉帳"
   }

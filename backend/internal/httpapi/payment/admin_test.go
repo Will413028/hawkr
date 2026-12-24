@@ -452,6 +452,21 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	}
 }
 
+func TestResolvingARefundAnomalyTargetsTheAttemptTheAdminSaw(t *testing.T) {
+	attempt := uuid.MustParse("01930000-0000-7000-8000-0000000000a2")
+	m := &paymentAdminModule{}
+	if _, err := NewAdmin(m).ResolvePaymentAnomaly(adminCtx(1), connect.NewRequest(&adminpb.ResolvePaymentAnomalyRequest{
+		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND, Id: attempt.String(),
+		Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_FAILED,
+		Reason:  paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED, Note: "後台查無",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.resolved) != 1 || m.resolved[0].kind != payment.AnomalyRefund || m.resolved[0].id != attempt {
+		t.Fatalf("calls=%+v", m.resolved)
+	}
+}
+
 func TestResolvePaymentAnomalyRequiresAReasonAndANonBlankBoundedNote(t *testing.T) {
 	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1").String()
 	ok := paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED
@@ -536,7 +551,6 @@ type refundCall struct {
 	name      string
 	actor     payment.AdminActor
 	id        uuid.UUID
-	attempt   uuid.UUID
 	confirmed bool
 	on        time.Time
 	text      string
@@ -560,11 +574,6 @@ func (m *paymentAdminModule) RecordDisputeRecovery(_ context.Context, actor paym
 
 func (m *paymentAdminModule) ResolveDuplicateRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, resolution payment.DuplicateResolution, note string) error {
 	m.refundCalls = append(m.refundCalls, refundCall{name: "duplicate", actor: actor, id: id, decision: resolution, text: note})
-	return m.err
-}
-
-func (m *paymentAdminModule) ResolveRefundAttemptAnomaly(_ context.Context, actor payment.AdminActor, id, attempt uuid.UUID, _ payment.AnomalyOutcome, _ payment.AnomalyResolutionReason, note, _ string) error {
-	m.refundCalls = append(m.refundCalls, refundCall{name: "anomaly", actor: actor, id: id, attempt: attempt, text: note})
 	return m.err
 }
 
@@ -624,33 +633,13 @@ func TestRefundActionHandlersRejectBadInputBeforeTheModule(t *testing.T) {
 	}))
 	_, noDate := h.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{RefundId: id, Reference: "TX"}))
 	_, noDecision := h.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{Id: id, Note: "n"}))
-	_, noAttempt := h.ResolvePaymentAnomaly(ctx, connect.NewRequest(&adminpb.ResolvePaymentAnomalyRequest{
-		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND, Id: id, Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_FAILED,
-		Reason: paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER, Note: "n",
-	}))
-	for name, err := range map[string]error{"refund id": badID, "date": badDate, "missing date": noDate, "resolution": noDecision, "attempt id": noAttempt} {
+	for name, err := range map[string]error{"refund id": badID, "date": badDate, "missing date": noDate, "resolution": noDecision} {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：err = %v", name, err)
 		}
 	}
 	if len(m.refundCalls) != 0 || len(m.resolved) != 0 {
 		t.Fatalf("模組不該被呼叫：%+v %+v", m.refundCalls, m.resolved)
-	}
-}
-
-func TestResolvingARefundAnomalyTargetsTheAttemptTheAdminSaw(t *testing.T) {
-	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
-	attempt := uuid.MustParse("01930000-0000-7000-8000-0000000000a2")
-	m := &paymentAdminModule{}
-	_, err := NewAdmin(m).ResolvePaymentAnomaly(adminCtx(1), connect.NewRequest(&adminpb.ResolvePaymentAnomalyRequest{
-		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND, Id: id.String(), AttemptId: attempt.String(),
-		Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_FAILED, Reason: paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER, Note: "n",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(m.resolved) != 0 || len(m.refundCalls) != 1 || m.refundCalls[0].id != id || m.refundCalls[0].attempt != attempt {
-		t.Fatalf("calls = %+v %+v", m.refundCalls, m.resolved)
 	}
 }
 

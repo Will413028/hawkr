@@ -575,41 +575,25 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 		if err != nil || len(routes) == 0 {
 			return created, synced, err
 		}
-		ids, err := store.New(s.d.DB.Conn(ctx)).PaymentIDsByExternal(ctx, store.PaymentIDsByExternalParams{Provider: p.Name(), ExternalPaymentIds: routes})
-		if err != nil {
-			return created, synced, err
-		}
-		for _, id := range ids {
-			if err := queue(enqueueSync, id); err != nil {
-				return created, synced, err
-			}
-			synced++
-		}
-		refunds, err := store.New(s.d.DB.Conn(ctx)).RefundIDsByExternal(ctx, store.RefundIDsByExternalParams{Provider: p.Name(), ExternalRefundIds: routes})
-		if err != nil {
-			return created, synced, err
-		}
-		matched := map[string]bool{}
-		for _, r := range refunds {
-			matched[derefString(r.ExternalRefundID)] = true
-			if err := queue(enqueueRefundSync, r.RefundID); err != nil {
-				return created, synced, err
-			}
-			synced++
-		}
-		known, err := store.New(s.d.DB.Conn(ctx)).KnownPaymentExternalIDs(ctx, store.KnownPaymentExternalIDsParams{Provider: p.Name(), ExternalPaymentIds: routes})
-		if err != nil {
-			return created, synced, err
-		}
-		for _, id := range known {
-			matched[derefString(id)] = true
-		}
 		for _, r := range routes {
-			if _, dispute := disputeOfRoute(r); dispute || matched[r] {
+			if _, dispute := disputeOfRoute(r); dispute {
 				continue
 			}
-			if err := s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueueRefundAdopt(ctx, s.d.Jobs, r) }); err != nil {
+			var outcome routeOutcome
+			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+				var err error
+				outcome, err = s.queueRoute(ctx, p.Name(), r)
+				if err != nil || outcome != routeUnknown {
+					return err
+				}
+				_, err = s.d.Inbox.MarkRouteProcessed(ctx, p.Name(), r, now, eventProcessor)
+				return err
+			})
+			if err != nil {
 				return created, synced, err
+			}
+			if outcome == routeSynced {
+				synced++
 			}
 		}
 		if len(routes) < sweepBatch {

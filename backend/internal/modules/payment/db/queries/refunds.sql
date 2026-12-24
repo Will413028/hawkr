@@ -15,13 +15,18 @@ FROM payment.refunds
 WHERE payment_order_id = sqlc.arg(payment_order_id) AND request_key = sqlc.arg(request_key);
 
 -- name: InsertRefund :one
-INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, auto, settlement_currency, settlement_amount, exchange_rate, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(request_key), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(auto), sqlc.narg(settlement_currency), sqlc.narg(settlement_amount), sqlc.narg(exchange_rate)::numeric, sqlc.arg(now), sqlc.arg(now))
+INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, auto, created_at, updated_at, status_changed_at)
+VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(request_key), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(auto), sqlc.arg(now), sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: InsertRefundAttempt :one
-INSERT INTO payment.refund_attempts (id, refund_id, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(refund_id), sqlc.arg(now))
+INSERT INTO payment.refund_attempts (id, refund_id, created_at, settlement_amount, exchange_rate)
+SELECT sqlc.arg(id), r.id, sqlc.arg(now),
+       CASE WHEN o.settlement_currency = o.currency THEN r.amount END,
+       CASE WHEN o.settlement_currency = o.currency THEN 1::numeric END
+FROM payment.refunds r
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+WHERE r.id = sqlc.arg(refund_id)
 RETURNING *;
 
 -- name: OpenRefundAttempt :one
@@ -73,17 +78,10 @@ RETURNING *;
 -- name: SetRefundStatus :one
 UPDATE payment.refunds
 SET status = sqlc.arg(status),
-    updated_at = CASE WHEN status = sqlc.arg(status) THEN updated_at ELSE sqlc.arg(now)::timestamptz END
+    updated_at = CASE WHEN status = sqlc.arg(status) THEN updated_at ELSE sqlc.arg(now)::timestamptz END,
+    status_changed_at = CASE WHEN status = sqlc.arg(status) THEN status_changed_at ELSE sqlc.arg(now)::timestamptz END
 WHERE id = sqlc.arg(id)
 RETURNING *;
-
--- name: ResetRefundSettlement :exec
-UPDATE payment.refunds
-SET settlement_currency = NULL,
-    settlement_amount = NULL,
-    exchange_rate = NULL,
-    settlement_overdue_at = NULL
-WHERE id = sqlc.arg(id) AND settlement_currency IS DISTINCT FROM currency;
 
 -- name: TouchPendingRefund :exec
 UPDATE payment.refunds
@@ -115,14 +113,6 @@ JOIN payment.refunds r ON r.id = a.refund_id
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
 JOIN payment.payments p ON p.id = o.payment_id
 WHERE p.provider = sqlc.arg(provider) AND a.external_refund_id = sqlc.arg(external_refund_id);
-
--- name: RefundIDsByExternal :many
-SELECT DISTINCT a.refund_id, a.external_refund_id
-FROM payment.refund_attempts a
-JOIN payment.refunds r ON r.id = a.refund_id
-JOIN payment.payment_orders o ON o.id = r.payment_order_id
-JOIN payment.payments p ON p.id = o.payment_id
-WHERE p.provider = sqlc.arg(provider) AND a.external_refund_id = ANY(sqlc.arg(external_refund_ids)::text[]);
 
 -- name: CallableRefundIDs :many
 SELECT r.id
@@ -159,25 +149,24 @@ WHERE o.order_no = ANY(sqlc.arg(order_nos)::text[])
 ORDER BY o.order_no, r.created_at DESC, r.id DESC;
 
 -- name: RecordRefundSettlement :one
-UPDATE payment.refunds
-SET settlement_currency = sqlc.arg(settlement_currency),
-    settlement_amount = sqlc.arg(settlement_amount),
-    exchange_rate = sqlc.arg(exchange_rate)::numeric,
-    updated_at = sqlc.arg(now)
+UPDATE payment.refund_attempts
+SET settlement_amount = sqlc.arg(settlement_amount),
+    exchange_rate = sqlc.arg(exchange_rate)::numeric
 WHERE id = sqlc.arg(id) AND settlement_amount IS NULL
 RETURNING *;
 
 -- name: MarkRefundSettlementOverdue :one
-UPDATE payment.refunds
+UPDATE payment.refund_attempts
 SET settlement_overdue_at = sqlc.arg(now)
-WHERE id = sqlc.arg(id) AND status IN ('REFUNDING', 'SUCCEEDED') AND settlement_amount IS NULL AND settlement_overdue_at IS NULL
+WHERE id = sqlc.arg(id) AND state IN ('REFUNDING', 'SUCCEEDED') AND settlement_amount IS NULL AND settlement_overdue_at IS NULL
 RETURNING id;
 
 -- name: SettlementMissingRefundIDs :many
-SELECT id
-FROM payment.refunds
-WHERE status = 'SUCCEEDED' AND settlement_amount IS NULL AND updated_at <= sqlc.arg(idle_before)::timestamptz AND id > sqlc.arg(after_id)
-ORDER BY id
+SELECT r.id
+FROM payment.refunds r
+WHERE EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED' AND a.settlement_amount IS NULL)
+    AND r.updated_at <= sqlc.arg(idle_before)::timestamptz AND r.id > sqlc.arg(after_id)
+ORDER BY r.id
 LIMIT sqlc.arg(batch);
 
 -- name: RefundClosureByOrderNos :many
@@ -185,13 +174,13 @@ SELECT DISTINCT ON (o.order_no)
        o.order_no,
        (bool_or(r.status NOT IN ('SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED')) OVER (PARTITION BY o.order_no))::boolean AS has_open,
        c.created_at AS closed_at,
-       d.updated_at AS succeeded_at
+       d.status_changed_at AS succeeded_at
 FROM payment.payment_orders o
 JOIN payment.refunds r ON r.payment_order_id = o.id
 LEFT JOIN payment.refund_closures c ON c.refund_id = r.id AND c.voided_at IS NULL
 LEFT JOIN payment.refunds d ON d.id = r.id AND d.status = 'SUCCEEDED'
 WHERE o.order_no = ANY(sqlc.arg(order_nos)::text[])
-ORDER BY o.order_no, COALESCE(c.created_at, d.updated_at) DESC NULLS LAST;
+ORDER BY o.order_no, COALESCE(c.created_at, d.status_changed_at) DESC NULLS LAST;
 
 -- name: ActiveRefundClosure :one
 SELECT *
@@ -199,8 +188,8 @@ FROM payment.refund_closures
 WHERE refund_id = sqlc.arg(refund_id) AND voided_at IS NULL;
 
 -- name: InsertRefundClosure :exec
-INSERT INTO payment.refund_closures (id, refund_id, kind, admin_id, reason, reference, transferred_on, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(refund_id), sqlc.arg(kind), sqlc.arg(admin_id), sqlc.narg(reason), sqlc.narg(reference), sqlc.narg(transferred_on), sqlc.arg(now));
+INSERT INTO payment.refund_closures (id, refund_id, kind, admin_id, reason, reference, dispute_id, transferred_on, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(refund_id), sqlc.arg(kind), sqlc.arg(admin_id), sqlc.narg(reason), sqlc.narg(reference), sqlc.narg(dispute_id), sqlc.narg(transferred_on), sqlc.arg(now));
 
 -- name: VoidRefundClosure :exec
 UPDATE payment.refund_closures
@@ -210,7 +199,7 @@ WHERE id = sqlc.arg(id) AND voided_at IS NULL;
 -- name: RefundIDsClosedByDispute :many
 SELECT refund_id
 FROM payment.refund_closures
-WHERE kind = 'RECOVERED_BY_DISPUTE' AND voided_at IS NULL AND reference = sqlc.arg(reference)::text
+WHERE voided_at IS NULL AND dispute_id = sqlc.arg(dispute_id)::uuid
 ORDER BY refund_id;
 
 -- name: InsertRefundDuplicate :exec

@@ -51,7 +51,7 @@ func (s *Service) List(ctx context.Context, now time.Time, kinds []model.Kind, a
 			Kind: kind, ItemID: r.ItemID,
 			ReportID: r.ReportID, CaseID: r.CaseID, InquiryID: r.InquiryID, AuthorityOrderID: r.AuthorityOrderID,
 			TargetPosition: r.TargetPosition, AccountID: r.AccountID, MeasureID: r.MeasureID, RequestID: r.RequestID,
-			KYCApplicationID: r.KycApplicationID, MatchReviewID: r.MatchReviewID,
+			KYCApplicationID: r.KycApplicationID, MatchReviewID: r.MatchReviewID, OrderNo: r.OrderNo,
 			StoreID: r.StoreID, Start: r.StartAt, Due: r.DueAt,
 		}
 		if r.StoreName != nil {

@@ -4,26 +4,52 @@ CREATE TYPE payment.pub_review_item AS (
     item_id TEXT,
     store_id BIGINT,
     start_at TIMESTAMPTZ,
-    due_at TIMESTAMPTZ
+    due_at TIMESTAMPTZ,
+    order_no TEXT
 );
 
 CREATE FUNCTION payment.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF payment.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'PAYMENT_ACCOUNT_CREATE_FAILED'::text, a.store_id::text, a.store_id, a.create_failed_at, a.create_failed_at + INTERVAL '24 hours'
+    SELECT 'PAYMENT_ACCOUNT_CREATE_FAILED'::text, a.store_id::text, a.store_id, a.create_failed_at, a.create_failed_at + INTERVAL '24 hours', NULL::text
     FROM payment.accounts a
     WHERE a.create_failed_at IS NOT NULL
     UNION ALL
-    SELECT 'PAYMENT_ACCOUNT_PURGE_STUCK'::text, a.store_id::text, a.store_id, a.purge_blocked_at, a.purge_blocked_at + INTERVAL '24 hours'
+    SELECT 'PAYMENT_ACCOUNT_PURGE_STUCK'::text, a.store_id::text, a.store_id, a.purge_blocked_at, a.purge_blocked_at + INTERVAL '24 hours', NULL::text
     FROM payment.accounts a
-    WHERE a.purge_blocked_at IS NOT NULL;
+    WHERE a.purge_blocked_at IS NOT NULL
+    UNION ALL
+    SELECT 'PAYMENT_REFUND_NEEDS_ACTION'::text, r.id::text, o.store_id, r.status_changed_at, r.status_changed_at + INTERVAL '24 hours', o.order_no
+    FROM payment.refunds r
+    JOIN payment.payment_orders o ON o.id = r.payment_order_id
+    WHERE r.status = 'NEEDS_ACTION'
+    UNION ALL
+    SELECT 'PAYMENT_REFUND_DUPLICATE'::text, d.id::text, o.store_id, d.found_at, d.found_at + INTERVAL '24 hours', o.order_no
+    FROM payment.refund_duplicates d
+    JOIN payment.refunds r ON r.id = d.refund_id
+    JOIN payment.payment_orders o ON o.id = r.payment_order_id
+    WHERE d.resolution IS NULL;
 END;
 
 CREATE VIEW payment.refund_deductions AS
 SELECT r.id, r.payment_order_id, o.payment_id, r.amount, r.status,
-    COALESCE(r.settlement_amount, CASE WHEN r.status IN ('NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END) AS settlement_amount
+    COALESCE(c.settlement_amount, CASE WHEN r.status IN ('NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END) AS settlement_amount
 FROM payment.refunds r
-JOIN payment.payment_orders o ON o.id = r.payment_order_id;
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN LATERAL (
+    SELECT a.settlement_amount
+    FROM payment.refund_attempts a
+    WHERE a.refund_id = r.id
+      AND CASE r.status
+              WHEN 'SUCCEEDED' THEN a.state = 'SUCCEEDED'
+              WHEN 'REFUNDING' THEN a.state = 'REFUNDING'
+              WHEN 'ANOMALY' THEN a.state = 'ANOMALY'
+              WHEN 'PENDING' THEN a.closed_at IS NULL
+              ELSE false
+          END
+    ORDER BY EXISTS (SELECT 1 FROM payment.refund_duplicates d WHERE d.attempt_id = a.id), a.created_at, a.id
+    LIMIT 1
+) c ON true;
 
 CREATE VIEW payment.dispute_deductions AS
 SELECT d.id AS dispute_id, o.id AS payment_order_id,
@@ -33,7 +59,7 @@ SELECT d.id AS dispute_id, o.id AS payment_order_id,
         SELECT SUM(r.settlement_amount)
         FROM payment.refund_closures c
         JOIN payment.refund_deductions r ON r.id = c.refund_id
-        WHERE c.kind = 'RECOVERED_BY_DISPUTE' AND c.voided_at IS NULL AND c.reference = d.external_dispute_id
+        WHERE c.kind = 'RECOVERED_BY_DISPUTE' AND c.voided_at IS NULL AND c.dispute_id = d.id
           AND (r.payment_order_id = o.id OR (d.allocation = 'MANUAL' AND r.payment_id = d.payment_id))
     ), 0), 0) END::bigint AS amount
 FROM payment.disputes d

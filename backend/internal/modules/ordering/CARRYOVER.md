@@ -49,6 +49,7 @@
 | 照搬的機制 | 從零設計 | 結論 |
 |---|---|---|
 | 全額退款的判斷在各 query 各寫一份 | 一個定義，讀取者共用 | 改：view `ordering.order_refunds`，期限 job、統計、消費紀錄與 `pub_store_customers` 共用 |
+| 收件資料的清除起算用 payment 退款列的 `updated_at` 當退款成功的結案時間 | 退款成功後那一列不再寫入 | 不成立：入帳金額與查回次數的寫入也會改它，清除起算會往後移 | 結案時間是獨立的事實欄 | 不沿用：payment 的 `RefundClosureByOrderNos` 改用 `refunds.status_changed_at`（只在狀態改變時寫）與未作廢結案時間的最大值 |
 | `OrderParties`（舊 `GetOrderForAfterSales`） | 沒有呼叫端就不留 | 刪除：唯一呼叫端 `legacy/crmconsumer` 已退場 |
 
 ## 步驟 9：CodeMeta 訂單、售後值域的去向

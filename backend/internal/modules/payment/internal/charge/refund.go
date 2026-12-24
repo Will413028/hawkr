@@ -150,13 +150,6 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 		insert := store.InsertRefundParams{
 			ID: s.d.NewID(), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Currency: order.Currency, Auto: in.Auto, Now: s.d.Now().UTC(),
 		}
-		if order.SettlementCurrency != nil && *order.SettlementCurrency == order.Currency {
-			one, err := numericOf("1")
-			if err != nil {
-				return err
-			}
-			insert.SettlementCurrency, insert.SettlementAmount, insert.ExchangeRate = order.SettlementCurrency, &in.Amount, one
-		}
 		row, err := q.InsertRefund(ctx, insert)
 		if err != nil {
 			return err
@@ -176,6 +169,14 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 	view := toRefund(out)
 	view.OrderNo = orderNo
 	return view, nil
+}
+
+const refundRoutePrefix = "refund/"
+
+func refundRouteKey(externalID string) string { return refundRoutePrefix + externalID }
+
+func refundOfRoute(routeKey string) (externalID string, ok bool) {
+	return strings.CutPrefix(routeKey, refundRoutePrefix)
 }
 
 func (s *Service) refundable(pay store.PaymentPayment) bool {
@@ -324,11 +325,11 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, att
 			return nil
 		}
 		now := s.d.Now().UTC()
-		recordSettlement := func(r store.PaymentRefund) error {
+		recordSettlement := func() error {
 			if target == stateFailed {
 				return nil
 			}
-			ok, err := s.recordRefundSettlement(ctx, q, r, order, snap)
+			ok, err := s.recordRefundSettlement(ctx, q, row.Currency, attempt, order, snap)
 			if err != nil || !ok {
 				return err
 			}
@@ -336,7 +337,7 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, att
 		}
 		switch transitionOf(attempt, target) {
 		case transitionSettled:
-			return recordSettlement(locked)
+			return recordSettlement()
 		case transitionAttach:
 			_, err = q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{
 				ID: attempt.ID, CalledAt: &now, ExternalRefundID: &snap.ExternalID, State: attempt.State, FailureReason: attempt.FailureReason, ClosedAt: &now,
@@ -382,7 +383,7 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, att
 		if err != nil {
 			return err
 		}
-		if err := recordSettlement(updated); err != nil {
+		if err := recordSettlement(); err != nil {
 			return err
 		}
 		if voided {
@@ -475,10 +476,10 @@ func (s *Service) SyncRefund(ctx context.Context, refundID uuid.UUID) (again boo
 		}
 	}
 	for _, a := range attempts {
-		if err := s.markEventsProcessed(ctx, p.Name(), *a.ExternalRefundID, startedAt); err != nil {
+		if err := s.markEventsProcessed(ctx, p.Name(), refundRouteKey(*a.ExternalRefundID), startedAt); err != nil {
 			return false, err
 		}
-		pending, err := s.d.Inbox.RoutePending(ctx, p.Name(), *a.ExternalRefundID)
+		pending, err := s.d.Inbox.RoutePending(ctx, p.Name(), refundRouteKey(*a.ExternalRefundID))
 		if err != nil {
 			return false, err
 		}
@@ -521,19 +522,19 @@ func (s *Service) AdoptRefund(ctx context.Context, externalID string) error {
 	defer cancel()
 	snap, err := p.GetRefund(callCtx, externalID)
 	if errors.Is(err, ErrPermanent) {
-		return s.markEventsProcessed(ctx, p.Name(), externalID, startedAt)
+		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 	}
 	if err != nil {
 		return err
 	}
 	attemptID, err := uuid.Parse(snap.AttemptID)
 	if err != nil {
-		return s.markEventsProcessed(ctx, p.Name(), externalID, startedAt)
+		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	attempt, err := q.RefundAttemptByID(ctx, attemptID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return s.markEventsProcessed(ctx, p.Name(), externalID, startedAt)
+		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 	}
 	if err != nil {
 		return err
@@ -551,7 +552,7 @@ func (s *Service) AdoptRefund(ctx context.Context, externalID string) error {
 			return err
 		}
 	}
-	return s.markEventsProcessed(ctx, p.Name(), externalID, startedAt)
+	return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 }
 
 func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now time.Time) (*store.PaymentRefundAttempt, error) {

@@ -241,7 +241,7 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 			rec.CurrentAttemptID = *r.CurrentAttemptID
 		}
 		if rec.Status == model.RefundNeedsAction {
-			since := r.UpdatedAt.UTC()
+			since := r.StatusChangedAt.UTC()
 			failed := stateFailed
 			rec.NeedsActionSince = &since
 			rec.RetryRequiresConfirmation = revivable(store.PaymentRefundAttempt{State: &failed, FailureReason: r.LastFailureReason})

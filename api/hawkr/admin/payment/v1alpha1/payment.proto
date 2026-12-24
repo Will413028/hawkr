@@ -327,7 +327,6 @@ message ResolvePaymentAnomalyRequest {
   hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason reason = 5 [(google.api.field_behavior) = REQUIRED];
   // 結案備註，必填：去除首尾空白後 1 到 255 個字元（以 Unicode 字元計）；與原因代碼一起寫進後台動作紀錄。
   string note = 6 [(google.api.field_behavior) = REQUIRED];
-  string attempt_id = 7 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message ResolvePaymentAnomalyResponse {}

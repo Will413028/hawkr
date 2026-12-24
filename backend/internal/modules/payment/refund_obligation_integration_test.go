@@ -34,7 +34,7 @@ func (f *chargeFixture) resolvedAsNotExecuted(t *testing.T, orderNo, key string,
 	}
 	ids := f.fake.RefundIDs()
 	f.setRefundStatus(t, r.ID, "ANOMALY")
-	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, r.ID, AnomalyFailed, ResolutionProviderNotExecuted, "後台查無", ""))
+	must(t, f.module.ResolveAnomaly(context.Background(), f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalyFailed, ResolutionProviderNotExecuted, "後台查無", ""))
 	return r.ID, ids[len(ids)-1]
 }
 

@@ -24,6 +24,7 @@ type PaymentPubReviewItem struct {
 	StoreID int64
 	StartAt time.Time
 	DueAt   time.Time
+	OrderNo *string
 }
 
 type SellerPubContentTakedown struct {

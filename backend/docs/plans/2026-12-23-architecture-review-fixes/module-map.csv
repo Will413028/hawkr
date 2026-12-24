@@ -195,6 +195,7 @@ port,accountdeletion.Buyer,實作者：buyer,,正向且已在表,不變,
 port,accountdeletion.Seller,實作者：seller,,正向且已在表,步驟 6a：隨模組改名為 offboarding,
 port,accountdeletion.Orders,實作者：ordering,,正向但漏登記,步驟 6a：隨模組改名為 offboarding；步驟 7 登記,request.go:146-148，在交易外
 port,assistant.Orders,實作者：ordering、seller（StoreCards）,,ordering 正向且已在表；seller 正向但漏登記,步驟 7：登記 assistant→seller,A/assistant.go:23-49
+port,assistant.Buyers,實作者：buyer,,正向且已在表,不變,
 lock,accountdeletion/internal/request/request.go:Service.lockAccount#Identity.LockAccount,identity.LockAccount,,違反時：刪帳號期間又開店或停權，留下沒有帳號的店,保留同步鎖,法律義務
 lock,accountdeletion/internal/request/request.go:Service.lockParticipants#Buyer.LockForDeletion,buyer.LockForDeletion,,違反時：刪除與買家的寫入交錯（共享鎖的另一側）,保留同步鎖,法律義務
 lock,accountdeletion/internal/request/request.go:Service.lockParticipants#Seller.LockForDeletion,seller.LockForDeletion,,違反時：刪除與關店、成交交錯,保留同步鎖,法律義務
@@ -218,6 +219,7 @@ lock,review/internal/write/write.go:Service.Submit#Buyers.LockActive,buyer.LockA
 lock,review/internal/rating/rating.go:Service.project#Catalog.LockProduct,catalog.LockProduct,,違反時：並行重算互相覆蓋，評分過時,步驟 12：不是狀態檢查而是把重算排隊；改成在 catalog 的方法內鎖自己的列並重算,其餘
 lock,social/internal/actor/actor.go:Resolver.requireBuyer#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家留下留言、按讚；已有對帳 purge.sql:95（八個流程都走這裡）,步驟 12：寫入時檢查加退場清理,其餘
 lock,crm/internal/write/write.go:Service.lockStore#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下標籤；write.go:351 依賴這個鎖排隊,步驟 12：寫入時檢查加退場清理；同店標籤改用唯一鍵排隊,其餘
+lock,assistant/assistant.go:openBuyerGuard#buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家多留一份對話；閒置 90 天的清除會刪掉,步驟 12：寫入時檢查加退場清理,其餘
 lock,crm/internal/write/write.go:Service.lockCustomerParties#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家留下顧客列；已有對帳 purge.sql:19,步驟 12：寫入時檢查加退場清理,其餘
 lock,im/internal/write/send.go:Service.Send#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：多一則訊息；已有對帳 messages.sql:79,步驟 12：寫入時檢查加退場清理,其餘
 lock,im/internal/write/send.go:Service.Send#Stores.LockNotRetired,seller.LockNotRetired,,違反時：多一則訊息；已有對帳 messages.sql:84,步驟 12：寫入時檢查加退場清理,其餘

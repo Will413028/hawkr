@@ -309,9 +309,9 @@
   {
    "id": "same-currency-refund-created-without-settlement-fact",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "order.SettlementCurrency != nil && *order.SettlementCurrency == order.Currency",
-   "new": "false",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "CASE WHEN o.settlement_currency = o.currency THEN o.settlement_currency END,\n       CASE WHEN o.settlement_currency = o.currency THEN r.amount END,\n       CASE WHEN o.settlement_currency = o.currency THEN 1::numeric END",
+   "new": "CASE WHEN false THEN o.settlement_currency END,\n       CASE WHEN false THEN r.amount END,\n       CASE WHEN false THEN 1::numeric END",
    "test": "internal/modules/payment ^TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverReadOrAlerted$",
    "why": "同幣別退款建立時不寫入帳事實，之後只能等 provider 讀回，對平與告警都被它拖住。"
   },

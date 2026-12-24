@@ -295,7 +295,7 @@ func (q *Queries) AdminListRefundDuplicates(ctx context.Context, arg AdminListRe
 
 const adminListRefunds = `-- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       c.external_refund_id, c.failure_reason, r.created_at, r.updated_at, c.attempt_id AS current_attempt_id,
+       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at, c.attempt_id AS current_attempt_id,
        (SELECT a.failure_reason FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'FAILED' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS last_failure_reason,
        EXISTS (SELECT 1 FROM payment.disputes d WHERE d.payment_id = o.payment_id AND d.closed_at IS NULL) AS has_open_dispute
 FROM payment.refunds r
@@ -330,7 +330,7 @@ type AdminListRefundsRow struct {
 	ExternalRefundID  *string
 	FailureReason     *string
 	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	StatusChangedAt   time.Time
 	CurrentAttemptID  *uuid.UUID
 	LastFailureReason *string
 	HasOpenDispute    bool
@@ -364,7 +364,7 @@ func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsPara
 			&i.ExternalRefundID,
 			&i.FailureReason,
 			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.StatusChangedAt,
 			&i.CurrentAttemptID,
 			&i.LastFailureReason,
 			&i.HasOpenDispute,

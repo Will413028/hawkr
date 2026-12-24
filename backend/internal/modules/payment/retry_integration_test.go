@@ -196,8 +196,8 @@ func TestAnOverdueRefundSettlementMarkedByAnotherRunIsNotAlertedAgain(t *testing
 	f.fake.HoldRefundSettlement(true)
 	id := f.acceptedRefund(t, "RR-8", "k", 111)
 	f.now = f.now.Add(25 * time.Hour)
-	testdb.BetweenAttempts(t, f.db, "payment.refunds", "40001", func() {
-		f.exec(t, "UPDATE payment.refunds SET settlement_overdue_at = $2 WHERE id = $1", id, f.now)
+	testdb.BetweenAttempts(t, f.db, "payment.refund_attempts", "40001", func() {
+		f.exec(t, "UPDATE payment.refund_attempts SET settlement_overdue_at = $2 WHERE refund_id = $1", id, f.now)
 	})
 
 	wait, err := f.module.RefundSettlementWait(context.Background(), id)

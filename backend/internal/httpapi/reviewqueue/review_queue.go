@@ -41,6 +41,8 @@ var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.SharedBankAccount:          adminperm.SellerMeasuresList,
 	rq.ModerationCase:             adminperm.ModerationCasesList,
 	rq.ContentMatch:               adminperm.SellerMeasuresList,
+	rq.PaymentRefundNeedsAction:   adminperm.PaymentRefundsList,
+	rq.PaymentRefundDuplicate:     adminperm.PaymentRefundDuplicatesList,
 }
 
 type Lister interface {
@@ -236,6 +238,16 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("store_id")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_PaymentAccount{PaymentAccount: &adminpb.PaymentAccountRef{StoreId: rpc.FormatID(*item.StoreID)}}
+	case rq.PaymentRefundNeedsAction:
+		if item.OrderNo == nil {
+			return nil, missing("order_no")
+		}
+		out.Subject = &adminpb.ReviewQueueItem_PaymentRefund{PaymentRefund: &adminpb.PaymentRefundRef{RefundId: item.ItemID, OrderNo: *item.OrderNo}}
+	case rq.PaymentRefundDuplicate:
+		if item.OrderNo == nil {
+			return nil, missing("order_no")
+		}
+		out.Subject = &adminpb.ReviewQueueItem_PaymentRefundDuplicate{PaymentRefundDuplicate: &adminpb.PaymentRefundDuplicateRef{DuplicateId: item.ItemID, OrderNo: *item.OrderNo}}
 	case rq.SharedBankAccount:
 		if item.MeasureID == nil || item.AccountID == nil {
 			return nil, missing("measure_id 或 account_id")

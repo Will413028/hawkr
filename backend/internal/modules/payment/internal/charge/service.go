@@ -48,7 +48,6 @@ const (
 	EventRetention       = 30 * 24 * time.Hour
 	syncProcessor        = "payment.charge_sync"
 	eventProcessor       = "payment.charge_event"
-	refundPayloadPrefix  = "refund/"
 	failedRefused        = "provider_refused"
 	failedAmountTooSmall = "amount_too_small"
 	failedNotFound       = "provider_not_found"
@@ -432,22 +431,39 @@ func (s *Service) handleEvent(ctx context.Context, e inbox.Event) error {
 	if id, ok := disputeOfRoute(e.RouteKey); ok {
 		return enqueueDisputeSync(ctx, s.d.Jobs, id)
 	}
-	row, err := store.New(s.d.DB.Conn(ctx)).PaymentByExternal(ctx, store.PaymentByExternalParams{Provider: e.Provider, ExternalPaymentID: &e.RouteKey})
-	if errors.Is(err, pgx.ErrNoRows) {
-		attempt, rerr := store.New(s.d.DB.Conn(ctx)).RefundAttemptByExternal(ctx, store.RefundAttemptByExternalParams{Provider: e.Provider, ExternalRefundID: &e.RouteKey})
-		if errors.Is(rerr, pgx.ErrNoRows) {
-			if strings.HasPrefix(string(e.Payload), refundPayloadPrefix) {
-				return enqueueRefundAdopt(ctx, s.d.Jobs, e.RouteKey)
-			}
-			return s.d.Inbox.MarkProcessed(ctx, e.Provider, e.EventID, eventProcessor)
-		}
-		if rerr != nil {
-			return rerr
-		}
-		return enqueueRefundSync(ctx, s.d.Jobs, attempt.RefundID)
-	}
-	if err != nil {
+	outcome, err := s.queueRoute(ctx, e.Provider, e.RouteKey)
+	if err != nil || outcome != routeUnknown {
 		return err
 	}
-	return enqueueSync(ctx, s.d.Jobs, row.ID)
+	return s.d.Inbox.MarkProcessed(ctx, e.Provider, e.EventID, eventProcessor)
+}
+
+type routeOutcome int
+
+const (
+	routeUnknown routeOutcome = iota
+	routeSynced
+	routeAdopted
+)
+
+func (s *Service) queueRoute(ctx context.Context, provider, route string) (routeOutcome, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	if external, ok := refundOfRoute(route); ok {
+		attempt, err := q.RefundAttemptByExternal(ctx, store.RefundAttemptByExternalParams{Provider: provider, ExternalRefundID: &external})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return routeAdopted, enqueueRefundAdopt(ctx, s.d.Jobs, external)
+		}
+		if err != nil {
+			return routeUnknown, err
+		}
+		return routeSynced, enqueueRefundSync(ctx, s.d.Jobs, attempt.RefundID)
+	}
+	row, err := q.PaymentByExternal(ctx, store.PaymentByExternalParams{Provider: provider, ExternalPaymentID: &route})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return routeUnknown, nil
+	}
+	if err != nil {
+		return routeUnknown, err
+	}
+	return routeSynced, enqueueSync(ctx, s.d.Jobs, row.ID)
 }

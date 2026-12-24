@@ -386,7 +386,10 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 		...DEFAULT_REFUND_FILTERS,
 		orderNo,
 	});
-	const [duplicates, setDuplicates] = useState(false);
+	const searchParams = useSearchParams();
+	const [duplicates, setDuplicates] = useState(
+		searchParams?.get("list") === "duplicates",
+	);
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
 		PaymentAdminService.method.listPaymentRefunds,

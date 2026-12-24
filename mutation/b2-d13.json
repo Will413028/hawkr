@@ -67,8 +67,8 @@
    "id": "resolve-note-not-recorded",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": ", \"resolution_reason\": string(reason), \"note\": note}",
-   "new": ", \"resolution_reason\": string(reason)}",
+   "old": "string(reason), note\n",
+   "new": "string(reason), \"\"\n",
    "test": "internal/modules/payment ^TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes$",
    "why": "後台紀錄的 detail 不帶備註：結案留下的紀錄看不到管理員寫的理由。"
   },
@@ -76,8 +76,8 @@
    "id": "resolve-reason-not-recorded",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\"resolution_reason\": string(reason), ",
-   "new": "",
+   "old": "anomalyReason, string(reason), note",
+   "new": "anomalyReason, \"\", note",
    "test": "internal/modules/payment ^TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes$",
    "why": "後台紀錄的 detail 不帶原因代碼。"
   },

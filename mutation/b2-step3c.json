@@ -103,8 +103,8 @@
    "id": "refund-sync-does-not-mark-events",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif err := s.markEventsProcessed(ctx, p.Name(), *a.ExternalRefundID, startedAt); err != nil {\n\t\t\treturn false, err\n\t\t}\n",
-   "new": "\t\t_ = startedAt\n",
+   "old": "if err := s.markEventsProcessed(ctx, p.Name(), refundRouteKey(*a.ExternalRefundID), startedAt); err != nil {",
+   "new": "_ = startedAt\n\t\tif err := error(nil); err != nil {",
    "test": "internal/modules/payment ^(TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProcessed)$",
    "why": "退款同步不標記事件已處理：事件永遠未處理。"
   },
@@ -112,8 +112,8 @@
    "id": "refund-event-handler-ignores-refunds",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "return enqueueRefundSync(ctx, s.d.Jobs, attempt.RefundID)",
-   "new": "_ = attempt\n\t\treturn s.d.Inbox.MarkProcessed(ctx, e.Provider, e.EventID, eventProcessor)",
+   "old": "return routeSynced, enqueueRefundSync(ctx, s.d.Jobs, attempt.RefundID)",
+   "new": "_ = attempt\n\t\treturn routeUnknown, nil",
    "test": "internal/modules/payment ^(TestARefundEventOnlyQueuesASyncThatRereadsTheProviderAndMarksTheEventProcessed)$",
    "why": "退款事件的 handler 不排同步 job，直接標記已處理。"
   },

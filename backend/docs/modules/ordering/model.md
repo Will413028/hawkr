@@ -61,4 +61,4 @@
 
 - `completed` 與 `cancelled` 是終態。退貨與「未收到」只能在 `completed` 之前申請（D5）；完成後沒有售後入口。
 - 全額退款（退貨確認收貨全額、未收到同意）後，訂單主狀態維持 `shipped` 到完成期限，不轉 `cancelled`，也不新增狀態（N5）。「已全額退款」由 ordering 自己的子實體列判斷：`RECEIVED` 退貨的 `refund_amount`、`APPROVED` 未收到的 `refund_amount` 與 `seller_refunds` 的 `amount` 加總 >= `payable_amount`（view `ordering.order_refunds`；`refund_revoked_at` 有值的列不算），不讀 payment（子實體就是這個事實的擁有者）。完成時：不入列 `ordering.submit_transfer`（轉帳金額為 0）、coupon 呼叫 `Release(orderNo)` 而非 `Redeem`、不計銷量。部分退款（確認收貨時指定較小金額）完成時照常入列 `ordering.submit_transfer`、`Redeem`、計銷量；可轉金額由 payment 計算。應付 0 元的訂單（D10）不開售後（退貨與未收到申請回 `AFTER_SALE_NOT_ALLOWED`），買家取消與賣家取消不受影響。
-- 取消與逾期未出貨的退款一律全額：退款金額＝訂單 `payable_amount`；上限由 payment 最終把關（`refund ≤ order.Amount − 非失敗退款累計`，`payment/internal/charge/refund.go:117-123`）。
+- 取消與逾期未出貨的退款一律全額：退款金額＝訂單 `payable_amount`；上限由 payment 最終把關（`refund ≤ order.Amount − 未 `WAIVED` 退款累計`，`payment/internal/charge/refund.go:117-123`）。

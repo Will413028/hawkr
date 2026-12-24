@@ -2,6 +2,8 @@ import {
 	type ReviewQueueItem,
 	ReviewQueueItemKind,
 } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+import { PaymentRefundStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { refundStatusText } from "../anomalies/payment-lists";
 
 export const QUEUE_KIND_TEXT: Record<
 	Exclude<ReviewQueueItemKind, ReviewQueueItemKind.UNSPECIFIED>,
@@ -21,6 +23,10 @@ export const QUEUE_KIND_TEXT: Record<
 	[ReviewQueueItemKind.PAYMENT_ACCOUNT_PURGE_STUCK]: "處理無法關閉的收款帳戶",
 	[ReviewQueueItemKind.MODERATION_CASE]: "決定社群檢舉案件",
 	[ReviewQueueItemKind.CONTENT_MATCH]: "審核疑似重刊內容",
+	[ReviewQueueItemKind.PAYMENT_REFUND_NEEDS_ACTION]: refundStatusText(
+		PaymentRefundStatus.NEEDS_ACTION,
+	),
+	[ReviewQueueItemKind.PAYMENT_REFUND_DUPLICATE]: "重複退款",
 };
 
 export const QUEUE_KIND_OPTIONS: readonly ReviewQueueItemKind[] = (
@@ -68,6 +74,10 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 			return `/admin/moderation/cases/${subject.value}`;
 		case "matchReviewId":
 			return `/admin/match-reviews/${subject.value}`;
+		case "paymentRefund":
+			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}`;
+		case "paymentRefundDuplicate":
+			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}&list=duplicates`;
 		default:
 			return undefined;
 	}

@@ -94,8 +94,8 @@
       "id": "refund-settlement-wait-keeps-marked",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/charge/settlement.go",
-      "old": "\t\tmarked = false\n\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: refundID, Now: &now})\n",
-      "new": "\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: refundID, Now: &now})\n",
+      "old": "\t\tmarked = false\n\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: attemptID, Now: &now})\n",
+      "new": "\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: attemptID, Now: &now})\n",
       "test": "internal/modules/payment ^TestAnOverdueRefundSettlementMarkedByAnotherRunIsNotAlertedAgain$",
       "why": "多一筆告警；紅在 retry_integration_test.go:206 的 t.Fatalf(\"wait。"
     },

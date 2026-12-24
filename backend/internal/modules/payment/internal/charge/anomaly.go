@@ -26,10 +26,6 @@ const failedResolved = "admin_resolved"
 const evidenceMax = 255
 
 func (s *Service) ResolveAnomaly(ctx context.Context, actor adminaudit.Actor, kind model.AnomalyKind, id uuid.UUID, outcome model.AnomalyOutcome, reason model.AnomalyResolutionReason, note, evidence string) error {
-	return s.resolve(ctx, actor, kind, id, uuid.Nil(), outcome, reason, note, evidence)
-}
-
-func (s *Service) resolve(ctx context.Context, actor adminaudit.Actor, kind model.AnomalyKind, id, attemptID uuid.UUID, outcome model.AnomalyOutcome, reason model.AnomalyResolutionReason, note, evidence string) error {
 	if err := s.requireProvider(); err != nil {
 		return err
 	}
@@ -53,13 +49,7 @@ func (s *Service) resolve(ctx context.Context, actor adminaudit.Actor, kind mode
 	var proof evidenceProof
 	if outcome == model.AnomalySucceeded {
 		var err error
-		if attemptID != uuid.Nil() {
-			callCtx, cancel := context.WithTimeout(ctx, callTimeout)
-			defer cancel()
-			proof, err = s.verifyRefundEvidence(ctx, store.New(s.d.DB.Conn(ctx)), callCtx, id, attemptID, evidence)
-		} else {
-			proof, err = s.verifyEvidence(ctx, kind, id, evidence)
-		}
+		proof, err = s.verifyEvidence(ctx, kind, id, evidence)
 		if err != nil {
 			return err
 		}
@@ -68,11 +58,14 @@ func (s *Service) resolve(ctx context.Context, actor adminaudit.Actor, kind mode
 		q := store.New(s.d.DB.Conn(ctx))
 		var anomalyReason string
 		var err error
+		target := id
+		detail := map[string]any{}
 		switch kind {
 		case model.AnomalyPayment:
 			anomalyReason, err = s.resolvePayment(ctx, q, id, outcome, evidence, proof)
 		case model.AnomalyRefund:
-			anomalyReason, err = s.resolveRefund(ctx, q, id, attemptID, outcome, evidence, proof)
+			anomalyReason, target, err = s.resolveRefund(ctx, q, id, outcome, evidence, proof)
+			detail["attempt_id"] = id.String()
 		case model.AnomalyMovement:
 			anomalyReason, err = s.resolveMovement(ctx, q, id, outcome, evidence, proof)
 		default:
@@ -81,19 +74,12 @@ func (s *Service) resolve(ctx context.Context, actor adminaudit.Actor, kind mode
 		if err != nil {
 			return err
 		}
-		detail := map[string]any{"outcome": string(outcome), "anomaly_reason": anomalyReason, "resolution_reason": string(reason), "note": note}
+		detail["outcome"], detail["anomaly_reason"], detail["resolution_reason"], detail["note"] = string(outcome), anomalyReason, string(reason), note
 		if evidence != "" {
 			detail["evidence_external_id"] = evidence
 		}
-		return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: "payment_" + string(kind), TargetID: id.String(), Detail: detail})
+		return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: "payment_" + string(kind), TargetID: target.String(), Detail: detail})
 	})
-}
-
-func (s *Service) ResolveRefundAttemptAnomaly(ctx context.Context, actor adminaudit.Actor, refundID, attemptID uuid.UUID, outcome model.AnomalyOutcome, reason model.AnomalyResolutionReason, note, evidence string) error {
-	if attemptID == uuid.Nil() {
-		return apperr.InvalidInput("嘗試識別碼必填")
-	}
-	return s.resolve(ctx, actor, model.AnomalyRefund, refundID, attemptID, outcome, reason, note, evidence)
 }
 
 func validateResolution(outcome model.AnomalyOutcome, reason model.AnomalyResolutionReason, note string) (string, error) {
@@ -156,42 +142,33 @@ func (s *Service) verifyEvidence(ctx context.Context, kind model.AnomalyKind, id
 		}
 		return evidenceProof{key: attempt.ID}, nil
 	case model.AnomalyRefund:
-		return s.verifyRefundEvidence(ctx, q, callCtx, id, uuid.Nil(), evidence)
+		return s.verifyRefundEvidence(ctx, q, callCtx, id, evidence)
 	case model.AnomalyMovement:
 		return s.verifyMovementEvidence(ctx, q, callCtx, id, evidence)
 	}
 	return evidenceProof{}, apperr.InvalidInput("不認得的物件種類")
 }
 
-func anomalyAttempt(ctx context.Context, q *store.Queries, refundID, attemptID uuid.UUID) (store.PaymentRefundAttempt, error) {
-	attempts, err := q.RefundAttempts(ctx, refundID)
+func anomalyAttempt(ctx context.Context, q *store.Queries, attemptID uuid.UUID) (store.PaymentRefundAttempt, error) {
+	attempt, err := q.RefundAttemptByID(ctx, attemptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.PaymentRefundAttempt{}, apperr.NotFound("找不到這筆退款")
+	}
 	if err != nil {
 		return store.PaymentRefundAttempt{}, err
 	}
-	var found *store.PaymentRefundAttempt
-	for i, a := range attempts {
-		if derefString(a.State) != stateAnomaly || (attemptID != uuid.Nil() && a.ID != attemptID) {
-			continue
-		}
-		if found == nil || a.ClosedAt == nil {
-			found = &attempts[i]
-		}
-	}
-	if found == nil {
+	if derefString(attempt.State) != stateAnomaly {
 		return store.PaymentRefundAttempt{}, errNotAnomaly
 	}
-	return *found, nil
+	return attempt, nil
 }
 
-func (s *Service) verifyRefundEvidence(ctx context.Context, q *store.Queries, callCtx context.Context, id, attemptID uuid.UUID, evidence string) (evidenceProof, error) {
-	r, err := q.RefundByID(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return evidenceProof{}, apperr.NotFound("找不到這筆退款")
-	}
+func (s *Service) verifyRefundEvidence(ctx context.Context, q *store.Queries, callCtx context.Context, attemptID uuid.UUID, evidence string) (evidenceProof, error) {
+	attempt, err := anomalyAttempt(ctx, q, attemptID)
 	if err != nil {
 		return evidenceProof{}, err
 	}
-	attempt, err := anomalyAttempt(ctx, q, id, attemptID)
+	r, err := q.RefundByID(ctx, attempt.RefundID)
 	if err != nil {
 		return evidenceProof{}, err
 	}
@@ -204,7 +181,7 @@ func (s *Service) verifyRefundEvidence(ctx context.Context, q *store.Queries, ca
 	}
 	snap, found, err := s.d.Provider.FindRefund(callCtx, *pay.ExternalPaymentID, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))
 	if err != nil {
-		return evidenceProof{}, fmt.Errorf("charge: 核對退款 %s 的證據失敗：%w", id, err)
+		return evidenceProof{}, fmt.Errorf("charge: 核對退款 %s 的證據失敗：%w", r.ID, err)
 	}
 	if !found || snap.ExternalID != evidence || snap.Amount != r.Amount || snap.Currency != r.Currency {
 		return evidenceProof{}, errEvidenceMismatch
@@ -263,58 +240,56 @@ func (s *Service) resolvePayment(ctx context.Context, q *store.Queries, id uuid.
 	return reason, enqueueSync(ctx, s.d.Jobs, id)
 }
 
-func (s *Service) resolveRefund(ctx context.Context, q *store.Queries, id, attemptID uuid.UUID, outcome model.AnomalyOutcome, evidence string, proof evidenceProof) (string, error) {
-	r, err := q.RefundByID(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", apperr.NotFound("找不到這筆退款")
-	}
+func (s *Service) resolveRefund(ctx context.Context, q *store.Queries, attemptID uuid.UUID, outcome model.AnomalyOutcome, evidence string, proof evidenceProof) (string, uuid.UUID, error) {
+	found, err := anomalyAttempt(ctx, q, attemptID)
 	if err != nil {
-		return "", err
+		return "", uuid.Nil(), err
+	}
+	id := found.RefundID
+	r, err := q.RefundByID(ctx, id)
+	if err != nil {
+		return "", id, err
 	}
 	pay, _, err := lockOrder(ctx, q, r.PaymentOrderID)
 	if err != nil {
-		return "", err
+		return "", id, err
 	}
-	locked, err := q.LockRefund(ctx, id)
+	if _, err := q.LockRefund(ctx, id); err != nil {
+		return "", id, err
+	}
+	target, err := anomalyAttempt(ctx, q, attemptID)
 	if err != nil {
-		return "", err
-	}
-	if attemptID == uuid.Nil() && locked.Status != string(model.RefundAnomaly) {
-		return "", errNotAnomaly
-	}
-	target, err := anomalyAttempt(ctx, q, id, attemptID)
-	if err != nil {
-		return "", err
+		return "", id, err
 	}
 	reason := derefString(target.FailureReason)
 	now := s.d.Now().UTC()
 	if outcome == model.AnomalyFailed {
 		failed, state := failedResolved, stateFailed
 		if _, err := q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{ID: target.ID, State: &state, FailureReason: &failed, ClosedAt: &now}); err != nil {
-			return reason, err
+			return reason, id, err
 		}
 		if _, err := s.recompute(ctx, q, id); err != nil {
-			return reason, err
+			return reason, id, err
 		}
-		return reason, s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID)
+		return reason, id, s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID)
 	}
 	if target.ID != proof.key || proof.parent == "" || pay.ExternalPaymentID == nil || *pay.ExternalPaymentID != proof.parent {
-		return "", errEvidenceChanged
+		return "", id, errEvidenceChanged
 	}
 	if target.ExternalRefundID != nil && *target.ExternalRefundID != evidence {
-		return "", errEvidenceChanged
+		return "", id, errEvidenceChanged
 	}
 	state := stateRefunding
 	if _, err := q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{ID: target.ID, CalledAt: &now, ExternalRefundID: &evidence, State: &state}); err != nil {
-		return "", conflictOrErr(err)
+		return "", id, conflictOrErr(err)
 	}
 	if _, err := s.recompute(ctx, q, id); err != nil {
-		return "", err
+		return "", id, err
 	}
 	if err := s.requestSettle(ctx, q, r.PaymentOrderID); err != nil {
-		return "", err
+		return "", id, err
 	}
-	return reason, enqueueRefundSync(ctx, s.d.Jobs, id)
+	return reason, id, enqueueRefundSync(ctx, s.d.Jobs, id)
 }
 
 func (s *Service) verifyMovementEvidence(ctx context.Context, q *store.Queries, callCtx context.Context, id uuid.UUID, evidence string) (evidenceProof, error) {

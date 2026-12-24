@@ -603,10 +603,6 @@ func (m *Module) ResolveDuplicateRefund(ctx context.Context, actor adminaudit.Ac
 	return m.charges.ResolveDuplicateRefund(ctx, actor, duplicateID, resolution, note)
 }
 
-func (m *Module) ResolveRefundAttemptAnomaly(ctx context.Context, actor adminaudit.Actor, refundID, attemptID uuid.UUID, outcome AnomalyOutcome, reason AnomalyResolutionReason, note, evidence string) error {
-	return m.charges.ResolveRefundAttemptAnomaly(ctx, actor, refundID, attemptID, outcome, reason, note, evidence)
-}
-
 func (m *Module) SyncPaymentRefund(ctx context.Context, refundID uuid.UUID) (again bool, err error) {
 	return m.charges.SyncRefund(ctx, refundID)
 }
