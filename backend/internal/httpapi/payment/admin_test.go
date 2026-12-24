@@ -622,12 +622,13 @@ func TestRefundActionHandlersRejectBadInputBeforeTheModule(t *testing.T) {
 	_, badDate := h.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{
 		RefundId: id, TransferredOn: &date.Date{Year: 2026, Month: 2, Day: 30}, Reference: "TX",
 	}))
+	_, noDate := h.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{RefundId: id, Reference: "TX"}))
 	_, noDecision := h.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{Id: id, Note: "n"}))
 	_, noAttempt := h.ResolvePaymentAnomaly(ctx, connect.NewRequest(&adminpb.ResolvePaymentAnomalyRequest{
 		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND, Id: id, Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_FAILED,
 		Reason: paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER, Note: "n",
 	}))
-	for name, err := range map[string]error{"refund id": badID, "date": badDate, "resolution": noDecision, "attempt id": noAttempt} {
+	for name, err := range map[string]error{"refund id": badID, "date": badDate, "missing date": noDate, "resolution": noDecision, "attempt id": noAttempt} {
 		if codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：err = %v", name, err)
 		}

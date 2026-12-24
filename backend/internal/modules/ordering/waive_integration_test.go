@@ -53,8 +53,13 @@ func (f *lifecycleFixture) failRefundUnconfirmed(t *testing.T, o fulfillmentOrde
 	if err := f.payments.RefundPayment(ctx, r.ID, false); err == nil {
 		t.Fatal("回應遺失沒有回錯誤")
 	}
-	if _, err := f.d.Pool().Exec(ctx, "UPDATE payment.refunds SET status = 'ANOMALY' WHERE id = $1", r.ID); err != nil {
-		t.Fatal(err)
+	for _, sql := range []string{
+		"UPDATE payment.refund_attempts SET state = 'ANOMALY', failure_reason = 'provider_unavailable' WHERE refund_id = $1",
+		"UPDATE payment.refunds SET status = 'ANOMALY' WHERE id = $1",
+	} {
+		if _, err := f.d.Pool().Exec(ctx, sql, r.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := f.payments.ResolveAnomaly(ctx, waiveActor, payment.AnomalyRefund, r.ID, payment.AnomalyFailed, payment.ResolutionProviderNotExecuted, "後台查無", ""); err != nil {
 		t.Fatal(err)
