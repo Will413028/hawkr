@@ -1,13 +1,13 @@
 {
   "mutants": [
     {
-      "id": "assistant-buyer-deleted-unsubscribed",
+      "id": "assistant-buyer-erasable-unsubscribed",
       "stack": "go-integration",
       "file": "backend/internal/app/module_events.go",
       "old": "\tsubscribeAssistant(w.Bus, w.Assistant)\n",
       "new": "",
-      "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
-      "why": "刪帳號事件沒有人清訂單助理；紅在「刪除帳號後訂單助理對話還有 1 段」"
+      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
+      "why": "帳號可清除時沒有人清訂單助理的對話"
     },
     {
       "id": "assistant-user-states-kept",
@@ -35,15 +35,6 @@
       "new": "if err := error(nil); err != nil {",
       "test": "internal/modules/assistant ^TestNoSessionIsCreatedForAClosedBuyer$",
       "why": "新建 session 不檢查買家已關閉"
-    },
-    {
-      "id": "assistant-create-races-deletion",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/assistant/internal/adksession/service.go",
-      "old": "if err := s.guard(ctx, userID); err != nil {",
-      "new": "if err := error(nil); err != nil {",
-      "test": "internal/app ^TestAccountDeletionRacingANewAssistantChatAddsNoSession$",
-      "why": "刪帳號提交前送出的訊息寫進既有對話"
     },
     {
       "id": "assistant-expiry-reversed",

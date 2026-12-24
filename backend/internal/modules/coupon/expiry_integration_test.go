@@ -298,7 +298,7 @@ func TestModuleRegistersTheReminderJobWhenEventsAreGiven(t *testing.T) {
 	t.Parallel()
 	f := expirySetup(t, 0, nil)
 	f.module.AddWorkers(river.NewWorkers())
-	if len(f.module.PeriodicJobs()) != 1 {
-		t.Fatal("要有一個排程")
+	if n := len(f.module.PeriodicJobs()); n != 2 {
+		t.Fatalf("要有到期提醒與補清兩個排程，得到 %d", n)
 	}
 }
