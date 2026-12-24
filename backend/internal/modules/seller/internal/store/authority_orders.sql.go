@@ -227,6 +227,33 @@ func (q *Queries) AuthorityOrderMeasureTargets(ctx context.Context, orderID *uui
 	return items, nil
 }
 
+const authorityOrderMissingEvidence = `-- name: AuthorityOrderMissingEvidence :many
+SELECT order_id, product_id
+FROM seller.authority_order_missing_evidence
+WHERE order_id = ANY($1::uuid[])
+ORDER BY order_id, product_id
+`
+
+func (q *Queries) AuthorityOrderMissingEvidence(ctx context.Context, orderIds []uuid.UUID) ([]SellerAuthorityOrderMissingEvidence, error) {
+	rows, err := q.db.Query(ctx, authorityOrderMissingEvidence, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerAuthorityOrderMissingEvidence{}
+	for rows.Next() {
+		var i SellerAuthorityOrderMissingEvidence
+		if err := rows.Scan(&i.OrderID, &i.ProductID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const authorityOrderTargets = `-- name: AuthorityOrderTargets :many
 SELECT t.order_id, t.position, t.account_id, t.store_id, t.product_ids, t.notice, t.notified_at, t.notice_note, t.recheck_on,
        t.notice_recorded_at, t.notice_recorded_by_admin_id, t.prev_position
@@ -581,6 +608,22 @@ func (q *Queries) InsertAuthorityOrder(ctx context.Context, arg InsertAuthorityO
 		&i.RevokeReason,
 	)
 	return i, err
+}
+
+const insertAuthorityOrderMissingEvidence = `-- name: InsertAuthorityOrderMissingEvidence :exec
+INSERT INTO seller.authority_order_missing_evidence (order_id, product_id)
+SELECT $1::uuid, unnest($2::uuid[])
+ON CONFLICT (order_id, product_id) DO NOTHING
+`
+
+type InsertAuthorityOrderMissingEvidenceParams struct {
+	OrderID    uuid.UUID
+	ProductIds []uuid.UUID
+}
+
+func (q *Queries) InsertAuthorityOrderMissingEvidence(ctx context.Context, arg InsertAuthorityOrderMissingEvidenceParams) error {
+	_, err := q.db.Exec(ctx, insertAuthorityOrderMissingEvidence, arg.OrderID, arg.ProductIds)
+	return err
 }
 
 const insertAuthorityOrderPrepurgedStores = `-- name: InsertAuthorityOrderPrepurgedStores :exec

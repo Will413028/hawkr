@@ -45,7 +45,7 @@ type Seller interface {
 }
 type Identity interface {
 	Account(context.Context, int64) (identity.Account, error)
-	LockAccount(context.Context, int64) error
+	LockAccount(context.Context, int64) (bool, error)
 	BeginDeletion(context.Context, int64) error
 	DeleteAccount(context.Context, int64) error
 }
@@ -105,7 +105,8 @@ func normalize(in model.RequestInput) (model.RequestInput, error) {
 }
 
 func (s *Service) lockAccount(ctx context.Context, accountID int64) error {
-	return s.d.Identity.LockAccount(ctx, accountID)
+	_, err := s.d.Identity.LockAccount(ctx, accountID)
+	return err
 }
 
 type snapshot struct {

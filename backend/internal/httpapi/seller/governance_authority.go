@@ -71,6 +71,7 @@ func toAuthorityOrder(o model.AdminAuthorityOrder) *adminpb.AuthorityOrder {
 		CreateTime: timestamppb.New(o.RegisteredAt), Etag: rpc.Etag(o.Version),
 		CanComplete: len(o.Availability.Complete) == 0, CanExtendHold: len(o.Availability.ExtendHold) == 0,
 		CanRevoke: len(o.Availability.Revoke) == 0, RevokeUnavailabilities: authorityUnavailabilities(o.Availability.Revoke),
+		MissingEvidenceProductIds: o.MissingEvidenceProductIDs,
 	}
 	out.Deadline = toDeadline(o.Deadline)
 	if c := o.Completed; c != nil {

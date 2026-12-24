@@ -241,7 +241,7 @@ func (m *Module) BeginDeletion(ctx context.Context, accountID int64) error {
 	return m.account.BeginDeletion(ctx, accountID)
 }
 
-func (m *Module) LockAccount(ctx context.Context, id int64) error {
+func (m *Module) LockAccount(ctx context.Context, id int64) (deleted bool, err error) {
 	return m.account.LockAccount(ctx, id)
 }
 

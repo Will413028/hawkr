@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/agreement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -25,7 +26,7 @@ import (
 )
 
 type Identity interface {
-	LockAccount(context.Context, int64) error
+	LockAccount(context.Context, int64) (bool, error)
 	GrantRole(context.Context, identity.GrantRoleInput) error
 	Account(context.Context, int64) (identity.Account, error)
 }
@@ -39,7 +40,10 @@ type Deps struct {
 	StoreCode func(now time.Time) (int64, error)
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d      Deps
+	retain *retain.Retainer
+}
 
 const maxStoreCodeAttempts = 5
 
@@ -47,7 +51,7 @@ func New(d Deps) *Service {
 	if d.StoreCode == nil {
 		d.StoreCode = RandomStoreCode
 	}
-	return &Service{d: d}
+	return &Service{d: d, retain: retain.New(d.DB, d.Now)}
 }
 
 func RandomStoreCode(now time.Time) (int64, error) {
@@ -77,7 +81,7 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 	}
 	var created store.SellerStore
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {
+		if _, err := s.d.Identity.LockAccount(ctx, in.AccountID); err != nil {
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
@@ -108,6 +112,9 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 			EventID: uuid.NewV7(), OccurredAt: now,
 			StoreID: created.StoreID, StoreCode: created.StoreCode, AccountID: created.AccountID,
 		}); err != nil {
+			return err
+		}
+		if err := s.retain.StoreOpened(ctx, in.AccountID); err != nil {
 			return err
 		}
 		return stint.Invalidate(ctx, s.d.Jobs, created)

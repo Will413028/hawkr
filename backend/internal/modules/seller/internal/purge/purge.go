@@ -63,14 +63,25 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 	return purged, nil
 }
 
-func holds(ctx context.Context, q *store.Queries, ids []int64, now time.Time) (map[int64]bool, error) {
-	rows, err := q.StoreHolds(ctx, store.StoreHoldsParams{StoreIds: ids, Now: now})
+type storeOwner struct{ storeID, accountID int64 }
+
+func (s *Service) holds(ctx context.Context, stores []storeOwner, now time.Time) (map[int64]bool, error) {
+	storeIDs := make([]int64, len(stores))
+	accountIDs := make([]int64, len(stores))
+	for i, st := range stores {
+		storeIDs[i], accountIDs[i] = st.storeID, st.accountID
+	}
+	byStore, err := s.pres.HeldSubjects(ctx, preservation.SubjectStore, storeIDs, now)
 	if err != nil {
 		return nil, err
 	}
-	held := make(map[int64]bool, len(rows))
-	for _, r := range rows {
-		held[r.StoreID] = r.PreservationHold || r.AppealHold
+	byAccount, err := s.pres.HeldSubjects(ctx, preservation.SubjectAccount, accountIDs, now)
+	if err != nil {
+		return nil, err
+	}
+	held := make(map[int64]bool, len(stores))
+	for _, st := range stores {
+		held[st.storeID] = byStore[st.storeID] || byAccount[st.accountID]
 	}
 	return held, nil
 }
@@ -83,7 +94,7 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		params := store.RetireDueStoresParams{
-			Now: now, AppealWindowHours: model.AppealWindowHours, Hours: model.StoreRetireAfterHours, BatchLimit: batchSize, AfterStoreID: after,
+			Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: batchSize, AfterStoreID: after,
 		}
 		due, err := q.RetireDueStores(ctx, params)
 		if err != nil {
@@ -104,7 +115,11 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 		if due, err = q.RetireDueStores(ctx, params); err != nil {
 			return err
 		}
-		held, err := holds(ctx, q, candidates, now)
+		owners := make([]storeOwner, len(due))
+		for i, row := range due {
+			owners[i] = storeOwner{row.StoreID, row.AccountID}
+		}
+		held, err := s.holds(ctx, owners, now)
 		if err != nil {
 			return err
 		}
@@ -243,7 +258,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int6
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		params := store.RetireDueStoresParams{
-			SecondStage: true, Now: now, AppealWindowHours: model.AppealWindowHours, Hours: retention.Hours(retention.StoreClosure), BatchLimit: batchSize, AfterStoreID: after,
+			SecondStage: true, Now: now, Hours: retention.Hours(retention.StoreClosure), BatchLimit: batchSize, AfterStoreID: after,
 		}
 		rows, err := q.RetireDueStores(ctx, params)
 		if err != nil {
@@ -269,7 +284,11 @@ func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int6
 		for i, r := range rechecked {
 			recheck[i] = r.StoreID
 		}
-		held, err := holds(ctx, q, due, now)
+		owners := make([]storeOwner, len(rechecked))
+		for i, r := range rechecked {
+			owners[i] = storeOwner{r.StoreID, r.AccountID}
+		}
+		held, err := s.holds(ctx, owners, now)
 		if err != nil {
 			return err
 		}
@@ -329,18 +348,24 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *int64) (in
 		deleted, candidates, last = 0, 0, nil
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
-		ids, err := q.ExpiredIdentityHashStores(ctx, store.ExpiredIdentityHashStoresParams{
+		rows, err := q.ExpiredIdentityHashStores(ctx, store.ExpiredIdentityHashStoresParams{
 			Now: now, Hours: retention.Hours(retention.IdentityHash), AfterStoreID: after, BatchLimit: batchSize,
 		})
 		if err != nil {
 			return err
 		}
-		candidates = len(ids)
+		candidates = len(rows)
 		if candidates == 0 {
 			return nil
 		}
+		ids := make([]int64, len(rows))
+		owners := make([]storeOwner, len(rows))
+		for i, row := range rows {
+			ids[i], owners[i] = row.StoreID, storeOwner{row.StoreID, row.AccountID}
+		}
 		last = &ids[candidates-1]
-		held, err := holds(ctx, q, ids, now)
+		s.hooks.afterHashCandidates()
+		held, err := s.holds(ctx, owners, now)
 		if err != nil {
 			return err
 		}

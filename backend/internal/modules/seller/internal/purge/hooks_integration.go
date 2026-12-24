@@ -6,6 +6,7 @@ type hooks struct {
 	candidates      func()
 	purgeCandidates func()
 	beforePurge     func()
+	hashCandidates  func()
 }
 
 func (h hooks) afterCandidates() {
@@ -31,3 +32,11 @@ func (h hooks) beforePurgeBatch() {
 }
 
 func (s *Service) SetBeforePurgeBatch(fn func()) { s.hooks.beforePurge = fn }
+
+func (h hooks) afterHashCandidates() {
+	if h.hashCandidates != nil {
+		h.hashCandidates()
+	}
+}
+
+func (s *Service) SetAfterHashCandidates(fn func()) { s.hooks.hashCandidates = fn }

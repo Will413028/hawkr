@@ -188,34 +188,32 @@ func (m *Service) GrantRole(ctx context.Context, in model.GrantRoleInput) error 
 	})
 }
 
-func (m *Service) LockAccount(ctx context.Context, id int64) error {
+func (m *Service) LockAccount(ctx context.Context, id int64) (deleted bool, err error) {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("identity：LockAccount 必須在 transaction 內呼叫")
+		return false, errors.New("identity：LockAccount 必須在 transaction 內呼叫")
 	}
-	_, err := lockLiveAccount(ctx, m.q(ctx), id)
-	if apperr.KindOf(err) != apperr.KindNotFound {
-		return err
+	a, err := m.q(ctx).LockAccountRow(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, errAccountNotFound(id)
 	}
-	_, err = m.Account(ctx, id)
-	return err
+	if err != nil {
+		return false, fmt.Errorf("identity：鎖定帳號：%w", err)
+	}
+	return a.DeletedAt != nil, nil
 }
 
 func (m *Service) ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return false, errors.New("identity：ShareLockAccount 必須在 transaction 內呼叫")
 	}
-	_, err = m.q(ctx).ShareLockLiveAccount(ctx, id)
-	if err == nil {
-		return false, nil
+	deletedAt, err := m.q(ctx).ShareLockAccountRow(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, errAccountNotFound(id)
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if err != nil {
 		return false, fmt.Errorf("identity：共享鎖定帳號：%w", err)
 	}
-	a, err := m.Account(ctx, id)
-	if err != nil {
-		return false, err
-	}
-	return a.Deleted, nil
+	return deletedAt != nil, nil
 }
 
 func lockLiveAccount(ctx context.Context, q *store.Queries, id int64) (store.IdentityAccount, error) {

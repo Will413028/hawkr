@@ -166,7 +166,7 @@
       "id": "authority-order-hold-extension-event-omitted",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/governance/authority.go",
-      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "old": "if err := s.holdExtended(ctx, order, to); err != nil {",
       "new": "if err := error(nil); err != nil {",
       "test": "internal/app ^TestHoldExtendsWithAuthorityHoldUntil$",
       "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
@@ -175,7 +175,7 @@
       "id": "authority-order-completion-extension-event-omitted",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/governance/authority.go",
-      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "old": "if err := s.holdExtended(ctx, order, hold); err != nil {",
       "new": "if err := error(nil); err != nil {",
       "test": "internal/app ^TestCompletingProviderOrderExtendsHold$",
       "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"

@@ -21,6 +21,13 @@ FOR UPDATE;
 -- name: LockEvidenceSnapshotByID :one
 SELECT id, content FROM catalog.evidence_snapshots WHERE id = sqlc.arg(id) FOR UPDATE;
 
+-- name: LockEvidenceSnapshotsOfCapture :many
+SELECT id, content_id
+FROM catalog.evidence_snapshots
+WHERE capture_id = sqlc.arg(capture_id) AND content_kind = 'PRODUCT' AND content_id = ANY(sqlc.arg(product_ids)::uuid[])
+ORDER BY id
+FOR UPDATE;
+
 -- name: ClaimOldEvidenceSnapshots :many
 SELECT id, content FROM catalog.evidence_snapshots WHERE created_at <= sqlc.arg(older_than) AND id > sqlc.arg(after_id)
 ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);

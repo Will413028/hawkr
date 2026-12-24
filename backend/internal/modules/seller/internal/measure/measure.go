@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -25,7 +26,7 @@ import (
 )
 
 type Identity interface {
-	LockAccount(context.Context, int64) error
+	LockAccount(context.Context, int64) (bool, error)
 }
 
 type LinkedIdentities interface {
@@ -62,12 +63,15 @@ type StoreClosures interface {
 }
 
 type Service struct {
-	d     Deps
-	pres  *preservation.Registry
-	hooks requestHooks
+	d      Deps
+	pres   *preservation.Registry
+	retain *retain.Retainer
+	hooks  requestHooks
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now), retain: retain.New(d.DB, d.Now)}
+}
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 

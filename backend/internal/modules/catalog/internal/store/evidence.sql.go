@@ -179,3 +179,41 @@ func (q *Queries) LockEvidenceSnapshotByID(ctx context.Context, id uuid.UUID) (L
 	err := row.Scan(&i.ID, &i.Content)
 	return i, err
 }
+
+const lockEvidenceSnapshotsOfCapture = `-- name: LockEvidenceSnapshotsOfCapture :many
+SELECT id, content_id
+FROM catalog.evidence_snapshots
+WHERE capture_id = $1 AND content_kind = 'PRODUCT' AND content_id = ANY($2::uuid[])
+ORDER BY id
+FOR UPDATE
+`
+
+type LockEvidenceSnapshotsOfCaptureParams struct {
+	CaptureID  uuid.UUID
+	ProductIds []uuid.UUID
+}
+
+type LockEvidenceSnapshotsOfCaptureRow struct {
+	ID        uuid.UUID
+	ContentID uuid.UUID
+}
+
+func (q *Queries) LockEvidenceSnapshotsOfCapture(ctx context.Context, arg LockEvidenceSnapshotsOfCaptureParams) ([]LockEvidenceSnapshotsOfCaptureRow, error) {
+	rows, err := q.db.Query(ctx, lockEvidenceSnapshotsOfCapture, arg.CaptureID, arg.ProductIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockEvidenceSnapshotsOfCaptureRow{}
+	for rows.Next() {
+		var i LockEvidenceSnapshotsOfCaptureRow
+		if err := rows.Scan(&i.ID, &i.ContentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

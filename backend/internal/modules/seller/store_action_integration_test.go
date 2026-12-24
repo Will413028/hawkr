@@ -19,7 +19,7 @@ func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if err := f.identity.LockAccount(ctx, accountID); err != nil {
+		if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
 		return f.module.BeginDeletion(ctx, storeID)

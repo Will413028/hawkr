@@ -472,9 +472,10 @@ type AuthorityOrder struct {
 	// 不能撤銷登記的原因，依優先序；第一個的句子就是 RevokeAuthorityOrder 被拒絕時的訊息。
 	RevokeUnavailabilities []*AuthorityOrderUnavailability `protobuf:"bytes,24,rep,name=revoke_unavailabilities,json=revokeUnavailabilities,proto3" json:"revoke_unavailabilities,omitempty"`
 	// 處理來函的期限，只在 OPEN 時設（義務還在時才輸出）：開始時間是 receive_time，期限是登記時存下的 due_at。
-	Deadline      *v1alpha1.Deadline `protobuf:"bytes,25,opt,name=deadline,proto3" json:"deadline,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Deadline                  *v1alpha1.Deadline `protobuf:"bytes,25,opt,name=deadline,proto3" json:"deadline,omitempty"`
+	MissingEvidenceProductIds []string           `protobuf:"bytes,26,rep,name=missing_evidence_product_ids,json=missingEvidenceProductIds,proto3" json:"missing_evidence_product_ids,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *AuthorityOrder) Reset() {
@@ -678,6 +679,13 @@ func (x *AuthorityOrder) GetRevokeUnavailabilities() []*AuthorityOrderUnavailabi
 func (x *AuthorityOrder) GetDeadline() *v1alpha1.Deadline {
 	if x != nil {
 		return x.Deadline
+	}
+	return nil
+}
+
+func (x *AuthorityOrder) GetMissingEvidenceProductIds() []string {
+	if x != nil {
+		return x.MissingEvidenceProductIds
 	}
 	return nil
 }
@@ -1946,7 +1954,7 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"1hawkr/admin/seller/v1alpha1/authority_order.proto\x12\x1bhawkr.admin.seller.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/api/field_info.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/rpc/error_details.proto\x1a\x16google/type/date.proto\"\xb6\x01\n" +
 	"\x1cAuthorityOrderUnavailability\x12Y\n" +
 	"\x06reason\x18\x01 \x01(\x0e2<.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailableReasonB\x03\xe0A\x03R\x06reason\x12;\n" +
-	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\x93\v\n" +
+	"\amessage\x18\x02 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\amessage\"\xd9\v\n" +
 	"\x0eAuthorityOrder\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1b\n" +
 	"\x06agency\x18\x02 \x01(\tB\x03\xe0A\x03R\x06agency\x12$\n" +
@@ -1979,7 +1987,8 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"\n" +
 	"can_revoke\x18\x17 \x01(\bB\x03\xe0A\x03R\tcanRevoke\x12w\n" +
 	"\x17revoke_unavailabilities\x18\x18 \x03(\v29.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x16revokeUnavailabilities\x12@\n" +
-	"\bdeadline\x18\x19 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\bdeadline\"\xa8\x04\n" +
+	"\bdeadline\x18\x19 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\bdeadline\x12D\n" +
+	"\x1cmissing_evidence_product_ids\x18\x1a \x03(\tB\x03\xe0A\x03R\x19missingEvidenceProductIds\"\xa8\x04\n" +
 	"\x14AuthorityOrderTarget\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +

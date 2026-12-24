@@ -366,7 +366,7 @@ type beforeAccountLock struct {
 	hook func()
 }
 
-func (b *beforeAccountLock) LockAccount(ctx context.Context, id int64) error {
+func (b *beforeAccountLock) LockAccount(ctx context.Context, id int64) (bool, error) {
 	if hook := b.hook; hook != nil {
 		b.hook = nil
 		hook()
@@ -401,9 +401,9 @@ type grantSellerBeforeLock struct {
 func (g *grantSellerBeforeLock) Account(ctx context.Context, id int64) (identity.Account, error) {
 	return g.inner.Account(ctx, id)
 }
-func (g *grantSellerBeforeLock) LockAccount(ctx context.Context, id int64) error {
+func (g *grantSellerBeforeLock) LockAccount(ctx context.Context, id int64) (bool, error) {
 	if err := g.inner.GrantRole(context.Background(), identity.GrantRoleInput{AccountID: g.accountID, Role: identity.RoleSeller}); err != nil {
-		return err
+		return false, err
 	}
 	return g.inner.LockAccount(ctx, id)
 }

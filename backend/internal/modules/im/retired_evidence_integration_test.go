@@ -36,7 +36,7 @@ func TestStoreRetirementKeepsReportCaseHold(t *testing.T) {
 		t.Fatalf("要凍結一份聊天證據：%+v", rows)
 	}
 	snapshotID := rows[0].ID
-	if n := f.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'im' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, caseID); n != 1 {
+	if n := f.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'im' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, caseID); n != 1 {
 		t.Fatalf("檢舉快照應有 indefinite case hold：%d", n)
 	}
 	f.jobs.reset()
@@ -49,7 +49,7 @@ func TestStoreRetirementKeepsReportCaseHold(t *testing.T) {
 	if n := f.jobs.count("im.erase_party"); n != 1 {
 		t.Fatalf("退場事件仍要排聊天抹除 job：%d", n)
 	}
-	if n := f.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'im' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, caseID); n != 1 {
+	if n := f.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'im' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, caseID); n != 1 {
 		t.Fatal("im StoreRetired 不得設定或縮短 REPORT_CASE hold")
 	}
 }

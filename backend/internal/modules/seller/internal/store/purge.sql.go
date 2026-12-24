@@ -35,13 +35,19 @@ func (q *Queries) DeleteExpiredAccountIdentityHashes(ctx context.Context, arg De
 }
 
 const expiredIdentityHashStores = `-- name: ExpiredIdentityHashStores :many
-SELECT DISTINCT a.source_store_id AS store_id
-FROM seller.account_identity_hashes a
-JOIN seller.store_closures c ON c.store_id = a.source_store_id AND c.reopened_at IS NULL
-WHERE $1::timestamptz > c.closed_at + make_interval(hours => $2::int)
-  AND ($3::bigint IS NULL OR a.source_store_id > $3::bigint)
-ORDER BY a.source_store_id
+SELECT s.store_id, s.account_id
+FROM seller.stores s
+WHERE EXISTS (
+    SELECT 1
+    FROM seller.account_identity_hashes a
+    JOIN seller.store_closures c ON c.store_id = a.source_store_id AND c.reopened_at IS NULL
+    WHERE a.source_store_id = s.store_id
+      AND $1::timestamptz > c.closed_at + make_interval(hours => $2::int)
+  )
+  AND ($3::bigint IS NULL OR s.store_id > $3::bigint)
+ORDER BY s.store_id
 LIMIT $4
+FOR UPDATE OF s SKIP LOCKED
 `
 
 type ExpiredIdentityHashStoresParams struct {
@@ -51,7 +57,12 @@ type ExpiredIdentityHashStoresParams struct {
 	BatchLimit   int32
 }
 
-func (q *Queries) ExpiredIdentityHashStores(ctx context.Context, arg ExpiredIdentityHashStoresParams) ([]int64, error) {
+type ExpiredIdentityHashStoresRow struct {
+	StoreID   int64
+	AccountID int64
+}
+
+func (q *Queries) ExpiredIdentityHashStores(ctx context.Context, arg ExpiredIdentityHashStoresParams) ([]ExpiredIdentityHashStoresRow, error) {
 	rows, err := q.db.Query(ctx, expiredIdentityHashStores,
 		arg.Now,
 		arg.Hours,
@@ -62,13 +73,13 @@ func (q *Queries) ExpiredIdentityHashStores(ctx context.Context, arg ExpiredIden
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []ExpiredIdentityHashStoresRow{}
 	for rows.Next() {
-		var store_id int64
-		if err := rows.Scan(&store_id); err != nil {
+		var i ExpiredIdentityHashStoresRow
+		if err := rows.Scan(&i.StoreID, &i.AccountID); err != nil {
 			return nil, err
 		}
-		items = append(items, store_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -208,27 +219,19 @@ WHERE s.status = 'CLOSED'
   AND CASE WHEN $1::boolean THEN s.retired_at IS NOT NULL AND s.pii_purged_at IS NULL ELSE s.retired_at IS NULL END
   AND ($2::bigint[] IS NULL OR s.store_id = ANY($2::bigint[]))
   AND ($3::bigint IS NULL OR s.store_id > $3::bigint)
-  AND $4::timestamptz > CASE
-        WHEN EXISTS (SELECT 1 FROM seller.store_closure_reasons cr WHERE cr.store_id = c.store_id AND cr.closed_at = c.closed_at AND cr.kind = 'TERMINATION')
-        THEN GREATEST(
-          c.closed_at + make_interval(hours => $5::int),
-          (SELECT max(lt.starts_at) FROM seller.measures lt
-           WHERE lt.account_id = s.account_id AND lt.kind = 'TERMINATION' AND lt.status = 'ENFORCED') + make_interval(hours => $6::int))
-        ELSE c.closed_at + make_interval(hours => $5::int)
-      END
+  AND $4::timestamptz > c.closed_at + make_interval(hours => $5::int)
 ORDER BY s.store_id
-LIMIT $7
+LIMIT $6
 FOR UPDATE OF s SKIP LOCKED
 `
 
 type RetireDueStoresParams struct {
-	SecondStage       bool
-	StoreIds          []int64
-	AfterStoreID      *int64
-	Now               time.Time
-	Hours             int32
-	AppealWindowHours int32
-	BatchLimit        int32
+	SecondStage  bool
+	StoreIds     []int64
+	AfterStoreID *int64
+	Now          time.Time
+	Hours        int32
+	BatchLimit   int32
 }
 
 type RetireDueStoresRow struct {
@@ -246,7 +249,6 @@ func (q *Queries) RetireDueStores(ctx context.Context, arg RetireDueStoresParams
 		arg.AfterStoreID,
 		arg.Now,
 		arg.Hours,
-		arg.AppealWindowHours,
 		arg.BatchLimit,
 	)
 	if err != nil {
@@ -306,60 +308,6 @@ func (q *Queries) RetireStores(ctx context.Context, arg RetireStoresParams) ([]i
 			return nil, err
 		}
 		items = append(items, store_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const storeHolds = `-- name: StoreHolds :many
-SELECT s.store_id,
-       EXISTS (
-         SELECT 1
-         FROM seller.measures tm
-         WHERE tm.account_id = s.account_id AND tm.kind = 'TERMINATION' AND tm.status = 'ENFORCED'
-           AND EXISTS (
-             SELECT 1 FROM seller.measure_requests r
-             WHERE r.state = 'PENDING' AND r.measure_id IN (tm.id, tm.derived_from_measure_id)
-           )
-       )::boolean AS appeal_hold,
-       EXISTS (
-         SELECT 1
-         FROM seller.authority_order_targets pt
-         JOIN seller.authority_orders po ON po.id = pt.order_id
-         WHERE pt.account_id = s.account_id AND (pt.store_id IS NULL OR pt.store_id = s.store_id)
-           AND po.revoked_at IS NULL AND po.hold_until > $1::timestamptz
-       )::boolean AS preservation_hold
-FROM seller.stores s
-WHERE s.store_id = ANY($2::bigint[])
-ORDER BY s.store_id
-`
-
-type StoreHoldsParams struct {
-	Now      time.Time
-	StoreIds []int64
-}
-
-type StoreHoldsRow struct {
-	StoreID          int64
-	AppealHold       bool
-	PreservationHold bool
-}
-
-func (q *Queries) StoreHolds(ctx context.Context, arg StoreHoldsParams) ([]StoreHoldsRow, error) {
-	rows, err := q.db.Query(ctx, storeHolds, arg.Now, arg.StoreIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []StoreHoldsRow{}
-	for rows.Next() {
-		var i StoreHoldsRow
-		if err := rows.Scan(&i.StoreID, &i.AppealHold, &i.PreservationHold); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

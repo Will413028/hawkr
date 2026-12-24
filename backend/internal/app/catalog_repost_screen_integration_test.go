@@ -151,7 +151,7 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct(t *tes
 	if snapshotID == nil {
 		t.Fatal("低信心待審沒有凍結證據快照")
 	}
-	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE snapshot_id = $1 AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2`, *snapshotID, reviewID); got != 1 {
+	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE subject_id = ($1::uuid)::text AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2`, *snapshotID, reviewID); got != 1 {
 		t.Fatalf("待審快照的 MATCH_REVIEW 保全數 = %d，預期 1", got)
 	}
 	snap, err := r.catalog.GetEvidenceSnapshot(context.Background(), *snapshotID)
@@ -228,7 +228,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			if len(stored) != 1 || !slices.Equal(stored[0], frozen[:]) {
 				t.Fatalf("確認後登記的指紋 = %x，預期快照凍結的 %x", stored, frozen)
 			}
-			if got := r.count(`SELECT count(*) FROM preservation.holds WHERE snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2`, *snapshotID, measureID); got != 1 {
+			if got := r.count(`SELECT count(*) FROM preservation.holds WHERE subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2`, *snapshotID, measureID); got != 1 {
 				t.Fatalf("確認後快照的措施保全數 = %d，預期 1", got)
 			}
 		})
@@ -412,7 +412,7 @@ func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 	if snapshotID == nil {
 		t.Fatal("待審沒有帶快照")
 	}
-	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
+	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
 		t.Fatalf("待審快照沒有在同一個交易帶著自己的 MATCH_REVIEW 保全：%d", got)
 	}
 	r.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '48 hours' WHERE product_id = $1`, p.ID)
@@ -430,7 +430,7 @@ func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 		t.Fatal("快照沒有圖片")
 	}
 	secureID := frozen.Content.Gallery[0].SecureAssetID
-	r.exec(`DELETE FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1`, *snapshotID)
+	r.exec(`DELETE FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text`, *snapshotID)
 	if _, err := r.catalog.RunEvidenceCleanup(context.Background()); err != nil {
 		t.Fatal(err)
 	}

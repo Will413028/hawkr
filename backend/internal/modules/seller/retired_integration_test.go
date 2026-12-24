@@ -80,8 +80,8 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 			EvidenceRef: &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID},
 		}})
 		_, err := f.db.Pool().Exec(ctx, `
-			INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, until, placed_at)
-			VALUES ('social', $1, 'MEASURE', $2, NULL, $3)`, snapshotID, measure.ID, f.now)
+			INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, until, placed_at)
+			VALUES ('EVIDENCE_SNAPSHOT', 'social', ($1::uuid)::text, 'MEASURE', $2, NULL, $3)`, snapshotID, measure.ID, f.now)
 		must(t, err)
 		_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 		must(t, err)
@@ -101,7 +101,7 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 		var until time.Time
 		if err := f.db.Conn(ctx).QueryRow(ctx, `
 			SELECT until FROM preservation.holds
-			WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2`, hold.snapshot, hold.measureID).Scan(&until); err != nil {
+			WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2`, hold.snapshot, hold.measureID).Scan(&until); err != nil {
 			t.Fatal(err)
 		}
 		if !until.Equal(f.now.Add(retention.Period(retention.StoreClosure))) {

@@ -776,7 +776,7 @@ func TestDeletionParticipantIdempotency(t *testing.T) {
 	accountID, s := f.open(t)
 	f.jobs.args = nil
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if err := f.identity.LockAccount(ctx, accountID); err != nil {
+		if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
 		if err := f.module.BeginDeletion(ctx, s.StoreID); err != nil {
@@ -795,7 +795,7 @@ func TestDeletionParticipantIdempotency(t *testing.T) {
 	}
 	for range 2 {
 		must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-			if err := f.identity.LockAccount(ctx, accountID); err != nil {
+			if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
 				return err
 			}
 			return f.module.CloseForDeletion(ctx, s.StoreID)
@@ -1016,7 +1016,7 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 
 	pendingAccount, pending := f.open(t)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if err := f.identity.LockAccount(ctx, pendingAccount); err != nil {
+		if _, err := f.identity.LockAccount(ctx, pendingAccount); err != nil {
 			return err
 		}
 		return f.module.BeginDeletion(ctx, pending.StoreID)

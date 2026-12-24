@@ -550,7 +550,7 @@ func seedCase(t *testing.T, d *db.DB, c modCase, contentID *uuid.UUID, buyerID *
 			VALUES ($1, $2, $3, $4, 1, 'STORE', 1, $5, '{"body":"測試內容"}'::jsonb, $6, $5)`, snapshotID, c.id, c.target, *contentID, c.opened, hash[:])
 		must(t, err)
 	}
-	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, placed_at) VALUES ($1, $2, 'REPORT_CASE', $3, $4)`, map[string]string{"SOCIAL": "social", "BUYER": "buyer"}[owner], snapshotID, c.id, c.opened)
+	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at) VALUES ('EVIDENCE_SNAPSHOT', $1, ($2::uuid)::text, 'REPORT_CASE', $3, $4)`, map[string]string{"SOCIAL": "social", "BUYER": "buyer"}[owner], snapshotID, c.id, c.opened)
 	must(t, err)
 	for i := 0; i < c.reports; i++ {
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, category, evidence_owner_kind, evidence_snapshot_id, created_at) VALUES ($1, $2, $3, 'SPAM', $4, $5, $6)`,

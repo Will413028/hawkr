@@ -211,7 +211,7 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost(t *testin
 	if snapshotID == nil {
 		t.Fatal("低信心待審沒有凍結證據快照")
 	}
-	if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2`, *snapshotID, reviewID); got != 1 {
+	if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2`, *snapshotID, reviewID); got != 1 {
 		t.Fatalf("待審快照的 MATCH_REVIEW 保全數 = %d，預期 1", got)
 	}
 	snaps := mustV[[]social.EvidenceSnapshot](t)(w.module.EvidenceSnapshotsByIDs(context.Background(), []uuid.UUID{*snapshotID}))
@@ -313,7 +313,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			if !slices.Equal(hash, frozen[:]) || title != repostBody {
 				t.Fatalf("確認後登記的指紋 = %x %q，預期快照凍結的 %x %q", hash, title, frozen, repostBody)
 			}
-			if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2`, *snapshotID, measureID); got != 1 {
+			if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2`, *snapshotID, measureID); got != 1 {
 				t.Fatalf("確認後快照的措施保全數 = %d，預期 1", got)
 			}
 		})
@@ -423,7 +423,7 @@ func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 	if snapshotID == nil {
 		t.Fatal("待審沒有帶快照")
 	}
-	if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
+	if got := w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
 		t.Fatalf("待審快照沒有在同一個交易帶著自己的 MATCH_REVIEW 保全：%d", got)
 	}
 	w.exec(t, `UPDATE social.evidence_snapshots SET created_at = created_at - interval '48 hours' WHERE content_id = $1`, p.ID)
@@ -433,7 +433,7 @@ func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 		t.Fatalf("有 MATCH_REVIEW 保全的快照被清掉：剩 %d", got)
 	}
 	requestsBefore := w.scalar(t, `SELECT count(*) FROM media.asset_deletion_requests`)
-	w.exec(t, `DELETE FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1`, *snapshotID)
+	w.exec(t, `DELETE FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text`, *snapshotID)
 	_, err = w.module.CleanupEvidence(context.Background())
 	must(t, err)
 	if got := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE id = $1`, *snapshotID); got != 0 {

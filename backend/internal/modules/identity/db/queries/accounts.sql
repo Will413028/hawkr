@@ -4,11 +4,14 @@ SELECT * FROM identity.accounts WHERE id = $1;
 -- name: GetAccounts :many
 SELECT * FROM identity.accounts WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id;
 
+-- name: LockAccountRow :one
+SELECT * FROM identity.accounts WHERE id = $1 FOR UPDATE;
+
 -- name: LockLiveAccount :one
 SELECT * FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE;
 
--- name: ShareLockLiveAccount :one
-SELECT id FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR SHARE;
+-- name: ShareLockAccountRow :one
+SELECT deleted_at FROM identity.accounts WHERE id = $1 FOR SHARE;
 
 -- name: SuspendAccount :execrows
 UPDATE identity.accounts

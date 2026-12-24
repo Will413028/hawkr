@@ -333,7 +333,7 @@ func TestHoldsPlaceLocksAndRequiresTheSnapshot(t *testing.T) {
 		t.Fatalf("locked = %d, want every Place to take the snapshot lock", locked)
 	}
 	var n int
-	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1`, id).Scan(&n); err != nil || n != 2 {
+	if err := w.d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text`, id).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("holds = %d err=%v, want 2", n, err)
 	}
 	none := evidence.Holds{Registry: w.reg, Owner: preservation.OwnerSocial}

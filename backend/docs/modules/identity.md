@@ -43,7 +43,7 @@
   - 等待刪除時仍可登入，但 `GrantRole` 回 FailedPrecondition。
   - `DeleteAccount` 清掉等待的狀態；`accounts_deletion_pending_check` 保證已刪除的帳號沒有等待狀態。
   - 狀態在 identity，流程在 offboarding（ADR `docs/adr/2026-12-24-offboarding-process-manager-consolidated.md` 的修訂）。
-- 跨模組的刪帳流程（offboarding 刪帳並關閉買家）在自己的 transaction 內以 `LockAccount` 取同一把帳號列鎖，再讀角色或呼叫參與者。`DeleteAccount` 只由 offboarding 呼叫，其他入口不得直接刪帳號。
+- 跨模組的刪帳流程（offboarding 刪帳並關閉買家）在自己的 transaction 內以 `LockAccount` 取同一把帳號列鎖，再讀角色或呼叫參與者。`LockAccount`／`ShareLockAccount` 對已刪除的帳號也鎖到列，是否已刪除由回傳值表示。`DeleteAccount` 只由 offboarding 呼叫，其他入口不得直接刪帳號。
 - Google 或 LINE 停擺時新登入失敗；已登入的使用者不受影響，session 只靠我方資料庫。
 
 ## 5. 管理員與管理員角色

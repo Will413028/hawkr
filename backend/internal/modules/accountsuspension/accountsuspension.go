@@ -45,7 +45,7 @@ type Suspension = identity.AccountSuspension
 func (m *Module) Suspend(ctx context.Context, accountID int64, rec Record) (Suspension, error) {
 	var out Suspension
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := m.d.Identity.LockAccount(ctx, accountID); err != nil {
+		if _, err := m.d.Identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
 		if err := m.requireNoStore(ctx, accountID); err != nil {
@@ -70,7 +70,7 @@ func (m *Module) Suspend(ctx context.Context, accountID int64, rec Record) (Susp
 
 func (m *Module) Unsuspend(ctx context.Context, accountID int64, reason string) (released bool, err error) {
 	err = m.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := m.d.Identity.LockAccount(ctx, accountID); err != nil {
+		if _, err := m.d.Identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
 		s, ok, err := m.d.Identity.UnsuspendAccount(ctx, accountID, reason)

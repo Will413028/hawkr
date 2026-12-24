@@ -30,6 +30,10 @@ func (noCatalogSeller) linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int
 	return nil, errors.New("app test: seller identity lookup is not wired")
 }
 
+func (noCatalogSeller) recordMissingEvidence(context.Context, uuid.UUID, []uuid.UUID) error {
+	return nil
+}
+
 func (noCatalogSeller) storeCurrency(context.Context, int64) (string, error) { return "TWD", nil }
 
 type noCatalogMatcher struct{}

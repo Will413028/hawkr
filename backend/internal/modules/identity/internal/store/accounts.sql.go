@@ -186,6 +186,27 @@ func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]I
 	return items, nil
 }
 
+const lockAccountRow = `-- name: LockAccountRow :one
+SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockAccountRow(ctx context.Context, id int64) (IdentityAccount, error) {
+	row := q.db.QueryRow(ctx, lockAccountRow, id)
+	var i IdentityAccount
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.SelfEnteredEmail,
+		&i.SuspendedAt,
+		&i.DeletedAt,
+		&i.DeletionPendingAt,
+		&i.PreferredLocale,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockLiveAccount = `-- name: LockLiveAccount :one
 SELECT id, email, self_entered_email, suspended_at, deleted_at, deletion_pending_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `
@@ -266,15 +287,15 @@ func (q *Queries) SetSelfEnteredEmail(ctx context.Context, arg SetSelfEnteredEma
 	return result.RowsAffected(), nil
 }
 
-const shareLockLiveAccount = `-- name: ShareLockLiveAccount :one
-SELECT id FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR SHARE
+const shareLockAccountRow = `-- name: ShareLockAccountRow :one
+SELECT deleted_at FROM identity.accounts WHERE id = $1 FOR SHARE
 `
 
-func (q *Queries) ShareLockLiveAccount(ctx context.Context, id int64) (int64, error) {
-	row := q.db.QueryRow(ctx, shareLockLiveAccount, id)
-	var id_2 int64
-	err := row.Scan(&id_2)
-	return id_2, err
+func (q *Queries) ShareLockAccountRow(ctx context.Context, id int64) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, shareLockAccountRow, id)
+	var deleted_at *time.Time
+	err := row.Scan(&deleted_at)
+	return deleted_at, err
 }
 
 const suspendAccount = `-- name: SuspendAccount :execrows

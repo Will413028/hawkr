@@ -395,7 +395,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			}
 			if identityLocked {
 				for _, accountID := range lockedAccounts {
-					if err := s.d.Identity.LockAccount(ctx, accountID); err != nil {
+					if _, err := s.d.Identity.LockAccount(ctx, accountID); err != nil {
 						return err
 					}
 				}

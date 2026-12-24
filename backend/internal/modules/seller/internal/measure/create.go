@@ -737,6 +737,14 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 		if err := closing.ScheduleTermination(ctx, s.d.Jobs, row.ID, row.StartsAt); err != nil {
 			return err
 		}
+		if err := s.retain.TerminationClosedStores(ctx, locked.AccountID); err != nil {
+			return err
+		}
+		if source := in.Termination.SourceMeasureID; source != nil {
+			if err := s.retain.LinkedTerminationCreated(ctx, *source, locked.AccountID); err != nil {
+				return err
+			}
+		}
 	}
 	immediate := in.Termination == nil || in.Termination.Ground != model.GroundNotice
 	if immediate {
@@ -765,7 +773,7 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.Cre
 		accounts = append(accounts, source.AccountID)
 	}
 	if in.Kind.Restrictive() {
-		if err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
+		if _, err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
 			return store.SellerStore{}, err
 		}
 	}

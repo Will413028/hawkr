@@ -25,7 +25,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type accounts struct{}
 
-func (accounts) LockAccount(context.Context, int64) error                   { return nil }
+func (accounts) LockAccount(context.Context, int64) (bool, error)           { return false, nil }
 func (accounts) RemoveRole(context.Context, identity.RemoveRoleInput) error { return nil }
 func (accounts) GrantRole(context.Context, identity.GrantRoleInput) error   { return nil }
 func (accounts) Account(_ context.Context, id int64) (identity.Account, error) {

@@ -572,6 +572,26 @@ test("詳情：按鈕只看 can_*；沒有 can_* 時只有建立措施的入口"
 	assert.ok(buttonByText("延長保存"));
 });
 
+test("詳情：有缺漏的證據才顯示部分證據已清除與商品清單", async () => {
+	await open(DetailPage, transportWith({}), PARAMS);
+	assert.ok(!bodyText().includes("部分證據已清除"));
+	await open(
+		DetailPage,
+		transportWith({
+			getAuthorityOrder: () => ({
+				order: order({ missingEvidenceProductIds: ["p-1", "p-2"] }),
+			}),
+		}),
+		PARAMS,
+	);
+	assert.ok(bodyText().includes("部分證據已清除"));
+	assert.ok(
+		bodyText().includes(
+			"延長保存期限時，下列商品的證據快照已經清除，無法復原：商品 p-1、商品 p-2",
+		),
+	);
+});
+
 test("詳情：讀取失敗顯示失敗句與重試", async () => {
 	let calls = 0;
 	await open(

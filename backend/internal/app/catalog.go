@@ -26,7 +26,7 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
 		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, ShippingProfileInStore: lookup.shippingProfileInStore, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
-		StoreAccount: storeAccount, LockStoreNotRetired: lockStore,
+		StoreAccount: storeAccount, LockStoreNotRetired: lockStore, RecordMissingEvidence: lookup.recordMissingEvidence,
 	})
 }
 
@@ -38,6 +38,7 @@ type catalogSeller interface {
 	assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	storeCurrency(context.Context, int64) (string, error)
+	recordMissingEvidence(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
 type sellerMeasureLookup struct{ module *seller.Module }
@@ -85,6 +86,13 @@ func (l *sellerMeasureLookup) storeCurrency(ctx context.Context, storeID int64) 
 		return "", errors.New("catalog: seller store currency lookup is not bound")
 	}
 	return l.module.StoreCurrency(ctx, storeID)
+}
+
+func (l *sellerMeasureLookup) recordMissingEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) error {
+	if l.module == nil {
+		return errors.New("catalog: seller missing evidence record is not bound")
+	}
+	return l.module.RecordAuthorityOrderMissingEvidence(ctx, orderID, productIDs)
 }
 
 func (l *sellerMeasureLookup) linkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {

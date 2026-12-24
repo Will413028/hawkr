@@ -56,7 +56,9 @@ import {
 	authorityStateText,
 	holdExtensionText,
 	holdUntilText,
+	MISSING_EVIDENCE_TITLE,
 	measureStoreOptions,
+	missingEvidenceText,
 	NO_SELLER_DATA_TEXT,
 	revokedText,
 	targetLabel,
@@ -386,6 +388,12 @@ export default function AuthorityOrderDetailPage() {
 						</li>
 					))}
 				</ul>
+				{order.missingEvidenceProductIds.length > 0 && (
+					<div role="status">
+						<strong>{MISSING_EVIDENCE_TITLE}</strong>
+						<p>{missingEvidenceText(order.missingEvidenceProductIds)}</p>
+					</div>
+				)}
 			</Section>
 
 			<Section id="authority-handling-title" icon="account_tree" title="處理">

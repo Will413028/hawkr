@@ -95,6 +95,23 @@ type txKey struct{}
 
 type lockWaitKey struct{}
 
+type commitKey struct{}
+
+type commitHooks struct {
+	fns []func(context.Context) error
+}
+
+var ErrBeforeCommitWithoutTx = errors.New("db：BeforeCommit 必須在 InTx 開的 transaction 內呼叫")
+
+func BeforeCommit(ctx context.Context, fn func(ctx context.Context) error) error {
+	hooks, ok := ctx.Value(commitKey{}).(*commitHooks)
+	if _, inTx := TxFrom(ctx); !inTx || !ok {
+		return ErrBeforeCommitWithoutTx
+	}
+	hooks.fns = append(hooks.fns, fn)
+	return nil
+}
+
 func WithLockWait(ctx context.Context, limit time.Duration) context.Context {
 	return context.WithValue(ctx, lockWaitKey{}, limit)
 }
@@ -174,8 +191,15 @@ func (d *DB) runTx(ctx context.Context, fn func(ctx context.Context) error) (err
 			return fmt.Errorf("db：設定等鎖上限：%w", err)
 		}
 	}
-	if err := fn(context.WithValue(ctx, txKey{}, tx)); err != nil {
+	hooks := &commitHooks{}
+	txCtx := context.WithValue(context.WithValue(ctx, txKey{}, tx), commitKey{}, hooks)
+	if err := fn(txCtx); err != nil {
 		return err
+	}
+	for i := 0; i < len(hooks.fns); i++ {
+		if err := hooks.fns[i](txCtx); err != nil {
+			return err
+		}
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return fmt.Errorf("db：commit：%w", err)
@@ -224,6 +248,16 @@ func (d *DB) InSavepoint(ctx context.Context, fn func(ctx context.Context) error
 	if err != nil {
 		return fmt.Errorf("db：開始 savepoint：%w", err)
 	}
+	hooks, _ := ctx.Value(commitKey{}).(*commitHooks)
+	registered := 0
+	if hooks != nil {
+		registered = len(hooks.fns)
+	}
+	defer func() {
+		if err != nil && hooks != nil {
+			hooks.fns = hooks.fns[:registered]
+		}
+	}()
 	defer func() {
 		if p := recover(); p != nil {
 			_ = sp.Rollback(context.WithoutCancel(ctx))

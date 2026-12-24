@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
@@ -19,10 +20,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Identity interface {
-	LockAccount(context.Context, int64) error
+	LockAccount(context.Context, int64) (bool, error)
 	RemoveRole(context.Context, identity.RemoveRoleInput) error
 	GrantRole(context.Context, identity.GrantRoleInput) error
 	Account(context.Context, int64) (identity.Account, error)
@@ -36,9 +38,15 @@ type Deps struct {
 	Now      func() time.Time
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d      Deps
+	pres   *preservation.Registry
+	retain *retain.Retainer
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now), retain: retain.New(d.DB, d.Now)}
+}
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 
@@ -147,7 +155,7 @@ func (s *Service) CloseIfClosing(ctx context.Context, storeID int64) (bool, erro
 	if err != nil {
 		return false, model.Error(err)
 	}
-	if err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
+	if _, err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
 		return false, err
 	}
 	current, err := stint.LockAccountOf(ctx, q, storeID)
@@ -185,7 +193,7 @@ func (s *Service) changeOwnStore(ctx context.Context, accountID int64, change fu
 	}
 	var out model.Store
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.d.Identity.LockAccount(ctx, accountID); err != nil {
+		if _, err := s.d.Identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
@@ -320,6 +328,9 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 	if err != nil {
 		return err
 	}
+	if err := s.retain.TerminationClosedStores(ctx, current.AccountID); err != nil {
+		return err
+	}
 	if ended > 0 {
 		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, current.AccountID, now); err != nil {
 			return err
@@ -352,6 +363,9 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID in
 			return 0, err
 		}
 		if err := suspension.WriteRestriction(ctx, q, m.ID); err != nil {
+			return 0, err
+		}
+		if err := s.retain.MeasureEnded(ctx, m.ID); err != nil {
 			return 0, err
 		}
 		if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{
@@ -412,17 +426,17 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 		}
 	}
 	due, err := q.RetireDueStores(ctx, store.RetireDueStoresParams{
-		StoreIds: []int64{target.StoreID}, Now: now, AppealWindowHours: model.AppealWindowHours, Hours: model.StoreRetireAfterHours, BatchLimit: 1,
+		StoreIds: []int64{target.StoreID}, Now: now, Hours: model.StoreRetireAfterHours, BatchLimit: 1,
 	})
 	if err != nil {
 		return 0, err
 	}
 	if len(due) > 0 {
-		held, err := q.StoreHolds(ctx, store.StoreHoldsParams{StoreIds: []int64{target.StoreID}, Now: now})
+		held, err := s.pres.HeldSubjects(ctx, preservation.SubjectStore, []int64{target.StoreID}, now, preservation.HolderMeasure, preservation.HolderAppeal)
 		if err != nil {
 			return 0, err
 		}
-		if len(held) == 0 || !held[0].AppealHold {
+		if !held[target.StoreID] {
 			return 0, nil
 		}
 	}

@@ -66,6 +66,11 @@ type SellerAuthorityOrderHoldExtension struct {
 	CreatedAt time.Time
 }
 
+type SellerAuthorityOrderMissingEvidence struct {
+	OrderID   uuid.UUID
+	ProductID uuid.UUID
+}
+
 type SellerAuthorityOrderPrepurgedStore struct {
 	OrderID uuid.UUID
 	StoreID int64

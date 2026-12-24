@@ -456,6 +456,12 @@ CREATE TABLE seller.authority_order_prepurged_stores (
     PRIMARY KEY (order_id, store_id)
 );
 
+CREATE TABLE seller.authority_order_missing_evidence (
+    order_id UUID NOT NULL REFERENCES seller.authority_orders (id),
+    product_id UUID NOT NULL,
+    PRIMARY KEY (order_id, product_id)
+);
+
 CREATE TABLE seller.authority_target_notice_history (
     order_id             UUID NOT NULL,
     position             SMALLINT NOT NULL,

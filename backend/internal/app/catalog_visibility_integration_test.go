@@ -136,7 +136,7 @@ func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 		t.Fatalf("recorded uploader=%d, store account=%d, media calls=%v", recordedAccountID, accountID, f.media.Calls())
 	}
 	var until time.Time
-	if err := f.d.Pool().QueryRow(context.Background(), "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&until); err != nil {
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&until); err != nil {
 		t.Fatal(err)
 	}
 	if !until.Equal(order.HoldUntil) {
@@ -148,7 +148,7 @@ func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	var holds int
-	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM preservation.holds WHERE snapshot_id = $1 AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&holds); err != nil || holds != 1 {
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM preservation.holds WHERE subject_id = ($1::uuid)::text AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&holds); err != nil || holds != 1 {
 		t.Fatalf("store retirement holds=%d err=%v", holds, err)
 	}
 }
@@ -199,6 +199,90 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 	}
 	if after.ShippingProfileID != nil {
 		t.Fatalf("刪除設定檔後商品要回到預設：%v", *after.ShippingProfileID)
+	}
+}
+
+func (f *visibilityFixture) extendOrder(order seller.AdminAuthorityOrder) seller.AdminAuthorityOrder {
+	f.t.Helper()
+	updated, err := f.seller.ExtendAuthorityOrderHold(context.Background(), seller.ExtendAuthorityOrderHoldInput{
+		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return updated
+}
+
+func TestExtendingAnOrderWithoutNamedProductsReportsNothingMissing(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	storeID, accountID := f.store()
+	order := f.authorityOrder(storeID, accountID, nil, seller.AuthorityDataRequest)
+	if got := f.extendOrder(order).MissingEvidenceProductIDs; len(got) != 0 {
+		t.Fatalf("missing=%v", got)
+	}
+}
+
+func TestExtendingAnOrderReportsOnlyTheSweptSnapshot(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	kept, swept := f.productWithoutImages(storeID, accountID), f.productWithoutImages(storeID, accountID)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{kept.ID, swept.ID}, seller.AuthorityRestrictProduct)
+	if _, err := f.d.Pool().Exec(ctx, "DELETE FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, swept.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.extendOrder(order).MissingEvidenceProductIDs; !slices.Equal(got, []string{swept.ID.String()}) {
+		t.Fatalf("missing=%v, want %s", got, swept.ID)
+	}
+}
+
+func TestExtendingAnOrderWaitsForTheSweepHoldingTheSnapshot(t *testing.T) {
+	t.Parallel()
+	f := newVisibilityFixture(t)
+	ctx := context.Background()
+	storeID, accountID := f.store()
+	p := f.productWithoutImages(storeID, accountID)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	sweep, err := f.d.Pool().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sweep.Rollback(ctx) }()
+	if _, err := sweep.Exec(ctx, "DELETE FROM catalog.evidence_snapshots WHERE capture_id = $1", order.ID); err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		order seller.AdminAuthorityOrder
+		err   error
+	}
+	done := make(chan result, 1)
+	go func() {
+		updated, err := f.seller.ExtendAuthorityOrderHold(ctx, seller.ExtendAuthorityOrderHoldInput{
+			ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
+		})
+		done <- result{updated, err}
+	}()
+	deadline := time.After(10 * time.Second)
+	for waiting := 0; waiting == 0; {
+		select {
+		case r := <-done:
+			t.Fatalf("延長沒有等清除端：missing=%v err=%v", r.order.MissingEvidenceProductIDs, r.err)
+		case <-deadline:
+			t.Fatal("等不到延長被擋住")
+		case <-time.After(20 * time.Millisecond):
+		}
+		if err := f.d.Pool().QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := sweep.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r := <-done
+	if r.err != nil || !slices.Equal(r.order.MissingEvidenceProductIDs, []string{p.ID.String()}) {
+		t.Fatalf("missing=%v err=%v", r.order.MissingEvidenceProductIDs, r.err)
 	}
 }
 
@@ -715,7 +799,7 @@ func TestRevokeMakesActiveProductVisibleAgain(t *testing.T) {
 	snapshot, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID)
 	var until time.Time
 	if err == nil {
-		err = f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until)
+		err = f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until)
 	}
 	if err != nil || !until.Equal(f.now.Add(184*24*time.Hour)) || snapshot.Content.Title != p.Title {
 		t.Fatalf("撤銷時間起算的集中保留期限錯誤：snapshot=%+v until=%v err=%v", snapshot, until, err)
@@ -833,7 +917,7 @@ func TestSnapshotCleanupMarksCopiesDeletedAfterRetention(t *testing.T) {
 	f.now = f.now.Add(30 * 24 * time.Hour)
 	f.revoke(measure)
 	var until time.Time
-	if err := f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until); err != nil || !until.Equal(f.now.Add(184*24*time.Hour)) {
+	if err := f.d.Pool().QueryRow(ctx, "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2", snapshotID, measure.ID).Scan(&until); err != nil || !until.Equal(f.now.Add(184*24*time.Hour)) {
 		t.Fatalf("撤銷後集中 hold 未設定 184 天期限：until=%v err=%v", until, err)
 	}
 	f.now = until.Add(time.Nanosecond)
