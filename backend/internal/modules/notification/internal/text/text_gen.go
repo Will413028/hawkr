@@ -898,16 +898,12 @@ func OrderStoreClosedBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
 }
 
-type OrderStoreClosedBuyerUnpaidArgs struct {
-	OrderNo string
-}
-
-func OrderStoreClosedBuyerUnpaid(l uitext.Locale, a OrderStoreClosedBuyerUnpaidArgs) uitext.Message {
+func OrderStoreClosedBuyerUnpaid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because the seller stopped operating.", Locale: uitext.EN}
+		return uitext.Message{Text: "Your unpaid orders were cancelled because one of the sellers stopped operating. See your orders for details.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因賣家停止營業而取消。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "你尚未付款的訂單，因其中一間賣家停止營業而取消。請到訂單頁查看。", Locale: uitext.ZhTW}
 }
 
 func OrderStoreSuspendedBuyerBody(l uitext.Locale) uitext.Message {
@@ -1523,9 +1519,9 @@ type StoreClosedBodyArgs struct {
 func StoreClosedBody(l uitext.Locale, a StoreClosedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store closed on " + a.Time + ". Payments that haven't been paid out yet will still be processed. Check the Seller Center for details.", Locale: uitext.EN}
+		return uitext.Message{Text: "Your store closed on " + a.Time + ". Payments that haven't been paid out yet will still be processed. See your account page for details.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "你的商店已於 " + a.Time + " 關閉。還沒撥出的款項會繼續處理，請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "你的商店已於 " + a.Time + " 關閉。還沒撥出的款項會繼續處理，請到帳號頁面查看。", Locale: uitext.ZhTW}
 }
 
 func StoreClosedTitle(l uitext.Locale) uitext.Message {

@@ -215,7 +215,7 @@ var orderStoreClosedBuyer = Define(Definition[OrderStoreClosedParams]{
 		return BuyerRecipient(ctx, r, p.BuyerID)
 	},
 	Text: func(l uitext.Locale, p OrderStoreClosedParams) (Content, error) {
-		body := text.OrderStoreClosedBuyerUnpaid(l, text.OrderStoreClosedBuyerUnpaidArgs{OrderNo: p.OrderNo})
+		body := text.OrderStoreClosedBuyerUnpaid(l)
 		if p.Refunded {
 			body = text.OrderStoreClosedBuyerPaid(l, text.OrderStoreClosedBuyerPaidArgs{OrderNo: p.OrderNo})
 		}

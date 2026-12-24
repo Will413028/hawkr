@@ -61,7 +61,7 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			name: "store closed cancels the unpaid order", typ: "order_store_closed_buyer", locale: uitext.ZhTW,
 			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","refunded":false,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
-				Title: "訂單已取消", Body: "訂單 O7K3M9Q2X4ZB 因賣家停止營業而取消。", DeepLink: "/account/orders/O7K3M9Q2X4ZB",
+				Title: "訂單已取消", Body: "你尚未付款的訂單，因其中一間賣家停止營業而取消。請到訂單頁查看。", DeepLink: "/account/orders/O7K3M9Q2X4ZB",
 				Presentation: model.PresentationOrder, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
 			},
 		},
@@ -77,7 +77,7 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			name: "store closed unpaid in English", typ: "order_store_closed_buyer", locale: uitext.EN,
 			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","refunded":false,"occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
-				Title: "Order cancelled", Body: "Order O7K3M9Q2X4ZB was cancelled because the seller stopped operating.", DeepLink: "/en/account/orders/O7K3M9Q2X4ZB",
+				Title: "Order cancelled", Body: "Your unpaid orders were cancelled because one of the sellers stopped operating. See your orders for details.", DeepLink: "/en/account/orders/O7K3M9Q2X4ZB",
 				Presentation: model.PresentationOrder, StateHint: model.StateHintOrder, Locale: uitext.EN,
 			},
 		},

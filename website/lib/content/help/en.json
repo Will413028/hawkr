@@ -541,7 +541,7 @@
 						},
 						"notes": {
 							"apply": "Text fields take effect only after saving. The picture and background apply once you confirm the upload.",
-							"close": "Closing your store hides it and its products and removes your seller role; your account and buyer side remain. You can't close with unfinished orders, and it can't be undone."
+							"close": "Closing your store stops new orders right away and hides the store and its products. The store closes for good once existing orders and after-sales requests are finished; you can cancel until then. After that your seller role is removed and can't be restored; your account and buyer side remain."
 						}
 					},
 					"s3-2": {

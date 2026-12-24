@@ -268,7 +268,7 @@
       "message": "Order cancelled"
     },
     "order_store_closed_buyer.unpaid": {
-      "message": "Order {orderNo} was cancelled because the seller stopped operating."
+      "message": "Your unpaid orders were cancelled because one of the sellers stopped operating. See your orders for details."
     },
     "order_store_suspended_buyer.body": {
       "message": "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details."
@@ -454,7 +454,7 @@
       "message": "The platform has sent your store an inquiry"
     },
     "store_closed.body": {
-      "message": "Your store closed on {time}. Payments that haven't been paid out yet will still be processed. Check the Seller Center for details."
+      "message": "Your store closed on {time}. Payments that haven't been paid out yet will still be processed. See your account page for details."
     },
     "store_closed.title": {
       "message": "Your store is closed"
