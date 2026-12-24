@@ -67,7 +67,7 @@
    "id": "purge-scrubs-shared-announcement-intent",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/store/retention.sql.go",
-   "old": "      AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)\n",
+   "old": "  AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)\n",
    "new": "",
    "test": "internal/modules/notification ^TestPurgingOneRecipientKeepsTheSharedAnnouncementIntent$",
    "why": "Purging one recipient wipes the params of the announcement intent shared by every push recipient"

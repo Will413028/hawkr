@@ -75,13 +75,13 @@ var adjudicatedEvents = map[string][]string{
 }
 
 var notNotifiedEvents = []string{
-	"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired",
+	"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerDeleted", "buyer.BuyerErasable", "seller.StoreRetired",
 	"buyer.FavoriteAdded", "buyer.FavoriteRemoved", "buyer.ProductViewed",
 	"seller.MeasureRequestSubmitted", "seller.MeasureRequestClosed", "seller.KYCSubmitted", "seller.KYCCancelled",
 	"ordering.OrderReceiptConfirmed", "ordering.OrderCompleted",
 }
 
-var erasureEvents = []string{"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired", "accountsuspension.Suspended"}
+var erasureEvents = []string{"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerErasable", "seller.StoreRetired", "accountsuspension.Suspended"}
 
 func subscribedTypes(subs []subscription) map[string][]string {
 	out := map[string][]string{}

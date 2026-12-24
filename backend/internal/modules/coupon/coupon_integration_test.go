@@ -14,10 +14,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -139,6 +141,7 @@ type fixture struct {
 	buyers *fakeBuyers
 	dir    *fakeDirectory
 	spent  *fakeSpending
+	jobs   *recorder
 	clock  atomic.Int64
 }
 
@@ -157,12 +160,15 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
 		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}, currency: map[int64]string{}}}
 	f.spent = &fakeSpending{members: map[[2]int64]bool{}}
+	f.jobs = &recorder{}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
-	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
+	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Jobs: f.jobs, Parties: testParties(), NewID: uuid.NewV7, Now: f.now})
 	return f
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"slices"
 	"time"
 	"uuid"
 
@@ -21,6 +22,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -41,6 +44,9 @@ type Deps struct {
 	Buyers     Buyers
 
 	Events *events.Bus
+
+	Jobs    jobs.Enqueuer
+	Parties preservation.PartyAccounts
 
 	ExpiryBatchSize int32
 
@@ -175,7 +181,7 @@ func New(d Deps) *Module {
 		read:        read.New(read.Deps{DB: d.DB, Qualify: q, StoreFacts: d.StoreFacts, Now: d.Now}),
 		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
 		expiryReady: d.Events != nil,
-		purge:       purge.New(purge.Deps{DB: d.DB, Now: d.Now}),
+		purge:       purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now}),
 	}
 }
 
@@ -258,17 +264,26 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 		panic("coupon：到期提醒需要 Deps.Events")
 	}
 	expiry.AddWorkers(workers, m.expiry)
+	purge.AddWorkers(workers, m.purge)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	if !m.expiryReady {
 		panic("coupon：到期提醒需要 Deps.Events")
 	}
-	return expiry.PeriodicJobs()
+	return slices.Concat(expiry.PeriodicJobs(), purge.PeriodicJobs())
 }
 
 func (m *Module) RunExpiryReminder(ctx context.Context) (int, error) { return m.expiry.Run(ctx) }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	return m.purge.EraseBuyer(ctx, e.BuyerID)
+	return m.purge.VoidBuyerVouchers(ctx, e.BuyerID)
 }
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.purge.EnqueuePurge(ctx, e.BuyerID)
+}
+
+func (m *Module) Purge(ctx context.Context, buyerID int64) error { return m.purge.Purge(ctx, buyerID) }
+
+func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }

@@ -56,6 +56,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -222,7 +223,7 @@ func startMonolith(t *testing.T) *monolith {
 		Restock: noRestock{},
 		Logger:  log,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Buyers: buyers, Now: m.now})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: couponStores{sellers}, Spending: ordering.NewReader(d, m.now), Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: m.now})
 	payments := payment.New(payment.Deps{
 		DB: d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,

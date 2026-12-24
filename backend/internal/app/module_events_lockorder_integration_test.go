@@ -125,8 +125,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
-	couponModule := newCoupon(d, sellers, buyers, ordering.NewReader(d, time.Now), bus)
-	cartModule := newCart(d, catalogModule, sellers, buyers)
+	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
+	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, logger)
 	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
@@ -144,11 +144,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
 	procurementDeps.Buyers = buyers
 	procurementModule := procurement.New(procurementDeps)
+	assistantRetention := newAssistantRetention(d, queue, buyers, logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, logger), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
 		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}); err != nil {
@@ -420,8 +421,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 
 	quotes.must(d.InTx(ctx, func(ctx context.Context) error { return buyers.CloseForDeletion(ctx, buyerProfile.BuyerID) }))
-	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 0 {
-		t.Fatalf("刪除帳號後訂單助理對話還有 %d 段", n)
+	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 1 {
+		t.Fatalf("停用帳號時訂單助理對話要留到可清除，有 %d 段", n)
 	}
 
 	if err := accounts.ReleaseErasure(ctx, buyerAccount); err != nil {
@@ -432,6 +433,10 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	if err := buyers.EraseBuyer(ctx, buyerProfile.BuyerID); err != nil {
 		t.Fatal(err)
+	}
+	quotes.must(assistantRetention.Erase(ctx, buyerProfile.BuyerID))
+	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 0 {
+		t.Fatalf("可清除後訂單助理對話還有 %d 段", n)
 	}
 	if _, err := imageAIModule.ConsumeQuota(ctx, store.StoreID); err != nil {
 		t.Fatal(err)

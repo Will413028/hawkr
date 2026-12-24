@@ -73,20 +73,11 @@
    "why": "游標含自己那列：掃描原地重複"
   },
   {
-   "id": "departed-sweep-ignores-closed-buyer",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/notification/notification.go",
-   "old": "return purge.DepartedBuyer, nil",
-   "new": "return purge.Present, nil",
-   "test": "internal/modules/notification ^TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData$",
-   "why": "已關閉買家的通知資料永遠不再排清除"
-  },
-  {
    "id": "departed-sweep-ignores-retired-store",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/purge/departed.go",
    "old": "return s.enqueue(ctx, RecipientArgs{AccountID: r.AccountID, Audience: string(model.AudienceStore), StoreID: r.StoreID})",
-   "new": "return nil",
+   "new": "_ = model.AudienceStore\n\t\t\treturn nil",
    "test": "internal/modules/notification ^TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData$",
    "why": "退場店家的通知資料永遠不再排清除"
   },
@@ -94,7 +85,7 @@
    "id": "departed-sweep-stops-after-first-account-page",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/purge/departed.go",
-   "old": "return &DepartedCursor{After: rows[len(rows)-1].AccountID}, errors.Join(failures...)",
+   "old": "return &DepartedCursor{After: rows[len(rows)-1]}, errors.Join(failures...)",
    "new": "return &DepartedCursor{Stores: true}, errors.Join(failures...)",
    "test": "internal/modules/notification ^TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage$",
    "why": "第一頁之後的帳號永遠清不到"

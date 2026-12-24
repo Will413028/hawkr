@@ -19,7 +19,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -34,6 +36,8 @@ type Stores interface {
 
 type Buyers interface {
 	DefaultAddress(ctx context.Context, buyerID int64) (buyer.Address, bool, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+	LockNotClosed(ctx context.Context, buyerID int64) error
 }
 
 type Deps struct {
@@ -41,15 +45,17 @@ type Deps struct {
 	Catalog Catalog
 	Stores  Stores
 	Buyers  Buyers
+	Jobs    jobs.Enqueuer
 	Now     func() time.Time
 }
 
 type Service struct {
-	d Deps
+	d    Deps
+	pres *preservation.Registry
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d}
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -84,6 +90,9 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		if err := s.d.Buyers.LockNotClosed(ctx, owner.BuyerID); err != nil {
+			return err
+		}
 		if err := q.OpenCart(ctx, store.OpenCartParams{BuyerID: owner.BuyerID, Now: now}); err != nil {
 			return err
 		}
@@ -117,6 +126,9 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		if err := s.d.Buyers.LockNotClosed(ctx, owner.BuyerID); err != nil {
+			return err
+		}
 		locked, err := q.LockCart(ctx, owner.BuyerID)
 		if err != nil {
 			return err
@@ -187,6 +199,9 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+			return err
+		}
 		locked, err := q.LockCart(ctx, buyerID)
 		if err != nil {
 			return err
@@ -207,6 +222,9 @@ func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID)
 		return apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds})).On("sku_ids")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {
+			return err
+		}
 		return s.deleteLocked(ctx, buyerID, skuIDs)
 	})
 }
@@ -276,11 +294,6 @@ func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, purchased 
 
 func missingSku(id uuid.UUID) error {
 	return fmt.Errorf("cart：購物車的規格 %s 在 catalog 不存在", id)
-}
-
-func (s *Service) EraseBuyer(ctx context.Context, buyerID int64) error {
-	_, err := s.q(ctx).DeleteCart(ctx, buyerID)
-	return err
 }
 
 var (

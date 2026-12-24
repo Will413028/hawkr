@@ -31,7 +31,7 @@ schema `assistant`（`db/schema.sql`），登記在 `internal/app/modules.go` �
 - `internal/adksession` 的驗收是 ADK 的 `RunServiceTests`（`session_integration_test.go`，CI 的 Postgres）；`AppendEvent` 寫入內容由純函式 `encodeAppend` 算出，`temp:` 剝除有本機單元測試守。
 - 輪次執行器不開 transaction、不接受 transaction 內的 ctx（`ErrOuterTx`）；LLM 只經 `Deps.LLM`（`internal/platform/llm` 建構）。
 - 同一個對話同時只有一輪（A9-D14）：佔用在終止事件寫入之前釋放，所以釋放路徑（結束、錯誤、panic、逾時、取消）都要先 release 再發終止事件。
-- 刪帳清除 `sessions`、`user_states`；對話最後活動滿 90 天刪除；`Create` 同 transaction 確認買家未關閉。新增的表列進 `internal/retention` 的清除步驟或豁免清單（`backend/docs/modules/assistant.md` §2）。
+- `BuyerErasable` 後清除 `sessions`、`user_states`；最後活動滿 90 天刪除；兩者都看依法保留。`Create`、`AppendEvent` 同 transaction 確認買家未關閉。新表列進 `internal/retention` 的清除步驟或豁免清單（`backend/docs/modules/assistant.md` §2）。
 - tool 的身分範圍：session state 的 `buyer_id` 必須等於這一輪的買家；新增 tool 一律用 `newTool`（它先驗範圍），在 callback 與 tool 裡用 `ctx.State()`，不用 `ctx.Session().State()`。
 - tool 只能經 `guardedTool` 掛上 agent（`specialist()` 只收這個型別）：它 recover panic、把錯誤換成固定代碼、每次呼叫恰好回報一次。回給模型的內容不帶語言（狀態用 CodeMeta OrderStatus 的代碼，錯誤用代碼），下游錯誤文字與 stack 只進 log；新增代碼同步改系統提示的 `toolErrorGuide`。有 tool 的 agent 一律以 `generateConfig` 設 Gemini `VALIDATED`＋`AllowedFunctionNames`（與已知名單同一份）；未知 tool 的事後防線只記 log、不發 `tool_result`。
 - `finished` 只在事件迭代正常結束且看過根 agent 的最終回應時發；其他一律 `error`，不看迴圈後的 `ctx.Err()`。`Submit` 的順序是 closed 檢查、佔用、`wg.Add`（同一把鎖）、產生 session ID、寫 session，任何失敗路徑都要釋放。

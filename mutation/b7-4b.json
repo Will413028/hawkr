@@ -4,8 +4,8 @@
    "id": "buyer-deleted-writes-outside-tx",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/purge/purge.go",
-   "old": "q := store.New(s.d.DB.Conn(ctx))",
-   "new": "q := store.New(s.d.DB.Pool())",
+   "old": "q := s.q(ctx)\n\tnow := s.d.Now()",
+   "new": "q := store.New(s.d.DB.Pool())\n\tnow := s.d.Now()",
    "test": "internal/modules/coupon ^TestBuyerDeletedSubscriberRunsInTheOuterTransaction$",
    "why": "刪帳訂閱者改用 transaction 外的連線寫入：外層回滾後券仍被作廢、名單與投影仍被刪，同 transaction 測試要紅。"
   },

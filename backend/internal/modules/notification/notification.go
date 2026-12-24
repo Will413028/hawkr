@@ -95,6 +95,8 @@ type Deps struct {
 
 	StoreCodes StoreCodes
 
+	StoreAccount func(context.Context, int64) (int64, error)
+
 	ListenConnConfig *pgx.ConnConfig
 }
 
@@ -130,7 +132,7 @@ func newModule(d Deps, reg app.Registry) *Module {
 		intake: intake.New(intake.Deps{
 			DB: d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Departed: departedBy(intake.Locks{Accounts: d.Identity, Buyers: d.Buyer})}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccount: d.StoreAccount}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
@@ -281,12 +283,12 @@ func (m *Module) OnMessageSentToStore(ctx context.Context, e im.MessageSent) err
 	return m.intake.OnMessageSentToStore(ctx, e)
 }
 
-func (m *Module) OnAccountDeleted(ctx context.Context, e identity.AccountDeleted) error {
-	return m.purge.OnAccountDeleted(ctx, e)
+func (m *Module) OnAccountErasable(ctx context.Context, e identity.AccountErasable) error {
+	return m.purge.OnAccountErasable(ctx, e)
 }
 
-func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	return m.purge.OnBuyerDeleted(ctx, e)
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.purge.OnBuyerErasable(ctx, e)
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
@@ -318,29 +320,12 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return purge.PeriodicJobs() }
 
-func departedBy(locks intake.Locks) func(context.Context, model.Audience, int64) (purge.Departure, error) {
-	return func(ctx context.Context, audience model.Audience, accountID int64) (purge.Departure, error) {
-		if audience == model.AudienceStore {
-			deleted, err := locks.Accounts.ShareLockAccount(ctx, accountID)
-			if apperr.KindOf(err) == apperr.KindNotFound {
-				return purge.Present, nil
-			}
-			if err != nil || !deleted {
-				return purge.Present, err
-			}
-			return purge.DepartedAccount, nil
+func erasableBy(accounts Accounts) func(context.Context, int64) (bool, error) {
+	return func(ctx context.Context, accountID int64) (bool, error) {
+		a, err := accounts.Account(ctx, accountID)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return false, nil
 		}
-		gone, err := intake.LockRecipient(ctx, locks, audience, accountID, 0)
-		if err != nil {
-			return purge.Present, err
-		}
-		switch gone {
-		case intake.GoneAccountDeleted:
-			return purge.DepartedAccount, nil
-		case intake.GoneBuyerClosed:
-			return purge.DepartedBuyer, nil
-		case intake.GoneNone, intake.GoneNoAccount, intake.GoneNoBuyer, intake.GoneStoreRetired:
-		}
-		return purge.Present, nil
+		return a.Erasable, err
 	}
 }

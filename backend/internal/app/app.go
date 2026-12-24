@@ -431,8 +431,8 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	couponModule := newCoupon(d, sellerModule, buyerModule, orderReads, bus)
-	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
+	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
+	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
@@ -453,7 +453,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
@@ -914,8 +914,8 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	couponModule := newCoupon(d, sellerModule, buyerModule, orderReads, bus)
-	cartModule := newCart(d, catalogModule, sellerModule, buyerModule)
+	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
+	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
@@ -936,7 +936,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Assistant: newAssistantRetention(d, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}

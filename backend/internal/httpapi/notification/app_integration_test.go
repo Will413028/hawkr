@@ -34,6 +34,10 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type aliveAccounts struct{}
 
+func (aliveAccounts) Account(context.Context, int64) (identity.Account, error) {
+	return identity.Account{}, nil
+}
+
 func (aliveAccounts) ShareLockAccount(context.Context, int64) (bool, error) { return false, nil }
 
 func (aliveAccounts) SetPreferredLocale(context.Context, int64, uitext.Locale) (bool, error) {

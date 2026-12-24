@@ -33,9 +33,6 @@ WHERE buyer_id = @buyer_id AND sku_id = @sku_id;
 -- name: DeleteLines :execrows
 DELETE FROM cart.cart_lines WHERE buyer_id = @buyer_id AND sku_id = ANY(@sku_ids::uuid[]);
 
--- name: DeleteCart :execrows
-DELETE FROM cart.carts WHERE buyer_id = @buyer_id;
-
 -- name: DeletePurchasedLines :execrows
 DELETE FROM cart.cart_lines AS c
 USING (SELECT unnest(@sku_ids::uuid[]) AS sku_id, unnest(@quantities::integer[]) AS quantity) AS p
@@ -47,15 +44,23 @@ SET quantity = c.quantity - p.quantity
 FROM (SELECT unnest(@sku_ids::uuid[]) AS sku_id, unnest(@quantities::integer[]) AS quantity) AS p
 WHERE c.buyer_id = @buyer_id AND c.sku_id = p.sku_id AND c.quantity > p.quantity;
 
--- name: DeleteExpiredCarts :execrows
-DELETE FROM cart.carts
-WHERE buyer_id IN (
-    SELECT e.buyer_id FROM cart.carts AS e
-    WHERE e.updated_at < @cutoff
-    ORDER BY e.updated_at, e.buyer_id
-    LIMIT @max_rows
-    FOR UPDATE SKIP LOCKED
-);
+-- name: ListExpiredCarts :many
+SELECT buyer_id, updated_at FROM cart.carts
+WHERE updated_at < @cutoff
+  AND (updated_at, buyer_id) > (@after_updated_at::timestamptz, @after_buyer_id::bigint)
+ORDER BY updated_at, buyer_id
+LIMIT @max_rows
+FOR UPDATE SKIP LOCKED;
+
+-- name: DeleteCarts :execrows
+DELETE FROM cart.carts WHERE buyer_id = ANY(@buyer_ids::bigint[]);
+
+-- name: ListErasableBuyersWithCarts :many
+SELECT buyer_id FROM cart.carts
+WHERE buyer_id > @after_buyer_id::bigint
+  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
+ORDER BY buyer_id
+LIMIT @max_rows;
 
 -- name: ListShippingSelections :many
 SELECT store_id, option_id

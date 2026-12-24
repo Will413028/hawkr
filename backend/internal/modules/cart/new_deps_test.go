@@ -3,7 +3,10 @@ package cart
 import (
 	"context"
 	"testing"
+	"time"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -32,15 +35,25 @@ func (stubBuyers) DefaultAddress(context.Context, int64) (buyer.Address, bool, e
 	return buyer.Address{}, false, nil
 }
 
+func (stubBuyers) AccountIDByBuyerID(context.Context, int64) (int64, error) { return 1, nil }
+
+func (stubBuyers) LockNotClosed(context.Context, int64) error { return nil }
+
+type stubJobs struct{}
+
+func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
+
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	full := func() Deps {
-		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}}
+		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now}
 	}
 	for name, mutate := range map[string]func(*Deps){
 		"DB":      func(d *Deps) { d.DB = nil },
 		"Catalog": func(d *Deps) { d.Catalog = nil },
 		"Stores":  func(d *Deps) { d.Stores = nil },
 		"Buyers":  func(d *Deps) { d.Buyers = nil },
+		"Jobs":    func(d *Deps) { d.Jobs = nil },
+		"Now":     func(d *Deps) { d.Now = nil },
 	} {
 		d := full()
 		mutate(&d)

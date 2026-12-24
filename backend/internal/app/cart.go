@@ -9,12 +9,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-func newCart(d *db.DB, catalogModule *catalog.Module, sellers *seller.Module, buyers *buyer.Module) *cart.Module {
-	return cart.New(cart.Deps{DB: d, Catalog: catalogModule, Stores: sellers, Buyers: buyers, Now: time.Now})
+func newCart(d *db.DB, jc jobs.Enqueuer, catalogModule *catalog.Module, sellers *seller.Module, buyers *buyer.Module) *cart.Module {
+	return cart.New(cart.Deps{DB: d, Catalog: catalogModule, Stores: sellers, Buyers: buyers, Jobs: jc, Now: time.Now})
 }
 
 func subscribeCartEvents(bus *events.Bus, m *cart.Module) {
-	events.SubscribeNamed(bus, "cart.buyer_deleted", m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "cart.buyer_erasable", m.OnBuyerErasable)
 }

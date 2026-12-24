@@ -13,8 +13,8 @@
    "id": "purge-skips-sent-text-scrub",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/purge/recipient.go",
-   "old": "return q.ScrubRecipientDeliveryText(ctx, store.ScrubRecipientDeliveryTextParams{AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})",
-   "new": "return 0, nil",
+   "old": "return q.ScrubDeliveriesText(ctx, rowIDs(rows)) }",
+   "new": "return nil }",
    "test": "internal/modules/notification ^TestPurgeAfterEachDeletionEvent$",
    "why": "The recipient purge no longer clears the sent title, body and locale from the recipient's delivery rows."
   },
@@ -58,8 +58,8 @@
    "id": "store-retired-purge-deletes-preferences",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/purge/recipient.go",
-   "old": "if a.StoreID > 0 {\n\t\treturn nil\n\t}",
-   "new": "if a.StoreID < 0 {\n\t\treturn nil\n\t}",
+   "old": "if storeID != nil {\n\t\treturn nil\n\t}",
+   "new": "if storeID != nil && false {\n\t\treturn nil\n\t}",
    "test": "internal/modules/notification ^TestPurgeAfterEachDeletionEvent$/^StoreRetired$",
    "why": "The StoreRetired purge deletes the account's whole STORE preference set, wiping the preferences of a store the seller reopened."
   },

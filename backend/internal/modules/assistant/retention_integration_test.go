@@ -9,33 +9,81 @@ import (
 	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
+	"github.com/riverqueue/river"
 	"google.golang.org/adk/v2/session"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 var retentionNow = time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 
 const chatDays = 90
 
-type closedBuyers struct{ closed int64 }
+type closedBuyers struct{ closed map[int64]bool }
 
 func (c closedBuyers) LockNotClosed(_ context.Context, id int64) error {
-	if id == c.closed {
+	if c.closed[id] {
 		return apperr.NotFound("買家已關閉")
 	}
 	return nil
 }
 
+type buyerAccounts struct{}
+
+func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
+	return id + 5000, nil
+}
+
+type recorder struct{ args []river.JobArgs }
+
+func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.InsertOpts) error {
+	r.args = append(r.args, args)
+	return nil
+}
+
 func retentionWorld(t *testing.T) (*db.DB, *Module, *Retention) {
 	t.Helper()
-	d := newDB(t)
+	d, m, r, _, _ := retentionWorldWith(t)
+	return d, m, r
+}
+
+func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers, *recorder) {
+	t.Helper()
+	d := pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: "assistant", Dir: Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
+	))
 	now := func() time.Time { return retentionNow }
-	m := New(Deps{DB: d, LLM: stubLLM{}, Orders: stubOrders{}, Buyers: closedBuyers{closed: 99}, Now: now})
+	closed := closedBuyers{closed: map[int64]bool{99: true}}
+	jobs := &recorder{}
+	m := New(Deps{DB: d, LLM: stubLLM{}, Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
-	return d, m, NewRetention(RetentionDeps{DB: d, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	return d, m, NewRetention(RetentionDeps{DB: d, Jobs: jobs, Buyers: buyerAccounts{}, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
+}
+
+func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
+	t.Helper()
+	ctx := context.Background()
+	registry := preservation.New(d, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	if err := d.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(buyerID+5000), holder, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		if err := d.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIdentity, holder) }); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func insertSession(t *testing.T, d *db.DB, buyerID int64, id string, created, updated time.Time) {
@@ -59,8 +107,8 @@ func countRows(t *testing.T, d *db.DB, sql string, args ...any) int {
 	return n
 }
 
-func TestBuyerDeletedRemovesOnlyThatBuyersChats(t *testing.T) {
-	d, _, r := retentionWorld(t)
+func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
+	d, _, r, _, jobs := retentionWorldWith(t)
 	ctx := context.Background()
 	for _, buyerID := range []int64{7, 8} {
 		insertSession(t, d, buyerID, "s", retentionNow, retentionNow)
@@ -68,18 +116,102 @@ func TestBuyerDeletedRemovesOnlyThatBuyersChats(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := r.OnBuyerErasable(ctx, BuyerErasable{BuyerID: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs.args) != 1 || jobs.args[0].Kind() != "assistant.purge_buyer" || countRows(t, d, "assistant.sessions") != 2 {
+		t.Fatalf("可清除事件只排清除工作：%v", jobs.args)
+	}
+	release := holdBuyer(t, d, 7)
+	if err := r.Erase(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"sessions", "events", "user_states"} {
+		if n := countRows(t, d, "assistant."+table+" WHERE user_id = '7'"); n != 1 {
+			t.Fatalf("被保留買家在 %s 有 %d 列，要 1", table, n)
+		}
+	}
+	release()
 	for range 2 {
-		if err := d.InTx(ctx, func(ctx context.Context) error { return r.OnBuyerDeleted(ctx, BuyerDeleted{BuyerID: 7}) }); err != nil {
+		if err := r.Erase(ctx, 7); err != nil {
 			t.Fatal(err)
 		}
 		for _, table := range []string{"sessions", "events", "user_states"} {
 			if n := countRows(t, d, "assistant."+table+" WHERE user_id = '7'"); n != 0 {
-				t.Fatalf("刪除的買家在 %s 還有 %d 列", table, n)
+				t.Fatalf("解除後 %s 還有 %d 列", table, n)
 			}
 			if n := countRows(t, d, "assistant."+table+" WHERE user_id = '8'"); n != 1 {
 				t.Fatalf("別的買家在 %s 有 %d 列，要 1", table, n)
 			}
 		}
+	}
+}
+
+func TestEraseSweepQueuesOnlyErasableBuyersWithChatsOrState(t *testing.T) {
+	d, _, r, _, jobs := retentionWorldWith(t)
+	ctx := context.Background()
+	insertSession(t, d, 7, "s", retentionNow, retentionNow)
+	insertSession(t, d, 8, "s", retentionNow, retentionNow)
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, '9', '{}', $2)`, app, retentionNow); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{7, 9, 10} {
+		if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, id+5000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := r.SweepErase(ctx)
+	if err != nil || n != 2 || len(jobs.args) != 2 {
+		t.Fatalf("SweepErase = %d %v %v", n, err, jobs.args)
+	}
+}
+
+func TestAClosedBuyersSessionTakesNoMoreEvents(t *testing.T) {
+	d, m, _, closed, _ := retentionWorldWith(t)
+	ctx := context.Background()
+	insertSession(t, d, 7, "s", retentionNow, retentionNow)
+	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: "7", SessionID: "s", ExcludeEvents: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed.closed[7] = true
+	err = m.sessions.AppendEvent(ctx, got.Session, &session.Event{ID: "e2", Author: "user", InvocationID: "i", Timestamp: retentionNow})
+	if n := countRows(t, d, "assistant.events"); n != 1 || apperr.KindOf(err) != apperr.KindNotFound {
+		t.Fatalf("已關閉買家的對話多寫了事件：%d 個，err = %v", n, err)
+	}
+}
+
+func TestExpiryKeepsHeldBuyersChatsAndStillReachesTheOnesBehindThem(t *testing.T) {
+	d, _, r := retentionWorld(t)
+	old := retentionNow.AddDate(0, 0, -chatDays-10)
+	for i := range PurgePageSize {
+		insertSession(t, d, 7, strconv.Itoa(i), old, old)
+	}
+	insertSession(t, d, 8, "behind", old.Add(time.Hour), old.Add(time.Hour))
+	release := holdBuyer(t, d, 7)
+	runExpiry := func() {
+		var after ExpiredChatCursor
+		for range 10 {
+			next, err := r.PurgeExpiredPage(context.Background(), after)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if next == nil {
+				return
+			}
+			after = *next
+		}
+		t.Fatal("翻頁沒有結束")
+	}
+	runExpiry()
+	if held, other := countRows(t, d, "assistant.sessions WHERE user_id = '7'"), countRows(t, d, "assistant.sessions WHERE user_id = '8'"); held != PurgePageSize || other != 0 {
+		t.Fatalf("保留的 %d 段要留著、後面的要刪掉（剩 %d）", held, other)
+	}
+	release()
+	runExpiry()
+	if n := countRows(t, d, "assistant.sessions"); n != 0 {
+		t.Fatalf("解除後還有 %d 段", n)
 	}
 }
 
@@ -99,7 +231,7 @@ func TestChatsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if next, err := r.PurgeExpiredPage(ctx, 0); err != nil || next != nil {
+		if next, err := r.PurgeExpiredPage(ctx, ExpiredChatCursor{}); err != nil || next != nil {
 			t.Fatalf("PurgeExpiredPage = %v, %v", next, err)
 		}
 		for id, want := range map[string]int{"due": 0, "not-yet": 1, "old-but-active": 1, "resumed": 1} {
@@ -120,15 +252,15 @@ func TestExpiredChatsAreClearedAcrossPages(t *testing.T) {
 		insertSession(t, d, 7, strconv.Itoa(i), old, old)
 	}
 	pages := 0
-	for page := 0; ; pages++ {
-		next, err := r.PurgeExpiredPage(context.Background(), page)
+	for after := (ExpiredChatCursor{}); ; pages++ {
+		next, err := r.PurgeExpiredPage(context.Background(), after)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if next == nil {
 			break
 		}
-		page = *next
+		after = *next
 	}
 	if pages != 1 {
 		t.Errorf("翻了 %d 次下一頁，要 1", pages)

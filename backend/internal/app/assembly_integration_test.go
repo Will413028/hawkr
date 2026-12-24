@@ -81,8 +81,10 @@ func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "coupon.buyer_deleted") {
 		t.Fatal("serve app is missing coupon BuyerDeleted subscriber")
 	}
-	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "cart.buyer_deleted") {
-		t.Fatal("serve app is missing cart BuyerDeleted subscriber")
+	if !events.HasNamed[buyer.BuyerErasable](options.bus, "cart.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "coupon.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "assistant.buyer_erasable") {
+		t.Fatal("serve app is missing a BuyerErasable subscriber")
 	}
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
 		t.Fatal("serve app is missing ordering BuyerDeleted subscriber")
@@ -113,8 +115,10 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "coupon.buyer_deleted") {
 		t.Fatal("worker app is missing coupon BuyerDeleted subscriber")
 	}
-	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "cart.buyer_deleted") {
-		t.Fatal("worker app is missing cart BuyerDeleted subscriber")
+	if !events.HasNamed[buyer.BuyerErasable](options.bus, "cart.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "coupon.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "assistant.buyer_erasable") {
+		t.Fatal("worker app is missing a BuyerErasable subscriber")
 	}
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
 		t.Fatal("worker app is missing ordering BuyerDeleted subscriber")
@@ -133,8 +137,8 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 68 {
-		t.Fatalf("worker app periodic jobs = %d, want 68", got)
+	if got := len(app.graph.periodic); got != 71 {
+		t.Fatalf("worker app periodic jobs = %d, want 71", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "procurement.clear_acceptance_sweep", "crm.erase_party", "crm.erase_sweep",
@@ -144,6 +148,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",
 		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns", "ordering.purge_personal_data",
 		"delegation.purge_audit_logs",
+		"cart.purge_buyer", "cart.purge_sweep", "coupon.purge_buyer", "coupon.purge_sweep", "assistant.purge_buyer", "assistant.purge_buyer_sweep",
 	}
 	for _, kind := range wantKinds {
 		if err := app.client.Enqueue(t.Context(), assemblyJobArgs{name: kind}, &river.InsertOpts{Queue: river.QueueDefault}); err != nil {

@@ -24,7 +24,8 @@ schema `cart`（`db/schema.sql`）：`carts`（一位買家一列，最後修改
 - 每位買家最多 `MaxLines`（100）列，不超過 catalog 批次上限 `MaxBatchIDs`；每條寫入在碰任何列之前先鎖該買家在 `carts` 的那一列（`TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit`、`TestEveryWritePathWaitsForTheBuyerLock`，`cart.md` §2）。
 - 單列數量 1–`MaxLineQuantity`（99）：Go 常數檢查加 DB `cart_lines_quantity_check`（`TestAddItemSumsQuantityAndCapsALineAt99`）。
 - 不存價格、名稱、店家、狀態或運費；只存買家對每店寄送選項的選擇，選擇失效時預覽退回最便宜（`cart.md` §4、§6）。
-- 整台購物車 `ExpireAfter`（90 天）未修改就由每日 River job `cart.expire` 整台刪除；改數量、移除與扣件數也算修改；正在被寫入的購物車跳過（`TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly`、`TestExpireSkipsACartBeingChangedAndKeepsItOnceTheChangeCommits`、`TestRemovalsCountAsChangesForExpiry`、`TestQuantityChangesCountAsChangesForExpiry`、`TestAnEmptiedCartIsKeptUntilItExpires`，`cart.md` §2）。
+- 整台購物車 `ExpireAfter`（90 天）未修改就由每日 River job `cart.expire` 整台刪除，帳號被保留者除外；改數量、移除與扣件數也算修改；正在被寫入的購物車跳過（`TestExpireDeletesWholeCartsUntouchedForNinetyDaysOnly`、`TestExpireSkipsACartBeingChangedAndKeepsItOnceTheChangeCommits`、`TestRemovalsCountAsChangesForExpiry`、`TestQuantityChangesCountAsChangesForExpiry`、`TestAnEmptiedCartIsKeptUntilItExpires`，`cart.md` §2）。
+- 停用的買家不能寫購物車（`TestAClosedBuyerCannotWriteTheCart`）；資料到 `BuyerErasable` 才清，帳號被保留就留到解除（`TestErasableBuyersCartIsQueuedThenClearedOnlyWhenNotHeld`）。
 - catalog 只軟刪規格：已刪的規格留在原店家的組、算不能買；快照查不到規格是參照完整性被破壞，回內部錯誤（arch `TestCatalogNeverHardDeletesProductsOrSkus`，`cart.md` §4）。
 - 已買的件數只在呼叫方（ordering）的 transaction 內扣除：`RemovePurchased` 不在 transaction 內就拒絕，扣件數而不刪整列；cart 不匯出給 ordering 的讀取（`TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction`，`cart.md` §5）。
 

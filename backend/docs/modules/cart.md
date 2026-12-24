@@ -7,8 +7,9 @@
 - 只有登入買家有購物車，一位買家一台。模組以 `buyer_id` 識別擁有者；需要判斷「自己店的商品」的寫入另帶 `account_id`（`Owner`）。
 - 讀寫：`Cart(buyerID, selected)`、`AddItem(owner, sku, qty)`、`SetItemQuantity(owner, sku, qty)`、`RemoveItems(buyerID, skus)`；寫入方法回傳寫入後的購物車（勾選為空）。
 - 給 ordering：只有 `RemovePurchased(buyerID, [(sku, 件數)])`。訂單依結帳請求的確認內容建立，不讀購物車（ADR 2026-12-09 修訂）。
-- 事件：訂閱 `buyer.BuyerDeleted`（`cart.buyer_deleted`），在發布者的 transaction 內刪該買家的購物車（主表那一列，列跟著 cascade 刪除）。模組不發布事件。
-- 背景 job：`cart.expire`（每天，見 §2 保存期限）。
+- 事件：訂閱 `buyer.BuyerErasable`（`cart.buyer_erasable`），在發布者的 transaction 內只排 `cart.purge_buyer`。買家停用（刪帳）不動購物車。模組不發布事件。
+- 停用：每條寫入在同一個 transaction 先呼叫 `Deps.Buyers.LockNotClosed`，已關閉的買家回 not_found；讀取由 API 層只接受未關閉的買家。
+- 背景 job：`cart.expire`（每天，見 §2 保存期限）、`cart.purge_buyer`、`cart.purge_sweep`（每 15 分鐘補排可清除而仍有購物車的買家，讀 `buyer.pub_erasable_buyers()`）。清除與到期刪除都先鎖購物車列，再不上鎖讀依法保留；帳號被保留的買家不刪，之後的排程重試。
 - 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`QuoteStoreShippingFee`）、buyer（事件型別、`DefaultAddress`）。
 
 ## 2. 列與上限
@@ -17,10 +18,10 @@
 - 一列是 `(buyer_id, sku_id)`，數量 1–99（`MaxLineQuantity`，DB CHECK 同值）。
 - 每位買家最多 100 列（`MaxLines`）。上限 ≤ catalog `MaxBatchIDs`（200），讀取時一次批次查得完。
 - `AddItem` 是加總：已在購物車就把數量加上去，不是冪等。加總超過 99 回 failed_precondition（不帶 reason）。購物車已有 100 列而且是新的規格回 failed_precondition 與 `CART_LINE_LIMIT_REACHED`，metadata `max` 是列數上限（`MaxLines`）；已有的規格加量不受列數限制。
-- 並發：每條寫入在碰任何列之前先鎖住該買家在 `cart.carts` 的那一列（加入以 upsert 建立或更新它，改數量、移除、ordering 扣件數以 `FOR UPDATE`，刪買家直接刪它），再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
+- 並發：每條寫入在碰任何列之前先鎖住該買家在 `cart.carts` 的那一列（加入以 upsert 建立或更新它，改數量、移除、ordering 扣件數與清除以 `FOR UPDATE`），再讀寫。同一位買家的寫入因此序列化：列數與加總正確，加入也不會把剛被改數量或刪掉的列以舊值寫回。
 - `SetItemQuantity` 是絕對值、冪等；列不存在（含沒有購物車）回 not_found（拿鎖後最先檢查，早於 catalog 與自己店的檢查）；不受列數上限影響。數量不在 1–99 回 invalid_argument（0 不代表刪除）。
 - `RemoveItems` 收 1–100 個規格（重複的視為一個），不在購物車裡的忽略。
-- 保存期限：整台購物車最後一次修改（加入、改數量、移除、ordering 扣件數，記在 `cart.carts.updated_at`；移除與扣件數真的改到列才算）滿 90 天（`ExpireAfter`）就整台刪除，與 commercetools 的 `deleteDaysAfterLastModification` 預設、Saleor 登入者 checkout 的期限相同（ADR 2026-12-08 D18）。只讀不算修改。`cart.expire` 每天跑一次，每批 500 台以 `FOR UPDATE SKIP LOCKED` 挑出到期的購物車並刪除：正在被寫入的購物車跳過（寫入一定會更新修改時間），挑出時已上鎖確認到期，所以不會刪到並發剛修改的購物車。
+- 保存期限：整台購物車最後一次修改（加入、改數量、移除、ordering 扣件數，記在 `cart.carts.updated_at`；移除與扣件數真的改到列才算）滿 90 天（`ExpireAfter`）就整台刪除，與 commercetools 的 `deleteDaysAfterLastModification` 預設、Saleor 登入者 checkout 的期限相同（ADR 2026-12-08 D18）。只讀不算修改。`cart.expire` 每天跑一次，每批 500 台以 `FOR UPDATE SKIP LOCKED` 挑出到期的購物車並刪除：正在被寫入的購物車跳過（寫入一定會更新修改時間），挑出時已上鎖確認到期，所以不會刪到並發剛修改的購物車。帳號被保留的買家整台不刪，批次以 `(updated_at, buyer_id)` 游標往後走，不會擋住後面的購物車。
 
 ## 3. 能不能買
 

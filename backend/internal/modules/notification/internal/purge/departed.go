@@ -13,14 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-type Departure int
-
-const (
-	Present Departure = iota
-	DepartedAccount
-	DepartedBuyer
-)
-
 const departedBatch = 500
 
 type DepartedCursor struct {
@@ -37,39 +29,27 @@ func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*Dep
 		return nil, fmt.Errorf("找出還有資料的帳號：%w", err)
 	}
 	var failures []error
-	for _, r := range rows {
+	for _, accountID := range rows {
 		if err := ctx.Err(); err != nil {
 			return nil, errors.Join(append(failures, err)...)
 		}
-		if err := s.sweepAccount(ctx, r); err != nil {
-			failures = append(failures, fmt.Errorf("帳號 %d：%w", r.AccountID, err))
+		if err := s.sweepAccount(ctx, accountID); err != nil {
+			failures = append(failures, fmt.Errorf("帳號 %d：%w", accountID, err))
 		}
 	}
 	if len(rows) < departedBatch {
 		return &DepartedCursor{Stores: true}, errors.Join(failures...)
 	}
-	return &DepartedCursor{After: rows[len(rows)-1].AccountID}, errors.Join(failures...)
+	return &DepartedCursor{After: rows[len(rows)-1]}, errors.Join(failures...)
 }
 
-func (s *Service) sweepAccount(ctx context.Context, r store.ListAccountsHoldingDataRow) error {
-	audience := model.AudienceStore
-	if r.HasBuyer {
-		audience = model.AudienceBuyer
-	}
+func (s *Service) sweepAccount(ctx context.Context, accountID int64) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		departure, err := s.d.Departed(ctx, audience, r.AccountID)
-		if err != nil {
+		erasable, err := s.d.Erasable(ctx, accountID)
+		if err != nil || !erasable {
 			return err
 		}
-		a := RecipientArgs{AccountID: r.AccountID}
-		switch departure {
-		case Present:
-			return nil
-		case DepartedAccount:
-		case DepartedBuyer:
-			a.Audience = string(model.AudienceBuyer)
-		}
-		return s.enqueue(ctx, a)
+		return s.enqueue(ctx, RecipientArgs{AccountID: accountID})
 	})
 }
 

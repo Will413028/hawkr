@@ -1,81 +1,132 @@
--- name: DeleteExpiredDeliveries :execrows
-DELETE FROM notification.deliveries
-WHERE id IN (
-    SELECT d.id FROM notification.deliveries d
-    WHERE d.created_at < sqlc.arg(cutoff)
-    ORDER BY d.created_at, d.id
-    LIMIT sqlc.arg(max_rows)
-);
+-- name: LockExpiredDeliveries :many
+SELECT id, account_id, store_id, created_at FROM notification.deliveries
+WHERE created_at < sqlc.arg(cutoff)
+  AND (created_at, id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY created_at, id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE SKIP LOCKED;
 
--- name: DeleteExpiredIntents :execrows
-DELETE FROM notification.intents
-WHERE id IN (
-    SELECT i.id FROM notification.intents i
-    WHERE i.created_at < sqlc.arg(cutoff)
-      AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
-    ORDER BY i.created_at, i.id
-    LIMIT sqlc.arg(max_rows)
-);
+-- name: DeleteDeliveriesByID :execrows
+DELETE FROM notification.deliveries WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
--- name: DeleteExpiredInboxItems :execrows
-DELETE FROM notification.inbox_items
-WHERE id IN (
-    SELECT x.id FROM notification.inbox_items x
-    WHERE x.updated_at < sqlc.arg(cutoff)
-    ORDER BY x.updated_at, x.id
-    LIMIT sqlc.arg(max_rows)
-);
+-- name: LockExpiredIntents :many
+SELECT i.id, x.account_id, x.store_id, i.created_at
+FROM notification.intents i
+LEFT JOIN notification.inbox_item_intents l ON l.intent_id = i.id
+LEFT JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+WHERE i.created_at < sqlc.arg(cutoff)
+  AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
+  AND (i.created_at, i.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY i.created_at, i.id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE OF i SKIP LOCKED;
+
+-- name: DeleteIntentsByID :execrows
+DELETE FROM notification.intents WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: LockExpiredInboxItems :many
+SELECT id, account_id, store_id, updated_at FROM notification.inbox_items
+WHERE updated_at < sqlc.arg(cutoff)
+  AND (updated_at, id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY updated_at, id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE SKIP LOCKED;
+
+-- name: DeleteInboxItemsByID :execrows
+DELETE FROM notification.inbox_items WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: ScrubIntentParams :exec
 UPDATE notification.intents
 SET params = '{}'::jsonb
 WHERE id = sqlc.arg(id) AND params <> '{}'::jsonb;
 
--- name: ScrubRecipientIntentParams :execrows
-UPDATE notification.intents
-SET params = '{}'::jsonb
-WHERE id IN (
-    SELECT s.id FROM notification.intents s
-    WHERE s.params <> '{}'::jsonb
-      AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)
-      AND s.id IN (
-        SELECT l.intent_id
-        FROM notification.inbox_item_intents l
-        JOIN notification.inbox_items x ON x.id = l.inbox_item_id
-        WHERE x.account_id = sqlc.arg(account_id)
-          AND (sqlc.narg(audience)::text IS NULL OR x.audience = sqlc.narg(audience)::text)
-          AND (sqlc.narg(store_id)::bigint IS NULL OR x.store_id = sqlc.narg(store_id)::bigint)
-        UNION
-        SELECT d.intent_id
-        FROM notification.deliveries d
-        WHERE d.account_id = sqlc.arg(account_id)
-          AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
-          AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
-      )
-    LIMIT sqlc.arg(max_rows)
-);
-
--- name: ScrubRecipientDeliveryText :execrows
-UPDATE notification.deliveries
-SET locale = NULL, sent_title = NULL, sent_body = NULL
-WHERE id IN (
-    SELECT d.id FROM notification.deliveries d
-    WHERE d.account_id = sqlc.arg(account_id)
-      AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
-      AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
-      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
-    LIMIT sqlc.arg(max_rows)
-);
-
--- name: DeleteRecipientInboxItems :execrows
-DELETE FROM notification.inbox_items
-WHERE id IN (
-    SELECT x.id FROM notification.inbox_items x
+-- name: LockRecipientIntents :many
+SELECT s.id, ARRAY(
+    SELECT x.account_id
+    FROM notification.inbox_item_intents l
+    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+    WHERE l.intent_id = s.id
+    UNION
+    SELECT d.account_id
+    FROM notification.deliveries d
+    WHERE d.intent_id = s.id
+)::bigint[] AS account_ids, ARRAY(
+    SELECT x.store_id
+    FROM notification.inbox_item_intents l
+    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+    WHERE l.intent_id = s.id AND x.store_id IS NOT NULL
+    UNION
+    SELECT d.store_id
+    FROM notification.deliveries d
+    WHERE d.intent_id = s.id AND d.store_id IS NOT NULL
+)::bigint[] AS store_ids
+FROM notification.intents s
+WHERE s.id > sqlc.arg(after_id)::uuid
+  AND s.params <> '{}'::jsonb
+  AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)
+  AND s.id IN (
+    SELECT l.intent_id
+    FROM notification.inbox_item_intents l
+    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
     WHERE x.account_id = sqlc.arg(account_id)
       AND (sqlc.narg(audience)::text IS NULL OR x.audience = sqlc.narg(audience)::text)
       AND (sqlc.narg(store_id)::bigint IS NULL OR x.store_id = sqlc.narg(store_id)::bigint)
-    LIMIT sqlc.arg(max_rows)
-);
+    UNION
+    SELECT d.intent_id
+    FROM notification.deliveries d
+    WHERE d.account_id = sqlc.arg(account_id)
+      AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
+      AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
+  )
+ORDER BY s.id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE OF s;
+
+-- name: ScrubIntentsParams :exec
+UPDATE notification.intents SET params = '{}'::jsonb WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: LockRecipientDeliveryText :many
+SELECT d.id, d.store_id
+FROM notification.deliveries d
+WHERE d.id > sqlc.arg(after_id)::uuid
+  AND d.account_id = sqlc.arg(account_id)
+  AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
+  AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
+  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
+ORDER BY d.id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE;
+
+-- name: ScrubDeliveriesText :exec
+UPDATE notification.deliveries SET locale = NULL, sent_title = NULL, sent_body = NULL WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: LockRecipientInboxItems :many
+SELECT x.id, x.store_id, EXISTS (
+    SELECT 1
+    FROM notification.inbox_item_intents l
+    JOIN notification.intents i ON i.id = l.intent_id
+    WHERE l.inbox_item_id = x.id AND i.params <> '{}'::jsonb
+      AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = i.id)
+) AS keeps_link
+FROM notification.inbox_items x
+WHERE x.id > sqlc.arg(after_id)::uuid
+  AND x.account_id = sqlc.arg(account_id)
+  AND (sqlc.narg(audience)::text IS NULL OR x.audience = sqlc.narg(audience)::text)
+  AND (sqlc.narg(store_id)::bigint IS NULL OR x.store_id = sqlc.narg(store_id)::bigint)
+ORDER BY x.id
+LIMIT sqlc.arg(max_rows)
+FOR UPDATE;
+
+-- name: BlankInboxItemsByID :exec
+UPDATE notification.inbox_items SET params = '{}'::jsonb, actor_account_ids = '{}', aggregation_key = NULL
+WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: LockAccountPreferenceOverrides :many
+SELECT category FROM notification.preference_overrides
+WHERE account_id = sqlc.arg(account_id)
+  AND (sqlc.narg(audience)::text IS NULL OR audience = sqlc.narg(audience)::text)
+ORDER BY audience, category, channel
+FOR UPDATE;
 
 -- name: DeleteAccountPreferenceOverrides :exec
 DELETE FROM notification.preference_overrides
@@ -83,16 +134,16 @@ WHERE account_id = sqlc.arg(account_id)
   AND (sqlc.narg(audience)::text IS NULL OR audience = sqlc.narg(audience)::text);
 
 -- name: ListAccountsHoldingData :many
-SELECT h.account_id, bool_or(h.has_buyer)::boolean AS has_buyer
+SELECT h.account_id
 FROM (
-    (SELECT account_id, bool_or(audience = 'BUYER') AS has_buyer
+    (SELECT account_id
     FROM notification.inbox_items
     WHERE account_id > sqlc.arg(after_account_id)::bigint
     GROUP BY account_id
     ORDER BY account_id
     LIMIT sqlc.arg(max_rows))
     UNION ALL
-    (SELECT d.account_id, bool_or(d.audience = 'BUYER') AS has_buyer
+    (SELECT d.account_id
     FROM notification.deliveries d
     JOIN notification.intents i ON i.id = d.intent_id
     WHERE d.account_id > sqlc.arg(after_account_id)::bigint
@@ -102,7 +153,7 @@ FROM (
     ORDER BY d.account_id
     LIMIT sqlc.arg(max_rows))
     UNION ALL
-    (SELECT account_id, bool_or(audience = 'BUYER') AS has_buyer
+    (SELECT account_id
     FROM notification.preference_overrides
     WHERE account_id > sqlc.arg(after_account_id)::bigint
     GROUP BY account_id

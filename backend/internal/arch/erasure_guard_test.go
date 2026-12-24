@@ -16,11 +16,13 @@ import (
 
 var deactivationEvents = []string{"BuyerDeletionRequested", "BuyerDeleted", "AccountDeleted"}
 
-var hideCalls = []string{"EnqueueHide", "MarkAuthorInactive"}
+var deactivationCalls = []string{"EnqueueHide", "MarkAuthorInactive", "VoidBuyerVouchers", "PurgeTokensOnAccountDeleted", "deleteAccountTokens"}
+
+var deactivationNotices = map[string]string{"notification": "Accept"}
 
 var hidingModules = []string{"im", "review", "social"}
 
-var stillClearingOnDeactivation = []string{"assistant", "cart", "coupon", "notification", "ordering", "procurement"}
+var stillClearingOnDeactivation = []string{"ordering", "procurement"}
 
 func deactivationHandlers(filename string, src []byte) (handlers int, violations []string, err error) {
 	fset := token.NewFileSet()
@@ -49,8 +51,8 @@ func deactivationHandlers(filename string, src []byte) (handlers int, violations
 				return true
 			}
 			name := typeName(call.Fun)
-			if !slices.Contains(hideCalls, name) {
-				violations = append(violations, fset.Position(call.Pos()).String()+"：停用事件的訂閱者只能隱藏（"+strings.Join(hideCalls, "、")+"），這裡呼叫了 "+name)
+			if !slices.Contains(deactivationCalls, name) {
+				violations = append(violations, fset.Position(call.Pos()).String()+"：停用事件的訂閱者只能隱藏與停用（"+strings.Join(deactivationCalls, "、")+"），這裡呼叫了 "+name)
 			}
 			return true
 		})
@@ -217,8 +219,11 @@ func TestDeactivationEventsOnlyHide(t *testing.T) {
 		})
 	}
 	for module, violations := range violating {
-		if !slices.Contains(stillClearingOnDeactivation, module) {
-			for _, v := range violations {
+		if slices.Contains(stillClearingOnDeactivation, module) {
+			continue
+		}
+		for _, v := range violations {
+			if notice := deactivationNotices[module]; notice == "" || !strings.HasSuffix(v, "這裡呼叫了 "+notice) {
 				t.Error(v)
 			}
 		}
@@ -309,6 +314,7 @@ func TestDeactivationHandlerGuardFlagsAnythingButHiding(t *testing.T) {
 		{"清除", "package x\n\nfunc (m *M) On(ctx context.Context, e buyer.BuyerDeleted) error { return m.p.EnqueuePurge(ctx, e.BuyerID) }\n", 1},
 		{"別名型別", "package x\n\nfunc (m *M) On(ctx context.Context, e BuyerDeletionRequested) error { return m.p.Erase(ctx, e.BuyerID) }\n", 1},
 		{"匿名函式", "package x\n\nvar f = func(ctx context.Context, e identity.AccountDeleted) error { return clear(ctx) }\n", 1},
+		{"停用券與裝置 token", "package x\n\nfunc (m *M) On(ctx context.Context, e buyer.BuyerDeleted) error { m.p.VoidBuyerVouchers(ctx, 1); return m.i.deleteAccountTokens(ctx, 1) }\n", 0},
 		{"可清除事件不管", "package x\n\nfunc (m *M) On(ctx context.Context, e buyer.BuyerErasable) error { return m.p.EnqueuePurge(ctx, e.BuyerID) }\n", 0},
 	}
 	for _, c := range cases {

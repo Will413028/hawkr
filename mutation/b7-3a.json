@@ -204,7 +204,7 @@
       "file": "backend/internal/httpapi/coupon/convert.go",
       "old": "if !ok {\n\t\t\treturn nil, fmt.Errorf(\"httpapi/coupon：名單裡的買家 %d 在 buyer 模組沒有資料\", id)\n\t\t}\n",
       "new": "_ = ok\n\t\t_ = fmt.Sprint\n",
-      "test": "internal/httpapi/coupon ^TestDesignatedBuyersDeletedIsEmptyNameAndMissingFailsTheRequest$",
+      "test": "internal/httpapi/coupon ^TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest$",
       "why": "buyer 沒回的名單買家被補成空名稱，與已刪除無法分辨，測試要紅。"
     },
     {

@@ -257,6 +257,9 @@ func (s *Service) AppendEvent(ctx context.Context, cur session.Session, ev *sess
 	appName, userID, id := cur.AppName(), cur.UserID(), cur.ID()
 	err = s.db.InTx(ctx, func(ctx context.Context) error {
 		q := s.q
+		if err := s.guard(ctx, userID); err != nil {
+			return fmt.Errorf("確認使用者可寫入 session：%w", err)
+		}
 		if _, err := q.TouchSessionForAppend(ctx, appName, userID, id, enc.sessJSON, ev.Timestamp); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("%w: %q, cannot apply event", session.ErrNotFound, id)

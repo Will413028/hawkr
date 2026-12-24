@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -260,6 +261,8 @@ func (f *fakeStores) LockNotRetired(ctx context.Context, storeID int64) error {
 	return nil
 }
 
+func fakeStoreAccount(_ context.Context, storeID int64) (int64, error) { return storeID + 7000000, nil }
+
 func (f *fakeStores) retire(storeID int64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -308,6 +311,7 @@ func setupIntake(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "notification", Dir: Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	logs := &syncBuffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
@@ -321,13 +325,14 @@ func setupIntake(t *testing.T) *fixture {
 	m := newModule(Deps{
 		DB: d, Identity: id, Buyer: buyers, Seller: stores, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
+		StoreAccount: fakeStoreAccount,
 	}, testRegistry{})
 	events.Subscribe[accountsuspension.Suspended](bus, m.OnSuspended)
 	events.Subscribe[accountsuspension.Suspended](bus, m.PurgeTokensOnSuspended)
 	events.Subscribe[accountsuspension.Unsuspended](bus, m.OnUnsuspended)
-	events.Subscribe[identity.AccountDeleted](bus, m.OnAccountDeleted)
+	events.Subscribe[identity.AccountErasable](bus, m.OnAccountErasable)
 	events.Subscribe[identity.AccountDeleted](bus, m.PurgeTokensOnAccountDeleted)
-	events.Subscribe[buyer.BuyerDeleted](bus, m.OnBuyerDeleted)
+	events.Subscribe[buyer.BuyerErasable](bus, m.OnBuyerErasable)
 	events.Subscribe[seller.StoreRetired](bus, m.OnStoreRetired)
 	return &fixture{db: d, identity: id, buyer: buyers, stores: stores, bus: bus, jobs: rec, module: m, logs: logs, push: push, mail: mail, contacts: contacts}
 }

@@ -77,8 +77,8 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 			t.Errorf("%s 的券 = %s，要 %s", name, got, c.want)
 		}
 	}
-	if f.count(targets, buyer1) != 0 {
-		t.Fatalf("提交後名單 %d，要清掉", f.count(targets, buyer1))
+	if f.count(targets, buyer1) != 1 {
+		t.Fatalf("停用只作廢券，名單 %d 要留到可清除", f.count(targets, buyer1))
 	}
 	if f.count(targets, buyer2) != 1 {
 		t.Fatal("別的買家的名單不該被動到")

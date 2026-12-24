@@ -61,9 +61,9 @@ func (m *Module) subscriptions() []subscription {
 		notify(m.OnMessageSentToBuyer, "chat_message_buyer"),
 		notify(m.OnMessageSentToStore, "chat_message_store"),
 
-		erase(m.OnAccountDeleted),
+		erase(m.OnAccountErasable),
 		erase(m.PurgeTokensOnAccountDeleted),
-		erase(m.OnBuyerDeleted),
+		erase(m.OnBuyerErasable),
 		erase(m.OnStoreRetired),
 
 		notify(in.OnStoreSuspended, "store_suspended"),

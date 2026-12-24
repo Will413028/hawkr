@@ -14,15 +14,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func newAssistantRetention(d *db.DB, log *slog.Logger) *assistant.Retention {
-	return assistant.NewRetention(assistant.RetentionDeps{DB: d, Now: time.Now, Logger: log})
+func newAssistantRetention(d *db.DB, jc jobs.Enqueuer, buyers assistant.BuyerAccounts, log *slog.Logger) *assistant.Retention {
+	return assistant.NewRetention(assistant.RetentionDeps{DB: d, Jobs: jc, Buyers: buyers, Now: time.Now, Logger: log})
 }
 
 func subscribeAssistant(bus *events.Bus, r *assistant.Retention) {
-	events.SubscribeNamed(bus, "assistant.buyer_deleted", r.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "assistant.buyer_erasable", r.OnBuyerErasable)
 }
 
 type assistantOrderReads interface {

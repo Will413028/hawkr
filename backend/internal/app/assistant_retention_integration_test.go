@@ -16,13 +16,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
-func TestAccountDeletionRacingANewAssistantChatLeavesNoSession(t *testing.T) {
+func TestAccountDeletionRacingANewAssistantChatAddsNoSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	m := assembleQuoteModules(t, ctx, d)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	subscribeAssistant(m.bus, newAssistantRetention(d, logger))
 	chat := assistant.New(assistant.Deps{
 		DB: d, LLM: llm.New(llm.Assistant, llm.Config{}, logger).LLM(), Orders: assistantOrders{}, Buyers: m.buyers, Now: time.Now,
 	})
@@ -85,7 +84,7 @@ func TestAccountDeletionRacingANewAssistantChatLeavesNoSession(t *testing.T) {
 	if !returned {
 		sendErr = <-sent
 	}
-	if n := count("assistant.sessions"); n != 0 || sendErr == nil {
-		t.Fatalf("刪除帳號後留下 %d 段對話，送出 err = %v", n, sendErr)
+	if n := count("assistant.sessions"); n != 1 || sendErr == nil {
+		t.Fatalf("刪除帳號後有 %d 段對話（要只剩刪除前那一段），送出 err = %v", n, sendErr)
 	}
 }

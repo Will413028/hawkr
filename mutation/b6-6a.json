@@ -103,8 +103,8 @@
    "id": "expire-ignores-empty-carts",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
-   "old": "DELETE FROM cart.carts\nWHERE buyer_id IN (",
-   "new": "DELETE FROM cart.carts\nWHERE buyer_id IN (SELECT l.buyer_id FROM cart.cart_lines AS l) AND buyer_id IN (",
+   "old": "WHERE updated_at < $1\n  AND (updated_at, buyer_id) >",
+   "new": "WHERE updated_at < $1\n  AND buyer_id IN (SELECT l.buyer_id FROM cart.cart_lines AS l)\n  AND (updated_at, buyer_id) >",
    "test": "internal/modules/cart ^TestAnEmptiedCartIsKeptUntilItExpires$",
    "why": "清空的購物車永遠不過期，主表的列無限累積（D20）。"
   },

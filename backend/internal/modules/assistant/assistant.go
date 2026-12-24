@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -51,12 +52,18 @@ type BuyerGuard interface {
 	LockNotClosed(ctx context.Context, buyerID int64) error
 }
 
-type BuyerDeleted = buyer.BuyerDeleted
+type BuyerErasable = buyer.BuyerErasable
+
+type BuyerAccounts = retention.Buyers
+
+type ExpiredChatCursor = retention.ExpiredCursor
 
 const PurgePageSize = retention.PageSize
 
 type RetentionDeps struct {
 	DB     *db.DB
+	Jobs   jobs.Enqueuer
+	Buyers BuyerAccounts
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -64,18 +71,22 @@ type RetentionDeps struct {
 type Retention struct{ svc *retention.Service }
 
 func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Now == nil || d.Logger == nil {
+	if d.DB == nil || d.Jobs == nil || d.Buyers == nil || d.Now == nil || d.Logger == nil {
 		panic("assistant.NewRetention：缺少依賴")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Now: d.Now, Logger: d.Logger})}
 }
 
-func (r *Retention) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
-	return r.svc.OnBuyerDeleted(ctx, e.BuyerID)
+func (r *Retention) OnBuyerErasable(ctx context.Context, e BuyerErasable) error {
+	return r.svc.EnqueueErase(ctx, e.BuyerID)
 }
 
-func (r *Retention) PurgeExpiredPage(ctx context.Context, page int) (*int, error) {
-	return r.svc.PurgeExpiredPage(ctx, page)
+func (r *Retention) Erase(ctx context.Context, buyerID int64) error { return r.svc.Erase(ctx, buyerID) }
+
+func (r *Retention) SweepErase(ctx context.Context) (int, error) { return r.svc.SweepErase(ctx) }
+
+func (r *Retention) PurgeExpiredPage(ctx context.Context, after ExpiredChatCursor) (*ExpiredChatCursor, error) {
+	return r.svc.PurgeExpiredPage(ctx, after)
 }
 
 func (r *Retention) AddWorkers(workers *river.Workers) { r.svc.AddWorkers(workers) }

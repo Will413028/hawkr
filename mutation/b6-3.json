@@ -112,10 +112,10 @@
    "id": "erase-keeps-cart",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
-   "old": "DELETE FROM cart.carts WHERE buyer_id = $1",
-   "new": "DELETE FROM cart.cart_lines WHERE buyer_id = $1",
-   "test": "internal/modules/cart ^TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction$",
-   "why": "刪買家只刪列、留下購物車主表那一列（D20）。"
+   "old": "DELETE FROM cart.carts WHERE buyer_id = ANY($1::bigint[])",
+   "new": "DELETE FROM cart.cart_lines WHERE buyer_id = ANY($1::bigint[])",
+   "test": "internal/modules/cart ^TestErasableBuyersCartIsQueuedThenClearedOnlyWhenNotHeld$",
+   "why": "清除可清除買家只刪列、留下購物車主表那一列（D20）。"
   },
   {
    "id": "set-quantity-catalog-before-existence",

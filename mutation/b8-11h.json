@@ -15,8 +15,8 @@
       "file": "backend/internal/modules/assistant/internal/retention/retention.go",
       "old": "DELETE FROM assistant.user_states WHERE user_id = $1",
       "new": "DELETE FROM assistant.user_states WHERE user_id = $1 AND false",
-      "test": "internal/modules/assistant ^TestBuyerDeletedRemovesOnlyThatBuyersChats$",
-      "why": "刪帳號漏刪 user_states"
+      "test": "internal/modules/assistant ^TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld$",
+      "why": "清除可清除買家漏刪 user_states"
     },
     {
       "id": "assistant-delete-ignores-buyer",
@@ -24,7 +24,7 @@
       "file": "backend/internal/modules/assistant/internal/retention/retention.go",
       "old": "DELETE FROM assistant.sessions WHERE user_id = $1",
       "new": "DELETE FROM assistant.sessions WHERE user_id = $1 OR true",
-      "test": "internal/modules/assistant ^TestBuyerDeletedRemovesOnlyThatBuyersChats$",
+      "test": "internal/modules/assistant ^TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld$",
       "why": "刪除條件失去買家 ID；紅在別的買家的列數"
     },
     {
@@ -40,10 +40,10 @@
       "id": "assistant-create-races-deletion",
       "stack": "go-integration",
       "file": "backend/internal/modules/assistant/internal/adksession/service.go",
-      "old": "if err := s.guard(ctx, req.UserID); err != nil {",
+      "old": "if err := s.guard(ctx, userID); err != nil {",
       "new": "if err := error(nil); err != nil {",
-      "test": "internal/app ^TestAccountDeletionRacingANewAssistantChatLeavesNoSession$",
-      "why": "刪帳號提交前的新對話留下 session"
+      "test": "internal/app ^TestAccountDeletionRacingANewAssistantChatAddsNoSession$",
+      "why": "刪帳號提交前送出的訊息寫進既有對話"
     },
     {
       "id": "assistant-expiry-reversed",
@@ -67,8 +67,8 @@
       "id": "assistant-expiry-single-page",
       "stack": "go-integration",
       "file": "backend/internal/modules/assistant/internal/retention/retention.go",
-      "old": "if tag.RowsAffected() < PageSize {",
-      "new": "if tag.RowsAffected() >= 0 {",
+      "old": "if len(expired) == PageSize {",
+      "new": "if len(expired) == PageSize && false {",
       "test": "internal/modules/assistant ^TestExpiredChatsAreClearedAcrossPages$",
       "why": "只清第一頁"
     },

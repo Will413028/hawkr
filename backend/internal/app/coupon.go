@@ -11,6 +11,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type couponStores struct{ sellers storeReader }
@@ -50,11 +52,19 @@ func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error
 	return out, nil
 }
 
-func newCoupon(d *db.DB, sellers *seller.Module, buyers *buyer.Module, spending coupon.Spending, bus *events.Bus) *coupon.Module {
+func couponParties(sellers *seller.Module, buyers *buyer.Module) preservation.PartyAccounts {
+	return preservation.PartyAccounts{Buyer: buyers.AccountIDByBuyerID, Store: func(ctx context.Context, storeID int64) (int64, error) {
+		st, err := sellers.Store(ctx, storeID)
+		return st.AccountID, err
+	}}
+}
+
+func newCoupon(d *db.DB, jc jobs.Enqueuer, sellers *seller.Module, buyers *buyer.Module, spending coupon.Spending, bus *events.Bus) *coupon.Module {
 	stores := couponStores{sellers}
-	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Spending: spending, Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: time.Now})
+	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Spending: spending, Buyers: couponBuyers{buyers}, Events: bus, Jobs: jc, Parties: couponParties(sellers, buyers), NewID: uuid.NewV7, Now: time.Now})
 }
 
 func subscribeCouponEvents(bus *events.Bus, m *coupon.Module) {
 	events.SubscribeNamed(bus, "coupon.buyer_deleted", m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "coupon.buyer_erasable", m.OnBuyerErasable)
 }
