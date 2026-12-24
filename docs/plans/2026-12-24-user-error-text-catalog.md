@@ -103,7 +103,7 @@
 | 3 已有目錄的模組 | 完成 | CI：backend monolith 51625649630、mutation 51625645017；`/code-review`（與步驟 5 合審）無發現 | accountsuspension 沒有自己的使用者句，沒有測試與 mutant | `9581e31f4` |
 | 4 seller、identity、offboarding | 未開始 | | | |
 | 5 payment、buyer、ordering | 完成 | CI：backend monolith 51629055029、mutation 51629050177（go 全過） | | `854339580`、`d6d4feafb` |
-| 6 其他模組 | 完成 | CI：backend monolith 51639044394、mutation 51639040048；`/code-review` 1 項已修 | reviewqueue、discovery 沒有使用者句，沒有測試與 mutant | `08c9d7e5f`–`824e4c4ab` |
+| 6 其他模組 | 完成 | CI：backend monolith 51639044394、mutation 51639040048；`/code-review` 1 項已修 | reviewqueue、discovery 沒有使用者句，沒有測試與 mutant | `86c68131f`–`f09cd051b` |
 | 7 handler 與 platform | 未開始 | | | |
 | 8 website、admin、共用套件 | 完成 | CI：website CI 51636903759、website e2e 51629065551、admin CI 51629070274、API contract 51629074975、mutation 51629050177（兩條存活已補測試，51635922106 通過）；`/code-review` 無發現 | 後台代行工作區的句子留在呈現層，只有中文 | `4bf17bb71`–`28397b040` |
 | 9 收尾 | 未開始 | | | |
