@@ -90,7 +90,9 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if snap.Amount > 0 {
 		params.Amount, params.Currency = &snap.Amount, &snap.Currency
 	}
-	if debit := s.usableDebit(ctx, pay, externalID, snap); debit != nil {
+	debit, unreadable := s.usableDebit(ctx, pay, externalID, snap)
+	params.DebitUnreadable = unreadable
+	if debit != nil {
 		params.SettlementDebited, params.SettlementCurrency = &debit.Amount, &debit.Currency
 	}
 	written, err := q.UpsertDispute(ctx, params)
@@ -112,16 +114,16 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	return s.requestSettleOfPayment(ctx, q, pay.ID)
 }
 
-func (s *Service) usableDebit(ctx context.Context, pay store.PaymentPayment, externalID string, snap DisputeSnapshot) *DisputeDebit {
+func (s *Service) usableDebit(ctx context.Context, pay store.PaymentPayment, externalID string, snap DisputeSnapshot) (debit *DisputeDebit, unreadable bool) {
 	if snap.DebitErr != nil {
 		s.d.Logger.ErrorContext(ctx, "payment：爭議的扣款紀錄無法解析，只記狀態，不依它動錢", "dispute_id", externalID, "payment_id", pay.ID.String(), "err", snap.DebitErr)
-		return nil
+		return nil, true
 	}
 	if snap.Debit != nil && pay.SettlementCurrency != nil && snap.Debit.Currency != *pay.SettlementCurrency {
 		s.d.Logger.ErrorContext(ctx, "payment：爭議扣款的幣別與付款的入帳幣別不符，不依它動錢", "dispute_id", externalID, "payment_id", pay.ID.String(), "debit_currency", snap.Debit.Currency, "settlement_currency", *pay.SettlementCurrency)
-		return nil
+		return nil, true
 	}
-	return snap.Debit
+	return snap.Debit, false
 }
 
 func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {

@@ -53,6 +53,8 @@ type PaymentDispute struct {
 	SettlementCurrency *string
 	SettlementDebited  *int64
 	PlatformAbsorbedAt *time.Time
+	Allocation         *string
+	DebitUnreadable    bool
 }
 
 type PaymentDisputeDeduction struct {
@@ -66,7 +68,7 @@ type PaymentDisputeDeduction struct {
 type PaymentDisputeOrder struct {
 	DisputeID        uuid.UUID
 	PaymentOrderID   uuid.UUID
-	Amount           *int64
+	Weight           int64
 	SettlementAmount *int64
 	AssignedBy       *int64
 }

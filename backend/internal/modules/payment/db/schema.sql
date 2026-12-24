@@ -316,6 +316,9 @@ CREATE TABLE payment.disputes (
     settlement_currency TEXT,
     settlement_debited  BIGINT,
     platform_absorbed_at TIMESTAMPTZ,
+    allocation          TEXT,
+    debit_unreadable    BOOLEAN     NOT NULL DEFAULT false,
+    CONSTRAINT disputes_allocation_check CHECK (allocation IS NULL OR allocation IN ('AUTO', 'MANUAL')),
     CONSTRAINT disputes_amount_check CHECK ((amount IS NULL) = (currency IS NULL) AND (amount IS NULL OR amount > 0)),
     CONSTRAINT disputes_debit_check CHECK ((settlement_currency IS NULL) = (settlement_debited IS NULL) AND (settlement_debited IS NULL OR settlement_debited >= 0)),
     CONSTRAINT disputes_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
@@ -325,16 +328,16 @@ CREATE TABLE payment.disputes (
 );
 CREATE UNIQUE INDEX disputes_external ON payment.disputes (provider, external_dispute_id);
 CREATE INDEX disputes_payment ON payment.disputes (payment_id);
-CREATE INDEX disputes_unsettled ON payment.disputes (provider, external_dispute_id) WHERE closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL);
+CREATE INDEX disputes_unsettled ON payment.disputes (provider, external_dispute_id) WHERE closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable;
 
 CREATE TABLE payment.dispute_orders (
     dispute_id        UUID   NOT NULL REFERENCES payment.disputes (id),
     payment_order_id  UUID   NOT NULL REFERENCES payment.payment_orders (id),
-    amount            BIGINT,
+    weight            BIGINT NOT NULL,
     settlement_amount BIGINT,
     assigned_by       BIGINT,
     PRIMARY KEY (dispute_id, payment_order_id),
-    CONSTRAINT dispute_orders_amount_check CHECK (amount IS NULL OR amount >= 0),
+    CONSTRAINT dispute_orders_weight_check CHECK (weight >= 0),
     CONSTRAINT dispute_orders_settlement_check CHECK (settlement_amount IS NULL OR settlement_amount >= 0)
 );
 CREATE INDEX dispute_orders_order ON payment.dispute_orders (payment_order_id);

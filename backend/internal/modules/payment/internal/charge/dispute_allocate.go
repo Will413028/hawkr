@@ -5,6 +5,7 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 )
 
@@ -15,22 +16,34 @@ type disputeShare struct {
 }
 
 func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {
+	if d.Allocation == nil {
+		return decideAllocation(ctx, q, pay, d)
+	}
 	rows, err := q.DisputeOrderRows(ctx, d.ID)
 	if err != nil {
 		return err
 	}
 	shares := make([]disputeShare, len(rows))
 	for i, r := range rows {
-		weight := int64(1)
-		if r.Amount != nil {
-			weight = *r.Amount
-		}
-		shares[i] = disputeShare{orderID: r.PaymentOrderID, weight: weight, assignedBy: r.AssignedBy}
+		shares[i] = disputeShare{orderID: r.PaymentOrderID, weight: r.Weight, assignedBy: r.AssignedBy}
 	}
-	if len(shares) == 0 {
-		if shares, err = automaticShares(ctx, q, pay, d); err != nil {
-			return err
-		}
+	return putDisputeShares(ctx, q, d, shares)
+}
+
+func decideAllocation(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {
+	if d.DebitUnreadable || d.SettlementDebited == nil || *d.SettlementDebited <= 0 {
+		return nil
+	}
+	shares, err := automaticShares(ctx, q, pay, d)
+	if err != nil {
+		return err
+	}
+	allocation := model.DisputeAllocationAuto
+	if shares == nil {
+		allocation = model.DisputeAllocationManual
+	}
+	if err := q.SetDisputeAllocation(ctx, store.SetDisputeAllocationParams{ID: d.ID, Allocation: string(allocation)}); err != nil {
+		return err
 	}
 	return putDisputeShares(ctx, q, d, shares)
 }
@@ -41,12 +54,12 @@ func automaticShares(ctx context.Context, q *store.Queries, pay store.PaymentPay
 		return nil, err
 	}
 	if len(orders) == 1 {
-		return []disputeShare{{orderID: orders[0].ID, weight: 1}}, nil
+		return []disputeShare{{orderID: orders[0].ID, weight: orders[0].Amount}}, nil
 	}
 	if d.Amount == nil || d.Currency == nil || *d.Currency != pay.Currency {
 		return nil, nil
 	}
-	refunded, err := q.SucceededRefundTotalsOfPayment(ctx, pay.ID)
+	refunded, err := q.ReturnedRefundTotalsOfPayment(ctx, pay.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -78,40 +91,22 @@ func putDisputeShares(ctx context.Context, q *store.Queries, d store.PaymentDisp
 		return nil
 	}
 	weights := make([]int64, len(shares))
-	var sum int64
 	for i, sh := range shares {
 		weights[i] = sh.weight
-		sum += sh.weight
 	}
-	if sum == 0 {
-		for i := range weights {
-			weights[i] = 1
+	var debits []int64
+	if d.SettlementDebited != nil {
+		var err error
+		if debits, err = allocateSettlement(*d.SettlementDebited, weights); err != nil {
+			return err
 		}
-	}
-	split := func(total *int64) ([]*int64, error) {
-		out := make([]*int64, len(shares))
-		if total == nil {
-			return out, nil
-		}
-		parts, err := allocateSettlement(*total, weights)
-		if err != nil {
-			return nil, err
-		}
-		for i := range parts {
-			out[i] = &parts[i]
-		}
-		return out, nil
-	}
-	amounts, err := split(d.Amount)
-	if err != nil {
-		return err
-	}
-	debits, err := split(d.SettlementDebited)
-	if err != nil {
-		return err
 	}
 	for i, sh := range shares {
-		if err := q.PutDisputeOrder(ctx, store.PutDisputeOrderParams{DisputeID: d.ID, PaymentOrderID: sh.orderID, Amount: amounts[i], SettlementAmount: debits[i], AssignedBy: sh.assignedBy}); err != nil {
+		params := store.PutDisputeOrderParams{DisputeID: d.ID, PaymentOrderID: sh.orderID, Weight: sh.weight, AssignedBy: sh.assignedBy}
+		if debits != nil {
+			params.SettlementAmount = &debits[i]
+		}
+		if err := q.PutDisputeOrder(ctx, params); err != nil {
 			return err
 		}
 	}

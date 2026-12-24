@@ -4,6 +4,7 @@ package payment_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -304,12 +305,173 @@ func TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt(t 
 	}
 }
 
-func TestAnAutomaticallyAllocatedDisputeCannotBeReassigned(t *testing.T) {
+func TestReassigningAnAutomaticallyAllocatedDisputeReturnsTheOtherOrdersMoney(t *testing.T) {
 	t.Parallel()
 	f := setupDispute(t)
 	f.twoStores(t)
 	ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 350, 350)
-	wantKind(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "改指"), apperr.KindFailedPrecondition, "整筆爭議")
+	f.settle(t)
+	f.wantMoved(t, "PO-A", 0)
+	f.wantMoved(t, "PO-B", 0)
+	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "改指"))
+	f.settle(t)
+	f.wantMoved(t, "PO-A", 100)
+	f.wantMoved(t, "PO-B", 0)
+}
+
+func (f *chargeFixture) storesOf(t *testing.T, a, b int64) {
+	t.Helper()
+	f.order("PO-A", 11, 7, a)
+	f.order("PO-B", 11, 8, b)
+	p, err := f.pay(context.Background(), 11, "PO-A", "PO-B")
+	must(t, err)
+	must(t, f.fake.Settle(f.externalOf(t, "PO-A"), PaymentStateSucceeded, f.now))
+	f.sync(t, p.ID)
+	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, 8, "acct_8", true)
+}
+
+func (f *chargeFixture) releaseBoth(t *testing.T) {
+	t.Helper()
+	f.release(t, "PO-A")
+	f.release(t, "PO-B")
+	f.settle(t)
+}
+
+func TestAPendingAssignmentIsNotDecidedAgainAfterARefund(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.storesOf(t, 600, 400)
+	ext := f.disputeOf(t, "PO-A", ChargeDisputeNeedsResponse, 400, 400)
+	f.acceptedRefund(t, "PO-A", "a", 600)
+	f.syncDispute(t, ext)
+	f.releaseBoth(t)
+	f.wantMoved(t, "PO-B", 400)
+	if rows := f.listedDisputes(t, DisputeFilter{NeedsAssignmentOnly: true}); len(rows) != 1 || rows[0].Allocation != DisputeAllocationManual {
+		t.Fatalf("待指定=%+v", rows)
+	}
+}
+
+func TestAnInquiryIsAllocatedOnlyWhenMoneyIsTaken(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.storesOf(t, 600, 400)
+	ext := f.fake.OpenDispute(f.externalOf(t, "PO-A"), ChargeDisputeWarningNeedsResponse)
+	f.disputeFunds(t, ext, 1000, nil)
+	f.syncDispute(t, ext)
+	f.acceptedRefund(t, "PO-A", "a", 600)
+	f.disputeFunds(t, ext, 400, amountOf(400))
+	f.ruled(t, ext, ChargeDisputeNeedsResponse)
+	if got := f.deductions(t, ext); got["PO-A"] != 0 || got["PO-B"] != 400 {
+		t.Fatalf("分配=%v", got)
+	}
+}
+
+func TestAnUnreadableDebitKeepsTheMoneyHeld(t *testing.T) {
+	t.Parallel()
+	for _, status := range []ChargeDisputeStatus{ChargeDisputeNeedsResponse, ChargeDisputeLost} {
+		t.Run(string(status), func(t *testing.T) {
+			t.Parallel()
+			heldWhileUnreadable(t, status)
+		})
+	}
+}
+
+func heldWhileUnreadable(t *testing.T, status ChargeDisputeStatus) {
+	t.Helper()
+	f := setupRecovery(t)
+	f.paidPayment(t, "U-1", 1100)
+	f.enableAccount(t, 7, "acct_7", true)
+	ext := f.disputeOf(t, "U-1", status, 1100, 1007)
+	must(t, f.fake.SetDisputeDebitError(ext, errors.New("幣別混雜")))
+	f.syncDispute(t, ext)
+	f.release(t, "U-1")
+	f.settle(t)
+	f.wantMoved(t, "U-1", 0)
+	if got := f.blockedReason(t, "U-1"); got != "FACTS_PENDING" {
+		t.Fatalf("卡住原因=%q", got)
+	}
+	if got := f.count(t, "SELECT settlement_debited FROM payment.disputes"); got != 1007 {
+		t.Fatalf("扣款被蓋掉：%d", got)
+	}
+	f.now = f.now.Add(7 * time.Hour)
+	if got := f.sweepDisputes(t); len(got) != 1 || got[0] != ext {
+		t.Fatalf("讀不出來的爭議應重讀：%v", got)
+	}
+	must(t, f.fake.SetDisputeDebitError(ext, nil))
+	f.syncDispute(t, ext)
+	f.settle(t)
+	f.wantMoved(t, "U-1", 90)
+}
+
+func TestAnUnreadableAmountLeavesTheSplitAsDecided(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	f.twoStores(t)
+	ext := f.disputeOf(t, "PO-A", ChargeDisputeNeedsResponse, 350, 350)
+	f.disputeFunds(t, ext, 0, amountOf(350))
+	f.syncDispute(t, ext)
+	if got := f.deductions(t, ext); got["PO-A"] != 100 || got["PO-B"] != 250 {
+		t.Fatalf("分配=%v", got)
+	}
+	if got := f.count(t, "SELECT amount FROM payment.disputes"); got != 350 {
+		t.Fatalf("金額=%d", got)
+	}
+}
+
+func TestADisputeAssignedOrRecordedInEitherOrderIsRecoveredOnce(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name        string
+		recordFirst bool
+	}{
+		{"refund closed before the assignment", true},
+		{"refund closed after the assignment", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := setupDispute(t)
+			ctx := context.Background()
+			f.twoStores(t)
+			r := f.refusedRefund(t, "PO-B", "k", 50)
+			f.settle(t)
+			ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 50, 50)
+			record := func() {
+				must(t, f.module.RecordDisputeRecovery(ctx, f.admin(), r, ext))
+				f.settle(t)
+			}
+			assign := func() {
+				must(t, f.module.AssignDispute(ctx, f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-A"), "A 店"))
+				f.settle(t)
+			}
+			if c.recordFirst {
+				record()
+				assign()
+			} else {
+				assign()
+				record()
+			}
+			f.wantMoved(t, "PO-A", 100)
+			f.wantMoved(t, "PO-B", 200)
+		})
+	}
+}
+
+func TestEverySucceededRefundAttemptCountsAsMoneyAlreadyReturned(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	ctx := context.Background()
+	f.storesOf(t, 600, 400)
+	r := f.acceptedRefund(t, "PO-A", "a", 100)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.refund_attempts SET state = 'SUCCEEDED', closed_at = $2 WHERE refund_id = $1", r, f.now)
+	must(t, err)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, called_at, state, closed_at, created_at)
+VALUES (gen_random_uuid(), $1, 'fake_re_duplicate', $2, 'SUCCEEDED', $2, $2)`, r, f.now)
+	must(t, err)
+	ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 800, 800)
+	if got := f.deductions(t, ext); got["PO-A"] != 400 || got["PO-B"] != 400 {
+		t.Fatalf("分配=%v", got)
+	}
 }
 
 func TestEachDisputeOfAPaymentIsDeductedSeparately(t *testing.T) {

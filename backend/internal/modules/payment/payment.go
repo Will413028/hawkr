@@ -526,10 +526,16 @@ const (
 type OrderDisputes = model.OrderDisputes
 
 type (
+	DisputeAllocation = model.DisputeAllocation
 	DisputeFilter     = model.DisputeFilter
 	DisputeOrder      = model.DisputeOrder
 	DisputeRecord     = model.DisputeRecord
 	DisputeRecordPage = model.DisputeRecordPage
+)
+
+const (
+	DisputeAllocationAuto   = model.DisputeAllocationAuto
+	DisputeAllocationManual = model.DisputeAllocationManual
 )
 
 type OrderRefundClosure = model.OrderRefundClosure

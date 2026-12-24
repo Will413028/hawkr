@@ -122,6 +122,13 @@ type RefundRecordPage struct {
 	Next    *RecordCursor
 }
 
+type DisputeAllocation string
+
+const (
+	DisputeAllocationAuto   DisputeAllocation = "AUTO"
+	DisputeAllocationManual DisputeAllocation = "MANUAL"
+)
+
 type DisputeFilter struct {
 	OrderNo             string
 	NeedsAssignmentOnly bool
@@ -133,7 +140,7 @@ type DisputeOrder struct {
 	StoreID        int64
 	OrderAmount    int64
 	Allocated      bool
-	Amount         *int64
+	Weight         *int64
 	Debited        *int64
 	AssignedBy     *int64
 	Deduction      int64
@@ -151,6 +158,8 @@ type DisputeRecord struct {
 	Debited            *int64
 	SettlementCurrency string
 	PlatformAbsorbedAt *time.Time
+	Allocation         DisputeAllocation
+	DebitUnreadable    bool
 	Superseded         bool
 	NeedsAssignment    bool
 	Orders             []DisputeOrder

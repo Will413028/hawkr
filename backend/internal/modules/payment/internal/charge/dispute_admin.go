@@ -41,7 +41,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status,
 				OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt, Amount: r.Amount, Currency: derefString(r.Currency),
 				Debited: r.SettlementDebited, SettlementCurrency: derefString(r.SettlementCurrency),
-				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
+				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Allocation: model.DisputeAllocation(derefString(r.Allocation)), DebitUnreadable: r.DebitUnreadable, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
 			}
 		}
 		if len(rows) == 0 {
@@ -56,7 +56,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 			rec := &out.Records[index[o.DisputeID]]
 			rec.Orders = append(rec.Orders, model.DisputeOrder{
 				PaymentOrderID: o.PaymentOrderID, OrderNo: o.OrderNo, StoreID: o.StoreID, OrderAmount: o.OrderAmount,
-				Allocated: o.Allocated, Amount: o.Amount, Debited: o.SettlementAmount, AssignedBy: o.AssignedBy, Deduction: o.Deduction,
+				Allocated: o.Allocated, Weight: o.Weight, Debited: o.SettlementAmount, AssignedBy: o.AssignedBy, Deduction: o.Deduction,
 			})
 		}
 		return nil
@@ -97,20 +97,27 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 		if err != nil {
 			return nil, err
 		}
-		if len(orders) == 1 || len(rows) > 0 && rows[0].AssignedBy == nil {
-			return nil, apperr.FailedPrecondition("這個爭議已自動分配，不需要指定訂單")
+		if len(orders) == 1 {
+			return nil, apperr.FailedPrecondition("單一訂單的付款不需要指定訂單")
 		}
-		detail := map[string]any{"order_no": picked.OrderNo, "reason": reason}
-		if len(rows) > 0 {
-			if rows[0].PaymentOrderID == picked.ID {
-				return nil, apperr.FailedPrecondition("這個爭議已經指定給這張訂單")
-			}
-			detail["previous_payment_order_id"] = rows[0].PaymentOrderID.String()
+		if d.Allocation == nil {
+			return nil, apperr.FailedPrecondition("這個爭議還沒有扣款，不能指定訂單")
 		}
+		if len(rows) == 1 && rows[0].PaymentOrderID == picked.ID && rows[0].AssignedBy != nil {
+			return nil, apperr.FailedPrecondition("這個爭議已經指定給這張訂單")
+		}
+		previous := make([]string, len(rows))
+		for i, r := range rows {
+			previous[i] = r.PaymentOrderID.String()
+		}
+		detail := map[string]any{"order_no": picked.OrderNo, "reason": reason, "previous_allocation": *d.Allocation, "previous_payment_order_ids": previous}
 		if err := q.DeleteDisputeOrders(ctx, d.ID); err != nil {
 			return nil, err
 		}
-		return detail, putDisputeShares(ctx, q, d, []disputeShare{{orderID: picked.ID, weight: 1, assignedBy: &actor.AdminID}})
+		if err := q.SetDisputeAllocation(ctx, store.SetDisputeAllocationParams{ID: d.ID, Allocation: string(model.DisputeAllocationManual)}); err != nil {
+			return nil, err
+		}
+		return detail, putDisputeShares(ctx, q, d, []disputeShare{{orderID: picked.ID, weight: picked.Amount, assignedBy: &actor.AdminID}})
 	})
 }
 
