@@ -14,7 +14,7 @@
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/model/currency.go",
       "old": "currency, _ := money.CurrencyForRegion(money.DefaultBuyerRegion)\n\treturn currency",
-      "new": "return \"\"",
+      "new": "currency, _ := money.CurrencyForRegion(\"US\")\n\treturn currency",
       "test": "internal/modules/procurement/internal/model ^TestBuyerCurrencyComesFromTheDefaultBuyerRegionAndIsInTheCurrencyTable$",
       "why": "買家幣別不由預設買家國別查出"
     },

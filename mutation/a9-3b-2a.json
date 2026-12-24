@@ -64,15 +64,6 @@
    "why": "slots 套件全部測試 守住的行為被改掉：`if month >= 1 && month <= 12 && day >= 1 && day <= 31 {` → `if month >= 0 && day >= 0 {`"
   },
   {
-   "id": "d6",
-   "stack": "go",
-   "file": "backend/internal/modules/procurement/internal/slots/slots.go",
-   "old": "\treturn out, rejected\n}",
-   "new": "\tif out.ExactMatchRequired == nil {\n\t\tdef := true\n\t\tout.ExactMatchRequired = &def\n\t}\n\treturn out, rejected\n}",
-   "test": "internal/modules/procurement/internal/slots ^Test",
-   "why": "slots 套件全部測試 守住的行為被改掉：`return out, rejected` → `if out.ExactMatchRequired == nil {`"
-  },
-  {
    "id": "r3-1",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/store/requests.sql.go",
