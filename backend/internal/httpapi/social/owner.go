@@ -208,6 +208,19 @@ func (h *App) read(ctx context.Context, resourceID string, fn func(ctx context.C
 func idempotentPostWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCall, newResp func() Resp,
 	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error),
 	respond func(ctx context.Context, v writtenPost) (Resp, error)) (Resp, error) {
+	out, err := commitPostWrite(ctx, h, wc, newResp, do, respond)
+	if err != nil {
+		return out, err
+	}
+	if r, ok := any(out).(interface{ GetPost() *pb.Post }); ok {
+		h.attachProduct(ctx, r.GetPost())
+	}
+	return out, nil
+}
+
+func commitPostWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCall, newResp func() Resp,
+	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error),
+	respond func(ctx context.Context, v writtenPost) (Resp, error)) (Resp, error) {
 	if c, ok := delegatedCaller(ctx); ok {
 		if wc.method != nil {
 			c.Method = *wc.method
@@ -287,7 +300,7 @@ func (h *App) CreatePost(ctx context.Context, req *connect.Request[pb.CreatePost
 			return writtenPost{post: p, store: st}, rpc.WithFieldPaths(err, createPostPaths)
 		},
 		func(ctx context.Context, v writtenPost) (*pb.CreatePostResponse, error) {
-			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
+			post, err := h.ownPost(ctx, v.store, v.post, productsAfterCommit)
 			return &pb.CreatePostResponse{Post: post}, err
 		})
 	if err != nil {
@@ -383,7 +396,7 @@ func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePost
 			return writtenPost{post: p, store: st}, rpc.WithFieldPaths(err, updatePostPaths)
 		},
 		func(ctx context.Context, v writtenPost) (*pb.UpdatePostResponse, error) {
-			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
+			post, err := h.ownPost(ctx, v.store, v.post, productsAfterCommit)
 			return &pb.UpdatePostResponse{Post: post}, err
 		})
 	if err != nil {
@@ -416,7 +429,7 @@ func transition[Resp proto.Message](ctx context.Context, h *App, procedure strin
 			return writtenPost{post: p, store: st}, err
 		},
 		func(ctx context.Context, v writtenPost) (Resp, error) {
-			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
+			post, err := h.ownPost(ctx, v.store, v.post, productsAfterCommit)
 			if err != nil {
 				return zero, err
 			}
@@ -513,7 +526,7 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 			return writtenPost{post: s.Post, store: st, publishAt: &sat}, rpc.WithFieldPaths(err, schedulePostPaths)
 		},
 		func(ctx context.Context, v writtenPost) (*pb.SchedulePostResponse, error) {
-			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
+			post, err := h.ownPost(ctx, v.store, v.post, productsAfterCommit)
 			resp := &pb.SchedulePostResponse{Post: post}
 			if v.publishAt != nil {
 				resp.PublishTime = timestamppb.New(*v.publishAt)

@@ -597,7 +597,7 @@ func canComment(c social.Caller, storeID int64, blocking map[int64]bool) bool {
 	return c.BuyerID != 0 && !blocking[storeID]
 }
 
-type productLookup func(ctx context.Context, posts []social.Post) func() (map[uuid.UUID]ProductInfo, error)
+type productLookup func(ctx context.Context, posts []social.Post) func() map[uuid.UUID]ProductInfo
 
 func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social.Post, lookup productLookup) ([]*pb.Post, error) {
 	storeIDs := make([]int64, len(posts))
@@ -620,10 +620,7 @@ func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social
 	if err != nil {
 		return nil, err
 	}
-	products, err := awaitProducts()
-	if err != nil {
-		return nil, err
-	}
+	products := awaitProducts()
 	stores := postStores{cards: cards, blocking: blocking, liked: liked, products: products}
 	if c.BuyerID != 0 && slices.ContainsFunc(posts, func(p social.Post) bool { return !c.OwnsStore(p.StoreID) }) {
 		if stores.buyerDisplay, err = h.buyerDisplays(ctx, []int64{c.BuyerID}); err != nil {
@@ -646,34 +643,27 @@ func postIsCommentable(c social.Caller, p social.Post, stores postStores) bool {
 	return !c.OwnsStore(p.StoreID) || p.Readable
 }
 
-func (h *presenter) productsAlongside(ctx context.Context, posts []social.Post) func() (map[uuid.UUID]ProductInfo, error) {
+func (h *presenter) productsAlongside(ctx context.Context, posts []social.Post) func() map[uuid.UUID]ProductInfo {
 	found := make(chan map[uuid.UUID]ProductInfo, 1)
 	go func() { found <- h.postProducts(ctx, posts) }()
-	return func() (map[uuid.UUID]ProductInfo, error) { return <-found, nil }
+	return func() map[uuid.UUID]ProductInfo { return <-found }
 }
 
-func (h *presenter) productsInTurn(ctx context.Context, posts []social.Post) func() (map[uuid.UUID]ProductInfo, error) {
-	return func() (map[uuid.UUID]ProductInfo, error) {
-		ids := postProductIDs(posts)
-		if len(ids) == 0 {
-			return nil, nil
-		}
-		return h.products.Cards(ctx, ids, h.ownerView)
-	}
+func productsAfterCommit(context.Context, []social.Post) func() map[uuid.UUID]ProductInfo {
+	return func() map[uuid.UUID]ProductInfo { return nil }
 }
 
-func postProductIDs(posts []social.Post) []uuid.UUID {
+func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[uuid.UUID]ProductInfo {
 	var ids []uuid.UUID
 	for _, p := range posts {
 		if p.ProductID != nil {
 			ids = append(ids, *p.ProductID)
 		}
 	}
-	return uniqUUIDs(ids)
+	return h.productCards(ctx, uniqUUIDs(ids))
 }
 
-func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[uuid.UUID]ProductInfo {
-	ids := postProductIDs(posts)
+func (h *presenter) productCards(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]ProductInfo {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -689,6 +679,27 @@ func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[u
 		return nil
 	}
 	return cards
+}
+
+func (h *presenter) attachProduct(ctx context.Context, post *pb.Post) {
+	if post == nil || post.ProductId == nil {
+		return
+	}
+	id, err := uuid.Parse(post.GetProductId())
+	if err != nil {
+		h.log.WarnContext(ctx, "httpapi/social：貼文的 product_id 不合法，product 不設", "error", err)
+		return
+	}
+	info, ok := h.productCards(ctx, []uuid.UUID{id})[id]
+	if !ok {
+		return
+	}
+	product, err := h.toPostProduct(info)
+	if err != nil {
+		h.log.WarnContext(ctx, "httpapi/social：商品顯示資料無法轉換，product 不設", "product_id", id, "error", err)
+		return
+	}
+	post.Product = product
 }
 
 func (h *presenter) toPostProduct(info ProductInfo) (*pb.PostProduct, error) {

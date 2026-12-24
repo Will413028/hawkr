@@ -1,6 +1,7 @@
 package social
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 func ownerClient(t *testing.T, idem rpc.IdempotencyStore, products Products) socialv1alpha1connect.SocialAppServiceClient {
@@ -39,14 +41,39 @@ func createReq(requestID string) *connect.Request[pb.CreatePostRequest] {
 	return signedIn(&pb.CreatePostRequest{Body: "新品", ImageStagedToken: "tok", ProductId: &pid, Release: publishNow(), RequestId: requestID})
 }
 
-func TestOwnerWriteFailsWhenTheProductLookupFails(t *testing.T) {
-	idem := &fakeIdem{}
-	client := ownerClient(t, idem, &fakeProducts{err: errors.New("catalog down")})
+type productsOutsideIdempotency struct {
+	fakeIdem
+	products *fakeProducts
+	inside   int
+}
 
-	_, err := client.CreatePost(t.Context(), createReq(uuidV4()))
+func (p *productsOutsideIdempotency) Run(ctx context.Context, key idempotency.Key, hash []byte, codec idempotency.ErrorCodec, do func(context.Context) ([]byte, error)) (idempotency.Result, error) {
+	before := len(p.products.asked)
+	res, err := p.fakeIdem.Run(ctx, key, hash, codec, do)
+	p.inside += len(p.products.asked) - before
+	return res, err
+}
 
-	if connect.CodeOf(err) != connect.CodeInternal {
-		t.Fatalf("err = %v，寫入交易內的商品查詢失敗要讓整個寫入失敗", err)
+func TestOwnerWriteReadsTheProductAfterTheTransaction(t *testing.T) {
+	pid := uuid.UUID{15: 88}
+	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{pid: {ID: pid, Currency: "TWD", Name: "茶"}}}
+	idem := &productsOutsideIdempotency{products: products}
+
+	resp, err := ownerClient(t, idem, products).CreatePost(t.Context(), createReq(uuidV4()))
+
+	if err != nil || resp.Msg.GetPost().GetProduct().GetName() != "茶" {
+		t.Fatalf("resp = %v, err = %v", resp, err)
+	}
+	if idem.inside != 0 {
+		t.Fatalf("交易內查了 %d 次商品，預期 0", idem.inside)
+	}
+}
+
+func TestOwnerWriteSucceedsWithoutAProductWhenTheLookupFails(t *testing.T) {
+	resp, err := ownerClient(t, &fakeIdem{}, &fakeProducts{err: errors.New("catalog down")}).CreatePost(t.Context(), createReq(uuidV4()))
+
+	if err != nil || resp.Msg.GetPost().ProductId == nil || resp.Msg.GetPost().Product != nil {
+		t.Fatalf("resp = %v, err = %v，商品查詢失敗時貼文要照樣存好、product 不設", resp, err)
 	}
 }
 

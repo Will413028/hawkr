@@ -136,13 +136,22 @@
       "why": "資格快取跨重跑沿用；紅在 wantReason（Claim 成功而非 ReasonNotEligible）。"
     },
     {
-      "id": "owner-write-swallows-product-error",
+      "id": "owner-write-reads-product-in-transaction",
       "stack": "go",
-      "file": "backend/internal/httpapi/social/public.go",
-      "old": "\t\treturn h.products.Cards(ctx, ids, h.ownerView)\n",
-      "new": "\t\tcards, _ := h.products.Cards(ctx, ids, h.ownerView)\n\t\treturn cards, nil\n",
-      "test": "internal/httpapi/social ^TestOwnerWriteFailsWhenTheProductLookupFails$",
-      "why": "owner 寫入路徑吞掉商品查詢錯誤；紅在 \"寫入交易內的商品查詢失敗要讓整個寫入失敗\"。"
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\t\t\tpost, err := h.ownPost(ctx, v.store, v.post, productsAfterCommit)\n\t\t\treturn &pb.CreatePostResponse{Post: post}, err\n",
+      "new": "\t\t\tpost, err := h.ownPost(ctx, v.store, v.post, h.productsAlongside)\n\t\t\treturn &pb.CreatePostResponse{Post: post}, err\n",
+      "test": "internal/httpapi/social ^TestOwnerWriteReadsTheProductAfterTheTransaction$",
+      "why": "寫入交易內查商品；紅在「交易內查了 1 次商品，預期 0」。"
+    },
+    {
+      "id": "owner-write-skips-product-after-commit",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/owner.go",
+      "old": "\t\th.attachProduct(ctx, r.GetPost())\n",
+      "new": "\t\t_ = r\n",
+      "test": "internal/httpapi/social ^TestOwnerWriteReadsTheProductAfterTheTransaction$",
+      "why": "提交後不補商品卡；紅在回應沒有商品名稱「茶」。"
     },
     {
       "id": "test-tracer-ignores-deadlocks",
