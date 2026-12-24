@@ -88,7 +88,7 @@ const navGroups: Array<{ section: string; items: NavItem[] }> = [
 				icon: "store",
 			},
 			{ href: "/admin/members", label: "買家管理", icon: "group" },
-			{ href: "/admin/products", label: "商品管理", icon: "nutrition" },
+			{ href: "/admin/products", label: "商品管理", icon: "package_2" },
 			{
 				href: "/admin/collections",
 				label: "商品集合",

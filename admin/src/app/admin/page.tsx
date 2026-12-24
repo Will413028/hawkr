@@ -126,7 +126,7 @@ const Dashboard: React.FC = () => {
 							className="btn admin-quick-action"
 							onClick={() => router.push("/admin/products")}
 						>
-							<MaterialSymbol name="potted_plant" />
+							<MaterialSymbol name="package_2" />
 							<span>商品管理</span>
 						</button>
 						<button

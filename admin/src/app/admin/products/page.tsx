@@ -200,7 +200,7 @@ const ProductList: React.FC = () => {
 									/>
 								) : (
 									<MaterialSymbol
-										name="eco"
+										name="image"
 										style={{
 											fontSize: "24px",
 											color: "var(--color-ink-500)",
