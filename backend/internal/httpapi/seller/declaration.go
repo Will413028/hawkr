@@ -24,6 +24,7 @@ type declaration struct {
 	capability   model.Capability
 	exemptReason string
 	limit        *accountLimit
+	payout       bool
 }
 
 type accountLimit struct {
@@ -32,6 +33,11 @@ type accountLimit struct {
 }
 
 func requires(c model.Capability) declaration { return declaration{capability: c} }
+
+func (d declaration) orOutstandingPayout() declaration {
+	d.payout = true
+	return d
+}
 
 func exempt(reason string) declaration { return declaration{exemptReason: reason} }
 
@@ -68,10 +74,10 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceSaveKYCDraftProcedure:                   requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure:                       requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceCancelKYCProcedure:                      requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapStorefrontWrite),
+	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            requires(model.CapAccountSelfRead).orOutstandingPayout(),
+	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             requires(model.CapAccountSelfRead).orOutstandingPayout(),
+	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapStorefrontWrite).orOutstandingPayout(),
+	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapStorefrontWrite).orOutstandingPayout(),
 	sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure:                      requires(model.CapStorefrontWrite).limitedTo(5, time.Hour),
 	sellerv1alpha1connect.SellerAppServiceLookupBusinessRegistrationProcedure:     requires(model.CapStorefrontWrite).limitedTo(10, time.Minute),
 
@@ -141,6 +147,11 @@ func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDes
 
 type Acting interface {
 	ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error)
+	LatestStore(ctx context.Context, accountID int64) (model.Store, error)
+}
+
+type Payouts interface {
+	HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error)
 }
 
 type storeKey struct{}
@@ -163,7 +174,7 @@ type Limiter interface {
 	Allow(limits ...Limit) (ok bool, wait time.Duration)
 }
 
-func NewInterceptor(acting Acting, limiter Limiter) (connect.Interceptor, error) {
+func NewInterceptor(acting Acting, payouts Payouts, limiter Limiter) (connect.Interceptor, error) {
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
@@ -174,11 +185,12 @@ func NewInterceptor(acting Acting, limiter Limiter) (connect.Interceptor, error)
 			}
 		}
 	}
-	return &interceptor{acting: acting, limiter: limiter, table: declarations}, nil
+	return &interceptor{acting: acting, payouts: payouts, limiter: limiter, table: declarations}, nil
 }
 
 type interceptor struct {
 	acting  Acting
+	payouts Payouts
 	limiter Limiter
 	table   map[string]declaration
 }
@@ -205,6 +217,9 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		return ctx, errNoPrincipal
 	}
 	s, err := i.acting.ActingStore(ctx, p.ID, d.capability)
+	if err != nil && d.payout {
+		s, err = i.windingDownStore(ctx, p.ID, err)
+	}
 	if err != nil {
 		return ctx, err
 	}
@@ -212,6 +227,27 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		return ctx, err
 	}
 	return context.WithValue(ctx, storeKey{}, s), nil
+}
+
+func (i *interceptor) windingDownStore(ctx context.Context, accountID int64, denied error) (model.Store, error) {
+	s, err := i.acting.LatestStore(ctx, accountID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return model.Store{}, denied
+	}
+	if err != nil {
+		return model.Store{}, err
+	}
+	if s.Status != model.Closing && s.Status != model.Closed {
+		return model.Store{}, denied
+	}
+	owed, err := i.payouts.HasUnsettledPayouts(ctx, s.StoreID)
+	if err != nil {
+		return model.Store{}, err
+	}
+	if !owed {
+		return model.Store{}, denied
+	}
+	return s, nil
 }
 
 func (i *interceptor) count(accountID int64, procedure string, d declaration) error {

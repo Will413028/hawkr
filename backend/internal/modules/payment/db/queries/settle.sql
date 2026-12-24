@@ -26,6 +26,7 @@ WITH picked AS (
       AND o.settlement_net - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_order_id = o.id), 0)
           - COALESCE((SELECT SUM(x.amount) FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id), 0)
           > COALESCE((SELECT SUM(CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END) FROM payment.movements m WHERE m.payment_order_id = o.id AND m.status = 'SUCCEEDED'), 0)
+            + COALESCE((SELECT SUM(e.amount) FROM payment.external_payouts e WHERE e.payment_order_id = o.id), 0)
     ORDER BY o.id)
 INSERT INTO payment.settle_queue AS q (payment_order_id, due_at)
 SELECT p.id, sqlc.arg(now)::timestamptz FROM picked p

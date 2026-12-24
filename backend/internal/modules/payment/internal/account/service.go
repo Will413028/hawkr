@@ -177,7 +177,7 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 	if unresolvedExpired(row, s.d.Now().UTC()) {
 		return s.createFailed(ctx, storeID, fmt.Errorf("%w：建立結果不明，超過 %s 仍沒有取回外部 ID", ErrPermanent, UnresolvedDeadline), final)
 	}
-	active, err := s.d.Owners.OwnerActive(ctx, storeID)
+	active, err := s.served(ctx, storeID)
 	if err != nil {
 		return err
 	}
@@ -583,15 +583,14 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	if s.d.Provider != nil {
 		provider = s.d.Provider.Name()
 	}
-	if row.PurgePendingAt == nil {
-		if err := s.markPurgePending(ctx, storeID); err != nil {
-			return err
-		}
-		if row, err = q.PaymentAccountByStore(ctx, storeID); errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		} else if err != nil {
-			return err
-		}
+	marked, err := s.markPurgePendingIfSettled(ctx, storeID)
+	if err != nil || !marked {
+		return err
+	}
+	if row, err = q.PaymentAccountByStore(ctx, storeID); errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
 	}
 	now := s.d.Now().UTC()
 	expired := row.PurgePendingAt != nil && now.After(row.PurgePendingAt.Add(PurgeDeadline))
@@ -708,6 +707,10 @@ func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeI
 	var out store.PaymentAccount
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
+		outstanding, err := s.lockMoneyOutstanding(ctx, q, storeID)
+		if err != nil {
+			return err
+		}
 		locked, err := q.LockPaymentAccount(ctx, storeID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.NotFound("店家還沒有收款帳戶")
@@ -720,6 +723,9 @@ func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeI
 		}
 		if locked.PurgeReplayRequestedAt != nil {
 			return apperr.FailedPrecondition("正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理")
+		}
+		if outstanding {
+			return errMoneyOutstanding
 		}
 		now := s.d.Now().UTC()
 		replay := blockedAsUnresolved(locked) && calledWithoutID(locked)
@@ -758,6 +764,10 @@ func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, sto
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
+		outstanding, err := s.lockMoneyOutstanding(ctx, q, storeID)
+		if err != nil {
+			return err
+		}
 		locked, err := q.LockPaymentAccount(ctx, storeID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.NotFound("店家還沒有收款帳戶")
@@ -770,6 +780,9 @@ func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, sto
 		}
 		if locked.PurgeReplayRequestedAt != nil {
 			return apperr.FailedPrecondition("正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理")
+		}
+		if outstanding {
+			return errMoneyOutstanding
 		}
 		detail := map[string]any{"provider": locked.Provider, "blocked_reason": codeOf(locked.PurgeBlockedReason)}
 		if locked.ExternalAccountID != nil {
@@ -850,20 +863,4 @@ func (s *Service) deleteLocked(ctx context.Context, q *store.Queries, storeID in
 		}
 	}
 	return nil
-}
-
-func (s *Service) markPurgePending(ctx context.Context, storeID int64) error {
-	wctx, cancel := detachedWrite(ctx)
-	defer cancel()
-	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
-		q := store.New(s.d.DB.Conn(ctx))
-		if _, err := q.LockPaymentAccount(ctx, storeID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil
-			}
-			return err
-		}
-		_, err := q.MarkPaymentAccountPurgePending(ctx, store.MarkPaymentAccountPurgePendingParams{StoreID: storeID, Now: s.d.Now().UTC()})
-		return err
-	})
 }

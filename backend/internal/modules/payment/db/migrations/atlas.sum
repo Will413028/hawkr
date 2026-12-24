@@ -1,4 +1,4 @@
-h1:TwIKr8fA1y33eR5vslz5Dhd8vj9huJr2mGPVSMW8TpM=
+h1:kva1Z5H9YWhgFFFMB5EWy7M/eXZov3R1cIg94UAKvYU=
 20261114055141_payment_schema.sql h1:yGyGRmk5sIIFUPaY3IeDeWWIOc33itg6pjG9m2xavkk=
 20261114055304_payment_objects.sql h1:lEvxsNGv3I0xYuWm4unoVKyZaM1vwuaZqrrsE5+oOnw=
 20261123130033_payment_charges.sql h1:tsfsQuNF5f4zLOaAavXOQOVDmeigAPOXvOFinVP+2ho=
@@ -15,3 +15,4 @@ h1:TwIKr8fA1y33eR5vslz5Dhd8vj9huJr2mGPVSMW8TpM=
 20261224055444_refund_obligation.sql h1:hI1/gotHvuvLVmmKChNZ2vXCfkha81WSrAFXfqXSImA=
 20261224071441_payment_dispute_debits.sql h1:SrRL/lA46/TmLjAk8IrFLJOsTOuHRNL78+rEpLRT5yQ=
 20261224100851_refund_review_fixes.sql h1:a6+Pp/xxRHclMvlk5TZh8KD7It7mK8XBQVB96/ELWU8=
+20261224110316_external_payouts_and_deferred_purge.sql h1:SyHByy2+krMuCPXwanoTA0yg7k/LKSaSLDu5s3Dof+M=

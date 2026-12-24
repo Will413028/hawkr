@@ -59,6 +59,7 @@ func New(d Deps) *Module {
 	m := &Module{}
 	m.charges = charge.New(charge.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		OwnerActive: func(ctx context.Context, storeID int64) (bool, error) { return d.Owners.OwnerActive(ctx, storeID) },
 	})
 	m.accounts = account.New(account.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
@@ -662,6 +663,7 @@ type (
 	MovementRecord          = model.MovementRecord
 	MovementFilter          = model.MovementFilter
 	MovementRecordPage      = model.MovementRecordPage
+	ExternalPayout          = model.ExternalPayout
 	BlockedSettlement       = model.BlockedSettlement
 	BlockedSettlementFilter = model.BlockedSettlementFilter
 	BlockedSettlementPage   = model.BlockedSettlementPage
@@ -679,6 +681,14 @@ func (m *Module) ListPayments(ctx context.Context, f PaymentFilter, after *Recor
 
 func (m *Module) ListPaymentMovements(ctx context.Context, f MovementFilter, after *RecordCursor, size int32) (MovementRecordPage, error) {
 	return m.charges.ListMovements(ctx, f, after, size)
+}
+
+func (m *Module) RecordExternalPayout(ctx context.Context, actor AdminActor, paymentOrderID uuid.UUID, in ExternalPayout) error {
+	return m.charges.RecordExternalPayout(ctx, actor, paymentOrderID, in)
+}
+
+func (m *Module) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error) {
+	return m.accounts.HasUnsettledPayouts(ctx, storeID)
 }
 
 func (m *Module) ListBlockedSettlements(ctx context.Context, f BlockedSettlementFilter, after *BlockedCursor, size int32) (BlockedSettlementPage, error) {

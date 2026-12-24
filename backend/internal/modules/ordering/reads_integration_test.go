@@ -116,13 +116,13 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	for status, want := range open {
 		next++
 		seed.order(orderSpec{buyer: next, store: 100 + next, payable: 100, status: status})
-		buyer, err := reads.HasOpenOrders(ctx, next)
+		buyer, err := reads.HasUnsettledOrders(ctx, next, 0)
 		if err != nil || buyer != want {
-			t.Fatalf("HasOpenOrders(%s) = %v, %v, want %v", status, buyer, err, want)
+			t.Fatalf("buyer HasUnsettledOrders(%s) = %v, %v, want %v", status, buyer, err, want)
 		}
-		store, err := reads.HasOpenStoreOrders(ctx, 100+next)
+		store, err := reads.HasUnsettledOrders(ctx, 0, 100+next)
 		if err != nil || store != want {
-			t.Fatalf("HasOpenStoreOrders(%s) = %v, %v, want %v", status, store, err, want)
+			t.Fatalf("store HasUnsettledOrders(%s) = %v, %v, want %v", status, store, err, want)
 		}
 	}
 	withReturn := seed.order(orderSpec{buyer: 50, store: 150, payable: 100, status: StatusCompleted})
@@ -130,16 +130,32 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	withReport := seed.order(orderSpec{buyer: 51, store: 151, payable: 100, status: StatusCompleted})
 	seed.notReceived(withReport.id, "REPORTED")
 	for _, buyer := range []int64{50, 51} {
-		got, err := reads.HasOpenOrders(ctx, buyer)
+		got, err := reads.HasUnsettledOrders(ctx, buyer, 0)
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep buyer %d open: %v, %v", buyer, got, err)
 		}
 	}
 	for _, store := range []int64{150, 151} {
-		got, err := reads.HasOpenStoreOrders(ctx, store)
+		got, err := reads.HasUnsettledOrders(ctx, 0, store)
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep store %d open: %v, %v", store, got, err)
 		}
+	}
+}
+
+func TestAShippedOrderStaysUnsettledThroughTheAfterSaleWindow(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	rejected := seed.order(orderSpec{buyer: 60, store: 160, payable: 100, status: StatusShipped})
+	seed.returnRequest(rejected.id, "REJECTED", nil)
+	for _, party := range [][2]int64{{60, 0}, {0, 160}, {60, 999}, {999, 160}} {
+		got, err := reads.HasUnsettledOrders(ctx, party[0], party[1])
+		if err != nil || !got {
+			t.Fatalf("售後期限內（買家 %d、店家 %d）= %v, %v", party[0], party[1], got, err)
+		}
+	}
+	if got, err := reads.HasUnsettledOrders(ctx, 999, 999); err != nil || got {
+		t.Fatalf("無關的買家與店家 = %v, %v", got, err)
 	}
 }
 

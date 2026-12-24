@@ -351,7 +351,7 @@ apply 之後要 `kubectl rollout restart` 呼叫端：gRPC channel 在連線失�
 |---|---|---|---|
 | order `GetOrderForShipping(Internal)` → recipientName/phone/address | 收件人 PII | 內部全域讀（shipping 讀所有賣家訂單） | 僅 orderNo 定位單筆；靠 HMAC+netpol（只 shipping/order 可達），不回整表 |
 | order `getBuyerMerchantSummary`（caller = **coupon-service** `getBuyerMemberSellerIds`） | 買家消費彙總 | 內部 scoped 讀 | 要求 `buyerId > 0`，缺/0 直接拒（`INVALID_ARGUMENT`） |
-| order `getBuyerOrdersForSeller`（caller = **gateway** seller CRM 使用者面 + **單體**（accountdeletion 經 `internal/legacy/orderservice`）內部面） | 買家在某商家的訂單 | 雙 caller（見下） | 要求 `storeId>0 && buyerId>0`，查詢恆以 (storeId,buyerId) scope |
+| order `getBuyerOrdersForSeller`（caller = **gateway** seller CRM 使用者面 + **單體**（offboarding 經 `internal/legacy/orderservice`）內部面） | 買家在某商家的訂單 | 雙 caller（見下） | 要求 `storeId>0 && buyerId>0`，查詢恆以 (storeId,buyerId) scope |
 | shipping `getShipmentsByOrderNos` / `getShipmentByOrderNo` | 出貨/物流資訊 | 內部全域讀（by orderNo） | 靠 HMAC+netpol（只 order/aftersales/product 等合法 caller 可達） |
 | aftersales `hasActiveCase` / `cancelActiveCaseOnConfirmReceipt`（caller = order 完成/售後鏈） | 售後案件狀態 | 內部全域讀 | 靠 HMAC+netpol（只 order 可達） |
 

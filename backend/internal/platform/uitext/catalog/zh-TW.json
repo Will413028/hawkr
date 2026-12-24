@@ -1381,6 +1381,11 @@
       "description": "訂單取消原因：賣家被停權",
       "descriptionOverride": "訂單取消原因：賣家被停權"
     },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": {
+      "message": "賣家已停權",
+      "description": "訂單取消原因：賣家的合作被平台終止",
+      "descriptionOverride": "訂單取消原因：賣家的合作被平台終止"
+    },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": {
       "message": "買家",
       "description": "取消訂單的一方：買家",

@@ -8,8 +8,9 @@ import (
 )
 
 type ClosingReason struct {
-	Kind     ClosedBy
-	SourceID uuid.UUID
+	Kind                  ClosedBy
+	SourceID              uuid.UUID
+	CancelUnshippedOrders bool
 }
 
 func OwnerClosing() ClosingReason { return ClosingReason{Kind: ClosedByOwner} }

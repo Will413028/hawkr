@@ -19,7 +19,8 @@ SELECT * FROM payment.movements WHERE payment_order_id = $1 AND status IN ('CALL
 
 -- name: MovedTotals :one
 SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'TRANSFER'), 0)::bigint AS transferred,
-       COALESCE(SUM(amount) FILTER (WHERE kind = 'REVERSAL'), 0)::bigint AS reversed
+       COALESCE(SUM(amount) FILTER (WHERE kind = 'REVERSAL'), 0)::bigint AS reversed,
+       COALESCE((SELECT SUM(e.amount) FROM payment.external_payouts e WHERE e.payment_order_id = $1), 0)::bigint AS external
 FROM payment.movements
 WHERE payment_order_id = $1 AND status = 'SUCCEEDED';
 

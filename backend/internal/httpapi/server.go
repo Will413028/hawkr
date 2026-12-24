@@ -82,7 +82,6 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	httpsellerprocurement "github.com/Will413028/hawkr/backend/internal/httpapi/sellerprocurement"
 	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -98,6 +97,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -117,7 +117,7 @@ type Deps struct {
 	BuyerPorts httpbuyer.Ports
 
 	SocialProducts httpsocial.Products
-	Deletion       *accountdeletion.Module
+	Deletion       *offboarding.Module
 	Delegation     *delegation.Module
 	Idempotency    *idempotency.Store
 	Discovery      *discovery.Module
@@ -581,7 +581,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(identityconnect.NewIdentityAppServiceHandler(identityApp, opts...))
 	add(adminidentityconnect.NewIdentityAdminServiceHandler(httpidentity.NewAdmin(deps.Identity, deps.Delegation, deps.Deletion), opts...))
 	accounts := newAccountLimiter(deps.Now)
-	acting, err := httpseller.NewInterceptor(deps.Seller, accounts)
+	acting, err := httpseller.NewInterceptor(deps.Seller, deps.Payment, accounts)
 	if err != nil {
 		return nil, err
 	}

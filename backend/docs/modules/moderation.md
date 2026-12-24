@@ -52,7 +52,7 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 檢舉人刪帳（買家的 `BuyerDeletionRequested`、`BuyerDeleted`，同 transaction 的訂閱者，含同一帳號的歷史身分）：清掉他全部檢舉的說明與 `reporter_daily_counts` 的列；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。
 
-鎖順序：送出先做不鎖的 quota 預檢，再取得 owner 列鎖與凍結快照，最後才鎖 moderation case 並重查、增加 quota；超額回滾整筆交易。跨模組列依 backend 全域底層到上層的順序取得，並列出 FK 隱含鎖的影響（backend/AGENTS.md 規則 4）。結案先關閉案件列，再發布結案與稽核事件，`SetUntil` 最後更新 preservation holder。刪帳訂閱者在 accountdeletion 鎖完買家與店家之後才鎖 `reports`、`reporter_daily_counts`。
+鎖順序：送出先做不鎖的 quota 預檢，再取得 owner 列鎖與凍結快照，最後才鎖 moderation case 並重查、增加 quota；超額回滾整筆交易。跨模組列依 backend 全域底層到上層的順序取得，並列出 FK 隱含鎖的影響（backend/AGENTS.md 規則 4）。結案先關閉案件列，再發布結案與稽核事件，`SetUntil` 最後更新 preservation holder。刪帳訂閱者在 offboarding 鎖完買家與店家之後才鎖 `reports`、`reporter_daily_counts`。
 
 ## 6. 終態與觸發
 

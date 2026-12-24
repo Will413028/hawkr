@@ -82,6 +82,7 @@ const (
 
 	CancelReasonPaymentTimeout         = model.CancelReasonPaymentTimeout
 	CancelReasonStoreSuspended         = model.CancelReasonStoreSuspended
+	CancelReasonStoreTerminated        = model.CancelReasonStoreTerminated
 	CancelReasonCheckoutGroupCancelled = model.CancelReasonCheckoutGroupCancelled
 	CancelReasonSellerCancelled        = model.CancelReasonSellerCancelled
 	CancelReasonBuyerRequested         = model.CancelReasonBuyerRequested
@@ -470,6 +471,13 @@ func (m *Module) CancelExpiredPayments(ctx context.Context) error {
 
 func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID int64, suspensionEventID uuid.UUID) error {
 	return m.lifecycle.CancelStorePendingOrders(ctx, storeID, suspensionEventID)
+}
+
+func (m *Module) CancelTerminatedStoreOrders(ctx context.Context, storeID int64, stillWanted func(context.Context) (bool, error)) error {
+	if err := m.lifecycle.CancelTerminatedStoreOrders(ctx, storeID, stillWanted); err != nil {
+		return err
+	}
+	return m.fulfill.CancelTerminatedStoreOrders(ctx, storeID, stillWanted)
 }
 
 func (m *Module) CheckCalendarCoverage(ctx context.Context) error {

@@ -996,6 +996,10 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
       return "買家取消"
     case (.en, 6):
       return "Cancelled by the buyer"
+    case (.zhTw, 7):
+      return "賣家已停權"
+    case (.en, 7):
+      return "Seller suspended"
     default:
       return nil
     }

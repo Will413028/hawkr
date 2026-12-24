@@ -479,6 +479,18 @@ func (m *Module) CancelClosing(ctx context.Context, accountID int64) (Store, err
 	return m.closing.CancelClosing(ctx, accountID)
 }
 
+func (m *Module) ListClosingStores(ctx context.Context, afterStoreID int64, limit int) ([]StoreAccount, error) {
+	return m.closing.ListClosingStores(ctx, afterStoreID, limit)
+}
+
+func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
+	return m.closing.CancelsUnshippedOrders(ctx, storeID)
+}
+
+func (m *Module) LatestStore(ctx context.Context, accountID int64) (Store, error) {
+	return m.profile.LatestStore(ctx, accountID)
+}
+
 func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {
 	return m.closing.CloseIfClosing(ctx, storeID)
 }

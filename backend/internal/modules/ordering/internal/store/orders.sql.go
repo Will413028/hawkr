@@ -973,6 +973,40 @@ func (q *Queries) ListOverdueUnshippedOrderIDs(ctx context.Context, arg ListOver
 	return items, nil
 }
 
+const listPaidStoreOrderIDs = `-- name: ListPaidStoreOrderIDs :many
+SELECT id
+FROM ordering.orders
+WHERE store_id = $1 AND status = 'PAID' AND id > $2
+ORDER BY id ASC
+LIMIT $3
+`
+
+type ListPaidStoreOrderIDsParams struct {
+	StoreID   int64
+	AfterID   uuid.UUID
+	BatchSize int32
+}
+
+func (q *Queries) ListPaidStoreOrderIDs(ctx context.Context, arg ListPaidStoreOrderIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listPaidStoreOrderIDs, arg.StoreID, arg.AfterID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPaymentCommandCandidates = `-- name: ListPaymentCommandCandidates :many
 SELECT o.id, o.order_no, o.status, o.currency, o.payable_amount, o.paid_at, o.cancelled_at
 FROM ordering.orders o

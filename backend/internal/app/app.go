@@ -26,7 +26,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -43,6 +42,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -468,7 +468,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Now: time.Now, NewID: uuid.NewV7, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Cancel: orderingModule, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders: orderReads, stores: sellerModule}, Buyers: buyerModule, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
@@ -614,7 +614,7 @@ type workerAssemblyDeps struct {
 	Moderation   *moderation.Retention
 	Notification *notification.Module
 	Discovery    *discovery.Module
-	Deletion     *accountdeletion.Module
+	Deletion     *offboarding.Module
 	Identity     *identity.Module
 	ContentMatch *contentmatch.Module
 	Delegation   *delegation.Module
@@ -925,7 +925,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	del := newDelegation(bus, delegationDeps)
 	idem := newIdempotency(d)
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Now: time.Now, NewID: uuid.NewV7, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Cancel: orderingModule, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	moderationModule := newModerationRetention(d, buyerModule, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)

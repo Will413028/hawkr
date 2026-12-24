@@ -10,7 +10,7 @@ import (
 	"uuid"
 )
 
-type AccountdeletionDeletionRequest struct {
+type OffboardingDeletionRequest struct {
 	ID          uuid.UUID
 	AccountID   int64
 	Status      string
@@ -18,7 +18,7 @@ type AccountdeletionDeletionRequest struct {
 	CompletedAt *time.Time
 }
 
-type AccountdeletionRequestAttempt struct {
+type OffboardingRequestAttempt struct {
 	ID              uuid.UUID
 	RequestID       uuid.UUID
 	Requester       string

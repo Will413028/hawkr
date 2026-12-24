@@ -13,16 +13,17 @@ import (
 )
 
 const addClosingReason = `-- name: AddClosingReason :exec
-INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at, cancel_unshipped_orders)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (store_id, kind, source_id) DO NOTHING
 `
 
 type AddClosingReasonParams struct {
-	StoreID  int64
-	Kind     string
-	SourceID uuid.UUID
-	Now      time.Time
+	StoreID               int64
+	Kind                  string
+	SourceID              uuid.UUID
+	Now                   time.Time
+	CancelUnshippedOrders bool
 }
 
 func (q *Queries) AddClosingReason(ctx context.Context, arg AddClosingReasonParams) error {
@@ -31,6 +32,7 @@ func (q *Queries) AddClosingReason(ctx context.Context, arg AddClosingReasonPara
 		arg.Kind,
 		arg.SourceID,
 		arg.Now,
+		arg.CancelUnshippedOrders,
 	)
 	return err
 }
@@ -207,8 +209,22 @@ func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
 	return err
 }
 
+const closingCancelsUnshippedOrders = `-- name: ClosingCancelsUnshippedOrders :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.store_closing_reasons
+    WHERE store_id = $1::bigint AND cancel_unshipped_orders
+) AS found
+`
+
+func (q *Queries) ClosingCancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, closingCancelsUnshippedOrders, storeID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const closingReasons = `-- name: ClosingReasons :many
-SELECT store_id, kind, source_id, created_at, measure_id
+SELECT store_id, kind, source_id, created_at, measure_id, cancel_unshipped_orders
 FROM seller.store_closing_reasons
 WHERE store_id = $1
 ORDER BY kind, source_id
@@ -229,6 +245,7 @@ func (q *Queries) ClosingReasons(ctx context.Context, storeID int64) ([]SellerSt
 			&i.SourceID,
 			&i.CreatedAt,
 			&i.MeasureID,
+			&i.CancelUnshippedOrders,
 		); err != nil {
 			return nil, err
 		}
@@ -555,6 +572,44 @@ func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID int64) (Se
 		&i.RetiredAt,
 	)
 	return i, err
+}
+
+const listClosingStoreAccounts = `-- name: ListClosingStoreAccounts :many
+SELECT store_id, account_id
+FROM seller.stores
+WHERE status = 'CLOSING' AND store_id > $1::bigint
+ORDER BY store_id
+LIMIT $2::int
+`
+
+type ListClosingStoreAccountsParams struct {
+	AfterStoreID int64
+	PageSize     int32
+}
+
+type ListClosingStoreAccountsRow struct {
+	StoreID   int64
+	AccountID int64
+}
+
+func (q *Queries) ListClosingStoreAccounts(ctx context.Context, arg ListClosingStoreAccountsParams) ([]ListClosingStoreAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listClosingStoreAccounts, arg.AfterStoreID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClosingStoreAccountsRow{}
+	for rows.Next() {
+		var i ListClosingStoreAccountsRow
+		if err := rows.Scan(&i.StoreID, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLiveStoreAccounts = `-- name: ListLiveStoreAccounts :many
@@ -1160,7 +1215,7 @@ func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerSt
 const takeClosingReasons = `-- name: TakeClosingReasons :many
 DELETE FROM seller.store_closing_reasons
 WHERE store_id = $1
-RETURNING store_id, kind, source_id, created_at, measure_id
+RETURNING store_id, kind, source_id, created_at, measure_id, cancel_unshipped_orders
 `
 
 func (q *Queries) TakeClosingReasons(ctx context.Context, storeID int64) ([]SellerStoreClosingReason, error) {
@@ -1178,6 +1233,7 @@ func (q *Queries) TakeClosingReasons(ctx context.Context, storeID int64) ([]Sell
 			&i.SourceID,
 			&i.CreatedAt,
 			&i.MeasureID,
+			&i.CancelUnshippedOrders,
 		); err != nil {
 			return nil, err
 		}

@@ -147,6 +147,7 @@ type entitlement struct {
 	conservative     int64
 	confirmed        int64
 	moved            int64
+	external         int64
 	refundsUnsettled bool
 }
 
@@ -154,7 +155,8 @@ func entitlementOf(net int64, refunds store.RefundTotalsRow, disputes store.Disp
 	return entitlement{
 		conservative:     max(net-refunds.SettleWithheld-disputes.Withheld, 0),
 		confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),
-		moved:            moved.Transferred - moved.Reversed,
+		moved:            moved.Transferred - moved.Reversed + moved.External,
+		external:         moved.External,
 		refundsUnsettled: refunds.SettleWithheld > refunds.SettleAccepted,
 	}
 }
@@ -199,7 +201,7 @@ func (e entitlement) difference() int64 {
 	case e.moved < e.conservative:
 		return e.conservative - e.moved
 	case e.moved > e.confirmed:
-		return e.confirmed - e.moved
+		return -min(e.moved-e.confirmed, e.moved-e.external)
 	}
 	return 0
 }
@@ -282,7 +284,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return decision{}, err
 		}
-		if errors.Is(err, pgx.ErrNoRows) || !acct.TransfersActive || acct.ExternalAccountID == nil {
+		if errors.Is(err, pgx.ErrNoRows) || !acct.TransfersActive || acct.ExternalAccountID == nil || acct.PurgePendingAt != nil {
 			return decision{step: stepAccountInactive}, nil
 		}
 		d.destination = *acct.ExternalAccountID

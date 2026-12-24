@@ -52,19 +52,10 @@ SELECT EXISTS (
         OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))
 );
 
--- name: HasOpenBuyerOrders :one
+-- name: HasUnsettledOrders :one
 SELECT EXISTS (
     SELECT 1 FROM ordering.orders o
-    WHERE o.buyer_id = @buyer_id
-      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')
-        OR EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
-        OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))
-);
-
--- name: HasOpenStoreOrders :one
-SELECT EXISTS (
-    SELECT 1 FROM ordering.orders o
-    WHERE o.store_id = @store_id
+    WHERE (o.buyer_id = @buyer_id OR o.store_id = @store_id)
       AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')
         OR EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
         OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))

@@ -1601,17 +1601,18 @@ func (x *ListPaymentMovementsResponse) GetNextPageToken() string {
 }
 
 type BlockedSettlement struct {
-	state               protoimpl.MessageState           `protogen:"open.v1"`
-	PaymentOrderId      string                           `protobuf:"bytes,1,opt,name=payment_order_id,json=paymentOrderId,proto3" json:"payment_order_id,omitempty"`
-	OrderNo             string                           `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	StoreId             string                           `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	PaymentId           string                           `protobuf:"bytes,4,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
-	Reason              v1alpha1.SettlementBlockedReason `protobuf:"varint,5,opt,name=reason,proto3,enum=hawkr.payment.v1alpha1.SettlementBlockedReason" json:"reason,omitempty"`
-	BlockedTime         *timestamppb.Timestamp           `protobuf:"bytes,6,opt,name=blocked_time,json=blockedTime,proto3" json:"blocked_time,omitempty"`
-	OutstandingAmount   *money.Money                     `protobuf:"bytes,7,opt,name=outstanding_amount,json=outstandingAmount,proto3" json:"outstanding_amount,omitempty"`
-	LastRefusedMovement *PaymentMovement                 `protobuf:"bytes,8,opt,name=last_refused_movement,json=lastRefusedMovement,proto3,oneof" json:"last_refused_movement,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	state                   protoimpl.MessageState           `protogen:"open.v1"`
+	PaymentOrderId          string                           `protobuf:"bytes,1,opt,name=payment_order_id,json=paymentOrderId,proto3" json:"payment_order_id,omitempty"`
+	OrderNo                 string                           `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	StoreId                 string                           `protobuf:"bytes,3,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	PaymentId               string                           `protobuf:"bytes,4,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	Reason                  v1alpha1.SettlementBlockedReason `protobuf:"varint,5,opt,name=reason,proto3,enum=hawkr.payment.v1alpha1.SettlementBlockedReason" json:"reason,omitempty"`
+	BlockedTime             *timestamppb.Timestamp           `protobuf:"bytes,6,opt,name=blocked_time,json=blockedTime,proto3" json:"blocked_time,omitempty"`
+	OutstandingAmount       *money.Money                     `protobuf:"bytes,7,opt,name=outstanding_amount,json=outstandingAmount,proto3" json:"outstanding_amount,omitempty"`
+	LastRefusedMovement     *PaymentMovement                 `protobuf:"bytes,8,opt,name=last_refused_movement,json=lastRefusedMovement,proto3,oneof" json:"last_refused_movement,omitempty"`
+	CanRecordExternalPayout bool                             `protobuf:"varint,9,opt,name=can_record_external_payout,json=canRecordExternalPayout,proto3" json:"can_record_external_payout,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *BlockedSettlement) Reset() {
@@ -1698,6 +1699,13 @@ func (x *BlockedSettlement) GetLastRefusedMovement() *PaymentMovement {
 		return x.LastRefusedMovement
 	}
 	return nil
+}
+
+func (x *BlockedSettlement) GetCanRecordExternalPayout() bool {
+	if x != nil {
+		return x.CanRecordExternalPayout
+	}
+	return false
 }
 
 type ListBlockedSettlementsRequest struct {
@@ -1908,6 +1916,110 @@ func (*RetryOrderSettlementResponse) Descriptor() ([]byte, []int) {
 	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{23}
 }
 
+type RecordExternalSettlementPayoutRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	PaymentOrderId string                 `protobuf:"bytes,1,opt,name=payment_order_id,json=paymentOrderId,proto3" json:"payment_order_id,omitempty"`
+	ExpectedAmount *money.Money           `protobuf:"bytes,2,opt,name=expected_amount,json=expectedAmount,proto3" json:"expected_amount,omitempty"`
+	TransferredOn  *date.Date             `protobuf:"bytes,3,opt,name=transferred_on,json=transferredOn,proto3" json:"transferred_on,omitempty"`
+	Reference      string                 `protobuf:"bytes,4,opt,name=reference,proto3" json:"reference,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RecordExternalSettlementPayoutRequest) Reset() {
+	*x = RecordExternalSettlementPayoutRequest{}
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordExternalSettlementPayoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordExternalSettlementPayoutRequest) ProtoMessage() {}
+
+func (x *RecordExternalSettlementPayoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordExternalSettlementPayoutRequest.ProtoReflect.Descriptor instead.
+func (*RecordExternalSettlementPayoutRequest) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RecordExternalSettlementPayoutRequest) GetPaymentOrderId() string {
+	if x != nil {
+		return x.PaymentOrderId
+	}
+	return ""
+}
+
+func (x *RecordExternalSettlementPayoutRequest) GetExpectedAmount() *money.Money {
+	if x != nil {
+		return x.ExpectedAmount
+	}
+	return nil
+}
+
+func (x *RecordExternalSettlementPayoutRequest) GetTransferredOn() *date.Date {
+	if x != nil {
+		return x.TransferredOn
+	}
+	return nil
+}
+
+func (x *RecordExternalSettlementPayoutRequest) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+type RecordExternalSettlementPayoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordExternalSettlementPayoutResponse) Reset() {
+	*x = RecordExternalSettlementPayoutResponse{}
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordExternalSettlementPayoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordExternalSettlementPayoutResponse) ProtoMessage() {}
+
+func (x *RecordExternalSettlementPayoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordExternalSettlementPayoutResponse.ProtoReflect.Descriptor instead.
+func (*RecordExternalSettlementPayoutResponse) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{25}
+}
+
 type ListPaymentRefundsRequest struct {
 	state  protoimpl.MessageState        `protogen:"open.v1"`
 	Status *v1alpha1.PaymentRefundStatus `protobuf:"varint,1,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.PaymentRefundStatus,oneof" json:"status,omitempty"`
@@ -1923,7 +2035,7 @@ type ListPaymentRefundsRequest struct {
 
 func (x *ListPaymentRefundsRequest) Reset() {
 	*x = ListPaymentRefundsRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[24]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1935,7 +2047,7 @@ func (x *ListPaymentRefundsRequest) String() string {
 func (*ListPaymentRefundsRequest) ProtoMessage() {}
 
 func (x *ListPaymentRefundsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[24]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1948,7 +2060,7 @@ func (x *ListPaymentRefundsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPaymentRefundsRequest.ProtoReflect.Descriptor instead.
 func (*ListPaymentRefundsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{24}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListPaymentRefundsRequest) GetStatus() v1alpha1.PaymentRefundStatus {
@@ -1996,7 +2108,7 @@ type ListPaymentRefundsResponse struct {
 
 func (x *ListPaymentRefundsResponse) Reset() {
 	*x = ListPaymentRefundsResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[25]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2008,7 +2120,7 @@ func (x *ListPaymentRefundsResponse) String() string {
 func (*ListPaymentRefundsResponse) ProtoMessage() {}
 
 func (x *ListPaymentRefundsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[25]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2021,7 +2133,7 @@ func (x *ListPaymentRefundsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPaymentRefundsResponse.ProtoReflect.Descriptor instead.
 func (*ListPaymentRefundsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{25}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListPaymentRefundsResponse) GetRefunds() []*PaymentRefund {
@@ -2056,7 +2168,7 @@ type ResolvePaymentAnomalyRequest struct {
 
 func (x *ResolvePaymentAnomalyRequest) Reset() {
 	*x = ResolvePaymentAnomalyRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[26]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2068,7 +2180,7 @@ func (x *ResolvePaymentAnomalyRequest) String() string {
 func (*ResolvePaymentAnomalyRequest) ProtoMessage() {}
 
 func (x *ResolvePaymentAnomalyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[26]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2081,7 +2193,7 @@ func (x *ResolvePaymentAnomalyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvePaymentAnomalyRequest.ProtoReflect.Descriptor instead.
 func (*ResolvePaymentAnomalyRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{26}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ResolvePaymentAnomalyRequest) GetKind() v1alpha1.PaymentAnomalyKind {
@@ -2134,7 +2246,7 @@ type ResolvePaymentAnomalyResponse struct {
 
 func (x *ResolvePaymentAnomalyResponse) Reset() {
 	*x = ResolvePaymentAnomalyResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[27]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2146,7 +2258,7 @@ func (x *ResolvePaymentAnomalyResponse) String() string {
 func (*ResolvePaymentAnomalyResponse) ProtoMessage() {}
 
 func (x *ResolvePaymentAnomalyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[27]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2159,7 +2271,7 @@ func (x *ResolvePaymentAnomalyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvePaymentAnomalyResponse.ProtoReflect.Descriptor instead.
 func (*ResolvePaymentAnomalyResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{27}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{29}
 }
 
 type RetryPaymentRefundRequest struct {
@@ -2173,7 +2285,7 @@ type RetryPaymentRefundRequest struct {
 
 func (x *RetryPaymentRefundRequest) Reset() {
 	*x = RetryPaymentRefundRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[28]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2185,7 +2297,7 @@ func (x *RetryPaymentRefundRequest) String() string {
 func (*RetryPaymentRefundRequest) ProtoMessage() {}
 
 func (x *RetryPaymentRefundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[28]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2198,7 +2310,7 @@ func (x *RetryPaymentRefundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryPaymentRefundRequest.ProtoReflect.Descriptor instead.
 func (*RetryPaymentRefundRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{28}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RetryPaymentRefundRequest) GetRefundId() string {
@@ -2230,7 +2342,7 @@ type RetryPaymentRefundResponse struct {
 
 func (x *RetryPaymentRefundResponse) Reset() {
 	*x = RetryPaymentRefundResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[29]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2242,7 +2354,7 @@ func (x *RetryPaymentRefundResponse) String() string {
 func (*RetryPaymentRefundResponse) ProtoMessage() {}
 
 func (x *RetryPaymentRefundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[29]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2255,7 +2367,7 @@ func (x *RetryPaymentRefundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryPaymentRefundResponse.ProtoReflect.Descriptor instead.
 func (*RetryPaymentRefundResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{29}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{31}
 }
 
 type RecordExternalPaymentRefundRequest struct {
@@ -2269,7 +2381,7 @@ type RecordExternalPaymentRefundRequest struct {
 
 func (x *RecordExternalPaymentRefundRequest) Reset() {
 	*x = RecordExternalPaymentRefundRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[30]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2393,7 @@ func (x *RecordExternalPaymentRefundRequest) String() string {
 func (*RecordExternalPaymentRefundRequest) ProtoMessage() {}
 
 func (x *RecordExternalPaymentRefundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[30]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2406,7 @@ func (x *RecordExternalPaymentRefundRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RecordExternalPaymentRefundRequest.ProtoReflect.Descriptor instead.
 func (*RecordExternalPaymentRefundRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{30}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RecordExternalPaymentRefundRequest) GetRefundId() string {
@@ -2326,7 +2438,7 @@ type RecordExternalPaymentRefundResponse struct {
 
 func (x *RecordExternalPaymentRefundResponse) Reset() {
 	*x = RecordExternalPaymentRefundResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[31]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2338,7 +2450,7 @@ func (x *RecordExternalPaymentRefundResponse) String() string {
 func (*RecordExternalPaymentRefundResponse) ProtoMessage() {}
 
 func (x *RecordExternalPaymentRefundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[31]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2351,7 +2463,7 @@ func (x *RecordExternalPaymentRefundResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use RecordExternalPaymentRefundResponse.ProtoReflect.Descriptor instead.
 func (*RecordExternalPaymentRefundResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{31}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{33}
 }
 
 type RecordPaymentRefundDisputeRecoveryRequest struct {
@@ -2364,7 +2476,7 @@ type RecordPaymentRefundDisputeRecoveryRequest struct {
 
 func (x *RecordPaymentRefundDisputeRecoveryRequest) Reset() {
 	*x = RecordPaymentRefundDisputeRecoveryRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[32]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2376,7 +2488,7 @@ func (x *RecordPaymentRefundDisputeRecoveryRequest) String() string {
 func (*RecordPaymentRefundDisputeRecoveryRequest) ProtoMessage() {}
 
 func (x *RecordPaymentRefundDisputeRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[32]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2389,7 +2501,7 @@ func (x *RecordPaymentRefundDisputeRecoveryRequest) ProtoReflect() protoreflect.
 
 // Deprecated: Use RecordPaymentRefundDisputeRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*RecordPaymentRefundDisputeRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{32}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RecordPaymentRefundDisputeRecoveryRequest) GetRefundId() string {
@@ -2414,7 +2526,7 @@ type RecordPaymentRefundDisputeRecoveryResponse struct {
 
 func (x *RecordPaymentRefundDisputeRecoveryResponse) Reset() {
 	*x = RecordPaymentRefundDisputeRecoveryResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[33]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2426,7 +2538,7 @@ func (x *RecordPaymentRefundDisputeRecoveryResponse) String() string {
 func (*RecordPaymentRefundDisputeRecoveryResponse) ProtoMessage() {}
 
 func (x *RecordPaymentRefundDisputeRecoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[33]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2439,7 +2551,7 @@ func (x *RecordPaymentRefundDisputeRecoveryResponse) ProtoReflect() protoreflect
 
 // Deprecated: Use RecordPaymentRefundDisputeRecoveryResponse.ProtoReflect.Descriptor instead.
 func (*RecordPaymentRefundDisputeRecoveryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{33}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{35}
 }
 
 type PaymentRefundDuplicate struct {
@@ -2456,7 +2568,7 @@ type PaymentRefundDuplicate struct {
 
 func (x *PaymentRefundDuplicate) Reset() {
 	*x = PaymentRefundDuplicate{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[34]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2580,7 @@ func (x *PaymentRefundDuplicate) String() string {
 func (*PaymentRefundDuplicate) ProtoMessage() {}
 
 func (x *PaymentRefundDuplicate) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[34]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2481,7 +2593,7 @@ func (x *PaymentRefundDuplicate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentRefundDuplicate.ProtoReflect.Descriptor instead.
 func (*PaymentRefundDuplicate) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{34}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PaymentRefundDuplicate) GetId() string {
@@ -2537,7 +2649,7 @@ type ListPaymentRefundDuplicatesRequest struct {
 
 func (x *ListPaymentRefundDuplicatesRequest) Reset() {
 	*x = ListPaymentRefundDuplicatesRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[35]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2549,7 +2661,7 @@ func (x *ListPaymentRefundDuplicatesRequest) String() string {
 func (*ListPaymentRefundDuplicatesRequest) ProtoMessage() {}
 
 func (x *ListPaymentRefundDuplicatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[35]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2562,7 +2674,7 @@ func (x *ListPaymentRefundDuplicatesRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListPaymentRefundDuplicatesRequest.ProtoReflect.Descriptor instead.
 func (*ListPaymentRefundDuplicatesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{35}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListPaymentRefundDuplicatesRequest) GetOrderNo() string {
@@ -2596,7 +2708,7 @@ type ListPaymentRefundDuplicatesResponse struct {
 
 func (x *ListPaymentRefundDuplicatesResponse) Reset() {
 	*x = ListPaymentRefundDuplicatesResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[36]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2608,7 +2720,7 @@ func (x *ListPaymentRefundDuplicatesResponse) String() string {
 func (*ListPaymentRefundDuplicatesResponse) ProtoMessage() {}
 
 func (x *ListPaymentRefundDuplicatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[36]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2621,7 +2733,7 @@ func (x *ListPaymentRefundDuplicatesResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ListPaymentRefundDuplicatesResponse.ProtoReflect.Descriptor instead.
 func (*ListPaymentRefundDuplicatesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{36}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListPaymentRefundDuplicatesResponse) GetDuplicates() []*PaymentRefundDuplicate {
@@ -2649,7 +2761,7 @@ type ResolvePaymentRefundDuplicateRequest struct {
 
 func (x *ResolvePaymentRefundDuplicateRequest) Reset() {
 	*x = ResolvePaymentRefundDuplicateRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[37]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2661,7 +2773,7 @@ func (x *ResolvePaymentRefundDuplicateRequest) String() string {
 func (*ResolvePaymentRefundDuplicateRequest) ProtoMessage() {}
 
 func (x *ResolvePaymentRefundDuplicateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[37]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2674,7 +2786,7 @@ func (x *ResolvePaymentRefundDuplicateRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ResolvePaymentRefundDuplicateRequest.ProtoReflect.Descriptor instead.
 func (*ResolvePaymentRefundDuplicateRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{37}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ResolvePaymentRefundDuplicateRequest) GetId() string {
@@ -2706,7 +2818,7 @@ type ResolvePaymentRefundDuplicateResponse struct {
 
 func (x *ResolvePaymentRefundDuplicateResponse) Reset() {
 	*x = ResolvePaymentRefundDuplicateResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[38]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2718,7 +2830,7 @@ func (x *ResolvePaymentRefundDuplicateResponse) String() string {
 func (*ResolvePaymentRefundDuplicateResponse) ProtoMessage() {}
 
 func (x *ResolvePaymentRefundDuplicateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[38]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2731,7 +2843,7 @@ func (x *ResolvePaymentRefundDuplicateResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use ResolvePaymentRefundDuplicateResponse.ProtoReflect.Descriptor instead.
 func (*ResolvePaymentRefundDuplicateResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{38}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{40}
 }
 
 type PaymentDisputeOrder struct {
@@ -2748,7 +2860,7 @@ type PaymentDisputeOrder struct {
 
 func (x *PaymentDisputeOrder) Reset() {
 	*x = PaymentDisputeOrder{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[39]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2760,7 +2872,7 @@ func (x *PaymentDisputeOrder) String() string {
 func (*PaymentDisputeOrder) ProtoMessage() {}
 
 func (x *PaymentDisputeOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[39]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2773,7 +2885,7 @@ func (x *PaymentDisputeOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentDisputeOrder.ProtoReflect.Descriptor instead.
 func (*PaymentDisputeOrder) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{39}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PaymentDisputeOrder) GetPaymentOrderId() string {
@@ -2838,7 +2950,7 @@ type PaymentDispute struct {
 
 func (x *PaymentDispute) Reset() {
 	*x = PaymentDispute{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[40]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2850,7 +2962,7 @@ func (x *PaymentDispute) String() string {
 func (*PaymentDispute) ProtoMessage() {}
 
 func (x *PaymentDispute) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[40]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2863,7 +2975,7 @@ func (x *PaymentDispute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentDispute.ProtoReflect.Descriptor instead.
 func (*PaymentDispute) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{40}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *PaymentDispute) GetId() string {
@@ -2962,7 +3074,7 @@ type ListPaymentDisputesRequest struct {
 
 func (x *ListPaymentDisputesRequest) Reset() {
 	*x = ListPaymentDisputesRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[41]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2974,7 +3086,7 @@ func (x *ListPaymentDisputesRequest) String() string {
 func (*ListPaymentDisputesRequest) ProtoMessage() {}
 
 func (x *ListPaymentDisputesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[41]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2987,7 +3099,7 @@ func (x *ListPaymentDisputesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPaymentDisputesRequest.ProtoReflect.Descriptor instead.
 func (*ListPaymentDisputesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{41}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListPaymentDisputesRequest) GetOrderNo() string {
@@ -3028,7 +3140,7 @@ type ListPaymentDisputesResponse struct {
 
 func (x *ListPaymentDisputesResponse) Reset() {
 	*x = ListPaymentDisputesResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[42]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3040,7 +3152,7 @@ func (x *ListPaymentDisputesResponse) String() string {
 func (*ListPaymentDisputesResponse) ProtoMessage() {}
 
 func (x *ListPaymentDisputesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[42]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3053,7 +3165,7 @@ func (x *ListPaymentDisputesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPaymentDisputesResponse.ProtoReflect.Descriptor instead.
 func (*ListPaymentDisputesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{42}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListPaymentDisputesResponse) GetDisputes() []*PaymentDispute {
@@ -3081,7 +3193,7 @@ type AssignPaymentDisputeRequest struct {
 
 func (x *AssignPaymentDisputeRequest) Reset() {
 	*x = AssignPaymentDisputeRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[43]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3093,7 +3205,7 @@ func (x *AssignPaymentDisputeRequest) String() string {
 func (*AssignPaymentDisputeRequest) ProtoMessage() {}
 
 func (x *AssignPaymentDisputeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[43]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3106,7 +3218,7 @@ func (x *AssignPaymentDisputeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignPaymentDisputeRequest.ProtoReflect.Descriptor instead.
 func (*AssignPaymentDisputeRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{43}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *AssignPaymentDisputeRequest) GetDisputeId() string {
@@ -3138,7 +3250,7 @@ type AssignPaymentDisputeResponse struct {
 
 func (x *AssignPaymentDisputeResponse) Reset() {
 	*x = AssignPaymentDisputeResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[44]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3150,7 +3262,7 @@ func (x *AssignPaymentDisputeResponse) String() string {
 func (*AssignPaymentDisputeResponse) ProtoMessage() {}
 
 func (x *AssignPaymentDisputeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[44]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3163,7 +3275,7 @@ func (x *AssignPaymentDisputeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignPaymentDisputeResponse.ProtoReflect.Descriptor instead.
 func (*AssignPaymentDisputeResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{44}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{46}
 }
 
 type SetPaymentDisputeAbsorbedRequest struct {
@@ -3177,7 +3289,7 @@ type SetPaymentDisputeAbsorbedRequest struct {
 
 func (x *SetPaymentDisputeAbsorbedRequest) Reset() {
 	*x = SetPaymentDisputeAbsorbedRequest{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[45]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3189,7 +3301,7 @@ func (x *SetPaymentDisputeAbsorbedRequest) String() string {
 func (*SetPaymentDisputeAbsorbedRequest) ProtoMessage() {}
 
 func (x *SetPaymentDisputeAbsorbedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[45]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3202,7 +3314,7 @@ func (x *SetPaymentDisputeAbsorbedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPaymentDisputeAbsorbedRequest.ProtoReflect.Descriptor instead.
 func (*SetPaymentDisputeAbsorbedRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{45}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SetPaymentDisputeAbsorbedRequest) GetDisputeId() string {
@@ -3234,7 +3346,7 @@ type SetPaymentDisputeAbsorbedResponse struct {
 
 func (x *SetPaymentDisputeAbsorbedResponse) Reset() {
 	*x = SetPaymentDisputeAbsorbedResponse{}
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[46]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3246,7 +3358,7 @@ func (x *SetPaymentDisputeAbsorbedResponse) String() string {
 func (*SetPaymentDisputeAbsorbedResponse) ProtoMessage() {}
 
 func (x *SetPaymentDisputeAbsorbedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[46]
+	mi := &file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3259,7 +3371,7 @@ func (x *SetPaymentDisputeAbsorbedResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetPaymentDisputeAbsorbedResponse.ProtoReflect.Descriptor instead.
 func (*SetPaymentDisputeAbsorbedResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{46}
+	return file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{48}
 }
 
 var File_hawkr_admin_payment_v1alpha1_payment_proto protoreflect.FileDescriptor
@@ -3393,7 +3505,7 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x05_kind\"\x93\x01\n" +
 	"\x1cListPaymentMovementsResponse\x12K\n" +
 	"\tmovements\x18\x01 \x03(\v2-.hawkr.admin.payment.v1alpha1.PaymentMovementR\tmovements\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xe4\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa1\x04\n" +
 	"\x11BlockedSettlement\x12-\n" +
 	"\x10payment_order_id\x18\x01 \x01(\tB\x03\xe0A\bR\x0epaymentOrderId\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x19\n" +
@@ -3403,7 +3515,8 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x06reason\x18\x05 \x01(\x0e2/.hawkr.payment.v1alpha1.SettlementBlockedReasonR\x06reason\x12=\n" +
 	"\fblocked_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vblockedTime\x12A\n" +
 	"\x12outstanding_amount\x18\a \x01(\v2\x12.google.type.MoneyR\x11outstandingAmount\x12f\n" +
-	"\x15last_refused_movement\x18\b \x01(\v2-.hawkr.admin.payment.v1alpha1.PaymentMovementH\x00R\x13lastRefusedMovement\x88\x01\x01B\x18\n" +
+	"\x15last_refused_movement\x18\b \x01(\v2-.hawkr.admin.payment.v1alpha1.PaymentMovementH\x00R\x13lastRefusedMovement\x88\x01\x01\x12;\n" +
+	"\x1acan_record_external_payout\x18\t \x01(\bR\x17canRecordExternalPayoutB\x18\n" +
 	"\x16_last_refused_movement\"\xcf\x01\n" +
 	"\x1dListBlockedSettlementsRequest\x12L\n" +
 	"\x06reason\x18\x01 \x01(\x0e2/.hawkr.payment.v1alpha1.SettlementBlockedReasonH\x00R\x06reason\x88\x01\x01\x12\x19\n" +
@@ -3418,7 +3531,13 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x1bRetryOrderSettlementRequest\x12-\n" +
 	"\x10payment_order_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x0epaymentOrderId\x12\x17\n" +
 	"\x04note\x18\x02 \x01(\tB\x03\xe0A\x02R\x04note\"\x1e\n" +
-	"\x1cRetryOrderSettlementResponse\"\xea\x01\n" +
+	"\x1cRetryOrderSettlementResponse\"\xfa\x01\n" +
+	"%RecordExternalSettlementPayoutRequest\x12-\n" +
+	"\x10payment_order_id\x18\x01 \x01(\tB\x03\xe0A\x02R\x0epaymentOrderId\x12@\n" +
+	"\x0fexpected_amount\x18\x02 \x01(\v2\x12.google.type.MoneyB\x03\xe0A\x02R\x0eexpectedAmount\x12=\n" +
+	"\x0etransferred_on\x18\x03 \x01(\v2\x11.google.type.DateB\x03\xe0A\x02R\rtransferredOn\x12!\n" +
+	"\treference\x18\x04 \x01(\tB\x03\xe0A\x02R\treference\"(\n" +
+	"&RecordExternalSettlementPayoutResponse\"\xea\x01\n" +
 	"\x19ListPaymentRefundsRequest\x12H\n" +
 	"\x06status\x18\x01 \x01(\x0e2+.hawkr.payment.v1alpha1.PaymentRefundStatusH\x00R\x06status\x88\x01\x01\x12\x19\n" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12!\n" +
@@ -3535,7 +3654,7 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\"PAYMENT_DISPUTE_ACTION_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPAYMENT_DISPUTE_ACTION_ASSIGN\x10\x01\x12!\n" +
 	"\x1dPAYMENT_DISPUTE_ACTION_ABSORB\x10\x02\x12(\n" +
-	"$PAYMENT_DISPUTE_ACTION_CHARGE_SELLER\x10\x032\xf1\x16\n" +
+	"$PAYMENT_DISPUTE_ACTION_CHARGE_SELLER\x10\x032\x9f\x18\n" +
 	"\x13PaymentAdminService\x12\x89\x01\n" +
 	"\x11GetPaymentAccount\x126.hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest\x1a7.hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse\"\x03\x90\x02\x01\x12\x90\x01\n" +
 	"\x15RefreshPaymentAccount\x12:.hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest\x1a;.hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse\x12\x9c\x01\n" +
@@ -3545,7 +3664,8 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\fListPayments\x121.hawkr.admin.payment.v1alpha1.ListPaymentsRequest\x1a2.hawkr.admin.payment.v1alpha1.ListPaymentsResponse\"\x03\x90\x02\x01\x12\x92\x01\n" +
 	"\x14ListPaymentMovements\x129.hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest\x1a:.hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse\"\x03\x90\x02\x01\x12\x98\x01\n" +
 	"\x16ListBlockedSettlements\x12;.hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest\x1a<.hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse\"\x03\x90\x02\x01\x12\x8d\x01\n" +
-	"\x14RetryOrderSettlement\x129.hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest\x1a:.hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse\x12\x8c\x01\n" +
+	"\x14RetryOrderSettlement\x129.hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest\x1a:.hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse\x12\xab\x01\n" +
+	"\x1eRecordExternalSettlementPayout\x12C.hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutRequest\x1aD.hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutResponse\x12\x8c\x01\n" +
 	"\x12ListPaymentRefunds\x127.hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest\x1a8.hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse\"\x03\x90\x02\x01\x12\x90\x01\n" +
 	"\x15ResolvePaymentAnomaly\x12:.hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest\x1a;.hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse\x12\x87\x01\n" +
 	"\x12RetryPaymentRefund\x127.hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest\x1a8.hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse\x12\xa2\x01\n" +
@@ -3571,7 +3691,7 @@ func file_hawkr_admin_payment_v1alpha1_payment_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_admin_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_hawkr_admin_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentRefundAction)(0),                           // 0: hawkr.admin.payment.v1alpha1.PaymentRefundAction
 	(PaymentRefundDuplicateResolution)(0),              // 1: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution
@@ -3600,149 +3720,155 @@ var file_hawkr_admin_payment_v1alpha1_payment_proto_goTypes = []any{
 	(*ListBlockedSettlementsResponse)(nil),             // 24: hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse
 	(*RetryOrderSettlementRequest)(nil),                // 25: hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest
 	(*RetryOrderSettlementResponse)(nil),               // 26: hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse
-	(*ListPaymentRefundsRequest)(nil),                  // 27: hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest
-	(*ListPaymentRefundsResponse)(nil),                 // 28: hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse
-	(*ResolvePaymentAnomalyRequest)(nil),               // 29: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest
-	(*ResolvePaymentAnomalyResponse)(nil),              // 30: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse
-	(*RetryPaymentRefundRequest)(nil),                  // 31: hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest
-	(*RetryPaymentRefundResponse)(nil),                 // 32: hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse
-	(*RecordExternalPaymentRefundRequest)(nil),         // 33: hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest
-	(*RecordExternalPaymentRefundResponse)(nil),        // 34: hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse
-	(*RecordPaymentRefundDisputeRecoveryRequest)(nil),  // 35: hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest
-	(*RecordPaymentRefundDisputeRecoveryResponse)(nil), // 36: hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse
-	(*PaymentRefundDuplicate)(nil),                     // 37: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate
-	(*ListPaymentRefundDuplicatesRequest)(nil),         // 38: hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest
-	(*ListPaymentRefundDuplicatesResponse)(nil),        // 39: hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse
-	(*ResolvePaymentRefundDuplicateRequest)(nil),       // 40: hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest
-	(*ResolvePaymentRefundDuplicateResponse)(nil),      // 41: hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse
-	(*PaymentDisputeOrder)(nil),                        // 42: hawkr.admin.payment.v1alpha1.PaymentDisputeOrder
-	(*PaymentDispute)(nil),                             // 43: hawkr.admin.payment.v1alpha1.PaymentDispute
-	(*ListPaymentDisputesRequest)(nil),                 // 44: hawkr.admin.payment.v1alpha1.ListPaymentDisputesRequest
-	(*ListPaymentDisputesResponse)(nil),                // 45: hawkr.admin.payment.v1alpha1.ListPaymentDisputesResponse
-	(*AssignPaymentDisputeRequest)(nil),                // 46: hawkr.admin.payment.v1alpha1.AssignPaymentDisputeRequest
-	(*AssignPaymentDisputeResponse)(nil),               // 47: hawkr.admin.payment.v1alpha1.AssignPaymentDisputeResponse
-	(*SetPaymentDisputeAbsorbedRequest)(nil),           // 48: hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedRequest
-	(*SetPaymentDisputeAbsorbedResponse)(nil),          // 49: hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedResponse
-	(v1alpha1.PaymentAccountStatus)(0),                 // 50: hawkr.payment.v1alpha1.PaymentAccountStatus
-	(v1alpha1.RequirementCollection)(0),                // 51: hawkr.payment.v1alpha1.RequirementCollection
-	(*structpb.Struct)(nil),                            // 52: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),                      // 53: google.protobuf.Timestamp
-	(*money.Money)(nil),                                // 54: google.type.Money
-	(v1alpha1.PaymentStatus)(0),                        // 55: hawkr.payment.v1alpha1.PaymentStatus
-	(v1alpha1.PaymentMovementKind)(0),                  // 56: hawkr.payment.v1alpha1.PaymentMovementKind
-	(v1alpha1.PaymentMovementStatus)(0),                // 57: hawkr.payment.v1alpha1.PaymentMovementStatus
-	(v1alpha1.PaymentRefundStatus)(0),                  // 58: hawkr.payment.v1alpha1.PaymentRefundStatus
-	(v1alpha1.SettlementBlockedReason)(0),              // 59: hawkr.payment.v1alpha1.SettlementBlockedReason
-	(v1alpha1.PaymentAnomalyKind)(0),                   // 60: hawkr.payment.v1alpha1.PaymentAnomalyKind
-	(v1alpha1.PaymentAnomalyOutcome)(0),                // 61: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
-	(v1alpha1.PaymentAnomalyResolutionReason)(0),       // 62: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
-	(*date.Date)(nil),                                  // 63: google.type.Date
-	(v1alpha1.PaymentDisputeStatus)(0),                 // 64: hawkr.payment.v1alpha1.PaymentDisputeStatus
+	(*RecordExternalSettlementPayoutRequest)(nil),      // 27: hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutRequest
+	(*RecordExternalSettlementPayoutResponse)(nil),     // 28: hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutResponse
+	(*ListPaymentRefundsRequest)(nil),                  // 29: hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest
+	(*ListPaymentRefundsResponse)(nil),                 // 30: hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse
+	(*ResolvePaymentAnomalyRequest)(nil),               // 31: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest
+	(*ResolvePaymentAnomalyResponse)(nil),              // 32: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse
+	(*RetryPaymentRefundRequest)(nil),                  // 33: hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest
+	(*RetryPaymentRefundResponse)(nil),                 // 34: hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse
+	(*RecordExternalPaymentRefundRequest)(nil),         // 35: hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest
+	(*RecordExternalPaymentRefundResponse)(nil),        // 36: hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse
+	(*RecordPaymentRefundDisputeRecoveryRequest)(nil),  // 37: hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest
+	(*RecordPaymentRefundDisputeRecoveryResponse)(nil), // 38: hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse
+	(*PaymentRefundDuplicate)(nil),                     // 39: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate
+	(*ListPaymentRefundDuplicatesRequest)(nil),         // 40: hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest
+	(*ListPaymentRefundDuplicatesResponse)(nil),        // 41: hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse
+	(*ResolvePaymentRefundDuplicateRequest)(nil),       // 42: hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest
+	(*ResolvePaymentRefundDuplicateResponse)(nil),      // 43: hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse
+	(*PaymentDisputeOrder)(nil),                        // 44: hawkr.admin.payment.v1alpha1.PaymentDisputeOrder
+	(*PaymentDispute)(nil),                             // 45: hawkr.admin.payment.v1alpha1.PaymentDispute
+	(*ListPaymentDisputesRequest)(nil),                 // 46: hawkr.admin.payment.v1alpha1.ListPaymentDisputesRequest
+	(*ListPaymentDisputesResponse)(nil),                // 47: hawkr.admin.payment.v1alpha1.ListPaymentDisputesResponse
+	(*AssignPaymentDisputeRequest)(nil),                // 48: hawkr.admin.payment.v1alpha1.AssignPaymentDisputeRequest
+	(*AssignPaymentDisputeResponse)(nil),               // 49: hawkr.admin.payment.v1alpha1.AssignPaymentDisputeResponse
+	(*SetPaymentDisputeAbsorbedRequest)(nil),           // 50: hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedRequest
+	(*SetPaymentDisputeAbsorbedResponse)(nil),          // 51: hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedResponse
+	(v1alpha1.PaymentAccountStatus)(0),                 // 52: hawkr.payment.v1alpha1.PaymentAccountStatus
+	(v1alpha1.RequirementCollection)(0),                // 53: hawkr.payment.v1alpha1.RequirementCollection
+	(*structpb.Struct)(nil),                            // 54: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),                      // 55: google.protobuf.Timestamp
+	(*money.Money)(nil),                                // 56: google.type.Money
+	(v1alpha1.PaymentStatus)(0),                        // 57: hawkr.payment.v1alpha1.PaymentStatus
+	(v1alpha1.PaymentMovementKind)(0),                  // 58: hawkr.payment.v1alpha1.PaymentMovementKind
+	(v1alpha1.PaymentMovementStatus)(0),                // 59: hawkr.payment.v1alpha1.PaymentMovementStatus
+	(v1alpha1.PaymentRefundStatus)(0),                  // 60: hawkr.payment.v1alpha1.PaymentRefundStatus
+	(v1alpha1.SettlementBlockedReason)(0),              // 61: hawkr.payment.v1alpha1.SettlementBlockedReason
+	(*date.Date)(nil),                                  // 62: google.type.Date
+	(v1alpha1.PaymentAnomalyKind)(0),                   // 63: hawkr.payment.v1alpha1.PaymentAnomalyKind
+	(v1alpha1.PaymentAnomalyOutcome)(0),                // 64: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
+	(v1alpha1.PaymentAnomalyResolutionReason)(0),       // 65: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
+	(v1alpha1.PaymentDisputeStatus)(0),                 // 66: hawkr.payment.v1alpha1.PaymentDisputeStatus
 }
 var file_hawkr_admin_payment_v1alpha1_payment_proto_depIdxs = []int32{
-	50, // 0: hawkr.admin.payment.v1alpha1.PaymentAccount.status:type_name -> hawkr.payment.v1alpha1.PaymentAccountStatus
-	51, // 1: hawkr.admin.payment.v1alpha1.PaymentAccount.requirement_collection:type_name -> hawkr.payment.v1alpha1.RequirementCollection
-	52, // 2: hawkr.admin.payment.v1alpha1.PaymentAccount.requirements:type_name -> google.protobuf.Struct
-	53, // 3: hawkr.admin.payment.v1alpha1.PaymentAccount.fetch_time:type_name -> google.protobuf.Timestamp
-	53, // 4: hawkr.admin.payment.v1alpha1.PaymentAccount.create_failed_time:type_name -> google.protobuf.Timestamp
-	53, // 5: hawkr.admin.payment.v1alpha1.PaymentAccount.create_time:type_name -> google.protobuf.Timestamp
-	53, // 6: hawkr.admin.payment.v1alpha1.PaymentAccount.update_time:type_name -> google.protobuf.Timestamp
-	53, // 7: hawkr.admin.payment.v1alpha1.PaymentAccount.purge_blocked_time:type_name -> google.protobuf.Timestamp
-	53, // 8: hawkr.admin.payment.v1alpha1.PaymentAccount.purge_pending_time:type_name -> google.protobuf.Timestamp
+	52, // 0: hawkr.admin.payment.v1alpha1.PaymentAccount.status:type_name -> hawkr.payment.v1alpha1.PaymentAccountStatus
+	53, // 1: hawkr.admin.payment.v1alpha1.PaymentAccount.requirement_collection:type_name -> hawkr.payment.v1alpha1.RequirementCollection
+	54, // 2: hawkr.admin.payment.v1alpha1.PaymentAccount.requirements:type_name -> google.protobuf.Struct
+	55, // 3: hawkr.admin.payment.v1alpha1.PaymentAccount.fetch_time:type_name -> google.protobuf.Timestamp
+	55, // 4: hawkr.admin.payment.v1alpha1.PaymentAccount.create_failed_time:type_name -> google.protobuf.Timestamp
+	55, // 5: hawkr.admin.payment.v1alpha1.PaymentAccount.create_time:type_name -> google.protobuf.Timestamp
+	55, // 6: hawkr.admin.payment.v1alpha1.PaymentAccount.update_time:type_name -> google.protobuf.Timestamp
+	55, // 7: hawkr.admin.payment.v1alpha1.PaymentAccount.purge_blocked_time:type_name -> google.protobuf.Timestamp
+	55, // 8: hawkr.admin.payment.v1alpha1.PaymentAccount.purge_pending_time:type_name -> google.protobuf.Timestamp
 	3,  // 9: hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse.account:type_name -> hawkr.admin.payment.v1alpha1.PaymentAccount
 	3,  // 10: hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse.account:type_name -> hawkr.admin.payment.v1alpha1.PaymentAccount
 	3,  // 11: hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse.account:type_name -> hawkr.admin.payment.v1alpha1.PaymentAccount
 	3,  // 12: hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse.account:type_name -> hawkr.admin.payment.v1alpha1.PaymentAccount
-	54, // 13: hawkr.admin.payment.v1alpha1.PaymentOrder.amount:type_name -> google.type.Money
-	54, // 14: hawkr.admin.payment.v1alpha1.Payment.amount:type_name -> google.type.Money
-	55, // 15: hawkr.admin.payment.v1alpha1.Payment.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
-	53, // 16: hawkr.admin.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
-	53, // 17: hawkr.admin.payment.v1alpha1.Payment.create_time:type_name -> google.protobuf.Timestamp
-	53, // 18: hawkr.admin.payment.v1alpha1.Payment.update_time:type_name -> google.protobuf.Timestamp
+	56, // 13: hawkr.admin.payment.v1alpha1.PaymentOrder.amount:type_name -> google.type.Money
+	56, // 14: hawkr.admin.payment.v1alpha1.Payment.amount:type_name -> google.type.Money
+	57, // 15: hawkr.admin.payment.v1alpha1.Payment.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
+	55, // 16: hawkr.admin.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
+	55, // 17: hawkr.admin.payment.v1alpha1.Payment.create_time:type_name -> google.protobuf.Timestamp
+	55, // 18: hawkr.admin.payment.v1alpha1.Payment.update_time:type_name -> google.protobuf.Timestamp
 	14, // 19: hawkr.admin.payment.v1alpha1.Payment.orders:type_name -> hawkr.admin.payment.v1alpha1.PaymentOrder
-	56, // 20: hawkr.admin.payment.v1alpha1.PaymentMovement.kind:type_name -> hawkr.payment.v1alpha1.PaymentMovementKind
-	54, // 21: hawkr.admin.payment.v1alpha1.PaymentMovement.amount:type_name -> google.type.Money
-	57, // 22: hawkr.admin.payment.v1alpha1.PaymentMovement.status:type_name -> hawkr.payment.v1alpha1.PaymentMovementStatus
-	53, // 23: hawkr.admin.payment.v1alpha1.PaymentMovement.create_time:type_name -> google.protobuf.Timestamp
-	54, // 24: hawkr.admin.payment.v1alpha1.PaymentRefund.amount:type_name -> google.type.Money
-	58, // 25: hawkr.admin.payment.v1alpha1.PaymentRefund.status:type_name -> hawkr.payment.v1alpha1.PaymentRefundStatus
-	53, // 26: hawkr.admin.payment.v1alpha1.PaymentRefund.create_time:type_name -> google.protobuf.Timestamp
-	53, // 27: hawkr.admin.payment.v1alpha1.PaymentRefund.needs_action_time:type_name -> google.protobuf.Timestamp
+	58, // 20: hawkr.admin.payment.v1alpha1.PaymentMovement.kind:type_name -> hawkr.payment.v1alpha1.PaymentMovementKind
+	56, // 21: hawkr.admin.payment.v1alpha1.PaymentMovement.amount:type_name -> google.type.Money
+	59, // 22: hawkr.admin.payment.v1alpha1.PaymentMovement.status:type_name -> hawkr.payment.v1alpha1.PaymentMovementStatus
+	55, // 23: hawkr.admin.payment.v1alpha1.PaymentMovement.create_time:type_name -> google.protobuf.Timestamp
+	56, // 24: hawkr.admin.payment.v1alpha1.PaymentRefund.amount:type_name -> google.type.Money
+	60, // 25: hawkr.admin.payment.v1alpha1.PaymentRefund.status:type_name -> hawkr.payment.v1alpha1.PaymentRefundStatus
+	55, // 26: hawkr.admin.payment.v1alpha1.PaymentRefund.create_time:type_name -> google.protobuf.Timestamp
+	55, // 27: hawkr.admin.payment.v1alpha1.PaymentRefund.needs_action_time:type_name -> google.protobuf.Timestamp
 	0,  // 28: hawkr.admin.payment.v1alpha1.PaymentRefund.available_actions:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefundAction
-	55, // 29: hawkr.admin.payment.v1alpha1.ListPaymentsRequest.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
+	57, // 29: hawkr.admin.payment.v1alpha1.ListPaymentsRequest.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
 	15, // 30: hawkr.admin.payment.v1alpha1.ListPaymentsResponse.payments:type_name -> hawkr.admin.payment.v1alpha1.Payment
-	57, // 31: hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest.status:type_name -> hawkr.payment.v1alpha1.PaymentMovementStatus
-	56, // 32: hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest.kind:type_name -> hawkr.payment.v1alpha1.PaymentMovementKind
+	59, // 31: hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest.status:type_name -> hawkr.payment.v1alpha1.PaymentMovementStatus
+	58, // 32: hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest.kind:type_name -> hawkr.payment.v1alpha1.PaymentMovementKind
 	16, // 33: hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse.movements:type_name -> hawkr.admin.payment.v1alpha1.PaymentMovement
-	59, // 34: hawkr.admin.payment.v1alpha1.BlockedSettlement.reason:type_name -> hawkr.payment.v1alpha1.SettlementBlockedReason
-	53, // 35: hawkr.admin.payment.v1alpha1.BlockedSettlement.blocked_time:type_name -> google.protobuf.Timestamp
-	54, // 36: hawkr.admin.payment.v1alpha1.BlockedSettlement.outstanding_amount:type_name -> google.type.Money
+	61, // 34: hawkr.admin.payment.v1alpha1.BlockedSettlement.reason:type_name -> hawkr.payment.v1alpha1.SettlementBlockedReason
+	55, // 35: hawkr.admin.payment.v1alpha1.BlockedSettlement.blocked_time:type_name -> google.protobuf.Timestamp
+	56, // 36: hawkr.admin.payment.v1alpha1.BlockedSettlement.outstanding_amount:type_name -> google.type.Money
 	16, // 37: hawkr.admin.payment.v1alpha1.BlockedSettlement.last_refused_movement:type_name -> hawkr.admin.payment.v1alpha1.PaymentMovement
-	59, // 38: hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest.reason:type_name -> hawkr.payment.v1alpha1.SettlementBlockedReason
+	61, // 38: hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest.reason:type_name -> hawkr.payment.v1alpha1.SettlementBlockedReason
 	22, // 39: hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse.settlements:type_name -> hawkr.admin.payment.v1alpha1.BlockedSettlement
-	58, // 40: hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest.status:type_name -> hawkr.payment.v1alpha1.PaymentRefundStatus
-	17, // 41: hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse.refunds:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefund
-	60, // 42: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.kind:type_name -> hawkr.payment.v1alpha1.PaymentAnomalyKind
-	61, // 43: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.outcome:type_name -> hawkr.payment.v1alpha1.PaymentAnomalyOutcome
-	62, // 44: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.reason:type_name -> hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
-	63, // 45: hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest.transferred_on:type_name -> google.type.Date
-	54, // 46: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate.amount:type_name -> google.type.Money
-	53, // 47: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate.found_time:type_name -> google.protobuf.Timestamp
-	37, // 48: hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse.duplicates:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate
-	1,  // 49: hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest.resolution:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution
-	54, // 50: hawkr.admin.payment.v1alpha1.PaymentDisputeOrder.amount:type_name -> google.type.Money
-	54, // 51: hawkr.admin.payment.v1alpha1.PaymentDisputeOrder.deduction:type_name -> google.type.Money
-	64, // 52: hawkr.admin.payment.v1alpha1.PaymentDispute.status:type_name -> hawkr.payment.v1alpha1.PaymentDisputeStatus
-	54, // 53: hawkr.admin.payment.v1alpha1.PaymentDispute.amount:type_name -> google.type.Money
-	54, // 54: hawkr.admin.payment.v1alpha1.PaymentDispute.debited_amount:type_name -> google.type.Money
-	53, // 55: hawkr.admin.payment.v1alpha1.PaymentDispute.open_time:type_name -> google.protobuf.Timestamp
-	53, // 56: hawkr.admin.payment.v1alpha1.PaymentDispute.close_time:type_name -> google.protobuf.Timestamp
-	42, // 57: hawkr.admin.payment.v1alpha1.PaymentDispute.orders:type_name -> hawkr.admin.payment.v1alpha1.PaymentDisputeOrder
-	2,  // 58: hawkr.admin.payment.v1alpha1.PaymentDispute.available_actions:type_name -> hawkr.admin.payment.v1alpha1.PaymentDisputeAction
-	43, // 59: hawkr.admin.payment.v1alpha1.ListPaymentDisputesResponse.disputes:type_name -> hawkr.admin.payment.v1alpha1.PaymentDispute
-	4,  // 60: hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount:input_type -> hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest
-	6,  // 61: hawkr.admin.payment.v1alpha1.PaymentAdminService.RefreshPaymentAccount:input_type -> hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest
-	8,  // 62: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountCreate:input_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateRequest
-	10, // 63: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountPurge:input_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeRequest
-	12, // 64: hawkr.admin.payment.v1alpha1.PaymentAdminService.DeletePaymentAccountMapping:input_type -> hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingRequest
-	18, // 65: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPayments:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentsRequest
-	20, // 66: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest
-	23, // 67: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements:input_type -> hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest
-	25, // 68: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement:input_type -> hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest
-	27, // 69: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest
-	29, // 70: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly:input_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest
-	31, // 71: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund:input_type -> hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest
-	33, // 72: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund:input_type -> hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest
-	35, // 73: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery:input_type -> hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest
-	38, // 74: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest
-	40, // 75: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate:input_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest
-	44, // 76: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentDisputes:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentDisputesRequest
-	46, // 77: hawkr.admin.payment.v1alpha1.PaymentAdminService.AssignPaymentDispute:input_type -> hawkr.admin.payment.v1alpha1.AssignPaymentDisputeRequest
-	48, // 78: hawkr.admin.payment.v1alpha1.PaymentAdminService.SetPaymentDisputeAbsorbed:input_type -> hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedRequest
-	5,  // 79: hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount:output_type -> hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse
-	7,  // 80: hawkr.admin.payment.v1alpha1.PaymentAdminService.RefreshPaymentAccount:output_type -> hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse
-	9,  // 81: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountCreate:output_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse
-	11, // 82: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountPurge:output_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse
-	13, // 83: hawkr.admin.payment.v1alpha1.PaymentAdminService.DeletePaymentAccountMapping:output_type -> hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingResponse
-	19, // 84: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPayments:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentsResponse
-	21, // 85: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse
-	24, // 86: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements:output_type -> hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse
-	26, // 87: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement:output_type -> hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse
-	28, // 88: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse
-	30, // 89: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly:output_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse
-	32, // 90: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund:output_type -> hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse
-	34, // 91: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund:output_type -> hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse
-	36, // 92: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery:output_type -> hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse
-	39, // 93: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse
-	41, // 94: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate:output_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse
-	45, // 95: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentDisputes:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentDisputesResponse
-	47, // 96: hawkr.admin.payment.v1alpha1.PaymentAdminService.AssignPaymentDispute:output_type -> hawkr.admin.payment.v1alpha1.AssignPaymentDisputeResponse
-	49, // 97: hawkr.admin.payment.v1alpha1.PaymentAdminService.SetPaymentDisputeAbsorbed:output_type -> hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedResponse
-	79, // [79:98] is the sub-list for method output_type
-	60, // [60:79] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	56, // 40: hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutRequest.expected_amount:type_name -> google.type.Money
+	62, // 41: hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutRequest.transferred_on:type_name -> google.type.Date
+	60, // 42: hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest.status:type_name -> hawkr.payment.v1alpha1.PaymentRefundStatus
+	17, // 43: hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse.refunds:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefund
+	63, // 44: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.kind:type_name -> hawkr.payment.v1alpha1.PaymentAnomalyKind
+	64, // 45: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.outcome:type_name -> hawkr.payment.v1alpha1.PaymentAnomalyOutcome
+	65, // 46: hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest.reason:type_name -> hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
+	62, // 47: hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest.transferred_on:type_name -> google.type.Date
+	56, // 48: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate.amount:type_name -> google.type.Money
+	55, // 49: hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate.found_time:type_name -> google.protobuf.Timestamp
+	39, // 50: hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse.duplicates:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefundDuplicate
+	1,  // 51: hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest.resolution:type_name -> hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution
+	56, // 52: hawkr.admin.payment.v1alpha1.PaymentDisputeOrder.amount:type_name -> google.type.Money
+	56, // 53: hawkr.admin.payment.v1alpha1.PaymentDisputeOrder.deduction:type_name -> google.type.Money
+	66, // 54: hawkr.admin.payment.v1alpha1.PaymentDispute.status:type_name -> hawkr.payment.v1alpha1.PaymentDisputeStatus
+	56, // 55: hawkr.admin.payment.v1alpha1.PaymentDispute.amount:type_name -> google.type.Money
+	56, // 56: hawkr.admin.payment.v1alpha1.PaymentDispute.debited_amount:type_name -> google.type.Money
+	55, // 57: hawkr.admin.payment.v1alpha1.PaymentDispute.open_time:type_name -> google.protobuf.Timestamp
+	55, // 58: hawkr.admin.payment.v1alpha1.PaymentDispute.close_time:type_name -> google.protobuf.Timestamp
+	44, // 59: hawkr.admin.payment.v1alpha1.PaymentDispute.orders:type_name -> hawkr.admin.payment.v1alpha1.PaymentDisputeOrder
+	2,  // 60: hawkr.admin.payment.v1alpha1.PaymentDispute.available_actions:type_name -> hawkr.admin.payment.v1alpha1.PaymentDisputeAction
+	45, // 61: hawkr.admin.payment.v1alpha1.ListPaymentDisputesResponse.disputes:type_name -> hawkr.admin.payment.v1alpha1.PaymentDispute
+	4,  // 62: hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount:input_type -> hawkr.admin.payment.v1alpha1.GetPaymentAccountRequest
+	6,  // 63: hawkr.admin.payment.v1alpha1.PaymentAdminService.RefreshPaymentAccount:input_type -> hawkr.admin.payment.v1alpha1.RefreshPaymentAccountRequest
+	8,  // 64: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountCreate:input_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateRequest
+	10, // 65: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountPurge:input_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeRequest
+	12, // 66: hawkr.admin.payment.v1alpha1.PaymentAdminService.DeletePaymentAccountMapping:input_type -> hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingRequest
+	18, // 67: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPayments:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentsRequest
+	20, // 68: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentMovementsRequest
+	23, // 69: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements:input_type -> hawkr.admin.payment.v1alpha1.ListBlockedSettlementsRequest
+	25, // 70: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement:input_type -> hawkr.admin.payment.v1alpha1.RetryOrderSettlementRequest
+	27, // 71: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalSettlementPayout:input_type -> hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutRequest
+	29, // 72: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundsRequest
+	31, // 73: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly:input_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyRequest
+	33, // 74: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund:input_type -> hawkr.admin.payment.v1alpha1.RetryPaymentRefundRequest
+	35, // 75: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund:input_type -> hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundRequest
+	37, // 76: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery:input_type -> hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryRequest
+	40, // 77: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesRequest
+	42, // 78: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate:input_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateRequest
+	46, // 79: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentDisputes:input_type -> hawkr.admin.payment.v1alpha1.ListPaymentDisputesRequest
+	48, // 80: hawkr.admin.payment.v1alpha1.PaymentAdminService.AssignPaymentDispute:input_type -> hawkr.admin.payment.v1alpha1.AssignPaymentDisputeRequest
+	50, // 81: hawkr.admin.payment.v1alpha1.PaymentAdminService.SetPaymentDisputeAbsorbed:input_type -> hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedRequest
+	5,  // 82: hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount:output_type -> hawkr.admin.payment.v1alpha1.GetPaymentAccountResponse
+	7,  // 83: hawkr.admin.payment.v1alpha1.PaymentAdminService.RefreshPaymentAccount:output_type -> hawkr.admin.payment.v1alpha1.RefreshPaymentAccountResponse
+	9,  // 84: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountCreate:output_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountCreateResponse
+	11, // 85: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentAccountPurge:output_type -> hawkr.admin.payment.v1alpha1.RetryPaymentAccountPurgeResponse
+	13, // 86: hawkr.admin.payment.v1alpha1.PaymentAdminService.DeletePaymentAccountMapping:output_type -> hawkr.admin.payment.v1alpha1.DeletePaymentAccountMappingResponse
+	19, // 87: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPayments:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentsResponse
+	21, // 88: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentMovements:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentMovementsResponse
+	24, // 89: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListBlockedSettlements:output_type -> hawkr.admin.payment.v1alpha1.ListBlockedSettlementsResponse
+	26, // 90: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement:output_type -> hawkr.admin.payment.v1alpha1.RetryOrderSettlementResponse
+	28, // 91: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalSettlementPayout:output_type -> hawkr.admin.payment.v1alpha1.RecordExternalSettlementPayoutResponse
+	30, // 92: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundsResponse
+	32, // 93: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentAnomaly:output_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentAnomalyResponse
+	34, // 94: hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryPaymentRefund:output_type -> hawkr.admin.payment.v1alpha1.RetryPaymentRefundResponse
+	36, // 95: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalPaymentRefund:output_type -> hawkr.admin.payment.v1alpha1.RecordExternalPaymentRefundResponse
+	38, // 96: hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordPaymentRefundDisputeRecovery:output_type -> hawkr.admin.payment.v1alpha1.RecordPaymentRefundDisputeRecoveryResponse
+	41, // 97: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefundDuplicates:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentRefundDuplicatesResponse
+	43, // 98: hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate:output_type -> hawkr.admin.payment.v1alpha1.ResolvePaymentRefundDuplicateResponse
+	47, // 99: hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentDisputes:output_type -> hawkr.admin.payment.v1alpha1.ListPaymentDisputesResponse
+	49, // 100: hawkr.admin.payment.v1alpha1.PaymentAdminService.AssignPaymentDispute:output_type -> hawkr.admin.payment.v1alpha1.AssignPaymentDisputeResponse
+	51, // 101: hawkr.admin.payment.v1alpha1.PaymentAdminService.SetPaymentDisputeAbsorbed:output_type -> hawkr.admin.payment.v1alpha1.SetPaymentDisputeAbsorbedResponse
+	82, // [82:102] is the sub-list for method output_type
+	62, // [62:82] is the sub-list for method input_type
+	62, // [62:62] is the sub-list for extension type_name
+	62, // [62:62] is the sub-list for extension extendee
+	0,  // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_payment_v1alpha1_payment_proto_init() }
@@ -3754,14 +3880,14 @@ func file_hawkr_admin_payment_v1alpha1_payment_proto_init() {
 	file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[17].OneofWrappers = []any{}
 	file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[19].OneofWrappers = []any{}
 	file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[20].OneofWrappers = []any{}
-	file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[24].OneofWrappers = []any{}
+	file_hawkr_admin_payment_v1alpha1_payment_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc), len(file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   47,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

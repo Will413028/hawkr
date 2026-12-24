@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 159 {
-		t.Fatalf("declarations=%d methods=%d，預期 159", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 160 {
+		t.Fatalf("declarations=%d methods=%d，預期 160", got, want)
 	}
 
 	for procedure := range declarations {
@@ -302,6 +302,7 @@ func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure:        "payment.accounts.delete_mapping",
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure:                 "payment.refunds.retry",
 		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure:        "payment.refunds.record_external",
+		paymentv1alpha1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure:     "payment.settlements.record_external",
 		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: "payment.refunds.record_recovery",
 		paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure:        "payment.refund_duplicates.list",
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:      "payment.refund_duplicates.resolve",
@@ -389,6 +390,7 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure,

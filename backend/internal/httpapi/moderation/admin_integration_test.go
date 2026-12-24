@@ -24,7 +24,6 @@ import (
 	appconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -40,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -68,8 +68,13 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noOrders struct{}
 
-func (noOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
+func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+
+func (noOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+	return nil
+}
 
 type noProducts struct{}
 
@@ -129,7 +134,7 @@ func startAdminStack(t *testing.T) *adminStack {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
@@ -157,7 +162,7 @@ func startAdminStack(t *testing.T) *adminStack {
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
 	})
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Now: clock, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Cancel: noOrders{}, Now: clock, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Now: clock, Logger: log}
 	reader := seller.NewReader(d, clock)
 	socialModule := social.New(social.Deps{

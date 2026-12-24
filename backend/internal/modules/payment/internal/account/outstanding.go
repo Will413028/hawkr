@@ -1,0 +1,75 @@
+package account
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+)
+
+var errMoneyOutstanding = apperr.FailedPrecondition("店家還有未了結的退款、撥款或銀行爭議，不能清除收款帳戶")
+
+func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error) {
+	row, err := store.New(s.d.DB.Conn(ctx)).StoreOutstandingMoney(ctx, storeID)
+	if err != nil {
+		return false, err
+	}
+	return row.Payouts, nil
+}
+
+func (s *Service) served(ctx context.Context, storeID int64) (bool, error) {
+	active, err := s.d.Owners.OwnerActive(ctx, storeID)
+	if err != nil || active {
+		return active, err
+	}
+	return s.HasUnsettledPayouts(ctx, storeID)
+}
+
+func (s *Service) lockMoneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+	if _, err := q.LockStorePayments(ctx, storeID); err != nil {
+		return false, err
+	}
+	row, err := q.StoreOutstandingMoney(ctx, storeID)
+	if err != nil {
+		return false, err
+	}
+	return row.Refunds || row.Payouts || row.Disputes, nil
+}
+
+func (s *Service) markPurgePendingIfSettled(ctx context.Context, storeID int64) (bool, error) {
+	wctx, cancel := detachedWrite(ctx)
+	defer cancel()
+	var marked bool
+	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		marked = false
+		q := store.New(s.d.DB.Conn(ctx))
+		outstanding, err := s.lockMoneyOutstanding(ctx, q, storeID)
+		if err != nil {
+			return err
+		}
+		locked, err := q.LockPaymentAccount(ctx, storeID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if locked.PurgeBlockedAt != nil {
+			return nil
+		}
+		now := s.d.Now().UTC()
+		if outstanding {
+			_, err = q.DeferPaymentAccountPurge(ctx, store.DeferPaymentAccountPurgeParams{StoreID: storeID, Now: now})
+			return err
+		}
+		if _, err := q.MarkPaymentAccountPurgePending(ctx, store.MarkPaymentAccountPurgePendingParams{StoreID: storeID, Now: now}); err != nil {
+			return err
+		}
+		marked = true
+		return nil
+	})
+	return marked, err
+}

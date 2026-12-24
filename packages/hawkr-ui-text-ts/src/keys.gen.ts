@@ -328,6 +328,7 @@ export type UiTextKey =
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM"
@@ -1585,6 +1586,7 @@ const ORDERING_ORDER_CANCELLATION_REASON: Readonly<Partial<Record<number, UiText
 	4: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE",
 	5: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED",
 	6: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED",
+	7: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED",
 };
 
 export function orderingOrderCancellationReason(v: OrderCancellationReason): UiMessage | undefined {

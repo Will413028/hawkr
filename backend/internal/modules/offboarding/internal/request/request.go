@@ -11,9 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
@@ -33,6 +33,9 @@ type Seller interface {
 	BeginDeletion(context.Context, int64) error
 	CloseForDeletion(context.Context, int64) error
 	ClearBlocksAgainstBuyer(context.Context, int64) error
+	ListClosingStores(context.Context, int64, int) ([]seller.StoreAccount, error)
+	CancelsUnshippedOrders(context.Context, int64) (bool, error)
+	CloseIfClosing(context.Context, int64) (bool, error)
 }
 type Identity interface {
 	Account(context.Context, int64) (identity.Account, error)
@@ -42,15 +45,15 @@ type Identity interface {
 }
 
 type Deps struct {
-	DB                 *db.DB
-	Identity           Identity
-	Buyer              Buyer
-	Seller             Seller
-	HasOpenOrders      func(context.Context, int64) (bool, error)
-	HasOpenStoreOrders func(context.Context, int64) (bool, error)
-	Now                func() time.Time
-	NewID              func() uuid.UUID
-	Logger             *slog.Logger
+	DB                          *db.DB
+	Identity                    Identity
+	Buyer                       Buyer
+	Seller                      Seller
+	HasUnsettledOrders          func(ctx context.Context, buyerID, storeID int64) (bool, error)
+	CancelTerminatedStoreOrders func(ctx context.Context, storeID int64, stillWanted func(context.Context) (bool, error)) error
+	Now                         func() time.Time
+	NewID                       func() uuid.UUID
+	Logger                      *slog.Logger
 }
 type Service struct{ d Deps }
 
@@ -143,10 +146,11 @@ func (s *Service) withStore(ctx context.Context, accountID int64, snap *snapshot
 }
 
 func (s *Service) openOrders(ctx context.Context, snap snapshot) (bool, error) {
-	open, err := s.d.HasOpenOrders(ctx, snap.buyerID)
-	if err == nil && !open && snap.store != nil {
-		open, err = s.d.HasOpenStoreOrders(ctx, snap.store.StoreID)
+	var storeID int64
+	if snap.store != nil {
+		storeID = snap.store.StoreID
 	}
+	open, err := s.d.HasUnsettledOrders(ctx, snap.buyerID, storeID)
 	if err != nil {
 		return false, apperr.WithCause(apperr.Unavailable("暫時無法確認未完成的訂單"), err)
 	}
@@ -167,8 +171,8 @@ func pendingStore(snap snapshot) bool {
 }
 
 func (s *Service) brokenInvariant(ctx context.Context, accountID int64, what string, cause error) error {
-	s.d.Logger.ErrorContext(ctx, "accountdeletion："+what, "account_id", accountID, "error", cause)
-	return fmt.Errorf("accountdeletion: account %d: %s", accountID, what)
+	s.d.Logger.ErrorContext(ctx, "offboarding："+what, "account_id", accountID, "error", cause)
+	return fmt.Errorf("offboarding: account %d: %s", accountID, what)
 }
 
 func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.State, error) {
@@ -365,25 +369,25 @@ func (s *Service) closeParticipants(ctx context.Context, snap snapshot) error {
 	return s.d.Seller.CloseForDeletion(ctx, snap.store.StoreID)
 }
 
-func (s *Service) recordCompleted(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (store.AccountdeletionDeletionRequest, error) {
+func (s *Service) recordCompleted(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (store.OffboardingDeletionRequest, error) {
 	pending, err := q.PendingRequest(ctx, accountID)
 	if err == nil {
 		return s.completeRequest(ctx, q, pending, now)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return store.AccountdeletionDeletionRequest{}, err
+		return store.OffboardingDeletionRequest{}, err
 	}
 	last, err := q.LatestRequest(ctx, accountID)
 	if err == nil {
 		return last, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return store.AccountdeletionDeletionRequest{}, err
+		return store.OffboardingDeletionRequest{}, err
 	}
 	return q.InsertCompletedRequest(ctx, store.InsertCompletedRequestParams{ID: s.d.NewID(), AccountID: accountID, RequestedAt: now})
 }
 
-func (s *Service) completeRequest(ctx context.Context, q *store.Queries, pending store.AccountdeletionDeletionRequest, now time.Time) (store.AccountdeletionDeletionRequest, error) {
+func (s *Service) completeRequest(ctx context.Context, q *store.Queries, pending store.OffboardingDeletionRequest, now time.Time) (store.OffboardingDeletionRequest, error) {
 	row, err := q.CompleteRequest(ctx, store.CompleteRequestParams{ID: pending.ID, CompletedAt: &now})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return q.RequestByID(ctx, pending.ID)

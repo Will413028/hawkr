@@ -1,6 +1,6 @@
 //go:build integration
 
-package accountdeletion
+package offboarding
 
 import (
 	"context"

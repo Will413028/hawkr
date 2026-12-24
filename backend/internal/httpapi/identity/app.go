@@ -16,9 +16,9 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
@@ -40,7 +40,7 @@ type buyerProfiles interface {
 
 type App struct {
 	m        appIdentity
-	deletion *accountdeletion.Module
+	deletion *offboarding.Module
 	login    *AppLogin
 	now      func() time.Time
 	profiles buyerProfiles
@@ -52,7 +52,7 @@ var ErrProfilesRequired = errors.New("httpapi/identity：GetSession 需要買家
 
 var _ identityv1alpha1connect.IdentityAppServiceHandler = (*App)(nil)
 
-func NewApp(m appIdentity, deletion *accountdeletion.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, images rpc.Images, log *slog.Logger) (*App, error) {
+func NewApp(m appIdentity, deletion *offboarding.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, images rpc.Images, log *slog.Logger) (*App, error) {
 	if profiles == nil {
 		return nil, ErrProfilesRequired
 	}
@@ -72,12 +72,12 @@ func (h *App) DeleteAccount(ctx context.Context, _ *connect.Request[pb.DeleteAcc
 	if !ok {
 		return nil, errors.New("httpapi/identity：登入後的請求沒有呼叫者")
 	}
-	state, err := h.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: p.ID, Requester: accountdeletion.AccountOwner})
+	state, err := h.deletion.Request(ctx, offboarding.RequestInput{AccountID: p.ID, Requester: offboarding.AccountOwner})
 	if err != nil {
 		return nil, err
 	}
 	result := pb.DeleteAccountResponse_DELETION_STATE_DELETED
-	if state == accountdeletion.PendingOrders {
+	if state == offboarding.PendingOrders {
 		result = pb.DeleteAccountResponse_DELETION_STATE_PENDING_ORDERS
 	}
 	return connect.NewResponse(&pb.DeleteAccountResponse{State: result}), nil

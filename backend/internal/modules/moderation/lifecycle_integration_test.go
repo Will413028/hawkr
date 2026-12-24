@@ -9,7 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -201,7 +201,7 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 1 {
 		t.Fatalf("送出之後有每日計數列：%d", n)
 	}
-	mustV[accountdeletion.State](t)(f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: reporterAccount, Requester: accountdeletion.AccountOwner}))
+	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NULL", mine.Report.ID, reporter); n != 1 {
 		t.Fatal("刪帳之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
 	}

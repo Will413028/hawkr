@@ -193,6 +193,13 @@ WHERE status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= @no
 ORDER BY id ASC
 LIMIT @batch_size;
 
+-- name: ListPaidStoreOrderIDs :many
+SELECT id
+FROM ordering.orders
+WHERE store_id = @store_id AND status = 'PAID' AND id > @after_id
+ORDER BY id ASC
+LIMIT @batch_size;
+
 -- name: CancelPaidOrder :execrows
 UPDATE ordering.orders
 SET status = 'CANCELLED', cancelled_at = @cancelled_at

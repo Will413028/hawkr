@@ -15,12 +15,12 @@
 
 - 帳號活著 ⇔ 買家活著（ADR `2026-09-30-account-created-provisions-buyer`）。買家只在 identity 建帳的 transaction 內由 `OnAccountCreated` 建立；一個帳號一生只有一個買家（DB `UNIQUE (account_id)`）。重送，或買家關閉後再建，都回錯誤讓建帳回滾，不重讀、不補建。
 - 買家的顯示名稱取 identity 帶來的 provider 姓名（去頭尾空白）；為空則用 `Hawkr 用戶` 加四位隨機數字，超過 100 字元截斷，所以不會是空的。
-- 買家只由 `accountdeletion` 隨帳號刪除關閉；本模組不訂閱 `AccountDeleted`，沒有第二條關閉路徑。存活帳號查不到現任買家是不變量被破壞，呼叫方回 internal。
+- 買家只由 `offboarding` 隨帳號刪除關閉；本模組不訂閱 `AccountDeleted`，沒有第二條關閉路徑。存活帳號查不到現任買家是不變量被破壞，呼叫方回 internal。
 - 狀態有 ACTIVE、PENDING_DELETION、CLOSED。CLOSED 必有 `deleted_at`；PII 只能清 CLOSED。
 - `BeginDeletion` 把買家從 ACTIVE 轉成 PENDING_DELETION，並在同一個 transaction 發布 `BuyerDeletionRequested` 一次；重送不重複寫入，之後的關閉不再發。訂閱者只該排入自己的清除 job。刪帳申請不能撤回，只有完成。
 - `CloseForDeletion` 可關閉 ACTIVE 或 PENDING_DELETION，重送安全。關閉時在同一個 transaction 刪除收貨地址、收藏（逐筆發 `FavoriteRemoved`）、追蹤、瀏覽與補貨訂閱，刪除買家發起的兩種封鎖與以他為對象的 `blocked_buyers` 列，把目前的頭像記成退場，發布 `BuyerDeleted`；會員紀錄保留。PENDING_DELETION 期間不清這些資料（未結訂單需要地址）。
-- 前置條件：`BeginDeletion` 與 `CloseForDeletion` 只由 `accountdeletion` 在已以 `identity.LockAccount` 鎖住帳號列的 transaction 內呼叫。鎖順序是帳號列先於買家列；本模組只鎖買家列。刪帳時買家一定關閉。買家列的鎖分兩級：業務寫入（`stint.Require`，`LockBuyer`）是 `FOR NO KEY UPDATE`，與其他模組守門的 `FOR KEY SHARE` 不互斥（業務寫入不改 `buyer_id`、`account_id`）；狀態轉換與刪帳（`BeginDeletion`、`CloseForDeletion`、`LockForDeletion`，`LockBuyerForTransition`）是 `FOR UPDATE`，等守門的 transaction 提交（`TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer`）。
-- 刪帳由 `accountdeletion` 編排（seller 也是參與者）；buyer 只提供 `BeginDeletion` 與 `CloseForDeletion`，不刪帳號。
+- 前置條件：`BeginDeletion` 與 `CloseForDeletion` 只由 `offboarding` 在已以 `identity.LockAccount` 鎖住帳號列的 transaction 內呼叫。鎖順序是帳號列先於買家列；本模組只鎖買家列。刪帳時買家一定關閉。買家列的鎖分兩級：業務寫入（`stint.Require`，`LockBuyer`）是 `FOR NO KEY UPDATE`，與其他模組守門的 `FOR KEY SHARE` 不互斥（業務寫入不改 `buyer_id`、`account_id`）；狀態轉換與刪帳（`BeginDeletion`、`CloseForDeletion`、`LockForDeletion`，`LockBuyerForTransition`）是 `FOR UPDATE`，等守門的 transaction 提交（`TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer`）。
+- 刪帳由 `offboarding` 編排（seller 也是參與者）；buyer 只提供 `BeginDeletion` 與 `CloseForDeletion`，不刪帳號。
 - `LockActive(ctx, buyerID)` 給其他模組的寫入路徑，在自己的 transaction 內以 `FOR KEY SHARE` 確認買家是 ACTIVE，鎖持有到 transaction 結束。`BeginDeletion` 的排他鎖要等它：申請刪除之前成立的寫入一定先於清除 job 提交；之後才開始的回 FailedPrecondition；已關閉回 NotFound；沒有 transaction 時回錯誤。鎖順序是帳號列、買家列、呼叫方自己的表。
 - pending 期間只禁止新增收藏與追蹤；profile、頭像、地址、瀏覽、補貨與會員仍可寫。
 - PII 清理：River 在啟動時排程並每小時補跑，以 `ByPeriod = time.Hour` 去重，completed job 留存但不阻擋下一小時。只清嚴格超過 30 天的 CLOSED stint，分批處理到積壓清完。未清 PII 的暱稱必須 1–100 字元，清理後為 NULL。
@@ -59,7 +59,7 @@
 - 兩張表。`blocked_buyers`：買家封鎖買家，主鍵 (blocker_buyer_id, blocked_buyer_id)，兩邊都 `REFERENCES buyers`，CHECK 不能封鎖自己，反向索引 (blocked_buyer_id, blocker_buyer_id)。`blocked_stores`：買家封鎖店，主鍵 (blocker_buyer_id, store_id)，`store_id` 在 seller、不建跨模組外鍵，反向索引 (store_id, blocker_buyer_id)。兩種對象是兩個號碼空間。
 - API 兩組：`BlockBuyer`／`UnblockBuyer`、`BlockStore`／`UnblockStore`，冪等，回「有沒有改變」，不發布事件。封鎖要發起者營運中，解除不用。封鎖買家檢查對象存在且沒關閉，封鎖自己回 InvalidInput。店是否存在 buyer 不檢查，不依賴 seller。
 - `ListBlockedBuyers`／`ListBlockedStores` 用 keyset，新的在前。`IsBlockingStore` 回買家是否封鎖店；`IsBlockedBetween` 回兩位買家任一方向是否封鎖。social 的查詢 join `pub_blocked_stores()`、`pub_blocked_buyers()`。
-- 買家刪帳時（`CloseForDeletion`，`internal/deletion`）同 transaction 刪他發起的兩種封鎖與以他為對象的 `blocked_buyers` 列。各店對他的封鎖在 seller（由 accountdeletion 刪）。以店為對象的列在店退場後保留。
+- 買家刪帳時（`CloseForDeletion`，`internal/deletion`）同 transaction 刪他發起的兩種封鎖與以他為對象的 `blocked_buyers` 列。各店對他的封鎖在 seller（由 offboarding 刪）。以店為對象的列在店退場後保留。
 - 封鎖買家在同一個 transaction 依 buyer_id 升冪鎖兩列（發起者 `LockBuyer`、對象 `LockBuyerShared`），鎖到後才檢查狀態：與對象刪帳並發不會留下指向已關閉買家的列，兩人同時互相封鎖不會互等。封鎖店只鎖發起者。
 
 ## 7. 瀏覽與補貨

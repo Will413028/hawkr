@@ -148,15 +148,23 @@ RETURNING provider, external_account_id;
 -- name: MarkPaymentAccountPurgePending :execrows
 UPDATE payment.accounts
 SET purge_pending_at = COALESCE(purge_pending_at, sqlc.arg(now)),
+    purge_deferred_at = NULL,
     updated_at = sqlc.arg(now)
 WHERE store_id = sqlc.arg(store_id);
 
 -- name: PurgePendingPaymentAccountStoreIDs :many
 SELECT store_id
 FROM payment.accounts
-WHERE purge_pending_at IS NOT NULL AND purge_blocked_at IS NULL AND store_id > sqlc.arg(after_store_id)
+WHERE ((purge_pending_at IS NOT NULL AND purge_blocked_at IS NULL) OR purge_deferred_at IS NOT NULL) AND store_id > sqlc.arg(after_store_id)
 ORDER BY store_id
 LIMIT sqlc.arg(batch);
+
+-- name: DeferPaymentAccountPurge :execrows
+UPDATE payment.accounts
+SET purge_deferred_at = COALESCE(purge_deferred_at, sqlc.arg(now)::timestamptz),
+    purge_pending_at = NULL,
+    updated_at = sqlc.arg(now)
+WHERE store_id = sqlc.arg(store_id) AND purge_blocked_at IS NULL;
 
 -- name: BlockPaymentAccountPurge :execrows
 UPDATE payment.accounts

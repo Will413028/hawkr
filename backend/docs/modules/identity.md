@@ -39,11 +39,11 @@
 - 受限登入（ADR `2026-10-29-account-suspension-and-moderation.md`）：認證不因停權回錯誤。入口 `withSession` 依 `customerEffects` 的宣告（讀取、寫入、自助）處理：公開與受邀供應商的 service 以訪客執行，讀取與自助放行，寫入回 `PermissionDenied` 與 `ACCOUNT_SUSPENDED`，舊 gateway 的 REST 依 HTTP method；`GetSession` 回 `suspension.suspended_at`。守門：`TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction`、`TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime`、`TestSuspendedAccountHasRestrictedAccess`。
 - 刪帳號留下帳號墓碑，`account_identities` 的列也留作墓碑（保留 provider 與 subject，清掉 email），同一個登入身分不會再建一個帳號，以它登入回 `Unauthenticated`；`email` 清為 NULL（`accounts_deleted_check`）。刪帳同時發出 `AccountDeleted`。
 - 帳號的生命週期是 ACTIVE → PENDING_DELETION → DELETED（`Account.Lifecycle`；欄位 `deletion_pending_at`、`deleted_at`）。
-  - `BeginDeletion` 只由 accountdeletion 在受理會等待未結訂單的申請時呼叫。
+  - `BeginDeletion` 只由 offboarding 在受理會等待未結訂單的申請時呼叫。
   - 等待刪除時仍可登入，但 `GrantRole` 回 FailedPrecondition。
   - `DeleteAccount` 清掉等待的狀態；`accounts_deletion_pending_check` 保證已刪除的帳號沒有等待狀態。
-  - 狀態在 identity，流程在 accountdeletion（ADR `docs/adr/2026-09-30-account-deletion-module.md` 的修訂）。
-- 跨模組的刪帳流程（accountdeletion 刪帳並關閉買家）在自己的 transaction 內以 `LockAccount` 取同一把帳號列鎖，再讀角色或呼叫參與者。`DeleteAccount` 只由 accountdeletion 呼叫，其他入口不得直接刪帳號。
+  - 狀態在 identity，流程在 offboarding（ADR `docs/adr/2026-09-30-account-deletion-module.md` 的修訂）。
+- 跨模組的刪帳流程（offboarding 刪帳並關閉買家）在自己的 transaction 內以 `LockAccount` 取同一把帳號列鎖，再讀角色或呼叫參與者。`DeleteAccount` 只由 offboarding 呼叫，其他入口不得直接刪帳號。
 - Google 或 LINE 停擺時新登入失敗；已登入的使用者不受影響，session 只靠我方資料庫。
 
 ## 5. 管理員與管理員角色

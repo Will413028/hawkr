@@ -78,7 +78,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := NewInterceptor(acting, &limiterFake{})
+	owner, err := NewInterceptor(acting, nil, &limiterFake{})
 	if err != nil {
 		t.Fatal(err)
 	}

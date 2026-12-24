@@ -1,6 +1,6 @@
 //go:build integration
 
-package accountdeletion
+package offboarding
 
 import (
 	"context"
@@ -385,12 +385,12 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 	go func() {
 		holdDone <- f.db.InTx(ctx, func(ctx context.Context) error {
 			var rid uuid.UUID
-			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM accountdeletion.deletion_requests WHERE account_id = $1 AND status = 'PENDING_ORDERS' FOR UPDATE", id).Scan(&rid); err != nil {
+			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM offboarding.deletion_requests WHERE account_id = $1 AND status = 'PENDING_ORDERS' FOR UPDATE", id).Scan(&rid); err != nil {
 				return err
 			}
 			close(held)
 			<-release
-			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE accountdeletion.deletion_requests SET status = 'COMPLETED', completed_at = now() WHERE id = $1", rid)
+			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE offboarding.deletion_requests SET status = 'COMPLETED', completed_at = now() WHERE id = $1", rid)
 			return err
 		})
 	}()
@@ -445,25 +445,25 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 		t.Fatalf("state=%s err=%v", state, err)
 	}
 	var pendingID uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM accountdeletion.deletion_requests WHERE account_id = $1 AND status = 'PENDING_ORDERS'", id).Scan(&pendingID); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM offboarding.deletion_requests WHERE account_id = $1 AND status = 'PENDING_ORDERS'", id).Scan(&pendingID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = now(), deletion_pending_at = NULL, email = NULL, suspended_at = NULL WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO accountdeletion.deletion_requests (id, account_id, status, requested_at, completed_at) VALUES ($1, $2, 'COMPLETED', now() + interval '1 hour', now() + interval '1 hour')", uuid.NewV7(), id); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.deletion_requests (id, account_id, status, requested_at, completed_at) VALUES ($1, $2, 'COMPLETED', now() + interval '1 hour', now() + interval '1 hour')", uuid.NewV7(), id); err != nil {
 		t.Fatal(err)
 	}
 
 	held, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	go func() {
 		holdDone <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if _, err := f.db.Conn(ctx).Exec(ctx, "SELECT 1 FROM accountdeletion.deletion_requests WHERE id = $1 FOR UPDATE", pendingID); err != nil {
+			if _, err := f.db.Conn(ctx).Exec(ctx, "SELECT 1 FROM offboarding.deletion_requests WHERE id = $1 FOR UPDATE", pendingID); err != nil {
 				return err
 			}
 			close(held)
 			<-release
-			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE accountdeletion.deletion_requests SET status = 'COMPLETED', completed_at = now() WHERE id = $1", pendingID)
+			_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE offboarding.deletion_requests SET status = 'COMPLETED', completed_at = now() WHERE id = $1", pendingID)
 			return err
 		})
 	}()
@@ -497,7 +497,7 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 		t.Fatalf("Request：%v", err)
 	}
 	var n int64
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM accountdeletion.request_attempts WHERE request_id = $1", pendingID).Scan(&n); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM offboarding.request_attempts WHERE request_id = $1", pendingID).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 2 {

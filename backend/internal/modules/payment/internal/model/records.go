@@ -72,6 +72,15 @@ type BlockedSettlement struct {
 	SettlementCurrency string
 
 	LastRefused *Movement
+
+	CanRecordExternalPayout bool
+}
+
+type ExternalPayout struct {
+	ExpectedAmount int64
+	Currency       string
+	TransferredOn  time.Time
+	Reference      string
 }
 
 type BlockedSettlementFilter struct {

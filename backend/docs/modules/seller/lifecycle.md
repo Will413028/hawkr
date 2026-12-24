@@ -9,7 +9,7 @@
 
 - 能力檢查 fail-closed：`ActingStore(account, capability)` 每次讀 DB，讀取失敗回錯誤，呼叫方一律拒絕。`TestActingStoreFailsClosed` 驗證。
 
-- 停權不阻擋關店與刪帳號：`TestSuspendedSellerCanCloseStore`，以及 `accountdeletion` 的 `TestAdminRequestDeletesSuspendedSeller`。
+- 停權不阻擋關店與刪帳號：`TestSuspendedSellerCanCloseStore`，以及 `offboarding` 的 `TestAdminRequestDeletesSuspendedSeller`。
 
 - 能力名稱沿用 ADR `2026-09-18-seller-capability-authorization` 及其 2026-10-08 修訂；能力的檢查（`ActingStore`）見 ADR `2026-09-29-seller-suspension-and-business-identity-in-monolith`。
 
@@ -40,6 +40,7 @@
 ### 10.2 入口與傳播
 
 - Connect：`SellerAppService` 每個方法在 `internal/httpapi/seller/declaration.go` 的宣告表宣告需要的能力，或附理由字串的豁免；interceptor 讀取並執行，呼叫 `seller.ActingStore` 把店家放進 ctx，handler 不自己檢查能力。`checkDeclarations` 在建構 interceptor 時雙向對照宣告表與 service descriptor，缺宣告、多餘宣告、宣告不合法（既無能力也無豁免理由）任一項都使 service 不能啟動。模組對 KYC 等寫入再以 `Authorize` 檢查一次同一個能力（深度防禦）。`GetMyStore` 回傳呼叫者目前的能力（`SellerCapability`），client 事前即知哪些操作可用，伺服器仍逐方法檢查。
+- 收款開通與查看收入的例外：`CreatePaymentOnboardingSession`、`RefreshMyPaymentAccount`、`GetMyPaymentAccount`、`GetMyOrderEarnings` 在能力檢查沒過時，再看帳號最新的店家：關閉中或已關閉、且 payment 回報有未了結的撥款就放行（不看停權與 SELLER 角色）；其他方法維持原本的拒絕。款項了結後回到原本的拒絕。守門：`TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyOnboardingAndEarnings`。
 - 停權狀態沒有快取也沒有標記：能力在每個賣家請求由讀店家時帶上的條件（`seller.store_requirement_flags`）與有效措施（`seller.effective_measures`）一次推導，措施 commit 後的下一個請求即生效。每個賣家請求多一次索引讀取。
 - 轉發到 gateway 的請求（`internal/legacy/gatewayproxy`）：對每個轉發的登入請求解析 `X-Buyer-Id`、`X-Store-Id`，帶 `X-Seller-Capabilities`（只放啟用的動作類能力，不含 `CAP_PUBLIC_LISTING`，與 `X-Store-Id` 同時出現）與 `X-Seller-Suspended`（缺省表示未停權；依據風險類型的停權是 `sellerreason.Of` 的原因碼，只依據認定的停權是 `SUSPENDED_GOVERNANCE`）；同一個請求先清掉呼叫者自帶的這些 header 再設值。推導或查詢失敗、現任店家沒有任何能力（已關閉）卻出現、能力 token 不認得、停權原因不認得，一律回錯誤，請求不轉發。能力 token 與 gateway 的 `authz.Capability` 是同一組字串，由 `TestCapabilityTokensMatchGateway` 守；token 不進 CodeMeta。
 - 停權的寫入點只有措施：寫入措施的 transaction 發出 `StoreSuspended`／`StoreUnsuspended` 模組事件；能力檢查與結帳收斂點不消費這兩個事件，一律以權威資料推導，與事件消費順序無關。
@@ -51,7 +52,7 @@
   - 進入（`closing.CloseCurrent` 賣家自己、`closing.EffectTermination` 終止生效、`closing.BeginDeletion` 帳號刪除）：加一列原因；第一個原因把 `ACTIVE` 轉成 `CLOSING`、發 `StoreClosing`（帶這個原因）、重新公告可曝光；已在關閉中只加原因、不重發；同一來源重送是 no-op；已關閉不做事。`CloseCurrent` 要有 `CAP_ACCOUNT_CLOSE`，關閉中沒有這項能力。
   - 解除（賣家 `closing.CancelClosing`，只能解除自己那一列；措施撤銷 `closing.ReleaseTermination`，只解除該措施那一列）：沒有任何原因剩下才回到 `ACTIVE`、發 `StoreResumed`、重新公告可曝光。進入時結束的代行授權與取消的排程不恢復。
   - 關閉（`closing.CloseIfClosing`，在呼叫方的 transaction 內鎖店家後關閉仍在 `CLOSING` 的店；`closing.CloseForDeletion` 先記帳號刪除的原因再關閉）：把當時全部原因移進關店紀錄。
-  守門：`TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders`、`TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked`、`TestTheOwnerWithdrawsOnlyTheirOwnClosingReason`。
+  每一列原因帶 `cancel_unshipped_orders`（只有 `TERMINATION` 可以是 true，值取自措施）。何時呼叫 `CloseIfClosing` 由 offboarding 決定（該模組規格 §6）。守門：`TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders`、`TestEveryTerminationKeepsItsOwnReasonUntilItIsRevoked`、`TestTheOwnerWithdrawsOnlyTheirOwnClosingReason`。
 
 - 關店的紀錄只在 `store_closures` 一處（`stores` 沒有 `deleted_at`、關閉者欄位）：每次關店一列，`reopened_at` 為 NULL 的是目前這一次（`store_closures_current` 保證每個 stint 最多一列）；`reasons` 是關閉當時全部原因的種類（非空；`ACCOUNT_OWNER`、`TERMINATION`、`ACCOUNT_DELETION`），`termination_measure_ids` 是其中每一筆終止的措施（有 `TERMINATION` 若且唯若非空，`store_closures_measure_check`；理由與作者在措施裡）。對外只有一個關閉者的介面取終止、帳號刪除、賣家的順序（`Closure.Closer`）。`stores.status = 'CLOSED'` 的 stint 恰有一列目前的紀錄、不是的沒有，由資料庫在 commit 時保證：`stores.current_closed_at` 指向目前那一列（`stores_current_closure_check` 綁住它與 status），`stores_current_closure_fkey` 與 `store_closures_current_fkey` 是互指的可延遲複合外鍵（`store_closures.open_closed_at` 是 `reopened_at` 為 NULL 時的 `closed_at`，生成欄位）；`closing` 套件（`close`、`Reopen`）在同一個 transaction 寫兩處（`CloseStore` 設指標、`ReopenStore` 清指標），資料庫約束由 `TestDatabaseGuaranteesClosedIffOneCurrentClosure` 守，各路徑之後的狀態由 `TestClosedStoresHaveExactlyOneCurrentClosure` 守；讀取經 `stint.WithClosures`（`Store.Closure` 帶關店時間、全部原因與措施，沒有關閉時是 nil）。管理員沒有直接關店的方法（原因沒有管理員這一種，也沒有權限 `seller.stores.close`）。
   - **所有關店走同一條路徑 `closing.close()`**：記紀錄、結束帳號上尚未結束的預告終止（條款 21.2，賣家在預告期間或生效後自己關店、終止的關店、刪帳關店都一樣；寫一版 `ends_at` 是關店時間、作者是系統、發 `MeasureEnded` 並重算停權，不做的話 `stint.Derive` 會永遠擋住 21.2 的重新申請）、移除 SELLER、發 `StoreClosed`、公告不可曝光。關店可逆：logo、封面與它們的 media 引用留著（卡片仍對外隱藏它們），不可逆的下游動作（下游刪除內容、圖片釋放）都在退場（第一段清理）的 `StoreRetired`。恢復營業時結束目前這一列（補 `reopened_at`），歷史永久保留。紀錄是稽核，不是申請人的欄位，個資清理不動它。`TestEveryClosePathRecordsWhoClosedTheStore`、`TestTheClosureSurvivesThePIIPurge`、`TestClosureSchemaConstraints`、`TestStoreClosuresSchemaConstraints`、`TestStoreClosuresMigrationBackfillsTheCurrentClosure`、`TestNoticeEndsOnEveryPathThatClosesTheStore`、`TestCloseKeepsTheImagesUntilThePurgeReleasesThem`。
@@ -98,6 +99,6 @@
 
 ## 22. 刪帳參與者
 
-- `accountdeletion` 是刪帳的編排者，本模組是參與者。三個動作都只由 `accountdeletion` 在已經以 `identity.LockAccount` 鎖住帳號列的 transaction 內呼叫（鎖順序：帳號列先於買家列、店家列）：`Lock`（鎖住店家所屬帳號的店家列，不改任何東西）、`BeginDeletion`（目前的 stint 以帳號刪除這個原因進入關閉中，見 §11；已關閉時成功）、`CloseForDeletion`（補記帳號刪除的原因後經 `closing.close()` 關店；已關閉時成功）。兩個動作都重送安全（`TestDeletionParticipantIdempotency`）。
+- `offboarding` 是刪帳的編排者，本模組是參與者。三個動作都只由 `offboarding` 在已經以 `identity.LockAccount` 鎖住帳號列的 transaction 內呼叫（鎖順序：帳號列先於買家列、店家列）：`Lock`（鎖住店家所屬帳號的店家列，不改任何東西）、`BeginDeletion`（目前的 stint 以帳號刪除這個原因進入關閉中，見 §11；已關閉時成功）、`CloseForDeletion`（補記帳號刪除的原因後經 `closing.close()` 關店；已關閉時成功）。兩個動作都重送安全（`TestDeletionParticipantIdempotency`）。
 
-- 本模組不查訂單；店家側的未結訂單由 `accountdeletion` 經它自己的 `Orders` port 查。停權不擋刪帳（§10）。有 SELLER 卻沒有現任店家時 `accountdeletion` 回 internal（§2）。
+- 本模組不查訂單；店家側的未結訂單由 `offboarding` 經它自己的 `Orders` port 查。停權不擋刪帳（§10）。有 SELLER 卻沒有現任店家時 `offboarding` 回 internal（§2）。

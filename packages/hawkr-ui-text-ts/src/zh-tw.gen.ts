@@ -306,6 +306,7 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": () => "賣家逾期未出貨",
 	"ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": () => "賣家取消",
 	"ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED": () => "買家取消",
+	"ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": () => "賣家已停權",
 	"ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": () => "買家",
 	"ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER": () => "賣家",
 	"ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": () => "系統",

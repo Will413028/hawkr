@@ -10,8 +10,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -402,7 +402,7 @@ func TestBuyerReportSnapshotSurvivesPIIClear(t *testing.T) {
 	}
 	reporter, _ := f.newBuyer(t)
 	r := f.submit(t, reporter, Target{Kind: TargetBuyer, BuyerID: target}, policy.Spam)
-	mustV[accountdeletion.State](t)(f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: accountID, Requester: accountdeletion.AccountOwner}))
+	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner}))
 	f.advance(31 * 24 * time.Hour)
 	must(t, f.buyer.CleanupPII(ctx))
 	if n := f.count(t, "SELECT count(*) FROM buyer.buyers WHERE buyer_id = $1 AND pii_cleared_at IS NOT NULL AND display_name IS NULL", target); n != 1 {

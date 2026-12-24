@@ -24,9 +24,9 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 守門測試在本模組，其他模組的另標。
 
-- 帳號活著 ⇔ 買家活著；一帳號一生一個買家（`UNIQUE (account_id)`），只在建帳 transaction 內建立，只由 accountdeletion 關閉。守門：`TestAccountCreatedCreatesTheOnlyBuyer`、`TestRequestClosedDeletesAccountAndCompletes`（accountdeletion）。
+- 帳號活著 ⇔ 買家活著；一帳號一生一個買家（`UNIQUE (account_id)`），只在建帳 transaction 內建立，只由 offboarding 關閉。守門：`TestAccountCreatedCreatesTheOnlyBuyer`、`TestRequestClosedDeletesAccountAndCompletes`（offboarding）。
 - CLOSED 必有 deleted_at，PII 只清 CLOSED；DB CHECK 限制未清暱稱長度。守門：DB CHECK、`TestPIICleanupStintsAndBacklog`。
-- 刪帳前置條件：帳號列鎖先於買家列；`BeginDeletion`／`CloseForDeletion` 重送安全。守門：`TestDeletionParticipantIdempotency`、`TestCompletePendingChecksOrdersAgain`（accountdeletion）。
+- 刪帳前置條件：帳號列鎖先於買家列；`BeginDeletion`／`CloseForDeletion` 重送安全。守門：`TestDeletionParticipantIdempotency`、`TestCompletePendingChecksOrdersAgain`（offboarding）。
 - `LockActive`（`FOR KEY SHARE`）與 `BeginDeletion`（`FOR UPDATE`）序列化。守門：`TestLockActiveSerializesWithBeginDeletion`。
 - 事件只在真正插入或刪除時發布。守門：`TestIdempotentEvents`。規格：§5。
 - 更新以版本條件比對，profile 在買家列鎖內合併。守門：`TestProfileVersionCAS`、`TestAddressVersionCASAndDefaultBumps`、`TestConcurrentProfilePatchesPreserveBothFields`。
@@ -40,7 +40,7 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 ## 不負責
 
-- 店家狀態與自我追蹤檢查由 `internal/httpapi/buyer` 經 seller port；未結訂單與刪除編排由 `accountdeletion`；店家封鎖列由 seller 擁有、刪除。
+- 店家狀態與自我追蹤檢查由 `internal/httpapi/buyer` 經 seller port；未結訂單與刪除編排由 `offboarding`；店家封鎖列由 seller 擁有、刪除。
 - 商品瀏覽事件與彙總屬 seller；收藏、追蹤、瀏覽、會員卡的顯示補料由 `internal/httpapi/buyer`，legacy payload 由 `internal/legacy`。
 - TGOS、Redis、通知 inbox、MemberLevel、會員計費、email 副本不搬。
 

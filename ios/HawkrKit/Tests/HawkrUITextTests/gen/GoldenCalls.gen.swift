@@ -222,6 +222,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": 1,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": 5,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": 2,
+  "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": 7,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_UNSPECIFIED": 0,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": 1,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER": 2,

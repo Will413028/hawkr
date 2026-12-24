@@ -19,11 +19,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -90,9 +90,12 @@ func count(t *testing.T, d *db.DB, query string, args ...any) int {
 
 type pendingDeletionOrders struct{}
 
-func (pendingDeletionOrders) HasOpenOrders(context.Context, int64) (bool, error) { return true, nil }
-func (pendingDeletionOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) {
+func (pendingDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
 	return true, nil
+}
+
+func (pendingDeletionOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+	return nil
 }
 
 func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
@@ -109,11 +112,11 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := accountdeletion.New(accountdeletion.Deps{
-		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Now: clock,
+	deletion := offboarding.New(offboarding.Deps{
+		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Cancel: pendingDeletionOrders{}, Now: clock,
 	})
-	state, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: accountID, Requester: accountdeletion.AccountOwner})
-	if err != nil || state != accountdeletion.PendingOrders {
+	state, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
+	if err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
 	}
 }

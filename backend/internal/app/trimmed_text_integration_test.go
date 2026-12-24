@@ -53,7 +53,7 @@ var trimmedColumns = []trimmedColumn{
 	{table: "identity.account_suspensions", column: "source_ref", constraint: "account_suspensions_source_ref_check"},
 	{table: "identity.account_suspensions", column: "release_reason", constraint: "account_suspensions_release_reason_check",
 		extra: map[string]any{"released_at": sellerEpoch, "suspended_at": sellerEpoch}},
-	{table: "accountdeletion.request_attempts", column: "reason", constraint: "request_attempts_reason_check",
+	{table: "offboarding.request_attempts", column: "reason", constraint: "request_attempts_reason_check",
 		extra: map[string]any{"requester": "ADMIN", "operator_admin_id": 1}},
 	{table: "catalog.products", column: "title", constraint: "products_title_check"},
 	{table: "catalog.product_option_axes", column: "name", constraint: "option_axes_name_check"},

@@ -335,6 +335,7 @@ type SellerMeasure struct {
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
 	SourceAuthorityOrderID      *uuid.UUID
+	CancelUnshippedOrders       bool
 }
 
 type SellerMeasureContent struct {
@@ -601,11 +602,12 @@ type SellerStoreBlock struct {
 }
 
 type SellerStoreClosingReason struct {
-	StoreID   int64
-	Kind      string
-	SourceID  uuid.UUID
-	CreatedAt time.Time
-	MeasureID *uuid.UUID
+	StoreID               int64
+	Kind                  string
+	SourceID              uuid.UUID
+	CreatedAt             time.Time
+	MeasureID             *uuid.UUID
+	CancelUnshippedOrders bool
 }
 
 type SellerStoreClosure struct {

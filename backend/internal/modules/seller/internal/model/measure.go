@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
@@ -1209,9 +1210,20 @@ type CreateContentMatchMeasureInput struct {
 type ContentTakedown struct{ Contents []TakedownContent }
 
 type TerminationBasis struct {
-	Ground          TerminationGround
-	Violation       *ViolationBasis
-	SourceMeasureID *uuid.UUID
+	Ground                TerminationGround
+	Violation             *ViolationBasis
+	SourceMeasureID       *uuid.UUID
+	CancelUnshippedOrders *bool
+}
+
+func (t TerminationBasis) CancelsUnshippedOrders(sourceCancels bool) bool {
+	switch {
+	case t.CancelUnshippedOrders != nil:
+		return *t.CancelUnshippedOrders
+	case t.Ground == GroundLinkedAccount:
+		return sourceCancels
+	}
+	return slices.Contains([]TerminationGround{GroundFraud, GroundFoodSafetyIncident, GroundPlatformSecurity, GroundLicenseRevoked}, t.Ground)
 }
 
 type CreateMeasureResult struct {

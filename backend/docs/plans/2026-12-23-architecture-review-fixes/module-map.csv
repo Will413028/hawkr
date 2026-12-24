@@ -190,15 +190,17 @@ port,notification.StoreCodes,實作者：seller,,正向且已在表,不變,
 port,notification.Validity,實作者：coupon,,正向且已在表,不變,
 port,notification.Directory,實作者：buyer、seller,,正向且已在表,不變,
 port,notification.Resolver,實作者：buyer、seller、moderation,,正向且已在表,步驟 11：檢舉人改問 moderation,
-port,accountdeletion.Identity,實作者：identity,,正向且已在表,不變,
-port,accountdeletion.Buyer,實作者：buyer,,正向且已在表,不變,
-port,accountdeletion.Seller,實作者：seller,,正向且已在表,步驟 6a：隨模組改名為 offboarding,
-port,accountdeletion.Orders,實作者：ordering,,正向但漏登記,步驟 6a：隨模組改名為 offboarding；步驟 7 登記,request.go:146-148，在交易外
+port,offboarding.Identity,實作者：identity,,正向且已在表,不變,
+port,offboarding.Buyer,實作者：buyer,,正向且已在表,不變,
+port,offboarding.Seller,實作者：seller,,正向且已在表,步驟 6a：隨模組改名為 offboarding,
+port,offboarding.Orders,實作者：ordering,,正向但漏登記,步驟 6a：隨模組改名為 offboarding；步驟 7 登記,request.go:146-148，在交易外
+port,offboarding.Cancel,實作者：ordering,,正向,步驟 6a：推進關閉時取消未出貨訂單；步驟 7 登記,終止處分要求取消時由 offboarding 呼叫
 port,assistant.Orders,實作者：ordering、seller（StoreCards）,,ordering 正向且已在表；seller 正向但漏登記,步驟 7：登記 assistant→seller,A/assistant.go:23-49
 port,assistant.Buyers,實作者：buyer,,正向且已在表,不變,
-lock,accountdeletion/internal/request/request.go:Service.lockAccount#Identity.LockAccount,identity.LockAccount,,違反時：刪帳號期間又開店或停權，留下沒有帳號的店,保留同步鎖,法律義務
-lock,accountdeletion/internal/request/request.go:Service.lockParticipants#Buyer.LockForDeletion,buyer.LockForDeletion,,違反時：刪除與買家的寫入交錯（共享鎖的另一側）,保留同步鎖,法律義務
-lock,accountdeletion/internal/request/request.go:Service.lockParticipants#Seller.LockForDeletion,seller.LockForDeletion,,違反時：刪除與關店、成交交錯,保留同步鎖,法律義務
+lock,offboarding/internal/request/request.go:Service.lockAccount#Identity.LockAccount,identity.LockAccount,,違反時：刪帳號期間又開店或停權，留下沒有帳號的店,保留同步鎖,法律義務
+lock,offboarding/internal/request/request.go:Service.lockParticipants#Buyer.LockForDeletion,buyer.LockForDeletion,,違反時：刪除與買家的寫入交錯（共享鎖的另一側）,保留同步鎖,法律義務
+lock,offboarding/internal/request/request.go:Service.lockParticipants#Seller.LockForDeletion,seller.LockForDeletion,,違反時：刪除與關店、成交交錯,保留同步鎖,法律義務
+lock,offboarding/internal/request/closing.go:Service.advanceStore#Seller.LockForDeletion,seller.LockForDeletion,,違反時：撤銷終止與取消訂單交錯，或關閉時條件已不成立,保留同步鎖,資料一致
 lock,accountsuspension/accountsuspension.go:Module.Suspend#Identity.LockAccount,identity.LockAccount,,違反時：停權中又開出店,保留同步鎖（步驟 11 搬到 moderation）,法律義務
 lock,accountsuspension/accountsuspension.go:Module.Unsuspend#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號寫解除紀錄,保留同步鎖（步驟 11 搬到 moderation）,法律義務
 lock,seller/internal/onboarding/onboarding.go:Service.Apply#Identity.LockAccount,identity.LockAccount,,違反時：已刪或停權中的帳號拿到店家,保留同步鎖,法律義務
@@ -269,8 +271,8 @@ platform,internal/platform/evidence,platform,,,併入 preservation 的根套件,
 platform,internal/platform/contentkind,platform,,,留在 platform，只當共用字彙；seller 不再使用,platform/policy 與 contentmatch 也用它
 platform,internal/platform/bizcalendar,platform,,,留在 platform,行事曆是跨模組的參考資料，沒有業務規則，也不依賴模組
 platform,platform schema 清單測試,platform,,,拿掉 contentmatch、preservation 兩項；它們改登記在 modules(),internal/app/modules.go:63
-transaction,accountdeletion/internal/request/request.go:193,單一交易最多鎖 10 個模組,鎖：accountdeletion、buyer、cart、coupon、delegation、identity、moderation、notification、procurement、seller、social,只新增：media,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
-transaction,accountdeletion/internal/request/request.go:287,單一交易最多鎖 4 個模組,鎖：accountdeletion、buyer、identity、seller,只新增：無,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,offboarding/internal/request/request.go:193,單一交易最多鎖 10 個模組,鎖：accountdeletion、buyer、cart、coupon、delegation、identity、moderation、notification、procurement、seller、social,只新增：media,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,offboarding/internal/request/request.go:287,單一交易最多鎖 4 個模組,鎖：accountdeletion、buyer、identity、seller,只新增：無,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
 transaction,buyer/internal/deletion/deletion.go:43,單一交易最多鎖 3 個模組,鎖：buyer、moderation、social,只新增：無,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
 transaction,crm/internal/write/write.go:146,單一交易最多鎖 3 個模組,鎖：buyer、crm、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
 transaction,crm/internal/write/write.go:292,單一交易最多鎖 3 個模組,鎖：buyer、crm、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集

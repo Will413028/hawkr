@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -16,6 +17,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 	"google.golang.org/genproto/googleapis/type/date"
+	"google.golang.org/genproto/googleapis/type/money"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
@@ -39,9 +41,12 @@ type discardQueue struct{}
 
 func (discardQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
-type activeOwners struct{}
+type activeOwners struct{ closed *sync.Map }
 
-func (activeOwners) OwnerActive(context.Context, int64) (bool, error) { return true, nil }
+func (o activeOwners) OwnerActive(_ context.Context, storeID int64) (bool, error) {
+	_, closed := o.closed.Load(storeID)
+	return !closed, nil
+}
 func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "seller@example.com", true, nil
 }
@@ -57,9 +62,10 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
 	audit := adminaudit.New(d, clock)
+	owners := activeOwners{closed: &sync.Map{}}
 	m := payment.New(payment.Deps{
 		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: audit, Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
+		Audit: audit, Provider: payment.NewFake(), Owners: owners, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),
 	})
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
@@ -112,6 +118,19 @@ VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', 'pi_x', 'ch_x', $4,
 			exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at, released_at, settle_blocked_reason, settle_blocked_at)
 VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'ACCOUNT_INACTIVE', $5)`, orderID, paymentID, "AUDIT-"+orderID.String(), store, now)
 			_, err := client.RetryOrderSettlement(ctx, connect.NewRequest(&adminpb.RetryOrderSettlementRequest{PaymentOrderId: orderID.String(), Note: "賣家帳戶已補齊"}))
+			return "payment_order", orderID.String(), err
+		},
+		paymentv1alpha1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure: func(store int64) (string, string, error) {
+			paymentID, orderID := uuid.NewV7(), uuid.NewV7()
+			owners.closed.Store(store, true)
+			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, settlement_currency, settlement_amount, settlement_fee, exchange_rate, created_at, updated_at)
+VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, $6, $4, 'TWD', 100, 10, 1, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String(), "ch_"+paymentID.String())
+			exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at, released_at, settlement_currency, settlement_amount, settlement_net, settle_blocked_reason, settle_blocked_at)
+VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'TWD', 100, 81, 'ACCOUNT_INACTIVE', $5)`, orderID, paymentID, "PAYOUT-"+orderID.String(), store, now)
+			_, err := client.RecordExternalSettlementPayout(ctx, connect.NewRequest(&adminpb.RecordExternalSettlementPayoutRequest{
+				PaymentOrderId: orderID.String(), ExpectedAmount: &money.Money{CurrencyCode: "TWD", Nanos: 810_000_000},
+				TransferredOn: &date.Date{Year: 2026, Month: 11, Day: 13}, Reference: "TX-2",
+			}))
 			return "payment_order", orderID.String(), err
 		},
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure: func(store int64) (string, string, error) {
@@ -256,7 +275,7 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	m := payment.New(payment.Deps{
 		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
+		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{closed: &sync.Map{}}, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),
 	})
 	ctx := context.Background()

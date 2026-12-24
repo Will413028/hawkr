@@ -463,7 +463,8 @@
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "Seller did not ship in time",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "Payment not completed in time",
       "ORDER_CANCELLATION_REASON_SELLER_CANCELLED": "Cancelled by the seller",
-      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "Seller suspended"
+      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "Seller suspended",
+      "ORDER_CANCELLATION_REASON_STORE_TERMINATED": "Seller suspended"
     },
     "OrderCancellationRole": {
       "ORDER_CANCELLATION_ROLE_BUYER": "Buyer",

@@ -121,12 +121,8 @@ func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID int64) (
 	return s.q(ctx).HasOrderInProgressBetween(ctx, store.HasOrderInProgressBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) HasOpenOrders(ctx context.Context, buyerID int64) (bool, error) {
-	return s.q(ctx).HasOpenBuyerOrders(ctx, buyerID)
-}
-
-func (s *Service) HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error) {
-	return s.q(ctx).HasOpenStoreOrders(ctx, storeID)
+func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
+	return s.q(ctx).HasUnsettledOrders(ctx, store.HasUnsettledOrdersParams{BuyerID: buyerID, StoreID: storeID})
 }
 
 func (s *Service) SellerOrderStatusCounts(ctx context.Context, storeID int64) (model.SellerOrderStatusCounts, error) {

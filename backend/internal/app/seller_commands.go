@@ -9,9 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -106,12 +106,12 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	stores := devSeedStores()
 	checkAll := func() error {
 		err := module.CheckDevSeed(ctx, stores, devSeedAccountIDs)
-		open, derr := accountdeletion.NewReader(c.DB).AccountsWithOpenRequest(ctx, devSeedAccountIDs)
+		open, derr := offboarding.NewReader(c.DB).AccountsWithOpenRequest(ctx, devSeedAccountIDs)
 		if derr != nil {
 			return errors.Join(err, derr)
 		}
 		if len(open) > 0 {
-			derr = fmt.Errorf("01-account.sql 的種子帳號 %v 有還沒完成的刪帳申請（accountdeletion）：種子不繞過它去還原帳號，也沒有取消申請的 API；請重建本機資料庫", open)
+			derr = fmt.Errorf("01-account.sql 的種子帳號 %v 有還沒完成的刪帳申請（offboarding）：種子不繞過它去還原帳號，也沒有取消申請的 API；請重建本機資料庫", open)
 		}
 		return errors.Join(err, derr)
 	}

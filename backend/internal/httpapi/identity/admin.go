@@ -12,9 +12,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
@@ -32,12 +32,12 @@ type AdminAccounts interface {
 type Admin struct {
 	m        AdminAccounts
 	d        *delegation.Module
-	deletion *accountdeletion.Module
+	deletion *offboarding.Module
 }
 
 var _ identityv1alpha1connect.IdentityAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m AdminAccounts, d *delegation.Module, deletion *accountdeletion.Module) *Admin {
+func NewAdmin(m AdminAccounts, d *delegation.Module, deletion *offboarding.Module) *Admin {
 	return &Admin{m: m, d: d, deletion: deletion}
 }
 
@@ -151,14 +151,14 @@ func (h *Admin) DeleteAccount(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	state, err := h.deletion.Request(ctx, accountdeletion.RequestInput{
-		AccountID: accountID, Requester: accountdeletion.Admin, OperatorAdminID: &adminID, Reason: req.Msg.GetReason(),
+	state, err := h.deletion.Request(ctx, offboarding.RequestInput{
+		AccountID: accountID, Requester: offboarding.Admin, OperatorAdminID: &adminID, Reason: req.Msg.GetReason(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, deleteAccountPaths)
 	}
 	result := pb.DeleteAccountResponse_DELETION_STATE_DELETED
-	if state == accountdeletion.PendingOrders {
+	if state == offboarding.PendingOrders {
 		result = pb.DeleteAccountResponse_DELETION_STATE_PENDING_ORDERS
 	}
 	return connect.NewResponse(&adminpb.DeleteAccountResponse{State: result}), nil

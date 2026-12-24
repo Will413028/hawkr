@@ -13,7 +13,7 @@ import (
 )
 
 const accountsWithOpenRequest = `-- name: AccountsWithOpenRequest :many
-SELECT DISTINCT account_id FROM accountdeletion.deletion_requests
+SELECT DISTINCT account_id FROM offboarding.deletion_requests
 WHERE account_id = ANY($1::bigint[]) AND status = 'PENDING_ORDERS'
 ORDER BY account_id
 `
@@ -39,7 +39,7 @@ func (q *Queries) AccountsWithOpenRequest(ctx context.Context, accountIds []int6
 }
 
 const completeRequest = `-- name: CompleteRequest :one
-UPDATE accountdeletion.deletion_requests
+UPDATE offboarding.deletion_requests
 SET status = 'COMPLETED', completed_at = $2
 WHERE id = $1 AND status = 'PENDING_ORDERS'
 RETURNING id, account_id, status, requested_at, completed_at
@@ -50,9 +50,9 @@ type CompleteRequestParams struct {
 	CompletedAt *time.Time
 }
 
-func (q *Queries) CompleteRequest(ctx context.Context, arg CompleteRequestParams) (AccountdeletionDeletionRequest, error) {
+func (q *Queries) CompleteRequest(ctx context.Context, arg CompleteRequestParams) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, completeRequest, arg.ID, arg.CompletedAt)
-	var i AccountdeletionDeletionRequest
+	var i OffboardingDeletionRequest
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -64,7 +64,7 @@ func (q *Queries) CompleteRequest(ctx context.Context, arg CompleteRequestParams
 }
 
 const insertCompletedRequest = `-- name: InsertCompletedRequest :one
-INSERT INTO accountdeletion.deletion_requests
+INSERT INTO offboarding.deletion_requests
     (id, account_id, status, requested_at, completed_at)
 VALUES ($1, $2, 'COMPLETED', $3, $3)
 RETURNING id, account_id, status, requested_at, completed_at
@@ -76,9 +76,9 @@ type InsertCompletedRequestParams struct {
 	RequestedAt time.Time
 }
 
-func (q *Queries) InsertCompletedRequest(ctx context.Context, arg InsertCompletedRequestParams) (AccountdeletionDeletionRequest, error) {
+func (q *Queries) InsertCompletedRequest(ctx context.Context, arg InsertCompletedRequestParams) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, insertCompletedRequest, arg.ID, arg.AccountID, arg.RequestedAt)
-	var i AccountdeletionDeletionRequest
+	var i OffboardingDeletionRequest
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -90,7 +90,7 @@ func (q *Queries) InsertCompletedRequest(ctx context.Context, arg InsertComplete
 }
 
 const insertRequestAttempt = `-- name: InsertRequestAttempt :exec
-INSERT INTO accountdeletion.request_attempts
+INSERT INTO offboarding.request_attempts
     (id, request_id, requester, operator_admin_id, reason, attempted_at)
 VALUES ($1, $2, $3, $4, $5, $6)
 `
@@ -117,15 +117,15 @@ func (q *Queries) InsertRequestAttempt(ctx context.Context, arg InsertRequestAtt
 }
 
 const latestRequest = `-- name: LatestRequest :one
-SELECT id, account_id, status, requested_at, completed_at FROM accountdeletion.deletion_requests
+SELECT id, account_id, status, requested_at, completed_at FROM offboarding.deletion_requests
 WHERE account_id = $1
 ORDER BY requested_at DESC, id DESC
 LIMIT 1
 `
 
-func (q *Queries) LatestRequest(ctx context.Context, accountID int64) (AccountdeletionDeletionRequest, error) {
+func (q *Queries) LatestRequest(ctx context.Context, accountID int64) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, latestRequest, accountID)
-	var i AccountdeletionDeletionRequest
+	var i OffboardingDeletionRequest
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -137,7 +137,7 @@ func (q *Queries) LatestRequest(ctx context.Context, accountID int64) (Accountde
 }
 
 const pendingBatch = `-- name: PendingBatch :many
-SELECT account_id FROM accountdeletion.deletion_requests
+SELECT account_id FROM offboarding.deletion_requests
 WHERE status = 'PENDING_ORDERS' AND account_id > $1
 ORDER BY account_id
 LIMIT $2
@@ -169,13 +169,13 @@ func (q *Queries) PendingBatch(ctx context.Context, arg PendingBatchParams) ([]i
 }
 
 const pendingRequest = `-- name: PendingRequest :one
-SELECT id, account_id, status, requested_at, completed_at FROM accountdeletion.deletion_requests
+SELECT id, account_id, status, requested_at, completed_at FROM offboarding.deletion_requests
 WHERE account_id = $1 AND status = 'PENDING_ORDERS'
 `
 
-func (q *Queries) PendingRequest(ctx context.Context, accountID int64) (AccountdeletionDeletionRequest, error) {
+func (q *Queries) PendingRequest(ctx context.Context, accountID int64) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, pendingRequest, accountID)
-	var i AccountdeletionDeletionRequest
+	var i OffboardingDeletionRequest
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -187,13 +187,13 @@ func (q *Queries) PendingRequest(ctx context.Context, accountID int64) (Accountd
 }
 
 const requestByID = `-- name: RequestByID :one
-SELECT id, account_id, status, requested_at, completed_at FROM accountdeletion.deletion_requests
+SELECT id, account_id, status, requested_at, completed_at FROM offboarding.deletion_requests
 WHERE id = $1
 `
 
-func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (AccountdeletionDeletionRequest, error) {
+func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, requestByID, id)
-	var i AccountdeletionDeletionRequest
+	var i OffboardingDeletionRequest
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,
@@ -205,7 +205,7 @@ func (q *Queries) RequestByID(ctx context.Context, id uuid.UUID) (Accountdeletio
 }
 
 const upsertPendingRequest = `-- name: UpsertPendingRequest :one
-INSERT INTO accountdeletion.deletion_requests
+INSERT INTO offboarding.deletion_requests
     (id, account_id, status, requested_at)
 VALUES ($1, $2, 'PENDING_ORDERS', $3)
 ON CONFLICT (account_id) WHERE status = 'PENDING_ORDERS'
@@ -219,9 +219,9 @@ type UpsertPendingRequestParams struct {
 	RequestedAt time.Time
 }
 
-func (q *Queries) UpsertPendingRequest(ctx context.Context, arg UpsertPendingRequestParams) (AccountdeletionDeletionRequest, error) {
+func (q *Queries) UpsertPendingRequest(ctx context.Context, arg UpsertPendingRequestParams) (OffboardingDeletionRequest, error) {
 	row := q.db.QueryRow(ctx, upsertPendingRequest, arg.ID, arg.AccountID, arg.RequestedAt)
-	var i AccountdeletionDeletionRequest
+	var i OffboardingDeletionRequest
 	err := row.Scan(
 		&i.ID,
 		&i.AccountID,

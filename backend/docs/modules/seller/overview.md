@@ -31,7 +31,7 @@
 
 ### 1.4 不在本模組
 
-- 後台的店家 Connect 方法（`SellerAdminService`：清單、統計、讀取、KYC 審核；停權與關店由措施產生，後台沒有直接關店的方法）：`internal/httpapi/seller` 的 `Admin`，授權由 service 名稱（管理員）。後台刪整個帳號是 `IdentityAdminService.DeleteAccount`，呼叫 `accountdeletion`（管理員為申請者、本模組為參與者，同一個 transaction）。
+- 後台的店家 Connect 方法（`SellerAdminService`：清單、統計、讀取、KYC 審核；停權與關店由措施產生，後台沒有直接關店的方法）：`internal/httpapi/seller` 的 `Admin`，授權由 service 名稱（管理員）。後台刪整個帳號是 `IdentityAdminService.DeleteAccount`，呼叫 `offboarding`（管理員為申請者、本模組為參與者，同一個 transaction）。
 - 後台的店家回應（`ListStores`、`BatchGetStores`、`GetStore`）一律遮罩聯絡資料（`platform/redact`，與訂單收件資料同一套）：`contact_name` 只露首尾字，`contact_mobile` 與 `contact_phone` 只露末三碼（不足 9 字全遮），`address` 保留國家、縣市與行政區，清掉郵遞區號與地址行；沒有值的欄位仍是空的。`store_name`、`support_email` 與商家認證的公司登記資料不遮。
 - `ListStores.query` 比對店名（部分、不分大小寫）或 `store_code`（完全相同），不比對任何聯絡資料。
 - `SellerAdminService.RevealStoreContact(id, reason, case_reference)` 回聯絡人姓名、手機、電話與地址的原值，權限 `seller.store_contacts.reveal`。已關閉的店照 `GetStore` 回傳，個資清理後的欄位是空的；不存在的店回 `not_found`。讀取與後台紀錄在同一個 transaction（對象 `store`、店家 ID；`detail` 只有理由代碼與案件編號），寫不進紀錄就不回原值。理由代碼與各自的使用時機、案件編號規則見 `identity.md` §6.1。
@@ -39,7 +39,7 @@
 
 - 每個 Connect 方法的能力宣告與啟動檢查：`internal/httpapi/seller`（宣告表、只掛在 `SellerAppService` 的 interceptor 呼叫 `ActingStore`）。本模組只回 `apperr` 的分類；停權的 PermissionDenied 帶 `apperr.ReasonSellerSuspended`，前置條件的 FailedPrecondition 帶 `apperr.ReasonSellerRequirementMissing`（`model.Authorize`，`TestAuthorizeDenialsCarryTheirReason`）。
 
-- 刪除帳號的編排、未結訂單的查詢：`accountdeletion`。
+- 刪除帳號的編排、未結訂單的查詢：`offboarding`。
 
 - 粉絲數、評價統計的補資料：`internal/httpapi/seller`。
 
@@ -52,7 +52,7 @@
 - 每個帳號最多一個目前的 stint（`status` 不是 `CLOSED`）：DB `stores_current_account` partial UNIQUE；開店在 transaction 內先 `identity.LockAccount` 再檢查，所以 UNIQUE 只是保底。重新入駐建立新的 stint，帶新的 `store_id` 與 `store_code`（`store_code` 每個 stint 一個，不重用）。`TestApplyRejectsSecondStoreAndReonboardsWithNewStint` 驗證。
 - 店家幣別（ADR `2026-12-20-shipping-profiles-seller-zones-money-consolidated` S7，計畫 D17）：`stores.currency TEXT NOT NULL`，CHECK 限平台幣別表（`internal/platform/money`）內的值；開店時由賣家國別（`postaladdr.SellerRegion`，現在只收台灣賣家）經 `money.CurrencyForRegion` 決定，現在是 TWD，模組不寫死幣別；建立後不變，換幣別是之後「整店換算商品價格」的明確操作（幣別表多於一種時才做）。公開 Go API：`Store.Currency` 與 `StoreCurrency(ctx, storeID)`（讀取在呼叫方的 transaction 內）；賣家 App 的 `Store.currency_code`（OUTPUT_ONLY，字串，值是 `stores.currency`，由 `GetMyStore`、`UpdateMyStore` 等回傳店家的方法填入）讓 client 知道商品價格要用哪個幣別，商品編輯器建立商品時用它（代行的編輯器也讀這個欄位：`GetMyStore` 可由持 `STOREFRONT_READ` 的代行 session 呼叫，只回 session 的店家，其餘 `SellerAppService` 方法不可代行，見 delegation 規格）；後台的 `Store` 目前不帶這個欄位；catalog 寫入商品時以它驗證 Money 的幣別。`shipping_fee_settings` 的金額不變，仍是 TWD 元，2b5b 由 `shipping_rates` 取代。
 
-- SELLER ⇔ 帳號有目前的 stint：開店時在同一個 transaction 授予，任何關閉（`CloseCurrent`、`CloseForDeletion`、終止合作的關店）在同一個 transaction 移除，恢復營業（`closing.Reopen`）在同一個 transaction 重新授予（前提：帳號存活且未被 identity 停權，與開店同一個判斷；被停權的帳號撤銷終止只撤銷紀錄、不重開）。`accountdeletion` 遇到有 SELLER 卻沒有店家，當成不變量被破壞。
+- SELLER ⇔ 帳號有目前的 stint：開店時在同一個 transaction 授予，任何關閉（`CloseCurrent`、`CloseForDeletion`、終止合作的關店）在同一個 transaction 移除，恢復營業（`closing.Reopen`）在同一個 transaction 重新授予（前提：帳號存活且未被 identity 停權，與開店同一個判斷；被停權的帳號撤銷終止只撤銷紀錄、不重開）。`offboarding` 遇到有 SELLER 卻沒有店家，當成不變量被破壞。
 
 - 開店先驗證全部輸入，任何一欄不合法就不建店、不授予角色、不發事件：`TestApplyValidatesEverythingBeforeWriting`、`TestApplyEventFailureRollsBackStoreAndRole`。
 
@@ -60,7 +60,7 @@
 
 - 開店只鎖帳號列、不鎖舊 stint：開店與「延長舊 stint 上已到期的處分」併發時，新 stint 已經停權（能力在讀取時推導，即時正確），但停權期間與 `StoreSuspended` 要等每小時的對帳補上；只影響事件的時間，不影響權限。下游需要即時時，開店改成先 `LockAccountOf`。
 
-- 入口、gateway 與舊服務都讀本模組，店家只有一份資料。有 SELLER 卻沒有現任店家是不變量被破壞：`gatewayproxy` 回 500、`accountdeletion` 回 internal，不當成「沒有店家」。
+- 入口、gateway 與舊服務都讀本模組，店家只有一份資料。有 SELLER 卻沒有現任店家是不變量被破壞：`gatewayproxy` 回 500、`offboarding` 回 internal，不當成「沒有店家」。
 
 - 入駐同意（ADR `2026-11-13-seller-platform-review-and-identity-matching`「入駐同意紀錄」）：現行版本與網址（站內路徑，對外由 `internal/httpapi` 以 `PUBLIC_WEB_ORIGIN` 組成絕對網址）只在 `internal/model/agreement_gen.go` 的 `CurrentAgreements`，它由 `website/scripts/generate-legal.ts` 從 `website/docs/legal/` 的正本與 manifest 產生，不得手改；改版是改正本（版本行）或 manifest 後在 `website` 跑 `pnpm gen:legal`。同意的紀錄與開店、送出 KYC 的寫入在同一個 transaction，每次同意事件一列（KYC 的列綁定那次送出的審核紀錄，由資料表的 CHECK 把關）；關店 184 天的第二段清理（`StoreRetention`，連線紀錄）把來源 IP 與 User-Agent 清成 NULL，其餘保留。
 
@@ -72,7 +72,7 @@
 - `status`：`ACTIVE`、`CLOSING`（關閉中，停止接單）、`CLOSED`；停權不存在這裡，由措施在讀取時推導（§5）。轉移：`Apply` 建立 `ACTIVE`；關店（賣家自助、終止合作、帳號刪除）`ACTIVE` → `CLOSING`，原因全部解除回 `ACTIVE`，關閉時 `CLOSING` → `CLOSED`（§11）；恢復營業（終止合作撤銷或申覆成立，退場前，§11）`CLOSED` → `ACTIVE`；退場與個資清理後 row 保留。
 - 索引：`stores_current_account`（`UNIQUE(account_id) WHERE status <> 'CLOSED'`，每個帳號至多一個目前的 stint，「找某人現在的店」走它）、`stores_account`（以帳號找全部的 stint）、`stores_store_code`（MerID 唯一性的防線）。
 - 只有賣家走 insert-new-stint：帳號再次開店另開新列、舊列保留，新列必須鑄新 `store_code`。買家與帳號同生命週期，不重新授予。
-- 店家的下游清理在 stint 退場（關店後的第一段清理）發 `StoreRetired` 時進行；關店本身（`StoreClosed`）不觸發，因為關店在退場前可逆。帳號刪除的事件只由 accountdeletion 發，關店時帳號仍在，不發。
+- 店家的下游清理在 stint 退場（關店後的第一段清理）發 `StoreRetired` 時進行；關店本身（`StoreClosed`）不觸發，因為關店在退場前可逆。帳號刪除的事件只由 offboarding 發，關店時帳號仍在，不發。
 - legacy 讀取 `GetCurrentStoreID(account_id)`：回帳號目前的 `store_id`，沒有目前的店回 `NotFound`（呼叫方只認 gRPC `NotFound`，不解析業務碼字串）；`ResolvePrincipals` 回 `{code, message, principals, unresolved_ids}`，只解析存活（未關閉）stint 的 `store_id` 到 `account_id`，已關閉或不存在的 id（含非正數）只出現在 `unresolved_ids`，不把 id 原樣回填；`principals` 的 value 保持 int64（純內部呼叫，不經 gateway）；批次上限 `MaxBatchSize`，呼叫方一次送整批。
 
 ## 3. 店家 profile、logo 與封面
@@ -89,6 +89,6 @@
 
 ## 4. 店家封鎖
 
-- 店家封鎖（`store_blocks`）：店家封鎖一位買家，主鍵 (store_id, buyer_id)，buyer_id 不建外鍵，買家刪帳時 accountdeletion 在同一個刪帳 transaction 呼叫 `ClearBlocksAgainstBuyer` 刪掉以他為對象的列（在買家的刪除事件派發之前）。單向：只擋買家在這家店的新互動（檢查在 social），不擋下單。`BlockBuyer`／`UnblockBuyer` 冪等，回「有沒有改變」；模組 API 不做能力檢查（封鎖是保護動作，停權時仍要能封鎖與解除），誰能代表店家操作由 httpapi 的 `ActingStore` 決定。`ListBlockedBuyers`（keyset）、`StoreBlocksBuyer`、`StoresBlockingBuyer`（批次，給列表每列的 `viewer_can_comment`）。不發布 `seller.pub_blocks`：封鎖不篩選讀取，檢查是依 ID 的查詢。`TestStoreBlockAndUnblockAreIdempotent`、`TestStoreBlocksAreDirectedAndBatchedPerBuyer`、`TestListBlockedBuyersPaginatesNewestFirst`、`TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows` 驗證。
+- 店家封鎖（`store_blocks`）：店家封鎖一位買家，主鍵 (store_id, buyer_id)，buyer_id 不建外鍵，買家刪帳時 offboarding 在同一個刪帳 transaction 呼叫 `ClearBlocksAgainstBuyer` 刪掉以他為對象的列（在買家的刪除事件派發之前）。單向：只擋買家在這家店的新互動（檢查在 social），不擋下單。`BlockBuyer`／`UnblockBuyer` 冪等，回「有沒有改變」；模組 API 不做能力檢查（封鎖是保護動作，停權時仍要能封鎖與解除），誰能代表店家操作由 httpapi 的 `ActingStore` 決定。`ListBlockedBuyers`（keyset）、`StoreBlocksBuyer`、`StoresBlockingBuyer`（批次，給列表每列的 `viewer_can_comment`）。不發布 `seller.pub_blocks`：封鎖不篩選讀取，檢查是依 ID 的查詢。`TestStoreBlockAndUnblockAreIdempotent`、`TestStoreBlocksAreDirectedAndBatchedPerBuyer`、`TestListBlockedBuyersPaginatesNewestFirst`、`TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows` 驗證。
 
 - `BlockBuyer` 不鎖也不查對象買家（seller 不依賴 buyer，`internal/arch/modules.go` 擋，模組內無法檢查）：與買家刪帳並發時可能留下指向已關閉買家的列，也收得進不存在的 buyer_id；這是接受的現況，因為對已關閉買家沒有效果，對象是否存在由 `internal/httpapi/seller` 的 handler 從留言參照或買家 API 解析時把關，封鎖名單裡的已關閉買家也由 handler 組裝名單時顯示成已刪除，模組不提供這個行為。出現 seller 依賴 buyer 的理由，或名單顯示出現問題時重新評估。

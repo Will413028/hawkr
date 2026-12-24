@@ -198,6 +198,7 @@ type CancellationReason string
 const (
 	CancelReasonPaymentTimeout         CancellationReason = "PAYMENT_TIMEOUT"
 	CancelReasonStoreSuspended         CancellationReason = "STORE_SUSPENDED"
+	CancelReasonStoreTerminated        CancellationReason = "STORE_TERMINATED"
 	CancelReasonCheckoutGroupCancelled CancellationReason = "CHECKOUT_GROUP_CANCELLED"
 	CancelReasonHandlingOverdue        CancellationReason = "HANDLING_OVERDUE"
 	CancelReasonSellerCancelled        CancellationReason = "SELLER_CANCELLED"
@@ -232,6 +233,7 @@ type OrderCancelled struct {
 
 	GroupOrderNos     []string
 	SuspensionEventID *uuid.UUID
+	StoreTerminated   bool
 	Actor             *delegatedactor.Actor
 }
 

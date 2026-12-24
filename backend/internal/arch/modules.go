@@ -21,7 +21,7 @@ var Dependencies = map[string][]string{
 	"social":            {"buyer", "seller", "media"},
 	"discovery":         {"ordering", "catalog", "buyer", "seller", "review"},
 	"delegation":        {"identity", "seller", "ordering", "catalog", "social", "media"},
-	"accountdeletion":   {"identity", "buyer", "seller"},
+	"offboarding":       {"identity", "buyer", "seller"},
 	"accountsuspension": {"identity", "seller"},
 	"moderation":        {"social", "seller", "buyer", "accountsuspension", "media", "review", "im"},
 	"reviewqueue":       {"seller", "payment", "moderation"},
@@ -197,7 +197,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"model":   {},
 		"store":   {},
 	}},
-	"accountdeletion": {Packages: map[string][]string{
+	"offboarding": {Packages: map[string][]string{
 		"request": {"model", "store"},
 		"model":   {},
 		"store":   {},

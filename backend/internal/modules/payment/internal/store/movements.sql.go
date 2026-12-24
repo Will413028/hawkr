@@ -423,7 +423,8 @@ func (q *Queries) MarkMovementCalled(ctx context.Context, arg MarkMovementCalled
 
 const movedTotals = `-- name: MovedTotals :one
 SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'TRANSFER'), 0)::bigint AS transferred,
-       COALESCE(SUM(amount) FILTER (WHERE kind = 'REVERSAL'), 0)::bigint AS reversed
+       COALESCE(SUM(amount) FILTER (WHERE kind = 'REVERSAL'), 0)::bigint AS reversed,
+       COALESCE((SELECT SUM(e.amount) FROM payment.external_payouts e WHERE e.payment_order_id = $1), 0)::bigint AS external
 FROM payment.movements
 WHERE payment_order_id = $1 AND status = 'SUCCEEDED'
 `
@@ -431,12 +432,13 @@ WHERE payment_order_id = $1 AND status = 'SUCCEEDED'
 type MovedTotalsRow struct {
 	Transferred int64
 	Reversed    int64
+	External    int64
 }
 
 func (q *Queries) MovedTotals(ctx context.Context, paymentOrderID uuid.UUID) (MovedTotalsRow, error) {
 	row := q.db.QueryRow(ctx, movedTotals, paymentOrderID)
 	var i MovedTotalsRow
-	err := row.Scan(&i.Transferred, &i.Reversed)
+	err := row.Scan(&i.Transferred, &i.Reversed, &i.External)
 	return i, err
 }
 

@@ -10,7 +10,7 @@
 - 賣家（`CancelSellerOrder`）：只限自己店的未出貨 `paid`（含詢價訂單），原因碼 `SELLER_CANCELLED`；原因文字必填，去頭尾空白後 1–500 字，存 `cancellations.remark` 並顯示給買家。全額退款，沒有補償券（D13、D14）。待付款的訂單不在賣家清單內，回 `ORDER_STATUS_INVALID`。
 - 兩者每張訂單寫一筆 `cancellations`，同 tx 完成訂單轉移、還庫存、還券、發 `OrderCancelled`，已付款且應付大於 0 的同 tx 入列 `ordering.submit_refund`（§6.4）。鎖序與逾期未出貨取消相同，三者共用同一段程式；與出貨、逾期取消、付款成功並行時只有一方成功。
 - 重送：同一角色已取消的訂單回第一次的結果，不產生第二筆取消、退款或事件；被別的角色或系統取消的回 `ORDER_STATUS_INVALID`。
-- 系統取消（`role = system`）只有賣家停權（取消該店待付款的結帳群組）、付款逾時與逾期未出貨，都由 job 執行。帳號刪除不取消訂單：`accountdeletion` 等未結訂單結束才完成。
+- 系統取消（`role = system`）只有賣家停權（取消該店待付款的結帳群組）、付款逾時、逾期未出貨與終止處分取消未出貨，都由 job 執行。終止取消（`CancelTerminatedStoreOrders`，原因 `STORE_TERMINATED`，買家看到「賣家已停權」）由 offboarding 推進關閉中的店家時呼叫，取消該店待付款的結帳群組與已付款未出貨的訂單（後者排入全額退款）；同群組其他店家的訂單原因是 `CHECKOUT_GROUP_CANCELLED`。帳號刪除本身不取消訂單：`offboarding` 等訂單了結才完成。
 
 ### 6.2 退貨（`return_requests`）
 

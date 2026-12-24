@@ -63,6 +63,9 @@ const (
 	// PaymentAdminServiceRetryOrderSettlementProcedure is the fully-qualified name of the
 	// PaymentAdminService's RetryOrderSettlement RPC.
 	PaymentAdminServiceRetryOrderSettlementProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RetryOrderSettlement"
+	// PaymentAdminServiceRecordExternalSettlementPayoutProcedure is the fully-qualified name of the
+	// PaymentAdminService's RecordExternalSettlementPayout RPC.
+	PaymentAdminServiceRecordExternalSettlementPayoutProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RecordExternalSettlementPayout"
 	// PaymentAdminServiceListPaymentRefundsProcedure is the fully-qualified name of the
 	// PaymentAdminService's ListPaymentRefunds RPC.
 	PaymentAdminServiceListPaymentRefundsProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/ListPaymentRefunds"
@@ -125,6 +128,7 @@ type PaymentAdminServiceClient interface {
 	ListBlockedSettlements(context.Context, *connect.Request[v1alpha1.ListBlockedSettlementsRequest]) (*connect.Response[v1alpha1.ListBlockedSettlementsResponse], error)
 	RetryOrderSettlement(context.Context, *connect.Request[v1alpha1.RetryOrderSettlementRequest]) (*connect.Response[v1alpha1.RetryOrderSettlementResponse], error)
 	// ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
+	RecordExternalSettlementPayout(context.Context, *connect.Request[v1alpha1.RecordExternalSettlementPayoutRequest]) (*connect.Response[v1alpha1.RecordExternalSettlementPayoutResponse], error)
 	ListPaymentRefunds(context.Context, *connect.Request[v1alpha1.ListPaymentRefundsRequest]) (*connect.Response[v1alpha1.ListPaymentRefundsResponse], error)
 	// ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
 	// 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
@@ -209,6 +213,12 @@ func NewPaymentAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(paymentAdminServiceMethods.ByName("RetryOrderSettlement")),
 			connect.WithClientOptions(opts...),
 		),
+		recordExternalSettlementPayout: connect.NewClient[v1alpha1.RecordExternalSettlementPayoutRequest, v1alpha1.RecordExternalSettlementPayoutResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceRecordExternalSettlementPayoutProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("RecordExternalSettlementPayout")),
+			connect.WithClientOptions(opts...),
+		),
 		listPaymentRefunds: connect.NewClient[v1alpha1.ListPaymentRefundsRequest, v1alpha1.ListPaymentRefundsResponse](
 			httpClient,
 			baseURL+PaymentAdminServiceListPaymentRefundsProcedure,
@@ -286,6 +296,7 @@ type paymentAdminServiceClient struct {
 	listPaymentMovements               *connect.Client[v1alpha1.ListPaymentMovementsRequest, v1alpha1.ListPaymentMovementsResponse]
 	listBlockedSettlements             *connect.Client[v1alpha1.ListBlockedSettlementsRequest, v1alpha1.ListBlockedSettlementsResponse]
 	retryOrderSettlement               *connect.Client[v1alpha1.RetryOrderSettlementRequest, v1alpha1.RetryOrderSettlementResponse]
+	recordExternalSettlementPayout     *connect.Client[v1alpha1.RecordExternalSettlementPayoutRequest, v1alpha1.RecordExternalSettlementPayoutResponse]
 	listPaymentRefunds                 *connect.Client[v1alpha1.ListPaymentRefundsRequest, v1alpha1.ListPaymentRefundsResponse]
 	resolvePaymentAnomaly              *connect.Client[v1alpha1.ResolvePaymentAnomalyRequest, v1alpha1.ResolvePaymentAnomalyResponse]
 	retryPaymentRefund                 *connect.Client[v1alpha1.RetryPaymentRefundRequest, v1alpha1.RetryPaymentRefundResponse]
@@ -346,6 +357,12 @@ func (c *paymentAdminServiceClient) ListBlockedSettlements(ctx context.Context, 
 // RetryOrderSettlement calls hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement.
 func (c *paymentAdminServiceClient) RetryOrderSettlement(ctx context.Context, req *connect.Request[v1alpha1.RetryOrderSettlementRequest]) (*connect.Response[v1alpha1.RetryOrderSettlementResponse], error) {
 	return c.retryOrderSettlement.CallUnary(ctx, req)
+}
+
+// RecordExternalSettlementPayout calls
+// hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalSettlementPayout.
+func (c *paymentAdminServiceClient) RecordExternalSettlementPayout(ctx context.Context, req *connect.Request[v1alpha1.RecordExternalSettlementPayoutRequest]) (*connect.Response[v1alpha1.RecordExternalSettlementPayoutResponse], error) {
+	return c.recordExternalSettlementPayout.CallUnary(ctx, req)
 }
 
 // ListPaymentRefunds calls hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentRefunds.
@@ -434,6 +451,7 @@ type PaymentAdminServiceHandler interface {
 	ListBlockedSettlements(context.Context, *connect.Request[v1alpha1.ListBlockedSettlementsRequest]) (*connect.Response[v1alpha1.ListBlockedSettlementsResponse], error)
 	RetryOrderSettlement(context.Context, *connect.Request[v1alpha1.RetryOrderSettlementRequest]) (*connect.Response[v1alpha1.RetryOrderSettlementResponse], error)
 	// ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
+	RecordExternalSettlementPayout(context.Context, *connect.Request[v1alpha1.RecordExternalSettlementPayoutRequest]) (*connect.Response[v1alpha1.RecordExternalSettlementPayoutResponse], error)
 	ListPaymentRefunds(context.Context, *connect.Request[v1alpha1.ListPaymentRefundsRequest]) (*connect.Response[v1alpha1.ListPaymentRefundsResponse], error)
 	// ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
 	// 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
@@ -511,6 +529,12 @@ func NewPaymentAdminServiceHandler(svc PaymentAdminServiceHandler, opts ...conne
 		PaymentAdminServiceRetryOrderSettlementProcedure,
 		svc.RetryOrderSettlement,
 		connect.WithSchema(paymentAdminServiceMethods.ByName("RetryOrderSettlement")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceRecordExternalSettlementPayoutHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceRecordExternalSettlementPayoutProcedure,
+		svc.RecordExternalSettlementPayout,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("RecordExternalSettlementPayout")),
 		connect.WithHandlerOptions(opts...),
 	)
 	paymentAdminServiceListPaymentRefundsHandler := connect.NewUnaryHandler(
@@ -596,6 +620,8 @@ func NewPaymentAdminServiceHandler(svc PaymentAdminServiceHandler, opts ...conne
 			paymentAdminServiceListBlockedSettlementsHandler.ServeHTTP(w, r)
 		case PaymentAdminServiceRetryOrderSettlementProcedure:
 			paymentAdminServiceRetryOrderSettlementHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceRecordExternalSettlementPayoutProcedure:
+			paymentAdminServiceRecordExternalSettlementPayoutHandler.ServeHTTP(w, r)
 		case PaymentAdminServiceListPaymentRefundsProcedure:
 			paymentAdminServiceListPaymentRefundsHandler.ServeHTTP(w, r)
 		case PaymentAdminServiceResolvePaymentAnomalyProcedure:
@@ -659,6 +685,10 @@ func (UnimplementedPaymentAdminServiceHandler) ListBlockedSettlements(context.Co
 
 func (UnimplementedPaymentAdminServiceHandler) RetryOrderSettlement(context.Context, *connect.Request[v1alpha1.RetryOrderSettlementRequest]) (*connect.Response[v1alpha1.RetryOrderSettlementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.RetryOrderSettlement is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) RecordExternalSettlementPayout(context.Context, *connect.Request[v1alpha1.RecordExternalSettlementPayoutRequest]) (*connect.Response[v1alpha1.RecordExternalSettlementPayoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.RecordExternalSettlementPayout is not implemented"))
 }
 
 func (UnimplementedPaymentAdminServiceHandler) ListPaymentRefunds(context.Context, *connect.Request[v1alpha1.ListPaymentRefundsRequest]) (*connect.Response[v1alpha1.ListPaymentRefundsResponse], error) {

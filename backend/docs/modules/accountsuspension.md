@@ -25,9 +25,9 @@
 
 ## 4. 鎖與序列化
 
-- 鎖順序是 identity 帳號列 → buyer → seller，與 `accountdeletion`、seller 開店相同。本模組只鎖帳號列，並以不鎖定的讀取看 seller。
+- 鎖順序是 identity 帳號列 → buyer → seller，與 `offboarding`、seller 開店相同。本模組只鎖帳號列，並以不鎖定的讀取看 seller。
 - 與開店序列化：seller 開店在同一個 transaction 持有 `identity.LockAccount`，並在前置條件拒絕被 identity 停權的帳號（`OpeningState.AccountSuspended`）。停權先拿到鎖則開店被擋；開店先拿到鎖則停權等它 commit，看到店家而回 `ACCOUNT_HAS_STORE`。結果不會是「有店且被停權」。
-- 與 `accountdeletion` 並行：兩邊都先鎖帳號列，不會互等；刪帳在鎖內解除未解除的停權紀錄（`ACCOUNT_DELETED`），所以已刪除的帳號沒有未解除的紀錄。
+- 與 `offboarding` 並行：兩邊都先鎖帳號列，不會互等；刪帳在鎖內解除未解除的停權紀錄（`ACCOUNT_DELETED`），所以已刪除的帳號沒有未解除的紀錄。
 
 ## 5. 終態
 

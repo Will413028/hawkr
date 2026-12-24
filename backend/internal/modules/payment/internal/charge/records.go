@@ -129,9 +129,6 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 	if f.Reason != "" && !slices.Contains(model.SettleBlockedReasonValues(), f.Reason) {
 		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"Reason"}, "原因不合")
 	}
-	if f.Reason == model.SettleAccountInactive {
-		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"Reason"}, "收款帳戶未開通的訂單不列在這張清單")
-	}
 	if len(f.OrderNo) > 64 {
 		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"OrderNo"}, "訂單編號長度不合")
 	}
@@ -146,7 +143,7 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 		params.AfterBlockedAt, params.AfterID = after.BlockedAt, after.ID
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.AdminListBlockedSettlements(ctx, params)
+	rows, err := s.listedSettlements(ctx, q, params, int(size)+1)
 	if err != nil {
 		return model.BlockedSettlementPage{}, fmt.Errorf("charge：列出待補或待收回的訂單：%w", err)
 	}
@@ -185,6 +182,11 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 			return model.BlockedSettlementPage{}, err
 		}
 		item.Outstanding = outstanding
+		payable, err := s.externalPayable(ctx, q, order)
+		if err != nil {
+			return model.BlockedSettlementPage{}, err
+		}
+		item.CanRecordExternalPayout = payable > 0
 		if outstanding != nil {
 			item.SettlementCurrency = derefString(order.SettlementCurrency)
 		}
@@ -195,6 +197,39 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 		out.Next = &model.BlockedCursor{BlockedAt: derefTime(last.SettleBlockedAt), ID: last.ID}
 	}
 	return out, nil
+}
+
+func (s *Service) listedSettlements(ctx context.Context, q *store.Queries, params store.AdminListBlockedSettlementsParams, limit int) ([]store.AdminListBlockedSettlementsRow, error) {
+	var out []store.AdminListBlockedSettlementsRow
+	active := map[int64]bool{}
+	for {
+		rows, err := q.AdminListBlockedSettlements(ctx, params)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			if derefString(r.SettleBlockedReason) == string(model.SettleAccountInactive) {
+				operating, known := active[r.StoreID]
+				if !known {
+					if operating, err = s.d.OwnerActive(ctx, r.StoreID); err != nil {
+						return nil, err
+					}
+					active[r.StoreID] = operating
+				}
+				if operating {
+					continue
+				}
+			}
+			if out = append(out, r); len(out) == limit {
+				return out, nil
+			}
+		}
+		if len(rows) < int(params.MaxRows) {
+			return out, nil
+		}
+		last := rows[len(rows)-1]
+		params.AfterBlockedAt, params.AfterID = derefTime(last.SettleBlockedAt), last.ID
+	}
 }
 
 func derefTime(t *time.Time) time.Time {

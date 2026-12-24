@@ -140,7 +140,7 @@ func TestCheckerFlagsOrchestratorRowLockedBeforeBuyerAndSeller(t *testing.T) {
 	conn := new(int)
 	c.observe(conn, "begin")
 	c.observe(conn, "-- name: LockLiveAccount :one\nSELECT 1 FROM identity.accounts WHERE account_id = $1 FOR UPDATE")
-	c.observe(conn, "-- name: PendingRequest :one\nSELECT * FROM accountdeletion.deletion_requests WHERE account_id = $1 FOR UPDATE")
+	c.observe(conn, "-- name: PendingRequest :one\nSELECT * FROM offboarding.deletion_requests WHERE account_id = $1 FOR UPDATE")
 	c.observe(conn, "-- name: LockBuyer :one\nSELECT 1 FROM buyer.buyers WHERE buyer_id = $1 FOR UPDATE")
 	c.observe(conn, "-- name: LockAccountStores :many\nSELECT 1 FROM seller.stores WHERE account_id = $1 FOR UPDATE")
 	c.observe(conn, "commit")

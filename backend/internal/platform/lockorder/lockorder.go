@@ -23,7 +23,7 @@ var Modules = []string{
 	"moderation",
 	"delegation",
 	"reviewqueue",
-	"accountdeletion",
+	"offboarding",
 	"notification",
 	"contentmatch",
 	"preservation",

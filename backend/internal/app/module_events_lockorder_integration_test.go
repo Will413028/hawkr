@@ -11,7 +11,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -24,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -60,12 +60,12 @@ type lifecycleReviewOrders struct {
 
 type lifecycleDeletionOrders struct{}
 
-func (lifecycleDeletionOrders) HasOpenOrders(context.Context, int64) (bool, error) {
+func (lifecycleDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }
 
-func (lifecycleDeletionOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) {
-	return false, nil
+func (lifecycleDeletionOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+	return nil
 }
 
 func (o *lifecycleReviewOrders) OrderForReview(_ context.Context, orderNo string) (ordering.ReviewOrder, error) {
@@ -129,8 +129,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
-	deletion := accountdeletion.New(accountdeletion.Deps{
-		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Now: clock, NewID: uuid.NewV7, Logger: logger,
+	deletion := offboarding.New(offboarding.Deps{
+		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Cancel: lifecycleDeletionOrders{}, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})
 	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage().Generator(), nil, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
@@ -411,7 +411,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatalf("取消訂單後接受單 state = %s", state)
 	}
 	quotes.exec(`INSERT INTO assistant.sessions (app_name, user_id, id, created_at, updated_at) VALUES ('hawkr_ai', $1::bigint::text, 'lock-order', now(), now())`, buyerProfile.BuyerID)
-	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: buyerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
+	if _, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: buyerAccount, Requester: offboarding.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -423,7 +423,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if _, err := imageAIModule.ConsumeQuota(ctx, store.StoreID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: sellerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
+	if _, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: sellerAccount, Requester: offboarding.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(retention.Period(retention.StoreClosure) + time.Second)

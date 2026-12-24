@@ -1530,6 +1530,8 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 			return "Cancelled by the seller", true
 		case "BUYER_REQUESTED":
 			return "Cancelled by the buyer", true
+		case "STORE_TERMINATED":
+			return "Seller suspended", true
 		}
 	}
 	switch v {
@@ -1545,6 +1547,8 @@ func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
 		return "賣家取消", true
 	case "BUYER_REQUESTED":
 		return "買家取消", true
+	case "STORE_TERMINATED":
+		return "賣家已停權", true
 	}
 	return "", false
 }

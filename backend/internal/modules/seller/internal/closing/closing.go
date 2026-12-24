@@ -107,6 +107,28 @@ func (s *Service) CloseForDeletion(ctx context.Context, storeID int64) error {
 	})
 }
 
+func (s *Service) ListClosingStores(ctx context.Context, afterStoreID int64, limit int) ([]model.StoreAccount, error) {
+	if afterStoreID < 0 || limit < 1 || limit > model.MaxLiveStoresPage {
+		return nil, apperr.InvalidInput("店家分頁參數不合法")
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).ListClosingStoreAccounts(ctx, store.ListClosingStoreAccountsParams{AfterStoreID: afterStoreID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.StoreAccount, len(rows))
+	for i, r := range rows {
+		out[i] = model.StoreAccount{StoreID: r.StoreID, AccountID: r.AccountID}
+	}
+	return out, nil
+}
+
+func (s *Service) CancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
+	if err := model.Positive(storeID); err != nil {
+		return false, err
+	}
+	return store.New(s.d.DB.Conn(ctx)).ClosingCancelsUnshippedOrders(ctx, storeID)
+}
+
 func (s *Service) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return false, err
@@ -187,7 +209,7 @@ func (s *Service) changeOwnStore(ctx context.Context, accountID int64, change fu
 }
 
 func (s *Service) addReason(ctx context.Context, q *store.Queries, storeID int64, reason model.ClosingReason) error {
-	return q.AddClosingReason(ctx, store.AddClosingReasonParams{StoreID: storeID, Kind: string(reason.Kind), SourceID: reason.SourceID, Now: s.now()})
+	return q.AddClosingReason(ctx, store.AddClosingReasonParams{StoreID: storeID, Kind: string(reason.Kind), SourceID: reason.SourceID, Now: s.now(), CancelUnshippedOrders: reason.CancelUnshippedOrders})
 }
 
 func (s *Service) enter(ctx context.Context, q *store.Queries, current store.SellerStore, reason model.ClosingReason) error {

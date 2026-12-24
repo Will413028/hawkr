@@ -109,9 +109,11 @@ CREATE TABLE seller.store_closing_reasons (
     source_id  UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     measure_id UUID GENERATED ALWAYS AS (CASE WHEN kind = 'TERMINATION' THEN source_id END) STORED,
+    cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (store_id, kind, source_id),
     CONSTRAINT store_closing_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
-    CONSTRAINT store_closing_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid))
+    CONSTRAINT store_closing_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT store_closing_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
 );
 
 CREATE TABLE seller.cases (
@@ -515,6 +517,7 @@ CREATE TABLE seller.measures (
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID REFERENCES seller.measures (id),
     source_authority_order_id UUID REFERENCES seller.authority_orders (id),
+    cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT measures_store_account_fkey FOREIGN KEY (store_id, account_id) REFERENCES seller.stores (store_id, account_id),
     CONSTRAINT measures_source_case_fkey FOREIGN KEY (source_case_id, store_id) REFERENCES seller.cases (id, store_id),
     CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN')),
@@ -585,7 +588,8 @@ CREATE TABLE seller.measures (
         (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0) AND
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
-    CONSTRAINT measures_id_basis_key UNIQUE (id, basis)
+    CONSTRAINT measures_id_basis_key UNIQUE (id, basis),
+    CONSTRAINT measures_cancel_unshipped_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
 );
 CREATE UNIQUE INDEX measures_request_admin ON seller.measures (created_by_admin_id, request_id) WHERE system_cause IS NULL;
 CREATE UNIQUE INDEX measures_request_system ON seller.measures (system_cause, request_id) WHERE system_cause IS NOT NULL;

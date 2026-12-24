@@ -324,6 +324,9 @@ func requestHash(in model.CreateMeasureInput) []byte {
 			source = t.SourceMeasureID.String()
 		}
 		put("TERMINATION", string(t.Ground), source)
+		if t.CancelUnshippedOrders != nil {
+			put("CANCEL_UNSHIPPED_ORDERS", strconv.FormatBool(*t.CancelUnshippedOrders))
+		}
 		if t.Violation != nil {
 			violation(t.Violation)
 		}
@@ -575,6 +578,15 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 			params.Derivation = &derivation
 		}
 		params.StartsAt = model.TerminationStart(t.Ground, now)
+		sourceCancels := false
+		if t.Ground == model.GroundLinkedAccount {
+			source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
+			if err != nil {
+				return model.CreateMeasureResult{}, err
+			}
+			sourceCancels = source.CancelUnshippedOrders
+		}
+		params.CancelUnshippedOrders = t.CancelsUnshippedOrders(sourceCancels)
 	}
 	var row store.SellerMeasure
 	switch {

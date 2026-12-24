@@ -362,6 +362,10 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 			}
 			t.SourceMeasureID = &source
 		}
+		if input.Termination.CancelUnshippedOrders != nil {
+			cancel := input.Termination.GetCancelUnshippedOrders()
+			t.CancelUnshippedOrders = &cancel
+		}
 		in.Termination = t
 	case *adminpb.CreateMeasureRequest_ContentTakedown:
 		in.Kind, paths = model.MeasureContentTakedown, createTakedownPaths

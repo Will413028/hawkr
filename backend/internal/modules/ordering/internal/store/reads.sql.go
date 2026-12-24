@@ -420,40 +420,6 @@ func (q *Queries) HasBuyerStoreSpending(ctx context.Context, arg HasBuyerStoreSp
 	return exists, err
 }
 
-const hasOpenBuyerOrders = `-- name: HasOpenBuyerOrders :one
-SELECT EXISTS (
-    SELECT 1 FROM ordering.orders o
-    WHERE o.buyer_id = $1
-      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')
-        OR EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
-        OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))
-)
-`
-
-func (q *Queries) HasOpenBuyerOrders(ctx context.Context, buyerID int64) (bool, error) {
-	row := q.db.QueryRow(ctx, hasOpenBuyerOrders, buyerID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
-const hasOpenStoreOrders = `-- name: HasOpenStoreOrders :one
-SELECT EXISTS (
-    SELECT 1 FROM ordering.orders o
-    WHERE o.store_id = $1
-      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')
-        OR EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
-        OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))
-)
-`
-
-func (q *Queries) HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error) {
-	row := q.db.QueryRow(ctx, hasOpenStoreOrders, storeID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const hasOrderInProgressBetween = `-- name: HasOrderInProgressBetween :one
 SELECT EXISTS (
     SELECT 1 FROM ordering.orders o
@@ -472,6 +438,28 @@ type HasOrderInProgressBetweenParams struct {
 
 func (q *Queries) HasOrderInProgressBetween(ctx context.Context, arg HasOrderInProgressBetweenParams) (bool, error) {
 	row := q.db.QueryRow(ctx, hasOrderInProgressBetween, arg.BuyerID, arg.StoreID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasUnsettledOrders = `-- name: HasUnsettledOrders :one
+SELECT EXISTS (
+    SELECT 1 FROM ordering.orders o
+    WHERE (o.buyer_id = $1 OR o.store_id = $2)
+      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')
+        OR EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))
+        OR EXISTS (SELECT 1 FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'REPORTED'))
+)
+`
+
+type HasUnsettledOrdersParams struct {
+	BuyerID int64
+	StoreID int64
+}
+
+func (q *Queries) HasUnsettledOrders(ctx context.Context, arg HasUnsettledOrdersParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasUnsettledOrders, arg.BuyerID, arg.StoreID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

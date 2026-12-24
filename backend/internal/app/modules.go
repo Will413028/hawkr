@@ -1,7 +1,6 @@
 package app
 
 import (
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -17,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -39,7 +39,7 @@ func modules() []migrate.Module {
 		{Name: "media", Dir: media.Migrations()},
 		{Name: "delegation", Dir: delegation.Migrations()},
 		{Name: "buyer", Dir: buyer.Migrations()},
-		{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
+		{Name: "offboarding", Dir: offboarding.Migrations()},
 		{Name: "seller", Dir: seller.Migrations()},
 		{Name: "discovery", Dir: discovery.Migrations()},
 		{Name: "social", Dir: social.Migrations()},

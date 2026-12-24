@@ -28,7 +28,6 @@ LEFT JOIN LATERAL (
     WHERE x.in_streak
 ) s ON o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
 WHERE o.settle_blocked_reason IS NOT NULL
-  AND o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
   AND (
       o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
       OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < $1::timestamptz)

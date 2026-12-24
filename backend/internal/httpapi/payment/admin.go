@@ -32,6 +32,7 @@ type AdminModule interface {
 	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
 	ListBlockedSettlements(ctx context.Context, f payment.BlockedSettlementFilter, after *payment.BlockedCursor, size int32) (payment.BlockedSettlementPage, error)
 	RetryOrderSettlement(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, note string) error
+	RecordExternalPayout(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, in payment.ExternalPayout) error
 	OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error)
 	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
@@ -355,6 +356,7 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 		item := &adminpb.BlockedSettlement{
 			PaymentOrderId: b.PaymentOrderID.String(), OrderNo: b.OrderNo, StoreId: rpc.FormatID(b.StoreID), PaymentId: b.PaymentID.String(),
 			Reason: rpc.EnumToProto[paymentpb.SettlementBlockedReason](b.Reason), BlockedTime: timestamppb.New(b.BlockedAt), OutstandingAmount: amounts.Opt(b.Outstanding),
+			CanRecordExternalPayout: b.CanRecordExternalPayout,
 		}
 		if err := amounts.Err(); err != nil {
 			return nil, err
@@ -370,6 +372,29 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) RecordExternalSettlementPayout(ctx context.Context, req *connect.Request[adminpb.RecordExternalSettlementPayoutRequest]) (*connect.Response[adminpb.RecordExternalSettlementPayoutResponse], error) {
+	currency, amount, err := rpc.ParseMoney("expected_amount", req.Msg.GetExpectedAmount())
+	if err != nil {
+		return nil, err
+	}
+	on, err := rpc.ParseDate("transferred_on", req.Msg.GetTransferredOn())
+	if err != nil {
+		return nil, err
+	}
+	in := payment.ExternalPayout{ExpectedAmount: amount, Currency: currency, Reference: req.Msg.GetReference()}
+	if on != nil {
+		in.TransferredOn = *on
+	}
+	id, actor, err := refundAction(ctx, req.Spec().Procedure, "payment_order_id", req.Msg.GetPaymentOrderId())
+	if err != nil {
+		return nil, err
+	}
+	if err := h.m.RecordExternalPayout(ctx, actor, id, in); err != nil {
+		return nil, rpc.WithFieldPaths(err, rpc.FieldPaths{"Reference": "reference", "TransferredOn": "transferred_on"})
+	}
+	return connect.NewResponse(&adminpb.RecordExternalSettlementPayoutResponse{}), nil
 }
 
 func (h *Admin) RetryOrderSettlement(ctx context.Context, req *connect.Request[adminpb.RetryOrderSettlementRequest]) (*connect.Response[adminpb.RetryOrderSettlementResponse], error) {

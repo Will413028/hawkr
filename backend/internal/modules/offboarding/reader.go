@@ -1,9 +1,9 @@
-package accountdeletion
+package offboarding
 
 import (
 	"context"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/request"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -11,7 +11,7 @@ type Reader struct{ d *db.DB }
 
 func NewReader(d *db.DB) *Reader {
 	if d == nil {
-		panic("accountdeletion: NewReader missing dependency")
+		panic("offboarding: NewReader missing dependency")
 	}
 	return &Reader{d: d}
 }

@@ -30,6 +30,8 @@ import (
 )
 
 type paymentAdminModule struct {
+	payoutOrder      uuid.UUID
+	payout           payment.ExternalPayout
 	paymentFilter    payment.PaymentFilter
 	refundFilter     payment.RefundFilter
 	movementFilter   payment.MovementFilter
@@ -245,6 +247,12 @@ func (m *paymentAdminModule) ListBlockedSettlements(_ context.Context, f payment
 
 func (m *paymentAdminModule) RetryOrderSettlement(_ context.Context, actor payment.AdminActor, id uuid.UUID, note string) error {
 	m.retriedOrder, m.retriedNote = id, note
+	m.actors = append(m.actors, actor)
+	return m.err
+}
+
+func (m *paymentAdminModule) RecordExternalPayout(_ context.Context, actor payment.AdminActor, id uuid.UUID, in payment.ExternalPayout) error {
+	m.payoutOrder, m.payout = id, in
 	m.actors = append(m.actors, actor)
 	return m.err
 }

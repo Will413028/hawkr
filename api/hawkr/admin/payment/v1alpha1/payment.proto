@@ -58,6 +58,8 @@ service PaymentAdminService {
   rpc RetryOrderSettlement(RetryOrderSettlementRequest) returns (RetryOrderSettlementResponse);
 
   // ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
+  rpc RecordExternalSettlementPayout(RecordExternalSettlementPayoutRequest) returns (RecordExternalSettlementPayoutResponse);
+
   rpc ListPaymentRefunds(ListPaymentRefundsRequest) returns (ListPaymentRefundsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -288,6 +290,7 @@ message BlockedSettlement {
   google.protobuf.Timestamp blocked_time = 6;
   google.type.Money outstanding_amount = 7;
   optional PaymentMovement last_refused_movement = 8;
+  bool can_record_external_payout = 9;
 }
 
 message ListBlockedSettlementsRequest {
@@ -308,6 +311,15 @@ message RetryOrderSettlementRequest {
 }
 
 message RetryOrderSettlementResponse {}
+
+message RecordExternalSettlementPayoutRequest {
+  string payment_order_id = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money expected_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Date transferred_on = 3 [(google.api.field_behavior) = REQUIRED];
+  string reference = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RecordExternalSettlementPayoutResponse {}
 
 message ListPaymentRefundsRequest {
   optional hawkr.payment.v1alpha1.PaymentRefundStatus status = 1;

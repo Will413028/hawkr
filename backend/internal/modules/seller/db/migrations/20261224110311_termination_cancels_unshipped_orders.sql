@@ -1,0 +1,2 @@
+ALTER TABLE "seller"."measures" ADD CONSTRAINT "measures_cancel_unshipped_check" CHECK ((kind = 'TERMINATION'::text) OR (NOT cancel_unshipped_orders)), ADD COLUMN "cancel_unshipped_orders" boolean NOT NULL DEFAULT false;
+ALTER TABLE "seller"."store_closing_reasons" ADD CONSTRAINT "store_closing_reasons_cancel_check" CHECK ((kind = 'TERMINATION'::text) OR (NOT cancel_unshipped_orders)), ADD COLUMN "cancel_unshipped_orders" boolean NOT NULL DEFAULT false;

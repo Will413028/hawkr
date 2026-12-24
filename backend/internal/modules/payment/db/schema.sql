@@ -28,6 +28,7 @@ CREATE TABLE payment.accounts (
     purge_replay_requested_at TIMESTAMPTZ,
     requirements_deadline  TIMESTAMPTZ,
     first_activated_at     TIMESTAMPTZ,
+    purge_deferred_at      TIMESTAMPTZ,
     CONSTRAINT accounts_store_id_check CHECK (store_id > 0),
     CONSTRAINT accounts_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
     CONSTRAINT accounts_external_id_check CHECK (external_account_id IS NULL OR char_length(external_account_id) BETWEEN 1 AND 255),
@@ -45,6 +46,7 @@ CREATE TABLE payment.accounts (
     CONSTRAINT accounts_completed_check CHECK (create_completed_at IS NULL OR external_account_id IS NOT NULL),
     CONSTRAINT accounts_called_check CHECK (external_account_id IS NULL OR create_called_at IS NOT NULL),
     CONSTRAINT accounts_purge_blocked_check CHECK ((purge_blocked_at IS NULL) = (purge_blocked_reason IS NULL) AND (purge_blocked_at IS NULL OR purge_pending_at IS NOT NULL)),
+    CONSTRAINT accounts_purge_deferred_check CHECK (purge_deferred_at IS NULL OR purge_pending_at IS NULL),
     CONSTRAINT accounts_purge_replay_check CHECK (purge_replay_requested_at IS NULL OR purge_blocked_at IS NOT NULL),
     CONSTRAINT accounts_purge_blocked_reason_check CHECK (purge_blocked_reason IS NULL OR char_length(purge_blocked_reason) BETWEEN 1 AND 200)
 );
@@ -52,6 +54,7 @@ CREATE UNIQUE INDEX accounts_external ON payment.accounts (provider, external_ac
 CREATE INDEX accounts_poll ON payment.accounts (store_id) WHERE status IN ('UNDER_REVIEW', 'ACTION_REQUIRED', 'DISABLED');
 CREATE INDEX accounts_create_failed ON payment.accounts (create_failed_at) WHERE create_failed_at IS NOT NULL;
 CREATE INDEX accounts_purge_pending ON payment.accounts (store_id) WHERE purge_pending_at IS NOT NULL AND purge_blocked_at IS NULL;
+CREATE INDEX accounts_purge_deferred ON payment.accounts (store_id) WHERE purge_deferred_at IS NOT NULL;
 CREATE INDEX accounts_unresolved ON payment.accounts (store_id) WHERE external_account_id IS NULL AND create_called_at IS NOT NULL AND create_completed_at IS NULL AND purge_pending_at IS NULL AND create_refused_at IS NULL;
 CREATE INDEX accounts_purge_blocked ON payment.accounts (purge_blocked_at) WHERE purge_blocked_at IS NOT NULL;
 
@@ -214,6 +217,23 @@ CREATE UNIQUE INDEX movements_external ON payment.movements (kind, external_id) 
 CREATE INDEX movements_calling ON payment.movements (updated_at, id) WHERE status = 'CALLING';
 CREATE INDEX movements_order ON payment.movements (payment_order_id, created_at);
 CREATE INDEX movements_target ON payment.movements (target_movement_id) WHERE target_movement_id IS NOT NULL;
+
+CREATE TABLE payment.external_payouts (
+    id               UUID        PRIMARY KEY,
+    payment_order_id UUID        NOT NULL,
+    amount           BIGINT      NOT NULL,
+    currency         TEXT        NOT NULL,
+    transferred_on   DATE        NOT NULL,
+    reference        TEXT        NOT NULL,
+    admin_id         BIGINT      NOT NULL,
+    created_at       TIMESTAMPTZ NOT NULL,
+    CONSTRAINT external_payouts_amount_check CHECK (amount > 0),
+    CONSTRAINT external_payouts_reference_check CHECK (char_length(reference) >= 1 AND char_length(reference) <= 255),
+    CONSTRAINT external_payouts_admin_check CHECK (admin_id > 0),
+    CONSTRAINT external_payouts_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, settlement_currency)
+);
+
+CREATE INDEX external_payouts_order ON payment.external_payouts (payment_order_id);
 
 CREATE TABLE payment.refunds (
     id                       UUID        PRIMARY KEY,

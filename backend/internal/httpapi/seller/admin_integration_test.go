@@ -58,11 +58,11 @@ import (
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -94,18 +94,20 @@ func (o *adminOrders) OpenOrderBetween(context.Context, int64, int64) (bool, err
 	return false, nil
 }
 
-func (o *adminOrders) HasOpenOrders(_ context.Context, buyerID int64) (bool, error) {
+func (o *adminOrders) HasUnsettledOrders(_ context.Context, buyerID, storeID int64) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.buyerAsks = append(o.buyerAsks, buyerID)
-	return o.buyerOpen, nil
+	if buyerID > 0 {
+		o.buyerAsks = append(o.buyerAsks, buyerID)
+	}
+	if storeID > 0 {
+		o.storeAsked = append(o.storeAsked, storeID)
+	}
+	return buyerID > 0 && o.buyerOpen || storeID > 0 && o.storeOpen, nil
 }
 
-func (o *adminOrders) HasOpenStoreOrders(_ context.Context, storeID int64) (bool, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.storeAsked = append(o.storeAsked, storeID)
-	return o.storeOpen, nil
+func (o *adminOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+	return nil
 }
 
 type adminFixture struct {
@@ -125,7 +127,7 @@ type adminFixture struct {
 	matcher            *contentmatch.Module
 	social             *social.Module
 	id                 *identity.Module
-	deletion           *accountdeletion.Module
+	deletion           *offboarding.Module
 	db                 *db.DB
 	bus                *events.Bus
 	orders             *adminOrders
@@ -151,7 +153,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
@@ -185,7 +187,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Now: time.Now, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Cancel: orders, Now: time.Now, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		DB: d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
@@ -333,7 +335,7 @@ func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requests int64
-	f.scan(t, &requests, "SELECT count(*) FROM accountdeletion.deletion_requests")
+	f.scan(t, &requests, "SELECT count(*) FROM offboarding.deletion_requests")
 	if got.Status != seller.Active || got.Version != victim.Version || got.Suspended() || got.Closure != nil || account.Deleted || requests != 0 {
 		t.Fatalf("store=%+v account=%+v requests=%d", got, account, requests)
 	}
@@ -570,8 +572,8 @@ func (f *adminFixture) deletionState(t *testing.T, accountID, storeID int64) del
 	}
 	out := deletionState{accountDeleted: account.Deleted, storeStatus: st.Status, sellerRole: slices.Contains(account.Roles, identity.RoleSeller)}
 	f.scan(t, &out.buyerStatus, "SELECT status FROM buyer.buyers WHERE account_id = $1", accountID)
-	f.scan(t, &out.requests, "SELECT count(*) FROM accountdeletion.deletion_requests WHERE account_id = $1", accountID)
-	f.scan(t, &out.attempts, "SELECT count(*) FROM accountdeletion.request_attempts a JOIN accountdeletion.deletion_requests r ON r.id = a.request_id WHERE r.account_id = $1", accountID)
+	f.scan(t, &out.requests, "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id = $1", accountID)
+	f.scan(t, &out.attempts, "SELECT count(*) FROM offboarding.request_attempts a JOIN offboarding.deletion_requests r ON r.id = a.request_id WHERE r.account_id = $1", accountID)
 	return out
 }
 
@@ -594,9 +596,9 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 	}
 	var requester, reason string
 	var operator int64
-	f.scan(t, &requester, "SELECT requester FROM accountdeletion.request_attempts ORDER BY attempted_at DESC LIMIT 1")
-	f.scan(t, &operator, "SELECT operator_admin_id FROM accountdeletion.request_attempts ORDER BY attempted_at DESC LIMIT 1")
-	f.scan(t, &reason, "SELECT reason FROM accountdeletion.request_attempts ORDER BY attempted_at DESC LIMIT 1")
+	f.scan(t, &requester, "SELECT requester FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
+	f.scan(t, &operator, "SELECT operator_admin_id FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
+	f.scan(t, &reason, "SELECT reason FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	if requester != "ADMIN" || operator != f.adminID || reason != "使用者要求" {
 		t.Fatalf("attempt: requester=%s operator=%d reason=%q", requester, operator, reason)
 	}
@@ -637,7 +639,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	}
 	f.orders.set(false, false)
 	state, err := f.deletion.CompletePending(ctx, accountID)
-	if err != nil || state != accountdeletion.Completed {
+	if err != nil || state != offboarding.Completed {
 		t.Fatalf("state=%v err=%v", state, err)
 	}
 	if got := f.deletionState(t, accountID, s.StoreID); !got.accountDeleted || got.storeStatus != seller.Closed || got.buyerStatus != "CLOSED" {

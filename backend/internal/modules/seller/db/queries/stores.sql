@@ -117,9 +117,22 @@ SET status = 'CLOSING',
 WHERE store_id = sqlc.arg(store_id) AND status = 'ACTIVE';
 
 -- name: AddClosingReason :exec
-INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at)
-VALUES (sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(source_id), sqlc.arg(now))
+INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at, cancel_unshipped_orders)
+VALUES (sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(source_id), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders))
 ON CONFLICT (store_id, kind, source_id) DO NOTHING;
+
+-- name: ListClosingStoreAccounts :many
+SELECT store_id, account_id
+FROM seller.stores
+WHERE status = 'CLOSING' AND store_id > sqlc.arg(after_store_id)::bigint
+ORDER BY store_id
+LIMIT sqlc.arg(page_size)::int;
+
+-- name: ClosingCancelsUnshippedOrders :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.store_closing_reasons
+    WHERE store_id = sqlc.arg(store_id)::bigint AND cancel_unshipped_orders
+) AS found;
 
 -- name: DeleteClosingReason :exec
 DELETE FROM seller.store_closing_reasons

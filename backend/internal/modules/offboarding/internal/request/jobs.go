@@ -8,13 +8,17 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const pendingBatchSize int32 = 100
 
 func (s *Service) Reconcile(ctx context.Context) error {
+	return errors.Join(s.AdvanceClosingStores(ctx), s.completePendingAccounts(ctx))
+}
+
+func (s *Service) completePendingAccounts(ctx context.Context) error {
 	var cursor int64
 	var failures []error
 	for {
@@ -36,7 +40,7 @@ func (s *Service) Reconcile(ctx context.Context) error {
 
 type ReconcileArgs struct{}
 
-func (ReconcileArgs) Kind() string { return "accountdeletion.reconcile" }
+func (ReconcileArgs) Kind() string { return "offboarding.reconcile" }
 
 func (ReconcileArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(time.Hour)
@@ -59,6 +63,6 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(
 		river.PeriodicInterval(time.Hour),
 		func() (river.JobArgs, *river.InsertOpts) { return ReconcileArgs{}, nil },
-		&river.PeriodicJobOpts{ID: "accountdeletion.reconcile", RunOnStart: true},
+		&river.PeriodicJobOpts{ID: "offboarding.reconcile", RunOnStart: true},
 	)}
 }

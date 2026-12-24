@@ -55,7 +55,7 @@ func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo st
 	}
 	var out model.OrderEarnings
 	if row.SettlementCurrency != nil {
-		net := moved.Transferred - moved.Reversed
+		net := moved.Transferred - moved.Reversed + moved.External
 		out = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}
 	}
 	missing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)

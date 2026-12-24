@@ -1,6 +1,6 @@
 //go:build integration
 
-package accountdeletion
+package offboarding
 
 import (
 	"context"
@@ -18,10 +18,10 @@ import (
 
 	"github.com/riverqueue/river"
 
-	processrequest "github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	processrequest "github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -86,20 +86,35 @@ type testOrders struct {
 	storeOpen  bool
 	storeErr   error
 	storeCalls []int64
+	cancelled  []int64
+	onQuery    func(context.Context, int64)
+	failStore  map[int64]error
 }
 
-func (o *testOrders) HasOpenStoreOrders(_ context.Context, storeID int64) (bool, error) {
+func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	o.mu.Lock()
-	o.storeCalls = append(o.storeCalls, storeID)
 	defer o.mu.Unlock()
-	return o.storeOpen, o.storeErr
+	var open bool
+	var err error
+	if buyerID > 0 {
+		o.calls++
+		open, err = o.open, o.err
+	}
+	if storeID > 0 {
+		o.storeCalls = append(o.storeCalls, storeID)
+		open, err = open || o.storeOpen, errors.Join(err, o.storeErr, o.failStore[storeID])
+		if o.onQuery != nil {
+			o.onQuery(ctx, storeID)
+		}
+	}
+	return open, err
 }
 
-func (o *testOrders) HasOpenOrders(context.Context, int64) (bool, error) {
+func (o *testOrders) CancelTerminatedStoreOrders(_ context.Context, storeID int64, _ func(context.Context) (bool, error)) error {
 	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.calls++
-	return o.open, o.err
+	o.cancelled = append(o.cancelled, storeID)
+	o.mu.Unlock()
+	return nil
 }
 
 type fixture struct {
@@ -117,7 +132,7 @@ func setup(t *testing.T) *fixture { return setupWith(t) }
 
 func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, {Name: "accountdeletion", Dir: Migrations()}}, extra...)...))
+	d := pg.NewDB(t, testdb.Migrations(append([]migrate.Module{{Name: "identity", Dir: identity.Migrations()}, {Name: "buyer", Dir: buyer.Migrations()}, {Name: "seller", Dir: seller.Migrations()}, {Name: "offboarding", Dir: Migrations()}}, extra...)...))
 	bus := events.NewBus()
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -126,7 +141,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
 	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
-	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Now: time.Now})
+	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Cancel: orders, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
@@ -157,7 +172,7 @@ func (f *fixture) accountWithoutBuyer(t *testing.T) int64 {
 func (f *fixture) count(t *testing.T, accountID int64) int {
 	t.Helper()
 	var n int
-	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM accountdeletion.deletion_requests WHERE account_id=$1", accountID).Scan(&n); err != nil {
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id=$1", accountID).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -241,7 +256,7 @@ func TestAlreadyDeletedRepeatsCompleted(t *testing.T) {
 		t.Fatal("deleted account created a second request")
 	}
 	var attempts int
-	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM accountdeletion.request_attempts").Scan(&attempts); err != nil || attempts != 2 {
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.request_attempts").Scan(&attempts); err != nil || attempts != 2 {
 		t.Fatalf("attempts=%d err=%v", attempts, err)
 	}
 }
@@ -267,7 +282,7 @@ func TestPendingRequestUniqueAndRepeatedRequest(t *testing.T) {
 	if p, err := f.buyer.Profile(context.Background(), id); err != nil || p.Status != buyer.PendingDeletion {
 		t.Fatalf("buyer lost: %+v %v", p, err)
 	}
-	_, err = f.db.Conn(context.Background()).Exec(context.Background(), "INSERT INTO accountdeletion.deletion_requests (id,account_id,status,requested_at) VALUES ($1,$2,'PENDING_ORDERS',now())", uuid.NewV7(), id)
+	_, err = f.db.Conn(context.Background()).Exec(context.Background(), "INSERT INTO offboarding.deletion_requests (id,account_id,status,requested_at) VALUES ($1,$2,'PENDING_ORDERS',now())", uuid.NewV7(), id)
 	if err == nil {
 		t.Fatal("partial UNIQUE allowed a second pending request")
 	}
@@ -340,7 +355,7 @@ func (b *beforeAccountLock) LockAccount(ctx context.Context, id int64) error {
 }
 
 func (f *fixture) requestWithHook(hook func()) *processrequest.Service {
-	return processrequest.New(processrequest.Deps{DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasOpenOrders: f.orders.HasOpenOrders, HasOpenStoreOrders: f.orders.HasOpenStoreOrders, Now: time.Now, NewID: uuid.NewV7})
+	return processrequest.New(processrequest.Deps{DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, CancelTerminatedStoreOrders: f.orders.CancelTerminatedStoreOrders, Now: time.Now, NewID: uuid.NewV7})
 }
 
 func TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing(t *testing.T) {
@@ -384,7 +399,7 @@ func TestSellerGrantedBeforeTransactionLockIsNotDeleted(t *testing.T) {
 	f := setup(t)
 	id, _ := f.account(t)
 	identityWithHook := &grantSellerBeforeLock{inner: f.identity, accountID: id}
-	s := processrequest.New(processrequest.Deps{DB: f.db, Identity: identityWithHook, Buyer: f.buyer, Seller: f.seller, HasOpenOrders: f.orders.HasOpenOrders, HasOpenStoreOrders: f.orders.HasOpenStoreOrders, Now: time.Now, NewID: uuid.NewV7})
+	s := processrequest.New(processrequest.Deps{DB: f.db, Identity: identityWithHook, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, CancelTerminatedStoreOrders: f.orders.CancelTerminatedStoreOrders, Now: time.Now, NewID: uuid.NewV7})
 	_, err := s.Request(context.Background(), RequestInput{AccountID: id, Requester: AccountOwner})
 	if apperr.KindOf(err) != apperr.KindInternal || f.count(t, id) != 0 {
 		t.Fatalf("err=%v rows=%d", err, f.count(t, id))
@@ -418,7 +433,7 @@ func TestConcurrentRequestsReuseOneProcessRow(t *testing.T) {
 				}
 			}
 			var status string
-			if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT status FROM accountdeletion.deletion_requests WHERE account_id=$1", id).Scan(&status); err != nil {
+			if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT status FROM offboarding.deletion_requests WHERE account_id=$1", id).Scan(&status); err != nil {
 				t.Fatal(err)
 			}
 			want := "COMPLETED"
@@ -429,7 +444,7 @@ func TestConcurrentRequestsReuseOneProcessRow(t *testing.T) {
 				t.Fatalf("count=%d status=%s", f.count(t, id), status)
 			}
 			var attempts int
-			if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM accountdeletion.request_attempts").Scan(&attempts); err != nil || attempts != 2 {
+			if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.request_attempts").Scan(&attempts); err != nil || attempts != 2 {
 				t.Fatalf("attempts=%d err=%v", attempts, err)
 			}
 		})
@@ -486,7 +501,7 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO accountdeletion.deletion_requests (id,account_id,status,requested_at) VALUES ($1,$2,'PENDING_ORDERS',now())", uuid.NewV7(), id)
+		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.deletion_requests (id,account_id,status,requested_at) VALUES ($1,$2,'PENDING_ORDERS',now())", uuid.NewV7(), id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -495,7 +510,7 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 		t.Fatal("seller error not reported")
 	}
 	var pending int
-	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM accountdeletion.deletion_requests WHERE status='PENDING_ORDERS'").Scan(&pending); err != nil || pending != 1 {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM offboarding.deletion_requests WHERE status='PENDING_ORDERS'").Scan(&pending); err != nil || pending != 1 {
 		t.Fatalf("pending=%d err=%v", pending, err)
 	}
 	if f.count(t, failedID) != 1 {
@@ -519,7 +534,7 @@ func TestAdminAttemptAfterOwnerPendingIsRecorded(t *testing.T) {
 	if f.count(t, id) != 1 {
 		t.Fatal("repeat created another state row")
 	}
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT requester,operator_admin_id,reason FROM accountdeletion.request_attempts ORDER BY attempted_at,id")
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT requester,operator_admin_id,reason FROM offboarding.request_attempts ORDER BY attempted_at,id")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +567,7 @@ func TestRequestConstraints(t *testing.T) {
 	id, _ := f.account(t)
 	ctx := context.Background()
 	requestID := uuid.NewV7()
-	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO accountdeletion.deletion_requests (id,account_id,status,requested_at,completed_at) VALUES ($1,$2,'COMPLETED',now(),now())", requestID, id)
+	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.deletion_requests (id,account_id,status,requested_at,completed_at) VALUES ($1,$2,'COMPLETED',now(),now())", requestID, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +575,7 @@ func TestRequestConstraints(t *testing.T) {
 		status    string
 		completed *time.Time
 	}{{"UNKNOWN", nil}, {"PENDING_ORDERS", ptrTime(time.Now())}, {"COMPLETED", nil}} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO accountdeletion.deletion_requests (id,account_id,status,requested_at,completed_at) VALUES ($1,$2,$3,now(),$4)", uuid.NewV7(), id, pair.status, pair.completed)
+		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.deletion_requests (id,account_id,status,requested_at,completed_at) VALUES ($1,$2,$3,now(),$4)", uuid.NewV7(), id, pair.status, pair.completed)
 		if err == nil {
 			t.Fatalf("state constraint accepted %+v", pair)
 		}
@@ -570,7 +585,7 @@ func TestRequestConstraints(t *testing.T) {
 		operator  *int64
 		reason    string
 	}{{"UNKNOWN", nil, ""}, {"ADMIN", nil, "原因"}, {"ADMIN", ptrInt(1), ""}, {"ACCOUNT_OWNER", ptrInt(1), ""}, {"ACCOUNT_OWNER", nil, strings.Repeat("a", 1001)}} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO accountdeletion.request_attempts (id,request_id,requester,operator_admin_id,reason,attempted_at) VALUES ($1,$2,$3,$4,$5,now())", uuid.NewV7(), requestID, attempt.requester, attempt.operator, attempt.reason)
+		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.request_attempts (id,request_id,requester,operator_admin_id,reason,attempted_at) VALUES ($1,$2,$3,$4,$5,now())", uuid.NewV7(), requestID, attempt.requester, attempt.operator, attempt.reason)
 		if err == nil {
 			t.Fatalf("attempt constraint accepted %+v", attempt)
 		}
@@ -813,9 +828,6 @@ func TestCompletePendingChecksTheStoreAfterTheBuyerSideClears(t *testing.T) {
 	f.orders.open = true
 	if state, err := f.module.Request(ctx, adminRequest(id)); err != nil || state != PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
-	}
-	if len(f.orders.storeCalls) != 0 {
-		t.Fatalf("buyer orders already block; the store was asked anyway: %v", f.orders.storeCalls)
 	}
 	f.orders.open, f.orders.storeOpen = false, true
 	if state, err := f.module.CompletePending(ctx, id); err != nil || state != PendingOrders {

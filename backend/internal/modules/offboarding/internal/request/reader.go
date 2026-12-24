@@ -3,7 +3,7 @@ package request
 import (
 	"context"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 

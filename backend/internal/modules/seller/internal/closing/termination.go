@@ -64,7 +64,9 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if !ok {
 			return nil
 		}
-		return s.enter(ctx, q, current, model.TerminationClosing(m.ID))
+		reason := model.TerminationClosing(m.ID)
+		reason.CancelUnshippedOrders = m.CancelUnshippedOrders
+		return s.enter(ctx, q, current, reason)
 	})
 }
 

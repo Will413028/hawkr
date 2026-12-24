@@ -14,10 +14,10 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -60,15 +60,20 @@ func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, e
 
 type noOrders struct{}
 
-func (noOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
+func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+
+func (noOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+	return nil
+}
 
 type fixture struct {
 	db       *db.DB
 	identity *identity.Module
 	buyer    *buyer.Module
 	seller   *seller.Module
-	deletion *accountdeletion.Module
+	deletion *offboarding.Module
 	module   *Module
 
 	mu          sync.Mutex
@@ -82,7 +87,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 	))
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -93,7 +98,7 @@ func setup(t *testing.T) *fixture {
 	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})
 	f := &fixture{
 		db: d, identity: id, buyer: b, seller: sl,
-		deletion: accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: noOrders{}, Now: time.Now}),
+		deletion: offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: noOrders{}, Cancel: noOrders{}, Now: time.Now}),
 		module:   New(Deps{DB: d, Events: bus, Identity: id, Seller: sl, Logger: log}),
 	}
 	events.Subscribe(bus, func(ctx context.Context, e Suspended) error {
@@ -431,7 +436,7 @@ func TestSuspendAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, deleteErr = f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: id, Requester: accountdeletion.AccountOwner})
+			_, deleteErr = f.deletion.Request(ctx, offboarding.RequestInput{AccountID: id, Requester: offboarding.AccountOwner})
 		}()
 		close(start)
 		wg.Wait()

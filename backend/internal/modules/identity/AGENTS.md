@@ -27,7 +27,7 @@ schema `identity`（`db/schema.sql`，欄位說明見規格 §9）。讀取模�
 
 ## 不負責
 
-- 刪除帳號的申請、等待未結訂單與參與者的關閉：`accountdeletion`；identity 只提供刪帳號與帳號鎖。
+- 刪除帳號的申請、等待未結訂單與參與者的關閉：`offboarding`；identity 只提供刪帳號與帳號鎖。
 - 買家、賣家的 profile 與業務身分（`buyer_id`、`store_id`）：buyer、seller。identity 只知道帳號有沒有賣家角色，不依賴 buyer 或 seller，也不判斷帳號要不要當買家（買家由 buyer 訂閱 `AccountCreated` 建立）。
 - 舊契約的買家位元（`account_type`、`X-Login-Role`）：`internal/legacy/accounttype` 合成。
 - 代行的授權、工作階段、稽核與編排：delegation。

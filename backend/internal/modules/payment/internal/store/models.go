@@ -36,6 +36,7 @@ type PaymentAccount struct {
 	PurgeReplayRequestedAt *time.Time
 	RequirementsDeadline   *time.Time
 	FirstActivatedAt       *time.Time
+	PurgeDeferredAt        *time.Time
 }
 
 type PaymentDispute struct {
@@ -71,6 +72,17 @@ type PaymentDisputeOrder struct {
 	Weight           int64
 	SettlementAmount *int64
 	AssignedBy       *int64
+}
+
+type PaymentExternalPayout struct {
+	ID             uuid.UUID
+	PaymentOrderID uuid.UUID
+	Amount         int64
+	Currency       string
+	TransferredOn  time.Time
+	Reference      string
+	AdminID        int64
+	CreatedAt      time.Time
 }
 
 type PaymentMovement struct {

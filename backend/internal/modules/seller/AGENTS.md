@@ -35,7 +35,7 @@ schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依�
 ## 不負責
 
 - Connect 方法、能力宣告與限流、粉絲數與評價補資料：`internal/httpapi/seller`。
-- 刪帳編排、買家側未結訂單：`accountdeletion`；本模組不查訂單。
+- 刪帳編排、買家側未結訂單：`offboarding`；本模組不查訂單。
 - 通知送達：notification；vendor portal、推薦排行：`agent`、`discovery`。
 
 ## 決策紀錄
