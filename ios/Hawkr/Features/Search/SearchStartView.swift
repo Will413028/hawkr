@@ -21,6 +21,7 @@ struct SearchStartView: View {
               } icon: {
                 Image(systemName: "clock")
               }
+              .labelStyle(.inline)
               .frame(minHeight: 44)
             }
             .swipeActions {

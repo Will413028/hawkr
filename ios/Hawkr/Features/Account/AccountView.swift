@@ -21,6 +21,7 @@ struct AccountView: View {
           signOut
         }
       }
+      .contentMargins(.bottom, DesignTokens.Spacing.space6, for: .scrollContent)
       .navigationTitle(.accountTitle)
       .sheet(isPresented: $showsLogin, onDismiss: auth.cancelSignIn) {
         LoginSheet(auth: auth, settings: settings)
@@ -191,6 +192,7 @@ private struct SuspensionSection: View {
           Image(systemName: "exclamationmark.octagon.fill")
             .foregroundStyle(.red)
         }
+        .labelStyle(.inline)
         .font(.headline)
         Text(.accountSuspensionNote)
       }

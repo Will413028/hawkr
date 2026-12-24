@@ -3,6 +3,7 @@ import XCTest
 struct SystemException: Hashable {
   let auditType: XCUIAccessibilityAuditType
   let elementType: XCUIElement.ElementType
+  var label: String?
   let reason: String
   let removeWhen: String
 
@@ -11,9 +12,15 @@ struct SystemException: Hashable {
     reason: "The system search tab fixes the height of its field at the largest text size.",
     removeWhen: "The iOS version in CI no longer reports it.")
 
+  static let fixedLineButtonText = SystemException(
+    auditType: .dynamicType, elementType: .staticText, label: "使用 LINE 登入",
+    reason: "The LINE SDK button fixes its text size as part of the brand style.",
+    removeWhen: "The LINE SDK button supports Dynamic Type.")
+
   func hash(into hasher: inout Hasher) {
     hasher.combine(auditType.rawValue)
     hasher.combine(elementType)
+    hasher.combine(label)
   }
 }
 
@@ -24,7 +31,8 @@ final class ScreenAudit {
     let label: String
   }
 
-  private static let maximumStops = 30
+  private static let maximumStops = 12
+  private static let maximumAttempts = 3
 
   private let app: XCUIApplication
   private let rows: XCUIElementQuery?
@@ -34,6 +42,7 @@ final class ScreenAudit {
   private var obscured: Set<Item> = []
   private var exposed: Set<Item> = []
   private(set) var issues: [String] = []
+  private(set) var screenshots: [XCTAttachment] = []
 
   init(
     _ app: XCUIApplication, rows: XCUIElementQuery? = nil, bottomInset: XCUIElement? = nil,
@@ -46,15 +55,12 @@ final class ScreenAudit {
   }
 
   func run() throws {
-    try auditStops(direction: -1) {}
-    if rows != nil {
-      try auditStops(direction: 1) { self.moveRowsToEnd() }
-    }
+    try auditStops()
     for item in obscured.subtracting(exposed) {
-      issues.append("Never fully visible while a contrast issue was reported: \(item.label)")
+      add("Never fully visible while a contrast issue was reported: \(item.label)")
     }
     for exception in exceptions.subtracting(usedExceptions) {
-      issues.append("Exception no longer needed, remove it: \(exception.reason)")
+      add("Exception no longer needed, remove it: \(exception.reason)")
     }
   }
 
@@ -68,28 +74,73 @@ final class ScreenAudit {
     return CGRect(x: window.minX, y: top, width: window.width, height: bottom - top)
   }
 
-  private func auditStops(direction: CGFloat, prepare: () -> Void) throws {
-    for _ in 0..<Self.maximumStops {
-      prepare()
-      try auditStop()
-      let before = positions()
-      let area = clearArea
-      drag(
-        from: CGPoint(x: area.midX, y: area.midY - direction * area.height / 4),
-        by: CGVector(dx: 0, dy: direction * area.height / 2))
-      if positions() == before { return }
+  private func auditStops() throws {
+    let start = contentTops()
+    for stop in 0..<Self.maximumStops {
+      let arrived = contentTops()
+      let returnToStop = { self.returnTo(stop, from: start, expecting: arrived) }
+      try auditStop(beforeRetry: returnToStop)
+      returnToStop()
+      if rows != nil {
+        moveRows(toEnd: true)
+        try auditStop {
+          returnToStop()
+          self.moveRows(toEnd: true)
+        }
+        returnToStop()
+        moveRows(toEnd: false)
+      }
+      scrollDown()
+      if !Self.hasMoved(arrived, contentTops()) { return }
     }
-    issues.append("The end was not reached after \(Self.maximumStops) stops")
+    add("The end was not reached after \(Self.maximumStops) stops")
   }
 
-  private func auditStop() throws {
+  private func returnTo(_ stop: Int, from start: [Item: Int], expecting arrived: [Item: Int]) {
+    let current = contentTops()
+    if !Self.hasMoved(arrived, current) { return }
+    if Self.hasMoved(start, current) {
+      add("The audit left the screen at an unknown position at stop \(stop)")
+      return
+    }
+    for _ in 0..<stop { scrollDown() }
+    if Self.hasMoved(arrived, contentTops()) {
+      add("Stop \(stop) was not reached again after the audit")
+    }
+  }
+
+  private static func hasMoved(_ before: [Item: Int], _ after: [Item: Int]) -> Bool {
+    let shared = before.keys.filter { after[$0] != nil }
+    return shared.isEmpty || shared.contains { abs(before[$0]! - after[$0]!) > 1 }
+  }
+
+  private func auditStop(beforeRetry: () -> Void) throws {
     let area = clearArea
     for element in visibleTexts() where Self.contains(area, element.frame) {
       exposed.insert(Item(type: element.elementType.rawValue, label: element.label))
     }
-    try app.performAccessibilityAudit { issue in
-      self.record(issue, area: area)
-      return true
+    let resizing: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
+    try audit(.all.subtracting(resizing), area: area, beforeRetry: beforeRetry)
+    try audit(resizing, area: area, beforeRetry: beforeRetry)
+  }
+
+  private func audit(_ types: XCUIAccessibilityAuditType, area: CGRect, beforeRetry: () -> Void)
+    throws
+  {
+    for attempt in 1...Self.maximumAttempts {
+      var found: [XCUIAccessibilityAuditIssue] = []
+      var hasLostElement = false
+      try app.performAccessibilityAudit(for: types) { issue in
+        found.append(issue)
+        if issue.element == nil { hasLostElement = true }
+        return true
+      }
+      if hasLostElement, attempt < Self.maximumAttempts {
+        beforeRetry()
+        continue
+      }
+      for issue in found { record(issue, area: area) }
+      return
     }
   }
 
@@ -100,6 +151,7 @@ final class ScreenAudit {
     }
     if let exception = exceptions.first(where: {
       $0.auditType == issue.auditType && $0.elementType == element.elementType
+        && ($0.label == nil || $0.label == element.label)
     }) {
       usedExceptions.insert(exception)
       return
@@ -118,7 +170,12 @@ final class ScreenAudit {
   }
 
   private func add(_ issue: String) {
-    if !issues.contains(issue) { issues.append(issue) }
+    if issues.contains(issue) { return }
+    issues.append(issue)
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "\(issues.count) \(issue.prefix(80))"
+    screenshot.lifetime = .keepAlways
+    screenshots.append(screenshot)
   }
 
   private static func contains(_ area: CGRect, _ frame: CGRect) -> Bool {
@@ -137,11 +194,27 @@ final class ScreenAudit {
     return found
   }
 
-  private func positions() -> Set<String> {
-    Set(visibleTexts().map { "\($0.elementType.rawValue) \($0.label) \($0.frame)" })
+  private func contentTops() -> [Item: Int] {
+    let area = clearArea
+    var tops: [Item: Int] = [:]
+    var repeated: Set<Item> = []
+    for element in visibleTexts() where element.frame.intersects(area) {
+      let item = Item(type: element.elementType.rawValue, label: element.label)
+      let top = Int(element.frame.minY.rounded())
+      if let known = tops[item], known != top { repeated.insert(item) }
+      tops[item] = top
+    }
+    return tops.filter { !repeated.contains($0.key) }
   }
 
-  private func moveRowsToEnd() {
+  private func scrollDown() {
+    let area = clearArea
+    drag(
+      from: CGPoint(x: area.midX, y: area.midY + area.height / 4),
+      by: CGVector(dx: 0, dy: -area.height / 2))
+  }
+
+  private func moveRows(toEnd: Bool) {
     guard let rows else { return }
     let area = clearArea
     for row in rows.allElementsBoundByIndex {
@@ -149,8 +222,8 @@ final class ScreenAudit {
       if visible.isNull || visible.height < 20 { continue }
       for _ in 0..<2 {
         drag(
-          from: CGPoint(x: area.maxX - 40, y: visible.midY),
-          by: CGVector(dx: 80 - area.width, dy: 0))
+          from: CGPoint(x: toEnd ? area.maxX - 40 : area.minX + 40, y: visible.midY),
+          by: CGVector(dx: (toEnd ? -1 : 1) * (area.width - 80), dy: 0))
       }
     }
   }

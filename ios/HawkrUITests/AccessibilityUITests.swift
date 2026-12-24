@@ -50,11 +50,7 @@ class AccessibilityUITests: XCTestCase {
   ) throws {
     let audit = ScreenAudit(app, rows: rows, bottomInset: bottomInset, exceptions: exceptions)
     try audit.run()
-    if !audit.issues.isEmpty {
-      let screenshot = XCTAttachment(screenshot: app.screenshot())
-      screenshot.lifetime = .keepAlways
-      add(screenshot)
-    }
+    audit.screenshots.forEach(add)
     XCTAssertEqual(audit.issues, [])
   }
 
@@ -165,7 +161,7 @@ class AccessibilityUITests: XCTestCase {
     app.buttons["登入／註冊"].tap()
     XCTAssertTrue(app.buttons["GIDSignInButton"].waitForExistence(timeout: 10))
 
-    try audit(app)
+    try audit(app, exceptions: [.fixedLineButtonText])
   }
 }
 

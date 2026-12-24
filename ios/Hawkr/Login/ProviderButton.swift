@@ -22,6 +22,7 @@ struct ProviderButton: UIViewRepresentable {
   func updateUIView(_ button: UIControl, context: Context) {
     context.coordinator.action = action
     button.isEnabled = context.environment.isEnabled
+    button.accessibilityTraits = button.isEnabled ? .button : [.button, .notEnabled]
   }
 
   func sizeThatFits(
