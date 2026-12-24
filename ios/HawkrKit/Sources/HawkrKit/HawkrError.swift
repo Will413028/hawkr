@@ -13,14 +13,10 @@ public struct HawkrError: Error, Equatable, Sendable {
 
   public let kind: Kind
   public let message: String?
+  var isInvalidArgument = false
 }
 
 extension HawkrError {
-  var rejectsPageToken: Bool {
-    guard case .fields(let fields) = kind else { return false }
-    return fields.contains { $0.field == "page_token" }
-  }
-
   init(facts: ErrorFacts, decision: ErrorDecision, language: String) {
     let kind: Kind =
       switch decision {
@@ -37,6 +33,7 @@ extension HawkrError {
       ? nil
       : facts.localizedMessage ?? commonError(facts.code, locale)
         ?? commonError(.internalError, locale)
-    self.init(kind: kind, message: message)
+    self.init(
+      kind: kind, message: message, isInvalidArgument: facts.code == .invalidArgument)
   }
 }

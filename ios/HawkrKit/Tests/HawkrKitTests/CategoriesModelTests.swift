@@ -5,7 +5,7 @@ import Testing
 private let categories = "ListCategories"
 
 @MainActor
-@Suite struct CategoriesModelTests {
+@Suite(.timeLimit(.minutes(1))) struct CategoriesModelTests {
   private let server = TestServer()
 
   private func model() -> CategoriesModel {
@@ -36,6 +36,21 @@ private let categories = "ListCategories"
     await model.load()
 
     #expect(model.state == .empty)
+  }
+
+  @Test func staysEmptyWhileReloadingAndShowsNewCategories() async {
+    server.on(categories, categoryList([]))
+    let model = model()
+    await model.load()
+    server.hold(categories)
+
+    let reload = Task { await model.load() }
+    await server.reached(categories, 2)
+    #expect(model.state == .empty)
+    server.release(categories, 0, categoryList([category("a")]))
+    await reload.value
+
+    #expect(model.state == .loaded([ProductCategory(id: "a", name: "name-a")]))
   }
 
   @Test func failsAndRecoversOnRetry() async {

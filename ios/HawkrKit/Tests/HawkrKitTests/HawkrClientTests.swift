@@ -50,7 +50,7 @@ private let baseURL = URL(string: "http://hawkr.test")!
       httpStatus: 400, json: #"{"code":"invalid_argument","message":"bad"}"#)
     let client = HawkrClient(baseURL: baseURL, language: "zh-TW", httpClient: stub)
 
-    await #expect(throws: HawkrError(kind: .message, message: "參數錯誤")) {
+    await #expect(throws: HawkrError(kind: .message, message: "參數錯誤", isInvalidArgument: true)) {
       try await client.homeFeed()
     }
   }

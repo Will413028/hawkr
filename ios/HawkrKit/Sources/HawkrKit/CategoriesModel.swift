@@ -18,7 +18,7 @@ public final class CategoriesModel {
   }
 
   public func load() async {
-    if !hasContent { state = .loading }
+    if state == .failed { state = .loading }
     do {
       let categories = try await client.categories()
       state = categories.isEmpty ? .empty : .loaded(categories)

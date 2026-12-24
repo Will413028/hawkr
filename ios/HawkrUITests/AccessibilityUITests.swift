@@ -76,6 +76,7 @@ final class AccessibilityUITests: XCTestCase {
   func testSearchStart() throws {
     let app = launch()
     _ = openSearch(app)
+    XCTAssertTrue(app.element(containing: FixedResponses.recentSearch).exists)
 
     try app.performAccessibilityAudit()
   }

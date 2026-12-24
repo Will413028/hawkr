@@ -59,12 +59,16 @@ struct SearchView: View {
     case .results(let list):
       ProductListView(model: list, failureMessage: .searchErrorMessage) {
         SearchNoResultsView(
-          query: model.text, model: model, categories: categories,
+          query: query(of: list), model: model, categories: categories,
           selectHashtag: { path.append(.hashtag($0)) },
           selectCategory: { path.append(.category($0)) })
       }
       .id(ObjectIdentifier(list))
     }
+  }
+
+  private func query(of list: ProductListModel) -> String {
+    if case .search(let query) = list.source { query } else { model.text }
   }
 
   private func submit(_ query: String) {

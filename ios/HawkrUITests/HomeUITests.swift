@@ -12,7 +12,8 @@ final class HomeUITests: XCTestCase {
       NSPredicate(format: "label CONTAINS %@", FixedResponses.collectionTitle)
     ).firstMatch.tap()
     XCTAssertTrue(app.navigationBars[FixedResponses.collectionTitle].waitForExistence(timeout: 10))
-    XCTAssertTrue(app.element(containing: FixedResponses.collectionProduct).exists)
+    XCTAssertTrue(
+      app.element(containing: FixedResponses.listedProduct).waitForExistence(timeout: 10))
 
     app.tabBars.buttons["搜尋"].tap()
     let field = app.searchFields.firstMatch

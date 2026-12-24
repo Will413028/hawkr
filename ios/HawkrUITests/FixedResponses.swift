@@ -3,6 +3,8 @@ import XCTest
 enum FixedResponses {
   static let collectionTitle = "fixed-collection"
   static let collectionProduct = "fixed-collection-product"
+  static let listedProduct = "fixed-listed-product"
+  static let recentSearch = "fixed-recent"
   static let searchProduct = "fixed-search-product"
   static let filteredProduct = "fixed-filtered-product"
 
@@ -30,8 +32,8 @@ enum FixedResponses {
         "banners": [{"id": "b1", "title": "fixed-banner"}]
       },
       "hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts": {
-        "products": [\(product("p1", collectionProduct))],
-        "totalSize": 1
+        "products": [\(product("p1", collectionProduct)), \(product("p4", listedProduct))],
+        "totalSize": 2
       },
       "hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts": [
         {
@@ -89,6 +91,7 @@ extension XCUIApplication {
   static func launchedWithFixedResponses(contentSize: String? = nil) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchEnvironment["HAWKR_FIXED_RESPONSES_JSON"] = FixedResponses.json
+    app.launchArguments += ["-recentSearches", "(\"\(FixedResponses.recentSearch)\")"]
     if let contentSize {
       app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]
     }

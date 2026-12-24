@@ -78,6 +78,10 @@ public final class FilterModel {
     }
   }
 
+  public var isPriceUnavailable: Bool {
+    !isCounting && !canApply && priceError == nil
+  }
+
   public var categoryRows: [FilterCategoryRow] {
     let isFull = draft.categoryIDs.count >= catalogProductFilterCategoryIdsMaxItems
     return choices.map { category in
@@ -132,9 +136,13 @@ public final class FilterModel {
     let minPrice = money(draft.minPrice)
     let maxPrice = money(draft.maxPrice)
     guard minPrice.isKnown, maxPrice.isKnown else { return nil }
-    return list.source.normalized(
+    return criteria(minPrice: minPrice.money, maxPrice: maxPrice.money)
+  }
+
+  private func criteria(minPrice: Money? = nil, maxPrice: Money? = nil) -> ProductCriteria {
+    list.source.normalized(
       ProductCriteria(
-        categoryIDs: draft.categoryIDs, minPrice: minPrice.money, maxPrice: maxPrice.money,
+        categoryIDs: draft.categoryIDs, minPrice: minPrice, maxPrice: maxPrice,
         onSaleOnly: draft.onSaleOnly, sort: list.criteria.sort))
   }
 
@@ -163,18 +171,23 @@ public final class FilterModel {
     generation += 1
     let current = generation
     recountTask?.cancel()
-    guard let criteria = draftCriteria, let query = list.source.query(criteria) else {
+    guard priceError == nil else {
       isCounting = false
       return
     }
     isCounting = true
     recountTask = Task {
       if delayed { try? await sleep(delay) }
-      guard current == generation else { return }
-      let result = try? await list.client.productFilterOptions(query)
-      guard current == generation else { return }
-      options = result
-      isCounting = false
+      var includesPrices = false
+      while current == generation, !includesPrices {
+        includesPrices = draftCriteria != nil
+        guard let query = list.source.query(draftCriteria ?? criteria()) else { break }
+        let result = try? await list.client.productFilterOptions(query)
+        guard current == generation else { return }
+        options = result
+        if draftCriteria == nil { break }
+      }
+      if current == generation { isCounting = false }
     }
   }
 }

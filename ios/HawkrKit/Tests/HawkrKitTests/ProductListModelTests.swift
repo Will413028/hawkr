@@ -164,7 +164,7 @@ private let shoes = ProductCategory(
 
   @Test func restartsFromTheFirstPageWhenThePageTokenIsRejected() async throws {
     server.on(
-      search, productPage(["a"], next: "t2"), .invalidField("page_token"),
+      search, productPage(["a"], next: "t2"), .failed("invalid_argument", status: 400),
       productPage(["z"]))
     let model = model()
     await model.load()

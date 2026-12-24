@@ -89,7 +89,7 @@ public final class ProductListModel {
           guard current == generation else { return }
           append(page)
           return
-        } catch let error as HawkrError where error.rejectsPageToken {
+        } catch let error as HawkrError where error.isInvalidArgument {
           guard current == generation else { return }
           nextPageToken = nil
         }

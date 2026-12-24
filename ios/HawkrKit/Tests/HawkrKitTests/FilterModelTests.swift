@@ -204,6 +204,35 @@ private let shoes = ProductCategory(
     #expect(!model.canApply)
   }
 
+  @Test func countsAPriceTypedBeforeTheCurrencyIsKnown() async throws {
+    server.on(options, filterOptions(["boots": 4], total: 4), filterOptions(total: 1))
+    let model = model(ProductListModel(source: .category(shoes), client: server.client))
+
+    model.draft.minPrice = "200"
+    await model.recountTask?.value
+
+    #expect(try sent().map(\.filter.hasPriceMin) == [false, true])
+    #expect(try sent().last?.filter.priceMin == 200)
+    #expect(model.canApply)
+    #expect(model.resultCount == .exact(1))
+    #expect(!model.isPriceUnavailable)
+  }
+
+  @Test func reportsAnUnavailablePriceWhenTheCurrencyCannotBeRead() async {
+    server.on(options, .failed(), filterOptions(total: 1))
+    let model = model(ProductListModel(source: .category(shoes), client: server.client))
+
+    model.draft.minPrice = "200"
+    #expect(!model.isPriceUnavailable)
+    await model.recountTask?.value
+    #expect(model.isPriceUnavailable)
+    model.draft.minPrice = "300"
+    await model.recountTask?.value
+
+    #expect(model.canApply)
+    #expect(!model.isPriceUnavailable)
+  }
+
   @Test func rejectsAPriceThatOverflowsTheMinorUnit() {
     #expect(Money(majorUnits: .max, currencyCode: "USD") == nil)
   }

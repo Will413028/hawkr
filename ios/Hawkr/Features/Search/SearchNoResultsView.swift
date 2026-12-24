@@ -44,9 +44,8 @@ struct SearchNoResultsView: View {
       await model.loadTrending()
     }
     .task {
-      if categories.state == .loading {
-        await categories.load()
-      }
+      if case .loaded = categories.state { return }
+      await categories.load()
     }
   }
 }

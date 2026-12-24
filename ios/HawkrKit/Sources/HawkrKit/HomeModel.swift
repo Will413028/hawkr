@@ -22,7 +22,7 @@ public final class HomeModel {
   public func load() async {
     generation += 1
     let current = generation
-    if !hasContent { state = .loading }
+    if state == .failed { state = .loading }
     async let banners: Void = loadBanners(current)
     await loadSections(current)
     await banners

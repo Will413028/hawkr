@@ -46,17 +46,37 @@ struct HomeView: View {
     case .loaded(let content):
       feed(content)
     case .empty:
-      EmptyStateView(.homeEmpty, systemImage: "bag", message: .homeEmptyMessage)
+      notice {
+        EmptyStateView(.homeEmpty, systemImage: "bag", message: .homeEmptyMessage)
+      }
+      .refreshable {
+        await model.load()
+      }
     case .failed:
-      FailedStateView(
-        .homeError, systemImage: "exclamationmark.triangle", message: .commonErrorMessage,
-        retryTitle: .commonRetry
-      ) {
-        Task {
-          await model.load()
+      notice {
+        FailedStateView(
+          .homeError, systemImage: "exclamationmark.triangle", message: .commonErrorMessage,
+          retryTitle: .commonRetry
+        ) {
+          Task {
+            await model.load()
+          }
         }
       }
     }
+  }
+
+  private func notice(@ViewBuilder _ message: () -> some View) -> some View {
+    ScrollView {
+      VStack(spacing: DesignTokens.Spacing.space6) {
+        if !model.banners.isEmpty {
+          BannerCarousel(banners: model.banners)
+        }
+        message()
+      }
+      .padding(.vertical, DesignTokens.Spacing.space3)
+    }
+    .defaultScrollAnchor(model.banners.isEmpty ? .center : .top, for: .alignment)
   }
 
   private func feed(_ content: HomeContent) -> some View {

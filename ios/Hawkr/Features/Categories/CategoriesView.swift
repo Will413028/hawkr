@@ -43,7 +43,13 @@ struct CategoriesView: View {
       }
       .listStyle(.plain)
     case .empty:
-      EmptyStateView(.categoriesEmpty, systemImage: "square.grid.2x2")
+      ScrollView {
+        EmptyStateView(.categoriesEmpty, systemImage: "square.grid.2x2")
+      }
+      .defaultScrollAnchor(.center, for: .alignment)
+      .refreshable {
+        await model.load()
+      }
     case .failed:
       FailedStateView(
         .commonError, systemImage: "exclamationmark.triangle", message: .commonErrorMessage,

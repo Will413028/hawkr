@@ -84,6 +84,9 @@ struct FilterSheet: View {
     case .inverted:
       Label(.filterPriceInverted, systemImage: "exclamationmark.circle")
         .foregroundStyle(Color.primary)
+    case nil where model.isPriceUnavailable:
+      Label(.filterPriceUnavailable, systemImage: "exclamationmark.circle")
+        .foregroundStyle(Color.primary)
     case nil:
       if let low = model.options?.minPrice, let high = model.options?.maxPrice {
         Text(.filterPriceRange(low.formatted, high.formatted))

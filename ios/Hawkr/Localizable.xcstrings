@@ -254,6 +254,17 @@
         }
       }
     },
+    "filter.priceUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前無法使用價格篩選，請清空價格或稍後再試"
+          }
+        }
+      }
+    },
     "filter.priceUnreadable" : {
       "extractionState" : "manual",
       "localizations" : {

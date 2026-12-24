@@ -150,6 +150,21 @@ private func banner(
     #expect(model.state == .empty)
   }
 
+  @Test func staysEmptyWhileReloadingAndShowsNewSections() async {
+    server.on(blocks, home([]))
+    let model = model()
+    await model.load()
+    server.hold(blocks)
+
+    let reload = Task { await model.load() }
+    await server.reached(blocks, 2)
+    #expect(model.state == .empty)
+    server.release(blocks, 0, home([collectionBlock(1, "first")]))
+    await reload.value
+
+    #expect(titles(model) == ["first"])
+  }
+
   @Test func failsWhenAPartialResponseHasNoCollectionBlocks() async {
     server.on(blocks, home([block(1, .posts, "posts")], partial: true))
     let model = model()

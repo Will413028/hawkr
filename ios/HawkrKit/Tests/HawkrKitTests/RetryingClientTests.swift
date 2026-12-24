@@ -172,7 +172,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
 
     let result = await read(client(stub))
 
-    #expect(failure(result) == HawkrError(kind: .message, message: "參數錯誤"))
+    #expect(failure(result) == HawkrError(kind: .message, message: "參數錯誤", isInvalidArgument: true))
     #expect(stub.requests.count == 1)
   }
 
