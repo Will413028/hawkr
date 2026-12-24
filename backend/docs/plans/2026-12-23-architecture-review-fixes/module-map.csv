@@ -177,6 +177,7 @@ port,procurement.Orders,實作者：ordering,,正向且已在表,不變,
 port,procurement.Search,實作者：catalog,,正向且已在表,不變,
 port,procurement.Taxonomy,實作者：catalog,,正向且已在表,不變,
 port,procurement.Media,實作者：media,,正向且已在表,不變,
+port,procurement.Enqueuer,實作者：平台 jobs,,不是跨模組依賴,不變,B8 步驟 11a 新增；清除驗收個資的背景工作入列
 port,imageai.Seller,實作者：seller,,正向且已在表,不變,
 port,imageai.Stores,實作者：seller,,正向且已在表,不變,
 port,imageai.Media,實作者：media,,正向且已在表,不變,
