@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 162 份 ADR：現行有效 135 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 163 份 ADR：現行有效 136 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -131,6 +131,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2026-12-24 | [先記錄信用卡爭議狀態，再做訂單個資到期清除](2026-12-24-record-card-disputes-before-pii-purge.md) |  |
+| 2026-12-24 | [訂單個資清除涵蓋售後內容；AI 助理對話另訂保存期](2026-12-24-order-purge-covers-aftersales-content-and-assistant-chats.md) |  |
 | 2026-12-23 | [賣家負擔退貨運費時必須附退貨單，沒回覆就免寄回退款](2026-12-23-seller-paid-return-label.md) | accepted（Will，2026-12-23）；取代… |
 | 2026-12-23 | [售後規則改版：平台不裁決時，用上限、期限與禁止拒絕避免買賣雙方卡死](2026-12-23-aftersales-limits-without-platform-ruling.md) | accepted（Will，2026-12-23）；取代 `2026-12-16-ordering-aftersales-mainline-rules.md` … |
 | 2026-12-22 | [訂單收件個資：揭露必選理由、遮罩補齊姓名與備註、結束 180 天後清除](2026-12-22-order-recipient-pii-reveal-reason-masking-retention.md) |  |
