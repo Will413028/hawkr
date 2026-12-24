@@ -31,7 +31,7 @@
 - 依賴表有 11 條邊沒有 Go import，但至少 6 條經 `internal/app` 的轉接器在執行期使用。所以依賴表目前既不等於 import，也不等於執行期呼叫。已確認。
 - 單體部署在 OCI 東京 `oci-a1`，和交易 bot 同機、以容器資源上限隔離（ADR `docs/adr/2026-11-01-website-hosting-vercel.md` 決定 2）。已確認。`oci-a1` 的剩餘 CPU 與記憶體：**未確認**，只有 Will 能查，擋住步驟 15 的資源上限數值。
 - 交易閉包可以安全地整個重跑（死結自動重試的前提）：步驟 5a 到 5c 修完後成立（2026-12-24；arch 測試擋住累加與 goroutine，條件賦值留下的舊值仍靠審查）。修之前的盤點（附件 `intx-side-effects.md`，2026-12-24）：交易內沒有外部呼叫，入列都走交易的連線；但 11 個閉包重跑會重複累加或沿用第一次算的值，34 列可能留下回滾那次的舊值，`httpapi/social` 的 `toPosts` 在交易內開 goroutine 共用同一條交易連線。
-- 單一交易實際鎖了幾個模組的業務列：**未量測**。鎖追蹤器現在只記違規，不記每個交易鎖了哪些模組（`lockorder/checker.go:32-46`）；步驟 6 先改追蹤器再量。
+- 單一交易實際鎖了幾個模組的業務列：已量（2026-12-24，CI run 51501371597，程式 `788732778`）。整合測試走過的 348 個開交易位置中，24 個在單一交易裡鎖到三個以上模組；沒有發現計畫以外的切錯邊界（`module-map.csv` 的 `transaction` 列）。只涵蓋測試走過的路徑。
 
 **驗收基線：** dev `c2de84baf`：`backend monolith` 執行中、`ios` 排隊中，其餘 14 個 workflow success；前一個有跑 backend 的 commit `dba284427` 上 `backend monolith`、`mutation`、`backend characterization` 都是 success。步驟 1 開工時補記 `c2de84baf` 上 `backend monolith` 的結論。`backend Java tests` 的 integration job 既有失敗（測試數低於寫死的下限 100），不在本計畫修。CI 是免費額度，一次只推一批。
 
@@ -57,7 +57,7 @@
 
 ## 範圍
 
-- 做：附件 F1–F16。
+- 做：附件 F1–F16、F18；F17 見 D7。
 - 不做：
   - 把同交易事件改成 outbox。單一程序單一資料庫下是有意的取捨，熱門事件的訂閱者只做一次寫入加入列。
   - 導入外部授權系統（OpenFGA、Cerbos、OPA）。沒有第二個服務，也沒有資源分享關係。
@@ -123,6 +123,15 @@
     - 每個交易鎖到的模組集合：（改）`internal/platform/lockorder` 的測試用追蹤器加一個只在環境變數開啟時輸出的彙總（交易的呼叫點、鎖到的模組），推一輪 CI 取得輸出，列出在單一交易裡鎖了三個以上模組業務列的流程；有的話是還沒找到的切錯邊界，補進去向。這是本步驟唯一的程式改動，只動測試用的追蹤器。
     - `internal/platform/evidence`（import 了 `preservation`）、`bizcalendar`、`platform` schema 清單測試的去向。
   - 驗收：附件的檢查腳本（新，放附件）確認 51 張表、每條 port、每個鎖呼叫點都有一列且去向欄沒有空格；信任與安全模組、運送設定模組、潛在賣家名單模組、關店流程模組的名稱與依賴層級列成一張表交 Will 確認（D4）。
+- [ ] **6a. 關閉店家或買家時，不會留下剛成立的訂單**（F18；被擋於：無；動到 `ordering`、`seller`、`accountdeletion`，開工前先看 B8 的進度）
+  - 範圍：
+    - （新）先寫會失敗的 integration 測試：查完未結訂單、關閉之前成立一筆訂單，分別對關店、終止合作生效、刪帳號（買家訂單與店家訂單各一）。
+    - （改）結帳在鎖買家之後、扣庫存之前，用既有的 `seller.LockOpen` 鎖每家店，依（帳號、店家）排序，和 `stint.go:132` 一致；現成的順序只依店家（`checkout.go:772`），照用會死結，而且同層順序執行期追蹤看不到。
+    - （改）關店、終止、刪帳號鎖住店家與買家之後，在同一個交易重查店家訂單與買家訂單。
+  - 消費端：`rg -n "HasOpenStoreOrders|HasOpenOrders|LockOpen" backend/internal`
+  - 不能動：各入口遇到未結訂單時的處理（拒絕、維持限制、等待刪除）；鎖順序。
+  - 驗收：上述測試由紅轉綠；鎖順序執行期追蹤綠。mutation：拿掉結帳的店家鎖、拿掉任一處交易內重查，各要失敗。
+  - 停止條件：結帳拿不到店家的帳號而無法依同一順序鎖。
 - [ ] **7. 依賴表等於執行期的呼叫方向**（被擋於：步驟 6；`backend/AGENTS.md` 規則 1 要求改表先更新 ADR，依據是 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`）
   - 範圍：
     - （改）`internal/arch`：一條邊「被用到」的定義改成 Go import、`pub_*` SQL、或三處接線裡的 port 任一成立；新增檢查：三處接線的每條跨模組 port 都在表內，或在反向允許清單內；表裡的鍵必須有模組目錄；沒被用到的邊失敗；import 檢查另跑一次 `-tags integration`；`pub_*` 不得含 `FOR UPDATE` 或 `FOR SHARE`（步驟 11 刪掉最後一個後才啟用）。
@@ -142,14 +151,14 @@
   - 不能動：多店一次結帳的 `repeated order_nos`、券群組鎖、鎖順序。
   - 驗收：integration：兩個建單入口建立後 payment 都有金額相符的應收資料；竄改金額後付款成功 → 進 `ANOMALY` 並出現在後台清單。mutation：拿掉進 `ANOMALY` 的分支要失敗。步驟 7 的反向清單拿掉 `payment`→`ordering` 並調低上限。
   - 停止條件：spike 顯示應收列先於付款列存在要改 payment 的主要資料模型（`payment_orders` 與 `payments` 的關係）→ 帶選項回報，不直接做；完成後正常流程仍到得了金額不符 → 那是另一條要修的規則，回報。
-- [ ] **9. 搬只靠外鍵連到店家的資料**（被擋於：步驟 6、7；一個子步驟搬一塊，依步驟 6 補細節）
+- [ ] **9. 搬只靠外鍵連到店家的資料**（被擋於：步驟 7 與 D4；一個子步驟搬一塊，依步驟 6 補細節）
   - 範圍：`buyer.restock_subscriptions` 搬進 catalog，對 `product_skus` 建真的 FK，（刪）`LockSKUForSubscription` 與 buyer→catalog 的 port；瀏覽統計 2 張表搬進 catalog，（刪）`ProductStores` port；潛在賣家名單 4 張表成為獨立模組；運送設定 5 張表與報價函式成為獨立模組（新 ADR 取代 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的歸屬）。每個子步驟牽動不超過 5 個模組。
   - 不能動：`api/` 的 RPC 形狀。
   - 驗收：各子步驟照「模組完成的定義」；`TestSchemaFileMatchesMigrations`、`TestPubContractsMatchMigrations`、鎖順序測試綠；反向允許清單與步驟 6 的去向一致。
-- [ ] **10. 關店與終止流程搬到頂層流程模組**（被擋於：步驟 6、7）
+- [ ] **10. 關店與終止流程搬到頂層流程模組**（被擋於：步驟 6a、7、11 與 D4；排在 11 之後，因為處分會動到店家，關店先上移會讓還在 `seller` 的處分往上呼叫）
   - 範圍：依步驟 6。方向：流程模組往下問 `ordering` 有沒有未結訂單、再叫 `seller` 改狀態；（刪）seller→ordering 的 `HasOpenStoreOrders` port；`seller` 只留狀態轉移。
   - 驗收：依步驟 6 補；關店與下單並行的 integration 測試（未結訂單存在時關店被擋、關店後不能下單）。
-- [ ] **11. 信任與安全模組；下架狀態歸內容擁有者**（被擋於：步驟 6、7、9；本計畫最大的一塊，依步驟 6 拆子步驟）
+- [ ] **11. 信任與安全模組；下架狀態歸內容擁有者**（被擋於：步驟 6、7、9 與 D4；本計畫最大的一塊，依步驟 6 拆子步驟）
   - 範圍：治理案件 18 張表、處分 10 張表與 `moderation` 合成頂層模組，在所有內容模組之上；`seller` 保留店家層的限制狀態（`suspension_periods`），由上層寫入。內容下架的決定在這個模組，它在同一個交易裡往下呼叫內容擁有者的「套用／解除下架」；im、review、catalog 各自保存下架狀態（照 social 現有的做法）；（刪）`seller.measure_contents` 的內容類型列舉、`seller.pub_content_takedowns`、`seller.pub_lock_content_takedowns`、`internal/platform/contentkind` 在 seller 的用途。`contentmatch`、`preservation` 搬成一般模組，進依賴表與鎖順序；`internal/platform/evidence` 對 `preservation` 的 import 依步驟 6 的去向處理（`platform` 不得依賴模組）；`preservation` 是全域最後一鎖而又被多個模組依賴，「被依賴者排前面」的測試要為它寫明規則而不是豁免。新 ADR 取代 `docs/adr/2026-12-06-seller-governance-consolidated.md` 的歸屬。
   - 不能動：「同一個內容同時只有一個生效的下架」；處分的狀態機規則；`api/` 的 RPC 形狀（service 所屬的 proto package 要不要跟著搬，在步驟 6 列成一題）。
   - 驗收：開工與完成各跑一次獨立設計審查；各子步驟照「模組完成的定義」；步驟 7 的「`pub_*` 不得上鎖」檢查啟用且綠；新增一個假想的內容類型不需要改 `seller` 的任何檔案（以 `rg` 內容類型代碼在 `seller` 為零證明）。
@@ -182,10 +191,11 @@
   - A：`ordering` 已提交的業務列就是指令，`ordering` 的完成程序把「該送而 payment 沒有退款列」的補送到完成；payment 在送到金流商之前擋下的不落列、回錯誤，由補送重試到原因排除（Will 2026-12-24 改，原本是落成 `FAILED` 的退款列；依據 `backend/docs/plans/2026-12-23-architecture-review-fixes/refused-refund-brief.md`）。和撥款同一個模式；不動鎖順序；維持 2026-12-16 的決定（job 列當 outbox、不建請求表、ordering 不存 payment 狀態副本），補上它缺的那一塊：job 遺失後的補送。Stripe 工程師 Brandur 描述的 completer 是這個形狀（<https://brandur.org/idempotency-keys>）。失效條件：某種退款來源在已提交的列上推導不出金額。（採用）
   - B：在 `ordering` 的業務交易裡建立 payment 的退款列。指令從一開始就在 payment。失效條件（已成立）：payment 在鎖順序排在 ordering 之前，五個入口都要改成先鎖 payment 的列再鎖自己的列，還要新增一個跨模組的鎖方法，正是 D1 要減少的東西；`CreateRefund` 現在明文拒絕在交易內被呼叫。
   - C：`ordering` 新增一張退款請求表（明確的指令列），完成程序讀它。比 A 多一張表與一份要和業務列保持一致的狀態；A 推導不出金額時才需要。
-- **D4 模組地圖的細節**（未決；擋住步驟 9、10、11、12；需要的事實：步驟 6）：新模組的名稱與層級、關店流程併入 `accountdeletion` 成為「退場」流程模組還是另立、service 所屬的 proto package 要不要跟著搬。步驟 6 完成時附建議一次交出。
+- **D4 模組地圖的細節**（未決；擋住步驟 9、10、11、12）：簡報 `module-boundary-brief.md`，2026-12-24 交 Will。五題與建議：名稱（`trustsafety`、`storeclosure`、`shipping`、`prospect`）；關店流程獨立成模組；`seller` 新增帳號限制表與店家保留登記；拍板後同步改步驟 9、10、11 的範圍（步驟 11 仍寫只保留 `suspension_periods`）；內容比對流程搬到 `trustsafety`；proto package 跟著搬。
+- **D7 金流商確定拒絕的退款怎麼收尾**（F17；由另一個 session 轉述 Will 2026-12-24 同意簡報建議 1B＋2A、延後 2B，**待 Will 確認**）：簡報 `failed-refund-brief.md`。確認後要修訂 ADR 2026-12-18 的 R2a 並排一個步驟，被擋於 B8 步驟 11a 進 `dev`；那一步要讓 11a 的 `RefundClosureByOrderNos` 把已登記結案的退款算成已結案並回結案時間，否則那些訂單的個資不會清除。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
-拍板順序：D4 在步驟 6 之後；D5 在步驟 16 之後。步驟 1、2、4、5、6、13、16 不等任何決定；步驟 3 等 Will 同意依賴與開帳號。
+拍板順序：D4、D7 現在；D5 在步驟 16 之後。步驟 1、2、4、5、6、6a、7、13、16 不等任何決定；步驟 3 等 Will 同意依賴與開帳號。
 
 ## 進度
 
@@ -198,7 +208,8 @@
 | 3 觀測以 OTLP 送出 | 未開始 | | | |
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
 | 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
-| 6 spike：目標模組地圖 | 未開始 | | | |
+| 6 spike：目標模組地圖 | 程式完成待驗收 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | D4 等 Will 確認 | `788732778` |
+| 6a 關閉時不留下剛成立的訂單 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
 | 8 付款建立不再回頭拉資料 | 未開始 | | | |
 | 9 搬只靠外鍵連到店家的資料 | 未開始 | | | |

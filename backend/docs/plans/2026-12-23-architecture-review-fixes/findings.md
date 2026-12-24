@@ -21,5 +21,6 @@
 | F15 | 沒有全域 DB 逾時；連線池預設 10、worker 12 槽 | `internal/platform/db/db.go:33-48`、`internal/app/app.go:260` | 審 | 修，另加死結重試 | 5 |
 | F16 | `contentmatch`、`preservation` 是有 schema 的業務模組卻放在 `internal/platform`；另：跨模組鎖介面 12 個、`seller.pub_lock_content_takedowns` 是 `pub_*` 裡的鎖；migration 一檔一個 transaction | `internal/platform/contentmatch`、`internal/platform/preservation`、`internal/modules/seller/db/objects.sql:337-346`、`internal/platform/migrate/migrate.go:149-171` | 審 | 修：兩者成為一般模組；鎖依後果分級；migration 延後 | 6、11、12 |
 | F17 | 金流商確定拒絕或查無紀錄的退款成為 `FAILED` 後沒有後續：`ordering` 仍算它已退、補送跳過，後台只能列出，沒有重送或改用其他方式退款的動作 | `internal/modules/payment/internal/charge/refund.go:230-232`、`internal/modules/ordering/db/objects.sql:1-20`、`api/hawkr/admin/payment/v1alpha1/payment.proto:60-66` | 主 | 未決：簡報 `failed-refund-brief.md` 已交 Will（2026-12-24） | 待排 |
+| F18 | 關店、終止與刪帳號在交易外查未完成的訂單，進交易後不重查；結帳不鎖店家。查完到關閉之間成立的訂單會留在已關的店或已刪的買家名下（讀碼，未實測） | `internal/modules/seller/internal/closing/closing.go:197`、`termination.go:37`、`internal/modules/accountdeletion/internal/request/request.go:146-148`、`internal/modules/ordering/internal/checkout/checkout.go:384` | 主、審 | 修：結帳鎖店家；關閉的一方鎖住後在同一個交易重查 | 6a |
 
 不列為發現（審查結論是有意的取捨或已被保護）：同交易事件、重複扣款與退款的防護、webhook inbox、import 方向、鎖順序、後台權限宣告、cookie 的 CSRF、入口層沒有業務規則。
