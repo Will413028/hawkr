@@ -193,8 +193,8 @@
    "id": "duplicate-survives-overturn",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/obligation.go",
-   "old": "if err := q.DeleteOpenRefundDuplicate(ctx, id); err != nil {",
-   "new": "if err := q.DeleteOpenRefundDuplicate(ctx, refundID); err != nil {",
+   "old": "range staleDuplicates(closure, attempts, rows) {",
+   "new": "range staleDuplicates(closure, attempts, rows[:0]) {",
    "test": "internal/modules/payment ^TestADuplicateIsWithdrawnWhenTheDisputeIsOverturned$",
    "why": "不再重複的待辦沒有撤回"
   },
